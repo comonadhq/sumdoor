@@ -8,6 +8,7 @@
 - **Amended:** 2026-10-08 by DZ-70/DZ-72 — rewritten to its present claim: the record no longer pins, imports, renames or prunes an external tree; it is the never-build list (§D1), its file format (§D2), its test (§D3) and how the list changes (§D4); 2026-10-08 by DZ-67 — row 16 added: MCP server packages other than SDK v2; 2026-10-08 by DZ-79 — rows 17–18 added
 - **Amended by:** 0020 (DZ-79) — rows 17–18
 - **Builds on:** 0001 (no upstream; the licence allowlist), 0003, 0004, 0005, 0006, 0007, 0008, 0011, 0014, 0020 (the decisions the rows cite)
+- **Landed:** none yet · B01 — B01/S1 built the monorepo scaffold only; `tooling/never-build.txt` and its test land in B01/S2
 - **Context:** — (programme-wide)
 
 ## Context
