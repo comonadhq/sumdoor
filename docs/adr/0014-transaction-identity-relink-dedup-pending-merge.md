@@ -4,7 +4,8 @@
 - **Date:** 2026-10-08
 - **Deciders:** Alex (owner)
 - **Implements:** D29 (pending shown, edits migrate to posted), D43/D45 (CSV first, then banks over the same months), D65 (replayable runtime: two-step cursors, `import_batches.undone_at`); binding corrections — identity, I4b, I18, I19, I20, dedup tiers, pending carry-over
-- **Amended:** 2026-10-08 by DZ-72 — Context evidence restated as Provider contracts and Nech's own constraints; no decision changed
+- **Amended:** 2026-10-08 by DZ-72 — Context evidence restated as Provider contracts and Nech's own constraints; no decision changed; 2026-10-08 by DZ-81 — the erasure of a whole Space is the one exception to "never deleted" (§D7, Consequences)
+- **Amended by:** 0022 (DZ-81) — the erasure exception to "never deleted" (§D7)
 - **Builds on:** 0003 (minor units), 0004 D5 (several Connections per Institution), 0008 (providers), 0012 (`effective_date`, FX re-snapshot)
 - **Context:** Ledger · Connections
 
@@ -76,11 +77,13 @@ Implements I19 and D65. `imports_undo` (destructive, confirm token) sets `import
 
 Implements I20 and I14. On merge the survivor is the canonical row: a provider row over a CSV row, the newer Connection's row over the superseded one, otherwise the user's choice. Field by field: a user-edited value beats a provider value; the survivor's provider fields (posted date, descriptor, provider ids) beat the loser's; user category, notes, tags, attachments and splits are unioned, conflicts resolved for the survivor with the loser's values kept in `evidence` and shown in the merge preview. The loser gets `merged_into_id`, is hidden from every list and report, and is never deleted; a later resync of its provider id updates the canonical. A user-confirmed merge of two Salt Edge rows is pushed back with `PUT /transactions` `duplicate: true`. `locked_fields` are never overwritten by sync, enrichment, rules or merge (I5).
 
+Erasure exception (DZ-81): "never deleted" here, in §D4 and in `domain/model.md` R7 and I14 governs a living Space. The one exception is the erasure of a whole Space through the DZ-81 saga: after the 7-day grace, `space.erasure_started` deletes the auth user, and the `auth.users → users → spaces` cascade removes every Transaction of that Space, pending, merged and superseded rows included. A User's erasure overrides identity retention. Tombstone ids are kept 90 days and replayed after any restore, so a restore never brings an erased Space's rows back; no other path hard-deletes a provider row.
+
 ## Consequences
 
 - Easier: a reconnect is a one-line summary, not a queue; the owner's CSV history and bank history become one ledger; undo is safe to offer on every import.
 - Harder: every provider adapter must return the identity tuple; the upsert path is built around the tiers from its first line (`packages/ledger` + `packages/db/queries/transactions`); fixtures for three relink shapes are mandatory before B17 ships.
-- Forbidden: `(connection_id, provider_txn_id)` as a key; hard-deleting a pending or merged row; auto-merging an amount change; a synthetic row in a dedup tier; a hash that encodes a date window; a resync that resurrects a loser.
+- Forbidden: `(connection_id, provider_txn_id)` as a key; hard-deleting a pending or merged row outside a whole-Space erasure (§D7, DZ-81); auto-merging an amount change; a synthetic row in a dedup tier; a hash that encodes a date window; a resync that resurrects a loser.
 - Migrations: B07 (unique index, `fingerprint`, `pending_provider_id`, `provider_bank_ref`, `merged_into_id`, `superseded_by_id`, `locked_fields[]`, `splits_stale`, `synthetic`, `import_batches.undone_at/superseded_from_date`), B13/B16 (identity tuple from adapters), B17 (`connections.supersedes_connection_id`, `accounts.sync_from_date`, `bank.relink_merge`), B21 (`duplicate_candidates`, review queue, merge doors).
 - Tests: P8 goldens — tier 4/5 precision and recall pinned in `packages/matching`; P9 fixture `packages/ledger/relink-merge.test.ts` — Plaid remove+relink (new item and transaction ids), Salt Edge reconnect with a new connection id, CSV batch overlapping a synced Account: zero user-visible duplicates, links carried, no resurrection on resync; pgTAP `transactions_identity_unique`, `fingerprint_index_present`; `pending-carry.test.ts` — tier 2 and tier 2b carry-over, FX re-snapshot, locked base amount kept, amount change → `splits_stale` and no merge; P9's Salt Edge pending fixtures (B16/S4, B17/S4): a restaurant pending row that posts with a tip, a `PENDING`-prefixed descriptor, a pending row dropped from the next set and posted two days later, and one never posted — zero duplicates, edits carried, the unposted row superseded after its window, never deleted; `import-undo.test.ts` — edited and linked rows survive and are listed; `merge-precedence.test.ts` — one case per I20 clause, preview shows loser values.
 

@@ -5,6 +5,7 @@
 - **Deciders:** Alex (owner)
 - **Implements:** D3 (one Account per currency; Wallets; FX at transaction date), D28 (card payment = transfer `cc_payment`), D42 (only same-class moves and card payments hidden), D45 (Revolut/Wise pockets in fixtures); binding corrections — derived `fx_spread_minor`, kinds, typed windows, rejected-pair memory, cash withdrawal, synthetic mirrors
 - **Amended:** 2026-10-08 by DZ-72 — Context evidence restated without reference to another codebase; the `method` values are listed as Nech's own; no decision changed
+- **Amended by:** 0017 — budget effect of Transfers (D1; DZ-73)
 - **Builds on:** 0003 (minor units), 0012 (`effective_date`, FX rates), 0014 (identity, supersession)
 - **Context:** Ledger
 
@@ -28,6 +29,8 @@ Decision sentences (binding corrections): "`fx_spread_minor` is a derived column
 ### D1 — `transfers` is the pair; both legs leave spend, income and budgets
 
 Implements I2 and I3. `transfers(space_id, outflow_txn_id, inflow_txn_id, fee_txn_ids uuid[], kind, status auto|confirmed, fx_rate_date date, fx_spread_minor bigint NULL, score numeric, evidence jsonb)`; each leg's `transactions.transfer_id` points at the pair and its `kind` equals the pair's kind. Legs are in different Accounts of the same Space with opposite signs. Neither leg counts in spend, income, Envelopes or the Sankey's category columns (ADR 0013 D4 row 2); the pair feeds the allocation bands through the class of its destination Account (ADR 0013 D2). A split never carries its own transfer (I1).
+
+Budget effect (amended by ADR 0017 D3): a Transfer is never spend or income. Between counted Budget Accounts in one currency it has no budget effect. A `cc_payment` uses up its card's Card payment Envelope up to the amount owed. A Transfer from an asset Budget Account to an Account outside the budget uses up the Envelope linked to that Account, or goes to Unbudgeted. Inflows from outside the budget reach the pool. A cross-currency pair is a conversion.
 
 ### D2 — The kind follows the source and destination classes
 

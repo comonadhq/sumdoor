@@ -5,7 +5,7 @@
 - **Deciders:** Alex (owner)
 - **Implements:** D24, D51, D61, D64; binding correction "logos rendered as plain `<img loading=lazy referrerpolicy=origin>` (never `next/image`)"; the final revision §7 shared contract (state vocabulary, chart twin, reduced motion) wherever D51 does not override it; wayfinder P4
 - **Amends:** none
-- **Amended:** 2026-10-08 by DZ-70/DZ-72 — Context evidence restated as Nech's requirements; D2, D5, D6 and the Alternatives are stated in Nech's own terms; no design value changed
+- **Amended:** 2026-10-08 by DZ-70/DZ-72 — Context evidence restated as Nech's requirements; D2, D5, D6 and the Alternatives are stated in Nech's own terms; no design value changed; 2026-10-08 by DZ-75 — D5 Merchant logo order and sources
 - **Builds on:** 0001 (every name, asset and line of copy is Nech's own), 0003 D2 (`minorUnits()` numbers are what `Amount` formats), 0012 D5 (one locale of copy, per-User formatting)
 - **Needs:** Alex — approve the wordmark and the mark on the B06/S2 PR's `## Screenshots` comment; interim default: a Geist wordmark and a monochrome placeholder mark, used everywhere §D6 names, so the swap is one PR
 - **Context:** — (design system; consumed by every UI-bearing context: Platform for the shell and brand, Insights for the chart kit, Access for onboarding, and every screen block from B08 on)
@@ -22,7 +22,7 @@ Requirements this ADR answers:
 | No serif and no proportional figures on money; Geist Sans for words, Geist Mono tabular for figures | D51; a proportional amount misaligns a mixed-currency column, a serif hero reads as decoration | §D2 |
 | One icon vocabulary | D24; several icon sets drift in stroke, size and metaphor | §D2 |
 | Tables dense and square: 45px virtual rows and 45px skeleton rows | D51 | §D3 |
-| Logos are a plain `<img>` with a monogram fallback; no image optimiser proxies a third-party mark | binding correction on logos; R4 | §D5 |
+| Logos are a plain `<img>` with a monogram fallback; no image optimiser proxies a third-party mark | binding correction on logos; R4; DZ-75 | §D5 |
 | The gate recipe: one token file, a mirror test, contrast over `pairs.ts` (text 4.5:1, non-text 3:1), OKLab separation pairs, a raw-palette scan over three roots, a `StatusChip` that cannot be built without its word, a `/design-system` gallery with axe, `defaultTheme="system"`, radius 6px on controls | D24's gate list, D51 | §D7 |
 | Nech has no UI yet; `docs/product/design-system.md` holds the S0 starting values, the state vocabulary, the chart kit and the eight view contracts; B06 owns the tokens and the shell | `docs/product/design-system.md` §2–§9; `docs/product/blocks/B06.md` | this record decides; `design-system.md` carries the numbers; B06/S1 pins the measured values |
 
@@ -68,7 +68,7 @@ Implements the final revision §7 shared contract under D24. Every data surface 
 
 ### D5 — Merchant and Institution logos are plain `<img>`, never `next/image`
 
-Implements the binding correction on logos; the sources follow D46's logo pipeline. `LogoImg { src, name, size ≤ 128 }` renders `<img loading="lazy" referrerpolicy="origin" width height alt>` with a monogram fallback (two initials on `--muted`) when the source is absent or fails to load. Institution logos come from the Provider catalogue and are stored in the `media` bucket by `platform.sync_institutions` (B16/S7); Merchant logos follow Provider hotlink (Plaid `logo_url`) → Brandfetch hotlink → own uploads in `media`, with a Logo.dev mirror only after R4's written terms (B32). Logos identify and never endorse: ≤128px, never on `/login`, `/verify` or `/oauth/authorize`, never inside a chart (a Merchant in a chart is a word), a non-affiliation notice on `/security` (B25). No image optimiser proxies or caches a third-party mark, and nothing is hotlinked from a CDN Nech holds no terms with.
+Implements the binding correction on logos; the sources follow D46's logo pipeline. `LogoImg { src, name, size ≤ 128 }` renders `<img loading="lazy" referrerpolicy="origin" width height alt>` with a monogram fallback (two initials on `--muted`) when the source is absent or fails to load. Institution logos come from the Provider catalogue and are stored in the `media` bucket by `platform.sync_institutions` (B16/S7); Merchant logos render in this order: a Merchant under `takedown` → monogram; a Space override (private `vault`, signed URL); `media` (`logo_source` `admin` from the rights holder's brand kit or written permission, `logodev` after R4 in B32; URL carries `?v={logo_etag}`); on a row Plaid delivered, `transactions.provider_logo_url` (from B32/S4); a Brandfetch hotlink by `merchants.domain` built in the browser with `fallback/404`, never probed from a server (R4); monogram. A User-uploaded logo is never shown outside its Space, and a Provider `logo_url` is never written to the global Merchant (DZ-75). Logos identify and never endorse: ≤128px, never on `/login`, `/verify` or `/oauth/authorize`, never inside a chart (a Merchant in a chart is a word), a non-affiliation notice on `/security` (B25). No image optimiser proxies or caches a third-party mark, and nothing is hotlinked from a CDN Nech holds no terms with.
 
 ### D6 — The brand is drawn once in B06 and consumed everywhere
 

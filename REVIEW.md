@@ -1,6 +1,6 @@
 # REVIEW.md — how a Nech PR is reviewed
 
-**What:** the reviewer's guide for every kind of PR the Nech programme produces — what to open first, which gates to re-run, which persona pair to walk, and the checks that catch what green gates do not. **Why:** three agent lanes (`a`/`b`/`c`) plus the spine feed one merge queue (D39, D53); review is the bottleneck, so it is aimed at the defect classes personal finance pays for twice — money that is not an integer, a Transfer that shows as spend, a Provider row that resurrects, a read that leaks across Spaces, a secret on the wrong runtime. **How:** run §0, find the PR kind in §1, run its §2 section, then §3 personas, §4 cross-cutting checks, §5 hand-off acceptance, §6 merge. Decisions are cited as `Dnn` (plan table), ADRs as `ADR nnnn`, invariants as `I1`–`I21` (`docs/product/domain/model.md`).
+**What:** the reviewer's guide for every kind of PR the Nech programme produces — what to open first, which gates to re-run, which persona pair to walk, and the checks that catch what green gates do not. **Why:** three agent lanes (`a`/`b`/`c`) plus the spine feed one merge queue (D39, D53); review is the bottleneck, so it is aimed at the defect classes personal finance pays for twice — money that is not an integer, a Transfer that shows as spend, a Provider row that resurrects, a read that leaks across Spaces, a secret on the wrong runtime. **How:** run §0, find the PR kind in §1, run its §2 section, then §3 personas, §4 cross-cutting checks, §5 hand-off acceptance, §6 merge. Decisions are cited as `Dnn` (plan table), ADRs as `ADR nnnn`, invariants as `I1`–`I28` (`docs/product/domain/model.md`).
 
 ## 0. Before any review
 
@@ -12,7 +12,7 @@
 6. Every number, threshold, enum value and constant traces to a decision (`Dnn`), an ADR, an invariant or a golden under `packages/<ctx>/goldens/`, with a `Source:` line where the trace is not obvious — a constant with no source is a finding. The diff describes Nech only: a name of, a path into, or an origin or attribution header for another codebase — in code, comments, docs, file names or commit messages — is a finding (D72, §4.6).
 7. Gates run through `tooling/gates.ts`, never `&&`; always `--force`, 0 cached. The author's transcript proof is in the PR body under `Gate`.
 
-**Review mode (D52).** Greptile is the single reviewer bot: it reviews every PR and every thread it opens is resolved or answered before merge. **Schema/RLS, door and money-kernel PRs are also human-reviewed** by the owner, synchronously, before `safe-merge.sh` runs. UI, jobs and docs PRs merge on green gates + Greptile; the owner reads them asynchronously.
+**Review mode (D52).** Greptile is the single reviewer bot: it reviews every PR and every thread it opens is resolved or answered before merge. **Schema/RLS, door, money-kernel and billing PRs are also human-reviewed** by the owner, synchronously, before `safe-merge.sh` runs. A billing PR is one that touches `apps/api/src/services/access/billing/**`, `/webhook/stripe`, `90_billing.sql` or `packages/permissions/src/plans.ts` (DZ-79). UI, jobs and docs PRs merge on green gates + Greptile; the owner reads them asynchronously.
 
 ## 1. PR kinds at a glance
 
@@ -24,6 +24,7 @@
 | UI | the route folder → the nuqs parser module → page/components → `packages/ui` tokens | `bun run build`, `design-system-check`, `bun run shots --routes <routes>`, e2e lane tag, `docs:check`, axe | `owner@` / `other@`, light + dark | §2.4 |
 | Jobs (`apps/jobs`, `packages/jobs`) | task id + zod payload in `packages/jobs` → the thin wrapper → the service body in `apps/api/src/services/<ctx>/` → the trigger site | `typecheck`, task unit test, `trigger dev` dry run, `env-inventory` | `nech_jobs` / `authenticated` on `private.*`; `owner@` / `admin@` | §2.5 |
 | Docs / ADR | ADR header + `Dn` numbering → `docs/adr/README.md` row → the brief's session log → `docs/product/decision-log.md` | `bun run docs:check` | — | §2.6 |
+| Billing (DZ-79) | the plan-transition test → the webhook idempotency test → `price-lock.test.ts` → `cooling-off-refund.test.ts` → `apps/api/src/services/access/billing/**`, `/webhook/stripe`, `90_billing.sql`, `packages/permissions/src/plans.ts` | `bun run test --filter=@nech/api`, pgTAP, `typecheck`, `parity:doors`, `env-inventory`, `docs:check` | `owner@` / `other@`; `owner@` / `pat-read` (`billing.write`); `owner@` on a `lapsed` Space | §2.1 · §2.2 · §2.3 |
 
 ## 2. Per kind
 
@@ -31,22 +32,25 @@
 
 - [ ] File `NN` sits inside the owning context's band (`docs/product/programme.md` §3 rule 3) and the header comment names the context (D39); the migration version is in the stack lane's minute decade with its `-- stack lane: <key>` header (`migration-versions.test.ts`).
 - [ ] `ENABLE` + `FORCE ROW LEVEL SECURITY`; `revoke all … from anon`; an **explicit grants block** naming `authenticated`, `nech_api`, `nech_jobs`. No DELETE grant to `authenticated` on Provider-fed tables (`merged_into_id` / `superseded_by_id`, never hard delete — ADR 0014, I14).
-- [ ] `private.*` (`api_keys`, `oauth_*`, `provider_credentials`, `saltedge_customers`, `platform_admin`, `platform_audit`): **no** grant to `authenticated`, `nech_jobs` reaches it only through `SECURITY DEFINER` functions. The missing grant is the control — a `42501` here is correct behaviour, not a bug to fix (ADR 0009, D20).
+- [ ] `private.*` (`api_keys`, `oauth_*`, `provider_credentials`, `saltedge_customers`, `platform_admin`, `platform_audit`, `platform_settings`, `billing_customers`, `billing_events`): **no** grant to `authenticated`, `nech_jobs` reaches it only through `SECURITY DEFINER` functions. The missing grant is the control — a `42501` here is correct behaviour, not a bug to fix (ADR 0009, D20).
 - [ ] **Data minimisation** (D68): every new column, in any table of the `public` or `private` schema, carries `comment on column … is '<purpose>'` with the purpose the brief's contract row states, and a field without one is not collected — B02's pgTAP `purpose.test.sql` fails on any `public` or `private` column whose comment is missing or empty. Identity data is the User's verified email (Supabase Auth) and `private.saltedge_customers.eula_accepted_at`, nothing more; a new personal-data column needs a new decision and an ADR naming its purpose, and joins the GDPR export/delete cascade in the same PR.
 - [ ] Policies use `private.space_ids_for_user()` with `(select auth.uid())`; `space_id` is the leading column of every index the policy needs; no re-derived predicate. Globals (`merchants*`, `institutions`, `provider_routes`, `securities*`, `fx_rates`, `currencies`, global `categories`) are read-all / write-none for users; writes only through the audited superadmin door (I9, D34).
-- [ ] Money: `amount_minor bigint` + `currency char(3)` + `currencies(code, exponent)`; rates `numeric(20,10)`; FX snapshot columns (`base_amount_minor`, `base_currency`, `fx_rate`, `fx_rate_date`) on every monetary row (D19, ADR 0003). A `numeric(10,2)`, a float, or a bare `amount` is a finding.
+- [ ] Money: `amount_minor bigint` + `currency char(3)` + `currencies(code, exponent)`; rates `numeric(20,10)`; FX snapshot columns (`base_amount_minor`, `base_currency`, `fx_rate`, `fx_rate_date`) on every monetary row (D19, ADR 0003), except a price (`space_billing`, §2.3). A `numeric(10,2)`, a float, or a bare `amount` is a finding.
 - [ ] `effective_date` is generated as `coalesce(authorized_date, booked_date)` and is the only date the row's FX, budgets, recurring and Sankey logic read (D50, ADR 0012).
 - [ ] Enums are `text + CHECK` from the vocabulary module; activity types are registry, not CHECK.
 - [ ] Realtime: `NN_realtime.sql` broadcast triggers + `realtime.messages` policy; no Postgres Changes publication (D46).
 - [ ] Storage policies, `security_invoker` views, `SECURITY DEFINER` functions and constraint triggers are hand-written migration SQL (`db diff` drops them).
 - [ ] **Additive-only** (D22, `docs/DEPLOYMENT.md` §4). `safe-merge.sh` applies the migration to `staging` and production **before** the squash, so the code already on `main` must run against the new schema: a drop, rename, in-place type change or tightened CHECK is a finding; the contract step ships ≥ 1 release later as its own PR.
+- [ ] **Retention** (DZ-81): the new table's comment ends `retention: <json>` with the clause the brief states, and `docs/PRIVACY.md` §3 has its row (`docs:check` leg `retention`; B02/S3's `retention.test.sql` refuses a table without one).
+- [ ] **Billing grants** (DZ-79): `spaces.plan` is absent from the `authenticated` and `nech_jobs` UPDATE grants; `space_billing` has no `nech_jobs` write grant.
+- [ ] **Market routes** (DZ-78): a PR that inserts or flips a `provider_routes` row cites a closed `market-review` issue with gates a–h ticked, shows the `provider_routes_list` read-back on all four doors, and changes no connect code path (`second-market.test.ts` green).
 - [ ] pgTAP persona matrix: `owner@` sees the row; `other@` sees absence; `pat-read` cannot write; `authenticated` and `nech_jobs` cannot read `private.*`; `INSERT … RETURNING` works for the intended role. The reviewer runs `bun run test` on their own lane stack.
 - [ ] After merge the author re-seeds their lane stack (`bun run reset && bun run seed`, `docs/RUNBOOK.md` §local).
 
 ### 2.2 Door
 
 - [ ] `.meta({ rest, mcp, scope })` present, or the procedure is on the portal-only list with its reason (credential management, OAuth consent, bank-connect callbacks, Salt Edge EULA acceptance, UI preferences — D21, ADR 0006). `tooling/parity/doors.ts` is green for tRPC + REST `/v1` + MCP + CLI.
-- [ ] New scope added to `packages/permissions/src/scopes.ts` with its alias; `merchants.admin` stays non-grantable to third-party tokens (D38).
+- [ ] New scope added to `packages/permissions/src/scopes.ts` with its alias; `merchants.admin` stays non-grantable to third-party tokens (D38); `billing.write` is in no alias (DZ-79).
 - [ ] Ladder level is right: `spaceProcedure` (RLS tx) for Space data; `rowScoped` for id-addressed reads with the byte-identical 403 for a missing or foreign row; `privilegedProcedure` only where `private.*` is written and the write is audited; `internalProcedure` only for Trigger → API; `superAdminProcedure(capability)` for globals, AAL2, no act-as (ADR 0009, D34).
 - [ ] Router is thin: zod → service → return. Business logic in a router, or a service importing another context's tables, is a finding (`tooling/boundaries.test.ts`).
 - [ ] Mutations emit ≥1 audit-band Activity **after commit** with `undo` where the verb is reversible; destructive doors demand the confirm token (I13). Errors follow ADR 0006 D7's one body `{error, code, reason?, requiredScope?, requestId}`: a missing or foreign row → 403 `FORBIDDEN` (byte-identical), a missing scope → 403 `SCOPE_REQUIRED` with `requiredScope`, a state conflict → 409 `CONFLICT`, no confirm token → 412 `CONFIRM_REQUIRED`; never a 500 from a permissive body re-parsed strictly.
@@ -54,6 +58,8 @@
 - [ ] CLI command regenerated from the operationId; `nech <group> <verb> --json` round-trips the same integers.
 - [ ] Write path **and** read path shown on all four doors for the ALLOW persona (§4.3).
 - [ ] Walk the pair: `owner@` gets the row; `other@` gets absence and the error never names the row; `pat-read` gets 403 with `requiredScope`; naming the tool in the key's `disabled_tools` hides it from `tools/list`.
+- [ ] **Merchant governance** (DZ-75): governance doors expose Space-derived text only from submissions or the Promotion-candidate aggregate (I9b), and show Space counts below 3 as "fewer than 3"; no submitter or reviewer id on `merchants` or `merchant_submissions`; every governance write is `confirm: true` with a `platform_audit` row that holds no descriptor or evidence; no `sharp` or other copyleft image library.
+- [ ] Logs, Trigger outputs, Sentry context and PostHog properties carry ids and enums only — never an amount, descriptor, Merchant name, email or token (DZ-81).
 
 ### 2.3 Money / ledger kernel
 
@@ -64,6 +70,9 @@
 - [ ] `flow_type` precedence is D46 and refunds net against the purchase category, never income (I6, ADR 0013); Sankey Σ sources = Σ sinks per period (I3b).
 - [ ] `finance-math` uses `financial` as the test oracle; card interest is the transactor/revolving state machine with per-bucket ADB × DPR (I11, ADR 0016); loan interest is recognised exactly once (I17).
 - [ ] The reviewer re-derives one published number by hand from the fixture (a transfer spread, one card cycle's interest, one month's I3b balance) and writes the arithmetic in the review.
+- [ ] Budgets (ADR 0017, DZ-73): I22 holds for every currency on every day of the goldens; Budgets reads Ledger only through `budgetRows` / `balanceOn`.
+- [ ] Investments (DZ-80): a quantity or price as a JS number, or stored outside `numeric(38,18)`, is a finding; a cost-basis method, matching window or country in code is a finding — it is a `cost_basis_rules` row; a quote-unit shift applied anywhere but ingest or the trade and price Doors is a finding; a Disposal computed against zero or missing cost is a finding (missing acquisitions are `not_available`).
+- [ ] Exception: `space_billing.price_minor` + `currency` is a price, not a ledger amount — integer minor units, no FX snapshot (DZ-79).
 
 ### 2.4 UI
 
@@ -75,7 +84,8 @@
 - [ ] Merchant and Institution logos render as plain `<img loading="lazy" referrerpolicy="origin">`, never `next/image`; identification-only ≤128px; never on auth screens.
 - [ ] Copy is en-GB with keyed strings (D16) and uses glossary terms verbatim; the `docs:check` forbidden-words leg (scope `ui`, `docs/product/glossary.md` §Forbidden words) is green; numbers, dates and money formatted per User with `Intl`.
 - [ ] Empty / loading / error / denied states reachable in the e2e lane tag; mobile 390 checked; axe clean; kbd hints where the spec lists keys.
-- [ ] Home (`/`) changes keep the chat-first home (D32): Assistant input + widgets, net worth / Sankey mini / upcoming Bill occurrences.
+- [ ] Home (`/`) keeps DZ-74: Assistant input (top from md, bottom below md), Attention strip only when non-empty and never for suggestions, Widgets safe to spend · upcoming bills · money flow · net worth at fixed heights, Sample preview never written.
+- [ ] Assistant changes (DZ-74): every new mutation Door is classified in `CHAT_WRITE_POLICY`; confirm and `approve` Doors wait for Approval and the model never sees a confirm token (I23); an injected-descriptor fixture runs no gated call; markdown renders no images and no non-Nech links; the prompt keeps information-not-advice.
 - [ ] The two persona links side by side (`owner@`, `other@`), light + dark, in the `## Screenshots` comment (D64).
 
 ### 2.5 Jobs
@@ -83,6 +93,8 @@
 - [ ] Payload zod schema carries **IDs and cursors only** — no rows, no descriptors, no tokens (ADR 0005); outputs are counts and ids, tags are opaque ids, metadata and `ctx.log` lines carry ids only, and `apps/jobs` has no `console.*` — Trigger.dev Cloud stores run data in AWS `us-east-1` (D66, R15). Idempotency key `task:entity:cursorOrHash`.
 - [ ] `queue.concurrencyLimit ≤ 10` on DB-touching tasks; per-run pool `max: 1`; crons via `gatedCron` on `NECH_CRONS_ENABLED`; one fan-out cron per family, never a per-Space schedule.
 - [ ] Database as `nech_jobs`; no read of `SUPABASE_SECRET_KEY`, `NECH_ENCRYPTION_KEY` or a Provider key (`env-inventory` refuses them on Trigger). Anything needing a decrypted token or Storage calls the API through `internalProcedure` with `connection_id`.
+- [ ] Email and push only through `internalProcedure notifications.send`; no Resend or VAPID key on Trigger (DZ-76).
+- [ ] Logs, Trigger outputs, Sentry context and PostHog properties carry ids and enums only — never an amount, descriptor, Merchant name, email or token (DZ-81).
 - [ ] Triggered **after commit** with the inline fallback for local/CI runs; status via `sync_runs` + Broadcast-from-DB; failure leaves a visible state, never a silent retry.
 - [ ] Post-upsert fan-out order honoured: enrich → transfers → duplicates → recurring → inbox.match → rollup → broadcast.
 - [ ] Webhook routes write `provider_webhooks` first, verify over raw bytes, answer 200 on drop, never throw at module scope.
@@ -101,9 +113,11 @@
 | The owner's own rows (Accounts, Transactions, Transfers, Inbox items …) | `owner@` | `other@` (a second User with their own Space) | absence in lists; on an id-addressed door the 403 byte-identical to a missing row (ADR 0006 D7, ADR 0009 D2) — never a body that confirms existence |
 | A write with a read-only token | `owner@` (Supabase JWT) | `pat-read` (API key scoped `*.read`) | 403 `{code:"SCOPE_REQUIRED", requiredScope:"<ctx>.write"}`; the MCP tool is absent from `tools/list` when in `disabled_tools` |
 | `private.*` — tokens, API keys, OAuth rows, Salt Edge customer ids | the Fly API inside `privilegedProcedure` | a raw `authenticated` read; a raw `nech_jobs` read | `42501`; `nech_jobs` succeeds only through the named `SECURITY DEFINER` function |
-| Platform Admin doors (`merchants_review_*`, the `(admin)` route group) | `admin@` at AAL2 | `owner@`; `admin@` without AAL2 | FORBIDDEN; a Platform Admin never sees a User's Transactions |
+| Platform Admin doors (`merchants_review_queue\|approve\|reject\|update\|retire\|takedown\|merge`, the `(admin)` route group) | `admin@` at AAL2 | `owner@`; `admin@` without AAL2 | FORBIDDEN; a Platform Admin never sees a User's Transactions |
 | A destructive door (`duplicates_merge`, `transactions_delete`, `imports_undo`, `connections_disconnect`) | `owner@` with the confirm token | `owner@` without it | refused with the confirm-token error; nothing written; no Activity |
 | Jobs | `nech_jobs` on `public` Space tables | `nech_jobs` on `private.*` | denied except via `SECURITY DEFINER` |
+| A real-bank connect before the Live cut-over (Test access, DZ-84) | `owner@` (the Space named in `saltedge.test_access`, client status `test`, country in `countries`) | `other@`, plus `owner@` for a country outside `countries` | `not_enabled` / `provider_unsupported` with the CSV sentence on all four doors; no Provider call made; no Connection row |
+| Erasure (`profile_delete`, `profile_delete_cancel`, DZ-81) | `owner@` (Supabase JWT; scope `profile.delete`) | `pat-read`, an `all` key, an OAuth token | 403 `SCOPE_REQUIRED` with `requiredScope: "profile.delete"`; nothing written; no Activity |
 
 `admin@` alone proves nothing — it is also a User with a Space.
 
@@ -114,8 +128,8 @@
 
 ### 4.2 Money and dates (THE Nech defect class)
 - [ ] Every amount is an integer in the Account's currency; `original_*` carries a Provider's foreign amount; a row that cannot be reconciled is `status=needs_review`, never silently converted (I12).
-- [ ] FX at `effective_date` for spend, at report date for balances and holdings; a missing rate blocks the row, never defaults 1:1 (I10).
-- [ ] `kind ∈ {transfer, cc_payment, cash_advance, balance_transfer, loan_payment, cash_withdrawal}` never counts as spend, income or budget (I3); `locked_fields` survive sync, enrichment and Rules (I5).
+- [ ] FX at `effective_date` for spend, at report date for balances and holdings; a missing rate blocks the row, never defaults 1:1 (I10). Cost basis converts each trade at its own date into the tax currency; holdings convert at the report date (DZ-80).
+- [ ] `kind ∈ {transfer, cc_payment, cash_advance, balance_transfer, loan_payment, cash_withdrawal}` never counts as spend or income (I3); in budgets it follows ADR 0017 D3 — no effect between counted Budget Accounts in one currency, `cc_payment` uses up its Card payment Envelope, boundary Transfers use up a linked Envelope or reach the pool (I16); `locked_fields` survive sync, enrichment and Rules (I5).
 - [ ] "not available" and "partial" are states, not zeros.
 
 ### 4.3 Write path vs read path
@@ -128,6 +142,7 @@ The write is right; the read-back is absent, projected wrong, or hidden by RLS. 
 ### 4.4 Secrets and runtimes
 - [ ] `docs/DEPLOYMENT.md` §5 has a row for every new variable in every runtime whose code reaches it; Vercel carries no `DATABASE_*` / `SUPABASE_SECRET_KEY`; Trigger carries no `NECH_ENCRYPTION_KEY` / Provider key (`tooling/env-inventory.test.ts`).
 - [ ] Model ids come from `NECH_MODEL_FAST` / `NECH_MODEL_SMART`; no date-suffixed or retired literal (`model-ids.test.ts`, D36).
+- [ ] Every Gateway call goes through `gatewayOptions()` (`zeroDataRetention: true`), and none uses the Files API, Batches or code execution (DZ-81).
 
 ### 4.5 Data minimisation (D68)
 - [ ] Every new stored field — column, jsonb key, Storage object, Activity payload, job output or log field — has a documented purpose; a field without one is not collected. A column states it as a non-empty `comment on column` taken from the brief's contract row (`purpose.test.sql` covers every column of every `public` and `private` table). Personal data beyond the User's email and the Salt Edge EULA timestamp needs a new decision and an ADR naming its purpose.
@@ -135,6 +150,16 @@ The write is right; the read-back is absent, projected wrong, or hidden by RLS. 
 ### 4.6 Nech only (D71, D72)
 - [ ] Code, comments, docs, file names and commit messages describe Nech only: no other codebase named, no path into one, no origin or attribution header on a file, no licence text for copied code. A constant or an algorithm is justified by the brief, an ADR or a golden.
 - [ ] A new dependency's licence is on the allowlist (`licenses` leg, D71); nothing listed in `tooling/never-build.txt` returns (`never-build` leg, ADR 0002); no tracked file holds a token whose SHA-256 `tooling/never-name.sha256` lists (`never-name` leg, ADR 0001 D2) — that list holds tokens of codebases the docs must not name (DZ-72), and the owner adds a hash, never a word.
+
+### 4.7 Notifications and mail (D76)
+- [ ] A row in `NOTIFICATION_DEFINITIONS` (`packages/notifications/src/registry.ts`, ADR 0019) for every new notify-band type, with `class` `service|security|legal`, `copyKey` and `entityScope`.
+- [ ] No promotional content or tips in any email.
+- [ ] Subject test green: no amounts, names or identifiers in a subject or push text; a `legal` notice's body carries its statutory fields (amount, due date, how to cancel) whatever `email_detail` says, its subject none.
+- [ ] The minimal-mode body shown in a Mailpit screenshot beside full mode.
+- [ ] No signed URL or account identifier in mail.
+- [ ] RFC 8058 `List-Unsubscribe` headers on service-class mail, never on security or legal notices; the HMAC token names the Space and its types.
+- [ ] Render deterministic (the Resend `Idempotency-Key` is the delivery id); quiet hours, caps and freshness respected.
+- [ ] Push payload ids only.
 
 ## 5. Session hand-off acceptance
 
@@ -150,8 +175,8 @@ A session PR is accepted when all of these are true:
 ## 6. Merge rules
 
 - **Draft first.** The draft PR opens at the first checkpoint, not at the end, so CI, Greptile threads and screenshots accumulate on it (D65). `ready_for_review` arms the `pr-screenshots` and `session-log` gates.
-- **Squash via `tooling/merge/safe-merge.sh <pr>`**, never the GitHub button — except in W0 before B03/S5 lands the script, when the owner squashes in the GitHub UI after a green `check` on a branch up to date with `main`, every thread resolved and the body read by eye for closing keywords (`docs/product/sessions.md` §0, W0 bootstrap). It refuses unless: the PR is not a draft; `check` is green on the **exact head SHA** (the exact-tree rule — the tree CI tested is the tree merged; branch protection requires the branch up to date with `main`); every review thread, Greptile's included, is resolved; the body opens with `Part of #<issue>` and contains no closing keyword; `pr-screenshots` and `session-log` are satisfied; and, for a PR `check.yml` has labelled `kind:schema`, `kind:door` or `kind:money` from its paths filter, an approving review from the owner exists (D52). The squash title is the PR title; `Claude-Session:` trailers are kept.
+- **Squash via `tooling/merge/safe-merge.sh <pr>`**, never the GitHub button — except in W0 before B03/S5 lands the script, when the owner squashes in the GitHub UI after a green `check` on a branch up to date with `main`, every thread resolved and the body read by eye for closing keywords (`docs/product/sessions.md` §0, W0 bootstrap). It refuses unless: the PR is not a draft; `check` is green on the **exact head SHA** (the exact-tree rule — the tree CI tested is the tree merged; branch protection requires the branch up to date with `main`); every review thread, Greptile's included, is resolved; the body opens with `Part of #<issue>` and contains no closing keyword; `pr-screenshots` and `session-log` are satisfied; and, for a PR `check.yml` has labelled `kind:schema`, `kind:door`, `kind:money` or `kind:billing` from its paths filter, an approving review from the owner exists (D52). The squash title is the PR title; `Claude-Session:` trailers are kept.
 - **Migrations merge after they are applied.** For a PR that adds files under `packages/supabase/supabase/migrations/`, `safe-merge.sh` dispatches `production.yml`'s `migrate` job (definition from `main`, `migrate_pr=<n>`), waits for the `staging` and production read-back, and only then squashes (D22, `docs/DEPLOYMENT.md` §4). If the squash then fails, that PR merges next — production now holds its versions (`docs/DEPLOYMENT.md` §8).
 - **Batches go through `tooling/merge/merge-queue.sh`**: serial — rebase, re-run `check`, merge — one PR at a time. **Red-`main` hold:** nothing merges while `main`'s `check` is red; the fixing PR goes first.
-- **Human review** for schema/door/money PRs happens on the PR, as threads; a silent approve with open threads is a finding against the reviewer.
+- **Human review** for schema/door/money/billing PRs happens on the PR, as threads; a silent approve with open threads is a finding against the reviewer.
 - **After merge** the author re-seeds their lane stack and posts the `## Hand-off` comment if it is not already there.

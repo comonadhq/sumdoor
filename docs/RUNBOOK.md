@@ -1,17 +1,23 @@
 # RUNBOOK — Nech
 
-**What:** the operating procedures an agent or the owner runs by hand — local stacks and ports, the hosted Supabase checklist, lane stacks, the Salt Edge and Plaid lifecycles, Resend inbound, the backup/restore drill and incident basics. **Why:** these steps are not gated by CI and therefore drift; written once with the exact ports, commands and dates they keep three lanes off each other's databases and the owner's bank Connections alive through the Salt Edge Test-status clock. **How:** each § is self-contained. The port tables in §local are test fixtures — `tooling/stack/lanes.test.ts` asserts they equal `LANE_PORTS` cell for cell (D63) — so change both or neither. Deployment facts (topology, variables, pipeline) live in `docs/DEPLOYMENT.md`; this file never repeats them.
+**What:** the operating procedures an agent or the owner runs by hand — local stacks and ports, the hosted Supabase checklist, lane stacks, the Salt Edge and Plaid lifecycles, enabling a Market, Resend sending and inbound mail, billing, market-data prices, Merchant takedowns, the backup/restore drill, incident and breach basics and privacy requests. **Why:** these steps are not gated by CI and therefore drift; written once with the exact ports, commands and dates they keep three lanes off each other's databases and the owner's bank Connections alive through the Salt Edge Test-status clock. **How:** each § is self-contained. The port tables in §local are test fixtures — `tooling/stack/lanes.test.ts` asserts they equal `LANE_PORTS` cell for cell (D63) — so change both or neither. Deployment facts (topology, variables, pipeline) live in `docs/DEPLOYMENT.md`; this file never repeats them.
 
 | § | Section |
 |---|---|
 | local | ports, portless, bootstrap, seed and reset, personas |
 | supabase | hosted project checklist |
 | stack:new | per-worktree lane stacks |
-| saltedge | Pending → Test → Live/Partner, keys, callbacks, the 90-day clock |
+| saltedge | Pending → Test → Live/Partner, keys, callbacks, the 90-day clock, Test access, start checklist, grant day, expiry drill |
 | plaid | sandbox now, Production request for Comonad Limited |
-| resend | inbound mail: MX, webhook, limits (R5) |
+| markets | enabling a Market: `market-review` gates a–h, dry run, enable, turn-off (DZ-78) |
+| resend | sending on `mail.nech.ai` (region, Apple relay, delivery events, suppressions) and inbound mail on `inbox.nech.ai` (R5) |
+| billing | Stripe: Price versions, refunds, Event replay, `comp`, VAT watch, route turn-off, a new sales market (DZ-79) |
+| prices | market-data vendor, held closes, backfill, manual fallback (DZ-80) |
+| merchants | Merchant takedown, erasure and retire (DZ-75) |
 | backup | backup and restore drill |
 | incident | first ten minutes, known failure shapes, data-fix policy |
+| breach | personal-data breach: contain, assess, report, record (DZ-81) |
+| privacy-requests | `privacy@` triage, identity, one-month answer, Salt Edge forwarding, erasure alert (DZ-81) |
 
 ## §local — development environment
 
@@ -56,17 +62,22 @@ bun run dev:jobs                         # trigger dev — default stack only (o
 bun run test · bun run docs:check · bun run typecheck · bun run build   # gates, via tooling/gates.ts, never &&
 bun run shots --routes /transactions,/flow                              # D64 screenshots on your lane stack
 bun run session start|checkpoint|handoff|resume|stale B07/S2           # D65
+stripe listen --forward-to http://localhost:3502/webhook/stripe        # B34: Stripe test-mode Events to the local api (DZ-79)
 ```
+
+**Billing locally** (B34, DZ-79): `stripe listen` prints the webhook signing secret for `STRIPE_WEBHOOK_SECRET` in your `.env`; trial end, renewal reminders and cooling-off are exercised on Stripe test clocks — one clock per scenario (trial → `lapsed`; renewal → reminder; cooling-off cancel → refund), advanced in test mode — never by editing dates in the database. §billing has the hosted procedures.
 
 **Seed and reset** (skill `seed-and-reset`, B04): `bun run seed` and `bun run reset` run freely on a lane stack you own. On the **shared default stack, never** `bun run supabase:reset` / `supabase db reset` — it belongs to the owner's browser sessions and the only `trigger dev` worker; to start clean, reset your own lane (`bun run stack:down <lane> --purge && bun run stack:new <lane>`). Re-seed after every `bun run test` on any stack (`bun run test ; bun run seed` — pgTAP and query suites write). Seed data is synthetic only — the `pr-screenshots` bucket is public (D64); the owner's CSV fixtures (T10, D58) live in the private fixtures folder outside the repo and reach the repo only as anonymised goldens.
 
-**Seeded personas** (names fixed here so REVIEW §3 and briefs can cite them; B04 lands the seed). Sign-in is email OTP read from Mailpit (`http://127.0.0.1:54824`); e2e injects session cookies.
+**Seeded personas** (names fixed here so REVIEW §3 and briefs can cite them; B04 lands the seed). Sign-in is email OTP read from Mailpit (`http://127.0.0.1:54824`); e2e injects session cookies. An e2e that onboards or adds data mints its own User per test through `tooling/auth/mint-user.ts` and never writes `fresh@` or `empty@` (AGENTS.md §9, test residue).
 
 | Persona | Who | Proves |
 |---|---|---|
-| `owner@nech.localhost` | the owner's Space, GBP / UK / `Europe/London` (D58), 12 months of synthetic Transactions across Monzo-, Revolut-, Amex-, EU- and US-shaped Accounts | ALLOW rows |
-| `other@nech.localhost` | a second User with their own Space and three Accounts | DENY = absence |
-| `admin@nech.localhost` | a User whose row is in `private.platform_admin` (`governance`), TOTP enrolled | the `(admin)` plane at AAL2; FORBIDDEN below AAL2 |
+| `owner@nech.localhost` | the owner's Space, onboarded, GBP / UK / `Europe/London` (D58), 12 months of synthetic Transactions across Monzo-, Revolut-, Amex-, EU- and US-shaped Accounts | ALLOW rows |
+| `other@nech.localhost` | a second User, onboarded, with their own Space and three Accounts | DENY = absence |
+| `admin@nech.localhost` | a User, onboarded, whose row is in `private.platform_admin` (`governance`), TOTP enrolled | the `(admin)` plane at AAL2; FORBIDDEN below AAL2 |
+| `fresh@nech.localhost` | signed up, not onboarded (`home_country`, `base_currency` and `onboarded_at` null; DZ-77); read-only — never written by a test | `/onboarding` screenshots |
+| `empty@nech.localhost` | onboarded `US` / `USD` / `en-US` / `America/New_York`, no Accounts; read-only — never written by a test | empty-state screenshots on non-UK formats (`design-system.md` §4.1) |
 | `pat-read` | API key `nech_pat_…` on the owner's Space, scopes `*.read`, printed by `seed` and written to `.env.seed` | 403 with `requiredScope`; `disabled_tools` |
 | `nech_jobs` | the Postgres role, local password `nech_jobs` | cannot read `private.*` except via `SECURITY DEFINER` |
 
@@ -125,23 +136,57 @@ bun run stack:down <lane> [--purge]
 
 Rules: every Supabase CLI command for a lane runs from `packages/supabase` with `--workdir .stack/<lane>` (`supabase db push --local --workdir .stack/<lane>`, then `supabase migration list --local --workdir .stack/<lane>`) — a bare `--local` acts on the shared default stack (AGENTS.md §9). A lane runs `bun dev` with its own `.env` and reaches its dashboard at `http://localhost:3511` (`a`), `3521` (`b`), `3531` (`c`) or `3541` (`ops`) — no portless alias per lane; `trigger dev` runs on the default stack only; `stack:down <lane> --purge` before re-rendering a lane on a different block (Supabase identifies a stack by `project_id`, so a re-render attaches, it does not move). `lanes.test.ts` fails if the §local tables and `LANE_PORTS` differ in any cell.
 
-## §saltedge — Pending → Test → Live/Partner (D25, D26, D49, D50)
+## §saltedge — Pending → Test → Live/Partner (D25, D26, D49, D50, DZ-82, DZ-84)
 
 | Status | What it allows | Limits | Nech uses it for | When |
 |---|---|---|---|---|
-| **Pending** | fake providers only (`fakebank_simple_xf`, `demo_with_custom_data_client_xf` — CSV-driven), full API shape | categorisation quota (≈ 10k Transactions/month; R2 confirms) | CI fixtures, adapter snapshot tests, local dev, previews, `staging` | T3, W0 |
-| **Test** | real Institutions, the owner's own banks | **90 days, ≤100 Connections** | the owner's daily use from W2 (open: G16 (#208); default until answered: the owner's own Test-status Connections run before T11 through the seeded `GB → saltedge` route with `enabled` off), Trips/Recurring/Debts data | requested at the end of W1 with a chosen start date (G11, D50) |
-| **Live / Partner** | production; Partner Program = Salt Edge's AISP licence; customer creation needs only the User's verified email and the EULA acceptance (DZ-68) | per contract (R2) | launch: **UK Accounts only** (G14 (#177) → DZ-69) | application package filed in **W3** (B25); go-live gate ≤ grant + 75 days (B32); live UK Connections also wait for T11 (#174), the FCA registration of Comonad as Salt Edge Limited's agent — connect flows route by the Institution's country (`institutions.country_codes`, narrowed to the country the User picked) through `provider_routes` (B13); its row `GB → saltedge` is seeded by B16 and enabled once T11 is done; every other market stays disabled until its legal review (B32), and EU or other Accounts use CSV/manual import meanwhile |
+| **Pending** | fake providers only (`fakebank_simple_xf`, `demo_with_custom_data_client_xf` — CSV-driven), full API shape | 1,000 categorised Transactions a day (R2); fake Connections capped (10 in the v6 docs, 100 simulated in Partner ToU §4.1) | CI fixtures, adapter snapshot tests, local dev, previews, `staging` | T3, W0 |
+| **Test** | real Institutions, the owner's own banks | **90 days, ≤100 Connections** | Test access (DZ-84): the owner's Space only, for the markets in `saltedge.test_access.countries`, from the grant — requested only once Salt Edge's written confirmation is on file — until the Live cut-over or the end of Test access; Trips/Recurring/Debts data | Test-access application and written request with the chosen start date by M1 (2026-11-25); Request Test Access pressed within one working day of B17's full merge, with G16's confirmation on file (DZ-82) |
+| **Live / Partner** | production; Partner Program = Salt Edge's AISP licence; customer creation needs only the User's verified email and the EULA acceptance (DZ-68) | per contract (R2) | launch: **UK Accounts only** (G14 (#177) → DZ-69) | application package filed by M4 (B25/S11) and submitted for Live review ≥ 7 days before the go-live gate; go-live gate = grant + 75 days (B32, DZ-82); live UK Connections also wait for T11 (#174), the FCA registration of Comonad as Salt Edge Limited's agent — connect flows route by the Institution's country (`institutions.country_codes`, narrowed to the country the User picked) through `provider_routes` (B13); its row `GB → saltedge` is seeded by B16 and enabled once T11 is done; every other market stays disabled until it is enabled through §markets (DZ-78), and EU or other Accounts use CSV/manual import meanwhile |
 
-**The clock** (`docs/product/module-map.md` §5). Test expires 90 days after grant. The app's copy of the dates lives in `private.platform_settings` (`saltedge.test_requested_at`, `test_granted_at`, `live_applied_at`, `live_granted_at`), written through the superadmin door the day each event happens; the table below is the owner's note of the same dates. `platform.consent_watch` raises `test_status_expiring` at T−30, T−14 and T−7 days, and the connection-health page shows the expiry and the go-live gate from the day Test is granted (B16). Fallback if Live is late: CSV/manual import (D43), plus Plaid UK once a Custom contract exists (D47). GoCardless Bank Account Data is closed to new sign-ups, so Nech has no GoCardless adapter (D26, R1; the never-build list, ADR 0002).
+**The clock** (`docs/product/module-map.md` §5; DZ-82). Test ends at `greatest(grant + 90 days, saltedge.test_extension.until)`, computed only in `private.provider_access('saltedge')` (B13/S2, extended in B16/S8b); the go-live gate is grant + 75 days, fixed (DZ-50). The app's copy of the dates lives in `private.platform_settings` (`saltedge.test_requested_at`, `test_granted_at`, `test_extension`, `live_applied_at`, `live_granted_at`, and DZ-84's `test_access`), written through `superadmin.settings.*` in `(admin)/admin/settings` the day each event happens; the table below is the owner's note of the same dates. Readiness checks: T11 filed complete by grant + 15 days; at grant + 45 days and at each release checklist — SPA agreed, Live review submitted or passed, B32/S1 due by the gate; on the first miss, and by grant + 60 days at the latest, the owner asks Salt Edge in writing to extend, and the answer is stored as `saltedge.test_extension = {until, confirmation_ref}`. `platform.consent_watch` raises `test_status_expiring` at T−30, T−14 and T−7 days before the Test end, and the connection-health page shows the end and the go-live gate from the day Test is granted (B16). Fallback if Live is late: CSV/manual import (D43), plus Plaid UK only through the GB → plaid standby route (R3 fill, a contract naming GB, Comonad registered as Plaid Financial Ltd's FCA agent; DZ-78, §markets). GoCardless Bank Account Data is closed to new sign-ups, so Nech has no GoCardless adapter (D26, R1; the never-build list, ADR 0002).
 
-| Event | Date | Owner note |
-|---|---|---|
-| Pending registration, RSA public key uploaded | — | T3 |
-| Test requested · chosen start date | — | G11 |
-| Test granted → **expires** (= grant + 90 d) | — | |
-| Live/Partner application filed | — | B25 |
-| Go-live gate (= grant + 75 d) | — | B32 |
+| Event | Target (DZ-82) | Date | Owner note |
+|---|---|---|---|
+| Pending registration, RSA public key uploaded | now | — | T3 |
+| Test-access application and written request (chosen start, G16's confirmation, extension terms, SPA, T11 filing) | ≤ 2026-11-25 (M1) | — | T24 |
+| Test-access confirmation received (Salt Edge reference, markets covered) · `saltedge.test_access` written through the superadmin door | before Request Test Access is pressed | — | DZ-84 |
+| Request Test Access pressed | within one working day of B17's full merge (target 2026-12-16) | — | T3 (#127) |
+| Test granted (`test_granted_at`) | 2026-12-18 | — | |
+| T11 filed complete (grant + 15 d) | ≤ 2026-12-31 | — | T11 (#174) |
+| Live/Partner package filed | by M4 (2027-01-22); DZ-83's forecast P85 for B25/S11 replaces this target | — | B25/S11 |
+| Readiness check (grant + 45 d) | 2027-02-01 | — | |
+| Expiry drill (M5 release checklist) | ≤ 2027-02-12 | — | B32/S10 |
+| Extension asked if any check missed (grant + 60 d at the latest) | ≤ 2027-02-16 | — | `saltedge.test_extension` |
+| Live review submitted (≥ 7 d before the gate) | ≤ 2027-02-24 | — | B25/S11 |
+| Go-live gate (= grant + 75 d) | 2027-03-03 | — | B32/S1 |
+| Test end (= `greatest(grant + 90 d, test_extension.until)`) | 2027-03-18, or the extension date | — | |
+| Test access ended (Test end, Live granted or withdrawal) · record deleted; Test Connections removed at Salt Edge | at the Test end, B32/S1 or Salt Edge's withdrawal | — | DZ-84 |
+
+Write `saltedge.test_access` only after the confirmation is filed here; delete it at B32/S1 or on Salt Edge's withdrawal.
+
+**Test start checklist** (B17's last session posts it on T3, #127; the owner presses Request Test Access, or confirms the deferred activation, within one working day of it going green):
+
+1. B16 and B17 merged and deployed.
+2. `platform.consent_watch` running behind `gatedCron` with `NECH_CRONS_ENABLED` on.
+3. `superadmin.settings.*` live.
+4. G16's `saltedge.test_access` written with its `confirmation_ref`.
+5. I4b, I18 and `test_clock_expiry` green.
+6. The owner's CSV history imported for the Accounts to be connected.
+
+**Test grant day:**
+
+1. Write `saltedge.test_granted_at` from Salt Edge's grant notice.
+2. Connect Monzo, Starling, Barclays and Amex.
+3. Confirm that the I18 cutover leaves zero duplicates.
+4. Record each Institution's `max_fetch_interval`, `max_consent_days`, `extra.id` fill and whether `fetch_from_date` was honoured, on T3 and in B16's Open questions.
+
+**Test-expiry drill** (lane stack, fake provider, clock override; M5's release checklist and B32/S10):
+
+1. `platform.consent_watch` expires a `provider_status = test` Connection (`test_status_expired`).
+2. Its history stays `ready`.
+3. A CSV import into the same Account adds no duplicate.
+4. A reconnect under `supersedes_connection_id` merges (`bank.relink_merge`, I4b).
 
 **Keys and signing.** Generate one keypair per Salt Edge client — the Pending client (local, previews, `staging`) and the Test → Live client (production) — and keep the production private key only on Fly:
 
@@ -164,15 +209,32 @@ Every request carries `App-id`, `Secret`, `Expires-at` (unix, ≤ +60 s) and `Si
 - **Sandbox now (B13):** `PLAID_CLIENT_ID`, `PLAID_SECRET` (sandbox), `PLAID_ENV=sandbox` on Fly and in `.env`; sandbox users `user_transactions_dynamic` (moving data) and `user_custom` (scripted). Link opens from the dashboard's connect flow (B13/S5–S5b: Institution search → Plaid Link → account selection, steps held in URL state); `/transactions/sync` with the cursor saved only after the batch commits; `days_requested = 730`; `persistent_account_id` as the Account identity tier 1; `modified[]`/`removed[]` forwarded to the canonical row after a merge (I4).
 - **Webhooks:** `POST https://api.nech.ai/webhook/plaid`; verify the `Plaid-Verification` ES256 JWT against Plaid's JWKs cached by `kid`, compare the body sha256, reject >5 min skew; `provider_webhooks` first; 200 on drop. Register the webhook URL and the OAuth redirect URI (`NEXT_PUBLIC_APP_URL` + the connect callback path) in the Plaid dashboard per environment.
 - **UK/EU relink:** update mode is not available; consent renewal = `/item/remove` + a new link + `bank.relink_merge` under `supersedes_connection_id` (I4b). Call `/item/remove` on every disconnect — dormant Plaid Connections cost money.
-- **Production request (T9, R3, R17):** file the Production access form for **Comonad Limited (UK)** in W1 to learn the Custom-contract terms and minimum; UK/EU entities get no Trial/PAYG. `PLAID_ENV=production` and the production secret go on Fly only when the contract is signed (B32, W5); until then the Plaid Provider is sandbox-only and the connect UI hides it for real Institutions. Plaid Liabilities / Investments / Enrich / Recurring are US/CA only — UK Debts and Investments are manual-first (D31, D48).
-- **Logos:** Plaid `logo_url` is hotlinked through plain `<img>`; nothing is mirrored until R3 answers the caching terms.
+- **Production request (T9, R3, R17):** file the Production access form for **Comonad Limited (UK)** in W1 to learn the Custom-contract terms and minimum; UK/EU entities get no Trial/PAYG. `PLAID_ENV=production` and the production secret go on Fly only when the contract is signed (B32, W5); until then the Plaid Provider is sandbox-only and the connect UI hides it for real Institutions. Plaid Liabilities / Investments / Enrich / Recurring are US/CA only — UK Debts and Investments are manual-first (D31, D48). US/CA, the Plaid EU option and the GB standby follow DZ-78 (§markets); GB also needs Comonad on the FCA Register as Plaid Financial Ltd's agent.
+- **Logos:** Plaid `logo_url` is hotlinked on Plaid rows only (from B32/S4); Brandfetch is a browser hotlink; `media` holds only Platform Admin uploads until the R4 mirror (B32/S8).
 
-## §resend — inbound mail on `inbox.nech.ai` (D44, D57, R5)
+## §markets — enabling a Market (DZ-78)
 
-1. **Domains:** verify `nech.ai`; `mail.nech.ai` is the only sending domain (SPF, DKIM, DMARC; also the Supabase Auth SMTP sender); `inbox.nech.ai` is the receiving domain — add the MX record Resend's receiving page shows at the **lowest** priority, nothing else on that subdomain.
-2. **Addresses:** one per Space, `{slug}@inbox.nech.ai`, random and rotatable (`spaces.inbox_slug`, `inbox_slug_rotated_at`, door `inbox_rotate_address`); the old slug stops matching the moment it rotates. Catch-all routing on the subdomain is what R5 measures first.
-3. **Webhook:** one webhook URL, `https://api.nech.ai/webhook/resend-inbound`, event `email.received`, signing secret → `RESEND_WEBHOOK_SECRET`. The event is **metadata-only**: the handler verifies the Svix headers (`svix-id`, `svix-timestamp`, `svix-signature`) over the raw body, maps `to` → Space by slug, is idempotent on `message_id`, stores the SPF/DKIM verdict, writes `provider_webhooks`, answers 200 on drop, and enqueues `inbox.ingest` — which fetches the body with `emails.receiving.get` and the files with `attachments.list` (signed URLs expire → retry on 403 with backoff), applies the size cap and mime allow-list, skips non-PDF files under 100 KB, SSRF-allow-lists Resend hosts only, and uploads to `vault/{space}/inbox/` through the api's Storage door (Trigger never holds the Storage key).
-4. **Limits (R5)** — fill in with the measured values and date; until measured the adapter assumes the smaller of the two columns:
+A Market opens bank connections when its `provider_routes` row is enabled, and a row is enabled only when its `market-review` issue records gates a–h: (a) counsel's opinion on who provides AIS to the User and Comonad's status; (b) a Provider contract naming the market; (c) approved connect, privacy and marketing wording; (d) privacy notice, controller roles, transfer basis and, for the EEA, a GDPR Art 27 representative (T18); (e) consumer-law and language clearance; (f) the Assistant's AI disclosure live, allowance-headroom copy cleared or hidden; (g) verified seeds and synced Institutions; (h) a preview dry run with `second-market.test.ts` green. Priority picks which review is funded first — US → plaid; IE, NL, DE → one EU route; FR, ES, IT and CA after G17; GB → plaid only as a standby while GB → saltedge is off — and a market whose gates pass may open ahead of a stalled one. One opinion may cover several countries; GB's reference stays T11 (#174).
+
+1. Open a `market-review` issue from the template.
+2. Collect gates a–h on it, each with its evidence.
+3. Land any missing seeds (`country_profiles`, taxonomy, wrappers, `tax_rules`) through a B10 data PR.
+4. Run `platform.sync_institutions` for the country.
+5. Dry-run on a `preview` Supabase branch: `provider_routes_set` for the row, then `second-market.test.ts` green.
+6. In production, at AAL2: `nech provider-routes set <CC> <provider> --consent-kind <uk90|eu180|plaid> --enable --review nech-ai/nech#<n>`; read the confirm token's effect sentence and confirm (`superAdminProcedure('governance')`, scope `markets.admin`).
+7. Read back `provider_routes_list` on all four doors.
+8. Update the privacy and marketing copy the same day.
+9. Invite waitlisted residents of that country (non-owner invitations go only where gates d–f pass).
+10. Turn-off is the same command with `--disable`: new connects, reconnects and Consent renewals are refused; existing Connections sync until their Consent ends, and Provider removal always runs; Connected Plans in that country renew as Core after notice (§billing).
+
+## §resend — sending on `mail.nech.ai`, inbound mail on `inbox.nech.ai` (D44, D57, R5, DZ-76, T15)
+
+1. **Domains:** verify `nech.ai`; add `mail.nech.ai` with region Ireland (`eu-west-1`) and open and click tracking off — a region cannot be changed later without deleting and re-adding the domain; `mail.nech.ai` is the only sending domain (SPF, DKIM, DMARC; also the Supabase Auth SMTP sender; notices go from `notifications@mail.nech.ai`, ADR 0019); `inbox.nech.ai` is the receiving domain — add the MX record Resend's receiving page shows at the **lowest** priority, nothing else on that subdomain.
+2. **Apple relay:** in Apple Developer → Certificates, Identifiers & Profiles → Sign in with Apple for Email Communication, register `mail.nech.ai`, Resend's return-path subdomain, `notifications@mail.nech.ai` and `auth@mail.nech.ai`, so mail reaches Users who signed in with Apple's private relay address.
+3. **Addresses:** one per Space, `{slug}@inbox.nech.ai`, random and rotatable (`spaces.inbox_slug`, `inbox_slug_rotated_at`, door `inbox_rotate_address`); the old slug stops matching the moment it rotates. Catch-all routing on the subdomain is what R5 measures first.
+4. **Inbound webhook:** one webhook URL, `https://api.nech.ai/webhook/resend-inbound`, event `email.received`, signing secret → `RESEND_WEBHOOK_SECRET`. The event is **metadata-only**: the handler verifies the Svix headers (`svix-id`, `svix-timestamp`, `svix-signature`) over the raw body, maps `to` → Space by slug, is idempotent on `message_id`, stores the SPF/DKIM verdict, writes `provider_webhooks`, answers 200 on drop, and enqueues `inbox.ingest` — which fetches the body with `emails.receiving.get` and the files with `attachments.list` (signed URLs expire → retry on 403 with backoff), applies the size cap and mime allow-list, skips non-PDF files under 100 KB, SSRF-allow-lists Resend hosts only, and uploads to `vault/{space}/inbox/` through the api's Storage door (Trigger never holds the Storage key).
+5. **Delivery events (B29):** a second webhook, `https://api.nech.ai/webhook/resend-events`, for `email.bounced`, `email.complained` and `email.suppressed`, with its own signing secret → `RESEND_EVENTS_WEBHOOK_SECRET`; a bounce, complaint or suppression pauses that Space's email (`email_paused`, ADR 0019 D8).
+6. **Limits (R5)** — fill in with the measured values and date; until measured the adapter assumes the smaller of the two columns:
 
 | Limit | Assumed | Measured (date) |
 |---|---|---|
@@ -183,16 +245,51 @@ Every request carries `App-id`, `Secret`, `Expires-at` (unix, ≤ +60 s) and `Si
 | catch-all on a subdomain | supported | — |
 | inbound counts against the sending quota | yes | — |
 
-5. **Test after any change:** forward a PDF receipt and an HTML-only e-receipt to your own address; both become Inbox items (`type` receipt, extracted amount/date/Merchant guess, line items) and the receipt matches a seeded Transaction with a Match suggestion, never an auto-match (flag `auto_match_receipts` stays off until ≥ 20 labelled pairs exist — `docs/product/module-map.md` §7, `decision-log.md` §3). If R5 rules Resend inbound out, a replacement inbound supplier is an owner decision that amends ADR 0002 row 6 (Postmark is on the never-build list); no fallback adapter is built.
+7. **Test after any change:** forward a PDF receipt and an HTML-only e-receipt to your own address; both become Inbox items (`type` receipt, extracted amount/date/Merchant guess, line items) and the receipt matches a seeded Transaction with a Match suggestion, never an auto-match (flag `auto_match_receipts` stays off until ≥ 20 labelled pairs exist — `docs/product/module-map.md` §7, `decision-log.md` §3). If R5 rules Resend inbound out, a replacement inbound supplier is an owner decision that amends ADR 0002 row 6 (Postmark is on the never-build list); no fallback adapter is built.
+8. **Suppression removal:** the User resumes email in settings (`email_paused` off); the owner removes the address in Resend → Suppressions. Both are needed: Resend keeps refusing a suppressed address until it is removed there.
+9. **Staging tests (sending, B16/S10):** send to Resend's bounce, complaint and suppression test addresses and watch each event pause email; send to a Gmail test account and check that Gmail shows its unsubscribe control and that the DKIM `h=` tag lists `list-unsubscribe` and `list-unsubscribe-post` (RFC 8058).
+10. **Local:** with `RESEND_API_KEY` unset, notification mail goes by SMTP to Mailpit — `http://127.0.0.1:54824` on the default stack, each lane's `mailpit` port on a lane stack.
+
+Resend keeps account data and logs in the US whatever the sending region (DZ-81; `NOTICE.md` §2.3), so subjects and minimal bodies carry no personal or financial data (ADR 0019 D7).
+
+## §billing — Stripe (B34, DZ-79, ADR 0020)
+
+Hosted Stripe work is owner-only and happens in the live Dashboard or through the tools below; `billing.*` Doors and the `/webhook/stripe` route do the rest.
+
+- **Price change:** `bun tooling/billing/catalogue.ts --write` creates a new `Price` version with `transfer_lookup_key`, then `--check` is green. Never edit a `Price`, and never archive one to migrate Users off it — an active Plan keeps its price (ADR 0020 D3, D8).
+- **Refunds:** through `billing_cancel` (the cooling-off rules of ADR 0020 D6), or an owner refund in the Stripe Dashboard recorded the same day as a `private.platform_audit` row (§incident, data-fix policy).
+- **Event replay:** `billing.daily` replays the last 72 h of Stripe Events through the webhook handler; a manual re-send is in the Stripe Dashboard. Both are idempotent on `private.billing_events`.
+- **`comp`:** only through `superadmin.spaces.setPlan` at AAL2, audited.
+- **VAT watch:** Stripe Tax threshold monitoring; register and switch collection on for a jurisdiction before its threshold is crossed (T21).
+- **Route turn-off:** after `--disable` (§markets), confirm that the `plan_changing` notices went out (ADR 0019 D2) at least 30 days before each affected Connected renewal.
+- **Opening a sales market:** the `market-review` issue (§markets) → a `SALES_MARKETS` PR → `catalogue.ts --write` for its currency.
+
+## §prices — market-data prices (B27, DZ-80)
+
+- **Enabling a vendor:** after T12 records the licence, the superadmin Door sets the `price_sources` row's `licence_ref`, then `enabled = true`; a source without `licence_ref` never serves. If the licence asks for attribution, set `price_sources.attribution`, which the `/investments` footer shows (`NOTICE.md` §2.3).
+- **Token rotation:** `fly secrets set -a nech-api` with the vendor's new token (DEPLOYMENT §6); the token lives on Fly only.
+- **Catalogue:** re-run `investments.catalog_sync` from the Trigger dashboard after a vendor change or a missed weekly run.
+- **Held closes:** a close moving ≥ 50× is held (`security_prices.held = true`, counted in `sync_runs.stats.held_unit_flip`). Review each one: release it, or fix the Security's `price_exponent_shift` (a pence/pounds quote-unit flip), then run `investments.prices_backfill` for that Security.
+- **Fallback:** when the vendor is down or unlicensed, Users enter manual prices (`price_sources.priority`: manual, Plaid, vendor); nothing is fetched from a source without a licence.
+
+## §merchants — Merchant takedown, erasure and retire (B18, DZ-75)
+
+1. Verify the requester. A takedown comes from an address at the brand's registrable domain, or with evidence of rights; an erasure request comes from the person the listing names, whose identity is proved.
+2. At AAL2, run `nech merchants takedown <id> --ref <message-id>` or `nech merchants retire <id> --reason erasure|invalid --ref <message-id>` (`superAdminProcedure('governance')`, `platform_audit`).
+3. Read the confirm token's effect sentence and confirm.
+4. Check that the logo renders as a monogram — Space overrides included — and that the `media` object is gone.
+5. Record the date against the target — 5 working days for a takedown, one month for an erasure — then reply to the requester.
+
+A takedown keeps the name, because it describes the User's own payment. An erasure clears identifying fields and keeps `wikidata_id` / `nsi_id` only to block re-import. A closed business stays `approved`; `invalid` is for a listing that should never have existed.
 
 ## §backup — backup and restore drill (B31; first run before M4)
 
 Supabase Pro keeps daily backups for 7 days; PITR is not purchased (DEPLOYMENT §8). Storage objects (`vault`) are **not** in database backups. The drill proves a restore works and how long it takes — run it quarterly and after every release that changes `packages/supabase/supabase/schemas/`, on the `ops` lane stack, never on production.
 
-1. Download the latest backup (Dashboard → Database → Backups) and, monthly, a logical dump of our own: `pg_dump --no-owner --no-privileges --schema=public --schema=private --schema=util "$SUPABASE_DB_URL" | gzip > nech-$(date +%F).sql.gz` into the encrypted owner store [B31 fixes the store] — the URL is exported for that one command from the password manager, never written to `.env` (DEPLOYMENT §4); copy `vault` to a second bucket the same way [B31 fixes the tool].
-2. `bun run stack:new ops --no-start && supabase start` on the ops block; `psql postgresql://postgres:postgres@127.0.0.1:57022/postgres < nech-<date>.sql`.
+1. Download the latest backup (Dashboard → Database → Backups) and, monthly, a logical dump of our own, encrypted with `age` to the owner's offline key: `pg_dump --no-owner --no-privileges --schema=public --schema=private --schema=util "$SUPABASE_DB_URL" | gzip | age -r <owner-public-key> > nech-$(date +%F).sql.gz.age` into the owner store [B31 fixes the store]; only the last two monthly dumps are kept (DZ-81). The URL is exported for that one command from the password manager, never written to `.env` (DEPLOYMENT §4). The `vault` mirror is a weekly sync to a second bucket that propagates deletes, so an erased object leaves it within a week [B31 fixes the tool].
+2. `bun run stack:new ops --no-start && supabase start` on the ops block; `age -d -i <owner-key> nech-<date>.sql.gz.age | gunzip | psql postgresql://postgres:postgres@127.0.0.1:57022/postgres`; then `select private.reapply_erasures()`, which replays the tombstone ids kept 90 days so no erased Space returns (DZ-81).
 3. `bun run test` (pgTAP + query suites) against it; `bun dev:app` with the ops `.env`; open the owner's Space; compare `select count(*) from transactions` and the latest `sync_runs.finished` with production's numbers from the same day.
-4. Record date, backup id, bytes, minutes to usable, result and any gap in the table below. A drill that cannot restore `private.*` (encrypted with `NECH_ENCRYPTION_KEY`) is a failed drill — the key's escrow is part of the backup.
+4. Check that no restored `storage.objects` row points at an erased Space; then record date, backup id, bytes, minutes to usable, result and any gap in the table below. A drill that cannot restore `private.*` (encrypted with `NECH_ENCRYPTION_KEY`) is a failed drill — the key's escrow is part of the backup.
 
 | Date | Backup | Size | Minutes to usable | Result | Gap found |
 |---|---|---|---|---|---|
@@ -209,7 +306,8 @@ GDPR export (`export.space`, B31) is the per-Space twin of this drill: the zip m
 | Fly suspend / stale socket | first request after idle fails, then recovers | reconnect-on-error should absorb it; if not, `fly machine restart`; check pool `max: 8` was not raised |
 | Fly IPv6 egress lost | `/health/ready` reports the database `not_available` while Supabase's status is green; precedent: machines in `fra` lost public IPv6 egress on 2026-05-06, and Fly's advice was to recreate them ([R8](https://github.com/nech-ai/nech/blob/research/supabase-fly-platform-facts/docs/research/supabase-fly-platform-facts.md)) | recreate the machine (`fly machine clone`, then `fly machine destroy` the old one); if it persists, set `DATABASE_URL` to the session-pooler URL as `nech_api` for one machine only (the pooler's per-user pool would queue two × 8) and revert when IPv6 is back |
 | Pool exhaustion | `remaining connection slots are reserved`, Trigger tasks stuck | `select usename, count(*) from pg_stat_activity group by 1`; pause crons (`NECH_CRONS_ENABLED=false` on Trigger), restart the api, then DEPLOYMENT §1.1 |
-| Sync storm / Provider outage | `sync_failed` activities cluster; callbacks repeat | check the Provider status page; `NECH_CRONS_ENABLED=false`; never delete `provider_webhooks` rows; resume when green — replays are idempotent |
+| Sync storm / Provider outage | `sync_failed` activities cluster; callbacks repeat | check the Provider status page; `NECH_CRONS_ENABLED=false` — which also stops `access.privacy_sweep`, so no `provider_webhooks` row ages out while the incident is open (DZ-81); never delete `provider_webhooks` rows; resume when green — replays are idempotent |
+| Resend outage | notices late; deliveries stay `pending` | mail is delayed, not lost: each delivery retries within 23 h of its first attempt and the `notifications.dispatch` cron releases it when Resend is back; after that window it ends `failed` / `stale` and the in-app notice remains (ADR 0019 D6); never re-send by hand under a new key |
 | Bad migration | `migrate` red on the pre-merge dispatch: the PR stays unmerged, nothing deployed; or red on `staging` before production was touched | fix the migration on the PR and re-run `safe-merge.sh`; if production already holds it, forward-fix with a new migration (DEPLOYMENT §4, §8); never `db reset`; if production code is already broken by a schema it cannot read, roll the api back to the previous image and ship the fix |
 | Secret leaked | — | rotate per DEPLOYMENT §6 the same hour; `NECH_ENCRYPTION_KEY` is the one that cannot be hot-rotated — treat as re-consent of every Connection |
 | Duplicate storm after relink / CSV overlap | review queue fills | this is an I4b / I18 bug, not an ops event: stop the sync for that Connection (`connections_disconnect` is wrong — use `sync_from_date`), open a `defect` issue on B17 / B21, never bulk-delete |
@@ -217,4 +315,26 @@ GDPR export (`export.space`, B31) is the per-Space twin of this drill: the zip m
 
 **Data-fix policy.** Never an ad-hoc `UPDATE` on a hosted database, and never DDL outside the `migrate` job (DEPLOYMENT §4 rule 7). Use a Door (so an audit-band Activity with `undo` exists), or commit `tooling/ops/<date>-<name>.sql` through a normal PR (idempotent, batched, with a `select count(*)` precondition) and run it as the owner with `psql "$SUPABASE_DB_URL"` exported for that one command, then log it as a `private.platform_audit` row. Provider rows are soft-deleted only; a merged row keeps `merged_into_id`.
 
-**Record.** There is no markdown incident table (`docs/product/programme.md` §7). Each incident is one GitHub issue labelled `defect` + `block:B<nn>`, titled with what broke and how it was measured; the body carries date, shape, detection → recovery minutes, cause, and the gate or test that would have caught it, with the PR that adds it linked when it merges. Until launch the only User is the owner, so there is no external communication step; from W5 (B34) the status page carries it.
+**Record.** There is no markdown incident table (`docs/product/programme.md` §7). Each incident is one GitHub issue labelled `defect` + `block:B<nn>`, titled with what broke and how it was measured; the body carries date, shape, detection → recovery minutes, cause, and the gate or test that would have caught it, with the PR that adds it linked when it merges. Until launch the only User is the owner; an incident that touches personal data also follows §breach, which holds every external notification step; from W5 (B34) the status page carries service incidents.
+
+## §breach — personal-data breach (DZ-81)
+
+A personal-data breach is any loss, disclosure or corruption of User data, confirmed or suspected; the clock starts when Comonad becomes aware of it.
+
+| When | Do |
+|---|---|
+| within 1 h | open an issue labelled `defect` + `personal-data-breach`; contain: rotate per DEPLOYMENT §6, pull the kill switches (`NECH_CRONS_ENABLED=false`, the feature's flag), revoke keys and tokens |
+| within 24 h | assess the data classes and the Users affected, and the likely risk to them |
+| within 72 h of awareness | report to the ICO where the breach is likely to result in a risk to Users (UK GDPR Art 33) |
+| without undue delay | email affected Users where the risk is high (Art 34), from the owner, outside the notification matrix |
+| on the timeline T23's Salt Edge joint-controller confirmation sets (default 24 h) | notify Salt Edge about joint-processing data (connection identifiers, account data it passed); notify Plaid per its terms |
+| always | record every breach on its issue, reported or not: facts, effects and remedial action (Art 33(5)) |
+
+## §privacy-requests — data-subject requests (DZ-81)
+
+- **Triage:** every message to `privacy@` (T23's mailbox) gets its received date and request type (access, rectification, erasure, restriction, objection, portability) recorded the day it arrives.
+- **Deadline:** an answer within one month of receipt (UK GDPR Art 12(3)).
+- **Identity:** proved by sign-in or an OTP to the Space's verified email; nothing else is asked for.
+- **Joint-controller data:** a request about connection identifiers or account data Salt Edge passed is answered by Comonad as the single contact point and forwarded to Salt Edge within 5 working days.
+- **Access and portability:** the Space export (`export.space`, B31).
+- **Erasure:** through `profile_delete` — 7 days' grace, then the erasure saga, complete ≤ 30 days after the request; an alert fires, and a `defect` issue is opened, when an erasure is not complete 3 days after `erasure_due_at`.

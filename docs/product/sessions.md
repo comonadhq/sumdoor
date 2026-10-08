@@ -43,9 +43,12 @@ lane PR that needs it. Change nothing outside the named files.
 ```
 Board: run `bun run registers:fold` (dry run) then `--write`; allocate the next id blocks
 in docs/product/pending/README.md; walk programme.md §5 and each brief's At-a-glance
-against `git log origin/main`; expand every stub whose wave starts within 10 working days
-to the full B01 shape and create its session issues; close merged session issues and open
-the next; open one docs PR titled `Board — <date>`.
+against `git log origin/main`; run `bun run forecast` and write programme.md §4's Forecast
+column and each open ticket's need-by date; if programme §1's tolerance is breached on two
+consecutive forecasts, pull the next DZ-83 lever or open a `decision` issue; expand every
+stub whose wave's Window (programme §2) starts within 10 working days to the full B01
+shape and create its session issues; close merged session issues and open the next; open
+one docs PR titled `Board — <date>`.
 ```
 
 **W0 bootstrap** (B01–B06). The prompts above assume issues, a session CLI, lane stacks and a merge script that W0 itself builds. Until each exists on `main`, a W0 session follows this table instead:
@@ -70,8 +73,8 @@ that session in its step order and stop at its hand-off; the owner merges it.
 
 ## 1. Pick the brief
 
-1. Open [`programme.md`](./programme.md) §5. A block is startable when every name in its *Depends on* column is `merged` (blocks) or closed (tickets) and its wave has begun — a `B<nn>/S<m> before S<k>` or `B<nn> for S<k>` item gates only that session; W0 is strict — nothing in W1+ starts before M0.
-2. Open `docs/product/blocks/B<nn>.md`. Read *At a glance*, *Goal*, *Contracts to honour*, the session you are taking (`### S<n>`) and *Open questions*. Everything you need is in that file plus the docs it links. **A session never starts on a stub** — a brief without *Contracts* and without Scope / Files / Gate / Hand-off and checkbox steps under its `### S<n>`: the board expands it first, at least 5 working days before its wave (programme §2; B03/S1's brief-shape leg reds a stub inside that window), because `session checkpoint` ticks steps by their exact text and `session resume` reads them.
+1. Open [`programme.md`](./programme.md) §5. A block is startable when every name in its *Depends on* column is `merged` (blocks) or closed (tickets) and its brief is expanded (item 2) — a `B<nn>/S<m> before S<k>`, `B<nn> for S<k>` or `T<n> for S<k>` item gates only that session. A wave's Window is a forecast, not a gate (DZ-83). Before M0, a W1 session starts only in the `ops` slot, once B03 and B04 have merged, never ahead of a W0 session and never as a fourth session (programme §2).
+2. Open `docs/product/blocks/B<nn>.md`. Read *At a glance*, *Goal*, *Contracts to honour*, the session you are taking (`### S<n>`) and *Open questions*. Everything you need is in that file plus the docs it links. **A session never starts on a stub** — a brief without *Contracts* and without Scope / Files / Gate / Hand-off and checkbox steps under its `### S<n>`: the board expands it first, at least 5 working days before its wave's Window starts (programme §2; B03/S1's brief-shape leg reds a stub inside that window), because `session checkpoint` ticks steps by their exact text and `session resume` reads them.
 3. The session is the next unticked `S<n>` in the brief. Never take two sessions in one PR.
 4. Check the session's GitHub issue (`B07/S2 — …`, milestone `B07`): unassigned and without a `started by` comment, or stale (§3). Open questions in [`decision-log.md`](./decision-log.md) are implemented with their recorded interim default, never re-opened inside a session.
 
@@ -118,11 +121,11 @@ Always migration → vocabulary → service → door → activity → job → UI
 
 | Step | What | Skill / command |
 |---|---|---|
-| 1 Migration | Declarative file in the owning context's band (`packages/supabase/supabase/schemas/NN_*.sql`, `D22`, [`programme.md`](./programme.md) §3 rule 3); money as `amount_minor bigint` + `currency` (ADR 0003); every column of every `public` and `private` table carries a non-empty `comment on column … is '<purpose>'` whose text is the purpose the brief's contract row states, and a field without one is not collected (D68; B02's `purpose.test.sql` fails otherwise); `space_id` on every tenant table; FORCE RLS, anon revokes, explicit grants per role (`authenticated`, `nech_api`, `nech_jobs`), policies via `private.space_ids_for_user()`; `private.*` with no `authenticated` grant (ADR 0009); pgTAP persona matrix; migration at the lane's minute decade with `-- stack lane: <key>` | `new-table-with-grants` then `db-migration` (`db diff` drops grants, triggers, buckets and storage policies — hand-append them) |
+| 1 Migration | Declarative file in the owning context's band (`packages/supabase/supabase/schemas/NN_*.sql`, `D22`, [`programme.md`](./programme.md) §3 rule 3); money as `amount_minor bigint` + `currency` (ADR 0003); every column of every `public` and `private` table carries a non-empty `comment on column … is '<purpose>'` whose text is the purpose the brief's contract row states, and a field without one is not collected (D68; B02's `purpose.test.sql` fails otherwise), and the table comment ends with its JSON retention clause (`retention: {…}`, DZ-81; B02's `retention.test.sql` fails otherwise); `space_id` on every tenant table; FORCE RLS, anon revokes, explicit grants per role (`authenticated`, `nech_api`, `nech_jobs`), policies via `private.space_ids_for_user()`; `private.*` with no `authenticated` grant (ADR 0009); pgTAP persona matrix; migration at the lane's minute decade with `-- stack lane: <key>` | `new-table-with-grants` then `db-migration` (`db diff` drops grants, triggers, buckets and storage policies — hand-append them) |
 | 2 Vocabulary | New enum values in `packages/db/src/vocabularies.ts` (your lane's append-only section); the derived Drizzle schema regenerated; `bun run schema:drift` green | part of `new-table-with-grants` |
 | 3 Service | Pure logic first in `packages/<context>` (goldens where the brief names them), then `apps/api/src/services/<context>/` — transaction, audit activity after commit, `locked_fields` respected; `tooling/boundaries.test.ts` enforces the layering | — |
 | 4 Door | Router procedure with `.meta({ rest, mcp, scope })` → REST `/v1` + OpenAPI 3.1 + MCP descriptor + CLI command from one definition (ADR 0006); scope added to `SCOPES`; destructive doors take a confirm token; `tooling/parity/doors.ts` clean; OpenAPI + tool-inventory snapshots regenerated — or a portal-only entry with its reason | `add-capability-all-doors` |
-| 5 Activity | Registry entry in the notify or audit band, `undo` payload for destructive commands, email template where the matrix says so, row in [`domain/events.md`](./domain/events.md), emission after commit | `new-activity-type` |
+| 5 Activity | Registry entry in the notify or audit band, `undo` payload for destructive commands; a notify-band type's row in `NOTIFICATION_DEFINITIONS` with the DZ-76 fields (priority, class, email/push default, combine rule, `copyKey`, `entityScope`, digest slot, `stillRelevant` where the notice can go stale); copy keys for the generic notice layout, and a `full`-mode detail block only when the email cell is not `never`; subject test green; row in [`domain/events.md`](./domain/events.md); emission after commit | `new-activity-type` |
 | 6 Job | Task id + zod payload in `packages/jobs`, thin `schemaTask` wrapper in `apps/jobs`, handler body in the service; payload, output, tags, metadata and logs carry IDs only, because Trigger.dev Cloud stores run data in AWS `us-east-1` (D66); `triggerAfterCommit` with inline fallback; `gatedCron` for schedules; `sync_runs` + Broadcast-from-DB for status (ADR 0005) | `trigger-tasks` for SDK questions |
 | 7 UI | Route under `apps/dashboard/src/app/[locale]/(app)/(sidebar)/<route>/`; nuqs for URL state; server prefetch + `HydrateClient`; primitives and tokens from `packages/ui` only (no raw palette); amounts in Geist Mono tabular figures; status = word + colour; logos as plain `<img loading="lazy" referrerpolicy="origin">`; copy in en-GB with glossary terms | `design-system-check` |
 | 8 Seed | Lane fragment under `packages/supabase/supabase/seed/`, idempotent twice; re-seed the lane stack | `seed-and-reset` |
@@ -158,7 +161,7 @@ The three standing rules, word for word as in `AGENTS.md` §6, `REVIEW.md` §0 a
 | Title | `B07/S2 — <what becomes true>` (spine: `S0 — …`) |
 | Body | the template `.github/PULL_REQUEST_TEMPLATE.md`: first line a plain `Part of #<issue>` (the session issue; **never** `Closes`, `Fixes`, `Resolves` — `safe-merge.sh` refuses closing keywords; the board closes the issue after the fold); then **Gate** (the brief's gate lines this session proves, with results), **Screens** (routes shot, persona pairs; or the `no-ui-change` reason), **Doors** (new procedures with REST path, MCP tool, CLI command and scope, or the portal-only reason), **Hand-off** (what the next session needs, what stays stubbed, the fragment path) |
 | Size | one session; a PR that grows past ≈ 1 day is split, never squeezed |
-| Commits | `wip(B07/S2): step n — <step>` per checkpoint, each with the `Claude-Session:` trailer; a final `feat|fix|docs|chore|test(B07/S2): …` is optional — the squash title is the PR title |
+| Commits | `wip(B07/S2): step n — <step>` per checkpoint, each with the `Claude-Session:` trailer; a final `feat\|fix\|docs\|chore\|test(B07/S2): …` is optional — the squash title is the PR title |
 | Draft first | the first checkpoint opens the PR as a draft; CI runs `check-draft` (lane-narrowed e2e); marked ready only when §7 is ticked, every thread is resolved and no bot finding is newer than the last push; ready runs the full `check` |
 | Screenshots gate (`D64`) | a non-draft PR touching `apps/dashboard`, `apps/website`, `apps/docs` or `packages/ui` must add or change ≥ 1 screenshot and carry the `## Screenshots` comment, or carry the GitHub label `no-ui-change` with a one-line reason in the body |
 | Merge | squash via `tooling/merge/safe-merge.sh <pr>`: exact-tree rule (a green `check` that tested a merge whose base is the current `origin/main`), resolved threads, session-log gate, screenshots gate; batches through `tooling/merge/merge-queue.sh`, critical path first |
@@ -175,6 +178,7 @@ Greptile reviews every PR; its findings are folded into the same fix commit. Hum
 | Schema / RLS / grants / `private.*` | owner, synchronous | the `NN_*.sql` file, the pgTAP matrix, `supabase db diff` empty after apply | human approval + gates |
 | Door / scope / OAuth / MCP descriptor | owner, synchronous | `SCOPES` diff, `.meta` block, OpenAPI + tool-inventory snapshot diff, confirm-token path | human approval + gates + parity clean |
 | Money / `packages/ledger` / `finance-math` / matching / recurring kernels | owner, synchronous | the goldens, then the function; the reviewer re-derives one number by hand | human approval + goldens green |
+| Billing (`services/access/billing`, `/webhook/stripe`, `90_billing.sql`; label `kind:billing`, DZ-79) | owner, synchronous | the `plan-writers` leg, the webhook idempotency test, `price-lock.test.ts`, the consumer-notice copy | human approval + gates |
 | Jobs (`apps/jobs`, crons) | owner, asynchronous | idempotency key, IDs-only payload, inline fallback, `gatedCron`, `concurrencyLimit` | gates + one dry-run log attached |
 | UI | Greptile + `persona-review`, asynchronous | the `## Screenshots` comment, the nuqs module, the page | green gates + `design-system-check` + screenshots gate |
 | Docs / ADR | asynchronous | `docs:check`, ADR header + `Dn` numbering, index row | green `docs:check` |
@@ -186,7 +190,7 @@ The full checklists per kind are in [`../../REVIEW.md`](../../REVIEW.md).
 Tick every line in the PR's *Hand-off* section before `session handoff` marks it ready.
 
 - [ ] Gates in §4 green locally; `bunx turbo lint --force` shows 0 cached.
-- [ ] Every new table: `space_id`, FORCE RLS, anon revokes, explicit grants, pgTAP persona matrix; `private.*` with no `authenticated` grant; money in minor units.
+- [ ] Every new table: `space_id`, FORCE RLS, anon revokes, explicit grants, pgTAP persona matrix, a table comment ending with its retention clause (DZ-81); `private.*` with no `authenticated` grant; money in minor units.
 - [ ] Every new procedure on all four doors or on the portal-only list with a reason; OpenAPI + tool-inventory snapshots regenerated; `tooling/parity/doors.ts` clean.
 - [ ] Every mutation emits ≥ 1 audit-band activity after commit; destructive doors take a confirm token; the event is in [`domain/events.md`](./domain/events.md).
 - [ ] No forbidden alias in copy or identifiers ([`glossary.md`](./glossary.md)); en-GB.
@@ -224,8 +228,8 @@ There is no integration day. A release is a merge batch that reaches production 
 3. **Deploy**: Fly `nech-api` (no `release_command`), Vercel prebuilt for dashboard/website/docs, Trigger `apps/jobs`; health probes `/health`, `/health/ready`, `/health/dependencies`.
 4. **Post-deploy curl checklist**: `GET /v1/profile` with a `nech_pat_` key, MCP `tools/list` through the Claude.ai connector, `nech auth login`, one Broadcast round-trip, Trigger `prod` showing `fx.daily` since 17:30 CET with `max(fx_rates.date)` = the last ECB business day (`DEPLOYMENT.md` §7).
 5. **Demo**: the milestone's demo sentence performed on production with the owner's own data; screenshots light + dark posted on the map issue as an `M<n> demonstrated` comment.
-6. **Docs**: §4's row marked demonstrated with the date; §5 rows and each brief's At-a-glance walked against `git log origin/main`; ADR stamps (`Proposed` → `Accepted · B<nn>`) or `Landed:` ledgers; the map issue's `Decisions so far` updated; project memory refreshed.
-7. **Clock**: the Salt Edge Test / go-live dates re-checked against §1 of the programme; `test_status_expiring` notice state recorded.
+6. **Docs**: §4's row marked demonstrated with the date; §5 rows and each brief's At-a-glance walked against `git log origin/main`; ADR stamps (`Proposed` → `Accepted · B<nn>`) or `Landed:` ledgers; the map issue's `Decisions so far` updated; project memory refreshed; `bun run forecast` re-run, with its P50 · P85 posted in the `M<n> demonstrated` comment.
+7. **Clock**: the Salt Edge Test / go-live dates re-checked against §1 of the programme; `test_status_expiring` notice state recorded; the `saltedge.test_access` record exists only between Salt Edge's written confirmation and the end of Test access or the Live cut-over, its `confirmation_ref` matches the RUNBOOK §saltedge note, and its `countries` lists only markets that note covers (DZ-84); from grant + 15 days (T11 filed complete) and from grant + 45 days (SPA agreed, Live review submitted or passed, B32/S1 scheduled by the gate), the readiness result is recorded on T3 (#127). The first miss triggers the written extension request, by grant + 60 days at the latest. At M5, the Test-expiry drill (RUNBOOK §saltedge) runs here (DZ-82).
 8. **Notices**: `bun tooling/licenses.ts --check` green on the release tree (no refused licence, `NOTICE.md` §2.2 current); `NOTICE.md` §2.1 and §2.3 re-read against what the release ships, each row's "Confirmed at" block merged. Where shipped bundles carry the full licence texts is an open question of ADR 0001 (default: `licenses.ts --texts` renders `third-party-notices.txt` for each Next app, served from its `public/`), decided before B34/S1.
 
 ## 10. Traps

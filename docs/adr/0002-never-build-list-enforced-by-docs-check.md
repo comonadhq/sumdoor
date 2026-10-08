@@ -3,15 +3,18 @@
 - **Status:** Proposed · lands B01 (folded into `docs:check` by B03/S1)
 - **Date:** 2026-10-08
 - **Deciders:** Alex (owner)
-- **Implements:** D4, D8, D11, D12, D19, D21, D24, D26, D33, D34, D36, D41, D46, D67 (the decisions each exclusion rests on); DZ-70, DZ-72 (every exclusion phrased as Nech's own rule)
+- **Implements:** D4, D8, D11, D12, D19, D21, D24, D26, D33, D34, D36, D41, D46, D67 (the decisions each exclusion rests on); DZ-70, DZ-72 (every exclusion phrased as Nech's own rule); DZ-79 (rows 17–18)
 - **Amends:** none
-- **Amended:** 2026-10-08 by DZ-70/DZ-72 — rewritten to its present claim: the record no longer pins, imports, renames or prunes an external tree; it is the never-build list (§D1), its file format (§D2), its test (§D3) and how the list changes (§D4); 2026-10-08 by DZ-67 — row 16 added: MCP server packages other than SDK v2
-- **Builds on:** 0001 (no upstream; the licence allowlist), 0003, 0004, 0005, 0006, 0007, 0008, 0011, 0014 (the decisions the rows cite)
+- **Amended:** 2026-10-08 by DZ-70/DZ-72 — rewritten to its present claim: the record no longer pins, imports, renames or prunes an external tree; it is the never-build list (§D1), its file format (§D2), its test (§D3) and how the list changes (§D4); 2026-10-08 by DZ-67 — row 16 added: MCP server packages other than SDK v2; 2026-10-08 by DZ-79 — rows 17–18 added
+- **Amended by:** 0020 (DZ-79) — rows 17–18
+- **Builds on:** 0001 (no upstream; the licence allowlist), 0003, 0004, 0005, 0006, 0007, 0008, 0011, 0014, 0020 (the decisions the rows cite)
 - **Context:** — (programme-wide)
 
 ## Context
 
 **What:** the product and technical shapes Nech has decided not to build, each with the decision that rules it out and what Nech builds instead, and the file and test that keep them out. **Why:** a shape ruled out in a grilling round or an ADR comes back unannounced — a dependency added for a quick win, a table a migration creates, a config line a template carries — and no reviewer holds dozens of exclusions in mind; one list with exact spellings and a gate turns each exclusion into a red PR that names its reason. **How:** §D1 names the shapes, their reasons and what Nech builds instead; §D2 fixes the file format; §D3 the test and where it runs; §D4 how a shape joins or leaves the list.
+
+Billing is Stripe Billing with Comonad as the seller (DZ-79, ADR 0020); rows 17–18 keep the alternatives out.
 
 Verified today:
 
@@ -28,6 +31,7 @@ Verified today:
 | Logos are plain `<img>`; Next apps deploy to Vercel and the API to Fly | D12, D24; ADR 0007 D5; ADR 0005 D8 | rows 10–12 |
 | The doors registry is the only OpenAPI generator; scheduled work is one gated fan-out cron per family; a Provider upsert applies modified rows; the trips map uses `@vis.gl/react-google-maps` | D21, D33; ADR 0006 D1; ADR 0005 D4; ADR 0014 D1–D4; [R7](https://github.com/nech-ai/nech/blob/research/google-maps-trips-and-recharts-ssr/docs/research/google-maps-trips-and-recharts-ssr.md) | rows 13–15 |
 | MCP is served by `@modelcontextprotocol/server` v2 mounted in plain Hono on Bun; `packages/mcp` is its only importer | D67 (amends D37); ADR 0011 D1; [R6](https://github.com/nech-ai/nech/blob/research/hono-mcp-sdk-v2/docs/research/hono-mcp-sdk-v2.md) | row 16 |
+| Comonad Limited sells Nech's Plans itself on a Stripe UK account — Stripe Billing, hosted Checkout, the Customer Portal and Stripe Tax; no Merchant of Record; no card entry on Nech pages | DZ-79; ADR 0020 D1 | rows 17–18 |
 | `main` holds the docs of record and no application code, so every row is absent today | `ls /Users/vahaah/Projects/nech` (2026-10-08) | B01/S2's test starts green and proves itself with planted controls (§D3) |
 
 ## Decisions
@@ -54,6 +58,10 @@ Nech does not build these shapes under any name. The last column is the seed B01
 | 14 | Per-Space schedules, and a Provider upsert that ignores conflicts | one gated fan-out cron per family (ADR 0005 D4); a re-fetched row applies its modification (ADR 0014) | `gatedCron` + fan-out; the sync upsert updates on `(account_id, provider_txn_id)` | code `/\bschedules\.create\(/`, `ignoreDuplicates` |
 | 15 | The unmaintained Google Maps React wrapper | R7 found it stale; D33 picks the maintained one | `@vis.gl/react-google-maps` (B28) | dep `@react-google-maps/api` |
 | 16 | An MCP server on any package other than SDK v2: the Hono MCP transport adapter, or the v1 SDK | MCP is served by `@modelcontextprotocol/server` v2 in plain Hono, stateless, from W0; the adapter has no v2 plan and the v1 line never implements spec 2026-07-28 (D67, ADR 0011 D1; R6) | `packages/mcp` on `@modelcontextprotocol/server` (+ `@modelcontextprotocol/ext-apps` in `packages/mcp-apps`), pinned exact (B05, ADR 0011) | dep `@hono/mcp`, `@modelcontextprotocol/sdk` |
+| 17 | A Merchant-of-Record or second billing provider | Comonad is the seller, and Merchant-of-Record acceptable-use terms refuse the regulated AIS inside Connected (DZ-79) | Stripe Billing + Checkout + Customer Portal (ADR 0020 D1) | dep `@paddle/paddle-node-sdk`, `@paddle/paddle-js`, `@polar-sh/sdk`, `@polar-sh/nextjs`, `@lemonsqueezy/lemonsqueezy.js`, `chargebee` |
+| 18 | Card entry on Nech pages, or Plans created outside Checkout | PCI SAQ A, and the Managed Payments switch stays open (ADR 0020 D1) | hosted Checkout and the Portal | dep `@stripe/stripe-js`, `@stripe/react-stripe-js`; code `/stripe\.subscriptions\.create\(/` |
+
+B01/S2's `never-build.txt` seed includes rows 17–18.
 
 ### D2 — `tooling/never-build.txt` holds the spellings, one rule per line
 
@@ -83,7 +91,7 @@ B01/S2 writes the test as a standalone `bun test`, run by CI from that session o
 
 ### D4 — A shape joins the list in the PR that rules it out and leaves only by an amending ADR
 
-When an ADR, a `DZ-<n>` row or a Map Out-of-scope line rules a shape out, the PR that records it appends the shape to §D1 and its spellings to `never-build.txt`. A line is removed only by an ADR that amends this one and names the decision that brings the shape back; until then the list only grows. Billing is not on the list: the billing provider is G7's, decided before B34.
+When an ADR, a `DZ-<n>` row or a Map Out-of-scope line rules a shape out, the PR that records it appends the shape to §D1 and its spellings to `never-build.txt`. A line is removed only by an ADR that amends this one and names the decision that brings the shape back; until then the list only grows. Billing joined the list with DZ-79 (rows 17–18).
 
 ## Consequences
 

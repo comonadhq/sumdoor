@@ -16,21 +16,23 @@
 
 ## 1. Topology and sizing
 
-All London (D12). Every third-party contract is signed by Comonad Limited, UK (D47).
+All London (D12). Every third-party contract is signed by Comonad Limited, UK (D47). Where each vendor stores personal data, and for how long, is `docs/PRIVACY.md` §4 (DZ-81).
 
 | Component | Runs on | Name · config | Public origin | Deployed by | Lands |
 |---|---|---|---|---|---|
 | dashboard (`apps/dashboard`: Next 16, Cache Components, `proxy.ts`, Node runtime, Fluid) | Vercel Pro, `lhr1`, CLI prebuilt deploy | project `nech-dashboard`; `apps/dashboard/vercel.ts` = `{ fluid: true, regions: ['lhr1'] }`; no `output: "standalone"`, no image loader | `https://app.nech.ai` | `production.yml` → `deploy-dashboard` | B04 |
 | website (`apps/website`: Next + MDX) | Vercel Pro, `lhr1` | project `nech-website` | `https://nech.ai` | `deploy-website` | B04 shell · B30 content |
 | docs (`apps/docs`: Fumadocs, D41) | Vercel Pro, `lhr1` | project `nech-docs` | `https://docs.nech.ai` | `deploy-docs` | B04 shell · B30 content |
-| api (`apps/api`: Bun + Hono — `/trpc`, REST `/v1`, `/openapi.json` + Scalar, `/mcp`, `/oauth/*`, `/.well-known/*`, `/webhook/{saltedge,plaid,resend-inbound}`, `/health`, `/health/ready`, `/health/dependencies`) | Fly Machines, `lhr`, Bun image from `apps/api/Dockerfile` (`turbo prune @nech/api --docker`) | app `nech-api`; one process group `web`; `shared-cpu-1x` 1 GB; `auto_stop_machines = "suspend"`, `min_machines_running = 1`; concurrency `requests` soft 50; `internal_port = 3502` (the api's port everywhere, D63); check `GET /health` every 30 s; **no `release_command`** (§4); no worker group, no Redis (D46) | `https://api.nech.ai` | `deploy-api` | B04 |
-| Postgres · Auth · Storage · Realtime | Supabase Pro, `eu-west-2`, Micro compute | production project + one persistent branch `staging`; Auth on custom domain `auth.nech.ai` (OTP + Google + Apple + TOTP, Resend SMTP); Storage `vault` (private), `media` (public), `pr-screenshots` (public, synthetic data only, D64); Realtime Broadcast-from-DB on private per-Space topics, never Postgres Changes (D46); schemas `public`, `private`, `util`; roles `authenticated`, `nech_api`, `nech_jobs` | `https://<ref>.supabase.co`, then `https://auth.nech.ai` once the custom domain is active | schema by the `migrate` job only (§4); Auth settings by `tooling/auth/push-hosted-auth.ts` (RUNBOOK §supabase) | B02 · B04 |
+| api (`apps/api`: Bun + Hono — `/trpc`, REST `/v1`, `/openapi.json` + Scalar, `/mcp`, `/oauth/*`, `/.well-known/*`, `POST /chat` (JWT only, streaming; B24), `/email/unsubscribe` (B16), `/webhook/{saltedge,plaid,resend-inbound,resend-events,stripe}`, `/health`, `/health/ready`, `/health/dependencies`) | Fly Machines, `lhr`, Bun image from `apps/api/Dockerfile` (`turbo prune @nech/api --docker`) | app `nech-api`; one process group `web`; `shared-cpu-1x` 1 GB; `auto_stop_machines = "suspend"`, `min_machines_running = 1`; concurrency `requests` soft 50; `internal_port = 3502` (the api's port everywhere, D63); check `GET /health` every 30 s; **no `release_command`** (§4); no worker group, no Redis (D46) | `https://api.nech.ai` | `deploy-api` | B04 |
+| Postgres · Auth · Storage · Realtime | Supabase Pro, `eu-west-2`, Micro compute | production project + one persistent branch `staging`; Auth on custom domain `auth.nech.ai` (OTP + Google + Apple + TOTP, Resend SMTP); Storage `vault` (private), `media` (public), `pr-screenshots` (public, synthetic data only, D64); Realtime Broadcast-from-DB on private per-Space topics, never Postgres Changes (D46); schemas `public`, `private`, `util`; roles `authenticated`, `nech_api`, `nech_jobs`; SSL enforced: `sslmode=require` on every connection and `verify-full` on Fly with Supabase's CA (DZ-81) | `https://<ref>.supabase.co`, then `https://auth.nech.ai` once the custom domain is active | schema by the `migrate` job only (§4); Auth settings by `tooling/auth/push-hosted-auth.ts` (RUNBOOK §supabase) | B02 · B04 |
 | jobs (`apps/jobs`: thin `schemaTask` wrappers over `apps/api/src/services/<ctx>` bodies; `packages/jobs` holds task ids and zod payloads) | Trigger.dev v4 Cloud (accepted: G10 (#161) → DZ-66), Hobby → Pro | project `nech`, environments `prod` and `staging`; project default compute region **`eu-central-1`**; `nech_jobs` database role; one shared concurrency limit `db` of 10 on DB-touching tasks (§1.1). Run data — payloads, outputs, tags, metadata and logs — is stored in AWS `us-east-1` whatever the compute region, logs are kept 1 / 7 / 30 d by plan, and run records have no published retention or delete API ([R15](https://github.com/nech-ai/nech/blob/research/trigger-dev-residency/docs/research/trigger-dev-residency.md)); so every payload, output, tag, metadata field and log line carries IDs and counts only, never personal or financial data (ADR 0005, DZ-66). Trigger.dev Cloud is the only Trigger runtime: Nech operates no Trigger instance of its own | — | `deploy-trigger` (`bunx trigger.dev@<pinned> deploy`) | B04 |
-| Email | Resend | sending domain `mail.nech.ai` (SPF, DKIM, DMARC): outbound from api and jobs as `Nech <notifications@mail.nech.ai>`, Supabase Auth SMTP as `Nech <auth@mail.nech.ai>`; receiving domain `inbox.nech.ai` (MX) → `email.received` → `POST /webhook/resend-inbound` (Svix-signed); received mail counts against the sending quota | — | — | B04 auth mail · B19 inbound |
-| LLM | Anthropic **only**, through Vercel AI Gateway (D36) | `AI_GATEWAY_API_KEY`; model ids from `NECH_MODEL_FAST` (`anthropic/claude-haiku-5.5`: enrichment, CSV mapping, extraction) and `NECH_MODEL_SMART` (`anthropic/claude-sonnet-5.5`: Assistant); the `fake` provider replays goldens in CI; gateway monthly budget. The Assistant pins `providerOptions.gateway.only: ['anthropic', 'claudeaws']` (B24). The Gateway routes both globally: `anthropic` offers only a US pin, and EU pins exist only on `bedrock` and `vertexAnthropic` ([R16](https://github.com/nech-ai/nech/blob/research/anthropic-tool-search/docs/research/anthropic-tool-search.md)), a residency fact the owner has not yet ruled on. The defaults take the Gateway's spelling: its models API spells the 5.5 ids with a dot (`anthropic/claude-sonnet-5.5`, not `-5-5`), so `model-ids.test.ts` validates ids against that list, still rejects date-suffixed and retired literals, and B11 confirms the Haiku id there | — | — | B11 · B18 · B19 · B24 |
+| Email | Resend | sending domain `mail.nech.ai` (SPF, DKIM, DMARC), sending region `eu-west-1` — routing only: Resend keeps account data, metadata, message content and logs in the US, content and logs for 30 days (DZ-76, DZ-81); open and click tracking off. Notification email goes outbound only from the api, through `internalProcedure notifications.send`, as `Nech <notifications@mail.nech.ai>` (DZ-76; Trigger holds no Resend key); Supabase Auth SMTP as `Nech <auth@mail.nech.ai>`; delivery events → `POST /webhook/resend-events` (B29); receiving domain `inbox.nech.ai` (MX) → `email.received` → `POST /webhook/resend-inbound` (Svix-signed); received mail counts against the sending quota | — | — | B04 auth mail · B16 notification email · B19 inbound · B29 delivery events |
+| LLM | Anthropic **only**, through Vercel AI Gateway (D36) | `AI_GATEWAY_API_KEY`; model ids from `NECH_MODEL_FAST` (`anthropic/claude-haiku-5.5`: enrichment, CSV mapping, extraction) and `NECH_MODEL_SMART` (`anthropic/claude-sonnet-5.5`: Assistant); the `fake` provider replays goldens in CI; gateway monthly budget. The Assistant pins `providerOptions.gateway.only: ['anthropic', 'claudeaws']` (B24). The Gateway routes both globally: `anthropic` offers only a US pin, and EU pins exist only on `bedrock` and `vertexAnthropic` ([R16](https://github.com/nech-ai/nech/blob/research/anthropic-tool-search/docs/research/anthropic-tool-search.md)): global routing accepted under ZDR (the Gateway-wide ZDR setting plus per-request `zeroDataRetention: true`) and the processors' UK transfer terms, DZ-81. Every call goes through `gatewayOptions()`; no Files API, Batches, code execution or Covered Models. The defaults take the Gateway's spelling: its models API spells the 5.5 ids with a dot (`anthropic/claude-sonnet-5.5`, not `-5-5`), so `model-ids.test.ts` validates ids against that list, still rejects date-suffixed and retired literals, and B11 confirms the Haiku id there | — | — | B11 · B18 · B19 · B24 |
 | Maps | Google Maps JavaScript API in 2D with a vector Map ID, through `@vis.gl/react-google-maps` (D33); `@react-google-maps/api` is stale and is not used ([R7](https://github.com/nech-ai/nech/blob/research/google-maps-trips-and-recharts-ssr/docs/research/google-maps-trips-and-recharts-ssr.md)) | browser key restricted by HTTP referrer to `app.nech.ai`, `*.nech.localhost` and the Vercel preview domain, and to the Maps JavaScript API; a separate server key restricted to Places API (New), used only by the one-off place-ID seed (B28/S3); lowered map-load quotas (whether a per-day cap can be set is checked at T7, B28); a 2D map only, no globe (out of scope); R7 found the choropleth feasible on Google's `COUNTRY` boundaries layer, with the Data layer over Natural Earth 50m as the fallback | — | — | B28 |
 | FX | Frankfurter v2 (ECB), no key | `fx.daily` at 17:30 CET; ECB `eurofxref-hist` backfill; carry-forward on weekends and holidays (I10) | — | — | B04 task · B12 snapshots |
-| Observability | Sentry (api, jobs, dashboard), only when `NODE_ENV=production` and a DSN is set; PostHog EU through `/relay` with fixed-name events (D62) | `API Request`, `API Mutation`, `MCP Tool Called`, `CLI Command` | — | — | B04 |
+| Market data | the end-of-day vendor T12 picks (EODHD expected), called from the api only (`EODHD_API_TOKEN`, §5.1) | end-of-day closes and symbol lists; a weekly catalogue sync and daily closes; enabled only with a `licence_ref` on its `price_sources` row, else the vendor source is `not_enabled` and prices come from manual entry and Plaid (DZ-80) | — | — | B27/S7 |
+| Billing | Stripe (Comonad Limited, UK account): Stripe Billing, hosted Checkout, the Customer Portal (its cancellation off), Stripe Tax; no Merchant of Record and no card entry on Nech pages (DZ-79) | `POST /webhook/stripe` on `nech-api`; test mode for staging, previews and local; live Plans only once the `paid_plans` flag turns on at M6 | — | — | B34 |
+| Observability | Sentry EU org (api, jobs, dashboard), only when `NODE_ENV=production` and a DSN is set, `sendDefaultPii: false`, no Replay; PostHog EU through `/relay` with fixed-name events (D62), two projects (dashboard, website), IP discarded, dashboard capture only after the User opts in, website cookieless (DZ-81) | `API Request`, `API Mutation`, `MCP Tool Called`, `CLI Command`, `Assistant Turn` (B24) — its properties are numeric or enumerated only: `ttfp_ms`, `duration_ms`, `steps`, `tool_calls`, `approvals`, `input_tokens`, `cache_read_tokens`, `output_tokens`, `outcome`; no text (DZ-74) | — | — | B04 · B24 |
 | DNS `nech.ai` | registrar → Vercel (`@`, `app`, `docs`), Fly (`api`), Supabase (`auth`), Resend (`inbox` MX; `mail` TXT/CNAME) | certificates issued by Vercel and Fly | — | owner (T7) | W0 |
 
 ### 1.1 Sizing
@@ -59,7 +61,7 @@ All London (D12). Every third-party contract is signed by Comonad Limited, UK (D
 | jobs → Postgres | `DATABASE_URL` as `nech_jobs` (session pooler) | RLS bypass on `public` Space tables only; `private.*` only through `SECURITY DEFINER` functions |
 | jobs → api | `API_INTERNAL_URL` + `INTERNAL_API_KEY` → `internalProcedure` (`x-internal-key`) | anything needing a decrypted Provider credential or Storage: jobs pass `connection_id`, never a credential |
 | MCP / REST / CLI clients → api | `NECH_API_URL` (issuer, token URL, `resource_metadata`, OpenAPI server URL); consent and email links use `NECH_APP_URL` | unset, discovery advertises `http://localhost:3502` |
-| Providers → api | Salt Edge callbacks, Plaid webhooks, Resend `email.received` → `/webhook/*` | verified over raw bytes, written to `provider_webhooks` first, 200 on drop |
+| Providers → api | Salt Edge callbacks, Plaid webhooks, Resend `email.received` and delivery events, Stripe events → `/webhook/*` | verified over raw bytes, written to `provider_webhooks` first, 200 on drop; a Stripe event without a valid signature answers 400 (§7) |
 
 **CORS** (`apps/api/src/cors.ts`): `NECH_APP_URL`, the literal `https://app.nech.ai`, each origin in `NECH_CORS_ORIGINS`, and — outside production only — `http://localhost:3501` as a code floor; `credentials: true`; headers `Authorization`, `Content-Type`. The MCP route also validates `Origin` (ADR 0011).
 
@@ -70,7 +72,7 @@ All London (D12). Every third-party contract is signed by Comonad Limited, UK (D
 | **local** (RUNBOOK §local) | the default stack on 54820–54828 (`project_id = "nech"`) or a lane stack on 567xx–570xx | `http://localhost:3502` (lanes `3512` · `3522` · `3532` · `3542`) | portless `https://nech.localhost` · `https://app.nech.localhost` · `https://docs.nech.localhost` (lanes: raw ports) | inline fallback; `trigger dev` on the default stack only | Salt Edge Pending client (fake providers), Plaid sandbox, `fake` LLM provider, Mailpit on 54824 | you, on your own stack (`supabase db push --local`, RUNBOOK §stack:new) |
 | **preview** (label `preview`, D40) | a Supabase branch `pr-<n>` created by `preview.yml` | per-PR Fly app `nech-api-pr-<n>` from `fly.preview.toml` (`stop`, min 0) | Vercel preview deployments | inline fallback (`TRIGGER_SECRET_KEY` unset) | Salt Edge Pending client, Plaid sandbox, `fake` LLM | `preview.yml` pushes the PR's migrations to the **branch** URL only; torn down on close or unlabel; credentials in one PR comment |
 | **staging** | persistent Supabase branch `staging`, following `main` | `nech-api-staging` on Fly (`fly.preview.toml` shape) — [open: B04 confirms this against reusing a preview app; needed by B25 at the latest]; target of the connector handshake contract test (ADR 0011 D6) | Vercel preview deployment of `main` | Trigger `staging` (`NECH_CRONS_ENABLED=false`), triggered by `nech-api-staging` | Salt Edge Pending client, Plaid sandbox, `fake` LLM | the `migrate` job, **before** production (§4) |
-| **production** | Supabase production project, `eu-west-2` | Fly `nech-api`, `lhr` | the three Vercel projects, `lhr1` | Trigger `prod`, `NECH_CRONS_ENABLED=true` | Salt Edge Test client → Live/Partner (RUNBOOK §saltedge), with live Connections for UK Accounts only at launch (`provider_routes`, DZ-69); Plaid sandbox until the Custom contract (D47, B32); AI Gateway | the `migrate` job only (§4) |
+| **production** | Supabase production project, `eu-west-2` | Fly `nech-api`, `lhr` | the three Vercel projects, `lhr1` | Trigger `prod`, `NECH_CRONS_ENABLED=true` | Salt Edge Test client → Live/Partner (RUNBOOK §saltedge); before the Live cut-over, real-bank Connections for the owner's Space only, under Test access (DZ-84); live Connections for UK Accounts only at launch (`provider_routes`, DZ-69); later markets open per DZ-78 (RUNBOOK §markets); Plaid sandbox until the Custom contract (D47, B32); AI Gateway; Stripe live mode behind `paid_plans` (DZ-79) | the `migrate` job only (§4) |
 
 ## 3. Release pipeline
 
@@ -164,7 +166,7 @@ Names are fixed here and blocks cite them. **Browser** means the value is inline
 | `DATABASE_URL` | Yes; the import throws in production if unset or not a URL | Yes | No | Fly secret: the Supabase **direct** connection URL as `nech_api`, reached over IPv6; the IPv4 add-on stays off (§1.1) | the single Postgres URL; pool `max: 8` | B04 |
 | `SUPABASE_URL` | Yes | No | No | Fly secret | JWKS derivation; Storage base URL for signed URLs | B04 |
 | `SUPABASE_JWKS_URL` | Cond.: when `SUPABASE_URL` is not set | No | No | Fly secret | ES256 verification; with neither set every JWT is 401 | B04 |
-| `SUPABASE_SECRET_KEY` | Cond.: Storage service operations only (`vault` signed upload/download URLs, `media` writes by the superadmin door and by `merchants.sync_logo` through `internalProcedure`). A Door that needs it answers 503 when it is unset; boot never throws for it | Yes | No | Fly secret, Dashboard → API keys | bypasses RLS; never on Vercel or Trigger | B04 (`vault` from B19) |
+| `SUPABASE_SECRET_KEY` | Cond.: Storage service operations only (`vault` signed upload/download URLs, `vault` logo-upload validation and the override write by `merchants_override` (B18/S5), `media` writes by the superadmin door, by `merchants_update` (B18/S4) and by `merchants.sync_logo` through `internalProcedure`, and Vault prefix deletes on erasure); never for auth users, which `private.erase_auth_user` deletes (DZ-81). A Door that needs it answers 503 when it is unset; boot never throws for it | Yes | No | Fly secret, Dashboard → API keys | bypasses RLS; never on Vercel or Trigger | B04 (`vault` from B19) |
 | `NECH_ENCRYPTION_KEY` | Yes | Yes | No | Fly secret, `openssl rand -hex 32` | AES-256-GCM for Provider credentials in `private.*` (the cipher in `apps/api/src/services/connections/credentials.ts`); decryption happens only here (ADR 0009) | B13 |
 | `NECH_ENCRYPTION_KEY_NEXT` | *planned*: present only during a rotation (§6) | Yes | No | Fly secret | the re-encrypt job writes with it while reads try both keys | B31 |
 | `INTERNAL_API_KEY` | Yes | Yes | No | Fly secret, `openssl rand -hex 32`; same value on Trigger | `internalProcedure` (`x-internal-key`) for jobs → api | B04 |
@@ -175,8 +177,14 @@ Names are fixed here and blocks cite them. **Browser** means the value is inline
 | `NECH_MODEL_FAST` | Yes from B11 (`anthropic/claude-haiku-5.5`) | No | No | `fly.toml [env]` | enrichment, CSV mapping, extraction (`model-ids.test.ts` rejects date-suffixed and retired literals) | B11 |
 | `NECH_MODEL_SMART` | Yes from B24 (`anthropic/claude-sonnet-5.5`) | No | No | `fly.toml [env]` | Assistant (`model-ids.test.ts` rejects date-suffixed and retired literals) | B24 |
 | `AI_GATEWAY_API_KEY` | Yes from B11 | Yes | No | Fly secret, Vercel AI Gateway | the only LLM credential (D36) | B11 |
-| `RESEND_API_KEY` | Yes; checked at send time | Yes | No | Fly secret; key restricted to sending from `mail.nech.ai` | outbound mail; `emails.receiving.get` + `attachments.list` for the Inbox | B04 |
+| `RESEND_API_KEY` | Yes; checked at send time; unset locally, notification email goes to Mailpit through `SMTP_URL` (§5.5) | Yes | No | Fly secret only, never Trigger: a `sending_access` key restricted to `mail.nech.ai` | notification email (DZ-76); the Inbox read (`emails.receiving.get` + `attachments.list`) moves to its own key, named by B19 | B04 · B16 |
 | `RESEND_WEBHOOK_SECRET` | Yes from B19 | Yes | No | Fly secret, Resend → Webhooks (Svix signing secret) | verifies `email.received` over raw bytes | B19 |
+| `RESEND_EVENTS_WEBHOOK_SECRET` | Yes from B29 | Yes | No | Fly secret, Resend → Webhooks (Svix signing secret of the delivery-events webhook) | verifies `/webhook/resend-events` over raw bytes | B29 |
+| `NECH_EMAIL_LINK_SECRET` | Yes from B16; missing → `logger.error` at boot and email deliveries `failed`, never a boot throw | Yes | No | Fly secret, `openssl rand -hex 32`; versioned (§6) | HMAC for the RFC 8058 one-click unsubscribe token naming the Space and its types, and for email links (DZ-76) | B16 |
+| `NECH_VAPID_PUBLIC_KEY`, `NECH_VAPID_PRIVATE_KEY`, `NECH_VAPID_SUBJECT` | Yes from B29 | `NECH_VAPID_PRIVATE_KEY` | No | Fly secret: one VAPID key pair and its `mailto:` subject; the public key is also `NEXT_PUBLIC_VAPID_PUBLIC_KEY` (§5.2) | Web Push signing for push deliveries; only the api sends (DZ-76) | B29 |
+| `STRIPE_SECRET_KEY` | Yes from B34; missing → `logger.error` at boot and billing Doors answer 503; boot never fails | Yes | No | Fly secret: a restricted key with write on `Customers`, `Checkout Sessions`, `Customer Portal`, `Subscriptions` and `Refunds`, and read on `Prices`, `Products`, `Invoices`, `Events` and `Tax`; a test-mode key on staging and previews | Stripe Billing, Checkout, Portal and Tax (DZ-79) | B34 |
+| `STRIPE_WEBHOOK_SECRET` | Yes from B34; missing → `logger.error` at boot and `/webhook/stripe` answers 503; boot never fails | Yes | No | Fly secret, Stripe → Webhooks, destination `https://api.nech.ai/webhook/stripe` | verifies Stripe event signatures over raw bytes | B34 |
+| `EODHD_API_TOKEN` | *planned* from B27/S7 | Yes | No | Fly secret only | end-of-day closes and symbol lists; absent → the vendor source is `not_enabled` (DZ-80); renamed to T12's vendor if it differs | B27 |
 | `SALTEDGE_APP_ID`, `SALTEDGE_SECRET` | Yes from B16 | Yes | No | Fly secret, Salt Edge dashboard (Pending client for local/preview/staging, Test → Live client for production) | `App-id` / `Secret` request headers | B16 |
 | `SALTEDGE_PRIVATE_KEY` | Yes from B16 | Yes | No | Fly secret, base64 PEM (RUNBOOK §saltedge) | RSA-SHA256 request signing (`Expires-at`, `Signature`) | B16 |
 | `SALTEDGE_CALLBACK_PUBLIC_KEY` | Yes from B16 | No | No | Fly secret, Salt Edge's published key (`Signature-key-version: 6.0`) | verifies callbacks | B16 |
@@ -185,7 +193,8 @@ Names are fixed here and blocks cite them. **Browser** means the value is inline
 | `LOGO_DEV_TOKEN` | *planned*, after R4 | Yes | No | Fly secret | logo mirror into Nech's `media` bucket | B32 |
 | `TRIGGER_SECRET_KEY` | Yes on `nech-api` and `nech-api-staging`; unset elsewhere, every task runs inline in the api; unset in production, boot logs an error and routed dispatch answers `503` (ADR 0005 D1, AGENTS.md §9) | Yes | No | Fly secret, Trigger → `prod` environment API key (`staging` key on `nech-api-staging`) | `triggerAfterCommit` hand-off | B04 |
 | `SENTRY_DSN` | No | No | No | Fly secret | error reporting, gated on `NODE_ENV=production` | B04 |
-| `POSTHOG_KEY`, `POSTHOG_HOST` | No (`https://eu.i.posthog.com`) | No | No | Fly secret | server-side fixed-name events (D62) | B04 |
+| `POSTHOG_KEY`, `POSTHOG_HOST` | No (`https://eu.i.posthog.com`) | No | No | Fly secret | server-side fixed-name events (D62); uuid-only, and they stop on `analytics_consent = 'denied'` (DZ-81) | B04 |
+| `POSTHOG_PERSONAL_API_KEY`, `POSTHOG_PROJECT_ID` | Yes from B31 | `POSTHOG_PERSONAL_API_KEY` | No | Fly secret | deletes the PostHog person on erasure or objection (DZ-81) | B31 |
 
 **Forbidden on Fly:**
 
@@ -206,9 +215,10 @@ Names are fixed here and blocks cite them. **Browser** means the value is inline
 | `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST` | No (host `/relay`) | No | Yes | Vercel env | browser analytics through the relay (D62) | B04 |
 | `NEXT_PUBLIC_SENTRY_DSN` | No (D, W) | No | Yes | Vercel env | browser errors | B04 |
 | `SENTRY_AUTH_TOKEN` | No (D, W) | Yes | No | Vercel env, build only | source-map upload | B04 |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | Yes from B29 (D) | No | Yes | Vercel env, the same value as `NECH_VAPID_PUBLIC_KEY` | the application server key passed to `PushManager.subscribe` | B29 |
 | `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` | *planned* (D) | No: referrer-restricted | Yes | Vercel env | Trips map (D33); the vector Map ID and the Places API (New) server key for the one-off place-ID seed get their own rows in the B28 PR that first reads each (S3 for the server key, S6 for the Map ID), because `env-inventory` refuses a read with no row | B28 |
 
-**Forbidden on every Vercel project (gate rule, ADR 0005):** `DATABASE_*`, `POSTGRES_*`, `SUPABASE_SECRET_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_JWT_SECRET`, `NECH_ENCRYPTION_KEY`, `INTERNAL_API_KEY`, `AI_GATEWAY_API_KEY`, and any `SALTEDGE_*` / `PLAID_*` / `RESEND_*`. Do **not** connect the Supabase Vercel integration, and do not create the Supabase organisation through the Vercel Marketplace (T6, T7). Whenever the integration syncs an environment it pushes a fixed set, `POSTGRES_URL`, `POSTGRES_PASSWORD`, `SUPABASE_SERVICE_ROLE_KEY` and `SUPABASE_JWT_SECRET` among them, and with Branching on it syncs every preview branch's credentials too. Only the target environments and a public prefix can be chosen, never single variables, and the Marketplace variant cannot serve the `auth.nech.ai` custom domain ([R8](https://github.com/nech-ai/nech/blob/research/supabase-fly-platform-facts/docs/research/supabase-fly-platform-facts.md)). Branching needs only the Supabase GitHub integration. `TURBO_TOKEN` / `TURBO_TEAM` live in CI (§5.4), not in a project.
+**Forbidden on every Vercel project (gate rule, ADR 0005):** `DATABASE_*`, `POSTGRES_*`, `SUPABASE_SECRET_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_JWT_SECRET`, `NECH_ENCRYPTION_KEY`, `INTERNAL_API_KEY`, `AI_GATEWAY_API_KEY`, `NECH_EMAIL_LINK_SECRET`, `NECH_VAPID_PRIVATE_KEY`, `POSTHOG_PERSONAL_API_KEY`, `EODHD_API_TOKEN`, and any `SALTEDGE_*` / `PLAID_*` / `RESEND_*` / `STRIPE_*` / `NEXT_PUBLIC_STRIPE_*` (no card entry on Nech pages, DZ-79). Do **not** connect the Supabase Vercel integration, and do not create the Supabase organisation through the Vercel Marketplace (T6, T7). Whenever the integration syncs an environment it pushes a fixed set, `POSTGRES_URL`, `POSTGRES_PASSWORD`, `SUPABASE_SERVICE_ROLE_KEY` and `SUPABASE_JWT_SECRET` among them, and with Branching on it syncs every preview branch's credentials too. Only the target environments and a public prefix can be chosen, never single variables, and the Marketplace variant cannot serve the `auth.nech.ai` custom domain ([R8](https://github.com/nech-ai/nech/blob/research/supabase-fly-platform-facts/docs/research/supabase-fly-platform-facts.md)). Branching needs only the Supabase GitHub integration. `TURBO_TOKEN` / `TURBO_TEAM` live in CI (§5.4), not in a project.
 
 ### 5.3 Trigger.dev project `nech` (environments `prod`, `staging`)
 
@@ -221,12 +231,11 @@ Names are fixed here and blocks cite them. **Browser** means the value is inline
 | `NECH_SYNC_ENABLED`, `NECH_ENRICHMENT_ENABLED` | No (unset = on) | No | No | Trigger env | kill switches: `bank.*` and `ledger.enrich` runs exit early with a `skipped` `sync_runs` row | B17 · B18 |
 | `NECH_MODEL_FAST` | Yes from B11 (`anthropic/claude-haiku-5.5`, as on Fly) | No | No | Trigger env | enrichment and extraction inside tasks | B11 |
 | `AI_GATEWAY_API_KEY` | Yes from B11 | Yes | No | Trigger env | same | B11 |
-| `RESEND_API_KEY` | Yes from B16 | Yes | No | Trigger env | notification emails from tasks (`sync_failed`, `consent_expiring`, `bill_due` …) | B16 |
 | `SENTRY_DSN` | No | No | No | Trigger env | task errors | B04 |
 | `NODE_ENV` | set by Trigger (`production` in deployed runs) | No | No | — | the Sentry gate | B04 |
 | `TRIGGER_PROJECT_REF` | Yes, build-time | No | No | CI variable → `trigger.config.ts`; a lane's `.env` carries an empty value, never another worktree's ref | which project `deploy-trigger` and `trigger dev` target | B04 |
 
-**Forbidden on Trigger (ADR 0005, ADR 0009):** `SUPABASE_SECRET_KEY`, `NECH_ENCRYPTION_KEY`, `SALTEDGE_*`, `PLAID_*` and `RESEND_WEBHOOK_SECRET`. Trigger holds none of the crown jewels. We never set `TRIGGER_SECRET_KEY` here: a task that triggers another uses the run's own credentials.
+**Forbidden on Trigger (ADR 0005, ADR 0009):** `SUPABASE_SECRET_KEY`, `NECH_ENCRYPTION_KEY`, `SALTEDGE_*`, `PLAID_*`, `RESEND_API_KEY`, `RESEND_WEBHOOK_SECRET`, `NECH_EMAIL_LINK_SECRET`, `NECH_VAPID_PRIVATE_KEY` (only the api sends, DZ-76), `STRIPE_*` (DZ-79), `EODHD_API_TOKEN` (DZ-80) and `POSTHOG_PERSONAL_API_KEY`. Trigger holds none of the crown jewels. We never set `TRIGGER_SECRET_KEY` here: a task that triggers another uses the run's own credentials.
 
 ### 5.4 GitHub Actions (`check.yml`, `preview.yml`, `production.yml`, `screenshots-publish`)
 
@@ -264,7 +273,8 @@ Rule: **no job that runs PR code holds a hosted credential.**
 | `NECH_APP_URL` | `https://app.nech.localhost` on the default stack; a lane uses its raw dashboard origin |
 | `NECH_CORS_ORIGINS` | the lane's dashboard origin, on lanes |
 | `NEXT_PUBLIC_*` | mirrors of the above |
-| `SMTP_URL` | `smtp://127.0.0.1:54825` (Mailpit) |
+| `SMTP_URL` | `smtp://127.0.0.1:54825` (Mailpit); carries notification email when `RESEND_API_KEY` is unset (DZ-76) |
+| `NECH_EMAIL_LINK_SECRET` | a per-worktree random value |
 | `NECH_ENCRYPTION_KEY` | a per-worktree random value |
 | `INTERNAL_API_KEY` | `local` |
 | `NECH_MODEL_FAST`, `NECH_MODEL_SMART` | `anthropic/claude-haiku-5.5`, `anthropic/claude-sonnet-5.5` (the production defaults) |
@@ -274,6 +284,8 @@ Rule: **no job that runs PR code holds a hosted credential.**
 | `NECH_CRONS_ENABLED` | `false` |
 | `SALTEDGE_*` | Pending-client `App-id`/`Secret` (fake providers) |
 | `PLAID_*` | sandbox keys |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Stripe test-mode keys; `stripe listen --forward-to localhost:3502/webhook/stripe` prints the local webhook secret |
+| `EODHD_API_TOKEN` | **unset** (the `fake` price source) |
 
 A lane's `.env` is **rendered**, never copied from another worktree (RUNBOOK §stack:new). `GH_TOKEN` is exported per command for the GitHub account `vahaah` (D5), by the owner's shell or `bun run session …`. It is never written to `.env`.
 
@@ -298,9 +310,14 @@ A lane's `.env` is **rendered**, never copied from another worktree (RUNBOOK §s
 | `SALTEDGE_CALLBACK_PUBLIC_KEY` | Salt Edge publishes it | when Salt Edge announces a new `Signature-key-version` | verify both versions during the overlap |
 | `SALTEDGE_APP_ID` / `SALTEDGE_SECRET` | Salt Edge dashboard | regenerate → `fly secrets set`; the old pair is invalid immediately | status (Pending / Test / Live) belongs to the client, not the key |
 | `PLAID_SECRET` | Plaid dashboard, per environment | rotate in the dashboard → `fly secrets set` | sandbox and production secrets differ; `PLAID_ENV` selects |
-| `RESEND_API_KEY` | Resend → API keys, sending restricted to `mail.nech.ai` | create new → Fly + Trigger → delete old | Supabase Auth's SMTP password is a separate key held in the Supabase Dashboard |
+| `RESEND_API_KEY` | Resend → API keys, `sending_access` restricted to `mail.nech.ai` | create new → Fly → delete old; Trigger holds none (DZ-76) | Supabase Auth's SMTP password is a separate key held in the Supabase Dashboard |
 | `RESEND_WEBHOOK_SECRET` | Resend → Webhooks | rotate → `fly secrets set`; accept both for the Svix tolerance window | re-send a test `email.received` |
-| `NECH_ENCRYPTION_KEY` | `openssl rand -hex 32` | **never swap in place**: set `NECH_ENCRYPTION_KEY_NEXT`, run the re-encrypt job over `private.provider_credentials`, promote, delete the old key. The procedure lands with B31; before B31 the key is not rotated | a lost key means every Connection must be re-consented; the key's escrow is part of the backup (RUNBOOK §backup) |
+| `RESEND_EVENTS_WEBHOOK_SECRET` | Resend → Webhooks (the delivery-events webhook) | rotate → `fly secrets set`; accept both for the Svix tolerance window | re-send a test delivery event |
+| `NECH_EMAIL_LINK_SECRET` | `openssl rand -hex 32` | add a new version as current; the previous version still verifies for the dual-verify window, then is removed | unsubscribe links already sent keep working through the window |
+| `NECH_VAPID_PUBLIC_KEY` / `NECH_VAPID_PRIVATE_KEY` | a new VAPID key pair | set both on Fly and `NEXT_PUBLIC_VAPID_PUBLIC_KEY` on Vercel → rebuild | rotation invalidates every push device; devices re-register on the next visit |
+| `STRIPE_SECRET_KEY` | Stripe Dashboard → restricted keys (§5.1 permissions) | roll the key in the Dashboard → set the Fly secret → restart → revoke the old key | the old key stays live until it is revoked, so the restart drops no call |
+| `STRIPE_WEBHOOK_SECRET` | Stripe → Webhooks → roll secret | roll in the Dashboard keeping the old secret for an overlap (Stripe signs with both) → `fly secrets set` → restart | send a test event after the restart |
+| `NECH_ENCRYPTION_KEY` | `openssl rand -hex 32` | **yearly** from B31 (DZ-81), and on suspicion; **never swap in place**: set `NECH_ENCRYPTION_KEY_NEXT`, run the re-encrypt job over `private.provider_credentials`, promote, delete the old key. The procedure lands with B31; before B31 the key is not rotated | a lost key means every Connection must be re-consented; the key's escrow is part of the backup (RUNBOOK §backup) |
 | `INTERNAL_API_KEY` | `openssl rand -hex 32` | set on Fly and Trigger in the same minute; in-flight runs retry | — |
 | Role passwords (`nech_api`, `nech_jobs`) | CI secrets `NECH_*_DB_PASSWORD` | change the CI secret → the next `migrate` applies `ALTER ROLE` → update the Fly and Trigger `DATABASE_URL`s | old connections fail at once |
 | `SUPABASE_DB_URL`, `SUPABASE_STAGING_DB_URL` (`postgres` password) | Supabase Dashboard → Database | reset → update the `production` environment secrets | CI-only; never on a laptop |
@@ -308,6 +325,7 @@ A lane's `.env` is **rendered**, never copied from another worktree (RUNBOOK §s
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Dashboard → API keys | new key → Vercel env → rebuild → revoke old | public; RLS is the protection |
 | Supabase Storage S3 keys (`PR_SCREENSHOTS_S3_*`) | Dashboard → Storage → S3 access keys | create new → environment `screenshots` → revoke old | full Storage access; quarterly |
 | `AI_GATEWAY_API_KEY` | Vercel AI Gateway, with a monthly budget | create new → Fly + Trigger → revoke old | — |
+| `POSTHOG_PERSONAL_API_KEY` | PostHog → personal API keys, scoped to the two EU projects | create new → `fly secrets set` → revoke old | yearly or on suspicion |
 | `TRIGGER_SECRET_KEY` / `TRIGGER_ACCESS_TOKEN` | Trigger Dashboard (environment key / personal token) | regenerate → Fly (secret key) / `gh secret set` (access token) | the access token is a CLI credential |
 | `FLY_API_TOKEN`, `VERCEL_TOKEN`, `SUPABASE_ACCESS_TOKEN`, `SENTRY_AUTH_TOKEN`, `FLAGS_SECRET` | the provider's token page, scoped as narrowly as offered | create new → `gh secret set` / Vercel env → revoke old | — |
 | Google Maps key | Cloud console, HTTP-referrer restricted, quota capped | new key → Vercel env → rebuild → delete old | public by design; the restriction is the control |
@@ -331,6 +349,7 @@ curl -sSi https://api.nech.ai/mcp | grep -i www-authenticate          # 401: Bea
 curl -sSi -X OPTIONS https://api.nech.ai/trpc/profile.get \
   -H 'Origin: https://app.nech.ai' -H 'Access-Control-Request-Method: POST' \
   -H 'Access-Control-Request-Headers: authorization,content-type'    # access-control-allow-origin: https://app.nech.ai
+curl -sS -o /dev/null -w '%{http_code}\n' -X POST https://api.nech.ai/webhook/stripe   # 400 without a Stripe signature (B34)
 MCP_CONTRACT_URL=https://api.nech.ai bun test tooling/contract/mcp-handshake.test.ts   # only until `contract` runs against staging (§3)
 ```
 
@@ -359,7 +378,7 @@ The owner then checks the table below once per release that touches the surface.
 | Migrated, not merged | `safe-merge.sh` failed after `migrate` applied a PR's versions | while production holds a remote-only version, every later read-back is red. That PR merges next (red-`main` hold until then), or a forward migration that reverses it lands the same day |
 | Data | an audited Door, or a committed `tooling/ops/<date>-<name>.sql` run by the owner and logged (RUNBOOK §incident) | never an ad-hoc `UPDATE` in the Dashboard; Provider rows are soft-deleted only |
 | Secrets | not reversible once the old value is revoked: rotate forward (§6) | — |
-| Hosted database | never `supabase db reset`; never restore over production without the RUNBOOK §backup drill | PITR is not purchased; daily backups are kept for 7 days |
+| Hosted database | never `supabase db reset`; never restore over production without the RUNBOOK §backup drill; after any restore, run `select private.reapply_erasures()` and re-delete the erased Vault prefixes (DZ-81) | PITR is not purchased; daily backups are kept for 7 days, plus two `age`-encrypted monthly dumps |
 
 ## 9. Cost envelope ≈ $120–200/mo solo, with caps
 
@@ -367,19 +386,23 @@ D17 sets the ceiling at ≈ $100–300/mo while solo; the critique pass restated
 
 | Line | $/mo | Cap |
 |---|---|---|
-| Vercel Pro (three projects, `lhr1`) | 20 | spend management on; Hobby is non-commercial |
+| Vercel Pro (three projects, `lhr1`) | 20 | spend management on; Hobby is non-commercial; Observability Plus at $1.20 per million events (DZ-81) |
 | Supabase Pro (Micro) | 25 + 10 custom auth domain | spend cap **on**; no IPv4 add-on (the api reaches the direct host over IPv6); + 15 Small compute only when a second api machine needs the headroom (§1.1) |
 | Fly `nech-api` (1× `shared-cpu-1x` 1 GB in `lhr`, suspend: ≈ 7.60, R8) + `nech-api-staging` / previews (stopped when idle) | 10–15 | budget alert at $30 |
 | Trigger.dev | 10–50 | Hobby (7-day log window) until > 150 Realtime connections or > 100 schedules; one fan-out cron per family |
 | Resend (outbound and inbound share one quota) | 0–20 | — |
-| Anthropic via AI Gateway | 5–15 | gateway monthly budget; global descriptor → Nice name cache; `fake` provider in CI |
+| Anthropic via AI Gateway | 5–15 | gateway monthly budget; Gateway-wide ZDR at $0.10 per 1,000 requests (DZ-81); the in-app Assistant allowance of US$2 Gateway cost per Space-month (DZ-79); global descriptor → Nice name cache; `fake` provider in CI |
 | Google Maps | 0 at owner volume (10,000 free map loads a month, R7) | lowered map-load quotas + referrer restriction; a budget only alerts |
 | Logo.dev | 0 → 33 if the mirror lands after R4 (B32) | hotlinks until ≥ 1k Merchants |
 | Sentry, PostHog EU, Frankfurter, Brandfetch hotlinks | 0 | free tiers |
 | Plaid | 0 in sandbox; production only under the Custom contract (D47) | `/item/remove` on disconnect |
 | Salt Edge | 0 in Pending / Test; Partner pricing per R2 | ≤ 100 Test Connections |
+| Market-data licence (T12; EODHD expected) | per T12's quote, inside DZ-17's range | the vendor source stays `not_enabled` until its `licence_ref` is set (DZ-80, B27/S7) |
+| Stripe (DZ-79) | 0 fixed; per charge: UK cards 1.5% + 20p, Billing 0.7%, Tax 0.5% where registered; disputes £20 | none until `paid_plans` turns on at M6; test mode costs nothing |
 
-Dev tooling (GitHub, Greptile, agent runtimes) is budgeted outside this envelope. Cost traps already designed out:
+Stripe's fees come out of revenue. B34/S8's margin gate runs on each Plan's list price net of 20% VAT and the Stripe fees above (arithmetic from the Stripe row): Core £4/month → £3.03 net, £40/year → £32.05; Connected £8/month → £6.25, £80/year → £64.31. S8 subtracts the per-Space costs (the Assistant allowance and, on Connected, the Provider fees per Connection) and records the margin.
+
+Dev tooling (GitHub, Greptile, agent runtimes) is budgeted outside this envelope, and so are market reviews (counsel) and the GDPR Art 27 representative: owner-approved spend per review issue (DZ-78). Cost traps already designed out:
 
 - per-Space Trigger schedules (one fan-out cron per family instead);
 - per-Transaction LLM calls (a global cache, with Provider categories as hints);

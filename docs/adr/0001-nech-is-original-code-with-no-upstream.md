@@ -3,9 +3,10 @@
 - **Status:** Proposed · lands B01 (§D2's `never-name` leg, §D4's `licenses` leg and §D5's `forbidden-words` leg B03/S1; §D2's vendored components B06/S1)
 - **Date:** 2026-10-08
 - **Deciders:** Alex (owner)
-- **Implements:** D1, D9 (plan table) as amended by DZ-70, DZ-71 and DZ-72; T1 (#125), closed 2026-10-08
+- **Implements:** D1, D9 (plan table) as amended by DZ-70, DZ-71, DZ-72 and DZ-79 (open-source posture); T1 (#125), closed 2026-10-08; G7 (#158), closed 2026-10-08 → DZ-79
 - **Amends:** none — first record
-- **Amended:** 2026-10-08 by DZ-70/DZ-71/DZ-72 — rewritten to its present claim: nothing is imported and there is no upstream (§D1); no origin headers, no attribution files and no other codebase named anywhere in the repository (§D2); `NOTICE.md` holds ownership and third-party notices only (§D3); the dependency-licence allowlist (§D4); the list of shapes Nech does not build moved to ADR 0002; 2026-10-08 by DZ-72 — §D2's naming rule is held by the `never-name` leg (`tooling/never-name.sha256`); 2026-10-08 by DZ-71 — §D2 admits tool-generated permissive source vendored into `packages/ui` (the shadcn/ui components, MIT), listed in `NOTICE.md` §2.1 and in the `licenses` leg's `VENDORED` list, answering B06's open question 6
+- **Amended:** 2026-10-08 by DZ-70/DZ-71/DZ-72 — rewritten to its present claim: nothing is imported and there is no upstream (§D1); no origin headers, no attribution files and no other codebase named anywhere in the repository (§D2); `NOTICE.md` holds ownership and third-party notices only (§D3); the dependency-licence allowlist (§D4); the list of shapes Nech does not build moved to ADR 0002; 2026-10-08 by DZ-72 — §D2's naming rule is held by the `never-name` leg (`tooling/never-name.sha256`); 2026-10-08 by DZ-71 — §D2 admits tool-generated permissive source vendored into `packages/ui` (the shadcn/ui components, MIT), listed in `NOTICE.md` §2.1 and in the `licenses` leg's `VENDORED` list, answering B06's open question 6; 2026-10-08 by DZ-79 — open-source posture settled (ADR 0020 D9): §D3's §1 Ownership row records it, the public-repository alternative is rejected and the G7 open question is closed
+- **Amended by:** 0020 (DZ-79) — the open-source posture (hosted-only; `@nech/cli` under MIT)
 - **Builds on:** 0002 (the never-build list), 0010 (citation forms)
 - **Context:** — (programme-wide; Platform owns `NOTICE.md`)
 
@@ -39,7 +40,7 @@ Implements D9 as amended by DZ-71 and DZ-72. No file carries an origin or attrib
 
 | Section | Holds | Kept current by |
 |---|---|---|
-| §1 Ownership | Comonad Limited (UK), operator of nech.ai; copyright, all rights reserved; private repository, no public licence (D9); the contracting entity (D47); the open-source posture as G7 | the owner; G7 before B34 |
+| §1 Ownership | Comonad Limited (UK), operator of nech.ai; copyright, all rights reserved; private repository, no public licence (D9); the contracting entity (D47); the open-source posture settled by DZ-79 (ADR 0020 D9): hosted-only, all rights reserved; only `@nech/cli` is published, under MIT | the owner |
 | §2.1 Dependencies whose licence asks for a notice | one row per such dependency or vendored component (§D2): component, licence, use, the notice to keep, the block that confirms the licence from the installed package | the PR that adds the dependency; the confirming block |
 | §2.2 Dependency licences (generated) | rendered by `bun tooling/licenses.ts --write` between `<!-- licenses:begin -->` and `<!-- licenses:end -->`: counts per licence for the packages the deployed apps ship, and one row per shipped package outside MIT, ISC, BSD-2-Clause, BSD-3-Clause, 0BSD, CC0-1.0 and Unlicense | the `licenses` leg fails when it is stale (§D4) |
 | §2.3 Data sources and services | data licences and supplier terms with the obligation each carries (attribution, key restriction, hotlink-only) | the block that adds the source; the release checklist (`docs/product/sessions.md` §9) |
@@ -85,7 +86,7 @@ A threshold, window, enum value, rate or limit in code comes from a brief, an AD
 - **Per-file origin headers kept as a record of what changed.** Rejected (DZ-71, DZ-72): no file has an origin outside Nech, and a header naming another codebase is the very reference DZ-72 removes.
 - **Licences checked in review only.** Rejected: a transitive copyleft package arrives in a lockfile update nobody reads; the test is cheap and fails closed.
 - **A denylist of copyleft licences instead of an allowlist.** Rejected: a custom, non-SPDX or source-available licence would pass silently; an allowlist with hand-read exceptions fails closed.
-- **A public repository under an open licence.** Rejected for now: D9; the posture is G7, revisited before B34.
+- **A public repository under an open licence.** Rejected by DZ-79 (ADR 0020 D9): bank Connections run under Comonad's FCA agent listing and Provider contracts, which a copy cannot use.
 
 ## Open questions
 
@@ -93,5 +94,4 @@ Each row carries its default and decide-by. Wayfinder tickets are tracked on the
 
 | Ticket | Question | Default until decided | Decide by |
 |---|---|---|---|
-| G7 | Open-source posture | hosted-only, private, all rights reserved | before B34 |
 | — | Where do shipped browser bundles carry the full licence texts of their dependencies? | `licenses.ts --texts` renders `third-party-notices.txt` for each Next app, served from its `public/` | owner · before B34/S1 (mirrored in B01's Open questions) |

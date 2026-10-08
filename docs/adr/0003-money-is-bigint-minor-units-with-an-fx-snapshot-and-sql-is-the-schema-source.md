@@ -5,7 +5,7 @@
 - **Deciders:** Alex (owner)
 - **Implements:** D19, D22, D50 (`effective_date` basis), D35 (base currency switch by recompute), D59 (envelope FX snapshot shape); binding corrections "Money", "`effective_date`", "One schema source"; wayfinder P7
 - **Amends:** none
-- **Amended:** 2026-10-08 by DZ-70/DZ-72 — Context evidence restated as the failure modes Nech designs out; D1's currency-healing rule and D5's derived files (one per context) and shared functions (`08_functions.sql`) described in Nech's own terms; no decision changed
+- **Amended:** 2026-10-08 by DZ-70/DZ-72 — Context evidence restated as the failure modes Nech designs out; D1's currency-healing rule and D5's derived files (one per context) and shared functions (`08_functions.sql`) described in Nech's own terms; no decision changed; 2026-10-08 by DZ-80 — crypto is a Security priced in fiat; security quantities and prices are `numeric(38,18)` decimal strings; the precision open question is closed (§D1, §D3)
 - **Builds on:** 0002 (`numeric(10,2)` money is on the never-build list)
 - **Context:** Ledger (shared kernel — every monetary context: Budgets & Goals, Credit & Loans, Investments, Trips, Insights)
 
@@ -29,7 +29,7 @@ Evidence:
 
 ### D1 — Money columns and the `currencies` table
 
-Every amount is `<name>_minor bigint not null` beside a `currency char(3) not null references currencies(code)`. `currencies(code primary key, exponent smallint, is_iso boolean, name text)` is global (design rule 8), seeded from ISO 4217 with its exponents (GBP 2, JPY 0, BHD 3) plus non-ISO rows flagged `is_iso = false`. A crypto balance is never a cash minor unit: it is a Holding with `qty numeric(38,18)` × a price (Investments). `amount_minor` is always in the Account's currency; a provider amount in another currency goes to `original_amount_minor` / `original_currency` and `amount_minor` is derived from the provider's exchange information or the balance delta, else the row is `status = needs_review` (I12). An Account's `currency` is immutable once it has rows; one unknown→known transition is allowed while it has none (a Provider can report an Account before its currency is known — ISO `XXX` — and the trigger lets that heal exactly once).
+Every amount is `<name>_minor bigint not null` beside a `currency char(3) not null references currencies(code)`. `currencies(code primary key, exponent smallint, is_iso boolean, name text)` is global (design rule 8), seeded from ISO 4217 with its exponents (GBP 2, JPY 0, BHD 3) plus non-ISO rows flagged `is_iso = false`. A crypto balance is never a cash minor unit: it is a Holding with `qty numeric(38,18)` × a price (Investments). A crypto asset is a fungible Security (`type = crypto`) priced in a fiat currency; `currencies` holds no crypto row (DZ-80, ADR 0021 D4). `amount_minor` is always in the Account's currency; a provider amount in another currency goes to `original_amount_minor` / `original_currency` and `amount_minor` is derived from the provider's exchange information or the balance delta, else the row is `status = needs_review` (I12). An Account's `currency` is immutable once it has rows; one unknown→known transition is allowed while it has none (a Provider can report an Account before its currency is known — ISO `XXX` — and the trigger lets that heal exactly once).
 
 ### D2 — `minorUnits()`: JS `number`, never `BigInt`; `allocate()` and `round_half_even`
 
@@ -37,7 +37,7 @@ Every amount is `<name>_minor bigint not null` beside a `currency char(3) not nu
 
 ### D3 — `fx_rates`: dated, ten decimals, never 1:1 by default
 
-`fx_rates(date, base char(3), quote char(3), rate numeric(20,10), provider text, primary key (date, base, quote))`, global, created by the spine in W0 — `25_fx_rates.sql` with its migration at the `ops` minute decade, B04/S3 — so `fx.daily` runs from M0; B12 extends the FX band in `26–29` (`docs/product/programme.md` §3 rule 3; a crossing recorded in `docs/product/domain/context-map.md` §7). `fx.daily` (ADR 0005 D4) pulls Frankfurter after 17:00 CET; backfill from ECB history; a weekend or holiday carries the last ECB rate forward (`fx_rates_on(date, base, quote)` resolves to the latest `date ≤ d`). A missing rate blocks `base_amount_minor` and the job retries — it never defaults to 1:1 (I10). Rates are the only `numeric` money-adjacent column; prices use their own precision (Investments).
+`fx_rates(date, base char(3), quote char(3), rate numeric(20,10), provider text, primary key (date, base, quote))`, global, created by the spine in W0 — `25_fx_rates.sql` with its migration at the `ops` minute decade, B04/S3 — so `fx.daily` runs from M0; B12 extends the FX band in `26–29` (`docs/product/programme.md` §3 rule 3; a crossing recorded in `docs/product/domain/context-map.md` §7). `fx.daily` (ADR 0005 D4) pulls Frankfurter after 17:00 CET; backfill from ECB history; a weekend or holiday carries the last ECB rate forward (`fx_rates_on(date, base, quote)` resolves to the latest `date ≤ d`). A missing rate blocks `base_amount_minor` and the job retries — it never defaults to 1:1 (I10). Rates are the only `numeric` money-adjacent column; security quantities and prices are `numeric(38,18)` and cross every Door as decimal strings, never JS numbers (DZ-80, ADR 0021 D3, D5).
 
 ### D4 — One snapshot rule on one date
 
@@ -76,6 +76,6 @@ Each row carries its default and decide-by. Wayfinder tickets are tracked on the
 | Ticket | Question | Default | Decide by |
 |---|---|---|---|
 | P7 | Does `drizzle-kit pull` preserve enough (comments, generated columns) for the derived files, or does `schema:drift` need a post-processor per shape? | post-processor with a snapshot test | B02/S4 |
-| — | Precision for security prices (GBX, crypto) | `numeric(28,10)` on `security_prices.price`, exponent shift on `securities` | B27 |
+| — | Precision for security prices (GBX, crypto) | Decided by DZ-80: `numeric(38,18)`; GBX is `securities.price_currency` + `price_exponent_shift`, applied once at ingest | B27 |
 | — | Rounding when a split allocation hits a zero-exponent currency | largest remainder in whole units | B07 |
 | D35 | Does the recompute job also rewrite `transfers.fx_spread_minor` and `rollups_monthly`? | yes, both, in the same run | B12 |
