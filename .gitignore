@@ -19,3 +19,4 @@ playwright-report/
 test-results/
 .cache/
 *.tsbuildinfo
+.playwright-mcp/

@@ -1,0 +1,231 @@
+# Sessions — how to run one block session end to end
+
+**What:** the operating procedure for a session: start from the canonical prompt, stand up a worktree and a stack lane, do the work in the fixed step order with `bun run session` checkpoints, open one PR, hand off so any agent can resume. **Why:** the programme is 35 blocks × 3–14 sessions run by short-lived agents on three lanes against one merge queue; a session that starts wrong (no `node_modules`, the wrong stack, a `Closes` in the PR body, no screenshots) costs the lane a day, and a session that dies mid-way without checkpoints costs the whole session (`D65`). **How:** follow the numbered sections in order; each has the exact command or the file to open. The block brief (`docs/product/blocks/B<nn>.md`) is the only product input a session needs; [`programme.md`](./programme.md) §5 is where it reports back, through a pending fragment.
+
+Prerequisites once per machine: bun at the version pinned in the root `package.json` (`packageManager`; the Playwright hang in [`../../AGENTS.md`](../../AGENTS.md) §9 is version-bound), the Supabase CLI, Docker, the portless aliases from [`../RUNBOOK.md`](../RUNBOOK.md) §local (`D63`), `gh` authenticated as `vahaah`, a Trigger.dev personal access token only on the default worktree.
+
+## 0. The prompt that starts a session
+
+A session is started by naming the block and the session, nothing else. The brief is the spec; a prompt that re-states the work has already diverged from it. Copy one of these.
+
+**Implement** (a block session):
+
+```
+Implement B07/S2 from docs/product/blocks/B07.md.
+
+Read AGENTS.md, then that brief, then the ADRs and the context doc it cites, then
+docs/product/sessions.md for the procedure. The brief is the spec: build exactly the
+session named above, in its step order, checkpointing every step with
+`bun run session checkpoint "<step>"`, and stop at its hand-off. Do not start the next
+session, and do not touch another lane's files without saying so first.
+
+If the brief does not answer something you need, stop and ask rather than guessing — a
+gap in the brief is a defect in the brief, and the answer belongs there before the code.
+```
+
+**Resume** (`D65`; a session that died, or a hand-over between runtimes):
+
+```
+Resume B07/S2: run `bun run session resume B07/S2`, read the brief's session log and the
+branch, continue from the first unticked step; never redo a ticked step.
+```
+
+**Spine PR** (a shared-file change after W0 — [`programme.md`](./programme.md) §3 rule 6):
+
+```
+Spine S0 <slug>: <one sentence naming the shared file and the change>. Branch
+alex/s0-<slug> on stack lane ops, PR title `S0 — …`, at most one day, merged before the
+lane PR that needs it. Change nothing outside the named files.
+```
+
+**Board session** (the owner or one agent, daily from W1):
+
+```
+Board: run `bun run registers:fold` (dry run) then `--write`; allocate the next id blocks
+in docs/product/pending/README.md; walk programme.md §5 and each brief's At-a-glance
+against `git log origin/main`; expand every stub whose wave starts within 10 working days
+to the full B01 shape and create its session issues; close merged session issues and open
+the next; open one docs PR titled `Board — <date>`.
+```
+
+**W0 bootstrap** (B01–B06). The prompts above assume issues, a session CLI, lane stacks and a merge script that W0 itself builds. Until each exists on `main`, a W0 session follows this table instead:
+
+| Missing until | Rule in the meantime |
+|---|---|
+| Session issues — charting step 3 | before B01/S1 the charting session creates one issue per W0 session, titled `B01/S1 — <the brief's ### S1 heading>` … `B06/S6 — …`, in milestone `B<nn>` with GitHub label `block:B<nn>`, and writes the numbers into each W0 brief's At a glance *Issues* cell. Issues for B07 onwards are created by the board when it expands a stub (§1) |
+| `bun run session` — B03/S4 | claim, checkpoint and hand off by hand in the CLI's shape, per the brief's *Sessions* header: assignee + `started by <runtime> <session-url> on lane <x> at <ts>, branch <name>` comment + pushed branch; `wip(B<nn>/S<n>): step <k> — <step>` commits with the `Claude-Session:` trailer, ticking the step's box in the same commit; draft PR at the first checkpoint; `## Hand-off` comment and the §8 row |
+| `stack:new` and `lanes.ts` — B04/S5 | one W0 session at a time owns the default stack (54820–54828, apps 3500–3503) and runs `bun dev`; its claim comment says `on lane default`; a concurrent W0 session works only on code that needs no running stack, or waits; nobody resets the default stack while another claim names it. B05/S1 and B06/S1 depend on B04/S5, so from them on every W0 session has its own lane stack |
+| `safe-merge.sh` and `merge-queue.sh` — B03/S5 | the owner squashes in the GitHub UI after a green `check` on a branch that is up to date with `main` (branch protection), with every thread resolved and the body read by eye for `Closes` / `Fixes` / `Resolves`; no hosted `migrate` exists before B04/S4, so W0 migrations reach only local and CI databases until then |
+
+**W0 session** (B01–B06, while any row above still applies):
+
+```
+Implement B02/S3 from docs/product/blocks/B02.md (W0 bootstrap).
+
+Read AGENTS.md, then that brief, then docs/product/sessions.md §0 "W0 bootstrap". Claim,
+checkpoint and hand off by hand per the brief's Sessions header — `bun run session` and
+`stack:new` may not exist yet; use the default stack only if your claim names it. Build exactly
+that session in its step order and stop at its hand-off; the owner merges it.
+```
+
+## 1. Pick the brief
+
+1. Open [`programme.md`](./programme.md) §5. A block is startable when every name in its *Depends on* column is `merged` (blocks) or closed (tickets) and its wave has begun — a `B<nn>/S<m> before S<k>` or `B<nn> for S<k>` item gates only that session; W0 is strict — nothing in W1+ starts before M0.
+2. Open `docs/product/blocks/B<nn>.md`. Read *At a glance*, *Goal*, *Contracts to honour*, the session you are taking (`### S<n>`) and *Open questions*. Everything you need is in that file plus the docs it links. **A session never starts on a stub** — a brief without *Contracts* and without Scope / Files / Gate / Hand-off and checkbox steps under its `### S<n>`: the board expands it first, at least 5 working days before its wave (programme §2; B03/S1's brief-shape leg reds a stub inside that window), because `session checkpoint` ticks steps by their exact text and `session resume` reads them.
+3. The session is the next unticked `S<n>` in the brief. Never take two sessions in one PR.
+4. Check the session's GitHub issue (`B07/S2 — …`, milestone `B07`): unassigned and without a `started by` comment, or stale (§3). Open questions in [`decision-log.md`](./decision-log.md) are implemented with their recorded interim default, never re-opened inside a session.
+
+## 2. Worktree and stack lane
+
+One worktree per lane; a session reuses its lane's worktree. The lane's stack key is `a`, `b`, `c` or `ops` (`tooling/stack/lanes.ts`); the Supabase and app ports it owns are in [`programme.md`](./programme.md) §3 rule 7 and `RUNBOOK.md` §local.
+
+```sh
+cd ~/Projects/nech
+git fetch origin
+bun run session start B07/S2          # claims the issue, creates + pushes alex/b07-s2-<slug>, prints the worktree path
+cd ../nech-a                           # the lane's worktree (session start creates it on first use)
+bun install                            # a worktree WITHOUT node_modules typechecks against main — known trap
+bun run stack:new a                    # renders this lane's Supabase config + .env from .env.example, starts,
+                                       # migrates, seeds; prints the port map. Nothing else to run.
+bun dev                                # web, app, api, docs on this lane's ports (3510–3513 for `a`)
+```
+
+| Key | App ports | Supabase base | Origin | Trigger worker |
+|---|---|---|---|---|
+| default | 3500–3503 | 54820 | `https://app.nech.localhost` (portless) | the only one (`trigger dev`) |
+| `a` · `b` · `c` | 3510–3513 · 3520–3523 · 3530–3533 | 56720 · 56820 · 56920 | `http://localhost:<port>` | none — jobs run inline |
+| `ops` | 3540–3543 | 57020 | `http://localhost:<port>` | none |
+
+`stack:new` refuses any base in `FORBIDDEN_BASES` (every other project on the machine) and any overlap with another lane. A worktree with a hand-made `.env` is refused by the e2e harness, not defaulted onto the shared stack. The committed `packages/supabase/supabase/config.toml` is the default stack's and is never touched, so a lane PR carries no config diff. Never pass the lane's database URL to a subagent — give it a probe URL.
+
+## 3. The session CLI (`tooling/session.ts`, `D65`)
+
+State lives in GitHub and git, never in a transcript or a scratchpad. The CLI works for Claude Code and Codex alike.
+
+| Command | What it does | Writes where |
+|---|---|---|
+| `bun run session start B07/S2` | claim: assigns the issue and comments `started by <runtime> <session-url> on lane <x> at <ts>, branch <name>`; creates the branch from `origin/main` and **pushes it at claim**; prints the brief's step checklist | issue (assignee, comment) · remote branch |
+| `bun run session checkpoint "<step>"` | commits `wip(B07/S2): step 3 — service` with the mandated `Claude-Session: <url>` trailer, pushes, ticks the step's checkbox in the brief's `### S2`, comments the step on the issue; the **first** checkpoint opens the draft PR from the template (§5) so CI, threads and screenshots accumulate on it | branch commits · brief checkbox · issue comment · draft PR |
+| `bun run session handoff` | appends the 5-line session log row (§8) to the brief, writes the pending fragment if missing (§7), pushes, posts a `## Hand-off` comment on the PR and the issue — the `handoff` skill's output is pasted there, never only to the OS temp dir — and marks the PR ready when §7 is ticked | brief · fragment · PR + issue comments · PR state |
+| `bun run session resume B07/S2` | reads the issue's comments, the branch's commits, the ticked steps, the `check` status, unresolved review threads and the Screenshots comment; prints a resume brief and the next unticked step | nothing |
+| `bun run session stale` | lists claims with no commit or comment in > 24h; `--take B07/S2` re-claims with a comment naming the previous claimant | issue (assignee, comment) |
+
+A non-draft PR must carry ≥ 1 checkpoint comment and a session log row — gate `session-log` in `check.yml` and `safe-merge.sh` (B03).
+
+## 4. Step order inside a session
+
+Always migration → vocabulary → service → door → activity → job → UI → seed → tests → screenshots → persona review → docs; one checkpoint per step, pushed after every commit. Skip a step only when the brief says the session has none of it.
+
+| Step | What | Skill / command |
+|---|---|---|
+| 1 Migration | Declarative file in the owning context's band (`packages/supabase/supabase/schemas/NN_*.sql`, `D22`, [`programme.md`](./programme.md) §3 rule 3); money as `amount_minor bigint` + `currency` (ADR 0003); `space_id` on every tenant table; FORCE RLS, anon revokes, explicit grants per role (`authenticated`, `nech_api`, `nech_jobs`), policies via `private.space_ids_for_user()`; `private.*` with no `authenticated` grant (ADR 0009); pgTAP persona matrix; migration at the lane's minute decade with `-- stack lane: <key>` | `new-table-with-grants` then `db-migration` (`db diff` drops grants, triggers, buckets and storage policies — hand-append them) |
+| 2 Vocabulary | New enum values in `packages/db/src/vocabularies.ts` (your lane's append-only section); the derived Drizzle schema regenerated; `bun run schema:drift` green | part of `new-table-with-grants` |
+| 3 Service | Pure logic first in `packages/<context>` (goldens where the brief names them), then `apps/api/src/services/<context>/` — transaction, audit activity after commit, `locked_fields` respected; `tooling/boundaries.test.ts` enforces the layering | — |
+| 4 Door | Router procedure with `.meta({ rest, mcp, scope })` → REST `/v1` + OpenAPI 3.1 + MCP descriptor + CLI command from one definition (ADR 0006); scope added to `SCOPES`; destructive doors take a confirm token; `tooling/parity/doors.ts` clean; OpenAPI + tool-inventory snapshots regenerated — or a portal-only entry with its reason | `add-capability-all-doors` |
+| 5 Activity | Registry entry in the notify or audit band, `undo` payload for destructive commands, email template where the matrix says so, row in [`domain/events.md`](./domain/events.md), emission after commit | `new-activity-type` |
+| 6 Job | Task id + zod payload in `packages/jobs`, thin `schemaTask` wrapper in `apps/jobs`, handler body in the service; IDs-only payload; `triggerAfterCommit` with inline fallback; `gatedCron` for schedules; `sync_runs` + Broadcast-from-DB for status (ADR 0005) | `trigger-tasks` for SDK questions |
+| 7 UI | Route under `apps/dashboard/src/app/[locale]/(app)/(sidebar)/<route>/`; nuqs for URL state; server prefetch + `HydrateClient`; primitives and tokens from `packages/ui` only (no raw palette); amounts in Geist Mono tabular figures; status = word + colour; logos as plain `<img loading="lazy" referrerpolicy="origin">`; copy in en-GB with glossary terms | `design-system-check` |
+| 8 Seed | Lane fragment under `packages/supabase/supabase/seed/`, idempotent twice; re-seed the lane stack | `seed-and-reset` |
+| 9 Tests | pgTAP, package goldens, Playwright journey tagged `@lane:<x>` on the lane stack, `evalite` where tool selection or extraction changed; run your lane's tag locally — CI runs the full suite on ready | `bun run test`; `bunx playwright test --grep @lane:<x>` |
+| 10 Screenshots | `bun run shots --routes <routes>` → light + dark × desktop 1440 + mobile 390 into `apps/dashboard/e2e/screens/<route>__<theme>__<viewport>.png` (≤ 300 KB), committed on the branch; CI's `screenshots` job uploads them and upserts the `## Screenshots` PR comment (`D64`) | `bun run shots` |
+| 11 Persona review | Walk the screens and the same reads on REST, MCP and CLI as owner / other user / scoped token / Platform Admin / `nech_jobs` (where a job touches the table); a denied read never names the resource; ALLOW/DENY pairs attached the way screenshots are | `persona-review` |
+| 12 Docs | ADR stamp or `Landed:` line, brief session log (§8), pending fragment (§7), RUNBOOK/DEPLOYMENT section where an env or command changed, `AGENTS.md` only when a trap was measured | `adr-new` |
+
+Gates before hand-off, from the repo root, in this order (turbo caches a red lint; never chain them with `&&` — `tooling/gates.ts` runs them one by one):
+
+```sh
+biome format .                                   # read-only; fix only inside your own files
+bunx turbo lint --force                          # 0 cached
+bun run typecheck
+bun run test ; bun run seed                      # standing rule: a test run is followed by a re-seed (`;`, never `&&`)
+bun run build
+(cd apps/dashboard && bunx playwright test --grep @lane:<x>)
+bun run shots --routes <touched routes>          # UI sessions; otherwise the `no-ui-change` label
+bun run docs:check
+```
+
+## 5. PR conventions (`D55`)
+
+The three standing rules, word for word as in `AGENTS.md` §6, `REVIEW.md` §0 and `.github/PULL_REQUEST_TEMPLATE.md`; the table below details them.
+
+- **PR conventions (`D55`).** Branch `alex/b<nn>-s<n>-<slug>` (spine: `alex/s0-<slug>`); title `B07/S2 — <what becomes true>` (spine: `S0 — …`); body first line a plain `Part of #<issue>`, never `Closes` / `Fixes` / `Resolves` (`tooling/merge/safe-merge.sh` refuses closing keywords); body sections Gate · Screens · Doors · Hand-off (`.github/PULL_REQUEST_TEMPLATE.md`); one session per PR; draft first, marked ready only when the hand-off checklist is ticked; squash only through `safe-merge.sh` on a green `check` of the exact tree with every thread resolved (until B03/S5 lands it, the W0 bootstrap in `docs/product/sessions.md` §0); batches through `tooling/merge/merge-queue.sh`.
+- **Screenshots (`D64`).** `bun run shots --routes <routes>` captures light + dark × desktop 1440 + mobile 390 of every touched route on the lane stack with seeded synthetic data into `apps/dashboard/e2e/screens/<route>__<theme>__<viewport>.png` (≤ 300 KB each), committed on the PR branch; CI's `screenshots` job renders them as an artefact and `screenshots-publish` (definition from `main`, so PR code never holds the bucket key) uploads them to the public bucket `pr-screenshots/<pr>/<sha>/…` and upserts one `## Screenshots` comment with a before (`main`) / after grid; gate `pr-screenshots` (`check.yml` leg and `safe-merge.sh` refusal) refuses a non-draft PR touching `apps/dashboard`, `apps/website`, `apps/docs` or `packages/ui` without ≥ 1 changed screenshot and that comment, unless it carries the GitHub label `no-ui-change` and a `no-ui-change: <reason>` line in the body; the body's `## Screens` section lists the routes shot.
+- **Session lifecycle (`D65`).** State lives in GitHub and git, never in a transcript or a scratchpad. `bun run session start B<nn>/S<n>` claims the issue (assignee + comment `started by <runtime> <session-url> on lane <x> at <ts>, branch <name>`) and creates **and pushes** the branch; `bun run session checkpoint "<step>"` commits `wip(B<nn>/S<n>): step <k> — <step>` with the `Claude-Session:` trailer, pushes, ticks that step's box in the brief's `### S<n>` and comments on the issue — the first checkpoint opens the draft PR; `bun run session handoff` appends the five-line session-log row to the brief and posts `## Hand-off` on the PR and the issue; `bun run session resume B<nn>/S<n>` prints the claim, ticked steps, last commit, `check` status, open threads and the next unticked step — never redo a ticked step; `bun run session stale` allows takeover, with a comment, of a claim with no commit or comment for > 24 h; gate `session-log` refuses a non-draft PR without ≥ 1 checkpoint comment and the log row.
+
+| Convention | Rule |
+|---|---|
+| Branch | `alex/b<nn>-s<n>-<slug>` (spine: `alex/s0-<slug>`), created and pushed by `session start` |
+| Title | `B07/S2 — <what becomes true>` (spine: `S0 — …`) |
+| Body | the template `.github/PULL_REQUEST_TEMPLATE.md`: first line a plain `Part of #<issue>` (the session issue; **never** `Closes`, `Fixes`, `Resolves` — `safe-merge.sh` refuses closing keywords; the board closes the issue after the fold); then **Gate** (the brief's gate lines this session proves, with results), **Screens** (routes shot, persona pairs; or the `no-ui-change` reason), **Doors** (new procedures with REST path, MCP tool, CLI command and scope, or the portal-only reason), **Hand-off** (what the next session needs, what stays stubbed, the fragment path) |
+| Size | one session; a PR that grows past ≈ 1 day is split, never squeezed |
+| Commits | `wip(B07/S2): step n — <step>` per checkpoint, each with the `Claude-Session:` trailer; a final `feat|fix|docs|chore|test(B07/S2): …` is optional — the squash title is the PR title |
+| Draft first | the first checkpoint opens the PR as a draft; CI runs `check-draft` (lane-narrowed e2e); marked ready only when §7 is ticked, every thread is resolved and no bot finding is newer than the last push; ready runs the full `check` |
+| Screenshots gate (`D64`) | a non-draft PR touching `apps/dashboard`, `apps/website`, `apps/docs` or `packages/ui` must add or change ≥ 1 screenshot and carry the `## Screenshots` comment, or carry the GitHub label `no-ui-change` with a one-line reason in the body |
+| Merge | squash via `tooling/merge/safe-merge.sh <pr>`: exact-tree rule (a green `check` that tested a merge whose base is the current `origin/main`), resolved threads, session-log gate, screenshots gate; batches through `tooling/merge/merge-queue.sh`, critical path first |
+| Migrations | re-stamped on rebase inside the lane's minute decade; applied to hosted only by `production.yml`'s `migrate` job, ahead of every deploy and additive-only (`D22`, `DEPLOYMENT.md` §3–§4) |
+| Ported code | first line `// Derived from midday <path> @e5f45ed0d — <what changed>` (SQL `-- …`, CSS `/* … */`, Markdown `<!-- … -->`) on every midday-derived file; `// ported from cadae:<path> @ <sha> — <what changed>` (or `shocking-energy:<path>`) on code ported from the owner's repos (ADR 0001 D2, D6, verbatim in `NOTICE.md` §2); the `provenance` leg is fatal while `NOTICE.md` Status reads `verbal`, a warning once it reads `written` |
+| Registers | the block's §5 status line and any new `DS-n` row go to `docs/product/pending/<branch-slug>.md` ([`pending/README.md`](./pending/README.md)); never a direct edit of `programme.md` §5 Status or `decision-log.md` |
+
+## 6. Review kinds (`D52`)
+
+Greptile reviews every PR; its findings are folded into the same fix commit. Human review is synchronous for the kinds below that say so, asynchronous otherwise.
+
+| PR kind | Reviewer | Opens first | Merge condition |
+|---|---|---|---|
+| Schema / RLS / grants / `private.*` | owner, synchronous | the `NN_*.sql` file, the pgTAP matrix, `supabase db diff` empty after apply | human approval + gates |
+| Door / scope / OAuth / MCP descriptor | owner, synchronous | `SCOPES` diff, `.meta` block, OpenAPI + tool-inventory snapshot diff, confirm-token path | human approval + gates + parity clean |
+| Money / `packages/ledger` / `finance-math` / matching / recurring kernels | owner, synchronous | the goldens, then the function; the reviewer re-derives one number by hand | human approval + goldens green |
+| Jobs (`apps/jobs`, crons) | owner, asynchronous | idempotency key, IDs-only payload, inline fallback, `gatedCron`, `concurrencyLimit` | gates + one dry-run log attached |
+| UI | Greptile + `persona-review`, asynchronous | the `## Screenshots` comment, the nuqs module, the page | green gates + `design-system-check` + screenshots gate |
+| Docs / ADR | asynchronous | `docs:check`, ADR header + `Dn` numbering, index row | green `docs:check` |
+
+The full checklists per kind are in [`../../REVIEW.md`](../../REVIEW.md).
+
+## 7. Hand-off checklist
+
+Tick every line in the PR's *Hand-off* section before `session handoff` marks it ready.
+
+- [ ] Gates in §4 green locally; `bunx turbo lint --force` shows 0 cached.
+- [ ] Every new table: `space_id`, FORCE RLS, anon revokes, explicit grants, pgTAP persona matrix; `private.*` with no `authenticated` grant; money in minor units.
+- [ ] Every new procedure on all four doors or on the portal-only list with a reason; OpenAPI + tool-inventory snapshots regenerated; `tooling/parity/doors.ts` clean.
+- [ ] Every mutation emits ≥ 1 audit-band activity after commit; destructive doors take a confirm token; the event is in [`domain/events.md`](./domain/events.md).
+- [ ] No forbidden alias in copy or identifiers ([`glossary.md`](./glossary.md)); en-GB.
+- [ ] Seed fragment idempotent twice; lane stack re-seeded.
+- [ ] Screenshots (`D64`): `bun run shots` run for every touched route, PNGs committed, `## Screenshots` comment present — or the `no-ui-change` label with its reason.
+- [ ] Persona review done (owner / other user / scoped token / Platform Admin / `nech_jobs` where a job touches the table) with ALLOW/DENY pairs attached.
+- [ ] Every step in the brief's `### S<n>` ticked by a checkpoint; the session log row appended (§8).
+- [ ] Pending fragment written: `docs/product/pending/<branch-slug>.md` with the block's §5 status line and any `DS-n` rows from your stack lane's id block; `bun run docs:check` green after the last rebase.
+- [ ] ADR ledger: every Proposed ADR whose Lands column names your block carries a `- **Landed:** in part · B<nn> — …` or `none yet · B<nn> — …` line.
+- [ ] Stubs named: `// TODO(B<nn>/S<m>)` in code and a `hidden-work` issue where the next session will not otherwise find it.
+- [ ] `## Hand-off` comment posted on the PR and the issue (what the next session needs, what stays stubbed).
+
+## 8. Session log row
+
+Append to the brief's `## Session log`, newest last; `session handoff` scaffolds it.
+
+```
+### S2 — 2026-11-03 · PR #41 · merged 2026-11-04
+- Done: transactions/accounts/search queries in minor units on all four doors; pgTAP ×6; P7 goldens green.
+- Not done / stubbed: `transaction-matching.ts` port (B19/S2); bulk update door (B09/S3).
+- Found: `db diff` dropped the fts trigger on transactions (hand-appended); hidden-work #58.
+- Decisions taken: `effective_date` is a generated column, never written (DS-7, fragment); none for the owner.
+- Next session starts with: S3 accounts sheet; seed has 12 months for the owner's GBP current account.
+```
+
+Five lines is the norm; a session that needs more has found an ADR-worthy decision — write it with `adr-new` instead.
+
+## 9. Release checklist (replaces the wave exit)
+
+There is no integration day. A release is a merge batch that reaches production through `production.yml`; the milestone demo is its last step. Run at every milestone in [`programme.md`](./programme.md) §4 and at every batch that carries a migration. The pipeline is [`../DEPLOYMENT.md`](../DEPLOYMENT.md) §3 and the probe list §7.
+
+1. **Batch**: `merge-queue.sh` with the ready PRs, critical path first; `main`'s own `check` read before the next PR merges.
+2. **Migrate**: the `migrate` job (`supabase db push --db-url <session pooler>` then `supabase migration list` read-back equal to the repo; `safe-merge.sh` already ran it before each migration PR's squash) gates `deploy-trigger` → `deploy-api` → `deploy-dashboard` / `deploy-website` / `deploy-docs`; a preview migrates only its own branch.
+3. **Deploy**: Fly `nech-api` (no `release_command`), Vercel prebuilt for dashboard/website/docs, Trigger `apps/jobs`; health probes `/health`, `/health/ready`, `/health/dependencies`.
+4. **Post-deploy curl checklist**: `GET /v1/profile` with a `nech_pat_` key, MCP `tools/list` through the Claude.ai connector, `nech auth login`, one Broadcast round-trip, Trigger `prod` showing `fx.daily` since 17:30 CET with `max(fx_rates.date)` = the last ECB business day (`DEPLOYMENT.md` §7).
+5. **Demo**: the milestone's demo sentence performed on production with the owner's own data; screenshots light + dark posted on the map issue as an `M<n> demonstrated` comment.
+6. **Docs**: §4's row marked demonstrated with the date; §5 rows and each brief's At-a-glance walked against `git log origin/main`; ADR stamps (`Proposed` → `Accepted · B<nn>`) or `Landed:` ledgers; the map issue's `Decisions so far` updated; project memory refreshed.
+7. **Clock**: the Salt Edge Test / go-live dates re-checked against §1 of the programme; `test_status_expiring` notice state recorded.
+
+## 10. Traps
+
+Read [`../../AGENTS.md`](../../AGENTS.md) §9 (traps) before your first session; a trap is added there only when it was measured, with the symptom and the rule, never from memory.

@@ -1,0 +1,112 @@
+# 0010 — ADRs carry a status legend, an index, an amend/supersede convention, Landed ledgers and a landing block
+
+- **Status:** Accepted · docs PR
+- **Date:** 2026-10-08
+- **Deciders:** Alex (owner)
+- **Implements:** D7 (cadae-style programme), D14 (full kit incl. ADRs + `docs:check`), D55 (PR conventions), D65 (everything logged, any agent can resume)
+- **Builds on:** none — establishes the process every ADR from 0001 follows from its first version
+- **Context:** — (programme-wide)
+
+## Context
+
+**What:** the one format every Nech decision record uses, how a record moves from planned to built, how a built record is corrected without rewriting history, and the gate that keeps the index honest. **Why:** the programme is delivered by three concurrent agent sessions (D53) that cannot re-derive intent; a decision that is not citable by number is re-argued, and a record that cannot say which block built it is trusted when it should not be. **How:** adopt `cadae:docs/adr/0010-adr-process.md` with its 0044 correction folded in, replace Linear tickets with plan decisions and GitHub issues as the things an ADR implements, and make the `docs:check` legs that police it a B03 deliverable.
+
+Verified today:
+
+| Fact | Where | Consequence |
+|---|---|---|
+| `nech-ai/nech` is a fresh orphan `main` holding `README.md` and `.gitignore`; `docs/adr/` does not exist | `ls /Users/vahaah/Projects/nech` (2026-10-08) | 0001–0016 are written by one docs PR; none predates this format |
+| The register is GitHub issues only: map issue `wayfinder:map`, blocks = milestones, sessions = issues labelled `block:B<nn>` | D6, D55, `docs/product/programme.md` §6 | an ADR implements plan decisions (`D<n>`) and decision-log rows (`DZ-<n>`), never a ticket system of its own |
+| cadae's index compares both Status copies and reads the *Lands* column block by block; a Proposed record whose landing block has a delivered session must carry a `Landed:` line | `cadae:docs/adr/README.md` (preamble), `cadae:tooling/adr-landed.test.ts` | ported as the `adr landed` leg of `docs:check` (B03) |
+| cadae 0044 attributes an in-place correction to the block/session that made it, not to an ADR number | `cadae:docs/adr/0010-adr-process.md` (cadae ADR 0010 D4, amended block), `0044-in-place-adr-corrections.md` | folded into §D6 below so Nech never has the pre-0044 state |
+| Every doc opens **What/Why/How**, British English, glossary terms verbatim, forbidden aliases gated | plan §Programme format; `docs/product/glossary.md` | applies to ADRs; the forbidden-word leg scans `docs/adr/**` |
+
+## Decisions
+
+### D1 — Titles are claims, numbers are permanent
+
+An ADR file is `docs/adr/NNNN-kebab-claim.md`. Its H1 is `# NNNN — <claim>`: a sentence that is true once the decision is in force ("A transfer is a pair of legs … never a transaction"), never a noun phrase ("Transfers"). Numbers are allocated once, in `docs/adr/README.md`, and never reused; the docs PR allocates 0001–0016; a session that needs a number takes the next free one from the README's *Reserved numbers* sentence and writes its index row in the same PR.
+
+### D2 — Header fields
+
+Every ADR starts with this list, in this order:
+
+```
+- **Status:** Proposed · lands B<nn> | Accepted · B<nn> | Accepted · docs PR | Superseded by NNNN
+- **Date:** YYYY-MM-DD
+- **Deciders:** Alex (owner)
+- **Implements:** D<n>[, DZ-<n>, …]                  ← plan decisions / decision-log rows this record turns into code
+- **Amends:** NNNN — <what exactly changes>          ← optional; the amended ADR gains an "Amended by" line
+- **Builds on:** NNNN[, …]                           ← optional
+- **Needs:** Alex — <question>                       ← optional; an owner ruling outstanding, interim default recorded
+- **Landed:** none yet · B<nn> | in part · B<nn> — … ← §D5; appears once the landing block has a delivered session
+- **Context:** <bounded context name(s)>             ← from docs/product/domain/context-map.md, or — for programme-wide
+```
+
+`Proposed · lands B<nn>` names the block (or a wave spine such as `W0 spine`) that lands it; a parenthetical may name secondary blocks (`Proposed · lands B02 (ladder B05; admin doors B18)`); the first-named block is the index's *Lands* value. `Accepted · B<nn>` is stamped by the PR of the block's **last** session (`B<nn>/S<n>`), followed by a `> **Note <date>, B<nn>/S<n> — what is behind this stamp**` block naming the PRs and commits so the stamp is never vacuous. Decisions that touch nothing in code are `Accepted · docs PR`. An ADR with a `Needs: Alex` line stays `Proposed` for that item and records the interim default.
+
+### D3 — Body sections
+
+`## Context` opens with a bold **What:** / **Why:** / **How:** paragraph, then a *Verified today* table (`Fact | Where | Consequence`, every row a `file:line` or donor citation per §D8), then the decision sentences that drive the record → `## Decisions` (numbered `### Dn — <assertion>`, one decision each, citable as `ADR NNNN Dn`; each names the plan decision or invariant it implements) → `## Consequences` (easier / harder / forbidden / migrations / **tests that prove it** — named test files or pgTAP cases, never "will be tested") → `## Alternatives considered` (each with the reason it lost) → optional `## Open questions` (each with a default and a decide-by block, and either a wayfinder ticket `T<n>` / `R<n>` / `G<n>` / `P<n>` — G-tickets are mirrored in `docs/product/decision-log.md` §2 — or the landing brief's Open questions).
+
+### D4 — A record is ratified on merge and accepted when its decisions are built
+
+Engineering ADRs are ratified by Alex on merge of the docs PR that adds them; they are `Proposed` from that moment and may be built. `Accepted` means every `Dn` is on `main` and exercised by a suite, not that the last screen calling it exists; a brief's *Definition of done* names which session stamps it. Screens and later blocks that merely consume an accepted decision are recorded in the ledger (§D5) and do not move the status.
+
+### D5 — Landed ledgers
+
+The PR of a landing block's **first** session adds `- **Landed:** none yet · B<nn> — <what that session did instead>` (vouching only for the sessions it names) or `- **Landed:** in part · B<nn> — <which Dn>`; every later session of the block extends the line or the ledger table under `## Consequences`:
+
+| Decision | Landed in B<nn>/S<n> | Still to land |
+|---|---|---|
+
+A `Proposed` record whose *Lands* block has a delivered session in `git log` and no `Landed:` line for that block fails the `adr landed` leg. A `none yet` clause never claims nothing; an `in part` clause names at least one `Dn`.
+
+### D6 — Changing a decision
+
+Records are immutable in substance. A change to the **decision** is a new ADR carrying `**Amends:** NNNN — …` (narrow correction, old ADR stays in force elsewhere) or `**Supersedes:** NNNN`; the old file gains `- **Amended by:** NNNN — <what>` or `- **Superseded by:** NNNN` under its header, and the new ADR carries a `DZ-<n>` row. A correction that leaves the decision intact — a citation naming the wrong key, a helper whose signature differs, work a later block did early — is an in-place block signed by the **session that made it**, placed after the text it corrects, in the PR that landed the work:
+
+| Form | When | Must contain |
+|---|---|---|
+| `> **Amended <date> by B<nn>/S<n> — …**` | the old wording misleads | the verbatim wording replaced, and what a reader who trusted it would get wrong |
+| `> **Note <date>, B<nn>/S<n> — …**` | the wording is merely out of date | what is now true, with a `Source:` pointer (brief session log, PR, commit) |
+
+History is never rewritten; the old sentence stays above its correction.
+
+### D7 — The index is generated-checked
+
+`docs/adr/README.md` lists every ADR (number · claim · status · lands · contexts) and a *Reserved numbers* sentence. `bun run docs:check` (B03; manual check until it lands) fails when a file is missing from the index, an index row has no file, the two Status copies disagree (state, and for Accepted the stamp), an ADR lacks `Implements`, `Status`, `Date` or `Context`, a cited `ADR NNNN Dn` or `§Dn` does not exist, a forbidden alias from `docs/product/glossary.md` appears outside a backticked donor identifier, or §D5's ledger rule is broken.
+
+### D8 — Citation forms
+
+| Cite | As | Example |
+|---|---|---|
+| An ADR decision | `ADR NNNN Dn` | `ADR 0009 D3` |
+| A decision of the ADR being read, inside that ADR | `§Dn` (or the full `ADR NNNN Dn`), never a bare `Dn` | `§D5` |
+| A plan decision (table in `docs/product/decision-log.md` §1) | `D<n>` | `D20` |
+| A decision-log row | `DZ-<n>` (zero-session) / `DS-<n>` (session) | `DZ-12` |
+| An invariant (`docs/product/domain/model.md`) | `I<n>` | `I4b` |
+| A wayfinder ticket | `T<n>` / `R<n>` / `G<n>` / `P<n>` | `R2`, `P8` |
+| A block, session, issue, PR | `B<nn>`, `B<nn>/S<n>`, `#<n>` | `B14/S2`, `#57` |
+| midday donor material (licence per ADR 0001, pin per ADR 0002) | `midday:<path>@e5f45ed0d[:lines]` | `midday:packages/db/src/schema.ts@e5f45ed0d:387` |
+| cadae / shocking-energy donor material | `cadae:<path>` / `shocking-energy:<path>` | `shocking-energy:apps/api/src/trpc/middleware/rls.ts:43-47` |
+
+Inside an ADR a bare `D<n>` is always a plan decision (`D5` is the repo reset, never the record's own fifth decision), so a record cites its own decisions as `§Dn`; the `adr citations` leg resolves `§Dn` against the `### Dn` headings of the same file and `D<n>` against `docs/product/decision-log.md` §1, and reds a `§Dn` with no heading. Bare `ADR NNNN` always resolves against this directory; a donor's own ADR is `cadae ADR 0012` / `cadae ADR 0012 D3`, never bare. The word "midday" never appears in UI copy (`docs/product/glossary.md` §Forbidden words, scope `ui`); in docs it names the donor and prefixes its citations.
+
+## Consequences
+
+- Easier: any session finds the decision behind a rule in under a minute and knows whether it is planned, built or corrected; a resumed session (D65) reads the ledger, not a transcript.
+- Harder: an ADR costs a verified-facts table, numbered assertions, named tests and alternatives; stamping costs a Note that names commits. That cost is the point.
+- Forbidden: a noun-phrase title; a decision without a `Dn`; a `Proposed` record with a delivered landing session and no ledger; editing an old sentence instead of correcting it in place; an in-place block signed with an ADR number; a `Landed: in part` line that names no `Dn`.
+- Tests: `tooling/docs-check.test.ts` legs `adr index`, `adr headers`, `adr citations`, `adr landed`, `forbidden words` (B03); until B03 lands, the docs PR's reviewer runs the checklist in `REVIEW.md` §2.6 by hand.
+
+## Alternatives considered
+
+- **Keep cadae's Linear-shaped `Implements` and port its ticket citations.** Rejected: Nech's only register is GitHub issues and the plan's decision table (D6); a second namespace would rot.
+- **One living architecture document.** Rejected: loses *why*, and three lanes editing one file conflict daily.
+- **Start with a minimal format and adopt this one later** (what cadae did for 0001–0009). Rejected: 0001–0009 would need retro-fitting within weeks; the format is known today.
+- **Attribute in-place corrections to a new ADR number.** Rejected: cadae measured it (B09 would have minted twelve records that decide nothing); the block/session signature is the right agent.
+
+## Open questions
+
+- None. cadae's `OWED` register (records allowed to lack a ledger for a named block) is not ported; if a block legitimately lands none of an ADR's decisions, the `none yet` line says so.

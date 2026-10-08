@@ -1,0 +1,141 @@
+# Context map — the fourteen bounded contexts of Nech
+
+**What:** the fourteen bounded contexts Nech is made of, which lane owns each in which wave, where its tables and code live (schema band, pure package, service, routers), the two ways contexts may talk to each other, and the import rules `tooling/boundaries.test.ts` enforces. **Why:** three concurrent agent sessions plus a spine (D39, D53) build against one ledger. Boundaries let them merge without stepping on each other, and they keep the model honest: Insights never reads Provider tables, Budgets never recomputes FX, Trips never decides a Merchant. **How:** every ADR, block brief and PR names its context. A cross-context arrow is an integration event ([`events.md`](./events.md)) or a published read contract, never a table join or a cross-context SQL trigger. This file is the authority for **which lane owns which context**. [`../programme.md`](../programme.md) §3 is the authority for the **numbers**: schema bands, router ranges, minute decades and ports. `tooling/boundaries.test.ts` (B03) enforces §5, and the lane-ranges leg of `docs:check` reads the bands.
+
+Entities per context: [`model.md`](./model.md) §2. Door ladder and jobs: ADR 0005, ADR 0006, ADR 0009. Schema files: `packages/supabase/supabase/schemas/NN_*.sql` (D22, ADR 0003).
+
+## 1. The contexts
+
+| Context | What it answers | Aggregate roots → invariants that must hold | Lane (wave) | `NN_` band | Pure package | Blocks |
+|---|---|---|---|---|---|---|
+| **Access** (identity & tenancy) | who is signed in, which Space, in which market | User → one Space, locale/tz/formats (D16). Space → `base_currency` switchable only by `ledger.recompute_base` (D35); `inbox_slug` rotatable; `plan` reserved (D41). KYC record → `private`, collected lazily, in the delete cascade (D49). | spine (W0); B31 cascade in C (W4) | `00–09` (`03_users`, `04_spaces`, `07_private_credentials`) | `packages/permissions` (Scopes, portal-only list, flags) | B02, B04, B05, B06, B31 |
+| **Platform** (superadmin) | Nech's operational authority over globals | Platform Admin → `private.platform_admin`, `governance\|support`, never self-grantable, AAL2, no act-as (D34). Platform audit → tee on every superadmin write (D38). `currencies`, `country_profiles`, `account_kind_labels`, `account_wrappers`, `tax_rules`, `credit_market_rules`, `student_loan_plans` → global, system-written, effective-dated where the market fact changes by date (R8; ADR 0012 D7, D8; ADR 0016 D9). Approves Merchants (I9). | spine (W0); admin plane with B18 in C (W2) | `00–09` (`02_currencies`, `06_private_platform`); `country_profiles`, `account_wrappers`, `tax_rules` in `30–32` (B10); `credit_market_rules`, `student_loan_plans` in `55–59` (B26) | — | B02 (`platform_settings`; rows written from B16), B10 (market seeds), B18 (admin plane), B26 (credit-market seeds), B32 |
+| **Connections** | which banks are linked, with what Consent, synced to where | Connection → status machine, `supersedes_connection_id`, cursor, `next_refresh_possible_at`, `provider_status` Test clock (D50). Consent → expiry drives reconnect. Sync run → one status surface. Provider webhook → raw, idempotent (D65). Institution → global catalogue. | C (W1: interface + Plaid) → B (W2, W5) | `20–24` | `packages/banking` (facade + adapters; the only home of the Provider words `item` / `requisition`) | B13, B16, B17, B32 |
+| **Ledger** | what money moved, in which currency, worth what in base | Account → one currency, stable identity (I12, R11), `history_complete_from`. Transaction → minor units + FX snapshot at `effective_date` (R1, R6), `kind`, `locked_fields` (I5), never hard-deleted (R7). Transfer → paired legs, derived spread (I2); Transfer suggestion → reject memory. Duplicate candidate / Reconciliation → soft merge (I14, I20). Import batch → undo per I19. Daily balance → `flows_factor`, reverse derivation (I7). FX rate → dated, blocks when missing (I10). | A (W1–W2, incl. `import_batches` with B07); Import presets in B (W1), FX in C (W1; `fx_rates` created by the spine in W0), Reconciliation in B (W3), importers in C (W4) | `10–17` core · `18–19` import · `25–29` FX · `45–49` reconciliation | `packages/ledger` (money, fingerprint, transfer scorer, flow-type derivation, balances, relink merge), `packages/matching` (duplicate scorer), `packages/import` | B07, B08, B09, B11, B12, B14, B21, B31 |
+| **Enrichment** | what this row is called, who it was paid to, which Category | Merchant → global, approved only by Platform Admins (I9); aliases scoped `global\|space`; submissions reviewed by door (D38). Category → country-tagged seeds + Space edits; `flow_type_default` outflows only (R4). Rule → preview + backfill, respects locks (I5), runs recorded. | B (W1: Categories) · C (W2: Merchants) · A (W2: Rules with B14) | `30–34` (Categories, mappings, country seeds `30–32`; Rules `33–34`) · `35–39` Merchants | `packages/merchants` (normaliser, resolution chain, NSI seed), `packages/categories` | B10, B14 (Rules), B18, B32 (alias promotion, NSI) |
+| **Recurring & Calendar** | what comes back, when, for how much | Recurring series → keyed on Merchant + amount cluster, Account is an attribute; `early_detection → mature → tombstoned` (I8); events, never "cancelled"; a suggestion until the User confirms it, unless the Space's `recurring.detection = auto` admits it at `mature`. Recurring rejection → a dismissed suggestion is never re-proposed (I8). Bill occurrence → union of calendar series, invoice, card due, loan day, manual. | A (W3) | `40–44` | `packages/recurring` (detector, calendar projection) | B20 |
+| **Budgets & Goals** | what is assigned, what is left, what is safe to spend | Budget → one per period, zero-based (D30). TBB pool → one per currency (D59). Envelope → currency fixed (D54), `available = assigned − activity + rollover`, activity scope per I16, pending counted by setting (D60). Goal → target with ETA (D60). | B (W3) | `50–54` | — (Envelope maths in `packages/ledger/money`; own package only if W4 needs it) | B22 |
+| **Credit & Loans** | what debt costs and how to pay it down | Card terms → `interest_rate_quote`, buckets, `allocation_rule`. Statement → observation-first, state machine (I11). Loan terms → repayment type, ERC, `interest_posting` (I17). Payoff plan → per-bucket simulation. | A (W3 Debts-lite, W4 full) | `55–59` | `packages/finance-math` (amortisation, card state machine, ADB × DPR, payoff simulation) | B22b, B26 |
+| **Investments** | what is held, what it cost, how it grew | Security → global, `price_currency` + exponent shift. Trade → kinds incl. external contributions and reinvested dividends. Holding (daily) → base value + rate. Pool → Section 104 as a pure function over full history; Lots only for FIFO / specific-ID. External flow → never market gain. | A (W4) | `75–79` | `packages/finance-math` (daily TWR, XIRR, Dietz fallback, Section 104) | B27 |
+| **Trips** | where the money was spent away from home | Trip → ≤3-day gap sessionisation, countries, FX fees nullable ("not available"). Country precedence Provider location → Merchant → `original_currency` → MCC (D33). Remembered place → opt-in, Space-scoped, never promoted to the global directory; feeds the Merchant step for manual and cash Transactions (R11). | B (W4) | `80–84` | `packages/geo` (country precedence, segmentation, the country → Google place-ID map for the `COUNTRY` boundaries layer, and a Natural Earth 50m alias keyed on `ISO_A2_EH` for the Data-layer fallback that B28/S5's spike may still choose; R7) | B28 |
+| **Inbox & Documents** | which receipts and invoices arrived, and which Transaction they belong to | Inbox item → status machine, `message_id` unique, SPF/DKIM stored, `due_date` → calendar. Match suggestion → per-signal scores, confirm / decline / unmatch, auto-match off until calibrated. Attachment → written only on confirm. | C (W2) | `65–69` | `packages/documents` (extraction cascade, Claude first), `packages/inbox` (Resend adapter), `packages/matching` (receipt scorer) | B19 |
+| **Insights** | where did the money go, what is it worth, what changed | Sankey → allocation view, balanced (I3, I3b). Rollup → idempotent per batch (I15). Net worth → report-date rate, decomposition. Insight → digest content (fog). Reports are read models only, never a write model. | A (W2: reports) · C (W3: net worth) · B (W4: digest) | `60–64` (rollups, insights `60–61`; net-worth history `62–64`) | `packages/insights` (digest; W4) | B15, B23, B29 |
+| **Agentic** | how agents and the owner's own tools reach every capability | Door → one annotated procedure → tRPC + REST + MCP + CLI, or recorded portal-only (D21, ADR 0006). Scope → `<area>.{read,write}` + `merchants.admin` non-grantable. API key / OAuth token → `private`, `resource` audience, `disabled_tools`. Chat → the Assistant acts only through Doors (D32). Outbound webhook → `webhook_endpoints` (W5). | spine (W0: registry) · C (W3, W5) | `70–74` (chats `70–72`, outbound webhooks `73–74`); keys and OAuth in `07_private_credentials` (B02) | `packages/mcp` (seam, descriptor loader, guard), `packages/cli`, `packages/permissions` | B05, B24, B25, B33 |
+| **Notifications & Audit** | what happened, who is told, what can be undone | Activity → `band notify\|audit`, `priority`, `actor_kind user\|agent\|platform\|system`, `door`, `undo`; audit band append-only (I13). Notification setting → no row = enabled. Outbox → dedup by key. | A (W1: `activities` with B07) · B (W4: matrix) | `85–89` (`activities` = `85`) | `packages/notifications`, `packages/email` | B07, B29 |
+
+Spine files `00–09` are B02's: `00_extensions`, `01_schemas_roles`, `02_currencies`, `03_users`, `04_spaces`, `05_private_helpers`, `06_private_platform`, `07_private_credentials`, `08_functions` (`util.slugify`, `util.generate_inbox`, `util.generate_inbox_fts`, `util.set_updated_at`), `09_realtime`. Storage buckets and reference data are hand-written migrations. `90–99` are reserved for spine amendments and launch. Two surfaces sit outside the fourteen contexts: `apps/website` and `apps/docs` (B30) consume published read contracts only, and portability (B31) spans Access (export and delete cascade) and Ledger (YNAB / Monarch / Lunch Money / OFX / QIF importers).
+
+## 2. Shared kernel (spine)
+
+| Path | Holds |
+|---|---|
+| `packages/db/src/vocabularies.ts` | kinds, flow types, statuses, cadences, Account kinds, Scopes, activity types |
+| `packages/ledger/src/money` | `minorUnits()`, `allocate()`, `roundHalfEven()`, `currencies` reads |
+| `packages/jobs` | task ids, zod payloads, typed `triggerTask` |
+| `packages/permissions` | Scopes, aliases, portal-only list, flags, the `Read<T>` discriminant ([`../module-map.md`](../module-map.md) §1) |
+| `packages/cache` | LRU interface |
+| `08_functions.sql`, `05_private_helpers.sql` | base SQL functions and RLS helpers |
+| generic integrity triggers | `freeze_columns`, `append_only`, `same_space_lineage` |
+| `packages/ui` | the kit, tokens and gates of [`../design-system.md`](../design-system.md) |
+
+Changing the shared kernel is a spine PR, merged first; lanes rebase. One exception: an append inside the lane's own block-comment section of an append-only file (`vocabularies.ts`, `SCOPES`, `ROUTED_TASKS`, the notification registry, the nav manifest, e2e fixtures — programme §3 rule 5) is lane-owned and rides the lane PR. A context adds a UI component under its own folder and never edits a primitive without a design-system gate run.
+
+## 3. Relationships (every arrow is an event or a read contract, never a foreign table read)
+
+```mermaid
+flowchart LR
+  Access -->|RLS + persona helpers + country profile| ALL[(every context)]
+  Platform -->|superAdminProcedure + audit tee| Globals[merchants · institutions · securities · fx · currencies · country profiles · market seeds]
+  Connections -->|sync.completed · connection.relinked| Ledger
+  Ledger -->|transaction.posted · transaction.updated| Enrichment & Recurring & Budgets & Insights & Inbox & Trips
+  Enrichment -->|transaction.enriched| Recurring & Trips & Insights
+  Ledger -->|transfer.linked| Credit[Credit & Loans] & Insights & Budgets
+  Credit -->|statement.closed · loan payment days| Recurring
+  Inbox -->|receipt.match_confirmed · receipt.extracted| Ledger & Recurring
+  Recurring -->|bill.due_soon · series events| Notifications[Notifications & Audit]
+  Investments -->|holdings.valued| Insights
+  Insights -->|read models reports.*| Agentic
+  ALL -->|typed activities after commit| Notifications
+  Agentic -.->|Doors: tRPC · REST · MCP · CLI| ALL
+```
+
+| Arrow | Rule |
+|---|---|
+| **Access → everything** | every context conforms to Access: `private.space_ids_for_user()`, the procedure ladder (`public → private → space (RLS tx) → rowScoped → privileged → internal → superAdmin`, ADR 0009) and `country_profiles` are the published language; nobody re-derives who may see what, or which tax year applies |
+| **Platform ⇢ globals** | only through `superAdminProcedure(capability)` with the `platform_audit` tee. Widening an RLS policy with an admin clause for writes is forbidden. Spaces write proposals (`merchant_submissions`, overrides), never globals |
+| **Connections → Ledger** | `sync.completed` carries ids and cursors only. The upsert runs in the API service (`services/ledger`), never in Trigger. Ledger owns `accounts`; Connections owns their identity tuple through `getAccounts` |
+| **Ledger → the fan-out** | post-upsert order is fixed: enrich → transfers → duplicates → recurring → inbox.match → rollup → broadcast. Each step consumes `transaction.posted` and is idempotent on `sync_run_id` / `import_batch_id` |
+| **Enrichment → Recurring / Trips / Insights** | the Merchant and `country_code` on a row are Enrichment's answer. Recurring keys on them, Trips reads them, and nobody re-resolves a descriptor |
+| **Ledger → Credit & Loans** | a `cc_payment` / `loan_payment` Transfer is the only way a payment reaches a Statement or a schedule; Credit never scans checking rows |
+| **Inbox → Ledger / Recurring** | proposals, never silent writes. A confirmed match writes an Attachment and an Activity; an invoice `due_date` creates a `bill_occurrences(source = invoice)` row until matched; `inbox_create_transaction` is a Door, not a trigger |
+| **Insights ← everything** | read models (`reports.*`) are derived on read from Ledger / Enrichment / Recurring / Investments rows until the materialisation threshold (I15). Insights never writes a producer's table |
+| **Agentic ⇢ every context** | one annotated procedure serves all four Doors. MCP tools are SDK-agnostic descriptors emitted by the registry (ADR 0011); the Assistant and the CLI never bypass a Door |
+| **Notifications & Audit ← everything** | every command emits ≥1 typed Activity through the handler registry after commit. The audit band and a Transaction's own `superseded_by_id` / `merged_into_id` chain are the only history planes; `undo` is executed by the producing context's handler |
+
+## 4. Layering inside a context (ADR 0006, ADR 0009)
+
+```
+packages/<context>                               pure domain: types, invariants, calculators, scorers — no I/O, goldens beside
+apps/api/src/services/<context>/                 application services: RLS transactions, events, job handler bodies, read-contracts.ts, events.ts
+apps/api/src/trpc/routers/<context>.ts           thin doors: .meta({rest, mcp, scope, confirm}), zod, call the service
+apps/jobs/src/<context>.ts                       thin Trigger schemaTask wrappers → the service body (inline fallback in tests)
+apps/dashboard/src/app/[locale]/(app)/(sidebar)/<route>/   UI; data through tRPC and supabase-js (user JWT) only
+```
+
+REST `/v1`, OpenAPI, MCP descriptors and CLI commands are generated from the routers by the registry, the only OpenAPI generator (ADR 0006). Router ownership by lane is [`../programme.md`](../programme.md) §3 rule 4.
+
+## 5. Boundary rules (`tooling/boundaries.test.ts`, B03)
+
+`active` rules fail the build from B03. A `pending` rule is printed as pending until the layer it guards exists, then switched on by the block named.
+
+| Rule id | Statement | Mechanism | Status |
+|---|---|---|---|
+| `packages-never-import-apps` | no `packages/**` file imports from `apps/**` | import graph | active · B03 |
+| `api-never-imports-apps` | `apps/api` never imports `apps/jobs` or `apps/dashboard`; both import `packages/jobs` for task ids | import graph | active · B03 |
+| `dashboard-never-imports-db` | `apps/dashboard` never imports `pg`, `postgres`, `drizzle-orm` or `@nech/db` | import graph + env-inventory (no Postgres URL on Vercel) | active · B03 |
+| `provider-vocabulary-stays-in-adapters` | the Provider words `item`, `Item`, `requisition` and Provider SDK types appear only under `packages/banking/src/providers/**` | grep + `docs:check` forbidden words | active · B03 |
+| `shared-kernel-is-spine` | an append inside the lane's own block-comment section of a §2 file is lane-owned and rides the lane PR; any other edit to a §2 path carries the `spine` PR marker and merges first | `docs:check` + `safe-merge.sh`: every diff hunk in a §2 file of a lane PR must sit between that lane's section markers (`/* ── lane <x> ── */` … the next marker), add lines only, and keep the existing order; a hunk outside them, or a deletion, needs a spine PR | active · B03 |
+| `ui-never-imports-services` | `apps/dashboard` imports `@nech/trpc` types, `@nech/ui` and `@nech/supabase/client` only: never a service or a Provider adapter | import graph | pending → B06 |
+| `jobs-wrap-services-only` | `apps/jobs/**` imports `apps/api/src/services/**` or calls `internalProcedure`; never a router, never `packages/db` directly | import graph | pending → B04 |
+| `routers-are-thin` | a router file imports only zod, the registry meta helpers and its own context's service; no SQL, no business logic | import graph + line-count heuristic | pending → B05 |
+| `descriptors-from-registry-only` | `packages/mcp` and `packages/cli` consume the registry's emitted JSON; no hand-written tool or command definitions | import graph + snapshot | pending → B05 |
+| `private-schema-only-privileged` | `private.*` is reached only from `privilegedProcedure` / `superAdminProcedure` services and SECURITY DEFINER functions; `nech_jobs` never selects it directly | grep + pgTAP grants (B02) | pending → B05 |
+| `cross-context-via-contracts-only` | `services/<a>` imports `services/<b>` only through `services/<b>/read-contracts.ts` or `services/<b>/events.ts`; never its queries or tables | import graph | pending → B07 |
+| `money-through-minor-units` | no `numeric(10,2)`, `parseFloat` or `Number(amount)` on money columns; `minorUnits()` is the only mapping | grep over `packages/db/src/schema` + schema-drift | pending → B07 |
+| `events-are-catalogued` | every `emit('<x>.<y>')` string has a row in [`events.md`](./events.md) and an activity type in `vocabularies.ts` | `docs:check` | pending → B07 |
+| `globals-written-by-platform-or-jobs` | writes to `merchants*`, `institutions`, `securities*`, `fx_rates`, `currencies`, `country_profiles`, `account_kind_labels`, `account_wrappers`, `tax_rules`, `credit_market_rules`, `student_loan_plans`, `import_presets`, global `categories` and `category_mappings` live only in `services/platform/**` or a job body (`model.md` R8) | grep | pending → B10 |
+| `pure-packages-have-no-io` | `packages/{ledger,finance-math,recurring,matching,merchants,geo}` never import `@nech/db` clients, `@nech/supabase`, `fetch` wrappers or Provider SDKs | import graph | pending → each package's first block (B07, B22b, B20, B21, B18, B28) |
+
+## 6. Lane reservations (D39, D63)
+
+Contexts per lane are this file's; every number in the table is copied from [`../programme.md`](../programme.md) §3 (rules 3, 4, 7, 8). If the two disagree, programme.md wins and this table is corrected in the same PR.
+
+| Lane | Contexts owned (wave) | Schema bands written | Routers | Minute decade | Stack · app ports / Supabase base |
+|---|---|---|---|---|---|
+| spine | Access, Platform, shared kernel, Doors registry (W0); every later shared-file change | `00–09`, `25` (`fx_rates`, W0), `90–99` | `profile.* platform.* superadmin.*` | `00–09` | `ops` · 3540–3543 / 57020 |
+| A | Ledger (W1–W2), Insights reports (W2), Rules (W2), Recurring & Calendar (W3), Credit & Loans (W3–W4), Investments (W4) | `10–17`, `18` (`import_batches`), `33–34`, `40–44`, `55–59`, `60–61`, `75–79`, `85` (`activities`) | `accounts.* wallets.* transactions.* transfers.* rules.* reports.* recurring.* debts.* investments.*` | `10–19` | `a` · 3510–3513 / 56720 |
+| B | Categories & Import (W1), Connections (W2, W5), Reconciliation (W3), Budgets & Goals (W3), Trips (W4), Notifications & Audit (W4) | `19` (`import_presets`), `20–24` (from W2), `30–32`, `45–49`, `50–54`, `80–84`, `86–89` | `categories.* import.* connections.* sync.* duplicates.* reconcile.* budgets.* envelopes.* goals.* trips.* notifications.*` | `20–29` | `b` · 3520–3523 / 56820 |
+| C | FX (W1), Connections interface + Plaid (W1), Merchants (W2), Inbox & Documents (W2), Insights net worth (W3), Agentic (W3, W5), website, docs and portability (W4) | `20–24` (W1 only), `26–29`, `35–39`, `62–64`, `65–69`, `70–74` | `fx.* providers.* merchants.* inbox.* networth.* chat.* keys.* oauth.* webhooks.*` | `30–39` | `c` · 3530–3533 / 56920 |
+
+A migration is `packages/supabase/supabase/migrations/<YYYYMMDDHHMMSS>_<slug>.sql`. Its minute falls in the stack lane's decade, seconds are `00`, and it starts with a `-- stack lane: <key>` header. `migration-versions.test.ts` refuses a version outside the decade or a schema file outside its context's band. Pending-register fragments and id blocks (`docs/product/pending/`) are folded by `registers:fold` on the spine.
+
+## 7. Change protocol
+
+1. A new table goes into its context's band, with the context named in the file's header comment. It lives in the file of the block that creates it, and its owning context is the one whose language it speaks. Known crossings, sanctioned by programme.md §3 or by the ADR named:
+   - `attachments` (`10–17`, Ledger) is written by Inbox on confirm.
+   - `bill_occurrences` (`40–44`, Recurring) is fed by Inbox invoices and Credit due dates.
+   - `rules` (`33–34`, Enrichment band) lands with B14 in lane A.
+   - `activities` (`85`, Notifications & Audit band) lands with B07 in lane A.
+   - `country_profiles` (`30–32`) is a Platform global seeded by B10 in lane B.
+   - `account_wrappers` and `tax_rules` (`30–32`) are Platform globals seeded by B10 in lane B (ADR 0012 D7, D8).
+   - `credit_market_rules` and `student_loan_plans` (`55–59`) are Platform globals in the Credit & Loans band, seeded by B26 in lane A (ADR 0016 D9).
+   - `institutions` (`20–24`) is a Platform global in the Connections band.
+   - `import_batches` (`18`, Ledger — import band) lands with B07 in lane A, because `transactions.import_batch_id` needs it in W1's first block; B11 (lane B) adds `import_presets` in `19`.
+   - `fx_rates` (`25`, Ledger — FX band) is created by the spine in W0 (B04/S3, migration at the `ops` minute decade) so `fx.daily` runs from M0; B12 (lane C) extends the band in `26–29`.
+   - `private.platform_settings` (`06_private_platform`, spine) lands with B02; its rows are written from B16 through the superadmin door.
+
+   One crossing is not yet sanctioned: `accounts.wrapper_code` (Ledger, `10–17`) is a lane-C column that B23/S2 adds (ADR 0012 D7). B23's open question holds the default: an additive lane-C migration, moving to B08 or a spine PR if the lane-ranges leg refuses it.
+2. A new cross-context need is first expressed as a read contract or an event in the upstream context's `read-contracts.ts` / `events.ts` and a row in [`events.md`](./events.md); only then is it consumed.
+3. A new capability is a Door (`add-capability-all-doors` skill) or a recorded portal-only exception with a reason. `tooling/parity/doors.ts` refuses any other state.
+4. A new vocabulary value (kind, flow type, status, cadence, Scope, task id) is appended inside the owning lane's section of `vocabularies.ts` (or `SCOPES`, `ROUTED_TASKS`) in the lane PR, with its `text + CHECK` in the owning context's band. Changing or removing an existing value, writing outside the lane's section, or changing an invariant is a spine PR that also updates this map.
+5. A new context is an ADR that amends this file, allocates a band in programme.md §3 and a lane here, and adds its rows to `boundaries.test.ts`.
