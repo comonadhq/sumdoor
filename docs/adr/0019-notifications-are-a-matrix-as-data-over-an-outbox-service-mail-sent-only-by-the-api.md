@@ -115,7 +115,7 @@ Implements D76, DZ-83. B16/S9 lands the core — the registry and its pure polic
 
 ## Consequences
 
-- Easier: adding a notice is one registry row and its copy; the owner's inbox gets mail only when he must act or a date is close; a Resend outage or a retry never sends twice; a lock screen never shows a balance.
+- Easier: adding a notice is one registry row and its copy; the owner's inbox gets mail only when they must act or a date is close; a Resend outage or a retry never sends twice; a lock screen never shows a balance.
 - Harder: every producer must say whether a notice is news (§D3) and what makes it stale (`stillRelevant`); combine windows delay some email by up to 10 min; a legal notice must render its statutory fields from the delivery row alone.
 - Forbidden: sending from Trigger or holding `RESEND_API_KEY` or VAPID keys there; storing an address or a rendered email; an amount, name or identifier in a subject, preheader or push text; a marketing class, a tracking pixel or a rewritten link; a notice fired from an import, first sync, relink or recompute; a feature-owned purge of deliveries; a per-type email or push rule in code instead of the registry.
 - Migrations: B16/S9 — `86_notification_settings.sql` (`notification_settings` as `(space_id, type, channel, enabled)` cells); `87_notification_deliveries.sql` (`notification_deliveries` with grants, FORCE RLS and retention clause `P90D`; `private.enqueue_deliveries`; `private.user_email(space_id)`). B29 — `push_devices`; `spaces.settings.notifications` keys. Model rows for `notification_settings` and the new tables follow in the fold.
