@@ -4,20 +4,21 @@
 - **Date:** 2026-10-08
 - **Deciders:** Alex (owner)
 - **Implements:** D29 (pending shown, edits migrate to posted), D43/D45 (CSV first, then banks over the same months), D65 (replayable runtime: two-step cursors, `import_batches.undone_at`); binding corrections — identity, I4b, I18, I19, I20, dedup tiers, pending carry-over
-- **Builds on:** 0003 (minor units), 0008 (providers), 0012 (`effective_date`, FX re-snapshot)
+- **Amended:** 2026-10-08 by DZ-72 — Context evidence restated as Provider contracts and Nech's own constraints; no decision changed
+- **Builds on:** 0003 (minor units), 0004 D5 (several Connections per Institution), 0008 (providers), 0012 (`effective_date`, FX re-snapshot)
 - **Context:** Ledger · Connections
 
 ## Context
 
-**What:** what makes two provider rows the same transaction, how a reconnect or a CSV overlap avoids a duplicate storm, how a pending row becomes a posted one without losing the user's edits, and who wins when two rows merge. **Why:** the fork keys rows per connection and upserts with `ignoreDuplicates`, so a UK relink (new Plaid `Item`, new ids) or a Salt Edge reconnect (new connection id) re-imports up to 730 days as unmatched rows and `modified[]` never applies; the owner's first months are CSV, and the first real sync overlaps them by 60–730 days; the first plan's tier-4 "windowed hash" was uncomputable. **How:** key on a stable `account_id`, remember supersession, batch-merge deterministically, index a content fingerprint and join it within ±3 days, carry pending edits by id or fingerprint, and write the precedence down.
+**What:** what makes two provider rows the same transaction, how a reconnect or a CSV overlap avoids a duplicate storm, how a pending row becomes a posted one without losing the user's edits, and who wins when two rows merge. **Why:** keying rows per Connection and upserting with "ignore duplicates" means a UK relink (new Plaid `Item`, new ids) or a Salt Edge reconnect (new connection id) re-imports up to 730 days as unmatched rows and `modified[]` never applies; the owner's first months are CSV, and the first real sync overlaps them by 60–730 days; the first plan's tier-4 "windowed hash" was uncomputable. **How:** key on a stable `account_id`, remember supersession, batch-merge deterministically, index a content fingerprint and join it within ±3 days, carry pending edits by id or fingerprint, and write the precedence down.
 
-Verified today:
+Evidence:
 
 | Fact | Where | Consequence |
 |---|---|---|
-| midday upserts with `ignoreDuplicates: true` so a `modified` row never applies | `midday:packages/jobs/src/tasks/bank/transactions/upsert.ts@e5f45ed0d:55` | replaced by in-run upsert that applies `added/modified/removed` |
-| midday keys transactions by `internal_id` per tenant (`team_id`) and provider; `bank_connections` is unique per (`institution_id`, `team_id`) | `midday:packages/db/src/schema.ts@e5f45ed0d:366,1396` | a relink is a second connection to the same institution — forbidden there, required here |
-| Plaid UK/EU Connections (Plaid `Item`s) cannot use update-mode account selection; consent renewal is often `/item/remove` + relink → new `item_id` and new `transaction_id`s; `account_id` may change, `persistent_account_id` is stable where filled | research digest (Plaid); `midday:packages/banking/src/providers/plaid/transform.ts@e5f45ed0d:249,268` | identity tiers, not provider ids, define an Account |
+| An upsert that skips conflicting rows (`on conflict do nothing`) never applies a changed row from `modified` | Plaid `/transactions/sync` returns `added`, `modified` and `removed`; Salt Edge re-sends changed rows under the same id | the in-run upsert applies `added/modified/removed` |
+| A relink is a second Connection to the same Institution | ADR 0004 D5 (no uniqueness on Institution per Space) | identity lives on the Account, not on the Connection |
+| Plaid UK/EU Connections (Plaid `Item`s) cannot use update-mode account selection; consent renewal is often `/item/remove` + relink → new `item_id` and new `transaction_id`s; `account_id` may change, `persistent_account_id` is stable where filled | research digest (Plaid); Plaid account fields `account_id`, `persistent_account_id`, `mask` | identity tiers, not provider ids, define an Account |
 | Salt Edge pending ids are unstable (pending set replaced per fetch); `extra.id` carries the bank's own reference; `duplicated` and `extra.possible_duplicate` flags exist | research digest (Salt Edge v6) | pending rows are never keyed; `extra.id` is tier 1.5 |
 | Owner imports 12 months of CSV per Account before any bank sync (T10) | D43, D45, D58 | overlap on first sync is the rule, not the exception, until `sync_from_date` cuts it |
 
@@ -78,7 +79,7 @@ Implements I20 and I14. On merge the survivor is the canonical row: a provider r
 ## Consequences
 
 - Easier: a reconnect is a one-line summary, not a queue; the owner's CSV history and bank history become one ledger; undo is safe to offer on every import.
-- Harder: every provider adapter must return the identity tuple; the upsert path is a rewrite (`packages/ledger` + `packages/db/queries/transactions`); fixtures for three relink shapes are mandatory before B17 ships.
+- Harder: every provider adapter must return the identity tuple; the upsert path is built around the tiers from its first line (`packages/ledger` + `packages/db/queries/transactions`); fixtures for three relink shapes are mandatory before B17 ships.
 - Forbidden: `(connection_id, provider_txn_id)` as a key; hard-deleting a pending or merged row; auto-merging an amount change; a synthetic row in a dedup tier; a hash that encodes a date window; a resync that resurrects a loser.
 - Migrations: B07 (unique index, `fingerprint`, `pending_provider_id`, `provider_bank_ref`, `merged_into_id`, `superseded_by_id`, `locked_fields[]`, `splits_stale`, `synthetic`, `import_batches.undone_at/superseded_from_date`), B13/B16 (identity tuple from adapters), B17 (`connections.supersedes_connection_id`, `accounts.sync_from_date`, `bank.relink_merge`), B21 (`duplicate_candidates`, review queue, merge doors).
 - Tests: P8 goldens — tier 4/5 precision and recall pinned in `packages/matching`; P9 fixture `packages/ledger/relink-merge.test.ts` — Plaid remove+relink (new item and transaction ids), Salt Edge reconnect with a new connection id, CSV batch overlapping a synced Account: zero user-visible duplicates, links carried, no resurrection on resync; pgTAP `transactions_identity_unique`, `fingerprint_index_present`; `pending-carry.test.ts` — tier 2 and tier 2b carry-over, FX re-snapshot, locked base amount kept, amount change → `splits_stale` and no merge; P9's Salt Edge pending fixtures (B16/S4, B17/S4): a restaurant pending row that posts with a tip, a `PENDING`-prefixed descriptor, a pending row dropped from the next set and posted two days later, and one never posted — zero duplicates, edits carried, the unposted row superseded after its window, never deleted; `import-undo.test.ts` — edited and linked rows survive and are listed; `merge-precedence.test.ts` — one case per I20 clause, preview shows loser values.
@@ -89,7 +90,7 @@ Implements I20 and I14. On merge the survivor is the canonical row: a provider r
 - **Windowed content hash** (`date ± 3d` inside the hash). Rejected: a hash cannot encode a window; bucket edges miss.
 - **Propose every CSV↔bank overlap for review.** Rejected: hundreds of cards on the M4 demo; the batch is deterministic and the leftovers are few.
 - **CSV row as canonical.** Rejected: the provider row carries ids, posted date and future `modified[]`.
-- **Drop pending rows, insert posted ones** (midday). Rejected: loses the user's edits and the Envelope's early view.
+- **Drop pending rows, insert posted ones.** Rejected: loses the user's edits and the Envelope's early view.
 
 ## Open questions
 

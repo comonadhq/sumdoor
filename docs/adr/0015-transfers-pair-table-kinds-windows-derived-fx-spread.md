@@ -4,19 +4,20 @@
 - **Date:** 2026-10-08
 - **Deciders:** Alex (owner)
 - **Implements:** D3 (one Account per currency; Wallets; FX at transaction date), D28 (card payment = transfer `cc_payment`), D42 (only same-class moves and card payments hidden), D45 (Revolut/Wise pockets in fixtures); binding corrections — derived `fx_spread_minor`, kinds, typed windows, rejected-pair memory, cash withdrawal, synthetic mirrors
+- **Amended:** 2026-10-08 by DZ-72 — Context evidence restated without reference to another codebase; the `method` values are listed as Nech's own; no decision changed
 - **Builds on:** 0003 (minor units), 0012 (`effective_date`, FX rates), 0014 (identity, supersession)
 - **Context:** Ledger
 
 ## Context
 
-**What:** the owner's rule "if we move money between accounts it's not an expense" made precise for same-currency moves, Revolut/Wise conversions, card payments, cash advances, balance transfers, loan payments and ATM withdrawals — and what Nech says about the money that disappears in a conversion. **Why:** the fork has only an `internal` boolean and excluded categories; the first plan booked the conversion residual as a synthetic fee transaction, which breaks balance roll-forward, reconciliation and budgets by the spread every time, and measured the residual across two rate dates; a single ±4-day window and "exact amount" miss SEPA fees and SWIFT lifting fees. **How:** one pair table with a kind and a status, type-specific windows and tolerances, a spread that is a number on the pair computed at one rate date, a memory of rejected pairs that follows supersession, and a synthetic mirror for the one-sided case.
+**What:** the owner's rule "if we move money between accounts it's not an expense" made precise for same-currency moves, Revolut/Wise conversions, card payments, cash advances, balance transfers, loan payments and ATM withdrawals — and what Nech says about the money that disappears in a conversion. **Why:** a boolean flag or a hidden category cannot pair two legs, name a kind or explain a conversion; the first plan booked the conversion residual as a synthetic fee transaction, which breaks balance roll-forward, reconciliation and budgets by the spread every time, and measured the residual across two rate dates; a single ±4-day window and "exact amount" miss SEPA fees and SWIFT intermediary-bank fees. **How:** one pair table with a kind and a status, type-specific windows and tolerances, a spread that is a number on the pair computed at one rate date, a memory of rejected pairs that follows supersession, and a synthetic mirror for the one-sided case.
 
-Verified today:
+Evidence:
 
 | Fact | Where | Consequence |
 |---|---|---|
-| midday marks transfers with `internal boolean` and hides them with excluded categories | `midday:packages/db/src/schema.ts@e5f45ed0d:387,485`; `packages/categories/src/categories.ts:120,187` | no pair, no kind, no window, no spread — new table |
-| Salt Edge marks `mode = transfer` and may carry `extra.transfer_account_name`; Plaid carries `TRANSFER_IN_*`/`TRANSFER_OUT_*` PFC and `transaction_code = transfer`; ATMs appear as `method = card_atm` / `transaction_code = atm` | research digest; midday `method` enum `midday:packages/db/src/schema.ts@e5f45ed0d:203-215` | provider hints are bonuses, never the sole signal |
+| A Transfer marked by a boolean or a hidden category has no pair, no kind, no window and no spread | ADR 0013 Context | a pair table (§D1) |
+| Salt Edge marks `mode = transfer` and may carry `extra.transfer_account_name`; Plaid carries `TRANSFER_IN_*`/`TRANSFER_OUT_*` PFC and `transaction_code = transfer`; ATMs appear as `method = card_atm` / `transaction_code = atm` | research digest; `transactions.method` (`payment`, `card_purchase`, `card_atm`, `transfer`, `ach`, `wire`, `deposit`, `interest`, `fee`, `other`, `unknown`; `domain/model.md`, B07) normalised by each adapter | provider hints are bonuses, never the sole signal |
 | Plaid card rows lack `original_amount`; Salt Edge carries `extra.original_amount`, `original_currency_code`, `exchange_rate` | research digest | a spread is "not available", never 0, when the original is absent |
 | Owner holds Revolut and Wise pockets in GBP/EUR/USD and moves between them | D45 | cross-currency pairs are a daily case, not an edge |
 
@@ -68,11 +69,11 @@ Implements D21. `transfers_list`, `transfers_suggestions`, `transfers_link_pair(
 - Harder: every adapter must persist `original_*`, `mode`, `method` and the bank's transfer hints (B13/B16 snapshot tests); the scorer needs goldens from the owner's data (P8) before thresholds are trusted.
 - Forbidden: a synthetic fee transaction; a spread measured across two rate dates; a transfer flagged by a boolean or a category; a pair across Spaces or with same-sign legs; a `fee_txn_ids` entry that is not a provider row; a synthetic row in reconciliation.
 - Migrations: B14 (`transfers`, `transfer_suggestions`, `rejected_transfers`, `transactions.transfer_id`, `kind` enum values, `ledger.detect_transfers`).
-- Tests: `packages/ledger/transfers.test.ts` — one case per §D2 row; windows (same-Institution next-day, SEPA with €0.50 fee, SWIFT with a $25 lifting fee linked as a fee row, Revolut GBP→EUR at 7 days); spread fixture against a hand-computed value and `NULL` when `original_*` is absent; I2 named test; P8 goldens with precision/recall pinned; `rejected-memory.test.ts` — survives relink and pending → posted; `synthetic-mirror.test.ts` — mirror created, balance moves, excluded from reconciliation, replaced by the real row; `apps/api/src/services/ledger/no-synthetic-fees.test.ts` — count of transactions created by the transfer path with a fee category is zero.
+- Tests: `packages/ledger/transfers.test.ts` — one case per §D2 row; windows (same-Institution next-day, SEPA with €0.50 fee, SWIFT with a $25 intermediary-bank fee linked as a fee row, Revolut GBP→EUR at 7 days); spread fixture against a hand-computed value and `NULL` when `original_*` is absent; I2 named test; P8 goldens with precision/recall pinned; `rejected-memory.test.ts` — survives relink and pending → posted; `synthetic-mirror.test.ts` — mirror created, balance moves, excluded from reconciliation, replaced by the real row; `apps/api/src/services/ledger/no-synthetic-fees.test.ts` — count of transactions created by the transfer path with a fee category is zero.
 
 ## Alternatives considered
 
-- **`internal` boolean + excluded categories** (midday). Rejected: no pair, no kind, cannot explain a conversion.
+- **A boolean flag plus hidden categories.** Rejected: no pair, no kind, cannot explain a conversion.
 - **Synthetic fee row for the spread** (first plan). Rejected: corrupts roll-forward, reconciliation and Envelopes by the spread on every conversion.
 - **Double-entry ledger.** Rejected: fights every provider sync; the pair plus a derived spread suffices.
 - **One ±4-day window, exact match only.** Rejected: misses international wires and fee-bearing same-currency moves.

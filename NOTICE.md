@@ -1,61 +1,66 @@
-# NOTICE.md — provenance of Nech
+# NOTICE.md — ownership and third-party notices
 
-**What:** the record of where Nech's code comes from, the permission the fork rests on, and the rule every midday-derived file follows until that permission is recorded. **Why:** Nech is a fork of midday, whose licence is AGPL-3.0 with a non-commercial clause; the fork is lawful only because midday's creator gave the owner permission, and every session must know whether that permission is on file before it copies expression. **How:** read the status table, apply the provenance rule in §2 (fatal while Status reads `verbal`, a warning once it reads `written`), and keep §3 current whenever a dependency with its own terms is added. ADR 0001 records the permission; ADR 0002 pins the fork.
+**What:** who owns Nech, the notices its dependencies, data sources and suppliers require, the logo and trademark non-affiliation notice, and the licence policy that keeps copyleft out. **Why:** Nech is a closed, commercial, hosted product (D9) written to its own specifications with no upstream (ADR 0001 D1); the only third-party terms it carries are those of what it declares, and a session adding a dependency, a data source or a supplier must know what that costs before it ships. **How:** read §1 once; when you add a dependency, run `bun tooling/licenses.ts --write` (from B01/S2) and, if its licence asks for a notice, add a row to §2.1, as you do for any source a tool generates into the tree (ADR 0001 D2); when you add a data source or a supplier, add a row to §2.3; logos and names follow §3; §4 is the rule the `licenses` leg enforces. Every release checklist (`docs/product/sessions.md` §9) re-reads §2. ADR 0001 D3–D4 record this file's shape.
 
-## 1. Status
+## 1. Ownership
 
 | Fact | Value |
 |---|---|
-| Base | midday (`~/Projects/midday`), pinned at commit **`e5f45ed0d`** (ADR 0002); forked once, never re-synced |
-| midday licence | AGPL-3.0 with midday's additional non-commercial terms — the pin's `LICENSE`, kept verbatim with midday's copyright line at `LICENSES/midday-AGPL-3.0.txt` (§3, ADR 0001 D3) |
-| Permission from midday's creator | **Permission: verbal (T1 pending).** Wayfinder task T1 (owner, HITL) obtains it in writing; the date, the form and where the document is kept are written here when it lands. Scope sought: fork and adapt midday's expression as the base of Nech, a private commercial product on nech.ai. |
-| Status | `verbal` — becomes `written` (with the date and where the document is kept) when T1 lands; `docs:check`'s `notice` leg accepts only these two values (ADR 0001 D3) |
-| Recorded in | ADR 0001 (`docs/adr/0001-*.md`): the date, the form and the scope; `docs:check`'s `provenance` leg is fatal while Status reads `verbal` and relaxes to a warning when it reads `written` (ADR 0001 D2) — the only relax trigger |
-| Nech's own licence | Private repository; no public licence is granted (D9). Open-source / self-host posture is a W5 decision (fog: G7) |
-| Contracting entity | Comonad Limited (UK) — data controller; signs every provider and supplier agreement (D47) |
+| Owner | Comonad Limited (UK), operator of nech.ai — data controller and the contracting party for every Provider and supplier agreement (D47) |
+| Copyright | © 2026 Comonad Limited. All rights reserved. |
+| Licence | none granted: the repository is private and no public licence applies (D9); the open-source posture is G7, decided before B34 |
+| Code | written to Nech's own specifications; no source outside the dependencies declared in its `package.json` files, save the tool-generated shadcn/ui components (MIT) vendored into `packages/ui` and listed in §2.1 (ADR 0001 D1–D2) |
 
-## 2. Provenance rule (ADR 0001 D2 and D6, copied verbatim)
+## 2. Third-party notices
 
-Every midday-derived file's first line, by kind (ADR 0001 D2):
+### 2.1 Dependencies whose licence asks for a notice
 
-| File kind | First line |
+The licence is confirmed from the installed package by the block named in the last column; until then the value is what the package metadata declared when the row was written.
+
+| Component | Licence | Used for | Notice to keep | Confirmed at |
+|---|---|---|---|---|
+| `@modelcontextprotocol/server` 2.x | per package metadata (the npm registry declared Apache-2.0 on 2026-10-08, [R6](https://github.com/nech-ai/nech/blob/research/hono-mcp-sdk-v2/docs/research/hono-mcp-sdk-v2.md)) | the MCP server in `packages/mcp`, mounted in Hono on Bun (ADR 0011, B05) | the licence text and any NOTICE file the package ships, kept with the shipped third-party licences | B05/S4 |
+| `@modelcontextprotocol/ext-apps` 2.x | MIT per package metadata (npm registry, 2026-10-08, [R6](https://github.com/nech-ai/nech/blob/research/hono-mcp-sdk-v2/docs/research/hono-mcp-sdk-v2.md)) | MCP Apps views `ui://nech/*` (B33) | copyright and licence notice | B33/S3 |
+| Geist, Geist Mono | SIL OFL 1.1 | type for the dashboard, website, emails and CLI banner (D24, D61) | the font files ship with their licence | B06/S1 |
+| lucide | ISC | icons (D24) | copyright and licence notice | B06/S1 |
+| d3-sankey | ISC | the Sankey allocation view behind `SankeyProps` (D41, ADR 0013) | copyright and licence notice | B15/S3 |
+| `@vis.gl/react-google-maps` | MIT per package metadata (npm registry, 2026-10-08) | React wrapper for the trips map (B28, [R7](https://github.com/nech-ai/nech/blob/research/google-maps-trips-and-recharts-ssr/docs/research/google-maps-trips-and-recharts-ssr.md)) | copyright and licence notice | B28/S6 |
+| `@googlemaps/markerclusterer` | Apache-2.0 per package metadata (npm registry, 2026-10-08) | clustering of Merchant `AdvancedMarker`s on the trips map (B28) | the licence text and any NOTICE file the package ships | B28/S6 |
+| shadcn/ui components (vendored: generated by the `shadcn` CLI into `packages/ui/src/components/`, ADR 0001 D2) | MIT per the shadcn/ui registry | the base components on Nech's tokens (B06, ADR 0007) | the shadcn/ui copyright and MIT licence notice, kept with the shipped third-party licences — never a header on a file; the path is a `VENDORED` row in `tooling/licenses.ts` | B06/S1 |
+
+### 2.2 Dependency licences (generated)
+
+<!-- licenses:begin -->
+_Rendered by `bun tooling/licenses.ts --write` from B01/S2: counts per licence for the packages the deployed apps ship, and one row per shipped package whose licence is not MIT, ISC, BSD-2-Clause, BSD-3-Clause, 0BSD, CC0-1.0 or Unlicense. Empty until B01/S2 renders it for the first time; the `licenses` leg fails when this section is stale._
+<!-- licenses:end -->
+
+### 2.3 Data sources and services
+
+| Source | Terms | Used for | Obligation | Check at |
+|---|---|---|---|---|
+| ECB reference rates, through the Frankfurter service | ECB terms for the data; the service's own terms | `fx_rates` via `fx.daily` (D19; B04, extended in B12) | ECB attribution where rates are shown | B12 |
+| OSM Name Suggestion Index | BSD-3-Clause | Merchant directory seed (W5) | attribution | B32 |
+| Wikidata | CC0 | Merchant domains seed (W5) | — | B32 |
+| Natural Earth | public domain | 50m country boundaries for the trips map's Data-layer fallback, if the B28/S5 spike does not pick Google's `COUNTRY` boundaries layer | — | B28 |
+| Google Maps Platform | supplier terms ([R7](https://github.com/nech-ai/nech/blob/research/google-maps-trips-and-recharts-ssr/docs/research/google-maps-trips-and-recharts-ssr.md)) | trips map (D33): Maps JavaScript API in 2D with a Map ID; a one-off place-ID seed through Places API (New) | browser key restricted to HTTP referrers and the Maps JavaScript API, a separate server key restricted to Places API (New) (T7); Google's attribution stays on the map; quotas, not budgets, cap spend | B28 |
+| Brandfetch, Plaid `logo_url` | supplier terms (R3, R4) | Merchant and Institution logos | hotlink through plain `<img>` only; no mirroring until written terms (D46, ADR 0007 D5) | B18 |
+| Logo.dev | supplier terms (R4) | logo mirror (W5) | mirror only after written confirmation | B32 |
+| Trigger.dev Cloud | supplier agreement signed by Comonad Limited | jobs (D8); compute in `eu-central-1`, run data stored in AWS `us-east-1` (DZ-66, R15) | payloads, outputs, tags, metadata and logs carry IDs only, never personal or financial data (ADR 0005 D2) | B04, B17 |
+| Salt Edge, Plaid, Resend, Supabase, Fly, Vercel, Anthropic through Vercel AI Gateway | supplier agreements signed by Comonad Limited | Providers, mail, hosting, LLM | each account and its region in `docs/DEPLOYMENT.md` §5 | the block that opens the account |
+
+## 3. Logos and trademarks — non-affiliation
+
+Merchant, Institution and Provider names and logos, and the names of import formats Nech reads (for example YNAB, Monarch and Lunch Money exports), belong to their owners. Nech shows a logo only to identify a Merchant or Institution on the User's own ledger, at identification size (≤ 128 px), never on auth or marketing screens and never inside a chart (ADR 0007 D5); it names another product only where it interoperates with it (ADR 0001 D5). Neither implies affiliation with, endorsement by or sponsorship from the rights holder. A rights holder may ask for a logo's removal, which sets the Merchant's `takedown` flag (B18). The public notice is published on `/security`, alongside the privacy policy and terms, in B25 (T8).
+
+## 4. Licence policy — how copyleft stays out
+
+`tooling/licenses.ts` (from B01/S2; the `licenses` leg of `docs:check` from B03/S1) judges every package resolved in `bun.lock`, shipped or not, direct or transitive (ADR 0001 D4).
+
+| Rule | Detail |
 |---|---|
-| `.ts`, `.tsx`, `.js`, `.mjs` | `// Derived from midday <path> @e5f45ed0d — <what changed>` |
-| `.sql` | `-- Derived from midday <path> @e5f45ed0d — <what changed>` |
-| `.css` | `/* Derived from midday <path> @e5f45ed0d — <what changed> */` |
-| `.md`, `.mdx` | `<!-- Derived from midday <path> @e5f45ed0d — <what changed> -->` |
-| own code after a midday conception | `// Design after midday <path> — own implementation` |
-
-- `<path>` is the file's path in midday at the pin; `<what changed>` is one clause ("renamed to spaces", "money → minor units", "unchanged"). The manifest `tooling/provenance/midday-files.txt` lists every derived path; `bun run docs:check`'s `provenance` leg reds a manifest path without the header and a header naming a path outside the manifest. While Status reads `verbal` a missing header is fatal; once it reads `written` it is a warning, and the outside-the-manifest rule and the never-port greps stay fatal.
-- A midday-derived file edited beyond recognition keeps its header; a file written from scratch never carries one.
-- Code ported as-is from `~/Projects/cadae` or `~/Projects/shocking-energy` (the owner's IP) carries the first line `// ported from cadae:<path> @ <sha> — <what changed>` (or `// ported from shocking-energy:<path> @ <sha> — <what changed>`) and needs no permission (ADR 0001 D6).
-- Numbers, enum values and constants are never taken from midday: they come from the spec of record with a `Source:` line.
-- "midday" never appears in UI copy, on the website, in emails or in the CLI banner (forbidden word, `docs:check`).
-- If the permission is refused or narrowed, the affected subsystem is reimplemented clean-room (cadae's ADR 0041 regime) and the change is a new ADR amending 0001.
-
-## 3. Third-party licences (placeholder — B01 fills the table from the pinned tree's manifests; every release checklist, `docs/product/sessions.md` §9, re-checks it)
-
-| Component | Licence | Used for | Terms to honour |
-|---|---|---|---|
-| midday | AGPL-3.0 + non-commercial terms | base of `apps/*`, `packages/*` | permission (§1); provenance headers (§2); the licence text kept below |
-| midday `LICENSE` | AGPL-3.0 text, `Copyright (c) 2023-present Midday Labs AB.` | kept verbatim at `LICENSES/midday-AGPL-3.0.txt` from B01/S1 | removed only by an amending ADR once ADR 0001 records `written` permission whose scope covers its removal |
-| cadae, shocking-energy | owner's IP | programme kit, doors registry, gates, RLS middleware, CI, e2e, portless | `// ported from <repo>:<path> @ <sha> — <what changed>` header (§2) |
-| Geist, Geist Mono | SIL OFL 1.1 (confirm at B06) | dashboard, website, emails, CLI banner (D24, D61) | bundle the font files with their licence |
-| lucide | ISC (confirm at B06) | icons (D24) | attribution here |
-| OSM Name Suggestion Index | BSD-3 (confirm at B32) | merchant directory seed (W5) | attribution |
-| Wikidata | CC0 | merchant domains seed (W5) | — |
-| Natural Earth | public domain | 50m country boundaries for the trips map's Data-layer fallback, if the B28/S5 spike does not pick Google's `COUNTRY` boundaries layer (B28) | — |
-| Frankfurter / ECB reference rates | MIT (service) · ECB terms (data) (confirm at B12) | `fx_rates` (D19) | ECB attribution where rates are shown |
-| Brandfetch, Plaid `logo_url` | supplier terms (R3, R4) | merchant and institution logos | hotlink via plain `<img>` only; no mirroring until written terms (D46) |
-| Logo.dev | supplier terms (R4) | logo mirror (W5) | self-host only after written confirmation |
-| Google Maps Platform | supplier terms ([R7](https://github.com/nech-ai/nech/blob/research/google-maps-trips-and-recharts-ssr/docs/research/google-maps-trips-and-recharts-ssr.md)) | trips map (D33): Maps JavaScript API in 2D with a Map ID; a one-off place-ID seed through Places API (New) | browser key restricted to HTTP referrers and the Maps JavaScript API, a separate server key restricted to Places API (New) (T7); Google's attribution stays on the map; quotas, not budgets, cap spend |
-| `@vis.gl/react-google-maps` | MIT (npm registry, 2026-10-08; confirm at B28) | React wrapper for the trips map (B28, [R7](https://github.com/nech-ai/nech/blob/research/google-maps-trips-and-recharts-ssr/docs/research/google-maps-trips-and-recharts-ssr.md)); fork files importing the stale `@react-google-maps/api` are rewritten, not ported | keep the copyright and licence notice with the bundled third-party licences |
-| `@googlemaps/markerclusterer` | Apache-2.0 (npm registry, 2026-10-08; confirm at B28) | clustering of Merchant `AdvancedMarker`s on the trips map (B28) | keep the licence text and any upstream NOTICE file with the bundled third-party licences |
-| `@modelcontextprotocol/sdk` 1.x, `@hono/mcp` | MIT (npm registry, 2026-10-08, [R6](https://github.com/nech-ai/nech/blob/research/hono-mcp-sdk-v2/docs/research/hono-mcp-sdk-v2.md)) | MCP server behind the `packages/mcp` seam while `D37` stands (B05) | keep the copyright and licence notice with the bundled third-party licences |
-| `@modelcontextprotocol/server` 2.x | Apache-2.0 (npm registry, 2026-10-08, [R6](https://github.com/nech-ai/nech/blob/research/hono-mcp-sdk-v2/docs/research/hono-mcp-sdk-v2.md)) | MCP SDK v2 server in `packages/mcp`: B33's switch while `D37` stands, or from B05 if G12 (#175) amends it | keep the licence text and any upstream NOTICE file with the bundled third-party licences |
-| `@modelcontextprotocol/ext-apps` 2.x | MIT (npm registry, 2026-10-08, [R6](https://github.com/nech-ai/nech/blob/research/hono-mcp-sdk-v2/docs/research/hono-mcp-sdk-v2.md)) | MCP Apps views `ui://nech/*` on SDK v2 (B33/S4) | keep the copyright and licence notice with the bundled third-party licences |
-| Salt Edge, Plaid, Resend, Supabase, Fly, Vercel, Trigger.dev, Anthropic / AI Gateway | supplier agreements signed by Comonad Limited | providers, mail, hosting, jobs, LLM | each account and its region in `docs/DEPLOYMENT.md` §5 |
-
-## 4. Logo non-affiliation
-
-Merchant and Institution logos identify the Merchants and Institutions on the user's own ledger. They are shown at identification size (≤128px), never on auth or marketing screens, and imply no affiliation with or endorsement by the rights holder. A rights holder may request removal (`merchants.takedown`). The public notice is published alongside the privacy policy and ToS in B25 (task T8).
+| Allowed | `MIT`, `Apache-2.0`, `BSD-2-Clause`, `BSD-3-Clause`, `ISC`, `0BSD`, `CC0-1.0`, `Unlicense`; `OFL-1.1` for font packages only; `MPL-2.0` unmodified only — its copyleft is per file, so a patched file would have to be published |
+| Refused, never excepted | every SPDX id containing `GPL` (the GPL family, its Lesser and Affero variants included), `SSPL-*`, `BUSL-*`, and non-commercial or source-available terms |
+| Expressions | `A OR B` passes if either side passes; `A AND B` only if both do; `WITH` exceptions and `-or-later` forms are judged by the base licence |
+| Anything else | another permissive licence, a missing `license` value or a non-SPDX value passes only with an exception row in `tooling/licenses.ts` — package, licence read by hand, reason — approved by the owner in review |
+| Shipped notices | §2.2 is regenerated by the PR that changes the dependency set; §2.1 gains a row when a new dependency's licence asks for a notice |
+| Code outside dependencies | only tool-generated source under an allowlisted licence vendored into `packages/ui` — today the shadcn/ui components (MIT) — each path a `VENDORED` row in `tooling/licenses.ts`, judged by the same allowlist and failing the `licenses` leg without its §2.1 row (ADR 0001 D2); nothing else |

@@ -1,6 +1,6 @@
 # Module map — connection, plan and feature states; "not enabled ≠ 0"
 
-**What:** the states a Connection, an Account's history, a provider feature, the Space's plan and a feature flag can be in, the one discriminated read shape every door returns them in, and what each surface does when something is partial, not available or not enabled. **Why:** a personal-finance ledger lies most convincingly with a zero — a net worth that omits a bank whose consent expired, a Sankey over three of five accounts, a trip whose FX fees are "£0.00" because Plaid cards carry no `original_*`; one convention, written once, keeps "not enabled" from ever becoming 0 on the dashboard, the REST body, the MCP tool or the CLI table. **How:** `Read<T>` from `packages/permissions` on every read contract, the `connections.status` machine with `provider_status` beside it, `history_complete_from` per Account, a provider capability matrix the adapters prove with snapshot tests, `spaces.plan` reserved and never read in V1 (D41), flags through `flags/next` (the shocking-energy pattern, wired in B04) evaluated once per request.
+**What:** the states a Connection, an Account's history, a provider feature, the Space's plan and a feature flag can be in, the one discriminated read shape every door returns them in, and what each surface does when something is partial, not available or not enabled. **Why:** a personal-finance ledger lies most convincingly with a zero — a net worth that omits a bank whose consent expired, a Sankey over three of five accounts, a trip whose FX fees are "£0.00" because Plaid cards carry no `original_*`; one convention, written once, keeps "not enabled" from ever becoming 0 on the dashboard, the REST body, the MCP tool or the CLI table. **How:** `Read<T>` from `packages/permissions` on every read contract, the `connections.status` machine with `provider_status` beside it, `history_complete_from` per Account, a provider capability matrix the adapters prove with snapshot tests, `provider_routes` that enable a Market as data (D69), `spaces.plan` reserved and never read in V1 (D41), flags through `flags/next` (wired in B04) evaluated once per request.
 
 Contexts: [`domain/context-map.md`](./domain/context-map.md). Entities: [`domain/model.md`](./domain/model.md) §2. Rendering: [`design-system.md`](./design-system.md) §4.
 
@@ -55,7 +55,7 @@ Derived on the connection-health page (`/settings/connections`, built in B16/S8)
 
 ## 4. Provider capability matrix (what each Provider can and cannot give; ADR 0008 D7)
 
-`available` = persisted and proven by the adapter snapshot test; `hint` = ingested as a hint, never the sole source; `not_available` = the field renders the word; `varies` = pinned per R2 / R3 (fog). GoCardless has no column: [R1](https://github.com/nech-ai/nech/blob/research/gocardless-availability/docs/research/gocardless-availability.md) found it closed to new sign-ups and B01 deletes the adapter (ADR 0008 D6).
+`available` = persisted and proven by the adapter snapshot test; `hint` = ingested as a hint, never the sole source; `not_available` = the field renders the word; `varies` = pinned per R2 / R3 (fog). GoCardless has no column: [R1](https://github.com/nech-ai/nech/blob/research/gocardless-availability/docs/research/gocardless-availability.md) found it closed to new sign-ups, so no adapter is built (ADR 0008 D6; never-build list, ADR 0002).
 
 | Capability | Salt Edge | Plaid (sandbox W1; production env-gated W5, D47) | CSV / Import | Manual |
 |---|---|---|---|---|
@@ -76,16 +76,25 @@ Derived on the connection-health page (`/settings/connections`, built in B16/S8)
 
 A capability that is `not_available` for the Provider of an Account renders the state word on that Account's rows and makes any aggregate over it `partial` with `reason: provider_unsupported`; it never hides the row.
 
+### Provider routes per Market (D69; B13, B16, B32)
+
+| Rule | Detail |
+|---|---|
+| `provider_routes(country char(2), provider, enabled boolean, legal_review_ref text, …)` is the only place a Market's Provider is chosen; the connect flow reads the route for the Institution's country (`institutions.country_codes`, narrowed to the country the User picked), never a constant in code | lands in B13 with Provider interface v2 (ADR 0008 D1) |
+| Launch: `GB → saltedge`, seeded by B16 and `enabled` once T11 (#174) is done; open: G16 (#208); default until answered: while Salt Edge is in Pending or Test status (non-commercial, ≤ 100 Connections) the seeded row is usable with its flag still off, which is how the owner's Test-status Connections run before T11 (ADR 0008 D8, I21); every other Market's row stays `enabled = false` until its legal review is on file in `legal_review_ref`, and B32 is the only block that flips one | EU and other accounts use CSV and manual import meanwhile (always on, D43) |
+| A Market with no enabled route: the connect door returns `not_enabled` / `provider_unsupported` with the `detail` "Bank connections for <country> are not enabled yet — import a CSV instead" and the Import action; never a crash, never a 0 | parity snapshot on all four doors |
+| A second Market is enabled by seed + config alone — a route row, its Institutions and its country seeds (D35) — never a code change | gate test `second-market.test.ts` (B13) |
+
 ## 5. Salt Edge Test-status clock (D50, ADR 0008 D3; B16, B32)
 
 | Fact | Detail |
 |---|---|
-| Statuses | Pending (fake providers only) → **Test** (real banks; granted within about two business days; 90 days, ≤100 Connections; non-commercial; reverts to Pending at day 90 unless Salt Edge extends it in writing) → Live / Partner (Partner Program per D25, KYC per D49; a signed SPA sets the fees) ([R2](https://github.com/nech-ai/nech/blob/research/saltedge-unknowns/docs/research/saltedge-unknowns.md)) |
+| Statuses | Pending (fake providers only) → **Test** (real banks; granted within about two business days; 90 days, ≤100 Connections; non-commercial; reverts to Pending at day 90 unless Salt Edge extends it in writing) → Live / Partner (Partner Program per D25; the Partner customer carries only the verified email and the EULA acceptance, D68; a signed SPA sets the fees) ([R2](https://github.com/nech-ai/nech/blob/research/saltedge-unknowns/docs/research/saltedge-unknowns.md)) |
 | Where recorded | `private.platform_settings` (`saltedge.test_requested_at`, `saltedge.test_granted_at`, `saltedge.live_applied_at`, `saltedge.live_granted_at`; keyed, non-secret, written by the superadmin door); each Connection stores the `provider_status` it was created under |
 | Gate | go-live gate = `test_granted_at + 75 days`; the Live / Partner application package is filed in W3 (B25); the gate date is shown on the connection-health page from the day Test is granted; live UK Connections also wait for the signed SPA and for Comonad on the FCA Register as Salt Edge Limited's agent (T11, [R9](https://github.com/nech-ai/nech/blob/research/fca-aisp-agent-disclosure/docs/research/fca-aisp-agent-disclosure.md)) |
 | Notices | `test_status.expiring` at T−30, T−14, T−7 → `test_status_expiring` (notify · 1; [`domain/events.md`](./domain/events.md) §2.3) |
 | Expiry | Connections under `provider_status = test` move to `expired` with `reason: test_status_expired`; their Accounts' history stays `ready`, live totals `partial` |
-| Fallback | CSV and manual import for every Account (always on, D43) + Plaid UK once a Custom contract exists (D47); GoCardless is deleted ([R1](https://github.com/nech-ai/nech/blob/research/gocardless-availability/docs/research/gocardless-availability.md)); `test_status_expiring` points to CSV import; the owner picks the Test start date after T3 (G11) so Test covers W2 → W5 |
+| Fallback | CSV and manual import for every Account (always on, D43) + Plaid UK once a Custom contract exists (D47); GoCardless is not built ([R1](https://github.com/nech-ai/nech/blob/research/gocardless-availability/docs/research/gocardless-availability.md)); `test_status_expiring` points to CSV import; the owner picks the Test start date after T3 (G11) so Test covers W2 → W5 |
 | Counter | `≤100 Connections` is a platform counter on the same settings row; the connect flow refuses the 101st with `not_enabled` / `provider_unsupported` and a sentence, never a crash |
 
 ## 6. Plan (reserved; D41)
@@ -106,10 +115,9 @@ Flags are declared once in `packages/permissions/src/flags.ts` (`key`, `default`
 | `passkeys` | off | B34 | Supabase passkeys as MFA when GA (R8) |
 | `chat_home` | on from B24 | B24 | chat-first home (D32); off = widget grid only |
 | `custom_sankey` | on from B15 | B15 | custom `d3-sankey` component; off = Recharts fallback behind the same `SankeyProps` (D41) |
-| `auto_match_receipts` | off | B19 | auto-confirm receipt matches ≥ 0.9 once ≥ 20 labelled pairs exist (fog) |
+| `auto_match_receipts` | off | B19 | auto-confirm receipt matches at or above the Space's auto-match floor (900 by default; clamp(suggested floor + 300, 880, 950) once calibrated) once ≥ 20 labelled pairs exist (fog, DF-04) |
 | `auto_merge_duplicates` | off | B21 | tier-5 auto-merge; batch merges (I4b, I18) are never flagged |
 | `pwa_push` | off | B29 | web push channel |
-| `mcp_v2` | off | B33 | MCP SDK v2 / spec 2026-07-28 server beside v1; G12 (#175) asks the owner to amend D37 to v2 from W0 |
 | `proactive_proposals` | off | B33 | assistant proposals requiring approval |
 | `sample_data` | on in previews, off in production | B06 | the empty-state sample-data toggle |
 
@@ -126,6 +134,7 @@ Kill-switches (`sync_enabled`, `enrichment_enabled`, `crons_enabled` = `NECH_CRO
 | Debts `/debts` | "Rate unknown — enter it as printed" inline; the planner runs on the debts that have terms and names the ones it skipped | Statement cycle "Projected" badge when not observed | — | B22b, B26 |
 | Investments `/investments` | missing prices → `holdings.valued` names them; TWR falls back to Dietz with a badge | cost basis "Not available" until the first trade | Plaid Investments hidden for UK/EU Accounts | B27 |
 | Review queue | the relink summary card names the leftover count | — | — | B21 |
+| Connect flow (Institution search) | — | — | a Market with no enabled Provider route: "Bank connections for <country> are not enabled yet — import a CSV instead" with the Import action (§4) | B13, B16 |
 | REST `/v1/*` and MCP tools | `{state: 'partial', data, reason, detail}`; the assistant repeats `detail` before any figure | `{state: 'not_available', reason}`; the assistant says so and never estimates | `{state: 'not_enabled', reason}` with the flag or plan named | B05 |
 | CLI `nech … --table` | a footer line with the `detail` sentence | the word in the cell | the word in the cell + exit code 0 | B05, B25 |
 | Jobs | a `partial` input is processed; the run's `stats` record what was skipped | skipped rows counted, never zero-filled | the job exits early with `not_enabled` in `sync_runs.stats` | B17 |

@@ -1,6 +1,6 @@
 # Sessions — how to run one block session end to end
 
-**What:** the operating procedure for a session: start from the canonical prompt, stand up a worktree and a stack lane, do the work in the fixed step order with `bun run session` checkpoints, open one PR, hand off so any agent can resume. **Why:** the programme is 35 blocks × 3–14 sessions run by short-lived agents on three lanes against one merge queue; a session that starts wrong (no `node_modules`, the wrong stack, a `Closes` in the PR body, no screenshots) costs the lane a day, and a session that dies mid-way without checkpoints costs the whole session (`D65`). **How:** follow the numbered sections in order; each has the exact command or the file to open. The block brief (`docs/product/blocks/B<nn>.md`) is the only product input a session needs; [`programme.md`](./programme.md) §5 is where it reports back, through a pending fragment.
+**What:** the operating procedure for a session: start from the canonical prompt, stand up a worktree and a stack lane, do the work in the fixed step order with `bun run session` checkpoints, open one PR, hand off so any agent can resume. **Why:** the programme is 35 blocks × 2–14 sessions run by short-lived agents on three lanes against one merge queue; a session that starts wrong (no `node_modules`, the wrong stack, a `Closes` in the PR body, no screenshots) costs the lane a day, and a session that dies mid-way without checkpoints costs the whole session (`D65`). **How:** follow the numbered sections in order; each has the exact command or the file to open. The block brief (`docs/product/blocks/B<nn>.md`) is the only product input a session needs; [`programme.md`](./programme.md) §5 is where it reports back, through a pending fragment.
 
 Prerequisites once per machine: bun at the version pinned in the root `package.json` (`packageManager`; the Playwright hang in [`../../AGENTS.md`](../../AGENTS.md) §9 is version-bound), the Supabase CLI, Docker, the portless aliases from [`../RUNBOOK.md`](../RUNBOOK.md) §local (`D63`), `gh` authenticated as `vahaah`, a Trigger.dev personal access token only on the default worktree.
 
@@ -96,7 +96,7 @@ bun dev                                # web, app, api, docs on this lane's port
 | `a` · `b` · `c` | 3510–3513 · 3520–3523 · 3530–3533 | 56720 · 56820 · 56920 | `http://localhost:<port>` | none — jobs run inline |
 | `ops` | 3540–3543 | 57020 | `http://localhost:<port>` | none |
 
-`stack:new` refuses any base in `FORBIDDEN_BASES` (every other project on the machine) and any overlap with another lane. A worktree with a hand-made `.env` is refused by the e2e harness, not defaulted onto the shared stack. The committed `packages/supabase/supabase/config.toml` is the default stack's and is never touched, so a lane PR carries no config diff. Never pass the lane's database URL to a subagent — give it a probe URL.
+`stack:new` refuses any base in `FORBIDDEN_BASES` (the bases used by other local projects on the owner's machine) and any overlap with another lane. A worktree with a hand-made `.env` is refused by the e2e harness, not defaulted onto the shared stack. The committed `packages/supabase/supabase/config.toml` is the default stack's and is never touched, so a lane PR carries no config diff. Never pass the lane's database URL to a subagent — give it a probe URL.
 
 ## 3. The session CLI (`tooling/session.ts`, `D65`)
 
@@ -118,12 +118,12 @@ Always migration → vocabulary → service → door → activity → job → UI
 
 | Step | What | Skill / command |
 |---|---|---|
-| 1 Migration | Declarative file in the owning context's band (`packages/supabase/supabase/schemas/NN_*.sql`, `D22`, [`programme.md`](./programme.md) §3 rule 3); money as `amount_minor bigint` + `currency` (ADR 0003); `space_id` on every tenant table; FORCE RLS, anon revokes, explicit grants per role (`authenticated`, `nech_api`, `nech_jobs`), policies via `private.space_ids_for_user()`; `private.*` with no `authenticated` grant (ADR 0009); pgTAP persona matrix; migration at the lane's minute decade with `-- stack lane: <key>` | `new-table-with-grants` then `db-migration` (`db diff` drops grants, triggers, buckets and storage policies — hand-append them) |
+| 1 Migration | Declarative file in the owning context's band (`packages/supabase/supabase/schemas/NN_*.sql`, `D22`, [`programme.md`](./programme.md) §3 rule 3); money as `amount_minor bigint` + `currency` (ADR 0003); every column of every `public` and `private` table carries a non-empty `comment on column … is '<purpose>'` whose text is the purpose the brief's contract row states, and a field without one is not collected (D68; B02's `purpose.test.sql` fails otherwise); `space_id` on every tenant table; FORCE RLS, anon revokes, explicit grants per role (`authenticated`, `nech_api`, `nech_jobs`), policies via `private.space_ids_for_user()`; `private.*` with no `authenticated` grant (ADR 0009); pgTAP persona matrix; migration at the lane's minute decade with `-- stack lane: <key>` | `new-table-with-grants` then `db-migration` (`db diff` drops grants, triggers, buckets and storage policies — hand-append them) |
 | 2 Vocabulary | New enum values in `packages/db/src/vocabularies.ts` (your lane's append-only section); the derived Drizzle schema regenerated; `bun run schema:drift` green | part of `new-table-with-grants` |
 | 3 Service | Pure logic first in `packages/<context>` (goldens where the brief names them), then `apps/api/src/services/<context>/` — transaction, audit activity after commit, `locked_fields` respected; `tooling/boundaries.test.ts` enforces the layering | — |
 | 4 Door | Router procedure with `.meta({ rest, mcp, scope })` → REST `/v1` + OpenAPI 3.1 + MCP descriptor + CLI command from one definition (ADR 0006); scope added to `SCOPES`; destructive doors take a confirm token; `tooling/parity/doors.ts` clean; OpenAPI + tool-inventory snapshots regenerated — or a portal-only entry with its reason | `add-capability-all-doors` |
 | 5 Activity | Registry entry in the notify or audit band, `undo` payload for destructive commands, email template where the matrix says so, row in [`domain/events.md`](./domain/events.md), emission after commit | `new-activity-type` |
-| 6 Job | Task id + zod payload in `packages/jobs`, thin `schemaTask` wrapper in `apps/jobs`, handler body in the service; IDs-only payload; `triggerAfterCommit` with inline fallback; `gatedCron` for schedules; `sync_runs` + Broadcast-from-DB for status (ADR 0005) | `trigger-tasks` for SDK questions |
+| 6 Job | Task id + zod payload in `packages/jobs`, thin `schemaTask` wrapper in `apps/jobs`, handler body in the service; payload, output, tags, metadata and logs carry IDs only, because Trigger.dev Cloud stores run data in AWS `us-east-1` (D66); `triggerAfterCommit` with inline fallback; `gatedCron` for schedules; `sync_runs` + Broadcast-from-DB for status (ADR 0005) | `trigger-tasks` for SDK questions |
 | 7 UI | Route under `apps/dashboard/src/app/[locale]/(app)/(sidebar)/<route>/`; nuqs for URL state; server prefetch + `HydrateClient`; primitives and tokens from `packages/ui` only (no raw palette); amounts in Geist Mono tabular figures; status = word + colour; logos as plain `<img loading="lazy" referrerpolicy="origin">`; copy in en-GB with glossary terms | `design-system-check` |
 | 8 Seed | Lane fragment under `packages/supabase/supabase/seed/`, idempotent twice; re-seed the lane stack | `seed-and-reset` |
 | 9 Tests | pgTAP, package goldens, Playwright journey tagged `@lane:<x>` on the lane stack, `evalite` where tool selection or extraction changed; run your lane's tag locally — CI runs the full suite on ready | `bun run test`; `bunx playwright test --grep @lane:<x>` |
@@ -163,7 +163,7 @@ The three standing rules, word for word as in `AGENTS.md` §6, `REVIEW.md` §0 a
 | Screenshots gate (`D64`) | a non-draft PR touching `apps/dashboard`, `apps/website`, `apps/docs` or `packages/ui` must add or change ≥ 1 screenshot and carry the `## Screenshots` comment, or carry the GitHub label `no-ui-change` with a one-line reason in the body |
 | Merge | squash via `tooling/merge/safe-merge.sh <pr>`: exact-tree rule (a green `check` that tested a merge whose base is the current `origin/main`), resolved threads, session-log gate, screenshots gate; batches through `tooling/merge/merge-queue.sh`, critical path first |
 | Migrations | re-stamped on rebase inside the lane's minute decade; applied to hosted only by `production.yml`'s `migrate` job, ahead of every deploy and additive-only (`D22`, `DEPLOYMENT.md` §3–§4) |
-| Ported code | first line `// Derived from midday <path> @e5f45ed0d — <what changed>` (SQL `-- …`, CSS `/* … */`, Markdown `<!-- … -->`) on every midday-derived file; `// ported from cadae:<path> @ <sha> — <what changed>` (or `shocking-energy:<path>`) on code ported from the owner's repos (ADR 0001 D2, D6, verbatim in `NOTICE.md` §2); the `provenance` leg is fatal while `NOTICE.md` Status reads `verbal`, a warning once it reads `written` |
+| Nech only | code, comments, docs, file names and commit messages describe Nech only: no other codebase named, no path into one, no origin or attribution header on a file (D72), held by the `never-name` leg (`tooling/never-name.sha256`, ADR 0001 D2); a new dependency's licence passes the `licenses` leg (D71) and nothing listed in `tooling/never-build.txt` returns (ADR 0002) |
 | Registers | the block's §5 status line and any new `DS-n` row go to `docs/product/pending/<branch-slug>.md` ([`pending/README.md`](./pending/README.md)); never a direct edit of `programme.md` §5 Status or `decision-log.md` |
 
 ## 6. Review kinds (`D52`)
@@ -190,6 +190,7 @@ Tick every line in the PR's *Hand-off* section before `session handoff` marks it
 - [ ] Every new procedure on all four doors or on the portal-only list with a reason; OpenAPI + tool-inventory snapshots regenerated; `tooling/parity/doors.ts` clean.
 - [ ] Every mutation emits ≥ 1 audit-band activity after commit; destructive doors take a confirm token; the event is in [`domain/events.md`](./domain/events.md).
 - [ ] No forbidden alias in copy or identifiers ([`glossary.md`](./glossary.md)); en-GB.
+- [ ] Every new stored field has a documented purpose (D68) — every new column a non-empty purpose comment (`purpose.test.sql`); nothing in the diff names or cites another codebase (D72; `never-name` green).
 - [ ] Seed fragment idempotent twice; lane stack re-seeded.
 - [ ] Screenshots (`D64`): `bun run shots` run for every touched route, PNGs committed, `## Screenshots` comment present — or the `no-ui-change` label with its reason.
 - [ ] Persona review done (owner / other user / scoped token / Platform Admin / `nech_jobs` where a job touches the table) with ALLOW/DENY pairs attached.
@@ -206,7 +207,7 @@ Append to the brief's `## Session log`, newest last; `session handoff` scaffolds
 ```
 ### S2 — 2026-11-03 · PR #41 · merged 2026-11-04
 - Done: transactions/accounts/search queries in minor units on all four doors; pgTAP ×6; P7 goldens green.
-- Not done / stubbed: `transaction-matching.ts` port (B19/S2); bulk update door (B09/S3).
+- Not done / stubbed: the inbox match scorer (B19/S5); bulk update door (B09/S3).
 - Found: `db diff` dropped the fts trigger on transactions (hand-appended); hidden-work #58.
 - Decisions taken: `effective_date` is a generated column, never written (DS-7, fragment); none for the owner.
 - Next session starts with: S3 accounts sheet; seed has 12 months for the owner's GBP current account.
@@ -225,6 +226,7 @@ There is no integration day. A release is a merge batch that reaches production 
 5. **Demo**: the milestone's demo sentence performed on production with the owner's own data; screenshots light + dark posted on the map issue as an `M<n> demonstrated` comment.
 6. **Docs**: §4's row marked demonstrated with the date; §5 rows and each brief's At-a-glance walked against `git log origin/main`; ADR stamps (`Proposed` → `Accepted · B<nn>`) or `Landed:` ledgers; the map issue's `Decisions so far` updated; project memory refreshed.
 7. **Clock**: the Salt Edge Test / go-live dates re-checked against §1 of the programme; `test_status_expiring` notice state recorded.
+8. **Notices**: `bun tooling/licenses.ts --check` green on the release tree (no refused licence, `NOTICE.md` §2.2 current); `NOTICE.md` §2.1 and §2.3 re-read against what the release ships, each row's "Confirmed at" block merged. Where shipped bundles carry the full licence texts is an open question of ADR 0001 (default: `licenses.ts --texts` renders `third-party-notices.txt` for each Next app, served from its `public/`), decided before B34/S1.
 
 ## 10. Traps
 

@@ -4,21 +4,22 @@
 - **Date:** 2026-10-08
 - **Deciders:** Alex (owner)
 - **Implements:** D27 (essential = fixed commitments), D28 (card purchase is spend at purchase date; card payment is a transfer; cash view), D42 (allocation bands), D46 (`flow_type` precedence; refunds never income), D50 (I3b balancing; `effective_date` basis), D41 (Recharts fallback behind `SankeyProps`)
+- **Amended:** 2026-10-08 by DZ-72 — Context evidence restated without reference to another codebase or product; no decision changed
 - **Builds on:** 0003 (minor units), 0012 (`effective_date`, FX at effective date), 0015 (transfer kinds and the derived spread)
 - **Context:** Insights · Ledger · Enrichment
 
 ## Context
 
-**What:** the one chart the owner asked for — "all expenses as a Sankey, separated into regular important payments, credit-card commission and irregular spending" — defined so that its left and right totals are equal, a card payment never appears twice, a refund never looks like income, and every band has one computable rule. **Why:** the fork has no transfer entity and its reports sum floats over `internal = false AND status != 'excluded'`; the first plan drew income → bands with no balancing node, so months with a card-funded deficit had no source and surplus months had node heights that lied; the critique also found the refund path falling through to the income column. **How:** fix the band taxonomy, add the three balancing nodes (I3b), pin a precedence ladder for `flow_type` that is sign-aware, make the refund rule part of MVP, and render through one `SankeyProps` contract that two implementations honour.
+**What:** the one chart the owner asked for — "all expenses as a Sankey, separated into regular important payments, credit-card commission and irregular spending" — defined so that its left and right totals are equal, a card payment never appears twice, a refund never looks like income, and every band has one computable rule. **Why:** a ledger that marks a Transfer with a boolean flag has no pair, no kind and no band, so its reports sum floats over every unflagged row and cannot balance; the first plan drew income → bands with no balancing node, so months with a card-funded deficit had no source and surplus months had node heights that lied; the critique also found the refund path falling through to the income column. **How:** fix the band taxonomy, add the three balancing nodes (I3b), pin a precedence ladder for `flow_type` that is sign-aware, make the refund rule part of MVP, and render through one `SankeyProps` contract that two implementations honour.
 
-Verified today:
+Evidence:
 
 | Fact | Where | Consequence |
 |---|---|---|
-| midday models transfers as an `internal` boolean and sums spend with `internal = false AND status != 'excluded'` | `midday:packages/db/src/schema.ts@e5f45ed0d:387,485`; `packages/categories/src/categories.ts:120,187` | no pair, no kind, no band — the report layer is rewritten, not ported |
-| Plaid returns `null` category for positive card amounts | `midday:packages/banking/src/providers/plaid/transform.ts@e5f45ed0d:60-74` | a card refund has no category to inherit — the refund rule must key on sign and account class |
+| A Transfer flagged by a boolean has no pair, no kind and no band | ADR 0015 | the report layer reads `transfers` pairs and `kind`, never a flag |
+| On a card Account, an inflow that is not a card payment (Plaid PFC `TRANSFER_IN`, transaction code `bill payment`) is a refund or cashback and maps to no spend category | Plaid `/transactions/sync` fields; the Plaid adapter's category mapping (B13) | a card refund has no category to inherit — the refund rule must key on sign and account class |
 | Salt Edge `fees_and_charges` includes `taxes`; `mode = fee` marks institution fees | research digest (Salt Edge v6) | the fee signal must exclude taxes or council tax becomes "credit-card commission" |
-| Actual Budget documents that negative category nets cannot be drawn in a Sankey | R11 prior art | negative nets fold into an income-side node |
+| A Sankey link has non-negative width, so a negative category net cannot be drawn as an outflow band | R11 prior art | negative nets fold into an income-side node |
 | Owner wording: "regular important payment (eg rent, council tax etc), credit card commission and irregular spending" | brief | the three bands the owner named, plus the two allocation bands and the residual |
 
 Decision sentences: D42 "Income → Essential regular / Discretionary irregular / Fees & interest / Savings & investing / Debt principal; only current↔current moves and card payments hidden; spend totals exclude allocation bands"; D50 "I3b ('From savings/credit' source, 'Kept in accounts' sink, Refunds node); `effective_date` basis"; D46 "precedence: kind → provider fee signal → recurring importance → category default → uncategorised; user override terminal; refunds net against category, never income"; D27 "fixed commitments by default … groceries/transport default irregular; `flow_type` overridable per category and per recurring series".
