@@ -169,6 +169,7 @@ Rules: a context talks to another **only** through an integration event (`<conte
 | A CI step without `if: ${{ !cancelled() }}` is a conditional gate | GitHub skips every later step after the first failure; a skipped gate reads as "not red". | The fast static gates (lint, docs:check, boundaries, typecheck) each carry `if: ${{ !cancelled() }}`; only the expensive steps stay chained. |
 | A gate chained with `&&` is a conditional gate | The second leg runs only when the first passes; the aggregate exit is 1 either way, so CI looks identical whether the trailing leg passed, failed or never ran. | Compose gates with `bun tooling/gates.ts "label=cmd" …` — runs every leg, prints which ran, exits 1 if any failed; security-relevant gates also get their own CI step. |
 | `[skip ci]` head plus `gh pr update-branch` starts no `check` run | The update makes a merge commit and no Actions run; a watcher keyed on "the latest run on the branch" reads the old run, on the stale base, as green. | Merge `main` locally and push a normal commit (or push an empty one after the update); pick a run by its `headSha`; the exact-tree rule in `safe-merge.sh` refuses the stale run anyway. |
+| turbo writes into `AGENTS.md` | When turbo ≥ 2.11 detects an AI agent, a repository-scoped command (`turbo build`, `turbo dev`, …) appends a `turborepo-agent-rules` block to `AGENTS.md`; it lands in the next commit unnoticed and is re-added after a plain deletion. | Root `turbo.json` keeps `"agentGuidance": false` (B01/S1); if the block appears, delete it and check that key — the flag stops new writes but never removes an existing block. |
 | bun ≤ 1.3.14 hangs Playwright after collecting an exited child process | Once bun garbage-collects a child process that already exited, the next Playwright call can hang for good; reads as a flaky 120 s timeout. | Pin bun ≥ 1.4.2, or hold child processes in any bun-run code that launches Chromium; use the repo's pinned toolchain (`./node_modules/.bin/biome`), never the PATH one. |
 
 ## 10. Starting and resuming a session (full procedure: `docs/product/sessions.md` §0)
@@ -181,14 +182,3 @@ The prompt that starts a session names the block and session and nothing else, b
 - **Spine PR and board session:** prompts and branch forms are in `sessions.md` §0; a milestone runs the release checklist, `sessions.md` §9. A session never starts on a stub brief: the board expands it first (`sessions.md` §1).
 
 A question the brief cannot answer is a gap in the brief — fix the brief first. Never edit another lane's block row, brief or worktree. Never leave a stack unseeded.
-
-<!-- BEGIN:turborepo-agent-rules -->
-
-# This is NOT the Turborepo you know
-
-Turborepo configuration, task behavior, and CLI commands can vary between installed versions and may differ from your training data. Resolve the `turbo` package from this file's directory or relevant workspace; in monorepos, it may not be visible from the repository root. For example, run `node -p "require.resolve('turbo/package.json')"` from a workspace that depends on `turbo`.
-
-Read `docs/README.md` inside that installed package first, then read the relevant pages from its `docs/` directory before changing Turborepo configuration or commands. Heed deprecation notices. These bundled docs match the installed package version and are available without network access.
-
-This block is written and re-added by `turbo` before repository-scoped commands when an AI agent is detected. In the Turborepo source repository, its template is defined in `crates/turborepo-cli/src/cli/agent_guidance.rs`. Removing the managed block while updates are enabled means a later qualifying invocation will add it again. Set `"agentGuidance": false` in the root `turbo.json` or `turbo.jsonc` to opt out; this does not remove an existing block. Keep the block committed with your work to avoid an uncommitted change on the next agent invocation.
-<!-- END:turborepo-agent-rules -->
