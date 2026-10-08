@@ -1,0 +1,40 @@
+# Bootstrap gate (B01/S1). B03/S3 rewrites it into plan → static → test → check.
+# The job name `check` is what branch protection reads, and from B03/S5 safe-merge.sh.
+name: check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  TURBO_TELEMETRY_DISABLED: "1"
+  NEXT_TELEMETRY_DISABLED: "1"
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      # Each gate runs even when an earlier one failed: a skipped gate is not a green one (AGENTS.md §9).
+      - name: typecheck
+        if: ${{ !cancelled() }}
+        run: bun run typecheck
+      - name: lint
+        if: ${{ !cancelled() }}
+        run: bun run lint
+      - name: test
+        if: ${{ !cancelled() }}
+        run: bun run test
