@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import {
@@ -24,6 +24,7 @@ const RAILWAY = `rail${"way"}.json`;
 const QUEUE_DEP = `bull${"mq"}`;
 const PG_CHANGES = `postgres${"_changes"}`;
 const DECIMAL = `numeric(${10},${2})`;
+const STANDALONE = `out${"put"}: "standalone"`;
 
 const listText = readFileSync(join(REPO_ROOT, LIST_FILE), "utf8");
 const list = loadNeverBuild();
@@ -196,6 +197,35 @@ describe("allow", () => {
     expect(result.unusedAllows.map((a) => formatUnusedAllow(a))).toEqual([
       `${LIST_FILE}:${line}: allow apps/website/** ${PG_CHANGES} — silences nothing; remove it`,
     ]);
+  });
+});
+
+describe("symlinks", () => {
+  // A tracked symlink is scanned through to its target, under the link's own path.
+  test("a linked apps/*/next.config.ts reds as the app's config, under the link's path", () => {
+    const root = plantTree({
+      "packages/next-config/next.config.ts": `export default { ${STANDALONE} };\n`,
+    });
+    mkdirSync(join(root, "apps/dashboard"), { recursive: true });
+    symlinkSync(
+      "../../packages/next-config/next.config.ts",
+      join(root, "apps/dashboard/next.config.ts"),
+    );
+    const r = rule(list, "code", (x) => x.row === 11 && x.pattern.includes("standalone"));
+    expect(report(scanNeverBuild(root, list).hits)).toEqual([
+      `apps/dashboard/next.config.ts:1: code ${r.pattern} — row 11: ${r.reason}`,
+    ]);
+  });
+
+  test("a link out of the repository, or a dangling one, fails the scan naming it", () => {
+    const outside = plantTree({ "shared.ts": `channel.on("${PG_CHANGES}");\n` });
+    for (const target of [join(outside, "shared.ts"), "../missing.ts"]) {
+      const root = plantTree({ "apps/dashboard/src/index.ts": "export {};\n" });
+      symlinkSync(target, join(root, "apps/dashboard/src/realtime.ts"));
+      expect(() => scanNeverBuild(root, list)).toThrow(
+        `never-build: apps/dashboard/src/realtime.ts is a symlink to ${target}, not a regular file inside the repository, so it cannot be scanned`,
+      );
+    }
   });
 });
 
