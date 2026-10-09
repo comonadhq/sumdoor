@@ -35,24 +35,38 @@ jobs:
       - name: lint
         if: ${{ !cancelled() }}
         run: bun run lint
-      # `turbo test` exits 0 having run no task when no package declares a `test` script, so a
-      # package whose test files never run — or a run of nothing — fails here instead of reading green.
+      # `turbo test` exits 0 having run no task when no package declares a `test` script, and it never
+      # runs a test file outside a package that does, so a run of nothing, or a tracked test file no task
+      # runs, fails here instead of reading green. Each package's own `test` script is read, not turbo's
+      # placeholder for a missing one. `*.spec.*` is left to the e2e shards (B04/S4), `*.test.sql` to pgTAP.
       - name: test inventory
         if: ${{ !cancelled() }}
         run: |
           ./node_modules/.bin/turbo run test --dry=json > "$RUNNER_TEMP/test-tasks.json"
-          status=0
-          if ! jq -e 'any(.tasks[]; .command != "<NONEXISTENT>")' "$RUNNER_TEMP/test-tasks.json" > /dev/null; then
-            echo "::error::turbo test runs no task"
-            status=1
-          fi
-          for dir in $(jq -r '.tasks[] | select(.command == "<NONEXISTENT>") | .directory' "$RUNNER_TEMP/test-tasks.json"); do
-            files=$(git ls-files -- "$dir/*.test.ts" "$dir/*.test.tsx" | tr '\n' ' ')
-            if [ -n "$files" ]; then
-              echo "::error file=$dir/package.json::$dir tracks test files but declares no test script: $files"
-              status=1
+          : > "$RUNNER_TEMP/test-dirs"
+          for dir in $(jq -r '.tasks[].directory' "$RUNNER_TEMP/test-tasks.json"); do
+            if [ -n "$(jq -r '.scripts.test // empty' "$dir/package.json")" ]; then
+              echo "$dir" >> "$RUNNER_TEMP/test-dirs"
             fi
           done
+          status=0
+          if [ ! -s "$RUNNER_TEMP/test-dirs" ]; then
+            echo "::error::turbo test runs no task: no package declares a test script"
+            status=1
+          fi
+          git ls-files -- '*.test.ts' '*.test.tsx' '*.test.mts' '*.test.cts' '*.test.js' '*.test.jsx' '*.test.mjs' '*.test.cjs' \
+            '*_test.ts' '*_test.tsx' '*_test.mts' '*_test.cts' '*_test.js' '*_test.jsx' '*_test.mjs' '*_test.cjs' \
+            > "$RUNNER_TEMP/test-files"
+          while IFS= read -r file; do
+            covered=0
+            while IFS= read -r dir; do
+              case "$file" in "$dir"/*) covered=1 ;; esac
+            done < "$RUNNER_TEMP/test-dirs"
+            if [ "$covered" -eq 0 ]; then
+              echo "::error file=$file::$file is a test file no turbo test task runs: it is in no workspace package, or its package declares no test script"
+              status=1
+            fi
+          done < "$RUNNER_TEMP/test-files"
           exit "$status"
       - name: test
         if: ${{ !cancelled() }}
