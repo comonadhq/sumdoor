@@ -141,7 +141,7 @@ Rows are in scope but not specifiable today. Today's behaviour is what a Session
 | DF-09 | Net-worth adjustment debounce N; per-Provider pending semantics table | N = 3 consecutive syncs | First month of real sync shows drift | B23 |
 | DF-10 | Weekly digest content model (metrics, anomalies, slots; audio narration) | Slots fixed by DZ-76; non-AI, minimal detail by default | B29/S5 goldens show the slots miss what the owner acts on; audio narration stays fog | B29 |
 | DF-11 | Proactive proposal UX (what may be proposed, approval surface, rate limits) | Assistant acts only on request; B33's proposal policy fixed by DZ-74 (detectors only, deterministic evidence, ≤ 3 open, in-app); numbers are data | B33 starts | B33 |
-| DF-12 | PWA scope: offline read cache, push payloads | Push payload `{deliveryId, type, count, path}` fixed by DZ-76; offline read cache only | Native apps (DF-30, DF-31) or an offline-write request | B29 |
+| DF-12 | PWA scope: offline read cache, push payloads | Push payload `{deliveryId, type, count, path}` fixed by DZ-76, with the type's fixed `title` and `body` rendered by the API added by DZ-86 (ADR 0019 D10); offline read cache only | Native apps (DF-30, DF-31) or an offline-write request | B29 |
 | DF-13 | Shared Spaces — a second person in one Space (permissions, invites, privacy) | 1:1; membership row reserved, no UI | A second-person request after M6 | new ticket |
 | DF-14 | Pricing tiers and what is gated | **Closed 2026-10-08 → DZ-79** | — (its successors are DF-61–DF-67) | B34 |
 | DF-15 | Plaid user-based Link vs classic Link | Classic Link in sandbox | R17 contract terms land | B32 |

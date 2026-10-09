@@ -159,7 +159,7 @@ The write is right; the read-back is absent, projected wrong, or hidden by RLS. 
 - [ ] No signed URL or account identifier in mail.
 - [ ] RFC 8058 `List-Unsubscribe` headers on service-class mail, never on security or legal notices; the HMAC token names the Space and its types.
 - [ ] Render deterministic (the Resend `Idempotency-Key` is the delivery id); quiet hours, caps and freshness respected.
-- [ ] Push payload ids only.
+- [ ] Push payload: ids, `count` and the type's fixed `title` and `body`, rendered by the API in the recipient's copy locale — never an amount or a name (ADR 0019 D10).
 
 ## 5. Session hand-off acceptance
 
