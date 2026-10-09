@@ -16,6 +16,10 @@ afterAll(() => {
 const tsIgnore = `@ts-${"ignore"}`;
 const biomeIgnore = `biome-${"ignore"}`;
 const eslintDisable = `eslint-${"disable"}`;
+const tsExpectError = `@ts-${"expect-error"}`;
+const tsNocheck = `@ts-${"nocheck"}`;
+const typeCoverageIgnore = `type-coverage:${"ignore"}`;
+const oxlintDisable = `oxlint-${"disable"}`;
 
 function measure(text: string, file = "probe.ts") {
   const metrics = emptyMetrics();
@@ -75,6 +79,7 @@ describe("pr-metrics", () => {
           `const a = "${tsIgnore}";`,
           `const b = \`${biomeIgnore} \${a}\`;`,
           `const c = /${eslintDisable}/;`,
+          `const e = "${tsExpectError} ${tsNocheck} ${typeCoverageIgnore} ${oxlintDisable}";`,
         ].join("\n"),
       ).suppressionComments,
     ).toBe(0);
@@ -85,10 +90,14 @@ describe("pr-metrics", () => {
           `/* ${eslintDisable} */`,
           `/**\n * ${biomeIgnore} lint: reason\n */`,
           `const d = <div>{/* ${biomeIgnore} */}</div>;`,
+          `// ${tsExpectError}`,
+          `// ${tsNocheck}`,
+          `/* ${typeCoverageIgnore} */`,
+          `// ${oxlintDisable}`,
         ].join("\n"),
         "probe.tsx",
       ).suppressionComments,
-    ).toBe(4);
+    ).toBe(8);
   });
 
   test("as const and satisfies are not casts", () => {
