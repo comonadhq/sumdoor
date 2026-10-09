@@ -27,7 +27,9 @@ import {
   scanNeverBuild,
 } from "./never-build";
 
-// Spellings are assembled at runtime so this file never carries one (ADR 0002 D2).
+// Code and SQL spellings are assembled at runtime, so no content scan of the real tree meets one
+// (ADR 0002 D2, DS-64); path and dep patterns match paths and manifests, never file text, so this
+// file may also carry them verbatim.
 const RAILWAY = `rail${"way"}.json`;
 const QUEUE_DEP = `bull${"mq"}`;
 const PG_CHANGES = `postgres${"_changes"}`;
