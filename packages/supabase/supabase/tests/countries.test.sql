@@ -1,0 +1,110 @@
+-- Context: Access · Block: B02/S2
+-- countries: the 249 ISO 3166-1 officially assigned alpha-2 codes plus XK, global, written only by
+-- migration; every scalar country column references it (DZ-77, ADR 0009 D6).
+begin;
+create extension if not exists pgtap with schema extensions;
+set search_path = extensions, public;
+-- pgTAP's functions, when this transaction creates them, start callable by no one (DS-73); the acting
+-- roles below need them, for this transaction only.
+grant execute on all functions in schema extensions to public;
+-- The owner may administer the runtime roles but not act as them (PostgreSQL 16+; AGENTS.md §9).
+grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
+
+select plan(20);
+
+select has_table('public', 'countries', 'public.countries exists');
+select columns_are('public', 'countries', array['code'], 'countries has one column, code: no names');
+select ok(
+  (select relrowsecurity and relforcerowsecurity from pg_class where oid = 'public.countries'::regclass),
+  'countries enables and forces row level security'
+);
+
+-- The rows.
+select is((select count(*)::int from public.countries), 250, '250 rows: 249 assigned codes plus XK');
+select ok(
+  (select count(*) = 3 from public.countries where code in ('GB', 'XK', 'US')),
+  'GB, US and XK are present'
+);
+select is_empty(
+  $$ select code from public.countries
+     where code in ('XX', 'AC', 'CP', 'CQ', 'DG', 'EA', 'IC', 'TA', 'EU', 'UK', 'UN', 'ZZ', 'AN') $$,
+  'no unassigned, exceptionally reserved, macro-region, private-use or withdrawn code'
+);
+
+-- Constraints.
+insert into auth.users (id, email) values
+  ('11111111-1111-4111-8111-111111111111', 'countries-owner@test.nech.localhost');
+select throws_ok(
+  $$ update public.spaces set home_country = 'XX'
+     where owner_id = '11111111-1111-4111-8111-111111111111' $$,
+  '23503', null, 'the spaces.home_country FK refuses XX'
+);
+select lives_ok(
+  $$ update public.spaces set home_country = 'XK'
+     where owner_id = '11111111-1111-4111-8111-111111111111' $$,
+  'the FK accepts XK'
+);
+select throws_ok(
+  $$ insert into public.countries (code) values ('gb') $$,
+  '23514', null, 'a lower-case code is refused'
+);
+
+-- Grants: SELECT to authenticated, nech_service and nech_jobs; nothing else to anyone.
+select is(
+  (select array_agg(r || ':' || p order by r, p)
+   from unnest(array['anon','authenticated','nech_api','nech_service','nech_jobs']) r,
+        unnest(array['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER']) p
+   where has_table_privilege(r, 'public.countries', p)),
+  array['authenticated:SELECT', 'nech_jobs:SELECT', 'nech_service:SELECT'],
+  'countries is SELECT-only, to authenticated, nech_jobs and nech_service'
+);
+
+select set_config('request.jwt.claims',
+  '{"sub":"11111111-1111-4111-8111-111111111111","role":"authenticated"}', true);
+set local role authenticated;
+select is((select count(*)::int from public.countries), 250, 'authenticated reads all 250 codes');
+select throws_ok(
+  $$ insert into public.countries (code) values ('QZ') $$, '42501', null,
+  'authenticated cannot write a global'
+);
+reset role;
+
+set local role nech_jobs;
+select is((select count(*)::int from public.countries), 250, 'nech_jobs reads all 250 codes');
+select throws_ok(
+  $$ delete from public.countries where code = 'GB' $$, '42501', null, 'nech_jobs cannot write countries'
+);
+reset role;
+
+set local role nech_service;
+select is((select count(*)::int from public.countries), 250, 'nech_service reads all 250 codes');
+select throws_ok(
+  $$ insert into public.countries (code) values ('QZ') $$, '42501', null,
+  'nech_service cannot write countries: written only by migration'
+);
+reset role;
+
+set local role anon;
+select throws_ok(
+  $$ select count(*) from public.countries $$, '42501', null, 'anon is refused'
+);
+reset role;
+
+grant usage on schema extensions to nech_api;
+set local role nech_api;
+select throws_ok(
+  $$ select count(*) from public.countries $$, '42501', null, 'nech_api on its own is refused'
+);
+reset role;
+
+select is(
+  col_description('public.countries'::regclass, 1), 'the country codes Nech accepts',
+  'countries.code states its purpose'
+);
+select matches(
+  obj_description('public.countries'::regclass, 'pg_class'), 'retention: \{"rules":\[\{"keep":"global"',
+  'countries declares a global retention clause'
+);
+
+select * from finish();
+rollback;
