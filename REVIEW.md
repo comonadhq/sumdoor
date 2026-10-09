@@ -149,7 +149,7 @@ The write is right; the read-back is absent, projected wrong, or hidden by RLS. 
 
 ### 4.6 Nech only (D71, D72)
 - [ ] Code, comments, docs, file names and commit messages describe Nech only: no other codebase named, no path into one, no origin or attribution header on a file, no licence text for copied code. A constant or an algorithm is justified by the brief, an ADR or a golden.
-- [ ] A new dependency's licence is on the allowlist (`licenses` leg, D71), or its `EXCEPTIONS` row is approved by this review and recorded in the PR's `## Hardening <n>` comment with each package named and its reason (ADR 0001 D4, DZ-87); nothing listed in `tooling/never-build.txt` returns (`never-build` leg, ADR 0002); no tracked file holds a token whose SHA-256 `tooling/never-name.sha256` lists (`never-name` leg, ADR 0001 D2) — that list holds tokens of codebases the docs must not name (DZ-72), and the owner adds a hash, never a word.
+- [ ] A new dependency's licence is on the allowlist (`licenses` leg, D71), or its `EXCEPTIONS` row is approved by this review and recorded in the PR's `## Hardening <n>` comment with each package named and its reason (ADR 0024, DZ-87); nothing listed in `tooling/never-build.txt` returns (`never-build` leg, ADR 0002); no tracked file holds a token whose SHA-256 `tooling/never-name.sha256` lists (`never-name` leg, ADR 0001 D2) — that list holds tokens of codebases the docs must not name (DZ-72), and the owner adds a hash, never a word.
 
 ### 4.7 Notifications and mail (D76)
 - [ ] A row in `NOTIFICATION_DEFINITIONS` (`packages/notifications/src/registry.ts`, ADR 0019) for every new notify-band type, with `class` `service|security|legal`, `copyKey` and `entityScope`.
