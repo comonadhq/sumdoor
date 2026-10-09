@@ -4,7 +4,8 @@
 // `teamName`, `team_members`, `TeamSettings` and `spaceTeam` are caught and `steam` or `teammate`
 // are not. A third-party name that holds the word is allow-listed by exact string with its reason.
 // Files come from `git ls-files -co --exclude-standard`; a symlink is read through to its target, and
-// one that cannot be read fails. This file and its fixtures are skipped.
+// one that cannot be read fails. A file with a binary extension is skipped; a NUL byte never makes a
+// file binary, so a source file holding one is still read. This file and its fixtures are skipped.
 // B03/S1 absorbs this into docs:check's forbidden-words leg.
 import { describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
@@ -67,6 +68,7 @@ const BINARY_EXTENSIONS = new Set([
   ".webm",
   ".mov",
   ".wasm",
+  ".bin",
 ]);
 const ALIASES = new Set(["team", "teams", "teamid", "teamids"]);
 // A word is a run of identifier characters plus `-`, so CSS classes and slugs are words too.
@@ -147,11 +149,10 @@ export function listScannedFiles(root: string = REPO_ROOT): string[] {
   return [...new Set(out.split("\0"))].filter((file) => file !== "" && !skipped(file)).sort();
 }
 
-// "": nothing to scan (binary, not a regular file).
+// "": nothing to scan (a binary extension, or not a regular file). A NUL byte does not skip a file.
 function regularText(path: string, stat: Stats): string {
   if (!stat.isFile() || BINARY_EXTENSIONS.has(extname(path).toLowerCase())) return "";
-  const bytes = readFileSync(path);
-  return bytes.includes(0) ? "" : bytes.toString("utf8");
+  return readFileSync(path, "utf8");
 }
 
 // What a listed file gives the scan: its text, and for a symlink the target path git stores too.
@@ -432,6 +433,12 @@ describe("tenant alias, planted controls", () => {
         "apps/dashboard/public/blob.bin": new Uint8Array([0x00, ...team]),
       }),
     ).toEqual([]);
+  });
+
+  test("a NUL byte does not make a source file binary: `teamId` after one fails", () => {
+    expect(
+      scanPlanted({ "apps/api/src/nul.ts": "// a stray\u0000 byte\nexport const teamId = 1;\n" }),
+    ).toEqual(["apps/api/src/nul.ts:2: teamId"]);
   });
 
   test("this file and its fixtures are skipped", () => {

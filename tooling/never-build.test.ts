@@ -109,6 +109,7 @@ describe("planted controls", () => {
     }),
     "package.json": manifest("nech", { overrides: { [QUEUE_DEP]: "5.0.0" } }),
     "apps/dashboard/src/realtime.ts": `const topic = "space:1";\nchannel.on("${PG_CHANGES}", topic);\n`,
+    "apps/api/src/nul.ts": `// a stray\u0000 byte\nchannel.on("${PG_CHANGES}");\n`,
     "packages/db/migrations/0001_money.sql": `create table t (\n  amount ${DECIMAL} not null\n);\n`,
     "packages/db/src/money.ts": `export const legacy = "${DECIMAL}";\n`,
     "apps/worker/src/index.ts": "export {};\n",
@@ -153,6 +154,11 @@ describe("planted controls", () => {
     );
   });
 
+  test("code: a source file holding a NUL byte is still scanned, and reds on its line", () => {
+    const r = rule(list, "code", (x) => x.pattern === PG_CHANGES);
+    expect(hits).toContain(`apps/api/src/nul.ts:2: code ${PG_CHANGES} — row 9: ${r.reason}`);
+  });
+
   test("sql: a decimal money column reds in a .sql file and only there", () => {
     const r = rule(list, "sql", (x) => x.row === 8 && x.pattern.startsWith("/numeric"));
     expect(hits).toContain(
@@ -170,6 +176,7 @@ describe("planted controls", () => {
   test("exactly the planted hits, nothing else", () => {
     expect(result.hits.map((h) => `${h.file}:${h.line}`)).toEqual([
       "apps/api/package.json:5",
+      "apps/api/src/nul.ts:2",
       "apps/dashboard/src/realtime.ts:2",
       "apps/jobs/package.json:5",
       "apps/worker:0",

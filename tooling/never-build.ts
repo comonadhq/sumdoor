@@ -324,7 +324,8 @@ export function isScanned(file: string): boolean {
 // A tracked symlink is read through to its target, so a hit is reported under the link's own
 // path and an `in` glob applies to it (a linked apps/*/next.config.ts is the app's config). A link
 // that dangles, or whose target is not a regular file inside the repository, cannot be scanned,
-// so the run fails naming it rather than passing it unread.
+// so the run fails naming it rather than passing it unread. Every scanned file is read, a NUL byte
+// included (ADR 0002 D2 skips no binary file): a source file holding one is still code.
 function readText(root: string, file: string): string | null {
   const abs = join(root, file);
   let stat: ReturnType<typeof lstatSync>;
@@ -334,8 +335,7 @@ function readText(root: string, file: string): string | null {
     return null; // tracked but deleted in the working tree
   }
   if (!stat.isSymbolicLink() && !stat.isFile()) return null;
-  const text = readFileSync(stat.isSymbolicLink() ? linkTarget(root, file) : abs, "utf8");
-  return text.includes("\0") ? null : text;
+  return readFileSync(stat.isSymbolicLink() ? linkTarget(root, file) : abs, "utf8");
 }
 
 function linkTarget(root: string, file: string): string {
