@@ -1,0 +1,388 @@
+// Package names (ADR 0004 D2): the root manifest is `nech` and private; every other package.json
+// Nech owns is `@nech/<kebab-case>` and private unless it is in PUBLISHED; every dependency on an
+// @nech/* package is spelled `workspace:*`. Workspace manifests come from the root's `workspaces`
+// globs; nested manifests (tooling/stubs/**) come from `git ls-files -co --exclude-standard`, so a
+// manifest outside the globs is held to the same rules. Stays in `bun run test` after B03/S1.
+import { describe, expect, test } from "bun:test";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+
+const REPO_ROOT = resolve(import.meta.dir, "..");
+
+// The only packages that may drop `"private": true`; B05/S5 adds `@nech/cli`.
+export const PUBLISHED: ReadonlySet<string> = new Set<string>();
+
+const ROOT_NAME = "nech";
+const PACKAGE_NAME = /^@nech\/[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
+const SCOPE = "@nech/";
+const WORKSPACE_SPEC = "workspace:*";
+const DEPENDENCY_FIELDS = [
+  "dependencies",
+  "devDependencies",
+  "peerDependencies",
+  "optionalDependencies",
+] as const;
+const SKIPPED_SEGMENTS = new Set(["node_modules", ".next", ".turbo", "dist"]);
+// Other gates' planted controls carry deliberately wrong manifests.
+const SKIPPED_PREFIXES = ["tooling/__fixtures__/"];
+// A hook or wrapper may export these; they would point `git -C <root>` at another repository.
+const GIT_LOCATION_VARS = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"];
+
+type Manifest = Record<string, unknown>;
+export type Manifests = { workspaces: string[]; nested: string[] };
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function git(root: string, args: string[]): string {
+  const env = { ...process.env };
+  for (const name of GIT_LOCATION_VARS) delete env[name];
+  return execFileSync("git", ["-C", root, ...args], {
+    encoding: "utf8",
+    env,
+    maxBuffer: 64 * 1024 * 1024,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+}
+
+function skipped(path: string): boolean {
+  return (
+    path.split("/").some((segment) => SKIPPED_SEGMENTS.has(segment)) ||
+    SKIPPED_PREFIXES.some((prefix) => path.startsWith(prefix))
+  );
+}
+
+function readManifest(root: string, path: string): Manifest | string {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(readFileSync(join(root, path), "utf8"));
+  } catch {
+    return `${path}: not readable as JSON`;
+  }
+  return isRecord(parsed) ? parsed : `${path}: not a JSON object`;
+}
+
+// `workspaces` is either an array of globs or `{ packages: [...], catalog: {...} }`.
+function workspacePatterns(manifest: Manifest): string[] {
+  const field = manifest.workspaces;
+  const patterns = Array.isArray(field) ? field : isRecord(field) ? field.packages : undefined;
+  if (!Array.isArray(patterns)) return [];
+  return patterns
+    .filter((pattern): pattern is string => typeof pattern === "string")
+    .map((pattern) => pattern.replace(/^\.\//, "").replace(/\/+$/, ""));
+}
+
+export function listManifests(root: string): Manifests {
+  const rootManifest = readManifest(root, "package.json");
+  const patterns = typeof rootManifest === "string" ? [] : workspacePatterns(rootManifest);
+  const excluded = patterns
+    .filter((pattern) => pattern.startsWith("!"))
+    .map((pattern) => new Bun.Glob(pattern.slice(1)));
+  const workspaces = new Set<string>();
+  for (const pattern of patterns.filter((p) => !p.startsWith("!"))) {
+    for (const path of new Bun.Glob(`${pattern}/package.json`).scanSync({
+      cwd: root,
+      onlyFiles: true,
+    })) {
+      if (!skipped(path) && !excluded.some((glob) => glob.match(dirname(path)))) {
+        workspaces.add(path);
+      }
+    }
+  }
+  const nested = git(root, ["ls-files", "-z", "-co", "--exclude-standard"])
+    .split("\0")
+    .filter((path) => path.endsWith("/package.json"))
+    .filter((path) => !skipped(path) && !workspaces.has(path) && existsSync(join(root, path)));
+  return { workspaces: [...workspaces].sort(), nested: [...new Set(nested)].sort() };
+}
+
+function checkDependencies(path: string, manifest: Manifest): string[] {
+  const problems: string[] = [];
+  for (const field of DEPENDENCY_FIELDS) {
+    const deps = manifest[field];
+    if (deps === undefined) continue;
+    if (!isRecord(deps)) {
+      problems.push(`${path}: "${field}" is not an object`);
+      continue;
+    }
+    for (const [dep, spec] of Object.entries(deps)) {
+      if (dep.startsWith(SCOPE)) {
+        if (spec !== WORKSPACE_SPEC) {
+          problems.push(
+            `${path}: ${field}["${dep}"] is ${JSON.stringify(spec)}, expected "${WORKSPACE_SPEC}"`,
+          );
+        }
+      } else if (typeof spec === "string" && spec.startsWith("workspace:")) {
+        problems.push(`${path}: ${field}["${dep}"] takes the workspace protocol outside ${SCOPE}*`);
+      }
+    }
+  }
+  return problems;
+}
+
+function checkRoot(manifest: Manifest): string[] {
+  const problems: string[] = [];
+  if (manifest.name !== ROOT_NAME) {
+    problems.push(`package.json: root name is ${JSON.stringify(manifest.name)}, expected "nech"`);
+  }
+  if (manifest.private !== true) problems.push(`package.json: root must be "private": true`);
+  return [...problems, ...checkDependencies("package.json", manifest)];
+}
+
+function checkPackage(path: string, manifest: Manifest, published: ReadonlySet<string>): string[] {
+  const problems: string[] = [];
+  const name = manifest.name;
+  if (typeof name !== "string") {
+    problems.push(`${path}: "name" is missing`);
+  } else if (!PACKAGE_NAME.test(name)) {
+    problems.push(`${path}: name "${name}" is not @nech/<kebab-case>`);
+  }
+  if (manifest.private !== true && !(typeof name === "string" && published.has(name))) {
+    problems.push(`${path}: "private": true is required for a package outside PUBLISHED`);
+  }
+  return [...problems, ...checkDependencies(path, manifest)];
+}
+
+export function checkPackageNames(
+  root: string = REPO_ROOT,
+  published: ReadonlySet<string> = PUBLISHED,
+): string[] {
+  const rootManifest = readManifest(root, "package.json");
+  const problems = typeof rootManifest === "string" ? [rootManifest] : checkRoot(rootManifest);
+  const { workspaces, nested } = listManifests(root);
+  for (const path of [...workspaces, ...nested].sort()) {
+    const manifest = readManifest(root, path);
+    problems.push(
+      ...(typeof manifest === "string" ? [manifest] : checkPackage(path, manifest, published)),
+    );
+  }
+  return problems;
+}
+
+// Planted controls: a minimal clean tree in a temporary git repository, with one manifest
+// overridden (or removed, with null) per control.
+type Tree = Record<string, Manifest | string | null>;
+
+const CLEAN_TREE: Record<string, Manifest> = {
+  "package.json": {
+    name: "nech",
+    private: true,
+    workspaces: { packages: ["apps/*", "packages/*", "tooling"], catalog: { hono: "4.13.13" } },
+  },
+  "apps/api/package.json": {
+    name: "@nech/api",
+    private: true,
+    dependencies: { "@nech/db": "workspace:*", hono: "catalog:" },
+    devDependencies: { "@nech/tsconfig": "workspace:*" },
+  },
+  "packages/db/package.json": { name: "@nech/db", private: true },
+  "packages/tsconfig/package.json": { name: "@nech/tsconfig", private: true },
+  "tooling/package.json": {
+    name: "@nech/tooling",
+    private: true,
+    devDependencies: { "@nech/tsconfig": "workspace:*" },
+  },
+  "tooling/stubs/sharp/package.json": { name: "@nech/sharp-stub", private: true },
+};
+
+function plant(overrides: Tree): string {
+  const dir = mkdtempSync(join(tmpdir(), "nech-package-names-"));
+  for (const [path, content] of Object.entries({ ...CLEAN_TREE, ...overrides })) {
+    if (content === null) continue;
+    const file = join(dir, path);
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(
+      file,
+      typeof content === "string" ? content : `${JSON.stringify(content, null, 2)}\n`,
+    );
+  }
+  git(dir, ["init", "-q"]);
+  return dir;
+}
+
+function checkPlanted(overrides: Tree = {}, published?: ReadonlySet<string>): string[] {
+  const dir = plant(overrides);
+  try {
+    return checkPackageNames(dir, published);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+function withPlanted<T>(overrides: Tree, read: (dir: string) => T): T {
+  const dir = plant(overrides);
+  try {
+    return read(dir);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+describe("package names on the real tree", () => {
+  test("the root is nech, every other manifest is a private @nech/* package", () => {
+    expect(checkPackageNames(REPO_ROOT)).toEqual([]);
+  });
+
+  test("the workspace globs resolve to the packages, and nested manifests are read", () => {
+    const { workspaces, nested } = listManifests(REPO_ROOT);
+
+    expect(workspaces).toContain("apps/api/package.json");
+    expect(workspaces).toContain("tooling/package.json");
+    expect(workspaces.some((path) => path.startsWith("packages/"))).toBe(true);
+    expect(nested).toContain("tooling/stubs/sharp/package.json");
+    expect([...workspaces, ...nested].filter(skipped)).toEqual([]);
+  });
+
+  test("PUBLISHED holds only @nech/<kebab-case> names", () => {
+    expect([...PUBLISHED].filter((name) => !PACKAGE_NAME.test(name))).toEqual([]);
+  });
+});
+
+describe("package names, planted controls", () => {
+  test("the clean planted tree passes, so each control reds for its own reason", () => {
+    expect(checkPlanted()).toEqual([]);
+  });
+
+  test('"name": "nech-api" fails', () => {
+    expect(checkPlanted({ "apps/api/package.json": { name: "nech-api", private: true } })).toEqual([
+      'apps/api/package.json: name "nech-api" is not @nech/<kebab-case>',
+    ]);
+  });
+
+  test.each([["@nech/Api"], ["@nech/api_v2"], ["@nech/-api"], ["@other/api"], ["api"]])(
+    "name %p fails",
+    (name) => {
+      expect(checkPlanted({ "packages/db/package.json": { name, private: true } })).toEqual([
+        `packages/db/package.json: name "${name}" is not @nech/<kebab-case>`,
+      ]);
+    },
+  );
+
+  test('an @nech dependency spelled "^0.0.0" fails', () => {
+    expect(
+      checkPlanted({
+        "apps/api/package.json": {
+          name: "@nech/api",
+          private: true,
+          dependencies: { "@nech/db": "^0.0.0" },
+        },
+      }),
+    ).toEqual([
+      'apps/api/package.json: dependencies["@nech/db"] is "^0.0.0", expected "workspace:*"',
+    ]);
+  });
+
+  test.each(DEPENDENCY_FIELDS.map((field) => [field]))(
+    "every dependency field is read: %s",
+    (field) => {
+      expect(
+        checkPlanted({
+          "tooling/package.json": {
+            name: "@nech/tooling",
+            private: true,
+            [field]: { "@nech/tsconfig": "workspace:^" },
+          },
+        }),
+      ).toEqual([
+        `tooling/package.json: ${field}["@nech/tsconfig"] is "workspace:^", expected "workspace:*"`,
+      ]);
+    },
+  );
+
+  test("the workspace protocol under a name outside @nech/* fails", () => {
+    expect(
+      checkPlanted({
+        "apps/api/package.json": {
+          name: "@nech/api",
+          private: true,
+          dependencies: { db: "workspace:*" },
+        },
+      }),
+    ).toEqual([
+      'apps/api/package.json: dependencies["db"] takes the workspace protocol outside @nech/*',
+    ]);
+  });
+
+  test("a non-private package fails, whether private is false or missing", () => {
+    expect(
+      checkPlanted({
+        "apps/api/package.json": { name: "@nech/api", private: false },
+        "packages/db/package.json": { name: "@nech/db" },
+      }),
+    ).toEqual([
+      'apps/api/package.json: "private": true is required for a package outside PUBLISHED',
+      'packages/db/package.json: "private": true is required for a package outside PUBLISHED',
+    ]);
+  });
+
+  test("a package in PUBLISHED may be public", () => {
+    const tree = { "packages/cli/package.json": { name: "@nech/cli", version: "0.1.0" } };
+
+    expect(checkPlanted(tree)).toEqual([
+      'packages/cli/package.json: "private": true is required for a package outside PUBLISHED',
+    ]);
+    expect(checkPlanted(tree, new Set(["@nech/cli"]))).toEqual([]);
+  });
+
+  test("the root must be named nech and be private", () => {
+    expect(
+      checkPlanted({ "package.json": { ...CLEAN_TREE["package.json"], name: "nech-monorepo" } }),
+    ).toEqual(['package.json: root name is "nech-monorepo", expected "nech"']);
+    expect(
+      checkPlanted({ "package.json": { ...CLEAN_TREE["package.json"], private: false } }),
+    ).toEqual(['package.json: root must be "private": true']);
+  });
+
+  test("a nested manifest outside the workspace globs is held to the same rules", () => {
+    expect(
+      checkPlanted({
+        "tooling/stubs/sharp/package.json": { name: "sharp", version: "0.0.0" },
+        "scripts/probe/package.json": { name: "@nech/probe", private: true },
+      }),
+    ).toEqual([
+      'tooling/stubs/sharp/package.json: name "sharp" is not @nech/<kebab-case>',
+      'tooling/stubs/sharp/package.json: "private": true is required for a package outside PUBLISHED',
+    ]);
+  });
+
+  test("a manifest that is not JSON fails", () => {
+    expect(checkPlanted({ "packages/db/package.json": "{ name: @nech/db" })).toEqual([
+      "packages/db/package.json: not readable as JSON",
+    ]);
+  });
+
+  test("installed, built, ignored and fixture manifests are not Nech's", () => {
+    const tree: Tree = {
+      ".gitignore": "*.local/\n",
+      "apps/api/node_modules/left-pad/package.json": { name: "left-pad" },
+      "apps/dashboard/.next/package.json": { type: "commonjs" },
+      "packages/db/dist/package.json": { name: "db-dist" },
+      "apps/api/scratch.local/package.json": { name: "scratch" },
+      "tooling/__fixtures__/licenses/gpl/package.json": { name: "gpl-fixture" },
+    };
+
+    expect(checkPlanted(tree)).toEqual([]);
+  });
+
+  test("workspace packages come from the root's globs, not a recursive search", () => {
+    const resolved = withPlanted(
+      {
+        "package.json": { name: "nech", private: true, workspaces: ["apps/*", "!apps/legacy"] },
+        "apps/legacy/package.json": { name: "@nech/legacy", private: true },
+      },
+      (dir) => listManifests(dir),
+    );
+
+    expect(resolved.workspaces).toEqual(["apps/api/package.json"]);
+    expect(resolved.nested).toEqual([
+      "apps/legacy/package.json",
+      "packages/db/package.json",
+      "packages/tsconfig/package.json",
+      "tooling/package.json",
+      "tooling/stubs/sharp/package.json",
+    ]);
+  });
+});

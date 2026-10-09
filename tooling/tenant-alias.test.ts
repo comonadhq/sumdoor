@@ -1,0 +1,366 @@
+// Tenant alias (ADR 0004 D2): the tenant is the Space, so no identifier, string, comment, file or
+// directory name under apps/, packages/ or tooling/ holds `team`, `teams`, `team_id`, `teamId` or
+// `Team` as a whole word, in any case. Words are split on separators and on case boundaries, so
+// `teamName`, `team_members`, `TeamSettings` and `spaceTeam` are caught and `steam` or `teammate`
+// are not. A third-party name that holds the word is allow-listed by exact string with its reason.
+// Files come from `git ls-files -co --exclude-standard`. This file and its fixtures are skipped.
+// B03/S1 absorbs this into docs:check's forbidden-words leg.
+import { describe, expect, test } from "bun:test";
+import { execFileSync } from "node:child_process";
+import {
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readlinkSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, dirname, extname, join, resolve } from "node:path";
+
+const REPO_ROOT = resolve(import.meta.dir, "..");
+
+export type Allowed = { text: string; reason: string };
+
+export const ALLOW: readonly Allowed[] = [
+  {
+    text: "TURBO_TEAM",
+    reason: "Turborepo's remote-cache environment variable; the vendor names it",
+  },
+  {
+    text: "Team ID",
+    reason: "Apple's name for a developer account identifier (Sign in with Apple, signing keys)",
+  },
+];
+
+const SCOPES = ["apps", "packages", "tooling"];
+const SELF = "tooling/tenant-alias.test.ts";
+const FIXTURES = "tooling/__fixtures__/names/";
+const SKIPPED_SEGMENTS = new Set(["node_modules", ".next", ".turbo", "dist"]);
+const SKIPPED_NAMES = new Set(["bun.lock", "bun.lockb"]);
+const BINARY_EXTENSIONS = new Set([
+  ".png",
+  ".jpg",
+  ".jpeg",
+  ".gif",
+  ".webp",
+  ".avif",
+  ".ico",
+  ".icns",
+  ".woff",
+  ".woff2",
+  ".ttf",
+  ".otf",
+  ".eot",
+  ".pdf",
+  ".zip",
+  ".gz",
+  ".br",
+  ".mp3",
+  ".mp4",
+  ".webm",
+  ".mov",
+  ".wasm",
+]);
+const ALIASES = new Set(["team", "teams", "teamid", "teamids"]);
+// A word is a run of identifier characters plus `-`, so CSS classes and slugs are words too.
+const WORD = /[A-Za-z0-9_$-]+/g;
+const SEPARATORS = /[_$-]+/;
+// Case boundaries: `HTTPTeamID` → HTTP, Team, ID; `teamName2` → team, Name, 2.
+const CASE_PIECE = /[A-Z]+(?![a-z])|[A-Z]?[a-z]+|[0-9]+/g;
+const IDENTIFIER_CHAR = "[A-Za-z0-9_$]";
+// A hook or wrapper may export these; they would point `git -C <root>` at another repository.
+const GIT_LOCATION_VARS = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"];
+
+const ALLOW_PATTERNS = ALLOW.map(
+  ({ text }) =>
+    new RegExp(
+      `(?<!${IDENTIFIER_CHAR})${text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?!${IDENTIFIER_CHAR})`,
+      "g",
+    ),
+);
+
+export type Alias = { line: number; match: string };
+
+function git(root: string, args: string[]): string {
+  const env = { ...process.env };
+  for (const name of GIT_LOCATION_VARS) delete env[name];
+  return execFileSync("git", ["-C", root, ...args], {
+    encoding: "utf8",
+    env,
+    maxBuffer: 64 * 1024 * 1024,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+}
+
+function isAlias(word: string): boolean {
+  return word
+    .split(SEPARATORS)
+    .some(
+      (part) =>
+        ALIASES.has(part.toLowerCase()) ||
+        (part.match(CASE_PIECE) ?? []).some((piece) => ALIASES.has(piece.toLowerCase())),
+    );
+}
+
+// Blank out allow-listed names, keeping columns, so the rest of the line is still scanned.
+function maskAllowed(line: string): string {
+  return ALLOW_PATTERNS.reduce(
+    (masked, pattern) => masked.replace(pattern, (hit) => " ".repeat(hit.length)),
+    line,
+  );
+}
+
+export function findAliases(text: string): Alias[] {
+  const found: Alias[] = [];
+  text.split("\n").forEach((raw, i) => {
+    const line = maskAllowed(raw);
+    for (const hit of line.matchAll(WORD)) {
+      const word = hit[0];
+      // `"…\nteam"` in a string literal: the escape letter is not part of the word.
+      const escaped = line[(hit.index ?? 0) - 1] === "\\" && /^[nrt]/.test(word);
+      if (isAlias(word) || (escaped && isAlias(word.slice(1)))) {
+        found.push({ line: i + 1, match: word });
+      }
+    }
+  });
+  return found;
+}
+
+function skipped(file: string): boolean {
+  return (
+    file === SELF ||
+    file.startsWith(FIXTURES) ||
+    SKIPPED_NAMES.has(basename(file)) ||
+    file.split("/").some((segment) => SKIPPED_SEGMENTS.has(segment))
+  );
+}
+
+export function listScannedFiles(root: string = REPO_ROOT): string[] {
+  const out = git(root, ["ls-files", "-z", "-co", "--exclude-standard", "--", ...SCOPES]);
+  return [...new Set(out.split("\0"))].filter((file) => file !== "" && !skipped(file)).sort();
+}
+
+// null: listed but not on disk (deleted, not yet staged); "": nothing to scan (binary, not a
+// regular file). Git stores a symlink as its target path, so that string is what gets scanned.
+function readText(path: string): string | null {
+  let stat: ReturnType<typeof lstatSync>;
+  try {
+    stat = lstatSync(path);
+  } catch {
+    return null;
+  }
+  if (stat.isSymbolicLink()) return readlinkSync(path);
+  if (!stat.isFile() || BINARY_EXTENSIONS.has(extname(path).toLowerCase())) return "";
+  const bytes = readFileSync(path);
+  return bytes.includes(0) ? "" : bytes.toString("utf8");
+}
+
+function nameAliases(file: string, reportedDirs: Set<string>): string[] {
+  const reports: string[] = [];
+  const segments = file.split("/");
+  segments.forEach((segment, i) => {
+    const hit = findAliases(segment)[0];
+    if (hit === undefined) return;
+    if (i === segments.length - 1) {
+      reports.push(`${file}: ${hit.match} (file name)`);
+      return;
+    }
+    const dir = `${segments.slice(0, i + 1).join("/")}/`;
+    if (!reportedDirs.has(dir)) {
+      reportedDirs.add(dir);
+      reports.push(`${dir}: ${hit.match} (directory name)`);
+    }
+  });
+  return reports;
+}
+
+// Reports `<file>:<line>: <match>` for content, `<file>: <match> (file name)` and
+// `<dir>/: <match> (directory name)` for paths.
+export function scanTenantAlias(root: string = REPO_ROOT): string[] {
+  const reports: string[] = [];
+  const reportedDirs = new Set<string>();
+  for (const file of listScannedFiles(root)) {
+    const text = readText(join(root, file));
+    if (text === null) continue;
+    reports.push(...nameAliases(file, reportedDirs));
+    for (const { line, match } of findAliases(text)) reports.push(`${file}:${line}: ${match}`);
+  }
+  return reports;
+}
+
+// Planted controls: a temporary git repository holding a clean tree plus the planted files.
+const CLEAN_TREE: Record<string, string> = {
+  "apps/api/src/spaces.ts":
+    "export function spaceIds(spaceId: string): string[] {\n  return [spaceId];\n}\n",
+  "packages/db/src/index.ts": 'export const tenantColumn = "space_id";\n',
+  "tooling/check.ts": 'export const scopes = ["apps", "packages", "tooling"];\n',
+};
+
+function scanPlanted(files: Record<string, string | Uint8Array> = {}): string[] {
+  const dir = mkdtempSync(join(tmpdir(), "nech-tenant-alias-"));
+  try {
+    for (const [path, content] of Object.entries({ ...CLEAN_TREE, ...files })) {
+      const file = join(dir, path);
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, content);
+    }
+    git(dir, ["init", "-q"]);
+    return scanTenantAlias(dir);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+describe("tenant alias on the real tree", () => {
+  test("apps/, packages/ and tooling/ hold no tenant alias", () => {
+    expect(scanTenantAlias(REPO_ROOT)).toEqual([]);
+  });
+
+  test("the scan reads the tree, not an empty listing", () => {
+    const files = listScannedFiles(REPO_ROOT);
+
+    expect(files).toContain("apps/api/package.json");
+    expect(files).toContain("tooling/package.json");
+    expect(files.some((file) => file.startsWith("packages/"))).toBe(true);
+    expect(files).not.toContain(SELF);
+    expect(files.filter(skipped)).toEqual([]);
+  });
+
+  test("every allow-list entry is distinct, holds the word and carries a reason", () => {
+    expect(new Set(ALLOW.map(({ text }) => text)).size).toBe(ALLOW.length);
+    for (const { text, reason } of ALLOW) {
+      expect((text.match(WORD) ?? []).some(isAlias)).toBe(true);
+      expect(reason.trim().length).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe("tenant alias, words", () => {
+  test.each([
+    ["const teamId = spaceId;", "teamId"],
+    ["select team_id from spaces", "team_id"],
+    ["const teams = [];", "teams"],
+    ["<h1>Team</h1>", "Team"],
+    ["const TEAMS = 2;", "TEAMS"],
+    ["const TEAMID = 1;", "TEAMID"],
+    ["type T = { teamName: string };", "teamName"],
+    ["create table team_members ();", "team_members"],
+    ["export function TeamSettings() {}", "TeamSettings"],
+    ["const spaceTeam = 1;", "spaceTeam"],
+    ["const HTTPTeamIDs = [];", "HTTPTeamIDs"],
+    ['<div className="team-card" />', "team-card"],
+    ['href="/settings/team"', "team"],
+    ['toast("Your team is ready")', "team"],
+    ['const s = "first line\\nteam";', "nteam"],
+    ["// see the team page", "team"],
+    ["process.env.MY_TURBO_TEAM_X", "MY_TURBO_TEAM_X"],
+    ["process.env.TURBO_TEAMS", "TURBO_TEAMS"],
+    ["Apple Team IDs", "Team"],
+  ])("%p holds an alias", (line, match) => {
+    expect(findAliases(line)).toEqual([{ line: 1, match }]);
+  });
+
+  test.each([
+    ["const steam = 1;"],
+    ["a teammate is a person"],
+    ["Steamboat"],
+    ["teamwork"],
+    ["esteem"],
+    ["process.env.TURBO_TEAM"],
+    ['title: "Apple Team ID"'],
+    ["export const spaceId = 1;"],
+  ])("%p holds none", (line) => {
+    expect(findAliases(line)).toEqual([]);
+  });
+
+  test("an allow-listed name on a line does not hide an alias beside it", () => {
+    expect(findAliases("const a = process.env.TURBO_TEAM ?? teamId;")).toEqual([
+      { line: 1, match: "teamId" },
+    ]);
+  });
+
+  test("line numbers are 1-based", () => {
+    expect(findAliases("export {};\n\nconst teams = [];\n")).toEqual([{ line: 3, match: "teams" }]);
+  });
+});
+
+describe("tenant alias, planted controls", () => {
+  test("the clean planted tree passes, so each control reds for its own reason", () => {
+    expect(scanPlanted()).toEqual([]);
+  });
+
+  test("`teamId` in a file under apps/ fails", () => {
+    expect(
+      scanPlanted({
+        "apps/api/src/spaces.ts": "export const spaceId = 1;\nexport const teamId = spaceId;\n",
+      }),
+    ).toEqual(["apps/api/src/spaces.ts:2: teamId"]);
+  });
+
+  test("`TURBO_TEAM` and Apple's `Team ID` pass", () => {
+    expect(
+      scanPlanted({
+        "apps/api/src/env.ts": "export const cache = process.env.TURBO_TEAM;\n",
+        "packages/auth/README.md": "Find the Team ID in the Apple developer account.\n",
+      }),
+    ).toEqual([]);
+  });
+
+  test("a directory named team/ fails once, however many files it holds", () => {
+    expect(
+      scanPlanted({
+        "apps/dashboard/src/app/team/page.tsx": "export default function Page() {}\n",
+        "apps/dashboard/src/app/team/layout.tsx": "export default function Layout() {}\n",
+      }),
+    ).toEqual(["apps/dashboard/src/app/team/: team (directory name)"]);
+  });
+
+  test("a file named after the alias fails", () => {
+    expect(scanPlanted({ "packages/ui/src/TeamCard.tsx": "export function Card() {}\n" })).toEqual([
+      "packages/ui/src/TeamCard.tsx: TeamCard (file name)",
+    ]);
+  });
+
+  test("packages/ and tooling/ are scanned as well as apps/", () => {
+    expect(
+      scanPlanted({
+        "packages/db/src/index.ts": 'export const column = "team_id";\n',
+        "tooling/check.ts": "// TeamSettings\n",
+      }),
+    ).toEqual(["packages/db/src/index.ts:1: team_id", "tooling/check.ts:1: TeamSettings"]);
+  });
+
+  test("files outside apps/, packages/ and tooling/ are left to the docs prose scan", () => {
+    expect(scanPlanted({ "docs/notes.md": "team\n", "turbo.json": '{ "team": true }\n' })).toEqual(
+      [],
+    );
+  });
+
+  test("installed, built, ignored, lockfile and binary files are skipped", () => {
+    const team = new TextEncoder().encode("team");
+    expect(
+      scanPlanted({
+        ".gitignore": "*.local\n",
+        "apps/api/node_modules/team/index.js": "module.exports = team;\n",
+        "apps/dashboard/.next/server/team.js": "team\n",
+        "apps/api/.turbo/turbo-build.log": "team\n",
+        "packages/db/dist/team.js": "team\n",
+        "apps/api/notes.local": "team\n",
+        "apps/api/bun.lock": "team\n",
+        "apps/dashboard/public/logo.png": new Uint8Array([0x89, 0x50, 0x00, ...team]),
+        "apps/dashboard/public/blob.bin": new Uint8Array([0x00, ...team]),
+      }),
+    ).toEqual([]);
+  });
+
+  test("this file and its fixtures are skipped", () => {
+    expect(
+      scanPlanted({
+        [SELF]: "const teamId = 1;\n",
+        [`${FIXTURES}planted.ts`]: "const teamId = 1;\n",
+      }),
+    ).toEqual([]);
+  });
+});
