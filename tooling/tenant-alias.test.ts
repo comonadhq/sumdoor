@@ -253,6 +253,9 @@ function scanPlanted(
       symlinkSync(target, join(dir, path));
     }
     git(dir, ["init", "-q"]);
+    // Only the tree's own .gitignore counts, never the machine's global excludes file (which may
+    // hide node_modules/ or *.log), so each skip control is exercised here as it is on CI.
+    git(dir, ["config", "core.excludesFile", "/dev/null"]);
     return scanTenantAlias(dir);
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -291,6 +294,10 @@ describe("tenant alias, words", () => {
     ["<h1>Team</h1>", "Team"],
     ["const TEAMS = 2;", "TEAMS"],
     ["const TEAMID = 1;", "TEAMID"],
+    ["const TEAMIDS = [];", "TEAMIDS"],
+    // Case pieces miss an odd casing; the whole word, lower-cased, still holds the alias.
+    ["const TEAMiD = 1;", "TEAMiD"],
+    ["const x_TEAMiD = 1;", "x_TEAMiD"],
     ["type T = { teamName: string };", "teamName"],
     ["create table team_members ();", "team_members"],
     ["export function TeamSettings() {}", "TeamSettings"],
