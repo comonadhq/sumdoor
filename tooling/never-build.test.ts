@@ -1,6 +1,14 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import {
@@ -295,6 +303,67 @@ describe("symlinks", () => {
         `never-build: apps/dashboard/src/realtime.ts is a symlink to ${target}, not a regular file inside the repository, so it cannot be scanned`,
       );
     }
+  });
+});
+
+describe("the command", () => {
+  // `bun tooling/never-build.ts` scans the repository it sits in, so each run copies the module and
+  // a list into a planted tree's tooling/ and runs that copy; its exit code is what a gate reads.
+  function run(root: string, text = listText) {
+    mkdirSync(join(root, "tooling"), { recursive: true });
+    copyFileSync(join(REPO_ROOT, "tooling/never-build.ts"), join(root, "tooling/never-build.ts"));
+    writeFileSync(join(root, LIST_FILE), text);
+    return spawnSync(process.execPath, [join(root, "tooling/never-build.ts")], {
+      cwd: root,
+      encoding: "utf8",
+      env: gitEnv(),
+    });
+  }
+
+  test("a clean tree exits 0 and says so", () => {
+    const result = run(plantTree({ "apps/api/src/index.ts": "export {};\n" }));
+    expect(result.stdout).toBe(`never-build: ${list.rules.length} rules, clean\n`);
+    expect(result.status).toBe(0);
+  });
+
+  test("a hit exits 1, printing the hit and no clean line", () => {
+    const result = run(plantTree({ [RAILWAY]: "{}\n" }));
+    const r = rule(list, "path", (x) => x.pattern === `**/${RAILWAY}`);
+    expect(result.stdout).toBe(`${RAILWAY}:0: path **/${RAILWAY} — row 12: ${r.reason}\n`);
+    expect(result.status).toBe(1);
+  });
+
+  test("an allow that silences nothing exits 1, naming its line", () => {
+    const text = `${listText}\nallow apps/website/** ${PG_CHANGES} | nothing to silence\n`;
+    const result = run(plantTree({}), text);
+    const line = text.split("\n").length - 1;
+    expect(result.stdout).toBe(
+      `${LIST_FILE}:${line}: allow apps/website/** ${PG_CHANGES} — silences nothing; remove it\n`,
+    );
+    expect(result.status).toBe(1);
+  });
+
+  test("a malformed list line exits 1, naming its line", () => {
+    const text = `${listText}\nfile apps/x | 2 reason\n`;
+    const result = run(plantTree({}), text);
+    const line = text.split("\n").indexOf("file apps/x | 2 reason") + 1;
+    expect(result.stdout).toContain(
+      `${LIST_FILE}:${line}: unknown kind "file" (path, dep, code, sql, allow)`,
+    );
+    expect(result.stdout).not.toContain("clean");
+    expect(result.status).toBe(1);
+  });
+
+  test("a symlink it cannot scan exits 1, naming the link", () => {
+    const outside = plantTree({ "shared.ts": "export {};\n" });
+    const root = plantTree({ "apps/dashboard/src/index.ts": "export {};\n" });
+    const target = join(outside, "shared.ts");
+    symlinkSync(target, join(root, "apps/dashboard/src/realtime.ts"));
+    const result = run(root);
+    expect(result.stdout).toBe(
+      `never-build: apps/dashboard/src/realtime.ts is a symlink to ${target}, not a regular file inside the repository, so it cannot be scanned\n`,
+    );
+    expect(result.status).toBe(1);
   });
 });
 
