@@ -68,7 +68,8 @@ Implement B02/S3 from docs/product/blocks/B02.md (W0 bootstrap).
 Read AGENTS.md, then that brief, then docs/product/sessions.md §0 "W0 bootstrap". Claim,
 checkpoint and hand off by hand per the brief's Sessions header — `bun run session` and
 `stack:new` may not exist yet; use the default stack only if your claim names it. Build exactly
-that session in its step order and stop at its hand-off; the owner merges it.
+that session in its step order to its hand-off, run pr-review-hardening to a clean stop, then
+squash it yourself by the W0 bootstrap merge row above (DZ-87).
 ```
 
 ## 1. Pick the brief
