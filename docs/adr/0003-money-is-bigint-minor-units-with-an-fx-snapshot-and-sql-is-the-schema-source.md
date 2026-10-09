@@ -7,6 +7,7 @@
 - **Amends:** none
 - **Amended:** 2026-10-08 by DZ-70/DZ-72 — Context evidence restated as the failure modes Nech designs out; D1's currency-healing rule and D5's derived files (one per context) and shared functions (`08_functions.sql`) described in Nech's own terms; no decision changed; 2026-10-08 by DZ-80 — crypto is a Security priced in fiat; security quantities and prices are `numeric(38,18)` decimal strings; the precision open question is closed (§D1, §D3)
 - **Builds on:** 0002 (`numeric(10,2)` money is on the never-build list)
+- **Landed:** in part · B02 — §D5 (B02/S1: `packages/supabase/supabase/schemas/` is the declarative source and the first migrations are written by hand from it, because the local `db diff` never reads `schemas/`; §D1, §D2 and §D6 land in B02/S2–S4)
 - **Context:** Ledger (shared kernel — every monetary context: Budgets & Goals, Credit & Loans, Investments, Trips, Insights)
 
 ## Context
