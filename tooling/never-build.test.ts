@@ -78,7 +78,10 @@ function plantTree(files: Record<string, string>): string {
 const manifest = (name: string, extra: Record<string, unknown>) =>
   `${JSON.stringify({ name, private: true, ...extra }, null, 2)}\n`;
 
-// ADR 0002 D1's "Seed spellings" column, read at runtime so this file spells none of them:
+// ADR 0002 D1's "Seed spellings" column, read at runtime so every seed is checked against the ADR
+// itself rather than a copy here. No code or sql seed is spelled in this file; path and dep seeds
+// may be (`apps/worker/**`, `@tauri-apps/*`, `@ai-sdk/openai` in the controls below; see the header).
+// The column's form:
 // `<kind> \`<pattern>\`, \`<pattern>\` [in \`<glob>\`, \`<glob>\`]` segments split by `;`.
 type Seed = { row: number; kind: string; pattern: string; in: string[] | null };
 
