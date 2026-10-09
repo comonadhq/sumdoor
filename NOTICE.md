@@ -32,6 +32,7 @@ The licence is confirmed from the installed package by the block named in the la
 | `caniuse-lite` | CC-BY-4.0 (confirmed from the installed package's `package.json` and `LICENSE`) | browser-support data bundled by `next` for both Next apps | attribution to its authors and the licence reference, kept with the shipped third-party licences; its §2.2 row and the `EXCEPTIONS` row in `tooling/licenses.ts` | B01/S2 |
 | `@swc/helpers` | Apache-2.0 (confirmed from the installed package) | runtime helpers compiled into both Next apps by `next` | the licence text and any NOTICE file the package ships | B01/S2 |
 | `baseline-browser-mapping` | Apache-2.0 (confirmed from the installed package) | browser baseline data used by `next` at build time and shipped with it | the licence text and any NOTICE file the package ships | B01/S2 |
+| `drizzle-orm` 0.45.x | Apache-2.0 (confirmed from the installed package's `package.json`; the package ships no LICENSE or NOTICE file) | the derived schema and column types in `packages/db`, shipped by the API and jobs from B04 | the Apache-2.0 licence text, kept with the shipped third-party licences | B02/S4 |
 
 ### 2.2 Dependency licences (generated)
 

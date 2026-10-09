@@ -1,0 +1,42 @@
+# @nech/db
+
+**What:** the Drizzle side of the database — the money and column types, the shared vocabularies and a schema **derived** from the SQL in `packages/supabase/supabase/schemas/`. **Why:** SQL is the schema's only source (D22, ADR 0003 D5); TypeScript reads it, never writes it. **How:** `bun run schema:derive` regenerates `src/schema/`, and `bun run schema:drift` fails while the SQL and these files disagree.
+
+## Layout
+
+| Path | What | Who edits it |
+|---|---|---|
+| `src/types/minor-units.ts` | `minorUnits()`: money, `<name>_minor bigint` ⇄ JS `number`; throws outside ±(2^53 − 1), on read and on write, so no `BigInt` crosses a door (ADR 0003 D2) | spine |
+| `src/types/safe-integer.ts` | `safeInteger()`: every other `bigint` (a count, an identity, B24's `gateway_cost_micro_usd`) with the same guards under a name that is not money | spine |
+| `src/types/exact-integer.ts` | the guards both share | spine |
+| `src/types/fx-rate.ts` | `fxRate()`: `numeric(20,10)` ⇄ decimal string; a write with an 11th decimal or an 11th integer digit is refused rather than rounded (ADR 0003 D3). It throws inside a relational nested read (`with:`), which Drizzle 0.45 sends through JSON — read a rate there with `extras` and `::text` (below) | spine |
+| `src/types/jsonb.ts` | `jsonbValue()`: returns the value postgres.js parsed, so a stored jsonb string stays a string (AGENTS.md §9) | spine |
+| `src/types/bytea.ts` | `bytea()`: Drizzle 0.45 has none | spine |
+| `src/vocabularies.ts` | the value sets SQL CHECKs enforce, one block-comment section per lane, append-only (programme §3 rule 5); `vocabularies.test.ts` compares every tuple with its CHECK | each lane, inside its section |
+| `src/schema/*.ts` | derived: one file per `schemas/NN_<name>.sql`, every `private` table in `private.ts` | `bun run schema:derive` only |
+| `drizzle.config.ts` | `drizzle-kit pull` settings; refuses `generate`, `migrate`, `push`, `drop`, `export` and `up` | spine |
+
+## Changing the schema
+
+1. Write the SQL: the declarative file in your band and its hand-written migration (sessions.md §4 step 1); apply it to your stack.
+2. A new CHECK that lists values (`in (…)`, `<@ array[…]`, `= '…'`) gets a tuple in your lane's section of `src/vocabularies.ts`, registered on its `schema.table.column` — the derived column is then typed with it.
+3. `bun run schema:derive`, then `bun run schema:drift` — both checks at 0. Commit the derived files with the SQL.
+
+The derivation keeps tables, columns, types, nullability, primary keys and defaults — what Drizzle needs to type and build queries. Policies, constraints, indexes and foreign keys stay in SQL. Money columns are `<name>_minor bigint` and derive as `minorUnits()`; any other `bigint` derives as `safeInteger()`; a `*_minor` column of any other type is refused. `schema:derive` and `schema:drift` refuse a stack whose applied migrations differ from `migrations/` — a version, a file name or a statement — so after editing an applied migration, `supabase db reset` first. `bun test packages/db` needs the local stack (`DATABASE_URL`, else the default stack's `nech_api` login).
+
+## Reading a rate through a relation
+
+Drizzle 0.45's relational queries build a nested `with:` relation with `json_build_array` and `JSON.parse` it, so a `numeric(20,10)` arrives as a JS number that has already lost digits; `fxRate()` throws `FxRateError` there instead of returning a rounded rate. Leave the column out and select its text:
+
+```ts
+db.query.accounts.findMany({
+  with: {
+    transactions: {
+      columns: { fxRate: false },
+      extras: (t, { sql }) => ({ fxRate: sql<string>`${t.fxRate}::text`.as("fx_rate_text") }),
+    },
+  },
+});
+```
+
+A core `select()` and a top-level `findMany()` read the column as it is. Re-measure on the Drizzle 1.0 upgrade (RQB v2); `src/types/round-trip.test.ts` holds both cases.
