@@ -279,7 +279,7 @@ Do not silently keep or discard gate side effects.
 
 Use an AST-based metric pass, not grep-only counting, for TypeScript assertions.
 
-Run the repository's metrics tool (AST counts through `oxc-parser`; TypeScript 7 ships no compiler API):
+Run the repository's metrics tool (AST counts through `oxc-parser`; the pinned TypeScript 7 exposes its compiler API only under `typescript/unstable/*`):
 
 ```bash
 bun tooling/pr-metrics.ts
