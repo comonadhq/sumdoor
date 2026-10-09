@@ -6,7 +6,7 @@ Stack lane: `ops`
 
 | Block | Status |
 |---|---|
-| B01 | in progress (S2) — [#238](https://github.com/nech-ai/nech/pull/238) |
+| B01 | merged — [#238](https://github.com/nech-ai/nech/pull/238) |
 
 ## decision-log.md
 
