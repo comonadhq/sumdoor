@@ -4,6 +4,7 @@ import {
   copyFileSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   symlinkSync,
@@ -65,11 +66,54 @@ function plantTree(files: Record<string, string>): string {
     writeFileSync(join(root, path), content);
   }
   execFileSync("git", ["-C", root, "init", "-q"], { stdio: "ignore", env: gitEnv() });
+  // The machine's global excludes file (a `node_modules/` line, say) would hide a planted file
+  // from git on one machine and not on CI; only the tree's own .gitignore counts.
+  execFileSync("git", ["-C", root, "config", "core.excludesFile", "/dev/null"], {
+    stdio: "ignore",
+    env: gitEnv(),
+  });
   return root;
 }
 
 const manifest = (name: string, extra: Record<string, unknown>) =>
   `${JSON.stringify({ name, private: true, ...extra }, null, 2)}\n`;
+
+// ADR 0002 D1's "Seed spellings" column, read at runtime so this file spells none of them:
+// `<kind> \`<pattern>\`, \`<pattern>\` [in \`<glob>\`, \`<glob>\`]` segments split by `;`.
+type Seed = { row: number; kind: string; pattern: string; in: string[] | null };
+
+function adrSeeds(): Seed[] {
+  const dir = join(REPO_ROOT, "docs/adr");
+  const file = readdirSync(dir).find((name) => name.startsWith("0002-"));
+  if (!file) throw new Error("ADR 0002 not found");
+  const text = readFileSync(join(dir, file), "utf8");
+  const d1 = text.slice(text.indexOf("### D1"), text.indexOf("### D2"));
+  const seeds: Seed[] = [];
+  for (const line of d1.split("\n")) {
+    const cells = line.split(/(?<!\\)\|/).map((cell) => cell.trim().replaceAll("\\|", "|"));
+    if (!/^\d+$/.test(cells[1] ?? "")) continue;
+    const row = Number(cells[1]);
+    for (const segment of (cells[5] ?? "").split(";")) {
+      const head = /^(path|dep|code|sql)\s+(.*)$/.exec(segment.trim());
+      if (!head?.[1] || head[2] === undefined) continue;
+      const parts = head[2].split("`");
+      const patterns: string[] = [];
+      let globs: string[] | null = null;
+      for (let i = 1; i < parts.length; i += 2) {
+        if (/\bin\b/.test(parts[i - 1] ?? "")) globs = [];
+        (globs ?? patterns).push(parts[i] ?? "");
+      }
+      for (const pattern of patterns) seeds.push({ row, kind: head[1], pattern, in: globs });
+    }
+  }
+  return seeds;
+}
+
+const toRegExp = (pattern: string): RegExp => {
+  const m = /^\/(.*)\/([imsu]*)$/s.exec(pattern);
+  if (!m) throw new Error(`not a /regex/: ${pattern}`);
+  return new RegExp(m[1] ?? "", m[2]);
+};
 
 describe("never-build.txt", () => {
   test("parses, and every ADR 0002 D1 row 1–18 has at least one spelling", () => {
@@ -78,6 +122,45 @@ describe("never-build.txt", () => {
     for (const kind of ["path", "dep", "code", "sql"] as const) {
       expect(list.rules.some((r) => r.kind === kind)).toBe(true);
     }
+  });
+
+  // B01 contract: the eighteen rows as seed lines. A seed is a list line of the same kind, row,
+  // pattern and `in` globs; DS-67 widens row 3's sql spelling, so there the list's line must match
+  // every table name the seed matches (probes built from the seed's own alternatives).
+  test("every seed spelling of ADR 0002 D1 is a list line of the same kind, row and scope", () => {
+    const seeds = adrSeeds();
+    expect([...new Set(seeds.map((s) => s.row))].sort((a, b) => a - b)).toEqual(
+      Array.from({ length: 18 }, (_, i) => i + 1),
+    );
+    const sameGlobs = (a: string[] | null, b: string[] | null) =>
+      JSON.stringify(a && [...a].sort()) === JSON.stringify(b && [...b].sort());
+    const widened = (seed: Seed): boolean => {
+      if (seed.row !== 3 || seed.kind !== "sql") return false;
+      const names = (/\(([^()]*\|[^()]*)\)/.exec(seed.pattern)?.[1] ?? "")
+        .split("|")
+        .map((name) => name.replaceAll("\\w+", "x"));
+      const probes = names.flatMap((n) => [`create table ${n} (`, `create table public.${n} (`]);
+      if (names.length < 2 || !probes.every((p) => toRegExp(seed.pattern).test(p))) return false;
+      return list.rules.some(
+        (r) =>
+          r.row === seed.row &&
+          r.kind === seed.kind &&
+          r.in === null &&
+          probes.every((p) => toRegExp(r.pattern).test(p)),
+      );
+    };
+    const missing = seeds.filter(
+      (seed) =>
+        !list.rules.some(
+          (r) =>
+            r.row === seed.row &&
+            r.kind === seed.kind &&
+            r.pattern === seed.pattern &&
+            sameGlobs(r.in, seed.in),
+        ) && !widened(seed),
+    );
+    expect(missing.map((s) => `row ${s.row} ${s.kind} ${s.pattern}`)).toEqual([]);
+    expect(seeds.length).toBeGreaterThan(50);
   });
 
   test("exposes the dep lines for the workspace-deps leg", () => {
@@ -122,7 +205,8 @@ describe("planted controls", () => {
     "docs/realtime.md": `Nech never uses ${PG_CHANGES}.\n`,
     "apps/api/src/client.generated.ts": `"${PG_CHANGES}"\n`,
     ".gitignore": "out/\n",
-    "out/apps/x.ts": `"${PG_CHANGES}"\n`,
+    // Ignored output inside a scanned directory: only git's --exclude-standard keeps it out.
+    "apps/api/out/x.ts": `"${PG_CHANGES}"\n`,
     "node_modules/x/package.json": manifest("x", { dependencies: { [QUEUE_DEP]: "5.0.0" } }),
   };
   const root = plantTree(files);
@@ -181,7 +265,8 @@ describe("planted controls", () => {
   });
 
   test("docs/, *.generated.ts, ignored output and node_modules are not scanned", () => {
-    for (const prefix of ["docs/", "apps/api/src/client.generated.ts", "out/", "node_modules/"]) {
+    const skipped = ["docs/", "apps/api/src/client.generated.ts", "apps/api/out/", "node_modules/"];
+    for (const prefix of skipped) {
       expect(hits.filter((h) => h.startsWith(prefix))).toEqual([]);
     }
   });
@@ -280,6 +365,59 @@ describe("scoped rules, DS-67 spellings and the scanned set (planted)", () => {
   });
 });
 
+describe("kinds and the skipped set, clause by clause (planted)", () => {
+  // ADR 0002 D2: node_modules, .next, .turbo, dist and bun.lock are skipped for every kind — a path
+  // rule included — while the same spelling one directory over still reds (*.generated.ts and
+  // ignored output are planted above).
+  test("the skipped set holds no hit of any kind; the same spelling outside it reds", () => {
+    const root = plantTree({
+      "apps/dashboard/.next/server/page.js": `"${PG_CHANGES}"\n`,
+      "apps/api/.turbo/turbo-test.log": `${PG_CHANGES}\n`,
+      "packages/ui/dist/index.js": `"${PG_CHANGES}"\n`,
+      "packages/ui/node_modules/x/index.js": `"${PG_CHANGES}"\n`,
+      "apps/api/bun.lock": `"${PG_CHANGES}"\n`,
+      "apps/dashboard/.next/railway.json": "{}\n",
+      "apps/api/.turbo/railway.json": "{}\n",
+      "packages/ui/dist/railway.json": "{}\n",
+      "node_modules/x/railway.json": "{}\n",
+      "apps/api/src/live.ts": `"${PG_CHANGES}"\n`,
+    });
+    const hits = scanNeverBuild(root, list).hits.map(
+      (h) => `${h.file}:${h.line} row ${h.rule.row}`,
+    );
+    expect(hits).toEqual(["apps/api/src/live.ts:1 row 9"]);
+  });
+
+  test("path: a directory glob reports the directory once, however many files it holds", () => {
+    const root = plantTree({
+      "apps/worker/src/a.ts": "export {};\n",
+      "apps/worker/src/b.ts": "export {};\n",
+      "apps/worker/package.json": manifest("@nech/worker", {}),
+    });
+    const r = rule(list, "path", (x) => x.pattern === "apps/worker/**");
+    expect(report(scanNeverBuild(root, list).hits)).toEqual([
+      `apps/worker:0: path apps/worker/** — row 2: ${r.reason}`,
+    ]);
+  });
+
+  test("a rule's regex flags apply: an upper-case decimal column reds under row 8's /i", () => {
+    const root = plantTree({
+      "packages/db/migrations/0003_upper.sql": `ALTER TABLE t ADD amount ${DECIMAL.toUpperCase()};\n`,
+    });
+    const hits = scanNeverBuild(root, list).hits.map(
+      (h) => `${h.file}:${h.line} row ${h.rule.row}`,
+    );
+    expect(hits).toEqual(["packages/db/migrations/0003_upper.sql:1 row 8"]);
+  });
+
+  test("dep: a package.json that is not JSON fails the scan, naming it", () => {
+    const root = plantTree({ "apps/api/package.json": '{ "name": \n' });
+    expect(() => scanNeverBuild(root, list)).toThrow(
+      "never-build: apps/api/package.json is not valid JSON",
+    );
+  });
+});
+
 describe("allow", () => {
   const root = plantTree({
     "apps/dashboard/src/allowed.ts": `channel.on("${PG_CHANGES}");\n`,
@@ -306,6 +444,32 @@ describe("allow", () => {
     );
     const result = scanNeverBuild(root, withAllow);
     expect(result.hits.map((h) => h.file)).toEqual(["apps/dashboard/src/other.ts"]);
+  });
+
+  // A path hit's text is the directory and a @scope/* hit's is the package, neither of which the
+  // pattern matches as text: the allow names the rule's own spelling instead.
+  test("an allow naming a path or @scope/* rule's own spelling silences its hit", () => {
+    const planted = plantTree({
+      "apps/worker/src/index.ts": "export {};\n",
+      "packages/shell/package.json": manifest("@nech/shell", {
+        optionalDependencies: { "@tauri-apps/api": "2.0.0" },
+      }),
+    });
+    const withAllow = parseNeverBuild(
+      [
+        listText,
+        "allow apps/worker/** apps/worker/** | planted control for row 2",
+        "allow packages/shell/package.json @tauri-apps/* | planted control for row 4",
+        "",
+      ].join("\n"),
+    );
+    const result = scanNeverBuild(planted, withAllow);
+    expect(result.hits).toEqual([]);
+    expect(result.silenced.map((h) => `${h.file}:${h.line}`)).toEqual([
+      "apps/worker:0",
+      "packages/shell/package.json:5",
+    ]);
+    expect(result.unusedAllows).toEqual([]);
   });
 
   test("an allow that silences nothing is reported", () => {
@@ -468,6 +632,10 @@ describe("parser", () => {
       "dep x in apps/** | 2 reason",
       "allow tooling/**",
       "code foo | 0 reason",
+      "code /x/i| 9 reason",
+      "path ./apps/** | 12 reason",
+      "code foo in apps/**,,packages/** | 9 reason",
+      "dep Upper | 2 reason",
     ];
     const got = problems(lines.join("\n"));
     expect(got).toHaveLength(lines.length);
@@ -478,6 +646,11 @@ describe("parser", () => {
     expect(got[5]).toContain("unterminated /regex/");
     expect(got[6]).toContain('regex flags "g"');
     expect(got[7]).toContain("invalid regex");
+    expect(got[11]).toContain("is not an ADR 0002 D1 row");
+    expect(got[12]).toContain("text directly after a /regex/");
+    expect(got[13]).toContain("must be relative to the repository root");
+    expect(got[14]).toContain('empty glob in "in"');
+    expect(got[15]).toContain('"Upper" is not a package name or @scope/*');
   });
 });
 
