@@ -17,7 +17,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 const REPO_ROOT = resolve(import.meta.dir, "..");
@@ -32,6 +32,7 @@ const WORKSPACE_SPEC = "workspace:*";
 const NECH_ALIAS = /^npm:(@nech\/[^@\s]+)/;
 // `file:` and `link:` specs, and the bare local paths a package manager also reads as one.
 const PATH_SPEC = /^(?:file:|link:|\.{1,2}\/|\/|~\/)/;
+const PATH_PROTOCOL = /^(?:file:|link:)/;
 const DEPENDENCY_FIELDS = [
   "dependencies",
   "devDependencies",
@@ -113,12 +114,17 @@ function within(root: string, target: string): boolean {
   return rel === "" || (!isAbsolute(rel) && rel.split(sep)[0] !== "..");
 }
 
-// A `file:` or `link:` spec read as a path from the manifest's directory (a `file://` URL as its
-// absolute path); null when it points outside the repository. An absolute spelling through a
-// symlinked parent (macOS's /var) is compared by real path.
+// A path spec read as a package manager reads it, from the manifest's directory: `file:` or `link:`
+// stripped (a `file://` URL as its absolute path), a bare `./`, `../` or `/` path as written, and
+// `~/` from the home directory; null when it points outside the repository. An absolute spelling
+// through a symlinked parent (macOS's /var) is compared by real path.
 function pathIntoRepo(root: string, manifestPath: string, spec: string): string | null {
-  const rest = spec.replace(PATH_SPEC, "").replace(/^\/\/[^/]*/, "");
-  const target = resolve(root, dirname(manifestPath), rest);
+  const local = PATH_PROTOCOL.test(spec)
+    ? spec.replace(PATH_PROTOCOL, "").replace(/^\/\/[^/]*/, "")
+    : spec.startsWith("~/")
+      ? join(homedir(), spec.slice(2))
+      : spec;
+  const target = resolve(root, dirname(manifestPath), local);
   const inside =
     within(root, target) ||
     (existsSync(target) && within(realpathSync(root), realpathSync(target)));
@@ -454,7 +460,13 @@ describe("package names, planted controls", () => {
         "apps/api/package.json": {
           name: "@nech/api",
           private: true,
-          dependencies: { pad: "npm:left-pad@1.3.0", db: "file:../../../elsewhere/db" },
+          dependencies: {
+            pad: "npm:left-pad@1.3.0",
+            db: "file:../../../elsewhere/db",
+            ext: "../../../elsewhere/ext",
+            abs: "/opt/vendor/abs",
+            home: "~/elsewhere/home",
+          },
         },
       }),
     ).toEqual([]);
@@ -565,19 +577,23 @@ describe("package names, planted controls", () => {
 });
 
 describe("bare paths and catalogs", () => {
-  test("a bare relative path into the repository fails", () => {
-    const problems = checkPlanted({
-      "apps/api/package.json": {
-        name: "@nech/api",
-        private: true,
-        dependencies: { db: "../../packages/db" },
-      },
+  test("a bare relative or absolute path into the repository fails, resolved as written", () => {
+    const { problems, abs } = withPlanted({}, (dir) => {
+      const abs = `${dir}/packages/tsconfig`;
+      writeFileSync(
+        join(dir, "apps/api/package.json"),
+        JSON.stringify({
+          name: "@nech/api",
+          private: true,
+          dependencies: { db: "../../packages/db", ts: abs },
+        }),
+      );
+      return { problems: checkPackageNames(dir), abs };
     });
-    expect(
-      problems.some((p) =>
-        p.includes('dependencies["db"] is "../../packages/db", a path into the repository'),
-      ),
-    ).toBe(true);
+    expect(problems).toEqual([
+      `apps/api/package.json: dependencies["db"] is "../../packages/db", a path into the repository; depend on it as "@nech/db": "workspace:*"`,
+      `apps/api/package.json: dependencies["ts"] is "${abs}", a path into the repository; depend on it as "@nech/tsconfig": "workspace:*"`,
+    ]);
   });
 
   test("a catalog entry aliasing a Nech package or a path into the repository fails", () => {
