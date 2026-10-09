@@ -35,6 +35,25 @@ jobs:
       - name: lint
         if: ${{ !cancelled() }}
         run: bun run lint
+      # `turbo test` exits 0 having run no task when no package declares a `test` script, so a
+      # package whose test files never run — or a run of nothing — fails here instead of reading green.
+      - name: test inventory
+        if: ${{ !cancelled() }}
+        run: |
+          ./node_modules/.bin/turbo run test --dry=json > "$RUNNER_TEMP/test-tasks.json"
+          status=0
+          if ! jq -e 'any(.tasks[]; .command != "<NONEXISTENT>")' "$RUNNER_TEMP/test-tasks.json" > /dev/null; then
+            echo "::error::turbo test runs no task"
+            status=1
+          fi
+          for dir in $(jq -r '.tasks[] | select(.command == "<NONEXISTENT>") | .directory' "$RUNNER_TEMP/test-tasks.json"); do
+            files=$(git ls-files -- "$dir/*.test.ts" "$dir/*.test.tsx" | tr '\n' ' ')
+            if [ -n "$files" ]; then
+              echo "::error file=$dir/package.json::$dir tracks test files but declares no test script: $files"
+              status=1
+            fi
+          done
+          exit "$status"
       - name: test
         if: ${{ !cancelled() }}
         run: bun run test
