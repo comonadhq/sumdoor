@@ -25,6 +25,10 @@ const QUEUE_DEP = `bull${"mq"}`;
 const PG_CHANGES = `postgres${"_changes"}`;
 const DECIMAL = `numeric(${10},${2})`;
 const STANDALONE = `out${"put"}: "standalone"`;
+const LOADER = `loader${"File"}`;
+const NEXT_IMAGE = `next/${"image"}`;
+const LEGACY_IMAGE = `next/legacy/${"image"}`;
+const INVOICES = `invoi${"ces"}`;
 
 const listText = readFileSync(join(REPO_ROOT, LIST_FILE), "utf8");
 const list = loadNeverBuild();
@@ -157,6 +161,71 @@ describe("planted controls", () => {
       "packages/db/migrations/0001_money.sql:2",
       "packages/shell/package.json:5",
       `${RAILWAY}:0`,
+    ]);
+  });
+});
+
+describe("scoped rules, DS-67 spellings and the scanned set (planted)", () => {
+  // Rows 10–11 apply only `in` their globs; DS-67 adds spellings to rows 3 and 10; ADR 0002 D2
+  // scans .github/ and the root config files besides apps/, packages/ and tooling/.
+  const logo = [
+    `import Image from "${NEXT_IMAGE}";`,
+    `import Legacy from "${LEGACY_IMAGE}";`,
+    `const Lazy = await import("${NEXT_IMAGE}");`,
+    "",
+  ].join("\n");
+  const nextConfig = `export default {\n  ${STANDALONE},\n  images: { ${LOADER}: "./l.ts" },\n};\n`;
+  const root = plantTree({
+    "apps/dashboard/src/logo.tsx": logo,
+    "packages/ui/src/logo.tsx": `import Image from "${NEXT_IMAGE}";\n`,
+    "apps/website/src/logo.tsx": logo,
+    "apps/dashboard/next.config.ts": nextConfig,
+    "apps/dashboard/src/config.ts": nextConfig,
+    "packages/db/migrations/0002_scope.sql": `create table if not exists "public"."${INVOICES}" (id int);\n`,
+    ".github/workflows/x.yml": `# ${PG_CHANGES}\n`,
+    "vitest.config.ts": `// ${PG_CHANGES}\n`,
+    "README.md": `${PG_CHANGES}\n`,
+  });
+  const hits = scanNeverBuild(root, list).hits.map((h) => `${h.file}:${h.line} row ${h.rule.row}`);
+
+  test("next/image, next/legacy/image and import(next/image) red in apps/dashboard and packages/ui", () => {
+    expect(hits).toContain("apps/dashboard/src/logo.tsx:1 row 10");
+    expect(hits).toContain("apps/dashboard/src/logo.tsx:2 row 10");
+    expect(hits).toContain("apps/dashboard/src/logo.tsx:3 row 10");
+    expect(hits).toContain("packages/ui/src/logo.tsx:1 row 10");
+  });
+
+  test("the same lines in apps/website stay green: row 10 applies only in its globs", () => {
+    expect(hits.filter((h) => h.startsWith("apps/website/"))).toEqual([]);
+  });
+
+  test("standalone output and a loader file red in an app's next.config, and only there", () => {
+    expect(hits).toContain("apps/dashboard/next.config.ts:2 row 11");
+    expect(hits).toContain("apps/dashboard/next.config.ts:3 row 11");
+    expect(hits.filter((h) => h.startsWith("apps/dashboard/src/config.ts"))).toEqual([]);
+  });
+
+  test("a quoted, if-not-exists out-of-scope table reds in a .sql file (row 3)", () => {
+    expect(hits).toContain("packages/db/migrations/0002_scope.sql:1 row 3");
+  });
+
+  test(".github/ and a root *.config.* file are scanned; a root README is not", () => {
+    expect(hits).toContain(".github/workflows/x.yml:1 row 9");
+    expect(hits).toContain("vitest.config.ts:1 row 9");
+    expect(hits.filter((h) => h.startsWith("README.md"))).toEqual([]);
+  });
+
+  test("exactly the planted hits, nothing else", () => {
+    expect(hits).toEqual([
+      ".github/workflows/x.yml:1 row 9",
+      "apps/dashboard/next.config.ts:2 row 11",
+      "apps/dashboard/next.config.ts:3 row 11",
+      "apps/dashboard/src/logo.tsx:1 row 10",
+      "apps/dashboard/src/logo.tsx:2 row 10",
+      "apps/dashboard/src/logo.tsx:3 row 10",
+      "packages/db/migrations/0002_scope.sql:1 row 3",
+      "packages/ui/src/logo.tsx:1 row 10",
+      "vitest.config.ts:1 row 9",
     ]);
   });
 });
