@@ -303,6 +303,9 @@ function plant(overrides: Tree): string {
     );
   }
   git(dir, ["init", "-q"]);
+  // Only the tree's own .gitignore counts, never the machine's global excludes file, so an
+  // installed or built manifest reaches the scan here as it does on CI.
+  git(dir, ["config", "core.excludesFile", "/dev/null"]);
   return dir;
 }
 
@@ -342,6 +345,36 @@ describe("package names on the real tree", () => {
   test("PUBLISHED holds only @nech/<kebab-case> names", () => {
     expect([...PUBLISHED].filter((name) => !PACKAGE_NAME.test(name))).toEqual([]);
   });
+
+  // ADR 0006 D8: @nech/cli is the only package Nech ever publishes (B05/S5 adds it).
+  test("PUBLISHED holds nothing but @nech/cli", () => {
+    expect([...PUBLISHED].filter((name) => name !== "@nech/cli")).toEqual([]);
+  });
+});
+
+// B01 contract, `tooling` as a package: `bun test` runs every gate test, turbo never replays a
+// cached pass of a gate that reads the whole repository (DS-68), and every planted control is
+// built at runtime, so nothing is committed under tooling/__fixtures__/ (DS-64).
+describe("tooling as a package", () => {
+  const read = (path: string) => JSON.parse(readFileSync(join(REPO_ROOT, path), "utf8"));
+
+  test("tooling/package.json is @nech/tooling, private, testing with bun test", () => {
+    expect(read("tooling/package.json")).toMatchObject({
+      name: "@nech/tooling",
+      private: true,
+      scripts: { test: "bun test" },
+    });
+  });
+
+  test("tooling/turbo.json turns caching off for test", () => {
+    expect(read("tooling/turbo.json").tasks?.test?.cache).toBe(false);
+  });
+
+  test("tooling/__fixtures__/ holds no file", () => {
+    expect(
+      git(REPO_ROOT, ["ls-files", "-co", "--exclude-standard", "--", "tooling/__fixtures__"]),
+    ).toBe("");
+  });
 });
 
 describe("package names, planted controls", () => {
@@ -378,22 +411,25 @@ describe("package names, planted controls", () => {
     ]);
   });
 
-  test.each(DEPENDENCY_FIELDS.map((field) => [field]))(
-    "every dependency field is read: %s",
-    (field) => {
-      expect(
-        checkPlanted({
-          "tooling/package.json": {
-            name: "@nech/tooling",
-            private: true,
-            [field]: { "@nech/tsconfig": "workspace:^" },
-          },
-        }),
-      ).toEqual([
-        `tooling/package.json: ${field}["@nech/tsconfig"] is "workspace:^", expected "workspace:*"`,
-      ]);
-    },
-  );
+  // Spelled here, not taken from DEPENDENCY_FIELDS, so a field dropped there reds.
+  test.each([
+    ["dependencies"],
+    ["devDependencies"],
+    ["peerDependencies"],
+    ["optionalDependencies"],
+  ])("every dependency field is read: %s", (field) => {
+    expect(
+      checkPlanted({
+        "tooling/package.json": {
+          name: "@nech/tooling",
+          private: true,
+          [field]: { "@nech/tsconfig": "workspace:^" },
+        },
+      }),
+    ).toEqual([
+      `tooling/package.json: ${field}["@nech/tsconfig"] is "workspace:^", expected "workspace:*"`,
+    ]);
+  });
 
   test("the workspace protocol under a name outside @nech/* fails", () => {
     expect(
@@ -610,5 +646,19 @@ describe("bare paths and catalogs", () => {
     expect(problems.filter((p) => p.startsWith("package.json: workspaces.catalog"))).toHaveLength(
       2,
     );
+  });
+
+  // A `catalog:` spec resolves through any of Bun's four catalog locations.
+  test.each([
+    ["workspaces.catalog", { workspaces: { packages: ["apps/*"], catalog: { db: "x" } } }],
+    ["catalog", { workspaces: ["apps/*"], catalog: { db: "x" } }],
+    ["catalogs.web", { workspaces: { packages: ["apps/*"], catalogs: { web: { db: "x" } } } }],
+    ["catalogs.web", { workspaces: ["apps/*"], catalogs: { web: { db: "x" } } }],
+  ])("an alias of a Nech package in %s fails", (label, shape) => {
+    const spec = "npm:@nech/db@*";
+    const root = JSON.parse(JSON.stringify(shape).replace('"x"', JSON.stringify(spec)));
+    expect(checkPlanted({ "package.json": { name: "nech", private: true, ...root } })).toEqual([
+      `package.json: ${label}["db"] is "${spec}"; a catalog never holds a Nech package — depend on it as "@nech/db": "workspace:*"`,
+    ]);
   });
 });
