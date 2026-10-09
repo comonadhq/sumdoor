@@ -1,15 +1,41 @@
-// licenses gate (ADR 0001 D3–D4): every package resolved in bun.lock — shipped or not, direct or
-// transitive — is judged by the licence its installed package.json declares, and NOTICE.md §2.2
-// is rendered from the packages the apps ship. Standalone in B01/S2; B03/S1 folds it into
-// docs:check as the licenses leg, behaviour unchanged.
+// licenses gate (ADR 0001 D3–D4): every package resolved in bun.lock — shipped or not, direct
+// or transitive, for every platform — is judged by the licence its installed package.json
+// declares, and NOTICE.md §2.2 is rendered from the packages the apps ship. Standalone in
+// B01/S2; B03/S1 folds it into docs:check as the licenses leg, behaviour unchanged.
 //
 //   bun tooling/licenses.ts            the table on stdout
 //   bun tooling/licenses.ts --write    render NOTICE.md §2.2
 //   bun tooling/licenses.ts --check    exit 1 when §2.2 is stale or any package fails
+//   bun tooling/licenses.ts --local    the table for this checkout's node_modules alone
 //
-// The core (lockfile, SPDX evaluation, judging, rendering) is pure; `audit` and `main` read the disk.
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+// The first three judge an all-platform install made in a temporary directory: the manifests,
+// bun.lock and the in-repo sources they install from are copied there and installed with
+// `bun install --frozen-lockfile --os='*' --cpu='*' --ignore-scripts`, so every os/cpu-restricted
+// binary is judged on every machine and §2.2 renders the same on macOS and linux. An entry that
+// no platform Bun runs on installs (bun.lock records its os or cpu as "none") is read from its
+// lock-pinned registry tarball, integrity-checked, and what the judge reads of it is cached under
+// that integrity in node_modules/.cache/nech-licenses, so a warm run makes no request; a platform
+// package still absent fails. No URL's credentials reach the output.
+// `--local` is fast and offline but not authoritative: a platform package this machine did not
+// install is listed as not judged.
+//
+// The core (lockfile, SPDX evaluation, judging, rendering, tar reading) is pure; `audit`, the
+// installer and `main` read the disk and the network.
+import { createHash } from "node:crypto";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, isAbsolute, join, posix, relative, resolve, sep } from "node:path";
+import { gitEnv } from "./never-name";
 
 export const REPO_ROOT = resolve(import.meta.dir, "..");
 
@@ -35,15 +61,20 @@ export const COUNTED_ONLY: readonly string[] = [
   "Unlicense",
 ];
 // Source: ADR 0001 D4 — refused, never excepted: the GPL family (Lesser and Affero included),
-// SSPL, BUSL and non-commercial or source-available terms. Matched anywhere in an id, a WITH
-// exception or a non-SPDX value.
+// SSPL, BUSL and non-commercial or source-available terms, as SPDX ids or spelled out in words.
+// Matched anywhere in an id, a WITH exception or a non-SPDX value; the short source-available
+// ids keep word boundaries, so "CC0 1.0 Universal" is not read as RSAL.
 const REFUSED: ReadonlyArray<readonly [RegExp, string]> = [
-  [/gpl/i, "GPL family"],
-  [/sspl/i, "SSPL"],
-  [/busl|business source/i, "BUSL"],
-  [/cc-by-nc|non-?commercial/i, "non-commercial"],
-  [/elastic(?:-2\.0|[\s-]licen[cs]e)/i, "Elastic-2.0"],
+  [/gpl|general[\s-]*public[\s-]*licen[cs]e/i, "GPL family"],
+  [/sspl|server[\s-]*side[\s-]*public/i, "SSPL"],
+  [/busl|business[\s-]*source/i, "BUSL"],
+  [/cc-by-nc|non[\s-]?commercial/i, "non-commercial"],
+  [/elastic(?:-2\.0|[\s-]licen[cs]e)|\belv2\b/i, "Elastic-2.0"],
   [/commons[\s-]*clause/i, "Commons Clause"],
+  [
+    /source[\s-]*available|\brsal(?:v?\d|\b)|\bfsl-\d|functional[\s-]*source[\s-]*licen[cs]e|\bpolyform\b|sustainable[\s-]*use[\s-]*licen[cs]e/i,
+    "source-available",
+  ],
 ];
 
 export type LicenceException = { package: string; licence: string; reason: string };
@@ -69,7 +100,8 @@ export const EXCEPTIONS: readonly LicenceException[] = [
 ];
 
 // Tool-generated permissive source vendored into the tree (ADR 0001 D2); B06/S1 adds the base
-// components. Each row is judged by the allowlist alone and needs its NOTICE.md §2.1 row.
+// components. Each row is judged by the allowlist alone, as source edited in-repo (so never
+// "MPL-2.0 unmodified"), and needs its NOTICE.md §2.1 row.
 export const VENDORED: readonly VendoredSource[] = [];
 
 export const POLICY: Policy = {
@@ -87,6 +119,9 @@ const isRecord = (value: unknown): value is Json =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
 const compare = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
+const message = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error);
 
 // --- bun.lock -------------------------------------------------------------------------------
 
@@ -130,7 +165,19 @@ export function parseJsonc(text: string): unknown {
   return JSON.parse(out);
 }
 
-export type LockEntry = { key: string; name: string; version: string; meta: Json };
+// `registry` is the tuple's registry field ("" for the default registry); `integrity` the
+// tuple's sha-N digest, absent for workspace, file: and git entries; `resolution` the commit a
+// git entry resolved to, or a GitHub entry's `owner-repo-sha` tag — what Bun writes to the
+// installed package's `.bun-tag` — absent for every other entry.
+export type LockEntry = {
+  key: string;
+  name: string;
+  version: string;
+  meta: Json;
+  registry: string;
+  integrity: string | null;
+  resolution: string | null;
+};
 export type Lockfile = {
   workspaces: ReadonlyMap<string, Json>;
   entries: ReadonlyMap<string, LockEntry>;
@@ -159,7 +206,18 @@ export function parseLockfile(text: string): Lockfile {
     const parts = typeof ident === "string" ? splitIdent(ident) : null;
     if (parts === null)
       throw new Error(`bun.lock: packages["${key}"] is not a [name@version, …] tuple`);
-    entries.set(key, { key, ...parts, meta: tuple.slice(1).find(isRecord) ?? {} });
+    const rest = tuple.slice(1);
+    const isDigest = (v: unknown): v is string => typeof v === "string" && /^sha\d+-/.test(v);
+    const metaAt = rest.findIndex(isRecord);
+    const afterMeta = metaAt === -1 ? [] : rest.slice(metaAt + 1);
+    entries.set(key, {
+      key,
+      ...parts,
+      meta: rest.find(isRecord) ?? {},
+      registry: typeof tuple[1] === "string" ? tuple[1] : "",
+      integrity: rest.find(isDigest) ?? null,
+      resolution: afterMeta.find((v): v is string => typeof v === "string" && !isDigest(v)) ?? null,
+    });
   }
   const patched = isRecord(doc.patchedDependencies) ? Object.keys(doc.patchedDependencies) : [];
   return { workspaces, entries, patched };
@@ -201,44 +259,98 @@ export const isWorkspace = (entry: LockEntry): boolean =>
 export const isPlatformSpecific = (meta: Json): boolean =>
   "os" in meta || "cpu" in meta || "libc" in meta;
 
+// A registry entry's version is a semver; a git, GitHub, URL, tarball or file: one's is its source.
+const SEMVER = /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.+-]*)?$/;
+export const isRegistryEntry = (entry: LockEntry): boolean => SEMVER.test(entry.version);
+
+// The repository-relative directory of a file:/link: entry that stays inside the repository
+// (`sharp@file:./tooling/stubs/sharp` → tooling/stubs/sharp), else null: Nech's own source,
+// walked through like a workspace and never counted in §2.2, though its licence is still judged.
+// Bun writes these paths relative to the repository root; a tarball is a package, not source.
+export function ownSourcePath(entry: LockEntry): string | null {
+  const path = /^(?:file|link):(.+)$/.exec(entry.version)?.[1]?.replaceAll("\\", "/");
+  if (path === undefined || isAbsolute(path) || /\.(?:tgz|tar\.gz|tar)$/i.test(path)) return null;
+  const normal = posix.normalize(path);
+  const outside = normal === ".." || normal.startsWith("../");
+  return outside || normal.split("/").includes("node_modules") ? null : normal;
+}
+
 // The lock keys reachable from the `dependencies` (and optional ones) of apps/*, through
-// production edges only; a Nech package on the way is walked through, never counted.
-export function shippedKeys(lock: Lockfile): { keys: Set<string>; unresolved: string[] } {
+// production edges only: a registry package's required peers are followed, its `optionalPeers`
+// are not (an optional peer that ships is reached through a dependency edge of its own). A
+// Nech package on the way — a workspace or an in-repo file: source — is walked through, never
+// counted.
+export function shippedKeys(
+  lock: Lockfile,
+  own: (entry: LockEntry) => boolean = (entry) => ownSourcePath(entry) !== null,
+): { keys: Set<string>; unresolved: string[] } {
   const keys = new Set<string>();
   const unresolved: string[] = [];
   const walked = new Set<string>();
+  const walkedOwn = new Set<string>();
   const ownFields = ["dependencies", "optionalDependencies"];
-  const queue: Array<{ from: string; scope: string[]; manifest: Json; fields: string[] }> = [];
+  const none: ReadonlySet<string> = new Set();
+  type Item = {
+    from: string;
+    scope: string[];
+    manifest: Json;
+    fields: string[];
+    optionalPeers: ReadonlySet<string>;
+  };
+  const queue: Item[] = [];
   for (const [path, manifest] of lock.workspaces) {
     if (!/^apps\/[^/]+$/.test(path)) continue;
     walked.add(path);
     const scope = typeof manifest.name === "string" ? [manifest.name] : [];
-    queue.push({ from: path, scope, manifest, fields: ownFields });
+    queue.push({ from: path, scope, manifest, fields: ownFields, optionalPeers: none });
   }
   for (let item = queue.pop(); item; item = queue.pop()) {
     for (const field of item.fields) {
       for (const name of names(item.manifest, field)) {
+        if (field === "peerDependencies" && item.optionalPeers.has(name)) continue;
         const hit = resolveDependency(lock, item.scope, name);
         if (!hit) {
           if (field === "dependencies") unresolved.push(`${item.from} → ${name}`);
           continue;
         }
+        const scope = keySegments(hit.key);
         if (isWorkspace(hit)) {
           const path = hit.version.slice(hit.version.indexOf(":") + 1);
           const manifest = lock.workspaces.get(path);
           if (manifest && !walked.has(path)) {
             walked.add(path);
-            queue.push({ from: path, scope: [hit.name], manifest, fields: ownFields });
+            queue.push({
+              from: path,
+              scope: [hit.name],
+              manifest,
+              fields: ownFields,
+              optionalPeers: none,
+            });
+          }
+          continue;
+        }
+        if (own(hit)) {
+          if (!walkedOwn.has(hit.key)) {
+            walkedOwn.add(hit.key);
+            queue.push({
+              from: hit.key,
+              scope,
+              manifest: hit.meta,
+              fields: ownFields,
+              optionalPeers: none,
+            });
           }
           continue;
         }
         if (keys.has(hit.key)) continue;
         keys.add(hit.key);
+        const optional = Array.isArray(hit.meta.optionalPeers) ? hit.meta.optionalPeers : [];
         queue.push({
           from: hit.key,
-          scope: keySegments(hit.key),
+          scope,
           manifest: hit.meta,
           fields: [...ownFields, "peerDependencies"],
+          optionalPeers: new Set(optional.filter((peer) => typeof peer === "string")),
         });
       }
     }
@@ -313,7 +425,8 @@ export function licenceIds(text: string): Set<string> {
 
 type State = "allowed" | "refused" | "unlisted";
 type Outcome = { state: State; notes: string[] };
-type Subject = { name: string; patched: boolean };
+// `vendored`: source in the tree (a VENDORED row or an in-repo file: package), edited in-repo.
+type Subject = { name: string; patched: boolean; vendored?: boolean };
 
 const ALLOWED_LOWER = new Set(ALLOWED.map((id) => id.toLowerCase()));
 const NO_IDS: ReadonlySet<string> = new Set();
@@ -334,6 +447,9 @@ function judgeLeaf(
       : { state: "refused", notes: [`${shown} outside FONT_PACKAGES`] };
   }
   if (/^MPL-2\.0$/i.test(base)) {
+    if (subject.vendored) {
+      return { state: "refused", notes: [`${shown} vendored into the tree, so edited in-repo`] };
+    }
     return subject.patched
       ? { state: "refused", notes: [`${shown} patched through patchedDependencies`] }
       : { state: "allowed", notes: [] };
@@ -363,6 +479,7 @@ export type Candidate = {
   version: string;
   declared: string | null;
   patched: boolean;
+  vendored?: boolean;
 };
 export type Verdict = {
   ok: boolean;
@@ -480,8 +597,9 @@ export const isPatched = (keys: readonly string[], name: string, version: string
 export type PackageReport = Candidate & {
   shipped: boolean;
   platform: boolean;
-  source: "installed" | "lockfile" | "absent";
-  verdict: Verdict | null; // null: skipped, not installed on this platform
+  own: boolean; // an in-repo file:/link: source: judged, never counted in §2.2
+  source: "installed" | "registry" | "absent"; // registry: read from its lock-pinned tarball
+  verdict: Verdict | null; // null: not judged — `--local`, a platform package not installed here
 };
 
 export function checkExceptions(policy: Policy, packages: readonly PackageReport[]): string[] {
@@ -548,7 +666,8 @@ export function checkVendored(
       continue;
     }
     const expr = parseSpdx(row.licence);
-    const subject = { name: row.component, patched: false };
+    // Vendored source is owned and edited in-repo (ADR 0001 D2), so it is never "unmodified".
+    const subject = { name: row.component, patched: false, vendored: true };
     const outcome = expr
       ? evaluate(expr, (leaf) => judgeLeaf(leaf, subject, policy, NO_IDS))
       : null;
@@ -584,8 +703,9 @@ const plural = (n: number, noun: string): string => `${n} ${noun}${n === 1 ? "" 
 const spell = (ids: readonly string[]): string =>
   `${ids.slice(0, -1).join(", ")} and ${ids.at(-1)}`;
 
-// Deterministic on every platform: an os/cpu-restricted binary is installed only where it runs,
-// so it is counted once in a line of its own instead of under a licence.
+// Deterministic on every platform: rendered from the all-platform install, with each
+// os/cpu-restricted binary counted once in a line of its own instead of under a licence, because
+// a deployment installs only its own platform's.
 export function renderSection(rows: readonly ShippedRow[]): string {
   const counted = [
     ...new Map(
@@ -604,7 +724,7 @@ export function renderSection(rows: readonly ShippedRow[]): string {
     ).values(),
   ].sort((a, b) => compare(a.name, b.name) || compare(a.licence, b.licence));
   const lines = [
-    `_Rendered by \`bun tooling/licenses.ts --write\` from \`bun.lock\` and the installed packages; never edited by hand. Counted: the ${plural(counted.length, "package")} reachable from the \`dependencies\` of \`apps/*\`, production dependencies only, transitively._`,
+    `_Rendered by \`bun tooling/licenses.ts --write\` from \`bun.lock\` and an all-platform install of it; never edited by hand. Counted: the ${plural(counted.length, "package")} reachable from the \`dependencies\` of \`apps/*\`, production dependencies only, transitively; Nech's own packages, in-repo \`file:\` sources included, are walked through and never counted._`,
     "",
     "| Licence | Packages |",
     "|---|---|",
@@ -625,7 +745,7 @@ export function renderSection(rows: readonly ShippedRow[]): string {
   if (platform.size > 0) {
     lines.push(
       "",
-      `Not counted: ${plural(platform.size, "platform-specific binary package")} (\`os\`/\`cpu\`-restricted in \`bun.lock\`); each platform installs only its own, and the check judges them where they are installed.`,
+      `Not counted: ${plural(platform.size, "platform-specific binary package")} (\`os\`/\`cpu\`-restricted in \`bun.lock\`); a deployment installs only its own platform's, and the check judges every one of them.`,
     );
   }
   return lines.join("\n");
@@ -646,6 +766,163 @@ export function spliceSection(notice: string, body: string): string {
   return `${notice.slice(0, begin + BEGIN_MARKER.length)}\n${body}\n${notice.slice(end)}`;
 }
 
+// --- npm tarballs ----------------------------------------------------------------------------
+
+// The package.json at the top of an (ungzipped) npm tarball: `package/package.json` by
+// convention, any single top directory accepted, as npm does. Plain ustar, read without a library.
+export function tarManifest(tar: Uint8Array): Json | null {
+  const decoder = new TextDecoder();
+  const field = (from: number, length: number): string =>
+    decoder.decode(tar.subarray(from, from + length)).replace(/\0[\s\S]*$/, "");
+  for (let at = 0; at + 512 <= tar.length; ) {
+    const name = field(at, 100);
+    if (name === "") return null;
+    const size = Number.parseInt(field(at + 124, 12).trim() || "0", 8);
+    if (!Number.isFinite(size) || size < 0) return null;
+    const type = field(at + 156, 1);
+    const prefix = field(at + 345, 155);
+    const path = prefix ? `${prefix}/${name}` : name;
+    const body = at + 512;
+    if ((type === "" || type === "0") && /^[^/]+\/package\.json$/.test(path)) {
+      try {
+        const value: unknown = JSON.parse(decoder.decode(tar.subarray(body, body + size)));
+        return isRecord(value) ? value : null;
+      } catch {
+        return null;
+      }
+    }
+    at = body + Math.ceil(size / 512) * 512;
+  }
+  return null;
+}
+
+export const DEFAULT_REGISTRY = "https://registry.npmjs.org/";
+
+const SECRET_PARAM = /auth|token|pass|secret|key|sig|credential/i;
+
+// No credentials reach a message, the table or a CI log: a URL's userinfo becomes `***@`, the
+// value of a query parameter named like a token, a password, a secret or a key becomes `***`, and
+// so does an `_auth…=` / `_password=` value written outside a URL, as .npmrc spells them.
+export function redactUrls(text: string): string {
+  const urls = text.replace(/\b[a-z][a-z0-9+.-]*:\/\/[^\s"'<>`]*[^\s"'<>`.,:;!?)\]]/gi, (url) => {
+    const start = url.indexOf("://") + 3;
+    const length = url.slice(start).search(/[/?#]/);
+    const end = length === -1 ? url.length : start + length;
+    const authority = url.slice(start, end);
+    const host = authority.slice(authority.lastIndexOf("@") + 1);
+    const tail = url
+      .slice(end)
+      .replace(/([?&;])([^=&#;]*)=([^&#;]*)/g, (pair, separator: string, key: string) =>
+        SECRET_PARAM.test(key) ? `${separator}${key}=***` : pair,
+      );
+    return `${url.slice(0, start)}${host === authority ? "" : "***@"}${host}${tail}`;
+  });
+  return urls.replace(/\b(_auth\w*|_password)=(?!\*\*\*)[^\s&#;]+/gi, "$1=***");
+}
+
+// Where a registry entry's tarball lives: the lock's own URL when it records one, else the
+// registry it names (or the configured default) by the npm layout `<name>/-/<base>-<version>.tgz`.
+export function tarballUrl(entry: LockEntry, env: Record<string, string | undefined> = {}) {
+  if (!isRegistryEntry(entry)) return null;
+  if (/^https?:\/\/.+\.tgz$/i.test(entry.registry)) return entry.registry;
+  const registry =
+    entry.registry ||
+    env.BUN_CONFIG_REGISTRY ||
+    env.NPM_CONFIG_REGISTRY ||
+    env.npm_config_registry ||
+    DEFAULT_REGISTRY;
+  const base = entry.name.slice(entry.name.lastIndexOf("/") + 1);
+  return `${registry.replace(/\/*$/, "/")}${entry.name}/-/${base}-${entry.version}.tgz`;
+}
+
+export type Fetcher = (url: string, init: { signal: AbortSignal }) => Promise<Response>;
+
+// The package.json of an entry's lock-pinned tarball: fetched, checked against the integrity
+// bun.lock pins, ungzipped and read. Throws with the reason on any mismatch, the URL named
+// without its credentials.
+export async function fetchManifest(
+  entry: LockEntry,
+  env: Record<string, string | undefined> = process.env,
+  fetcher: Fetcher = fetch,
+): Promise<Json> {
+  const url = tarballUrl(entry, env);
+  const integrity = /^(sha\d+)-(\S+)/.exec(entry.integrity ?? "");
+  if (url === null || !integrity) {
+    throw new Error("not a registry package with an integrity in bun.lock");
+  }
+  const shown = redactUrls(url);
+  let bytes: Uint8Array<ArrayBuffer>;
+  try {
+    const response = await fetcher(url, { signal: AbortSignal.timeout(120_000) });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    bytes = new Uint8Array(await response.arrayBuffer());
+  } catch (error) {
+    throw new Error(`GET ${shown}: ${redactUrls(message(error))}`);
+  }
+  const [, algorithm = "", expected] = integrity;
+  if (createHash(algorithm).update(bytes).digest("base64") !== expected) {
+    throw new Error(`${shown} does not match the integrity bun.lock pins`);
+  }
+  const manifest = tarManifest(Bun.gunzipSync(bytes));
+  if (manifest === null || manifest.name !== entry.name || manifest.version !== entry.version) {
+    throw new Error(`${shown} holds no package.json for ${entry.name}@${entry.version}`);
+  }
+  return manifest;
+}
+
+// Where `installAllPlatforms` keeps what it read of lock-pinned tarballs: inside the checkout's
+// node_modules, so a fresh install starts cold and nothing is committed.
+export const tarballCacheDir = (root: string): string =>
+  join(root, "node_modules", ".cache", "nech-licenses");
+
+const JUDGED_FIELDS = ["name", "version", "license", "licenses"];
+const judgedFields = (manifest: Json): Json =>
+  Object.fromEntries(
+    JUDGED_FIELDS.filter((field) => field in manifest).map((field) => [field, manifest[field]]),
+  );
+
+export type TarballOptions = {
+  cacheDir?: string | null; // null: no cache
+  env?: Record<string, string | undefined>;
+  fetcher?: Fetcher;
+};
+
+// What the judge reads of an entry's lock-pinned tarball (its package.json's name, version,
+// license and licenses), cached in `<cacheDir>/<hex of the integrity digest>.json` beside the
+// integrity string itself. A cache file is written only once the tarball matched the integrity
+// bun.lock pins and its package.json was read, and trusted only for exactly that integrity,
+// name and version; anything else is a cold cache, and a cold cache fetches.
+export async function tarballManifest(
+  entry: LockEntry,
+  options: TarballOptions = {},
+): Promise<Json> {
+  const { cacheDir = null, env = process.env, fetcher = fetch } = options;
+  const digest = /^sha\d+-(\S+)/.exec(entry.integrity ?? "")?.[1];
+  const hex = digest === undefined ? "" : Buffer.from(digest, "base64").toString("hex");
+  const file = cacheDir === null || hex === "" ? null : join(cacheDir, `${hex}.json`);
+  const cached = file === null ? null : readJson(file);
+  if (
+    cached !== null &&
+    cached.integrity === entry.integrity &&
+    cached.name === entry.name &&
+    cached.version === entry.version
+  ) {
+    return judgedFields(cached);
+  }
+  const manifest = judgedFields(await fetchManifest(entry, env, fetcher));
+  if (file !== null) {
+    try {
+      mkdirSync(dirname(file), { recursive: true });
+      const partial = `${file}.${process.pid}.tmp`;
+      writeFileSync(partial, `${JSON.stringify({ integrity: entry.integrity, ...manifest })}\n`);
+      renameSync(partial, file);
+    } catch {
+      // An unwritable cache only leaves the next run cold; this run's verdict is the fetched one.
+    }
+  }
+  return manifest;
+}
+
 // --- the disk --------------------------------------------------------------------------------
 
 function readJson(path: string): Json | null {
@@ -657,44 +934,321 @@ function readJson(path: string): Json | null {
   }
 }
 
-// Bun's isolated store first (node_modules/.bun/<name>@<version>[+peer hash]), then the hoisted
-// layout along the lock key, then a file:/link: source; a registry package must match its ident.
-export function locateManifest(root: string, storeDirs: readonly string[], entry: LockEntry) {
+// Bun's store directory name (node_modules/.bun/<name>@<version>[+<peer hash>]): the ident with
+// each character outside [A-Za-z0-9@._-] as `+`. A long version part — a git or URL source — is
+// cut to its first 63 characters and followed by `+` and the wyhash of the whole part in hex
+// (measured on Bun 1.4.2), so two commits of one repository share the cut name and differ only
+// in that hash.
+const storeName = (text: string): string => text.replace(/[^A-Za-z0-9@._-]/g, "+");
+
+// How a store directory's name claims a source entry: `whole` when it carries the whole version
+// part (a peer hash may follow), `hashed` when it is cut and ends in Bun's hash of that part,
+// `cut` when only the cut prefix matches — another source's directory, or a Bun that hashes
+// differently.
+function storeClaim(dir: string, entry: LockEntry): "whole" | "hashed" | "cut" | null {
+  const prefix = `${storeName(entry.name)}@`;
+  if (!dir.startsWith(prefix)) return null;
+  const rest = dir.slice(prefix.length);
+  const version = storeName(entry.version);
+  if (rest === version) return "whole";
+  if (rest.startsWith(version) && /^\+[0-9a-f]+$/.test(rest.slice(version.length))) {
+    return "whole";
+  }
+  let claim: "cut" | null = null;
+  for (const shape of [/^(.+)\+([0-9a-f]{1,16})$/, /^(.+)\+([0-9a-f]{1,16})\+[0-9a-f]+$/]) {
+    const [, head, hash] = shape.exec(rest) ?? [];
+    if (head === undefined || hash === undefined || !version.startsWith(head)) continue;
+    if (BigInt(`0x${hash}`) === Bun.hash.wyhash(version)) return "hashed";
+    claim = "cut";
+  }
+  return claim;
+}
+
+// An entry's installed package.json, or the reason none can be trusted.
+export type Located = { manifest: Json | null; problem: string | null };
+
+const readTag = (dir: string): string | null => {
+  try {
+    return readFileSync(join(dir, ".bun-tag"), "utf8").trim() || null;
+  } catch {
+    return null;
+  }
+};
+
+// Bun's isolated store first, then the hoisted layout along the lock key, then a file:/link:
+// source. A registry package must match its ident. A git, GitHub, URL or tarball entry's version
+// is its source, so its installed manifest is matched by name, and its store directory must be
+// shown to be that source's: by the whole version part in its name, by Bun's hash of it after a
+// cut name, or by a `.bun-tag` holding the commit bun.lock resolved; a `.bun-tag` naming another
+// commit rules a directory out anywhere. Store directories that match by a cut name alone, or
+// confirmed ones holding different package.json files, fail closed: the licence cannot be judged.
+export function locateManifest(
+  root: string,
+  storeDirs: readonly string[],
+  entry: LockEntry,
+): Located {
   const local = /^(?:file|link):(.+)$/.exec(entry.version)?.[1];
-  const store = `${entry.name.replace("/", "+")}@${entry.version.replace(/[/:]/g, "+")}`;
-  const candidates = [
-    ...storeDirs
-      .filter((dir) => dir === store || dir.startsWith(`${store}+`))
-      .sort(compare)
-      .map((dir) => join(root, "node_modules", ".bun", dir, "node_modules", entry.name)),
+  const registry = isRegistryEntry(entry);
+  const inStore = (dir: string) =>
+    join(root, "node_modules", ".bun", dir, "node_modules", entry.name);
+  const read = (dir: string): Json | null => {
+    const manifest = readJson(join(dir, "package.json"));
+    if (!manifest) return null;
+    if (!registry && entry.resolution !== null) {
+      const tag = readTag(dir);
+      if (tag !== null && tag !== entry.resolution) return null;
+    }
+    if (local !== undefined) return manifest;
+    const named = manifest.name === entry.name;
+    return named && (!registry || manifest.version === entry.version) ? manifest : null;
+  };
+  const first = (dirs: readonly string[]): Located => {
+    for (const dir of dirs) {
+      const manifest = read(dir);
+      if (manifest) return { manifest, problem: null };
+    }
+    return { manifest: null, problem: null };
+  };
+  const fallbacks = [
     join(root, "node_modules", keySegments(entry.key).join("/node_modules/")),
     ...(local === undefined ? [] : [join(root, local)]),
   ];
-  for (const dir of candidates) {
-    const manifest = readJson(join(dir, "package.json"));
-    if (!manifest) continue;
-    if (local !== undefined) return manifest;
-    if (manifest.name === entry.name && manifest.version === entry.version) return manifest;
+  if (registry) {
+    const store = storeName(`${entry.name}@${entry.version}`);
+    const own = storeDirs.filter((dir) => dir === store || dir.startsWith(`${store}+`));
+    return first([...own.sort(compare).map(inStore), ...fallbacks]);
   }
-  return null;
+  const confirmed: string[] = [];
+  const cutOnly: string[] = [];
+  for (const dir of [...storeDirs].sort(compare)) {
+    const claim = storeClaim(dir, entry);
+    if (claim === null) continue;
+    const path = inStore(dir);
+    const tagged = entry.resolution !== null && readTag(path) === entry.resolution;
+    (claim === "cut" && !tagged ? cutOnly : confirmed).push(path);
+  }
+  const pool = confirmed.length > 0 ? confirmed : cutOnly;
+  const found = pool.map(read).filter((manifest): manifest is Json => manifest !== null);
+  const n = found.length;
+  if (confirmed.length === 0 && n > 0) {
+    const dirs = `${plural(n, "store dir")} ${n === 1 ? "matches" : "match"}`;
+    const problem = `ambiguous source install for ${entry.name}: ${dirs} by Bun's cut name alone, confirmed by neither its hash nor a .bun-tag; cannot judge`;
+    return { manifest: null, problem };
+  }
+  if (new Set(found.map((manifest) => JSON.stringify(manifest))).size > 1) {
+    const problem = `ambiguous source install for ${entry.name}: ${n} store dirs match; cannot judge`;
+    return { manifest: null, problem };
+  }
+  return n > 0 ? { manifest: found[0] ?? null, problem: null } : first(fallbacks);
+}
+
+const storeDirsOf = (dir: string): string[] => {
+  const store = join(dir, "node_modules", ".bun");
+  return existsSync(store) ? readdirSync(store) : [];
+};
+
+// The tree whose node_modules is judged. `authoritative`: an all-platform install, where a
+// platform package still absent fails; otherwise (`--local`) it is listed as not judged.
+export type InstalledTree = {
+  dir: string;
+  authoritative: boolean;
+  fetched: ReadonlyMap<string, Json>; // name@version → package.json from its lock-pinned tarball
+  unfetched: ReadonlyMap<string, string>; // name@version → why its tarball could not be read
+  dispose: () => void;
+};
+export type Installer = (root: string) => Promise<InstalledTree>;
+
+export const localTree = (root: string): InstalledTree => ({
+  dir: root,
+  authoritative: false,
+  fetched: new Map(),
+  unfetched: new Map(),
+  dispose: () => {},
+});
+
+// The local path a dependency spec installs from — file:, link:, a relative or absolute path, a
+// tarball — else null (a registry range, workspace:, catalog:, npm:, git, GitHub or URL spec).
+export function localSpecPath(spec: string): string | null {
+  const prefixed = /^(?:file|link):(.+)$/.exec(spec)?.[1];
+  if (prefixed !== undefined) return prefixed;
+  if (/^(?:\.{1,2}\/|\/)/.test(spec)) return spec;
+  return !/^[a-z][a-z0-9+.-]*:/i.test(spec) && /\.(?:tgz|tar\.gz|tar)$/i.test(spec) ? spec : null;
+}
+
+const DEPENDENCY_FIELDS = [
+  "dependencies",
+  "devDependencies",
+  "optionalDependencies",
+  "peerDependencies",
+];
+
+const strings = (value: unknown): string[] =>
+  typeof value === "string"
+    ? [value]
+    : isRecord(value)
+      ? Object.values(value).flatMap(strings)
+      : [];
+
+// Copies what `bun install --frozen-lockfile` reads into `dest`: the root package.json, bun.lock,
+// bunfig.toml and .npmrc when present, every workspace package.json the root `workspaces` globs
+// match, the patches `patchedDependencies` names, and every in-repo file:/link:/path/tarball
+// source a manifest, an override, a resolution or a catalog installs from (its node_modules left
+// behind). A local source outside the repository cannot be staged and throws. Returns the
+// staged repository-relative paths, sorted.
+export function stageInstall(root: string, dest: string): string[] {
+  const staged = new Set<string>();
+  const copy = (rel: string, required = false) => {
+    const from = join(root, rel);
+    if (!existsSync(from)) {
+      if (required) throw new Error(`${rel}: not found`);
+      return;
+    }
+    mkdirSync(dirname(join(dest, rel)), { recursive: true });
+    cpSync(from, join(dest, rel), {
+      recursive: true,
+      filter: (path) => !relative(from, path).split(sep).includes("node_modules"),
+    });
+    staged.add(rel.split(sep).join("/"));
+  };
+  const rootManifest = readJson(join(root, "package.json"));
+  if (!rootManifest) throw new Error("package.json: not found or not a JSON object");
+  for (const file of ["package.json", "bun.lock"]) copy(file, true);
+  for (const file of ["bunfig.toml", ".npmrc"]) copy(file);
+
+  const workspaces = rootManifest.workspaces;
+  const globs = (
+    Array.isArray(workspaces)
+      ? workspaces
+      : isRecord(workspaces) && Array.isArray(workspaces.packages)
+        ? workspaces.packages
+        : []
+  ).filter((glob): glob is string => typeof glob === "string");
+  const excluded = globs
+    .filter((glob) => glob.startsWith("!"))
+    .map((glob) => new Bun.Glob(glob.slice(1)));
+  const dirs = new Set<string>();
+  for (const glob of globs.filter((g) => !g.startsWith("!"))) {
+    const pattern = new Bun.Glob(`${glob.replace(/\/+$/, "")}/package.json`);
+    for (const file of pattern.scanSync({ cwd: root, onlyFiles: true })) {
+      const dir = dirname(file).split(sep).join("/");
+      if (dir.split("/").includes("node_modules") || excluded.some((g) => g.match(dir))) continue;
+      dirs.add(dir);
+    }
+  }
+
+  const sources: Array<{ from: string; spec: string }> = [];
+  const rootSpecs = [
+    ...DEPENDENCY_FIELDS.map((field) => rootManifest[field]),
+    rootManifest.overrides,
+    rootManifest.resolutions,
+    rootManifest.catalog,
+    rootManifest.catalogs,
+    isRecord(workspaces) ? workspaces.catalog : undefined,
+    isRecord(workspaces) ? workspaces.catalogs : undefined,
+  ].flatMap(strings);
+  for (const spec of rootSpecs) sources.push({ from: ".", spec });
+  for (const dir of [...dirs].sort(compare)) {
+    copy(join(dir, "package.json"));
+    const manifest = readJson(join(root, dir, "package.json")) ?? {};
+    for (const spec of DEPENDENCY_FIELDS.flatMap((field) => strings(manifest[field]))) {
+      sources.push({ from: dir, spec });
+    }
+  }
+  for (const { from, spec } of sources) {
+    const path = localSpecPath(spec);
+    if (path === null) continue;
+    const rel = relative(root, resolve(root, from, path));
+    if (rel === "") continue;
+    if (rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
+      throw new Error(
+        `${from === "." ? "package.json" : `${from}/package.json`}: ${spec} installs from outside the repository, which the all-platform install cannot stage`,
+      );
+    }
+    copy(rel);
+  }
+  for (const patch of strings(rootManifest.patchedDependencies)) copy(patch);
+  return [...staged].sort(compare);
+}
+
+// The authoritative tree: stage the install in a temporary directory, install every platform's
+// optional binaries there, and read from its lock-pinned tarball (or root's cache of it) each
+// platform entry Bun installs on no platform. The caller disposes of it.
+export async function installAllPlatforms(
+  root: string,
+  options: { fetcher?: Fetcher } = {},
+): Promise<InstalledTree> {
+  const dir = mkdtempSync(join(tmpdir(), "nech-licences-all-"));
+  const dispose = () => rmSync(dir, { recursive: true, force: true });
+  try {
+    stageInstall(root, dir);
+    // NODE_ENV=production would make Bun skip devDependencies, which are judged too; a hook's
+    // GIT_DIR or GIT_WORK_TREE would point the git Bun runs for a git source at another repository.
+    const env = { ...gitEnv(), NODE_ENV: "development", NO_COLOR: "1" };
+    const args = ["install", "--frozen-lockfile", "--os=*", "--cpu=*", "--ignore-scripts"];
+    const proc = Bun.spawnSync([process.execPath, ...args], {
+      cwd: dir,
+      env,
+      stdin: "ignore",
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      const output = `${proc.stdout.toString()}${proc.stderr.toString()}`.trim();
+      throw new Error(
+        `the all-platform install failed (\`bun ${args.join(" ")}\` exited ${proc.exitCode}): ${output.split("\n").slice(-6).join(" / ")}`,
+      );
+    }
+    const lock = parseLockfile(readFileSync(join(dir, "bun.lock"), "utf8"));
+    const storeDirs = storeDirsOf(dir);
+    const located = new Set<string>();
+    const missing = new Map<string, LockEntry>();
+    for (const entry of lock.entries.values()) {
+      if (isWorkspace(entry) || !isPlatformSpecific(entry.meta)) continue;
+      const id = `${entry.name}@${entry.version}`;
+      if (locateManifest(dir, storeDirs, entry).manifest) located.add(id);
+      else if (!missing.has(id)) missing.set(id, entry);
+    }
+    const fetched = new Map<string, Json>();
+    const unfetched = new Map<string, string>();
+    await Promise.all(
+      [...missing].map(async ([id, entry]) => {
+        if (located.has(id)) return;
+        try {
+          const cacheDir = tarballCacheDir(root);
+          fetched.set(id, await tarballManifest(entry, { cacheDir, fetcher: options.fetcher }));
+        } catch (error) {
+          unfetched.set(id, message(error));
+        }
+      }),
+    );
+    return { dir, authoritative: true, fetched, unfetched, dispose };
+  } catch (error) {
+    dispose();
+    throw error;
+  }
 }
 
 export type Audit = {
   packages: PackageReport[];
   own: number;
+  authoritative: boolean;
   section: string;
   notice: string | null;
   problems: string[];
 };
 
-export function audit(root: string, policy: Policy): Audit {
+// Judges `tree`'s install of root's bun.lock; NOTICE.md, patches and VENDORED paths are root's.
+export function audit(root: string, policy: Policy, tree: InstalledTree = localTree(root)): Audit {
   const lock = parseLockfile(readFileSync(join(root, "bun.lock"), "utf8"));
   const rootManifest = readJson(join(root, "package.json")) ?? {};
   const patchedKeys = [...lock.patched, ...names(rootManifest, "patchedDependencies")];
-  const shipped = shippedKeys(lock);
+  const isOwn = (entry: LockEntry): boolean => {
+    const path = ownSourcePath(entry);
+    return path !== null && existsSync(join(root, path));
+  };
+  const shipped = shippedKeys(lock, isOwn);
   const problems = shipped.unresolved.map((edge) => `bun.lock: ${edge} does not resolve`);
-  const storePath = join(root, "node_modules", ".bun");
-  const storeDirs = existsSync(storePath) ? readdirSync(storePath) : [];
+  const storeDirs = storeDirsOf(tree.dir);
 
   let own = 0;
   const groups = new Map<string, LockEntry[]>();
@@ -709,32 +1263,51 @@ export function audit(root: string, policy: Policy): Audit {
 
   const packages: PackageReport[] = [];
   for (const [id, entries] of groups) {
-    const { name, version, meta } = entries[0] as LockEntry;
-    const installed = entries.map((e) => locateManifest(root, storeDirs, e)).find(Boolean) ?? null;
-    const fromLock = installed ? null : declaredLicence(meta);
+    const { name, version } = entries[0] as LockEntry;
+    const located = entries.map((e) => locateManifest(tree.dir, storeDirs, e));
+    const ambiguous = located.find((l) => l.problem !== null)?.problem ?? null;
+    const installed = located.find((l) => l.manifest !== null)?.manifest ?? null;
+    const manifest = ambiguous === null ? (installed ?? tree.fetched.get(id) ?? null) : null;
+    const inRepo = entries.some(isOwn);
     const base = {
       name,
       version,
       patched: isPatched(patchedKeys, name, version),
+      vendored: inRepo,
+      own: inRepo,
       shipped: entries.some((entry) => shipped.keys.has(entry.key)),
       platform: entries.some((entry) => isPlatformSpecific(entry.meta)),
     };
-    if (installed || fromLock !== null) {
-      const declared = installed ? declaredLicence(installed) : fromLock;
+    if (manifest) {
+      const declared = declaredLicence(manifest);
       const report: PackageReport = {
         ...base,
         declared,
-        source: installed ? "installed" : "lockfile",
+        source: installed ? "installed" : "registry",
         verdict: judgeLicence({ ...base, declared }, policy),
       };
       packages.push(report);
       if (report.verdict && !report.verdict.ok) {
         problems.push(`${id}: ${report.verdict.licence} — ${report.verdict.reason}`);
       }
-    } else if (base.platform) {
+    } else if (ambiguous !== null) {
+      const verdict: Verdict = {
+        ok: false,
+        licence: "unknown",
+        basis: "unlisted",
+        reason: ambiguous,
+      };
+      packages.push({ ...base, declared: null, source: "absent", verdict });
+      problems.push(`${id}: ${ambiguous}`);
+    } else if (base.platform && !tree.authoritative) {
       packages.push({ ...base, declared: null, source: "absent", verdict: null });
     } else {
-      const reason = "not installed and bun.lock carries no licence: run `bun install`";
+      const unread = tree.unfetched.get(id);
+      const reason = !tree.authoritative
+        ? "not installed: run `bun install`"
+        : base.platform
+          ? `platform package not installed by \`bun install --os='*' --cpu='*'\`${unread ? ` and its lock-pinned tarball could not be read (${unread})` : ""}: its licence cannot be judged, so it fails`
+          : "not installed by the all-platform install: its licence cannot be judged, so it fails";
       const verdict: Verdict = { ok: false, licence: "unknown", basis: "unlisted", reason };
       packages.push({ ...base, declared: null, source: "absent", verdict });
       problems.push(`${id}: ${reason}`);
@@ -751,24 +1324,27 @@ export function audit(root: string, policy: Policy): Audit {
       .filter((p) => p.shipped)
       .map((p) => ({ ...p, licence: p.verdict?.licence ?? p.declared ?? "unknown" })),
   );
-  return { packages, own, section, notice, problems };
+  return { packages, own, authoritative: tree.authoritative, section, notice, problems };
 }
 
 export function formatTable(result: Audit): string {
   const status = (p: PackageReport): string => {
-    if (!p.verdict) return "skipped: not installed on this platform";
-    if (p.verdict.ok) return p.verdict.basis === "exception" ? "ok (EXCEPTIONS)" : "ok";
+    if (!p.verdict) return "not judged: not installed on this machine (--local)";
+    const from = p.source === "registry" ? " (lock-pinned tarball)" : "";
+    if (p.verdict.ok) return `${p.verdict.basis === "exception" ? "ok (EXCEPTIONS)" : "ok"}${from}`;
     return `FAIL ${p.verdict.basis}: ${p.verdict.reason}`;
   };
   const rows = [
     ["Package", "Version", "Licence", "Shipped", "Verdict"],
-    ...result.packages.map((p) => [
-      p.name,
-      p.version,
-      p.verdict?.licence ?? "—",
-      p.shipped ? "yes" : "",
-      status(p),
-    ]),
+    ...result.packages.map((p) =>
+      [
+        p.name,
+        p.version,
+        p.verdict?.licence ?? "—",
+        p.own ? "in-repo" : p.shipped ? "yes" : "",
+        status(p),
+      ].map(redactUrls),
+    ),
   ];
   const widths = [0, 1, 2, 3].map((i) => Math.max(...rows.map((row) => (row[i] ?? "").length)));
   const lines = rows.map((row) =>
@@ -776,33 +1352,49 @@ export function formatTable(result: Audit): string {
   );
   const judged = result.packages.filter((p) => p.verdict).length;
   const failed = result.packages.filter((p) => p.verdict && !p.verdict.ok).length;
-  const skipped = result.packages.length - judged;
+  const fromTarballs = result.packages.filter((p) => p.source === "registry").length;
+  const unjudged = result.packages.length - judged;
+  const scope = result.authoritative
+    ? `on an all-platform install (${fromTarballs} from lock-pinned tarballs)`
+    : `on this machine's node_modules (--local, not authoritative: ${unjudged} platform packages not installed here are not judged; run without --local)`;
   lines.push(
     "",
-    `${judged} judged · ${failed} failed · ${skipped} not installed on this platform (judged where installed) · ${result.own} Nech's own packages skipped`,
+    `${judged} judged ${scope} · ${failed} failed · ${result.own} Nech's own workspaces skipped`,
   );
   return lines.join("\n");
 }
 
-export type RunOptions = { root?: string; policy?: Policy; print?: (line: string) => void };
+export type RunOptions = {
+  root?: string;
+  policy?: Policy;
+  print?: (line: string) => void;
+  install?: Installer; // the all-platform install; tests plant one
+};
 
-export function main(args: readonly string[], options: RunOptions = {}): number {
+export async function main(args: readonly string[], options: RunOptions = {}): Promise<number> {
   const root = options.root ?? REPO_ROOT;
-  const print = options.print ?? ((line: string) => console.log(line));
+  const out = options.print ?? ((line: string) => console.log(line));
+  // A version, a reason or the installer's output may carry a URL with credentials.
+  const print = (line: string) => out(redactUrls(line));
   const mode = args[0] ?? "table";
-  if (args.length > 1 || !["table", "--write", "--check"].includes(mode)) {
-    print("usage: bun tooling/licenses.ts [--write | --check]");
+  if (args.length > 1 || !["table", "--write", "--check", "--local"].includes(mode)) {
+    print("usage: bun tooling/licenses.ts [--write | --check | --local]");
     return 2;
   }
+  let tree: InstalledTree | null = null;
   let result: Audit;
   try {
-    result = audit(root, options.policy ?? POLICY);
+    tree =
+      mode === "--local" ? localTree(root) : await (options.install ?? installAllPlatforms)(root);
+    result = audit(root, options.policy ?? POLICY, tree);
   } catch (error) {
-    print(`licenses: ${error instanceof Error ? error.message : String(error)}`);
+    print(`licenses: ${message(error)}`);
     return 1;
+  } finally {
+    tree?.dispose();
   }
   const problems = [...result.problems];
-  if (mode === "table") {
+  if (mode === "table" || mode === "--local") {
     print(formatTable(result));
   } else if (result.notice === null || readSection(result.notice) === null) {
     problems.push(`NOTICE.md: §2.2 needs ${BEGIN_MARKER} … ${END_MARKER}`);
@@ -816,9 +1408,12 @@ export function main(args: readonly string[], options: RunOptions = {}): number 
   for (const problem of problems) print(`FAIL ${problem}`);
   if (problems.length === 0 && mode === "--check") {
     const judged = result.packages.filter((p) => p.verdict).length;
-    print(`licenses: clean — ${judged} packages judged, NOTICE.md §2.2 current`);
+    const fromTarballs = result.packages.filter((p) => p.source === "registry").length;
+    print(
+      `licenses: clean — ${judged} packages judged on an all-platform install (${fromTarballs} from lock-pinned tarballs), NOTICE.md §2.2 current`,
+    );
   }
   return problems.length > 0 ? 1 : 0;
 }
 
-if (import.meta.main) process.exit(main(process.argv.slice(2)));
+if (import.meta.main) process.exit(await main(process.argv.slice(2)));

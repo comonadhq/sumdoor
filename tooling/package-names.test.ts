@@ -1,13 +1,24 @@
 // Package names (ADR 0004 D2): the root manifest is `nech` and private; every other package.json
 // Nech owns is `@nech/<kebab-case>` and private unless it is in PUBLISHED; every dependency on an
-// @nech/* package is spelled `workspace:*`. Workspace manifests come from the root's `workspaces`
-// globs; nested manifests (tooling/stubs/**) come from `git ls-files -co --exclude-standard`, so a
-// manifest outside the globs is held to the same rules. Stays in `bun run test` after B03/S1.
+// @nech/* package is spelled `workspace:*` — under its own name, never through an `npm:` alias or a
+// `file:`/`link:` path into the repository, which install and run but drop out of the declared
+// graph `turbo prune` walks (AGENTS.md §9). Root `overrides` are not dependencies and stay out of
+// scope. Workspace manifests come from the root's `workspaces` globs; nested manifests
+// (tooling/stubs/**) come from `git ls-files -co --exclude-standard`, so a manifest outside the
+// globs is held to the same rules. Stays in `bun run test` after B03/S1.
 import { describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 const REPO_ROOT = resolve(import.meta.dir, "..");
 
@@ -18,6 +29,9 @@ const ROOT_NAME = "nech";
 const PACKAGE_NAME = /^@nech\/[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 const SCOPE = "@nech/";
 const WORKSPACE_SPEC = "workspace:*";
+const NECH_ALIAS = /^npm:(@nech\/[^@\s]+)/;
+// `file:` and `link:` specs, and the bare local paths a package manager also reads as one.
+const PATH_SPEC = /^(?:file:|link:|\.{1,2}\/|\/|~\/)/;
 const DEPENDENCY_FIELDS = [
   "dependencies",
   "devDependencies",
@@ -99,7 +113,31 @@ export function listManifests(root: string): Manifests {
   return { workspaces: [...workspaces].sort(), nested: [...new Set(nested)].sort() };
 }
 
-function checkDependencies(path: string, manifest: Manifest): string[] {
+function within(root: string, target: string): boolean {
+  const rel = relative(root, target);
+  return rel === "" || (!isAbsolute(rel) && rel.split(sep)[0] !== "..");
+}
+
+// A `file:` or `link:` spec read as a path from the manifest's directory (a `file://` URL as its
+// absolute path); null when it points outside the repository. An absolute spelling through a
+// symlinked parent (macOS's /var) is compared by real path.
+function pathIntoRepo(root: string, manifestPath: string, spec: string): string | null {
+  const rest = spec.replace(PATH_SPEC, "").replace(/^\/\/[^/]*/, "");
+  const target = resolve(root, dirname(manifestPath), rest);
+  const inside =
+    within(root, target) ||
+    (existsSync(target) && within(realpathSync(root), realpathSync(target)));
+  return inside ? target : null;
+}
+
+// The @nech/* name the target directory declares, or a placeholder when it declares none.
+function packageNameAt(dir: string): string {
+  const manifest = readManifest(dir, "package.json");
+  const name = typeof manifest === "string" ? undefined : manifest.name;
+  return typeof name === "string" && name.startsWith(SCOPE) ? name : `${SCOPE}<name>`;
+}
+
+function checkDependencies(root: string, path: string, manifest: Manifest): string[] {
   const problems: string[] = [];
   for (const field of DEPENDENCY_FIELDS) {
     const deps = manifest[field];
@@ -109,30 +147,90 @@ function checkDependencies(path: string, manifest: Manifest): string[] {
       continue;
     }
     for (const [dep, spec] of Object.entries(deps)) {
+      const at = `${path}: ${field}["${dep}"]`;
       if (dep.startsWith(SCOPE)) {
         if (spec !== WORKSPACE_SPEC) {
-          problems.push(
-            `${path}: ${field}["${dep}"] is ${JSON.stringify(spec)}, expected "${WORKSPACE_SPEC}"`,
-          );
+          problems.push(`${at} is ${JSON.stringify(spec)}, expected "${WORKSPACE_SPEC}"`);
         }
-      } else if (typeof spec === "string" && spec.startsWith("workspace:")) {
-        problems.push(`${path}: ${field}["${dep}"] takes the workspace protocol outside ${SCOPE}*`);
+        continue;
+      }
+      if (typeof spec !== "string") continue;
+      if (spec.startsWith("workspace:")) {
+        problems.push(`${at} takes the workspace protocol outside ${SCOPE}*`);
+        continue;
+      }
+      const use = (name: string) => `depend on it as "${name}": "${WORKSPACE_SPEC}"`;
+      const alias = NECH_ALIAS.exec(spec)?.[1];
+      if (alias !== undefined) {
+        problems.push(
+          `${at} is ${JSON.stringify(spec)}, an alias of a Nech package; ${use(alias)}`,
+        );
+        continue;
+      }
+      const target = PATH_SPEC.test(spec) ? pathIntoRepo(root, path, spec) : null;
+      if (target !== null) {
+        const name = packageNameAt(target);
+        problems.push(`${at} is ${JSON.stringify(spec)}, a path into the repository; ${use(name)}`);
       }
     }
   }
   return problems;
 }
 
-function checkRoot(manifest: Manifest): string[] {
+function checkRoot(root: string, manifest: Manifest): string[] {
   const problems: string[] = [];
   if (manifest.name !== ROOT_NAME) {
     problems.push(`package.json: root name is ${JSON.stringify(manifest.name)}, expected "nech"`);
   }
   if (manifest.private !== true) problems.push(`package.json: root must be "private": true`);
-  return [...problems, ...checkDependencies("package.json", manifest)];
+  return [
+    ...problems,
+    ...checkCatalogs(root, manifest),
+    ...checkDependencies(root, "package.json", manifest),
+  ];
 }
 
-function checkPackage(path: string, manifest: Manifest, published: ReadonlySet<string>): string[] {
+// A `catalog:` dependency takes its spec from the root catalogs, so an alias or a path hidden there
+// reaches a Nech package as surely as one written in the dependency itself.
+function checkCatalogs(root: string, manifest: Manifest): string[] {
+  const problems: string[] = [];
+  const workspaces = isRecord(manifest.workspaces) ? manifest.workspaces : {};
+  const named: Array<[string, unknown]> = [
+    ["workspaces.catalog", workspaces.catalog],
+    ["catalog", manifest.catalog],
+  ];
+  for (const source of [workspaces.catalogs, manifest.catalogs]) {
+    if (!isRecord(source)) continue;
+    for (const [name, entries] of Object.entries(source)) named.push([`catalogs.${name}`, entries]);
+  }
+  for (const [label, entries] of named) {
+    if (!isRecord(entries)) continue;
+    for (const [dep, spec] of Object.entries(entries)) {
+      if (typeof spec !== "string") continue;
+      const at = `package.json: ${label}["${dep}"]`;
+      const alias = NECH_ALIAS.exec(spec)?.[1];
+      if (alias !== undefined || dep.startsWith(SCOPE)) {
+        problems.push(
+          `${at} is ${JSON.stringify(spec)}; a catalog never holds a Nech package — depend on it as "${alias ?? dep}": "${WORKSPACE_SPEC}"`,
+        );
+        continue;
+      }
+      if (PATH_SPEC.test(spec) && pathIntoRepo(root, "package.json", spec) !== null) {
+        problems.push(
+          `${at} is ${JSON.stringify(spec)}, a path into the repository; a catalog holds registry versions only`,
+        );
+      }
+    }
+  }
+  return problems;
+}
+
+function checkPackage(
+  root: string,
+  path: string,
+  manifest: Manifest,
+  published: ReadonlySet<string>,
+): string[] {
   const problems: string[] = [];
   const name = manifest.name;
   if (typeof name !== "string") {
@@ -143,7 +241,7 @@ function checkPackage(path: string, manifest: Manifest, published: ReadonlySet<s
   if (manifest.private !== true && !(typeof name === "string" && published.has(name))) {
     problems.push(`${path}: "private": true is required for a package outside PUBLISHED`);
   }
-  return [...problems, ...checkDependencies(path, manifest)];
+  return [...problems, ...checkDependencies(root, path, manifest)];
 }
 
 export function checkPackageNames(
@@ -151,12 +249,15 @@ export function checkPackageNames(
   published: ReadonlySet<string> = PUBLISHED,
 ): string[] {
   const rootManifest = readManifest(root, "package.json");
-  const problems = typeof rootManifest === "string" ? [rootManifest] : checkRoot(rootManifest);
+  const problems =
+    typeof rootManifest === "string" ? [rootManifest] : checkRoot(root, rootManifest);
   const { workspaces, nested } = listManifests(root);
   for (const path of [...workspaces, ...nested].sort()) {
     const manifest = readManifest(root, path);
     problems.push(
-      ...(typeof manifest === "string" ? [manifest] : checkPackage(path, manifest, published)),
+      ...(typeof manifest === "string"
+        ? [manifest]
+        : checkPackage(root, path, manifest, published)),
     );
   }
   return problems;
@@ -171,6 +272,7 @@ const CLEAN_TREE: Record<string, Manifest> = {
     name: "nech",
     private: true,
     workspaces: { packages: ["apps/*", "packages/*", "tooling"], catalog: { hono: "4.13.13" } },
+    overrides: { sharp: "file:./tooling/stubs/sharp" },
   },
   "apps/api/package.json": {
     name: "@nech/api",
@@ -306,6 +408,77 @@ describe("package names, planted controls", () => {
     ]);
   });
 
+  test("an @nech/* package reached through an npm: alias fails", () => {
+    expect(
+      checkPlanted({
+        "apps/api/package.json": {
+          name: "@nech/api",
+          private: true,
+          dependencies: { db: "npm:@nech/db@*" },
+        },
+      }),
+    ).toEqual([
+      'apps/api/package.json: dependencies["db"] is "npm:@nech/db@*", an alias of a Nech package; depend on it as "@nech/db": "workspace:*"',
+    ]);
+  });
+
+  test.each([
+    ["file:../../packages/db", "@nech/db"],
+    ["link:../../packages/db", "@nech/db"],
+    ["file:./vendor/db.tgz", "@nech/<name>"],
+  ])("a dependency spelled %p, a path into the repository, fails", (spec, name) => {
+    expect(
+      checkPlanted({
+        "apps/api/package.json": { name: "@nech/api", private: true, dependencies: { db: spec } },
+      }),
+    ).toEqual([
+      `apps/api/package.json: dependencies["db"] is "${spec}", a path into the repository; depend on it as "${name}": "workspace:*"`,
+    ]);
+  });
+
+  test("an absolute path into the repository fails, as a file:// URL or through a symlink", () => {
+    const { problems, url, real } = withPlanted({}, (dir) => {
+      const url = `file://${dir}/packages/db`;
+      const real = `file:${realpathSync(dir)}/packages/tsconfig`;
+      writeFileSync(
+        join(dir, "apps/api/package.json"),
+        JSON.stringify({ name: "@nech/api", private: true, dependencies: { db: url, ts: real } }),
+      );
+      return { problems: checkPackageNames(dir), url, real };
+    });
+
+    expect(problems).toEqual([
+      `apps/api/package.json: dependencies["db"] is "${url}", a path into the repository; depend on it as "@nech/db": "workspace:*"`,
+      `apps/api/package.json: dependencies["ts"] is "${real}", a path into the repository; depend on it as "@nech/tsconfig": "workspace:*"`,
+    ]);
+  });
+
+  test("an alias of another package and a path outside the repository are not this gate's", () => {
+    expect(
+      checkPlanted({
+        "apps/api/package.json": {
+          name: "@nech/api",
+          private: true,
+          dependencies: { pad: "npm:left-pad@1.3.0", db: "file:../../../elsewhere/db" },
+        },
+      }),
+    ).toEqual([]);
+  });
+
+  test("a root override is not a dependency; the same spec as a dependency fails", () => {
+    const root = CLEAN_TREE["package.json"];
+
+    expect(root?.overrides).toEqual({ sharp: "file:./tooling/stubs/sharp" });
+    expect(checkPlanted()).toEqual([]);
+    expect(
+      checkPlanted({
+        "package.json": { ...root, devDependencies: { sharp: "file:./tooling/stubs/sharp" } },
+      }),
+    ).toEqual([
+      'package.json: devDependencies["sharp"] is "file:./tooling/stubs/sharp", a path into the repository; depend on it as "@nech/sharp-stub": "workspace:*"',
+    ]);
+  });
+
   test("a non-private package fails, whether private is false or missing", () => {
     expect(
       checkPlanted({
@@ -384,5 +557,38 @@ describe("package names, planted controls", () => {
       "tooling/package.json",
       "tooling/stubs/sharp/package.json",
     ]);
+  });
+});
+
+describe("bare paths and catalogs", () => {
+  test("a bare relative path into the repository fails", () => {
+    const problems = checkPlanted({
+      "apps/api/package.json": {
+        name: "@nech/api",
+        private: true,
+        dependencies: { db: "../../packages/db" },
+      },
+    });
+    expect(
+      problems.some((p) =>
+        p.includes('dependencies["db"] is "../../packages/db", a path into the repository'),
+      ),
+    ).toBe(true);
+  });
+
+  test("a catalog entry aliasing a Nech package or a path into the repository fails", () => {
+    const problems = checkPlanted({
+      "package.json": {
+        name: "nech",
+        private: true,
+        workspaces: {
+          packages: ["apps/*", "packages/*", "tooling"],
+          catalog: { db: "npm:@nech/db@*", local: "file:./packages/db", hono: "4.13.13" },
+        },
+      },
+    });
+    expect(problems.filter((p) => p.startsWith("package.json: workspaces.catalog"))).toHaveLength(
+      2,
+    );
   });
 });

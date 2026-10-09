@@ -36,11 +36,11 @@ The licence is confirmed from the installed package by the block named in the la
 ### 2.2 Dependency licences (generated)
 
 <!-- licenses:begin -->
-_Rendered by `bun tooling/licenses.ts --write` from `bun.lock` and the installed packages; never edited by hand. Counted: the 17 packages reachable from the `dependencies` of `apps/*`, production dependencies only, transitively._
+_Rendered by `bun tooling/licenses.ts --write` from `bun.lock` and an all-platform install of it; never edited by hand. Counted: the 16 packages reachable from the `dependencies` of `apps/*`, production dependencies only, transitively; Nech's own packages, in-repo `file:` sources included, are walked through and never counted._
 
 | Licence | Packages |
 |---|---|
-| MIT | 11 |
+| MIT | 10 |
 | Apache-2.0 | 2 |
 | 0BSD | 1 |
 | BSD-3-Clause | 1 |
@@ -55,7 +55,7 @@ Shipped packages outside MIT, ISC, BSD-2-Clause, BSD-3-Clause, 0BSD, CC0-1.0 and
 | `baseline-browser-mapping` | Apache-2.0 |
 | `caniuse-lite` | CC-BY-4.0 |
 
-Not counted: 8 platform-specific binary packages (`os`/`cpu`-restricted in `bun.lock`); each platform installs only its own, and the check judges them where they are installed.
+Not counted: 8 platform-specific binary packages (`os`/`cpu`-restricted in `bun.lock`); a deployment installs only its own platform's, and the check judges every one of them.
 <!-- licenses:end -->
 
 ### 2.3 Data sources and services

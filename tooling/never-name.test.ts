@@ -9,6 +9,7 @@ import {
   formatHit,
   gitEnv,
   LIST_PATH,
+  listFiles,
   parseList,
   REPO_ROOT,
   readList,
@@ -23,6 +24,12 @@ const SEED = [
   "8d9ecc207d67978603166b4e8018228a8b20bb72b8ac5cd49dcfa2382d16934c",
   "830fb3fa0ba8e885414c2b7c59d5949f60d6738a0f0b0b163b030c204f03f9bb",
 ];
+
+// How the report names path n: the command that prints it, spelled out so the text is pinned.
+const where = (n: number) =>
+  `path #${n} (\`git ls-files -co --exclude-standard | sed -n '${n}p'\`)`;
+
+const command = (problem: string) => problem.match(/\(`([^`]+)`\)/)?.[1] ?? "";
 
 describe("never-name.sha256", () => {
   test("parses clean and carries the five seed hashes", () => {
@@ -211,9 +218,196 @@ describe("path control", () => {
     expect(pathHits).toEqual([{ index: 2, prefix: hash.slice(0, 8) }]);
     const report = checkNeverName(root, list);
     expect(report.ok).toBe(false);
-    expect(report.problems).toEqual([
-      `path #2 in \`git ls-files -co --exclude-standard\`: ${hash.slice(0, 8)}`,
-    ]);
+    expect(report.problems).toEqual([`${where(2)}: ${hash.slice(0, 8)}`]);
     expect(report.problems.join("\n").toLowerCase()).not.toContain(token);
+  });
+});
+
+describe("path and content control", () => {
+  // A file whose path and content both carry the token: its content hits are named by the path's
+  // list position too, so neither the report nor the command's output ever holds the token —
+  // whether it sits in the file name (mixed case here) or in a directory above the file.
+  const token = `q${randomBytes(12).toString("hex")}`;
+  const mixed = `${token.slice(0, 7).toUpperCase()}${token.slice(7)}`;
+  const hash = sha256(token);
+  const prefix = hash.slice(0, 8);
+  let root = "";
+  let list = "";
+
+  const put = (path: string, content: string) => {
+    const full = join(root, path);
+    mkdirSync(dirname(full), { recursive: true });
+    writeFileSync(full, content);
+  };
+
+  beforeAll(() => {
+    const base = mkdtempSync(join(tmpdir(), "never-name-both-"));
+    root = join(base, "tree");
+    list = join(base, "test-only.sha256");
+    mkdirSync(root);
+    execFileSync("git", ["-C", root, "init", "-q"], { stdio: "pipe", env: gitEnv() });
+    writeFileSync(list, `${hash}\n`);
+    // Listed as 1 docs/clean.md, 2 docs/<token>-notes.md, 3 <token>/index.ts, 4 src/<MIXED>-Client.ts.
+    put("docs/clean.md", "# Clean\n");
+    put(`docs/${token}-notes.md`, `# Notes\nsee ${token}\n`);
+    put(`${token}/index.ts`, `export const t = "${token}";\n`);
+    put(`src/${mixed}-Client.ts`, `// ${mixed}\nexport const c = 3;\n`);
+  });
+
+  afterAll(() => {
+    if (root !== "") rmSync(dirname(root), { recursive: true, force: true });
+  });
+
+  test("content hits in such a file are named by list position, never by path", () => {
+    const { hits, pathHits } = scanTree(root, readList(list).hashes);
+    expect(JSON.stringify({ hits, pathHits }).toLowerCase()).not.toContain(token);
+    expect(hits).toEqual([]);
+    expect(pathHits).toEqual([
+      { index: 2, prefix },
+      { index: 2, line: 2, prefix },
+      { index: 3, prefix },
+      { index: 3, line: 1, prefix },
+      { index: 4, prefix },
+      { index: 4, line: 1, prefix },
+    ]);
+  });
+
+  test("the report never holds the token", () => {
+    const report = checkNeverName(root, list);
+    expect(report.ok).toBe(false);
+    expect(report.problems.join("\n").toLowerCase()).not.toContain(token);
+    expect(report.problems).toEqual([
+      `${where(2)}: ${prefix}`,
+      `${where(2)}:2: ${prefix}`,
+      `${where(3)}: ${prefix}`,
+      `${where(3)}:1: ${prefix}`,
+      `${where(4)}: ${prefix}`,
+      `${where(4)}:1: ${prefix}`,
+    ]);
+  });
+
+  test("the command exits 1 and prints no token", () => {
+    const run = spawnSync(
+      process.execPath,
+      [join(import.meta.dir, "never-name.ts"), "--root", root, "--list", list],
+      { encoding: "utf8" },
+    );
+    expect(run.status).toBe(1);
+    expect(`${run.stdout}${run.stderr}`.toLowerCase()).not.toContain(token);
+    expect(run.stderr).toContain(`${where(2)}:2: ${prefix}`);
+  });
+});
+
+describe("path position control", () => {
+  // Positions count in git's own order — untracked files first, an unmerged path once per stage —
+  // so the command a path hit prints names the file it means. Sorting or de-duplicating the
+  // listing would send the reader to a clean file.
+  const token = `r${randomBytes(12).toString("hex")}`;
+  const hash = sha256(token);
+  const prefix = hash.slice(0, 8);
+  const untracked = `m-${token}.ts`;
+  const tracked = `y-${token}.ts`;
+  let root = "";
+  let list = "";
+
+  // Setup runs without the machine's git config, so no hook, signing or merge default interferes.
+  const setupEnv = { ...gitEnv(), GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
+  const identity = ["-c", "user.name=nech", "-c", "user.email=nech@example.invalid"];
+  const git = (...args: string[]) =>
+    spawnSync("git", ["-C", root, ...identity, ...args], { encoding: "utf8", env: setupEnv });
+  const must = (...args: string[]) => {
+    const run = git(...args);
+    if (run.status !== 0) throw new Error(`git ${args.join(" ")}: ${run.stderr}`);
+  };
+
+  beforeAll(() => {
+    const base = mkdtempSync(join(tmpdir(), "never-name-order-"));
+    root = join(base, "tree");
+    list = join(base, "test-only.sha256");
+    mkdirSync(root);
+    writeFileSync(list, `${hash}\n`);
+    must("init", "-q");
+    writeFileSync(join(root, "a.ts"), "export const a = 1;\n");
+    writeFileSync(join(root, "c.ts"), "export const c = 0;\n");
+    writeFileSync(join(root, tracked), "export const y = 1;\n");
+    must("add", "-A");
+    must("commit", "-q", "-m", "base");
+    must("checkout", "-q", "-b", "side");
+    writeFileSync(join(root, "c.ts"), "export const c = 2;\n");
+    must("commit", "-q", "-am", "side");
+    must("checkout", "-q", "-");
+    writeFileSync(join(root, "c.ts"), "export const c = 1;\n");
+    must("commit", "-q", "-am", "main");
+    // Conflicts on c.ts, so git lists it once per stage.
+    if (git("merge", "-q", "--no-ff", "--no-edit", "side").status === 0) {
+      throw new Error("the merge was meant to conflict on c.ts");
+    }
+    // Untracked: git lists it before every tracked path, though it sorts between them.
+    writeFileSync(join(root, untracked), "export const m = 2;\n");
+  });
+
+  afterAll(() => {
+    if (root !== "") rmSync(dirname(root), { recursive: true, force: true });
+  });
+
+  test("the tree lists an untracked file first and an unmerged path three times", () => {
+    expect(listFiles(root)).toEqual([untracked, "a.ts", "c.ts", "c.ts", "c.ts", tracked]);
+  });
+
+  test("a path hit's number is its line in git's output, so the printed command names it", () => {
+    expect(scanTree(root, readList(list).hashes).pathHits).toEqual([
+      { index: 1, prefix },
+      { index: 6, prefix },
+    ]);
+    const report = checkNeverName(root, list);
+    expect(report.problems).toEqual([`${where(1)}: ${prefix}`, `${where(6)}: ${prefix}`]);
+    const named = report.problems.map((problem) => {
+      const run = spawnSync("sh", ["-c", command(problem)], {
+        cwd: root,
+        encoding: "utf8",
+        env: gitEnv(),
+      });
+      return run.stdout.trim();
+    });
+    expect(named).toEqual([untracked, tracked]);
+  });
+});
+
+describe("token inside a longer word in the path", () => {
+  // `<Token>Client.ts` is not a path hit (the path token is longer), yet printing the path would
+  // print the token, so its content hit must be named by position as well.
+  const token = `q${randomBytes(12).toString("hex")}`;
+  const hash = sha256(token);
+  const pascal = `${token.charAt(0).toUpperCase()}${token.slice(1)}`;
+  let root = "";
+  let list = "";
+
+  beforeAll(() => {
+    const base = mkdtempSync(join(tmpdir(), "never-name-word-"));
+    root = join(base, "tree");
+    list = join(base, "test-only.sha256");
+    mkdirSync(join(root, "src", `my${token}lib`), { recursive: true });
+    execFileSync("git", ["-C", root, "init", "-q"], { stdio: "pipe", env: gitEnv() });
+    writeFileSync(list, `${hash}\n`);
+    writeFileSync(join(root, "src", `${pascal}Client.ts`), `// ${token}\n`);
+    writeFileSync(join(root, "src", `my${token}lib`, "a.ts"), `// ${token}\n`);
+  });
+
+  afterAll(() => {
+    if (root !== "") rmSync(dirname(root), { recursive: true, force: true });
+  });
+
+  test("the report and the command output never hold the token", () => {
+    const report = checkNeverName(root, list);
+    expect(report.ok).toBe(false);
+    expect(report.problems).toHaveLength(2);
+    expect(report.problems.join("\n").toLowerCase()).not.toContain(token);
+    const run = spawnSync(
+      process.execPath,
+      [join(import.meta.dir, "never-name.ts"), "--root", root, "--list", list],
+      { encoding: "utf8" },
+    );
+    expect(run.status).toBe(1);
+    expect(`${run.stdout}${run.stderr}`.toLowerCase()).not.toContain(token);
   });
 });

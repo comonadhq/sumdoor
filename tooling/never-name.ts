@@ -1,6 +1,7 @@
 // never-name gate (ADR 0001 D2, DZ-72): no text file carries a token whose SHA-256 is listed in
 // never-name.sha256. The list holds hashes only, so it never carries a word, and nothing here
-// ever prints a token — a hit is reported as file:line and the hash's first 8 hex characters.
+// ever prints a token — a hit is reported as file:line and the hash's first 8 hex characters, and
+// a file whose path itself carries a listed token is named by its position in git's listing.
 // Standalone in B01/S2; B03/S1 folds it into docs:check as the never-name leg.
 //
 // Listing: `git ls-files -co --exclude-standard` — every tracked file (the contract) plus every
@@ -13,6 +14,8 @@ import { basename, join, resolve } from "node:path";
 
 export const REPO_ROOT = resolve(import.meta.dir, "..");
 export const LIST_PATH = join(import.meta.dir, "never-name.sha256");
+// The listing a path position counts in, spelled as a reader runs it.
+export const LISTING = "git ls-files -co --exclude-standard";
 
 const HASH_LINE = /^[0-9a-f]{64}$/;
 const TOKEN_SPLIT = /[^a-z0-9]+/;
@@ -22,9 +25,10 @@ const GIT_LOCATION_VARS = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_CO
 
 export type HashList = { hashes: ReadonlySet<string>; errors: string[] };
 export type Hit = { file: string; line: number; prefix: string };
-// A path hit names the path by its 1-based position in `git ls-files -co --exclude-standard`,
-// because printing the path would print the token.
-export type PathHit = { index: number; prefix: string };
+// A path that carries a listed token is named by its 1-based position in the raw output of
+// `git ls-files -co --exclude-standard` (git's order, duplicates kept), because printing the path
+// would print the token. A content hit in such a file is named the same way and carries its line.
+export type PathHit = { index: number; line?: number; prefix: string };
 export type Scan = { scanned: string[]; hits: Hit[]; pathHits: PathHit[] };
 export type Report = { ok: boolean; scanned: number; problems: string[] };
 
@@ -56,13 +60,15 @@ export function gitEnv(): NodeJS.ProcessEnv {
   return env;
 }
 
+// Git's own order, unsorted and with duplicates: untracked files come first and an unmerged path is
+// listed once per stage, so entry n is line n of LISTING's output.
 export function listFiles(root: string): string[] {
   const out = execFileSync("git", ["-C", root, "ls-files", "-z", "-co", "--exclude-standard"], {
     encoding: "utf8",
     env: gitEnv(),
     maxBuffer: 64 * 1024 * 1024,
   });
-  return [...new Set(out.split("\0").filter((path) => path !== ""))].sort();
+  return out.split("\0").filter((path) => path !== "");
 }
 
 // Git stores a symlink as its target path, so that string is what gets scanned; a path listed
@@ -81,13 +87,11 @@ function readText(path: string): string | null {
   return bytes.toString("utf8");
 }
 
-export function scanText(
-  file: string,
-  text: string,
-  hashes: ReadonlySet<string>,
-  cache: Map<string, string> = new Map(),
-): Hit[] {
-  const hits: Hit[] = [];
+// The token stays inside this module: callers get the line and the hash prefix only.
+type Match = { line: number; prefix: string; token: string };
+
+function matchText(text: string, hashes: ReadonlySet<string>, cache: Map<string, string>): Match[] {
+  const matches: Match[] = [];
   const lines = text.toLowerCase().split("\n");
   lines.forEach((line, i) => {
     const seen = new Set<string>();
@@ -100,11 +104,20 @@ export function scanText(
       }
       if (hashes.has(hash) && !seen.has(hash)) {
         seen.add(hash);
-        hits.push({ file, line: i + 1, prefix: hash.slice(0, 8) });
+        matches.push({ line: i + 1, prefix: hash.slice(0, 8), token });
       }
     }
   });
-  return hits;
+  return matches;
+}
+
+export function scanText(
+  file: string,
+  text: string,
+  hashes: ReadonlySet<string>,
+  cache: Map<string, string> = new Map(),
+): Hit[] {
+  return matchText(text, hashes, cache).map(({ line, prefix }) => ({ file, line, prefix }));
 }
 
 export function scanPath(
@@ -123,17 +136,32 @@ export function scanTree(root: string, hashes: ReadonlySet<string>): Scan {
   const scanned: string[] = [];
   const hits: Hit[] = [];
   const pathHits: PathHit[] = [];
-  const files = listFiles(root);
-  files.forEach((file, i) => {
-    pathHits.push(...scanPath(i + 1, file, hashes, cache));
+  // A path listed more than once (an unmerged one) keeps its first position.
+  const positions = new Map<string, number>();
+  listFiles(root).forEach((file, i) => {
+    if (!positions.has(file)) positions.set(file, i + 1);
   });
-  for (const file of files) {
+  const hidden = new Map<string, number>();
+  for (const [file, index] of positions) {
+    const found = scanPath(index, file, hashes, cache);
+    if (found.length > 0) hidden.set(file, index);
+    pathHits.push(...found);
+  }
+  for (const file of [...positions.keys()].sort()) {
     if (SKIPPED_NAMES.has(basename(file))) continue;
     const text = readText(join(root, file));
     if (text === null) continue;
     scanned.push(file);
-    hits.push(...scanText(file, text, hashes, cache));
+    // A path that holds the token inside a longer word (`<token>Client.ts`) is no path hit, but
+    // printing it would still print the token, so such a content hit is named by position too.
+    const lower = file.toLowerCase();
+    const index = hidden.get(file) ?? positions.get(file) ?? 0;
+    for (const { line, prefix, token } of matchText(text, hashes, cache)) {
+      if (hidden.has(file) || lower.includes(token)) pathHits.push({ index, line, prefix });
+      else hits.push({ file, line, prefix });
+    }
   }
+  pathHits.sort((a, b) => a.index - b.index || (a.line ?? 0) - (b.line ?? 0));
   return { scanned, hits, pathHits };
 }
 
@@ -141,8 +169,10 @@ export function formatHit(hit: Hit): string {
   return `${hit.file}:${hit.line}: ${hit.prefix}`;
 }
 
+// The path itself is never printed: the command that prints it is.
 export function formatPathHit(hit: PathHit): string {
-  return `path #${hit.index} in \`git ls-files -co --exclude-standard\`: ${hit.prefix}`;
+  const where = `path #${hit.index} (\`${LISTING} | sed -n '${hit.index}p'\`)`;
+  return hit.line === undefined ? `${where}: ${hit.prefix}` : `${where}:${hit.line}: ${hit.prefix}`;
 }
 
 export function checkNeverName(root = REPO_ROOT, listPath = LIST_PATH): Report {
