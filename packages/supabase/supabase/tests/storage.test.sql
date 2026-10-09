@@ -1,0 +1,237 @@
+-- Context: Inbox & Documents · Platform · Block: B02/S3
+-- The buckets of <ts>_storage.sql: `vault` is private and keyed on the first path segment, the
+-- Space id, so one User never reads or creates another Space's objects; `media` is public and
+-- written only as nech_service; `pr-screenshots` is public and written by no runtime role (CI's S3
+-- keys act as service_role). Object rows are written directly here, as the Storage API writes them.
+-- TRUNCATE, which Supabase grants to anon and authenticated on storage.objects and which ignores RLS,
+-- is refused to every role by the objects_no_truncate trigger. Every count and listing is limited to
+-- this file's own Spaces and object names, so objects already on the stack change nothing.
+begin;
+create extension if not exists pgtap with schema extensions;
+set search_path = extensions, public;
+-- pgTAP's functions, when this transaction creates them, start callable by no one (DS-73); the acting
+-- roles below need them, for this transaction only.
+grant execute on all functions in schema extensions to public;
+grant usage on schema extensions to nech_api;
+-- The owner may administer the runtime roles but not act as them (PostgreSQL 16+; AGENTS.md §9).
+grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
+
+select plan(31);
+
+insert into auth.users (id, email) values
+  ('11111111-1111-4111-8111-111111111111', 'storage-owner@test.nech.localhost'),
+  ('22222222-2222-4222-8222-222222222222', 'storage-other@test.nech.localhost');
+create temporary table persona on commit drop as
+  select case s.owner_id when '11111111-1111-4111-8111-111111111111' then 'owner' else 'other' end as who,
+         s.id::text as space
+  from public.spaces s
+  where s.owner_id in ('11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222');
+grant select on persona to public;
+
+-- ── Buckets and policies ──────────────────────────────────────────────────────────────────────────
+select results_eq(
+  $$ select id, public, file_size_limit, allowed_mime_types from storage.buckets
+     where id in ('vault', 'media', 'pr-screenshots') order by id $$,
+  $$ values ('media'::text, true, 1048576::bigint, array['image/png', 'image/jpeg', 'image/webp']),
+            ('pr-screenshots'::text, true, 307200::bigint, array['image/png']),
+            ('vault'::text, false, null::bigint, null::text[]) $$,
+  'vault is private; media (PNG, JPEG, WebP ≤ 1 MB) and pr-screenshots (PNG ≤ 300 KiB) are public'
+);
+select is(
+  (select array_agg(polname::text || ':' || polcmd::text order by polname) from pg_policy
+   where polrelid = 'storage.objects'::regclass),
+  array['vault_insert_own_space:a', 'vault_select_own_space:r'],
+  'storage.objects carries only vault''s own-Space SELECT and INSERT policies'
+);
+
+-- Objects as the Storage API would write them: one per Space in vault, one at a path whose first
+-- segment is not a Space id, one logo in media.
+insert into storage.objects (bucket_id, name)
+select 'vault', space || '/receipts/' || who || '.pdf' from persona
+union all select 'vault', 'not-a-space/storage-test-stray.pdf'
+union all select 'media', 'merchant-logos/storage-test-existing.webp';
+
+-- ── vault ─────────────────────────────────────────────────────────────────────────────────────────
+select set_config('request.jwt.claims',
+  '{"sub":"11111111-1111-4111-8111-111111111111","role":"authenticated"}', true);
+set local role authenticated;
+select is(
+  (select array_agg(name) from storage.objects where bucket_id = 'vault'),
+  (select array_agg(space || '/receipts/owner.pdf') from persona where who = 'owner'),
+  'the owner lists exactly their own Space''s vault objects'
+);
+select is(
+  (select count(*)::int from storage.objects
+   where bucket_id = 'vault' and name = (select space || '/receipts/other.pdf' from persona where who = 'other')),
+  0, 'a cross-Space read is refused: the other Space''s object is absent'
+);
+select lives_ok($$ select count(*) from storage.objects $$,
+  'a path whose first segment is not a Space id raises nothing for a reader');
+select is((select count(*)::int from storage.objects where bucket_id = 'media'), 0,
+  'media objects are not listed through SQL; the public URL serves them');
+select lives_ok(
+  $$ insert into storage.objects (bucket_id, name)
+     select 'vault', space || '/uploads/new.pdf' from persona where who = 'owner' $$,
+  'the owner creates an object under their own Space (a signed upload URL)'
+);
+select throws_ok(
+  $$ insert into storage.objects (bucket_id, name)
+     select 'vault', space || '/uploads/planted.pdf' from persona where who = 'other' $$,
+  '42501', null, 'the owner cannot create an object under another Space'
+);
+select throws_ok(
+  $$ insert into storage.objects (bucket_id, name) values ('vault', 'loose.pdf') $$,
+  '42501', null, 'a vault object outside any Space prefix is refused'
+);
+select lives_ok(
+  $$ update storage.objects set user_metadata = '{"x":1}'
+     where name = (select space || '/receipts/owner.pdf' from persona where who = 'owner') $$,
+  'an overwrite through SQL runs but matches nothing (no UPDATE policy)'
+);
+select set_config('storage.allow_delete_query', 'true', true);
+select lives_ok(
+  $$ delete from storage.objects
+     where name = (select space || '/receipts/owner.pdf' from persona where who = 'owner') $$,
+  'a delete through SQL runs but matches nothing (no DELETE policy)'
+);
+reset role;
+select is(
+  (select user_metadata is null from storage.objects
+   where name = (select space || '/receipts/owner.pdf' from persona where who = 'owner')),
+  true, 'read-back: the owner''s object is still there and unchanged; overwrite and delete go through a door'
+);
+
+select set_config('request.jwt.claims',
+  '{"sub":"22222222-2222-4222-8222-222222222222","role":"authenticated"}', true);
+set local role authenticated;
+select is(
+  (select array_agg(name order by name) from storage.objects where bucket_id = 'vault'),
+  (select array_agg(space || '/receipts/other.pdf') from persona where who = 'other'),
+  'the other User lists only their own Space''s object, not the owner''s upload'
+);
+reset role;
+set local role anon;
+select is((select count(*)::int from storage.objects), 0, 'anon reads no object');
+reset role;
+
+-- ── TRUNCATE: granted by Supabase, refused by the trigger ─────────────────────────────────────────
+select set_config('request.jwt.claims',
+  '{"sub":"11111111-1111-4111-8111-111111111111","role":"authenticated"}', true);
+set local role authenticated;
+select throws_ok(
+  $$ truncate storage.objects $$, '42501',
+  'TRUNCATE on storage.objects is refused: objects are removed through the Storage API or a service door',
+  'the owner cannot TRUNCATE storage.objects, which would empty every Space''s vault past RLS'
+);
+reset role;
+set local role anon;
+select throws_ok(
+  $$ truncate storage.objects $$, '42501',
+  'TRUNCATE on storage.objects is refused: objects are removed through the Storage API or a service door',
+  'anon cannot TRUNCATE storage.objects'
+);
+reset role;
+select is(
+  (select array_agg(name order by name) from storage.objects
+   where bucket_id = 'vault' and split_part(name, '/', 1) in (select space from persona)),
+  (select array_agg(n order by n) from (
+     select space || '/receipts/' || who || '.pdf' as n from persona
+     union all select space || '/uploads/new.pdf' from persona where who = 'owner') o),
+  'read-back: both Spaces'' vault objects survive the refused TRUNCATEs'
+);
+select is_empty(
+  $$ select r from unnest(array['anon', 'authenticated', 'nech_api', 'nech_service', 'nech_jobs']) r
+     where has_function_privilege(r, 'private.storage_no_truncate()', 'EXECUTE') $$,
+  'storage_no_truncate: EXECUTE to no role (DS-73); the trigger fires without it'
+);
+
+-- ── media: written as nech_service only ──────────────────────────────────────────────────────────
+select set_config('request.jwt.claims',
+  '{"sub":"11111111-1111-4111-8111-111111111111","role":"authenticated"}', true);
+set local role authenticated;
+select throws_ok(
+  $$ insert into storage.objects (bucket_id, name) values ('media', 'merchant-logos/storage-test-by-user.webp') $$,
+  '42501', null, 'a User cannot write media'
+);
+reset role;
+set local role anon;
+select throws_ok(
+  $$ insert into storage.objects (bucket_id, name) values ('media', 'merchant-logos/storage-test-by-anon.webp') $$,
+  '42501', null, 'anon cannot write media'
+);
+reset role;
+set local role nech_jobs;
+select throws_ok(
+  $$ insert into storage.objects (bucket_id, name) values ('media', 'merchant-logos/storage-test-by-job.webp') $$,
+  '42501', null, 'nech_jobs cannot write media'
+);
+reset role;
+set local role nech_api;
+select throws_ok(
+  $$ insert into storage.objects (bucket_id, name) values ('media', 'merchant-logos/storage-test-by-api.webp') $$,
+  '42501', null, 'nech_api without its role switch cannot write media'
+);
+reset role;
+set local role nech_service;
+select lives_ok(
+  $$ insert into storage.objects (bucket_id, name) values ('media', 'merchant-logos/storage-test-by-service.webp') $$,
+  'nech_service writes media on a service transaction'
+);
+select lives_ok(
+  $$ update storage.objects set user_metadata = '{"etag":"v2"}' where name = 'merchant-logos/storage-test-by-service.webp' $$,
+  'nech_service replaces a media object'
+);
+select is(
+  (select count(*)::int from storage.objects
+   where bucket_id = 'vault' and split_part(name, '/', 1) in (select space from persona)), 3,
+  'nech_service reads vault across Spaces (BYPASSRLS), as a service rung must for erasure'
+);
+reset role;
+select is(
+  (select array_agg(name order by name) from storage.objects
+   where bucket_id = 'media'
+     and name like 'merchant-logos/storage-test-%'),
+  array['merchant-logos/storage-test-by-service.webp', 'merchant-logos/storage-test-existing.webp'],
+  'read-back: only nech_service''s media write landed'
+);
+
+-- ── pr-screenshots: no runtime role writes it ────────────────────────────────────────────────────
+select set_config('request.jwt.claims',
+  '{"sub":"11111111-1111-4111-8111-111111111111","role":"authenticated"}', true);
+set local role authenticated;
+select throws_ok(
+  $$ insert into storage.objects (bucket_id, name) values ('pr-screenshots', '1/abc/flow__light__1440.png') $$,
+  '42501', null, 'a User cannot write pr-screenshots'
+);
+reset role;
+set local role anon;
+select throws_ok(
+  $$ insert into storage.objects (bucket_id, name) values ('pr-screenshots', '1/abc/flow__light__1440.png') $$,
+  '42501', null, 'anon cannot write pr-screenshots'
+);
+reset role;
+set local role nech_jobs;
+select throws_ok(
+  $$ insert into storage.objects (bucket_id, name) values ('pr-screenshots', '1/abc/flow__light__1440.png') $$,
+  '42501', null, 'nech_jobs cannot write pr-screenshots'
+);
+reset role;
+select ok(
+  not has_table_privilege('nech_jobs', 'storage.objects', 'SELECT,INSERT,UPDATE,DELETE')
+  and not has_schema_privilege('nech_jobs', 'storage', 'USAGE')
+  and not has_schema_privilege('nech_api', 'storage', 'USAGE'),
+  'nech_jobs and nech_api hold nothing in storage'
+);
+select ok(
+  has_table_privilege('nech_service', 'storage.objects', 'SELECT')
+  and has_table_privilege('nech_service', 'storage.objects', 'INSERT')
+  and has_table_privilege('nech_service', 'storage.objects', 'UPDATE')
+  and has_table_privilege('nech_service', 'storage.objects', 'DELETE')
+  and not has_table_privilege('nech_service', 'storage.objects', 'TRUNCATE')
+  and has_table_privilege('nech_service', 'storage.buckets', 'SELECT')
+  and not has_table_privilege('nech_service', 'storage.buckets', 'INSERT,UPDATE,DELETE,TRUNCATE'),
+  'nech_service holds object DML and reads buckets; it never creates or drops one'
+);
+
+select * from finish();
+rollback;

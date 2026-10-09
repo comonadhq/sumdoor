@@ -135,9 +135,8 @@ select throws_ok($$ select private.owns_space('00000000-0000-4000-8000-000000000
   'nech_jobs cannot call owns_space');
 reset role;
 
--- The Platform Admin helpers. private.platform_admin lands in B02/S3; until then this transaction
--- declares a stand-in of the contract's shape (a no-op once the real table exists).
-create table if not exists private.platform_admin (user_id uuid primary key, capabilities text[] not null);
+-- The Platform Admin helpers, over private.platform_admin (06_private_platform.sql). The claims name
+-- no subject here, so the row is written as the owner-run bootstrap writes the first Platform Admin.
 insert into private.platform_admin (user_id, capabilities)
 values ('11111111-1111-4111-8111-111111111111', array['governance']);
 

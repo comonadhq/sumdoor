@@ -72,8 +72,12 @@ select is_empty(
      where has_table_privilege(r, 'public.roles_probe', 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER') $$,
   'a new public table grants nothing to anyone'
 );
+-- Each privilege on its own: has_table_privilege() with a list answers true when any one is held.
 select ok(
-  has_table_privilege('nech_service', 'private.roles_probe', 'SELECT,INSERT,UPDATE,DELETE')
+  has_table_privilege('nech_service', 'private.roles_probe', 'SELECT')
+  and has_table_privilege('nech_service', 'private.roles_probe', 'INSERT')
+  and has_table_privilege('nech_service', 'private.roles_probe', 'UPDATE')
+  and has_table_privilege('nech_service', 'private.roles_probe', 'DELETE')
   and not has_table_privilege('nech_service', 'private.roles_probe', 'TRUNCATE'),
   'nech_service gets DML on a new private table'
 );
