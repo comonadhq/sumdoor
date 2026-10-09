@@ -39,6 +39,7 @@ const LOADER = `loader${"File"}`;
 const NEXT_IMAGE = `next/${"image"}`;
 const LEGACY_IMAGE = `next/legacy/${"image"}`;
 const INVOICES = `invoi${"ces"}`;
+const POSTMARK = `POST${"MARK_"}`;
 
 const listText = readFileSync(join(REPO_ROOT, LIST_FILE), "utf8");
 const list = loadNeverBuild();
@@ -198,6 +199,9 @@ describe("scoped rules, DS-67 spellings and the scanned set (planted)", () => {
     "apps/dashboard/src/config.ts": nextConfig,
     "packages/db/migrations/0002_scope.sql": `create table if not exists "public"."${INVOICES}" (id int);\n`,
     ".github/workflows/x.yml": `# ${PG_CHANGES}\n`,
+    "package.json": manifest("nech", { scripts: { realtime: `echo ${PG_CHANGES}` } }),
+    "turbo.json": `{\n  "globalEnv": ["${POSTMARK}API_TOKEN"]\n}\n`,
+    "biome.json": `{\n  "files": { "includes": ["**/${PG_CHANGES}.ts"] }\n}\n`,
     "vitest.config.ts": `// ${PG_CHANGES}\n`,
     "README.md": `${PG_CHANGES}\n`,
   });
@@ -224,8 +228,11 @@ describe("scoped rules, DS-67 spellings and the scanned set (planted)", () => {
     expect(hits).toContain("packages/db/migrations/0002_scope.sql:1 row 3");
   });
 
-  test(".github/ and a root *.config.* file are scanned; a root README is not", () => {
+  test(".github/, the root package.json, turbo.json, biome.json and *.config.* are scanned; a root README is not", () => {
     expect(hits).toContain(".github/workflows/x.yml:1 row 9");
+    expect(hits).toContain("package.json:5 row 9");
+    expect(hits).toContain("turbo.json:2 row 6");
+    expect(hits).toContain("biome.json:2 row 9");
     expect(hits).toContain("vitest.config.ts:1 row 9");
     expect(hits.filter((h) => h.startsWith("README.md"))).toEqual([]);
   });
@@ -238,8 +245,11 @@ describe("scoped rules, DS-67 spellings and the scanned set (planted)", () => {
       "apps/dashboard/src/logo.tsx:1 row 10",
       "apps/dashboard/src/logo.tsx:2 row 10",
       "apps/dashboard/src/logo.tsx:3 row 10",
+      "biome.json:2 row 9",
+      "package.json:5 row 9",
       "packages/db/migrations/0002_scope.sql:1 row 3",
       "packages/ui/src/logo.tsx:1 row 10",
+      "turbo.json:2 row 6",
       "vitest.config.ts:1 row 9",
     ]);
   });
