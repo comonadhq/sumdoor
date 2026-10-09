@@ -47,8 +47,9 @@ against `git log origin/main`; run `bun run forecast` and write programme.md §4
 column and each open ticket's need-by date; if programme §1's tolerance is breached on two
 consecutive forecasts, pull the next DZ-83 lever or open a `decision` issue; expand every
 stub whose wave's Window (programme §2) starts within 10 working days to the full B01
-shape and create its session issues; close merged session issues and open the next; open
-one docs PR titled `Board — <date>`.
+shape and create its session issues; close merged session issues and open the next; decide
+every open PR labelled `hardening-blocked` (fix the brief, split the session, or close the PR
+with its reason; REVIEW.md §6); open one docs PR titled `Board — <date>`.
 ```
 
 **W0 bootstrap** (B01–B06). The prompts above assume issues, a session CLI, lane stacks and a merge script that W0 itself builds. Until each exists on `main`, a W0 session follows this table instead:

@@ -185,7 +185,7 @@ Totals: W0 34 · W1 44 · W2 55 · W3 61 · W4 66 · W5 32 = **292 sessions** (W
 
 ## 6. Ticket → block map
 
-GitHub is the only tracker (`D6`). Two milestone families coexist because an issue carries one milestone: **wave milestones** `W0 … W5` (due date = the wave's exit date in §4) hold the wayfinder tickets and `decision` issues by the wave they block; **block milestones** `B01 … B35`, `B22b` (description = wave·lane + brief path) hold session issues. Labels (created by T2): `wayfinder:map|task|research|grilling|prototype`, `block:B<nn>`, `decision`, `portal-only`, `no-ui-change`, `defect`, `hidden-work`, `personal-data-breach` (DZ-81), `market-review` (DZ-78; `.github/ISSUE_TEMPLATE/market-review.md`), and the `kind:schema|door|money|billing` labels (`kind:billing`: DZ-79) `check.yml` applies for `safe-merge.sh` (`REVIEW.md` §6).
+GitHub is the only tracker (`D6`). Two milestone families coexist because an issue carries one milestone: **wave milestones** `W0 … W5` (due date = the wave's exit date in §4) hold the wayfinder tickets and `decision` issues by the wave they block; **block milestones** `B01 … B35`, `B22b` (description = wave·lane + brief path) hold session issues. Labels (created by T2): `wayfinder:map|task|research|grilling|prototype`, `block:B<nn>`, `decision`, `portal-only`, `no-ui-change`, `defect`, `hidden-work`, `personal-data-breach` (DZ-81), `market-review` (DZ-78; `.github/ISSUE_TEMPLATE/market-review.md`), `hardening-blocked` (DZ-87: a PR whose `pr-review-hardening` run ended without a clean stop, decided by the board; `REVIEW.md` §6), and the `kind:schema|door|money|billing` labels (`kind:billing`: DZ-79) `check.yml` applies for `safe-merge.sh` (`REVIEW.md` §6).
 
 | Object | GitHub form | Naming |
 |---|---|---|
