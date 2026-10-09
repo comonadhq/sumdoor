@@ -1,6 +1,6 @@
 # 0002 — A never-build list names the shapes Nech does not build — multi-user tenancy, a Redis-backed queue worker, B2B invoicing, CRM, time tracking and accounting-software sync, desktop and messaging-bot integrations, Teller, EnableBanking and GoCardless, Postmark inbound, OpenAI, Gemini and Mistral SDKs, `numeric(10,2)` money, Postgres Changes realtime, `next/image` logos, `standalone` builds with custom image loaders, and Railway — and `tooling/never-build.txt` with its test refuses each one from B01, inside `docs:check` from B03
 
-- **Status:** Proposed · lands B01 (folded into `docs:check` by B03/S1)
+- **Status:** Accepted · B01 (folded into `docs:check` by B03/S1)
 - **Date:** 2026-10-08
 - **Deciders:** Alex (owner)
 - **Implements:** D4, D8, D11, D12, D19, D21, D24, D26, D33, D34, D36, D41, D46, D67 (the decisions each exclusion rests on); DZ-70, DZ-72 (every exclusion phrased as Nech's own rule); DZ-79 (rows 17–18)
@@ -8,7 +8,8 @@
 - **Amended:** 2026-10-08 by DZ-70/DZ-72 — rewritten to its present claim: the record no longer pins, imports, renames or prunes an external tree; it is the never-build list (§D1), its file format (§D2), its test (§D3) and how the list changes (§D4); 2026-10-08 by DZ-67 — row 16 added: MCP server packages other than SDK v2; 2026-10-08 by DZ-79 — rows 17–18 added
 - **Amended by:** 0020 (DZ-79) — rows 17–18
 - **Builds on:** 0001 (no upstream; the licence allowlist), 0003, 0004, 0005, 0006, 0007, 0008, 0011, 0014, 0020 (the decisions the rows cite)
-- **Landed:** none yet · B01 — B01/S1 built the monorepo scaffold only; `tooling/never-build.txt` and its test land in B01/S2
+- **Landed:** B01 — §D1–§D3: `tooling/never-build.txt` with all eighteen rows (rows 3 and 10 with extra spellings, DS-67), `tooling/never-build.ts` and `tooling/never-build.test.ts` with planted controls (B01/S2)
+- **Note:** accepted with B01's last session, PR #238 (B01/S2, stacked on #236); §D3's `docs:check` leg is B03/S1's fold, behaviour unchanged
 - **Context:** — (programme-wide)
 
 ## Context
