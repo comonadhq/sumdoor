@@ -9,8 +9,12 @@
     "test": "bun test"
   },
   "devDependencies": {
+    "@nech/db": "workspace:*",
     "@nech/tsconfig": "workspace:*",
     "@types/bun": "catalog:",
+    "drizzle-kit": "catalog:",
+    "drizzle-orm": "catalog:",
+    "postgres": "catalog:",
     "typescript": "catalog:"
   }
 }
