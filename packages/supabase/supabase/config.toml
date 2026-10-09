@@ -9,8 +9,11 @@ enabled = true
 # Port to use for the API URL.
 port = 54821
 # Schemas to expose in your API. Tables, views and stored procedures in this schema will get API
-# endpoints. `public` and `graphql_public` schemas are included by default.
-schemas = ["public", "graphql_public"]
+# endpoints. Nech exposes no table schema (DS-75): the dashboard reaches data only through the doors
+# (tRPC to the API) and uses supabase-js for Auth, signed URLs and Realtime only (AGENTS.md §6), so a
+# User cannot write `public` columns past a door's checks. `private` is never exposed (ADR 0009).
+# The hosted project's Data API setting matches it, with pg_graphql left off (B04).
+schemas = ["graphql_public"]
 # Extra schemas to add to the search_path of every request.
 extra_search_path = ["public", "extensions"]
 # The maximum number of rows returns from a view, table, or stored procedure. Limits payload size
