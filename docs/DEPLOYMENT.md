@@ -162,7 +162,7 @@ Names are fixed here and blocks cite them. **Browser** means the value is inline
 | Variable | Required | Secret | Browser | Set where | Purpose | Lands |
 |---|---|---|---|---|---|---|
 | `NODE_ENV` | Yes (`production`) | No | No | `fly.toml [env]` | gates Sentry, the CORS floor and the HS256 refusal | B04 |
-| `PORT` | Yes (`3502`) | No | No | `fly.toml [env]` | Bun `export default { port, fetch }`; the same `3502` locally (D63) and on Fly | B04 |
+| `PORT` | Yes (`3502`) | No | No | `fly.toml [env]` | Bun `export default { port, fetch }`; the same `3502` locally (D63) and on Fly | B01 (`apps/api` reads it) · B04 (`fly.toml`) |
 | `DATABASE_URL` | Yes; the import throws in production if unset or not a URL | Yes | No | Fly secret: the Supabase **direct** connection URL as `nech_api`, reached over IPv6; the IPv4 add-on stays off (§1.1) | the single Postgres URL; pool `max: 8` | B04 |
 | `SUPABASE_URL` | Yes | No | No | Fly secret | JWKS derivation; Storage base URL for signed URLs | B04 |
 | `SUPABASE_JWKS_URL` | Cond.: when `SUPABASE_URL` is not set | No | No | Fly secret | ES256 verification; with neither set every JWT is 401 | B04 |
@@ -241,7 +241,7 @@ Names are fixed here and blocks cite them. **Browser** means the value is inline
 
 Rule: **no job that runs PR code holds a hosted credential.**
 
-- `check.yml` carries only `GITHUB_TOKEN` and `TURBO_*`.
+- `check.yml` carries only `GITHUB_TOKEN`, `TURBO_*` and `NEXT_TELEMETRY_DISABLED`, none of them a hosted credential.
 - Production credentials live in the GitHub environments `production` and `screenshots`. Only workflow definitions from `main` use them: `production.yml`, including the `migrate` dispatch, and `screenshots-publish`.
 - `preview.yml` uses the `preview` environment, whose tokens reach branch databases and `nech-api-pr-*` apps. It writes `supabase --experimental branches get <branch> -o env` to a temporary file, never to `$GITHUB_ENV`: that output also carries `POSTGRES_URL*`, the JWT secret and every `SUPABASE_<NAME>_KEY`, secret keys included. It keeps only `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`, masks them, and exports them as `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in the step that runs `vercel build`; `--build-env` does nothing for a `--prebuilt` deploy ([R8](https://github.com/nech-ai/nech/blob/research/supabase-fly-platform-facts/docs/research/supabase-fly-platform-facts.md)).
 
@@ -256,6 +256,7 @@ Rule: **no job that runs PR code holds a hosted credential.**
 | `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID_DASHBOARD`, `VERCEL_PROJECT_ID_WEBSITE`, `VERCEL_PROJECT_ID_DOCS` | Yes (`deploy-*`, previews) | token only | No | environments `production` and `preview`; the ids are identifiers, not credentials | prebuilt deploys | B04 |
 | `TRIGGER_ACCESS_TOKEN`, `TRIGGER_PROJECT_REF` | Yes (`deploy-trigger`) | token only | No | environment `production` | `trigger.dev deploy` | B04 |
 | `TURBO_TOKEN`, `TURBO_TEAM` | No | token only | No | repo secrets | remote cache | B04 |
+| `TURBO_TELEMETRY_DISABLED`, `NEXT_TELEMETRY_DISABLED` | No (`"1"` in `check.yml`) | No | No | `check.yml` workflow `env:` | turn off turbo's and Next's anonymous usage telemetry on CI runs | B01 |
 | `PR_SCREENSHOTS_S3_KEY`, `PR_SCREENSHOTS_S3_SECRET`, `PR_SCREENSHOTS_S3_ENDPOINT` | Yes (`screenshots-publish`, D64) | Yes | No | environment `screenshots`: Supabase Storage S3 access keys | copies the PR artefact to `pr-screenshots/<pr>/<sha>/…`. These keys bypass RLS on **every** bucket, `vault` included, which is why only `main`-defined code holds them | B04 |
 | `MCP_CONTRACT_URL` | Yes (`contract`) | No | No | repo variable: the staging api origin | the Claude and ChatGPT connector handshake (discovery → DCR → PKCE → `tools/list`) | B05 (Claude) · B25 (ChatGPT) |
 | `GITHUB_TOKEN` | provided | — | No | — | `## Screenshots` / `## Hand-off` comments, labels, milestones | B03 |
@@ -269,6 +270,7 @@ Rule: **no job that runs PR code holds a hosted credential.**
 | `DATABASE_URL` | `postgresql://nech_api:nech_api@127.0.0.1:54822/postgres` on the default stack; a lane uses its own db port (`56722` · `56822` · `56922` · `57022`) |
 | `SUPABASE_URL` | `http://127.0.0.1:54821` (lanes `+1` of their base) |
 | `NEXT_PUBLIC_SUPABASE_URL` and the publishable / secret keys | the keys the local Supabase CLI prints at start, rewritten by `stack:new`; never reproduced here |
+| `PORT` | `3502`, the port `apps/api` binds; unset or blank also means `3502` (lanes: `3512` · `3522` · `3532` · `3542`) |
 | `NECH_API_URL` | `http://localhost:3502` (lanes: `3512` · `3522` · `3532` · `3542`) |
 | `NECH_APP_URL` | `https://app.nech.localhost` on the default stack; a lane uses its raw dashboard origin |
 | `NECH_CORS_ORIGINS` | the lane's dashboard origin, on lanes |
