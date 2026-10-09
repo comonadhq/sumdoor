@@ -23,11 +23,11 @@
   "scripts": {
     "dev": "turbo dev",
     "build": "turbo build",
-    "typecheck": "turbo typecheck",
-    "lint": "turbo lint --force",
+    "typecheck": "turbo typecheck --continue=dependencies-successful",
+    "lint": "turbo lint --force --continue=dependencies-successful",
     "lint:root": "biome check --error-on-warnings .",
     "format": "biome format --write .",
-    "test": "turbo test"
+    "test": "turbo test --continue=dependencies-successful"
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.15",
