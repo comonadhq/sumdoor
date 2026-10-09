@@ -273,7 +273,7 @@
 | **Locale** | `users.locale` (BCP 47) | The tag that drives `Intl` number, date, week-start and currency formatting, and nothing else (D16, ADR 0012 D5). | "language" |
 | **Copy catalogue** | `packages/i18n/messages/<tag>/<namespace>.json` | ICU MessageFormat JSON for one namespace in one copy locale, en-GB the source; the shared namespaces `ui`, `status`, `common` and `push` are one file per lane (ADR 0023 D2). Inside `packages/i18n`, "catalogue" alone means this. | "dictionary", "strings file" |
 | **Copy key** | `<namespace>.<path>` | The id of one whole sentence or label in a copy catalogue; never assembled from fragments (ADR 0023 D3). | "string id" |
-| **Pseudo-locale** | `en-XA` | A generated copy locale that accents and lengthens every en-GB string to expose literals and truncation (B35/S2). | "test language" |
+| **Pseudo-locale** | `en-XA`; manifest status `pseudo` | A generated copy locale that accents and lengthens every en-GB string to expose literals and truncation (B35/S2); never matched by negotiation and selectable only outside production (ADR 0023 D5). | "test language" |
 | **Termbase** | per-locale renderings beside each glossary term (B35/S6) | The approved rendering of each glossary term in each copy locale, used by AI drafts and linguists (ADR 0023 D6). | "translation memory" (the CAT tool's) |
 | **Review status** | `<namespace>.meta.json` `status` `machine \| reviewed \| counsel_approved` | Where a translated string stands: AI-drafted, fully post-edited by a native linguist, or — legal texts only — approved by counsel (ADR 0023 D6, D7); en-GB, the source, carries a status only on `legal.*` keys, always `counsel_approved` (ADR 0023 D2). | "approved" alone |
 
