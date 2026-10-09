@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { execFileSync, spawnSync } from "node:child_process";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -80,6 +80,14 @@ describe("parser", () => {
     const { errors } = parseList(`${word}\n`);
     expect(errors).toHaveLength(1);
     expect(errors.join("\n")).not.toContain(word);
+  });
+
+  // The planted lists below are written with the module's own sha256, so this pins the digest
+  // itself: the seed hashes are SHA-256 hex, and nothing else would ever match them.
+  test("a token's hash is its SHA-256 in lower-case hex", () => {
+    expect(sha256("abc")).toBe("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+    const token = `h${randomBytes(8).toString("hex")}`;
+    expect(sha256(token)).toBe(createHash("sha256").update(token).digest("hex"));
   });
 });
 
@@ -448,5 +456,50 @@ describe("a path holding one listed token, a file holding another", () => {
     const output = `${run.stdout}${run.stderr}`.toLowerCase();
     expect(output).not.toContain(alpha);
     expect(output).not.toContain(beta);
+  });
+});
+
+describe("symlink and clean-run controls", () => {
+  // Git stores a symlink as its target path, so that string is the tracked text: a target path
+  // holding a listed token reds under the link's own path, and the target is never followed. The
+  // list is hashed with node:crypto here, independent of the module.
+  const token = `s${randomBytes(12).toString("hex")}`;
+  const hash = createHash("sha256").update(token).digest("hex");
+  let root = "";
+  let list = "";
+  let clean = "";
+
+  beforeAll(() => {
+    const base = mkdtempSync(join(tmpdir(), "never-name-link-"));
+    root = join(base, "tree");
+    list = join(base, "test-only.sha256");
+    clean = join(base, "clean.sha256");
+    mkdirSync(join(root, "src"), { recursive: true });
+    execFileSync("git", ["-C", root, "init", "-q"], { stdio: "pipe", env: gitEnv() });
+    writeFileSync(list, `${hash}\n`);
+    writeFileSync(clean, `${createHash("sha256").update(`u${token}`).digest("hex")}\n`);
+    writeFileSync(join(root, "src", "index.ts"), "export const a = 1;\n");
+    symlinkSync(`../vendor/${token}/index.ts`, join(root, "src", "linked.ts"));
+  });
+
+  afterAll(() => {
+    if (root !== "") rmSync(dirname(root), { recursive: true, force: true });
+  });
+
+  test("a symlink whose target path holds the token reds under the link's path", () => {
+    const report = checkNeverName(root, list);
+    expect(report.problems).toEqual([`src/linked.ts:1: ${hash.slice(0, 8)}`]);
+    expect(report.problems.join("\n")).not.toContain(token);
+  });
+
+  test("the command exits 0 on a clean tree and says so", () => {
+    const run = spawnSync(
+      process.execPath,
+      [join(import.meta.dir, "never-name.ts"), "--root", root, "--list", clean],
+      { encoding: "utf8" },
+    );
+    expect(run.stderr).toBe("");
+    expect(run.stdout).toBe("never-name: 2 files scanned, 0 problem(s)\n");
+    expect(run.status).toBe(0);
   });
 });
