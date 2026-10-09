@@ -22,6 +22,8 @@
       "dependsOn": ["//#lint:root"]
     },
     "//#lint:root": {},
-    "test": {}
+    "test": {
+      "dependsOn": ["transit"]
+    }
   }
 }
