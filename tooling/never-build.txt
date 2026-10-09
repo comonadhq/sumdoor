@@ -1,0 +1,101 @@
+# Never-build list (ADR 0002). Each line refuses one spelling of a shape Nech does not build.
+#
+#   <kind> <pattern> [in <glob>[,<glob>…]] | <row> <reason>
+#   allow  <glob> <pattern>                 | <reason>
+#
+#   path   a glob that must match no file or directory in the repository (minus the skipped set);
+#          a hit reports line 0
+#   dep    a package name, or @scope/*, in dependencies, devDependencies, peerDependencies or
+#          optionalDependencies of any package.json (an npm: alias counts as its target)
+#   code   a substring, or /regex/flags, on any line of a scanned file, or only the files the
+#          `in` globs name
+#   sql    as code, in *.sql files only
+#   allow  the only exemption: files matching <glob> may contain <pattern> (the rule's own spelling
+#          or a pattern matching the hit); every allow carries a reason, and an allow that silences
+#          nothing fails the test
+#
+# <row> is the row of ADR 0002 D1 that states the shape and what Nech builds instead. A pattern
+# starting with / is a regex (flags i, m, s, u); a substring holds no whitespace. Scanned: apps/,
+# packages/, tooling/, .github/ and the root package.json, turbo.json, biome.json and *.config.*.
+# Skipped: node_modules, .next, .turbo, dist, bun.lock, *.generated.ts and this file; docs/ is not
+# scanned. A line joins in the PR that rules its shape out and leaves only by an ADR amending
+# ADR 0002 (D4). Parser, scanner and report: tooling/never-build.ts.
+
+code   space_members                                    | 1 one User per Space: no memberships, invites, roles or act-as (D4, D34; ADR 0004 D4)
+code   space_invites                                    | 1 one User per Space: no memberships, invites, roles or act-as (D4, D34; ADR 0004 D4)
+code   user_invites                                     | 1 one User per Space: no memberships, invites, roles or act-as (D4, D34; ADR 0004 D4)
+code   /\bact[_-]?as\b/i                                | 1 no act-as: the Platform Admin acts only through the audited superadmin door (D34; ADR 0009 D6)
+code   /impersonat/i                                    | 1 no impersonation: the Platform Admin acts only through the audited superadmin door (D34; ADR 0009 D6)
+
+path   apps/worker/**                                   | 2 Trigger.dev v4 is the only job runtime; Fly runs only the API (D8; ADR 0005 D1)
+dep    bullmq                                           | 2 no queue worker beside Trigger.dev, and no Redis in V1 (D8, D46; ADR 0005 D8)
+dep    ioredis                                          | 2 no Redis in V1: packages/cache is an in-memory LRU per machine (D46; ADR 0005 D8)
+dep    redis                                            | 2 no Redis in V1: packages/cache is an in-memory LRU per machine (D46; ADR 0005 D8)
+
+path   packages/{invoicing,customers,crm,time-tracking,accounting}/** | 3 single-user personal finance: no invoicing, customer records, time tracking or accounting sync (Map §Out of scope)
+sql    /create table (if not exists )?"?(public"?\.)?"?(invoices|invoice_\w+|customers|tracker_\w+|time_entries|accounting_\w+)"?\b/i | 3 single-user personal finance: a received invoice is an Inbox item, exports are files (Map §Out of scope)
+dep    xero-node                                        | 3 no accounting-software sync: exports are files the User downloads (Map §Out of scope)
+dep    intuit-oauth                                     | 3 no accounting-software sync: exports are files the User downloads (Map §Out of scope)
+
+path   apps/desktop/**                                  | 4 web + PWA only, no desktop app (D11, DF-31)
+dep    @tauri-apps/*                                    | 4 web + PWA only, no desktop app (D11, DF-31)
+dep    @composio/*                                      | 4 Composio is out of scope; the Assistant acts through Nech's doors (DF-31; ADR 0011)
+dep    composio-core                                    | 4 Composio is out of scope; the Assistant acts through Nech's doors (DF-31; ADR 0011)
+dep    telegraf                                         | 4 no messaging-bot channels; the Assistant lives in the dashboard and over MCP (DF-28)
+dep    grammy                                           | 4 no messaging-bot channels; the Assistant lives in the dashboard and over MCP (DF-28)
+dep    @slack/bolt                                      | 4 no messaging-bot channels; the Assistant lives in the dashboard and over MCP (DF-28)
+
+path   packages/banking/src/providers/{teller,enablebanking,gocardless}/** | 5 the Provider roster is Salt Edge and Plaid, plus manual and csv (D26; ADR 0008 D6; R1)
+code   /\b(teller|enablebanking|enable_banking|gocardless)\b/i | 5 the Provider roster is Salt Edge and Plaid, plus manual and csv (D26; ADR 0008 D6; R1)
+
+dep    postmark                                         | 6 Resend sends mail and Resend inbound is the only ingress (D41)
+code   POSTMARK_                                        | 6 Resend sends mail and Resend inbound is the only ingress (D41)
+
+dep    openai                                           | 7 Anthropic only, through Vercel AI Gateway (D36)
+dep    @ai-sdk/openai                                   | 7 Anthropic only, through Vercel AI Gateway (D36)
+dep    @ai-sdk/google                                   | 7 Anthropic only, through Vercel AI Gateway (D36)
+dep    @google/genai                                    | 7 Anthropic only, through Vercel AI Gateway (D36)
+dep    @google/generative-ai                            | 7 Anthropic only, through Vercel AI Gateway (D36)
+dep    @ai-sdk/mistral                                  | 7 Anthropic only, through Vercel AI Gateway (D36)
+dep    @mistralai/mistralai                             | 7 Anthropic only, through Vercel AI Gateway (D36)
+
+sql    /numeric\s*\(\s*10\s*,\s*2\s*\)/i                | 8 money is amount_minor bigint + currency + exponent, never decimal (D19; ADR 0003 D1–D2)
+sql    /\bexchange_rates\b/                             | 8 FX is the dated fx_rates history, never a latest-only rate table (D19; ADR 0003 D3)
+code   /precision:\s*10,\s*scale:\s*2/                  | 8 money is amount_minor bigint + currency + exponent, never decimal (D19; ADR 0003 D1–D2)
+
+code   postgres_changes                                 | 9 realtime is Broadcast-from-DB on private per-Space topics (D46; ADR 0005 D1)
+code   useRealtimeRun                                   | 9 run status is the owning context's row on Broadcast, not a browser hook (D46; ADR 0005 D1)
+dep    @trigger.dev/react-hooks                         | 9 run status is the owning context's row on Broadcast, not a browser hook (D46; ADR 0005 D1)
+
+code   /from\s+["']next\/image["']/ in apps/dashboard/**,packages/ui/** | 10 logos are plain <img loading=lazy referrerpolicy=origin>; no optimiser proxies a third-party mark (D24; ADR 0007 D5)
+code   /next\/legacy\/image/ in apps/dashboard/**,packages/ui/** | 10 logos are plain <img>, including the legacy image component (ADR 0007 D5)
+code   /import\(\s*["']next\/image["']\s*\)/ in apps/dashboard/**,packages/ui/** | 10 logos are plain <img>, including a dynamic import (ADR 0007 D5)
+
+code   /output:\s*["']standalone["']/ in apps/*/next.config.* | 11 Next apps use the default build on Vercel (D12; ADR 0005 D8)
+code   loaderFile in apps/*/next.config.*               | 11 no image loader sits in front of a third-party mark (ADR 0007 D5)
+
+path   **/railway.json                                  | 12 the hosts are Fly, Vercel, Supabase and Trigger.dev (D12; ADR 0005 D8)
+path   **/railway.toml                                  | 12 the hosts are Fly, Vercel, Supabase and Trigger.dev (D12; ADR 0005 D8)
+
+dep    @hono/zod-openapi                                | 13 the doors registry is the only OpenAPI generator (D21; ADR 0006 D1)
+code   OpenAPIHono                                      | 13 the doors registry is the only OpenAPI generator (D21; ADR 0006 D1)
+code   createRoute(                                     | 13 the doors registry is the only OpenAPI generator (D21; ADR 0006 D1)
+
+code   /\bschedules\.create\(/                          | 14 one gated fan-out cron per family, never a per-Space schedule (ADR 0005 D4)
+code   ignoreDuplicates                                 | 14 a re-fetched Provider row applies its modification on (account_id, provider_txn_id) (ADR 0014)
+
+dep    @react-google-maps/api                           | 15 the trips map uses the maintained @vis.gl/react-google-maps (D33; R7)
+
+dep    @hono/mcp                                        | 16 MCP is served by @modelcontextprotocol/server v2 in plain Hono (D67; ADR 0011 D1; R6)
+dep    @modelcontextprotocol/sdk                        | 16 MCP is served by @modelcontextprotocol/server v2, never the v1 SDK (D67; ADR 0011 D1; R6)
+
+dep    @paddle/paddle-node-sdk                          | 17 Stripe Billing is the only billing provider; no Merchant of Record (DZ-79; ADR 0020 D1)
+dep    @paddle/paddle-js                                | 17 Stripe Billing is the only billing provider; no Merchant of Record (DZ-79; ADR 0020 D1)
+dep    @polar-sh/sdk                                    | 17 Stripe Billing is the only billing provider; no Merchant of Record (DZ-79; ADR 0020 D1)
+dep    @polar-sh/nextjs                                 | 17 Stripe Billing is the only billing provider; no Merchant of Record (DZ-79; ADR 0020 D1)
+dep    @lemonsqueezy/lemonsqueezy.js                    | 17 Stripe Billing is the only billing provider; no Merchant of Record (DZ-79; ADR 0020 D1)
+dep    chargebee                                        | 17 Stripe Billing is the only billing provider; no Merchant of Record (DZ-79; ADR 0020 D1)
+
+dep    @stripe/stripe-js                                | 18 no card entry on Nech pages: hosted Checkout and the Portal keep PCI at SAQ A (ADR 0020 D1)
+dep    @stripe/react-stripe-js                          | 18 no card entry on Nech pages: hosted Checkout and the Portal keep PCI at SAQ A (ADR 0020 D1)
+code   /stripe\.subscriptions\.create\(/                | 18 Plans are created only through hosted Checkout (ADR 0020 D1)

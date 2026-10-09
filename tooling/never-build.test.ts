@@ -1,0 +1,288 @@
+import { afterAll, describe, expect, test } from "bun:test";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import {
+  depPatterns,
+  formatHit,
+  formatUnusedAllow,
+  gitEnv,
+  type Hit,
+  LIST_FILE,
+  loadNeverBuild,
+  type NeverBuildList,
+  NeverBuildParseError,
+  parseNeverBuild,
+  REPO_ROOT,
+  type Rule,
+  scanNeverBuild,
+} from "./never-build";
+
+// Spellings are assembled at runtime so this file never carries one (ADR 0002 D2).
+const RAILWAY = `rail${"way"}.json`;
+const QUEUE_DEP = `bull${"mq"}`;
+const PG_CHANGES = `postgres${"_changes"}`;
+const DECIMAL = `numeric(${10},${2})`;
+
+const listText = readFileSync(join(REPO_ROOT, LIST_FILE), "utf8");
+const list = loadNeverBuild();
+
+function rule(l: NeverBuildList, kind: Rule["kind"], test: (r: Rule) => boolean): Rule {
+  const found = l.rules.find((r) => r.kind === kind && test(r));
+  if (!found) throw new Error(`no ${kind} rule matched`);
+  return found;
+}
+
+const report = (hits: Hit[]) => hits.map(formatHit);
+
+const tmpRoots: string[] = [];
+afterAll(() => {
+  for (const root of tmpRoots) rmSync(root, { recursive: true, force: true });
+});
+
+function plantTree(files: Record<string, string>): string {
+  const root = mkdtempSync(join(tmpdir(), "nech-never-build-"));
+  tmpRoots.push(root);
+  for (const [path, content] of Object.entries(files)) {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), content);
+  }
+  execFileSync("git", ["-C", root, "init", "-q"], { stdio: "ignore", env: gitEnv() });
+  return root;
+}
+
+const manifest = (name: string, extra: Record<string, unknown>) =>
+  `${JSON.stringify({ name, private: true, ...extra }, null, 2)}\n`;
+
+describe("never-build.txt", () => {
+  test("parses, and every ADR 0002 D1 row 1–18 has at least one spelling", () => {
+    const rows = new Set(list.rules.map((r) => r.row));
+    expect([...rows].sort((a, b) => a - b)).toEqual(Array.from({ length: 18 }, (_, i) => i + 1));
+    for (const kind of ["path", "dep", "code", "sql"] as const) {
+      expect(list.rules.some((r) => r.kind === kind)).toBe(true);
+    }
+  });
+
+  test("exposes the dep lines for the workspace-deps leg", () => {
+    const deps = depPatterns(list);
+    expect(deps).toContain(QUEUE_DEP);
+    expect(deps).toContain("@tauri-apps/*");
+    expect(deps.every((d) => !d.includes(" "))).toBe(true);
+  });
+
+  test("the real tree is clean, and no allow line is stale", () => {
+    const result = scanNeverBuild(REPO_ROOT, list);
+    expect(report(result.hits)).toEqual([]);
+    expect(result.unusedAllows.map((a) => formatUnusedAllow(a))).toEqual([]);
+  });
+});
+
+describe("planted controls", () => {
+  const files: Record<string, string> = {
+    [RAILWAY]: "{}\n",
+    "apps/api/package.json": manifest("@nech/api", { dependencies: { [QUEUE_DEP]: "5.0.0" } }),
+    "apps/jobs/package.json": manifest("@nech/jobs", {
+      devDependencies: { queue: `npm:${QUEUE_DEP}@5.0.0` },
+    }),
+    "packages/shell/package.json": manifest("@nech/shell", {
+      optionalDependencies: { "@tauri-apps/api": "2.0.0" },
+    }),
+    "package.json": manifest("nech", { overrides: { [QUEUE_DEP]: "5.0.0" } }),
+    "apps/dashboard/src/realtime.ts": `const topic = "space:1";\nchannel.on("${PG_CHANGES}", topic);\n`,
+    "packages/db/migrations/0001_money.sql": `create table t (\n  amount ${DECIMAL} not null\n);\n`,
+    "packages/db/src/money.ts": `export const legacy = "${DECIMAL}";\n`,
+    "apps/worker/src/index.ts": "export {};\n",
+    "docs/realtime.md": `Nech never uses ${PG_CHANGES}.\n`,
+    "apps/api/src/client.generated.ts": `"${PG_CHANGES}"\n`,
+    ".gitignore": "out/\n",
+    "out/apps/x.ts": `"${PG_CHANGES}"\n`,
+    "node_modules/x/package.json": manifest("x", { dependencies: { [QUEUE_DEP]: "5.0.0" } }),
+  };
+  const root = plantTree(files);
+  const result = scanNeverBuild(root, list);
+  const hits = report(result.hits);
+
+  test("path: a Railway config file reds, on line 0", () => {
+    const r = rule(list, "path", (x) => x.pattern === `**/${RAILWAY}`);
+    expect(hits).toContain(`${RAILWAY}:0: path **/${RAILWAY} — row 12: ${r.reason}`);
+  });
+
+  test("path: a directory glob reports the directory once", () => {
+    const r = rule(list, "path", (x) => x.pattern === "apps/worker/**");
+    expect(hits.filter((h) => h.includes(" path apps/worker/** "))).toEqual([
+      `apps/worker:0: path apps/worker/** — row 2: ${r.reason}`,
+    ]);
+  });
+
+  test("dep: a direct, an npm-aliased and a @scope/* dependency red; overrides do not", () => {
+    const queue = rule(list, "dep", (x) => x.pattern === QUEUE_DEP);
+    const tauri = rule(list, "dep", (x) => x.pattern === "@tauri-apps/*");
+    expect(hits).toContain(`apps/api/package.json:5: dep ${QUEUE_DEP} — row 2: ${queue.reason}`);
+    expect(hits).toContain(`apps/jobs/package.json:5: dep ${QUEUE_DEP} — row 2: ${queue.reason}`);
+    expect(hits).toContain(
+      `packages/shell/package.json:5: dep @tauri-apps/* — row 4: ${tauri.reason}`,
+    );
+    expect(hits.some((h) => h.startsWith("package.json:"))).toBe(false);
+  });
+
+  test("code: a Postgres Changes subscription in a .ts file reds on its line", () => {
+    const r = rule(list, "code", (x) => x.pattern === PG_CHANGES);
+    expect(hits).toContain(
+      `apps/dashboard/src/realtime.ts:2: code ${PG_CHANGES} — row 9: ${r.reason}`,
+    );
+  });
+
+  test("sql: a decimal money column reds in a .sql file and only there", () => {
+    const r = rule(list, "sql", (x) => x.row === 8 && x.pattern.startsWith("/numeric"));
+    expect(hits).toContain(
+      `packages/db/migrations/0001_money.sql:2: sql ${r.pattern} — row 8: ${r.reason}`,
+    );
+    expect(hits.some((h) => h.startsWith("packages/db/src/money.ts:"))).toBe(false);
+  });
+
+  test("docs/, *.generated.ts, ignored output and node_modules are not scanned", () => {
+    for (const prefix of ["docs/", "apps/api/src/client.generated.ts", "out/", "node_modules/"]) {
+      expect(hits.filter((h) => h.startsWith(prefix))).toEqual([]);
+    }
+  });
+
+  test("exactly the planted hits, nothing else", () => {
+    expect(result.hits.map((h) => `${h.file}:${h.line}`)).toEqual([
+      "apps/api/package.json:5",
+      "apps/dashboard/src/realtime.ts:2",
+      "apps/jobs/package.json:5",
+      "apps/worker:0",
+      "packages/db/migrations/0001_money.sql:2",
+      "packages/shell/package.json:5",
+      `${RAILWAY}:0`,
+    ]);
+  });
+});
+
+describe("allow", () => {
+  const root = plantTree({
+    "apps/dashboard/src/allowed.ts": `channel.on("${PG_CHANGES}");\n`,
+    "apps/dashboard/src/other.ts": `channel.on("${PG_CHANGES}");\n`,
+  });
+
+  test("an allow line silences exactly its own file; the same spelling elsewhere still reds", () => {
+    const withAllow = parseNeverBuild(
+      `${listText}\nallow apps/dashboard/src/allowed.ts ${PG_CHANGES} | planted control for row 9\n`,
+    );
+    const result = scanNeverBuild(root, withAllow);
+    expect(result.hits.map((h) => `${h.file}:${h.line}`)).toEqual([
+      "apps/dashboard/src/other.ts:1",
+    ]);
+    expect(result.silenced.map((h) => `${h.file}:${h.line}`)).toEqual([
+      "apps/dashboard/src/allowed.ts:1",
+    ]);
+    expect(result.unusedAllows).toEqual([]);
+  });
+
+  test("an allow pattern matching the hit silences it as the rule's own spelling does", () => {
+    const withAllow = parseNeverBuild(
+      `${listText}\nallow apps/dashboard/src/allowed.ts /${PG_CHANGES}/i | planted control for row 9\n`,
+    );
+    const result = scanNeverBuild(root, withAllow);
+    expect(result.hits.map((h) => h.file)).toEqual(["apps/dashboard/src/other.ts"]);
+  });
+
+  test("an allow that silences nothing is reported", () => {
+    const text = `${listText}\nallow apps/website/** ${PG_CHANGES} | nothing to silence\n`;
+    const withAllow = parseNeverBuild(text);
+    const result = scanNeverBuild(root, withAllow);
+    const line = text.split("\n").length - 1;
+    expect(result.unusedAllows.map((a) => formatUnusedAllow(a))).toEqual([
+      `${LIST_FILE}:${line}: allow apps/website/** ${PG_CHANGES} — silences nothing; remove it`,
+    ]);
+  });
+});
+
+describe("parser", () => {
+  function problems(text: string): string[] {
+    try {
+      parseNeverBuild(text, "list.txt");
+    } catch (e) {
+      if (e instanceof NeverBuildParseError) return e.message.split("\n");
+      throw e;
+    }
+    return [];
+  }
+
+  test("reads kinds, regexes with spaces and pipes, in-globs with braces, and comments", () => {
+    const parsed = parseNeverBuild(
+      [
+        "# comment",
+        "",
+        "code /a (b|c) d/i in apps/{x,y}/**,packages/ui/** | 3 a reason | with a pipe",
+        "dep @scope/* | 4 scoped",
+        "path apps/thing/** | 5 a path",
+        "allow tooling/** /a b/ | a reason",
+      ].join("\n"),
+    );
+    expect(parsed.rules.map((r) => [r.kind, r.pattern, r.in, r.row, r.reason, r.line])).toEqual([
+      ["code", "/a (b|c) d/i", ["apps/{x,y}/**", "packages/ui/**"], 3, "a reason | with a pipe", 3],
+      ["dep", "@scope/*", null, 4, "scoped", 4],
+      ["path", "apps/thing/**", null, 5, "a path", 5],
+    ]);
+    expect(parsed.allows).toEqual([
+      { glob: "tooling/**", pattern: "/a b/", reason: "a reason", line: 6 },
+    ]);
+  });
+
+  test("an unknown kind fails with its line number", () => {
+    expect(problems("# header\nfile apps/x | 2 reason")).toEqual([
+      'list.txt:2: unknown kind "file" (path, dep, code, sql, allow)',
+    ]);
+  });
+
+  test("an allow without a reason fails", () => {
+    expect(problems("allow tooling/** foo")).toEqual([
+      "list.txt:1: allow without a reason: expected | <reason>",
+    ]);
+    expect(problems("allow tooling/** foo |   ")).toEqual(["list.txt:1: allow without a reason"]);
+  });
+
+  test("malformed lines fail, each with its line number, all reported together", () => {
+    const lines = [
+      "dep",
+      `dep ${QUEUE_DEP}`,
+      `dep ${QUEUE_DEP} | 2`,
+      `dep ${QUEUE_DEP} | two reasons`,
+      "dep Not A Name | 2 reason",
+      "code /unterminated | 9 reason",
+      "code /x/g | 9 reason",
+      "code /(/ | 9 reason",
+      "path /abs/** | 12 reason",
+      "dep x in apps/** | 2 reason",
+      "allow tooling/**",
+      "code foo | 0 reason",
+    ];
+    const got = problems(lines.join("\n"));
+    expect(got).toHaveLength(lines.length);
+    got.forEach((p, i) => {
+      expect(p.startsWith(`list.txt:${i + 1}: `)).toBe(true);
+    });
+    expect(got[1]).toContain("expected | <row> <reason>");
+    expect(got[5]).toContain("unterminated /regex/");
+    expect(got[6]).toContain('regex flags "g"');
+    expect(got[7]).toContain("invalid regex");
+  });
+});
+
+describe("report", () => {
+  test("one line per hit: <file>:<line>: <kind> <pattern> — row <n>: <reason>", () => {
+    const tiny = parseNeverBuild(
+      `code ${PG_CHANGES} | 9 Broadcast-from-DB only\npath **/${RAILWAY} | 12 Fly and Vercel only\n`,
+    );
+    const root = plantTree({
+      [RAILWAY]: "{}\n",
+      "apps/a.ts": `\n\n// ${PG_CHANGES}\n`,
+    });
+    expect(report(scanNeverBuild(root, tiny).hits)).toEqual([
+      `apps/a.ts:3: code ${PG_CHANGES} — row 9: Broadcast-from-DB only`,
+      `${RAILWAY}:0: path **/${RAILWAY} — row 12: Fly and Vercel only`,
+    ]);
+  });
+});
