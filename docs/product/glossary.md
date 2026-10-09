@@ -271,7 +271,7 @@
 |---|---|---|---|
 | **Copy locale** | `users.copy_locale` (B35); a `packages/i18n/locales.json` tag | The language of a User's UI copy, emails and legal texts; null means negotiated from `users.locale` against the released copy locales; en-GB is the only released one until B35 (DZ-86, ADR 0023 D5). | "language setting" for formatting |
 | **Locale** | `users.locale` (BCP 47) | The tag that drives `Intl` number, date, week-start and currency formatting, and nothing else (D16, ADR 0012 D5). | "language" |
-| **Copy catalogue** | `packages/i18n/messages/<tag>/<namespace>.json` | ICU MessageFormat JSON for one namespace in one copy locale, en-GB the source; the shared namespaces `ui`, `status` and `common` are one file per lane (ADR 0023 D2). Inside `packages/i18n`, "catalogue" alone means this. | "dictionary", "strings file" |
+| **Copy catalogue** | `packages/i18n/messages/<tag>/<namespace>.json` | ICU MessageFormat JSON for one namespace in one copy locale, en-GB the source; the shared namespaces `ui`, `status`, `common` and `push` are one file per lane (ADR 0023 D2). Inside `packages/i18n`, "catalogue" alone means this. | "dictionary", "strings file" |
 | **Copy key** | `<namespace>.<path>` | The id of one whole sentence or label in a copy catalogue; never assembled from fragments (ADR 0023 D3). | "string id" |
 | **Pseudo-locale** | `en-XA` | A generated copy locale that accents and lengthens every en-GB string to expose literals and truncation (B35/S2). | "test language" |
 | **Termbase** | per-locale renderings beside each glossary term (B35/S6) | The approved rendering of each glossary term in each copy locale, used by AI drafts and linguists (ADR 0023 D6). | "translation memory" (the CAT tool's) |
