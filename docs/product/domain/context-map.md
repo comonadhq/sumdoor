@@ -39,7 +39,7 @@ Spine files `00–09` are B02's: `00_extensions`, `01_schemas_roles`, `02_curren
 | `packages/ui` | the kit, tokens and gates of [`../design-system.md`](../design-system.md) |
 | `packages/i18n` | ICU copy catalogues (`messages/<tag>/<namespace>.json`), the `locales.json` manifest and the append-only `src/namespaces.ts` with lane sections; pure, depends on `use-intl` only (DZ-86, ADR 0023 D1–D2). A context's namespace file belongs to its owning lane; the shared namespaces `ui`, `status`, `common` and `push` are split into one file per lane |
 
-Changing the shared kernel is a spine PR, merged first; lanes rebase. One exception: an append inside the lane's own block-comment section of an append-only file (`vocabularies.ts`, `SCOPES`, `ROUTED_TASKS`, the notification registry, the nav manifest, `packages/i18n/src/namespaces.ts`, e2e fixtures — programme §3 rule 5), and a lane's own copy catalogue files in `packages/i18n/messages`, are lane-owned and ride the lane PR. A context adds a UI component under its own folder and never edits a primitive without a design-system gate run.
+Changing the shared kernel is a spine PR, merged first; lanes then merge `main` in, never rebase (`REVIEW.md` §6). One exception: an append inside the lane's own block-comment section of an append-only file (`vocabularies.ts`, `SCOPES`, `ROUTED_TASKS`, the notification registry, the nav manifest, `packages/i18n/src/namespaces.ts`, e2e fixtures — programme §3 rule 5), and a lane's own copy catalogue files in `packages/i18n/messages`, are lane-owned and ride the lane PR. A context adds a UI component under its own folder and never edits a primitive without a design-system gate run.
 
 ## 3. Relationships (every arrow is an event or a read contract, never a foreign table read)
 
