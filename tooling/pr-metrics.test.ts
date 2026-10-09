@@ -1,7 +1,15 @@
-import { describe, expect, test } from "bun:test";
-import { spawnSync } from "node:child_process";
+import { afterAll, describe, expect, test } from "bun:test";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { emptyMetrics, measureSource } from "./pr-metrics";
+import { gitEnv } from "./never-name";
+import { emptyMetrics, listTypeScriptFiles, measureRepository, measureSource } from "./pr-metrics";
+
+const roots: string[] = [];
+afterAll(() => {
+  for (const root of roots) rmSync(root, { recursive: true, force: true });
+});
 
 // Suppression markers are assembled at runtime, so the probes below spell them only in the
 // source they measure.
@@ -83,6 +91,32 @@ describe("pr-metrics", () => {
 
   test("a file that does not parse is reported", () => {
     expect(measure("const = ;").parseErrors).toEqual(["probe.ts"]);
+  });
+
+  test(".mts and .cts modules are measured; declaration files are not", () => {
+    const root = mkdtempSync(join(tmpdir(), "nech-pr-metrics-"));
+    roots.push(root);
+    const files = {
+      "a.ts": "export const a = 1 as number;\n",
+      "b.mts": "export const b = 1 as unknown as string;\n",
+      "c.cts": "export const c = 2 as any;\n",
+      "d.tsx": "export const d = <i>{e!}</i>;\n",
+      "e.d.ts": "export declare const e: any;\n",
+      "f.d.mts": "export declare const f: any;\n",
+      "g.d.cts": "export declare const g: any;\n",
+    };
+    for (const [file, text] of Object.entries(files)) writeFileSync(join(root, file), text);
+    execFileSync("git", ["-C", root, "init", "-q"], { stdio: "ignore", env: gitEnv() });
+    execFileSync("git", ["-C", root, "add", "."], { stdio: "ignore", env: gitEnv() });
+    expect(listTypeScriptFiles(root)).toEqual(["a.ts", "b.mts", "c.cts", "d.tsx"]);
+    expect(measureRepository(root)).toMatchObject({
+      files: 4,
+      nonConstAsCasts: 4,
+      doubleCastsViaUnknown: 1,
+      explicitAny: 1,
+      nonNullAssertions: 1,
+      parseErrors: [],
+    });
   });
 
   test("the command measures this repository and exits 0", () => {

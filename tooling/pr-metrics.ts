@@ -106,14 +106,18 @@ export function measureSource(file: string, text: string, metrics: Metrics): voi
   }
 }
 
+// Every TypeScript module extension; declaration files (.d.ts, .d.mts, .d.cts) are not measured.
+const TYPESCRIPT = ["*.ts", "*.tsx", "*.mts", "*.cts"];
+const DECLARATION = /\.d\.[mc]?ts$/;
+
 export function listTypeScriptFiles(root: string): string[] {
-  const out = execFileSync("git", ["-C", root, "ls-files", "-z", "--", "*.ts", "*.tsx"], {
+  const out = execFileSync("git", ["-C", root, "ls-files", "-z", "--", ...TYPESCRIPT], {
     encoding: "utf8",
     env: gitEnv(),
   });
   return out
     .split("\0")
-    .filter((file) => file !== "" && !file.endsWith(".d.ts"))
+    .filter((file) => file !== "" && !DECLARATION.test(file))
     .filter((file) => existsSync(join(root, file)))
     .sort();
 }
