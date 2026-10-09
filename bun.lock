@@ -53,6 +53,10 @@
         "typescript": "catalog:",
       },
     },
+    "packages/supabase": {
+      "name": "@nech/supabase",
+      "version": "0.0.0",
+    },
     "packages/tsconfig": {
       "name": "@nech/tsconfig",
       "version": "0.0.0",
@@ -104,6 +108,8 @@
     "@nech/api": ["@nech/api@workspace:apps/api"],
 
     "@nech/dashboard": ["@nech/dashboard@workspace:apps/dashboard"],
+
+    "@nech/supabase": ["@nech/supabase@workspace:packages/supabase"],
 
     "@nech/tooling": ["@nech/tooling@workspace:tooling"],
 
