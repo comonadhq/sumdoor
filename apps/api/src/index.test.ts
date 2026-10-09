@@ -40,12 +40,12 @@ function importEntry(port: string | undefined) {
 }
 
 describe("the entry module", () => {
-  test("serves the app on 3502 when PORT is unset or blank", () => {
+  test("exports port 3502 and a fetch that answers /health when PORT is unset or blank", () => {
     expect(importEntry(undefined)).toMatchObject({ exitCode: 0, stdout: "3502 200\n" });
     expect(importEntry("")).toMatchObject({ exitCode: 0, stdout: "3502 200\n" });
   });
 
-  test("serves on PORT when it is set", () => {
+  test("exports PORT as the port when it is set", () => {
     expect(importEntry("3512")).toMatchObject({ exitCode: 0, stdout: "3512 200\n" });
   });
 
