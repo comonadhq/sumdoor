@@ -57,6 +57,15 @@
       "name": "@nech/tsconfig",
       "version": "0.0.0",
     },
+    "tooling": {
+      "name": "@nech/tooling",
+      "version": "0.0.0",
+      "devDependencies": {
+        "@nech/tsconfig": "workspace:*",
+        "@types/bun": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
   },
   "overrides": {
     "sharp": "file:./tooling/stubs/sharp",
@@ -95,6 +104,8 @@
     "@nech/api": ["@nech/api@workspace:apps/api"],
 
     "@nech/dashboard": ["@nech/dashboard@workspace:apps/dashboard"],
+
+    "@nech/tooling": ["@nech/tooling@workspace:tooling"],
 
     "@nech/tsconfig": ["@nech/tsconfig@workspace:packages/tsconfig"],
 
