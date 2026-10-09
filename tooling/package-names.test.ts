@@ -39,8 +39,6 @@ const DEPENDENCY_FIELDS = [
   "optionalDependencies",
 ] as const;
 const SKIPPED_SEGMENTS = new Set(["node_modules", ".next", ".turbo", "dist"]);
-// Other gates' planted controls carry deliberately wrong manifests.
-const SKIPPED_PREFIXES = ["tooling/__fixtures__/"];
 // A hook or wrapper may export these; they would point `git -C <root>` at another repository.
 const GIT_LOCATION_VARS = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"];
 
@@ -63,10 +61,7 @@ function git(root: string, args: string[]): string {
 }
 
 function skipped(path: string): boolean {
-  return (
-    path.split("/").some((segment) => SKIPPED_SEGMENTS.has(segment)) ||
-    SKIPPED_PREFIXES.some((prefix) => path.startsWith(prefix))
-  );
+  return path.split("/").some((segment) => SKIPPED_SEGMENTS.has(segment));
 }
 
 function readManifest(root: string, path: string): Manifest | string {
@@ -527,17 +522,26 @@ describe("package names, planted controls", () => {
     ]);
   });
 
-  test("installed, built, ignored and fixture manifests are not Nech's", () => {
+  test("installed, built and ignored manifests are not Nech's", () => {
     const tree: Tree = {
       ".gitignore": "*.local/\n",
       "apps/api/node_modules/left-pad/package.json": { name: "left-pad" },
       "apps/dashboard/.next/package.json": { type: "commonjs" },
       "packages/db/dist/package.json": { name: "db-dist" },
       "apps/api/scratch.local/package.json": { name: "scratch" },
-      "tooling/__fixtures__/licenses/gpl/package.json": { name: "gpl-fixture" },
     };
 
     expect(checkPlanted(tree)).toEqual([]);
+  });
+
+  // DS-64: every planted control is built at runtime, so tooling/__fixtures__/ is never exempt.
+  test("a committed manifest under tooling/__fixtures__/ is judged like any other", () => {
+    expect(
+      checkPlanted({ "tooling/__fixtures__/licenses/gpl/package.json": { name: "gpl-fixture" } }),
+    ).toEqual([
+      'tooling/__fixtures__/licenses/gpl/package.json: name "gpl-fixture" is not @nech/<kebab-case>',
+      'tooling/__fixtures__/licenses/gpl/package.json: "private": true is required for a package outside PUBLISHED',
+    ]);
   });
 
   test("workspace packages come from the root's globs, not a recursive search", () => {
