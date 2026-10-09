@@ -23,6 +23,23 @@ function measure(text: string, file = "probe.ts") {
   return metrics;
 }
 
+// A throwaway git repository holding `files`, all of them added, for the command to measure.
+function plantRepository(files: Record<string, string>): string {
+  const root = mkdtempSync(join(tmpdir(), "nech-pr-metrics-"));
+  roots.push(root);
+  for (const [file, text] of Object.entries(files)) writeFileSync(join(root, file), text);
+  execFileSync("git", ["-C", root, "init", "-q"], { stdio: "ignore", env: gitEnv() });
+  execFileSync("git", ["-C", root, "add", "."], { stdio: "ignore", env: gitEnv() });
+  return root;
+}
+
+function runCommand(root: string) {
+  return spawnSync(process.execPath, [join(import.meta.dir, "pr-metrics.ts"), "--root", root], {
+    encoding: "utf8",
+    env: gitEnv(),
+  });
+}
+
 describe("pr-metrics", () => {
   test("counts each escape hatch once", () => {
     const metrics = measure(
@@ -128,5 +145,27 @@ describe("pr-metrics", () => {
     expect(metrics.files).toBeGreaterThan(0);
     // The repository carries no suppression comment; its marker regex and probes are not ones.
     expect(metrics.suppressionComments).toBe(0);
+  });
+
+  test("--root measures the named tree, not this repository", () => {
+    const run = runCommand(plantRepository({ "ok.ts": "export const a = 1 as number;\n" }));
+    expect(run.status).toBe(0);
+    expect(JSON.parse(run.stdout)).toEqual({
+      ...emptyMetrics(),
+      files: 1,
+      nonConstAsCasts: 1,
+    });
+  });
+
+  test("the command exits 2 when a file does not parse, naming it", () => {
+    // The parser drops bad.ts's own cast along with the error: two casts are written, one is counted.
+    const run = runCommand(
+      plantRepository({
+        "ok.ts": "export const a = 1 as number;\n",
+        "bad.ts": "export const b = 2 as string;\nconst = ;\n",
+      }),
+    );
+    expect(run.status).toBe(2);
+    expect(JSON.parse(run.stdout)).toMatchObject({ files: 2, parseErrors: ["bad.ts"] });
   });
 });
