@@ -1,4 +1,5 @@
 # Bootstrap gate (B01/S1). B03/S3 rewrites it into plan → static → test → check.
+# TODO(B03/S3): keep the `test inventory` and `build` steps, which B03's contract row does not list (#242).
 # The job name `check` is what branch protection reads, and from B03/S5 safe-merge.sh.
 name: check
 
