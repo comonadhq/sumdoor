@@ -3,9 +3,11 @@ import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { emptyMetrics, measureSource } from "./pr-metrics";
 
-// Suppression markers are assembled at runtime so this file never counts towards its own metric.
+// Suppression markers are assembled at runtime, so the probes below spell them only in the
+// source they measure.
 const tsIgnore = `@ts-${"ignore"}`;
 const biomeIgnore = `biome-${"ignore"}`;
+const eslintDisable = `eslint-${"disable"}`;
 
 function measure(text: string, file = "probe.ts") {
   const metrics = emptyMetrics();
@@ -41,6 +43,29 @@ describe("pr-metrics", () => {
     });
   });
 
+  test("a suppression marker counts only in a comment, never in a string, template or regex", () => {
+    expect(
+      measure(
+        [
+          `const a = "${tsIgnore}";`,
+          `const b = \`${biomeIgnore} \${a}\`;`,
+          `const c = /${eslintDisable}/;`,
+        ].join("\n"),
+      ).suppressionComments,
+    ).toBe(0);
+    expect(
+      measure(
+        [
+          `// ${tsIgnore}`,
+          `/* ${eslintDisable} */`,
+          `/**\n * ${biomeIgnore} lint: reason\n */`,
+          `const d = <div>{/* ${biomeIgnore} */}</div>;`,
+        ].join("\n"),
+        "probe.tsx",
+      ).suppressionComments,
+    ).toBe(4);
+  });
+
   test("as const and satisfies are not casts", () => {
     expect(measure("const a = { b: 1 } as const satisfies Record<string, number>;")).toMatchObject({
       nonConstAsCasts: 0,
@@ -65,6 +90,9 @@ describe("pr-metrics", () => {
       encoding: "utf8",
     });
     expect(run.status).toBe(0);
-    expect(JSON.parse(run.stdout).files).toBeGreaterThan(0);
+    const metrics = JSON.parse(run.stdout);
+    expect(metrics.files).toBeGreaterThan(0);
+    // The repository carries no suppression comment; its marker regex and probes are not ones.
+    expect(metrics.suppressionComments).toBe(0);
   });
 });

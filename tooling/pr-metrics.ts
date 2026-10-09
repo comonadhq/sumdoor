@@ -1,5 +1,6 @@
 // PR-hardening metrics (.claude/skills/pr-review-hardening): AST counts of the TypeScript escape
-// hatches a review loop must never increase. Read-only.
+// hatches a review loop must never increase, suppression directives counted in the parser's
+// comments only (a marker in a string or a regex is not a suppression). Read-only.
 //   bun tooling/pr-metrics.ts [--root <dir>]
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
@@ -62,12 +63,14 @@ export function emptyMetrics(): Metrics {
 
 export function measureSource(file: string, text: string, metrics: Metrics): void {
   metrics.files += 1;
-  metrics.suppressionComments += (text.match(SUPPRESSION) ?? []).length;
   const result = parseSync(file, text, {
     lang: file.endsWith(".tsx") ? "tsx" : "ts",
     sourceType: "module",
   });
   if (result.errors.length > 0) metrics.parseErrors.push(file);
+  for (const comment of result.comments) {
+    metrics.suppressionComments += (comment.value.match(SUPPRESSION) ?? []).length;
+  }
 
   const stack: unknown[] = [result.program];
   while (stack.length > 0) {
