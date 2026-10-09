@@ -3,7 +3,8 @@
 // `Team` as a whole word, in any case. Words are split on separators and on case boundaries, so
 // `teamName`, `team_members`, `TeamSettings` and `spaceTeam` are caught and `steam` or `teammate`
 // are not. A third-party name that holds the word is allow-listed by exact string with its reason.
-// Files come from `git ls-files -co --exclude-standard`. This file and its fixtures are skipped.
+// Files come from `git ls-files -co --exclude-standard`; a symlink is read through to its target, and
+// one that cannot be read fails. This file and its fixtures are skipped.
 // B03/S1 absorbs this into docs:check's forbidden-words leg.
 import { describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
@@ -13,11 +14,15 @@ import {
   mkdtempSync,
   readFileSync,
   readlinkSync,
+  realpathSync,
   rmSync,
+  type Stats,
+  statSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, dirname, extname, join, resolve } from "node:path";
+import { basename, dirname, extname, join, resolve, sep } from "node:path";
 
 const REPO_ROOT = resolve(import.meta.dir, "..");
 
@@ -142,19 +147,39 @@ export function listScannedFiles(root: string = REPO_ROOT): string[] {
   return [...new Set(out.split("\0"))].filter((file) => file !== "" && !skipped(file)).sort();
 }
 
-// null: listed but not on disk (deleted, not yet staged); "": nothing to scan (binary, not a
-// regular file). Git stores a symlink as its target path, so that string is what gets scanned.
-function readText(path: string): string | null {
-  let stat: ReturnType<typeof lstatSync>;
+// "": nothing to scan (binary, not a regular file).
+function regularText(path: string, stat: Stats): string {
+  if (!stat.isFile() || BINARY_EXTENSIONS.has(extname(path).toLowerCase())) return "";
+  const bytes = readFileSync(path);
+  return bytes.includes(0) ? "" : bytes.toString("utf8");
+}
+
+// What a listed file gives the scan: its text, and for a symlink the target path git stores too.
+// A symlink is read through to its target, so a link under apps/ to a file outside the scopes is
+// scanned as the app's code; one that dangles, or whose target is not a regular file inside the
+// repository, cannot be read and is reported. null: listed but not on disk (deleted, not staged).
+type Source = { text: string; link: string | null } | { unreadable: string };
+
+function readSource(root: string, file: string): Source | null {
+  const path = join(root, file);
+  let stat: Stats;
   try {
     stat = lstatSync(path);
   } catch {
     return null;
   }
-  if (stat.isSymbolicLink()) return readlinkSync(path);
-  if (!stat.isFile() || BINARY_EXTENSIONS.has(extname(path).toLowerCase())) return "";
-  const bytes = readFileSync(path);
-  return bytes.includes(0) ? "" : bytes.toString("utf8");
+  if (!stat.isSymbolicLink()) return { text: regularText(path, stat), link: null };
+  const link = readlinkSync(path);
+  let real: string;
+  try {
+    real = realpathSync(path);
+  } catch {
+    return { unreadable: link }; // a dangling link
+  }
+  const target = statSync(real);
+  return real.startsWith(`${realpathSync(root)}${sep}`) && target.isFile()
+    ? { text: regularText(real, target), link }
+    : { unreadable: link };
 }
 
 function nameAliases(file: string, reportedDirs: Set<string>): string[] {
@@ -177,15 +202,27 @@ function nameAliases(file: string, reportedDirs: Set<string>): string[] {
 }
 
 // Reports `<file>:<line>: <match>` for content, `<file>: <match> (file name)` and
-// `<dir>/: <match> (directory name)` for paths.
+// `<dir>/: <match> (directory name)` for paths, `<file>: <match> (link target)` for the target path
+// of a symlink, and a symlink it cannot read through.
 export function scanTenantAlias(root: string = REPO_ROOT): string[] {
   const reports: string[] = [];
   const reportedDirs = new Set<string>();
   for (const file of listScannedFiles(root)) {
-    const text = readText(join(root, file));
-    if (text === null) continue;
+    const source = readSource(root, file);
+    if (source === null) continue;
     reports.push(...nameAliases(file, reportedDirs));
-    for (const { line, match } of findAliases(text)) reports.push(`${file}:${line}: ${match}`);
+    if ("unreadable" in source) {
+      reports.push(
+        `${file}: a symlink to ${source.unreadable}, not a regular file inside the repository, so it cannot be scanned`,
+      );
+      continue;
+    }
+    for (const { match } of findAliases(source.link ?? "")) {
+      reports.push(`${file}: ${match} (link target)`);
+    }
+    for (const { line, match } of findAliases(source.text)) {
+      reports.push(`${file}:${line}: ${match}`);
+    }
   }
   return reports;
 }
@@ -198,13 +235,21 @@ const CLEAN_TREE: Record<string, string> = {
   "tooling/check.ts": 'export const scopes = ["apps", "packages", "tooling"];\n',
 };
 
-function scanPlanted(files: Record<string, string | Uint8Array> = {}): string[] {
+// `links` maps a symlink's path to its target, written as the link stores it.
+function scanPlanted(
+  files: Record<string, string | Uint8Array> = {},
+  links: Record<string, string> = {},
+): string[] {
   const dir = mkdtempSync(join(tmpdir(), "nech-tenant-alias-"));
   try {
     for (const [path, content] of Object.entries({ ...CLEAN_TREE, ...files })) {
       const file = join(dir, path);
       mkdirSync(dirname(file), { recursive: true });
       writeFileSync(file, content);
+    }
+    for (const [path, target] of Object.entries(links)) {
+      mkdirSync(dirname(join(dir, path)), { recursive: true });
+      symlinkSync(target, join(dir, path));
     }
     git(dir, ["init", "-q"]);
     return scanTenantAlias(dir);
@@ -287,6 +332,40 @@ describe("tenant alias, words", () => {
 });
 
 describe("tenant alias, planted controls", () => {
+  test("a symlink under apps/ is scanned through to its target, under the link's path", () => {
+    expect(
+      scanPlanted(
+        { "shared.ts": "export const team_id = 1;\n" },
+        { "apps/api/src/shared.ts": "../../../shared.ts" },
+      ),
+    ).toEqual(["apps/api/src/shared.ts:1: team_id"]);
+  });
+
+  test("a symlink whose target path holds an alias reports it", () => {
+    expect(
+      scanPlanted(
+        { "lib/team/clean.ts": "export {};\n" },
+        { "apps/api/src/clean.ts": "../../../lib/team/clean.ts" },
+      ),
+    ).toEqual(["apps/api/src/clean.ts: team (link target)"]);
+  });
+
+  test("a symlink that dangles, leaves the repository or names a directory fails, naming it", () => {
+    const outside = mkdtempSync(join(tmpdir(), "nech-tenant-alias-outside-"));
+    try {
+      writeFileSync(join(outside, "shared.ts"), "export {};\n");
+      for (const target of [join(outside, "shared.ts"), "../missing.ts", "../../../lib"]) {
+        expect(
+          scanPlanted({ "lib/clean.ts": "export {};\n" }, { "apps/api/src/linked.ts": target }),
+        ).toEqual([
+          `apps/api/src/linked.ts: a symlink to ${target}, not a regular file inside the repository, so it cannot be scanned`,
+        ]);
+      }
+    } finally {
+      rmSync(outside, { recursive: true, force: true });
+    }
+  });
+
   test("the clean planted tree passes, so each control reds for its own reason", () => {
     expect(scanPlanted()).toEqual([]);
   });
