@@ -1,5 +1,7 @@
 # Bootstrap gate (B01/S1). B03/S3 rewrites it into plan → static → test → check.
 # TODO(B03/S3): keep the `test inventory` and `build` steps, which B03's contract row does not list (#242).
+# A rewritten `test inventory` is accepted on three planted controls: green on the real tree; red, naming
+# the file, on a tracked `x.test.ts` at the repository root; red when `apps/api` has no `test` script.
 # The job name `check` is what branch protection reads, and from B03/S5 safe-merge.sh.
 name: check
 
