@@ -16,8 +16,9 @@ Implement B07/S2 from docs/product/blocks/B07.md.
 Read AGENTS.md, then that brief, then the ADRs and the context doc it cites, then
 docs/product/sessions.md for the procedure. The brief is the spec: build exactly the
 session named above, in its step order, checkpointing every step with
-`bun run session checkpoint "<step>"`, run pr-review-hardening to a clean stop, hand off,
-then squash it yourself with `tooling/merge/safe-merge.sh <pr>` (REVIEW.md §6, DZ-87).
+`bun run session checkpoint "<step>"`, hand off with `bun run session handoff` (session
+log row committed and pushed), run pr-review-hardening to a clean stop on that head, then
+squash it yourself with `tooling/merge/safe-merge.sh <pr>` (REVIEW.md §6, DZ-87).
 Do not start the next session, and do not touch another lane's files without saying so
 first.
 
@@ -71,8 +72,9 @@ Implement B02/S3 from docs/product/blocks/B02.md (W0 bootstrap).
 Read AGENTS.md, then that brief, then docs/product/sessions.md §0 "W0 bootstrap". Claim,
 checkpoint and hand off by hand per the brief's Sessions header — `bun run session` and
 `stack:new` may not exist yet; use the default stack only if your claim names it. Build exactly
-that session in its step order to its hand-off, run pr-review-hardening to a clean stop, then
-squash it yourself by the W0 bootstrap merge row above (DZ-87).
+that session in its step order, hand off (session log row committed and pushed), run
+pr-review-hardening to a clean stop on that head, then squash it yourself by the W0
+bootstrap merge row above (REVIEW.md §6, DZ-87).
 ```
 
 ## 1. Pick the brief
