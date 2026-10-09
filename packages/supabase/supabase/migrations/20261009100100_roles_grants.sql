@@ -4,11 +4,19 @@
 -- declarative diff emits none of these (AGENTS.md §9). No credential here — local ones come from
 -- seed.sql, hosted ones from the `migrate` job's ALTER ROLE (B04/S4).
 
--- Runtime roles. Idempotent because roles are cluster objects that survive `supabase db reset`.
+-- Roles are cluster objects that survive `supabase db reset`, so creation is idempotent.
+--   nech_api      the Fly API's login. Holds nothing itself: it acts only after SET LOCAL ROLE.
+--   nech_service  the service rungs (privileged, internal, superAdmin): RLS bypass and the service
+--                 grants, never a login (DS-72).
+--   nech_jobs     Trigger.dev tasks: RLS bypass on public Space tables, private.* only through
+--                 named SECURITY DEFINER functions.
 do $$
 begin
   if not exists (select from pg_roles where rolname = 'nech_api') then
     create role nech_api login nobypassrls;
+  end if;
+  if not exists (select from pg_roles where rolname = 'nech_service') then
+    create role nech_service nologin bypassrls;
   end if;
   if not exists (select from pg_roles where rolname = 'nech_jobs') then
     create role nech_jobs login bypassrls;
@@ -17,40 +25,45 @@ end
 $$;
 
 comment on role nech_api is
-  'The Fly API. Acts for a User only after SET LOCAL ROLE authenticated; DML on private.* for the service rungs (ADR 0009 D4).';
+  'The Fly API login. No privileges of its own: SET LOCAL ROLE authenticated for a User, nech_service for a service rung (ADR 0009 D4; DS-69, DS-72).';
+comment on role nech_service is
+  'The service rungs (privilegedProcedure, internalProcedure, superAdminProcedure): RLS off, DML on private.*; entered only from nech_api by SET LOCAL ROLE (DS-72).';
 comment on role nech_jobs is
   'Trigger.dev tasks. RLS bypass on public Space tables; private.* only through named SECURITY DEFINER functions (ADR 0009 D4).';
 
--- nech_api may SET ROLE authenticated but does not inherit its privileges, so a door that forgets
--- SET LOCAL ROLE runs with nech_api's own grants, never silently as a User.
+-- nech_api may become either role but inherits neither, so a door that forgets SET LOCAL ROLE has no
+-- privilege at all and fails with 42501 (DS-69, DS-72).
 grant authenticated to nech_api with inherit false, set true;
+grant nech_service to nech_api with inherit false, set true;
 alter role nech_api set statement_timeout = '25s';
 
--- public: the runtime roles may see the schema; every table states its own grants. extensions: the
--- trigram operators and pgcrypto functions the service rungs and the dedup jobs call.
-grant usage on schema public to nech_api, nech_jobs;
-grant usage on schema extensions to nech_api, nech_jobs;
+-- Functions: PostgreSQL grants EXECUTE on every new function to PUBLIC unless the owner's global
+-- default says otherwise; a per-schema default cannot remove that grant. So every function the owner
+-- creates starts callable by no one, and each states its own EXECUTE grant (DS-73).
+alter default privileges for role postgres revoke execute on functions from public;
+
+-- public: schema usage for the roles that act there; every table states its own grants. extensions:
+-- the trigram operators and pgcrypto functions the service rungs and the dedup jobs call (DS-71).
+grant usage on schema public to nech_service, nech_jobs;
+grant usage on schema extensions to nech_service, nech_jobs;
 
 -- Supabase's defaults grant every new public table, sequence and function to anon and authenticated.
 -- Revoked, so a table without an explicit grants block answers 42501 instead of leaking (the missing
--- grant is the control, ADR 0009 D3).
+-- grant is the control, ADR 0009 D3; DS-70).
 alter default privileges for role postgres in schema public revoke all on tables from anon, authenticated;
 alter default privileges for role postgres in schema public revoke all on sequences from anon, authenticated;
 alter default privileges for role postgres in schema public revoke all on functions from anon, authenticated;
-alter default privileges for role postgres in schema public revoke execute on functions from public;
 
 -- private: USAGE so policies and SECURITY DEFINER helpers resolve; no table grant to anon,
--- authenticated or nech_jobs; nech_api gets DML on every private table it will ever hold.
+-- authenticated or nech_jobs; nech_service gets DML on every private table it will ever hold.
 revoke all on schema private from public, anon;
-grant usage on schema private to authenticated, nech_api, nech_jobs;
+grant usage on schema private to authenticated, nech_service, nech_jobs;
 alter default privileges for role postgres in schema private
-  grant select, insert, update, delete on tables to nech_api;
-alter default privileges for role postgres in schema private grant usage, select on sequences to nech_api;
-alter default privileges for role postgres in schema private revoke execute on functions from public;
+  grant select, insert, update, delete on tables to nech_service;
+alter default privileges for role postgres in schema private grant usage, select on sequences to nech_service;
 
--- util: pure helpers for every authenticated caller and both runtime roles; never anon.
+-- util: pure helpers for every authenticated caller and the acting roles; never anon.
 revoke all on schema util from public, anon;
-grant usage on schema util to authenticated, nech_api, nech_jobs;
-alter default privileges for role postgres in schema util revoke execute on functions from public;
+grant usage on schema util to authenticated, nech_service, nech_jobs;
 alter default privileges for role postgres in schema util
-  grant execute on functions to authenticated, nech_api, nech_jobs;
+  grant execute on functions to authenticated, nech_service, nech_jobs;
