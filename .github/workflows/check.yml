@@ -35,11 +35,9 @@ jobs:
       - name: lint
         if: ${{ !cancelled() }}
         run: bun run lint
-      - name: test
-        if: ${{ !cancelled() }}
-        run: bun run test
       # Database gates (B02/S1): Postgres only, from the migrations and seed; B03/S3 moves this into
-      # the `test` job of the rewritten workflow.
+      # the `test` job of the rewritten workflow. The database comes up before `bun run test`, whose
+      # packages/db round-trips and schema:drift legs (B02/S4) run against it.
       - uses: supabase/setup-cli@45a513f8c64c0bc8e0e3dfe572b5c95be85f6359 # v3.0.1
         if: ${{ !cancelled() }}
         with:
@@ -53,6 +51,9 @@ jobs:
         if: ${{ !cancelled() }}
         working-directory: packages/supabase
         run: supabase db reset
+      - name: test
+        if: ${{ !cancelled() }}
+        run: bun run test
       - name: runtime roles switch as designed
         if: ${{ !cancelled() }}
         run: |

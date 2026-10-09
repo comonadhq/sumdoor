@@ -1,0 +1,431 @@
+// schema:drift (ADR 0003 D5): SQL is the schema's source, so two derived things must keep agreeing with
+// it. Two checks, each run and reported whatever the other does (gates compose, never chain):
+//
+//   1. declarative  `packages/supabase/supabase/schemas/` against the replayed migrations — zero
+//                   statements expected. The migrations are hand-written from schemas/ (the local
+//                   `db diff` never reads schemas/), so this is what proves them equal.
+//   2. pull         a `drizzle-kit pull` of the local stack against packages/db/src/schema/*.ts: the
+//                   set of tables, columns, types (money as minorUnits()/fxRate()), nullability,
+//                   primary keys, defaults and vocabulary typing, then each file byte for byte
+//                   against a fresh `bun run schema:derive`.
+//
+//   bun run schema:drift                  both checks against the default stack
+//   bun run schema:drift --db-url <url>   check 2 against another database (a lane stack)
+//
+// Check 1 runs `supabase db schema declarative sync --no-apply` (Supabase CLI ≥ 2.117, pg-delta) in a
+// scratch copy of the Supabase directory: the CLI builds one shadow database from the migrations and
+// another from the declarative files and prints the statements that would turn the first into the
+// second. It is the CLI's own comparison of exactly these two sources, which is why it was chosen over
+// `supabase db diff`: that command compares the migrations with a live database and never reads
+// schemas/ (CLI 2.117 says so), so it would need a database built from schemas/, and building one
+// means re-implementing Supabase's base image initialisation. The schemas compared are every schema
+// schemas/ writes into (DECLARED_SCHEMAS) and every schema a migration writes into, read from the
+// migrations at run time, so an object that exists only in a migration — in any schema — shows up as a
+// statement (a schema schemas/ never creates comes back as DROP TABLE … and DROP SCHEMA …). Two things
+// are migration-only by design and are handled explicitly rather than ignored by accident:
+//   - roles, schema grants and default privileges (B02/S1: cluster objects schemas/ never holds) are
+//     the PRELUDE_MIGRATIONS below, loaded into both shadows as the CLI's `roles.sql`, so tables and
+//     functions are created under the same default privileges on both sides. Loading them first moves
+//     them ahead of every other migration, so a prelude migration may not follow one that creates an
+//     object default privileges apply to (`preludeOutOfOrder`, refused before the CLI runs);
+//   - the `storage` schema (B02/S3: buckets and their policies are migration-only) is never compared.
+// `--strict-coverage` makes the CLI fail rather than skip an object it cannot manage; `--agent no`
+// keeps its output the same whatever agent runs it (CLAUDECODE, AI_AGENT), with the error last. On a
+// failure the scratch copy is kept, debug folder included, and its path is in the message.
+//
+// The CLI starts its two shadow Postgres containers on random host ports on
+// supabase_network_<project_id> (never [db] shadow_port), with throwaway gotrue, realtime and
+// storage-api containers. Measured: concurrent runs, a planted one beside clean ones, neither collide
+// nor cross-contaminate. It needs Docker and the images, so it runs in CI's `test` job, not `static`.
+import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, relative } from "node:path";
+import type { PgTable } from "drizzle-orm/pg-core";
+import {
+  argValue,
+  type ColumnModel,
+  DeriveError,
+  derivedBuilder,
+  type FileFor,
+  fileForDeclared,
+  type ImportPaths,
+  importTables,
+  isNechType,
+  localDbUrl,
+  migrationsOutOfStep,
+  modelOf,
+  pullModel,
+  REPO_ROOT,
+  readColumnCatalog,
+  renderDerived,
+  SCHEMA_DIR,
+  SUPABASE_DIR,
+  type TableModel,
+  tableKey,
+  vocabularyFor,
+} from "./derive-schema";
+
+/**
+ * Every schema the declarative files write into (a test holds it to schemas/). Check 1 compares these
+ * and every schema a migration writes into (`migrationSchemas`), except `storage`.
+ */
+export const DECLARED_SCHEMAS: readonly string[] = [
+  "public",
+  "private",
+  "util",
+  "extensions",
+  "auth",
+  "realtime",
+];
+
+/** Migration-only by design (B02/S3: buckets and their policies); never compared. */
+export const MIGRATION_ONLY_SCHEMAS: readonly string[] = ["storage"];
+
+/**
+ * Migrations that hold only what schemas/ never declares — roles, schema grants and default
+ * privileges (B02/S1) — loaded ahead of everything into both shadows. Only a migration that sorts
+ * before every migration creating a table, function, view, sequence, type or other object default
+ * privileges apply to may be listed: one loaded ahead of objects it followed in the real replay would
+ * give them its default privileges in both shadows and hide their ACL drift. So a later
+ * default-privileges change never joins this list. It stays in order, says `grant … on all tables in
+ * schema …` (or the matching revoke) for the objects that already exist, mirrored in their schemas/
+ * grants blocks, and its `alter default privileges` statement shows up in check 1 until the board
+ * decides where schemas/ declares it. `create extension` does not count: Supabase creates an
+ * extension's members as supabase_admin, which the prelude's `for role postgres` defaults never reach
+ * (measured: `extensions.similarity` is owned by supabase_admin, PUBLIC keeps EXECUTE).
+ */
+export const PRELUDE_MIGRATIONS: readonly string[] = ["20261009100100_roles_grants.sql"];
+
+// ── Check 1: declarative schemas/ vs replayed migrations ───────────────────────────────────────────
+
+export interface DeclarativeOptions {
+  supabaseDir?: string;
+  schemas?: readonly string[];
+  prelude?: readonly string[];
+}
+
+/** The CLI's `roles.sql` for the scratch copy: the prelude migrations, after the schemas they grant on. */
+export function preludeSql(supabaseDir: string, prelude: readonly string[]): string {
+  const bodies = prelude.map((file) => readFileSync(join(supabaseDir, "migrations", file), "utf8"));
+  const schemas = new Set<string>();
+  for (const body of bodies) {
+    for (const m of body.matchAll(/\b(?:on|in)\s+schema\s+"?([a-z_][a-z0-9_]*)"?/gi)) {
+      schemas.add((m[1] ?? "").toLowerCase());
+    }
+  }
+  const creates = [...schemas].sort().map((s) => `create schema if not exists ${s};`);
+  return [
+    "-- schema:drift prelude: the schemas the grants below name, then the prelude migrations.",
+    ...creates,
+    ...bodies,
+  ].join("\n");
+}
+
+/** Statements in a generated migration, minus the session settings the CLI prefixes. */
+export function splitStatements(sql: string): string[] {
+  return sql
+    .split(/;\s*\n\s*\n/)
+    .map((s) => s.trim().replace(/;$/, ""))
+    .filter((s) => s !== "" && !/^set\s+(local\s+)?[a-z_.]+\s*(=|to)\s/i.test(s));
+}
+
+/** SQL with its line comments and string literals blanked, for the scans below. */
+const code = (sql: string) => sql.replace(/--[^\n]*/g, "").replace(/'(?:[^']|'')*'/g, "''");
+
+/** Every schema a migration creates or writes an object into, lower-case and sorted. */
+export function migrationSchemas(supabaseDir = SUPABASE_DIR): string[] {
+  const dir = join(supabaseDir, "migrations");
+  const target =
+    /\b(?:table|on|function|view|type|sequence)\s+(?:if\s+(?:not\s+)?exists\s+)?"?([a-z_][a-z0-9_]*)"?\."?[a-z_]/gi;
+  const created = /\bcreate\s+schema\s+(?:if\s+not\s+exists\s+)?"?([a-z_][a-z0-9_]*)/gi;
+  const out = new Set<string>();
+  for (const f of readdirSync(dir).filter((name) => name.endsWith(".sql"))) {
+    const text = code(readFileSync(join(dir, f), "utf8"));
+    for (const m of [...text.matchAll(target), ...text.matchAll(created)]) {
+      out.add((m[1] ?? "").toLowerCase());
+    }
+  }
+  return [...out].sort();
+}
+
+/** The schemas check 1 compares: DECLARED_SCHEMAS ∪ migrationSchemas(), minus `storage`. */
+export function comparedSchemas(
+  supabaseDir = SUPABASE_DIR,
+  declared: readonly string[] = DECLARED_SCHEMAS,
+): string[] {
+  return [...new Set([...declared, ...migrationSchemas(supabaseDir)])].filter(
+    (s) => !MIGRATION_ONLY_SCHEMAS.includes(s),
+  );
+}
+
+/** A statement creating an object default privileges apply to (temp tables aside). */
+const CREATES_OBJECT =
+  /\bcreate\s+(?:or\s+replace\s+)?(?:(?:unlogged|materialized|recursive)\s+)?(?:table|function|procedure|aggregate|view|sequence|type|domain)\b/i;
+
+/**
+ * Each prelude migration that sorts after a migration creating an object default privileges apply to
+ * — loading it first would change those objects' privileges in both shadows — and each that is not in
+ * migrations/.
+ */
+export function preludeOutOfOrder(supabaseDir: string, prelude: readonly string[]): string[] {
+  const files = readdirSync(join(supabaseDir, "migrations"))
+    .filter((f) => f.endsWith(".sql"))
+    .sort();
+  const out: string[] = [];
+  for (const file of prelude) {
+    const at = files.indexOf(file);
+    if (at < 0) {
+      out.push(`prelude migration ${file} is not in migrations/`);
+      continue;
+    }
+    const creator = files
+      .slice(0, at)
+      .find(
+        (f) =>
+          !prelude.includes(f) &&
+          CREATES_OBJECT.test(code(readFileSync(join(supabaseDir, "migrations", f), "utf8"))),
+      );
+    if (creator) {
+      out.push(
+        `prelude migration ${file} sorts after ${creator}, which creates objects: loading it first would hide their default-privilege drift, so it stays an ordinary migration (PRELUDE_MIGRATIONS)`,
+      );
+    }
+  }
+  return out;
+}
+
+/** Check 1: every statement that would turn the replayed migrations into schemas/; [] when equal. */
+export async function declarativeCheck(options: DeclarativeOptions = {}): Promise<string[]> {
+  const supabaseDir = options.supabaseDir ?? SUPABASE_DIR;
+  const schemas = options.schemas ?? comparedSchemas(supabaseDir);
+  const prelude = options.prelude ?? PRELUDE_MIGRATIONS;
+  const outOfOrder = preludeOutOfOrder(supabaseDir, prelude);
+  if (outOfOrder.length > 0) {
+    throw new Error(`schema:drift refused the prelude:\n${outOfOrder.join("\n")}`);
+  }
+  const scratch = mkdtempSync(join(tmpdir(), "nech-schema-drift-"));
+  let keep = false;
+  try {
+    const target = join(scratch, "supabase");
+    for (const entry of ["config.toml", "schemas", "migrations"]) {
+      cpSync(join(supabaseDir, entry), join(target, entry), { recursive: true });
+    }
+    writeFileSync(join(target, "roles.sql"), preludeSql(supabaseDir, prelude));
+    const before = new Set(readdirSync(join(target, "migrations")));
+    const run = Bun.spawn(
+      [
+        "supabase",
+        "db",
+        "schema",
+        "declarative",
+        "sync",
+        "--no-apply",
+        "--no-cache",
+        "--strict-coverage",
+        "--agent",
+        "no",
+        "--schema",
+        schemas.join(","),
+        "--workdir",
+        scratch,
+      ],
+      { cwd: scratch, stdout: "pipe", stderr: "pipe", env: { ...process.env, NO_COLOR: "1" } },
+    );
+    const [stdout, stderr, exit] = await Promise.all([
+      new Response(run.stdout).text(),
+      new Response(run.stderr).text(),
+      run.exited,
+    ]);
+    if (exit !== 0) {
+      keep = true;
+      throw new Error(
+        `supabase db schema declarative sync failed (exit ${exit}); the scratch copy is kept at ${scratch}:\n${`${stdout.trim()}\n${stderr.trim()}`.trim()}`,
+      );
+    }
+    const generated = readdirSync(join(target, "migrations")).filter((f) => !before.has(f));
+    if (generated.length === 0) {
+      if (!/No schema changes found/i.test(`${stdout}${stderr}`)) {
+        throw new Error(
+          `supabase db schema declarative sync wrote nothing and did not say why:\n${stderr}`,
+        );
+      }
+      return [];
+    }
+    return generated.flatMap((f) =>
+      splitStatements(readFileSync(join(target, "migrations", f), "utf8")),
+    );
+  } finally {
+    if (!keep) rmSync(scratch, { recursive: true, force: true });
+  }
+}
+
+// ── Check 2: drizzle-kit pull vs packages/db/src/schema ────────────────────────────────────────────
+// A stack whose applied migrations differ from migrations/ (derive-schema.ts `migrationsOutOfStep`)
+// is reported before the pull and nothing else is compared.
+
+/** The tables the committed derived files declare (every .ts file but index.ts). */
+export async function committedModel(schemaDir: string): Promise<TableModel[]> {
+  const tables = new Map<string, PgTable>();
+  for (const f of readdirSync(schemaDir).sort()) {
+    if (!f.endsWith(".ts") || f === "index.ts") continue;
+    for (const [name, table] of await importTables(join(schemaDir, f))) tables.set(name, table);
+  }
+  return modelOf(tables);
+}
+
+const describe = (c: Pick<ColumnModel, "builder" | "sqlType">) =>
+  isNechType(c.builder) ? `${c.builder}() (${c.sqlType})` : c.sqlType;
+const list = (values: readonly string[] | undefined) =>
+  values ? `[${values.join(", ")}]` : "no vocabulary";
+const nullability = (notNull: boolean) => (notNull ? "not null" : "nullable");
+
+/** The set difference of two models: tables, columns, types, nullability, keys, defaults, vocabularies. */
+export function diffModels(sqlTables: TableModel[], derivedTables: TableModel[]): string[] {
+  const out: string[] = [];
+  const sqlByKey = new Map(sqlTables.map((t) => [tableKey(t), t]));
+  const derivedByKey = new Map(derivedTables.map((t) => [tableKey(t), t]));
+  for (const key of [...sqlByKey.keys()].sort()) {
+    if (!derivedByKey.has(key)) out.push(`table ${key} is in SQL but not in the derived schema`);
+  }
+  for (const key of [...derivedByKey.keys()].sort()) {
+    if (!sqlByKey.has(key)) out.push(`table ${key} is in the derived schema but not in SQL`);
+  }
+  for (const [key, sqlTable] of sqlByKey) {
+    const derivedTable = derivedByKey.get(key);
+    if (!derivedTable) continue;
+    const derivedColumns = new Map(derivedTable.columns.map((c) => [c.name, c]));
+    for (const c of sqlTable.columns) {
+      const at = `${key}.${c.name}`;
+      const d = derivedColumns.get(c.name);
+      if (!d) {
+        out.push(`column ${at} (${c.sqlType}) is in SQL but not in the derived schema`);
+        continue;
+      }
+      const expected = derivedBuilder(key, c);
+      if ("refused" in expected) {
+        out.push(expected.refused);
+      } else if (expected.builder !== d.builder || c.sqlType !== d.sqlType) {
+        out.push(
+          `column ${at} is ${c.sqlType} in SQL, which derives as ${describe({ builder: expected.builder, sqlType: c.sqlType })}, but the derived schema has ${describe(d)}`,
+        );
+      }
+      if (c.notNull !== d.notNull) {
+        out.push(
+          `column ${at} is ${nullability(c.notNull)} in SQL but ${nullability(d.notNull)} in the derived schema`,
+        );
+      }
+      if (c.primary !== d.primary) {
+        out.push(
+          `column ${at} is ${c.primary ? "" : "not "}the primary key in SQL but ${d.primary ? "is" : "is not"} in the derived schema`,
+        );
+      }
+      if (c.hasDefault !== d.hasDefault) {
+        out.push(
+          `column ${at} has ${c.hasDefault ? "a default" : "no default"} in SQL but ${d.hasDefault ? "has one" : "none"} in the derived schema`,
+        );
+      }
+      const vocabulary = vocabularyFor(at)?.values;
+      if (list(vocabulary) !== list(d.enumValues)) {
+        out.push(
+          `column ${at} is typed with ${list(d.enumValues)} in the derived schema, but vocabularies.ts registers ${list(vocabulary)}`,
+        );
+      }
+    }
+    const sqlNames = new Set(sqlTable.columns.map((c) => c.name));
+    for (const d of derivedTable.columns) {
+      if (!sqlNames.has(d.name)) {
+        out.push(`column ${key}.${d.name} is in the derived schema but not in SQL`);
+      }
+    }
+    const keys = (t: TableModel) =>
+      JSON.stringify(t.primaryKeys.map((pk) => [...pk.columns].sort()).sort());
+    if (keys(sqlTable) !== keys(derivedTable)) {
+      out.push(`table ${key}: the composite primary key differs from the derived schema`);
+    }
+  }
+  return out;
+}
+
+export interface PullOptions {
+  url: string;
+  schemaDir?: string;
+  /** The Supabase directory whose migrations the stack must have applied; null skips the check. */
+  supabaseDir?: string | null;
+  fileFor?: FileFor;
+  order?: (t: TableModel) => number;
+  imports?: ImportPaths;
+}
+
+/** Check 2: every difference between a pull of the database and the committed derived files. */
+export async function pullCheck(options: PullOptions): Promise<string[]> {
+  const schemaDir = options.schemaDir ?? SCHEMA_DIR;
+  const supabaseDir = options.supabaseDir === undefined ? SUPABASE_DIR : options.supabaseDir;
+  if (supabaseDir !== null) {
+    const outOfStep = await migrationsOutOfStep(options.url, supabaseDir);
+    if (outOfStep.length > 0) return outOfStep;
+  }
+  const sqlModel = await pullModel(options.url);
+  const out = diffModels(sqlModel, await committedModel(schemaDir));
+  const declared = options.fileFor ? null : fileForDeclared(supabaseDir ?? SUPABASE_DIR);
+  try {
+    const rendered = renderDerived(sqlModel, await readColumnCatalog(options.url), {
+      fileFor: options.fileFor ?? (declared as FileFor),
+      order: options.order ?? declared?.order,
+      imports: options.imports,
+    });
+    const present = readdirSync(schemaDir).filter((f) => f.endsWith(".ts"));
+    for (const f of [...new Set([...present, ...rendered.keys()])].sort()) {
+      const path = relative(REPO_ROOT, join(schemaDir, f));
+      const want = rendered.get(f);
+      if (want === undefined) {
+        out.push(`${path} is not a derived file: remove it, or re-derive (bun run schema:derive)`);
+      } else if (!present.includes(f)) {
+        out.push(`${path} is missing: run bun run schema:derive`);
+      } else if (readFileSync(join(schemaDir, f), "utf8") !== want) {
+        out.push(`${path} differs from a fresh derivation: run bun run schema:derive`);
+      }
+    }
+  } catch (e) {
+    if (!(e instanceof DeriveError)) throw e;
+    for (const problem of e.problems) if (!out.includes(problem)) out.push(problem);
+  }
+  return out;
+}
+
+// ── CLI ───────────────────────────────────────────────────────────────────────────────────────────
+
+type Outcome = { label: string; unit: string; result: PromiseSettledResult<string[]> };
+
+function report({ label, unit, result }: Outcome): boolean {
+  if (result.status === "rejected") {
+    const error = result.reason as { message?: unknown; code?: unknown };
+    const hint =
+      error?.code === "ECONNREFUSED"
+        ? "\nThe stack is not running: cd packages/supabase && supabase start"
+        : "";
+    const reason = `${typeof error?.message === "string" ? error.message : String(error)}${hint}`;
+    console.log(`schema:drift ${label}: could not run\n${reason.replace(/^/gm, "    ")}`);
+    return false;
+  }
+  console.log(`schema:drift ${label}: ${result.value.length} ${unit}`);
+  for (const line of result.value) console.log(`    ${line.replace(/\n/g, "\n    ")}`);
+  return result.value.length === 0;
+}
+
+if (import.meta.main) {
+  const url = argValue(process.argv.slice(2), "--db-url") ?? localDbUrl();
+  const [declarative, pull] = await Promise.allSettled([declarativeCheck(), pullCheck({ url })]);
+  const ok = [
+    report({
+      label: "1/2 schemas/ vs replayed migrations",
+      unit: "statements",
+      result: declarative,
+    }),
+    report({
+      label: "2/2 drizzle-kit pull vs packages/db/src/schema",
+      unit: "differences",
+      result: pull,
+    }),
+  ].every(Boolean);
+  process.exit(ok ? 0 : 1);
+}
