@@ -22,7 +22,7 @@
   },
   "scripts": {
     "dev": "turbo dev",
-    "build": "turbo build",
+    "build": "turbo build --continue=dependencies-successful",
     "typecheck": "turbo typecheck --continue=dependencies-successful",
     "lint": "turbo lint --force --continue=dependencies-successful",
     "lint:root": "biome check --error-on-warnings .",
