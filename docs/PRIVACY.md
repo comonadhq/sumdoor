@@ -56,7 +56,11 @@ Each `public` and `private` table's comment ends with its retention clause (ADR 
 | `import_batches` | P90D from creation: `{"null": ["file_path"]}` with `objects` = `file_path`; the row stays · export | B07/S3 (B11/S5 tests it) |
 | `exports` (export zips) | P7D from `created_at`, delete with `objects` = `path` · no export | B09/S7 (B31/S1 widens the job to the whole Space) |
 | `chats`, `messages`, `tool_calls` | P12M from the chat's last activity, delete · export | B24/S6 |
-| `private.api_keys` | revoked: P90D from `revoked_at`, delete · no export | B05 |
+| `private.api_keys` | revoked: P90D from `revoked_at`; not revoked with an expiry: P90D from `expires_at`; neither: `space_life`; delete · no export | B02/S3 (written from B05) |
+| `private.oauth_codes` | P1D from `expires_at`, delete · no export | B02/S3 |
+| `private.oauth_tokens` | revoked: P30D from `revoked_at`; otherwise P30D from `refresh_expires_at`; delete · no export | B02/S3 |
+| `private.platform_audit` | P6Y from `at`, delete; `space_id`, `before` and `after` nulled at erasure by `private.redact_platform_audit` (B31) · no export | B02/S3 |
+| `private.saltedge_customers` | `space_life` · export | B02/S3 |
 | `private.billing_events` | P30D, delete · no export | B34/S8 |
 | `private.retention_runs` | P12M from `finished_at`, delete · no export | B31/S8 |
 | `private.deleted_spaces` | ids nulled P90D after `completed_at`; row deleted P6Y after `completed_at`; cancelled rows deleted P90D after `cancelled_at` · no export | B31/S2 |
