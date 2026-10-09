@@ -1,0 +1,8 @@
+{
+  "name": "@nech/sharp-stub",
+  "version": "0.0.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "description": "Stands in for sharp so its LGPL libvips binaries never enter the lockfile (DS-63, ADR 0001 D4).",
+  "main": "index.js"
+}
