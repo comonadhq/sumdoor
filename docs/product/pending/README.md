@@ -58,5 +58,6 @@ Appended by the board's docs PR; a row is never edited once a fragment may use i
 | 2026-10-08 | `c` | DS-41–DS-60 | first block |
 | 2026-10-08 | `ops` | DS-61–DS-80 | first block (spine sessions and B01–B06) |
 | 2026-10-08 | board | DS-81–DS-100 | the board's own rows, written straight into the register by its docs PR, never through a fragment |
+| 2026-10-09 | `ops` | DS-101–DS-120 | second ops block; allocated by the board on 2026-10-09 because B02/S3 reached DS-80 |
 
 The next block per lane is allocated beside the first fold that finds a lane within five ids of its ceiling; a lane with two blocks spends the older first (rule 3).

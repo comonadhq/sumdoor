@@ -5,6 +5,8 @@
 - **Deciders:** Alex (owner; decided by delegation 2026-10-08)
 - **Implements:** D76 (DZ-76; G4, #155); the notice rows DZ-79 (billing, class `legal`), DZ-81 (privacy, class `security`) and DZ-82 (Test end) require
 - **Builds on:** 0005 (D2, D4, D6, D7), 0006 (D3, D4, D5), 0009, 0012
+- **Amended:** 2026-10-09 by DZ-86 — §D7: `NoticeEmail` renders `copyKey` in the recipient's copy locale; §D10: push copy is fixed per type in the `push` namespace of `packages/i18n`, in the User's copy locale — en-GB until B35 — and the service worker caches that locale's namespace
+- **Amended by:** 0023 (DZ-86) — §D7 and §D10 copy in the recipient's copy locale
 - **Context:** Notifications & Audit (owner) · Insights · Connections
 
 ## Context
@@ -91,7 +93,7 @@ Implements D76, ADR 0005 D6–D7. Resend `Idempotency-Key` = the leader delivery
 
 ### D7 — Content carries nothing a lock screen should not show
 
-Implements D76. Subjects, preheaders and push text carry no amount, percentage or balance, no Merchant, Institution or Recurring series name and no account identifier. One generic `NoticeEmail` layout renders `copyKey` with ICU parameters drawn from a closed set (counts, dates, `daysLeft`, direction). `email_detail = full` adds a per-type detail block (amounts in Geist Mono, names) only where the type defines one. A legal notice's body always carries its statutory fields — amount, due date, how to cancel — whatever `email_detail` says, and its subject carries none. Never an IBAN, sort code, mask, Inbox address, API key material or signed URL; links go only to `NECH_APP_URL`. No promotional content, feature announcement or tip in any email, the digest included.
+Implements D76. Subjects, preheaders and push text carry no amount, percentage or balance, no Merchant, Institution or Recurring series name and no account identifier. One generic `NoticeEmail` layout renders `copyKey` in the recipient's copy locale (en-GB until B35; ADR 0023 D5) with ICU parameters drawn from a closed set (counts, dates, `daysLeft`, direction). `email_detail = full` adds a per-type detail block (amounts in Geist Mono, names) only where the type defines one. A legal notice's body always carries its statutory fields — amount, due date, how to cancel — whatever `email_detail` says, and its subject carries none. Never an IBAN, sort code, mask, Inbox address, API key material or signed URL; links go only to `NECH_APP_URL`. No promotional content, feature announcement or tip in any email, the digest included.
 
 ### D8 — Every service email can be turned off in one click
 
@@ -103,7 +105,7 @@ Implements D76. An hourly selection picks each Space whose local hour equals its
 
 ### D10 — Push carries ids only
 
-Implements D76. `push_devices(space_id, user_id, …, revoked_at)` holds each browser's push registration. The payload is `{deliveryId, type, count, path}`, encrypted per RFC 8291; the notification `tag` is the type, so a newer push replaces an older one of the same type. Copy is fixed en-GB per type in the dashboard's catalogue (`apps/dashboard/src/locales`), which the service worker reads, never an amount or a name. A 404 or 410 from the push service sets `revoked_at`. `notifications.devicesRegister` is portal-only: a push registration exists only in the browser that created it.
+Implements D76. `push_devices(space_id, user_id, …, revoked_at)` holds each browser's push registration. The payload is `{deliveryId, type, count, path}`, encrypted per RFC 8291; the notification `tag` is the type, so a newer push replaces an older one of the same type. Copy is fixed per type in the `push` namespace of `packages/i18n` (one file per lane, ADR 0023 D2), in the User's copy locale — en-GB until B35 (DZ-86) — and the service worker caches that locale's namespace; never an amount or a name. A 404 or 410 from the push service sets `revoked_at`. `notifications.devicesRegister` is portal-only: a push registration exists only in the browser that created it.
 
 ### D11 — Doors and scopes
 
