@@ -169,19 +169,19 @@ The three standing rules, word for word as in `AGENTS.md` §6, `REVIEW.md` §0 a
 | Nech only | code, comments, docs, file names and commit messages describe Nech only: no other codebase named, no path into one, no origin or attribution header on a file (D72), held by the `never-name` leg (`tooling/never-name.sha256`, ADR 0001 D2); a new dependency's licence passes the `licenses` leg (D71) and nothing listed in `tooling/never-build.txt` returns (ADR 0002) |
 | Registers | the block's §5 status line and any new `DS-n` row go to `docs/product/pending/<branch-slug>.md` ([`pending/README.md`](./pending/README.md)); never a direct edit of `programme.md` §5 Status or `decision-log.md` |
 
-## 6. Review kinds (`D52`)
+## 6. Review kinds (`D52` as amended by `DZ-87`)
 
-Greptile reviews every PR; its findings are folded into the same fix commit. Human review is synchronous for the kinds below that say so, asynchronous otherwise.
+The owner does not review PRs (DZ-87). Every kind is reviewed by `pr-review-hardening`: the review-pr agents apply the kind's checklist in [`../../REVIEW.md`](../../REVIEW.md), the session fixes each blocking finding in its own commit, and the PR merges only after a clean stop plus the kind's own gates (`REVIEW.md` §6). Greptile, once installed (T7), adds a bot review whose threads are resolved before merge. The kind decides what the reviewer opens first and what the merge also needs.
 
-| PR kind | Reviewer | Opens first | Merge condition |
-|---|---|---|---|
-| Schema / RLS / grants / `private.*` | owner, synchronous | the `NN_*.sql` file, the pgTAP matrix, `supabase db diff` empty after apply | human approval + gates |
-| Door / scope / OAuth / MCP descriptor | owner, synchronous | `SCOPES` diff, `.meta` block, OpenAPI + tool-inventory snapshot diff, confirm-token path | human approval + gates + parity clean |
-| Money / `packages/ledger` / `finance-math` / matching / recurring kernels | owner, synchronous | the goldens, then the function; the reviewer re-derives one number by hand | human approval + goldens green |
-| Billing (`services/access/billing`, `/webhook/stripe`, `90_billing.sql`; label `kind:billing`, DZ-79) | owner, synchronous | the `plan-writers` leg, the webhook idempotency test, `price-lock.test.ts`, the consumer-notice copy | human approval + gates |
-| Jobs (`apps/jobs`, crons) | owner, asynchronous | idempotency key, IDs-only payload, inline fallback, `gatedCron`, `concurrencyLimit` | gates + one dry-run log attached |
-| UI | Greptile + `persona-review`, asynchronous | the `## Screenshots` comment, the nuqs module, the page | green gates + `design-system-check` + screenshots gate |
-| Docs / ADR | asynchronous | `docs:check`, ADR header + `Dn` numbering, index row | green `docs:check` |
+| PR kind | Opens first | Merge also needs |
+|---|---|---|
+| Schema / RLS / grants / `private.*` | the `NN_*.sql` file, the pgTAP matrix, `supabase db diff` empty after apply | `supabase test db` green on a freshly reset stack |
+| Door / scope / OAuth / MCP descriptor | `SCOPES` diff, `.meta` block, OpenAPI + tool-inventory snapshot diff, confirm-token path | parity clean |
+| Money / `packages/ledger` / `finance-math` / matching / recurring kernels | the goldens, then the function; the reviewer re-derives one number by hand | goldens green |
+| Billing (`services/access/billing`, `/webhook/stripe`, `90_billing.sql`; label `kind:billing`, DZ-79) | the `plan-writers` leg, the webhook idempotency test, `price-lock.test.ts`, the consumer-notice copy | those three legs green |
+| Jobs (`apps/jobs`, crons) | idempotency key, IDs-only payload, inline fallback, `gatedCron`, `concurrencyLimit` | one dry-run log attached |
+| UI | `persona-review`, the `## Screenshots` comment, the nuqs module, the page | `design-system-check` + screenshots gate |
+| Docs / ADR | `docs:check`, ADR header + `Dn` numbering, index row | green `docs:check` |
 
 The full checklists per kind are in [`../../REVIEW.md`](../../REVIEW.md).
 
