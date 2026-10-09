@@ -16,8 +16,10 @@ Implement B07/S2 from docs/product/blocks/B07.md.
 Read AGENTS.md, then that brief, then the ADRs and the context doc it cites, then
 docs/product/sessions.md for the procedure. The brief is the spec: build exactly the
 session named above, in its step order, checkpointing every step with
-`bun run session checkpoint "<step>"`, and stop at its hand-off. Do not start the next
-session, and do not touch another lane's files without saying so first.
+`bun run session checkpoint "<step>"`, run pr-review-hardening to a clean stop, hand off,
+then squash it yourself with `tooling/merge/safe-merge.sh <pr>` (REVIEW.md §6, DZ-87).
+Do not start the next session, and do not touch another lane's files without saying so
+first.
 
 If the brief does not answer something you need, stop and ask rather than guessing — a
 gap in the brief is a defect in the brief, and the answer belongs there before the code.
