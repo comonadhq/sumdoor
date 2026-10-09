@@ -190,7 +190,7 @@ describe("planted controls", () => {
 
 describe("scoped rules, DS-67 spellings and the scanned set (planted)", () => {
   // Rows 10–11 apply only `in` their globs; DS-67 adds spellings to rows 3 and 10; ADR 0002 D2
-  // scans .github/ and the root config files besides apps/, packages/ and tooling/.
+  // scans tooling/, .github/ and the root config files besides apps/ and packages/.
   const logo = [
     `import Image from "${NEXT_IMAGE}";`,
     `import Legacy from "${LEGACY_IMAGE}";`,
@@ -205,6 +205,7 @@ describe("scoped rules, DS-67 spellings and the scanned set (planted)", () => {
     "apps/dashboard/next.config.ts": nextConfig,
     "apps/dashboard/src/config.ts": nextConfig,
     "packages/db/migrations/0002_scope.sql": `create table if not exists "public"."${INVOICES}" (id int);\n`,
+    "tooling/gates.ts": `channel.on("${PG_CHANGES}");\n`,
     ".github/workflows/x.yml": `# ${PG_CHANGES}\n`,
     "package.json": manifest("nech", { scripts: { realtime: `echo ${PG_CHANGES}` } }),
     "turbo.json": `{\n  "globalEnv": ["${POSTMARK}API_TOKEN"]\n}\n`,
@@ -235,7 +236,8 @@ describe("scoped rules, DS-67 spellings and the scanned set (planted)", () => {
     expect(hits).toContain("packages/db/migrations/0002_scope.sql:1 row 3");
   });
 
-  test(".github/, the root package.json, turbo.json, biome.json and *.config.* are scanned; a root README is not", () => {
+  test("tooling/, .github/, the root package.json, turbo.json, biome.json and *.config.* are scanned; a root README is not", () => {
+    expect(hits).toContain("tooling/gates.ts:1 row 9");
     expect(hits).toContain(".github/workflows/x.yml:1 row 9");
     expect(hits).toContain("package.json:5 row 9");
     expect(hits).toContain("turbo.json:2 row 6");
@@ -256,6 +258,7 @@ describe("scoped rules, DS-67 spellings and the scanned set (planted)", () => {
       "package.json:5 row 9",
       "packages/db/migrations/0002_scope.sql:1 row 3",
       "packages/ui/src/logo.tsx:1 row 10",
+      "tooling/gates.ts:1 row 9",
       "turbo.json:2 row 6",
       "vitest.config.ts:1 row 9",
     ]);
