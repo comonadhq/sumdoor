@@ -411,3 +411,42 @@ describe("token inside a longer word in the path", () => {
     expect(`${run.stdout}${run.stderr}`.toLowerCase()).not.toContain(token);
   });
 });
+
+describe("a path holding one listed token, a file holding another", () => {
+  // `src/<A>Client.ts` holds token A inside a longer word, its content holds token B: the content
+  // hit must be named by position, or printing the path would print token A.
+  const alpha = `q${randomBytes(12).toString("hex")}`;
+  const beta = `q${randomBytes(12).toString("hex")}`;
+  const pascal = `${alpha.charAt(0).toUpperCase()}${alpha.slice(1)}`;
+  let root = "";
+  let list = "";
+
+  beforeAll(() => {
+    const base = mkdtempSync(join(tmpdir(), "never-name-two-"));
+    root = join(base, "tree");
+    list = join(base, "test-only.sha256");
+    mkdirSync(join(root, "src"), { recursive: true });
+    execFileSync("git", ["-C", root, "init", "-q"], { stdio: "pipe", env: gitEnv() });
+    writeFileSync(list, `${sha256(alpha)}\n${sha256(beta)}\n`);
+    writeFileSync(join(root, "src", `${pascal}Client.ts`), `// ${beta}\n`);
+  });
+
+  afterAll(() => {
+    if (root !== "") rmSync(dirname(root), { recursive: true, force: true });
+  });
+
+  test("the content hit is named by position; neither token is printed", () => {
+    const report = checkNeverName(root, list);
+    expect(report.ok).toBe(false);
+    expect(report.problems).toEqual([`${where(1)}:1: ${sha256(beta).slice(0, 8)}`]);
+    const run = spawnSync(
+      process.execPath,
+      [join(import.meta.dir, "never-name.ts"), "--root", root, "--list", list],
+      { encoding: "utf8" },
+    );
+    expect(run.status).toBe(1);
+    const output = `${run.stdout}${run.stderr}`.toLowerCase();
+    expect(output).not.toContain(alpha);
+    expect(output).not.toContain(beta);
+  });
+});
