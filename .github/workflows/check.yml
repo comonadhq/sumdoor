@@ -1,0 +1,80 @@
+# Bootstrap gate (B01/S1). B03/S3 rewrites it into plan → static → test → check.
+# TODO(B03/S3): keep the `test inventory` and `build` steps, which B03's contract row does not list (#242).
+# A rewritten `test inventory` is accepted on three planted controls: green on the real tree; red, naming
+# the file, on a tracked `x.test.ts` at the repository root; red when `apps/api` has no `test` script.
+# The job name `check` is what branch protection reads, and from B03/S5 safe-merge.sh.
+name: check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  TURBO_TELEMETRY_DISABLED: "1"
+  NEXT_TELEMETRY_DISABLED: "1"
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      # Each gate runs even when an earlier one failed: a skipped gate is not a green one (AGENTS.md §9).
+      - name: typecheck
+        if: ${{ !cancelled() }}
+        run: bun run typecheck
+      - name: lint
+        if: ${{ !cancelled() }}
+        run: bun run lint
+      # `turbo test` exits 0 having run no task when no package declares a `test` script, and it never
+      # runs a test file outside a package that does, so a run of nothing, or a tracked test file no task
+      # runs, fails here instead of reading green. Each package's own `test` script is read, not turbo's
+      # placeholder for a missing one. `*.spec.*` is left to the e2e shards (B04/S4), `*.test.sql` to pgTAP.
+      - name: test inventory
+        if: ${{ !cancelled() }}
+        run: |
+          ./node_modules/.bin/turbo run test --dry=json > "$RUNNER_TEMP/test-tasks.json"
+          : > "$RUNNER_TEMP/test-dirs"
+          for dir in $(jq -r '.tasks[].directory' "$RUNNER_TEMP/test-tasks.json"); do
+            if [ -n "$(jq -r '.scripts.test // empty' "$dir/package.json")" ]; then
+              echo "$dir" >> "$RUNNER_TEMP/test-dirs"
+            fi
+          done
+          status=0
+          if [ ! -s "$RUNNER_TEMP/test-dirs" ]; then
+            echo "::error::turbo test runs no task: no package declares a test script"
+            status=1
+          fi
+          git ls-files -- '*.test.ts' '*.test.tsx' '*.test.mts' '*.test.cts' '*.test.js' '*.test.jsx' '*.test.mjs' '*.test.cjs' \
+            '*_test.ts' '*_test.tsx' '*_test.mts' '*_test.cts' '*_test.js' '*_test.jsx' '*_test.mjs' '*_test.cjs' \
+            > "$RUNNER_TEMP/test-files"
+          while IFS= read -r file; do
+            covered=0
+            while IFS= read -r dir; do
+              case "$file" in "$dir"/*) covered=1 ;; esac
+            done < "$RUNNER_TEMP/test-dirs"
+            if [ "$covered" -eq 0 ]; then
+              echo "::error file=$file::$file is a test file no turbo test task runs: it is in no workspace package, or its package declares no test script"
+              status=1
+            fi
+          done < "$RUNNER_TEMP/test-files"
+          exit "$status"
+      - name: test
+        if: ${{ !cancelled() }}
+        run: bun run test
+      # A Server Component importing a client-only API, or a chart in a server file, fails only here.
+      - name: build
+        if: ${{ !cancelled() }}
+        run: bun run build

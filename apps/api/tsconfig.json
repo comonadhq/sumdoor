@@ -1,0 +1,4 @@
+{
+  "extends": "@nech/tsconfig/bun.json",
+  "include": ["src"]
+}
