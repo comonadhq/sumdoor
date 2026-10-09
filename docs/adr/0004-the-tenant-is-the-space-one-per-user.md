@@ -8,7 +8,7 @@
 - **Amended:** 2026-10-08 by DZ-70/DZ-72 — D2 states the tenant vocabulary Nech holds from its first commit; the Context evidence and D3/D5 are restated as Nech's own requirements; 2026-10-08 by DZ-68 — the GDPR delete order removes the Salt Edge customer (`DELETE /customers`, then the `private.saltedge_customers` row) and no identity record; 2026-10-08 by DZ-77 — home country stored once, on the Space; base_currency nullable until onboarding; §D4 lists `countries` among the globals; 2026-10-08 by DZ-79 — §D1's `plan` becomes the Space's entitlement set and §D2 admits no billing column on `spaces` beyond it; 2026-10-08 by DZ-81 — the GDPR delete order (Open questions) is settled as `access.erase_space`
 - **Amended by:** 0020 (DZ-79), 0022 (DZ-81)
 - **Builds on:** 0002 (multi-user membership, invites and act-as are on the never-build list), 0003 D5 (where the SQL lives)
-- **Landed:** in part · B01 — §D2 (`tooling/package-names.test.ts` and `tooling/tenant-alias.test.ts` with planted controls, B01/S2; B03/S1's `forbidden-words` leg absorbs the tenant-alias check)
+- **Landed:** in part · B01 — §D2 (`tooling/package-names.test.ts` and `tooling/tenant-alias.test.ts` with planted controls, B01/S2; B03/S1's `forbidden-words` leg absorbs the tenant-alias check); §D1, §D3–§D5 (B02/S2: `spaces` with `owner_id` unique, the sign-up trigger creating one `users` and one `spaces` row, `private.space_ids_for_user()`/`owns_space()` with the `(select auth.uid())` shape, owner-only RLS proven by `spaces.test.sql` and `personas.test.sql`)
 - **Context:** Access (the boundary every other context's RLS keys on); Platform (globals and the Platform Admin are outside it)
 
 ## Context

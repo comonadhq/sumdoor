@@ -8,7 +8,7 @@
 - **Amended:** 2026-10-09 by DS-72, DS-73 (session B02/S1; for the board to ratify as a DZ row) — the service rungs run as `nech_service`; functions start executable by no one (§D1–§D4, §D6, §D8)
 - **Amended by:** 0018 (DZ-75), 0020 (DZ-79), 0022 (DZ-81)
 - **Builds on:** 0004 (tenancy = `spaces`), 0005 (jobs model, roles, per-runtime secrets), 0006 (doors registry)
-- **Landed:** in part · B02 — §D3, §D4 (B02/S1: schemas `private` and `util`; runtime roles `nech_api` (a login holding nothing itself: SET `authenticated` and `nech_service`, no inherit, `statement_timeout = 25s`) and `nech_jobs` (BYPASSRLS); the service rungs' role `nech_service` (NOLOGIN, BYPASSRLS); schema grants; Supabase's default grants to `anon` and `authenticated` revoked in `public`; every new function executable by no one until its own grant (DS-73); `nech_service` DML on new `private` tables by default; `roles.test.sql`)
+- **Landed:** in part · B02 — §D3, §D4 (B02/S1: schemas `private` and `util`; runtime roles `nech_api` (a login holding nothing itself: SET `authenticated` and `nech_service`, no inherit, `statement_timeout = 25s`) and `nech_jobs` (BYPASSRLS); the service rungs' role `nech_service` (NOLOGIN, BYPASSRLS); schema grants; Supabase's default grants to `anon` and `authenticated` revoked in `public`; every new function executable by no one until its own grant (DS-73); `nech_service` DML on new `private` tables by default; `roles.test.sql`); §D3 helpers (B02/S2: `05_private_helpers.sql` — `space_ids_for_user`, `owns_space`, `is_platform_admin`, `has_platform_capability`, `is_aal2`, each SECURITY DEFINER with `search_path = ''` and its own EXECUTE grant)
 - **Context:** Access · Platform · Agentic (every door of every context passes through this ladder)
 
 ## Context
