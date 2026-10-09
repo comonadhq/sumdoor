@@ -19,7 +19,9 @@ import {
   fetchManifest,
   type InstalledTree,
   type Installer,
+  inRepoSourcePath,
   installAllPlatforms,
+  isOwnStub,
   isPlatformSpecific,
   isWorkspace,
   judgeLicence,
@@ -28,7 +30,6 @@ import {
   localSpecPath,
   localTree,
   main,
-  ownSourcePath,
   type PackageReport,
   type Policy,
   parseJsonc,
@@ -254,8 +255,12 @@ describe("the real tree", () => {
   // well under a second, plus the few lock-pinned tarballs no Bun platform installs.
   test("`bun tooling/licenses.ts --check` is clean, judging every bun.lock entry on an all-platform install", () => {
     expect(entries.some((entry) => isPlatformSpecific(entry.meta))).toBe(true);
+    // Nech's own packages (workspaces, the sharp stub under tooling/stubs/) are not judged.
+    expect(entries.some(isOwnStub)).toBe(true);
     const ids = new Set(
-      entries.filter((entry) => !isWorkspace(entry)).map((e) => `${e.name}@${e.version}`),
+      entries
+        .filter((entry) => !isWorkspace(entry) && !isOwnStub(entry))
+        .map((e) => `${e.name}@${e.version}`),
     );
     const proc = Bun.spawnSync(
       [process.execPath, join(REPO_ROOT, "tooling/licenses.ts"), "--check"],
@@ -302,8 +307,8 @@ describe("the real tree", () => {
       if (path !== "") expect(staged).toContain(`${path}/package.json`);
     }
     for (const entry of entries) {
-      const own = ownSourcePath(entry);
-      if (own !== null) expect(staged).toContain(own);
+      const source = inRepoSourcePath(entry);
+      if (source !== null) expect(staged).toContain(source);
     }
   });
 
@@ -410,7 +415,6 @@ describe("SPDX expressions", () => {
         patched: false,
         shipped: false,
         platform: false,
-        own: false,
         source: "installed",
         verdict: null,
       },
@@ -487,7 +491,6 @@ describe("EXCEPTIONS rows", () => {
     patched: false,
     shipped: false,
     platform: false,
-    own: false,
     source: "installed",
     verdict: null,
   });
@@ -577,7 +580,7 @@ describe("bun.lock", () => {
     expect(lock.entries.get("s")).toMatchObject({ integrity: null, resolution: null });
   });
 
-  test("an in-repo file:/link: entry is Nech's own source; a tarball or a path outside is not", () => {
+  test("an in-repo file:/link: entry is source in the tree; a tarball or a path outside is not", () => {
     const entry = (version: string): LockEntry => ({
       key: "x",
       name: "x",
@@ -587,13 +590,36 @@ describe("bun.lock", () => {
       integrity: null,
       resolution: null,
     });
-    expect(ownSourcePath(entry("file:./tooling/stubs/sharp"))).toBe("tooling/stubs/sharp");
-    expect(ownSourcePath(entry("link:packages/x"))).toBe("packages/x");
-    expect(ownSourcePath(entry("file:../outside"))).toBeNull();
-    expect(ownSourcePath(entry("file:/abs/x"))).toBeNull();
-    expect(ownSourcePath(entry("file:vendor/x-1.0.0.tgz"))).toBeNull();
-    expect(ownSourcePath(entry("file:node_modules/x"))).toBeNull();
-    expect(ownSourcePath(entry("1.0.0"))).toBeNull();
+    expect(inRepoSourcePath(entry("file:./tooling/stubs/sharp"))).toBe("tooling/stubs/sharp");
+    expect(inRepoSourcePath(entry("link:packages/x"))).toBe("packages/x");
+    expect(inRepoSourcePath(entry("file:../outside"))).toBeNull();
+    expect(inRepoSourcePath(entry("file:/abs/x"))).toBeNull();
+    expect(inRepoSourcePath(entry("file:vendor/x-1.0.0.tgz"))).toBeNull();
+    expect(inRepoSourcePath(entry("file:node_modules/x"))).toBeNull();
+    expect(inRepoSourcePath(entry("1.0.0"))).toBeNull();
+  });
+
+  // B01 open question 5: matched by resolution, never by name.
+  test("Nech's own stub is a file: source under tooling/stubs/, whatever its name", () => {
+    const entry = (name: string, version: string): LockEntry => ({
+      key: name,
+      name,
+      version,
+      meta: {},
+      registry: "",
+      integrity: null,
+      resolution: null,
+    });
+    expect(isOwnStub(entry("sharp", "file:./tooling/stubs/sharp"))).toBe(true);
+    expect(isOwnStub(entry("x", "file:tooling/stubs/x"))).toBe(true);
+    expect(isOwnStub(entry("sharp", "0.34.4"))).toBe(false);
+    expect(isOwnStub(entry("sharp", "file:./vendor/sharp"))).toBe(false);
+    expect(isOwnStub(entry("x", "file:./tooling/stubs"))).toBe(false);
+    expect(isOwnStub(entry("x", "file:./tooling/stubsx/x"))).toBe(false);
+    expect(isOwnStub(entry("x", "file:./tooling/stubs/../../vendor/x"))).toBe(false);
+    expect(isOwnStub(entry("x", "file:./tooling/stubs/x-1.0.0.tgz"))).toBe(false);
+    expect(isOwnStub(entry("x", "link:tooling/stubs/x"))).toBe(false);
+    expect(isOwnStub(entry("x", "workspace:tooling/stubs/x"))).toBe(false);
   });
 
   test("a dependency spec's local source: file:, link:, a path or a tarball, never a registry or git spec", () => {
@@ -919,38 +945,65 @@ describe("the shipped walk (NOTICE.md §2.2)", () => {
     expect(sectionOf(shipped.root)).toContain("| `fixture-e2e` | Apache-2.0 |");
   });
 
-  // An override such as `"sharp": "file:./tooling/stubs/sharp"`: Nech's own source in the tree.
-  const stub = (license: string): Pkg[] => [
+  // An override such as `"sharp": "file:./tooling/stubs/sharp"`, the stub declaring UNLICENSED
+  // (B01 open question 5): the same package at another resolution is judged like any other.
+  const stub = (spec: string, license: string): Pkg[] => [
     { name: "fixture-mit", license: "MIT" },
     {
       name: "fixture-image",
-      spec: "file:./tooling/stubs/fixture-image",
+      spec,
       manifestName: "@nech/fixture-image-stub",
       license,
       meta: { dependencies: { "fixture-stub-dep": "1.0.0" } },
     },
     { name: "fixture-stub-dep", license: "ISC", dep: "none" },
   ];
+  const STUB = "file:./tooling/stubs/fixture-image";
+  const VENDOR = "file:./vendor/fixture-image";
 
-  test("an in-repo file: package is walked through and judged, never counted", async () => {
-    const own = await check({ packages: stub("MIT") });
+  test("a file: source under tooling/stubs/ is Nech's own: walked through, never judged or counted", async () => {
+    const own = await check({ packages: stub(STUB, "UNLICENSED") });
+    expect(own.output).toContain("licenses: clean — 2 packages judged");
     expect(own.code).toBe(0);
     const section = sectionOf(own.root) ?? "";
     expect(section).toContain("the 2 packages reachable");
     expect(section).toContain("| ISC | 1 |");
     expect(section).toContain("| MIT | 1 |");
+    expect(section).not.toContain("UNLICENSED");
     const table = (await run(own.root, [])).output;
-    expect(table).toMatch(
-      /fixture-image\s+file:\.\/tooling\/stubs\/fixture-image\s+MIT\s+in-repo\s+ok/,
+    expect(table).not.toContain("fixture-image");
+    expect(table).toContain("2 of Nech's own packages skipped");
+  });
+
+  test("a file: source outside tooling/stubs/ is judged and counted like any dependency", async () => {
+    const unlicensed = await check({ packages: stub(VENDOR, "UNLICENSED") });
+    expect(unlicensed.output).toContain(
+      "FAIL fixture-image@file:./vendor/fixture-image: UNLICENSED — UNLICENSED is not on the allowlist",
     );
-    const gpl = await check({ packages: stub("GPL-3.0-only") });
-    expect(gpl.output).toContain(
-      "FAIL fixture-image@file:./tooling/stubs/fixture-image: GPL-3.0-only",
-    );
+    expect(unlicensed.code).toBe(1);
+    const mit = await check({ packages: stub(VENDOR, "MIT") });
+    expect(mit.code).toBe(0);
+    expect(sectionOf(mit.root)).toContain("the 3 packages reachable");
+    expect(sectionOf(mit.root)).toContain("| MIT | 2 |");
+    const table = (await run(mit.root, [])).output;
+    expect(table).toMatch(/fixture-image\s+file:\.\/vendor\/fixture-image\s+MIT\s+yes\s+ok/);
+    const gpl = await check({ packages: stub(VENDOR, "GPL-3.0-only") });
+    expect(gpl.output).toContain("FAIL fixture-image@file:./vendor/fixture-image: GPL-3.0-only");
     expect(gpl.code).toBe(1);
-    const mpl = await check({ packages: stub("MPL-2.0") });
+    const mpl = await check({ packages: stub(VENDOR, "MPL-2.0") });
     expect(mpl.output).toContain("vendored into the tree, so edited in-repo");
     expect(mpl.code).toBe(1);
+  });
+
+  test("a registry package named like the stub is judged: the name never makes it Nech's", async () => {
+    const registry = await check({
+      packages: [{ name: "sharp", license: "UNLICENSED" }, ...base],
+    });
+    expect(registry.output).toContain("FAIL sharp@1.0.0: UNLICENSED");
+    expect(registry.code).toBe(1);
+    const lgpl = await check({ packages: [{ name: "sharp", license: "LGPL-3.0-only" }] });
+    expect(lgpl.output).toContain("FAIL sharp@1.0.0: LGPL-3.0-only");
+    expect(lgpl.code).toBe(1);
   });
 });
 
@@ -1004,9 +1057,7 @@ describe("git, tarball and in-repo sources (real Bun installs, offline)", () => 
       const table = await run(mit, ["--local"]);
       expect(table.output).toMatch(/fixture-git\s+git\+file:\S+\s+MIT\s+yes\s+ok/);
       expect(table.output).toMatch(/fixture-tarball\s+\.\.\/\.\.\/vendor\/\S+\s+MIT\s+yes\s+ok/);
-      expect(table.output).toMatch(
-        /fixture-local\s+file:vendor\/fixture-local\s+MIT\s+in-repo\s+ok/,
-      );
+      expect(table.output).toMatch(/fixture-local\s+file:vendor\/fixture-local\s+MIT\s+yes\s+ok/);
       expect(table.output).not.toContain("FAIL");
       expect(table.code).toBe(0);
       const gpl = await run(sources("GPL-3.0-only", linker), ["--local"]);
@@ -1034,7 +1085,8 @@ describe("git, tarball and in-repo sources (real Bun installs, offline)", () => 
       "licenses: clean — 3 packages judged on an all-platform install",
     );
     expect(result.code).toBe(0);
-    expect(sectionOf(root)).toContain("the 2 packages reachable");
+    // fixture-local, an in-repo source outside tooling/stubs/, is counted like any dependency.
+    expect(sectionOf(root)).toContain("the 3 packages reachable");
   }, 60_000);
 });
 
