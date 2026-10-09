@@ -107,7 +107,13 @@ describe("planted controls", () => {
     "packages/ui/package.json": manifest("@nech/ui", {
       peerDependencies: { [QUEUE_DEP]: "5.0.0" },
     }),
-    "package.json": manifest("nech", { overrides: { [QUEUE_DEP]: "5.0.0" } }),
+    "packages/ai/package.json": manifest("@nech/ai", {
+      dependencies: { llm: "npm:@ai-sdk/openai@1.0.0" },
+    }),
+    "package.json": manifest("nech", {
+      devDependencies: { [QUEUE_DEP]: "5.0.0" },
+      overrides: { [QUEUE_DEP]: "5.0.0" },
+    }),
     "apps/dashboard/src/realtime.ts": `const topic = "space:1";\nchannel.on("${PG_CHANGES}", topic);\n`,
     "apps/api/src/nul.ts": `// a stray\u0000 byte\nchannel.on("${PG_CHANGES}");\n`,
     "packages/db/migrations/0001_money.sql": `create table t (\n  amount ${DECIMAL} not null\n);\n`,
@@ -135,16 +141,23 @@ describe("planted controls", () => {
     ]);
   });
 
-  test("dep: a direct, an npm-aliased, a peer and a @scope/* dependency red; overrides do not", () => {
+  test("dep: a direct, an npm-aliased (plain and scoped), a peer, a @scope/* and a root-manifest dependency red; overrides do not", () => {
     const queue = rule(list, "dep", (x) => x.pattern === QUEUE_DEP);
     const tauri = rule(list, "dep", (x) => x.pattern === "@tauri-apps/*");
+    const openai = rule(list, "dep", (x) => x.pattern === "@ai-sdk/openai");
     expect(hits).toContain(`apps/api/package.json:5: dep ${QUEUE_DEP} — row 2: ${queue.reason}`);
     expect(hits).toContain(`apps/jobs/package.json:5: dep ${QUEUE_DEP} — row 2: ${queue.reason}`);
     expect(hits).toContain(`packages/ui/package.json:5: dep ${QUEUE_DEP} — row 2: ${queue.reason}`);
     expect(hits).toContain(
       `packages/shell/package.json:5: dep @tauri-apps/* — row 4: ${tauri.reason}`,
     );
-    expect(hits.some((h) => h.startsWith("package.json:"))).toBe(false);
+    expect(hits).toContain(
+      `packages/ai/package.json:5: dep @ai-sdk/openai — row ${openai.row}: ${openai.reason}`,
+    );
+    // The root manifest's devDependencies line (5) reds; its overrides line (8) does not.
+    expect(hits.filter((h) => h.startsWith("package.json:"))).toEqual([
+      `package.json:5: dep ${QUEUE_DEP} — row 2: ${queue.reason}`,
+    ]);
   });
 
   test("code: a Postgres Changes subscription in a .ts file reds on its line", () => {
@@ -180,6 +193,8 @@ describe("planted controls", () => {
       "apps/dashboard/src/realtime.ts:2",
       "apps/jobs/package.json:5",
       "apps/worker:0",
+      "package.json:5",
+      "packages/ai/package.json:5",
       "packages/db/migrations/0001_money.sql:2",
       "packages/shell/package.json:5",
       "packages/ui/package.json:5",
