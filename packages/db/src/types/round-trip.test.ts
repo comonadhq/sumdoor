@@ -6,7 +6,7 @@ import { integer, jsonb, pgTable, text } from "drizzle-orm/pg-core";
 import { drizzle } from "drizzle-orm/postgres-js";
 import type postgres from "postgres";
 import { connect } from "../test/database";
-import { bytea } from "./bytea";
+import { ByteaError, bytea, byteaFromDriver } from "./bytea";
 import { FxRateError, fxRate } from "./fx-rate";
 import { jsonbValue } from "./jsonb";
 import { MinorUnitsError, minorUnits } from "./minor-units";
@@ -41,7 +41,27 @@ const rateParentRelations = relations(rateParent, ({ many }) => ({ children: man
 const rateChildRelations = relations(rateChild, ({ one }) => ({
   parent: one(rateParent, { fields: [rateChild.parentId], references: [rateParent.id] }),
 }));
-const relational = { rateParent, rateChild, rateParentRelations, rateChildRelations };
+// The same pair with the child carrying bytes.
+const blobParent = pgTable("blob_parent", { id: integer("id").primaryKey() });
+const blobChild = pgTable("blob_child", {
+  id: integer("id").primaryKey(),
+  parentId: integer("parent_id"),
+  blob: bytea("blob"),
+});
+const blobParentRelations = relations(blobParent, ({ many }) => ({ children: many(blobChild) }));
+const blobChildRelations = relations(blobChild, ({ one }) => ({
+  parent: one(blobParent, { fields: [blobChild.parentId], references: [blobParent.id] }),
+}));
+const relational = {
+  rateParent,
+  rateChild,
+  rateParentRelations,
+  rateChildRelations,
+  blobParent,
+  blobChild,
+  blobParentRelations,
+  blobChildRelations,
+};
 
 let client: postgres.Sql;
 let db: ReturnType<typeof drizzle>;
@@ -68,6 +88,8 @@ beforeAll(async () => {
   await client`
     create temp table rate_child (id integer primary key, parent_id integer, fx_rate numeric(20, 10))
   `;
+  await client`create temp table blob_parent (id integer primary key)`;
+  await client`create temp table blob_child (id integer primary key, parent_id integer, blob bytea)`;
 });
 
 afterAll(async () => {
@@ -96,6 +118,17 @@ const refusal = async (query: () => PromiseLike<unknown>): Promise<Error> => {
     throw e;
   }
   throw new Error("expected a refusal, and the query ran");
+};
+
+/** The error a synchronous conversion is refused with. */
+const refusalOf = (run: () => unknown): Error => {
+  try {
+    run();
+  } catch (e) {
+    if (e instanceof Error) return e;
+    throw e;
+  }
+  throw new Error("expected a refusal, and the value was accepted");
 };
 
 describe("minorUnits() through Postgres", () => {
@@ -266,6 +299,64 @@ describe("jsonbValue() and bytea() through Postgres", () => {
     expect([...((await read(801))?.blob ?? [])]).toEqual([0, 1, 255]);
     const [raw] = await client`select octet_length(blob) as n from money_probe where id = 801`;
     expect(raw?.n).toBe(3);
+  });
+});
+
+describe("bytea() through a relational nested read (Drizzle RQB v1, bytea.ts)", () => {
+  const BYTES = [0, 1, 127, 128, 255];
+
+  beforeAll(async () => {
+    await client`insert into blob_parent values (1)`;
+    await rdb.insert(blobChild).values([
+      { id: 10, parentId: 1, blob: new Uint8Array(BYTES) },
+      { id: 11, parentId: 1, blob: new Uint8Array() },
+      { id: 12, parentId: 1, blob: null },
+    ]);
+  });
+
+  test("a nested `with:` read hands back the bytes the top-level read does", async () => {
+    // RQB v1 sends the child row through json_build_array and JSON.parse: the bytes reach fromDriver
+    // as the hex text Postgres prints, where `new Uint8Array(text)` would be an empty array.
+    const [arrived] =
+      await client`select json_build_array(blob) as j from blob_child where id = 10`;
+    expect(arrived?.j).toEqual(["\\x00017f80ff"]);
+    const [parent] = await rdb.query.blobParent.findMany({
+      with: { children: { orderBy: (child, { asc }) => asc(child.id) } },
+    });
+    const nested = (parent?.children ?? []).map((child) => child.blob && [...child.blob]);
+    expect(nested).toEqual([BYTES, [], null]);
+    expect(parent?.children[0]?.blob).toBeInstanceOf(Uint8Array);
+    const top = await rdb.query.blobChild.findMany({ orderBy: (child, { asc }) => asc(child.id) });
+    expect(top.map((child) => child.blob && [...child.blob])).toEqual(nested);
+  });
+
+  test("what is neither bytes nor that hex text throws ByteaError, and the message does not carry it", () => {
+    // `bytea_output = escape` prints the first; the rest are not what Postgres prints for a bytea.
+    const texts = ["\\000\\001\\177", "\\x0", "\\x0g", "\\X00", "00ff", " \\x00", ""];
+    for (const text of texts) {
+      const error = refusalOf(() => byteaFromDriver(text));
+      expect(error).toBeInstanceOf(ByteaError);
+      expect(error.name).toBe("ByteaError");
+      expect(error.message).toBe(
+        `bytea: a string of ${text.length} characters is neither bytes nor Postgres's hex text (\\x…)`,
+      );
+    }
+    // A number was read as a length: five zero bytes.
+    for (const [value, type] of [
+      [5, "number"],
+      [{ 0: 1, length: 1 }, "object"],
+      [true, "boolean"],
+    ] as const) {
+      const error = refusalOf(() => byteaFromDriver(value));
+      expect(error).toBeInstanceOf(ByteaError);
+      expect(error.message).toBe(
+        `bytea: a value of type ${type} is neither bytes nor Postgres's hex text (\\x…)`,
+      );
+    }
+    // Positive control: bytes, and the hex text of the same bytes.
+    expect([...byteaFromDriver(Buffer.from(BYTES))]).toEqual(BYTES);
+    expect([...byteaFromDriver("\\x00017f80ff")]).toEqual(BYTES);
+    expect([...byteaFromDriver("\\x")]).toEqual([]);
   });
 });
 

@@ -11,7 +11,7 @@
 | `src/types/exact-integer.ts` | the guards both share | spine |
 | `src/types/fx-rate.ts` | `fxRate()`: `numeric(20,10)` ⇄ decimal string; a write with an 11th decimal or an 11th integer digit is refused rather than rounded (ADR 0003 D3). It throws inside a relational nested read (`with:`), which Drizzle 0.45 sends through JSON — read a rate there with `extras` and `::text` (below) | spine |
 | `src/types/jsonb.ts` | `jsonbValue()`: returns the value postgres.js parsed, so a stored jsonb string stays a string (AGENTS.md §9) | spine |
-| `src/types/bytea.ts` | `bytea()`: Drizzle 0.45 has none | spine |
+| `src/types/bytea.ts` | `bytea()`: Drizzle 0.45 has none. It reads bytes from a core select and, inside a relational nested read (`with:`), the hex text Postgres prints for them; anything else throws `ByteaError` (below) | spine |
 | `src/vocabularies.ts` | the value sets SQL CHECKs enforce, one block-comment section per lane, append-only (programme §3 rule 5); `vocabularies.test.ts` compares every tuple with its CHECK, values and order | each lane, inside its section |
 | `src/schema/*.ts` | derived: one file per `schemas/NN_<name>.sql`, every `private` table in `private.ts`; a file with an array column says above it what the element type does not promise (below) | `bun run schema:derive` only |
 | `drizzle.config.ts` | `drizzle-kit pull` settings; refuses `generate`, `migrate`, `push`, `drop`, `export` and `up` | spine |
@@ -44,3 +44,5 @@ db.query.accounts.findMany({
 ```
 
 A core `select()` and a top-level `findMany()` read the column as it is. Re-measure on the Drizzle 1.0 upgrade (RQB v2); `src/types/round-trip.test.ts` holds both cases.
+
+A `bytea` on that path arrives as the hex text Postgres prints for it (`\x00ff`), which holds every byte: `bytea()` decodes it to the bytes a top-level read gives, and throws `ByteaError` for text in any other form and for a number. The message names the type and length that arrived, never the content.

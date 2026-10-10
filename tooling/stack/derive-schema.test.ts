@@ -542,10 +542,12 @@ describe("@nech/db as a package", () => {
     const types = await import("@nech/db/types");
     const vocabularies = await import("@nech/db/vocabularies");
     expect(Object.keys(types).sort()).toEqual([
+      "ByteaError",
       "FxRateError",
       "MinorUnitsError",
       "SafeIntegerError",
       "bytea",
+      "byteaFromDriver",
       "fxRate",
       "fxRateFromDriver",
       "fxRateToDriver",

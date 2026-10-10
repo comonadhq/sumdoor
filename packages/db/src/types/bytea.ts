@@ -1,10 +1,41 @@
 // `bytea` ⇄ bytes. Drizzle 0.45 has no `bytea` builder and `drizzle-kit pull` leaves the column
 // untyped, so the derived schema maps it here (`private.provider_credentials`'s encrypted tokens).
 // postgres.js reads a bytea as a Buffer and writes a Buffer as one.
+//
+// Through a relational nested read too. Drizzle 0.45's relational queries (RQB v1) build a nested
+// `with:` relation as `json_build_array(...)` and `JSON.parse` it (fx-rate.ts), so a bytea arrives
+// here as the hex text Postgres prints for it, `\x00ff`. Every byte is in that text, so it is
+// decoded. Anything else — a number, or text in another form, which `bytea_output = escape` would
+// give — throws ByteaError rather than become bytes the row never held: `new Uint8Array("\\x00ff")`
+// is an empty array and `new Uint8Array(5)` is five zero bytes. The message says what arrived by its
+// type and length, never its content, which is ciphertext. Measured on drizzle-orm 0.45.3;
+// round-trip.test.ts holds both reads.
 import { customType } from "drizzle-orm/pg-core";
+
+// What Postgres prints for a bytea under `bytea_output = hex`, its default: `\x`, then two lower-case
+// hex digits for each byte.
+const HEX_TEXT = /^\\x((?:[0-9a-f]{2})*)$/;
+
+export class ByteaError extends TypeError {
+  override name = "ByteaError";
+}
+
+/** A bytea as the driver returns it → its bytes: a Buffer from a core select, hex text from a nested read. */
+export function byteaFromDriver(value: unknown): Uint8Array {
+  if (value instanceof Uint8Array) return new Uint8Array(value);
+  const hex = typeof value === "string" ? HEX_TEXT.exec(value)?.[1] : undefined;
+  if (hex === undefined) {
+    const arrived =
+      typeof value === "string"
+        ? `a string of ${value.length} characters`
+        : `a value of type ${typeof value}`;
+    throw new ByteaError(`bytea: ${arrived} is neither bytes nor Postgres's hex text (\\x…)`);
+  }
+  return new Uint8Array(Buffer.from(hex, "hex"));
+}
 
 export const bytea = customType<{ data: Uint8Array; driverData: Uint8Array }>({
   dataType: () => "bytea",
-  fromDriver: (value) => new Uint8Array(value),
+  fromDriver: (value) => byteaFromDriver(value),
   toDriver: (value) => Buffer.from(value.buffer, value.byteOffset, value.byteLength),
 });
