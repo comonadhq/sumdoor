@@ -12,7 +12,7 @@ grant usage on schema extensions to nech_api;
 -- The owner may administer the runtime roles but not act as them (PostgreSQL 16+; AGENTS.md §9).
 grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
 
-select plan(99);
+select plan(100);
 
 -- Admin A (governance), admin B (support only, granted below), a plain User C, and D, whose
 -- deletion shows platform_settings.updated_by going null.
@@ -123,6 +123,28 @@ select is_empty(
      where p.polrelid in ('private.platform_admin'::regclass, 'private.platform_audit'::regclass,
                           'private.platform_settings'::regclass) $$,
   'no platform table carries a policy: under FORCE RLS a row is reached only by a BYPASSRLS role that holds a grant'
+);
+-- Every trigger on the three tables, with its timing, events and level. guard_platform_admin is on
+-- INSERT and UPDATE only: a DELETE is not guarded (the contract row; DS-110). Measured with DELETE
+-- added to its events: every other assertion of the suite still passed, a nech_service DELETE that
+-- names no acting User was refused, and an owner session's DELETE that names none, the cascade from
+-- the deletion of the row's User included, left the row in place.
+select results_eq(
+  $$ select t.tgrelid::regclass::text, pg_get_triggerdef(t.oid) from pg_trigger t
+     where t.tgrelid in ('private.platform_admin'::regclass, 'private.platform_audit'::regclass,
+                         'private.platform_settings'::regclass)
+       and not t.tgisinternal
+     order by 1, 2 $$,
+  $$ values
+       ('private.platform_admin',
+        'CREATE TRIGGER guard_platform_admin BEFORE INSERT OR UPDATE ON private.platform_admin FOR EACH ROW EXECUTE FUNCTION private.guard_platform_admin()'),
+       ('private.platform_audit',
+        'CREATE TRIGGER platform_audit_append_only BEFORE DELETE OR UPDATE ON private.platform_audit FOR EACH ROW EXECUTE FUNCTION private.platform_audit_append_only()'),
+       ('private.platform_audit',
+        'CREATE TRIGGER platform_audit_no_truncate BEFORE TRUNCATE ON private.platform_audit FOR EACH STATEMENT EXECUTE FUNCTION private.platform_audit_append_only()'),
+       ('private.platform_settings',
+        'CREATE TRIGGER platform_settings_set_updated_at BEFORE UPDATE ON private.platform_settings FOR EACH ROW EXECUTE FUNCTION util.set_updated_at()') $$,
+  'the platform tables carry exactly these triggers: the guard on INSERT or UPDATE and not on DELETE, the append-only pair on UPDATE, DELETE and TRUNCATE, updated_at on UPDATE'
 );
 
 -- ── Grants ────────────────────────────────────────────────────────────────────────────────────────
