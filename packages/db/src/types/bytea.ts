@@ -10,6 +10,12 @@
 // is an empty array and `new Uint8Array(5)` is five zero bytes. The message says what arrived by its
 // type and length, never its content, which is ciphertext. Measured on drizzle-orm 0.45.3;
 // round-trip.test.ts holds both reads.
+//
+// That refusal is the nested read's alone. On a core select postgres.js (3.4.9) reads the text
+// Postgres sends as hex before this type sees it, whatever `bytea_output` is, so under `escape` a
+// Buffer that is not the stored bytes arrives here and nothing throws: the four bytes of `abcd`
+// arrived as the one byte 0xcd. The stack runs the default, `hex`, and nothing in this package sets
+// or checks the setting.
 import { customType } from "drizzle-orm/pg-core";
 
 // What Postgres prints for a bytea under `bytea_output = hex`, its default: `\x`, then two lower-case
