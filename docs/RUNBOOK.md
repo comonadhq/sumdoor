@@ -10,6 +10,7 @@
 | saltedge | Pending → Test → Live/Partner, keys, callbacks, the 90-day clock, Test access, start checklist, grant day, expiry drill |
 | plaid | sandbox now, Production request for Comonad Limited |
 | markets | enabling a Market: `market-review` gates a–h, dry run, enable, turn-off (DZ-78) |
+| i18n | copy locales: releasing one, the weekly review batch, legal-text updates (lands B35; DZ-86) |
 | resend | sending on `mail.nech.ai` (region, Apple relay, delivery events, suppressions) and inbound mail on `inbox.nech.ai` (R5) |
 | billing | Stripe: Price versions, refunds, Event replay, `comp`, VAT watch, route turn-off, a new sales market (DZ-79) |
 | prices | market-data vendor, held closes, backfill, manual fallback (DZ-80) |
@@ -214,18 +215,26 @@ Every request carries `App-id`, `Secret`, `Expires-at` (unix, ≤ +60 s) and `Si
 
 ## §markets — enabling a Market (DZ-78)
 
-A Market opens bank connections when its `provider_routes` row is enabled, and a row is enabled only when its `market-review` issue records gates a–h: (a) counsel's opinion on who provides AIS to the User and Comonad's status; (b) a Provider contract naming the market; (c) approved connect, privacy and marketing wording; (d) privacy notice, controller roles, transfer basis and, for the EEA, a GDPR Art 27 representative (T18); (e) consumer-law and language clearance; (f) the Assistant's AI disclosure live, allowance-headroom copy cleared or hidden; (g) verified seeds and synced Institutions; (h) a preview dry run with `second-market.test.ts` green. Priority picks which review is funded first — US → plaid; IE, NL, DE → one EU route; FR, ES, IT and CA after G17; GB → plaid only as a standby while GB → saltedge is off — and a market whose gates pass may open ahead of a stalled one. One opinion may cover several countries; GB's reference stays T11 (#174).
+A Market opens bank connections when its `provider_routes` row is enabled, and a row is enabled only when its `market-review` issue records gates a–h: (a) counsel's opinion on who provides AIS to the User and Comonad's status; (b) a Provider contract naming the market; (c) approved connect, privacy and marketing wording; (d) privacy notice, controller roles, transfer basis and, for the EEA, a GDPR Art 27 representative (T18); (e) consumer-law and language clearance for the residents the route serves; (f) the Assistant's AI disclosure live, allowance-headroom copy cleared or hidden; (g) verified seeds and synced Institutions; (h) a preview dry run with `second-market.test.ts` green. Priority picks which review is funded first — US → plaid; IE, NL, DE → one EU route; FR, ES, IT and CA routes on their own reviews, their residents only after B35 releases their copy locale (DZ-86); GB → plaid only as a standby while GB → saltedge is off — and a market whose gates pass may open ahead of a stalled one. One opinion may cover several countries; GB's reference stays T11 (#174).
 
 1. Open a `market-review` issue from the template.
-2. Collect gates a–h on it, each with its evidence.
+2. Collect gates a–h on it, each with its evidence; for FR, ES, IT or CA the Availability evidence also links the copy-locale release PR and counsel's approval of the legal texts in that locale (DZ-86, §i18n).
 3. Land any missing seeds (`country_profiles`, taxonomy, wrappers, `tax_rules`) through a B10 data PR.
 4. Run `platform.sync_institutions` for the country.
 5. Dry-run on a `preview` Supabase branch: `provider_routes_set` for the row, then `second-market.test.ts` green.
 6. In production, at AAL2: `nech provider-routes set <CC> <provider> --consent-kind <uk90|eu180|plaid> --enable --review nech-ai/nech#<n>`; read the confirm token's effect sentence and confirm (`superAdminProcedure('governance')`, scope `markets.admin`).
 7. Read back `provider_routes_list` on all four doors.
 8. Update the privacy and marketing copy the same day.
-9. Invite waitlisted residents of that country (non-owner invitations go only where gates d–f pass).
+9. Invite waitlisted residents of that country (non-owner invitations go only where gates d–f pass; residents of FR, ES, IT and CA only once B35 has released the country's copy locale, together with its `SALES_MARKETS` row, DZ-86).
 10. Turn-off is the same command with `--disable`: new connects, reconnects and Consent renewals are refused; existing Connections sync until their Consent ends, and Provider removal always runs; Connected Plans in that country renew as Core after notice (§billing).
+
+## §i18n — copy locales and translation (lands B35; DZ-86, ADR 0023)
+
+Until B35, en-GB is the only released copy locale and this section is a plan; B35/S6 writes the commands it names.
+
+1. **Releasing a copy locale:** the locale's catalogues are 100 % `reviewed` (`bun run i18n:status <tag>`); every `legal.*` key is `counsel_approved`; the catalogue gate, the `en-XA` sweep and the locale's smoke e2e are green; `bun run shots --locale <tag>` is committed; a PR sets the tag `released` in `packages/i18n/locales.json` with its `review_ref`; the same day the country's `market-review` issue records the Availability evidence and its `SALES_MARKETS` row lands (§markets, §billing).
+2. **New and reworded keys, then the weekly review batch:** the PR that adds or rewords an en-GB key outside `legal.*` runs `bun run i18n:draft --changed`, which drafts exactly those keys as `machine` in every released locale (Anthropic through the AI Gateway, zero data retention) and commits them, so the coverage and staleness legs stay green; each week `bun run i18n:export <tag>` writes the XLIFF of the `machine` strings that the linguist's CAT tool imports; the linguist post-edits in context with the locale's screenshots; `bun run i18n:import` writes the edits back as `reviewed`; the board's docs PR reports the `machine` count and the stale legal texts per locale.
+3. **Legal-text update:** counsel first. An en-GB change ships at once; every released locale's text becomes stale (derived: its `source_version` is behind the en-GB `version`, never a stored status), keeps serving its last approved version, and one `legal-sync` issue per locale opens; counsel adapts, a translator translates and a second linguist revises; the locale's new version carries its `approval_ref`, and DZ-79's notice rules apply in that locale when its own version changes. A legal text is never `machine`.
 
 ## §resend — sending on `mail.nech.ai`, inbound mail on `inbox.nech.ai` (D44, D57, R5, DZ-76, T15)
 

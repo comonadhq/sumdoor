@@ -101,7 +101,7 @@ Later markets open bank connections in this order, which picks the review funded
 | standby | GB | plaid · `plaid` | R3 shows usable UK fill, the contract names GB, Comonad is on the FCA Register as Plaid Financial Ltd's agent; only while GB → saltedge is off | R3, T9/R17 |
 | 1 | US | plaid · `plaid` | the contract names US; a US review per the research ticket filed with DZ-78 | T9/R17 |
 | 2 | IE, NL, DE | saltedge · `eu180` if Salt Edge confirms in writing which EU-licensed entity contracts with Partners' EU Users and counsel clears it, else plaid (Plaid B.V.) · `plaid`; Salt Edge wins a tie | EU counsel (one opinion may cover several states); Art 27 representative named; English copy accepted per country | Salt Edge's EU answer, R17 |
-| 3 | FR, ES, IT; CA | the EU route of position 2; plaid · `plaid` for CA | a localisation decision (G17) delivered, amending DZ-16; for CA, counsel on the Quebec Charter and privacy law and on accreditation status under the Consumer-Driven Banking Act | the localisation grilling (G17) |
+| 3 | FR, ES, IT; CA | the EU route of position 2; plaid · `plaid` for CA | the route: its own review in DZ-78's order, with gates d–f judged for the residence countries already open (DZ-86); residents of FR, ES, IT and CA: their copy locale released by B35 and the legal texts counsel-approved in it; CA also: counsel on the Quebec Charter and privacy law, and on accreditation under the Consumer-Driven Banking Act | DZ-86 |
 | — | every other country | none | CSV and manual import (DF-16) | — |
 
 A `(country, provider)` row is enabled only when its `market-review` issue records:
@@ -110,12 +110,12 @@ A `(country, provider)` row is enabled only when its `market-review` issue recor
 - (b) a Provider contract naming the market;
 - (c) approved connect, privacy and marketing wording;
 - (d) privacy notice, controller roles, transfer basis and, for the EEA, a GDPR Art 27 representative (T18);
-- (e) consumer-law and language clearance;
+- (e) consumer-law and language clearance for the residents the route serves; for residents of FR, ES, IT and CA, their released copy locale (DZ-86);
 - (f) Assistant AI disclosure live, and allowance-headroom copy cleared or hidden;
 - (g) verified seeds and synced Institutions;
 - (h) a preview dry run with `second-market.test.ts` green.
 
-Availability: non-owner invitations follow the residence country's gates d–f — they go only to residents of countries whose gates d–f pass, GB at launch.
+Availability: non-owner invitations follow the residence country's gates d–f — they go only to residents of countries whose gates d–f pass, GB at launch, and, for FR, ES, IT and CA, once B35 releases the country's copy locale and counsel approves its legal texts in it (DZ-86).
 
 ## 5. Salt Edge Test-status clock (D50, ADR 0008 D3, DZ-82, DZ-84; B16, B32)
 
@@ -214,7 +214,7 @@ The lifecycle is derived from the erasure tombstone `private.deleted_spaces` (AD
 
 | `users.analytics_consent` | Dashboard browser | Server events |
 |---|---|---|
-| `unset` (default) | posthog-js opted out by default with memory-only persistence; autocapture, replay and heatmaps off; nothing is captured | uuid-only (`distinct_id = users.id`) on per-event allow-lists |
+| null (the `unset` state: no answer yet; the column has no default) | posthog-js opted out by default with memory-only persistence; autocapture, replay and heatmaps off; nothing is captured | uuid-only (`distinct_id = users.id`) on per-event allow-lists |
 | `granted` | capture starts | as `unset` |
 | `denied` | nothing is captured | events stop and the PostHog person is deleted |
 

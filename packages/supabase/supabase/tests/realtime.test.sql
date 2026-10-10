@@ -1,19 +1,19 @@
--- Context: Platform · Block: B02/S3
+-- Context: Platform · Block: B02/S3 · Band: 00–09
 -- Broadcast-from-DB on private per-Space topics (D46, ADR 0005 D1; 09_realtime.sql): a `spaces`
--- update lands in realtime.messages on `space:<id>`, whoever wrote it, and only the owner of that
--- Space reads it; another User reads nothing of it. No table is published for Postgres Changes. The
--- trigger function also skips global rows and rows whose Space is gone (the erasure cascade).
+-- update lands in realtime.messages on `space:<id>`, whoever wrote it, and of the Users only the
+-- owner of that Space reads it; another User reads nothing of it, and anon, nech_jobs and
+-- nech_service read no broadcast. No table is published for Postgres Changes. The trigger function
+-- also skips global rows and rows whose Space is gone (the erasure cascade).
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = extensions, public;
--- pgTAP's functions, when this transaction creates them, start callable by no one (DS-73); the acting
--- roles below need them, for this transaction only.
-grant execute on all functions in schema extensions to public;
+-- The acting roles below call pgTAP as themselves: its functions belong to supabase_admin and stay
+-- executable by PUBLIC; nech_api needs only USAGE on extensions, for this transaction only.
 grant usage on schema extensions to nech_api;
 -- The owner may administer the runtime roles but not act as them (PostgreSQL 16+; AGENTS.md §9).
 grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
 
-select plan(24);
+select plan(28);
 
 insert into auth.users (id, email) values
   ('11111111-1111-4111-8111-111111111111', 'realtime-owner@test.nech.localhost'),
@@ -34,7 +34,7 @@ select ok(
 select is_empty(
   $$ select r from unnest(array['anon','authenticated','nech_api','nech_service','nech_jobs']) r
      where has_function_privilege(r, 'private.broadcast_space_change()', 'EXECUTE') $$,
-  'broadcast_space_change is executable by no role (a trigger)'
+  'broadcast_space_change is executable by no runtime role (a trigger)'
 );
 select is(
   (select pg_get_triggerdef(t.oid) from pg_trigger t
@@ -68,6 +68,14 @@ select results_eq(
      from realtime.messages m where m.topic = (select name from topic where who = 'owner') $$,
   $$ select 'UPDATE'::text, true, 'spaces'::text, 'Broadcast me'::text, space_id::text from topic where who = 'owner' $$,
   'the update is broadcast once, privately, on the owner''s space:<id> topic'
+);
+-- Only broadcasts are received: a message of another extension on the owner's own topic stays hidden.
+insert into realtime.messages (topic, extension, private)
+select name, 'presence', true from topic where who = 'owner';
+select is(
+  (select count(*)::int from realtime.messages
+   where topic = (select name from topic where who = 'owner') and extension = 'presence'),
+  1, 'control: a presence message sits on the owner''s topic'
 );
 
 select set_config('request.jwt.claims',
@@ -109,6 +117,10 @@ select is(
 select is(
   (select array_agg(distinct topic) from realtime.messages), (select array_agg(name) from topic where who = 'owner'),
   'an unfiltered read shows the owner only their own topic'
+);
+select is(
+  (select count(*)::int from realtime.messages where extension <> 'broadcast'), 0,
+  'the owner reads broadcasts only: the presence message on their own topic is not shown'
 );
 reset role;
 
@@ -154,10 +166,21 @@ select is(
   (select count(*)::int from realtime.messages where payload ->> 'table' = 'realtime_probe'), 1,
   'a row with no Space is not broadcast'
 );
-delete from public.spaces where id = (select space_id from topic where who = 'other');
+delete from public.realtime_probe where id = 1;
 select is(
   (select count(*)::int from realtime.messages
-   where topic = (select name from topic where who = 'other') and payload ->> 'operation' = 'DELETE'),
+   where topic = (select name from topic where who = 'other') and payload ->> 'table' = 'realtime_probe'
+     and payload ->> 'operation' = 'DELETE' and payload #>> '{old_record,note}' = 'row'),
+  1, 'a deleted row of a Space table is broadcast on its Space topic, from the old row'
+);
+insert into public.realtime_probe values (3, (select space_id from topic where who = 'other'), 'cascaded');
+delete from public.spaces where id = (select space_id from topic where who = 'other');
+select is((select count(*)::int from public.realtime_probe where id = 3), 0,
+  'control: deleting the Space removed its row of the Space table');
+select is(
+  (select count(*)::int from realtime.messages
+   where topic = (select name from topic where who = 'other') and payload ->> 'operation' = 'DELETE'
+     and payload #>> '{old_record,note}' = 'cascaded'),
   0, 'the erasure cascade broadcasts nothing: the Space is gone (I27)'
 );
 create table public.realtime_probe_wired_wrong (id integer primary key);

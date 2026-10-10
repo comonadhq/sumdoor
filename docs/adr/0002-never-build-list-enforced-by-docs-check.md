@@ -9,8 +9,9 @@
 - **Amended by:** 0020 (DZ-79) — rows 17–18
 - **Builds on:** 0001 (no upstream; the licence allowlist), 0003, 0004, 0005, 0006, 0007, 0008, 0011, 0014, 0020 (the decisions the rows cite)
 - **Landed:** B01 — §D1–§D3: `tooling/never-build.txt` with all eighteen rows (rows 3 and 10 with extra spellings, DS-67), `tooling/never-build.ts` and `tooling/never-build.test.ts` with planted controls (B01/S2)
-- **Note:** accepted with B01's last session, PR #238 (B01/S2, stacked on #236); §D3's `docs:check` leg is B03/S1's fold, behaviour unchanged
 - **Context:** — (programme-wide)
+
+> **Note 2026-10-09, B01/S2 — what is behind the `Accepted · B01` stamp.** §D1–§D3 landed in B01's last session, PR #238 (B01/S2): commit 9050d8a added `tooling/never-build.txt` (§D1's eighteen rows as 61 rules, rows 3 and 10 with the extra spellings DS-67 names), `tooling/never-build.ts` and `tooling/never-build.test.ts`; the review fixes 36f671a (a tracked symlink is read through to its target, or fails naming it), 2980170 (planted controls for `in` scoping, the DS-67 spellings and the scanned set) and a913179 (the command is tested by its exit code) complete it. The tree it scans is B01/S1's scaffold, PR #236 (squash 1c35149). §D3's `docs:check` leg is B03/S1's fold, behaviour unchanged. Source: the B01 session log, `docs/product/blocks/B01.md`.
 
 ## Context
 

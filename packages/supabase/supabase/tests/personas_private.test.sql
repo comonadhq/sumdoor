@@ -1,4 +1,4 @@
--- Context: Access · Platform · Agentic · Connections · Block: B02/S3 · step 11 (persona review)
+-- Context: Access · Platform · Agentic · Connections · Block: B02/S3 · Band: 00–09 · step 11 (persona review)
 -- The persona matrix on private.* and realtime.messages (ADR 0009 D8; REVIEW.md persona pairs): the
 -- owner, another User, a Platform Admin (an AAL2 User with a platform_admin row), nech_jobs and
 -- nech_service (a service transaction), plus anon and nech_api before its role switch. A DENY by
@@ -8,14 +8,13 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = extensions, public;
--- pgTAP's functions, when this transaction creates them, start callable by no one (DS-73); the acting
--- roles below need them, for this transaction only.
-grant execute on all functions in schema extensions to public;
+-- The acting roles below call pgTAP as themselves: its functions belong to supabase_admin and stay
+-- executable by PUBLIC; nech_api needs only USAGE on extensions, for this transaction only.
 grant usage on schema extensions to nech_api;
 -- The owner may administer the runtime roles but not act as them (PostgreSQL 16+; AGENTS.md §9).
 grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
 
-select plan(92);
+select plan(94);
 
 insert into auth.users (id, email) values
   ('11111111-1111-4111-8111-111111111111', 'pp-owner@test.nech.localhost'),
@@ -67,7 +66,8 @@ begin
   perform set_config('request.jwt.claims', (select claims from persona p where p.who = as_user.who), true);
 end;
 $$;
--- Functions start callable by no one (DS-73); the acting roles call this one inside the transaction.
+-- Functions the owner creates start callable by no runtime role (DS-73); the acting roles call this
+-- one inside the transaction.
 grant execute on function pg_temp.as_user(text) to public;
 
 select pg_temp.as_user('owner');
@@ -139,7 +139,8 @@ select throws_ok(
 );
 select throws_ok(
   $$ select private.record_platform_operation('governance', 'x', 'y', 'z', null, null, null, 'r') $$,
-  '42501', null, 'DENY Platform Admin (AAL2 JWT) · call the audit writer'
+  '42501', 'permission denied for function record_platform_operation',
+  'DENY Platform Admin (AAL2 JWT) · call the audit writer'
 );
 reset role;
 set local role nech_jobs;
@@ -152,7 +153,7 @@ select throws_ok($$ update private.provider_credentials set key_version = 2 $$, 
   'DENY nech_jobs · rewrite provider_credentials');
 select throws_ok(
   $$ select private.record_platform_operation(null, 'x', 'y', 'z', null, null, null, 'r') $$,
-  '42501', null, 'DENY nech_jobs · call the audit writer'
+  '42501', 'permission denied for function record_platform_operation', 'DENY nech_jobs · call the audit writer'
 );
 select throws_ok(
   $$ select private.space_has_active_client((select space_id from persona where who = 'owner')) $$,
@@ -260,7 +261,45 @@ select is(
                        'oauth_tokens', 'provider_credentials', 'saltedge_customers']) t,
           unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE']) p
      union all select 'nech_service:platform_audit:SELECT') expected),
-  'private grants: nech_service holds SELECT, INSERT, UPDATE and DELETE on every table but platform_audit (SELECT only); nobody else holds anything'
+  'private grants: of the five runtime roles, nech_service holds SELECT, INSERT, UPDATE and DELETE on every table but platform_audit (SELECT only), and the other four hold nothing'
+);
+-- The same grants read from the catalog's ACLs, which name every grantee and not only the five roles
+-- walked above: each private table is owned by postgres and names no grantee but its owner and
+-- nech_service, and each private function names, beside its owner, the roles its migration grants.
+-- service_role is in neither list (it holds no USAGE on `private` either, roles.test.sql).
+select is_empty(
+  $$ select c.relname::text || ': ' || case when a.grantee = 0 then 'PUBLIC' else a.grantee::regrole::text end
+     from pg_class c
+     left join lateral aclexplode(c.relacl) a on true
+     where c.relnamespace = 'private'::regnamespace and c.relkind in ('r', 'p')
+       and (c.relowner::regrole::text <> 'postgres' or a.grantee is null or a.grantee = 0
+            or a.grantee::regrole::text not in ('postgres', 'nech_service')) $$,
+  'relacl: every private table is owned by postgres and names no grantee but its owner and nech_service'
+);
+select results_eq(
+  $$ select p.oid::regprocedure::text collate "default",
+            case when p.proacl is null then 'PUBLIC'
+                 else coalesce((select string_agg(g.role, ',' order by g.role)
+                                from (select case when a.grantee = 0 then 'PUBLIC'
+                                                  else a.grantee::regrole::text end as role
+                                      from aclexplode(p.proacl) a where a.grantee <> p.proowner) g), '') end
+     from pg_proc p
+     where p.pronamespace = 'private'::regnamespace
+     order by p.proname $$,
+  $$ values ('private.broadcast_space_change()', ''),
+            ('private.guard_platform_admin()', ''),
+            ('private.handle_new_user()', ''),
+            ('private.has_platform_capability(text)', 'authenticated,nech_service'),
+            ('private.is_aal2()', 'authenticated,nech_service'),
+            ('private.is_platform_admin()', 'authenticated,nech_service'),
+            ('private.owns_space(uuid)', 'authenticated'),
+            ('private.platform_audit_append_only()', ''),
+            ('private.record_platform_operation(text,text,text,text,uuid,jsonb,jsonb,text)', 'nech_service'),
+            ('private.space_has_active_client(uuid)', 'authenticated'),
+            ('private.space_ids_for_user()', 'authenticated'),
+            ('private.storage_no_truncate()', ''),
+            ('private.sync_user_email()', '') $$,
+  'proacl: every private function names, beside its owner, exactly the roles its migration grants'
 );
 
 select * from finish();

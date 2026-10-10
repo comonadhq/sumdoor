@@ -1,8 +1,9 @@
 // The never-build list (ADR 0002): parser, scanner and report for tooling/never-build.txt.
-// Standalone: `bun tooling/never-build.ts` prints one line per hit and exits 1 on any.
+// Standalone: `bun tooling/never-build.ts` prints one line per hit and exits 1 on any hit, on an
+// allow line that silences nothing, on a malformed list line and on a symlink it cannot scan.
 import { execFileSync } from "node:child_process";
-import { lstatSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { lstatSync, readFileSync, readlinkSync, realpathSync, statSync } from "node:fs";
+import { join, resolve, sep } from "node:path";
 
 export const REPO_ROOT = resolve(import.meta.dir, "..");
 export const LIST_FILE = "tooling/never-build.txt";
@@ -320,15 +321,50 @@ export function isScanned(file: string): boolean {
   return !file.includes("/") && (ROOT_CONFIG_FILES.has(file) || glob("*.config.*").match(file));
 }
 
+// A scanned file's bytes decoded as tsc reads a source file: a UTF-16 byte-order mark (FF FE
+// little-endian, FE FF big-endian) selects UTF-16, and anything else is UTF-8 with its BOM dropped.
+// tsc 7 type-checks a UTF-16 file, so a spelling in one is code; read as UTF-8 it would be
+// interleaved with NUL bytes and match nothing. tenant-alias decodes through this function too.
+export function decodeSource(bytes: Uint8Array): string {
+  const encoding =
+    bytes[0] === 0xff && bytes[1] === 0xfe
+      ? "utf-16le"
+      : bytes[0] === 0xfe && bytes[1] === 0xff
+        ? "utf-16be"
+        : "utf-8";
+  return new TextDecoder(encoding).decode(bytes);
+}
+
+// A tracked symlink is read through to its target, so a hit is reported under the link's own
+// path and an `in` glob applies to it (a linked apps/*/next.config.ts is the app's config). A link
+// that dangles, or whose target is not a regular file inside the repository, cannot be scanned,
+// so the run fails naming it rather than passing it unread. Every scanned file is read, a NUL byte
+// included (ADR 0002 D2 skips no binary file): a source file holding one is still code.
 function readText(root: string, file: string): string | null {
   const abs = join(root, file);
+  let stat: ReturnType<typeof lstatSync>;
   try {
-    if (!lstatSync(abs).isFile()) return null;
+    stat = lstatSync(abs);
   } catch {
     return null; // tracked but deleted in the working tree
   }
-  const text = readFileSync(abs, "utf8");
-  return text.includes("\0") ? null : text;
+  if (!stat.isSymbolicLink() && !stat.isFile()) return null;
+  return decodeSource(readFileSync(stat.isSymbolicLink() ? linkTarget(root, file) : abs));
+}
+
+function linkTarget(root: string, file: string): string {
+  const abs = join(root, file);
+  const inside = `${realpathSync(root)}${sep}`;
+  let real: string | null;
+  try {
+    real = realpathSync(abs);
+  } catch {
+    real = null; // a dangling link
+  }
+  if (real?.startsWith(inside) && statSync(real).isFile()) return real;
+  throw new Error(
+    `never-build: ${file} is a symlink to ${readlinkSync(abs)}, not a regular file inside the repository, so it cannot be scanned`,
+  );
 }
 
 // `"alias": "npm:<name>@<range>"` installs <name>.
@@ -494,7 +530,13 @@ if (import.meta.main) {
     console.log(e instanceof Error ? e.message : String(e));
     process.exit(1);
   }
-  const result = scanNeverBuild(REPO_ROOT, list);
+  let result: ScanResult;
+  try {
+    result = scanNeverBuild(REPO_ROOT, list);
+  } catch (e) {
+    console.log(e instanceof Error ? e.message : String(e));
+    process.exit(1);
+  }
   for (const hit of result.hits) console.log(formatHit(hit));
   for (const allow of result.unusedAllows) console.log(formatUnusedAllow(allow, list.source));
   if (result.hits.length > 0 || result.unusedAllows.length > 0) process.exit(1);

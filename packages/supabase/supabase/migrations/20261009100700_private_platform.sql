@@ -1,10 +1,7 @@
 -- stack lane: ops
 -- Context: Platform · Block: B02/S3 · Band: 00–09
--- Hand-written from schemas/06_private_platform.sql, plus the `platform_settings` updated_at trigger
--- that schemas/08_functions.sql attaches beside util.set_updated_at() (applied by 20261009100600),
--- because the local `db diff` never reads schemas/ (AGENTS.md §9); B02/S4's schema-drift check
--- proves the two agree. The schema file's last function, private.storage_no_truncate(), is created
--- by 20261009110000_storage.sql instead, which attaches it to storage.objects.
+-- Hand-written from schemas/06_private_platform.sql, because the local `db diff` never reads
+-- schemas/ (AGENTS.md §9); B02/S4's schema-drift check proves the two agree.
 
 -- ── private.platform_admin ─────────────────────────────────────────────────────────────────────────
 
@@ -30,24 +27,36 @@ comment on column private.platform_admin.capabilities is
 comment on column private.platform_admin.granted_at is
   'when the capabilities were last granted; stamped by private.guard_platform_admin() when a Platform Admin grants them';
 comment on column private.platform_admin.granted_by is
-  'the Platform Admin who granted the row, stamped from the acting admin and never the row''s own User; null for the first Platform Admin, written by seed locally and by tooling/auth/mint-user.ts on hosted; no foreign key, so it outlives the granter';
+  'the Platform Admin who granted the row, stamped from the acting admin and never the row''s own User; null for the first Platform Admin, which the table owner''s bootstrap writes (seed locally, tooling/auth/mint-user.ts on hosted, B04); no foreign key, so it outlives the granter';
 
 alter table private.platform_admin enable row level security;
 alter table private.platform_admin force row level security;
 
--- Grants. nech_service: the superadmin door (`superadmin.admins.*`, B31) and the owner-run bootstrap
--- write it; every other role holds nothing. Default privileges already give nech_service this DML;
--- the block states it.
+-- Grants. Of the runtime roles only nech_service holds anything: the superadmin door
+-- (`superadmin.admins.*`, B31) writes the table on a service transaction, and anon, authenticated,
+-- nech_api and nech_jobs hold nothing. The only other grantee in the table's ACL is its owner,
+-- postgres, which is how the owner-run bootstrap writes the first row; service_role holds no USAGE on
+-- `private`. Default privileges already give nech_service this DML; the block states it.
 revoke all on table private.platform_admin from public, anon, authenticated, nech_jobs;
 grant select, insert, update, delete on table private.platform_admin to nech_service;
 
 -- Never self-granted. When the transaction names an acting User — `app.audit_actor_id`, which
 -- superAdminProcedure sets, or else the JWT subject — that User must already hold governance and may
--- not write their own row, and the guard stamps the grant with them. With no acting User the write
--- is the owner-run bootstrap of the first Platform Admin (seed locally, tooling/auth/mint-user.ts on
--- hosted), and `granted_by` stays as written: null, or a check-guarded other User. SECURITY DEFINER
--- because nech_service has no USAGE on schema auth; EXECUTE goes to no role, because a trigger
--- fires without it.
+-- not write their own row, and the guard stamps the grant with them. An INSERT or UPDATE that names
+-- no acting User is the bootstrap of the first Platform Admin and passes as written, `granted_by`
+-- null or a check-guarded other User, only when the session's role is the table's owner or a member
+-- of it, as a role with the SUPERUSER attribute is (seed locally; tooling/auth/mint-user.ts on an
+-- owner connection on hosted, B04/S2b). nech_service, the only runtime role that holds INSERT or
+-- UPDATE here, is neither, so a service transaction that sets neither `app.audit_actor_id` nor a
+-- JWT subject is refused: it cannot mint or widen a Platform Admin (DS-110).
+-- The guard fires on INSERT and UPDATE only. A DELETE revokes and grants nothing, and it is not
+-- guarded here: nech_service holds DELETE, and the row also goes by cascade when its User is erased,
+-- where a row trigger would fire as well. Who may revoke is for `superadmin.admins.*` (B31).
+-- The function is SECURITY DEFINER, so `current_user` is its owner whoever writes; the caller is the
+-- role the session took with SET [LOCAL] ROLE, which the `role` setting keeps inside the function,
+-- or `session_user` when that setting is `none`.
+-- SECURITY DEFINER because nech_service has no USAGE on schema auth; EXECUTE is granted to no runtime
+-- role, because a trigger fires without it.
 create function private.guard_platform_admin()
 returns trigger
 language plpgsql
@@ -56,8 +65,15 @@ set search_path = ''
 as $$
 declare
   actor uuid := coalesce(nullif(current_setting('app.audit_actor_id', true), '')::uuid, (select auth.uid()));
+  caller name := coalesce(nullif(current_setting('role', true), 'none'), session_user);
 begin
   if actor is null then
+    if not pg_catalog.pg_has_role(
+      caller, (select c.relowner from pg_catalog.pg_class c where c.oid = tg_relid), 'MEMBER'
+    ) then
+      raise exception 'private.platform_admin: a write that names no acting User is refused outside the owner''s bootstrap'
+        using errcode = '42501';
+    end if;
     return new;
   end if;
   if actor = new.user_id then
@@ -78,7 +94,7 @@ end;
 $$;
 
 comment on function private.guard_platform_admin() is
-  'BEFORE INSERT OR UPDATE on private.platform_admin: refuses a self-grant and a grant by anyone but a governance Platform Admin, and stamps granted_by and granted_at with the acting admin (ADR 0009 D6).';
+  'BEFORE INSERT OR UPDATE on private.platform_admin: when the transaction names an acting User, refuses a self-grant and a grant by anyone but a governance Platform Admin, and stamps granted_by and granted_at with the acting admin; an INSERT or UPDATE that names no acting User passes as written only when the session''s role is the table''s owner or a member of it, the bootstrap of the first Platform Admin, and is refused for nech_service; a DELETE is not guarded (ADR 0009 D6; DS-110).';
 
 revoke all on function private.guard_platform_admin() from public;
 
@@ -103,7 +119,7 @@ create table private.platform_audit (
   constraint platform_audit_pkey primary key (id),
   constraint platform_audit_actor_check check (
     (admin_id is null and capability is null)
-    or (admin_id is not null and capability in ('governance', 'support'))
+    or (admin_id is not null and capability is not null and capability in ('governance', 'support'))
   ),
   constraint platform_audit_door_check check (door <> ''),
   constraint platform_audit_target_kind_check check (target_kind <> ''),
@@ -201,7 +217,8 @@ create trigger platform_audit_no_truncate
 -- the transaction's `app.audit_actor_id`, never from an argument, and must hold the capability the
 -- door names; a write with no capability is a system write (the erasure saga, the owner-run
 -- bootstrap) and must carry no actor. The row's id is generated here and the insert returns nothing
--- (AGENTS.md §9). EXECUTE to nech_service only: every caller is a service rung (DS-72).
+-- (AGENTS.md §9). Of the runtime roles only nech_service executes it: every caller is a service rung
+-- (DS-72).
 create function private.record_platform_operation(
   capability text,
   door text,
@@ -269,7 +286,7 @@ create table private.platform_settings (
 );
 
 comment on table private.platform_settings is
-  'Keyed, non-secret platform facts: the Salt Edge Test-clock dates, the written Test extension (DZ-82), the Test-access record <provider>.test_access (DZ-84) and the Test Connection counter (ADR 0008 D3). Written only through superAdminProcedure and the erasure saga''s system write; read only through private.provider_access(provider) (B13/S2); no grant to authenticated or nech_jobs. retention: {"rules":[{"keep":"global","action":"delete"}],"export":false}';
+  'Keyed, non-secret platform facts: the Salt Edge Test-clock dates, the written Test extension (DZ-82), the Test-access record <provider>.test_access (DZ-84) and the Test Connection counter (ADR 0008 D3). Written only through superAdminProcedure and the erasure saga''s system write; authenticated and nech_jobs hold no grant and read it only through private.provider_access(provider) (B13/S2). retention: {"rules":[{"keep":"global","action":"delete"}],"export":false}';
 comment on column private.platform_settings.key is
   'the fact''s name, <namespace>.<name>, such as saltedge.test_granted_at or <provider>.test_access';
 comment on column private.platform_settings.value is
@@ -282,13 +299,37 @@ comment on column private.platform_settings.updated_at is
 alter table private.platform_settings enable row level security;
 alter table private.platform_settings force row level security;
 
--- Grants. nech_service: superAdminProcedure (superadmin.settings.*, B16) and the erasure saga write
--- it; private.provider_access (B13/S2) is the only reader for everyone else. Default privileges
--- already give nech_service this DML; the block states it.
+-- Grants. Of the runtime roles only nech_service holds anything: superAdminProcedure
+-- (superadmin.settings.*, B16) and the erasure saga read and write the table on a service
+-- transaction; authenticated and nech_jobs read it only through private.provider_access (B13/S2).
+-- Default privileges already give nech_service this DML; the block states it.
 revoke all on table private.platform_settings from public, anon, authenticated, nech_jobs;
 grant select, insert, update, delete on table private.platform_settings to nech_service;
 
--- From schemas/08_functions.sql: util.set_updated_at() exists since 20261009100600.
-create trigger platform_settings_set_updated_at
-  before update on private.platform_settings
-  for each row execute function util.set_updated_at();
+-- ── private.storage_no_truncate() ──────────────────────────────────────────────────────────────────
+
+-- Refuses TRUNCATE on storage.objects whichever role runs it: storage.test.sql holds it for anon,
+-- authenticated, service_role and postgres, the roles that hold TRUNCATE there and that the test's
+-- owner session can act as. Two more roles pass the privilege check, supabase_storage_admin (the
+-- table's owner) and supabase_admin (through its SUPERUSER attribute); postgres cannot SET ROLE to
+-- either, and logged in as each on the local stack the trigger refuses them the same way
+-- (measured). supabase_storage_admin granted TRUNCATE to anon and authenticated, a revoke by
+-- postgres changes nothing, and TRUNCATE ignores RLS, so a session acting as anon or authenticated
+-- could otherwise empty every Space's Vault in one statement. The trigger is attached by
+-- <ts>_storage.sql (20261009110000), beside the buckets, because schemas/ holds no storage DDL.
+-- EXECUTE is granted to no runtime role (DS-73): a trigger fires without it.
+create function private.storage_no_truncate()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  raise exception 'TRUNCATE on storage.% is refused: objects are removed through the Storage API or a service door', tg_table_name
+    using errcode = '42501';
+end;
+$$;
+
+comment on function private.storage_no_truncate() is
+  'Refuses TRUNCATE on storage.objects: Supabase grants TRUNCATE to anon and authenticated there, postgres cannot revoke it, and TRUNCATE ignores RLS.';
+
+revoke all on function private.storage_no_truncate() from public;

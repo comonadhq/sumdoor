@@ -14,6 +14,7 @@
     "@types/bun": "catalog:",
     "drizzle-kit": "catalog:",
     "drizzle-orm": "catalog:",
+    "oxc-parser": "catalog:",
     "postgres": "catalog:",
     "typescript": "catalog:"
   }

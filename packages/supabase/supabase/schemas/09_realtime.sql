@@ -3,16 +3,22 @@
 -- D1): an AFTER trigger on a Space table calls realtime.broadcast_changes() on the topic
 -- `space:<space id>`, and the realtime.messages SELECT policy lets an authenticated User receive only
 -- the topics of the Spaces they own, on a private channel. The trigger is attached to `spaces` here;
--- every later Space table attaches it in its own file.
+-- every later Space table attaches it in its own file. The file ends with the `updated_at` trigger
+-- of private.platform_settings, which no earlier file can hold.
 
 -- The topic's Space id is read from the column the trigger's first argument names (`space_id` when
 -- none is given; `id` for `spaces` itself). A row whose Space id is null (a global row) is not
 -- broadcast, and neither is a row whose Space no longer exists: that is the erasure cascade, after
 -- which nobody may receive the Space's rows and realtime.messages must not hold them (I27). A
 -- trigger argument naming a column the row lacks is a wiring error and raises. SECURITY DEFINER,
--- because the writing role (authenticated, nech_jobs, nech_service) holds no grant on
--- realtime.messages and realtime.send() would otherwise drop the message with only a warning;
--- EXECUTE goes to no role, because a trigger fires without it.
+-- because none of the three runtime roles that hold a write privilege on `spaces` — authenticated,
+-- nech_jobs and nech_service — can broadcast in its own name (measured with the function as
+-- SECURITY INVOKER, each role in a fresh session): authenticated holds INSERT on realtime.messages
+-- but no policy admits the row, so realtime.send() drops the message with only a warning, and
+-- nech_jobs and nech_service hold no USAGE on schema realtime, so their write itself fails with
+-- 42501. service_role and the owner postgres hold UPDATE on `spaces` too, and as the invoker their
+-- broadcast lands (measured). EXECUTE is granted to no runtime role, because a trigger fires
+-- without it.
 create function private.broadcast_space_change()
 returns trigger
 language plpgsql
@@ -65,3 +71,12 @@ create policy space_topics_receive_own on realtime.messages
     extension = 'broadcast'
     and topic in (select 'space:' || s.id::text from private.space_ids_for_user() s (id))
   );
+
+-- Not Realtime: the `updated_at` trigger of private.platform_settings (06_private_platform.sql).
+-- util.set_updated_at() is declared in 08_functions.sql, after 06, and 08's migration
+-- (20261009100600) runs before the table exists, so neither file can hold the trigger while each
+-- migration holds its schema file's statements one for one (supabase-layout.test.ts). This is the
+-- first file after both.
+create trigger platform_settings_set_updated_at
+  before update on private.platform_settings
+  for each row execute function util.set_updated_at();

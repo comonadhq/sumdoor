@@ -69,9 +69,10 @@ create policy api_keys_require_aal2 on private.api_keys
   using (private.is_aal2())
   with check (private.is_aal2());
 
--- Grants. nech_service: privilegedProcedure mints and revokes keys, and the principal resolver reads
--- them and stamps last_used_at; every other role holds nothing. Default privileges already give
--- nech_service this DML; the block states it, here and on every table below.
+-- Grants. Of the runtime roles only nech_service holds anything: privilegedProcedure mints and
+-- revokes keys, and the principal resolver reads them and stamps last_used_at; anon, authenticated,
+-- nech_api and nech_jobs hold nothing. Default privileges already give nech_service this DML; the
+-- block states it, here and on every table below.
 revoke all on table private.api_keys from public, anon, authenticated, nech_jobs;
 grant select, insert, update, delete on table private.api_keys to nech_service;
 
@@ -340,7 +341,8 @@ grant select, insert, update, delete on table private.saltedge_customers to nech
 
 -- The onboarding `ai_client` step is done once the Space has an agent client (DZ-77): an API key
 -- that is neither revoked nor expired, or an OAuth grant that is not revoked and can still be used or
--- renewed — an access token lives an hour and the client renews it while its refresh token lasts.
+-- renewed — an access token is short-lived and the client renews it while its refresh token lasts
+-- (B05 sets both lifetimes).
 -- False unless the caller owns the Space, so it answers nothing about another User's Space. SECURITY
 -- DEFINER, because authenticated holds no grant on the tables it reads.
 create function private.space_has_active_client(space uuid)

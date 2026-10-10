@@ -1,10 +1,15 @@
 -- stack lane: ops
 -- Context: Access · Platform · Block: B02/S1 · Band: 00–09
--- Runtime roles, schema grants and default privileges (ADR 0009 D3–D4). Hand-written: the
--- declarative diff emits none of these (AGENTS.md §9). No credential here — local ones come from
--- seed.sql, hosted ones from the `migrate` job's ALTER ROLE (B04/S4).
+-- Runtime roles, schema grants and default privileges (ADR 0009 D3–D4). Hand-written, never pasted
+-- from `db diff`: with this file out of the baseline the diff (CLI 2.117.0, pg-delta) does emit
+-- roles, schema grants and default privileges, but it writes `grant nech_service to nech_api` without
+-- `with inherit false, set true` and leaves out the grant of authenticated to nech_api and the USAGE
+-- on extensions. No credential here — local ones come from seed.sql, hosted ones from the `migrate`
+-- job's ALTER ROLE (B04/S4).
 
--- Roles are cluster objects that survive `supabase db reset`, so creation is idempotent.
+-- Roles are cluster-wide objects, so creation is guarded for a cluster that already holds one (which
+-- keeps its attributes). A local `supabase db reset` recreates the cluster: locally they are always
+-- created fresh.
 --   nech_api      the Fly API's login. Holds nothing itself: it acts only after SET LOCAL ROLE.
 --   nech_service  the service rungs (privileged, internal, superAdmin): RLS bypass and the service
 --                 grants, never a login (DS-72).
@@ -39,7 +44,8 @@ alter role nech_api set statement_timeout = '25s';
 
 -- Functions: PostgreSQL grants EXECUTE on every new function to PUBLIC unless the owner's global
 -- default says otherwise; a per-schema default cannot remove that grant. So every function the owner
--- creates starts callable by no one, and each states its own EXECUTE grant (DS-73).
+-- creates starts callable by no runtime role (service_role keeps Supabase's default in public; util
+-- grants its own below), and each states its own EXECUTE grant (DS-73).
 alter default privileges for role postgres revoke execute on functions from public;
 
 -- public: schema usage for the roles that act there; every table states its own grants. extensions:
@@ -47,9 +53,12 @@ alter default privileges for role postgres revoke execute on functions from publ
 grant usage on schema public to nech_service, nech_jobs;
 grant usage on schema extensions to nech_service, nech_jobs;
 
--- Supabase's defaults grant every new public table, sequence and function to anon and authenticated.
--- Revoked, so a table without an explicit grants block answers 42501 instead of leaking (the missing
--- grant is the control, ADR 0009 D3; DS-70).
+-- Supabase's defaults grant every new public table, sequence and function to anon, authenticated and
+-- service_role. The owner's are revoked here for anon and authenticated, so a table the owner creates
+-- without an explicit grants block refuses them with 42501 instead of leaking (the missing grant is the
+-- control, ADR 0009 D3; DS-70); service_role, owner-run tooling only, keeps them (ADR 0009 D4).
+-- supabase_admin's defaults, which the owner cannot alter, still grant all three the tables, sequences
+-- and functions it creates in public, such as those of an extension installed there.
 alter default privileges for role postgres in schema public revoke all on tables from anon, authenticated;
 alter default privileges for role postgres in schema public revoke all on sequences from anon, authenticated;
 alter default privileges for role postgres in schema public revoke all on functions from anon, authenticated;

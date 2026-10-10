@@ -1,21 +1,17 @@
--- Local seed, one statement: `supabase db query -f` (the `db:seed` script) sends the file as a single
--- prepared statement and refuses a second command, so everything runs inside one DO block.
---
--- The two runtime roles get their local passwords here and never in a migration (B02 contract;
--- docs/DEPLOYMENT.md §5.5). Hosted passwords come from the migrate job (B04/S4).
---
+-- Local seed. The two runtime roles get their local passwords here and never in a migration
+-- (B02 contract; docs/DEPLOYMENT.md §5.5). Hosted passwords come from the migrate job (B04/S4).
+alter role nech_api password 'nech_api';
+alter role nech_jobs password 'nech_jobs';
+
 -- Personas (B02/S2; RUNBOOK §local, "Seeded personas"). Each is an auth user with an email
 -- identity, so the sign-up trigger creates its `users` row and Space exactly as a real sign-up does
 -- and GoTrue can sign it in; the onboarding answers are then written as `profile.update` will write
 -- them (DZ-77). The owner's market is seeded data, never a default in code (D58, ADR 0012 D1):
 -- GBP / GB / Europe/London. The other User is onboarded in a second market. Idempotent: a second run
 -- inserts nothing, rewrites the same values and keeps the first onboarded_at. B04/S5 adds the
--- remaining personas.
+-- remaining personas. One DO block, so the personas are written together or not at all.
 do $seed$
 begin
-  alter role nech_api password 'nech_api';
-  alter role nech_jobs password 'nech_jobs';
-
   with persona (id, email) as (
     values
       ('00000000-0000-4000-8000-000000000001'::uuid, 'owner@nech.localhost'),

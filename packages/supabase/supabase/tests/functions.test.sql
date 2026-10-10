@@ -1,17 +1,16 @@
--- Context: Platform (shared kernel) · Block: B02/S2
+-- Context: Platform (shared kernel) · Block: B02/S2 · Band: 00–09
 -- 08_functions.sql: util.slugify fixtures, util.immutable_unaccent, util.generate_inbox over 10,000
 -- draws (charset, length, uniqueness), util.generate_inbox_fts and util.set_updated_at; volatility,
 -- search_path and the EXECUTE grants each function states (ADR 0003 D5; DS-73).
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = extensions, public;
--- pgTAP's functions, when this transaction creates them, start callable by no one (DS-73); the acting
--- roles below need them, for this transaction only.
-grant execute on all functions in schema extensions to public;
+-- The acting roles below call pgTAP as themselves: its functions belong to supabase_admin and stay
+-- executable by PUBLIC.
 -- The owner may administer the runtime roles but not act as them (PostgreSQL 16+; AGENTS.md §9).
 grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
 
-select plan(34);
+select plan(35);
 
 -- Attributes.
 select results_eq(
@@ -86,6 +85,11 @@ select is(
   (select string_agg(c, '' order by c) from (select distinct regexp_split_to_table(slug, '') as c from draws) d),
   '0123456789abcdefghjkmnpqrstvwxyz',
   'the draws use all 32 symbols and never i, l, o or u'
+);
+select ok(
+  (select p.prosrc ~ 'extensions\.gen_random_bytes\(size\)' and p.prosrc !~* '\mrandom\s*\('
+   from pg_proc p where p.oid = 'util.generate_inbox(integer)'::regprocedure),
+  'generate_inbox draws its bytes from pgcrypto''s CSPRNG, never from random() (DS-78)'
 );
 select is(length(util.generate_inbox(16)), 16, 'generate_inbox(16) gives 16 characters');
 select throws_ok('select util.generate_inbox(0)', '22023', null, 'a size below 1 is refused');

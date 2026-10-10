@@ -17,7 +17,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 const REPO_ROOT = resolve(import.meta.dir, "..");
@@ -32,6 +32,7 @@ const WORKSPACE_SPEC = "workspace:*";
 const NECH_ALIAS = /^npm:(@nech\/[^@\s]+)/;
 // `file:` and `link:` specs, and the bare local paths a package manager also reads as one.
 const PATH_SPEC = /^(?:file:|link:|\.{1,2}\/|\/|~\/)/;
+const PATH_PROTOCOL = /^(?:file:|link:)/;
 const DEPENDENCY_FIELDS = [
   "dependencies",
   "devDependencies",
@@ -39,8 +40,6 @@ const DEPENDENCY_FIELDS = [
   "optionalDependencies",
 ] as const;
 const SKIPPED_SEGMENTS = new Set(["node_modules", ".next", ".turbo", "dist"]);
-// Other gates' planted controls carry deliberately wrong manifests.
-const SKIPPED_PREFIXES = ["tooling/__fixtures__/"];
 // A hook or wrapper may export these; they would point `git -C <root>` at another repository.
 const GIT_LOCATION_VARS = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"];
 
@@ -63,10 +62,7 @@ function git(root: string, args: string[]): string {
 }
 
 function skipped(path: string): boolean {
-  return (
-    path.split("/").some((segment) => SKIPPED_SEGMENTS.has(segment)) ||
-    SKIPPED_PREFIXES.some((prefix) => path.startsWith(prefix))
-  );
+  return path.split("/").some((segment) => SKIPPED_SEGMENTS.has(segment));
 }
 
 function readManifest(root: string, path: string): Manifest | string {
@@ -118,12 +114,17 @@ function within(root: string, target: string): boolean {
   return rel === "" || (!isAbsolute(rel) && rel.split(sep)[0] !== "..");
 }
 
-// A `file:` or `link:` spec read as a path from the manifest's directory (a `file://` URL as its
-// absolute path); null when it points outside the repository. An absolute spelling through a
-// symlinked parent (macOS's /var) is compared by real path.
+// A path spec read as a package manager reads it, from the manifest's directory: `file:` or `link:`
+// stripped (a `file://` URL as its absolute path), a bare `./`, `../` or `/` path as written, and
+// `~/` from the home directory; null when it points outside the repository. An absolute spelling
+// through a symlinked parent (macOS's /var) is compared by real path.
 function pathIntoRepo(root: string, manifestPath: string, spec: string): string | null {
-  const rest = spec.replace(PATH_SPEC, "").replace(/^\/\/[^/]*/, "");
-  const target = resolve(root, dirname(manifestPath), rest);
+  const local = PATH_PROTOCOL.test(spec)
+    ? spec.replace(PATH_PROTOCOL, "").replace(/^\/\/[^/]*/, "")
+    : spec.startsWith("~/")
+      ? join(homedir(), spec.slice(2))
+      : spec;
+  const target = resolve(root, dirname(manifestPath), local);
   const inside =
     within(root, target) ||
     (existsSync(target) && within(realpathSync(root), realpathSync(target)));
@@ -302,6 +303,9 @@ function plant(overrides: Tree): string {
     );
   }
   git(dir, ["init", "-q"]);
+  // Only the tree's own .gitignore counts, never the machine's global excludes file, so an
+  // installed or built manifest reaches the scan here as it does on CI.
+  git(dir, ["config", "core.excludesFile", "/dev/null"]);
   return dir;
 }
 
@@ -341,6 +345,36 @@ describe("package names on the real tree", () => {
   test("PUBLISHED holds only @nech/<kebab-case> names", () => {
     expect([...PUBLISHED].filter((name) => !PACKAGE_NAME.test(name))).toEqual([]);
   });
+
+  // ADR 0006 D8: @nech/cli is the only package Nech ever publishes (B05/S5 adds it).
+  test("PUBLISHED holds nothing but @nech/cli", () => {
+    expect([...PUBLISHED].filter((name) => name !== "@nech/cli")).toEqual([]);
+  });
+});
+
+// B01 contract, `tooling` as a package: `bun test` runs every gate test, turbo never replays a
+// cached pass of a gate that reads the whole repository (DS-68), and every planted control is
+// built at runtime, so nothing is committed under tooling/__fixtures__/ (DS-64).
+describe("tooling as a package", () => {
+  const read = (path: string) => JSON.parse(readFileSync(join(REPO_ROOT, path), "utf8"));
+
+  test("tooling/package.json is @nech/tooling, private, testing with bun test", () => {
+    expect(read("tooling/package.json")).toMatchObject({
+      name: "@nech/tooling",
+      private: true,
+      scripts: { test: "bun test" },
+    });
+  });
+
+  test("tooling/turbo.json turns caching off for test", () => {
+    expect(read("tooling/turbo.json").tasks?.test?.cache).toBe(false);
+  });
+
+  test("tooling/__fixtures__/ holds no file", () => {
+    expect(
+      git(REPO_ROOT, ["ls-files", "-co", "--exclude-standard", "--", "tooling/__fixtures__"]),
+    ).toBe("");
+  });
 });
 
 describe("package names, planted controls", () => {
@@ -354,14 +388,30 @@ describe("package names, planted controls", () => {
     ]);
   });
 
-  test.each([["@nech/Api"], ["@nech/api_v2"], ["@nech/-api"], ["@other/api"], ["api"]])(
-    "name %p fails",
-    (name) => {
-      expect(checkPlanted({ "packages/db/package.json": { name, private: true } })).toEqual([
-        `packages/db/package.json: name "${name}" is not @nech/<kebab-case>`,
-      ]);
-    },
-  );
+  // Kebab case is lower-case words joined by single hyphens, the whole name and nothing around it.
+  test.each([
+    ["@nech/Api"],
+    ["@nech/financeMath"],
+    ["@nech/api-V2"],
+    ["@nech/api_v2"],
+    ["@nech/api-v_2"],
+    ["@nech/api.v2"],
+    ["@nech/ui/icons"],
+    ["@nech/-api"],
+    ["@nech/api-"],
+    ["@nech/api--v2"],
+    ["x@nech/api"],
+    ["@other/api"],
+    ["api"],
+  ])("name %p fails", (name) => {
+    expect(checkPlanted({ "packages/db/package.json": { name, private: true } })).toEqual([
+      `packages/db/package.json: name "${name}" is not @nech/<kebab-case>`,
+    ]);
+  });
+
+  test.each([["@nech/finance-math"], ["@nech/s3"], ["@nech/api-v2"]])("name %p passes", (name) => {
+    expect(checkPlanted({ "packages/db/package.json": { name, private: true } })).toEqual([]);
+  });
 
   test('an @nech dependency spelled "^0.0.0" fails', () => {
     expect(
@@ -377,22 +427,25 @@ describe("package names, planted controls", () => {
     ]);
   });
 
-  test.each(DEPENDENCY_FIELDS.map((field) => [field]))(
-    "every dependency field is read: %s",
-    (field) => {
-      expect(
-        checkPlanted({
-          "tooling/package.json": {
-            name: "@nech/tooling",
-            private: true,
-            [field]: { "@nech/tsconfig": "workspace:^" },
-          },
-        }),
-      ).toEqual([
-        `tooling/package.json: ${field}["@nech/tsconfig"] is "workspace:^", expected "workspace:*"`,
-      ]);
-    },
-  );
+  // Spelled here, not taken from DEPENDENCY_FIELDS, so a field dropped there reds.
+  test.each([
+    ["dependencies"],
+    ["devDependencies"],
+    ["peerDependencies"],
+    ["optionalDependencies"],
+  ])("every dependency field is read: %s", (field) => {
+    expect(
+      checkPlanted({
+        "tooling/package.json": {
+          name: "@nech/tooling",
+          private: true,
+          [field]: { "@nech/tsconfig": "workspace:^" },
+        },
+      }),
+    ).toEqual([
+      `tooling/package.json: ${field}["@nech/tsconfig"] is "workspace:^", expected "workspace:*"`,
+    ]);
+  });
 
   test("the workspace protocol under a name outside @nech/* fails", () => {
     expect(
@@ -459,7 +512,13 @@ describe("package names, planted controls", () => {
         "apps/api/package.json": {
           name: "@nech/api",
           private: true,
-          dependencies: { pad: "npm:left-pad@1.3.0", db: "file:../../../elsewhere/db" },
+          dependencies: {
+            pad: "npm:left-pad@1.3.0",
+            db: "file:../../../elsewhere/db",
+            ext: "../../../elsewhere/ext",
+            abs: "/opt/vendor/abs",
+            home: "~/elsewhere/home",
+          },
         },
       }),
     ).toEqual([]);
@@ -527,17 +586,26 @@ describe("package names, planted controls", () => {
     ]);
   });
 
-  test("installed, built, ignored and fixture manifests are not Nech's", () => {
+  test("installed, built and ignored manifests are not Nech's", () => {
     const tree: Tree = {
       ".gitignore": "*.local/\n",
       "apps/api/node_modules/left-pad/package.json": { name: "left-pad" },
       "apps/dashboard/.next/package.json": { type: "commonjs" },
       "packages/db/dist/package.json": { name: "db-dist" },
       "apps/api/scratch.local/package.json": { name: "scratch" },
-      "tooling/__fixtures__/licenses/gpl/package.json": { name: "gpl-fixture" },
     };
 
     expect(checkPlanted(tree)).toEqual([]);
+  });
+
+  // DS-64: every planted control is built at runtime, so tooling/__fixtures__/ is never exempt.
+  test("a committed manifest under tooling/__fixtures__/ is judged like any other", () => {
+    expect(
+      checkPlanted({ "tooling/__fixtures__/licenses/gpl/package.json": { name: "gpl-fixture" } }),
+    ).toEqual([
+      'tooling/__fixtures__/licenses/gpl/package.json: name "gpl-fixture" is not @nech/<kebab-case>',
+      'tooling/__fixtures__/licenses/gpl/package.json: "private": true is required for a package outside PUBLISHED',
+    ]);
   });
 
   test("workspace packages come from the root's globs, not a recursive search", () => {
@@ -561,19 +629,23 @@ describe("package names, planted controls", () => {
 });
 
 describe("bare paths and catalogs", () => {
-  test("a bare relative path into the repository fails", () => {
-    const problems = checkPlanted({
-      "apps/api/package.json": {
-        name: "@nech/api",
-        private: true,
-        dependencies: { db: "../../packages/db" },
-      },
+  test("a bare relative or absolute path into the repository fails, resolved as written", () => {
+    const { problems, abs } = withPlanted({}, (dir) => {
+      const abs = `${dir}/packages/tsconfig`;
+      writeFileSync(
+        join(dir, "apps/api/package.json"),
+        JSON.stringify({
+          name: "@nech/api",
+          private: true,
+          dependencies: { db: "../../packages/db", ts: abs },
+        }),
+      );
+      return { problems: checkPackageNames(dir), abs };
     });
-    expect(
-      problems.some((p) =>
-        p.includes('dependencies["db"] is "../../packages/db", a path into the repository'),
-      ),
-    ).toBe(true);
+    expect(problems).toEqual([
+      `apps/api/package.json: dependencies["db"] is "../../packages/db", a path into the repository; depend on it as "@nech/db": "workspace:*"`,
+      `apps/api/package.json: dependencies["ts"] is "${abs}", a path into the repository; depend on it as "@nech/tsconfig": "workspace:*"`,
+    ]);
   });
 
   test("a catalog entry aliasing a Nech package or a path into the repository fails", () => {
@@ -590,5 +662,19 @@ describe("bare paths and catalogs", () => {
     expect(problems.filter((p) => p.startsWith("package.json: workspaces.catalog"))).toHaveLength(
       2,
     );
+  });
+
+  // A `catalog:` spec resolves through any of Bun's four catalog locations.
+  test.each([
+    ["workspaces.catalog", { workspaces: { packages: ["apps/*"], catalog: { db: "x" } } }],
+    ["catalog", { workspaces: ["apps/*"], catalog: { db: "x" } }],
+    ["catalogs.web", { workspaces: { packages: ["apps/*"], catalogs: { web: { db: "x" } } } }],
+    ["catalogs.web", { workspaces: ["apps/*"], catalogs: { web: { db: "x" } } }],
+  ])("an alias of a Nech package in %s fails", (label, shape) => {
+    const spec = "npm:@nech/db@*";
+    const root = JSON.parse(JSON.stringify(shape).replace('"x"', JSON.stringify(spec)));
+    expect(checkPlanted({ "package.json": { name: "nech", private: true, ...root } })).toEqual([
+      `package.json: ${label}["db"] is "${spec}"; a catalog never holds a Nech package — depend on it as "@nech/db": "workspace:*"`,
+    ]);
   });
 });

@@ -1,4 +1,7 @@
 # Bootstrap gate (B01/S1). B03/S3 rewrites it into plan → static → test → check.
+# TODO(B03/S3): keep the `test inventory` and `build` steps, which B03's contract row does not list (#242).
+# A rewritten `test inventory` is accepted on three planted controls: green on the real tree; red, naming
+# the file, on a tracked `x.test.ts` at the repository root; red when `apps/api` has no `test` script.
 # The job name `check` is what branch protection reads, and from B03/S5 safe-merge.sh.
 name: check
 
@@ -35,6 +38,43 @@ jobs:
       - name: lint
         if: ${{ !cancelled() }}
         run: bun run lint
+      # `turbo test` exits 0 having run no task when no package declares a `test` script, and it never
+      # runs a test file outside a package that does, so a run of nothing, or a tracked test file no task
+      # runs, fails here instead of reading green. Each package's own `test` script is read, not turbo's
+      # placeholder for a missing one. `*.spec.*` is left to the e2e shards (B04/S4), `*.test.sql` to pgTAP.
+      - name: test inventory
+        if: ${{ !cancelled() }}
+        run: |
+          ./node_modules/.bin/turbo run test --dry=json > "$RUNNER_TEMP/test-tasks.json"
+          : > "$RUNNER_TEMP/test-dirs"
+          for dir in $(jq -r '.tasks[].directory' "$RUNNER_TEMP/test-tasks.json"); do
+            if [ -n "$(jq -r '.scripts.test // empty' "$dir/package.json")" ]; then
+              echo "$dir" >> "$RUNNER_TEMP/test-dirs"
+            fi
+          done
+          status=0
+          if [ ! -s "$RUNNER_TEMP/test-dirs" ]; then
+            echo "::error::turbo test runs no task: no package declares a test script"
+            status=1
+          fi
+          git ls-files -- '*.test.ts' '*.test.tsx' '*.test.mts' '*.test.cts' '*.test.js' '*.test.jsx' '*.test.mjs' '*.test.cjs' \
+            '*_test.ts' '*_test.tsx' '*_test.mts' '*_test.cts' '*_test.js' '*_test.jsx' '*_test.mjs' '*_test.cjs' \
+            > "$RUNNER_TEMP/test-files"
+          while IFS= read -r file; do
+            covered=0
+            while IFS= read -r dir; do
+              case "$file" in "$dir"/*) covered=1 ;; esac
+            done < "$RUNNER_TEMP/test-dirs"
+            if [ "$covered" -eq 0 ]; then
+              echo "::error file=$file::$file is a test file no turbo test task runs: it is in no workspace package, or its package declares no test script"
+              status=1
+            fi
+          done < "$RUNNER_TEMP/test-files"
+          exit "$status"
+      # A Server Component importing a client-only API, or a chart in a server file, fails only here.
+      - name: build
+        if: ${{ !cancelled() }}
+        run: bun run build
       # Database gates (B02/S1): Postgres only, from the migrations and seed; B03/S3 moves this into
       # the `test` job of the rewritten workflow. The database comes up before `bun run test`, whose
       # packages/db round-trips and schema:drift legs (B02/S4) run against it.
@@ -60,8 +100,39 @@ jobs:
           psql "postgresql://nech_api:nech_api@127.0.0.1:54822/postgres" -v ON_ERROR_STOP=1 \
             -c 'begin; set local role authenticated; commit;' \
             -c 'begin; set local role nech_service; commit;'
-          if psql "postgresql://nech_jobs:nech_jobs@127.0.0.1:54822/postgres" -c 'set role nech_service' 2>/dev/null; then
+          # nech_jobs must log in, then be refused the switch with exactly that error: any other failure
+          # (a bad password, a missing role, no server) is red, not a refusal.
+          jobs="postgresql://nech_jobs:nech_jobs@127.0.0.1:54822/postgres"
+          psql "$jobs" -v ON_ERROR_STOP=1 -c 'select 1' >/dev/null
+          if out=$(psql "$jobs" -v ON_ERROR_STOP=1 -c 'set role nech_service' 2>&1); then
             echo "nech_jobs must not reach nech_service"; exit 1
+          fi
+          grep -q 'permission denied to set role "nech_service"' <<<"$out" || { echo "nech_jobs: unexpected failure: $out"; exit 1; }
+      # B02/S2 Gate, "seed.sql idempotent twice": the reset above ran the seed once; a second run must
+      # leave every auth user, identity, `users` row and Space as it was, `updated_at` aside, which the
+      # replayed UPDATE re-stamps. seed.test.sql, in the next step, reads what the seed wrote.
+      - name: seed replays unchanged
+        if: ${{ !cancelled() }}
+        working-directory: packages/supabase
+        run: |
+          db="postgresql://postgres:postgres@127.0.0.1:54822/postgres"
+          state=$(cat <<'SQL'
+          select md5(coalesce(string_agg(line, E'\n' order by line), '')) from (
+            select 'auth.users ' || id || ' ' || email from auth.users
+            union all
+            select 'auth.identities ' || user_id || ' ' || provider || ' ' || provider_id from auth.identities
+            union all
+            select 'users ' || (to_jsonb(u) - 'updated_at')::text from public.users u
+            union all
+            select 'spaces ' || (to_jsonb(s) - 'updated_at')::text from public.spaces s
+          ) seeded (line);
+          SQL
+          )
+          before=$(psql "$db" -X -At -v ON_ERROR_STOP=1 -c "$state")
+          psql "$db" -X -q -v ON_ERROR_STOP=1 -f supabase/seed.sql
+          after=$(psql "$db" -X -At -v ON_ERROR_STOP=1 -c "$state")
+          if [ -z "$before" ] || [ "$before" != "$after" ]; then
+            echo "seed.sql changed rows on its second run"; exit 1
           fi
       - name: supabase test db
         if: ${{ !cancelled() }}

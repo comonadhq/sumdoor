@@ -1,22 +1,27 @@
--- Context: Inbox & Documents · Platform · Block: B02/S3
+-- Context: Inbox & Documents · Platform · Block: B02/S3 · Band: 00–09
 -- The buckets of <ts>_storage.sql: `vault` is private and keyed on the first path segment, the
--- Space id, so one User never reads or creates another Space's objects; `media` is public and
--- written only as nech_service; `pr-screenshots` is public and written by no runtime role (CI's S3
--- keys act as service_role). Object rows are written directly here, as the Storage API writes them.
--- TRUNCATE, which Supabase grants to anon and authenticated on storage.objects and which ignores RLS,
--- is refused to every role by the objects_no_truncate trigger. Every count and listing is limited to
--- this file's own Spaces and object names, so objects already on the stack change nothing.
+-- Space id, so one User never reads or creates another Space's objects; `media` and `pr-screenshots`
+-- are public and no policy admits a writer to either, so no role that honours RLS writes them: the
+-- Storage API's secret key and CI's S3 keys act as service_role, which bypasses RLS and holds
+-- Supabase's own grant. The three roles Nech creates — nech_api, nech_service and nech_jobs — hold
+-- no USAGE on schema `storage` and no grant on its tables (DS-109). Object rows are written directly
+-- here by postgres, as the Storage API writes them. TRUNCATE, which Supabase grants to anon and
+-- authenticated on storage.objects and which ignores RLS, is refused by the objects_no_truncate
+-- trigger to each role that holds it and that this file's owner session can act as: anon,
+-- authenticated, service_role and the owner postgres. supabase_storage_admin and supabase_admin
+-- pass the privilege check too, and postgres cannot SET ROLE to either, so no assertion here acts
+-- as them. Every count and listing is limited to this file's own Spaces and object names, so
+-- objects already on the stack change nothing.
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = extensions, public;
--- pgTAP's functions, when this transaction creates them, start callable by no one (DS-73); the acting
--- roles below need them, for this transaction only.
-grant execute on all functions in schema extensions to public;
+-- The acting roles below call pgTAP as themselves: its functions belong to supabase_admin and stay
+-- executable by PUBLIC; nech_api needs only USAGE on extensions, for this transaction only.
 grant usage on schema extensions to nech_api;
 -- The owner may administer the runtime roles but not act as them (PostgreSQL 16+; AGENTS.md §9).
 grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
 
-select plan(31);
+select plan(34);
 
 insert into auth.users (id, email) values
   ('11111111-1111-4111-8111-111111111111', 'storage-owner@test.nech.localhost'),
@@ -45,11 +50,13 @@ select is(
 );
 
 -- Objects as the Storage API would write them: one per Space in vault, one at a path whose first
--- segment is not a Space id, one logo in media.
+-- segment is not a Space id, one logo in media, and one media object whose path starts with the
+-- owner's Space id, which the vault policies must not reach.
 insert into storage.objects (bucket_id, name)
 select 'vault', space || '/receipts/' || who || '.pdf' from persona
 union all select 'vault', 'not-a-space/storage-test-stray.pdf'
-union all select 'media', 'merchant-logos/storage-test-existing.webp';
+union all select 'media', 'merchant-logos/storage-test-existing.webp'
+union all select 'media', space || '/storage-test-own-prefix.webp' from persona where who = 'owner';
 
 -- ── vault ─────────────────────────────────────────────────────────────────────────────────────────
 select set_config('request.jwt.claims',
@@ -68,7 +75,7 @@ select is(
 select lives_ok($$ select count(*) from storage.objects $$,
   'a path whose first segment is not a Space id raises nothing for a reader');
 select is((select count(*)::int from storage.objects where bucket_id = 'media'), 0,
-  'media objects are not listed through SQL; the public URL serves them');
+  'media objects are not listed through SQL, one under the owner''s own Space id included; the public URL serves them');
 select lives_ok(
   $$ insert into storage.objects (bucket_id, name)
      select 'vault', space || '/uploads/new.pdf' from persona where who = 'owner' $$,
@@ -82,6 +89,11 @@ select throws_ok(
 select throws_ok(
   $$ insert into storage.objects (bucket_id, name) values ('vault', 'loose.pdf') $$,
   '42501', null, 'a vault object outside any Space prefix is refused'
+);
+select throws_ok(
+  $$ insert into storage.objects (bucket_id, name)
+     select 'media', space || '/storage-test-by-owner.webp' from persona where who = 'owner' $$,
+  '42501', null, 'the own-Space rule is vault''s alone: the owner cannot create a media object under their Space id'
 );
 select lives_ok(
   $$ update storage.objects set user_metadata = '{"x":1}'
@@ -131,6 +143,18 @@ select throws_ok(
   'anon cannot TRUNCATE storage.objects'
 );
 reset role;
+set local role service_role;
+select throws_ok(
+  $$ truncate storage.objects $$, '42501',
+  'TRUNCATE on storage.objects is refused: objects are removed through the Storage API or a service door',
+  'service_role cannot TRUNCATE storage.objects, though it bypasses RLS and holds the privilege'
+);
+reset role;
+select throws_ok(
+  $$ truncate storage.objects $$, '42501',
+  'TRUNCATE on storage.objects is refused: objects are removed through the Storage API or a service door',
+  'the owner postgres cannot TRUNCATE storage.objects either'
+);
 select is(
   (select array_agg(name order by name) from storage.objects
    where bucket_id = 'vault' and split_part(name, '/', 1) in (select space from persona)),
@@ -142,10 +166,10 @@ select is(
 select is_empty(
   $$ select r from unnest(array['anon', 'authenticated', 'nech_api', 'nech_service', 'nech_jobs']) r
      where has_function_privilege(r, 'private.storage_no_truncate()', 'EXECUTE') $$,
-  'storage_no_truncate: EXECUTE to no role (DS-73); the trigger fires without it'
+  'storage_no_truncate: EXECUTE to no runtime role (DS-73); the trigger fires without it'
 );
 
--- ── media: written as nech_service only ──────────────────────────────────────────────────────────
+-- ── media: no policy admits a writer, and no role Nech creates holds a grant in storage ─────────
 select set_config('request.jwt.claims',
   '{"sub":"11111111-1111-4111-8111-111111111111","role":"authenticated"}', true);
 set local role authenticated;
@@ -172,30 +196,30 @@ select throws_ok(
   '42501', null, 'nech_api without its role switch cannot write media'
 );
 reset role;
+-- nech_service bypasses RLS, so only the missing grant stops it: a service rung writes no object row
+-- by SQL, replaces none and lists none (the Storage API does all three, with the secret key).
 set local role nech_service;
-select lives_ok(
+select throws_ok(
   $$ insert into storage.objects (bucket_id, name) values ('media', 'merchant-logos/storage-test-by-service.webp') $$,
-  'nech_service writes media on a service transaction'
+  '42501', 'permission denied for schema storage', 'nech_service cannot write media by SQL'
 );
-select lives_ok(
-  $$ update storage.objects set user_metadata = '{"etag":"v2"}' where name = 'merchant-logos/storage-test-by-service.webp' $$,
-  'nech_service replaces a media object'
+select throws_ok(
+  $$ update storage.objects set user_metadata = '{"etag":"v2"}' where name = 'merchant-logos/storage-test-existing.webp' $$,
+  '42501', 'permission denied for schema storage', 'nech_service cannot replace a media object by SQL'
 );
-select is(
-  (select count(*)::int from storage.objects
-   where bucket_id = 'vault' and split_part(name, '/', 1) in (select space from persona)), 3,
-  'nech_service reads vault across Spaces (BYPASSRLS), as a service rung must for erasure'
+select throws_ok(
+  $$ select count(*) from storage.objects where bucket_id = 'vault' $$,
+  '42501', 'permission denied for schema storage', 'nech_service cannot list vault objects by SQL'
 );
 reset role;
-select is(
-  (select array_agg(name order by name) from storage.objects
-   where bucket_id = 'media'
-     and name like 'merchant-logos/storage-test-%'),
-  array['merchant-logos/storage-test-by-service.webp', 'merchant-logos/storage-test-existing.webp'],
-  'read-back: only nech_service''s media write landed'
+select results_eq(
+  $$ select name, user_metadata is null from storage.objects
+     where bucket_id = 'media' and name like 'merchant-logos/storage-test-%' order by name $$,
+  $$ values ('merchant-logos/storage-test-existing.webp'::text, true) $$,
+  'read-back: none of the five refused media writes landed, and the existing object is unchanged'
 );
 
--- ── pr-screenshots: no runtime role writes it ────────────────────────────────────────────────────
+-- ── pr-screenshots: no policy admits a writer ─────────────────────────────────────────────────
 select set_config('request.jwt.claims',
   '{"sub":"11111111-1111-4111-8111-111111111111","role":"authenticated"}', true);
 set local role authenticated;
@@ -216,21 +240,20 @@ select throws_ok(
   '42501', null, 'nech_jobs cannot write pr-screenshots'
 );
 reset role;
-select ok(
-  not has_table_privilege('nech_jobs', 'storage.objects', 'SELECT,INSERT,UPDATE,DELETE')
-  and not has_schema_privilege('nech_jobs', 'storage', 'USAGE')
-  and not has_schema_privilege('nech_api', 'storage', 'USAGE'),
-  'nech_jobs and nech_api hold nothing in storage'
+-- The three roles Nech creates, read from the catalog: no USAGE or CREATE on schema `storage`, and
+-- no table privilege on any of its tables, table-wide or through a column grant.
+select is_empty(
+  $$ select r from unnest(array['nech_api', 'nech_service', 'nech_jobs']) r
+     where has_schema_privilege(r, 'storage', 'USAGE') or has_schema_privilege(r, 'storage', 'CREATE') $$,
+  'nech_api, nech_service and nech_jobs hold no privilege on schema storage'
 );
-select ok(
-  has_table_privilege('nech_service', 'storage.objects', 'SELECT')
-  and has_table_privilege('nech_service', 'storage.objects', 'INSERT')
-  and has_table_privilege('nech_service', 'storage.objects', 'UPDATE')
-  and has_table_privilege('nech_service', 'storage.objects', 'DELETE')
-  and not has_table_privilege('nech_service', 'storage.objects', 'TRUNCATE')
-  and has_table_privilege('nech_service', 'storage.buckets', 'SELECT')
-  and not has_table_privilege('nech_service', 'storage.buckets', 'INSERT,UPDATE,DELETE,TRUNCATE'),
-  'nech_service holds object DML and reads buckets; it never creates or drops one'
+select is_empty(
+  $$ select r || ' on storage.' || c.relname
+     from unnest(array['nech_api', 'nech_service', 'nech_jobs']) r, pg_class c
+     where c.relnamespace = 'storage'::regnamespace and c.relkind in ('r', 'p', 'v', 'm', 'f')
+       and (has_table_privilege(r, c.oid, 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
+            or has_any_column_privilege(r, c.oid, 'SELECT,INSERT,UPDATE,REFERENCES')) $$,
+  'nech_api, nech_service and nech_jobs hold no privilege on any storage table, objects and buckets included'
 );
 
 select * from finish();
