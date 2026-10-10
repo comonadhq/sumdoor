@@ -6,14 +6,40 @@
 // not a vocabulary. An enum is `text` + CHECK (REVIEW.md §2.1): a `char(n)` column's list is read
 // too, and since the derivation refuses a tuple on a `char(n)` column, such a column stays red until
 // it is `text`. The file itself: one block-comment section per lane (programme §3 rule 5), the spine
-// first, and a column registered once.
+// first, and a column registered once. Its types: each tuple is a tuple of its literal values, each
+// exported union is those values, and each derived column typed with a tuple infers that union —
+// held by `bun run typecheck`, which reads this file (`Static` below).
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type postgres from "postgres";
+import type {
+  oauthClientsInPrivate,
+  oauthCodesInPrivate,
+  platformAdminInPrivate,
+  platformAuditInPrivate,
+  providerCredentialsInPrivate,
+  spaces,
+  users,
+} from "./schema";
 import { connect } from "./test/database";
-import { VOCABULARY_COLUMNS, type VocabularyColumn } from "./vocabularies";
+import {
+  type ANALYTICS_CONSENTS,
+  type AnalyticsConsent,
+  type CREDENTIAL_PROVIDERS,
+  type CredentialProvider,
+  type OAUTH_CODE_CHALLENGE_METHODS,
+  type OAUTH_REGISTRATION_KINDS,
+  type OAuthCodeChallengeMethod,
+  type OAuthRegistrationKind,
+  type PLATFORM_CAPABILITIES,
+  type PlatformCapability,
+  type SPACE_PLANS,
+  type SpacePlan,
+  VOCABULARY_COLUMNS,
+  type VocabularyColumn,
+} from "./vocabularies";
 
 type Constraint = { schema: string; table: string; name: string; definition: string };
 
@@ -398,6 +424,73 @@ describe("what Postgres prints for a value list", () => {
       v_array_as_text: list,
       c: list,
     });
+  });
+});
+
+/** `true` only when the two types are the same type; `string` is not a union of literals. */
+type Equal<A, B> =
+  (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
+/** Compiles only for `true`: a line below whose two types differ is a compile error on that line. */
+type Held<T extends true> = T;
+
+type Plans = "beta" | "trial" | "core" | "connected" | "comp" | "lapsed";
+type Capabilities = "governance" | "support";
+
+/**
+ * The types, checked when this file is compiled (`bun run typecheck`) and not when it runs. A tuple,
+ * a union or a derived column that widened to `string` — the `const` dropped from
+ * `vocabulary<const T …>`, a column rendered without its `enum` — fails `Held` on its line.
+ */
+type Static = [
+  // each tuple: its literal values, in order, read-only
+  Held<
+    Equal<typeof SPACE_PLANS, readonly ["beta", "trial", "core", "connected", "comp", "lapsed"]>
+  >,
+  Held<Equal<typeof ANALYTICS_CONSENTS, readonly ["granted", "denied"]>>,
+  Held<Equal<typeof PLATFORM_CAPABILITIES, readonly ["governance", "support"]>>,
+  Held<Equal<typeof OAUTH_REGISTRATION_KINDS, readonly ["dcr", "cimd", "static"]>>,
+  Held<Equal<typeof OAUTH_CODE_CHALLENGE_METHODS, readonly ["S256"]>>,
+  Held<Equal<typeof CREDENTIAL_PROVIDERS, readonly ["saltedge", "plaid"]>>,
+  // each exported union: those values
+  Held<Equal<SpacePlan, Plans>>,
+  Held<Equal<AnalyticsConsent, "granted" | "denied">>,
+  Held<Equal<PlatformCapability, Capabilities>>,
+  Held<Equal<OAuthRegistrationKind, "dcr" | "cimd" | "static">>,
+  Held<Equal<OAuthCodeChallengeMethod, "S256">>,
+  Held<Equal<CredentialProvider, "saltedge" | "plaid">>,
+  // each derived column typed with a tuple: that union, with the column's nullability and shape
+  Held<Equal<(typeof spaces.$inferSelect)["plan"], Plans>>,
+  Held<Equal<(typeof users.$inferSelect)["analyticsConsent"], "granted" | "denied" | null>>,
+  Held<Equal<(typeof platformAdminInPrivate.$inferSelect)["capabilities"], Capabilities[]>>,
+  Held<Equal<(typeof platformAuditInPrivate.$inferSelect)["capability"], Capabilities | null>>,
+  Held<
+    Equal<
+      (typeof oauthClientsInPrivate.$inferSelect)["registrationKind"],
+      "dcr" | "cimd" | "static"
+    >
+  >,
+  Held<Equal<(typeof oauthCodesInPrivate.$inferSelect)["codeChallengeMethod"], "S256">>,
+  Held<Equal<(typeof providerCredentialsInPrivate.$inferSelect)["provider"], "saltedge" | "plaid">>,
+];
+/** Positive control: `Equal` tells a widened type from the union, so these two are `false`. */
+type Widened = [Equal<string, Plans>, Equal<readonly string[], typeof SPACE_PLANS>];
+
+describe("vocabularies.ts as types", () => {
+  test("the compiler holds every tuple, union and derived vocabulary column: one column line per registered column", () => {
+    // Both constants are typed by the lists above, so each also fails to compile if a list changes.
+    const held: Static["length"] = 19;
+    const widened: Widened = [false, false];
+    expect([held, widened]).toEqual([19, [false, false]]);
+    // The seven column lines are the seven registered columns: a registration without its line is red.
+    expect([...VOCABULARY_COLUMNS.keys()].sort()).toEqual([
+      "private.oauth_clients.registration_kind",
+      "private.oauth_codes.code_challenge_method",
+      "private.platform_admin.capabilities",
+      "private.platform_audit.capability",
+      "private.provider_credentials.provider",
+      "public.spaces.plan",
+      "public.users.analytics_consent",
+    ]);
   });
 });
 
