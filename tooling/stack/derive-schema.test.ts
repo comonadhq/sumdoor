@@ -98,14 +98,21 @@ describe("--db-url, the one argument schema:derive and schema:drift take", () =>
 
   // `bun run schema:derive` in a child process, against a port nothing listens on: it must fail there,
   // not rewrite the files from the default stack, which is what an ignored argument did.
+  const SCRIPT = "tooling/stack/derive-schema.ts";
   const derive = (args: string[]) => {
-    const child = Bun.spawnSync(
-      [process.execPath, join(REPO_ROOT, "tooling/stack/derive-schema.ts"), ...args],
-      { cwd: REPO_ROOT, stdout: "pipe", stderr: "pipe" },
-    );
+    const child = Bun.spawnSync([process.execPath, join(REPO_ROOT, SCRIPT), ...args], {
+      cwd: REPO_ROOT,
+      stdout: "pipe",
+      stderr: "pipe",
+    });
     return { exit: child.exitCode, out: child.stdout.toString(), err: child.stderr.toString() };
   };
   const NOWHERE = "postgresql://postgres:postgres@127.0.0.1:1/postgres";
+
+  test("the root script `schema:derive` runs the file these tests run", () => {
+    const manifest = recordOf(JSON.parse(readFileSync(join(REPO_ROOT, "package.json"), "utf8")));
+    expect(recordOf(manifest.scripts)["schema:derive"]).toBe(`bun ${SCRIPT}`);
+  });
 
   test("schema:derive reads the database either spelling names, and writes nothing when it cannot", () => {
     for (const args of [["--db-url", NOWHERE], [`--db-url=${NOWHERE}`]]) {

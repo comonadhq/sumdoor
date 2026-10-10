@@ -39,6 +39,7 @@ import {
   localDbUrl,
   migrationsOutOfStep,
   REPO_ROOT,
+  recordOf,
   SCHEMA_DIR,
   SUPABASE_DIR,
   type TableModel,
@@ -1644,6 +1645,11 @@ describe("bun run schema:drift: what it prints and how it exits", () => {
   };
   const NO_CHANGE = 'echo "No schema changes found"';
   const NOWHERE = "postgresql://postgres:postgres@127.0.0.1:1/postgres";
+
+  test("the root script `schema:drift` runs the file these tests run", () => {
+    const manifest = recordOf(JSON.parse(readFileSync(join(REPO_ROOT, "package.json"), "utf8")));
+    expect(recordOf(manifest.scripts)["schema:drift"]).toBe(`bun ${relative(REPO_ROOT, SCRIPT)}`);
+  });
 
   test(
     "both checks at zero: two lines and exit 0",
