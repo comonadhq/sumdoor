@@ -11,11 +11,15 @@
 // the pulled file is repaired just enough to import (drizzle-kit names the `private` schema with a
 // reserved word and leaves `bytea` untyped) and read back through Drizzle's own table metadata; then
 // every file is rendered afresh, so nothing drizzle-kit gets wrong reaches the output. Measured on
-// drizzle-kit 0.31.11 against this tree, the same on four pulls in a row: the two UPDATE policies that
-// carry USING and WITH CHECK (`users_update_own`, `spaces_update_own`) come back with neither, which
-// replayed would be USING (true) (AGENTS.md §9); `'{}'::text[]` is rendered as `[""]`; the
+// drizzle-kit 0.31.11 against this tree: only the first policy `pg_policies` returns for a table
+// keeps its USING and WITH CHECK, and every later policy of that table comes back with neither,
+// which replayed would be USING (true) (AGENTS.md §9); `'{}'::text[]` is rendered as `[""]`; the
 // `users → auth.users` foreign key becomes a self-reference; and the tables come in an order the SQL
-// does not declare. The derived files therefore carry what Drizzle needs to type and build queries —
+// does not declare. drizzle-kit reads the policies with no ORDER BY, so which policy loses its
+// expressions, and the order of the tables, follow the catalog's row order: four pulls of an
+// unchanged database were byte for byte the same, and after a `supabase db reset` four more differed
+// from them (the UPDATE policies of `users` and `spaces` came back bare before it, their SELECT
+// policies after it). The derived files therefore carry what Drizzle needs to type and build queries —
 // tables, columns, types, nullability, primary keys and defaults — and no policy, constraint, index
 // or foreign key, which live in SQL only. Column types map as follows: `<name>_minor bigint` →
 // minorUnits(), any other `bigint` → safeInteger() (the same exact-number guards under a name that is
