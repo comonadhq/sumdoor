@@ -8,11 +8,14 @@
 -- broadcast, and neither is a row whose Space no longer exists: that is the erasure cascade, after
 -- which nobody may receive the Space's rows and realtime.messages must not hold them (I27). A
 -- trigger argument naming a column the row lacks is a wiring error and raises. SECURITY DEFINER,
--- because no writing role can broadcast in its own name (measured with the function as SECURITY
--- INVOKER): authenticated holds INSERT on realtime.messages but no policy admits the row, so
--- realtime.send() drops the message with only a warning, and nech_jobs and nech_service hold no
--- USAGE on schema realtime, so their write itself fails with 42501. EXECUTE is granted to no
--- runtime role, because a trigger fires without it.
+-- because none of the three runtime roles that hold a write privilege on `spaces` — authenticated,
+-- nech_jobs and nech_service — can broadcast in its own name (measured with the function as
+-- SECURITY INVOKER, each role in a fresh session): authenticated holds INSERT on realtime.messages
+-- but no policy admits the row, so realtime.send() drops the message with only a warning, and
+-- nech_jobs and nech_service hold no USAGE on schema realtime, so their write itself fails with
+-- 42501. service_role and the owner postgres hold UPDATE on `spaces` too, and as the invoker their
+-- broadcast lands (measured). EXECUTE is granted to no runtime role, because a trigger fires
+-- without it.
 create function private.broadcast_space_change()
 returns trigger
 language plpgsql
