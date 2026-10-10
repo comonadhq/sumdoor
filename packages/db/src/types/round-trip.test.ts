@@ -1,7 +1,7 @@
 // The column types through Postgres on the local stack (ADR 0003 D2–D3; B02/S4 gate): Drizzle →
 // postgres.js → a temporary table → back. A value written by SQL past the JS limit must throw on read.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { eq, inArray, relations, sql } from "drizzle-orm";
+import { eq, getTableColumns, inArray, relations, sql } from "drizzle-orm";
 import {
   boolean,
   char,
@@ -449,11 +449,17 @@ describe("a text[] column through Postgres: what the derived element type does n
   });
 });
 
-// The same two facts for every element type an array derives with. postgres.js hands the text NULL
-// to the element's own parser, so what arrives follows what the element is read as: the string "NULL"
-// where it is read as a string, NaN where it is read as a number, and false in a boolean[] — a valid
-// value of the derived type, which no test for the string would see. The note in a derived file's
-// header says the three; this pins them, on postgres 3.4.9 and drizzle-orm 0.45.3.
+// A NULL element and two dimensions for every element type an array derives with, read by a core
+// select. A NULL element reaches the element's reader as the text NULL — neither postgres.js's array
+// parser nor Drizzle's, which reads the text of a date, timestamp or numeric array itself, has a case
+// for it — so what arrives follows what the element is read as: the string "NULL" where it is read
+// as a string, NaN where it is read as a number, and false in a boolean[], a valid value of the
+// derived type, which no test for the string would see. A nested array reaches that reader as its
+// inner arrays, and what arrives follows what the reader does with a value that is not a string: ten
+// of the 14 hand it back, so the value arrives nested; the date and timestamp readers throw on it;
+// numeric's turns it into one comma-joined string. So "arrives nested", true of a text[], is not
+// true of every element type. The note in a derived file's header says both; this pins them, on
+// postgres 3.4.9 and drizzle-orm 0.45.3.
 describe("an array column of each element type through Postgres: a NULL element and two dimensions", () => {
   test('a NULL element arrives as the string "NULL" among strings, as NaN among numbers and as false among booleans', async () => {
     await client`
@@ -514,21 +520,67 @@ describe("an array column of each element type through Postgres: a NULL element 
     expect(raw).toEqual({ columns: 14, null_second: 14 });
   });
 
-  test("a two-dimensional value arrives nested in an array of numbers and in one of booleans", async () => {
+  test("a two-dimensional value arrives nested in ten element types, makes the read of a date or timestamp array throw, and comes back joined from a numeric array", async () => {
     await client`
-      insert into element_probe (id, ints, flags) values (2, array[[1, 2], [3, 4]], array[[true, false]])
+      insert into element_probe values (
+        2,
+        array[array['00000000-0000-0000-0000-000000000001'::uuid, '00000000-0000-0000-0000-000000000002'::uuid]],
+        array[array['a', 'b']],
+        array[array[true, false]],
+        array[array[1::smallint, 2::smallint]],
+        array[array[1, 2], array[3, 4]],
+        array[array['2026-10-10'::date, '2026-10-11'::date]],
+        array[array['10.0.0.1'::inet, '10.0.0.2'::inet]],
+        array[array[1.5::real, 2.5::real]],
+        array[array[1.5::double precision, 2.5::double precision]],
+        array[array['2026-10-10 00:00:00+00'::timestamptz, '2026-10-11 00:00:00+00'::timestamptz]],
+        array[array['2026-10-10 00:00:00'::timestamp, '2026-10-11 00:00:00'::timestamp]],
+        array[array['GBP'::char(3), 'EUR'::char(3)]],
+        array[array['a'::varchar(12), 'b'::varchar(12)]],
+        array[array[1.25::numeric(12, 4), 2.5::numeric(12, 4)]]
+      )
     `;
-    const [row] = await db.select().from(elementProbe).where(eq(elementProbe.id, 2));
-    // Typed as the derived columns are, and read as what arrived.
-    const ints: number[] | null | undefined = row?.ints;
-    const flags: boolean[] | null | undefined = row?.flags;
-    const arrived: unknown = [ints, flags];
-    expect(arrived).toEqual([
-      [
+    // Each column is typed `<element>[] | null` by its builder and read here as what arrived. One
+    // column to a query: a read that throws would take the other thirteen with it.
+    const arrived: Record<string, unknown> = {};
+    for (const [key, column] of Object.entries(getTableColumns(elementProbe))) {
+      if (key === "id") continue;
+      try {
+        const [row] = await db
+          .select({ value: column })
+          .from(elementProbe)
+          .where(eq(elementProbe.id, 2));
+        arrived[key] = row?.value;
+      } catch (e) {
+        // The engine's wording varies; the method the reader called on the inner array does not.
+        arrived[key] =
+          e instanceof Error ? `${e.name}: ${/toISOString/.exec(e.message)?.[0] ?? e.message}` : e;
+      }
+    }
+    expect(arrived).toEqual({
+      uuids: [["00000000-0000-0000-0000-000000000001", "00000000-0000-0000-0000-000000000002"]],
+      texts: [["a", "b"]],
+      flags: [[true, false]],
+      smalls: [[1, 2]],
+      ints: [
         [1, 2],
         [3, 4],
       ],
-      [[true, false]],
-    ]);
+      days: "TypeError: toISOString",
+      inets: [["10.0.0.1", "10.0.0.2"]],
+      reals: [[1.5, 2.5]],
+      doubles: [[1.5, 2.5]],
+      stamps: "TypeError: toISOString",
+      plains: "TypeError: toISOString",
+      chars: [["GBP", "EUR"]],
+      names: [["a", "b"]],
+      amounts: ["1.2500,2.5000"],
+    });
+    // Positive control: SQL holds two dimensions in each of the 14, the three that throw included.
+    const [raw] = await client`
+      select count(*)::int as columns, count(*) filter (where jsonb_typeof(value -> 0) = 'array')::int as nested
+      from element_probe, jsonb_each(to_jsonb(element_probe) - 'id') where id = 2
+    `;
+    expect(raw).toEqual({ columns: 14, nested: 14 });
   });
 });

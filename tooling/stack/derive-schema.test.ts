@@ -647,9 +647,10 @@ describe("the array note", () => {
     const withArray =
       renderDerived([ledger], catalog, { fileFor: probeFile }).get("probe.ts") ?? "";
     expect(withArray.split("\n").slice(3, 3 + ARRAY_NOTE.length)).toEqual(ARRAY_NOTE);
-    // What a NULL element arrives as, by what its element is read as (round-trip.test.ts pins each).
+    // What a NULL element and a nested array arrive as, by element type and on the read path they
+    // were measured on (round-trip.test.ts pins each, for the 14 element types an array derives with).
     expect(ARRAY_NOTE.join(" ").replaceAll(" // ", " ")).toContain(
-      'a NULL element, which arrives as the string "NULL" among strings, as NaN among numbers and as false among booleans',
+      'Read by a core select, a NULL element arrives as the string "NULL" among strings, as NaN among numbers and as false among booleans; a nested array arrives nested, except that the read of a nested `date[]`, `timestamp[]` or `timestamptz[]` throws and a nested `numeric[]` comes back with each inner array as one comma-joined string (round-trip.test.ts).',
     );
     const without =
       renderDerived(
