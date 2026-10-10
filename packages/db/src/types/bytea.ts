@@ -13,8 +13,12 @@
 import { customType } from "drizzle-orm/pg-core";
 
 // What Postgres prints for a bytea under `bytea_output = hex`, its default: `\x`, then two lower-case
-// hex digits for each byte.
-const HEX_TEXT = /^\\x((?:[0-9a-f]{2})*)$/;
+// hex digits for each byte. The digits are matched as one run and their number checked beside it,
+// never as a repeated pair: bun 1.4.2's regex engine stops matching `(?:[0-9a-f]{2})*` at 1,671,167
+// pairs, so a bytea of that size was refused as not hex text (measured; round-trip.test.ts holds
+// 2,000,000 bytes).
+const HEX_TEXT = /^\\x[0-9a-f]*$/;
+const isHexText = (value: string) => value.length % 2 === 0 && HEX_TEXT.test(value);
 
 export class ByteaError extends TypeError {
   override name = "ByteaError";
@@ -23,15 +27,14 @@ export class ByteaError extends TypeError {
 /** A bytea as the driver returns it → its bytes: a Buffer from a core select, hex text from a nested read. */
 export function byteaFromDriver(value: unknown): Uint8Array {
   if (value instanceof Uint8Array) return new Uint8Array(value);
-  const hex = typeof value === "string" ? HEX_TEXT.exec(value)?.[1] : undefined;
-  if (hex === undefined) {
-    const arrived =
-      typeof value === "string"
-        ? `a string of ${value.length} characters`
-        : `a value of type ${typeof value}`;
-    throw new ByteaError(`bytea: ${arrived} is neither bytes nor Postgres's hex text (\\x…)`);
+  if (typeof value === "string" && isHexText(value)) {
+    return new Uint8Array(Buffer.from(value.slice(2), "hex"));
   }
-  return new Uint8Array(Buffer.from(hex, "hex"));
+  const arrived =
+    typeof value === "string"
+      ? `a string of ${value.length} characters`
+      : `a value of type ${typeof value}`;
+  throw new ByteaError(`bytea: ${arrived} is neither bytes nor Postgres's hex text (\\x…)`);
 }
 
 export const bytea = customType<{ data: Uint8Array; driverData: Uint8Array }>({

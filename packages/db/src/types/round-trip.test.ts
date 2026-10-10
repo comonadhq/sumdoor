@@ -413,6 +413,31 @@ describe("bytea() through a relational nested read (Drizzle RQB v1, bytea.ts)", 
     expect([...byteaFromDriver("\\x00017f80ff")]).toEqual(BYTES);
     expect([...byteaFromDriver("\\x")]).toEqual([]);
   });
+
+  test("hex text of 2,000,000 bytes is decoded whole, by the function and through a nested read", async () => {
+    // Matched as a repeated pair, `(?:[0-9a-f]{2})*`, valid hex text stopped matching at 1,671,167
+    // bytes on bun 1.4.2 and was refused as "neither bytes nor Postgres's hex text".
+    const SIZE = 2_000_000;
+    const decoded = byteaFromDriver(`\\x${"ab".repeat(SIZE)}`);
+    expect([decoded.length, decoded.every((byte) => byte === 0xab)]).toEqual([SIZE, true]);
+    // An odd number of digits is still refused, at that size too.
+    const odd = refusalOf(() => byteaFromDriver(`\\x${"ab".repeat(SIZE)}a`));
+    expect(odd).toBeInstanceOf(ByteaError);
+    await client`insert into blob_parent values (2)`;
+    await client`insert into blob_child values (20, 2, decode(repeat('ab', ${SIZE}), 'hex'))`;
+    try {
+      const [parent] = await rdb.query.blobParent.findMany({
+        where: (row, { eq: equals }) => equals(row.id, 2),
+        with: { children: true },
+      });
+      const blob = parent?.children[0]?.blob;
+      expect([blob?.length, blob?.every((byte) => byte === 0xab)]).toEqual([SIZE, true]);
+    } finally {
+      // The test above reads every child row: leave the table as that test's rows.
+      await client`delete from blob_child where id = 20`;
+      await client`delete from blob_parent where id = 2`;
+    }
+  });
 });
 
 // What Postgres holds for an array column and what then arrives (B02's session log, S3 → S4): `text[]`
