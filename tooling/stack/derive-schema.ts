@@ -336,16 +336,18 @@ export function derivedBuilder(
       refused: `${at} is ${column.sqlType}, but a *_minor column is money and money is <name>_minor bigint (ADR 0003 D1)`,
     };
   }
-  if (column.sqlType === "bigint") {
-    return { builder: column.name.endsWith("_minor") ? "minorUnits" : "safeInteger" };
-  }
-  const nech = NECH_TYPE_FOR_SQL.get(column.sqlType);
-  if (nech) return { builder: nech };
+  // Ahead of the Nech types: a tuple registered on a bigint, numeric(20,10), jsonb or bytea column is
+  // refused like one on any other type that is not text.
   if (vocabularyFor(at) && !TEXT_TYPE.test(column.sqlType)) {
     return {
       refused: `${at} is ${column.sqlType}, but vocabularies.ts types it with text values`,
     };
   }
+  if (column.sqlType === "bigint") {
+    return { builder: column.name.endsWith("_minor") ? "minorUnits" : "safeInteger" };
+  }
+  const nech = NECH_TYPE_FOR_SQL.get(column.sqlType);
+  if (nech) return { builder: nech };
   if (builderCall(column.sqlType, column.name) === null) {
     return {
       refused: `${at} is ${column.sqlType}, which tooling/stack/derive-schema.ts has no builder for`,

@@ -374,12 +374,30 @@ describe("vocabulary typing", () => {
   });
 
   test("a registered column that is not text is refused: a tuple of text values cannot type it", () => {
-    for (const sqlType of ["integer", "uuid", "integer[]", "char(3)", "char(3)[]"]) {
+    // Every type the derivation has a builder for that is not text, the four the Nech types take
+    // among them (bigint, numeric(20, 10), jsonb, bytea), then arrays and a two-dimensional text array.
+    const TEXT = ["text", "varchar(12)", "text[]", "varchar(8)[]"];
+    const others = [
+      ...TYPES.map(([sqlType]) => sqlType).filter((sqlType) => !TEXT.includes(sqlType)),
+      ...["integer[]", "char(3)[]", "bigint[]", "jsonb[]", "text[][]"],
+    ];
+    expect(others).toEqual(expect.arrayContaining(["bigint", "numeric(20, 10)", "jsonb", "bytea"]));
+    for (const sqlType of others) {
+      const refused = `public.spaces.plan is ${sqlType}, but vocabularies.ts types it with text values`;
+      expect(derivedBuilder("public.spaces", column("plan", sqlType))).toEqual({ refused });
+      // …and by the render, so `schema:derive` writes no file for it.
+      const spaces = { ...ledger, exportName: "spaces", name: "spaces" };
+      expect(() =>
+        renderDerived([{ ...spaces, columns: [column("plan", sqlType)] }], new Map(), {
+          fileFor: probeFile,
+        }),
+      ).toThrow(new DeriveError([refused]));
+    }
+    for (const sqlType of TEXT) {
       expect(derivedBuilder("public.spaces", column("plan", sqlType))).toEqual({
-        refused: `public.spaces.plan is ${sqlType}, but vocabularies.ts types it with text values`,
+        builder: sqlType,
       });
     }
-    expect(derivedBuilder("public.spaces", column("plan", "text"))).toEqual({ builder: "text" });
     // The same type on a column no tuple is registered for derives as itself.
     expect(derivedBuilder("public.spaces", column("rank", "integer"))).toEqual({
       builder: "integer",
