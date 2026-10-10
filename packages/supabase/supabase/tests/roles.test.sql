@@ -1,7 +1,7 @@
 -- Context: Access · Platform · Block: B02/S1 · Band: 00–09
 -- Roles, schema and function privileges and default privileges (ADR 0009 D3–D4; DS-69…DS-73). Probe
 -- tables and sequences with FORCE RLS and a row show what each role really reaches; four planted
--- grants prove the private-plane check goes red.
+-- grants prove the private-plane check goes red, and a planted ADMIN-only membership the entry check.
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = extensions, public;
@@ -47,7 +47,7 @@ create temp table nech_api_own on commit drop as
 -- by PUBLIC; nech_api needs only USAGE on extensions, for this transaction only.
 grant usage on schema extensions to nech_api;
 
-select plan(51);
+select plan(52);
 
 -- Roles and their attributes.
 select has_role('nech_api');
@@ -76,11 +76,21 @@ select is_empty(
      where member in ('nech_service'::regrole, 'nech_jobs'::regrole) $$,
   'nech_service and nech_jobs are members of no role'
 );
+-- Every way into the three roles: each membership in one of them, whatever its options, except the
+-- owner's creation grant (postgres, ADMIN only). ADMIN alone counts, because on PostgreSQL 16+ its
+-- holder can grant itself SET; and SET on nech_api counts, because it carries on into nech_service.
+create function pg_temp.role_entries() returns setof text language sql as $$
+  select m.member::regrole || ' in ' || m.roleid::regrole
+  from pg_auth_members m join pg_roles r on r.oid = m.member
+  where m.roleid in ('nech_api'::regrole, 'nech_service'::regrole, 'nech_jobs'::regrole)
+    and not r.rolsuper
+    and not (m.member = 'postgres'::regrole and m.admin_option and not m.set_option and not m.inherit_option)
+  order by 1
+$$;
 select results_eq(
-  $$ select m.member::regrole::text from pg_auth_members m join pg_roles r on r.oid = m.member
-     where m.roleid = 'nech_service'::regrole and (m.set_option or m.inherit_option) and not r.rolsuper $$,
-  $$ values ('nech_api'::text) $$,
-  'only nech_api may enter nech_service'
+  'select * from pg_temp.role_entries()',
+  $$ values ('nech_api in nech_service'::text) $$,
+  'only nech_api may enter nech_service, and no role may enter nech_api or nech_jobs'
 );
 select ok(
   (select not (rolsuper or rolcreaterole or rolcreatedb or rolreplication) from pg_roles where rolname = 'nech_api'),
@@ -229,6 +239,15 @@ select isnt_empty('select * from pg_temp.private_grant_leaks()', 'planted: a gra
 revoke select on private.roles_probe from public;
 grant usage on sequence private.roles_probe_seq to nech_jobs;
 select isnt_empty('select * from pg_temp.private_grant_leaks()', 'planted: a sequence USAGE grant to nech_jobs is caught');
+
+-- Planted control: a membership holding ADMIN alone, which could grant itself SET, shows in the entry
+-- check.
+create role roles_probe_admin nologin;
+grant nech_service to roles_probe_admin with admin option, set false, inherit false;
+select isnt_empty(
+  $$ select entry from pg_temp.role_entries() as e (entry) where entry = 'roles_probe_admin in nech_service' $$,
+  'planted: an ADMIN-only membership in nech_service is caught'
+);
 
 select * from finish();
 rollback;
