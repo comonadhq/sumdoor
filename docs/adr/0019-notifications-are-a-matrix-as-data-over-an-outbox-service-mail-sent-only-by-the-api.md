@@ -4,7 +4,6 @@
 - **Date:** 2026-10-08
 - **Deciders:** Alex (owner; decided by delegation 2026-10-08)
 - **Implements:** D76 (DZ-76; G4, #155); the notice rows DZ-79 (billing, class `legal`), DZ-81 (privacy, class `security`) and DZ-82 (Test end) require
-- **Amended:** 2026-10-09 by DS-72 (session B02/S1; for the board to ratify as a DZ row) — `private.user_email(space_id)` is executable by `nech_service` only, in place of `nech_api` (§D6)
 - **Builds on:** 0005 (D2, D4, D6, D7), 0006 (D3, D4, D5), 0009, 0012
 - **Context:** Notifications & Audit (owner) · Insights · Connections
 
@@ -88,7 +87,9 @@ Implements D76, ADR 0005 D4. Notifications' consumer writes the notify-band Acti
 
 ### D6 — Only the Fly API sends, under one key per delivery
 
-Implements D76, ADR 0005 D6–D7. Resend `Idempotency-Key` = the leader delivery id. The render is a pure function of the delivery row (its `detail` snapshot, with `first_attempt_at` as the reference time); the leader moves to `sending` at the first attempt, which freezes the group's membership. A 409 `invalid_idempotent_request` sets `failed` with reason `idempotency_conflict` and is never re-sent under a new key; a 409 for a concurrent request retries. No attempt is made 23 h or more after `first_attempt_at` (→ `failed`, reason `stale`). `stillRelevant` runs before each send (→ `skipped`, reason `resolved`). The recipient address is read at send time through `private.user_email(space_id)` (EXECUTE for `nech_service` only) and never stored. Transport: Resend in hosted environments; SMTP to Mailpit when `RESEND_API_KEY` is unset. `mail.nech.ai` sends from `eu-west-1` with open and click tracking off; every email has a plain-text part.
+Implements D76, ADR 0005 D6–D7. Resend `Idempotency-Key` = the leader delivery id. The render is a pure function of the delivery row (its `detail` snapshot, with `first_attempt_at` as the reference time); the leader moves to `sending` at the first attempt, which freezes the group's membership. A 409 `invalid_idempotent_request` sets `failed` with reason `idempotency_conflict` and is never re-sent under a new key; a 409 for a concurrent request retries. No attempt is made 23 h or more after `first_attempt_at` (→ `failed`, reason `stale`). `stillRelevant` runs before each send (→ `skipped`, reason `resolved`). The recipient address is read at send time through `private.user_email(space_id)` (EXECUTE for `nech_api` only) and never stored. Transport: Resend in hosted environments; SMTP to Mailpit when `RESEND_API_KEY` is unset. `mail.nech.ai` sends from `eu-west-1` with open and click tracking off; every email has a plain-text part.
+
+> **Amended 2026-10-09 by B02/S1 — who executes `private.user_email(space_id)` (DS-72).** Replaced: “(EXECUTE for `nech_api` only)”. A reader who trusted it would grant EXECUTE to `nech_api`, which since B02/S1 holds no privilege in its own name and acts only after `SET LOCAL ROLE` (ADR 0009 §D4 as amended by B02/S1, DS-72); `notifications.send` runs on `internalProcedure` as `nech_service`, so the function is executable by `nech_service` only. Source: PR #239; DS-72 awaits the board’s DZ row.
 
 ### D7 — Content carries nothing a lock screen should not show
 
