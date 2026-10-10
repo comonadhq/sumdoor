@@ -337,7 +337,7 @@ export function derivedBuilder(
     };
   }
   // Ahead of the Nech types: a tuple registered on a bigint, numeric(20,10), jsonb or bytea column is
-  // refused like one on any other type that is not text.
+  // refused like one on any other type TEXT_TYPE does not match.
   if (vocabularyFor(at) && !TEXT_TYPE.test(column.sqlType)) {
     return {
       refused: `${at} is ${column.sqlType}, but vocabularies.ts types it with text values`,
@@ -813,7 +813,8 @@ export function dbUrlArgument(args: readonly string[], command: string): string 
  * What an error says, for the line a command prints when it fails. A host name with more than one
  * address, each refusing the connection (`localhost`: ::1 and 127.0.0.1), is rejected with an
  * AggregateError whose own message is empty (measured on postgres 3.4.9 under bun 1.4.2): its causes
- * are then the message. An error with no message and no cause is named by its class and code.
+ * are then the message. An error with no message and no cause is named by its class, and by its code
+ * when it has one; a thrown value that is not an Error is printed as a string.
  */
 export function errorText(e: unknown): string {
   if (!(e instanceof Error)) return String(e);

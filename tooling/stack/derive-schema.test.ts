@@ -127,7 +127,7 @@ describe("--db-url, the one argument schema:derive and schema:drift take", () =>
     }
   });
 
-  test("a failure is printed as the error's message, its causes when it has none, or its class and code", () => {
+  test("a failure is printed as the error's message, as its causes when it has none, else as its class", () => {
     expect(errorText(new Error("boom"))).toBe("boom");
     const refused = (address: string) =>
       Object.assign(new Error(`connect ECONNREFUSED ${address}`), { code: "ECONNREFUSED" });
@@ -470,11 +470,13 @@ describe("defaults, identity, generated columns and keys, from the catalog", () 
     ]);
   });
 
-  test("a default, generated or identity call is rendered only on a builder that has it: every type imports with each", async () => {
+  test("a default, generated or identity call is rendered only on a builder that has it", async () => {
     // Postgres prints `now()` and `gen_random_uuid()` as the default of a text, char or varchar
     // column too (measured: information_schema.columns.column_default), and drizzle-orm 0.45.3 has
     // `.defaultNow()` on its date and timestamp builders and `.defaultRandom()` on uuid only. A file
-    // that calls either on another builder throws when imported; `rendered` imports each file.
+    // that calls either on another builder throws when imported; `rendered` imports each file. Each
+    // of the two defaults and a generation expression is planted on every type the derivation has a
+    // builder for, whether or not Postgres would admit it there.
     const withFact = (fact: Partial<ColumnCatalog>, only?: readonly string[]) => {
       const columns = TYPES.map(([sqlType], i) => ({ name: `c${i}`, sqlType })).filter(
         (c) => only === undefined || only.includes(c.sqlType),
