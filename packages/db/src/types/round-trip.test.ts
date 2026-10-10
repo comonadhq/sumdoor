@@ -2,7 +2,23 @@
 // postgres.js → a temporary table → back. A value written by SQL past the JS limit must throw on read.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { eq, inArray, relations, sql } from "drizzle-orm";
-import { integer, jsonb, pgTable, text } from "drizzle-orm/pg-core";
+import {
+  boolean,
+  char,
+  date,
+  doublePrecision,
+  inet,
+  integer,
+  jsonb,
+  numeric,
+  pgTable,
+  real,
+  smallint,
+  text,
+  timestamp,
+  uuid,
+  varchar,
+} from "drizzle-orm/pg-core";
 import { drizzle } from "drizzle-orm/postgres-js";
 import type postgres from "postgres";
 import { connect } from "../test/database";
@@ -28,6 +44,26 @@ const arrayProbe = pgTable("array_probe", {
   id: integer("id").primaryKey(),
   scopes: text("scopes").array(),
   capabilities: text("capabilities", { enum: ["governance", "support"] }).array(),
+});
+
+// One array column for each of the 14 element types an array derives with, built as a derived file
+// builds it (tooling/stack/derive-schema.ts `builderCall`; derive-schema.test.ts renders the same 14).
+const elementProbe = pgTable("element_probe", {
+  id: integer("id").primaryKey(),
+  uuids: uuid("uuids").array(),
+  texts: text("texts").array(),
+  flags: boolean("flags").array(),
+  smalls: smallint("smalls").array(),
+  ints: integer("ints").array(),
+  days: date("days").array(),
+  inets: inet("inets").array(),
+  reals: real("reals").array(),
+  doubles: doublePrecision("doubles").array(),
+  stamps: timestamp("stamps", { withTimezone: true, mode: "string" }).array(),
+  plains: timestamp("plains", { mode: "string" }).array(),
+  chars: char("chars", { length: 3 }).array(),
+  names: varchar("names", { length: 12 }).array(),
+  amounts: numeric("amounts", { precision: 12, scale: 4 }).array(),
 });
 
 // A parent and child for Drizzle's relational queries (RQB v1), the child carrying a rate.
@@ -83,6 +119,25 @@ beforeAll(async () => {
   `;
   await client`
     create temp table array_probe (id integer primary key, scopes text[], capabilities text[])
+  `;
+  await client`
+    create temp table element_probe (
+      id integer primary key,
+      uuids uuid[],
+      texts text[],
+      flags boolean[],
+      smalls smallint[],
+      ints integer[],
+      days date[],
+      inets inet[],
+      reals real[],
+      doubles double precision[],
+      stamps timestamptz[],
+      plains timestamp[],
+      chars char(3)[],
+      names varchar(12)[],
+      amounts numeric(12, 4)[]
+    )
   `;
   await client`create temp table rate_parent (id integer primary key)`;
   await client`
@@ -391,5 +446,89 @@ describe("a text[] column through Postgres: what the derived element type does n
     const capabilities: ("governance" | "support")[] | null | undefined = row?.capabilities;
     const arrived: unknown = capabilities;
     expect(arrived).toEqual([["governance", "support"]]);
+  });
+});
+
+// The same two facts for every element type an array derives with. postgres.js hands the text NULL
+// to the element's own parser, so what arrives follows what the element is read as: the string "NULL"
+// where it is read as a string, NaN where it is read as a number, and false in a boolean[] — a valid
+// value of the derived type, which no test for the string would see. The note in a derived file's
+// header says the three; this pins them, on postgres 3.4.9 and drizzle-orm 0.45.3.
+describe("an array column of each element type through Postgres: a NULL element and two dimensions", () => {
+  test('a NULL element arrives as the string "NULL" among strings, as NaN among numbers and as false among booleans', async () => {
+    await client`
+      insert into element_probe values (
+        1,
+        array['00000000-0000-0000-0000-000000000001'::uuid, null],
+        array['x', null],
+        array[true, null],
+        array[2::smallint, null],
+        array[1, null],
+        array['2026-10-10'::date, null],
+        array['10.0.0.1'::inet, null],
+        array[1.5::real, null],
+        array[2.5::double precision, null],
+        array['2026-10-10 00:00:00+00'::timestamptz, null],
+        array['2026-10-10 00:00:00'::timestamp, null],
+        array['GBP'::char(3), null],
+        array['a'::varchar(12), null],
+        array[3.25::numeric(12, 4), null]
+      )
+    `;
+    const [row] = await db.select().from(elementProbe).where(eq(elementProbe.id, 1));
+    // The second element of each column, the one SQL holds as NULL.
+    const second = Object.fromEntries(
+      Object.entries(row ?? {}).map(([key, value]) => [
+        key,
+        Array.isArray(value) ? value[1] : value,
+      ]),
+    );
+    expect(second).toEqual({
+      id: 1,
+      uuids: "NULL",
+      texts: "NULL",
+      flags: false,
+      smalls: Number.NaN,
+      ints: Number.NaN,
+      days: "NULL",
+      inets: "NULL",
+      reals: Number.NaN,
+      doubles: Number.NaN,
+      stamps: "NULL",
+      plains: "NULL",
+      chars: "NULL",
+      names: "NULL",
+      amounts: "NULL",
+    });
+    // Positive control: the first element of each is the value SQL holds, read as its derived type.
+    expect([row?.flags?.[0], row?.ints?.[0], row?.doubles?.[0], row?.amounts?.[0]]).toEqual([
+      true,
+      1,
+      2.5,
+      "3.2500",
+    ]);
+    const [raw] = await client`
+      select count(*)::int as columns, count(*) filter (where value -> 1 = 'null'::jsonb)::int as null_second
+      from element_probe, jsonb_each(to_jsonb(element_probe) - 'id') where id = 1
+    `;
+    expect(raw).toEqual({ columns: 14, null_second: 14 });
+  });
+
+  test("a two-dimensional value arrives nested in an array of numbers and in one of booleans", async () => {
+    await client`
+      insert into element_probe (id, ints, flags) values (2, array[[1, 2], [3, 4]], array[[true, false]])
+    `;
+    const [row] = await db.select().from(elementProbe).where(eq(elementProbe.id, 2));
+    // Typed as the derived columns are, and read as what arrived.
+    const ints: number[] | null | undefined = row?.ints;
+    const flags: boolean[] | null | undefined = row?.flags;
+    const arrived: unknown = [ints, flags];
+    expect(arrived).toEqual([
+      [
+        [1, 2],
+        [3, 4],
+      ],
+      [[true, false]],
+    ]);
   });
 });

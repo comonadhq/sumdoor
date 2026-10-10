@@ -2,8 +2,9 @@
 // the SQL and re-derive (ADR 0003 D5); `bun run schema:drift` fails while the two disagree. Types and
 // queries only: policies, constraints, indexes and foreign keys live in SQL.
 // Arrays: the element types below are not all SQL admits. `<type>[]` fixes neither dimensions nor
-// NOT NULL elements, so a row can hold a nested array, which arrives nested, or a NULL element, which
-// arrives as the string "NULL", wherever no CHECK in the source refuses it (round-trip.test.ts).
+// NOT NULL elements, so wherever no CHECK in the source refuses it a row can hold a nested array,
+// which arrives nested, or a NULL element, which arrives as the string "NULL" among strings, as NaN
+// among numbers and as false among booleans (round-trip.test.ts).
 // Source: packages/supabase/supabase/schemas/06_private_platform.sql
 // Source: packages/supabase/supabase/schemas/07_private_credentials.sql
 

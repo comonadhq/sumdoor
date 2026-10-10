@@ -646,8 +646,11 @@ describe("the array note", () => {
   test("a file with an array column says what its element type does not promise; one without does not", () => {
     const withArray =
       renderDerived([ledger], catalog, { fileFor: probeFile }).get("probe.ts") ?? "";
-    expect(withArray.split("\n").slice(3, 6)).toEqual(ARRAY_NOTE);
-    expect(ARRAY_NOTE.join(" ")).toContain('arrives as the string "NULL"');
+    expect(withArray.split("\n").slice(3, 3 + ARRAY_NOTE.length)).toEqual(ARRAY_NOTE);
+    // What a NULL element arrives as, by what its element is read as (round-trip.test.ts pins each).
+    expect(ARRAY_NOTE.join(" ").replaceAll(" // ", " ")).toContain(
+      'a NULL element, which arrives as the string "NULL" among strings, as NaN among numbers and as false among booleans',
+    );
     const without =
       renderDerived(
         [{ ...ledger, columns: ledger.columns.filter((c) => !c.sqlType.endsWith("[]")) }],
@@ -656,6 +659,7 @@ describe("the array note", () => {
       ).get("probe.ts") ?? "";
     expect(without).not.toContain("Arrays:");
     expect(without.split("\n")[3]).toBe("// Source: a test model");
+    expect(withArray.split("\n")[3 + ARRAY_NOTE.length]).toBe("// Source: a test model");
   });
 
   test("the committed files with an array column carry it", () => {

@@ -43,8 +43,11 @@
 // (measured on drizzle-orm 0.45.3). A file that holds an array column says in its header what
 // that type does not promise: `<type>[]` fixes neither dimensions nor NOT NULL elements, so wherever
 // no CHECK refuses it a row can hold a nested array, which arrives nested, or a NULL element, which
-// arrives as the string "NULL" (packages/db's round-trip.test.ts pins both; measured on postgres
-// 3.4.9, whose array parser has no case for an unquoted NULL). One file per declarative SQL file
+// reaches the element's parser as the text NULL: it arrives as the string "NULL" where the element
+// is read as a string, as NaN where it is read as a number and as false in a `boolean[]`
+// (packages/db's round-trip.test.ts pins each, for every element type an array derives with;
+// measured on postgres 3.4.9, whose array parser has no case for an unquoted NULL, with drizzle-orm
+// 0.45.3). One file per declarative SQL file
 // (`02_currencies.sql` → currencies.ts); every `private` table goes to private.ts. Output is
 // formatted by the repo's Biome. A stack whose applied migrations differ from migrations/ — a
 // version, a file name or a statement — is refused before the pull, so a stale stack never writes
@@ -602,8 +605,9 @@ function renderTable(t: TableModel, catalog: Map<string, ColumnCatalog>, problem
 /** What a derived file says of its array columns: the element type is not all that SQL admits. */
 export const ARRAY_NOTE = [
   "// Arrays: the element types below are not all SQL admits. `<type>[]` fixes neither dimensions nor",
-  "// NOT NULL elements, so a row can hold a nested array, which arrives nested, or a NULL element, which",
-  '// arrives as the string "NULL", wherever no CHECK in the source refuses it (round-trip.test.ts).',
+  "// NOT NULL elements, so wherever no CHECK in the source refuses it a row can hold a nested array,",
+  '// which arrives nested, or a NULL element, which arrives as the string "NULL" among strings, as NaN',
+  "// among numbers and as false among booleans (round-trip.test.ts).",
 ];
 
 const HEADER = (sources: string[], arrays: boolean) =>
