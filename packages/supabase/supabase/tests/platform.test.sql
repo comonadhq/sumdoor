@@ -12,7 +12,7 @@ grant usage on schema extensions to nech_api;
 -- The owner may administer the runtime roles but not act as them (PostgreSQL 16+; AGENTS.md §9).
 grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
 
-select plan(96);
+select plan(99);
 
 -- Admin A (governance), admin B (support only, granted below), a plain User C, and D, whose
 -- deletion shows platform_settings.updated_by going null.
@@ -262,6 +262,29 @@ select throws_ok(
 );
 reset role;
 select set_config('request.jwt.claims', '', true);
+-- With neither app.audit_actor_id nor a JWT subject, a write is the owner's bootstrap alone (the
+-- first insert of this section). A service transaction that names no acting User is refused: it can
+-- neither mint a Platform Admin nor widen one (DS-110).
+set local role nech_service;
+select throws_ok(
+  $$ insert into private.platform_admin (user_id, capabilities)
+     values ('33333333-3333-4333-8333-333333333333', array['governance']) $$,
+  '42501', 'private.platform_admin: a write that names no acting User is refused outside the owner''s bootstrap',
+  'nech_service with no acting User cannot mint a Platform Admin'
+);
+select throws_ok(
+  $$ update private.platform_admin set capabilities = array['governance', 'support']
+     where user_id = '22222222-2222-4222-8222-222222222222' $$,
+  '42501', 'private.platform_admin: a write that names no acting User is refused outside the owner''s bootstrap',
+  'nech_service with no acting User cannot widen a Platform Admin'
+);
+reset role;
+select results_eq(
+  $$ select user_id, capabilities from private.platform_admin order by user_id $$,
+  $$ values ('11111111-1111-4111-8111-111111111111'::uuid, array['governance']),
+            ('22222222-2222-4222-8222-222222222222'::uuid, array['support']) $$,
+  'read-back: the two refused service writes changed nothing'
+);
 
 -- ── platform_audit: the single writer ─────────────────────────────────────────────────────────────
 set local role nech_service;

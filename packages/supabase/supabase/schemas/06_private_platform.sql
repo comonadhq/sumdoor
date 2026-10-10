@@ -33,7 +33,7 @@ comment on column private.platform_admin.capabilities is
 comment on column private.platform_admin.granted_at is
   'when the capabilities were last granted; stamped by private.guard_platform_admin() when a Platform Admin grants them';
 comment on column private.platform_admin.granted_by is
-  'the Platform Admin who granted the row, stamped from the acting admin and never the row''s own User; null for the first Platform Admin, written by seed locally and by tooling/auth/mint-user.ts on hosted; no foreign key, so it outlives the granter';
+  'the Platform Admin who granted the row, stamped from the acting admin and never the row''s own User; null for the first Platform Admin, which the table owner''s bootstrap writes (seed locally, tooling/auth/mint-user.ts on hosted, B04); no foreign key, so it outlives the granter';
 
 alter table private.platform_admin enable row level security;
 alter table private.platform_admin force row level security;
@@ -49,11 +49,15 @@ grant select, insert, update, delete on table private.platform_admin to nech_ser
 -- Never self-granted. When the transaction names an acting User — `app.audit_actor_id`, which
 -- superAdminProcedure sets, or else the JWT subject — that User must already hold governance and may
 -- not write their own row, and the guard stamps the grant with them. A write that names no acting
--- User passes as written, `granted_by` null or a check-guarded other User: that is how the owner-run
--- bootstrap writes the first Platform Admin (seed locally; B04/S2b names the hosted path of
--- tooling/auth/mint-user.ts). The guard cannot tell that bootstrap from a nech_service transaction
--- that sets neither, so a service rung writes this table only through superAdminProcedure, which
--- always names its actor (B05).
+-- User is the bootstrap of the first Platform Admin and passes as written, `granted_by` null or a
+-- check-guarded other User, only when the session's role is the table's owner or a member of it,
+-- as a superuser is (seed locally; tooling/auth/mint-user.ts on an owner connection on hosted,
+-- B04/S2b). nech_service, the only runtime role that holds INSERT or UPDATE here, is neither, so a
+-- service transaction that sets neither `app.audit_actor_id` nor a JWT subject is refused: it cannot
+-- mint or widen a Platform Admin (DS-110).
+-- The function is SECURITY DEFINER, so `current_user` is its owner whoever writes; the caller is the
+-- role the session took with SET [LOCAL] ROLE, which the `role` setting keeps inside the function,
+-- or `session_user` when that setting is `none`.
 -- SECURITY DEFINER because nech_service has no USAGE on schema auth; EXECUTE is granted to no runtime
 -- role, because a trigger fires without it.
 create function private.guard_platform_admin()
@@ -64,8 +68,15 @@ set search_path = ''
 as $$
 declare
   actor uuid := coalesce(nullif(current_setting('app.audit_actor_id', true), '')::uuid, (select auth.uid()));
+  caller name := coalesce(nullif(current_setting('role', true), 'none'), session_user);
 begin
   if actor is null then
+    if not pg_catalog.pg_has_role(
+      caller, (select c.relowner from pg_catalog.pg_class c where c.oid = tg_relid), 'MEMBER'
+    ) then
+      raise exception 'private.platform_admin: a write that names no acting User is refused outside the owner''s bootstrap'
+        using errcode = '42501';
+    end if;
     return new;
   end if;
   if actor = new.user_id then
@@ -86,7 +97,7 @@ end;
 $$;
 
 comment on function private.guard_platform_admin() is
-  'BEFORE INSERT OR UPDATE on private.platform_admin: refuses a self-grant and a grant by anyone but a governance Platform Admin, and stamps granted_by and granted_at with the acting admin (ADR 0009 D6).';
+  'BEFORE INSERT OR UPDATE on private.platform_admin: when the transaction names an acting User, refuses a self-grant and a grant by anyone but a governance Platform Admin, and stamps granted_by and granted_at with the acting admin; a write that names no acting User passes as written only when the session''s role is the table''s owner or a member of it, the bootstrap of the first Platform Admin, and is refused for nech_service (ADR 0009 D6; DS-110).';
 
 revoke all on function private.guard_platform_admin() from public;
 
