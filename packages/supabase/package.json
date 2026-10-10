@@ -8,7 +8,7 @@
     "db:stop": "supabase stop",
     "db:reset": "supabase db reset",
     "db:seed": "supabase db query --local -f supabase/seed.sql",
-    "db:types": "supabase gen types typescript --local --schema public > src/types/db.generated.ts",
+    "db:types": "mkdir -p src/types && supabase gen types typescript --local --schema public > src/types/db.generated.ts",
     "db:test": "supabase test db"
   }
 }
