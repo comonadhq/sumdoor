@@ -35,8 +35,11 @@
 -- REFERENCES among them, granted by supabase_storage_admin, the tables' owner, so a revoke by
 -- postgres changes nothing. TRUNCATE ignores RLS, so the objects_no_truncate trigger below refuses
 -- it on storage.objects whichever role runs it (storage.test.sql: anon, authenticated, service_role
--- and postgres); a TRUNCATE of storage.buckets is already refused by the foreign keys onto it and,
--- with CASCADE, by the missing privilege on storage.s3_multipart_uploads.
+-- and postgres). A TRUNCATE of storage.buckets is refused for each of those four by the foreign
+-- keys onto it (0A000). With CASCADE, anon and authenticated are refused by the missing privilege
+-- on storage.s3_multipart_uploads; service_role and postgres hold TRUNCATE on every table that
+-- cascade reaches, and theirs is refused only because it reaches storage.objects, where the same
+-- trigger fires (each measured on the local stack).
 
 -- A plain insert, with no `on conflict`: a bucket of one of these ids that is there before this
 -- migration fails it with 23505, naming the row, where `do nothing` kept whatever that row held and
