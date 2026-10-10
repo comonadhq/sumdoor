@@ -74,4 +74,13 @@ describe("the database-backed tests under `bun run test`", () => {
       expect([name, resolvedTestTask(name).cache]).toEqual([name, false]);
     }
   });
+
+  test("@nech/db's tests are given DATABASE_URL, which turbo's strict mode otherwise withholds", () => {
+    // packages/db/src/test/database.ts reads DATABASE_URL and falls back to the default stack. In
+    // strict mode turbo passes a task only the variables its configuration names, so without this
+    // the tests of a shell that names another database ran, green, against the default stack.
+    const task = resolvedTestTask("@nech/db");
+    expect(task.envMode).toBe("strict");
+    expect(task.passThroughEnv).toEqual(["DATABASE_URL"]);
+  });
 });

@@ -1,6 +1,8 @@
-// The database the packages/db tests run against: DATABASE_URL when set (a lane's .env), else the
-// default stack's API login (docs/DEPLOYMENT.md §5.5). The tests create only temporary tables and
-// read the catalog, so `nech_api`, which holds no table privilege, is enough.
+// The database the packages/db tests run against: DATABASE_URL when the environment sets it, else
+// the default stack's API login (docs/DEPLOYMENT.md §5.5). Under `bun run test` the variable reaches
+// these tests because packages/db/turbo.json passes it through: turbo's strict mode withholds every
+// variable a task does not name (tooling/toolchain.test.ts holds it). The tests create only
+// temporary tables and read the catalog, so `nech_api`, which holds no table privilege, is enough.
 import postgres from "postgres";
 
 export const DATABASE_URL =
