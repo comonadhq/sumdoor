@@ -85,6 +85,7 @@ import {
   DeriveError,
   dbUrlArgument,
   derivedBuilder,
+  errorText,
   type FileFor,
   fileForDeclared,
   type ImportPaths,
@@ -475,12 +476,16 @@ type Outcome = { label: string; unit: string; result: PromiseSettledResult<strin
 
 function report({ label, unit, result }: Outcome): boolean {
   if (result.status === "rejected") {
-    const error = result.reason as { message?: unknown; code?: unknown };
-    const hint =
-      error?.code === "ECONNREFUSED"
-        ? "\nThe stack is not running: cd packages/supabase && supabase start"
-        : "";
-    const reason = `${typeof error?.message === "string" ? error.message : String(error)}${hint}`;
+    const error: unknown = result.reason;
+    const refused =
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      error.code === "ECONNREFUSED";
+    const hint = refused
+      ? "\nThe stack is not running: cd packages/supabase && supabase start"
+      : "";
+    const reason = `${errorText(error)}${hint}`;
     console.log(`schema:drift ${label}: could not run\n${reason.replace(/^/gm, "    ")}`);
     return false;
   }
@@ -494,7 +499,7 @@ if (import.meta.main) {
   try {
     url = dbUrlArgument(process.argv.slice(2), "schema:drift") ?? localDbUrl();
   } catch (e) {
-    console.error(e instanceof Error ? e.message : String(e));
+    console.error(errorText(e));
     process.exit(1);
   }
   const [declarative, pull] = await Promise.allSettled([declarativeCheck(), pullCheck({ url })]);

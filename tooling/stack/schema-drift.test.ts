@@ -1717,17 +1717,20 @@ describe("bun run schema:drift: what it prints and how it exits", () => {
   test(
     "the stack is down: check 2 could not run and says how to start it, check 1 still reports, exit 1",
     () => {
-      const { exit, out } = run(withCli(NO_CHANGE), ["--db-url", NOWHERE]);
-      expect(out).toStartWith("schema:drift 1/2 schemas/ vs replayed migrations: 0 statements\n");
-      expect(out).toContain(
-        "schema:drift 2/2 drizzle-kit pull vs packages/db/src/schema: could not run\n",
-      );
-      expect(out).toContain("ECONNREFUSED");
-      expect(out).toEndWith(
-        "    The stack is not running: cd packages/supabase && supabase start\n",
-      );
-      expect(out).not.toContain("0 differences");
-      expect(exit).toBe(1);
+      // By address and by name: where `localhost` has two addresses the driver rejects with an error
+      // whose own message is empty, and the reason printed is its causes (`errorText`).
+      for (const nowhere of [NOWHERE, NOWHERE.replace("127.0.0.1", "localhost")]) {
+        const { exit, out } = run(withCli(NO_CHANGE), ["--db-url", nowhere]);
+        expect(out).toStartWith("schema:drift 1/2 schemas/ vs replayed migrations: 0 statements\n");
+        expect(out).toContain(
+          "schema:drift 2/2 drizzle-kit pull vs packages/db/src/schema: could not run\n    connect ECONNREFUSED ",
+        );
+        expect(out).toEndWith(
+          "    The stack is not running: cd packages/supabase && supabase start\n",
+        );
+        expect(out).not.toContain("0 differences");
+        expect(exit).toBe(1);
+      }
     },
     SLOW,
   );

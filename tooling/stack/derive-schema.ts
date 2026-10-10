@@ -809,6 +809,19 @@ export function dbUrlArgument(args: readonly string[], command: string): string 
   return url;
 }
 
+/**
+ * What an error says, for the line a command prints when it fails. A host name with more than one
+ * address, each refusing the connection (`localhost`: ::1 and 127.0.0.1), is rejected with an
+ * AggregateError whose own message is empty (measured on postgres 3.4.9 under bun 1.4.2): its causes
+ * are then the message. An error with no message and no cause is named by its class and code.
+ */
+export function errorText(e: unknown): string {
+  if (!(e instanceof Error)) return String(e);
+  if (e.message !== "") return e.message;
+  if (e instanceof AggregateError && e.errors.length > 0) return e.errors.map(errorText).join("; ");
+  return "code" in e && typeof e.code === "string" ? `${e.name} ${e.code}` : e.name;
+}
+
 if (import.meta.main) {
   try {
     const url = dbUrlArgument(process.argv.slice(2), "schema:derive") ?? localDbUrl();
@@ -817,7 +830,7 @@ if (import.meta.main) {
     for (const f of files.keys())
       console.log(`schema:derive: ${relative(REPO_ROOT, join(SCHEMA_DIR, f))}`);
   } catch (e) {
-    console.error(e instanceof Error ? e.message : String(e));
+    console.error(errorText(e));
     process.exit(1);
   }
 }

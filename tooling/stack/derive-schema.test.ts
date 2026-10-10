@@ -20,6 +20,7 @@ import {
   declaredTables,
   derivedBuilder,
   drizzlePull,
+  errorText,
   fileForDeclared,
   importTables,
   localDbUrl,
@@ -115,12 +116,32 @@ describe("--db-url, the one argument schema:derive and schema:drift take", () =>
   });
 
   test("schema:derive reads the database either spelling names, and writes nothing when it cannot", () => {
-    for (const args of [["--db-url", NOWHERE], [`--db-url=${NOWHERE}`]]) {
+    // The third names the host: where `localhost` has two addresses the driver rejects with an error
+    // whose own message is empty, for which the command printed a blank line (`errorText`).
+    const byName = NOWHERE.replace("127.0.0.1", "localhost");
+    for (const args of [["--db-url", NOWHERE], [`--db-url=${NOWHERE}`], ["--db-url", byName]]) {
       const { exit, out, err } = derive(args);
-      expect(err).toContain("ECONNREFUSED");
+      expect(err).toStartWith("connect ECONNREFUSED ");
       expect(out).toBe("");
       expect(exit).toBe(1);
     }
+  });
+
+  test("a failure is printed as the error's message, its causes when it has none, or its class and code", () => {
+    expect(errorText(new Error("boom"))).toBe("boom");
+    const refused = (address: string) =>
+      Object.assign(new Error(`connect ECONNREFUSED ${address}`), { code: "ECONNREFUSED" });
+    // What postgres.js rejects with when a host name has two addresses and neither listens.
+    const both = Object.assign(new AggregateError([refused("::1:1"), refused("127.0.0.1:1")], ""), {
+      code: "ECONNREFUSED",
+    });
+    expect(both.message).toBe("");
+    expect(errorText(both)).toBe("connect ECONNREFUSED ::1:1; connect ECONNREFUSED 127.0.0.1:1");
+    expect(errorText(new AggregateError([refused("::1:1")], "all failed"))).toBe("all failed");
+    expect(errorText(Object.assign(new Error(""), { code: "ETIMEDOUT" }))).toBe("Error ETIMEDOUT");
+    expect(errorText(new AggregateError([], ""))).toBe("AggregateError");
+    expect(errorText(new TypeError(""))).toBe("TypeError");
+    expect(errorText("thrown as a string")).toBe("thrown as a string");
   });
 
   test("schema:derive refuses an argument it does not know before it reads or writes anything", () => {
