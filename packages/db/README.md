@@ -7,7 +7,7 @@
 | Path | What | Who edits it |
 |---|---|---|
 | `src/types/minor-units.ts` | `minorUnits()`: money, `<name>_minor bigint` ⇄ JS `number`; throws outside ±(2^53 − 1), on read and on write, so no `BigInt` crosses a door (ADR 0003 D2) | spine |
-| `src/types/safe-integer.ts` | `safeInteger()`: every other `bigint` (a count, an identity, B24's `gateway_cost_micro_usd`) with the same guards under a name that is not money | spine |
+| `src/types/safe-integer.ts` | `safeInteger()`: every other `bigint` (a count, B24's `gateway_cost_micro_usd`) with the same guards under a name that is not money | spine |
 | `src/types/exact-integer.ts` | the guards both share | spine |
 | `src/types/fx-rate.ts` | `fxRate()`: `numeric(20,10)` ⇄ decimal string; a write with an 11th decimal or an 11th integer digit is refused rather than rounded (ADR 0003 D3). It throws inside a relational nested read (`with:`), which Drizzle 0.45 sends through JSON — read a rate there with `extras` and `::text` (below) | spine |
 | `src/types/jsonb.ts` | `jsonbValue()`: returns the value postgres.js parsed, so a stored jsonb string stays a string (AGENTS.md §9) | spine |
@@ -22,7 +22,7 @@
 2. A new CHECK that lists values (`in (…)`, `<@ array[…]`, `= '…'`) gets a tuple in your lane's section of `src/vocabularies.ts`, registered on its `schema.table.column` — the derived column is then typed with it.
 3. `bun run schema:derive`, then `bun run schema:drift` — both checks at 0. Commit the derived files with the SQL.
 
-The derivation keeps tables, columns, types, nullability, primary keys and defaults — what Drizzle needs to type and build queries. Policies, constraints, indexes and foreign keys stay in SQL. Money columns are `<name>_minor bigint` and derive as `minorUnits()`; any other `bigint` derives as `safeInteger()`; a `*_minor` column of any other type is refused. `schema:derive` and `schema:drift` refuse a stack whose applied migrations differ from `migrations/` — a version, a file name or a statement — so after editing an applied migration, `supabase db reset` first. `bun test packages/db` needs the local stack (`DATABASE_URL`, else the default stack's `nech_api` login); without it the database-backed files fail, naming the stack, and pass nothing.
+The derivation keeps tables, columns, types, nullability, primary keys and defaults — what Drizzle needs to type and build queries. Policies, constraints, indexes and foreign keys stay in SQL. Money columns are `<name>_minor bigint` and derive as `minorUnits()`; any other `bigint` derives as `safeInteger()`; a `*_minor` column of any other type is refused, and so is a `bigint` identity column, because Drizzle 0.45.3 gives a custom type no identity builder (an `integer` or `smallint` identity derives as Drizzle's own). `schema:derive` and `schema:drift` refuse a stack whose applied migrations differ from `migrations/` — a version, a file name or a statement — so after editing an applied migration, `supabase db reset` first. `bun test packages/db` needs the local stack (`DATABASE_URL`, else the default stack's `nech_api` login); without it the database-backed files fail, naming the stack, and pass nothing.
 
 ## What an array column's type does not promise
 

@@ -18,8 +18,11 @@
 // minorUnits(), any other `bigint` → safeInteger() (the same exact-number guards under a name that is
 // not money, so a bigint is never read as a silently rounding number), `numeric(20,10)` → fxRate(),
 // `jsonb` → jsonbValue(), `bytea` → bytea(). A `*_minor` column of any other type is refused, because
-// money is `<name>_minor bigint` (ADR 0003 D1), and so is a type with no builder here. Defaults and
-// generated columns are read from the catalog, not from drizzle-kit's rendering. An array column
+// money is `<name>_minor bigint` (ADR 0003 D1), and so is a type with no builder here. Defaults,
+// identity and generated columns are read from the catalog, not from drizzle-kit's rendering. A
+// `bigint` identity column is refused by name: minorUnits() and safeInteger() are custom types, which
+// Drizzle 0.45.3 gives no identity builder, so a file that called one would throw on import, and
+// Drizzle's own `bigint()` would read past 2^53 as a rounded number. An array column
 // derives as its element's builder with `.array()`, and a file that holds one says in its header what
 // that type does not promise: `<type>[]` fixes neither dimensions nor NOT NULL elements, so wherever
 // no CHECK refuses it a row can hold a nested array, which arrives nested, or a NULL element, which
@@ -498,8 +501,16 @@ function renderTable(t: TableModel, catalog: Map<string, ColumnCatalog>, problem
       problems.push(derived.refused);
       continue;
     }
+    const facts = catalog.get(`${tableKey(t)}.${column.name}`);
     let code: string;
     if (isNechType(derived.builder)) {
+      if (facts?.identity) {
+        // Only a bigint can be both: Postgres admits an identity on smallint, integer and bigint.
+        problems.push(
+          `${tableKey(t)}.${column.name} is a bigint identity column, which ${derived.builder}() cannot declare: drizzle-orm's customType has no identity builder (measured on 0.45.3)`,
+        );
+        continue;
+      }
       types.add(derived.builder);
       code = `${derived.builder}(${q(column.name)})`;
     } else {
@@ -512,7 +523,6 @@ function renderTable(t: TableModel, catalog: Map<string, ColumnCatalog>, problem
     }
     if (column.primary) code += ".primaryKey()";
     else if (column.notNull) code += ".notNull()";
-    const facts = catalog.get(`${tableKey(t)}.${column.name}`);
     if (facts?.identity === "ALWAYS") code += ".generatedAlwaysAsIdentity()";
     else if (facts?.identity === "BY DEFAULT") code += ".generatedByDefaultAsIdentity()";
     else if (facts?.generated) {

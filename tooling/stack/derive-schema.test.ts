@@ -355,6 +355,43 @@ describe("defaults, identity, generated columns and keys, from the catalog", () 
     ]);
   });
 
+  test("a bigint identity column is refused by name: the exact-number types have no identity builder", async () => {
+    const refusedFor = (name: string, identity: string | null) => {
+      try {
+        renderDerived(
+          [{ ...ledger, columns: [column(name, "bigint", { notNull: true, hasDefault: true })] }],
+          facts({ [name]: { identity } }),
+          { fileFor: probeFile },
+        );
+      } catch (e) {
+        if (e instanceof DeriveError) return e.problems;
+        throw e;
+      }
+      return [];
+    };
+    for (const [name, builder] of [
+      ["row_id", "safeInteger"],
+      ["amount_minor", "minorUnits"],
+    ] as const) {
+      for (const identity of ["ALWAYS", "BY DEFAULT"]) {
+        expect(refusedFor(name, identity)).toEqual([
+          `public.ledger_probe.${name} is a bigint identity column, which ${builder}() cannot declare: drizzle-orm's customType has no identity builder (measured on 0.45.3)`,
+        ]);
+      }
+      expect(refusedFor(name, null)).toEqual([]);
+    }
+    // Positive control: the same column with no identity renders and imports.
+    const { table } = await rendered({ ...ledger, columns: [column("row_id", "bigint")] });
+    expect(Object.keys(getTableColumns(table))).toEqual(["rowId"]);
+    // Why it is refused rather than rendered: the call the integer builders have is not on a custom
+    // type, so the file would throw when imported. A drizzle-orm that adds it turns this red.
+    const { safeInteger, minorUnits } = await import("@nech/db/types");
+    for (const builder of [safeInteger("x"), minorUnits("x")]) {
+      expect("generatedAlwaysAsIdentity" in builder).toBe(false);
+      expect("generatedByDefaultAsIdentity" in builder).toBe(false);
+    }
+  });
+
   test("a default holding a backtick, a ${ or a backslash reaches Drizzle as Postgres printed it", async () => {
     const printed = ["'a`b $", "{c} \\d \\n'::text"].join("");
     const { table } = await rendered(
