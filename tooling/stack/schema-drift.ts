@@ -18,8 +18,9 @@
 // Any other argument, and a `--db-url` with no value, exits 1 before either check runs: an argument
 // that was ignored would report on the default stack while the caller named another.
 // It exits 0 only when both checks ran and reported nothing. A check that could not run — the CLI not
-// installed or failing, the stack stopped or stale, drizzle-kit failing — is reported as such and
-// exits 1; it is never read as zero.
+// installed or failing, the stack stopped, drizzle-kit failing — is reported as such and exits 1; it
+// is never read as zero. A stale stack is reported by check 2 as differences, one for each migration
+// out of step, each naming `supabase db reset`.
 //
 // Check 1 runs `supabase db schema declarative sync --no-apply` (measured on Supabase CLI 2.117.0
 // with pg-delta) in a scratch copy of the Supabase directory: the CLI builds one shadow database from
@@ -65,13 +66,16 @@
 // An object kind pg-delta does not manage (a text search configuration, an operator, a cast) is not
 // skipped: `--strict-coverage` makes the CLI fail on it. `--no-cache` keeps the CLI from reusing the
 // shadow baseline it keeps under ~/.supabase/cache, outside the scratch copy. `--agent no` keeps its
-// output the same whatever agent runs it (CLAUDECODE, AI_AGENT), with the error last. On a failure
-// the scratch copy is kept, debug folder included, and its path is in the message.
+// output the same whatever agent runs it (CLAUDECODE, AI_AGENT), with the error last. When the CLI
+// exits non-zero, or writes a migration in which no statement is read, the scratch copy is kept — the
+// CLI's debug folder with it after a non-zero exit — and its path is in the message.
 //
 // The CLI starts its two shadow Postgres containers on random host ports on
 // supabase_network_<project_id> (never [db] shadow_port), with throwaway gotrue, realtime and
 // storage-api containers. Measured: concurrent runs, a planted one beside clean ones, neither collide
-// nor cross-contaminate. It needs Docker and the images, so it runs in CI's `test` job, not `static`.
+// nor cross-contaminate. It needs Docker and the images, so in CI it runs in check.yml's `test` step,
+// after the stack is started, and never among the static gates (AGENTS.md §8's `test` job once B03/S3
+// splits the workflow).
 import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
