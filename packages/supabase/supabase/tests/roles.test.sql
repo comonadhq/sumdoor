@@ -43,10 +43,9 @@ create temp table nech_api_own on commit drop as
   select 'owns relation ' || oid::regclass from pg_class where relowner = 'nech_api'::regrole
   union all
   select 'owns function ' || oid::regprocedure from pg_proc where proowner = 'nech_api'::regrole;
--- pgTAP's functions, when this transaction creates them, start callable by no one (DS-73); the acting
--- roles below need them, for this transaction only.
+-- nech_api calls pgTAP below as itself. pgTAP's functions belong to supabase_admin and stay executable
+-- by PUBLIC; nech_api needs only USAGE on extensions, for this transaction only.
 grant usage on schema extensions to nech_api;
-grant execute on all functions in schema extensions to public;
 
 select plan(51);
 
@@ -124,7 +123,8 @@ select has_extension('extensions', 'pg_trgm', 'pg_trgm is installed in extension
 select has_extension('extensions', 'unaccent', 'unaccent is installed in extensions');
 select has_extension('extensions', 'pgcrypto', 'pgcrypto is installed in extensions');
 
--- Functions start callable by no one; util is the one schema that grants EXECUTE by default.
+-- Functions the owner creates start callable by no runtime role; util is the one schema that grants
+-- EXECUTE by default.
 create function public.roles_probe_fn() returns int language sql as 'select 1';
 create function private.roles_probe_fn() returns int language sql security definer as 'select 1';
 create function util.roles_probe_fn() returns int language sql immutable as 'select 1';
@@ -152,7 +152,7 @@ insert into private.roles_probe values (1);
 select is_empty(
   $$ select r from unnest(array['anon','authenticated','nech_api','nech_service','nech_jobs']) r
      where has_table_privilege(r, 'public.roles_probe', 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER') $$,
-  'a new public table grants nothing to anyone'
+  'a new public table grants nothing to any runtime role'
 );
 select is(
   (select array_agg(p order by p) from unnest(array['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER']) p
@@ -167,7 +167,7 @@ create sequence private.roles_probe_seq;
 select is_empty(
   $$ select r from unnest(array['anon','authenticated','nech_api','nech_service','nech_jobs']) r
      where has_sequence_privilege(r, 'public.roles_probe_seq', 'USAGE,SELECT,UPDATE') $$,
-  'a new public sequence grants nothing to anyone'
+  'a new public sequence grants nothing to any runtime role'
 );
 select is(
   (select array_agg(p order by p) from unnest(array['USAGE','SELECT','UPDATE']) p

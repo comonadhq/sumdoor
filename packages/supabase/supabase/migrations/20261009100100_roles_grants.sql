@@ -39,7 +39,8 @@ alter role nech_api set statement_timeout = '25s';
 
 -- Functions: PostgreSQL grants EXECUTE on every new function to PUBLIC unless the owner's global
 -- default says otherwise; a per-schema default cannot remove that grant. So every function the owner
--- creates starts callable by no one, and each states its own EXECUTE grant (DS-73).
+-- creates starts callable by no runtime role (service_role keeps Supabase's default in public; util
+-- grants its own below), and each states its own EXECUTE grant (DS-73).
 alter default privileges for role postgres revoke execute on functions from public;
 
 -- public: schema usage for the roles that act there; every table states its own grants. extensions:
@@ -47,9 +48,10 @@ alter default privileges for role postgres revoke execute on functions from publ
 grant usage on schema public to nech_service, nech_jobs;
 grant usage on schema extensions to nech_service, nech_jobs;
 
--- Supabase's defaults grant every new public table, sequence and function to anon and authenticated.
--- Revoked, so a table without an explicit grants block answers 42501 instead of leaking (the missing
--- grant is the control, ADR 0009 D3; DS-70).
+-- Supabase's defaults grant every new public table, sequence and function to anon, authenticated and
+-- service_role. Revoked for anon and authenticated, so a table without an explicit grants block refuses
+-- them with 42501 instead of leaking (the missing grant is the control, ADR 0009 D3; DS-70); service_role,
+-- owner-run tooling only, keeps them (ADR 0009 D4).
 alter default privileges for role postgres in schema public revoke all on tables from anon, authenticated;
 alter default privileges for role postgres in schema public revoke all on sequences from anon, authenticated;
 alter default privileges for role postgres in schema public revoke all on functions from anon, authenticated;
