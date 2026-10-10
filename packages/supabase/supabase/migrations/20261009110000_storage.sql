@@ -3,20 +3,27 @@
 -- The three Storage buckets and their storage.objects policies. Hand-written and migration-only:
 -- schemas/ holds the DDL of Nech's own schemas only, and a bucket is a row, which a diff never emits.
 -- Measured on CLI 2.117.0 (pg-delta) with this file out of the migrations: `db diff` emitted the two
--- policies and the trigger below, and neither the bucket rows nor the three grants to nech_service,
--- so its output is never pasted for this file.
+-- policies and the trigger below and not the bucket rows, so its output is never pasted for this
+-- file.
 --   vault           private: receipts, statements, exports and a Space's own uploads. Every path
 --                   starts `{space_id}/`; an authenticated User reads and creates objects only under
 --                   a Space they own — what supabase-js's signed download and upload URLs need —
---                   while overwrite and delete go through a door on a service transaction.
+--                   while overwrite and delete go through a door that calls the Storage API with
+--                   the secret key (AGENTS.md §6: a Vault object is never deleted by SQL).
 --   media           public: approved Merchant and Institution logos, never an avatar (DZ-81). Read
---                   through the public URL; written only as nech_service on a service transaction
---                   (DS-72) — no policy admits any role that honours RLS. PNG, JPEG or WebP up to
---                   1 MB, never SVG (ADR 0018 D3), so the public origin serves no script.
+--                   through the public URL; written by the API through the Storage API with the
+--                   secret key (docs/DEPLOYMENT.md §5.1, SUPABASE_SECRET_KEY), which the database
+--                   sees as service_role — no policy admits a role that honours RLS. PNG, JPEG or
+--                   WebP up to 1 MB, never SVG (ADR 0018 D3), so the public origin serves no script.
 --   pr-screenshots  public: CI's PR screenshots of synthetic data only (D64), written through
---                   Storage's S3 keys, which act as service_role; no policy admits a runtime role.
+--                   Storage's S3 keys, which act as service_role; no policy admits a writer.
 --                   PNG only, up to 300 KiB (D64); its lifecycle lands in B04/S6.
 -- A public bucket's objects are served by URL without these policies; no SELECT policy lists them.
+-- service_role bypasses RLS and holds Supabase's own grant on storage.objects, so the secret key
+-- and the S3 keys reach every bucket, `vault` included. The three roles Nech creates — nech_api,
+-- nech_service and nech_jobs — hold no USAGE on schema `storage` and no grant on any of its
+-- tables, so no door reads or writes an object row by SQL (DS-109; storage.test.sql reads it from
+-- the catalog).
 -- Supabase's own grants on storage.* stay as they are: on the local stack anon and authenticated
 -- hold every table privilege on storage.objects and storage.buckets, TRUNCATE, TRIGGER and
 -- REFERENCES among them, granted by supabase_storage_admin, the tables' owner, so a revoke by
@@ -48,13 +55,6 @@ create policy vault_insert_own_space on storage.objects
     bucket_id = 'vault'
     and (storage.foldername(name))[1] in (select s.id::text from private.space_ids_for_user() s (id))
   );
-
--- nech_service: the service rungs write media and manage vault objects for a Space. It bypasses
--- RLS, so its reach on storage.objects is this grant, on every bucket — the same reach it has on
--- `public` and `private` (DS-72). nech_jobs and nech_api hold nothing here.
-grant usage on schema storage to nech_service;
-grant select on table storage.buckets to nech_service;
-grant select, insert, update, delete on table storage.objects to nech_service;
 
 -- TRUNCATE: refused on storage.objects, whichever role runs it. private.storage_no_truncate() is
 -- declared in schemas/06_private_platform.sql and created by 20261009100700 (a `private` function);
