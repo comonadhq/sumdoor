@@ -111,8 +111,16 @@ export function checkConfig(text: string): string[] {
       `auth.additional_redirect_urls is ${JSON.stringify(redirects)}, not ${JSON.stringify(REDIRECT_URLS)}`,
     );
   }
+  // CLI 2.117.0 loads a plain string for either key and reads `schemas = "public,private"` as the
+  // two schemas (`supabase gen types` then emits `private`), so any form but a list of strings is
+  // refused here, never skipped. An absent key is left to the CLI's default; for `schemas` that is
+  // `public` and `graphql_public`.
   for (const path of ["api.schemas", "api.extra_search_path"]) {
-    if (stringList(at(parsed, path))?.includes("private")) {
+    const value = at(parsed, path);
+    if (value === undefined) continue;
+    const list = stringList(value);
+    if (list === null) problems.push(`${path} is not a list of strings`);
+    else if (list.includes("private")) {
       problems.push(`${path} exposes the private schema to PostgREST`);
     }
   }
@@ -184,6 +192,29 @@ describe("supabase config.toml", () => {
           'schemas = ["public", "graphql_public", "private"]',
         ),
       "api.schemas exposes the private schema",
+    ],
+    [
+      "private exposed through a comma-separated string",
+      () => planted('^schemas = \\["public", "graphql_public"\\]$', 'schemas = "public,private"'),
+      "api.schemas is not a list of strings",
+    ],
+    [
+      "private on PostgREST's extra search path",
+      () =>
+        planted(
+          '^extra_search_path = \\["public", "extensions"\\]$',
+          'extra_search_path = ["public", "extensions", "private"]',
+        ),
+      "api.extra_search_path exposes the private schema",
+    ],
+    [
+      "the extra search path as a comma-separated string",
+      () =>
+        planted(
+          '^extra_search_path = \\["public", "extensions"\\]$',
+          'extra_search_path = "public,extensions,private"',
+        ),
+      "api.extra_search_path is not a list of strings",
     ],
     [
       "the seed switched off",
