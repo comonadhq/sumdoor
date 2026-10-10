@@ -296,36 +296,36 @@ async function rendered(
   return { text, table, model: read };
 }
 
-describe("every SQL type the derivation has a builder for", () => {
-  // [SQL type as Drizzle spells it, the builder it derives as, the call it renders as]
-  const TYPES: [string, string, string][] = [
-    ["uuid", "uuid", 'uuid("c0")'],
-    ["text", "text", 'text("c1")'],
-    ["boolean", "boolean", 'boolean("c2")'],
-    ["smallint", "smallint", 'smallint("c3")'],
-    ["integer", "integer", 'integer("c4")'],
-    ["date", "date", 'date("c5")'],
-    ["inet", "inet", 'inet("c6")'],
-    ["real", "real", 'real("c7")'],
-    ["double precision", "double precision", 'doublePrecision("c8")'],
-    [
-      "timestamp with time zone",
-      "timestamp with time zone",
-      'timestamp("c9", { withTimezone: true, mode: "string" })',
-    ],
-    ["timestamp", "timestamp", 'timestamp("c10", { mode: "string" })'],
-    ["char(3)", "char(3)", 'char("c11", { length: 3 })'],
-    ["varchar(12)", "varchar(12)", 'varchar("c12", { length: 12 })'],
-    ["numeric(12, 4)", "numeric(12, 4)", 'numeric("c13", { precision: 12, scale: 4 })'],
-    ["text[]", "text[]", 'text("c14").array()'],
-    ["uuid[]", "uuid[]", 'uuid("c15").array()'],
-    ["varchar(8)[]", "varchar(8)[]", 'varchar("c16", { length: 8 }).array()'],
-    ["bigint", "safeInteger", 'safeInteger("c17")'],
-    ["numeric(20, 10)", "fxRate", 'fxRate("c18")'],
-    ["jsonb", "jsonbValue", 'jsonbValue("c19")'],
-    ["bytea", "bytea", 'bytea("c20")'],
-  ];
+// [SQL type as Drizzle spells it, the builder it derives as, the call it renders as]
+const TYPES: [string, string, string][] = [
+  ["uuid", "uuid", 'uuid("c0")'],
+  ["text", "text", 'text("c1")'],
+  ["boolean", "boolean", 'boolean("c2")'],
+  ["smallint", "smallint", 'smallint("c3")'],
+  ["integer", "integer", 'integer("c4")'],
+  ["date", "date", 'date("c5")'],
+  ["inet", "inet", 'inet("c6")'],
+  ["real", "real", 'real("c7")'],
+  ["double precision", "double precision", 'doublePrecision("c8")'],
+  [
+    "timestamp with time zone",
+    "timestamp with time zone",
+    'timestamp("c9", { withTimezone: true, mode: "string" })',
+  ],
+  ["timestamp", "timestamp", 'timestamp("c10", { mode: "string" })'],
+  ["char(3)", "char(3)", 'char("c11", { length: 3 })'],
+  ["varchar(12)", "varchar(12)", 'varchar("c12", { length: 12 })'],
+  ["numeric(12, 4)", "numeric(12, 4)", 'numeric("c13", { precision: 12, scale: 4 })'],
+  ["text[]", "text[]", 'text("c14").array()'],
+  ["uuid[]", "uuid[]", 'uuid("c15").array()'],
+  ["varchar(8)[]", "varchar(8)[]", 'varchar("c16", { length: 8 }).array()'],
+  ["bigint", "safeInteger", 'safeInteger("c17")'],
+  ["numeric(20, 10)", "fxRate", 'fxRate("c18")'],
+  ["jsonb", "jsonbValue", 'jsonbValue("c19")'],
+  ["bytea", "bytea", 'bytea("c20")'],
+];
 
+describe("every SQL type the derivation has a builder for", () => {
   test("renders as its builder and reads back as the same SQL type", async () => {
     const model: TableModel = {
       ...ledger,
@@ -429,6 +429,61 @@ describe("defaults, identity, generated columns and keys, from the catalog", () 
       ["doubled", false],
       ["stamped", true],
     ]);
+  });
+
+  test("a default, generated or identity call is rendered only on a builder that has it: every type imports with each", async () => {
+    // Postgres prints `now()` and `gen_random_uuid()` as the default of a text, char or varchar
+    // column too (measured: information_schema.columns.column_default), and drizzle-orm 0.45.3 has
+    // `.defaultNow()` on its date and timestamp builders and `.defaultRandom()` on uuid only. A file
+    // that calls either on another builder throws when imported; `rendered` imports each file.
+    const withFact = (fact: Partial<ColumnCatalog>, only?: readonly string[]) => {
+      const columns = TYPES.map(([sqlType], i) => ({ name: `c${i}`, sqlType })).filter(
+        (c) => only === undefined || only.includes(c.sqlType),
+      );
+      return rendered(
+        {
+          ...ledger,
+          columns: columns.map((c) =>
+            column(c.name, c.sqlType, { notNull: true, hasDefault: true }),
+          ),
+        },
+        facts(Object.fromEntries(columns.map((c) => [c.name, fact]))),
+      );
+    };
+    // The default, generated or identity call each rendered column carries, by SQL type.
+    const calls = (text: string) =>
+      TYPES.flatMap(([sqlType], i) => {
+        const body = new RegExp(`^ {2}c${i}: ([\\s\\S]*?)(?=^ {2}c\\d+: |^\\}\\);)`, "m").exec(
+          text,
+        )?.[1];
+        if (body === undefined) return [];
+        return [[sqlType, /\.(default\w*|generated\w+)\(/.exec(body)?.[1]]];
+      });
+
+    const NOW = ["date", "timestamp with time zone", "timestamp"];
+    const now = await withFact({ default: "now()" });
+    expect(calls(now.text)).toEqual(
+      TYPES.map(([sqlType]) => [sqlType, NOW.includes(sqlType) ? "defaultNow" : "default"]),
+    );
+    expect(now.text).toContain('c1: text("c1").notNull().default(sql`now()`),');
+    const random = await withFact({ default: "gen_random_uuid()" });
+    expect(calls(random.text)).toEqual(
+      TYPES.map(([sqlType]) => [sqlType, sqlType === "uuid" ? "defaultRandom" : "default"]),
+    );
+    expect(random.text).toContain('c1: text("c1").notNull().default(sql`gen_random_uuid()`),');
+    for (const { model } of [now, random]) {
+      expect(model.columns.map((c) => c.hasDefault)).toEqual(TYPES.map(() => true));
+    }
+
+    const generated = await withFact({ generated: "(1)" });
+    expect(calls(generated.text)).toEqual(TYPES.map(([sqlType]) => [sqlType, "generatedAlwaysAs"]));
+
+    // Postgres admits an identity on smallint, integer and bigint; a bigint one is refused (below).
+    const INTEGERS = ["smallint", "integer"];
+    const always = await withFact({ identity: "ALWAYS" }, INTEGERS);
+    expect(calls(always.text)).toEqual(INTEGERS.map((t) => [t, "generatedAlwaysAsIdentity"]));
+    const byDefault = await withFact({ identity: "BY DEFAULT" }, INTEGERS);
+    expect(calls(byDefault.text)).toEqual(INTEGERS.map((t) => [t, "generatedByDefaultAsIdentity"]));
   });
 
   test("a bigint identity column is refused by name: the exact-number types have no identity builder", async () => {

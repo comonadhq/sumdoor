@@ -30,6 +30,9 @@
 // `jsonb` → jsonbValue(), `bytea` → bytea(). A `*_minor` column of any other type is refused, because
 // money is `<name>_minor bigint` (ADR 0003 D1), and so is a type with no builder here. Defaults,
 // identity and generated columns are read from the catalog, not from drizzle-kit's rendering. A
+// default of `now()` renders as `.defaultNow()` on a date or timestamp column and one of
+// `gen_random_uuid()` as `.defaultRandom()` on a uuid column, the builders that have the call; on any
+// other column either renders as `.default(sql`…`)`, like every other default. A
 // `bigint` identity column is refused by name: minorUnits() and safeInteger() are custom types, which
 // Drizzle 0.45.3 gives no identity builder, so a file that called one would throw on import, and
 // Drizzle's own `bigint()` would read past 2^53 as a rounded number. An array column
@@ -499,6 +502,18 @@ export function fileForDeclared(supabaseDir = SUPABASE_DIR): FileFor & {
 
 const schemaConst = (schema: string) => `${schema}Schema`;
 
+/**
+ * Of the SQL types `builderCall` renders, the ones whose Drizzle builder has `.defaultNow()`; of the
+ * same types only `uuid`'s has `.defaultRandom()` (measured on drizzle-orm 0.45.3). Postgres prints
+ * `now()` and `gen_random_uuid()` as the default of a `text` or `varchar(n)` column too, and there the
+ * call does not exist.
+ */
+const HAS_DEFAULT_NOW: ReadonlySet<string> = new Set([
+  "date",
+  "timestamp",
+  "timestamp with time zone",
+]);
+
 function renderTable(t: TableModel, catalog: Map<string, ColumnCatalog>, problems: string[]) {
   const pgCore = new Set<string>();
   const types = new Set<string>();
@@ -538,9 +553,11 @@ function renderTable(t: TableModel, catalog: Map<string, ColumnCatalog>, problem
     else if (facts?.generated) {
       code += `.generatedAlwaysAs(${sqlTemplate(facts.generated)})`;
       usesSql = true;
-    } else if (facts?.default === "now()") code += ".defaultNow()";
-    else if (facts?.default === "gen_random_uuid()") code += ".defaultRandom()";
-    else if (facts?.default) {
+    } else if (facts?.default === "now()" && HAS_DEFAULT_NOW.has(column.sqlType)) {
+      code += ".defaultNow()";
+    } else if (facts?.default === "gen_random_uuid()" && column.sqlType === "uuid") {
+      code += ".defaultRandom()";
+    } else if (facts?.default) {
       code += `.default(${sqlTemplate(facts.default)})`;
       usesSql = true;
     }
