@@ -7,8 +7,9 @@
 // pg_constraint and fails when a registered tuple and its CHECK differ, and when a column's CHECK
 // lists text values (`= ANY (ARRAY[…])`, `<@ ARRAY[…]` or `= '…'`) that no tuple registers — so a
 // value added on one side only is red. The tuple's order is the CHECK's order. A vocabulary column is
-// `text` or `varchar(n)`, or an array of either: the test reads the list as Postgres prints it for
-// both, the derivation refuses a tuple on any other type, and a list of numbers is not a vocabulary.
+// `text`, `varchar(n)`, `text[]` or `varchar(n)[]`: the test reads the list as Postgres prints it for
+// text and for varchar, the derivation refuses a tuple on any other type (an array of arrays,
+// `text[][]`, among them), and a list of numbers is not a vocabulary.
 
 export type VocabularyColumn = `${string}.${string}.${string}`;
 
