@@ -2,15 +2,16 @@
 // › Roles and grants; ADR 0003 D5): `@nech/supabase` declares the six db:* scripts; the project holds
 // config.toml, schemas/, migrations/, tests/ and seed.sql; every SQL file under schemas/, migrations/
 // and tests/ opens with a header naming its context, Block and band; schemas/ is DDL only and carries
-// no password; a band 00–09 schema file is one of the ten the brief names; a migration is
-// `<14 digits>_<name>.sql`, opens with `-- stack lane: <key>` and takes that lane's minute decade with
-// seconds 00, and no two share a version; no migration mentions a password; seed.sql gives a local
-// password to the two login roles, nech_api and nech_jobs, each its own name, and to no other role;
-// pgTAP is test-only: no schema or migration creates it, and every test file creates it inside its own
-// BEGIN … ROLLBACK; every schema and extension schemas/ declares is created by a migration (the local
-// `db diff` never reads schemas/, so the migrations are written by hand from it; B02/S4's schema:drift
-// then proves tables, columns and functions agree). B03/S1's docs:check legs (migration versions, lane
-// ranges) take over the version and band rules when they land.
+// no password; a schema file is `NN_<name>.sql` and a band 00–09 one is one of the ten the brief
+// names; a migration is `<14 digits>_<name>.sql`, opens with `-- stack lane: <key>` and takes that
+// lane's minute decade with seconds 00, and no two share a version; no migration mentions a password;
+// seed.sql gives a local password to the two login roles, nech_api and nech_jobs, each its own name,
+// and to no other role; a test file is `<name>.test.sql`; pgTAP is test-only: no schema or migration
+// creates it, and every test file creates it inside its own BEGIN … ROLLBACK; every schema and
+// extension schemas/ declares is created by a migration (the local `db diff` never reads schemas/, so
+// the migrations are written by hand from it; B02/S4's schema:drift then proves tables, columns and
+// functions agree). B03/S1's docs:check legs (migration versions, lane ranges) take over the version
+// and band rules when they land.
 import { describe, expect, test } from "bun:test";
 import {
   cpSync,
@@ -59,6 +60,7 @@ const HEADER = /^-- Context: .+ · Block: B\d{2}[a-z]?(?:\/S\d+[a-z]?)? · Band:
 const MIGRATION = /^(\d{12})(\d{2})_[a-z0-9_]+\.sql$/;
 const LANE_HEADER = /^-- stack lane: ([a-z]+)$/;
 const SCHEMA_FILE = /^(\d{2})_[a-z0-9_]+\.sql$/;
+const TEST_FILE = /^[a-z0-9_]+\.test\.sql$/;
 const DML = new Set(["insert", "update", "delete", "merge", "copy", "truncate"]);
 const PGTAP = /\bcreate\s+extension\s+(?:if\s+not\s+exists\s+)?"?pgtap"?/i;
 const PASSWORD = /\bpassword\b/i;
@@ -292,6 +294,7 @@ function checkMirrored(root: string, problems: string[]): void {
 function checkTests(root: string, problems: string[]): void {
   const dir = join(root, "supabase", "tests");
   for (const name of sqlFiles(dir)) {
+    if (!TEST_FILE.test(name)) problems.push(`supabase/tests/${name}: not named <name>.test.sql`);
     const statements = sqlStatements(readFileSync(join(dir, name), "utf8")).map((s) =>
       s.toLowerCase(),
     );
@@ -382,6 +385,27 @@ describe("supabase layout", () => {
       "supabase/schemas/00_extensions.sql",
       (s) => `${s}\ninsert into extensions.x values (1);\n`,
       "`insert` statement; schemas/ is DDL only",
+    ],
+    [
+      "a schema file off the NN_<name>.sql form",
+      "supabase/schemas/extras.sql",
+      () => "-- Context: Access · Block: B02 · Band: 10–19\n",
+      "supabase/schemas/extras.sql: not named NN_<name>.sql",
+    ],
+    [
+      "a migration off the <ts>_<name>.sql form",
+      "supabase/migrations/202610091002_short.sql",
+      () => "-- stack lane: ops\n-- Context: Access · Block: B02/S1 · Band: 00–09\nselect 1;\n",
+      "202610091002_short.sql: not named <14-digit version>_<name>.sql",
+    ],
+    [
+      "a test file off the <name>.test.sql form",
+      "supabase/tests/users.sql",
+      () =>
+        "-- Context: Access · Block: B02/S2 · Band: 00–09\nbegin;\n" +
+        "create extension if not exists pgtap with schema extensions;\n" +
+        "select plan(0);\nselect * from finish();\nrollback;\n",
+      "supabase/tests/users.sql: not named <name>.test.sql",
     ],
     [
       "an unlisted file in band 00–09",
