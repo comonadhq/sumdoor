@@ -11,7 +11,8 @@
 //                   primary keys, defaults and vocabulary typing, then each file byte for byte
 //                   against a fresh `bun run schema:derive`.
 //
-//   bun run schema:drift                  both checks against the default stack
+//   bun run schema:drift                  check 1 on this tree's Supabase directory, check 2 against
+//                                         the default stack
 //   bun run schema:drift --db-url <url>   check 2 against another database (a lane stack);
 //                                         `--db-url=<url>` is the same
 //
