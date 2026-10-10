@@ -6,12 +6,14 @@
 // names; a migration is `<14 digits>_<name>.sql`, opens with `-- stack lane: <key>` and takes that
 // lane's minute decade with seconds 00, and no two share a version; no migration mentions a password;
 // seed.sql gives a local password to the two login roles, nech_api and nech_jobs, each its own name,
-// and to no other role; a test file is `<name>.test.sql`; pgTAP is test-only: no schema or migration
-// creates it, and every test file creates it inside its own BEGIN … ROLLBACK; every schema and
-// extension schemas/ declares is created by a migration (the local `db diff` never reads schemas/, so
-// the migrations are written by hand from it; B02/S4's schema:drift then proves tables, columns and
-// functions agree). B03/S1's docs:check legs (migration versions, lane ranges) take over the version
-// and band rules when they land.
+// and to no other role, and never writes `currencies` or `countries`, which only a migration writes;
+// a test file is `<name>.test.sql`; pgTAP is test-only: no schema or migration creates it, and every
+// test file creates it inside its own BEGIN … ROLLBACK; every schema and extension schemas/ declares
+// is created by a migration, and a migration whose header says `Hand-written from schemas/<file>`
+// holds exactly that file's statements (the local `db diff` never reads schemas/, so the migrations
+// are written by hand from it; B02/S4's schema:drift then compares the two through the database and
+// replaces the statement-for-statement rule). B03/S1's docs:check legs (migration versions, lane
+// ranges) take over the version and band rules when they land.
 import { describe, expect, test } from "bun:test";
 import {
   cpSync,
@@ -56,6 +58,9 @@ export const LOCAL_PASSWORDS: Readonly<Record<string, string>> = {
   nech_api: "nech_api",
   nech_jobs: "nech_jobs",
 };
+// Source: docs/product/blocks/B02.md, Contracts › `currencies`, `countries` ("written only by
+// migration", "not seed"); ADR 0003 D1; ADR 0012 D1.
+export const MIGRATION_ONLY_TABLES: readonly string[] = ["currencies", "countries"];
 const HEADER = /^-- Context: .+ · Block: B\d{2}[a-z]?(?:\/S\d+[a-z]?)? · Band: \d{2}–\d{2}(?:\s|$)/;
 const MIGRATION = /^(\d{12})(\d{2})_[a-z0-9_]+\.sql$/;
 const LANE_HEADER = /^-- stack lane: ([a-z]+)$/;
@@ -66,6 +71,17 @@ const PGTAP = /\bcreate\s+extension\s+(?:if\s+not\s+exists\s+)?"?pgtap"?/i;
 const PASSWORD = /\bpassword\b/i;
 const ALTER_PASSWORD =
   /^alter\s+(?:role|user)\s+"?([a-z_][a-z0-9_]*)"?\s+(?:with\s+)?(?:encrypted\s+)?password\s+'((?:[^']|'')*)'$/i;
+const HAND_WRITTEN =
+  /\bHand-written from (schemas\/\d{2}_[a-z0-9_]+\.sql(?: and schemas\/\d{2}_[a-z0-9_]+\.sql)*)/;
+
+// A statement that writes rows of `table`, wherever it sits: at the top level or inside a DO body.
+function writes(table: string): RegExp {
+  return new RegExp(
+    `\\b(?:insert\\s+into|update|delete\\s+from|merge\\s+into|truncate(?:\\s+table)?|copy)\\s+` +
+      `(?:only\\s+)?(?:"?public"?\\.)?"?${table}"?(?![a-z0-9_])`,
+    "i",
+  );
+}
 
 // SQL split into statements: comments dropped; string literals, quoted identifiers and dollar-quoted
 // bodies kept whole, so a `;` inside one never ends a statement.
@@ -237,6 +253,11 @@ function checkSeed(root: string, problems: string[]): void {
   if (!existsSync(path)) return;
   const set = new Map<string, string>();
   for (const statement of sqlStatements(readFileSync(path, "utf8"))) {
+    for (const table of MIGRATION_ONLY_TABLES) {
+      if (writes(table).test(statement)) {
+        problems.push(`supabase/seed.sql: writes ${table}, which only a migration writes`);
+      }
+    }
     if (!PASSWORD.test(statement)) continue;
     const match = ALTER_PASSWORD.exec(statement.replace(/\s+/g, " "));
     if (!match) {
@@ -291,6 +312,43 @@ function checkMirrored(root: string, problems: string[]): void {
   }
 }
 
+// A migration whose header says `Hand-written from schemas/<a>.sql [and schemas/<b>.sql]` holds
+// exactly those files' statements, in their order, comments and whitespace aside. It is the only
+// check that a line changed in schemas/ alone, or in the migration alone, is seen before B02/S4's
+// schema:drift compares the two through the database; that gate replaces this rule.
+function checkHandWritten(root: string, problems: string[]): void {
+  const dir = join(root, "supabase", "migrations");
+  const statements = (path: string): string[] =>
+    sqlStatements(readFileSync(path, "utf8")).map((statement) => statement.replace(/\s+/g, " "));
+  for (const name of sqlFiles(dir)) {
+    const header = leadingComments(readFileSync(join(dir, name), "utf8"))
+      .map((line) => line.replace(/^--\s?/, ""))
+      .join(" ");
+    const claim = HAND_WRITTEN.exec(header)?.[1];
+    if (claim === undefined) continue;
+    const where = `supabase/migrations/${name}`;
+    const declared: string[] = [];
+    let missing = false;
+    for (const file of claim.split(" and ")) {
+      const path = join(root, "supabase", file);
+      if (existsSync(path)) declared.push(...statements(path));
+      else {
+        problems.push(`${where}: says it is hand-written from ${file}, which is missing`);
+        missing = true;
+      }
+    }
+    if (missing) continue;
+    const applied = statements(join(dir, name));
+    const length = Math.max(applied.length, declared.length);
+    for (let i = 0; i < length; i += 1) {
+      if (applied[i] === declared[i]) continue;
+      const text = (applied[i] ?? declared[i] ?? "").slice(0, 80);
+      problems.push(`${where}: statement ${i + 1} is not the one in ${claim}: \`${text}\``);
+      break;
+    }
+  }
+}
+
 function checkTests(root: string, problems: string[]): void {
   const dir = join(root, "supabase", "tests");
   for (const name of sqlFiles(dir)) {
@@ -315,6 +373,7 @@ export function checkLayout(root: string): string[] {
   checkSeed(root, problems);
   checkTests(root, problems);
   checkMirrored(root, problems);
+  checkHandWritten(root, problems);
   return problems;
 }
 
@@ -466,6 +525,44 @@ describe("supabase layout", () => {
       BASE,
       (s) => s.replace("create extension if not exists unaccent with schema extensions;\n", ""),
       "`create extension unaccent with schema extensions` has no migration",
+    ],
+    [
+      "reference data written by the seed",
+      "supabase/seed.sql",
+      (s) => `${s}insert into public.countries (code) values ('QQ') on conflict do nothing;\n`,
+      "seed.sql: writes countries, which only a migration writes",
+    ],
+    [
+      "a currency row changed inside the seed's DO block",
+      "supabase/seed.sql",
+      (s) =>
+        s.replace(
+          "do $seed$\nbegin\n",
+          "do $seed$\nbegin\n  update currencies set exponent = 3;\n",
+        ),
+      "seed.sql: writes currencies, which only a migration writes",
+    ],
+    [
+      "a grant dropped from schemas/ only",
+      "supabase/schemas/04_spaces.sql",
+      (s) =>
+        s.replace(
+          "grant update (name, base_currency, home_country, settings) on table public.spaces to authenticated;\n",
+          "",
+        ),
+      "20261009100400_users_spaces.sql: statement",
+    ],
+    [
+      "a column purpose dropped from the migration only",
+      "supabase/migrations/20261009100400_users_spaces.sql",
+      (s) => s.replace(/comment on column public\.users\.email is\n[^\n]*\n/, ""),
+      "is not the one in schemas/03_users.sql and schemas/04_spaces.sql",
+    ],
+    [
+      "a migration hand-written from a schema file that is not there",
+      "supabase/migrations/20261009100500_private_helpers.sql",
+      (s) => s.replace("schemas/05_private_helpers.sql", "schemas/05_helpers.sql"),
+      "says it is hand-written from schemas/05_helpers.sql, which is missing",
     ],
     [
       "a test file that commits",
