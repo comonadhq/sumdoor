@@ -9,7 +9,7 @@ set search_path = extensions, public;
 -- The owner may administer the runtime roles but not act as them (PostgreSQL 16+; AGENTS.md §9).
 grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
 
-select plan(34);
+select plan(35);
 
 select has_table('public', 'currencies', 'public.currencies exists');
 select columns_are('public', 'currencies', array['code', 'exponent', 'is_iso', 'name', 'symbol'],
@@ -171,6 +171,18 @@ select is(
   substring(obj_description('public.currencies'::regclass, 'pg_class') from 'retention: (.*)$'),
   '{"rules":[{"keep":"global","action":"delete"}],"export":false}',
   'the currencies comment ends with its retention clause: global, delete, not exported (DS-79)'
+);
+-- Every column's type and nullability, in column order: ADR 0003 D1 states exponent smallint, is_iso
+-- boolean and name text, the contract row code char(3); symbol is as 02_currencies.sql declares it.
+-- As char(n), name would reach every reader padded with spaces.
+select results_eq(
+  $$ select a.attname::text collate "default", format_type(a.atttypid, a.atttypmod), a.attnotnull
+     from pg_attribute a
+     where a.attrelid = 'public.currencies'::regclass and a.attnum > 0 and not a.attisdropped
+     order by a.attnum $$,
+  $$ values ('code', 'character(3)', true), ('exponent', 'smallint', true), ('is_iso', 'boolean', true),
+            ('name', 'text', true), ('symbol', 'text', false) $$,
+  'currencies: every column has its type and nullability; is_iso is boolean, name and symbol are text'
 );
 
 select * from finish();
