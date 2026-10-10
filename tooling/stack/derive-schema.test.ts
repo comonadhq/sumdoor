@@ -23,6 +23,7 @@ import {
   errorText,
   fileForDeclared,
   importTables,
+  isNechType,
   localDbUrl,
   modelOf,
   REPO_ROOT,
@@ -365,6 +366,50 @@ describe("every SQL type the derivation has a builder for", () => {
         refused: `public.ledger_probe.c is ${sqlType}, which tooling/stack/derive-schema.ts has no builder for`,
       });
     }
+  });
+
+  // Every type of the list as an array, each column keeping the name its call in TYPES is written with.
+  const scalars = TYPES.map(([sqlType, builder, call], i) => ({
+    sqlType,
+    builder,
+    call,
+    name: `c${i}`,
+  })).filter(({ sqlType }) => !sqlType.endsWith("[]"));
+
+  test("an array of a type that derives as one of Drizzle's builders is that builder with .array()", async () => {
+    const own = scalars.filter(({ builder }) => !isNechType(builder));
+    expect(own.length).toBe(14);
+    const model: TableModel = {
+      ...ledger,
+      columns: own.map(({ sqlType, name }) => column(name, `${sqlType}[]`)),
+    };
+    const { text, model: read } = await rendered(model);
+    for (const { call } of own) expect(text).toContain(`: ${call}.array(),`);
+    expect(read.columns.map((c) => [c.sqlType, c.builder])).toEqual(
+      own.map(({ sqlType }) => [`${sqlType}[]`, `${sqlType}[]`]),
+    );
+  });
+
+  test("an array of a type a Nech column type declares is refused by name, never derived as Drizzle's own", () => {
+    const nech = scalars.filter(({ builder }) => isNechType(builder)).map(({ sqlType }) => sqlType);
+    expect(nech).toEqual(["bigint", "numeric(20, 10)", "jsonb", "bytea"]);
+    // In one dimension and in two, by derivedBuilder and by the render, so `schema:derive` writes
+    // no file for it; no tuple is registered on the column.
+    for (const sqlType of nech) {
+      for (const array of [`${sqlType}[]`, `${sqlType}[][]`]) {
+        const refused = `public.ledger_probe.c is ${array}, and tooling/stack/derive-schema.ts derives no array of ${sqlType}: the Nech column type for it is built and tested for a single value`;
+        expect(derivedBuilder("public.ledger_probe", column("c", array))).toEqual({ refused });
+        expect(() =>
+          renderDerived([{ ...ledger, columns: [column("c", array)] }], new Map(), {
+            fileFor: probeFile,
+          }),
+        ).toThrow(new DeriveError([refused]));
+      }
+    }
+    // A numeric of another precision is Drizzle's own builder, and so is its array.
+    expect(derivedBuilder("public.ledger_probe", column("c", "numeric(12, 4)[]"))).toEqual({
+      builder: "numeric(12, 4)[]",
+    });
   });
 });
 

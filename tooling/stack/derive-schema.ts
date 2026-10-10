@@ -35,8 +35,12 @@
 // other column either renders as `.default(sql`…`)`, like every other default. A
 // `bigint` identity column is refused by name: minorUnits() and safeInteger() are custom types, which
 // Drizzle 0.45.3 gives no identity builder, so a file that called one would throw on import, and
-// Drizzle's own `bigint()` would read past 2^53 as a rounded number. An array column
-// derives as its element's builder with `.array()`, and a file that holds one says in its header what
+// Drizzle's own `bigint()` would read past 2^53 as a rounded number. An array of a type that derives
+// as one of Drizzle's own builders derives as that builder with `.array()`. An array of `bigint`,
+// `numeric(20,10)`, `jsonb` or `bytea` is refused by name: the Nech column type for each is built and
+// tested for a single value, and Drizzle's own `numeric(…).array()`, which a `numeric(20,10)[]`
+// would otherwise derive as, hands Postgres a rate's 11th decimal to round where fxRate() throws
+// (measured on drizzle-orm 0.45.3). A file that holds an array column says in its header what
 // that type does not promise: `<type>[]` fixes neither dimensions nor NOT NULL elements, so wherever
 // no CHECK refuses it a row can hold a nested array, which arrives nested, or a NULL element, which
 // arrives as the string "NULL" (packages/db's round-trip.test.ts pins both; measured on postgres
@@ -262,6 +266,9 @@ const NECH_TYPE_FOR_SQL = new Map(
     .map(([builder, sqlType]) => [sqlType, builder]),
 );
 
+/** The SQL types the Nech column types declare: an array of one is refused (`derivedBuilder`). */
+const NECH_SQL_TYPES: ReadonlySet<string> = new Set(Object.values(NECH_TYPES));
+
 /**
  * The Nech type a custom column was built with. minorUnits() and safeInteger() both declare `bigint`,
  * so they are told apart by the driver function each passes to Drizzle, unwrapped for this purpose.
@@ -341,6 +348,15 @@ export function derivedBuilder(
   if (vocabularyFor(at) && !TEXT_TYPE.test(column.sqlType)) {
     return {
       refused: `${at} is ${column.sqlType}, but vocabularies.ts types it with text values`,
+    };
+  }
+  // An array, of any number of dimensions, of a type a Nech column type declares. Left to
+  // `builderCall`, three of the four would be refused as having no builder and `numeric(20, 10)[]`
+  // would derive as Drizzle's own `numeric(…).array()`, past the guard fxRate() is there for.
+  const element = column.sqlType.replace(/(\[\])+$/, "");
+  if (element !== column.sqlType && NECH_SQL_TYPES.has(element)) {
+    return {
+      refused: `${at} is ${column.sqlType}, and tooling/stack/derive-schema.ts derives no array of ${element}: the Nech column type for it is built and tested for a single value`,
     };
   }
   if (column.sqlType === "bigint") {
