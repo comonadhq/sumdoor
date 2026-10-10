@@ -2,7 +2,10 @@
 // Drizzle files are an output, written only by this script and never edited by hand.
 //
 //   bun run schema:derive                  rewrite packages/db/src/schema from the local stack
-//   bun run schema:derive --db-url <url>   from another database (a lane stack)
+//   bun run schema:derive --db-url <url>   from another database (a lane stack); `--db-url=<url>` too
+//
+// Any other argument, and a `--db-url` with no value, exits 1 before anything is read or written: an
+// argument that was ignored would rewrite the files from the default stack (`dbUrlArgument`).
 //
 // How: `drizzle-kit pull` of the stack's `public` and `private` schemas into a temporary directory;
 // the pulled file is repaired just enough to import (drizzle-kit names the `private` schema with a
@@ -752,14 +755,37 @@ export function writeDerived(dir: string, files: Map<string, string>): void {
   for (const [f, text] of files) writeFileSync(join(dir, f), text);
 }
 
-export function argValue(args: string[], flag: string): string | undefined {
-  const i = args.indexOf(flag);
-  return i >= 0 ? args[i + 1] : undefined;
+/**
+ * The database `schema:derive` and `schema:drift` were told to read: `--db-url <url>` or
+ * `--db-url=<url>`; undefined when no argument is given, which means the local stack. Anything else
+ * throws — a `--db-url` with no value, one given twice, any other argument — because an argument
+ * that is ignored leaves the command reading the default stack while the caller named another.
+ */
+export function dbUrlArgument(args: readonly string[], command: string): string | undefined {
+  const refuse = (why: string) =>
+    new Error(`${command}: ${why} (usage: bun run ${command} [--db-url <url>])`);
+  let url: string | undefined;
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i] ?? "";
+    let value: string | undefined;
+    if (arg === "--db-url") {
+      i += 1;
+      value = args[i];
+    } else if (arg.startsWith("--db-url=")) {
+      value = arg.slice("--db-url=".length);
+    } else {
+      throw refuse(`unknown argument ${JSON.stringify(arg)}`);
+    }
+    if (!value || value.startsWith("-")) throw refuse("--db-url needs a value");
+    if (url !== undefined) throw refuse("--db-url is given twice");
+    url = value;
+  }
+  return url;
 }
 
 if (import.meta.main) {
   try {
-    const url = argValue(process.argv.slice(2), "--db-url") ?? localDbUrl();
+    const url = dbUrlArgument(process.argv.slice(2), "schema:derive") ?? localDbUrl();
     const files = await deriveSchema({ url });
     writeDerived(SCHEMA_DIR, files);
     for (const f of files.keys())

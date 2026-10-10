@@ -16,6 +16,7 @@ import {
   DB_PACKAGE,
   DERIVED_SCHEMAS,
   DeriveError,
+  dbUrlArgument,
   declaredTables,
   derivedBuilder,
   drizzlePull,
@@ -59,6 +60,74 @@ const PULLED = [
   "]);",
   "",
 ].join("\n");
+
+describe("--db-url, the one argument schema:derive and schema:drift take", () => {
+  const LANE = "postgresql://postgres:postgres@127.0.0.1:56722/postgres";
+  const refused = (args: string[]) => {
+    try {
+      dbUrlArgument(args, "schema:drift");
+    } catch (e) {
+      return e instanceof Error ? e.message : String(e);
+    }
+    return "accepted";
+  };
+
+  test("both spellings name the database; no argument names none", () => {
+    expect(dbUrlArgument(["--db-url", LANE], "schema:drift")).toBe(LANE);
+    expect(dbUrlArgument([`--db-url=${LANE}`], "schema:drift")).toBe(LANE);
+    expect(dbUrlArgument([], "schema:drift")).toBeUndefined();
+  });
+
+  test("a flag with no value, one given twice and any other argument are refused, never ignored", () => {
+    const usage = "(usage: bun run schema:drift [--db-url <url>])";
+    for (const args of [["--db-url"], ["--db-url="], ["--db-url", "--verbose"], ["--db-url", ""]]) {
+      expect(refused(args)).toBe(`schema:drift: --db-url needs a value ${usage}`);
+    }
+    expect(refused(["--db-url", LANE, `--db-url=${LANE}`])).toBe(
+      `schema:drift: --db-url is given twice ${usage}`,
+    );
+    for (const arg of ["--dburl", "--db_url", LANE, "--verbose", "-h"]) {
+      expect(refused([arg, LANE])).toBe(
+        `schema:drift: unknown argument ${JSON.stringify(arg)} ${usage}`,
+      );
+    }
+    expect(refused(["--db-url", LANE, "extra"])).toBe(
+      `schema:drift: unknown argument "extra" ${usage}`,
+    );
+  });
+
+  // `bun run schema:derive` in a child process, against a port nothing listens on: it must fail there,
+  // not rewrite the files from the default stack, which is what an ignored argument did.
+  const derive = (args: string[]) => {
+    const child = Bun.spawnSync(
+      [process.execPath, join(REPO_ROOT, "tooling/stack/derive-schema.ts"), ...args],
+      { cwd: REPO_ROOT, stdout: "pipe", stderr: "pipe" },
+    );
+    return { exit: child.exitCode, out: child.stdout.toString(), err: child.stderr.toString() };
+  };
+  const NOWHERE = "postgresql://postgres:postgres@127.0.0.1:1/postgres";
+
+  test("schema:derive reads the database either spelling names, and writes nothing when it cannot", () => {
+    for (const args of [["--db-url", NOWHERE], [`--db-url=${NOWHERE}`]]) {
+      const { exit, out, err } = derive(args);
+      expect(err).toContain("ECONNREFUSED");
+      expect(out).toBe("");
+      expect(exit).toBe(1);
+    }
+  });
+
+  test("schema:derive refuses an argument it does not know before it reads or writes anything", () => {
+    for (const [args, why] of [
+      [["--db-url"], "--db-url needs a value"],
+      [["--dburl", NOWHERE], 'unknown argument "--dburl"'],
+    ] as const) {
+      const { exit, out, err } = derive([...args]);
+      expect(err).toBe(`schema:derive: ${why} (usage: bun run schema:derive [--db-url <url>])\n`);
+      expect(out).toBe("");
+      expect(exit).toBe(1);
+    }
+  });
+});
 
 describe("repairPulled", () => {
   test("a pulled `private` schema and an untyped bytea column import and read back", async () => {

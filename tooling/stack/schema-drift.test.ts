@@ -1640,7 +1640,7 @@ describe("bun run schema:drift: what it prints and how it exits", () => {
       stdout: "pipe",
       stderr: "pipe",
     });
-    return { exit: child.exitCode, out: child.stdout.toString() };
+    return { exit: child.exitCode, out: child.stdout.toString(), err: child.stderr.toString() };
   };
   const NO_CHANGE = 'echo "No schema changes found"';
   const NOWHERE = "postgresql://postgres:postgres@127.0.0.1:1/postgres";
@@ -1689,6 +1689,33 @@ describe("bun run schema:drift: what it prints and how it exits", () => {
     },
     SLOW,
   );
+
+  test(
+    "`--db-url=<url>` names the same database: a stack that is down there is not read as the default stack's zero",
+    () => {
+      const { exit, out } = run(withCli(NO_CHANGE), [`--db-url=${NOWHERE}`]);
+      expect(out).toContain(
+        "schema:drift 2/2 drizzle-kit pull vs packages/db/src/schema: could not run\n",
+      );
+      expect(out).toContain("ECONNREFUSED 127.0.0.1:1");
+      expect(out).not.toContain("0 differences");
+      expect(exit).toBe(1);
+    },
+    SLOW,
+  );
+
+  test("a `--db-url` with no value, and an argument it does not know, exit 1 before either check runs", () => {
+    for (const [args, why] of [
+      [["--db-url"], "--db-url needs a value"],
+      [["--dburl", NOWHERE], 'unknown argument "--dburl"'],
+      [["--db-url", NOWHERE, "--verbose"], 'unknown argument "--verbose"'],
+    ] as const) {
+      const { exit, out, err } = run(withCli(NO_CHANGE), [...args]);
+      expect(err).toBe(`schema:drift: ${why} (usage: bun run schema:drift [--db-url <url>])\n`);
+      expect(out).toBe("");
+      expect(exit).toBe(1);
+    }
+  });
 
   test(
     "the Supabase CLI is not installed: check 1 could not run, check 2 still reports, exit 1",

@@ -12,8 +12,11 @@
 //                   against a fresh `bun run schema:derive`.
 //
 //   bun run schema:drift                  both checks against the default stack
-//   bun run schema:drift --db-url <url>   check 2 against another database (a lane stack)
+//   bun run schema:drift --db-url <url>   check 2 against another database (a lane stack);
+//                                         `--db-url=<url>` is the same
 //
+// Any other argument, and a `--db-url` with no value, exits 1 before either check runs: an argument
+// that was ignored would report on the default stack while the caller named another.
 // It exits 0 only when both checks ran and reported nothing. A check that could not run — the CLI not
 // installed or failing, the stack stopped or stale, drizzle-kit failing — is reported as such and
 // exits 1; it is never read as zero.
@@ -72,9 +75,9 @@ import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import type { PgTable } from "drizzle-orm/pg-core";
 import {
-  argValue,
   type ColumnModel,
   DeriveError,
+  dbUrlArgument,
   derivedBuilder,
   type FileFor,
   fileForDeclared,
@@ -481,7 +484,13 @@ function report({ label, unit, result }: Outcome): boolean {
 }
 
 if (import.meta.main) {
-  const url = argValue(process.argv.slice(2), "--db-url") ?? localDbUrl();
+  let url: string;
+  try {
+    url = dbUrlArgument(process.argv.slice(2), "schema:drift") ?? localDbUrl();
+  } catch (e) {
+    console.error(e instanceof Error ? e.message : String(e));
+    process.exit(1);
+  }
   const [declarative, pull] = await Promise.allSettled([declarativeCheck(), pullCheck({ url })]);
   const ok = [
     report({
