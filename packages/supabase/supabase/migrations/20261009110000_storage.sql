@@ -32,12 +32,16 @@
 -- and postgres); a TRUNCATE of storage.buckets is already refused by the foreign keys onto it and,
 -- with CASCADE, by the missing privilege on storage.s3_multipart_uploads.
 
+-- A plain insert, with no `on conflict`: a bucket of one of these ids that is there before this
+-- migration fails it with 23505, naming the row, where `do nothing` kept whatever that row held and
+-- reported success — a `vault` left public is served by URL past the policies below. The insert
+-- never meets its own rows: `db reset` rebuilds the database, and `db push` skips an applied
+-- version.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values
   ('vault', 'vault', false, null, null),
   ('media', 'media', true, 1048576, array['image/png', 'image/jpeg', 'image/webp']),
-  ('pr-screenshots', 'pr-screenshots', true, 307200, array['image/png'])
-on conflict (id) do nothing;
+  ('pr-screenshots', 'pr-screenshots', true, 307200, array['image/png']);
 
 -- vault: the first path segment is the Space id, compared as text with the caller's own Spaces, so
 -- a path whose first segment is not a uuid is refused rather than raising 22P02 for every listing
