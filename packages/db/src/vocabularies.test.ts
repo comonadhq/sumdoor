@@ -243,7 +243,7 @@ describe("planted controls", () => {
     ]);
   });
 
-  test("a value holding a quote, and one typed as an array literal, are read whole", () => {
+  test("a value holding a quote or a space is read whole, in a text list and in a varchar list with its casts", () => {
     // As Postgres prints them: a text column's list, and a varchar column's with its casts.
     const planted: Constraint[] = [
       {
