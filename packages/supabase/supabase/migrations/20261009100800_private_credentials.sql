@@ -341,7 +341,8 @@ grant select, insert, update, delete on table private.saltedge_customers to nech
 
 -- The onboarding `ai_client` step is done once the Space has an agent client (DZ-77): an API key
 -- that is neither revoked nor expired, or an OAuth grant that is not revoked and can still be used or
--- renewed — an access token lives an hour and the client renews it while its refresh token lasts.
+-- renewed — an access token is short-lived and the client renews it while its refresh token lasts
+-- (B05 sets both lifetimes).
 -- False unless the caller owns the Space, so it answers nothing about another User's Space. SECURITY
 -- DEFINER, because authenticated holds no grant on the tables it reads.
 create function private.space_has_active_client(space uuid)
