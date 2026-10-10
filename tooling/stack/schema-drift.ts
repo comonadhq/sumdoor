@@ -1,9 +1,11 @@
 // schema:drift (ADR 0003 D5): SQL is the schema's source, so two derived things must keep agreeing with
 // it. Two checks, each run and reported whatever the other does (gates compose, never chain):
 //
-//   1. declarative  `packages/supabase/supabase/schemas/` against the replayed migrations — zero
-//                   statements expected. The migrations are hand-written from schemas/ (the local
-//                   `db diff` never reads schemas/), so this is what proves them equal.
+//   1. declarative  what `packages/supabase/supabase/schemas/` builds against what the replayed
+//                   migrations build — zero statements expected. The migrations are hand-written
+//                   from schemas/, and this compares the two as databases. It does not see
+//                   everything: the list is below, and tooling/supabase-layout.test.ts compares the
+//                   two as text beside it.
 //   2. pull         a `drizzle-kit pull` of the local stack against packages/db/src/schema/*.ts: the
 //                   set of tables, columns, types (money as minorUnits()/fxRate()), nullability,
 //                   primary keys, defaults and vocabulary typing, then each file byte for byte
@@ -12,26 +14,54 @@
 //   bun run schema:drift                  both checks against the default stack
 //   bun run schema:drift --db-url <url>   check 2 against another database (a lane stack)
 //
-// Check 1 runs `supabase db schema declarative sync --no-apply` (Supabase CLI ≥ 2.117, pg-delta) in a
-// scratch copy of the Supabase directory: the CLI builds one shadow database from the migrations and
-// another from the declarative files and prints the statements that would turn the first into the
-// second. It is the CLI's own comparison of exactly these two sources, which is why it was chosen over
-// `supabase db diff`: that command compares the migrations with a live database and never reads
-// schemas/ (CLI 2.117 says so), so it would need a database built from schemas/, and building one
-// means re-implementing Supabase's base image initialisation. The schemas compared are every schema
-// schemas/ writes into (DECLARED_SCHEMAS) and every schema a migration writes into, read from the
-// migrations at run time, so an object that exists only in a migration — in any schema — shows up as a
-// statement (a schema schemas/ never creates comes back as DROP TABLE … and DROP SCHEMA …). Two things
-// are migration-only by design and are handled explicitly rather than ignored by accident:
-//   - roles, schema grants and default privileges (B02/S1: cluster objects schemas/ never holds) are
-//     the PRELUDE_MIGRATIONS below, loaded into both shadows as the CLI's `roles.sql`, so tables and
-//     functions are created under the same default privileges on both sides. Loading them first moves
-//     them ahead of every other migration, so a prelude migration may not follow one that creates an
-//     object default privileges apply to (`preludeOutOfOrder`, refused before the CLI runs);
-//   - the `storage` schema (B02/S3: buckets and their policies are migration-only) is never compared.
-// `--strict-coverage` makes the CLI fail rather than skip an object it cannot manage; `--agent no`
-// keeps its output the same whatever agent runs it (CLAUDECODE, AI_AGENT), with the error last. On a
-// failure the scratch copy is kept, debug folder included, and its path is in the message.
+// It exits 0 only when both checks ran and reported nothing. A check that could not run — the CLI not
+// installed or failing, the stack stopped or stale, drizzle-kit failing — is reported as such and
+// exits 1; it is never read as zero.
+//
+// Check 1 runs `supabase db schema declarative sync --no-apply` (measured on Supabase CLI 2.117.0
+// with pg-delta) in a scratch copy of the Supabase directory: the CLI builds one shadow database from
+// the migrations and another from the declarative files and prints the statements that would turn
+// the first into the second. It was chosen over `supabase db diff` because that command compares the
+// migrations with a live database and never reads schemas/ (the CLI says so, and a column added to
+// schemas/ alone leaves its output at "No schema changes found"), so it would need a database built
+// from schemas/, and building one means re-implementing Supabase's base image initialisation. The
+// schemas compared are DECLARED_SCHEMAS and every schema a migration writes into, read from the
+// migrations at run time, so a schema only a migration creates comes back as DROP … and DROP SCHEMA ….
+//
+// What check 1 sees, each kind held by a planted control in schema-drift.test.ts on the schemas/ side
+// and on the migration side: a table, a view or a function on one side only; a column's type,
+// nullability and default; primary, unique and foreign keys with their target and delete rule;
+// CHECKs; indexes; RLS enabled and forced; policies, the one on `realtime.messages` too; triggers,
+// those on `auth.users` too; a function's body, SECURITY DEFINER, search_path and volatility;
+// comments on schemas, tables, columns and functions; grants on tables, columns and functions; and
+// a schema grant or default privilege made outside the prelude.
+//
+// What it does not see (each measured on CLI 2.117.0 and pinned by the "does not see" test, which
+// turns red when a CLI starts to see one):
+//   - roles. A role, its attributes (BYPASSRLS, a `set statement_timeout`), its memberships and its
+//     comment are cluster objects: schemas/ never holds them and the sync reports none, wherever a
+//     migration makes them.
+//   - the prelude. PRELUDE_MIGRATIONS — roles, schema grants and default privileges (B02/S1) — are
+//     loaded into BOTH shadows as the CLI's `roles.sql`, so that tables and functions are created
+//     under the same default privileges on both sides. Nothing in a prelude migration is compared
+//     with anything; roles.test.sql holds what it grants. Loading it first moves it ahead of every
+//     other migration, so a prelude migration may not follow one that creates an object default
+//     privileges apply to (`preludeOutOfOrder`, refused before the CLI runs).
+//   - schema `storage` (MIGRATION_ONLY_SCHEMAS): buckets, their policies and the TRUNCATE trigger on
+//     storage.objects are migration-only (B02/S3) and never compared; storage.test.sql holds them.
+//   - schema `extensions` (UNSEEN_SCHEMAS): an extension on one side only, or a function a migration
+//     creates there, gives no statement. tooling/supabase-layout.test.ts holds the three
+//     `create extension` statements of schemas/ to their migration.
+//   - rows: reference data and bucket rows.
+//   - a statement that changes nothing in the catalog: a `revoke` of what was never granted, a grant
+//     the default privileges already made, the order of the columns in a `create table`.
+//   - whether schemas/ applies on its own in file order: the sync applied a trigger declared ahead
+//     of its function, and a foreign key ahead of its table, as it applies the real tree.
+// An object kind pg-delta does not manage (a text search configuration, an operator, a cast) is not
+// skipped: `--strict-coverage` makes the CLI fail on it. `--no-cache` keeps the CLI from reusing the
+// shadow baseline it keeps under ~/.supabase/cache, outside the scratch copy. `--agent no` keeps its
+// output the same whatever agent runs it (CLAUDECODE, AI_AGENT), with the error last. On a failure
+// the scratch copy is kept, debug folder included, and its path is in the message.
 //
 // The CLI starts its two shadow Postgres containers on random host ports on
 // supabase_network_<project_id> (never [db] shadow_port), with throwaway gotrue, realtime and
@@ -67,19 +97,26 @@ import {
 
 /**
  * Every schema the declarative files write into (a test holds it to schemas/). Check 1 compares these
- * and every schema a migration writes into (`migrationSchemas`), except `storage`.
+ * and every schema a migration writes into (`migrationSchemas`), except MIGRATION_ONLY_SCHEMAS and
+ * UNSEEN_SCHEMAS.
  */
 export const DECLARED_SCHEMAS: readonly string[] = [
   "public",
   "private",
   "util",
-  "extensions",
   "auth",
   "realtime",
 ];
 
 /** Migration-only by design (B02/S3: buckets and their policies); never compared. */
 export const MIGRATION_ONLY_SCHEMAS: readonly string[] = ["storage"];
+
+/**
+ * Schemas the sync reports nothing for, so passing them would claim a comparison that is not made
+ * (measured on CLI 2.117.0: an extension on one side only, and a function a migration creates in
+ * `extensions`, each give zero statements with `extensions` in `--schema`).
+ */
+export const UNSEEN_SCHEMAS: readonly string[] = ["extensions"];
 
 /**
  * Migrations that hold only what schemas/ never declares — roles, schema grants and default
@@ -102,6 +139,8 @@ export interface DeclarativeOptions {
   supabaseDir?: string;
   schemas?: readonly string[];
   prelude?: readonly string[];
+  /** The Supabase CLI to run; `supabase` on PATH unless a test names another. */
+  cli?: string;
 }
 
 /** The CLI's `roles.sql` for the scratch copy: the prelude migrations, after the schemas they grant on. */
@@ -148,13 +187,16 @@ export function migrationSchemas(supabaseDir = SUPABASE_DIR): string[] {
   return [...out].sort();
 }
 
-/** The schemas check 1 compares: DECLARED_SCHEMAS ∪ migrationSchemas(), minus `storage`. */
+/**
+ * The schemas check 1 compares: DECLARED_SCHEMAS ∪ migrationSchemas(), minus MIGRATION_ONLY_SCHEMAS
+ * and UNSEEN_SCHEMAS.
+ */
 export function comparedSchemas(
   supabaseDir = SUPABASE_DIR,
   declared: readonly string[] = DECLARED_SCHEMAS,
 ): string[] {
   return [...new Set([...declared, ...migrationSchemas(supabaseDir)])].filter(
-    (s) => !MIGRATION_ONLY_SCHEMAS.includes(s),
+    (s) => !MIGRATION_ONLY_SCHEMAS.includes(s) && !UNSEEN_SCHEMAS.includes(s),
   );
 }
 
@@ -194,6 +236,22 @@ export function preludeOutOfOrder(supabaseDir: string, prelude: readonly string[
   return out;
 }
 
+/** Starts the CLI; a CLI that is not installed is an error that says so, never an empty result. */
+function spawnCli(command: string[], cwd: string) {
+  try {
+    return Bun.spawn(command, {
+      cwd,
+      stdout: "pipe",
+      stderr: "pipe",
+      env: { ...process.env, NO_COLOR: "1" },
+    });
+  } catch (e) {
+    throw new Error(
+      `schema:drift could not start the Supabase CLI (\`${command[0]}\`): ${e instanceof Error ? e.message : String(e)}. Install the version .github/workflows/check.yml pins.`,
+    );
+  }
+}
+
 /** Check 1: every statement that would turn the replayed migrations into schemas/; [] when equal. */
 export async function declarativeCheck(options: DeclarativeOptions = {}): Promise<string[]> {
   const supabaseDir = options.supabaseDir ?? SUPABASE_DIR;
@@ -212,9 +270,10 @@ export async function declarativeCheck(options: DeclarativeOptions = {}): Promis
     }
     writeFileSync(join(target, "roles.sql"), preludeSql(supabaseDir, prelude));
     const before = new Set(readdirSync(join(target, "migrations")));
-    const run = Bun.spawn(
+    const cli = options.cli ?? "supabase";
+    const run = spawnCli(
       [
-        "supabase",
+        cli,
         "db",
         "schema",
         "declarative",
@@ -229,7 +288,7 @@ export async function declarativeCheck(options: DeclarativeOptions = {}): Promis
         "--workdir",
         scratch,
       ],
-      { cwd: scratch, stdout: "pipe", stderr: "pipe", env: { ...process.env, NO_COLOR: "1" } },
+      scratch,
     );
     const [stdout, stderr, exit] = await Promise.all([
       new Response(run.stdout).text(),
@@ -251,9 +310,18 @@ export async function declarativeCheck(options: DeclarativeOptions = {}): Promis
       }
       return [];
     }
-    return generated.flatMap((f) =>
+    const statements = generated.flatMap((f) =>
       splitStatements(readFileSync(join(target, "migrations", f), "utf8")),
     );
+    if (statements.length === 0) {
+      // The CLI wrote a migration, so the two differ; a file this script reads no statement in must
+      // not count as zero.
+      keep = true;
+      throw new Error(
+        `supabase db schema declarative sync wrote ${generated.join(", ")}, in which schema:drift reads no statement; the scratch copy is kept at ${scratch}`,
+      );
+    }
+    return statements;
   } finally {
     if (!keep) rmSync(scratch, { recursive: true, force: true });
   }
