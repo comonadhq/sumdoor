@@ -59,7 +59,9 @@
 //     `create extension` statements of schemas/ to their migration.
 //   - rows: reference data and bucket rows.
 //   - a statement that changes nothing in the catalog: a `revoke` of what was never granted, a grant
-//     the default privileges already made, the order of the columns in a `create table`.
+//     the default privileges already made.
+//   - the order of the columns in a `create table`: the catalog records it (pg_attribute.attnum),
+//     and the sync gives no statement for two columns declared in another order.
 //   - whether schemas/ applies on its own in file order: the sync applied a trigger declared ahead
 //     of its function, and a table declared ahead of the table its foreign key names, as it applies
 //     the real tree.
