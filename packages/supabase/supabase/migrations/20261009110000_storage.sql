@@ -1,7 +1,7 @@
 -- stack lane: ops
 -- Context: Inbox & Documents (vault) · Platform (media, pr-screenshots) · Block: B02/S3 · Band: 00–09
 -- The three Storage buckets and their storage.objects policies. Hand-written and migration-only:
--- schemas/ holds the DDL of Nech's own schemas only, and a bucket is a row, which a diff never emits.
+-- schemas/ holds no storage DDL, and a bucket is a row, not DDL.
 -- Measured on CLI 2.117.0 (pg-delta) with this file out of the migrations: `db diff` emitted the two
 -- policies and the trigger below and not the bucket rows, so its output is never pasted for this
 -- file.
