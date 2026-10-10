@@ -8,20 +8,27 @@
 // the pulled file is repaired just enough to import (drizzle-kit names the `private` schema with a
 // reserved word and leaves `bytea` untyped) and read back through Drizzle's own table metadata; then
 // every file is rendered afresh, so nothing drizzle-kit gets wrong reaches the output. Measured on
-// drizzle-kit 0.31.11 (P7): it drops a policy's USING at random between runs (AGENTS.md §9), renders
-// `'{}'::text[]` as `[""]`, turns the `users → auth.users` foreign key into a self-reference and
-// orders tables differently from run to run. The derived files therefore carry what Drizzle needs to
-// type and build queries — tables, columns, types, nullability, primary keys and defaults — and no
-// policy, constraint, index or foreign key, which live in SQL only. Column types map as follows:
-// `<name>_minor bigint` → minorUnits(), any other `bigint` → safeInteger() (the same exact-number
-// guards under a name that is not money, so a bigint is never read as a silently rounding number),
-// `numeric(20,10)` → fxRate(), `jsonb` → jsonbValue(), `bytea` → bytea(). A `*_minor` column of any
-// other type is refused, because money is `<name>_minor bigint` (ADR 0003 D1), and so is a type with
-// no builder here. Defaults and generated columns are read from the catalog, not from drizzle-kit's
-// rendering. One file per declarative SQL file (`02_currencies.sql` → currencies.ts); every `private`
-// table goes to private.ts. Output is formatted by the repo's Biome. A stack whose applied migrations
-// differ from migrations/ — a version, a file name or a statement — is refused before the pull, so a
-// stale stack never writes stale files (`migrationsOutOfStep`).
+// drizzle-kit 0.31.11 against this tree, the same on four pulls in a row: the two UPDATE policies that
+// carry USING and WITH CHECK (`users_update_own`, `spaces_update_own`) come back with neither, which
+// replayed would be USING (true) (AGENTS.md §9); `'{}'::text[]` is rendered as `[""]`; the
+// `users → auth.users` foreign key becomes a self-reference; and the tables come in an order the SQL
+// does not declare. The derived files therefore carry what Drizzle needs to type and build queries —
+// tables, columns, types, nullability, primary keys and defaults — and no policy, constraint, index
+// or foreign key, which live in SQL only. Column types map as follows: `<name>_minor bigint` →
+// minorUnits(), any other `bigint` → safeInteger() (the same exact-number guards under a name that is
+// not money, so a bigint is never read as a silently rounding number), `numeric(20,10)` → fxRate(),
+// `jsonb` → jsonbValue(), `bytea` → bytea(). A `*_minor` column of any other type is refused, because
+// money is `<name>_minor bigint` (ADR 0003 D1), and so is a type with no builder here. Defaults and
+// generated columns are read from the catalog, not from drizzle-kit's rendering. An array column
+// derives as its element's builder with `.array()`, and a file that holds one says in its header what
+// that type does not promise: `<type>[]` fixes neither dimensions nor NOT NULL elements, so wherever
+// no CHECK refuses it a row can hold a nested array, which arrives nested, or a NULL element, which
+// arrives as the string "NULL" (packages/db's round-trip.test.ts pins both; measured on postgres
+// 3.4.9, whose array parser has no case for an unquoted NULL). One file per declarative SQL file
+// (`02_currencies.sql` → currencies.ts); every `private` table goes to private.ts. Output is
+// formatted by the repo's Biome. A stack whose applied migrations differ from migrations/ — a
+// version, a file name or a statement — is refused before the pull, so a stale stack never writes
+// stale files (`migrationsOutOfStep`).
 import {
   existsSync,
   mkdirSync,
@@ -76,12 +83,16 @@ export class DeriveError extends Error {
 
 // ── The local stack ─────────────────────────────────────────────────────────────────────────────
 
+/** A parsed JSON or TOML value as a record of its keys; `{}` for anything that is not an object. */
+export function recordOf(value: unknown): Record<string, unknown> {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return {};
+  return Object.fromEntries(Object.entries(value));
+}
+
 /** The owner URL of the stack a Supabase directory's config.toml describes (its `[db] port`). */
 export function localDbUrl(supabaseDir = SUPABASE_DIR): string {
-  const config = Bun.TOML.parse(readFileSync(join(supabaseDir, "config.toml"), "utf8")) as {
-    db?: { port?: unknown };
-  };
-  const port = config.db?.port;
+  const config = recordOf(Bun.TOML.parse(readFileSync(join(supabaseDir, "config.toml"), "utf8")));
+  const port = recordOf(config.db).port;
   if (typeof port !== "number") throw new Error(`${supabaseDir}/config.toml has no [db] port`);
   return `postgresql://postgres:postgres@127.0.0.1:${port}/postgres`;
 }
@@ -98,19 +109,20 @@ export async function withSql<T>(url: string, fn: (sql: postgres.Sql) => Promise
 
 // ── drizzle-kit pull ────────────────────────────────────────────────────────────────────────────
 
-/** `drizzle-kit pull` into a temporary directory; returns the pulled schema.ts. */
-export function drizzlePull(url: string): string {
+/**
+ * `drizzle-kit pull` into a temporary directory; returns the pulled schema.ts. A run that exits
+ * non-zero, or that leaves no schema.ts, is an error either way, never an empty schema. `bin` is
+ * drizzle-kit's entry script, which a test replaces with a stand-in.
+ */
+export function drizzlePull(url: string, bin = DRIZZLE_KIT_BIN): string {
   const out = mkdtempSync(join(tmpdir(), "nech-drizzle-pull-"));
   try {
-    const run = Bun.spawnSync(
-      [process.execPath, DRIZZLE_KIT_BIN, "pull", "--config", "drizzle.config.ts"],
-      {
-        cwd: DB_PACKAGE,
-        env: { ...process.env, NECH_DRIZZLE_URL: url, NECH_DRIZZLE_OUT: out },
-        stdout: "pipe",
-        stderr: "pipe",
-      },
-    );
+    const run = Bun.spawnSync([process.execPath, bin, "pull", "--config", "drizzle.config.ts"], {
+      cwd: DB_PACKAGE,
+      env: { ...process.env, NECH_DRIZZLE_URL: url, NECH_DRIZZLE_OUT: out },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
     const file = join(out, "schema.ts");
     if (run.exitCode !== 0 || !existsSync(file)) {
       const output = `${run.stdout.toString()}${run.stderr.toString()}`.trim().split("\n");
@@ -532,11 +544,19 @@ function renderTable(t: TableModel, catalog: Map<string, ColumnCatalog>, problem
   return { code, pgCore, types, vocab, usesSql };
 }
 
-const HEADER = (sources: string[]) =>
+/** What a derived file says of its array columns: the element type is not all that SQL admits. */
+export const ARRAY_NOTE = [
+  "// Arrays: the element types below are not all SQL admits. `<type>[]` fixes neither dimensions nor",
+  "// NOT NULL elements, so a row can hold a nested array, which arrives nested, or a NULL element, which",
+  '// arrives as the string "NULL", wherever no CHECK in the source refuses it (round-trip.test.ts).',
+];
+
+const HEADER = (sources: string[], arrays: boolean) =>
   [
     "// Derived by `bun run schema:derive` (tooling/stack/derive-schema.ts) — never edit by hand: change",
     "// the SQL and re-derive (ADR 0003 D5); `bun run schema:drift` fails while the two disagree. Types and",
     "// queries only: policies, constraints, indexes and foreign keys live in SQL.",
+    ...(arrays ? ARRAY_NOTE : []),
     ...sources.map((source) => `// Source: ${source}`),
   ].join("\n");
 
@@ -599,7 +619,8 @@ export function renderDerived(
     }
     if (schemas.size > 0) pgCore.add("pgSchema");
     const sorted = (s: Set<string>) => [...s].sort().join(", ");
-    const lines = [HEADER([...group.sources].sort()), ""];
+    const arrays = group.tables.some((t) => t.columns.some((c) => c.sqlType.endsWith("[]")));
+    const lines = [HEADER([...group.sources].sort(), arrays), ""];
     if (usesSql) lines.push(`import { sql } from ${q(imports.orm)};`);
     lines.push(`import { ${sorted(pgCore)} } from ${q(imports.pgCore)};`);
     if (types.size > 0) lines.push(`import { ${sorted(types)} } from ${q(imports.types)};`);

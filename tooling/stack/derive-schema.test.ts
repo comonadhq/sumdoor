@@ -1,24 +1,35 @@
 // The derivation's post-processing, without a database (ADR 0003 D5, P7): the repairs that make a
-// pulled file importable, the type mapping, the file rule and the drizzle-kit guard. The end-to-end
-// derivation against a database is in schema-drift.test.ts.
+// pulled file importable, the type mapping — every SQL type it has a builder for, rendered and read
+// back — defaults, identity and generated columns, composite keys, the array note, the file rule,
+// the drizzle-kit guard, a pull that fails, and the pins the measurements were made on. The
+// end-to-end derivation against a database is in schema-drift.test.ts.
 import { afterAll, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { getTableColumns, is, SQL } from "drizzle-orm";
+import { PgDialect, type PgTable } from "drizzle-orm/pg-core";
 import {
   ABSOLUTE_IMPORTS,
+  ARRAY_NOTE,
   type ColumnCatalog,
   DB_PACKAGE,
   DERIVED_SCHEMAS,
   DeriveError,
   declaredTables,
   derivedBuilder,
+  drizzlePull,
   fileForDeclared,
   importTables,
+  localDbUrl,
   modelOf,
+  REPO_ROOT,
+  recordOf,
   renderDerived,
   repairPulled,
+  SUPABASE_DIR,
   type TableModel,
+  writeDerived,
 } from "./derive-schema";
 
 const dirs: string[] = [];
@@ -191,6 +202,223 @@ describe("renderDerived", () => {
   });
 });
 
+/** Renders one table into a scratch file and imports it back. */
+async function rendered(
+  model: TableModel,
+  facts = new Map<string, ColumnCatalog>(),
+): Promise<{ text: string; table: PgTable; model: TableModel }> {
+  const text =
+    renderDerived([model], facts, { fileFor: probeFile, imports: ABSOLUTE_IMPORTS }).get(
+      "probe.ts",
+    ) ?? "";
+  const file = join(scratch(), "probe.ts");
+  writeFileSync(file, text);
+  const tables = await importTables(file);
+  const table = tables.get(model.exportName);
+  const [read] = modelOf(tables);
+  if (!table || !read) throw new Error(`the rendered file does not export ${model.exportName}`);
+  return { text, table, model: read };
+}
+
+describe("every SQL type the derivation has a builder for", () => {
+  // [SQL type as Drizzle spells it, the builder it derives as, the call it renders as]
+  const TYPES: [string, string, string][] = [
+    ["uuid", "uuid", 'uuid("c0")'],
+    ["text", "text", 'text("c1")'],
+    ["boolean", "boolean", 'boolean("c2")'],
+    ["smallint", "smallint", 'smallint("c3")'],
+    ["integer", "integer", 'integer("c4")'],
+    ["date", "date", 'date("c5")'],
+    ["inet", "inet", 'inet("c6")'],
+    ["real", "real", 'real("c7")'],
+    ["double precision", "double precision", 'doublePrecision("c8")'],
+    [
+      "timestamp with time zone",
+      "timestamp with time zone",
+      'timestamp("c9", { withTimezone: true, mode: "string" })',
+    ],
+    ["timestamp", "timestamp", 'timestamp("c10", { mode: "string" })'],
+    ["char(3)", "char(3)", 'char("c11", { length: 3 })'],
+    ["varchar(12)", "varchar(12)", 'varchar("c12", { length: 12 })'],
+    ["numeric(12, 4)", "numeric(12, 4)", 'numeric("c13", { precision: 12, scale: 4 })'],
+    ["text[]", "text[]", 'text("c14").array()'],
+    ["uuid[]", "uuid[]", 'uuid("c15").array()'],
+    ["varchar(8)[]", "varchar(8)[]", 'varchar("c16", { length: 8 }).array()'],
+    ["bigint", "safeInteger", 'safeInteger("c17")'],
+    ["numeric(20, 10)", "fxRate", 'fxRate("c18")'],
+    ["jsonb", "jsonbValue", 'jsonbValue("c19")'],
+    ["bytea", "bytea", 'bytea("c20")'],
+  ];
+
+  test("renders as its builder and reads back as the same SQL type", async () => {
+    const model: TableModel = {
+      ...ledger,
+      columns: TYPES.map(([sqlType], i) => column(`c${i}`, sqlType)),
+    };
+    const { text, model: read } = await rendered(model);
+    for (const [, , call] of TYPES) expect(text).toContain(`: ${call},`);
+    expect(read.columns.map((c) => [c.sqlType, c.builder])).toEqual(
+      TYPES.map(([sqlType, builder]) => [sqlType, builder]),
+    );
+  });
+
+  test("a type outside that list is refused by name, in an array too", () => {
+    for (const sqlType of ["point", "money", "xml", "interval", "time", "json", "point[]"]) {
+      expect(derivedBuilder("public.ledger_probe", column("c", sqlType))).toEqual({
+        refused: `public.ledger_probe.c is ${sqlType}, which tooling/stack/derive-schema.ts has no builder for`,
+      });
+    }
+  });
+});
+
+describe("vocabulary typing", () => {
+  const typed = (table: TableModel) =>
+    renderDerived([table], new Map(), { fileFor: probeFile }).get("probe.ts") ?? "";
+
+  test("a varchar column and an array column are typed with their tuple too", () => {
+    const spaces: TableModel = {
+      ...ledger,
+      exportName: "spaces",
+      name: "spaces",
+      columns: [column("plan", "varchar(12)", { notNull: true })],
+    };
+    expect(typed(spaces)).toContain(
+      'plan: varchar("plan", { length: 12, enum: SPACE_PLANS }).notNull(),',
+    );
+    const admins: TableModel = {
+      ...ledger,
+      exportName: "platformAdminInPrivate",
+      schema: "private",
+      name: "platform_admin",
+      columns: [column("capabilities", "text[]", { notNull: true })],
+    };
+    expect(typed(admins)).toContain(
+      'capabilities: text("capabilities", { enum: PLATFORM_CAPABILITIES }).array().notNull(),',
+    );
+  });
+
+  test("a registered column that is not text is refused: a tuple of text values cannot type it", () => {
+    for (const sqlType of ["integer", "uuid", "integer[]"]) {
+      expect(derivedBuilder("public.spaces", column("plan", sqlType))).toEqual({
+        refused: `public.spaces.plan is ${sqlType}, but vocabularies.ts types it with text values`,
+      });
+    }
+    expect(derivedBuilder("public.spaces", column("plan", "text"))).toEqual({ builder: "text" });
+    // The same type on a column no tuple is registered for derives as itself.
+    expect(derivedBuilder("public.spaces", column("rank", "integer"))).toEqual({
+      builder: "integer",
+    });
+  });
+});
+
+describe("defaults, identity, generated columns and keys, from the catalog", () => {
+  const facts = (entries: Record<string, Partial<ColumnCatalog>>) =>
+    new Map<string, ColumnCatalog>(
+      Object.entries(entries).map(([name, fact]) => [
+        `public.ledger_probe.${name}`,
+        { default: null, generated: null, identity: null, ...fact },
+      ]),
+    );
+
+  test("identity and generated columns render as such, ahead of any default", async () => {
+    const model: TableModel = {
+      ...ledger,
+      columns: [
+        column("always_id", "integer", { notNull: true, hasDefault: true }),
+        column("default_id", "integer", { notNull: true, hasDefault: true }),
+        column("doubled", "integer", { hasDefault: true }),
+        column("stamped", "timestamp with time zone", { notNull: true, hasDefault: true }),
+      ],
+    };
+    const { text, model: read } = await rendered(
+      model,
+      facts({
+        always_id: { identity: "ALWAYS", default: "nextval('x')" },
+        default_id: { identity: "BY DEFAULT" },
+        doubled: { generated: "(always_id * 2)", default: "(always_id * 2)" },
+        stamped: { default: "now()" },
+      }),
+    );
+    expect(text).toContain('alwaysId: integer("always_id").notNull().generatedAlwaysAsIdentity(),');
+    expect(text).toContain(
+      'defaultId: integer("default_id").notNull().generatedByDefaultAsIdentity(),',
+    );
+    expect(text).toContain('doubled: integer("doubled").generatedAlwaysAs(sql`(always_id * 2)`),');
+    expect(text).toContain(".notNull().defaultNow(),");
+    // Drizzle 0.45.3 counts an identity as a default and a generated column as none; the pulled side
+    // of check 2 is read the same way, so the two agree (schema-drift.test.ts's scratch table).
+    expect(read.columns.map((c) => [c.name, c.hasDefault])).toEqual([
+      ["always_id", true],
+      ["default_id", true],
+      ["doubled", false],
+      ["stamped", true],
+    ]);
+  });
+
+  test("a default holding a backtick, a ${ or a backslash reaches Drizzle as Postgres printed it", async () => {
+    const printed = ["'a`b $", "{c} \\d \\n'::text"].join("");
+    const { table } = await rendered(
+      { ...ledger, columns: [column("memo", "text", { hasDefault: true })] },
+      facts({ memo: { default: printed } }),
+    );
+    const fallback = getTableColumns(table).memo?.default;
+    if (!is(fallback, SQL)) throw new Error("the rendered default is not an sql`…` template");
+    expect(new PgDialect().sqlToQuery(fallback).sql).toBe(printed);
+  });
+
+  test("a composite primary key is rendered with its name, and without one when it has none", async () => {
+    const pair = (name: string | undefined): TableModel => ({
+      ...ledger,
+      columns: [
+        column("space_id", "uuid", { notNull: true }),
+        column("day", "date", { notNull: true }),
+      ],
+      primaryKeys: [{ name, columns: ["space_id", "day"] }],
+    });
+    const named = await rendered(pair("ledger_probe_pkey"));
+    expect(named.text).toContain(
+      'primaryKey({ name: "ledger_probe_pkey", columns: [table.spaceId, table.day] })',
+    );
+    expect(named.model.primaryKeys).toEqual([
+      { name: "ledger_probe_pkey", columns: ["space_id", "day"] },
+    ]);
+    const unnamed = await rendered(pair(undefined));
+    expect(unnamed.text).toContain("primaryKey({ columns: [table.spaceId, table.day] })");
+    expect(unnamed.model.primaryKeys.map((pk) => pk.columns)).toEqual([["space_id", "day"]]);
+  });
+});
+
+describe("the array note", () => {
+  test("a file with an array column says what its element type does not promise; one without does not", () => {
+    const withArray =
+      renderDerived([ledger], catalog, { fileFor: probeFile }).get("probe.ts") ?? "";
+    expect(withArray.split("\n").slice(3, 6)).toEqual(ARRAY_NOTE);
+    expect(ARRAY_NOTE.join(" ")).toContain('arrives as the string "NULL"');
+    const without =
+      renderDerived(
+        [{ ...ledger, columns: ledger.columns.filter((c) => !c.sqlType.endsWith("[]")) }],
+        catalog,
+        { fileFor: probeFile },
+      ).get("probe.ts") ?? "";
+    expect(without).not.toContain("Arrays:");
+    expect(without.split("\n")[3]).toBe("// Source: a test model");
+  });
+
+  test("the committed files with an array column carry it", () => {
+    const schemaDir = join(DB_PACKAGE, "src/schema");
+    for (const [file, arrays] of [
+      ["spaces.ts", true],
+      ["private.ts", true],
+      ["users.ts", false],
+      ["currencies.ts", false],
+    ] as const) {
+      const text = readFileSync(join(schemaDir, file), "utf8");
+      expect([file, text.includes(ARRAY_NOTE.join("\n"))]).toEqual([file, arrays]);
+      expect([file, /\.array\(\)/.test(text)]).toEqual([file, arrays]);
+    }
+  });
+});
+
 describe("the file rule", () => {
   test("each v0 table comes from the schemas/ file that creates it, in statement order", () => {
     const declared = declaredTables();
@@ -204,7 +432,174 @@ describe("the file rule", () => {
       source: "packages/supabase/supabase/schemas/02_currencies.sql",
     });
     expect(at("private", "platform_audit")).toMatchObject({ file: "private" });
-    expect(at("public", "made_in_a_migration")).toHaveProperty("refused");
+    expect(at("public", "made_in_a_migration")).toEqual({
+      refused:
+        "public.made_in_a_migration exists in the database but no packages/supabase/supabase/schemas/*.sql file creates it",
+    });
+  });
+
+  test("a `create table` is read whether guarded, quoted or left in public, and never from a comment", () => {
+    const dir = scratch();
+    mkdirSync(join(dir, "schemas"));
+    writeFileSync(
+      join(dir, "schemas/10_ledger.sql"),
+      [
+        "create table public.accounts (id uuid);",
+        "create table if not exists public.wallets (id uuid);",
+        'create table "private"."secrets" (id uuid);',
+        "create table bare (id uuid);",
+        "-- create table public.commented (id uuid);",
+        "",
+      ].join("\n"),
+    );
+    writeFileSync(join(dir, "schemas/11_more.sql"), "create table public.later (id uuid);\n");
+    expect([...declaredTables(dir)]).toEqual([
+      ["public.accounts", { file: "10_ledger.sql", order: 0 }],
+      ["public.wallets", { file: "10_ledger.sql", order: 1 }],
+      ["private.secrets", { file: "10_ledger.sql", order: 2 }],
+      ["public.bare", { file: "10_ledger.sql", order: 3 }],
+      ["public.later", { file: "11_more.sql", order: 4 }],
+    ]);
+    const fileFor = fileForDeclared(dir);
+    expect(fileFor({ ...ledger, name: "wallets" })).toEqual({
+      file: "ledger",
+      source: "packages/supabase/supabase/schemas/10_ledger.sql",
+    });
+    expect(fileFor({ ...ledger, schema: "private", name: "secrets" })).toEqual({
+      file: "private",
+      source: "packages/supabase/supabase/schemas/10_ledger.sql",
+    });
+    expect(fileFor.order({ ...ledger, name: "later" })).toBe(4);
+  });
+});
+
+describe("writing the derived files", () => {
+  test("a .ts file that is no longer derived is removed; other files stay", () => {
+    const dir = scratch();
+    writeFileSync(join(dir, "stale.ts"), "export const stale = 1;\n");
+    writeFileSync(join(dir, "notes.md"), "kept\n");
+    writeDerived(
+      dir,
+      new Map([
+        ["probe.ts", "export const probe = 1;\n"],
+        ["index.ts", 'export * from "./probe";\n'],
+      ]),
+    );
+    expect(existsSync(join(dir, "stale.ts"))).toBe(false);
+    expect(readFileSync(join(dir, "notes.md"), "utf8")).toBe("kept\n");
+    expect(readFileSync(join(dir, "probe.ts"), "utf8")).toBe("export const probe = 1;\n");
+    expect(existsSync(join(dir, "index.ts"))).toBe(true);
+  });
+});
+
+describe("the stack's address and a pull that fails", () => {
+  test("the owner URL is read from config.toml's [db] port", () => {
+    expect(localDbUrl()).toBe("postgresql://postgres:postgres@127.0.0.1:54822/postgres");
+    const dir = scratch();
+    writeFileSync(join(dir, "config.toml"), 'project_id = "x"\n[db]\nport = 56722\n');
+    expect(localDbUrl(dir)).toBe("postgresql://postgres:postgres@127.0.0.1:56722/postgres");
+  });
+
+  test("a config with no [db] port, or a port that is not a number, is refused", () => {
+    for (const config of ['project_id = "x"\n', "[db]\n", '[db]\nport = "54822"\n']) {
+      const dir = scratch();
+      writeFileSync(join(dir, "config.toml"), config);
+      expect(() => localDbUrl(dir)).toThrow(`${dir}/config.toml has no [db] port`);
+    }
+  });
+
+  test("drizzle-kit failing is an error with its exit code, never an empty schema", () => {
+    expect(() => drizzlePull("postgresql://postgres:postgres@127.0.0.1:1/postgres")).toThrow(
+      /^drizzle-kit pull failed \(exit 1\):\n/,
+    );
+  });
+
+  test("a pull that exits non-zero having written a schema, or exits 0 having written none, is an error too", () => {
+    // Stand-ins for drizzle-kit's entry script, run as it is run: with the output directory in the
+    // environment.
+    const standIn = (body: string) => {
+      const file = join(scratch(), "bin.cjs");
+      writeFileSync(file, body);
+      return file;
+    };
+    const writes =
+      'require("node:fs").writeFileSync(require("node:path").join(process.env.NECH_DRIZZLE_OUT, "schema.ts"), "export const partial = 1;\\n");';
+    expect(() => drizzlePull("postgresql://unused", standIn(`${writes} process.exit(2);`))).toThrow(
+      /^drizzle-kit pull failed \(exit 2\):/,
+    );
+    expect(() => drizzlePull("postgresql://unused", standIn("process.exit(0);"))).toThrow(
+      /^drizzle-kit pull failed \(exit 0\):/,
+    );
+    // Positive control: the same stand-in exiting 0 with its file is read.
+    expect(drizzlePull("postgresql://unused", standIn(writes))).toBe("export const partial = 1;\n");
+  });
+});
+
+describe("@nech/db as a package", () => {
+  test("its four entry points resolve, and the root exports what the other three do", async () => {
+    const root = await import("@nech/db");
+    const schema = await import("@nech/db/schema");
+    const types = await import("@nech/db/types");
+    const vocabularies = await import("@nech/db/vocabularies");
+    expect(Object.keys(types).sort()).toEqual([
+      "FxRateError",
+      "MinorUnitsError",
+      "SafeIntegerError",
+      "bytea",
+      "fxRate",
+      "fxRateFromDriver",
+      "fxRateToDriver",
+      "jsonbValue",
+      "minorUnits",
+      "minorUnitsFromDriver",
+      "minorUnitsToDriver",
+      "safeInteger",
+      "safeIntegerFromDriver",
+      "safeIntegerToDriver",
+    ]);
+    expect(Object.keys(schema)).toEqual(
+      expect.arrayContaining(["currencies", "countries", "users", "spaces", "privateSchema"]),
+    );
+    expect(Object.keys(vocabularies)).toEqual(
+      expect.arrayContaining(["SPACE_PLANS", "VOCABULARY_COLUMNS"]),
+    );
+    for (const part of [schema, types, vocabularies]) {
+      expect(Object.keys(root)).toEqual(expect.arrayContaining(Object.keys(part)));
+    }
+  });
+});
+
+// The behaviour derive-schema.ts, fx-rate.ts and round-trip.test.ts record was measured on these
+// versions (DS-106). A change of pin turns this red, so the measurements are made again with it:
+// drizzle-kit's pull (the header of derive-schema.ts), Drizzle's nested `with:` read (fx-rate.ts)
+// and postgres.js's array parser (round-trip.test.ts).
+describe("the pins the measurements were made on", () => {
+  const PINS: Readonly<Record<string, string>> = {
+    "drizzle-orm": "0.45.3",
+    "drizzle-kit": "0.31.11",
+    postgres: "3.4.9",
+  };
+
+  test("the root catalog pins them exactly, and they are what is installed", () => {
+    const root = recordOf(JSON.parse(readFileSync(join(REPO_ROOT, "package.json"), "utf8")));
+    const catalog = recordOf(recordOf(root.workspaces).catalog);
+    for (const [name, version] of Object.entries(PINS)) {
+      expect([name, catalog[name]]).toEqual([name, version]);
+      const installed = recordOf(
+        JSON.parse(readFileSync(join(DB_PACKAGE, "node_modules", name, "package.json"), "utf8")),
+      );
+      expect([name, installed.version]).toEqual([name, version]);
+    }
+  });
+
+  test("the Supabase CLI the drift check was measured on is the one CI installs", () => {
+    const workflow = readFileSync(join(REPO_ROOT, ".github/workflows/check.yml"), "utf8");
+    const pinned =
+      /supabase\/setup-cli@[0-9a-f]{40}[^\n]*\n(?:[^\n]*\n){0,3}?\s+version: (\S+)/.exec(
+        workflow,
+      )?.[1];
+    expect(pinned).toBe("2.117.0");
+    expect(existsSync(join(SUPABASE_DIR, "config.toml"))).toBe(true);
   });
 });
 
@@ -218,22 +613,49 @@ describe("packages/db/drizzle.config.ts", () => {
     expect(config.schemaFilter).toEqual([...DERIVED_SCHEMAS]);
   });
 
-  test("refuses `drizzle-kit generate` before it connects", () => {
-    const bin = join(DB_PACKAGE, "node_modules/drizzle-kit/bin.cjs");
-    const run = Bun.spawnSync(
-      [process.execPath, bin, "generate", "--config", "drizzle.config.ts"],
-      {
+  // Every command that works from TypeScript towards the database; `pull` is the only one allowed.
+  for (const command of ["generate", "migrate", "push", "drop", "export", "up"]) {
+    test(`refuses \`drizzle-kit ${command}\` before it connects`, () => {
+      const bin = join(DB_PACKAGE, "node_modules/drizzle-kit/bin.cjs");
+      const out = scratch();
+      const run = Bun.spawnSync([process.execPath, bin, command, "--config", "drizzle.config.ts"], {
         cwd: DB_PACKAGE,
+        // A port nothing listens on: a command that got as far as connecting would fail otherwise.
         env: {
           ...process.env,
-          NECH_DRIZZLE_URL: "postgresql://unused",
-          NECH_DRIZZLE_OUT: scratch(),
+          NECH_DRIZZLE_URL: "postgresql://postgres:postgres@127.0.0.1:1/postgres",
+          NECH_DRIZZLE_OUT: out,
         },
         stdout: "pipe",
         stderr: "pipe",
-      },
-    );
-    expect(run.exitCode).not.toBe(0);
-    expect(`${run.stdout}${run.stderr}`).toContain("drizzle-kit generate is refused");
+      });
+      expect(run.exitCode).toBe(1);
+      expect(`${run.stdout}${run.stderr}`).toContain(
+        `drizzle-kit ${command} is refused: SQL in packages/supabase/supabase/schemas is the schema's source`,
+      );
+      expect(existsSync(join(out, "schema.ts"))).toBe(false);
+    });
+  }
+
+  test("a run with no URL or no output directory is refused, naming the variable", () => {
+    const bin = join(DB_PACKAGE, "node_modules/drizzle-kit/bin.cjs");
+    for (const missing of ["NECH_DRIZZLE_URL", "NECH_DRIZZLE_OUT"]) {
+      const env: Record<string, string | undefined> = {
+        ...process.env,
+        NECH_DRIZZLE_URL: "postgresql://postgres:postgres@127.0.0.1:1/postgres",
+        NECH_DRIZZLE_OUT: scratch(),
+      };
+      delete env[missing];
+      const run = Bun.spawnSync([process.execPath, bin, "pull", "--config", "drizzle.config.ts"], {
+        cwd: DB_PACKAGE,
+        env,
+        stdout: "pipe",
+        stderr: "pipe",
+      });
+      expect(run.exitCode).toBe(1);
+      expect(`${run.stdout}${run.stderr}`).toContain(
+        `${missing} is unset: run drizzle-kit through \`bun run schema:derive\``,
+      );
+    }
   });
 });

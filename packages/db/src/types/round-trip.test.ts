@@ -296,7 +296,9 @@ describe("a text[] column through Postgres: what the derived element type does n
   test("a two-dimensional value arrives nested in an array typed with a vocabulary", async () => {
     await client`insert into array_probe (id, capabilities) values (4, array[['governance', 'support']])`;
     const [row] = await db.select().from(arrayProbe).where(eq(arrayProbe.id, 4));
+    // Typed as the derived column is, and read as what arrived.
     const capabilities: ("governance" | "support")[] | null | undefined = row?.capabilities;
-    expect(capabilities as unknown).toEqual([["governance", "support"]]);
+    const arrived: unknown = capabilities;
+    expect(arrived).toEqual([["governance", "support"]]);
   });
 });

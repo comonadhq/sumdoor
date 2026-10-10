@@ -1,6 +1,9 @@
 // Derived by `bun run schema:derive` (tooling/stack/derive-schema.ts) — never edit by hand: change
 // the SQL and re-derive (ADR 0003 D5); `bun run schema:drift` fails while the two disagree. Types and
 // queries only: policies, constraints, indexes and foreign keys live in SQL.
+// Arrays: the element types below are not all SQL admits. `<type>[]` fixes neither dimensions nor
+// NOT NULL elements, so a row can hold a nested array, which arrives nested, or a NULL element, which
+// arrives as the string "NULL", wherever no CHECK in the source refuses it (round-trip.test.ts).
 // Source: packages/supabase/supabase/schemas/04_spaces.sql
 
 import { sql } from "drizzle-orm";
