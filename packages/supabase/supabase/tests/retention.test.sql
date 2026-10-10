@@ -221,6 +221,14 @@ comment on table public.retention_probe_shape is
   'x retention: {"rules":[{"keep":"forever","action":"delete"},{"keep":"P30D","action":"delete"},{"keep":"P30D","from":"nope","action":"delete"},{"keep":"global","from":"at","action":"delete"},{"keep":"P30D","from":"note","where":{"missing":"null","note":"maybe"},"action":"archive"},{"keep":"P1Y","from":"at","action":{"null":["note","gone"]},"objects":"gone","ttl":1}],"export_omit":["gone"]}';
 create table public.retention_probe_empty (id integer);
 comment on table public.retention_probe_empty is 'x retention: {"rules":[],"export":true}';
+create table public.retention_probe_kinds (id integer);
+comment on table public.retention_probe_kinds is
+  'x retention: {"rules":["delete",{"keep":"global","where":"all","action":"delete","keep_latest_per":"gone"}],"export":true,"export_omit":"id","ttl":1}';
+-- A clause that uses every key ADR 0022 D1 allows, legally: it must raise no problem, so the
+-- validator refuses nothing a later table may write.
+create table public.retention_probe_full (id integer, at date, kind text, path text, note text);
+comment on table public.retention_probe_full is
+  'x retention: {"rules":[{"keep":"P12M","from":"at","where":{"kind":["a","b"],"note":"null","path":"not_null"},"action":{"null":["path","note"]},"objects":"path","keep_latest_per":"kind"},{"keep":"P7D","from":"at","action":"delete"},{"keep":"space_life","action":"delete"}],"export":true,"export_omit":["note"]}';
 
 select set_eq('select * from pg_temp.retention_problems()',
   array[
@@ -229,6 +237,11 @@ select set_eq('select * from pg_temp.retention_problems()',
     'public.retention_probe_trailing: no retention clause at the end of the table comment',
     'public.retention_probe_json: the retention clause is not JSON',
     'public.retention_probe_empty: rules must be a non-empty array',
+    'public.retention_probe_kinds: unknown key ttl',
+    'public.retention_probe_kinds: export_omit must be an array of columns',
+    'public.retention_probe_kinds: rule 1: not an object',
+    'public.retention_probe_kinds: rule 2: where must be an object',
+    'public.retention_probe_kinds: rule 2: keep_latest_per names no column: gone',
     'public.retention_probe_shape: export must be true or false',
     'public.retention_probe_shape: export_omit names no column: gone',
     'public.retention_probe_shape: rule 1: keep must be space_life, global or P<n>D, P<n>M or P<n>Y',
@@ -244,7 +257,7 @@ select set_eq('select * from pg_temp.retention_problems()',
     'public.retention_probe_shape: rule 6: action nulls no column: gone',
     'public.retention_probe_shape: rule 6: objects names no column: gone'
   ],
-  'planted: a table without a clause, a clause that is not last, malformed JSON and every malformed key are named'
+  'planted: a table without a clause, a clause that is not last, malformed JSON and every malformed key are named; a clause using every allowed key raises nothing'
 );
 
 select * from finish();

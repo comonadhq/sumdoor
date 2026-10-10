@@ -44,22 +44,24 @@ $$;
 
 select is_empty('select * from pg_temp.fk_problems()',
   'every FK from a Space table to spaces or users cascades; every FK from a global table sets null');
+-- Each key with the table it points at: only `users` references auth.users, so every other row leaves
+-- through `users` or `spaces`, and a key retargeted past them reds here.
 select set_eq(
-  $$ select tbl || '.' || fk || ':' || on_delete from pg_temp.person_fks() $$,
+  $$ select tbl || '.' || fk || ' → ' || target || ':' || on_delete from pg_temp.person_fks() $$,
   array[
-    'users.users_id_fkey:cascade',
-    'spaces.spaces_owner_id_fkey:cascade',
-    'private.platform_admin.platform_admin_user_id_fkey:cascade',
-    'private.platform_settings.platform_settings_updated_by_fkey:set null',
-    'private.api_keys.api_keys_space_id_fkey:cascade',
-    'private.api_keys.api_keys_user_id_fkey:cascade',
-    'private.oauth_codes.oauth_codes_user_id_fkey:cascade',
-    'private.oauth_codes.oauth_codes_space_id_fkey:cascade',
-    'private.oauth_tokens.oauth_tokens_user_id_fkey:cascade',
-    'private.oauth_tokens.oauth_tokens_space_id_fkey:cascade',
-    'private.saltedge_customers.saltedge_customers_space_id_fkey:cascade'
+    'users.users_id_fkey → auth.users:cascade',
+    'spaces.spaces_owner_id_fkey → users:cascade',
+    'private.platform_admin.platform_admin_user_id_fkey → users:cascade',
+    'private.platform_settings.platform_settings_updated_by_fkey → users:set null',
+    'private.api_keys.api_keys_space_id_fkey → spaces:cascade',
+    'private.api_keys.api_keys_user_id_fkey → users:cascade',
+    'private.oauth_codes.oauth_codes_user_id_fkey → users:cascade',
+    'private.oauth_codes.oauth_codes_space_id_fkey → spaces:cascade',
+    'private.oauth_tokens.oauth_tokens_user_id_fkey → users:cascade',
+    'private.oauth_tokens.oauth_tokens_space_id_fkey → spaces:cascade',
+    'private.saltedge_customers.saltedge_customers_space_id_fkey → spaces:cascade'
   ],
-  'the B02 foreign keys to spaces and users are the ones the contracts name'
+  'the B02 foreign keys to spaces and users are the ones the contracts name, each pointing at the table its contract names'
 );
 
 -- Planted controls.

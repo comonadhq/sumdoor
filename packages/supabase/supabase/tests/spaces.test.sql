@@ -9,7 +9,7 @@ set search_path = extensions, public;
 -- The acting roles below call pgTAP as themselves: its functions belong to supabase_admin and stay
 -- executable by PUBLIC.
 
-select plan(64);
+select plan(65);
 
 -- Shape.
 select has_table('public', 'users', 'public.users exists');
@@ -61,6 +61,17 @@ select results_eq(
             ('terms_version', 'text', false), ('terms_accepted_at', 'timestamp with time zone', false),
             ('created_at', 'timestamp with time zone', true), ('updated_at', 'timestamp with time zone', true) $$,
   'users: every column has its type and nullability; only id and the two timestamps are not null'
+);
+-- The four foreign keys, each with the table it points at and what it does on delete (c = cascade,
+-- a = no action): a Space leaves through `users`, which alone references auth.users (ADR 0022 D3).
+select results_eq(
+  $$ select c.conname::text collate "default", c.confrelid::regclass::text, c.confdeltype::text
+     from pg_constraint c
+     where c.contype = 'f' and c.conrelid in ('public.users'::regclass, 'public.spaces'::regclass)
+     order by c.conname $$,
+  $$ values ('spaces_base_currency_fkey', 'currencies', 'a'), ('spaces_home_country_fkey', 'countries', 'a'),
+            ('spaces_owner_id_fkey', 'users', 'c'), ('users_id_fkey', 'auth.users', 'c') $$,
+  'users and spaces: each foreign key points at the table the contract names, with its delete rule'
 );
 select ok(
   (select bool_and(relrowsecurity and relforcerowsecurity) from pg_class
