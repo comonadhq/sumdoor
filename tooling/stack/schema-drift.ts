@@ -20,7 +20,7 @@
 // It exits 0 only when both checks ran and reported nothing. A check that could not run — the CLI not
 // installed or failing, the stack stopped, drizzle-kit failing — is reported as such and exits 1; it
 // is never read as zero. A stale stack is reported by check 2 as differences, one for each migration
-// out of step, each naming `supabase db reset`.
+// out of step, each saying to reset the stack first.
 //
 // Check 1 runs `supabase db schema declarative sync --no-apply` (measured on Supabase CLI 2.117.0
 // with pg-delta) in a scratch copy of the Supabase directory: the CLI builds one shadow database from
