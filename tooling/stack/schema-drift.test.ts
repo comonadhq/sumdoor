@@ -647,8 +647,9 @@ describe("check 1: schemas/ vs replayed migrations", () => {
     // Zero here is the measured limit of the check, not agreement. schema-drift.ts's header lists
     // each of these and names the test that holds the prelude, `storage` and `extensions` instead;
     // for a role made outside the prelude, rows, a statement that changes nothing, column order and
-    // file order it names none. A CLI that starts to report one in a schema it is given turns this red; `storage`
-    // and `extensions` are never given to it, so what is planted there stays unseen whatever the CLI.
+    // file order it names none. A CLI that starts to report one in a schema it is given turns this
+    // red; `storage` and `extensions` are never given to it, so what is planted there stays unseen
+    // whatever the CLI.
     expect(unseen).toEqual({ value: [] });
   });
 });
