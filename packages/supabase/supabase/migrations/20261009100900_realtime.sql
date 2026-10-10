@@ -63,3 +63,12 @@ create policy space_topics_receive_own on realtime.messages
     extension = 'broadcast'
     and topic in (select 'space:' || s.id::text from private.space_ids_for_user() s (id))
   );
+
+-- Not Realtime: the `updated_at` trigger of private.platform_settings (06_private_platform.sql).
+-- util.set_updated_at() is declared in 08_functions.sql, after 06, and 08's migration
+-- (20261009100600) runs before the table exists, so neither file can hold the trigger while each
+-- migration holds its schema file's statements one for one (supabase-layout.test.ts). This is the
+-- first file after both.
+create trigger platform_settings_set_updated_at
+  before update on private.platform_settings
+  for each row execute function util.set_updated_at();

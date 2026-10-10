@@ -1,10 +1,7 @@
 -- stack lane: ops
 -- Context: Platform · Block: B02/S3 · Band: 00–09
--- Hand-written from schemas/06_private_platform.sql, plus the `platform_settings` updated_at trigger
--- that schemas/08_functions.sql attaches beside util.set_updated_at() (applied by 20261009100600),
--- because the local `db diff` never reads schemas/ (AGENTS.md §9); B02/S4's schema-drift check
--- proves the two agree. The schema file's last function, private.storage_no_truncate(), is created
--- by 20261009110000_storage.sql instead, which attaches it to storage.objects.
+-- Hand-written from schemas/06_private_platform.sql, because the local `db diff` never reads
+-- schemas/ (AGENTS.md §9); B02/S4's schema-drift check proves the two agree.
 
 -- ── private.platform_admin ─────────────────────────────────────────────────────────────────────────
 
@@ -288,7 +285,25 @@ alter table private.platform_settings force row level security;
 revoke all on table private.platform_settings from public, anon, authenticated, nech_jobs;
 grant select, insert, update, delete on table private.platform_settings to nech_service;
 
--- From schemas/08_functions.sql: util.set_updated_at() exists since 20261009100600.
-create trigger platform_settings_set_updated_at
-  before update on private.platform_settings
-  for each row execute function util.set_updated_at();
+-- ── private.storage_no_truncate() ──────────────────────────────────────────────────────────────────
+
+-- Refuses TRUNCATE on storage.objects for every role. Supabase grants TRUNCATE there to anon and
+-- authenticated, postgres cannot revoke it because it does not own the table, and TRUNCATE ignores
+-- RLS, so any User could otherwise empty every Space's Vault in one statement. The trigger is
+-- attached by <ts>_storage.sql (20261009110000), beside the buckets, because schemas/ holds no
+-- storage DDL. EXECUTE goes to no role (DS-73): a trigger fires without it.
+create function private.storage_no_truncate()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  raise exception 'TRUNCATE on storage.% is refused: objects are removed through the Storage API or a service door', tg_table_name
+    using errcode = '42501';
+end;
+$$;
+
+comment on function private.storage_no_truncate() is
+  'Refuses TRUNCATE on storage.objects: Supabase grants TRUNCATE to anon and authenticated there, postgres cannot revoke it, and TRUNCATE ignores RLS.';
+
+revoke all on function private.storage_no_truncate() from public;

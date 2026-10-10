@@ -1,4 +1,4 @@
--- Context: Platform · Block: B02/S3
+-- Context: Platform · Block: B02/S3 · Band: 00–09
 -- The staff plane of 06_private_platform.sql (ADR 0009 D3, D6; DZ-81): platform_admin is never
 -- self-granted, platform_audit is written only by private.record_platform_operation() and changed
 -- only by its two app.privacy_op writers, and platform_settings is reached only on a service
@@ -6,9 +6,8 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = extensions, public;
--- pgTAP's functions, when this transaction creates them, start callable by no one (DS-73); the acting
--- roles below need them, for this transaction only.
-grant execute on all functions in schema extensions to public;
+-- The acting roles below call pgTAP as themselves: its functions belong to supabase_admin and stay
+-- executable by PUBLIC; nech_api needs only USAGE on extensions, for this transaction only.
 grant usage on schema extensions to nech_api;
 -- The owner may administer the runtime roles but not act as them (PostgreSQL 16+; AGENTS.md §9).
 grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;

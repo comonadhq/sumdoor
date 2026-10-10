@@ -1,8 +1,8 @@
--- Context: Agentic (api_keys, oauth_*) · Connections (provider_credentials, saltedge_customers) ·
--- Block: B02/S3 · Band: 00–09 (spine)
--- The credentials plane (ADR 0009 D3, D5; ADR 0011 D3–D4; D49 as amended by D68): API keys, the
--- OAuth 2.1 authorisation server's state, Provider tokens and the Salt Edge Partner customer. Only
--- hashes or ciphertext of a secret are stored. Each table is ENABLE + FORCE RLS; no role that honours
+-- Context: Agentic · Connections · Block: B02/S3 · Band: 00–09 (spine)
+-- The credentials plane (ADR 0009 D3, D5; ADR 0011 D3–D4; D49 as amended by D68): API keys and the
+-- OAuth 2.1 authorisation server's state (Agentic: api_keys, oauth_*), Provider tokens and the Salt
+-- Edge Partner customer (Connections: provider_credentials, saltedge_customers). Only hashes or
+-- ciphertext of a secret are stored. Each table is ENABLE + FORCE RLS; no role that honours
 -- RLS holds a grant (the missing grant is the control), and each carries a restrictive
 -- `private.is_aal2()` policy, so any permissive policy a later Block adds for a credential view
 -- answers only an AAL2 session. The service rungs run as nech_service, which bypasses RLS: AAL2 for

@@ -52,25 +52,9 @@ grant usage on schema storage to nech_service;
 grant select on table storage.buckets to nech_service;
 grant select, insert, update, delete on table storage.objects to nech_service;
 
--- TRUNCATE: refused on storage.objects, whoever asks. The function's DDL is mirrored in
--- schemas/06_private_platform.sql (a `private` function); the trigger is here, beside the buckets,
--- because schemas/ holds no storage DDL. EXECUTE goes to no role (DS-73): a trigger fires without it.
-create function private.storage_no_truncate()
-returns trigger
-language plpgsql
-set search_path = ''
-as $$
-begin
-  raise exception 'TRUNCATE on storage.% is refused: objects are removed through the Storage API or a service door', tg_table_name
-    using errcode = '42501';
-end;
-$$;
-
-comment on function private.storage_no_truncate() is
-  'Refuses TRUNCATE on storage.objects: Supabase grants TRUNCATE to anon and authenticated there, postgres cannot revoke it, and TRUNCATE ignores RLS.';
-
-revoke all on function private.storage_no_truncate() from public;
-
+-- TRUNCATE: refused on storage.objects, whoever asks. private.storage_no_truncate() is declared in
+-- schemas/06_private_platform.sql and created by 20261009100700 (a `private` function); the trigger
+-- is here, beside the buckets, because schemas/ holds no storage DDL.
 create trigger objects_no_truncate
   before truncate on storage.objects
   for each statement execute function private.storage_no_truncate();

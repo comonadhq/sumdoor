@@ -1,4 +1,4 @@
--- Context: Access · Platform · Block: B02/S3
+-- Context: Access · Platform · Block: B02/S3 · Band: 00–09
 -- The cascade rule (ADR 0022 D3; DZ-81): a Space leaves with its auth user, so every foreign key from
 -- a Space table to `spaces` or `users` (or `auth.users`) is ON DELETE CASCADE, and every foreign key
 -- from a global table to them is ON DELETE SET NULL, so a global row outlives the User who touched

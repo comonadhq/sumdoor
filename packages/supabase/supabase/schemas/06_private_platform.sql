@@ -5,7 +5,8 @@
 -- rest: `private`'s default privileges give `nech_service` DML on every table (DS-72), narrowed
 -- below where a table must be narrower; `anon`, `authenticated` and `nech_jobs` hold nothing (the
 -- missing grant is the control). The `updated_at` trigger of `platform_settings` is attached in
--- 08_functions.sql, beside `util.set_updated_at()`. The file ends with the TRUNCATE guard that
+-- 09_realtime.sql: `util.set_updated_at()` is declared in 08_functions.sql, after this file, and
+-- 08's migration runs before this file's. The file ends with the TRUNCATE guard that
 -- 20261009110000_storage.sql attaches to storage.objects.
 
 -- ── private.platform_admin ─────────────────────────────────────────────────────────────────────────

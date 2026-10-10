@@ -1,4 +1,4 @@
--- Context: Agentic · Connections · Block: B02/S3
+-- Context: Agentic · Connections · Block: B02/S3 · Band: 00–09
 -- The credentials plane of 07_private_credentials.sql (ADR 0009 D3, D5; ADR 0011 D3–D4; DZ-68): six
 -- tables behind the missing grant and a restrictive AAL2 policy, `resource` on codes and tokens, the
 -- cascades from spaces and users, saltedge_customers' EULA timestamp, and
@@ -6,9 +6,8 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = extensions, public;
--- pgTAP's functions, when this transaction creates them, start callable by no one (DS-73); the acting
--- roles below need them, for this transaction only.
-grant execute on all functions in schema extensions to public;
+-- The acting roles below call pgTAP as themselves: its functions belong to supabase_admin and stay
+-- executable by PUBLIC.
 -- The owner may administer the runtime roles but not act as them (PostgreSQL 16+; AGENTS.md §9).
 grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
 

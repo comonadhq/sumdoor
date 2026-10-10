@@ -1,4 +1,4 @@
--- Context: Access · Platform · Agentic · Connections · Block: B02/S3 · step 11 (persona review)
+-- Context: Access · Platform · Agentic · Connections · Block: B02/S3 · Band: 00–09 · step 11 (persona review)
 -- The persona matrix on private.* and realtime.messages (ADR 0009 D8; REVIEW.md persona pairs): the
 -- owner, another User, a Platform Admin (an AAL2 User with a platform_admin row), nech_jobs and
 -- nech_service (a service transaction), plus anon and nech_api before its role switch. A DENY by
@@ -8,9 +8,8 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = extensions, public;
--- pgTAP's functions, when this transaction creates them, start callable by no one (DS-73); the acting
--- roles below need them, for this transaction only.
-grant execute on all functions in schema extensions to public;
+-- The acting roles below call pgTAP as themselves: its functions belong to supabase_admin and stay
+-- executable by PUBLIC; nech_api needs only USAGE on extensions, for this transaction only.
 grant usage on schema extensions to nech_api;
 -- The owner may administer the runtime roles but not act as them (PostgreSQL 16+; AGENTS.md §9).
 grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
@@ -67,7 +66,8 @@ begin
   perform set_config('request.jwt.claims', (select claims from persona p where p.who = as_user.who), true);
 end;
 $$;
--- Functions start callable by no one (DS-73); the acting roles call this one inside the transaction.
+-- Functions the owner creates start callable by no runtime role (DS-73); the acting roles call this
+-- one inside the transaction.
 grant execute on function pg_temp.as_user(text) to public;
 
 select pg_temp.as_user('owner');

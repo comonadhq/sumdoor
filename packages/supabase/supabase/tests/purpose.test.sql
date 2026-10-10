@@ -1,4 +1,4 @@
--- Context: Platform · Block: B02/S3
+-- Context: Platform · Block: B02/S3 · Band: 00–09
 -- Data minimisation (D68, ADR 0009 D5): every stored field has a documented purpose, and a field
 -- without one is not collected. Every column of every ordinary or partitioned table in `public` and
 -- `private` carries a non-empty `comment on column`; a gap fails naming schema.table.column. A

@@ -1,4 +1,4 @@
--- Context: Inbox & Documents · Platform · Block: B02/S3
+-- Context: Inbox & Documents · Platform · Block: B02/S3 · Band: 00–09
 -- The buckets of <ts>_storage.sql: `vault` is private and keyed on the first path segment, the
 -- Space id, so one User never reads or creates another Space's objects; `media` is public and
 -- written only as nech_service; `pr-screenshots` is public and written by no runtime role (CI's S3
@@ -9,9 +9,8 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = extensions, public;
--- pgTAP's functions, when this transaction creates them, start callable by no one (DS-73); the acting
--- roles below need them, for this transaction only.
-grant execute on all functions in schema extensions to public;
+-- The acting roles below call pgTAP as themselves: its functions belong to supabase_admin and stay
+-- executable by PUBLIC; nech_api needs only USAGE on extensions, for this transaction only.
 grant usage on schema extensions to nech_api;
 -- The owner may administer the runtime roles but not act as them (PostgreSQL 16+; AGENTS.md §9).
 grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;

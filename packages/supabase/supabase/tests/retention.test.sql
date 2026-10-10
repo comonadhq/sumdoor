@@ -1,4 +1,4 @@
--- Context: Platform · Block: B02/S3
+-- Context: Platform · Block: B02/S3 · Band: 00–09
 -- Retention is data (DZ-81, ADR 0022 D1): every ordinary or partitioned table in `public` and
 -- `private` has a comment that ends `retention: <json>`, read here with ::jsonb and validated key by
 -- key; a problem fails naming the table. Then each B02 table's clause is compared with S3's list
