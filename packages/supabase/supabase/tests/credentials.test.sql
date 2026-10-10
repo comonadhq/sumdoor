@@ -11,7 +11,7 @@ set search_path = extensions, public;
 -- The owner may administer the runtime roles but not act as them (PostgreSQL 16+; AGENTS.md §9).
 grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
 
-select plan(68);
+select plan(100);
 
 insert into auth.users (id, email) values
   ('11111111-1111-4111-8111-111111111111', 'credentials-owner@test.nech.localhost'),
@@ -71,6 +71,157 @@ select columns_are('private', 'saltedge_customers',
   'saltedge_customers holds the customer id and the EULA timestamp, nothing about the person');
 select col_not_null('private', 'saltedge_customers', 'eula_accepted_at', 'eula_accepted_at is NOT NULL');
 select col_default_is('private', 'api_keys', 'prefix', 'nech_pat_', 'the key prefix defaults to nech_pat_');
+-- Every column's type, nullability and default, in column order: the contract row names the
+-- columns, 07_private_credentials.sql declares the rest. A secret is a hash (text) or ciphertext
+-- (bytea), never the value.
+create function pg_temp.columns_of(tbl regclass)
+returns table (col text, typ text, not_null boolean, def text) language sql as $$
+  select a.attname::text collate "default", format_type(a.atttypid, a.atttypmod), a.attnotnull,
+         pg_get_expr(d.adbin, d.adrelid)
+  from pg_attribute a
+  left join pg_attrdef d on d.adrelid = a.attrelid and d.adnum = a.attnum
+  where a.attrelid = tbl and a.attnum > 0 and not a.attisdropped
+  order by a.attnum
+$$;
+select results_eq(
+  $$ select * from pg_temp.columns_of('private.api_keys') $$,
+  $$ values ('id', 'uuid', true, 'gen_random_uuid()'), ('space_id', 'uuid', true, null), ('user_id', 'uuid', true, null),
+            ('name', 'text', true, null), ('hash', 'text', true, null), ('prefix', 'text', true, '''nech_pat_''::text'),
+            ('hint', 'text', true, null), ('scopes', 'text[]', true, null),
+            ('disabled_tools', 'text[]', true, '''{}''::text[]'), ('last_used_at', 'timestamp with time zone', false, null),
+            ('expires_at', 'timestamp with time zone', false, null), ('revoked_at', 'timestamp with time zone', false, null),
+            ('created_at', 'timestamp with time zone', true, 'now()') $$,
+  'api_keys: every column has its type, nullability and default'
+);
+select results_eq(
+  $$ select * from pg_temp.columns_of('private.oauth_clients') $$,
+  $$ values ('id', 'uuid', true, 'gen_random_uuid()'), ('client_id', 'text', true, null),
+            ('client_secret_hash', 'text', false, null), ('name', 'text', true, null),
+            ('redirect_uris', 'text[]', true, null), ('scopes', 'text[]', true, null),
+            ('registration_kind', 'text', true, null), ('client_metadata_url', 'text', false, null),
+            ('created_at', 'timestamp with time zone', true, 'now()') $$,
+  'oauth_clients: every column has its type, nullability and default'
+);
+select results_eq(
+  $$ select * from pg_temp.columns_of('private.oauth_codes') $$,
+  $$ values ('code_hash', 'text', true, null::text), ('client_id', 'text', true, null), ('user_id', 'uuid', true, null),
+            ('space_id', 'uuid', true, null), ('scopes', 'text[]', true, null), ('code_challenge', 'text', true, null),
+            ('code_challenge_method', 'text', true, null), ('redirect_uri', 'text', true, null),
+            ('resource', 'text', false, null), ('expires_at', 'timestamp with time zone', true, null),
+            ('used_at', 'timestamp with time zone', false, null) $$,
+  'oauth_codes: every column has its type and nullability; resource is nullable text'
+);
+select results_eq(
+  $$ select * from pg_temp.columns_of('private.oauth_tokens') $$,
+  $$ values ('token_hash', 'text', true, null::text), ('refresh_token_hash', 'text', true, null),
+            ('client_id', 'text', true, null), ('user_id', 'uuid', true, null), ('space_id', 'uuid', true, null),
+            ('scopes', 'text[]', true, null), ('resource', 'text', false, null),
+            ('expires_at', 'timestamp with time zone', true, null),
+            ('refresh_expires_at', 'timestamp with time zone', true, null),
+            ('revoked_at', 'timestamp with time zone', false, null),
+            ('last_used_at', 'timestamp with time zone', false, null) $$,
+  'oauth_tokens: every column has its type and nullability; resource is nullable text'
+);
+select results_eq(
+  $$ select * from pg_temp.columns_of('private.provider_credentials') $$,
+  $$ values ('connection_id', 'uuid', true, null::text), ('provider', 'text', true, null),
+            ('access_token_enc', 'bytea', true, null), ('refresh_token_enc', 'bytea', false, null),
+            ('key_version', 'integer', true, null), ('rotated_at', 'timestamp with time zone', true, 'now()') $$,
+  'provider_credentials: every column has its type, nullability and default; the tokens are bytea'
+);
+select results_eq(
+  $$ select * from pg_temp.columns_of('private.saltedge_customers') $$,
+  $$ values ('space_id', 'uuid', true, null::text), ('customer_id', 'text', true, null),
+            ('eula_accepted_at', 'timestamp with time zone', true, null),
+            ('created_at', 'timestamp with time zone', true, 'now()') $$,
+  'saltedge_customers: every column has its type, nullability and default'
+);
+-- Every primary, unique and foreign key, with the table and column a foreign key points at and what
+-- it does on delete (c = cascade).
+create function pg_temp.keys_of(tbl regclass)
+returns table (name text, kind text, cols text, target text, target_cols text, on_delete text) language sql as $$
+  select c.conname::text collate "default", c.contype::text,
+         (select string_agg(a.attname::text, ',' order by k.ord)
+          from unnest(c.conkey) with ordinality k (num, ord)
+          join pg_attribute a on a.attrelid = c.conrelid and a.attnum = k.num),
+         (select n.nspname::text || '.' || r.relname::text
+          from pg_class r join pg_namespace n on n.oid = r.relnamespace where r.oid = c.confrelid),
+         (select string_agg(a.attname::text, ',' order by k.ord)
+          from unnest(c.confkey) with ordinality k (num, ord)
+          join pg_attribute a on a.attrelid = c.confrelid and a.attnum = k.num),
+         case when c.contype = 'f' then c.confdeltype::text end
+  from pg_constraint c
+  where c.conrelid = tbl and c.contype in ('p', 'u', 'f')
+  order by c.conname
+$$;
+select results_eq(
+  $$ select * from pg_temp.keys_of('private.api_keys') $$,
+  $$ values ('api_keys_hash_key', 'u', 'hash', null::text, null::text, null::text),
+            ('api_keys_pkey', 'p', 'id', null, null, null),
+            ('api_keys_space_id_fkey', 'f', 'space_id', 'public.spaces', 'id', 'c'),
+            ('api_keys_user_id_fkey', 'f', 'user_id', 'public.users', 'id', 'c') $$,
+  'api_keys: id is the primary key, hash is unique, and the row goes with public.spaces and public.users'
+);
+select results_eq(
+  $$ select * from pg_temp.keys_of('private.oauth_clients') $$,
+  $$ values ('oauth_clients_client_id_key', 'u', 'client_id', null::text, null::text, null::text),
+            ('oauth_clients_pkey', 'p', 'id', null, null, null) $$,
+  'oauth_clients: id is the primary key and client_id is unique; a global table with no foreign key'
+);
+select results_eq(
+  $$ select * from pg_temp.keys_of('private.oauth_codes') $$,
+  $$ values ('oauth_codes_client_id_fkey', 'f', 'client_id', 'private.oauth_clients', 'client_id', 'c'),
+            ('oauth_codes_pkey', 'p', 'code_hash', null, null, null),
+            ('oauth_codes_space_id_fkey', 'f', 'space_id', 'public.spaces', 'id', 'c'),
+            ('oauth_codes_user_id_fkey', 'f', 'user_id', 'public.users', 'id', 'c') $$,
+  'oauth_codes: code_hash is the primary key, and the row goes with its client, public.spaces and public.users'
+);
+select results_eq(
+  $$ select * from pg_temp.keys_of('private.oauth_tokens') $$,
+  $$ values ('oauth_tokens_client_id_fkey', 'f', 'client_id', 'private.oauth_clients', 'client_id', 'c'),
+            ('oauth_tokens_pkey', 'p', 'token_hash', null, null, null),
+            ('oauth_tokens_refresh_token_hash_key', 'u', 'refresh_token_hash', null, null, null),
+            ('oauth_tokens_space_id_fkey', 'f', 'space_id', 'public.spaces', 'id', 'c'),
+            ('oauth_tokens_user_id_fkey', 'f', 'user_id', 'public.users', 'id', 'c') $$,
+  'oauth_tokens: token_hash is the primary key, refresh_token_hash is unique, and the row goes with its client, public.spaces and public.users'
+);
+select results_eq(
+  $$ select * from pg_temp.keys_of('private.provider_credentials') $$,
+  $$ values ('provider_credentials_pkey', 'p', 'connection_id', null::text, null::text, null::text) $$,
+  'provider_credentials: connection_id is the primary key; its foreign key lands with connections (B13)'
+);
+select results_eq(
+  $$ select * from pg_temp.keys_of('private.saltedge_customers') $$,
+  $$ values ('saltedge_customers_customer_id_key', 'u', 'customer_id', null::text, null::text, null::text),
+            ('saltedge_customers_pkey', 'p', 'space_id', null, null, null),
+            ('saltedge_customers_space_id_fkey', 'f', 'space_id', 'public.spaces', 'id', 'c') $$,
+  'saltedge_customers: space_id is the primary key and goes with public.spaces; customer_id is unique'
+);
+select results_eq(
+  $$ select i.indexname::text collate "default", i.indexdef from pg_indexes i
+     where i.schemaname = 'private'
+       and i.tablename in ('api_keys', 'oauth_clients', 'oauth_codes', 'oauth_tokens', 'provider_credentials',
+                           'saltedge_customers')
+       and i.indexname not in (select c.conname from pg_constraint c where c.connamespace = 'private'::regnamespace)
+     order by 1 $$,
+  $$ values
+     ('api_keys_space_id_idx', 'CREATE INDEX api_keys_space_id_idx ON private.api_keys USING btree (space_id)'),
+     ('api_keys_user_id_idx', 'CREATE INDEX api_keys_user_id_idx ON private.api_keys USING btree (user_id)'),
+     ('oauth_codes_client_id_idx', 'CREATE INDEX oauth_codes_client_id_idx ON private.oauth_codes USING btree (client_id)'),
+     ('oauth_codes_space_id_idx', 'CREATE INDEX oauth_codes_space_id_idx ON private.oauth_codes USING btree (space_id)'),
+     ('oauth_codes_user_id_idx', 'CREATE INDEX oauth_codes_user_id_idx ON private.oauth_codes USING btree (user_id)'),
+     ('oauth_tokens_client_id_idx', 'CREATE INDEX oauth_tokens_client_id_idx ON private.oauth_tokens USING btree (client_id)'),
+     ('oauth_tokens_space_id_idx', 'CREATE INDEX oauth_tokens_space_id_idx ON private.oauth_tokens USING btree (space_id)'),
+     ('oauth_tokens_user_id_idx', 'CREATE INDEX oauth_tokens_user_id_idx ON private.oauth_tokens USING btree (user_id)') $$,
+  'every foreign key column that no key already indexes has its own index, so a cascade never scans the table'
+);
+-- The one purpose the Data minimisation contract row quotes for this plane, word for word (D68).
+select is(
+  (select col_description(a.attrelid, a.attnum) from pg_attribute a
+   where a.attrelid = 'private.saltedge_customers'::regclass and a.attname = 'eula_accepted_at'),
+  'when the User accepted the Salt Edge EULA on the first Salt Edge connect; Salt Edge requires it',
+  'eula_accepted_at states the purpose the contract row gives it, word for word'
+);
 
 -- ── The missing grant is the control ──────────────────────────────────────────────────────────────
 select is(
@@ -209,6 +360,113 @@ select throws_ok(
      values (gen_random_uuid(), 'manual', '\x00', 1) $$,
   '23514', null, 'a manual or csv Connection holds no Provider tokens'
 );
+select lives_ok(
+  $$ insert into private.provider_credentials (connection_id, provider, access_token_enc, key_version)
+     values ('88888888-8888-4888-8888-888888888888', 'saltedge', '\x00', 1) $$,
+  'a saltedge Connection holds Provider tokens, as a plaid one does'
+);
+select throws_ok(
+  $$ insert into private.provider_credentials (connection_id, provider, access_token_enc, key_version)
+     values (gen_random_uuid(), 'plaid', '\x00', 0) $$,
+  '23514', 'new row for relation "provider_credentials" violates check constraint "provider_credentials_key_version_check"',
+  'a key version starts at 1'
+);
+select lives_ok(
+  $$ insert into private.oauth_clients (client_id, name, redirect_uris, scopes, registration_kind,
+                                        client_metadata_url)
+     values ('https://client.example/meta.json', 'CIMD', array['https://client.example/cb'], array['read'], 'cimd',
+             'https://client.example/meta.json') $$,
+  'a cimd client is registered with its metadata document URL'
+);
+select lives_ok(
+  $$ insert into private.oauth_clients (client_id, name, redirect_uris, scopes, registration_kind)
+     values ('client-static', 'Static', array['https://static.example/cb'], array['read'], 'static') $$,
+  'a static client is registered'
+);
+select throws_ok(
+  $$ insert into private.oauth_clients (client_id, name, redirect_uris, scopes, registration_kind)
+     values ('', 'X', array['https://x'], array['read'], 'dcr') $$,
+  '23514', 'new row for relation "oauth_clients" violates check constraint "oauth_clients_client_id_check"',
+  'a client has a client id'
+);
+select throws_ok(
+  $$ insert into private.oauth_clients (client_id, name, redirect_uris, scopes, registration_kind)
+     values ('client-nameless', '', array['https://x'], array['read'], 'dcr') $$,
+  '23514', 'new row for relation "oauth_clients" violates check constraint "oauth_clients_name_check"',
+  'a client has a name for the consent page'
+);
+select throws_ok(
+  $$ insert into private.oauth_clients (client_id, name, redirect_uris, scopes, registration_kind)
+     values ('client-no-redirect', 'X', '{}', array['read'], 'dcr') $$,
+  '23514', 'new row for relation "oauth_clients" violates check constraint "oauth_clients_redirect_uris_check"',
+  'a client registers at least one redirect URI'
+);
+select throws_ok(
+  $$ insert into private.api_keys (space_id, user_id, name, hash, hint, scopes)
+     select space_id, user_id, '', 'hash-check-name', 'x', array['read'] from persona where who = 'owner' $$,
+  '23514', 'new row for relation "api_keys" violates check constraint "api_keys_name_check"', 'a key has a name'
+);
+select throws_ok(
+  $$ insert into private.api_keys (space_id, user_id, name, hash, hint, scopes)
+     select space_id, user_id, 'CLI', '', 'x', array['read'] from persona where who = 'owner' $$,
+  '23514', 'new row for relation "api_keys" violates check constraint "api_keys_hash_check"', 'a key has a hash'
+);
+select throws_ok(
+  $$ insert into private.api_keys (space_id, user_id, name, hash, prefix, hint, scopes)
+     select space_id, user_id, 'CLI', 'hash-check-prefix', '', 'x', array['read'] from persona where who = 'owner' $$,
+  '23514', 'new row for relation "api_keys" violates check constraint "api_keys_prefix_check"', 'a key has a prefix'
+);
+select throws_ok(
+  $$ insert into private.api_keys (space_id, user_id, name, hash, hint, scopes)
+     select space_id, user_id, 'CLI', 'hash-check-hint', '', array['read'] from persona where who = 'owner' $$,
+  '23514', 'new row for relation "api_keys" violates check constraint "api_keys_hint_check"', 'a key has a hint'
+);
+select throws_ok(
+  $$ insert into private.oauth_codes (code_hash, client_id, user_id, space_id, scopes, code_challenge,
+                                      code_challenge_method, redirect_uri, expires_at)
+     select '', 'client-claude', user_id, space_id, array['read'], 'c', 'S256', 'https://x', now()
+     from persona where who = 'owner' $$,
+  '23514', 'new row for relation "oauth_codes" violates check constraint "oauth_codes_code_hash_check"',
+  'a code has a hash'
+);
+select throws_ok(
+  $$ insert into private.oauth_codes (code_hash, client_id, user_id, space_id, scopes, code_challenge,
+                                      code_challenge_method, redirect_uri, expires_at)
+     select 'code-no-challenge', 'client-claude', user_id, space_id, array['read'], '', 'S256', 'https://x', now()
+     from persona where who = 'owner' $$,
+  '23514', 'new row for relation "oauth_codes" violates check constraint "oauth_codes_code_challenge_check"',
+  'a code has a PKCE challenge'
+);
+select throws_ok(
+  $$ insert into private.oauth_tokens (token_hash, refresh_token_hash, client_id, user_id, space_id, scopes,
+                                       expires_at, refresh_expires_at)
+     select '', 'refresh-check-1', 'client-claude', user_id, space_id, array['read'], now(), now()
+     from persona where who = 'owner' $$,
+  '23514', 'new row for relation "oauth_tokens" violates check constraint "oauth_tokens_token_hash_check"',
+  'an access token has a hash'
+);
+select throws_ok(
+  $$ insert into private.oauth_tokens (token_hash, refresh_token_hash, client_id, user_id, space_id, scopes,
+                                       expires_at, refresh_expires_at)
+     select 'token-check-2', '', 'client-claude', user_id, space_id, array['read'], now(), now()
+     from persona where who = 'owner' $$,
+  '23514', 'new row for relation "oauth_tokens" violates check constraint "oauth_tokens_refresh_token_hash_check"',
+  'a refresh token has a hash'
+);
+select throws_ok(
+  $$ insert into private.oauth_tokens (token_hash, refresh_token_hash, client_id, user_id, space_id, scopes,
+                                       expires_at, refresh_expires_at)
+     select 'token-check-3', 'refresh-owner', 'client-claude', user_id, space_id, array['read'], now(), now()
+     from persona where who = 'other' $$,
+  '23505', 'duplicate key value violates unique constraint "oauth_tokens_refresh_token_hash_key"',
+  'a refresh token hash is unique: it renews one grant'
+);
+select throws_ok(
+  $$ update private.saltedge_customers set customer_id = ''
+     where space_id = (select space_id from persona where who = 'owner') $$,
+  '23514', 'new row for relation "saltedge_customers" violates check constraint "saltedge_customers_customer_id_check"',
+  'a Salt Edge customer has an id'
+);
 reset role;
 
 -- ── The restrictive AAL2 policy ───────────────────────────────────────────────────────────────────
@@ -241,7 +499,7 @@ select ok(
 select is(
   (select array_agg(r order by r) from unnest(array['anon','authenticated','nech_api','nech_service','nech_jobs']) r
    where has_function_privilege(r, 'private.space_has_active_client(uuid)', 'EXECUTE')),
-  array['authenticated'], 'space_has_active_client: EXECUTE to authenticated only'
+  array['authenticated'], 'space_has_active_client: of the runtime roles, only authenticated executes it'
 );
 -- Start from the OAuth grant alone: the owner's key is revoked first.
 update private.api_keys set revoked_at = now() where hint = 'owner';
@@ -293,7 +551,30 @@ select throws_ok($$ select private.space_has_active_client(gen_random_uuid()) $$
   'anon cannot call space_has_active_client');
 reset role;
 
--- ── Cascades from spaces and users (ADR 0022 D3) ──────────────────────────────────────────────────
+-- ── Cascades from an OAuth client, from spaces and from users (ADR 0022 D3) ────────────────────
+insert into private.oauth_clients (client_id, name, redirect_uris, scopes, registration_kind)
+values ('client-gone', 'Gone', array['https://gone'], array['read'], 'dcr');
+insert into private.oauth_codes (code_hash, client_id, user_id, space_id, scopes, code_challenge,
+                                 code_challenge_method, redirect_uri, expires_at)
+select 'code-gone', 'client-gone', user_id, space_id, array['read'], 'c', 'S256', 'https://gone', now()
+from persona where who = 'other';
+insert into private.oauth_tokens (token_hash, refresh_token_hash, client_id, user_id, space_id, scopes,
+                                  expires_at, refresh_expires_at)
+select 'token-gone', 'refresh-gone', 'client-gone', user_id, space_id, array['read'], now(), now()
+from persona where who = 'other';
+select results_eq(
+  $$ select (select count(*)::int from private.oauth_codes where code_hash = 'code-gone'),
+            (select count(*)::int from private.oauth_tokens where token_hash = 'token-gone') $$,
+  $$ values (1, 1) $$,
+  'control: the client''s code and token are present before the client is deleted'
+);
+delete from private.oauth_clients where client_id = 'client-gone';
+select results_eq(
+  $$ select (select count(*)::int from private.oauth_codes where code_hash = 'code-gone'),
+            (select count(*)::int from private.oauth_tokens where token_hash = 'token-gone') $$,
+  $$ values (0, 0) $$,
+  'deleting an OAuth client removes its codes and tokens'
+);
 delete from public.spaces where id = (select space_id from persona where who = 'other');
 select results_eq(
   $$ select (select count(*)::int from private.saltedge_customers where customer_id = 'se-other'),
@@ -314,15 +595,6 @@ select results_eq(
   $$ values (0, 0, 0, 0) $$,
   'deleting the auth user cascades through users and spaces to every credential row of the Space'
 );
-insert into private.oauth_clients (client_id, name, redirect_uris, scopes, registration_kind)
-values ('client-gone', 'Gone', array['https://gone'], array['read'], 'dcr');
-insert into private.oauth_tokens (token_hash, refresh_token_hash, client_id, user_id, space_id, scopes,
-                                  expires_at, refresh_expires_at)
-select 'token-gone', 'refresh-gone', 'client-gone', s.owner_id, s.id, array['read'], now(), now()
-from public.spaces s limit 1;
-delete from private.oauth_clients where client_id = 'client-gone';
-select is((select count(*)::int from private.oauth_tokens where token_hash = 'token-gone'), 0,
-  'deleting an OAuth client removes its tokens');
 
 select * from finish();
 rollback;
