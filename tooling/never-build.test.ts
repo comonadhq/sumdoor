@@ -202,6 +202,8 @@ describe("planted controls", () => {
       devDependencies: { [QUEUE_DEP]: "5.0.0" },
       overrides: { [QUEUE_DEP]: "5.0.0" },
     }),
+    // Outside the scanned set: dep reads every package.json, code only the scanned files (D2).
+    "scripts/probe/package.json": manifest("probe", { dependencies: { [QUEUE_DEP]: "5.0.0" } }),
     "apps/dashboard/src/realtime.ts": `const topic = "space:1";\nchannel.on("${PG_CHANGES}", topic);\n`,
     "apps/api/src/nul.ts": `// a stray\u0000 byte\nchannel.on("${PG_CHANGES}");\n`,
     "packages/db/migrations/0001_money.sql": `create table t (\n  amount ${DECIMAL} not null\n);\n`,
@@ -249,6 +251,13 @@ describe("planted controls", () => {
     ]);
   });
 
+  test("dep: a package.json outside the scanned set reds too, since dep reads every package.json", () => {
+    const queue = rule(list, "dep", (x) => x.pattern === QUEUE_DEP);
+    expect(hits).toContain(
+      `scripts/probe/package.json:5: dep ${QUEUE_DEP} — row 2: ${queue.reason}`,
+    );
+  });
+
   test("code: a Postgres Changes subscription in a .ts file reds on its line", () => {
     const r = rule(list, "code", (x) => x.pattern === PG_CHANGES);
     expect(hits).toContain(
@@ -289,6 +298,7 @@ describe("planted controls", () => {
       "packages/shell/package.json:5",
       "packages/ui/package.json:5",
       `${RAILWAY}:0`,
+      "scripts/probe/package.json:5",
     ]);
   });
 });
