@@ -262,9 +262,9 @@ select throws_ok(
 );
 reset role;
 select set_config('request.jwt.claims', '', true);
--- With neither app.audit_actor_id nor a JWT subject, a write is the owner's bootstrap alone (the
--- first insert of this section). A service transaction that names no acting User is refused: it can
--- neither mint a Platform Admin nor widen one (DS-110).
+-- With neither app.audit_actor_id nor a JWT subject, an INSERT or UPDATE is the owner's bootstrap
+-- alone (the first insert of this section). A service transaction that names no acting User is
+-- refused: it can neither mint a Platform Admin nor widen one (DS-110). A DELETE is not guarded.
 set local role nech_service;
 select throws_ok(
   $$ insert into private.platform_admin (user_id, capabilities)
