@@ -1,7 +1,8 @@
 // never-name gate (ADR 0001 D2, DZ-72): no text file carries a token whose SHA-256 is listed in
 // never-name.sha256. The list holds hashes only, so it never carries a word, and nothing here
 // ever prints a token — a hit is reported as file:line and the hash's first 8 hex characters, and
-// a file whose path itself carries a listed token is named by its position in git's listing.
+// a file whose path carries a listed token, as a word or inside a longer one, is named by its
+// position in git's listing.
 // Standalone in B01/S2; B03/S1 folds it into docs:check as the never-name leg.
 //
 // Listing: `git ls-files -co --exclude-standard` — every tracked file (the contract) plus every
@@ -88,7 +89,7 @@ function readText(path: string): string | null {
 }
 
 // The token stays inside this module: callers get the line and the hash prefix only.
-type Match = { line: number; prefix: string; token: string };
+type Match = { line: number; prefix: string };
 
 function matchText(text: string, hashes: ReadonlySet<string>, cache: Map<string, string>): Match[] {
   const matches: Match[] = [];
@@ -104,7 +105,7 @@ function matchText(text: string, hashes: ReadonlySet<string>, cache: Map<string,
       }
       if (hashes.has(hash) && !seen.has(hash)) {
         seen.add(hash);
-        matches.push({ line: i + 1, prefix: hash.slice(0, 8), token });
+        matches.push({ line: i + 1, prefix: hash.slice(0, 8) });
       }
     }
   });
@@ -131,6 +132,19 @@ export function scanPath(
   return [...found].map((prefix) => ({ index, prefix }));
 }
 
+// True when any part of the lower-cased path's words, part of a longer word included
+// (`<token>Client.ts`), hashes to a listed entry: printing such a path would print a token.
+function pathCarriesToken(path: string, hashes: ReadonlySet<string>): boolean {
+  for (const word of path.toLowerCase().split(TOKEN_SPLIT)) {
+    for (let start = 0; start < word.length; start++) {
+      for (let end = start + 1; end <= word.length; end++) {
+        if (hashes.has(sha256(word.slice(start, end)))) return true;
+      }
+    }
+  }
+  return false;
+}
+
 export function scanTree(root: string, hashes: ReadonlySet<string>): Scan {
   const cache = new Map<string, string>();
   const scanned: string[] = [];
@@ -152,12 +166,15 @@ export function scanTree(root: string, hashes: ReadonlySet<string>): Scan {
     const text = readText(join(root, file));
     if (text === null) continue;
     scanned.push(file);
-    // A path that holds the token inside a longer word (`<token>Client.ts`) is no path hit, but
-    // printing it would still print the token, so such a content hit is named by position too.
-    const lower = file.toLowerCase();
+    const matches = matchText(text, hashes, cache);
+    if (matches.length === 0) continue;
+    // A path that holds a listed token inside a longer word (`<token>Client.ts`) is no path hit,
+    // but printing it would print that token — whichever token the content matched — so such a
+    // file's content hits are named by position too.
+    const byPosition = hidden.has(file) || pathCarriesToken(file, hashes);
     const index = hidden.get(file) ?? positions.get(file) ?? 0;
-    for (const { line, prefix, token } of matchText(text, hashes, cache)) {
-      if (hidden.has(file) || lower.includes(token)) pathHits.push({ index, line, prefix });
+    for (const { line, prefix } of matches) {
+      if (byPosition) pathHits.push({ index, line, prefix });
       else hits.push({ file, line, prefix });
     }
   }

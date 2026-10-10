@@ -1,4 +1,4 @@
--- Context: Access · Block: B02/S2
+-- Context: Access · Block: B02/S2 · Band: 00–09
 -- users and spaces: the sign-up trigger creates exactly one users row and one Space with an Inbox slug
 -- and no market fact; an Auth email change reaches users.email (DS-76); owner_id is unique; the owner reads exactly one Space and another User none
 -- (ADR 0004 D1, D3; DZ-77). Users are simulated by inserting into auth.users and setting
@@ -6,15 +6,62 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = extensions, public;
--- pgTAP's functions, when this transaction creates them, start callable by no one (DS-73); the acting
--- roles below need them, for this transaction only.
-grant execute on all functions in schema extensions to public;
+-- The acting roles below call pgTAP as themselves: its functions belong to supabase_admin and stay
+-- executable by PUBLIC.
 
-select plan(43);
+select plan(64);
 
 -- Shape.
 select has_table('public', 'users', 'public.users exists');
 select has_table('public', 'spaces', 'public.spaces exists');
+select columns_are('public', 'users', array['id', 'email', 'full_name', 'locale', 'timezone', 'date_format',
+  'number_format', 'onboarded_at', 'checklist_dismissed_at', 'analytics_consent', 'analytics_consent_at',
+  'terms_version', 'terms_accepted_at', 'created_at', 'updated_at'],
+  'users has exactly the contract''s columns: no home_country (DZ-77), no avatar_path (DZ-81)');
+select columns_are('public', 'spaces', array['id', 'owner_id', 'name', 'base_currency', 'home_country',
+  'inbox_slug', 'inbox_slug_rotated_at', 'plan', 'flags', 'settings', 'last_active_at', 'created_at',
+  'updated_at'],
+  'spaces has exactly the contract''s columns');
+select col_is_pk('public', 'users', 'id', 'users.id is the primary key');
+select col_is_pk('public', 'spaces', 'id', 'spaces.id is the primary key');
+select is(
+  (select array_agg(a.attname::text order by a.attnum) from pg_attribute a
+   where a.attrelid = 'public.spaces'::regclass and a.attnum > 0 and not a.attisdropped and a.attnotnull),
+  array['id', 'owner_id', 'inbox_slug', 'plan', 'flags', 'settings', 'created_at', 'updated_at'],
+  'spaces: id, owner_id, inbox_slug, plan, flags, settings and the two timestamps are not null'
+);
+select col_type_is('public', 'spaces', 'last_active_at', 'date',
+  'last_active_at is a date: written at most once a day (ADR 0022 D5)');
+-- Every column's type and nullability, in column order: the types ADR 0004 D1, ADR 0012 D2, ADR 0022
+-- D5 and the contract row state, the others as 03_users.sql and 04_spaces.sql declare them. The two
+-- market columns are char(n): as text, their foreign keys would accept and store a padded code.
+select results_eq(
+  $$ select a.attname::text collate "default", format_type(a.atttypid, a.atttypmod), a.attnotnull
+     from pg_attribute a
+     where a.attrelid = 'public.spaces'::regclass and a.attnum > 0 and not a.attisdropped
+     order by a.attnum $$,
+  $$ values ('id', 'uuid', true), ('owner_id', 'uuid', true), ('name', 'text', false),
+            ('base_currency', 'character(3)', false), ('home_country', 'character(2)', false),
+            ('inbox_slug', 'text', true), ('inbox_slug_rotated_at', 'timestamp with time zone', false),
+            ('plan', 'text', true), ('flags', 'text[]', true), ('settings', 'jsonb', true),
+            ('last_active_at', 'date', false), ('created_at', 'timestamp with time zone', true),
+            ('updated_at', 'timestamp with time zone', true) $$,
+  'spaces: every column has its type and nullability; base_currency is char(3) and home_country char(2)'
+);
+select results_eq(
+  $$ select a.attname::text collate "default", format_type(a.atttypid, a.atttypmod), a.attnotnull
+     from pg_attribute a
+     where a.attrelid = 'public.users'::regclass and a.attnum > 0 and not a.attisdropped
+     order by a.attnum $$,
+  $$ values ('id', 'uuid', true), ('email', 'text', false), ('full_name', 'text', false),
+            ('locale', 'text', false), ('timezone', 'text', false), ('date_format', 'text', false),
+            ('number_format', 'text', false), ('onboarded_at', 'timestamp with time zone', false),
+            ('checklist_dismissed_at', 'timestamp with time zone', false),
+            ('analytics_consent', 'text', false), ('analytics_consent_at', 'timestamp with time zone', false),
+            ('terms_version', 'text', false), ('terms_accepted_at', 'timestamp with time zone', false),
+            ('created_at', 'timestamp with time zone', true), ('updated_at', 'timestamp with time zone', true) $$,
+  'users: every column has its type and nullability; only id and the two timestamps are not null'
+);
 select ok(
   (select bool_and(relrowsecurity and relforcerowsecurity) from pg_class
    where oid in ('public.users'::regclass, 'public.spaces'::regclass)),
@@ -58,12 +105,35 @@ select is_empty(
        and not a.attisdropped and coalesce(col_description(a.attrelid, a.attnum), '') = '' $$,
   'every users and spaces column states its purpose'
 );
-select is(
-  (select array_agg(substring(obj_description(t, 'pg_class') from 'retention: (.*)$')::jsonb #>> '{rules,0,keep}'
-                    order by t::text)
-   from unnest(array['public.spaces'::regclass, 'public.users'::regclass]) t),
-  array['space_life', 'space_life'],
-  'users and spaces end their comment with a parseable space_life retention clause'
+-- The purposes the contract row spells out (docs/product/blocks/B02.md, `users`, `spaces`), word for word.
+select results_eq(
+  $$ select (c.relname::text || '.' || a.attname::text) collate "default", col_description(a.attrelid, a.attnum)
+     from pg_attribute a join pg_class c on c.oid = a.attrelid
+     where (c.oid = 'public.users'::regclass
+            and a.attname in ('full_name', 'onboarded_at', 'checklist_dismissed_at', 'analytics_consent',
+                              'analytics_consent_at', 'terms_version', 'terms_accepted_at'))
+        or (c.oid = 'public.spaces'::regclass and a.attname in ('home_country', 'plan', 'last_active_at'))
+     order by c.relname, a.attname $$,
+  $$ values
+     ('spaces.home_country', 'the country whose tax year, local Categories and connect-flow default the Space uses'),
+     ('spaces.last_active_at', 'when the User last used the Space; drives the 24-month inactivity erasure and its warnings (DZ-81)'),
+     ('spaces.plan', 'Entitlement set read by requirePlan; written only by the billing service and the superadmin door (DZ-79, ADR 0020)'),
+     ('users.analytics_consent', 'the User''s answer on dashboard analytics: browser capture starts only after granted, server events stop on denied (DZ-81)'),
+     ('users.analytics_consent_at', 'when the User gave that answer'),
+     ('users.checklist_dismissed_at', 'when the User hid Home''s Get started checklist'),
+     ('users.full_name', 'optional; the name the User typed in Settings › General, used to greet the User in the shell, emails and the Assistant; never copied from OAuth, never sent to a Provider'),
+     ('users.onboarded_at', 'when the User saved home country and Base currency; until set, the dashboard redirects to /onboarding and Space mutations answer 409'),
+     ('users.terms_accepted_at', 'when the User accepted that version'),
+     ('users.terms_version', 'the version of Nech''s Terms the User accepted, confirming they are 18 or over; onboarding asks again when the Terms change (DZ-77)') $$,
+  'the ten purposes the contract row states are the column comments, word for word (D68)'
+);
+select results_eq(
+  $$ select t::text collate "default",
+            substring(obj_description(t, 'pg_class') from 'retention: (.*)$') collate "default"
+     from unnest(array['public.spaces'::regclass, 'public.users'::regclass]) t order by 1 $$,
+  $$ values ('spaces', '{"rules":[{"keep":"space_life","action":"delete"}],"export":true}'),
+            ('users', '{"rules":[{"keep":"space_life","action":"delete"}],"export":true}') $$,
+  'the users and spaces comments end with their retention clause: space_life, delete, exported (DS-79)'
 );
 
 -- Sign-up: the owner arrives with an OAuth-style name and picture, which the trigger must not read.
@@ -98,6 +168,15 @@ select ok(
 select is(
   (select plan from public.spaces where owner_id = '11111111-1111-4111-8111-111111111111'),
   'beta', 'a new Space starts on the beta plan'
+);
+select ok(
+  (select flags = '{}' and settings = '{}'::jsonb and created_at = now()
+   from public.spaces where owner_id = '11111111-1111-4111-8111-111111111111'),
+  'a new Space starts with no flags, empty settings and its creation time'
+);
+select is(
+  (select analytics_consent from public.users where id = '11111111-1111-4111-8111-111111111111'),
+  null, 'a new User has given no analytics answer: analytics_consent is null, never granted by default'
 );
 select is(
   (select full_name from public.users where id = '11111111-1111-4111-8111-111111111111'),
@@ -137,10 +216,44 @@ select throws_ok(
   '23514', null, 'a slug outside the alphabet is refused'
 );
 select throws_ok(
+  $$ update public.spaces set inbox_slug = 'abcdefghj'
+     where owner_id = '11111111-1111-4111-8111-111111111111' $$,
+  '23514', null, 'a 9-character slug is refused'
+);
+select throws_ok(
+  $$ update public.spaces set inbox_slug = 'abcdefghjkm'
+     where owner_id = '11111111-1111-4111-8111-111111111111' $$,
+  '23514', null, 'an 11-character slug is refused'
+);
+select throws_ok(
+  $$ update public.spaces set inbox_slug = 'ABCDEFGHJK'
+     where owner_id = '11111111-1111-4111-8111-111111111111' $$,
+  '23514', null, 'an upper-case slug is refused'
+);
+select throws_ok(
   $$ update public.spaces set inbox_slug = (select inbox_slug from public.spaces
        where owner_id = '22222222-2222-4222-8222-222222222222')
      where owner_id = '11111111-1111-4111-8111-111111111111' $$,
   '23505', null, 'inbox_slug is unique'
+);
+
+-- analytics_consent holds the User's answer or nothing (DZ-81): no third stored value.
+select throws_ok(
+  $$ update public.users set analytics_consent = 'unset'
+     where id = '11111111-1111-4111-8111-111111111111' $$,
+  '23514', null, 'an analytics_consent outside granted and denied is refused'
+);
+select lives_ok(
+  $$ do $d$
+     declare
+       v text;
+     begin
+       foreach v in array array['granted', 'denied', null] loop
+         update public.users set analytics_consent = v where id = '11111111-1111-4111-8111-111111111111';
+       end loop;
+     end
+     $d$ $$,
+  'granted, denied and null (no answer) pass the CHECK'
 );
 
 -- Isolation through RLS.
@@ -222,10 +335,33 @@ select is(
   1, 'and still holds exactly one Space'
 );
 
--- A generator that always collides fails the sign-up after three draws, leaving no half-made User.
+-- Two collisions in a row: the trigger redraws twice, so the third draw still lands (DS-78).
+alter sequence slug_draws restart;
 create or replace function util.generate_inbox(size integer default 10)
 returns text language sql volatile set search_path = '' as $$
-  select s.inbox_slug from public.spaces s where s.owner_id = '11111111-1111-4111-8111-111111111111'
+  select case when nextval('pg_temp.slug_draws') <= 2
+    then (select s.inbox_slug from public.spaces s where s.owner_id = '11111111-1111-4111-8111-111111111111')
+    else 'abcdefghjm' end
+$$;
+select lives_ok(
+  $$ insert into auth.users (id, email)
+     values ('55555555-5555-4555-8555-555555555555', 'spaces-fifth@test.nech.localhost') $$,
+  'a sign-up whose first two slugs collide still succeeds'
+);
+select is(
+  (select inbox_slug from public.spaces where owner_id = '55555555-5555-4555-8555-555555555555'),
+  'abcdefghjm', 'it takes the third draw'
+);
+
+-- A generator that always collides fails the sign-up after three draws, leaving no half-made User.
+-- The stand-in counts its calls on the sequence, which a rolled-back insert does not rewind.
+alter sequence slug_draws restart;
+create or replace function util.generate_inbox(size integer default 10)
+returns text language plpgsql volatile set search_path = '' as $$
+begin
+  perform nextval('pg_temp.slug_draws');
+  return (select s.inbox_slug from public.spaces s where s.owner_id = '11111111-1111-4111-8111-111111111111');
+end
 $$;
 select throws_ok(
   $$ insert into auth.users (id, email)
@@ -233,9 +369,33 @@ select throws_ok(
   '23505', null, 'a slug that keeps colliding fails the sign-up'
 );
 select is(
+  (select last_value::int from slug_draws), 3, 'after exactly three draws: the first and two redraws'
+);
+select is(
   (select count(*)::int from public.users where id = '44444444-4444-4444-8444-444444444444'),
   0, 'and leaves no users row behind'
 );
+
+-- Only a slug collision is redrawn. A stand-in trigger raises a unique violation in the name of
+-- another constraint; the sign-up must end on it at once, having drawn one slug, never three.
+alter sequence slug_draws restart;
+create function pg_temp.other_unique_violation() returns trigger language plpgsql as $$
+begin
+  raise exception 'stand-in unique violation'
+    using errcode = '23505', constraint = 'spaces_owner_id_key';
+end
+$$;
+create trigger other_unique_violation before insert on public.spaces
+  for each row execute function pg_temp.other_unique_violation();
+select throws_ok(
+  $$ insert into auth.users (id, email)
+     values ('66666666-6666-4666-8666-666666666666', 'spaces-sixth@test.nech.localhost') $$,
+  '23505', null, 'a unique violation that is not the slug''s fails the sign-up'
+);
+select is(
+  (select last_value::int from slug_draws), 1, 'after one draw: only a slug collision is redrawn'
+);
+drop trigger other_unique_violation on public.spaces;
 
 select * from finish();
 rollback;

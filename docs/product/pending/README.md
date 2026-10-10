@@ -1,6 +1,6 @@
 # Pending register rows — fragments, id blocks and the fold
 
-**What:** where a session writes the two things every session must report that would otherwise land on the same line of the same file: its block's [`programme.md`](../programme.md) §5 status line and any new [`decision-log.md`](../decision-log.md) `DS-n` row. One file per branch, `docs/product/pending/<branch-slug>.md`, ids numbered from the id block the board allocated to the session's **stack lane**. The board's daily docs PR folds every fragment on `main` into the two registers and deletes it. **Why:** three concurrent lanes each append to §5 and the decision log; every squash merge makes the other open PRs dirty and each rebase costs a full CI run — a file no other branch touches cannot conflict (`D14`). Defects and hidden work are GitHub issues ([`programme.md`](../programme.md) §7), so they never need a fragment. **How:** the rules below; `bun run docs:check` (B03) enforces the shape, the id blocks and uniqueness across `main` and this directory.
+**What:** where a session writes the two things every session must report that would otherwise land on the same line of the same file: its block's [`programme.md`](../programme.md) §5 status line and any new [`decision-log.md`](../decision-log.md) `DS-n` row. One file per branch, `docs/product/pending/<branch-slug>.md`, ids numbered from the id block the board allocated to the session's **stack lane**. The board's daily docs PR folds every fragment on `main` into the two registers and deletes it. **Why:** three concurrent lanes each append to §5 and the decision log; every squash merge makes the other open PRs dirty and each merge of `main` into them costs a full CI run — a file no other branch touches cannot conflict (`D14`). Defects and hidden work are GitHub issues ([`programme.md`](../programme.md) §7), so they never need a fragment. **How:** the rules below; `bun run docs:check` (B03) enforces the shape, the id blocks and uniqueness across `main` and this directory.
 
 ## The rule
 
@@ -58,5 +58,6 @@ Appended by the board's docs PR; a row is never edited once a fragment may use i
 | 2026-10-08 | `c` | DS-41–DS-60 | first block |
 | 2026-10-08 | `ops` | DS-61–DS-80 | first block (spine sessions and B01–B06) |
 | 2026-10-08 | board | DS-81–DS-100 | the board's own rows, written straight into the register by its docs PR, never through a fragment |
+| 2026-10-09 | `ops` | DS-101–DS-120 | second ops block; allocated by the board on 2026-10-09 because B02/S3 reached DS-80 |
 
 The next block per lane is allocated beside the first fold that finds a lane within five ids of its ceiling; a lane with two blocks spends the older first (rule 3).

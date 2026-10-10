@@ -1,17 +1,16 @@
--- Context: Access · Platform · Block: B02/S2
+-- Context: Access · Platform · Block: B02/S2 · Band: 00–09
 -- The RLS helpers of 05_private_helpers.sql (ADR 0004 D3, ADR 0009 D3–D6): attributes, the EXECUTE
 -- grant each states (DS-73), their answers for the owner, another User and a caller with no subject,
 -- and the policy template every later Space table copies.
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = extensions, public;
--- pgTAP's functions, when this transaction creates them, start callable by no one (DS-73); the acting
--- roles below need them, for this transaction only.
-grant execute on all functions in schema extensions to public;
+-- The acting roles below call pgTAP as themselves: its functions belong to supabase_admin and stay
+-- executable by PUBLIC.
 -- The owner may administer the runtime roles but not act as them (PostgreSQL 16+; AGENTS.md §9).
 grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
 
-select plan(38);
+select plan(40);
 
 -- Attributes: STABLE, SECURITY DEFINER, empty search_path, all five present.
 select has_function('private', 'space_ids_for_user', array[]::name[], 'private.space_ids_for_user() exists');
@@ -27,6 +26,18 @@ select is_empty(
                      'private.has_platform_capability(text)'::regprocedure, 'private.is_aal2()'::regprocedure)
        and not (p.prosecdef and p.provolatile = 's' and p.proconfig = array['search_path=""']) $$,
   'every helper is STABLE, SECURITY DEFINER and runs with an empty search_path'
+);
+-- The caller is read once per statement: every auth.uid() in a helper's body sits in a scalar subquery,
+-- which Postgres plans as an initPlan (ADR 0004 D3); is_aal2 reads the claims the same way.
+select is_empty(
+  $$ select p.oid::regprocedure::text from pg_proc p
+     where (p.oid in ('private.space_ids_for_user()'::regprocedure, 'private.owns_space(uuid)'::regprocedure,
+                      'private.is_platform_admin()'::regprocedure,
+                      'private.has_platform_capability(text)'::regprocedure)
+            and (p.prosrc !~ '\(select auth\.uid\(\)\)'
+                 or regexp_replace(p.prosrc, '\(select auth\.uid\(\)\)', '', 'g') ~ 'auth\.uid\(\)'))
+        or (p.oid = 'private.is_aal2()'::regprocedure and p.prosrc !~ '\(select auth\.jwt\(\) ->> ''aal''\)') $$,
+  'every helper reads the caller as (select auth.uid()) or (select auth.jwt() …), the initPlan shape'
 );
 select function_returns('private', 'space_ids_for_user', array[]::name[], 'setof uuid',
   'space_ids_for_user returns a set, so a shared Space later changes only its body (ADR 0004 D3)');
@@ -148,6 +159,8 @@ select is(private.has_platform_capability('governance'), true, 'the admin holds 
 select is(private.has_platform_capability('support'), false, 'the admin does not hold support');
 select throws_ok($$ select private.has_platform_capability('owner') $$, '22023', null,
   'an unknown capability raises 22023 instead of answering false');
+select throws_ok($$ select private.has_platform_capability(null) $$, '22023', null,
+  'a null capability raises 22023 too');
 reset role;
 
 -- superAdminProcedure checks the same helpers inside its service transaction, as nech_service, which

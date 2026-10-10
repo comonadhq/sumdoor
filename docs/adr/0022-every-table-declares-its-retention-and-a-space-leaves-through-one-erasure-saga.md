@@ -5,7 +5,6 @@
 - **Deciders:** Alex (owner; decided by delegation 2026-10-08)
 - **Implements:** D81 (DZ-81; G9, #160), D68 (every stored field has a documented purpose), D66 (Trigger run data carries IDs only), D62 (PostHog and Sentry), D36 (Anthropic only, through the AI Gateway); the erasure steps DZ-79 (the Stripe Customer) and DZ-84 (the Test-access record) require
 - **Amends:** 0004 — the GDPR delete order becomes `access.erase_space` (§D3 here); 0005 — the `access.privacy_sweep` cron owns every retention purge and the `space.erasure_started` consumers join the task ids; 0006 — §D5's `profile.delete` scope and §D7's deletion-grace allowlist (§D4 here); 0008 — §D5's retention windows, Provider removal on disconnect and Salt Edge customer deletion on erasure; 0009 — §D3 adds `private.deleted_spaces` and `private.retention_runs` and the two `platform_audit` exceptions; 0014 — the erasure of a whole Space is the one exception to "never deleted" (§D7) (each rewritten in place under ADR 0010 D6)
-- **Amended:** 2026-10-09 by DS-72 (session B02/S1; for the board to ratify as a DZ row) — `private.erase_auth_user(user_id)` is executable by `nech_service` only, in place of `nech_api` (§D3)
 - **Builds on:** 0003, 0004, 0005 (D2, crons), 0006 (D4, D5, D7), 0008 (D2 Agency, D5), 0009 (D3, D5, D6), 0014 (D7's erasure exception), 0019 (D5), 0020 (D6)
 - **Context:** Access (owner) · Platform · every context that owns a table
 
@@ -72,7 +71,9 @@ Implements D81, ADR 0014 D7's exception, and the erasure steps of DZ-79 and DZ-8
 | Plan | Access (billing) | the Plan is cancelled with ADR 0020 D6's cooling-off refund, judged at the request date, and the Stripe Customer is deleted (DZ-79) |
 | Analytics | Access | the PostHog person is deleted |
 | Platform | Platform | any `<provider>.test_access` record naming the Space is deleted, with a `platform_audit` row whose actor is `system` — the one writer of that record besides the superadmin door (DZ-84); `private.redact_platform_audit(space_id)` |
-| Auth | Access | `private.erase_auth_user(user_id)` — SECURITY DEFINER, EXECUTE for `nech_service` only — refuses unless the tombstone is due with `providers_done_at` and `files_done_at` set; the `auth.users` delete cascades through `users` and `spaces` to every Space row; the saga stamps `completed_at` and emits `space.erased` |
+| Auth | Access | `private.erase_auth_user(user_id)` — SECURITY DEFINER, EXECUTE for `nech_api` only — refuses unless the tombstone is due with `providers_done_at` and `files_done_at` set; the `auth.users` delete cascades through `users` and `spaces` to every Space row; the saga stamps `completed_at` and emits `space.erased` |
+
+> **Amended 2026-10-09 by B02/S1 — who executes `private.erase_auth_user(user_id)` (DS-72).** Replaced, in the Auth row: “SECURITY DEFINER, EXECUTE for `nech_api` only”. A reader who trusted it would grant EXECUTE to `nech_api`, which since B02/S1 holds no privilege in its own name and acts only after `SET LOCAL ROLE` (ADR 0009 §D4 as amended by B02/S1, DS-72); the API calls the function on a service rung, as `nech_service`, so it is executable by `nech_service` only. Source: PR #239; DS-72, ratified by DZ-85.
 
 The saga completes ≤ 30 days after the request. The tombstone's own clause nulls its ids 90 days after `completed_at`, deletes the dated row after 6 years, and deletes a cancelled row 90 days after `cancelled_at`. `private.reapply_erasures()`, run by the owner after any restore, re-deletes the Space rows, the auth users and the restored `storage.objects` metadata of every tombstone still holding ids.
 
@@ -94,6 +95,8 @@ Implements D81 and D62.
 - Server events pass per-event `.strict()` zod allow-lists (door, tool, scope, status, code, duration_ms, client_kind, via, requestId) with `distinct_id = users.id`; on `denied` they stop and the PostHog person is deleted.
 - Sentry's browser capture runs under Sch A1 ¶4(2)(d).
 - Display-preference cookies (`nech_home_layout`, the table-settings cookie, theme) rely on the appearance exception, with an opt-out in Settings › Privacy that clears them and stops writing them.
+
+> **Amended 2026-10-10 by B02/S2 — how `unset` is stored.** Replaced: “`users.analytics_consent unset|granted|denied` (default `unset`)”. A reader who trusted it would compare the column with `'unset'`, or expect a not-null column with that default, and match no row. What holds: the column is `text null check (analytics_consent in ('granted','denied'))` with no default, as B02's contract row spells it; `unset` is the state of a User who has not answered and is stored as null. Source: `docs/product/blocks/B02.md` (Contracts › `users`, `spaces`); `packages/supabase/supabase/tests/spaces.test.sql`; PR #240.
 
 ### D7 — Every model call is zero-retention, inline and anonymous
 

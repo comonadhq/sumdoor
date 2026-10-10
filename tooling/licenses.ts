@@ -1,7 +1,9 @@
 // licenses gate (ADR 0001 D3–D4): every package resolved in bun.lock — shipped or not, direct
 // or transitive, for every platform — is judged by the licence its installed package.json
-// declares, and NOTICE.md §2.2 is rendered from the packages the apps ship. Standalone in
-// B01/S2; B03/S1 folds it into docs:check as the licenses leg, behaviour unchanged.
+// declares, Nech's own code aside (its workspaces and the file: sources under tooling/stubs/,
+// matched by resolution: B01 open question 5), and NOTICE.md §2.2 is rendered from the packages
+// the apps ship. Standalone in B01/S2; B03/S1 folds it into docs:check as the licenses leg,
+// behaviour unchanged.
 //
 //   bun tooling/licenses.ts            the table on stdout
 //   bun tooling/licenses.ts --write    render NOTICE.md §2.2
@@ -89,7 +91,9 @@ export type Policy = {
 export const FONT_PACKAGES: readonly string[] = [];
 
 // Anything neither allowed nor refused, each row's licence read by hand from the package's own
-// files and approved by the owner in review. `package` is a name, or name@version to pin one.
+// files. A row a PR adds is approved by that PR's pr-review-hardening reviewer and named, with its
+// reason, in the PR's `## Hardening <n>` comment (ADR 0024); `caniuse-lite` predates that record
+// and was accepted in B01/S2's review. `package` is a name, or name@version to pin one.
 export const EXCEPTIONS: readonly LicenceException[] = [
   {
     package: "caniuse-lite",
@@ -264,10 +268,9 @@ const SEMVER = /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.+-]*)?$/;
 export const isRegistryEntry = (entry: LockEntry): boolean => SEMVER.test(entry.version);
 
 // The repository-relative directory of a file:/link: entry that stays inside the repository
-// (`sharp@file:./tooling/stubs/sharp` → tooling/stubs/sharp), else null: Nech's own source,
-// walked through like a workspace and never counted in §2.2, though its licence is still judged.
-// Bun writes these paths relative to the repository root; a tarball is a package, not source.
-export function ownSourcePath(entry: LockEntry): string | null {
+// (`sharp@file:./tooling/stubs/sharp` → tooling/stubs/sharp), else null. Bun writes these paths
+// relative to the repository root; a tarball is a package, not source.
+export function inRepoSourcePath(entry: LockEntry): string | null {
   const path = /^(?:file|link):(.+)$/.exec(entry.version)?.[1]?.replaceAll("\\", "/");
   if (path === undefined || isAbsolute(path) || /\.(?:tgz|tar\.gz|tar)$/i.test(path)) return null;
   const normal = posix.normalize(path);
@@ -275,14 +278,23 @@ export function ownSourcePath(entry: LockEntry): string | null {
   return outside || normal.split("/").includes("node_modules") ? null : normal;
 }
 
+// Nech's own code is not a dependency (NOTICE.md §1; B01 open question 5): a workspace, or a
+// `file:` source under tooling/stubs/ (the sharp stub), matched by its bun.lock resolution and
+// never by name. It is walked through to its dependencies, never judged and never counted in
+// §2.2. A registry `sharp`, and every other in-repo file:/link: source, is judged and counted
+// like any dependency.
+export const STUBS_DIR = "tooling/stubs/";
+export const isOwnStub = (entry: LockEntry): boolean =>
+  entry.version.startsWith("file:") && (inRepoSourcePath(entry)?.startsWith(STUBS_DIR) ?? false);
+
 // The lock keys reachable from the `dependencies` (and optional ones) of apps/*, through
 // production edges only: a registry package's required peers are followed, its `optionalPeers`
 // are not (an optional peer that ships is reached through a dependency edge of its own). A
-// Nech package on the way — a workspace or an in-repo file: source — is walked through, never
-// counted.
+// Nech package on the way — a workspace or a file: source under tooling/stubs/ — is walked
+// through, never counted.
 export function shippedKeys(
   lock: Lockfile,
-  own: (entry: LockEntry) => boolean = (entry) => ownSourcePath(entry) !== null,
+  own: (entry: LockEntry) => boolean = isOwnStub,
 ): { keys: Set<string>; unresolved: string[] } {
   const keys = new Set<string>();
   const unresolved: string[] = [];
@@ -597,7 +609,6 @@ export const isPatched = (keys: readonly string[], name: string, version: string
 export type PackageReport = Candidate & {
   shipped: boolean;
   platform: boolean;
-  own: boolean; // an in-repo file:/link: source: judged, never counted in §2.2
   source: "installed" | "registry" | "absent"; // registry: read from its lock-pinned tarball
   verdict: Verdict | null; // null: not judged — `--local`, a platform package not installed here
 };
@@ -724,7 +735,7 @@ export function renderSection(rows: readonly ShippedRow[]): string {
     ).values(),
   ].sort((a, b) => compare(a.name, b.name) || compare(a.licence, b.licence));
   const lines = [
-    `_Rendered by \`bun tooling/licenses.ts --write\` from \`bun.lock\` and an all-platform install of it; never edited by hand. Counted: the ${plural(counted.length, "package")} reachable from the \`dependencies\` of \`apps/*\`, production dependencies only, transitively; Nech's own packages, in-repo \`file:\` sources included, are walked through and never counted._`,
+    `_Rendered by \`bun tooling/licenses.ts --write\` from \`bun.lock\` and an all-platform install of it; never edited by hand. Counted: the ${plural(counted.length, "package")} reachable from the \`dependencies\` of \`apps/*\`, production dependencies only, transitively; Nech's own packages — its workspaces and the \`file:\` sources under \`tooling/stubs/\` — are walked through and never counted._`,
     "",
     "| Licence | Packages |",
     "|---|---|",
@@ -1230,7 +1241,7 @@ export async function installAllPlatforms(
 
 export type Audit = {
   packages: PackageReport[];
-  own: number;
+  own: number; // Nech's own packages skipped: workspaces and file: sources under tooling/stubs/
   authoritative: boolean;
   section: string;
   notice: string | null;
@@ -1242,10 +1253,11 @@ export function audit(root: string, policy: Policy, tree: InstalledTree = localT
   const lock = parseLockfile(readFileSync(join(root, "bun.lock"), "utf8"));
   const rootManifest = readJson(join(root, "package.json")) ?? {};
   const patchedKeys = [...lock.patched, ...names(rootManifest, "patchedDependencies")];
-  const isOwn = (entry: LockEntry): boolean => {
-    const path = ownSourcePath(entry);
+  const inRepo = (entry: LockEntry): boolean => {
+    const path = inRepoSourcePath(entry);
     return path !== null && existsSync(join(root, path));
   };
+  const isOwn = (entry: LockEntry): boolean => isOwnStub(entry) && inRepo(entry);
   const shipped = shippedKeys(lock, isOwn);
   const problems = shipped.unresolved.map((edge) => `bun.lock: ${edge} does not resolve`);
   const storeDirs = storeDirsOf(tree.dir);
@@ -1253,7 +1265,7 @@ export function audit(root: string, policy: Policy, tree: InstalledTree = localT
   let own = 0;
   const groups = new Map<string, LockEntry[]>();
   for (const entry of lock.entries.values()) {
-    if (isWorkspace(entry)) {
+    if (isWorkspace(entry) || isOwn(entry)) {
       own++;
       continue;
     }
@@ -1268,13 +1280,11 @@ export function audit(root: string, policy: Policy, tree: InstalledTree = localT
     const ambiguous = located.find((l) => l.problem !== null)?.problem ?? null;
     const installed = located.find((l) => l.manifest !== null)?.manifest ?? null;
     const manifest = ambiguous === null ? (installed ?? tree.fetched.get(id) ?? null) : null;
-    const inRepo = entries.some(isOwn);
     const base = {
       name,
       version,
       patched: isPatched(patchedKeys, name, version),
-      vendored: inRepo,
-      own: inRepo,
+      vendored: entries.some(inRepo),
       shipped: entries.some((entry) => shipped.keys.has(entry.key)),
       platform: entries.some((entry) => isPlatformSpecific(entry.meta)),
     };
@@ -1337,13 +1347,9 @@ export function formatTable(result: Audit): string {
   const rows = [
     ["Package", "Version", "Licence", "Shipped", "Verdict"],
     ...result.packages.map((p) =>
-      [
-        p.name,
-        p.version,
-        p.verdict?.licence ?? "—",
-        p.own ? "in-repo" : p.shipped ? "yes" : "",
-        status(p),
-      ].map(redactUrls),
+      [p.name, p.version, p.verdict?.licence ?? "—", p.shipped ? "yes" : "", status(p)].map(
+        redactUrls,
+      ),
     ),
   ];
   const widths = [0, 1, 2, 3].map((i) => Math.max(...rows.map((row) => (row[i] ?? "").length)));
@@ -1359,7 +1365,7 @@ export function formatTable(result: Audit): string {
     : `on this machine's node_modules (--local, not authoritative: ${unjudged} platform packages not installed here are not judged; run without --local)`;
   lines.push(
     "",
-    `${judged} judged ${scope} · ${failed} failed · ${result.own} Nech's own workspaces skipped`,
+    `${judged} judged ${scope} · ${failed} failed · ${result.own} of Nech's own packages skipped`,
   );
   return lines.join("\n");
 }
