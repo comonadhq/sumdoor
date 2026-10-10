@@ -9,7 +9,7 @@ set search_path = extensions, public;
 -- The acting roles below call pgTAP as themselves: its functions belong to supabase_admin and stay
 -- executable by PUBLIC.
 
-select plan(62);
+select plan(64);
 
 -- Shape.
 select has_table('public', 'users', 'public.users exists');
@@ -32,6 +32,36 @@ select is(
 );
 select col_type_is('public', 'spaces', 'last_active_at', 'date',
   'last_active_at is a date: written at most once a day (ADR 0022 D5)');
+-- Every column's type and nullability, in column order: the types ADR 0004 D1, ADR 0012 D2, ADR 0022
+-- D5 and the contract row state, the others as 03_users.sql and 04_spaces.sql declare them. The two
+-- market columns are char(n): as text, their foreign keys would accept and store a padded code.
+select results_eq(
+  $$ select a.attname::text collate "default", format_type(a.atttypid, a.atttypmod), a.attnotnull
+     from pg_attribute a
+     where a.attrelid = 'public.spaces'::regclass and a.attnum > 0 and not a.attisdropped
+     order by a.attnum $$,
+  $$ values ('id', 'uuid', true), ('owner_id', 'uuid', true), ('name', 'text', false),
+            ('base_currency', 'character(3)', false), ('home_country', 'character(2)', false),
+            ('inbox_slug', 'text', true), ('inbox_slug_rotated_at', 'timestamp with time zone', false),
+            ('plan', 'text', true), ('flags', 'text[]', true), ('settings', 'jsonb', true),
+            ('last_active_at', 'date', false), ('created_at', 'timestamp with time zone', true),
+            ('updated_at', 'timestamp with time zone', true) $$,
+  'spaces: every column has its type and nullability; base_currency is char(3) and home_country char(2)'
+);
+select results_eq(
+  $$ select a.attname::text collate "default", format_type(a.atttypid, a.atttypmod), a.attnotnull
+     from pg_attribute a
+     where a.attrelid = 'public.users'::regclass and a.attnum > 0 and not a.attisdropped
+     order by a.attnum $$,
+  $$ values ('id', 'uuid', true), ('email', 'text', false), ('full_name', 'text', false),
+            ('locale', 'text', false), ('timezone', 'text', false), ('date_format', 'text', false),
+            ('number_format', 'text', false), ('onboarded_at', 'timestamp with time zone', false),
+            ('checklist_dismissed_at', 'timestamp with time zone', false),
+            ('analytics_consent', 'text', false), ('analytics_consent_at', 'timestamp with time zone', false),
+            ('terms_version', 'text', false), ('terms_accepted_at', 'timestamp with time zone', false),
+            ('created_at', 'timestamp with time zone', true), ('updated_at', 'timestamp with time zone', true) $$,
+  'users: every column has its type and nullability; only id and the two timestamps are not null'
+);
 select ok(
   (select bool_and(relrowsecurity and relforcerowsecurity) from pg_class
    where oid in ('public.users'::regclass, 'public.spaces'::regclass)),
