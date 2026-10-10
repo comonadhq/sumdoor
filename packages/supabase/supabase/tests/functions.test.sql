@@ -10,7 +10,7 @@ set search_path = extensions, public;
 -- The owner may administer the runtime roles but not act as them (PostgreSQL 16+; AGENTS.md §9).
 grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
 
-select plan(34);
+select plan(35);
 
 -- Attributes.
 select results_eq(
@@ -85,6 +85,11 @@ select is(
   (select string_agg(c, '' order by c) from (select distinct regexp_split_to_table(slug, '') as c from draws) d),
   '0123456789abcdefghjkmnpqrstvwxyz',
   'the draws use all 32 symbols and never i, l, o or u'
+);
+select ok(
+  (select p.prosrc ~ 'extensions\.gen_random_bytes\(size\)' and p.prosrc !~* '\mrandom\s*\('
+   from pg_proc p where p.oid = 'util.generate_inbox(integer)'::regprocedure),
+  'generate_inbox draws its bytes from pgcrypto''s CSPRNG, never from random() (DS-78)'
 );
 select is(length(util.generate_inbox(16)), 16, 'generate_inbox(16) gives 16 characters');
 select throws_ok('select util.generate_inbox(0)', '22023', null, 'a size below 1 is refused');
