@@ -10,10 +10,11 @@
 // a test file is `<name>.test.sql`; pgTAP is test-only: no schema or migration creates it, and every
 // test file creates it inside its own BEGIN … ROLLBACK; every schema and extension schemas/ declares
 // is created by a migration, and a migration whose header says `Hand-written from schemas/<file>`
-// holds exactly that file's statements (the local `db diff` never reads schemas/, so the migrations
-// are written by hand from it; B02/S4's schema:drift then compares the two through the database and
-// replaces the statement-for-statement rule). B03/S1's docs:check legs (migration versions, lane
-// ranges) take over the version and band rules when they land.
+// holds exactly that file's statements, while every schema file that holds a statement is named by
+// such a header, so the rule cannot lapse by a header going missing (the local `db diff` never
+// reads schemas/, so the migrations are written by hand from it; B02/S4's schema:drift then compares
+// the two through the database and replaces both rules). B03/S1's docs:check legs (migration
+// versions, lane ranges) take over the version and band rules when they land.
 import { describe, expect, test } from "bun:test";
 import {
   cpSync,
@@ -315,11 +316,14 @@ function checkMirrored(root: string, problems: string[]): void {
 // A migration whose header says `Hand-written from schemas/<a>.sql [and schemas/<b>.sql]` holds
 // exactly those files' statements, in their order, comments and whitespace aside. It is the only
 // check that a line changed in schemas/ alone, or in the migration alone, is seen before B02/S4's
-// schema:drift compares the two through the database; that gate replaces this rule.
+// schema:drift compares the two through the database; that gate replaces this rule. Every schema
+// file that holds a statement is claimed by such a header (B02's session log, S2 → S3), so a
+// migration that loses its header reds instead of leaving its schema file unchecked.
 function checkHandWritten(root: string, problems: string[]): void {
   const dir = join(root, "supabase", "migrations");
   const statements = (path: string): string[] =>
     sqlStatements(readFileSync(path, "utf8")).map((statement) => statement.replace(/\s+/g, " "));
+  const claimed = new Set<string>();
   for (const name of sqlFiles(dir)) {
     const header = leadingComments(readFileSync(join(dir, name), "utf8"))
       .map((line) => line.replace(/^--\s?/, ""))
@@ -330,6 +334,7 @@ function checkHandWritten(root: string, problems: string[]): void {
     const declared: string[] = [];
     let missing = false;
     for (const file of claim.split(" and ")) {
+      claimed.add(file);
       const path = join(root, "supabase", file);
       if (existsSync(path)) declared.push(...statements(path));
       else {
@@ -346,6 +351,12 @@ function checkHandWritten(root: string, problems: string[]): void {
       problems.push(`${where}: statement ${i + 1} is not the one in ${claim}: \`${text}\``);
       break;
     }
+  }
+  const schemas = join(root, "supabase", "schemas");
+  for (const name of sqlFiles(schemas)) {
+    if (claimed.has(`schemas/${name}`)) continue;
+    if (statements(join(schemas, name)).length === 0) continue;
+    problems.push(`supabase/schemas/${name}: no migration says it is hand-written from it`);
   }
 }
 
@@ -563,6 +574,23 @@ describe("supabase layout", () => {
       "supabase/migrations/20261009100500_private_helpers.sql",
       (s) => s.replace("schemas/05_private_helpers.sql", "schemas/05_helpers.sql"),
       "says it is hand-written from schemas/05_helpers.sql, which is missing",
+    ],
+    [
+      "a migration that loses its Hand-written header",
+      "supabase/migrations/20261009100900_realtime.sql",
+      (s) =>
+        s.replace(
+          "-- Hand-written from schemas/09_realtime.sql",
+          "-- Written from schemas/09_realtime.sql",
+        ),
+      "supabase/schemas/09_realtime.sql: no migration says it is hand-written from it",
+    ],
+    [
+      "a schema file no migration is written from",
+      "supabase/schemas/10_extras.sql",
+      () =>
+        "-- Context: Ledger · Block: B07 · Band: 10–19\ncreate table public.extras (id integer);\n",
+      "supabase/schemas/10_extras.sql: no migration says it is hand-written from it",
     ],
     [
       "a test file that commits",
