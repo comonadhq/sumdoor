@@ -3,7 +3,8 @@
 -- with every name qualified. `util`'s default privileges grant EXECUTE to authenticated, nech_service
 -- and nech_jobs, never anon (DS-73); each function still states its grant. The `updated_at` triggers
 -- of the tables declared before this file (users, spaces) are attached here, beside their function;
--- every later table attaches its own.
+-- every later table attaches its own. `private.platform_settings` gets its own in 09_realtime.sql:
+-- this file's migration (20261009100600) runs before the one that creates that table.
 
 -- unaccent() is STABLE because its dictionary can be reloaded; this wrapper pins the dictionary by
 -- name so slugs and search vectors may use it in generated columns and indexes.
