@@ -1,6 +1,6 @@
 -- Context: Access · Platform · Block: B02/S1 · Band: 00–09
 -- Roles, schema and function privileges and default privileges (ADR 0009 D3–D4; DS-69…DS-73). Probe
--- tables and sequences with FORCE RLS and a row show what each role really reaches; three planted
+-- tables and sequences with FORCE RLS and a row show what each role really reaches; four planted
 -- grants prove the private-plane check goes red.
 begin;
 create extension if not exists pgtap with schema extensions;
@@ -48,7 +48,7 @@ create temp table nech_api_own on commit drop as
 grant usage on schema extensions to nech_api;
 grant execute on all functions in schema extensions to public;
 
-select plan(50);
+select plan(51);
 
 -- Roles and their attributes.
 select has_role('nech_api');
@@ -176,14 +176,16 @@ select is(
   'nech_service gets exactly USAGE and SELECT on a new private sequence'
 );
 
--- The private-plane check, on effective privileges: tables, columns and PUBLIC.
+-- The private-plane check, on effective privileges: tables, columns, sequences (USAGE is a sequence's
+-- own privilege, which has_table_privilege never reports) and PUBLIC.
 create function pg_temp.private_grant_leaks() returns setof text language sql as $$
   select r || ' ' || c.relname
   from pg_class c
   cross join unnest(array['anon', 'authenticated', 'nech_api', 'nech_jobs']) r
   where c.relnamespace = 'private'::regnamespace and c.relkind in ('r', 'p', 'v', 'm', 'f', 'S')
     and (has_table_privilege(r, c.oid, 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
-         or has_any_column_privilege(r, c.oid, 'SELECT,INSERT,UPDATE,REFERENCES'))
+         or has_any_column_privilege(r, c.oid, 'SELECT,INSERT,UPDATE,REFERENCES')
+         or case when c.relkind = 'S' then has_sequence_privilege(r, c.oid, 'USAGE,SELECT,UPDATE') else false end)
   union all
   select 'PUBLIC ' || c.relname
   from pg_class c cross join lateral aclexplode(c.relacl) a
@@ -224,6 +226,9 @@ select isnt_empty('select * from pg_temp.private_grant_leaks()', 'planted: a col
 revoke select (id) on private.roles_probe from nech_jobs;
 grant select on private.roles_probe to public;
 select isnt_empty('select * from pg_temp.private_grant_leaks()', 'planted: a grant to PUBLIC is caught');
+revoke select on private.roles_probe from public;
+grant usage on sequence private.roles_probe_seq to nech_jobs;
+select isnt_empty('select * from pg_temp.private_grant_leaks()', 'planted: a sequence USAGE grant to nech_jobs is caught');
 
 select * from finish();
 rollback;
