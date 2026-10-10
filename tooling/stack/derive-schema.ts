@@ -51,7 +51,7 @@
 // `timestamp[]` or `timestamptz[]` throws; and a nested `numeric(p, s)[]` comes back with each
 // inner array as one comma-joined string. packages/db's round-trip.test.ts pins both, for each of
 // the 14 (measured on postgres 3.4.9 and drizzle-orm 0.45.3; neither's array parser has a case for
-// an unquoted NULL). One file per declarative SQL file
+// an unquoted NULL). One file per declarative SQL file that creates a `public` table
 // (`02_currencies.sql` → currencies.ts); every `private` table goes to private.ts. Output is
 // formatted by the repo's Biome. A stack whose applied migrations differ from migrations/ — a
 // version, a file name or a statement — is refused before the pull, so a stale stack never writes

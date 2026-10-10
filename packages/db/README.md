@@ -13,7 +13,7 @@
 | `src/types/jsonb.ts` | `jsonbValue()`: returns the value postgres.js parsed, so a stored jsonb string stays a string (AGENTS.md §9) | spine |
 | `src/types/bytea.ts` | `bytea()`: Drizzle 0.45 has none. It reads bytes from a core select and, inside a relational nested read (`with:`), the hex text Postgres prints for them; anything else throws `ByteaError` (below) | spine |
 | `src/vocabularies.ts` | the value sets SQL CHECKs enforce, one block-comment section per lane, append-only (programme §3 rule 5); `vocabularies.test.ts` compares every tuple with its CHECK, values and order | each lane, inside its section |
-| `src/schema/*.ts` | derived: one file per `schemas/NN_<name>.sql`, every `private` table in `private.ts`; a file with an array column says above it what the element type does not promise (below) | `bun run schema:derive` only |
+| `src/schema/*.ts` | derived: one file per `schemas/NN_<name>.sql` that creates a `public` table, every `private` table in `private.ts`; a file with an array column says above it what the element type does not promise (below) | `bun run schema:derive` only |
 | `drizzle.config.ts` | `drizzle-kit pull` settings; refuses `generate`, `migrate`, `push`, `drop`, `export` and `up` | spine |
 
 ## Changing the schema
