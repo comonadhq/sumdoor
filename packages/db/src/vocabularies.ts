@@ -42,7 +42,12 @@ export const ANALYTICS_CONSENTS = vocabulary(
 );
 export type AnalyticsConsent = (typeof ANALYTICS_CONSENTS)[number];
 
-/** A Platform Admin's capabilities (D34, ADR 0009 D6). */
+/**
+ * A Platform Admin's capabilities (D34, ADR 0009 D6). On `platform_admin.capabilities text[]` the
+ * CHECK reads the elements: every one is in this tuple, none is NULL and the array is not empty. It
+ * does not read the array's shape: a repeated element and an array of two dimensions both pass
+ * (measured on the local stack), so this tuple types an element and promises neither.
+ */
 export const PLATFORM_CAPABILITIES = vocabulary(
   ["governance", "support"],
   "private.platform_admin.capabilities",

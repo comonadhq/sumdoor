@@ -1,8 +1,8 @@
 // The column types through Postgres on the local stack (ADR 0003 D2–D3; B02/S4 gate): Drizzle →
 // postgres.js → a temporary table → back. A value written by SQL past the JS limit must throw on read.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { eq, relations, sql } from "drizzle-orm";
-import { integer, jsonb, pgTable } from "drizzle-orm/pg-core";
+import { eq, inArray, relations, sql } from "drizzle-orm";
+import { integer, jsonb, pgTable, text } from "drizzle-orm/pg-core";
 import { drizzle } from "drizzle-orm/postgres-js";
 import type postgres from "postgres";
 import { connect } from "../test/database";
@@ -22,6 +22,13 @@ const probe = pgTable("money_probe", {
 });
 // Drizzle's own jsonb column over the same table: the control that shows the trap jsonbValue removes.
 const probeDrizzleJsonb = pgTable("money_probe", { id: integer("id"), doc: jsonb("doc") });
+
+// Two text[] columns as a derived file declares them: one typed with a vocabulary, one plain.
+const arrayProbe = pgTable("array_probe", {
+  id: integer("id").primaryKey(),
+  scopes: text("scopes").array(),
+  capabilities: text("capabilities", { enum: ["governance", "support"] }).array(),
+});
 
 // A parent and child for Drizzle's relational queries (RQB v1), the child carrying a rate.
 const rateParent = pgTable("rate_parent", { id: integer("id").primaryKey() });
@@ -54,6 +61,9 @@ beforeAll(async () => {
       blob bytea
     )
   `;
+  await client`
+    create temp table array_probe (id integer primary key, scopes text[], capabilities text[])
+  `;
   await client`create temp table rate_parent (id integer primary key)`;
   await client`
     create temp table rate_child (id integer primary key, parent_id integer, fx_rate numeric(20, 10))
@@ -72,6 +82,20 @@ const read = async (id: number) => {
 /** Runs a query as a promise, so a throw while Drizzle builds it and a rejection read the same. */
 const attempt = async (query: () => PromiseLike<unknown>) => {
   await query();
+};
+
+/**
+ * The error a query is refused with. A refusal is matched by its class and its message, because each
+ * type refuses for more than one reason and the two bigint types share their guards.
+ */
+const refusal = async (query: () => PromiseLike<unknown>): Promise<Error> => {
+  try {
+    await query();
+  } catch (e) {
+    if (e instanceof Error) return e;
+    throw e;
+  }
+  throw new Error("expected a refusal, and the query ran");
 };
 
 describe("minorUnits() through Postgres", () => {
@@ -93,8 +117,16 @@ describe("minorUnits() through Postgres", () => {
 
   test("2^53 written by SQL throws on read instead of rounding", async () => {
     await client`insert into money_probe (id, amount_minor) values (200, 9007199254740992), (201, -9007199254740992)`;
-    await expect(read(200)).rejects.toThrow(MinorUnitsError);
-    await expect(read(201)).rejects.toThrow(MinorUnitsError);
+    for (const [id, text] of [
+      [200, "9007199254740992"],
+      [201, "-9007199254740992"],
+    ] as const) {
+      const error = await refusal(() => read(id));
+      expect(error).toBeInstanceOf(MinorUnitsError);
+      expect(error.message).toBe(
+        `minorUnits: ${text} is outside ±(2^53 − 1) and cannot be read as an exact number (ADR 0003 D2)`,
+      );
+    }
     const [raw] = await client`select amount_minor::text as v from money_probe where id = 200`;
     expect(raw?.v).toBe("9007199254740992");
   });
@@ -105,8 +137,12 @@ describe("minorUnits() through Postgres", () => {
       [301, 1.5],
       [302, Number.NaN],
     ] as const) {
-      await expect(attempt(() => db.insert(probe).values({ id, amountMinor }))).rejects.toThrow(
-        MinorUnitsError,
+      const error = await refusal(() =>
+        attempt(() => db.insert(probe).values({ id, amountMinor })),
+      );
+      expect(error).toBeInstanceOf(MinorUnitsError);
+      expect(error.message).toBe(
+        `minorUnits: ${amountMinor} is not an integer amount within ±(2^53 − 1) (ADR 0003 D2)`,
       );
     }
     const [count] =
@@ -129,9 +165,13 @@ describe("fxRate() through Postgres", () => {
   });
 
   test("refuses an 11th decimal instead of letting Postgres round it", async () => {
-    await expect(
+    const error = await refusal(() =>
       attempt(() => db.insert(probe).values({ id: 500, fxRate: "0.00512345675" })),
-    ).rejects.toThrow(FxRateError);
+    );
+    expect(error).toBeInstanceOf(FxRateError);
+    expect(error.message).toBe(
+      'fxRate: "0.00512345675" is not a decimal string with at most 10 integer digits and 10 decimals (ADR 0003 D3)',
+    );
     const [count] = await client`select count(*)::int as n from money_probe where id = 500`;
     expect(count?.n).toBe(0);
   });
@@ -146,9 +186,12 @@ describe("fxRate() through a relational nested read (Drizzle RQB v1, fx-rate.ts)
   test("a nested `with:` read throws FxRateError instead of handing back a rounded rate", async () => {
     // RQB v1 sends the child row through json_build_array and JSON.parse: the rate reaches fromDriver
     // as the number 10000000000. The top-level read of the same row keeps every digit.
-    await expect(
+    const error = await refusal(() =>
       attempt(() => rdb.query.rateParent.findMany({ with: { children: true } })),
-    ).rejects.toThrow(FxRateError);
+    );
+    expect(error).toBeInstanceOf(FxRateError);
+    // The message carries what reached fromDriver: a JS number that has already lost its digits.
+    expect(error.message).toBe("fxRate: 10000000000 is not a decimal rate");
     const [top] = await rdb.query.rateChild.findMany();
     expect(top?.fxRate).toBe("9999999999.9999999999");
   });
@@ -176,10 +219,17 @@ describe("safeInteger() through Postgres", () => {
       expect(typeof row?.rowCount).toBe("number");
     }
     await client`insert into money_probe (id, row_count) values (910, 9007199254740992)`;
-    await expect(read(910)).rejects.toThrow(SafeIntegerError);
-    await expect(
+    const onRead = await refusal(() => read(910));
+    expect(onRead).toBeInstanceOf(SafeIntegerError);
+    expect(onRead).not.toBeInstanceOf(MinorUnitsError);
+    expect(onRead.message).toStartWith("safeInteger: 9007199254740992 is outside ±(2^53 − 1)");
+    const onWrite = await refusal(() =>
       attempt(() => db.insert(probe).values({ id: 911, rowCount: 2 ** 53 })),
-    ).rejects.toThrow(SafeIntegerError);
+    );
+    expect(onWrite).toBeInstanceOf(SafeIntegerError);
+    expect(onWrite.message).toStartWith("safeInteger: 9007199254740992 is not an integer value");
+    const [count] = await client`select count(*)::int as n from money_probe where id = 911`;
+    expect(count?.n).toBe(0);
   });
 });
 
@@ -208,5 +258,45 @@ describe("jsonbValue() and bytea() through Postgres", () => {
     const blob = new Uint8Array([0, 1, 127, 128, 255]);
     await db.insert(probe).values({ id: 800, blob });
     expect([...((await read(800))?.blob ?? [])]).toEqual([0, 1, 127, 128, 255]);
+  });
+
+  test("a view into a larger buffer writes its own bytes, not the buffer's", async () => {
+    const whole = new Uint8Array([9, 9, 9, 0, 1, 255, 7, 7]);
+    await db.insert(probe).values({ id: 801, blob: whole.subarray(3, 6) });
+    expect([...((await read(801))?.blob ?? [])]).toEqual([0, 1, 255]);
+    const [raw] = await client`select octet_length(blob) as n from money_probe where id = 801`;
+    expect(raw?.n).toBe(3);
+  });
+});
+
+// What Postgres holds for an array column and what then arrives (B02's session log, S3 → S4): `text[]`
+// fixes neither the number of dimensions nor NOT NULL elements, so unless a CHECK reads the elements
+// a row can hold more than the derived element type says. Measured on postgres 3.4.9 and drizzle-orm
+// 0.45.3: postgres.js's array parser has no case for an unquoted NULL element, so it arrives as the
+// string "NULL" — the same value a stored 'NULL' string gives — and a value of more dimensions arrives
+// nested. The comment the derived files carry on their array columns says so; this pins it.
+describe("a text[] column through Postgres: what the derived element type does not promise", () => {
+  test("a NULL element arrives as the string \"NULL\", as a stored 'NULL' string does", async () => {
+    await client`
+      insert into array_probe (id, scopes) values
+        (1, array['transactions.read', null]), (2, array['NULL']), (3, array[null]::text[])
+    `;
+    const rows = await db
+      .select()
+      .from(arrayProbe)
+      .where(inArray(arrayProbe.id, [1, 2, 3]));
+    const scopes: (string[] | null)[] = rows.sort((a, b) => a.id - b.id).map((r) => r.scopes);
+    expect(scopes).toEqual([["transactions.read", "NULL"], ["NULL"], ["NULL"]]);
+    const [raw] = await client`
+      select (scopes)[2] is null as second_is_null, cardinality(scopes) as n from array_probe where id = 1
+    `;
+    expect(raw).toEqual({ second_is_null: true, n: 2 });
+  });
+
+  test("a two-dimensional value arrives nested in an array typed with a vocabulary", async () => {
+    await client`insert into array_probe (id, capabilities) values (4, array[['governance', 'support']])`;
+    const [row] = await db.select().from(arrayProbe).where(eq(arrayProbe.id, 4));
+    const capabilities: ("governance" | "support")[] | null | undefined = row?.capabilities;
+    expect(capabilities as unknown).toEqual([["governance", "support"]]);
   });
 });

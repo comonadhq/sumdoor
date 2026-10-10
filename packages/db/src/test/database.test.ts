@@ -1,0 +1,53 @@
+// The packages/db tests need a database, and without one they must fail, naming the stack — never run
+// zero tests and read green (DS-108; AGENTS.md §9, a skipped gate is not a green one). Each
+// database-backed test file is run here in a child process against a port nothing listens on.
+import { describe, expect, test } from "bun:test";
+import { resolve } from "node:path";
+
+const PACKAGE = resolve(import.meta.dir, "../..");
+// A reserved port no service binds; the connection is refused at once.
+const NOWHERE = "postgresql://nech_api:nech_api@127.0.0.1:1/postgres";
+const DATABASE_BACKED = ["src/vocabularies.test.ts", "src/types/round-trip.test.ts"];
+
+function run(file: string, url: string | undefined) {
+  const env: Record<string, string | undefined> = { ...process.env, DATABASE_URL: url };
+  if (url === undefined) delete env.DATABASE_URL;
+  const child = Bun.spawnSync([process.execPath, "test", file], {
+    cwd: PACKAGE,
+    env,
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  return { exit: child.exitCode, output: `${child.stdout}${child.stderr}` };
+}
+
+describe("a database that is not there", () => {
+  for (const file of DATABASE_BACKED) {
+    test(`${file} fails, naming the stack, and passes nothing`, () => {
+      const { exit, output } = run(file, NOWHERE);
+      expect(exit).toBe(1);
+      expect(output).toContain(
+        "the local stack at 127.0.0.1:1 is not reachable (connect ECONNREFUSED 127.0.0.1:1): start it with `cd packages/supabase && supabase start`",
+      );
+      expect(output).toMatch(/^\s*0 pass$/m);
+      expect(output).toMatch(/^\s*[1-9]\d* fail$/m);
+    });
+  }
+
+  test("positive control: the same child process passes against the stack", () => {
+    const { exit, output } = run("src/vocabularies.test.ts", process.env.DATABASE_URL);
+    expect(output).toMatch(/^\s*0 fail$/m);
+    expect(exit).toBe(0);
+  });
+
+  test("every test file that connects is in the list above", async () => {
+    const glob = new Bun.Glob("src/**/*.test.ts");
+    const connecting: string[] = [];
+    for await (const file of glob.scan({ cwd: PACKAGE })) {
+      if (file === "src/test/database.test.ts") continue;
+      const source = await Bun.file(resolve(PACKAGE, file)).text();
+      if (/\bconnect\(\)/.test(source)) connecting.push(file);
+    }
+    expect(connecting.sort()).toEqual([...DATABASE_BACKED].sort());
+  });
+});
