@@ -273,14 +273,17 @@ select throws_ok(
      values ('44444444-4444-4444-8444-444444444444', array['support']) $$,
   '42501', null, 'a User who is not a Platform Admin cannot grant'
 );
--- Without app.audit_actor_id, the JWT subject is the acting User.
+-- Without app.audit_actor_id, the JWT subject is the acting User. The message is matched: a guard
+-- that did not read the JWT subject would refuse this statement too, with the same SQLSTATE, as an
+-- INSERT or UPDATE that names no acting User.
 select set_config('app.audit_actor_id', '', true);
 select set_config('request.jwt.claims',
   '{"sub":"11111111-1111-4111-8111-111111111111","role":"authenticated","aal":"aal2"}', true);
 select throws_ok(
   $$ update private.platform_admin set capabilities = array['governance', 'support']
      where user_id = '11111111-1111-4111-8111-111111111111' $$,
-  '42501', null, 'the JWT subject cannot widen their own row either'
+  '42501', 'private.platform_admin: a Platform Admin cannot grant themselves',
+  'the JWT subject cannot widen their own row either'
 );
 reset role;
 select set_config('request.jwt.claims', '', true);
@@ -368,12 +371,16 @@ select is(
 select throws_ok(
   $$ insert into private.platform_audit (door, target_kind, target_id, request_id)
      values ('x', 'y', 'z', 'req-7') $$,
-  '42501', null, 'nech_service cannot INSERT past the writer'
+  '42501', 'permission denied for table platform_audit', 'nech_service cannot INSERT past the writer'
 );
-select throws_ok($$ update private.platform_audit set door = 'x' $$, '42501', null,
-  'nech_service cannot UPDATE the trail');
-select throws_ok($$ delete from private.platform_audit $$, '42501', null, 'nech_service cannot DELETE the trail');
-select throws_ok($$ truncate private.platform_audit $$, '42501', null, 'nech_service cannot TRUNCATE the trail');
+-- The message is matched on these three as well: the append-only triggers raise the same SQLSTATE,
+-- and it is the missing privilege, checked before a trigger fires, that refuses nech_service.
+select throws_ok($$ update private.platform_audit set door = 'x' $$,
+  '42501', 'permission denied for table platform_audit', 'nech_service cannot UPDATE the trail');
+select throws_ok($$ delete from private.platform_audit $$,
+  '42501', 'permission denied for table platform_audit', 'nech_service cannot DELETE the trail');
+select throws_ok($$ truncate private.platform_audit $$,
+  '42501', 'permission denied for table platform_audit', 'nech_service cannot TRUNCATE the trail');
 reset role;
 -- The writer is the only path by which a column of the trail is filled, so the read-backs name
 -- every column: a writer that swapped two arguments, or dropped one, would otherwise go unseen.
