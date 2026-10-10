@@ -117,8 +117,9 @@ describe("--db-url, the one argument schema:derive and schema:drift take", () =>
   });
 
   test("schema:derive reads the database either spelling names, and writes nothing when it cannot", () => {
-    // The third names the host: where `localhost` has two addresses the driver rejects with an error
-    // whose own message is empty, for which the command printed a blank line (`errorText`).
+    // The third names the host: on macOS, where `localhost` has two addresses, the driver rejects
+    // with an error whose own message is empty, for which the command printed a blank line
+    // (`errorText`).
     const byName = NOWHERE.replace("127.0.0.1", "localhost");
     for (const args of [["--db-url", NOWHERE], [`--db-url=${NOWHERE}`], ["--db-url", byName]]) {
       const { exit, out, err } = derive(args);
@@ -132,7 +133,7 @@ describe("--db-url, the one argument schema:derive and schema:drift take", () =>
     expect(errorText(new Error("boom"))).toBe("boom");
     const refused = (address: string) =>
       Object.assign(new Error(`connect ECONNREFUSED ${address}`), { code: "ECONNREFUSED" });
-    // What postgres.js rejects with when a host name has two addresses and neither listens.
+    // What postgres.js rejects with on macOS when a host name has two addresses and neither listens.
     const both = Object.assign(new AggregateError([refused("::1:1"), refused("127.0.0.1:1")], ""), {
       code: "ECONNREFUSED",
     });

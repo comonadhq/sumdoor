@@ -512,7 +512,8 @@ describe("vocabularies.ts as a file", () => {
   test("planted: a column registered by two tuples is refused when the module loads", async () => {
     const dir = mkdtempSync(join(tmpdir(), "nech-vocabularies-"));
     try {
-      // Both copies are written before either is imported: bun reads a directory's entries once.
+      // Both copies are written before either is imported: on macOS bun 1.4.2 does not resolve a
+      // module written into a directory after another was imported from it (on Linux it does).
       const clean = join(dir, "clean.ts");
       const twice = join(dir, "twice.ts");
       writeFileSync(clean, source);
