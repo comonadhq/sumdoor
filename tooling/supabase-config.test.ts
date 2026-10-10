@@ -187,15 +187,12 @@ describe("supabase config.toml", () => {
     [
       "private exposed to PostgREST",
       () =>
-        planted(
-          '^schemas = \\["public", "graphql_public"\\]$',
-          'schemas = ["public", "graphql_public", "private"]',
-        ),
+        planted('^schemas = \\["graphql_public"\\]$', 'schemas = ["graphql_public", "private"]'),
       "api.schemas exposes the private schema",
     ],
     [
       "private exposed through a comma-separated string",
-      () => planted('^schemas = \\["public", "graphql_public"\\]$', 'schemas = "public,private"'),
+      () => planted('^schemas = \\["graphql_public"\\]$', 'schemas = "public,private"'),
       "api.schemas is not a list of strings",
     ],
     [

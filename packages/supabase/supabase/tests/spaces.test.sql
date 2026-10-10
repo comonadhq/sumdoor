@@ -1,4 +1,4 @@
--- Context: Access · Block: B02/S2
+-- Context: Access · Block: B02/S2 · Band: 00–09
 -- users and spaces: the sign-up trigger creates exactly one users row and one Space with an Inbox slug
 -- and no market fact; an Auth email change reaches users.email (DS-76); owner_id is unique; the owner reads exactly one Space and another User none
 -- (ADR 0004 D1, D3; DZ-77). Users are simulated by inserting into auth.users and setting
@@ -6,9 +6,8 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = extensions, public;
--- pgTAP's functions, when this transaction creates them, start callable by no one (DS-73); the acting
--- roles below need them, for this transaction only.
-grant execute on all functions in schema extensions to public;
+-- The acting roles below call pgTAP as themselves: its functions belong to supabase_admin and stay
+-- executable by PUBLIC.
 
 select plan(43);
 

@@ -1,13 +1,12 @@
--- Context: Platform (shared kernel) · Block: B02/S2
+-- Context: Platform (shared kernel) · Block: B02/S2 · Band: 00–09
 -- 08_functions.sql: util.slugify fixtures, util.immutable_unaccent, util.generate_inbox over 10,000
 -- draws (charset, length, uniqueness), util.generate_inbox_fts and util.set_updated_at; volatility,
 -- search_path and the EXECUTE grants each function states (ADR 0003 D5; DS-73).
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = extensions, public;
--- pgTAP's functions, when this transaction creates them, start callable by no one (DS-73); the acting
--- roles below need them, for this transaction only.
-grant execute on all functions in schema extensions to public;
+-- The acting roles below call pgTAP as themselves: its functions belong to supabase_admin and stay
+-- executable by PUBLIC.
 -- The owner may administer the runtime roles but not act as them (PostgreSQL 16+; AGENTS.md §9).
 grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
 

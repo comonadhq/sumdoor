@@ -1,13 +1,12 @@
--- Context: Access · Block: B02/S2
+-- Context: Access · Block: B02/S2 · Band: 00–09
 -- spaces.plan is the Space's entitlement set, written only by the billing service and the superadmin
 -- door as nech_service on a service transaction (DZ-79, ADR 0020 D4, ADR 0009 D4; DS-72): the owner
 -- and nech_jobs get 42501, a value outside the vocabulary gets 23514, nech_service succeeds.
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = extensions, public;
--- pgTAP's functions, when this transaction creates them, start callable by no one (DS-73); the acting
--- roles below need them, for this transaction only.
-grant execute on all functions in schema extensions to public;
+-- The acting roles below call pgTAP as themselves: its functions belong to supabase_admin and stay
+-- executable by PUBLIC.
 -- The owner may administer the runtime roles but not act as them (PostgreSQL 16+; AGENTS.md §9).
 grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
 
