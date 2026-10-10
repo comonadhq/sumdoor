@@ -388,14 +388,30 @@ describe("package names, planted controls", () => {
     ]);
   });
 
-  test.each([["@nech/Api"], ["@nech/api_v2"], ["@nech/-api"], ["@other/api"], ["api"]])(
-    "name %p fails",
-    (name) => {
-      expect(checkPlanted({ "packages/db/package.json": { name, private: true } })).toEqual([
-        `packages/db/package.json: name "${name}" is not @nech/<kebab-case>`,
-      ]);
-    },
-  );
+  // Kebab case is lower-case words joined by single hyphens, the whole name and nothing around it.
+  test.each([
+    ["@nech/Api"],
+    ["@nech/financeMath"],
+    ["@nech/api-V2"],
+    ["@nech/api_v2"],
+    ["@nech/api-v_2"],
+    ["@nech/api.v2"],
+    ["@nech/ui/icons"],
+    ["@nech/-api"],
+    ["@nech/api-"],
+    ["@nech/api--v2"],
+    ["x@nech/api"],
+    ["@other/api"],
+    ["api"],
+  ])("name %p fails", (name) => {
+    expect(checkPlanted({ "packages/db/package.json": { name, private: true } })).toEqual([
+      `packages/db/package.json: name "${name}" is not @nech/<kebab-case>`,
+    ]);
+  });
+
+  test.each([["@nech/finance-math"], ["@nech/s3"], ["@nech/api-v2"]])("name %p passes", (name) => {
+    expect(checkPlanted({ "packages/db/package.json": { name, private: true } })).toEqual([]);
+  });
 
   test('an @nech dependency spelled "^0.0.0" fails', () => {
     expect(
