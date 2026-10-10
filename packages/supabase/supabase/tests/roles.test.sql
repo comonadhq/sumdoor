@@ -142,13 +142,13 @@ select is_empty(
   $$ select r || ' ' || f from unnest(array['anon','authenticated','nech_api','nech_service','nech_jobs']) r,
        unnest(array['public.roles_probe_fn()','private.roles_probe_fn()']) f
      where has_function_privilege(r, f, 'EXECUTE') $$,
-  'a new public or private function is executable by no runtime role'
+  'a public or private function the owner creates is executable by no runtime role'
 );
 select is(
   (select array_agg(r order by r) from unnest(array['anon','authenticated','nech_api','nech_service','nech_jobs']) r
    where has_function_privilege(r, 'util.roles_probe_fn()', 'EXECUTE')),
   array['authenticated','nech_jobs','nech_service']::text[],
-  'a new util function is executable by authenticated, nech_service and nech_jobs only'
+  'a util function the owner creates is executable by authenticated, nech_service and nech_jobs only'
 );
 
 -- Probe tables as later Blocks write them: FORCE RLS, one row, no grants block yet.
@@ -162,28 +162,29 @@ insert into private.roles_probe values (1);
 select is_empty(
   $$ select r from unnest(array['anon','authenticated','nech_api','nech_service','nech_jobs']) r
      where has_table_privilege(r, 'public.roles_probe', 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER') $$,
-  'a new public table grants nothing to any runtime role'
+  'a public table the owner creates grants nothing to any runtime role'
 );
 select is(
   (select array_agg(p order by p) from unnest(array['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER']) p
    where has_table_privilege('nech_service', 'private.roles_probe', p)),
   array['DELETE','INSERT','SELECT','UPDATE']::text[],
-  'nech_service gets exactly SELECT, INSERT, UPDATE and DELETE on a new private table'
+  'nech_service gets exactly SELECT, INSERT, UPDATE and DELETE on a private table the owner creates'
 );
 
--- Sequences follow their tables: none granted in public; USAGE and SELECT to nech_service in private.
+-- Sequences the owner creates follow its tables: none granted in public; USAGE and SELECT to
+-- nech_service in private.
 create sequence public.roles_probe_seq;
 create sequence private.roles_probe_seq;
 select is_empty(
   $$ select r from unnest(array['anon','authenticated','nech_api','nech_service','nech_jobs']) r
      where has_sequence_privilege(r, 'public.roles_probe_seq', 'USAGE,SELECT,UPDATE') $$,
-  'a new public sequence grants nothing to any runtime role'
+  'a public sequence the owner creates grants nothing to any runtime role'
 );
 select is(
   (select array_agg(p order by p) from unnest(array['USAGE','SELECT','UPDATE']) p
    where has_sequence_privilege('nech_service', 'private.roles_probe_seq', p)),
   array['SELECT','USAGE']::text[],
-  'nech_service gets exactly USAGE and SELECT on a new private sequence'
+  'nech_service gets exactly USAGE and SELECT on a private sequence the owner creates'
 );
 
 -- The private-plane check, on effective privileges: tables, columns, sequences (USAGE is a sequence's
