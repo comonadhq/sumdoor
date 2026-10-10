@@ -179,7 +179,7 @@ describe("pr-metrics", () => {
     }
   });
 
-  test("every file kind Biome checks counts its directives; kinds it does not check are not read", () => {
+  test("every measured file kind counts its directives; kinds outside MEASURED are not read", () => {
     const marker = `${biomeIgnore} lint: probe`;
     const checked = {
       "a.js": `// ${marker}\nexport const a = "${marker}";\n`,
@@ -214,6 +214,15 @@ describe("pr-metrics", () => {
       files: Object.keys(checked).length,
       suppressionComments: Object.keys(checked).length,
     });
+  });
+
+  test("a JavaScript file parses as a module or, failing that, as a script", () => {
+    // Module-only syntax: top-level await. Script-only syntax: a `with` statement.
+    expect(measure("await Promise.resolve(1);\n", "probe.mjs").parseErrors).toEqual([]);
+    expect(measure("with (Math) { max(1, 2); }\n", "probe.cjs").parseErrors).toEqual([]);
+    expect(measure("await Promise.resolve(1);\n", "probe.js").parseErrors).toEqual([]);
+    // A file neither reading accepts is still reported.
+    expect(measure("const = ;\n", "probe.js").parseErrors).toEqual(["probe.js"]);
   });
 
   test("the command measures this repository and exits 0", () => {

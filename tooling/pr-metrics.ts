@@ -1,8 +1,8 @@
 // PR-hardening metrics (.claude/skills/pr-review-hardening): AST counts of the TypeScript escape
-// hatches a review loop must never increase, and the suppression directives in every tracked file
-// kind Biome checks — in the parser's comments only for TypeScript and JavaScript modules (a marker
-// in a string or a regex is not a suppression), in the whole text for declaration files and the
-// other kinds. Read-only.
+// hatches a review loop must never increase, and the suppression directives in the tracked files of
+// the kinds listed in MEASURED below — read from the parser's comments for TypeScript and
+// JavaScript sources (a marker in a string or a regex is not a suppression), from the whole text for
+// declaration files and the other listed kinds. Read-only.
 //   bun tooling/pr-metrics.ts [--root <dir>]
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
@@ -63,20 +63,21 @@ export function emptyMetrics(): Metrics {
   };
 }
 
-type ParseOptions = { lang: "ts" | "tsx" | "jsx"; sourceType: "module" | "unambiguous" };
-
-// Biome parses a JavaScript file (.js, .jsx, .mjs, .cjs) with JSX enabled, as an ES module or a
-// script by its extension and package.json "type"; "unambiguous" parses either, so a file Biome
-// parses is not a parse error here. TypeScript is a module, and only .tsx enables JSX.
-function parseOptions(file: string): ParseOptions {
-  if (file.endsWith(".tsx")) return { lang: "tsx", sourceType: "module" };
-  if (/\.[mc]?ts$/.test(file)) return { lang: "ts", sourceType: "module" };
-  return { lang: "jsx", sourceType: "unambiguous" };
+// TypeScript is parsed as a module, with JSX only in .tsx. A JavaScript file is parsed with JSX
+// enabled as a module and, when that fails, as a script, so module-only syntax (top-level await in
+// an .mjs file) and script-only syntax (a `with` statement in a .cjs file) both parse; a file is a
+// parse error only when neither reading accepts it.
+function parse(file: string, text: string): ReturnType<typeof parseSync> {
+  if (file.endsWith(".tsx")) return parseSync(file, text, { lang: "tsx", sourceType: "module" });
+  if (/\.[mc]?ts$/.test(file)) return parseSync(file, text, { lang: "ts", sourceType: "module" });
+  const asModule = parseSync(file, text, { lang: "jsx", sourceType: "module" });
+  if (asModule.errors.length === 0) return asModule;
+  return parseSync(file, text, { lang: "jsx", sourceType: "script" });
 }
 
 export function measureSource(file: string, text: string, metrics: Metrics): void {
   metrics.files += 1;
-  const result = parseSync(file, text, parseOptions(file));
+  const result = parse(file, text);
   if (result.errors.length > 0) metrics.parseErrors.push(file);
   for (const comment of result.comments) {
     metrics.suppressionComments += (comment.value.match(SUPPRESSION) ?? []).length;
@@ -124,10 +125,11 @@ export function measureText(text: string, metrics: Metrics): void {
   metrics.suppressionComments += (text.match(SUPPRESSION) ?? []).length;
 }
 
-// Every extension Biome 2.5.15 checks under biome.json's "**", so a directive in any file it checks
-// is counted. TypeScript and JavaScript modules are parsed; declaration files (.d.ts, .d.mts,
-// .d.cts) and the other kinds go through measureText.
-const LINTED = [
+// The file kinds measured: the TypeScript and JavaScript sources, parsed; their declaration files
+// (.d.ts, .d.mts, .d.cts) and the other kinds Biome can carry a suppression directive in, scanned as
+// text. This is a fixed list, not a mirror of Biome's own: a kind added to the repository that can
+// hold a directive joins it in the PR that adds the kind.
+const MEASURED = [
   ...["*.ts", "*.tsx", "*.mts", "*.cts", "*.js", "*.jsx", "*.mjs", "*.cjs"],
   ...["*.json", "*.jsonc", "*.css", "*.graphql", "*.gql", "*.html", "*.vue", "*.svelte"],
   ...["*.astro", "*.grit"],
@@ -140,7 +142,7 @@ export function isParsed(file: string): boolean {
 }
 
 export function listMeasuredFiles(root: string): string[] {
-  const out = execFileSync("git", ["-C", root, "ls-files", "-z", "--", ...LINTED], {
+  const out = execFileSync("git", ["-C", root, "ls-files", "-z", "--", ...MEASURED], {
     encoding: "utf8",
     env: gitEnv(),
   });
