@@ -214,7 +214,7 @@ The lifecycle is derived from the erasure tombstone `private.deleted_spaces` (AD
 
 | `users.analytics_consent` | Dashboard browser | Server events |
 |---|---|---|
-| `unset` (default) | posthog-js opted out by default with memory-only persistence; autocapture, replay and heatmaps off; nothing is captured | uuid-only (`distinct_id = users.id`) on per-event allow-lists |
+| null (the `unset` state: no answer yet; the column has no default) | posthog-js opted out by default with memory-only persistence; autocapture, replay and heatmaps off; nothing is captured | uuid-only (`distinct_id = users.id`) on per-event allow-lists |
 | `granted` | capture starts | as `unset` |
 | `denied` | nothing is captured | events stop and the PostHog person is deleted |
 

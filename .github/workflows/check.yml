@@ -107,6 +107,32 @@ jobs:
             echo "nech_jobs must not reach nech_service"; exit 1
           fi
           grep -q 'permission denied to set role "nech_service"' <<<"$out" || { echo "nech_jobs: unexpected failure: $out"; exit 1; }
+      # B02/S2 Gate, "seed.sql idempotent twice": the reset above ran the seed once; a second run must
+      # leave every auth user, identity, `users` row and Space as it was, `updated_at` aside, which the
+      # replayed UPDATE re-stamps. seed.test.sql, in the next step, reads what the seed wrote.
+      - name: seed replays unchanged
+        if: ${{ !cancelled() }}
+        working-directory: packages/supabase
+        run: |
+          db="postgresql://postgres:postgres@127.0.0.1:54822/postgres"
+          state=$(cat <<'SQL'
+          select md5(coalesce(string_agg(line, E'\n' order by line), '')) from (
+            select 'auth.users ' || id || ' ' || email from auth.users
+            union all
+            select 'auth.identities ' || user_id || ' ' || provider || ' ' || provider_id from auth.identities
+            union all
+            select 'users ' || (to_jsonb(u) - 'updated_at')::text from public.users u
+            union all
+            select 'spaces ' || (to_jsonb(s) - 'updated_at')::text from public.spaces s
+          ) seeded (line);
+          SQL
+          )
+          before=$(psql "$db" -X -At -v ON_ERROR_STOP=1 -c "$state")
+          psql "$db" -X -q -v ON_ERROR_STOP=1 -f supabase/seed.sql
+          after=$(psql "$db" -X -At -v ON_ERROR_STOP=1 -c "$state")
+          if [ -z "$before" ] || [ "$before" != "$after" ]; then
+            echo "seed.sql changed rows on its second run"; exit 1
+          fi
       - name: supabase test db
         if: ${{ !cancelled() }}
         working-directory: packages/supabase

@@ -96,6 +96,8 @@ Implements D81 and D62.
 - Sentry's browser capture runs under Sch A1 ¶4(2)(d).
 - Display-preference cookies (`nech_home_layout`, the table-settings cookie, theme) rely on the appearance exception, with an opt-out in Settings › Privacy that clears them and stops writing them.
 
+> **Amended 2026-10-10 by B02/S2 — how `unset` is stored.** Replaced: “`users.analytics_consent unset|granted|denied` (default `unset`)”. A reader who trusted it would compare the column with `'unset'`, or expect a not-null column with that default, and match no row. What holds: the column is `text null check (analytics_consent in ('granted','denied'))` with no default, as B02's contract row spells it; `unset` is the state of a User who has not answered and is stored as null. Source: `docs/product/blocks/B02.md` (Contracts › `users`, `spaces`); `packages/supabase/supabase/tests/spaces.test.sql`; PR #240.
+
 ### D7 — Every model call is zero-retention, inline and anonymous
 
 Implements D81 and D36. One helper, `gatewayOptions()`, sets `zeroDataRetention: true` and `only ⊆ [anthropic, claudeaws]` on every AI Gateway call, and the Gateway's account-wide ZDR setting (Vercel's `team` setting) is on for Nech's own account. Nech never uses the Files API, Batches, code execution, programmatic tool calling or Covered Models (`claude-fable-*`, `claude-mythos-*`). Documents are sent inline as base64 document or image blocks (B19/S4). Prompts and Gateway metadata carry no email, user id or Space id.
