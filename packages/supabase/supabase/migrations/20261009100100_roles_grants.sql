@@ -54,8 +54,8 @@ grant usage on schema extensions to nech_service, nech_jobs;
 -- service_role. The owner's are revoked here for anon and authenticated, so a table the owner creates
 -- without an explicit grants block refuses them with 42501 instead of leaking (the missing grant is the
 -- control, ADR 0009 D3; DS-70); service_role, owner-run tooling only, keeps them (ADR 0009 D4).
--- supabase_admin's defaults, which the owner cannot alter, still grant all three whatever it creates in
--- public, such as the objects of an extension installed there.
+-- supabase_admin's defaults, which the owner cannot alter, still grant all three the tables, sequences
+-- and functions it creates in public, such as those of an extension installed there.
 alter default privileges for role postgres in schema public revoke all on tables from anon, authenticated;
 alter default privileges for role postgres in schema public revoke all on sequences from anon, authenticated;
 alter default privileges for role postgres in schema public revoke all on functions from anon, authenticated;
