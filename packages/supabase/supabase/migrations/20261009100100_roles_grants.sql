@@ -4,7 +4,9 @@
 -- declarative diff emits none of these (AGENTS.md §9). No credential here — local ones come from
 -- seed.sql, hosted ones from the `migrate` job's ALTER ROLE (B04/S4).
 
--- Roles are cluster objects that survive `supabase db reset`, so creation is idempotent.
+-- Roles are cluster-wide objects, so creation is guarded for a cluster that already holds one (which
+-- keeps its attributes). A local `supabase db reset` recreates the cluster: locally they are always
+-- created fresh.
 --   nech_api      the Fly API's login. Holds nothing itself: it acts only after SET LOCAL ROLE.
 --   nech_service  the service rungs (privileged, internal, superAdmin): RLS bypass and the service
 --                 grants, never a login (DS-72).
