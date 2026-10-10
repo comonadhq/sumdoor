@@ -49,9 +49,12 @@
 //   - the prelude. PRELUDE_MIGRATIONS — roles, schema grants and default privileges (B02/S1) — are
 //     loaded into BOTH shadows as the CLI's `roles.sql`, so that tables and functions are created
 //     under the same default privileges on both sides. Nothing in a prelude migration is compared
-//     with anything; roles.test.sql holds what it grants. Loading it first moves it ahead of every
-//     other migration, so a prelude migration may not follow one that creates an object default
-//     privileges apply to (`preludeOutOfOrder`, refused before the CLI runs).
+//     with anything; roles.test.sql holds what it grants. `roles.sql` first creates each schema the
+//     prelude grants on (`preludeSql`), so a `create schema private` or `create schema util` made
+//     on one side only gives no statement either; tooling/supabase-layout.test.ts holds the two to
+//     their migration. Loading it first moves it ahead of every other migration, so a prelude
+//     migration may not follow one that creates an object default privileges apply to
+//     (`preludeOutOfOrder`, refused before the CLI runs).
 //   - schema `storage` (MIGRATION_ONLY_SCHEMAS): buckets, their policies and the TRUNCATE trigger on
 //     storage.objects are migration-only (B02/S3) and never compared; storage.test.sql holds them.
 //   - schema `extensions` (UNSEEN_SCHEMAS): an extension on one side only, or a function a migration

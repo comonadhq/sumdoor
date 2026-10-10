@@ -528,6 +528,14 @@ describe("check 1: schemas/ vs replayed migrations", () => {
         "  grant execute on functions to authenticated, nech_service, nech_jobs, anon;",
       ),
     );
+    // the prelude: the `create schema` of a schema it grants on, dropped from schemas/ for one and
+    // from the migration for the other (`roles.sql` creates both in both shadows).
+    plant(blind, "schemas/01_schemas_roles.sql", drop("create schema if not exists util;\n"));
+    plant(
+      blind,
+      "migrations/20261009100000_base_schemas.sql",
+      drop("create schema if not exists private;\n"),
+    );
     // extensions: one dropped from the migration, one added to schemas/, a function made there.
     plant(
       blind,
