@@ -4,7 +4,8 @@
 // `teamName`, `team_members`, `TeamSettings` and `spaceTeam` are caught and `steam` or `teammate`
 // are not. A third-party name that holds the word is allow-listed by exact string with its reason.
 // Files come from `git ls-files -co --exclude-standard`; a symlink is read through to its target, and
-// one that cannot be read fails. A file with a binary extension is skipped; a NUL byte never makes a
+// one that cannot be read fails. A file whose listed path has a binary extension is skipped (a link
+// is judged by its own name, as tsc and Bun read it, never its target's); a NUL byte never makes a
 // file binary, so a source file holding one is still read. This file and its fixtures are skipped.
 // B03/S1 absorbs this into docs:check's forbidden-words leg.
 import { describe, expect, test } from "bun:test";
@@ -149,10 +150,12 @@ export function listScannedFiles(root: string = REPO_ROOT): string[] {
   return [...new Set(out.split("\0"))].filter((file) => file !== "" && !skipped(file)).sort();
 }
 
-// "": nothing to scan (a binary extension, or not a regular file). A NUL byte does not skip a file.
-function regularText(path: string, stat: Stats): string {
-  if (!stat.isFile() || BINARY_EXTENSIONS.has(extname(path).toLowerCase())) return "";
-  return readFileSync(path, "utf8");
+// "": nothing to scan (the listed path has a binary extension, or it is not a regular file). The
+// extension is the listed path's, never a link target's: tsc and Bun compile `src/shared.ts` linked to
+// `lib/blob.bin` as TypeScript. A NUL byte does not skip a file.
+function regularText(listed: string, readPath: string, stat: Stats): string {
+  if (!stat.isFile() || BINARY_EXTENSIONS.has(extname(listed).toLowerCase())) return "";
+  return readFileSync(readPath, "utf8");
 }
 
 // What a listed file gives the scan: its text, and for a symlink the target path git stores too.
@@ -169,7 +172,7 @@ function readSource(root: string, file: string): Source | null {
   } catch {
     return null;
   }
-  if (!stat.isSymbolicLink()) return { text: regularText(path, stat), link: null };
+  if (!stat.isSymbolicLink()) return { text: regularText(file, path, stat), link: null };
   const link = readlinkSync(path);
   let real: string;
   try {
@@ -179,7 +182,7 @@ function readSource(root: string, file: string): Source | null {
   }
   const target = statSync(real);
   return real.startsWith(`${realpathSync(root)}${sep}`) && target.isFile()
-    ? { text: regularText(real, target), link }
+    ? { text: regularText(file, real, target), link }
     : { unreadable: link };
 }
 
@@ -347,6 +350,23 @@ describe("tenant alias, planted controls", () => {
         { "apps/api/src/shared.ts": "../../../shared.ts" },
       ),
     ).toEqual(["apps/api/src/shared.ts:1: team_id"]);
+  });
+
+  // A link is skipped or read by its own extension, as tsc and Bun treat it: a `.ts` link to a file
+  // named `.bin` is code, and a `.png` link to a `.ts` file outside the scopes is an image.
+  test("a symlink is skipped or read by its own extension, never its target's", () => {
+    expect(
+      scanPlanted(
+        {
+          "lib/blob.bin": "export const teamId = 1;\n",
+          "lib/logo.ts": "export const teamId = 2;\n",
+        },
+        {
+          "apps/api/src/shared.ts": "../../../lib/blob.bin",
+          "apps/dashboard/public/logo.png": "../../../lib/logo.ts",
+        },
+      ),
+    ).toEqual(["apps/api/src/shared.ts:1: teamId"]);
   });
 
   test("a symlink whose target path holds an alias reports it", () => {
