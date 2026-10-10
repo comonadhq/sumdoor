@@ -1,6 +1,8 @@
 // PR-hardening metrics (.claude/skills/pr-review-hardening): AST counts of the TypeScript escape
-// hatches a review loop must never increase, suppression directives counted in the parser's
-// comments only (a marker in a string or a regex is not a suppression). Read-only.
+// hatches a review loop must never increase, and the suppression directives in every tracked file
+// kind Biome checks — in the parser's comments only for TypeScript and JavaScript modules (a marker
+// in a string or a regex is not a suppression), in the whole text for declaration files and the
+// other kinds. Read-only.
 //   bun tooling/pr-metrics.ts [--root <dir>]
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
@@ -61,12 +63,20 @@ export function emptyMetrics(): Metrics {
   };
 }
 
+type ParseOptions = { lang: "ts" | "tsx" | "jsx"; sourceType: "module" | "unambiguous" };
+
+// Biome parses a JavaScript file (.js, .jsx, .mjs, .cjs) with JSX enabled, as an ES module or a
+// script by its extension and package.json "type"; "unambiguous" parses either, so a file Biome
+// parses is not a parse error here. TypeScript is a module, and only .tsx enables JSX.
+function parseOptions(file: string): ParseOptions {
+  if (file.endsWith(".tsx")) return { lang: "tsx", sourceType: "module" };
+  if (/\.[mc]?ts$/.test(file)) return { lang: "ts", sourceType: "module" };
+  return { lang: "jsx", sourceType: "unambiguous" };
+}
+
 export function measureSource(file: string, text: string, metrics: Metrics): void {
   metrics.files += 1;
-  const result = parseSync(file, text, {
-    lang: file.endsWith(".tsx") ? "tsx" : "ts",
-    sourceType: "module",
-  });
+  const result = parseSync(file, text, parseOptions(file));
   if (result.errors.length > 0) metrics.parseErrors.push(file);
   for (const comment of result.comments) {
     metrics.suppressionComments += (comment.value.match(SUPPRESSION) ?? []).length;
@@ -106,26 +116,46 @@ export function measureSource(file: string, text: string, metrics: Metrics): voi
   }
 }
 
-// Every TypeScript module extension; declaration files (.d.ts, .d.mts, .d.cts) are not measured.
-const TYPESCRIPT = ["*.ts", "*.tsx", "*.mts", "*.cts"];
+// A file this pass does not parse — a declaration file, whose escape hatches are not measured, or
+// a kind no installed parser reads: every marker in the text counts, so one inside a string
+// over-counts and a directive is never missed.
+export function measureText(text: string, metrics: Metrics): void {
+  metrics.files += 1;
+  metrics.suppressionComments += (text.match(SUPPRESSION) ?? []).length;
+}
+
+// Every extension Biome 2.5.15 checks under biome.json's "**", so a directive in any file it checks
+// is counted. TypeScript and JavaScript modules are parsed; declaration files (.d.ts, .d.mts,
+// .d.cts) and the other kinds go through measureText.
+const LINTED = [
+  ...["*.ts", "*.tsx", "*.mts", "*.cts", "*.js", "*.jsx", "*.mjs", "*.cjs"],
+  ...["*.json", "*.jsonc", "*.css", "*.graphql", "*.gql", "*.html", "*.vue", "*.svelte"],
+  ...["*.astro", "*.grit"],
+];
+const PARSED = /\.(?:[mc]?ts|tsx|[mc]?js|jsx)$/;
 const DECLARATION = /\.d\.[mc]?ts$/;
 
-export function listTypeScriptFiles(root: string): string[] {
-  const out = execFileSync("git", ["-C", root, "ls-files", "-z", "--", ...TYPESCRIPT], {
+export function isParsed(file: string): boolean {
+  return PARSED.test(file) && !DECLARATION.test(file);
+}
+
+export function listMeasuredFiles(root: string): string[] {
+  const out = execFileSync("git", ["-C", root, "ls-files", "-z", "--", ...LINTED], {
     encoding: "utf8",
     env: gitEnv(),
   });
   return out
     .split("\0")
-    .filter((file) => file !== "" && !DECLARATION.test(file))
-    .filter((file) => existsSync(join(root, file)))
+    .filter((file) => file !== "" && existsSync(join(root, file)))
     .sort();
 }
 
 export function measureRepository(root: string): Metrics {
   const metrics = emptyMetrics();
-  for (const file of listTypeScriptFiles(root)) {
-    measureSource(file, readFileSync(join(root, file), "utf8"), metrics);
+  for (const file of listMeasuredFiles(root)) {
+    const text = readFileSync(join(root, file), "utf8");
+    if (isParsed(file)) measureSource(file, text, metrics);
+    else measureText(text, metrics);
   }
   return metrics;
 }

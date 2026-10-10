@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gitEnv } from "./never-name";
-import { emptyMetrics, listTypeScriptFiles, measureRepository, measureSource } from "./pr-metrics";
+import { emptyMetrics, listMeasuredFiles, measureRepository, measureSource } from "./pr-metrics";
 
 const roots: string[] = [];
 afterAll(() => {
@@ -119,7 +119,7 @@ describe("pr-metrics", () => {
     expect(measure("const = ;").parseErrors).toEqual(["probe.ts"]);
   });
 
-  test(".mts and .cts modules are measured; declaration files are not", () => {
+  test(".mts and .cts modules are parsed; a declaration file counts its directives, never its escape hatches", () => {
     const root = mkdtempSync(join(tmpdir(), "nech-pr-metrics-"));
     roots.push(root);
     const files = {
@@ -127,21 +127,92 @@ describe("pr-metrics", () => {
       "b.mts": "export const b = 1 as unknown as string;\n",
       "c.cts": "export const c = 2 as any;\n",
       "d.tsx": "export const d = <i>{e!}</i>;\n",
-      "e.d.ts": "export declare const e: any;\n",
-      "f.d.mts": "export declare const f: any;\n",
-      "g.d.cts": "export declare const g: any;\n",
+      "e.d.ts": `// ${biomeIgnore} lint: probe\nexport declare const e: any;\n`,
+      "f.d.mts": `// ${biomeIgnore} lint: probe\nexport declare const f: any;\n`,
+      "g.d.cts": `// ${biomeIgnore} lint: probe\nexport declare const g: any;\n`,
     };
     for (const [file, text] of Object.entries(files)) writeFileSync(join(root, file), text);
     execFileSync("git", ["-C", root, "init", "-q"], { stdio: "ignore", env: gitEnv() });
     execFileSync("git", ["-C", root, "add", "."], { stdio: "ignore", env: gitEnv() });
-    expect(listTypeScriptFiles(root)).toEqual(["a.ts", "b.mts", "c.cts", "d.tsx"]);
+    expect(listMeasuredFiles(root)).toEqual(Object.keys(files).sort());
     expect(measureRepository(root)).toMatchObject({
-      files: 4,
+      files: 7,
       nonConstAsCasts: 4,
       doubleCastsViaUnknown: 1,
       explicitAny: 1,
       nonNullAssertions: 1,
+      suppressionComments: 3,
       parseErrors: [],
+    });
+  });
+
+  test("JavaScript files parse as Biome parses them, JSX-enabled modules or scripts, directives in comments only", () => {
+    for (const file of ["probe.js", "probe.jsx", "probe.mjs", "probe.cjs"]) {
+      const asModule = measure(
+        [
+          `// ${biomeIgnore} lint: probe`,
+          `const a = "${biomeIgnore} ${tsIgnore}";`,
+          `export const b = <i>{/* ${eslintDisable} */}{a}</i>;`,
+        ].join("\n"),
+        file,
+      );
+      expect({ file, ...asModule }).toMatchObject({
+        file,
+        suppressionComments: 2,
+        parseErrors: [],
+      });
+      // A script (await as a name, a with statement, no import or export) is one Biome parses in a
+      // .cjs file, or in a .js file under package.json "type": "commonjs"; a module parse refuses it.
+      const asScript = measure(
+        [
+          `// ${biomeIgnore} lint: probe`,
+          "var await = <i />;",
+          "with (o) { module.exports = await; }",
+        ].join("\n"),
+        file,
+      );
+      expect({ file, ...asScript }).toMatchObject({
+        file,
+        suppressionComments: 1,
+        parseErrors: [],
+      });
+    }
+  });
+
+  test("every file kind Biome checks counts its directives; kinds it does not check are not read", () => {
+    const marker = `${biomeIgnore} lint: probe`;
+    const checked = {
+      "a.js": `// ${marker}\nexport const a = "${marker}";\n`,
+      "b.jsx": `export const B = () => <i title="${marker}">{/* ${marker} */}</i>;\n`,
+      "c.mjs": `// ${marker}\nexport const c = \`${marker}\`;\n`,
+      "d.cjs": `// ${marker}\nmodule.exports = /${marker}/;\n`,
+      "e.d.ts": `// ${marker}\nexport declare const e: any;\n`,
+      "f.css": `/* ${marker} */\na { color: red; }\n`,
+      "g.graphql": `# ${marker}\ntype Q { a: String }\n`,
+      "h.gql": `# ${marker}\ntype Q { a: String }\n`,
+      "i.html": `<!-- ${marker} -->\n<p></p>\n`,
+      "j.vue": `<script>\n// ${marker}\nexport default {};\n</script>\n`,
+      "k.svelte": `<script>\n// ${marker}\nlet k = 1;\n</script>\n`,
+      "l.astro": `---\n// ${marker}\nconst l = 1;\n---\n<p>{l}</p>\n`,
+      "m.grit": `// ${marker}\n\`console.log($_)\`\n`,
+      "n.jsonc": `{\n  // ${marker}\n  "n": 1\n}\n`,
+      "tsconfig.json": `{\n  // ${marker}\n  "compilerOptions": {}\n}\n`,
+    };
+    const unchecked = {
+      "o.md": `<!-- ${marker} -->\n`,
+      "p.yml": `# ${marker}\n`,
+      "q.json5": `// ${marker}\n{}\n`,
+      "r.htm": `<!-- ${marker} -->\n`,
+      "s.toml": `# ${marker}\n`,
+    };
+    // Each JavaScript module also holds the marker in a string, a template or a regex, which a
+    // parsed file does not count; every file holds exactly one directive.
+    const root = plantRepository({ ...checked, ...unchecked });
+    expect(listMeasuredFiles(root)).toEqual(Object.keys(checked).sort());
+    expect(measureRepository(root)).toEqual({
+      ...emptyMetrics(),
+      files: Object.keys(checked).length,
+      suppressionComments: Object.keys(checked).length,
     });
   });
 
@@ -154,6 +225,10 @@ describe("pr-metrics", () => {
     expect(metrics.files).toBeGreaterThan(0);
     // The repository carries no suppression comment; its marker regex and probes are not ones.
     expect(metrics.suppressionComments).toBe(0);
+    // Its JavaScript stub and its JSONC tsconfig files are linted by Biome, so they are measured.
+    expect(listMeasuredFiles(join(import.meta.dir, ".."))).toEqual(
+      expect.arrayContaining(["tooling/stubs/sharp/index.js", "tooling/tsconfig.json"]),
+    );
   });
 
   test("--root measures the named tree, not this repository", () => {
