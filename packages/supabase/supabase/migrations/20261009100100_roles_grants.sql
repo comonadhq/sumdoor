@@ -1,8 +1,11 @@
 -- stack lane: ops
 -- Context: Access · Platform · Block: B02/S1 · Band: 00–09
--- Runtime roles, schema grants and default privileges (ADR 0009 D3–D4). Hand-written: the
--- declarative diff emits none of these (AGENTS.md §9). No credential here — local ones come from
--- seed.sql, hosted ones from the `migrate` job's ALTER ROLE (B04/S4).
+-- Runtime roles, schema grants and default privileges (ADR 0009 D3–D4). Hand-written, never pasted
+-- from `db diff`: with this file out of the baseline the diff (CLI 2.117.0, pg-delta) does emit
+-- roles, schema grants and default privileges, but it writes `grant nech_service to nech_api` without
+-- `with inherit false, set true` and leaves out the grant of authenticated to nech_api and the USAGE
+-- on extensions. No credential here — local ones come from seed.sql, hosted ones from the `migrate`
+-- job's ALTER ROLE (B04/S4).
 
 -- Roles are cluster-wide objects, so creation is guarded for a cluster that already holds one (which
 -- keeps its attributes). A local `supabase db reset` recreates the cluster: locally they are always
