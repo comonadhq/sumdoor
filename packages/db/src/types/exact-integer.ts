@@ -2,7 +2,8 @@
 // number. A value outside ±(2^53 − 1) cannot be held exactly by a JS number, so reading one throws
 // instead of rounding and writing one throws before the query runs; `-0` is written and read as 0.
 // minorUnits() (money) and safeInteger() (every other bigint) are built from these and differ only in
-// their name and error class, so no `BigInt` ever reaches a door through either.
+// their error class and in the name and noun their messages carry ("amount", "value"), so no `BigInt`
+// ever reaches a door through either.
 
 // What Postgres prints for a bigint: an optional minus sign and decimal digits, nothing else.
 const BIGINT_TEXT = /^-?\d+$/;
