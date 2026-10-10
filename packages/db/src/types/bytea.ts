@@ -14,9 +14,10 @@ import { customType } from "drizzle-orm/pg-core";
 
 // What Postgres prints for a bytea under `bytea_output = hex`, its default: `\x`, then two lower-case
 // hex digits for each byte. The digits are matched as one run and their number checked beside it,
-// never as a repeated pair: bun 1.4.2's regex engine stops matching `(?:[0-9a-f]{2})*` at 1,671,167
-// pairs, so a bytea of that size was refused as not hex text (measured; round-trip.test.ts holds
-// 2,000,000 bytes).
+// never as a repeated pair. This file first matched them as `((?:[0-9a-f]{2})*)`, and on bun 1.4.2
+// that stops matching valid hex text at 1,671,167 pairs on macOS arm64 and at 1,622,016 on Linux
+// arm64 (without the capture group at 2,088,959 and 2,064,383), so a bytea of that size was refused
+// as not hex text. round-trip.test.ts decodes 3,000,000 bytes, past all four.
 const HEX_TEXT = /^\\x[0-9a-f]*$/;
 const isHexText = (value: string) => value.length % 2 === 0 && HEX_TEXT.test(value);
 

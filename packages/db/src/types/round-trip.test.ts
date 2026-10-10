@@ -414,10 +414,12 @@ describe("bytea() through a relational nested read (Drizzle RQB v1, bytea.ts)", 
     expect([...byteaFromDriver("\\x")]).toEqual([]);
   });
 
-  test("hex text of 2,000,000 bytes is decoded whole, by the function and through a nested read", async () => {
-    // Matched as a repeated pair, `(?:[0-9a-f]{2})*`, valid hex text stopped matching at 1,671,167
-    // bytes on bun 1.4.2 and was refused as "neither bytes nor Postgres's hex text".
-    const SIZE = 2_000_000;
+  test("hex text of 3,000,000 bytes is decoded whole, by the function and through a nested read", async () => {
+    // Matched as a repeated pair, valid hex text stopped matching between 1.6 and 2.1 million bytes
+    // on bun 1.4.2, by platform and by whether the pairs were captured (bytea.ts gives the four
+    // sizes measured), and was refused as "neither bytes nor Postgres's hex text". SIZE is past all
+    // four.
+    const SIZE = 3_000_000;
     const decoded = byteaFromDriver(`\\x${"ab".repeat(SIZE)}`);
     expect([decoded.length, decoded.every((byte) => byte === 0xab)]).toEqual([SIZE, true]);
     // An odd number of digits is still refused, at that size too.
