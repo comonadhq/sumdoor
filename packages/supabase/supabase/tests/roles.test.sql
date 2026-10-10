@@ -1,4 +1,4 @@
--- Context: Access · Platform · Block: B02/S1
+-- Context: Access · Platform · Block: B02/S1 · Band: 00–09
 -- Roles, schema and function privileges and default privileges (ADR 0009 D3–D4; DS-69…DS-73). Probe
 -- tables with FORCE RLS and a row show what each role really reaches; three planted grants prove the
 -- private-plane check goes red.
