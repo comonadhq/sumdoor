@@ -43,6 +43,7 @@ const INVOICES = `invoi${"ces"}`;
 const POSTMARK = `POST${"MARK_"}`;
 const OPENAPI_HONO = `OpenAPI${"Hono"}`;
 const REALTIME_HOOK = `useRealtime${"Run"}`;
+const SPACE_MEMBERS = `space${"_members"}`;
 
 const listText = readFileSync(join(REPO_ROOT, LIST_FILE), "utf8");
 const list = loadNeverBuild();
@@ -423,6 +424,46 @@ describe("kinds and the skipped set, clause by clause (planted)", () => {
       (h) => `${h.file}:${h.line} row ${h.rule.row}`,
     );
     expect(hits).toEqual(["packages/db/migrations/0003_upper.sql:1 row 8"]);
+  });
+
+  // ADR 0002 D2: `code` applies to every scanned file, whatever its type — a .sql file included, so
+  // row 1's tenancy spellings (code lines only) red in a schema file — and `sql` to every *.sql file,
+  // not only migrations; an `in` glob's `*` takes any extension, so next.config.mjs is an app's config.
+  test("code reds in every scanned file whatever its type, sql in every .sql file, and an app's next.config.mjs is its config", () => {
+    const root = plantTree({
+      "packages/supabase/supabase/schemas/10_access.sql": `create table public.${SPACE_MEMBERS} (id uuid);\nalter table t add amount ${DECIMAL};\n`,
+      "apps/website/next.config.mjs": `export default { ${STANDALONE} };\n`,
+      "apps/api/scripts/a.js": `on("${PG_CHANGES}");\n`,
+      "apps/api/scripts/b.mjs": `on("${PG_CHANGES}");\n`,
+      "apps/api/scripts/c.cjs": `on("${PG_CHANGES}");\n`,
+      "apps/dashboard/src/d.jsx": `on("${PG_CHANGES}");\n`,
+      "apps/api/README.md": `${PG_CHANGES}\n`,
+      "packages/ui/src/e.css": `/* ${PG_CHANGES} */\n`,
+      "apps/website/public/f.html": `<!-- ${PG_CHANGES} -->\n`,
+      "apps/api/fly.toml": `# ${PG_CHANGES}\n`,
+      "packages/db/g.yaml": `# ${PG_CHANGES}\n`,
+      "tooling/h.sh": `# ${PG_CHANGES}\n`,
+      "apps/api/Dockerfile": `# ${PG_CHANGES}\n`,
+    });
+    const hits = scanNeverBuild(root, list).hits.map(
+      (h) => `${h.file}:${h.line} ${h.rule.kind} row ${h.rule.row}`,
+    );
+    expect(hits).toEqual([
+      "apps/api/Dockerfile:1 code row 9",
+      "apps/api/README.md:1 code row 9",
+      "apps/api/fly.toml:1 code row 9",
+      "apps/api/scripts/a.js:1 code row 9",
+      "apps/api/scripts/b.mjs:1 code row 9",
+      "apps/api/scripts/c.cjs:1 code row 9",
+      "apps/dashboard/src/d.jsx:1 code row 9",
+      "apps/website/next.config.mjs:1 code row 11",
+      "apps/website/public/f.html:1 code row 9",
+      "packages/db/g.yaml:1 code row 9",
+      "packages/supabase/supabase/schemas/10_access.sql:1 code row 1",
+      "packages/supabase/supabase/schemas/10_access.sql:2 sql row 8",
+      "packages/ui/src/e.css:1 code row 9",
+      "tooling/h.sh:1 code row 9",
+    ]);
   });
 
   test("dep: a package.json that is not JSON fails the scan, naming it", () => {
