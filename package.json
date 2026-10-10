@@ -5,7 +5,8 @@
   "workspaces": {
     "packages": [
       "apps/*",
-      "packages/*"
+      "packages/*",
+      "tooling"
     ],
     "catalog": {
       "@types/bun": "1.4.2",
@@ -14,6 +15,7 @@
       "@types/react-dom": "19.3.0",
       "hono": "4.13.13",
       "next": "16.4.0",
+      "oxc-parser": "0.153.0",
       "react": "19.3.0",
       "react-dom": "19.3.0",
       "typescript": "7.0.2",
