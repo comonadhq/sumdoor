@@ -15,8 +15,8 @@ fields, tick each gate with a link to its evidence, then close the issue; the PR
 
 Order of markets (DZ-78): 1 US → plaid · 2 IE, NL, DE → one EU route (saltedge eu180 only with Salt Edge's written
 confirmation of its contracting EU entity and counsel's clearance, else plaid via Plaid B.V.) · 3 FR, ES, IT (EU route)
-and CA → plaid, after the localisation decision (G17); CA also needs counsel on Quebec and Canadian accreditation ·
-standby GB → plaid. One opinion may cover several countries. GB → saltedge keeps its own ref, T11 (#174).
+and CA → plaid, on their own reviews (DZ-86); their residents are invited only after B35 releases the copy locale;
+CA also needs counsel on Quebec and Canadian accreditation · standby GB → plaid. One opinion may cover several countries. GB → saltedge keeps its own ref, T11 (#174).
 Never paste the opinion's content here: the issue records where the signed opinion is kept, not what it says.
 -->
 
@@ -40,7 +40,7 @@ Never paste the opinion's content here: the issue records where the signed opini
 - [ ] b — The Provider contract names the market
 - [ ] c — Connect, privacy and marketing wording approved
 - [ ] d — Privacy notice, controller roles, transfer basis and, for the EEA, the GDPR Art 27 representative (T18)
-- [ ] e — Consumer law and language cleared
+- [ ] e — Consumer law and language cleared for the residents this route serves. Availability for FR, ES, IT or CA also needs the copy locale `released` in `packages/i18n/locales.json` (link the release PR) and the legal texts counsel-approved in it (DZ-86)
 - [ ] f — Assistant AI disclosure live; allowance-headroom copy cleared or hidden
 - [ ] g — Seeds verified and Institutions synced
 - [ ] h — Preview dry run with `second-market.test.ts` green

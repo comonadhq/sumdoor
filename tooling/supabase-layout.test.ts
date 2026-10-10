@@ -1,0 +1,482 @@
+// Supabase layout (B02 Contracts › Layout, D22; › Bands and versions, programme §3 rules 3 and 8;
+// › Roles and grants; ADR 0003 D5): `@nech/supabase` declares the six db:* scripts; the project holds
+// config.toml, schemas/, migrations/, tests/ and seed.sql; every SQL file under schemas/, migrations/
+// and tests/ opens with a header naming its context, Block and band; schemas/ is DDL only and carries
+// no password; a schema file is `NN_<name>.sql` and a band 00–09 one is one of the ten the brief
+// names; a migration is `<14 digits>_<name>.sql`, opens with `-- stack lane: <key>` and takes that
+// lane's minute decade with seconds 00, and no two share a version; no migration mentions a password;
+// seed.sql gives a local password to the two login roles, nech_api and nech_jobs, each its own name,
+// and to no other role; a test file is `<name>.test.sql`; pgTAP is test-only: no schema or migration
+// creates it, and every test file creates it inside its own BEGIN … ROLLBACK; every schema and
+// extension schemas/ declares is created by a migration (the local `db diff` never reads schemas/, so
+// the migrations are written by hand from it; B02/S4's schema:drift then proves tables, columns and
+// functions agree). B03/S1's docs:check legs (migration versions, lane ranges) take over the version
+// and band rules when they land.
+import { describe, expect, test } from "bun:test";
+import {
+  cpSync,
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+
+const PACKAGE = resolve(import.meta.dir, "../packages/supabase");
+
+// Source: docs/product/blocks/B02.md, Contracts › Layout.
+const SCRIPTS = ["db:start", "db:stop", "db:reset", "db:seed", "db:types", "db:test"];
+const REQUIRED = [
+  "supabase/config.toml",
+  "supabase/schemas",
+  "supabase/migrations",
+  "supabase/tests",
+  "supabase/seed.sql",
+];
+// Source: docs/product/blocks/B02.md, Contracts › Bands and versions.
+export const SPINE_FILES: ReadonlySet<string> = new Set([
+  "00_extensions.sql",
+  "01_schemas_roles.sql",
+  "02_currencies.sql",
+  "03_users.sql",
+  "04_spaces.sql",
+  "05_private_helpers.sql",
+  "06_private_platform.sql",
+  "07_private_credentials.sql",
+  "08_functions.sql",
+  "09_realtime.sql",
+]);
+// Source: docs/product/programme.md §3 rule 8 (migration minute decades).
+export const LANE_MINUTES: Readonly<Record<string, number>> = { ops: 0, a: 1, b: 2, c: 3 };
+// Source: docs/product/blocks/B02.md, Contracts › Roles and grants; docs/DEPLOYMENT.md §5.5.
+export const LOCAL_PASSWORDS: Readonly<Record<string, string>> = {
+  nech_api: "nech_api",
+  nech_jobs: "nech_jobs",
+};
+const HEADER = /^-- Context: .+ · Block: B\d{2}[a-z]?(?:\/S\d+[a-z]?)? · Band: \d{2}–\d{2}(?:\s|$)/;
+const MIGRATION = /^(\d{12})(\d{2})_[a-z0-9_]+\.sql$/;
+const LANE_HEADER = /^-- stack lane: ([a-z]+)$/;
+const SCHEMA_FILE = /^(\d{2})_[a-z0-9_]+\.sql$/;
+const TEST_FILE = /^[a-z0-9_]+\.test\.sql$/;
+const DML = new Set(["insert", "update", "delete", "merge", "copy", "truncate"]);
+const PGTAP = /\bcreate\s+extension\s+(?:if\s+not\s+exists\s+)?"?pgtap"?/i;
+const PASSWORD = /\bpassword\b/i;
+const ALTER_PASSWORD =
+  /^alter\s+(?:role|user)\s+"?([a-z_][a-z0-9_]*)"?\s+(?:with\s+)?(?:encrypted\s+)?password\s+'((?:[^']|'')*)'$/i;
+
+// SQL split into statements: comments dropped; string literals, quoted identifiers and dollar-quoted
+// bodies kept whole, so a `;` inside one never ends a statement.
+export function sqlStatements(source: string): string[] {
+  const statements: string[] = [];
+  let current = "";
+  let i = 0;
+  const push = () => {
+    const text = current.trim();
+    if (text) statements.push(text);
+    current = "";
+  };
+  while (i < source.length) {
+    const rest = source.slice(i, i + 2);
+    if (rest === "--") {
+      const end = source.indexOf("\n", i);
+      i = end === -1 ? source.length : end;
+      continue;
+    }
+    if (rest === "/*") {
+      const end = source.indexOf("*/", i + 2);
+      i = end === -1 ? source.length : end + 2;
+      current += " ";
+      continue;
+    }
+    const ch = source.charAt(i);
+    if (ch === "'" || ch === '"') {
+      let j = i + 1;
+      while (j < source.length) {
+        if (source.charAt(j) === ch) {
+          if (source.charAt(j + 1) === ch) {
+            j += 2;
+            continue;
+          }
+          break;
+        }
+        j += 1;
+      }
+      current += source.slice(i, j + 1);
+      i = j + 1;
+      continue;
+    }
+    if (ch === "$") {
+      const tag = /^\$(?:[A-Za-z_][A-Za-z0-9_]*)?\$/.exec(source.slice(i))?.[0];
+      if (tag) {
+        const end = source.indexOf(tag, i + tag.length);
+        const stop = end === -1 ? source.length : end + tag.length;
+        current += source.slice(i, stop);
+        i = stop;
+        continue;
+      }
+    }
+    if (ch === ";") {
+      push();
+      i += 1;
+      continue;
+    }
+    current += ch;
+    i += 1;
+  }
+  push();
+  return statements;
+}
+
+function sqlFiles(dir: string): string[] {
+  return existsSync(dir)
+    ? readdirSync(dir)
+        .filter((name) => name.endsWith(".sql"))
+        .sort()
+    : [];
+}
+
+function leadingComments(source: string): string[] {
+  const lines: string[] = [];
+  for (const line of source.split("\n")) {
+    if (!line.startsWith("--")) break;
+    lines.push(line);
+  }
+  return lines;
+}
+
+function checkPackage(root: string, problems: string[]): void {
+  let manifest: unknown;
+  try {
+    manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+  } catch {
+    problems.push("package.json: not readable as JSON");
+    return;
+  }
+  const record = (manifest ?? {}) as { name?: unknown; scripts?: Record<string, unknown> };
+  if (record.name !== "@nech/supabase") {
+    problems.push(`package.json: name is ${JSON.stringify(record.name)}, not "@nech/supabase"`);
+  }
+  for (const script of SCRIPTS) {
+    const command = record.scripts?.[script];
+    if (typeof command !== "string" || !command.trim()) {
+      problems.push(`package.json: script ${script} is missing`);
+    }
+  }
+  for (const path of REQUIRED) {
+    if (!existsSync(join(root, path))) problems.push(`${path} is missing`);
+  }
+}
+
+function checkHeaders(root: string, problems: string[]): void {
+  for (const dir of ["schemas", "migrations", "tests"]) {
+    for (const name of sqlFiles(join(root, "supabase", dir))) {
+      const source = readFileSync(join(root, "supabase", dir, name), "utf8");
+      if (!leadingComments(source).some((line) => HEADER.test(line))) {
+        problems.push(`supabase/${dir}/${name}: header does not name its context, Block and band`);
+      }
+    }
+  }
+}
+
+function checkSchemas(root: string, problems: string[]): void {
+  const dir = join(root, "supabase", "schemas");
+  for (const name of sqlFiles(dir)) {
+    const where = `supabase/schemas/${name}`;
+    const band = SCHEMA_FILE.exec(name)?.[1];
+    if (band === undefined) problems.push(`${where}: not named NN_<name>.sql`);
+    else if (Number(band) <= 9 && !SPINE_FILES.has(name)) {
+      problems.push(`${where}: band 00–09 holds only the files B02 names`);
+    }
+    for (const statement of sqlStatements(readFileSync(join(dir, name), "utf8"))) {
+      const head = /^[a-z]+/i.exec(statement)?.[0].toLowerCase() ?? "";
+      if (DML.has(head)) problems.push(`${where}: \`${head}\` statement; schemas/ is DDL only`);
+      if (PGTAP.test(statement)) problems.push(`${where}: creates pgtap, which is test-only`);
+      if (PASSWORD.test(statement)) problems.push(`${where}: a statement mentions a password`);
+    }
+  }
+}
+
+function checkMigrations(root: string, problems: string[]): void {
+  const dir = join(root, "supabase", "migrations");
+  const versions = new Map<string, string>();
+  for (const name of sqlFiles(dir)) {
+    const where = `supabase/migrations/${name}`;
+    const source = readFileSync(join(dir, name), "utf8");
+    if (PASSWORD.test(source)) problems.push(`${where}: mentions a password`);
+    if (sqlStatements(source).some((statement) => PGTAP.test(statement))) {
+      problems.push(`${where}: creates pgtap, which is test-only`);
+    }
+    const match = MIGRATION.exec(name);
+    if (!match) {
+      problems.push(`${where}: not named <14-digit version>_<name>.sql`);
+      continue;
+    }
+    const [, head = "", seconds = ""] = match;
+    const version = head + seconds;
+    const other = versions.get(version);
+    if (other) problems.push(`${where}: shares version ${version} with ${other}`);
+    versions.set(version, name);
+    const lane = LANE_HEADER.exec(source.split("\n")[0] ?? "")?.[1];
+    const decade = lane === undefined ? undefined : LANE_MINUTES[lane];
+    if (lane === undefined || decade === undefined) {
+      problems.push(`${where}: first line is not \`-- stack lane: <a|b|c|ops>\``);
+      continue;
+    }
+    if (Math.floor(Number(head.slice(10, 12)) / 10) !== decade) {
+      problems.push(`${where}: minute ${head.slice(10, 12)} is outside lane ${lane}'s decade`);
+    }
+    if (seconds !== "00") problems.push(`${where}: seconds ${seconds}, not 00`);
+  }
+}
+
+function checkSeed(root: string, problems: string[]): void {
+  const path = join(root, "supabase", "seed.sql");
+  if (!existsSync(path)) return;
+  const set = new Map<string, string>();
+  for (const statement of sqlStatements(readFileSync(path, "utf8"))) {
+    if (!PASSWORD.test(statement)) continue;
+    const match = ALTER_PASSWORD.exec(statement.replace(/\s+/g, " "));
+    if (!match) {
+      problems.push(
+        `supabase/seed.sql: a password statement that is not alter role … password '…'`,
+      );
+      continue;
+    }
+    set.set(match[1] ?? "", (match[2] ?? "").replaceAll("''", "'"));
+  }
+  for (const [role, password] of Object.entries(LOCAL_PASSWORDS)) {
+    if (set.get(role) !== password) {
+      problems.push(`supabase/seed.sql: ${role} does not get its local password '${password}'`);
+    }
+  }
+  for (const role of set.keys()) {
+    if (!(role in LOCAL_PASSWORDS)) {
+      problems.push(`supabase/seed.sql: ${role} gets a password; only the login roles do`);
+    }
+  }
+}
+
+// `create schema` and `create extension` as written by hand or emitted by `db diff`: case, quotes,
+// spacing, `if not exists`, a pinned `version` and `cascade` aside.
+function objectStatement(statement: string): string | null {
+  const text = statement
+    .toLowerCase()
+    .replaceAll('"', "")
+    .replace(/\s+/g, " ")
+    .replace(/ if not exists/, "")
+    .replace(/ version \S+| cascade$/g, "");
+  return /^create (?:schema|extension) /.test(text) ? text : null;
+}
+
+function checkMirrored(root: string, problems: string[]): void {
+  const migrations = new Set<string>();
+  const dir = join(root, "supabase", "migrations");
+  for (const name of sqlFiles(dir)) {
+    for (const statement of sqlStatements(readFileSync(join(dir, name), "utf8"))) {
+      const object = objectStatement(statement);
+      if (object) migrations.add(object);
+    }
+  }
+  const schemas = join(root, "supabase", "schemas");
+  for (const name of sqlFiles(schemas)) {
+    for (const statement of sqlStatements(readFileSync(join(schemas, name), "utf8"))) {
+      const object = objectStatement(statement);
+      if (object && !migrations.has(object)) {
+        problems.push(`supabase/schemas/${name}: \`${object}\` has no migration`);
+      }
+    }
+  }
+}
+
+function checkTests(root: string, problems: string[]): void {
+  const dir = join(root, "supabase", "tests");
+  for (const name of sqlFiles(dir)) {
+    if (!TEST_FILE.test(name)) problems.push(`supabase/tests/${name}: not named <name>.test.sql`);
+    const statements = sqlStatements(readFileSync(join(dir, name), "utf8")).map((s) =>
+      s.toLowerCase(),
+    );
+    const begin = statements.findIndex((s) => s === "begin" || s === "begin transaction");
+    const pgtap = statements.findIndex((s) => PGTAP.test(s));
+    if (begin === -1 || pgtap < begin || statements.at(-1) !== "rollback") {
+      problems.push(`supabase/tests/${name}: pgtap is not created inside BEGIN … ROLLBACK`);
+    }
+  }
+}
+
+export function checkLayout(root: string): string[] {
+  const problems: string[] = [];
+  checkPackage(root, problems);
+  checkHeaders(root, problems);
+  checkSchemas(root, problems);
+  checkMigrations(root, problems);
+  checkSeed(root, problems);
+  checkTests(root, problems);
+  checkMirrored(root, problems);
+  return problems;
+}
+
+// A scratch copy of packages/supabase (no node_modules) with one file rewritten; the rewrite must
+// change the file, so a planted control can never pass by matching nothing.
+function plantedCopy(path: string, rewrite: (source: string) => string): string[] {
+  const root = mkdtempSync(join(tmpdir(), "nech-supabase-layout-"));
+  try {
+    cpSync(PACKAGE, root, {
+      recursive: true,
+      filter: (source) => !source.split("/").includes("node_modules"),
+    });
+    const file = join(root, path);
+    const before = existsSync(file) ? readFileSync(file, "utf8") : "";
+    const after = rewrite(before);
+    if (after === before) throw new Error(`planted: ${path} unchanged`);
+    writeFileSync(file, after);
+    return checkLayout(root);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+const ROLES = "supabase/migrations/20261009100100_roles_grants.sql";
+const BASE = "supabase/migrations/20261009100000_base_schemas.sql";
+
+describe("sqlStatements", () => {
+  test("keeps a `;` inside strings, quoted names and dollar bodies, and drops comments", () => {
+    expect(
+      sqlStatements(
+        "create function f() returns void language sql as $f$ insert into t values (';'); $f$; -- x;\n" +
+          "comment on table \"a;b\" is 'it''s; fine'; /* y; */ select 1",
+      ),
+    ).toEqual([
+      "create function f() returns void language sql as $f$ insert into t values (';'); $f$",
+      "comment on table \"a;b\" is 'it''s; fine'",
+      "select 1",
+    ]);
+  });
+});
+
+describe("supabase layout", () => {
+  test("packages/supabase holds the Layout, Bands and versions, and password rules", () => {
+    expect(checkLayout(PACKAGE)).toEqual([]);
+  });
+
+  const reds: [string, string, (source: string) => string, string][] = [
+    [
+      "a db:* script dropped",
+      "package.json",
+      (s) => s.replace(/\s*"db:types": "[^"]*",/, ""),
+      "script db:types is missing",
+    ],
+    [
+      "a migration header without its band",
+      BASE,
+      (s) => s.replace(" · Band: 00–09", ""),
+      "header does not name its context, Block and band",
+    ],
+    [
+      "a test header without its band",
+      "supabase/tests/roles.test.sql",
+      (s) => s.replace(" · Band: 00–09", ""),
+      "roles.test.sql: header",
+    ],
+    [
+      "reference data in schemas/",
+      "supabase/schemas/00_extensions.sql",
+      (s) => `${s}\ninsert into extensions.x values (1);\n`,
+      "`insert` statement; schemas/ is DDL only",
+    ],
+    [
+      "a schema file off the NN_<name>.sql form",
+      "supabase/schemas/extras.sql",
+      () => "-- Context: Access · Block: B02 · Band: 10–19\n",
+      "supabase/schemas/extras.sql: not named NN_<name>.sql",
+    ],
+    [
+      "a migration off the <ts>_<name>.sql form",
+      "supabase/migrations/202610091002_short.sql",
+      () => "-- stack lane: ops\n-- Context: Access · Block: B02/S1 · Band: 00–09\nselect 1;\n",
+      "202610091002_short.sql: not named <14-digit version>_<name>.sql",
+    ],
+    [
+      "a test file off the <name>.test.sql form",
+      "supabase/tests/users.sql",
+      () =>
+        "-- Context: Access · Block: B02/S2 · Band: 00–09\nbegin;\n" +
+        "create extension if not exists pgtap with schema extensions;\n" +
+        "select plan(0);\nselect * from finish();\nrollback;\n",
+      "supabase/tests/users.sql: not named <name>.test.sql",
+    ],
+    [
+      "an unlisted file in band 00–09",
+      "supabase/schemas/05_extras.sql",
+      () => "-- Context: Access · Block: B02 · Band: 00–09\ncreate schema x;\n",
+      "05_extras.sql: band 00–09 holds only the files B02 names",
+    ],
+    [
+      "a password in a migration",
+      ROLES,
+      (s) => `${s}\nalter role nech_api password 'x';\n`,
+      "roles_grants.sql: mentions a password",
+    ],
+    [
+      "a migration off its lane header",
+      ROLES,
+      (s) => s.replace("-- stack lane: ops", "-- lane: ops"),
+      "first line is not `-- stack lane",
+    ],
+    [
+      "an ops migration in lane a's minute decade",
+      "supabase/migrations/20261009101500_late.sql",
+      () => "-- stack lane: ops\n-- Context: Access · Block: B02/S1 · Band: 00–09\nselect 1;\n",
+      "minute 15 is outside lane ops's decade",
+    ],
+    [
+      "two migrations sharing a version",
+      "supabase/migrations/20261009100100_twin.sql",
+      () => "-- stack lane: ops\n-- Context: Access · Block: B02/S1 · Band: 00–09\nselect 1;\n",
+      "shares version 20261009100100",
+    ],
+    [
+      "pgtap created by a migration",
+      BASE,
+      (s) => `${s}\ncreate extension if not exists pgtap with schema extensions;\n`,
+      "creates pgtap, which is test-only",
+    ],
+    [
+      "nech_jobs's local password dropped from the seed",
+      "supabase/seed.sql",
+      (s) => s.replace("alter role nech_jobs password 'nech_jobs';", ""),
+      "nech_jobs does not get its local password",
+    ],
+    [
+      "a password for the login-less nech_service",
+      "supabase/seed.sql",
+      (s) => `${s}alter role nech_service password 'nech_service';\n`,
+      "nech_service gets a password",
+    ],
+    [
+      "a schema declared in schemas/ with no migration",
+      "supabase/schemas/01_schemas_roles.sql",
+      (s) => `${s}\ncreate schema if not exists archive;\n`,
+      "`create schema archive` has no migration",
+    ],
+    [
+      "an extension dropped from the migration only",
+      BASE,
+      (s) => s.replace("create extension if not exists unaccent with schema extensions;\n", ""),
+      "`create extension unaccent with schema extensions` has no migration",
+    ],
+    [
+      "a test file that commits",
+      "supabase/tests/roles.test.sql",
+      (s) => s.replace(/rollback;\s*$/, "commit;\n"),
+      "pgtap is not created inside BEGIN … ROLLBACK",
+    ],
+  ];
+  for (const [name, path, rewrite, problem] of reds) {
+    test(`planted: ${name} reds`, () => {
+      expect(plantedCopy(path, rewrite).join("\n")).toContain(problem);
+    });
+  }
+});

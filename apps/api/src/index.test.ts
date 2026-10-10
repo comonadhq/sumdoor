@@ -1,0 +1,57 @@
+import { describe, expect, test } from "bun:test";
+import { portFrom } from "./index";
+
+describe("portFrom", () => {
+  test("an unset or blank PORT falls back to 3502", () => {
+    expect(portFrom(undefined)).toBe(3502);
+    expect(portFrom("")).toBe(3502);
+    expect(portFrom("  ")).toBe(3502);
+  });
+
+  test("a valid PORT is used", () => {
+    expect(portFrom("3512")).toBe(3512);
+    expect(portFrom("1")).toBe(1);
+    expect(portFrom("65535")).toBe(65535);
+  });
+
+  test.each(["abc", "0", "65536", "-1", "35.5", "3e3", "0x10"])(
+    "PORT=%p is refused with an error naming PORT",
+    (raw) => {
+      expect(() => portFrom(raw)).toThrow("PORT must be an integer from 1 to 65535");
+    },
+  );
+});
+
+// The entry module reads PORT once, at import, so each case imports it in a fresh process
+// (AGENTS.md §9, the boot-assertion row).
+function importEntry(port: string | undefined) {
+  const env: Record<string, string | undefined> = { ...process.env, PORT: port };
+  if (port === undefined) delete env.PORT;
+  const run = Bun.spawnSync({
+    cmd: [
+      process.execPath,
+      "-e",
+      'const m = await import("./index.ts"); const r = await m.default.fetch(new Request("http://localhost/health")); console.log(m.default.port, r.status);',
+    ],
+    cwd: import.meta.dir,
+    env,
+  });
+  return { exitCode: run.exitCode, stdout: run.stdout.toString(), stderr: run.stderr.toString() };
+}
+
+describe("the entry module", () => {
+  test("exports port 3502 and a fetch that answers /health when PORT is unset or blank", () => {
+    expect(importEntry(undefined)).toMatchObject({ exitCode: 0, stdout: "3502 200\n" });
+    expect(importEntry("")).toMatchObject({ exitCode: 0, stdout: "3502 200\n" });
+  });
+
+  test("exports PORT as the port when it is set", () => {
+    expect(importEntry("3512")).toMatchObject({ exitCode: 0, stdout: "3512 200\n" });
+  });
+
+  test("refuses to boot on a non-numeric PORT, naming PORT", () => {
+    const run = importEntry("abc");
+    expect(run.exitCode).not.toBe(0);
+    expect(run.stderr).toContain('PORT must be an integer from 1 to 65535, got "abc"');
+  });
+});
