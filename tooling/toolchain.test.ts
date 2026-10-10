@@ -9,6 +9,28 @@ import { resolve } from "node:path";
 
 const ROOT = resolve(import.meta.dir, "..");
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null;
+
+/** What turbo resolves a package's `test` task to, read with a dry run that executes nothing. */
+function resolvedTestTask(name: string) {
+  const run = Bun.spawnSync(
+    [resolve(ROOT, "node_modules/.bin/turbo"), "run", "test", `--filter=${name}`, "--dry=json"],
+    { cwd: ROOT, stdout: "pipe", stderr: "pipe" },
+  );
+  if (run.exitCode !== 0) throw new Error(`turbo --dry=json failed:\n${run.stderr.toString()}`);
+  const plan: unknown = JSON.parse(run.stdout.toString());
+  const tasks: unknown[] = isRecord(plan) && Array.isArray(plan.tasks) ? plan.tasks : [];
+  const task = tasks.find((t) => isRecord(t) && t.taskId === `${name}#test`);
+  const definition = isRecord(task) ? task.resolvedTaskDefinition : undefined;
+  if (!isRecord(task) || !isRecord(definition)) throw new Error(`turbo plans no ${name}#test`);
+  return {
+    envMode: task.envMode,
+    cache: definition.cache,
+    passThroughEnv: definition.passThroughEnv,
+  };
+}
+
 describe("the toolchain the tests run on", () => {
   test("bun is the version package.json pins", () => {
     const manifest = readFileSync(resolve(ROOT, "package.json"), "utf8");
@@ -39,5 +61,17 @@ describe("the toolchain the tests run on", () => {
     expect(dbStart).toBeLessThan(dbReset);
     // The database-backed tests of packages/db and tooling/stack need the replayed database.
     expect(dbReset).toBeLessThan(run);
+  });
+});
+
+// `bun run test` is `turbo test`. turbo hashes a task by its own package's files, so a cached pass
+// of a test that reads the database would be replayed with the stack stopped, or after a CHECK
+// changed in SQL only (AGENTS.md §9, "turbo replays a whole-repository gate from cache"). Each
+// package whose tests read the database turns caching off for `test` in its own turbo.json.
+describe("the database-backed tests under `bun run test`", () => {
+  test("turbo never replays @nech/db's or tooling's tests from cache", () => {
+    for (const name of ["@nech/db", "@nech/tooling"]) {
+      expect([name, resolvedTestTask(name).cache]).toEqual([name, false]);
+    }
   });
 });
