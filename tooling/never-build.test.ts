@@ -41,6 +41,8 @@ const NEXT_IMAGE = `next/${"image"}`;
 const LEGACY_IMAGE = `next/legacy/${"image"}`;
 const INVOICES = `invoi${"ces"}`;
 const POSTMARK = `POST${"MARK_"}`;
+const OPENAPI_HONO = `OpenAPI${"Hono"}`;
+const REALTIME_HOOK = `useRealtime${"Run"}`;
 
 const listText = readFileSync(join(REPO_ROOT, LIST_FILE), "utf8");
 const list = loadNeverBuild();
@@ -475,6 +477,26 @@ describe("allow", () => {
     expect(result.unusedAllows).toEqual([]);
   });
 
+  // ADR 0002 D2: an allow is a glob *plus the pattern it may contain*, so it exempts its file for
+  // that pattern only; D3 reports one line per hit, so a second spelling on the allowed line and a
+  // third on the next still red.
+  test("an allow silences only its own pattern: another spelling on the same line, or the next, still reds", () => {
+    const planted = plantTree({
+      "apps/api/src/live.ts": `channel.on("${PG_CHANGES}"); const app = new ${OPENAPI_HONO}();\n${REALTIME_HOOK}(id);\n`,
+    });
+    const withAllow = parseNeverBuild(
+      `${listText}\nallow apps/api/src/live.ts ${PG_CHANGES} | planted control for row 9\n`,
+    );
+    const result = scanNeverBuild(planted, withAllow);
+    const at = (h: Hit) => `${h.file}:${h.line} row ${h.rule.row} ${h.match}`;
+    expect(result.hits.map(at)).toEqual([
+      `apps/api/src/live.ts:1 row 13 ${OPENAPI_HONO}`,
+      `apps/api/src/live.ts:2 row 9 ${REALTIME_HOOK}`,
+    ]);
+    expect(result.silenced.map(at)).toEqual([`apps/api/src/live.ts:1 row 9 ${PG_CHANGES}`]);
+    expect(result.unusedAllows).toEqual([]);
+  });
+
   test("an allow that silences nothing is reported", () => {
     const text = `${listText}\nallow apps/website/** ${PG_CHANGES} | nothing to silence\n`;
     const withAllow = parseNeverBuild(text);
@@ -669,6 +691,32 @@ describe("report", () => {
     expect(report(scanNeverBuild(root, tiny).hits)).toEqual([
       `apps/a.ts:3: code ${PG_CHANGES} — row 9: Broadcast-from-DB only`,
       `${RAILWAY}:0: path **/${RAILWAY} — row 12: Fly and Vercel only`,
+    ]);
+  });
+
+  // Two rules on one manifest line (a key and its npm: alias target) or one directory (two path
+  // globs) are two hits, each its own line; the allow describe above holds the same for a code line.
+  test("two rules on one manifest line or one directory each report", () => {
+    const tiny = parseNeverBuild(
+      [
+        "path apps/worker/** | 2 Trigger.dev only",
+        "path **/worker/** | 2 no worker anywhere",
+        "dep openai | 7 Anthropic only",
+        "dep @ai-sdk/openai | 7 Anthropic only, via the Gateway",
+        "",
+      ].join("\n"),
+    );
+    const root = plantTree({
+      "apps/worker/src/index.ts": "export {};\n",
+      "packages/ai/package.json": manifest("@nech/ai", {
+        dependencies: { openai: "npm:@ai-sdk/openai@1.0.0" },
+      }),
+    });
+    expect(report(scanNeverBuild(root, tiny).hits)).toEqual([
+      "apps/worker:0: path apps/worker/** — row 2: Trigger.dev only",
+      "apps/worker:0: path **/worker/** — row 2: no worker anywhere",
+      "packages/ai/package.json:5: dep openai — row 7: Anthropic only",
+      "packages/ai/package.json:5: dep @ai-sdk/openai — row 7: Anthropic only, via the Gateway",
     ]);
   });
 });
