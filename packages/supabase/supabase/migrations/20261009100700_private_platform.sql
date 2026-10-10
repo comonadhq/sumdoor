@@ -45,10 +45,10 @@ grant select, insert, update, delete on table private.platform_admin to nech_ser
 -- not write their own row, and the guard stamps the grant with them. An INSERT or UPDATE that names
 -- no acting User is the bootstrap of the first Platform Admin and passes as written, `granted_by`
 -- null or a check-guarded other User, only when the session's role is the table's owner or a member
--- of it, as a superuser is (seed locally; tooling/auth/mint-user.ts on an owner connection on
--- hosted, B04/S2b). nech_service, the only runtime role that holds INSERT or UPDATE here, is
--- neither, so a service transaction that sets neither `app.audit_actor_id` nor a JWT subject is
--- refused: it cannot mint or widen a Platform Admin (DS-110).
+-- of it, as a role with the SUPERUSER attribute is (seed locally; tooling/auth/mint-user.ts on an
+-- owner connection on hosted, B04/S2b). nech_service, the only runtime role that holds INSERT or
+-- UPDATE here, is neither, so a service transaction that sets neither `app.audit_actor_id` nor a
+-- JWT subject is refused: it cannot mint or widen a Platform Admin (DS-110).
 -- The guard fires on INSERT and UPDATE only. A DELETE revokes and grants nothing, and it is not
 -- guarded here: nech_service holds DELETE, and the row also goes by cascade when its User is erased,
 -- where a row trigger would fire as well. Who may revoke is for `superadmin.admins.*` (B31).
