@@ -12,10 +12,18 @@
       "cache": false,
       "persistent": true
     },
-    "typecheck": {
-      "dependsOn": ["^typecheck"]
+    "transit": {
+      "dependsOn": ["^transit"]
     },
-    "lint": {},
-    "test": {}
+    "typecheck": {
+      "dependsOn": ["transit"]
+    },
+    "lint": {
+      "dependsOn": ["//#lint:root"]
+    },
+    "//#lint:root": {},
+    "test": {
+      "dependsOn": ["transit"]
+    }
   }
 }

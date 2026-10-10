@@ -11,6 +11,7 @@
   "devDependencies": {
     "@nech/tsconfig": "workspace:*",
     "@types/bun": "catalog:",
+    "oxc-parser": "catalog:",
     "typescript": "catalog:"
   }
 }
