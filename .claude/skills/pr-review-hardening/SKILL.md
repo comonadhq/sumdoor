@@ -8,15 +8,15 @@ description: Run a proof-carrying Bun/Biome TypeScript PR review loop against a 
 Use this protocol for Bun/Biome repositories when asked to run a PR review loop until the PR has no blocking reviewer findings and all deterministic gates are green.
 
 Default base branch: `main`.
-Default reviewer command: `/pr-review-toolkit:review-pr main`.
-If the caller supplies another base branch, replace `main` with that branch. For a stacked PR, the base branch is the PR's own base (`gh pr view <n> --json baseRefName`).
+If the caller supplies another base branch, use that branch. For a stacked PR, the base branch is the PR's own base (`gh pr view <n> --json baseRefName`).
+Reviewer: the `pr-review-toolkit` review agents over `git diff <base-branch>...HEAD` (Nech rules → Reviewer). `/pr-review-toolkit:review-pr` itself takes review aspects (`all`, `code`, `tests`, …), not a branch: it scopes itself from `git status`, `git diff --name-only` and `gh pr view`, and its agents read `git diff` by default. The commit protocol leaves the working tree clean at the start of every iteration, so the base branch is never passed to that command, and the protocol names the diff itself.
 
 ## Nech rules (DZ-87)
 
 Every Nech PR runs this protocol before it merges, and the owner does not review PRs (DZ-87 amends D52):
 
 - **At least two iterations.** A PR is clean only when an iteration's reviewer reports zero blocking findings and its deterministic gate is green, and at least two iterations have run. Iteration 2 runs even when iteration 1 ends clean, because a fresh reviewer pass over the fixed tree is what proves it.
-- **Reviewer.** `/pr-review-toolkit:review-pr <base-branch>` with all aspects. When a slash command cannot run in the current context (for example inside a workflow), run its agents directly and in parallel — `pr-review-toolkit:code-reviewer`, `pr-review-toolkit:silent-failure-hunter`, `pr-review-toolkit:pr-test-analyzer`, `pr-review-toolkit:comment-analyzer` and `pr-review-toolkit:type-design-analyzer` — over the PR's diff against its base, and aggregate their output in `review-pr`'s Critical / Important / Suggestions form. That is the same reviewer, not a substitute.
+- **Reviewer.** Run the review agents of `/pr-review-toolkit:review-pr all` directly and in parallel — `pr-review-toolkit:code-reviewer`, `pr-review-toolkit:silent-failure-hunter`, `pr-review-toolkit:pr-test-analyzer`, `pr-review-toolkit:comment-analyzer` and `pr-review-toolkit:type-design-analyzer` — each told to review `git diff <base-branch>...HEAD`, and aggregate their output in `review-pr`'s Critical / Important / Suggestions form. The protocol launches them itself because the command takes review aspects, not a base branch, and scopes itself from the working tree, which is clean when an iteration starts. `pr-review-toolkit:code-simplifier`, which `all` runs after a passing review, is left out: it edits code, and the scope fence forbids that.
 - **Nech's own checks are blocking findings too.** `REVIEW.md` (the checklist for the PR's kind) and `AGENTS.md` §6 standing rules: a concrete violation the reviewer misses is still a finding.
 - **What blocks (measured on PR #236, whose first run did not converge in five iterations).** A finding is blocking only when it names a concrete failure the PR introduces: a deterministic gate that fails or would fail, a contract or ADR the code breaks, a missing test for behaviour the PR adds, a security or correctness defect with an input that triggers it, or a doc sentence that states something false about the code. Wording preferences, completeness wishes, docs that are true but could say more, and refactors are suggestions, and a suggestion never blocks — the fixer never promotes one. A reviewer severity is a claim; the fixer reproduces it before it counts.
 - **The ledger carries across runs.** A rerun of the protocol on the same PR starts from the previous runs' ledger: a finding already fixed or marked advisory there is not raised again unless the code it names has changed since.
@@ -151,7 +151,7 @@ BIOME_CMD=
 TEST_CMD=
 TYPE_COVERAGE_CMD=
 METRICS_CMD=bun tooling/pr-metrics.ts
-REVIEW_CMD=/pr-review-toolkit:review-pr <base-branch>
+REVIEW_CMD=the five pr-review-toolkit review agents over `git diff <base-branch>...HEAD` (Nech rules → Reviewer)
 ```
 
 Do not edit package scripts to make the gate easier.
@@ -318,15 +318,15 @@ If severity is ambiguous, classify the finding as blocking until reproduced and 
 
 Each iteration must run the reviewer exactly once before editing unless the previous iteration stopped for recurrence or incompletion.
 
-Run:
+Run the five review agents in parallel (Nech rules → Reviewer), each over:
 
 ```text
-/pr-review-toolkit:review-pr <base-branch>
+git diff <base-branch>...HEAD
 ```
 
 Paste the reviewer output unmodified.
 
-If the slash command cannot be invoked from inside the current context, stop and report that the review command cannot be executed.
+If the review agents cannot be launched from inside the current context, stop and report that the reviewer cannot be executed.
 Do not substitute another reviewer unless the user explicitly authorises it.
 
 For every blocking finding, create a ledger entry:

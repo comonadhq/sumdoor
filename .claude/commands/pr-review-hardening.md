@@ -3,16 +3,18 @@ description: Run the proof-carrying Bun/Biome PR review hardening loop against a
 argument-hint: [base-branch]
 ---
 
-Use the PR Review Hardening Protocol in `.claude/skills/pr-review-hardening/SKILL.md`, including its Nech rules (DZ-87: at least two iterations; the toolkit's review agents in parallel when the slash command cannot run; Nech's repository gates).
+Use the PR Review Hardening Protocol in `.claude/skills/pr-review-hardening/SKILL.md`, including its Nech rules (DZ-87: at least two iterations; the toolkit's review agents in parallel over the PR's diff against its base; Nech's repository gates).
 
 Base branch argument: `$ARGUMENTS`.
 If `$ARGUMENTS` is empty, use `main`.
 
-Reviewer command:
+Reviewer: the five `pr-review-toolkit` review agents in parallel, each over
 
 ```text
-/pr-review-toolkit:review-pr <base-branch>
+git diff <base-branch>...HEAD
 ```
+
+`/pr-review-toolkit:review-pr` takes review aspects, not a base branch, and scopes itself from the working tree, so the base branch is never passed to it.
 
 Run the protocol exactly.
 Do not shorten it.
