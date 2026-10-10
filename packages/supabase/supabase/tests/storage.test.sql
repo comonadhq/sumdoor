@@ -1,11 +1,14 @@
 -- Context: Inbox & Documents · Platform · Block: B02/S3 · Band: 00–09
 -- The buckets of <ts>_storage.sql: `vault` is private and keyed on the first path segment, the
--- Space id, so one User never reads or creates another Space's objects; `media` is public and
--- written only as nech_service; `pr-screenshots` is public and written by no runtime role (CI's S3
--- keys act as service_role). Object rows are written directly here, as the Storage API writes them.
--- TRUNCATE, which Supabase grants to anon and authenticated on storage.objects and which ignores RLS,
--- is refused to every role by the objects_no_truncate trigger. Every count and listing is limited to
--- this file's own Spaces and object names, so objects already on the stack change nothing.
+-- Space id, so one User never reads or creates another Space's objects; `media` is public and, of the
+-- runtime roles, written only as nech_service; `pr-screenshots` is public and no policy admits a
+-- writer to it, so no role that honours RLS writes it (CI's S3 keys act as service_role, and
+-- nech_service's grant reaches every bucket). Object rows are written directly here, as the Storage
+-- API writes them. TRUNCATE, which Supabase grants to anon and authenticated on storage.objects and
+-- which ignores RLS, is refused by the objects_no_truncate trigger to each role that holds it and that
+-- a session can act as: anon, authenticated, service_role and the owner postgres. Every count and
+-- listing is limited to this file's own Spaces and object names, so objects already on the stack
+-- change nothing.
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = extensions, public;
@@ -15,7 +18,7 @@ grant usage on schema extensions to nech_api;
 -- The owner may administer the runtime roles but not act as them (PostgreSQL 16+; AGENTS.md §9).
 grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
 
-select plan(31);
+select plan(34);
 
 insert into auth.users (id, email) values
   ('11111111-1111-4111-8111-111111111111', 'storage-owner@test.nech.localhost'),
@@ -44,11 +47,13 @@ select is(
 );
 
 -- Objects as the Storage API would write them: one per Space in vault, one at a path whose first
--- segment is not a Space id, one logo in media.
+-- segment is not a Space id, one logo in media, and one media object whose path starts with the
+-- owner's Space id, which the vault policies must not reach.
 insert into storage.objects (bucket_id, name)
 select 'vault', space || '/receipts/' || who || '.pdf' from persona
 union all select 'vault', 'not-a-space/storage-test-stray.pdf'
-union all select 'media', 'merchant-logos/storage-test-existing.webp';
+union all select 'media', 'merchant-logos/storage-test-existing.webp'
+union all select 'media', space || '/storage-test-own-prefix.webp' from persona where who = 'owner';
 
 -- ── vault ─────────────────────────────────────────────────────────────────────────────────────────
 select set_config('request.jwt.claims',
@@ -67,7 +72,7 @@ select is(
 select lives_ok($$ select count(*) from storage.objects $$,
   'a path whose first segment is not a Space id raises nothing for a reader');
 select is((select count(*)::int from storage.objects where bucket_id = 'media'), 0,
-  'media objects are not listed through SQL; the public URL serves them');
+  'media objects are not listed through SQL, one under the owner''s own Space id included; the public URL serves them');
 select lives_ok(
   $$ insert into storage.objects (bucket_id, name)
      select 'vault', space || '/uploads/new.pdf' from persona where who = 'owner' $$,
@@ -81,6 +86,11 @@ select throws_ok(
 select throws_ok(
   $$ insert into storage.objects (bucket_id, name) values ('vault', 'loose.pdf') $$,
   '42501', null, 'a vault object outside any Space prefix is refused'
+);
+select throws_ok(
+  $$ insert into storage.objects (bucket_id, name)
+     select 'media', space || '/storage-test-by-owner.webp' from persona where who = 'owner' $$,
+  '42501', null, 'the own-Space rule is vault''s alone: the owner cannot create a media object under their Space id'
 );
 select lives_ok(
   $$ update storage.objects set user_metadata = '{"x":1}'
@@ -130,6 +140,18 @@ select throws_ok(
   'anon cannot TRUNCATE storage.objects'
 );
 reset role;
+set local role service_role;
+select throws_ok(
+  $$ truncate storage.objects $$, '42501',
+  'TRUNCATE on storage.objects is refused: objects are removed through the Storage API or a service door',
+  'service_role cannot TRUNCATE storage.objects, though it bypasses RLS and holds the privilege'
+);
+reset role;
+select throws_ok(
+  $$ truncate storage.objects $$, '42501',
+  'TRUNCATE on storage.objects is refused: objects are removed through the Storage API or a service door',
+  'the owner postgres cannot TRUNCATE storage.objects either'
+);
 select is(
   (select array_agg(name order by name) from storage.objects
    where bucket_id = 'vault' and split_part(name, '/', 1) in (select space from persona)),
@@ -141,10 +163,10 @@ select is(
 select is_empty(
   $$ select r from unnest(array['anon', 'authenticated', 'nech_api', 'nech_service', 'nech_jobs']) r
      where has_function_privilege(r, 'private.storage_no_truncate()', 'EXECUTE') $$,
-  'storage_no_truncate: EXECUTE to no role (DS-73); the trigger fires without it'
+  'storage_no_truncate: EXECUTE to no runtime role (DS-73); the trigger fires without it'
 );
 
--- ── media: written as nech_service only ──────────────────────────────────────────────────────────
+-- ── media: of the runtime roles, written as nech_service only ───────────────────────────────────
 select set_config('request.jwt.claims',
   '{"sub":"11111111-1111-4111-8111-111111111111","role":"authenticated"}', true);
 set local role authenticated;
@@ -194,7 +216,7 @@ select is(
   'read-back: only nech_service''s media write landed'
 );
 
--- ── pr-screenshots: no runtime role writes it ────────────────────────────────────────────────────
+-- ── pr-screenshots: no policy admits a writer; nech_jobs and nech_api hold no grant ─────────────
 select set_config('request.jwt.claims',
   '{"sub":"11111111-1111-4111-8111-111111111111","role":"authenticated"}', true);
 set local role authenticated;
