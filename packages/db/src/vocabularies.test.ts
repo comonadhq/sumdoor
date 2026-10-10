@@ -481,7 +481,9 @@ describe("vocabularies.ts as types", () => {
     const held: Static["length"] = 19;
     const widened: Widened = [false, false];
     expect([held, widened]).toEqual([19, [false, false]]);
-    // The seven column lines are the seven registered columns: a registration without its line is red.
+    // The seven column lines above are for these seven registered columns. A new registration reds
+    // this list until it is named here; its column line above is added by hand in the same edit,
+    // because nothing counts the lines against the registry.
     expect([...VOCABULARY_COLUMNS.keys()].sort()).toEqual([
       "private.oauth_clients.registration_kind",
       "private.oauth_codes.code_challenge_method",
