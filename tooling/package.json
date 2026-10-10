@@ -1,0 +1,17 @@
+{
+  "name": "@nech/tooling",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "biome check .",
+    "test": "bun test"
+  },
+  "devDependencies": {
+    "@nech/tsconfig": "workspace:*",
+    "@types/bun": "catalog:",
+    "oxc-parser": "catalog:",
+    "typescript": "catalog:"
+  }
+}
