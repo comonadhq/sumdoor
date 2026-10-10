@@ -123,6 +123,8 @@ Implements D20 "pgTAP per table". `packages/supabase/supabase/tests/*.sql` asser
 
 > **Note 2026-10-09, B02/S1 — what `roles.test.sql` adds.** It also asserts that `nech_api` without its role switch answers `42501` on `public` and `private`, that `nech_service` reads `private` past FORCE RLS, and that a `public` or `private` function the owner creates is executable by no runtime role (DS-72, DS-73), while CI's role-switch check proves `nech_jobs` cannot become `nech_service`. Source: `packages/supabase/supabase/tests/roles.test.sql`, `.github/workflows/check.yml`, PR #239.
 
+> **Amended 2026-10-10 by B02/S2 — where the owner's `plan` update is refused (DS-75).** Replaced: “including the owner trying `update spaces set plan` through the REST layer, which answers `42501` (DZ-79)”. A reader who trusted it would send that update to `/rest/v1` and wait for `42501`. Since B02/S2 PostgREST exposes no table schema (`[api] schemas = ["graphql_public"]`), so the request is refused before any grant is read: `/rest/v1/spaces` answers 404 `PGRST205`, and with `Content-Profile: public` 406 `PGRST106`, for a signed-in User as for `anon`. What holds: the same statement run in SQL as `authenticated` with the owner's claims answers `42501`, because `plan` is in no UPDATE grant but `nech_service`'s (`spaces_plan.test.sql`, `personas.test.sql`); the persona review tries it there and through the doors. Source: `packages/supabase/supabase/config.toml`; `tooling/supabase-data-api.test.ts`; B02's session log (S2); PR #240.
+
 ## Consequences
 
 - Easier: one tenancy check for four doors; a persona test is a table; "who did this" is one audit row; a leaked `nech_jobs` URL exposes no secret.
