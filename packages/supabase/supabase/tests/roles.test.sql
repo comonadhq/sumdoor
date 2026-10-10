@@ -1,16 +1,54 @@
 -- Context: Access · Platform · Block: B02/S1 · Band: 00–09
 -- Roles, schema and function privileges and default privileges (ADR 0009 D3–D4; DS-69…DS-73). Probe
--- tables with FORCE RLS and a row show what each role really reaches; three planted grants prove the
--- private-plane check goes red.
+-- tables and sequences with FORCE RLS and a row show what each role really reaches; three planted
+-- grants prove the private-plane check goes red.
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = extensions, public;
+
+-- nech_api holds nothing in its own name (DS-72): every ACL entry or ownership that names it, read
+-- before this file grants it anything below.
+create temp table nech_api_own on commit drop as
+  select 'schema ' || n.nspname as object
+  from pg_namespace n cross join lateral aclexplode(n.nspacl) a where a.grantee = 'nech_api'::regrole
+  union all
+  select 'relation ' || c.oid::regclass
+  from pg_class c cross join lateral aclexplode(c.relacl) a where a.grantee = 'nech_api'::regrole
+  union all
+  select 'column ' || t.attrelid::regclass || '.' || t.attname
+  from pg_attribute t cross join lateral aclexplode(t.attacl) a where a.grantee = 'nech_api'::regrole
+  union all
+  select 'function ' || p.oid::regprocedure
+  from pg_proc p cross join lateral aclexplode(p.proacl) a where a.grantee = 'nech_api'::regrole
+  union all
+  select 'type ' || t.oid::regtype
+  from pg_type t cross join lateral aclexplode(t.typacl) a where a.grantee = 'nech_api'::regrole
+  union all
+  select 'language ' || l.lanname
+  from pg_language l cross join lateral aclexplode(l.lanacl) a where a.grantee = 'nech_api'::regrole
+  union all
+  select 'database ' || d.datname
+  from pg_database d cross join lateral aclexplode(d.datacl) a where a.grantee = 'nech_api'::regrole
+  union all
+  select 'parameter ' || p.parname
+  from pg_parameter_acl p cross join lateral aclexplode(p.paracl) a where a.grantee = 'nech_api'::regrole
+  union all
+  select 'default ' || d.defaclobjtype::text || ' in ' || coalesce(d.defaclnamespace::regnamespace::text, 'every schema')
+  from pg_default_acl d cross join lateral aclexplode(d.defaclacl) a where a.grantee = 'nech_api'::regrole
+  union all
+  select 'default for nech_api ' || d.defaclobjtype::text from pg_default_acl d where d.defaclrole = 'nech_api'::regrole
+  union all
+  select 'owns schema ' || nspname from pg_namespace where nspowner = 'nech_api'::regrole
+  union all
+  select 'owns relation ' || oid::regclass from pg_class where relowner = 'nech_api'::regrole
+  union all
+  select 'owns function ' || oid::regprocedure from pg_proc where proowner = 'nech_api'::regrole;
 -- pgTAP's functions, when this transaction creates them, start callable by no one (DS-73); the acting
 -- roles below need them, for this transaction only.
 grant usage on schema extensions to nech_api;
 grant execute on all functions in schema extensions to public;
 
-select plan(37);
+select plan(50);
 
 -- Roles and their attributes.
 select has_role('nech_api');
@@ -27,6 +65,29 @@ select ok(pg_has_role('nech_api', 'nech_service', 'SET'), 'nech_api may SET ROLE
 select ok(not pg_has_role('nech_api', 'authenticated', 'USAGE'), 'nech_api does not inherit authenticated');
 select ok(not pg_has_role('nech_api', 'nech_service', 'USAGE'), 'nech_api does not inherit nech_service');
 select ok(not pg_has_role('nech_jobs', 'authenticated', 'MEMBER'), 'nech_jobs is not a member of authenticated');
+select ok(not pg_has_role('nech_jobs', 'nech_service', 'MEMBER'), 'nech_jobs is not a member of nech_service');
+select results_eq(
+  $$ select m.roleid::regrole::text, m.inherit_option, m.set_option, m.admin_option
+     from pg_auth_members m where m.member = 'nech_api'::regrole order by 1 $$,
+  $$ values ('authenticated'::text, false, true, false), ('nech_service', false, true, false) $$,
+  'nech_api is a member of authenticated and nech_service only: SET, never INHERIT or ADMIN'
+);
+select is_empty(
+  $$ select member::regrole || ' in ' || roleid::regrole from pg_auth_members
+     where member in ('nech_service'::regrole, 'nech_jobs'::regrole) $$,
+  'nech_service and nech_jobs are members of no role'
+);
+select results_eq(
+  $$ select m.member::regrole::text from pg_auth_members m join pg_roles r on r.oid = m.member
+     where m.roleid = 'nech_service'::regrole and (m.set_option or m.inherit_option) and not r.rolsuper $$,
+  $$ values ('nech_api'::text) $$,
+  'only nech_api may enter nech_service'
+);
+select ok(
+  (select not (rolsuper or rolcreaterole or rolcreatedb or rolreplication) from pg_roles where rolname = 'nech_api'),
+  'nech_api holds no SUPERUSER, CREATEROLE, CREATEDB or REPLICATION'
+);
+select is_empty('select object from nech_api_own', 'nech_api holds no grant and owns no object in its own name');
 select ok(
   exists (
     select from pg_db_role_setting s join pg_roles r on r.oid = s.setrole
@@ -41,6 +102,27 @@ select ok(has_schema_privilege('authenticated', 'private', 'USAGE'), 'authentica
 select ok(not has_schema_privilege('anon', 'util', 'USAGE'), 'anon cannot see util');
 select ok(has_schema_privilege('nech_service', 'extensions', 'USAGE'), 'nech_service may call extension operators');
 select ok(has_schema_privilege('nech_jobs', 'extensions', 'USAGE'), 'nech_jobs may call extension operators');
+select results_eq(
+  $$ select s.nspname::text collate "default", coalesce(nullif(a.grantee, 0)::regrole::text, 'PUBLIC'), a.privilege_type::text
+     from pg_namespace s cross join lateral aclexplode(s.nspacl) a
+     where s.nspname in ('private', 'util') and a.grantee <> s.nspowner order by 1, 2, 3 $$,
+  $$ values ('private'::text, 'authenticated'::text, 'USAGE'::text), ('private', 'nech_jobs', 'USAGE'),
+            ('private', 'nech_service', 'USAGE'), ('util', 'authenticated', 'USAGE'),
+            ('util', 'nech_jobs', 'USAGE'), ('util', 'nech_service', 'USAGE') $$,
+  'private and util: USAGE to authenticated, nech_jobs and nech_service, and to no one else'
+);
+select is_empty(
+  $$ select s || ' ' || r from unnest(array['public', 'extensions']) s, unnest(array['nech_service', 'nech_jobs']) r
+     where not exists (
+       select from pg_namespace n cross join lateral aclexplode(n.nspacl) a
+       where n.nspname = s and a.grantee = r::regrole and a.privilege_type = 'USAGE') $$,
+  'nech_service and nech_jobs hold USAGE on public and extensions in their own name'
+);
+
+-- Extensions every later band relies on; pgTAP stays test-only.
+select has_extension('extensions', 'pg_trgm', 'pg_trgm is installed in extensions');
+select has_extension('extensions', 'unaccent', 'unaccent is installed in extensions');
+select has_extension('extensions', 'pgcrypto', 'pgcrypto is installed in extensions');
 
 -- Functions start callable by no one; util is the one schema that grants EXECUTE by default.
 create function public.roles_probe_fn() returns int language sql as 'select 1';
@@ -72,10 +154,26 @@ select is_empty(
      where has_table_privilege(r, 'public.roles_probe', 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER') $$,
   'a new public table grants nothing to anyone'
 );
-select ok(
-  has_table_privilege('nech_service', 'private.roles_probe', 'SELECT,INSERT,UPDATE,DELETE')
-  and not has_table_privilege('nech_service', 'private.roles_probe', 'TRUNCATE'),
-  'nech_service gets DML on a new private table'
+select is(
+  (select array_agg(p order by p) from unnest(array['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER']) p
+   where has_table_privilege('nech_service', 'private.roles_probe', p)),
+  array['DELETE','INSERT','SELECT','UPDATE']::text[],
+  'nech_service gets exactly SELECT, INSERT, UPDATE and DELETE on a new private table'
+);
+
+-- Sequences follow their tables: none granted in public; USAGE and SELECT to nech_service in private.
+create sequence public.roles_probe_seq;
+create sequence private.roles_probe_seq;
+select is_empty(
+  $$ select r from unnest(array['anon','authenticated','nech_api','nech_service','nech_jobs']) r
+     where has_sequence_privilege(r, 'public.roles_probe_seq', 'USAGE,SELECT,UPDATE') $$,
+  'a new public sequence grants nothing to anyone'
+);
+select is(
+  (select array_agg(p order by p) from unnest(array['USAGE','SELECT','UPDATE']) p
+   where has_sequence_privilege('nech_service', 'private.roles_probe_seq', p)),
+  array['SELECT','USAGE']::text[],
+  'nech_service gets exactly USAGE and SELECT on a new private sequence'
 );
 
 -- The private-plane check, on effective privileges: tables, columns and PUBLIC.
