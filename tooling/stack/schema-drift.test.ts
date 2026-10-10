@@ -61,8 +61,9 @@ import {
   UNSEEN_SCHEMAS,
 } from "./schema-drift";
 
-// Spelled at runtime so this file never carries the decimal-money spelling (ADR 0002 D2).
-const DECIMAL_MONEY = `numeric(${10},${2})`;
+// The Gate's planted type, as the `alter table` that plants it spells it. Drizzle's getSQLType()
+// prints it back as `numeric(10, 2)`, the spelling the expected messages below carry.
+const DECIMAL_MONEY = "numeric(10,2)";
 const SLOW = 300_000;
 
 const dirs: string[] = [];

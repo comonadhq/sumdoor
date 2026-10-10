@@ -246,8 +246,8 @@ describe("renderDerived", () => {
   });
 
   test("refuses a *_minor column of any type but bigint: money is <name>_minor bigint", () => {
-    // Spelled at runtime so this file never carries the decimal-money spelling (ADR 0002 D2).
-    const decimal = `numeric(${12}, ${2})`;
+    // A decimal amount first, as Drizzle spells the type.
+    const decimal = "numeric(12, 2)";
     for (const sqlType of [decimal, "double precision", "integer", "numeric(20, 10)", "real"]) {
       expect(derivedBuilder("public.ledger_probe", column("amount_minor", sqlType))).toEqual({
         refused: `public.ledger_probe.amount_minor is ${sqlType}, but a *_minor column is money and money is <name>_minor bigint (ADR 0003 D1)`,
