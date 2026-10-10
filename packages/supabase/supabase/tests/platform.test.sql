@@ -353,10 +353,15 @@ select throws_ok($$ update private.platform_audit set door = 'x' $$, '42501', nu
 select throws_ok($$ delete from private.platform_audit $$, '42501', null, 'nech_service cannot DELETE the trail');
 select throws_ok($$ truncate private.platform_audit $$, '42501', null, 'nech_service cannot TRUNCATE the trail');
 reset role;
+-- The writer is the only path by which a column of the trail is filled, so the read-backs name
+-- every column: a writer that swapped two arguments, or dropped one, would otherwise go unseen.
 select results_eq(
-  $$ select admin_id, capability, door, at from private.platform_audit where request_id = 'req-1' $$,
-  $$ values ('11111111-1111-4111-8111-111111111111'::uuid, 'governance'::text, 'merchants_approve'::text, now()) $$,
-  'read-back: the row names the acting admin from app.audit_actor_id, its capability and the transaction time'
+  $$ select admin_id, capability, door, target_kind, target_id, space_id, before, after, at
+     from private.platform_audit where request_id = 'req-1' $$,
+  $$ values ('11111111-1111-4111-8111-111111111111'::uuid, 'governance'::text, 'merchants_approve'::text,
+             'merchants'::text, 'm-1'::text, null::uuid, '{"status":"pending"}'::jsonb,
+             '{"status":"approved"}'::jsonb, now()) $$,
+  'read-back: each argument is in its own column, beside the acting admin from app.audit_actor_id and the transaction time'
 );
 select results_eq(
   $$ select admin_id, capability from private.platform_audit where request_id = 'req-support' $$,
@@ -364,9 +369,12 @@ select results_eq(
   'read-back: the support write names admin B and the support capability'
 );
 select results_eq(
-  $$ select admin_id, capability, space_id from private.platform_audit where request_id = 'run-1' $$,
-  $$ values (null::uuid, null::text, '55555555-5555-4555-8555-555555555555'::uuid) $$,
-  'read-back: the system write has neither admin nor capability'
+  $$ select admin_id, capability, door, target_kind, target_id, space_id, before, after
+     from private.platform_audit where request_id = 'run-1' $$,
+  $$ values (null::uuid, null::text, 'erase_space'::text, 'platform_settings'::text,
+             'saltedge.test_access'::text, '55555555-5555-4555-8555-555555555555'::uuid,
+             '{"countries":["GB"]}'::jsonb, null::jsonb) $$,
+  'read-back: the system write has neither admin nor capability, and its Space, its before and its null after are as passed'
 );
 
 set local role authenticated;
