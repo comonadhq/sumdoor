@@ -61,7 +61,13 @@ afterAll(() => {
   for (const root of tmpRoots) rmSync(root, { recursive: true, force: true });
 });
 
-function plantTree(files: Record<string, string>): string {
+// A source file encoded as UTF-16 with its byte-order mark, in either byte order: tsc reads both.
+function utf16(text: string, order: "le" | "be"): Uint8Array {
+  const bytes = Buffer.from(`\uFEFF${text}`, "utf16le");
+  return order === "le" ? bytes : bytes.swap16();
+}
+
+function plantTree(files: Record<string, string | Uint8Array>): string {
   const root = mkdtempSync(join(tmpdir(), "nech-never-build-"));
   tmpRoots.push(root);
   for (const [path, content] of Object.entries(files)) {
@@ -184,7 +190,7 @@ describe("never-build.txt", () => {
 });
 
 describe("planted controls", () => {
-  const files: Record<string, string> = {
+  const files: Record<string, string | Uint8Array> = {
     [RAILWAY]: "{}\n",
     "apps/api/package.json": manifest("@nech/api", { dependencies: { [QUEUE_DEP]: "5.0.0" } }),
     "apps/jobs/package.json": manifest("@nech/jobs", {
@@ -207,6 +213,9 @@ describe("planted controls", () => {
     "scripts/probe/package.json": manifest("probe", { dependencies: { [QUEUE_DEP]: "5.0.0" } }),
     "apps/dashboard/src/realtime.ts": `const topic = "space:1";\nchannel.on("${PG_CHANGES}", topic);\n`,
     "apps/api/src/nul.ts": `// a stray\u0000 byte\nchannel.on("${PG_CHANGES}");\n`,
+    "apps/api/src/utf16le.ts": utf16(`// UTF-16\nchannel.on("${PG_CHANGES}");\n`, "le"),
+    "apps/api/src/utf16be.ts": utf16(`// UTF-16\nchannel.on("${PG_CHANGES}");\n`, "be"),
+    "apps/api/src/utf8bom.ts": `\uFEFFchannel.on("${PG_CHANGES}");\n`,
     "packages/db/migrations/0001_money.sql": `create table t (\n  amount ${DECIMAL} not null\n);\n`,
     "packages/db/src/money.ts": `export const legacy = "${DECIMAL}";\n`,
     "apps/worker/src/index.ts": "export {};\n",
@@ -271,6 +280,13 @@ describe("planted controls", () => {
     expect(hits).toContain(`apps/api/src/nul.ts:2: code ${PG_CHANGES} — row 9: ${r.reason}`);
   });
 
+  test("code: a file is decoded as tsc decodes it (UTF-16 in either byte order by its BOM, UTF-8 with or without one), and reds on its line", () => {
+    const r = rule(list, "code", (x) => x.pattern === PG_CHANGES);
+    expect(hits).toContain(`apps/api/src/utf16le.ts:2: code ${PG_CHANGES} — row 9: ${r.reason}`);
+    expect(hits).toContain(`apps/api/src/utf16be.ts:2: code ${PG_CHANGES} — row 9: ${r.reason}`);
+    expect(hits).toContain(`apps/api/src/utf8bom.ts:1: code ${PG_CHANGES} — row 9: ${r.reason}`);
+  });
+
   test("sql: a decimal money column reds in a .sql file and only there", () => {
     const r = rule(list, "sql", (x) => x.row === 8 && x.pattern.startsWith("/numeric"));
     expect(hits).toContain(
@@ -290,6 +306,9 @@ describe("planted controls", () => {
     expect(result.hits.map((h) => `${h.file}:${h.line}`)).toEqual([
       "apps/api/package.json:5",
       "apps/api/src/nul.ts:2",
+      "apps/api/src/utf16be.ts:2",
+      "apps/api/src/utf16le.ts:2",
+      "apps/api/src/utf8bom.ts:1",
       "apps/dashboard/src/realtime.ts:2",
       "apps/jobs/package.json:5",
       "apps/worker:0",

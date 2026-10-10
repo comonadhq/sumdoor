@@ -6,7 +6,9 @@
 // Files come from `git ls-files -co --exclude-standard`; a symlink is read through to its target, and
 // one that cannot be read fails. A file whose listed path has a binary extension is skipped (a link
 // is judged by its own name, as tsc and Bun read it, never its target's); a NUL byte never makes a
-// file binary, so a source file holding one is still read. This file and its fixtures are skipped.
+// file binary, so a source file holding one is still read, and a file is decoded as tsc decodes it
+// (a UTF-16 byte-order mark selects UTF-16, never-build's decodeSource). This file and its fixtures
+// are skipped.
 // B03/S1 absorbs this into docs:check's forbidden-words leg.
 import { describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
@@ -25,6 +27,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, extname, join, resolve, sep } from "node:path";
+import { decodeSource } from "./never-build";
 
 const REPO_ROOT = resolve(import.meta.dir, "..");
 
@@ -152,10 +155,10 @@ export function listScannedFiles(root: string = REPO_ROOT): string[] {
 
 // "": nothing to scan (the listed path has a binary extension, or it is not a regular file). The
 // extension is the listed path's, never a link target's: tsc and Bun compile `src/shared.ts` linked to
-// `lib/blob.bin` as TypeScript. A NUL byte does not skip a file.
+// `lib/blob.bin` as TypeScript. A NUL byte does not skip a file, and a UTF-16 file is read as UTF-16.
 function regularText(listed: string, readPath: string, stat: Stats): string {
   if (!stat.isFile() || BINARY_EXTENSIONS.has(extname(listed).toLowerCase())) return "";
-  return readFileSync(readPath, "utf8");
+  return decodeSource(readFileSync(readPath));
 }
 
 // What a listed file gives the scan: its text, and for a symlink the target path git stores too.
@@ -240,6 +243,12 @@ const CLEAN_TREE: Record<string, string> = {
 };
 
 // `links` maps a symlink's path to its target, written as the link stores it.
+// A source file encoded as UTF-16 with its byte-order mark, in either byte order: tsc reads both.
+function utf16(text: string, order: "le" | "be"): Uint8Array {
+  const bytes = Buffer.from(`\uFEFF${text}`, "utf16le");
+  return order === "le" ? bytes : bytes.swap16();
+}
+
 function scanPlanted(
   files: Record<string, string | Uint8Array> = {},
   links: Record<string, string> = {},
@@ -466,6 +475,21 @@ describe("tenant alias, planted controls", () => {
     expect(
       scanPlanted({ "apps/api/src/nul.ts": "// a stray\u0000 byte\nexport const teamId = 1;\n" }),
     ).toEqual(["apps/api/src/nul.ts:2: teamId"]);
+  });
+
+  test("a file is decoded as tsc decodes it: `teamId` in UTF-16 (either byte order) or after a UTF-8 BOM fails", () => {
+    const text = "// UTF-16\nexport const teamId = 1;\n";
+    expect(
+      scanPlanted({
+        "apps/api/src/utf16le.ts": utf16(text, "le"),
+        "apps/api/src/utf16be.ts": utf16(text, "be"),
+        "apps/api/src/utf8bom.ts": "\uFEFFexport const teamId = 1;\n",
+      }),
+    ).toEqual([
+      "apps/api/src/utf16be.ts:2: teamId",
+      "apps/api/src/utf16le.ts:2: teamId",
+      "apps/api/src/utf8bom.ts:1: teamId",
+    ]);
   });
 
   test("this file and its fixtures are skipped", () => {

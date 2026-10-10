@@ -321,6 +321,20 @@ export function isScanned(file: string): boolean {
   return !file.includes("/") && (ROOT_CONFIG_FILES.has(file) || glob("*.config.*").match(file));
 }
 
+// A scanned file's bytes decoded as tsc reads a source file: a UTF-16 byte-order mark (FF FE
+// little-endian, FE FF big-endian) selects UTF-16, and anything else is UTF-8 with its BOM dropped.
+// tsc 7 type-checks a UTF-16 file, so a spelling in one is code; read as UTF-8 it would be
+// interleaved with NUL bytes and match nothing. tenant-alias decodes through this function too.
+export function decodeSource(bytes: Uint8Array): string {
+  const encoding =
+    bytes[0] === 0xff && bytes[1] === 0xfe
+      ? "utf-16le"
+      : bytes[0] === 0xfe && bytes[1] === 0xff
+        ? "utf-16be"
+        : "utf-8";
+  return new TextDecoder(encoding).decode(bytes);
+}
+
 // A tracked symlink is read through to its target, so a hit is reported under the link's own
 // path and an `in` glob applies to it (a linked apps/*/next.config.ts is the app's config). A link
 // that dangles, or whose target is not a regular file inside the repository, cannot be scanned,
@@ -335,7 +349,7 @@ function readText(root: string, file: string): string | null {
     return null; // tracked but deleted in the working tree
   }
   if (!stat.isSymbolicLink() && !stat.isFile()) return null;
-  return readFileSync(stat.isSymbolicLink() ? linkTarget(root, file) : abs, "utf8");
+  return decodeSource(readFileSync(stat.isSymbolicLink() ? linkTarget(root, file) : abs));
 }
 
 function linkTarget(root: string, file: string): string {
