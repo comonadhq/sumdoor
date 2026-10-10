@@ -365,7 +365,7 @@ describe("bytea() through a relational nested read (Drizzle RQB v1, bytea.ts)", 
 // a row can hold more than the derived element type says. Measured on postgres 3.4.9 and drizzle-orm
 // 0.45.3: postgres.js's array parser has no case for an unquoted NULL element, so it arrives as the
 // string "NULL" — the same value a stored 'NULL' string gives — and a value of more dimensions arrives
-// nested. The comment the derived files carry on their array columns says so; this pins it.
+// nested. The note a derived file with an array column carries in its header says so; this pins it.
 describe("a text[] column through Postgres: what the derived element type does not promise", () => {
   test("a NULL element arrives as the string \"NULL\", as a stored 'NULL' string does", async () => {
     await client`
