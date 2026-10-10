@@ -19,21 +19,21 @@ Verified today:
 | ADR 0001 D4 passes an unlisted licence only with an `EXCEPTIONS` row "approved by the owner in review" | `docs/adr/0001-nech-is-original-code-with-no-upstream.md:62` | the approver is what this record changes |
 | ADR 0001 carries `Landed: in part · B01 — §D1` from B01/S1 | `docs/adr/0001-nech-is-original-code-with-no-upstream.md:11` | ADR 0010 D6 allows an in-place rewrite only for a record no session has built, so the change is this record |
 | DZ-87: the owner does not review PRs; every PR runs `pr-review-hardening` and posts a `## Hardening <n>` comment per iteration | `docs/product/decision-log.md:99` | an owner read would never come |
-| B01/S2 needs an `EXCEPTIONS` row for `caniuse-lite` (`CC-BY-4.0`) | `docs/product/blocks/B01.md:92` | the first row approved under this record |
+| B01/S2 (PR #238) landed the `caniuse-lite` (`CC-BY-4.0`) `EXCEPTIONS` row before this record: that PR's review under owner delegation accepted it under ADR 0001 D4 as it then read, and none of that PR's `## Hardening <n>` comments names it | `EXCEPTIONS` in `tooling/licenses.ts`, `docs/product/blocks/B01.md:98` and PR #238's comments, read 2026-10-10 | the row predates this record and stands as accepted there (§D1); the first row approved under this record is the next one a PR adds |
 
 ## Decisions
 
 ### D1 — An `EXCEPTIONS` row is approved in the PR's hardening review
 
-Implements DZ-87. A package that ADR 0001 D4 passes only with an `EXCEPTIONS` row is admitted when the `pr-review-hardening` reviewer of the PR that adds the row approves it, and that PR's `## Hardening <n>` comment names each such package and its reason (`REVIEW.md` §4.6). Every other rule of ADR 0001 D4 stands: the row carries `{ package, licence, reason }` with the licence read by hand from the package's own files, and the GPL family, SSPL, BUSL and the non-commercial and source-available terms are never excepted.
+Implements DZ-87. A package that ADR 0001 D4 passes only with an `EXCEPTIONS` row is admitted when the `pr-review-hardening` reviewer of the PR that adds the row approves it, and that PR's `## Hardening <n>` comment names each such package and its reason (`REVIEW.md` §4.6). Every other rule of ADR 0001 D4 stands: the row carries `{ package, licence, reason }` with the licence read by hand from the package's own files, and the GPL family, SSPL, BUSL and the non-commercial and source-available terms are never excepted. The `caniuse-lite` row predates this record: B01/S2 (PR #238) landed it, accepted in that PR's review under owner delegation under ADR 0001 D4 as it then read, and it stands; this record governs every row a PR adds from here on.
 
 ## Consequences
 
 - Easier: an exception no longer waits for an owner read that DZ-87 removed; its approval sits on the PR that adds it.
 - Harder: the hardening reviewer reads the licence of each new row's package.
-- Forbidden: approving an `EXCEPTIONS` row anywhere but the PR's hardening review; excepting a refused family under this record.
+- Forbidden: approving an `EXCEPTIONS` row added after this record anywhere but the hardening review of the PR that adds it; excepting a refused family under this record.
 - Migrations: none.
-- Tests that prove it: none in code — the `licenses` leg's behaviour is unchanged (`tooling/licenses.test.ts`, B01/S2); the record of each approval is the PR's `## Hardening <n>` comment.
+- Tests that prove it: none in code — the `licenses` leg's behaviour is unchanged (`tooling/licenses.test.ts`, B01/S2); the record of each approval under §D1 is the PR's `## Hardening <n>` comment.
 
 ## Alternatives considered
 
