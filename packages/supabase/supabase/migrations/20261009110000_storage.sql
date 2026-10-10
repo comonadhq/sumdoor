@@ -22,8 +22,14 @@
 -- service_role bypasses RLS and holds Supabase's own grant on storage.objects, so the secret key
 -- and the S3 keys reach every bucket, `vault` included. The three roles Nech creates — nech_api,
 -- nech_service and nech_jobs — hold no USAGE on schema `storage` and no grant on any of its
--- tables, so no door reads or writes an object row by SQL (DS-109; storage.test.sql reads it from
--- the catalog).
+-- tables, so a service rung (nech_service) or a job (nech_jobs) that names an object row in SQL is
+-- refused with 42501 (DS-109; storage.test.sql reads the grants from the catalog). A User's door
+-- is not held that way: it runs as authenticated, which keeps Supabase's own grants on
+-- storage.objects, and the two vault policies below admit its SELECT and its INSERT under the
+-- User's own Space. The database therefore does not stop a User's door from inserting a vault row
+-- that has no object behind it (measured on a nech_api connection after SET LOCAL ROLE
+-- authenticated); that the API writes Storage through the Storage API is DS-109's rule, which no
+-- grant enforces for such a door.
 -- Supabase's own grants on storage.* stay as they are: on the local stack anon and authenticated
 -- hold every table privilege on storage.objects and storage.buckets, TRUNCATE, TRIGGER and
 -- REFERENCES among them, granted by supabase_storage_admin, the tables' owner, so a revoke by
