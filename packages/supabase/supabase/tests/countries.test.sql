@@ -9,10 +9,12 @@ set search_path = extensions, public;
 -- The owner may administer the runtime roles but not act as them (PostgreSQL 16+; AGENTS.md §9).
 grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
 
-select plan(20);
+select plan(23);
 
 select has_table('public', 'countries', 'public.countries exists');
 select columns_are('public', 'countries', array['code'], 'countries has one column, code: no names');
+select col_type_is('public', 'countries', 'code', 'character(2)', 'code is char(2)');
+select col_is_pk('public', 'countries', 'code', 'code is the primary key');
 select ok(
   (select relrowsecurity and relforcerowsecurity from pg_class where oid = 'public.countries'::regclass),
   'countries enables and forces row level security'
@@ -23,6 +25,13 @@ select is((select count(*)::int from public.countries), 250, '250 rows: 249 assi
 select ok(
   (select count(*) = 3 from public.countries where code in ('GB', 'XK', 'US')),
   'GB, US and XK are present'
+);
+-- The code set, pinned: a code swapped for another keeps the count, so the count alone cannot see it.
+-- A change to ISO 3166-1 changes this line in the same migration that changes the rows.
+select is(
+  (select md5(string_agg(code::text, ',' order by code collate "C")) from public.countries),
+  '6444810441964b1311bc998791d38c57',
+  'the codes are the ISO 3166-1 assigned alpha-2 codes of 2026-10-09 plus XK (md5 of the ordered codes)'
 );
 select is_empty(
   $$ select code from public.countries
@@ -100,9 +109,10 @@ select is(
   col_description('public.countries'::regclass, 1), 'the country codes Nech accepts',
   'countries.code states its purpose'
 );
-select matches(
-  obj_description('public.countries'::regclass, 'pg_class'), 'retention: \{"rules":\[\{"keep":"global"',
-  'countries declares a global retention clause'
+select is(
+  substring(obj_description('public.countries'::regclass, 'pg_class') from 'retention: (.*)$'),
+  '{"rules":[{"keep":"global","action":"delete"}],"export":false}',
+  'the countries comment ends with its retention clause: global, delete, not exported (DS-79)'
 );
 
 select * from finish();
