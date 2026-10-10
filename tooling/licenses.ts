@@ -91,7 +91,9 @@ export type Policy = {
 export const FONT_PACKAGES: readonly string[] = [];
 
 // Anything neither allowed nor refused, each row's licence read by hand from the package's own
-// files and approved by the owner in review. `package` is a name, or name@version to pin one.
+// files. A row a PR adds is approved by that PR's pr-review-hardening reviewer and named, with its
+// reason, in the PR's `## Hardening <n>` comment (ADR 0024); `caniuse-lite` predates that record
+// and was accepted in B01/S2's review. `package` is a name, or name@version to pin one.
 export const EXCEPTIONS: readonly LicenceException[] = [
   {
     package: "caniuse-lite",
