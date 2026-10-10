@@ -315,10 +315,13 @@ grant select, insert, update, delete on table private.platform_settings to nech_
 -- ── private.storage_no_truncate() ──────────────────────────────────────────────────────────────────
 
 -- Refuses TRUNCATE on storage.objects whichever role runs it: storage.test.sql holds it for anon,
--- authenticated, service_role and postgres, the roles that hold TRUNCATE there and that a session can
--- act as. supabase_storage_admin, the table's owner, granted it to anon and authenticated, a revoke
--- by postgres changes nothing, and TRUNCATE ignores RLS, so a session acting as either could
--- otherwise empty every Space's Vault in one statement. The trigger is attached by
+-- authenticated, service_role and postgres, the roles that hold TRUNCATE there and that the test's
+-- owner session can act as. Two more roles pass the privilege check, supabase_storage_admin (the
+-- table's owner) and supabase_admin (through its SUPERUSER attribute); postgres cannot SET ROLE to
+-- either, and logged in as each on the local stack the trigger refuses them the same way
+-- (measured). supabase_storage_admin granted TRUNCATE to anon and authenticated, a revoke by
+-- postgres changes nothing, and TRUNCATE ignores RLS, so a session acting as anon or authenticated
+-- could otherwise empty every Space's Vault in one statement. The trigger is attached by
 -- <ts>_storage.sql (20261009110000), beside the buckets, because schemas/ holds no storage DDL.
 -- EXECUTE is granted to no runtime role (DS-73): a trigger fires without it.
 create function private.storage_no_truncate()

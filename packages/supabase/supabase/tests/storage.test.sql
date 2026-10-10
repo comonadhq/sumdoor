@@ -7,9 +7,11 @@
 -- no USAGE on schema `storage` and no grant on its tables (DS-109). Object rows are written directly
 -- here by postgres, as the Storage API writes them. TRUNCATE, which Supabase grants to anon and
 -- authenticated on storage.objects and which ignores RLS, is refused by the objects_no_truncate
--- trigger to each role that holds it and that a session can act as: anon, authenticated,
--- service_role and the owner postgres. Every count and listing is limited to this file's own Spaces
--- and object names, so objects already on the stack change nothing.
+-- trigger to each role that holds it and that this file's owner session can act as: anon,
+-- authenticated, service_role and the owner postgres. supabase_storage_admin and supabase_admin
+-- pass the privilege check too, and postgres cannot SET ROLE to either, so no assertion here acts
+-- as them. Every count and listing is limited to this file's own Spaces and object names, so
+-- objects already on the stack change nothing.
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = extensions, public;
