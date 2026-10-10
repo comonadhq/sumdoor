@@ -1,7 +1,9 @@
 -- stack lane: ops
 -- Context: Platform · Access · Block: B02/S1 · Band: 00–09
 -- Hand-written from schemas/00_extensions.sql and schemas/01_schemas_roles.sql (the local `db diff`
--- never reads schemas/, AGENTS.md §9); B02/S4's schema-drift check proves the two agree.
+-- never reads schemas/, AGENTS.md §9). tooling/supabase-layout.test.ts holds the two to the same
+-- statements; B02/S4's schema:drift compares the two schemas and their comments as built, and does
+-- not see an extension (DS-112).
 
 create extension if not exists pg_trgm with schema extensions;
 create extension if not exists unaccent with schema extensions;

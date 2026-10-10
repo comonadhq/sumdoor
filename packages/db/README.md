@@ -12,8 +12,8 @@
 | `src/types/fx-rate.ts` | `fxRate()`: `numeric(20,10)` ⇄ decimal string; a write with an 11th decimal or an 11th integer digit is refused rather than rounded (ADR 0003 D3). It throws inside a relational nested read (`with:`), which Drizzle 0.45 sends through JSON — read a rate there with `extras` and `::text` (below) | spine |
 | `src/types/jsonb.ts` | `jsonbValue()`: returns the value postgres.js parsed, so a stored jsonb string stays a string (AGENTS.md §9) | spine |
 | `src/types/bytea.ts` | `bytea()`: Drizzle 0.45 has none | spine |
-| `src/vocabularies.ts` | the value sets SQL CHECKs enforce, one block-comment section per lane, append-only (programme §3 rule 5); `vocabularies.test.ts` compares every tuple with its CHECK | each lane, inside its section |
-| `src/schema/*.ts` | derived: one file per `schemas/NN_<name>.sql`, every `private` table in `private.ts` | `bun run schema:derive` only |
+| `src/vocabularies.ts` | the value sets SQL CHECKs enforce, one block-comment section per lane, append-only (programme §3 rule 5); `vocabularies.test.ts` compares every tuple with its CHECK, values and order | each lane, inside its section |
+| `src/schema/*.ts` | derived: one file per `schemas/NN_<name>.sql`, every `private` table in `private.ts`; a file with an array column says above it what the element type does not promise (below) | `bun run schema:derive` only |
 | `drizzle.config.ts` | `drizzle-kit pull` settings; refuses `generate`, `migrate`, `push`, `drop`, `export` and `up` | spine |
 
 ## Changing the schema
@@ -22,7 +22,11 @@
 2. A new CHECK that lists values (`in (…)`, `<@ array[…]`, `= '…'`) gets a tuple in your lane's section of `src/vocabularies.ts`, registered on its `schema.table.column` — the derived column is then typed with it.
 3. `bun run schema:derive`, then `bun run schema:drift` — both checks at 0. Commit the derived files with the SQL.
 
-The derivation keeps tables, columns, types, nullability, primary keys and defaults — what Drizzle needs to type and build queries. Policies, constraints, indexes and foreign keys stay in SQL. Money columns are `<name>_minor bigint` and derive as `minorUnits()`; any other `bigint` derives as `safeInteger()`; a `*_minor` column of any other type is refused. `schema:derive` and `schema:drift` refuse a stack whose applied migrations differ from `migrations/` — a version, a file name or a statement — so after editing an applied migration, `supabase db reset` first. `bun test packages/db` needs the local stack (`DATABASE_URL`, else the default stack's `nech_api` login).
+The derivation keeps tables, columns, types, nullability, primary keys and defaults — what Drizzle needs to type and build queries. Policies, constraints, indexes and foreign keys stay in SQL. Money columns are `<name>_minor bigint` and derive as `minorUnits()`; any other `bigint` derives as `safeInteger()`; a `*_minor` column of any other type is refused. `schema:derive` and `schema:drift` refuse a stack whose applied migrations differ from `migrations/` — a version, a file name or a statement — so after editing an applied migration, `supabase db reset` first. `bun test packages/db` needs the local stack (`DATABASE_URL`, else the default stack's `nech_api` login); without it the database-backed files fail, naming the stack, and pass nothing.
+
+## What an array column's type does not promise
+
+`text[]` fixes neither the number of dimensions nor NOT NULL elements, so a derived `string[]` is less than SQL admits wherever no CHECK refuses the rest. Measured on postgres 3.4.9 and drizzle-orm 0.45.3 (`src/types/round-trip.test.ts`): a NULL element arrives as the string `"NULL"`, the value a stored `'NULL'` string gives, and a two-dimensional value arrives nested. In v0, `platform_admin.capabilities`' CHECK refuses a NULL element and still admits a repeated element and two dimensions; no CHECK reads the elements of `api_keys.scopes`, `api_keys.disabled_tools`, the three OAuth `scopes`, `oauth_clients.redirect_uris` or `spaces.flags`. The Block that writes such a column adds the CHECK or narrows what its door reads (DS-111).
 
 ## Reading a rate through a relation
 

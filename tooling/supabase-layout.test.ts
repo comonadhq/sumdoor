@@ -12,9 +12,12 @@
 // is created by a migration, and a migration whose header says `Hand-written from schemas/<file>`
 // holds exactly that file's statements, while every schema file that holds a statement is named by
 // such a header, so the rule cannot lapse by a header going missing (the local `db diff` never
-// reads schemas/, so the migrations are written by hand from it; B02/S4's schema:drift then compares
-// the two through the database and replaces both rules). B03/S1's docs:check legs (migration
-// versions, lane ranges) take over the version and band rules when they land.
+// reads schemas/, so the migrations are written by hand from it). B02/S4's schema:drift compares
+// what the two build, through the database, and both rules stay beside it (DS-112): it does not see
+// an extension, a statement that changes nothing in the catalog or a missing header, which these
+// rules hold, and it does see a difference of whitespace inside a quoted text, which they miss.
+// B03/S1's docs:check legs (migration versions, lane ranges) take over the version and band rules
+// when they land.
 import { describe, expect, test } from "bun:test";
 import {
   cpSync,
@@ -314,11 +317,12 @@ function checkMirrored(root: string, problems: string[]): void {
 }
 
 // A migration whose header says `Hand-written from schemas/<a>.sql [and schemas/<b>.sql]` holds
-// exactly those files' statements, in their order, comments and whitespace aside. It is the only
-// check that a line changed in schemas/ alone, or in the migration alone, is seen before B02/S4's
-// schema:drift compares the two through the database; that gate replaces this rule. Every schema
-// file that holds a statement is claimed by such a header (B02's session log, S2 → S3), so a
-// migration that loses its header reds instead of leaving its schema file unchecked.
+// exactly those files' statements, in their order, comments and whitespace aside. It compares the
+// two as text, beside B02/S4's schema:drift, which compares what they build (DS-112): this rule is
+// the one that sees a `create extension`, a `revoke` of what was never granted or a grant the
+// default privileges already made on one side only, none of which changes what check 1 reads.
+// Every schema file that holds a statement is claimed by such a header (B02's session log,
+// S2 → S3), so a migration that loses its header reds instead of leaving its schema file unchecked.
 function checkHandWritten(root: string, problems: string[]): void {
   const dir = join(root, "supabase", "migrations");
   const statements = (path: string): string[] =>

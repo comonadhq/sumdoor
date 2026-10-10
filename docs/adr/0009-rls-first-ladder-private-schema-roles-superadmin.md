@@ -78,6 +78,8 @@ Implements D20, D49 as amended by D68, ADR 0005's secrets table, DZ-75, DZ-79, D
 
 Credential views in the dashboard sit behind restrictive aal2 policies; decryption happens only inside the Fly API; the declarative diff does not emit schema-level grants, so each `private` migration appends them by hand (`new-table-with-grants` skill).
 
+> **Note 2026-10-10, B02/S4 — what the diff tools emit of grants, measured.** On Supabase CLI 2.117.0 with pg-delta, `supabase db diff` run with a migration's grants held out emitted the table, column and function grants, the default privileges and a role's attributes; it did not emit `grant usage on schema extensions to nech_service, nech_jobs`, and it wrote `GRANT "nech_service" TO "nech_api"` without `WITH INHERIT FALSE, SET TRUE`. Its output is therefore never pasted for grants, and each migration states its grants by hand, as the sentence above concludes. `bun run schema:drift`'s check 1 (`supabase db schema declarative sync`) reports a table, column or function grant, and a schema grant or default privilege made outside the roles migration, that `schemas/` and the migrations do not share. The roles migration itself it compares with nothing, because roles are cluster objects `schemas/` does not hold; `roles.test.sql` holds what that migration grants. Source: B02's session log (S1, S4); `tooling/stack/schema-drift.test.ts`; PR #243.
+
 ### D4 — Five Postgres roles, two of them runtime roles
 
 Implements ADR 0005's per-runtime secrets and D20's "service-role only in jobs + audited door" — tightened: jobs get their own role, not the service key.
