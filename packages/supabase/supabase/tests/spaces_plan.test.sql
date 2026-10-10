@@ -18,7 +18,8 @@ insert into auth.users (id, email) values
 select col_default_is('public', 'spaces', 'plan', 'beta'::text, 'plan defaults to beta');
 select col_not_null('public', 'spaces', 'plan', 'plan is not null');
 
--- Column privileges: plan is in no UPDATE list but nech_service's.
+-- Column privileges: plan is in nech_service's UPDATE list and in neither authenticated's nor
+-- nech_jobs'. (service_role, owner-run tooling only, keeps Supabase's default grants in public.)
 select ok(
   not has_column_privilege('authenticated', 'public.spaces', 'plan', 'UPDATE'),
   'authenticated holds no UPDATE on spaces.plan'

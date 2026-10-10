@@ -281,7 +281,7 @@ select is(
   array['anon:', 'authenticated:name,base_currency,home_country,settings',
         'nech_api:', 'nech_jobs:name,base_currency,home_country,flags,settings,last_active_at',
         'nech_service:name,base_currency,home_country,inbox_slug,inbox_slug_rotated_at,plan,flags,settings,last_active_at'],
-  'spaces UPDATE columns: the Inbox slug and plan only to nech_service; flags and last_active_at not to authenticated (DS-74)'
+  'spaces UPDATE columns of the five roles: the Inbox slug and plan to nech_service alone; flags and last_active_at not to authenticated (DS-74)'
 );
 select is(
   (select array_agg(r || ':' || array_to_string(pg_temp.update_columns('public.users', r), ',') order by r)
