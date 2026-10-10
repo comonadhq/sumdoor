@@ -99,9 +99,14 @@ jobs:
           psql "postgresql://nech_api:nech_api@127.0.0.1:54822/postgres" -v ON_ERROR_STOP=1 \
             -c 'begin; set local role authenticated; commit;' \
             -c 'begin; set local role nech_service; commit;'
-          if psql "postgresql://nech_jobs:nech_jobs@127.0.0.1:54822/postgres" -c 'set role nech_service' 2>/dev/null; then
+          # nech_jobs must log in, then be refused the switch with exactly that error: any other failure
+          # (a bad password, a missing role, no server) is red, not a refusal.
+          jobs="postgresql://nech_jobs:nech_jobs@127.0.0.1:54822/postgres"
+          psql "$jobs" -v ON_ERROR_STOP=1 -c 'select 1' >/dev/null
+          if out=$(psql "$jobs" -v ON_ERROR_STOP=1 -c 'set role nech_service' 2>&1); then
             echo "nech_jobs must not reach nech_service"; exit 1
           fi
+          grep -q 'permission denied to set role "nech_service"' <<<"$out" || { echo "nech_jobs: unexpected failure: $out"; exit 1; }
       - name: supabase test db
         if: ${{ !cancelled() }}
         working-directory: packages/supabase
