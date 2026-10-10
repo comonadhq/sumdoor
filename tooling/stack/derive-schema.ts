@@ -10,8 +10,11 @@
 // How: `drizzle-kit pull` of the stack's `public` and `private` schemas into a temporary directory;
 // the pulled file is repaired just enough to import (drizzle-kit names the `private` schema with a
 // reserved word and leaves `bytea` untyped) and read back through Drizzle's own table metadata; then
-// every file is rendered afresh, so nothing drizzle-kit gets wrong reaches the output. Measured on
-// drizzle-kit 0.31.11 against this tree: only the first policy `pg_policies` returns for a table
+// every file is rendered afresh from that model, so no pulled text reaches the output. The model
+// takes its tables, columns, SQL types, NOT NULL and primary keys from the pull, and
+// schema-drift.test.ts holds the committed files to pg_attribute and pg_constraint with no
+// drizzle-kit between; none of what follows reaches a derived file. Measured on drizzle-kit 0.31.11
+// against this tree: only the first policy `pg_policies` returns for a table
 // keeps its USING and WITH CHECK, and every later policy of that table comes back with neither,
 // which replayed would be USING (true) (AGENTS.md §9); `'{}'::text[]` is rendered as `[""]`; the
 // `users → auth.users` foreign key becomes a self-reference; and the tables come in an order the SQL
