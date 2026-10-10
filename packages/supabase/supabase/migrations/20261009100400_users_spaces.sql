@@ -148,8 +148,8 @@ create policy spaces_update_own on public.spaces
   with check (owner_id = (select auth.uid()));
 
 -- Grants. No INSERT or DELETE for any runtime role: the sign-up trigger writes the row and the auth
--- user's deletion cascades through `users` to it. UPDATE is column-listed for every role, so id,
--- owner_id, created_at and updated_at are never writable (DS-74):
+-- user's deletion cascades through `users` to it. UPDATE is column-listed for every runtime role,
+-- so none of them holds it on id, owner_id, created_at or updated_at (DS-74):
 --   authenticated  only what a User's door sets: name, Base currency, home country, settings. Never
 --                  plan (DZ-79); never the Inbox slug, because a User who could choose it could take
 --                  a slug another Space has just rotated away from and receive that Space's mail;
@@ -158,6 +158,8 @@ create policy spaces_update_own on public.spaces
 --   nech_jobs      the same plus flags and last_active_at; never plan or the Inbox slug.
 --   nech_service   every writable column: the service rungs set plan (billing, the superadmin door)
 --                  and rotate the Inbox slug from util.generate_inbox() (B19's inbox_rotate_address).
+-- `service_role` is no runtime role: owner-run tooling only, it keeps Supabase's table-wide default
+-- grants in `public` (ADR 0009 D4).
 revoke all on table public.spaces from public, anon;
 grant select on table public.spaces to authenticated, nech_service, nech_jobs;
 grant update (name, base_currency, home_country, settings) on table public.spaces to authenticated;

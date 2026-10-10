@@ -267,7 +267,7 @@ select is(
               then has_any_column_privilege(r, 'public.users', p)
               else has_table_privilege(r, 'public.users', p) end),
   array['authenticated:SELECT', 'authenticated:UPDATE', 'nech_jobs:SELECT', 'nech_service:SELECT'],
-  'users grants: SELECT to authenticated, nech_jobs, nech_service; column UPDATE to authenticated only'
+  'users grants, over the five roles: SELECT to authenticated, nech_jobs, nech_service; column UPDATE to authenticated alone'
 );
 create function pg_temp.update_columns(tbl regclass, r text) returns text[] language sql as $$
   select coalesce(array_agg(a.attname::text order by a.attnum), '{}')
@@ -281,14 +281,14 @@ select is(
   array['anon:', 'authenticated:name,base_currency,home_country,settings',
         'nech_api:', 'nech_jobs:name,base_currency,home_country,flags,settings,last_active_at',
         'nech_service:name,base_currency,home_country,inbox_slug,inbox_slug_rotated_at,plan,flags,settings,last_active_at'],
-  'spaces UPDATE columns of the five roles: the Inbox slug and plan to nech_service alone; flags and last_active_at not to authenticated (DS-74)'
+  'spaces UPDATE columns, over the five roles: the Inbox slug and plan to nech_service alone; flags and last_active_at not to authenticated (DS-74)'
 );
 select is(
   (select array_agg(r || ':' || array_to_string(pg_temp.update_columns('public.users', r), ',') order by r)
    from unnest(array['anon','authenticated','nech_api','nech_service','nech_jobs']) r),
   array['anon:', 'authenticated:full_name,locale,timezone,date_format,number_format,onboarded_at,checklist_dismissed_at,analytics_consent,analytics_consent_at,terms_version,terms_accepted_at',
         'nech_api:', 'nech_jobs:', 'nech_service:'],
-  'users UPDATE columns: authenticated only, never id, email, created_at or updated_at'
+  'users UPDATE columns, over the five roles: authenticated alone, never id, email, created_at or updated_at'
 );
 -- pg_graphql would reflect public's tables over graphql_public, a second path past the doors (DS-75).
 select hasnt_extension('pg_graphql', 'pg_graphql is not installed: no GraphQL path to public tables');

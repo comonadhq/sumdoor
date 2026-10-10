@@ -2,7 +2,7 @@
 -- The RLS helpers every later policy composes (ADR 0004 D3, ADR 0009 D3–D6). Each is STABLE,
 -- SECURITY DEFINER with `set search_path = ''`, so it reads `spaces` or `private.*` and `auth.*` as
 -- its owner whatever the caller holds, and `(select auth.uid())` keeps Postgres' initPlan cache.
--- Every function starts executable by no one (DS-73); each states its grant:
+-- Every function starts executable by no runtime role (DS-73); each states its grant:
 --   authenticated  every helper: the policies of later files run as this role
 --   nech_service   is_platform_admin, has_platform_capability, is_aal2: `superAdminProcedure` checks
 --                  them inside its service transaction (ADR 0009 D6); BYPASSRLS needs no policy helper

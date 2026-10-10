@@ -117,14 +117,16 @@ select lives_ok(
   'a zero-exponent Base currency is accepted'
 );
 
--- Grants: SELECT to authenticated, nech_service and nech_jobs; nothing else to anyone.
+-- Grants, over the five roles below: SELECT to authenticated, nech_service and nech_jobs, and
+-- nothing else to any of them. (service_role, owner-run tooling only, keeps Supabase's default
+-- grants in public, ADR 0009 D4.)
 select is(
   (select array_agg(r || ':' || p order by r, p)
    from unnest(array['anon','authenticated','nech_api','nech_service','nech_jobs']) r,
         unnest(array['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER']) p
    where has_table_privilege(r, 'public.currencies', p)),
   array['authenticated:SELECT', 'nech_jobs:SELECT', 'nech_service:SELECT'],
-  'currencies is SELECT-only, to authenticated, nech_jobs and nech_service'
+  'currencies, over the five roles: SELECT to authenticated, nech_jobs and nech_service, and nothing else'
 );
 
 select set_config('request.jwt.claims',
