@@ -190,6 +190,25 @@ const PLANTS: Plant[] = [
     statement: /^ALTER TABLE "public"\."spaces"\s+(DROP|ADD) CONSTRAINT "spaces_owner_id_fkey"/,
   },
   {
+    kind: "a foreign key's target",
+    schema: "06_private_platform.sql",
+    migration: PLATFORM,
+    rewrite: swap(
+      "foreign key (updated_by) references public.users (id) on delete set null",
+      "foreign key (updated_by) references auth.users (id) on delete set null",
+    ),
+    statement:
+      /^ALTER TABLE "private"\."platform_settings"\s+(DROP|ADD) CONSTRAINT "platform_settings_updated_by_fkey"/,
+  },
+  {
+    kind: "a primary key",
+    schema: "06_private_platform.sql",
+    migration: PLATFORM,
+    rewrite: drop("  constraint platform_settings_pkey primary key (key),\n"),
+    statement:
+      /^ALTER TABLE "private"\."platform_settings"\s+(DROP|ADD) CONSTRAINT "platform_settings_pkey"/,
+  },
+  {
     kind: "a unique constraint",
     schema: "04_spaces.sql",
     migration: USERS_SPACES,
@@ -333,6 +352,17 @@ const PLANTS: Plant[] = [
       "create function private.owns_space(space uuid)\nreturns boolean\nlanguage sql\nvolatile\n",
     ),
     statement: /^CREATE OR REPLACE FUNCTION private\.owns_space\s*\(/,
+  },
+  {
+    kind: "a table grant",
+    schema: "02_currencies.sql",
+    migration: CURRENCIES,
+    rewrite: swap(
+      "grant select on table public.countries to authenticated, nech_service, nech_jobs;",
+      "grant select on table public.countries to nech_service, nech_jobs;",
+    ),
+    statement:
+      /^(REVOKE ALL|GRANT SELECT) ON TABLE "public"\."countries" (FROM|TO) "authenticated"$/,
   },
   {
     kind: "a table grant, by column",
@@ -529,12 +559,18 @@ describe("check 1: schemas/ vs replayed migrations", () => {
         "  home_country char(2),\n  base_currency char(3),\n",
       ),
     );
+    // file order: a table declared ahead of the table its foreign key names (02 before 04). The
+    // late migration below creates the same table, so the two sides hold it alike.
+    const early =
+      "create table public.drift_probe_early (id uuid primary key, space_id uuid references public.spaces (id));";
+    plant(blind, "schemas/02_currencies.sql", (sql) => `${sql}\n${early}\n`);
     // roles, wherever a migration makes them; a function in `extensions`; a late storage policy.
     plant(
       blind,
       `migrations/${LATE}_unseen.sql`,
       () =>
         `${LATE_HEADER}${[
+          early,
           "create role drift_probe_role nologin;",
           "alter role nech_jobs set statement_timeout = '10s';",
           "alter role nech_api bypassrls;",

@@ -39,8 +39,9 @@
 // comments on schemas, tables, columns and functions; grants on tables, columns and functions; and
 // a schema grant or default privilege made outside the prelude.
 //
-// What it does not see (each measured on CLI 2.117.0 and pinned by the "does not see" test, which
-// turns red when a CLI starts to see one):
+// What it does not see (each measured on CLI 2.117.0; the "does not see" test plants every one in a
+// single copy and holds the result at zero statements, so a CLI that starts to report one in a schema
+// it is given turns that test red — `storage` and `extensions` are never given to it):
 //   - roles. A role, its attributes (BYPASSRLS, a `set statement_timeout`), its memberships and its
 //     comment are cluster objects: schemas/ never holds them and the sync reports none, wherever a
 //     migration makes them.
@@ -59,7 +60,8 @@
 //   - a statement that changes nothing in the catalog: a `revoke` of what was never granted, a grant
 //     the default privileges already made, the order of the columns in a `create table`.
 //   - whether schemas/ applies on its own in file order: the sync applied a trigger declared ahead
-//     of its function, and a foreign key ahead of its table, as it applies the real tree.
+//     of its function, and a table declared ahead of the table its foreign key names, as it applies
+//     the real tree.
 // An object kind pg-delta does not manage (a text search configuration, an operator, a cast) is not
 // skipped: `--strict-coverage` makes the CLI fail on it. `--no-cache` keeps the CLI from reusing the
 // shadow baseline it keeps under ~/.supabase/cache, outside the scratch copy. `--agent no` keeps its
