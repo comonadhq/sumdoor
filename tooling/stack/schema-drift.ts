@@ -59,7 +59,11 @@
 //     storage.objects are migration-only (B02/S3) and never compared; storage.test.sql holds them.
 //   - schema `extensions` (UNSEEN_SCHEMAS): an extension on one side only, or a function a migration
 //     creates there, gives no statement. tooling/supabase-layout.test.ts holds the three
-//     `create extension` statements of schemas/ to their migration.
+//     `create extension` statements of schemas/ to their migration. One of the three is not silent
+//     when the migrations alone lose it: without `create extension unaccent` the replay stops at
+//     the functions migration, whose `util.immutable_unaccent` names the extension's dictionary,
+//     and the check could not run. `pg_trgm` or `pgcrypto` dropped from the migrations alone, and
+//     each of the three dropped from schemas/ alone, gave zero statements.
 //   - rows: reference data and bucket rows.
 //   - a statement that changes nothing in the catalog: a `revoke` of what was never granted, a grant
 //     the default privileges already made.
@@ -128,8 +132,10 @@ export const MIGRATION_ONLY_SCHEMAS: readonly string[] = ["storage"];
 
 /**
  * Schemas the sync reports nothing for, so passing them would claim a comparison that is not made
- * (measured on CLI 2.117.0: an extension on one side only, and a function a migration creates in
- * `extensions`, each give zero statements with `extensions` in `--schema`).
+ * (measured on CLI 2.117.0 with `extensions` in `--schema`: `pg_trgm` or `pgcrypto` dropped from
+ * either side, `unaccent` dropped from schemas/, `citext` added to either side and a function a
+ * migration creates in `extensions` each give zero statements; `unaccent` dropped from the
+ * migrations stops their replay, as the header says).
  */
 export const UNSEEN_SCHEMAS: readonly string[] = ["extensions"];
 

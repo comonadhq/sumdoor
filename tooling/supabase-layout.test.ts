@@ -13,9 +13,11 @@
 // holds exactly that file's statements, while every schema file that holds a statement is named by
 // such a header, so the rule cannot lapse by a header going missing (the local `db diff` never
 // reads schemas/, so the migrations are written by hand from it). B02/S4's schema:drift compares
-// what the two build, through the database, and both rules stay beside it (DS-112): it does not see
-// an extension, a statement that changes nothing in the catalog or a missing header, which these
-// rules hold, and it does see a difference of whitespace inside a quoted text, which they miss.
+// what the two build, through the database, and both rules stay beside it (DS-112): it gives no
+// statement for a `create extension` or for the `create schema` of `private` or `util` on one side
+// only, for the order of a table's columns or for a statement that changes nothing in the catalog,
+// and it does not see a missing header, all of which these rules hold; and it does see a difference
+// of whitespace inside a quoted text, which they miss.
 // B03/S1's docs:check legs (migration versions, lane ranges) take over the version and band rules
 // when they land.
 import { describe, expect, test } from "bun:test";
@@ -318,9 +320,10 @@ function checkMirrored(root: string, problems: string[]): void {
 
 // A migration whose header says `Hand-written from schemas/<a>.sql [and schemas/<b>.sql]` holds
 // exactly those files' statements, in their order, comments and whitespace aside. It compares the
-// two as text, beside B02/S4's schema:drift, which compares what they build (DS-112): this rule is
-// the one that sees a `create extension`, a `revoke` of what was never granted or a grant the
-// default privileges already made on one side only, none of which changes what check 1 reads.
+// two as text, beside B02/S4's schema:drift, which compares what they build (DS-112): this rule
+// reports a `create extension`, the `create schema` of `private` or `util`, a `revoke` of what was
+// never granted or a grant the default privileges already made on one side only, and two columns
+// declared in another order, and check 1 gives no statement for any of them.
 // Every schema file that holds a statement is claimed by such a header (B02's session log,
 // S2 → S3), so a migration that loses its header reds instead of leaving its schema file unchecked.
 function checkHandWritten(root: string, problems: string[]): void {
