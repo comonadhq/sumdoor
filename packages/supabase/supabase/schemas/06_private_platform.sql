@@ -1,13 +1,13 @@
 -- Context: Platform · Block: B02/S3 · Band: 00–09 (spine)
 -- The staff plane (ADR 0009 D3, D6; D18, D34): who may use the superadmin door, the append-only
--- trail of every write it makes, and the keyed platform facts only it writes. Each table is ENABLE +
--- FORCE RLS with no policy, so no role that honours RLS reaches a row, and the grants decide the
--- rest: `private`'s default privileges give `nech_service` DML on every table (DS-72), narrowed
--- below where a table must be narrower; `anon`, `authenticated` and `nech_jobs` hold nothing (the
--- missing grant is the control). The `updated_at` trigger of `platform_settings` is attached in
--- 09_realtime.sql: `util.set_updated_at()` is declared in 08_functions.sql, after this file, and
--- 08's migration runs before this file's. The file ends with the TRUNCATE guard that
--- 20261009110000_storage.sql attaches to storage.objects.
+-- trail of every write it makes, and the keyed platform facts it and the erasure saga write. Each
+-- table is ENABLE + FORCE RLS with no policy, so no role that honours RLS reaches a row, and the
+-- grants decide the rest: `private`'s default privileges give `nech_service` DML on every table
+-- (DS-72), narrowed below where a table must be narrower; `anon`, `authenticated`, `nech_api` and
+-- `nech_jobs` hold nothing (the missing grant is the control). The `updated_at` trigger of
+-- `platform_settings` is attached in 09_realtime.sql: `util.set_updated_at()` is declared in
+-- 08_functions.sql, after this file, and 08's migration runs before this file's. The file ends with
+-- the TRUNCATE guard that 20261009110000_storage.sql attaches to storage.objects.
 
 -- ── private.platform_admin ─────────────────────────────────────────────────────────────────────────
 
@@ -38,19 +38,24 @@ comment on column private.platform_admin.granted_by is
 alter table private.platform_admin enable row level security;
 alter table private.platform_admin force row level security;
 
--- Grants. nech_service: the superadmin door (`superadmin.admins.*`, B31) and the owner-run bootstrap
--- write it; every other role holds nothing. Default privileges already give nech_service this DML;
--- the block states it.
+-- Grants. Of the runtime roles only nech_service holds anything: the superadmin door
+-- (`superadmin.admins.*`, B31) writes the table on a service transaction, and anon, authenticated,
+-- nech_api and nech_jobs hold nothing. The only other grantee in the table's ACL is its owner,
+-- postgres, which is how the owner-run bootstrap writes the first row; service_role holds no USAGE on
+-- `private`. Default privileges already give nech_service this DML; the block states it.
 revoke all on table private.platform_admin from public, anon, authenticated, nech_jobs;
 grant select, insert, update, delete on table private.platform_admin to nech_service;
 
 -- Never self-granted. When the transaction names an acting User — `app.audit_actor_id`, which
 -- superAdminProcedure sets, or else the JWT subject — that User must already hold governance and may
--- not write their own row, and the guard stamps the grant with them. With no acting User the write
--- is the owner-run bootstrap of the first Platform Admin (seed locally, tooling/auth/mint-user.ts on
--- hosted), and `granted_by` stays as written: null, or a check-guarded other User. SECURITY DEFINER
--- because nech_service has no USAGE on schema auth; EXECUTE goes to no role, because a trigger
--- fires without it.
+-- not write their own row, and the guard stamps the grant with them. A write that names no acting
+-- User passes as written, `granted_by` null or a check-guarded other User: that is how the owner-run
+-- bootstrap writes the first Platform Admin (seed locally; B04/S2b names the hosted path of
+-- tooling/auth/mint-user.ts). The guard cannot tell that bootstrap from a nech_service transaction
+-- that sets neither, so a service rung writes this table only through superAdminProcedure, which
+-- always names its actor (B05).
+-- SECURITY DEFINER because nech_service has no USAGE on schema auth; EXECUTE is granted to no runtime
+-- role, because a trigger fires without it.
 create function private.guard_platform_admin()
 returns trigger
 language plpgsql
@@ -204,7 +209,8 @@ create trigger platform_audit_no_truncate
 -- the transaction's `app.audit_actor_id`, never from an argument, and must hold the capability the
 -- door names; a write with no capability is a system write (the erasure saga, the owner-run
 -- bootstrap) and must carry no actor. The row's id is generated here and the insert returns nothing
--- (AGENTS.md §9). EXECUTE to nech_service only: every caller is a service rung (DS-72).
+-- (AGENTS.md §9). Of the runtime roles only nech_service executes it: every caller is a service rung
+-- (DS-72).
 create function private.record_platform_operation(
   capability text,
   door text,
@@ -272,7 +278,7 @@ create table private.platform_settings (
 );
 
 comment on table private.platform_settings is
-  'Keyed, non-secret platform facts: the Salt Edge Test-clock dates, the written Test extension (DZ-82), the Test-access record <provider>.test_access (DZ-84) and the Test Connection counter (ADR 0008 D3). Written only through superAdminProcedure and the erasure saga''s system write; read only through private.provider_access(provider) (B13/S2); no grant to authenticated or nech_jobs. retention: {"rules":[{"keep":"global","action":"delete"}],"export":false}';
+  'Keyed, non-secret platform facts: the Salt Edge Test-clock dates, the written Test extension (DZ-82), the Test-access record <provider>.test_access (DZ-84) and the Test Connection counter (ADR 0008 D3). Written only through superAdminProcedure and the erasure saga''s system write; authenticated and nech_jobs hold no grant and read it only through private.provider_access(provider) (B13/S2). retention: {"rules":[{"keep":"global","action":"delete"}],"export":false}';
 comment on column private.platform_settings.key is
   'the fact''s name, <namespace>.<name>, such as saltedge.test_granted_at or <provider>.test_access';
 comment on column private.platform_settings.value is
@@ -285,19 +291,22 @@ comment on column private.platform_settings.updated_at is
 alter table private.platform_settings enable row level security;
 alter table private.platform_settings force row level security;
 
--- Grants. nech_service: superAdminProcedure (superadmin.settings.*, B16) and the erasure saga write
--- it; private.provider_access (B13/S2) is the only reader for everyone else. Default privileges
--- already give nech_service this DML; the block states it.
+-- Grants. Of the runtime roles only nech_service holds anything: superAdminProcedure
+-- (superadmin.settings.*, B16) and the erasure saga read and write the table on a service
+-- transaction; authenticated and nech_jobs read it only through private.provider_access (B13/S2).
+-- Default privileges already give nech_service this DML; the block states it.
 revoke all on table private.platform_settings from public, anon, authenticated, nech_jobs;
 grant select, insert, update, delete on table private.platform_settings to nech_service;
 
 -- ── private.storage_no_truncate() ──────────────────────────────────────────────────────────────────
 
--- Refuses TRUNCATE on storage.objects for every role. Supabase grants TRUNCATE there to anon and
--- authenticated, postgres cannot revoke it because it does not own the table, and TRUNCATE ignores
--- RLS, so any User could otherwise empty every Space's Vault in one statement. The trigger is
--- attached by <ts>_storage.sql (20261009110000), beside the buckets, because schemas/ holds no
--- storage DDL. EXECUTE goes to no role (DS-73): a trigger fires without it.
+-- Refuses TRUNCATE on storage.objects whichever role runs it: storage.test.sql holds it for anon,
+-- authenticated, service_role and postgres, the roles that hold TRUNCATE there and that a session can
+-- act as. supabase_storage_admin, the table's owner, granted it to anon and authenticated, a revoke
+-- by postgres changes nothing, and TRUNCATE ignores RLS, so a session acting as either could
+-- otherwise empty every Space's Vault in one statement. The trigger is attached by
+-- <ts>_storage.sql (20261009110000), beside the buckets, because schemas/ holds no storage DDL.
+-- EXECUTE is granted to no runtime role (DS-73): a trigger fires without it.
 create function private.storage_no_truncate()
 returns trigger
 language plpgsql

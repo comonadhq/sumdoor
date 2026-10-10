@@ -69,9 +69,10 @@ create policy api_keys_require_aal2 on private.api_keys
   using (private.is_aal2())
   with check (private.is_aal2());
 
--- Grants. nech_service: privilegedProcedure mints and revokes keys, and the principal resolver reads
--- them and stamps last_used_at; every other role holds nothing. Default privileges already give
--- nech_service this DML; the block states it, here and on every table below.
+-- Grants. Of the runtime roles only nech_service holds anything: privilegedProcedure mints and
+-- revokes keys, and the principal resolver reads them and stamps last_used_at; anon, authenticated,
+-- nech_api and nech_jobs hold nothing. Default privileges already give nech_service this DML; the
+-- block states it, here and on every table below.
 revoke all on table private.api_keys from public, anon, authenticated, nech_jobs;
 grant select, insert, update, delete on table private.api_keys to nech_service;
 

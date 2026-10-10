@@ -1,16 +1,18 @@
 -- stack lane: ops
 -- Context: Platform (shared kernel) · Block: B02/S3 · Band: 00–09
--- Hand-written from schemas/09_realtime.sql, because the local `db diff` never reads schemas/ and
--- loses hand-written triggers (AGENTS.md §9); B02/S4's schema-drift check proves the two agree.
+-- Hand-written from schemas/09_realtime.sql, because the local `db diff` never reads schemas/
+-- (AGENTS.md §9); B02/S4's schema-drift check proves the two agree.
 
 -- The topic's Space id is read from the column the trigger's first argument names (`space_id` when
 -- none is given; `id` for `spaces` itself). A row whose Space id is null (a global row) is not
 -- broadcast, and neither is a row whose Space no longer exists: that is the erasure cascade, after
 -- which nobody may receive the Space's rows and realtime.messages must not hold them (I27). A
 -- trigger argument naming a column the row lacks is a wiring error and raises. SECURITY DEFINER,
--- because the writing role (authenticated, nech_jobs, nech_service) holds no grant on
--- realtime.messages and realtime.send() would otherwise drop the message with only a warning;
--- EXECUTE goes to no role, because a trigger fires without it.
+-- because no writing role can broadcast in its own name (measured with the function as SECURITY
+-- INVOKER): authenticated holds INSERT on realtime.messages but no policy admits the row, so
+-- realtime.send() drops the message with only a warning, and nech_jobs and nech_service hold no
+-- USAGE on schema realtime, so their write itself fails with 42501. EXECUTE is granted to no
+-- runtime role, because a trigger fires without it.
 create function private.broadcast_space_change()
 returns trigger
 language plpgsql

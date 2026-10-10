@@ -1,8 +1,10 @@
 -- stack lane: ops
 -- Context: Inbox & Documents (vault) · Platform (media, pr-screenshots) · Block: B02/S3 · Band: 00–09
 -- The three Storage buckets and their storage.objects policies. Hand-written and migration-only:
--- `db diff` cannot create a bucket and drops storage policies (AGENTS.md §9), and schemas/ holds the
--- DDL of Nech's own schemas only.
+-- schemas/ holds the DDL of Nech's own schemas only, and a bucket is a row, which a diff never emits.
+-- Measured on CLI 2.117.0 (pg-delta) with this file out of the migrations: `db diff` emitted the two
+-- policies and the trigger below, and neither the bucket rows nor the three grants to nech_service,
+-- so its output is never pasted for this file.
 --   vault           private: receipts, statements, exports and a Space's own uploads. Every path
 --                   starts `{space_id}/`; an authenticated User reads and creates objects only under
 --                   a Space they own — what supabase-js's signed download and upload URLs need —
@@ -15,11 +17,13 @@
 --                   Storage's S3 keys, which act as service_role; no policy admits a runtime role.
 --                   PNG only, up to 300 KiB (D64); its lifecycle lands in B04/S6.
 -- A public bucket's objects are served by URL without these policies; no SELECT policy lists them.
--- Supabase's own grants on storage.* stay as they are: TRUNCATE, TRIGGER and REFERENCES to anon and
--- authenticated, which postgres cannot revoke because it does not own the tables. TRUNCATE ignores
--- RLS, so the objects_no_truncate trigger below refuses it on storage.objects for every role; a
--- TRUNCATE of storage.buckets is already refused by the foreign keys onto it and by the missing
--- privilege on storage.s3_multipart_uploads.
+-- Supabase's own grants on storage.* stay as they are: on the local stack anon and authenticated
+-- hold every table privilege on storage.objects and storage.buckets, TRUNCATE, TRIGGER and
+-- REFERENCES among them, granted by supabase_storage_admin, the tables' owner, so a revoke by
+-- postgres changes nothing. TRUNCATE ignores RLS, so the objects_no_truncate trigger below refuses
+-- it on storage.objects whichever role runs it (storage.test.sql: anon, authenticated, service_role
+-- and postgres); a TRUNCATE of storage.buckets is already refused by the foreign keys onto it and,
+-- with CASCADE, by the missing privilege on storage.s3_multipart_uploads.
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values
@@ -52,9 +56,9 @@ grant usage on schema storage to nech_service;
 grant select on table storage.buckets to nech_service;
 grant select, insert, update, delete on table storage.objects to nech_service;
 
--- TRUNCATE: refused on storage.objects, whoever asks. private.storage_no_truncate() is declared in
--- schemas/06_private_platform.sql and created by 20261009100700 (a `private` function); the trigger
--- is here, beside the buckets, because schemas/ holds no storage DDL.
+-- TRUNCATE: refused on storage.objects, whichever role runs it. private.storage_no_truncate() is
+-- declared in schemas/06_private_platform.sql and created by 20261009100700 (a `private` function);
+-- the trigger is here, beside the buckets, because schemas/ holds no storage DDL.
 create trigger objects_no_truncate
   before truncate on storage.objects
   for each statement execute function private.storage_no_truncate();
