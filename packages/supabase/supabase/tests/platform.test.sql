@@ -12,7 +12,7 @@ grant usage on schema extensions to nech_api;
 -- The owner may administer the runtime roles but not act as them (PostgreSQL 16+; AGENTS.md §9).
 grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
 
-select plan(71);
+select plan(96);
 
 -- Admin A (governance), admin B (support only, granted below), a plain User C, and D, whose
 -- deletion shows platform_settings.updated_by going null.
@@ -41,6 +41,89 @@ select columns_are('private', 'platform_audit',
   'platform_audit has exactly the contract''s columns');
 select columns_are('private', 'platform_settings', array['key', 'value', 'updated_by', 'updated_at'],
   'platform_settings has exactly the contract''s columns');
+-- Every column's type, nullability and default, in column order: the contract row names the
+-- columns, 06_private_platform.sql declares the rest.
+create function pg_temp.columns_of(tbl regclass)
+returns table (col text, typ text, not_null boolean, def text) language sql as $$
+  select a.attname::text collate "default", format_type(a.atttypid, a.atttypmod), a.attnotnull,
+         pg_get_expr(d.adbin, d.adrelid)
+  from pg_attribute a
+  left join pg_attrdef d on d.adrelid = a.attrelid and d.adnum = a.attnum
+  where a.attrelid = tbl and a.attnum > 0 and not a.attisdropped
+  order by a.attnum
+$$;
+select results_eq(
+  $$ select * from pg_temp.columns_of('private.platform_admin') $$,
+  $$ values ('user_id', 'uuid', true, null::text), ('capabilities', 'text[]', true, null),
+            ('granted_at', 'timestamp with time zone', true, 'now()'), ('granted_by', 'uuid', false, null) $$,
+  'platform_admin: every column has its type, nullability and default'
+);
+select results_eq(
+  $$ select * from pg_temp.columns_of('private.platform_audit') $$,
+  $$ values ('id', 'uuid', true, 'gen_random_uuid()'), ('admin_id', 'uuid', false, null),
+            ('capability', 'text', false, null), ('door', 'text', true, null), ('target_kind', 'text', true, null),
+            ('target_id', 'text', true, null), ('space_id', 'uuid', false, null), ('before', 'jsonb', false, null),
+            ('after', 'jsonb', false, null), ('request_id', 'text', true, null),
+            ('at', 'timestamp with time zone', true, 'now()') $$,
+  'platform_audit: every column has its type, nullability and default'
+);
+select results_eq(
+  $$ select * from pg_temp.columns_of('private.platform_settings') $$,
+  $$ values ('key', 'text', true, null::text), ('value', 'jsonb', true, null), ('updated_by', 'uuid', false, null),
+            ('updated_at', 'timestamp with time zone', true, 'now()') $$,
+  'platform_settings: every column has its type, nullability and default'
+);
+-- Every primary, unique and foreign key, with the table and column a foreign key points at and what
+-- it does on delete (c = cascade, n = set null). platform_audit has a primary key and no foreign key.
+create function pg_temp.keys_of(tbl regclass)
+returns table (name text, kind text, cols text, target text, target_cols text, on_delete text) language sql as $$
+  select c.conname::text collate "default", c.contype::text,
+         (select string_agg(a.attname::text, ',' order by k.ord)
+          from unnest(c.conkey) with ordinality k (num, ord)
+          join pg_attribute a on a.attrelid = c.conrelid and a.attnum = k.num),
+         (select n.nspname::text || '.' || r.relname::text
+          from pg_class r join pg_namespace n on n.oid = r.relnamespace where r.oid = c.confrelid),
+         (select string_agg(a.attname::text, ',' order by k.ord)
+          from unnest(c.confkey) with ordinality k (num, ord)
+          join pg_attribute a on a.attrelid = c.confrelid and a.attnum = k.num),
+         case when c.contype = 'f' then c.confdeltype::text end
+  from pg_constraint c
+  where c.conrelid = tbl and c.contype in ('p', 'u', 'f')
+  order by c.conname
+$$;
+select results_eq(
+  $$ select * from pg_temp.keys_of('private.platform_admin') $$,
+  $$ values ('platform_admin_pkey', 'p', 'user_id', null::text, null::text, null::text),
+            ('platform_admin_user_id_fkey', 'f', 'user_id', 'public.users', 'id', 'c') $$,
+  'platform_admin: user_id is the primary key and references public.users, on delete cascade'
+);
+select results_eq(
+  $$ select * from pg_temp.keys_of('private.platform_audit') $$,
+  $$ values ('platform_audit_pkey', 'p', 'id', null::text, null::text, null::text) $$,
+  'platform_audit: id is the primary key, and no foreign key ties a row to an admin or a Space'
+);
+select results_eq(
+  $$ select * from pg_temp.keys_of('private.platform_settings') $$,
+  $$ values ('platform_settings_pkey', 'p', 'key', null::text, null::text, null::text),
+            ('platform_settings_updated_by_fkey', 'f', 'updated_by', 'public.users', 'id', 'n') $$,
+  'platform_settings: key is the primary key; updated_by references public.users, on delete set null'
+);
+select results_eq(
+  $$ select i.indexname::text collate "default", i.indexdef from pg_indexes i
+     where i.schemaname = 'private' and i.tablename in ('platform_admin', 'platform_audit', 'platform_settings')
+       and i.indexname not in (select c.conname from pg_constraint c where c.connamespace = 'private'::regnamespace)
+     order by 1 $$,
+  $$ values ('platform_audit_at_idx', 'CREATE INDEX platform_audit_at_idx ON private.platform_audit USING btree (at)'),
+            ('platform_audit_space_id_idx',
+             'CREATE INDEX platform_audit_space_id_idx ON private.platform_audit USING btree (space_id) WHERE (space_id IS NOT NULL)') $$,
+  'platform_audit is indexed on at, which its retention runs from, and on space_id where a row has one'
+);
+select is_empty(
+  $$ select p.polrelid::regclass::text || ': ' || p.polname from pg_policy p
+     where p.polrelid in ('private.platform_admin'::regclass, 'private.platform_audit'::regclass,
+                          'private.platform_settings'::regclass) $$,
+  'no platform table carries a policy: under FORCE RLS a row is reached only by a BYPASSRLS role that holds a grant'
+);
 
 -- ── Grants ────────────────────────────────────────────────────────────────────────────────────────
 create function pg_temp.holdings(tbl regclass) returns text[] language sql as $$
@@ -53,12 +136,12 @@ create function pg_temp.holdings(tbl regclass) returns text[] language sql as $$
 $$;
 select is(pg_temp.holdings('private.platform_admin'),
   array['nech_service:DELETE', 'nech_service:INSERT', 'nech_service:SELECT', 'nech_service:UPDATE'],
-  'platform_admin: DML to nech_service only');
+  'platform_admin: of the runtime roles, only nech_service holds DML');
 select is(pg_temp.holdings('private.platform_audit'), array['nech_service:SELECT'],
-  'platform_audit: SELECT to nech_service only; no role writes it in its own name');
+  'platform_audit: of the runtime roles, only nech_service holds SELECT, and none writes it in its own name');
 select is(pg_temp.holdings('private.platform_settings'),
   array['nech_service:DELETE', 'nech_service:INSERT', 'nech_service:SELECT', 'nech_service:UPDATE'],
-  'platform_settings: DML to nech_service only; nothing to authenticated or nech_jobs');
+  'platform_settings: of the runtime roles, only nech_service holds DML; nothing to authenticated or nech_jobs');
 
 create function pg_temp.executors(fn regprocedure) returns text[] language sql as $$
   select coalesce(array_agg(r order by r), '{}')
@@ -66,15 +149,31 @@ create function pg_temp.executors(fn regprocedure) returns text[] language sql a
   where has_function_privilege(r, fn, 'EXECUTE')
 $$;
 select is(pg_temp.executors('private.record_platform_operation(text,text,text,text,uuid,jsonb,jsonb,text)'),
-  array['nech_service'], 'record_platform_operation: EXECUTE to nech_service only');
+  array['nech_service'], 'record_platform_operation: of the runtime roles, only nech_service executes it');
 select is(pg_temp.executors('private.guard_platform_admin()'), '{}'::text[],
-  'guard_platform_admin: executable by no role (a trigger)');
+  'guard_platform_admin: executable by no runtime role (a trigger)');
 select is(pg_temp.executors('private.platform_audit_append_only()'), '{}'::text[],
-  'platform_audit_append_only: executable by no role (a trigger)');
+  'platform_audit_append_only: executable by no runtime role (a trigger)');
 select ok(
   (select p.prosecdef and p.proconfig = array['search_path=""']
    from pg_proc p where p.oid = 'private.record_platform_operation(text,text,text,text,uuid,jsonb,jsonb,text)'::regprocedure),
   'record_platform_operation is SECURITY DEFINER with an empty search_path'
+);
+-- The four functions of 06_private_platform.sql as declared: only the two that read past the caller's
+-- grants are SECURITY DEFINER, and every one pins an empty search_path.
+select results_eq(
+  $$ select p.proname::text collate "default", p.prosecdef, p.provolatile::text collate "default",
+            array_to_string(p.proconfig, ',') collate "default"
+     from pg_proc p
+     where p.pronamespace = 'private'::regnamespace
+       and p.proname in ('guard_platform_admin', 'platform_audit_append_only', 'record_platform_operation',
+                         'storage_no_truncate')
+     order by p.proname $$,
+  $$ values ('guard_platform_admin', true, 'v', 'search_path=""'),
+            ('platform_audit_append_only', false, 'v', 'search_path=""'),
+            ('record_platform_operation', true, 'v', 'search_path=""'),
+            ('storage_no_truncate', false, 'v', 'search_path=""') $$,
+  'guard_platform_admin and record_platform_operation are SECURITY DEFINER, the two refusing triggers are not; each has an empty search_path'
 );
 
 -- ── platform_admin: never self-granted ────────────────────────────────────────────────────────────
@@ -118,15 +217,25 @@ select throws_ok(
   '42501', 'private.platform_admin: a Platform Admin cannot grant themselves',
   'a Platform Admin cannot widen their own row'
 );
+-- The statement names another granter and an older time; the guard overwrites both. The claims name
+-- a User who is no Platform Admin: app.audit_actor_id, not the JWT subject, is the acting User.
+select set_config('request.jwt.claims',
+  '{"sub":"33333333-3333-4333-8333-333333333333","role":"authenticated","aal":"aal2"}', true);
 select lives_ok(
-  $$ insert into private.platform_admin (user_id, capabilities)
-     values ('22222222-2222-4222-8222-222222222222', array['support']) $$,
+  $$ insert into private.platform_admin (user_id, capabilities, granted_at, granted_by)
+     values ('22222222-2222-4222-8222-222222222222', array['support'], now() - interval '1 day',
+             '33333333-3333-4333-8333-333333333333') $$,
   'a governance Platform Admin grants another User'
 );
 reset role;
 select is(
   (select granted_by from private.platform_admin where user_id = '22222222-2222-4222-8222-222222222222'),
-  '11111111-1111-4111-8111-111111111111'::uuid, 'the grant is stamped with the acting admin'
+  '11111111-1111-4111-8111-111111111111'::uuid,
+  'the grant is stamped with the acting admin, whatever granter the statement wrote'
+);
+select is(
+  (select granted_at from private.platform_admin where user_id = '22222222-2222-4222-8222-222222222222'),
+  now(), 'the grant is stamped with the time of the grant, whatever time the statement wrote'
 );
 set local role nech_service;
 select set_config('app.audit_actor_id', '22222222-2222-4222-8222-222222222222', true);
@@ -172,6 +281,14 @@ select throws_ok(
        'req-3') $$,
   '22023', null, 'an admin''s write names its capability'
 );
+-- The other capability: admin B holds support, and only support.
+select set_config('app.audit_actor_id', '22222222-2222-4222-8222-222222222222', true);
+select lives_ok(
+  $$ select private.record_platform_operation('support', 'support_lookup', 'spaces', 's-1', null, null, null,
+       'req-support') $$,
+  'nech_service records a support write by an admin who holds support'
+);
+select set_config('app.audit_actor_id', '11111111-1111-4111-8111-111111111111', true);
 select throws_ok(
   $$ select private.record_platform_operation('owner', 'merchants_approve', 'merchants', 'm-1', null, null, null,
        'req-4') $$,
@@ -181,16 +298,27 @@ select throws_ok(
   $$ select private.record_platform_operation('governance', '', 'merchants', 'm-1', null, null, null, 'req-5') $$,
   '23514', null, 'an empty door is refused'
 );
+-- Only app.audit_actor_id names the actor, never the JWT subject: with the governance admin's claims
+-- and no actor, a capability write is refused and a system write records no admin.
 select set_config('app.audit_actor_id', '', true);
+select set_config('request.jwt.claims',
+  '{"sub":"11111111-1111-4111-8111-111111111111","role":"authenticated","aal":"aal2"}', true);
 select throws_ok(
   $$ select private.record_platform_operation('governance', 'merchants_approve', 'merchants', 'm-1', null, null,
        null, 'req-6') $$,
-  '42501', null, 'a capability write with no acting admin is refused'
+  '42501', 'record_platform_operation: the acting User does not hold governance',
+  'a capability write with no acting admin is refused, though the JWT subject holds governance'
 );
 select lives_ok(
   $$ select private.record_platform_operation(null, 'erase_space', 'platform_settings', 'saltedge.test_access',
        '55555555-5555-4555-8555-555555555555', '{"countries":["GB"]}', null, 'run-1') $$,
-  'a system write carries no actor and no capability'
+  'a system write carries no actor and no capability, whatever the JWT subject'
+);
+select set_config('probe.audit_id',
+  private.record_platform_operation(null, 'erase_space', 'spaces', 's-2', null, null, null, 'run-2')::text, true);
+select is(
+  (select request_id from private.platform_audit where id = current_setting('probe.audit_id')::uuid), 'run-2',
+  'record_platform_operation returns the id of the row it wrote'
 );
 select throws_ok(
   $$ insert into private.platform_audit (door, target_kind, target_id, request_id)
@@ -208,6 +336,11 @@ select results_eq(
   'read-back: the row names the acting admin from app.audit_actor_id, its capability and the transaction time'
 );
 select results_eq(
+  $$ select admin_id, capability from private.platform_audit where request_id = 'req-support' $$,
+  $$ values ('22222222-2222-4222-8222-222222222222'::uuid, 'support'::text) $$,
+  'read-back: the support write names admin B and the support capability'
+);
+select results_eq(
   $$ select admin_id, capability, space_id from private.platform_audit where request_id = 'run-1' $$,
   $$ values (null::uuid, null::text, '55555555-5555-4555-8555-555555555555'::uuid) $$,
   'read-back: the system write has neither admin nor capability'
@@ -218,16 +351,53 @@ select set_config('request.jwt.claims',
   '{"sub":"11111111-1111-4111-8111-111111111111","role":"authenticated","aal":"aal2"}', true);
 select throws_ok(
   $$ select private.record_platform_operation('governance', 'x', 'y', 'z', null, null, null, 'r') $$,
-  '42501', null, 'authenticated cannot call the writer, even as an AAL2 Platform Admin'
+  '42501', 'permission denied for function record_platform_operation',
+  'authenticated cannot call the writer, even as an AAL2 Platform Admin: the missing EXECUTE refuses, before the function runs'
 );
 reset role;
 set local role nech_jobs;
 select throws_ok(
   $$ select private.record_platform_operation(null, 'x', 'y', 'z', null, null, null, 'r') $$,
-  '42501', null, 'nech_jobs cannot call the writer'
+  '42501', 'permission denied for function record_platform_operation', 'nech_jobs cannot call the writer'
 );
 reset role;
 select set_config('request.jwt.claims', '', true);
+
+-- The CHECK constraints hold whoever writes, the table owner included: a row names an admin and one
+-- of the two capabilities, or neither, and its door, target and request are never empty.
+select throws_ok(
+  $$ insert into private.platform_audit (admin_id, capability, door, target_kind, target_id, request_id)
+     values ('11111111-1111-4111-8111-111111111111', null, 'd', 'k', 't', 'check-1') $$,
+  '23514', 'new row for relation "platform_audit" violates check constraint "platform_audit_actor_check"',
+  'an audit row that names an admin names its capability'
+);
+select throws_ok(
+  $$ insert into private.platform_audit (admin_id, capability, door, target_kind, target_id, request_id)
+     values (null, 'governance', 'd', 'k', 't', 'check-2') $$,
+  '23514', 'new row for relation "platform_audit" violates check constraint "platform_audit_actor_check"',
+  'an audit row with a capability names its admin'
+);
+select throws_ok(
+  $$ insert into private.platform_audit (admin_id, capability, door, target_kind, target_id, request_id)
+     values ('11111111-1111-4111-8111-111111111111', 'owner', 'd', 'k', 't', 'check-3') $$,
+  '23514', 'new row for relation "platform_audit" violates check constraint "platform_audit_actor_check"',
+  'an audit row''s capability is governance or support'
+);
+select throws_ok(
+  $$ insert into private.platform_audit (door, target_kind, target_id, request_id) values ('d', '', 't', 'check-4') $$,
+  '23514', 'new row for relation "platform_audit" violates check constraint "platform_audit_target_kind_check"',
+  'an empty target kind is refused'
+);
+select throws_ok(
+  $$ insert into private.platform_audit (door, target_kind, target_id, request_id) values ('d', 'k', '', 'check-5') $$,
+  '23514', 'new row for relation "platform_audit" violates check constraint "platform_audit_target_id_check"',
+  'an empty target id is refused'
+);
+select throws_ok(
+  $$ insert into private.platform_audit (door, target_kind, target_id, request_id) values ('d', 'k', 't', '') $$,
+  '23514', 'new row for relation "platform_audit" violates check constraint "platform_audit_request_id_check"',
+  'an empty request id is refused'
+);
 
 -- ── platform_audit: append-only, two app.privacy_op writers ──────────────────────────────────────
 -- Fixture rows written as the table owner, which the grants do not stop: the trigger must.
@@ -269,6 +439,23 @@ select throws_ok(
 select throws_ok(
   $$ update private.platform_audit set space_id = null where request_id = 'fixture-redact' $$,
   '42501', null, 'under redact_platform_audit, a partial redaction is refused'
+);
+select throws_ok(
+  $$ update private.platform_audit set before = null, after = null where request_id = 'fixture-redact' $$,
+  '42501', null, 'under redact_platform_audit, a redaction that keeps space_id is refused'
+);
+select throws_ok(
+  $$ update private.platform_audit set space_id = null, after = null where request_id = 'fixture-redact' $$,
+  '42501', null, 'under redact_platform_audit, a redaction that keeps before is refused'
+);
+select throws_ok(
+  $$ update private.platform_audit set space_id = null, before = null where request_id = 'fixture-redact' $$,
+  '42501', null, 'under redact_platform_audit, a redaction that keeps after is refused'
+);
+select throws_ok(
+  $$ update private.platform_audit set space_id = null, before = null, after = null, door = 'rewritten'
+     where request_id = 'fixture-redact' $$,
+  '42501', null, 'under redact_platform_audit, a redaction that also changes another column is refused'
 );
 select lives_ok(
   $$ update private.platform_audit set space_id = null, before = null, after = null
@@ -378,6 +565,14 @@ select lives_ok(
 select throws_ok(
   $$ insert into private.platform_settings (key, value) values ('Not A Key', '1') $$,
   '23514', null, 'a key outside <namespace>.<name> is refused'
+);
+select throws_ok(
+  $$ insert into private.platform_settings (key, value) values ('probe', '1') $$,
+  '23514', null, 'a key with no namespace is refused'
+);
+select throws_ok(
+  $$ insert into private.platform_settings (key, value) values ('Probe.platform_test', '1') $$,
+  '23514', null, 'a key in upper case is refused'
 );
 reset role;
 select results_eq(

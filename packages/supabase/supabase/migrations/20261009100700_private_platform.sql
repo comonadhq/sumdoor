@@ -100,7 +100,7 @@ create table private.platform_audit (
   constraint platform_audit_pkey primary key (id),
   constraint platform_audit_actor_check check (
     (admin_id is null and capability is null)
-    or (admin_id is not null and capability in ('governance', 'support'))
+    or (admin_id is not null and capability is not null and capability in ('governance', 'support'))
   ),
   constraint platform_audit_door_check check (door <> ''),
   constraint platform_audit_target_kind_check check (target_kind <> ''),
