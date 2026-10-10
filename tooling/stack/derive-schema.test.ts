@@ -298,7 +298,7 @@ describe("vocabulary typing", () => {
   });
 
   test("a registered column that is not text is refused: a tuple of text values cannot type it", () => {
-    for (const sqlType of ["integer", "uuid", "integer[]"]) {
+    for (const sqlType of ["integer", "uuid", "integer[]", "char(3)", "char(3)[]"]) {
       expect(derivedBuilder("public.spaces", column("plan", sqlType))).toEqual({
         refused: `public.spaces.plan is ${sqlType}, but vocabularies.ts types it with text values`,
       });

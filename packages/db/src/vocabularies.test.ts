@@ -1,8 +1,12 @@
 // vocabularies.ts against the SQL CHECK constraints it mirrors (programme §3 rule 2): every registered
 // tuple equals the values its columns' CHECKs allow, in the CHECK's order, and every CHECK that lists
-// values for a column in `public` or `private` has a registered tuple — so a value added on one side
-// only is red. The file itself: one block-comment section per lane, in the order programme §3 rule 5
-// gives them, and a column registered once.
+// text values for a column in `public` or `private` has a registered tuple — so a value added on one
+// side only is red. The lists are read as Postgres prints them for a text column and, with their
+// casts, for a varchar column, the two types the derivation types with a tuple; a list of numbers is
+// not a vocabulary. An enum is `text` + CHECK (REVIEW.md §2.1): a `char(n)` column's list is read
+// too, and since the derivation refuses a tuple on a `char(n)` column, such a column stays red until
+// it is `text`. The file itself: one block-comment section per lane (programme §3 rule 5), the spine
+// first, and a column registered once.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -19,6 +23,17 @@ const LITERAL = /'((?:[^']|'')*)'::[a-z ]+(?:\[\])?/g;
 const LISTS = [/\b(\w+) = ANY \(ARRAY\[([^\]]*)\]\)/g, /\b(\w+) <@ ARRAY\[([^\]]*)\]/g];
 const SINGLE = /\b(\w+) = ('(?:[^']|'')*'::[a-z ]+)/g;
 
+/**
+ * Postgres compares a varchar column as text and prints the casts: `(col)::text = …`,
+ * `(col)::text[] <@ …` and `(ARRAY['a'::character varying, …])::text[]`. Both are reduced to the
+ * shapes above, so a varchar column's list is read as a text column's is (derive-schema.ts types
+ * both with their tuple). A cast inside an expression (`lower((col)::text) = …`) is left as it is.
+ */
+const plain = (definition: string) =>
+  definition
+    .replace(/\((\w+)\)::text(?:\[\])?(?= (?:=|<@) )/g, "$1")
+    .replace(/\((ARRAY\[[^\]]*\])\)::text\[\]/g, "$1");
+
 const literals = (text: string) =>
   [...text.matchAll(LITERAL)].map((m) => (m[1] ?? "").replace(/''/g, "'"));
 
@@ -29,6 +44,8 @@ type Checked = { values: Set<string>; lists: string[][] };
  * (`= ANY (ARRAY[…])`, `<@ ARRAY[…]`), whose order a tuple follows. A single `col = '…'` adds its
  * value and no order of its own: it may be the whole vocabulary (`code_challenge_method = 'S256'`) or
  * one arm of a rule about another column (`client_metadata_url is null or registration_kind = 'cimd'`).
+ * A list that holds no quoted value (`n = ANY (ARRAY[1, 2])`) is not a vocabulary: a tuple holds text
+ * values, so none could mirror it.
  */
 function checkedValues(constraints: Constraint[]): Map<string, Checked> {
   const out = new Map<string, Checked>();
@@ -38,15 +55,17 @@ function checkedValues(constraints: Constraint[]): Map<string, Checked> {
     return entry;
   };
   for (const c of constraints) {
+    const definition = plain(c.definition);
     for (const pattern of LISTS) {
-      for (const m of c.definition.matchAll(pattern)) {
-        const entry = at(`${c.schema}.${c.table}.${m[1]}`);
+      for (const m of definition.matchAll(pattern)) {
         const list = literals(m[2] ?? "");
+        if (list.length === 0) continue;
+        const entry = at(`${c.schema}.${c.table}.${m[1]}`);
         entry.lists.push(list);
         for (const v of list) entry.values.add(v);
       }
     }
-    for (const m of c.definition.matchAll(SINGLE)) {
+    for (const m of definition.matchAll(SINGLE)) {
       const entry = at(`${c.schema}.${c.table}.${m[1]}`);
       for (const v of literals(m[2] ?? "")) entry.values.add(v);
     }
@@ -199,17 +218,90 @@ describe("planted controls", () => {
   });
 
   test("a value holding a quote, and one typed as an array literal, are read whole", () => {
+    // As Postgres prints them: a text column's list, and a varchar column's with its casts.
     const planted: Constraint[] = [
       {
         schema: "public",
         table: "t",
         name: "a",
-        definition: "CHECK ((kind = ANY (ARRAY['it''s'::text, 'two words'::character varying])))",
+        definition: "CHECK ((kind = ANY (ARRAY['it''s'::text, 'two words'::text])))",
+      },
+      {
+        schema: "public",
+        table: "t",
+        name: "b",
+        definition:
+          "CHECK (((code)::text = ANY ((ARRAY['it''s'::character varying, 'two words'::character varying])::text[])))",
       },
     ];
-    expect(vocabularyDrift(planted, new Map([["public.t.kind", ["it's", "two words"]]]))).toEqual(
-      [],
-    );
+    const tuple = ["it's", "two words"];
+    expect(
+      vocabularyDrift(
+        planted,
+        new Map([
+          ["public.t.kind", tuple],
+          ["public.t.code", tuple],
+        ]),
+      ),
+    ).toEqual([]);
+  });
+
+  test("a varchar column's list is read with its casts: unregistered it is red, registered it is green", () => {
+    // What Postgres prints for `kind varchar(12) check (kind in ('dcr', 'cimd'))`,
+    // `one varchar(12) check (one = 'S256')` and `tags varchar(12)[] check (tags::text[] <@ array['p'])`.
+    const planted: Constraint[] = [
+      {
+        schema: "public",
+        table: "t",
+        name: "a",
+        definition:
+          "CHECK (((kind)::text = ANY ((ARRAY['dcr'::character varying, 'cimd'::character varying])::text[])))",
+      },
+      {
+        schema: "public",
+        table: "t",
+        name: "b",
+        definition: "CHECK (((one)::text = 'S256'::text))",
+      },
+      {
+        schema: "public",
+        table: "t",
+        name: "c",
+        definition: "CHECK (((tags)::text[] <@ ARRAY['p'::text]))",
+      },
+    ];
+    expect(vocabularyDrift(planted, new Map())).toEqual([
+      "public.t.kind: a CHECK lists [dcr, cimd] but vocabularies.ts registers no tuple",
+      "public.t.one: a CHECK lists [S256] but vocabularies.ts registers no tuple",
+      "public.t.tags: a CHECK lists [p] but vocabularies.ts registers no tuple",
+    ]);
+    const registered = new Map<string, readonly string[]>([
+      ["public.t.kind", ["dcr", "cimd"]],
+      ["public.t.one", ["S256"]],
+      ["public.t.tags", ["p"]],
+    ]);
+    expect(vocabularyDrift(planted, registered)).toEqual([]);
+    expect(
+      vocabularyDrift(planted, new Map([...registered, ["public.t.kind", ["cimd", "dcr"]]])),
+    ).toEqual(["public.t.kind: the tuple's order [cimd, dcr] is not the CHECK's [dcr, cimd]"]);
+  });
+
+  test("a list of numbers is not a vocabulary, and a cast inside an expression names no column", () => {
+    const planted: Constraint[] = [
+      { schema: "public", table: "t", name: "a", definition: "CHECK ((n = ANY (ARRAY[1, 2])))" },
+      { schema: "public", table: "t", name: "b", definition: "CHECK ((n1 = 1))" },
+      {
+        schema: "public",
+        table: "t",
+        name: "c",
+        definition: "CHECK ((lower((kind)::text) = 'a'::text))",
+      },
+    ];
+    expect(vocabularyDrift(planted, new Map())).toEqual([]);
+    // Nothing can be registered on it either: a tuple needs a CHECK that lists its text values.
+    expect(vocabularyDrift(planted, new Map([["public.t.n", ["1", "2"]]]))).toEqual([
+      "public.t.n: vocabularies.ts registers a tuple but no CHECK lists its values",
+    ]);
   });
 
   test("a value list on an unregistered column is red, in each of the three shapes", () => {
@@ -246,6 +338,66 @@ describe("planted controls", () => {
       },
     ];
     expect(vocabularyDrift(planted, new Map())).toEqual([]);
+  });
+});
+
+// The planted definitions above are texts; these are what the stack's Postgres prints today, read
+// from a temporary table on this connection, so a Postgres that prints another shape is red here.
+describe("what Postgres prints for a value list", () => {
+  test("a list on a text, varchar or char column, an array's `<@` and a single value are each read to their column", async () => {
+    await sql`
+      create temp table vocabulary_probe (
+        t text check (t in ('a', 'b')),
+        t_one text check (t_one = 'a'),
+        t_array text[] check (t_array <@ array['a', 'b']),
+        v varchar(20) check (v in ('a', 'b')),
+        v_any varchar(20) check (v_any = any (array['a', 'b'])),
+        v_one varchar(20) check (v_one = 'a'),
+        v_array varchar(20)[] check (v_array <@ array['a', 'b']::varchar[]),
+        v_array_as_text varchar(20)[] check (v_array_as_text::text[] <@ array['a', 'b']),
+        c char(1) check (c in ('a', 'b')),
+        n integer check (n in (1, 2)),
+        n_one integer check (n_one = 1),
+        in_an_expression varchar(20) check (lower(in_an_expression) = 'a')
+      )
+    `;
+    const printed = await sql<Constraint[]>`
+      select 'pg_temp' as schema, 'vocabulary_probe' as table, conname as name,
+             pg_get_constraintdef(oid) as definition
+      from pg_constraint
+      where conrelid = 'vocabulary_probe'::regclass and contype = 'c'
+      order by conname
+    `;
+    // The varchar shapes the walk reduces, as printed: the control is on the cast forms.
+    const definitionOf = (name: string) => printed.find((c) => c.name === name)?.definition;
+    expect(definitionOf("vocabulary_probe_v_check")).toBe(
+      "CHECK (((v)::text = ANY ((ARRAY['a'::character varying, 'b'::character varying])::text[])))",
+    );
+    expect(definitionOf("vocabulary_probe_v_one_check")).toBe(
+      "CHECK (((v_one)::text = 'a'::text))",
+    );
+    expect(definitionOf("vocabulary_probe_v_array_as_text_check")).toBe(
+      "CHECK (((v_array_as_text)::text[] <@ ARRAY['a'::text, 'b'::text]))",
+    );
+    const read = Object.fromEntries(
+      [...checkedValues(printed)].map(([column, { values, lists }]) => [
+        column.replace("pg_temp.vocabulary_probe.", ""),
+        { values: [...values], lists },
+      ]),
+    );
+    const list = { values: ["a", "b"], lists: [["a", "b"]] };
+    const one = { values: ["a"], lists: [] };
+    expect(read).toEqual({
+      t: list,
+      t_one: one,
+      t_array: list,
+      v: list,
+      v_any: list,
+      v_one: one,
+      v_array: list,
+      v_array_as_text: list,
+      c: list,
+    });
   });
 });
 
