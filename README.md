@@ -8,7 +8,7 @@
 | Spec-of-record index | [`docs/product/README.md`](./docs/product/README.md) |
 | Waves, block ledger, milestones | [`docs/product/programme.md`](./docs/product/programme.md) |
 | How to run one session | [`docs/product/sessions.md`](./docs/product/sessions.md) |
-| Settled decisions (`D1`–`D72` as `DZ-1`…`DZ-72`, and the delegated `DZ-73`…`DZ-84`) | [`docs/product/decision-log.md`](./docs/product/decision-log.md) |
+| Settled decisions (`DZ-n`; `DZ-1`…`DZ-72` mirror `D1`–`D72`) and session decisions (`DS-n`) | [`docs/product/decision-log.md`](./docs/product/decision-log.md) |
 | Architecture decisions | [`docs/adr/README.md`](./docs/adr/README.md) |
 | How PRs are reviewed | [`REVIEW.md`](./REVIEW.md) |
 | Deploy and operate | [`docs/DEPLOYMENT.md`](./docs/DEPLOYMENT.md) · [`docs/RUNBOOK.md`](./docs/RUNBOOK.md) |

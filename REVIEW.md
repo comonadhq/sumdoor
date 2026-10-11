@@ -18,7 +18,7 @@
 
 | Kind | Open first | Gates to re-run | Persona pair (ALLOW / DENY) | § |
 |---|---|---|---|---|
-| Schema / RLS | `packages/supabase/supabase/schemas/NN_<ctx>.sql` → the migration → `packages/supabase/supabase/tests/<name>.test.sql` → derived `packages/db/src/schema/<ctx>.ts` | `bun run test` (pgTAP from scratch, `schema-drift`, `migration-versions`), `bun run typecheck`, `bun run docs:check` | `owner@` / `other@`; `authenticated` / `nech_jobs` on `private.*` | §2.1 |
+| Schema / RLS | `packages/supabase/supabase/schemas/NN_<ctx>.sql` → the migration → `packages/supabase/supabase/tests/<name>.test.sql` → derived `packages/db/src/schema/*.ts` | `bun run test` (pgTAP from scratch, `schema-drift`, `migration-versions`), `bun run typecheck`, `bun run docs:check` | `owner@` / `other@`; `authenticated` / `nech_jobs` on `private.*` | §2.1 |
 | Door | router `.meta({rest, mcp, scope})` → `apps/api/src/services/<ctx>/` → `packages/permissions/src/scopes.ts` → OpenAPI + MCP inventory snapshots → generated CLI command | `typecheck`, `bun run test --filter=@nech/api`, `parity:doors`, snapshots, `docs:check`, evalite tool-selection when a tool is added | `owner@` / `other@`; `owner@` / `pat-read` | §2.2 |
 | Money / ledger kernel (`packages/{ledger,finance-math,recurring,matching,merchants,geo}`) | the goldens → the named invariant test → the function | package tests, goldens byte-equal, `model-ids` | n/a (pure) — the reviewer re-derives one number by hand | §2.3 |
 | UI | the route folder → the nuqs parser module → page/components → `packages/ui` tokens | `bun run build`, `design-system-check`, `bun run shots --routes <routes>`, e2e lane tag, `docs:check`, axe | `owner@` / `other@`, light + dark | §2.4 |
