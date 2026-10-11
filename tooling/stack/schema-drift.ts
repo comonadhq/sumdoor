@@ -30,9 +30,8 @@
 // migrations with a live database and never reads schemas/ (the CLI says so, and a column added to
 // schemas/ alone leaves its output at "No schema changes found"), so it would need a database built
 // from schemas/, and building one means re-implementing Supabase's base image initialisation. The
-// schemas given to the CLI are DECLARED_SCHEMAS and every schema a migration writes into, read from
-// the migrations at run time, so a schema only a migration creates comes back as DROP … and
-// DROP SCHEMA ….
+// schemas given to the CLI are DECLARED_SCHEMAS and those `migrationSchemas` reads from the
+// migrations at run time, so a schema only a migration creates comes back as DROP … and DROP SCHEMA ….
 //
 // What check 1 sees, each kind held by a planted control in schema-drift.test.ts on the schemas/ side
 // and on the migration side: a table, a view or a function on one side only; a column's type,
@@ -118,7 +117,7 @@ import {
 
 /**
  * Every schema the declarative files write into (a test holds it to schemas/). Check 1 gives the CLI
- * these and every schema a migration writes into (`migrationSchemas`), except MIGRATION_ONLY_SCHEMAS
+ * these and the schemas `migrationSchemas` reads from the migrations, except MIGRATION_ONLY_SCHEMAS
  * and UNSEEN_SCHEMAS.
  */
 export const DECLARED_SCHEMAS: readonly string[] = [
@@ -192,10 +191,10 @@ export function splitStatements(sql: string): string[] {
     .filter((s) => s !== "" && !/^set\s+(local\s+)?[a-z_.]+\s*(=|to)\s/i.test(s));
 }
 
-/** SQL with its line comments and string literals blanked, for the scans below. */
+/** SQL with `--` to the end of its line removed, then each `'…'` run emptied, for the scans below. */
 const code = (sql: string) => sql.replace(/--[^\n]*/g, "").replace(/'(?:[^']|'')*'/g, "''");
 
-/** Every schema a migration creates or writes an object into, lower-case and sorted. */
+/** The schemas its two patterns match in the migrations, lower-case and sorted. */
 export function migrationSchemas(supabaseDir = SUPABASE_DIR): string[] {
   const dir = join(supabaseDir, "migrations");
   const target =

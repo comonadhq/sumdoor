@@ -841,14 +841,14 @@ describe("check 1's scope", () => {
     expect(comparedSchemas(copy)).toEqual(comparedSchemas());
   });
 
-  test("every schema a migration writes into is given to the CLI, except storage", () => {
+  test("every schema `migrationSchemas` reads on the real tree is given to the CLI, except storage", () => {
     const written = migrationSchemas();
     expect(written).toEqual(expect.arrayContaining(["public", "private", "storage"]));
     const compared = comparedSchemas();
     expect(written.filter((s) => !compared.includes(s))).toEqual([...MIGRATION_ONLY_SCHEMAS]);
   });
 
-  test("a migration's schemas are read from each statement form, and not from comments or strings", () => {
+  test("a migration's schemas are read from the statement forms planted here, and not from the comment or the string planted here", () => {
     const copy = supabaseCopy("nech-drift-forms-");
     writeFileSync(
       join(copy, `migrations/${LATE}_forms.sql`),
