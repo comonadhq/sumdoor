@@ -14,17 +14,15 @@
 // takes its tables, columns, SQL types, NOT NULL and primary keys from the pull, and
 // schema-drift.test.ts holds the committed files to pg_attribute and pg_constraint with no
 // drizzle-kit between; none of what follows reaches a derived file. Measured on drizzle-kit 0.31.11
-// against this tree: only the first policy `pg_policies` returns for a table
-// keeps its USING and WITH CHECK, and every later policy of that table comes back with neither
-// (AGENTS.md §9); `'{}'::text[]` is rendered as `[""]`; the
-// `users → auth.users` foreign key becomes a self-reference; and the tables come in an order the SQL
-// does not declare. drizzle-kit reads the policies with no ORDER BY, so which policy loses its
-// expressions, and the order of the tables, follow the catalog's row order: four pulls of an
-// unchanged database were byte for byte the same, and after a `supabase db reset` four more differed
-// from them (the UPDATE policies of `users` and `spaces` came back bare before it, their SELECT
-// policies after it). The derived files therefore carry what Drizzle needs to type and build queries —
-// tables, columns, types, nullability, primary keys and defaults — and no policy, constraint, index
-// or foreign key, which live in SQL only. Column types map as follows: `<name>_minor bigint` →
+// against this tree: only the first policy `pg_policies` returns for a table keeps its USING and
+// WITH CHECK, and every later policy of that table comes back with neither (AGENTS.md §9);
+// `'{}'::text[]` is rendered as `[""]`; the `users → auth.users` foreign key becomes a
+// self-reference; and the tables come in an order the SQL does not declare. drizzle-kit reads the
+// policies with no ORDER BY: the UPDATE policies of `users` and `spaces` came back bare before a
+// `supabase db reset`, their SELECT policies after it. The derived files therefore carry what
+// Drizzle needs to type and build queries — tables, columns, types, nullability, primary keys and
+// defaults — and no policy, constraint, index or foreign key, which live in SQL only. Column types
+// map as follows: `<name>_minor bigint` →
 // minorUnits(), any other `bigint` → safeInteger() (the same exact-number guards under a name that is
 // not money, so a bigint is never read as a silently rounding number), `numeric(20,10)` → fxRate(),
 // `jsonb` → jsonbValue(), `bytea` → bytea(). A `*_minor` column of any other type is refused, because
