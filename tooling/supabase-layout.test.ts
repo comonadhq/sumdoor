@@ -16,8 +16,7 @@
 // what the two build, through the database, and both rules stay beside it (DS-112): it gives no
 // statement for a `create extension` or for the `create schema` of `private` or `util` on one side
 // only, for the order of a table's columns or for a statement that changes nothing in the catalog,
-// and it does not see a missing header, all of which these rules hold; and it does see a difference
-// of whitespace inside a quoted text, which they miss.
+// and it does not see a missing header, all of which these rules hold.
 // B03/S1's docs:check legs (migration versions, lane ranges) take over the version and band rules
 // when they land.
 import { describe, expect, test } from "bun:test";
