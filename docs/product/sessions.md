@@ -53,7 +53,7 @@ stub whose wave's Window (programme §2) starts within 10 working days to the fu
 folding in its open `hidden-work` issues, and create its session issues; close merged session
 issues and open the next; decide every open PR labelled `hardening-blocked` (fix the brief,
 split the session, or close the PR with its reason; REVIEW.md §6); open one docs PR titled
-`Board — <date>`.
+`S0 — Board <date>: …`.
 ```
 
 **W0 bootstrap** (B01–B06). The prompts above assume issues, a session CLI, lane stacks and a merge script that W0 itself builds. Until each exists on `main`, a W0 session follows this table instead:

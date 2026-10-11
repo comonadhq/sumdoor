@@ -43,7 +43,7 @@ Prose the board copies by hand (the fold prints it and never writes it).
 
 1. On a branch from `origin/main`, run `bun run registers:fold` — a **dry run**: it checks every fragment, prints each §5 status change and each `DS` row with the line it would follow, and prints each `## AGENTS.md current wave` note. It refuses, naming the row, on any fragment problem, an id already in the register, id blocks below that overlap, or a stray file here that is not a fragment — and writes nothing.
 2. Run `bun run registers:fold --write`: each §5 status line replaces its block's Status cell in `programme.md`; each `DS` row is inserted into the decision log's session-decision table (`## 6. Session decisions (DS-n)`, created with §1's header row by the first fold that carries a `DS` row) after the row with the largest smaller id; the fragments are deleted. Copy the current-wave notes into `AGENTS.md` §1 by hand.
-3. Allocate the next blocks — append one row per stack lane to the table below; never edit or delete a row a fragment may still use, and never overlap another row — then `bun run docs:check` and open the docs PR (`Board — <date>`).
+3. Allocate the next blocks — append one row per stack lane to the table below; never edit or delete a row a fragment may still use, and never overlap another row — then `bun run docs:check` and open the docs PR (`S0 — Board <date>: …`).
 
 Every fragment on `main` belongs to a merged branch (a fragment reaches `main` only by its branch's merge), so the fold takes them all.
 
