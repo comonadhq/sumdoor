@@ -117,9 +117,9 @@ import {
 } from "./derive-schema";
 
 /**
- * Every schema the declarative files write into (a test holds it to schemas/). Check 1 gives the CLI
- * these and the schemas `migrationSchemas` reads from the migrations, except MIGRATION_ONLY_SCHEMAS
- * and UNSEEN_SCHEMAS.
+ * The schemas a test reads in schemas/, and holds this list to. Check 1 gives the CLI these and the
+ * schemas `migrationSchemas` reads from the migrations, except MIGRATION_ONLY_SCHEMAS and
+ * UNSEEN_SCHEMAS.
  */
 export const DECLARED_SCHEMAS: readonly string[] = [
   "public",

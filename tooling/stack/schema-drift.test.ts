@@ -812,7 +812,7 @@ describe("check 1's scope", () => {
   const TARGET =
     /\b(?:table|on|function|view|type|sequence)\s+(?:if\s+(?:not\s+)?exists\s+)?"?([a-z_][a-z0-9_]*)"?\."?[a-z_]/gi;
 
-  test("every schema the declarative files write into is compared", () => {
+  test("DECLARED_SCHEMAS equals the schemas this test reads in schemas/, and each is given to the CLI", () => {
     const dir = join(SUPABASE_DIR, "schemas");
     const written = new Set<string>();
     for (const f of readdirSync(dir).filter((name) => name.endsWith(".sql"))) {
