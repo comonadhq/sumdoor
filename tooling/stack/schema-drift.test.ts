@@ -841,7 +841,7 @@ describe("check 1's scope", () => {
     expect(comparedSchemas(copy)).toEqual(comparedSchemas());
   });
 
-  test("every schema a migration writes into is compared, except storage", () => {
+  test("every schema a migration writes into is given to the CLI, except storage", () => {
     const written = migrationSchemas();
     expect(written).toEqual(expect.arrayContaining(["public", "private", "storage"]));
     const compared = comparedSchemas();

@@ -30,8 +30,9 @@
 // migrations with a live database and never reads schemas/ (the CLI says so, and a column added to
 // schemas/ alone leaves its output at "No schema changes found"), so it would need a database built
 // from schemas/, and building one means re-implementing Supabase's base image initialisation. The
-// schemas compared are DECLARED_SCHEMAS and every schema a migration writes into, read from the
-// migrations at run time, so a schema only a migration creates comes back as DROP … and DROP SCHEMA ….
+// schemas given to the CLI are DECLARED_SCHEMAS and every schema a migration writes into, read from
+// the migrations at run time, so a schema only a migration creates comes back as DROP … and
+// DROP SCHEMA ….
 //
 // What check 1 sees, each kind held by a planted control in schema-drift.test.ts on the schemas/ side
 // and on the migration side: a table, a view or a function on one side only; a column's type,
@@ -116,9 +117,9 @@ import {
 } from "./derive-schema";
 
 /**
- * Every schema the declarative files write into (a test holds it to schemas/). Check 1 compares these
- * and every schema a migration writes into (`migrationSchemas`), except MIGRATION_ONLY_SCHEMAS and
- * UNSEEN_SCHEMAS.
+ * Every schema the declarative files write into (a test holds it to schemas/). Check 1 gives the CLI
+ * these and every schema a migration writes into (`migrationSchemas`), except MIGRATION_ONLY_SCHEMAS
+ * and UNSEEN_SCHEMAS.
  */
 export const DECLARED_SCHEMAS: readonly string[] = [
   "public",
@@ -211,8 +212,8 @@ export function migrationSchemas(supabaseDir = SUPABASE_DIR): string[] {
 }
 
 /**
- * The schemas check 1 compares: DECLARED_SCHEMAS ∪ migrationSchemas(), minus MIGRATION_ONLY_SCHEMAS
- * and UNSEEN_SCHEMAS.
+ * The schemas check 1 gives the CLI: DECLARED_SCHEMAS ∪ migrationSchemas(), minus
+ * MIGRATION_ONLY_SCHEMAS and UNSEEN_SCHEMAS.
  */
 export function comparedSchemas(
   supabaseDir = SUPABASE_DIR,
