@@ -1,0 +1,86 @@
+// The tests run on the bun the repository pins (root package.json `packageManager`). A CI step can
+// replace the runner's bun without a word: `supabase/setup-cli` v3.0.1 sets up its own bun from its
+// `.bun-version` over the one `oven-sh/setup-bun` installed, and every later step then runs that
+// bun (AGENTS.md §9, DS-108). check.yml sets the pinned bun up again after it; this is what turns
+// red, naming both versions, when a step like it lands ahead of `bun run test`.
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
+const ROOT = resolve(import.meta.dir, "..");
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null;
+
+/** What turbo resolves a package's `test` task to, read with a dry run that executes nothing. */
+function resolvedTestTask(name: string) {
+  const run = Bun.spawnSync(
+    [resolve(ROOT, "node_modules/.bin/turbo"), "run", "test", `--filter=${name}`, "--dry=json"],
+    { cwd: ROOT, stdout: "pipe", stderr: "pipe" },
+  );
+  if (run.exitCode !== 0) throw new Error(`turbo --dry=json failed:\n${run.stderr.toString()}`);
+  const plan: unknown = JSON.parse(run.stdout.toString());
+  const tasks: unknown[] = isRecord(plan) && Array.isArray(plan.tasks) ? plan.tasks : [];
+  const task = tasks.find((t) => isRecord(t) && t.taskId === `${name}#test`);
+  const definition = isRecord(task) ? task.resolvedTaskDefinition : undefined;
+  if (!isRecord(task) || !isRecord(definition)) throw new Error(`turbo plans no ${name}#test`);
+  return {
+    envMode: task.envMode,
+    cache: definition.cache,
+    passThroughEnv: definition.passThroughEnv,
+  };
+}
+
+describe("the toolchain the tests run on", () => {
+  test("bun is the version package.json pins", () => {
+    const manifest = readFileSync(resolve(ROOT, "package.json"), "utf8");
+    const pinned = /^ {2}"packageManager": "bun@(\d+\.\d+\.\d+)",$/m.exec(manifest)?.[1];
+    expect(pinned).toBeDefined();
+    expect(`bun ${Bun.version}`).toBe(`bun ${pinned}`);
+  });
+
+  test("check.yml sets the pinned bun up again after supabase/setup-cli, before `bun run test`", () => {
+    const steps = readFileSync(resolve(ROOT, ".github/workflows/check.yml"), "utf8")
+      .split(/\n {6}- /)
+      .slice(1);
+    const at = (pattern: RegExp, from = 0) => {
+      const i = steps.findIndex((step, n) => n >= from && pattern.test(step));
+      return i < 0 ? Number.NaN : i;
+    };
+    const setupCli = at(/^uses: supabase\/setup-cli@/);
+    const setupBunAgain = at(
+      /^uses: oven-sh\/setup-bun@[\s\S]*bun-version-file: package\.json/,
+      setupCli,
+    );
+    const dbStart = at(/^name: supabase db start\n/);
+    const dbReset = at(/^name: supabase db reset\n/);
+    const run = at(/^name: test\n[\s\S]*run: bun run test$/);
+    expect([setupCli, setupBunAgain, dbStart, dbReset, run].every(Number.isInteger)).toBe(true);
+    expect(setupCli).toBeLessThan(setupBunAgain);
+    expect(setupBunAgain).toBeLessThan(dbStart);
+    expect(dbStart).toBeLessThan(dbReset);
+    // The database-backed tests of packages/db and tooling/stack need the replayed database.
+    expect(dbReset).toBeLessThan(run);
+  });
+});
+
+// `bun run test` is `turbo test`. turbo hashes a task by its own package's files, so a cached pass
+// of a test that reads the database would be replayed with the stack stopped, or after a CHECK
+// changed in SQL only (AGENTS.md §9, "turbo replays a whole-repository gate from cache"). Each
+// package whose tests read the database turns caching off for `test` in its own turbo.json.
+describe("the database-backed tests under `bun run test`", () => {
+  test("turbo never replays @nech/db's or tooling's tests from cache", () => {
+    for (const name of ["@nech/db", "@nech/tooling"]) {
+      expect([name, resolvedTestTask(name).cache]).toEqual([name, false]);
+    }
+  });
+
+  test("@nech/db's tests are given DATABASE_URL, which turbo's strict mode otherwise withholds", () => {
+    // packages/db/src/test/database.ts reads DATABASE_URL and falls back to the default stack.
+    // Without this the tests of a shell that names another database ran, green, against the default
+    // stack.
+    const task = resolvedTestTask("@nech/db");
+    expect(task.envMode).toBe("strict");
+    expect(task.passThroughEnv).toEqual(["DATABASE_URL"]);
+  });
+});

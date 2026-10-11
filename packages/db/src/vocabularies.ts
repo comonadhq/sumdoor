@@ -1,0 +1,87 @@
+// The closed value sets that SQL CHECK constraints enforce, as typed tuples (programme §3 rule 2).
+// Append-only shared file (programme §3 rule 5): one block-comment section per lane; a lane appends
+// inside its own section in its lane PR and never re-orders; any other edit is a spine PR.
+//
+// Every tuple is declared through `vocabulary(values, ...columns)`, naming each `schema.table.column`
+// whose CHECK it mirrors. `vocabularies.test.ts` reads every CHECK in `public` and `private` from
+// pg_constraint and fails when a registered tuple and its CHECK differ, and when a column's CHECK
+// lists text values (`= ANY (ARRAY[…])`, `<@ ARRAY[…]` or `= '…'`) that no tuple registers — so a
+// value added on one side only is red. The tuple's order is the CHECK's order. A vocabulary column is
+// `text`, `varchar(n)`, `text[]` or `varchar(n)[]`: the test reads the list as Postgres prints it for
+// text and for varchar, the derivation refuses a tuple on any other type (an array of arrays,
+// `text[][]`, among them), and a list Postgres prints with no quoted value (`n in (1, 2)`) is not a
+// vocabulary.
+
+export type VocabularyColumn = `${string}.${string}.${string}`;
+
+const registered = new Map<VocabularyColumn, readonly string[]>();
+
+/** The columns each tuple mirrors, keyed `schema.table.column`; read by `vocabularies.test.ts`. */
+export const VOCABULARY_COLUMNS: ReadonlyMap<VocabularyColumn, readonly string[]> = registered;
+
+function vocabulary<const T extends readonly [string, ...string[]]>(
+  values: T,
+  ...columns: [VocabularyColumn, ...VocabularyColumn[]]
+): T {
+  for (const column of columns) {
+    if (registered.has(column)) throw new Error(`vocabularies: ${column} is registered twice`);
+    registered.set(column, values);
+  }
+  return values;
+}
+
+/* ═══ Spine (stack lane ops) — Access · Platform; B01–B06, B34 and spine PRs ═══════════════════ */
+
+/** A Space's entitlement set, read by requirePlan (DZ-79, ADR 0020 D4; glossary "Plan"). */
+export const SPACE_PLANS = vocabulary(
+  ["beta", "trial", "core", "connected", "comp", "lapsed"],
+  "public.spaces.plan",
+);
+export type SpacePlan = (typeof SPACE_PLANS)[number];
+
+/** The User's answer on dashboard analytics (DZ-81; glossary "Analytics consent"). */
+export const ANALYTICS_CONSENTS = vocabulary(
+  ["granted", "denied"],
+  "public.users.analytics_consent",
+);
+export type AnalyticsConsent = (typeof ANALYTICS_CONSENTS)[number];
+
+/**
+ * A Platform Admin's capabilities (D34, ADR 0009 D6). On `platform_admin.capabilities text[]` the
+ * CHECK reads the elements: every one is in this tuple, none is NULL and the array is not empty. It
+ * does not read the array's shape: a repeated element and an array of two dimensions both pass
+ * (measured on the local stack), so this tuple types an element and promises neither.
+ */
+export const PLATFORM_CAPABILITIES = vocabulary(
+  ["governance", "support"],
+  "private.platform_admin.capabilities",
+  "private.platform_audit.capability",
+);
+export type PlatformCapability = (typeof PLATFORM_CAPABILITIES)[number];
+
+/** How an OAuth client registered (ADR 0011). */
+export const OAUTH_REGISTRATION_KINDS = vocabulary(
+  ["dcr", "cimd", "static"],
+  "private.oauth_clients.registration_kind",
+);
+export type OAuthRegistrationKind = (typeof OAUTH_REGISTRATION_KINDS)[number];
+
+/** PKCE challenge methods Nech accepts: S256 only (ADR 0011). */
+export const OAUTH_CODE_CHALLENGE_METHODS = vocabulary(
+  ["S256"],
+  "private.oauth_codes.code_challenge_method",
+);
+export type OAuthCodeChallengeMethod = (typeof OAUTH_CODE_CHALLENGE_METHODS)[number];
+
+/** The Providers whose tokens Nech stores: a subset of the Provider vocabulary (B13; D26). */
+export const CREDENTIAL_PROVIDERS = vocabulary(
+  ["saltedge", "plaid"],
+  "private.provider_credentials.provider",
+);
+export type CredentialProvider = (typeof CREDENTIAL_PROVIDERS)[number];
+
+/* ═══ Lane A — ledger & rhythm ═══════════════════════════════════════════════════════════════ */
+
+/* ═══ Lane B — connections & budgets ═════════════════════════════════════════════════════════ */
+
+/* ═══ Lane C — FX, merchants, inbox & agentic ═══════════════════════════════════════════════ */
