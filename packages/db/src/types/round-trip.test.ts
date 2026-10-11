@@ -386,7 +386,7 @@ describe("bytea() through a relational nested read (Drizzle RQB v1, bytea.ts)", 
   });
 
   test("what is neither bytes nor that hex text throws ByteaError, and the message does not carry it", () => {
-    // `bytea_output = escape` prints the first; the rest are not what Postgres prints for a bytea.
+    // None is the hex text Postgres prints for a bytea; `bytea_output = escape` prints the first.
     const texts = ["\\000\\001\\177", "\\x0", "\\x0g", "\\X00", "00ff", " \\x00", ""];
     for (const text of texts) {
       const error = refusalOf(() => byteaFromDriver(text));
