@@ -2,13 +2,14 @@
 // tuple equals the values its columns' CHECKs allow, in the CHECK's order, and every CHECK that lists
 // text values for a column in `public` or `private` has a registered tuple — so a value added on one
 // side only is red. The lists are read as Postgres prints them for a text column and, with their
-// casts, for a varchar column, the two types the derivation types with a tuple; a list of numbers is
-// not a vocabulary. An enum is `text` + CHECK (REVIEW.md §2.1): a `char(n)` column's list is read
-// too, and since the derivation refuses a tuple on a `char(n)` column, such a column stays red until
-// it is `text`. The file itself: one block-comment section per lane (programme §3 rule 5), the spine
-// first, and a column registered once. Its types: each tuple is a tuple of its literal values, each
-// exported union is those values, and each derived column typed with a tuple infers that union —
-// held by `bun run typecheck`, which reads this file (`Static` below).
+// casts, for a varchar column, the two types the derivation types with a tuple; a list Postgres
+// prints with no quoted value (`n in (1, 2)`) is not a vocabulary. An enum is `text` + CHECK
+// (REVIEW.md §2.1): a `char(n)` column's list is read too, and since the derivation refuses a tuple
+// on a `char(n)` column, such a column stays red until it is `text`. The file itself: one
+// block-comment section per lane (programme §3 rule 5), the spine first, and a column registered
+// once. Its types: each tuple is a tuple of its literal values, each exported union is those values,
+// and each derived column typed with a tuple infers that union — held by `bun run typecheck`, which
+// reads this file (`Static` below).
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -312,7 +313,7 @@ describe("planted controls", () => {
     ).toEqual(["public.t.kind: the tuple's order [cimd, dcr] is not the CHECK's [dcr, cimd]"]);
   });
 
-  test("a list of numbers is not a vocabulary, and a cast inside an expression names no column", () => {
+  test("a list with no quoted value is not a vocabulary, and a cast inside an expression names no column", () => {
     const planted: Constraint[] = [
       { schema: "public", table: "t", name: "a", definition: "CHECK ((n = ANY (ARRAY[1, 2])))" },
       { schema: "public", table: "t", name: "b", definition: "CHECK ((n1 = 1))" },

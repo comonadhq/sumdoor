@@ -9,7 +9,8 @@
 // value added on one side only is red. The tuple's order is the CHECK's order. A vocabulary column is
 // `text`, `varchar(n)`, `text[]` or `varchar(n)[]`: the test reads the list as Postgres prints it for
 // text and for varchar, the derivation refuses a tuple on any other type (an array of arrays,
-// `text[][]`, among them), and a list of numbers is not a vocabulary.
+// `text[][]`, among them), and a list Postgres prints with no quoted value (`n in (1, 2)`) is not a
+// vocabulary.
 
 export type VocabularyColumn = `${string}.${string}.${string}`;
 
