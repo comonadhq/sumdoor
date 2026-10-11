@@ -32,9 +32,9 @@
 // `gen_random_uuid()` as `.defaultRandom()` on a uuid column, the builders that have the call; on any
 // other column either renders as `.default(sql`…`)`, like every other default. A
 // `bigint` identity column is refused by name: minorUnits() and safeInteger() are custom types, which
-// Drizzle 0.45.3 gives no identity builder, so a file that called one would throw on import, and
-// Drizzle's own `bigint()` would read past 2^53 as a rounded number. An array of a type that derives
-// as one of Drizzle's own builders derives as that builder with `.array()`. An array of `bigint`,
+// Drizzle 0.45.3 gives no identity builder, so a file that called one would throw on import. An
+// array of a type that derives as one of Drizzle's own builders derives as that builder with
+// `.array()`. An array of `bigint`,
 // `numeric(20,10)`, `jsonb` or `bytea` is refused by name: the Nech column type for each is built and
 // tested for a single value, and Drizzle's own `numeric(…).array()`, which a `numeric(20,10)[]`
 // would otherwise derive as, hands Postgres a rate's 11th decimal to round where fxRate() throws
