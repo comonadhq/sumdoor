@@ -875,7 +875,7 @@ describe("packages/db/drizzle.config.ts", () => {
     expect(config.schemaFilter).toEqual([...DERIVED_SCHEMAS]);
   });
 
-  // Every command that works from TypeScript towards the database; `pull` is the only one allowed.
+  // Every command that works from TypeScript towards the database.
   for (const command of ["generate", "migrate", "push", "drop", "export", "up"]) {
     test(`refuses \`drizzle-kit ${command}\` before it connects`, () => {
       const bin = join(DB_PACKAGE, "node_modules/drizzle-kit/bin.cjs");
