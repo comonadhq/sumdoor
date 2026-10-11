@@ -52,8 +52,8 @@
 // an unquoted NULL). One file per declarative SQL file that creates a `public` table
 // (`02_currencies.sql` → currencies.ts); every `private` table goes to private.ts. Output is
 // formatted by the repo's Biome. A stack whose applied migrations differ from migrations/ — a
-// version, a file name or a statement — is refused before the pull, so a stale stack never writes
-// stale files (`migrationsOutOfStep`).
+// version, a file name or a statement, whitespace aside — is refused before the pull
+// (`migrationsOutOfStep`).
 import {
   existsSync,
   mkdirSync,
@@ -726,9 +726,10 @@ export interface DeriveOptions {
 const migrationBody = (text: string) => text.replace(/\s+/g, "").replace(/;+$/, "");
 
 /**
- * Why the stack is not what migrations/ builds, or [] when it is: a migration on disk the stack has
- * not applied, a version it applied that is not on disk, or an applied migration whose file has since
- * been renamed or edited. Each means `supabase db reset` before the stack can be read as the SQL.
+ * Each way the stack is found out of step with migrations/, [] when none is: a migration on disk the
+ * stack has not applied, a version it applied that is not on disk, or an applied migration whose file
+ * has since been renamed or edited, whitespace aside (`migrationBody`). Each means
+ * `supabase db reset` before the stack can be read as the SQL.
  */
 export async function migrationsOutOfStep(
   url: string,
