@@ -477,7 +477,10 @@ const sqlTemplate = (expr: string) =>
 /** Where each table's file goes, and which SQL files that file is derived from. */
 export type FileFor = (table: TableModel) => { file: string; source: string } | { refused: string };
 
-/** The `create table` statements in schemas/*.sql, in file and statement order. */
+/**
+ * What its pattern matches as a `create table` in schemas/*.sql once `--` to the end of each line is
+ * removed: each table with its file and an order number.
+ */
 export function declaredTables(
   supabaseDir = SUPABASE_DIR,
 ): Map<string, { file: string; order: number }> {
