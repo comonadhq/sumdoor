@@ -836,10 +836,9 @@ export function dbUrlArgument(args: readonly string[], command: string): string 
 /**
  * What an error says, for the line a command prints when it fails. A host name with more than one
  * address, each refusing the connection (`localhost`: ::1 and 127.0.0.1), is rejected on macOS with
- * an AggregateError whose own message is empty: its causes are then the message. On Linux the same
- * refusal arrived as a plain Error with its message (both measured on postgres 3.4.9 under bun
- * 1.4.2, arm64). An error with no message and no cause is named by its class, and by its code when
- * it has one; a thrown value that is not an Error is printed as a string.
+ * an AggregateError whose own message is empty: its causes are then the message (measured on
+ * postgres 3.4.9 under bun 1.4.2, arm64). An error with no message and no cause is named by its
+ * class, and by its code when it has one; a thrown value that is not an Error is printed as a string.
  */
 export function errorText(e: unknown): string {
   if (!(e instanceof Error)) return String(e);
