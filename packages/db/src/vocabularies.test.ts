@@ -500,7 +500,7 @@ describe("vocabularies.ts as types", () => {
 describe("vocabularies.ts as a file", () => {
   const source = readFileSync(join(import.meta.dir, "vocabularies.ts"), "utf8");
 
-  test("it holds one block-comment section per lane, the spine first (programme §3 rule 5)", () => {
+  test("it holds one block-comment section per lane (programme §3 rule 5), the spine first", () => {
     const sections = [...source.matchAll(/^\/\* ═══ (.+?) ═+ \*\/$/gm)].map((m) => m[1]);
     expect(sections).toEqual([
       "Spine (stack lane ops) — Access · Platform; B01–B06, B34 and spine PRs",
