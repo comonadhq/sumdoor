@@ -42,8 +42,8 @@ Prose the board copies by hand (the fold prints it and never writes it).
 ## The fold (the board's daily docs PR)
 
 1. On a branch from `origin/main`, run `bun run registers:fold` — a **dry run**: it checks every fragment, prints each §5 status change and each `DS` row with the line it would follow, and prints each `## AGENTS.md current wave` note. It refuses, naming the row, on any fragment problem, an id already in the register, id blocks below that overlap, or a stray file here that is not a fragment — and writes nothing.
-2. Run `bun run registers:fold --write`: each §5 status line replaces its block's Status cell in `programme.md`; each `DS` row is inserted into the decision log's session-decision table (`## 5. Session decisions (DS-n)`, created with §1's header row by the first fold that carries a `DS` row) after the row with the largest smaller id; the fragments are deleted. Copy the current-wave notes into `AGENTS.md` §1 by hand.
-3. Allocate the next blocks — append one row per stack lane to the table below; never edit or delete a row a fragment may still use, and never overlap another row — then `bun run docs:check` and open the docs PR (`Board — <date>`).
+2. Run `bun run registers:fold --write`: each §5 status line replaces its block's Status cell in `programme.md`; each `DS` row is inserted into the decision log's session-decision table (`## 6. Session decisions (DS-n)`, created with §1's header row by the first fold that carries a `DS` row) after the row with the largest smaller id; the fragments are deleted. Copy the current-wave notes into `AGENTS.md` §1 by hand.
+3. Allocate the next blocks — append one row per stack lane to the table below; never edit or delete a row a fragment may still use, and never overlap another row — then `bun run docs:check` and open the docs PR (`S0 — Board <date>: …`).
 
 Every fragment on `main` belongs to a merged branch (a fragment reaches `main` only by its branch's merge), so the fold takes them all.
 
@@ -59,5 +59,6 @@ Appended by the board's docs PR; a row is never edited once a fragment may use i
 | 2026-10-08 | `ops` | DS-61–DS-80 | first block (spine sessions and B01–B06) |
 | 2026-10-08 | board | DS-81–DS-100 | the board's own rows, written straight into the register by its docs PR, never through a fragment |
 | 2026-10-09 | `ops` | DS-101–DS-120 | second ops block; allocated by the board on 2026-10-09 because B02/S3 reached DS-80 |
+| 2026-10-11 | `ops` | DS-121–DS-160 | third ops block; allocated by the board on 2026-10-11 with eight ids left in the second, because one session (B02/S4) took ten |
 
-The next block per lane is allocated beside the first fold that finds a lane within five ids of its ceiling; a lane with two blocks spends the older first (rule 3).
+The next block per lane is allocated beside the first fold that finds a lane within ten ids of its ceiling; a lane with two blocks spends the older first (rule 3).

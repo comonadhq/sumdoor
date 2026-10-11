@@ -7,7 +7,7 @@
 | Read first | Purpose |
 |---|---|
 | [`../../AGENTS.md`](../../AGENTS.md) | Entry point: pointers, commands, ports, standing rules, traps, canonical session and resume prompts (`CLAUDE.md` is its symlink, D52) |
-| [`programme.md`](./programme.md) | §1 rationale · §2 waves W0–W5 × lanes A/B/C + spine · §3 coordination (schema bands, routers, append-only files, stack lanes, minute decades) · §4 milestones M0–M6 (M4 = the owner uses Nech daily, committed 2027-01-22 by DZ-83; Date and Forecast columns) · §5 block ledger B01–B34 + B22b (copied from the briefs) · §6 ticket map · §7 registers (GitHub issues, never markdown tables) |
+| [`programme.md`](./programme.md) | §1 rationale · §2 waves W0–W5 × lanes A/B/C + spine · §3 coordination (schema bands, routers, append-only files, stack lanes, minute decades) · §4 milestones M0–M6 (M4 = the owner uses Nech daily, committed 2027-01-22 by DZ-83; Date and Forecast columns) · §5 block ledger (copied from the briefs) · §6 ticket map · §7 registers (GitHub issues, never markdown tables) |
 | [`glossary.md`](./glossary.md) | The ubiquitous language — Term · Identifier · Meaning · Aliases to avoid; the aliases are forbidden words gated by `docs:check` |
 | [`domain/context-map.md`](./domain/context-map.md) | The fourteen bounded contexts, their tables and packages, lane-reserved schema and router ranges, and the arrows between them |
 | [`domain/model.md`](./domain/model.md) | Entities with key fields, design rules, invariants I1–I28, the Sankey / transfer / recurring / dedup / FX rules |
@@ -18,8 +18,8 @@
 | Then by area | |
 |---|---|
 | [`blocks/`](./blocks/) | One brief per block, `B01 … B35` and `B22b`: At-a-glance · Goal · Contracts · S1..Sn (Scope / Files / Gate / Hand-off, each step a checkbox) · Open questions · session log. B01–B06 (W0) are complete; B07–B35 are stubs (At-a-glance + Goal) that the board expands at least five working days before their wave's forecast Window (programme §2, DZ-83) — B35, which has no wave, at least five working days before its trigger starts it (DZ-86) |
-| [`decision-log.md`](./decision-log.md) | Settled decisions DZ-n (DZ-1…DZ-72, one per plan decision D1–D72, and DZ-73…DZ-84, the grilling questions the owner delegated on 2026-10-08) with owner, date, status and landing block; open questions with their default |
-| [`../adr/README.md`](../adr/README.md) | ADR index 0001–0022 (number · claim · status · lands · contexts) and the next free number; ADR 0010 is the process |
+| [`decision-log.md`](./decision-log.md) | Settled decisions DZ-n (DZ-1…DZ-72 mirror the plan decisions D1–D72) with owner, date, status and landing block; open questions with their default; session decisions DS-n, folded from `pending/` |
+| [`../adr/README.md`](../adr/README.md) | ADR index (number · claim · status · lands · contexts) and the next free number; ADR 0010 is the process |
 | [`domain/events.md`](./domain/events.md) | Integration-event catalogue (`<context>.<past-tense>`) |
 | [`design-system.md`](./design-system.md) | Tokens, Geist / Geist Mono, lucide, 6px radii, gates (token mirror, contrast, raw palette, `StatusChip`), the `/design-system` gallery, brand (D24, D51, D61) |
 | [`module-map.md`](./module-map.md) | Connection and plan states; "not enabled" ≠ £0 |

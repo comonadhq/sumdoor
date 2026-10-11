@@ -1,6 +1,6 @@
 # Sessions — how to run one block session end to end
 
-**What:** the operating procedure for a session: start from the canonical prompt, stand up a worktree and a stack lane, do the work in the fixed step order with `bun run session` checkpoints, open one PR, hand off so any agent can resume. **Why:** the programme is 36 blocks × 2–16 sessions run by short-lived agents on three lanes against one merge queue; a session that starts wrong (no `node_modules`, the wrong stack, a `Closes` in the PR body, no screenshots) costs the lane a day, and a session that dies mid-way without checkpoints costs the whole session (`D65`). **How:** follow the numbered sections in order; each has the exact command or the file to open. The block brief (`docs/product/blocks/B<nn>.md`) is the only product input a session needs; [`programme.md`](./programme.md) §5 is where it reports back, through a pending fragment.
+**What:** the operating procedure for a session: start from the canonical prompt, stand up a worktree and a stack lane, do the work in the fixed step order with `bun run session` checkpoints, open one PR, hand off so any agent can resume. **Why:** the programme is 36 blocks × 2–16 sessions run by short-lived agents on three lanes against one merge queue; a session that starts wrong (no `node_modules`, the wrong stack, a `Closes` in the PR body, no screenshots) costs the lane a day, and a session that dies mid-way without checkpoints costs the whole session (`D65`). **How:** follow the numbered sections in order; each has the exact command or the file to open. The block brief (`docs/product/blocks/B<nn>.md`) is the product input a session needs; [`programme.md`](./programme.md) §5 is where it reports back, through a pending fragment.
 
 Prerequisites once per machine: bun at the version pinned in the root `package.json` (`packageManager`; the Playwright hang in [`../../AGENTS.md`](../../AGENTS.md) §9 is version-bound), the Supabase CLI, Docker, the portless aliases from [`../RUNBOOK.md`](../RUNBOOK.md) §local (`D63`), `gh` authenticated as `vahaah`, a Trigger.dev personal access token only on the default worktree.
 
@@ -49,10 +49,11 @@ in docs/product/pending/README.md; walk programme.md §5 and each brief's At-a-g
 against `git log origin/main`; run `bun run forecast` and write programme.md §4's Forecast
 column and each open ticket's need-by date; if programme §1's tolerance is breached on two
 consecutive forecasts, pull the next DZ-83 lever or open a `decision` issue; expand every
-stub whose wave's Window (programme §2) starts within 10 working days to the full B01
-shape and create its session issues; close merged session issues and open the next; decide
-every open PR labelled `hardening-blocked` (fix the brief, split the session, or close the PR
-with its reason; REVIEW.md §6); open one docs PR titled `Board — <date>`.
+stub whose wave's Window (programme §2) starts within 10 working days to the full B01 shape,
+folding in its open `hidden-work` issues, and create its session issues; close merged session
+issues and open the next; decide every open PR labelled `hardening-blocked` (fix the brief,
+split the session, or close the PR with its reason; REVIEW.md §6); open one docs PR titled
+`S0 — Board <date>: …`.
 ```
 
 **W0 bootstrap** (B01–B06). The prompts above assume issues, a session CLI, lane stacks and a merge script that W0 itself builds. Until each exists on `main`, a W0 session follows this table instead:
@@ -63,6 +64,7 @@ with its reason; REVIEW.md §6); open one docs PR titled `Board — <date>`.
 | `bun run session` — B03/S4 | claim, checkpoint and hand off by hand in the CLI's shape, per the brief's *Sessions* header: assignee + `started by <runtime> <session-url> on lane <x> at <ts>, branch <name>` comment + pushed branch; `wip(B<nn>/S<n>): step <k> — <step>` commits with the `Claude-Session:` trailer, ticking the step's box in the same commit; draft PR at the first checkpoint; `## Hand-off` comment and the §8 row |
 | `stack:new` and `lanes.ts` — B04/S5 | one W0 session at a time owns the default stack (54820–54828, apps 3500–3503) and runs `bun dev`; its claim comment says `on lane default`; a concurrent W0 session works only on code that needs no running stack, or waits; nobody resets the default stack while another claim names it. B05/S1 and B06/S1 depend on B04/S5, so from them on every W0 session has its own lane stack |
 | `safe-merge.sh` and `merge-queue.sh` — B03/S5 | after a clean `pr-review-hardening` stop (DZ-87) the session squashes its own PR on the merge conditions of [`../../REVIEW.md`](../../REVIEW.md) §6 — the clean stop and the exact-tree rule among them, defined there and nowhere else — checking each by hand, because the script does not exist yet; then `gh pr merge <n> --squash --match-head-commit <head-sha>`, never `--admin`; branches take their base's or parent's changes by merging it in, never by a rebase or force-push (`REVIEW.md` §6); no hosted `migrate` exists before B04/S4, so W0 migrations reach only local and CI databases until then |
+| `bun run registers:fold` — B03/S5 | the board folds by hand, the way [`pending/README.md`](./pending/README.md) describes the tool: each fragment's §5 status line replaces its block's Status cell; each `DS` row moves unchanged into `decision-log.md` §6 in id order; the fragments are deleted |
 
 **W0 session** (B01–B06, while any row above still applies):
 
@@ -80,9 +82,9 @@ bootstrap merge row above (REVIEW.md §6, DZ-87).
 ## 1. Pick the brief
 
 1. Open [`programme.md`](./programme.md) §5. A block is startable when every name in its *Depends on* column is `merged` (blocks) or closed (tickets) and its brief is expanded (item 2) — a `B<nn>/S<m> before S<k>`, `B<nn> for S<k>` or `T<n> for S<k>` item gates only that session. A wave's Window is a forecast, not a gate (DZ-83). Before M0, a W1 session starts only in the `ops` slot, once B03 and B04 have merged, never ahead of a W0 session and never as a fourth session (programme §2).
-2. Open `docs/product/blocks/B<nn>.md`. Read *At a glance*, *Goal*, *Contracts to honour*, the session you are taking (`### S<n>`) and *Open questions*. Everything you need is in that file plus the docs it links. **A session never starts on a stub** — a brief without *Contracts* and without Scope / Files / Gate / Hand-off and checkbox steps under its `### S<n>`: the board expands it first, at least 5 working days before its wave's Window starts (programme §2; B03/S1's brief-shape leg reds a stub inside that window), because `session checkpoint` ticks steps by their exact text and `session resume` reads them.
+2. Open `docs/product/blocks/B<nn>.md`. Read *At a glance*, *Goal*, *Contracts to honour*, the session you are taking (`### S<n>`) and *Open questions*. **A session never starts on a stub** — a brief without *Contracts* and without Scope / Files / Gate / Hand-off and checkbox steps under its `### S<n>`: the board expands it first, at least 5 working days before its wave's Window starts (programme §2; B03/S1's brief-shape leg reds a stub inside that window), because `session checkpoint` ticks steps by their exact text and `session resume` reads them.
 3. The session is the next unticked `S<n>` in the brief. Never take two sessions in one PR.
-4. Check the session's GitHub issue (`B07/S2 — …`, milestone `B07`): unassigned and without a `started by` comment, or stale (§3). Open questions in [`decision-log.md`](./decision-log.md) are implemented with their recorded interim default, never re-opened inside a session.
+4. Check the session's GitHub issue (`B07/S2 — …`, milestone `B07`): unassigned and without a `started by` comment, or stale (§3). Open questions in [`decision-log.md`](./decision-log.md) are implemented with their recorded interim default, never re-opened inside a session. Read the open issues labelled `block:B<nn>` with `defect` or `hidden-work` too: they hold what earlier sessions handed to this block (programme §7).
 
 ## 2. Worktree and stack lane
 
@@ -181,7 +183,7 @@ The owner does not review PRs (DZ-87). Every kind is reviewed by `pr-review-hard
 
 | PR kind | Opens first | Merge also needs |
 |---|---|---|
-| Schema / RLS / grants / `private.*` | the `NN_*.sql` file, the pgTAP matrix, `supabase db diff` empty after apply | `supabase test db` green on a freshly reset stack |
+| Schema / RLS / grants / `private.*` | the `NN_*.sql` file, the pgTAP matrix, `bun run schema:drift` green | `supabase test db` green on a freshly reset stack |
 | Door / scope / OAuth / MCP descriptor | `SCOPES` diff, `.meta` block, OpenAPI + tool-inventory snapshot diff, confirm-token path | parity clean |
 | Money / `packages/ledger` / `finance-math` / matching / recurring kernels | the goldens, then the function; the reviewer re-derives one number by hand | goldens green |
 | Billing (`services/access/billing`, `/webhook/stripe`, `90_billing.sql`; label `kind:billing`, DZ-79) | the `plan-writers` leg, the webhook idempotency test, `price-lock.test.ts`, the consumer-notice copy | those three legs green |
@@ -218,7 +220,7 @@ Append to the brief's `## Session log`, newest last; `session handoff` scaffolds
 ### S2 — 2026-11-03 · PR #41 · merged 2026-11-04
 - Done: transactions/accounts/search queries in minor units on all four doors; pgTAP ×6; P7 goldens green.
 - Not done / stubbed: the inbox match scorer (B19/S5); bulk update door (B09/S3).
-- Found: `db diff` dropped the fts trigger on transactions (hand-appended); hidden-work #58.
+- Found: the fts trigger on transactions was missing from `schemas/` (added); hidden-work #58.
 - Decisions taken: `effective_date` is a generated column, never written (DS-7, fragment); none for the owner.
 - Next session starts with: S3 accounts sheet; seed has 12 months for the owner's GBP current account.
 ```
