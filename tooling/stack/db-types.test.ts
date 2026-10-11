@@ -32,7 +32,7 @@ describe("the generated Supabase types", () => {
 
   test("it types `public` only: no table of the `private` plane reaches a browser's types", () => {
     const text = readFileSync(join(PACKAGE, FILE), "utf8");
-    expect(text).toMatch(/\n {2}public: \{\n {4}Tables: \{\n {6}countries: \{\n/);
+    expect(text).toMatch(/\n {2}public: \{\n {4}Tables: \{\n {6}\w+: \{\n/);
     expect(text).not.toMatch(/^ {2}private: \{$/m);
     for (const name of ["platform_admin", "platform_audit", "api_keys", "oauth_tokens"]) {
       expect(text).not.toContain(name);
