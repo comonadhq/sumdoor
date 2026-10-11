@@ -9,50 +9,48 @@
 //
 // How: `drizzle-kit pull` of the stack's `public` and `private` schemas into a temporary directory;
 // the pulled file is repaired just enough to import (drizzle-kit names the `private` schema with a
-// reserved word and leaves `bytea` untyped) and read back through Drizzle's own table metadata; then
-// every file is rendered afresh from that model, so no pulled text reaches the output. The model
-// takes its tables, columns, SQL types, NOT NULL and primary keys from the pull, and
-// schema-drift.test.ts holds the committed files to pg_attribute and pg_constraint with no
-// drizzle-kit between; none of what follows reaches a derived file. Measured on drizzle-kit 0.31.11
-// against this tree: only the first policy `pg_policies` returns for a table keeps its USING and
-// WITH CHECK, and every later policy of that table comes back with neither (AGENTS.md §9);
-// `'{}'::text[]` is rendered as `[""]`; the `users → auth.users` foreign key becomes a
-// self-reference; and the tables come in an order the SQL does not declare. drizzle-kit reads the
-// policies with no ORDER BY: the UPDATE policies of `users` and `spaces` came back bare before a
-// `supabase db reset`, their SELECT policies after it. The derived files therefore carry what
-// Drizzle needs to type and build queries — tables, columns, types, nullability, primary keys and
-// defaults — and no policy, constraint, index or foreign key, which live in SQL only. Column types
-// map as follows: `<name>_minor bigint` →
-// minorUnits(), any other `bigint` → safeInteger() (the same exact-number guards under a name that is
-// not money, so a bigint is never read as a silently rounding number), `numeric(20,10)` → fxRate(),
-// `jsonb` → jsonbValue(), `bytea` → bytea(). A `*_minor` column of any other type is refused, because
-// money is `<name>_minor bigint` (ADR 0003 D1), and so is a type with no builder here. Defaults,
-// identity and generated columns are read from the catalog, not from drizzle-kit's rendering. A
-// default of `now()` renders as `.defaultNow()` on a date or timestamp column and one of
-// `gen_random_uuid()` as `.defaultRandom()` on a uuid column, the builders that have the call; on any
-// other column either renders as `.default(sql`…`)`, like every other default. A
-// `bigint` identity column is refused by name: minorUnits() and safeInteger() are custom types, which
-// Drizzle 0.45.3 gives no identity builder, so a file that called one would throw on import. An
-// array of a type that derives as one of Drizzle's own builders derives as that builder with
-// `.array()`. An array of `bigint`,
-// `numeric(20,10)`, `jsonb` or `bytea` is refused by name: the Nech column type for each is built and
-// tested for a single value, and Drizzle's own `numeric(…).array()`, which a `numeric(20,10)[]`
-// would otherwise derive as, hands Postgres a rate's 11th decimal to round where fxRate() throws
-// (measured on drizzle-orm 0.45.3). A file that holds an array column says in its header what
-// that type does not promise: `<type>[]` fixes neither dimensions nor NOT NULL elements, so wherever
-// no CHECK refuses it a row can hold a NULL element or a nested array. Read by a core select, a NULL
-// element reaches the element's reader as the text NULL: it arrives as the string "NULL" where the
-// element is read as a string, as NaN where it is read as a number and as false in a `boolean[]`.
-// A nested array reaches the element's reader as its inner arrays, one at a time, and what arrives
-// follows what that reader does with a value that is not a string: ten of the 14 element types an
-// array derives with hand it back, so the value arrives nested; the read of a nested `date[]`,
-// `timestamp[]` or `timestamptz[]` throws; and a nested `numeric(p, s)[]` comes back with each
-// inner array as one comma-joined string. packages/db's round-trip.test.ts pins both, for each of
-// the 14 (measured on postgres 3.4.9 and drizzle-orm 0.45.3; neither's array parser has a case for
-// an unquoted NULL). One file per declarative SQL file that creates a `public` table
-// (`02_currencies.sql` → currencies.ts); every `private` table goes to private.ts. Output is
-// formatted by the repo's Biome. A stack whose applied migrations differ from migrations/ — a
-// version, a file name or a statement, whitespace aside — is refused before the pull
+// reserved word and leaves `bytea` untyped) and read back through Drizzle's own table metadata;
+// then every file is rendered afresh from that model. The model takes its tables, columns, SQL
+// types, NOT NULL and primary keys from the pull, and schema-drift.test.ts holds the committed
+// files to pg_attribute and pg_constraint with no drizzle-kit between; none of what follows reaches
+// a derived file. Measured on drizzle-kit 0.31.11 against this tree: only the first policy
+// `pg_policies` returns for a table keeps its USING and WITH CHECK, and every later policy of that
+// table comes back with neither (AGENTS.md §9); `'{}'::text[]` is rendered as `[""]`; the `users →
+// auth.users` foreign key becomes a self-reference; and the tables come in an order the SQL does
+// not declare. drizzle-kit reads the policies with no ORDER BY: the UPDATE policies of `users` and
+// `spaces` came back bare before a `supabase db reset`, their SELECT policies after it. The derived
+// files therefore carry what Drizzle needs to type and build queries — tables, columns, types,
+// nullability, primary keys and defaults — and no policy, constraint, index or foreign key, which
+// live in SQL only. Column types map as follows: `<name>_minor bigint` → minorUnits(), any other
+// `bigint` → safeInteger() (the same exact-number guards under a name that is not money, so a
+// bigint is never read as a silently rounding number), `numeric(20,10)` → fxRate(), `jsonb` →
+// jsonbValue(), `bytea` → bytea(). A `*_minor` column of any other type is refused, because money
+// is `<name>_minor bigint` (ADR 0003 D1), and so is a type with no builder here. Defaults, identity
+// and generated columns are read from the catalog, not from drizzle-kit's rendering. A default of
+// `now()` renders as `.defaultNow()` on a date or timestamp column and one of `gen_random_uuid()`
+// as `.defaultRandom()` on a uuid column, the builders that have the call; on any other column
+// either renders as `.default(sql`…`)`, like every other default. A `bigint` identity column is
+// refused by name: minorUnits() and safeInteger() are custom types, which Drizzle 0.45.3 gives no
+// identity builder, so a file that called one would throw on import. An array of a type that
+// derives as one of Drizzle's own builders derives as that builder with `.array()`. An array of
+// `bigint`, `numeric(20,10)`, `jsonb` or `bytea` is refused by name: the Nech column type for each
+// is built and tested for a single value, and Drizzle's own `numeric(…).array()`, which a
+// `numeric(20,10)[]` would otherwise derive as, hands Postgres a rate's 11th decimal to round where
+// fxRate() throws (measured on drizzle-orm 0.45.3). A file that holds an array column says in its
+// header what that type does not promise: `<type>[]` fixes neither dimensions nor NOT NULL
+// elements, so wherever no CHECK refuses it a row can hold a NULL element or a nested array. Read
+// by a core select, a NULL element reaches the element's reader as the text NULL: it arrives as the
+// string "NULL" where the element is read as a string, as NaN where it is read as a number and as
+// false in a `boolean[]`. A nested array reaches the element's reader as its inner arrays, one at a
+// time, and what arrives follows what that reader does with a value that is not a string: ten of
+// the 14 element types an array derives with hand it back, so the value arrives nested; the read of
+// a nested `date[]`, `timestamp[]` or `timestamptz[]` throws; and a nested `numeric(p, s)[]` comes
+// back with each inner array as one comma-joined string. packages/db's round-trip.test.ts pins
+// both, for each of the 14 (measured on postgres 3.4.9 and drizzle-orm 0.45.3; neither's array
+// parser has a case for an unquoted NULL). One file per declarative SQL file that creates a
+// `public` table (`02_currencies.sql` → currencies.ts); every `private` table goes to private.ts.
+// Output is formatted by the repo's Biome. A stack whose applied migrations differ from migrations/
+// — a version, a file name or a statement, whitespace aside — is refused before the pull
 // (`migrationsOutOfStep`).
 import {
   existsSync,
