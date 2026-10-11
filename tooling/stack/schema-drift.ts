@@ -38,8 +38,8 @@
 // nullability and default; primary, unique and foreign keys with their target and delete rule;
 // CHECKs; indexes; RLS enabled and forced; policies, the one on `realtime.messages` too; triggers,
 // those on `auth.users` too; a function's body, SECURITY DEFINER, search_path and volatility;
-// comments on schemas, tables, columns and functions; grants on tables, columns and functions; and
-// a schema grant or default privilege made outside the prelude.
+// comments on schemas, tables, columns and functions; grants on tables, columns and functions; and,
+// made outside the prelude, a grant on schema `private` and a default privilege `in schema public`.
 //
 // What it does not see (each measured on CLI 2.117.0; the "does not see" test plants every one in a
 // single copy and holds the result at zero statements, so a CLI that starts to report one in a schema
@@ -148,10 +148,11 @@ export const UNSEEN_SCHEMAS: readonly string[] = ["extensions"];
  * give them its default privileges in both shadows and hide their ACL drift. So a later
  * default-privileges change never joins this list. It stays in order, says `grant … on all tables in
  * schema …` (or the matching revoke) for the objects that already exist, mirrored in their schemas/
- * grants blocks, and its `alter default privileges` statement shows up in check 1 until the board
- * decides where schemas/ declares it. `create extension` does not count: Supabase creates an
- * extension's members as supabase_admin, which the prelude's `for role postgres` defaults never reach
- * (measured: `extensions.similarity` is owned by supabase_admin, PUBLIC keeps EXECUTE).
+ * grants blocks. Check 1 reports an `alter default privileges … in schema public` made outside the
+ * prelude (the planted control), so such a statement shows there until the board decides where
+ * schemas/ declares it. `create extension` does not count: Supabase creates an extension's members
+ * as supabase_admin, which the prelude's `for role postgres` defaults never reach (measured:
+ * `extensions.similarity` is owned by supabase_admin, PUBLIC keeps EXECUTE).
  */
 export const PRELUDE_MIGRATIONS: readonly string[] = ["20261009100100_roles_grants.sql"];
 

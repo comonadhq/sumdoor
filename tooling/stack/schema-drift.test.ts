@@ -442,11 +442,11 @@ const ONE_SIDE: { kind: string; statement: RegExp }[] = [
       /^(CREATE OR REPLACE FUNCTION util\.only_one_side\(\)|DROP FUNCTION "util"\."only_one_side"\(\)|(REVOKE ALL|GRANT EXECUTE) ON FUNCTION "util"\."only_one_side"\(\) )/,
   },
   {
-    kind: "a schema grant made outside the prelude",
+    kind: "a grant on schema private made outside the prelude",
     statement: /^(REVOKE ALL|GRANT USAGE) ON SCHEMA "private" (FROM|TO) "anon"$/,
   },
   {
-    kind: "a default privilege made outside the prelude",
+    kind: "a default privilege in schema public made outside the prelude",
     statement:
       /^ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" (GRANT SELECT|REVOKE ALL) ON TABLES (TO|FROM) "nech_jobs"$/,
   },
