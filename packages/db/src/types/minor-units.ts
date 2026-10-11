@@ -1,7 +1,7 @@
 // Money amounts (ADR 0003 D2): SQL `bigint` minor units ⇄ a JS `number`. Every amount column is
 // `<name>_minor bigint` (ADR 0003 D1), and this is the only Drizzle type that reads or writes one, so no
-// `BigInt` ever reaches tRPC, REST, MCP or the CLI. A value outside ±(2^53 − 1) cannot be held exactly
-// by a JS number: reading one throws instead of rounding, and writing one throws before the query runs.
+// `BigInt` ever reaches tRPC, REST, MCP or the CLI. A value outside ±(2^53 − 1) is not a safe integer
+// (`Number.isSafeInteger`): reading one throws, and writing one throws before the query runs.
 // ±(2^53 − 1) minor units is about 90 trillion GBP. The guards are exact-integer.ts's, shared with
 // safeInteger(), the type of every bigint that is not money.
 import { customType } from "drizzle-orm/pg-core";

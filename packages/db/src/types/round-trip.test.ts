@@ -203,7 +203,7 @@ describe("minorUnits() through Postgres", () => {
     }
   });
 
-  test("2^53 written by SQL throws on read instead of rounding", async () => {
+  test("2^53 written by SQL throws on read", async () => {
     await client`insert into money_probe (id, amount_minor) values (200, 9007199254740992), (201, -9007199254740992)`;
     for (const [id, text] of [
       [200, "9007199254740992"],

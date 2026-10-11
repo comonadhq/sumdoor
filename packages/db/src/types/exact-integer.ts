@@ -1,6 +1,6 @@
 // The guards every `bigint` column type shares (ADR 0003 D2): Postgres's int8 text ⇄ an exact JS
-// number. A value outside ±(2^53 − 1) cannot be held exactly by a JS number, so reading one throws
-// instead of rounding and writing one throws before the query runs; `-0` is written and read as 0.
+// number. A value outside ±(2^53 − 1) is not a safe integer (`Number.isSafeInteger`), so reading one
+// throws and writing one throws before the query runs; `-0` is written and read as 0.
 // minorUnits() (money) and safeInteger() (every other bigint) are built from these and differ only in
 // their error class and in the name and noun their messages carry ("amount", "value"), so no `BigInt`
 // ever reaches a door through either.
