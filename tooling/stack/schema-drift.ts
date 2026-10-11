@@ -31,7 +31,8 @@
 // schemas/ alone leaves its output at "No schema changes found"), so it would need a database built
 // from schemas/, and building one means re-implementing Supabase's base image initialisation. The
 // schemas given to the CLI are DECLARED_SCHEMAS and those `migrationSchemas` reads from the
-// migrations at run time, so a schema only a migration creates comes back as DROP … and DROP SCHEMA ….
+// migrations at run time, `storage` and `extensions` aside (below), so a schema only a migration
+// creates comes back as DROP … and DROP SCHEMA ….
 //
 // What check 1 sees, each kind held by a planted control in schema-drift.test.ts on the schemas/ side
 // and on the migration side: a table, a view or a function on one side only; a column's type,
