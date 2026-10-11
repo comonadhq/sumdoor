@@ -1,8 +1,7 @@
-// The repository runs one drizzle-kit command with this file: `pull`, through `bun run schema:derive`
-// and `bun run schema:drift` (tooling/stack/derive-schema.ts), which pass the database URL and a
-// temporary output directory. SQL is the schema's source (ADR 0003 D5): `generate`, `migrate`, `push`,
-// `drop`, `export` and `up` work from TypeScript towards the database, so they are refused here,
-// before they connect.
+// `bun run schema:derive` and `bun run schema:drift` (tooling/stack/derive-schema.ts) run
+// `drizzle-kit pull` with this file and pass the database URL and a temporary output directory. SQL
+// is the schema's source (ADR 0003 D5): `generate`, `migrate`, `push`, `drop`, `export` and `up`
+// work from TypeScript towards the database, so they are refused here, before they connect.
 import { defineConfig } from "drizzle-kit";
 
 const REFUSED_COMMANDS = new Set(["generate", "migrate", "push", "drop", "export", "up"]);
