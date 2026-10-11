@@ -698,7 +698,7 @@ describe("the file rule", () => {
     });
   });
 
-  test("a `create table` is read whether guarded, quoted or left in public, and never from a comment", () => {
+  test("a `create table` is read in the forms planted here (guarded, quoted, left in public), and not from the `--` comment planted here", () => {
     const dir = scratch();
     mkdirSync(join(dir, "schemas"));
     writeFileSync(
