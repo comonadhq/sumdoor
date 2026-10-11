@@ -55,8 +55,8 @@
 //     prelude grants on (`preludeSql`), so a `create schema private` or `create schema util` made
 //     on one side only gives no statement either; tooling/supabase-layout.test.ts holds the two to
 //     their migration. Loading it first moves it ahead of every other migration, so a prelude
-//     migration may not follow one that creates an object default privileges apply to
-//     (`preludeOutOfOrder`, refused before the CLI runs).
+//     migration may not follow one that creates a table, function, procedure, aggregate, view,
+//     sequence, type or domain (`preludeOutOfOrder`, refused before the CLI runs).
 //   - schema `storage` (MIGRATION_ONLY_SCHEMAS): buckets, their policies and the TRUNCATE trigger on
 //     storage.objects are migration-only (B02/S3) and never compared; storage.test.sql holds them.
 //   - schema `extensions` (UNSEEN_SCHEMAS): an extension on one side only, or a function a migration
@@ -144,9 +144,9 @@ export const UNSEEN_SCHEMAS: readonly string[] = ["extensions"];
 /**
  * Migrations that hold only what schemas/ never declares — roles, schema grants and default
  * privileges (B02/S1) — loaded ahead of everything into both shadows. Only a migration that sorts
- * before every migration creating a table, function, view, sequence, type or other object default
- * privileges apply to may be listed: one loaded ahead of objects it followed in the real replay would
- * give them its default privileges in both shadows and hide their ACL drift. So a later
+ * before every migration creating a table, function, procedure, aggregate, view, sequence, type or
+ * domain may be listed: one loaded ahead of objects it followed in the real replay would give them
+ * its default privileges in both shadows and hide their ACL drift. So a later
  * default-privileges change never joins this list. It stays in order, says `grant … on all tables in
  * schema …` (or the matching revoke) for the objects that already exist, mirrored in their schemas/
  * grants blocks. Check 1 reports an `alter default privileges … in schema public` made outside the
@@ -224,14 +224,16 @@ export function comparedSchemas(
   );
 }
 
-/** A statement creating an object default privileges apply to (temp tables aside). */
+/**
+ * A statement creating a table, function, procedure, aggregate, view, sequence, type or domain (temp
+ * tables aside).
+ */
 const CREATES_OBJECT =
   /\bcreate\s+(?:or\s+replace\s+)?(?:(?:unlogged|materialized|recursive)\s+)?(?:table|function|procedure|aggregate|view|sequence|type|domain)\b/i;
 
 /**
- * Each prelude migration that sorts after a migration creating an object default privileges apply to
- * — loading it first would change those objects' privileges in both shadows — and each that is not in
- * migrations/.
+ * Each prelude migration that sorts after a migration `CREATES_OBJECT` matches — loading it first
+ * would change those objects' privileges in both shadows — and each that is not in migrations/.
  */
 export function preludeOutOfOrder(supabaseDir: string, prelude: readonly string[]): string[] {
   const files = readdirSync(join(supabaseDir, "migrations"))

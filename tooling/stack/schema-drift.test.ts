@@ -884,7 +884,7 @@ describe("check 1's scope", () => {
     ]);
   });
 
-  test("the prelude sorts before every migration that creates an object", () => {
+  test("on the real tree no prelude migration is out of order", () => {
     expect(preludeOutOfOrder(SUPABASE_DIR, PRELUDE_MIGRATIONS)).toEqual([]);
   });
 
@@ -914,7 +914,7 @@ describe("check 1's scope", () => {
     );
   });
 
-  test("a prelude migration is out of order after each kind of object default privileges apply to, and after nothing else", () => {
+  test("a prelude migration is out of order after a table, function, procedure, aggregate, view, sequence, type or domain, and after none of the other statements planted here", () => {
     const late = `${LATE}_late_defaults.sql`;
     const after = (statement: string) => {
       const copy = scratch("nech-drift-creates-");
