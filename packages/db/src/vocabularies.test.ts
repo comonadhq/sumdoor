@@ -51,10 +51,10 @@ const LISTS = [/\b(\w+) = ANY \(ARRAY\[([^\]]*)\]\)/g, /\b(\w+) <@ ARRAY\[([^\]]
 const SINGLE = /\b(\w+) = ('(?:[^']|'')*'::[a-z ]+)/g;
 
 /**
- * Postgres compares a varchar column as text and prints the casts: `(col)::text = …`,
- * `(col)::text[] <@ …` and `(ARRAY['a'::character varying, …])::text[]`. Both are reduced to the
- * shapes above, so a varchar column's list is read as a text column's is (derive-schema.ts types
- * both with their tuple). A cast inside an expression (`lower((col)::text) = …`) is left as it is.
+ * The casts a varchar column's CHECK is printed with — `(col)::text = …`, `(col)::text[] <@ …` and
+ * `(ARRAY['a'::character varying, …])::text[]` — are reduced to the shapes above, so a varchar
+ * column's list is read as a text column's is (derive-schema.ts types both with their tuple). A cast
+ * inside an expression (`lower((col)::text) = …`) is left as it is.
  */
 const plain = (definition: string) =>
   definition
