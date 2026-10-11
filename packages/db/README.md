@@ -30,7 +30,7 @@ The derivation keeps tables, columns, types, nullability, primary keys and defau
 
 ## Reading a rate through a relation
 
-Drizzle 0.45's relational queries build a nested `with:` relation with `json_build_array` and `JSON.parse` it, so a `numeric(20,10)` arrives as a JS number that has already lost digits; `fxRate()` throws `FxRateError` there instead of returning a rounded rate. Leave the column out and select its text:
+Drizzle 0.45's relational queries build a nested `with:` relation with `json_build_array`, which is read through `JSON.parse`, so a `numeric(20,10)` arrives as a JS number that has already lost digits; `fxRate()` throws `FxRateError` there instead of returning a rounded rate. Leave the column out and select its text:
 
 ```ts
 db.query.accounts.findMany({

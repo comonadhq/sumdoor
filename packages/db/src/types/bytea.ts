@@ -3,13 +3,13 @@
 // postgres.js reads a bytea as a Buffer and writes a Buffer as one.
 //
 // Through a relational nested read too. Drizzle 0.45's relational queries (RQB v1) build a nested
-// `with:` relation as `json_build_array(...)` and `JSON.parse` it (fx-rate.ts), so a bytea arrives
-// here as the hex text Postgres prints for it, `\x00ff`. Every byte is in that text, so it is
-// decoded. Anything else — a number, or text in another form, which `bytea_output = escape` would
-// give — throws ByteaError rather than become bytes the row never held: `new Uint8Array("\\x00ff")`
-// is an empty array and `new Uint8Array(5)` is five zero bytes. The message says what arrived by its
-// type and length, never its content, which is ciphertext. Measured on drizzle-orm 0.45.3;
-// round-trip.test.ts holds both reads.
+// `with:` relation as `json_build_array(...)`, which is read through `JSON.parse` (fx-rate.ts), so a
+// bytea arrives here as the hex text Postgres prints for it, `\x00ff`. Every byte is in that text,
+// so it is decoded. Anything else — a number, or text in another form, which
+// `bytea_output = escape` would give — throws ByteaError rather than become bytes the row never
+// held: `new Uint8Array("\\x00ff")` is an empty array and `new Uint8Array(5)` is five zero bytes. The
+// message says what arrived by its type and length, never its content, which is ciphertext. Measured
+// on drizzle-orm 0.45.3; round-trip.test.ts holds both reads.
 //
 // That refusal is the nested read's alone. On a core select postgres.js (3.4.9) reads the text
 // Postgres sends as hex before this type sees it, whatever `bytea_output` is, so under `escape` the

@@ -6,12 +6,13 @@
 // rate may be zero is the owning table's CHECK (B04/S3's `fx_rates`), not this type's.
 //
 // Not through a relational nested read. Drizzle 0.45's relational queries (RQB v1) build a nested
-// `with:` relation as `json_build_array(...)` and `JSON.parse` it, so a numeric arrives here as a JS
-// number that has already lost digits (9999999999.9999999999 arrives as 10000000000). This type throws
-// FxRateError on that number by design, rather than hand back a rounded rate. To read a rate in that
-// position, leave the column out and select its text — `columns: { fxRate: false }, extras: (t, { sql
-// }) => ({ fxRate: sql<string>`${t.fxRate}::text`.as("fx_rate_text") })` — round-trip.test.ts holds
-// both. Measured on drizzle-orm 0.45.3; re-measure on the 1.0 upgrade (RQB v2).
+// `with:` relation as `json_build_array(...)`, which is read through `JSON.parse`, so a numeric
+// arrives here as a JS number that has already lost digits (9999999999.9999999999 arrives as
+// 10000000000). This type throws FxRateError on that number by design, rather than hand back a
+// rounded rate. To read a rate in that position, leave the column out and select its text —
+// `columns: { fxRate: false }, extras: (t, { sql }) => ({ fxRate:
+// sql<string>`${t.fxRate}::text`.as("fx_rate_text") })` — round-trip.test.ts holds both. Measured on
+// drizzle-orm 0.45.3; re-measure on the 1.0 upgrade (RQB v2).
 import { customType } from "drizzle-orm/pg-core";
 
 const RATE_IN = /^\d{1,10}(\.\d{1,10})?$/;

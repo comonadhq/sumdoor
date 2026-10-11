@@ -272,7 +272,7 @@ describe("fxRate() through a relational nested read (Drizzle RQB v1, fx-rate.ts)
   });
 
   test("a nested `with:` read throws FxRateError instead of handing back a rounded rate", async () => {
-    // RQB v1 sends the child row through json_build_array and JSON.parse: the rate reaches fromDriver
+    // In RQB v1 the child row goes through json_build_array and JSON.parse: the rate reaches fromDriver
     // as the number 10000000000. The top-level read of the same row keeps every digit.
     const error = await refusal(() =>
       attempt(() => rdb.query.rateParent.findMany({ with: { children: true } })),
@@ -370,7 +370,7 @@ describe("bytea() through a relational nested read (Drizzle RQB v1, bytea.ts)", 
   });
 
   test("a nested `with:` read hands back the bytes the top-level read does", async () => {
-    // RQB v1 sends the child row through json_build_array and JSON.parse: the bytes reach fromDriver
+    // In RQB v1 the child row goes through json_build_array and JSON.parse: the bytes reach fromDriver
     // as the hex text Postgres prints, where `new Uint8Array(text)` would be an empty array.
     const [arrived] =
       await client`select json_build_array(blob) as j from blob_child where id = 10`;
