@@ -1001,7 +1001,7 @@ describe("the forecast", () => {
     });
   });
 
-  test("the prior's need-by dates for four tickets of the frozen graph, with the session each names", () => {
+  test("the prior's need-by dates for tickets of the frozen graph, with the session each names", () => {
     const of = (code: string) => {
       const found = prior.needBy.find((one) => one.ticket === code);
       return [found?.date, found?.session];
