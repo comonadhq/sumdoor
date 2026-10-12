@@ -689,6 +689,9 @@ describe("a small plan as a graph", () => {
     expect(() => graphOf(lanes(["B02/S3", "B03", "B04 → B05"]))).toThrow(
       "§2 W2 Lane B: B03 has no session in W2 on lane B",
     );
+    expect(() => graphOf(lanes(["B02/S3", "—", "B04 (S1–S3) → B05 → B04"]))).toThrow(
+      "§2 W2 Lane C: B04 has no session in W2 on lane C that the cell does not name elsewhere",
+    );
     expect(() => graphOf(lanes(["B02/S3", "—", "B04 → B05 → B08"]))).toThrow(
       "§2 W2 Lane C: B08 is not a scheduled block",
     );

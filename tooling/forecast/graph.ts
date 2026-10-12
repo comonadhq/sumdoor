@@ -694,7 +694,9 @@ export function parseGraph(
             )
             .map((one) => one.id);
         if (ids.length === 0) {
-          throw new Error(`${where}: ${item.block} has no session in W${wave} on lane ${lane}`);
+          throw new Error(
+            `${where}: ${item.block} has no session in W${wave} on lane ${lane} that the cell does not name elsewhere`,
+          );
         }
         queues[lane].push(...ids);
         for (const id of ids) rowOf.set(id, { wave, where });
