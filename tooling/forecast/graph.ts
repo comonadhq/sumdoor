@@ -42,7 +42,7 @@ export type Graph = {
   outside: string[];
 };
 
-/** What the plan states in prose, outside the tables this file parses. */
+/** What the forecast takes from the plan as constants: `RULES`. */
 export type Rules = {
   /** A block whose run order is not its brief's listing order. */
   runOrder: Readonly<Record<string, readonly string[]>>;
