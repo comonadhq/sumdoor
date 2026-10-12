@@ -146,7 +146,7 @@ function rowCells(line: string): string[] | null {
 
 type Table = { header: string[]; rows: { cells: string[]; text: string }[] };
 
-/** The `|---|---|` line under a table's header. */
+/** Whether `line` is the `|---|---|` line that follows a table's header. */
 function isRule(line: string): boolean {
   return rowCells(line)?.every((cell) => /^:?-+:?$/.test(cell)) === true;
 }

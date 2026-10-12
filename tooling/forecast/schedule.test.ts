@@ -737,7 +737,7 @@ describe("need-by dates and the critical chain", () => {
       }
       return simulate(graph, new Set(), (id) => pairs.get(id) ?? unit());
     };
-    // A number of runs whose last drawn run ends with W, not Z: its chain would be X → W.
+    // A number of runs whose last drawn run ends with W, not with Z.
     const runs = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].find((count) => {
       const trace = lastDrawn(count);
       return (trace.get("B03/S1")?.merge ?? 0) > (trace.get("B02/S1")?.merge ?? 0);

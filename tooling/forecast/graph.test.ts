@@ -1091,6 +1091,7 @@ describe("the live documents", () => {
     expect(deps(graph, "B16/S8")?.[0]).toBe("B16/S8b");
     expect(deps(graph, "B16/S9")?.[0]).toBe("B16/S8");
     // §2 names them as `B16 (S1–S11)`; lane B queues them in the same order.
+    expect(waves).toContain("| B16 (S1–S11) → B17 |");
     const queued = graph.queues.B.filter((id) => id.startsWith("B16/")).map((id) => id.slice(4));
     expect(queued).toEqual(swapped);
   });

@@ -309,6 +309,16 @@ describe("one session's sample", () => {
     expect(claimedAt("started by a runtime, branch alex/b09-s1-work, lane a")).toBe(named);
     expect(claimedAt("started by a runtime, branch alex/b09-s1-work.2")).toBe(fallback);
     expect(claimedAt("started by a runtime, branch alex/b09-s1-work/again")).toBe(fallback);
+    // git itself refuses a branch name that ends in a full stop, and takes one with a dot inside.
+    const directory = mkdtempSync(join(tmpdir(), "nech-forecast-"));
+    temporary.push(directory);
+    const git = commandIn(directory);
+    expect(() => git("git", ["check-ref-format", "--branch", "alex/b09-s1-work."])).toThrow(
+      "'alex/b09-s1-work.' is not a valid branch name",
+    );
+    expect(git("git", ["check-ref-format", "--branch", "alex/b09-s1-work.2"])).toBe(
+      "alex/b09-s1-work.2\n",
+    );
   });
 
   test("measure() lists a merged session that gave no sample beside the samples of the others", () => {
