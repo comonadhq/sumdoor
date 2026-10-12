@@ -685,7 +685,7 @@ describe("need-by dates and the critical chain", () => {
     expect(result.needBy).toEqual([
       { ticket: "T1", date: day(firstStarts, 20), session: "B02/S1" },
     ]);
-    // Neighbouring ranks and the mean fall on other days, so none of them can stand in.
+    // The ranks below and the mean fall on other days, so none of those can stand in.
     const mean = firstStarts.reduce((sum, value) => sum + value, 0) / runs;
     const others = [
       day(finishes, 34),
