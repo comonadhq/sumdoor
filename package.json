@@ -34,7 +34,8 @@
     "format": "biome format --write .",
     "test": "turbo test --continue=dependencies-successful",
     "schema:derive": "bun tooling/stack/derive-schema.ts",
-    "schema:drift": "bun tooling/stack/schema-drift.ts"
+    "schema:drift": "bun tooling/stack/schema-drift.ts",
+    "forecast": "bun tooling/forecast.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.15",
