@@ -779,6 +779,11 @@ describe("need-by dates and the critical chain", () => {
       "B03/S1": 1.5,
     });
     expect(criticalChain(stepped, new Set(), late, "M0")).toEqual(["B01/S1", "B03/S1"]);
+    // Under the cap of one, B02/S1 starts at B01/S1's hand-off at 1, before its merge at 1.5.
+    const run = simulate(capped, new Set(), drawRun(late, mulberry32(1)));
+    expect(run.get("B01/S1")).toEqual({ start: 0, handoff: 1, merge: 1.5, queue: "ops" });
+    expect(run.get("B02/S1")?.start).toBe(1);
+    expect(criticalChain(capped, new Set(), late, "M0")).toEqual(["B01/S1", "B02/S1"]);
   });
 
   test("the chain is read from the run where every session takes the typical pair, not from a drawn run", () => {
