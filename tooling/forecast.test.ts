@@ -159,6 +159,21 @@ describe("bun run forecast: its arguments", () => {
   }, 60_000);
 });
 
+describe("the modules that take the documents and the records as data", () => {
+  test("calendar.ts, graph.ts and schedule.ts import only one another and name no file, clock, process or network call", () => {
+    for (const name of ["calendar", "graph", "schedule"]) {
+      const source = readFileSync(join(import.meta.dir, `forecast/${name}.ts`), "utf8");
+      const imported = [...source.matchAll(/\bfrom "([^"]+)"/g)].map((match) => match[1] ?? "");
+      expect([
+        name,
+        imported.filter((path) => !/^\.\/(?:calendar|graph|schedule)$/.test(path)),
+      ]).toEqual([name, []]);
+      const reaches = /\b(?:Date\.now|new Date\(\)|process\.|Bun\.|fetch\(|require\(|import\()/g;
+      expect([name, source.match(reaches)]).toEqual([name, null]);
+    }
+  });
+});
+
 describe("bun run forecast: the command on recorded answers", () => {
   const PROGRAMME = "docs/product/programme.md";
   const STALE = "Forecast column: as of 2000-01-01, a line no run writes.";
