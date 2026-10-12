@@ -51,7 +51,7 @@ const LONDON = new Intl.DateTimeFormat("en-GB", {
   hourCycle: "h23",
 });
 
-/** Whether `date` is a day of the calendar written YYYY-MM-DD: 2027-02-30 is not. */
+/** Whether `date` is a calendar date written YYYY-MM-DD: 2027-02-30 is not. */
 export function isCalendarDate(date: string): boolean {
   const at = ISO_DATE.test(date) ? Date.parse(`${date}T00:00:00Z`) : Number.NaN;
   return !Number.isNaN(at) && new Date(at).toISOString().slice(0, 10) === date;
