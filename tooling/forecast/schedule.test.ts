@@ -1059,7 +1059,7 @@ describe("the scheduler on the frozen graph", () => {
     overhead: 1.2,
   };
 
-  /** What one run broke, as sentences; none when it kept every rule. */
+  /** What one run broke of the rules checked below, as sentences. */
   function broken(trace: Map<string, Timing>): string[] {
     const out: string[] = [];
     const timing = (id: string): Timing => {
@@ -1130,7 +1130,7 @@ describe("the scheduler on the frozen graph", () => {
     ["the prior", { kind: "prior" } as const],
     ["measured samples with latency and a zero occupancy", noisy],
   ])(
-    "50 runs under %s keep every rule and finish every session",
+    "50 runs under %s break none of the rules `broken` checks and finish every session",
     (_label, basis) => {
       const random = mulberry32(SEED);
       let pulledOnOps = 0;
