@@ -1087,7 +1087,7 @@ describe("the scheduler on the frozen graph", () => {
           if (own.start < timing(id).merge) out.push(`${session.id} is pulled before ${id} merges`);
         }
       }
-      // Every session in its slot at the instant this one starts, itself included.
+      // Every session that holds its slot at the instant this one starts.
       const step = stepAt(own.start);
       const busy = graph.sessions.filter((other) => {
         const one = timing(other.id);
