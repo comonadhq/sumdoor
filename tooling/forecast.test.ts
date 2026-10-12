@@ -118,6 +118,13 @@ describe("bun run forecast: its arguments", () => {
     expect(() => parseArguments(["--as-of", "tomorrow"])).toThrow(
       '"tomorrow" is not a calendar date',
     );
+    expect(() => parseArguments(["--as-of", "2028-01-03"])).toThrow(
+      "--as-of 2028-01-03 is outside the working calendar (2026-01-01 to 2027-12-31)",
+    );
+    expect(() => parseArguments(["--as-of", "2025-12-31"])).toThrow(
+      "--as-of 2025-12-31 is outside the working calendar (2026-01-01 to 2027-12-31)",
+    );
+    expect(parseArguments(["--as-of", "2027-12-31"]).asOf).toBe("2027-12-31");
     expect(() => parseArguments(["--graph", "--json"])).toThrow("--graph takes no other argument");
   });
 

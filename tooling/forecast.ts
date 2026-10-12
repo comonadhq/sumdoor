@@ -5,7 +5,7 @@
 //   bun run forecast --graph                                     the parsed graph as JSON, no GitHub
 import { readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { addDays, londonDate, workingDaysBetween } from "./forecast/calendar";
+import { CALENDAR, isCalendarDate, londonDate, workingDaysBetween } from "./forecast/calendar";
 import { type Graph, ledgerBlocks, parseGraph } from "./forecast/graph";
 import {
   basisOf,
@@ -62,7 +62,12 @@ export function parseArguments(args: readonly string[]): Options {
     else if (flag === "--as-of") {
       const date = args[at + 1];
       if (date === undefined) throw new Error("--as-of needs a date (YYYY-MM-DD)");
-      if (addDays(date, 0) !== date) throw new Error(`"${date}" is not a calendar date`);
+      if (!isCalendarDate(date)) throw new Error(`"${date}" is not a calendar date`);
+      if (date < CALENDAR.from || date > CALENDAR.to) {
+        throw new Error(
+          `--as-of ${date} is outside the working calendar (${CALENDAR.from} to ${CALENDAR.to})`,
+        );
+      }
       options.asOf = date;
       at += 1;
     } else {

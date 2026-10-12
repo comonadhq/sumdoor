@@ -661,6 +661,20 @@ describe("the forecast", () => {
   test("M4 and M5 land 3 working days after their seeded P85s, outside that tolerance", () => {
     expect(distances()).toEqual({ M0: 0, M1: 0, M2: 1, M3: 0, M4: 3, M5: 3, M6: 2 });
   }, 60_000);
+
+  test("a forecast that runs past the calendar's end names the milestone and the percentile", () => {
+    const graph = graphOf(
+      { "B01/S1": {} },
+      { A: ["B01/S1"] },
+      { milestones: [{ id: "M0", commitment: START, members: ["B01"] }] },
+    );
+    // 320 working days from 12 October 2026 is past 31 December 2027, where the calendar ends.
+    expect(() =>
+      forecast(graph, new Set(), always({ occupancy: 320, latency: 0 }), START, { runs: 3 }),
+    ).toThrow(
+      "M0 P50, 320.0 working days from 2026-10-12: 2028-01-01 is outside the working calendar (2026-01-01 to 2027-12-31)",
+    );
+  });
 });
 
 describe("the scheduler on the frozen graph", () => {

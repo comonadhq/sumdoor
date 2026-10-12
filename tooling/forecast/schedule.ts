@@ -536,14 +536,20 @@ export function forecast(
   const pair = typicalPair(basis);
   setPairs(plan, () => pair);
   run(plan);
-  const date = (times: number[], percent: number) =>
-    dateOfWorkingTime(
-      start,
-      percentile(
-        [...times].sort((a, b) => a - b),
-        percent,
-      ),
+  const date = (times: number[], percent: number, where: string) => {
+    const time = percentile(
+      [...times].sort((a, b) => a - b),
+      percent,
     );
+    try {
+      return dateOfWorkingTime(start, time);
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      throw new Error(`${where}, ${time.toFixed(1)} working days from ${start}: ${reason}`, {
+        cause: error,
+      });
+    }
+  };
   return {
     milestones: milestones.map(({ milestone, open, finishes }) => {
       const reached = open.length === 0;
@@ -551,8 +557,8 @@ export function forecast(
         id: milestone.id,
         commitment: milestone.commitment,
         reached,
-        p50: reached ? null : date(finishes, 50),
-        p85: reached ? null : date(finishes, 85),
+        p50: reached ? null : date(finishes, 50, `${milestone.id} P50`),
+        p85: reached ? null : date(finishes, 85, `${milestone.id} P85`),
         chain: reached ? null : compressChain(graph, chainOf(plan, open)),
       };
     }),
@@ -564,7 +570,7 @@ export function forecast(
       }
       return {
         ticket: ticket.code,
-        date: starts.length === 0 ? null : date(starts, 50),
+        date: starts.length === 0 ? null : date(starts, 50, `${ticket.code} need-by`),
         session: session?.id ?? null,
       };
     }),
