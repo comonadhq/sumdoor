@@ -210,19 +210,27 @@ export function samplesInUse(samples: readonly Sample[]): Sample[] {
 }
 
 /**
- * 1 + spine slot time over session occupancy: the spine PRs merged between the earliest claim and
- * the latest merge of `used`, against the occupancy of `used`. 1 when that occupancy is zero.
+ * 1 + spine slot time over session occupancy, both over the PRs merged between the earliest claim
+ * and the latest merge of `used`: the spine PRs of `spine` and the sessions of `samples`, in use or
+ * not. 1 when that occupancy is zero.
  */
-export function overheadFactor(used: readonly Sample[], spine: readonly SpineSample[]): number {
-  const sessions = used.reduce((total, sample) => total + sample.occupancy, 0);
-  if (sessions === 0) return 1;
+export function overheadFactor(
+  used: readonly Sample[],
+  samples: readonly Sample[],
+  spine: readonly SpineSample[],
+): number {
   const from = Math.min(...used.map((sample) => instant(sample.claimedAt, sample.session)));
   const to = Math.max(...used.map((sample) => instant(sample.mergedAt, sample.session)));
+  const inWindow = (mergedAt: string, where: string) => {
+    const merged = instant(mergedAt, where);
+    return from <= merged && merged <= to;
+  };
+  const sessions = samples
+    .filter((sample) => inWindow(sample.mergedAt, sample.session))
+    .reduce((total, sample) => total + sample.occupancy, 0);
+  if (sessions === 0) return 1;
   const overhead = spine
-    .filter((one) => {
-      const merged = instant(one.mergedAt, `PR #${one.pull}`);
-      return from <= merged && merged <= to;
-    })
+    .filter((one) => inWindow(one.mergedAt, `PR #${one.pull}`))
     .reduce((total, one) => total + one.occupancy, 0);
   return 1 + overhead / sessions;
 }
@@ -234,7 +242,7 @@ export function basisOf(samples: readonly Sample[], spine: readonly SpineSample[
   return {
     kind: "measured",
     pairs: used.map((sample) => ({ occupancy: sample.occupancy, latency: sample.latency })),
-    overhead: overheadFactor(used, spine),
+    overhead: overheadFactor(used, samples, spine),
   };
 }
 

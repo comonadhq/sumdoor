@@ -423,16 +423,68 @@ describe("the basis", () => {
     });
     // Sessions: 0.5 + 1.5 = 2. Spine merged inside 12 Oct 09:00 → 15 Oct 09:00: 0.25 + 0.75 = 1.
     expect(
-      overheadFactor(used, [
+      overheadFactor(used, used, [
         spine(10, "2026-10-12T08:59:59Z", 8),
         spine(11, "2026-10-12T09:00:00Z", 0.25),
         spine(12, "2026-10-15T09:00:00Z", 0.75),
         spine(13, "2026-10-15T09:00:01Z", 8),
       ]),
     ).toBe(1.5);
-    expect(overheadFactor(used, [])).toBe(1);
+    expect(overheadFactor(used, used, [])).toBe(1);
     const idle = used.map((sample) => ({ ...sample, occupancy: 0 }));
-    expect(overheadFactor(idle, [spine(11, "2026-10-13T09:00:00Z", 0.25)])).toBe(1);
+    expect(overheadFactor(idle, idle, [spine(11, "2026-10-13T09:00:00Z", 0.25)])).toBe(1);
+  });
+
+  test("past 20 samples both sums run over the PRs merged in the window of the 20 in use", () => {
+    const monday = (time: string) => `2026-10-12T${time}:00Z`;
+    // Twenty in use: nineteen claimed at 10:00 and merged from 12:01, and one claimed at 08:00 that
+    // merges last, on Thursday. The window is Monday 08:00 → Thursday 17:00.
+    const late = sampleOf(20, {
+      claimedAt: monday("08:00"),
+      mergedAt: "2026-10-15T17:00:00Z",
+      occupancy: 1,
+    });
+    const nineteen = Array.from({ length: 19 }, (_, index) =>
+      sampleOf(index + 1, {
+        claimedAt: monday("10:00"),
+        mergedAt: monday(`12:${String(index + 1).padStart(2, "0")}`),
+        occupancy: 1,
+      }),
+    );
+    // Two older ones, out of use: merged at 09:00, inside the window, and at 07:30, before it.
+    const inside = sampleOf(21, {
+      claimedAt: monday("07:00"),
+      mergedAt: monday("09:00"),
+      occupancy: 4,
+    });
+    const before = sampleOf(22, {
+      claimedAt: monday("06:00"),
+      mergedAt: monday("07:30"),
+      occupancy: 100,
+    });
+    const samples = [late, ...nineteen, inside, before];
+    expect(samplesInUse(samples).map((sample) => sample.pull)).toEqual([
+      ...nineteen.map((sample) => sample.pull),
+      20,
+    ]);
+    const spine = (pull: number, startedAt: string, mergedAt: string, occupancy: number) => ({
+      pull,
+      startedAt,
+      endedAt: mergedAt,
+      mergedAt,
+      occupancy,
+    });
+    const basis = basisOf(samples, [
+      // Merged after the oldest sample's claim and before the window opens: not counted.
+      spine(90, monday("06:30"), monday("07:45"), 50),
+      // Started before the window, merged inside it: counted, 6.
+      spine(91, monday("06:00"), "2026-10-13T10:00:00Z", 6),
+      // Started inside the window, merged after it: not counted.
+      spine(92, "2026-10-14T10:00:00Z", "2026-10-16T10:00:00Z", 70),
+    ]);
+    // Sessions merged in the window: 20 × 1 + 4 = 24. Spine merged in it: 6. 1 + 6 / 24.
+    expect(basis).toMatchObject({ kind: "measured", overhead: 1.25 });
+    expect(basis.kind === "measured" ? basis.pairs : []).toHaveLength(20);
   });
 });
 
