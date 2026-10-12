@@ -564,7 +564,7 @@ describe("ticket states", () => {
 });
 
 describe("the readers", () => {
-  test("a command that fails is an error with its stderr", () => {
+  test("a command that exits non-zero is an error with its stderr, and one that cannot start an error naming it", () => {
     const directory = mkdtempSync(join(tmpdir(), "nech-forecast-"));
     temporary.push(directory);
     const run = commandIn(directory);

@@ -272,7 +272,7 @@ export function ticketStates(
 /** Runs a command and returns what it printed. */
 export type Run = (command: string, args: string[]) => string;
 
-/** A `Run` in `cwd`; a command that cannot start or exits non-zero is an Error carrying its stderr. */
+/** A `Run` in `cwd`; a command that cannot start or exits non-zero is an Error naming the command. */
 export function commandIn(cwd: string): Run {
   return (command, args) => {
     const line = [command, ...args].join(" ");
