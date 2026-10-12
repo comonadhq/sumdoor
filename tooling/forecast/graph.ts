@@ -62,7 +62,7 @@ export const RULES: Rules = {
   runOrder: {
     // Source: programme.md §2 ("B04/S1, S2, S2b and S5 in that order", then "B04/S3, S4 and S6"), DZ-83.
     B04: ["S1", "S2", "S2b", "S5", "S3", "S4", "S6"],
-    // Source: blocks/B16.md, Sessions ("S1–S7, then S8b before S8 …, then S9–S11"; S12 after B22).
+    // Source: blocks/B16.md, Sessions ("S1–S7, then S8b before S8 …, then S9–S11").
     B16: ["S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8b", "S8", "S9", "S10", "S11", "S12"],
     // Source: blocks/B32.md, Sessions ("Order: S1b … runs first, then S1 …, then S5 and S10's
     // fallback rehearsal"), and programme.md §2, W5 lane B ("B32 (S1b first)").
