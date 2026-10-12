@@ -148,7 +148,8 @@ export function sessionSample(
 
 /**
  * A spine or board PR's slot time: from the `started by ` comment on its issue that names its
- * branch, else its first commit, to its first `## Hand-off` comment, else its merge.
+ * branch, else its first commit, to its first `## Hand-off` comment or its merge, whichever is
+ * earlier.
  */
 export function spineSample(
   record: Records["spine"][number],
@@ -162,8 +163,12 @@ export function spineSample(
   if (startedAt === null) {
     throw new Error(`PR #${pull.number} has neither a \`started by\` comment nor a commit`);
   }
-  const endedAt = handOff(pull.comments)?.createdAt ?? pull.mergedAt;
   const where = `PR #${pull.number}`;
+  const handedAt = handOff(pull.comments)?.createdAt;
+  const endedAt =
+    handedAt !== undefined && instant(handedAt, where) <= instant(pull.mergedAt, where)
+      ? handedAt
+      : pull.mergedAt;
   const from = instant(startedAt, where);
   const to = instant(endedAt, where);
   if (from > to) {

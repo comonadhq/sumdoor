@@ -424,6 +424,15 @@ describe("a spine PR's slot time", () => {
     }
   });
 
+  test("a hand-off comment after its merge does not end it: it runs to its merge", () => {
+    const late = pullOf({
+      ...pull,
+      comments: [{ createdAt: "2026-10-15T12:00:00Z", body: "## Hand-off — S0 (PR #8)" }],
+    });
+    expect(spineSample({ pull: late, issue: null })).toEqual(spineSample({ pull, issue: null }));
+    expect(spineSample({ pull: late, issue: null }).endedAt).toBe("2026-10-14T12:00:00Z");
+  });
+
   test("a PR with nothing to start from, or one that ends before it starts, is an error", () => {
     expect(() => spineSample({ pull: { ...pull, firstCommitAt: null }, issue: null })).toThrow(
       "PR #8 has neither a `started by` comment nor a commit",
