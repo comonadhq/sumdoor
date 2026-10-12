@@ -8,6 +8,7 @@ import {
   compressChain,
   criticalChain,
   drawRun,
+  type Forecast,
   forecast,
   lognormalFactor,
   mulberry32,
@@ -396,6 +397,42 @@ describe("one run", () => {
     const trace = simulate(free, new Set(), pairOf);
     expect(trace.get("B03/S1")).toEqual({ start: 0, handoff: 1, merge: 1, queue: "A" });
     expect(trace.get("B03/S2")).toEqual({ start: 1, handoff: 2, merge: 2, queue: "A" });
+  });
+
+  test("a lane starts its W1 session once the W0 block that opens its queue has merged, while W0 sessions of other queues still run; ops still holds a pull session for its gate", () => {
+    // W0: B03 on ops (the pull's gate), B05 opening lane A, B06 opening lane B. W1: B07/S1 on lane A
+    // and B10/S1 on lane B, both also listed on ops as the pull.
+    const graph = graphOf(
+      {
+        "B03/S1": { wave: 0, lane: "spine" },
+        "B05/S1": { wave: 0, lane: "spine" },
+        "B06/S1": { wave: 0, lane: "spine" },
+        "B07/S1": { wave: 1, lane: "A", deps: ["B05"] },
+        "B10/S1": { wave: 1, lane: "B" },
+      },
+      {
+        ops: ["B03/S1", "B10/S1", "B07/S1"],
+        A: ["B05/S1", "B07/S1"],
+        B: ["B06/S1", "B10/S1"],
+      },
+      { pull: { sessions: ["B10/S1", "B07/S1"], after: ["B03"] } },
+    );
+    const durations: Record<string, Pair> = {
+      "B03/S1": { occupancy: 1, latency: 1 },
+      "B06/S1": { occupancy: 3, latency: 0 },
+    };
+    const trace = simulate(graph, new Set(), (id) => durations[id] ?? unit());
+    expect(Object.fromEntries(trace)).toEqual({
+      "B03/S1": { start: 0, handoff: 1, merge: 2, queue: "ops" },
+      "B05/S1": { start: 0, handoff: 1, merge: 1, queue: "A" },
+      "B06/S1": { start: 0, handoff: 3, merge: 3, queue: "B" },
+      // B05 has merged at 1 and lane A goes on to W1 then, on its own slot: B06/S1 runs on lane B
+      // until 3 and B03/S1, handed off on ops, has not merged.
+      "B07/S1": { start: 1, handoff: 2, merge: 2, queue: "A" },
+      // Ready from 0, with ops free from 1 and its own lane taken until 3: ops starts it at 2, when
+      // the gate merges.
+      "B10/S1": { start: 2, handoff: 3, merge: 3, queue: "ops" },
+    });
   });
 
   test("sessions that have merged are finished before the start", () => {
@@ -836,13 +873,15 @@ describe("the forecast", () => {
     M6: "2027-02-11",
   };
   const prior = forecast(frozen(), new Set(), { kind: "prior" }, START);
-  const distances = (seeded: Record<string, string>, of: "p50" | "p85") =>
+  const distancesOf = (result: Forecast, seeded: Record<string, string>, of: "p50" | "p85") =>
     Object.fromEntries(
-      prior.milestones.map((one) => [
+      result.milestones.map((one) => [
         one.id,
         workingDaysBetween(seeded[one.id] ?? "", one[of] ?? ""),
       ]),
     );
+  const distances = (seeded: Record<string, string>, of: "p50" | "p85") =>
+    distancesOf(prior, seeded, of);
 
   test("from the frozen graph with nothing merged, the prior's P85s are within 2 working days of the plan's seeded forecasts for M0, M1, M2, M3 and M6", () => {
     const measured = distances(SEEDED, "p85");
@@ -854,6 +893,43 @@ describe("the forecast", () => {
   test("M4 and M5 land 3 working days after their seeded P85s, outside that tolerance", () => {
     expect(distances(SEEDED, "p85")).toEqual({ M0: 0, M1: 0, M2: 1, M3: 0, M4: 3, M5: 3, M6: 2 });
   });
+
+  test("with B24's sessions not waiting for B22/S9 and nothing else changed, every milestone's P85 is within 2 working days of the plan's seeded forecast", () => {
+    // Source: programme.md §5 (B24's row names `B22` whole; B22's row moves S9 to W4) and
+    // blocks/B22.md, Sessions ("the M4 path is S1–S8 and S10–S12").
+    const graph = frozen();
+    const wave = (id: string) => graph.sessions.find((one) => one.id === id)?.wave;
+    const b24 = graph.sessions.filter((one) => one.block === "B24");
+    expect(b24.map((one) => [one.wave, one.deps.includes("B22")])).toEqual(
+      Array.from({ length: 10 }, () => [3, true]),
+    );
+    expect(wave("B22/S9")).toBe(4);
+    const path = expand("B22", graph.sessions).filter((id) => id !== "B22/S9");
+    expect(path).toHaveLength(11);
+    const variant: Graph = {
+      ...graph,
+      sessions: graph.sessions.map((one) =>
+        one.block === "B24"
+          ? { ...one, deps: one.deps.flatMap((dep) => (dep === "B22" ? path : [dep])) }
+          : one,
+      ),
+    };
+    const result = forecast(variant, new Set(), { kind: "prior" }, START);
+    const p85 = distancesOf(result, SEEDED, "p85");
+    for (const id of Object.keys(SEEDED)) {
+      expect([id, Math.abs(p85[id] ?? Number.NaN) <= 2]).toEqual([id, true]);
+    }
+    expect(p85).toEqual({ M0: 0, M1: 0, M2: 1, M3: 0, M4: 2, M5: 2, M6: 1 });
+    expect(distancesOf(result, SEEDED_P50, "p50")).toEqual({
+      M0: 0,
+      M1: 0,
+      M2: 1,
+      M3: 1,
+      M4: 2,
+      M5: 2,
+      M6: 2,
+    });
+  }, 60_000);
 
   test("the prior's P50s land 0 to 3 working days after the seeded ones", () => {
     expect(prior.milestones.map((one) => [one.id, one.p50])).toEqual([
