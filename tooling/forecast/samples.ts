@@ -13,7 +13,7 @@ export const REPOSITORY = "nech-ai/nech";
 // Source: programme.md §1 ("once six sessions have merged, `bun run forecast` replaces the prior
 // with measured samples").
 export const MEASURED_FROM = 6;
-// Source: ticket T25 (#228: "resample measured samples (the latest 20 once 20 exist)"), DZ-83.
+// Source: ticket T25 (#228: "resample measured samples (the latest 20 once 20 exist)").
 export const LATEST = 20;
 export const TICKET_LABELS = [
   "wayfinder:task",
