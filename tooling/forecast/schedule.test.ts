@@ -576,6 +576,9 @@ describe("one run", () => {
       "the graph's last concurrency step must wait for nothing",
     );
     expect(() =>
+      simulate({ ...graph, steps: [{ cap: 1, ops: 1, until: ["B01"] }] }, new Set(), unit),
+    ).toThrow("the graph's last concurrency step must wait for nothing");
+    expect(() =>
       simulate({ ...graph, steps: [{ cap: 0, ops: 1, until: [] }] }, new Set(), unit),
     ).toThrow("a concurrency step needs a cap and an ops allowance of at least 1 (cap 0, ops 1)");
     expect(() =>
@@ -713,6 +716,7 @@ describe("need-by dates and the critical chain", () => {
       p85: null,
       chain: null,
     });
+    expect(criticalChain(graph, new Set(["B01/S1", "B01/S2"]), day, "M0")).toEqual([]);
     // B02 starts at 0 now: B02/S1 0–1, B02/S2 1–2, B03/S1 2–3.
     expect(result.milestones[1]).toMatchObject({
       p50: "2026-10-14",
