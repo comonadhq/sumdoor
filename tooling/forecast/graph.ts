@@ -723,3 +723,94 @@ export function parseGraph(
     outside,
   };
 }
+
+// ── a graph read back from JSON ─────────────────────────────────────────────────────────────────
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function record(value: unknown, where: string): Record<string, unknown> {
+  if (!isRecord(value)) throw new Error(`${where} is not an object`);
+  return value;
+}
+
+function list(value: unknown, where: string): unknown[] {
+  if (!Array.isArray(value)) throw new Error(`${where} is not a list`);
+  return value;
+}
+
+function text(value: unknown, where: string): string {
+  if (typeof value !== "string") throw new Error(`${where} is not a string`);
+  return value;
+}
+
+function count(value: unknown, where: string): number {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
+    throw new Error(`${where} is not a count`);
+  }
+  return value;
+}
+
+const texts = (value: unknown, where: string): string[] =>
+  list(value, where).map((one, index) => text(one, `${where}[${index}]`));
+
+/** The graph `--graph` printed, checked field by field; a missing or mistyped field is named. */
+export function readGraph(value: unknown): Graph {
+  const graph = record(value, "graph");
+  const queues = record(graph.queues, "graph.queues");
+  const pull = record(graph.pull, "graph.pull");
+  return {
+    sessions: list(graph.sessions, "graph.sessions").map((one, index) => {
+      const where = `graph.sessions[${index}]`;
+      const session = record(one, where);
+      const lane = text(session.lane, `${where}.lane`);
+      if (!isLane(lane)) throw new Error(`${where}.lane "${lane}" is not a lane`);
+      return {
+        id: text(session.id, `${where}.id`),
+        block: text(session.block, `${where}.block`),
+        name: text(session.name, `${where}.name`),
+        wave: count(session.wave, `${where}.wave`),
+        lane,
+        deps: texts(session.deps, `${where}.deps`),
+      };
+    }),
+    queues: {
+      ops: texts(queues.ops, "graph.queues.ops"),
+      A: texts(queues.A, "graph.queues.A"),
+      B: texts(queues.B, "graph.queues.B"),
+      C: texts(queues.C, "graph.queues.C"),
+    },
+    steps: list(graph.steps, "graph.steps").map((one, index) => {
+      const where = `graph.steps[${index}]`;
+      const step = record(one, where);
+      return {
+        cap: count(step.cap, `${where}.cap`),
+        ops: count(step.ops, `${where}.ops`),
+        until: texts(step.until, `${where}.until`),
+      };
+    }),
+    pull: {
+      sessions: texts(pull.sessions, "graph.pull.sessions"),
+      after: texts(pull.after, "graph.pull.after"),
+    },
+    milestones: list(graph.milestones, "graph.milestones").map((one, index) => {
+      const where = `graph.milestones[${index}]`;
+      const milestone = record(one, where);
+      return {
+        id: text(milestone.id, `${where}.id`),
+        commitment: text(milestone.commitment, `${where}.commitment`),
+        members: texts(milestone.members, `${where}.members`),
+      };
+    }),
+    tickets: list(graph.tickets, "graph.tickets").map((one, index) => {
+      const where = `graph.tickets[${index}]`;
+      const ticket = record(one, where);
+      return {
+        code: text(ticket.code, `${where}.code`),
+        gates: texts(ticket.gates, `${where}.gates`),
+      };
+    }),
+    outside: texts(graph.outside, "graph.outside"),
+  };
+}
