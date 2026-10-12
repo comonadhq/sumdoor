@@ -530,6 +530,12 @@ describe("a small plan as a graph", () => {
     expect(deps(graph, "B04/S3")).toEqual(["B04/S1", "B02"]);
     expect(deps(graph, "B04/S2")).toEqual(["B04/S3", "B02"]);
     expect(graph.queues.C).toEqual(["B04/S1", "B04/S3", "B04/S2", "B05/S1"]);
+    // Sessions a lane cell lists by name queue in the block's run order too.
+    const named = graphOf(
+      { ...BASE, lanes: { ...BASE.lanes, W2: ["B02/S3", "—", "B04 (S1–S3) → B05"] } },
+      { runOrder: { B04: ["S1", "S3", "S2"] } },
+    );
+    expect(named.queues.C).toEqual(["B04/S1", "B04/S3", "B04/S2", "B05/S1"]);
     expect(() => graphOf(BASE, { runOrder: { B04: ["S1", "S2"] } })).toThrow(
       "B04: its run order (S1, S2) does not name the brief's sessions (S1, S2, S3)",
     );
@@ -929,6 +935,57 @@ describe("the live documents", () => {
     expect(graph.sessions.filter((one) => one.block === "B04").map((one) => one.name)).toEqual(
       fourth,
     );
+  });
+
+  test("B16 runs S8b before S8, as its brief states", () => {
+    const listed = parseBriefSessions("B16", brief("B16"));
+    expect(brief("B16")).toContain(
+      "S1–S7, then S8b before S8 (S8's countdown reads S8b's clock columns), then S9–S11",
+    );
+    const swapped = listed.map((name) => (name === "S8" ? "S8b" : name === "S8b" ? "S8" : name));
+    expect(listed.slice(7, 9)).toEqual(["S8", "S8b"]);
+    expect(swapped).toEqual([...(RULES.runOrder.B16 ?? [])]);
+    expect(graph.sessions.filter((one) => one.block === "B16").map((one) => one.name)).toEqual(
+      swapped,
+    );
+    expect(deps(graph, "B16/S8b")?.[0]).toBe("B16/S7");
+    expect(deps(graph, "B16/S8")?.[0]).toBe("B16/S8b");
+    expect(deps(graph, "B16/S9")?.[0]).toBe("B16/S8");
+    // §2 names them as `B16 (S1–S11)`; lane B queues them in the same order.
+    const queued = graph.queues.B.filter((id) => id.startsWith("B16/")).map((id) => id.slice(4));
+    expect(queued).toEqual(swapped);
+  });
+
+  test("B32 runs S1b, S1, S5 and S10 first, as its brief and §2 state", () => {
+    const listed = parseBriefSessions("B32", brief("B32"));
+    const order = /^Order: .*$/m.exec(brief("B32"))?.[0] ?? "";
+    expect(order.replace(/ \([^()]*\)/g, "")).toStartWith(
+      "Order: S1b runs first, then S1, then S5 and S10's fallback rehearsal; all four merge before the go-live gate.",
+    );
+    expect(waves).toContain("B32 (S1b first)");
+    const first = ["S1b", "S1", "S5", "S10"];
+    const stated = [...first, ...listed.filter((name) => !first.includes(name))];
+    expect(stated).toEqual([...(RULES.runOrder.B32 ?? [])]);
+    expect(graph.sessions.filter((one) => one.block === "B32").map((one) => one.name)).toEqual(
+      stated,
+    );
+    expect(graph.queues.B.filter((id) => id.startsWith("B32/"))).toEqual(
+      stated.map((name) => `B32/${name}`),
+    );
+    expect(deps(graph, "B32/S1")?.[0]).toBe("B32/S1b");
+    expect(deps(graph, "B32/S1b")?.some((dep) => dep.startsWith("B32/"))).toBe(false);
+    expect(graph.tickets.find((one) => one.code === "T11")?.gates).toEqual(["B32"]);
+  });
+
+  test("a brief whose Sessions section opens a sentence with `Order` has its run order in the rules", () => {
+    const stating = ledger
+      .map((row) => row.block)
+      .filter((block) => {
+        const sessions = /^## Sessions$[\s\S]*?(?=^## )/m.exec(brief(block))?.[0] ?? "";
+        return /(?:^|\. )Order[^.:]*:/m.test(sessions);
+      });
+    expect(stating).toEqual(["B16", "B32"]);
+    expect(Object.keys(RULES.runOrder)).toEqual(["B04", ...stating]);
   });
 
   test("the W0 steps, the lanes of B05 and B06 and the ops pull are the ones the programme states", () => {

@@ -57,8 +57,15 @@ export type Rules = {
 };
 
 export const RULES: Rules = {
-  // Source: programme.md §2 ("B04/S1, S2, S2b and S5 in that order", then "B04/S3, S4 and S6"), DZ-83.
-  runOrder: { B04: ["S1", "S2", "S2b", "S5", "S3", "S4", "S6"] },
+  runOrder: {
+    // Source: programme.md §2 ("B04/S1, S2, S2b and S5 in that order", then "B04/S3, S4 and S6"), DZ-83.
+    B04: ["S1", "S2", "S2b", "S5", "S3", "S4", "S6"],
+    // Source: blocks/B16.md, Sessions ("S1–S7, then S8b before S8 …, then S9–S11"; S12 after B22).
+    B16: ["S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8b", "S8", "S9", "S10", "S11", "S12"],
+    // Source: blocks/B32.md, Sessions ("Order: S1b … runs first, then S1 …, then S5 and S10's
+    // fallback rehearsal"), and programme.md §2, W5 lane B ("B32 (S1b first)").
+    B32: ["S1b", "S1", "S5", "S10", "S2", "S3", "S4", "S6", "S7", "S8", "S9"],
+  },
   // Source: programme.md §1 ("W0's concurrency steps (1 until B02 merges, 2 until B04/S5, 3 after)")
   // and §2 ("At most two run at once"; after B04/S5, one session each on `a`, `b` and `ops`).
   steps: [
@@ -642,9 +649,10 @@ export function parseGraph(
           throw new Error(`${where}: ${item.block} is not a scheduled block`);
         }
         if (item.spans === null) return null;
-        return resolveSpans(item.spans, item.block, block.listed, where).map(
-          (name) => `${item.block}/${name}`,
-        );
+        const names = resolveSpans(item.spans, item.block, block.listed, where);
+        return block.run
+          .filter((name) => names.includes(name))
+          .map((name) => `${item.block}/${name}`);
       });
       const named = new Set(listed.flatMap((ids) => ids ?? []));
       for (const [index, item] of items.entries()) {
