@@ -241,7 +241,7 @@ describe("the report", () => {
     // The seventh sample repeats B02/S4's 14 025 s: 1 + 9094 / (32 573 + 14 025) = 1.195….
     expect(report.basis).toBe("measured, 7 samples, overhead ×1.20");
     expect(() => buildReport(graph, withSession("B77/S1"), "2026-10-12", { runs: 1 })).toThrow(
-      "merged session B77/S1 is not a session of the graph",
+      "the merged sessions: B77/S1 is not a session of the graph",
     );
   });
 

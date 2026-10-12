@@ -383,11 +383,32 @@ describe("one run", () => {
       simulate({ ...graph, queues: { ...graph.queues, A: ["B01/S1"] } }, new Set(), unit),
     ).toThrow("B02/S1 is in no queue");
     expect(() => simulate(graph, new Set(["B09/S1"]), unit)).toThrow(
-      "merged session B09/S1 is not a session of the graph",
+      "the merged sessions: B09/S1 is not a session of the graph",
     );
     expect(() =>
       simulate(graphOf({ "B02/S1": { deps: ["B01"] } }, { A: ["B02/S1"] }), new Set(), unit),
-    ).toThrow("B02/S1 waits for: B01 is not a session or a block of the graph");
+    ).toThrow("B02/S1 waits for: B01 is not a block of the graph");
+    expect(() =>
+      simulate(graphOf({ "B02/S1": { deps: ["B01/S1"] } }, { A: ["B02/S1"] }), new Set(), unit),
+    ).toThrow("B02/S1 waits for: B01/S1 is not a session of the graph");
+    expect(() =>
+      simulate(
+        { ...graph, sessions: [...graph.sessions, ...graph.sessions.slice(0, 1)] },
+        new Set(),
+        unit,
+      ),
+    ).toThrow("B01/S1 is in the graph twice");
+    expect(() =>
+      simulate({ ...graph, queues: { ...graph.queues, B: ["B03/S1"] } }, new Set(), unit),
+    ).toThrow("queue B: B03/S1 is not a session of the graph");
+    expect(() =>
+      forecast(
+        { ...graph, milestones: [{ id: "M0", commitment: START, members: ["B07"] }] },
+        new Set(),
+        { kind: "prior" },
+        START,
+      ),
+    ).toThrow("M0: B07 is not a block of the graph");
     expect(() => simulate({ ...graph, steps: [] }, new Set(), unit)).toThrow(
       "the graph's last concurrency step must wait for nothing",
     );

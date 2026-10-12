@@ -149,20 +149,20 @@ describe("§5 Depends on", () => {
   });
 
   // The forms §5 uses, verbatim, each with the sessions its block lists.
-  const lettered = (names: string[], after: Record<string, string>) =>
-    names.flatMap((name) => (after[name] === undefined ? [name] : [name, `${name}b`]));
+  const lettered = (names: string[], after: string[]) =>
+    names.flatMap((name) => (after.includes(name) ? [name, `${name}b`] : [name]));
   const forms: [block: string, cell: string, listed: string[], edges: string[]][] = [
     ["B01", "T2", numbered(2), ["T2 → *"]],
     [
       "B04",
       "B02, T5, T6, T7; B03/S3 before S4 and S6",
-      lettered(numbered(6), { S2: "b" }),
+      lettered(numbered(6), ["S2"]),
       ["B02 → *", "T5 → *", "T6 → *", "T7 → *", "B03/S3 → S4, S6"],
     ],
     [
       "B05",
       "B02; B04/S5 before S1; B03/S2 before S5; B06/S4 before S6",
-      lettered(numbered(6), { S2: "b", S3: "b" }),
+      lettered(numbered(6), ["S2", "S3"]),
       ["B02 → *", "B04/S5 → S1", "B03/S2 → S5", "B06/S4 → S6"],
     ],
     [
@@ -231,7 +231,7 @@ describe("§5 Depends on", () => {
     [
       "B35",
       "B34, DZ-86; T26 for S8–S14",
-      lettered(numbered(14), { S1: "b", S7: "b" }),
+      lettered(numbered(14), ["S1", "S7"]),
       ["B34 → *", "DZ-86 → *", "T26 → S8, S9, S10, S11, S12, S13, S14"],
     ],
   ];

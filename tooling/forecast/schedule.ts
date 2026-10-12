@@ -133,7 +133,8 @@ type Node = {
 type Slot = { key: Queue; nodes: Node[]; running: number };
 type Plan = {
   nodes: Node[];
-  byId: Map<string, Node>;
+  /** The sessions a reference stands for; an Error naming `where` when it stands for none. */
+  resolve: (reference: string, where: string) => Node[];
   slots: Slot[];
   steps: { cap: number; ops: number; until: Node[] }[];
   last: { cap: number; ops: number };
@@ -160,20 +161,23 @@ function prepare(graph: Graph, merged: ReadonlySet<string>): Plan {
     queue: null,
   }));
   const byId = new Map(nodes.map((node) => [node.id, node]));
-  const resolve = (reference: string, where: string): Node[] => {
-    const found = expand(reference, graph.sessions).map((id) => byId.get(id));
-    const known = found.flatMap((node) => (node === undefined ? [] : [node]));
-    if (known.length === 0 || known.length !== found.length) {
-      throw new Error(`${where}: ${reference} is not a session or a block of the graph`);
-    }
-    return known;
-  };
-  for (const id of merged) {
-    if (!byId.has(id)) throw new Error(`merged session ${id} is not a session of the graph`);
+  if (byId.size !== nodes.length) {
+    const twice = nodes.find((node) => byId.get(node.id) !== node);
+    throw new Error(`${twice?.id} is in the graph twice`);
   }
+  const nodeOf = (id: string, where: string): Node => {
+    const node = byId.get(id);
+    if (node === undefined) throw new Error(`${where}: ${id} is not a session of the graph`);
+    return node;
+  };
+  const resolve = (reference: string, where: string): Node[] => {
+    const ids = expand(reference, graph.sessions);
+    if (ids.length === 0) throw new Error(`${where}: ${reference} is not a block of the graph`);
+    return ids.map((id) => nodeOf(id, where));
+  };
+  for (const id of merged) nodeOf(id, "the merged sessions");
   for (const session of graph.sessions) {
-    const node = resolve(session.id, "the graph")[0];
-    if (node === undefined) continue;
+    const node = nodeOf(session.id, "the graph");
     node.needs = session.deps.map((reference) => ({
       reference,
       nodes: resolve(reference, `${session.id} waits for`),
@@ -207,7 +211,7 @@ function prepare(graph: Graph, merged: ReadonlySet<string>): Plan {
   }
   return {
     nodes,
-    byId,
+    resolve,
     slots,
     steps,
     last,
@@ -402,16 +406,8 @@ export function compressChain(graph: Graph, chain: readonly string[]): string {
   return parts.join(" → ");
 }
 
-function members(plan: Plan, graph: Graph, references: readonly string[], where: string): Node[] {
-  return references.flatMap((reference) => {
-    const ids = expand(reference, graph.sessions);
-    if (ids.length === 0) throw new Error(`${where}: ${reference} is not in the graph`);
-    return ids.map((id) => {
-      const node = plan.byId.get(id);
-      if (node === undefined) throw new Error(`${where}: ${id} is not in the graph`);
-      return node;
-    });
-  });
+function members(plan: Plan, references: readonly string[], where: string): Node[] {
+  return references.flatMap((reference) => plan.resolve(reference, where));
 }
 
 /**
@@ -431,7 +427,7 @@ export function criticalChain(
   const pair = typicalPair(basis);
   setPairs(plan, () => pair);
   run(plan);
-  return chainOf(plan, members(plan, graph, found.members, milestone));
+  return chainOf(plan, members(plan, found.members, milestone));
 }
 
 function chainOf(plan: Plan, of: Node[]): string[] {
@@ -467,7 +463,7 @@ export function forecast(
   const plan = prepare(graph, merged);
   const random = mulberry32(options.seed ?? SEED);
   const open = (references: readonly string[], where: string) =>
-    members(plan, graph, references, where).filter((node) => !node.done);
+    members(plan, references, where).filter((node) => !node.done);
   const milestones: { milestone: Milestone; open: Node[]; finishes: number[] }[] =
     graph.milestones.map((milestone) => ({
       milestone,
