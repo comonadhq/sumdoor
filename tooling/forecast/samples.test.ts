@@ -28,9 +28,9 @@ const DAY = 86_400;
 // Recorded from `git log origin/main` and `gh` on 2026-10-12, keyed by the command line, then cut
 // down by hand. As printed: the log, each PR's title, branch, merge time and first and last commit
 // times, and the first line of each claim, hand-off and hardening comment. Not as printed: PR bodies
-// keep their first line above a stand-in paragraph, every other comment is left out but for one
-// placeholder checkpoint per issue, and the nine ticket rows keep their numbers and states under
-// stand-in titles (#228 keeps its own).
+// keep their first line above a stand-in paragraph, every other comment is left out but for
+// placeholder checkpoints, and the nine ticket rows keep their numbers and states under stand-in
+// titles (#228 keeps its own).
 const RECORDED = join(import.meta.dir, "fixtures/records-2026-10-12.json");
 function recorded(): Record<string, unknown> {
   const parsed: unknown = JSON.parse(readFileSync(RECORDED, "utf8"));
