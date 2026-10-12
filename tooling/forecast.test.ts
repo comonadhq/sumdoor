@@ -235,6 +235,35 @@ describe("the report", () => {
     });
   });
 
+  test("a merged session that gave no sample is listed with its reason and is still merged", () => {
+    const [first, ...rest] = records.sessions;
+    if (first === undefined || first.issue === null) throw new Error("the fixture has no session");
+    const comments = first.issue.comments.filter((one) => !one.body.startsWith("## Hand-off"));
+    const stripped: Records = {
+      ...records,
+      sessions: [{ ...first, issue: { ...first.issue, comments } }, ...rest],
+    };
+    const report = buildReport(graph, stripped, "2026-10-12", { runs: 20 });
+    expect(report.unsampled).toEqual([
+      { session: "B02/S4", pull: 243, reason: "issue #184 has no `## Hand-off` comment" },
+    ]);
+    expect(renderReport(report)).toContain(
+      "Merged sessions that gave no sample\nB02/S4 (#243): issue #184 has no `## Hand-off` comment\n",
+    );
+    // Five samples are left, so the basis is the prior.
+    expect(report.samples.map((sample) => sample.session)).toEqual([
+      "B02/S3",
+      "B02/S2",
+      "B02/S1",
+      "B01/S2",
+      "B01/S1",
+    ]);
+    expect(report.basis).toBe("prior");
+    // B02/S4 has merged all the same: nothing schedules it again.
+    expect(report.milestones[0]?.chain).toBe("B04/S1–S5 → B06");
+    expect(report.milestones.some((one) => /\bB0[12]\b/.test(one.chain ?? ""))).toBe(false);
+  });
+
   test("a merged session of a block outside the forecast is a sample; one of no block is an error", () => {
     const [first] = records.sessions;
     if (first === undefined) throw new Error("the fixture has no session");

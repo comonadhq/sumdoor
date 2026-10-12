@@ -25,8 +25,12 @@ import {
 
 const DAY = 86_400;
 
-// What `git log origin/main` and `gh` printed on 2026-10-12, keyed by the command line; comment and
-// PR bodies are cut to their first line, and the ticket lists to a few rows.
+// Recorded from `git log origin/main` and `gh` on 2026-10-12, keyed by the command line, then cut
+// down by hand. As printed: the log, each PR's title, branch, merge time and first and last commit
+// times, and the first line of each claim, hand-off and hardening comment. Not as printed: PR bodies
+// keep their first line above a stand-in paragraph, every other comment is left out but for one
+// placeholder checkpoint per issue, and the nine ticket rows keep their numbers and states under
+// stand-in titles (#228 keeps its own).
 const RECORDED = join(import.meta.dir, "fixtures/records-2026-10-12.json");
 function recorded(): Record<string, unknown> {
   const parsed: unknown = JSON.parse(readFileSync(RECORDED, "utf8"));
@@ -261,10 +265,13 @@ describe("one session's sample", () => {
   const sample = (pull: Pull, issue: Issue | null) =>
     sessionSample({ session: "B09/S1", pull, issue });
 
-  test("the claim is the first `started by` comment naming the PR's branch, else the first one", () => {
+  test("the claim is the first comment that starts `started by ` and names the PR's branch, else the first that starts so", () => {
     const issue = issueOf(
+      // Quotes the words and names the branch, and does not start with them: not a claim.
+      ["2026-10-12T07:00:00Z", "Board note: not started by anyone yet; branch `alex/b09-s1-work`"],
+      // Claims that name a longer branch, at either end.
       ["2026-10-12T08:00:00Z", "started by a runtime on lane a, branch `alex/b09-s1-work-earlier`"],
-      ["2026-10-12T09:00:00Z", "a note: started by nobody"],
+      ["2026-10-12T09:00:00Z", "started by a runtime on lane a, branch `x-alex/b09-s1-work`"],
       ["2026-10-12T10:00:00Z", "started by a runtime on lane a, branch `alex/b09-s1-work`"],
       ["2026-10-12T11:00:00Z", "started by a runtime on lane a, branch `alex/b09-s1-work` again"],
       ["2026-10-12T16:00:00Z", "## Hand-off — B09/S1 (PR #7)\n\nDone."],
@@ -280,6 +287,47 @@ describe("one session's sample", () => {
     expect(sample(pullOf({ headRefName: "alex/another" }), issue)).toMatchObject({
       claimedAt: "2026-10-12T08:00:00Z",
     });
+  });
+
+  test("a branch is named when a sentence ends on it, and not when a dot carries the name on", () => {
+    const handed: [string, string] = ["2026-10-12T16:00:00Z", "## Hand-off"];
+    const claimedAt = (body: string) => {
+      const result = sample(
+        pullOf(),
+        issueOf(
+          ["2026-10-12T08:00:00Z", "started by a runtime, branch alex/other"],
+          ["2026-10-12T10:00:00Z", body],
+          handed,
+        ),
+      );
+      return "reason" in result ? result.reason : result.claimedAt;
+    };
+    const named = "2026-10-12T10:00:00Z";
+    const fallback = "2026-10-12T08:00:00Z";
+    expect(claimedAt("started by a runtime, branch alex/b09-s1-work.")).toBe(named);
+    expect(claimedAt("started by a runtime, branch alex/b09-s1-work. On lane a.")).toBe(named);
+    expect(claimedAt("started by a runtime, branch alex/b09-s1-work, lane a")).toBe(named);
+    expect(claimedAt("started by a runtime, branch alex/b09-s1-work.2")).toBe(fallback);
+    expect(claimedAt("started by a runtime, branch alex/b09-s1-work/again")).toBe(fallback);
+  });
+
+  test("measure() lists a merged session that gave no sample beside the samples of the others", () => {
+    const claimed: [string, string] = ["2026-10-12T10:00:00Z", "started by a runtime"];
+    const handed: [string, string] = ["2026-10-12T16:00:00Z", "## Hand-off"];
+    const measured = measure({
+      sessions: [
+        { session: "B09/S1", pull: pullOf(), issue: issueOf(claimed, handed) },
+        { session: "B09/S2", pull: pullOf({ number: 8 }), issue: issueOf(claimed) },
+        { session: "B09/S3", pull: pullOf({ number: 9, body: "No issue" }), issue: null },
+      ],
+      spine: [],
+      tickets: [],
+    });
+    expect(measured.samples.map((one) => one.session)).toEqual(["B09/S1"]);
+    expect(measured.unsampled).toEqual([
+      { session: "B09/S2", pull: 8, reason: "issue #70 has no `## Hand-off` comment" },
+      { session: "B09/S3", pull: 9, reason: 'the first line of PR #9 is not "Part of #<issue>"' },
+    ]);
   });
 
   test("a session with no claim, no hand-off or no issue gives no sample and says why", () => {

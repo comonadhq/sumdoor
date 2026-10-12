@@ -92,13 +92,17 @@ export function partOf(body: string): number | null {
 
 const firstLine = (body: string) => body.split("\n")[0] ?? "";
 
-/** Whether `body` names the branch as a whole name, not as the start of a longer one. */
+/**
+ * Whether `body` names the branch as a whole name, not as part of a longer one. A full stop
+ * before a space or the end of the body closes a sentence: a branch name does not end in one.
+ */
 function names(body: string, branch: string): boolean {
   const inName = /[\w./-]/;
   for (let at = body.indexOf(branch); at !== -1; at = body.indexOf(branch, at + 1)) {
     const before = body[at - 1] ?? " ";
-    const after = body[at + branch.length] ?? " ";
-    if (!inName.test(before) && !inName.test(after)) return true;
+    const rest = body.slice(at + branch.length);
+    const whole = /^\.(?:\s|$)/.test(rest) || !inName.test(rest[0] ?? " ");
+    if (!inName.test(before) && whole) return true;
   }
   return false;
 }
