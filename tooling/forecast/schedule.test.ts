@@ -904,6 +904,20 @@ describe("the forecast", () => {
     M5: "2027-01-22",
     M6: "2027-02-11",
   };
+
+  test("the seeded dates are the Forecast column of the frozen copy of §4, as of 2026-10-08", () => {
+    const section = readFileSync(join(import.meta.dir, "fixtures/programme-section-4.md"), "utf8");
+    expect(section).toContain("\nForecast column: as of 2026-10-08, prior, pre-fold");
+    for (const id of Object.keys(SEEDED)) {
+      const row = section.split("\n").find((line) => line.startsWith(`| **${id} — `));
+      expect([id, row?.split(" | ")[3]?.slice(0, 23)]).toEqual([
+        id,
+        `${SEEDED_P50[id]} · ${SEEDED[id]}`,
+      ]);
+    }
+    expect(Object.keys(SEEDED_P50)).toEqual(Object.keys(SEEDED));
+  });
+
   const prior = forecast(frozen(), new Set(), { kind: "prior" }, START);
   const distancesOf = (result: Forecast, seeded: Record<string, string>, of: "p50" | "p85") =>
     Object.fromEntries(
