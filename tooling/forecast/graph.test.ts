@@ -842,7 +842,7 @@ describe("a small plan as a graph", () => {
     });
   });
 
-  test("a concurrency step or an exclusion naming a session or block the plan does not have is an error, and the last step's `until` must be empty", () => {
+  test("a concurrency step naming a block the plan does not have, or an exclusion naming a session it does not have, is an error, and the last step's `until` must be empty", () => {
     expect(() =>
       graphOf(BASE, {
         steps: [
