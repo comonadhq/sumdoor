@@ -29,11 +29,12 @@ export const OWNER_LEAVE: readonly string[] = [];
 
 export type Calendar = { from: string; to: string; off: ReadonlySet<string> };
 
-export const CALENDAR: Calendar = {
-  from: "2026-01-01",
-  to: "2027-12-31",
-  off: new Set([...BANK_HOLIDAYS, ...OWNER_LEAVE]),
-};
+/** The calendar of 2026 and 2027 whose days off are the bank holidays and the leave given. */
+export function calendarOf(holidays: readonly string[], leave: readonly string[]): Calendar {
+  return { from: "2026-01-01", to: "2027-12-31", off: new Set([...holidays, ...leave]) };
+}
+
+export const CALENDAR: Calendar = calendarOf(BANK_HOLIDAYS, OWNER_LEAVE);
 
 const DAY = 86_400_000;
 const HOUR = 3_600_000;
@@ -109,7 +110,10 @@ export function firstWorkingDay(date: string, calendar: Calendar = CALENDAR): st
 
 /** Working time between two instants, in days: the part of [from, to) inside working days. */
 export function workingTime(from: number, to: number, calendar: Calendar = CALENDAR): number {
-  if (!(from <= to)) {
+  for (const instant of [from, to]) {
+    if (!Number.isFinite(instant)) throw new Error(`${instant} is not an instant`);
+  }
+  if (from > to) {
     throw new Error(
       `working time runs backwards: ${new Date(from).toISOString()} to ${new Date(to).toISOString()}`,
     );
@@ -120,7 +124,8 @@ export function workingTime(from: number, to: number, calendar: Calendar = CALEN
     const begins = londonMidnight(day);
     const ends = londonMidnight(addDays(day, 1));
     const overlap = Math.min(to, ends) - Math.max(from, begins);
-    if (isWorkingDay(day, calendar) && overlap > 0) total += overlap;
+    // An interval that ends on a day's first instant has no part in that day.
+    if (overlap > 0 && isWorkingDay(day, calendar)) total += overlap;
   }
   return total / DAY;
 }

@@ -4,6 +4,7 @@ import {
   BANK_HOLIDAYS,
   CALENDAR,
   type Calendar,
+  calendarOf,
   dateOfWorkingTime,
   firstWorkingDay,
   isWorkingDay,
@@ -41,9 +42,21 @@ describe("the working calendar", () => {
     expect(CALENDAR.to).toBe("2027-12-31");
   });
 
-  test("no leave is recorded, and the calendar's days off are the bank holidays and the leave", () => {
+  test("no leave is recorded, and a day of leave is a day off like a bank holiday", () => {
     expect(OWNER_LEAVE).toEqual([]);
-    expect([...CALENDAR.off].sort()).toEqual([...BANK_HOLIDAYS, ...OWNER_LEAVE].sort());
+    expect(CALENDAR).toEqual(calendarOf(BANK_HOLIDAYS, OWNER_LEAVE));
+    const withLeave = calendarOf(BANK_HOLIDAYS, ["2026-10-13"]);
+    expect([withLeave.from, withLeave.to]).toEqual([CALENDAR.from, CALENDAR.to]);
+    expect(isWorkingDay("2026-10-13")).toBe(true);
+    expect(isWorkingDay("2026-10-13", withLeave)).toBe(false);
+    expect(isWorkingDay("2026-12-28", withLeave)).toBe(false);
+    expect(isWorkingDay("2026-12-28", calendarOf([], ["2026-10-13"]))).toBe(true);
+    // Monday 12:00 to Wednesday 12:00 London, with Tuesday on leave: two half days.
+    expect(
+      workingTime(at("2026-10-12T11:00:00Z"), at("2026-10-14T11:00:00Z"), withLeave),
+    ).toBeCloseTo(1, 12);
+    expect(dateOfWorkingTime("2026-10-12", 2, withLeave)).toBe("2026-10-14");
+    expect(workingDaysBetween("2026-10-12", "2026-10-14", withLeave)).toBe(1);
   });
 
   test("2026-12-28 is not a working day", () => {
@@ -72,6 +85,14 @@ describe("the working calendar", () => {
     expect(() => isWorkingDay("2025-12-31")).toThrow("outside the working calendar");
     expect(() => dateOfWorkingTime("2027-12-30", 3)).toThrow("2028-01-01 is outside");
     expect(() => workingTime(at("2027-12-31T12:00:00Z"), at("2028-01-01T12:00:00Z"))).toThrow(
+      "2028-01-01 is outside",
+    );
+    // An interval that ends as 2028 begins lies inside 31 December 2027, a Friday: twelve hours.
+    expect(workingTime(at("2027-12-31T12:00:00Z"), at("2028-01-01T00:00:00Z"))).toBeCloseTo(
+      0.5,
+      12,
+    );
+    expect(() => workingTime(at("2027-12-31T12:00:00Z"), at("2028-01-01T00:00:01Z"))).toThrow(
       "2028-01-01 is outside",
     );
   });
@@ -137,11 +158,35 @@ describe("working time between two instants", () => {
       0.5 * HOUR,
       12,
     );
+    // 23:30 on Sunday to 00:30 on Monday in London: the half hour of Monday.
+    expect(workingTime(at("2026-10-11T22:30:00Z"), at("2026-10-11T23:30:00Z"))).toBeCloseTo(
+      0.5 * HOUR,
+      12,
+    );
+    // 23:30 on Monday to 00:30 on Tuesday in London: the whole hour, on two working days.
+    expect(workingTime(at("2026-10-12T22:30:00Z"), at("2026-10-12T23:30:00Z"))).toBeCloseTo(
+      HOUR,
+      12,
+    );
+    // 10:00 on Monday to 00:30 on Tuesday in London.
+    expect(workingTime(at("2026-10-12T09:00:00Z"), at("2026-10-12T23:30:00Z"))).toBeCloseTo(
+      14.5 * HOUR,
+      12,
+    );
   });
 
-  test("an interval that runs backwards is refused", () => {
+  test("an interval that runs backwards, or an end that is no instant, is refused", () => {
     expect(() => workingTime(at("2026-10-12T10:00:00Z"), at("2026-10-12T09:00:00Z"))).toThrow(
       "working time runs backwards: 2026-10-12T10:00:00.000Z to 2026-10-12T09:00:00.000Z",
+    );
+    expect(() => workingTime(Number.NaN, at("2026-10-12T09:00:00Z"))).toThrow(
+      "NaN is not an instant",
+    );
+    expect(() => workingTime(at("2026-10-12T09:00:00Z"), at("not a time"))).toThrow(
+      "NaN is not an instant",
+    );
+    expect(() => workingTime(at("2026-10-12T09:00:00Z"), Number.POSITIVE_INFINITY)).toThrow(
+      "Infinity is not an instant",
     );
   });
 });
@@ -178,6 +223,9 @@ describe("working days between two dates", () => {
     expect(workingDaysBetween("2026-11-02", "2026-11-04")).toBe(2);
     expect(workingDaysBetween("2026-10-30", "2026-11-02")).toBe(1);
     expect(workingDaysBetween("2026-12-24", "2026-12-29")).toBe(1);
+    // The first date is left out and the second counted: Saturday to Monday is 1, Friday to Saturday 0.
+    expect(workingDaysBetween("2026-10-10", "2026-10-12")).toBe(1);
+    expect(workingDaysBetween("2026-10-09", "2026-10-10")).toBe(0);
   });
 
   test("it is negative when the second date is earlier", () => {
