@@ -524,6 +524,15 @@ describe("the text report", () => {
       "T30, P13",
       "",
     ]);
+    const apart = line("M1", {
+      commitment: "2026-10-31",
+      p85: "2026-10-30",
+      distance: workingDaysBetween("2026-10-31", "2026-10-30"),
+    });
+    expect(apart.distance).toBe(0);
+    expect(renderReport({ ...report, milestones: [apart] }).split("\n")[4]).toBe(
+      "M1         2026-10-31  2026-10-28  2026-10-30  0 working days before",
+    );
   });
 
   test("empty lists are said to be empty", () => {

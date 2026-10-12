@@ -141,7 +141,9 @@ function against(line: MilestoneLine): string {
   const days = Math.abs(line.distance);
   const words = `${days} working day${days === 1 ? "" : "s"}`;
   const text =
-    line.distance === 0 ? "on the day" : `${words} ${line.distance > 0 ? "after" : "before"}`;
+    line.p85 === line.commitment
+      ? "on the day"
+      : `${words} ${line.distance > 0 ? "after" : "before"}`;
   if (line.outside === "after") {
     return `${text} — outside the tolerance (more than ${TOLERANCE.after} after)`;
   }
