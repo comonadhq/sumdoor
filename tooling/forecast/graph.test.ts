@@ -591,6 +591,9 @@ describe("a small plan as a graph", () => {
     expect(graph.queues.ops).toEqual(["B01/S1", "B01/S2", "B03/S1", "B02/S1", "B06/S1"]);
     expect(graph.queues.A).toEqual(["B02/S1", "B02/S2", "B02/S3"]);
     expect(graph.pull).toEqual({ sessions: ["B03/S1", "B02/S1"], after: ["B01"] });
+    expect(graphOf(plan, { pull: { sessions: ["B03/S1"], after: ["B01/S1"] } }).queues.ops).toEqual(
+      ["B01/S1", "B03/S1", "B01/S2", "B06/S1"],
+    );
     expect(() => graphOf(plan, { pull: { sessions: ["B03/S1"], after: ["B02"] } })).toThrow(
       "the ops pull: none of B02 runs on ops",
     );

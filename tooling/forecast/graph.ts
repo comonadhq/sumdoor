@@ -735,8 +735,8 @@ export function parseGraph(
   for (const one of sessions) {
     if (one.lane === "spine") head[rules.spineOnLane[one.block] ?? "ops"].push(one.id);
   }
-  const gate = new Set(rules.pull.after);
-  const last = head.ops.map((id) => gate.has(session(id, "the ops pull").block)).lastIndexOf(true);
+  const gate = new Set(rules.pull.after.flatMap((reference) => expand(reference, sessions)));
+  const last = head.ops.map((id) => gate.has(id)).lastIndexOf(true);
   if (rules.pull.sessions.length > 0 && last === -1) {
     throw new Error(`the ops pull: none of ${rules.pull.after.join(", ")} runs on ops`);
   }
