@@ -155,6 +155,7 @@ export function workingDaysBetween(
   to: string,
   calendar: Calendar = CALENDAR,
 ): number {
+  for (const date of [from, to]) utcMidnight(date);
   if (to < from) return 0 - workingDaysBetween(to, from, calendar);
   let count = 0;
   for (let day = addDays(from, 1); day <= to; day = addDays(day, 1)) {

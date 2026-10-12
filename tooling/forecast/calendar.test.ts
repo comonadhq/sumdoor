@@ -97,10 +97,16 @@ describe("the working calendar", () => {
     );
   });
 
-  test("a string that is not a calendar date is refused", () => {
+  test("isWorkingDay, addDays and workingDaysBetween refuse a string that is not a calendar date", () => {
     expect(() => isWorkingDay("2026-02-30")).toThrow('"2026-02-30" is not a calendar date');
     expect(() => isWorkingDay("12 October")).toThrow("is not a calendar date");
     expect(() => addDays("2026-13-01", 1)).toThrow("is not a calendar date");
+    expect(() => workingDaysBetween("2026-12-01", "2026-12-99")).toThrow(
+      '"2026-12-99" is not a calendar date',
+    );
+    expect(() => workingDaysBetween("2026-13-01", "2026-12-01")).toThrow(
+      '"2026-13-01" is not a calendar date',
+    );
   });
 });
 
