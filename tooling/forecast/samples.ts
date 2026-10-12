@@ -93,8 +93,9 @@ export function partOf(body: string): number | null {
 const firstLine = (body: string) => body.split("\n")[0] ?? "";
 
 /**
- * Whether `body` names the branch as a whole name, not as part of a longer one. A full stop
- * before a space or the end of the body closes a sentence: a branch name does not end in one.
+ * Whether `body` names the branch. `<branch>-earlier`, `x-<branch>`, `<branch>.2` and
+ * `<branch>/again` do not name it. A full stop before a space or the end of the body closes a
+ * sentence: a branch name does not end in one.
  */
 function names(body: string, branch: string): boolean {
   const inName = /[\w./-]/;
