@@ -183,14 +183,14 @@ describe("bun run forecast: the command on recorded answers", () => {
     return path === PROGRAMME ? text.replace(/^Forecast column:.*$/m, STALE) : text;
   };
   /** Runs the command at a clock time on the recorded answers; what it printed, wrote and ran. */
-  function command(args: string[], clock: string) {
+  function command(args: string[], clock: string, read: Edges["read"] = documents) {
     const printed: string[] = [];
     const written = new Map<string, string>();
     const calls: string[] = [];
     const edges: Edges = {
       run: recordedRun(calls),
       now: () => Date.parse(clock),
-      read: documents,
+      read,
       write: (path, text) => {
         written.set(path, text);
       },
@@ -247,6 +247,26 @@ describe("bun run forecast: the command on recorded answers", () => {
     for (const one of report.milestones) {
       expect(text).toContain(`| ${one.p50} · ${one.p85}`);
     }
+  }, 60_000);
+
+  test("a forecast outside the tolerance is printed like any other: the command does not fail on it", () => {
+    // Every commitment moved to the calendar's last day: each P85 is then 5 or more working days before.
+    const far = (path: string) =>
+      path === PROGRAMME
+        ? documents(path).replace(
+            /^(\| \*\*M\d+ — [^|]*\|[^|]*\|[^|]*?)\d{4}-\d{2}-\d{2}/gm,
+            "$12027-12-31",
+          )
+        : documents(path);
+    const milestones = parseMilestones(far(PROGRAMME));
+    expect(milestones.length).toBeGreaterThan(0);
+    expect(milestones.map((one) => one.commitment)).toEqual(milestones.map(() => "2027-12-31"));
+    const { printed } = command(["--as-of", "2026-10-12"], CLOCK, far);
+    expect(printed).toHaveLength(1);
+    expect(printed[0]).toContain("\nAdvisory, never a gate (DZ-83).\n");
+    expect(printed[0]?.match(/ — outside the tolerance \(5 or more before\)$/gm)).toHaveLength(
+      milestones.length,
+    );
   }, 60_000);
 
   test("--graph prints the graph and runs neither git nor gh", () => {
