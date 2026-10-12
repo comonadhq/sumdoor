@@ -635,6 +635,24 @@ describe("--write", () => {
     expect(rewriteForecastColumn(once, report)).toBe(once);
   });
 
+  test("a milestone row and a `Forecast column:` line above §4 stay as they are", () => {
+    // Another section's table, with its Forecast column in another place.
+    const above = [
+      "## 3. Another section",
+      "",
+      "| Milestone | Forecast (P50 · P85) | Date |",
+      "|---|---|---|",
+      "| **M0 — a row of another table** | 2026-01-05 · 2026-01-06 | 2026-11-02 |",
+      "",
+      "Forecast column: of another table.",
+      "",
+      "",
+    ].join("\n");
+    expect(rewriteForecastColumn(above + SECTION_4, report)).toBe(
+      above + rewriteForecastColumn(SECTION_4, report),
+    );
+  });
+
   test("on the live programme.md it changes lines of §4 only, whatever §4 holds today", () => {
     const programme = readFileSync(join(ROOT, "docs/product/programme.md"), "utf8");
     const live = {
@@ -689,5 +707,14 @@ describe("--write", () => {
     expect(() =>
       rewriteForecastColumn(SECTION_4.replace("Forecast column:", "Forecast note:"), report),
     ).toThrow('programme.md §4: expected one "Forecast column:" line, found 0');
+  });
+
+  test("a second `## 4. Milestones` heading, or a second `Forecast column:` line in §4, is an error", () => {
+    expect(() => rewriteForecastColumn(`${SECTION_4}\n${SECTION_4}`, report)).toThrow(
+      'programme.md: expected one "## 4. Milestones" heading, found 2',
+    );
+    expect(() =>
+      rewriteForecastColumn(SECTION_4.replace(/^Forecast column:.*$/m, "$&\n$&"), report),
+    ).toThrow('programme.md §4: expected one "Forecast column:" line, found 2');
   });
 });
