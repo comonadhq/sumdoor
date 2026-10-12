@@ -181,7 +181,7 @@ describe("the random draws", () => {
 });
 
 describe("one run", () => {
-  test("a queue runs one session at a time, in its order", () => {
+  test("a lane's queue of sessions that wait for nothing runs one at a time, in its order", () => {
     const graph = graphOf(
       { "B01/S1": {}, "B01/S2": {}, "B02/S1": {} },
       { A: ["B01/S1", "B01/S2", "B02/S1"] },
