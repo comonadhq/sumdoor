@@ -465,10 +465,15 @@ export function criticalChain(
   const found = graph.milestones.find((one) => one.id === milestone);
   if (found === undefined) throw new Error(`${milestone} is not a milestone of the graph`);
   const plan = prepare(graph, merged);
+  runTypical(plan, basis);
+  return chainOf(plan, members(plan, found.members, milestone));
+}
+
+/** The run the critical chain is read from: every session takes the typical pair. */
+function runTypical(plan: Plan, basis: Basis): void {
   const pair = typicalPair(basis);
   setPairs(plan, () => pair);
   run(plan);
-  return chainOf(plan, members(plan, found.members, milestone));
 }
 
 function chainOf(plan: Plan, of: Node[]): string[] {
@@ -533,9 +538,7 @@ export function forecast(
       one.first.set(first, (one.first.get(first) ?? 0) + 1);
     }
   }
-  const pair = typicalPair(basis);
-  setPairs(plan, () => pair);
-  run(plan);
+  runTypical(plan, basis);
   const date = (times: number[], percent: number, where: string) => {
     const time = percentile(
       [...times].sort((a, b) => a - b),

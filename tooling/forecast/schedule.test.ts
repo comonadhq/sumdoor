@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { workingDaysBetween } from "./calendar";
+import { dateOfWorkingTime, workingDaysBetween } from "./calendar";
 import { expand, type Graph, type Lane, type Queue, readGraph } from "./graph";
 import {
   type Basis,
@@ -90,6 +90,8 @@ describe("the random draws", () => {
     // P(X ≤ 1.2) = (1.2 − 1)² / ((2 − 1)(1.4 − 1)) = 0.1; P(X ≤ 1.7) = 1 − (2 − 1.7)² / ((2 − 1)(2 − 1.4)) = 0.85.
     expect(triangular(0.1, 1.0, 1.4, 2.0)).toBeCloseTo(1.2, 12);
     expect(triangular(0.85, 1.0, 1.4, 2.0)).toBeCloseTo(1.7, 12);
+    // Above the mode's 0.4: P(X ≤ x) = 0.5 where (2 − x)² = 0.5 × 0.6.
+    expect(triangular(0.5, 1.0, 1.4, 2.0)).toBeCloseTo(2 - Math.sqrt(0.3), 12);
   });
 
   test("the lognormal factor has mean 1 and the coefficient of variation asked for", () => {
@@ -152,6 +154,18 @@ describe("the random draws", () => {
         overhead: 1.5,
       }),
     ).toEqual({ occupancy: 3, latency: 0.5 });
+    // The mean, not the middle value or the midrange: (1 + 1 + 4) / 3 and (0 + 0 + 3) / 3.
+    expect(
+      typicalPair({
+        kind: "measured",
+        pairs: [
+          { occupancy: 1, latency: 0 },
+          { occupancy: 1, latency: 0 },
+          { occupancy: 4, latency: 3 },
+        ],
+        overhead: 1,
+      }),
+    ).toEqual({ occupancy: 2, latency: 1 });
   });
 
   test("a percentile is the nearest rank: the 1,700th of 2,000 values for P85", () => {
@@ -248,6 +262,69 @@ describe("one run", () => {
       "B01/S1": 0,
       "B02/S1": 1,
       "B04/S1": 1,
+    });
+    // All four in one wave, one at a time: ops, then A, then B, then C — whatever order the graph lists them in.
+    const level = graphOf(
+      {
+        "B04/S1": { lane: "C" },
+        "B03/S1": { lane: "B" },
+        "B02/S1": { lane: "A" },
+        "B01/S1": { lane: "spine" },
+      },
+      queues,
+      { steps: [{ cap: 1, ops: 1, until: [] }] },
+    );
+    expect(starts(simulate(level, new Set(), unit))).toEqual({
+      "B01/S1": 0,
+      "B02/S1": 1,
+      "B03/S1": 2,
+      "B04/S1": 3,
+    });
+  });
+
+  test("a step lasts until every session of its block has merged, not until the first of them has", () => {
+    const graph = graphOf(
+      {
+        "B01/S1": { lane: "spine" },
+        "B01/S2": { lane: "spine", deps: ["B01/S1"] },
+        "B02/S1": {},
+      },
+      { ops: ["B01/S1", "B01/S2"], A: ["B02/S1"] },
+      {
+        steps: [
+          { cap: 1, ops: 1, until: ["B01"] },
+          { cap: 3, ops: 1, until: [] },
+        ],
+      },
+    );
+    // Lane A's session is ready from 0 and waits for B01/S2's merge at 2.
+    expect(starts(simulate(graph, new Set(), unit))).toEqual({
+      "B01/S1": 0,
+      "B01/S2": 1,
+      "B02/S1": 2,
+    });
+  });
+
+  test("a lane runs one session at a time in the step where ops runs two", () => {
+    const graph = graphOf(
+      {
+        "B01/S1": { lane: "spine" },
+        "B02/S1": { lane: "spine" },
+        "B03/S1": { lane: "spine" },
+        "B04/S1": {},
+        "B05/S1": {},
+      },
+      { ops: ["B01/S1", "B02/S1", "B03/S1"], A: ["B04/S1", "B05/S1"] },
+      { steps: [{ cap: 2, ops: 2, until: [] }] },
+    );
+    const trace = simulate(graph, new Set(["B01/S1", "B02/S1", "B03/S1"]), unit);
+    // Two may run and ops has nothing left: lane A still takes its two sessions one after the other.
+    expect(starts(trace)).toEqual({ "B04/S1": 0, "B05/S1": 1 });
+    // With its sessions unmerged, ops does run two at once in that step.
+    expect(starts(simulate(graph, new Set(["B04/S1", "B05/S1"]), unit))).toEqual({
+      "B01/S1": 0,
+      "B02/S1": 0,
+      "B03/S1": 1,
     });
   });
 
@@ -461,6 +538,7 @@ describe("need-by dates and the critical chain", () => {
         { code: "T3", gates: ["B01/S2", "B02/S2"] },
         { code: "T4", gates: ["B01/S1"] },
         { code: "T5", gates: [] },
+        { code: "T6", gates: ["B03/S1", "B02/S2", "B02/S1"] },
       ],
     },
   );
@@ -500,7 +578,57 @@ describe("need-by dates and the critical chain", () => {
       { ticket: "T3", date: "2026-10-12", session: "B01/S2" },
       { ticket: "T4", date: "2026-10-12", session: "B01/S1" },
       { ticket: "T5", date: null, session: null },
+      // Listed last of the three it gates, B02/S1 is the one that starts first, at 1.
+      { ticket: "T6", date: "2026-10-12", session: "B02/S1" },
     ]);
+  });
+
+  test("P50 and P85 are ranks 50 and 85 of the runs: a milestone's finish, a ticket's first start", () => {
+    const chain = graphOf(
+      { "B01/S1": {}, "B02/S1": { deps: ["B01"] } },
+      { A: ["B01/S1", "B02/S1"] },
+      {
+        milestones: [{ id: "M0", commitment: START, members: ["B01", "B02"] }],
+        tickets: [{ code: "T1", gates: ["B02"] }],
+      },
+    );
+    const basis: Basis = {
+      kind: "measured",
+      pairs: [1, 2, 3, 5, 8, 13].map((occupancy) => ({ occupancy, latency: 0 })),
+      overhead: 1,
+    };
+    const runs = 40;
+    // The same draws, replayed: a run resamples, then B01/S1 and B02/S1 take one pair each.
+    const random = mulberry32(SEED);
+    const firstStarts: number[] = [];
+    const finishes: number[] = [];
+    for (let index = 0; index < runs; index += 1) {
+      const draw = drawRun(basis, random);
+      const first = draw().occupancy;
+      firstStarts.push(first);
+      finishes.push(first + draw().occupancy);
+    }
+    /** The day of the value at rank ⌈percent × 40 / 100⌉, counted by hand: 20 for P50, 34 for P85. */
+    const day = (values: number[], rank: number) =>
+      dateOfWorkingTime(START, [...values].sort((a, b) => a - b)[rank - 1] ?? Number.NaN);
+    const result = forecast(chain, new Set(), basis, START, { runs });
+    expect(result.milestones[0]).toMatchObject({ p50: day(finishes, 20), p85: day(finishes, 34) });
+    expect(result.needBy).toEqual([
+      { ticket: "T1", date: day(firstStarts, 20), session: "B02/S1" },
+    ]);
+    // Neighbouring ranks and the mean fall on other days, so none of them can stand in.
+    const mean = firstStarts.reduce((sum, value) => sum + value, 0) / runs;
+    const others = [
+      day(finishes, 34),
+      day(finishes, 16),
+      day(finishes, 24),
+      day(firstStarts, 34),
+      day(firstStarts, 6),
+      dateOfWorkingTime(START, mean),
+    ];
+    expect(others).not.toContain(day(finishes, 20));
+    expect(others.slice(3)).not.toContain(day(firstStarts, 20));
+    expect(day(finishes, 34)).not.toBe(day(finishes, 32));
   });
 
   test("merged sessions leave a milestone reached and a ticket with nothing left to gate", () => {
@@ -543,8 +671,9 @@ describe("need-by dates and the critical chain", () => {
   });
 
   test("a start fixed by the slot's previous session, or by the cap, puts that session on the chain", () => {
+    // B03/S1 on lane B hands off at 1 too, and the graph lists it first: it is not what lane A waited for.
     const lane = graphOf(
-      { "B01/S1": {}, "B02/S1": {}, "B03/S1": { lane: "B" } },
+      { "B03/S1": { lane: "B" }, "B01/S1": {}, "B02/S1": {} },
       { A: ["B01/S1", "B02/S1"], B: ["B03/S1"] },
       { milestones: [{ id: "M0", commitment: START, members: ["B02"] }] },
     );
@@ -578,6 +707,60 @@ describe("need-by dates and the critical chain", () => {
       "B03/S1": 1.5,
     });
     expect(criticalChain(stepped, new Set(), late, "M0")).toEqual(["B01/S1", "B03/S1"]);
+  });
+
+  test("the chain is read from the run where every session takes the typical pair, not from a drawn run", () => {
+    // X then W on lane A; Z on lane C waits for X's merge. Mean pair: occupancy 1.75, latency 0.25,
+    // so X 0–1.75 merged 2, W 1.75–3.5 merged 3.75, Z 2–3.75 merged 4: Z is last, after X's merge.
+    const graph = graphOf(
+      { "B01/S1": {}, "B02/S1": { lane: "C", deps: ["B01/S1"] }, "B03/S1": {} },
+      { A: ["B01/S1", "B03/S1"], C: ["B02/S1"] },
+      { milestones: [{ id: "M0", commitment: START, members: ["B02", "B03"] }] },
+    );
+    const spread: Basis = {
+      kind: "measured",
+      pairs: [
+        { occupancy: 3, latency: 0 },
+        { occupancy: 0.5, latency: 0.5 },
+      ],
+      overhead: 1,
+    };
+    expect(typicalPair(spread)).toEqual({ occupancy: 1.75, latency: 0.25 });
+    expect(criticalChain(graph, new Set(), spread, "M0")).toEqual(["B01/S1", "B02/S1"]);
+    /** The last of `runs` drawn runs, replayed: each session takes one pair, in the graph's order. */
+    const lastDrawn = (runs: number) => {
+      const random = mulberry32(SEED);
+      let pairs = new Map<string, Pair>();
+      for (let index = 0; index < runs; index += 1) {
+        const draw = drawRun(spread, random);
+        pairs = new Map(graph.sessions.map((session) => [session.id, draw()]));
+      }
+      return simulate(graph, new Set(), (id) => pairs.get(id) ?? unit());
+    };
+    // A number of runs whose last drawn run ends with W, not Z: its chain would be X → W.
+    const runs = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].find((count) => {
+      const trace = lastDrawn(count);
+      return (trace.get("B03/S1")?.merge ?? 0) > (trace.get("B02/S1")?.merge ?? 0);
+    });
+    expect(runs).toBeDefined();
+    expect(forecast(graph, new Set(), spread, START, { runs }).milestones[0]?.chain).toBe(
+      "B01 → B02",
+    );
+    // A pair of occupancy 1 and no latency would end W and Z together, and the walk would start from W.
+    expect(criticalChain(graph, new Set(), day, "M0")).toEqual(["B01/S1", "B03/S1"]);
+  });
+
+  test("when two dependencies merge at the instant a session starts, the one of its own block is followed", () => {
+    const graph = graphOf(
+      {
+        "B02/S1": { lane: "B" },
+        "B01/S1": {},
+        "B01/S2": { deps: ["B02/S1", "B01/S1"] },
+      },
+      { A: ["B01/S1", "B01/S2"], B: ["B02/S1"] },
+      { milestones: [{ id: "M0", commitment: START, members: ["B01"] }] },
+    );
+    expect(criticalChain(graph, new Set(), day, "M0")).toEqual(["B01/S1", "B01/S2"]);
   });
 
   test("a chain is printed by block: a whole block by its id, a run of sessions as a range", () => {
@@ -643,23 +826,84 @@ describe("the forecast", () => {
     M5: "2027-02-10",
     M6: "2027-03-05",
   };
-  const distances = () =>
+  const SEEDED_P50: Record<string, string> = {
+    M0: "2026-10-28",
+    M1: "2026-11-18",
+    M2: "2026-12-07",
+    M3: "2026-12-16",
+    M4: "2027-01-07",
+    M5: "2027-01-22",
+    M6: "2027-02-11",
+  };
+  const prior = forecast(frozen(), new Set(), { kind: "prior" }, START);
+  const distances = (seeded: Record<string, string>, of: "p50" | "p85") =>
     Object.fromEntries(
-      forecast(frozen(), new Set(), { kind: "prior" }, START).milestones.map((one) => [
+      prior.milestones.map((one) => [
         one.id,
-        workingDaysBetween(SEEDED[one.id] ?? "", one.p85 ?? ""),
+        workingDaysBetween(seeded[one.id] ?? "", one[of] ?? ""),
       ]),
     );
 
   test("from the frozen graph with nothing merged, the prior's P85s are within 2 working days of the plan's seeded forecasts for M0, M1, M2, M3 and M6", () => {
-    const measured = distances();
+    const measured = distances(SEEDED, "p85");
     for (const id of ["M0", "M1", "M2", "M3", "M6"]) {
       expect([id, Math.abs(measured[id] ?? Number.NaN) <= 2]).toEqual([id, true]);
     }
-  }, 60_000);
+  });
 
   test("M4 and M5 land 3 working days after their seeded P85s, outside that tolerance", () => {
-    expect(distances()).toEqual({ M0: 0, M1: 0, M2: 1, M3: 0, M4: 3, M5: 3, M6: 2 });
+    expect(distances(SEEDED, "p85")).toEqual({ M0: 0, M1: 0, M2: 1, M3: 0, M4: 3, M5: 3, M6: 2 });
+  });
+
+  test("the prior's P50s land 0 to 3 working days after the seeded ones", () => {
+    expect(prior.milestones.map((one) => [one.id, one.p50])).toEqual([
+      ["M0", "2026-10-28"],
+      ["M1", "2026-11-18"],
+      ["M2", "2026-12-08"],
+      ["M3", "2026-12-17"],
+      ["M4", "2027-01-12"],
+      ["M5", "2027-01-26"],
+      ["M6", "2027-02-15"],
+    ]);
+    expect(distances(SEEDED_P50, "p50")).toEqual({
+      M0: 0,
+      M1: 0,
+      M2: 1,
+      M3: 1,
+      M4: 3,
+      M5: 2,
+      M6: 2,
+    });
+  });
+
+  test("the prior's need-by dates for four tickets of the frozen graph, with the session each names", () => {
+    const of = (code: string) => {
+      const found = prior.needBy.find((one) => one.ticket === code);
+      return [found?.date, found?.session];
+    };
+    expect([of("T5"), of("P7"), of("P1"), of("R18")]).toEqual([
+      ["2026-10-16", "B04/S1"],
+      ["2026-10-23", "B07/S1"],
+      ["2026-11-25", "B15/S1"],
+      ["2027-01-08", "B27/S7"],
+    ]);
+    // B32 runs S1b first, so that is the session T11 and R17 are needed before.
+    expect(of("T11")).toEqual(["2027-01-22", "B32/S1b"]);
+    expect(of("R17")).toEqual(["2027-01-22", "B32/S1b"]);
+  });
+
+  test("each milestone's chain is the one read from the typical-pair run of the frozen graph", () => {
+    expect(prior.milestones[0]?.chain).toBe("B01 → B02 → B04/S1–S5 → B06");
+    for (const one of prior.milestones) {
+      const chain = criticalChain(frozen(), new Set(), { kind: "prior" }, one.id);
+      expect([one.id, one.chain]).toEqual([one.id, compressChain(frozen(), chain)]);
+    }
+  });
+
+  test("without a number of runs the forecast makes 2,000", () => {
+    const graph = frozen();
+    expect(forecast(graph, new Set(), { kind: "prior" }, START, { runs: RUNS })).toEqual(prior);
+    expect(forecast(graph, new Set(), { kind: "prior" }, START, { runs: 200 })).not.toEqual(prior);
   }, 60_000);
 
   test("a forecast that runs past the calendar's end names the milestone and the percentile", () => {
