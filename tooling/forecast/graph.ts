@@ -153,8 +153,9 @@ function isRule(line: string): boolean {
 
 /**
  * The first table under `lines` whose header row holds every name in `columns`. It ends at the
- * first blank line. A line before that which is not a row of the header's width is an error, and
- * so are rows further down the section that no header of their own opens: nothing would read them.
+ * first blank line. A line between its `|---|` line and that blank line which is not a row of the
+ * header's width is an error, and so are rows further down the section that no header of their own
+ * opens: nothing would read them.
  */
 function findTable(lines: string[], columns: readonly string[], where: string): Table {
   const at = lines.findIndex((line) => {
