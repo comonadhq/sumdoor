@@ -31,7 +31,7 @@ function frozenGraph(): Graph {
   return readGraph(parsed);
 }
 
-/** A `Run` that answers `git` and `gh` from what was recorded on 2026-10-12, and counts its calls. */
+/** A `Run` that answers `git` and `gh` from what was recorded on 2026-10-12. */
 function recordedRun(calls: string[] = []): Run {
   const parsed: unknown = JSON.parse(
     readFileSync(join(FIXTURES, "records-2026-10-12.json"), "utf8"),
