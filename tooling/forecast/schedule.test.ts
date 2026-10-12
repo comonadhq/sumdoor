@@ -447,6 +447,38 @@ describe("one run", () => {
     expect(simulate(graph, new Set(["B01/S1", "B01/S2", "B02/S1"]), unit).size).toBe(0);
   });
 
+  test("a session merged before the start has merged for a concurrency step and for the pull's gate", () => {
+    const graph = graphOf(
+      {
+        "B01/S1": { lane: "spine" },
+        "B02/S1": {},
+        "B04/S1": { lane: "B" },
+        "B03/S1": { lane: "B" },
+      },
+      { ops: ["B01/S1", "B03/S1"], A: ["B02/S1"], B: ["B04/S1", "B03/S1"] },
+      {
+        steps: [
+          { cap: 1, ops: 1, until: ["B01"] },
+          { cap: 3, ops: 1, until: [] },
+        ],
+        pull: { sessions: ["B03/S1"], after: ["B01"] },
+      },
+    );
+    // B01/S1 has merged: the run opens in the second step and ops pulls at once, so three start at 0.
+    expect(Object.fromEntries(simulate(graph, new Set(["B01/S1"]), unit))).toEqual({
+      "B02/S1": { start: 0, handoff: 1, merge: 1, queue: "A" },
+      "B04/S1": { start: 0, handoff: 1, merge: 1, queue: "B" },
+      "B03/S1": { start: 0, handoff: 1, merge: 1, queue: "ops" },
+    });
+    // Unmerged, it runs alone first, and the others wait for its merge at 1.
+    expect(starts(simulate(graph, new Set(), unit))).toEqual({
+      "B01/S1": 0,
+      "B02/S1": 1,
+      "B04/S1": 1,
+      "B03/S1": 1,
+    });
+  });
+
   test("a session that takes no time lets the next one start at the same instant", () => {
     const graph = graphOf(
       { "B01/S1": {}, "B01/S2": { deps: ["B01/S1"] }, "B02/S1": { deps: ["B01"] } },
