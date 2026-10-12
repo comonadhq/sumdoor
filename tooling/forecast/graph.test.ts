@@ -295,7 +295,7 @@ describe("§5 Depends on", () => {
       "§5 B09 Depends on: the range S2–S1 runs backwards in B09",
     );
     expect(() => parseDependsOn("B09", "T1 for S1–S2 and S2", numbered(2))).toThrow(
-      '§5 B09 Depends on: S2 is named twice in "S2"',
+      /^§5 B09 Depends on: S2 is named twice$/,
     );
   });
 });

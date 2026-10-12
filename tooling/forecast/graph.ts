@@ -223,7 +223,7 @@ function resolveSpans(spans: Span[], block: string, listed: string[], where: str
     if (last === -1) throw new Error(`${where}: ${to} is not a session of ${block}`);
     if (last < first) throw new Error(`${where}: the range ${text} runs backwards in ${block}`);
     for (const name of listed.slice(first, last + 1)) {
-      if (names.includes(name)) throw new Error(`${where}: ${name} is named twice in "${text}"`);
+      if (names.includes(name)) throw new Error(`${where}: ${name} is named twice`);
       names.push(name);
     }
   }
