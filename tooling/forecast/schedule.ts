@@ -135,7 +135,7 @@ type Node = {
   merge: number;
   queue: Queue | null;
 };
-/** A queue during a run: `waiting` holds its sessions not yet started, `ready` how many of them wait for nothing. */
+/** A queue during a run: `waiting` holds its sessions not yet started; while `ready` is 0 each of them waits for a dependency. */
 type Slot = { key: Queue; nodes: Node[]; waiting: Node[]; ready: number; running: number };
 type Plan = {
   nodes: Node[];
