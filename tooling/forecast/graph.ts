@@ -137,7 +137,16 @@ function rowCells(line: string): string[] | null {
 
 type Table = { header: string[]; rows: { cells: string[]; text: string }[] };
 
-/** The first table under `lines` whose header row holds every name in `columns`. */
+/** The `|---|---|` line under a table's header. */
+function isRule(line: string): boolean {
+  return rowCells(line)?.every((cell) => /^:?-+:?$/.test(cell)) === true;
+}
+
+/**
+ * The first table under `lines` whose header row holds every name in `columns`. It ends at the
+ * first blank line. A line before that which is not a row of the header's width is an error, and
+ * so are rows further down the section that no header of their own opens: nothing would read them.
+ */
 function findTable(lines: string[], columns: readonly string[], where: string): Table {
   const at = lines.findIndex((line) => {
     const header = rowCells(line);
@@ -146,16 +155,32 @@ function findTable(lines: string[], columns: readonly string[], where: string): 
   const header = at === -1 ? null : rowCells(lines[at] ?? "");
   if (header === null)
     throw new Error(`${where}: no table with the columns ${columns.join(" | ")}`);
+  if (!isRule(lines[at + 1] ?? "")) {
+    throw new Error(`${where}: the table's header is not followed by a |---| line`);
+  }
   const rows: Table["rows"] = [];
-  for (const line of lines.slice(at + 2)) {
+  let end = at + 2;
+  for (; end < lines.length; end += 1) {
+    const line = lines[end] ?? "";
+    if (line.trim() === "") break;
     const cells = rowCells(line);
-    if (cells === null) break;
+    if (cells === null) throw new Error(`${where}: a line inside the table is not a row: ${line}`);
     if (cells.length !== header.length) {
       throw new Error(
         `${where}: a row has ${cells.length} cells and the header has ${header.length}: ${line}`,
       );
     }
     rows.push({ cells, text: line });
+  }
+  const piped = (index: number) => (lines[index] ?? "").trim().startsWith("|");
+  for (let index = end; index < lines.length; index += 1) {
+    if (!piped(index)) continue;
+    if (!isRule(lines[index + 1] ?? "")) {
+      throw new Error(
+        `${where}: a row below the table's end belongs to no table: ${lines[index] ?? ""}`,
+      );
+    }
+    while (piped(index + 1)) index += 1;
   }
   return { header, rows };
 }

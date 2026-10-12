@@ -751,6 +751,106 @@ describe("a small plan as a graph", () => {
   });
 });
 
+describe("the tables of programme.md", () => {
+  const text = programme(BASE);
+  const briefs = new Map(
+    BASE.rows.map((row) => [row.block, stub(numbered(SIZES[row.block] ?? 0))]),
+  );
+  const whole = parseGraph(text, briefs, NO_RULES);
+  /** The one line of the plan that starts with `start`. */
+  const line = (start: string): string => {
+    const found = text.split("\n").filter((one) => one.startsWith(start));
+    if (found.length !== 1) throw new Error(`${found.length} lines start with "${start}"`);
+    return found[0] ?? "";
+  };
+  /** The plan with one line replaced, parsed. */
+  const edited = (start: string, change: (row: string) => string) => {
+    const row = line(start);
+    return parseGraph(
+      text.replace(row, () => change(row)),
+      briefs,
+      NO_RULES,
+    );
+  };
+  const B05 = "| [B05](./blocks/B05.md)";
+  const M2 = "| **M2 — Name**";
+  const W2 = "| **W2 Name**";
+
+  test("a blank line inside a table is an error naming the first row left below it", () => {
+    expect(() => edited(B05, (row) => `\n${row}`)).toThrow(
+      `programme.md §5: a row below the table's end belongs to no table: ${line(B05)}`,
+    );
+    expect(() => edited(M2, (row) => `\n${row}`)).toThrow(
+      `programme.md §4: a row below the table's end belongs to no table: ${line(M2)}`,
+    );
+    expect(() => edited(W2, (row) => `\n${row}`)).toThrow(
+      `programme.md §2: a row below the table's end belongs to no table: ${line(W2)}`,
+    );
+  });
+
+  test("a row without its closing pipe, or a sentence straight under a row, is an error naming the line", () => {
+    const open = (row: string) => row.replace(/ \|$/, "");
+    expect(() => edited(B05, open)).toThrow(
+      `programme.md §5: a line inside the table is not a row: ${open(line(B05))}`,
+    );
+    expect(() => edited(M2, open)).toThrow(
+      `programme.md §4: a line inside the table is not a row: ${open(line(M2))}`,
+    );
+    expect(() => edited(W2, open)).toThrow(
+      `programme.md §2: a line inside the table is not a row: ${open(line(W2))}`,
+    );
+    expect(() => edited(B05, (row) => `${row}\nTotals come next.`)).toThrow(
+      "programme.md §5: a line inside the table is not a row: Totals come next.",
+    );
+  });
+
+  test("a row with more or fewer cells than the header is an error naming the row", () => {
+    const wide = (row: string) => row.replace("| a title |", "| a title | and more |");
+    expect(() => edited(B05, wide)).toThrow(
+      `programme.md §5: a row has 8 cells and the header has 7: ${wide(line(B05))}`,
+    );
+    const narrow = (row: string) => row.replace("| a sentence |", "|");
+    expect(() => edited(M2, narrow)).toThrow(
+      `programme.md §4: a row has 5 cells and the header has 6: ${narrow(line(M2))}`,
+    );
+  });
+
+  test("a header with no |---| line under it is an error", () => {
+    // §4's is the only table of the plan that is six columns wide.
+    const rule = "\n|---|---|---|---|---|---|\n";
+    expect(text.split(rule)).toHaveLength(2);
+    expect(() => parseGraph(text.replace(rule, "\n"), briefs, NO_RULES)).toThrow(
+      "programme.md §4: the table's header is not followed by a |---| line",
+    );
+  });
+
+  test("an escaped pipe inside a cell is not the end of the cell", () => {
+    expect(
+      edited(B05, (row) => row.replace("a title", String.raw`a title \| in two parts`)),
+    ).toEqual(whole);
+  });
+
+  test("a second table below, under its own header, is left alone, whatever its width", () => {
+    const below = (width: number) =>
+      [
+        `|${" Edge |".repeat(width)}`,
+        `|${"---|".repeat(width)}`,
+        `|${" [B09](./blocks/B09.md) |".repeat(width)}`,
+      ].join("\n");
+    for (const width of [2, 7]) {
+      expect(
+        parseGraph(
+          text.replace("Totals: none.", () => below(width)),
+          briefs,
+          NO_RULES,
+        ),
+      ).toEqual(whole);
+    }
+    // §2's own second table, three columns wide, sits under the waves table in every plan here.
+    expect(text).toContain("| Lane | Context | Stack lane |\n|---|---|---|\n| A | Ledger | `a` |");
+  });
+});
+
 describe("the live documents", () => {
   const ledger = parseLedger(PROGRAMME);
   const graph = parseGraph(PROGRAMME, BRIEFS);
