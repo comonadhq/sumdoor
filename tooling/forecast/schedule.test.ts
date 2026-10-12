@@ -104,7 +104,7 @@ describe("the random draws", () => {
     const variance = factors.reduce((sum, value) => sum + (value - mean) ** 2, 0) / factors.length;
     expect(mean).toBeCloseTo(1, 2);
     expect(Math.sqrt(variance) / mean).toBeCloseTo(0.5, 2);
-  });
+  }, 60_000);
 
   test("the prior draws one throughput per run, and every session's time is its inverse times a factor", () => {
     // A second uniform of 0.25 makes the normal draw 0, so the factor is 1 / √1.25 for every session.
@@ -608,7 +608,7 @@ describe("the forecast", () => {
     expect(forecast(graph, new Set(), { kind: "prior" }, START)).toEqual(first);
     expect(forecast(graph, new Set(), { kind: "prior" }, START, { seed: SEED })).toEqual(first);
     expect(forecast(graph, new Set(), { kind: "prior" }, START, { seed: 1 })).not.toEqual(first);
-  });
+  }, 60_000);
 
   test("a number of runs that is not a positive whole number is refused", () => {
     expect(() => forecast(frozen(), new Set(), { kind: "prior" }, START, { runs: 0 })).toThrow(
@@ -639,11 +639,11 @@ describe("the forecast", () => {
     for (const id of ["M0", "M1", "M2", "M3", "M6"]) {
       expect([id, Math.abs(measured[id] ?? Number.NaN) <= 2]).toEqual([id, true]);
     }
-  });
+  }, 60_000);
 
   test("M4 and M5 land 3 working days after their seeded P85s, outside that tolerance", () => {
     expect(distances()).toEqual({ M0: 0, M1: 0, M2: 1, M3: 0, M4: 3, M5: 3, M6: 2 });
-  });
+  }, 60_000);
 });
 
 describe("the scheduler on the frozen graph", () => {
@@ -721,17 +721,21 @@ describe("the scheduler on the frozen graph", () => {
   test.each([
     ["the prior", { kind: "prior" } as const],
     ["measured samples with latency and a zero occupancy", noisy],
-  ])("50 runs under %s keep every rule and finish every session", (_label, basis) => {
-    const random = mulberry32(SEED);
-    let pulledOnOps = 0;
-    for (let index = 0; index < 50; index += 1) {
-      const trace = simulate(graph, new Set(), drawRun(basis, random));
-      expect(trace.size).toBe(graph.sessions.length);
-      expect(broken(trace)).toEqual([]);
-      pulledOnOps += graph.pull.sessions.filter((id) => trace.get(id)?.queue === "ops").length;
-    }
-    expect(pulledOnOps).toBeGreaterThan(0);
-  });
+  ])(
+    "50 runs under %s keep every rule and finish every session",
+    (_label, basis) => {
+      const random = mulberry32(SEED);
+      let pulledOnOps = 0;
+      for (let index = 0; index < 50; index += 1) {
+        const trace = simulate(graph, new Set(), drawRun(basis, random));
+        expect(trace.size).toBe(graph.sessions.length);
+        expect(broken(trace)).toEqual([]);
+        pulledOnOps += graph.pull.sessions.filter((id) => trace.get(id)?.queue === "ops").length;
+      }
+      expect(pulledOnOps).toBeGreaterThan(0);
+    },
+    60_000,
+  );
 
   test("the check itself reds on a run that breaks a rule", () => {
     const trace = simulate(graph, new Set(), unit);

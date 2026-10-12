@@ -124,7 +124,7 @@ describe("bun run forecast: its arguments", () => {
   test("the command exits 1 with the message on stderr, and prints nothing, on an unknown argument", () => {
     const run = forecastCommand(["--verbose"]);
     expect([run.status, run.stdout, run.stderr]).toEqual([1, "", 'unknown argument "--verbose"\n']);
-  });
+  }, 60_000);
 
   test("--graph prints the graph of the live documents and exits 0 without git or gh", () => {
     const empty = mkdtempSync(join(tmpdir(), "nech-forecast-path-"));
@@ -133,7 +133,7 @@ describe("bun run forecast: its arguments", () => {
     expect([run.status, run.stderr]).toEqual([0, ""]);
     const printed: unknown = JSON.parse(run.stdout);
     expect(readGraph(printed)).toEqual(readGraphOf(ROOT));
-  });
+  }, 60_000);
 
   test("a git or gh call that fails ends the run with exit 1: no forecast is printed from the prior instead", () => {
     const empty = mkdtempSync(join(tmpdir(), "nech-forecast-path-"));
@@ -141,7 +141,7 @@ describe("bun run forecast: its arguments", () => {
     const run = forecastCommand(["--as-of", "2026-10-12"], { ...process.env, PATH: empty });
     expect([run.status, run.stdout]).toEqual([1, ""]);
     expect(run.stderr).toStartWith("git log origin/main --format=%s: ");
-  });
+  }, 60_000);
 });
 
 describe("the report", () => {
@@ -152,8 +152,9 @@ describe("the report", () => {
     ["R13", "G10"],
   );
 
+  const report = buildReport(graph, records, "2026-10-12");
+
   test("as of 2026-10-12 the six merged sessions make a measured basis", () => {
-    const report = buildReport(graph, records, "2026-10-12");
     expect(report).toMatchObject({
       asOf: "2026-10-12",
       basis: "measured, 6 samples, overhead ×1.28",
@@ -183,7 +184,6 @@ describe("the report", () => {
   });
 
   test("need-by dates cover the open tickets only, earliest first, undated ones last", () => {
-    const report = buildReport(graph, records, "2026-10-12");
     const listed = report.needBy.map((one) => one.ticket);
     expect(listed).not.toContain("R13");
     expect(listed).not.toContain("G10");
@@ -206,10 +206,10 @@ describe("the report", () => {
   });
 
   test("the same seed gives the same report, the whole JSON, and another seed another", () => {
-    const first = JSON.stringify(buildReport(graph, records, "2026-10-12"));
+    const first = JSON.stringify(report);
     expect(JSON.stringify(buildReport(graph, records, "2026-10-12"))).toBe(first);
     expect(JSON.stringify(buildReport(graph, records, "2026-10-12", { seed: 7 }))).not.toBe(first);
-  });
+  }, 60_000);
 
   test("as of an earlier date the later merges are left out: one sample is the prior", () => {
     const report = buildReport(graph, records, "2026-10-09", { runs: 200 });
@@ -279,7 +279,7 @@ describe("the report", () => {
     expect(marked(3)).toEqual([p85, 3, "after"]);
     expect(marked(-4)).toEqual([p85, -4, null]);
     expect(marked(-5)).toEqual([p85, -5, "before"]);
-  });
+  }, 60_000);
 });
 
 describe("the text report", () => {

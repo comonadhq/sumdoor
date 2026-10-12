@@ -120,7 +120,12 @@ type Node = {
   needs: { reference: string; nodes: Node[] }[];
   deps: Node[];
   dependants: Node[];
+  /** The queues that list it. */
+  slots: Slot[];
+  /** A pull session: `ops` may start it only once the pull's gate has merged. */
   pulled: boolean;
+  /** One of the sessions the pull's gate waits for. */
+  gate: boolean;
   occupancy: number;
   latency: number;
   state: number;
@@ -130,7 +135,8 @@ type Node = {
   merge: number;
   queue: Queue | null;
 };
-type Slot = { key: Queue; nodes: Node[]; running: number };
+/** A queue during a run: `waiting` holds its sessions not yet started, `ready` how many of them wait for nothing. */
+type Slot = { key: Queue; nodes: Node[]; waiting: Node[]; ready: number; running: number };
 type Plan = {
   nodes: Node[];
   /** The sessions a reference stands for; an Error naming `where` when it stands for none. */
@@ -150,7 +156,9 @@ function prepare(graph: Graph, merged: ReadonlySet<string>): Plan {
     needs: [],
     deps: [],
     dependants: [],
+    slots: [],
     pulled: graph.pull.sessions.includes(session.id),
+    gate: false,
     occupancy: 0,
     latency: 0,
     state: WAITING,
@@ -185,16 +193,21 @@ function prepare(graph: Graph, merged: ReadonlySet<string>): Plan {
     node.deps = [...new Set(node.needs.flatMap((need) => need.nodes))];
     for (const dep of node.deps) dep.dependants.push(node);
   }
-  const slots = QUEUES.map((key) => ({
+  const slots: Slot[] = QUEUES.map((key) => ({
     key,
     nodes: graph.queues[key].flatMap((id) => resolve(id, `queue ${key}`)),
+    waiting: [],
+    ready: 0,
     running: 0,
   }));
+  for (const slot of slots) for (const node of slot.nodes) node.slots.push(slot);
   for (const node of nodes) {
-    if (!node.done && !slots.some((slot) => slot.nodes.includes(node))) {
-      throw new Error(`${node.id} is in no queue`);
-    }
+    if (!node.done && node.slots.length === 0) throw new Error(`${node.id} is in no queue`);
   }
+  const pullAfter = graph.pull.after.flatMap((reference) =>
+    resolve(reference, "the ops pull waits for"),
+  );
+  for (const node of pullAfter) node.gate = true;
   const steps = graph.steps.map((step) => ({
     cap: step.cap,
     ops: step.ops,
@@ -215,9 +228,7 @@ function prepare(graph: Graph, merged: ReadonlySet<string>): Plan {
     slots,
     steps,
     last,
-    pullAfter: graph.pull.after.flatMap((reference) =>
-      resolve(reference, "the ops pull waits for"),
-    ),
+    pullAfter,
   };
 }
 
@@ -247,15 +258,28 @@ function run(plan: Plan): void {
     node.unmet = node.deps.filter((dep) => !dep.done).length;
     if (!node.done) left += 1;
   }
-  for (const slot of plan.slots) slot.running = 0;
+  for (const slot of plan.slots) {
+    slot.waiting = slot.nodes.filter((node) => !node.done);
+    slot.ready = slot.waiting.filter((node) => node.unmet === 0).length;
+    slot.running = 0;
+  }
+  let gateLeft = plan.pullAfter.filter((node) => !node.done).length;
+  let stepAt = 0;
   let running: Node[] = [];
   let landing: Node[] = [];
   let now = 0;
-  const pullOpen = () => plan.pullAfter.every((node) => node.state === MERGED);
+  const stepNow = () => {
+    for (let step = plan.steps[stepAt]; step !== undefined; step = plan.steps[stepAt]) {
+      if (step.until.some((node) => node.state !== MERGED)) return step;
+      stepAt += 1;
+    }
+    return plan.last;
+  };
   const startable = (slot: Slot): Node | null => {
-    for (const node of slot.nodes) {
-      if (node.state !== WAITING || node.unmet > 0) continue;
-      if (slot.key === "ops" && node.pulled && !pullOpen()) continue;
+    if (slot.ready === 0) return null;
+    for (const node of slot.waiting) {
+      if (node.unmet > 0) continue;
+      if (slot.key === "ops" && node.pulled && gateLeft > 0) continue;
       return node;
     }
     return null;
@@ -263,23 +287,32 @@ function run(plan: Plan): void {
   while (left > 0) {
     for (let moved = true; moved; ) {
       moved = false;
-      for (const node of running.filter((one) => one.handoff <= now)) {
+      for (const node of running) {
+        if (node.handoff > now) continue;
         node.state = LANDING;
         landing.push(node);
-        for (const slot of plan.slots) if (slot.key === node.queue) slot.running -= 1;
+        for (const slot of node.slots) if (slot.key === node.queue) slot.running -= 1;
         moved = true;
       }
-      running = running.filter((node) => node.state === RUNNING);
-      for (const node of landing.filter((one) => one.merge <= now)) {
+      if (moved) running = running.filter((node) => node.state === RUNNING);
+      let merged = false;
+      for (const node of landing) {
+        if (node.merge > now) continue;
         node.state = MERGED;
         left -= 1;
-        for (const dependant of node.dependants) dependant.unmet -= 1;
+        if (node.gate) gateLeft -= 1;
+        for (const dependant of node.dependants) {
+          dependant.unmet -= 1;
+          if (dependant.unmet === 0) for (const slot of dependant.slots) slot.ready += 1;
+        }
+        merged = true;
+      }
+      if (merged) {
+        landing = landing.filter((node) => node.state === LANDING);
         moved = true;
       }
-      landing = landing.filter((node) => node.state === LANDING);
       for (;;) {
-        const step =
-          plan.steps.find((one) => one.until.some((node) => node.state !== MERGED)) ?? plan.last;
+        const step = stepNow();
         if (running.length >= step.cap) break;
         // The lower wave first, then ops, A, B, C: the order of `slots`.
         let next: { node: Node; slot: Slot } | null = null;
@@ -295,15 +328,21 @@ function run(plan: Plan): void {
         node.start = now;
         node.handoff = now + node.occupancy;
         node.merge = node.handoff + node.latency;
+        for (const listed of node.slots) {
+          listed.waiting.splice(listed.waiting.indexOf(node), 1);
+          listed.ready -= 1;
+        }
         slot.running += 1;
         running.push(node);
         moved = true;
       }
     }
     if (left === 0) break;
-    const times = [...running.map((node) => node.handoff), ...landing.map((node) => node.merge)];
-    if (times.length === 0) throw new Error(stuck(plan));
-    now = Math.min(...times);
+    let next = Number.POSITIVE_INFINITY;
+    for (const node of running) next = Math.min(next, node.handoff);
+    for (const node of landing) next = Math.min(next, node.merge);
+    if (next === Number.POSITIVE_INFINITY) throw new Error(stuck(plan));
+    now = next;
   }
 }
 
