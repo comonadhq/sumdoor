@@ -479,22 +479,42 @@ describe("--write", () => {
     expect(rewriteForecastColumn(once, report)).toBe(once);
   });
 
-  test("on the live programme.md it changes lines of §4 only", () => {
+  test("on the live programme.md it changes lines of §4 only, whatever §4 holds today", () => {
     const programme = readFileSync(join(ROOT, "docs/product/programme.md"), "utf8");
     const live = {
-      ...report,
+      asOf: "2027-06-03",
+      basis: "measured, 20 samples, overhead ×1.11",
       milestones: parseMilestones(programme).map((one) =>
         line(one.id, { p50: "2027-06-01", p85: "2027-06-02" }),
       ),
     };
+    const written =
+      "Forecast column: as of 2027-06-03, measured, 20 samples, overhead ×1.11 — written by `bun run forecast --write`.";
     const before = programme.split("\n");
-    const after = rewriteForecastColumn(programme, live).split("\n");
+    const text = rewriteForecastColumn(programme, live);
+    const after = text.split("\n");
     const from = before.indexOf("## 4. Milestones");
     const to = before.indexOf("## 5. Block ledger");
+    expect(from).toBeGreaterThan(0);
+    expect(to).toBeGreaterThan(from);
     expect(after).toHaveLength(before.length);
-    const changed = after.flatMap((text, index) => (text === before[index] ? [] : [index]));
-    expect(changed).toHaveLength(live.milestones.length + 1);
-    expect(changed.every((index) => index > from && index < to)).toBe(true);
+    expect(after.slice(0, from + 1)).toEqual(before.slice(0, from + 1));
+    expect(after.slice(to)).toEqual(before.slice(to));
+    // Inside §4 a line either stayed or is a milestone row or the Forecast column line as written.
+    for (const [index, row] of after.entries()) {
+      if (row === before[index]) continue;
+      const id = /^\| \*\*(M\d+) — /.exec(row)?.[1];
+      if (id === undefined) expect(row).toBe(written);
+      else expect(forecastCell(text, id)?.startsWith("2027-06-01 · 2027-06-02")).toBe(true);
+    }
+    expect(live.milestones.length).toBeGreaterThan(0);
+    for (const one of live.milestones) {
+      expect([one.id, forecastCell(text, one.id)?.slice(0, 23)]).toEqual([
+        one.id,
+        "2027-06-01 · 2027-06-02",
+      ]);
+    }
+    expect(after.filter((row) => row.startsWith("Forecast column:"))).toEqual([written]);
   });
 
   test("a §4 it cannot restate is an error naming what is missing", () => {
