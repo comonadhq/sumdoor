@@ -711,7 +711,7 @@ describe("a small plan as a graph", () => {
     ).toThrow("§2 W1 Lane A: B02/S3 is listed in W1 and §5 runs it in W2");
   });
 
-  test("a wave §2's table has no row for is an error, in §5 and in §4", () => {
+  test("a wave §2's table has no row for is an error, in a scheduled block's §5 cell and in §4", () => {
     const known = "is not a wave of §2's table (W0, W1, W2)";
     const extra: Row = { block: "B06", place: "W9·spine", estimate: "1", deps: "B05" };
     expect(() => graphOf({ ...BASE, rows: [...BASE.rows, extra] })).toThrow(
