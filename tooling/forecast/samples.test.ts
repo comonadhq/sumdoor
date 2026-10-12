@@ -583,7 +583,7 @@ describe("the readers", () => {
     }
   });
 
-  test("output that is not what the command should print is an error naming the command", () => {
+  test("output that is not JSON, an unmerged PR, a missing field, and a list or an object of the wrong kind are errors naming the command", () => {
     const answers = recorded();
     const pull =
       "gh pr view 236 -R nech-ai/nech --json number,title,body,headRefName,mergedAt,comments,commits";
