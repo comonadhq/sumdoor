@@ -1107,6 +1107,17 @@ describe("the scheduler on the frozen graph", () => {
     return out;
   }
 
+  test("B25/S7, in W3, waits for B25/S2 and not for S3–S6, which run in W4; B22/S10 waits for B22/S8", () => {
+    const one = (id: string) => graph.sessions.find((session) => session.id === id);
+    const waves = (names: string[]) => names.map((id) => one(id)?.wave);
+    expect(waves(["B25/S2", "B25/S3", "B25/S4", "B25/S5", "B25/S6", "B25/S7"])).toEqual([
+      3, 4, 4, 4, 4, 3,
+    ]);
+    expect(one("B25/S7")?.deps.filter((dep) => dep.startsWith("B25/"))).toEqual(["B25/S2"]);
+    expect(waves(["B22/S8", "B22/S9", "B22/S10"])).toEqual([3, 4, 3]);
+    expect(one("B22/S10")?.deps.filter((dep) => dep.startsWith("B22/"))).toEqual(["B22/S8"]);
+  });
+
   test("the steps on ops are one, two, then one", () => {
     expect(graph.steps.map((step) => [step.cap, step.ops])).toEqual([
       [1, 1],
