@@ -219,7 +219,9 @@ function prepare(graph: Graph, merged: ReadonlySet<string>): Plan {
   }
   for (const step of steps) {
     if (!(step.cap >= 1 && step.ops >= 1)) {
-      throw new Error(`a concurrency step admits no session (cap ${step.cap}, ops ${step.ops})`);
+      throw new Error(
+        `a concurrency step needs a cap and an ops allowance of at least 1 (cap ${step.cap}, ops ${step.ops})`,
+      );
     }
   }
   return {

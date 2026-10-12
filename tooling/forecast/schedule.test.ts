@@ -577,7 +577,10 @@ describe("one run", () => {
     );
     expect(() =>
       simulate({ ...graph, steps: [{ cap: 0, ops: 1, until: [] }] }, new Set(), unit),
-    ).toThrow("a concurrency step admits no session (cap 0, ops 1)");
+    ).toThrow("a concurrency step needs a cap and an ops allowance of at least 1 (cap 0, ops 1)");
+    expect(() =>
+      simulate({ ...graph, steps: [{ cap: 3, ops: 0, until: [] }] }, new Set(), unit),
+    ).toThrow("a concurrency step needs a cap and an ops allowance of at least 1 (cap 3, ops 0)");
     expect(() => simulate(graph, new Set(), () => ({ occupancy: Number.NaN, latency: 0 }))).toThrow(
       "B01/S1: occupancy NaN and latency 0 are not both times",
     );
