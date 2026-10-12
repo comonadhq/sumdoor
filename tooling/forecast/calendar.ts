@@ -149,7 +149,10 @@ export function dateOfWorkingTime(
   return day;
 }
 
-/** Working days from one date to another: those in (from, to], negative when `to` is earlier. */
+/**
+ * Working days from one date to another: those in (from, to]. With `to` the earlier date, the
+ * count from `to` to `from`, negated.
+ */
 export function workingDaysBetween(
   from: string,
   to: string,

@@ -234,9 +234,12 @@ describe("working days between two dates", () => {
     expect(workingDaysBetween("2026-10-09", "2026-10-10")).toBe(0);
   });
 
-  test("it is negative when the second date is earlier", () => {
+  test("with the second date the earlier, it is the count from the second to the first, negated", () => {
     expect(workingDaysBetween("2026-11-02", "2026-10-26")).toBe(-5);
     expect(workingDaysBetween("2026-11-02", "2026-10-30")).toBe(-1);
     expect(workingDaysBetween("2026-10-11", "2026-10-10")).toBe(0);
+    // The last two pairs of the test above, the other way round.
+    expect(workingDaysBetween("2026-10-12", "2026-10-10")).toBe(-1);
+    expect(workingDaysBetween("2026-10-10", "2026-10-09")).toBe(0);
   });
 });
