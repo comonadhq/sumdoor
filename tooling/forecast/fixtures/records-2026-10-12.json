@@ -1,0 +1,498 @@
+{
+  "git log origin/main --format=%s": "S0 — Board 2026-10-11: fold B01 and B02 (DS-61…DS-80, DS-101…DS-112) (#246)\nB02/S4 — minorUnits(), vocabularies.ts, derived Drizzle schema, schema:drift (#243)\nB02/S3 — The private plane, 09_realtime.sql, buckets (#241)\nB02/S2 — currencies, countries, users, spaces, sign-up trigger, RLS helpers, 08_functions.sql (#240)\nB02/S1 — Supabase project skeleton, ports, extensions, schemas, roles, grants harness (#239)\nS0 — Board 2026-10-09: DZ-85, DZ-86 (localisation, ADR 0023), DZ-87 (PR hardening), DS block (#245)\nB01/S2 — Never-build list, never-name list, licence allowlist, NOTICE.md §2.2, package-name and tenant-alias tests (#238)\nB01/S1 — Monorepo root, @nech/tsconfig, apps/api with /health, one-page dashboard and website, bootstrap check.yml (#236)\ndocs: use they/them for the owner and the director in ADRs 0008, 0017, 0019, 0021 and DZ-84\ndocs: decide G1–G9, G11, G15, G16 under owner delegation (DZ-73…DZ-84)\ndocs: apply DZ-66…DZ-72 — Trigger Cloud, MCP SDK v2, data minimisation, UK-first global-ready, Nech-only docs\ndocs: spec of record for Nech (programme, ADRs 0001–0016, block briefs B01–B34)\nchore: reset repository for Nech\n",
+  "gh pr view 236 -R nech-ai/nech --json number,title,body,headRefName,mergedAt,comments,commits": {
+    "number": 236,
+    "title": "B01/S1 — Monorepo root, @nech/tsconfig, apps/api with /health, one-page dashboard and website, bootstrap check.yml",
+    "body": "Part of #178\n\nThe rest of the body.",
+    "headRefName": "alex/b01-s1-monorepo-root",
+    "mergedAt": "2026-10-09T21:21:06Z",
+    "comments": [
+      {
+        "createdAt": "2026-10-08T21:48:10Z",
+        "body": "## Hand-off — B01/S1 (PR #236)"
+      }
+    ],
+    "commits": [
+      {
+        "committedDate": "2026-10-08T21:27:36Z"
+      },
+      {
+        "committedDate": "2026-10-09T20:57:55Z"
+      }
+    ]
+  },
+  "gh pr view 238 -R nech-ai/nech --json number,title,body,headRefName,mergedAt,comments,commits": {
+    "number": 238,
+    "title": "B01/S2 — Never-build list, never-name list, licence allowlist, NOTICE.md §2.2, package-name and tenant-alias tests",
+    "body": "Part of #179\n\nThe rest of the body.",
+    "headRefName": "alex/b01-s2-gates",
+    "mergedAt": "2026-10-10T02:25:55Z",
+    "comments": [
+      {
+        "createdAt": "2026-10-09T08:04:00Z",
+        "body": "## Hand-off — B01/S2 (PR #238)"
+      },
+      {
+        "createdAt": "2026-10-09T23:55:05Z",
+        "body": "## Hardening 1"
+      },
+      {
+        "createdAt": "2026-10-10T00:14:00Z",
+        "body": "## Hardening 2"
+      },
+      {
+        "createdAt": "2026-10-10T00:34:38Z",
+        "body": "## Hardening 3"
+      },
+      {
+        "createdAt": "2026-10-10T00:53:57Z",
+        "body": "## Hardening 4"
+      },
+      {
+        "createdAt": "2026-10-10T01:20:07Z",
+        "body": "## Hardening 5"
+      },
+      {
+        "createdAt": "2026-10-10T01:33:25Z",
+        "body": "## Hardening 6"
+      },
+      {
+        "createdAt": "2026-10-10T01:54:17Z",
+        "body": "## Hardening 7"
+      },
+      {
+        "createdAt": "2026-10-10T02:12:33Z",
+        "body": "## Hardening 8"
+      },
+      {
+        "createdAt": "2026-10-10T02:24:19Z",
+        "body": "## Hardening 9"
+      }
+    ],
+    "commits": [
+      {
+        "committedDate": "2026-10-08T21:27:36Z"
+      },
+      {
+        "committedDate": "2026-10-10T02:10:51Z"
+      }
+    ]
+  },
+  "gh pr view 239 -R nech-ai/nech --json number,title,body,headRefName,mergedAt,comments,commits": {
+    "number": 239,
+    "title": "B02/S1 — Supabase project skeleton, ports, extensions, schemas, roles, grants harness",
+    "body": "Part of #181\n\nThe rest of the body.",
+    "headRefName": "alex/b02-s1-supabase-skeleton",
+    "mergedAt": "2026-10-10T08:49:44Z",
+    "comments": [
+      {
+        "createdAt": "2026-10-09T10:04:24Z",
+        "body": "## Hand-off — B02/S1 (PR #239)"
+      },
+      {
+        "createdAt": "2026-10-10T03:35:00Z",
+        "body": "## Hardening 1"
+      },
+      {
+        "createdAt": "2026-10-10T07:15:32Z",
+        "body": "## Hardening 2"
+      },
+      {
+        "createdAt": "2026-10-10T07:46:29Z",
+        "body": "## Hardening 3"
+      },
+      {
+        "createdAt": "2026-10-10T08:16:18Z",
+        "body": "## Hardening 4"
+      },
+      {
+        "createdAt": "2026-10-10T08:45:41Z",
+        "body": "## Hardening 5"
+      }
+    ],
+    "commits": [
+      {
+        "committedDate": "2026-10-08T21:27:36Z"
+      },
+      {
+        "committedDate": "2026-10-10T08:39:34Z"
+      }
+    ]
+  },
+  "gh pr view 240 -R nech-ai/nech --json number,title,body,headRefName,mergedAt,comments,commits": {
+    "number": 240,
+    "title": "B02/S2 — currencies, countries, users, spaces, sign-up trigger, RLS helpers, 08_functions.sql",
+    "body": "Part of #182\n\nThe rest of the body.",
+    "headRefName": "alex/b02-s2-users-spaces",
+    "mergedAt": "2026-10-10T11:55:46Z",
+    "comments": [
+      {
+        "createdAt": "2026-10-09T12:53:27Z",
+        "body": "## Hand-off — B02/S2 (PR #240)"
+      },
+      {
+        "createdAt": "2026-10-10T11:01:28Z",
+        "body": "## Hardening 1"
+      },
+      {
+        "createdAt": "2026-10-10T11:27:05Z",
+        "body": "## Hardening 2"
+      },
+      {
+        "createdAt": "2026-10-10T11:50:20Z",
+        "body": "## Hardening 3"
+      }
+    ],
+    "commits": [
+      {
+        "committedDate": "2026-10-08T21:27:36Z"
+      },
+      {
+        "committedDate": "2026-10-10T11:21:04Z"
+      }
+    ]
+  },
+  "gh pr view 241 -R nech-ai/nech --json number,title,body,headRefName,mergedAt,comments,commits": {
+    "number": 241,
+    "title": "B02/S3 — The private plane, 09_realtime.sql, buckets",
+    "body": "Part of #183\n\nThe rest of the body.",
+    "headRefName": "alex/b02-s3-private-plane",
+    "mergedAt": "2026-10-10T17:17:04Z",
+    "comments": [
+      {
+        "createdAt": "2026-10-09T19:03:43Z",
+        "body": "## Hand-off — B02/S3 (PR #241)"
+      },
+      {
+        "createdAt": "2026-10-10T15:13:01Z",
+        "body": "## Hardening 1"
+      },
+      {
+        "createdAt": "2026-10-10T15:51:46Z",
+        "body": "## Hardening 2"
+      },
+      {
+        "createdAt": "2026-10-10T16:38:17Z",
+        "body": "## Hardening 3"
+      },
+      {
+        "createdAt": "2026-10-10T17:13:10Z",
+        "body": "## Hardening 4"
+      }
+    ],
+    "commits": [
+      {
+        "committedDate": "2026-10-08T21:27:36Z"
+      },
+      {
+        "committedDate": "2026-10-10T16:34:36Z"
+      }
+    ]
+  },
+  "gh pr view 243 -R nech-ai/nech --json number,title,body,headRefName,mergedAt,comments,commits": {
+    "number": 243,
+    "title": "B02/S4 — minorUnits(), vocabularies.ts, derived Drizzle schema, schema:drift",
+    "body": "Part of #184\n\nThe rest of the body.",
+    "headRefName": "alex/b02-s4-money-types",
+    "mergedAt": "2026-10-11T02:47:04Z",
+    "comments": [
+      {
+        "createdAt": "2026-10-10T17:39:53Z",
+        "body": "## Hand-off — B02/S4 (PR #243)"
+      },
+      {
+        "createdAt": "2026-10-10T19:48:19Z",
+        "body": "## Hardening 1"
+      },
+      {
+        "createdAt": "2026-10-10T20:32:56Z",
+        "body": "## Hardening 2"
+      },
+      {
+        "createdAt": "2026-10-10T21:13:50Z",
+        "body": "## Hardening 3"
+      },
+      {
+        "createdAt": "2026-10-10T21:51:19Z",
+        "body": "## Hardening 4"
+      },
+      {
+        "createdAt": "2026-10-10T22:37:09Z",
+        "body": "## Hardening 5"
+      },
+      {
+        "createdAt": "2026-10-10T23:29:53Z",
+        "body": "## Hardening 6"
+      },
+      {
+        "createdAt": "2026-10-11T01:12:20Z",
+        "body": "## Hardening 7"
+      },
+      {
+        "createdAt": "2026-10-11T01:52:20Z",
+        "body": "## Hardening 8"
+      },
+      {
+        "createdAt": "2026-10-11T02:28:43Z",
+        "body": "## Hardening 9"
+      }
+    ],
+    "commits": [
+      {
+        "committedDate": "2026-10-08T21:27:36Z"
+      },
+      {
+        "committedDate": "2026-10-10T23:18:13Z"
+      }
+    ]
+  },
+  "gh pr view 245 -R nech-ai/nech --json number,title,body,headRefName,mergedAt,comments,commits": {
+    "number": 245,
+    "title": "S0 — Board 2026-10-09: DZ-85, DZ-86 (localisation, ADR 0023), DZ-87 (PR hardening), DS block",
+    "body": "Part of #124\n\nThe rest of the body.",
+    "headRefName": "alex/s0-board-2026-10-09",
+    "mergedAt": "2026-10-10T08:22:24Z",
+    "comments": [
+      {
+        "createdAt": "2026-10-09T20:55:38Z",
+        "body": "## Hardening 1"
+      },
+      {
+        "createdAt": "2026-10-09T21:17:19Z",
+        "body": "## Hardening 2"
+      },
+      {
+        "createdAt": "2026-10-09T22:00:26Z",
+        "body": "## Hardening 1"
+      },
+      {
+        "createdAt": "2026-10-09T22:22:11Z",
+        "body": "## Hardening 2"
+      },
+      {
+        "createdAt": "2026-10-09T22:55:05Z",
+        "body": "## Hardening 1"
+      },
+      {
+        "createdAt": "2026-10-09T23:09:47Z",
+        "body": "## Hardening 2"
+      },
+      {
+        "createdAt": "2026-10-09T23:28:25Z",
+        "body": "## Hardening 3"
+      },
+      {
+        "createdAt": "2026-10-09T23:45:58Z",
+        "body": "## Hardening 4"
+      },
+      {
+        "createdAt": "2026-10-10T00:09:17Z",
+        "body": "## Hardening 5"
+      },
+      {
+        "createdAt": "2026-10-10T07:17:23Z",
+        "body": "## Hardening 6"
+      },
+      {
+        "createdAt": "2026-10-10T07:41:08Z",
+        "body": "## Hardening 7"
+      },
+      {
+        "createdAt": "2026-10-10T08:04:26Z",
+        "body": "## Hardening 8"
+      }
+    ],
+    "commits": [
+      {
+        "committedDate": "2026-10-09T20:28:26Z"
+      },
+      {
+        "committedDate": "2026-10-10T07:37:53Z"
+      }
+    ]
+  },
+  "gh pr view 246 -R nech-ai/nech --json number,title,body,headRefName,mergedAt,comments,commits": {
+    "number": 246,
+    "title": "S0 — Board 2026-10-11: fold B01 and B02 (DS-61…DS-80, DS-101…DS-112)",
+    "body": "Part of #124\n\nThe rest of the body.",
+    "headRefName": "alex/s0-board-2026-10-11",
+    "mergedAt": "2026-10-11T04:59:40Z",
+    "comments": [
+      {
+        "createdAt": "2026-10-11T04:33:56Z",
+        "body": "## Hardening 1"
+      },
+      {
+        "createdAt": "2026-10-11T04:49:16Z",
+        "body": "## Hardening 2"
+      }
+    ],
+    "commits": [
+      {
+        "committedDate": "2026-10-11T03:15:36Z"
+      },
+      {
+        "committedDate": "2026-10-11T04:27:36Z"
+      }
+    ]
+  },
+  "gh issue view 178 -R nech-ai/nech --json number,comments": {
+    "number": 178,
+    "comments": [
+      {
+        "createdAt": "2026-10-08T21:26:22Z",
+        "body": "started by Claude Code https://claude.ai/code/session_01CEKZDbGMYXKGD1yw1WZNes on lane default at 2026-10-08T21:26Z, branch `alex/b01-s1-monorepo-root`"
+      },
+      {
+        "createdAt": "2026-10-08T21:27:38Z",
+        "body": "checkpoint: step 1 — the first step · 0000000"
+      },
+      {
+        "createdAt": "2026-10-08T21:48:11Z",
+        "body": "## Hand-off — B01/S1 (PR #236)"
+      }
+    ]
+  },
+  "gh issue view 179 -R nech-ai/nech --json number,comments": {
+    "number": 179,
+    "comments": [
+      {
+        "createdAt": "2026-10-09T06:06:39Z",
+        "body": "started by Claude Code https://claude.ai/code/session_01CEKZDbGMYXKGD1yw1WZNes on lane default at 2026-10-09T06:06Z, branch `alex/b01-s2-gates` (stacked on `alex/b01-s1-monorepo-root` / PR #236 until it merges)"
+      },
+      {
+        "createdAt": "2026-10-09T06:08:43Z",
+        "body": "checkpoint: step 1 — the first step · 0000000"
+      },
+      {
+        "createdAt": "2026-10-09T08:04:02Z",
+        "body": "## Hand-off — B01/S2 (PR #238)"
+      }
+    ]
+  },
+  "gh issue view 181 -R nech-ai/nech --json number,comments": {
+    "number": 181,
+    "comments": [
+      {
+        "createdAt": "2026-10-09T09:21:07Z",
+        "body": "started by Claude Code https://claude.ai/code/session_01CEKZDbGMYXKGD1yw1WZNes on lane default at 2026-10-09T09:21Z, branch `alex/b02-s1-supabase-skeleton` (stacked on `alex/b01-s2-gates` / PR #238 until B01 merges)"
+      },
+      {
+        "createdAt": "2026-10-09T09:27:23Z",
+        "body": "checkpoint: step 1 — the first step · 0000000"
+      },
+      {
+        "createdAt": "2026-10-09T10:04:25Z",
+        "body": "## Hand-off — B02/S1 (PR #239)"
+      }
+    ]
+  },
+  "gh issue view 182 -R nech-ai/nech --json number,comments": {
+    "number": 182,
+    "comments": [
+      {
+        "createdAt": "2026-10-09T11:49:06Z",
+        "body": "started by Claude Code https://claude.ai/code/session_01CEKZDbGMYXKGD1yw1WZNes on lane default at 2026-10-09T11:49Z, branch `alex/b02-s2-users-spaces` (stacked on `alex/b02-s1-supabase-skeleton` / PR #239)"
+      },
+      {
+        "createdAt": "2026-10-09T12:48:10Z",
+        "body": "checkpoint: step 1 — the first step · 0000000"
+      },
+      {
+        "createdAt": "2026-10-09T12:53:28Z",
+        "body": "## Hand-off — B02/S2 (PR #240)"
+      }
+    ]
+  },
+  "gh issue view 183 -R nech-ai/nech --json number,comments": {
+    "number": 183,
+    "comments": [
+      {
+        "createdAt": "2026-10-09T18:01:29Z",
+        "body": "started by Claude Code https://claude.ai/code/session_01CEKZDbGMYXKGD1yw1WZNes on lane default at 2026-10-09T18:01Z, branch `alex/b02-s3-private-plane` (stacked on `alex/b02-s2-users-spaces` / PR #240)"
+      },
+      {
+        "createdAt": "2026-10-09T18:59:15Z",
+        "body": "checkpoint: step 1 — the first step · 0000000"
+      },
+      {
+        "createdAt": "2026-10-09T19:03:45Z",
+        "body": "## Hand-off — B02/S3 (PR #241)"
+      }
+    ]
+  },
+  "gh issue view 184 -R nech-ai/nech --json number,comments": {
+    "number": 184,
+    "comments": [
+      {
+        "createdAt": "2026-10-09T19:06:15Z",
+        "body": "started by Claude Code https://claude.ai/code/session_01CEKZDbGMYXKGD1yw1WZNes on lane default at 2026-10-09T19:06Z, branch `alex/b02-s4-money-types` (stacked on `alex/b02-s3-private-plane` / PR #241)"
+      },
+      {
+        "createdAt": "2026-10-09T20:26:02Z",
+        "body": "checkpoint: step 1 — the first step · 0000000"
+      },
+      {
+        "createdAt": "2026-10-10T17:39:55Z",
+        "body": "## Hand-off — B02/S4 (PR #243)"
+      }
+    ]
+  },
+  "gh issue view 124 -R nech-ai/nech --json number,comments": {
+    "number": 124,
+    "comments": []
+  },
+  "gh issue list -R nech-ai/nech --label wayfinder:task --state all --limit 1000 --json number,title,state": [
+    {
+      "number": 125,
+      "title": "T1 — a closed task",
+      "state": "CLOSED"
+    },
+    {
+      "number": 126,
+      "title": "T2 — an open task",
+      "state": "OPEN"
+    },
+    {
+      "number": 129,
+      "title": "T5 — an open task",
+      "state": "OPEN"
+    },
+    {
+      "number": 228,
+      "title": "T25 — Milestone forecast tool — bun run forecast (tooling/forecast.ts)",
+      "state": "OPEN"
+    }
+  ],
+  "gh issue list -R nech-ai/nech --label wayfinder:research --state all --limit 1000 --json number,title,state": [
+    {
+      "number": 147,
+      "title": "R13 — a closed research ticket",
+      "state": "CLOSED"
+    },
+    {
+      "number": 229,
+      "title": "R18 — an open research ticket",
+      "state": "OPEN"
+    }
+  ],
+  "gh issue list -R nech-ai/nech --label wayfinder:grilling --state all --limit 1000 --json number,title,state": [
+    {
+      "number": 161,
+      "title": "G10 — a closed decision",
+      "state": "CLOSED"
+    }
+  ],
+  "gh issue list -R nech-ai/nech --label wayfinder:prototype --state all --limit 1000 --json number,title,state": [
+    {
+      "number": 166,
+      "title": "P4 — an open prototype",
+      "state": "OPEN"
+    },
+    {
+      "number": 169,
+      "title": "P7 — an open prototype",
+      "state": "OPEN"
+    }
+  ]
+}

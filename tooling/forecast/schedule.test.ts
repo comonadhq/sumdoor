@@ -298,18 +298,17 @@ describe("one run", () => {
       { pull: { sessions: ["B03/S1", "B03/S2"], after: ["B01"] } },
     );
     const durations: Record<string, Pair> = {
-      "B01/S1": { occupancy: 1, latency: 0 },
+      "B01/S1": { occupancy: 1, latency: 1 },
       "B02/S1": { occupancy: 2.5, latency: 0 },
-      "B03/S1": { occupancy: 1, latency: 0 },
-      "B03/S2": { occupancy: 1, latency: 0 },
     };
     const pairOf = (id: string) => durations[id] ?? unit();
     expect(Object.fromEntries(simulate(pulled, new Set(), pairOf))).toEqual({
-      "B01/S1": { start: 0, handoff: 1, merge: 1, queue: "ops" },
+      "B01/S1": { start: 0, handoff: 1, merge: 2, queue: "ops" },
       "B02/S1": { start: 0, handoff: 2.5, merge: 2.5, queue: "A" },
-      // Ready from 0, it waits on ops for the gate; lane A is taken until 2.5.
-      "B03/S1": { start: 1, handoff: 2, merge: 2, queue: "ops" },
-      "B03/S2": { start: 2, handoff: 3, merge: 3, queue: "ops" },
+      // Ready from 0 and ops free from 1, it waits on ops for the gate's merge at 2.
+      "B03/S1": { start: 2, handoff: 3, merge: 3, queue: "ops" },
+      // Lane A is free at 2.5, before ops is: the lane runs its own session.
+      "B03/S2": { start: 2.5, handoff: 3.5, merge: 3.5, queue: "A" },
     });
     // With lane A free, the lane runs it at once: the ops gate does not hold a lane's own session.
     const free = graphOf(
@@ -319,7 +318,7 @@ describe("one run", () => {
     );
     const trace = simulate(free, new Set(), pairOf);
     expect(trace.get("B03/S1")).toEqual({ start: 0, handoff: 1, merge: 1, queue: "A" });
-    expect(trace.get("B03/S2")).toEqual({ start: 1, handoff: 2, merge: 2, queue: "ops" });
+    expect(trace.get("B03/S2")).toEqual({ start: 1, handoff: 2, merge: 2, queue: "A" });
   });
 
   test("sessions that have merged are finished before the start", () => {
