@@ -13,6 +13,7 @@ import {
   measure,
   mergedBy,
   type Records,
+  type Run,
   readRecords,
   type Sample,
   type SpineSample,
@@ -262,37 +263,54 @@ export function rewriteForecastColumn(
   return lines.join("\n");
 }
 
-export function readGraphOf(root: string): Graph {
-  const programme = readFileSync(join(root, PROGRAMME), "utf8");
+/** What the command reaches outside itself; `read` and `write` take a path inside the repository. */
+export type Edges = {
+  run: Run;
+  now: () => number;
+  read: (path: string) => string;
+  write: (path: string, text: string) => void;
+  print: (text: string) => void;
+};
+
+/** The command's own edges: `git` and `gh` run in `root`, the clock, the files under `root`, stdout. */
+export function edgesOf(root: string): Edges {
+  return {
+    run: commandIn(root),
+    now: () => Date.now(),
+    read: (path) => readFileSync(join(root, path), "utf8"),
+    write: (path, text) => writeFileSync(join(root, path), text),
+    print: (text) => {
+      process.stdout.write(text);
+    },
+  };
+}
+
+export function readGraphOf(read: Edges["read"]): Graph {
+  const programme = read(PROGRAMME);
   const briefs = new Map(
-    ledgerBlocks(programme).map((block) => [
-      block,
-      readFileSync(join(root, `docs/product/blocks/${block}.md`), "utf8"),
-    ]),
+    ledgerBlocks(programme).map((block) => [block, read(`docs/product/blocks/${block}.md`)]),
   );
   return parseGraph(programme, briefs);
 }
 
-function main(args: readonly string[]): void {
+export function main(args: readonly string[], edges: Edges): void {
   const options = parseArguments(args);
-  const graph = readGraphOf(ROOT);
+  const graph = readGraphOf(edges.read);
   if (options.graph) {
-    console.log(JSON.stringify(graph, null, 2));
+    edges.print(`${JSON.stringify(graph, null, 2)}\n`);
     return;
   }
-  const records = readRecords(commandIn(ROOT));
-  const report = buildReport(graph, records, options.asOf ?? londonDate(Date.now()));
+  const records = readRecords(edges.run);
+  const report = buildReport(graph, records, options.asOf ?? londonDate(edges.now()));
   if (options.write) {
-    const path = join(ROOT, PROGRAMME);
-    writeFileSync(path, rewriteForecastColumn(readFileSync(path, "utf8"), report));
+    edges.write(PROGRAMME, rewriteForecastColumn(edges.read(PROGRAMME), report));
   }
-  if (options.json) console.log(JSON.stringify(report, null, 2));
-  else process.stdout.write(renderReport(report));
+  edges.print(options.json ? `${JSON.stringify(report, null, 2)}\n` : renderReport(report));
 }
 
 if (import.meta.main) {
   try {
-    main(process.argv.slice(2));
+    main(process.argv.slice(2), edgesOf(ROOT));
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
     process.exit(1);

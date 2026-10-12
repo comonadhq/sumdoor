@@ -1,12 +1,15 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import {
   basisText,
   buildReport,
+  type Edges,
+  edgesOf,
   type MilestoneLine,
+  main,
   parseArguments,
   type Report,
   readGraphOf,
@@ -28,22 +31,27 @@ function frozenGraph(): Graph {
   return readGraph(parsed);
 }
 
-/** The records of 2026-10-12, with one issue per ticket code given: its state is OPEN unless listed closed. */
-function recordedWith(tickets: string[], closed: string[] = []): Records {
+/** A `Run` that answers `git` and `gh` from what was recorded on 2026-10-12, and counts its calls. */
+function recordedRun(calls: string[] = []): Run {
   const parsed: unknown = JSON.parse(
     readFileSync(join(FIXTURES, "records-2026-10-12.json"), "utf8"),
   );
   const answers = new Map(
     Object.entries(typeof parsed === "object" && parsed !== null ? parsed : {}),
   );
-  const run: Run = (command, args) => {
+  return (command, args) => {
     const line = [command, ...args].join(" ");
+    calls.push(line);
     const answer: unknown = answers.get(line);
     if (answer === undefined) throw new Error(`${line} exited 1: not recorded`);
     return typeof answer === "string" ? answer : JSON.stringify(answer);
   };
+}
+
+/** The records of 2026-10-12, with one issue per ticket code given: its state is OPEN unless listed closed. */
+function recordedWith(tickets: string[], closed: string[] = []): Records {
   return {
-    ...readRecords(run),
+    ...readRecords(recordedRun()),
     tickets: tickets.map((code, index) => ({
       number: index + 1,
       title: `${code} — a ticket`,
@@ -139,7 +147,7 @@ describe("bun run forecast: its arguments", () => {
     const run = forecastCommand(["--graph"], { ...process.env, PATH: empty });
     expect([run.status, run.stderr]).toEqual([0, ""]);
     const printed: unknown = JSON.parse(run.stdout);
-    expect(readGraph(printed)).toEqual(readGraphOf(ROOT));
+    expect(readGraph(printed)).toEqual(readGraphOf(edgesOf(ROOT).read));
   }, 60_000);
 
   test("a git or gh call that fails ends the run with exit 1: no forecast is printed from the prior instead", () => {
@@ -149,6 +157,110 @@ describe("bun run forecast: its arguments", () => {
     expect([run.status, run.stdout]).toEqual([1, ""]);
     expect(run.stderr).toStartWith("git log origin/main --format=%s: ");
   }, 60_000);
+});
+
+describe("bun run forecast: the command on recorded answers", () => {
+  const PROGRAMME = "docs/product/programme.md";
+  const STALE = "Forecast column: as of 2000-01-01, a line no run writes.";
+  /** The live documents, their `Forecast column:` line replaced, so a write always has a line to change. */
+  const documents = (path: string) => {
+    const text = readFileSync(join(ROOT, path), "utf8");
+    return path === PROGRAMME ? text.replace(/^Forecast column:.*$/m, STALE) : text;
+  };
+  /** Runs the command at a clock time on the recorded answers; what it printed, wrote and ran. */
+  function command(args: string[], clock: string) {
+    const printed: string[] = [];
+    const written = new Map<string, string>();
+    const calls: string[] = [];
+    const edges: Edges = {
+      run: recordedRun(calls),
+      now: () => Date.parse(clock),
+      read: documents,
+      write: (path, text) => {
+        written.set(path, text);
+      },
+      print: (text) => {
+        printed.push(text);
+      },
+    };
+    main(args, edges);
+    return { printed, written, calls };
+  }
+  // 00:30 on Tuesday 13 October in London, still the 12th in UTC.
+  const CLOCK = "2026-10-12T23:30:00Z";
+  const graph = readGraphOf(documents);
+  const records = readRecords(recordedRun());
+
+  test("--json prints the report as one JSON object, as of the date --as-of gives, and writes nothing", () => {
+    const { printed, written } = command(["--as-of", "2026-10-12", "--json"], CLOCK);
+    expect(printed).toHaveLength(1);
+    expect(printed[0]).toBe(
+      `${JSON.stringify(buildReport(graph, records, "2026-10-12"), null, 2)}\n`,
+    );
+    const report: unknown = JSON.parse(printed[0] ?? "");
+    expect(report).toMatchObject({
+      asOf: "2026-10-12",
+      basis: "measured, 6 samples, overhead ×1.28",
+    });
+    expect(written.size).toBe(0);
+  }, 60_000);
+
+  test("without --as-of the report is as of today's London date, and without --json it is text", () => {
+    const { printed, written } = command([], CLOCK);
+    expect(printed).toEqual([renderReport(buildReport(graph, records, "2026-10-13"))]);
+    expect(printed[0]).toStartWith("Milestone forecast as of 2026-10-13 — measured, 6 samples");
+    expect(written.size).toBe(0);
+  }, 60_000);
+
+  test("--as-of an earlier date leaves the later merges out: the prior", () => {
+    const { printed } = command(["--as-of", "2026-10-09"], CLOCK);
+    expect(printed).toHaveLength(1);
+    expect(printed[0]).toStartWith("Milestone forecast as of 2026-10-09 — prior — 2,000 runs");
+  }, 60_000);
+
+  test("--write restates §4's Forecast column in programme.md and still prints the report", () => {
+    const { printed, written } = command(["--as-of", "2026-10-12", "--write"], CLOCK);
+    const report = buildReport(graph, records, "2026-10-12");
+    expect(printed).toEqual([renderReport(report)]);
+    expect([...written.keys()]).toEqual([PROGRAMME]);
+    const text = written.get(PROGRAMME) ?? "";
+    expect(text).toBe(rewriteForecastColumn(documents(PROGRAMME), report));
+    expect(text).not.toContain(STALE);
+    expect(text).toContain(
+      "\nForecast column: as of 2026-10-12, measured, 6 samples, overhead ×1.28 — written by `bun run forecast --write`.\n",
+    );
+    for (const one of report.milestones) {
+      expect(text).toContain(`| ${one.p50} · ${one.p85}`);
+    }
+  }, 60_000);
+
+  test("--graph prints the graph and runs neither git nor gh", () => {
+    const { printed, written, calls } = command(["--graph"], CLOCK);
+    expect(printed).toEqual([`${JSON.stringify(graph, null, 2)}\n`]);
+    expect([calls, written.size]).toEqual([[], 0]);
+  });
+
+  test("a report reads git first, then gh, and nothing else", () => {
+    const { calls } = command(["--as-of", "2026-10-09"], CLOCK);
+    expect(calls[0]).toBe("git log origin/main --format=%s");
+    expect(calls.slice(1).every((line) => line.startsWith("gh "))).toBe(true);
+    expect(calls.length).toBeGreaterThan(1);
+  }, 60_000);
+
+  test("the command's own edges read and write under the root it is given", () => {
+    const root = mkdtempSync(join(tmpdir(), "nech-forecast-edges-"));
+    temporary.push(root);
+    const edges = edgesOf(root);
+    writeFileSync(join(root, "plan.md"), "before\n");
+    expect(edges.read("plan.md")).toBe("before\n");
+    edges.write("plan.md", "after\n");
+    expect(readFileSync(join(root, "plan.md"), "utf8")).toBe("after\n");
+    expect(Math.abs(edges.now() - Date.now())).toBeLessThan(60_000);
+    expect(edges.run("git", ["--version"])).toStartWith("git version");
+    expect(() => edges.run("git", ["log", "origin/main", "--format=%s"])).toThrow(
+      "git log origin/main --format=%s exited 128",
+    );
+  });
 });
 
 describe("the report", () => {
