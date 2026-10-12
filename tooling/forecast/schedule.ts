@@ -335,6 +335,8 @@ function run(plan: Plan): void {
         slot.running += 1;
         running.push(node);
         moved = true;
+        // A session that takes no time hands off, and may merge, at this instant: before the next pick.
+        if (node.occupancy === 0) break;
       }
     }
     if (left === 0) break;

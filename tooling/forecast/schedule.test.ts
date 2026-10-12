@@ -345,6 +345,23 @@ describe("one run", () => {
     expect(trace.get("B02/S1")?.merge).toBe(1);
   });
 
+  test("a session that takes no time has merged before any other queue picks at that instant", () => {
+    const graph = graphOf(
+      { "B01/S1": { lane: "spine" }, "B02/S1": { deps: ["B01/S1"] }, "B03/S1": {} },
+      { ops: ["B01/S1"], A: ["B02/S1", "B03/S1"] },
+    );
+    const trace = simulate(graph, new Set(), (id) =>
+      id === "B01/S1" ? { occupancy: 0, latency: 0 } : unit(),
+    );
+    // B01/S1 has merged at 0, so lane A's first session is ready and goes before its second.
+    expect(starts(trace)).toEqual({ "B01/S1": 0, "B02/S1": 0, "B03/S1": 1 });
+    // With a latency it has not merged at 0, and lane A takes the session that waits for nothing.
+    const held = simulate(graph, new Set(), (id) =>
+      id === "B01/S1" ? { occupancy: 0, latency: 0.5 } : unit(),
+    );
+    expect(starts(held)).toEqual({ "B01/S1": 0, "B03/S1": 0, "B02/S1": 1 });
+  });
+
   test("a deadlock is an error naming each stuck session and what it waits for", () => {
     const graph = graphOf(
       {
