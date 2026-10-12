@@ -15,6 +15,7 @@ import {
   QUEUES,
   RULES,
   type Rules,
+  readGraph,
 } from "./graph";
 
 const ROOT = resolve(import.meta.dir, "../..");
@@ -46,7 +47,7 @@ function programme(plan: Plan): string {
     "",
     "| Wave | Window | Spine | Lane A | Lane B | Lane C | Exit |",
     "|---|---|---|---|---|---|---|",
-    "| **W0 Spine** | now | B01 | — | — | — | M0 |",
+    "| **W0 Spine** | now | B01 | — | — | board: B02–B03 expanded | M0 |",
     ...Object.entries(plan.lanes).map(
       ([wave, [a, b, c]]) =>
         `| **${wave} Name** | later | spine PRs only | ${a} | ${b} | ${c} | M |`,
@@ -293,6 +294,9 @@ describe("§5 Depends on", () => {
     expect(() => parseDependsOn("B09", "T1 for S2–S1", numbered(2))).toThrow(
       "§5 B09 Depends on: the range S2–S1 runs backwards in B09",
     );
+    expect(() => parseDependsOn("B09", "T1 for S1–S2 and S2", numbered(2))).toThrow(
+      '§5 B09 Depends on: S2 is named twice in "S2"',
+    );
   });
 });
 
@@ -398,6 +402,16 @@ describe("a brief's ## Sessions section", () => {
     expect(() => sessions(["- S1b–S3 — Lettered end"])).toThrow(
       "is not a range of numbered sessions",
     );
+    expect(() => sessions(["- S3–S3 — One session written as a range"])).toThrow(
+      'B09.md Sessions: "S3–S3" is not a range of numbered sessions',
+    );
+    expect(() => sessions(["- **S1**: Schema"])).toThrow(
+      'B09.md Sessions: "- **S1**: Schema" names no session',
+    );
+    expect(sessions(["- **S1**", "- **S2** Doors"])).toEqual(["S1", "S2"]);
+    expect(() =>
+      parseBriefSessions("B09", "## Sessions\n\n- S1 — One\n\n## Sessions\n\n- S2 — Two\n"),
+    ).toThrow("B09.md Sessions: expected one heading matching /^## Sessions$/, found 2");
     expect(() => sessions(["No list here."])).toThrow(
       "B09.md Sessions: the section lists no session",
     );
@@ -515,6 +529,21 @@ describe("a small plan as a graph", () => {
     });
     expect(graph.queues.A).toEqual(["B02/S1", "B02/S2", "B02/S3"]);
     expect(graph.queues.C).toEqual(["B04/S3", "B05/S1", "B04/S1", "B04/S2"]);
+    // One block with sessions of one wave on two lanes: each lane's bare item takes its own.
+    const crossed = graphOf({
+      ...withRow("B04", { place: "W2·C; S3 W2·A" }),
+      lanes: { ...BASE.lanes, W2: ["B02/S3 → B04", "—", "B04 → B05"] },
+    });
+    expect(crossed.queues.A).toEqual(["B02/S1", "B02/S2", "B02/S3", "B04/S3"]);
+    expect(crossed.queues.C).toEqual(["B04/S1", "B04/S2", "B05/S1"]);
+  });
+
+  test("the W0 row of §2's table is not read for lane items", () => {
+    expect(programme(BASE)).toContain("| — | — | board: B02–B03 expanded | M0 |");
+    expect(graphOf(BASE).queues.C).toEqual(["B04/S1", "B04/S2", "B05/S1", "B04/S3"]);
+    expect(() =>
+      graphOf({ ...BASE, lanes: { ...BASE.lanes, W2: ["B02/S3", "—", "board: B04 expanded"] } }),
+    ).toThrow('§2 W2 Lane C: cannot read the item "board: B04 expanded"');
   });
 
   test("a block's run order, where the rules give one, orders its sessions and its queue", () => {
@@ -657,6 +686,49 @@ describe("a small plan as a graph", () => {
     expect(() => graphOf(lanes(["B02/S3", "B03", "B04 → B05"]))).toThrow(
       "§2 W2 Lane B: B03 has no session in W2 on lane B",
     );
+    expect(() => graphOf(lanes(["B02/S3", "—", "B04 → B05 → B08"]))).toThrow(
+      "§2 W2 Lane C: B08 is not a scheduled block",
+    );
+    const outside: Row = { block: "B09", place: "post-M6·spine", estimate: "2", deps: "B05" };
+    const withOutside = lanes(["B02/S3", "—", "B04 → B05 → B09"]);
+    expect(() => graphOf({ ...withOutside, rows: [...withOutside.rows, outside] })).toThrow(
+      "§2 W2 Lane C: B09 is not a scheduled block",
+    );
+  });
+
+  test("sessions a lane cell names in the row of another wave than §5's are an error", () => {
+    expect(() =>
+      graphOf({
+        ...BASE,
+        lanes: { W1: ["B02 (S1–S3)", "B03", "—"], W2: ["—", "—", BASE.lanes.W2?.[2] ?? ""] },
+      }),
+    ).toThrow("§2 W1 Lane A: B02/S3 is listed in W1 and §5 runs it in W2");
+  });
+
+  test("a wave §2's table has no row for is an error, in §5 and in §4", () => {
+    const known = "is not a wave of §2's table (W0, W1, W2)";
+    const extra: Row = { block: "B06", place: "W9·spine", estimate: "1", deps: "B05" };
+    expect(() => graphOf({ ...BASE, rows: [...BASE.rows, extra] })).toThrow(
+      `§5 B06 Wave·lane: W9 ${known}`,
+    );
+    expect(() => graphOf(withRow("B02", { place: "W1·A; S3 W7·A" }))).toThrow(
+      `§5 B02 Wave·lane: W7 ${known}`,
+    );
+    const later = (exit: string): Plan => ({
+      ...BASE,
+      milestones: [...BASE.milestones, ["M3", exit, "2026-12-31"]],
+    });
+    expect(() => graphOf(later("W9"))).toThrow(`§4 M3 Wave exit: W9 ${known}`);
+    expect(() => graphOf(later("mid-W9"), { midWave: { M3: ["B04"] } })).toThrow(
+      `§4 M3 Wave exit: W9 ${known}`,
+    );
+    expect(() =>
+      parseGraph(
+        programme(BASE).replace("**W2 Name**", "**Later**"),
+        new Map(BASE.rows.map((row) => [row.block, stub(numbered(SIZES[row.block] ?? 0))])),
+        NO_RULES,
+      ),
+    ).toThrow('programme.md §2: "**Later**" does not name a wave');
   });
 
   test("a reference to a block or a session the ledger does not have is an error", () => {
@@ -696,6 +768,12 @@ describe("a small plan as a graph", () => {
     expect(() => graphOf({ ...BASE, rows: [...BASE.rows, FIRST] })).toThrow(
       "programme.md §5: B01 has two rows",
     );
+    expect(() =>
+      parseLedger(programme(BASE).replace("(./blocks/B05.md)", "(./blocks/B04.md)")),
+    ).toThrow('programme.md §5: "[B05](./blocks/B04.md)" is not a block linked to its brief');
+    expect(() => parseLedger(programme({ ...BASE, rows: [] }))).toThrow(
+      "programme.md §5: the ledger has no row",
+    );
   });
 
   test("the statuses of the vocabulary are read, with or without a pull request link", () => {
@@ -731,6 +809,25 @@ describe("a small plan as a graph", () => {
     expect(() => graphOf({ ...BASE, milestones: [["M0", "after W0", "2026-11-02"]] })).toThrow(
       '§4 M0 Wave exit: "after W0" is not a wave exit the forecast knows',
     );
+    // Members the rules name do not excuse an exit that is not `mid-W<n>`.
+    expect(() =>
+      graphOf(
+        { ...BASE, milestones: [["M0", "after W0", "2026-11-02"]] },
+        { midWave: { M0: ["B01"] } },
+      ),
+    ).toThrow('§4 M0 Wave exit: "after W0" is not a wave exit the forecast knows');
+    expect(() => graphOf({ ...BASE, milestones: [["M0", "W0", "2026-11-31"]] })).toThrow(
+      '§4 M0 Date: "2026-11-31" is not a calendar date',
+    );
+    expect(() =>
+      graphOf({ ...BASE, milestones: [...BASE.milestones, ["M1", "W2", "2026-12-31"]] }),
+    ).toThrow("programme.md §4: M1 has two rows");
+    expect(() => parseMilestones(programme(BASE).replace("**M1 — Name**", "M1 — Name"))).toThrow(
+      'programme.md §4: "M1 — Name" does not name a milestone',
+    );
+    expect(() => graphOf(BASE, { excludes: { M0: ["B01/S1", "B01/S2"] } })).toThrow(
+      "§4 M0 Wave exit: M0 has no session",
+    );
     expect(parseMilestones(programme(BASE))[2]).toEqual({
       id: "M2",
       exit: "W2",
@@ -753,6 +850,48 @@ describe("a small plan as a graph", () => {
     );
     expect(() => graphOf(BASE, { excludes: { M1: ["B03/S4"] } })).toThrow(
       "M1 exclusion: B03/S4 is not a scheduled session",
+    );
+  });
+});
+
+describe("a graph read back from JSON", () => {
+  const graph = graphOf(BASE);
+  const [first] = graph.sessions;
+
+  test("what --graph prints reads back as the same graph", () => {
+    const printed: unknown = JSON.parse(JSON.stringify(graph, null, 2));
+    expect(readGraph(printed)).toEqual(graph);
+  });
+
+  test("a missing or mistyped field is named", () => {
+    const session = (change: Record<string, unknown>) => () =>
+      readGraph({ ...graph, sessions: [{ ...first, ...change }] });
+    expect(session({ lane: "X" })).toThrow('graph.sessions[0].lane "X" is not a lane');
+    expect(session({ wave: -1 })).toThrow("graph.sessions[0].wave is not a count");
+    expect(session({ wave: 1.5 })).toThrow("graph.sessions[0].wave is not a count");
+    expect(session({ wave: "1" })).toThrow("graph.sessions[0].wave is not a count");
+    expect(session({ id: 7 })).toThrow("graph.sessions[0].id is not a string");
+    expect(session({ deps: "B01" })).toThrow("graph.sessions[0].deps is not a list");
+    expect(session({ deps: ["B01", null] })).toThrow("graph.sessions[0].deps[1] is not a string");
+    expect(() => readGraph([graph])).toThrow("graph is not an object");
+    expect(() => readGraph({ ...graph, sessions: ["B01/S1"] })).toThrow(
+      "graph.sessions[0] is not an object",
+    );
+    expect(() => readGraph({ ...graph, queues: { ...graph.queues, C: "B04/S1" } })).toThrow(
+      "graph.queues.C is not a list",
+    );
+    expect(() => readGraph({ ...graph, pull: null })).toThrow("graph.pull is not an object");
+    expect(() => readGraph({ ...graph, steps: [{ cap: 1, ops: 1 }] })).toThrow(
+      "graph.steps[0].until is not a list",
+    );
+    expect(() =>
+      readGraph({ ...graph, milestones: [{ id: "M0", commitment: 20261102, members: [] }] }),
+    ).toThrow("graph.milestones[0].commitment is not a string");
+    expect(() => readGraph({ ...graph, tickets: [{ code: "T1" }] })).toThrow(
+      "graph.tickets[0].gates is not a list",
+    );
+    expect(() => readGraph({ ...graph, outside: undefined })).toThrow(
+      "graph.outside is not a list",
     );
   });
 });

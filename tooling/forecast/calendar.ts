@@ -50,12 +50,15 @@ const LONDON = new Intl.DateTimeFormat("en-GB", {
   hourCycle: "h23",
 });
 
-function utcMidnight(date: string): number {
+/** Whether `date` is a day of the calendar written YYYY-MM-DD: 2027-02-30 is not. */
+export function isCalendarDate(date: string): boolean {
   const at = ISO_DATE.test(date) ? Date.parse(`${date}T00:00:00Z`) : Number.NaN;
-  if (Number.isNaN(at) || new Date(at).toISOString().slice(0, 10) !== date) {
-    throw new Error(`"${date}" is not a calendar date (YYYY-MM-DD)`);
-  }
-  return at;
+  return !Number.isNaN(at) && new Date(at).toISOString().slice(0, 10) === date;
+}
+
+function utcMidnight(date: string): number {
+  if (!isCalendarDate(date)) throw new Error(`"${date}" is not a calendar date (YYYY-MM-DD)`);
+  return Date.parse(`${date}T00:00:00Z`);
 }
 
 function londonClock(instant: number): { date: string; time: string } {

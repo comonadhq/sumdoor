@@ -5,6 +5,8 @@
 //   bun tooling/forecast.ts --graph      prints the parsed graph as JSON
 //   bun test tooling/forecast/graph.test.ts
 
+import { isCalendarDate } from "./calendar";
+
 export const LANES = ["A", "B", "C", "spine"] as const;
 export type Lane = (typeof LANES)[number];
 export const QUEUES = ["ops", "A", "B", "C"] as const;
@@ -509,13 +511,16 @@ export function parseMilestones(programme: string): MilestoneRow[] {
   const where = "programme.md §4";
   const columns = ["Milestone", "Wave exit", "Date", "Proof"];
   const table = findTable(section(programme, /^## 4\. Milestones$/, where), columns, where);
-  return table.rows.map((row) => {
+  const rows = table.rows.map((row) => {
     const name = cell(table, row, "Milestone", where);
     const id = /^\*\*(M\d+) — /.exec(name)?.[1];
     if (id === undefined) throw new Error(`${where}: "${name}" does not name a milestone`);
     const date = cell(table, row, "Date", where);
     const commitment = /\d{4}-\d{2}-\d{2}/.exec(date)?.[0];
     if (commitment === undefined) throw new Error(`§4 ${id} Date: "${date}" holds no date`);
+    if (!isCalendarDate(commitment)) {
+      throw new Error(`§4 ${id} Date: "${commitment}" is not a calendar date`);
+    }
     return {
       id,
       exit: cell(table, row, "Wave exit", where),
@@ -523,6 +528,12 @@ export function parseMilestones(programme: string): MilestoneRow[] {
       proof: cell(table, row, "Proof", where),
     };
   });
+  for (const [index, row] of rows.entries()) {
+    if (rows.findIndex((other) => other.id === row.id) !== index) {
+      throw new Error(`${where}: ${row.id} has two rows`);
+    }
+  }
+  return rows;
 }
 
 /** The ids of §5's blocks, in ledger order: the briefs `parseGraph` needs. */
@@ -542,6 +553,29 @@ export function parseGraph(
     .filter((block) => !block.scheduled)
     .map((block) => block.row.block);
 
+  // §2's waves table: its rows are the waves a session or a milestone may name.
+  const whereWaves = "programme.md §2";
+  const lanes = ["A", "B", "C"] as const;
+  const waves = findTable(
+    section(programme, /^## 2\. Waves × lanes$/, whereWaves),
+    ["Wave", ...lanes.map((lane) => `Lane ${lane}`)],
+    whereWaves,
+  );
+  const waveRows = waves.rows.map((row) => {
+    const label = cell(waves, row, "Wave", whereWaves);
+    const wave = /^\*\*W(\d) /.exec(label)?.[1];
+    if (wave === undefined) throw new Error(`${whereWaves}: "${label}" does not name a wave`);
+    return { wave: Number(wave), row };
+  });
+  const knownWave = (wave: number, where: string): number => {
+    if (!waveRows.some((one) => one.wave === wave)) {
+      throw new Error(
+        `${where}: W${wave} is not a wave of §2's table (${waveRows.map((one) => `W${one.wave}`).join(", ")})`,
+      );
+    }
+    return wave;
+  };
+
   // Sessions, with the wave and lane §5 gives each.
   const sessions: Session[] = [];
   for (const block of blocks.values()) {
@@ -556,7 +590,7 @@ export function parseGraph(
         id,
         block: block.row.block,
         name,
-        wave: placement.wave,
+        wave: knownWave(placement.wave, `§5 ${block.row.block} Wave·lane`),
         lane: placement.lane,
         deps: [],
       });
@@ -628,18 +662,9 @@ export function parseGraph(
 
   // §2 lane order.
   const queues: Record<Queue, string[]> = { ops: [], A: [], B: [], C: [] };
-  const whereWaves = "programme.md §2";
-  const lanes = ["A", "B", "C"] as const;
-  const waves = findTable(
-    section(programme, /^## 2\. Waves × lanes$/, whereWaves),
-    ["Wave", ...lanes.map((lane) => `Lane ${lane}`)],
-    whereWaves,
-  );
-  for (const row of waves.rows) {
-    const label = cell(waves, row, "Wave", whereWaves);
-    const wave = /^\*\*W(\d) /.exec(label)?.[1];
-    if (wave === undefined) throw new Error(`${whereWaves}: "${label}" does not name a wave`);
-    if (Number(wave) === 0) continue;
+  const rowOf = new Map<string, { wave: number; where: string }>();
+  for (const { wave, row } of waveRows) {
+    if (wave === 0) continue;
     for (const lane of lanes) {
       const where = `§2 W${wave} Lane ${lane}`;
       const items = parseLaneCell(where, cell(waves, row, `Lane ${lane}`, whereWaves));
@@ -662,7 +687,7 @@ export function parseGraph(
             .filter(
               (one) =>
                 one.block === item.block &&
-                one.wave === Number(wave) &&
+                one.wave === wave &&
                 one.lane === lane &&
                 !named.has(one.id),
             )
@@ -671,6 +696,7 @@ export function parseGraph(
           throw new Error(`${where}: ${item.block} has no session in W${wave} on lane ${lane}`);
         }
         queues[lane].push(...ids);
+        for (const id of ids) rowOf.set(id, { wave, where });
       }
     }
   }
@@ -695,6 +721,14 @@ export function parseGraph(
       }
     }
   }
+  for (const [id, listed] of rowOf) {
+    const one = session(id, listed.where);
+    if (one.wave !== listed.wave) {
+      throw new Error(
+        `${listed.where}: ${id} is listed in W${listed.wave} and §5 runs it in W${one.wave}`,
+      );
+    }
+  }
 
   // Spine sessions run on `ops`, or open the lane the rules name; the pull follows its gate on `ops`.
   const head: Record<Queue, string[]> = { ops: [], A: [], B: [], C: [] };
@@ -715,9 +749,11 @@ export function parseGraph(
     const where = `§4 ${row.id} Wave exit`;
     const wave = /^W(\d)$/.exec(row.exit)?.[1];
     const named = rules.midWave[row.id];
-    if (wave === undefined && (named === undefined || !/^mid-W\d$/.test(row.exit))) {
+    const middle = /^mid-W(\d)$/.exec(row.exit)?.[1];
+    if (wave === undefined && (named === undefined || middle === undefined)) {
       throw new Error(`${where}: "${row.exit}" is not a wave exit the forecast knows`);
     }
+    knownWave(Number(wave ?? middle), where);
     const excluded = new Set(
       (rules.excludes[row.id] ?? []).map((id) => session(id, `${row.id} exclusion`).id),
     );
