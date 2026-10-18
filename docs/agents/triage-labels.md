@@ -12,6 +12,6 @@ The skills speak in five canonical triage roles. This table maps each role to wh
 
 When a skill names a role, use the matching row of this table.
 
-Category roles map to existing labels: `bug` is the `defect` label and `enhancement` is the `enhancement` label. The `defect` label does not contain the word "bug". So the astack hook takes an issue with that label as a bug only from its headings or its title. Give a bug the `Steps to reproduce` heading.
+Category roles map to existing labels: `bug` is the `defect` label and `enhancement` is the `enhancement` label. A bug also carries the `block:B<nn>` label. The `defect` label does not contain the word "bug". So the astack hook takes an issue with that label as a bug only from its headings or its title. Give a bug the `Steps to reproduce` heading.
 
 This file holds text from mattpocock/skills under the MIT License. `.astack/NOTICE` holds the copyright notice and the permission notice.

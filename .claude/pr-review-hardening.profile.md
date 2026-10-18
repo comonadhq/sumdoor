@@ -298,9 +298,9 @@ comments:
   keep_patterns:
     - '\bADR \d{4}\b'
     - '^Source: \S'
-    - '^-- Context: [A-Z][a-z]+(?: & [A-Z][a-z]+)?(?: \([a-z][a-z ,&-]*\))?(?: · [A-Z][a-z]+(?: & [A-Z][a-z]+)?(?: \([a-z][a-z ,&-]*\))?)* · Block: B\d{2}[a-z]?(?:/S\d+[a-z]?)? · Band: \d{2}–\d{2}(?: \(spine\)| · step \d+ \([a-z ]+\))?(?: · Hand-written from schemas/\d{2}_[a-z0-9_]+\.sql(?: and schemas/\d{2}_[a-z0-9_]+\.sql)*)?$'
+    - '^-- Context: [A-Z][a-z]+(?: & [A-Z][a-z]+)?(?: \((?:shared kernel|vault|media, pr-screenshots|identity & tenancy|superadmin)\))?(?: · [A-Z][a-z]+(?: & [A-Z][a-z]+)?(?: \((?:shared kernel|vault|media, pr-screenshots|identity & tenancy|superadmin)\))?)* · Block: B\d{2}[a-z]?(?:/S\d+[a-z]?)? · Band: \d{2}–\d{2}(?: \(spine\)| · step \d+ \((?:migration|vocabulary|service|door|activity|job|UI|seed|tests|screenshots|persona review|docs)\))?(?: · Hand-written from schemas/\d{2}_[a-z0-9_]+\.sql(?: and schemas/\d{2}_[a-z0-9_]+\.sql)*)?$'
     - '^-- stack lane: (?:a|b|c|ops)$'
-    - '^TODO\(B\d{2}[a-z]?/S\d+[a-z]?\)(?:: \S.*)?$'
+    - '^TODO\(B\d{2}[a-z]?/S\d+[a-z]?\)(?:: (?<rest>\S.*))?$'
 forbidden:
   commands:
     - "\\bgit rebase\\b"
@@ -347,6 +347,7 @@ merge:
   conditions:
     - Every merge condition in REVIEW.md section 6, checked against GitHub and git with the evidence printed. That includes the clean stop, and the exact-tree rule, which needs the check job of CI green on the exact head SHA.
     - 'The squash commit names only Nech. `<pr-title>` is the title of the PR. `<squash-body>` is a new file outside the clone. It holds the line "Hardened with pr-review-hardening (DZ-87): clean final gate after <n> iterations. Part of #<issue>.", an empty line, and the trailers of the session. The subject and the file name no other codebase.'
+    - 'The commit messages of the branch, the PR title and the PR body name no agent tooling (ADR 0025). Print `git log --format=%B origin/<base>..<head-sha>`, with the base branch of the PR as `<base>`. Also print the PR title and the PR body that the check of REVIEW.md section 6 reads. Stop when one of them holds, in any case, a substring that `neutral.deny` of `.astack/profile.json` lists. A plain Nech word, such as a cash flow or a list cursor, is not a name of the agent tooling.'
 ```
 
 ## Where the values come from
@@ -370,6 +371,7 @@ merge:
 - The previous copy's gates stay too: the pinned Biome binary (`AGENTS.md` section 9) and the never-build, never-name and licenses legs. Each of these scripts is on `main` since PR #238, and the run merges the base into the branch. So no gate is optional.
 - The metrics command is `tooling/pr-metrics.ts`, which counts through `oxc-parser` and exits 2 when a file does not parse.
 - The merge command is the W0 merge of `docs/product/sessions.md` section 0. It sets the subject and the body of the squash commit, because the repo default copies the commit messages of the branch.
+- A merge condition reads each commit message of the branch, the PR title and the PR body for denied substrings. Apply writes them into `neutral.deny` of `.astack/profile.json`. ADR 0025 keeps each of them Nech-only, and no hook of the plugin reads them.
 - The `## Hardening <n>` comment, the unclean-stop handling and the licence approval line come from `REVIEW.md` sections 0 and 6. The merge conditions stay in `REVIEW.md` section 6, the one place they are written.
 - The branch, title and body conventions come from `REVIEW.md` section 0 (D55).
 
@@ -389,18 +391,18 @@ merge:
 - astack has no record of a database that started before this change. So each database gate stops at the config prerequisite until the owner runs the `astack stack start` command that the check prints.
 - The prerequisites of the database gates and the test gate run the astack CLI. A session without the astack CLI stops at those prerequisites, so it cannot stop clean.
 - When B03/S5 lands `tooling/merge/safe-merge.sh`, set `merge.command` to that script in the astack source of this profile. Keep the same subject and body. Then run apply with `--update`.
-- The comment hook keeps a comment of 2 lines when one of its lines matches a keep pattern. Review judges the other line.
 
 ## Decided
 
 - ADR citations stay. The keep pattern `\bADR \d{4}\b` keeps a comment that cites one, such as `ADR 0001`, with or without a decision number after it.
 - `Source:` lines stay. The keep pattern `^Source: \S` keeps a one-line `// Source: D41` comment that `REVIEW.md` and `AGENTS.md` ask for on a constant. A keep pattern keeps a comment only inside the 2-line limit.
 - Cast justifications: the `// BOUNDARY-CAST:` comment form is gone. Only the replaced copy of the skill required it, and the astack type hook now denies a new cast. The reason for a cast that stays goes in the commit body.
-- The context header stays (ADR 0025). The pattern that starts with `^-- Context: ` keeps one SQL line in the form of `REVIEW.md` section 2.1. The line holds the context names, `Block: B<nn>` with an optional session, and `Band: NN–NN`. A `(spine)` tail, a `· step <n> (<words>)` tail and a `· Hand-written from schemas/NN_<name>.sql` claim can follow. No other text after the band matches.
+- The context header stays (ADR 0025). The pattern that starts with `^-- Context: ` keeps one SQL line in the form of `REVIEW.md` section 2.1. The line holds the context names, `Block: B<nn>` with an optional session, and `Band: NN–NN`. A context name can carry one qualifier of `docs/product/domain/context-map.md`: `(shared kernel)`, `(vault)`, `(media, pr-screenshots)`, `(identity & tenancy)` or `(superadmin)`. A `(spine)` tail, a `· step <n> (<step>)` tail with a step name of `docs/product/sessions.md` section 4 and a `· Hand-written from schemas/NN_<name>.sql` claim can follow. No other text after the band matches. The pattern starts with the SQL comment marker, so it keeps no TypeScript comment.
 - The header of the stack lane stays. The pattern `^-- stack lane: (?:a|b|c|ops)$` keeps the first line of a migration, with the lane keys of `tooling/supabase-layout.test.ts`.
 - A new migration opens with 2 lines: `-- stack lane: <key>` and its context header. When the migration comes from schema files, the context header ends with the `Hand-written from` claim. `tooling/supabase-layout.test.ts` reads the lane, the context and the claim from the first comment block of the file. Prose that followed such a header goes to the brief, an ADR or a name.
+- A keep pattern keeps only the lines that it matches. The comment hook still denies a provenance, narration or commented-out-code line beside them.
 - A header on `main` keeps its shape until an edit changes it. Then it takes the 2-line shape. The hook denies such an edit only when the old lines that stay fit in 2 lines. Otherwise it adds a note, so review holds that case.
-- The session TODO stays. The pattern `^TODO\(B\d{2}[a-z]?/S\d+[a-z]?\)` keeps a `// TODO(B<nn>/S<m>)` comment that names the session of a stub, as `docs/product/programme.md` section 7 and `docs/product/sessions.md` section 7 ask.
+- The session TODO stays. The pattern `^TODO\(B\d{2}[a-z]?/S\d+[a-z]?\)(?:: (?<rest>\S.*))?$` keeps a `// TODO(B<nn>/S<m>)` comment that names the session of a stub, as `docs/product/programme.md` section 7 and `docs/product/sessions.md` section 7 ask. The comment hook reads the task text after the colon, the `rest` group, as a free line. So it denies provenance or narration there.
 
 ## Open decisions
 

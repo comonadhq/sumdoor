@@ -55,8 +55,8 @@ A comment that matches one of these patterns also stays, if it fits the line lim
 
 - `\bADR \d{4}\b`
 - `^Source: \S`
-- `^-- Context: [A-Z][a-z]+(?: & [A-Z][a-z]+)?(?: \([a-z][a-z ,&-]*\))?(?: · [A-Z][a-z]+(?: & [A-Z][a-z]+)?(?: \([a-z][a-z ,&-]*\))?)* · Block: B\d{2}[a-z]?(?:/S\d+[a-z]?)? · Band: \d{2}–\d{2}(?: \(spine\)| · step \d+ \([a-z ]+\))?(?: · Hand-written from schemas/\d{2}_[a-z0-9_]+\.sql(?: and schemas/\d{2}_[a-z0-9_]+\.sql)*)?$`
+- `^-- Context: [A-Z][a-z]+(?: & [A-Z][a-z]+)?(?: \((?:shared kernel|vault|media, pr-screenshots|identity & tenancy|superadmin)\))?(?: · [A-Z][a-z]+(?: & [A-Z][a-z]+)?(?: \((?:shared kernel|vault|media, pr-screenshots|identity & tenancy|superadmin)\))?)* · Block: B\d{2}[a-z]?(?:/S\d+[a-z]?)? · Band: \d{2}–\d{2}(?: \(spine\)| · step \d+ \((?:migration|vocabulary|service|door|activity|job|UI|seed|tests|screenshots|persona review|docs)\))?(?: · Hand-written from schemas/\d{2}_[a-z0-9_]+\.sql(?: and schemas/\d{2}_[a-z0-9_]+\.sql)*)?$`
 - `^-- stack lane: (?:a|b|c|ops)$`
-- `^TODO\(B\d{2}[a-z]?/S\d+[a-z]?\)(?:: \S.*)?$`
+- `^TODO\(B\d{2}[a-z]?/S\d+[a-z]?\)(?:: (?<rest>\S.*))?$`
 
 This file holds text from pstack under the MIT License. `.astack/NOTICE` holds the copyright notice and the permission notice.
