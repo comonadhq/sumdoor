@@ -174,7 +174,7 @@ The three standing rules, word for word as in `AGENTS.md` §6, `REVIEW.md` §0 a
 | Screenshots gate (`D64`) | a non-draft PR touching `apps/dashboard`, `apps/website`, `apps/docs` or `packages/ui` must add or change ≥ 1 screenshot and carry the `## Screenshots` comment, or carry the GitHub label `no-ui-change` with a one-line reason in the body |
 | Merge | squash via `tooling/merge/safe-merge.sh <pr>` on the merge conditions of [`../../REVIEW.md`](../../REVIEW.md) §6 — a clean `pr-review-hardening` stop that covers the head, the exact-tree rule, resolved threads, the session-log and screenshots gates — each defined there and nowhere else; batches through `tooling/merge/merge-queue.sh`, critical path first |
 | Migrations | re-stamped after each merge of `main`, inside the lane's minute decade; applied to hosted only by `production.yml`'s `migrate` job, ahead of every deploy and additive-only (`D22`, `DEPLOYMENT.md` §3–§4) |
-| Nech only | code, comments, docs, file names and commit messages describe Nech only: no other codebase named, no path into one, no origin or attribution header on a file (D72), held by the `never-name` leg (`tooling/never-name.sha256`, ADR 0001 D2); a new dependency's licence passes the `licenses` leg (D71) and nothing listed in `tooling/never-build.txt` returns (ADR 0002) |
+| Nech only | code, comments, docs, file names and commit messages describe Nech only: no other codebase named, no path into one, no origin or attribution header on a file (D72), the files under the agent tooling paths of ADR 0025 D1 the one exception, held by the `never-name` leg (`tooling/never-name.sha256`, ADR 0001 D2); a new dependency's licence passes the `licenses` leg (D71) and nothing listed in `tooling/never-build.txt` returns (ADR 0002) |
 | Registers | the block's §5 status line and any new `DS-n` row go to `docs/product/pending/<branch-slug>.md` ([`pending/README.md`](./pending/README.md)); never a direct edit of `programme.md` §5 Status or `decision-log.md` |
 
 ## 6. Review kinds (`D52` as amended by `DZ-87`)
@@ -202,7 +202,7 @@ Tick every line in the PR's *Hand-off* section before `session handoff` marks it
 - [ ] Every new procedure on all four doors or on the portal-only list with a reason; OpenAPI + tool-inventory snapshots regenerated; `tooling/parity/doors.ts` clean.
 - [ ] Every mutation emits ≥ 1 audit-band activity after commit; destructive doors take a confirm token; the event is in [`domain/events.md`](./domain/events.md).
 - [ ] No forbidden alias in copy or identifiers ([`glossary.md`](./glossary.md)); copy from catalogue keys, en-GB source (ADR 0023).
-- [ ] Every new stored field has a documented purpose (D68) — every new column a non-empty purpose comment (`purpose.test.sql`); nothing in the diff names or cites another codebase (D72; `never-name` green).
+- [ ] Every new stored field has a documented purpose (D68) — every new column a non-empty purpose comment (`purpose.test.sql`); nothing in the diff names or cites another codebase (D72; `never-name` green). The files under the agent tooling paths of ADR 0025 D1 are the one exception.
 - [ ] Seed fragment idempotent twice; lane stack re-seeded.
 - [ ] Screenshots (`D64`): `bun run shots` run for every touched route, PNGs committed, `## Screenshots` comment present — or the `no-ui-change` label with its reason.
 - [ ] Persona review done (owner / other user / scoped token / Platform Admin / `nech_jobs` where a job touches the table) with ALLOW/DENY pairs attached.
