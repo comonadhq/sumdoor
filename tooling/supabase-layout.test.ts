@@ -437,6 +437,21 @@ describe("supabase layout", () => {
     expect(checkLayout(PACKAGE)).toEqual([]);
   });
 
+  test("planted: a two-line migration header with the lane, the context and the claim passes (ADR 0025 D3)", () => {
+    const fourLines =
+      "-- stack lane: ops\n-- Context: Access · Block: B02/S2 · Band: 00–09\n" +
+      "-- Hand-written from schemas/03_users.sql and schemas/04_spaces.sql, because the local `db diff`\n" +
+      "-- never reads schemas/ (AGENTS.md §9); B02/S4's schema-drift check proves the two agree.\n";
+    const twoLines =
+      "-- stack lane: ops\n-- Context: Access · Block: B02/S2 · Band: 00–09 · " +
+      "Hand-written from schemas/03_users.sql and schemas/04_spaces.sql\n";
+    expect(
+      plantedCopy("supabase/migrations/20261009100400_users_spaces.sql", (s) =>
+        s.replace(fourLines, twoLines),
+      ),
+    ).toEqual([]);
+  });
+
   const reds: [string, string, (source: string) => string, string][] = [
     [
       "a db:* script dropped",
