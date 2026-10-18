@@ -1,0 +1,60 @@
+Third-party notices
+
+astack apply writes the files listed below into this repo. They hold text from other projects under the MIT License. The copyright notice and the permission notice of each project follow its list.
+
+pstack, from https://github.com/cursor/plugins, path pstack, commit 1e5c90a4b6f249917bd21fe361b3a2a7deb741b8:
+
+- .claude/rules/standards/coding.md: a short form of its principle skills
+- .claude/rules/standards/comments.md: four sections that it quotes verbatim from agents/comment-sicko.md
+- .claude/skills/pr-review-hardening/SKILL.md: the comment keep list of its fallback, adapted from agents/comment-sicko.md
+
+MIT License
+
+Copyright (c) 2026 Lauren Tan
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+mattpocock/skills, from https://github.com/mattpocock/skills, commit 49dd158d1076134a641b33efb035946536778336:
+
+- docs/agents/issue-tracker.md: text adapted from skills/engineering/setup-matt-pocock-skills
+- docs/agents/triage-labels.md: text adapted from skills/engineering/setup-matt-pocock-skills
+- docs/agents/domain.md: text adapted from skills/engineering/setup-matt-pocock-skills
+- .claude/rules/standards/agent-skills.md: text adapted from skills/engineering/setup-matt-pocock-skills
+
+MIT License
+
+Copyright (c) 2026 Matt Pocock
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
