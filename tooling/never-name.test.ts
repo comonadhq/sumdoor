@@ -5,6 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import {
+  AGENT_TOOLING_PATHS,
   checkNeverName,
   formatHit,
   gitEnv,
@@ -98,13 +99,18 @@ describe("real tree", () => {
     expect(report.ok).toBe(true);
   });
 
-  test("scans tracked text files and skips bun.lock", () => {
-    const { scanned } = scanTree(REPO_ROOT, readList().hashes);
+  test("scans tracked text files and skips bun.lock and the agent tooling paths", () => {
+    const { scanned, agentTooling } = scanTree(REPO_ROOT, readList().hashes);
     expect(scanned.length).toBeGreaterThan(50);
     expect(scanned).toContain("AGENTS.md");
     expect(scanned).toContain("package.json");
     expect(scanned).toContain("tooling/never-name.ts");
     expect(scanned).not.toContain("bun.lock");
+    expect(agentTooling).toContain(".claude/skills/pr-review-hardening/SKILL.md");
+    expect(agentTooling).toContain(".astack/profile.json");
+    expect(
+      scanned.filter((path) => AGENT_TOOLING_PATHS.some((entry) => path.startsWith(entry))),
+    ).toEqual([]);
   });
 });
 
@@ -499,7 +505,94 @@ describe("symlink and clean-run controls", () => {
       { encoding: "utf8" },
     );
     expect(run.stderr).toBe("");
-    expect(run.stdout).toBe("never-name: 2 files scanned, 0 problem(s)\n");
+    expect(run.stdout).toBe(
+      "never-name: 2 files scanned, 0 agent tooling files skipped, 0 problem(s)\n",
+    );
     expect(run.status).toBe(0);
+  });
+});
+
+describe("agent tooling paths (ADR 0025 D1)", () => {
+  const token = `t${randomBytes(12).toString("hex")}`;
+  const hash = sha256(token);
+  const prefix = hash.slice(0, 8);
+  const skipped = [
+    ".astack/NOTICE",
+    ".claude/pr-review-hardening.profile.md",
+    ".claude/rules/standards/coding.md",
+    ".claude/skills/pr-review-hardening/SKILL.md",
+    "docs/agents/domain.md",
+    `docs/agents/${token}.md`,
+  ];
+  const outside = [
+    ".astack-old/NOTICE",
+    ".claude/rules/other.md",
+    ".claude/rules/standards.md",
+    ".claude/skills/other/SKILL.md",
+    ".claude/skills/pr-review-hardening/SKILL.md.orig",
+    ".claude/skills/pr-review-hardening/extra.md",
+    "apps/api/src/a.ts",
+    "docs/adr/0025-x.md",
+    "docs/agents.md",
+  ];
+  const pathHit = `docs/agentsx/${token}.md`;
+  let root = "";
+  let list = "";
+
+  beforeAll(() => {
+    const base = mkdtempSync(join(tmpdir(), "never-name-agent-"));
+    root = join(base, "tree");
+    list = join(base, "test-only.sha256");
+    mkdirSync(root);
+    execFileSync("git", ["-C", root, "init", "-q"], { stdio: "pipe", env: gitEnv() });
+    writeFileSync(list, `${hash}\n`);
+    for (const path of [...skipped, ...outside, pathHit]) {
+      mkdirSync(dirname(join(root, path)), { recursive: true });
+      writeFileSync(join(root, path), `# x\n${token}\n`);
+    }
+  });
+
+  afterAll(() => {
+    if (root !== "") rmSync(dirname(root), { recursive: true, force: true });
+  });
+
+  test("the skip list is exactly ADR 0025 D1's five paths", () => {
+    expect(AGENT_TOOLING_PATHS).toEqual([
+      ".claude/rules/standards/",
+      ".claude/skills/pr-review-hardening/SKILL.md",
+      ".claude/pr-review-hardening.profile.md",
+      ".astack/",
+      "docs/agents/",
+    ]);
+  });
+
+  test("a token under each agent tooling path is skipped, and the same token one path outside reds", () => {
+    const scan = scanTree(root, readList(list).hashes);
+    expect(scan.agentTooling).toEqual(skipped);
+    expect(scan.hits).toEqual(outside.map((file) => ({ file, line: 2, prefix })));
+    for (const path of skipped) expect(scan.scanned).not.toContain(path);
+  });
+
+  test("a path hit after a skipped path keeps its position in git's listing", () => {
+    expect(listFiles(root)[15]).toBe(pathHit);
+    const report = checkNeverName(root, list);
+    expect(report.problems.filter((problem) => problem.startsWith("path #"))).toEqual([
+      `${where(16)}: ${prefix}`,
+      `${where(16)}:2: ${prefix}`,
+    ]);
+    expect(report.agentTooling).toBe(6);
+  });
+
+  test("the command prints how many agent tooling files it skipped", () => {
+    const run = spawnSync(
+      process.execPath,
+      [join(import.meta.dir, "never-name.ts"), "--root", root, "--list", list],
+      { encoding: "utf8" },
+    );
+    expect(run.status).toBe(1);
+    expect(run.stdout).toBe(
+      "never-name: 10 files scanned, 6 agent tooling files skipped, 11 problem(s)\n",
+    );
+    expect(`${run.stdout}${run.stderr}`.toLowerCase()).not.toContain(token);
   });
 });
