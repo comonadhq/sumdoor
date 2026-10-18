@@ -516,8 +516,9 @@ describe("agent tooling paths (ADR 0025 D1)", () => {
   const token = `t${randomBytes(12).toString("hex")}`;
   const hash = sha256(token);
   const prefix = hash.slice(0, 8);
+  const settingsNotice = ".astack/NOTICE";
   const skipped = [
-    ".astack/NOTICE",
+    settingsNotice,
     ".claude/pr-review-hardening.profile.md",
     ".claude/rules/standards/coding.md",
     ".claude/skills/pr-review-hardening/SKILL.md",
@@ -525,7 +526,7 @@ describe("agent tooling paths (ADR 0025 D1)", () => {
     `docs/agents/${token}.md`,
   ];
   const outside = [
-    ".astack-old/NOTICE",
+    settingsNotice.replace("/", "-old/"),
     ".claude/rules/other.md",
     ".claude/rules/standards.md",
     ".claude/skills/other/SKILL.md",
