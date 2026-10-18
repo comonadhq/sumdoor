@@ -88,7 +88,7 @@ Implements DZ-88. The comment hook that the sessions run refuses a code comment 
 - the first line of a migration, `-- stack lane: <key>`, with a lane key of `tooling/supabase-layout.test.ts`
 - the session stub `// TODO(B<nn>/S<m>)` (`docs/product/programme.md` §7, `docs/product/sessions.md` §7)
 
-After the band, the context pattern accepts only the tails that Nech uses: none, ` (spine)` or ` · step <n> (<words>)`. An optional ` · Hand-written from schemas/…` claim can follow.
+A context name can carry one qualifier of `docs/product/domain/context-map.md`, such as ` (shared kernel)`. After the band, the context pattern accepts only the tails that Nech uses: none, ` (spine)` or ` · step <n> (<step>)` with a step of `docs/product/sessions.md` §4. An optional ` · Hand-written from schemas/…` claim can follow. The TODO pattern reads the task text after its colon as a free line, so the hook denies provenance or narration there.
 
 A kept block is two lines at most. So a new migration opens with `-- stack lane: <key>` and one context line. A migration that is written from schema files ends that context line with ` · Hand-written from schemas/NN_<name>.sql`, and each further file follows with ` and schemas/…`. `tooling/supabase-layout.test.ts` reads that header as the lane, the context and the claim of one leading block. A migration of reference data has no such claim, and it puts its `Source:` comment next to its values (ADR 0001 D6). A new schema or pgTAP file opens with the context line alone. Prose that follows such a header today moves to the brief, an ADR or a name.
 
