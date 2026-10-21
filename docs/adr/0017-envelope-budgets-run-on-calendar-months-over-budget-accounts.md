@@ -3,10 +3,12 @@
 - **Status:** Proposed · lands B22
 - **Date:** 2026-10-08
 - **Deciders:** Alex (owner; decided by delegation 2026-10-08)
-- **Implements:** D30, D54, D59, D60, D73 (DZ-73; G1, #152)
+- **Implements:** D30, D54, D59, D60, DZ-73 (G1, #152)
 - **Amends:** 0015 — §D1's "Neither leg counts in spend, income, Envelopes or the Sankey's category columns" becomes "Neither leg counts in spend, income or the Sankey's category columns; a Transfer's budget effect follows ADR 0017 D3"
 - **Builds on:** 0003, 0012, 0013 (refund rule, ADR 0013 D5), 0015, 0016
 - **Context:** Budgets & Goals (owner) · Ledger · Credit & Loans · Recurring & Calendar
+
+> **Amended 2026-10-21 by B03/S1 — the delegated decisions are cited as decision-log rows.** This record cited `D73` as a plan decision. The plan table of `docs/product/decision-log.md` §1 ends at D72, so a reader who trusted it looked for a plan decision that does not exist. Each citation now reads `DZ-73`, the decision-log row, as ADR 0010 D8 asks. Source: B03/S1, PR #296, the `adr citations` leg.
 
 ## Context
 
@@ -32,7 +34,7 @@ Terms this record introduces (glossary rows follow it): **Budget Account** (an A
 
 ### D1 — A Budget is one calendar month for every pool; pay-day timing is a Hold
 
-Implements D30, D73. `budgets.period` is the first day of a calendar month: one Budget per month covers every currency pool, and a counted row falls in the month of its Effective date (D50). `tbb_pools.held_minor` is the Hold — money taken out of this month's pool and added to next month's, undoable (`budgets_hold`, event `budget.held` with `undo`). Auto-hold is `spaces.settings.budget_auto_hold`, a list `[{series_id, from_day}]` with `from_day` 1–31 (default 15) and the list empty by default: an income row that belongs to a listed `importance = income` Recurring series and whose Effective date is on or after its `from_day` is held for the next month and shown as "Held for <month>"; earlier rows stay in their own month. Target cadence becomes `{unit: week|month|year, every, anchor_date}`; the monthly ask for a week cadence counts the real occurrences from `anchor_date` that fall in that month, so a four-weekly bill asks for two or three amounts, never a fixed 4.33. Payday-anchored periods are fog (DF-34, §Open questions).
+Implements D30, DZ-73. `budgets.period` is the first day of a calendar month: one Budget per month covers every currency pool, and a counted row falls in the month of its Effective date (D50). `tbb_pools.held_minor` is the Hold — money taken out of this month's pool and added to next month's, undoable (`budgets_hold`, event `budget.held` with `undo`). Auto-hold is `spaces.settings.budget_auto_hold`, a list `[{series_id, from_day}]` with `from_day` 1–31 (default 15) and the list empty by default: an income row that belongs to a listed `importance = income` Recurring series and whose Effective date is on or after its `from_day` is held for the next month and shown as "Held for <month>"; earlier rows stay in their own month. Target cadence becomes `{unit: week|month|year, every, anchor_date}`; the monthly ask for a week cadence counts the real occurrences from `anchor_date` that fall in that month, so a four-weekly bill asks for two or three amounts, never a fixed 4.33. Payday-anchored periods are fog (DF-34, §Open questions).
 
 ### D2 — Budget Accounts are an explicit membership with a frozen opening
 
@@ -78,19 +80,19 @@ A Transfer is never spend or income; its budget effect follows its legs:
 
 ### D4 — Card payment Envelopes are funded on read
 
-Implements D28, D73. One `card_payment` Envelope per included `credit_card` Account, in its currency, with `account_id` = the card, created when the card joins; it holds no Categories. Funding is derived on read per Envelope per month: the part of spend charged to an Envelope with available money that raised the card's debt. A card's running balance is its opening plus its counted rows, ordered by `effective_date` then id. Spend while the card is in credit is cash, not funding. A refund on the card reduces the funding the purchase's Envelope gave that card. Pending rows count per D60.
+Implements D28, DZ-73. One `card_payment` Envelope per included `credit_card` Account, in its currency, with `account_id` = the card, created when the card joins; it holds no Categories. Funding is derived on read per Envelope per month: the part of spend charged to an Envelope with available money that raised the card's debt. A card's running balance is its opening plus its counted rows, ordered by `effective_date` then id. Spend while the card is in credit is cash, not funding. A refund on the card reduces the funding the purchase's Envelope gave that card. Pending rows count per D60.
 
 Available = assigned + funding − `card_payment` activity + rollover; underfunded = owed − available, shown as "£X of £Y set aside". The suggested target is the statement balance by its due date, read from the `card_due` occurrences (B20). No funding row is stored.
 
 ### D5 — Month close takes cash overspend first; carrying a negative needs a window
 
-Implements D73. For each Envelope at month close, O = max(0, −available). The cash part is min(O, cash-paid activity), where cash-paid means rows on asset Budget Accounts or on cards in credit, taken first; for a Card payment Envelope all of O is cash. The cash part, and Unbudgeted's cash net, reduce next month's pool in that currency. The credit part resets to 0, because it is already card underfunding. Positive balances roll forward.
+Implements DZ-73. For each Envelope at month close, O = max(0, −available). The cash part is min(O, cash-paid activity), where cash-paid means rows on asset Budget Accounts or on cards in credit, taken first; for a Card payment Envelope all of O is cash. The cash part, and Unbudgeted's cash net, reduce next month's pool in that currency. The credit part resets to 0, because it is already card underfunding. Positive balances roll forward.
 
 `envelope_carry_windows(envelope_id, from_period, to_period null)`: inside a window the whole negative carries in the Envelope and card spend charged to it is fully funded. No window exists by default. Switching carrying off sets `to_period` to the last closed period, so editing a window never changes a closed month. An Envelope → pool movement may take an Envelope below zero only inside a window.
 
 ### D6 — Value that crosses currencies is Conversion due until a real conversion settles it
 
-Implements D54, D59, D73. D59's rates stay: a converted assignment snapshots `fx_rate`/`fx_rate_date` at assignment, and cross-currency activity converts at the Effective-date rate. Assignment defaults to the Envelope's own pool; the assign sheet fills same-currency targets first and converts only when the User asks.
+Implements D54, D59, DZ-73. D59's rates stay: a converted assignment snapshots `fx_rate`/`fx_rate_date` at assignment, and cross-currency activity converts at the Effective-date rate. Assignment defaults to the Envelope's own pool; the assign sheet fills same-currency targets first and converts only when the User asks.
 
 Each converted assignment and each cross-currency activity row opens Conversion due — from the funding currency (the pool's for an assignment, the Envelope's for activity) to the cash currency (the Envelope's for an assignment, the Account's for activity), at the row's two amounts. Conversion due is derived per ordered currency pair and never stored.
 
@@ -98,7 +100,7 @@ A cross-currency Transfer between Budget Accounts writes one `envelope_assignmen
 
 ### D7 — I22: each currency's budget is backed by that currency's budget cash
 
-Implements D54, D73. New invariant `I22_budget_backed_per_currency` (model §3): for every currency c, at every moment,
+Implements D54, DZ-73. New invariant `I22_budget_backed_per_currency` (model §3): for every currency c, at every moment,
 
 budget cash_c = pool_c + held_c + Σ Envelopes_c + Unbudgeted_c + Conversion due out of c − Conversion due into c
 

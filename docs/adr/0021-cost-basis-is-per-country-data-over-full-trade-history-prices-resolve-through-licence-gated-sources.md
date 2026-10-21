@@ -3,9 +3,11 @@
 - **Status:** Proposed · lands B27
 - **Date:** 2026-10-08
 - **Deciders:** Alex (owner; decided by delegation 2026-10-08)
-- **Implements:** D31 (Investments V1: Lots, cost basis pluggable, UK Section 104 default), D19 (money in minor units with a dated FX rate), D35 (multi-market from day one, rules as data), D68 (nothing stored without a purpose), D69 (markets and Providers are data, not code); D80 (DZ-80; G8, #159)
+- **Implements:** D31 (Investments V1: Lots, cost basis pluggable, UK Section 104 default), D19 (money in minor units with a dated FX rate), D35 (multi-market from day one, rules as data), D68 (nothing stored without a purpose), D69 (markets and Providers are data, not code); DZ-80 (G8, #159)
 - **Builds on:** 0003 (minor units, `fx_rates`, `round_half_even`), 0005 (job payloads carry IDs only; the shared `db` limit; per-runtime secrets), 0008 (Provider interface v2, `getHoldings?`), 0009 (globals written only by seed, the superadmin door or system jobs), 0012 (`country_profiles`, `account_wrappers.tax`, the GBX exponent shift)
 - **Context:** Investments (owner) · Ledger · Platform
+
+> **Amended 2026-10-21 by B03/S1 — the delegated decisions are cited as decision-log rows.** This record cited `D80` as a plan decision. The plan table of `docs/product/decision-log.md` §1 ends at D72, so a reader who trusted it looked for a plan decision that does not exist. Each citation now reads `DZ-80`, the decision-log row, as ADR 0010 D8 asks. Source: B03/S1, PR #296, the `adr citations` leg.
 
 ## Context
 
@@ -38,7 +40,7 @@ Terms this record introduces (glossary rows follow it): **Cost-basis rule**, **D
 
 ### D1 — Cost basis is per-country data: `cost_basis_rules`
 
-Implements D31, D35, D80. `cost_basis_rules` is a global table in Investments' band `75–79`, written only by seed (B10's generator, `cost_basis_rules.yaml`) or the superadmin door (ADR 0009 D6), each column with its purpose comment:
+Implements D31, D35, DZ-80. `cost_basis_rules` is a global table in Investments' band `75–79`, written only by seed (B10's generator, `cost_basis_rules.yaml`) or the superadmin door (ADR 0009 D6), each column with its purpose comment:
 
 - `country_code char(2)`, `asset_class` (`shares|funds|bonds|crypto`), `method` (`section_104|fifo|average|specific_id`), `allowed_methods text[]`, `scope` (`taxpayer|account`), `matching jsonb {same_day bool, forward_days int, backward_days int, backward_order 'lifo'}`, `reportable bool`, `source_url`, `effective_from`, `effective_to`.
 - Unique on `(country_code, asset_class, effective_from)`.
@@ -63,7 +65,7 @@ Seeds — every seeded row is `reportable = true`, `allowed_methods` holds only 
 
 ### D2 — One pure function derives pools, open Lots and Disposals
 
-Implements D31, D19, D80. `costBasis({rules, trades, selections, rates, taxCurrency})` in `packages/finance-math`, pure — no I/O, no clock.
+Implements D31, D19, DZ-80. `costBasis({rules, trades, selections, rates, taxCurrency})` in `packages/finance-math`, pure — no I/O, no clock.
 
 - Pool key:
   - taxpayer scope: `(coalesce(isin, security_id), capacity)`, where capacity is `taxable` for reportable Accounts, else the Account id;
@@ -91,7 +93,7 @@ Implements D31, D19, D80. `costBasis({rules, trades, selections, rates, taxCurre
 
 ### D3 — A trade carries the authoritative settlement consideration and exact decimals
 
-Implements D19, D80.
+Implements D19, DZ-80.
 
 - Columns: `account_id`, `security_id`, `kind`, `date`, `qty numeric(38,18)`, `price numeric(38,18)` (major units of the Security's currency), `amount_minor` + `currency`, `fee_minor`, `fee_currency`, the ADR 0003 snapshot columns, `split_numerator`, `split_denominator`, `transfer_group_id`, `import_id`, `provider_ref`, `voided_at`.
 - `amount_minor` is the settlement consideration excluding fees, in the settlement currency. It is ≥ 0 for every kind except `cost_adjustment`, where it is signed. It is authoritative: `qty × price` is a cross-check, never the cost.
@@ -103,7 +105,7 @@ Implements D19, D80.
 
 ### D4 — A Security is one listing with its quote unit
 
-Implements D35, D80.
+Implements D35, DZ-80.
 
 - A Security is one listing: `space_id` (null means the catalogue), `name`, `type` (`stock|etf|fund|bond|crypto|other`), and `asset_class`, generated: stock → shares, etf and fund → funds, bond → bonds, crypto → crypto, other → null.
 - Further columns: `isin`, `ticker`, `mic` (ISO 10383), `currency` (ISO 4217, with an ECB series, else refused), `price_currency char(3)` (the quote unit, not a foreign key to `currencies`; GBp is normalised to GBX), `price_exponent_shift smallint` (0–4) and `source_codes jsonb`.
@@ -113,7 +115,7 @@ Implements D35, D80.
 
 ### D5 — Prices resolve through ranked sources; a vendor needs a licence on record
 
-Implements D69, D80.
+Implements D69, DZ-80.
 
 - `security_prices(security_id, space_id, date, price numeric(38,18), source → price_sources.code, held bool default false)`, unique nulls not distinct on `(security_id, space_id, date, source)`. A price is in major units of the Security's `currency`, shifted once at ingest by `price_exponent_shift`.
 - `price_sources(code, kind manual|provider|vendor, priority, exchanges text[] (null means all), enabled, licence_ref, attribution, source_url)`, with check `kind <> 'vendor' or not enabled or licence_ref is not null`.
@@ -130,7 +132,7 @@ Implements D69, D80.
 
 ### D6 — V1 ingestion is manual first, with Provider data as hints
 
-Implements D31, D69, D80.
+Implements D31, D69, DZ-80.
 
 - The manual sheet, the trade CSV import (`investments_trades_import`) and Valuations.
 - Plaid on sandbox only: Securities match by `ticker_symbol` + `market_identifier_code`; holdings in an `unofficial_currency_code` are `not_available`; `cost_basis` and `tax_lots` are hints only, never inputs to §D2.
@@ -138,11 +140,11 @@ Implements D31, D69, D80.
 
 ### D7 — Doors
 
-Implements D21, D80. Scope `investments.read`: `investments_disposals` — per-Disposal rows plus per-`tax_year` totals in the tax currency, with no tax due, allowance, rate or loss carry-forward. Scope `investments.write`: `investments_trades_update`, `investments_trades_void` (destructive, confirm token), `investments_prices_set`, `investments_cost_basis_set`, `investments_trades_import` and `securities_create` (Space-private). Every one is a registry Door on all four doors (ADR 0006), and every amount it returns names its state (`ready`, `partial` or `not_available`) and reason.
+Implements D21, DZ-80. Scope `investments.read`: `investments_disposals` — per-Disposal rows plus per-`tax_year` totals in the tax currency, with no tax due, allowance, rate or loss carry-forward. Scope `investments.write`: `investments_trades_update`, `investments_trades_void` (destructive, confirm token), `investments_prices_set`, `investments_cost_basis_set`, `investments_trades_import` and `securities_create` (Space-private). Every one is a registry Door on all four doors (ADR 0006), and every amount it returns names its state (`ready`, `partial` or `not_available`) and reason.
 
 ### D8 — Jobs
 
-Implements D80 and ADR 0005 D1–D4, D6. `investments.catalog_sync` (weekly, limited to `price_sources.exchanges`), `investments.prices_daily` (held Securities only), `investments.prices_backfill`, `investments.recompute_pools` and `investments.value_holdings`. Payloads carry IDs only and every task uses the shared `db` limit; the vendor token lives only in the Fly API behind `internalProcedure`, never in Trigger.
+Implements DZ-80 and ADR 0005 D1–D4, D6. `investments.catalog_sync` (weekly, limited to `price_sources.exchanges`), `investments.prices_daily` (held Securities only), `investments.prices_backfill`, `investments.recompute_pools` and `investments.value_holdings`. Payloads carry IDs only and every task uses the shared `db` limit; the vendor token lives only in the Fly API behind `internalProcedure`, never in Trigger.
 
 ## Consequences
 

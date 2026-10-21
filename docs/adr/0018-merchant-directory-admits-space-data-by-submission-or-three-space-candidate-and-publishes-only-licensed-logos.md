@@ -3,10 +3,12 @@
 - **Status:** Proposed · lands B18 (candidates B32)
 - **Date:** 2026-10-08
 - **Deciders:** Alex (owner; decided by delegation 2026-10-08)
-- **Implements:** D75 (DZ-75; G3, #154), D38, D34, D46 (hotlinks before the mirror), D68; I9, I9b
+- **Implements:** DZ-75 (G3, #154), D38, D34, D46 (hotlinks before the mirror), D68; I9, I9b
 - **Amends:** 0009 — §D7's governance doors gain `merchants_update`, `merchants_retire`, `merchants_takedown` and `merchants_merge`, all with `confirm: true`, and read Space aliases only through `private.merchant_alias_candidates()` (§D1, §D8)
 - **Builds on:** 0005 D3, D7 (logo writes through the API), 0006 D6, D7 (confirm token, error body), 0007 D5 (plain `<img>` logos and the Merchant logo order, amended in place by DZ-75), 0009 D2, D5, D6, D7 (the superadmin rung, the purpose rule, `merchants.admin`)
 - **Context:** Enrichment (owner) · Platform
+
+> **Amended 2026-10-21 by B03/S1 — the delegated decisions are cited as decision-log rows.** This record cited `D75` as a plan decision. The plan table of `docs/product/decision-log.md` §1 ends at D72, so a reader who trusted it looked for a plan decision that does not exist. Each citation now reads `DZ-75`, the decision-log row, as ADR 0010 D8 asks. Source: B03/S1, PR #296, the `adr citations` leg.
 
 ## Context
 

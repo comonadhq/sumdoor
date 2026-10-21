@@ -3,7 +3,7 @@
 - **Status:** Proposed · lands B13 (§D6's never-build entries B01; §D2–§D3 and §D8's GB route B16; §D5's processor and replay door B17; §D3's Live cut-over, §D4's production adapter, §D8's set door B32/S1b and §D8's later markets B32)
 - **Date:** 2026-10-08
 - **Deciders:** Alex (owner)
-- **Implements:** D2, D25, D26, D47, D49 as amended by D68 (the Partner customer is the verified email plus `eula_accepted_at` on `private.saltedge_customers`; the record is decided in ADR 0009 D5), D50 (the Salt Edge half: Test requested at the end of W1, Live/Partner package filed in W3, go-live gate ≤ grant + 75 days) as made concrete by DZ-82, D69 (UK accounts at launch; Provider and market are data), D78 (G6, #157: the order of later markets and their review gates), D84 (G16, #208: owner-only Test access before T11); binding corrections "Salt Edge Partner customer", "Salt Edge Test-status clock", "`provider_webhooks` raw log", "adapter snapshot tests"; wayfinder T3, T4, T9, T11, R1, R2, R3, R9, R12, R17, G6 (#157), G11 (#162), G13 (#176), G14 (#177), G16 (#208); DZ-68, DZ-69, DZ-78, DZ-82, DZ-84
+- **Implements:** D2, D25, D26, D47, D49 as amended by D68 (the Partner customer is the verified email plus `eula_accepted_at` on `private.saltedge_customers`; the record is decided in ADR 0009 D5), D50 (the Salt Edge half: Test requested at the end of W1, Live/Partner package filed in W3, go-live gate ≤ grant + 75 days) as made concrete by DZ-82, D69 (UK accounts at launch; Provider and market are data), DZ-78 (G6, #157: the order of later markets and their review gates), DZ-84 (G16, #208: owner-only Test access before T11); binding corrections "Salt Edge Partner customer", "Salt Edge Test-status clock", "`provider_webhooks` raw log", "adapter snapshot tests"; wayfinder T3, T4, T9, T11, R1, R2, R3, R9, R12, R17, G6 (#157), G11 (#162), G13 (#176), G14 (#177), G16 (#208); DZ-68, DZ-69, DZ-78, DZ-82, DZ-84
 - **Amends:** none
 - **Amended:** 2026-10-08 by DZ-68 — §D2's Customer row: the verified email and the EULA timestamp only, no identity record; 2026-10-08 by DZ-69 — new §D8 (`provider_routes`, UK-only launch, per-market Live flags, `second-market.test.ts`), §D2's Agency row and the title narrowed to UK accounts at launch; the G13 and G14 open questions closed; 2026-10-08 by DZ-72 — Context, §D1 and §D6 restated on Nech's own terms (adapters written to this contract; GoCardless, Teller and EnableBanking never built), no other decision changed; 2026-10-08 by DZ-78 — §D8 gains the market order, gates a–h, `consent_kind` on the route, one enabled route per country, the `legal_review_ref` CHECK, the doors `provider_routes_list` / `provider_routes_set` and the turn-off rule; §D3's and §D6's Plaid UK fallback needs the GB → plaid standby conditions; the G6 open question is closed; 2026-10-08 by DZ-80 — investment Accounts: Salt Edge balance only; Plaid Investments sandbox only, with Security matching and hint-only cost basis; 2026-10-08 by DZ-81 — §D5's retention windows replace the G9 pointer; §D1 gains Provider removal on disconnect and the Salt Edge customer deletion on Space erasure; 2026-10-08 by DZ-82 — §D3 Test start on B17's full merge, clock formula with written extension, readiness checks, Live package independent of Test (G11); 2026-10-08 by DZ-84 — §D2's Agency row gains the Test-access connect step; §D3 gains the Test-access paragraph and its end path, replacing the expiry sentence; §D8's Routing, Live flag, Launch and Gate rows; Consequences (Forbidden, Migrations, Tests); the G16 open question closed
 - **Amended by:** 0022 — `provider_webhooks` retention windows, Provider removal on disconnect and Salt Edge customer deletion on Space erasure (DZ-81)
@@ -11,6 +11,8 @@
 - **Amended by:** 0023 (DZ-86) — §D8's position 3 and gate (e)
 - **Builds on:** 0002 (never-build list), 0003 D1 (minor units in the Account currency; `original_*`; `needs_review`), 0005 D2, D7 (jobs pass IDs only; Provider credentials are used only inside the Fly API behind `internalProcedure`), 0009 D3, D5 (`private` schema; data minimisation), 0012 D6 (Providers routed by country), 0014 D1–D4 (identity tiers, Relink merge, dedup tiers, pending carry-over)
 - **Context:** Connections (owner); Access (Salt Edge customer record); Platform (Institution catalogue, `provider_routes`, Salt Edge status settings)
+
+> **Amended 2026-10-21 by B03/S1 — the delegated decisions are cited as decision-log rows.** This record cited `D78` and `D84` as plan decisions. The plan table of `docs/product/decision-log.md` §1 ends at D72, so a reader who trusted them looked for a plan decision that does not exist. Each citation now reads `DZ-78` and `DZ-84`, the decision-log row, as ADR 0010 D8 asks. Source: B03/S1, PR #296, the `adr citations` leg.
 
 ## Context
 
@@ -102,7 +104,7 @@ Implements D25, D26, D49 as amended by D68, and D69.
 
 ### D3 — The Salt Edge status clock is started deliberately, recorded, shown and never discovered
 
-Implements D50 for Salt Edge, as made concrete by DZ-82 (G11), and D84 (G16, Test access).
+Implements D50 for Salt Edge, as made concrete by DZ-82 (G11), and DZ-84 (G16, Test access).
 
 | Stage | Rule | Block |
 |---|---|---|
@@ -147,7 +149,7 @@ Implements the binding correction "adapter snapshot tests". Each adapter ships `
 
 ### D8 — A market is data: `provider_routes` routes each connect flow by country; launch enables UK accounts only
 
-Implements D69, D35, D26 and D78 (the order of later markets and their gates, DZ-78), with D84's Test access (§D3, DZ-84). Provider and market are rows, never code; adding the US (Plaid), the EU route for IE, NL and DE (Salt Edge `eu180` or Plaid B.V., §D8), FR, ES, IT and CA (Plaid, DZ-86) or another region is a seed and a config change plus its market review, never a refactor.
+Implements D69, D35, D26 and DZ-78 (the order of later markets and their gates), with DZ-84's Test access (§D3). Provider and market are rows, never code; adding the US (Plaid), the EU route for IE, NL and DE (Salt Edge `eu180` or Plaid B.V., §D8), FR, ES, IT and CA (Plaid, DZ-86) or another region is a seed and a config change plus its market review, never a refactor.
 
 | Piece | Rule | Lands |
 |---|---|---|

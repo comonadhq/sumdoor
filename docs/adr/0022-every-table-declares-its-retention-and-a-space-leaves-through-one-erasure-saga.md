@@ -3,10 +3,12 @@
 - **Status:** Proposed · lands B31 (B02, B03, B04, B07, B19, B24, B25)
 - **Date:** 2026-10-08
 - **Deciders:** Alex (owner; decided by delegation 2026-10-08)
-- **Implements:** D81 (DZ-81; G9, #160), D68 (every stored field has a documented purpose), D66 (Trigger run data carries IDs only), D62 (PostHog and Sentry), D36 (Anthropic only, through the AI Gateway); the erasure steps DZ-79 (the Stripe Customer) and DZ-84 (the Test-access record) require
+- **Implements:** DZ-81 (G9, #160), D68 (every stored field has a documented purpose), D66 (Trigger run data carries IDs only), D62 (PostHog and Sentry), D36 (Anthropic only, through the AI Gateway); the erasure steps DZ-79 (the Stripe Customer) and DZ-84 (the Test-access record) require
 - **Amends:** 0004 — the GDPR delete order becomes `access.erase_space` (§D3 here); 0005 — the `access.privacy_sweep` cron owns every retention purge and the `space.erasure_started` consumers join the task ids; 0006 — §D5's `profile.delete` scope and §D7's deletion-grace allowlist (§D4 here); 0008 — §D5's retention windows, Provider removal on disconnect and Salt Edge customer deletion on erasure; 0009 — §D3 adds `private.deleted_spaces` and `private.retention_runs` and the two `platform_audit` exceptions; 0014 — the erasure of a whole Space is the one exception to "never deleted" (§D7) (each rewritten in place under ADR 0010 D6)
 - **Builds on:** 0003, 0004, 0005 (D2, crons), 0006 (D4, D5, D7), 0008 (D2 Agency, D5), 0009 (D3, D5, D6), 0014 (D7's erasure exception), 0019 (D5), 0020 (D6)
 - **Context:** Access (owner) · Platform · every context that owns a table
+
+> **Amended 2026-10-21 by B03/S1 — the delegated decisions are cited as decision-log rows.** This record cited `D81` as a plan decision. The plan table of `docs/product/decision-log.md` §1 ends at D72, so a reader who trusted it looked for a plan decision that does not exist. Each citation now reads `DZ-81`, the decision-log row, as ADR 0010 D8 asks. Source: B03/S1, PR #296, the `adr citations` leg.
 
 ## Context
 
@@ -35,7 +37,7 @@ Decision sentences (DZ-81): "Retention is data: every `public`/`private` table c
 
 ### D1 — Every table's comment ends with its retention clause
 
-Implements D81 and D68. Each `public` and `private` table comment ends with `retention: ` followed by one JSON object `{"rules": [ … ], "export": true|false, "export_omit"?: [cols]}`. A rule has:
+Implements DZ-81 and D68. Each `public` and `private` table comment ends with `retention: ` followed by one JSON object `{"rules": [ … ], "export": true|false, "export_omit"?: [cols]}`. A rule has:
 
 | Key | Value | Required |
 |---|---|---|
@@ -50,7 +52,7 @@ Example (`sync_runs`): `retention: {"rules":[{"keep":"P90D","from":"finished_at"
 
 ### D2 — One daily sweep applies every clause; no feature purges its own rows
 
-Implements D81 and D66. The cron `access.privacy_sweep` runs daily at 03:30 UTC behind `gatedCron` and fans out to `access.retention_apply {table}`, one task per table with a clause that is not `space_life` or `global` (ADR 0005's `db` concurrency, IDs-only payloads).
+Implements DZ-81 and D66. The cron `access.privacy_sweep` runs daily at 03:30 UTC behind `gatedCron` and fans out to `access.retention_apply {table}`, one task per table with a clause that is not `space_life` or `global` (ADR 0005's `db` concurrency, IDs-only payloads).
 
 - `private.retention_due(rel regclass, rule int, lim int)` (SECURITY DEFINER) returns the due rows' primary keys as text, with their object paths.
 - The objects are deleted first, through `internalProcedure` → the Storage API, at most 1,000 per call.
@@ -62,7 +64,7 @@ Implements D81 and D66. The cron `access.privacy_sweep` runs daily at 03:30 UTC 
 
 ### D3 — A Space leaves through one erasure saga keyed on one tombstone
 
-Implements D81, ADR 0014 D7's exception, and the erasure steps of DZ-79 and DZ-84. `private.deleted_spaces(space_id, user_id, reason user_request|inactivity, requested_at, erasure_due_at, cancelled_at, providers_done_at, files_done_at, completed_at)` is the tombstone; a request writes it with `erasure_due_at = requested_at + 7 days`. At `erasure_due_at`, `access.erase_space` emits `space.erasure_started`, and these steps run:
+Implements DZ-81, ADR 0014 D7's exception, and the erasure steps of DZ-79 and DZ-84. `private.deleted_spaces(space_id, user_id, reason user_request|inactivity, requested_at, erasure_due_at, cancelled_at, providers_done_at, files_done_at, completed_at)` is the tombstone; a request writes it with `erasure_due_at = requested_at + 7 days`. At `erasure_due_at`, `access.erase_space` emits `space.erasure_started`, and these steps run:
 
 | Step | Owner | Action |
 |---|---|---|
@@ -79,15 +81,15 @@ The saga completes ≤ 30 days after the request. The tombstone's own clause nul
 
 ### D4 — Deletion is its own scope, with a grace that suspends and never revokes
 
-Implements D81 and ADR 0006 D5. The scope `profile.delete` is in neither the `read` nor the `all` alias and is never OAuth-grantable; it goes on a PAT only when ticked, and the dashboard session holds it. It covers `profile_delete`, which takes a confirm token (ADR 0006 D6), and `profile_delete_cancel`. During the grace, API keys, OAuth tokens, syncs and the Inbox address are suspended, not revoked; the Plan is set to cancel at period end (ADR 0020 D6); every Door answers `SPACE_DELETION_PENDING` (403) except `profile_get`, `profile_delete_cancel`, `exports_create` and `exports_status`, and `POST /chat` checks this gate first (DZ-74); the portal-only `privacy.analytics_consent` also stays open, so consent can be withdrawn during the grace (ADR 0006 D7). Cancel restores everything, `cancel_at_period_end` included.
+Implements DZ-81 and ADR 0006 D5. The scope `profile.delete` is in neither the `read` nor the `all` alias and is never OAuth-grantable; it goes on a PAT only when ticked, and the dashboard session holds it. It covers `profile_delete`, which takes a confirm token (ADR 0006 D6), and `profile_delete_cancel`. During the grace, API keys, OAuth tokens, syncs and the Inbox address are suspended, not revoked; the Plan is set to cancel at period end (ADR 0020 D6); every Door answers `SPACE_DELETION_PENDING` (403) except `profile_get`, `profile_delete_cancel`, `exports_create` and `exports_status`, and `POST /chat` checks this gate first (DZ-74); the portal-only `privacy.analytics_consent` also stays open, so consent can be withdrawn during the grace (ADR 0006 D7). Cancel restores everything, `cancel_at_period_end` included.
 
 ### D5 — 24 months' inactivity takes the same path
 
-Implements D81. `spaces.last_active_at date` is written at most once a day by the principal resolver, for sessions, API keys and OAuth tokens, never for Trigger runs. `space_inactivity_warned` (a `locked_on` security notice, DZ-76) goes at T−30 days and T−7 days before the 24-month mark. At 24 months, unless a paid Plan is active, the tombstone is written with reason `inactivity` and `erasure_due_at = now()`, and §D3 runs.
+Implements DZ-81. `spaces.last_active_at date` is written at most once a day by the principal resolver, for sessions, API keys and OAuth tokens, never for Trigger runs. `space_inactivity_warned` (a `locked_on` security notice, DZ-76) goes at T−30 days and T−7 days before the 24-month mark. At 24 months, unless a paid Plan is active, the tombstone is written with reason `inactivity` and `erasure_due_at = now()`, and §D3 runs.
 
 ### D6 — Browser analytics wait for consent; server events carry a uuid
 
-Implements D81 and D62.
+Implements DZ-81 and D62.
 
 - `users.analytics_consent unset|granted|denied` (default `unset`) and `analytics_consent_at`, set through a portal-only control (Settings › Privacy, B31/S8b).
 - Dashboard posthog-js starts with `opt_out_capturing_by_default: true` and `persistence: 'memory'`, with autocapture, session replay and heatmaps off, and captures nothing until consent is `granted`.
@@ -100,19 +102,19 @@ Implements D81 and D62.
 
 ### D7 — Every model call is zero-retention, inline and anonymous
 
-Implements D81 and D36. One helper, `gatewayOptions()`, sets `zeroDataRetention: true` and `only ⊆ [anthropic, claudeaws]` on every AI Gateway call, and the Gateway's account-wide ZDR setting (Vercel's `team` setting) is on for Nech's own account. Nech never uses the Files API, Batches, code execution, programmatic tool calling or Covered Models (`claude-fable-*`, `claude-mythos-*`). Documents are sent inline as base64 document or image blocks (B19/S4). Prompts and Gateway metadata carry no email, user id or Space id.
+Implements DZ-81 and D36. One helper, `gatewayOptions()`, sets `zeroDataRetention: true` and `only ⊆ [anthropic, claudeaws]` on every AI Gateway call, and the Gateway's account-wide ZDR setting (Vercel's `team` setting) is on for Nech's own account. Nech never uses the Files API, Batches, code execution, programmatic tool calling or Covered Models (`claude-fable-*`, `claude-mythos-*`). Documents are sent inline as base64 document or image blocks (B19/S4). Prompts and Gateway metadata carry no email, user id or Space id.
 
 ### D8 — Logs and errors carry ids, never people
 
-Implements D81 and D62. The pino `redact` list removes secrets and personal fields; request logs carry route templates, never raw paths, and no client IP; logs keep ids only and live ≤ 30 days. Sentry runs with `sendDefaultPii: false`, a scrubbing `beforeSend` and no Replay.
+Implements DZ-81 and D62. The pino `redact` list removes secrets and personal fields; request logs carry route templates, never raw paths, and no client IP; logs keep ids only and live ≤ 30 days. Sentry runs with `sendDefaultPii: false`, a scrubbing `beforeSend` and no Replay.
 
 ### D9 — One cipher for every secret column
 
-Implements D81 and ADR 0009 D3. AES-256-GCM with a fresh 12-byte IV and AAD = `<primary key>:<column>:<key_version>`, so a ciphertext copied to another row or column fails to decrypt. Rotation is yearly through `NECH_ENCRYPTION_KEY_NEXT`, with the old key in offline escrow until every row is re-encrypted. It covers `private.provider_credentials` and `webhook_endpoints.secret`.
+Implements DZ-81 and ADR 0009 D3. AES-256-GCM with a fresh 12-byte IV and AAD = `<primary key>:<column>:<key_version>`, so a ciphertext copied to another row or column fails to decrypt. Rotation is yearly through `NECH_ENCRYPTION_KEY_NEXT`, with the old key in offline escrow until every row is re-encrypted. It covers `private.provider_credentials` and `webhook_endpoints.secret`.
 
 ### D10 — Access is minimised at the edges
 
-Implements D81 and D68.
+Implements DZ-81 and D68.
 
 - Supabase enforces SSL; the Fly API connects with `verify-full`.
 - `private.strip_oauth_profile()`, a trigger on `auth.users` and `auth.identities`, removes name and picture keys from OAuth profile data, once R21 confirms no sign-in flow needs them.

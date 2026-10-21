@@ -160,13 +160,15 @@ describe("bun run forecast: its arguments", () => {
 });
 
 describe("the modules that take the documents and the records as data", () => {
-  test("calendar.ts, graph.ts and schedule.ts import only one another and name no file, clock, process or network call", () => {
-    for (const name of ["calendar", "graph", "schedule"]) {
-      const source = readFileSync(join(import.meta.dir, `forecast/${name}.ts`), "utf8");
+  test("calendar.ts, graph.ts, schedule.ts and markdown.ts import only one another and name no file, clock, process or network call", () => {
+    for (const name of ["forecast/calendar", "forecast/graph", "forecast/schedule", "markdown"]) {
+      const source = readFileSync(join(import.meta.dir, `${name}.ts`), "utf8");
       const imported = [...source.matchAll(/\bfrom "([^"]+)"/g)].map((match) => match[1] ?? "");
       expect([
         name,
-        imported.filter((path) => !/^\.\/(?:calendar|graph|schedule)$/.test(path)),
+        imported.filter(
+          (path) => !/^(?:\.\/(?:calendar|graph|schedule)|\.\.\/markdown)$/.test(path),
+        ),
       ]).toEqual([name, []]);
       const reaches = /\b(?:Date\.now|new Date\(\)|process\.|Bun\.|fetch\(|require\(|import\()/g;
       expect([name, source.match(reaches)]).toEqual([name, null]);
