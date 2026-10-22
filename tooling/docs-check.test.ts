@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { checkCitations, checkHeaders, checkIndex } from "./docs-check/adr";
+import { checkCitations, checkHeaders, checkIndex, checkLanded } from "./docs-check/adr";
 import { checkAgentsMd, type Link } from "./docs-check/agents-md";
 import { checkBriefShape, checkBriefsProgramme, checkDepsSymmetry } from "./docs-check/briefs";
 import { checkDecisionLog } from "./docs-check/decision-log";
@@ -438,6 +438,50 @@ describe("adr citations", () => {
   test("a decision log that does not say where the plan table ends reds", () => {
     expect(checkCitations(docsOf({ [LOG]: log(ZERO_ROWS, SESSION_ROWS, "no end") }))).toEqual([
       'docs/product/decision-log.md: §1 does not say "the plan table ends at `D<n>`"',
+    ]);
+  });
+});
+
+describe("adr landed", () => {
+  const MERGED = "## Session log\n\n### S1 — 2026-10-08 · PR #1 · merged 2026-10-09\n";
+  const lands = (landedLine: string | null, brief = MERGED, status = HEADER[0] ?? "") =>
+    checkLanded(
+      docsOf({
+        [RECORD]: record([
+          status,
+          ...HEADER.slice(1, 4),
+          ...(landedLine === null ? [] : [`- **Landed:** ${landedLine}`]),
+          HEADER[4] ?? "",
+        ]),
+        [BRIEF]: brief,
+      }),
+    );
+
+  test("the real tree has no red line", () => {
+    expect(checkLanded(tree.docs)).toEqual([]);
+  });
+
+  test("a Proposed record whose Lands block merged a session reds without a Landed clause for it", () => {
+    expect(lands(null)).toEqual([
+      `${RECORD}:3: lands B01, whose S1 merged on 2026-10-09, and no Landed clause names B01 (ADR 0010 D5)`,
+    ]);
+    expect(lands("in part · B02 — §D1 (B02/S1)")).toEqual([
+      `${RECORD}:3: lands B01, whose S1 merged on 2026-10-09, and no Landed clause names B01 (ADR 0010 D5)`,
+    ]);
+    expect(lands("in part · B02 — §D1 (B02/S1); B01 — §D1 (B01/S1)")).toEqual([]);
+  });
+
+  test("a Lands block with no merged session, or an Accepted record, needs no Landed line", () => {
+    expect(lands(null, "## Session log\n\n### S<n> — <date> · PR #<n> · merged <date>\n")).toEqual(
+      [],
+    );
+    expect(lands(null, MERGED, "- **Status:** Accepted · B01")).toEqual([]);
+  });
+
+  test("a none yet clause that names no session of its block reds", () => {
+    expect(lands("none yet · B01 — B01/S1 laid the scaffold instead")).toEqual([]);
+    expect(lands("none yet · B01 — the scaffold instead")).toEqual([
+      `${RECORD}:7: the "none yet · B01" clause names no B01/S<n> it vouches for (ADR 0010 D5)`,
     ]);
   });
 });

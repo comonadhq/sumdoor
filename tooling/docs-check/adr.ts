@@ -132,17 +132,37 @@ export function checkIndex(docs: Docs): string[] {
   return problems;
 }
 
+type Clause = { form: string; block: string; text: string };
+
+function clausesOf(landed: string): Clause[] {
+  const opens = [
+    ...landed.matchAll(new RegExp(`(?:^|; )((?:none yet|in part) · )?(${BLOCK}) — `, "g")),
+  ];
+  return opens.map((open, at) => ({
+    form: open[1] ?? "",
+    block: open[2] ?? "",
+    text: landed.slice(open.index, opens[at + 1]?.index ?? landed.length),
+  }));
+}
+
+function firstMerge(docs: Docs, block: string): { session: string; date: string } | null {
+  let first: { session: string; date: string } | null = null;
+  const brief = docs.get(`docs/product/blocks/${block}.md`) ?? "";
+  for (const row of brief.matchAll(
+    new RegExp(String.raw`^### (S\S+) — .* · merged (${DATE})$`, "gm"),
+  )) {
+    const date = row[2] ?? "";
+    if (first === null || date < first.date) first = { session: row[1] ?? "", date };
+  }
+  return first;
+}
+
 function landingDate(docs: Docs, landed: string): { block: string; date: string } | null {
   let earliest: { block: string; date: string } | null = null;
-  const clause = new RegExp(`(?:^|; )(?:(?:none yet|in part) · )?(${BLOCK}) — `, "g");
-  for (const match of landed.matchAll(clause)) {
-    const block = match[1] ?? "";
-    const brief = docs.get(`docs/product/blocks/${block}.md`) ?? "";
-    for (const row of brief.matchAll(
-      new RegExp(String.raw`^### S\S+ — .* · merged (${DATE})$`, "gm"),
-    )) {
-      const date = row[1] ?? "";
-      if (earliest === null || date < earliest.date) earliest = { block, date };
+  for (const { block } of clausesOf(landed)) {
+    const merge = firstMerge(docs, block);
+    if (merge !== null && (earliest === null || merge.date < earliest.date)) {
+      earliest = { block, date: merge.date };
     }
   }
   return earliest;
@@ -238,6 +258,31 @@ function checkHeader(adr: Adr, docs: Docs, zero: ReadonlySet<number>): string[] 
 export function checkHeaders(docs: Docs): string[] {
   const { rows } = zeroDecisions(docs.get(DECISION_LOG) ?? "");
   return adrsOf(docs).flatMap((adr) => checkHeader(adr, docs, rows));
+}
+
+export function checkLanded(docs: Docs): string[] {
+  const problems: string[] = [];
+  for (const adr of adrsOf(docs)) {
+    const landed = field(adr, "Landed");
+    const clauses = landed === undefined ? [] : clausesOf(landed.value);
+    for (const { form, block, text } of clauses) {
+      if (landed !== undefined && form === "none yet · " && !text.includes(`${block}/S`)) {
+        problems.push(
+          `${adr.path}:${landed.line}: the "none yet · ${block}" clause names no ${block}/S<n> it vouches for (ADR 0010 D5)`,
+        );
+      }
+    }
+    const status = field(adr, "Status");
+    const lands = status === undefined ? null : indexValuesOf(status.value);
+    if (status === undefined || lands?.status !== "Proposed") continue;
+    const merge = firstMerge(docs, lands.lands);
+    if (merge !== null && !clauses.some(({ block }) => block === lands.lands)) {
+      problems.push(
+        `${adr.path}:${status.line}: lands ${lands.lands}, whose ${merge.session} merged on ${merge.date}, and no Landed clause names ${lands.lands} (ADR 0010 D5)`,
+      );
+    }
+  }
+  return problems;
 }
 
 const ADR_CITE = /\bADR (\d{4})(?: D(\d+)(?:–D(\d+))?)?/g;
