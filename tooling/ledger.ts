@@ -10,7 +10,7 @@ export type Commit = { committed: string; subject: string };
 
 const PROGRAMME = "docs/product/programme.md";
 const BRIEF_FILE = /^docs\/product\/blocks\/(B\d{2}[a-z]?)\.md$/;
-const ROW = /^### (S\d+[a-z]?) — \d{4}-\d{2}-\d{2} · PR #(\d+) · merged (\d{4}-\d{2}-\d{2})$/;
+const ROW = /^### (S\d+[a-z]?) — \d{4}-\d{2}-\d{2} · PR #(\d+) · merged (\d{4}-\d{2}-\d{2}|—)$/;
 const ROW_FORM = "### S<n> — <date> · PR #<n> · merged <date>";
 const TOTALS =
   /^Totals: (W\d+ \d+(?: · W\d+ \d+)*) = \*\*(\d+) sessions\*\* \(W(\d+)–W(\d+) = (\d+)\)/;

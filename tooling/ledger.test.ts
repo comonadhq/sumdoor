@@ -81,6 +81,14 @@ describe("ledger", () => {
     ]);
   });
 
+  test("a row says merged — until its squash: as the brief's last row it passes, and once squashed it reds", () => {
+    const S3 = "### S3 — 2026-10-11 · PR #250 · merged —";
+    expect(check([S1, S2, S3])).toEqual([]);
+    expect(check([S1, S2.replace("merged 2026-10-10", "merged —")])).toEqual([
+      `${BRIEF}:12: B01/S2's row says merged —; git log merged #238 on 2026-10-10 (Europe/London)`,
+    ]);
+  });
+
   test("a row heading of another form reds, and so does a second row for one session", () => {
     expect(check([S1, "### S2 — PR #238", S2])).toEqual([
       `${BRIEF}:12: "### S2 — PR #238" is not a session-log row "### S<n> — <date> · PR #<n> · merged <date>"`,
