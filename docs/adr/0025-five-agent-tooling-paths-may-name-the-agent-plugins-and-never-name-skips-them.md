@@ -90,7 +90,7 @@ A header that is already on `main` changes only when an edit touches it, and the
 
 ### D4 — `pr-review-hardening` keeps every DZ-87 option, with its settings in one profile
 
-Implements DZ-87 as amended by DZ-88. `.claude/skills/pr-review-hardening/SKILL.md` stays the review control that DZ-87 names. It is now a stub, and its settings are in `.claude/pr-review-hardening.profile.md`. `.claude/commands/pr-review-hardening.md` is removed, because the skill serves the same `/pr-review-hardening`. The stub and the profile keep each DZ-87 option. DZ-88 changes three of them:
+Implements DZ-87 as amended by DZ-88. `.claude/skills/pr-review-hardening/SKILL.md` stays the review control that DZ-87 names. It is now a stub, and its settings are in `.claude/pr-review-hardening.profile.md`. `.claude/commands/pr-review-hardening.md` is removed, because the skill serves the same `/pr-review-hardening`. The stub and the profile keep each DZ-87 option. DZ-88 decides these changes:
 
 - A run stops after two iterations, the owner's standing limit. A run that does not stop clean by then is an unclean stop under `REVIEW.md` §6.
 - `supabase test db` runs on every PR, as in CI, and not only when `packages/supabase/` changes.
