@@ -6,6 +6,7 @@
 - **Implements:** D7 (the programme kit), D14 (full kit incl. ADRs + `docs:check`), D55 (PR conventions), D65 (everything logged, any agent can resume), D72 (records describe Nech only)
 - **Amended:** 2026-10-08 by DZ-72 — §D8 citation forms and the Context table cite only Nech's own material and external specifications; §D2 and §D6 add the `Amended:` header line for an owner decision that rewrites an unbuilt record in place
 - **Builds on:** none — establishes the process every ADR from 0001 follows from its first version
+- **Landed:** in part · B03 — §D7's gate as `docs:check` legs in `tooling/docs-check.test.ts` (B03/S1). `adr index` examines the index against the files, both Status copies, the *Lands* column and the *Reserved numbers* sentence (§D1, §D7). `adr headers` examines §D2's fields and order, §D5's `Landed:` forms and §D6's `Amended:` line. `adr citations` examines §D8's `ADR NNNN Dn`, `§Dn` and `D<n>` forms. `forbidden-words` examines §D7's alias rule. Still to land: §D5's `adr landed` leg.
 - **Context:** — (programme-wide)
 
 ## Context
