@@ -1473,7 +1473,7 @@ describe("forbidden-words", () => {
 
   // A source file encoded as UTF-16 with its byte-order mark, in either byte order: tsc reads both.
   function utf16(text: string, order: "le" | "be"): Uint8Array {
-    const bytes = Buffer.from(`﻿${text}`, "utf16le");
+    const bytes = Buffer.from(`\uFEFF${text}`, "utf16le");
     return order === "le" ? bytes : bytes.swap16();
   }
 
@@ -1714,7 +1714,7 @@ describe("forbidden-words", () => {
         scanPlanted({
           "apps/api/src/utf16le.ts": utf16(text, "le"),
           "apps/api/src/utf16be.ts": utf16(text, "be"),
-          "apps/api/src/utf8bom.ts": "﻿export const teamId = 1;\n",
+          "apps/api/src/utf8bom.ts": "\uFEFFexport const teamId = 1;\n",
         }),
       ).toEqual([
         "apps/api/src/utf16be.ts:2: teamId",
