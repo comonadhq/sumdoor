@@ -410,11 +410,14 @@ describe("adr citations", () => {
     ]);
   });
 
-  test("a bare ADR NNNN with no file reds, and a file outside docs and AGENTS.md is not read", () => {
-    expect(citations("See ADR 0099.", "docs/product/glossary.md")).toEqual([
-      "docs/product/glossary.md:1: ADR 0099 has no file in docs/adr",
-    ]);
-    expect(citations("See ADR 0099.", "README.md")).toEqual([]);
+  test("a bare ADR NNNN with no file reds in REVIEW.md, README.md and .github/*.md, and a file outside the docs set is not read", () => {
+    for (const path of ["REVIEW.md", "README.md", ".github/PULL_REQUEST_TEMPLATE.md"]) {
+      expect(citations("See ADR 0099.", path)).toEqual([
+        `${path}:1: ADR 0099 has no file in docs/adr`,
+      ]);
+    }
+    expect(citations("See ADR 0099.", "tooling/notes.md")).toEqual([]);
+    expect(citations("See ADR 0099.", ".github/workflows/notes.md")).toEqual([]);
   });
 
   test("a bare D<n> inside an ADR resolves against decision-log.md §1 up to its plan table's end", () => {
@@ -422,7 +425,17 @@ describe("adr citations", () => {
     expect(citations("Implements D3.")).toEqual([
       `${RECORD}:11: D3 is not a plan decision of docs/product/decision-log.md §1, whose plan table ends at D2`,
     ]);
-    expect(citations("Implements D3.", "docs/product/glossary.md")).toEqual([]);
+  });
+
+  test("a bare D<n> outside the ADRs resolves against §1 too, and §Dn is read only inside an ADR", () => {
+    expect(citations("Settled by D2.", BRIEF)).toEqual([]);
+    expect(citations("Settled by D3.", BRIEF)).toEqual([
+      `${BRIEF}:1: D3 is not a plan decision of docs/product/decision-log.md §1, whose plan table ends at D2`,
+    ]);
+    expect(citations("Settled by D3.", "AGENTS.md")).toEqual([
+      `AGENTS.md:1: D3 is not a plan decision of docs/product/decision-log.md §1, whose plan table ends at D2`,
+    ]);
+    expect(citations("As ADR 0001's §D9 says.", BRIEF)).toEqual([]);
   });
 
   test("a bare D<n> up to the plan table's end with no §1 row reds", () => {

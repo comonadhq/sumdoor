@@ -72,7 +72,7 @@ function covers(entry: string, path: string): boolean {
   return path === entry;
 }
 
-function isDocs(path: string): boolean {
+export function isDocs(path: string): boolean {
   return (
     path.endsWith(".md") &&
     (path.startsWith("docs/") || DOCS_FILES.includes(path) || /^\.github\/[^/]+\.md$/.test(path))

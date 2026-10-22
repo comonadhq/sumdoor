@@ -1,6 +1,7 @@
 import { isCalendarDate } from "../forecast/calendar";
 import { cell, findTable, prose, sectionAt } from "../markdown";
 import { DECISION_LOG, zeroDecisions } from "./decision-log";
+import { isDocs } from "./forbidden-words";
 import type { Docs } from "./read";
 
 const ADR_INDEX = "docs/adr/README.md";
@@ -296,7 +297,7 @@ export function checkCitations(docs: Docs): string[] {
   }
   const adrs = adrsOf(docs);
   for (const [path, text] of docs) {
-    if (!(path.startsWith("docs/") || path === "AGENTS.md")) continue;
+    if (!isDocs(path)) continue;
     const own = adrs.find((adr) => adr.path === path);
     prose(text)
       .split("\n")
@@ -316,10 +317,12 @@ export function checkCitations(docs: Docs): string[] {
             }
           }
         }
-        if (own === undefined || /^### D\d+ — /.test(line)) return;
-        for (const match of line.matchAll(/§D(\d+)/g)) {
-          if (!own.decisions.has(Number(match[1]))) {
-            red(`§D${match[1]} has no "### D${match[1]}" heading in this file`);
+        if (own !== undefined) {
+          if (/^### D\d+ — /.test(line)) return;
+          for (const match of line.matchAll(/§D(\d+)/g)) {
+            if (!own.decisions.has(Number(match[1]))) {
+              red(`§D${match[1]} has no "### D${match[1]}" heading in this file`);
+            }
           }
         }
         const bare = line.replace(ADR_CITE, (cite) => " ".repeat(cite.length));
