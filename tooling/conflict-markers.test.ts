@@ -76,6 +76,15 @@ describe("conflict markers", () => {
     expect(check(`Title\n${SPLIT}\n${OPEN}<\nx ${OPEN} y\n${BASE}|\n`)).toEqual([]);
   });
 
+  test("a heading underlined with seven = after a closed conflict passes", () => {
+    const text = [`${OPEN} HEAD`, "ours", SPLIT, "theirs", `${CLOSE} main`, "", "Title", SPLIT, ""];
+    expect(check(text.join("\n"))).toEqual([
+      `docs/a.md:1: conflict marker "${OPEN}"`,
+      `docs/a.md:3: conflict marker "${SPLIT}"`,
+      `docs/a.md:5: conflict marker "${CLOSE}"`,
+    ]);
+  });
+
   test("tracked and untracked files red, and ignored or binary files are skipped", () => {
     expect(
       scanPlanted(
