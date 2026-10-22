@@ -5,15 +5,23 @@ import { listFiles, REPO_ROOT } from "../never-name";
 export type Docs = ReadonlyMap<string, string>;
 export type Tree = { files: readonly string[]; docs: Docs };
 
-export function readTree(root = REPO_ROOT): Tree {
-  const files = [...new Set(listFiles(root))].sort();
-  const docs = new Map<string, string>();
+export function readTexts(
+  files: readonly string[],
+  keep: (file: string) => boolean,
+  root = REPO_ROOT,
+): Docs {
+  const texts = new Map<string, string>();
   for (const file of files) {
-    if (!file.endsWith(".md")) continue;
+    if (!keep(file)) continue;
     const path = join(root, file);
     if (lstatSync(path, { throwIfNoEntry: false })?.isFile() === true) {
-      docs.set(file, readFileSync(path, "utf8"));
+      texts.set(file, readFileSync(path, "utf8"));
     }
   }
-  return { files, docs };
+  return texts;
+}
+
+export function readTree(root = REPO_ROOT): Tree {
+  const files = [...new Set(listFiles(root))].sort();
+  return { files, docs: readTexts(files, (file) => file.endsWith(".md"), root) };
 }

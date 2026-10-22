@@ -1,8 +1,31 @@
 import { describe, expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import { checkCitations, checkHeaders, checkIndex } from "./docs-check/adr";
+import { checkBriefShape, checkBriefsProgramme, checkDepsSymmetry } from "./docs-check/briefs";
 import { checkDecisionLog } from "./docs-check/decision-log";
+import {
+  ALLOW,
+  checkForbiddenWords,
+  FIXTURES,
+  findAliases,
+  GLOSSARY,
+  git,
+  isAlias,
+  isCopy,
+  listScannedFiles,
+  parseRules,
+  type Rule,
+  SELF,
+  scanTenantAlias,
+  skipped,
+  WORD,
+} from "./docs-check/forbidden-words";
 import { checkLaneRanges } from "./docs-check/lane-ranges";
-import { readTree } from "./docs-check/read";
+import { readTexts, readTree } from "./docs-check/read";
+import { londonDate } from "./forecast/calendar";
+import { REPO_ROOT } from "./never-name";
 
 const tree = readTree();
 
@@ -501,5 +524,825 @@ describe("lane ranges", () => {
     expect(ranges(["00–09", "ten"])).toEqual([
       `${PROGRAMME}:10: "\`ten\`" is not a band \`NN–NN\``,
     ]);
+  });
+});
+
+const SESSIONS_DOC = "docs/product/sessions.md";
+const B02 = "docs/product/blocks/B02.md";
+const B22B = "docs/product/blocks/B22b.md";
+
+type GlanceCells = { waveLane: string; estimate: string; dependsOn: string; unblocks: string };
+
+function glance(cells: GlanceCells): string[] {
+  return [
+    "## At a glance",
+    "",
+    "| Issues | ADRs | Contexts | Wave · lane | Estimate | Depends on | Unblocks | Status |",
+    "|---|---|---|---|---|---|---|---|",
+    `| — | — | — | ${cells.waveLane} | ${cells.estimate} | ${cells.dependsOn} | ${cells.unblocks} | not started |`,
+    "",
+  ];
+}
+
+const INTRO = "**What:** a. **Why:** b. **How:** c.";
+const SESSION_S1 = [
+  "### S1 — One",
+  "",
+  "- **Scope:** s",
+  "- **Files:** f",
+  "- **Gate:** g",
+  "- **Hand-off:** h",
+  "- [x] 3a Service — x",
+  "- [ ] 3b Service — y",
+  "- [ ] 9 Tests — z",
+  "- [ ] 12 Docs — w",
+  "",
+];
+
+function fullBrief(cells: GlanceCells, session = SESSION_S1, intro = INTRO): string {
+  return [
+    "# B01 — One",
+    "",
+    intro,
+    "",
+    ...glance(cells),
+    "## Goal",
+    "",
+    "A goal.",
+    "",
+    "## Contracts to honour",
+    "",
+    "| Contract | Rule |",
+    "|---|---|",
+    "| x | y |",
+    "",
+    "## Sessions",
+    "",
+    ...session,
+    "## Open questions",
+    "",
+    "None.",
+    "",
+    "## Session log",
+    "",
+    "### S1 — 2026-10-08 · PR #1 · merged 2026-10-09",
+    "",
+  ].join("\n");
+}
+
+function stub(title: string, cells: GlanceCells, sessions: string[], contracts = false): string {
+  return [
+    title,
+    "",
+    INTRO,
+    "",
+    ...glance(cells),
+    "## Goal",
+    "",
+    "A goal.",
+    "",
+    ...(contracts ? ["## Contracts to honour", "", "Settled.", ""] : []),
+    "## Sessions",
+    "",
+    ...sessions.map((session) => `- **${session}** a session.`),
+    "",
+    "## Open questions",
+    "",
+    "- None.",
+    "",
+    "## Session log",
+    "",
+  ].join("\n");
+}
+
+const B01_CELLS: GlanceCells = {
+  waveLane: "W0 · spine",
+  estimate: "1 Sessions",
+  dependsOn: "T2",
+  unblocks: "B02 (the schema), B22b/S2b; M0",
+};
+const B02_CELLS: GlanceCells = {
+  waveLane: "W1 · A (after B01)",
+  estimate: "2 sessions",
+  dependsOn: "B01 (scaffold)",
+  unblocks: "—",
+};
+const B22B_CELLS: GlanceCells = {
+  waveLane: "W1 · B",
+  estimate: "2 sessions",
+  dependsOn: "B01/S1 before S2b",
+  unblocks: "—",
+};
+const LEDGER_ROWS = [
+  "| [B01](./blocks/B01.md) | One | W0·spine | 1 | T2 | B02, B22b/S2b; M0 | merged |",
+  "| [B02](./blocks/B02.md) | Two | W1·A | 2 | B01 | — | not started |",
+  "| [B22b](./blocks/B22b.md) | Three | W1·B | 2 | B01/S1 before S2b | — | not started |",
+];
+
+function programmeDoc(rows = LEDGER_ROWS): string {
+  return [
+    "# Programme",
+    "",
+    "## 2. Waves × lanes",
+    "",
+    "| Wave | Window (forecast start → committed exit) | Exit |",
+    "|---|---|---|",
+    "| **W0 Spine** | 2026-10-12 → 2026-11-02 | M0 |",
+    "| **W1 Ledger** | 2026-11-02 → 2026-11-25 | M1 |",
+    "",
+    "## 5. Block ledger",
+    "",
+    "| Block | Title | Wave·lane | Estimate (sessions) | Depends on | Unblocks | Status |",
+    "|---|---|---|---|---|---|---|",
+    ...rows,
+    "",
+  ].join("\n");
+}
+
+const SESSIONS_TEXT = [
+  "# Sessions",
+  "",
+  "## 4. Step order inside a session",
+  "",
+  "| Step | What | Skill / command |",
+  "|---|---|---|",
+  "| 3 Service | Pure logic | — |",
+  "| 9 Tests | pgTAP | — |",
+  "| 12 Docs | log | — |",
+  "",
+].join("\n");
+
+function world(changes: Record<string, string | null> = {}): Map<string, string> {
+  const docs = new Map<string, string>([
+    [PROGRAMME, programmeDoc()],
+    [SESSIONS_DOC, SESSIONS_TEXT],
+    [BRIEF, fullBrief(B01_CELLS)],
+    [B02, stub("# B02 — Two", B02_CELLS, ["S1", "S2"])],
+    [B22B, stub("# B22b — Three", B22B_CELLS, ["S1", "S2b"])],
+  ]);
+  for (const [path, text] of Object.entries(changes)) {
+    if (text === null) docs.delete(path);
+    else docs.set(path, text);
+  }
+  return docs;
+}
+
+function ledger(block: string, row: string): string {
+  return programmeDoc(LEDGER_ROWS.map((line) => (line.startsWith(`| [${block}]`) ? row : line)));
+}
+
+const SIX_DAYS_BEFORE_W1 = "2026-10-23";
+
+describe("briefs ↔ programme", () => {
+  test("the real tree has no red line", () => {
+    expect(checkBriefsProgramme(tree.docs)).toEqual([]);
+  });
+
+  test("briefs that agree with §5 once parentheses are dropped pass, a lettered session counting as one", () => {
+    expect(checkBriefsProgramme(world())).toEqual([]);
+  });
+
+  test("a Wave · lane that differs from §5 reds", () => {
+    const docs = world({
+      [B02]: stub("# B02 — Two", { ...B02_CELLS, waveLane: "W1 · C" }, ["S1", "S2"]),
+    });
+    expect(checkBriefsProgramme(docs)).toEqual([
+      `${B02}:9: Wave · lane reads "W1·C" and §5 reads "W1·A" (parentheses dropped)`,
+    ]);
+  });
+
+  test("an Estimate that differs from §5 reds", () => {
+    const cells = { ...B02_CELLS, estimate: "3 sessions" };
+    const docs = world({ [B02]: stub("# B02 — Two", cells, ["S1", "S2", "S3"]) });
+    expect(checkBriefsProgramme(docs)).toEqual([`${B02}:9: Estimate reads "3" and §5 reads "2"`]);
+  });
+
+  test("an estimate other than the count of the brief's sessions reds, and a cap reds only above it", () => {
+    expect(
+      checkBriefsProgramme(world({ [B02]: stub("# B02 — Two", B02_CELLS, ["S1", "S2", "S3"]) })),
+    ).toEqual([
+      `${B02}:9: Estimate reads "2" and the Sessions section lists 3 sessions (a lettered one counts as one)`,
+    ]);
+    const capped = (sessions: string[]) =>
+      checkBriefsProgramme(
+        world({
+          [PROGRAMME]: ledger("B02", "| [B02](./blocks/B02.md) | Two | W1·A | ≤3 | B01 | — | x |"),
+          [B02]: stub("# B02 — Two", { ...B02_CELLS, estimate: "≤3 sessions" }, sessions),
+        }),
+      );
+    expect(capped(["S1", "S2"])).toEqual([]);
+    expect(capped(["S1", "S2", "S3", "S4"])).toEqual([
+      `${B02}:9: Estimate reads "≤3" and the Sessions section lists 4 sessions (a lettered one counts as one)`,
+    ]);
+  });
+
+  test("a Depends on that differs from §5 reds", () => {
+    const cells = { ...B02_CELLS, dependsOn: "B01, T5 (domains)" };
+    expect(
+      checkBriefsProgramme(world({ [B02]: stub("# B02 — Two", cells, ["S1", "S2"]) })),
+    ).toEqual([`${B02}:9: Depends on reads "B01, T5" and §5 reads "B01" (parentheses dropped)`]);
+  });
+
+  test("a session-level Depends on form must name a session of the brief", () => {
+    const docs = world({
+      [PROGRAMME]: ledger(
+        "B22b",
+        "| [B22b](./blocks/B22b.md) | Three | W1·B | 2 | B01/S1 before S3 | — | not started |",
+      ),
+      [B22B]: stub("# B22b — Three", { ...B22B_CELLS, dependsOn: "B01/S1 before S3" }, [
+        "S1",
+        "S2b",
+      ]),
+    });
+    expect(checkBriefsProgramme(docs)).toEqual([
+      `${PROGRAMME}:16: §5 B22b Depends on: S3 is not a session of B22b`,
+    ]);
+  });
+
+  test("a §5 row with no brief and a brief with no §5 row red", () => {
+    const docs = world({
+      [B02]: null,
+      "docs/product/blocks/B03.md": stub("# B03 — Four", B02_CELLS, ["S1", "S2"]),
+    });
+    expect(checkBriefsProgramme(docs)).toEqual([
+      `docs/product/blocks/B03.md:1: B03 has no row in ${PROGRAMME} §5`,
+      `${PROGRAMME}:15: §5 lists B02, which has no brief docs/product/blocks/B02.md`,
+    ]);
+  });
+});
+
+describe("brief shape", () => {
+  const shape = (changes: Record<string, string | null> = {}, today = SIX_DAYS_BEFORE_W1) =>
+    checkBriefShape(world(changes), today);
+  const windowRed = (path: string, days: number, today: string) =>
+    `${path}:1: is a stub, and its wave W1 starts on 2026-11-02, ${days} working days after ${today}: the board expands a stub at least 5 working days before its wave (programme.md §2)`;
+
+  test("the real tree's briefs have their shape", () => {
+    expect(checkBriefShape(tree.docs, "2026-01-05")).toEqual([]);
+  });
+
+  test("no stub on the real tree is inside its wave's window today", () => {
+    expect(checkBriefShape(tree.docs, londonDate(Date.now()))).toEqual([]);
+  });
+
+  test("a full brief and stubs six working days before their wave pass", () => {
+    expect(shape()).toEqual([]);
+  });
+
+  test("a planted stub whose wave starts in 3 working days reds", () => {
+    expect(shape({}, "2026-10-28")).toEqual([
+      windowRed(B02, 3, "2026-10-28"),
+      windowRed(B22B, 3, "2026-10-28"),
+    ]);
+  });
+
+  test("a stub reds at 5 working days before its wave, the boundary", () => {
+    expect(shape({}, "2026-10-26")).toEqual([
+      windowRed(B02, 5, "2026-10-26"),
+      windowRed(B22B, 5, "2026-10-26"),
+    ]);
+  });
+
+  test("a brief with Contracts but no ### S<n> session is a stub", () => {
+    const docs = { [B02]: stub("# B02 — Two", B02_CELLS, ["S1", "S2"], true), [B22B]: null };
+    expect(shape(docs)).toEqual([]);
+    expect(shape(docs, "2026-10-28")).toEqual([windowRed(B02, 3, "2026-10-28")]);
+  });
+
+  test("a full brief with no Open questions section reds", () => {
+    const text = fullBrief(B01_CELLS).replace("## Open questions\n", "## Notes\n");
+    expect(shape({ [BRIEF]: text })).toEqual([
+      `${BRIEF}:1: the brief has no "## Open questions" section`,
+    ]);
+  });
+
+  test("a section out of the contract's order reds", () => {
+    const text = fullBrief(B01_CELLS)
+      .replace("## Open questions\n\nNone.\n\n", "")
+      .replace(
+        "### S1 — 2026-10-08 · PR #1 · merged 2026-10-09\n",
+        "x\n\n## Open questions\n\nNone.\n",
+      );
+    expect(shape({ [BRIEF]: text })).toEqual([
+      `${BRIEF}:34: "## Session log" comes before "## Open questions"`,
+    ]);
+  });
+
+  test("a brief without What, Why or How reds", () => {
+    expect(
+      shape({ [BRIEF]: fullBrief(B01_CELLS, SESSION_S1, "**What:** a. **How:** c.") }),
+    ).toEqual([`${BRIEF}:1: the paragraph above the first section has no "**Why:**"`]);
+  });
+
+  test("a ### S<n> without its Gate bullet reds", () => {
+    const session = SESSION_S1.filter((line) => !line.startsWith("- **Gate:**"));
+    expect(shape({ [BRIEF]: fullBrief(B01_CELLS, session) })).toEqual([
+      `${BRIEF}:23: S1 has no "- **Gate:**" bullet`,
+    ]);
+  });
+
+  test("checkbox steps out of sessions.md §4's order red", () => {
+    const session = [...SESSION_S1.slice(0, 6), "- [ ] 9 Tests — z", "- [x] 3a Service — x", ""];
+    expect(shape({ [BRIEF]: fullBrief(B01_CELLS, session) })).toEqual([
+      `${BRIEF}:30: step 3a follows step 9: ${SESSIONS_DOC} §4 orders the steps 1 to 12`,
+    ]);
+  });
+
+  test("a step that sessions.md §4 names otherwise reds", () => {
+    const session = SESSION_S1.map((line) => line.replace("9 Tests", "9 Test"));
+    expect(shape({ [BRIEF]: fullBrief(B01_CELLS, session) })).toEqual([
+      `${BRIEF}:31: step 9 is called "Test", and ${SESSIONS_DOC} §4 calls step 9 "Tests"`,
+    ]);
+  });
+
+  test("a session with no checkbox step reds", () => {
+    const session = SESSION_S1.filter((line) => !line.startsWith("- ["));
+    expect(shape({ [BRIEF]: fullBrief(B01_CELLS, session) })).toEqual([
+      `${BRIEF}:23: S1 has no checkbox step`,
+    ]);
+  });
+});
+
+describe("deps-symmetry", () => {
+  const symmetry = (changes: Record<string, string | null>) => checkDepsSymmetry(world(changes));
+
+  test("the real tree has no red line", () => {
+    expect(checkDepsSymmetry(tree.docs)).toEqual([]);
+  });
+
+  test("Unblocks that equal the inverse of Depends on pass, B01/S1 before S2b asking for B22b/S2b", () => {
+    expect(symmetry({})).toEqual([]);
+  });
+
+  test("a planted one-sided Unblocks edge reds", () => {
+    const row = "| [B02](./blocks/B02.md) | Two | W1·A | 2 | B01 | B22b | not started |";
+    expect(symmetry({ [PROGRAMME]: ledger("B02", row) })).toEqual([
+      `${PROGRAMME}:15: §5 B02's Unblocks lists B22b, and B22b's Depends on does not name B02`,
+    ]);
+  });
+
+  test("a Depends on edge that Unblocks leaves out reds, once in §5 and once in the brief", () => {
+    const row = "| [B01](./blocks/B01.md) | One | W0·spine | 1 | T2 | B22b/S2b; M0 | merged |";
+    const brief = fullBrief({ ...B01_CELLS, unblocks: "B22b/S2b; M0" });
+    expect(symmetry({ [PROGRAMME]: ledger("B01", row), [BRIEF]: brief })).toEqual([
+      `${PROGRAMME}:14: B02's Depends on names B01, and §5 B01's Unblocks does not list B02`,
+      `${BRIEF}:9: B02's Depends on names B01, and the brief's Unblocks does not list B02`,
+    ]);
+  });
+
+  test("an edge a qualifier narrows is listed with its session, not as the block", () => {
+    const row = "| [B01](./blocks/B01.md) | One | W0·spine | 1 | T2 | B02, B22b; M0 | merged |";
+    expect(symmetry({ [PROGRAMME]: ledger("B01", row) })).toEqual([
+      `${PROGRAMME}:14: §5 B01's Unblocks lists B22b, and B22b's Depends on does not name B01`,
+      `${PROGRAMME}:14: B22b's Depends on names B01 for S2b, and §5 B01's Unblocks does not list B22b/S2b`,
+    ]);
+  });
+
+  test("a milestone or ticket on one side only reds", () => {
+    const brief = fullBrief({ ...B01_CELLS, unblocks: "B02, B22b/S2b" });
+    expect(symmetry({ [BRIEF]: brief })).toEqual([
+      `${BRIEF}:9: §5's Unblocks lists "M0", and the brief's does not`,
+    ]);
+  });
+});
+
+const NOTES = "docs/product/notes.md";
+const PAGE = "apps/dashboard/src/app/notes.tsx";
+const RULES = parseRules(tree.docs.get(GLOSSARY) ?? "");
+
+function words(changes: Record<string, string>, glossary = tree.docs.get(GLOSSARY) ?? "") {
+  return checkForbiddenWords(new Map([[GLOSSARY, glossary], ...Object.entries(changes)]));
+}
+
+function ruleOf(word: string, rules: readonly Rule[] = RULES): Rule {
+  const rule = rules.find((candidate) => candidate.words.some((one) => one.text === word));
+  if (rule === undefined) throw new Error(`no row of the glossary table forbids ${word}`);
+  return rule;
+}
+
+function forbidden(path: string, line: number, hit: string, word = hit.toLowerCase()): string {
+  const rule = ruleOf(word);
+  return `${path}:${line}: "${hit}" is forbidden in ${rule.scope} (${GLOSSARY}:${rule.line}): write ${rule.instead}`;
+}
+
+function rowOf(text: string, start: string): number {
+  return text.split("\n").findIndex((line) => line.startsWith(start)) + 1;
+}
+
+describe("forbidden-words", () => {
+  test("the real tree has no red line", () => {
+    expect(checkForbiddenWords(new Map([...tree.docs, ...readTexts(tree.files, isCopy)]))).toEqual(
+      [],
+    );
+  });
+
+  test("the glossary table reads as its 24 rows, with each word's case, scope and exemptions", () => {
+    const glossary = tree.docs.get(GLOSSARY) ?? "";
+    expect(RULES.length).toBe(24);
+    expect(RULES[0]).toEqual({
+      line: rowOf(glossary, "| `team`"),
+      words: [
+        { text: "team", caseSensitive: false },
+        { text: "teams", caseSensitive: false },
+        { text: "team_id", caseSensitive: false },
+      ],
+      instead: "Space, `spaces`, `space_id`",
+      scope: "all",
+      exempt: [],
+    });
+    expect(ruleOf("Item")).toEqual({
+      line: rowOf(glossary, "| `Item`"),
+      words: [
+        { text: "Item", caseSensitive: true },
+        { text: "requisition", caseSensitive: false },
+        { text: "bank link", caseSensitive: false },
+      ],
+      instead: "Connection",
+      scope: "all",
+      exempt: ["packages/banking/src/providers/**", "ADR 0008"],
+    });
+  });
+
+  test.each(RULES.map((rule) => [rule.line, rule] as const))(
+    "each word of the row on glossary line %d reds in its scope",
+    (_, rule) => {
+      const ui = rule.scope === "ui";
+      const path = ui ? PAGE : NOTES;
+      const lines = rule.words.map((word) => `a ${word.text} here`);
+      const text = ui
+        ? `export const notes = [\n${lines.map((line) => `  "${line}",`).join("\n")}\n];\n`
+        : `${lines.join("\n")}\n`;
+      const found = words({ [path]: text });
+      rule.words.forEach((word, index) => {
+        expect(found).toContain(forbidden(path, index + (ui ? 2 : 1), word.text, word.text));
+      });
+    },
+  );
+
+  test("a clean document passes, so each control reds for its own word", () => {
+    expect(words({ [NOTES]: "A Space holds Transactions.\n" })).toEqual([]);
+  });
+
+  test("a fenced block and a code span are skipped", () => {
+    expect(words({ [NOTES]: "```\nentry\n```\n\nWrite `entry` here.\n" })).toEqual([]);
+  });
+
+  test("words match in any case, except the case-sensitive Item", () => {
+    expect(words({ [NOTES]: "ENTRY and Posting\nan item\nan Item\n" })).toEqual([
+      forbidden(NOTES, 1, "ENTRY"),
+      forbidden(NOTES, 1, "Posting"),
+      forbidden(NOTES, 3, "Item", "Item"),
+    ]);
+  });
+
+  test("a forbidden word matches only as a whole word", () => {
+    expect(words({ [NOTES]: "teammate, steam, entryway, team_ids and postings\n" })).toEqual([]);
+  });
+
+  test("a two-word phrase across a line break reds once, at its first line", () => {
+    expect(words({ [NOTES]: "a standing\norder here\n" })).toEqual([
+      forbidden(NOTES, 1, "standing order"),
+    ]);
+  });
+
+  test("a ui row in docs and a docs row in ui copy pass", () => {
+    expect(
+      words({ [NOTES]: "the bot and its wealth\n", [PAGE]: 'export const a = "an entry";\n' }),
+    ).toEqual([]);
+  });
+
+  test("ui copy is JSX text, string and template literals and catalogue values, never names, comments, import sources or keys", () => {
+    const page = [
+      'import bot from "./bot";',
+      "// a bot comment",
+      "const wealth = 1;",
+      "export default function Page() {",
+      `  return <p title="the bot">a pot of {\`a cap \${wealth}\`}</p>;`,
+      "}",
+      "",
+    ].join("\n");
+    const catalogue = "packages/i18n/messages/en-GB/app.json";
+    expect(words({ [PAGE]: page, [catalogue]: '{ "bot": "the copilot" }\n' })).toEqual([
+      forbidden(PAGE, 5, "bot"),
+      forbidden(PAGE, 5, "pot"),
+      forbidden(PAGE, 5, "cap"),
+      forbidden(catalogue, 1, "copilot"),
+    ]);
+  });
+
+  test("a ui file that does not parse reds", () => {
+    expect(words({ [PAGE]: "export const = ;\n" })).toEqual([
+      `${PAGE}:1: does not parse, so its copy cannot be read for forbidden words`,
+    ]);
+  });
+
+  test("the glossary's own section and its Aliases to avoid column are exempt, and its other columns are not", () => {
+    const glossary = (tree.docs.get(GLOSSARY) ?? "").replace(
+      "## Forbidden words",
+      '## Extra\n\n| Term | Identifier | Meaning | Aliases to avoid |\n|---|---|---|---|\n| **X** | `x` | a posting | "entry" |\n\n## Forbidden words',
+    );
+    const rule = ruleOf("posting", parseRules(glossary));
+    expect(checkForbiddenWords(new Map([[GLOSSARY, glossary]]))).toEqual([
+      `${GLOSSARY}:${rowOf(glossary, "| **X**")}: "posting" is forbidden in docs (${GLOSSARY}:${rule.line}): write ${rule.instead}`,
+    ]);
+  });
+
+  test("ADR 0001 and ADR 0002 are exempt, and ADR 0008 only from the Item row", () => {
+    expect(
+      words({
+        "docs/adr/0001-a.md": "a dupe\n",
+        "docs/adr/0002-b.md": "a dupe\n",
+        "docs/adr/0008-c.md": "an Item and a dupe\n",
+      }),
+    ).toEqual([forbidden("docs/adr/0008-c.md", 1, "dupe")]);
+  });
+
+  test("a brief writing the tenant alias outside a code span reds", () => {
+    const brief = "docs/product/blocks/B99.md";
+    expect(words({ [brief]: "The team page.\n\nThe `team_id` column.\n" })).toEqual([
+      forbidden(brief, 1, "team"),
+    ]);
+  });
+
+  test("a Forbidden or Scope cell the leg cannot read reds", () => {
+    const glossary = tree.docs.get(GLOSSARY) ?? "";
+    const row = "| `dupe` | Duplicate candidate | all |";
+    const line = rowOf(glossary, row);
+    expect(words({}, glossary.replace(row, "| dupe | Duplicate candidate | all |"))).toEqual([
+      `${GLOSSARY}:${line}: cannot read the Forbidden cell "dupe"`,
+    ]);
+    expect(
+      words({}, glossary.replace(row, "| `dupe` | Duplicate candidate | everywhere |")),
+    ).toEqual([`${GLOSSARY}:${line}: the Scope "everywhere" is not ui, docs or all`]);
+  });
+
+  // Planted controls: a temporary git repository holding a clean tree plus the planted files.
+  const CLEAN_TREE: Record<string, string> = {
+    "apps/api/src/spaces.ts":
+      "export function spaceIds(spaceId: string): string[] {\n  return [spaceId];\n}\n",
+    "packages/db/src/index.ts": 'export const tenantColumn = "space_id";\n',
+    "tooling/check.ts": 'export const scopes = ["apps", "packages", "tooling"];\n',
+  };
+
+  // A source file encoded as UTF-16 with its byte-order mark, in either byte order: tsc reads both.
+  function utf16(text: string, order: "le" | "be"): Uint8Array {
+    const bytes = Buffer.from(`﻿${text}`, "utf16le");
+    return order === "le" ? bytes : bytes.swap16();
+  }
+
+  // `links` maps a symlink's path to its target, written as the link stores it.
+  function scanPlanted(
+    files: Record<string, string | Uint8Array> = {},
+    links: Record<string, string> = {},
+  ): string[] {
+    const dir = mkdtempSync(join(tmpdir(), "nech-tenant-alias-"));
+    try {
+      for (const [path, content] of Object.entries({ ...CLEAN_TREE, ...files })) {
+        const file = join(dir, path);
+        mkdirSync(dirname(file), { recursive: true });
+        writeFileSync(file, content);
+      }
+      for (const [path, target] of Object.entries(links)) {
+        mkdirSync(dirname(join(dir, path)), { recursive: true });
+        symlinkSync(target, join(dir, path));
+      }
+      git(dir, ["init", "-q"]);
+      // Only the tree's own .gitignore counts, never the machine's global excludes file (which may
+      // hide node_modules/ or *.log), so each skip control is exercised here as it is on CI.
+      git(dir, ["config", "core.excludesFile", "/dev/null"]);
+      return scanTenantAlias(dir);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
+  describe("tenant alias on the real tree", () => {
+    test("apps/, packages/ and tooling/ hold no tenant alias", () => {
+      expect(scanTenantAlias(REPO_ROOT)).toEqual([]);
+    });
+
+    test("the scan reads the tree, not an empty listing", () => {
+      const files = listScannedFiles(REPO_ROOT);
+
+      expect(files).toContain("apps/api/package.json");
+      expect(files).toContain("tooling/package.json");
+      expect(files.some((file) => file.startsWith("packages/"))).toBe(true);
+      for (const file of SELF) expect(files).not.toContain(file);
+      expect(files.filter(skipped)).toEqual([]);
+    });
+
+    test("every allow-list entry is distinct, holds the word and carries a reason", () => {
+      expect(new Set(ALLOW.map(({ text }) => text)).size).toBe(ALLOW.length);
+      for (const { text, reason } of ALLOW) {
+        expect((text.match(WORD) ?? []).some(isAlias)).toBe(true);
+        expect(reason.trim().length).toBeGreaterThan(0);
+      }
+    });
+  });
+
+  describe("tenant alias, words", () => {
+    test.each([
+      ["const teamId = spaceId;", "teamId"],
+      ["select team_id from spaces", "team_id"],
+      ["const teams = [];", "teams"],
+      ["<h1>Team</h1>", "Team"],
+      ["const TEAMS = 2;", "TEAMS"],
+      ["const TEAMID = 1;", "TEAMID"],
+      ["const TEAMIDS = [];", "TEAMIDS"],
+      // Case pieces miss an odd casing; the whole word, lower-cased, still holds the alias.
+      ["const TEAMiD = 1;", "TEAMiD"],
+      ["const x_TEAMiD = 1;", "x_TEAMiD"],
+      ["type T = { teamName: string };", "teamName"],
+      ["create table team_members ();", "team_members"],
+      ["export function TeamSettings() {}", "TeamSettings"],
+      ["const spaceTeam = 1;", "spaceTeam"],
+      ["const HTTPTeamIDs = [];", "HTTPTeamIDs"],
+      ['<div className="team-card" />', "team-card"],
+      ['href="/settings/team"', "team"],
+      ['toast("Your team is ready")', "team"],
+      ['const s = "first line\\nteam";', "nteam"],
+      ["// see the team page", "team"],
+      ["process.env.MY_TURBO_TEAM_X", "MY_TURBO_TEAM_X"],
+      ["process.env.TURBO_TEAMS", "TURBO_TEAMS"],
+      ["Apple Team IDs", "Team"],
+    ])("%p holds an alias", (line, match) => {
+      expect(findAliases(line)).toEqual([{ line: 1, match }]);
+    });
+
+    test.each([
+      ["const steam = 1;"],
+      ["a teammate is a person"],
+      ["Steamboat"],
+      ["teamwork"],
+      ["esteem"],
+      ["process.env.TURBO_TEAM"],
+      ['title: "Apple Team ID"'],
+      ["export const spaceId = 1;"],
+    ])("%p holds none", (line) => {
+      expect(findAliases(line)).toEqual([]);
+    });
+
+    test("an allow-listed name on a line does not hide an alias beside it", () => {
+      expect(findAliases("const a = process.env.TURBO_TEAM ?? teamId;")).toEqual([
+        { line: 1, match: "teamId" },
+      ]);
+    });
+
+    test("line numbers are 1-based", () => {
+      expect(findAliases("export {};\n\nconst teams = [];\n")).toEqual([
+        { line: 3, match: "teams" },
+      ]);
+    });
+  });
+
+  describe("tenant alias, planted controls", () => {
+    test("a symlink under apps/ is scanned through to its target, under the link's path", () => {
+      expect(
+        scanPlanted(
+          { "shared.ts": "export const team_id = 1;\n" },
+          { "apps/api/src/shared.ts": "../../../shared.ts" },
+        ),
+      ).toEqual(["apps/api/src/shared.ts:1: team_id"]);
+    });
+
+    // A link is skipped or read by its own extension, as tsc and Bun treat it: a `.ts` link to a file
+    // named `.bin` is code, and a `.png` link to a `.ts` file outside the scopes is an image.
+    test("a symlink is skipped or read by its own extension, never its target's", () => {
+      expect(
+        scanPlanted(
+          {
+            "lib/blob.bin": "export const teamId = 1;\n",
+            "lib/logo.ts": "export const teamId = 2;\n",
+          },
+          {
+            "apps/api/src/shared.ts": "../../../lib/blob.bin",
+            "apps/dashboard/public/logo.png": "../../../lib/logo.ts",
+          },
+        ),
+      ).toEqual(["apps/api/src/shared.ts:1: teamId"]);
+    });
+
+    test("a symlink whose target path holds an alias reports it", () => {
+      expect(
+        scanPlanted(
+          { "lib/team/clean.ts": "export {};\n" },
+          { "apps/api/src/clean.ts": "../../../lib/team/clean.ts" },
+        ),
+      ).toEqual(["apps/api/src/clean.ts: team (link target)"]);
+    });
+
+    test("a symlink that dangles, leaves the repository or names a directory fails, naming it", () => {
+      const outside = mkdtempSync(join(tmpdir(), "nech-tenant-alias-outside-"));
+      try {
+        writeFileSync(join(outside, "shared.ts"), "export {};\n");
+        for (const target of [join(outside, "shared.ts"), "../missing.ts", "../../../lib"]) {
+          expect(
+            scanPlanted({ "lib/clean.ts": "export {};\n" }, { "apps/api/src/linked.ts": target }),
+          ).toEqual([
+            `apps/api/src/linked.ts: a symlink to ${target}, not a regular file inside the repository, so it cannot be scanned`,
+          ]);
+        }
+      } finally {
+        rmSync(outside, { recursive: true, force: true });
+      }
+    });
+
+    test("the clean planted tree passes, so each control reds for its own reason", () => {
+      expect(scanPlanted()).toEqual([]);
+    });
+
+    test("`teamId` in a file under apps/ fails", () => {
+      expect(
+        scanPlanted({
+          "apps/api/src/spaces.ts": "export const spaceId = 1;\nexport const teamId = spaceId;\n",
+        }),
+      ).toEqual(["apps/api/src/spaces.ts:2: teamId"]);
+    });
+
+    test("`TURBO_TEAM` and Apple's `Team ID` pass", () => {
+      expect(
+        scanPlanted({
+          "apps/api/src/env.ts": "export const cache = process.env.TURBO_TEAM;\n",
+          "packages/auth/README.md": "Find the Team ID in the Apple developer account.\n",
+        }),
+      ).toEqual([]);
+    });
+
+    test("a directory named team/ fails once, however many files it holds", () => {
+      expect(
+        scanPlanted({
+          "apps/dashboard/src/app/team/page.tsx": "export default function Page() {}\n",
+          "apps/dashboard/src/app/team/layout.tsx": "export default function Layout() {}\n",
+        }),
+      ).toEqual(["apps/dashboard/src/app/team/: team (directory name)"]);
+    });
+
+    test("a file named after the alias fails", () => {
+      expect(
+        scanPlanted({ "packages/ui/src/TeamCard.tsx": "export function Card() {}\n" }),
+      ).toEqual(["packages/ui/src/TeamCard.tsx: TeamCard (file name)"]);
+    });
+
+    test("packages/ and tooling/ are scanned as well as apps/", () => {
+      expect(
+        scanPlanted({
+          "packages/db/src/index.ts": 'export const column = "team_id";\n',
+          "tooling/check.ts": "// TeamSettings\n",
+        }),
+      ).toEqual(["packages/db/src/index.ts:1: team_id", "tooling/check.ts:1: TeamSettings"]);
+    });
+
+    test("files outside apps/, packages/ and tooling/ are left to the docs prose scan", () => {
+      expect(
+        scanPlanted({ "docs/notes.md": "team\n", "turbo.json": '{ "team": true }\n' }),
+      ).toEqual([]);
+    });
+
+    test("installed, built, ignored, lockfile and binary files are skipped", () => {
+      const team = new TextEncoder().encode("team");
+      expect(
+        scanPlanted({
+          ".gitignore": "*.local\n",
+          "apps/api/node_modules/team/index.js": "module.exports = team;\n",
+          "apps/dashboard/.next/server/team.js": "team\n",
+          "apps/api/.turbo/turbo-build.log": "team\n",
+          "packages/db/dist/team.js": "team\n",
+          "apps/api/notes.local": "team\n",
+          "apps/api/bun.lock": "team\n",
+          "apps/dashboard/public/logo.png": new Uint8Array([0x89, 0x50, 0x00, ...team]),
+          "apps/dashboard/public/blob.bin": new Uint8Array([0x00, ...team]),
+        }),
+      ).toEqual([]);
+    });
+
+    test("a NUL byte does not make a source file binary: `teamId` after one fails", () => {
+      expect(
+        scanPlanted({ "apps/api/src/nul.ts": "// a stray\u0000 byte\nexport const teamId = 1;\n" }),
+      ).toEqual(["apps/api/src/nul.ts:2: teamId"]);
+    });
+
+    test("a file is decoded as tsc decodes it: `teamId` in UTF-16 (either byte order) or after a UTF-8 BOM fails", () => {
+      const text = "// UTF-16\nexport const teamId = 1;\n";
+      expect(
+        scanPlanted({
+          "apps/api/src/utf16le.ts": utf16(text, "le"),
+          "apps/api/src/utf16be.ts": utf16(text, "be"),
+          "apps/api/src/utf8bom.ts": "﻿export const teamId = 1;\n",
+        }),
+      ).toEqual([
+        "apps/api/src/utf16be.ts:2: teamId",
+        "apps/api/src/utf16le.ts:2: teamId",
+        "apps/api/src/utf8bom.ts:1: teamId",
+      ]);
+    });
+
+    test("the files that spell the aliases and the fixtures are skipped", () => {
+      expect(
+        scanPlanted({
+          ...Object.fromEntries(SELF.map((file) => [file, "const teamId = 1;\n"])),
+          [`${FIXTURES}planted.ts`]: "const teamId = 1;\n",
+        }),
+      ).toEqual([]);
+    });
   });
 });
