@@ -1140,10 +1140,14 @@ describe("brief shape", () => {
     },
   );
 
-  test("checkbox steps out of sessions.md §4's order red", () => {
+  test("checkbox steps out of sessions.md §4's order red, and so does a repeated step", () => {
     const session = [...SESSION_S1.slice(0, 6), "- [ ] 9 Tests — z", "- [x] 3a Service — x", ""];
     expect(shape({ [BRIEF]: fullBrief(B01_CELLS, session) })).toEqual([
       `${BRIEF}:30: step 3a follows step 9: ${SESSIONS_DOC} §4 orders the steps 1 to 12`,
+    ]);
+    const repeated = [...SESSION_S1.slice(0, 7), "- [ ] 3a Service — x", ...SESSION_S1.slice(7)];
+    expect(shape({ [BRIEF]: fullBrief(B01_CELLS, repeated) })).toEqual([
+      `${BRIEF}:30: step 3a follows step 3a: ${SESSIONS_DOC} §4 orders the steps 1 to 12`,
     ]);
   });
 
