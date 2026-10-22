@@ -46,7 +46,7 @@ Implements DZ-88. It amends ADR 0001 D1 (D1 as amended by DZ-70) and ADR 0001 D2
 | `.claude/rules/standards/` | the coding, comment and agent-skill rules that the sessions load |
 | `.claude/skills/pr-review-hardening/SKILL.md` | the review stub (§D4) |
 | `.claude/pr-review-hardening.profile.md` | the review settings (§D4) |
-| `.astack/` | the settings of the agent tooling (`profile.json`, with the keep patterns of §D3) and `NOTICE`, the MIT copyright and permission notices of the text that the rules and agent docs quote |
+| `.astack/` | the settings of the agent tooling (`profile.json`, with the keep patterns of §D3) and `NOTICE`, the MIT copyright and permission notices |
 | `docs/agents/` | the agent docs (§D2) |
 
 A path that ends in `/` covers every file under that folder. Each other path is one file. A file under these paths can name the agent plugins and hold the MIT notice of the text it quotes. The agent tooling writer writes each of these files from its own source. A change to one of them is made at that source and written again, never by hand.
