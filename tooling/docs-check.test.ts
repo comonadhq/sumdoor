@@ -1130,12 +1130,15 @@ describe("brief shape", () => {
     ).toEqual([`${BRIEF}:1: the paragraph above the first section has no "**Why:**"`]);
   });
 
-  test("a ### S<n> without its Gate bullet reds", () => {
-    const session = SESSION_S1.filter((line) => !line.startsWith("- **Gate:**"));
-    expect(shape({ [BRIEF]: fullBrief(B01_CELLS, session) })).toEqual([
-      `${BRIEF}:23: S1 has no "- **Gate:**" bullet`,
-    ]);
-  });
+  test.each(["Scope", "Files", "Gate", "Hand-off"])(
+    "a ### S<n> without its %s bullet reds",
+    (bullet) => {
+      const session = SESSION_S1.filter((line) => !line.startsWith(`- **${bullet}:**`));
+      expect(shape({ [BRIEF]: fullBrief(B01_CELLS, session) })).toEqual([
+        `${BRIEF}:23: S1 has no "- **${bullet}:**" bullet`,
+      ]);
+    },
+  );
 
   test("checkbox steps out of sessions.md §4's order red", () => {
     const session = [...SESSION_S1.slice(0, 6), "- [ ] 9 Tests — z", "- [x] 3a Service — x", ""];
