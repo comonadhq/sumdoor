@@ -1039,6 +1039,23 @@ describe("briefs ↔ programme", () => {
     ]);
   });
 
+  test("the B<nn> for S<k> and T<n> for S<k> forms pass naming a session of the brief and red naming another", () => {
+    const check = (dependsOn: string) =>
+      checkBriefsProgramme(
+        world({
+          [PROGRAMME]: ledger(
+            "B22b",
+            `| [B22b](./blocks/B22b.md) | Three | W1·B | 2 | ${dependsOn} | — | not started |`,
+          ),
+          [B22B]: stub("# B22b — Three", { ...B22B_CELLS, dependsOn }, ["S1", "S2b"]),
+        }),
+      );
+    const red = [`${PROGRAMME}:16: §5 B22b Depends on: S3 is not a session of B22b`];
+    expect(check("B01 for S2b; T5 for S1")).toEqual([]);
+    expect(check("B01 for S3")).toEqual(red);
+    expect(check("T5 for S3")).toEqual(red);
+  });
+
   test("a §5 row with no brief and a brief with no §5 row red", () => {
     const docs = world({
       [B02]: null,
