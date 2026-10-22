@@ -102,12 +102,25 @@ function rootScript(name: string): string {
   return script;
 }
 
-describe("docs:check in package.json", () => {
-  const script = rootScript("docs:check");
-  const legs = [...script.matchAll(/"([^"=]+)=([^"]*)"/g)].map((match) => ({
+function legsOf(script: string): { name: string; command: string }[] {
+  return [...script.matchAll(/"([^"=]+)=([^"]*)"/g)].map((match) => ({
     name: match[1] ?? "",
     command: match[2] ?? "",
   }));
+}
+
+describe("test in package.json", () => {
+  test("bun run test runs pgTAP on the local stack beside turbo test, so purpose.test.sql runs in it", () => {
+    expect(legsOf(rootScript("test"))).toEqual([
+      { name: "turbo test", command: "turbo test --continue=dependencies-successful" },
+      { name: "pgTAP", command: "bun run --cwd packages/supabase db:test" },
+    ]);
+  });
+});
+
+describe("docs:check in package.json", () => {
+  const script = rootScript("docs:check");
+  const legs = legsOf(script);
 
   test("every top-level describe of docs-check.test.ts runs as the leg of its name", () => {
     const source = readFileSync(join(import.meta.dir, "docs-check.test.ts"), "utf8");
