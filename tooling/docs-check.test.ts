@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { checkCitations, checkHeaders, checkIndex } from "./docs-check/adr";
+import { checkAgentsMd, type Link } from "./docs-check/agents-md";
 import { checkBriefShape, checkBriefsProgramme, checkDepsSymmetry } from "./docs-check/briefs";
 import { checkDecisionLog } from "./docs-check/decision-log";
 import {
@@ -23,7 +24,7 @@ import {
   WORD,
 } from "./docs-check/forbidden-words";
 import { checkLaneRanges } from "./docs-check/lane-ranges";
-import { readTexts, readTree } from "./docs-check/read";
+import { readLink, readTexts, readTree } from "./docs-check/read";
 import { londonDate } from "./forecast/calendar";
 import { REPO_ROOT } from "./never-name";
 
@@ -116,6 +117,50 @@ function docsOf(changes: Record<string, string | null> = {}): Map<string, string
 }
 
 const FILES = [INDEX, RECORD, LOG, PROGRAMME];
+
+describe("agents-md", () => {
+  const SYMLINK: Link = { kind: "symlink", target: "AGENTS.md" };
+  const lines = (count: number) => "line\n".repeat(count);
+
+  test("the real tree has no red line", () => {
+    expect(checkAgentsMd(tree.docs.get("AGENTS.md"), readLink("CLAUDE.md"))).toEqual([]);
+  });
+
+  test("an AGENTS.md of 300 lines passes and one of 301 reds", () => {
+    expect(checkAgentsMd(lines(300), SYMLINK)).toEqual([]);
+    expect(checkAgentsMd(`${lines(300)}last`, SYMLINK)).toEqual([
+      "AGENTS.md:301: AGENTS.md has 301 lines; it holds at most 300",
+    ]);
+  });
+
+  test("a CLAUDE.md that is a plain file, missing or a link elsewhere reds", () => {
+    const must = "it must be a symlink to AGENTS.md (D52)";
+    expect(checkAgentsMd(lines(1), { kind: "not a symlink" })).toEqual([
+      `CLAUDE.md: is not a symlink; ${must}`,
+    ]);
+    expect(checkAgentsMd(undefined, { kind: "missing" })).toEqual([
+      "AGENTS.md: the file is missing",
+      `CLAUDE.md: the file is missing; ${must}`,
+    ]);
+    expect(checkAgentsMd(lines(1), { kind: "symlink", target: "README.md" })).toEqual([
+      `CLAUDE.md: links to README.md; ${must}`,
+    ]);
+    expect(checkAgentsMd(lines(1), { kind: "symlink", target: "./AGENTS.md" })).toEqual([]);
+  });
+
+  test("a link is read as a symlink with its target, a plain file or nothing", () => {
+    const dir = mkdtempSync(join(tmpdir(), "nech-agents-md-"));
+    try {
+      writeFileSync(join(dir, "AGENTS.md"), "x\n");
+      symlinkSync("AGENTS.md", join(dir, "CLAUDE.md"));
+      expect(readLink("CLAUDE.md", dir)).toEqual(SYMLINK);
+      expect(readLink("AGENTS.md", dir)).toEqual({ kind: "not a symlink" });
+      expect(readLink("README.md", dir)).toEqual({ kind: "missing" });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
 
 describe("adr index", () => {
   test("the real tree has no red line", () => {

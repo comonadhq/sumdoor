@@ -3,7 +3,6 @@
 // ever prints a token — a hit is reported as file:line and the hash's first 8 hex characters, and
 // a file whose path carries a listed token, as a word or inside a longer one, is named by its
 // position in git's listing.
-// Standalone in B01/S2; B03/S1 folds it into docs:check as the never-name leg.
 //
 // Listing: `git ls-files -co --exclude-standard` — every tracked file (the contract) plus every
 // untracked file git does not ignore, so a new file is caught before it is first committed. On a

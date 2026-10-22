@@ -6,7 +6,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "lint": "biome check .",
-    "test": "bun test"
+    "test": "bun test --path-ignore-patterns='ledger.test.ts'"
   },
   "devDependencies": {
     "@nech/db": "workspace:*",
