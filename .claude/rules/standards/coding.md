@@ -30,6 +30,9 @@ These rules hold in every repo, with or without the astack plugin. A stricter re
 ## Tests and gates
 
 - Call the code as its users do and assert the exact result. A test that still passes when the subject returns `undefined` is wrong. Put intent in the test name.
+- Write a test only for a behaviour that a plausible defect breaks and that no other test guards. Test one case for each equivalence class, plus its boundaries, not one row for each member of a class. A small module needs a few tests, not dozens.
+- Do not test what the compiler, a schema or the framework guarantees. Do not test a restated constant, a getter, a pass-through or a type guard over each member of a union. Delete a test that cannot fail for a real defect.
+- A mutant that survives needs a new test only when a developer can make that defect by mistake. A reviewer who asks for a test names that defect.
 - A bug fix starts with a check that fails for the reported reason. Use a test when a cheap, correct seam exists, else a script or a saved transcript of the failing run. A review or hardening finding follows the same rule. Run the failing check before the fix. Record its output. Then commit the test or script together with the fix, so every commit is green. The PR's Verification shows the failing run first, then the passing run. Each finding owns its commits. No commit holds two findings. Never commit a transcript. A feature slice starts with a failing test at a seam the plan, the ticket or the user agreed. With none agreed, ask the user, or when nobody can answer, take one from the ticket and name it in the PR or your report.
 - Run the repo's gates: lint, typecheck, tests, and doc checks where present. Report what ran, with counts, and what did not.
 
