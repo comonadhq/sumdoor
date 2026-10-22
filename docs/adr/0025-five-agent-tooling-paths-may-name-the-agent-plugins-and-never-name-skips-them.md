@@ -55,7 +55,7 @@ Every other tracked file stays Nech-only under ADR 0001 D2. That covers product 
 
 The notices in `.astack/NOTICE` are not dependency notices. They get no `NOTICE.md` §2.1 row and no `VENDORED` row, and `NOTICE.md` stays as ADR 0001 D3 says. `.claude/settings.json` is not an agent tooling path, so no tracked file wires the agent plugins in.
 
-`tooling/never-name.ts` skips the five paths in its path scan and in its content scan, and it prints how many files it skipped. A path hit in another file keeps its position in the full git listing. The `licenses` leg reads no file under these paths (Verified today), so it skips them with no change. `tooling/never-name.sha256` lists no token of the agent plugins, so review holds the rule outside these paths (`REVIEW.md` §4.6, Open questions). A sixth path needs a new record.
+`tooling/never-name.ts` skips the five paths in its path scan and in its content scan, and it prints how many agent tooling files it skipped. A path hit in another file keeps its position in the full git listing. The `licenses` leg reads no file under these paths (Verified today), so it skips them with no change. `tooling/never-name.sha256` lists no token of the agent plugins, so review holds the rule outside these paths (`REVIEW.md` §4.6, Open questions). A sixth path needs a new record.
 
 ### D2 — The agent docs send agent skills to Nech's register and session flow through the Map, its sub-issues and the session claim
 
@@ -102,7 +102,7 @@ When B03/S5 lands `tooling/merge/safe-merge.sh`, the review settings change thro
 
 ## Consequences
 
-- Easier: the sessions load the same rules, skills and review loop, and each change to them happens once, at their source (§D1). `never-name` prints how many files it skipped, so each run shows the exception.
+- Easier: the sessions load the same rules, skills and review loop, and each change to them happens once, at their source (§D1). `never-name` prints how many agent tooling files it skipped, so each run shows the exception.
 - Harder: the five paths hold text that no session edits by hand. The docs of record name those paths and never name the plugins. A new migration header fits in two lines. A hardening run that needs more than two iterations goes to the board.
 - Forbidden: a name of an agent plugin, or a third-party notice, in a tracked file outside §D1's paths. A name of an agent plugin in a commit message, a PR title, a PR body or a squash commit. A sixth agent tooling path without a new record. A tracked `.claude/settings.json` that wires the agent plugins in. A `NOTICE.md` or `VENDORED` row for the agent notices. A hand edit under §D1's paths.
 - Migrations: none.
