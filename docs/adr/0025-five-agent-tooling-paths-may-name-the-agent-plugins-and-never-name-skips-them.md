@@ -98,7 +98,7 @@ Implements DZ-87 as amended by DZ-88. `.claude/skills/pr-review-hardening/SKILL.
 
 The `never-build`, `never-name` and `licenses` gates are never optional, because each script is on `main` since B01/S2. The rules that the earlier skill file added stay. These are test adequacy for each contract clause and the contract-coverage pass before hardening. They also include an answer to every review-bot thread before merge (`REVIEW.md` §6).
 
-When B03/S5 lands `tooling/merge/safe-merge.sh`, the merge command becomes that script with the same subject and body. The agent tooling writer then writes the profile again (B03/S5 Gate).
+When B03/S5 lands `tooling/merge/safe-merge.sh`, the review settings change through the agent tooling writer, as §D1 says.
 
 ## Consequences
 
