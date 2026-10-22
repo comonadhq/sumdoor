@@ -619,6 +619,14 @@ describe("decision-log", () => {
     expect(
       decisionLog(ZERO_ROWS, [
         SESSION_ROWS[0] ?? "",
+        "| DS-62 | Four | 2026-10-09 | session whenever | ADR 0001 | B01 |",
+      ]),
+    ).toEqual([
+      `${LOG}:17: DS-62's decider "session whenever" is not "session B<nn>/S<n>" or "session S0 — <slug>", with an optional parenthesis`,
+    ]);
+    expect(
+      decisionLog(ZERO_ROWS, [
+        SESSION_ROWS[0] ?? "",
         "| DS-62 | Four | 2026-10-09 | session B02/S1 (owner-delegated) | ADR 0001 | B02 |",
       ]),
     ).toEqual([]);
