@@ -80,7 +80,7 @@ The triage roles of `docs/agents/triage-labels.md` use GitHub labels, and the ro
 
 Implements DZ-88. The comment rules that the sessions load are in `.claude/rules/standards/coding.md` and `.claude/rules/standards/comments.md`. Keep patterns in `.astack/profile.json` cover the `ADR NNNN` citation, the `Source:` line and three Nech forms:
 
-- the context header `-- Context: <context> · Block: B<nn>[/S<n>] · Band: NN–NN` of a schema, migration or pgTAP file (`REVIEW.md` §2.1)
+- the context header `-- Context: <context> · Block: B<nn>[/S<n>] · Band: NN–NN` of a schema, migration or pgTAP file (`tooling/supabase-layout.test.ts`)
 - the first line of a migration, `-- stack lane: <key>`, with a lane key of `tooling/supabase-layout.test.ts`
 - the session stub `// TODO(B<nn>/S<m>)` (`docs/product/programme.md` §7, `docs/product/sessions.md` §7)
 
