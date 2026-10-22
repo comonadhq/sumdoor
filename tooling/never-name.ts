@@ -1,5 +1,4 @@
-// never-name gate (ADR 0001 D2, ADR 0025 D1): no text file but bun.lock outside AGENT_TOOLING_PATHS
-// holds a never-name.sha256 token. A hit names file:line or git's path position, never the token.
+// never-name gate (ADR 0001 D2, ADR 0025 D1)
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { lstatSync, readFileSync, readlinkSync } from "node:fs";
