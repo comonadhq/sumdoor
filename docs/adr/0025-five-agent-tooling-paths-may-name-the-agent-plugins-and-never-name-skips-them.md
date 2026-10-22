@@ -115,7 +115,7 @@ When B03/S5 lands `tooling/merge/safe-merge.sh`, the merge command becomes that 
 - **Rewrite the rules and agent docs in Nech's own words, with no plugin names and no notices.** Rejected: a copy by hand drifts from its source, and a copy that keeps the substance still owes the notice.
 - **Keep the agent tooling out of git, in the settings of each machine.** Rejected: DZ-87 needs the review control at a tracked path, and a session on a fresh clone would run none.
 - **Exempt `docs/agents/` from the `forbidden-words` leg as well.** Rejected: the owner exempted only `never-name` and the licences. The agent docs use the words of the glossary like every other doc.
-- **Read the skip list from `.astack/profile.json` and not from `tooling/never-name.ts`.** Rejected: the list is the decision of this record. A constant that a test pins cannot drift from §D1, and a file that the writer controls could make it wider.
+- **Read the skip list from `.astack/profile.json` and not from `tooling/never-name.ts`.** Rejected: the list is the decision of this record, and a file that the writer controls can make it wider.
 - **Let the commit of the agent tooling writer name the plugins on a PR branch.** Rejected: ADR 0001 D2 covers commit messages, and the owner kept that rule for every commit.
 
 ## Open questions
