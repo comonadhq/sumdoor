@@ -1315,14 +1315,19 @@ describe("forbidden-words", () => {
       "packages/cli/src/copy.mjs",
       "apps/docs/content/guide.mdx",
       "apps/website/content/about.md",
+      "packages/i18n/messages/en-GB/app.json",
     ];
-    const others = ["apps/api/src/copy.ts", "packages/db/src/copy.ts", "apps/dashboard/data.json"];
-    const planted = Object.fromEntries(
-      [...ui, ...others].map((path) => [
-        path,
-        /\.mdx?$/.test(path) ? "a wealth\n" : 'export const a = "a wealth";\n',
-      ]),
-    );
+    const others = [
+      "apps/api/src/copy.ts",
+      "packages/db/src/copy.ts",
+      "apps/dashboard/data.json",
+      "packages/i18n/messages/README.md",
+    ];
+    const text = (path: string) => {
+      if (/\.mdx?$/.test(path)) return "a wealth\n";
+      return path.endsWith(".json") ? '{ "a": "a wealth" }\n' : 'export const a = "a wealth";\n';
+    };
+    const planted = Object.fromEntries([...ui, ...others].map((path) => [path, text(path)]));
     expect(words(planted)).toEqual(
       ui.sort((a, b) => a.localeCompare(b)).map((path) => forbidden(path, 1, "wealth")),
     );
