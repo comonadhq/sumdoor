@@ -438,6 +438,16 @@ describe("adr citations", () => {
     expect(citations("As ADR 0001's §D9 says.", BRIEF)).toEqual([]);
   });
 
+  test("a bare D<n> past the plan table's end reds even when §1 has its DZ row", () => {
+    const docs = docsOf({
+      [RECORD]: record(HEADER, "Implements D3."),
+      [LOG]: log([...ZERO_ROWS, "| DZ-3 | Three | 2026-10-08 | owner | ADR 0001 | B01 |"]),
+    });
+    expect(checkCitations(docs)).toEqual([
+      `${RECORD}:11: D3 is not a plan decision of docs/product/decision-log.md §1, whose plan table ends at D2`,
+    ]);
+  });
+
   test("a bare D<n> up to the plan table's end with no §1 row reds", () => {
     const docs = docsOf({
       [RECORD]: record(HEADER, "Implements D2."),
