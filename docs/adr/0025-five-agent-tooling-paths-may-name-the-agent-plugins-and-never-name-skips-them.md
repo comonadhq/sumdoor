@@ -92,7 +92,7 @@ A context name can carry one qualifier of `docs/product/domain/context-map.md`, 
 
 A kept block is two lines at most. So a new migration opens with `-- stack lane: <key>` and one context line. A migration that is written from schema files ends that context line with ` · Hand-written from schemas/NN_<name>.sql`, and each further file follows with ` and schemas/…`. `tooling/supabase-layout.test.ts` reads that header as the lane, the context and the claim of one leading block. A migration of reference data has no such claim, and it puts its `Source:` comment next to its values (ADR 0001 D6). A new schema or pgTAP file opens with the context line alone. Prose that follows such a header today moves to the brief, an ADR or a name.
 
-A header that is already on `main` changes only when an edit touches it, and then it takes this shape. The hook does not refuse an edit to an old header of four lines or more, so review holds that case (`REVIEW.md` §2.1). A keep pattern keeps only the lines that it matches. The hook still denies a provenance, narration or commented-out-code line beside a kept line, and review judges any other text there.
+A header that is already on `main` changes only when an edit touches it, and then it takes this shape. The hook does not refuse every edit to an old header, so review holds the edits that it lets through (`REVIEW.md` §2.1). A keep pattern keeps only the lines that it matches. The hook still denies a provenance, narration or commented-out-code line beside a kept line, and review judges any other text there.
 
 ### D4 — `pr-review-hardening` keeps every DZ-87 option, with its settings in one profile
 
