@@ -605,7 +605,9 @@ describe("decision-log", () => {
 });
 
 describe("lane ranges", () => {
-  const programme = (...bands: string[]) =>
+  const MAP = "docs/product/domain/context-map.md";
+  type BandRow = { band: string; context?: string; writer?: string };
+  const programme = (rows: readonly BandRow[]) =>
     [
       "# Programme",
       "",
@@ -615,13 +617,65 @@ describe("lane ranges", () => {
       "",
       "   | Band | Context | Tables | Writer |",
       "   |---|---|---|---|",
-      ...bands.map((band) => `   | \`${band}\` | Ledger | rows | B07 |`),
+      ...rows.map(
+        ({ band, context = "Ledger", writer = "B07 (A·W1)" }) =>
+          `   | \`${band}\` | ${context} | rows | ${writer} |`,
+      ),
       "",
       "4. **Router ranges.**",
       "",
     ].join("\n");
+  const contextMap = (contexts: readonly string[], lanes: readonly string[]) =>
+    [
+      "# Context map",
+      "",
+      "## 1. The contexts",
+      "",
+      "| Context | `NN_` band |",
+      "|---|---|",
+      ...contexts,
+      "",
+      "## 6. Lane reservations (D39)",
+      "",
+      "| Lane | Schema bands written |",
+      "|---|---|",
+      ...lanes,
+      "",
+    ].join("\n");
+  const listed = (bands: readonly string[]) => bands.map((band) => `\`${band}\``).join(", ");
   const ranges = (bands: string[], files: string[] = [`${SCHEMAS}/00_extensions.sql`]) =>
-    checkLaneRanges(docsOf({ [PROGRAMME]: programme(...bands) }), files);
+    checkLaneRanges(
+      docsOf({
+        [PROGRAMME]: programme(bands.map((band) => ({ band }))),
+        [MAP]: contextMap(
+          [`| **Ledger** (money) | ${listed(bands)} |`],
+          [`| A | ${listed(bands)} |`],
+        ),
+      }),
+      [...files],
+    );
+  const mirror = (
+    rows: readonly BandRow[],
+    contexts: readonly string[],
+    lanes: readonly string[],
+  ) =>
+    checkLaneRanges(
+      docsOf({ [PROGRAMME]: programme(rows), [MAP]: contextMap(contexts, lanes) }),
+      [],
+    );
+  const SPLIT: readonly BandRow[] = [
+    { band: "00–09", context: "Spine: Access · Platform", writer: "B02; spine PRs after W0" },
+    { band: "10–89", context: "Ledger — core", writer: "B07 (A·W1); B11 (B·W1)" },
+    { band: "90–99", context: "Reserved", writer: "spine only" },
+  ];
+  const ACCESS = "| **Access** | `00–09` · `90` |";
+  const PLATFORM = "| **Platform** | `00–09` (`02_x`); `tax_rules` in `10–89` (B10) |";
+  const LEDGER = "| **Ledger** | `10–89` |";
+  const LANES = [
+    "| spine | `00–09`, `90–99` |",
+    "| A | `10–17` |",
+    "| B | `18` (`import_presets`) |",
+  ];
 
   test("the real tree has no red line", () => {
     expect(checkLaneRanges(tree.docs, tree.files)).toEqual([]);
@@ -661,6 +715,40 @@ describe("lane ranges", () => {
   test("a band cell that is not `NN–NN` reds", () => {
     expect(ranges(["00–09", "ten"])).toEqual([
       `${PROGRAMME}:10: "\`ten\`" is not a band \`NN–NN\``,
+    ]);
+  });
+
+  test("context-map §1 and §6 that mirror §3 pass: Spine names two contexts, Reserved holds any, and a table hosted in another band is skipped", () => {
+    expect(mirror(SPLIT, [ACCESS, PLATFORM, LEDGER], LANES)).toEqual([]);
+  });
+
+  test("a band whose Context cell names no context reds", () => {
+    const rows = SPLIT.map((row) => (row.band === "10–89" ? { ...row, context: "" } : row));
+    expect(mirror(rows, [ACCESS, PLATFORM, LEDGER], LANES)).toEqual([
+      `${PROGRAMME}:10: the band \`10–89\` names no context`,
+      `${MAP}:9: Ledger lists \`10–89\`, which programme.md §3 rule 3 gives to no band of Ledger`,
+    ]);
+  });
+
+  test("a band §3 gives a context that its §1 cell does not list reds, and so does a band naming no §1 context", () => {
+    expect(mirror(SPLIT, [ACCESS, PLATFORM, "| **Ledger** | `11–89` |"], LANES)).toEqual([
+      `${MAP}:9: Ledger's \`NN_\` band does not list \`10–89\`, which programme.md §3 rule 3 gives it`,
+    ]);
+    expect(mirror(SPLIT, [ACCESS, LEDGER], LANES)).toEqual([
+      `${PROGRAMME}:9: the band \`00–09\` names Platform, which is no context of ${MAP} §1`,
+    ]);
+  });
+
+  test("a §1 band that §3 gives another context reds", () => {
+    expect(mirror(SPLIT, [ACCESS, "| **Platform** | `00–09` · `10–89` |", LEDGER], LANES)).toEqual([
+      `${MAP}:8: Platform lists \`10–89\`, which programme.md §3 rule 3 gives to no band of Platform`,
+    ]);
+  });
+
+  test("a lane writing a band whose Writer does not name it reds", () => {
+    const lanes = ["| spine | `00–09`, `90–99` |", "| A | `10–17` |", "| C | `20` |"];
+    expect(mirror(SPLIT, [ACCESS, PLATFORM, LEDGER], lanes)).toEqual([
+      `${MAP}:17: lane C writes \`20\`, and no band of programme.md §3 rule 3 that holds it names C as its Writer`,
     ]);
   });
 });
