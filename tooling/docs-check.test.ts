@@ -373,6 +373,35 @@ describe("adr headers", () => {
     ]);
   });
 
+  test("the landing date is the earliest merge over every session row and every Landed clause", () => {
+    const amendedOn = (date: string, landedLine: string) =>
+      headers(
+        [
+          ...HEADER.slice(0, 4),
+          `- **Amended:** ${date} by DZ-1 — one`,
+          `- **Landed:** ${landedLine}`,
+          HEADER[4] ?? "",
+        ],
+        {
+          [BRIEF]: [
+            "## Session log",
+            "",
+            "### S1 — 2026-10-08 · PR #1 · merged 2026-10-09",
+            "### S2 — 2026-10-14 · PR #2 · merged 2026-10-15",
+            "",
+          ].join("\n"),
+          "docs/product/blocks/B02.md":
+            "## Session log\n\n### S1 — 2026-10-01 · PR #3 · merged 2026-10-02\n",
+        },
+      );
+    expect(amendedOn("2026-10-12", "in part · B01 — §D1")).toEqual([
+      `${RECORD}:7: the Amended entry of 2026-10-12 is dated after B01's first merge on 2026-10-09: ADR 0010 D6 rewrites only an unbuilt record`,
+    ]);
+    expect(amendedOn("2026-10-05", "in part · B01 — §D1; B02 — §D1")).toEqual([
+      `${RECORD}:7: the Amended entry of 2026-10-05 is dated after B02's first merge on 2026-10-02: ADR 0010 D6 rewrites only an unbuilt record`,
+    ]);
+  });
+
   test("an Amended entry that cites no §1 row or is not <date> by DZ-<n> reds", () => {
     expect(
       amended("2026-10-08 by DZ-1 and DZ-9 — one; 2026-10-08 by the owner — two", null),
