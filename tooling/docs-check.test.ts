@@ -190,6 +190,25 @@ describe("adr index", () => {
     ]);
   });
 
+  test("a second row for one record reds", () => {
+    expect(checkIndex(docsOf({ [INDEX]: index([ROW, ROW]) }))).toEqual([
+      "docs/adr/README.md:8: 0001 repeats the row of line 7",
+    ]);
+  });
+
+  test("a superseded record's row must read Superseded by the same number", () => {
+    const header = ["- **Status:** Superseded by 0002", ...HEADER.slice(1)];
+    const docs = (status: string) =>
+      docsOf({
+        [RECORD]: record(header),
+        [INDEX]: index([`| [0001](./0001-a-claim.md) | A | ${status} | — | Access |`]),
+      });
+    expect(checkIndex(docs("Superseded by 0002"))).toEqual([]);
+    expect(checkIndex(docs("Superseded by 0003"))).toEqual([
+      'docs/adr/README.md:7: 0001\'s Status is "Superseded by 0003" here and "Superseded by 0002" in its header',
+    ]);
+  });
+
   test("a row whose link text and file number differ reds", () => {
     const docs = docsOf({
       [INDEX]: index(["| [0002](./0001-a-claim.md) | A | Proposed | B01 | Access |"]),
@@ -406,6 +425,16 @@ describe("adr citations", () => {
     expect(citations("Implements D3.", "docs/product/glossary.md")).toEqual([]);
   });
 
+  test("a bare D<n> up to the plan table's end with no §1 row reds", () => {
+    const docs = docsOf({
+      [RECORD]: record(HEADER, "Implements D2."),
+      [LOG]: log([ZERO_ROWS[0] ?? ""], SESSION_ROWS),
+    });
+    expect(checkCitations(docs)).toEqual([
+      `${RECORD}:11: D2 is not a plan decision of docs/product/decision-log.md §1, whose plan table ends at D2`,
+    ]);
+  });
+
   test("a decision log that does not say where the plan table ends reds", () => {
     expect(checkCitations(docsOf({ [LOG]: log(ZERO_ROWS, SESSION_ROWS, "no end") }))).toEqual([
       'docs/product/decision-log.md: §1 does not say "the plan table ends at `D<n>`"',
@@ -429,6 +458,13 @@ describe("decision-log", () => {
     expect(
       decisionLog([ZERO_ROWS[0] ?? "", "| DZ-3 | Three | 2026-10-08 | owner | ADR 0001 | B01 |"]),
     ).toEqual([`${LOG}:10: DZ-3 follows DZ-1: the ids skip DZ-2`]);
+  });
+
+  test("DZ ids that do not open at DZ-1 red, and so does a table with no row", () => {
+    expect(decisionLog([ZERO_ROWS[1] ?? ""])).toEqual([
+      `${LOG}:9: DZ-2 follows the header: the ids skip DZ-1`,
+    ]);
+    expect(decisionLog([])).toEqual([`${LOG} §1: the table has no row`]);
   });
 
   test("a repeated id reds", () => {
@@ -762,6 +798,13 @@ describe("briefs ↔ programme", () => {
     expect(checkBriefsProgramme(docs)).toEqual([`${B02}:9: Estimate reads "3" and §5 reads "2"`]);
   });
 
+  test("an Estimate that is not <n> sessions reds", () => {
+    const cells = { ...B02_CELLS, estimate: "two" };
+    expect(
+      checkBriefsProgramme(world({ [B02]: stub("# B02 — Two", cells, ["S1", "S2"]) })),
+    ).toEqual([`${B02}:9: Estimate "two" is not "<n> sessions" or "≤<n> sessions"`]);
+  });
+
   test("an estimate other than the count of the brief's sessions reds, and a cap reds only above it", () => {
     expect(
       checkBriefsProgramme(world({ [B02]: stub("# B02 — Two", B02_CELLS, ["S1", "S2", "S3"]) })),
@@ -854,6 +897,22 @@ describe("brief shape", () => {
     expect(shape(docs, "2026-10-28")).toEqual([windowRed(B02, 3, "2026-10-28")]);
   });
 
+  test("a stub's wave with no §2 Window reds, and a post-M6 stub has no window to red", () => {
+    const moved = (cell: string) => ({
+      [PROGRAMME]: ledger(
+        "B02",
+        `| [B02](./blocks/B02.md) | Two | ${cell} | 2 | B01 | — | not started |`,
+      ),
+    });
+    expect(shape(moved("W2·A"))).toEqual([`${B02}:1: W2 has no Window in ${PROGRAMME} §2`]);
+    expect(shape(moved("post-M6·A"), "2026-10-28")).toEqual([windowRed(B22B, 3, "2026-10-28")]);
+  });
+
+  test("a stub with no Session log section reds", () => {
+    const text = stub("# B02 — Two", B02_CELLS, ["S1", "S2"]).replace("## Session log\n", "");
+    expect(shape({ [B02]: text })).toEqual([`${B02}:1: the stub has no "## Session log" section`]);
+  });
+
   test("a full brief with no Open questions section reds", () => {
     const text = fullBrief(B01_CELLS).replace("## Open questions\n", "## Notes\n");
     expect(shape({ [BRIEF]: text })).toEqual([
@@ -900,6 +959,13 @@ describe("brief shape", () => {
     ]);
   });
 
+  test("a checkbox that opens with no step number of sessions.md §4 reds", () => {
+    const session = SESSION_S1.map((line) => line.replace("12 Docs", "Docs"));
+    expect(shape({ [BRIEF]: fullBrief(B01_CELLS, session) })).toEqual([
+      `${BRIEF}:32: the step "Docs — w" opens with no step number of ${SESSIONS_DOC} §4`,
+    ]);
+  });
+
   test("a session with no checkbox step reds", () => {
     const session = SESSION_S1.filter((line) => !line.startsWith("- ["));
     expect(shape({ [BRIEF]: fullBrief(B01_CELLS, session) })).toEqual([
@@ -943,10 +1009,13 @@ describe("deps-symmetry", () => {
     ]);
   });
 
-  test("a milestone or ticket on one side only reds", () => {
-    const brief = fullBrief({ ...B01_CELLS, unblocks: "B02, B22b/S2b" });
-    expect(symmetry({ [BRIEF]: brief })).toEqual([
+  test("a milestone or ticket on one side only reds, whichever side lists it", () => {
+    const brief = (unblocks: string) => fullBrief({ ...B01_CELLS, unblocks });
+    expect(symmetry({ [BRIEF]: brief("B02, B22b/S2b") })).toEqual([
       `${BRIEF}:9: §5's Unblocks lists "M0", and the brief's does not`,
+    ]);
+    expect(symmetry({ [BRIEF]: brief("B02, B22b/S2b; M0, T9") })).toEqual([
+      `${BRIEF}:9: the brief's Unblocks lists "T9", and §5's does not`,
     ]);
   });
 });
@@ -1008,19 +1077,26 @@ describe("forbidden-words", () => {
     });
   });
 
-  test.each(RULES.map((rule) => [rule.line, rule] as const))(
-    "each word of the row on glossary line %d reds in its scope",
-    (_, rule) => {
-      const ui = rule.scope === "ui";
-      const path = ui ? PAGE : NOTES;
+  test.each(RULES.map((rule) => [rule.line, rule.scope, rule] as const))(
+    "each word of the row on glossary line %d reds in %s and passes outside it",
+    (_, scope, rule) => {
       const lines = rule.words.map((word) => `a ${word.text} here`);
-      const text = ui
-        ? `export const notes = [\n${lines.map((line) => `  "${line}",`).join("\n")}\n];\n`
-        : `${lines.join("\n")}\n`;
-      const found = words({ [path]: text });
-      rule.words.forEach((word, index) => {
-        expect(found).toContain(forbidden(path, index + (ui ? 2 : 1), word.text, word.text));
-      });
+      const page = `export const notes = [\n${lines.map((line) => `  "${line}",`).join("\n")}\n];\n`;
+      const found = words({ [NOTES]: `${lines.join("\n")}\n`, [PAGE]: page });
+      const surfaces = [
+        { path: NOTES, first: 1, applies: scope !== "ui" },
+        { path: PAGE, first: 2, applies: scope !== "docs" },
+      ];
+      for (const { path, first, applies } of surfaces) {
+        const own = found.filter((line) => line.startsWith(`${path}:`));
+        if (!applies) {
+          expect(own.filter((line) => line.includes(`(${GLOSSARY}:${rule.line})`))).toEqual([]);
+          continue;
+        }
+        rule.words.forEach((word, index) => {
+          expect(own).toContain(forbidden(path, first + index, word.text, word.text));
+        });
+      }
     },
   );
 
@@ -1050,10 +1126,54 @@ describe("forbidden-words", () => {
     ]);
   });
 
-  test("a ui row in docs and a docs row in ui copy pass", () => {
-    expect(
-      words({ [NOTES]: "the bot and its wealth\n", [PAGE]: 'export const a = "an entry";\n' }),
-    ).toEqual([]);
+  test("docs is docs/**, AGENTS.md, REVIEW.md, README.md and a top-level .github/*.md, and no other file", () => {
+    const docs = ["AGENTS.md", "REVIEW.md", "README.md", ".github/PULL_REQUEST_TEMPLATE.md"];
+    const others = [
+      ".github/workflows/notes.md",
+      "packages/db/README.md",
+      "NOTICE.md",
+      "docs/product/notes.txt",
+    ];
+    const planted = Object.fromEntries([...docs, ...others].map((path) => [path, "a dupe\n"]));
+    expect(words(planted)).toEqual(
+      docs.sort((a, b) => a.localeCompare(b)).map((path) => forbidden(path, 1, "dupe")),
+    );
+  });
+
+  test("ui is the code and .md/.mdx copy under the six ui roots and the catalogues' JSON", () => {
+    const roots = ["apps/dashboard", "apps/website", "apps/docs", "packages/ui", "packages/email"];
+    const ui = [
+      ...roots.map((root) => `${root}/src/copy.ts`),
+      "packages/cli/src/copy.mjs",
+      "apps/docs/content/guide.mdx",
+      "apps/website/content/about.md",
+    ];
+    const others = ["apps/api/src/copy.ts", "packages/db/src/copy.ts", "apps/dashboard/data.json"];
+    const planted = Object.fromEntries(
+      [...ui, ...others].map((path) => [
+        path,
+        /\.mdx?$/.test(path) ? "a wealth\n" : 'export const a = "a wealth";\n',
+      ]),
+    );
+    expect(words(planted)).toEqual(
+      ui.sort((a, b) => a.localeCompare(b)).map((path) => forbidden(path, 1, "wealth")),
+    );
+  });
+
+  test("keys, module sources, TypeScript literal types and directives are not copy", () => {
+    const page = [
+      '"use wealth";',
+      'export * from "./wealth";',
+      'export { a } from "./wealth";',
+      'import x = require("./wealth");',
+      'const lazy = import("./wealth");',
+      'type Mode = "wealth" | import("./wealth").Mode;',
+      'interface Row { "wealth": string }',
+      'const row = { "wealth": 1 };',
+      'class Card { "wealth" = 1; "pot"() {} }',
+      "",
+    ].join("\n");
+    expect(words({ [PAGE]: page })).toEqual([]);
   });
 
   test("ui copy is JSX text, string and template literals and catalogue values, never names, comments, import sources or keys", () => {
@@ -1082,10 +1202,15 @@ describe("forbidden-words", () => {
   });
 
   test("the glossary's own section and its Aliases to avoid column are exempt, and its other columns are not", () => {
-    const glossary = (tree.docs.get(GLOSSARY) ?? "").replace(
-      "## Forbidden words",
-      '## Extra\n\n| Term | Identifier | Meaning | Aliases to avoid |\n|---|---|---|---|\n| **X** | `x` | a posting | "entry" |\n\n## Forbidden words',
-    );
+    const glossary = (tree.docs.get(GLOSSARY) ?? "")
+      .replace(
+        "## Forbidden words",
+        '## Extra\n\n| Term | Identifier | Meaning | Aliases to avoid |\n|---|---|---|---|\n| **X** | `x` | a posting | "entry" |\n\n## Forbidden words',
+      )
+      .replace(
+        "(`docs:check` grep)\n",
+        "(`docs:check` grep)\n\nA dupe and an entry are named here.\n",
+      );
     const rule = ruleOf("posting", parseRules(glossary));
     expect(checkForbiddenWords(new Map([[GLOSSARY, glossary]]))).toEqual([
       `${GLOSSARY}:${rowOf(glossary, "| **X**")}: "posting" is forbidden in docs (${GLOSSARY}:${rule.line}): write ${rule.instead}`,

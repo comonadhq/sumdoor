@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const GATES = join(import.meta.dir, "gates.ts");
+const REPO = join(import.meta.dir, "..");
 
 function gates(...legs: string[]) {
   const run = Bun.spawnSync([process.execPath, GATES, ...legs], { stdout: "pipe", stderr: "pipe" });
@@ -85,5 +87,50 @@ describe("gates.ts", () => {
       stdout: "",
       stderr: `gates: ${error}\nusage: bun tooling/gates.ts "<name>=<command>" …\n`,
     });
+  });
+});
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function rootScript(name: string): string {
+  const manifest: unknown = JSON.parse(readFileSync(join(REPO, "package.json"), "utf8"));
+  const scripts = isRecord(manifest) ? manifest.scripts : undefined;
+  const script = isRecord(scripts) ? scripts[name] : undefined;
+  if (typeof script !== "string") throw new Error(`package.json has no "${name}" script`);
+  return script;
+}
+
+describe("docs:check in package.json", () => {
+  const script = rootScript("docs:check");
+  const legs = [...script.matchAll(/"([^"=]+)=([^"]*)"/g)].map((match) => ({
+    name: match[1] ?? "",
+    command: match[2] ?? "",
+  }));
+
+  test("every top-level describe of docs-check.test.ts runs as the leg of its name", () => {
+    const source = readFileSync(join(import.meta.dir, "docs-check.test.ts"), "utf8");
+    const describes = [...source.matchAll(/^describe\("([^"]+)"/gm)].map((match) => match[1] ?? "");
+    const docsCheck = legs.filter((leg) => leg.command.includes("docs-check.test.ts"));
+    expect(docsCheck.map((leg) => leg.command)).toEqual(
+      describes.map((name) => `bun test ./tooling/docs-check.test.ts -t '^${name} '`),
+    );
+    expect(docsCheck.map((leg) => leg.name)).toEqual(describes);
+  });
+
+  test("the legs run through gates.ts over the S1 contract's test files, so a dropped leg reds", () => {
+    expect(script.startsWith('bun tooling/gates.ts "')).toBe(true);
+    const files = legs.map(
+      (leg) => /^bun test \.\/tooling\/(\S+\.test\.ts)(?: |$)/.exec(leg.command)?.[1],
+    );
+    expect([...new Set(files)]).toEqual([
+      "docs-check.test.ts",
+      "ledger.test.ts",
+      "conflict-markers.test.ts",
+      "never-build.test.ts",
+      "never-name.test.ts",
+      "licenses.test.ts",
+    ]);
   });
 });
