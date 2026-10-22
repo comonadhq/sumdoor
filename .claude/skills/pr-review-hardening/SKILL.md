@@ -1,664 +1,99 @@
 ---
 name: pr-review-hardening
-description: Run a proof-carrying Bun/Biome TypeScript PR review loop against a base branch, fixing Critical/Important findings until deterministic gates are green.
+description: Harden this branch or pull request before merge with the review and fix loop, using this repo's settings in .claude/pr-review-hardening.profile.md. Use when asked to harden a PR or to run the review loop.
+argument-hint: "[base-branch] [--pr <number>]"
 ---
 
-# PR Review Hardening Protocol — Bun/Biome TypeScript Review Loop
+# PR review hardening
 
-Use this protocol for Bun/Biome repositories when asked to run a PR review loop until the PR has no blocking reviewer findings and all deterministic gates are green.
+This repo's settings for the loop live in `.claude/pr-review-hardening.profile.md`. Change the loop's behaviour there, not here.
 
-Default base branch: `main`.
-If the caller supplies another base branch, use that branch. For a stacked PR, the base branch is the PR's own base (`gh pr view <n> --json baseRefName`).
-Reviewer: the `pr-review-toolkit` review agents over `git diff <base-branch>...HEAD` (Nech rules → Reviewer). `/pr-review-toolkit:review-pr` itself takes review aspects (`all`, `code`, `tests`, …), not a branch: it scopes itself from `git status`, `git diff --name-only` and `gh pr view`, and its agents read `git diff` by default. The commit protocol leaves the working tree clean at the start of every iteration, so the base branch is never passed to that command, and the protocol names the diff itself.
+astack apply writes this file. Fix it in the astack repo. Then apply it again. A skill wins over a command file with the same name, so `/pr-review-hardening` runs this skill, and the repo keeps no command file for it.
 
-## Nech rules (DZ-87)
+## Run the loop
 
-Every Nech PR runs this protocol before it merges, and the owner does not review PRs (DZ-87 amends D52):
+If the Skill tool lists `astack:pr-review-hardening`, invoke it with the arguments `$ARGUMENTS` and follow it. Stop reading this file.
 
-- **At least two iterations.** A PR is clean only when an iteration's reviewer reports zero blocking findings and its deterministic gate is green, and at least two iterations have run. Iteration 2 runs even when iteration 1 ends clean, because a fresh reviewer pass over the fixed tree is what proves it.
-- **Reviewer.** Run the review agents of `/pr-review-toolkit:review-pr all` directly and in parallel — `pr-review-toolkit:code-reviewer`, `pr-review-toolkit:silent-failure-hunter`, `pr-review-toolkit:pr-test-analyzer`, `pr-review-toolkit:comment-analyzer` and `pr-review-toolkit:type-design-analyzer` — each told to review `git diff <base-branch>...HEAD`, and aggregate their output in `review-pr`'s Critical / Important / Suggestions form. The protocol launches them itself because the command takes review aspects, not a base branch, and scopes itself from the working tree, which is clean when an iteration starts. `pr-review-toolkit:code-simplifier`, which `all` runs after a passing review, is left out: it edits code, and the scope fence forbids that.
-- **Nech's own checks are blocking findings too.** `REVIEW.md` (the checklist for the PR's kind) and `AGENTS.md` §6 standing rules: a concrete violation the reviewer misses is still a finding.
-- **What blocks (measured on PR #236, whose first run did not converge in five iterations).** A finding is blocking only when it names a concrete failure the PR introduces: a deterministic gate that fails or would fail, a contract or ADR the code breaks, a missing test for behaviour the PR adds, a security or correctness defect with an input that triggers it, or a doc sentence that states something false about the code. Wording preferences, completeness wishes, docs that are true but could say more, and refactors are suggestions, and a suggestion never blocks — the fixer never promotes one. A reviewer severity is a claim; the fixer reproduces it before it counts.
-- **The ledger carries across runs.** A rerun of the protocol on the same PR starts from the previous runs' ledger: a finding already fixed or marked advisory there is not raised again unless the code it names has changed since.
-- **Test adequacy (measured on PR #238).** A contract clause is covered when at least one planted control fails if the clause's implementing code is removed, and the PR's coverage matrix records which control that is. A further input for a clause that is already covered — another file extension, another casing, another regex character — is a suggestion, unless the code under review actually special-cases that input, which makes it a correctness finding with a triggering input. A missing test blocks only when a clause has no covering control at all.
-- **Coverage before hardening.** For a PR whose substance is gates, parsers or SQL policies, run one contract-coverage pass first: a clause → control matrix over the ADRs and the brief, a planted control for every uncovered clause, and each control mutation-checked (remove the implementing line, see it go red). Hardening then starts from that matrix.
-- **Review-bot threads are a merge condition, not a finding count.** A bot (for example the Codex connector, which reviews every push) opens threads after each push. Each thread is answered — fixed and resolved, or refuted with the reproduction and resolved — before merge (REVIEW.md §6). A thread whose claim is confirmed is a finding like any other. One that only re-raises a ledger item does not make the iteration unclean.
-- **Pushing.** Fix commits are pushed to the PR's own branch (D65). Never force-push, never push to `main`. A stacked branch takes its parent's fixes by merging the parent branch in, never by rebasing.
-- **Merging** after a clean stop is the session's: squash through `tooling/merge/safe-merge.sh` once it exists (B03/S5), until then `gh pr merge --squash` on a green `check` of the exact head (W0 bootstrap, `docs/product/sessions.md` §0).
+Otherwise run the fallback below. It is the same loop in short form.
 
-Do not use `/loop` for this workflow unless the user explicitly requests scheduled polling. This workflow is an immediate remediation loop.
+## Fallback
 
-## What may change
+With `--pr <n>` in `$ARGUMENTS`, select the head of that PR first, because the profile of the PR head applies:
 
-Installing this skill changes only Claude configuration/review files.
-Running this protocol may change application code only when fixing an in-scope blocking finding.
+1. Read `gh pr view <n> --json headRefName,headRefOid,baseRefName,state`, and print the three ref values. Stop with principled incompletion when `state` is not `OPEN`.
+2. When `git branch --show-current` prints `headRefName`, stay in this checkout. Otherwise continue in the worktree that holds `headRefName` in `git worktree list --porcelain`. When no worktree holds it, run `git worktree add --detach <dir>` with a new directory outside this checkout. Then run `gh pr checkout <n>` in it. Continue the run in that worktree. Never switch the branch of this checkout.
 
-Gate commands must be read-only.
-A gate command is invalid if it modifies tracked files.
+CI tests the head of the PR. So every run with a PR does the head check, with `--pr` or without it, before it reads the profile:
 
-Biome commands used as gates must not include:
+1. Without `--pr`, read `gh pr view --json number,headRefOid` for the current branch. The run has no PR only when gh exits 1 and its standard error matches `grep -qi 'no pull requests found for branch'`. Then it skips this check. gh can start that message with an uppercase or a lowercase letter. Each other failure of a `gh pr view` of the run stops the run with principled incompletion, and the run prints the error of gh.
+2. Run `git fetch origin <headRefOid>`. When it fails, stop with principled incompletion.
+3. Print `HEAD` as the output of `git rev-parse HEAD`, and `PR_HEAD` as `headRefOid`. When `git merge-base --is-ancestor <headRefOid> HEAD` fails, stop with principled incompletion before the baseline.
+4. Print `git log --oneline <headRefOid>..HEAD` as `UNPUSHED`. CI did not test these commits, so the final report names each one.
 
-- `--write`
-- `--fix`
-- `--unsafe`
-- `--suppress`
-- `biome init`
-- `biome migrate`
+Print `WORKTREE` as the output of `git rev-parse --show-toplevel`. Start every command of the run with `cd <WORKTREE> &&`, because a tool call can start in another directory.
 
-Formatting/import-sorting changes are code changes.
-They are not allowed as incidental gate side effects.
-If formatting is part of a real fix, it must be scoped to the finding file, shown in the diff, and committed as part of that finding only.
+Read the YAML block in the profile. If the file is missing or the block does not parse, stop with principled incompletion. Never run a gate command that you guessed. The fallback has no defaults, so the profile defines every key that it reads. If a key that this section names is missing, stop with principled incompletion. Name the missing key. Print the base branch, each `gates[].command` and the `test.command`, `metrics.command`, the reviewers and the iteration bounds. They stay fixed for the run.
 
-## Core objective
+The profile's gates mirror the blocking jobs of the repo's CI. A gate that applies but cannot start is an unclean stop. The run never skips it. Each gate in `gates` and `test` defines `gates[].env`, `gates[].requires`, `gates[].setup`, `gates[].when_changed`, `gates[].ci_env`, `gates[].after`, `gates[].tools` and `gates[].rewrites`, or `test.env`, `test.requires`, `test.setup`, `test.when_changed`, `test.ci_env`, `test.after`, `test.tools` and `test.rewrites` for the test gate. A path in `rewrites` is a tracked file that a tool of the gate writes, such as the `next-env.d.ts` of a Next.js app. An empty `when_changed` means that the gate applies to every diff. Otherwise the gate applies when a path in `git diff --name-only --no-renames <BASE_SHA>...HEAD` matches one of its globs and no glob that starts with `!`. A fix can make a gate apply in a later iteration, so decide again before each gate run. `<NAME>` is the `gates[].name` or the `test.name` of the gate in upper case, with `-` replaced by `_`.
 
-Drive the PR to zero Critical/Important review findings while raising TypeScript type safety.
+A glob matches the whole repo-relative path. `*` matches inside one folder, and `**` matches across folders. So `*.md` matches only the Markdown files at the root, and `**/*.md` matches them in every folder. Git's glob pathspec matches the same way. `git diff --name-only --no-renames <BASE_SHA>...HEAD -- ':(glob)<glob>' ':(glob,exclude)<glob without its !>'` prints the paths that make the gate apply. CI splits a rename into a delete and an add, so `--no-renames` lists both paths.
 
-Fix findings for real.
-Do not satisfy the report by suppressing, downgrading, hiding, or laundering problems.
+A gate that names gates in `after` runs only when each of them exited 0 earlier in the same gate run. Otherwise print `<NAME>_EXIT=BLOCKED` and the gate that did not pass. A `BLOCKED` gate is red. It is never a pass, and never a finding of its own.
 
-## Execution model
+Each gate runs in the CI environment of its jobs. Before its prerequisites, its `setup` commands and its command, the run exports `CI=true`, then each `ci_env` entry that has a `value`. An entry with a `why` and no `value` leaves its variable as the session has it, and that holds for `CI` too. The run never sets `GITHUB_ACTIONS` or another `GITHUB_` or `RUNNER_` variable, because no gate runs on GitHub Actions.
 
-Claude Code goal completion is evaluated from the transcript.
-The evaluator must be able to see the proof.
-It does not independently read the repository, inspect git state, or run commands.
+Each gate runs bun and the Supabase CLI at the versions in its `tools`, and so does each script that it starts. Before preflight step 8, get each version in the `tools` of each gate that applies. Make one new folder for the run with `mktemp -d`, outside the tree. For a `bun` version, link `bun` and `bunx` in `<folder>/bun-<version>` to the path that `bunx bun@<version> -e 'console.log(process.execPath)'` prints. For a `supabase` version, write an executable `<folder>/supabase-<version>/supabase` script with the lines `#!/bin/sh` and `exec bunx supabase@<version> "$@"`. Keep a folder only when its tool prints the version for `--version`. Otherwise delete the folder. In the subshell of each gate, put the folder of each of its tools first on `PATH`. Print `<NAME>_TOOLS=<tool>@<version>` for each tool, and add the local version for a tool that has no folder. When bunx cannot get a pinned version, the gate runs the local version. The final report names each difference as a note, and the run goes on. It is not an unclean stop. CI runs the pinned versions, and CI gates the merge. So a local run with a version note is advisory for that tool.
 
-Therefore every stop decision must be backed by transcript-visible evidence.
+Print these rules at the start of every iteration, followed by the profile's `guardrails`:
 
-At the end of every iteration, print a `GATE_SUMMARY` block containing:
+- Gates decide. Reviewers only propose findings. Prose is not proof.
+- Gates are read-only. No gate command, `setup` command or prerequisite runs `--write`, `--fix`, `--unsafe`, `--suppress`, `--update-snapshots`, `--apply`, a snapshot-update `-u`, `biome init`, `biome migrate` or `manypkg fix`. Such a command stops the run with principled incompletion. A gate that changes a tracked file outside its `rewrites` is red.
+- No suppressions, no config weakening, no deleted or narrowed tests, no type laundering.
+- With `typescript.rules` set to true, a fix proves or narrows a type. It adds no `as` assertion other than `as const`, and no `any`. It adds no `!` assertion, no angle-bracket cast and no double cast through `unknown`.
+- Edit only the files a finding names. No dependency, lockfile, migration or CI edits, and nothing under `forbidden.paths`.
+- The `managed` list in `.astack/profile.json` names the files that astack writes. Never edit one of them here. A finding on one of them is out of scope, and its fix goes to the astack repo.
+- A fix can add a test or script that fails for the finding's reason. Run the failing check before the fix. Record its output. Then commit the test or script together with the fix, so every commit is green. The PR's Verification shows the failing run first, then the passing run. Each finding owns its commits. No commit holds two findings.
+- Write each commit subject from `conventions.commit.subject`. End each commit with a trailer for each key in `conventions.commit.trailers`. Take its value from this session, such as the URL of the session.
+- Push as `push` says. A push sends the branch of the fix commits, which the preflight names. When that branch has no upstream, such as a branch that the preflight creates, the first push is `git push -u origin <branch>`. Never force-push, never push to the base branch, and never run a command that matches `forbidden.commands`.
+- Print a value only when the profile holds it, such as a `ci_env` value. Never print a value from the session or from a file. Such a value can be a secret, such as a token, a key or a database URL.
 
-- exact command used
-- raw command output or unmodified relevant output
-- exit code
-- metric counts
-- reviewer output
-- blocking finding count
-- git status before and after the gate
-- decision: `continue`, `stop_clean`, `stop_recurring`, or `stop_principled_incompletion`
+Preflight:
 
-Never claim a finding is fixed unless the transcript contains proof.
+1. Read the arguments, `$ARGUMENTS`. A bare word is the base branch. `--pr <number>` names the pull request. Without `--pr`, the PR is the one that the head check finds for the current branch, if any. With `--pr`, the base branch is the bare word, else the PR's `baseRefName`, whatever `base.from_pr` says. Without `--pr`, the base branch is the bare word, else the PR's base when `base.from_pr` is true and a PR exists, else `base.default`. Read the PR's base with `gh pr view <n> --json baseRefName`.
+2. The working tree must be clean. If it is not, stop and ask what to do with the changes.
+3. Run `git fetch origin <base>`. When it fails, or when `git rev-parse --verify origin/<base>` fails, stop with principled incompletion. The local base branch can be behind, so the run never diffs against it.
+4. When `git diff --quiet origin/<base>...HEAD` exits 0, the branch has no change to review. Stop with principled incompletion, and create no branch.
+5. Never commit on the base branch. If you are on it, create a branch named by `conventions.branch.create`. When `conventions.branch.pattern` is not null, the name must match it. Never create a review branch in a run with `--pr`. In a run with `--pr`, the fix commits go on `headRefName`. Without `--pr`, the fix commits go on the current branch, or on the branch that this step creates.
+6. CI tests the merge of the branch into the base, so the gates need every commit of the base. When `git merge-base --is-ancestor origin/<base> HEAD` fails, the branch lacks base commits. With `base.sync` set to `merge`, run `git merge origin/<base>`. With `none`, print `git log --oneline HEAD..origin/<base>` and stop with principled incompletion.
+7. Print `BASE_SHA` as the output of `git rev-parse origin/<base>`. Every diff of the run is `git diff <BASE_SHA>...HEAD`. When `git diff --name-only --no-renames <BASE_SHA>...HEAD` prints a path under `.github/workflows/` or `.github/actions/`, or a file that a workflow names in a `-version-file` input, stop with principled incompletion. The gates mirror the CI that astack apply read, and CI runs the workflows of the PR, so only CI can prove such a PR.
+8. Install the dependencies in `WORKTREE` with a frozen lockfile, as the install step of CI does, such as `bun install --frozen-lockfile`. First delete the `node_modules` folder next to each `package.json` that git tracks, with `cd <WORKTREE> && git ls-files -z ':(glob)**/package.json' | while IFS= read -r -d '' file; do rm -rf -- "$(dirname -- "$file")/node_modules"; done`. A frozen install keeps a package that the lockfile no longer lists, and CI installs into a new checkout. Put the `bun` of the tools first on `PATH`. Do this in every run. A dev server or another session can use the `node_modules` folders of a checkout that the run did not create, such as the current checkout. So before the first delete in such a checkout, print `WORKTREE` and ask the owner. Without a yes, stop with principled incompletion. The yes holds for each later install of the run. When the install fails, stop with principled incompletion.
+9. For each gate that applies, every `env` variable must be set. Put the tools of the gate first on `PATH`. Then run the `check` of each prerequisite in `requires` in the CI environment of the gate. Print its exit code. When a check fails and its `on_missing` is `start`, run its `start` command and check again. Run each `check` and each `start` with bash, in its own subshell from the root, as `( cd <WORKTREE> && <entry> )`. If a variable or a prerequisite is still missing, stop with principled incompletion before running anything. Name the gate and the missing item.
+10. Load the ledger once per run, before the prepasses. Keep one ledger per branch at `$(git rev-parse --git-common-dir)/pr-review-hardening/<branch>.json`, with each `/` in the branch name replaced by `-`. With `ledger.carry_over` set to `true`, start from the previous run's records. An entry that is `fixed` or `advisory` there is not raised again unless its file's blob has changed since. With `false`, rename an existing ledger to `<branch>.<UTC timestamp>.json` and start empty. No iteration renames or empties the ledger, because `stop_recurring` reads the entries of earlier iterations.
+11. Run each entry of `prepasses` whose `prepasses[].when` fits this PR, once, before the baseline. For `contract-coverage`, build a clause-to-control matrix over the specs that `prepasses[].sources` names. Plant a control for each clause that has no control. To check a control, remove the line of its clause. The control must fail. Then put the line back. Commit the controls and the matrix as findings `P.<k>`. Stop with principled incompletion on an entry with another name.
 
-## Authority hierarchy
+Gate run: run `git fetch origin <base>`, and do preflight steps 6 and 7 again. When the run has a PR, read its `headRefOid` again and do the head check again. A push to the PR can move its head. Run the install of the preflight again. Print `git status --short` as `GIT_STATUS_BEFORE_GATE`. When `git -C <WORKTREE> status --porcelain --untracked-files=all` prints a line, stop with principled incompletion before the first gate, and name each path. CI tests the commit, so a gate never runs on a file that the commit does not hold. Run every gate that applies, then the test gate and `metrics.command`. Never re-create a metrics script from memory. Run each gate in its own bash subshell, such as `bash -c '<gate script>'`, as GitHub Actions runs a `run` step. Start the gate script with `set +e`. zsh does not split an unquoted `${name:+...}` into words, and it has no `PIPESTATUS`. Put its tools first on `PATH` and export its CI environment there. Print `<NAME>_TOOLS` and `<NAME>_ENV`. `<NAME>_ENV` lists the names that the run exports as `<name>=<value>`, which are `CI` and each `ci_env` entry that has a `value`. It lists each other name of the `ci_env` and `env` of the gate as `<name>=set` or `<name>=unset`. Run each `check`, `start`, `setup` command and the gate command in its own subshell from the root, as `( cd <WORKTREE> && <entry> )`. Before each gate, check its `env` and prerequisites again and run its `setup` commands in order. Also make sure that the script or binary of the gate command exists on this branch. If one fails, print `NOT_STARTED` for the gate with the reason, and stop with principled incompletion. Print each command as the profile writes it, with no variable expanded, and its exit code and output. Print a gate that does not apply as `SKIPPED`, with its globs. Before the subshell of a gate opens, record `git -C <WORKTREE> diff --name-only`. Right after it exits, whatever its exit code, the run restores the `rewrites` paths that were not in that list. It uses `git -C <WORKTREE> checkout -- <path>`. It prints `<NAME>_RESTORED=<path>` for each restored path that `git -C <WORKTREE> diff --name-only` showed before the restore. A `rewrites` path that changed before the gate stays as it is, so the status check after the gates shows it. Then print `git status --short` as `GIT_STATUS_AFTER_GATE`. If a tracked file changed after the restore, print its `git diff`. The gate is red, and the run stops with principled incompletion.
 
-1. Repository code and real runtime behaviour are the source of truth.
-2. The deterministic gate is the pass/fail authority.
-3. The reviewer is advisory input that generates work.
-4. Prose explanations are not proof.
-5. If reviewer output and deterministic gate conflict, reproduce the reviewer claim. If it cannot be reproduced, mark it advisory and continue only if the deterministic gate is green.
+A red gate is a finding `G<n>.<k>` when the failure is in a file that the PR changed. It is also a finding when the same command is green on the base branch. Name the files in the failure output. Otherwise it is a pre-existing red. List it, and never fix it. The run cannot stop clean while it stays red.
 
-## Non-negotiable guardrails
+Baseline: do the gate run once. Its metric values are the first budget. A `metrics` value of `null` means no metrics.
 
-Restate these at the start of every iteration:
+Each iteration:
 
-- Bun-only execution unless a repository script explicitly requires another runtime.
-- Biome, not eslint.
-- Biome gates are read-only: no `--write`, `--fix`, `--unsafe`, or `--suppress`.
-- No suppressions.
-- No config weakening.
-- No test deletion or narrowing.
-- No type laundering.
-- Scope fence active.
-- Atomic commit per finding.
-- Deterministic gate is authoritative.
-- Reviewer is advisory input.
-- Stop at 5 iterations, recurrence, or principled incompletion.
+1. Print `REVIEWED_HEAD` as the output of `git rev-parse HEAD`. It is the `<HEAD>` of the diff that the reviewers get. Launch the `pr-review-toolkit` review agents in parallel with the Agent tool. Tell each one to review `git -C <WORKTREE> diff <BASE_SHA>...<HEAD>`, with the path and both SHAs written out. Give each one every line of `reviewers.notes`. With `reviewers.select` set to `all`, launch every agent in `reviewers.agents`. Otherwise launch `code-reviewer`, plus each agent in `reviewers.agents` that fits what the diff changes. Never run `/pr-review-toolkit:review-pr <base>`, which takes review aspects, not a branch. Never run `code-simplifier`, which edits code. Paste each output unmodified. Then examine the diff against each file in `reviewers.checklists`.
+2. Triage each finding by its label. A finding is a blocking candidate when its reviewer label is Critical, Blocker, High or Important. A `normal` label is the same when the reviewer's machine output uses it to mean Important. A finding with an unclear label is a candidate until you triage it. Nit, Style, Suggestion, Pre-existing, Advisory and Informational do not block, unless the finding shows a gate failure. A checklist violation is a candidate too, whatever its label.
+3. Reproduce each candidate. It blocks only when the reproduction shows a concrete failure that the PR introduces. That is a failing gate, a broken contract or documented rule, or added behaviour with no test. With `test_adequacy` set to `control-per-clause`, a planted control covers a contract clause when the control fails without the code of the clause. The coverage matrix of the PR names that control. Another input for a covered clause, such as another file extension, casing or character, is a suggestion. It is a correctness finding only when the code special-cases that input, and then it needs the input that triggers it. A missing test then blocks only when no control covers a clause. A defect with an input that triggers it, and a false sentence, also block. A bug fix with no cheap, correct test seam needs no test when its PR's Verification shows the failing run, then the passing run. It blocks again when the reproduction shows such a seam. Wording preferences, completeness wishes, true docs that can say more, refactors, style, nits and problems that the PR did not introduce never block. Mark a candidate advisory only for one of four reasons. Its reproduction fails on a second run, or it names code that is gone. It contradicts a green gate with no failing path, or it is pre-existing. Never mark a finding advisory because it is hard to fix. Record each finding with an id, file, reproduction, status, commits and blob in the ledger. The blob is the output of `git rev-parse HEAD:<file>` when the entry was last decided. When `git rev-parse HEAD:<file>` fails because `HEAD` holds no such file, such as a file that the branch deletes, the blob is `deleted`.
+4. Fix each blocking finding for real, with its commits as the rules say. The gate findings of the last gate run are blocking findings too.
+5. Comment gate. Invoke `pstack:no-comments` over the diff if the Skill tool lists it. Otherwise delete every comment on an added or changed line unless it is on the keep list. The keep list is a license header, a note on behaviour that an external dependency forces, and `prettier-ignore` or a style-only suppression. It also holds a doc comment that defines a public API contract, and an issue or RFC link that explains a constraint. A comment stays too when it fits in 2 lines and one of its lines matches `comments.keep_patterns`, with or without its comment marker. A pattern that starts with a comment marker matches only a line with that marker. A pattern keeps only the lines that it matches. Delete the comment when another line, or the `rest` group of a pattern, holds provenance, narration or commented-out code. Commit the deletions file by file.
+6. Do the gate run. No key in `metrics.never_increase` may rise.
+7. Print a gate summary and a decision. If `proof.pr_comment` is set, post a comment on the PR. The comment starts with its heading, with `<n>` replaced by the iteration number. It holds the head SHA that the iteration ended on, the iteration number and the blocking finding count. It holds each gate command as the profile writes it, with its exit code, `SKIPPED`, `UNAVAILABLE`, `NOT_STARTED` or `BLOCKED`. Then it holds the decision and each item of its `extra` list.
 
-## Preflight
+Decide:
 
-Before editing anything, run and print:
+- `stop_clean`: the iteration found no blocking finding, the comment gate removed nothing and every gate exited 0. Also, the metrics held, and at least `iterations.min` iterations have run. An iteration that commits a fix in step 4 is not clean, because no reviewer saw that commit. A clean stop also needs `REVIEWED_HEAD` to equal the output of `git rev-parse HEAD` after the last gate run. No reviewer saw a commit that comes after the review, such as the merge of a moved base in a gate run. A clean stop also needs a diff from the base that is not empty.
+- `stop_recurring`: a finding came back after one fix attempt. Print the ledger and the suspected root cause. Do not try again.
+- `stop_principled_incompletion`: a reviewer or gate cannot run, or a gate wrote a tracked file outside its `rewrites`. It also applies when a fix needs a file outside the fence, the git identity is missing, or the run reached `iterations.max`.
+- Otherwise continue.
 
-```bash
-git branch --show-current
-git status --short
-```
+After the stop, report the findings fixed, the commits and the metrics before and after. Also report each unresolved finding with its reason, and the final gate output. Name each commit of the last `UNPUSHED` list, because CI did not test it. Name each tool that a gate ran at its local version as a note. CI runs the pinned versions, and CI gates the merge. So a local run with a version note is advisory for that tool. On an unclean stop, do what `proof.on_unclean` says when it is not `null`. With `draft` set to true, return the PR to draft with `gh pr ready <n> --undo`. When `label` is set, add that label to the PR. Create the label first with `gh label create` when it is missing. Post each unresolved finding with its exact reason to each place in `post_to`. The place `issue` is the issue that the first line of the PR body names. If `threads.answer` is true, answer each review-bot thread on the PR before the merge. Fix each thread, or refute it with the reproduction. Then resolve it. Never resolve a thread without a fix or a reply. Merge only when `merge.after_clean_stop` is `merge` and every line of `merge.conditions` holds. Then use the merge command of the profile. Otherwise never merge.
 
-Confirm the current branch is not `main`.
-
-If currently on `main`, create a new branch from `main` before editing:
-
-```bash
-git switch -c review-hardening/<short-pr-name-or-date>
-```
-
-Do not commit to `main`.
-Do not force-push.
-Push fix commits to the PR's own branch (Nech rules above).
-
-Confirm this is a Bun/Biome repository from repository evidence:
-
-- `bun.lock` or `bun.lockb`
-- `packageManager` containing `bun`
-- package scripts using `bun`
-- `biome.json` or `biome.jsonc`
-- `@biomejs/biome` in dependencies or devDependencies
-
-If the repository is not Bun/Biome, stop with principled incompletion unless the user explicitly authorises adapting the protocol.
-
-## Command discovery and freezing
-
-Identify project commands from repository evidence.
-Use this priority order:
-
-1. `package.json` scripts
-2. `CLAUDE.md`
-3. README or contributor docs
-4. CI configuration
-
-Freeze these commands for the whole run:
-
-```text
-TYPECHECK_CMD=
-BIOME_CMD=
-TEST_CMD=
-TYPE_COVERAGE_CMD=
-METRICS_CMD=bun tooling/pr-metrics.ts
-REVIEW_CMD=the five pr-review-toolkit review agents over `git diff <base-branch>...HEAD` (Nech rules → Reviewer)
-```
-
-Do not edit package scripts to make the gate easier.
-Do not substitute a different reviewer without explicit user approval.
-
-### Typecheck command
-
-Prefer an existing script, in this order:
-
-```bash
-bun run typecheck
-bun run type-check
-bun run check:types
-bun run ts:check
-```
-
-The command must perform TypeScript checking under the repository's strict configuration.
-If there is no script, use a local project TypeScript binary only if it is already installed:
-
-```bash
-bunx --bun tsc --noEmit
-```
-
-Do not install dependencies.
-Do not change `tsconfig` to make this pass.
-
-### Biome command
-
-Prefer a read-only Biome CI command, using the repository's pinned binary (AGENTS.md §9):
-
-```bash
-./node_modules/.bin/biome ci .
-```
-
-If the repository has a script such as `bun run check`, `bun run lint`, `bun run biome`, or `bun run ci`, use it only if its resolved command is read-only.
-
-Allowed Biome gate forms include:
-
-```bash
-biome ci .
-biome check .
-biome lint .
-```
-
-Forbidden Biome gate forms include anything containing:
-
-```text
---write
---fix
---unsafe
---suppress
-biome init
-biome migrate
-```
-
-If the only available Biome script writes files or generates suppressions, do not run it as the gate.
-Use the local Biome binary in read-only CI mode if available.
-If no read-only Biome command is available, stop with principled incompletion.
-
-### Test command
-
-Prefer the existing full test script:
-
-```bash
-bun run test
-```
-
-In Nech the deterministic gate also runs these read-only repository gates, each reported with its exit code:
-
-```bash
-bun tooling/never-build.ts
-bun tooling/never-name.ts
-bun tooling/licenses.ts --check
-```
-
-and, when the PR's diff touches `packages/supabase/`, the database suite on a freshly reset stack (`supabase db reset` changes the database, never a tracked file):
-
-```bash
-cd packages/supabase && supabase db reset && supabase test db
-```
-
-A gate that the PR's branch does not have yet (an older stacked branch) is recorded as `UNAVAILABLE`, never faked.
-
-If there is no script but Bun tests are present, use:
-
-```bash
-bun test
-```
-
-Do not narrow the test command to changed files.
-Do not add `--watch`.
-Do not skip failing tests.
-
-### Type coverage command
-
-Prefer an existing script, in this order:
-
-```bash
-bun run type-coverage
-bun run typecoverage
-bun run coverage:types
-```
-
-If type coverage tooling is unavailable, do not install dependencies.
-Record `TYPE_COVERAGE_CMD=UNAVAILABLE` and `TYPE_COVERAGE_PERCENT=UNAVAILABLE`.
-Do not claim the 99% target is met unless a real command measured it.
-
-## Baseline
-
-Before the first reviewer run, collect and print:
-
-- TypeScript typecheck state
-- Biome state
-- full test state
-- non-const `as` count
-- TypeScript angle-bracket assertion count
-- non-null assertion count
-- explicit `any` count
-- `as unknown as T` count
-- suppression-comment count
-- type-coverage percentage, if measurable
-- `git status --short` before and after running gates
-
-If a gate command modifies tracked files, stop with principled incompletion.
-Do not silently keep or discard gate side effects.
-
-## Metrics
-
-Use an AST-based metric pass, not grep-only counting, for TypeScript assertions.
-
-Run the repository's metrics tool (AST counts through `oxc-parser`; the pinned TypeScript 7 exposes its compiler API only under `typescript/unstable/*`):
-
-```bash
-bun tooling/pr-metrics.ts
-```
-
-On a branch that predates `tooling/pr-metrics.ts`, run it from a checkout that has it, pointed at this tree: `bun <checkout>/tooling/pr-metrics.ts --root <this-worktree>`. It exits 2 when a file does not parse, because a count over an unparsed file would be wrong.
-
-Use `nonConstAsCasts` as the `as` count.
-Use `suppressionComments` as the suppression-comment count.
-Do not exclude files from the metrics script to improve results.
-
-## Blocking severity definition
-
-Treat these reviewer severities as blocking:
-
-- Critical
-- Important
-- High
-- Blocker
-- Normal, if the reviewer machine output uses `normal` to mean Important
-
-Treat these as non-blocking unless they reveal a deterministic gate failure:
-
-- Nit
-- Style
-- Pre-existing
-- Advisory
-- Informational
-
-If severity is ambiguous, classify the finding as blocking until reproduced and triaged.
-
-## Reviewer protocol
-
-Each iteration must run the reviewer exactly once before editing unless the previous iteration stopped for recurrence or incompletion.
-
-Run the five review agents in parallel (Nech rules → Reviewer), each over:
-
-```text
-git diff <base-branch>...HEAD
-```
-
-Paste the reviewer output unmodified.
-
-If the review agents cannot be launched from inside the current context, stop and report that the reviewer cannot be executed.
-Do not substitute another reviewer unless the user explicitly authorises it.
-
-For every blocking finding, create a ledger entry:
-
-```text
-FINDING_LEDGER
-ID:
-Severity:
-File:
-Line:
-Reviewer text hash:
-Reproduction attempt:
-Status: open | fixed | advisory | out-of-scope | recurring
-Commit:
-```
-
-A finding can be marked advisory only if one of these is true:
-
-1. Exact reproduction fails on re-run.
-2. It refers to code no longer present.
-3. It directly contradicts a green deterministic gate and no concrete failing path can be shown.
-4. It is explicitly pre-existing and not introduced by this PR.
-
-Do not mark something advisory merely because it is hard to fix.
-
-## Fix protocol
-
-Fix findings for real.
-
-Do not satisfy the reviewer by:
-
-- suppressing an error
-- weakening TypeScript strictness
-- weakening Biome config
-- using Biome suppression comments to hide diagnostics
-- editing package scripts to skip checks
-- deleting tests
-- narrowing test scope
-- excluding files from tsconfig
-- adding `skipLibCheck`
-- adding `@ts-ignore`
-- adding `@ts-expect-error`
-- adding `@ts-nocheck`
-- adding `biome-ignore`
-- adding `biome-ignore-all`
-- adding `eslint-disable`
-- running `biome check --write`, `biome lint --write`, `biome format --write`, or any `--fix` form as an incidental gate
-- hiding an issue behind `as unknown as T`
-- converting `any` to a laundered generic
-- using `Object.assign` as a type coercion trick
-- using declaration merging to bypass a type error
-- changing runtime behaviour while calling it type-only
-
-If a runtime behaviour change is necessary, classify it as a real bug fix and list it separately.
-
-## TypeScript remediation order
-
-Prefer fixes in this order:
-
-1. Prove the type from the source of truth.
-2. Validate unknown input at the boundary.
-3. Represent states with discriminated unions.
-4. Encode impossible states as impossible types.
-5. Use exhaustive `switch` handling with `never`.
-6. Use narrow local type guards.
-7. Use assertion functions only when they perform runtime checks.
-8. Use `satisfies` for structural conformance.
-9. Use `as const` only for literal preservation.
-10. Use a documented boundary cast only when narrowing is genuinely impossible.
-
-Boundary validation applies especially at:
-
-- API ingress
-- tRPC input and output
-- Drizzle/database rows
-- JSON parse/stringify boundaries
-- external service responses
-- MCP tool input/output
-- environment variables
-- localStorage/sessionStorage
-- URL/search params
-- message queues and webhooks
-
-Any remaining non-const cast must include a comment in this exact format:
-
-```ts
-// BOUNDARY-CAST: <why runtime validation or structural narrowing is impossible here>
-```
-
-A boundary cast still counts in the metric budget.
-It is tolerated only when justified.
-It is not invisible.
-
-## Type requirements
-
-- No `as Type` assertions, except `as const` and documented boundary casts.
-- No `any`; use `unknown` with narrowing.
-- No non-null assertions.
-- No type laundering.
-- No `as unknown as T`.
-- No angle-bracket casts.
-- No `Object.assign` as a type coercion trick.
-- No generic coercion to bypass proof.
-- No declaration merging to hide type errors.
-- Flag every place a type is asserted rather than proven.
-
-Recommend enabling `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes` if not already enabled.
-Do not modify `tsconfig` for this recommendation unless the relevant file is explicitly in scope for a blocking finding.
-
-## Scope fence
-
-Edit only files named in blocking reviewer findings.
-
-No drive-by refactors.
-No dependency bumps.
-No lockfile edits.
-No migration edits.
-No CI edits.
-No formatting-only churn outside touched finding files.
-
-If the correct fix requires a file outside the reviewer finding, stop with principled incompletion and explain:
-
-- finding ID
-- required file
-- why the fix cannot be correct without changing it
-- smallest proposed change
-
-Do not hack around the scope fence.
-
-## Commit protocol
-
-Use one atomic commit per fixed blocking finding.
-
-Before every commit, print:
-
-```bash
-git diff --name-only
-git diff --check
-git diff --cached --name-only
-```
-
-Stage only the files required for that finding.
-
-Commit message format:
-
-```text
-fix(review): <finding-id> <short factual summary>
-```
-
-Do not combine unrelated findings.
-Do not commit baseline artefacts, temporary scripts, logs, or generated reports unless the repository already expects them.
-
-If `git commit` fails because git identity is missing, stop with principled incompletion.
-Do not fabricate git identity.
-
-## Deterministic gate
-
-At the end of every iteration, run the full gate.
-
-Use `set +e` so exit codes are captured and printed.
-
-Before the gate, print:
-
-```bash
-git status --short
-```
-
-After the gate, print:
-
-```bash
-git status --short
-```
-
-If a gate command modifies tracked files, the gate is red.
-Do not continue as if the command was read-only.
-
-Required outputs:
-
-```text
-TYPECHECK_CMD=<exact command>
-TYPECHECK_EXIT=<number>
-<raw typecheck output>
-
-BIOME_CMD=<exact command>
-BIOME_EXIT=<number>
-<raw Biome output>
-
-TEST_CMD=<exact command>
-TEST_EXIT=<number>
-<raw test output>
-
-TYPE_COVERAGE_CMD=<exact command or UNAVAILABLE>
-TYPE_COVERAGE_EXIT=<number or UNAVAILABLE>
-TYPE_COVERAGE_PERCENT=<number or UNAVAILABLE>
-<raw type coverage output>
-
-METRICS_CMD=<exact command>
-METRICS_EXIT=<number>
-<raw JSON metrics>
-
-GIT_STATUS_BEFORE_GATE=<raw git status --short>
-GIT_STATUS_AFTER_GATE=<raw git status --short>
-```
-
-The gate is green only if all of these hold:
-
-```text
-TYPECHECK_EXIT == 0
-BIOME_EXIT == 0
-TEST_EXIT == 0
-METRICS_EXIT == 0
-nonConstAsCasts <= previous_iteration_nonConstAsCasts
-suppressionComments <= previous_iteration_suppressionComments
-blockingReviewerFindings == 0
-GIT_STATUS_AFTER_GATE contains no new tracked-file changes caused by gate commands
-```
-
-If type coverage is measurable, also require:
-
-```text
-typeCoveragePercent >= baselineTypeCoveragePercent
-typeCoveragePercent >= 99
-```
-
-Also enforce:
-
-```text
-angleBracketCasts must not increase
-nonNullAssertions must not increase
-explicitAny must not increase
-doubleCastsViaUnknown must not increase
-```
-
-If the baseline is already red, do not pretend the PR passed.
-You may fix in-scope findings, but final status must be principled incompletion unless all deterministic gate commands are green.
-
-## Convergence rules
-
-Maximum iterations: 5. Minimum iterations: 2 (Nech rules above).
-
-Stop immediately if:
-
-- the same finding recurs after one fix attempt
-- the same file recurs with a materially similar finding after one fix attempt
-- the reviewer command cannot run
-- the deterministic gate command cannot be identified
-- the Biome gate cannot be run read-only
-- a gate command changes tracked files
-- a correct fix requires files outside scope
-- fixing would require dependency, lockfile, migration, CI, or config changes outside the allowed scope
-
-When stopping for recurrence, do not keep trying.
-Report the ledger and suspected root cause.
-
-## Per-iteration output contract
-
-Every iteration must end with this exact structure:
-
-```text
-ITERATION <n>
-
-GUARDRAILS RESTATED
-- Bun-only execution unless a repository script explicitly requires another runtime.
-- Biome, not eslint.
-- Biome gates are read-only: no --write, --fix, --unsafe, or --suppress.
-- No suppressions.
-- No config weakening.
-- No test deletion or narrowing.
-- No type laundering.
-- Scope fence active.
-- Atomic commit per finding.
-- Deterministic gate is authoritative.
-- Reviewer is advisory input.
-- Stop at 5 iterations, recurrence, or principled incompletion.
-
-BASELINE_OR_PREVIOUS_COUNTS
-nonConstAsCasts:
-angleBracketCasts:
-nonNullAssertions:
-explicitAny:
-doubleCastsViaUnknown:
-suppressionComments:
-typeCoveragePercent:
-
-REVIEW_RAW
-<unmodified reviewer output>
-
-BLOCKING_FINDINGS
-<count and ledger>
-
-FIXES_APPLIED
-<finding IDs, files changed, commit SHAs>
-
-DETERMINISTIC_GATE_RAW
-<raw command outputs, exit codes, and git statuses>
-
-GATE_SUMMARY
-TYPECHECK_EXIT:
-BIOME_EXIT:
-TEST_EXIT:
-TYPE_COVERAGE_PERCENT:
-METRICS_EXIT:
-nonConstAsCasts:
-suppressionComments:
-angleBracketCasts:
-nonNullAssertions:
-explicitAny:
-doubleCastsViaUnknown:
-blockingReviewerFindings:
-gitStatusChangedByGate:
-decision:
-```
-
-## Final report
-
-The final report must include:
-
-1. Clean stop, recurrence stop, or principled incompletion.
-2. Findings fixed.
-3. Real bugs uncovered.
-4. Type-only changes.
-5. Runtime behaviour changes.
-6. Before/after counts:
-   - non-const `as`
-   - angle-bracket casts
-   - non-null assertions
-   - explicit `any`
-   - `as unknown as T`
-   - suppression comments
-   - type coverage percentage, if measurable
-7. Commit list.
-8. Unresolved findings and exact reason.
-9. Final deterministic gate output.
-10. Confirmation that the Biome gate did not write files.
-
+This file holds text from pstack under the MIT License. `.astack/NOTICE` holds the copyright notice and the permission notice.

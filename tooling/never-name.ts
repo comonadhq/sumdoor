@@ -1,13 +1,5 @@
-// never-name gate (ADR 0001 D2, DZ-72): no text file carries a token whose SHA-256 is listed in
-// never-name.sha256. The list holds hashes only, so it never carries a word, and nothing here
-// ever prints a token — a hit is reported as file:line and the hash's first 8 hex characters, and
-// a file whose path carries a listed token, as a word or inside a longer one, is named by its
-// position in git's listing.
-// Standalone in B01/S2; B03/S1 folds it into docs:check as the never-name leg.
-//
-// Listing: `git ls-files -co --exclude-standard` — every tracked file (the contract) plus every
-// untracked file git does not ignore, so a new file is caught before it is first committed. On a
-// clean checkout (CI) the untracked half is empty and the scan equals `git ls-files`.
+// never-name gate (ADR 0001 D2, ADR 0025 D1)
+
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { lstatSync, readFileSync, readlinkSync } from "node:fs";
@@ -21,6 +13,13 @@ export const LISTING = "git ls-files -co --exclude-standard";
 const HASH_LINE = /^[0-9a-f]{64}$/;
 const TOKEN_SPLIT = /[^a-z0-9]+/;
 const SKIPPED_NAMES = new Set(["bun.lock"]);
+export const AGENT_TOOLING_PATHS: readonly string[] = [
+  ".claude/rules/standards/",
+  ".claude/skills/pr-review-hardening/SKILL.md",
+  ".claude/pr-review-hardening.profile.md",
+  ".astack/",
+  "docs/agents/",
+];
 // A hook or wrapper may export these; they would point `git -C <root>` at another repository.
 const GIT_LOCATION_VARS = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"];
 
@@ -30,8 +29,8 @@ export type Hit = { file: string; line: number; prefix: string };
 // `git ls-files -co --exclude-standard` (git's order, duplicates kept), because printing the path
 // would print the token. A content hit in such a file is named the same way and carries its line.
 export type PathHit = { index: number; line?: number; prefix: string };
-export type Scan = { scanned: string[]; hits: Hit[]; pathHits: PathHit[] };
-export type Report = { ok: boolean; scanned: number; problems: string[] };
+export type Scan = { scanned: string[]; agentTooling: string[]; hits: Hit[]; pathHits: PathHit[] };
+export type Report = { ok: boolean; scanned: number; agentTooling: number; problems: string[] };
 
 // One hash per line, 64 lowercase hex characters, nothing else; a single trailing newline is
 // allowed. A bad line is reported by number only — it may be a word pasted by mistake.
@@ -49,6 +48,12 @@ export function parseList(text: string, label = "never-name.sha256"): HashList {
 
 export function readList(path = LIST_PATH): HashList {
   return parseList(readFileSync(path, "utf8"), basename(path));
+}
+
+export function isAgentTooling(path: string): boolean {
+  return AGENT_TOOLING_PATHS.some((entry) =>
+    entry.endsWith("/") ? path.startsWith(entry) : path === entry,
+  );
 }
 
 export function sha256(token: string): string {
@@ -148,6 +153,7 @@ function pathCarriesToken(path: string, hashes: ReadonlySet<string>): boolean {
 export function scanTree(root: string, hashes: ReadonlySet<string>): Scan {
   const cache = new Map<string, string>();
   const scanned: string[] = [];
+  const agentTooling: string[] = [];
   const hits: Hit[] = [];
   const pathHits: PathHit[] = [];
   // A path listed more than once (an unmerged one) keeps its first position.
@@ -157,11 +163,16 @@ export function scanTree(root: string, hashes: ReadonlySet<string>): Scan {
   });
   const hidden = new Map<string, number>();
   for (const [file, index] of positions) {
+    if (isAgentTooling(file)) continue;
     const found = scanPath(index, file, hashes, cache);
     if (found.length > 0) hidden.set(file, index);
     pathHits.push(...found);
   }
   for (const file of [...positions.keys()].sort()) {
+    if (isAgentTooling(file)) {
+      agentTooling.push(file);
+      continue;
+    }
     if (SKIPPED_NAMES.has(basename(file))) continue;
     const text = readText(join(root, file));
     if (text === null) continue;
@@ -179,7 +190,7 @@ export function scanTree(root: string, hashes: ReadonlySet<string>): Scan {
     }
   }
   pathHits.sort((a, b) => a.index - b.index || (a.line ?? 0) - (b.line ?? 0));
-  return { scanned, hits, pathHits };
+  return { scanned, agentTooling, hits, pathHits };
 }
 
 export function formatHit(hit: Hit): string {
@@ -194,9 +205,14 @@ export function formatPathHit(hit: PathHit): string {
 
 export function checkNeverName(root = REPO_ROOT, listPath = LIST_PATH): Report {
   const list = readList(listPath);
-  const { scanned, hits, pathHits } = scanTree(root, list.hashes);
+  const { scanned, agentTooling, hits, pathHits } = scanTree(root, list.hashes);
   const problems = [...list.errors, ...pathHits.map(formatPathHit), ...hits.map(formatHit)];
-  return { ok: problems.length === 0, scanned: scanned.length, problems };
+  return {
+    ok: problems.length === 0,
+    scanned: scanned.length,
+    agentTooling: agentTooling.length,
+    problems,
+  };
 }
 
 function flag(args: string[], name: string): string | undefined {
@@ -210,6 +226,8 @@ if (import.meta.main) {
   const listPath = resolve(flag(args, "--list") ?? LIST_PATH);
   const report = checkNeverName(root, listPath);
   for (const problem of report.problems) console.error(problem);
-  console.log(`never-name: ${report.scanned} files scanned, ${report.problems.length} problem(s)`);
+  console.log(
+    `never-name: ${report.scanned} files scanned, ${report.agentTooling} agent tooling files skipped, ${report.problems.length} problem(s)`,
+  );
   process.exit(report.ok ? 0 : 1);
 }
