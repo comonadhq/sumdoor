@@ -1066,15 +1066,28 @@ describe("deps-symmetry", () => {
     ]);
   });
 
-  test("a milestone or ticket on one side only reds, whichever side lists it", () => {
+  test("a milestone or prototype ticket on one side only reds, whichever side lists it", () => {
     const brief = (unblocks: string) => fullBrief({ ...B01_CELLS, unblocks });
     expect(symmetry({ [BRIEF]: brief("B02, B22b/S2b") })).toEqual([
       `${BRIEF}:9: §5's Unblocks lists "M0", and the brief's does not`,
     ]);
-    expect(symmetry({ [BRIEF]: brief("B02, B22b/S2b; M0, T9") })).toEqual([
-      `${BRIEF}:9: the brief's Unblocks lists "T9", and §5's does not`,
+    expect(symmetry({ [BRIEF]: brief("B02, B22b/S2b; M0, P9") })).toEqual([
+      `${BRIEF}:9: the brief's Unblocks lists "P9", and §5's does not`,
     ]);
   });
+
+  test.each(["the Test start", "B02 S1", "T9"])(
+    "an entry that is no block, session, milestone or prototype ticket reds on both sides: %s",
+    (entry) => {
+      const row = `| [B01](./blocks/B01.md) | One | W0·spine | 1 | T2 | B02, B22b/S2b; M0, ${entry} | merged |`;
+      const brief = fullBrief({ ...B01_CELLS, unblocks: `B02, B22b/S2b; M0, ${entry}` });
+      const sentence = `Unblocks lists "${entry}", which is no block, B<nn>/S<m>, milestone or prototype ticket`;
+      expect(symmetry({ [PROGRAMME]: ledger("B01", row), [BRIEF]: brief })).toEqual([
+        `${PROGRAMME}:14: §5 B01's ${sentence}`,
+        `${BRIEF}:9: the brief's ${sentence}`,
+      ]);
+    },
+  );
 });
 
 const NOTES = "docs/product/notes.md";

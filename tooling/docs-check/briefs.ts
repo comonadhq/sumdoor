@@ -354,6 +354,7 @@ export function checkBriefShape(docs: Docs, today: string): string[] {
 }
 
 const BLOCK_ENTRY = new RegExp(`^${BLOCK}(?:/${NAME})?$`);
+const WAITER_ENTRY = /^(?:M\d|P\d+)$/;
 
 function entriesOf(text: string): string[] {
   const value = dropParentheses(text);
@@ -421,6 +422,11 @@ export function checkDepsSymmetry(docs: Docs): string[] {
   const problems: string[] = [];
   const compare = (where: string, owner: string, block: string, listed: readonly string[]) => {
     const expected = inverse.get(block) ?? [];
+    for (const entry of listed.filter((one) => !BLOCK_ENTRY.test(one) && !WAITER_ENTRY.test(one))) {
+      problems.push(
+        `${where}: ${owner} Unblocks lists "${entry}", which is no block, B<nn>/S<m>, milestone or prototype ticket`,
+      );
+    }
     for (const entry of listed.filter((one) => BLOCK_ENTRY.test(one))) {
       if (expected.includes(entry)) continue;
       const { dependant, named } = edge(block, entry);
@@ -435,7 +441,7 @@ export function checkDepsSymmetry(docs: Docs): string[] {
       );
     }
   };
-  const others = (entries: string[]) => entries.filter((entry) => !BLOCK_ENTRY.test(entry));
+  const others = (entries: string[]) => entries.filter((entry) => WAITER_ENTRY.test(entry));
   for (const row of ledger) {
     const fromLedger = entriesOf(row.unblocks);
     compare(`${PROGRAMME}:${row.line}`, `§5 ${row.block}'s`, row.block, fromLedger);
