@@ -102,7 +102,7 @@ When B03/S5 lands `tooling/merge/safe-merge.sh`, the merge command becomes that 
 
 ## Consequences
 
-- Easier: the sessions load the same rules, skills and review loop, and each change to them happens once, at their source (§D1). `never-name` prints what it skipped, so each run shows the exception.
+- Easier: the sessions load the same rules, skills and review loop, and each change to them happens once, at their source (§D1). `never-name` prints how many files it skipped, so each run shows the exception.
 - Harder: the five paths hold text that no session edits by hand. The docs of record name those paths and never name the plugins. A new migration header fits in two lines. A hardening run that needs more than two iterations goes to the board.
 - Forbidden: a name of an agent plugin, or a third-party notice, in a tracked file outside §D1's paths. A name of an agent plugin in a commit message, a PR title, a PR body or a squash commit. A sixth agent tooling path without a new record. A tracked `.claude/settings.json` that wires the agent plugins in. A `NOTICE.md` or `VENDORED` row for the agent notices. A hand edit under §D1's paths.
 - Migrations: none.
