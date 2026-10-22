@@ -202,7 +202,7 @@ Tick every line in the PR's *Hand-off* section before `session handoff` marks it
 - [ ] Every new procedure on all four doors or on the portal-only list with a reason; OpenAPI + tool-inventory snapshots regenerated; `tooling/parity/doors.ts` clean.
 - [ ] Every mutation emits ≥ 1 audit-band activity after commit; destructive doors take a confirm token; the event is in [`domain/events.md`](./domain/events.md).
 - [ ] No forbidden alias in copy or identifiers ([`glossary.md`](./glossary.md)); copy from catalogue keys, en-GB source (ADR 0023).
-- [ ] Every new stored field has a documented purpose (D68) — every new column a non-empty purpose comment (`purpose.test.sql`); nothing in the diff names or cites another codebase (D72; `never-name` green). The files under the agent tooling paths of ADR 0025 D1 are the one exception.
+- [ ] Every new stored field has a documented purpose (D68) — every new column a non-empty purpose comment (`purpose.test.sql`); nothing in the diff names or cites another codebase (D72; `never-name` green). The one exception is ADR 0025 D1: the files under its agent tooling paths can name the agent plugins and hold their MIT notices.
 - [ ] Seed fragment idempotent twice; lane stack re-seeded.
 - [ ] Screenshots (`D64`): `bun run shots` run for every touched route, PNGs committed, `## Screenshots` comment present — or the `no-ui-change` label with its reason.
 - [ ] Persona review done (owner / other user / scoped token / Platform Admin / `nech_jobs` where a job touches the table) with ALLOW/DENY pairs attached.
