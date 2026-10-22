@@ -150,7 +150,7 @@ gates:
     ci_env: []
     after: []
   - name: db-reset
-    command: cd packages/supabase && supabase db reset
+    command: astack stack start packages/supabase/supabase --watch packages/supabase/supabase/config.toml --run "cd packages/supabase && supabase db reset"
     tools: *check-tools
     rewrites: []
     env: []
@@ -168,7 +168,7 @@ gates:
     when_changed: []
     ci_env: *check-env
     after: []
-    side_effects: Starts the local database when it is down, and records the files of its config and its containers in the astack folder of the git folder of the clone. Resets the database from the migrations and the seed. It writes no tracked file.
+    side_effects: Starts the local database when it is down, and records the files of its config and its containers in the astack folder of the git folder of the clone. Resets the database from the migrations and the seed. The reset replaces the container of the database, so the gate records the new container. It writes no tracked file.
   - name: suite
     command: bun run test
     tools: *check-tools
@@ -363,7 +363,7 @@ merge:
   - The job runs typecheck, lint, the test inventory and the build. Then it resets the database and runs the test suite, the runtime role switch, the seed replay and the pgTAP suite. The gates run the same commands in the same order. The `suite` gate runs `bun run test` right after the reset, and the pgTAP suite is the test gate, because the loop runs the test gate last. A row that the suite commits then reaches the seed replay and pgTAP, as in CI.
   - The three inline scripts run under `set -eo pipefail`, as the bash of the runner does. The test inventory gets a new temporary `RUNNER_TEMP`.
   - The database gates and the test suite need the local Postgres of `packages/supabase` on port 54822. The run starts it with `supabase db start` through `astack stack start` when it is down. It never skips a gate.
-  - CI starts its database from the `config.toml` of the PR. The database of `packages/supabase` keeps the config of its start, and every worktree shares it. So `astack stack start` records the files of the checkout that started it. Each database gate runs `astack check stack-config` first. It stops when the `config.toml` of this checkout differs from that record, or when the database has no record. The stop prints the restart command for the owner.
+  - CI starts its database from the `config.toml` of the PR. The database of `packages/supabase` keeps the config of its start, and every worktree shares it. So `astack stack start` records the files of the checkout that started it. Each database gate runs `astack check stack-config` first. It stops when the `config.toml` of this checkout differs from that record, or when the database has no record. The stop prints the restart command for the owner. The `db-reset` gate runs `supabase db reset` through `astack stack start` too. The reset replaces the one container of the database, so without a new record each later database gate stops at its config check.
   - CI sets up the bun of the `packageManager` field of `package.json`, 1.4.2, and pins Supabase CLI 2.117.0. The `tools` of each gate of the job record these pins, and the run gets each version through bunx. When bunx cannot get a version, the gate runs the local version, and the report names the difference as a note. CI runs the pinned versions, and CI gates the merge. So a local run with a version note is advisory for that tool.
   - The typecheck, build and suite gates set `TURBO_FORCE=true`. turbo replays a cached green when a change misses the hash of a task, and CI has no turbo cache. `bun run lint` passes `--force` itself.
   - Each gate runs with `CI=true`, as each step on the runner does. The gates of the job also export the two `env` values of the workflow, `TURBO_TELEMETRY_DISABLED=1` and `NEXT_TELEMETRY_DISABLED=1`. The other gates are not in CI, so their `ci_env` is empty.
