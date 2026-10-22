@@ -116,6 +116,11 @@ describe.each(["test", "docs:check"])("%s in package.json composes through gates
     expect(legs.length).toBeGreaterThan(0);
     expect(script).toBe(`bun tooling/gates.ts ${legs.join(" ")}`);
   });
+
+  test("each leg is one simple command, so a signal that kills it reaches gates.ts as a signal", () => {
+    const compound = legsOf(rootScript(name)).filter((leg) => /;|&&|\|/.test(leg.command));
+    expect(compound).toEqual([]);
+  });
 });
 
 describe("test in package.json", () => {
