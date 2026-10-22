@@ -1355,8 +1355,14 @@ describe("forbidden-words", () => {
     ]);
   });
 
-  test("docs is docs/**, AGENTS.md, REVIEW.md, README.md and a top-level .github/*.md, and no other file", () => {
-    const docs = ["AGENTS.md", "REVIEW.md", "README.md", ".github/PULL_REQUEST_TEMPLATE.md"];
+  test("docs is docs/** with docs/agents/, AGENTS.md, REVIEW.md, README.md and a top-level .github/*.md, and no other file", () => {
+    const docs = [
+      "AGENTS.md",
+      "REVIEW.md",
+      "README.md",
+      ".github/PULL_REQUEST_TEMPLATE.md",
+      "docs/agents/issue-tracker.md",
+    ];
     const others = [
       ".github/workflows/notes.md",
       "packages/db/README.md",
