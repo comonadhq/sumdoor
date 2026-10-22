@@ -109,6 +109,15 @@ function legsOf(script: string): { name: string; command: string }[] {
   }));
 }
 
+describe.each(["test", "docs:check"])("%s in package.json composes through gates.ts", (name) => {
+  test("the script is gates.ts and its quoted legs, and nothing chained before or after them", () => {
+    const script = rootScript(name);
+    const legs = legsOf(script).map((leg) => `"${leg.name}=${leg.command}"`);
+    expect(legs.length).toBeGreaterThan(0);
+    expect(script).toBe(`bun tooling/gates.ts ${legs.join(" ")}`);
+  });
+});
+
 describe("test in package.json", () => {
   test("bun run test runs pgTAP on the local stack beside turbo test, so purpose.test.sql runs in it", () => {
     expect(legsOf(rootScript("test"))).toEqual([
