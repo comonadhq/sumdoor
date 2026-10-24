@@ -467,6 +467,18 @@ describe("bun run seed and bun run reset", () => {
     expect(repo.calls()).toEqual([]);
   });
 
+  test("seed refuses a supabase status with no DB_URL, and runs no psql", () => {
+    expect(repo.bun(["--no-env-file", NEW, ...FREE, "--no-start"]).exitCode).toBe(0);
+    writeFileSync(join(repo.root, "status.env"), 'API_URL="http://127.0.0.1:59921"\n');
+    expect(repo.bun(["run", "seed"])).toMatchObject({
+      exitCode: 1,
+      stderr: expect.stringContaining("seed: supabase status printed no DB_URL\n"),
+    });
+    expect(repo.calls()).toEqual([
+      `${repo.root}/packages/supabase|status -o env --workdir .stack/c`,
+    ]);
+  });
+
   test("seed refuses a lane config that names no seed files, and runs no psql", () => {
     expect(repo.bun(["--no-env-file", NEW, ...FREE, "--no-start"]).exitCode).toBe(0);
     const config = join(repo.root, "packages/supabase/.stack/c/supabase/config.toml");
