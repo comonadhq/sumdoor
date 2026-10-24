@@ -6,7 +6,7 @@ const COLUMNS = ["#", "Decision", "Date", "Decided by", "Recorded in", "Lands"] 
 // Source: the decision log's header, "Deciders: **owner** … **owner (delegated)**".
 const ZERO_DECIDERS = ["owner", "owner via grilling", "evidence", "owner (delegated)"] as const;
 const ZERO_HEADING = /^## 1\. /;
-// Source: decision-log.md §6, "Rows DS-81…DS-100 are the board's own", and pending/README.md, Id blocks.
+// Source: decision-log.md §6, the rows the board writes itself, and pending/README.md, Id blocks.
 const DS_DECIDER = /^(?:session (?:B\d{2}[a-z]?\/S\d+[a-z]?|S0 — [^()]+?)|board)(?: \([^()]+\))?$/;
 
 type Part = {
