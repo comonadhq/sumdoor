@@ -27,6 +27,7 @@ const SYSTEM_TOOLS = [
   "dirname",
   "nohup",
   "ln",
+  "git",
 ];
 const PORTS = appPorts(DEFAULT_APP_BASE);
 
@@ -219,6 +220,24 @@ describe("bun run dev-bootstrap", () => {
       ({ repo }) => writeFileSync(join(repo.root, ".env"), "NECH_STACK_LANE=a\nPORT=3512\n"),
       ({ repo }) => rmSync(join(repo.root, ".env")),
       ".env belongs to lane a (NECH_STACK_LANE=a), and dev-bootstrap runs only the shared default stack; move .env aside first",
+    ],
+    [
+      "a linked git worktree",
+      ({ repo }) => {
+        const main = join(repo.root, "bin/main");
+        const git = (args: string[], cwd: string) =>
+          Bun.spawnSync(["git", "-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd });
+        git(["init", "-q", main], repo.root);
+        git(["commit", "-q", "--allow-empty", "-m", "x"], main);
+        git(["worktree", "add", "-q", "--detach", join(main, "linked")], main);
+        rmSync(join(repo.root, ".git"), { recursive: true });
+        copyFileSync(join(main, "linked/.git"), join(repo.root, ".git"));
+      },
+      ({ repo }) => {
+        rmSync(join(repo.root, ".git"));
+        Bun.spawnSync(["git", "init", "-q"], { cwd: repo.root });
+      },
+      "this checkout is a linked git worktree, and the shared default stack runs only from the main checkout; run bun run stack:new <lane> here",
     ],
     [
       "a worktree with no node_modules",

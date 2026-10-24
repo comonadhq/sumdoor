@@ -57,8 +57,9 @@ Lane stacks (`bun run stack:new <lane>`, §stack:new). App block: website +0, da
 **Bootstrap** (`bun run dev-bootstrap` → `tooling/scripts/dev-bootstrap.sh`, DS-127) starts the shared default stack in a new cloud container or in the main checkout. It refuses with exit 2 and starts nothing when one of these is true:
 
 - `.env` names a lane (`NECH_STACK_LANE`).
-- `docker`, `supabase`, `bun` or `curl` is missing.
+- `docker`, `git`, `supabase`, `bun` or `curl` is missing.
 - `node_modules` is missing. Run `bun install` first.
+- The checkout is a linked git worktree, because its git dir is not the common git dir. A new lane worktree has no `.env`, so this check keeps it off the shared stack. Run `bun run stack:new <lane>` there.
 - The Docker daemon does not run, and no `dockerd` can start it.
 
 Otherwise it does these steps. Exit 1 names the step that failed.

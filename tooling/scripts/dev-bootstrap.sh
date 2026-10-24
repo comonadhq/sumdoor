@@ -40,10 +40,14 @@ start() {
 lane=$(sed -n 's/^NECH_STACK_LANE=//p' .env 2>/dev/null || true)
 [ -z "$lane" ] ||
   refuse ".env belongs to lane $lane (NECH_STACK_LANE=$lane), and dev-bootstrap runs only the shared default stack; move .env aside first"
-for tool in docker supabase bun curl; do
+for tool in docker git supabase bun curl; do
   command -v "$tool" >/dev/null 2>&1 || refuse "$tool is not installed"
 done
 [ -d node_modules ] || refuse "node_modules is missing; run bun install first"
+dirs=$(git rev-parse --path-format=absolute --git-dir --git-common-dir 2>/dev/null) ||
+  refuse "this folder is not a git checkout"
+[ "$(printf '%s\n' "$dirs" | sed -n 1p)" = "$(printf '%s\n' "$dirs" | sed -n 2p)" ] ||
+  refuse "this checkout is a linked git worktree, and the shared default stack runs only from the main checkout; run bun run stack:new <lane> here"
 docker_running=true
 docker info >/dev/null 2>&1 || docker_running=false
 [ "$docker_running" = true ] || command -v dockerd >/dev/null 2>&1 ||
