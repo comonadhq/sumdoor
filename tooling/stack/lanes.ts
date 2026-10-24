@@ -60,3 +60,53 @@ export function supabasePorts(base: number): SupabasePorts {
     vector: base + 8,
   };
 }
+
+export interface PortBlock {
+  readonly first: number;
+  readonly last: number;
+}
+
+export const SUPABASE_BLOCK_SIZE = 10;
+export const APP_BLOCK_SIZE = 4;
+export const LAST_PORT = 65535;
+
+export function supabaseBlock(base: number): PortBlock {
+  return { first: base, last: base + SUPABASE_BLOCK_SIZE - 1 };
+}
+
+export function appBlock(base: number): PortBlock {
+  return { first: base, last: base + APP_BLOCK_SIZE - 1 };
+}
+
+export function overlaps(a: PortBlock, b: PortBlock): boolean {
+  return a.first <= b.last && b.first <= a.last;
+}
+
+export function blockPorts(block: PortBlock): number[] {
+  return Array.from({ length: block.last - block.first + 1 }, (_, index) => block.first + index);
+}
+
+// Source: packages/supabase/supabase/config.toml, the default stack's edge inspector and pooler.
+export function configOnlyPorts(base: number): {
+  readonly inspector: number;
+  readonly pooler: number;
+} {
+  return { inspector: base + 6, pooler: base + 9 };
+}
+
+export type LaneArg =
+  | { readonly ok: true; readonly lane: Lane }
+  | { readonly ok: false; readonly problem: string };
+
+export function parseLane(raw: string): LaneArg {
+  const lane = LANES.find((known) => known === raw);
+  if (lane !== undefined) return { ok: true, lane };
+  const pick = "pick a, b, c or ops";
+  if (raw === "default" || raw === DEFAULT_PROJECT_ID) {
+    return {
+      ok: false,
+      problem: `lane ${raw} is the shared stack (project ${DEFAULT_PROJECT_ID}); ${pick}`,
+    };
+  }
+  return { ok: false, problem: `unknown lane ${raw}; ${pick}` };
+}

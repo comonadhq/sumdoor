@@ -1,0 +1,122 @@
+import {
+  chmodSync,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, relative, resolve } from "node:path";
+
+const REPO = resolve(import.meta.dir, "../..");
+
+export const STATUS_ENV = [
+  'API_URL="http://127.0.0.1:59921"',
+  'DB_URL="postgresql://postgres:postgres@127.0.0.1:59922/postgres"',
+  'PUBLISHABLE_KEY="sb_publishable_fixture"',
+  'SECRET_KEY="sb_secret_fixture"',
+  'STUDIO_URL="http://127.0.0.1:59923"',
+  "",
+].join("\n");
+
+const FAKE_SUPABASE = `#!/bin/sh
+printf '%s|%s\\n' "$(pwd -P)" "$*" >> "$FAKE_LOG"
+if [ "$1" = status ]; then cat "$FAKE_STATUS"; fi
+exit "\${FAKE_EXIT:-0}"
+`;
+
+const FAKE_PSQL = `#!/bin/sh
+printf 'psql|%s\\n' "$*" >> "$FAKE_LOG"
+`;
+
+export interface StackRepo {
+  readonly root: string;
+  readonly log: string;
+  readonly bun: (args: readonly string[], env?: Record<string, string>) => Run;
+  readonly calls: () => string[];
+  readonly tree: () => Record<string, string>;
+  readonly cleanup: () => void;
+}
+
+export interface Run {
+  readonly exitCode: number;
+  readonly stdout: string;
+  readonly stderr: string;
+}
+
+function write(path: string, text: string): void {
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, text);
+}
+
+function snapshot(root: string, dir: string, into: Record<string, string>): void {
+  for (const name of readdirSync(dir)) {
+    const path = join(dir, name);
+    const key = relative(root, path);
+    if (key === ".git" || key === "bin" || key === "fake.log") continue;
+    if (statSync(path, { throwIfNoEntry: false })?.isDirectory()) snapshot(root, path, into);
+    else into[key] = existsSync(path) ? readFileSync(path, "utf8") : "<dangling>";
+  }
+}
+
+export function stackRepo(): StackRepo {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "nech-stack-")));
+  copyFileSync(join(REPO, "package.json"), join(root, "package.json"));
+  copyFileSync(join(REPO, ".env.example"), join(root, ".env.example"));
+  const supabase = join(root, "packages/supabase/supabase");
+  mkdirSync(supabase, { recursive: true });
+  copyFileSync(
+    join(REPO, "packages/supabase/supabase/config.toml.template"),
+    join(supabase, "config.toml.template"),
+  );
+  for (const dir of ["migrations", "schemas", "tests"]) write(join(supabase, dir, "x.sql"), "");
+  write(join(supabase, "seed.sql"), "select 1;\n");
+  for (const app of ["api", "dashboard"]) write(join(root, "apps", app, "package.json"), "{}\n");
+  write(join(root, "bin/supabase"), FAKE_SUPABASE);
+  write(join(root, "bin/psql"), FAKE_PSQL);
+  chmodSync(join(root, "bin/supabase"), 0o755);
+  chmodSync(join(root, "bin/psql"), 0o755);
+  write(join(root, "status.env"), STATUS_ENV);
+  Bun.spawnSync(["git", "init", "-q"], { cwd: root });
+  const log = join(root, "fake.log");
+  return {
+    root,
+    log,
+    bun: (args, env = {}) => {
+      const run = Bun.spawnSync({
+        cmd: [process.execPath, ...args],
+        cwd: root,
+        env: {
+          PATH: `${join(root, "bin")}:${process.env.PATH ?? ""}`,
+          HOME: process.env.HOME ?? root,
+          FAKE_LOG: log,
+          FAKE_STATUS: join(root, "status.env"),
+          ...env,
+        },
+      });
+      return {
+        exitCode: run.exitCode,
+        stdout: run.stdout.toString(),
+        stderr: run.stderr.toString(),
+      };
+    },
+    calls: () =>
+      existsSync(log)
+        ? readFileSync(log, "utf8")
+            .split("\n")
+            .filter((line) => line !== "")
+        : [],
+    tree: () => {
+      const into: Record<string, string> = {};
+      snapshot(root, root, into);
+      return into;
+    },
+    cleanup: () => rmSync(root, { recursive: true, force: true }),
+  };
+}
