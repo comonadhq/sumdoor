@@ -15,11 +15,10 @@ function lostItsConnection(error: unknown): boolean {
 }
 
 /**
- * Runs `run`. When the first attempt lost its connection, `withReconnect` runs it one more time
- * on a fresh connection from the pool. Two events lose a connection: the server ends its backend,
- * or a Fly suspend and resume resets its socket. Any other error, and a second lost connection,
- * go to the caller unchanged. Wrap only work that is safe to run two times. If the connection
- * drops after the client sends COMMIT, the first attempt can already be in the database.
+ * Runs `run`. When the first attempt lost its connection, `withReconnect` runs it one more time.
+ * Any other error, and a second lost connection, go to the caller unchanged. Wrap only work that
+ * is safe to run two times. If the connection drops after the client sends COMMIT, the first
+ * attempt can already be in the database.
  */
 export async function withReconnect<T>(run: () => PromiseLike<T>): Promise<T> {
   try {
