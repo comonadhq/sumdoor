@@ -146,18 +146,28 @@ describe("renderEnv", () => {
     });
   });
 
-  test("refuses an example name that would still point a lane at the shared default stack", () => {
+  test("refuses an example value that names a reserved port or the shared stack's alias", () => {
     const example = [
       "PORT=3502",
       "SMTP_URL=smtp://127.0.0.1:54825",
+      "NECH_API_URL=http://localhost:3502",
+      "PGPORT=54822",
+      "LANE_A_DB=postgresql://x@127.0.0.1:56722/postgres",
+      "OTHER_PROJECT=http://127.0.0.1:54321",
       "NECH_APP_URL=https://app.nech.localhost",
       "SUPPORT_EMAIL=owner@nech.localhost",
+      "NEXT_TO_THE_APPS=http://localhost:3504",
+      "LANE_B_DOCS=http://localhost:3523",
       "",
     ].join("\n");
     expect(renderEnv(example, "b", LANE_PORTS.b)).toEqual({
       ok: false,
       problems: [
-        "SMTP_URL in .env.example names the shared default stack (smtp://127.0.0.1:54825); stack:new does not render it for a lane",
+        "SMTP_URL in .env.example names port 54825, in the shared default stack's 54820–54829; stack:new does not render it for a lane",
+        "NECH_API_URL in .env.example names port 3502, in the shared default stack's 3500–3503; stack:new does not render it for a lane",
+        "PGPORT in .env.example names port 54822, in the shared default stack's 54820–54829; stack:new does not render it for a lane",
+        "LANE_A_DB in .env.example names port 56722, in lane a's 56720–56729; stack:new does not render it for a lane",
+        "OTHER_PROJECT in .env.example names port 54321, in 54320–54329, a FORBIDDEN_BASES block another local project uses; stack:new does not render it for a lane",
         "NECH_APP_URL in .env.example names the shared default stack (https://app.nech.localhost); stack:new does not render it for a lane",
       ],
     });

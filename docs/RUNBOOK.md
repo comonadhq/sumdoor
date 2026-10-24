@@ -153,7 +153,7 @@ bun run stack:down <a|b|c|ops> [--purge]
 - a port that already listens;
 - a lane that this worktree rendered on a different block;
 - an existing `.env`, or a file where a `.env` link goes, without `--force`;
-- a name in `.env.example` that it does not render and whose value points at the default stack.
+- a name in `.env.example` that it does not render and whose value names a `nech.localhost` alias, or a port of the default stack, of another lane or of a `FORBIDDEN_BASES` block, with or without a host.
 
 A refusal exits 2, names each problem and writes nothing. `--force` moves the existing `.env` files aside and overrides no other refusal. `stack:new` writes these:
 

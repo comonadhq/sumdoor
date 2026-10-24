@@ -14,18 +14,15 @@ import {
   APP_BLOCK_SIZE,
   appBlock,
   blockPorts,
-  DEFAULT_APP_BASE,
-  DEFAULT_BASE,
-  FORBIDDEN_BASES,
   LANE_PORTS,
-  LANES,
   LAST_PORT,
   type Lane,
   overlaps,
-  type PortBlock,
   parseLane,
+  reservedBlocks,
   type StackBases,
   SUPABASE_BLOCK_SIZE,
+  span,
   supabaseBlock,
 } from "./lanes";
 import {
@@ -99,36 +96,6 @@ export function resolveBases(
 ): StackBases {
   const fallback = rendered ?? LANE_PORTS[lane];
   return { supabase: flags.base ?? fallback.supabase, app: flags.appBase ?? fallback.app };
-}
-
-function span(block: PortBlock): string {
-  return `${block.first}–${block.last}`;
-}
-
-interface Reserved {
-  readonly block: PortBlock;
-  readonly owner: string;
-}
-
-function reservedBlocks(lane: Lane): Reserved[] {
-  const shared = (block: PortBlock) => ({
-    block,
-    owner: `the shared default stack's ${span(block)}`,
-  });
-  return [
-    shared(supabaseBlock(DEFAULT_BASE)),
-    shared(appBlock(DEFAULT_APP_BASE)),
-    ...FORBIDDEN_BASES.map(supabaseBlock).map((block) => ({
-      block,
-      owner: `${span(block)}, a FORBIDDEN_BASES block another local project uses`,
-    })),
-    ...LANES.filter((name) => name !== lane).flatMap((other) =>
-      [supabaseBlock(LANE_PORTS[other].supabase), appBlock(LANE_PORTS[other].app)].map((block) => ({
-        block,
-        owner: `lane ${other}'s ${span(block)}`,
-      })),
-    ),
-  ];
 }
 
 export function refusals(situation: Situation): string[] {

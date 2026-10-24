@@ -5,6 +5,8 @@ import {
   configOnlyPorts,
   type Lane,
   laneProjectId,
+  overlaps,
+  reservedBlocks,
   type StackBases,
   supabasePorts,
 } from "./lanes";
@@ -23,7 +25,8 @@ const ENV_LINE = /^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/;
 const LANE_KEY = "NECH_STACK_LANE";
 const DASHBOARD_OFFSET = appPorts(0).dashboard;
 const RAW_LOCALHOST = /^http:\/\/localhost:(\d+)$/;
-const SHARED_STACK_REFERENCE = /:(?:5482\d|350[0-3])(?!\d)|\/\/(?:[a-z]+\.)?nech\.localhost\b/;
+const SHARED_STACK_ALIAS = /\/\/(?:[a-z]+\.)?nech\.localhost\b/;
+const PORT_NUMBER = /(?<![\w.])\d{4,5}(?![\w.])/g;
 
 export function configValues(
   projectId: string,
@@ -148,14 +151,31 @@ export function laneEnv(bases: StackBases): ReadonlyMap<string, string> {
   ]);
 }
 
+function foreignPorts(lane: Lane, key: string, value: string): string[] {
+  const reserved = reservedBlocks(lane);
+  return [...value.matchAll(PORT_NUMBER)].flatMap(([digits]) => {
+    const port = Number(digits);
+    const owner = reserved.find(({ block }) => overlaps(block, { first: port, last: port }));
+    return owner === undefined
+      ? []
+      : [
+          `${key} in .env.example names port ${port}, in ${owner.owner}; stack:new does not render it for a lane`,
+        ];
+  });
+}
+
 export function renderEnv(example: string, lane: Lane, bases: StackBases): Rendered {
   const entries = laneEnv(bases);
   const problems = [...parseEnv(example)]
-    .filter(([key, value]) => !entries.has(key) && SHARED_STACK_REFERENCE.test(value))
-    .map(
-      ([key, value]) =>
-        `${key} in .env.example names the shared default stack (${value}); stack:new does not render it for a lane`,
-    );
+    .filter(([key]) => !entries.has(key))
+    .flatMap(([key, value]) => [
+      ...(SHARED_STACK_ALIAS.test(value)
+        ? [
+            `${key} in .env.example names the shared default stack (${value}); stack:new does not render it for a lane`,
+          ]
+        : []),
+      ...foreignPorts(lane, key, value),
+    ]);
   if (problems.length > 0) return { ok: false, problems };
   return { ok: true, text: `${LANE_KEY}=${lane}\n${setEnv(example, entries)}` };
 }

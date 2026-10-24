@@ -94,6 +94,36 @@ export function configOnlyPorts(base: number): {
   return { inspector: base + 6, pooler: base + 9 };
 }
 
+export function span(block: PortBlock): string {
+  return `${block.first}–${block.last}`;
+}
+
+export interface Reserved {
+  readonly block: PortBlock;
+  readonly owner: string;
+}
+
+export function reservedBlocks(lane: Lane): Reserved[] {
+  const shared = (block: PortBlock) => ({
+    block,
+    owner: `the shared default stack's ${span(block)}`,
+  });
+  return [
+    shared(supabaseBlock(DEFAULT_BASE)),
+    shared(appBlock(DEFAULT_APP_BASE)),
+    ...FORBIDDEN_BASES.map(supabaseBlock).map((block) => ({
+      block,
+      owner: `${span(block)}, a FORBIDDEN_BASES block another local project uses`,
+    })),
+    ...LANES.filter((name) => name !== lane).flatMap((other) =>
+      [supabaseBlock(LANE_PORTS[other].supabase), appBlock(LANE_PORTS[other].app)].map((block) => ({
+        block,
+        owner: `lane ${other}'s ${span(block)}`,
+      })),
+    ),
+  ];
+}
+
 export type LaneArg =
   | { readonly ok: true; readonly lane: Lane }
   | { readonly ok: false; readonly problem: string };
