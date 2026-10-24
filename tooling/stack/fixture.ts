@@ -45,6 +45,10 @@ export interface StackRepo {
   readonly root: string;
   readonly log: string;
   readonly bun: (args: readonly string[], env?: Record<string, string>) => Run;
+  readonly spawn: (
+    args: readonly string[],
+    env?: Record<string, string>,
+  ) => Bun.Subprocess<"ignore", "pipe", "pipe">;
   readonly calls: () => string[];
   readonly tree: () => Record<string, string>;
   readonly cleanup: () => void;
@@ -99,6 +103,13 @@ export function stackRepo(): StackRepo {
   write(join(root, "status.env"), STATUS_ENV);
   Bun.spawnSync(["git", "init", "-q"], { cwd: root });
   const log = join(root, "fake.log");
+  const environment = (env: Record<string, string>) => ({
+    PATH: `${join(root, "bin")}:${process.env.PATH ?? ""}`,
+    HOME: process.env.HOME ?? root,
+    FAKE_LOG: log,
+    FAKE_STATUS: join(root, "status.env"),
+    ...env,
+  });
   return {
     root,
     log,
@@ -106,13 +117,7 @@ export function stackRepo(): StackRepo {
       const run = Bun.spawnSync({
         cmd: [process.execPath, ...args],
         cwd: root,
-        env: {
-          PATH: `${join(root, "bin")}:${process.env.PATH ?? ""}`,
-          HOME: process.env.HOME ?? root,
-          FAKE_LOG: log,
-          FAKE_STATUS: join(root, "status.env"),
-          ...env,
-        },
+        env: environment(env),
       });
       return {
         exitCode: run.exitCode,
@@ -120,6 +125,15 @@ export function stackRepo(): StackRepo {
         stderr: run.stderr.toString(),
       };
     },
+    spawn: (args, env = {}) =>
+      Bun.spawn({
+        cmd: [process.execPath, ...args],
+        cwd: root,
+        env: environment(env),
+        stdin: "ignore",
+        stdout: "pipe",
+        stderr: "pipe",
+      }),
     calls: () =>
       existsSync(log)
         ? readFileSync(log, "utf8")

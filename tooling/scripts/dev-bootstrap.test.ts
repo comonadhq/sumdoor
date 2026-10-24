@@ -87,9 +87,19 @@ function executable(path: string, text: string): void {
   chmodSync(path, 0o755);
 }
 
-function devScript(app: string, port: number): string {
-  const dev = `printf 'dev|${app}\\n' >> "$FAKE_LOG" && : > "$FAKE_UP/${port}"`;
+function devScript(app: string, port: number, seconds = 0): string {
+  const dev = `printf 'dev|${app}\\n' >> "$FAKE_LOG" && sleep ${seconds} && : > "$FAKE_UP/${port}"`;
   return `${JSON.stringify({ scripts: { dev } })}\n`;
+}
+
+async function outputUntil(stream: ReadableStream<Uint8Array>, end: string): Promise<string> {
+  const decoder = new TextDecoder();
+  let text = "";
+  for await (const chunk of stream) {
+    text += decoder.decode(chunk, { stream: true });
+    if (text.endsWith(end)) break;
+  }
+  return text;
 }
 
 interface Bootstrap {
@@ -172,6 +182,25 @@ describe("bun run dev-bootstrap", () => {
     expect(devCalls(repo)).toEqual(["dev|api", "dev|dashboard"]);
     expect(readFileSync(join(repo.root, ".env"), "utf8")).toBe(BOOTSTRAP_ENV);
   });
+
+  for (const [app, other] of [
+    ["api", "dashboard"],
+    ["dashboard", "api"],
+  ] as const) {
+    test(`waits for the ${app} to answer before it prints the URL map`, async () => {
+      const port = PORTS[app];
+      writeFileSync(join(box.up, String(PORTS[other])), "");
+      writeFileSync(join(box.repo.root, `apps/${app}/package.json`), devScript(app, port, 1));
+      const run = box.repo.spawn(["run", "dev-bootstrap"], { PATH: box.bin, FAKE_UP: box.up });
+      const printed = await outputUntil(run.stdout, URL_MAP);
+      const answeredBeforeTheMap = existsSync(join(box.up, String(port)));
+      expect({ printed, answeredBeforeTheMap, exitCode: await run.exited }).toEqual({
+        printed: URL_MAP,
+        answeredBeforeTheMap: true,
+        exitCode: 0,
+      });
+    });
+  }
 
   test("moves an .env with other keys aside, keeps its other lines and rewrites the keys", () => {
     const env = join(box.repo.root, ".env");
