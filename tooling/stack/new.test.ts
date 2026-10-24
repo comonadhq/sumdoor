@@ -369,6 +369,24 @@ describe("bun run stack:new", () => {
     expect(readFileSync(join(repo.root, ".env"), "utf8")).toBe(LANE_ENV);
   });
 
+  test("--force renders a lane again over its own render and keeps one link of each", () => {
+    expect(stackNew([...FREE, "--no-start"]).exitCode).toBe(0);
+    expect(stackNew([...FREE, "--no-start", "--force"])).toEqual({
+      exitCode: 0,
+      stdout: PORT_MAP,
+      stderr: "",
+    });
+    expect(readdirSync(join(repo.root, "apps/api")).sort()).toEqual([".env", "package.json"]);
+    expect(readlinkSync(join(repo.root, "apps/api/.env"))).toBe("../../.env");
+    const stack = join(repo.root, "packages/supabase/.stack/c/supabase");
+    for (const name of ["migrations", "schemas", "seed.sql", "tests"]) {
+      expect(readlinkSync(join(stack, name))).toBe(`../../../supabase/${name}`);
+    }
+    const backups = readdirSync(repo.root).filter((name) => name.startsWith(".env.bak-"));
+    expect(backups).toHaveLength(1);
+    expect(readFileSync(join(repo.root, backups[0] ?? ""), "utf8")).toBe(LANE_ENV);
+  });
+
   test("refuses each .env file bun or Next loads over .env, and --force moves each aside", () => {
     writeFileSync(join(repo.root, ".env.local"), "DATABASE_URL=stale\n");
     writeFileSync(join(repo.root, "packages/db/.env.test"), "DATABASE_URL=stale\n");
