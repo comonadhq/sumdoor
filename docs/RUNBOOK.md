@@ -67,7 +67,7 @@ Otherwise it does these steps. Exit 1 names the step that failed.
 
 1. As root with `apt-get`, it installs `docker.io` when `docker` is missing (log `.cache/dev-bootstrap/apt-get.log`). Then it starts `dockerd` when the daemon does not run.
 2. It runs `supabase start` on 5482x. On a new volume, that start also applies the migrations and `seed.sql`.
-3. It writes the four keys from `supabase status` into the root `.env`. When `.env` is missing, it renders `.env` from `.env.example` first.
+3. It writes the four keys from `supabase status` into the root `.env`. When `.env` is missing, it renders `.env` from `.env.example` first. When `.env` holds other values for these keys, it first moves that file to `.env.bak-<ISO>`.
 4. It links each missing `apps/<app>/.env` to the root `.env`.
 5. It starts the api and the dashboard with `bun run dev` in the background, but not an app that already answers. Then it waits up to 60 s for `/health` and up to 180 s for the dashboard.
 6. It prints the URL map: `http://localhost:3501`, `http://localhost:3502`, the Supabase, db, Studio and Mailpit URLs from `supabase status`, and the log folder `.cache/dev-bootstrap/`.

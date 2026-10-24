@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import {
   appPorts,
@@ -234,8 +234,13 @@ async function bootstrapEnv(): Promise<number> {
     );
     return 1;
   }
-  const current = existsSync(".env") ? ".env" : ".env.example";
-  writeFileSync(".env", setEnv(readFileSync(current, "utf8"), minted.entries));
+  const hasEnv = existsSync(".env");
+  const current = readFileSync(hasEnv ? ".env" : ".env.example", "utf8");
+  const old = parseEnv(current);
+  if (hasEnv && [...minted.entries].some(([key, value]) => old.get(key) !== value)) {
+    renameSync(".env", `.env.bak-${new Date().toISOString()}`);
+  }
+  writeFileSync(".env", setEnv(current, minted.entries));
   return 0;
 }
 

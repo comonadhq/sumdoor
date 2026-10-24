@@ -4,6 +4,7 @@ import {
   copyFileSync,
   existsSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   readlinkSync,
   rmSync,
@@ -167,14 +168,20 @@ describe("bun run dev-bootstrap", () => {
 
     const second = box.run();
     expect(second).toEqual(first);
+    expect(readdirSync(repo.root).filter((name) => name.startsWith(".env.bak-"))).toEqual([]);
     expect(devCalls(repo)).toEqual(["dev|api", "dev|dashboard"]);
     expect(readFileSync(join(repo.root, ".env"), "utf8")).toBe(BOOTSTRAP_ENV);
   });
 
-  test("keeps the other lines of an existing .env and rewrites the minted keys", () => {
+  test("moves an .env with other keys aside, keeps its other lines and rewrites the keys", () => {
     const env = join(box.repo.root, ".env");
     writeFileSync(env, "SUPABASE_SECRET_KEY=stale\nAI_GATEWAY_API_KEY=kept\n");
     expect(box.run().exitCode).toBe(0);
+    const backups = readdirSync(box.repo.root).filter((name) => name.startsWith(".env.bak-"));
+    expect(backups).toHaveLength(1);
+    expect(readFileSync(join(box.repo.root, backups[0] ?? ""), "utf8")).toBe(
+      "SUPABASE_SECRET_KEY=stale\nAI_GATEWAY_API_KEY=kept\n",
+    );
     expect(readFileSync(env, "utf8")).toBe(
       [
         "SUPABASE_SECRET_KEY=sb_secret_fixture",
