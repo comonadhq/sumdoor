@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = extensions, public;
 
-select plan(6);
+select plan(8);
 
 select results_eq(
   $$ select u.email::text, s.home_country::text, s.base_currency::text, pu.locale, pu.timezone
@@ -56,6 +56,25 @@ select results_eq(
              encode(sha256(convert_to('nech_pat_seedPatReadLocalStacksOnlySyntheticKey00000', 'UTF8')), 'hex'),
              null::timestamptz, null::timestamptz) $$,
   'pat-read is the one API key: the owner''s, in the owner''s Space, every read scope, its hash the sha256 of the seeded key'
+);
+
+select results_eq(
+  $$ select u.email::text, s.home_country::text, s.base_currency::text, pu.locale, pu.timezone,
+            pu.onboarded_at is not null
+     from auth.users u
+     join public.users pu on pu.id = u.id
+     join public.spaces s on s.owner_id = u.id
+     where u.email in ('fresh@nech.localhost', 'empty@nech.localhost')
+     order by u.email desc $$,
+  $$ values ('fresh@nech.localhost', null, null, null, null, false),
+            ('empty@nech.localhost', 'US', 'USD', 'en-US', 'America/New_York', true) $$,
+  'seed/screenshots.sql gives fresh@ a Space that is not onboarded and empty@ one onboarded US / USD / en-US / America/New_York (DZ-77)'
+);
+select is(
+  (select count(*)::int from auth.identities i join auth.users u on u.id = i.user_id
+   where u.email in ('fresh@nech.localhost', 'empty@nech.localhost')
+     and i.provider = 'email' and u.email_confirmed_at is not null),
+  2, 'fresh@ and empty@ are confirmed auth users with an email identity, so a screenshot run can sign each in'
 );
 
 select * from finish();
