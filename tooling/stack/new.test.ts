@@ -425,19 +425,18 @@ describe("bun run stack:new", () => {
     expect(repo.calls()).toEqual([]);
   });
 
-  test("refuses a port that is already listening, with or without --force", () => {
-    const listener = Bun.listen({
-      hostname: "127.0.0.1",
-      port: 59925,
-      socket: { data() {} },
-    });
+  test.each([
+    ["IPv4", "127.0.0.1", 59925],
+    ["IPv6 only", "::1", 59926],
+  ])("refuses a port listening on %s loopback, with or without --force", (_, hostname, port) => {
+    const listener = Bun.listen({ hostname, port, socket: { data() {} } });
     try {
       const before = repo.tree();
       const run = stackNew([...FREE, "--force"]);
       expect(run).toEqual({
         exitCode: 2,
         stdout: "",
-        stderr: "stack:new refused, nothing written:\n  ports already listening: 59925\n",
+        stderr: `stack:new refused, nothing written:\n  ports already listening: ${port}\n`,
       });
       expect(repo.tree()).toEqual(before);
       expect(repo.calls()).toEqual([]);
