@@ -81,11 +81,11 @@
   --muted-foreground: #616161;
   --accent: #efeeea;
   --border: #dad8d2;
-  --input: #8c8a83;
+  --input: #84827c;
   --ring: #121212;
   --primary: #121212;
   --primary-foreground: #fafafa;
-  --destructive: #c53b3b;
+  --destructive: #b83737;
   --destructive-foreground: #ffffff;
   --inflow: #137538;
   --transfer: var(--muted-foreground);
@@ -106,7 +106,7 @@
   --band-fees: #a3423c;
   --band-savings: #3e8c7a;
   --band-debt: #6b4c9a;
-  --band-kept: #9a9a94;
+  --band-kept: #8c8c87;
   --band-refunds: #5e8c3b;
   --elevation-sheet: 0 8px 24px rgb(0 0 0 / 0.08);
   --hatch: repeating-linear-gradient(45deg, var(--muted) 0 4px, transparent 4px 8px);
@@ -126,8 +126,8 @@
   --muted: #1c1c1c;
   --muted-foreground: #8a8a8a;
   --accent: #1a1a1a;
-  --border: #1f1f1f;
-  --input: #626262;
+  --border: #282828;
+  --input: #686868;
   --ring: #d4d4d4;
   --primary: #fafafa;
   --primary-foreground: #121212;

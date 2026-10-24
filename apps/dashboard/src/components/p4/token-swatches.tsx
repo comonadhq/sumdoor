@@ -4,7 +4,7 @@ import { useCallback, useState } from "react";
 import { StatusChip } from "./status-chip";
 
 export type TokenSpec = { name: string; on?: readonly string[]; min?: number };
-export type TokenGroup = { title: string; tokens: readonly TokenSpec[] };
+export type TokenGroup = { title: string; note?: string; tokens: readonly TokenSpec[] };
 
 type Rgb = readonly [number, number, number];
 type Measured = { surface: string; ratio: number };
@@ -39,6 +39,10 @@ function resolve(host: HTMLElement, token: string): Rgb | undefined {
   const colour = parseColour(getComputedStyle(probe).color);
   probe.remove();
   return colour;
+}
+
+function surfaceName(surface: string): string {
+  return surface === "background" ? "page" : surface;
 }
 
 function Swatch({ spec }: { spec: TokenSpec }) {
@@ -79,10 +83,12 @@ function Swatch({ spec }: { spec: TokenSpec }) {
         {measured.length > 0 && spec.min !== undefined ? (
           <span className="flex flex-wrap items-center gap-x-2 text-[11px] text-muted-foreground">
             <span className="tabular font-mono">
-              {measured.map((row) => `${row.surface} ${row.ratio.toFixed(2)}`).join(" · ")}
+              {measured
+                .map((row) => `${surfaceName(row.surface)} ${row.ratio.toFixed(2)}`)
+                .join(" · ")}
             </span>
             <StatusChip
-              quiet
+              tone={passes ? "quiet" : "soft"}
               variant={passes ? "positive" : "danger"}
               word={passes ? `Passes ${spec.min}:1` : `Fails ${spec.min}:1`}
             />
@@ -95,10 +101,13 @@ function Swatch({ spec }: { spec: TokenSpec }) {
 
 export function TokenSwatches({ groups }: { groups: readonly TokenGroup[] }) {
   return (
-    <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
+    <div className="gap-6 sm:columns-2 xl:columns-3">
       {groups.map((group) => (
-        <div key={group.title} className="min-w-0">
+        <div key={group.title} className="mb-6 min-w-0 break-inside-avoid last:mb-0">
           <h4 className="mb-1 font-medium text-muted-foreground text-xs">{group.title}</h4>
+          {group.note ? (
+            <p className="mb-1 text-[11px] text-muted-foreground">{group.note}</p>
+          ) : null}
           <ul>
             {group.tokens.map((spec) => (
               <Swatch key={spec.name} spec={spec} />

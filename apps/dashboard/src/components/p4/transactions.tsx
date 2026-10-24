@@ -1,7 +1,8 @@
 import { ArrowLeftRight } from "lucide-react";
-import { Amount, type Currency } from "./amount";
+import { Amount } from "./amount";
 import { LogoImg } from "./logo-img";
-import { StatusChip, type StatusVariant } from "./status-chip";
+import { type Currency, columnPads } from "./money";
+import { type StatusVariant, TableStatusChip } from "./status-chip";
 
 type Row = {
   id: string;
@@ -113,10 +114,6 @@ function tone(row: Row) {
   return "flow" as const;
 }
 
-function quiet(variant: StatusVariant) {
-  return variant === "positive" || variant === "neutral";
-}
-
 function NameCell({ row }: { row: Row }) {
   return (
     <span className="flex min-w-0 items-center gap-2.5">
@@ -132,6 +129,8 @@ function NameCell({ row }: { row: Row }) {
   );
 }
 
+const PADS = columnPads(ROWS);
+
 export function TransactionsTable() {
   return (
     <>
@@ -142,12 +141,12 @@ export function TransactionsTable() {
             <th className="px-3 font-medium">Nice name</th>
             <th className="w-32 px-3 font-medium">Category</th>
             <th className="w-36 px-3 font-medium">Account</th>
-            <th className="w-36 px-3 text-right font-medium">Amount</th>
+            <th className="w-[168px] min-w-[168px] px-3 text-right font-medium">Amount</th>
             <th className="w-32 px-3 font-medium">Status</th>
           </tr>
         </thead>
         <tbody>
-          {ROWS.map((row) => (
+          {ROWS.map((row, index) => (
             <tr
               key={row.id}
               className={`h-[45px] border-border border-t hover:bg-accent ${
@@ -163,14 +162,15 @@ export function TransactionsTable() {
               <td className="truncate px-3 text-muted-foreground">{row.category}</td>
               <td className="truncate px-3 text-muted-foreground">{row.account}</td>
               <td className="px-3 text-right text-[13px]">
-                <Amount amountMinor={row.amountMinor} currency={row.currency} tone={tone(row)} />
+                <Amount
+                  amountMinor={row.amountMinor}
+                  currency={row.currency}
+                  tone={tone(row)}
+                  pad={PADS[index]}
+                />
               </td>
               <td className="px-3">
-                <StatusChip
-                  variant={row.status.variant}
-                  word={row.status.word}
-                  quiet={quiet(row.status.variant)}
-                />
+                <TableStatusChip variant={row.status.variant} word={row.status.word} />
               </td>
             </tr>
           ))}
@@ -199,11 +199,7 @@ export function TransactionsTable() {
                 <span className="tabular font-mono">{row.date}</span> · {row.category} ·{" "}
                 {row.account}
               </span>
-              <StatusChip
-                variant={row.status.variant}
-                word={row.status.word}
-                quiet={quiet(row.status.variant)}
-              />
+              <TableStatusChip variant={row.status.variant} word={row.status.word} />
             </div>
           </li>
         ))}

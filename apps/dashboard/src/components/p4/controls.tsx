@@ -3,7 +3,7 @@
 import { Check, ChevronDown, X } from "lucide-react";
 import { type ReactNode, useId, useRef, useState } from "react";
 import { Amount } from "./amount";
-import { Button, focusRing } from "./button";
+import { Button, focusRing, focusRingInset } from "./button";
 import { Kbd } from "./kbd";
 import { useMask } from "./mask";
 
@@ -25,13 +25,13 @@ export function Switch({
         role="switch"
         aria-checked={on}
         onClick={() => onChange(!on)}
-        className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-md border border-transparent motion-safe:transition-colors ${focusRing} ${
+        className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-md border border-transparent p-px motion-safe:transition-colors ${focusRing} ${
           on ? "bg-primary" : "bg-input"
         }`}
       >
         <span
           aria-hidden
-          className={`size-4 rounded-md bg-background motion-safe:transition-transform ${on ? "translate-x-4" : "translate-x-0"}`}
+          className={`size-4 rounded-[calc(var(--radius)-2px)] bg-background motion-safe:transition-transform ${on ? "translate-x-4" : "translate-x-0"}`}
         />
       </button>
       <label htmlFor={id}>{name}</label>
@@ -59,7 +59,7 @@ export function Checkbox({
           id={id}
           type="checkbox"
           defaultChecked={defaultChecked}
-          className={`peer size-4 appearance-none rounded-md border border-input bg-background checked:border-primary checked:bg-primary ${focusRing}`}
+          className={`peer size-4 appearance-none rounded-[calc(var(--radius)-2px)] border border-input bg-background checked:border-primary checked:bg-primary ${focusRing}`}
         />
         <Check
           aria-hidden
@@ -70,6 +70,44 @@ export function Checkbox({
       </span>
       <label htmlFor={id}>{name}</label>
     </div>
+  );
+}
+
+export function RadioGroup({
+  name,
+  options,
+  defaultValue,
+}: {
+  name: string;
+  options: readonly string[];
+  defaultValue: string;
+}) {
+  const group = useId();
+  return (
+    <fieldset className="flex flex-col gap-2">
+      <legend className="mb-1.5 font-medium text-xs">{name}</legend>
+      {options.map((option, index) => {
+        const id = `${group}-${index}`;
+        return (
+          <div key={option} className="flex items-center gap-2.5">
+            <span className="relative inline-flex size-4">
+              <input
+                id={id}
+                type="radio"
+                name={group}
+                defaultChecked={option === defaultValue}
+                className={`peer size-4 appearance-none rounded-full border border-input bg-background checked:border-primary ${focusRing}`}
+              />
+              <span
+                aria-hidden
+                className="pointer-events-none absolute inset-1 hidden rounded-full bg-primary peer-checked:block"
+              />
+            </span>
+            <label htmlFor={id}>{option}</label>
+          </div>
+        );
+      })}
+    </fieldset>
   );
 }
 
@@ -116,14 +154,24 @@ export function Select({ name, options }: { name: string; options: readonly stri
   );
 }
 
-export function Tabs({ tabs }: { tabs: readonly { name: string; body: ReactNode }[] }) {
+export function Tabs({
+  tabs,
+  scroll = false,
+}: {
+  tabs: readonly { name: string; body: ReactNode }[];
+  scroll?: boolean;
+}) {
   const [active, setActive] = useState(0);
   const base = useId();
+  const select = (index: number) => {
+    setActive(index);
+    document.getElementById(`${base}-tab-${index}`)?.focus();
+  };
   return (
     <div>
       <div
         role="tablist"
-        className="inline-flex h-9 items-center gap-0.5 rounded-md bg-muted p-0.5"
+        className={`flex shadow-[inset_0_-1px_0_var(--border)] ${scroll ? "overflow-x-auto" : ""}`}
       >
         {tabs.map((tab, index) => (
           <button
@@ -136,18 +184,18 @@ export function Tabs({ tabs }: { tabs: readonly { name: string; body: ReactNode 
             tabIndex={active === index ? 0 : -1}
             onClick={() => setActive(index)}
             onKeyDown={(event) => {
-              if (event.key === "ArrowRight") setActive((active + 1) % tabs.length);
-              if (event.key === "ArrowLeft") setActive((active - 1 + tabs.length) % tabs.length);
+              if (event.key === "ArrowRight") select((active + 1) % tabs.length);
+              if (event.key === "ArrowLeft") select((active - 1 + tabs.length) % tabs.length);
             }}
-            className={`relative h-8 rounded-md px-3 font-medium text-sm ${focusRing} ${
-              active === index
-                ? "bg-background text-foreground"
-                : "text-muted-foreground hover:text-foreground"
+            className={`relative h-9 shrink-0 whitespace-nowrap rounded-md px-3 font-medium text-sm ${
+              scroll ? focusRingInset : focusRing
+            } ${
+              active === index ? "text-foreground" : "text-muted-foreground hover:text-foreground"
             }`}
           >
             {tab.name}
             {active === index ? (
-              <span aria-hidden className="absolute inset-x-3 bottom-1 h-0.5 bg-foreground" />
+              <span aria-hidden className="absolute inset-x-3 bottom-0 h-0.5 bg-foreground" />
             ) : null}
           </button>
         ))}

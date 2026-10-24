@@ -1,4 +1,5 @@
 export type StatusVariant = "positive" | "warning" | "info" | "danger" | "neutral";
+export type ChipTone = "soft" | "quiet";
 
 const WASH: Record<StatusVariant, string> = {
   positive: "bg-positive-soft text-positive-ink",
@@ -24,25 +25,33 @@ const DOT: Record<StatusVariant, string> = {
   neutral: "bg-neutral-ink",
 };
 
+export function tableTone(variant: StatusVariant): ChipTone {
+  return variant === "positive" || variant === "neutral" ? "quiet" : "soft";
+}
+
 export function StatusChip({
   variant,
   word,
-  quiet = false,
-  dot = true,
+  tone = "soft",
+  inTable = false,
 }: {
   variant: StatusVariant;
   word: string;
-  quiet?: boolean;
-  dot?: boolean;
+  tone?: ChipTone;
+  inTable?: boolean;
 }) {
+  const shape = tone === "quiet" ? `px-0 ${INK[variant]}` : `px-2 ${WASH[variant]}`;
+  const align = inTable && tone === "soft" ? "-mx-2" : "";
   return (
     <span
-      className={`inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-md font-medium text-xs ${
-        quiet ? `px-0 ${INK[variant]}` : `px-2 ${WASH[variant]}`
-      }`}
+      className={`inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-md font-medium text-xs ${shape} ${align}`}
     >
-      {dot ? <span aria-hidden className={`size-1.5 rounded-full ${DOT[variant]}`} /> : null}
+      <span aria-hidden className={`size-1.5 rounded-full ${DOT[variant]}`} />
       {word}
     </span>
   );
+}
+
+export function TableStatusChip({ variant, word }: { variant: StatusVariant; word: string }) {
+  return <StatusChip variant={variant} word={word} tone={tableTone(variant)} inTable />;
 }

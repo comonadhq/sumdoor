@@ -1,13 +1,14 @@
 import { Search } from "lucide-react";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { Amount, type Currency, MoneyOrNa } from "../../components/p4/amount";
-import { MarkArch, MarkLedger, Wordmark } from "../../components/p4/brand";
-import { Button } from "../../components/p4/button";
+import { Amount, MoneyOrNa } from "../../components/p4/amount";
+import { FaviconMark, Mark, Wordmark } from "../../components/p4/brand";
+import { Button, linkClass } from "../../components/p4/button";
 import {
   Checkbox,
   DialogDemo,
   MaskSwitch,
+  RadioGroup,
   Select,
   SheetDemo,
   Tabs,
@@ -16,7 +17,8 @@ import {
 import { Kbd } from "../../components/p4/kbd";
 import { LogoImg } from "../../components/p4/logo-img";
 import { MaskProvider } from "../../components/p4/mask";
-import { StatusChip, type StatusVariant } from "../../components/p4/status-chip";
+import { type Currency, columnPads, spokenAmount } from "../../components/p4/money";
+import { StatusChip, type StatusVariant, TableStatusChip } from "../../components/p4/status-chip";
 import { ThemeSwitch } from "../../components/p4/theme-switch";
 import { type TokenGroup, TokenSwatches } from "../../components/p4/token-swatches";
 import { TransactionsTable } from "../../components/p4/transactions";
@@ -27,34 +29,35 @@ const TEXT = 4.5;
 const UI = 3;
 const PAGE = ["background", "card"] as const;
 const ROW = ["background", "card", "accent"] as const;
+const FOUR = ["background", "card", "accent", "muted"] as const;
 
 const TOKEN_GROUPS: readonly TokenGroup[] = [
   {
     title: "Surfaces and text",
     tokens: [
       { name: "background" },
-      { name: "foreground", on: PAGE, min: TEXT },
+      { name: "foreground", on: FOUR, min: TEXT },
       { name: "card" },
       { name: "card-foreground", on: ["card"], min: TEXT },
       { name: "popover" },
       { name: "popover-foreground", on: ["popover"], min: TEXT },
       { name: "muted" },
-      { name: "muted-foreground", on: ["background", "card", "muted", "accent"], min: TEXT },
+      { name: "muted-foreground", on: FOUR, min: TEXT },
       { name: "accent" },
       { name: "border" },
-      { name: "input", on: PAGE, min: UI },
-      { name: "ring", on: PAGE, min: UI },
+      { name: "input", on: FOUR, min: UI },
+      { name: "ring", on: FOUR, min: UI },
       { name: "overlay" },
     ],
   },
   {
     title: "Action and money",
     tokens: [
-      { name: "primary", on: PAGE, min: UI },
+      { name: "primary", on: ROW, min: UI },
       { name: "primary-foreground", on: ["primary"], min: TEXT },
-      { name: "destructive", on: PAGE, min: UI },
+      { name: "destructive", on: FOUR, min: TEXT },
       { name: "destructive-foreground", on: ["destructive"], min: TEXT },
-      { name: "inflow", on: ["background", "card", "accent", "muted"], min: TEXT },
+      { name: "inflow", on: [...FOUR, "positive-soft"], min: TEXT },
       { name: "transfer", on: ROW, min: TEXT },
       { name: "pending", on: ROW, min: TEXT },
     ],
@@ -89,16 +92,9 @@ const TOKEN_GROUPS: readonly TokenGroup[] = [
   },
   {
     title: "Charts",
+    note: "--chart-1 to --chart-8 alias the eight bands in order.",
     tokens: [
       { name: "data", on: PAGE, min: UI },
-      { name: "chart-1" },
-      { name: "chart-2" },
-      { name: "chart-3" },
-      { name: "chart-4" },
-      { name: "chart-5" },
-      { name: "chart-6" },
-      { name: "chart-7" },
-      { name: "chart-8" },
       { name: "liability" },
       { name: "chart-grid" },
       { name: "chart-axis", on: PAGE, min: TEXT },
@@ -106,14 +102,9 @@ const TOKEN_GROUPS: readonly TokenGroup[] = [
     ],
   },
   {
-    title: "Sidebar aliases",
-    tokens: [
-      { name: "sidebar" },
-      { name: "sidebar-foreground", on: ["sidebar"], min: TEXT },
-      { name: "sidebar-accent" },
-      { name: "sidebar-border" },
-      { name: "sidebar-ring", on: ["sidebar"], min: UI },
-    ],
+    title: "Sidebar",
+    note: "--sidebar, --sidebar-foreground, --sidebar-accent, --sidebar-border and --sidebar-ring alias card, foreground, accent, border and ring.",
+    tokens: [],
   },
 ];
 
@@ -141,7 +132,29 @@ const AMOUNTS: readonly { currency: Currency; inflow: number; outflow: number }[
   { currency: "GBP", inflow: 120000, outflow: -2340 },
   { currency: "EUR", inflow: 98050, outflow: -860 },
   { currency: "USD", inflow: 2500000, outflow: -1899 },
+  { currency: "CAD", inflow: 45000, outflow: -1250 },
   { currency: "JPY", inflow: 185000, outflow: -1850 },
+];
+
+const INFLOW_PADS = columnPads(
+  AMOUNTS.map((row) => ({ amountMinor: row.inflow, currency: row.currency })),
+);
+const OUTFLOW_PADS = columnPads(
+  AMOUNTS.map((row) => ({ amountMinor: row.outflow, currency: row.currency })),
+);
+const NOTHING_PADS = columnPads(AMOUNTS.map((row) => ({ amountMinor: 0, currency: row.currency })));
+
+const LOCALES = ["en-GB", "en-US", "en-CA", "de-DE", "sv-SE"] as const;
+const LOCALE_SAMPLE = -123450;
+
+const BAND_BAR: readonly { band: string; share: number }[] = [
+  { band: "bg-band-essential", share: 34 },
+  { band: "bg-band-discretionary", share: 18 },
+  { band: "bg-band-fees", share: 3 },
+  { band: "bg-band-savings", share: 15 },
+  { band: "bg-band-debt", share: 10 },
+  { band: "bg-band-refunds", share: 4 },
+  { band: "bg-band-kept", share: 16 },
 ];
 
 const TYPE_SCALE: readonly { size: string; className: string; use: string }[] = [
@@ -158,11 +171,13 @@ function Section({
   id,
   title,
   lead,
+  decided,
   children,
 }: {
   id: string;
   title: string;
   lead: string;
+  decided?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -175,6 +190,12 @@ function Section({
         {title}
       </h2>
       <p className="mt-1 max-w-2xl text-muted-foreground">{lead}</p>
+      {decided ? (
+        <p className="mt-3 max-w-3xl rounded-md border border-border bg-card px-3 py-2">
+          <span className="font-medium">Decided.</span>{" "}
+          <span className="text-muted-foreground">{decided}</span>
+        </p>
+      ) : null}
       <div className="mt-6">{children}</div>
     </section>
   );
@@ -193,7 +214,7 @@ function ThemePanel({ theme, children }: { theme: "light" | "dark"; children: Re
 
 function Card({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="rounded-md border border-border bg-card p-4 text-card-foreground">
+    <div className="min-w-0 rounded-md border border-border bg-card p-4 text-card-foreground">
       <h3 className="mb-3 font-medium text-base">{title}</h3>
       {children}
     </div>
@@ -218,8 +239,8 @@ export default function P4GalleryPage() {
           <div className="py-8">
             <h1 className="font-semibold text-2xl tracking-tight">Tokens gallery</h1>
             <p className="mt-1 max-w-2xl text-muted-foreground">
-              A rough prototype for P4. Every colour below is a token from one stylesheet. React to
-              it, then B06 builds the real tokens, primitives and gallery from what you decide.
+              A rough prototype for P4. Every colour is a token from one stylesheet. The 13 choices
+              are decided, and B06 builds from them.
             </p>
             <nav aria-label="Sections" className="mt-4 flex flex-wrap gap-1.5">
               {SECTIONS.map(([id, name]) => (
@@ -237,7 +258,8 @@ export default function P4GalleryPage() {
           <Section
             id="tokens"
             title="Tokens"
-            lead="Semantic colour roles in light and dark, read from the stylesheet as the browser resolves them. Each text or control role shows its measured contrast on the surfaces it sits on."
+            lead="Colour roles in light and dark as the browser resolves them, with measured contrast on each surface. Page means --background."
+            decided="Choices 1 to 4 and 11. Warm light neutrals, no accent colour, a #282828 dark border, an --input edge that passes 3:1 everywhere, and a darker light kept band."
           >
             <div className="flex flex-col gap-4">
               <ThemePanel theme="light">
@@ -262,6 +284,14 @@ export default function P4GalleryPage() {
                   <div className="flex flex-col items-center gap-1.5">
                     <span className="h-14 w-20 rounded-table border border-border bg-muted" />
                     <span className="text-muted-foreground text-xs">Table 0</span>
+                  </div>
+                  <div className="flex flex-col items-center gap-1.5">
+                    <span className="size-4 rounded-[calc(var(--radius)-2px)] border border-input bg-background" />
+                    <span className="text-muted-foreground text-xs">Checkbox 4px</span>
+                  </div>
+                  <div className="flex flex-col items-center gap-1.5">
+                    <span className="size-4 rounded-full border border-input bg-background" />
+                    <span className="text-muted-foreground text-xs">Radio</span>
                   </div>
                 </div>
               </Card>
@@ -299,6 +329,18 @@ export default function P4GalleryPage() {
                   </div>
                 </div>
               </Card>
+              <div className="md:col-span-3">
+                <Card title="Band bar">
+                  <div aria-hidden className="flex h-6 gap-0.5">
+                    {BAND_BAR.map(({ band, share }) => (
+                      <span key={band} className={band} style={{ flexGrow: share }} />
+                    ))}
+                  </div>
+                  <p className="mt-2 text-muted-foreground text-xs">
+                    A 2px gap separates bands that touch.
+                  </p>
+                </Card>
+              </div>
             </div>
 
             <div className="mt-4 grid gap-4 md:grid-cols-2">
@@ -360,10 +402,11 @@ export default function P4GalleryPage() {
           <Section
             id="status"
             title="StatusChip"
-            lead="Colour plus word, never colour alone. The quiet form (word and dot, no wash) is for dense tables."
+            lead="Colour plus word, never colour alone."
+            decided="Choice 7. In a table, positive and neutral chips are quiet. Warning, info and danger keep the wash."
           >
             <div className="grid gap-4 md:grid-cols-2">
-              <Card title="Soft wash">
+              <Card title="Soft, the default">
                 <div className="flex flex-col gap-3">
                   {STATUS_WORDS.map(({ variant, words }) => (
                     <div key={variant} className="flex flex-wrap items-center gap-2">
@@ -377,19 +420,27 @@ export default function P4GalleryPage() {
                   ))}
                 </div>
               </Card>
-              <Card title="Quiet, in a table">
-                <div className="flex flex-col gap-3">
-                  {STATUS_WORDS.map(({ variant, words }) => (
-                    <div key={variant} className="flex flex-wrap items-center gap-4">
-                      <code className="w-16 font-mono text-muted-foreground text-xs">
-                        {variant}
-                      </code>
-                      {words.slice(0, 2).map((word) => (
-                        <StatusChip key={word} variant={variant} word={word} quiet />
-                      ))}
-                    </div>
-                  ))}
-                </div>
+              <Card title="In a table">
+                <table className="w-full border-collapse rounded-table border border-border bg-background">
+                  <thead className="bg-muted text-muted-foreground text-xs">
+                    <tr className="h-9 text-left">
+                      <th className="w-24 px-3 font-medium">Variant</th>
+                      <th className="px-3 font-medium">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {STATUS_WORDS.map(({ variant, words }) => (
+                      <tr key={variant} className="h-[45px] border-border border-t hover:bg-accent">
+                        <td className="px-3">
+                          <code className="font-mono text-muted-foreground text-xs">{variant}</code>
+                        </td>
+                        <td className="px-3">
+                          <TableStatusChip variant={variant} word={words[0] ?? variant} />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </Card>
             </div>
           </Section>
@@ -398,33 +449,42 @@ export default function P4GalleryPage() {
             id="amount"
             title="Amount"
             lead="Inflow in the inflow token, outflow in the foreground and never red. A missing value is a word chip, never 0."
+            decided="Choices 8 and 9. The User's locale sets the sign and the symbol, and a screen reader hears minus or plus."
           >
             <table className="hidden w-full border-collapse rounded-table border border-border md:table">
               <thead className="bg-muted text-muted-foreground text-xs">
                 <tr className="h-9">
                   <th className="px-3 text-left font-medium">Currency</th>
-                  <th className="px-3 text-right font-medium">Inflow</th>
-                  <th className="px-3 text-right font-medium">Outflow</th>
-                  <th className="px-3 text-right font-medium">Nothing moved</th>
+                  <th className="w-[168px] px-3 text-right font-medium">Inflow</th>
+                  <th className="w-[168px] px-3 text-right font-medium">Outflow</th>
+                  <th className="w-[168px] px-3 text-right font-medium">Nothing moved</th>
                   <th className="px-3 text-right font-medium">Missing value</th>
                 </tr>
               </thead>
               <tbody className="text-[13px]">
-                {AMOUNTS.map((row) => (
+                {AMOUNTS.map((row, index) => (
                   <tr key={row.currency} className="h-[45px] border-border border-t">
                     <td className="px-3 font-mono text-muted-foreground">{row.currency}</td>
                     <td className="px-3 text-right">
-                      <Amount amountMinor={row.inflow} currency={row.currency} />
+                      <Amount
+                        amountMinor={row.inflow}
+                        currency={row.currency}
+                        pad={INFLOW_PADS[index]}
+                      />
                     </td>
                     <td className="px-3 text-right">
-                      <Amount amountMinor={row.outflow} currency={row.currency} />
+                      <Amount
+                        amountMinor={row.outflow}
+                        currency={row.currency}
+                        pad={OUTFLOW_PADS[index]}
+                      />
                     </td>
                     <td className="px-3 text-right">
-                      <Amount amountMinor={0} currency={row.currency} />
+                      <Amount amountMinor={0} currency={row.currency} pad={NOTHING_PADS[index]} />
                     </td>
                     <td className="px-3 text-right">
                       <MoneyOrNa
-                        quiet
+                        tone="quiet"
                         read={{
                           state: "not_available",
                           reason: "No FX rate for this date yet",
@@ -457,7 +517,7 @@ export default function P4GalleryPage() {
                   <span className="text-muted-foreground text-xs">Missing value</span>
                   <span className="text-right">
                     <MoneyOrNa
-                      quiet
+                      tone="quiet"
                       read={{ state: "not_available", reason: "No FX rate for this date yet" }}
                     />
                   </span>
@@ -465,15 +525,47 @@ export default function P4GalleryPage() {
               ))}
             </ul>
             <p className="mt-3 text-muted-foreground text-xs">
-              JPY has exponent 0, so 1850 minor units render as ¥1,850. Hover, focus or tap the chip
-              for its reason. Press m to mask every amount.
+              JPY has exponent 0, and its units digit lines up with the rows above. Tap the chip for
+              its reason. Press m to mask amounts.
             </p>
+
+            <div className="mt-6 max-w-xl">
+              <Card title="One amount in five locales">
+                <table className="w-full border-collapse text-[13px]">
+                  <thead className="text-muted-foreground text-xs">
+                    <tr className="h-8 text-left">
+                      <th className="pr-3 font-medium">Locale</th>
+                      <th className="px-3 text-right font-medium">US dollar</th>
+                      <th className="pl-3 text-right font-medium">Canadian dollar</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {LOCALES.map((locale) => (
+                      <tr key={locale} className="h-9 border-border border-t">
+                        <td className="pr-3 font-mono text-muted-foreground">{locale}</td>
+                        <td className="px-3 text-right">
+                          <Amount amountMinor={LOCALE_SAMPLE} currency="USD" locale={locale} />
+                        </td>
+                        <td className="pl-3 text-right">
+                          <Amount amountMinor={LOCALE_SAMPLE} currency="CAD" locale={locale} />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <p className="mt-3 text-muted-foreground text-xs">
+                  sv-SE gives a true minus by itself. A screen reader hears &ldquo;
+                  {spokenAmount(LOCALE_SAMPLE, "USD")}&rdquo; in en-GB.
+                </p>
+              </Card>
+            </div>
           </Section>
 
           <Section
             id="table"
             title="Transactions"
             lead="Square, dense, 45px rows. Pending is greyed with a dashed rule. A Transfer shows its glyph and a muted amount on both legs."
+            decided="Choice 6. 45px rows, 13px mono amounts on the units digit and a 168px amount column."
           >
             <TransactionsTable />
           </Section>
@@ -481,7 +573,8 @@ export default function P4GalleryPage() {
           <Section
             id="controls"
             title="Controls"
-            lead="Buttons, inputs and overlays on 6px radii. Tab through them to see the 2px focus ring at a 2px offset."
+            lead="Buttons, fields and overlays on 6px radii. Tab through them to see the ink focus ring. In a scroll box the ring moves inside."
+            decided="Choices 2, 4, 5 and 10. A square switch, a 4px checkbox, a round radio, an ink tab bar and underlined links."
           >
             <div className="grid gap-4 md:grid-cols-2">
               <Card title="Buttons">
@@ -515,6 +608,13 @@ export default function P4GalleryPage() {
                   <Select name="Account" options={["Everyday GBP", "Savings GBP", "Travel EUR"]} />
                   <Checkbox name="Include pending" defaultChecked />
                   <MaskSwitch />
+                  <div className="sm:col-span-2">
+                    <RadioGroup
+                      name="Period"
+                      options={["This month", "Last month", "Custom"]}
+                      defaultValue="This month"
+                    />
+                  </div>
                 </div>
               </Card>
               <Card title="Tabs">
@@ -525,6 +625,19 @@ export default function P4GalleryPage() {
                     { name: "Transfers", body: "Both legs of each Transfer." },
                   ]}
                 />
+                <div className="mt-6">
+                  <Tabs
+                    scroll
+                    tabs={[
+                      { name: "Overview", body: "This tablist scrolls, so its ring is inset." },
+                      { name: "Transactions", body: "Every Transaction in this Space." },
+                      { name: "Recurring", body: "Each Recurring series." },
+                      { name: "Budgets", body: "Envelopes per currency." },
+                      { name: "Goals", body: "Each Goal and its progress." },
+                      { name: "Trips", body: "Spend by country." },
+                    ]}
+                  />
+                </div>
               </Card>
               <Card title="Dialog and sheet">
                 <div className="flex flex-wrap gap-2">
@@ -551,6 +664,23 @@ export default function P4GalleryPage() {
                     <Kbd>Esc</Kbd> close
                   </li>
                 </ul>
+              </Card>
+              <Card title="Links">
+                <p>
+                  Read the{" "}
+                  <a href="#brand" className={linkClass}>
+                    brand rules
+                  </a>{" "}
+                  or the{" "}
+                  <a href="#amount" className={linkClass}>
+                    Amount rules
+                  </a>
+                  .
+                </p>
+                <p className="mt-2 text-muted-foreground text-xs">
+                  A link keeps the colour of its line. The underline is --input at rest and ink on
+                  hover.
+                </p>
               </Card>
             </div>
           </Section>
@@ -581,27 +711,33 @@ export default function P4GalleryPage() {
           <Section
             id="brand"
             title="Brand"
-            lead="A first pass. Ink only, drawn on the tokens, so it follows the theme. Two marks to choose from."
+            lead="Ink only, drawn on the tokens, so it follows the theme."
+            decided="Choices 12 and 13. Lowercase nech in semibold, and the n arch mark on its own 16px favicon grid."
           >
             <div className="grid gap-4 md:grid-cols-2">
               {(["light", "dark"] as const).map((theme) => (
                 <ThemePanel key={theme} theme={theme}>
                   <div className="flex flex-col gap-6 py-2">
                     <Wordmark height={40} />
-                    <div className="flex items-end gap-6">
+                    <div className="flex flex-wrap items-end gap-6">
                       <div className="flex flex-col items-center gap-1.5">
-                        <MarkArch size={48} />
-                        <span className="text-muted-foreground text-xs">A · arch</span>
+                        <Mark size={48} />
+                        <span className="text-muted-foreground text-xs">Mark</span>
                       </div>
                       <div className="flex flex-col items-center gap-1.5">
-                        <MarkLedger size={48} />
-                        <span className="text-muted-foreground text-xs">B · ledger</span>
+                        <div className="flex items-end gap-2">
+                          <Mark size={16} />
+                          <Mark size={24} />
+                          <Mark size={32} />
+                        </div>
+                        <span className="text-muted-foreground text-xs">16, 24, 32</span>
                       </div>
-                      <div className="flex items-end gap-2">
-                        <MarkArch size={16} />
-                        <MarkArch size={24} />
-                        <MarkLedger size={16} />
-                        <MarkLedger size={24} />
+                      <div className="flex flex-col items-center gap-1.5">
+                        <div className="flex items-end gap-2">
+                          <FaviconMark size={16} />
+                          <FaviconMark size={32} />
+                        </div>
+                        <span className="text-muted-foreground text-xs">Favicon grid</span>
                       </div>
                     </div>
                   </div>

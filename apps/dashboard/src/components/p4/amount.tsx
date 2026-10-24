@@ -1,26 +1,12 @@
 "use client";
 
-import { useId } from "react";
+import { type CSSProperties, useId } from "react";
 import { focusRing } from "./button";
 import { useMask } from "./mask";
-import { StatusChip } from "./status-chip";
-
-export type Currency = "GBP" | "EUR" | "USD" | "JPY";
-
-const EXPONENT: Record<Currency, number> = { GBP: 2, EUR: 2, USD: 2, JPY: 0 };
+import { type Currency, formatAmount, spokenAmount, USERS_LOCALE } from "./money";
+import { type ChipTone, StatusChip } from "./status-chip";
 
 export type Tone = "flow" | "transfer" | "pending";
-
-export function formatAmount(amountMinor: number, currency: Currency): string {
-  const exponent = EXPONENT[currency];
-  return new Intl.NumberFormat("en-GB", {
-    style: "currency",
-    currency,
-    minimumFractionDigits: exponent,
-    maximumFractionDigits: exponent,
-    signDisplay: "exceptZero",
-  }).format(amountMinor / 10 ** exponent);
-}
 
 function toneClass(amountMinor: number, tone: Tone): string {
   switch (tone) {
@@ -41,28 +27,39 @@ export function Amount({
   amountMinor,
   currency,
   tone = "flow",
+  locale = USERS_LOCALE,
+  pad = 0,
   mask,
   className = "",
 }: {
   amountMinor: number;
   currency: Currency;
   tone?: Tone;
+  locale?: string;
+  pad?: number;
   mask?: boolean;
   className?: string;
 }) {
   const { masked } = useMask();
   const hidden = mask ?? masked;
   const base = `tabular whitespace-nowrap font-mono ${className}`;
+  const style: CSSProperties | undefined = pad > 0 ? { paddingRight: `${pad}ch` } : undefined;
   if (hidden) {
     return (
-      <span role="img" aria-label="Amount hidden" className={`${base} text-muted-foreground`}>
+      <span
+        role="img"
+        aria-label="Amount hidden"
+        style={style}
+        className={`${base} text-muted-foreground`}
+      >
         ••••
       </span>
     );
   }
   return (
-    <span className={`${base} ${toneClass(amountMinor, tone)}`}>
-      {formatAmount(amountMinor, currency)}
+    <span style={style} className={`${base} ${toneClass(amountMinor, tone)}`}>
+      <span aria-hidden>{formatAmount(amountMinor, currency, locale)}</span>
+      <span className="sr-only select-none">{spokenAmount(amountMinor, currency, locale)}</span>
     </span>
   );
 }
@@ -71,7 +68,7 @@ export type MoneyRead =
   | { state: "ready"; amountMinor: number; currency: Currency }
   | { state: "not_available"; reason: string };
 
-function NotAvailable({ reason, quiet }: { reason: string; quiet: boolean }) {
+function NotAvailable({ reason, tone }: { reason: string; tone: ChipTone }) {
   const id = useId();
   return (
     <button
@@ -79,7 +76,7 @@ function NotAvailable({ reason, quiet }: { reason: string; quiet: boolean }) {
       aria-describedby={id}
       className={`group relative inline-flex rounded-md ${focusRing}`}
     >
-      <StatusChip variant="neutral" word="Not available" quiet={quiet} />
+      <StatusChip variant="neutral" word="Not available" tone={tone} />
       <span
         id={id}
         role="tooltip"
@@ -93,11 +90,11 @@ function NotAvailable({ reason, quiet }: { reason: string; quiet: boolean }) {
 
 export function MoneyOrNa({
   read,
-  quiet = false,
+  tone = "soft",
   className,
 }: {
   read: MoneyRead;
-  quiet?: boolean;
+  tone?: ChipTone;
   className?: string;
 }) {
   switch (read.state) {
@@ -106,7 +103,7 @@ export function MoneyOrNa({
         <Amount amountMinor={read.amountMinor} currency={read.currency} className={className} />
       );
     case "not_available":
-      return <NotAvailable reason={read.reason} quiet={quiet} />;
+      return <NotAvailable reason={read.reason} tone={tone} />;
     default: {
       const unreachable: never = read;
       return unreachable;
