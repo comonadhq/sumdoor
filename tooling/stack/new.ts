@@ -17,6 +17,7 @@ import {
   LANE_PORTS,
   LAST_PORT,
   type Lane,
+  laneProjectId,
   overlaps,
   parseLane,
   reservedBlocks,
@@ -55,7 +56,12 @@ export interface Situation {
   readonly listening: ReadonlySet<number>;
   readonly envFiles: readonly string[];
   readonly force: boolean;
+  readonly volumes: LaneVolumes;
 }
+
+export type LaneVolumes =
+  | { readonly listed: true; readonly names: readonly string[] }
+  | { readonly listed: false; readonly reason: string };
 
 const USAGE =
   "usage: bun run stack:new <a|b|c|ops> [--base <n>] [--app-base <n>] [--no-start] [--force]";
@@ -98,6 +104,19 @@ export function resolveBases(
   return { supabase: flags.base ?? fallback.supabase, app: flags.appBase ?? fallback.app };
 }
 
+function volumeProblems(lane: Lane, volumes: LaneVolumes): string[] {
+  const project = laneProjectId(lane);
+  if (!volumes.listed) {
+    return [
+      `${volumes.reason}, so stack:new cannot see whether another worktree holds project ${project}`,
+    ];
+  }
+  if (volumes.names.length === 0) return [];
+  return [
+    `Docker holds volumes of project ${project} (${volumes.names.join(", ")}) that this worktree did not render; run bun run stack:down ${lane} --purge in the worktree that owns them, or docker volume rm them`,
+  ];
+}
+
 export function refusals(situation: Situation): string[] {
   const { lane, bases } = situation;
   const supabase = supabaseBlock(bases.supabase);
@@ -123,6 +142,7 @@ export function refusals(situation: Situation): string[] {
       `lane ${lane} is rendered on Supabase ${rendered.supabase} and apps ${rendered.app} in this worktree; run bun run stack:down ${lane} --purge before moving it`,
     );
   }
+  if (rendered === undefined) problems.push(...volumeProblems(lane, situation.volumes));
   const busy = [...blockPorts(supabase), ...blockPorts(app)]
     .filter((port) => situation.listening.has(port))
     .sort((left, right) => left - right);
@@ -144,6 +164,24 @@ async function isListening(port: number): Promise<boolean> {
     } catch {}
   }
   return false;
+}
+
+function laneVolumes(lane: Lane): LaneVolumes {
+  const label = `label=com.supabase.cli.project=${laneProjectId(lane)}`;
+  const docker = Bun.which("docker");
+  if (docker === null) return { listed: false, reason: "docker is not installed" };
+  const run = Bun.spawnSync([docker, "volume", "ls", "-q", "--filter", label], {
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  if (run.exitCode !== 0) {
+    return { listed: false, reason: `docker volume ls exited ${run.exitCode}` };
+  }
+  const names = run.stdout
+    .toString()
+    .split("\n")
+    .filter((name) => name !== "");
+  return { listed: true, names };
 }
 
 async function listeningPorts(bases: StackBases): Promise<ReadonlySet<number>> {
@@ -238,6 +276,7 @@ export async function main(argv: readonly string[], now: Date): Promise<void> {
     listening: await listeningPorts(bases),
     envFiles,
     force: flags.force,
+    volumes: rendered === undefined ? laneVolumes(lane) : { listed: true, names: [] },
   });
   const template = readFileSync(
     join(root, "packages/supabase/supabase/config.toml.template"),

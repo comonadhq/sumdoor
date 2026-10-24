@@ -100,6 +100,7 @@ describe("refusals", () => {
       listening: new Set(),
       envFiles: [],
       force: false,
+      volumes: { listed: true, names: [] },
       ...overrides,
     };
   }
@@ -202,6 +203,28 @@ describe("refusals", () => {
       "a lane rendered on the same block",
       { lane: "a", bases: LANE_PORTS.a, rendered: LANE_PORTS.a },
       [],
+    ],
+    [
+      "Docker volumes of the lane that this worktree did not render",
+      { volumes: { listed: true, names: ["supabase_db_nech-b", "supabase_storage_nech-b"] } },
+      [
+        "Docker holds volumes of project nech-b (supabase_db_nech-b, supabase_storage_nech-b) that this worktree did not render; run bun run stack:down b --purge in the worktree that owns them, or docker volume rm them",
+      ],
+    ],
+    [
+      "Docker volumes of a lane this worktree rendered on the same block",
+      {
+        rendered: LANE_PORTS.b,
+        volumes: { listed: true, names: ["supabase_db_nech-b"] },
+      },
+      [],
+    ],
+    [
+      "a docker that cannot list volumes",
+      { volumes: { listed: false, reason: "docker volume ls exited 1" } },
+      [
+        "docker volume ls exited 1, so stack:new cannot see whether another worktree holds project nech-b",
+      ],
     ],
     [
       "the block's last port listening",
@@ -362,6 +385,19 @@ describe("bun run stack:new", () => {
         .sort();
     expect(left(".")).toEqual([".env", ".env.example", ".env.local.bak"]);
     expect(left("packages/db")).toEqual([".env", ".env.test.bak"]);
+  });
+
+  test("refuses a lane whose Docker volumes another worktree left, and writes nothing", () => {
+    const before = repo.tree();
+    const run = repo.bun(["--no-env-file", NEW, ...FREE], { FAKE_VOLUMES: "supabase_db_nech-c" });
+    expect(run).toEqual({
+      exitCode: 2,
+      stdout: "",
+      stderr:
+        "stack:new refused, nothing written:\n  Docker holds volumes of project nech-c (supabase_db_nech-c) that this worktree did not render; run bun run stack:down c --purge in the worktree that owns them, or docker volume rm them\n",
+    });
+    expect(repo.tree()).toEqual(before);
+    expect(repo.calls()).toEqual([]);
   });
 
   test("refuses a port that is already listening, with or without --force", () => {

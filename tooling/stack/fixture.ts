@@ -31,6 +31,12 @@ if [ "$1" = status ]; then cat "$FAKE_STATUS"; fi
 exit "\${FAKE_EXIT:-0}"
 `;
 
+const FAKE_DOCKER = `#!/bin/sh
+[ "$1 $2" = "volume ls" ] || exit 64
+if [ -n "$FAKE_VOLUMES" ]; then printf '%s\\n' "$FAKE_VOLUMES"; fi
+exit "\${FAKE_DOCKER_EXIT:-0}"
+`;
+
 const FAKE_PSQL = `#!/bin/sh
 printf 'psql|%s\\n' "$*" >> "$FAKE_LOG"
 `;
@@ -86,8 +92,8 @@ export function stackRepo(): StackRepo {
   }
   write(join(root, "bin/supabase"), FAKE_SUPABASE);
   write(join(root, "bin/psql"), FAKE_PSQL);
-  chmodSync(join(root, "bin/supabase"), 0o755);
-  chmodSync(join(root, "bin/psql"), 0o755);
+  write(join(root, "bin/docker"), FAKE_DOCKER);
+  for (const tool of ["supabase", "psql", "docker"]) chmodSync(join(root, "bin", tool), 0o755);
   write(join(root, "status.env"), STATUS_ENV);
   Bun.spawnSync(["git", "init", "-q"], { cwd: root });
   const log = join(root, "fake.log");
