@@ -171,7 +171,7 @@ Totals: W0 35 · W1 46 · W2 55 · W3 61 · W4 66 · W5 32 = **295 sessions** (W
 |---|---|
 | B04/S5 → B05, B06 | lane stacks: until `stack:new` exists one W0 session owns the default stack, so B05 and B06 start on their own lanes (§2) |
 | B07 → everything in W1 | the money type and `effective_date` are on every monetary row; nothing is retrofitted |
-| B09 → B11/S3, B14, B21 | the transactions table and sheet are reused by import preview, Transfer actions and the review queue |
+| B09 → B11/S3b, B14, B21 | the transactions table and sheet are reused by import preview, Transfer actions and the review queue |
 | B13 (C·W1) → B16/B17 (B·W2) | Connections changes lane between waves; B13's `20–24` files are extended, never edited |
 | B13 → B16 → B32 (`provider_routes`) | the route table and `second-market.test.ts` land with Provider interface v2 in B13; B16 seeds `GB → saltedge`, enabled once T11 (#174) is done; B32 enables another market only after its market review, in DZ-78's order, so a market is data, never a refactor (`D69`) |
 | B11 + B17 → I18 | the `sync_from_date` cutover must land with the first real sync (B17), or the owner's CSV history doubles |
