@@ -1,4 +1,5 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import {
   appPorts,
   configOnlyPorts,
@@ -28,6 +29,7 @@ export function configValues(
   projectId: string,
   bases: StackBases,
   auth: AuthOrigins,
+  seedPaths: readonly string[],
 ): ReadonlyMap<string, string> {
   const supabase = supabasePorts(bases.supabase);
   const reserved = configOnlyPorts(bases.supabase);
@@ -44,7 +46,12 @@ export function configValues(
     ["pooler_port", String(reserved.pooler)],
     ["site_url", auth.siteUrl],
     ["redirect_urls", JSON.stringify(auth.redirectUrls)],
+    ["seed_paths", JSON.stringify(seedPaths)],
   ]);
+}
+
+export function laneSeedPaths(lane: Lane): readonly string[] {
+  return ["./seed.sql", "./seed/screenshots.sql", `./seed/lanes/${lane}.sql`];
 }
 
 export function laneOrigin(bases: StackBases): string {
@@ -53,10 +60,12 @@ export function laneOrigin(bases: StackBases): string {
 
 export function laneConfigValues(lane: Lane, bases: StackBases): ReadonlyMap<string, string> {
   const origin = laneOrigin(bases);
-  return configValues(laneProjectId(lane), bases, {
-    siteUrl: origin,
-    redirectUrls: [`${origin}/**`],
-  });
+  return configValues(
+    laneProjectId(lane),
+    bases,
+    { siteUrl: origin, redirectUrls: [`${origin}/**`] },
+    laneSeedPaths(lane),
+  );
 }
 
 export function renderConfig(template: string, values: ReadonlyMap<string, string>): Rendered {
@@ -93,6 +102,15 @@ export function renderedBases(config: string): StackBases | undefined {
   const dashboard = RAW_LOCALHOST.exec(site)?.[1];
   if (dashboard === undefined) return undefined;
   return { supabase: shadow, app: Number(dashboard) - DASHBOARD_OFFSET };
+}
+
+function seedFiles(config: string): readonly string[] | undefined {
+  const parsed: unknown = Bun.TOML.parse(config);
+  if (!isTable(parsed) || !isTable(parsed.db) || !isTable(parsed.db.seed)) return undefined;
+  const paths: unknown = parsed.db.seed.sql_paths;
+  if (!Array.isArray(paths)) return undefined;
+  const files = paths.filter((path): path is string => typeof path === "string");
+  return files.length === paths.length ? files : undefined;
 }
 
 export function parseEnv(text: string): ReadonlyMap<string, string> {
@@ -182,20 +200,41 @@ export function portMap(lane: Lane, bases: StackBases): string {
   return `${[`lane ${lane} · project ${laneProjectId(lane)}`, ...lines].join("\n")}\n`;
 }
 
-if (import.meta.main) {
-  if (process.argv.slice(2).join(" ") !== "bootstrap-env") {
-    process.stderr.write(
-      "usage: supabase status -o env | bun tooling/stack/render.ts bootstrap-env\n",
-    );
-    process.exit(2);
-  }
+const USAGE = [
+  "usage: supabase status -o env | bun tooling/stack/render.ts bootstrap-env",
+  "       bun tooling/stack/render.ts seed-files <config.toml>",
+  "",
+].join("\n");
+
+async function bootstrapEnv(): Promise<number> {
   const minted = mintedEnv(parseEnv(await Bun.stdin.text()));
   if (!minted.ok) {
     process.stderr.write(
       `dev-bootstrap: supabase status printed no ${minted.missing.join(", ")}\n`,
     );
-    process.exit(1);
+    return 1;
   }
   const current = existsSync(".env") ? ".env" : ".env.example";
   writeFileSync(".env", setEnv(readFileSync(current, "utf8"), minted.entries));
+  return 0;
+}
+
+function printSeedFiles(config: string): number {
+  const files = existsSync(config) ? seedFiles(readFileSync(config, "utf8")) : undefined;
+  if (files === undefined) {
+    process.stderr.write(`seed: ${config} names no db.seed.sql_paths\n`);
+    return 1;
+  }
+  process.stdout.write(files.map((file) => `${join(dirname(config), file)}\n`).join(""));
+  return 0;
+}
+
+if (import.meta.main) {
+  const [command, config, ...rest] = process.argv.slice(2);
+  if (command === "bootstrap-env" && config === undefined) process.exit(await bootstrapEnv());
+  if (command === "seed-files" && config !== undefined && rest.length === 0) {
+    process.exit(printSeedFiles(config));
+  }
+  process.stderr.write(USAGE);
+  process.exit(2);
 }

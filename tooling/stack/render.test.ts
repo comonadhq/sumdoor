@@ -1,10 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
-import { DEFAULT_APP_BASE, DEFAULT_BASE, DEFAULT_PROJECT_ID, LANE_PORTS } from "./lanes";
+import { existsSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { DEFAULT_APP_BASE, DEFAULT_BASE, DEFAULT_PROJECT_ID, LANE_PORTS, LANES } from "./lanes";
 import {
   configValues,
   laneConfigValues,
+  laneSeedPaths,
   mintedEnv,
   parseEnv,
   renderConfig,
@@ -49,6 +50,7 @@ const DEFAULT_STACK = configValues(
     siteUrl: "https://app.nech.localhost",
     redirectUrls: ["http://localhost:3501/**", "https://app.nech.localhost/**"],
   },
+  ["./seed.sql"],
 );
 
 describe("config.toml.template", () => {
@@ -65,7 +67,7 @@ describe("config.toml.template", () => {
     const lane = flatten(Bun.TOML.parse(rendered(laneConfigValues("a", LANE_PORTS.a))));
     const picked = Object.fromEntries(
       Object.entries(lane).filter(([key]) =>
-        /(?:^project_id|port|^auth\.site_url|_urls)$/.test(key),
+        /(?:^project_id|port|^auth\.site_url|_urls|^db\.seed\.sql_paths)$/.test(key),
       ),
     );
     expect(picked).toEqual({
@@ -74,6 +76,7 @@ describe("config.toml.template", () => {
       "db.port": 56722,
       "db.shadow_port": 56720,
       "db.pooler.port": 56729,
+      "db.seed.sql_paths": ["./seed.sql", "./seed/screenshots.sql", "./seed/lanes/a.sql"],
       "studio.port": 56723,
       "local_smtp.port": 56724,
       "local_smtp.smtp_port": 56725,
@@ -83,6 +86,10 @@ describe("config.toml.template", () => {
       "analytics.port": 56727,
     });
   });
+});
+
+test.each([...LANES])("every seed file lane %s loads is committed", (lane) => {
+  expect(laneSeedPaths(lane).filter((path) => !existsSync(join(SUPABASE, path)))).toEqual([]);
 });
 
 describe("renderConfig", () => {

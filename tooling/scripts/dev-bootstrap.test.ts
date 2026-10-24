@@ -15,11 +15,7 @@ import { type Run, type StackRepo, stackRepo } from "../stack/fixture";
 import { appPorts, DEFAULT_APP_BASE, DEFAULT_PROJECT_ID } from "../stack/lanes";
 
 const REPO = resolve(import.meta.dir, "../..");
-const COPIED = [
-  "tooling/scripts/dev-bootstrap.sh",
-  "tooling/stack/render.ts",
-  "tooling/stack/lanes.ts",
-];
+const SCRIPT = "tooling/scripts/dev-bootstrap.sh";
 const SYSTEM_TOOLS = [
   "bash",
   "sh",
@@ -114,10 +110,8 @@ function fill(repo: StackRepo): Bootstrap {
     if (path === null) throw new Error(`${tool} is not in /usr/bin or /bin`);
     symlinkSync(path, join(bin, tool));
   }
-  for (const file of COPIED) {
-    mkdirSync(dirname(join(repo.root, file)), { recursive: true });
-    copyFileSync(join(REPO, file), join(repo.root, file));
-  }
+  mkdirSync(dirname(join(repo.root, SCRIPT)), { recursive: true });
+  copyFileSync(join(REPO, SCRIPT), join(repo.root, SCRIPT));
   mkdirSync(join(repo.root, "node_modules"));
   writeFileSync(join(repo.root, "status.env"), STATUS);
   writeFileSync(join(repo.root, "apps/api/package.json"), devScript("api", PORTS.api));

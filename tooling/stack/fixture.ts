@@ -69,6 +69,10 @@ export function stackRepo(): StackRepo {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "nech-stack-")));
   copyFileSync(join(REPO, "package.json"), join(root, "package.json"));
   copyFileSync(join(REPO, ".env.example"), join(root, ".env.example"));
+  for (const file of ["tooling/stack/render.ts", "tooling/stack/lanes.ts"]) {
+    mkdirSync(dirname(join(root, file)), { recursive: true });
+    copyFileSync(join(REPO, file), join(root, file));
+  }
   const supabase = join(root, "packages/supabase/supabase");
   mkdirSync(supabase, { recursive: true });
   copyFileSync(

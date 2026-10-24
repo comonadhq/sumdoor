@@ -29,7 +29,7 @@ schema_paths = ["./schemas/*.sql"]
 
 [db.seed]
 enabled = true
-sql_paths = ["./seed.sql"]
+sql_paths = {{seed_paths}}
 
 [db.network_restrictions]
 enabled = false

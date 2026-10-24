@@ -305,7 +305,10 @@ select throws_ok(
 );
 reset role;
 select results_eq(
-  $$ select user_id, capabilities from private.platform_admin order by user_id $$,
+  $$ select user_id, capabilities from private.platform_admin
+     where user_id in ('11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222',
+                       '33333333-3333-4333-8333-333333333333')
+     order by user_id $$,
   $$ values ('11111111-1111-4111-8111-111111111111'::uuid, array['governance']),
             ('22222222-2222-4222-8222-222222222222'::uuid, array['support']) $$,
   'read-back: the two refused service writes changed nothing'

@@ -262,7 +262,10 @@ describe("bun run stack:new", () => {
       `${pkg}|status -o env --workdir .stack/c`,
       `${pkg}|migration up --local --workdir .stack/c`,
       `${pkg}|status -o env --workdir .stack/c`,
-      "psql|postgresql://postgres:postgres@127.0.0.1:59922/postgres -X -q -v ON_ERROR_STOP=1 -f supabase/seed.sql",
+      ...["seed.sql", "seed/screenshots.sql", "seed/lanes/c.sql"].map(
+        (file) =>
+          `psql|postgresql://postgres:postgres@127.0.0.1:59922/postgres -X -q -v ON_ERROR_STOP=1 -f .stack/c/supabase/${file}`,
+      ),
     ]);
     expect(readFileSync(join(repo.root, ".env"), "utf8")).toBe(
       `${LANE_ENV}SUPABASE_URL=http://127.0.0.1:59921\nNEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:59921\nNEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_fixture\nSUPABASE_SECRET_KEY=sb_secret_fixture\n`,
@@ -340,6 +343,24 @@ describe("bun run seed and bun run reset", () => {
       });
     }
     expect(repo.calls()).toEqual([]);
+  });
+
+  test("seed refuses a lane config that names no seed files, and runs no psql", () => {
+    expect(repo.bun(["--no-env-file", NEW, ...FREE, "--no-start"]).exitCode).toBe(0);
+    const config = join(repo.root, "packages/supabase/.stack/c/supabase/config.toml");
+    const text = readFileSync(config, "utf8");
+    const seedPaths = /^sql_paths = .*\n/m;
+    expect(seedPaths.test(text)).toBe(true);
+    writeFileSync(config, text.replace(seedPaths, ""));
+    expect(repo.bun(["run", "seed"])).toMatchObject({
+      exitCode: 1,
+      stderr: expect.stringContaining(
+        "seed: .stack/c/supabase/config.toml names no db.seed.sql_paths\n",
+      ),
+    });
+    expect(repo.calls()).toEqual([
+      `${repo.root}/packages/supabase|status -o env --workdir .stack/c`,
+    ]);
   });
 
   test("reset recreates the lane's database on its own workdir", () => {
