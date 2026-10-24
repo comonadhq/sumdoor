@@ -83,7 +83,7 @@ function NotAvailable({ reason, quiet }: { reason: string; quiet: boolean }) {
       <span
         id={id}
         role="tooltip"
-        className="pointer-events-none absolute top-full right-0 z-20 mt-1 hidden w-max max-w-60 rounded-md border border-border bg-popover px-2 py-1 text-left text-popover-foreground text-xs shadow-sheet group-hover:block group-focus-visible:block"
+        className="pointer-events-none absolute top-full right-0 z-20 mt-1 hidden w-max max-w-60 rounded-md border border-border bg-popover px-2 py-1 text-left text-popover-foreground text-xs shadow-sheet group-hover:block group-focus:block"
       >
         {reason}
       </span>
