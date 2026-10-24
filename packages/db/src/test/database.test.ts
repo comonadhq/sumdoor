@@ -32,7 +32,7 @@ describe("a database that is not there", () => {
       const { exit, output } = run(file, NOWHERE);
       expect(exit).toBe(1);
       expect(output).toContain(
-        "`select 1` failed at 127.0.0.1:1 (connect ECONNREFUSED 127.0.0.1:1): if the local stack is not running, start it with `cd packages/supabase && supabase start`",
+        "`select 1` failed at 127.0.0.1:1 (connect ECONNREFUSED 127.0.0.1:1): if no local stack runs, start a lane with `bun run stack:new <lane>`, or the default stack in the main checkout with `bun run dev-bootstrap`",
       );
       expect(output).toMatch(/^\s*0 pass$/m);
       expect(output).toMatch(/^\s*[1-9]\d* fail$/m);
