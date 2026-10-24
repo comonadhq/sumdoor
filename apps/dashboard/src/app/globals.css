@@ -9,6 +9,8 @@
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-overlay: var(--overlay);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
@@ -40,6 +42,23 @@
   --color-band-debt: var(--band-debt);
   --color-band-kept: var(--band-kept);
   --color-band-refunds: var(--band-refunds);
+  --color-data: var(--data);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-chart-6: var(--chart-6);
+  --color-chart-7: var(--chart-7);
+  --color-chart-8: var(--chart-8);
+  --color-chart-grid: var(--chart-grid);
+  --color-chart-axis: var(--chart-axis);
+  --color-chart-cursor: var(--chart-cursor);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
 
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
@@ -56,22 +75,24 @@
   --card: #f7f6f3;
   --card-foreground: var(--foreground);
   --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --overlay: rgb(0 0 0 / 0.4);
   --muted: #e8e6e1;
   --muted-foreground: #616161;
   --accent: #efeeea;
   --border: #dad8d2;
-  --input: #e3e1db;
+  --input: #8c8a83;
   --ring: #121212;
   --primary: #121212;
   --primary-foreground: #fafafa;
   --destructive: #c53b3b;
   --destructive-foreground: #ffffff;
-  --inflow: #15803d;
+  --inflow: #137538;
   --transfer: var(--muted-foreground);
   --pending: var(--muted-foreground);
-  --positive-ink: #15803d;
+  --positive-ink: #137538;
   --positive-soft: #ecfdf3;
-  --warning-ink: #b45309;
+  --warning-ink: #a84d08;
   --warning-soft: #fff7e6;
   --info-ink: #1d4ed8;
   --info-soft: #eef4ff;
@@ -100,11 +121,13 @@
   --card: #121212;
   --card-foreground: var(--foreground);
   --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --overlay: rgb(0 0 0 / 0.6);
   --muted: #1c1c1c;
   --muted-foreground: #8a8a8a;
   --accent: #1a1a1a;
   --border: #1f1f1f;
-  --input: #1f1f1f;
+  --input: #626262;
   --ring: #d4d4d4;
   --primary: #fafafa;
   --primary-foreground: #121212;
@@ -136,6 +159,29 @@
   --radius: 6px;
   --radius-table-value: 0px;
   color-scheme: dark;
+}
+
+:root,
+.light,
+.dark {
+  --data: var(--foreground);
+  --chart-1: var(--band-income);
+  --chart-2: var(--band-essential);
+  --chart-3: var(--band-discretionary);
+  --chart-4: var(--band-fees);
+  --chart-5: var(--band-savings);
+  --chart-6: var(--band-debt);
+  --chart-7: var(--band-kept);
+  --chart-8: var(--band-refunds);
+  --liability: var(--hatch), color-mix(in srgb, var(--band-debt) 35%, transparent);
+  --chart-grid: var(--border);
+  --chart-axis: var(--muted-foreground);
+  --chart-cursor: var(--muted-foreground);
+  --sidebar: var(--card);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-accent: var(--accent);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
 }
 
 body {

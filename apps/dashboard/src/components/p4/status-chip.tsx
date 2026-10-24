@@ -29,17 +29,14 @@ export function StatusChip({
   word,
   quiet = false,
   dot = true,
-  title,
 }: {
   variant: StatusVariant;
   word: string;
   quiet?: boolean;
   dot?: boolean;
-  title?: string;
 }) {
   return (
     <span
-      title={title}
       className={`inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-md font-medium text-xs ${
         quiet ? `px-0 ${INK[variant]}` : `px-2 ${WASH[variant]}`
       }`}

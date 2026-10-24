@@ -5,9 +5,17 @@ import { type ReactNode, useId, useRef, useState } from "react";
 import { Amount } from "./amount";
 import { Button, focusRing } from "./button";
 import { Kbd } from "./kbd";
+import { useMask } from "./mask";
 
-export function Switch({ name, defaultOn = false }: { name: string; defaultOn?: boolean }) {
-  const [on, setOn] = useState(defaultOn);
+export function Switch({
+  name,
+  on,
+  onChange,
+}: {
+  name: string;
+  on: boolean;
+  onChange: (on: boolean) => void;
+}) {
   const id = useId();
   return (
     <div className="flex items-center gap-2.5">
@@ -16,19 +24,24 @@ export function Switch({ name, defaultOn = false }: { name: string; defaultOn?: 
         type="button"
         role="switch"
         aria-checked={on}
-        onClick={() => setOn(!on)}
+        onClick={() => onChange(!on)}
         className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-md border border-transparent motion-safe:transition-colors ${focusRing} ${
           on ? "bg-primary" : "bg-input"
         }`}
       >
         <span
           aria-hidden
-          className={`size-4 rounded-[4px] bg-background motion-safe:transition-transform ${on ? "translate-x-4" : "translate-x-0"}`}
+          className={`size-4 rounded-md bg-background motion-safe:transition-transform ${on ? "translate-x-4" : "translate-x-0"}`}
         />
       </button>
       <label htmlFor={id}>{name}</label>
     </div>
   );
+}
+
+export function MaskSwitch() {
+  const { masked, setMasked } = useMask();
+  return <Switch name="Mask amounts" on={masked} onChange={setMasked} />;
 }
 
 export function Checkbox({
@@ -46,7 +59,7 @@ export function Checkbox({
           id={id}
           type="checkbox"
           defaultChecked={defaultChecked}
-          className={`peer size-4 appearance-none rounded-[4px] border border-input bg-background checked:border-primary checked:bg-primary ${focusRing}`}
+          className={`peer size-4 appearance-none rounded-md border border-input bg-background checked:border-primary checked:bg-primary ${focusRing}`}
         />
         <Check
           aria-hidden
@@ -126,13 +139,16 @@ export function Tabs({ tabs }: { tabs: readonly { name: string; body: ReactNode 
               if (event.key === "ArrowRight") setActive((active + 1) % tabs.length);
               if (event.key === "ArrowLeft") setActive((active - 1 + tabs.length) % tabs.length);
             }}
-            className={`h-8 rounded-md px-3 text-sm ${focusRing} ${
+            className={`relative h-8 rounded-md px-3 font-medium text-sm ${focusRing} ${
               active === index
                 ? "bg-background text-foreground"
                 : "text-muted-foreground hover:text-foreground"
             }`}
           >
             {tab.name}
+            {active === index ? (
+              <span aria-hidden className="absolute inset-x-3 bottom-1 h-0.5 bg-foreground" />
+            ) : null}
           </button>
         ))}
       </div>
@@ -162,7 +178,7 @@ export function DialogDemo() {
       <dialog
         ref={ref}
         aria-labelledby="p4-dialog-title"
-        className="m-auto w-[min(420px,calc(100vw-32px))] rounded-md border border-border bg-popover p-6 text-foreground shadow-sheet backdrop:bg-foreground/40"
+        className="m-auto w-[min(420px,calc(100vw-32px))] rounded-md border border-border bg-popover p-6 text-foreground shadow-sheet backdrop:bg-overlay"
       >
         <h3 id="p4-dialog-title" className="font-semibold text-base">
           Merge these two Transactions?
@@ -191,7 +207,7 @@ export function SheetDemo() {
       <dialog
         ref={ref}
         aria-labelledby="p4-sheet-title"
-        className="fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-dvh w-full max-w-full rounded-md border border-border bg-popover p-6 text-foreground shadow-sheet backdrop:bg-foreground/40 md:w-[480px]"
+        className="fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-dvh w-full max-w-full rounded-md border border-border bg-popover p-6 text-foreground shadow-sheet backdrop:bg-overlay md:w-[480px]"
       >
         <div className="flex items-start justify-between gap-4">
           <h3 id="p4-sheet-title" className="font-semibold text-base">

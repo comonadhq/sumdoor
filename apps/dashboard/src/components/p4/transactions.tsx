@@ -122,7 +122,7 @@ function NameCell({ row }: { row: Row }) {
     <span className="flex min-w-0 items-center gap-2.5">
       {row.transfer ? (
         <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-md bg-muted text-transfer">
-          <ArrowLeftRight aria-label="Transfer" size={14} strokeWidth={1.5} />
+          <ArrowLeftRight aria-label="Transfer" size={16} strokeWidth={1.5} />
         </span>
       ) : (
         <LogoImg src={row.logo} name={row.niceName} size={24} />
@@ -157,7 +157,7 @@ export function TransactionsTable() {
               <td className="tabular px-3 font-mono text-[13px] text-muted-foreground">
                 {row.date}
               </td>
-              <td className={`px-3 ${row.pending ? "opacity-70" : ""}`}>
+              <td className="px-3">
                 <NameCell row={row} />
               </td>
               <td className="truncate px-3 text-muted-foreground">{row.category}</td>
