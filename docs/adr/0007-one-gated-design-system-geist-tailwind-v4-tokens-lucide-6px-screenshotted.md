@@ -6,8 +6,8 @@
 - **Implements:** D24, D51, D61, D64; binding correction "logos rendered as plain `<img loading=lazy referrerpolicy=origin>` (never `next/image`)"; the final revision §7 shared contract (state vocabulary, chart twin, reduced motion) wherever D51 does not override it; wayfinder P4
 - **Amends:** none
 - **Amended:** 2026-10-08 by DZ-70/DZ-72 — Context evidence restated as Nech's requirements; D2, D5, D6 and the Alternatives are stated in Nech's own terms; no design value changed; 2026-10-08 by DZ-75 — D5 Merchant logo order and sources
+- **Amended:** 2026-10-24 by DZ-90 — DZ-90 settles P4 (#166). The radius row of §D3 gives the switch thumb and the 16px checkbox 4px corners and the radio a circle. The controls row of §D3 adds the inset focus ring. The brand of §D6 is ink only with no accent role, and it uses the wordmark and the mark that DZ-90 settled. So the header `Needs` is answered and leaves the header. The three P4 open questions are settled, and three rejected options join the Alternatives.
 - **Builds on:** 0001 (every name, asset and line of copy is Nech's own), 0003 D2 (`minorUnits()` numbers are what `Amount` formats), 0012 D5 (one locale of copy, per-User formatting)
-- **Needs:** Alex — approve the wordmark and the mark on the B06/S2 PR's `## Screenshots` comment; interim default: a Geist wordmark and a monochrome placeholder mark, used everywhere §D6 names, so the swap is one PR
 - **Context:** — (design system; consumed by every UI-bearing context: Platform for the shell and brand, Insights for the chart kit, Access for onboarding, and every screen block from B08 on)
 
 ## Context
@@ -53,10 +53,10 @@ Implements D51.
 
 | Property | Value |
 |---|---|
-| Radius | `--radius: 6px` (`rounded-md`) on buttons, inputs, selects, cards, sheets, dialogs, popovers and chips; `--radius-table: 0` on tables and table cells |
+| Radius | `--radius: 6px` (`rounded-md`) on buttons, inputs, selects, cards, sheets, dialogs, popovers, chips and the switch track; 4px on the switch thumb and the 16px checkbox; a circle for the radio; `--radius-table: 0` on tables and table cells |
 | Tables | 45px virtualised rows (`tables/core`), sticky header, 1px `--border` hairlines, hover `--accent`; at 390px a table becomes a card list keyed on the same row component |
 | Chrome | 70px header; 70px collapsed rail; content gutter 24px desktop / 16px mobile |
-| Controls | inputs and default buttons `h-9`; `h-8` inside tables; `h-7` chips; focus `--ring` 2px at offset 2px |
+| Controls | inputs and default buttons `h-9`; `h-8` inside tables; `h-7` chips; focus `--ring` 2px at offset 2px, or 2px at offset -2px for rows, cells and tabs inside a scroll container |
 | Depth | hairlines over shadows; one elevation role for sheets; no card shadows |
 | Spacing | 4px grid; cards padded 16px, sheets 24px, sections 32px apart; sheets 480px from the right on desktop, full width on mobile |
 
@@ -72,7 +72,7 @@ Implements the binding correction on logos; the sources follow D46's logo pipeli
 
 ### D6 — The brand is drawn once in B06 and consumed everywhere
 
-Implements D61. B06/S2 draws the wordmark and the mark as SVG on the roles (ink plus at most one brand accent role measured in `pairs.ts`), the favicon set (`favicon.ico`, light and dark `icon.svg`, `apple-icon.png`, manifest icons) and a 1200×630 OG image (`opengraph-image.tsx`), from one source under `packages/ui/src/brand/`. Consumers: the dashboard, `apps/website`, `apps/docs`, the `packages/email` layout header and the CLI banner (monochrome; suppressed under `--json` or without a TTY). Every name, logo, favicon, OG image and line of copy that ships is Nech's own (ADR 0001); until the owner approves the mark (header `Needs`), the placeholder is used everywhere at once. Clear space, minimum size and "never recoloured" are written into `design-system.md` §6 by B06/S2.
+Implements D61. B06/S2 draws the wordmark and the mark as SVG on the roles, in ink only with no accent role, measured in `pairs.ts`. From one source under `packages/ui/src/brand/` it also draws the favicon set (`favicon.ico`, light and dark `icon.svg`, `apple-icon.png`, manifest icons) and a 1200×630 OG image (`opengraph-image.tsx`). Consumers: the dashboard, `apps/website`, `apps/docs`, the `packages/email` layout header and the CLI banner (monochrome; suppressed under `--json` or without a TTY). Every name, logo, favicon, OG image and line of copy that ships is Nech's own (ADR 0001). The wordmark and the mark are the ones that DZ-90 settled. `design-system.md` §6 holds their drawing, clear space, minimum size and "never recoloured".
 
 ### D7 — Gates hold the system, not review
 
@@ -125,6 +125,9 @@ Every UI brief's Gate line cites `pr-screenshots`.
 - **Light theme by default.** Rejected: D51 — the system theme is the default and a stored choice wins.
 - **`next/image` with a remote-pattern allow-list for logos.** Rejected: it proxies and caches third-party marks whose licence terms are still open (R4), spends optimiser invocations, and the plain `<img>` hotlink is identification only.
 - **Screenshots as a PR checklist item.** Rejected: D64 — a checklist is the first thing an agent skips; a gate plus a CI comment is not.
+- **A brand accent role for the focus ring and links**, distinct from the `--accent` hover surface. Rejected by DZ-90: every colour in Nech already means a status, an Allocation band or an inflow. A blue or violet ring sits near the `info` and debt hues. The ink ring measures 11.5 to 18.7:1, and an underline shows a link without colour.
+- **A 6px radius on the 16px checkbox and the radio.** Rejected by DZ-90: at 16px a 6px corner makes a checkbox look like a radio. At that size the shape is the only cue between "choose many" and "choose one".
+- **Pure-neutral light surfaces.** Rejected by DZ-90: the record asks for warm-neutral paper (§D1), and a chroma of 0.012 or less changes no contrast result.
 
 ## Open questions
 
@@ -132,8 +135,8 @@ Each row is carried by the named wayfinder ticket (mirrored in `docs/product/dec
 
 | Ticket | Question | Default | Decide by |
 |---|---|---|---|
-| P4 | Final measured role values: warm-neutral or pure-neutral surfaces; the eight band hues | `design-system.md` §2 starting table; the contrast and separation gates decide each value | B06/S1 |
-| P4 | One brand accent role beyond ink (focus ring, links), distinct from the `--accent` hover surface, or pure neutral | one brand accent role for the focus ring and links only, measured in `pairs.ts` | B06/S1 |
-| P4 · header `Needs` | The owner's approval of the wordmark and the mark | Geist wordmark + monochrome placeholder mark, swapped in one PR | B06/S2 |
+| P4 | Final measured role values: warm-neutral or pure-neutral surfaces; the eight band hues | settled by DZ-90: warm-neutral light surfaces, the `design-system.md` §2 starting values with eight changed (light `--input`, `--destructive`, `--positive-ink`, `--warning-ink`, `--inflow` and `--band-kept`, dark `--input` and `--border`); B06/S1 pins the measured values and sets the OKLab separation floor | B06/S1 |
+| P4 | One brand accent role beyond ink (focus ring, links), distinct from the `--accent` hover surface, or pure neutral | settled by DZ-90: no accent role; the ring is ink, and a link is underlined in its line's colour | B06/S1 |
+| P4 · header `Needs` | The owner's approval of the wordmark and the mark | settled by DZ-90 under the owner's delegation: lowercase "nech" in Geist Sans 600 and an n arch in an ink square, also the favicon (`design-system.md` §6) | B06/S2 |
 | R7 | Recharts 3.x `responsive` under Next 16 server rendering | settled by [R7](https://github.com/nech-ai/nech/blob/research/google-maps-trips-and-recharts-ssr/docs/research/google-maps-trips-and-recharts-ssr.md): Recharts 3.x draws no `<svg>` on the server in any sizing mode, `responsive` included, and fails the build when imported from a Server Component, so every chart shell is a `'use client'` island with a fixed CSS height and a skeleton until hydration (`design-system.md` §5) | B06/S3 |
 | R7 · DF-25 | Google Maps monochrome style and Data-layer choropleth within the pricing caps | settled by [R7](https://github.com/nech-ai/nech/blob/research/google-maps-trips-and-recharts-ssr/docs/research/google-maps-trips-and-recharts-ssr.md): Google Maps stays, in 2D via `@vis.gl/react-google-maps` (D33), with the choropleth on Google's `COUNTRY` boundaries layer and the Data layer over Natural Earth 50m as fallback, at ≈ £0; no globe (out of scope). MapLibre + OpenFreeMap returns to the owner only if the B28/S5 visual spike finds neither layer acceptable in both themes | B28/S5 |

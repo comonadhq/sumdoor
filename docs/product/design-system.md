@@ -10,7 +10,7 @@ Domain terms: [`glossary.md`](./glossary.md). Rows these views render: [`domain/
 |---|---|---|
 | P1 | **Neutral first.** Surfaces are warm-neutral light / near-black dark; colour means something (status, flow band, inflow) or is absent. One primary button per view. | raw-palette scan; review |
 | P2 | **One system, two modes.** Every token has a light and a dark value; system theme is the default (D51); switching changes surfaces, never layout. | token mirror |
-| P3 | **Dense and square.** 6px radii on controls, cards and sheets; tables are square, 45px rows, 1px `--border`; no shadows below `--elevation-sheet`. | tokens; gallery |
+| P3 | **Dense and square.** 6px radii on controls, cards and sheets, except the 16px checkbox (4px) and the radio (a circle) (DZ-90); tables are square, 45px rows, 1px `--border`; no shadows below `--elevation-sheet`. | tokens; gallery |
 | P4 | **Numbers are Geist Mono, tabular.** Every amount, date and count in a column or a hero uses `font-variant-numeric: tabular-nums`; no serif numerals. | `Amount` primitive; raw-palette scan |
 | P5 | **A missing value is a word, never 0.** `not available`, `partial`, `pending` are rendered states with the same priority as the figure ([`module-map.md`](./module-map.md) §1). | `Read<T>` type; `MoneyOrNa` / `NumberOrNa`; `StatusChip` |
 | P6 | **URL is the state.** Period, filters, open sheet and selected node live in the URL through a nuqs parser module per surface; a view is linkable and the back button works. | parser modules; e2e |
@@ -34,20 +34,22 @@ Values below are the S0 starting point (warm neutrals); B06 pins the measured va
 | `--muted` | `#E8E6E1` | `#1C1C1C` | table header, hover rows, chips |
 | `--muted-foreground` | `#616161` | `#8A8A8A` | metadata, secondary text (≥4.5:1 on `--background` and `--card`) |
 | `--accent` | `#EFEEEA` | `#1A1A1A` | selected row, kbd |
-| `--border` | `#DAD8D2` | `#1F1F1F` | 1px everywhere |
-| `--input` | `#E3E1DB` | `#1F1F1F` | input border |
-| `--ring` | `#121212` | `#D4D4D4` | focus outline, 2px offset |
+| `--border` | `#DAD8D2` | `#282828` | 1px hairline: cards, outline buttons, table rules, decorative chip edges. In dark it is the only edge of a sheet, popover or dialog. Both themes take the same OKLab lightness step from `--background` |
+| `--input` | `#84827C` | `#686868` | control edge and state edge, 3:1 on `--background`, `--card`, `--accent` and `--muted`: text field, textarea, select, combobox, checkbox, radio, the off switch track, the link underline at rest |
+| `--ring` | `#121212` | `#D4D4D4` | focus outline 2px at a 2px offset. Inset form 2px at a -2px offset for rows, cells and tabs inside a scroll container. No accent role exists |
 | `--primary` / `--primary-foreground` | `#121212` / `#FAFAFA` | `#FAFAFA` / `#121212` | the one solid button |
-| `--destructive` / `--destructive-foreground` | `#C53B3B` / `#FFFFFF` | `#FF5C5C` / `#0D0D0D` | destructive actions only; status uses `--danger-*` (§2.2) |
+| `--destructive` / `--destructive-foreground` | `#B83737` / `#FFFFFF` | `#FF5C5C` / `#0D0D0D` | destructive actions only; status uses `--danger-*` (§2.2) |
 | `--hatch` | `repeating-linear-gradient(45deg, var(--muted) 0 4px, transparent 4px 8px)` | same with dark `--muted` | "before history" regions, liabilities fill |
 | `--elevation-sheet` | `0 8px 24px rgb(0 0 0 / 0.08)` | `0 8px 24px rgb(0 0 0 / 0.5)` | sheets, popovers, dialogs; the only shadow in the system |
+
+In light, `--card`, `--popover`, `--accent`, `--muted`, `--border` and `--input` have OKLCH chroma 0.012 or less and hue 80 to 100. The text roles and every dark surface and edge have chroma 0 (DZ-90).
 
 ### 2.2 Status (ink on its soft wash; the word is always present; ADR 0007 D1)
 
 | `StatusChip` variant | `--<v>-ink` light / dark | `--<v>-soft` light / dark | Words (`status.*` keys) |
 |---|---|---|---|
-| `positive` | `#15803D` / `#4ADE80` | `#ECFDF3` / `#0B2A17` | synced, posted, paid, matched, confirmed, mature, approved, linked, reconciled |
-| `warning` | `#B45309` / `#FBBF24` | `#FFF7E6` / `#2E1F05` | needs_review, pending, consent_expiring, test_expiring, early_detection, suggested, partial, stale_splits, late, paid_different, may_not_be_covered, assigned_too_much, overdrawn_at_start, conversion_due |
+| `positive` | `#137538` / `#4ADE80` | `#ECFDF3` / `#0B2A17` | synced, posted, paid, matched, confirmed, mature, approved, linked, reconciled |
+| `warning` | `#A84D08` / `#FBBF24` | `#FFF7E6` / `#2E1F05` | needs_review, pending, consent_expiring, test_expiring, early_detection, suggested, partial, stale_splits, late, paid_different, may_not_be_covered, assigned_too_much, overdrawn_at_start, conversion_due |
 | `info` | `#1D4ED8` / `#60A5FA` | `#EEF4FF` / `#0B1A33` | syncing, processing, updating, calculating, test |
 | `danger` | `#B91C1C` / `#F87171` | `#FEF0F0` / `#2E0B0B` | sync_failed, needs_reauth, expired, missed, overdue, rejected, error, revolving |
 | `neutral` | `--muted-foreground` | `--muted` | excluded, muted, tombstoned, disconnected, not_available, not_enabled, draft, archived, retired, manual, synthetic, transactor, skipped, dismissed, sample |
@@ -56,7 +58,7 @@ Values below are the S0 starting point (warm neutrals); B06 pins the measured va
 
 | Token | Light | Dark | Role |
 |---|---|---|---|
-| `--inflow` | `#15803D` | `#4ADE80` | positive amounts (`+£1,200.00`); outflows use `--foreground`, never red |
+| `--inflow` | `#137538` | `#4ADE80` | positive amounts (`+£1,200.00`); outflows use `--foreground`, never red; a Transfer leg takes `--transfer` and a pending row `--pending`, whatever its sign. The same green as `--positive-ink` on purpose (DZ-90) |
 | `--transfer` | `--muted-foreground` | same | both legs of a Transfer, the transfer glyph |
 | `--pending` | `--muted-foreground` + dashed border | same | pending rows (greyed, D29) |
 | `--band-income` | `#2F6F4E` | `#5FB08A` | Sankey income column |
@@ -65,7 +67,7 @@ Values below are the S0 starting point (warm neutrals); B06 pins the measured va
 | `--band-fees` | `#A3423C` | `#E07A74` | Fees & interest (incl. implied FX cost) |
 | `--band-savings` | `#3E8C7A` | `#73C2B0` | Savings & investing |
 | `--band-debt` | `#6B4C9A` | `#A98BD6` | Debt principal |
-| `--band-kept` | `#9A9A94` | `#6B6B66` | Kept in accounts |
+| `--band-kept` | `#8C8C87` | `#6B6B66` | Kept in accounts |
 | `--band-refunds` | `#5E8C3B` | `#9CCB72` | Refunds (income side) |
 | `--data` | `--foreground` | `--foreground` | primary series (net worth, balance) |
 | `--chart-1 … --chart-8` | the eight band hues above, in order | same | categorical series; a ninth folds into `--band-kept` (ADR 0007 D1) |
@@ -80,14 +82,20 @@ Chart furniture: `--chart-grid` = `--border`, `--chart-axis` = `--muted-foregrou
 | Body | Geist Sans 14px / 20px | `--font-sans` |
 | Metadata | 11–12px, `--muted-foreground` | timestamps, descriptors, kbd |
 | Money hero | `text-4xl` Geist Mono tabular, `NumberFlow` for live values | net worth, debt-free date, safe-to-spend |
-| Money in tables | 13px Geist Mono tabular, right-aligned, currency symbol per row's currency, base amount and snapshot date on hover when it differs | `<Amount amountMinor currency mask? sign? />` (B06); `MoneyOrNa` / `NumberOrNa` when the value may be `not_available` |
+| Money in tables | 13px Geist Mono tabular, right-aligned on the units digit (the right pad in `ch` is the column's longest run after the units digit, read from `formatToParts`, minus this row's run; DZ-90), currency symbol per row's currency, base amount and snapshot date on hover when it differs | `<Amount amountMinor currency mask? sign? />` (B06); `MoneyOrNa` / `NumberOrNa` when the value may be `not_available` |
+| Signs and symbols | `Intl.NumberFormat(users.locale)` with `currencyDisplay: 'symbol'`, never `'narrowSymbol'`, and `signDisplay: 'exceptZero'`; the sign is the locale's own and is never swapped for another glyph. The visible figure is `aria-hidden` beside a visually hidden `select-none` twin from `ui.amount.signed`, which says "minus" or "plus". Exports, REST, MCP and the CLI keep plain numbers with "." and an ASCII "-" (DZ-90) | `Amount` (B06/S1b); the gallery checks that a USD outflow in en-GB has "minus" in its accessible name |
+| Amount column | 168px default and minimum width: 18 Geist Mono glyphs at 13px plus 24px cell padding. A User can widen it, never below 168px (DZ-90) | `tables/core` (`use-table-settings`) |
 | Quantities | Geist Mono tabular from a decimal string, trailing zeros trimmed; at most 8 decimal places in tables, full precision in the drawer | `<Quantity value maxDp? />` (B27, DZ-80); `value` is a decimal string, never a float |
 | Prices | as Quantities; a GBX-quoted line shows its quote unit beside the GBP value ('1,234.50p'); hover shows source and date; a price older than 7 days renders `partial` — a `warning` StatusChip with the date; a vendor attribution slot sits in the `/investments` footer when `price_sources.attribution` is set | `<Price value currency quoteUnit? source? date? />` (B27, DZ-80) |
-| Radius | `--radius: 6px` on buttons, inputs, cards, sheets, dialogs, chips; `--radius-table: 0` on tables and table cells (D51) | `rounded-md` = 6px; tables read `--radius-table` |
+| Radius | `--radius: 6px` on buttons, inputs, cards, sheets, dialogs, chips and the switch track; `calc(var(--radius) - 2px)` (4px) on the switch thumb and the 16px checkbox; the radio is a circle (DZ-90); `--radius-table: 0` on tables and table cells (D51) | `rounded-md` = 6px; tables read `--radius-table` |
 | Table rows | 45px, virtualised (`tables/core`), sticky header, 1px row border, hover `--accent` | `tables/core` kit (B06; transaction columns B09) |
 | Chrome | header 70px; sidebar rail 70px collapsed; content gutter 24px desktop / 16px mobile | dashboard shell (B06) |
-| Inputs | `h-9` (36px), 1px `--input`, 6px radius, focus `--ring` 2px | shadcn `Input`, `Select`, `Combobox` |
+| Inputs | `h-9` (36px), 1px `--input`, 6px radius, focus `--ring` 2px at a 2px offset (the inset form inside a scroll container) | shadcn `Input`, `Select`, `Combobox` |
 | Buttons | `h-9` default, `h-8` in tables, `h-7` chips; one `default` per view, rest `outline` / `ghost` | shadcn `Button` |
+| Links | the text colour of their line, a 1px underline at a 3px offset, `--input` at rest and `--foreground` on hover; no accent colour (DZ-90) | `packages/ui` |
+| Tabs | no fill; a 1px `--border` rule along the bottom of the tablist; tab `h-9`, `px-3`, 14px medium in both states. Selected: `--foreground` text and a 2px `--foreground` bar, `inset-x-3`, over the rule. Unselected: `--muted-foreground`, `--foreground` on hover. Focus: the outer ring, or the inset ring when the tablist scrolls (DZ-90) | shadcn `Tabs` |
+| Switch, checkbox, radio | switch track 36 × 20px with a 1px transparent border and `p-px`, thumb 16px, travel 16px; off track `--input`, on track `--primary`, thumb `--background`. Checkbox 16px, edge `--input`, checked fill `--primary`, check `--primary-foreground`. Radio 16px circle, edge `--input` (DZ-90) | shadcn `Switch`, `Checkbox`, `RadioGroup` |
+| State cues | when an edge or a fill is the only visible cue for a state, it passes 3:1 against its surface (an edge uses `--input`), or the state also shows its word (DZ-90) | contrast pairs; B20 applies it to the bill chips (§7 row 2) |
 | Icons | lucide, 16px in rows and buttons, 20px in nav, stroke 1.5 (D24) | no other icon set |
 | Spacing | 4px grid; cards padded 16px; sheets 24px; section gap 32px | — |
 | Sheet | right, 480px desktop, full-width mobile, 6px radius, `--elevation-sheet` only | URL-param driven |
@@ -106,7 +114,7 @@ Every view and every chart is in exactly one of `loading | updating | partial | 
 | `empty` | dotted-grid canvas + one sentence + one action, in one of three `EmptyState` variants (DZ-77): `no_data` — the Space has no Account: one sentence plus Add your data → `?sheet=add-data`; `none_yet` — the view's Door answered `empty`: the per-surface sentence and action of §4.1; `no_match` — active filters: "Nothing matches these filters" plus Clear filters. `EmptyView` (B09/S8) chooses between `no_data` and `none_yet` | a blank card; a sample-data toggle anywhere but Home |
 | `error` | `danger` chip + retry; the request id in a tooltip | a toast only |
 
-`StatusChip { variant: 'positive' | 'warning' | 'info' | 'danger' | 'neutral', word (required), quiet?, dot?, icon? }` renders the variant's soft wash and ink plus the word from an i18n key (`status.*`); the dot is the variant's ink. Inside a `DataTable` a `neutral` or `positive` chip is `quiet` (word + dot, no wash) so a column of "Posted" is not a column of pills; everywhere else it carries the wash. The variant comes from one map, so one word has one variant on every surface (§2.2, ADR 0007 D4). A chip with no word is a type error, not a review comment.
+`StatusChip { variant: 'positive' | 'warning' | 'info' | 'danger' | 'neutral', word (required), tone?: 'soft' | 'quiet', dot?, icon? }` renders the word from an i18n key (`status.*`). At its default `tone: 'soft'` it also renders the variant's soft wash and ink, and the dot is the variant's ink. Inside a `DataTable`, a `neutral` or `positive` chip takes the tone `'quiet'`. A quiet chip shows the dot and the word in the ink at 12px, with no wash and no side padding. So a column of "Posted" is not a column of pills. A `warning`, `info` or `danger` chip keeps the wash on every surface. In a table a washed chip takes `-mx-2`, so its dot and word line up with the quiet chips and the header (DZ-90). The variant comes from one map, so one word has one variant on every surface (§2.2, ADR 0007 D4). A chip with no word is a type error, not a review comment.
 
 A sample toggle appears only on Home: the render-only Sample preview (B24/S10, DZ-74) is the only sample surface before B34. Sample data is client-side fixtures (`apps/dashboard/src/fixtures/sample-home.json`), never stored in a Space and never sent to the Assistant.
 
@@ -139,6 +147,7 @@ The `none_yet` sentence and action per surface; every surface also renders `no_d
 | Accessibility | `aria-label` from the door's summary sentence; interactive points are anchors on the drawer URL (one roving Tab stop per chart); `role="img"` is not used |
 | Motion | `isAnimationActive={false}` on first paint and under reduced motion; the Sankey morphs only between same-topology periods (200ms crossfade on topology change) |
 | Paint | every stroke and fill is `var(--role)` from `charts/palette.ts`; the raw-palette scan reads it |
+| Band gaps | where two band fills touch (the 390px band bar, a stacked bar), a 2px gap in the surface colour separates them. A band fill that is the only cue paints on `--background` or `--card` only, and a band mark on any other surface carries its word (DZ-90) |
 | Missing | a series with gaps draws a gap, never a 0; `history_complete_from` draws `--hatch` before it; a `partial` chart carries the banner |
 | Axes | compact ticks in the viewer's locale ("1.4k", "1,4 Tsd."), unit stated once; full figures in the tooltip and twin |
 | Libraries | Recharts 3.x + shadcn `ChartContainer` for lines/areas/bars, with `react-is` pinned to React's exact version; the Sankey is a custom `d3-sankey` component behind `SankeyProps` (D41, Recharts `<Sankey>` as the week-1 fallback), and both receive only a netted, acyclic graph, because Recharts 3.10.1's Sankey overflows the stack on a transfer cycle and `d3-sankey` throws `circular link` ([R11](https://github.com/nech-ai/nech/blob/research/community-wishlists/docs/research/community-wishlists.md)); `@vis.gl/react-google-maps` for the trips map (§7 row 3); `@number-flow/react` for live figures; `motion` 14 |
@@ -148,11 +157,11 @@ The `none_yet` sentence and action per surface; every surface also renders `no_d
 
 | Asset | Where | Rule |
 |---|---|---|
-| Wordmark + mark (SVG, ink from tokens) | `packages/ui/src/brand/{wordmark,mark,index}.tsx` | consumed by the dashboard, `apps/website` header and footer, the `apps/docs` logo slot, the `packages/email` layout header and the CLI banner; no bronze, no brand colour beyond ink + one accent token |
-| Favicon set, OG image, manifest icons | `apps/dashboard/public/{favicon.ico,icon.svg,icon-dark.svg,apple-icon.png}`, `apps/dashboard/src/app/opengraph-image.tsx` (1200×630) | the brand test pins names, sizes and parity with `apps/website` |
-| Email brand | `packages/email/src/brand.ts` | the one sanctioned place for hexes (clients resolve no CSS variables); mirrored from `globals.css` by test. Notices use one `NoticeEmail` layout with a plain-text part always; no tracking pixel or rewritten link; the footer carries the one-click unsubscribe and 'Manage notifications', and a security or legal notice says instead that it cannot be turned off; amounts in Geist Mono only in `full` mode; no product news or tips (ADR 0019 D7–D8) |
+| Wordmark + mark (SVG, ink from tokens) | `packages/ui/src/brand/{wordmark,mark,index}.tsx` | consumed by the dashboard, `apps/website` header and footer, the `apps/docs` logo slot, the `packages/email` layout header and the CLI banner; ink only, never recoloured (DZ-90). Wordmark: lowercase "nech", Geist Sans 600, tracking -0.04em. Mark: a 24-unit square, corner 6 units, fill `--foreground`, an n arch (`M8 17.5V11a4 4 0 0 1 8 0v6.5`, stroke 2.25, square caps) in `--background`. Lockup: mark 24px, 8px gap, word 22px, viewBox cropped to the mark height. Minimum mark 16px, clear space half the mark height. Web, the OG image and the favicon use outlined SVG paths. `Wordmark` and `Mark` render `role="img"` named "Nech", or `aria-hidden` beside a visible "Nech" |
+| Favicon set, OG image, manifest icons | `apps/dashboard/public/{favicon.ico,icon.svg,icon-dark.svg,apple-icon.png}`, `apps/dashboard/src/app/opengraph-image.tsx` (1200×630) | the brand test pins names, sizes and parity with `apps/website`. `icon.svg` is the ink square with an off-white arch, `icon-dark.svg` the off-white square with an ink arch. `favicon.ico` 16 is drawn on its own 16-unit grid (corner 4, legs 2 units wide at x 4–6 and 10–12 from y 8 to 12, arch centred at (8, 8), radii 2 and 4) and its 32px size doubles that grid. `apple-icon.png` 180 and the manifest icons come from the 24-unit outline (DZ-90) |
+| Email brand | `packages/email/src/brand.ts` | the one sanctioned place for hexes (clients resolve no CSS variables); mirrored from `globals.css` by test. The logo is a PNG of the outline at 1x and 2x with alt "Nech", because some mail clients show no SVG (DZ-90). Notices use one `NoticeEmail` layout with a plain-text part always; no tracking pixel or rewritten link; the footer carries the one-click unsubscribe and 'Manage notifications', and a security or legal notice says instead that it cannot be turned off; amounts in Geist Mono only in `full` mode; no product news or tips (ADR 0019 D7–D8) |
 | Push copy | the `push` namespace in `packages/i18n`, one file per lane, rendered by the API in the User's copy locale and carried in the encrypted payload (the service worker holds no catalogue) | fixed title and body per type, never an amount or a name; en-GB until B35 (ADR 0019 D10, DZ-86) |
-| CLI banner | `packages/cli/src/ui/banner.ts` | monochrome wordmark; no colour when `--json` or no TTY |
+| CLI banner | `packages/cli/src/ui/banner.ts` | the plain word `nech` in the terminal's default colour; no banner when `--json` or no TTY (DZ-90) |
 | Merchant / Institution logos | `LogoImg {src, name, size ≤ 128}` | plain `<img loading="lazy" referrerpolicy="origin">`, never `next/image`; the source follows ADR 0007 D5's order as amended by DZ-75 — takedown → monogram; the Space's own override through a signed `vault` URL; `media` with `?v={logo_etag}`; Plaid `provider_logo_url` on Plaid rows; Brandfetch browser hotlink by domain with `fallback/404`; monogram (two initials on `--muted`); never on `/login`, `/verify`, `/oauth/authorize` |
 | `/design-system` gallery + Storybook | `apps/dashboard/src/app/[locale]/(app)/design-system`; one Storybook story per primitive in `packages/ui` | every role with its measured contrast, every primitive, `StatusChip` variant, chart and state in both themes, `Amount` in GBP, EUR, USD and JPY; axe runs on it (`design-system.spec.ts`); open outside production and to Platform Admins in production |
 
@@ -182,7 +191,7 @@ Shared contract: §1–§5 apply; every view ships `empty`, `partial`, `not_avai
 | Geist Mono tabular for every figure | proportional or serif digits anywhere money is read |
 | `StatusChip` with a word | a coloured dot, cell or amount without a word |
 | "Not available" / "Partial" chips and hatched regions | `0`, `—`, an empty cell or a silently shorter series |
-| 6px radius on controls, square tables | pill buttons, rounded table cells, card shadows |
+| 6px radius on controls (4px on the 16px checkbox, a circle for the radio; DZ-90), square tables | pill buttons, rounded table cells, card shadows |
 | `LogoImg` (plain `<img>`) | `next/image` for a merchant or institution logo |
 | `Sheet` for detail, `Dialog` for confirms, `Popover` for row actions | a full-page navigation for a short form |
 | one primary button per view | two solid buttons on one screen |
@@ -193,8 +202,8 @@ Shared contract: §1–§5 apply; every view ships `empty`, `partial`, `not_avai
 | Gate | Location | Command | Fails when |
 |---|---|---|---|
 | Token mirror | `packages/ui/src/styles/tokens.test.ts` | `bun test` in `packages/ui` | a light token has no dark twin or vice versa; a `--band-*` / status token missing in either theme |
-| Contrast pairs | `packages/ui/src/styles/contrast.test.ts` over `pairs.ts` | same | a declared text pair < 4.5:1, large / non-text < 3:1 (alpha composited); a status ink on its own wash below AA; `--inflow` on `--background` / `--card` below AA in either theme |
-| Band separation | same, `SEPARATION_PAIRS` | same | any two `--band-*` hues closer than the JND floor in OKLab, or `--inflow` indistinguishable from `--positive-ink` on `--positive-soft` |
+| Contrast pairs | `packages/ui/src/styles/contrast.test.ts` over `pairs.ts` | same | a declared text pair < 4.5:1, large / non-text < 3:1 (alpha composited); a status ink on its own wash below AA; `--inflow` on `--background`, `--card` or `--positive-soft` below AA in either theme |
+| Band separation | same, `SEPARATION_PAIRS` | same | any two `--band-*` hues closer than the JND floor in OKLab; B06/S1 sets the floor below the nearest pair, dark income and savings at 0.070, or retunes that pair (DZ-90) |
 | Raw palette | `packages/ui/src/styles/raw-palette.test.ts` over `packages/ui/src`, `apps/dashboard/src`, `apps/website/src` | `bun test` in each | a hex, `hsl(`, `oklch(` or a raw Tailwind colour class (`bg-red-500`) outside `globals.css` and `charts/palette.ts`; a `font-serif` or non-tabular class on a money element |
 | StatusChip word | `packages/ui/src/components/status-chip.test.tsx` + TypeScript | `bun test` | a chip constructed without a word; a status word mapped to two variants |
 | Logo hygiene | `tooling/lint/logo-img.test.ts` | `bun run docs:check` | `next/image` or `<Image>` with a merchant / institution logo source; a logo on an auth route |
