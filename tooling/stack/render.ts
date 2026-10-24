@@ -4,6 +4,7 @@ import {
   appPorts,
   configOnlyPorts,
   type Lane,
+  LANES,
   laneProjectId,
   overlaps,
   reservedBlocks,
@@ -53,9 +54,11 @@ export function configValues(
   ]);
 }
 
-export function laneSeedPaths(lane: Lane): readonly string[] {
-  return ["./seed.sql", "./seed/screenshots.sql", `./seed/lanes/${lane}.sql`];
-}
+export const SEED_PATHS: readonly string[] = [
+  "./seed.sql",
+  ...LANES.map((lane) => `./seed/lanes/${lane}.sql`).sort(),
+  "./seed/screenshots.sql",
+];
 
 export function laneOrigin(bases: StackBases): string {
   return `http://localhost:${appPorts(bases.app).dashboard}`;
@@ -67,7 +70,7 @@ export function laneConfigValues(lane: Lane, bases: StackBases): ReadonlyMap<str
     laneProjectId(lane),
     bases,
     { siteUrl: origin, redirectUrls: [`${origin}/**`] },
-    laneSeedPaths(lane),
+    SEED_PATHS,
   );
 }
 

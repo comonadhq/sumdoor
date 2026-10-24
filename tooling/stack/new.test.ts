@@ -328,7 +328,14 @@ describe("bun run stack:new", () => {
       `${pkg}|status -o env --workdir .stack/c`,
       `${pkg}|migration up --local --workdir .stack/c`,
       `${pkg}|status -o env --workdir .stack/c`,
-      ...["seed.sql", "seed/screenshots.sql", "seed/lanes/c.sql"].map(
+      ...[
+        "seed.sql",
+        "seed/lanes/a.sql",
+        "seed/lanes/b.sql",
+        "seed/lanes/c.sql",
+        "seed/lanes/ops.sql",
+        "seed/screenshots.sql",
+      ].map(
         (file) =>
           `psql|postgresql://postgres:postgres@127.0.0.1:59922/postgres -X -q -v ON_ERROR_STOP=1 -f .stack/c/supabase/${file}`,
       ),

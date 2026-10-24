@@ -1,11 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { DEFAULT_APP_BASE, DEFAULT_BASE, DEFAULT_PROJECT_ID, LANE_PORTS, LANES } from "./lanes";
+import { DEFAULT_APP_BASE, DEFAULT_BASE, DEFAULT_PROJECT_ID, LANE_PORTS } from "./lanes";
 import {
   configValues,
   laneConfigValues,
-  laneSeedPaths,
   mintedEnv,
   parseEnv,
   renderConfig,
@@ -17,6 +16,14 @@ import {
 const SUPABASE = resolve(import.meta.dir, "../../packages/supabase/supabase");
 const TEMPLATE = readFileSync(resolve(SUPABASE, "config.toml.template"), "utf8");
 const CONFIG = readFileSync(resolve(SUPABASE, "config.toml"), "utf8");
+const SEED_PATHS = [
+  "./seed.sql",
+  "./seed/lanes/a.sql",
+  "./seed/lanes/b.sql",
+  "./seed/lanes/c.sql",
+  "./seed/lanes/ops.sql",
+  "./seed/screenshots.sql",
+];
 
 function rendered(values: ReadonlyMap<string, string>): string {
   const result = renderConfig(TEMPLATE, values);
@@ -50,7 +57,7 @@ const DEFAULT_STACK = configValues(
     siteUrl: "https://app.nech.localhost",
     redirectUrls: ["http://localhost:3501/**", "https://app.nech.localhost/**"],
   },
-  ["./seed.sql"],
+  SEED_PATHS,
 );
 
 describe("config.toml.template", () => {
@@ -76,7 +83,7 @@ describe("config.toml.template", () => {
       "db.port": 56722,
       "db.shadow_port": 56720,
       "db.pooler.port": 56729,
-      "db.seed.sql_paths": ["./seed.sql", "./seed/screenshots.sql", "./seed/lanes/a.sql"],
+      "db.seed.sql_paths": SEED_PATHS,
       "studio.port": 56723,
       "local_smtp.port": 56724,
       "local_smtp.smtp_port": 56725,
@@ -88,8 +95,8 @@ describe("config.toml.template", () => {
   });
 });
 
-test.each([...LANES])("every seed file lane %s loads is committed", (lane) => {
-  expect(laneSeedPaths(lane).filter((path) => !existsSync(join(SUPABASE, path)))).toEqual([]);
+test("every seed file a stack loads is committed", () => {
+  expect(SEED_PATHS.filter((path) => !existsSync(join(SUPABASE, path)))).toEqual([]);
 });
 
 describe("renderConfig", () => {
