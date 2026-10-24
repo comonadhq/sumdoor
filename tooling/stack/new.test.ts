@@ -159,6 +159,39 @@ describe("refusals", () => {
     ],
     ["the app block just past another lane's", b(56820, 3514), []],
     [
+      "an app block on the shared stack's Supabase block",
+      b(56820, 54820),
+      ["app ports 54820–54823 overlap the shared default stack's 54820–54829"],
+    ],
+    [
+      "a Supabase block on the shared stack's app block",
+      b(3500),
+      ["Supabase ports 3500–3509 overlap the shared default stack's 3500–3503"],
+    ],
+    [
+      "an app block on a FORBIDDEN_BASES block",
+      b(56820, 54320),
+      [
+        "app ports 54320–54323 overlap 54320–54329, a FORBIDDEN_BASES block another local project uses",
+      ],
+    ],
+    [
+      "a Supabase block on another lane's app block",
+      b(3510),
+      ["Supabase ports 3510–3519 overlap lane a's 3510–3513"],
+    ],
+    [
+      "an app block on another lane's Supabase block",
+      b(56820, 56720),
+      ["app ports 56720–56723 overlap lane a's 56720–56729"],
+    ],
+    [
+      "an app block inside the lane's own Supabase block",
+      b(56820, 56826),
+      ["Supabase ports 56820–56829 overlap this lane's app ports 56826–56829"],
+    ],
+    ["an app block just past the lane's own Supabase block", b(56820, 56830), []],
+    [
       "a lane already rendered on another block",
       { lane: "a", bases: { supabase: 58020, app: 3590 }, rendered: LANE_PORTS.a },
       [

@@ -149,7 +149,7 @@ bun run stack:down <a|b|c|ops> [--purge]
 `stack:new` resolves the lane and its two port bases. A flag wins, then the render of the lane in this worktree, then the §local table. Then it refuses each of these, and only then writes (DS-128):
 
 - the shared stack by name (`default`, `nech`) and by port;
-- a block that overlaps a `FORBIDDEN_BASES` block or the block of another lane;
+- a Supabase or app block that overlaps a block of the default stack, a `FORBIDDEN_BASES` block, a block of another lane or the lane's other block;
 - a port that already listens;
 - a lane that this worktree rendered on a different block;
 - an existing `.env`, or a file where a `.env` link goes, without `--force`;

@@ -105,38 +105,47 @@ function span(block: PortBlock): string {
   return `${block.first}–${block.last}`;
 }
 
+interface Reserved {
+  readonly block: PortBlock;
+  readonly owner: string;
+}
+
+function reservedBlocks(lane: Lane): Reserved[] {
+  const shared = (block: PortBlock) => ({
+    block,
+    owner: `the shared default stack's ${span(block)}`,
+  });
+  return [
+    shared(supabaseBlock(DEFAULT_BASE)),
+    shared(appBlock(DEFAULT_APP_BASE)),
+    ...FORBIDDEN_BASES.map(supabaseBlock).map((block) => ({
+      block,
+      owner: `${span(block)}, a FORBIDDEN_BASES block another local project uses`,
+    })),
+    ...LANES.filter((name) => name !== lane).flatMap((other) =>
+      [supabaseBlock(LANE_PORTS[other].supabase), appBlock(LANE_PORTS[other].app)].map((block) => ({
+        block,
+        owner: `lane ${other}'s ${span(block)}`,
+      })),
+    ),
+  ];
+}
+
 export function refusals(situation: Situation): string[] {
   const { lane, bases } = situation;
   const supabase = supabaseBlock(bases.supabase);
   const app = appBlock(bases.app);
-  const problems: string[] = [];
-  const shared = supabaseBlock(DEFAULT_BASE);
-  if (overlaps(supabase, shared)) {
-    problems.push(
-      `Supabase ports ${span(supabase)} overlap the shared default stack's ${span(shared)}`,
-    );
-  }
-  const sharedApps = appBlock(DEFAULT_APP_BASE);
-  if (overlaps(app, sharedApps)) {
-    problems.push(`app ports ${span(app)} overlap the shared default stack's ${span(sharedApps)}`);
-  }
-  for (const base of FORBIDDEN_BASES) {
-    const forbidden = supabaseBlock(base);
-    if (overlaps(supabase, forbidden)) {
-      problems.push(
-        `Supabase ports ${span(supabase)} overlap ${span(forbidden)}, a FORBIDDEN_BASES block another local project uses`,
-      );
-    }
-  }
-  for (const other of LANES.filter((name) => name !== lane)) {
-    const theirs = supabaseBlock(LANE_PORTS[other].supabase);
-    if (overlaps(supabase, theirs)) {
-      problems.push(`Supabase ports ${span(supabase)} overlap lane ${other}'s ${span(theirs)}`);
-    }
-    const theirApps = appBlock(LANE_PORTS[other].app);
-    if (overlaps(app, theirApps)) {
-      problems.push(`app ports ${span(app)} overlap lane ${other}'s ${span(theirApps)}`);
-    }
+  const own = [
+    { name: "Supabase ports", block: supabase },
+    { name: "app ports", block: app },
+  ];
+  const problems = own.flatMap((mine) =>
+    reservedBlocks(lane)
+      .filter((reserved) => overlaps(mine.block, reserved.block))
+      .map((reserved) => `${mine.name} ${span(mine.block)} overlap ${reserved.owner}`),
+  );
+  if (overlaps(supabase, app)) {
+    problems.push(`Supabase ports ${span(supabase)} overlap this lane's app ports ${span(app)}`);
   }
   const { rendered } = situation;
   if (
