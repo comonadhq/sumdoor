@@ -53,18 +53,35 @@ const slowAnswer = async (db: Database) => db.execute(sql`select 1 as answer fro
 
 const rawAnswer = async (db: Database) => db.$client`select 1 as answer`;
 
-async function resettingProxy(target: URL) {
-  let resetNextWrite = false;
+function adminShutdownMessage(): Buffer {
+  const fields = Buffer.from(
+    "SFATAL\0VFATAL\0C57P01\0Mterminating connection due to administrator command\0\0",
+  );
+  const header = Buffer.alloc(5);
+  header.write("E");
+  header.writeInt32BE(fields.length + 4, 1);
+  return Buffer.concat([header, fields]);
+}
+
+type Fault = "reset" | "admin-shutdown-at-start";
+
+async function faultyProxy(target: URL) {
+  let next: Fault | undefined;
   const server = net.createServer((client) => {
     const upstream = net.connect(Number(target.port), target.hostname);
+    let started = false;
     client.on("data", (chunk) => {
-      if (!resetNextWrite) {
+      const opening = !started;
+      started = true;
+      const fault = next === "admin-shutdown-at-start" && !opening ? undefined : next;
+      if (fault !== undefined) next = undefined;
+      if (fault === undefined) {
         upstream.write(chunk);
         return;
       }
-      resetNextWrite = false;
       upstream.destroy();
-      client.resetAndDestroy();
+      if (fault === "reset") client.resetAndDestroy();
+      else client.end(adminShutdownMessage());
     });
     upstream.on("data", (chunk) => client.write(chunk));
     upstream.on("close", () => client.destroy());
@@ -84,8 +101,8 @@ async function resettingProxy(target: URL) {
   url.port = String(port);
   return {
     url: url.toString(),
-    resetNextWrite: () => {
-      resetNextWrite = true;
+    failNextWrite: (fault: Fault) => {
+      next = fault;
     },
     close: () => server.close(),
   };
@@ -115,15 +132,37 @@ describe("withReconnect", () => {
   });
 
   test("a statement whose socket is reset, as after a suspend and resume, answers on a fresh connection", async () => {
-    const proxy = await resettingProxy(new URL(DATABASE_URL));
+    const proxy = await faultyProxy(new URL(DATABASE_URL));
     try {
       await withDatabase(proxy.url, async (db) => {
         await rawAnswer(db);
-        proxy.resetNextWrite();
+        proxy.failNextWrite("reset");
         await expect(rawAnswer(db)).rejects.toMatchObject({ code: "ECONNRESET" });
 
         await rawAnswer(db);
-        proxy.resetNextWrite();
+        proxy.failNextWrite("reset");
+        let attempts = 0;
+        const rows = await withReconnect(() => {
+          attempts += 1;
+          return rawAnswer(db);
+        });
+        expect([...rows]).toEqual([{ answer: 1 }]);
+        expect(attempts).toBe(2);
+      });
+    } finally {
+      proxy.close();
+    }
+  });
+
+  test("a connection the server ends with 57P01 while it opens answers on a fresh connection", async () => {
+    const proxy = await faultyProxy(new URL(DATABASE_URL));
+    try {
+      await withDatabase(proxy.url, async (db) => {
+        proxy.failNextWrite("admin-shutdown-at-start");
+        await expect(rawAnswer(db)).rejects.toMatchObject({ code: "57P01" });
+      });
+      await withDatabase(proxy.url, async (db) => {
+        proxy.failNextWrite("admin-shutdown-at-start");
         let attempts = 0;
         const rows = await withReconnect(() => {
           attempts += 1;
