@@ -3,13 +3,8 @@
 alter role nech_api password 'nech_api';
 alter role nech_jobs password 'nech_jobs';
 
--- Personas (B02/S2; RUNBOOK §local, "Seeded personas"). Each is an auth user with an email
--- identity, so the sign-up trigger creates its `users` row and Space exactly as a real sign-up does
--- and GoTrue can sign it in; the onboarding answers are then written as `profile.update` will write
--- them (DZ-77). The owner's market is seeded data, never a default in code (D58, ADR 0012 D1):
--- GBP / GB / Europe/London. The other User is onboarded in a second market. Idempotent: a second run
--- inserts nothing, rewrites the same values and keeps the first onboarded_at.
--- One DO block, so the personas are written together or not at all.
+-- Each persona is an auth user with an email identity, so GoTrue can sign it in.
+-- The market of each persona is seed data, never a default in code (D58, ADR 0012 D1).
 do $seed$
 begin
   with persona (id, email) as (
