@@ -47,7 +47,7 @@ const STATUS = [
 const FAKES = {
   docker: '#!/bin/sh\n[ "$1" = info ] && [ -e "$FAKE_UP/dockerd" ]\n',
   dockerd: `#!/bin/sh\nprintf 'dockerd|%s\\n' "$*" >> "$FAKE_LOG"\n: > "$FAKE_UP/dockerd"\n`,
-  id: '#!/bin/sh\n[ "$1" = -u ] && printf \'%s\\n\' "${FAKE_UID:-1000}"\n',
+  id: `#!/bin/sh\n[ "$1" = -u ] && printf '%s\\n' "\${FAKE_UID:-1000}"\n`,
   curl: `#!/bin/sh\nfor url; do :; done\nport=$(printf '%s' "$url" | sed 's#^[a-z]*://[^:/]*:\\([0-9]*\\).*#\\1#')\n[ -e "$FAKE_UP/$port" ]\n`,
 } as const;
 
