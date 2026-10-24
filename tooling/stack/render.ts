@@ -151,6 +151,8 @@ export function laneEnv(bases: StackBases): ReadonlyMap<string, string> {
     ["PORT", String(app.api)],
     ["DATABASE_URL", `postgresql://nech_api:nech_api@127.0.0.1:${db}/postgres`],
     ["NECH_CORS_ORIGINS", laneOrigin(bases)],
+    ["NECH_WEBSITE_PORT", String(app.website)],
+    ["NECH_DASHBOARD_PORT", String(app.dashboard)],
   ]);
 }
 

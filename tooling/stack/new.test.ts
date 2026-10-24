@@ -272,6 +272,8 @@ const LANE_ENV = [
   "PORT=3592",
   "DATABASE_URL=postgresql://nech_api:nech_api@127.0.0.1:59922/postgres",
   "NECH_CORS_ORIGINS=http://localhost:3591",
+  "NECH_WEBSITE_PORT=3590",
+  "NECH_DASHBOARD_PORT=3591",
   "",
 ].join("\n");
 const PORT_MAP = [

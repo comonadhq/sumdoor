@@ -272,6 +272,7 @@ Rule: **no job that runs PR code holds a hosted credential.**
 | `SUPABASE_URL` | `http://127.0.0.1:54821` (lanes `+1` of their base) |
 | `NEXT_PUBLIC_SUPABASE_URL` and the publishable / secret keys | the keys the local Supabase CLI prints at start, rewritten by `stack:new` or `dev-bootstrap`; never reproduced here |
 | `PORT` | `3502`, the port `apps/api` binds; unset or blank also means `3502` (lanes: `3512` · `3522` · `3532` · `3542`) |
+| `NECH_WEBSITE_PORT`, `NECH_DASHBOARD_PORT` | written by `stack:new` on a lane only: `3510` and `3511` · `3520` and `3521` · `3530` and `3531` · `3540` and `3541`. The `dev` and `start` scripts of `apps/website` and `apps/dashboard` read them from the `.env` in their own folder. They are not set on the default stack, where the two apps bind `3500` and `3501` (DS-135) |
 | `NECH_API_URL` | `http://localhost:3502` (lanes: `3512` · `3522` · `3532` · `3542`) |
 | `NECH_APP_URL` | `https://app.nech.localhost` on the default stack; a lane uses its raw dashboard origin |
 | `NECH_CORS_ORIGINS` | the lane's dashboard origin, on lanes |

@@ -148,6 +148,8 @@ describe("renderEnv", () => {
         "DATABASE_URL=postgresql://nech_api:nech_api@127.0.0.1:56722/postgres",
         "OTHER=kept",
         "NECH_CORS_ORIGINS=http://localhost:3511",
+        "NECH_WEBSITE_PORT=3510",
+        "NECH_DASHBOARD_PORT=3511",
         "",
       ].join("\n"),
     });
