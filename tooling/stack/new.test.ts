@@ -1,11 +1,13 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync, readlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { parseDownArgs } from "./down";
 import { type StackRepo, stackRepo } from "./fixture";
 import { LANE_PORTS, type Lane, type StackBases } from "./lanes";
 import { parseArgs, refusals, resolveBases, type Situation } from "./new";
 
 const NEW = join(import.meta.dir, "new.ts");
+const RUNBOOK = join(import.meta.dir, "../../docs/RUNBOOK.md");
 const USAGE =
   "usage: bun run stack:new <a|b|c|ops> [--base <n>] [--app-base <n>] [--no-start] [--force]";
 
@@ -370,5 +372,26 @@ describe("bun run seed and bun run reset", () => {
     expect(repo.calls()).toEqual([
       `${repo.root}/packages/supabase|db reset --local --workdir .stack/c`,
     ]);
+  });
+});
+
+function runbookUsage(text: string): string[] {
+  const start = text.indexOf("\n## §stack:new");
+  if (start < 0) return [];
+  const end = text.indexOf("\n## ", start + 1);
+  const section = text.slice(start, end < 0 ? undefined : end);
+  const block = /```sh\n([\s\S]*?)```/.exec(section)?.[1] ?? "";
+  return block
+    .split("\n")
+    .map((line) => line.trim().replace(/\s+/g, " "))
+    .filter((line) => line !== "");
+}
+
+describe("RUNBOOK §stack:new", () => {
+  test("its usage block lists the flags stack:new and stack:down take", () => {
+    const usage = [parseArgs([]), parseDownArgs([])].map((parsed) =>
+      parsed.ok ? "parsed with no lane" : parsed.problem.replace(/^usage: /, ""),
+    );
+    expect(runbookUsage(readFileSync(RUNBOOK, "utf8"))).toEqual(usage);
   });
 });

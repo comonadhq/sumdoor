@@ -267,9 +267,10 @@ Rule: **no job that runs PR code holds a hosted credential.**
 
 | Variable | Local value |
 |---|---|
+| `NECH_STACK_LANE` | the lane key `a`, `b`, `c` or `ops`, on the first line of a lane's `.env`, written by `stack:new`. `bun run seed` and `bun run reset` read it. It is not set on the default stack, and `dev-bootstrap` refuses a `.env` that sets it (DS-129) |
 | `DATABASE_URL` | `postgresql://nech_api:nech_api@127.0.0.1:54822/postgres` on the default stack; a lane uses its own db port (`56722` · `56822` · `56922` · `57022`) |
 | `SUPABASE_URL` | `http://127.0.0.1:54821` (lanes `+1` of their base) |
-| `NEXT_PUBLIC_SUPABASE_URL` and the publishable / secret keys | the keys the local Supabase CLI prints at start, rewritten by `stack:new`; never reproduced here |
+| `NEXT_PUBLIC_SUPABASE_URL` and the publishable / secret keys | the keys the local Supabase CLI prints at start, rewritten by `stack:new` or `dev-bootstrap`; never reproduced here |
 | `PORT` | `3502`, the port `apps/api` binds; unset or blank also means `3502` (lanes: `3512` · `3522` · `3532` · `3542`) |
 | `NECH_API_URL` | `http://localhost:3502` (lanes: `3512` · `3522` · `3532` · `3542`) |
 | `NECH_APP_URL` | `https://app.nech.localhost` on the default stack; a lane uses its raw dashboard origin |

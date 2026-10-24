@@ -22,7 +22,7 @@
 
 ## §local — development environment
 
-Apps run on fixed ports behind the machine-global portless proxy (TLS on; routes persisted in `~/.portless/routes.json`). Only the Next apps go through portless; **the api and Supabase stay on raw ports** so Realtime, SSE and auth bypass the proxy. Nech owns the `35xx` app block and the `548xx` Supabase block; every other block is used by other local projects on the owner's machine (D63).
+Apps run on fixed ports behind the machine-global portless proxy (TLS on; routes persisted in `~/.portless/routes.json`). Only the Next apps go through portless; **the api and Supabase stay on raw ports** so Realtime, SSE and auth bypass the proxy. Nech owns the `35xx` app block, the `548xx` Supabase block of the default stack and the four lane blocks in the table below. Other local projects on the owner's machine use the `FORBIDDEN_BASES` blocks and the app ranges listed under the table (D63).
 
 **The aliases are already registered** (2026-10-08): `~/.portless/routes.json` carries `nech.localhost → 3500`, `app.nech.localhost → 3501` and `docs.nech.localhost → 3503` beside other local projects' routes, and `~/Projects/portless-up.sh` re-creates them after a proxy reset. Check with `portless list`; run the lines below only if one is missing.
 
@@ -42,7 +42,7 @@ Default stack (`packages/supabase/supabase/config.toml`, `project_id = "nech"`; 
 | docs | https://docs.nech.localhost | 3503 |
 | Supabase shadow · api · db · studio · mailpit · smtp · analytics · vector | http://127.0.0.1:5482x | 54820 · 54821 · 54822 · 54823 · 54824 · 54825 · 54827 · 54828 |
 
-Lane stacks (`bun run stack:new <lane>`, §stack:new). App block: website +0, dashboard +1, api +2, docs +3. Supabase block: the base **is the shadow port**; api +1, db +2, studio +3, mailpit +4, smtp +5, analytics +7, vector +8.
+Lane stacks (`bun run stack:new <lane>`, §stack:new). App block: website +0, dashboard +1, api +2, docs +3. Supabase block: the base **is the shadow port**; api +1, db +2, studio +3, mailpit +4, smtp +5, analytics +7, vector +8. The rendered `config.toml` also gives the edge inspector +6 and the pooler, which stays off, +9. Measured on Supabase CLI 2.120.0 (B04/S5), a lane that is up listens on +1 to +5 and +7. Its shadow (+0) and vector (+8) ports do not listen.
 
 | Lane | `project_id` | website | dashboard | api | docs | shadow | api | db | studio | mailpit | smtp | analytics | vector |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -52,34 +52,52 @@ Lane stacks (`bun run stack:new <lane>`, §stack:new). App block: website +0, da
 | c | `nech-c` | 3530 | 3531 | 3532 | 3533 | 56920 | 56921 | 56922 | 56923 | 56924 | 56925 | 56927 | 56928 |
 | ops | `nech-ops` | 3540 | 3541 | 3542 | 3543 | 57020 | 57021 | 57022 | 57023 | 57024 | 57025 | 57027 | 57028 |
 
-`tooling/stack/lanes.ts` `FORBIDDEN_BASES = [54320, 54330, 54420, 54520, 54620, 54720, 56020, 56120, 56220, 56320, 56420, 56520, 56620]` (D63, measured 2026-10-08): `54320` is the Supabase CLI default; `54330`, `54420`, `54520`, `54620`, `54720` and `56020`–`56620` are used by other local projects on the owner's machine. `stack:new` refuses them whatever `--base` says. App ports are taken too: `30xx` (framework defaults); `31xx`, `32xx`, `33xx` and `3400`–`3479`, used by other local projects on the owner's machine; `8899` (`subdomain.localhost`).
+`tooling/stack/lanes.ts` `FORBIDDEN_BASES = [54320, 54330, 54420, 54520, 54620, 54720, 56020, 56120, 56220, 56320, 56420, 56520, 56620]` (D63, measured 2026-10-08): `54320` is the Supabase CLI default; `54330`, `54420`, `54520`, `54620`, `54720` and `56020`–`56620` are used by other local projects on the owner's machine. `stack:new` refuses a Supabase block (base to base + 9) that overlaps one of their blocks, whatever `--base` says. App ports are taken too: `30xx` (framework defaults); `31xx`, `32xx`, `33xx` and `3400`–`3479`, used by other local projects on the owner's machine; `8899` (`subdomain.localhost`). `stack:new` refuses an app block (base to base + 3) that overlaps 3500–3503 or the block of another lane. It also refuses a block with a port that listens. It does not refuse these ranges by number, so pick an `--app-base` outside them (DS-128).
 
-**Bootstrap** (`bun run dev-bootstrap` → `tooling/scripts/dev-bootstrap.sh`): checks `.bun-version`, Docker, the pinned Supabase CLI and the three portless aliases (prints the lines above if missing); renders the root `.env` from `.env.example` for the default stack; `supabase start` on 5482x; `supabase migration up`; `bun run seed`; prints the port map. Then:
+**Bootstrap** (`bun run dev-bootstrap` → `tooling/scripts/dev-bootstrap.sh`, DS-127) starts the shared default stack in a new cloud container or in the main checkout. It refuses with exit 2 and starts nothing when one of these is true:
+
+- `.env` names a lane (`NECH_STACK_LANE`).
+- `docker`, `supabase`, `bun` or `curl` is missing.
+- `node_modules` is missing. Run `bun install` first.
+- The Docker daemon does not run, and no `dockerd` can start it.
+
+Otherwise it does these steps. Exit 1 names the step that failed.
+
+1. It starts `dockerd` when the daemon does not run.
+2. It runs `supabase start` on 5482x. On a new volume, that start also applies the migrations and `seed.sql`.
+3. It writes the four keys from `supabase status` into the root `.env`. When `.env` is missing, it renders `.env` from `.env.example` first.
+4. It links each missing `apps/<app>/.env` to the root `.env`.
+5. It starts the api and the dashboard with `bun run dev` in the background, but not an app that already answers. Then it waits up to 60 s for `/health` and up to 180 s for the dashboard.
+6. It prints the URL map: `http://localhost:3501`, `http://localhost:3502`, the Supabase, db, Studio and Mailpit URLs from `supabase status`, and the log folder `.cache/dev-bootstrap/`.
+
+A second run starts nothing and prints the same map. The script does not examine `.bun-version`, the Supabase CLI version or the portless aliases. Then:
 
 ```sh
-bun dev                                  # all apps on the default stack
-bun run dev:web | dev:app | dev:api | dev:docs
-bun run dev:jobs                         # trigger dev — default stack only (one TRIGGER_PROJECT_REF per machine)
-bun run test · bun run docs:check · bun run typecheck · bun run build   # gates, via tooling/gates.ts, never &&
-bun run shots --routes /transactions,/flow                              # D64 screenshots on your lane stack
-bun run session start|checkpoint|handoff|resume|stale B07/S2           # D65
+bun dev                                  # api, dashboard and website on the default stack
+bunx turbo dev --filter=@nech/dashboard  # one app; also @nech/api and @nech/website (@nech/docs lands B04/S2)
+# trigger dev in apps/jobs [lands B04/S3]: default stack only (one TRIGGER_PROJECT_REF per machine)
+bun run test · bun run typecheck · bun run build   # gates, never &&; tooling/gates.ts and bun run docs:check land B03/S1
+bun run shots --routes /transactions,/flow         # D64 screenshots on your lane stack [stub B04/S6, full B06/S6]
+bun run session start|checkpoint|handoff|resume|stale B07/S2           # D65 [lands B03/S4]
 stripe listen --forward-to http://localhost:3502/webhook/stripe        # B34: Stripe test-mode Events to the local api (DZ-79)
 ```
 
 **Billing locally** (B34, DZ-79): `stripe listen` prints the webhook signing secret for `STRIPE_WEBHOOK_SECRET` in your `.env`; trial end, renewal reminders and cooling-off are exercised on Stripe test clocks — one clock per scenario (trial → `lapsed`; renewal → reminder; cooling-off cancel → refund), advanced in test mode — never by editing dates in the database. §billing has the hosted procedures.
 
-**Seed and reset** (skill `seed-and-reset`, B04): `bun run seed` and `bun run reset` run freely on a lane stack you own. On the **shared default stack, never** `bun run supabase:reset` / `supabase db reset` — it belongs to the owner's browser sessions and the only `trigger dev` worker; to start clean, reset your own lane (`bun run stack:down <lane> --purge && bun run stack:new <lane>`). Re-seed after every `bun run test` on any stack (`bun run test ; bun run seed` — pgTAP and query suites write). Seed data is synthetic only — the `pr-screenshots` bucket is public (D64); the owner's CSV fixtures (T10, D58) live in the private fixtures folder outside the repo and reach the repo only as anonymised goldens.
+**Seed and reset** (skill `seed-and-reset` [lands B03/S5]): `bun run seed` and `bun run reset` work only on a lane stack that this worktree rendered. Each one reads `NECH_STACK_LANE` from `.env`. It refuses unless `packages/supabase/.stack/<lane>/supabase/config.toml` holds `project_id = "nech-<lane>"` (DS-130). `seed` runs `psql` on each file of the lane's `[db.seed] sql_paths`, so it loads the same files as `supabase start` and `reset`. `reset` runs `supabase db reset --local --workdir .stack/<lane>`.
 
-**Seeded personas** (names fixed here so REVIEW §3 and briefs can cite them; B04 lands the seed). Sign-in is email OTP read from Mailpit (`http://127.0.0.1:54824`); e2e injects session cookies. An e2e that onboards or adds data mints its own User per test through `tooling/auth/mint-user.ts` and never writes `fresh@` or `empty@` (AGENTS.md §9, test residue).
+On the **shared default stack, never** run `supabase db reset` or the `db:reset` script of `packages/supabase`. The default stack belongs to the owner's browser sessions and the only `trigger dev` worker. A new volume of the default stack gets its seed from `supabase start`, and that seed is `seed.sql` only. To start a lane clean, run `bun run stack:down <lane> --purge && bun run stack:new <lane> --force`. The `--force` is necessary because `stack:down` keeps `.env`. Re-seed your lane after every `bun run test` (`bun run test ; bun run seed`), because pgTAP and query suites write. Seed data is synthetic only — the `pr-screenshots` bucket is public (D64); the owner's CSV fixtures (T10, D58) live in the private fixtures folder outside the repo and reach the repo only as anonymised goldens.
+
+**Seeded personas** (names fixed here so REVIEW §3 and briefs can cite them). B04/S5 lands the seed: `seed.sql` on every stack, and `seed/screenshots.sql` and `seed/lanes/<lane>.sql` on a lane stack only (DS-130). Sign-in is email OTP read from Mailpit, once B04/S5b lands the sign-in pages. Mailpit is `http://127.0.0.1:54824` on the default stack, and base + 4 on a lane. e2e injects session cookies. An e2e that onboards or adds data mints its own User for each test through `tooling/auth/mint-user.ts` [lands B04/S5b]. It never writes `fresh@` or `empty@` (AGENTS.md §9, test residue).
 
 | Persona | Who | Proves |
 |---|---|---|
-| `owner@nech.localhost` | the owner's Space, onboarded, GBP / UK / `Europe/London` (D58), 12 months of synthetic Transactions across Monzo-, Revolut-, Amex-, EU- and US-shaped Accounts | ALLOW rows |
-| `other@nech.localhost` | a second User, onboarded, with their own Space and three Accounts | DENY = absence |
-| `admin@nech.localhost` | a User, onboarded, whose row is in `private.platform_admin` (`governance`), TOTP enrolled | the `(admin)` plane at AAL2; FORBIDDEN below AAL2 |
-| `fresh@nech.localhost` | signed up, not onboarded (`home_country`, `base_currency` and `onboarded_at` null; DZ-77); read-only — never written by a test | `/onboarding` screenshots |
-| `empty@nech.localhost` | onboarded `US` / `USD` / `en-US` / `America/New_York`, no Accounts; read-only — never written by a test | empty-state screenshots on non-UK formats (`design-system.md` §4.1) |
-| `pat-read` | API key `nech_pat_…` on the owner's Space, scopes `*.read`, printed by `seed` and written to `.env.seed` | 403 with `requiredScope`; `disabled_tools` |
+| `owner@nech.localhost` | the owner's Space, onboarded GBP / GB / `en-GB` / `Europe/London` (D58). It has no Accounts yet. B07/S8 adds its Accounts and twelve months of synthetic Transactions in `seed/lanes/a.sql`, which only lane `a` loads today (DS-130) | ALLOW rows |
+| `other@nech.localhost` | a second User with their own Space, onboarded EUR / DE / `de-DE` / `Europe/Berlin`. B07/S8 adds their three Accounts | DENY = absence |
+| `admin@nech.localhost` | a User onboarded GBP / GB / `en-GB` / `Europe/London`, whose row is in `private.platform_admin` (`governance`). It has no TOTP factor, because the local `[auth.mfa.totp]` is off (DS-131) | the `(admin)` plane at AAL2; FORBIDDEN below AAL2 |
+| `fresh@nech.localhost` | signed up, not onboarded (`home_country`, `base_currency` and `onboarded_at` null; DZ-77); in `seed/screenshots.sql`, so on lane stacks only; read-only, never written by a test | `/onboarding` screenshots |
+| `empty@nech.localhost` | onboarded `US` / `USD` / `en-US` / `America/New_York`, no Accounts; in `seed/screenshots.sql`, so on lane stacks only; read-only, never written by a test | empty-state screenshots on non-UK formats (`design-system.md` §4.1) |
+| `pat-read` | the synthetic API key `nech_pat_seedPatReadLocalStacksOnlySyntheticKey00000` on the owner's Space and User, with the 18 `<context>.read` scopes of ADR 0011 D4. `private.api_keys` holds its sha256 in hex and the hint `0000`. The key is in `seed.sql`, and no file `.env.seed` exists (DS-132) | 403 with `requiredScope`; `disabled_tools` |
 | `nech_jobs` | the Postgres role, local password `nech_jobs` | cannot read `private.*` except via `SECURITY DEFINER` |
 
 **LLM locally:** the `fake` extraction/enrichment provider replays goldens; set `AI_GATEWAY_API_KEY` in your `.env` only when you need a real call, and never in CI.
@@ -124,18 +142,35 @@ After the `migrate` job has applied the schema (DEPLOYMENT §4), configure Auth 
 The default stack is committed, is what CI starts, and `stack:new` never touches it. It belongs to the main checkout (`~/Projects/nech`): the owner's browser sessions and the only `trigger dev` worker (`programme.md` §3 rule 7). Every lane worktree, `ops` included, runs its own stack.
 
 ```sh
-bun run stack:new  <a|b|c|ops> [--base <n>] [--app-base <n>] [--trigger-ref <ref>] [--no-start] [--force]
-bun run stack:down <lane> [--purge]
+bun run stack:new  <a|b|c|ops> [--base <n>] [--app-base <n>] [--no-start] [--force]
+bun run stack:down <a|b|c|ops> [--purge]
 ```
 
-`stack:new` resolves the lane and both port bases from the §local table, refuses anything that would collide (the shared stack by name and by port, a base in `FORBIDDEN_BASES`, another lane's block, a port already listening, a lane already rendered on a different block), and only then writes:
+`stack:new` resolves the lane and its two port bases. A flag wins, then the render of the lane in this worktree, then the §local table. Then it refuses each of these, and only then writes (DS-128):
 
-1. `packages/supabase/.stack/<lane>/supabase/config.toml` rendered from `packages/supabase/supabase/config.toml.template` (`project_id = "nech-<lane>"`, the lane's ports, `site_url` and redirect list from the lane's dashboard port) — gitignored, so a lane's PR carries no config diff.
-2. Symlinks from that rendered `supabase/` back to the committed `packages/supabase/supabase/{migrations,schemas,seed.sql,seed,templates,tests}` — one set of SQL for every lane, never a copy.
-3. The worktree's root `.env`, **rendered from `.env.example`** with the lane's ports and origins (`NECH_API_URL`, `NECH_APP_URL`, `NECH_CORS_ORIGINS`, `NEXT_PUBLIC_*`, `DATABASE_URL`, `SUPABASE_URL`, `SMTP_URL`, `TRIGGER_PROJECT_REF=` empty), plus the `apps/*/.env` symlinks. An existing `.env` is refused unless `--force` (moved to `.env.bak-<ISO>`). A copied `.env` is how a lane writes to another lane's database — the tool never copies one.
-4. Unless `--no-start`: `supabase start`, the minted keys rewritten into `.env`, `migration up`, `seed`; then the port map.
+- the shared stack by name (`default`, `nech`) and by port;
+- a block that overlaps a `FORBIDDEN_BASES` block or the block of another lane;
+- a port that already listens;
+- a lane that this worktree rendered on a different block;
+- an existing `.env`, or a file where a `.env` link goes, without `--force`;
+- a name in `.env.example` that it does not render and whose value points at the default stack.
 
-Rules: every Supabase CLI command for a lane runs from `packages/supabase` with `--workdir .stack/<lane>` (`supabase db push --local --workdir .stack/<lane>`, then `supabase migration list --local --workdir .stack/<lane>`) — a bare `--local` acts on the shared default stack (AGENTS.md §9). A lane runs `bun dev` with its own `.env` and reaches its dashboard at `http://localhost:3511` (`a`), `3521` (`b`), `3531` (`c`) or `3541` (`ops`) — no portless alias per lane; `trigger dev` runs on the default stack only; `stack:down <lane> --purge` before re-rendering a lane on a different block (Supabase identifies a stack by `project_id`, so a re-render attaches, it does not move). `lanes.test.ts` fails if the §local tables and `LANE_PORTS` differ in any cell.
+A refusal exits 2, names each problem and writes nothing. `--force` moves the existing `.env` files aside and overrides no other refusal. `stack:new` writes these:
+
+1. `packages/supabase/.stack/<lane>/supabase/config.toml`, rendered from `packages/supabase/supabase/config.toml.template`. It holds `project_id = "nech-<lane>"`, the lane's ports, and a `site_url` and redirect list from the lane's dashboard port. Its `[db.seed] sql_paths` is `["./seed.sql", "./seed/screenshots.sql", "./seed/lanes/<lane>.sql"]`. Git ignores it, so a lane's PR carries no config diff.
+2. Symlinks from that rendered `supabase/` back to each of the committed `packages/supabase/supabase/{migrations,schemas,seed.sql,seed,templates,tests}` that exists (`templates` comes with B04/S5b). So every lane uses one set of SQL, never a copy (DS-129).
+3. The worktree's root `.env`. Its first line is `NECH_STACK_LANE=<lane>`. Then comes `.env.example` with three lane values: `PORT` (the api), `DATABASE_URL` (`nech_api` on the lane's db port) and `NECH_CORS_ORIGINS` (the dashboard origin). A Session that adds a name to `.env.example` with a default-stack value also adds its lane value to `tooling/stack/render.ts`, or `stack:new` refuses (DS-129). Then `stack:new` links `.env` into each `apps/<app>/` with a `package.json` and into `packages/db/`. A `bun` process reads only the `.env` of its own folder. `--force` moves an existing `.env` to `.env.bak-<ISO>`. A copied `.env` is how a lane writes to another lane's database, so the tool never copies one.
+4. Unless `--no-start`, `stack:new` runs `supabase start` and writes the minted `SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and `SUPABASE_SECRET_KEY` into `.env`. Then it runs `migration up` and `bun run seed`. Then it prints the port map, also with `--no-start`. Exit 1 names the step that failed.
+
+Rules: run every Supabase CLI command for a lane from `packages/supabase` with `--workdir .stack/<lane>`. Examples are `supabase db push --local --workdir .stack/<lane>` and then `supabase migration list --local --workdir .stack/<lane>`. A bare `--local` acts on the shared default stack (AGENTS.md §9). `stack:new` and `stack:down` run under `bun --no-env-file`, so an old `.env` never gets to the CLI. Keep one worktree for each lane key (sessions.md §2). Two worktrees that render the same lane share its `project_id`, and so its containers and volume. `stack:new` finds the other worktree only while its ports listen (DS-128).
+
+On a lane, the api binds the lane's api port from `PORT` in the linked `.env` (measured with `bun src/index.ts` in `apps/api` on lane `a`). The lane's auth `site_url` and `NECH_CORS_ORIGINS` name its dashboard origin: `http://localhost:3511` (`a`), `3521` (`b`), `3531` (`c`) or `3541` (`ops`). No lane gets a portless alias. But `apps/dashboard` and `apps/website` still set `next dev -p 3501` and `-p 3500` in their `package.json`. So `bun dev` on a lane takes the app ports of the default stack. On a lane, run only the api until a Session with those two files in its Files reads the lane ports. `trigger dev` runs on the default stack only.
+
+On a lane, the root `bun run test` still runs `tooling/stack/db-types.test.ts` and `tooling/stack/schema-drift.test.ts`, which use the shared default stack. So on a lane, name the packages or test files that you run, until a Session moves those two files to the lane.
+
+`stack:down <lane>` refuses a lane that this worktree did not render, and a render whose `project_id` is not `nech-<lane>`. It runs `supabase stop --workdir .stack/<lane>` and keeps the volumes and the render. `--purge` adds `--no-backup`, which removes the containers and volumes, and then removes `.stack/<lane>` (DS-133). `stack:down` stops only Supabase, so stop the api or `bun dev` first. Before you render a lane on a different block, run `stack:down <lane> --purge`. Supabase identifies a stack by its `project_id`, so a new render attaches to the old stack and does not move it.
+
+A lane rendered before a change to `config.toml.template`, the seed list or the `.env` links keeps its old render. To get the change, run `stack:down <lane>` and then `stack:new <lane> --force`. `lanes.test.ts` fails if the §local tables and `LANE_PORTS` differ in a cell. `new.test.ts` fails if the usage block above differs from the flags of the two tools.
 
 ## §saltedge — Pending → Test → Live/Partner (D25, D26, D49, D50, DZ-82, DZ-84)
 
