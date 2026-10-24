@@ -3,8 +3,8 @@ import { dirname, join } from "node:path";
 import {
   appPorts,
   configOnlyPorts,
-  type Lane,
   LANES,
+  type Lane,
   laneProjectId,
   overlaps,
   reservedBlocks,
