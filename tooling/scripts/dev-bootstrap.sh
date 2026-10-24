@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd "$(dirname "$0")/../.."
+root=$(pwd -P)
+logs=.cache/dev-bootstrap
+api=http://localhost:3502
+dashboard=http://localhost:3501
+
+refuse() {
+  printf 'dev-bootstrap refused, nothing started: %s\n' "$1" >&2
+  exit 2
+}
+
+fail() {
+  printf 'dev-bootstrap: %s\n' "$1" >&2
+  exit 1
+}
+
+answers() {
+  curl -fsS -o /dev/null --max-time 10 "$1" 2>/dev/null
+}
+
+wait_until() {
+  local what=$1 seconds=$2
+  shift 2
+  local deadline=$((SECONDS + seconds))
+  until "$@" >/dev/null 2>&1; do
+    [ "$SECONDS" -lt "$deadline" ] || fail "$what did not answer within ${seconds} s"
+    sleep 1
+  done
+}
+
+start() {
+  local app=$1 url=$2
+  answers "$url" && return 0
+  (cd "apps/$app" && nohup bun run dev </dev/null >"$root/$logs/$app.log" 2>&1 &)
+}
+
+lane=$(sed -n 's/^NECH_STACK_LANE=//p' .env 2>/dev/null || true)
+[ -z "$lane" ] ||
+  refuse ".env belongs to lane $lane (NECH_STACK_LANE=$lane), and dev-bootstrap runs only the shared default stack; move .env aside first"
+for tool in docker supabase bun curl; do
+  command -v "$tool" >/dev/null 2>&1 || refuse "$tool is not installed"
+done
+[ -d node_modules ] || refuse "node_modules is missing; run bun install first"
+docker_running=true
+docker info >/dev/null 2>&1 || docker_running=false
+[ "$docker_running" = true ] || command -v dockerd >/dev/null 2>&1 ||
+  refuse "the Docker daemon is not running and dockerd is not installed; start Docker, then run this again"
+
+mkdir -p "$logs"
+if [ "$docker_running" = false ]; then
+  (nohup dockerd </dev/null >"$logs/dockerd.log" 2>&1 &)
+  wait_until "the Docker daemon (log $logs/dockerd.log)" 60 docker info
+fi
+(cd packages/supabase && supabase start) || fail "supabase start exited $?"
+status=$(cd packages/supabase && supabase status -o env) || fail "supabase status exited $?"
+printf '%s\n' "$status" | bun --no-env-file tooling/stack/render.ts bootstrap-env || exit 1
+for dir in apps/*/; do
+  [ -f "${dir}package.json" ] || continue
+  [ -e "${dir}.env" ] || [ -L "${dir}.env" ] || ln -s ../../.env "${dir}.env"
+done
+
+start api "$api/health"
+start dashboard "$dashboard"
+wait_until "the api at $api/health (log $logs/api.log)" 60 answers "$api/health"
+wait_until "the dashboard at $dashboard (log $logs/dashboard.log)" 180 answers "$dashboard"
+
+value() {
+  printf '%s\n' "$status" | sed -n "s/^$1=\"\(.*\)\"\$/\1/p"
+}
+db=$(value DB_URL)
+db=${db#*@}
+cat <<EOF
+default stack · project nech
+  dashboard  $dashboard
+  api        $api
+  supabase   $(value API_URL)
+  db         ${db%%/*}
+  studio     $(value STUDIO_URL)
+  mailpit    $(value MAILPIT_URL)
+  logs       $logs/
+EOF

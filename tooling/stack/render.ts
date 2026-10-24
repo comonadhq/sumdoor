@@ -1,3 +1,4 @@
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import {
   appPorts,
   configOnlyPorts,
@@ -179,4 +180,22 @@ export function portMap(lane: Lane, bases: StackBases): string {
   ];
   const lines = rows.map(([name, url]) => `  ${name.padEnd(10)} ${url}`);
   return `${[`lane ${lane} · project ${laneProjectId(lane)}`, ...lines].join("\n")}\n`;
+}
+
+if (import.meta.main) {
+  if (process.argv.slice(2).join(" ") !== "bootstrap-env") {
+    process.stderr.write(
+      "usage: supabase status -o env | bun tooling/stack/render.ts bootstrap-env\n",
+    );
+    process.exit(2);
+  }
+  const minted = mintedEnv(parseEnv(await Bun.stdin.text()));
+  if (!minted.ok) {
+    process.stderr.write(
+      `dev-bootstrap: supabase status printed no ${minted.missing.join(", ")}\n`,
+    );
+    process.exit(1);
+  }
+  const current = existsSync(".env") ? ".env" : ".env.example";
+  writeFileSync(".env", setEnv(readFileSync(current, "utf8"), minted.entries));
 }

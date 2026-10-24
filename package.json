@@ -27,6 +27,7 @@
   },
   "scripts": {
     "dev": "turbo dev",
+    "dev-bootstrap": "bash tooling/scripts/dev-bootstrap.sh",
     "build": "turbo build --continue=dependencies-successful",
     "typecheck": "turbo typecheck --continue=dependencies-successful",
     "lint": "turbo lint --force --continue=dependencies-successful",

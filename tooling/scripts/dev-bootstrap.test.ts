@@ -1,0 +1,253 @@
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import {
+  chmodSync,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readlinkSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { type Run, type StackRepo, stackRepo } from "../stack/fixture";
+import { appPorts, DEFAULT_APP_BASE, DEFAULT_PROJECT_ID } from "../stack/lanes";
+
+const REPO = resolve(import.meta.dir, "../..");
+const COPIED = [
+  "tooling/scripts/dev-bootstrap.sh",
+  "tooling/stack/render.ts",
+  "tooling/stack/lanes.ts",
+];
+const SYSTEM_TOOLS = [
+  "bash",
+  "sh",
+  "env",
+  "sed",
+  "mkdir",
+  "sleep",
+  "cat",
+  "dirname",
+  "nohup",
+  "ln",
+];
+const PORTS = appPorts(DEFAULT_APP_BASE);
+
+const STATUS = [
+  "Stopped services: [supabase_imgproxy_nech supabase_pooler_nech]",
+  'API_URL="http://127.0.0.1:59921"',
+  'DB_URL="postgresql://postgres:postgres@127.0.0.1:59922/postgres"',
+  'STUDIO_URL="http://127.0.0.1:59923"',
+  'MAILPIT_URL="http://127.0.0.1:59924"',
+  'PUBLISHABLE_KEY="sb_publishable_fixture"',
+  'SECRET_KEY="sb_secret_fixture"',
+  "",
+].join("\n");
+
+const FAKES = {
+  docker: '#!/bin/sh\n[ "$1" = info ] && [ -e "$FAKE_UP/dockerd" ]\n',
+  dockerd: `#!/bin/sh\nprintf 'dockerd|%s\\n' "$*" >> "$FAKE_LOG"\n: > "$FAKE_UP/dockerd"\n`,
+  curl: `#!/bin/sh\nfor url; do :; done\nport=$(printf '%s' "$url" | sed 's#^[a-z]*://[^:/]*:\\([0-9]*\\).*#\\1#')\n[ -e "$FAKE_UP/$port" ]\n`,
+} as const;
+
+const URL_MAP = [
+  `default stack · project ${DEFAULT_PROJECT_ID}`,
+  `  dashboard  http://localhost:${PORTS.dashboard}`,
+  `  api        http://localhost:${PORTS.api}`,
+  "  supabase   http://127.0.0.1:59921",
+  "  db         127.0.0.1:59922",
+  "  studio     http://127.0.0.1:59923",
+  "  mailpit    http://127.0.0.1:59924",
+  "  logs       .cache/dev-bootstrap/",
+  "",
+].join("\n");
+
+const BOOTSTRAP_ENV = [
+  "PORT=3502",
+  "DATABASE_URL=postgresql://nech_api:nech_api@127.0.0.1:54822/postgres",
+  "NECH_CORS_ORIGINS=",
+  "SUPABASE_URL=http://127.0.0.1:59921",
+  "NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:59921",
+  "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_fixture",
+  "SUPABASE_SECRET_KEY=sb_secret_fixture",
+  "",
+].join("\n");
+
+const SCRIPT_LINE = "$ bash tooling/scripts/dev-bootstrap.sh\n";
+
+function executable(path: string, text: string): void {
+  writeFileSync(path, text);
+  chmodSync(path, 0o755);
+}
+
+function devScript(app: string, port: number): string {
+  const dev = `printf 'dev|${app}\\n' >> "$FAKE_LOG" && : > "$FAKE_UP/${port}"`;
+  return `${JSON.stringify({ scripts: { dev } })}\n`;
+}
+
+interface Bootstrap {
+  readonly repo: StackRepo;
+  readonly bin: string;
+  readonly up: string;
+  readonly run: () => Run;
+}
+
+function bootstrapRepo(): Bootstrap {
+  const repo = stackRepo();
+  try {
+    return fill(repo);
+  } catch (error) {
+    repo.cleanup();
+    throw error;
+  }
+}
+
+function fill(repo: StackRepo): Bootstrap {
+  const bin = join(repo.root, "bin");
+  const up = join(bin, "up");
+  mkdirSync(up);
+  for (const [name, text] of Object.entries(FAKES)) executable(join(bin, name), text);
+  symlinkSync(process.execPath, join(bin, "bun"));
+  for (const tool of SYSTEM_TOOLS) {
+    const path = Bun.which(tool, { PATH: "/usr/bin:/bin" });
+    if (path === null) throw new Error(`${tool} is not in /usr/bin or /bin`);
+    symlinkSync(path, join(bin, tool));
+  }
+  for (const file of COPIED) {
+    mkdirSync(dirname(join(repo.root, file)), { recursive: true });
+    copyFileSync(join(REPO, file), join(repo.root, file));
+  }
+  mkdirSync(join(repo.root, "node_modules"));
+  writeFileSync(join(repo.root, "status.env"), STATUS);
+  writeFileSync(join(repo.root, "apps/api/package.json"), devScript("api", PORTS.api));
+  writeFileSync(
+    join(repo.root, "apps/dashboard/package.json"),
+    devScript("dashboard", PORTS.dashboard),
+  );
+  writeFileSync(join(up, "dockerd"), "");
+  return {
+    repo,
+    bin,
+    up,
+    run: () => repo.bun(["run", "dev-bootstrap"], { PATH: bin, FAKE_UP: up }),
+  };
+}
+
+function devCalls(repo: StackRepo): string[] {
+  return repo
+    .calls()
+    .filter((line) => line.startsWith("dev|"))
+    .sort();
+}
+
+describe("bun run dev-bootstrap", () => {
+  let box: Bootstrap;
+  beforeEach(() => {
+    box = bootstrapRepo();
+  });
+  afterEach(() => box.repo.cleanup());
+
+  test("run twice, starts the stack and each app once, writes .env and prints one URL map", () => {
+    const { repo } = box;
+    const pkg = `${repo.root}/packages/supabase`;
+    const first = box.run();
+    expect(first).toEqual({ exitCode: 0, stdout: URL_MAP, stderr: SCRIPT_LINE });
+    expect(repo.calls().filter((line) => !line.startsWith("dev|"))).toEqual([
+      `${pkg}|start`,
+      `${pkg}|status -o env`,
+    ]);
+    expect(devCalls(repo)).toEqual(["dev|api", "dev|dashboard"]);
+    expect(readFileSync(join(repo.root, ".env"), "utf8")).toBe(BOOTSTRAP_ENV);
+    expect(readlinkSync(join(repo.root, "apps/api/.env"))).toBe("../../.env");
+    expect(readlinkSync(join(repo.root, "apps/dashboard/.env"))).toBe("../../.env");
+
+    const second = box.run();
+    expect(second).toEqual(first);
+    expect(devCalls(repo)).toEqual(["dev|api", "dev|dashboard"]);
+    expect(readFileSync(join(repo.root, ".env"), "utf8")).toBe(BOOTSTRAP_ENV);
+  });
+
+  test("keeps the other lines of an existing .env and rewrites the minted keys", () => {
+    const env = join(box.repo.root, ".env");
+    writeFileSync(env, "SUPABASE_SECRET_KEY=stale\nAI_GATEWAY_API_KEY=kept\n");
+    expect(box.run().exitCode).toBe(0);
+    expect(readFileSync(env, "utf8")).toBe(
+      [
+        "SUPABASE_SECRET_KEY=sb_secret_fixture",
+        "AI_GATEWAY_API_KEY=kept",
+        "SUPABASE_URL=http://127.0.0.1:59921",
+        "NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:59921",
+        "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_fixture",
+        "",
+      ].join("\n"),
+    );
+  });
+
+  test("starts the Docker daemon when Docker is installed and its daemon is not running", () => {
+    rmSync(join(box.up, "dockerd"));
+    expect(box.run()).toMatchObject({ exitCode: 0, stdout: URL_MAP });
+    expect(box.repo.calls().filter((line) => line.startsWith("dockerd|"))).toEqual(["dockerd|"]);
+  });
+
+  test("stops at a failed supabase start and names it", () => {
+    const run = box.repo.bun(["run", "dev-bootstrap"], {
+      PATH: box.bin,
+      FAKE_UP: box.up,
+      FAKE_EXIT: "1",
+    });
+    expect(run).toEqual({
+      exitCode: 1,
+      stdout: "",
+      stderr: `${SCRIPT_LINE}dev-bootstrap: supabase start exited 1\nerror: script "dev-bootstrap" exited with code 1\n`,
+    });
+    expect(box.repo.calls()).toEqual([`${box.repo.root}/packages/supabase|start`]);
+  });
+
+  const refused: [string, (box: Bootstrap) => void, (box: Bootstrap) => void, string][] = [
+    [
+      "Docker that is not installed",
+      ({ bin }) => rmSync(join(bin, "docker")),
+      ({ bin }) => executable(join(bin, "docker"), FAKES.docker),
+      "docker is not installed",
+    ],
+    [
+      "a Docker daemon that is not running when dockerd is not installed",
+      ({ bin, up }) => {
+        rmSync(join(up, "dockerd"));
+        rmSync(join(bin, "dockerd"));
+      },
+      ({ bin }) => executable(join(bin, "dockerd"), FAKES.dockerd),
+      "the Docker daemon is not running and dockerd is not installed; start Docker, then run this again",
+    ],
+    [
+      "a .env that a lane stack rendered",
+      ({ repo }) => writeFileSync(join(repo.root, ".env"), "NECH_STACK_LANE=a\nPORT=3512\n"),
+      ({ repo }) => rmSync(join(repo.root, ".env")),
+      ".env belongs to lane a (NECH_STACK_LANE=a), and dev-bootstrap runs only the shared default stack; move .env aside first",
+    ],
+    [
+      "a worktree with no node_modules",
+      ({ repo }) => rmSync(join(repo.root, "node_modules"), { recursive: true }),
+      ({ repo }) => mkdirSync(join(repo.root, "node_modules")),
+      "node_modules is missing; run bun install first",
+    ],
+  ];
+  for (const [name, plant, heal, problem] of refused) {
+    test(`refuses ${name}, writes nothing and starts nothing; healed, it runs`, () => {
+      plant(box);
+      const before = box.repo.tree();
+      expect(box.run()).toEqual({
+        exitCode: 2,
+        stdout: "",
+        stderr: `${SCRIPT_LINE}dev-bootstrap refused, nothing started: ${problem}\n`,
+      });
+      expect(box.repo.tree()).toEqual(before);
+      expect(box.repo.calls()).toEqual([]);
+      expect(existsSync(join(box.repo.root, ".cache"))).toBe(false);
+
+      heal(box);
+      expect(box.run()).toMatchObject({ exitCode: 0, stdout: URL_MAP });
+    });
+  }
+});
