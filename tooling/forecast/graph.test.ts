@@ -156,15 +156,27 @@ describe("§5 Depends on", () => {
     ["B01", "T2", numbered(2), ["T2 → *"]],
     [
       "B04",
-      "B02, T5, T6, T7; B03/S3 before S4 and S6",
-      lettered(numbered(6), ["S2"]),
-      ["B02 → *", "T5 → *", "T6 → *", "T7 → *", "B03/S3 → S4, S6"],
+      "B02; T5, T6, T7 for S1, S2, S2b, S3, S4 and S6; B03/S3 before S4 and S6",
+      lettered(numbered(6), ["S2", "S5"]),
+      [
+        "B02 → *",
+        "T5 → S1, S2, S2b, S3, S4, S6",
+        "T6 → S1, S2, S2b, S3, S4, S6",
+        "T7 → S1, S2, S2b, S3, S4, S6",
+        "B03/S3 → S4, S6",
+      ],
     ],
     [
       "B05",
-      "B02; B04/S5 before S1; B03/S2 before S5; B06/S4 before S6",
+      "B02; B04/S5 before S1; B04/S5b before S2b and S3b; B03/S2, B04/S4 before S5; B06/S4 before S6",
       lettered(numbered(6), ["S2", "S3"]),
-      ["B02 → *", "B04/S5 → S1", "B03/S2 → S5", "B06/S4 → S6"],
+      ["B02 → *", "B04/S5 → S1", "B04/S5b → S2b, S3b", "B03/S2 → S5", "B04/S4 → S5", "B06/S4 → S6"],
+    ],
+    [
+      "B06",
+      "B02, P4; B04/S5b before S1 and S5; B05/S2b before S4 and S5; B04/S6 before S6",
+      lettered(numbered(6), ["S1", "S4"]),
+      ["B02 → *", "P4 → *", "B04/S5b → S1, S5", "B05/S2b → S4, S5", "B04/S6 → S6"],
     ],
     [
       "B08",
@@ -1071,14 +1083,14 @@ describe("the live documents", () => {
 
   test("B04's run order is the one its brief and §2 state", () => {
     const listed = parseBriefSessions("B04", brief("B04"));
-    expect(brief("B04")).toContain("so it runs fourth, after S2b and before S3 and S4");
-    expect(waves).toContain("B04/S1, S2, S2b and S5 in that order");
-    expect(waves).toContain("B04/S3, S4 and S6");
-    const fourth = listed.filter((name) => name !== "S5");
-    fourth.splice(3, 0, "S5");
-    expect(fourth).toEqual([...(RULES.runOrder.B04 ?? [])]);
+    expect(brief("B04")).toContain("so they run first and second, before S1 (DZ-89)");
+    expect(waves).toContain("B04/S5, the first B04 Session");
+    expect(waves).toContain("B04/S5b, S1, S2, S2b, S3, S4 and S6 run in that order");
+    const local = ["S5", "S5b"];
+    const first = [...local, ...listed.filter((name) => !local.includes(name))];
+    expect(first).toEqual([...(RULES.runOrder.B04 ?? [])]);
     expect(graph.sessions.filter((one) => one.block === "B04").map((one) => one.name)).toEqual(
-      fourth,
+      first,
     );
   });
 
