@@ -1071,10 +1071,11 @@ describe("the live documents", () => {
 
   test("B04's run order is the one its brief and §2 state", () => {
     const listed = parseBriefSessions("B04", brief("B04"));
-    expect(brief("B04")).toContain("so it runs first, before S1 (DZ-89)");
+    expect(brief("B04")).toContain("so they run first and second, before S1 (DZ-89)");
     expect(waves).toContain("B04/S5, the first B04 Session");
-    expect(waves).toContain("B04/S1, S2, S2b, S3, S4 and S6 in that order");
-    const first = ["S5", ...listed.filter((name) => name !== "S5")];
+    expect(waves).toContain("B04/S5b, S1, S2, S2b, S3, S4 and S6 run in that order");
+    const local = ["S5", "S5b"];
+    const first = [...local, ...listed.filter((name) => !local.includes(name))];
     expect(first).toEqual([...(RULES.runOrder.B04 ?? [])]);
     expect(graph.sessions.filter((one) => one.block === "B04").map((one) => one.name)).toEqual(
       first,
