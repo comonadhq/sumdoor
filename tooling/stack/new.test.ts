@@ -1,5 +1,12 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { readdirSync, readFileSync, readlinkSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  readlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { parseDownArgs } from "./down";
 import { type StackRepo, stackRepo } from "./fixture";
@@ -431,6 +438,24 @@ describe("bun run seed and bun run reset", () => {
 
   test("refuse a worktree whose .env names no rendered lane, and call nothing", () => {
     writeFileSync(join(repo.root, ".env"), "PORT=3502\n");
+    for (const script of ["seed", "reset"]) {
+      expect(repo.bun(["run", script])).toMatchObject({
+        exitCode: 1,
+        stderr: expect.stringContaining(
+          `${script}: .env names no lane stack this worktree rendered; run bun run stack:new <lane>`,
+        ),
+      });
+    }
+    expect(repo.calls()).toEqual([]);
+  });
+
+  test("refuse a lane name that leads to a render whose project_id is not nech-<lane>", () => {
+    copyFileSync(
+      join(import.meta.dir, "../../packages/supabase/supabase/config.toml"),
+      join(repo.root, "packages/supabase/supabase/config.toml"),
+    );
+    mkdirSync(join(repo.root, "packages/supabase/.stack"));
+    writeFileSync(join(repo.root, ".env"), "NECH_STACK_LANE=..\n");
     for (const script of ["seed", "reset"]) {
       expect(repo.bun(["run", script])).toMatchObject({
         exitCode: 1,
