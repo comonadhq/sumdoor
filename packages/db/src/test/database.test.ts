@@ -7,7 +7,12 @@ import { resolve } from "node:path";
 const PACKAGE = resolve(import.meta.dir, "../..");
 // A reserved port no service binds; the connection is refused at once.
 const NOWHERE = "postgresql://nech_api:nech_api@127.0.0.1:1/postgres";
-const DATABASE_BACKED = ["src/vocabularies.test.ts", "src/types/round-trip.test.ts"];
+const DATABASE_BACKED = [
+  "src/client.test.ts",
+  "src/retry.test.ts",
+  "src/vocabularies.test.ts",
+  "src/types/round-trip.test.ts",
+];
 
 function run(file: string, url: string | undefined) {
   const env: Record<string, string | undefined> = { ...process.env, DATABASE_URL: url };
