@@ -6,7 +6,8 @@ const COLUMNS = ["#", "Decision", "Date", "Decided by", "Recorded in", "Lands"] 
 // Source: the decision log's header, "Deciders: **owner** … **owner (delegated)**".
 const ZERO_DECIDERS = ["owner", "owner via grilling", "evidence", "owner (delegated)"] as const;
 const ZERO_HEADING = /^## 1\. /;
-const SESSION_DECIDER = /^session (?:B\d{2}[a-z]?\/S\d+[a-z]?|S0 — [^()]+?)(?: \([^()]+\))?$/;
+// Source: decision-log.md §6, "Rows DS-81…DS-100 are the board's own", and pending/README.md, Id blocks.
+const DS_DECIDER = /^(?:session (?:B\d{2}[a-z]?\/S\d+[a-z]?|S0 — [^()]+?)|board)(?: \([^()]+\))?$/;
 
 type Part = {
   heading: RegExp;
@@ -30,8 +31,9 @@ const PARTS: readonly Part[] = [
     heading: /^## 6\. /,
     name: "§6",
     prefix: "DS",
-    decider: (value) => SESSION_DECIDER.test(value),
-    deciders: '"session B<nn>/S<n>" or "session S0 — <slug>", with an optional parenthesis',
+    decider: (value) => DS_DECIDER.test(value),
+    deciders:
+      '"session B<nn>/S<n>", "session S0 — <slug>" or "board", with an optional parenthesis',
     gapFree: false,
   },
 ];

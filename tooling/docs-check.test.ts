@@ -599,7 +599,7 @@ describe("decision-log", () => {
     expect(decisionLog([ZERO_ROWS[0] ?? "", row])).toEqual([`${LOG}:10: ${sentence}`]);
   });
 
-  test("a §1 decider outside the header's four and a §6 decider that is not a session red", () => {
+  test("a §1 decider outside the header's four and a §6 decider that is neither a session nor the board red", () => {
     expect(
       decisionLog([
         ZERO_ROWS[0] ?? "",
@@ -614,7 +614,7 @@ describe("decision-log", () => {
         "| DS-62 | Four | 2026-10-09 | owner | ADR 0001 | B01 |",
       ]),
     ).toEqual([
-      `${LOG}:17: DS-62's decider "owner" is not "session B<nn>/S<n>" or "session S0 — <slug>", with an optional parenthesis`,
+      `${LOG}:17: DS-62's decider "owner" is not "session B<nn>/S<n>", "session S0 — <slug>" or "board", with an optional parenthesis`,
     ]);
     expect(
       decisionLog(ZERO_ROWS, [
@@ -622,7 +622,7 @@ describe("decision-log", () => {
         "| DS-62 | Four | 2026-10-09 | session whenever | ADR 0001 | B01 |",
       ]),
     ).toEqual([
-      `${LOG}:17: DS-62's decider "session whenever" is not "session B<nn>/S<n>" or "session S0 — <slug>", with an optional parenthesis`,
+      `${LOG}:17: DS-62's decider "session whenever" is not "session B<nn>/S<n>", "session S0 — <slug>" or "board", with an optional parenthesis`,
     ]);
     expect(
       decisionLog(ZERO_ROWS, [
@@ -630,6 +630,20 @@ describe("decision-log", () => {
         "| DS-62 | Four | 2026-10-09 | session B02/S1 (owner-delegated) | ADR 0001 | B02 |",
       ]),
     ).toEqual([]);
+    expect(
+      decisionLog(ZERO_ROWS, [
+        SESSION_ROWS[0] ?? "",
+        "| DS-62 | Four | 2026-10-12 | board (owner-delegated) | ADR 0001 | B07 |",
+      ]),
+    ).toEqual([]);
+    expect(
+      decisionLog(ZERO_ROWS, [
+        SESSION_ROWS[0] ?? "",
+        "| DS-62 | Four | 2026-10-12 | the board | ADR 0001 | B07 |",
+      ]),
+    ).toEqual([
+      `${LOG}:17: DS-62's decider "the board" is not "session B<nn>/S<n>", "session S0 — <slug>" or "board", with an optional parenthesis`,
+    ]);
   });
 
   test("a Recorded in value citing an ADR or a .md name that is no file reds", () => {
