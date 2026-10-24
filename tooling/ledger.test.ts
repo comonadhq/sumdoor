@@ -125,21 +125,45 @@ describe("ledger", () => {
     return programme.split("\n").findIndex((one) => one.startsWith("Totals:")) + 1;
   };
 
+  const stated = (() => {
+    const text = tree.docs.get(PROGRAMME) ?? "";
+    const match = /^Totals: (.+?) = \*\*(\d+) sessions\*\* \(W0–W3 = (\d+)\)/m.exec(text);
+    if (match === null) throw new Error(`${PROGRAMME} has no Totals line`);
+    const waves = new Map(
+      [...(match[1] ?? "").matchAll(/W(\d) (\d+)/g)].map(([, n, count]) => [
+        Number(n),
+        Number(count),
+      ]),
+    );
+    const wave = (n: number) => {
+      const count = waves.get(n);
+      if (count === undefined) throw new Error(`${PROGRAMME}: Totals has no W${n}`);
+      return count;
+    };
+    return { wave, sum: Number(match[2]), range: Number(match[3]) };
+  })();
+
   test("a wave figure, the sum or the range one session off reds", () => {
-    expect(totals((text) => text.replace("· W1 44 ·", "· W1 45 ·"))).toEqual([
-      `${PROGRAMME}:${line()}: Totals says W1 45; §5's estimates give W1 44`,
+    const w1 = stated.wave(1);
+    const { sum, range } = stated;
+    expect(totals((text) => text.replace(`· W1 ${w1} ·`, `· W1 ${w1 + 1} ·`))).toEqual([
+      `${PROGRAMME}:${line()}: Totals says W1 ${w1 + 1}; §5's estimates give W1 ${w1}`,
     ]);
     expect(
       totals((text) =>
-        text.replace("**292 sessions** (W0–W3 = 194)", "**291 sessions** (W0–W3 = 195)"),
+        text.replace(
+          `**${sum} sessions** (W0–W3 = ${range})`,
+          `**${sum - 1} sessions** (W0–W3 = ${range + 1})`,
+        ),
       ),
     ).toEqual([
-      `${PROGRAMME}:${line()}: Totals says 291 sessions; §5's estimates give 292`,
-      `${PROGRAMME}:${line()}: Totals says W0–W3 = 195; §5's estimates give 194`,
+      `${PROGRAMME}:${line()}: Totals says ${sum - 1} sessions; §5's estimates give ${sum}`,
+      `${PROGRAMME}:${line()}: Totals says W0–W3 = ${range + 1}; §5's estimates give ${range}`,
     ]);
   });
 
   test("a session counts in the wave it runs in: B16/S12 back in W2 moves one session from W3", () => {
+    const [w2, w3] = [stated.wave(2), stated.wave(3)];
     expect(
       totals((text) =>
         text
@@ -148,21 +172,29 @@ describe("ledger", () => {
           .replace(" → B16/S12 |", " |"),
       ),
     ).toEqual([
-      `${PROGRAMME}:${line()}: Totals says W2 55; §5's estimates give W2 56`,
-      `${PROGRAMME}:${line()}: Totals says W3 61; §5's estimates give W3 60`,
+      `${PROGRAMME}:${line()}: Totals says W2 ${w2}; §5's estimates give W2 ${w2 + 1}`,
+      `${PROGRAMME}:${line()}: Totals says W3 ${w3}; §5's estimates give W3 ${w3 - 1}`,
     ]);
   });
 
   test("a wave the line leaves out or adds reds, and so does a missing line", () => {
-    expect(totals((text) => text.replace(" · W5 32 =", " =").replace("292", "260"))).toEqual([
-      `${PROGRAMME}:${line()}: Totals has no W5; §5's estimates give W5 32`,
-      `${PROGRAMME}:${line()}: Totals says 260 sessions; §5's estimates give 292`,
+    const w5 = stated.wave(5);
+    const { sum } = stated;
+    const without = (text: string) =>
+      text
+        .replace(` · W5 ${w5} =`, " =")
+        .replace(`**${sum} sessions**`, `**${sum - w5} sessions**`);
+    expect(totals(without)).toEqual([
+      `${PROGRAMME}:${line()}: Totals has no W5; §5's estimates give W5 ${w5}`,
+      `${PROGRAMME}:${line()}: Totals says ${sum - w5} sessions; §5's estimates give ${sum}`,
     ]);
-    expect(
-      totals((text) => text.replace(" · W5 32 =", " · W5 32 · W6 1 =").replace("292", "293")),
-    ).toEqual([
+    const added = (text: string) =>
+      text
+        .replace(` · W5 ${w5} =`, ` · W5 ${w5} · W6 1 =`)
+        .replace(`**${sum} sessions**`, `**${sum + 1} sessions**`);
+    expect(totals(added)).toEqual([
       `${PROGRAMME}:${line()}: Totals says W6 1; §5's estimates give no session in W6`,
-      `${PROGRAMME}:${line()}: Totals says 293 sessions; §5's estimates give 292`,
+      `${PROGRAMME}:${line()}: Totals says ${sum + 1} sessions; §5's estimates give ${sum}`,
     ]);
     const heading = (tree.docs.get(PROGRAMME) ?? "").split("\n").indexOf("## 5. Block ledger") + 1;
     expect(totals((text) => text.replace("Totals: W0", "Total: W0"))).toEqual([
