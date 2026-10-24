@@ -267,6 +267,7 @@ describe("refusals", () => {
 });
 
 const FREE = ["c", "--base", "59920", "--app-base", "3590"];
+const LINKS = ["migrations", "schemas", "seed", "seed.sql", "templates", "tests"];
 const LANE_ENV = [
   "NECH_STACK_LANE=c",
   "PORT=3592",
@@ -302,14 +303,8 @@ describe("bun run stack:new", () => {
     const run = stackNew([...FREE, "--no-start"]);
     expect(run).toEqual({ exitCode: 0, stdout: PORT_MAP, stderr: "" });
     const stack = join(repo.root, "packages/supabase/.stack/c/supabase");
-    expect(readdirSync(stack).sort()).toEqual([
-      "config.toml",
-      "migrations",
-      "schemas",
-      "seed.sql",
-      "tests",
-    ]);
-    for (const name of ["migrations", "schemas", "seed.sql", "tests"]) {
+    expect(readdirSync(stack).sort()).toEqual(["config.toml", ...LINKS]);
+    for (const name of LINKS) {
       expect(readlinkSync(join(stack, name))).toBe(`../../../supabase/${name}`);
     }
     const config = Bun.TOML.parse(readFileSync(join(stack, "config.toml"), "utf8"));
@@ -388,7 +383,7 @@ describe("bun run stack:new", () => {
     expect(readdirSync(join(repo.root, "apps/api")).sort()).toEqual([".env", "package.json"]);
     expect(readlinkSync(join(repo.root, "apps/api/.env"))).toBe("../../.env");
     const stack = join(repo.root, "packages/supabase/.stack/c/supabase");
-    for (const name of ["migrations", "schemas", "seed.sql", "tests"]) {
+    for (const name of LINKS) {
       expect(readlinkSync(join(stack, name))).toBe(`../../../supabase/${name}`);
     }
     const backups = readdirSync(repo.root).filter((name) => name.startsWith(".env.bak-"));

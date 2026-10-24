@@ -85,7 +85,9 @@ export function stackRepo(): StackRepo {
     join(REPO, "packages/supabase/supabase/config.toml.template"),
     join(supabase, "config.toml.template"),
   );
-  for (const dir of ["migrations", "schemas", "tests"]) write(join(supabase, dir, "x.sql"), "");
+  for (const dir of ["migrations", "schemas", "seed", "templates", "tests"]) {
+    write(join(supabase, dir, "x.sql"), "");
+  }
   write(join(supabase, "seed.sql"), "select 1;\n");
   for (const dir of ["apps/api", "apps/dashboard", "packages/db"]) {
     write(join(root, dir, "package.json"), "{}\n");
