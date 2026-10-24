@@ -339,6 +339,31 @@ describe("bun run stack:new", () => {
     expect(readFileSync(join(repo.root, ".env"), "utf8")).toBe(LANE_ENV);
   });
 
+  test("refuses each .env file bun or Next loads over .env, and --force moves each aside", () => {
+    writeFileSync(join(repo.root, ".env.local"), "DATABASE_URL=stale\n");
+    writeFileSync(join(repo.root, "packages/db/.env.test"), "DATABASE_URL=stale\n");
+    const before = repo.tree();
+    expect(stackNew([...FREE, "--no-start"])).toEqual({
+      exitCode: 2,
+      stdout: "",
+      stderr: [
+        "stack:new refused, nothing written:",
+        "  .env.local exists; --force moves it aside as .env.local.bak-<ISO>",
+        "  packages/db/.env.test exists; --force moves it aside as packages/db/.env.test.bak-<ISO>",
+        "",
+      ].join("\n"),
+    });
+    expect(repo.tree()).toEqual(before);
+    expect(stackNew([...FREE, "--no-start", "--force"]).exitCode).toBe(0);
+    const left = (dir: string) =>
+      readdirSync(join(repo.root, dir))
+        .filter((name) => name.startsWith(".env"))
+        .map((name) => name.replace(/\.bak-.*$/, ".bak"))
+        .sort();
+    expect(left(".")).toEqual([".env", ".env.example", ".env.local.bak"]);
+    expect(left("packages/db")).toEqual([".env", ".env.test.bak"]);
+  });
+
   test("refuses a port that is already listening, with or without --force", () => {
     const listener = Bun.listen({
       hostname: "127.0.0.1",

@@ -180,15 +180,27 @@ function laneEnvDirs(root: string): string[] {
     .sort();
 }
 
+const SHADOWING_ENV_FILES = [
+  ".env.local",
+  ".env.development",
+  ".env.development.local",
+  ".env.test",
+  ".env.test.local",
+  ".env.production",
+  ".env.production.local",
+];
+
 function existingEnvFiles(root: string): string[] {
-  const rootEnv = lstatSync(join(root, ".env"), { throwIfNoEntry: false });
-  const unlinked = laneEnvDirs(root)
-    .map((dir) => `${dir}/.env`)
-    .filter((file) => {
-      const stat = lstatSync(join(root, file), { throwIfNoEntry: false });
-      return stat !== undefined && !stat.isSymbolicLink();
-    });
-  return [...(rootEnv === undefined ? [] : [".env"]), ...unlinked];
+  const stat = (file: string) => lstatSync(join(root, file), { throwIfNoEntry: false });
+  return [".", ...laneEnvDirs(root)].flatMap((dir) => {
+    const at = (name: string) => (dir === "." ? name : `${dir}/${name}`);
+    const env = stat(at(".env"));
+    const ownEnv = env !== undefined && (dir === "." || !env.isSymbolicLink());
+    return [
+      ...(ownEnv ? [at(".env")] : []),
+      ...SHADOWING_ENV_FILES.map(at).filter((file) => stat(file) !== undefined),
+    ];
+  });
 }
 
 function refuse(problems: readonly string[]): never {
