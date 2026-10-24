@@ -63,6 +63,7 @@ export interface Situation {
 const USAGE =
   "usage: bun run stack:new <a|b|c|ops> [--base <n>] [--app-base <n>] [--no-start] [--force]";
 const LINKED = ["migrations", "schemas", "seed.sql", "seed", "templates", "tests"];
+const PACKAGES_READING_LANE_ENV = ["packages/db"];
 
 function portArg(flag: string, raw: string | undefined, size: number): number | string {
   const port = raw !== undefined && /^\d+$/.test(raw) ? Number(raw) : Number.NaN;
@@ -195,24 +196,23 @@ export function supabase(root: string, args: readonly string[], stdout: "inherit
   return { ok: run.exitCode === 0, exitCode: run.exitCode, stdout: run.stdout?.toString() ?? "" };
 }
 
-function appDirs(root: string): string[] {
+function laneEnvDirs(root: string): string[] {
   const apps = join(root, "apps");
-  if (!existsSync(apps)) return [];
-  return readdirSync(apps)
-    .filter((name) => existsSync(join(apps, name, "package.json")))
-    .sort()
-    .map((name) => `apps/${name}`);
+  const appDirs = existsSync(apps) ? readdirSync(apps).map((name) => `apps/${name}`) : [];
+  return [...appDirs, ...PACKAGES_READING_LANE_ENV]
+    .filter((dir) => existsSync(join(root, dir, "package.json")))
+    .sort();
 }
 
 function existingEnvFiles(root: string): string[] {
   const rootEnv = lstatSync(join(root, ".env"), { throwIfNoEntry: false });
-  const apps = appDirs(root)
+  const unlinked = laneEnvDirs(root)
     .map((dir) => `${dir}/.env`)
     .filter((file) => {
       const stat = lstatSync(join(root, file), { throwIfNoEntry: false });
       return stat !== undefined && !stat.isSymbolicLink();
     });
-  return [...(rootEnv === undefined ? [] : [".env"]), ...apps];
+  return [...(rootEnv === undefined ? [] : [".env"]), ...unlinked];
 }
 
 function refuse(problems: readonly string[]): never {
@@ -273,7 +273,7 @@ export async function main(argv: readonly string[], now: Date): Promise<void> {
   const stamp = now.toISOString();
   for (const file of envFiles) renameSync(join(root, file), join(root, `${file}.bak-${stamp}`));
   writeFileSync(join(root, ".env"), env.text);
-  for (const dir of appDirs(root)) {
+  for (const dir of laneEnvDirs(root)) {
     rmSync(join(root, dir, ".env"), { force: true });
     symlinkSync("../../.env", join(root, dir, ".env"));
   }

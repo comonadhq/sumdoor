@@ -248,8 +248,9 @@ describe("bun run stack:new", () => {
     const config = Bun.TOML.parse(readFileSync(join(stack, "config.toml"), "utf8"));
     expect(config).toMatchObject({ project_id: "nech-c", db: { port: 59922, shadow_port: 59920 } });
     expect(readFileSync(join(repo.root, ".env"), "utf8")).toBe(LANE_ENV);
-    expect(readlinkSync(join(repo.root, "apps/api/.env"))).toBe("../../.env");
-    expect(readlinkSync(join(repo.root, "apps/dashboard/.env"))).toBe("../../.env");
+    for (const dir of ["apps/api", "apps/dashboard", "packages/db"]) {
+      expect(readlinkSync(join(repo.root, dir, ".env"))).toBe("../../.env");
+    }
     expect(repo.calls()).toEqual([]);
   });
 

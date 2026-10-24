@@ -81,7 +81,9 @@ export function stackRepo(): StackRepo {
   );
   for (const dir of ["migrations", "schemas", "tests"]) write(join(supabase, dir, "x.sql"), "");
   write(join(supabase, "seed.sql"), "select 1;\n");
-  for (const app of ["api", "dashboard"]) write(join(root, "apps", app, "package.json"), "{}\n");
+  for (const dir of ["apps/api", "apps/dashboard", "packages/db"]) {
+    write(join(root, dir, "package.json"), "{}\n");
+  }
   write(join(root, "bin/supabase"), FAKE_SUPABASE);
   write(join(root, "bin/psql"), FAKE_PSQL);
   chmodSync(join(root, "bin/supabase"), 0o755);
