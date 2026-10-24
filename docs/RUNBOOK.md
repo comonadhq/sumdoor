@@ -57,14 +57,15 @@ Lane stacks (`bun run stack:new <lane>`, §stack:new). App block: website +0, da
 **Bootstrap** (`bun run dev-bootstrap` → `tooling/scripts/dev-bootstrap.sh`, DS-127) starts the shared default stack in a new cloud container or in the main checkout. It refuses with exit 2 and starts nothing when one of these is true:
 
 - `.env` names a lane (`NECH_STACK_LANE`).
-- `docker`, `git`, `supabase`, `bun` or `curl` is missing.
+- `git`, `supabase`, `bun` or `curl` is missing.
+- `docker` is missing, and the script does not run as root with `apt-get`, so it cannot install Docker.
 - `node_modules` is missing. Run `bun install` first.
 - The checkout is a linked git worktree, because its git dir is not the common git dir. A new lane worktree has no `.env`, so this check keeps it off the shared stack. Run `bun run stack:new <lane>` there.
 - The Docker daemon does not run, and no `dockerd` can start it.
 
 Otherwise it does these steps. Exit 1 names the step that failed.
 
-1. It starts `dockerd` when the daemon does not run.
+1. As root with `apt-get`, it installs `docker.io` when `docker` is missing (log `.cache/dev-bootstrap/apt-get.log`). Then it starts `dockerd` when the daemon does not run.
 2. It runs `supabase start` on 5482x. On a new volume, that start also applies the migrations and `seed.sql`.
 3. It writes the four keys from `supabase status` into the root `.env`. When `.env` is missing, it renders `.env` from `.env.example` first.
 4. It links each missing `apps/<app>/.env` to the root `.env`.

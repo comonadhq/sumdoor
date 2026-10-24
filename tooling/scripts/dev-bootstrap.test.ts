@@ -28,6 +28,7 @@ const SYSTEM_TOOLS = [
   "nohup",
   "ln",
   "git",
+  "cp",
 ];
 const PORTS = appPorts(DEFAULT_APP_BASE);
 
@@ -45,8 +46,15 @@ const STATUS = [
 const FAKES = {
   docker: '#!/bin/sh\n[ "$1" = info ] && [ -e "$FAKE_UP/dockerd" ]\n',
   dockerd: `#!/bin/sh\nprintf 'dockerd|%s\\n' "$*" >> "$FAKE_LOG"\n: > "$FAKE_UP/dockerd"\n`,
+  id: '#!/bin/sh\n[ "$1" = -u ] && printf \'%s\\n\' "${FAKE_UID:-1000}"\n',
   curl: `#!/bin/sh\nfor url; do :; done\nport=$(printf '%s' "$url" | sed 's#^[a-z]*://[^:/]*:\\([0-9]*\\).*#\\1#')\n[ -e "$FAKE_UP/$port" ]\n`,
 } as const;
+
+const FAKE_APT_GET = `#!/bin/sh
+printf 'apt-get|%s\\n' "$*" >> "$FAKE_LOG"
+[ "$1" = install ] || exit 0
+cp "$(dirname "$0")/pkg/docker" "$(dirname "$0")/pkg/dockerd" "$(dirname "$0")/"
+`;
 
 const URL_MAP = [
   `default stack · project ${DEFAULT_PROJECT_ID}`,
@@ -185,6 +193,24 @@ describe("bun run dev-bootstrap", () => {
     expect(box.repo.calls().filter((line) => line.startsWith("dockerd|"))).toEqual(["dockerd|"]);
   });
 
+  test("installs Docker with apt-get as root when Docker is not installed, then starts it", () => {
+    const { bin, up, repo } = box;
+    mkdirSync(join(bin, "pkg"));
+    for (const tool of ["docker", "dockerd"] as const) {
+      executable(join(bin, "pkg", tool), FAKES[tool]);
+      rmSync(join(bin, tool));
+    }
+    rmSync(join(up, "dockerd"));
+    executable(join(bin, "apt-get"), FAKE_APT_GET);
+    const run = repo.bun(["run", "dev-bootstrap"], { PATH: bin, FAKE_UP: up, FAKE_UID: "0" });
+    expect(run).toEqual({ exitCode: 0, stdout: URL_MAP, stderr: SCRIPT_LINE });
+    expect(repo.calls().filter((line) => /^(apt-get|dockerd)\|/.test(line))).toEqual([
+      "apt-get|update",
+      "apt-get|install -y docker.io",
+      "dockerd|",
+    ]);
+  });
+
   test("stops at a failed supabase start and names it", () => {
     const run = box.repo.bun(["run", "dev-bootstrap"], {
       PATH: box.bin,
@@ -201,10 +227,13 @@ describe("bun run dev-bootstrap", () => {
 
   const refused: [string, (box: Bootstrap) => void, (box: Bootstrap) => void, string][] = [
     [
-      "Docker that is not installed",
-      ({ bin }) => rmSync(join(bin, "docker")),
+      "Docker that is not installed, with apt-get but not as root",
+      ({ bin }) => {
+        rmSync(join(bin, "docker"));
+        executable(join(bin, "apt-get"), FAKE_APT_GET);
+      },
       ({ bin }) => executable(join(bin, "docker"), FAKES.docker),
-      "docker is not installed",
+      "docker is not installed, and only root with apt-get can install it here; install Docker, then run this again",
     ],
     [
       "a Docker daemon that is not running when dockerd is not installed",
