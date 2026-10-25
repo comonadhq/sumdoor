@@ -289,6 +289,21 @@ describe("an API key (nech_pat_…)", () => {
     });
   });
 
+  test("a key carries the tools its row disables", async () => {
+    const token = await mintKey("disabled", {});
+    await asServiceRole(
+      database,
+      sql`update private.api_keys set disabled_tools = '{profile_update}' where name = 'resolve-disabled'`,
+    );
+    const { resolve } = createPrincipalResolver({ database, jwks: null });
+
+    expect(await resolve(token)).toMatchObject({
+      kind: "api_key",
+      scopes: ["profile.read"],
+      disabledTools: ["profile_update"],
+    });
+  });
+
   test("a cached key that is revoked stops answering once the TTL has passed", async () => {
     const token = await mintKey("cached", {});
     const { at, now } = clockAt(Date.now());
