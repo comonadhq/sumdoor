@@ -3,7 +3,7 @@ import { type SQL, sql } from "drizzle-orm";
 import type { Transaction } from "../trpc/context";
 import type { SpacePrincipal } from "./resolve-principal";
 
-// Source: ADR 0009 D1, D2 and D4 as amended by DS-72.
+// Source: ADR 0009 D1, D2 and D4; DS-72.
 const USER_ROLE = "authenticated";
 const SERVICE_ROLE = "nech_service";
 const STATEMENT_TIMEOUT = "25s";

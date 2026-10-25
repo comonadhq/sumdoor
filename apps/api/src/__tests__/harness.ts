@@ -5,7 +5,7 @@ import { z } from "zod";
 import type { Aal, SpacePrincipal } from "../api/resolve-principal";
 import type { Context, Transaction } from "../trpc/context";
 
-// Source: docs/DEPLOYMENT.md §5.5 (the default stack's API login), the stack a CI runner starts.
+// Source: docs/DEPLOYMENT.md §5.5.
 const CI_STACK_URL = "postgresql://nech_api:nech_api@127.0.0.1:54822/postgres";
 
 export function databaseUrlFrom(env: Readonly<Record<string, string | undefined>>): string {
@@ -19,7 +19,7 @@ export function databaseUrlFrom(env: Readonly<Record<string, string | undefined>
 
 export const DATABASE_URL = databaseUrlFrom(process.env);
 
-// Source: packages/supabase/supabase/seed.sql (the personas).
+// Source: packages/supabase/supabase/seed.sql.
 export const OWNER_ID = "00000000-0000-4000-8000-000000000001";
 export const OTHER_ID = "00000000-0000-4000-8000-000000000002";
 export const ADMIN_ID = "00000000-0000-4000-8000-000000000003";

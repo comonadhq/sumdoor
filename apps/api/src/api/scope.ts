@@ -1,7 +1,7 @@
 import { doorError } from "./errors";
 import type { SpacePrincipal } from "./resolve-principal";
 
-// Source: B05 Contracts › Principal + bearer dispatch: a Supabase JWT holds every scope.
+// Source: B05 Contracts › Principal + bearer dispatch.
 export function holdsScope(principal: SpacePrincipal, scope: string): boolean {
   switch (principal.kind) {
     case "user":
