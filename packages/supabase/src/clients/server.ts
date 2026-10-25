@@ -16,7 +16,6 @@ export async function createServerSupabase(access: CookieAccess) {
         getAll: () => store.getAll(),
         setAll: (writes) => {
           // Next throws on a cookie write during a Server Component render.
-          // The dashboard's proxy.ts refreshes the session before the render.
           if (access === "read-only") return;
           for (const { name, value, options } of writes) store.set(name, value, options);
         },
