@@ -1,5 +1,33 @@
 import { describe, expect, test } from "bun:test";
+import { renderToStaticMarkup } from "react-dom/server";
 import LocaleLayout from "./layout";
+
+async function firstPaintClasses(systemIsDark: boolean): Promise<string[]> {
+  const layout = await LocaleLayout({
+    children: null,
+    params: Promise.resolve({ locale: "en-GB" }),
+  });
+  const script = /<script>([\s\S]*?)<\/script>/.exec(renderToStaticMarkup(layout))?.[1] ?? "";
+  const classes = new Set<string>();
+  const documentElement = {
+    classList: {
+      add: (...names: string[]) => {
+        for (const name of names) classes.add(name);
+      },
+      remove: (...names: string[]) => {
+        for (const name of names) classes.delete(name);
+      },
+    },
+    setAttribute: () => {},
+    style: {},
+  };
+  new Function("document", "localStorage", "window", script)(
+    { documentElement },
+    { getItem: () => null },
+    { matchMedia: () => ({ matches: systemIsDark }) },
+  );
+  return [...classes];
+}
 
 describe("LocaleLayout", () => {
   test("answers not found for a locale that is not en-GB", async () => {
@@ -28,4 +56,14 @@ describe("LocaleLayout", () => {
       props: { className: "variable--font-geist-sans variable--font-geist-mono" },
     });
   });
+
+  test.each([
+    [true, "dark"],
+    [false, "light"],
+  ])(
+    "with no stored choice, the first paint follows a system that is dark: %p, as the .%s class",
+    async (systemIsDark, theme) => {
+      expect(await firstPaintClasses(systemIsDark)).toEqual([theme]);
+    },
+  );
 });
