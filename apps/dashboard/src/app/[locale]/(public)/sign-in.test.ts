@@ -273,6 +273,23 @@ describe("continueWithProvider", () => {
 
     expect(`${target.pathname}${target.search}`).toBe("/login?error=provider_failed&next=%2F");
   });
+
+  test("a provider sign-in keeps a same-origin next and the callback exchanges the code with the verifier that the action stored", async () => {
+    process.env.NEXT_PUBLIC_AUTH_GOOGLE = "true";
+    process.env.NEXT_PUBLIC_APP_URL = "http://localhost:3541";
+    const authorize = await redirected(
+      continueWithProvider(form({ provider: "google", next: "/flow" })),
+    );
+    const callback = new URL(z.string().parse(authorize.searchParams.get("redirect_to")));
+    callback.searchParams.set("code", "good");
+
+    const landing = await redirected(GET(new NextRequest(callback)));
+
+    expect({
+      landing: landing.href,
+      session: refreshTokenIn(jar.get(AUTH_COOKIE)?.value),
+    }).toEqual({ landing: "http://localhost:3541/flow", session: "refresh-next" });
+  });
 });
 
 describe("oauth-callback", () => {
@@ -283,7 +300,7 @@ describe("oauth-callback", () => {
     });
   });
 
-  test("a good code writes the session and goes only to a same-origin next", async () => {
+  test("a good code writes the session and refuses an off-origin next", async () => {
     const target = await redirected(
       GET(
         new NextRequest("http://localhost:3541/oauth-callback?code=good&next=%2F%2Fevil.example"),
