@@ -35,7 +35,7 @@ Implements D20. `spaceProcedure` opens a transaction on the `nech_api` connectio
 
 > **Note 2026-10-09, B02/S1 — a transaction that skips the switch.** Since B02/S1 `nech_api` holds no privilege of its own (§D4 as amended by B02/S1; DS-69, DS-72), so a transaction on the `nech_api` connection that skips the role switch fails `42501` instead of acting as anyone. Source: `packages/supabase/supabase/tests/roles.test.sql` (`nech_api` on its own: `42501` on `public` and `private`), PR #239.
 
-> **Amended 2026-10-25 by B05/S1: where the context statement lives.** Replaced: “(`rlsContextStatement` in `apps/api/src/trpc/middleware/rls-context.ts`)”. A reader who trusts it looks for a `trpc/middleware/` folder that does not exist. What holds: `rlsContextStatement` is in `apps/api/src/api/roles.ts`, beside `serviceContextStatement`, as the S1 Files list of the B05 brief names. Source: `apps/api/src/api/roles.ts`, `apps/api/src/__tests__/ladder.test.ts`, PR #373 and DS-7.
+> **Amended 2026-10-25 by B05/S1 — where the context statement lives.** Replaced: “(`rlsContextStatement` in `apps/api/src/trpc/middleware/rls-context.ts`)”. A reader who trusts it looks for a `trpc/middleware/` folder that does not exist. What holds: `rlsContextStatement` is in `apps/api/src/api/roles.ts`, beside `serviceContextStatement`, as the S1 Files list of the B05 brief names. Source: `apps/api/src/api/roles.ts`, `apps/api/src/__tests__/ladder.test.ts`, PR #373 and DS-7.
 
 ### D2 — The ladder has seven rungs, each with one connection mode and one refusal
 
@@ -141,7 +141,7 @@ Implements D20 "pgTAP per table". `packages/supabase/supabase/tests/*.sql` asser
 
 > **Amended 2026-10-09 by B02/S1 — Forbidden and Migrations (DS-72).** Replaced, in Migrations: “B02 (`NN_roles.sql`,”. A reader who trusted it would look for an `NN_roles.sql` schema file: the roles and their grants are the hand-written migration `20261009100100_roles_grants.sql`. Forbidden also holds a grant to `nech_api` in its own name (DS-72). Source: PR #239; DS-72, ratified by DZ-85.
 
-> **Amended 2026-10-25 by B05/S1: where the ladder tests live.** Replaced, in Tests: “`apps/api/src/trpc/ladder.test.ts` — byte-identical 403 (missing vs foreign row, JWT vs PAT), commit refused without audit row (`privileged`) and without tee (`superAdmin`), `CAPABILITY_REQUIRED`”. A reader who trusts it looks for one test file beside `init.ts` and for a test of a `privilegedProcedure` commit refusal. What holds: the tests are `ladder`, `byte-identical-403`, `redaction` and `persona` in `apps/api/src/__tests__/`. `ladder.test.ts` proves `CAPABILITY_REQUIRED` and the `superAdminProcedure` commit refusal without `auditedWrite`. No test proves a `privilegedProcedure` commit refusal, because B05/S1 did not build it (DS-8). Source: PR #373.
+> **Amended 2026-10-25 by B05/S1 — where the ladder tests live.** Replaced, in Tests: “`apps/api/src/trpc/ladder.test.ts` — byte-identical 403 (missing vs foreign row, JWT vs PAT), commit refused without audit row (`privileged`) and without tee (`superAdmin`), `CAPABILITY_REQUIRED`”. A reader who trusts it looks for one test file beside `init.ts` and for a test of a `privilegedProcedure` commit refusal. What holds: the tests are `ladder`, `byte-identical-403`, `redaction` and `persona` in `apps/api/src/__tests__/`. `ladder.test.ts` proves `CAPABILITY_REQUIRED` and the `superAdminProcedure` commit refusal without `auditedWrite`. No test proves a `privilegedProcedure` commit refusal, because B05/S1 did not build it (DS-8). Source: PR #373.
 
 ## Alternatives considered
 
