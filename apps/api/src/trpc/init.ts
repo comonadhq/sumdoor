@@ -11,6 +11,7 @@ import { requireScope } from "../api/scope";
 import { hasUnauditedWrite, openAuditCount } from "../services/platform/audit";
 import type { Context, Transaction } from "./context";
 
+// Source: DS-6.
 const NO_CONTEXT_REQUEST_ID = "unknown";
 
 type DoorMeta = { readonly scope?: string };

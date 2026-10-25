@@ -49,7 +49,7 @@ type Credential = {
 type ApiKeyCache = Cache<string, Credential>;
 type UserCache = Cache<string, string>;
 
-// Source: B05 Contracts › Principal + bearer dispatch; ADR 0006 D5; ADR 0011 D4.
+// Source: B05 Contracts › Principal + bearer dispatch; ADR 0006 D5; ADR 0011 D4; DS-3 (audience).
 const JWT_PREFIX = "eyJ";
 const OAUTH_TOKEN_PREFIX = "nech_at_";
 const API_KEY_PREFIX = "nech_pat_";
