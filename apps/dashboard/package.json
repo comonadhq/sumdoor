@@ -9,7 +9,7 @@
     "start": "port=$(sed -n 's/^NECH_DASHBOARD_PORT=//p' .env 2>/dev/null); next start -p \"${port:-3501}\"",
     "typecheck": "next typegen && tsc --noEmit",
     "lint": "biome check .",
-    "test": "bun test"
+    "test": "bun test ./src"
   },
   "dependencies": {
     "@nech/supabase": "workspace:*",
@@ -20,6 +20,7 @@
   },
   "devDependencies": {
     "@nech/tsconfig": "workspace:*",
+    "@playwright/test": "1.64.0",
     "@types/bun": "catalog:",
     "@types/node": "catalog:",
     "@types/react": "catalog:",

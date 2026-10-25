@@ -1,0 +1,176 @@
+import { spawnSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { type APIRequestContext, test as base, expect, type Page } from "@playwright/test";
+import { z } from "zod";
+import { lane, REPO_ROOT } from "./lane";
+
+const stack = lane();
+const PERSONAS = ["owner@nech.localhost", "other@nech.localhost", "admin@nech.localhost"];
+const HOME_TEXT = "The dashboard is being built.";
+const GOTRUE_VALUES: Readonly<Record<string, string>> = {
+  "{{.Token}}": "(?<code>\\d+)",
+  "{{.TokenHash}}": "(?<tokenHash>[\\w-]+)",
+  "{{.SiteURL}}": escapeRegExp(stack.dashboard.origin),
+};
+// GoTrue drops the template's HTML comments when it renders the mail.
+const SIGN_IN_MAIL = new RegExp(
+  `^${readFileSync(join(REPO_ROOT, "packages/supabase/supabase/templates/magic_link.html"), "utf8")
+    .replace(/<!--.*?-->/gs, "")
+    .split(/(\{\{\.\w+\}\})/)
+    .map((part) => GOTRUE_VALUES[part] ?? escapeRegExp(part))
+    .join("")}$`,
+);
+
+const MintedUser = z.object({ id: z.uuid(), email: z.email() });
+type MintedUser = z.infer<typeof MintedUser>;
+const MailpitHit = z.object({ ID: z.string(), Created: z.iso.datetime({ offset: true }) });
+const MailpitSearch = z.object({ messages: z.array(MailpitHit) });
+const MailpitMessage = z.object({ HTML: z.string() });
+const SentValues = z.object({ code: z.string(), tokenHash: z.string() });
+
+const test = base.extend<{ mintedUser: MintedUser }>({
+  mintedUser: async ({ request }, use) => {
+    const email = `e2e-${randomUUID()}@nech.localhost`;
+    const raw: unknown = JSON.parse(bun(["tooling/auth/mint-user.ts", "--email", email]));
+    const user = MintedUser.parse(raw);
+    await use(user);
+    const deleted = await request.delete(
+      new URL(`/auth/v1/admin/users/${user.id}`, stack.supabase).href,
+      { headers: { apikey: stack.secretKey } },
+    );
+    expect(deleted.status()).toBe(200);
+  },
+});
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function bun(args: readonly string[], env: NodeJS.ProcessEnv = process.env): string {
+  const run = spawnSync("bun", args, { cwd: REPO_ROOT, encoding: "utf8", env });
+  if (run.status !== 0) {
+    throw new Error(`bun ${args.join(" ")} exited ${run.status}: ${run.stderr}`);
+  }
+  return run.stdout;
+}
+
+function signInLink(email: string): string {
+  const env = {
+    ...process.env,
+    SUPABASE_URL: stack.supabase.href,
+    SUPABASE_SECRET_KEY: stack.secretKey,
+  };
+  const args = ["--no-env-file", "tooling/auth/sign-in-link.ts", email, stack.dashboard.href];
+  return bun(args, env).trim();
+}
+
+async function newMail(request: APIRequestContext, email: string, sentAfter: Date) {
+  const search = new URL("/api/v1/search", stack.mailpit);
+  search.searchParams.set("query", `to:"${email}"`);
+  const found = MailpitSearch.parse(await (await request.get(search.href)).json());
+  return found.messages.filter((message) => new Date(message.Created) >= sentAfter);
+}
+
+async function emailCode(page: Page, request: APIRequestContext, email: string) {
+  await page.getByLabel("Email address").fill(email);
+  const sentAfter = new Date();
+  await page.getByRole("button", { name: "Email me a code" }).click();
+  await page.waitForURL((url) => url.pathname === "/verify", { waitUntil: "commit" });
+  await expect.poll(async () => (await newMail(request, email, sentAfter)).length).toBe(1);
+  const [mail] = z.tuple([MailpitHit]).parse(await newMail(request, email, sentAfter));
+  const message = await request.get(new URL(`/api/v1/message/${mail.ID}`, stack.mailpit).href);
+  const html = MailpitMessage.parse(await message.json()).HTML.replaceAll("\r\n", "\n");
+  expect(html).toMatch(SIGN_IN_MAIL);
+  return SentValues.parse(SIGN_IN_MAIL.exec(html)?.groups);
+}
+
+async function enterCode(page: Page, code: string, landing: string) {
+  await page.getByLabel("Code", { exact: true }).fill(code);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await page.waitForURL(landing, { waitUntil: "commit" });
+  await expect(page.getByText(HOME_TEXT)).toBeVisible();
+}
+
+async function signInWithLink(page: Page, email: string) {
+  await page.goto(signInLink(email));
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await page.waitForURL("/", { waitUntil: "commit" });
+  await expect(page.getByText(HOME_TEXT)).toBeVisible();
+}
+
+test.describe("sign-in", { tag: "@lane:spine" }, () => {
+  for (const email of PERSONAS) {
+    test(`${email} signs in with a one-time link and then reads the home with no redirect`, async ({
+      page,
+    }) => {
+      await signInWithLink(page, email);
+      const home = await page.request.get("/", { maxRedirects: 0 });
+      expect(home.status()).toBe(200);
+    });
+  }
+
+  test("a minted User signs in with a one-time link like the personas", async ({
+    page,
+    mintedUser,
+  }) => {
+    await signInWithLink(page, mintedUser.email);
+  });
+
+  test("an anonymous visit goes to /login with next, and the emailed code lands on that page", async ({
+    page,
+    request,
+    mintedUser,
+  }) => {
+    await page.goto("/?from=e2e");
+    await expect(page).toHaveURL("/login?next=%2F%3Ffrom%3De2e");
+    const { code } = await emailCode(page, request, mintedUser.email);
+    await expect(page).toHaveURL("/verify?next=%2F%3Ffrom%3De2e");
+    await enterCode(page, code, "/?from=e2e");
+  });
+
+  test("an off-origin next on /login ends the code sign-in on the home", async ({
+    page,
+    request,
+    mintedUser,
+  }) => {
+    await page.goto(`/login?${new URLSearchParams({ next: "https://evil.example/" })}`);
+    const { code } = await emailCode(page, request, mintedUser.email);
+    await expect(page).toHaveURL("/verify?next=%2F");
+    await enterCode(page, code, "/");
+  });
+
+  for (const [next, landing] of [
+    ["//evil.example", "/"],
+    ["/?from=e2e", "/?from=e2e"],
+  ] as const) {
+    test(`the code exchange on /oauth-callback with next=${next} ends on ${landing}`, async ({
+      page,
+      request,
+      mintedUser,
+    }) => {
+      await page.goto("/login");
+      const { tokenHash } = await emailCode(page, request, mintedUser.email);
+      const callback = new URL("/oauth-callback", stack.dashboard);
+      callback.searchParams.set("next", next);
+      const verify = new URL("/auth/v1/verify", stack.supabase);
+      verify.searchParams.set("token", tokenHash);
+      verify.searchParams.set("type", "magiclink");
+      verify.searchParams.set("redirect_to", callback.href);
+      await page.goto(verify.href);
+      await expect(page).toHaveURL(landing);
+      await expect(page.getByText(HOME_TEXT)).toBeVisible();
+    });
+  }
+
+  for (const path of ["/page.html", "/_vercel"]) {
+    test(`an anonymous ${path} goes to /login, so no (app) page renders for it`, async ({
+      request,
+    }) => {
+      const response = await request.get(path, { maxRedirects: 0 });
+      expect(response.status()).toBe(307);
+      expect(response.headers().location).toBe(`/login?${new URLSearchParams({ next: path })}`);
+    });
+  }
+});

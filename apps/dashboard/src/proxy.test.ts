@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
 import { NextRequest } from "next/server";
-import { type ProxyRoute, proxy, proxyRoute } from "./proxy";
+import { config, type ProxyRoute, proxy, proxyRoute } from "./proxy";
 
 const ORIGIN = "http://localhost:3541";
 
@@ -71,5 +72,15 @@ describe("proxy", () => {
 
     expect(response.headers.get("location")).toBeNull();
     expect(response.headers.get("x-middleware-rewrite")).toBe(`${ORIGIN}/en-GB/login?next=%2Fflow`);
+  });
+});
+
+describe("config.matcher", () => {
+  test.each([
+    ["runs the proxy for a path with a dot", "/page.html", true],
+    ["runs the proxy for a first segment that starts with an underscore", "/_vercel", true],
+    ["skips the proxy for a Next.js build asset", "/_next/static/chunks/main.js", false],
+  ])("%s", (_case, url, expected) => {
+    expect(unstable_doesMiddlewareMatch({ config, url })).toBe(expected);
   });
 });
