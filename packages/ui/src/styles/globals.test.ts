@@ -1,11 +1,29 @@
 import { describe, expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import tailwindcss from "@tailwindcss/postcss";
 import postcss from "postcss";
 
 const GLOBALS = join(import.meta.dir, "globals.css");
+const PACKAGE = join(import.meta.dir, "..", "..");
+
+async function buildSources(files: Readonly<Record<string, string>>): Promise<string> {
+  const root = mkdtempSync(join(PACKAGE, ".globals-probe-"));
+  try {
+    const sheet = join(root, "styles", "globals.css");
+    mkdirSync(join(root, "styles"));
+    writeFileSync(sheet, readFileSync(GLOBALS, "utf8"));
+    for (const [file, text] of Object.entries(files)) writeFileSync(join(root, file), text);
+    const { css } = await postcss([tailwindcss({ base: root, optimize: false })]).process(
+      readFileSync(sheet, "utf8"),
+      { from: sheet },
+    );
+    return css;
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
 
 async function build(classes: readonly string[]): Promise<string> {
   const base = mkdtempSync(join(tmpdir(), "nech-ui-globals-"));
@@ -92,5 +110,13 @@ describe("globals.css as the dashboard's PostCSS build compiles it", () => {
 
   test("a density size from design-system.md §3 builds as a size utility", () => {
     expect(css).toContain(".h-row { height: 45px; }");
+  });
+
+  test("a class that only a test file names builds no rule, and the same class in a component builds", async () => {
+    const probe = await buildSources({
+      "planted.test.tsx": 'export const T = <i className="bg-[#C0FFEE]" />;',
+      "planted.tsx": 'export const C = <i className="bg-[#BADA55]" />;',
+    });
+    expect(probe.match(/background-color: #\w+;/g)).toEqual(["background-color: #BADA55;"]);
   });
 });
