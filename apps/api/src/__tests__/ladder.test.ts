@@ -163,6 +163,10 @@ const fixture = router({
       await renameOwnUser(ctx.db, input.fullName);
       throw new Error("after the write");
     }),
+  writingLoader: rowScoped(SPACE_ROW_INPUT, async (service, row) => {
+    await setFact(service, { key: "ladder.loader", value: 1 });
+    return spaceOfSpaceRow(service, row);
+  }).query(() => "ran"),
   privilegedSettings: privilegedProcedure.query(({ ctx }) => settingsOf(ctx.db)),
   mint: privilegedProcedure
     .meta({ scope: WRITE })
@@ -418,6 +422,13 @@ describe("rowScoped", () => {
       reason: "id: Invalid GUID",
       requestId: "test-request",
     });
+  });
+
+  test("its loader reads on a read-only transaction, so a write there is refused and leaves no row", async () => {
+    const call = callerFor(contextFor(database, owner)).writingLoader({ id: owner.spaceId });
+
+    expect(await refusal(call)).toEqual(INTERNAL);
+    expect(await factValue("ladder.loader")).toBeUndefined();
   });
 });
 
