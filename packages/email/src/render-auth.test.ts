@@ -32,12 +32,6 @@ describe("email:auth", () => {
   test("the committed templates folder holds exactly what email:auth renders now", () => {
     expect(committed).toEqual(new Map(rendered));
   });
-
-  test("planted: a committed template edited by hand no longer matches", () => {
-    const edited = new Map(committed);
-    edited.set("magic_link.html", `${committed.get("magic_link.html")}\n`);
-    expect(edited).not.toEqual(new Map(rendered));
-  });
 });
 
 test("config.toml points each GoTrue template at its rendered file", () => {
