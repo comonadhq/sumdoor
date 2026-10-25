@@ -278,7 +278,7 @@ Rule: **no job that runs PR code holds a hosted credential.**
 | `NECH_APP_URL` | `https://app.nech.localhost` on the default stack; a lane uses its raw dashboard origin |
 | `NECH_CORS_ORIGINS` | the lane's dashboard origin, on lanes |
 | `NEXT_PUBLIC_*` | mirrors of the above |
-| `NEXT_PUBLIC_AUTH_GOOGLE`, `NEXT_PUBLIC_AUTH_APPLE` | unset. The local Auth has no Google or Apple provider, so `/login` shows no provider button |
+| `NEXT_PUBLIC_AUTH_GOOGLE`, `NEXT_PUBLIC_AUTH_APPLE` | unset, so `/login` shows no provider button. The local Auth has no Google or Apple provider |
 | `SMTP_URL` | `smtp://127.0.0.1:54825` (Mailpit); carries notification email when `RESEND_API_KEY` is unset (DZ-76) |
 | `NECH_EMAIL_LINK_SECRET` | a per-worktree random value |
 | `NECH_ENCRYPTION_KEY` | a per-worktree random value |
