@@ -104,6 +104,8 @@ export function rowScoped<Row extends object, WireRow extends object>(
   });
 }
 
+const accessModeOf = (type: string) => (type === "query" ? "read only" : "read write");
+
 const isAal2Session = (principal: SpacePrincipal) =>
   principal.kind === "user" && principal.aal === "aal2";
 
@@ -112,8 +114,11 @@ export const privilegedProcedure = privateProcedure.use(({ ctx, type, next }) =>
   if (type === "mutation" && !isAal2Session(ctx.principal)) {
     throw doorError({ code: "CAPABILITY_REQUIRED" });
   }
-  return inTransaction(ctx.database, serviceContextStatement(ctx.principal), (db) =>
-    next({ ctx: { db, ...NO_POOL } }),
+  return inTransaction(
+    ctx.database,
+    serviceContextStatement(ctx.principal),
+    (db) => next({ ctx: { db, ...NO_POOL } }),
+    { accessMode: accessModeOf(type) },
   );
 });
 
@@ -151,7 +156,7 @@ const capabilityOfGate = new WeakMap<object, PlatformCapability>();
 
 export function superAdminProcedure(capability: PlatformCapability) {
   const procedure = privateProcedure.use(({ ctx, path, type, next }) => {
-    const accessMode = type === "query" ? "read only" : "read write";
+    const accessMode = accessModeOf(type);
     const admitThenAudit = async (db: Transaction) => {
       if (!(await holdsCapability(db, capability))) {
         throw doorError({ code: "CAPABILITY_REQUIRED" });

@@ -179,6 +179,9 @@ const fixture = router({
     .mutation(async ({ ctx, input }) => {
       await mintKey(ctx.db, ctx.principal, input.name);
     }),
+  mintInQuery: privilegedProcedure.input(KEY_NAME).query(async ({ ctx, input }) => {
+    await mintKey(ctx.db, ctx.principal, input.name);
+  }),
   mintThenFail: privilegedProcedure.input(KEY_NAME).mutation(async ({ ctx, input }) => {
     await mintKey(ctx.db, ctx.principal, input.name);
     throw new Error("after the write");
@@ -594,6 +597,16 @@ describe("privilegedProcedure", () => {
   test("admits a write by a User at AAL2", async () => {
     await callerFor(contextFor(database, ownerAal2())).mint({ name: "ladder-aal2" });
     expect(await keysNamed("ladder-aal2")).toBe(1);
+  });
+
+  test("a query runs read only: a write by a User at AAL1 is refused 25006 and leaves no row", async () => {
+    const call = callerFor(contextFor(database, owner)).mintInQuery({ name: "ladder-in-query" });
+
+    expect(await refusal(call)).toEqual(INTERNAL);
+    expect(errorLog.mock.calls.map(([line]) => JSON.parse(String(line)).sqlstate)).toEqual([
+      "25006",
+    ]);
+    expect(await keysNamed("ladder-in-query")).toBe(0);
   });
 
   test("a ladder on the nech_jobs login cannot enter it: the role switch is refused", async () => {
