@@ -107,10 +107,10 @@ describe("contrast pairs, measured from the landed globals.css", () => {
     expect(pairFailures(css, "dark")).toEqual([]);
   });
 
-  test("a dark --band-savings equal to --band-income reds separation", () => {
-    const css = plant("--band-savings: #73c2b0;", "--band-savings: #5fb08a;");
+  test("a dark --band-savings near --band-income, but not equal, reds separation", () => {
+    const css = plant("--band-savings: #73c2b0;", "--band-savings: #6cba9f;");
     expect(separationFailures(css, "dark")).toEqual([
-      `dark band-income ~ band-savings 0.0000 < ${SEPARATION_FLOOR}`,
+      `dark band-income ~ band-savings 0.0395 < ${SEPARATION_FLOOR}`,
     ]);
     expect(separationFailures(css, "light")).toEqual([]);
   });
