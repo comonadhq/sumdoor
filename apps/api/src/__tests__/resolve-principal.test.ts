@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test";
 import { LOOKUP_TTL_MS } from "@nech/cache";
 import { type SQL, sql } from "drizzle-orm";
 import {
@@ -182,6 +182,20 @@ describe("a Supabase JWT (eyJ…)", () => {
       spaceId: otherSpace,
       aal: "aal2",
     });
+  });
+
+  test("the Space of a User is read once, then from the cache", async () => {
+    const { resolve } = createPrincipalResolver({ database, jwks });
+    const transactions = spyOn(database, "transaction");
+    try {
+      const first = await resolve(await signJwt());
+      const second = await resolve(await signJwt({ claims: { aal: "aal2" } }));
+
+      expect([first?.spaceId, second?.spaceId]).toEqual([ownerSpace, ownerSpace]);
+      expect(transactions).toHaveBeenCalledTimes(1);
+    } finally {
+      transactions.mockRestore();
+    }
   });
 
   test.each<[string, () => Promise<string>]>([
