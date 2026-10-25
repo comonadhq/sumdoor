@@ -13,6 +13,24 @@ const PROBLEM_TEXT = {
   unavailable: "Sign-in is not available right now. Try again in a few minutes.",
 } satisfies Record<SignInProblem, string>;
 
-export function Problem({ problem }: { readonly problem: SignInProblem | null }) {
-  return problem === null ? null : <p role="alert">{PROBLEM_TEXT[problem]}</p>;
+export const FORM_PROBLEM_ID = "form-problem";
+
+export function Problem({
+  problem,
+  id,
+}: {
+  readonly problem: SignInProblem | null;
+  readonly id: string;
+}) {
+  return problem === null ? null : (
+    <p id={id} role="alert">
+      {PROBLEM_TEXT[problem]}
+    </p>
+  );
+}
+
+export function fieldProblem(shown: SignInProblem | null, ofField: SignInProblem) {
+  return shown === ofField
+    ? { "aria-invalid": true, "aria-describedby": FORM_PROBLEM_ID }
+    : { "aria-invalid": false };
 }

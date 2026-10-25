@@ -262,6 +262,22 @@ test.describe("sign-in", { tag: "@lane:spine" }, () => {
     });
   }
 
+  for (const refusal of refusals) {
+    const { field } = refusal;
+    if (field === null) continue;
+    test(`on ${refusal.page}, the ${field} field is invalid and described by its problem`, async ({
+      page,
+    }) => {
+      await page.goto(refusal.page);
+      await refusal.fill(page);
+      await page.locator("button[type=submit]").click();
+      await expect(page.locator("main [role=alert]")).toHaveText(refusal.alert);
+      const input = page.getByLabel(field, { exact: true });
+      await expect(input).toHaveAttribute("aria-invalid", "true");
+      await expect(input).toHaveAccessibleDescription(refusal.alert);
+    });
+  }
+
   for (const path of ["/page.html", "/_vercel"]) {
     test(`an anonymous ${path} goes to /login, so no (app) page renders for it`, async ({
       request,

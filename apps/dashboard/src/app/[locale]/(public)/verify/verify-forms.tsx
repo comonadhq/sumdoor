@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useActionState } from "react";
-import { Problem } from "../problem";
+import { FORM_PROBLEM_ID, fieldProblem, Problem } from "../problem";
 import { verifyCode, verifyLink } from "./actions";
 
 export function CodeForm({ email, next }: { readonly email: string; readonly next: string }) {
@@ -23,11 +23,19 @@ export function CodeForm({ email, next }: { readonly email: string; readonly nex
         autoComplete="email"
         required
         defaultValue={state.email}
+        {...fieldProblem(state.problem, "invalid_email")}
       />
       <label htmlFor="code">Code</label>
-      <input id="code" name="code" inputMode="numeric" autoComplete="one-time-code" required />
+      <input
+        id="code"
+        name="code"
+        inputMode="numeric"
+        autoComplete="one-time-code"
+        required
+        {...fieldProblem(state.problem, "invalid_code")}
+      />
       <input type="hidden" name="next" value={next} />
-      <Problem problem={state.problem} />
+      <Problem id={FORM_PROBLEM_ID} problem={state.problem} />
       <button type="submit" aria-disabled={isPending}>
         Sign in
       </button>
@@ -47,7 +55,7 @@ export function LinkForm({ tokenHash }: { readonly tokenHash: string }) {
     >
       <p>Press the button to finish signing in.</p>
       <input type="hidden" name="token_hash" value={tokenHash} />
-      <Problem problem={state.problem} />
+      <Problem id={FORM_PROBLEM_ID} problem={state.problem} />
       <button type="submit" aria-disabled={isPending}>
         Sign in
       </button>

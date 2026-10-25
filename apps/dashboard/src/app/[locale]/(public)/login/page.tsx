@@ -15,7 +15,10 @@ export default async function LoginPage({ searchParams }: PageProps<"/[locale]/l
   return (
     <main>
       <h1>Sign in to Nech</h1>
-      <Problem problem={error === "provider_failed" ? "provider_failed" : null} />
+      <Problem
+        id="provider-problem"
+        problem={error === "provider_failed" ? "provider_failed" : null}
+      />
       <LoginForm next={target} />
       {enabledProviders().map((provider) => (
         <form key={provider} action={continueWithProvider}>
