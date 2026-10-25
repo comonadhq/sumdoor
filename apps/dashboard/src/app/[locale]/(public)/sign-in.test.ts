@@ -13,10 +13,11 @@ type Cookie = { readonly value: string; readonly options: unknown };
 
 const SIGN_IN_COOKIE = "nech-sign-in-email";
 const CODE = "123456";
+const TOKEN_HASH = "pkce_hash";
 const jar = new Map<string, Cookie>();
 const received: { readonly path: string; readonly body: unknown }[] = [];
 const OtpRequest = z.object({ email: z.string() });
-const VerifyRequest = z.object({ token: z.string() });
+const VerifyRequest = z.object({ token: z.string().optional(), token_hash: z.string().optional() });
 const RedirectError = z.object({ digest: z.string() });
 
 mock.module("next/headers", () => ({
@@ -36,7 +37,7 @@ mock.module("next/headers", () => ({
 }));
 
 const { continueWithProvider, requestCode } = await import("./login/actions");
-const { verifyCode } = await import("./verify/actions");
+const { verifyCode, verifyLink } = await import("./verify/actions");
 const { createServerSupabase } = await import("@nech/supabase/clients/server");
 
 function refusal(status: number, errorCode: string): Response {
@@ -55,10 +56,12 @@ const gotrue = Bun.serve({
         return OtpRequest.parse(body).email === USER.email
           ? Response.json({})
           : refusal(422, "otp_disabled");
-      case "/auth/v1/verify":
-        return VerifyRequest.parse(body).token === CODE
+      case "/auth/v1/verify": {
+        const { token, token_hash: tokenHash } = VerifyRequest.parse(body);
+        return token === CODE || tokenHash === TOKEN_HASH
           ? Response.json(session("refresh-signed-in", NOW + 3600))
           : refusal(403, "otp_expired");
+      }
       case "/auth/v1/token":
         return Response.json(session("refresh-next", NOW + 3600));
       default:
@@ -145,6 +148,25 @@ describe("verifyCode", () => {
       problem: "invalid_code",
     });
     expect(jar.has(SIGN_IN_COOKIE)).toBe(true);
+  });
+});
+
+describe("verifyLink", () => {
+  test("a valid link writes the session, deletes the sign-in email and goes home", async () => {
+    jar.set(SIGN_IN_COOKIE, { value: USER.email, options: {} });
+
+    await expect(verifyLink({ problem: null }, form({ token_hash: TOKEN_HASH }))).rejects.toEqual(
+      redirectTo("/"),
+    );
+    expect(received[0]?.body).toMatchObject({ token_hash: TOKEN_HASH, type: "email" });
+    expect(refreshTokenIn(jar.get(AUTH_COOKIE)?.value)).toBe("refresh-signed-in");
+    expect(jar.has(SIGN_IN_COOKIE)).toBe(false);
+  });
+
+  test("a used link is refused as an invalid link", async () => {
+    expect(await verifyLink({ problem: null }, form({ token_hash: "pkce_used" }))).toEqual({
+      problem: "invalid_link",
+    });
   });
 });
 
