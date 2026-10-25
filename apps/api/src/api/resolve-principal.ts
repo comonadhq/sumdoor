@@ -32,6 +32,11 @@ export type Principal = SpacePrincipal | InternalPrincipal;
 
 export type PrincipalResolver = (bearer: string) => Promise<SpacePrincipal | null>;
 
+export type PrincipalLookups = {
+  readonly resolve: PrincipalResolver;
+  readonly evict: (credentialHash: string) => void;
+};
+
 type Credential = {
   readonly principal: OAuthPrincipal | ApiKeyPrincipal;
   readonly expiresAtMs: number | null;
@@ -104,13 +109,14 @@ export function createPrincipalResolver(deps: {
   readonly database: Database;
   readonly jwks: JWTVerifyGetKey | null;
   readonly now?: () => number;
-}): PrincipalResolver {
+}): PrincipalLookups {
   const { database, jwks } = deps;
   const now = deps.now ?? Date.now;
   const lookups = { max: LOOKUP_MAX_ENTRIES, ttlMs: LOOKUP_TTL_MS, now };
   const credentials: ApiKeyCache = createLruCache(lookups);
   const users: UserCache = createLruCache(lookups);
   const stamped = createLruCache<string, true>({ ...lookups, ttlMs: LAST_USED_EVERY_MS });
+  let evictions = 0;
 
   async function spaceOwnedBy(userId: string): Promise<string | null> {
     const cached = users.get(userId);
@@ -198,6 +204,7 @@ export function createPrincipalResolver(deps: {
     lookUp: (hash: string) => Promise<Credential | null>,
   ): Promise<OAuthPrincipal | ApiKeyPrincipal | null> {
     const hash = sha256(token);
+    const evictionsBefore = evictions;
     const cached = credentials.get(hash);
     const credential = cached ?? (await lookUp(hash));
     if (credential === null) return null;
@@ -205,15 +212,21 @@ export function createPrincipalResolver(deps: {
       credentials.delete(hash);
       return null;
     }
-    if (cached === undefined) credentials.set(hash, credential);
+    if (cached === undefined && evictions === evictionsBefore) credentials.set(hash, credential);
     if (credential.principal.kind === "api_key") await stampLastUsed(credential.principal.keyId);
     return credential.principal;
   }
 
-  return (bearer) => {
-    if (bearer.startsWith(JWT_PREFIX)) return fromJwt(bearer);
-    if (bearer.startsWith(OAUTH_TOKEN_PREFIX)) return fromOpaque(bearer, lookUpOAuthToken);
-    if (bearer.startsWith(API_KEY_PREFIX)) return fromOpaque(bearer, lookUpApiKey);
-    return Promise.resolve(null);
+  return {
+    resolve: (bearer) => {
+      if (bearer.startsWith(JWT_PREFIX)) return fromJwt(bearer);
+      if (bearer.startsWith(OAUTH_TOKEN_PREFIX)) return fromOpaque(bearer, lookUpOAuthToken);
+      if (bearer.startsWith(API_KEY_PREFIX)) return fromOpaque(bearer, lookUpApiKey);
+      return Promise.resolve(null);
+    },
+    evict: (credentialHash) => {
+      evictions += 1;
+      credentials.delete(credentialHash);
+    },
   };
 }

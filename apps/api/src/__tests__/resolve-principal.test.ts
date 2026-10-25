@@ -108,6 +108,11 @@ async function mintToken(label: string, times: FixtureTimes): Promise<string> {
   return token;
 }
 
+const sha256Hex = (token: string) => new Bun.CryptoHasher("sha256").update(token).digest("hex");
+
+const revoke = (name: string) =>
+  asServiceRole(database, sql`update private.api_keys set revoked_at = now() where name = ${name}`);
+
 async function keyRow(name: string) {
   const [row] = await asServiceRole(
     database,
@@ -146,7 +151,7 @@ function clockAt(start: number) {
 
 describe("a Supabase JWT (eyJ…)", () => {
   test("verified against the JWKS, it resolves to its User, the Space they own and its aal", async () => {
-    const resolve = createPrincipalResolver({ database, jwks });
+    const { resolve } = createPrincipalResolver({ database, jwks });
 
     expect(await resolve(await signJwt())).toEqual({
       kind: "user",
@@ -176,13 +181,13 @@ describe("a Supabase JWT (eyJ…)", () => {
     ["for a User who owns no Space", () => signJwt({ sub: crypto.randomUUID() })],
     ["malformed", async () => "eyJhbGciOiJFUzI1NiJ9.e30.not-a-signature"],
   ])("a JWT %s resolves to no principal", async (_case, token) => {
-    const resolve = createPrincipalResolver({ database, jwks });
+    const { resolve } = createPrincipalResolver({ database, jwks });
 
     expect(await resolve(await token())).toBeNull();
   });
 
   test("with no JWKS configured, a valid JWT resolves to no principal", async () => {
-    const resolve = createPrincipalResolver({ database, jwks: null });
+    const { resolve } = createPrincipalResolver({ database, jwks: null });
 
     expect(await resolve(await signJwt())).toBeNull();
   });
@@ -191,7 +196,7 @@ describe("a Supabase JWT (eyJ…)", () => {
     const server = Bun.serve({ port: 0, fetch: () => new Response("down", { status: 503 }) });
     try {
       const unreachable = createRemoteJWKSet(new URL(`http://127.0.0.1:${server.port}/jwks.json`));
-      const resolve = createPrincipalResolver({ database, jwks: unreachable });
+      const { resolve } = createPrincipalResolver({ database, jwks: unreachable });
 
       expect(
         await resolve(await signJwt()).then(String, (error: unknown) => `rejected: ${error}`),
@@ -204,7 +209,7 @@ describe("a Supabase JWT (eyJ…)", () => {
 
 describe("an API key (nech_pat_…)", () => {
   test("the seeded pat-read key resolves to its owner, Space and stored scopes", async () => {
-    const resolve = createPrincipalResolver({ database, jwks: null });
+    const { resolve } = createPrincipalResolver({ database, jwks: null });
     const row = await keyRow("pat-read");
 
     expect<unknown>(await resolve(SEED_PAT_READ)).toEqual({
@@ -220,7 +225,7 @@ describe("an API key (nech_pat_…)", () => {
   test("a cached key that is revoked stops answering once the TTL has passed", async () => {
     const token = await mintKey("cached", {});
     const { at, now } = clockAt(Date.now());
-    const resolve = createPrincipalResolver({ database, jwks: null, now });
+    const { resolve } = createPrincipalResolver({ database, jwks: null, now });
     expect((await resolve(token))?.kind).toBe("api_key");
 
     await asServiceRole(
@@ -233,10 +238,32 @@ describe("an API key (nech_pat_…)", () => {
     expect(await resolve(token)).toBeNull();
   });
 
+  test("a cached key that is revoked and evicted stops answering at once", async () => {
+    const token = await mintKey("evicted", {});
+    const { resolve, evict } = createPrincipalResolver({ database, jwks: null });
+    expect((await resolve(token))?.kind).toBe("api_key");
+
+    await revoke("resolve-evicted");
+    evict(sha256Hex(token));
+    expect(await resolve(token)).toBeNull();
+  });
+
+  test("a lookup in flight when its key is evicted is not cached", async () => {
+    const token = await mintKey("in-flight", {});
+    const { resolve, evict } = createPrincipalResolver({ database, jwks: null });
+
+    const inFlight = resolve(token);
+    evict(sha256Hex(token));
+    expect((await inFlight)?.kind).toBe("api_key");
+
+    await revoke("resolve-in-flight");
+    expect(await resolve(token)).toBeNull();
+  });
+
   test("a cached key stops answering at its own expiry, inside the TTL", async () => {
     const token = await mintKey("expiring", { expiresAt: sql`now() + interval '120 seconds'` });
     const { at, now } = clockAt(Date.now());
-    const resolve = createPrincipalResolver({ database, jwks: null, now });
+    const { resolve } = createPrincipalResolver({ database, jwks: null, now });
     expect((await resolve(token))?.kind).toBe("api_key");
 
     at.now += 30_000;
@@ -248,7 +275,7 @@ describe("an API key (nech_pat_…)", () => {
   test("last_used_at is written on first use, then at most once a minute", async () => {
     const token = await mintKey("stamped", {});
     const { at, now } = clockAt(Date.now());
-    const resolve = createPrincipalResolver({ database, jwks: null, now });
+    const { resolve } = createPrincipalResolver({ database, jwks: null, now });
     const plant = () =>
       asServiceRole(
         database,
@@ -271,7 +298,7 @@ describe("an API key (nech_pat_…)", () => {
 
 describe("an OAuth token (nech_at_…)", () => {
   test("an unrevoked, unexpired token resolves to its User, Space, client, scopes and resource", async () => {
-    const resolve = createPrincipalResolver({ database, jwks: null });
+    const { resolve } = createPrincipalResolver({ database, jwks: null });
 
     expect(await resolve(fixtures.token ?? "")).toEqual({
       kind: "oauth",
@@ -294,7 +321,7 @@ describe("an opaque bearer that does not resolve", () => {
     ["a revoked OAuth token", () => fixtures.revokedToken ?? ""],
     ["a bearer with no known prefix", () => SEED_PAT_READ.replace("nech_pat_", "nech_key_")],
   ])("%s resolves to no principal", async (_case, token) => {
-    const resolve = createPrincipalResolver({ database, jwks: null });
+    const { resolve } = createPrincipalResolver({ database, jwks: null });
 
     expect(await resolve(token())).toBeNull();
   });

@@ -20,7 +20,7 @@ export function createApp(deps: {
   readonly router: LadderRouter;
 }) {
   const { database, env, router } = deps;
-  const resolve = createPrincipalResolver({ database, jwks: jwksFrom(env) });
+  const { resolve } = createPrincipalResolver({ database, jwks: jwksFrom(env) });
   return new Hono<{ Variables: AuthVariables }>()
     .onError((error, c) => {
       const { status, body } = refusalOfThrown(error, {

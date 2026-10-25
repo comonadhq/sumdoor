@@ -181,7 +181,7 @@ describe("requireScope inside a procedure", () => {
 });
 
 describe("scopeRequired on a plain Hono route", () => {
-  const resolve = createPrincipalResolver({ database, jwks: null });
+  const { resolve } = createPrincipalResolver({ database, jwks: null });
   const route = (scope: string) =>
     new Hono()
       .use(requestId())
