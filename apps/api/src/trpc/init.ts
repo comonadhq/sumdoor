@@ -3,7 +3,7 @@ import { initTRPC } from "@trpc/server";
 import { type SQL, sql } from "drizzle-orm";
 import superjson from "superjson";
 import { doorError, errorShape, logAndRedactUnhandled } from "../api/errors";
-import type { InternalPrincipal } from "../api/resolve-principal";
+import type { InternalPrincipal, SpacePrincipal } from "../api/resolve-principal";
 import { asService, rlsContextStatement, serviceContextStatement } from "../api/roles";
 import { hasUnauditedWrite, type PlatformCapability } from "../services/platform/audit";
 import type { Context, Transaction } from "./context";
@@ -92,12 +92,18 @@ export function rowScoped(spaceOf: RowSpace) {
   });
 }
 
+const isAal2Session = (principal: SpacePrincipal) =>
+  principal.kind === "user" && principal.aal === "aal2";
+
 // TODO(B05/S2b): afterMutation audits each write here, and the activities table adds the refusal.
-export const privilegedProcedure = privateProcedure.use(({ ctx, next }) =>
-  inTransaction(ctx.database, serviceContextStatement(ctx.principal), (db) =>
+export const privilegedProcedure = privateProcedure.use(({ ctx, type, next }) => {
+  if (type === "mutation" && !isAal2Session(ctx.principal)) {
+    throw doorError({ code: "CAPABILITY_REQUIRED" });
+  }
+  return inTransaction(ctx.database, serviceContextStatement(ctx.principal), (db) =>
     next({ ctx: { db, ...NO_POOL } }),
-  ),
-);
+  );
+});
 
 const INTERNAL: InternalPrincipal = { kind: "internal" };
 

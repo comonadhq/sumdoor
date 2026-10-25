@@ -13,7 +13,7 @@ import { TRPCError } from "@trpc/server";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { type ErrorBody, errorBody } from "../api/errors";
-import type { ApiKeyPrincipal, SpacePrincipal } from "../api/resolve-principal";
+import type { ApiKeyPrincipal, OAuthPrincipal, SpacePrincipal } from "../api/resolve-principal";
 import { rlsContextStatement } from "../api/roles";
 import { createApp } from "../app";
 import { auditedWrite } from "../services/platform/audit";
@@ -84,6 +84,24 @@ const renameOwnUser = (db: Transaction, fullName: string | null) =>
 const mintKey = (db: Transaction, principal: SpacePrincipal, name: string) =>
   db.execute(sql`insert into private.api_keys (space_id, user_id, name, hash, hint, scopes)
     values (${principal.spaceId}, ${principal.userId}, ${name}, ${`hash:${name}`}, 'test', '{}')`);
+
+const ownerAal2 = (): SpacePrincipal => ({ ...owner, kind: "user", aal: "aal2" });
+const ownerKey = (): ApiKeyPrincipal => ({
+  kind: "api_key",
+  userId: owner.userId,
+  spaceId: owner.spaceId,
+  keyId: crypto.randomUUID(),
+  scopes: ["all"],
+  disabledTools: [],
+});
+const ownerToken = (): OAuthPrincipal => ({
+  kind: "oauth",
+  userId: owner.userId,
+  spaceId: owner.spaceId,
+  clientId: "ladder-client",
+  scopes: ["all"],
+  resource: null,
+});
 
 const leakyProcedure = privateProcedure.use(({ ctx, next }) =>
   ctx.database.transaction(async (db) => {
@@ -334,7 +352,7 @@ describe("a rung that wraps next() in a transaction", () => {
   });
 
   test("a privilegedProcedure that throws after its insert leaves no key", async () => {
-    const caller = callerFor(contextFor(database, owner));
+    const caller = callerFor(contextFor(database, ownerAal2()));
 
     expect(await refusal(caller.mintThenFail({ name: "ladder-rolled-back" }))).toEqual(INTERNAL);
     expect(await keysNamed("ladder-rolled-back")).toBe(0);
@@ -398,6 +416,23 @@ describe("privilegedProcedure", () => {
       claims: { sub: OWNER_ID, role: "authenticated", aal: "aal1" },
       actor: OWNER_ID,
     });
+  });
+
+  test.each([
+    ["a User at AAL1", () => owner],
+    ["an API key", () => ownerKey()],
+    ["an OAuth token", () => ownerToken()],
+  ] as const)("refuses a write by %s with the CAPABILITY_REQUIRED body", async (_case, principalOf) => {
+    const name = `ladder-refused-${principalOf().kind}`;
+    const caller = callerFor(contextFor(database, principalOf()));
+
+    expect(await refusal(caller.mint({ name }))).toEqual(CAPABILITY_REQUIRED);
+    expect(await keysNamed(name)).toBe(0);
+  });
+
+  test("admits a write by a User at AAL2", async () => {
+    await callerFor(contextFor(database, ownerAal2())).mint({ name: "ladder-aal2" });
+    expect(await keysNamed("ladder-aal2")).toBe(1);
   });
 
   test("a ladder on the nech_jobs login cannot enter it: the role switch is refused", async () => {
