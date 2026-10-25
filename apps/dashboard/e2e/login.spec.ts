@@ -35,6 +35,7 @@ const MailpitHit = z.object({ ID: z.string(), Created: z.iso.datetime({ offset: 
 const MailpitSearch = z.object({ messages: z.array(MailpitHit) });
 const MailpitMessage = z.object({ HTML: z.string() });
 const SentValues = z.object({ code: z.string(), tokenHash: z.string() });
+const AuthUsers = z.object({ users: z.array(z.object({ id: z.uuid(), email: z.string() })) });
 
 const test = base.extend<{ mintedUser: MintedUser }>({
   mintedUser: async ({ request }, use) => {
@@ -99,6 +100,20 @@ async function enterCode(page: Page, code: string, landing: string) {
   await expect(page.getByText(HOME_TEXT)).toBeVisible();
 }
 
+async function usersWithEmail(request: APIRequestContext, email: string) {
+  const list = new URL("/auth/v1/admin/users", stack.supabase);
+  list.searchParams.set("filter", email);
+  const found = AuthUsers.parse(
+    await (await request.get(list.href, { headers: { apikey: stack.secretKey } })).json(),
+  ).users.filter((user) => user.email === email);
+  for (const user of found) {
+    await request.delete(new URL(`/auth/v1/admin/users/${user.id}`, stack.supabase).href, {
+      headers: { apikey: stack.secretKey },
+    });
+  }
+  return found.map((user) => user.email);
+}
+
 async function signInWithLink(page: Page, email: string) {
   await page.goto(signInLink(email));
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
@@ -145,6 +160,24 @@ test.describe("sign-in", { tag: "@lane:spine" }, () => {
     const { code } = await emailCode(page, request, mintedUser.email);
     await expect(page).toHaveURL("/verify?next=%2F");
     await enterCode(page, code, "/");
+  });
+
+  test("an email with no User gets the answer of a known one, and no User and no mail", async ({
+    page,
+    request,
+  }) => {
+    const email = `e2e-unknown-${randomUUID()}@nech.localhost`;
+    await page.goto("/login");
+    await page.getByLabel("Email address").fill(email);
+    const sentAfter = new Date();
+    await page.getByRole("button", { name: "Email me a code" }).click();
+    await page.waitForURL((url) => url.pathname === "/verify", { waitUntil: "commit" });
+    await expect(page).toHaveURL("/verify?next=%2F");
+    const mails = await newMail(request, email, sentAfter);
+    expect({ mails, users: await usersWithEmail(request, email) }).toEqual({
+      mails: [],
+      users: [],
+    });
   });
 
   for (const [next, landing] of [
