@@ -87,6 +87,19 @@ describe("tokens.ts reads globals.css with a CSS parser and reports line and col
       ["x.css:5:22 --card is outside the four token blocks"],
     ],
     [
+      "a token declared at the top level of the sheet",
+      sheetCss({ tail: "--muted: #eee;" }),
+      ["x.css:5:1 --muted is outside the four token blocks"],
+    ],
+    [
+      "a plain @theme block in place of @theme inline",
+      sheetCss().replace("@theme inline {", "@theme {"),
+      [
+        "x.css:1:10 --color-card is outside the four token blocks",
+        "x.css:1:1 the @theme inline block is missing",
+      ],
+    ],
+    [
       "a token marked !important",
       sheetCss({ root: "--card: #fff !important;" }),
       ["x.css:2:9 --card is marked !important"],
