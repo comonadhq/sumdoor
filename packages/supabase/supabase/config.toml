@@ -70,7 +70,14 @@ schema_paths = ["./schemas/*.sql"]
 enabled = true
 # Specifies an ordered list of seed files to load during db reset.
 # Supports glob patterns relative to supabase directory: "./seeds/*.sql"
-sql_paths = ["./seed.sql"]
+sql_paths = [
+  "./seed.sql",
+  "./seed/lanes/a.sql",
+  "./seed/lanes/b.sql",
+  "./seed/lanes/c.sql",
+  "./seed/lanes/ops.sql",
+  "./seed/screenshots.sql",
+]
 
 [db.network_restrictions]
 # Enable management of network restrictions.
