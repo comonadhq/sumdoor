@@ -1,0 +1,156 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, mock, test } from "bun:test";
+import { z } from "zod";
+import {
+  AUTH_COOKIE,
+  NOW,
+  refreshTokenIn,
+  session,
+  sessionCookieValue,
+  USER,
+} from "../../../fake-gotrue";
+
+type Cookie = { readonly value: string; readonly options: unknown };
+
+const SIGN_IN_COOKIE = "nech-sign-in-email";
+const CODE = "123456";
+const jar = new Map<string, Cookie>();
+const received: { readonly path: string; readonly body: unknown }[] = [];
+const OtpRequest = z.object({ email: z.string() });
+const VerifyRequest = z.object({ token: z.string() });
+
+mock.module("next/headers", () => ({
+  cookies: async () => ({
+    getAll: () => [...jar].map(([name, { value }]) => ({ name, value })),
+    get: (name: string) => {
+      const cookie = jar.get(name);
+      return cookie === undefined ? undefined : { name, value: cookie.value };
+    },
+    set: (name: string, value: string, options?: unknown) => {
+      jar.set(name, { value, options });
+    },
+    delete: (name: string) => {
+      jar.delete(name);
+    },
+  }),
+}));
+
+const { requestCode } = await import("./login/actions");
+const { verifyCode } = await import("./verify/actions");
+const { createServerSupabase } = await import("@nech/supabase/clients/server");
+
+function refusal(status: number, errorCode: string): Response {
+  return Response.json({ code: status, error_code: errorCode, msg: errorCode }, { status });
+}
+
+const gotrue = Bun.serve({
+  hostname: "127.0.0.1",
+  port: 0,
+  async fetch(request) {
+    const path = new URL(request.url).pathname;
+    const body: unknown = request.method === "POST" ? await request.json() : null;
+    received.push({ path, body });
+    switch (path) {
+      case "/auth/v1/otp":
+        return OtpRequest.parse(body).email === USER.email
+          ? Response.json({})
+          : refusal(422, "otp_disabled");
+      case "/auth/v1/verify":
+        return VerifyRequest.parse(body).token === CODE
+          ? Response.json(session("refresh-signed-in", NOW + 3600))
+          : refusal(403, "otp_expired");
+      case "/auth/v1/token":
+        return Response.json(session("refresh-next", NOW + 3600));
+      default:
+        return Response.json(USER);
+    }
+  },
+});
+
+beforeAll(() => {
+  process.env.NEXT_PUBLIC_SUPABASE_URL = `http://127.0.0.1:${gotrue.port}`;
+  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_test";
+});
+
+afterAll(async () => {
+  await gotrue.stop(true);
+});
+
+beforeEach(() => {
+  jar.clear();
+  received.length = 0;
+});
+
+function form(fields: Readonly<Record<string, string>>): FormData {
+  const data = new FormData();
+  for (const [name, value] of Object.entries(fields)) data.set(name, value);
+  return data;
+}
+
+function redirectTo(target: string) {
+  return expect.objectContaining({ digest: expect.stringContaining(`;${target};307;`) });
+}
+
+describe("requestCode", () => {
+  test.each([
+    ["an email with a User", USER.email],
+    ["an email with no User", "nobody@nech.localhost"],
+  ])(
+    "%s asks for a code with no sign-up, keeps the email in an httpOnly cookie and goes to /verify",
+    async (_case, email) => {
+      const answer = requestCode(
+        { email: "", problem: null },
+        form({ email, next: "https://evil.example/" }),
+      );
+
+      await expect(answer).rejects.toEqual(redirectTo("/verify?next=%2F"));
+      expect(received.map(({ path }) => path)).toEqual(["/auth/v1/otp"]);
+      expect(received[0]?.body).toMatchObject({ email, create_user: false });
+      expect(jar.get(SIGN_IN_COOKIE)).toEqual({
+        value: email,
+        options: { httpOnly: true, path: "/", sameSite: "lax" },
+      });
+    },
+  );
+});
+
+describe("verifyCode", () => {
+  test("a right code writes the session, deletes the sign-in email and goes to next", async () => {
+    jar.set(SIGN_IN_COOKIE, { value: USER.email, options: {} });
+    const fields = { email: USER.email, code: CODE, next: "/flow?month=2026-10" };
+
+    await expect(verifyCode({ email: "", problem: null }, form(fields))).rejects.toEqual(
+      redirectTo("/flow?month=2026-10"),
+    );
+    expect(received[0]?.body).toMatchObject({ email: USER.email, token: CODE, type: "email" });
+    expect(refreshTokenIn(jar.get(AUTH_COOKIE)?.value)).toBe("refresh-signed-in");
+    expect(jar.has(SIGN_IN_COOKIE)).toBe(false);
+  });
+
+  test("a wrong code is refused and keeps the sign-in email", async () => {
+    jar.set(SIGN_IN_COOKIE, { value: USER.email, options: {} });
+    const fields = { email: USER.email, code: "654321", next: "/" };
+
+    expect(await verifyCode({ email: "", problem: null }, form(fields))).toEqual({
+      email: USER.email,
+      problem: "invalid_code",
+    });
+    expect(jar.has(SIGN_IN_COOKIE)).toBe(true);
+  });
+});
+
+describe("createServerSupabase", () => {
+  test.each([
+    ["read-only", "refresh-old"],
+    ["read-write", "refresh-next"],
+  ] as const)("with %s access, a refreshed session leaves the cookie %s", async (access, kept) => {
+    jar.set(AUTH_COOKIE, {
+      value: sessionCookieValue(session("refresh-old", NOW - 60)),
+      options: {},
+    });
+    const supabase = await createServerSupabase(access);
+
+    await supabase.auth.getSession();
+
+    expect(refreshTokenIn(jar.get(AUTH_COOKIE)?.value)).toBe(kept);
+  });
+});
