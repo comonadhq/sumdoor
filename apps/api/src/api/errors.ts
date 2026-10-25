@@ -109,8 +109,8 @@ export type UnhandledAt = {
   readonly principalKind: Principal["kind"] | null;
 };
 
-// A driver error holds the SQL and its bound values, so an unmapped error leaves as the fixed
-// INTERNAL error and its log line holds only the fields below (ADR 0006 D7).
+// Source: DS-6. A driver error holds the SQL and its bound values, so an unmapped error leaves
+// as the fixed INTERNAL error and its log line holds only the fields below.
 export function logAndRedactUnhandled(error: unknown, at: UnhandledAt): TRPCError {
   if (error instanceof TRPCError && asDoorError(error) !== undefined) return error;
   const line = {
