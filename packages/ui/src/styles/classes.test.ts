@@ -6,6 +6,7 @@ import tailwindcss from "@tailwindcss/postcss";
 import { parseSync } from "oxc-parser";
 import postcss from "postcss";
 import { focusRing, focusRingInset } from "../lib/utils";
+import { BLOCKS, loadTokens } from "./tokens";
 
 const GLOBALS = join(import.meta.dir, "globals.css");
 const COMPONENTS = join(import.meta.dir, "..", "components");
@@ -132,6 +133,29 @@ function fourPxFiles(files: readonly [string, string][]): string[] {
     .sort();
 }
 
+const FOREIGN = /^--(?:radix|tw)-/;
+
+function unknownVariables(
+  files: readonly [string, string][],
+  tokens: ReadonlySet<string>,
+): string[] {
+  return files
+    .flatMap(([file, text]) => {
+      const own = new Set([...text.matchAll(/["[](--[a-z][\w-]*)["\]:]/g)].map(([, name]) => name));
+      return [...text.matchAll(/\((--[a-z][\w-]*)/g)].flatMap(([, name]) =>
+        name === undefined || tokens.has(name) || own.has(name) || FOREIGN.test(name)
+          ? []
+          : [`${file}: ${name}`],
+      );
+    })
+    .sort();
+}
+
+function tokenNames(): Set<string> {
+  const { blocks } = loadTokens();
+  return new Set(BLOCKS.flatMap((block) => [...blocks[block].keys()]));
+}
+
 function components(): [string, string][] {
   return readdirSync(COMPONENTS)
     .filter((name) => name.endsWith(".tsx") && !name.endsWith(".test.tsx"))
@@ -191,5 +215,18 @@ const b = <span className="group/row sr-only" />;`;
     ];
     expect(fourPxFiles(components())).toEqual(FOUR_PX);
     expect(fourPxFiles([...components(), planted])).toEqual([...FOUR_PX, "menu-item.tsx"].sort());
+  });
+
+  test("each variable a base component reads is a token, its own, or Radix's, and a misspelt one is named", () => {
+    const planted: [string, string] = [
+      "planted.tsx",
+      `const s = { "--normal-bg": "var(--popovr)" };
+const P = () => <i style={s} className="shadow-[inset_0_-1px_0_var(--bordr)] origin-(--radix-popover-content-transform-origin) bg-(--normal-bg)" />;`,
+    ];
+    expect(unknownVariables(components(), tokenNames())).toEqual([]);
+    expect(unknownVariables([planted], tokenNames())).toEqual([
+      "planted.tsx: --bordr",
+      "planted.tsx: --popovr",
+    ]);
   });
 });
