@@ -714,6 +714,14 @@ describe("superAdminProcedure", () => {
     scopes: ["merchants.admin"],
     disabledTools: [],
   });
+  const adminToken = (): OAuthPrincipal => ({
+    kind: "oauth",
+    userId: ADMIN_ID,
+    spaceId: adminSpace,
+    clientId: "ladder-client",
+    scopes: ["merchants.admin"],
+    resource: null,
+  });
 
   test.each([
     ["a Platform Admin at AAL1", () => userPrincipal(ADMIN_ID, adminSpace, "aal1"), "governed"],
@@ -724,6 +732,7 @@ describe("superAdminProcedure", () => {
     ],
     ["a Platform Admin without the door's capability", () => admin, "supported"],
     ["an API key of a Platform Admin", adminKey, "governed"],
+    ["an OAuth token of a Platform Admin", adminToken, "governed"],
   ] as const)("refuses %s with the CAPABILITY_REQUIRED body", async (_case, principalOf, door) => {
     const caller = callerFor(contextFor(database, principalOf()));
     expect(await refusal(caller[door]())).toEqual(CAPABILITY_REQUIRED);
