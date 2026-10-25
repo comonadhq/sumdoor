@@ -37,6 +37,7 @@
     "lint:root": "biome check --error-on-warnings .",
     "format": "biome format --write .",
     "test": "turbo test --continue=dependencies-successful",
+    "email:auth": "bun --no-env-file packages/email/src/render-auth.ts",
     "schema:derive": "bun tooling/stack/derive-schema.ts",
     "schema:drift": "bun tooling/stack/schema-drift.ts",
     "forecast": "bun tooling/forecast.ts",

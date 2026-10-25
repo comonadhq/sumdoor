@@ -57,6 +57,7 @@ import {
   PRELUDE_MIGRATIONS,
   preludeOutOfOrder,
   pullCheck,
+  SCRATCH_ENTRIES,
   splitStatements,
   UNSEEN_SCHEMAS,
 } from "./schema-drift";
@@ -76,10 +77,9 @@ afterAll(() => {
   for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
 });
 
-/** A scratch copy of the Supabase directory: config.toml, schemas/ and migrations/. */
 const supabaseCopy = (prefix: string) => {
   const copy = scratch(prefix);
-  for (const entry of ["config.toml", "schemas", "migrations"]) {
+  for (const entry of SCRATCH_ENTRIES) {
     cpSync(join(SUPABASE_DIR, entry), join(copy, entry), { recursive: true });
   }
   return copy;
@@ -805,6 +805,25 @@ describe("check 1: the CLI as a child process", () => {
     expect(args[args.indexOf("--schema") + 1]).toBe(comparedSchemas().join(","));
     expect(args).not.toContain("--apply");
     expect(args).not.toContain("--yes");
+  });
+
+  test("every email template that config.toml names is in the scratch copy the CLI is given", async () => {
+    const seen = join(scratch("nech-drift-cli-"), "templates");
+    const outcome = await settle(() =>
+      declarativeCheck({
+        cli: standIn(
+          `${WORKDIR}; for p in $(sed -n 's/^content_path = "\\(.*\\)"$/\\1/p' "$dir/supabase/config.toml"); do [ -f "$dir/$p" ] || { echo "Invalid config for $p: NotFound" >&2; exit 1; }; echo "$p" >> "${seen}"; done; echo "No schema changes found"`,
+        ),
+      }),
+    );
+    const kept = /the scratch copy is kept at (\S+):/.exec(outcome.error ?? "")?.[1] ?? "";
+    if (kept) dirs.push(kept);
+    expect(outcome).toEqual({ value: [] });
+    expect(readFileSync(seen, "utf8").trim().split("\n")).toEqual([
+      "./supabase/templates/magic_link.html",
+      "./supabase/templates/email_change.html",
+      "./supabase/templates/reauthentication.html",
+    ]);
   });
 });
 

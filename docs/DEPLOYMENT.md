@@ -211,6 +211,7 @@ Names are fixed here and blocks cite them. **Browser** means the value is inline
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Yes (D) | No: public by design, RLS is the protection | Yes | Vercel env | same | B04 |
 | `NEXT_PUBLIC_API_URL` | Yes (D, X) | No | Yes | Vercel env, `https://api.nech.ai` | tRPC client and server; the docs' OpenAPI render. Missing at build, the bundle ships the local default | B04 |
 | `NEXT_PUBLIC_APP_URL` | Yes (D, W, X) | No | Yes | Vercel env, `https://app.nech.ai` | portal links, OAuth callback origin, Plaid OAuth redirect | B04 |
+| `NEXT_PUBLIC_AUTH_GOOGLE`, `NEXT_PUBLIC_AUTH_APPLE` | No (D) | No | Yes | Vercel env, `true` only after RUNBOOK §supabase step 4 sets up that provider | `/login` shows the Google or Apple button only when its flag is `true`. The sign-in action refuses a provider whose flag is not `true` | B04 |
 | `FLAGS_SECRET` | Yes (D) | Yes | No | Vercel env, `openssl rand -base64 32` | `flags/next` override encryption and Vercel Toolbar on previews (module-map §7) | B04 |
 | `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST` | No (host `/relay`) | No | Yes | Vercel env | browser analytics through the relay (D62) | B04 |
 | `NEXT_PUBLIC_SENTRY_DSN` | No (D, W) | No | Yes | Vercel env | browser errors | B04 |
@@ -277,6 +278,7 @@ Rule: **no job that runs PR code holds a hosted credential.**
 | `NECH_APP_URL` | `https://app.nech.localhost` on the default stack; a lane uses its raw dashboard origin |
 | `NECH_CORS_ORIGINS` | the lane's dashboard origin, on lanes |
 | `NEXT_PUBLIC_*` | mirrors of the above |
+| `NEXT_PUBLIC_AUTH_GOOGLE`, `NEXT_PUBLIC_AUTH_APPLE` | unset, so `/login` shows no provider button. The local Auth has no Google or Apple provider |
 | `SMTP_URL` | `smtp://127.0.0.1:54825` (Mailpit); carries notification email when `RESEND_API_KEY` is unset (DZ-76) |
 | `NECH_EMAIL_LINK_SECRET` | a per-worktree random value |
 | `NECH_ENCRYPTION_KEY` | a per-worktree random value |
