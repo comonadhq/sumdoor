@@ -206,7 +206,9 @@ describe("a Supabase JWT (eyJ…)", () => {
   });
 
   test("a JWKS that holds two keys under the token's kid resolves it to no principal", async () => {
-    const twice = await exportJWK((await generateKeyPair("ES256", { extractable: true })).publicKey);
+    const twice = await exportJWK(
+      (await generateKeyPair("ES256", { extractable: true })).publicKey,
+    );
     const once = { ...twice, kid: KID, alg: "ES256" };
     const { resolve } = createPrincipalResolver({
       database,
@@ -214,6 +216,21 @@ describe("a Supabase JWT (eyJ…)", () => {
     });
 
     expect(await resolve(await signJwt())).toBeNull();
+  });
+
+  test("a JWT signed with RS256 by a key the JWKS holds resolves to no principal", async () => {
+    const rsa = await generateKeyPair("RS256", { extractable: true });
+    const rsaKid = "rsa-key";
+    const { resolve } = createPrincipalResolver({
+      database,
+      jwks: createLocalJWKSet({
+        keys: [{ ...(await exportJWK(rsa.publicKey)), kid: rsaKid, alg: "RS256" }],
+      }),
+    });
+
+    expect(
+      await resolve(await signJwt({ alg: "RS256", kid: rsaKid, key: rsa.privateKey })),
+    ).toBeNull();
   });
 
   test("with no JWKS configured, a valid JWT resolves to no principal", async () => {
