@@ -7,7 +7,13 @@ import { z } from "zod";
 import { lane, REPO_ROOT } from "./lane";
 
 const stack = lane();
-const PERSONAS = ["owner@nech.localhost", "other@nech.localhost", "admin@nech.localhost"];
+const PERSONAS = [
+  "owner@nech.localhost",
+  "other@nech.localhost",
+  "admin@nech.localhost",
+  "fresh@nech.localhost",
+  "empty@nech.localhost",
+];
 const HOME_TEXT = "The dashboard is being built.";
 const GOTRUE_VALUES: Readonly<Record<string, string>> = {
   "{{.Token}}": "(?<code>\\d+)",
