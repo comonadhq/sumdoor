@@ -78,7 +78,7 @@
 
 - [ ] Data paths are exactly two: tRPC to the Fly API and supabase-js with the user JWT (auth, signed URLs, Realtime broadcast). Any `DATABASE_*`, `SUPABASE_SECRET_KEY` or Drizzle import under `apps/dashboard` is a finding (ADR 0005).
 - [ ] nuqs for every piece of URL state; no raw `useSearchParams`; server prefetch + `HydrateClient` for every suspense query; no `useEffect` state sync.
-- [ ] Tokens only — no raw palette classes; 6px radii on controls/cards/sheets, square dense tables, system theme default, amounts in Geist Mono tabular figures (D24, D51, ADR 0007). `StatusChip` = colour + word.
+- [ ] Tokens only — no raw palette classes; 6px radii on controls/cards/sheets, square dense tables, system theme default, amounts in Geist Mono tabular figures (D24, D51, ADR 0007). `StatusChip` = colour + word. The 16px checkbox takes 4px corners and the radio is a circle (DZ-90).
 - [ ] State vocabulary `loading | updating | partial | not_available | empty | error`; `partial` and `not_available` never render as 0; `history_complete_from` draws the hatched pre-history region (final §7 shared contract).
 - [ ] Every chart is a `'use client'` island with a deterministic initial size, a `DataTableTwin`, an `aria-label` and `prefers-reduced-motion` honoured.
 - [ ] Merchant and Institution logos render as plain `<img loading="lazy" referrerpolicy="origin">`, never `next/image`; identification-only ≤128px; never on auth screens.
