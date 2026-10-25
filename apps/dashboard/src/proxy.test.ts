@@ -1,11 +1,79 @@
-import { describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, test } from "bun:test";
 import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
-import { NextRequest } from "next/server";
+import { NextRequest, type NextResponse } from "next/server";
+import { z } from "zod";
 import { config, type ProxyRoute, proxy, proxyRoute } from "./proxy";
 
 const ORIGIN = "http://localhost:3541";
+const AUTH_COOKIE = "sb-127-auth-token";
+const NEXT_REFRESH = "refresh-next";
+const ISSUED_SIGNATURE = "c2ln";
+const NOW = Math.floor(Date.now() / 1000);
+const USER = {
+  id: "4f0b9c2e-1d7a-4e1b-9c3a-2b8d6e5f7a10",
+  aud: "authenticated",
+  role: "authenticated",
+  email: "owner@nech.localhost",
+};
+const StoredSession = z.object({ refresh_token: z.string() });
 
-process.env.NEXT_PUBLIC_SUPABASE_URL = "http://127.0.0.1:57021";
+function base64url(value: object): string {
+  return Buffer.from(JSON.stringify(value)).toString("base64url");
+}
+
+function accessToken(expiresAt: number, signature: string): string {
+  const claims = { sub: USER.id, aud: USER.aud, role: USER.role, exp: expiresAt };
+  return `${base64url({ alg: "HS256", typ: "JWT" })}.${base64url(claims)}.${signature}`;
+}
+
+function session(refreshToken: string, expiresAt: number) {
+  return {
+    access_token: accessToken(expiresAt, ISSUED_SIGNATURE),
+    refresh_token: refreshToken,
+    token_type: "bearer",
+    expires_in: 3600,
+    expires_at: expiresAt,
+    user: USER,
+  };
+}
+
+function sessionCookie(stored: object): string {
+  return `${AUTH_COOKIE}=base64-${base64url(stored)}`;
+}
+
+function refreshTokenIn(value: string | undefined): string | null {
+  if (value === undefined || !value.startsWith("base64-")) return null;
+  const stored: unknown = JSON.parse(
+    Buffer.from(value.slice("base64-".length), "base64url").toString(),
+  );
+  return StoredSession.parse(stored).refresh_token;
+}
+
+function forwardedSession(response: NextResponse): string | null {
+  const cookies = response.headers.get("x-middleware-request-cookie")?.split("; ") ?? [];
+  const pair = cookies.find((cookie) => cookie.startsWith(`${AUTH_COOKIE}=`));
+  return refreshTokenIn(pair?.slice(AUTH_COOKIE.length + 1));
+}
+
+const gotrue = Bun.serve({
+  hostname: "127.0.0.1",
+  port: 0,
+  fetch(request) {
+    if (new URL(request.url).pathname !== "/auth/v1/user") {
+      return Response.json(session(NEXT_REFRESH, NOW + 3600));
+    }
+    if (request.headers.get("authorization")?.endsWith(`.${ISSUED_SIGNATURE}`)) {
+      return Response.json(USER);
+    }
+    return Response.json({ code: 403, error_code: "bad_jwt", msg: "invalid JWT" }, { status: 403 });
+  },
+});
+
+afterAll(async () => {
+  await gotrue.stop(true);
+});
+
+process.env.NEXT_PUBLIC_SUPABASE_URL = `http://127.0.0.1:${gotrue.port}`;
 process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_test";
 
 describe("proxyRoute", () => {
@@ -72,6 +140,57 @@ describe("proxy", () => {
 
     expect(response.headers.get("location")).toBeNull();
     expect(response.headers.get("x-middleware-rewrite")).toBe(`${ORIGIN}/en-GB/login?next=%2Fflow`);
+  });
+});
+
+describe("proxy with a session cookie", () => {
+  test.each([
+    ["rewrites an (app) request", "/flow", "x-middleware-rewrite", `${ORIGIN}/en-GB/flow`],
+    ["passes a prefixed request", "/en-GB/flow", "x-middleware-next", "1"],
+  ])(
+    "%s with an expired session and sends the new one to the page and the browser, uncached",
+    async (_case, path, header, value) => {
+      const response = await proxy(
+        new NextRequest(`${ORIGIN}${path}`, {
+          headers: { cookie: sessionCookie(session("refresh-old", NOW - 60)) },
+        }),
+      );
+
+      expect({
+        route: response.headers.get(header),
+        page: forwardedSession(response),
+        browser: refreshTokenIn(response.cookies.get(AUTH_COOKIE)?.value),
+        cacheControl: response.headers.get("cache-control"),
+      }).toEqual({
+        route: value,
+        page: NEXT_REFRESH,
+        browser: NEXT_REFRESH,
+        cacheControl: "private, no-cache, no-store, must-revalidate, max-age=0",
+      });
+    },
+  );
+
+  test("sends a request whose cookie holds no session to sign-in and clears the cookie", async () => {
+    const response = await proxy(
+      new NextRequest(`${ORIGIN}/flow`, {
+        headers: { cookie: sessionCookie({ access_token: "not-a-session" }) },
+      }),
+    );
+
+    expect(response.headers.get("location")).toBe(`${ORIGIN}/login?next=%2Fflow`);
+    expect(response.cookies.get(AUTH_COOKIE)).toMatchObject({ value: "", maxAge: 0 });
+  });
+
+  test("sends a request whose unexpired token GoTrue does not accept to sign-in", async () => {
+    const forged = {
+      ...session("refresh-old", NOW + 3600),
+      access_token: accessToken(NOW + 3600, "Zm9yZ2Vk"),
+    };
+    const response = await proxy(
+      new NextRequest(`${ORIGIN}/flow`, { headers: { cookie: sessionCookie(forged) } }),
+    );
+
+    expect(response.headers.get("location")).toBe(`${ORIGIN}/login?next=%2Fflow`);
   });
 });
 
