@@ -1,11 +1,12 @@
 import { createHash, timingSafeEqual } from "node:crypto";
+import type { PlatformCapability } from "@nech/db";
 import { initTRPC, type TRPCError } from "@trpc/server";
 import { type SQL, sql } from "drizzle-orm";
 import superjson from "superjson";
 import { doorError, errorShape, logAndRedactUnhandled, type UnhandledAt } from "../api/errors";
 import type { InternalPrincipal, SpacePrincipal } from "../api/resolve-principal";
 import { asService, rlsContextStatement, serviceContextStatement } from "../api/roles";
-import { hasUnauditedWrite, type PlatformCapability } from "../services/platform/audit";
+import { hasUnauditedWrite } from "../services/platform/audit";
 import type { Context, Transaction } from "./context";
 
 const NO_CONTEXT_REQUEST_ID = "unknown";

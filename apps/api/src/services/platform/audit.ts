@@ -1,8 +1,6 @@
+import type { PlatformCapability } from "@nech/db";
 import { sql } from "drizzle-orm";
 import type { Transaction } from "../../trpc/context";
-
-// Source: the capabilities check of private.platform_admin (06_private_platform.sql); ADR 0009 D6.
-export type PlatformCapability = "governance" | "support";
 
 export type SuperAdminContext = {
   readonly db: Transaction;
