@@ -110,6 +110,11 @@ describe("the bearer middleware on /trpc", () => {
   test.each<[string, () => Record<string, string>, number]>([
     ["SUPABASE_URL", () => ({ SUPABASE_URL: jwks.supabaseUrl }), 200],
     ["SUPABASE_JWKS_URL", () => ({ SUPABASE_JWKS_URL: jwks.jwksUrl }), 200],
+    [
+      "SUPABASE_JWKS_URL, over a SUPABASE_URL that serves no keys",
+      () => ({ SUPABASE_JWKS_URL: jwks.jwksUrl, SUPABASE_URL: `${jwks.supabaseUrl}/elsewhere` }),
+      200,
+    ],
     ["neither variable", () => ({}), 401],
   ])("a Supabase JWT verifies through the JWKS that %s names", async (_case, envOf, status) => {
     const env = envOf();
