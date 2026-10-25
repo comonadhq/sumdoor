@@ -42,6 +42,14 @@ export async function spaceIdOf(database: Database, userId: string): Promise<str
   return row.id;
 }
 
+export async function fullNameOf(database: Database, userId: string): Promise<unknown> {
+  const [row] = await asServiceRole(
+    database,
+    sql`select full_name from public.users where id = ${userId}`,
+  );
+  return row?.full_name;
+}
+
 export async function keepPatReadLastUsed(database: Database): Promise<() => Promise<unknown>> {
   const [row] = await asServiceRole(
     database,

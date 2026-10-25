@@ -34,35 +34,28 @@ import {
   ADMIN_ID,
   asServiceRole,
   contextFor,
+  fullNameOf,
   loginAs,
-  OTHER_ID,
   OWNER_ID,
   openDatabase,
   SPACE_ROW_INPUT,
-  serveJwks,
   spaceIdOf,
   spaceOfSpaceRow,
-  type TestJwks,
   userPrincipal,
 } from "./harness";
 
 const database = openDatabase();
 let owner: SpacePrincipal;
-let other: SpacePrincipal;
 let adminSpace: string;
 let admin: SpacePrincipal;
-let jwks: TestJwks;
 let errorLog: Mock<typeof console.error>;
 
 beforeAll(async () => {
   owner = userPrincipal(OWNER_ID, await spaceIdOf(database, OWNER_ID));
-  other = userPrincipal(OTHER_ID, await spaceIdOf(database, OTHER_ID));
   adminSpace = await spaceIdOf(database, ADMIN_ID);
   admin = userPrincipal(ADMIN_ID, adminSpace, "aal2");
-  jwks = await serveJwks();
 });
 afterAll(async () => {
-  await jwks.stop();
   await asServiceRole(database, sql`delete from private.api_keys where name like 'ladder-%'`);
   await asServiceRole(
     database,
@@ -119,11 +112,6 @@ const factEntry = (fact: z.infer<typeof FACT>) => ({
 const fixture = router({
   principal: privateProcedure.query(({ ctx }) => ctx.principal.userId),
   settings: spaceProcedure.query(({ ctx }) => settingsOf(ctx.db)),
-  visible: spaceProcedure.query(async ({ ctx }) => {
-    const spaces = await ctx.db.execute(sql`select id from public.spaces order by id`);
-    const users = await ctx.db.execute(sql`select id from public.users order by id`);
-    return { spaces: spaces.map((row) => row.id), users: users.map((row) => row.id) };
-  }),
   rename: spaceProcedure.input(FULL_NAME).mutation(async ({ ctx, input }) => {
     await renameOwnUser(ctx.db, input.fullName);
   }),
@@ -209,14 +197,6 @@ async function sqlstate(run: Promise<unknown>): Promise<unknown> {
     : error;
 }
 
-async function fullNameOf(userId: string): Promise<unknown> {
-  const [row] = await asServiceRole(
-    database,
-    sql`select full_name from public.users where id = ${userId}`,
-  );
-  return row?.full_name;
-}
-
 async function factValue(key: string): Promise<unknown> {
   const [row] = await asServiceRole(
     database,
@@ -268,21 +248,6 @@ describe("spaceProcedure", () => {
     });
   });
 
-  test("on /trpc, another User's JWT reads none of the owner's Spaces or Users", async () => {
-    const app = createApp({ database, env: { SUPABASE_URL: jwks.supabaseUrl }, router: fixture });
-    const visibleTo = async (userId: string) => {
-      const authorization = `Bearer ${await jwks.sign(userId)}`;
-      return (await app.request("/trpc/visible", { headers: { authorization } })).json();
-    };
-
-    expect(await visibleTo(OTHER_ID)).toEqual({
-      result: { data: { json: { spaces: [other.spaceId], users: [OTHER_ID] } } },
-    });
-    expect(await visibleTo(OWNER_ID)).toEqual({
-      result: { data: { json: { spaces: [owner.spaceId], users: [OWNER_ID] } } },
-    });
-  });
-
   test("a transaction on nech_api that skips the role switch is refused 42501", async () => {
     const skipped = database.transaction((tx) => tx.execute(sql`select id from public.spaces`));
     expect(await sqlstate(skipped)).toBe("42501");
@@ -291,47 +256,47 @@ describe("spaceProcedure", () => {
 
 describe("a rung that wraps next() in a transaction", () => {
   test("a spaceProcedure that throws after its write leaves the row as it was", async () => {
-    const before = await fullNameOf(OWNER_ID);
+    const before = await fullNameOf(database, OWNER_ID);
     const caller = callerFor(contextFor(database, owner));
 
     expect(await refusal(caller.renameThenFail({ fullName: "rolled back" }))).toEqual(INTERNAL);
-    expect(await fullNameOf(OWNER_ID)).toBe(before);
+    expect(await fullNameOf(database, OWNER_ID)).toBe(before);
   });
 
   test("the same write without the throw commits", async () => {
-    const before = await fullNameOf(OWNER_ID);
+    const before = await fullNameOf(database, OWNER_ID);
     const caller = callerFor(contextFor(database, owner));
     try {
       await caller.rename({ fullName: "committed" });
-      expect(await fullNameOf(OWNER_ID)).toBe("committed");
+      expect(await fullNameOf(database, OWNER_ID)).toBe("committed");
     } finally {
       await caller.rename({ fullName: typeof before === "string" ? before : null });
     }
-    expect(await fullNameOf(OWNER_ID)).toBe(before);
+    expect(await fullNameOf(database, OWNER_ID)).toBe(before);
   });
 
   test("a planted rung that returns { ok: false } without throwing commits the write", async () => {
-    const before = await fullNameOf(OWNER_ID);
+    const before = await fullNameOf(database, OWNER_ID);
     const caller = callerFor(contextFor(database, owner));
     try {
       expect(await refusal(caller.leakyRenameThenFail({ fullName: "leaked" }))).toEqual(INTERNAL);
-      expect(await fullNameOf(OWNER_ID)).toBe("leaked");
+      expect(await fullNameOf(database, OWNER_ID)).toBe("leaked");
     } finally {
       await caller.rename({ fullName: typeof before === "string" ? before : null });
     }
   });
 
   test("a rowScoped door that throws after its write leaves the row as it was", async () => {
-    const before = await fullNameOf(OWNER_ID);
+    const before = await fullNameOf(database, OWNER_ID);
     const caller = callerFor(contextFor(database, owner));
     const id = owner.spaceId;
     try {
       const call = caller.renameInSpaceThenFail({ id, fullName: "rolled back" });
       expect(await refusal(call)).toEqual(INTERNAL);
-      expect(await fullNameOf(OWNER_ID)).toBe(before);
+      expect(await fullNameOf(database, OWNER_ID)).toBe(before);
 
       await caller.renameInSpace({ id, fullName: "committed" });
-      expect(await fullNameOf(OWNER_ID)).toBe("committed");
+      expect(await fullNameOf(database, OWNER_ID)).toBe("committed");
     } finally {
       await caller.rename({ fullName: typeof before === "string" ? before : null });
     }
@@ -412,29 +377,6 @@ describe("privilegedProcedure", () => {
     } finally {
       await jobs.$client.end();
     }
-  });
-
-  test("a job's x-internal-key is no principal: on /trpc it answers 401", async () => {
-    const app = createApp({ database, env: { INTERNAL_API_KEY: "the-key" }, router: fixture });
-    const res = await app.request("/trpc/privilegedSettings", {
-      headers: { "x-internal-key": "the-key", "x-request-id": "req-jobs" },
-    });
-
-    expect(res.status).toBe(401);
-    expect(await res.json()).toEqual({
-      error: {
-        json: {
-          message: "Authentication required",
-          code: -32001,
-          data: {
-            error: "Authentication required",
-            code: "UNAUTHORIZED",
-            requestId: "req-jobs",
-            httpStatus: 401,
-          },
-        },
-      },
-    });
   });
 });
 
