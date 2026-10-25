@@ -13,6 +13,7 @@ import {
 import { createPrincipalResolver } from "../api/resolve-principal";
 import {
   asServiceRole,
+  keepPatReadLastUsed,
   OTHER_ID,
   OWNER_ID,
   openDatabase,
@@ -31,7 +32,7 @@ let otherSpace: string;
 let signingKey: CryptoKey;
 let strangerKey: CryptoKey;
 let jwks: JWTVerifyGetKey;
-let seededLastUsedAt: unknown;
+let restorePatRead: () => Promise<unknown>;
 
 const fixtures: Record<string, string> = {};
 
@@ -45,11 +46,7 @@ beforeAll(async () => {
     keys: [{ ...(await exportJWK(pair.publicKey)), kid: KID, alg: "ES256" }],
   });
 
-  const [seeded] = await asServiceRole(
-    database,
-    sql`select last_used_at from private.api_keys where name = 'pat-read'`,
-  );
-  seededLastUsedAt = seeded?.last_used_at;
+  restorePatRead = await keepPatReadLastUsed(database);
 
   await removeFixtures();
   await asServiceRole(
@@ -70,11 +67,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await removeFixtures();
-  await asServiceRole(
-    database,
-    sql`update private.api_keys set last_used_at = ${seededLastUsedAt ?? null}
-      where name = 'pat-read'`,
-  );
+  await restorePatRead();
   await database.$client.end();
 });
 

@@ -38,7 +38,11 @@ import {
   OTHER_ID,
   OWNER_ID,
   openDatabase,
+  SPACE_ROW_INPUT,
+  serveJwks,
   spaceIdOf,
+  spaceOfSpaceRow,
+  type TestJwks,
   userPrincipal,
 } from "./harness";
 
@@ -47,6 +51,7 @@ let owner: SpacePrincipal;
 let other: SpacePrincipal;
 let adminSpace: string;
 let admin: SpacePrincipal;
+let jwks: TestJwks;
 let errorLog: Mock<typeof console.error>;
 
 beforeAll(async () => {
@@ -54,8 +59,10 @@ beforeAll(async () => {
   other = userPrincipal(OTHER_ID, await spaceIdOf(database, OTHER_ID));
   adminSpace = await spaceIdOf(database, ADMIN_ID);
   admin = userPrincipal(ADMIN_ID, adminSpace, "aal2");
+  jwks = await serveJwks();
 });
 afterAll(async () => {
+  await jwks.stop();
   await asServiceRole(database, sql`delete from private.api_keys where name like 'ladder-%'`);
   await asServiceRole(
     database,
@@ -84,17 +91,6 @@ const renameOwnUser = (db: Transaction, fullName: string | null) =>
 const mintKey = (db: Transaction, principal: SpacePrincipal, name: string) =>
   db.execute(sql`insert into private.api_keys (space_id, user_id, name, hash, hint, scopes)
     values (${principal.spaceId}, ${principal.userId}, ${name}, ${`hash:${name}`}, 'test', '{}')`);
-
-const ROW_ID = z.object({ id: z.uuid() });
-
-async function spaceOfSpace(service: Transaction, rawInput: unknown) {
-  const input = ROW_ID.safeParse(rawInput);
-  if (!input.success) return undefined;
-  const [row] = await service.execute(
-    sql`select id from public.spaces where id = ${input.data.id}`,
-  );
-  return typeof row?.id === "string" ? row.id : undefined;
-}
 
 const leakyProcedure = privateProcedure.use(({ ctx, next }) =>
   ctx.database.transaction(async (db) => {
@@ -139,11 +135,16 @@ const fixture = router({
     await renameOwnUser(ctx.db, input.fullName);
     throw new Error("after the write");
   }),
-  space: rowScoped(spaceOfSpace)
-    .input(ROW_ID)
-    .query(async ({ ctx, input }) => {
-      const rows = await ctx.db.execute(sql`select id from public.spaces where id = ${input.id}`);
-      return rows.map((row) => row.id);
+  renameInSpace: rowScoped(spaceOfSpaceRow)
+    .input(SPACE_ROW_INPUT.extend(FULL_NAME.shape))
+    .mutation(async ({ ctx, input }) => {
+      await renameOwnUser(ctx.db, input.fullName);
+    }),
+  renameInSpaceThenFail: rowScoped(spaceOfSpaceRow)
+    .input(SPACE_ROW_INPUT.extend(FULL_NAME.shape))
+    .mutation(async ({ ctx, input }) => {
+      await renameOwnUser(ctx.db, input.fullName);
+      throw new Error("after the write");
     }),
   privilegedSettings: privilegedProcedure.query(({ ctx }) => settingsOf(ctx.db)),
   mint: privilegedProcedure.input(KEY_NAME).mutation(async ({ ctx, input }) => {
@@ -154,6 +155,13 @@ const fixture = router({
     throw new Error("after the write");
   }),
   internalSettings: internalProcedure.query(({ ctx }) => settingsOf(ctx.db)),
+  internalSetFact: internalProcedure.input(FACT).mutation(async ({ ctx, input }) => {
+    await setFact(ctx.db, input);
+  }),
+  internalSetFactThenFail: internalProcedure.input(FACT).mutation(async ({ ctx, input }) => {
+    await setFact(ctx.db, input);
+    throw new Error("after the write");
+  }),
   governed: superAdminProcedure("governance").query(({ ctx }) => settingsOf(ctx.db)),
   supported: superAdminProcedure("support").query(({ ctx }) => settingsOf(ctx.db)),
   setFactInQuery: superAdminProcedure("governance")
@@ -234,7 +242,6 @@ async function keysNamed(name: string): Promise<unknown> {
   return row?.n;
 }
 
-const FORBIDDEN: ErrorBody = { error: "Forbidden", code: "FORBIDDEN", requestId: "test-request" };
 const UNAUTHORIZED: ErrorBody = {
   error: "Authentication required",
   code: "UNAUTHORIZED",
@@ -261,14 +268,18 @@ describe("spaceProcedure", () => {
     });
   });
 
-  test("another User reads only their own Space and User, none of the owner's rows", async () => {
-    expect(await callerFor(contextFor(database, other)).visible()).toEqual({
-      spaces: [other.spaceId],
-      users: [OTHER_ID],
+  test("on /trpc, another User's JWT reads none of the owner's Spaces or Users", async () => {
+    const app = createApp({ database, env: { SUPABASE_URL: jwks.supabaseUrl }, router: fixture });
+    const visibleTo = async (userId: string) => {
+      const authorization = `Bearer ${await jwks.sign(userId)}`;
+      return (await app.request("/trpc/visible", { headers: { authorization } })).json();
+    };
+
+    expect(await visibleTo(OTHER_ID)).toEqual({
+      result: { data: { json: { spaces: [other.spaceId], users: [OTHER_ID] } } },
     });
-    expect(await callerFor(contextFor(database, owner)).visible()).toEqual({
-      spaces: [owner.spaceId],
-      users: [OWNER_ID],
+    expect(await visibleTo(OWNER_ID)).toEqual({
+      result: { data: { json: { spaces: [owner.spaceId], users: [OWNER_ID] } } },
     });
   });
 
@@ -308,6 +319,34 @@ describe("a rung that wraps next() in a transaction", () => {
     } finally {
       await caller.rename({ fullName: typeof before === "string" ? before : null });
     }
+  });
+
+  test("a rowScoped door that throws after its write leaves the row as it was", async () => {
+    const before = await fullNameOf(OWNER_ID);
+    const caller = callerFor(contextFor(database, owner));
+    const id = owner.spaceId;
+    try {
+      const call = caller.renameInSpaceThenFail({ id, fullName: "rolled back" });
+      expect(await refusal(call)).toEqual(INTERNAL);
+      expect(await fullNameOf(OWNER_ID)).toBe(before);
+
+      await caller.renameInSpace({ id, fullName: "committed" });
+      expect(await fullNameOf(OWNER_ID)).toBe("committed");
+    } finally {
+      await caller.rename({ fullName: typeof before === "string" ? before : null });
+    }
+  });
+
+  test("an internalProcedure that throws after its write leaves no row", async () => {
+    const internal = { internalKeyPresented: "the-key", internalApiKey: "the-key" };
+    const caller = callerFor(contextFor(database, null, internal));
+
+    const call = caller.internalSetFactThenFail({ key: "ladder.internal_failed", value: 4 });
+    expect(await refusal(call)).toEqual(INTERNAL);
+    expect(await factValue("ladder.internal_failed")).toBeUndefined();
+
+    await caller.internalSetFact({ key: "ladder.internal_committed", value: 5 });
+    expect(await factValue("ladder.internal_committed")).toBe(5);
   });
 
   test("a privilegedProcedure that throws after its insert leaves no key", async () => {
@@ -374,6 +413,29 @@ describe("privilegedProcedure", () => {
       await jobs.$client.end();
     }
   });
+
+  test("a job's x-internal-key is no principal: on /trpc it answers 401", async () => {
+    const app = createApp({ database, env: { INTERNAL_API_KEY: "the-key" }, router: fixture });
+    const res = await app.request("/trpc/privilegedSettings", {
+      headers: { "x-internal-key": "the-key", "x-request-id": "req-jobs" },
+    });
+
+    expect(res.status).toBe(401);
+    expect(await res.json()).toEqual({
+      error: {
+        json: {
+          message: "Authentication required",
+          code: -32001,
+          data: {
+            error: "Authentication required",
+            code: "UNAUTHORIZED",
+            requestId: "req-jobs",
+            httpStatus: 401,
+          },
+        },
+      },
+    });
+  });
 });
 
 describe("internalProcedure", () => {
@@ -409,22 +471,6 @@ describe("internalProcedure", () => {
     });
 
     expect([admitted.status, refused.status]).toEqual([200, 401]);
-  });
-});
-
-describe("rowScoped", () => {
-  test("admits the principal's own row", async () => {
-    const caller = callerFor(contextFor(database, owner));
-    expect(await caller.space({ id: owner.spaceId })).toEqual([owner.spaceId]);
-  });
-
-  test("answers one 403 body for another Space's row and for a missing row", async () => {
-    const caller = callerFor(contextFor(database, owner));
-    const foreign = await refusal(caller.space({ id: other.spaceId }));
-    const missing = await refusal(caller.space({ id: crypto.randomUUID() }));
-
-    expect(foreign).toEqual(FORBIDDEN);
-    expect(JSON.stringify(missing)).toBe(JSON.stringify(foreign));
   });
 });
 

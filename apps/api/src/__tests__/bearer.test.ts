@@ -9,10 +9,8 @@ import {
   spyOn,
   test,
 } from "bun:test";
-import { sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { requestId } from "hono/request-id";
-import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { createPrincipalResolver } from "../api/resolve-principal";
 import { requireScope } from "../api/scope";
 import { createApp } from "../app";
@@ -20,55 +18,33 @@ import { bearerAuth } from "../rest/middleware/auth";
 import { scopeRequired } from "../rest/middleware/scope";
 import { privateProcedure, publicProcedure, router } from "../trpc/init";
 import {
-  asServiceRole,
+  keepPatReadLastUsed,
   loginAs,
   OWNER_ID,
   openDatabase,
   SEED_PAT_READ,
+  serveJwks,
   spaceIdOf,
+  type TestJwks,
 } from "./harness";
 
 const database = openDatabase();
-const KID = "bearer-test-key";
 
 let ownerSpace: string;
-let seededLastUsedAt: unknown;
+let restorePatRead: () => Promise<unknown>;
 let ownerJwt: string;
-let jwksServer: ReturnType<typeof Bun.serve>;
+let jwks: TestJwks;
 let errorLog: Mock<typeof console.error>;
 
 beforeAll(async () => {
   ownerSpace = await spaceIdOf(database, OWNER_ID);
-  const [seeded] = await asServiceRole(
-    database,
-    sql`select last_used_at from private.api_keys where name = 'pat-read'`,
-  );
-  seededLastUsedAt = seeded?.last_used_at;
-
-  const pair = await generateKeyPair("ES256", { extractable: true });
-  const keys = [{ ...(await exportJWK(pair.publicKey)), kid: KID, alg: "ES256" }];
-  const paths = new Set(["/auth/v1/.well-known/jwks.json", "/keys.json"]);
-  jwksServer = Bun.serve({
-    port: 0,
-    fetch: (req) =>
-      paths.has(new URL(req.url).pathname)
-        ? Response.json({ keys })
-        : new Response("not here", { status: 404 }),
-  });
-  ownerJwt = await new SignJWT({ aal: "aal1", role: "authenticated" })
-    .setProtectedHeader({ alg: "ES256", kid: KID })
-    .setSubject(OWNER_ID)
-    .setAudience("authenticated")
-    .setExpirationTime("1h")
-    .sign(pair.privateKey);
+  restorePatRead = await keepPatReadLastUsed(database);
+  jwks = await serveJwks();
+  ownerJwt = await jwks.sign(OWNER_ID);
 });
 afterAll(async () => {
-  await jwksServer.stop(true);
-  await asServiceRole(
-    database,
-    sql`update private.api_keys set last_used_at = ${seededLastUsedAt ?? null}
-      where name = 'pat-read'`,
-  );
+  await jwks.stop();
+  await restorePatRead();
   await database.$client.end();
 });
 beforeEach(() => {
@@ -131,12 +107,12 @@ describe("the bearer middleware on /trpc", () => {
     expect(await res.text()).toBe(UNAUTHORIZED_BODY);
   });
 
-  test.each<[string, (base: string) => Record<string, string>, number]>([
-    ["SUPABASE_URL", (base) => ({ SUPABASE_URL: base }), 200],
-    ["SUPABASE_JWKS_URL", (base) => ({ SUPABASE_JWKS_URL: `${base}/keys.json` }), 200],
+  test.each<[string, () => Record<string, string>, number]>([
+    ["SUPABASE_URL", () => ({ SUPABASE_URL: jwks.supabaseUrl }), 200],
+    ["SUPABASE_JWKS_URL", () => ({ SUPABASE_JWKS_URL: jwks.jwksUrl }), 200],
     ["neither variable", () => ({}), 401],
   ])("a Supabase JWT verifies through the JWKS that %s names", async (_case, envOf, status) => {
-    const env = envOf(`http://127.0.0.1:${jwksServer.port}`);
+    const env = envOf();
     const jwtApp = createApp({ database, env, router: fixture });
 
     const res = await call(jwtApp, "/trpc/open", { authorization: `Bearer ${ownerJwt}` });
@@ -196,7 +172,7 @@ describe("requireScope inside a procedure", () => {
   });
 
   test("a Supabase session holds every scope", async () => {
-    const env = { SUPABASE_URL: `http://127.0.0.1:${jwksServer.port}` };
+    const env = { SUPABASE_URL: jwks.supabaseUrl };
     const jwtApp = createApp({ database, env, router: fixture });
     const res = await call(jwtApp, "/trpc/write", { authorization: `Bearer ${ownerJwt}` });
 

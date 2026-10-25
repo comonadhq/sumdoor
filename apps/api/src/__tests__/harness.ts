@@ -1,7 +1,9 @@
 import { createDatabase, type Database } from "@nech/db";
 import { sql } from "drizzle-orm";
+import { exportJWK, generateKeyPair, SignJWT } from "jose";
+import { z } from "zod";
 import type { SpacePrincipal } from "../api/resolve-principal";
-import type { Context } from "../trpc/context";
+import type { Context, Transaction } from "../trpc/context";
 
 export const DATABASE_URL =
   process.env.DATABASE_URL ?? "postgresql://nech_api:nech_api@127.0.0.1:54822/postgres";
@@ -38,6 +40,67 @@ export async function spaceIdOf(database: Database, userId: string): Promise<str
   if (typeof row?.id !== "string")
     throw new Error(`no seeded Space for ${userId}: run bun run seed`);
   return row.id;
+}
+
+export async function keepPatReadLastUsed(database: Database): Promise<() => Promise<unknown>> {
+  const [row] = await asServiceRole(
+    database,
+    sql`select last_used_at::text as seeded from private.api_keys where name = 'pat-read'`,
+  );
+  const seeded = typeof row?.seeded === "string" ? row.seeded : null;
+  return () =>
+    asServiceRole(
+      database,
+      sql`update private.api_keys set last_used_at = ${seeded}::timestamptz where name = 'pat-read'`,
+    );
+}
+
+export const SPACE_ROW_INPUT = z.object({ id: z.guid() });
+
+export async function spaceOfSpaceRow(service: Transaction, rawInput: unknown) {
+  const input = SPACE_ROW_INPUT.safeParse(rawInput);
+  if (!input.success) return undefined;
+  const [row] = await service.execute(
+    sql`select id from public.spaces where id = ${input.data.id}`,
+  );
+  return typeof row?.id === "string" ? row.id : undefined;
+}
+
+export type TestJwks = {
+  readonly supabaseUrl: string;
+  readonly jwksUrl: string;
+  readonly sign: (userId: string, aal?: "aal1" | "aal2") => Promise<string>;
+  readonly stop: () => Promise<void>;
+};
+
+const SUPABASE_JWKS_PATH = "/auth/v1/.well-known/jwks.json";
+const EXPLICIT_JWKS_PATH = "/keys.json";
+
+export async function serveJwks(): Promise<TestJwks> {
+  const pair = await generateKeyPair("ES256", { extractable: true });
+  const kid = crypto.randomUUID();
+  const keys = [{ ...(await exportJWK(pair.publicKey)), kid, alg: "ES256" }];
+  const paths = new Set([SUPABASE_JWKS_PATH, EXPLICIT_JWKS_PATH]);
+  const server = Bun.serve({
+    port: 0,
+    fetch: (req) =>
+      paths.has(new URL(req.url).pathname)
+        ? Response.json({ keys })
+        : new Response("not here", { status: 404 }),
+  });
+  const base = `http://127.0.0.1:${server.port}`;
+  return {
+    supabaseUrl: base,
+    jwksUrl: `${base}${EXPLICIT_JWKS_PATH}`,
+    sign: (userId, aal = "aal1") =>
+      new SignJWT({ aal, role: "authenticated" })
+        .setProtectedHeader({ alg: "ES256", kid })
+        .setSubject(userId)
+        .setAudience("authenticated")
+        .setExpirationTime("1h")
+        .sign(pair.privateKey),
+    stop: () => server.stop(true),
+  };
 }
 
 export function userPrincipal(
