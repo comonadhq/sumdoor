@@ -16,7 +16,7 @@ const REPO = join(import.meta.dir, "..", "..", "..", "..");
 const ROOTS = ["packages/ui/src", "apps/dashboard/src", "apps/website/src"] as const;
 const EXEMPT = new Set(["packages/ui/src/styles/globals.css", "packages/ui/src/charts/palette.ts"]);
 const SOURCE = /\.(?:[cm]?[jt]sx?|css|mdx?|html|svg|json)$/;
-const TEST = /\.(?:test|spec)(?:-d)?\.[cm]?[jt]sx?$/;
+const UI_TEST = /^packages\/ui\/src\/.*\.(?:test|spec)(?:-d)?\.[cm]?[jt]sx?$/;
 
 const STOCK = readFileSync(fileURLToPath(import.meta.resolve("tailwindcss/theme.css")), "utf8");
 const HUES = [...STOCK.matchAll(/--color-([a-z]+)-50:/g)].flatMap(([, hue]) =>
@@ -54,7 +54,7 @@ function sourceFiles(repo: string): string[] {
     if (!existsSync(dir)) return [];
     return readdirSync(dir, { recursive: true, encoding: "utf8" })
       .map((path) => `${root}/${path}`)
-      .filter((file) => SOURCE.test(file) && !TEST.test(file) && !EXEMPT.has(file));
+      .filter((file) => SOURCE.test(file) && !UI_TEST.test(file) && !EXEMPT.has(file));
   }).sort();
 }
 
@@ -100,7 +100,7 @@ describe("raw palette", () => {
     );
   });
 
-  test("planted raw colours red the scan with file, line and column; the exempt files and tests do not", () => {
+  test("planted raw colours red the scan with file, line and column; the exempt files and the tests of packages/ui do not", () => {
     const repo = plantRepo({
       "packages/ui/src/components/planted.tsx": [
         'export const A = () => <i className="bg-[#B83737] hover:text-red-500 dark:border-white/10" />;',
@@ -112,10 +112,12 @@ describe("raw palette", () => {
       "packages/ui/src/styles/globals.css": ":root { --background: #fff; }\n",
       "packages/ui/src/charts/palette.ts": 'export const ink = "#121212";\n',
       "packages/ui/src/components/planted.test.tsx": 'const planted = "bg-red-500 #fff";\n',
+      "apps/dashboard/src/app/planted.test.ts": 'const planted = "bg-[#C0FFEE]";\n',
     });
     try {
       expect(findings(repo)).toEqual([
         "apps/dashboard/src/app/page.tsx:1:23 colour function rgb(",
+        "apps/dashboard/src/app/planted.test.ts:1:22 hex colour #C0FFEE",
         "apps/website/src/app/site.css:1:12 hex colour #fff",
         "packages/ui/src/components/planted.tsx:1:42 hex colour #B83737",
         "packages/ui/src/components/planted.tsx:1:51 palette class hover:text-red-500",
