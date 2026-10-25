@@ -9,6 +9,7 @@ export const DATABASE_URL =
 // Source: packages/supabase/supabase/seed.sql (the personas).
 export const OWNER_ID = "00000000-0000-4000-8000-000000000001";
 export const OTHER_ID = "00000000-0000-4000-8000-000000000002";
+export const SEED_PAT_READ = "nech_pat_seedPatReadLocalStacksOnlySyntheticKey00000";
 
 export function openDatabase(url = DATABASE_URL): Database {
   return createDatabase(url);
@@ -39,7 +40,7 @@ export async function spaceIdOf(database: Database, userId: string): Promise<str
 }
 
 export function userPrincipal(userId: string, spaceId: string): SpacePrincipal {
-  return { kind: "user", userId, spaceId, scopes: [], aal: "aal1" };
+  return { kind: "user", userId, spaceId, aal: "aal1" };
 }
 
 export function contextFor(

@@ -4,12 +4,14 @@ import type { Principal } from "./resolve-principal";
 
 export type DoorError =
   | { readonly code: "UNAUTHORIZED" | "FORBIDDEN" | "NOT_FOUND" | "INTERNAL" }
-  | { readonly code: "BAD_REQUEST"; readonly reason: string };
+  | { readonly code: "BAD_REQUEST"; readonly reason: string }
+  | { readonly code: "SCOPE_REQUIRED"; readonly requiredScope: string };
 
 export type ErrorBody = {
   readonly error: string;
   readonly code: DoorError["code"];
   readonly reason?: string;
+  readonly requiredScope?: string;
   readonly requestId: string;
 };
 
@@ -17,6 +19,7 @@ export type ErrorBody = {
 const DOOR_CODES = {
   UNAUTHORIZED: { trpc: "UNAUTHORIZED", status: 401, error: "Authentication required" },
   FORBIDDEN: { trpc: "FORBIDDEN", status: 403, error: "Forbidden" },
+  SCOPE_REQUIRED: { trpc: "FORBIDDEN", status: 403, error: "Scope required" },
   BAD_REQUEST: { trpc: "BAD_REQUEST", status: 400, error: "Invalid input" },
   NOT_FOUND: { trpc: "NOT_FOUND", status: 404, error: "Not found" },
   INTERNAL: { trpc: "INTERNAL_SERVER_ERROR", status: 500, error: "Internal error" },
@@ -73,8 +76,8 @@ export type UnhandledAt = {
 
 // A driver error holds the SQL and its bound values, so an unmapped error leaves as the fixed
 // INTERNAL error and its log line holds only the fields below (ADR 0006 D7).
-export function logAndRedactUnhandled(error: TRPCError, at: UnhandledAt): TRPCError {
-  if (asDoorError(error) !== undefined) return error;
+export function logAndRedactUnhandled(error: unknown, at: UnhandledAt): TRPCError {
+  if (error instanceof TRPCError && asDoorError(error) !== undefined) return error;
   const line = {
     level: "error",
     event: "unhandled_error",
@@ -88,22 +91,38 @@ export function logAndRedactUnhandled(error: TRPCError, at: UnhandledAt): TRPCEr
   return doorError({ code: "INTERNAL" });
 }
 
-export function errorBody(error: TRPCError, requestId: string): ErrorBody {
-  const door: DoorError = asDoorError(error) ?? { code: "INTERNAL" };
+function bodyOf(door: DoorError, requestId: string): ErrorBody {
   return {
     error: DOOR_CODES[door.code].error,
     code: door.code,
     ...(door.code === "BAD_REQUEST" ? { reason: door.reason } : {}),
+    ...(door.code === "SCOPE_REQUIRED" ? { requiredScope: door.requiredScope } : {}),
     requestId,
   };
 }
 
+function doorOf(error: TRPCError): DoorError {
+  return asDoorError(error) ?? { code: "INTERNAL" };
+}
+
+export function errorBody(error: TRPCError, requestId: string): ErrorBody {
+  return bodyOf(doorOf(error), requestId);
+}
+
+export function refusal(door: DoorError, requestId: string) {
+  return { status: DOOR_CODES[door.code].status, body: bodyOf(door, requestId) };
+}
+
+export function refusalOfThrown(error: unknown, at: UnhandledAt) {
+  return refusal(doorOf(logAndRedactUnhandled(error, at)), at.requestId);
+}
+
 export function errorShape(error: TRPCError, requestId: string) {
-  const body = errorBody(error, requestId);
-  const row = DOOR_CODES[body.code];
+  const door = doorOf(error);
+  const row = DOOR_CODES[door.code];
   return {
-    message: body.error,
+    message: row.error,
     code: TRPC_ERROR_CODES_BY_KEY[row.trpc],
-    data: { ...body, httpStatus: row.status },
+    data: { ...bodyOf(door, requestId), httpStatus: row.status },
   };
 }

@@ -1,4 +1,6 @@
+import type { Database } from "@nech/db";
 import { type SQL, sql } from "drizzle-orm";
+import type { Transaction } from "../trpc/context";
 import type { SpacePrincipal } from "./resolve-principal";
 
 // Source: ADR 0009 D1, D2 and D4 as amended by DS-72.
@@ -26,4 +28,18 @@ export function serviceContextStatement(actor: SpacePrincipal | null): SQL {
     set_config('request.jwt.claims', ${claimsOf(actor)}, true),
     set_config('request.jwt.claim.sub', ${actor.userId}, true),
     set_config('app.audit_actor_id', ${actor.userId}, true)`;
+}
+
+export function asService<R>(
+  database: Database,
+  accessMode: "read only" | "read write",
+  run: (service: Transaction) => Promise<R>,
+): Promise<R> {
+  return database.transaction(
+    async (service) => {
+      await service.execute(serviceContextStatement(null));
+      return run(service);
+    },
+    { accessMode },
+  );
 }

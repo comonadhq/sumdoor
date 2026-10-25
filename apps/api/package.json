@@ -11,10 +11,12 @@
     "test": "bun test"
   },
   "dependencies": {
+    "@nech/cache": "workspace:*",
     "@nech/db": "workspace:*",
     "@trpc/server": "catalog:",
     "drizzle-orm": "catalog:",
     "hono": "catalog:",
+    "jose": "catalog:",
     "superjson": "catalog:",
     "zod": "catalog:"
   },

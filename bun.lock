@@ -13,10 +13,12 @@
       "name": "@nech/api",
       "version": "0.0.0",
       "dependencies": {
+        "@nech/cache": "workspace:*",
         "@nech/db": "workspace:*",
         "@trpc/server": "catalog:",
         "drizzle-orm": "catalog:",
         "hono": "catalog:",
+        "jose": "catalog:",
         "superjson": "catalog:",
         "zod": "catalog:",
       },
@@ -55,6 +57,15 @@
         "@types/node": "catalog:",
         "@types/react": "catalog:",
         "@types/react-dom": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
+    "packages/cache": {
+      "name": "@nech/cache",
+      "version": "0.0.0",
+      "devDependencies": {
+        "@nech/tsconfig": "workspace:*",
+        "@types/bun": "catalog:",
         "typescript": "catalog:",
       },
     },
@@ -107,6 +118,7 @@
     "drizzle-kit": "0.31.11",
     "drizzle-orm": "0.45.3",
     "hono": "4.13.13",
+    "jose": "6.2.12",
     "next": "16.4.2",
     "oxc-parser": "0.153.0",
     "postgres": "3.4.9",
@@ -194,6 +206,8 @@
     "@esbuild/win32-x64": ["@esbuild/win32-x64@0.25.12", "", { "os": "win32", "cpu": "x64" }, "sha512-alJC0uCZpTFrSL0CCDjcgleBXPnCrEAhTBILpeAp7M/OFgoqtAetfBzX0xM00MUsVVPpVjlPuMbREqnZCXaTnA=="],
 
     "@nech/api": ["@nech/api@workspace:apps/api"],
+
+    "@nech/cache": ["@nech/cache@workspace:packages/cache"],
 
     "@nech/dashboard": ["@nech/dashboard@workspace:apps/dashboard"],
 
@@ -354,6 +368,8 @@
     "get-tsconfig": ["get-tsconfig@4.14.3", "", { "dependencies": { "resolve-pkg-maps": "^1.0.0" } }, "sha512-++QEw4DIY7WGoukz+/+A/8dGYPT9l9yIadnmSgZ8Rjr3YVSVDipQSO9CdnJo9ePqFqUUqh+wk9uIaoiAwsiPkA=="],
 
     "hono": ["hono@4.13.13", "", {}, "sha512-CQ46U0ZkAGmbT/4UxdzzGJpacP2IeKgY4a5/tOI9AABbpOMfK739wfDXmv1usCk+3RkKj1hQy4/fjhiwa2xlrA=="],
+
+    "jose": ["jose@6.2.12", "", {}, "sha512-9NiFmJEex0sy2Dk58j2UGBSHgUs2ypF9eZSu4L6vjOX3Dp96Sw1F3uL+H+D1sx02jZZdzUT0HgvCy59CuvXcWw=="],
 
     "nanoid": ["nanoid@3.3.20", "", { "bin": { "nanoid": "bin/nanoid.cjs" } }, "sha512-uKdg2G3GNCKQn9byYOpxbGqrT2fGO5KRt5J/8b3pok8rT6qxGWF6hxMyJiEYtAf+FVyYuD9hRaDqX5uPFYJ4ZQ=="],
 

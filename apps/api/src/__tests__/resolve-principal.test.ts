@@ -1,0 +1,308 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { LOOKUP_TTL_MS } from "@nech/cache";
+import { type SQL, sql } from "drizzle-orm";
+import {
+  type CryptoKey,
+  createLocalJWKSet,
+  createRemoteJWKSet,
+  exportJWK,
+  generateKeyPair,
+  type JWTVerifyGetKey,
+  SignJWT,
+} from "jose";
+import { createPrincipalResolver } from "../api/resolve-principal";
+import {
+  asServiceRole,
+  OTHER_ID,
+  OWNER_ID,
+  openDatabase,
+  SEED_PAT_READ,
+  spaceIdOf,
+} from "./harness";
+
+const database = openDatabase();
+const KID = "resolve-test-key";
+const CLIENT_ID = "resolve-client";
+const RESOURCE = "http://localhost:3502/mcp";
+const STAMP_SENTINEL = "2000-01-01T00:00:00Z";
+
+let ownerSpace: string;
+let otherSpace: string;
+let signingKey: CryptoKey;
+let strangerKey: CryptoKey;
+let jwks: JWTVerifyGetKey;
+let seededLastUsedAt: unknown;
+
+const fixtures: Record<string, string> = {};
+
+beforeAll(async () => {
+  ownerSpace = await spaceIdOf(database, OWNER_ID);
+  otherSpace = await spaceIdOf(database, OTHER_ID);
+  const pair = await generateKeyPair("ES256", { extractable: true });
+  signingKey = pair.privateKey;
+  strangerKey = (await generateKeyPair("ES256")).privateKey;
+  jwks = createLocalJWKSet({
+    keys: [{ ...(await exportJWK(pair.publicKey)), kid: KID, alg: "ES256" }],
+  });
+
+  const [seeded] = await asServiceRole(
+    database,
+    sql`select last_used_at from private.api_keys where name = 'pat-read'`,
+  );
+  seededLastUsedAt = seeded?.last_used_at;
+
+  await removeFixtures();
+  await asServiceRole(
+    database,
+    sql`insert into private.oauth_clients (client_id, name, redirect_uris, scopes, registration_kind)
+      values (${CLIENT_ID}, 'Resolve fixture', '{http://127.0.0.1/callback}', '{profile.read}', 'dcr')`,
+  );
+  fixtures.revokedKey = await mintKey("revoked", { revokedAt: sql`now() - interval '1 minute'` });
+  fixtures.expiredKey = await mintKey("expired", { expiresAt: sql`now() - interval '1 minute'` });
+  fixtures.token = await mintToken("live", {});
+  fixtures.expiredToken = await mintToken("expired", {
+    expiresAt: sql`now() - interval '1 minute'`,
+  });
+  fixtures.revokedToken = await mintToken("revoked", {
+    revokedAt: sql`now() - interval '1 minute'`,
+  });
+});
+
+afterAll(async () => {
+  await removeFixtures();
+  await asServiceRole(
+    database,
+    sql`update private.api_keys set last_used_at = ${seededLastUsedAt ?? null}
+      where name = 'pat-read'`,
+  );
+  await database.$client.end();
+});
+
+async function removeFixtures() {
+  await asServiceRole(database, sql`delete from private.api_keys where name like 'resolve-%'`);
+  await asServiceRole(
+    database,
+    sql`delete from private.oauth_clients where client_id = ${CLIENT_ID}`,
+  );
+}
+
+type FixtureTimes = { readonly revokedAt?: SQL; readonly expiresAt?: SQL };
+
+async function mintKey(label: string, times: FixtureTimes): Promise<string> {
+  const token = `nech_pat_resolve${label}${crypto.randomUUID().replaceAll("-", "")}`;
+  await asServiceRole(
+    database,
+    sql`insert into private.api_keys (space_id, user_id, name, hash, hint, scopes, revoked_at, expires_at)
+      values (${ownerSpace}, ${OWNER_ID}, ${`resolve-${label}`},
+        encode(sha256(convert_to(${token}, 'UTF8')), 'hex'), right(${token}, 4), '{profile.read}',
+        ${times.revokedAt ?? sql`null`}, ${times.expiresAt ?? sql`null`})`,
+  );
+  return token;
+}
+
+async function mintToken(label: string, times: FixtureTimes): Promise<string> {
+  const token = `nech_at_resolve${label}${crypto.randomUUID().replaceAll("-", "")}`;
+  await asServiceRole(
+    database,
+    sql`insert into private.oauth_tokens (token_hash, refresh_token_hash, client_id, user_id,
+        space_id, scopes, resource, expires_at, refresh_expires_at, revoked_at)
+      values (encode(sha256(convert_to(${token}, 'UTF8')), 'hex'),
+        encode(sha256(convert_to(${`${token}-refresh`}, 'UTF8')), 'hex'), ${CLIENT_ID}, ${OWNER_ID},
+        ${ownerSpace}, '{profile.read}', ${RESOURCE},
+        ${times.expiresAt ?? sql`now() + interval '2 hours'`}, now() + interval '30 days',
+        ${times.revokedAt ?? sql`null`})`,
+  );
+  return token;
+}
+
+async function keyRow(name: string) {
+  const [row] = await asServiceRole(
+    database,
+    sql`select id, scopes, last_used_at = ${STAMP_SENTINEL}::timestamptz as sentinel,
+        last_used_at is null as unset
+      from private.api_keys where name = ${name}`,
+  );
+  return row;
+}
+
+type Signed = {
+  readonly sub?: string;
+  readonly audience?: string;
+  readonly expiresAt?: string | number | null;
+  readonly claims?: Record<string, unknown>;
+  readonly key?: CryptoKey | Uint8Array;
+  readonly alg?: string;
+};
+
+function signJwt(signed: Signed = {}): Promise<string> {
+  const jwt = new SignJWT(signed.claims ?? { aal: "aal1", role: "authenticated" })
+    .setProtectedHeader({ alg: signed.alg ?? "ES256", kid: KID })
+    .setSubject(signed.sub ?? OWNER_ID)
+    .setAudience(signed.audience ?? "authenticated")
+    .setIssuedAt();
+  const expiresAt = signed.expiresAt === undefined ? "1h" : signed.expiresAt;
+  return (expiresAt === null ? jwt : jwt.setExpirationTime(expiresAt)).sign(
+    signed.key ?? signingKey,
+  );
+}
+
+function clockAt(start: number) {
+  const at = { now: start };
+  return { at, now: () => at.now };
+}
+
+describe("a Supabase JWT (eyJ…)", () => {
+  test("verified against the JWKS, it resolves to its User, the Space they own and its aal", async () => {
+    const resolve = createPrincipalResolver({ database, jwks });
+
+    expect(await resolve(await signJwt())).toEqual({
+      kind: "user",
+      userId: OWNER_ID,
+      spaceId: ownerSpace,
+      aal: "aal1",
+    });
+    expect(await resolve(await signJwt({ sub: OTHER_ID, claims: { aal: "aal2" } }))).toEqual({
+      kind: "user",
+      userId: OTHER_ID,
+      spaceId: otherSpace,
+      aal: "aal2",
+    });
+  });
+
+  test.each<[string, () => Promise<string>]>([
+    ["signed by a key the JWKS does not hold", () => signJwt({ key: strangerKey })],
+    [
+      "signed with HS256",
+      () =>
+        signJwt({ alg: "HS256", key: new TextEncoder().encode("a-shared-secret-32-bytes-long!!") }),
+    ],
+    ["expired", () => signJwt({ expiresAt: Math.floor(Date.now() / 1000) - 60 })],
+    ["without exp", () => signJwt({ expiresAt: null })],
+    ["for another audience", () => signJwt({ audience: "anon" })],
+    ["without an aal claim", () => signJwt({ claims: { role: "authenticated" } })],
+    ["for a User who owns no Space", () => signJwt({ sub: crypto.randomUUID() })],
+    ["malformed", async () => "eyJhbGciOiJFUzI1NiJ9.e30.not-a-signature"],
+  ])("a JWT %s resolves to no principal", async (_case, token) => {
+    const resolve = createPrincipalResolver({ database, jwks });
+
+    expect(await resolve(await token())).toBeNull();
+  });
+
+  test("with no JWKS configured, a valid JWT resolves to no principal", async () => {
+    const resolve = createPrincipalResolver({ database, jwks: null });
+
+    expect(await resolve(await signJwt())).toBeNull();
+  });
+
+  test("a JWKS that answers 503 fails the call instead of refusing the token", async () => {
+    const server = Bun.serve({ port: 0, fetch: () => new Response("down", { status: 503 }) });
+    try {
+      const unreachable = createRemoteJWKSet(new URL(`http://127.0.0.1:${server.port}/jwks.json`));
+      const resolve = createPrincipalResolver({ database, jwks: unreachable });
+
+      expect(
+        await resolve(await signJwt()).then(String, (error: unknown) => `rejected: ${error}`),
+      ).toBe("rejected: JOSEError: Expected 200 OK from the JSON Web Key Set HTTP response");
+    } finally {
+      await server.stop(true);
+    }
+  });
+});
+
+describe("an API key (nech_pat_…)", () => {
+  test("the seeded pat-read key resolves to its owner, Space and stored scopes", async () => {
+    const resolve = createPrincipalResolver({ database, jwks: null });
+    const row = await keyRow("pat-read");
+
+    expect<unknown>(await resolve(SEED_PAT_READ)).toEqual({
+      kind: "api_key",
+      keyId: String(row?.id),
+      userId: OWNER_ID,
+      spaceId: ownerSpace,
+      scopes: row?.scopes,
+      disabledTools: [],
+    });
+  });
+
+  test("a cached key that is revoked stops answering once the TTL has passed", async () => {
+    const token = await mintKey("cached", {});
+    const { at, now } = clockAt(Date.now());
+    const resolve = createPrincipalResolver({ database, jwks: null, now });
+    expect((await resolve(token))?.kind).toBe("api_key");
+
+    await asServiceRole(
+      database,
+      sql`update private.api_keys set revoked_at = now() where name = 'resolve-cached'`,
+    );
+    at.now += LOOKUP_TTL_MS - 1;
+    expect((await resolve(token))?.kind).toBe("api_key");
+    at.now += 1;
+    expect(await resolve(token)).toBeNull();
+  });
+
+  test("a cached key stops answering at its own expiry, inside the TTL", async () => {
+    const token = await mintKey("expiring", { expiresAt: sql`now() + interval '120 seconds'` });
+    const { at, now } = clockAt(Date.now());
+    const resolve = createPrincipalResolver({ database, jwks: null, now });
+    expect((await resolve(token))?.kind).toBe("api_key");
+
+    at.now += 30_000;
+    expect((await resolve(token))?.kind).toBe("api_key");
+    at.now += 150_000;
+    expect(await resolve(token)).toBeNull();
+  });
+
+  test("last_used_at is written on first use, then at most once a minute", async () => {
+    const token = await mintKey("stamped", {});
+    const { at, now } = clockAt(Date.now());
+    const resolve = createPrincipalResolver({ database, jwks: null, now });
+    const plant = () =>
+      asServiceRole(
+        database,
+        sql`update private.api_keys set last_used_at = ${STAMP_SENTINEL} where name = 'resolve-stamped'`,
+      );
+
+    await resolve(token);
+    expect(await keyRow("resolve-stamped")).toMatchObject({ unset: false, sentinel: false });
+
+    await plant();
+    at.now += 59_999;
+    await resolve(token);
+    expect(await keyRow("resolve-stamped")).toMatchObject({ sentinel: true });
+
+    at.now += 1;
+    await resolve(token);
+    expect(await keyRow("resolve-stamped")).toMatchObject({ unset: false, sentinel: false });
+  });
+});
+
+describe("an OAuth token (nech_at_…)", () => {
+  test("an unrevoked, unexpired token resolves to its User, Space, client, scopes and resource", async () => {
+    const resolve = createPrincipalResolver({ database, jwks: null });
+
+    expect(await resolve(fixtures.token ?? "")).toEqual({
+      kind: "oauth",
+      userId: OWNER_ID,
+      spaceId: ownerSpace,
+      clientId: CLIENT_ID,
+      scopes: ["profile.read"],
+      resource: RESOURCE,
+    });
+  });
+});
+
+describe("an opaque bearer that does not resolve", () => {
+  test.each<[string, () => string]>([
+    ["an unknown API key", () => "nech_pat_neverMintedAnywhere0000000000000000000000"],
+    ["a revoked API key", () => fixtures.revokedKey ?? ""],
+    ["an expired API key", () => fixtures.expiredKey ?? ""],
+    ["an unknown OAuth token", () => "nech_at_neverIssuedAnywhere00000000000000000000000"],
+    ["an expired OAuth token", () => fixtures.expiredToken ?? ""],
+    ["a revoked OAuth token", () => fixtures.revokedToken ?? ""],
+    ["a bearer with no known prefix", () => SEED_PAT_READ.replace("nech_pat_", "nech_key_")],
+  ])("%s resolves to no principal", async (_case, token) => {
+    const resolve = createPrincipalResolver({ database, jwks: null });
+
+    expect(await resolve(token())).toBeNull();
+  });
+});

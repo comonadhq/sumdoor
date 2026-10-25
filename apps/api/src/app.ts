@@ -1,13 +1,18 @@
 import type { Database } from "@nech/db";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import { Hono } from "hono";
-import { type RequestIdVariables, requestId } from "hono/request-id";
+import { requestId } from "hono/request-id";
+import { refusalOfThrown } from "./api/errors";
+import { createPrincipalResolver, jwksFrom } from "./api/resolve-principal";
 import { apiCors } from "./cors";
+import { type AuthVariables, bearerAuth } from "./rest/middleware/auth";
 import { health } from "./routes/health";
 import { createContext } from "./trpc/context";
 import type { LadderRouter } from "./trpc/init";
 
-type AppEnv = Parameters<typeof apiCors>[0] & Readonly<{ INTERNAL_API_KEY?: string | undefined }>;
+type AppEnv = Parameters<typeof apiCors>[0] &
+  Parameters<typeof jwksFrom>[0] &
+  Readonly<{ INTERNAL_API_KEY?: string | undefined }>;
 
 export function createApp(deps: {
   readonly database: Database;
@@ -15,10 +20,21 @@ export function createApp(deps: {
   readonly router: LadderRouter;
 }) {
   const { database, env, router } = deps;
-  return new Hono<{ Variables: RequestIdVariables }>()
+  const resolve = createPrincipalResolver({ database, jwks: jwksFrom(env) });
+  return new Hono<{ Variables: AuthVariables }>()
+    .onError((error, c) => {
+      const { status, body } = refusalOfThrown(error, {
+        requestId: c.get("requestId"),
+        path: c.req.path,
+        type: c.req.method,
+        principalKind: c.get("principal")?.kind ?? null,
+      });
+      return c.json(body, status);
+    })
     .use(apiCors(env))
     .use(requestId())
     .route("/", health)
+    .use("/trpc/*", bearerAuth(resolve))
     .all("/trpc/*", (c) =>
       fetchRequestHandler({
         endpoint: "/trpc",
@@ -28,7 +44,7 @@ export function createApp(deps: {
           createContext({
             database,
             requestId: c.get("requestId"),
-            principal: null,
+            principal: c.get("principal"),
             request: c.req.raw,
             internalApiKey: env.INTERNAL_API_KEY,
           }),

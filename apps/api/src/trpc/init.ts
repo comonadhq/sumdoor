@@ -4,7 +4,7 @@ import type { SQL } from "drizzle-orm";
 import superjson from "superjson";
 import { doorError, errorShape, logAndRedactUnhandled } from "../api/errors";
 import type { InternalPrincipal } from "../api/resolve-principal";
-import { rlsContextStatement, serviceContextStatement } from "../api/roles";
+import { asService, rlsContextStatement, serviceContextStatement } from "../api/roles";
 import type { Context, Transaction } from "./context";
 
 const NO_CONTEXT_REQUEST_ID = "unknown";
@@ -76,12 +76,8 @@ export type RowSpace = (service: Transaction, rawInput: unknown) => Promise<stri
 export function rowScoped(spaceOf: RowSpace) {
   return privateProcedure.use(async ({ ctx, getRawInput, next }) => {
     const rawInput = await getRawInput();
-    const rowSpace = await ctx.database.transaction(
-      async (service) => {
-        await service.execute(serviceContextStatement(null));
-        return spaceOf(service, rawInput);
-      },
-      { accessMode: "read only" },
+    const rowSpace = await asService(ctx.database, "read only", (service) =>
+      spaceOf(service, rawInput),
     );
     if (rowSpace !== ctx.principal.spaceId) throw doorError({ code: "FORBIDDEN" });
     return inTransaction(ctx.database, rlsContextStatement(ctx.principal), (db) =>
