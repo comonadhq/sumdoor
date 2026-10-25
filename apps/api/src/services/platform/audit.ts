@@ -9,7 +9,15 @@ export type SuperAdminContext = {
   readonly door: string;
 };
 
-type WrittenFields = Readonly<Record<string, unknown>>;
+type JsonValue =
+  | string
+  | number
+  | boolean
+  | null
+  | readonly JsonValue[]
+  | { readonly [field: string]: JsonValue };
+
+type WrittenFields = { readonly [field: string]: JsonValue };
 
 export type AuditEntry = {
   readonly targetKind: string;
