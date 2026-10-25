@@ -1,6 +1,7 @@
 import {
   afterAll,
   afterEach,
+  beforeAll,
   beforeEach,
   describe,
   expect,
@@ -14,15 +15,20 @@ import { sql } from "drizzle-orm";
 import superjson from "superjson";
 import { z } from "zod";
 import { errorBody } from "../api/errors";
+import type { SpacePrincipal } from "../api/resolve-principal";
 import { createApp } from "../app";
-import { createCallerFactory, internalProcedure, router } from "../trpc/init";
-import { contextFor, openDatabase } from "./harness";
+import { createCallerFactory, internalProcedure, router, spaceProcedure } from "../trpc/init";
+import { contextFor, OWNER_ID, openDatabase, spaceIdOf, userPrincipal } from "./harness";
 
 const database = openDatabase();
 const KEY = "redaction-key";
 const SECRET = "s3cr3t-bound-value";
 let errorLog: Mock<typeof console.error>;
+let owner: SpacePrincipal;
 
+beforeAll(async () => {
+  owner = userPrincipal(OWNER_ID, await spaceIdOf(database, OWNER_ID));
+});
 afterAll(() => database.$client.end());
 beforeEach(() => {
   errorLog = spyOn(console, "error").mockImplementation(() => {});
@@ -35,6 +41,7 @@ const fixture = router({
     .input(z.object({ secret: z.string() }))
     .query(({ ctx, input }) => ctx.db.execute(sql`select ${input.secret}::int as never`)),
   poke: internalProcedure.mutation(() => "poked"),
+  divideInSpace: spaceProcedure.query(({ ctx }) => ctx.db.execute(sql`select 1/0 as never`)),
 });
 
 const app = createApp({ database, env: { INTERNAL_API_KEY: KEY }, router: fixture });
@@ -164,6 +171,24 @@ describe("a forced driver error through createCaller", () => {
     });
     expect(Bun.inspect(error)).not.toContain(leak);
     expect(Bun.inspect(error)).not.toContain("select");
+  });
+
+  test("under a User, the log line names the principal's kind", async () => {
+    const caller = createCallerFactory(fixture)(contextFor(database, owner));
+
+    await caller.divideInSpace().catch(() => undefined);
+
+    expect(loggedLines()).toEqual([
+      {
+        level: "error",
+        event: "unhandled_error",
+        requestId: "test-request",
+        path: "divideInSpace",
+        type: "query",
+        principalKind: "user",
+        sqlstate: "22012",
+      },
+    ]);
   });
 });
 
