@@ -1,7 +1,15 @@
 export type AuthOutcome = "ok" | "refused" | "unavailable";
 
-export function authOutcome(error: { readonly status: number | undefined } | null): AuthOutcome {
+export type AuthAnswer = {
+  readonly name: string;
+  readonly status: number | undefined;
+  readonly code: string | undefined;
+};
+
+export function authOutcome(error: AuthAnswer | null): AuthOutcome {
   if (error === null) return "ok";
-  const { status } = error;
-  return status !== undefined && status >= 400 && status < 500 ? "refused" : "unavailable";
+  const { name, status, code } = error;
+  const isClientStatus = status !== undefined && status >= 400 && status < 500;
+  const isAnswerWithNoGoTrueCode = name === "AuthApiError" && code === undefined;
+  return isClientStatus && !isAnswerWithNoGoTrueCode ? "refused" : "unavailable";
 }

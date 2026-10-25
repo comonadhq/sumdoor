@@ -15,6 +15,7 @@ type Cookie = { readonly value: string; readonly options: unknown };
 const SIGN_IN_COOKIE = "nech-sign-in-email";
 const CODE = "123456";
 const TOKEN_HASH = "pkce_hash";
+const PUBLISHABLE_KEY = "sb_publishable_test";
 const jar = new Map<string, Cookie>();
 const received: { readonly path: string; readonly body: unknown }[] = [];
 const OtpRequest = z.object({ email: z.string() });
@@ -54,6 +55,9 @@ const gotrue = Bun.serve({
     const path = new URL(request.url).pathname;
     const body: unknown = request.method === "POST" ? await request.json() : null;
     received.push({ path, body });
+    if (request.headers.get("apikey") !== PUBLISHABLE_KEY) {
+      return Response.json({ message: "Invalid API key" }, { status: 401 });
+    }
     switch (path) {
       case "/auth/v1/otp":
         return OtpRequest.parse(body).email === USER.email
@@ -77,7 +81,7 @@ const gotrue = Bun.serve({
 
 beforeAll(() => {
   process.env.NEXT_PUBLIC_SUPABASE_URL = `http://127.0.0.1:${gotrue.port}`;
-  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_test";
+  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = PUBLISHABLE_KEY;
 });
 
 afterAll(async () => {
@@ -198,6 +202,41 @@ describe("verifyLink", () => {
   test("a used link is refused as an invalid link", async () => {
     expect(await verifyLink({ problem: null }, form({ token_hash: "pkce_used" }))).toEqual({
       problem: "invalid_link",
+    });
+  });
+});
+
+describe("a publishable key that the gateway refuses", () => {
+  beforeEach(() => {
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_revoked";
+  });
+
+  afterEach(() => {
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = PUBLISHABLE_KEY;
+  });
+
+  test("makes /login show unavailable and keep no sign-in email", async () => {
+    const fields = { email: USER.email, next: "/" };
+
+    expect(await requestCode({ email: "", problem: null }, form(fields))).toEqual({
+      email: USER.email,
+      problem: "unavailable",
+    });
+    expect(jar.has(SIGN_IN_COOKIE)).toBe(false);
+  });
+
+  test("makes a typed code show unavailable", async () => {
+    const fields = { email: USER.email, code: CODE, next: "/" };
+
+    expect(await verifyCode({ email: "", problem: null }, form(fields))).toEqual({
+      email: USER.email,
+      problem: "unavailable",
+    });
+  });
+
+  test("makes a link sign-in show unavailable", async () => {
+    expect(await verifyLink({ problem: null }, form({ token_hash: TOKEN_HASH }))).toEqual({
+      problem: "unavailable",
     });
   });
 });

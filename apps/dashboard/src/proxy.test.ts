@@ -16,6 +16,7 @@ import { config, type ProxyRoute, proxy, proxyRoute } from "./proxy";
 const ORIGIN = "http://localhost:3541";
 const NEXT_REFRESH = "refresh-next";
 const OUTAGE_SIGNATURE = "ZG93bg";
+const PUBLISHABLE_KEY = "sb_publishable_test";
 
 function sessionCookie(stored: object): string {
   return `${AUTH_COOKIE}=${sessionCookieValue(stored)}`;
@@ -31,6 +32,9 @@ const gotrue = Bun.serve({
   hostname: "127.0.0.1",
   port: 0,
   fetch(request) {
+    if (request.headers.get("apikey") !== PUBLISHABLE_KEY) {
+      return Response.json({ message: "Invalid API key" }, { status: 401 });
+    }
     if (new URL(request.url).pathname !== "/auth/v1/user") {
       return Response.json(session(NEXT_REFRESH, NOW + 3600));
     }
@@ -46,7 +50,7 @@ const gotrue = Bun.serve({
 
 beforeAll(() => {
   process.env.NEXT_PUBLIC_SUPABASE_URL = `http://127.0.0.1:${gotrue.port}`;
-  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_test";
+  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = PUBLISHABLE_KEY;
 });
 
 afterAll(async () => {
@@ -190,6 +194,25 @@ describe("proxy with a session cookie", () => {
       body: "Sign-in is not available right now. Try again in a few minutes.",
       cookie: undefined,
     });
+  });
+
+  test("answers 503 and keeps the session when the gateway refuses the publishable key", async () => {
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_revoked";
+    try {
+      const response = await proxy(
+        new NextRequest(`${ORIGIN}/flow`, {
+          headers: { cookie: sessionCookie(session("refresh-old", NOW + 3600)) },
+        }),
+      );
+
+      expect({
+        status: response.status,
+        location: response.headers.get("location"),
+        cookie: response.cookies.get(AUTH_COOKIE),
+      }).toEqual({ status: 503, location: null, cookie: undefined });
+    } finally {
+      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = PUBLISHABLE_KEY;
+    }
   });
 });
 

@@ -1,4 +1,5 @@
 import { type CookieOptions, createServerClient } from "@supabase/ssr";
+import type { AuthError } from "@supabase/supabase-js";
 import type { NextRequest, NextResponse } from "next/server";
 import type { Database } from "../types/db.generated";
 import { supabaseEnv } from "./env";
@@ -11,7 +12,7 @@ type CookieWrite = {
 
 export type RefreshedSession = {
   readonly isSignedIn: boolean;
-  readonly error: { readonly status: number | undefined } | null;
+  readonly error: AuthError | null;
   readonly apply: (response: NextResponse) => NextResponse;
 };
 
