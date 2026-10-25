@@ -134,7 +134,7 @@ Every refusal on every door is `{ error: string, code: string, reason?: string, 
 | unknown route or operation | — | 404 | `NOT_FOUND` | — |
 | anything unmapped | `INTERNAL_SERVER_ERROR` | 500 | `INTERNAL` | generic `error`; the raw error goes to logs and Sentry only |
 
-> **Amended 2026-10-25 by B05/S1 — the `SCOPE_REQUIRED` row says that the body carries `requiredScope`. When a door declares no Scope, a principal that is not a User gets `SCOPE_REQUIRED` with no `requiredScope` (DS-16). A reader who trusted the row would expect `requiredScope` in every such body.**
+> **Amended 2026-10-25 by B05/S1 — a `SCOPE_REQUIRED` body without `requiredScope`.** Replaced, in the Extra fields of the `SCOPE_REQUIRED` row: “`requiredScope`”. A reader who trusts it expects `requiredScope` in every such body. What holds: when a door declares no Scope, a principal that is not a User gets `SCOPE_REQUIRED` with no `requiredScope` (DS-16). Source: `apps/api/src/__tests__/ladder.test.ts`, PR #373 and DS-16.
 
 Space-state gates run in `apps/api/src/trpc/init.ts`, and in the `POST /chat` route, in this order (DZ-74):
 

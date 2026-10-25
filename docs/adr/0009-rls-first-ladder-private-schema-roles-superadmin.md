@@ -51,7 +51,7 @@ Implements D20 and D34. Every rung is a procedure builder in `apps/api/src/trpc/
 | `internalProcedure` | `x-internal-key`; service transaction | Trigger → API calls from `apps/jobs` carrying ids only | decrypts provider tokens in-process, never returns them | `401` |
 | `superAdminProcedure(capability)` | service transaction + `app.audit_actor_id`; AAL2 required | a `private.platform_admin` row holding the bit | globals and any Space, each write through `auditedWrite` | `403 CAPABILITY_REQUIRED`; commit refused without the tee |
 
-> **Amended 2026-10-25 by B05/S1 — the `privateProcedure` row gives `401` as its only refusal. The rung also answers `403 SCOPE_REQUIRED`, before any transaction opens, to a principal that is not a User when the procedure declares no Scope or a Scope the principal does not hold (DS-16). A reader who trusted the row would expect an API key or an OAuth token to pass a rung whose procedure declares no Scope.**
+> **Amended 2026-10-25 by B05/S1 — the refusals of `privateProcedure`.** Replaced, in the Refuses with cell of the `privateProcedure` row: “`401`”. A reader who trusts it expects an API key or an OAuth token to pass a rung whose procedure declares no Scope. What holds: the rung also answers `403 SCOPE_REQUIRED`, before any transaction opens, to a principal that is not a User when the procedure declares no Scope or a Scope the principal does not hold (DS-16). Source: `apps/api/src/__tests__/ladder.test.ts`, PR #373 and DS-16.
 
 A raw `privateProcedure` on an id-addressed path, or a `spaceProcedure` that accepts a `spaceId` input, is a review finding: the Space is derived from the principal or the row, never from input.
 
