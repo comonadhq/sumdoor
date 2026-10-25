@@ -22,7 +22,7 @@ export type ErrorBody = {
   readonly requestId: string;
 };
 
-// Source: ADR 0006 D7.
+// Source: ADR 0006 D7 gives each tRPC code, status and code. It leaves the error text free.
 const DOOR_CODES = {
   UNAUTHORIZED: { trpc: "UNAUTHORIZED", status: 401, error: "Authentication required" },
   FORBIDDEN: { trpc: "FORBIDDEN", status: 403, error: "Forbidden" },
@@ -36,6 +36,7 @@ const DOOR_CODES = {
   { trpc: TRPC_ERROR_CODE_KEY; status: number; error: string }
 >;
 
+// Source: DS-12.
 const UNREADABLE_INPUT = "the input could not be read";
 
 class DoorErrorCause extends Error {
