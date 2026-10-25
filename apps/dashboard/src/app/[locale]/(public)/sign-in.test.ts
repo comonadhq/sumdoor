@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, mock, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, mock, test } from "bun:test";
 import { z } from "zod";
 import {
   AUTH_COOKIE,
@@ -17,6 +17,7 @@ const jar = new Map<string, Cookie>();
 const received: { readonly path: string; readonly body: unknown }[] = [];
 const OtpRequest = z.object({ email: z.string() });
 const VerifyRequest = z.object({ token: z.string() });
+const RedirectError = z.object({ digest: z.string() });
 
 mock.module("next/headers", () => ({
   cookies: async () => ({
@@ -34,7 +35,7 @@ mock.module("next/headers", () => ({
   }),
 }));
 
-const { requestCode } = await import("./login/actions");
+const { continueWithProvider, requestCode } = await import("./login/actions");
 const { verifyCode } = await import("./verify/actions");
 const { createServerSupabase } = await import("@nech/supabase/clients/server");
 
@@ -86,6 +87,15 @@ function form(fields: Readonly<Record<string, string>>): FormData {
   return data;
 }
 
+async function redirected(action: Promise<unknown>): Promise<URL> {
+  const thrown = await action.then(
+    () => null,
+    (error: unknown) => error,
+  );
+  const [, , ...rest] = RedirectError.parse(thrown).digest.split(";");
+  return new URL(rest.slice(0, -2).join(";"), "http://localhost:3541");
+}
+
 function redirectTo(target: string) {
   return expect.objectContaining({ digest: expect.stringContaining(`;${target};307;`) });
 }
@@ -135,6 +145,40 @@ describe("verifyCode", () => {
       problem: "invalid_code",
     });
     expect(jar.has(SIGN_IN_COOKIE)).toBe(true);
+  });
+});
+
+describe("continueWithProvider", () => {
+  afterEach(() => {
+    delete process.env.NEXT_PUBLIC_AUTH_GOOGLE;
+    delete process.env.NEXT_PUBLIC_APP_URL;
+  });
+
+  test("an enabled provider goes to GoTrue with the callback on NEXT_PUBLIC_APP_URL and a safe next", async () => {
+    process.env.NEXT_PUBLIC_AUTH_GOOGLE = "true";
+    process.env.NEXT_PUBLIC_APP_URL = "http://localhost:3541";
+
+    const target = await redirected(
+      continueWithProvider(form({ provider: "google", next: "https://evil.example/" })),
+    );
+
+    expect({
+      authorize: `${target.origin}${target.pathname}`,
+      provider: target.searchParams.get("provider"),
+      callback: target.searchParams.get("redirect_to"),
+    }).toEqual({
+      authorize: `http://127.0.0.1:${gotrue.port}/auth/v1/authorize`,
+      provider: "google",
+      callback: "http://localhost:3541/oauth-callback?next=%2F",
+    });
+  });
+
+  test("a provider whose flag is unset goes back to /login with the problem and a safe next", async () => {
+    const target = await redirected(
+      continueWithProvider(form({ provider: "google", next: "https://evil.example/" })),
+    );
+
+    expect(`${target.pathname}${target.search}`).toBe("/login?error=provider_failed&next=%2F");
   });
 });
 
