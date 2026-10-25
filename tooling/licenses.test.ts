@@ -277,7 +277,6 @@ describe("the real tree", () => {
         .filter((entry) => !isWorkspace(entry) && !isOwnStub(entry))
         .map((e) => `${e.name}@${e.version}`),
     );
-    // Bun writes os or cpu "none" for an entry that no platform installs.
     const id = (entry: LockEntry) => `${entry.name}@${entry.version}`;
     const unbundled = new Set(entries.filter((entry) => !isBundled(entry.meta)).map(id));
     const fromTarballs = new Set(
