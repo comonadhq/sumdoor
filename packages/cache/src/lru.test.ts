@@ -48,6 +48,16 @@ describe("createLruCache", () => {
     expect([cache.get("a"), cache.get("b")]).toEqual([10, 2]);
   });
 
+  test("a set of a held key makes it the most recently used", () => {
+    const cache = createLruCache<string, number>({ max: 2, ttlMs: 300, now: clock().now });
+    cache.set("a", 1);
+    cache.set("b", 2);
+    cache.set("a", 10);
+    cache.set("c", 3);
+
+    expect([cache.get("a"), cache.get("b"), cache.get("c")]).toEqual([10, undefined, 3]);
+  });
+
   test("delete removes the entry at once", () => {
     const cache = createLruCache<string, string>({ max: 10, ttlMs: 300, now: clock().now });
     cache.set("key", "value");
