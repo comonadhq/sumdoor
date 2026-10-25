@@ -157,6 +157,14 @@ export const UNSEEN_SCHEMAS: readonly string[] = ["extensions"];
  */
 export const PRELUDE_MIGRATIONS: readonly string[] = ["20261009100100_roles_grants.sql"];
 
+/** The Supabase CLI refuses a config whose `content_path` names a template missing from the copy. */
+export const SCRATCH_ENTRIES: readonly string[] = [
+  "config.toml",
+  "schemas",
+  "migrations",
+  "templates",
+];
+
 // ── Check 1: declarative schemas/ vs replayed migrations ───────────────────────────────────────────
 
 export interface DeclarativeOptions {
@@ -291,7 +299,7 @@ export async function declarativeCheck(options: DeclarativeOptions = {}): Promis
   let keep = false;
   try {
     const target = join(scratch, "supabase");
-    for (const entry of ["config.toml", "schemas", "migrations"]) {
+    for (const entry of SCRATCH_ENTRIES) {
       cpSync(join(supabaseDir, entry), join(target, entry), { recursive: true });
     }
     writeFileSync(join(target, "roles.sql"), preludeSql(supabaseDir, prelude));

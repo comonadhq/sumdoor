@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   copyFileSync,
+  lstatSync,
   mkdirSync,
   readdirSync,
   readFileSync,
   readlinkSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
@@ -267,7 +269,13 @@ describe("refusals", () => {
 });
 
 const FREE = ["c", "--base", "59920", "--app-base", "3590"];
-const LINKS = ["migrations", "schemas", "seed", "seed.sql", "templates", "tests"];
+const LINKS = ["migrations", "schemas", "seed", "seed.sql", "tests"];
+
+function copiedTemplates(stack: string): string[] | "a link" {
+  const templates = join(stack, "templates");
+  return lstatSync(templates).isSymbolicLink() ? "a link" : readdirSync(templates);
+}
+
 const LANE_ENV = [
   "NECH_STACK_LANE=c",
   "PORT=3592",
@@ -303,10 +311,11 @@ describe("bun run stack:new", () => {
     const run = stackNew([...FREE, "--no-start"]);
     expect(run).toEqual({ exitCode: 0, stdout: PORT_MAP, stderr: "" });
     const stack = join(repo.root, "packages/supabase/.stack/c/supabase");
-    expect(readdirSync(stack).sort()).toEqual(["config.toml", ...LINKS]);
+    expect(readdirSync(stack).sort()).toEqual(["config.toml", ...LINKS, "templates"].sort());
     for (const name of LINKS) {
       expect(readlinkSync(join(stack, name))).toBe(`../../../supabase/${name}`);
     }
+    expect(copiedTemplates(stack)).toEqual(["x.sql"]);
     const config = Bun.TOML.parse(readFileSync(join(stack, "config.toml"), "utf8"));
     expect(config).toMatchObject({ project_id: "nech-c", db: { port: 59922, shadow_port: 59920 } });
     expect(readFileSync(join(repo.root, ".env"), "utf8")).toBe(LANE_ENV);
@@ -386,9 +395,19 @@ describe("bun run stack:new", () => {
     for (const name of LINKS) {
       expect(readlinkSync(join(stack, name))).toBe(`../../../supabase/${name}`);
     }
+    expect(copiedTemplates(stack)).toEqual(["x.sql"]);
     const backups = readdirSync(repo.root).filter((name) => name.startsWith(".env.bak-"));
     expect(backups).toHaveLength(1);
     expect(readFileSync(join(repo.root, backups[0] ?? ""), "utf8")).toBe(LANE_ENV);
+  });
+
+  test("a render that linked the templates gets a copy, and the committed templates stay", () => {
+    const stack = join(repo.root, "packages/supabase/.stack/c/supabase");
+    mkdirSync(stack, { recursive: true });
+    symlinkSync("../../../supabase/templates", join(stack, "templates"));
+    expect(stackNew([...FREE, "--no-start"]).exitCode).toBe(0);
+    expect(copiedTemplates(stack)).toEqual(["x.sql"]);
+    expect(readdirSync(join(repo.root, "packages/supabase/supabase/templates"))).toEqual(["x.sql"]);
   });
 
   test("refuses each .env file bun or Next loads over .env, and --force moves each aside", () => {

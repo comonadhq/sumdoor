@@ -6,6 +6,7 @@ root=$(pwd -P)
 logs=.cache/dev-bootstrap
 api=http://localhost:3502
 dashboard=http://localhost:3501
+owner=owner@nech.localhost
 
 refuse() {
   printf 'dev-bootstrap refused, nothing started: %s\n' "$1" >&2
@@ -84,11 +85,15 @@ wait_until "the dashboard at $dashboard (log $logs/dashboard.log)" 180 answers "
 value() {
   printf '%s\n' "$status" | sed -n "s/^$1=\"\(.*\)\"\$/\1/p"
 }
+sign_in=$(SUPABASE_URL=$(value API_URL) SUPABASE_SECRET_KEY=$(value SECRET_KEY) \
+  bun --no-env-file tooling/auth/sign-in-link.ts "$owner" "$dashboard") ||
+  fail "sign-in-link for $owner exited $?"
 db=$(value DB_URL)
 db=${db#*@}
 cat <<EOF
 default stack · project nech
   dashboard  $dashboard
+  sign-in    $sign_in
   api        $api
   supabase   $(value API_URL)
   db         ${db%%/*}
