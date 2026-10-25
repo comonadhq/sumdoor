@@ -134,6 +134,8 @@ Every refusal on every door is `{ error: string, code: string, reason?: string, 
 | unknown route or operation | — | 404 | `NOT_FOUND` | — |
 | anything unmapped | `INTERNAL_SERVER_ERROR` | 500 | `INTERNAL` | generic `error`; the raw error goes to logs and Sentry only |
 
+> **Amended 2026-10-25 by B05/S1 — the `SCOPE_REQUIRED` row says that the body carries `requiredScope`. When a door declares no Scope, a principal that is not a User gets `SCOPE_REQUIRED` with no `requiredScope` (DS-16). A reader who trusted the row would expect `requiredScope` in every such body.**
+
 Space-state gates run in `apps/api/src/trpc/init.ts`, and in the `POST /chat` route, in this order (DZ-74):
 
 1. **Deletion grace** (DZ-81): 403 `FORBIDDEN` / `SPACE_DELETION_PENDING`, `reason: 'deletion_pending'`, with the body field `erasureDueAt`. Opt-out: ADR 0022 D4's allowlist (`profile_get`, `profile_delete_cancel`, `exports_create`, `exports_status`) plus the portal-only `privacy.analytics_consent`.
