@@ -1,10 +1,5 @@
-const DEFAULT_PORT = 3502; // AGENTS.md §4
+const DEFAULT_PORT = 3502; // Source: AGENTS.md §4.
 
-/**
- * The port the API binds: `PORT` when it is a decimal integer from 1 to 65535, 3502 when it is
- * unset or blank. Anything else throws naming `PORT`, because `Number("")` is 0 and Bun binds a
- * random port for 0 — the API would look up while nothing answers on 3502.
- */
 export function portFrom(raw: string | undefined): number {
   const value = raw?.trim() ?? "";
   if (value === "") return DEFAULT_PORT;
