@@ -100,8 +100,6 @@ jobs:
         run: supabase db reset
       - name: test
         if: ${{ !cancelled() }}
-        env:
-          DATABASE_URL: postgresql://nech_api:nech_api@127.0.0.1:54822/postgres
         run: bun run test
       - name: runtime roles switch as designed
         if: ${{ !cancelled() }}

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { portFrom } from "./index";
+import { portFrom } from "./port";
 
 describe("portFrom", () => {
   test("an unset or blank PORT falls back to 3502", () => {
