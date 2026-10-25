@@ -13,7 +13,7 @@ type CookieWrite = {
 export type RefreshedSession = {
   readonly isSignedIn: boolean;
   readonly error: AuthError | null;
-  readonly apply: (response: NextResponse) => NextResponse;
+  readonly apply: (respond: (request: NextRequest) => NextResponse) => NextResponse;
 };
 
 export async function refreshSession(request: NextRequest): Promise<RefreshedSession> {
@@ -27,10 +27,7 @@ export async function refreshSession(request: NextRequest): Promise<RefreshedSes
       cookies: {
         getAll: () => request.cookies.getAll(),
         setAll: (cookies, cacheHeaders) => {
-          for (const cookie of cookies) {
-            request.cookies.set(cookie.name, cookie.value);
-            writes.push(cookie);
-          }
+          writes.push(...cookies);
           for (const [name, value] of Object.entries(cacheHeaders)) headers.set(name, value);
         },
       },
@@ -40,7 +37,9 @@ export async function refreshSession(request: NextRequest): Promise<RefreshedSes
   return {
     isSignedIn: data !== null,
     error,
-    apply: (response) => {
+    apply: (respond) => {
+      for (const { name, value } of writes) request.cookies.set(name, value);
+      const response = respond(request);
       for (const { name, value, options } of writes) response.cookies.set(name, value, options);
       headers.forEach((value, name) => {
         response.headers.set(name, value);

@@ -26,27 +26,34 @@ export function proxyRoute(url: RequestPath, isSignedIn: boolean): ProxyRoute {
   };
 }
 
-export async function proxy(request: NextRequest): Promise<NextResponse> {
-  const session = await refreshSession(request);
-  const route = proxyRoute(request.nextUrl, session.isSignedIn);
+function routeResponse(route: ProxyRoute, request: NextRequest): NextResponse {
   switch (route.kind) {
     case "pass":
-      return session.apply(NextResponse.next({ request }));
+      return NextResponse.next({ request });
     case "rewrite": {
       const target = request.nextUrl.clone();
       target.pathname = route.pathname;
-      return session.apply(NextResponse.rewrite(target, { request }));
+      return NextResponse.rewrite(target, { request });
     }
     case "sign-in": {
-      if (authOutcome(session.error) === "unavailable") {
-        return session.apply(new NextResponse(PROBLEM_TEXT.unavailable, { status: 503 }));
-      }
       const target = request.nextUrl.clone();
       target.pathname = "/login";
       target.search = new URLSearchParams({ next: route.next }).toString();
-      return session.apply(NextResponse.redirect(target));
+      return NextResponse.redirect(target);
     }
   }
+}
+
+export async function proxy(request: NextRequest): Promise<NextResponse> {
+  const session = await refreshSession(request);
+  const route = proxyRoute(request.nextUrl, session.isSignedIn);
+  if (authOutcome(session.error) !== "unavailable") {
+    return session.apply((refreshed) => routeResponse(route, refreshed));
+  }
+  if (route.kind === "sign-in") {
+    return new NextResponse(PROBLEM_TEXT.unavailable, { status: 503 });
+  }
+  return routeResponse(route, request);
 }
 
 export const config = {

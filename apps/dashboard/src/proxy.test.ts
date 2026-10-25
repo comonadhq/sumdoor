@@ -196,20 +196,45 @@ describe("proxy with a session cookie", () => {
     });
   });
 
-  test("answers 503 and keeps the session when the gateway refuses the publishable key", async () => {
+  test.each([
+    ["an unexpired session", NOW + 3600],
+    ["an expired session", NOW - 60],
+  ])(
+    "answers 503 and keeps %s when the gateway refuses the publishable key",
+    async (_case, expiresAt) => {
+      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_revoked";
+      try {
+        const response = await proxy(
+          new NextRequest(`${ORIGIN}/flow`, {
+            headers: { cookie: sessionCookie(session("refresh-old", expiresAt)) },
+          }),
+        );
+
+        expect({
+          status: response.status,
+          location: response.headers.get("location"),
+          cookie: response.cookies.get(AUTH_COOKIE),
+        }).toEqual({ status: 503, location: null, cookie: undefined });
+      } finally {
+        process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = PUBLISHABLE_KEY;
+      }
+    },
+  );
+
+  test("rewrites /login and forwards an expired session as it came when the gateway refuses the publishable key", async () => {
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_revoked";
     try {
       const response = await proxy(
-        new NextRequest(`${ORIGIN}/flow`, {
-          headers: { cookie: sessionCookie(session("refresh-old", NOW + 3600)) },
+        new NextRequest(`${ORIGIN}/login`, {
+          headers: { cookie: sessionCookie(session("refresh-old", NOW - 60)) },
         }),
       );
 
       expect({
-        status: response.status,
-        location: response.headers.get("location"),
-        cookie: response.cookies.get(AUTH_COOKIE),
-      }).toEqual({ status: 503, location: null, cookie: undefined });
+        route: response.headers.get("x-middleware-rewrite"),
+        page: forwardedSession(response),
+        browser: response.cookies.get(AUTH_COOKIE),
+      }).toEqual({ route: `${ORIGIN}/en-GB/login`, page: "refresh-old", browser: undefined });
     } finally {
       process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = PUBLISHABLE_KEY;
     }
