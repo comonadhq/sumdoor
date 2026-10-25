@@ -144,6 +144,33 @@ describe("verifyCode", () => {
     expect(jar.has(SIGN_IN_COOKIE)).toBe(false);
   });
 
+  test("a right code with an off-origin next goes home", async () => {
+    const fields = { email: USER.email, code: CODE, next: "//evil.example" };
+
+    await expect(verifyCode({ email: "", problem: null }, form(fields))).rejects.toEqual(
+      redirectTo("/"),
+    );
+  });
+
+  test("a right code pasted with spaces around it signs in", async () => {
+    const fields = { email: USER.email, code: ` ${CODE} `, next: "/flow" };
+
+    await expect(verifyCode({ email: "", problem: null }, form(fields))).rejects.toEqual(
+      redirectTo("/flow"),
+    );
+    expect(received[0]?.body).toMatchObject({ token: CODE });
+  });
+
+  test("an email that is not valid marks the email and asks GoTrue nothing", async () => {
+    const fields = { email: "a@b", code: CODE, next: "/" };
+
+    expect(await verifyCode({ email: "", problem: null }, form(fields))).toEqual({
+      email: "a@b",
+      problem: "invalid_email",
+    });
+    expect(received).toEqual([]);
+  });
+
   test("a wrong code is refused and keeps the sign-in email", async () => {
     jar.set(SIGN_IN_COOKIE, { value: USER.email, options: {} });
     const fields = { email: USER.email, code: "654321", next: "/" };
