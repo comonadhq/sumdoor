@@ -8,7 +8,12 @@ import { verifyCode, verifyLink } from "./actions";
 export function CodeForm({ email, next }: { readonly email: string; readonly next: string }) {
   const [state, action, isPending] = useActionState(verifyCode, { email, problem: null });
   return (
-    <form action={action}>
+    <form
+      action={action}
+      onSubmit={(event) => {
+        if (isPending) event.preventDefault();
+      }}
+    >
       <p>Enter the code from the email we sent you.</p>
       <label htmlFor="email">Email address</label>
       <input
@@ -23,7 +28,7 @@ export function CodeForm({ email, next }: { readonly email: string; readonly nex
       <input id="code" name="code" inputMode="numeric" autoComplete="one-time-code" required />
       <input type="hidden" name="next" value={next} />
       <Problem problem={state.problem} />
-      <button type="submit" disabled={isPending}>
+      <button type="submit" aria-disabled={isPending}>
         Sign in
       </button>
       <Link href={`/login?${new URLSearchParams({ next })}`}>Ask for a new code</Link>
@@ -34,11 +39,16 @@ export function CodeForm({ email, next }: { readonly email: string; readonly nex
 export function LinkForm({ tokenHash }: { readonly tokenHash: string }) {
   const [state, action, isPending] = useActionState(verifyLink, { problem: null });
   return (
-    <form action={action}>
+    <form
+      action={action}
+      onSubmit={(event) => {
+        if (isPending) event.preventDefault();
+      }}
+    >
       <p>Press the button to finish signing in.</p>
       <input type="hidden" name="token_hash" value={tokenHash} />
       <Problem problem={state.problem} />
-      <button type="submit" disabled={isPending}>
+      <button type="submit" aria-disabled={isPending}>
         Sign in
       </button>
       {state.problem === null ? null : <Link href="/login">Ask for a new code</Link>}

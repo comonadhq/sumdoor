@@ -224,6 +224,44 @@ test.describe("sign-in", { tag: "@lane:spine" }, () => {
     );
   });
 
+  const refusals = [
+    {
+      page: "/login",
+      fill: async (page: Page) => page.getByLabel("Email address").fill("a@b"),
+      field: "Email address",
+      alert: "Enter a valid email address.",
+    },
+    {
+      page: "/verify",
+      fill: async (page: Page) => {
+        await page.getByLabel("Email address").fill(`e2e-${randomUUID()}@nech.localhost`);
+        await page.getByLabel("Code", { exact: true }).fill("000000");
+      },
+      field: "Code",
+      alert: "That code did not work. Check it, or ask for a new one.",
+    },
+    {
+      page: "/verify?token_hash=pkce_unused",
+      fill: async () => {},
+      field: null,
+      alert: "This link has expired or has already been used. Ask for a new code.",
+    },
+  ] as const;
+
+  for (const refusal of refusals) {
+    test(`on ${refusal.page}, Enter on the focused submit button keeps focus on it after the problem shows`, async ({
+      page,
+    }) => {
+      await page.goto(refusal.page);
+      await refusal.fill(page);
+      const submit = page.locator("button[type=submit]");
+      await submit.focus();
+      await page.keyboard.press("Enter");
+      await expect(page.locator("main [role=alert]")).toHaveText(refusal.alert);
+      await expect(submit).toBeFocused();
+    });
+  }
+
   for (const path of ["/page.html", "/_vercel"]) {
     test(`an anonymous ${path} goes to /login, so no (app) page renders for it`, async ({
       request,

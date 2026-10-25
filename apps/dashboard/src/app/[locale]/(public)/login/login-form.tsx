@@ -9,7 +9,12 @@ const START: LoginState = { email: "", problem: null };
 export function LoginForm({ next }: { readonly next: string }) {
   const [state, action, isPending] = useActionState(requestCode, START);
   return (
-    <form action={action}>
+    <form
+      action={action}
+      onSubmit={(event) => {
+        if (isPending) event.preventDefault();
+      }}
+    >
       <label htmlFor="email">Email address</label>
       <input
         id="email"
@@ -21,7 +26,7 @@ export function LoginForm({ next }: { readonly next: string }) {
       />
       <input type="hidden" name="next" value={next} />
       <Problem problem={state.problem} />
-      <button type="submit" disabled={isPending}>
+      <button type="submit" aria-disabled={isPending}>
         Email me a code
       </button>
     </form>
