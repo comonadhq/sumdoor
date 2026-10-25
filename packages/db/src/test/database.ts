@@ -17,7 +17,7 @@ export async function connect(): Promise<postgres.Sql> {
     await sql.end({ timeout: 1 });
     const host = new URL(DATABASE_URL).host;
     throw new Error(
-      `\`select 1\` failed at ${host} (${e instanceof Error ? e.message : String(e)}): if the local stack is not running, start it with \`cd packages/supabase && supabase start\``,
+      `\`select 1\` failed at ${host} (${e instanceof Error ? e.message : String(e)}): if no local stack runs, start a lane with \`bun run stack:new <lane>\`, or the default stack in the main checkout with \`bun run dev-bootstrap\``,
     );
   }
   return sql;
