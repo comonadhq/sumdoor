@@ -234,7 +234,7 @@ const READS: [string, Persona, Door, (s: Seeded) => Answer][] = [
     () => UNAUTHORIZED,
   ],
   [
-    "ALLOW owner@ · privilegedProcedure reads its own Space as nech_service",
+    "ALLOW owner@ · privilegedProcedure reads its own Space",
     "owner@",
     "ownSpace",
     (s) => ok([s.ownerSpace]),
