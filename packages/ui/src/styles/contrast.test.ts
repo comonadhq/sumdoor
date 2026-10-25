@@ -101,6 +101,11 @@ describe("contrast pairs, measured from the landed globals.css", () => {
         (surface) => `light input on ${surface}: --input is not a colour`,
       ),
     ],
+    [
+      "a light --warning-soft wash too dark for the warning ink on it",
+      ["--warning-soft: #fff7e6;", "--warning-soft: #f5c58a;"],
+      ["light warning-ink on warning-soft 3.55 < 4.5"],
+    ],
   ] as const)("%s reds contrast", (_, [from, to], expected) => {
     const css = plant(from, to);
     expect(pairFailures(css, "light")).toEqual([...expected]);
