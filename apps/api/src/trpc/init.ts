@@ -39,7 +39,7 @@ function redactFailed<R extends Settled>(result: R, at: UnhandledAt): R {
   return { ...result, error: logAndRedactUnhandled(result.error, at) };
 }
 
-// ADR 0009 D2: createCaller skips the errorFormatter, so every rung redacts its own failed result.
+// ADR 0006 D7: createCaller skips the errorFormatter, so this root middleware redacts each failed result.
 const redactUnhandled = t.middleware(async ({ ctx, path, type, next }) =>
   redactFailed(await next(), {
     requestId: ctx.requestId,
