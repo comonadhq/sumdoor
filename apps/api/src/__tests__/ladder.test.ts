@@ -207,6 +207,13 @@ const fixture = router({
   auditedSetFact: superAdminProcedure("governance")
     .input(FACT)
     .mutation(({ ctx, input }) => auditedWrite(ctx, factEntry(input), (db) => setFact(db, input))),
+  auditedSetFactInSpace: superAdminProcedure("governance")
+    .input(FACT)
+    .mutation(({ ctx, input }) =>
+      auditedWrite(ctx, { ...factEntry(input), spaceId: adminSpace, before: { value: 0 } }, (db) =>
+        setFact(db, input),
+      ),
+    ),
   auditedSetFactThenFail: superAdminProcedure("governance")
     .input(FACT)
     .mutation(async ({ ctx, input }) => {
@@ -718,6 +725,24 @@ describe("superAdminProcedure", () => {
         space_id: null,
         before: null,
         after: '{"value": 7}',
+      },
+    ]);
+  });
+
+  test("the audit row holds the Space and the before value that the door gives auditedWrite", async () => {
+    const requestId = crypto.randomUUID();
+    await adminCaller(requestId).auditedSetFactInSpace({ key: "ladder.in_space", value: 9 });
+
+    expect(await auditRowsOf(requestId)).toEqual([
+      {
+        admin_id: ADMIN_ID,
+        capability: "governance",
+        door: "auditedSetFactInSpace",
+        target_kind: "platform_settings",
+        target_id: "ladder.in_space",
+        space_id: adminSpace,
+        before: '{"value": 0}',
+        after: '{"value": 9}',
       },
     ]);
   });
