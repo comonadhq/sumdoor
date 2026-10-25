@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { LOOKUP_TTL_MS } from "@nech/cache";
 import { type SQL, sql } from "drizzle-orm";
 import {
+  CompactSign,
   type CryptoKey,
   createLocalJWKSet,
   createRemoteJWKSet,
@@ -130,18 +131,28 @@ type Signed = {
   readonly claims?: Record<string, unknown>;
   readonly key?: CryptoKey | Uint8Array;
   readonly alg?: string;
+  readonly kid?: string;
+  readonly crit?: readonly string[];
 };
 
 function signJwt(signed: Signed = {}): Promise<string> {
   const jwt = new SignJWT(signed.claims ?? { aal: "aal1", role: "authenticated" })
-    .setProtectedHeader({ alg: signed.alg ?? "ES256", kid: KID })
+    .setProtectedHeader({
+      alg: signed.alg ?? "ES256",
+      kid: signed.kid ?? KID,
+      ...(signed.crit === undefined ? {} : { crit: [...signed.crit], "x-unknown": true }),
+    })
     .setSubject(signed.sub ?? OWNER_ID)
     .setAudience(signed.audience ?? "authenticated")
     .setIssuedAt();
   const expiresAt = signed.expiresAt === undefined ? "1h" : signed.expiresAt;
-  return (expiresAt === null ? jwt : jwt.setExpirationTime(expiresAt)).sign(
-    signed.key ?? signingKey,
-  );
+  const signer = expiresAt === null ? jwt : jwt.setExpirationTime(expiresAt);
+  const critical = Object.fromEntries((signed.crit ?? []).map((name) => [name, true]));
+  return signer.sign(signed.key ?? signingKey, { crit: critical });
+}
+
+function signRaw(payload: Uint8Array): Promise<string> {
+  return new CompactSign(payload).setProtectedHeader({ alg: "ES256", kid: KID }).sign(signingKey);
 }
 
 function clockAt(start: number) {
@@ -168,7 +179,15 @@ describe("a Supabase JWT (eyJ…)", () => {
   });
 
   test.each<[string, () => Promise<string>]>([
-    ["signed by a key the JWKS does not hold", () => signJwt({ key: strangerKey })],
+    ["signed by another key under the JWKS's kid", () => signJwt({ key: strangerKey })],
+    [
+      "under a kid the JWKS does not hold",
+      () => signJwt({ key: strangerKey, kid: "rotated-away" }),
+    ],
+    ["with a critical header the API does not know", () => signJwt({ crit: ["x-unknown"] })],
+    ["whose payload is not JSON", () => signRaw(new TextEncoder().encode("not json"))],
+    ["that is not a JWS at all", async () => "eyJnot-a-jwt"],
+    ["with two segments", async () => "eyJhbGciOiJFUzI1NiJ9.e30"],
     [
       "signed with HS256",
       () =>
@@ -179,11 +198,22 @@ describe("a Supabase JWT (eyJ…)", () => {
     ["for another audience", () => signJwt({ audience: "anon" })],
     ["without an aal claim", () => signJwt({ claims: { role: "authenticated" } })],
     ["for a User who owns no Space", () => signJwt({ sub: crypto.randomUUID() })],
-    ["malformed", async () => "eyJhbGciOiJFUzI1NiJ9.e30.not-a-signature"],
+    ["with a bad signature", async () => "eyJhbGciOiJFUzI1NiJ9.e30.not-a-signature"],
   ])("a JWT %s resolves to no principal", async (_case, token) => {
     const { resolve } = createPrincipalResolver({ database, jwks });
 
     expect(await resolve(await token())).toBeNull();
+  });
+
+  test("a JWKS that holds two keys under the token's kid resolves it to no principal", async () => {
+    const twice = await exportJWK((await generateKeyPair("ES256", { extractable: true })).publicKey);
+    const once = { ...twice, kid: KID, alg: "ES256" };
+    const { resolve } = createPrincipalResolver({
+      database,
+      jwks: createLocalJWKSet({ keys: [once, { ...once }] }),
+    });
+
+    expect(await resolve(await signJwt())).toBeNull();
   });
 
   test("with no JWKS configured, a valid JWT resolves to no principal", async () => {
