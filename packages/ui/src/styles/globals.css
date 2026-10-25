@@ -19,6 +19,7 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-overlay: var(--overlay);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-destructive: var(--destructive);
@@ -98,6 +99,7 @@
   --destructive: #b83737;
   --destructive-foreground: #ffffff;
   --elevation-sheet: 0 8px 24px rgb(0 0 0 / 0.08);
+  --overlay: rgb(0 0 0 / 0.4);
   --positive-ink: #137538;
   --positive-soft: #ecfdf3;
   --warning-ink: #a84d08;
@@ -133,6 +135,7 @@
   --destructive: #ff5c5c;
   --destructive-foreground: #0d0d0d;
   --elevation-sheet: 0 8px 24px rgb(0 0 0 / 0.5);
+  --overlay: rgb(0 0 0 / 0.6);
   --positive-ink: #4ade80;
   --positive-soft: #0b2a17;
   --warning-ink: #fbbf24;

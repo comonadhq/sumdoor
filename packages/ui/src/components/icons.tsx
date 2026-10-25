@@ -3,7 +3,6 @@ import {
   ChevronDownIcon as LucideChevronDown,
   ChevronRightIcon as LucideChevronRight,
   ChevronUpIcon as LucideChevronUp,
-  CircleIcon as LucideCircle,
   CircleCheckIcon as LucideCircleCheck,
   type LucideIcon,
   InfoIcon as LucideInfo,
@@ -35,7 +34,6 @@ export const ChevronDownIcon = icon(LucideChevronDown);
 export const ChevronRightIcon = icon(LucideChevronRight);
 export const ChevronUpIcon = icon(LucideChevronUp);
 export const CircleCheckIcon = icon(LucideCircleCheck);
-export const CircleIcon = icon(LucideCircle);
 export const InfoIcon = icon(LucideInfo);
 export const Loader2Icon = icon(LucideLoader2);
 export const OctagonXIcon = icon(LucideOctagonX);

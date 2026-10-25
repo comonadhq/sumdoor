@@ -112,7 +112,9 @@ export const EXCEPTIONS: readonly LicenceException[] = [
 // Tool-generated permissive source vendored into the tree (ADR 0001 D2); B06/S1 adds the base
 // components. Each row is judged by the allowlist alone, as source edited in-repo (so never
 // "MPL-2.0 unmodified"), and needs its NOTICE.md §2.1 row.
-export const VENDORED: readonly VendoredSource[] = [];
+export const VENDORED: readonly VendoredSource[] = [
+  { path: "packages/ui/src/components/", component: "shadcn/ui components", licence: "MIT" },
+];
 
 export const POLICY: Policy = {
   fontPackages: FONT_PACKAGES,
