@@ -98,4 +98,27 @@ describe("a batch call on /trpc", () => {
 
     expect([res.status, calls.count]).toEqual([400, 0]);
   });
+
+  test("answers the 400 body with the requestId unknown, because tRPC refuses it before any context", async () => {
+    const one = router({ count: publicProcedure.query(() => 1) });
+    const batching = createApp({ database, env: {}, router: one });
+
+    const res = await batching.request("/trpc/count,count?batch=1&input={}");
+
+    expect(await res.json()).toEqual({
+      error: {
+        json: {
+          message: "Invalid input",
+          code: -32600,
+          data: {
+            error: "Invalid input",
+            code: "BAD_REQUEST",
+            reason: "the input could not be read",
+            requestId: "unknown",
+            httpStatus: 400,
+          },
+        },
+      },
+    });
+  });
 });
