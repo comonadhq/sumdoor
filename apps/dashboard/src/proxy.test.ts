@@ -15,6 +15,7 @@ import { config, type ProxyRoute, proxy, proxyRoute } from "./proxy";
 
 const ORIGIN = "http://localhost:3541";
 const NEXT_REFRESH = "refresh-next";
+const OUTAGE_SIGNATURE = "ZG93bg";
 
 function sessionCookie(stored: object): string {
   return `${AUTH_COOKIE}=${sessionCookieValue(stored)}`;
@@ -35,6 +36,9 @@ const gotrue = Bun.serve({
     }
     if (request.headers.get("authorization")?.endsWith(`.${ISSUED_SIGNATURE}`)) {
       return Response.json(USER);
+    }
+    if (request.headers.get("authorization")?.endsWith(`.${OUTAGE_SIGNATURE}`)) {
+      return new Response("upstream down", { status: 503 });
     }
     return Response.json({ code: 403, error_code: "bad_jwt", msg: "invalid JWT" }, { status: 403 });
   },
@@ -164,6 +168,28 @@ describe("proxy with a session cookie", () => {
     );
 
     expect(response.headers.get("location")).toBe(`${ORIGIN}/login?next=%2Fflow`);
+  });
+
+  test("answers 503 and keeps the session when Auth does not answer for an (app) request", async () => {
+    const pending = {
+      ...session("refresh-old", NOW + 3600),
+      access_token: accessToken(NOW + 3600, OUTAGE_SIGNATURE),
+    };
+    const response = await proxy(
+      new NextRequest(`${ORIGIN}/flow`, { headers: { cookie: sessionCookie(pending) } }),
+    );
+
+    expect({
+      status: response.status,
+      location: response.headers.get("location"),
+      body: await response.text(),
+      cookie: response.cookies.get(AUTH_COOKIE),
+    }).toEqual({
+      status: 503,
+      location: null,
+      body: "Sign-in is not available right now. Try again in a few minutes.",
+      cookie: undefined,
+    });
   });
 });
 

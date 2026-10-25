@@ -1,5 +1,7 @@
 import { refreshSession } from "@nech/supabase/clients/proxy";
 import { type NextRequest, NextResponse } from "next/server";
+import { authOutcome } from "./app/[locale]/(public)/auth-outcome";
+import { PROBLEM_TEXT } from "./app/[locale]/(public)/problem";
 import { LOCALE } from "./locale";
 
 const PUBLIC_PAGES: ReadonlySet<string> = new Set(["login", "verify", "oauth-callback"]);
@@ -36,6 +38,9 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
       return session.apply(NextResponse.rewrite(target, { request }));
     }
     case "sign-in": {
+      if (authOutcome(session.error) === "unavailable") {
+        return session.apply(new NextResponse(PROBLEM_TEXT.unavailable, { status: 503 }));
+      }
       const target = request.nextUrl.clone();
       target.pathname = "/login";
       target.search = new URLSearchParams({ next: route.next }).toString();

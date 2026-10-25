@@ -5,7 +5,7 @@ export type SignInProblem =
   | "provider_failed"
   | "unavailable";
 
-const PROBLEM_TEXT = {
+export const PROBLEM_TEXT = {
   invalid_email: "Enter a valid email address.",
   invalid_code: "That code did not work. Check it, or ask for a new one.",
   invalid_link: "This link has expired or has already been used. Ask for a new code.",

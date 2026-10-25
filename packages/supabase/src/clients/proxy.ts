@@ -11,6 +11,7 @@ type CookieWrite = {
 
 export type RefreshedSession = {
   readonly isSignedIn: boolean;
+  readonly error: { readonly status: number | undefined } | null;
   readonly apply: (response: NextResponse) => NextResponse;
 };
 
@@ -34,9 +35,10 @@ export async function refreshSession(request: NextRequest): Promise<RefreshedSes
       },
     },
   );
-  const { data } = await supabase.auth.getClaims();
+  const { data, error } = await supabase.auth.getClaims();
   return {
     isSignedIn: data !== null,
+    error,
     apply: (response) => {
       for (const { name, value, options } of writes) response.cookies.set(name, value, options);
       headers.forEach((value, name) => {
