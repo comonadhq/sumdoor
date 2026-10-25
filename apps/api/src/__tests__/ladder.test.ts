@@ -179,6 +179,7 @@ const fixture = router({
     throw new Error("after the write");
   }),
   internalSettings: internalProcedure.query(({ ctx }) => settingsOf(ctx.db)),
+  internalPrincipal: internalProcedure.query(({ ctx }) => ctx.principal),
   internalSetFact: internalProcedure.input(FACT).mutation(async ({ ctx, input }) => {
     await setFact(ctx.db, input);
   }),
@@ -602,6 +603,14 @@ describe("internalProcedure", () => {
       timeout: "25s",
       claims: null,
       actor: null,
+    });
+  });
+
+  test("gives its door the internal principal, also when a bearer resolved to a User", async () => {
+    const internal = { internalKeyPresented: "the-key", internalApiKey: "the-key" };
+
+    expect(await callerFor(contextFor(database, owner, internal)).internalPrincipal()).toEqual({
+      kind: "internal",
     });
   });
 
