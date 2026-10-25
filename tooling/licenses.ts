@@ -272,7 +272,7 @@ export const isPlatformSpecific = (meta: Json): boolean =>
   "os" in meta || "cpu" in meta || "libc" in meta;
 
 // Bun installs a bundled package inside its parent. bun.lock pins the registry integrity of
-// its name@version all the same (measured on Bun 1.4.2), so the gate reads that tarball.
+// its name@version all the same (measured on Bun 1.4.2).
 export const isBundled = (meta: Json): boolean => meta.bundled === true;
 
 // A registry entry's version is a semver; a git, GitHub, URL, tarball or file: one's is its source.
