@@ -180,6 +180,19 @@ test.describe("sign-in", { tag: "@lane:spine" }, () => {
     });
   });
 
+  for (const next of ["https://evil.example/", "//evil.example"]) {
+    test(`an off-origin next=${next} on /verify ends the code sign-in on the home`, async ({
+      page,
+      request,
+      mintedUser,
+    }) => {
+      await page.goto("/login");
+      const { code } = await emailCode(page, request, mintedUser.email);
+      await page.goto(`/verify?${new URLSearchParams({ next })}`);
+      await enterCode(page, code, "/");
+    });
+  }
+
   for (const [next, landing] of [
     ["//evil.example", "/"],
     ["/?from=e2e", "/?from=e2e"],
