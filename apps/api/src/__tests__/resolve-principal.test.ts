@@ -391,6 +391,18 @@ describe("an OAuth token (nech_at_…)", () => {
       resource: RESOURCE,
     });
   });
+
+  test("a cached token stops answering at its own expiry, inside the TTL", async () => {
+    const token = await mintToken("expiring", { expiresAt: sql`now() + interval '120 seconds'` });
+    const { at, now } = clockAt(Date.now());
+    const { resolve } = createPrincipalResolver({ database, jwks: null, now });
+    expect((await resolve(token))?.kind).toBe("oauth");
+
+    at.now += 30_000;
+    expect((await resolve(token))?.kind).toBe("oauth");
+    at.now += 150_000;
+    expect(await resolve(token)).toBeNull();
+  });
 });
 
 describe("an opaque bearer that does not resolve", () => {
