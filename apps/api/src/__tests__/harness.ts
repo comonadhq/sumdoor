@@ -5,8 +5,16 @@ import { z } from "zod";
 import type { SpacePrincipal } from "../api/resolve-principal";
 import type { Context, Transaction } from "../trpc/context";
 
-export const DATABASE_URL =
-  process.env.DATABASE_URL ?? "postgresql://nech_api:nech_api@127.0.0.1:54822/postgres";
+function databaseUrlFrom(value: string | undefined): string {
+  if (value === undefined || value.trim() === "") {
+    throw new Error(
+      "DATABASE_URL is unset: these tests write rows, so they run only on the stack it names (`bun run stack:new <lane>` renders it)",
+    );
+  }
+  return value;
+}
+
+export const DATABASE_URL = databaseUrlFrom(process.env.DATABASE_URL);
 
 // Source: packages/supabase/supabase/seed.sql (the personas).
 export const OWNER_ID = "00000000-0000-4000-8000-000000000001";
