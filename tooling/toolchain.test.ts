@@ -75,13 +75,17 @@ describe("the database-backed tests under `bun run test`", () => {
     }
   });
 
-  test("the db and api tests are given DATABASE_URL, which turbo's strict mode otherwise withholds", () => {
+  test("the db and api tests are given DATABASE_URL, and the api tests CI, which turbo's strict mode otherwise withholds", () => {
     // packages/db/src/test/database.ts reads DATABASE_URL and falls back to the default stack.
     // Without this the tests of a shell that names another database ran, green, against the default
     // stack.
-    for (const name of ["@nech/api", "@nech/db"]) {
+    const passed = [
+      ["@nech/api", ["CI", "DATABASE_URL"]],
+      ["@nech/db", ["DATABASE_URL"]],
+    ] as const;
+    for (const [name, variables] of passed) {
       const { envMode, passThroughEnv } = resolvedTestTask(name);
-      expect([name, envMode, passThroughEnv]).toEqual([name, "strict", ["DATABASE_URL"]]);
+      expect([name, envMode, passThroughEnv]).toEqual([name, "strict", variables]);
     }
   });
 });
