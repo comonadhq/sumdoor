@@ -69,8 +69,12 @@ export const privateProcedure = publicProcedure.use(({ ctx, next }) => {
   return next({ ctx: { principal: ctx.principal } });
 });
 
+const NO_POOL = { database: undefined };
+
 export const spaceProcedure = privateProcedure.use(({ ctx, next }) =>
-  inTransaction(ctx.database, rlsContextStatement(ctx.principal), (db) => next({ ctx: { db } })),
+  inTransaction(ctx.database, rlsContextStatement(ctx.principal), (db) =>
+    next({ ctx: { db, ...NO_POOL } }),
+  ),
 );
 
 export type RowSpace = (service: Transaction, rawInput: unknown) => Promise<string | undefined>;
@@ -83,7 +87,7 @@ export function rowScoped(spaceOf: RowSpace) {
     );
     if (rowSpace !== ctx.principal.spaceId) throw doorError({ code: "FORBIDDEN" });
     return inTransaction(ctx.database, rlsContextStatement(ctx.principal), (db) =>
-      next({ ctx: { db } }),
+      next({ ctx: { db, ...NO_POOL } }),
     );
   });
 }
@@ -91,7 +95,7 @@ export function rowScoped(spaceOf: RowSpace) {
 // TODO(B05/S2b): afterMutation audits each write here, and the activities table adds the refusal.
 export const privilegedProcedure = privateProcedure.use(({ ctx, next }) =>
   inTransaction(ctx.database, serviceContextStatement(ctx.principal), (db) =>
-    next({ ctx: { db } }),
+    next({ ctx: { db, ...NO_POOL } }),
   ),
 );
 
@@ -108,7 +112,7 @@ export const internalProcedure = publicProcedure.use(({ ctx, next }) => {
     throw doorError({ code: "UNAUTHORIZED" });
   }
   return inTransaction(ctx.database, serviceContextStatement(null), (db) =>
-    next({ ctx: { db, principal: INTERNAL } }),
+    next({ ctx: { db, principal: INTERNAL, ...NO_POOL } }),
   );
 });
 
@@ -128,7 +132,7 @@ export function superAdminProcedure(capability: PlatformCapability) {
       if (!(await holdsCapability(db, capability))) {
         throw doorError({ code: "CAPABILITY_REQUIRED" });
       }
-      const result = await next({ ctx: { db, capability, door: path } });
+      const result = await next({ ctx: { db, capability, door: path, ...NO_POOL } });
       const mayHaveWritten = result.ok && accessMode === "read write";
       if (mayHaveWritten && (await hasUnauditedWrite(db))) {
         throw new Error(`superAdminProcedure ${path}: a write left no audit row`);

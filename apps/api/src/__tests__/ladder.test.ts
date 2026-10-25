@@ -183,6 +183,13 @@ const fixture = router({
       await setFact(ctx.db, { key: `${input.key}.unaudited`, value: input.value });
       await auditedWrite(ctx, factEntry(input), (db) => setFact(db, input));
     }),
+  spaceHandle: spaceProcedure.query(({ ctx }) => ctx.database !== undefined),
+  rowHandle: rowScoped(spaceOfSpaceRow)
+    .input(SPACE_ROW_INPUT)
+    .query(({ ctx }) => ctx.database !== undefined),
+  privilegedHandle: privilegedProcedure.query(({ ctx }) => ctx.database !== undefined),
+  internalHandle: internalProcedure.query(({ ctx }) => ctx.database !== undefined),
+  superAdminHandle: superAdminProcedure("governance").query(({ ctx }) => ctx.database !== undefined),
   readInMutation: superAdminProcedure("governance").mutation(
     async ({ ctx }) => (await settingsOf(ctx.db))?.role,
   ),
@@ -334,6 +341,21 @@ describe("a rung that wraps next() in a transaction", () => {
 
     await caller.mint({ name: "ladder-committed" });
     expect(await keysNamed("ladder-committed")).toBe(1);
+  });
+});
+
+describe("a rung that opens a transaction", () => {
+  test("hands its door the transaction and no pool, so no write can leave it", async () => {
+    const internal = { internalKeyPresented: "the-key", internalApiKey: "the-key" };
+    const asOwner = callerFor(contextFor(database, owner));
+    const handles = [
+      await asOwner.spaceHandle(),
+      await asOwner.rowHandle({ id: owner.spaceId }),
+      await asOwner.privilegedHandle(),
+      await callerFor(contextFor(database, null, internal)).internalHandle(),
+      await callerFor(contextFor(database, admin)).superAdminHandle(),
+    ];
+    expect(handles).toEqual([false, false, false, false, false]);
   });
 });
 
