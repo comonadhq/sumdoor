@@ -1,4 +1,5 @@
 import {
+  cpSync,
   existsSync,
   lstatSync,
   mkdirSync,
@@ -65,7 +66,7 @@ export type LaneVolumes =
 
 const USAGE =
   "usage: bun run stack:new <a|b|c|ops> [--base <n>] [--app-base <n>] [--no-start] [--force]";
-const LINKED = ["migrations", "schemas", "seed.sql", "seed", "templates", "tests"];
+const LINKED = ["migrations", "schemas", "seed.sql", "seed", "tests"];
 const PACKAGES_READING_LANE_ENV = ["packages/db"];
 
 function portArg(flag: string, raw: string | undefined, size: number): number | string {
@@ -297,6 +298,11 @@ export async function main(argv: readonly string[], now: Date): Promise<void> {
       symlinkSync(`../../../supabase/${name}`, link);
     }
   }
+  // The CLI refuses an auth template whose real path leaves the workdir, so a lane holds a copy.
+  const templates = join(stack, "supabase", "templates");
+  rmSync(templates, { force: true, recursive: true });
+  const committedTemplates = join(root, "packages/supabase/supabase/templates");
+  if (existsSync(committedTemplates)) cpSync(committedTemplates, templates, { recursive: true });
   const stamp = now.toISOString();
   for (const file of envFiles) renameSync(join(root, file), join(root, `${file}.bak-${stamp}`));
   writeFileSync(join(root, ".env"), env.text);
