@@ -320,4 +320,16 @@ test.describe("the sign-in pages on the tokens", { tag: "@lane:spine" }, () => {
       expect(paint.submit).toBe(paint.roles.primary);
     });
   }
+
+  for (const theme of ["light", "dark"] as const) {
+    test(`a ${theme} system theme puts .${theme} on <html> and the ${theme} roles on the page`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme: theme });
+      await page.goto("/login");
+      const html = page.locator("html");
+      await expect(html).toHaveClass(new RegExp(`(?:^|\\s)${theme}(?:\\s|$)`));
+      await expect(html).toHaveCSS("color-scheme", theme);
+    });
+  }
 });
