@@ -14,12 +14,27 @@ type AppEnv = Parameters<typeof apiCors>[0] &
   Parameters<typeof jwksFrom>[0] &
   Readonly<{ INTERNAL_API_KEY?: string | undefined }>;
 
+const isBlank = (value: string | undefined) => value === undefined || value.trim() === "";
+
+function logMissingEnv(env: AppEnv): void {
+  const missing = [
+    ...(env.INTERNAL_API_KEY === undefined || env.INTERNAL_API_KEY === ""
+      ? ["INTERNAL_API_KEY"]
+      : []),
+    ...(isBlank(env.SUPABASE_URL) && isBlank(env.SUPABASE_JWKS_URL) ? ["SUPABASE_URL"] : []),
+  ];
+  for (const variable of missing) {
+    console.error(JSON.stringify({ level: "error", event: "missing_env", variable }));
+  }
+}
+
 export function createApp(deps: {
   readonly database: Database;
   readonly env: AppEnv;
   readonly router: LadderRouter;
 }) {
   const { database, env, router } = deps;
+  logMissingEnv(env);
   const { resolve } = createPrincipalResolver({ database, jwks: jwksFrom(env) });
   return new Hono<{ Variables: AuthVariables }>()
     .onError((error, c) => {

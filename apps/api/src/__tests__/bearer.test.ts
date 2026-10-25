@@ -134,10 +134,37 @@ describe("the bearer middleware on /trpc", () => {
     ]);
   });
 
+  test.each<[string, Record<string, string>, string[]]>([
+    ["INTERNAL_API_KEY is unset", { SUPABASE_URL: "http://127.0.0.1:1" }, ["INTERNAL_API_KEY"]],
+    [
+      "INTERNAL_API_KEY is empty",
+      { SUPABASE_URL: "http://127.0.0.1:1", INTERNAL_API_KEY: "" },
+      ["INTERNAL_API_KEY"],
+    ],
+    ["neither JWKS variable is set", { INTERNAL_API_KEY: "the-key" }, ["SUPABASE_URL"]],
+    [
+      "only SUPABASE_JWKS_URL is set",
+      { SUPABASE_JWKS_URL: "http://127.0.0.1:1/keys.json", INTERNAL_API_KEY: "the-key" },
+      [],
+    ],
+    [
+      "every variable is set",
+      { SUPABASE_URL: "http://127.0.0.1:1", INTERNAL_API_KEY: "the-key" },
+      [],
+    ],
+  ])("when %s, createApp logs each missing variable by name at boot", (_case, env, variables) => {
+    createApp({ database, env, router: fixture });
+
+    expect(errorLog.mock.calls.map(([line]) => JSON.parse(String(line)))).toEqual(
+      variables.map((variable) => ({ level: "error", event: "missing_env", variable })),
+    );
+  });
+
   test("a lookup that fails on the database answers the fixed 500 body and logs only allowlisted fields", async () => {
     const broken = openDatabase(loginAs("nech_api", "not-the-password"));
     try {
-      const brokenApp = createApp({ database: broken, env: {}, router: fixture });
+      const env = { SUPABASE_URL: "http://127.0.0.1:1", INTERNAL_API_KEY: "the-key" };
+      const brokenApp = createApp({ database: broken, env, router: fixture });
       const res = await call(brokenApp, "/trpc/open", { authorization: `Bearer ${SEED_PAT_READ}` });
 
       expect(res.status).toBe(500);
