@@ -161,9 +161,9 @@ Names are fixed here and blocks cite them. **Browser** means the value is inline
 
 | Variable | Required | Secret | Browser | Set where | Purpose | Lands |
 |---|---|---|---|---|---|---|
-| `NODE_ENV` | Yes (`production`) | No | No | `fly.toml [env]` | gates Sentry, the CORS floor and the HS256 refusal | B04 |
+| `NODE_ENV` | Yes (`production`) | No | No | `fly.toml [env]` | gates Sentry and the CORS floor. The api refuses an HS256 JWT in every environment (B05/S1) | B04 |
 | `PORT` | Yes (`3502`) | No | No | `fly.toml [env]` | Bun `export default { port, fetch }`; the same `3502` locally (D63) and on Fly | B01 (`apps/api` reads it) · B04 (`fly.toml`) |
-| `DATABASE_URL` | Yes; the import throws in production if unset or not a URL | Yes | No | Fly secret: the Supabase **direct** connection URL as `nech_api`, reached over IPv6; the IPv4 add-on stays off (§1.1) | the single Postgres URL; pool `max: 8` | B04 |
+| `DATABASE_URL` | Yes. The import throws in every environment when it is unset or not a Postgres URL (B05/S1) | Yes | No | Fly secret: the Supabase **direct** connection URL as `nech_api`, reached over IPv6; the IPv4 add-on stays off (§1.1) | the single Postgres URL; pool `max: 8` | B04 |
 | `SUPABASE_URL` | Yes | No | No | Fly secret | JWKS derivation; Storage base URL for signed URLs | B04 |
 | `SUPABASE_JWKS_URL` | Cond.: when `SUPABASE_URL` is not set | No | No | Fly secret | ES256 verification; with neither set every JWT is 401 | B04 |
 | `SUPABASE_SECRET_KEY` | Cond.: Storage service operations only (`vault` signed upload/download URLs, `vault` logo-upload validation and the override write by `merchants_override` (B18/S5), `media` writes by the superadmin door, by `merchants_update` (B18/S4) and by `merchants.sync_logo` through `internalProcedure`, and Vault prefix deletes on erasure); never for auth users, which `private.erase_auth_user` deletes (DZ-81). A Door that needs it answers 503 when it is unset; boot never throws for it | Yes | No | Fly secret, Dashboard → API keys | bypasses RLS; never on Vercel or Trigger | B04 (`vault` from B19) |
