@@ -12,10 +12,14 @@ const LaneEnv = z.object({
   NECH_STACK_LANE: z.string().regex(/^[a-z]+$/),
   NECH_DASHBOARD_PORT: z.coerce.number().int().positive(),
   SUPABASE_URL: z.url({ protocol: /^http$/ }),
-  SUPABASE_SECRET_KEY: z.string().min(1),
+  NEXT_PUBLIC_SUPABASE_URL: z.url({ protocol: /^http$/ }),
 });
 
-const LaneStatus = z.object({ MAILPIT_URL: z.url({ protocol: /^http$/ }) });
+const LaneStatus = z.object({
+  API_URL: z.url({ protocol: /^http$/ }),
+  SECRET_KEY: z.string().min(1),
+  MAILPIT_URL: z.url({ protocol: /^http$/ }),
+});
 
 export type Lane = {
   readonly dashboard: URL;
@@ -36,10 +40,19 @@ export function lane(): Lane {
   if (status.status !== 0) {
     throw new Error(`supabase status exited ${status.status} for lane ${env.data.NECH_STACK_LANE}`);
   }
+  const stack = LaneStatus.parse(parseEnv(status.stdout));
+  const api = new URL(stack.API_URL);
+  for (const key of ["SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_URL"] as const) {
+    if (new URL(env.data[key]).origin !== api.origin) {
+      throw new Error(
+        `${key} in .env is ${env.data[key]}, not lane ${env.data.NECH_STACK_LANE}'s ${api.origin}`,
+      );
+    }
+  }
   return {
     dashboard: new URL(`http://localhost:${env.data.NECH_DASHBOARD_PORT}`),
-    supabase: new URL(env.data.SUPABASE_URL),
-    secretKey: env.data.SUPABASE_SECRET_KEY,
-    mailpit: new URL(LaneStatus.parse(parseEnv(status.stdout)).MAILPIT_URL),
+    supabase: api,
+    secretKey: stack.SECRET_KEY,
+    mailpit: new URL(stack.MAILPIT_URL),
   };
 }
