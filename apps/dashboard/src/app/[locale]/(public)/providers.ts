@@ -9,3 +9,7 @@ export function enabledProviders(): readonly Provider[] {
   } satisfies Record<Provider, string | undefined>;
   return PROVIDERS.filter((provider) => flags[provider] === "true");
 }
+
+export function providerChoice(raw: string): Provider | null {
+  return enabledProviders().find((provider) => provider === raw) ?? null;
+}

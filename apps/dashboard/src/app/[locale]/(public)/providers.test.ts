@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { enabledProviders, type Provider } from "./providers";
+import { enabledProviders, type Provider, providerChoice } from "./providers";
 
 const FLAGS = ["NEXT_PUBLIC_AUTH_GOOGLE", "NEXT_PUBLIC_AUTH_APPLE"] as const;
 
@@ -16,5 +16,27 @@ describe("enabledProviders", () => {
     Object.assign(process.env, env);
 
     expect(enabledProviders()).toEqual(expected);
+  });
+});
+
+describe("providerChoice", () => {
+  test.each<[string, Partial<Record<(typeof FLAGS)[number], string>>, string, Provider | null]>([
+    [
+      "takes a provider whose flag is true",
+      { NEXT_PUBLIC_AUTH_GOOGLE: "true" },
+      "google",
+      "google",
+    ],
+    ["refuses a provider whose flag is unset", { NEXT_PUBLIC_AUTH_APPLE: "true" }, "google", null],
+    [
+      "refuses a name that is no provider",
+      { NEXT_PUBLIC_AUTH_GOOGLE: "true", NEXT_PUBLIC_AUTH_APPLE: "true" },
+      "github",
+      null,
+    ],
+  ])("%s", (_case, env, raw, expected) => {
+    Object.assign(process.env, env);
+
+    expect(providerChoice(raw)).toBe(expected);
   });
 });
