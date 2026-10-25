@@ -1,5 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { composite, contrastRatio, oklabDistance, parseColour, toOklab } from "./colour";
+import {
+  composite,
+  contrastRatio,
+  oklabDistance,
+  parseColour,
+  relativeLuminance,
+  toOklab,
+} from "./colour";
 
 const WHITE = { r: 255, g: 255, b: 255, alpha: 1 };
 const BLACK = { r: 0, g: 0, b: 0, alpha: 1 };
@@ -24,6 +31,12 @@ describe("colour arithmetic", () => {
     expect(contrastRatio(WHITE, BLACK)).toBe(21);
     const grey = { r: 118, g: 118, b: 118, alpha: 1 };
     expect(contrastRatio(grey, WHITE)).toBeCloseTo(4.5422, 4);
+  });
+
+  test("a channel of 10 or less takes the linear segment: rgb(10 10 10) is Y 10/255/12.92, OKLab L its cube root", () => {
+    const dark = { r: 10, g: 10, b: 10, alpha: 1 };
+    expect(relativeLuminance(dark)).toBeCloseTo(0.0030352698, 9);
+    expect(toOklab(dark).l).toBeCloseTo(0.14478796, 6);
   });
 
   test("a translucent ink is composited over its surface before it is measured", () => {
