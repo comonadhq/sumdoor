@@ -1,4 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, mock, test } from "bun:test";
+import { NextRequest } from "next/server";
 import { z } from "zod";
 import {
   AUTH_COOKIE,
@@ -18,6 +19,7 @@ const jar = new Map<string, Cookie>();
 const received: { readonly path: string; readonly body: unknown }[] = [];
 const OtpRequest = z.object({ email: z.string() });
 const VerifyRequest = z.object({ token: z.string().optional(), token_hash: z.string().optional() });
+const TokenRequest = z.object({ auth_code: z.string().optional() });
 const RedirectError = z.object({ digest: z.string() });
 
 mock.module("next/headers", () => ({
@@ -38,6 +40,7 @@ mock.module("next/headers", () => ({
 
 const { continueWithProvider, requestCode } = await import("./login/actions");
 const { verifyCode, verifyLink } = await import("./verify/actions");
+const { GET } = await import("./oauth-callback/route");
 const { createServerSupabase } = await import("@nech/supabase/clients/server");
 
 function refusal(status: number, errorCode: string): Response {
@@ -63,7 +66,9 @@ const gotrue = Bun.serve({
           : refusal(403, "otp_expired");
       }
       case "/auth/v1/token":
-        return Response.json(session("refresh-next", NOW + 3600));
+        return TokenRequest.parse(body).auth_code === "bad"
+          ? refusal(400, "flow_state_not_found")
+          : Response.json(session("refresh-next", NOW + 3600));
       default:
         return Response.json(USER);
     }
@@ -201,6 +206,35 @@ describe("continueWithProvider", () => {
     );
 
     expect(`${target.pathname}${target.search}`).toBe("/login?error=provider_failed&next=%2F");
+  });
+});
+
+describe("oauth-callback", () => {
+  beforeEach(() => {
+    jar.set(`${AUTH_COOKIE}-code-verifier`, {
+      value: `base64-${Buffer.from(JSON.stringify("code-verifier")).toString("base64url")}`,
+      options: {},
+    });
+  });
+
+  test("a good code writes the session and goes only to a same-origin next", async () => {
+    const target = await redirected(
+      GET(
+        new NextRequest("http://localhost:3541/oauth-callback?code=good&next=%2F%2Fevil.example"),
+      ),
+    );
+
+    expect(target.href).toBe("http://localhost:3541/");
+    expect(refreshTokenIn(jar.get(AUTH_COOKIE)?.value)).toBe("refresh-next");
+  });
+
+  test("a code GoTrue refuses goes back to /login with the problem and its next", async () => {
+    const target = await redirected(
+      GET(new NextRequest("http://localhost:3541/oauth-callback?code=bad&next=%2Fflow")),
+    );
+
+    expect(target.href).toBe("http://localhost:3541/login?error=provider_failed&next=%2Fflow");
+    expect(jar.has(AUTH_COOKIE)).toBe(false);
   });
 });
 
