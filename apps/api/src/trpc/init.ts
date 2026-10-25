@@ -3,6 +3,7 @@ import type { PlatformCapability } from "@nech/db";
 import { initTRPC, type TRPCError } from "@trpc/server";
 import { type SQL, sql } from "drizzle-orm";
 import superjson from "superjson";
+import type { z } from "zod";
 import { doorError, errorShape, logAndRedactUnhandled, type UnhandledAt } from "../api/errors";
 import type { InternalPrincipal, SpacePrincipal } from "../api/resolve-principal";
 import { asService, rlsContextStatement, serviceContextStatement } from "../api/roles";
@@ -81,13 +82,13 @@ export const spaceProcedure = privateProcedure.use(({ ctx, next }) =>
   ),
 );
 
-export type RowSpace = (service: Transaction, rawInput: unknown) => Promise<string | undefined>;
-
-export function rowScoped(spaceOf: RowSpace) {
-  return privateProcedure.use(async ({ ctx, getRawInput, next }) => {
-    const rawInput = await getRawInput();
+export function rowScoped<Row extends object, WireRow extends object>(
+  rowInput: z.ZodType<Row, WireRow>,
+  spaceOf: (service: Transaction, row: Row) => Promise<string | undefined>,
+) {
+  return privateProcedure.input(rowInput).use(async ({ ctx, input, next }) => {
     const rowSpace = await asService(ctx.database, "read only", (service) =>
-      spaceOf(service, rawInput),
+      spaceOf(service, input),
     );
     if (rowSpace !== ctx.principal.spaceId) throw doorError({ code: "FORBIDDEN" });
     return inTransaction(ctx.database, rlsContextStatement(ctx.principal), (db) =>

@@ -73,12 +73,11 @@ export async function keepPatReadLastUsed(database: Database): Promise<() => Pro
 
 export const SPACE_ROW_INPUT = z.object({ id: z.guid() });
 
-export async function spaceOfSpaceRow(service: Transaction, rawInput: unknown) {
-  const input = SPACE_ROW_INPUT.safeParse(rawInput);
-  if (!input.success) return undefined;
-  const [row] = await service.execute(
-    sql`select id from public.spaces where id = ${input.data.id}`,
-  );
+export async function spaceOfSpaceRow(
+  service: Transaction,
+  input: z.output<typeof SPACE_ROW_INPUT>,
+) {
+  const [row] = await service.execute(sql`select id from public.spaces where id = ${input.id}`);
   return typeof row?.id === "string" ? row.id : undefined;
 }
 

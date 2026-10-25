@@ -141,13 +141,13 @@ const fixture = router({
     await renameOwnUser(ctx.db, input.fullName);
     throw new Error("after the write");
   }),
-  renameInSpace: rowScoped(spaceOfSpaceRow)
-    .input(SPACE_ROW_INPUT.extend(FULL_NAME.shape))
+  renameInSpace: rowScoped(SPACE_ROW_INPUT, spaceOfSpaceRow)
+    .input(FULL_NAME)
     .mutation(async ({ ctx, input }) => {
       await renameOwnUser(ctx.db, input.fullName);
     }),
-  renameInSpaceThenFail: rowScoped(spaceOfSpaceRow)
-    .input(SPACE_ROW_INPUT.extend(FULL_NAME.shape))
+  renameInSpaceThenFail: rowScoped(SPACE_ROW_INPUT, spaceOfSpaceRow)
+    .input(FULL_NAME)
     .mutation(async ({ ctx, input }) => {
       await renameOwnUser(ctx.db, input.fullName);
       throw new Error("after the write");
@@ -202,9 +202,9 @@ const fixture = router({
       await auditedWrite(ctx, factEntry(input), (db) => setFact(db, input));
     }),
   spaceHandle: spaceProcedure.query(({ ctx }) => ctx.database !== undefined),
-  rowHandle: rowScoped(spaceOfSpaceRow)
-    .input(SPACE_ROW_INPUT)
-    .query(({ ctx }) => ctx.database !== undefined),
+  rowHandle: rowScoped(SPACE_ROW_INPUT, spaceOfSpaceRow).query(
+    ({ ctx }) => ctx.database !== undefined,
+  ),
   privilegedHandle: privilegedProcedure.query(({ ctx }) => ctx.database !== undefined),
   internalHandle: internalProcedure.query(({ ctx }) => ctx.database !== undefined),
   superAdminHandle: superAdminProcedure("governance").query(
@@ -376,6 +376,22 @@ describe("a rung that opens a transaction", () => {
       await callerFor(contextFor(database, admin)).superAdminHandle(),
     ];
     expect(handles).toEqual([false, false, false, false, false]);
+  });
+});
+
+describe("rowScoped", () => {
+  test("an input its schema refuses is a 400 naming the first issue, not the 403 of a foreign row", async () => {
+    const call = callerFor(contextFor(database, owner)).renameInSpace({
+      id: "not-a-uuid",
+      fullName: "never",
+    });
+
+    expect(await refusal(call)).toEqual({
+      error: "Invalid input",
+      code: "BAD_REQUEST",
+      reason: "id: Invalid GUID",
+      requestId: "test-request",
+    });
   });
 });
 
