@@ -5,7 +5,7 @@ import superjson from "superjson";
 import { doorError, errorShape, logAndRedactUnhandled } from "../api/errors";
 import type { InternalPrincipal } from "../api/resolve-principal";
 import { asService, rlsContextStatement, serviceContextStatement } from "../api/roles";
-import { hasAuditedWrite, type PlatformCapability } from "../services/platform/audit";
+import { hasUnauditedWrite, type PlatformCapability } from "../services/platform/audit";
 import type { Context, Transaction } from "./context";
 
 const NO_CONTEXT_REQUEST_ID = "unknown";
@@ -119,11 +119,6 @@ async function holdsCapability(db: Transaction, capability: PlatformCapability) 
   return row?.admitted === true;
 }
 
-async function wroteInTransaction(db: Transaction) {
-  const [row] = await db.execute(sql`select txid_current_if_assigned() is not null as wrote`);
-  return row?.wrote === true;
-}
-
 const capabilityOfGate = new WeakMap<object, PlatformCapability>();
 
 export function superAdminProcedure(capability: PlatformCapability) {
@@ -134,8 +129,8 @@ export function superAdminProcedure(capability: PlatformCapability) {
         throw doorError({ code: "CAPABILITY_REQUIRED" });
       }
       const result = await next({ ctx: { db, capability, door: path } });
-      const mayHaveWritten = result.ok && accessMode === "read write" && !hasAuditedWrite(db);
-      if (mayHaveWritten && (await wroteInTransaction(db))) {
+      const mayHaveWritten = result.ok && accessMode === "read write";
+      if (mayHaveWritten && (await hasUnauditedWrite(db))) {
         throw new Error(`superAdminProcedure ${path}: a write left no audit row`);
       }
       return result;

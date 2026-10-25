@@ -171,6 +171,18 @@ const fixture = router({
     .mutation(async ({ ctx, input }) => {
       await setFact(ctx.db, input);
     }),
+  auditedThenUnauditedSetFact: superAdminProcedure("governance")
+    .input(FACT)
+    .mutation(async ({ ctx, input }) => {
+      await auditedWrite(ctx, factEntry(input), (db) => setFact(db, input));
+      await setFact(ctx.db, { key: `${input.key}.unaudited`, value: input.value });
+    }),
+  unauditedThenAuditedSetFact: superAdminProcedure("governance")
+    .input(FACT)
+    .mutation(async ({ ctx, input }) => {
+      await setFact(ctx.db, { key: `${input.key}.unaudited`, value: input.value });
+      await auditedWrite(ctx, factEntry(input), (db) => setFact(db, input));
+    }),
   readInMutation: superAdminProcedure("governance").mutation(
     async ({ ctx }) => (await settingsOf(ctx.db))?.role,
   ),
@@ -477,6 +489,21 @@ describe("superAdminProcedure", () => {
       INTERNAL,
     );
     expect(await factValue("ladder.unaudited")).toBeUndefined();
+  });
+
+  test.each([
+    ["after", "auditedThenUnauditedSetFact"],
+    ["before", "unauditedThenAuditedSetFact"],
+  ] as const)("a write %s an audited write is refused and rolls both back", async (when, door) => {
+    const requestId = crypto.randomUUID();
+    const key = `ladder.unaudited_${when}`;
+
+    expect(await refusal(adminCaller(requestId)[door]({ key, value: 8 }))).toEqual(INTERNAL);
+    expect([await factValue(key), await factValue(`${key}.unaudited`)]).toEqual([
+      undefined,
+      undefined,
+    ]);
+    expect(await auditRowsOf(requestId)).toEqual([]);
   });
 
   test("a mutation that writes nothing commits with no audit row", async () => {
