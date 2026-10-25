@@ -99,7 +99,7 @@ function urlOf(variable: keyof JwksEnv, value: string): URL | null {
   return url;
 }
 
-// Source: docs/DEPLOYMENT.md §1.2 and §5.1. With neither variable, the API refuses every JWT.
+// Source: docs/DEPLOYMENT.md §1.2 and §5.1.
 export function jwksFrom(env: JwksEnv): JWTVerifyGetKey | null {
   const explicit = env.SUPABASE_JWKS_URL?.trim() ?? "";
   const base = env.SUPABASE_URL?.trim().replace(/\/+$/, "") ?? "";
