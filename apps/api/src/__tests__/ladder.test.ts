@@ -214,6 +214,13 @@ const fixture = router({
         setFact(db, input),
       ),
     ),
+  twoAuditedSetFacts: superAdminProcedure("governance")
+    .input(FACT)
+    .mutation(async ({ ctx, input }) => {
+      const second = { key: `${input.key}.second`, value: input.value + 1 };
+      await auditedWrite(ctx, factEntry(input), (db) => setFact(db, input));
+      await auditedWrite(ctx, factEntry(second), (db) => setFact(db, second));
+    }),
   auditedSetFactThenFail: superAdminProcedure("governance")
     .input(FACT)
     .mutation(async ({ ctx, input }) => {
@@ -308,7 +315,7 @@ async function auditRowsOf(requestId: string): Promise<unknown> {
     database,
     sql`select admin_id, capability, door, target_kind, target_id, space_id,
         before::text as before, after::text as after
-      from private.platform_audit where request_id = ${requestId}`,
+      from private.platform_audit where request_id = ${requestId} order by target_id`,
   );
 }
 
@@ -738,6 +745,29 @@ describe("superAdminProcedure", () => {
         before: null,
         after: '{"value": 7}',
       },
+    ]);
+  });
+
+  test("a mutation with two audited writes commits both writes and one audit row for each", async () => {
+    const requestId = crypto.randomUUID();
+    await adminCaller(requestId).twoAuditedSetFacts({ key: "ladder.twice", value: 3 });
+
+    expect([await factValue("ladder.twice"), await factValue("ladder.twice.second")]).toEqual([
+      3, 4,
+    ]);
+    const auditRow = (targetId: string, after: string) => ({
+      admin_id: ADMIN_ID,
+      capability: "governance",
+      door: "twoAuditedSetFacts",
+      target_kind: "platform_settings",
+      target_id: targetId,
+      space_id: null,
+      before: null,
+      after,
+    });
+    expect(await auditRowsOf(requestId)).toEqual([
+      auditRow("ladder.twice", '{"value": 3}'),
+      auditRow("ladder.twice.second", '{"value": 4}'),
     ]);
   });
 
