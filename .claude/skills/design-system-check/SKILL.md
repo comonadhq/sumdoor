@@ -58,4 +58,4 @@ When you change a gate, plant the defect that it must refuse, run the gate and r
 
 ## 5. A component that resists the tokens
 
-A base component that cannot take the roles is a finding. List it in the open questions of `docs/product/blocks/B06.md`. Open a `hidden-work` issue for it. Never patch it with raw CSS. Known today: the toaster keeps the shadow and the focus ring of its own toast CSS (B06 open question 4).
+A base component that cannot take the roles is a finding. List it in the open questions of `docs/product/blocks/B06.md`. Open a `hidden-work` issue for it. Never patch it with raw CSS. Known today: the toaster keeps the shadow and the focus ring of its own toast CSS (B06 open question 4, #375).
