@@ -67,7 +67,7 @@ const server = Bun.serve({
   port: 0,
   async fetch(request) {
     calls += 1;
-    const line = [request.method + " " + new URL(request.url).pathname, request.headers.get("apikey"), await request.text()];
+    const line = [request.method + " " + new URL(request.url).pathname, request.headers.get("apikey"), request.headers.get("authorization") ?? "no bearer", await request.text()];
     appendFileSync(process.env.FAKE_LOG, "gotrue|" + line.join("|") + "\\n");
     const answer = JSON.parse(readFileSync(process.env.FAKE_GOTRUE_ANSWER, "utf8").replaceAll("{n}", String(calls)));
     return Response.json(answer.body, { status: answer.status });
@@ -86,7 +86,7 @@ const MAGIC_LINK: Answer = {
   body: { email: OWNER, verification_type: "magiclink", hashed_token: "hash{n}" },
 };
 
-const GENERATE_LINK = `gotrue|POST /auth/v1/admin/generate_link|sb_secret_fixture|${JSON.stringify({ type: "magiclink", email: OWNER })}`;
+const GENERATE_LINK = `gotrue|POST /auth/v1/admin/generate_link|sb_secret_fixture|no bearer|${JSON.stringify({ type: "magiclink", email: OWNER })}`;
 
 const urlMap = (supabase: string, tokenHash: string) =>
   [
@@ -351,7 +351,10 @@ describe("bun run dev-bootstrap", () => {
         body: { id: signedUp, email: OWNER, verification_type: "signup", hashed_token: "hash{n}" },
       },
       `no User had ${OWNER}, so GoTrue created one, and sign-in-link deleted it`,
-      [GENERATE_LINK, `gotrue|DELETE /auth/v1/admin/users/${signedUp}|sb_secret_fixture|`],
+      [
+        GENERATE_LINK,
+        `gotrue|DELETE /auth/v1/admin/users/${signedUp}|sb_secret_fixture|no bearer|`,
+      ],
     ],
   ];
   for (const [name, answer, problem, calls] of unsigned) {
