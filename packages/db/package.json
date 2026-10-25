@@ -15,13 +15,13 @@
     "test": "bun test"
   },
   "dependencies": {
-    "drizzle-orm": "catalog:"
+    "drizzle-orm": "catalog:",
+    "postgres": "catalog:"
   },
   "devDependencies": {
     "@nech/tsconfig": "workspace:*",
     "@types/bun": "catalog:",
     "drizzle-kit": "catalog:",
-    "postgres": "catalog:",
     "typescript": "catalog:"
   }
 }
