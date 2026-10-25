@@ -4,6 +4,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @source "../";
+@source not "../**/*.test.{ts,tsx}";
 
 @theme inline {
   --color-*: initial;
