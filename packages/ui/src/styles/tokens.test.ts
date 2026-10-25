@@ -188,6 +188,13 @@ describe("tokens.ts reads globals.css with a CSS parser and reports line and col
       [undefined],
       ["x.css:4:16 --a refers to --nope, which no token block declares"],
     ],
+    ["a quoted ) in a fallback", '--a: var(--nope, ")");', ['")"'], []],
+    [
+      "a font variable that next/font does not set",
+      "--a: var(--font-geist-serif);",
+      [undefined],
+      ["x.css:4:16 --a refers to --font-geist-serif, which no token block declares"],
+    ],
   ])("var() chains: %s", (_, shared, values, problems) => {
     const parsed = parseTokens(sheetCss({ shared }), "x.css");
     if (!parsed.ok) throw new Error(parsed.problems.map(formatProblem).join("\n"));
