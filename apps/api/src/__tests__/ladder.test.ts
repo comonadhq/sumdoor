@@ -13,9 +13,10 @@ import { TRPCError } from "@trpc/server";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { type ErrorBody, errorBody } from "../api/errors";
-import type { SpacePrincipal } from "../api/resolve-principal";
+import type { ApiKeyPrincipal, SpacePrincipal } from "../api/resolve-principal";
 import { rlsContextStatement } from "../api/roles";
 import { createApp } from "../app";
+import { auditedWrite } from "../services/platform/audit";
 import type { Transaction } from "../trpc/context";
 import {
   createCallerFactory,
@@ -25,8 +26,12 @@ import {
   router,
   rowScoped,
   spaceProcedure,
+  superAdminCapabilities,
+  superAdminProcedure,
 } from "../trpc/init";
+import { appRouter } from "../trpc/routers/_app";
 import {
+  ADMIN_ID,
   asServiceRole,
   contextFor,
   loginAs,
@@ -40,14 +45,22 @@ import {
 const database = openDatabase();
 let owner: SpacePrincipal;
 let other: SpacePrincipal;
+let adminSpace: string;
+let admin: SpacePrincipal;
 let errorLog: Mock<typeof console.error>;
 
 beforeAll(async () => {
   owner = userPrincipal(OWNER_ID, await spaceIdOf(database, OWNER_ID));
   other = userPrincipal(OTHER_ID, await spaceIdOf(database, OTHER_ID));
+  adminSpace = await spaceIdOf(database, ADMIN_ID);
+  admin = userPrincipal(ADMIN_ID, adminSpace, "aal2");
 });
 afterAll(async () => {
   await asServiceRole(database, sql`delete from private.api_keys where name like 'ladder-%'`);
+  await asServiceRole(
+    database,
+    sql`delete from private.platform_settings where key like 'ladder.%'`,
+  );
   await database.$client.end();
 });
 beforeEach(() => {
@@ -92,6 +105,20 @@ const leakyProcedure = privateProcedure.use(({ ctx, next }) =>
 
 const FULL_NAME = z.object({ fullName: z.string().nullable() });
 const KEY_NAME = z.object({ name: z.string() });
+const FACT = z.object({ key: z.string(), value: z.number() });
+
+const setFact = (db: Transaction, fact: z.infer<typeof FACT>) =>
+  db.execute(sql`insert into private.platform_settings (key, value)
+    values (${fact.key}, ${JSON.stringify(fact.value)}::jsonb)
+    on conflict (key) do update set value = excluded.value`);
+
+const factEntry = (fact: z.infer<typeof FACT>) => ({
+  targetKind: "platform_settings",
+  targetId: fact.key,
+  spaceId: null,
+  before: null,
+  after: { value: fact.value },
+});
 
 const fixture = router({
   principal: privateProcedure.query(({ ctx }) => ctx.principal.userId),
@@ -127,6 +154,30 @@ const fixture = router({
     throw new Error("after the write");
   }),
   internalSettings: internalProcedure.query(({ ctx }) => settingsOf(ctx.db)),
+  governed: superAdminProcedure("governance").query(({ ctx }) => settingsOf(ctx.db)),
+  supported: superAdminProcedure("support").query(({ ctx }) => settingsOf(ctx.db)),
+  setFactInQuery: superAdminProcedure("governance")
+    .input(FACT)
+    .query(async ({ ctx, input }) => {
+      await setFact(ctx.db, input);
+    }),
+  auditedSetFact: superAdminProcedure("governance")
+    .input(FACT)
+    .mutation(({ ctx, input }) => auditedWrite(ctx, factEntry(input), (db) => setFact(db, input))),
+  auditedSetFactThenFail: superAdminProcedure("governance")
+    .input(FACT)
+    .mutation(async ({ ctx, input }) => {
+      await auditedWrite(ctx, factEntry(input), (db) => setFact(db, input));
+      throw new Error("after the audited write");
+    }),
+  unauditedSetFact: superAdminProcedure("governance")
+    .input(FACT)
+    .mutation(async ({ ctx, input }) => {
+      await setFact(ctx.db, input);
+    }),
+  readInMutation: superAdminProcedure("governance").mutation(
+    async ({ ctx }) => (await settingsOf(ctx.db))?.role,
+  ),
 });
 
 const callerFor = createCallerFactory(fixture);
@@ -158,6 +209,23 @@ async function fullNameOf(userId: string): Promise<unknown> {
   return row?.full_name;
 }
 
+async function factValue(key: string): Promise<unknown> {
+  const [row] = await asServiceRole(
+    database,
+    sql`select value from private.platform_settings where key = ${key}`,
+  );
+  return row?.value;
+}
+
+async function auditRowsOf(requestId: string): Promise<unknown> {
+  return asServiceRole(
+    database,
+    sql`select admin_id, capability, door, target_kind, target_id, space_id,
+        before::text as before, after::text as after
+      from private.platform_audit where request_id = ${requestId}`,
+  );
+}
+
 async function keysNamed(name: string): Promise<unknown> {
   const [row] = await asServiceRole(
     database,
@@ -175,6 +243,11 @@ const UNAUTHORIZED: ErrorBody = {
 const INTERNAL: ErrorBody = {
   error: "Internal error",
   code: "INTERNAL",
+  requestId: "test-request",
+};
+const CAPABILITY_REQUIRED: ErrorBody = {
+  error: "Capability required",
+  code: "CAPABILITY_REQUIRED",
   requestId: "test-request",
 };
 
@@ -352,5 +425,116 @@ describe("rowScoped", () => {
 
     expect(foreign).toEqual(FORBIDDEN);
     expect(JSON.stringify(missing)).toBe(JSON.stringify(foreign));
+  });
+});
+
+describe("superAdminProcedure", () => {
+  const adminCaller = (requestId = "test-request") =>
+    callerFor({ ...contextFor(database, admin), requestId });
+
+  test("admits a Platform Admin at AAL2 holding the capability, as nech_service with them as actor", async () => {
+    expect(await adminCaller().governed()).toEqual({
+      role: "nech_service",
+      timeout: "25s",
+      claims: { sub: ADMIN_ID, role: "authenticated", aal: "aal2" },
+      actor: ADMIN_ID,
+    });
+  });
+
+  const adminKey = (): ApiKeyPrincipal => ({
+    kind: "api_key",
+    userId: ADMIN_ID,
+    spaceId: adminSpace,
+    keyId: crypto.randomUUID(),
+    scopes: ["merchants.admin"],
+    disabledTools: [],
+  });
+
+  test.each([
+    ["a Platform Admin at AAL1", () => userPrincipal(ADMIN_ID, adminSpace, "aal1"), "governed"],
+    [
+      "a User with no Platform Admin row",
+      () => userPrincipal(OWNER_ID, owner.spaceId, "aal2"),
+      "governed",
+    ],
+    ["a Platform Admin without the door's capability", () => admin, "supported"],
+    ["an API key of a Platform Admin", adminKey, "governed"],
+  ] as const)("refuses %s with the CAPABILITY_REQUIRED body", async (_case, principalOf, door) => {
+    const caller = callerFor(contextFor(database, principalOf()));
+    expect(await refusal(caller[door]())).toEqual(CAPABILITY_REQUIRED);
+  });
+
+  test("a mutation that writes through auditedWrite commits the write and one audit row", async () => {
+    const requestId = crypto.randomUUID();
+    await adminCaller(requestId).auditedSetFact({ key: "ladder.audited", value: 7 });
+
+    expect(await factValue("ladder.audited")).toBe(7);
+    expect(await auditRowsOf(requestId)).toEqual([
+      {
+        admin_id: ADMIN_ID,
+        capability: "governance",
+        door: "auditedSetFact",
+        target_kind: "platform_settings",
+        target_id: "ladder.audited",
+        space_id: null,
+        before: null,
+        after: '{"value": 7}',
+      },
+    ]);
+  });
+
+  test("a mutation that writes without auditedWrite is refused and rolled back", async () => {
+    const caller = adminCaller();
+    expect(await refusal(caller.unauditedSetFact({ key: "ladder.unaudited", value: 1 }))).toEqual(
+      INTERNAL,
+    );
+    expect(await factValue("ladder.unaudited")).toBeUndefined();
+  });
+
+  test("a mutation that writes nothing commits with no audit row", async () => {
+    const requestId = crypto.randomUUID();
+    expect(await adminCaller(requestId).readInMutation()).toBe("nech_service");
+    expect(await auditRowsOf(requestId)).toEqual([]);
+  });
+
+  test("a door that throws after its audited write leaves neither the write nor the audit row", async () => {
+    const requestId = crypto.randomUUID();
+    const call = adminCaller(requestId).auditedSetFactThenFail({ key: "ladder.thrown", value: 2 });
+
+    expect(await refusal(call)).toEqual(INTERNAL);
+    expect(await factValue("ladder.thrown")).toBeUndefined();
+    expect(await auditRowsOf(requestId)).toEqual([]);
+  });
+
+  test("a query runs read only: its write is refused 25006 and leaves no row", async () => {
+    const call = adminCaller().setFactInQuery({ key: "ladder.in_query", value: 3 });
+
+    expect(await refusal(call)).toEqual(INTERNAL);
+    expect(errorLog.mock.calls.map(([line]) => JSON.parse(String(line)).sqlstate)).toEqual([
+      "25006",
+    ]);
+    expect(await factValue("ladder.in_query")).toBeUndefined();
+  });
+});
+
+describe("superAdminCapabilities", () => {
+  test("reads each superadmin door's capability from its rung, under its full path", () => {
+    const doors = router({
+      open: spaceProcedure.query(() => "space"),
+      admin: router({
+        governed: superAdminProcedure("governance").query(() => "governance"),
+        supported: superAdminProcedure("support")
+          .input(FACT)
+          .mutation(() => "support"),
+      }),
+    });
+    expect(superAdminCapabilities(doors)).toEqual({
+      "admin.governed": "governance",
+      "admin.supported": "support",
+    });
+  });
+
+  test("pins the app router's table of superadmin doors and the capability each requires", () => {
+    expect(superAdminCapabilities(appRouter)).toEqual({});
   });
 });

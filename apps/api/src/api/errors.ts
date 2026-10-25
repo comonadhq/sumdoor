@@ -3,7 +3,14 @@ import { type TRPC_ERROR_CODE_KEY, TRPC_ERROR_CODES_BY_KEY } from "@trpc/server/
 import type { Principal } from "./resolve-principal";
 
 export type DoorError =
-  | { readonly code: "UNAUTHORIZED" | "FORBIDDEN" | "NOT_FOUND" | "INTERNAL" }
+  | {
+      readonly code:
+        | "UNAUTHORIZED"
+        | "FORBIDDEN"
+        | "CAPABILITY_REQUIRED"
+        | "NOT_FOUND"
+        | "INTERNAL";
+    }
   | { readonly code: "BAD_REQUEST"; readonly reason: string }
   | { readonly code: "SCOPE_REQUIRED"; readonly requiredScope: string };
 
@@ -20,6 +27,7 @@ const DOOR_CODES = {
   UNAUTHORIZED: { trpc: "UNAUTHORIZED", status: 401, error: "Authentication required" },
   FORBIDDEN: { trpc: "FORBIDDEN", status: 403, error: "Forbidden" },
   SCOPE_REQUIRED: { trpc: "FORBIDDEN", status: 403, error: "Scope required" },
+  CAPABILITY_REQUIRED: { trpc: "FORBIDDEN", status: 403, error: "Capability required" },
   BAD_REQUEST: { trpc: "BAD_REQUEST", status: 400, error: "Invalid input" },
   NOT_FOUND: { trpc: "NOT_FOUND", status: 404, error: "Not found" },
   INTERNAL: { trpc: "INTERNAL_SERVER_ERROR", status: 500, error: "Internal error" },

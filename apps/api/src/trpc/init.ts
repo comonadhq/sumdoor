@@ -1,10 +1,11 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { initTRPC } from "@trpc/server";
-import type { SQL } from "drizzle-orm";
+import { type SQL, sql } from "drizzle-orm";
 import superjson from "superjson";
 import { doorError, errorShape, logAndRedactUnhandled } from "../api/errors";
 import type { InternalPrincipal } from "../api/resolve-principal";
 import { asService, rlsContextStatement, serviceContextStatement } from "../api/roles";
+import { hasAuditedWrite, type PlatformCapability } from "../services/platform/audit";
 import type { Context, Transaction } from "./context";
 
 const NO_CONTEXT_REQUEST_ID = "unknown";
@@ -42,6 +43,7 @@ async function inTransaction<R extends { readonly ok: boolean }>(
   database: Context["database"],
   setup: SQL,
   run: (db: Transaction) => Promise<R>,
+  config?: Parameters<Context["database"]["transaction"]>[1],
 ): Promise<R> {
   const failed: { result?: R } = {};
   try {
@@ -53,7 +55,7 @@ async function inTransaction<R extends { readonly ok: boolean }>(
         db.rollback();
       }
       return result;
-    });
+    }, config);
   } catch (error) {
     if (failed.result !== undefined) return failed.result;
     throw error;
@@ -109,3 +111,65 @@ export const internalProcedure = publicProcedure.use(({ ctx, next }) => {
     next({ ctx: { db, principal: INTERNAL } }),
   );
 });
+
+async function holdsCapability(db: Transaction, capability: PlatformCapability) {
+  const [row] = await db.execute(
+    sql`select private.has_platform_capability(${capability}) and private.is_aal2() as admitted`,
+  );
+  return row?.admitted === true;
+}
+
+async function wroteInTransaction(db: Transaction) {
+  const [row] = await db.execute(sql`select txid_current_if_assigned() is not null as wrote`);
+  return row?.wrote === true;
+}
+
+const capabilityOfGate = new WeakMap<object, PlatformCapability>();
+
+export function superAdminProcedure(capability: PlatformCapability) {
+  const procedure = privateProcedure.use(({ ctx, path, type, next }) => {
+    const accessMode = type === "query" ? "read only" : "read write";
+    const admitThenAudit = async (db: Transaction) => {
+      if (!(await holdsCapability(db, capability))) {
+        throw doorError({ code: "CAPABILITY_REQUIRED" });
+      }
+      const result = await next({ ctx: { db, capability, door: path } });
+      const mayHaveWritten = result.ok && accessMode === "read write" && !hasAuditedWrite(db);
+      if (mayHaveWritten && (await wroteInTransaction(db))) {
+        throw new Error(`superAdminProcedure ${path}: a write left no audit row`);
+      }
+      return result;
+    };
+    return inTransaction(ctx.database, serviceContextStatement(ctx.principal), admitThenAudit, {
+      accessMode,
+    });
+  });
+  const gate = procedure._def.middlewares.at(-1);
+  if (gate !== undefined) capabilityOfGate.set(gate, capability);
+  return procedure;
+}
+
+function capabilityOf(procedure: unknown): PlatformCapability | undefined {
+  if (typeof procedure !== "function" || !("_def" in procedure)) return undefined;
+  const def: unknown = procedure._def;
+  if (typeof def !== "object" || def === null || !("middlewares" in def)) return undefined;
+  const middlewares: unknown = def.middlewares;
+  if (!Array.isArray(middlewares)) return undefined;
+  for (const middleware of middlewares) {
+    const capability =
+      typeof middleware === "function" ? capabilityOfGate.get(middleware) : undefined;
+    if (capability !== undefined) return capability;
+  }
+  return undefined;
+}
+
+export function superAdminCapabilities(
+  ladder: LadderRouter,
+): Readonly<Record<string, PlatformCapability>> {
+  const table: Record<string, PlatformCapability> = {};
+  for (const [path, procedure] of Object.entries(ladder._def.procedures)) {
+    const capability = capabilityOf(procedure);
+    if (capability !== undefined) table[path] = capability;
+  }
+  return table;
+}
