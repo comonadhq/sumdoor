@@ -628,13 +628,20 @@ describe("VENDORED rows (NOTICE.md §2.1)", () => {
   const unlisted =
     "VENDORED packages/ui/src/fixture/: no NOTICE.md §2.1 row names fixture components, its path and MIT";
 
-  test("a §2.1 row naming the component, its path and its licence passes", () => {
+  test("a §2.1 row naming the component, its path and its licence passes, also with a note after the licence", () => {
     expect(checkVendored(vendored(), notice(good), exists)).toEqual([]);
+    const noted = good.replace("| MIT |", "| MIT (confirmed from the registry) |");
+    expect(checkVendored(vendored(), notice(noted), exists)).toEqual([]);
   });
 
   test.each([
     ["another path", good.replace("src/fixture/", "src/other/")],
     ["another licence", good.replace("| MIT |", "| ISC |")],
+    [
+      "a refused licence that holds the letters mit",
+      good.replace("| MIT |", "| Apache-2.0, permitted |"),
+    ],
+    ["MIT only after another licence", good.replace("| MIT |", "| GPL-3.0 (not MIT) |")],
     ["another component", good.replace("fixture components", "other parts")],
   ])("a §2.1 row naming %s fails", (_, row) => {
     expect(checkVendored(vendored(), notice(row), exists)).toEqual([unlisted]);

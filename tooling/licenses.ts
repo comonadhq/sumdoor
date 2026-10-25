@@ -675,6 +675,12 @@ export function noticeRows(notice: string, heading: string): string[][] {
   return rows.slice(1);
 }
 
+function opensWithLicence(cell: string, licence: string): boolean {
+  const lead = cell.trim().toLowerCase();
+  const id = licence.toLowerCase();
+  return lead.startsWith(id) && /^(?:$|[\s,(])/.test(lead.slice(id.length));
+}
+
 export function checkVendored(
   policy: Policy,
   notice: string,
@@ -706,7 +712,7 @@ export function checkVendored(
       (cells) =>
         (cells[0] ?? "").toLowerCase().includes(row.component.toLowerCase()) &&
         cells.join("|").includes(path) &&
-        (cells[1] ?? "").toLowerCase().includes(row.licence.toLowerCase()),
+        opensWithLicence(cells[1] ?? "", row.licence),
     );
     if (!listed) {
       problems.push(
