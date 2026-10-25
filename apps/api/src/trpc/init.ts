@@ -1,8 +1,8 @@
 import { createHash, timingSafeEqual } from "node:crypto";
-import { initTRPC } from "@trpc/server";
+import { initTRPC, type TRPCError } from "@trpc/server";
 import { type SQL, sql } from "drizzle-orm";
 import superjson from "superjson";
-import { doorError, errorShape, logAndRedactUnhandled } from "../api/errors";
+import { doorError, errorShape, logAndRedactUnhandled, type UnhandledAt } from "../api/errors";
 import type { InternalPrincipal, SpacePrincipal } from "../api/resolve-principal";
 import { asService, rlsContextStatement, serviceContextStatement } from "../api/roles";
 import { hasUnauditedWrite, type PlatformCapability } from "../services/platform/audit";
@@ -24,19 +24,22 @@ export const router = t.router;
 export const createCallerFactory = t.createCallerFactory;
 export type LadderRouter = ReturnType<typeof router>;
 
-// ADR 0009 D2: createCaller skips the errorFormatter, so every rung redacts its own failed result.
-const redactUnhandled = t.middleware(async ({ ctx, path, type, next }) => {
-  const result = await next();
+type Settled = { readonly ok: true } | { readonly ok: false; readonly error: TRPCError };
+
+function redactFailed<R extends Settled>(result: R, at: UnhandledAt): R {
   if (result.ok) return result;
-  const principalKind = ctx.principal?.kind ?? null;
-  const error = logAndRedactUnhandled(result.error, {
+  return { ...result, error: logAndRedactUnhandled(result.error, at) };
+}
+
+// ADR 0009 D2: createCaller skips the errorFormatter, so every rung redacts its own failed result.
+const redactUnhandled = t.middleware(async ({ ctx, path, type, next }) =>
+  redactFailed(await next(), {
     requestId: ctx.requestId,
     path,
     type,
-    principalKind,
-  });
-  return { ...result, error };
-});
+    principalKind: ctx.principal?.kind ?? null,
+  }),
+);
 
 // ADR 0009 D2: tRPC's next() answers { ok: false } instead of throwing, so the rung rolls back.
 async function inTransaction<R extends { readonly ok: boolean }>(
@@ -113,13 +116,19 @@ function isInternalKey(presented: string | undefined, configured: string | undef
   return timingSafeEqual(digest(presented), digest(configured));
 }
 
-export const internalProcedure = publicProcedure.use(({ ctx, next }) => {
+export const internalProcedure = publicProcedure.use(async ({ ctx, path, type, next }) => {
   if (!isInternalKey(ctx.internalKeyPresented, ctx.internalApiKey)) {
     throw doorError({ code: "UNAUTHORIZED" });
   }
-  return inTransaction(ctx.database, serviceContextStatement(null), (db) =>
+  const result = await inTransaction(ctx.database, serviceContextStatement(null), (db) =>
     next({ ctx: { db, principal: INTERNAL, ...NO_POOL } }),
   );
+  return redactFailed(result, {
+    requestId: ctx.requestId,
+    path,
+    type,
+    principalKind: INTERNAL.kind,
+  });
 });
 
 async function holdsCapability(db: Transaction, capability: PlatformCapability) {

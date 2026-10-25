@@ -73,7 +73,7 @@ describe("a forced driver error on /trpc", () => {
         requestId: "req-divide",
         path: "divide",
         type: "query",
-        principalKind: null,
+        principalKind: "internal",
         sqlstate: "22012",
       },
     ]);
