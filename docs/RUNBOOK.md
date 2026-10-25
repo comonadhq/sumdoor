@@ -114,6 +114,7 @@ The local Auth has no `[auth.email.smtp]` and sends to Mailpit, so `[auth.rate_l
 
 ```sh
 bun tooling/auth/mint-user.ts --email <email>                    # a confirmed User and its Space on your lane stack
+(cd apps/dashboard && bunx playwright install chromium)         # once per machine: the browser of the pinned Playwright
 (cd apps/dashboard && bun run build)                             # the e2e serves this build with next start, never next dev
 (cd apps/dashboard && bunx playwright test --grep @lane:spine)   # login.spec.ts on your lane stack
 ```
