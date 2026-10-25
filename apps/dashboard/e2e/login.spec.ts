@@ -216,6 +216,14 @@ test.describe("sign-in", { tag: "@lane:spine" }, () => {
     });
   }
 
+  test("a provider sign-in that fails keeps its next on /login", async ({ page }) => {
+    await page.goto(`/oauth-callback?${new URLSearchParams({ next: "/?from=e2e" })}`);
+    await expect(page).toHaveURL("/login?error=provider_failed&next=%2F%3Ffrom%3De2e");
+    await expect(page.locator("main [role=alert]")).toHaveText(
+      "That sign-in did not finish. Try again.",
+    );
+  });
+
   for (const path of ["/page.html", "/_vercel"]) {
     test(`an anonymous ${path} goes to /login, so no (app) page renders for it`, async ({
       request,
