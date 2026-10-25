@@ -40,6 +40,7 @@ export function createApp(deps: {
         endpoint: "/trpc",
         req: c.req.raw,
         router,
+        allowBatching: false,
         createContext: () =>
           createContext({
             database,

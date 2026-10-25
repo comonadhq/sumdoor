@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { openDatabase } from "./__tests__/harness";
 import { createApp } from "./app";
+import { publicProcedure, router } from "./trpc/init";
 import { appRouter } from "./trpc/routers/_app";
 
 const database = openDatabase();
@@ -79,5 +80,22 @@ describe("/trpc", () => {
         },
       },
     });
+  });
+});
+
+describe("a batch call on /trpc", () => {
+  test("is refused with 400 before any procedure runs", async () => {
+    const calls = { count: 0 };
+    const counted = router({
+      count: publicProcedure.query(() => {
+        calls.count += 1;
+        return calls.count;
+      }),
+    });
+    const batching = createApp({ database, env: {}, router: counted });
+
+    const res = await batching.request("/trpc/count,count?batch=1&input={}");
+
+    expect([res.status, calls.count]).toEqual([400, 0]);
   });
 });
