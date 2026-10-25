@@ -263,6 +263,10 @@ export const isWorkspace = (entry: LockEntry): boolean =>
 export const isPlatformSpecific = (meta: Json): boolean =>
   "os" in meta || "cpu" in meta || "libc" in meta;
 
+// Bun installs a bundled package inside its parent. bun.lock pins the registry integrity of
+// its name@version all the same (measured on Bun 1.4.2), so the gate reads that tarball.
+export const isBundled = (meta: Json): boolean => meta.bundled === true;
+
 // A registry entry's version is a semver; a git, GitHub, URL, tarball or file: one's is its source.
 const SEMVER = /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.+-]*)?$/;
 export const isRegistryEntry = (entry: LockEntry): boolean => SEMVER.test(entry.version);
@@ -1214,7 +1218,9 @@ export async function installAllPlatforms(
     const located = new Set<string>();
     const missing = new Map<string, LockEntry>();
     for (const entry of lock.entries.values()) {
-      if (isWorkspace(entry) || !isPlatformSpecific(entry.meta)) continue;
+      if (isWorkspace(entry) || !(isPlatformSpecific(entry.meta) || isBundled(entry.meta))) {
+        continue;
+      }
       const id = `${entry.name}@${entry.version}`;
       if (locateManifest(dir, storeDirs, entry).manifest) located.add(id);
       else if (!missing.has(id)) missing.set(id, entry);
@@ -1288,6 +1294,7 @@ export function audit(root: string, policy: Policy, tree: InstalledTree = localT
       shipped: entries.some((entry) => shipped.keys.has(entry.key)),
       platform: entries.some((entry) => isPlatformSpecific(entry.meta)),
     };
+    const bundled = entries.some((entry) => isBundled(entry.meta));
     if (manifest) {
       const declared = declaredLicence(manifest);
       const report: PackageReport = {
@@ -1309,15 +1316,18 @@ export function audit(root: string, policy: Policy, tree: InstalledTree = localT
       };
       packages.push({ ...base, declared: null, source: "absent", verdict });
       problems.push(`${id}: ${ambiguous}`);
-    } else if (base.platform && !tree.authoritative) {
+    } else if ((base.platform || bundled) && !tree.authoritative) {
       packages.push({ ...base, declared: null, source: "absent", verdict: null });
     } else {
       const unread = tree.unfetched.get(id);
+      const tarball = unread ? ` and its lock-pinned tarball could not be read (${unread})` : "";
       const reason = !tree.authoritative
         ? "not installed: run `bun install`"
         : base.platform
-          ? `platform package not installed by \`bun install --os='*' --cpu='*'\`${unread ? ` and its lock-pinned tarball could not be read (${unread})` : ""}: its licence cannot be judged, so it fails`
-          : "not installed by the all-platform install: its licence cannot be judged, so it fails";
+          ? `platform package not installed by \`bun install --os='*' --cpu='*'\`${tarball}: its licence cannot be judged, so it fails`
+          : bundled
+            ? `bundled package not placed by \`bun install --os='*' --cpu='*'\`${tarball}: its licence cannot be judged, so it fails`
+            : "not installed by the all-platform install: its licence cannot be judged, so it fails";
       const verdict: Verdict = { ok: false, licence: "unknown", basis: "unlisted", reason };
       packages.push({ ...base, declared: null, source: "absent", verdict });
       problems.push(`${id}: ${reason}`);

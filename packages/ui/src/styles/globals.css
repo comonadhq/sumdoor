@@ -1,0 +1,178 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@source "../";
+
+@theme inline {
+  --color-*: initial;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-positive-ink: var(--positive-ink);
+  --color-positive-soft: var(--positive-soft);
+  --color-warning-ink: var(--warning-ink);
+  --color-warning-soft: var(--warning-soft);
+  --color-info-ink: var(--info-ink);
+  --color-info-soft: var(--info-soft);
+  --color-danger-ink: var(--danger-ink);
+  --color-danger-soft: var(--danger-soft);
+  --color-neutral-ink: var(--neutral-ink);
+  --color-neutral-soft: var(--neutral-soft);
+  --color-inflow: var(--inflow);
+  --color-transfer: var(--transfer);
+  --color-pending: var(--pending);
+  --color-band-income: var(--band-income);
+  --color-band-essential: var(--band-essential);
+  --color-band-discretionary: var(--band-discretionary);
+  --color-band-fees: var(--band-fees);
+  --color-band-savings: var(--band-savings);
+  --color-band-debt: var(--band-debt);
+  --color-band-kept: var(--band-kept);
+  --color-band-refunds: var(--band-refunds);
+  --color-data: var(--data);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-chart-6: var(--chart-6);
+  --color-chart-7: var(--chart-7);
+  --color-chart-8: var(--chart-8);
+  --color-chart-grid: var(--chart-grid);
+  --color-chart-axis: var(--chart-axis);
+  --color-chart-cursor: var(--chart-cursor);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  --shadow-*: initial;
+  --shadow-sheet: var(--elevation-sheet);
+}
+
+:root {
+  --background: #ffffff;
+  --foreground: #121212;
+  --card: #f7f6f3;
+  --muted: #e8e6e1;
+  --muted-foreground: #616161;
+  --accent: #efeeea;
+  --border: #dad8d2;
+  --input: #84827c;
+  --ring: #121212;
+  --primary: #121212;
+  --primary-foreground: #fafafa;
+  --destructive: #b83737;
+  --destructive-foreground: #ffffff;
+  --elevation-sheet: 0 8px 24px rgb(0 0 0 / 0.08);
+  --positive-ink: #137538;
+  --positive-soft: #ecfdf3;
+  --warning-ink: #a84d08;
+  --warning-soft: #fff7e6;
+  --info-ink: #1d4ed8;
+  --info-soft: #eef4ff;
+  --danger-ink: #b91c1c;
+  --danger-soft: #fef0f0;
+  --inflow: #137538;
+  --band-income: #2f6f4e;
+  --band-essential: #3b5b8c;
+  --band-discretionary: #8c6d3b;
+  --band-fees: #a3423c;
+  --band-savings: #3e8c7a;
+  --band-debt: #6b4c9a;
+  --band-kept: #8c8c87;
+  --band-refunds: #5e8c3b;
+  color-scheme: light;
+}
+
+.dark {
+  --background: #0d0d0d;
+  --foreground: #fafafa;
+  --card: #121212;
+  --muted: #1c1c1c;
+  --muted-foreground: #8a8a8a;
+  --accent: #1a1a1a;
+  --border: #282828;
+  --input: #686868;
+  --ring: #d4d4d4;
+  --primary: #fafafa;
+  --primary-foreground: #121212;
+  --destructive: #ff5c5c;
+  --destructive-foreground: #0d0d0d;
+  --elevation-sheet: 0 8px 24px rgb(0 0 0 / 0.5);
+  --positive-ink: #4ade80;
+  --positive-soft: #0b2a17;
+  --warning-ink: #fbbf24;
+  --warning-soft: #2e1f05;
+  --info-ink: #60a5fa;
+  --info-soft: #0b1a33;
+  --danger-ink: #f87171;
+  --danger-soft: #2e0b0b;
+  --inflow: #4ade80;
+  --band-income: #5fb08a;
+  --band-essential: #7fa3db;
+  --band-discretionary: #d2a86a;
+  --band-fees: #e07a74;
+  --band-savings: #73c2b0;
+  --band-debt: #a98bd6;
+  --band-kept: #6b6b66;
+  --band-refunds: #9ccb72;
+  color-scheme: dark;
+}
+
+:root,
+.dark {
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --hatch: repeating-linear-gradient(45deg, var(--muted) 0 4px, transparent 4px 8px);
+  --neutral-ink: var(--muted-foreground);
+  --neutral-soft: var(--muted);
+  --transfer: var(--muted-foreground);
+  --pending: var(--muted-foreground);
+  --data: var(--foreground);
+  --chart-1: var(--band-income);
+  --chart-2: var(--band-essential);
+  --chart-3: var(--band-discretionary);
+  --chart-4: var(--band-fees);
+  --chart-5: var(--band-savings);
+  --chart-6: var(--band-debt);
+  --chart-7: var(--band-kept);
+  --chart-8: var(--band-refunds);
+  --liability: var(--hatch), color-mix(in srgb, var(--band-debt) 35%, transparent);
+  --chart-grid: var(--border);
+  --chart-axis: var(--muted-foreground);
+  --chart-cursor: var(--muted-foreground);
+  --sidebar: var(--card);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-accent: var(--accent);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+  }
+}
