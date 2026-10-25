@@ -35,7 +35,14 @@ let strangerKey: CryptoKey;
 let jwks: JWTVerifyGetKey;
 let restorePatRead: () => Promise<unknown>;
 
-const fixtures: Record<string, string> = {};
+type Fixtures = {
+  readonly revokedKey: string;
+  readonly expiredKey: string;
+  readonly token: string;
+  readonly expiredToken: string;
+  readonly revokedToken: string;
+};
+let fixtures: Fixtures;
 
 beforeAll(async () => {
   ownerSpace = await spaceIdOf(database, OWNER_ID);
@@ -55,15 +62,14 @@ beforeAll(async () => {
     sql`insert into private.oauth_clients (client_id, name, redirect_uris, scopes, registration_kind)
       values (${CLIENT_ID}, 'Resolve fixture', '{http://127.0.0.1/callback}', '{profile.read}', 'dcr')`,
   );
-  fixtures.revokedKey = await mintKey("revoked", { revokedAt: sql`now() - interval '1 minute'` });
-  fixtures.expiredKey = await mintKey("expired", { expiresAt: sql`now() - interval '1 minute'` });
-  fixtures.token = await mintToken("live", {});
-  fixtures.expiredToken = await mintToken("expired", {
-    expiresAt: sql`now() - interval '1 minute'`,
-  });
-  fixtures.revokedToken = await mintToken("revoked", {
-    revokedAt: sql`now() - interval '1 minute'`,
-  });
+  const aMinuteAgo = sql`now() - interval '1 minute'`;
+  fixtures = {
+    revokedKey: await mintKey("revoked", { revokedAt: aMinuteAgo }),
+    expiredKey: await mintKey("expired", { expiresAt: aMinuteAgo }),
+    token: await mintToken("live", {}),
+    expiredToken: await mintToken("expired", { expiresAt: aMinuteAgo }),
+    revokedToken: await mintToken("revoked", { revokedAt: aMinuteAgo }),
+  };
 });
 
 afterAll(async () => {
@@ -347,7 +353,7 @@ describe("an OAuth token (nech_at_…)", () => {
   test("an unrevoked, unexpired token resolves to its User, Space, client, scopes and resource", async () => {
     const { resolve } = createPrincipalResolver({ database, jwks: null });
 
-    expect(await resolve(fixtures.token ?? "")).toEqual({
+    expect(await resolve(fixtures.token)).toEqual({
       kind: "oauth",
       userId: OWNER_ID,
       spaceId: ownerSpace,
@@ -361,11 +367,11 @@ describe("an OAuth token (nech_at_…)", () => {
 describe("an opaque bearer that does not resolve", () => {
   test.each<[string, () => string]>([
     ["an unknown API key", () => "nech_pat_neverMintedAnywhere0000000000000000000000"],
-    ["a revoked API key", () => fixtures.revokedKey ?? ""],
-    ["an expired API key", () => fixtures.expiredKey ?? ""],
+    ["a revoked API key", () => fixtures.revokedKey],
+    ["an expired API key", () => fixtures.expiredKey],
     ["an unknown OAuth token", () => "nech_at_neverIssuedAnywhere00000000000000000000000"],
-    ["an expired OAuth token", () => fixtures.expiredToken ?? ""],
-    ["a revoked OAuth token", () => fixtures.revokedToken ?? ""],
+    ["an expired OAuth token", () => fixtures.expiredToken],
+    ["a revoked OAuth token", () => fixtures.revokedToken],
     ["a bearer with no known prefix", () => SEED_PAT_READ.replace("nech_pat_", "nech_key_")],
   ])("%s resolves to no principal", async (_case, token) => {
     const { resolve } = createPrincipalResolver({ database, jwks: null });
