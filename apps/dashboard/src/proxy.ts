@@ -1,7 +1,7 @@
 import { refreshSession } from "@nech/supabase/clients/proxy";
 import { type NextRequest, NextResponse } from "next/server";
+import { LOCALE } from "./locale";
 
-const LOCALE = "en-GB";
 const PUBLIC_PAGES: ReadonlySet<string> = new Set(["login", "verify", "oauth-callback"]);
 
 export type ProxyRoute =

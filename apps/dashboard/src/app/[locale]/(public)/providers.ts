@@ -1,0 +1,11 @@
+export const PROVIDERS = ["google", "apple"] as const;
+
+export type Provider = (typeof PROVIDERS)[number];
+
+export function enabledProviders(): readonly Provider[] {
+  const flags = {
+    google: process.env.NEXT_PUBLIC_AUTH_GOOGLE,
+    apple: process.env.NEXT_PUBLIC_AUTH_APPLE,
+  } satisfies Record<Provider, string | undefined>;
+  return PROVIDERS.filter((provider) => flags[provider] === "true");
+}
