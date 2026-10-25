@@ -89,6 +89,12 @@ describe("proxyRoute", () => {
       { kind: "rewrite", pathname: "/en-GB/oauth-callback" },
     ],
     [
+      "rewrites an anonymous /verify with no sign-in",
+      "/verify",
+      false,
+      { kind: "rewrite", pathname: "/en-GB/verify" },
+    ],
+    [
       "sends an anonymous path that only starts like a public page to sign-in",
       "/loginx",
       false,
