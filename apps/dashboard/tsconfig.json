@@ -1,5 +1,8 @@
 {
   "extends": "@nech/tsconfig/nextjs.json",
+  "compilerOptions": {
+    "types": ["bun"]
+  },
   "include": [
     "next-env.d.ts",
     "next.config.ts",

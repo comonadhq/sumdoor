@@ -37,11 +37,11 @@ The licence is confirmed from the installed package by the block named in the la
 ### 2.2 Dependency licences (generated)
 
 <!-- licenses:begin -->
-_Rendered by `bun tooling/licenses.ts --write` from `bun.lock` and an all-platform install of it; never edited by hand. Counted: the 16 packages reachable from the `dependencies` of `apps/*`, production dependencies only, transitively; Nech's own packages — its workspaces and the `file:` sources under `tooling/stubs/` — are walked through and never counted._
+_Rendered by `bun tooling/licenses.ts --write` from `bun.lock` and an all-platform install of it; never edited by hand. Counted: the 27 packages reachable from the `dependencies` of `apps/*`, production dependencies only, transitively; Nech's own packages — its workspaces and the `file:` sources under `tooling/stubs/` — are walked through and never counted._
 
 | Licence | Packages |
 |---|---|
-| MIT | 10 |
+| MIT | 21 |
 | Apache-2.0 | 2 |
 | 0BSD | 1 |
 | BSD-3-Clause | 1 |

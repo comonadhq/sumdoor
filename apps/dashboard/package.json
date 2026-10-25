@@ -8,15 +8,18 @@
     "build": "next build",
     "start": "port=$(sed -n 's/^NECH_DASHBOARD_PORT=//p' .env 2>/dev/null); next start -p \"${port:-3501}\"",
     "typecheck": "next typegen && tsc --noEmit",
-    "lint": "biome check ."
+    "lint": "biome check .",
+    "test": "bun test"
   },
   "dependencies": {
+    "@nech/supabase": "workspace:*",
     "next": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:"
   },
   "devDependencies": {
     "@nech/tsconfig": "workspace:*",
+    "@types/bun": "catalog:",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
