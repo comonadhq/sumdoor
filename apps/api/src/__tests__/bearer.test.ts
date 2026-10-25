@@ -11,7 +11,7 @@ import {
 } from "bun:test";
 import { Hono } from "hono";
 import { requestId } from "hono/request-id";
-import { createPrincipalResolver } from "../api/resolve-principal";
+import { createPrincipalResolver, jwksFrom } from "../api/resolve-principal";
 import { requireScope } from "../api/scope";
 import { createApp } from "../app";
 import { bearerAuth } from "../rest/middleware/auth";
@@ -126,6 +126,16 @@ describe("the bearer middleware on /trpc", () => {
     const res = await call(jwtApp, "/trpc/open", { authorization: `Bearer ${ownerJwt}` });
 
     expect(res.status).toBe(status);
+  });
+
+  test.each([
+    ["SUPABASE_JWKS_URL", { SUPABASE_JWKS_URL: "not a url", SUPABASE_URL: "http://127.0.0.1:1" }],
+    ["SUPABASE_URL", { SUPABASE_URL: "not a url" }],
+  ])("a %s that is not a URL is logged by name at boot", (variable, env) => {
+    expect(jwksFrom(env)).toBeNull();
+    expect(errorLog.mock.calls.map(([line]) => JSON.parse(String(line)))).toEqual([
+      { level: "error", event: "invalid_env", variable },
+    ]);
   });
 
   test("a lookup that fails on the database answers the fixed 500 body and logs only allowlisted fields", async () => {

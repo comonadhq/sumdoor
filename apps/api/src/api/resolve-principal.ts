@@ -88,15 +88,22 @@ type JwksEnv = Readonly<{
   SUPABASE_JWKS_URL?: string | undefined;
 }>;
 
+function urlOf(variable: keyof JwksEnv, value: string): URL | null {
+  const url = URL.parse(value);
+  if (url === null)
+    console.error(JSON.stringify({ level: "error", event: "invalid_env", variable }));
+  return url;
+}
+
 // Source: docs/DEPLOYMENT.md §1.2 and §5.1. With neither variable, the API refuses every JWT.
 export function jwksFrom(env: JwksEnv): JWTVerifyGetKey | null {
   const explicit = env.SUPABASE_JWKS_URL?.trim() ?? "";
   const base = env.SUPABASE_URL?.trim().replace(/\/+$/, "") ?? "";
   const url =
     explicit !== ""
-      ? URL.parse(explicit)
+      ? urlOf("SUPABASE_JWKS_URL", explicit)
       : base !== ""
-        ? URL.parse(`${base}/auth/v1/.well-known/jwks.json`)
+        ? urlOf("SUPABASE_URL", `${base}/auth/v1/.well-known/jwks.json`)
         : null;
   return url === null ? null : createRemoteJWKSet(url);
 }
