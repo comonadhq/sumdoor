@@ -42,10 +42,12 @@ afterAll(async () => {
 });
 
 const fixture = router({
-  space: rowScoped(SPACE_ROW_INPUT, spaceOfSpaceRow).query(async ({ ctx, input }) => {
-    const rows = await ctx.db.execute(sql`select id from public.spaces where id = ${input.id}`);
-    return rows.map((row) => row.id);
-  }),
+  space: rowScoped(SPACE_ROW_INPUT, spaceOfSpaceRow)
+    .meta({ scope: "profile.read" })
+    .query(async ({ ctx, input }) => {
+      const rows = await ctx.db.execute(sql`select id from public.spaces where id = ${input.id}`);
+      return rows.map((row) => row.id);
+    }),
 });
 
 const FORBIDDEN_TEXT = JSON.stringify({

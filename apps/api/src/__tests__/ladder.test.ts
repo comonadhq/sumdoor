@@ -86,20 +86,23 @@ const mintKey = (db: Transaction, principal: SpacePrincipal, name: string) =>
     values (${principal.spaceId}, ${principal.userId}, ${name}, ${`hash:${name}`}, 'test', '{}')`);
 
 const ownerAal2 = (): SpacePrincipal => ({ ...owner, kind: "user", aal: "aal2" });
-const ownerKey = (): ApiKeyPrincipal => ({
+const READ = "profile.read";
+const WRITE = "profile.write";
+
+const ownerKey = (...scopes: string[]): ApiKeyPrincipal => ({
   kind: "api_key",
   userId: owner.userId,
   spaceId: owner.spaceId,
   keyId: crypto.randomUUID(),
-  scopes: ["all"],
+  scopes,
   disabledTools: [],
 });
-const ownerToken = (): OAuthPrincipal => ({
+const ownerToken = (...scopes: string[]): OAuthPrincipal => ({
   kind: "oauth",
   userId: owner.userId,
   spaceId: owner.spaceId,
   clientId: "ladder-client",
-  scopes: ["all"],
+  scopes,
   resource: null,
 });
 
@@ -133,6 +136,14 @@ const fixture = router({
   rename: spaceProcedure.input(FULL_NAME).mutation(async ({ ctx, input }) => {
     await renameOwnUser(ctx.db, input.fullName);
   }),
+  readScoped: spaceProcedure.meta({ scope: READ }).query(({ ctx }) => ctx.principal.kind),
+  readUndeclared: spaceProcedure.query(({ ctx }) => ctx.principal.kind),
+  renameScoped: spaceProcedure
+    .meta({ scope: WRITE })
+    .input(FULL_NAME)
+    .mutation(async ({ ctx, input }) => {
+      await renameOwnUser(ctx.db, input.fullName);
+    }),
   renameThenFail: spaceProcedure.input(FULL_NAME).mutation(async ({ ctx, input }) => {
     await renameOwnUser(ctx.db, input.fullName);
     throw new Error("after the write");
@@ -153,9 +164,12 @@ const fixture = router({
       throw new Error("after the write");
     }),
   privilegedSettings: privilegedProcedure.query(({ ctx }) => settingsOf(ctx.db)),
-  mint: privilegedProcedure.input(KEY_NAME).mutation(async ({ ctx, input }) => {
-    await mintKey(ctx.db, ctx.principal, input.name);
-  }),
+  mint: privilegedProcedure
+    .meta({ scope: WRITE })
+    .input(KEY_NAME)
+    .mutation(async ({ ctx, input }) => {
+      await mintKey(ctx.db, ctx.principal, input.name);
+    }),
   mintThenFail: privilegedProcedure.input(KEY_NAME).mutation(async ({ ctx, input }) => {
     await mintKey(ctx.db, ctx.principal, input.name);
     throw new Error("after the write");
@@ -168,7 +182,9 @@ const fixture = router({
     await setFact(ctx.db, input);
     throw new Error("after the write");
   }),
-  governed: superAdminProcedure("governance").query(({ ctx }) => settingsOf(ctx.db)),
+  governed: superAdminProcedure("governance")
+    .meta({ scope: "merchants.admin" })
+    .query(({ ctx }) => settingsOf(ctx.db)),
   supported: superAdminProcedure("support").query(({ ctx }) => settingsOf(ctx.db)),
   setFactInQuery: superAdminProcedure("governance")
     .input(FACT)
@@ -216,6 +232,7 @@ const fixture = router({
 });
 
 const callerFor = createCallerFactory(fixture);
+type Caller = ReturnType<typeof callerFor>;
 
 async function refusal(call: Promise<unknown>): Promise<ErrorBody> {
   const error = await call.then(
@@ -276,6 +293,15 @@ const CAPABILITY_REQUIRED: ErrorBody = {
   code: "CAPABILITY_REQUIRED",
   requestId: "test-request",
 };
+const SCOPE_UNDECLARED: ErrorBody = {
+  error: "Scope required",
+  code: "SCOPE_REQUIRED",
+  requestId: "test-request",
+};
+const scopeRequired = (requiredScope: string): ErrorBody => ({
+  ...SCOPE_UNDECLARED,
+  requiredScope,
+});
 
 describe("spaceProcedure", () => {
   test("runs as authenticated, with the principal's claims and a 25 s statement timeout", async () => {
@@ -426,6 +452,93 @@ describe("privateProcedure", () => {
   });
 });
 
+describe("the Scope a door declares in its meta", () => {
+  const restoreOwnerName = (before: unknown) =>
+    callerFor(contextFor(database, owner)).rename({
+      fullName: typeof before === "string" ? before : null,
+    });
+
+  test.each([
+    ["a User, on a door that declares a Scope", () => owner, "readScoped"],
+    ["a User, on a door that declares none", () => owner, "readUndeclared"],
+    ["an API key that holds the declared Scope", () => ownerKey(READ), "readScoped"],
+    ["an OAuth token that holds the declared Scope", () => ownerToken(READ), "readScoped"],
+  ] as const)("admits %s", async (_case, principalOf, door) => {
+    const principal = principalOf();
+    expect(await callerFor(contextFor(database, principal))[door]()).toBe(principal.kind);
+  });
+
+  test("admits a write by an API key that holds the declared Scope", async () => {
+    const before = await fullNameOf(database, OWNER_ID);
+    try {
+      await callerFor(contextFor(database, ownerKey(WRITE))).renameScoped({ fullName: "scoped" });
+      expect(await fullNameOf(database, OWNER_ID)).toBe("scoped");
+    } finally {
+      await restoreOwnerName(before);
+    }
+  });
+
+  test.each([
+    ["an API key", () => ownerKey(READ)],
+    ["an OAuth token", () => ownerToken(READ)],
+  ] as const)(
+    "refuses a write by %s without the declared Scope with SCOPE_REQUIRED naming it, and writes nothing",
+    async (_case, principalOf) => {
+      const before = await fullNameOf(database, OWNER_ID);
+      try {
+        const caller = callerFor(contextFor(database, principalOf()));
+        expect(await refusal(caller.renameScoped({ fullName: "refused" }))).toEqual(
+          scopeRequired(WRITE),
+        );
+        expect(await fullNameOf(database, OWNER_ID)).toBe(before);
+      } finally {
+        await restoreOwnerName(before);
+      }
+    },
+  );
+
+  test("refuses a write by an API key on a door that declares no Scope, and writes nothing", async () => {
+    const before = await fullNameOf(database, OWNER_ID);
+    try {
+      const caller = callerFor(contextFor(database, ownerKey(READ, WRITE)));
+      expect(await refusal(caller.rename({ fullName: "undeclared" }))).toEqual(SCOPE_UNDECLARED);
+      expect(await fullNameOf(database, OWNER_ID)).toBe(before);
+    } finally {
+      await restoreOwnerName(before);
+    }
+  });
+
+  test.each([
+    ["privateProcedure", (caller: Caller) => caller.principal()],
+    ["spaceProcedure", (caller: Caller) => caller.readUndeclared()],
+    ["rowScoped", (caller: Caller) => caller.rowHandle({ id: owner.spaceId })],
+    ["privilegedProcedure", (caller: Caller) => caller.privilegedHandle()],
+  ] as const)(
+    "%s refuses an API key and an OAuth token on a door that declares no Scope",
+    async (_rung, callOf) => {
+      const bodies: ErrorBody[] = [];
+      for (const principal of [ownerKey(READ, WRITE), ownerToken(READ, WRITE)]) {
+        bodies.push(await refusal(callOf(callerFor(contextFor(database, principal)))));
+      }
+      expect(bodies).toEqual([SCOPE_UNDECLARED, SCOPE_UNDECLARED]);
+    },
+  );
+
+  test("refuses before the rung opens a transaction", async () => {
+    const broken = openDatabase(loginAs("nech_api", "not-the-password"));
+    try {
+      const answerOf = (principal: SpacePrincipal) =>
+        refusal(callerFor(contextFor(broken, principal)).readScoped());
+      expect([await answerOf(ownerKey()), await answerOf(ownerKey(READ))]).toEqual([
+        scopeRequired(READ),
+        INTERNAL,
+      ]);
+    } finally {
+      await broken.$client.end();
+    }
+  });
+});
+
 describe("privilegedProcedure", () => {
   test("runs as nech_service with the principal as the audit actor", async () => {
     expect(await callerFor(contextFor(database, owner)).privilegedSettings()).toEqual({
@@ -438,8 +551,8 @@ describe("privilegedProcedure", () => {
 
   test.each([
     ["a User at AAL1", () => owner],
-    ["an API key", () => ownerKey()],
-    ["an OAuth token", () => ownerToken()],
+    ["an API key", () => ownerKey(WRITE)],
+    ["an OAuth token", () => ownerToken(WRITE)],
   ] as const)(
     "refuses a write by %s with the CAPABILITY_REQUIRED body",
     async (_case, principalOf) => {

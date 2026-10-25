@@ -12,7 +12,7 @@ export type DoorError =
         | "INTERNAL";
     }
   | { readonly code: "BAD_REQUEST"; readonly reason: string }
-  | { readonly code: "SCOPE_REQUIRED"; readonly requiredScope: string };
+  | { readonly code: "SCOPE_REQUIRED"; readonly requiredScope: string | null };
 
 export type ErrorBody = {
   readonly error: string;
@@ -130,7 +130,9 @@ function bodyOf(door: DoorError, requestId: string): ErrorBody {
     error: DOOR_CODES[door.code].error,
     code: door.code,
     ...(door.code === "BAD_REQUEST" ? { reason: door.reason } : {}),
-    ...(door.code === "SCOPE_REQUIRED" ? { requiredScope: door.requiredScope } : {}),
+    ...(door.code === "SCOPE_REQUIRED" && door.requiredScope !== null
+      ? { requiredScope: door.requiredScope }
+      : {}),
     requestId,
   };
 }

@@ -2,7 +2,6 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { rlsContextStatement } from "../api/roles";
-import { requireScope } from "../api/scope";
 import { createApp } from "../app";
 import type { Transaction } from "../trpc/context";
 import {
@@ -51,19 +50,20 @@ async function personaSpaceCount(db: Transaction): Promise<unknown> {
 }
 
 const doors = router({
-  read: spaceProcedure.query(async ({ ctx }) => {
-    requireScope(ctx.principal, "profile.read");
+  read: spaceProcedure.meta({ scope: "profile.read" }).query(async ({ ctx }) => {
     const spaces = await ctx.db.execute(sql`select id from public.spaces order by id`);
     const users = await ctx.db.execute(sql`select id from public.users order by id`);
     return { spaces: spaces.map((row) => row.id), users: users.map((row) => row.id) };
   }),
-  rename: spaceProcedure.input(RENAME).mutation(async ({ ctx, input }) => {
-    requireScope(ctx.principal, "profile.write");
-    const updated = await ctx.db.execute(
-      sql`update public.users set full_name = ${input.fullName} where id = ${input.userId}`,
-    );
-    return updated.count;
-  }),
+  rename: spaceProcedure
+    .meta({ scope: "profile.write" })
+    .input(RENAME)
+    .mutation(async ({ ctx, input }) => {
+      const updated = await ctx.db.execute(
+        sql`update public.users set full_name = ${input.fullName} where id = ${input.userId}`,
+      );
+      return updated.count;
+    }),
   ownSpace: privilegedProcedure.query(async ({ ctx }) => {
     const rows = await ctx.db.execute(
       sql`select id from public.spaces where owner_id = ${ctx.principal.userId}`,
@@ -132,6 +132,23 @@ const CAPABILITY_REQUIRED: Answer = {
         data: {
           error: "Capability required",
           code: "CAPABILITY_REQUIRED",
+          requestId: REQUEST_ID,
+          httpStatus: 403,
+        },
+      },
+    },
+  },
+};
+const SCOPE_UNDECLARED: Answer = {
+  status: 403,
+  body: {
+    error: {
+      json: {
+        message: "Scope required",
+        code: -32003,
+        data: {
+          error: "Scope required",
+          code: "SCOPE_REQUIRED",
           requestId: REQUEST_ID,
           httpStatus: 403,
         },
@@ -247,10 +264,10 @@ const READS: [string, Persona, Door, (s: Seeded) => Answer][] = [
     () => CAPABILITY_REQUIRED,
   ],
   [
-    "DENY pat-read · superAdminProcedure refuses a key, which carries no AAL",
+    "DENY pat-read · a superAdminProcedure door that declares no Scope refuses a key",
     "pat-read",
     "allSpaces",
-    () => CAPABILITY_REQUIRED,
+    () => SCOPE_UNDECLARED,
   ],
   [
     "ALLOW nech_jobs · internalProcedure counts the three persona Spaces as nech_service",

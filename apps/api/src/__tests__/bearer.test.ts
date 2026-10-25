@@ -12,7 +12,6 @@ import {
 import { Hono } from "hono";
 import { requestId } from "hono/request-id";
 import { createPrincipalResolver, jwksFrom } from "../api/resolve-principal";
-import { requireScope } from "../api/scope";
 import { createApp } from "../app";
 import { bearerAuth } from "../rest/middleware/auth";
 import { scopeRequired } from "../rest/middleware/scope";
@@ -54,15 +53,12 @@ afterEach(() => errorLog.mockRestore());
 
 const fixture = router({
   open: publicProcedure.query(({ ctx }) => ctx.principal?.kind ?? "anonymous"),
-  whoami: privateProcedure.query(({ ctx }) => ({
+  whoami: privateProcedure.meta({ scope: "profile.read" }).query(({ ctx }) => ({
     kind: ctx.principal.kind,
     userId: ctx.principal.userId,
     spaceId: ctx.principal.spaceId,
   })),
-  write: privateProcedure.mutation(({ ctx }) => {
-    requireScope(ctx.principal, "profile.write");
-    return "written";
-  }),
+  write: privateProcedure.meta({ scope: "profile.write" }).mutation(() => "written"),
 });
 
 function call(app: { request: Hono["request"] }, path: string, headers: Record<string, string>) {
@@ -165,7 +161,7 @@ describe("the bearer middleware on /trpc", () => {
   });
 });
 
-describe("requireScope inside a procedure", () => {
+describe("the Scope a procedure declares, on /trpc", () => {
   const app = createApp({ database, env: {}, router: fixture });
 
   test("a key without the scope answers 403 SCOPE_REQUIRED naming the scope", async () => {

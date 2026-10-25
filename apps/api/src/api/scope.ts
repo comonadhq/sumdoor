@@ -16,8 +16,12 @@ export function holdsScope(principal: SpacePrincipal, scope: string): boolean {
   }
 }
 
-export function requireScope(principal: SpacePrincipal, scope: string): void {
-  if (!holdsScope(principal, scope)) {
-    throw doorError({ code: "SCOPE_REQUIRED", requiredScope: scope });
+export function requireScope(principal: SpacePrincipal, declared: string | undefined): void {
+  if (declared === undefined) {
+    if (principal.kind !== "user") throw doorError({ code: "SCOPE_REQUIRED", requiredScope: null });
+    return;
+  }
+  if (!holdsScope(principal, declared)) {
+    throw doorError({ code: "SCOPE_REQUIRED", requiredScope: declared });
   }
 }

@@ -7,20 +7,26 @@ import type { z } from "zod";
 import { doorError, errorShape, logAndRedactUnhandled, type UnhandledAt } from "../api/errors";
 import type { InternalPrincipal, SpacePrincipal } from "../api/resolve-principal";
 import { asService, rlsContextStatement, serviceContextStatement } from "../api/roles";
+import { requireScope } from "../api/scope";
 import { hasUnauditedWrite } from "../services/platform/audit";
 import type { Context, Transaction } from "./context";
 
 const NO_CONTEXT_REQUEST_ID = "unknown";
 
-const t = initTRPC.context<Context>().create({
-  transformer: superjson,
-  errorFormatter: ({ error, ctx, path, type }) => {
-    const requestId = ctx?.requestId ?? NO_CONTEXT_REQUEST_ID;
-    const principalKind = ctx?.principal?.kind ?? null;
-    const redacted = logAndRedactUnhandled(error, { requestId, path, type, principalKind });
-    return errorShape(redacted, requestId);
-  },
-});
+type DoorMeta = { readonly scope?: string };
+
+const t = initTRPC
+  .context<Context>()
+  .meta<DoorMeta>()
+  .create({
+    transformer: superjson,
+    errorFormatter: ({ error, ctx, path, type }) => {
+      const requestId = ctx?.requestId ?? NO_CONTEXT_REQUEST_ID;
+      const principalKind = ctx?.principal?.kind ?? null;
+      const redacted = logAndRedactUnhandled(error, { requestId, path, type, principalKind });
+      return errorShape(redacted, requestId);
+    },
+  });
 
 export const router = t.router;
 export const createCallerFactory = t.createCallerFactory;
@@ -69,8 +75,9 @@ async function inTransaction<R extends { readonly ok: boolean }>(
 
 export const publicProcedure = t.procedure.use(redactUnhandled);
 
-export const privateProcedure = publicProcedure.use(({ ctx, next }) => {
+export const privateProcedure = publicProcedure.use(({ ctx, meta, next }) => {
   if (ctx.principal === null) throw doorError({ code: "UNAUTHORIZED" });
+  requireScope(ctx.principal, meta?.scope);
   return next({ ctx: { principal: ctx.principal } });
 });
 
