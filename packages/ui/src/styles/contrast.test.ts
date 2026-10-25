@@ -91,12 +91,13 @@ describe("contrast pairs, measured from the landed globals.css", () => {
         "light ring on card 1.54 < 3",
         "light ring on accent 1.54 < 3",
         "light ring on muted 1.53 < 3",
+        "light ring on popover 1.54 < 3",
       ],
     ],
     [
       "a paired role that is not a colour",
       ["--input: #84827c;", "--input: var(--hatch);"],
-      ["background", "card", "accent", "muted"].map(
+      ["background", "card", "accent", "muted", "popover"].map(
         (surface) => `light input on ${surface}: --input is not a colour`,
       ),
     ],
@@ -112,5 +113,23 @@ describe("contrast pairs, measured from the landed globals.css", () => {
       `dark band-income ~ band-savings 0.0000 < ${SEPARATION_FLOOR}`,
     ]);
     expect(separationFailures(css, "light")).toEqual([]);
+  });
+
+  test("a --popover changed alone reds the pairs that dialogs, menus and toasts paint on it", () => {
+    const css = plant("--popover: var(--card);", "--popover: #d0cec8;");
+    expect({ light: pairFailures(css, "light"), dark: pairFailures(css, "dark") }).toEqual({
+      light: [
+        "light muted-foreground on popover 3.94 < 4.5",
+        "light input on popover 2.44 < 3",
+        "light destructive on popover 3.67 < 4.5",
+      ],
+      dark: [
+        "dark popover-foreground on popover 1.51 < 4.5",
+        "dark muted-foreground on popover 2.19 < 4.5",
+        "dark ring on popover 1.06 < 3",
+        "dark primary on popover 1.51 < 3",
+        "dark destructive on popover 1.92 < 4.5",
+      ],
+    });
   });
 });

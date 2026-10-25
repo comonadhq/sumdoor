@@ -84,13 +84,13 @@ B06/S1 measured these values on 2026-10-25 from the landed `globals.css`, with `
 |---|---|---|---|---|
 | `--foreground` | 4.5 | 4 | 15.02 on `--muted` | 16.33 on `--muted` |
 | `--card-foreground` | 4.5 | 1 | 17.33 on `--card` | 17.95 on `--card` |
-| `--popover-foreground` | 4.5 | 1 | 17.33 on `--popover` | 17.95 on `--popover` |
-| `--muted-foreground` | 4.5 | 4 | 4.97 on `--muted` | 4.94 on `--muted` |
-| `--input` | 3 | 4 | 3.08 on `--muted` | 3.06 on `--muted` |
-| `--ring` | 3 | 4 | 15.02 on `--muted` | 11.50 on `--muted` |
-| `--primary` | 3 | 3 | 16.14 on `--accent` | 16.67 on `--accent` |
+| `--popover-foreground` | 4.5 | 2 | 16.14 on `--accent` | 16.67 on `--accent` |
+| `--muted-foreground` | 4.5 | 5 | 4.97 on `--muted` | 4.94 on `--muted` |
+| `--input` | 3 | 5 | 3.08 on `--muted` | 3.06 on `--muted` |
+| `--ring` | 3 | 5 | 15.02 on `--muted` | 11.50 on `--muted` |
+| `--primary` | 3 | 4 | 16.14 on `--accent` | 16.67 on `--accent` |
 | `--primary-foreground` | 4.5 | 1 | 17.95 on `--primary` | 17.95 on `--primary` |
-| `--destructive` | 4.5 | 4 | 4.63 on `--muted` | 5.63 on `--muted` |
+| `--destructive` | 4.5 | 5 | 4.63 on `--muted` | 5.63 on `--muted` |
 | `--destructive-foreground` | 4.5 | 1 | 5.77 on `--destructive` | 6.42 on `--destructive` |
 | `--inflow` | 4.5 | 5 | 4.64 on `--muted` | 8.88 on `--positive-soft` |
 | `--transfer` | 4.5 | 3 | 5.33 on `--accent` | 5.04 on `--accent` |
@@ -112,7 +112,7 @@ B06/S1 measured these values on 2026-10-25 from the landed `globals.css`, with `
 | `--chart-axis` | 4.5 | 2 | 5.73 on `--card` | 5.43 on `--card` |
 | `--chart-cursor` | 3 | 2 | 5.73 on `--card` | 5.43 on `--card` |
 
-That is 80 pairs in each theme: 49 text pairs at 4.5:1 and 31 non-text pairs at 3:1 (DS-37). No pair is below its floor. Light `--band-kept` measures 3.38 on `--background`.
+That is 86 pairs in each theme: 52 text pairs at 4.5:1 and 34 non-text pairs at 3:1 (DS-37). No pair is below its floor. Light `--band-kept` measures 3.38 on `--background`.
 
 | Measure | Light | Dark |
 |---|---|---|

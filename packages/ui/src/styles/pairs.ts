@@ -24,6 +24,7 @@ export type Band = (typeof BANDS)[number];
 const PAGE = ["background", "card"] as const;
 const ROW = [...PAGE, "accent"] as const;
 const SURFACES = [...ROW, "muted"] as const;
+const LAYERED = [...SURFACES, "popover"] as const;
 const STATUSES = ["positive", "warning", "info", "danger", "neutral"] as const;
 
 function on(foreground: string, backgrounds: readonly string[], kind: PairKind): Pair[] {
@@ -34,13 +35,13 @@ function on(foreground: string, backgrounds: readonly string[], kind: PairKind):
 export const PAIRS: readonly Pair[] = [
   ...on("foreground", SURFACES, "text"),
   ...on("card-foreground", ["card"], "text"),
-  ...on("popover-foreground", ["popover"], "text"),
-  ...on("muted-foreground", SURFACES, "text"),
-  ...on("input", SURFACES, "non-text"),
-  ...on("ring", SURFACES, "non-text"),
-  ...on("primary", ROW, "non-text"),
+  ...on("popover-foreground", ["popover", "accent"], "text"),
+  ...on("muted-foreground", LAYERED, "text"),
+  ...on("input", LAYERED, "non-text"),
+  ...on("ring", LAYERED, "non-text"),
+  ...on("primary", [...ROW, "popover"], "non-text"),
   ...on("primary-foreground", ["primary"], "text"),
-  ...on("destructive", SURFACES, "text"),
+  ...on("destructive", LAYERED, "text"),
   ...on("destructive-foreground", ["destructive"], "text"),
   ...on("inflow", [...SURFACES, "positive-soft"], "text"),
   ...on("transfer", ROW, "text"),
