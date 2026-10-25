@@ -34,6 +34,7 @@ const fixture = router({
   bind: internalProcedure
     .input(z.object({ secret: z.string() }))
     .query(({ ctx, input }) => ctx.db.execute(sql`select ${input.secret}::int as never`)),
+  poke: internalProcedure.mutation(() => "poked"),
 });
 
 const app = createApp({ database, env: { INTERNAL_API_KEY: KEY }, router: fixture });
@@ -107,6 +108,36 @@ describe("a forced driver error on /trpc", () => {
         },
       },
     });
+    expect(loggedLines()).toEqual([]);
+  });
+});
+
+describe("a client fault that tRPC raises itself", () => {
+  const notFound = (requestId: string) => ({
+    error: {
+      json: {
+        message: "Not found",
+        code: -32004,
+        data: { error: "Not found", code: "NOT_FOUND", requestId, httpStatus: 404 },
+      },
+    },
+  });
+
+  test.each([
+    ["a GET of a mutation", "GET", "/trpc/poke"],
+    ["a POST of a query", "POST", "/trpc/divide"],
+  ])("%s answers 404 NOT_FOUND and logs no unhandled error", async (_case, method, path) => {
+    const res = await app.request(path, {
+      method,
+      headers: {
+        "x-internal-key": KEY,
+        "x-request-id": "req-method",
+        ...(method === "POST" ? { "content-type": "application/json" } : {}),
+      },
+      ...(method === "POST" ? { body: "{}" } : {}),
+    });
+
+    expect([res.status, await res.json()]).toEqual([404, notFound("req-method")]);
     expect(loggedLines()).toEqual([]);
   });
 });

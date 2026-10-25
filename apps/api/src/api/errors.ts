@@ -61,11 +61,37 @@ function firstIssue(cause: unknown): string | undefined {
 
 function asDoorError(error: TRPCError): DoorError | undefined {
   if (error.cause instanceof DoorErrorCause) return error.cause.doorError;
-  if (error.code === "BAD_REQUEST") {
-    return { code: "BAD_REQUEST", reason: firstIssue(error.cause) ?? UNREADABLE_INPUT };
+  const code: TRPC_ERROR_CODE_KEY = error.code;
+  switch (code) {
+    case "BAD_REQUEST":
+    case "PARSE_ERROR":
+    case "PAYLOAD_TOO_LARGE":
+    case "UNSUPPORTED_MEDIA_TYPE":
+      return { code: "BAD_REQUEST", reason: firstIssue(error.cause) ?? UNREADABLE_INPUT };
+    case "NOT_FOUND":
+    case "METHOD_NOT_SUPPORTED":
+      return { code: "NOT_FOUND" };
+    case "INTERNAL_SERVER_ERROR":
+    case "NOT_IMPLEMENTED":
+    case "BAD_GATEWAY":
+    case "SERVICE_UNAVAILABLE":
+    case "GATEWAY_TIMEOUT":
+    case "UNAUTHORIZED":
+    case "PAYMENT_REQUIRED":
+    case "FORBIDDEN":
+    case "TIMEOUT":
+    case "CONFLICT":
+    case "PRECONDITION_FAILED":
+    case "UNPROCESSABLE_CONTENT":
+    case "PRECONDITION_REQUIRED":
+    case "TOO_MANY_REQUESTS":
+    case "CLIENT_CLOSED_REQUEST":
+      return undefined;
+    default: {
+      const unmapped: never = code;
+      return unmapped;
+    }
   }
-  if (error.code === "NOT_FOUND") return { code: "NOT_FOUND" };
-  return undefined;
 }
 
 function sqlstateOf(error: unknown): string | null {
