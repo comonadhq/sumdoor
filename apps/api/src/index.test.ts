@@ -22,11 +22,18 @@ describe("portFrom", () => {
   );
 });
 
+const UNOPENED_DATABASE = "postgresql://nech_api@127.0.0.1:1/postgres";
+
 // The entry module reads PORT once, at import, so each case imports it in a fresh process
 // (AGENTS.md §9, the boot-assertion row).
-function importEntry(port: string | undefined) {
-  const env: Record<string, string | undefined> = { ...process.env, PORT: port };
+function importEntry(port: string | undefined, databaseUrl: string | null = UNOPENED_DATABASE) {
+  const env: Record<string, string | undefined> = {
+    ...process.env,
+    PORT: port,
+    DATABASE_URL: databaseUrl ?? undefined,
+  };
   if (port === undefined) delete env.PORT;
+  if (databaseUrl === null) delete env.DATABASE_URL;
   const run = Bun.spawnSync({
     cmd: [
       process.execPath,
@@ -47,6 +54,12 @@ describe("the entry module", () => {
 
   test("exports PORT as the port when it is set", () => {
     expect(importEntry("3512")).toMatchObject({ exitCode: 0, stdout: "3512 200\n" });
+  });
+
+  test("refuses to boot without DATABASE_URL, naming it", () => {
+    const run = importEntry(undefined, null);
+    expect(run.exitCode).not.toBe(0);
+    expect(run.stderr).toContain("DATABASE_URL is not set");
   });
 
   test("refuses to boot on a non-numeric PORT, naming PORT", () => {

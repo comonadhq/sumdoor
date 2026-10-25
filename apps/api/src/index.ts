@@ -1,4 +1,6 @@
-import { app } from "./app";
+import { createDatabase } from "@nech/db";
+import { createApp } from "./app";
+import { appRouter } from "./trpc/routers/_app";
 
 const DEFAULT_PORT = 3502; // AGENTS.md §4
 
@@ -16,6 +18,12 @@ export function portFrom(raw: string | undefined): number {
   }
   return port;
 }
+
+const app = createApp({
+  database: createDatabase(process.env.DATABASE_URL),
+  env: process.env,
+  router: appRouter,
+});
 
 export default {
   port: portFrom(process.env.PORT),

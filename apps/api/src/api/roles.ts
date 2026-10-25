@@ -1,0 +1,29 @@
+import { type SQL, sql } from "drizzle-orm";
+import type { SpacePrincipal } from "./resolve-principal";
+
+// Source: ADR 0009 D1, D2 and D4 as amended by DS-72.
+const USER_ROLE = "authenticated";
+const SERVICE_ROLE = "nech_service";
+const STATEMENT_TIMEOUT = "25s";
+
+function claimsOf(principal: SpacePrincipal): string {
+  const claims = { sub: principal.userId, role: USER_ROLE };
+  return JSON.stringify(principal.kind === "user" ? { ...claims, aal: principal.aal } : claims);
+}
+
+export function rlsContextStatement(principal: SpacePrincipal): SQL {
+  return sql`select set_config('request.jwt.claims', ${claimsOf(principal)}, true),
+    set_config('request.jwt.claim.sub', ${principal.userId}, true),
+    set_config('role', ${USER_ROLE}, true),
+    set_config('statement_timeout', ${STATEMENT_TIMEOUT}, true)`;
+}
+
+export function serviceContextStatement(actor: SpacePrincipal | null): SQL {
+  const role = sql`set_config('role', ${SERVICE_ROLE}, true),
+    set_config('statement_timeout', ${STATEMENT_TIMEOUT}, true)`;
+  if (actor === null) return sql`select ${role}`;
+  return sql`select ${role},
+    set_config('request.jwt.claims', ${claimsOf(actor)}, true),
+    set_config('request.jwt.claim.sub', ${actor.userId}, true),
+    set_config('app.audit_actor_id', ${actor.userId}, true)`;
+}

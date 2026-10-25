@@ -69,18 +69,19 @@ describe("the toolchain the tests run on", () => {
 // changed in SQL only (AGENTS.md §9, "turbo replays a whole-repository gate from cache"). Each
 // package whose tests read the database turns caching off for `test` in its own turbo.json.
 describe("the database-backed tests under `bun run test`", () => {
-  test("turbo never replays @nech/db's or tooling's tests from cache", () => {
-    for (const name of ["@nech/db", "@nech/tooling"]) {
+  test("turbo never replays @nech/api's, @nech/db's or tooling's tests from cache", () => {
+    for (const name of ["@nech/api", "@nech/db", "@nech/tooling"]) {
       expect([name, resolvedTestTask(name).cache]).toEqual([name, false]);
     }
   });
 
-  test("@nech/db's tests are given DATABASE_URL, which turbo's strict mode otherwise withholds", () => {
+  test("the db and api tests are given DATABASE_URL, which turbo's strict mode otherwise withholds", () => {
     // packages/db/src/test/database.ts reads DATABASE_URL and falls back to the default stack.
     // Without this the tests of a shell that names another database ran, green, against the default
     // stack.
-    const task = resolvedTestTask("@nech/db");
-    expect(task.envMode).toBe("strict");
-    expect(task.passThroughEnv).toEqual(["DATABASE_URL"]);
+    for (const name of ["@nech/api", "@nech/db"]) {
+      const { envMode, passThroughEnv } = resolvedTestTask(name);
+      expect([name, envMode, passThroughEnv]).toEqual([name, "strict", ["DATABASE_URL"]]);
+    }
   });
 });

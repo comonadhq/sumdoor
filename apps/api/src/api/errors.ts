@@ -1,0 +1,109 @@
+import { TRPCError } from "@trpc/server";
+import { type TRPC_ERROR_CODE_KEY, TRPC_ERROR_CODES_BY_KEY } from "@trpc/server/rpc";
+import type { Principal } from "./resolve-principal";
+
+export type DoorError =
+  | { readonly code: "UNAUTHORIZED" | "FORBIDDEN" | "NOT_FOUND" | "INTERNAL" }
+  | { readonly code: "BAD_REQUEST"; readonly reason: string };
+
+export type ErrorBody = {
+  readonly error: string;
+  readonly code: DoorError["code"];
+  readonly reason?: string;
+  readonly requestId: string;
+};
+
+// Source: ADR 0006 D7.
+const DOOR_CODES = {
+  UNAUTHORIZED: { trpc: "UNAUTHORIZED", status: 401, error: "Authentication required" },
+  FORBIDDEN: { trpc: "FORBIDDEN", status: 403, error: "Forbidden" },
+  BAD_REQUEST: { trpc: "BAD_REQUEST", status: 400, error: "Invalid input" },
+  NOT_FOUND: { trpc: "NOT_FOUND", status: 404, error: "Not found" },
+  INTERNAL: { trpc: "INTERNAL_SERVER_ERROR", status: 500, error: "Internal error" },
+} as const satisfies Record<
+  DoorError["code"],
+  { trpc: TRPC_ERROR_CODE_KEY; status: number; error: string }
+>;
+
+const UNREADABLE_INPUT = "the input could not be read";
+
+class DoorErrorCause extends Error {
+  constructor(readonly doorError: DoorError) {
+    super(doorError.code);
+  }
+}
+
+export function doorError(error: DoorError): TRPCError {
+  const row = DOOR_CODES[error.code];
+  return new TRPCError({ code: row.trpc, message: row.error, cause: new DoorErrorCause(error) });
+}
+
+function firstIssue(cause: unknown): string | undefined {
+  if (typeof cause !== "object" || cause === null || !("issues" in cause)) return undefined;
+  const issues: unknown = cause.issues;
+  const [issue]: unknown[] = Array.isArray(issues) ? issues : [];
+  if (typeof issue !== "object" || issue === null) return undefined;
+  if (!("message" in issue) || typeof issue.message !== "string") return undefined;
+  const path = "path" in issue && Array.isArray(issue.path) ? issue.path.map(String).join(".") : "";
+  return path === "" ? issue.message : `${path}: ${issue.message}`;
+}
+
+function asDoorError(error: TRPCError): DoorError | undefined {
+  if (error.cause instanceof DoorErrorCause) return error.cause.doorError;
+  if (error.code === "BAD_REQUEST") {
+    return { code: "BAD_REQUEST", reason: firstIssue(error.cause) ?? UNREADABLE_INPUT };
+  }
+  if (error.code === "NOT_FOUND") return { code: "NOT_FOUND" };
+  return undefined;
+}
+
+function sqlstateOf(error: unknown): string | null {
+  for (let at: unknown = error; at instanceof Error; at = at.cause) {
+    if (at.name === "PostgresError" && "code" in at && typeof at.code === "string") return at.code;
+  }
+  return null;
+}
+
+export type UnhandledAt = {
+  readonly requestId: string;
+  readonly path: string | undefined;
+  readonly type: string;
+  readonly principalKind: Principal["kind"] | null;
+};
+
+// A driver error holds the SQL and its bound values, so an unmapped error leaves as the fixed
+// INTERNAL error and its log line holds only the fields below (ADR 0006 D7).
+export function logAndRedactUnhandled(error: TRPCError, at: UnhandledAt): TRPCError {
+  if (asDoorError(error) !== undefined) return error;
+  const line = {
+    level: "error",
+    event: "unhandled_error",
+    requestId: at.requestId,
+    path: at.path,
+    type: at.type,
+    principalKind: at.principalKind,
+    sqlstate: sqlstateOf(error),
+  };
+  console.error(JSON.stringify(line));
+  return doorError({ code: "INTERNAL" });
+}
+
+export function errorBody(error: TRPCError, requestId: string): ErrorBody {
+  const door: DoorError = asDoorError(error) ?? { code: "INTERNAL" };
+  return {
+    error: DOOR_CODES[door.code].error,
+    code: door.code,
+    ...(door.code === "BAD_REQUEST" ? { reason: door.reason } : {}),
+    requestId,
+  };
+}
+
+export function errorShape(error: TRPCError, requestId: string) {
+  const body = errorBody(error, requestId);
+  const row = DOOR_CODES[body.code];
+  return {
+    message: body.error,
+    code: TRPC_ERROR_CODES_BY_KEY[row.trpc],
+    data: { ...body, httpStatus: row.status },
+  };
+}
