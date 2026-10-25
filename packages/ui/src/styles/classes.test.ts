@@ -123,6 +123,15 @@ function deadClasses(css: string, files: readonly [string, string][]): string[] 
   return dead.sort();
 }
 
+const FOUR_PX = ["checkbox.tsx", "switch.tsx"];
+
+function fourPxFiles(files: readonly [string, string][]): string[] {
+  return files
+    .filter(([file, text]) => componentClasses(file, text).includes("rounded-sm"))
+    .map(([file]) => file)
+    .sort();
+}
+
 function components(): [string, string][] {
   return readdirSync(COMPONENTS)
     .filter((name) => name.endsWith(".tsx") && !name.endsWith(".test.tsx"))
@@ -173,5 +182,14 @@ const b = <span className="group/row sr-only" />;`;
     } finally {
       rmSync(base, { recursive: true, force: true });
     }
+  });
+
+  test("only the 16px checkbox and the switch thumb take the 4px rounded-sm, and a planted menu item is named", () => {
+    const planted: [string, string] = [
+      "menu-item.tsx",
+      `export const I = () => <div className={cn("rounded-sm px-2 focus:bg-accent")} />;`,
+    ];
+    expect(fourPxFiles(components())).toEqual(FOUR_PX);
+    expect(fourPxFiles([...components(), planted])).toEqual([...FOUR_PX, "menu-item.tsx"].sort());
   });
 });
