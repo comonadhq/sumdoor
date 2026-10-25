@@ -70,9 +70,10 @@ Otherwise it does these steps. Exit 1 names the step that failed.
 3. It writes the four keys from `supabase status` into the root `.env`. When `.env` is missing, it renders `.env` from `.env.example` first. When `.env` holds other values for these keys, it first moves that file to `.env.bak-<ISO>`.
 4. It links each missing `apps/<app>/.env` to the root `.env`.
 5. It starts the api and the dashboard with `bun run dev` in the background, but not an app that already answers. Then it waits up to 60 s for `/health` and up to 180 s for the dashboard.
-6. It prints the URL map: `http://localhost:3501`, `http://localhost:3502`, the Supabase, db, Studio and Mailpit URLs from `supabase status`, and the log folder `.cache/dev-bootstrap/`.
+6. It gets a one-time sign-in link for `owner@nech.localhost` from the Auth admin API, with `tooling/auth/sign-in-link.ts` and the secret key from `supabase status`. It sends no mail. The link opens `http://localhost:3501/verify?token_hash=…`. The step fails when GoTrue refuses, or when no User had that email and GoTrue created one.
+7. It prints the URL map: `http://localhost:3501`, the sign-in link, `http://localhost:3502`, the Supabase, db, Studio and Mailpit URLs from `supabase status`, and the log folder `.cache/dev-bootstrap/`.
 
-A second run starts nothing and prints the same map. The script does not examine `.bun-version`, the Supabase CLI version or the portless aliases. Then:
+A second run starts nothing and prints the same map with a new sign-in link. The link of the earlier run then stops working, and GoTrue answers `otp_expired`. The script does not examine `.bun-version`, the Supabase CLI version or the portless aliases. Then:
 
 ```sh
 bun dev                                  # api, dashboard and website on the default stack
