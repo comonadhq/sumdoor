@@ -103,7 +103,7 @@ On the **shared default stack, never** run `supabase db reset` or the `db:reset`
 | `pat-read` | the synthetic API key `nech_pat_seedPatReadLocalStacksOnlySyntheticKey00000` on the owner's Space and User, with the 18 `<context>.read` scopes of ADR 0011 D4. `private.api_keys` holds its sha256 in hex and the hint `0000`. The key is in `seed.sql`, and no file `.env.seed` exists (DS-132) | 403 with `requiredScope`; `disabled_tools` |
 | `nech_jobs` | the Postgres role, local password `nech_jobs` | cannot read `private.*` except via `SECURITY DEFINER` |
 
-**Sign-in** (B04/S5b). The dashboard serves its pages under `/en-GB/…`, and `proxy.ts` rewrites a path with no `en-GB` prefix. It sends a request with no session to `/login?next=<path>`, unless the page is `/login`, `/verify` or `/oauth-callback`.
+**Sign-in** (B04/S5b). The dashboard serves its pages under `/en-GB/…`, and `proxy.ts` rewrites a path with no `en-GB` prefix. It sends a request with no session to `/login?next=<path and query>`, unless the page is `/login`, `/verify` or `/oauth-callback`.
 
 1. `/login` asks the local Auth for a code with `shouldCreateUser: false`, so it never creates a User. An email with no User gets the same answer as a known one: the browser goes to `/verify`.
 2. Mailpit gets `Your Nech sign-in code`, rendered from the committed `templates/magic_link.html`. The six-digit code is its first text. Its one link opens `/verify?token_hash=…`, which signs in only when you press "Sign in", never on the GET.
