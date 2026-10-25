@@ -33,6 +33,7 @@ The licence is confirmed from the installed package by the block named in the la
 | `@swc/helpers` | Apache-2.0 (confirmed from the installed package) | runtime helpers compiled into both Next apps by `next` | the licence text and any NOTICE file the package ships | B01/S2 |
 | `baseline-browser-mapping` | Apache-2.0 (confirmed from the installed package) | browser baseline data used by `next` at build time and shipped with it | the licence text and any NOTICE file the package ships | B01/S2 |
 | `drizzle-orm` 0.45.x | Apache-2.0 (confirmed from the installed package's `package.json`; the package ships no LICENSE or NOTICE file) | the derived schema and column types in `packages/db`, shipped by the API and jobs from B04 | the Apache-2.0 licence text, kept with the shipped third-party licences | B02/S4 |
+| `typescript` 7.0.x | Apache-2.0 (confirmed from the installed package's `package.json`, `LICENSE` and `NOTICE.txt`) | the peer dependency of `@trpc/server` 11.19.x in `apps/api`, so it is reached from the API's production dependencies | the licence text and the `NOTICE.txt` the package ships, kept with the shipped third-party licences | B05/S1 |
 
 ### 2.2 Dependency licences (generated)
 
