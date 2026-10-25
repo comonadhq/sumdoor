@@ -8,7 +8,11 @@ import { asService } from "./roles";
 
 type SpaceScoped = { readonly userId: string; readonly spaceId: string };
 
-export type UserPrincipal = SpaceScoped & { readonly kind: "user"; readonly aal: "aal1" | "aal2" };
+const AAL = z.enum(["aal1", "aal2"]);
+
+export type Aal = z.output<typeof AAL>;
+
+export type UserPrincipal = SpaceScoped & { readonly kind: "user"; readonly aal: Aal };
 
 export type OAuthPrincipal = SpaceScoped & {
   readonly kind: "oauth";
@@ -64,7 +68,7 @@ const TOKEN_FAULTS: ReadonlySet<string> = new Set([
   errors.JWKSMultipleMatchingKeys.code,
 ]);
 
-const SUPABASE_CLAIMS = z.object({ sub: z.guid(), aal: z.enum(["aal1", "aal2"]) });
+const SUPABASE_CLAIMS = z.object({ sub: z.guid(), aal: AAL });
 const SPACE_ROW = z.object({ id: z.guid() });
 const API_KEY_ROW = z.object({
   id: z.guid(),

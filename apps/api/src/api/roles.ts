@@ -10,7 +10,17 @@ const STATEMENT_TIMEOUT = "25s";
 
 function claimsOf(principal: SpacePrincipal): string {
   const claims = { sub: principal.userId, role: USER_ROLE };
-  return JSON.stringify(principal.kind === "user" ? { ...claims, aal: principal.aal } : claims);
+  switch (principal.kind) {
+    case "user":
+      return JSON.stringify({ ...claims, aal: principal.aal });
+    case "oauth":
+    case "api_key":
+      return JSON.stringify(claims);
+    default: {
+      const unknownKind: never = principal;
+      return unknownKind;
+    }
+  }
 }
 
 export function rlsContextStatement(principal: SpacePrincipal): SQL {

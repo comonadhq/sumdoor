@@ -2,7 +2,7 @@ import { createDatabase, type Database } from "@nech/db";
 import { sql } from "drizzle-orm";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { z } from "zod";
-import type { SpacePrincipal } from "../api/resolve-principal";
+import type { Aal, SpacePrincipal } from "../api/resolve-principal";
 import type { Context, Transaction } from "../trpc/context";
 
 function databaseUrlFrom(value: string | undefined): string {
@@ -84,7 +84,7 @@ export async function spaceOfSpaceRow(
 export type TestJwks = {
   readonly supabaseUrl: string;
   readonly jwksUrl: string;
-  readonly sign: (userId: string, aal?: "aal1" | "aal2") => Promise<string>;
+  readonly sign: (userId: string, aal?: Aal) => Promise<string>;
   readonly stop: () => Promise<void>;
 };
 
@@ -118,11 +118,7 @@ export async function serveJwks(): Promise<TestJwks> {
   };
 }
 
-export function userPrincipal(
-  userId: string,
-  spaceId: string,
-  aal: "aal1" | "aal2" = "aal1",
-): SpacePrincipal {
+export function userPrincipal(userId: string, spaceId: string, aal: Aal = "aal1"): SpacePrincipal {
   return { kind: "user", userId, spaceId, aal };
 }
 
