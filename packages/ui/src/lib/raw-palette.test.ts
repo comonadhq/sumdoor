@@ -26,6 +26,30 @@ const UTILITY =
   "(?:bg|text|border(?:-[xytrblse])?|outline|ring(?:-offset)?|inset-ring|shadow|inset-shadow|drop-shadow|text-shadow|divide|decoration|accent|caret|fill|stroke|placeholder|from|via|to)";
 const VARIANTS = "(?<![\\w-])(?:[\\w-]+:)*!?-?";
 
+// Source: the 148 named colours of CSS Color Module Level 4, §6.1.
+const NAMED = `
+aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet
+brown burlywood cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan
+darkblue darkcyan darkgoldenrod darkgray darkgreen darkgrey darkkhaki darkmagenta
+darkolivegreen darkorange darkorchid darkred darksalmon darkseagreen darkslateblue
+darkslategray darkslategrey darkturquoise darkviolet deeppink deepskyblue dimgray dimgrey
+dodgerblue firebrick floralwhite forestgreen fuchsia gainsboro ghostwhite gold goldenrod gray
+green greenyellow grey honeydew hotpink indianred indigo ivory khaki lavender lavenderblush
+lawngreen lemonchiffon lightblue lightcoral lightcyan lightgoldenrodyellow lightgray lightgreen
+lightgrey lightpink lightsalmon lightseagreen lightskyblue lightslategray lightslategrey
+lightsteelblue lightyellow lime limegreen linen magenta maroon mediumaquamarine mediumblue
+mediumorchid mediumpurple mediumseagreen mediumslateblue mediumspringgreen mediumturquoise
+mediumvioletred midnightblue mintcream mistyrose moccasin navajowhite navy oldlace olive
+olivedrab orange orangered orchid palegoldenrod palegreen paleturquoise palevioletred
+papayawhip peachpuff peru pink plum powderblue purple rebeccapurple red rosybrown royalblue
+saddlebrown salmon sandybrown seagreen seashell sienna silver skyblue slateblue slategray
+slategrey snow springgreen steelblue tan teal thistle tomato turquoise violet wheat white
+whitesmoke yellow yellowgreen
+`
+  .trim()
+  .split(/\s+/);
+const NAMED_AT = String.raw`(?<=-\[|(?<![\w-])(?:[\w-]*color|background|fill|stroke)\s*[:=]\s*["'\x60]?)`;
+
 const RULES = [
   {
     kind: "hex colour",
@@ -41,6 +65,10 @@ const RULES = [
       `${VARIANTS}${UTILITY}-(?:(?:${HUES.join("|")})-(?:50|[1-9]00|950)|black|white)(?:/[\\w.%-]+)?(?![\\w-])`,
       "g",
     ),
+  },
+  {
+    kind: "named colour",
+    pattern: new RegExp(`${NAMED_AT}(?:${NAMED.join("|")})(?![\\w-])`, "gi"),
   },
   {
     kind: "serif or proportional figures",
@@ -125,6 +153,29 @@ describe("raw palette", () => {
         "packages/ui/src/components/planted.tsx:3:38 serif or proportional figures md:font-serif",
         "packages/ui/src/components/planted.tsx:3:52 serif or proportional figures proportional-nums",
         "packages/ui/src/components/planted.tsx:3:88 colour function oklch(",
+      ]);
+    } finally {
+      rmSync(repo, { recursive: true, force: true });
+    }
+  });
+
+  test("planted CSS named colours red the scan in a class value, a style and a stylesheet; a word in copy does not", () => {
+    const repo = plantRepo({
+      "packages/ui/src/components/named.tsx": [
+        'export const A = () => <i className="bg-[tomato] text-[color:navy] fill-[white]" style={{ backgroundColor: "red" }} />;',
+        'export const B = () => <svg><path fill="rebeccapurple" stroke="currentColor" /></svg>;',
+        'export const C = () => <p className="text-foreground">Red, white and tan are words.</p>;',
+      ].join("\n"),
+      "apps/website/src/app/named.css": "a { color: rebeccapurple; border-color: transparent; }\n",
+    });
+    try {
+      expect(findings(repo)).toEqual([
+        "apps/website/src/app/named.css:1:12 named colour rebeccapurple",
+        "packages/ui/src/components/named.tsx:1:42 named colour tomato",
+        "packages/ui/src/components/named.tsx:1:62 named colour navy",
+        "packages/ui/src/components/named.tsx:1:74 named colour white",
+        "packages/ui/src/components/named.tsx:1:109 named colour red",
+        "packages/ui/src/components/named.tsx:2:41 named colour rebeccapurple",
       ]);
     } finally {
       rmSync(repo, { recursive: true, force: true });
