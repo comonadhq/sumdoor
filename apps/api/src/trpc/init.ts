@@ -8,7 +8,7 @@ import { doorError, errorShape, logAndRedactUnhandled, type UnhandledAt } from "
 import type { InternalPrincipal, SpacePrincipal } from "../api/resolve-principal";
 import { asService, rlsContextStatement, serviceContextStatement } from "../api/roles";
 import { requireScope } from "../api/scope";
-import { hasUnauditedWrite } from "../services/platform/audit";
+import { hasUnauditedWrite, openAuditCount } from "../services/platform/audit";
 import type { Context, Transaction } from "./context";
 
 const NO_CONTEXT_REQUEST_ID = "unknown";
@@ -156,6 +156,7 @@ export function superAdminProcedure(capability: PlatformCapability) {
       if (!(await holdsCapability(db, capability))) {
         throw doorError({ code: "CAPABILITY_REQUIRED" });
       }
+      await openAuditCount(db);
       const result = await next({ ctx: { db, capability, door: path, ...NO_POOL } });
       const mayHaveWritten = result.ok && accessMode === "read write";
       if (mayHaveWritten && (await hasUnauditedWrite(db))) {

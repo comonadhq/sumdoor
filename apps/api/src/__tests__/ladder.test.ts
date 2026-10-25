@@ -122,6 +122,11 @@ const setFact = (db: Transaction, fact: z.infer<typeof FACT>) =>
     values (${fact.key}, ${JSON.stringify(fact.value)}::jsonb)
     on conflict (key) do update set value = excluded.value`);
 
+const lockAdminRow = (db: Transaction) =>
+  db.execute(
+    sql`select user_id from private.platform_admin where user_id = ${ADMIN_ID} for update`,
+  );
+
 const factEntry = (fact: z.infer<typeof FACT>) => ({
   targetKind: "platform_settings",
   targetId: fact.key,
@@ -222,6 +227,16 @@ const fixture = router({
       await setFact(ctx.db, { key: `${input.key}.unaudited`, value: input.value });
       await auditedWrite(ctx, factEntry(input), (db) => setFact(db, input));
     }),
+  lockThenAuditedSetFact: superAdminProcedure("governance")
+    .input(FACT)
+    .mutation(async ({ ctx, input }) => {
+      await lockAdminRow(ctx.db);
+      await auditedWrite(ctx, factEntry(input), (db) => setFact(db, input));
+    }),
+  lockInMutation: superAdminProcedure("governance").mutation(async ({ ctx }) => {
+    await lockAdminRow(ctx.db);
+    return "locked";
+  }),
   spaceHandle: spaceProcedure.query(({ ctx }) => ctx.database !== undefined),
   rowHandle: rowScoped(SPACE_ROW_INPUT, spaceOfSpaceRow).query(
     ({ ctx }) => ctx.database !== undefined,
@@ -720,6 +735,31 @@ describe("superAdminProcedure", () => {
   test("a mutation that writes nothing commits with no audit row", async () => {
     const requestId = crypto.randomUUID();
     expect(await adminCaller(requestId).readInMutation()).toBe("nech_service");
+    expect(await auditRowsOf(requestId)).toEqual([]);
+  });
+
+  test("a mutation that locks a row and then writes through auditedWrite commits with one audit row", async () => {
+    const requestId = crypto.randomUUID();
+    await adminCaller(requestId).lockThenAuditedSetFact({ key: "ladder.locked", value: 4 });
+
+    expect(await factValue("ladder.locked")).toBe(4);
+    expect(await auditRowsOf(requestId)).toEqual([
+      {
+        admin_id: ADMIN_ID,
+        capability: "governance",
+        door: "lockThenAuditedSetFact",
+        target_kind: "platform_settings",
+        target_id: "ladder.locked",
+        space_id: null,
+        before: null,
+        after: '{"value": 4}',
+      },
+    ]);
+  });
+
+  test("a mutation that only locks a row commits with no audit row", async () => {
+    const requestId = crypto.randomUUID();
+    expect(await adminCaller(requestId).lockInMutation()).toBe("locked");
     expect(await auditRowsOf(requestId)).toEqual([]);
   });
 

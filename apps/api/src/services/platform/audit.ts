@@ -38,14 +38,13 @@ async function tuplesWritten(db: Transaction): Promise<number> {
   return row.written;
 }
 
-async function wroteInTransaction(db: Transaction): Promise<boolean> {
-  const [row] = await db.execute(sql`select txid_current_if_assigned() is not null as wrote`);
-  return row?.wrote === true;
+export async function openAuditCount(db: Transaction): Promise<void> {
+  tuplesAtLastAudit.set(db, await tuplesWritten(db));
 }
 
 export async function hasUnauditedWrite(db: Transaction): Promise<boolean> {
   const atLastAudit = tuplesAtLastAudit.get(db);
-  if (atLastAudit === undefined) return wroteInTransaction(db);
+  if (atLastAudit === undefined) throw new Error("the transaction has no open audit count");
   return (await tuplesWritten(db)) !== atLastAudit;
 }
 
