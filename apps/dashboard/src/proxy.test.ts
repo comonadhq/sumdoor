@@ -184,7 +184,7 @@ describe("proxy with a session cookie", () => {
     expect(response.headers.get("location")).toBe(`${ORIGIN}/login?next=%2Fflow`);
   });
 
-  test("answers 503 and keeps the session when Auth does not answer for an (app) request", async () => {
+  test("answers 503 and keeps the session when Auth answers 503 for an (app) request", async () => {
     const pending = {
       ...session("refresh-old", NOW + 3600),
       access_token: accessToken(NOW + 3600, OUTAGE_SIGNATURE),
