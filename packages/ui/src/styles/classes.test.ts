@@ -133,6 +133,58 @@ function fourPxFiles(files: readonly [string, string][]): string[] {
     .sort();
 }
 
+const HIDDEN_OUTLINE = new Set(["outline-hidden", "outline-none"]);
+const FOCUS_FILL = /^(?:focus|data-\[selected=true\]):bg-/;
+const RING_CLASS = /(?:^|:)outline-ring$/;
+const RING_HELPERS = new Set(["focusRing", "focusRingInset"]);
+const OUTLINELESS_SLOTS = new Set(["dialog-content", "popover-content", "command-input"]);
+
+function namesRing(node: unknown): boolean {
+  if (isNode(node) && node.type === "Identifier" && typeof node.name === "string") {
+    return RING_HELPERS.has(node.name);
+  }
+  if (isNode(node) && node.type === "Literal" && typeof node.value === "string") {
+    return node.value.split(/\s+/).some((name) => RING_CLASS.test(name));
+  }
+  return children(node).some(namesRing);
+}
+
+function attribute(element: AstNode, name: string): unknown {
+  const found = children(element.attributes).find(
+    (entry) => isNode(entry) && isNode(entry.name) && entry.name.name === name,
+  );
+  if (!isNode(found)) return undefined;
+  const { value } = found;
+  return isNode(value) ? (value.expression ?? value) : value;
+}
+
+function focusCueGaps(files: readonly [string, string][]): string[] {
+  return files
+    .flatMap(([file, text]) => {
+      const { program } = parseSync(file, text, { lang: "tsx", sourceType: "module" });
+      const found: string[] = [];
+      const stack: unknown[] = [program];
+      while (stack.length > 0) {
+        const node = stack.pop();
+        if (isNode(node) && node.type === "JSXOpeningElement") {
+          const classes = attribute(node, "className");
+          const slot = attribute(node, "data-slot");
+          const name = isNode(slot) && typeof slot.value === "string" ? slot.value : "(no slot)";
+          const names = classValues(classes).flatMap((value) => value.split(/\s+/));
+          if (names.some((cls) => HIDDEN_OUTLINE.has(cls)) && !OUTLINELESS_SLOTS.has(name)) {
+            found.push(`${file}: ${name} hides its outline`);
+          }
+          if (names.some((cls) => FOCUS_FILL.test(cls)) && !namesRing(classes)) {
+            found.push(`${file}: ${name} paints a focus fill with no ring`);
+          }
+        }
+        stack.push(...children(node));
+      }
+      return found;
+    })
+    .sort();
+}
+
 const FOREIGN = /^--(?:radix|tw)-/;
 
 function unknownVariables(
@@ -215,6 +267,21 @@ const b = <span className="group/row sr-only" />;`;
     ];
     expect(fourPxFiles(components())).toEqual(FOUR_PX);
     expect(fourPxFiles([...components(), planted])).toEqual([...FOUR_PX, "menu-item.tsx"].sort());
+  });
+
+  test("only the dialog and popover content and the command input hide their outline, and each focus or selection fill comes with the ring", () => {
+    const planted: [string, string] = [
+      "menu.tsx",
+      `const A = () => <Item data-slot="hidden-ring" className={cn("outline-hidden", focusRingInset)} />;
+const B = () => <Item data-slot="fill-only" className={cn("focus:bg-accent")} />;
+const C = () => <Item data-slot="selected" className="data-[selected=true]:bg-accent data-[selected=true]:outline-ring" />;
+const D = () => <Item data-slot="ringed" className={cn("focus:bg-accent", focusRingInset)} />;`,
+    ];
+    expect(focusCueGaps(components())).toEqual([]);
+    expect(focusCueGaps([planted])).toEqual([
+      "menu.tsx: fill-only paints a focus fill with no ring",
+      "menu.tsx: hidden-ring hides its outline",
+    ]);
   });
 
   test("each variable a base component reads is a token, its own, or Radix's, and a misspelt one is named", () => {
