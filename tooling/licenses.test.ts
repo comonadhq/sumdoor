@@ -278,14 +278,14 @@ describe("the real tree", () => {
         .map((e) => `${e.name}@${e.version}`),
     );
     const id = (entry: LockEntry) => `${entry.name}@${entry.version}`;
+    const installsOnNoPlatform = (entry: LockEntry) =>
+      entry.meta.os === "none" || entry.meta.cpu === "none";
     const unbundled = new Set(entries.filter((entry) => !isBundled(entry.meta)).map(id));
     const fromTarballs = new Set(
       entries
         .filter(
           (entry) =>
-            entry.meta.os === "none" ||
-            entry.meta.cpu === "none" ||
-            (isBundled(entry.meta) && !unbundled.has(id(entry))),
+            installsOnNoPlatform(entry) || (isBundled(entry.meta) && !unbundled.has(id(entry))),
         )
         .map(id),
     );
