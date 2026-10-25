@@ -47,13 +47,12 @@ function routeResponse(route: ProxyRoute, request: NextRequest): NextResponse {
 export async function proxy(request: NextRequest): Promise<NextResponse> {
   const session = await refreshSession(request);
   const route = proxyRoute(request.nextUrl, session.isSignedIn);
-  if (authOutcome(session.error) !== "unavailable") {
-    return session.apply((refreshed) => routeResponse(route, refreshed));
-  }
-  if (route.kind === "sign-in") {
-    return new NextResponse(PROBLEM_TEXT.unavailable, { status: 503 });
-  }
-  return routeResponse(route, request);
+  const isUnavailable = authOutcome(session.error) === "unavailable";
+  const respond = (forwarded: NextRequest) =>
+    isUnavailable && route.kind === "sign-in"
+      ? new NextResponse(PROBLEM_TEXT.unavailable, { status: 503 })
+      : routeResponse(route, forwarded);
+  return isUnavailable && session.removesSession ? respond(request) : session.apply(respond);
 }
 
 export const config = {

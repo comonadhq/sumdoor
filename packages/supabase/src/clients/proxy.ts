@@ -13,6 +13,7 @@ type CookieWrite = {
 export type RefreshedSession = {
   readonly isSignedIn: boolean;
   readonly error: AuthError | null;
+  readonly removesSession: boolean;
   readonly apply: (respond: (request: NextRequest) => NextResponse) => NextResponse;
 };
 
@@ -37,6 +38,7 @@ export async function refreshSession(request: NextRequest): Promise<RefreshedSes
   return {
     isSignedIn: data !== null,
     error,
+    removesSession: writes.length > 0 && writes.every(({ value }) => value === ""),
     apply: (respond) => {
       for (const { name, value } of writes) request.cookies.set(name, value);
       const response = respond(request);

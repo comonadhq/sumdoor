@@ -16,6 +16,7 @@ import { config, type ProxyRoute, proxy, proxyRoute } from "./proxy";
 const ORIGIN = "http://localhost:3541";
 const NEXT_REFRESH = "refresh-next";
 const OUTAGE_SIGNATURE = "ZG93bg";
+const REFRESH_BEFORE_OUTAGE = "refresh-before-outage";
 const PUBLISHABLE_KEY = "sb_publishable_test";
 
 function sessionCookie(stored: object): string {
@@ -31,12 +32,15 @@ function forwardedSession(response: NextResponse): string | null {
 const gotrue = Bun.serve({
   hostname: "127.0.0.1",
   port: 0,
-  fetch(request) {
+  async fetch(request) {
     if (request.headers.get("apikey") !== PUBLISHABLE_KEY) {
       return Response.json({ message: "Invalid API key" }, { status: 401 });
     }
     if (new URL(request.url).pathname !== "/auth/v1/user") {
-      return Response.json(session(NEXT_REFRESH, NOW + 3600));
+      const refreshed = session(NEXT_REFRESH, NOW + 3600);
+      return (await request.text()).includes(REFRESH_BEFORE_OUTAGE)
+        ? Response.json({ ...refreshed, access_token: accessToken(NOW + 3600, OUTAGE_SIGNATURE) })
+        : Response.json(refreshed);
     }
     if (request.headers.get("authorization")?.endsWith(`.${ISSUED_SIGNATURE}`)) {
       return Response.json(USER);
@@ -194,6 +198,38 @@ describe("proxy with a session cookie", () => {
       body: "Sign-in is not available right now. Try again in a few minutes.",
       cookie: undefined,
     });
+  });
+
+  test("answers 503 and sends the rotated session to the browser when Auth answers 503 after a refresh", async () => {
+    const response = await proxy(
+      new NextRequest(`${ORIGIN}/flow`, {
+        headers: { cookie: sessionCookie(session(REFRESH_BEFORE_OUTAGE, NOW - 60)) },
+      }),
+    );
+
+    expect({
+      status: response.status,
+      browser: refreshTokenIn(response.cookies.get(AUTH_COOKIE)?.value),
+      cacheControl: response.headers.get("cache-control"),
+    }).toEqual({
+      status: 503,
+      browser: NEXT_REFRESH,
+      cacheControl: "private, no-cache, no-store, must-revalidate, max-age=0",
+    });
+  });
+
+  test("rewrites /login and sends the rotated session to the page and the browser when Auth answers 503 after a refresh", async () => {
+    const response = await proxy(
+      new NextRequest(`${ORIGIN}/login`, {
+        headers: { cookie: sessionCookie(session(REFRESH_BEFORE_OUTAGE, NOW - 60)) },
+      }),
+    );
+
+    expect({
+      route: response.headers.get("x-middleware-rewrite"),
+      page: forwardedSession(response),
+      browser: refreshTokenIn(response.cookies.get(AUTH_COOKIE)?.value),
+    }).toEqual({ route: `${ORIGIN}/en-GB/login`, page: NEXT_REFRESH, browser: NEXT_REFRESH });
   });
 
   test.each([
