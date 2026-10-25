@@ -21,7 +21,7 @@ Domain terms: [`glossary.md`](./glossary.md). Rows these views render: [`domain/
 
 ## 2. Tokens
 
-Values below are the S0 starting point (warm neutrals); B06 pins the measured values and the gates in §9 read `globals.css`, not this table. Format: Tailwind v4 `@theme` variables consumed as `bg-card`, `text-muted-foreground`, `border-border`, `text-inflow`, `fill-band-essential`; the role groups are ADR 0007 D1's, `--sidebar-*` aliases resolve to these roles, and the `design-system-check` skill walks a PR against this page.
+The values below are the values that `packages/ui/src/styles/globals.css` pins (DZ-90, B06/S1). §2.4 records what B06/S1 measured from that file. The gates in §9 read `globals.css`, not this table. Format: Tailwind v4 `@theme` variables consumed as `bg-card`, `text-muted-foreground`, `border-border`, `text-inflow`, `fill-band-essential`; the role groups are ADR 0007 D1's, `--sidebar-*` aliases resolve to these roles, and the `design-system-check` skill walks a PR against this page.
 
 ### 2.1 Surfaces, text, borders
 
@@ -30,7 +30,7 @@ Values below are the S0 starting point (warm neutrals); B06 pins the measured va
 | `--background` | `#FFFFFF` | `#0D0D0D` | page |
 | `--foreground` | `#121212` | `#FAFAFA` | body text, primary line |
 | `--card` / `--popover` | `#F7F6F3` | `#121212` | cards, sheets, popovers |
-| `--card-foreground` | = `--foreground` | = `--foreground` | text on cards |
+| `--card-foreground` / `--popover-foreground` | = `--foreground` | = `--foreground` | text on cards and popovers |
 | `--muted` | `#E8E6E1` | `#1C1C1C` | table header, hover rows, chips |
 | `--muted-foreground` | `#616161` | `#8A8A8A` | metadata, secondary text (≥4.5:1 on `--background` and `--card`) |
 | `--accent` | `#EFEEEA` | `#1A1A1A` | selected row, kbd |
@@ -41,6 +41,7 @@ Values below are the S0 starting point (warm neutrals); B06 pins the measured va
 | `--destructive` / `--destructive-foreground` | `#B83737` / `#FFFFFF` | `#FF5C5C` / `#0D0D0D` | destructive actions only; status uses `--danger-*` (§2.2) |
 | `--hatch` | `repeating-linear-gradient(45deg, var(--muted) 0 4px, transparent 4px 8px)` | same with dark `--muted` | "before history" regions, liabilities fill |
 | `--elevation-sheet` | `0 8px 24px rgb(0 0 0 / 0.08)` | `0 8px 24px rgb(0 0 0 / 0.5)` | sheets, popovers, dialogs; the only shadow in the system |
+| `--overlay` | `rgb(0 0 0 / 0.4)` | `rgb(0 0 0 / 0.6)` | the scrim behind a dialog or a sheet (DS-35) |
 
 In light, `--card`, `--popover`, `--accent`, `--muted`, `--border` and `--input` have OKLCH chroma 0.012 or less and hue 80 to 100. The text roles and every dark surface and edge have chroma 0 (DZ-90).
 
@@ -74,6 +75,53 @@ In light, `--card`, `--popover`, `--accent`, `--muted`, `--border` and `--input`
 | `--liability` | `--hatch` over `--band-debt` at 35% | same | liabilities area in the net-worth chart |
 
 Chart furniture: `--chart-grid` = `--border`, `--chart-axis` = `--muted-foreground`, `--chart-cursor` = `--muted-foreground`, reference lines dashed `4 4`.
+
+### 2.4 Measured values (B06/S1)
+
+B06/S1 measured these values on 2026-10-25 from the landed `globals.css`, with `tokens.ts`, `colour.ts` and `pairs.ts` in `packages/ui/src/styles`. `contrast.test.ts` measures them again on every run, so this section is a record and never an input. Each ratio is the lowest WCAG 2.x contrast of the role over its pairs in `pairs.ts`. The gate composites a translucent surface over `--background` first.
+
+| Role | Floor | Pairs per theme | Lowest light | Lowest dark |
+|---|---|---|---|---|
+| `--foreground` | 4.5 | 4 | 15.02 on `--muted` | 16.33 on `--muted` |
+| `--card-foreground` | 4.5 | 1 | 17.33 on `--card` | 17.95 on `--card` |
+| `--popover-foreground` | 4.5 | 1 | 17.33 on `--popover` | 17.95 on `--popover` |
+| `--muted-foreground` | 4.5 | 4 | 4.97 on `--muted` | 4.94 on `--muted` |
+| `--input` | 3 | 4 | 3.08 on `--muted` | 3.06 on `--muted` |
+| `--ring` | 3 | 4 | 15.02 on `--muted` | 11.50 on `--muted` |
+| `--primary` | 3 | 3 | 16.14 on `--accent` | 16.67 on `--accent` |
+| `--primary-foreground` | 4.5 | 1 | 17.95 on `--primary` | 17.95 on `--primary` |
+| `--destructive` | 4.5 | 4 | 4.63 on `--muted` | 5.63 on `--muted` |
+| `--destructive-foreground` | 4.5 | 1 | 5.77 on `--destructive` | 6.42 on `--destructive` |
+| `--inflow` | 4.5 | 5 | 4.64 on `--muted` | 8.88 on `--positive-soft` |
+| `--transfer` | 4.5 | 3 | 5.33 on `--accent` | 5.04 on `--accent` |
+| `--pending` | 4.5 | 3 | 5.33 on `--accent` | 5.04 on `--accent` |
+| `--positive-ink` | 4.5 | 4 | 4.98 on `--accent` | 8.88 on `--positive-soft` |
+| `--warning-ink` | 4.5 | 4 | 4.85 on `--accent` | 9.57 on `--warning-soft` |
+| `--info-ink` | 4.5 | 4 | 5.77 on `--accent` | 6.83 on `--info-soft` |
+| `--danger-ink` | 4.5 | 4 | 5.57 on `--accent` | 6.29 on `--accent` |
+| `--neutral-ink` | 4.5 | 4 | 4.97 on `--neutral-soft` | 4.94 on `--neutral-soft` |
+| `--band-income` | 3 | 2 | 5.54 on `--card` | 7.19 on `--card` |
+| `--band-essential` | 3 | 2 | 6.35 on `--card` | 7.28 on `--card` |
+| `--band-discretionary` | 3 | 2 | 4.45 on `--card` | 8.52 on `--card` |
+| `--band-fees` | 3 | 2 | 5.71 on `--card` | 6.43 on `--card` |
+| `--band-savings` | 3 | 2 | 3.71 on `--card` | 8.99 on `--card` |
+| `--band-debt` | 3 | 2 | 6.22 on `--card` | 6.56 on `--card` |
+| `--band-kept` | 3 | 2 | 3.13 on `--card` | 3.50 on `--card` |
+| `--band-refunds` | 3 | 2 | 3.67 on `--card` | 9.99 on `--card` |
+| `--data` | 3 | 2 | 17.33 on `--card` | 17.95 on `--card` |
+| `--chart-axis` | 4.5 | 2 | 5.73 on `--card` | 5.43 on `--card` |
+| `--chart-cursor` | 3 | 2 | 5.73 on `--card` | 5.43 on `--card` |
+
+That is 80 pairs in each theme: 49 text pairs at 4.5:1 and 31 non-text pairs at 3:1 (DS-37). No pair is below its floor. Light `--band-kept` measures 3.38 on `--background`.
+
+| Measure | Light | Dark |
+|---|---|---|
+| Nearest two bands in OKLab | `--band-savings` and `--band-refunds` 0.0831; `--band-essential` and `--band-debt` 0.0838 | `--band-income` and `--band-savings` 0.0695; `--band-essential` and `--band-debt` 0.0789 |
+| Band separation floor (`SEPARATION_FLOOR`) | 0.065 | 0.065 |
+| OKLab lightness step of `--border` from `--background` | 0.1179 | 0.1178 |
+| OKLCH chroma and hue | `--card` and `--popover` 0.0041 at 91.4, `--accent` 0.0054 at 95.1, `--muted` 0.0071 at 88.6, `--border` 0.0084 at 91.5, `--input` 0.0092 at 91.5; the text roles 0 | every surface, edge and text role 0 |
+
+The separation floor is the one value of this section that a gate reads (`pairs.ts`). No gate holds the border step or the chroma and hue limits of §2.1 yet.
 
 ## 3. Type, shape, density
 
@@ -201,10 +249,11 @@ Shared contract: §1–§5 apply; every view ships `empty`, `partial`, `not_avai
 
 | Gate | Location | Command | Fails when |
 |---|---|---|---|
-| Token mirror | `packages/ui/src/styles/tokens.test.ts` | `bun test` in `packages/ui` | a light token has no dark twin or vice versa; a `--band-*` / status token missing in either theme |
+| Token mirror | `packages/ui/src/styles/tokens.test.ts` over `tokens.ts` | `bun test` in `packages/ui` | a light token has no dark twin or vice versa; a `--band-*` / status token missing in either theme; `tokens.ts` names the line and column of a token outside the four token blocks, a token marked `!important` and an app stylesheet that sets a token (DS-36) |
+| Classes build | `packages/ui/src/styles/classes.test.ts` | same | a class that a component names in `className`, `cn` or `cva` builds no CSS, such as a stock radius, shadow or colour that `globals.css` turns off (DS-35) |
 | Contrast pairs | `packages/ui/src/styles/contrast.test.ts` over `pairs.ts` | same | a declared text pair < 4.5:1, large / non-text < 3:1 (alpha composited); a status ink on its own wash below AA; `--inflow` on `--background`, `--card` or `--positive-soft` below AA in either theme |
-| Band separation | same, `SEPARATION_PAIRS` | same | any two `--band-*` hues closer than the JND floor in OKLab; B06/S1 sets the floor below the nearest pair, dark income and savings at 0.070, or retunes that pair (DZ-90) |
-| Raw palette | `packages/ui/src/styles/raw-palette.test.ts` over `packages/ui/src`, `apps/dashboard/src`, `apps/website/src` | `bun test` in each | a hex, `hsl(`, `oklch(` or a raw Tailwind colour class (`bg-red-500`) outside `globals.css` and `charts/palette.ts`; a `font-serif` or non-tabular class on a money element |
+| Band separation | same, `SEPARATION_PAIRS` | same | any two `--band-*` hues closer than the floor in OKLab, 0.065 (`SEPARATION_FLOOR`). B06/S1 set it below the nearest pair, dark income and savings at 0.0695 (DZ-90, DS-37) |
+| Raw palette | `packages/ui/src/lib/raw-palette.test.ts` over `packages/ui/src`, `apps/dashboard/src`, `apps/website/src` | `bun test` in `packages/ui` | a hex, a colour function (`rgb(`, `hsl(`, `hwb(`, `lab(`, `lch(`, `oklab(`, `oklch(`, `color(`) or a stock Tailwind colour class (`bg-red-500`, `text-white`) outside `globals.css`, `charts/palette.ts` and test files; `font-serif` or `proportional-nums` anywhere in the three roots, until `Amount` (B06/S1b) names a money element (DS-38) |
 | StatusChip word | `packages/ui/src/components/status-chip.test.tsx` + TypeScript | `bun test` | a chip constructed without a word; a status word mapped to two variants |
 | Logo hygiene | `tooling/lint/logo-img.test.ts` | `bun run docs:check` | `next/image` or `<Image>` with a merchant / institution logo source; a logo on an auth route |
 | Chart twin | `packages/ui/src/charts/charts.test.tsx` | `bun test` in `packages/ui` | a chart exported without `DataTableTwin`, `aria-label` or the reduced-motion branch; a paint outside `charts/palette.ts` |
