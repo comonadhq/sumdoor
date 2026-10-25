@@ -142,6 +142,7 @@ const fixture = router({
     await renameOwnUser(ctx.db, input.fullName);
   }),
   readScoped: spaceProcedure.meta({ scope: READ }).query(({ ctx }) => ctx.principal.kind),
+  settingsScoped: spaceProcedure.meta({ scope: READ }).query(({ ctx }) => settingsOf(ctx.db)),
   readUndeclared: spaceProcedure.query(({ ctx }) => ctx.principal.kind),
   renameScoped: spaceProcedure
     .meta({ scope: WRITE })
@@ -358,6 +359,18 @@ describe("spaceProcedure", () => {
       role: "authenticated",
       timeout: "25s",
       claims: { sub: OWNER_ID, role: "authenticated", aal: "aal1" },
+      actor: null,
+    });
+  });
+
+  test.each([
+    ["an API key", () => ownerKey(READ)],
+    ["an OAuth token", () => ownerToken(READ)],
+  ] as const)("gives %s the claims of its User, with no aal", async (_case, principalOf) => {
+    expect(await callerFor(contextFor(database, principalOf())).settingsScoped()).toEqual({
+      role: "authenticated",
+      timeout: "25s",
+      claims: { sub: OWNER_ID, role: "authenticated" },
       actor: null,
     });
   });
