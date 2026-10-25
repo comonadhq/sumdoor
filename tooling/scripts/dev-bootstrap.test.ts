@@ -329,7 +329,8 @@ describe("bun run dev-bootstrap", () => {
     expect(box.repo.calls()).toEqual([`${box.repo.root}/packages/supabase|start`]);
   });
 
-  const unsigned: [string, Answer, string][] = [
+  const signedUp = "7f0b1a52-3c9e-4d41-9a57-2f6d0c8e1b33";
+  const unsigned: [string, Answer, string, readonly string[]][] = [
     [
       "GoTrue refuses the secret key",
       {
@@ -341,14 +342,19 @@ describe("bun run dev-bootstrap", () => {
         },
       },
       "GoTrue answered 401 no_authorization",
+      [GENERATE_LINK],
     ],
     [
-      "no User has the owner's email, so GoTrue signs one up",
-      { status: 200, body: { email: OWNER, verification_type: "signup", hashed_token: "hash{n}" } },
-      `no User had ${OWNER}, so GoTrue created one`,
+      "no User has the owner's email, so GoTrue signs one up and the helper deletes it",
+      {
+        status: 200,
+        body: { id: signedUp, email: OWNER, verification_type: "signup", hashed_token: "hash{n}" },
+      },
+      `no User had ${OWNER}, so GoTrue created one, and sign-in-link deleted it`,
+      [GENERATE_LINK, `gotrue|DELETE /auth/v1/admin/users/${signedUp}|sb_secret_fixture|`],
     ],
   ];
-  for (const [name, answer, problem] of unsigned) {
+  for (const [name, answer, problem, calls] of unsigned) {
     test(`prints no URL map and names the sign-in when ${name}`, () => {
       box.answer(answer);
       expect(box.run()).toEqual({
@@ -356,9 +362,23 @@ describe("bun run dev-bootstrap", () => {
         stdout: "",
         stderr: `${SCRIPT_LINE}sign-in-link: ${problem}\ndev-bootstrap: sign-in-link for ${OWNER} exited 1\nerror: script "dev-bootstrap" exited with code 1\n`,
       });
-      expect(box.repo.calls().filter((line) => line.startsWith("gotrue|"))).toEqual([
-        GENERATE_LINK,
-      ]);
+      expect(box.repo.calls().filter((line) => line.startsWith("gotrue|"))).toEqual([...calls]);
+    });
+  }
+
+  for (const [name, api] of [
+    ["a localhost alias", (supabase: string) => supabase.replace("127.0.0.1", "localhost")],
+    ["a hosted project", () => "https://abcdefghijklmnopqrst.supabase.co"],
+  ] as const) {
+    test(`asks GoTrue for no link when the stack's API is ${name}`, () => {
+      const url = api(box.supabase);
+      writeFileSync(join(box.repo.root, "status.env"), status(url));
+      expect(box.run()).toEqual({
+        exitCode: 1,
+        stdout: "",
+        stderr: `${SCRIPT_LINE}sign-in-link: SUPABASE_URL is ${url}, not a local stack's http://127.0.0.1:<port>\ndev-bootstrap: sign-in-link for ${OWNER} exited 2\nerror: script "dev-bootstrap" exited with code 1\n`,
+      });
+      expect(box.repo.calls().filter((line) => line.startsWith("gotrue|"))).toEqual([]);
     });
   }
 
