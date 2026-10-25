@@ -207,7 +207,9 @@ const fixture = router({
     .query(({ ctx }) => ctx.database !== undefined),
   privilegedHandle: privilegedProcedure.query(({ ctx }) => ctx.database !== undefined),
   internalHandle: internalProcedure.query(({ ctx }) => ctx.database !== undefined),
-  superAdminHandle: superAdminProcedure("governance").query(({ ctx }) => ctx.database !== undefined),
+  superAdminHandle: superAdminProcedure("governance").query(
+    ({ ctx }) => ctx.database !== undefined,
+  ),
   readInMutation: superAdminProcedure("governance").mutation(
     async ({ ctx }) => (await settingsOf(ctx.db))?.role,
   ),
@@ -422,13 +424,16 @@ describe("privilegedProcedure", () => {
     ["a User at AAL1", () => owner],
     ["an API key", () => ownerKey()],
     ["an OAuth token", () => ownerToken()],
-  ] as const)("refuses a write by %s with the CAPABILITY_REQUIRED body", async (_case, principalOf) => {
-    const name = `ladder-refused-${principalOf().kind}`;
-    const caller = callerFor(contextFor(database, principalOf()));
+  ] as const)(
+    "refuses a write by %s with the CAPABILITY_REQUIRED body",
+    async (_case, principalOf) => {
+      const name = `ladder-refused-${principalOf().kind}`;
+      const caller = callerFor(contextFor(database, principalOf()));
 
-    expect(await refusal(caller.mint({ name }))).toEqual(CAPABILITY_REQUIRED);
-    expect(await keysNamed(name)).toBe(0);
-  });
+      expect(await refusal(caller.mint({ name }))).toEqual(CAPABILITY_REQUIRED);
+      expect(await keysNamed(name)).toBe(0);
+    },
+  );
 
   test("admits a write by a User at AAL2", async () => {
     await callerFor(contextFor(database, ownerAal2())).mint({ name: "ladder-aal2" });
