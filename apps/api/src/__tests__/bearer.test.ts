@@ -106,22 +106,27 @@ describe("the bearer middleware on /trpc", () => {
     expect(await res.text()).toBe(UNAUTHORIZED_BODY);
   });
 
-  test.each<[string, () => Record<string, string>, number]>([
-    ["SUPABASE_URL", () => ({ SUPABASE_URL: jwks.supabaseUrl }), 200],
-    ["SUPABASE_JWKS_URL", () => ({ SUPABASE_JWKS_URL: jwks.jwksUrl }), 200],
+  test.each<[string, () => Record<string, string>]>([
+    ["SUPABASE_URL", () => ({ SUPABASE_URL: jwks.supabaseUrl })],
+    ["SUPABASE_JWKS_URL", () => ({ SUPABASE_JWKS_URL: jwks.jwksUrl })],
     [
       "SUPABASE_JWKS_URL, over a SUPABASE_URL that serves no keys",
       () => ({ SUPABASE_JWKS_URL: jwks.jwksUrl, SUPABASE_URL: `${jwks.supabaseUrl}/elsewhere` }),
-      200,
     ],
-    ["neither variable", () => ({}), 401],
-  ])("a Supabase JWT verifies through the JWKS that %s names", async (_case, envOf, status) => {
-    const env = envOf();
-    const jwtApp = createApp({ database, env, router: fixture });
+  ])("a Supabase JWT verifies through the JWKS that %s names", async (_case, envOf) => {
+    const jwtApp = createApp({ database, env: envOf(), router: fixture });
 
     const res = await call(jwtApp, "/trpc/open", { authorization: `Bearer ${ownerJwt}` });
 
-    expect(res.status).toBe(status);
+    expect(res.status).toBe(200);
+  });
+
+  test("with neither SUPABASE_URL nor SUPABASE_JWKS_URL, a valid Supabase JWT answers 401", async () => {
+    const jwtApp = createApp({ database, env: {}, router: fixture });
+
+    const res = await call(jwtApp, "/trpc/open", { authorization: `Bearer ${ownerJwt}` });
+
+    expect(res.status).toBe(401);
   });
 
   test.each([
