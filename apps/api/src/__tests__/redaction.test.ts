@@ -41,6 +41,7 @@ const fixture = router({
     .input(z.object({ secret: z.string() }))
     .query(({ ctx, input }) => ctx.db.execute(sql`select ${input.secret}::int as never`)),
   poke: internalProcedure.mutation(() => "poked"),
+  store: internalProcedure.input(z.object({ n: z.number() })).mutation(() => "stored"),
   divideInSpace: spaceProcedure.query(({ ctx }) => ctx.db.execute(sql`select 1/0 as never`)),
 });
 
@@ -120,6 +121,21 @@ describe("a forced driver error on /trpc", () => {
 });
 
 describe("a client fault that tRPC raises itself", () => {
+  const unreadable = (requestId: string) => ({
+    error: {
+      json: {
+        message: "Invalid input",
+        code: -32600,
+        data: {
+          error: "Invalid input",
+          code: "BAD_REQUEST",
+          reason: "the input could not be read",
+          requestId,
+          httpStatus: 400,
+        },
+      },
+    },
+  });
   const notFound = (requestId: string) => ({
     error: {
       json: {
@@ -146,6 +162,30 @@ describe("a client fault that tRPC raises itself", () => {
 
     expect([res.status, await res.json()]).toEqual([404, notFound("req-method")]);
     expect(loggedLines()).toEqual([]);
+  });
+
+  test.each<[string, string, RequestInit]>([
+    ["connection params that are not JSON", "/trpc/divide?connectionParams=%7Bnot", {}],
+    [
+      "a body of an unknown content type",
+      "/trpc/store",
+      { method: "POST", headers: { "content-type": "text/xml" }, body: "<n>1</n>" },
+    ],
+  ])("%s answer 400 BAD_REQUEST and log no unhandled error", async (_case, path, init) => {
+    const headers = { "x-internal-key": KEY, "x-request-id": "req-unread", ...init.headers };
+    const res = await app.request(path, { ...init, headers });
+
+    expect([res.status, await res.json()]).toEqual([400, unreadable("unknown")]);
+    expect(loggedLines()).toEqual([]);
+  });
+
+  test("a body too large answers the same 400 body", () => {
+    expect(errorBody(new TRPCError({ code: "PAYLOAD_TOO_LARGE" }), "req-large")).toEqual({
+      error: "Invalid input",
+      code: "BAD_REQUEST",
+      reason: "the input could not be read",
+      requestId: "req-large",
+    });
   });
 });
 
