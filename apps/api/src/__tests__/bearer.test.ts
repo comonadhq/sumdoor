@@ -88,13 +88,16 @@ describe("the bearer middleware on /trpc", () => {
     expect(await res.json()).toEqual({ result: { data: { json: "anonymous" } } });
   });
 
-  test("the seeded API key reaches a private procedure as its owner, in the owner's Space", async () => {
-    const res = await call(app, "/trpc/whoami", { authorization: `Bearer ${SEED_PAT_READ}` });
+  test.each(["Bearer", "bearer"])(
+    "the seeded API key after %s reaches a private procedure as its owner, in the owner's Space",
+    async (scheme) => {
+      const res = await call(app, "/trpc/whoami", { authorization: `${scheme} ${SEED_PAT_READ}` });
 
-    expect(await res.json()).toEqual({
-      result: { data: { json: { kind: "api_key", userId: OWNER_ID, spaceId: ownerSpace } } },
-    });
-  });
+      expect(await res.json()).toEqual({
+        result: { data: { json: { kind: "api_key", userId: OWNER_ID, spaceId: ownerSpace } } },
+      });
+    },
+  );
 
   test.each([
     ["an unknown API key", "Bearer nech_pat_neverMintedAnywhere0000000000000000000000"],
