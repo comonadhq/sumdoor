@@ -238,6 +238,26 @@ describe("proxy with a session cookie", () => {
     }).toEqual({ route: `${ORIGIN}/en-GB/login`, page: NEXT_REFRESH, browser: NEXT_REFRESH });
   });
 
+  test("answers 503 and sends the rotated session to the browser when a refresh that shrinks a chunked session meets a 503", async () => {
+    const stored = sessionCookieValue({
+      ...session(REFRESH_BEFORE_OUTAGE, NOW - 60),
+      user: { ...USER, user_metadata: { note: "x".repeat(4000) } },
+    });
+    const response = await proxy(
+      new NextRequest(`${ORIGIN}/flow`, {
+        headers: {
+          cookie: `${AUTH_COOKIE}.0=${stored.slice(0, 3000)}; ${AUTH_COOKIE}.1=${stored.slice(3000)}`,
+        },
+      }),
+    );
+
+    expect({
+      status: response.status,
+      browser: refreshTokenIn(response.cookies.get(AUTH_COOKIE)?.value),
+      chunks: [0, 1].map((chunk) => response.cookies.get(`${AUTH_COOKIE}.${chunk}`)?.value),
+    }).toEqual({ status: 503, browser: NEXT_REFRESH, chunks: ["", ""] });
+  });
+
   test.each([
     ["an unexpired session", NOW + 3600],
     ["an expired session", NOW - 60],
