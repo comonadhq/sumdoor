@@ -110,7 +110,7 @@ On the **shared default stack, never** run `supabase db reset` or the `db:reset`
 3. The code typed on `/verify` signs in and goes to the `next` of `/login`. `safeNext` keeps only a path on the dashboard's own origin, so an off-origin `next` lands on `/`. A sign-in from the link lands on `/`.
 4. `/login` shows a Google or Apple button only when `NEXT_PUBLIC_AUTH_GOOGLE` or `NEXT_PUBLIC_AUTH_APPLE` is `true` (DEPLOYMENT §5.2). Both are unset on every local stack, and the local Auth has no Google or Apple provider.
 
-The local Auth has no `[auth.email.smtp]` and sends to Mailpit, so `[auth.rate_limit] email_sent = 2` does not stop its mail (measured on lane `ops`). One `login.spec.ts` run sends four sign-in mails. The rendered config sets `[auth.rate_limit]` to 30 sign-in requests and 30 code or link verifications in 5 minutes. The local Auth applies neither limit, because its container has no `GOTRUE_RATE_LIMIT_HEADER`: 33 wrong codes in a row each got `403 otp_expired`, and none got `429` (measured on lane `ops`). B04/S2b measures the hosted limits and the IP that they count.
+The local Auth has no `[auth.email.smtp]` and sends to Mailpit, so `[auth.rate_limit] email_sent = 2` does not stop its mail (measured on lane `ops`). The rendered config sets `[auth.rate_limit]` to 30 sign-in requests and 30 code or link verifications in 5 minutes. The local Auth applies neither limit, because its container has no `GOTRUE_RATE_LIMIT_HEADER`: 33 wrong codes in a row each got `403 otp_expired`, and none got `429` (measured on lane `ops`). B04/S2b measures the hosted limits and the IP that they count.
 
 ```sh
 bun tooling/auth/mint-user.ts --email <email>                    # a confirmed User and its Space on your lane stack
