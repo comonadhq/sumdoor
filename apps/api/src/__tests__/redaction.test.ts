@@ -42,6 +42,8 @@ const fixture = router({
     .query(({ ctx, input }) => ctx.db.execute(sql`select ${input.secret}::int as never`)),
   poke: internalProcedure.mutation(() => "poked"),
   store: internalProcedure.input(z.object({ n: z.number() })).mutation(() => "stored"),
+  word: internalProcedure.input(z.string()).query(() => "read"),
+  pick: internalProcedure.input(z.object({ ids: z.array(z.guid()) })).query(() => "picked"),
   divideInSpace: spaceProcedure.query(({ ctx }) => ctx.db.execute(sql`select 1/0 as never`)),
 });
 
@@ -111,6 +113,32 @@ describe("a forced driver error on /trpc", () => {
             code: "BAD_REQUEST",
             reason: "secret: Invalid input: expected string, received number",
             requestId: "req-input",
+            httpStatus: 400,
+          },
+        },
+      },
+    });
+    expect(loggedLines()).toEqual([]);
+  });
+
+  test.each([
+    ["a root input has no path", "word", 7, "Invalid input: expected string, received number"],
+    ["a nested path joins its segments with dots", "pick", { ids: ["7"] }, "ids.0: Invalid GUID"],
+  ])("the 400 reason of a refused input: %s", async (_case, door, json, reason) => {
+    const input = encodeURIComponent(JSON.stringify({ json }));
+    const res = await wireCall(`/trpc/${door}?input=${input}`, "req-path");
+
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({
+      error: {
+        json: {
+          message: "Invalid input",
+          code: -32600,
+          data: {
+            error: "Invalid input",
+            code: "BAD_REQUEST",
+            reason,
+            requestId: "req-path",
             httpStatus: 400,
           },
         },
