@@ -102,7 +102,7 @@ export const EXCEPTIONS: readonly LicenceException[] = [
       "browser-support data tables that `next` depends on; package.json declares CC-BY-4.0 and the package's LICENSE file is the Creative Commons Attribution 4.0 International text — a permissive attribution licence on data, credited by the package's row in NOTICE.md §2.2",
   },
   {
-    package: "geist",
+    package: "geist@1.7.2",
     licence: "OFL-1.1",
     reason:
       "the Geist and Geist Mono fonts that next/font loads in apps/dashboard (ADR 0007 D2); package.json declares `SIL OPEN FONT LICENSE`, which is not an SPDX id, and the package's LICENSE.txt is the SIL Open Font License 1.1 text under the copyright line `Copyright (c) 2023 Vercel, in collaboration with basement.studio`, which names no Reserved Font Name; OFL-1.1 passes for it through FONT_PACKAGES alone",

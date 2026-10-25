@@ -48,6 +48,7 @@ import {
   parseJsonc,
   parseLockfile,
   parseSpdx,
+  POLICY,
   REPO_ROOT,
   readSection,
   redactUrls,
@@ -338,6 +339,23 @@ describe("the real tree", () => {
       const source = inRepoSourcePath(entry);
       if (source !== null) expect(staged).toContain(source);
     }
+  });
+
+  test("the geist row covers only the version in bun.lock, so another version with a free-text licence needs a new row", () => {
+    const geist = entries.find((entry) => entry.name === "geist");
+    const declared = "SIL OPEN FONT LICENSE";
+    const judge = (version: string, text: string) =>
+      judgeLicence({ name: "geist", version, declared: text, patched: false }, POLICY);
+    expect(judge(geist?.version ?? "", declared)).toMatchObject({
+      ok: true,
+      licence: "OFL-1.1",
+      basis: "exception",
+    });
+    expect(judge("99.0.0", "Proprietary. All rights reserved.")).toMatchObject({
+      ok: false,
+      basis: "unlisted",
+      reason: "not an SPDX expression: needs an EXCEPTIONS row",
+    });
   });
 
   test("every EXCEPTIONS row carries a licence and a reason, and none names a refused licence", () => {
