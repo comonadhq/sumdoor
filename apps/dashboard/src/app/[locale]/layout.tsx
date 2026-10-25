@@ -1,4 +1,6 @@
 import "@nech/ui/globals.css";
+import { GeistMono } from "geist/font/mono";
+import { GeistSans } from "geist/font/sans";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ThemeProvider } from "next-themes";
@@ -13,7 +15,11 @@ export default async function LocaleLayout({ children, params }: LayoutProps<"/[
   const { locale } = await params;
   if (locale !== LOCALE) notFound();
   return (
-    <html lang={LOCALE} suppressHydrationWarning>
+    <html
+      lang={LOCALE}
+      className={`${GeistSans.variable} ${GeistMono.variable}`}
+      suppressHydrationWarning
+    >
       <body>
         <ThemeProvider
           attribute="class"

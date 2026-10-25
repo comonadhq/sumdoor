@@ -16,4 +16,16 @@ describe("LocaleLayout", () => {
 
     expect(layout).toMatchObject({ type: "html", props: { lang: "en-GB" } });
   });
+
+  test("puts the Geist and Geist Mono variables on <html>, where the font roles read them", async () => {
+    const layout = await LocaleLayout({
+      children: null,
+      params: Promise.resolve({ locale: "en-GB" }),
+    });
+
+    expect(layout).toMatchObject({
+      type: "html",
+      props: { className: "variable--font-geist-sans variable--font-geist-mono" },
+    });
+  });
 });

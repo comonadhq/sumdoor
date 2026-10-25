@@ -64,6 +64,23 @@
 
   --shadow-*: initial;
   --shadow-sheet: var(--elevation-sheet);
+
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --font-serif: initial;
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
+
+  --radius-*: initial;
+  --radius-sm: calc(var(--radius) - 2px);
+  --radius-md: var(--radius);
+  --radius-table: 0px;
+
+  --spacing-row: 45px;
+  --spacing-header: 70px;
+  --spacing-rail: 70px;
+  --spacing-sheet: 480px;
+  --spacing-amount: 168px;
 }
 
 :root {
@@ -164,6 +181,7 @@
   --sidebar-accent: var(--accent);
   --sidebar-border: var(--border);
   --sidebar-ring: var(--ring);
+  --radius: 6px;
 }
 
 @layer base {
@@ -174,5 +192,6 @@
   body {
     background-color: var(--background);
     color: var(--foreground);
+    @apply text-sm antialiased;
   }
 }

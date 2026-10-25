@@ -87,8 +87,8 @@ export type Policy = {
   vendored: readonly VendoredSource[];
 };
 
-// OFL-1.1 is allowed only for these packages (ADR 0001 D4); the fonts arrive with B06/S1.
-export const FONT_PACKAGES: readonly string[] = [];
+// OFL-1.1 is allowed only for these packages (ADR 0001 D4).
+export const FONT_PACKAGES: readonly string[] = ["geist"];
 
 // Anything neither allowed nor refused, each row's licence read by hand from the package's own
 // files. A row a PR adds is approved by that PR's pr-review-hardening reviewer and named, with its
@@ -100,6 +100,12 @@ export const EXCEPTIONS: readonly LicenceException[] = [
     licence: "CC-BY-4.0",
     reason:
       "browser-support data tables that `next` depends on; package.json declares CC-BY-4.0 and the package's LICENSE file is the Creative Commons Attribution 4.0 International text — a permissive attribution licence on data, credited by the package's row in NOTICE.md §2.2",
+  },
+  {
+    package: "geist",
+    licence: "OFL-1.1",
+    reason:
+      "the Geist and Geist Mono fonts that next/font loads in apps/dashboard (ADR 0007 D2); package.json declares `SIL OPEN FONT LICENSE`, which is not an SPDX id, and the package's LICENSE.txt is the SIL Open Font License 1.1 text under the copyright line `Copyright (c) 2023 Vercel, in collaboration with basement.studio`, which names no Reserved Font Name; OFL-1.1 passes for it through FONT_PACKAGES alone",
   },
 ];
 

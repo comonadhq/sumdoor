@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     "./globals.css": "./src/styles/globals.css",
-    "./postcss.config": "./postcss.config.mjs"
+    "./postcss.config": "./postcss.config.mjs",
+    "./components/*": "./src/components/*.tsx"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -13,6 +14,8 @@
     "test": "bun test"
   },
   "dependencies": {
+    "lucide-react": "catalog:",
+    "react": "catalog:",
     "tailwindcss": "catalog:",
     "tw-animate-css": "catalog:"
   },
@@ -20,7 +23,10 @@
     "@nech/tsconfig": "workspace:*",
     "@tailwindcss/postcss": "catalog:",
     "@types/bun": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
     "postcss": "8.5.29",
+    "react-dom": "catalog:",
     "typescript": "catalog:"
   }
 }
