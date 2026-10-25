@@ -31,7 +31,7 @@ function on(foreground: string, backgrounds: readonly string[], kind: PairKind):
   return backgrounds.map((background) => ({ foreground, background, kind }));
 }
 
-// Source: the role pairs of the P4 gallery that DZ-90 measured in both themes.
+// Source: the role pairs of the P4 gallery that DZ-90 measured, and the popover pairs of DS-37.
 export const PAIRS: readonly Pair[] = [
   ...on("foreground", SURFACES, "text"),
   ...on("card-foreground", ["card"], "text"),
