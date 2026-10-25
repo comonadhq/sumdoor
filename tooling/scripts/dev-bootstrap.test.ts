@@ -17,6 +17,8 @@ import { appPorts, DEFAULT_APP_BASE, DEFAULT_PROJECT_ID } from "../stack/lanes";
 
 const REPO = resolve(import.meta.dir, "../..");
 const SCRIPT = "tooling/scripts/dev-bootstrap.sh";
+const SIGN_IN_LINK = "tooling/auth/sign-in-link.ts";
+const OWNER = "owner@nech.localhost";
 const SYSTEM_TOOLS = [
   "bash",
   "sh",
@@ -33,16 +35,17 @@ const SYSTEM_TOOLS = [
 ];
 const PORTS = appPorts(DEFAULT_APP_BASE);
 
-const STATUS = [
-  "Stopped services: [supabase_imgproxy_nech supabase_pooler_nech]",
-  'API_URL="http://127.0.0.1:59921"',
-  'DB_URL="postgresql://postgres:postgres@127.0.0.1:59922/postgres"',
-  'STUDIO_URL="http://127.0.0.1:59923"',
-  'MAILPIT_URL="http://127.0.0.1:59924"',
-  'PUBLISHABLE_KEY="sb_publishable_fixture"',
-  'SECRET_KEY="sb_secret_fixture"',
-  "",
-].join("\n");
+const status = (supabase: string) =>
+  [
+    "Stopped services: [supabase_imgproxy_nech supabase_pooler_nech]",
+    `API_URL="${supabase}"`,
+    'DB_URL="postgresql://postgres:postgres@127.0.0.1:59922/postgres"',
+    'STUDIO_URL="http://127.0.0.1:59923"',
+    'MAILPIT_URL="http://127.0.0.1:59924"',
+    'PUBLISHABLE_KEY="sb_publishable_fixture"',
+    'SECRET_KEY="sb_secret_fixture"',
+    "",
+  ].join("\n");
 
 const FAKES = {
   docker: '#!/bin/sh\n[ "$1" = info ] && [ -e "$FAKE_UP/dockerd" ]\n',
@@ -57,28 +60,59 @@ printf 'apt-get|%s\\n' "$*" >> "$FAKE_LOG"
 cp "$(dirname "$0")/pkg/docker" "$(dirname "$0")/pkg/dockerd" "$(dirname "$0")/"
 `;
 
-const URL_MAP = [
-  `default stack · project ${DEFAULT_PROJECT_ID}`,
-  `  dashboard  http://localhost:${PORTS.dashboard}`,
-  `  api        http://localhost:${PORTS.api}`,
-  "  supabase   http://127.0.0.1:59921",
-  "  db         127.0.0.1:59922",
-  "  studio     http://127.0.0.1:59923",
-  "  mailpit    http://127.0.0.1:59924",
-  "  logs       .cache/dev-bootstrap/",
-  "",
-].join("\n");
+const FAKE_GOTRUE = `import { appendFileSync, readFileSync } from "node:fs";
+let calls = 0;
+const server = Bun.serve({
+  hostname: "127.0.0.1",
+  port: 0,
+  async fetch(request) {
+    calls += 1;
+    const line = [request.method + " " + new URL(request.url).pathname, request.headers.get("apikey"), request.headers.get("authorization") ?? "no bearer", await request.text()];
+    appendFileSync(process.env.FAKE_LOG, "gotrue|" + line.join("|") + "\\n");
+    const answer = JSON.parse(readFileSync(process.env.FAKE_GOTRUE_ANSWER, "utf8").replaceAll("{n}", String(calls)));
+    return Response.json(answer.body, { status: answer.status });
+  },
+});
+console.log(server.port);
+`;
 
-const BOOTSTRAP_ENV = [
-  "PORT=3502",
-  "DATABASE_URL=postgresql://nech_api:nech_api@127.0.0.1:54822/postgres",
-  "NECH_CORS_ORIGINS=",
-  "SUPABASE_URL=http://127.0.0.1:59921",
-  "NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:59921",
-  "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_fixture",
-  "SUPABASE_SECRET_KEY=sb_secret_fixture",
-  "",
-].join("\n");
+interface Answer {
+  readonly status: number;
+  readonly body: Readonly<Record<string, unknown>>;
+}
+
+const MAGIC_LINK: Answer = {
+  status: 200,
+  body: { email: OWNER, verification_type: "magiclink", hashed_token: "hash{n}" },
+};
+
+const GENERATE_LINK = `gotrue|POST /auth/v1/admin/generate_link|sb_secret_fixture|no bearer|${JSON.stringify({ type: "magiclink", email: OWNER })}`;
+
+const urlMap = (supabase: string, tokenHash: string) =>
+  [
+    `default stack · project ${DEFAULT_PROJECT_ID}`,
+    `  dashboard  http://localhost:${PORTS.dashboard}`,
+    `  sign-in    http://localhost:${PORTS.dashboard}/verify?token_hash=${tokenHash}`,
+    `  api        http://localhost:${PORTS.api}`,
+    `  supabase   ${supabase}`,
+    "  db         127.0.0.1:59922",
+    "  studio     http://127.0.0.1:59923",
+    "  mailpit    http://127.0.0.1:59924",
+    "  logs       .cache/dev-bootstrap/",
+    "",
+  ].join("\n");
+
+const bootstrapEnv = (supabase: string) =>
+  [
+    "PORT=3502",
+    "DATABASE_URL=postgresql://nech_api:nech_api@127.0.0.1:54822/postgres",
+    "NECH_CORS_ORIGINS=",
+    `SUPABASE_URL=${supabase}`,
+    `NEXT_PUBLIC_SUPABASE_URL=${supabase}`,
+    "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_fixture",
+    "SUPABASE_SECRET_KEY=sb_secret_fixture",
+    "",
+  ].join("\n");
 
 const SCRIPT_LINE = "$ bash tooling/scripts/dev-bootstrap.sh\n";
 
@@ -106,20 +140,23 @@ interface Bootstrap {
   readonly repo: StackRepo;
   readonly bin: string;
   readonly up: string;
+  readonly supabase: string;
+  readonly gotrue: Bun.Subprocess<"ignore", "pipe", "inherit">;
+  readonly answer: (answer: Answer) => void;
   readonly run: () => Run;
 }
 
-function bootstrapRepo(): Bootstrap {
+async function bootstrapRepo(): Promise<Bootstrap> {
   const repo = stackRepo();
   try {
-    return fill(repo);
+    return await fill(repo);
   } catch (error) {
     repo.cleanup();
     throw error;
   }
 }
 
-function fill(repo: StackRepo): Bootstrap {
+async function fill(repo: StackRepo): Promise<Bootstrap> {
   const bin = join(repo.root, "bin");
   const up = join(bin, "up");
   mkdirSync(up);
@@ -130,20 +167,37 @@ function fill(repo: StackRepo): Bootstrap {
     if (path === null) throw new Error(`${tool} is not in /usr/bin or /bin`);
     symlinkSync(path, join(bin, tool));
   }
-  mkdirSync(dirname(join(repo.root, SCRIPT)), { recursive: true });
-  copyFileSync(join(REPO, SCRIPT), join(repo.root, SCRIPT));
+  for (const file of [SCRIPT, SIGN_IN_LINK]) {
+    mkdirSync(dirname(join(repo.root, file)), { recursive: true });
+    copyFileSync(join(REPO, file), join(repo.root, file));
+  }
   mkdirSync(join(repo.root, "node_modules"));
-  writeFileSync(join(repo.root, "status.env"), STATUS);
   writeFileSync(join(repo.root, "apps/api/package.json"), devScript("api", PORTS.api));
   writeFileSync(
     join(repo.root, "apps/dashboard/package.json"),
     devScript("dashboard", PORTS.dashboard),
   );
   writeFileSync(join(up, "dockerd"), "");
+  const answerFile = join(bin, "gotrue.json");
+  const answer = (value: Answer) => writeFileSync(answerFile, JSON.stringify(value));
+  answer(MAGIC_LINK);
+  writeFileSync(join(bin, "gotrue.ts"), FAKE_GOTRUE);
+  const gotrue = Bun.spawn({
+    cmd: [process.execPath, join(bin, "gotrue.ts")],
+    env: { FAKE_LOG: repo.log, FAKE_GOTRUE_ANSWER: answerFile },
+    stdin: "ignore",
+    stdout: "pipe",
+    stderr: "inherit",
+  });
+  const supabase = `http://127.0.0.1:${(await outputUntil(gotrue.stdout, "\n")).trim()}`;
+  writeFileSync(join(repo.root, "status.env"), status(supabase));
   return {
     repo,
     bin,
     up,
+    supabase,
+    gotrue,
+    answer,
     run: () => repo.bun(["run", "dev-bootstrap"], { PATH: bin, FAKE_UP: up }),
   };
 }
@@ -157,30 +211,39 @@ function devCalls(repo: StackRepo): string[] {
 
 describe("bun run dev-bootstrap", () => {
   let box: Bootstrap;
-  beforeEach(() => {
-    box = bootstrapRepo();
+  beforeEach(async () => {
+    box = await bootstrapRepo();
   });
-  afterEach(() => box.repo.cleanup());
+  afterEach(async () => {
+    box.gotrue.kill();
+    await box.gotrue.exited;
+    box.repo.cleanup();
+  });
 
-  test("run twice, starts the stack and each app once, writes .env and prints one URL map", () => {
+  test("run twice, starts the stack and each app once, writes .env and prints the URL map with a new sign-in link", () => {
     const { repo } = box;
     const pkg = `${repo.root}/packages/supabase`;
     const first = box.run();
-    expect(first).toEqual({ exitCode: 0, stdout: URL_MAP, stderr: SCRIPT_LINE });
+    expect(first).toEqual({
+      exitCode: 0,
+      stdout: urlMap(box.supabase, "hash1"),
+      stderr: SCRIPT_LINE,
+    });
     expect(repo.calls().filter((line) => !line.startsWith("dev|"))).toEqual([
       `${pkg}|start`,
       `${pkg}|status -o env`,
+      GENERATE_LINK,
     ]);
     expect(devCalls(repo)).toEqual(["dev|api", "dev|dashboard"]);
-    expect(readFileSync(join(repo.root, ".env"), "utf8")).toBe(BOOTSTRAP_ENV);
+    expect(readFileSync(join(repo.root, ".env"), "utf8")).toBe(bootstrapEnv(box.supabase));
     expect(readlinkSync(join(repo.root, "apps/api/.env"))).toBe("../../.env");
     expect(readlinkSync(join(repo.root, "apps/dashboard/.env"))).toBe("../../.env");
 
     const second = box.run();
-    expect(second).toEqual(first);
+    expect(second).toEqual({ ...first, stdout: urlMap(box.supabase, "hash2") });
     expect(readdirSync(repo.root).filter((name) => name.startsWith(".env.bak-"))).toEqual([]);
     expect(devCalls(repo)).toEqual(["dev|api", "dev|dashboard"]);
-    expect(readFileSync(join(repo.root, ".env"), "utf8")).toBe(BOOTSTRAP_ENV);
+    expect(readFileSync(join(repo.root, ".env"), "utf8")).toBe(bootstrapEnv(box.supabase));
   });
 
   for (const [app, other] of [
@@ -192,10 +255,11 @@ describe("bun run dev-bootstrap", () => {
       writeFileSync(join(box.up, String(PORTS[other])), "");
       writeFileSync(join(box.repo.root, `apps/${app}/package.json`), devScript(app, port, 1));
       const run = box.repo.spawn(["run", "dev-bootstrap"], { PATH: box.bin, FAKE_UP: box.up });
-      const printed = await outputUntil(run.stdout, URL_MAP);
+      const map = urlMap(box.supabase, "hash1");
+      const printed = await outputUntil(run.stdout, map);
       const answeredBeforeTheMap = existsSync(join(box.up, String(port)));
       expect({ printed, answeredBeforeTheMap, exitCode: await run.exited }).toEqual({
-        printed: URL_MAP,
+        printed: map,
         answeredBeforeTheMap: true,
         exitCode: 0,
       });
@@ -215,8 +279,8 @@ describe("bun run dev-bootstrap", () => {
       [
         "SUPABASE_SECRET_KEY=sb_secret_fixture",
         "AI_GATEWAY_API_KEY=kept",
-        "SUPABASE_URL=http://127.0.0.1:59921",
-        "NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:59921",
+        `SUPABASE_URL=${box.supabase}`,
+        `NEXT_PUBLIC_SUPABASE_URL=${box.supabase}`,
         "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_fixture",
         "",
       ].join("\n"),
@@ -225,7 +289,7 @@ describe("bun run dev-bootstrap", () => {
 
   test("starts the Docker daemon when Docker is installed and its daemon is not running", () => {
     rmSync(join(box.up, "dockerd"));
-    expect(box.run()).toMatchObject({ exitCode: 0, stdout: URL_MAP });
+    expect(box.run()).toMatchObject({ exitCode: 0, stdout: urlMap(box.supabase, "hash1") });
     expect(box.repo.calls().filter((line) => line.startsWith("dockerd|"))).toEqual(["dockerd|"]);
   });
 
@@ -239,7 +303,11 @@ describe("bun run dev-bootstrap", () => {
     rmSync(join(up, "dockerd"));
     executable(join(bin, "apt-get"), FAKE_APT_GET);
     const run = repo.bun(["run", "dev-bootstrap"], { PATH: bin, FAKE_UP: up, FAKE_UID: "0" });
-    expect(run).toEqual({ exitCode: 0, stdout: URL_MAP, stderr: SCRIPT_LINE });
+    expect(run).toEqual({
+      exitCode: 0,
+      stdout: urlMap(box.supabase, "hash1"),
+      stderr: SCRIPT_LINE,
+    });
     expect(repo.calls().filter((line) => /^(apt-get|dockerd)\|/.test(line))).toEqual([
       "apt-get|update",
       "apt-get|install -y docker.io",
@@ -260,6 +328,62 @@ describe("bun run dev-bootstrap", () => {
     });
     expect(box.repo.calls()).toEqual([`${box.repo.root}/packages/supabase|start`]);
   });
+
+  const signedUp = "7f0b1a52-3c9e-4d41-9a57-2f6d0c8e1b33";
+  const unsigned: [string, Answer, string, readonly string[]][] = [
+    [
+      "GoTrue refuses the secret key",
+      {
+        status: 401,
+        body: {
+          code: 401,
+          error_code: "no_authorization",
+          msg: "This endpoint requires a valid Bearer token",
+        },
+      },
+      "GoTrue answered 401 no_authorization",
+      [GENERATE_LINK],
+    ],
+    [
+      "no User has the owner's email, so GoTrue signs one up and the helper deletes it",
+      {
+        status: 200,
+        body: { id: signedUp, email: OWNER, verification_type: "signup", hashed_token: "hash{n}" },
+      },
+      `no User had ${OWNER}, so GoTrue created one, and sign-in-link deleted it`,
+      [
+        GENERATE_LINK,
+        `gotrue|DELETE /auth/v1/admin/users/${signedUp}|sb_secret_fixture|no bearer|`,
+      ],
+    ],
+  ];
+  for (const [name, answer, problem, calls] of unsigned) {
+    test(`prints no URL map and names the sign-in when ${name}`, () => {
+      box.answer(answer);
+      expect(box.run()).toEqual({
+        exitCode: 1,
+        stdout: "",
+        stderr: `${SCRIPT_LINE}sign-in-link: ${problem}\ndev-bootstrap: sign-in-link for ${OWNER} exited 1\nerror: script "dev-bootstrap" exited with code 1\n`,
+      });
+      expect(box.repo.calls().filter((line) => line.startsWith("gotrue|"))).toEqual([...calls]);
+    });
+  }
+
+  for (const [name, api] of [
+    ["a localhost alias", (supabase: string) => supabase.replace("127.0.0.1", "localhost")],
+    ["a hosted project", () => "https://abcdefghijklmnopqrst.supabase.co"],
+  ] as const) {
+    test(`asks GoTrue for no link when the stack's API is ${name}`, () => {
+      const url = api(box.supabase);
+      writeFileSync(join(box.repo.root, "status.env"), status(url));
+      expect(box.run()).toEqual({
+        exitCode: 1,
+        stdout: "",
+        stderr: `${SCRIPT_LINE}sign-in-link: SUPABASE_URL is ${url}, not a local stack's http://127.0.0.1:<port>\ndev-bootstrap: sign-in-link for ${OWNER} exited 2\nerror: script "dev-bootstrap" exited with code 1\n`,
+      });
+      expect(box.repo.calls().filter((line) => line.startsWith("gotrue|"))).toEqual([]);
+    });
+  }
 
   const refused: [string, (box: Bootstrap) => void, (box: Bootstrap) => void, string][] = [
     [
@@ -325,7 +449,7 @@ describe("bun run dev-bootstrap", () => {
       expect(existsSync(join(box.repo.root, ".cache"))).toBe(false);
 
       heal(box);
-      expect(box.run()).toMatchObject({ exitCode: 0, stdout: URL_MAP });
+      expect(box.run()).toMatchObject({ exitCode: 0, stdout: urlMap(box.supabase, "hash1") });
     });
   }
 });

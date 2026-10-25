@@ -1,0 +1,7 @@
+{
+  "extends": "@nech/tsconfig/nextjs.json",
+  "compilerOptions": {
+    "types": ["node"]
+  },
+  "include": ["src"]
+}
