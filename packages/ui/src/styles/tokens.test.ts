@@ -174,6 +174,17 @@ describe("tokens.ts reads globals.css with a CSS parser and reports line and col
     ]);
   });
 
+  test("escaped token declarations and references resolve to the same role", () => {
+    const sheet = sheetOf(
+      sheetCss({
+        root: String.raw`--c\61rd: #fff;`,
+        theme: String.raw`--color-card: var(--ca\rd);`,
+      }),
+    );
+    const resolved = resolveTheme(sheet, "light");
+    expect(resolved.ok ? resolved.values.get("--color-card") : resolved.problems).toEqual("#fff");
+  });
+
   test.each([
     ["a fallback when the name is unknown", "--a: var(--nope, var(--card));", ["#fff"], []],
     [
