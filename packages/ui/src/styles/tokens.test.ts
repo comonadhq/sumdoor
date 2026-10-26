@@ -241,6 +241,17 @@ describe("token mirror", () => {
 });
 
 describe("app stylesheets", () => {
+  test.each([String.raw`--c\61rd`, String.raw`\2d\2d card`, String.raw`--ca\rd`])(
+    "an escaped %s property cannot override a shared token",
+    (name) => {
+      expect(
+        appStylesheetProblems(`:root { ${name}: white; }`, "app.css", loadTokens()).map(
+          formatProblem,
+        ),
+      ).toEqual(["app.css:1:9 --card sets a token of packages/ui/src/styles/globals.css"]);
+    },
+  );
+
   test("no stylesheet under apps/*/src sets a token of globals.css or declares @theme", () => {
     const sheet = loadTokens();
     const problems = appStylesheets(REPO_ROOT).flatMap((file) =>
