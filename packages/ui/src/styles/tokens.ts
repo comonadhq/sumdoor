@@ -60,9 +60,27 @@ type Tree =
   | { readonly ok: true; readonly root: Root }
   | { readonly ok: false; readonly problem: Problem };
 
+// Source: https://www.w3.org/TR/css-syntax-3/#consume-escaped-code-point
+function decodeCssIdentifier(value: string): string {
+  return value.replace(
+    /\\(?:([0-9a-f]{1,6})(?:\r\n|[ \t\n\r\f])?|([^\n\r\f]))/giu,
+    (_match: string, hex: string | undefined, escaped: string | undefined) => {
+      if (hex === undefined) return escaped ?? "";
+      const point = Number.parseInt(hex, 16);
+      return point === 0 || point > 0x10ffff || (point >= 0xd800 && point <= 0xdfff)
+        ? "\uFFFD"
+        : String.fromCodePoint(point);
+    },
+  );
+}
+
 function parse(css: string, file: string): Tree {
   try {
-    return { ok: true, root: postcss.parse(css, { from: file }) };
+    const root = postcss.parse(css, { from: file });
+    root.walkDecls((declaration) => {
+      declaration.prop = decodeCssIdentifier(declaration.prop);
+    });
+    return { ok: true, root };
   } catch (error) {
     if (!(error instanceof CssSyntaxError)) throw error;
     return {
@@ -219,7 +237,7 @@ function substitute(value: string, lookup: Lookup): string | undefined {
     if (close === undefined) return out + value.slice(index);
     const inner = value.slice(start + 4, close);
     const comma = topLevelComma(inner);
-    const name = (comma < 0 ? inner : inner.slice(0, comma)).trim();
+    const name = decodeCssIdentifier((comma < 0 ? inner : inner.slice(0, comma)).trim());
     const replaced = lookup(name, comma < 0 ? undefined : inner.slice(comma + 1).trim());
     if (replaced === undefined) return undefined;
     out += value.slice(index, start) + replaced;
