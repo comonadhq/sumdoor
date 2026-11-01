@@ -5,6 +5,7 @@
 - **Deciders:** Alex (owner)
 - **Implements:** D29 (pending shown, edits migrate to posted), D43/D45 (CSV first, then banks over the same months), D65 (replayable runtime: two-step cursors, `import_batches.undone_at`); binding corrections — identity, I4b, I18, I19, I20, dedup tiers, pending carry-over
 - **Amended:** 2026-10-08 by DZ-72 — Context evidence restated as Provider contracts and Nech's own constraints; no decision changed; 2026-10-08 by DZ-81 — the erasure of a whole Space is the one exception to "never deleted" (§D7, Consequences)
+- **Amended:** 2026-11-01 by DZ-91 — same-id Provider modifications preserve I1 and I5 through the compatibility prerequisite T40 before B09/S3 and S5.
 - **Amended by:** 0022 (DZ-81) — the erasure exception to "never deleted" (§D7)
 - **Builds on:** 0003 (minor units), 0004 D5 (several Connections per Institution), 0008 (providers), 0012 (`effective_date`, FX re-snapshot)
 - **Context:** Ledger · Connections
@@ -41,7 +42,7 @@ Implements the dedup rules.
 
 | Tier | Key | Action |
 |---|---|---|
-| 1 | `(account_id, provider_txn_id)` | upsert in place; `modified[]` applies, `removed[]` tombstones |
+| 1 | `(account_id, provider_txn_id)` | upsert through DZ-91; `modified[]` applies or is held, `removed[]` tombstones |
 | 1.5 | `(account_id, provider_bank_ref)` (Salt Edge `extra.id`) | treat as the same row across Connection ids |
 | 2 | Plaid `pending_transaction_id` → `pending_provider_id` | pending → posted carry-over (§D4) |
 | 2b | §D4's pending-link rule when a Provider gives no pending id (Salt Edge) | pending → posted carry-over (§D4) |
@@ -63,7 +64,9 @@ Implements D29, I4 and I5. A pending row renders greyed with a badge and counts 
 | Descriptor | normalised-descriptor similarity ≥ 0.6 after stripping `PENDING` / `PENDING -` and processor prefixes (`SQ *`, `PAYPAL *`) |
 | Assignment | one-to-one, best score first (descriptor, then amount, then date distance); ties go to the review queue |
 
-The tier-4 fingerprint is never used for this link: a tip or a `PENDING` prefix changes it. Once linked, category, notes, tags, attachments, splits, `transfer_id`, `recurring_series_id`, `flow_type_override` and `locked_fields` move to the posted row, and FX is re-snapshotted at the new `effective_date` unless `base_amount_minor` is locked (ADR 0012 D3). If `amount_minor` changed, the row is flagged `splits_stale` and enters the review queue instead of auto-merging (I1). The pending row gets `superseded_by_id` → the posted row and stays hidden, never deleted. A pending row **missing** from a newer pending set is not dropped: it stays pending while its link window is open (`effective_date` + 7 days), linking by the rule above if its posted row arrives; when the window closes unlinked it is superseded with no successor (`superseded_by_id` null, `status = excluded`), hidden from lists and reports, and — if it carried a user edit — listed in the review queue so the owner can re-attach it. A `modified[]` or `removed[]` entry addressed to a merged or superseded row applies to its canonical.
+The tier-4 fingerprint is never used for this link: a tip or a `PENDING` prefix changes it. Once linked, category, notes, tags, attachments, splits, `transfer_id`, `recurring_series_id`, `flow_type_override` and `locked_fields` move to the posted row, and FX is re-snapshotted at the new `effective_date` unless `base_amount_minor` is locked (ADR 0012 D3). If `amount_minor` changed, the row is flagged `splits_stale` and enters the review queue instead of auto-merging (I1). The pending row gets `superseded_by_id` → the posted row and stays hidden, never deleted. A pending row **missing** from a newer pending set is not dropped: it stays pending while its link window is open (`effective_date` + 7 days), linking by the rule above if its posted row arrives; when the window closes unlinked it is superseded with no successor (`superseded_by_id` null, `status = excluded`), hidden from lists and reports, and — if it carried a user edit — listed in the review queue so the owner can re-attach it. A `modified[]` or `removed[]` entry addressed to a merged or superseded row targets its canonical. Same-id modifications follow DZ-91 before they change the active row.
+
+> **Amended 2026-11-01 by the board — same-id Provider modifications (DZ-91).** Replaced: “A `modified[]` or `removed[]` entry addressed to a merged or superseded row applies to its canonical.” A reader could apply an incompatible modification directly and reject the whole sync page under I1. What holds: DZ-91. Source: PR #365, T40 (#381).
 
 ### D5 — `sync_from_date` cutover makes CSV overlap the exception (I18)
 
