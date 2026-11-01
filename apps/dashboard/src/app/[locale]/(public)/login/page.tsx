@@ -1,3 +1,4 @@
+import { Button } from "@nech/ui/components/button";
 import { Problem } from "../problem";
 import { enabledProviders, type Provider } from "../providers";
 import { safeNext } from "../safe-next";
@@ -13,7 +14,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/[locale]/l
   const { next, error } = await searchParams;
   const target = safeNext(typeof next === "string" ? next : null);
   return (
-    <main>
+    <main className="grid max-w-sheet gap-4 p-4 md:p-6">
       <h1>Sign in to Nech</h1>
       <Problem
         id="provider-problem"
@@ -24,7 +25,9 @@ export default async function LoginPage({ searchParams }: PageProps<"/[locale]/l
         <form key={provider} action={continueWithProvider}>
           <input type="hidden" name="provider" value={provider} />
           <input type="hidden" name="next" value={target} />
-          <button type="submit">{PROVIDER_BUTTON[provider]}</button>
+          <Button type="submit" variant="outline">
+            {PROVIDER_BUTTON[provider]}
+          </Button>
         </form>
       ))}
     </main>
