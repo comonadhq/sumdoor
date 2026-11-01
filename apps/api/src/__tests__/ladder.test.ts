@@ -35,6 +35,7 @@ import {
   asServiceRole,
   contextFor,
   fullNameOf,
+  keepUserRow,
   loginAs,
   OWNER_ID,
   openDatabase,
@@ -42,6 +43,7 @@ import {
   spaceIdOf,
   spaceOfSpaceRow,
   userPrincipal,
+  userRowOf,
 } from "./harness";
 
 const database = openDatabase();
@@ -49,8 +51,10 @@ let owner: SpacePrincipal;
 let adminSpace: string;
 let admin: SpacePrincipal;
 let errorLog: Mock<typeof console.error>;
+let ownerSnapshot: string;
 
 beforeAll(async () => {
+  ownerSnapshot = await userRowOf(database, OWNER_ID);
   owner = userPrincipal(OWNER_ID, await spaceIdOf(database, OWNER_ID));
   adminSpace = await spaceIdOf(database, ADMIN_ID);
   admin = userPrincipal(ADMIN_ID, adminSpace, "aal2");
@@ -61,7 +65,11 @@ afterAll(async () => {
     database,
     sql`delete from private.platform_settings where key like 'ladder.%'`,
   );
-  await database.$client.end();
+  try {
+    expect(await userRowOf(database, OWNER_ID)).toBe(ownerSnapshot);
+  } finally {
+    await database.$client.end();
+  }
 });
 beforeEach(() => {
   errorLog = spyOn(console, "error").mockImplementation(() => {});
@@ -391,29 +399,31 @@ describe("a rung that wraps next() in a transaction", () => {
   });
 
   test("the same write without the throw commits", async () => {
+    const restoreOwner = await keepUserRow(database, OWNER_ID);
     const before = await fullNameOf(database, OWNER_ID);
     const caller = callerFor(contextFor(database, owner));
     try {
       await caller.rename({ fullName: "committed" });
       expect(await fullNameOf(database, OWNER_ID)).toBe("committed");
     } finally {
-      await caller.rename({ fullName: typeof before === "string" ? before : null });
+      await restoreOwner();
     }
     expect(await fullNameOf(database, OWNER_ID)).toBe(before);
   });
 
   test("a planted rung that returns { ok: false } without throwing commits the write", async () => {
-    const before = await fullNameOf(database, OWNER_ID);
+    const restoreOwner = await keepUserRow(database, OWNER_ID);
     const caller = callerFor(contextFor(database, owner));
     try {
       expect(await refusal(caller.leakyRenameThenFail({ fullName: "leaked" }))).toEqual(INTERNAL);
       expect(await fullNameOf(database, OWNER_ID)).toBe("leaked");
     } finally {
-      await caller.rename({ fullName: typeof before === "string" ? before : null });
+      await restoreOwner();
     }
   });
 
   test("a rowScoped door that throws after its write leaves the row as it was", async () => {
+    const restoreOwner = await keepUserRow(database, OWNER_ID);
     const before = await fullNameOf(database, OWNER_ID);
     const caller = callerFor(contextFor(database, owner));
     const id = owner.spaceId;
@@ -425,7 +435,7 @@ describe("a rung that wraps next() in a transaction", () => {
       await caller.renameInSpace({ id, fullName: "committed" });
       expect(await fullNameOf(database, OWNER_ID)).toBe("committed");
     } finally {
-      await caller.rename({ fullName: typeof before === "string" ? before : null });
+      await restoreOwner();
     }
   });
 
@@ -522,11 +532,6 @@ describe("privateProcedure", () => {
 });
 
 describe("the Scope a door declares in its meta", () => {
-  const restoreOwnerName = (before: unknown) =>
-    callerFor(contextFor(database, owner)).rename({
-      fullName: typeof before === "string" ? before : null,
-    });
-
   test.each([
     ["a User, on a door that declares a Scope", () => owner, "readScoped"],
     ["a User, on a door that declares none", () => owner, "readUndeclared"],
@@ -538,12 +543,12 @@ describe("the Scope a door declares in its meta", () => {
   });
 
   test("admits a write by an API key that holds the declared Scope", async () => {
-    const before = await fullNameOf(database, OWNER_ID);
+    const restoreOwner = await keepUserRow(database, OWNER_ID);
     try {
       await callerFor(contextFor(database, ownerKey(WRITE))).renameScoped({ fullName: "scoped" });
       expect(await fullNameOf(database, OWNER_ID)).toBe("scoped");
     } finally {
-      await restoreOwnerName(before);
+      await restoreOwner();
     }
   });
 
@@ -553,6 +558,7 @@ describe("the Scope a door declares in its meta", () => {
   ] as const)(
     "refuses a write by %s without the declared Scope with SCOPE_REQUIRED naming it, and writes nothing",
     async (_case, principalOf) => {
+      const restoreOwner = await keepUserRow(database, OWNER_ID);
       const before = await fullNameOf(database, OWNER_ID);
       try {
         const caller = callerFor(contextFor(database, principalOf()));
@@ -561,19 +567,20 @@ describe("the Scope a door declares in its meta", () => {
         );
         expect(await fullNameOf(database, OWNER_ID)).toBe(before);
       } finally {
-        await restoreOwnerName(before);
+        await restoreOwner();
       }
     },
   );
 
   test("refuses a write by an API key on a door that declares no Scope, and writes nothing", async () => {
+    const restoreOwner = await keepUserRow(database, OWNER_ID);
     const before = await fullNameOf(database, OWNER_ID);
     try {
       const caller = callerFor(contextFor(database, ownerKey(READ, WRITE)));
       expect(await refusal(caller.rename({ fullName: "undeclared" }))).toEqual(SCOPE_UNDECLARED);
       expect(await fullNameOf(database, OWNER_ID)).toBe(before);
     } finally {
-      await restoreOwnerName(before);
+      await restoreOwner();
     }
   });
 
