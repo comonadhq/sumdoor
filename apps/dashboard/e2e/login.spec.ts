@@ -288,3 +288,48 @@ test.describe("sign-in", { tag: "@lane:spine" }, () => {
     });
   }
 });
+
+test.describe("the sign-in pages on the tokens", { tag: "@lane:spine" }, () => {
+  for (const path of ["/login", "/verify"]) {
+    test(`on ${path}, the email field has the --input edge and the submit button the --primary fill`, async ({
+      page,
+    }) => {
+      await page.goto(path);
+      const paint = await page.evaluate(() => {
+        const role = (name: string) => {
+          const probe = document.createElement("i");
+          probe.style.color = `var(${name})`;
+          document.body.append(probe);
+          const colour = getComputedStyle(probe).color;
+          probe.remove();
+          return colour;
+        };
+        const style = (selector: string) => {
+          const element = document.querySelector(selector);
+          return element === null ? null : getComputedStyle(element);
+        };
+        const field = style("input[type=email]");
+        const submit = style("button[type=submit]");
+        return {
+          field: [field?.borderTopWidth, field?.borderTopColor],
+          submit: submit?.backgroundColor,
+          roles: { input: role("--input"), primary: role("--primary") },
+        };
+      });
+      expect(paint.field).toEqual(["1px", paint.roles.input]);
+      expect(paint.submit).toBe(paint.roles.primary);
+    });
+  }
+
+  for (const theme of ["light", "dark"] as const) {
+    test(`a ${theme} system theme puts .${theme} on <html> and the ${theme} roles on the page`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme: theme });
+      await page.goto("/login");
+      const html = page.locator("html");
+      await expect(html).toHaveClass(new RegExp(`(?:^|\\s)${theme}(?:\\s|$)`));
+      await expect(html).toHaveCSS("color-scheme", theme);
+    });
+  }
+});

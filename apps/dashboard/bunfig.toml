@@ -1,2 +1,2 @@
 [test]
-preload = ["next/dist/server/node-environment-baseline"]
+preload = ["next/dist/server/node-environment-baseline", "./src/test/next-font-local.ts"]
