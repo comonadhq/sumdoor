@@ -32,6 +32,7 @@ import {
   type Installer,
   inRepoSourcePath,
   installAllPlatforms,
+  isBundled,
   isOwnStub,
   isPatched,
   isPlatformSpecific,
@@ -43,6 +44,7 @@ import {
   localTree,
   main,
   type PackageReport,
+  POLICY,
   type Policy,
   parseJsonc,
   parseLockfile,
@@ -97,6 +99,7 @@ type Pkg = {
   meta?: Json; // more lock metadata (dependencies, peerDependencies, optionalPeers)
   installed?: boolean;
   layout?: "store" | "hoisted";
+  lockKey?: string;
 };
 type Tree = { packages: Pkg[]; patched?: string[]; noticeRows?: string[]; dirs?: string[] };
 
@@ -136,7 +139,7 @@ function makeTree(tree: Tree): string {
           const meta = { ...(pkg.os ? { os: pkg.os, cpu: "arm64" } : {}), ...pkg.meta };
           const resolved = pkg.resolved === undefined ? [] : [pkg.resolved];
           return [
-            pkg.name,
+            pkg.lockKey ?? pkg.name,
             pkg.spec ? [ident, meta, ...resolved] : [ident, "", meta, "sha512-fixture"],
           ];
         }),
@@ -274,21 +277,26 @@ describe("the real tree", () => {
         .filter((entry) => !isWorkspace(entry) && !isOwnStub(entry))
         .map((e) => `${e.name}@${e.version}`),
     );
-    // `--os=* --cpu=*` places every platform's binary, so only the entries Bun installs on no
-    // platform — os or cpu "none" in bun.lock — are read from their lock-pinned tarballs.
-    const nowhere = new Set(
+    const id = (entry: LockEntry) => `${entry.name}@${entry.version}`;
+    const installsOnNoPlatform = (entry: LockEntry) =>
+      entry.meta.os === "none" || entry.meta.cpu === "none";
+    const unbundled = new Set(entries.filter((entry) => !isBundled(entry.meta)).map(id));
+    const fromTarballs = new Set(
       entries
-        .filter((entry) => entry.meta.os === "none" || entry.meta.cpu === "none")
-        .map((e) => `${e.name}@${e.version}`),
+        .filter(
+          (entry) =>
+            installsOnNoPlatform(entry) || (isBundled(entry.meta) && !unbundled.has(id(entry))),
+        )
+        .map(id),
     );
-    expect(nowhere.size).toBeGreaterThan(0);
+    expect(fromTarballs.size).toBeGreaterThan(0);
     const proc = Bun.spawnSync(
       [process.execPath, join(REPO_ROOT, "tooling/licenses.ts"), "--check"],
       { cwd: REPO_ROOT },
     );
     const output = `${proc.stdout.toString()}${proc.stderr.toString()}`;
     expect(output).toContain(
-      `licenses: clean — ${ids.size} packages judged on an all-platform install (${nowhere.size} from lock-pinned tarballs)`,
+      `licenses: clean — ${ids.size} packages judged on an all-platform install (${fromTarballs.size} from lock-pinned tarballs)`,
     );
     expect(proc.exitCode).toBe(0);
   }, 300_000);
@@ -330,6 +338,23 @@ describe("the real tree", () => {
       const source = inRepoSourcePath(entry);
       if (source !== null) expect(staged).toContain(source);
     }
+  });
+
+  test("the geist row covers only the version in bun.lock, so another version with a free-text licence needs a new row", () => {
+    const geist = entries.find((entry) => entry.name === "geist");
+    const declared = "SIL OPEN FONT LICENSE";
+    const judge = (version: string, text: string) =>
+      judgeLicence({ name: "geist", version, declared: text, patched: false }, POLICY);
+    expect(judge(geist?.version ?? "", declared)).toMatchObject({
+      ok: true,
+      licence: "OFL-1.1",
+      basis: "exception",
+    });
+    expect(judge("99.0.0", "Proprietary. All rights reserved.")).toMatchObject({
+      ok: false,
+      basis: "unlisted",
+      reason: "not an SPDX expression: needs an EXCEPTIONS row",
+    });
   });
 
   test("every EXCEPTIONS row carries a licence and a reason, and none names a refused licence", () => {
@@ -620,13 +645,20 @@ describe("VENDORED rows (NOTICE.md §2.1)", () => {
   const unlisted =
     "VENDORED packages/ui/src/fixture/: no NOTICE.md §2.1 row names fixture components, its path and MIT";
 
-  test("a §2.1 row naming the component, its path and its licence passes", () => {
+  test("a §2.1 row naming the component, its path and its licence passes, also with a note after the licence", () => {
     expect(checkVendored(vendored(), notice(good), exists)).toEqual([]);
+    const noted = good.replace("| MIT |", "| MIT (confirmed from the registry) |");
+    expect(checkVendored(vendored(), notice(noted), exists)).toEqual([]);
   });
 
   test.each([
     ["another path", good.replace("src/fixture/", "src/other/")],
     ["another licence", good.replace("| MIT |", "| ISC |")],
+    [
+      "a refused licence that holds the letters mit",
+      good.replace("| MIT |", "| Apache-2.0, permitted |"),
+    ],
+    ["MIT only after another licence", good.replace("| MIT |", "| GPL-3.0 (not MIT) |")],
     ["another component", good.replace("fixture components", "other parts")],
   ])("a §2.1 row naming %s fails", (_, row) => {
     expect(checkVendored(vendored(), notice(row), exists)).toEqual([unlisted]);
@@ -1094,6 +1126,51 @@ describe("platform packages: judged on every platform, failing closed", () => {
     const failing = await run(root, ["--check"], policy(), never);
     expect(failing.output).toContain("licenses: --local must not run the all-platform install");
     expect(failing.code).toBe(1);
+  });
+});
+
+describe("bundled packages: installed inside their parent, judged from their lock-pinned tarball", () => {
+  const bundled: Pkg = {
+    name: "fixture-bundled",
+    lockKey: "fixture-wasm/fixture-bundled",
+    dep: "none",
+    meta: { bundled: true },
+    installed: false,
+  };
+  const read = (license: string) =>
+    planted({
+      fetched: new Map([
+        ["fixture-bundled@1.0.0", { name: bundled.name, version: "1.0.0", license }],
+      ]),
+    });
+
+  test("a bundled package read from its lock-pinned tarball is judged: GPL fails, MIT passes", async () => {
+    const gpl = await check({ packages: [...base, bundled] }, policy(), read("GPL-3.0-only"));
+    expect(gpl.output).toContain("FAIL fixture-bundled@1.0.0: GPL-3.0-only");
+    expect(gpl.code).toBe(1);
+    const mit = await check({ packages: [...base, bundled] }, policy(), read("MIT"));
+    expect(mit.code).toBe(0);
+    const table = (await run(mit.root, [], policy(), read("MIT"))).output;
+    expect(table).toMatch(/fixture-bundled\s+1\.0\.0\s+MIT\s+ok \(lock-pinned tarball\)/);
+  });
+
+  test("a bundled package whose lock-pinned tarball could not be read fails with the reason", async () => {
+    const unfetched = new Map([["fixture-bundled@1.0.0", "GET planted: HTTP 404"]]);
+    const { code, output } = await check(
+      { packages: [...base, bundled] },
+      policy(),
+      planted({ unfetched }),
+    );
+    expect(output).toContain(
+      "FAIL fixture-bundled@1.0.0: bundled package not placed by `bun install --os='*' --cpu='*'` and its lock-pinned tarball could not be read (GET planted: HTTP 404): its licence cannot be judged, so it fails",
+    );
+    expect(code).toBe(1);
+  });
+
+  test("--local lists a bundled package that its parent keeps as not judged", async () => {
+    const local = await run(makeTree({ packages: [...base, bundled] }), ["--local"]);
+    expect(local.output).toMatch(/fixture-bundled\s+1\.0\.0\s+—\s+not judged/);
+    expect(local.code).toBe(0);
   });
 });
 
