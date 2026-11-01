@@ -1,5 +1,5 @@
-import { createDatabase, type Database } from "@nech/db";
-import { sql } from "drizzle-orm";
+import { createDatabase, type Database, users } from "@nech/db";
+import { getTableColumns, sql } from "drizzle-orm";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { z } from "zod";
 import type { Aal, SpacePrincipal } from "../api/resolve-principal";
@@ -59,6 +59,47 @@ export async function fullNameOf(database: Database, userId: string): Promise<un
     sql`select full_name from public.users where id = ${userId}`,
   );
   return row?.full_name;
+}
+
+export async function userRowOf(database: Database, userId: string): Promise<string> {
+  const [row] = await asServiceRole(
+    database,
+    sql`select to_jsonb(u)::text as snapshot from public.users u where id = ${userId}`,
+  );
+  return z.object({ snapshot: z.string() }).parse(row).snapshot;
+}
+
+export async function keepUserRow(
+  database: Database,
+  userId: string,
+): Promise<() => Promise<void>> {
+  const host = new URL(DATABASE_URL).hostname;
+  if (host !== "127.0.0.1" && host !== "localhost" && host !== "[::1]") {
+    throw new Error("User fixture restoration requires a local test stack");
+  }
+  const snapshot = await userRowOf(database, userId);
+  return async () => {
+    if ((await userRowOf(database, userId)) !== snapshot) {
+      const maintenance = openDatabase(loginAs("postgres", "postgres"));
+      const columns = sql.join(
+        Object.values(getTableColumns(users)).map((column) => sql.identifier(column.name)),
+        sql`, `,
+      );
+      try {
+        await maintenance.transaction(async (tx) => {
+          await tx.execute(sql`set local session_replication_role = replica`);
+          await tx.execute(sql`update public.users set (${columns}) =
+            (select ${columns} from jsonb_populate_record(null::public.users, ${snapshot}::jsonb))
+            where id = ${userId}`);
+        });
+      } finally {
+        await maintenance.$client.end();
+      }
+    }
+    if ((await userRowOf(database, userId)) !== snapshot) {
+      throw new Error("The complete borrowed User row was not restored");
+    }
+  };
 }
 
 export async function keepPatReadLastUsed(database: Database): Promise<() => Promise<unknown>> {

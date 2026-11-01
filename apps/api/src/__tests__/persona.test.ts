@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
-import { rlsContextStatement } from "../api/roles";
 import { createApp } from "../app";
 import type { Transaction } from "../trpc/context";
 import {
@@ -15,6 +14,7 @@ import {
   ADMIN_ID,
   fullNameOf,
   keepPatReadLastUsed,
+  keepUserRow,
   OTHER_ID,
   OWNER_ID,
   openDatabase,
@@ -22,7 +22,7 @@ import {
   serveJwks,
   spaceIdOf,
   type TestJwks,
-  userPrincipal,
+  userRowOf,
 } from "./harness";
 
 const database = openDatabase();
@@ -40,6 +40,7 @@ let seeded: Seeded;
 let jwks: TestJwks;
 let restorePatRead: () => Promise<unknown>;
 let app: ReturnType<typeof createApp>;
+let ownerSnapshot: string;
 
 const RENAME = z.object({ userId: z.guid(), fullName: z.string().nullable() });
 
@@ -175,14 +176,8 @@ const PROFILE_WRITE_REQUIRED: Answer = {
   },
 };
 
-async function setOwnerFullName(fullName: string | null) {
-  await database.transaction(async (tx) => {
-    await tx.execute(rlsContextStatement(userPrincipal(OWNER_ID, seeded.ownerSpace)));
-    await tx.execute(sql`update public.users set full_name = ${fullName} where id = ${OWNER_ID}`);
-  });
-}
-
 beforeAll(async () => {
+  ownerSnapshot = await userRowOf(database, OWNER_ID);
   seeded = {
     ownerSpace: await spaceIdOf(database, OWNER_ID),
     otherSpace: await spaceIdOf(database, OTHER_ID),
@@ -197,9 +192,13 @@ beforeAll(async () => {
   });
 });
 afterAll(async () => {
-  await jwks.stop();
-  await restorePatRead();
-  await database.$client.end();
+  try {
+    await jwks.stop();
+    await restorePatRead();
+    expect(await userRowOf(database, OWNER_ID)).toBe(ownerSnapshot);
+  } finally {
+    await database.$client.end();
+  }
 });
 
 const READS: [string, Persona, Door, (s: Seeded) => Answer][] = [
@@ -307,6 +306,7 @@ const WRITES: [string, Persona, Answer, boolean][] = [
 
 describe("persona writes on /trpc", () => {
   test.each(WRITES)("%s", async (_pair, persona, answer, writes) => {
+    const restoreOwner = await keepUserRow(database, OWNER_ID);
     const before = await fullNameOf(database, OWNER_ID);
     try {
       expect(await call(persona, "rename", { userId: OWNER_ID, fullName: NEW_NAME })).toEqual(
@@ -314,7 +314,7 @@ describe("persona writes on /trpc", () => {
       );
       expect(await fullNameOf(database, OWNER_ID)).toBe(writes ? NEW_NAME : before);
     } finally {
-      await setOwnerFullName(typeof before === "string" ? before : null);
+      await restoreOwner();
     }
   });
 });
