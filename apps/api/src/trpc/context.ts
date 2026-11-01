@@ -1,0 +1,28 @@
+import type { Database } from "@nech/db";
+import type { SpacePrincipal } from "../api/resolve-principal";
+
+export type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
+
+export type Context = {
+  readonly database: Database;
+  readonly requestId: string;
+  readonly principal: SpacePrincipal | null;
+  readonly internalKeyPresented: string | undefined;
+  readonly internalApiKey: string | undefined;
+};
+
+export function createContext(input: {
+  readonly database: Database;
+  readonly requestId: string;
+  readonly principal: SpacePrincipal | null;
+  readonly request: Request;
+  readonly internalApiKey: string | undefined;
+}): Context {
+  return {
+    database: input.database,
+    requestId: input.requestId,
+    principal: input.principal,
+    internalKeyPresented: input.request.headers.get("x-internal-key") ?? undefined,
+    internalApiKey: input.internalApiKey,
+  };
+}

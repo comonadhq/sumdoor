@@ -38,17 +38,18 @@ The licence is confirmed from the installed package by the block named in the la
 ### 2.2 Dependency licences (generated)
 
 <!-- licenses:begin -->
-_Rendered by `bun tooling/licenses.ts --write` from `bun.lock` and an all-platform install of it; never edited by hand. Counted: the 110 packages reachable from the `dependencies` of `apps/*`, production dependencies only, transitively; Nech's own packages — its workspaces and the `file:` sources under `tooling/stubs/` — are walked through and never counted._
+_Rendered by `bun tooling/licenses.ts --write` from `bun.lock` and an all-platform install of it; never edited by hand. Counted: the 117 packages reachable from the `dependencies` of `apps/*`, production dependencies only, transitively; Nech's own packages — its workspaces and the `file:` sources under `tooling/stubs/` — are walked through and never counted._
 
 | Licence | Packages |
 |---|---|
-| MIT | 101 |
-| Apache-2.0 | 3 |
+| MIT | 105 |
+| Apache-2.0 | 5 |
 | ISC | 2 |
 | 0BSD | 1 |
 | BSD-3-Clause | 1 |
 | CC-BY-4.0 | 1 |
 | OFL-1.1 | 1 |
+| Unlicense | 1 |
 
 Shipped packages outside MIT, ISC, BSD-2-Clause, BSD-3-Clause, 0BSD, CC0-1.0 and Unlicense:
 
@@ -58,9 +59,11 @@ Shipped packages outside MIT, ISC, BSD-2-Clause, BSD-3-Clause, 0BSD, CC0-1.0 and
 | `baseline-browser-mapping` | Apache-2.0 |
 | `caniuse-lite` | CC-BY-4.0 |
 | `class-variance-authority` | Apache-2.0 |
+| `drizzle-orm` | Apache-2.0 |
 | `geist` | OFL-1.1 |
+| `typescript` | Apache-2.0 |
 
-Not counted: 8 platform-specific binary packages (`os`/`cpu`-restricted in `bun.lock`); a deployment installs only its own platform's, and the check judges every one of them.
+Not counted: 28 platform-specific binary packages (`os`/`cpu`-restricted in `bun.lock`); a deployment installs only its own platform's, and the check judges every one of them.
 <!-- licenses:end -->
 
 ### 2.3 Data sources and services
