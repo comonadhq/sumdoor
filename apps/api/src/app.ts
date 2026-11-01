@@ -1,5 +1,69 @@
+import type { Database } from "@nech/db";
+import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import { Hono } from "hono";
+import { requestId } from "hono/request-id";
+import { refusalOfThrown } from "./api/errors";
+import { createPrincipalResolver, jwksFrom } from "./api/resolve-principal";
 import { apiCors } from "./cors";
+import { type AuthVariables, bearerAuth } from "./rest/middleware/auth";
 import { health } from "./routes/health";
+import { createContext } from "./trpc/context";
+import type { LadderRouter } from "./trpc/init";
 
-export const app = new Hono().use(apiCors(process.env)).route("/", health);
+type AppEnv = Parameters<typeof apiCors>[0] &
+  Parameters<typeof jwksFrom>[0] &
+  Readonly<{ INTERNAL_API_KEY?: string | undefined }>;
+
+const isBlank = (value: string | undefined) => value === undefined || value.trim() === "";
+
+function logMissingEnv(env: AppEnv): void {
+  const missing = [
+    ...(env.INTERNAL_API_KEY === undefined || env.INTERNAL_API_KEY === ""
+      ? ["INTERNAL_API_KEY"]
+      : []),
+    ...(isBlank(env.SUPABASE_URL) && isBlank(env.SUPABASE_JWKS_URL) ? ["SUPABASE_URL"] : []),
+  ];
+  for (const variable of missing) {
+    console.error(JSON.stringify({ level: "error", event: "missing_env", variable }));
+  }
+}
+
+export function createApp(deps: {
+  readonly database: Database;
+  readonly env: AppEnv;
+  readonly router: LadderRouter;
+}) {
+  const { database, env, router } = deps;
+  logMissingEnv(env);
+  const { resolve } = createPrincipalResolver({ database, jwks: jwksFrom(env) });
+  return new Hono<{ Variables: AuthVariables }>()
+    .onError((error, c) => {
+      const { status, body } = refusalOfThrown(error, {
+        requestId: c.get("requestId"),
+        path: c.req.path,
+        type: c.req.method,
+        principalKind: c.get("principal")?.kind ?? null,
+      });
+      return c.json(body, status);
+    })
+    .use(apiCors(env))
+    .use(requestId())
+    .route("/", health)
+    .use("/trpc/*", bearerAuth(resolve))
+    .all("/trpc/*", (c) =>
+      fetchRequestHandler({
+        endpoint: "/trpc",
+        req: c.req.raw,
+        router,
+        allowBatching: false,
+        createContext: () =>
+          createContext({
+            database,
+            requestId: c.get("requestId"),
+            principal: c.get("principal"),
+            request: c.req.raw,
+            internalApiKey: env.INTERNAL_API_KEY,
+          }),
+      }),
+    );
+}
