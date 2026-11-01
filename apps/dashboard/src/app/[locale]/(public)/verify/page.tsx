@@ -6,14 +6,14 @@ export default async function VerifyPage({ searchParams }: PageProps<"/[locale]/
   const { next, token_hash: tokenHash } = await searchParams;
   if (typeof tokenHash === "string") {
     return (
-      <main>
+      <main className="grid max-w-sheet gap-4 p-4 md:p-6">
         <h1>Sign in to Nech</h1>
         <LinkForm tokenHash={tokenHash} />
       </main>
     );
   }
   return (
-    <main>
+    <main className="grid max-w-sheet gap-4 p-4 md:p-6">
       <h1>Enter your code</h1>
       <CodeForm
         email={await signInEmail()}

@@ -13,7 +13,10 @@
   },
   "dependencies": {
     "@nech/supabase": "workspace:*",
+    "@nech/ui": "workspace:*",
+    "geist": "catalog:",
     "next": "catalog:",
+    "next-themes": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
     "zod": "catalog:"
@@ -21,6 +24,7 @@
   "devDependencies": {
     "@nech/tsconfig": "workspace:*",
     "@playwright/test": "1.64.0",
+    "@tailwindcss/postcss": "catalog:",
     "@types/bun": "catalog:",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
