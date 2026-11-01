@@ -228,6 +228,7 @@
 | Term | Identifier | Meaning | Aliases to avoid |
 |---|---|---|---|
 | **Activity** | `activities` (`band` notify \| audit) | Event log: the notify band is user-facing, the audit band is history with `undo`; every Door mutation emits ≥1 audit row (I13). | "notification" (a band), "log", "event" alone |
+| **Undo receipt** | `activity_undo_receipts(space_id, activity_id)` | Durable completion of one Activity's database inverse. The receipt commits with the inverse and prevents another execution. B09/S6 owns it (DS-174). | "audit emission" for completion |
 | **Undo** | `activities.undo` | Inverse payload on an audit Activity; the undo trail for merges, imports and Rule runs (D65). | "revert", "rollback" |
 | **Notification setting** | `notification_settings(space_id, type, channel, enabled)` | One row per changed cell; no row = the Notification matrix default; Security and Legal notices are locked (DZ-76). | "preferences" |
 | **Notification matrix** | `NOTIFICATION_DEFINITIONS` (`packages/notifications/src/registry.ts`) | Per notify type: priority, class, channel defaults, combine rule, copy key, entity scope, digest slot and an optional send-time relevance check; in-app is always on (DZ-76). | "preferences table" |
