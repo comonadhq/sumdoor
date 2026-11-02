@@ -7,6 +7,7 @@
 - **Amended:** 2026-10-08 by DZ-68/DZ-70/DZ-72 — Context evidence restated as Nech's requirements; D1, D5, D8 and D9 describe only what Nech builds; D4's identity-step row becomes the Salt Edge EULA-acceptance step (DZ-68); D2 states the rate-limit keys; 2026-10-08 by DZ-74 — §D1 adds the `chat` protocol route; §D6 adds the Assistant row; 2026-10-08 by DZ-76 — §D4 adds `/email/unsubscribe` and the portal-only `notifications.devicesRegister`; §D5 adds `notifications.{read,write}` and the `entityScope` filter on `notifications.list`; 2026-10-08 by DZ-77 — §D1's `preOnboarding` and §D7's onboarding gate; 2026-10-08 by DZ-78 — §D5 adds `markets.admin`; 2026-10-08 by DZ-79 — §D1's `.meta.plan` and `requirePlan`; §D4's `billing.portalSession` and `superadmin.spaces.setPlan` rows; §D5's `billing.{read,write}`; §D7's `NOT_ENABLED` row, `requiredFeature` and the Assistant allowance; 2026-10-08 by DZ-81 — §D5's `profile.delete`; §D4's `privacy.analytics_consent` row; §D7's `SPACE_DELETION_PENDING` row; 2026-10-08 by DZ-82 — `superadmin.settings.*` added to the portal-only list (§D4); §D7's Space-state gates run deletion grace, onboarding, then the Plan (DZ-74, DZ-77, DZ-79, DZ-81)
 - **Amended by:** 0020 (DZ-79) — `.meta.plan`, `requirePlan` and the Plan gate (§D1, §D7); 0022 (DZ-81) — the `profile.delete` scope (§D5) and the deletion-grace allowlist (§D7, ADR 0022 D4)
 - **Builds on:** 0004 (the Space comes from the principal), 0009 D2 (the ladder every door runs on), 0009 D7 (`merchants.admin` non-grantable)
+- **Landed:** in part · B05 — §D5 in part and §D7 in part (B05/S1, DS-2 to DS-6, DS-12, DS-16 and DS-17); still to land: §D1–§D4, §D6, §D8 and §D9 (the later B05 Sessions, and B25 for the §D8 generator); §D5's `packages/permissions` vocabulary and aliases, `disabled_tools` on MCP and the `notifications.list` output filter; §D5's Platform Admin rule (DS-4); §D7's `WWW-Authenticate` challenge, its `CONFLICT`, `CONFIRM_REQUIRED`, `RATE_LIMITED`, `NOT_ENABLED` and `SPACE_DELETION_PENDING` rows and the three Space-state gates
 - **Context:** Agentic (owner) · Access (scopes, principals) — every context's doors
 
 ## Context
@@ -97,6 +98,8 @@ Implements D21 and D38. `packages/permissions/src/scopes.ts` holds `{profile, ac
 
 Bearer dispatch by prefix in `apps/api/src/rest/middleware/auth.ts` (opaque tokens are looked up by their sha256, cached behind `packages/cache`): `eyJ…` Supabase JWT → the User's full set (`profile.delete` and `billing.write` included), plus `merchants.admin` and `markets.admin` only for a Platform Admin; `nech_at_…` OAuth token → the consented scopes; `nech_pat_…` API key → its `scopes[]`, minus the tools in its `disabled_tools[]`. `apps/api/src/api/resolve-principal.ts` returns one principal shape to all four doors, so the scope check is one function. Output is scope-filtered as well as input: `notifications.list` drops payload money and name fields the principal's scopes do not cover, by the registry row's `entityScope` (DZ-76, ADR 0019).
 
+> **Amended 2026-10-25 by B05/S1 — where the prefix dispatch runs.** Replaced: “Bearer dispatch by prefix in `apps/api/src/rest/middleware/auth.ts`”. A reader who trusts it looks for the prefix test in the middleware. What holds: the rule of DS-2. Source: PR #373.
+
 ### D6 — A destructive door takes a confirm token on every door
 
 Implements I13. `destructiveHint: true` requires `confirm: true` (§D1). The token is minted and checked by one procedure middleware, `apps/api/src/api/confirm.ts`, so the rule is identical on all four doors: a call without a valid token performs nothing and answers the effect sentence — "Deletes 3 Transactions from Amex GBP; their Splits and Tag links go with them" — and a token = HMAC-SHA256 over (procedure, principal id, canonical input hash, expiry + 10 min) under a key derived from `NECH_ENCRYPTION_KEY` (HKDF, info `nech/confirm`). Stateless, so any Fly machine verifies it (ADR 0011 D2), and `docs/DEPLOYMENT.md` §5 gains no secret.
@@ -130,6 +133,8 @@ Every refusal on every door is `{ error: string, code: string, reason?: string, 
 | rate limited | `TOO_MANY_REQUESTS` | 429 + `Retry-After` | `RATE_LIMITED` | `reason: 'assistant_allowance'` when the Assistant allowance is spent (DZ-79); otherwise — |
 | unknown route or operation | — | 404 | `NOT_FOUND` | — |
 | anything unmapped | `INTERNAL_SERVER_ERROR` | 500 | `INTERNAL` | generic `error`; the raw error goes to logs and Sentry only |
+
+> **Amended 2026-10-25 by B05/S1 — a `SCOPE_REQUIRED` body without `requiredScope`.** Replaced, in the Extra fields of the `SCOPE_REQUIRED` row: “`requiredScope`”. A reader who trusts it expects `requiredScope` in every such body. What holds: the rule of DS-16. Source: PR #373.
 
 Space-state gates run in `apps/api/src/trpc/init.ts`, and in the `POST /chat` route, in this order (DZ-74):
 
