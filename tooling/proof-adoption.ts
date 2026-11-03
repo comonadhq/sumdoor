@@ -37,7 +37,9 @@ export function adoptionDecision(input: AdoptionEvidence): AdoptionDecision {
   if (
     names.length === 0 ||
     names.length !== Object.keys(input.after).length ||
-    names.some((name) => !Object.hasOwn(input.after, name) || input.before[name] !== input.after[name])
+    names.some(
+      (name) => !Object.hasOwn(input.after, name) || input.before[name] !== input.after[name],
+    )
   )
     reasons.push("preservation_failed");
   return reasons.length > 0 ? { kind: "blocked", reasons } : { kind: "fresh_run_allowed" };
