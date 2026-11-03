@@ -5,6 +5,7 @@
 - **Deciders:** Alex (owner)
 - **Implements:** DZ-88 (only the agent tooling paths can name the agent plugins)
 - **Amends:** 0001 — ADR 0001 D1 and D2, for the five paths of §D1 only. Those paths can name the agent plugins, hold the MIT notices of the text they quote and take their text from the agent tooling writer. The `never-name` leg skips them. The other decisions of ADR 0001 do not change.
+- **Amended by:** 0026 — candidate evidence ownership; the five tooling paths and generated settings stay unchanged
 - **Builds on:** 0001 (D1 the origin rule, D2 the naming rule, D3 `NOTICE.md`), 0010 (D6 changing a decision), 0024 (the `## Hardening <n>` record of DZ-87)
 - **Landed:** in part · W0 spine — §D1, §D2, §D3 and §D4 (this record's PR, 2026-10-18); still to land: the two B03/S1 legs of the Status line
 - **Context:** — (programme-wide)
