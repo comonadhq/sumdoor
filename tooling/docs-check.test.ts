@@ -431,12 +431,38 @@ describe("adr citations", () => {
   });
 
   test("ADR NNNN Dn resolves against that ADR's headings, in any doc and in AGENTS.md", () => {
-    expect(citations("See ADR 0001 D1 and ADR 0001 D1–D9.", "docs/product/glossary.md")).toEqual([
+    const middle = [2, 3, 4, 5, 6, 7, 8].map((number) => `### D${number} — A decision`).join("\n");
+    expect(
+      checkCitations(
+        docsOf({
+          [RECORD]: record(HEADER, middle),
+          "docs/product/glossary.md": "See ADR 0001 D1 and ADR 0001 D1–D9.",
+        }),
+      ),
+    ).toEqual([
       'docs/product/glossary.md:1: ADR 0001 D9 has no "### D9" heading in docs/adr/0001-a-claim.md',
     ]);
     expect(citations("See ADR 0001 D9.", "AGENTS.md")).toEqual([
       'AGENTS.md:1: ADR 0001 D9 has no "### D9" heading in docs/adr/0001-a-claim.md',
     ]);
+  });
+
+  test("a decision range resolves its middle headings as well as both ends", () => {
+    const cite = { "README.md": "ADR 0001 D1–D3" };
+    expect(
+      checkCitations(docsOf({ ...cite, [RECORD]: record(HEADER, "### D2 — Two\n### D3 — Three") })),
+    ).toEqual([]);
+    expect(checkCitations(docsOf({ ...cite, [RECORD]: record(HEADER, "### D3 — Three") }))).toEqual(
+      [`README.md:1: ADR 0001 D2 has no "### D2" heading in ${RECORD}`],
+    );
+  });
+
+  test("a reversed or unsafe decision range reds without walking it", () => {
+    for (const range of ["D3–D1", "D1–D9007199254740992"]) {
+      expect(citations(`ADR 0001 ${range}`, "README.md")).toEqual([
+        `README.md:1: ADR 0001 ${range} is not an ascending range of safe decision numbers`,
+      ]);
+    }
   });
 
   test("a bare ADR NNNN with no file reds in REVIEW.md, README.md and .github/*.md, and a file outside the docs set is not read", () => {

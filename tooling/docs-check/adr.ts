@@ -308,11 +308,21 @@ export function checkCitations(docs: Docs): string[] {
             red(`ADR ${match[1]} has no file in docs/adr`);
             continue;
           }
-          for (const decision of [match[2], match[3]]) {
-            if (decision !== undefined && !cited.decisions.has(Number(decision))) {
+          if (match[2] === undefined) continue;
+          const first = Number(match[2]);
+          const last = Number(match[3] ?? match[2]);
+          if (!Number.isSafeInteger(first) || !Number.isSafeInteger(last) || first > last) {
+            red(
+              `${match[0]} is not an ascending range of safe decision numbers`,
+            );
+            continue;
+          }
+          for (let decision = first; decision <= last; decision += 1) {
+            if (!cited.decisions.has(decision)) {
               red(
                 `ADR ${match[1]} D${decision} has no "### D${decision}" heading in ${cited.path}`,
               );
+              break;
             }
           }
         }
