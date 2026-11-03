@@ -431,6 +431,14 @@ describe("adr citations", () => {
     expect(citations("Write `§D9` here.\n\n```\n§D9\n```")).toEqual([]);
   });
 
+  test("a decision title checks its references without treating its definition as a plan citation", () => {
+    expect(citations("### D3 — See §D1 and D1")).toEqual([]);
+    expect(citations("### D3 — See §D9 and D9")).toEqual([
+      `${RECORD}:11: §D9 has no "### D9" heading in this file`,
+      `${RECORD}:11: D9 is not a plan decision of ${LOG} §1, whose plan table ends at D2`,
+    ]);
+  });
+
   test("ADR NNNN Dn resolves against that ADR's headings, in any doc and in AGENTS.md", () => {
     const middle = [2, 3, 4, 5, 6, 7, 8].map((number) => `### D${number} — A decision`).join("\n");
     expect(

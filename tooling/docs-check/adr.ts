@@ -335,7 +335,6 @@ export function checkCitations(docs: Docs): string[] {
           }
         }
         if (own !== undefined) {
-          if (/^### D\d+ — /.test(line)) return;
           for (const match of line.matchAll(SECTION_CITE)) {
             const range = decisionRange(match[1], match[2]);
             if (range === null) {
@@ -350,7 +349,8 @@ export function checkCitations(docs: Docs): string[] {
             }
           }
         }
-        const bare = line
+        const references = own === undefined ? line : line.replace(/^### D\d+ — /, "");
+        const bare = references
           .replace(ADR_CITE, (cite) => " ".repeat(cite.length))
           .replace(SECTION_CITE, (cite) => " ".repeat(cite.length));
         for (const match of bare.matchAll(/(?<![§\w-])D(\d+)(?:–D(\d+))?(?![\w-])/g)) {
