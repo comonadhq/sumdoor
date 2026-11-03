@@ -73,6 +73,10 @@ It does not prove the truth of those external checks or the complete ADR status 
 
 #### Category composition
 
+For Session bookkeeping, `checkSessionLog` maps parsed documents and readonly commit history to ordered diagnostics without effects.
+`tooling/ledger.test.ts` is its existing compiled typed witness.
+It uses structural equality and introduces no custom composition, functor, or monad.
+
 For B03, `checkHeaders` maps `Docs` to ordered diagnostics without effects.
 The typed witness is `tooling/docs-check.test.ts`.
 The selected model is `formal/b03/B03.tla` with `formal/b03/B03.cfg`.
@@ -137,6 +141,22 @@ It assumes correctly parsed inputs and makes no claim about OS signals, Markdown
 The negative control accepts ordinary exit failures in `Finish` and must violate `FailureIsRed`.
 Require unchanged positive, named negative, and restored positive runs before delivery.
 No successful model run grants readiness, independent Shipping, or merge authority.
+
+#### Session record correspondence
+
+Source: S0 bookkeeping for PR #296 and `formal/session-record/contract.md`.
+The existing adoption and B03 explanations above retain their scope.
+`formal/session-record/SessionRecord.tla` and `formal/session-record/SessionRecord.cfg` check `ExactConsistency` for one parsed final Session row.
+Merged history requires its actual London date. Unmerged history requires no recorded merge date.
+`Validate` corresponds to the date comparison in `checkSessionLog` after matching the Session and PR.
+The existing pure arrow maps `Docs` and readonly `Commit` records to ordered diagnostics with structural equality and no I/O.
+It introduces no custom composition, functor, or monad.
+`tooling/ledger.test.ts` supplies the typed witness and existing controls.
+`formal/session-record/spec-drift.json` links their source inventories.
+The model assumes authentic parsed history and correct London conversion.
+The normal ledger gate checks actual commit history separately.
+The negative control accepts every record and must violate `ExactConsistency`.
+The model proves selected finite validation safety only. It grants no readiness, Shipping, or merge authority.
 
 ### D5 — Landed ledgers
 

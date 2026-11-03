@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "specs": ["formal/session-record/contract.md"],
+  "tests": ["tooling/ledger.test.ts"],
+  "links": [
+    {
+      "criterion": "S0-live",
+      "controls": ["S0-live"]
+    },
+    {
+      "criterion": "S0-history",
+      "controls": ["S0-history"]
+    },
+    {
+      "criterion": "S0-pending",
+      "controls": ["S0-pending"]
+    }
+  ],
+  "exemptions": []
+}
