@@ -192,7 +192,7 @@ describe("test in package.json", () => {
   test("bun run test runs pgTAP on the local stack beside turbo test, so purpose.test.sql runs in it", () => {
     expect(legsOf(rootScript("test"))).toEqual([
       { name: "turbo test", command: "turbo test --continue=dependencies-successful" },
-      { name: "pgTAP", command: "bun run --cwd packages/supabase db:test" },
+      { name: "pgTAP", command: "bun tooling/pg-tap.ts" },
     ]);
   });
 });
