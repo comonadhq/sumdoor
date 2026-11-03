@@ -11,7 +11,6 @@ const DATE = String.raw`\d{4}-\d{2}-\d{2}`;
 const BLOCK = String.raw`B\d{2}[a-z]?`;
 
 // Source: ADR 0010 D2 (the order), D6 (Amends, Supersedes, Amended by and Superseded by) and
-// D7 (the fields that an ADR must have).
 const ORDER: readonly (readonly string[])[] = [
   ["Status"],
   ["Date"],
