@@ -242,6 +242,10 @@ function checkHeader(adr: Adr, docs: Docs, zero: ReadonlySet<number>): string[] 
         continue;
       }
       const on = match[1] ?? "";
+      if (!isCalendarDate(on)) {
+        red(amended.line, `Amended date "${on}" is not a YYYY-MM-DD date`);
+        continue;
+      }
       for (const id of (match[2] ?? "").matchAll(/DZ-(\d+)/g)) {
         if (!zero.has(Number(id[1]))) {
           red(

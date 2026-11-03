@@ -410,6 +410,13 @@ describe("adr headers", () => {
     ).toEqual([]);
   });
 
+  test("Amended dates must exist in the calendar, including each entry", () => {
+    expect(amended("2028-02-29 by DZ-1 — rewritten", null)).toEqual([]);
+    expect(amended("2026-02-28 by DZ-1 — one; 2026-02-30 by DZ-2 — two", null)).toEqual([
+      `${RECORD}:7: Amended date "2026-02-30" is not a YYYY-MM-DD date`,
+    ]);
+  });
+
   test("an Amended entry dated after the landing block's first merge reds, and one on that day passes", () => {
     expect(amended("2026-10-09 by DZ-1 — rewritten", "in part · B01 — §D1")).toEqual([]);
     expect(
