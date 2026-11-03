@@ -7,7 +7,6 @@ const BASE = /^\|{7}(?: |$)/;
 const SPLIT = /^={7}$/;
 const CLOSE = /^>{7}(?: |$)/;
 
-/** The listed regular files that hold no NUL byte, as text. */
 export function readTextFiles(root: string): Map<string, string> {
   const texts = new Map<string, string>();
   for (const file of new Set(listFiles(root))) {
@@ -19,10 +18,6 @@ export function readTextFiles(root: string): Map<string, string> {
   return texts;
 }
 
-/**
- * Each line that opens or closes a merge conflict reds. A base or split marker reds only inside an
- * open conflict, because seven `=` alone underline a Markdown heading.
- */
 export function checkConflictMarkers(texts: ReadonlyMap<string, string>): string[] {
   const problems: string[] = [];
   for (const [file, text] of texts) {
