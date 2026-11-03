@@ -312,9 +312,7 @@ export function checkCitations(docs: Docs): string[] {
           const first = Number(match[2]);
           const last = Number(match[3] ?? match[2]);
           if (!Number.isSafeInteger(first) || !Number.isSafeInteger(last) || first > last) {
-            red(
-              `${match[0]} is not an ascending range of safe decision numbers`,
-            );
+            red(`${match[0]} is not an ascending range of safe decision numbers`);
             continue;
           }
           for (let decision = first; decision <= last; decision += 1) {
