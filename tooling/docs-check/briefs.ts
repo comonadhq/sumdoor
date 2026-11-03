@@ -283,13 +283,13 @@ export function checkBriefShape(docs: Docs, today: string): string[] {
     const red = (line: number, sentence: string) =>
       problems.push(`${brief.path}:${line}: ${sentence}`);
     const headings = headingsOf(brief.text, "## ");
-    const intro = brief.text.split("\n").slice(0, headings[0]?.line ?? 0);
+    const lines = prose(brief.text).split("\n");
+    const intro = lines.slice(0, headings[0]?.line ?? 0);
     for (const part of ["What", "Why", "How"]) {
       if (!intro.some((line) => line.includes(`**${part}:**`))) {
         red(1, `the paragraph above the first section has no "**${part}:**"`);
       }
     }
-    const lines = brief.text.split("\n");
     const at = (pattern: RegExp) => headings.find((heading) => pattern.test(heading.text));
     const contracts = at(/^## Contracts to honour\b/);
     const sessionsAt = at(/^## Sessions$/);

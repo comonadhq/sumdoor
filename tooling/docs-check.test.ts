@@ -1249,6 +1249,31 @@ describe("brief shape", () => {
     },
   );
 
+  test("a required Session bullet inside a fenced example does not supply its structure", () => {
+    const session = SESSION_S1.flatMap((line) =>
+      line.startsWith("- **Scope:**") ? ["```md", line, "```"] : [line],
+    );
+    expect(shape({ [BRIEF]: fullBrief(B01_CELLS, session) })).toEqual([
+      `${BRIEF}:23: S1 has no "- **Scope:**" bullet`,
+    ]);
+  });
+
+  test("checkpoint steps inside a fenced example do not supply a Session checklist", () => {
+    const session = SESSION_S1.flatMap((line) =>
+      line.startsWith("- [") ? ["```md", line, "```"] : [line],
+    );
+    expect(shape({ [BRIEF]: fullBrief(B01_CELLS, session) })).toEqual([
+      `${BRIEF}:23: S1 has no checkbox step`,
+    ]);
+  });
+
+  test("an intro label inside a fenced example does not supply the brief's purpose", () => {
+    const intro = "**What:** a. **How:** c.\n\n```md\n**Why:** example.\n```";
+    expect(shape({ [BRIEF]: fullBrief(B01_CELLS, SESSION_S1, intro) })).toEqual([
+      `${BRIEF}:1: the paragraph above the first section has no "**Why:**"`,
+    ]);
+  });
+
   test("checkbox steps out of sessions.md §4's order red, and so does a repeated step", () => {
     const session = [...SESSION_S1.slice(0, 6), "- [ ] 9 Tests — z", "- [x] 3a Service — x", ""];
     expect(shape({ [BRIEF]: fullBrief(B01_CELLS, session) })).toEqual([
