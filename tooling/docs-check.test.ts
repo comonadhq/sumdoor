@@ -276,6 +276,18 @@ describe("adr headers", () => {
     expect(headers(HEADER)).toEqual([]);
   });
 
+  test("fenced header examples do not supply required metadata, while inline field values stay intact", () => {
+    const header = HEADER.map((line) => line.replace("D1", "`D1`"));
+    expect(headers(header)).toEqual([]);
+    expect(headers(["```md", ...header, "```"])).toEqual([
+      `${RECORD}:1: the header has no "Status" field`,
+      `${RECORD}:1: the header has no "Date" field`,
+      `${RECORD}:1: the header has no "Deciders" field`,
+      `${RECORD}:1: the header has no "Implements" field`,
+      `${RECORD}:1: the header has no "Context" field`,
+    ]);
+  });
+
   test.each(["Status", "Date", "Deciders", "Implements", "Context"])(
     "a header with no %s field reds",
     (name) => {

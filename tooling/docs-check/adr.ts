@@ -35,16 +35,18 @@ function adrsOf(docs: Docs): Adr[] {
     const number = ADR_FILE.exec(path)?.[1];
     if (number === undefined) continue;
     const lines = text.split("\n");
-    const end = lines.findIndex((line) => line.startsWith("## "));
+    const structure = prose(text).split("\n");
+    const end = structure.findIndex((line) => line.startsWith("## "));
     const fields: Field[] = [];
     lines.slice(1, end === -1 ? lines.length : end).forEach((line, index) => {
+      if (structure[index + 1]?.startsWith("- ") !== true) return;
       const match = FIELD.exec(line);
       if (match !== null)
         fields.push({ name: match[1] ?? "", value: match[2] ?? "", line: index + 2 });
       else if (line.startsWith("- ")) fields.push({ name: "", value: line, line: index + 2 });
     });
     const decisions = new Set<number>();
-    for (const line of prose(text).split("\n")) {
+    for (const line of structure) {
       const decision = /^### D(\d+) — /.exec(line)?.[1];
       if (decision !== undefined) decisions.add(Number(decision));
     }
