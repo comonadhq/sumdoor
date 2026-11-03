@@ -382,8 +382,23 @@ describe("adr headers", () => {
   test("an in part Landed line that names a §Dn passes, and one that names none reds", () => {
     expect(landed("in part · B01 — §D1 (B01/S1)")).toEqual([]);
     expect(landed("in part · B01 — the scaffold")).toEqual([
-      `${RECORD}:7: the "in part" Landed line names no §Dn (ADR 0010 D5)`,
+      `${RECORD}:7: the "in part" Landed clause names no §Dn (ADR 0010 D5)`,
     ]);
+  });
+
+  test("each in part Landed clause needs its own decision citation", () => {
+    expect(landed("in part · B01 — §D1; in part · B02 — §D1")).toEqual([]);
+    for (const value of [
+      "in part · B01 — the scaffold; in part · B02 — §D1",
+      "in part · B01 — §D1; in part · B02 — the scaffold",
+    ]) {
+      expect(landed(value)).toEqual([
+        `${RECORD}:7: the "in part" Landed clause names no §Dn (ADR 0010 D5)`,
+      ]);
+    }
+    expect(
+      landed("B01 — §D1; in part · B02 — the scaffold", "- **Status:** Accepted · B01"),
+    ).toEqual([`${RECORD}:7: the "in part" Landed clause names no §Dn (ADR 0010 D5)`]);
   });
 
   test("a bare B<nn> Landed line passes on an Accepted record and reds on a Proposed one", () => {

@@ -225,8 +225,11 @@ function checkHeader(adr: Adr, docs: Docs, zero: ReadonlySet<number>): string[] 
         landed.line,
         'Landed opens with neither "none yet · B<nn> — " nor "in part · B<nn> — " (a bare "B<nn> — " only on an Accepted record)',
       );
-    } else if (form[1] === "in part · " && !/§D\d+/.test(landed.value)) {
-      red(landed.line, 'the "in part" Landed line names no §Dn (ADR 0010 D5)');
+    }
+    for (const clause of clausesOf(landed.value)) {
+      if (clause.form === "in part · " && !/§D\d+/.test(clause.text)) {
+        red(landed.line, 'the "in part" Landed clause names no §Dn (ADR 0010 D5)');
+      }
     }
   }
   const landing = landed === undefined ? null : landingDate(docs, landed.value);
