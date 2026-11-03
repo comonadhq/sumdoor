@@ -1,11 +1,11 @@
 import { expect, test } from "bun:test";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseBriefSessions, parseDependsOn, parseLedger } from "./forecast/graph";
 import { REPO_ROOT } from "./never-name";
 
 const BASE = "249c82d17a3dd2cbf4870a4db6d295cee3bdd145";
-const OLD = "a7b38ba5f4bc50f46f3f3bf937b556a8c5accd07";
 
 function at(ref: string, path: string): string {
   const result = Bun.spawnSync(["git", "-C", REPO_ROOT, "show", `${ref}:${path}`]);
@@ -25,7 +25,11 @@ function row(text: string, key: string): string {
 
 test("B03 corrections preserve recorded decisions and domain identifiers [control:B03-domain]", () => {
   const log = "docs/product/decision-log.md";
-  expect(row(current(log), "DZ-91")).toBe(row(at(OLD, log), "DZ-91"));
+  expect(
+    createHash("sha256")
+      .update(row(current(log), "DZ-91"))
+      .digest("hex"),
+  ).toBe("e6ddb78b391bddd02ed39b39bcfa3a28a65abc5fda8a67af5dcaecb0c283fb7b");
   expect(row(current(log), "DZ-92")).toBe(row(at(BASE, log), "DZ-92"));
   const model = current("docs/product/domain/model.md");
   const transaction = row(model, "`transactions`");
