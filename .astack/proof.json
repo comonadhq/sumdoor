@@ -1,567 +1,61 @@
 {
   "version": 1,
-  "change": "B03 ordered gates and programme document contracts",
-  "base": "249c82d17a3dd2cbf4870a4db6d295cee3bdd145",
+  "change": "Record the actual B03/S1 squash date without changing its work date",
+  "base": "cb055cca88594da661966af88db6db3e184e0148",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "AGENTS.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "REVIEW.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/DEPLOYMENT.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/RUNBOOK.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/adr/0001-nech-is-original-code-with-no-upstream.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/adr/0002-never-build-list-enforced-by-docs-check.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/adr/0003-money-is-bigint-minor-units-with-an-fx-snapshot-and-sql-is-the-schema-source.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/adr/0004-the-tenant-is-the-space-one-per-user.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/adr/0005-trigger-jobs-over-api-services-one-migration-runner-per-runtime-secrets.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/adr/0008-providers-behind-banking-interface-v2-salt-edge-partner-primary-plaid-sandbox-first.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/adr/0009-rls-first-ladder-private-schema-roles-superadmin.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/adr/0010-adr-process.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/adr/0011-mcp-sdk-v2-in-hono-descriptors-oauth-contract-test.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/adr/0012-multi-market-base-currency-effective-date-seeds.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/adr/0014-transaction-identity-relink-dedup-pending-merge.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/adr/0015-transfers-pair-table-kinds-windows-derived-fx-spread.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/adr/0016-cards-loans-interest-state-machine-payoff.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/adr/0017-envelope-budgets-run-on-calendar-months-over-budget-accounts.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/adr/0018-merchant-directory-admits-space-data-by-submission-or-three-space-candidate-and-publishes-only-licensed-logos.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/adr/0019-notifications-are-a-matrix-as-data-over-an-outbox-service-mail-sent-only-by-the-api.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/adr/0020-paid-plans-stripe-billing-price-lock-hosted-only.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/adr/0021-cost-basis-is-per-country-data-over-full-trade-history-prices-resolve-through-licence-gated-sources.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/adr/0022-every-table-declares-its-retention-and-a-space-leaves-through-one-erasure-saga.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/adr/0023-copy-is-keyed-icu-in-namespaced-catalogues-and-locales-open-per-residence.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/adr/0025-five-agent-tooling-paths-may-name-the-agent-plugins-and-never-name-skips-them.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/product/README.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/product/blocks/B01.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/product/blocks/B02.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
+      "obligation": "S0-live",
+      "modelRefs": ["ExactConsistency"]
     },
     {
       "path": "docs/product/blocks/B03.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
+      "obligation": "S0-live",
+      "modelRefs": ["ExactConsistency"]
     },
     {
-      "path": "docs/product/blocks/B04.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/product/blocks/B05.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/product/blocks/B06.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/product/blocks/B07.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/product/blocks/B08.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/product/blocks/B09.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/product/blocks/B10.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/product/blocks/B12.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/product/blocks/B13.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/product/blocks/B14.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/product/blocks/B15.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/product/blocks/B16.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/product/blocks/B17.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/product/blocks/B20.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/product/blocks/B21.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/product/blocks/B22.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/product/blocks/B22b.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/product/blocks/B23.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/product/blocks/B24.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/product/blocks/B25.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/product/blocks/B26.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/product/blocks/B27.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/product/blocks/B28.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/product/blocks/B29.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/product/blocks/B30.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/product/blocks/B31.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/product/blocks/B32.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/product/blocks/B33.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/product/decision-log.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/product/design-system.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/product/domain/events.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/product/domain/model.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/product/glossary.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/product/module-map.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/product/pending/alex-b03-s1-docs-gates.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/product/pending/alex-b05-s1-procedure-ladder.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/product/pending/alex-b06-s1-tokens.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/product/programme.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/product/sessions.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "formal/b03/B03.cfg",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "formal/b03/B03.tla",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "formal/b03/contract.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "formal/b03/scope.json",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "formal/b03/spec-drift.json",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "package.json",
-      "obligation": "B03-order",
-      "modelRefs": ["OrderedLegs", "FailureIsRed", "SignalStops"]
-    },
-    {
-      "path": "tooling/b03-preservation.test.ts",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "tooling/conflict-markers.test.ts",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "tooling/conflict-markers.ts",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "tooling/docs-check.test.ts",
-      "obligation": "B03-clause",
-      "modelRefs": ["ClauseIsolation"]
-    },
-    {
-      "path": "tooling/docs-check/adr.ts",
-      "obligation": "B03-clause",
-      "modelRefs": ["ClauseIsolation"]
-    },
-    {
-      "path": "tooling/docs-check/agents-md.ts",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "tooling/docs-check/briefs.ts",
-      "obligation": "B03-inverse",
-      "modelRefs": ["CanonicalInverse"]
-    },
-    {
-      "path": "tooling/docs-check/decision-log.ts",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "tooling/docs-check/forbidden-words.ts",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "tooling/docs-check/lane-ranges.ts",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "tooling/docs-check/read.ts",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "tooling/forecast.test.ts",
-      "obligation": "B03-inverse",
-      "modelRefs": ["CanonicalInverse"]
-    },
-    {
-      "path": "tooling/forecast/graph.test.ts",
-      "obligation": "B03-inverse",
-      "modelRefs": ["CanonicalInverse"]
-    },
-    {
-      "path": "tooling/forecast/graph.ts",
-      "obligation": "B03-inverse",
-      "modelRefs": ["CanonicalInverse"]
-    },
-    {
-      "path": "tooling/gates.test.ts",
-      "obligation": "B03-order",
-      "modelRefs": ["OrderedLegs", "FailureIsRed", "SignalStops"]
-    },
-    {
-      "path": "tooling/gates.ts",
-      "obligation": "B03-order",
-      "modelRefs": ["OrderedLegs", "FailureIsRed", "SignalStops"]
+      "path": "docs/adr/0010-adr-process.md",
+      "obligation": "S0-live",
+      "modelRefs": ["ExactConsistency"]
     },
     {
       "path": "tooling/ledger.test.ts",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
+      "obligation": "S0-live",
+      "modelRefs": ["ExactConsistency"]
     },
     {
-      "path": "tooling/ledger.ts",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "tooling/licenses.test.ts",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "tooling/markdown.ts",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "tooling/package-names.test.ts",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "tooling/package.json",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "tooling/pg-tap.test.ts",
-      "obligation": "B03-route",
-      "modelRefs": ["SafeRouting"]
-    },
-    {
-      "path": "tooling/pg-tap.ts",
-      "obligation": "B03-route",
-      "modelRefs": ["SafeRouting"]
-    },
-    {
-      "path": "tooling/tenant-alias.test.ts",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
+      "path": "formal/session-record/*",
+      "obligation": "S0-live",
+      "modelRefs": ["ExactConsistency"]
     }
   ],
   "domain": {
-    "context": "Programme gates",
+    "context": "Programme",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/gates.ts",
-      "symbol": "Result"
+      "path": "tooling/ledger.ts",
+      "symbol": "Commit"
     },
-    "terms": ["Gate run", "Programme document", "Dependency mirror"],
+    "terms": ["Session", "Block", "Gate"],
     "invariants": [
       {
-        "name": "OrderedLegs",
-        "modelRef": "OrderedLegs"
-      },
-      {
-        "name": "FailureIsRed",
-        "modelRef": "FailureIsRed"
-      },
-      {
-        "name": "SignalStops",
-        "modelRef": "SignalStops"
-      },
-      {
-        "name": "ClauseIsolation",
-        "modelRef": "ClauseIsolation"
-      },
-      {
-        "name": "CanonicalInverse",
-        "modelRef": "CanonicalInverse"
-      },
-      {
-        "name": "DomainPreserved",
-        "modelRef": "DomainPreserved"
-      },
-      {
-        "name": "SafeRouting",
-        "modelRef": "SafeRouting"
+        "name": "ExactConsistency",
+        "modelRef": "ExactConsistency"
       }
     ],
     "adrs": [
       {
         "file": "docs/adr/0010-adr-process.md",
-        "decision": "D7"
+        "decision": "D6"
       },
       {
         "file": "docs/adr/0010-adr-process.md",
-        "decision": "D6"
+        "decision": "D7"
       }
     ],
     "controls": {
-      "matrix": "formal/b03/spec-drift.json",
-      "criteria": [
-        "B03-order",
-        "B03-signal",
-        "B03-clause",
-        "B03-inverse",
-        "B03-domain",
-        "B03-route"
-      ]
+      "matrix": "formal/session-record/spec-drift.json",
+      "criteria": ["S0-history", "S0-pending", "S0-live"]
     }
   },
   "category": {
@@ -570,176 +64,130 @@
     },
     "objects": [
       {
-        "name": "Docs",
+        "name": "SessionInputs",
         "link": {
-          "path": "tooling/docs-check/read.ts",
-          "symbol": "Docs"
+          "path": "tooling/ledger.ts",
+          "symbol": "Commit"
         }
       },
       {
         "name": "Diagnostics",
         "link": {
-          "path": "tooling/docs-check/adr.ts",
-          "symbol": "checkHeaders"
+          "path": "tooling/ledger.ts",
+          "symbol": "checkSessionLog"
         }
       }
     ],
     "arrows": [
       {
-        "name": "checkHeaders",
-        "from": "Docs",
+        "name": "checkSessionLog",
+        "from": "SessionInputs",
         "to": "Diagnostics",
         "link": {
-          "path": "tooling/docs-check/adr.ts",
-          "symbol": "checkHeaders"
+          "path": "tooling/ledger.ts",
+          "symbol": "checkSessionLog"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Structural equality of ordered diagnostic strings. Shell effect order is recorded separately in the contract and is not a pure arrow claim.",
+    "equality": "Structural equality of ordered diagnostic strings for the same parsed Docs and readonly Commit records.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "This pure boundary record declares no custom composition, functor, or monad. Ordinary function calls preserve evaluation order; no executable algebra is claimed."
+        "reason": "This single pure arrow declares no custom composition, functor, or monad. Existing typed controls check the date predicate separately."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "This pure boundary record declares no custom composition, functor, or monad. Ordinary function calls preserve evaluation order; no executable algebra is claimed."
+        "reason": "This single pure arrow declares no custom composition, functor, or monad. Existing typed controls check the date predicate separately."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "This pure boundary record declares no custom composition, functor, or monad. Ordinary function calls preserve evaluation order; no executable algebra is claimed."
+        "reason": "This single pure arrow declares no custom composition, functor, or monad. Existing typed controls check the date predicate separately."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "This pure boundary record declares no custom composition, functor, or monad. Ordinary function calls preserve evaluation order; no executable algebra is claimed."
+        "reason": "This single pure arrow declares no custom composition, functor, or monad. Existing typed controls check the date predicate separately."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "This pure boundary record declares no custom composition, functor, or monad. Ordinary function calls preserve evaluation order; no executable algebra is claimed."
+        "reason": "This single pure arrow declares no custom composition, functor, or monad. Existing typed controls check the date predicate separately."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "This pure boundary record declares no custom composition, functor, or monad. Ordinary function calls preserve evaluation order; no executable algebra is claimed."
+        "reason": "This single pure arrow declares no custom composition, functor, or monad. Existing typed controls check the date predicate separately."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "This pure boundary record declares no custom composition, functor, or monad. Ordinary function calls preserve evaluation order; no executable algebra is claimed."
+        "reason": "This single pure arrow declares no custom composition, functor, or monad. Existing typed controls check the date predicate separately."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "This pure boundary record declares no custom composition, functor, or monad. Ordinary function calls preserve evaluation order; no executable algebra is claimed."
+        "reason": "This single pure arrow declares no custom composition, functor, or monad. Existing typed controls check the date predicate separately."
       }
     ],
-    "typedWitness": "tooling/docs-check.test.ts"
+    "typedWitness": "tooling/ledger.test.ts"
   },
   "abstraction": {
-    "hides": "Ordered outcome accumulation, independent clause validation, and canonical dependency mirrors.",
+    "hides": "Date consistency comparison after selecting authentic parsed Session history.",
     "callersKnow": [
-      "Supply parsed documents and declared leg order.",
-      "Validate the selected local stack identity before database calls."
+      "Supply Docs and authentic readonly Commit records.",
+      "The selected Session and PR identity have matched."
     ],
-    "deletionTest": "Deleting these rules hides later failures or permits unrelated clauses to supply missing evidence. No wrapper is added.",
+    "deletionTest": "Deleting checkSessionLog would duplicate actual-history validation across its callers. No wrapper is introduced.",
     "alternatives": [
       {
-        "name": "Duplicate dependency regex",
-        "rejectedBecause": "A second parser disagrees with canonical qualified scheduling edges."
+        "name": "New runtime witness",
+        "rejectedBecause": "The existing validator and typed tests already exercise this predicate."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/gates.ts",
-          "symbol": "main"
+          "path": "tooling/ledger.ts",
+          "symbol": "checkSessionLog"
         },
-        "modelAction": "RunLeg"
-      },
-      {
-        "concrete": {
-          "path": "tooling/gates.ts",
-          "symbol": "main"
-        },
-        "modelAction": "Finish"
-      },
-      {
-        "concrete": {
-          "path": "tooling/docs-check/adr.ts",
-          "symbol": "checkHeaders"
-        },
-        "modelAction": "CheckClause"
-      },
-      {
-        "concrete": {
-          "path": "tooling/docs-check/briefs.ts",
-          "symbol": "inverseOf"
-        },
-        "modelAction": "InvertEdge"
-      },
-      {
-        "concrete": {
-          "path": "tooling/pg-tap.ts",
-          "symbol": "workdir"
-        },
-        "modelAction": "RoutePgTAP"
-      },
-      {
-        "concrete": {
-          "path": "formal/b03/scope.json",
-          "symbol": "preservation"
-        },
-        "modelAction": "PreserveDocs"
+        "modelAction": "Validate"
       }
     ],
     "omitted": [
-      "OS and parser correctness need separate implementation controls.",
-      "Selected document data preservation does not prove all document semantics."
+      "Parsing, duplicate history, PR identity, and London conversion remain implementation controls.",
+      "Other B03 text and prior ADR explanations are preserved by the bounded diff, not a general document semantics claim."
     ]
   },
   "model": {
-    "module": "formal/b03/B03.tla",
-    "config": "formal/b03/B03.cfg",
+    "module": "formal/session-record/SessionRecord.tla",
+    "config": "formal/session-record/SessionRecord.cfg",
     "dependencies": [],
     "bounds": [
-      "Three legs with three outcome classes; two independent clauses.",
-      "Two owners and two dependant sessions, all 16 dependency relations.",
-      "Four routing input classes and one selected document snapshot."
+      "One final Session row, both merged states, and three recorded-date equivalence classes."
     ],
     "fairness": [],
-    "invariants": [
-      "TypeOK",
-      "OrderedLegs",
-      "FailureIsRed",
-      "SignalStops",
-      "ClauseIsolation",
-      "CanonicalInverse",
-      "DomainPreserved",
-      "SafeRouting"
-    ],
+    "invariants": ["TypeOK", "ExactConsistency"],
     "properties": []
   },
   "negative": {
-    "file": "formal/b03/B03.tla",
-    "action": "Finish",
-    "original": "success' = (\\A i \\in Legs: results[i] = \"pass\")",
-    "replacement": "success' = (\\A i \\in Legs: results[i] \\in {\"pass\", \"exit\"})",
-    "defect": "An ordinary failed leg can report whole-run success.",
+    "file": "formal/session-record/SessionRecord.tla",
+    "action": "Validate",
+    "original": "accepted' = Consistent",
+    "replacement": "accepted' = TRUE",
+    "defect": "Every record passes, including a missing or wrong date after merge.",
     "expect": {
       "kind": "invariant",
-      "name": "FailureIsRed"
+      "name": "ExactConsistency"
     }
   },
   "limits": [
-    "Finite transition safety only. No OS, parser, SQL, hosted CI, Shipping, readiness, or merge proof follows.",
-    "Canonical parsed edges and parsed clause validity are inputs. Existing tests check their concrete construction.",
-    "Domain preservation represents selected contract data, with external byte and data comparisons for changed documents."
+    "Finite selected validation safety only. No hosted CI, runtime, readiness, Shipping, or merge proof.",
+    "The model assumes authentic matching history and correct parsing and London conversion. Normal gates check their implementation separately.",
+    "Preservation scope is the explicit one-line product diff and explanatory evidence additions."
   ]
 }

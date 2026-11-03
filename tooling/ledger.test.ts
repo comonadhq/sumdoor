@@ -36,7 +36,7 @@ function check(rows: readonly string[], log: readonly Commit[] = LOG): string[] 
 describe("ledger", () => {
   const tree = readTree();
 
-  test("the real tree's Session logs agree with git log", () => {
+  test("the real tree's Session logs agree with git log [control:S0-live]", () => {
     expect(checkSessionLog(tree.docs, readLog(REPO_ROOT))).toEqual([]);
   });
 
@@ -65,7 +65,7 @@ describe("ledger", () => {
     ]);
   });
 
-  test("the merged date is the London date of the commit, not its UTC date", () => {
+  test("the merged date is the London date of the commit, not its UTC date [control:S0-history]", () => {
     const late = [{ committed: "2026-10-09T23:30:00Z", subject: "B01/S1 — Monorepo root (#236)" }];
     expect(check([S1.replace("merged 2026-10-09", "merged 2026-10-10")], late)).toEqual([]);
     expect(check([S1], late)).toEqual([
@@ -81,7 +81,7 @@ describe("ledger", () => {
     ]);
   });
 
-  test("a row says merged — until its squash: as the brief's last row it passes, and once squashed it reds", () => {
+  test("a row says merged — until its squash: as the brief's last row it passes, and once squashed it reds [control:S0-pending]", () => {
     const S3 = "### S3 — 2026-10-11 · PR #250 · merged —";
     expect(check([S1, S2, S3])).toEqual([]);
     expect(check([S1, S2, S3.replace("merged —", "merged 2099-01-01")])).toEqual([
