@@ -3,7 +3,7 @@ export type Row = { cells: string[]; text: string; index: number };
 export type Table = { header: string[]; rows: Row[] };
 
 export function sectionAt(text: string, heading: RegExp, where: string): Section {
-  const lines = text.split("\n");
+  const lines = outsideFences(text).split("\n");
   const starts = lines.flatMap((line, index) => (heading.test(line) ? [index] : []));
   const [start] = starts;
   if (start === undefined || starts.length !== 1) {
@@ -35,7 +35,8 @@ function isRule(line: string): boolean {
   return rowCells(line)?.every((cell) => /^:?-+:?$/.test(cell)) === true;
 }
 
-export function findTable(lines: string[], columns: readonly string[], where: string): Table {
+export function findTable(sourceLines: string[], columns: readonly string[], where: string): Table {
+  const lines = outsideFences(sourceLines.join("\n")).split("\n");
   const at = lines.findIndex((line) => {
     const header = rowCells(line);
     return header !== null && columns.every((column) => header.includes(column));
@@ -84,7 +85,7 @@ export function cell(
   return value;
 }
 
-export function prose(text: string): string {
+function outsideFences(text: string): string {
   let fence: string | null = null;
   return text
     .split("\n")
@@ -100,7 +101,16 @@ export function prose(text: string): string {
         fence = marker;
         return " ".repeat(line.length);
       }
-      return line.replace(/(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)/g, (span) => " ".repeat(span.length));
+      return line;
     })
+    .join("\n");
+}
+
+export function prose(text: string): string {
+  return outsideFences(text)
+    .split("\n")
+    .map((line) =>
+      line.replace(/(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)/g, (span) => " ".repeat(span.length)),
+    )
     .join("\n");
 }

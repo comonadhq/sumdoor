@@ -172,6 +172,31 @@ describe("adr index", () => {
     expect(checkIndex(docsOf())).toEqual([]);
   });
 
+  test("a fenced index table cannot supply the ADR index", () => {
+    const fenced = index([ROW])
+      .replace("## Index\n\n", "## Index\n\n```md\n")
+      .replace("\n\nReserved numbers:", "\n\n```\n\nReserved numbers:");
+    expect(checkIndex(docsOf({ [INDEX]: fenced }))).toEqual([
+      `${INDEX}: no table with the columns # | Claim | Status | Lands | Contexts`,
+    ]);
+  });
+
+  test("a fenced heading cannot declare the Index section", () => {
+    expect(checkIndex(docsOf({ [INDEX]: "```md\n" + index([ROW]) + "\n```" }))).toEqual([
+      `${INDEX}: expected one heading matching /^## Index$/, found 0`,
+    ]);
+  });
+
+  test("fenced allocation examples do not allocate ADR numbers", () => {
+    const fenced = index([ROW]).replace(
+      /Reserved numbers:[^\n]+/,
+      (line) => "```md\n" + line + "\n```",
+    );
+    expect(checkIndex(docsOf({ [INDEX]: fenced }))).toEqual([
+      `${INDEX}: the Reserved numbers sentence must say "0001–0001 are allocated" and "**0002 is the next free number**"`,
+    ]);
+  });
+
   test("a record with no row reds", () => {
     const docs = docsOf({
       "docs/adr/0002-b-claim.md": record(HEADER, "", "# 0002 — B claim"),
@@ -573,6 +598,13 @@ describe("adr citations", () => {
 
   test("a decision log that does not say where the plan table ends reds", () => {
     expect(checkCitations(docsOf({ [LOG]: log(ZERO_ROWS, SESSION_ROWS, "no end") }))).toEqual([
+      'docs/product/decision-log.md: §1 does not say "the plan table ends at `D<n>`"',
+    ]);
+  });
+
+  test("a fenced plan boundary does not declare the plan table end", () => {
+    const fenced = log(ZERO_ROWS, SESSION_ROWS, "\n```md\nthe plan table ends at `D2`\n```\n");
+    expect(checkCitations(docsOf({ [LOG]: fenced }))).toEqual([
       'docs/product/decision-log.md: §1 does not say "the plan table ends at `D<n>`"',
     ]);
   });

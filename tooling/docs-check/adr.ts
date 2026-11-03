@@ -124,8 +124,9 @@ export function checkIndex(docs: Docs): string[] {
   }
   const highest = adrs.at(-1)?.number ?? "0000";
   const next = String(Number(highest) + 1).padStart(4, "0");
-  const allocated = /Reserved numbers: 0001–(\d{4}) are allocated/.exec(text)?.[1];
-  const free = /\*\*(\d{4}) is the next free number\*\*/.exec(text)?.[1];
+  const declarations = prose(text);
+  const allocated = /Reserved numbers: 0001–(\d{4}) are allocated/.exec(declarations)?.[1];
+  const free = /\*\*(\d{4}) is the next free number\*\*/.exec(declarations)?.[1];
   if (allocated !== highest || free !== next) {
     problems.push(
       `${ADR_INDEX}: the Reserved numbers sentence must say "0001–${highest} are allocated" and "**${next} is the next free number**"`,
