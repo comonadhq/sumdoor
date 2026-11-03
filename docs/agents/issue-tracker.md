@@ -40,5 +40,3 @@ The frontier query reads only the children of the map, and it skips a child with
 
 - A session issue `B<nn>/S<n>`: Run `bun run session start B<nn>/S<n>` as the session's first write. Until that script is on `main`, claim by hand in its shape, as `docs/product/sessions.md` §0 says: the assignee, the `started by` comment and the pushed branch.
 - A decision sub-issue with the `decision` label: The owner decides it. The board closes it with its `DZ-n` row, as `docs/product/programme.md` §6 says. Never claim it, and never close it.
-
-This file holds text from mattpocock/skills under the MIT License. `.astack/NOTICE` holds the copyright notice and the permission notice.
