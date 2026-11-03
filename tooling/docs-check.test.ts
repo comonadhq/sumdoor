@@ -556,6 +556,20 @@ describe("adr landed", () => {
     expect(lands(null, MERGED, "- **Status:** Accepted · B01")).toEqual([]);
   });
 
+  test("only prose rows in Session log supply a merged session", () => {
+    const row = "### S1 — 2026-10-08 · PR #1 · merged 2026-10-09\n";
+    for (const brief of [
+      `## Session log\n\n\`\`\`md\n${row}\`\`\`\n`,
+      `## Goal\n${row}## Session log\n`,
+      `## Session log\n\n## Notes\n${row}`,
+    ]) {
+      expect(lands(null, brief)).toEqual([]);
+    }
+    expect(lands(null, MERGED)).toEqual([
+      `${RECORD}:3: lands B01, whose S1 merged on 2026-10-09, and no Landed clause names B01 (ADR 0010 D5)`,
+    ]);
+  });
+
   test("a none yet clause that names no session of its block reds", () => {
     expect(lands("none yet · B01 — B01/S1 laid the scaffold instead")).toEqual([]);
     expect(lands("none yet · B01 — the scaffold instead")).toEqual([

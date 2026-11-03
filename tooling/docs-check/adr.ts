@@ -147,7 +147,10 @@ function clausesOf(landed: string): Clause[] {
 
 function firstMerge(docs: Docs, block: string): { session: string; date: string } | null {
   let first: { session: string; date: string } | null = null;
-  const brief = docs.get(`docs/product/blocks/${block}.md`) ?? "";
+  const file = `docs/product/blocks/${block}.md`;
+  const text = prose(docs.get(file) ?? "");
+  if (!/^## Session log$/m.test(text)) return null;
+  const brief = sectionAt(text, /^## Session log$/, file).lines.join("\n");
   for (const row of brief.matchAll(
     new RegExp(String.raw`^### (S\S+) — .* · merged (${DATE})$`, "gm"),
   )) {
