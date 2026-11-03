@@ -291,10 +291,8 @@ const BINARY_EXTENSIONS = new Set([
   ".bin",
 ]);
 const ALIASES = new Set(["team", "teams", "teamid", "teamids"]);
-// A word is a run of identifier characters plus `-`, so CSS classes and slugs are words too.
 export const WORD = /[A-Za-z0-9_$-]+/g;
 const SEPARATORS = /[_$-]+/;
-// Case boundaries: `HTTPTeamID` → HTTP, Team, ID; `teamName2` → team, Name, 2.
 const CASE_PIECE = /[A-Z]+(?![a-z])|[A-Z]?[a-z]+|[0-9]+/g;
 const IDENTIFIER_CHAR = "[A-Za-z0-9_$]";
 
@@ -327,7 +325,6 @@ export function isAlias(word: string): boolean {
     );
 }
 
-// Blank out allow-listed names, keeping columns, so the rest of the line is still scanned.
 function maskAllowed(line: string): string {
   return ALLOW_PATTERNS.reduce(
     (masked, pattern) => masked.replace(pattern, (hit) => " ".repeat(hit.length)),
@@ -386,7 +383,7 @@ function readSource(root: string, file: string): Source | null {
   try {
     real = realpathSync(path);
   } catch {
-    return { unreadable: link }; // a dangling link
+    return { unreadable: link };
   }
   const target = statSync(real);
   return real.startsWith(`${realpathSync(root)}${sep}`) && target.isFile()
