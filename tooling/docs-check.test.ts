@@ -1528,7 +1528,6 @@ describe("forbidden-words", () => {
     ).toEqual([`${GLOSSARY}:${line}: the Scope "everywhere" is not ui, docs or all`]);
   });
 
-  // Planted controls: a temporary git repository holding a clean tree plus the planted files.
   const CLEAN_TREE: Record<string, string> = {
     "apps/api/src/spaces.ts":
       "export function spaceIds(spaceId: string): string[] {\n  return [spaceId];\n}\n",
@@ -1536,13 +1535,11 @@ describe("forbidden-words", () => {
     "tooling/check.ts": 'export const scopes = ["apps", "packages", "tooling"];\n',
   };
 
-  // A source file encoded as UTF-16 with its byte-order mark, in either byte order: tsc reads both.
   function utf16(text: string, order: "le" | "be"): Uint8Array {
     const bytes = Buffer.from(`\uFEFF${text}`, "utf16le");
     return order === "le" ? bytes : bytes.swap16();
   }
 
-  // `links` maps a symlink's path to its target, written as the link stores it.
   function scanPlanted(
     files: Record<string, string | Uint8Array> = {},
     links: Record<string, string> = {},
@@ -1601,7 +1598,6 @@ describe("forbidden-words", () => {
       ["const TEAMS = 2;", "TEAMS"],
       ["const TEAMID = 1;", "TEAMID"],
       ["const TEAMIDS = [];", "TEAMIDS"],
-      // Case pieces miss an odd casing; the whole word, lower-cased, still holds the alias.
       ["const TEAMiD = 1;", "TEAMiD"],
       ["const x_TEAMiD = 1;", "x_TEAMiD"],
       ["type T = { teamName: string };", "teamName"],
@@ -1657,8 +1653,6 @@ describe("forbidden-words", () => {
       ).toEqual(["apps/api/src/shared.ts:1: team_id"]);
     });
 
-    // A link is skipped or read by its own extension, as tsc and Bun treat it: a `.ts` link to a file
-    // named `.bin` is code, and a `.png` link to a `.ts` file outside the scopes is an image.
     test("a symlink is skipped or read by its own extension, never its target's", () => {
       expect(
         scanPlanted(
