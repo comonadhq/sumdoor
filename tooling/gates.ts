@@ -51,7 +51,7 @@ function line({ leg, outcome, seconds }: Result): string {
 }
 
 async function run(command: string): Promise<Outcome> {
-  const child = Bun.spawn(["sh", "-c", command], { stdio: ["inherit", "inherit", "inherit"] });
+  const child = Bun.spawn(["bash", "-c", command], { stdio: ["inherit", "inherit", "inherit"] });
   const code = await child.exited;
   if (child.signalCode !== null) return { kind: "signal", signal: child.signalCode };
   return code === 0 ? { kind: "pass" } : { kind: "exit", code };

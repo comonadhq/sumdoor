@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const GATES = join(import.meta.dir, "gates.ts");
@@ -12,6 +13,10 @@ function gates(...legs: string[]) {
     stdout: run.stdout.toString().replace(/\(\d+\.\d{2} s\)/g, "(t)"),
     stderr: run.stderr.toString(),
   };
+}
+
+function shellWord(value: string): string {
+  return `'${value.replaceAll("'", "'\\''")}'`;
 }
 
 describe("gates.ts", () => {
@@ -93,6 +98,42 @@ describe("gates.ts", () => {
       ].join("\n"),
       stderr: "",
     });
+  });
+
+  test("a signalled executable skips later work when sh would convert its signal to an exit", () => {
+    const bin = mkdtempSync(join(tmpdir(), "nech-forking-shell-"));
+    try {
+      const sh = join(bin, "sh");
+      writeFileSync(sh, '#!/bin/sh\n/bin/sh "$@"\nfixture_exit=$?\nexit "$fixture_exit"\n');
+      chmodSync(sh, 0o755);
+      const command = `${shellWord(process.execPath)} -e ${shellWord('process.kill(process.pid, "SIGTERM")')}`;
+      const run = Bun.spawnSync(
+        [process.execPath, GATES, `signal=${command}`, "later=echo later-control"],
+        {
+          env: { ...process.env, PATH: `${bin}:${process.env.PATH ?? ""}` },
+          stdout: "pipe",
+          stderr: "pipe",
+        },
+      );
+      const stdout = run.stdout.toString();
+      expect(run.exitCode).toBe(1);
+      expect(stdout).toContain("FAIL signal: killed by SIGTERM");
+      expect(stdout).toContain("SKIP later: not run, an earlier leg was killed");
+      expect(stdout).not.toContain("\nlater-control\n");
+      const control = gates("later=echo later-control");
+      expect(control.code).toBe(0);
+      expect(control.stdout).toContain("\nlater-control\n");
+    } finally {
+      rmSync(bin, { recursive: true, force: true });
+    }
+  });
+
+  test("an ordinary exit 143 remains a failure that permits later work", () => {
+    const run = gates("exit=exit 143", "later=echo ordinary-control");
+    expect(run.code).toBe(1);
+    expect(run.stdout).toContain("FAIL exit: exit 143");
+    expect(run.stdout).toContain("\nordinary-control\n");
+    expect(run.stdout).toContain("PASS later");
   });
 
   test.each([
