@@ -2,7 +2,7 @@
 
 The spine owns the `AdoptionEvidence` aggregate and the pure `adoptionDecision` arrow.
 The glossary defines its four terms under `Programme adoption`.
-ADR 0026 governs this proposal while ADR 0010 and ADR 0025 remain unchanged.
+ADR 0010 D6 governs preservation. ADR 0026 remains Proposed and records the narrow candidate-evidence ownership amendment to ADR 0025.
 Earlier decisions keep their acceptance and provenance.
 
 Input is authenticated candidate evidence with complete before and after preservation inventories.
@@ -33,10 +33,10 @@ Its negative control removes the proof prerequisite from `StartFresh`.
 A second control removes the implementation's proof prerequisite.
 Both must fail before unchanged positives pass again.
 No model result authenticates external flags or proves real file preservation.
-No full-gate or database execution is authorised in this preparation.
-
-The complete installation and CI proposal lives outside tracked trees until its owner gate resolves.
-It must add unfiltered proof execution and the matching nonoptional generated profile gate.
-The live profile, existing CI, and shared source stay unchanged during this preparation.
-The CI-pin and ADR-format stops remain visible.
-Root must resolve those prerequisites before any fresh two-iteration PR #296 run.
+The owner approved the separate installation transition recorded by DZ-92.
+This candidate includes the generated proof action, mandatory CI execution, and matching nonoptional review gate.
+Current proof, every existing gate, fresh CI, and both bounded review iterations remain mandatory.
+The earlier CI-pin refusal and incomplete review records remain visible.
+The installation grant does not make an earlier stop clean.
+Root retains independent Shipping, readiness, and all merges.
+PR #296 can resume only after this prerequisite lands and its current candidate proof passes.
