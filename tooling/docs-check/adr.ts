@@ -289,6 +289,14 @@ export function checkLanded(docs: Docs): string[] {
 }
 
 const ADR_CITE = /\bADR (\d{4})(?: D(\d+)(?:–D(\d+))?)?/g;
+const SECTION_CITE = /§D(\d+)(?:–§?D(\d+))?/g;
+
+function decisionRange(first: string | undefined, last: string | undefined) {
+  const start = Number(first);
+  const end = Number(last ?? first);
+  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start > end) return null;
+  return { start, end };
+}
 
 export function checkCitations(docs: Docs): string[] {
   const log = docs.get(DECISION_LOG);
@@ -312,13 +320,12 @@ export function checkCitations(docs: Docs): string[] {
             continue;
           }
           if (match[2] === undefined) continue;
-          const first = Number(match[2]);
-          const last = Number(match[3] ?? match[2]);
-          if (!Number.isSafeInteger(first) || !Number.isSafeInteger(last) || first > last) {
+          const range = decisionRange(match[2], match[3]);
+          if (range === null) {
             red(`${match[0]} is not an ascending range of safe decision numbers`);
             continue;
           }
-          for (let decision = first; decision <= last; decision += 1) {
+          for (let decision = range.start; decision <= range.end; decision += 1) {
             if (!cited.decisions.has(decision)) {
               red(
                 `ADR ${match[1]} D${decision} has no "### D${decision}" heading in ${cited.path}`,
@@ -329,19 +336,37 @@ export function checkCitations(docs: Docs): string[] {
         }
         if (own !== undefined) {
           if (/^### D\d+ — /.test(line)) return;
-          for (const match of line.matchAll(/§D(\d+)/g)) {
-            if (!own.decisions.has(Number(match[1]))) {
-              red(`§D${match[1]} has no "### D${match[1]}" heading in this file`);
+          for (const match of line.matchAll(SECTION_CITE)) {
+            const range = decisionRange(match[1], match[2]);
+            if (range === null) {
+              red(`${match[0]} is not an ascending range of safe decision numbers`);
+              continue;
+            }
+            for (let decision = range.start; decision <= range.end; decision += 1) {
+              if (!own.decisions.has(decision)) {
+                red(`§D${decision} has no "### D${decision}" heading in this file`);
+                break;
+              }
             }
           }
         }
-        const bare = line.replace(ADR_CITE, (cite) => " ".repeat(cite.length));
-        for (const match of bare.matchAll(/(?<![§\w-])D(\d+)(?![\w-])/g)) {
-          const decision = Number(match[1]);
-          if (planEnd !== null && !(decision <= planEnd && rows.has(decision))) {
-            red(
-              `D${decision} is not a plan decision of ${DECISION_LOG} §1, whose plan table ends at D${planEnd}`,
-            );
+        const bare = line
+          .replace(ADR_CITE, (cite) => " ".repeat(cite.length))
+          .replace(SECTION_CITE, (cite) => " ".repeat(cite.length));
+        for (const match of bare.matchAll(/(?<![§\w-])D(\d+)(?:–D(\d+))?(?![\w-])/g)) {
+          if (planEnd === null) continue;
+          const range = decisionRange(match[1], match[2]);
+          if (range === null) {
+            red(`${match[0]} is not an ascending range of safe decision numbers`);
+            continue;
+          }
+          for (let decision = range.start; decision <= range.end; decision += 1) {
+            if (!(decision <= planEnd && rows.has(decision))) {
+              red(
+                `D${decision} is not a plan decision of ${DECISION_LOG} §1, whose plan table ends at D${planEnd}`,
+              );
+              break;
+            }
           }
         }
       });

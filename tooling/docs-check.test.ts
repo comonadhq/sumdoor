@@ -70,6 +70,7 @@ const ZERO_ROWS = [
   "| DZ-1 | One | 2026-10-08 | owner | ADR 0001 | B01 |",
   "| DZ-2 | Two | 2026-10-08 | evidence | `programme.md` §3 | B01 |",
 ];
+const THIRD_ZERO_ROW = "| DZ-3 | Three | 2026-10-08 | owner | ADR 0001 | B01 |";
 const SESSION_ROWS = [
   "| DS-61 | Three | 2026-10-09 | session B01/S1 | ADR 0001 | B01/S1 |",
   "| DS-62 | Four | 2026-10-09 | session S0 — milestone forecast | `programme.md` | S0 |",
@@ -465,6 +466,43 @@ describe("adr citations", () => {
     }
   });
 
+  test("local decision ranges check every heading without becoming plan citations", () => {
+    const complete = "### D2 — Two\n### D3 — Three";
+    for (const range of ["§D1–D3", "§D1–§D3"]) {
+      expect(
+        checkCitations(
+          docsOf({
+            [RECORD]: record(HEADER, `See ${range}.\n### D3 — Three`),
+            [LOG]: log([...ZERO_ROWS, THIRD_ZERO_ROW], SESSION_ROWS, "the plan table ends at `D3`"),
+          }),
+        ),
+      ).toEqual([`${RECORD}:11: §D2 has no "### D2" heading in this file`]);
+      expect(citations(`See ${range}.\n${complete}`)).toEqual([]);
+    }
+  });
+
+  test("plan decision ranges check each interior row", () => {
+    const scan = (zero: string[]) =>
+      checkCitations(
+        docsOf({
+          [RECORD]: record(HEADER, "See D1–D3."),
+          [LOG]: log(zero, SESSION_ROWS, "the plan table ends at `D3`"),
+        }),
+      );
+    expect(scan([...ZERO_ROWS.slice(0, 1), THIRD_ZERO_ROW])).toEqual([
+      `${RECORD}:11: D2 is not a plan decision of ${LOG} §1, whose plan table ends at D3`,
+    ]);
+    expect(scan([...ZERO_ROWS, THIRD_ZERO_ROW])).toEqual([]);
+  });
+
+  test("shorthand decision ranges refuse reversed or unsafe bounds", () => {
+    for (const range of ["§D3–D1", "§D1–D9007199254740992", "D3–D1", "D1–D9007199254740992"]) {
+      expect(citations(`See ${range}.`)).toEqual([
+        `${RECORD}:11: ${range} is not an ascending range of safe decision numbers`,
+      ]);
+    }
+  });
+
   test("a bare ADR NNNN with no file reds in REVIEW.md, README.md and .github/*.md, and a file outside the docs set is not read", () => {
     for (const path of ["REVIEW.md", "README.md", ".github/PULL_REQUEST_TEMPLATE.md"]) {
       expect(citations("See ADR 0099.", path)).toEqual([
@@ -496,7 +534,7 @@ describe("adr citations", () => {
   test("a bare D<n> past the plan table's end reds even when §1 has its DZ row", () => {
     const docs = docsOf({
       [RECORD]: record(HEADER, "Implements D3."),
-      [LOG]: log([...ZERO_ROWS, "| DZ-3 | Three | 2026-10-08 | owner | ADR 0001 | B01 |"]),
+      [LOG]: log([...ZERO_ROWS, THIRD_ZERO_ROW]),
     });
     expect(checkCitations(docs)).toEqual([
       `${RECORD}:11: D3 is not a plan decision of docs/product/decision-log.md §1, whose plan table ends at D2`,
