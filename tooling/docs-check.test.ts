@@ -1403,6 +1403,30 @@ describe("deps-symmetry", () => {
     expect(symmetry({})).toEqual([]);
   });
 
+  test.each([
+    { dependsOn: "B01, B02/S1 before S2b", gates: ["S2b"] },
+    { dependsOn: "B01, B02/S1 before S1, S2b", gates: ["S1", "S2b"] },
+  ])(
+    "shared dependency qualifiers and session lists use the scheduled edges: $dependsOn",
+    ({ dependsOn, gates }) => {
+      const entries = gates.map((gate) => `B22b/${gate}`).join(", ");
+      const first = `B02, ${entries}; M0`;
+      const rows = LEDGER_ROWS.map((row) => {
+        if (row.startsWith("| [B01]")) return row.replace("B02, B22b/S2b; M0", first);
+        if (row.startsWith("| [B02]")) return row.replace("| — |", `| ${entries} |`);
+        return row.replace("B01/S1 before S2b", dependsOn);
+      });
+      expect(
+        symmetry({
+          [PROGRAMME]: programmeDoc(rows),
+          [BRIEF]: fullBrief({ ...B01_CELLS, unblocks: first }),
+          [B02]: stub("# B02 — Two", { ...B02_CELLS, unblocks: entries }, ["S1", "S2"]),
+          [B22B]: stub("# B22b — Three", { ...B22B_CELLS, dependsOn }, ["S1", "S2b"]),
+        }),
+      ).toEqual([]);
+    },
+  );
+
   test("a planted one-sided Unblocks edge reds", () => {
     const row = "| [B02](./blocks/B02.md) | Two | W1·A | 2 | B01 | B22b | not started |";
     expect(symmetry({ [PROGRAMME]: ledger("B02", row) })).toEqual([

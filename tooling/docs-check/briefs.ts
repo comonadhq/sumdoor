@@ -1,11 +1,5 @@
 import { workingDaysBetween } from "../forecast/calendar";
-import {
-  type LedgerRow,
-  parseBriefSessions,
-  parseDependsOn,
-  parseLedger,
-  parseSpans,
-} from "../forecast/graph";
+import { type LedgerRow, parseBriefSessions, parseDependsOn, parseLedger } from "../forecast/graph";
 import { cell, findTable, prose, sectionAt } from "../markdown";
 import type { Docs } from "./read";
 
@@ -14,7 +8,6 @@ const SESSIONS = "docs/product/sessions.md";
 const BRIEF_FILE = /^docs\/product\/blocks\/(B\d{2}[a-z]?)\.md$/;
 const BLOCK = String.raw`B\d{2}[a-z]?`;
 const NAME = String.raw`S\d+[a-z]?`;
-const LIST = `${NAME}(?:–${NAME})?(?:(?:, | and )${NAME}(?:–${NAME})?)*`;
 // Source: B03.md Contracts, "Docs legs (S1)": the sections of a full brief, in this order.
 const HEADINGS = [
   { name: "At a glance", pattern: /^## At a glance$/ },
@@ -365,38 +358,23 @@ function entriesOf(text: string): string[] {
     .filter((entry) => entry !== "");
 }
 
-function expand(spans: ReturnType<typeof parseSpans>, listed: readonly string[]): string[] {
-  const names: string[] = [];
-  for (const { from, to } of spans ?? []) {
-    const first = listed.indexOf(from);
-    const last = listed.indexOf(to);
-    if (first === -1 || last < first) names.push(from === to ? from : `${from}–${to}`);
-    else names.push(...listed.slice(first, last + 1));
-  }
-  return names;
-}
-
 function inverseOf(
   ledger: readonly LedgerCells[],
   briefs: readonly Brief[],
 ): Map<string, string[]> {
   const inverse = new Map<string, string[]>();
-  const item = new RegExp(`^(${BLOCK}(?:/${BLOCK})*)(?:/${NAME})?(?: (?:before|for) (${LIST}))?$`);
   for (const row of ledger) {
     const listed = sessionsOf(briefs.find((brief) => brief.block === row.block));
     const text = dropParentheses(row.dependsOn);
-    if (text === "—") continue;
-    for (const part of text.split(/; |, /)) {
-      const match = item.exec(part.trim());
-      if (match === null) continue;
-      const gates = match[2] === undefined ? [] : expand(parseSpans(match[2]), listed);
-      const entries =
-        gates.length === 0 ? [row.block] : gates.map((gate) => `${row.block}/${gate}`);
-      for (const on of (match[1] ?? "").split("/")) {
-        const list = inverse.get(on) ?? [];
-        for (const entry of entries) if (!list.includes(entry)) list.push(entry);
-        inverse.set(on, list);
-      }
+    for (const dependency of parseDependsOn(row.block, text, listed)) {
+      if (dependency.kind !== "block" && dependency.kind !== "session") continue;
+      const owner = dependency.on.split("/")[0] ?? dependency.on;
+      const entries = dependency.qualified
+        ? dependency.gates.map((gate) => `${row.block}/${gate}`)
+        : [row.block];
+      const list = inverse.get(owner) ?? [];
+      for (const entry of entries) if (!list.includes(entry)) list.push(entry);
+      inverse.set(owner, list);
     }
   }
   return inverse;
@@ -417,7 +395,12 @@ export function checkDepsSymmetry(docs: Docs): string[] {
     return [message(error)];
   }
   const briefs = briefsOf(docs);
-  const inverse = inverseOf(ledger, briefs);
+  let inverse: Map<string, string[]>;
+  try {
+    inverse = inverseOf(ledger, briefs);
+  } catch (error) {
+    return [message(error)];
+  }
   const catalogue = programme.split(/^## 6\./m)[1]?.split(/^## /m)[0] ?? "";
   const taskRow = catalogue.split("\n").find((line) => line.startsWith("| T ("));
   const tasks = new Set((taskRow ?? "").match(/\bT\d+\b/g) ?? []);
