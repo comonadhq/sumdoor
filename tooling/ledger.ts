@@ -16,7 +16,6 @@ const TOTALS =
   /^Totals: (W\d+ \d+(?: · W\d+ \d+)*) = \*\*(\d+) sessions\*\* \(W(\d+)–W(\d+) = (\d+)\)/;
 const TOTALS_FORM = "Totals: W<n> <count> · … = **<n> sessions** (W<a>–W<b> = <n>)";
 
-/** The subjects of `git log HEAD` with their committer dates, newest first. */
 export function readLog(root: string): Commit[] {
   const out = execFileSync("git", ["-C", root, "log", "HEAD", "--format=%cI%x09%s"], {
     encoding: "utf8",
@@ -66,10 +65,6 @@ function readSessionLog(file: string, text: string, problems: string[]): Log | n
   return { file, heading: found.offset, rows };
 }
 
-/**
- * Every squash of a session in log has a row in its brief's Session log with its PR and its London
- * merge date. Every row is such a squash, except the brief's last row, which waits for its merge.
- */
 export function checkSessionLog(docs: Docs, log: readonly Commit[]): string[] {
   const problems: string[] = [];
   const merges = new Map<string, Merge[]>();
@@ -129,7 +124,6 @@ export function checkSessionLog(docs: Docs, log: readonly Commit[]): string[] {
   return problems;
 }
 
-/** programme.md §5's `Totals:` line equals its sessions, counted by the wave each one runs in. */
 export function checkTotals(docs: Docs): string[] {
   const programme = docs.get(PROGRAMME);
   if (programme === undefined) return [`${PROGRAMME}: the file is missing`];
