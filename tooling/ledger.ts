@@ -115,10 +115,16 @@ export function checkSessionLog(docs: Docs, log: readonly Commit[]): string[] {
   }
   for (const [block, brief] of logs) {
     for (const [index, row] of brief.rows.entries()) {
-      if (merges.has(`${block}/${row.session}`) || index === brief.rows.length - 1) continue;
-      problems.push(
-        `${brief.file}:${row.line}: git log holds no squash of ${block}/${row.session}; only the brief's last row may wait for its merge`,
-      );
+      if (merges.has(`${block}/${row.session}`)) continue;
+      if (index !== brief.rows.length - 1) {
+        problems.push(
+          `${brief.file}:${row.line}: git log holds no squash of ${block}/${row.session}; only the brief's last row may wait for its merge`,
+        );
+      } else if (row.merged !== "—") {
+        problems.push(
+          `${brief.file}:${row.line}: ${block}/${row.session} has no squash in git log; its row must say merged —`,
+        );
+      }
     }
   }
   return problems;

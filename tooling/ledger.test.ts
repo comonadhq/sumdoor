@@ -73,8 +73,8 @@ describe("ledger", () => {
     ]);
   });
 
-  test("a row with no squash passes as its brief's last row and reds anywhere else", () => {
-    const S3 = "### S3 — 2026-10-11 · PR #250 · merged 2026-10-12";
+  test("a pending row with no squash passes as its brief's last row and reds anywhere else", () => {
+    const S3 = "### S3 — 2026-10-11 · PR #250 · merged —";
     expect(check([S1, S2, S3])).toEqual([]);
     expect(check([S1, S3, S2])).toEqual([
       `${BRIEF}:12: git log holds no squash of B01/S3; only the brief's last row may wait for its merge`,
@@ -84,6 +84,9 @@ describe("ledger", () => {
   test("a row says merged — until its squash: as the brief's last row it passes, and once squashed it reds", () => {
     const S3 = "### S3 — 2026-10-11 · PR #250 · merged —";
     expect(check([S1, S2, S3])).toEqual([]);
+    expect(check([S1, S2, S3.replace("merged —", "merged 2099-01-01")])).toEqual([
+      `${BRIEF}:15: B01/S3 has no squash in git log; its row must say merged —`,
+    ]);
     expect(check([S1, S2.replace("merged 2026-10-10", "merged —")])).toEqual([
       `${BRIEF}:12: B01/S2's row says merged —; git log merged #238 on 2026-10-10 (Europe/London)`,
     ]);
