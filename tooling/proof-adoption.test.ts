@@ -31,6 +31,14 @@ test("[control:adoption-admission] current complete evidence permits only a fres
       reasons: [requirement],
     });
   }
+  expect(
+    adoptionDecision({
+      ...evidence(),
+      candidate: "5".repeat(40),
+      inputDigest: "6".repeat(64),
+      ownerException: false,
+    }),
+  ).toEqual({ kind: "blocked", reasons: ["candidate_changed", "inputs_changed", "ownerException"] });
 });
 
 test("[control:adoption-current] changed candidate or inputs refuse old evidence", () => {
