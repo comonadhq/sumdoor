@@ -2,7 +2,8 @@
 // or transitive, for every platform — is judged by the licence its installed package.json
 // declares, Nech's own code aside (its workspaces and the file: sources under tooling/stubs/,
 // matched by resolution: B01 open question 5), and NOTICE.md §2.2 is rendered from the packages
-// the apps ship.
+// the apps ship. Standalone in B01/S2; B03/S1 folds it into docs:check as the licenses leg,
+// behaviour unchanged.
 //
 //   bun tooling/licenses.ts            the table on stdout
 //   bun tooling/licenses.ts --write    render NOTICE.md §2.2
