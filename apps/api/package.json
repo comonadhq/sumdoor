@@ -11,7 +11,14 @@
     "test": "bun test"
   },
   "dependencies": {
-    "hono": "catalog:"
+    "@nech/cache": "workspace:*",
+    "@nech/db": "workspace:*",
+    "@trpc/server": "catalog:",
+    "drizzle-orm": "catalog:",
+    "hono": "catalog:",
+    "jose": "catalog:",
+    "superjson": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@nech/tsconfig": "workspace:*",

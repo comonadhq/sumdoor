@@ -1189,6 +1189,13 @@ describe("brief shape", () => {
     ]);
   });
 
+  test("a colon separates a checkpoint name from its detail", () => {
+    const session = SESSION_S1.map((line) =>
+      line.startsWith("- [") ? line.replace(" — ", ": ") : line,
+    );
+    expect(shape({ [BRIEF]: fullBrief(B01_CELLS, session) })).toEqual([]);
+  });
+
   test("a checkbox that opens with no step number of sessions.md §4 reds", () => {
     const session = SESSION_S1.map((line) => line.replace("12 Docs", "Docs"));
     expect(shape({ [BRIEF]: fullBrief(B01_CELLS, session) })).toEqual([
@@ -1209,6 +1216,17 @@ describe("deps-symmetry", () => {
 
   test("the real tree has no red line", () => {
     expect(checkDepsSymmetry(tree.docs)).toEqual([]);
+  });
+
+  test("registered task targets retain the same two-sided mirror check", () => {
+    const row =
+      "| [B01](./blocks/B01.md) | One | W0·spine | 1 | T2 | B02, B22b/S2b; M0, T40 | merged |";
+    const programme = `${ledger("B01", row)}\n## 6. Ticket catalogue\n\n| T (task) | T40 (#381) |\n`;
+    const brief = fullBrief({ ...B01_CELLS, unblocks: "B02, B22b/S2b; M0, T40" });
+    expect(symmetry({ [PROGRAMME]: programme, [BRIEF]: brief })).toEqual([]);
+    expect(symmetry({ [PROGRAMME]: programme })).toEqual([
+      `${BRIEF}:9: §5's Unblocks lists "T40", and the brief's does not`,
+    ]);
   });
 
   test("Unblocks that equal the inverse of Depends on pass, B01/S1 before S2b asking for B22b/S2b", () => {
@@ -1453,6 +1471,16 @@ describe("forbidden-words", () => {
     expect(words({ [PAGE]: "export const = ;\n" })).toEqual([
       `${PAGE}:1: does not parse, so its copy cannot be read for forbidden words`,
     ]);
+  });
+
+  test("slot metadata and component names in source fixtures are not copy, but fixture text remains copy", () => {
+    const page = 'const A = () => <span data-slot="label" aria-label="member">wealth</span>;\n';
+    expect(words({ [PAGE]: page })).toEqual([
+      forbidden(PAGE, 1, "member"),
+      forbidden(PAGE, 1, "wealth"),
+    ]);
+    const fixture = 'const example = `const A = () => <Item data-slot="label">member</Item>;`;\n';
+    expect(words({ [PAGE]: fixture })).toEqual([forbidden(PAGE, 1, "member")]);
   });
 
   test("the glossary's own section and its Aliases to avoid column are exempt, and its other columns are not", () => {

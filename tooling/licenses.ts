@@ -86,8 +86,8 @@ export type Policy = {
   vendored: readonly VendoredSource[];
 };
 
-// OFL-1.1 is allowed only for these packages (ADR 0001 D4); the fonts arrive with B06/S1.
-export const FONT_PACKAGES: readonly string[] = [];
+// OFL-1.1 is allowed only for these packages (ADR 0001 D4).
+export const FONT_PACKAGES: readonly string[] = ["geist"];
 
 // Anything neither allowed nor refused, each row's licence read by hand from the package's own
 // files. A row a PR adds is approved by that PR's pr-review-hardening reviewer and named, with its
@@ -100,12 +100,20 @@ export const EXCEPTIONS: readonly LicenceException[] = [
     reason:
       "browser-support data tables that `next` depends on; package.json declares CC-BY-4.0 and the package's LICENSE file is the Creative Commons Attribution 4.0 International text — a permissive attribution licence on data, credited by the package's row in NOTICE.md §2.2",
   },
+  {
+    package: "geist@1.7.2",
+    licence: "OFL-1.1",
+    reason:
+      "the Geist and Geist Mono fonts that next/font loads in apps/dashboard (ADR 0007 D2); package.json declares `SIL OPEN FONT LICENSE`, which is not an SPDX id, and the package's LICENSE.txt is the SIL Open Font License 1.1 text under the copyright line `Copyright (c) 2023 Vercel, in collaboration with basement.studio`, which names no Reserved Font Name; OFL-1.1 passes for it through FONT_PACKAGES alone",
+  },
 ];
 
 // Tool-generated permissive source vendored into the tree (ADR 0001 D2); B06/S1 adds the base
 // components. Each row is judged by the allowlist alone, as source edited in-repo (so never
 // "MPL-2.0 unmodified"), and needs its NOTICE.md §2.1 row.
-export const VENDORED: readonly VendoredSource[] = [];
+export const VENDORED: readonly VendoredSource[] = [
+  { path: "packages/ui/src/components/", component: "shadcn/ui components", licence: "MIT" },
+];
 
 export const POLICY: Policy = {
   fontPackages: FONT_PACKAGES,
@@ -261,6 +269,10 @@ export const isWorkspace = (entry: LockEntry): boolean =>
 
 export const isPlatformSpecific = (meta: Json): boolean =>
   "os" in meta || "cpu" in meta || "libc" in meta;
+
+// Bun installs a bundled package inside its parent. bun.lock pins the registry integrity of
+// its name@version all the same (measured on Bun 1.4.2).
+export const isBundled = (meta: Json): boolean => meta.bundled === true;
 
 // A registry entry's version is a semver; a git, GitHub, URL, tarball or file: one's is its source.
 const SEMVER = /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.+-]*)?$/;
@@ -662,6 +674,12 @@ export function noticeRows(notice: string, heading: string): string[][] {
   return rows.slice(1);
 }
 
+function opensWithLicence(cell: string, licence: string): boolean {
+  const lead = cell.trim().toLowerCase();
+  const id = licence.toLowerCase();
+  return lead.startsWith(id) && /^(?:$|[\s,(])/.test(lead.slice(id.length));
+}
+
 export function checkVendored(
   policy: Policy,
   notice: string,
@@ -693,7 +711,7 @@ export function checkVendored(
       (cells) =>
         (cells[0] ?? "").toLowerCase().includes(row.component.toLowerCase()) &&
         cells.join("|").includes(path) &&
-        (cells[1] ?? "").toLowerCase().includes(row.licence.toLowerCase()),
+        opensWithLicence(cells[1] ?? "", row.licence),
     );
     if (!listed) {
       problems.push(
@@ -1213,7 +1231,9 @@ export async function installAllPlatforms(
     const located = new Set<string>();
     const missing = new Map<string, LockEntry>();
     for (const entry of lock.entries.values()) {
-      if (isWorkspace(entry) || !isPlatformSpecific(entry.meta)) continue;
+      if (isWorkspace(entry) || !(isPlatformSpecific(entry.meta) || isBundled(entry.meta))) {
+        continue;
+      }
       const id = `${entry.name}@${entry.version}`;
       if (locateManifest(dir, storeDirs, entry).manifest) located.add(id);
       else if (!missing.has(id)) missing.set(id, entry);
@@ -1287,6 +1307,7 @@ export function audit(root: string, policy: Policy, tree: InstalledTree = localT
       shipped: entries.some((entry) => shipped.keys.has(entry.key)),
       platform: entries.some((entry) => isPlatformSpecific(entry.meta)),
     };
+    const bundled = entries.some((entry) => isBundled(entry.meta));
     if (manifest) {
       const declared = declaredLicence(manifest);
       const report: PackageReport = {
@@ -1308,15 +1329,18 @@ export function audit(root: string, policy: Policy, tree: InstalledTree = localT
       };
       packages.push({ ...base, declared: null, source: "absent", verdict });
       problems.push(`${id}: ${ambiguous}`);
-    } else if (base.platform && !tree.authoritative) {
+    } else if ((base.platform || bundled) && !tree.authoritative) {
       packages.push({ ...base, declared: null, source: "absent", verdict: null });
     } else {
       const unread = tree.unfetched.get(id);
+      const tarball = unread ? ` and its lock-pinned tarball could not be read (${unread})` : "";
       const reason = !tree.authoritative
         ? "not installed: run `bun install`"
         : base.platform
-          ? `platform package not installed by \`bun install --os='*' --cpu='*'\`${unread ? ` and its lock-pinned tarball could not be read (${unread})` : ""}: its licence cannot be judged, so it fails`
-          : "not installed by the all-platform install: its licence cannot be judged, so it fails";
+          ? `platform package not installed by \`bun install --os='*' --cpu='*'\`${tarball}: its licence cannot be judged, so it fails`
+          : bundled
+            ? `bundled package not placed by \`bun install --os='*' --cpu='*'\`${tarball}: its licence cannot be judged, so it fails`
+            : "not installed by the all-platform install: its licence cannot be judged, so it fails";
       const verdict: Verdict = { ok: false, licence: "unknown", basis: "unlisted", reason };
       packages.push({ ...base, declared: null, source: "absent", verdict });
       problems.push(`${id}: ${reason}`);

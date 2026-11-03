@@ -70,6 +70,7 @@
 | **Pending / Posted** | `transactions.status` | Provider lifecycle; pending shown greyed; edits migrate to the posted row via `pending_transaction_id` or Fingerprint with an FX re-snapshot (D29, I5). | "unsettled", "cleared" |
 | **`excluded`** | `transactions.status = excluded` | The user hides the row from every report and Envelope; never deleted. | "hidden", "ignored" |
 | **Needs review** | `transactions.status = needs_review` | Quarantined Provider row whose currency or amount could not be reconciled to the Account currency; never silently converted (I12). | "error", "unknown" |
+| **Held Provider change** | Ledger compatibility state, T40 (#381) | A normalized Provider modification awaiting resolution because applying it would violate a Transaction invariant after User locks apply. The active Transaction stays valid. DZ-91 defines its reads and resolution. | "current bank amount" for the last applied amount |
 | **Synthetic** | `transactions.synthetic` | A row Nech created (one-sided Transfer mirror, manual-loan interest accrual); counts in reports, never in Provider reconciliation or dedup tiers 1–4. | "virtual", "fake", "placeholder" |
 | **Kind** | `transactions.kind` | Structural nature: standard \| transfer \| cc_payment \| cash_advance \| balance_transfer \| loan_payment \| loan_interest \| refund \| adjustment \| cash_withdrawal (D28, D46). | "type", "class" |
 | **Original currency** | `original_amount_minor`, `original_currency` | The card-side foreign amount a Provider reports; `amount_minor` stays in the Account currency (I12). | "foreign amount" |
@@ -77,7 +78,7 @@
 | **FX rate** | `fx_rates` (`date`, `base`, `quote`, `rate numeric(20,10)`, `provider`) | Daily ECB mid-market rate via Frankfurter, carried forward on non-trading days; a missing rate blocks, never defaults 1:1 (I10). | "conversion rate", "exchange rate table" |
 | **Locked fields** | `transactions.locked_fields[]` | Columns the user edited; never overwritten by sync, enrichment or Rules (I5). | "user override" (generic) |
 | **Fingerprint** | `transactions.fingerprint` | `hash(account_id, amount_minor, currency, normalised_description)`; dedup tier 4 with a ±3-day join. | "hash key", "checksum" |
-| **Split** | `transaction_splits` | Child rows dividing a Transaction across Categories; Σ = parent; `splits_stale` set when a pending amount changes as the row posts (I1). | "line item", "sub-transaction" |
+| **Split** | `transaction_splits` | Child rows dividing a Transaction across Categories; Σ = parent; `splits_stale` marks review of a changed Provider amount. I1 and DZ-91 keep the active sum valid. | "line item", "sub-transaction" |
 | **Tag** | `tags`, `transaction_tags` | Free marker on Transactions (trips, people, projects). | "label", "hashtag" |
 | **Attachment** | `attachments` | File linked to a Transaction (`kind` receipt \| invoice \| statement) with extracted fields and line items. | "document", "upload" |
 | **Import batch** | `import_batches` | One CSV/OFX load: mapping, signage, row count, `undone_at`; undo soft-deletes only rows with no edits, links or merges (I19). | "upload", "import job" |
@@ -227,6 +228,7 @@
 | Term | Identifier | Meaning | Aliases to avoid |
 |---|---|---|---|
 | **Activity** | `activities` (`band` notify \| audit) | Event log: the notify band is user-facing, the audit band is history with `undo`; every Door mutation emits ≥1 audit row (I13). | "notification" (a band), "log", "event" alone |
+| **Undo receipt** | `activity_undo_receipts(space_id, activity_id)` | Durable completion of one Activity's database inverse. The receipt commits with the inverse and prevents another execution. B09/S6 owns it (DS-174). | "audit emission" for completion |
 | **Undo** | `activities.undo` | Inverse payload on an audit Activity; the undo trail for merges, imports and Rule runs (D65). | "revert", "rollback" |
 | **Notification setting** | `notification_settings(space_id, type, channel, enabled)` | One row per changed cell; no row = the Notification matrix default; Security and Legal notices are locked (DZ-76). | "preferences" |
 | **Notification matrix** | `NOTIFICATION_DEFINITIONS` (`packages/notifications/src/registry.ts`) | Per notify type: priority, class, channel defaults, combine rule, copy key, entity scope, digest slot and an optional send-time relevance check; in-app is always on (DZ-76). | "preferences table" |

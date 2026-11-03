@@ -161,11 +161,11 @@ Names are fixed here and blocks cite them. **Browser** means the value is inline
 
 | Variable | Required | Secret | Browser | Set where | Purpose | Lands |
 |---|---|---|---|---|---|---|
-| `NODE_ENV` | Yes (`production`) | No | No | `fly.toml [env]` | gates Sentry, the CORS floor and the HS256 refusal | B04 |
+| `NODE_ENV` | Yes (`production`) | No | No | `fly.toml [env]` | controls Sentry and the CORS floor. For authentication, see DS-3 | B04 |
 | `PORT` | Yes (`3502`) | No | No | `fly.toml [env]` | Bun `export default { port, fetch }`; the same `3502` locally (D63) and on Fly | B01 (`apps/api` reads it) · B04 (`fly.toml`) |
-| `DATABASE_URL` | Yes; the import throws in production if unset or not a URL | Yes | No | Fly secret: the Supabase **direct** connection URL as `nech_api`, reached over IPv6; the IPv4 add-on stays off (§1.1) | the single Postgres URL; pool `max: 8` | B04 |
+| `DATABASE_URL` | Yes (DS-11). The import also throws on a value that is not a Postgres URL (`packages/db/src/client.test.ts` › `refuses a DATABASE_URL that is %s`) | Yes | No | Fly secret: the Supabase **direct** connection URL as `nech_api`, reached over IPv6; the IPv4 add-on stays off (§1.1) | the single Postgres URL; pool `max: 8` | B04 |
 | `SUPABASE_URL` | Yes | No | No | Fly secret | JWKS derivation; Storage base URL for signed URLs | B04 |
-| `SUPABASE_JWKS_URL` | Cond.: when `SUPABASE_URL` is not set | No | No | Fly secret | ES256 verification; with neither set every JWT is 401 | B04 |
+| `SUPABASE_JWKS_URL` | Cond.: when `SUPABASE_URL` is not set | No | No | Fly secret | JWKS verification (DS-3) | B04 |
 | `SUPABASE_SECRET_KEY` | Cond.: Storage service operations only (`vault` signed upload/download URLs, `vault` logo-upload validation and the override write by `merchants_override` (B18/S5), `media` writes by the superadmin door, by `merchants_update` (B18/S4) and by `merchants.sync_logo` through `internalProcedure`, and Vault prefix deletes on erasure); never for auth users, which `private.erase_auth_user` deletes (DZ-81). A Door that needs it answers 503 when it is unset; boot never throws for it | Yes | No | Fly secret, Dashboard → API keys | bypasses RLS; never on Vercel or Trigger | B04 (`vault` from B19) |
 | `NECH_ENCRYPTION_KEY` | Yes | Yes | No | Fly secret, `openssl rand -hex 32` | AES-256-GCM for Provider credentials in `private.*` (the cipher in `apps/api/src/services/connections/credentials.ts`); decryption happens only here (ADR 0009) | B13 |
 | `NECH_ENCRYPTION_KEY_NEXT` | *planned*: present only during a rotation (§6) | Yes | No | Fly secret | the re-encrypt job writes with it while reads try both keys | B31 |
@@ -211,6 +211,7 @@ Names are fixed here and blocks cite them. **Browser** means the value is inline
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Yes (D) | No: public by design, RLS is the protection | Yes | Vercel env | same | B04 |
 | `NEXT_PUBLIC_API_URL` | Yes (D, X) | No | Yes | Vercel env, `https://api.nech.ai` | tRPC client and server; the docs' OpenAPI render. Missing at build, the bundle ships the local default | B04 |
 | `NEXT_PUBLIC_APP_URL` | Yes (D, W, X) | No | Yes | Vercel env, `https://app.nech.ai` | portal links, OAuth callback origin, Plaid OAuth redirect | B04 |
+| `NEXT_PUBLIC_AUTH_GOOGLE`, `NEXT_PUBLIC_AUTH_APPLE` | No (D) | No | Yes | Vercel env, `true` only after RUNBOOK §supabase step 4 sets up that provider | `/login` shows the Google or Apple button only when its flag is `true`. The sign-in action refuses a provider whose flag is not `true` | B04 |
 | `FLAGS_SECRET` | Yes (D) | Yes | No | Vercel env, `openssl rand -base64 32` | `flags/next` override encryption and Vercel Toolbar on previews (module-map §7) | B04 |
 | `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST` | No (host `/relay`) | No | Yes | Vercel env | browser analytics through the relay (D62) | B04 |
 | `NEXT_PUBLIC_SENTRY_DSN` | No (D, W) | No | Yes | Vercel env | browser errors | B04 |
@@ -267,14 +268,17 @@ Rule: **no job that runs PR code holds a hosted credential.**
 
 | Variable | Local value |
 |---|---|
+| `NECH_STACK_LANE` | the lane key `a`, `b`, `c` or `ops`, on the first line of a lane's `.env`, written by `stack:new`. `bun run seed` and `bun run reset` read it. It is not set on the default stack, and `dev-bootstrap` refuses a `.env` that sets it (DS-129) |
 | `DATABASE_URL` | `postgresql://nech_api:nech_api@127.0.0.1:54822/postgres` on the default stack; a lane uses its own db port (`56722` · `56822` · `56922` · `57022`) |
 | `SUPABASE_URL` | `http://127.0.0.1:54821` (lanes `+1` of their base) |
-| `NEXT_PUBLIC_SUPABASE_URL` and the publishable / secret keys | the keys the local Supabase CLI prints at start, rewritten by `stack:new`; never reproduced here |
+| `NEXT_PUBLIC_SUPABASE_URL` and the publishable / secret keys | the keys the local Supabase CLI prints at start, rewritten by `stack:new` or `dev-bootstrap`; never reproduced here |
 | `PORT` | `3502`, the port `apps/api` binds; unset or blank also means `3502` (lanes: `3512` · `3522` · `3532` · `3542`) |
+| `NECH_WEBSITE_PORT`, `NECH_DASHBOARD_PORT` | written by `stack:new` on a lane only: `3510` and `3511` · `3520` and `3521` · `3530` and `3531` · `3540` and `3541`. The `dev` and `start` scripts of `apps/website` and `apps/dashboard` read them from the `.env` in their own folder. They are not set on the default stack, where the two apps bind `3500` and `3501` (DS-135) |
 | `NECH_API_URL` | `http://localhost:3502` (lanes: `3512` · `3522` · `3532` · `3542`) |
 | `NECH_APP_URL` | `https://app.nech.localhost` on the default stack; a lane uses its raw dashboard origin |
 | `NECH_CORS_ORIGINS` | the lane's dashboard origin, on lanes |
 | `NEXT_PUBLIC_*` | mirrors of the above |
+| `NEXT_PUBLIC_AUTH_GOOGLE`, `NEXT_PUBLIC_AUTH_APPLE` | unset, so `/login` shows no provider button. The local Auth has no Google or Apple provider |
 | `SMTP_URL` | `smtp://127.0.0.1:54825` (Mailpit); carries notification email when `RESEND_API_KEY` is unset (DZ-76) |
 | `NECH_EMAIL_LINK_SECRET` | a per-worktree random value |
 | `NECH_ENCRYPTION_KEY` | a per-worktree random value |

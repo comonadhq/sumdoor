@@ -1,0 +1,205 @@
+import { createHash, timingSafeEqual } from "node:crypto";
+import type { PlatformCapability } from "@nech/db";
+import { initTRPC, type TRPCError } from "@trpc/server";
+import { type SQL, sql } from "drizzle-orm";
+import superjson from "superjson";
+import type { z } from "zod";
+import { doorError, errorShape, logAndRedactUnhandled, type UnhandledAt } from "../api/errors";
+import type { InternalPrincipal, SpacePrincipal } from "../api/resolve-principal";
+import { asService, rlsContextStatement, serviceContextStatement } from "../api/roles";
+import { requireScope } from "../api/scope";
+import { hasUnauditedWrite, openAuditCount } from "../services/platform/audit";
+import type { Context, Transaction } from "./context";
+
+// Source: DS-6.
+const NO_CONTEXT_REQUEST_ID = "unknown";
+
+type DoorMeta = { readonly scope?: string };
+
+const t = initTRPC
+  .context<Context>()
+  .meta<DoorMeta>()
+  .create({
+    transformer: superjson,
+    errorFormatter: ({ error, ctx, path, type }) => {
+      const requestId = ctx?.requestId ?? NO_CONTEXT_REQUEST_ID;
+      const principalKind = ctx?.principal?.kind ?? null;
+      const redacted = logAndRedactUnhandled(error, { requestId, path, type, principalKind });
+      return errorShape(redacted, requestId);
+    },
+  });
+
+export const router = t.router;
+export const createCallerFactory = t.createCallerFactory;
+export type LadderRouter = ReturnType<typeof router>;
+
+type Settled = { readonly ok: true } | { readonly ok: false; readonly error: TRPCError };
+
+function redactFailed<R extends Settled>(result: R, at: UnhandledAt): R {
+  if (result.ok) return result;
+  return { ...result, error: logAndRedactUnhandled(result.error, at) };
+}
+
+// ADR 0006 D7: createCaller skips the errorFormatter, so this root middleware redacts each failed result.
+const redactUnhandled = t.middleware(async ({ ctx, path, type, next }) =>
+  redactFailed(await next(), {
+    requestId: ctx.requestId,
+    path,
+    type,
+    principalKind: ctx.principal?.kind ?? null,
+  }),
+);
+
+// ADR 0009 D2: tRPC's next() answers { ok: false } instead of throwing, so the rung rolls back.
+async function inTransaction<R extends { readonly ok: boolean }>(
+  database: Context["database"],
+  setup: SQL,
+  run: (db: Transaction) => Promise<R>,
+  config?: Parameters<Context["database"]["transaction"]>[1],
+): Promise<R> {
+  const failed: { result?: R } = {};
+  try {
+    return await database.transaction(async (db) => {
+      await db.execute(setup);
+      const result = await run(db);
+      if (!result.ok) {
+        failed.result = result;
+        db.rollback();
+      }
+      return result;
+    }, config);
+  } catch (error) {
+    if (failed.result !== undefined) return failed.result;
+    throw error;
+  }
+}
+
+export const publicProcedure = t.procedure.use(redactUnhandled);
+
+export const privateProcedure = publicProcedure.use(({ ctx, meta, next }) => {
+  if (ctx.principal === null) throw doorError({ code: "UNAUTHORIZED" });
+  requireScope(ctx.principal, meta?.scope);
+  return next({ ctx: { principal: ctx.principal } });
+});
+
+const NO_POOL = { database: undefined };
+
+export const spaceProcedure = privateProcedure.use(({ ctx, next }) =>
+  inTransaction(ctx.database, rlsContextStatement(ctx.principal), (db) =>
+    next({ ctx: { db, ...NO_POOL } }),
+  ),
+);
+
+export function rowScoped<Row extends object, WireRow extends object>(
+  rowInput: z.ZodType<Row, WireRow>,
+  spaceOf: (service: Transaction, row: Row) => Promise<string | undefined>,
+) {
+  return privateProcedure.input(rowInput).use(async ({ ctx, input, next }) => {
+    const rowSpace = await asService(ctx.database, "read only", (service) =>
+      spaceOf(service, input),
+    );
+    if (rowSpace !== ctx.principal.spaceId) throw doorError({ code: "FORBIDDEN" });
+    return inTransaction(ctx.database, rlsContextStatement(ctx.principal), (db) =>
+      next({ ctx: { db, ...NO_POOL } }),
+    );
+  });
+}
+
+const accessModeOf = (type: string) => (type === "query" ? "read only" : "read write");
+
+const isAal2Session = (principal: SpacePrincipal) =>
+  principal.kind === "user" && principal.aal === "aal2";
+
+// TODO(B05/S2b): refuse the commit when a write left no afterMutation audit row (DS-8).
+export const privilegedProcedure = privateProcedure.use(({ ctx, type, next }) => {
+  if (type === "mutation" && !isAal2Session(ctx.principal)) {
+    throw doorError({ code: "CAPABILITY_REQUIRED" });
+  }
+  return inTransaction(
+    ctx.database,
+    serviceContextStatement(ctx.principal),
+    (db) => next({ ctx: { db, ...NO_POOL } }),
+    { accessMode: accessModeOf(type) },
+  );
+});
+
+const INTERNAL: InternalPrincipal = { kind: "internal" };
+
+function isInternalKey(presented: string | undefined, configured: string | undefined): boolean {
+  if (presented === undefined || configured === undefined || configured === "") return false;
+  const digest = (key: string) => createHash("sha256").update(key).digest();
+  return timingSafeEqual(digest(presented), digest(configured));
+}
+
+export const internalProcedure = publicProcedure.use(async ({ ctx, path, type, next }) => {
+  if (!isInternalKey(ctx.internalKeyPresented, ctx.internalApiKey)) {
+    throw doorError({ code: "UNAUTHORIZED" });
+  }
+  const result = await inTransaction(ctx.database, serviceContextStatement(null), (db) =>
+    next({ ctx: { db, principal: INTERNAL, ...NO_POOL } }),
+  );
+  return redactFailed(result, {
+    requestId: ctx.requestId,
+    path,
+    type,
+    principalKind: INTERNAL.kind,
+  });
+});
+
+async function holdsCapability(db: Transaction, capability: PlatformCapability) {
+  const [row] = await db.execute(
+    sql`select private.has_platform_capability(${capability}) and private.is_aal2() as admitted`,
+  );
+  return row?.admitted === true;
+}
+
+const capabilityOfGate = new WeakMap<object, PlatformCapability>();
+
+export function superAdminProcedure(capability: PlatformCapability) {
+  const procedure = privateProcedure.use(({ ctx, path, type, next }) => {
+    const accessMode = accessModeOf(type);
+    const admitThenAudit = async (db: Transaction) => {
+      if (!(await holdsCapability(db, capability))) {
+        throw doorError({ code: "CAPABILITY_REQUIRED" });
+      }
+      await openAuditCount(db);
+      const result = await next({ ctx: { db, capability, door: path, ...NO_POOL } });
+      const mayHaveWritten = result.ok && accessMode === "read write";
+      if (mayHaveWritten && (await hasUnauditedWrite(db))) {
+        throw new Error(`superAdminProcedure ${path}: a write left no audit row`);
+      }
+      return result;
+    };
+    return inTransaction(ctx.database, serviceContextStatement(ctx.principal), admitThenAudit, {
+      accessMode,
+    });
+  });
+  const gate = procedure._def.middlewares.at(-1);
+  if (gate !== undefined) capabilityOfGate.set(gate, capability);
+  return procedure;
+}
+
+function capabilityOf(procedure: unknown): PlatformCapability | undefined {
+  if (typeof procedure !== "function" || !("_def" in procedure)) return undefined;
+  const def: unknown = procedure._def;
+  if (typeof def !== "object" || def === null || !("middlewares" in def)) return undefined;
+  const middlewares: unknown = def.middlewares;
+  if (!Array.isArray(middlewares)) return undefined;
+  for (const middleware of middlewares) {
+    const capability =
+      typeof middleware === "function" ? capabilityOfGate.get(middleware) : undefined;
+    if (capability !== undefined) return capability;
+  }
+  return undefined;
+}
+
+export function superAdminCapabilities(
+  ladder: LadderRouter,
+): Readonly<Record<string, PlatformCapability>> {
+  const table: Record<string, PlatformCapability> = {};
+  for (const [path, procedure] of Object.entries(ladder._def.procedures)) {
+    const capability = capabilityOf(procedure);
+    if (capability !== undefined) table[path] = capability;
+  }
+  return table;
+}

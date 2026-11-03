@@ -240,7 +240,7 @@ function checkSession(
     if (box === undefined) return;
     boxes += 1;
     const red = (sentence: string) => problems.push(`${path}:${start + index}: ${sentence}`);
-    const step = /^(\d+)([a-z]?) (.+?)(?: — |$)/.exec(box);
+    const step = /^(\d+)([a-z]?) (.+?)(?: — |: |$)/.exec(box);
     const number = Number(step?.[1]);
     const expected = steps.get(number);
     if (step === null || expected === undefined) {
@@ -419,10 +419,14 @@ export function checkDepsSymmetry(docs: Docs): string[] {
   }
   const briefs = briefsOf(docs);
   const inverse = inverseOf(ledger, briefs);
+  const catalogue = programme.split(/^## 6\./m)[1]?.split(/^## /m)[0] ?? "";
+  const taskRow = catalogue.split("\n").find((line) => line.startsWith("| T ("));
+  const tasks = new Set((taskRow ?? "").match(/\bT\d+\b/g) ?? []);
+  const waiter = (entry: string) => WAITER_ENTRY.test(entry) || tasks.has(entry);
   const problems: string[] = [];
   const compare = (where: string, owner: string, block: string, listed: readonly string[]) => {
     const expected = inverse.get(block) ?? [];
-    for (const entry of listed.filter((one) => !BLOCK_ENTRY.test(one) && !WAITER_ENTRY.test(one))) {
+    for (const entry of listed.filter((one) => !BLOCK_ENTRY.test(one) && !waiter(one))) {
       problems.push(
         `${where}: ${owner} Unblocks lists "${entry}", which is no block, B<nn>/S<m>, milestone or prototype ticket`,
       );
@@ -441,7 +445,7 @@ export function checkDepsSymmetry(docs: Docs): string[] {
       );
     }
   };
-  const others = (entries: string[]) => entries.filter((entry) => WAITER_ENTRY.test(entry));
+  const others = (entries: string[]) => entries.filter(waiter);
   for (const row of ledger) {
     const fromLedger = entriesOf(row.unblocks);
     compare(`${PROGRAMME}:${row.line}`, `§5 ${row.block}'s`, row.block, fromLedger);

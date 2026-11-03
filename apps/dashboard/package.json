@@ -4,19 +4,28 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "next dev -p 3501",
+    "dev": "port=$(sed -n 's/^NECH_DASHBOARD_PORT=//p' .env 2>/dev/null); next dev -p \"${port:-3501}\"",
     "build": "next build",
-    "start": "next start -p 3501",
+    "start": "port=$(sed -n 's/^NECH_DASHBOARD_PORT=//p' .env 2>/dev/null); next start -p \"${port:-3501}\"",
     "typecheck": "next typegen && tsc --noEmit",
-    "lint": "biome check ."
+    "lint": "biome check .",
+    "test": "bun test ./src"
   },
   "dependencies": {
+    "@nech/supabase": "workspace:*",
+    "@nech/ui": "workspace:*",
+    "geist": "catalog:",
     "next": "catalog:",
+    "next-themes": "catalog:",
     "react": "catalog:",
-    "react-dom": "catalog:"
+    "react-dom": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@nech/tsconfig": "workspace:*",
+    "@playwright/test": "1.64.0",
+    "@tailwindcss/postcss": "catalog:",
+    "@types/bun": "catalog:",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",

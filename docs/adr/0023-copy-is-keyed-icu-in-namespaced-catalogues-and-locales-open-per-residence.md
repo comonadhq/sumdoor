@@ -6,6 +6,7 @@
 - **Implements:** DZ-86 (G17, #234), D16 as amended by DZ-86 (copy in catalogues, formatting per User), D35 (multi-market from day one), DZ-78 (position 3 and the residence gates d–f), D36 and DZ-81 (AI drafts only through the AI Gateway, zero-retention)
 - **Amends:** 0008 — ADR 0008 D8: Later markets position 3, gate (e) and the Context sentence; 0012 — ADR 0012 D1 (`contract_locale_first`, `market-defaults` exemptions), ADR 0012 D5 (the copy locale) and ADR 0012 D6 (position 3); 0019 — ADR 0019 D7 (`NoticeEmail`) and ADR 0019 D10 (push copy), in the recipient's copy locale (each rewritten in place under ADR 0010 D6)
 - **Builds on:** 0007 (D2 tabular figures through `Amount`, D4 a missing value is a word), 0012 (D5 formatting from `users.locale`), 0020 (D3 `SALES_MARKETS`), 0022 (D7 every model call is zero-retention)
+- **Landed:** none yet · B06 — B06/S1 built the tokens and the base components with no copy plumbing. The vendored components still hold English screen-reader words, and B06/S4 moves them to the `ui` labels context
 - **Context:** — (programme-wide)
 
 > **Amended 2026-10-21 by B03/S1 — the delegated decisions are cited as decision-log rows.** This record cited `D78` and `D81` as plan decisions. The plan table of `docs/product/decision-log.md` §1 ends at D72, so a reader who trusted them looked for a plan decision that does not exist. Each citation now reads `DZ-78` and `DZ-81`, the decision-log row, as ADR 0010 D8 asks. Source: B03/S1, PR #296, the `adr citations` leg.

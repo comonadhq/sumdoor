@@ -108,12 +108,13 @@ const SKIPPED_KEYS: Readonly<Record<string, readonly string[]>> = {
 };
 const SKIPPED_TYPES = new Set(["TSLiteralType", "TSImportType", "TSExternalModuleReference"]);
 
-function codeCopy(path: string, text: string): string | null {
+function codeCopy(path: string, text: string, requireJsx = false): string | null {
   const lang = path.endsWith(".tsx") ? "tsx" : /\.[mc]?ts$/.test(path) ? "ts" : "jsx";
   const result = parseSync(path, text, { lang, sourceType: "module" });
   if (result.errors.length > 0) return null;
   const kept = blank(text).split("");
   const stack: unknown[] = [result.program];
+  let hasJsx = false;
   while (stack.length > 0) {
     const node = stack.pop();
     if (Array.isArray(node)) {
@@ -122,6 +123,26 @@ function codeCopy(path: string, text: string): string | null {
     }
     if (!isNode(node) || typeof node.type !== "string" || SKIPPED_TYPES.has(node.type)) continue;
     if (node.type === "ExpressionStatement" && typeof node.directive === "string") continue;
+    if (node.type === "JSXElement" || node.type === "JSXFragment") hasJsx = true;
+    if (node.type === "JSXAttribute" && isNode(node.name) && node.name.name === "data-slot")
+      continue;
+    if (
+      node.type === "TemplateElement" &&
+      isNode(node.value) &&
+      typeof node.value.raw === "string" &&
+      node.value.raw.includes("<") &&
+      typeof node.start === "number"
+    ) {
+      const raw = node.value.raw;
+      const nested = codeCopy("fixture.tsx", raw, true);
+      if (nested !== null) {
+        const start = text.indexOf(raw, node.start);
+        if (start !== -1) {
+          for (let at = 0; at < raw.length; at += 1) kept[start + at] = nested[at] ?? " ";
+          continue;
+        }
+      }
+    }
     const copy =
       node.type === "JSXText" ||
       node.type === "TemplateElement" ||
@@ -134,7 +155,7 @@ function codeCopy(path: string, text: string): string | null {
       if (!skipped.includes(key) && typeof child === "object" && child !== null) stack.push(child);
     }
   }
-  return kept.join("");
+  return requireJsx && !hasJsx ? null : kept.join("");
 }
 
 function catalogueCopy(text: string): string {
