@@ -310,3 +310,19 @@ Rules: the gate scans prose only (fenced code and backticked spans are skipped),
 | `multi-currency account`, `account group` | Wallet | all |
 | `entry`, `posting` (as a Transaction) | Transaction | docs |
 | `bank-grade`, `bank-level`, `military-grade` | name the control (AES-256-GCM, TLS) | ui |
+
+## Programme adoption
+
+**Proof adoption** binds a changed Nech procedure to its domain contract, bounded model, current inputs, and implementation controls.
+**Adoption evidence** records the candidate, input digest, required gate results, owner grant, and preservation comparison.
+**Preservation snapshot** records the complete protected file inventory and byte digests before and after preparation.
+**Fresh review admission** permits a new bounded review run after every adoption prerequisite passes.
+It grants no merge authority.
+
+## Programme gates
+
+| Term | Identifier | Meaning | Aliases to avoid |
+|---|---|---|---|
+| **Gate run** | `tooling/gates.ts` | One ordered execution of Nech programme checks, with each outcome reported before the summary. | conditional checks |
+| **Programme document** | `Docs` | Nech programme text checked against its decision records, block briefs, and session history. | unchecked specification |
+| **Dependency mirror** | `Depends on` / `Unblocks` | The two directions of the same Nech block or session prerequisite relation. | independent schedules |

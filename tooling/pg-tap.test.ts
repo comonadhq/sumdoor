@@ -119,7 +119,7 @@ function invoked(result: ReturnType<typeof fixture>) {
 }
 
 describe("the root pgTAP leg", () => {
-  test("a rendered worktree lane selects its own project instead of the shared default", () => {
+  test("a rendered worktree lane selects its own project instead of the shared default [control:B03-lane]", () => {
     const result = fixture({ lane: "b" });
     expect(result.exit).toBe(0);
     expect(invoked(result)).toEqual({
@@ -128,13 +128,13 @@ describe("the root pgTAP leg", () => {
     });
   });
 
-  test("CI without a lane retains the default local project", () => {
+  test("CI without a lane retains the default local project [control:B03-ci]", () => {
     const result = fixture({ ci: true });
     expect(result.exit).toBe(0);
     expect(invoked(result)).toEqual({ args: ["test", "db"], cwd: result.expectedCwd });
   });
 
-  test("an unconfigured local worktree refuses before calling Supabase", () => {
+  test("an unconfigured local worktree refuses before calling Supabase [control:B03-refuse]", () => {
     const result = fixture();
     expect(result.exit).toBe(1);
     expect(result.stderr).toContain("NECH_STACK_LANE");

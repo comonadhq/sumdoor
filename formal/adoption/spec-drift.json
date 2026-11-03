@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "specs": ["docs/adr/0026-proof-adoption-preserves-review-state.md"],
+  "tests": ["tooling/proof-adoption.test.ts"],
+  "links": [
+    {
+      "criterion": "ADOPT-admission",
+      "controls": ["adoption-admission"]
+    },
+    {
+      "criterion": "ADOPT-current",
+      "controls": ["adoption-current"]
+    },
+    {
+      "criterion": "ADOPT-preserve",
+      "controls": ["adoption-preserve"]
+    }
+  ],
+  "exemptions": []
+}

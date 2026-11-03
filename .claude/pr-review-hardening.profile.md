@@ -40,6 +40,22 @@ gates:
         value: "true"
         why: turbo replays a cached green when a change misses the hash of a task. CI has no turbo cache, so the gate runs each task fresh, as bun run lint does with --force.
     after: []
+  - name: change-proof
+    command: astack check proof
+    optional: false
+    tools: *check-tools
+    rewrites: []
+    env: []
+    requires:
+      - name: Java 17 or later and the published proof CLI
+        check: java -version
+        on_missing: stop
+    setup: []
+    when_changed: []
+    ci_env:
+      - *turbo-telemetry
+      - *next-telemetry
+    after: []
   - name: lint
     command: bun run lint
     tools: *check-tools

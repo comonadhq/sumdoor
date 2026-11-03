@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "specs": ["formal/b03/contract.md"],
+  "tests": [
+    "tooling/gates.test.ts",
+    "tooling/docs-check.test.ts",
+    "tooling/pg-tap.test.ts",
+    "tooling/b03-preservation.test.ts"
+  ],
+  "links": [
+    {
+      "criterion": "B03-order",
+      "controls": ["B03-ordinary"]
+    },
+    {
+      "criterion": "B03-signal",
+      "controls": ["B03-signal"]
+    },
+    {
+      "criterion": "B03-clause",
+      "controls": ["B03-clause"]
+    },
+    {
+      "criterion": "B03-inverse",
+      "controls": ["B03-inverse"]
+    },
+    {
+      "criterion": "B03-domain",
+      "controls": ["B03-domain"]
+    },
+    {
+      "criterion": "B03-route",
+      "controls": ["B03-lane", "B03-refuse", "B03-ci"]
+    }
+  ],
+  "exemptions": []
+}

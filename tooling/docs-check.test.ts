@@ -386,7 +386,7 @@ describe("adr headers", () => {
     ]);
   });
 
-  test("each in part Landed clause needs its own decision citation", () => {
+  test("each in part Landed clause needs its own decision citation [control:B03-clause]", () => {
     expect(landed("in part · B01 — §D1; in part · B02 — §D1")).toEqual([]);
     for (const value of [
       "in part · B01 — the scaffold; in part · B02 — §D1",
@@ -1422,7 +1422,7 @@ describe("deps-symmetry", () => {
     { dependsOn: "B01, B02/S1 before S2b", gates: ["S2b"] },
     { dependsOn: "B01, B02/S1 before S1, S2b", gates: ["S1", "S2b"] },
   ])(
-    "shared dependency qualifiers and session lists use the scheduled edges: $dependsOn",
+    "shared dependency qualifiers and session lists use the scheduled edges: $dependsOn [control:B03-inverse]",
     ({ dependsOn, gates }) => {
       const entries = gates.map((gate) => `B22b/${gate}`).join(", ");
       const first = `B02, ${entries}; M0`;

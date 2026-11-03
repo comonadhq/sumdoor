@@ -1,0 +1,26 @@
+name: Nech change proof
+description: Check the current Nech proof contract on every candidate.
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@dded0888837ed1f317902acf8a20df0ad188d165
+      if: ${{ !cancelled() }}
+      with:
+        distribution: temurin
+        java-version: "17"
+    - name: Prepare pinned proof CLI
+      if: ${{ !cancelled() }}
+      shell: bash
+      run: |
+        set -eo pipefail
+        proof_bin=$(mktemp -d "$RUNNER_TEMP/nech-proof.XXXXXXXX")
+        curl --fail --silent --show-error --location \
+          https://raw.githubusercontent.com/vahaah/astack/1dee0a1c84dcf103aa094853e4c5c87fbaeb0ec3/dist/cli/astack.js \
+          --output "$proof_bin/astack"
+        echo "d154a02c3ce209f6c121db75350584401ddc8c949fa6496ff042e7bab17ce394  $proof_bin/astack" | sha256sum --check --strict
+        chmod 700 "$proof_bin/astack"
+        echo "$proof_bin" >> "$GITHUB_PATH"
+    - name: change-proof
+      if: ${{ !cancelled() }}
+      shell: bash
+      run: astack check proof

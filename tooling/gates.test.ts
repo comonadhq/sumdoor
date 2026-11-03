@@ -59,7 +59,7 @@ describe("gates.ts", () => {
     });
   });
 
-  test("a failed leg does not stop the run and the runner exits 1, not the leg's own code", () => {
+  test("a failed leg does not stop the run and the runner exits 1, not the leg's own code [control:B03-ordinary]", () => {
     expect(gates("a=true", "b=exit 3", "c=true")).toEqual({
       code: 1,
       stdout: [
@@ -79,7 +79,7 @@ describe("gates.ts", () => {
     });
   });
 
-  test("a leg killed by a signal stops the run and every later leg prints SKIP", () => {
+  test("a leg killed by a signal stops the run and every later leg prints SKIP [control:B03-signal]", () => {
     expect(gates("a=true", "b=kill -TERM $$", "c=true", "d=true")).toEqual({
       code: 1,
       stdout: [

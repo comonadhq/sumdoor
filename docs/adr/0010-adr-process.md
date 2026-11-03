@@ -56,6 +56,88 @@ Every ADR starts with this list, in this order:
 
 Engineering ADRs are ratified by Alex on merge of the docs PR that adds them; they are `Proposed` from that moment and may be built. `Accepted` means every `Dn` is on `main` and exercised by a suite, not that the last screen calling it exists; a brief's *Definition of done* names which session stamps it. Screens and later blocks that merely consume an accepted decision are recorded in the ledger (§D5) and do not move the status.
 
+> **Note 2026-11-03, B03/S1 — preservation proof for the adoption procedure.**
+> Source: the owner-approved installation transition of ADR 0026 and `formal/adoption/contract.md`.
+> The decisions above and below remain unchanged. The following evidence checks the preservation procedure of §D6.
+
+#### Formal claim
+
+For B03, `formal/b03/B03.tla` and `formal/b03/B03.cfg` check ordered failure accumulation, independent clauses, dependency inversion, routing, and selected preservation.
+`formal/b03/spec-drift.json` links the corresponding normal implementation controls.
+
+`formal/adoption/Adoption.tla`, with `formal/adoption/Adoption.cfg`, checks `Admission`, `HistoryPreserved`, and `InstallationAuthorized`.
+The bounded procedure represents one candidate and one authorised installation transition.
+It preserves the existing review history and refuses a fresh run after evidence drift or damage.
+The model abstracts actual file bytes into preservation comparisons and external checks into Boolean outcomes.
+It does not prove the truth of those external checks or the complete ADR status lifecycle.
+
+#### Category composition
+
+For B03, `checkHeaders` maps `Docs` to ordered diagnostics without effects.
+The typed witness is `tooling/docs-check.test.ts`.
+The selected model is `formal/b03/B03.tla` with `formal/b03/B03.cfg`.
+`formal/b03/spec-drift.json` links the implementation controls.
+This pure arrow uses structural equality and ordinary function composition.
+It introduces no custom composition, functor, or monad.
+
+`adoptionDecision` maps `AdoptionEvidence` to `AdoptionDecision` as a pure typed function.
+It uses structural equality and has no I/O effects.
+There is no custom composition or monadic carrier.
+`tooling/proof-adoption.test.ts` supplies the typed witness and executable controls.
+The law applicability entries remain in `.astack/proof.json`.
+
+#### Implementation correspondence
+
+For B03, `checkHeaders` corresponds to `CheckClause`.
+`main` corresponds to `RunLeg` and `Finish`, `inverseOf` to `InvertEdge`, and `workdir` to `RoutePgTAP`.
+`formal/b03/B03.tla`, `formal/b03/B03.cfg`, and `formal/b03/spec-drift.json` record the finite correspondence and controls.
+
+The candidate and input comparisons represent evidence drift.
+The before and after inventories represent the preservation duty of §D6.
+The prerequisite flags represent independent owner, source, installation, proof, and gate results.
+The witness permits only a fresh review run. It grants no installation, acceptance, or merge authority.
+`formal/adoption/spec-drift.json` links the proposed procedure criteria to its controls.
+ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather than an effective accepted decision.
+
+#### Verification
+
+Run the three adoption controls through the tooling test script.
+Compare the actual protected file and ledger bytes before and after the transition.
+The mutation removes the proof guard from `StartFresh` and must violate `Admission`.
+Restore the positive model and require matching state counts.
+Require a complete current proof check, all existing gates, and fresh CI before delivery.
+
+#### B03 gate and document correspondence
+
+Source: B03/S1 and `formal/b03/contract.md`.
+The adoption explanation above remains limited to adoption.
+The B03 candidate selects `formal/b03/B03.tla` and `formal/b03/B03.cfg`.
+`formal/b03/spec-drift.json` connects its criteria to normal implementation controls.
+
+The formal claim covers ordered legs, red failure summaries, signal skips, independent clauses, canonical inverse dependencies, selected data preservation, and safe pgTAP routing.
+`RunLeg` and `Finish` abstract `main` in `tooling/gates.ts` after `parseLegs` validates arguments.
+`CheckClause` abstracts the clause loop in `checkHeaders`.
+`InvertEdge` abstracts `inverseOf` after `parseDependsOn` constructs canonical qualified edges.
+`PreserveDocs` abstracts selected domain data and imported main preservation.
+`RoutePgTAP` abstracts validated project cases in `tooling/pg-tap.ts`.
+
+For category composition, `checkHeaders` is the real pure arrow from `Docs` to ordered diagnostics.
+`parseDependsOn` produces `Edge` arrays consumed by `inverseOf` and `checkDepsSymmetry`.
+These ordinary calls introduce no custom composition, functor, or monad.
+The manifest records the pure subgraph. The contract records the shell effect boundary separately.
+The shell order is spawn, await, print outcome, then continue or skip.
+Structural diagnostic equality excludes wall-clock measurements.
+`tooling/docs-check.test.ts` is the compiled typed witness for the pure arrow.
+
+Implementation correspondence uses existing planted gate, clause, dependency, and routing controls.
+`tooling/b03-preservation.test.ts` compares the retained decision rows and status identifiers with immutable source commits.
+Run those controls separately from the model and the link validator.
+The finite model bounds three legs, two clauses, four dependency pairs, and four routing classes.
+It assumes correctly parsed inputs and makes no claim about OS signals, Markdown parsing, TOML, PostgreSQL, or complete document semantics.
+The negative control accepts ordinary exit failures in `Finish` and must violate `FailureIsRed`.
+Require unchanged positive, named negative, and restored positive runs before delivery.
+No successful model run grants readiness, independent Shipping, or merge authority.
+
 ### D5 — Landed ledgers
 
 The PR of a landing block's **first** session adds `- **Landed:** none yet · B<nn> — <what that session did instead>` (vouching only for the sessions it names) or `- **Landed:** in part · B<nn> — <which Dn>`; every later session of the block extends the line or the ledger table under `## Consequences`:

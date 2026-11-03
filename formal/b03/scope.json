@@ -1,0 +1,500 @@
+{
+  "preservation": [
+    {
+      "path": ".astack/NOTICE",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": ".astack/actions/proof/action.yml",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": ".astack/pr-review-hardening/FALLBACK.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": ".astack/profile.json",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": ".astack/proof.json",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": ".claude/pr-review-hardening.profile.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": ".claude/rules/standards/agent-skills.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": ".claude/rules/standards/coding.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": ".claude/rules/standards/comments.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": ".claude/rules/standards/postgres.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": ".claude/rules/standards/typescript.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": ".claude/skills/pr-review-hardening/SKILL.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": ".github/workflows/check.yml",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "AGENTS.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "REVIEW.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/DEPLOYMENT.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/RUNBOOK.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/adr/0001-nech-is-original-code-with-no-upstream.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/adr/0002-never-build-list-enforced-by-docs-check.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/adr/0003-money-is-bigint-minor-units-with-an-fx-snapshot-and-sql-is-the-schema-source.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/adr/0004-the-tenant-is-the-space-one-per-user.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/adr/0005-trigger-jobs-over-api-services-one-migration-runner-per-runtime-secrets.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/adr/0008-providers-behind-banking-interface-v2-salt-edge-partner-primary-plaid-sandbox-first.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/adr/0009-rls-first-ladder-private-schema-roles-superadmin.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/adr/0010-adr-process.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/adr/0011-mcp-sdk-v2-in-hono-descriptors-oauth-contract-test.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/adr/0012-multi-market-base-currency-effective-date-seeds.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/adr/0014-transaction-identity-relink-dedup-pending-merge.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/adr/0015-transfers-pair-table-kinds-windows-derived-fx-spread.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/adr/0016-cards-loans-interest-state-machine-payoff.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/adr/0017-envelope-budgets-run-on-calendar-months-over-budget-accounts.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/adr/0018-merchant-directory-admits-space-data-by-submission-or-three-space-candidate-and-publishes-only-licensed-logos.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/adr/0019-notifications-are-a-matrix-as-data-over-an-outbox-service-mail-sent-only-by-the-api.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/adr/0020-paid-plans-stripe-billing-price-lock-hosted-only.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/adr/0021-cost-basis-is-per-country-data-over-full-trade-history-prices-resolve-through-licence-gated-sources.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/adr/0022-every-table-declares-its-retention-and-a-space-leaves-through-one-erasure-saga.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/adr/0023-copy-is-keyed-icu-in-namespaced-catalogues-and-locales-open-per-residence.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/adr/0025-five-agent-tooling-paths-may-name-the-agent-plugins-and-never-name-skips-them.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/adr/0026-proof-adoption-preserves-review-state.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/adr/README.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/agents/domain.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/agents/issue-tracker.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/agents/triage-labels.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/product/README.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/product/blocks/B01.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/product/blocks/B02.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/product/blocks/B03.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/product/blocks/B04.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/product/blocks/B05.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/product/blocks/B06.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/product/blocks/B07.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/product/blocks/B08.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/product/blocks/B09.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/product/blocks/B10.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/product/blocks/B12.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/product/blocks/B13.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/product/blocks/B14.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/product/blocks/B15.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/product/blocks/B16.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/product/blocks/B17.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/product/blocks/B20.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/product/blocks/B21.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/product/blocks/B22.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/product/blocks/B22b.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/product/blocks/B23.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/product/blocks/B24.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/product/blocks/B25.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/product/blocks/B26.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/product/blocks/B27.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/product/blocks/B28.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/product/blocks/B29.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/product/blocks/B30.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/product/blocks/B31.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/product/blocks/B32.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/product/blocks/B33.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/product/decision-log.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/product/design-system.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/product/domain/context-map.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/product/domain/events.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/product/domain/model.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/product/glossary.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/product/module-map.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/product/pending/alex-b03-s1-docs-gates.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/product/pending/alex-b05-s1-procedure-ladder.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/product/pending/alex-b06-s1-tokens.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/product/programme.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/product/sessions.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "formal/adoption/Adoption.cfg",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "formal/adoption/Adoption.tla",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "formal/adoption/contract.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "formal/adoption/spec-drift.json",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "formal/b03/B03.cfg",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "formal/b03/B03.tla",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "formal/b03/contract.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "formal/b03/scope.json",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "formal/b03/spec-drift.json",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "package.json",
+      "relation": "Ordered gate execution and root script composition."
+    },
+    {
+      "path": "tooling/b03-preservation.test.ts",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "tooling/conflict-markers.test.ts",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "tooling/conflict-markers.ts",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "tooling/docs-check.test.ts",
+      "relation": "Document validation and independent citation clauses."
+    },
+    {
+      "path": "tooling/docs-check/adr.ts",
+      "relation": "Document validation and independent citation clauses."
+    },
+    {
+      "path": "tooling/docs-check/agents-md.ts",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "tooling/docs-check/briefs.ts",
+      "relation": "Canonical dependency parsing and inverse mirrors."
+    },
+    {
+      "path": "tooling/docs-check/decision-log.ts",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "tooling/docs-check/forbidden-words.ts",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "tooling/docs-check/lane-ranges.ts",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "tooling/docs-check/read.ts",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "tooling/forecast.test.ts",
+      "relation": "Canonical dependency parsing and inverse mirrors."
+    },
+    {
+      "path": "tooling/forecast/graph.test.ts",
+      "relation": "Canonical dependency parsing and inverse mirrors."
+    },
+    {
+      "path": "tooling/forecast/graph.ts",
+      "relation": "Canonical dependency parsing and inverse mirrors."
+    },
+    {
+      "path": "tooling/gates.test.ts",
+      "relation": "Ordered gate execution and root script composition."
+    },
+    {
+      "path": "tooling/gates.ts",
+      "relation": "Ordered gate execution and root script composition."
+    },
+    {
+      "path": "tooling/ledger.test.ts",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "tooling/ledger.ts",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "tooling/licenses.test.ts",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "tooling/markdown.ts",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "tooling/package-names.test.ts",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "tooling/package.json",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "tooling/pg-tap.test.ts",
+      "relation": "Selected project routing and refusal controls."
+    },
+    {
+      "path": "tooling/pg-tap.ts",
+      "relation": "Selected project routing and refusal controls."
+    },
+    {
+      "path": "tooling/proof-adoption.test.ts",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "tooling/proof-adoption.ts",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "tooling/tenant-alias.test.ts",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    }
+  ]
+}
