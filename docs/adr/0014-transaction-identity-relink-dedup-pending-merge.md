@@ -54,7 +54,7 @@ Implements the dedup rules.
 
 ### D4 — Pending rows are shown, carried and superseded, never deleted
 
-Implements D29, I4 and I5. A pending row renders greyed with a badge and counts in Envelopes by the Space setting (D60). On it posts, the posted row is linked to its pending row by tier 2 (Plaid `pending_transaction_id`); where no pending id exists — Salt Edge, the primary UK Provider, whose pending set is replaced on every fetch and whose pending rows carry no `booked_date` — by the **pending-link rule**:
+Implements D29, I4 and I5. A pending row renders greyed with a badge and counts in Envelopes by the Space setting (D60). When it posts, the posted row is linked to its pending row by tier 2 (Plaid `pending_transaction_id`); where no pending id exists — Salt Edge, the primary UK Provider, whose pending set is replaced on every fetch and whose pending rows carry no `booked_date` — by the **pending-link rule**:
 
 | Leg | Rule |
 |---|---|
