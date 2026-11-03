@@ -38,7 +38,6 @@ const PARTS: readonly Part[] = [
   },
 ];
 
-/** The numbers of the DZ rows of §1 and the last plan decision, from "the plan table ends at `D<n>`". */
 export function zeroDecisions(text: string): { rows: ReadonlySet<number>; planEnd: number | null } {
   const { lines } = sectionAt(text, ZERO_HEADING, DECISION_LOG);
   const rows = new Set<number>();
