@@ -338,9 +338,8 @@ export function findAliases(text: string): Alias[] {
     const line = maskAllowed(raw);
     for (const hit of line.matchAll(WORD)) {
       const word = hit[0];
-      // `"…\nteam"` in a string literal: the escape letter is not part of the word.
-      const escaped = line[(hit.index ?? 0) - 1] === "\\" && /^[nrt]/.test(word);
-      if (isAlias(word) || (escaped && isAlias(word.slice(1)))) {
+      const hasEscapedWhitespacePrefix = line[(hit.index ?? 0) - 1] === "\\" && /^[nrt]/.test(word);
+      if (isAlias(word) || (hasEscapedWhitespacePrefix && isAlias(word.slice(1)))) {
         found.push({ line: i + 1, match: word });
       }
     }
