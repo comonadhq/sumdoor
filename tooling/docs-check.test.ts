@@ -182,15 +182,23 @@ describe("adr index", () => {
   });
 
   test("a fenced heading cannot declare the Index section", () => {
-    expect(checkIndex(docsOf({ [INDEX]: "```md\n" + index([ROW]) + "\n```" }))).toEqual([
+    expect(checkIndex(docsOf({ [INDEX]: ["```md", index([ROW]), "```"].join("\n") }))).toEqual([
       `${INDEX}: expected one heading matching /^## Index$/, found 0`,
     ]);
   });
 
+  test("a fence marker with trailing text cannot expose fenced declarations", () => {
+    const fenced = ["```md", "```example", index([ROW]), "```"].join("\n");
+    expect(checkIndex(docsOf({ [INDEX]: fenced }))).toEqual([
+      `${INDEX}: expected one heading matching /^## Index$/, found 0`,
+    ]);
+    const closed = ["```md", "example", "```  ", index([ROW])].join("\n");
+    expect(checkIndex(docsOf({ [INDEX]: closed }))).toEqual([]);
+  });
+
   test("fenced allocation examples do not allocate ADR numbers", () => {
-    const fenced = index([ROW]).replace(
-      /Reserved numbers:[^\n]+/,
-      (line) => "```md\n" + line + "\n```",
+    const fenced = index([ROW]).replace(/Reserved numbers:[^\n]+/, (line) =>
+      ["```md", line, "```"].join("\n"),
     );
     expect(checkIndex(docsOf({ [INDEX]: fenced }))).toEqual([
       `${INDEX}: the Reserved numbers sentence must say "0001–0001 are allocated" and "**0002 is the next free number**"`,

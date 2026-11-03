@@ -90,13 +90,14 @@ function outsideFences(text: string): string {
   return text
     .split("\n")
     .map((line) => {
-      const marker = /^\s*(`{3,}|~{3,})/.exec(line)?.[1];
       if (fence !== null) {
-        if (marker !== undefined && marker[0] === fence[0] && marker.length >= fence.length) {
+        const closing = /^\s*(`{3,}|~{3,})\s*$/.exec(line)?.[1];
+        if (closing !== undefined && closing[0] === fence[0] && closing.length >= fence.length) {
           fence = null;
         }
         return " ".repeat(line.length);
       }
+      const marker = /^\s*(`{3,}|~{3,})/.exec(line)?.[1];
       if (marker !== undefined) {
         fence = marker;
         return " ".repeat(line.length);
