@@ -53,7 +53,7 @@ In light, `--card`, `--popover`, `--accent`, `--muted`, `--border` and `--input`
 | `warning` | `#A84D08` / `#FBBF24` | `#FFF7E6` / `#2E1F05` | needs_review, pending, consent_expiring, test_expiring, early_detection, suggested, partial, stale_splits, late, paid_different, may_not_be_covered, assigned_too_much, overdrawn_at_start, conversion_due |
 | `info` | `#1D4ED8` / `#60A5FA` | `#EEF4FF` / `#0B1A33` | syncing, processing, updating, calculating, test |
 | `danger` | `#B91C1C` / `#F87171` | `#FEF0F0` / `#2E0B0B` | sync_failed, needs_reauth, expired, missed, overdue, rejected, error, revolving |
-| `neutral` | `--muted-foreground` | `--muted` | `left`, muted, tombstoned, disconnected, not_available, not_enabled, draft, archived, retired, manual, synthetic, transactor, skipped, dismissed, sample |
+| `neutral` | `--muted-foreground` | `--muted` | `excluded`, muted, tombstoned, disconnected, not_available, not_enabled, draft, archived, retired, manual, synthetic, transactor, skipped, dismissed, sample |
 
 ### 2.3 Money and flow
 
