@@ -30,6 +30,30 @@ describe("gates.ts", () => {
     });
   });
 
+  test("a leg reads the caller's inherited stdin", () => {
+    const run = Bun.spawnSync([process.execPath, GATES, "stdin=cat"], {
+      stdin: Buffer.from("control-from-stdin\n"),
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    expect({
+      code: run.exitCode,
+      stdout: run.stdout.toString().replace(/\(\d+\.\d{2} s\)/g, "(t)"),
+      stderr: run.stderr.toString(),
+    }).toEqual({
+      code: 0,
+      stdout: [
+        "--- stdin: cat",
+        "control-from-stdin",
+        "PASS stdin (t)",
+        "=== gates: 1 PASS, 0 FAIL, 0 SKIP",
+        "PASS stdin (t)",
+        "",
+      ].join("\n"),
+      stderr: "",
+    });
+  });
+
   test("a failed leg does not stop the run and the runner exits 1, not the leg's own code", () => {
     expect(gates("a=true", "b=exit 3", "c=true")).toEqual({
       code: 1,
