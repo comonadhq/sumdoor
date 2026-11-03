@@ -376,7 +376,6 @@ function expand(spans: ReturnType<typeof parseSpans>, listed: readonly string[])
   return names;
 }
 
-/** Each block's inverse edges: the dependant, or `<dependant>/S<k>` when a qualifier on that same reference names S<k>. */
 function inverseOf(
   ledger: readonly LedgerCells[],
   briefs: readonly Brief[],
