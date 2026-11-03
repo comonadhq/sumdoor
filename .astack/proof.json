@@ -1,0 +1,215 @@
+{
+  "version": 1,
+  "change": "Nech proof adoption with preserved review state",
+  "base": "8977e4ba82b7c1bfa761bec9695aedbf5e4964a8",
+  "scope": [
+    {
+      "path": "**",
+      "obligation": "ADOPT-admission",
+      "modelRefs": ["Admission", "HistoryPreserved", "InstallationAuthorized"]
+    }
+  ],
+  "domain": {
+    "context": "Programme adoption",
+    "glossary": "docs/product/glossary.md",
+    "aggregate": {
+      "path": "tooling/proof-adoption.ts",
+      "symbol": "AdoptionEvidence"
+    },
+    "terms": [
+      "Proof adoption",
+      "Adoption evidence",
+      "Preservation snapshot",
+      "Fresh review admission"
+    ],
+    "invariants": [
+      {
+        "name": "Fresh review requires complete current evidence",
+        "modelRef": "Admission"
+      },
+      {
+        "name": "Owned actions preserve historical findings",
+        "modelRef": "HistoryPreserved"
+      },
+      {
+        "name": "Installation needs separate authority and committed source",
+        "modelRef": "InstallationAuthorized"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0010-adr-process.md",
+        "decision": "D6"
+      }
+    ],
+    "controls": {
+      "matrix": "formal/adoption/spec-drift.json",
+      "criteria": ["ADOPT-admission", "ADOPT-current", "ADOPT-preserve"]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "pure"
+    },
+    "objects": [
+      {
+        "name": "AdoptionEvidence",
+        "link": {
+          "path": "tooling/proof-adoption.ts",
+          "symbol": "AdoptionEvidence"
+        }
+      },
+      {
+        "name": "AdoptionDecision",
+        "link": {
+          "path": "tooling/proof-adoption.ts",
+          "symbol": "AdoptionDecision"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "adoptionDecision",
+        "from": "AdoptionEvidence",
+        "to": "AdoptionDecision",
+        "link": {
+          "path": "tooling/proof-adoption.ts",
+          "symbol": "adoptionDecision"
+        },
+        "effects": []
+      }
+    ],
+    "composites": [],
+    "equality": "Structural equality of candidate identity, input digest, prerequisite values, complete inventories, and ordered blocking reasons.",
+    "laws": [
+      {
+        "law": "id-left",
+        "status": "not_applicable",
+        "reason": "This record declares one pure arrow and no custom composition operator, functor, or monad. It claims no executable algebra on functions."
+      },
+      {
+        "law": "id-right",
+        "status": "not_applicable",
+        "reason": "This record declares one pure arrow and no custom composition operator, functor, or monad. It claims no executable algebra on functions."
+      },
+      {
+        "law": "assoc",
+        "status": "not_applicable",
+        "reason": "This record declares one pure arrow and no custom composition operator, functor, or monad. It claims no executable algebra on functions."
+      },
+      {
+        "law": "functor-id",
+        "status": "not_applicable",
+        "reason": "This record declares one pure arrow and no custom composition operator, functor, or monad. It claims no executable algebra on functions."
+      },
+      {
+        "law": "functor-comp",
+        "status": "not_applicable",
+        "reason": "This record declares one pure arrow and no custom composition operator, functor, or monad. It claims no executable algebra on functions."
+      },
+      {
+        "law": "monad-left",
+        "status": "not_applicable",
+        "reason": "This record declares one pure arrow and no custom composition operator, functor, or monad. It claims no executable algebra on functions."
+      },
+      {
+        "law": "monad-right",
+        "status": "not_applicable",
+        "reason": "This record declares one pure arrow and no custom composition operator, functor, or monad. It claims no executable algebra on functions."
+      },
+      {
+        "law": "monad-assoc",
+        "status": "not_applicable",
+        "reason": "This record declares one pure arrow and no custom composition operator, functor, or monad. It claims no executable algebra on functions."
+      }
+    ],
+    "typedWitness": "tooling/proof-adoption.test.ts"
+  },
+  "abstraction": {
+    "hides": "The conjunctive admission rule and complete nonempty inventory comparison. It does not hide the need to authenticate evidence.",
+    "callersKnow": [
+      "Construct typed evidence only from verified current reports.",
+      "Preserve every protected artifact and compare complete inventories.",
+      "Fresh review admission grants no merge or installation authority."
+    ],
+    "deletionTest": "Deleting adoptionDecision removes one shared fail-closed predicate for admission controls. No runtime wrapper or new framework is introduced.",
+    "alternatives": [
+      {
+        "name": "Treat prior CI as current proof",
+        "rejectedBecause": "A prior run does not bind the adoption candidate or changed proof inputs."
+      },
+      {
+        "name": "Relax the pin guard",
+        "rejectedBecause": "A configuration update does not supply an owner exception or preserved review history."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "tooling/proof-adoption.ts",
+          "symbol": "adoptionDecision"
+        },
+        "modelAction": "StartFresh"
+      },
+      {
+        "concrete": {
+          "path": "tooling/proof-adoption.ts",
+          "symbol": "ownerException"
+        },
+        "modelAction": "Grant"
+      },
+      {
+        "concrete": {
+          "path": "tooling/proof-adoption.ts",
+          "symbol": "companionCommitted"
+        },
+        "modelAction": "CommitSource"
+      },
+      {
+        "concrete": {
+          "path": "tooling/proof-adoption.ts",
+          "symbol": "profileGenerated"
+        },
+        "modelAction": "Apply"
+      }
+    ],
+    "omitted": [
+      "Arbitrary file contents collapse to preservation success or failure.",
+      "Gate execution and report authenticity remain external implementation obligations.",
+      "The proposal does not model product runtime, PostgreSQL, or actual CI scheduling."
+    ]
+  },
+  "model": {
+    "module": "formal/adoption/Adoption.tla",
+    "config": "formal/adoption/Adoption.cfg",
+    "dependencies": [],
+    "bounds": [
+      "One candidate and one installation transition.",
+      "Ten Boolean state variables; the ledger count is 17 or 0.",
+      "Success actions can occur in any enabled order; drift and damage can occur before admission.",
+      "Explicit idle allows a safe pause without a deadlock."
+    ],
+    "fairness": [],
+    "invariants": ["TypeOK", "Admission", "HistoryPreserved", "InstallationAuthorized"],
+    "properties": []
+  },
+  "negative": {
+    "file": "formal/adoption/Adoption.tla",
+    "action": "StartFresh",
+    "original": "/\\ pins /\\ proof /\\ gates /\\ current /\\ preserved",
+    "replacement": "/\\ pins /\\ gates /\\ current /\\ preserved",
+    "defect": "Removing the current proof prerequisite permits a fresh review run without required proof.",
+    "expect": {
+      "kind": "invariant",
+      "name": "Admission"
+    }
+  },
+  "limits": [
+    "Finite-state safety only; no liveness or eventual success claim.",
+    "SHA equality and inventory matching abstract collision-resistant byte digests; no cryptographic theorem.",
+    "The Admission invariant assumes external gate flags truthfully describe independent successful checks.",
+    "Full review histories are preserved byte-for-byte separately; the model uses the representative count 17.",
+    "No runtime, database, hosted, Shipping, clean-stop, or merge evidence follows from model success.",
+    "ADR 0010 D6 governs preservation. ADR 0026 remains a proposed candidate procedure, not an accepted governing decision."
+  ]
+}

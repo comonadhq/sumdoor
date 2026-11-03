@@ -149,3 +149,12 @@ A migration is `packages/supabase/supabase/migrations/<YYYYMMDDHHMMSS>_<slug>.sq
 3. A new capability is a Door (`add-capability-all-doors` skill) or a recorded portal-only exception with a reason. `tooling/parity/doors.ts` refuses any other state.
 4. A new vocabulary value (kind, flow type, status, cadence, Scope, task id) is appended inside the owning lane's section of `vocabularies.ts` (or `SCOPES`, `ROUTED_TASKS`) in the lane PR, with its `text + CHECK` in the owning context's band. Changing or removing an existing value, writing outside the lane's section, or changing an invariant is a spine PR that also updates this map.
 5. A new context is an ADR that amends this file, allocates a band in programme.md §3 and a lane here, and adds its rows to `boundaries.test.ts`.
+
+## Programme adoption contract
+
+Proof adoption belongs to the spine procedure, outside the fourteen product contexts.
+The `AdoptionEvidence` aggregate in `tooling/proof-adoption.ts` owns the candidate, proof-input identity, prerequisites, and preservation comparison.
+It reads no product tables and publishes no product event or Door.
+Its decision permits only fresh review admission.
+It preserves the historical review ledger and every product-context boundary.
+ADR 0026 records the proposed adoption procedure and its limits.

@@ -55,6 +55,43 @@ Every ADR starts with this list, in this order:
 
 Engineering ADRs are ratified by Alex on merge of the docs PR that adds them; they are `Proposed` from that moment and may be built. `Accepted` means every `Dn` is on `main` and exercised by a suite, not that the last screen calling it exists; a brief's *Definition of done* names which session stamps it. Screens and later blocks that merely consume an accepted decision are recorded in the ledger (§D5) and do not move the status.
 
+> **Note 2026-11-03, B03/S1 — preservation proof for the adoption procedure.**
+> Source: the owner-approved installation transition of ADR 0026 and `formal/adoption/contract.md`.
+> The decisions above and below remain unchanged. The following evidence checks the preservation procedure of §D6.
+
+#### Formal claim
+
+`formal/adoption/Adoption.tla`, with `formal/adoption/Adoption.cfg`, checks `Admission`, `HistoryPreserved`, and `InstallationAuthorized`.
+The bounded procedure represents one candidate and one authorised installation transition.
+It preserves the existing review history and refuses a fresh run after evidence drift or damage.
+The model abstracts actual file bytes into preservation comparisons and external checks into Boolean outcomes.
+It does not prove the truth of those external checks or the complete ADR status lifecycle.
+
+#### Category composition
+
+`adoptionDecision` maps `AdoptionEvidence` to `AdoptionDecision` as a pure typed function.
+It uses structural equality and has no I/O effects.
+There is no custom composition or monadic carrier.
+`tooling/proof-adoption.test.ts` supplies the typed witness and executable controls.
+The law applicability entries remain in `.astack/proof.json`.
+
+#### Implementation correspondence
+
+The candidate and input comparisons represent evidence drift.
+The before and after inventories represent the preservation duty of §D6.
+The prerequisite flags represent independent owner, source, installation, proof, and gate results.
+The witness permits only a fresh review run. It grants no installation, acceptance, or merge authority.
+`formal/adoption/spec-drift.json` links the proposed procedure criteria to its controls.
+ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather than an effective accepted decision.
+
+#### Verification
+
+Run the three adoption controls through the tooling test script.
+Compare the actual protected file and ledger bytes before and after the transition.
+The mutation removes the proof guard from `StartFresh` and must violate `Admission`.
+Restore the positive model and require matching state counts.
+Require a complete current proof check, all existing gates, and fresh CI before delivery.
+
 ### D5 — Landed ledgers
 
 The PR of a landing block's **first** session adds `- **Landed:** none yet · B<nn> — <what that session did instead>` (vouching only for the sessions it names) or `- **Landed:** in part · B<nn> — <which Dn>`; every later session of the block extends the line or the ledger table under `## Consequences`:

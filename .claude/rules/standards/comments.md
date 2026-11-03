@@ -25,9 +25,9 @@ paths:
 
 # Comments
 
-Write no comment by default. Names, types and tests carry intent. A comment stays only when a keep clause below covers it, or when one of its lines matches a `commentKeep` pattern in the repo's `.astack/profile.json`. When you are not sure a clause covers it, delete the comment. Before you open a PR, run `/pstack:no-comments`. If it is unavailable, apply the keep clauses below yourself.
+Write no comment by default. Names, types and tests carry intent. A comment stays only when a keep clause below covers it, or when one of its lines matches a `commentKeep` pattern in the repo's `.astack/profile.json`. When you are not sure a clause covers it, delete the comment. Before you open a PR, run `/astack:no-comments`. If it is unavailable, apply the keep clauses below yourself.
 
-The four sections below quote pstack's Comment Sicko reviewer verbatim from pstack commit 1e5c90a4b6f2, under pstack's MIT license. The NOTICE file that comes with this copy holds pstack's copyright notice and permission notice. "I" is that reviewer. `/how` and `/why` are pstack's how and why skills. They set disable-model-invocation, so read the SKILL.md that `astack skill-path pstack:how` or `astack skill-path pstack:why` prints and follow it. `MUST KILL` is a flag the reviewer puts in its report. When you write code, make the rename, extraction or type change it would ask for. Never write `MUST KILL` in a file.
+The reviewer uses "I" below. `/how` and `/why` are the `astack:how` and why skills. They set disable-model-invocation, so read the SKILL.md that `astack skill-path astack:how` or `astack skill-path astack:why` prints and follow it. `MUST KILL` is a flag the reviewer puts in its report. When you write code, make the rename, extraction or type change it would ask for. Never write `MUST KILL` in a file.
 
 ## Keep clauses
 
@@ -58,5 +58,3 @@ A comment that matches one of these patterns also stays, if it fits the line lim
 - `^-- Context: [A-Z][a-z]+(?: & [A-Z][a-z]+)?(?: \((?:shared kernel|vault|media, pr-screenshots|identity & tenancy|superadmin)\))?(?: · [A-Z][a-z]+(?: & [A-Z][a-z]+)?(?: \((?:shared kernel|vault|media, pr-screenshots|identity & tenancy|superadmin)\))?)* · Block: B\d{2}[a-z]?(?:/S\d+[a-z]?)? · Band: \d{2}–\d{2}(?: \(spine\)| · step \d+ \((?:migration|vocabulary|service|door|activity|job|UI|seed|tests|screenshots|persona review|docs)\))?(?: · Hand-written from schemas/\d{2}_[a-z0-9_]+\.sql(?: and schemas/\d{2}_[a-z0-9_]+\.sql)*)?$`
 - `^-- stack lane: (?:a|b|c|ops)$`
 - `^TODO\(B\d{2}[a-z]?/S\d+[a-z]?\)(?:: (?<rest>\S.*))?$`
-
-This file holds text from pstack under the MIT License. `.astack/NOTICE` holds the copyright notice and the permission notice.
