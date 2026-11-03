@@ -2,7 +2,6 @@ export type Section = { offset: number; lines: string[] };
 export type Row = { cells: string[]; text: string; index: number };
 export type Table = { header: string[]; rows: Row[] };
 
-/** The lines under the one heading `heading` matches, up to the next heading of its level or above. */
 export function sectionAt(text: string, heading: RegExp, where: string): Section {
   const lines = text.split("\n");
   const starts = lines.flatMap((line, index) => (heading.test(line) ? [index] : []));
@@ -36,7 +35,6 @@ function isRule(line: string): boolean {
   return rowCells(line)?.every((cell) => /^:?-+:?$/.test(cell)) === true;
 }
 
-/** A table ends at a blank line. A row that no header opens is an error, because nothing reads it. */
 export function findTable(lines: string[], columns: readonly string[], where: string): Table {
   const at = lines.findIndex((line) => {
     const header = rowCells(line);
@@ -86,7 +84,6 @@ export function cell(
   return value;
 }
 
-/** Blanks fenced blocks and code spans to spaces, so each line and column stays where it was. */
 export function prose(text: string): string {
   let fence: string | null = null;
   return text
