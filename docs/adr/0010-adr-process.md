@@ -6,6 +6,7 @@
 - **Implements:** D7 (the programme kit), D14 (full kit incl. ADRs + `docs:check`), D55 (PR conventions), D65 (everything logged, any agent can resume), D72 (records describe Nech only)
 - **Amended:** 2026-10-08 by DZ-72 — §D8 citation forms and the Context table cite only Nech's own material and external specifications; §D2 and §D6 add the `Amended:` header line for an owner decision that rewrites an unbuilt record in place
 - **Builds on:** none — establishes the process every ADR from 0001 follows from its first version
+- **Landed:** in part · B03 — §D7's gate as `docs:check` legs in `tooling/docs-check.test.ts` (B03/S1). `adr index` examines the index against the files, both Status copies, the *Lands* column and the *Reserved numbers* sentence (§D1, §D7). `adr headers` examines §D2's fields and order, §D5's `Landed:` forms and §D6's `Amended:` line. `adr citations` examines §D8's `ADR NNNN Dn`, `§Dn` and `D<n>` forms. `adr landed` examines §D5's rule that a Proposed record whose *Lands* block merged a session has a `Landed:` clause for it, and that a `none yet` clause names a session. `forbidden-words` examines §D7's alias rule.
 - **Context:** — (programme-wide)
 
 ## Context
@@ -61,6 +62,9 @@ Engineering ADRs are ratified by Alex on merge of the docs PR that adds them; th
 
 #### Formal claim
 
+For B03, `formal/b03/B03.tla` and `formal/b03/B03.cfg` check ordered failure accumulation, independent clauses, dependency inversion, routing, and selected preservation.
+`formal/b03/spec-drift.json` links the corresponding normal implementation controls.
+
 `formal/adoption/Adoption.tla`, with `formal/adoption/Adoption.cfg`, checks `Admission`, `HistoryPreserved`, and `InstallationAuthorized`.
 The bounded procedure represents one candidate and one authorised installation transition.
 It preserves the existing review history and refuses a fresh run after evidence drift or damage.
@@ -69,6 +73,13 @@ It does not prove the truth of those external checks or the complete ADR status 
 
 #### Category composition
 
+For B03, `checkHeaders` maps `Docs` to ordered diagnostics without effects.
+The typed witness is `tooling/docs-check.test.ts`.
+The selected model is `formal/b03/B03.tla` with `formal/b03/B03.cfg`.
+`formal/b03/spec-drift.json` links the implementation controls.
+This pure arrow uses structural equality and ordinary function composition.
+It introduces no custom composition, functor, or monad.
+
 `adoptionDecision` maps `AdoptionEvidence` to `AdoptionDecision` as a pure typed function.
 It uses structural equality and has no I/O effects.
 There is no custom composition or monadic carrier.
@@ -76,6 +87,10 @@ There is no custom composition or monadic carrier.
 The law applicability entries remain in `.astack/proof.json`.
 
 #### Implementation correspondence
+
+For B03, `checkHeaders` corresponds to `CheckClause`.
+`main` corresponds to `RunLeg` and `Finish`, `inverseOf` to `InvertEdge`, and `workdir` to `RoutePgTAP`.
+`formal/b03/B03.tla`, `formal/b03/B03.cfg`, and `formal/b03/spec-drift.json` record the finite correspondence and controls.
 
 The candidate and input comparisons represent evidence drift.
 The before and after inventories represent the preservation duty of §D6.
@@ -91,6 +106,37 @@ Compare the actual protected file and ledger bytes before and after the transiti
 The mutation removes the proof guard from `StartFresh` and must violate `Admission`.
 Restore the positive model and require matching state counts.
 Require a complete current proof check, all existing gates, and fresh CI before delivery.
+
+#### B03 gate and document correspondence
+
+Source: B03/S1 and `formal/b03/contract.md`.
+The adoption explanation above remains limited to adoption.
+The B03 candidate selects `formal/b03/B03.tla` and `formal/b03/B03.cfg`.
+`formal/b03/spec-drift.json` connects its criteria to normal implementation controls.
+
+The formal claim covers ordered legs, red failure summaries, signal skips, independent clauses, canonical inverse dependencies, selected data preservation, and safe pgTAP routing.
+`RunLeg` and `Finish` abstract `main` in `tooling/gates.ts` after `parseLegs` validates arguments.
+`CheckClause` abstracts the clause loop in `checkHeaders`.
+`InvertEdge` abstracts `inverseOf` after `parseDependsOn` constructs canonical qualified edges.
+`PreserveDocs` abstracts selected domain data and imported main preservation.
+`RoutePgTAP` abstracts validated project cases in `tooling/pg-tap.ts`.
+
+For category composition, `checkHeaders` is the real pure arrow from `Docs` to ordered diagnostics.
+`parseDependsOn` produces `Edge` arrays consumed by `inverseOf` and `checkDepsSymmetry`.
+These ordinary calls introduce no custom composition, functor, or monad.
+The manifest records the pure subgraph. The contract records the shell effect boundary separately.
+The shell order is spawn, await, print outcome, then continue or skip.
+Structural diagnostic equality excludes wall-clock measurements.
+`tooling/docs-check.test.ts` is the compiled typed witness for the pure arrow.
+
+Implementation correspondence uses existing planted gate, clause, dependency, and routing controls.
+`tooling/b03-preservation.test.ts` compares the retained decision rows and status identifiers with immutable source commits.
+Run those controls separately from the model and the link validator.
+The finite model bounds three legs, two clauses, four dependency pairs, and four routing classes.
+It assumes correctly parsed inputs and makes no claim about OS signals, Markdown parsing, TOML, PostgreSQL, or complete document semantics.
+The negative control accepts ordinary exit failures in `Finish` and must violate `FailureIsRed`.
+Require unchanged positive, named negative, and restored positive runs before delivery.
+No successful model run grants readiness, independent Shipping, or merge authority.
 
 ### D5 — Landed ledgers
 

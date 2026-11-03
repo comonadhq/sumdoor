@@ -861,12 +861,13 @@ describe("planted controls", () => {
     expect(section).not.toContain("| ISC |");
   });
 
-  test("a package declaring GPL-3.0-only fails", async () => {
+  test.each(["GPL-3.0-only", "GPL-3.0"])("a package declaring %s fails", async (license) => {
     const { code, output } = await check({
-      packages: [...base, { name: "fixture-gpl", license: "GPL-3.0-only" }],
+      packages: [...base, { name: "fixture-gpl", license }],
     });
-    expect(output).toContain("FAIL fixture-gpl@1.0.0: GPL-3.0-only");
-    expect(output).toContain("never excepted");
+    expect(output).toContain(
+      `FAIL fixture-gpl@1.0.0: ${license} — ${license} (GPL family): never excepted`,
+    );
     expect(output).not.toContain("stale");
     expect(code).toBe(1);
   });

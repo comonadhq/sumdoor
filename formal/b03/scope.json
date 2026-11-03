@@ -1,0 +1,404 @@
+{
+  "preservation": [
+    {
+      "path": ".astack/proof.json",
+      "relation": "Bind the actual B03 transition obligations, selected data, trace links, and stated proof limits."
+    },
+    {
+      "path": "AGENTS.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "REVIEW.md",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "docs/DEPLOYMENT.md",
+      "relation": "Preserve named domain identifiers and recorded decisions while validating the changed docs/DEPLOYMENT.md document."
+    },
+    {
+      "path": "docs/RUNBOOK.md",
+      "relation": "Preserve named domain identifiers and recorded decisions while validating the changed docs/RUNBOOK.md document."
+    },
+    {
+      "path": "docs/adr/0001-nech-is-original-code-with-no-upstream.md",
+      "relation": "Preserve decision identity and status; validate citation, header, or landing corrections for 0001-nech-is-original-code-with-no-upstream."
+    },
+    {
+      "path": "docs/adr/0002-never-build-list-enforced-by-docs-check.md",
+      "relation": "Preserve decision identity and status; validate citation, header, or landing corrections for 0002-never-build-list-enforced-by-docs-check."
+    },
+    {
+      "path": "docs/adr/0003-money-is-bigint-minor-units-with-an-fx-snapshot-and-sql-is-the-schema-source.md",
+      "relation": "Preserve decision identity and status; validate citation, header, or landing corrections for 0003-money-is-bigint-minor-units-with-an-fx-snapshot-and-sql-is-the-schema-source."
+    },
+    {
+      "path": "docs/adr/0004-the-tenant-is-the-space-one-per-user.md",
+      "relation": "Preserve decision identity and status; validate citation, header, or landing corrections for 0004-the-tenant-is-the-space-one-per-user."
+    },
+    {
+      "path": "docs/adr/0005-trigger-jobs-over-api-services-one-migration-runner-per-runtime-secrets.md",
+      "relation": "Preserve decision identity and status; validate citation, header, or landing corrections for 0005-trigger-jobs-over-api-services-one-migration-runner-per-runtime-secrets."
+    },
+    {
+      "path": "docs/adr/0008-providers-behind-banking-interface-v2-salt-edge-partner-primary-plaid-sandbox-first.md",
+      "relation": "Preserve decision identity and status; validate citation, header, or landing corrections for 0008-providers-behind-banking-interface-v2-salt-edge-partner-primary-plaid-sandbox-first."
+    },
+    {
+      "path": "docs/adr/0009-rls-first-ladder-private-schema-roles-superadmin.md",
+      "relation": "Preserve decision identity and status; validate citation, header, or landing corrections for 0009-rls-first-ladder-private-schema-roles-superadmin."
+    },
+    {
+      "path": "docs/adr/0010-adr-process.md",
+      "relation": "Preserve decision identity and status; validate citation, header, or landing corrections for 0010-adr-process."
+    },
+    {
+      "path": "docs/adr/0011-mcp-sdk-v2-in-hono-descriptors-oauth-contract-test.md",
+      "relation": "Preserve decision identity and status; validate citation, header, or landing corrections for 0011-mcp-sdk-v2-in-hono-descriptors-oauth-contract-test."
+    },
+    {
+      "path": "docs/adr/0012-multi-market-base-currency-effective-date-seeds.md",
+      "relation": "Preserve decision identity and status; validate citation, header, or landing corrections for 0012-multi-market-base-currency-effective-date-seeds."
+    },
+    {
+      "path": "docs/adr/0014-transaction-identity-relink-dedup-pending-merge.md",
+      "relation": "Preserve decision identity and status; validate citation, header, or landing corrections for 0014-transaction-identity-relink-dedup-pending-merge."
+    },
+    {
+      "path": "docs/adr/0015-transfers-pair-table-kinds-windows-derived-fx-spread.md",
+      "relation": "Preserve decision identity and status; validate citation, header, or landing corrections for 0015-transfers-pair-table-kinds-windows-derived-fx-spread."
+    },
+    {
+      "path": "docs/adr/0016-cards-loans-interest-state-machine-payoff.md",
+      "relation": "Preserve decision identity and status; validate citation, header, or landing corrections for 0016-cards-loans-interest-state-machine-payoff."
+    },
+    {
+      "path": "docs/adr/0017-envelope-budgets-run-on-calendar-months-over-budget-accounts.md",
+      "relation": "Preserve decision identity and status; validate citation, header, or landing corrections for 0017-envelope-budgets-run-on-calendar-months-over-budget-accounts."
+    },
+    {
+      "path": "docs/adr/0018-merchant-directory-admits-space-data-by-submission-or-three-space-candidate-and-publishes-only-licensed-logos.md",
+      "relation": "Preserve decision identity and status; validate citation, header, or landing corrections for 0018-merchant-directory-admits-space-data-by-submission-or-three-space-candidate-and-publishes-only-licensed-logos."
+    },
+    {
+      "path": "docs/adr/0019-notifications-are-a-matrix-as-data-over-an-outbox-service-mail-sent-only-by-the-api.md",
+      "relation": "Preserve decision identity and status; validate citation, header, or landing corrections for 0019-notifications-are-a-matrix-as-data-over-an-outbox-service-mail-sent-only-by-the-api."
+    },
+    {
+      "path": "docs/adr/0020-paid-plans-stripe-billing-price-lock-hosted-only.md",
+      "relation": "Preserve decision identity and status; validate citation, header, or landing corrections for 0020-paid-plans-stripe-billing-price-lock-hosted-only."
+    },
+    {
+      "path": "docs/adr/0021-cost-basis-is-per-country-data-over-full-trade-history-prices-resolve-through-licence-gated-sources.md",
+      "relation": "Preserve decision identity and status; validate citation, header, or landing corrections for 0021-cost-basis-is-per-country-data-over-full-trade-history-prices-resolve-through-licence-gated-sources."
+    },
+    {
+      "path": "docs/adr/0022-every-table-declares-its-retention-and-a-space-leaves-through-one-erasure-saga.md",
+      "relation": "Preserve decision identity and status; validate citation, header, or landing corrections for 0022-every-table-declares-its-retention-and-a-space-leaves-through-one-erasure-saga."
+    },
+    {
+      "path": "docs/adr/0023-copy-is-keyed-icu-in-namespaced-catalogues-and-locales-open-per-residence.md",
+      "relation": "Preserve decision identity and status; validate citation, header, or landing corrections for 0023-copy-is-keyed-icu-in-namespaced-catalogues-and-locales-open-per-residence."
+    },
+    {
+      "path": "docs/adr/0025-five-agent-tooling-paths-may-name-the-agent-plugins-and-never-name-skips-them.md",
+      "relation": "Preserve decision identity and status; validate citation, header, or landing corrections for 0025-five-agent-tooling-paths-may-name-the-agent-plugins-and-never-name-skips-them."
+    },
+    {
+      "path": "docs/product/README.md",
+      "relation": "Preserve named domain identifiers and recorded decisions while validating the changed docs/product/README.md document."
+    },
+    {
+      "path": "docs/product/blocks/B01.md",
+      "relation": "Preserve primary prerequisites and session identity; correct the derived Dependency mirror or prose for B01."
+    },
+    {
+      "path": "docs/product/blocks/B02.md",
+      "relation": "Preserve primary prerequisites and session identity; correct the derived Dependency mirror or prose for B02."
+    },
+    {
+      "path": "docs/product/blocks/B03.md",
+      "relation": "Preserve primary prerequisites and session identity; correct the derived Dependency mirror or prose for B03."
+    },
+    {
+      "path": "docs/product/blocks/B04.md",
+      "relation": "Preserve primary prerequisites and session identity; correct the derived Dependency mirror or prose for B04."
+    },
+    {
+      "path": "docs/product/blocks/B05.md",
+      "relation": "Preserve primary prerequisites and session identity; correct the derived Dependency mirror or prose for B05."
+    },
+    {
+      "path": "docs/product/blocks/B06.md",
+      "relation": "Preserve primary prerequisites and session identity; correct the derived Dependency mirror or prose for B06."
+    },
+    {
+      "path": "docs/product/blocks/B07.md",
+      "relation": "Preserve primary prerequisites and session identity; correct the derived Dependency mirror or prose for B07."
+    },
+    {
+      "path": "docs/product/blocks/B08.md",
+      "relation": "Preserve primary prerequisites and session identity; correct the derived Dependency mirror or prose for B08."
+    },
+    {
+      "path": "docs/product/blocks/B09.md",
+      "relation": "Preserve primary prerequisites and session identity; correct the derived Dependency mirror or prose for B09."
+    },
+    {
+      "path": "docs/product/blocks/B10.md",
+      "relation": "Preserve primary prerequisites and session identity; correct the derived Dependency mirror or prose for B10."
+    },
+    {
+      "path": "docs/product/blocks/B12.md",
+      "relation": "Preserve primary prerequisites and session identity; correct the derived Dependency mirror or prose for B12."
+    },
+    {
+      "path": "docs/product/blocks/B13.md",
+      "relation": "Preserve primary prerequisites and session identity; correct the derived Dependency mirror or prose for B13."
+    },
+    {
+      "path": "docs/product/blocks/B14.md",
+      "relation": "Preserve primary prerequisites and session identity; correct the derived Dependency mirror or prose for B14."
+    },
+    {
+      "path": "docs/product/blocks/B15.md",
+      "relation": "Preserve primary prerequisites and session identity; correct the derived Dependency mirror or prose for B15."
+    },
+    {
+      "path": "docs/product/blocks/B16.md",
+      "relation": "Preserve primary prerequisites and session identity; correct the derived Dependency mirror or prose for B16."
+    },
+    {
+      "path": "docs/product/blocks/B17.md",
+      "relation": "Preserve primary prerequisites and session identity; correct the derived Dependency mirror or prose for B17."
+    },
+    {
+      "path": "docs/product/blocks/B20.md",
+      "relation": "Preserve primary prerequisites and session identity; correct the derived Dependency mirror or prose for B20."
+    },
+    {
+      "path": "docs/product/blocks/B21.md",
+      "relation": "Preserve primary prerequisites and session identity; correct the derived Dependency mirror or prose for B21."
+    },
+    {
+      "path": "docs/product/blocks/B22.md",
+      "relation": "Preserve primary prerequisites and session identity; correct the derived Dependency mirror or prose for B22."
+    },
+    {
+      "path": "docs/product/blocks/B22b.md",
+      "relation": "Preserve primary prerequisites and session identity; correct the derived Dependency mirror or prose for B22b."
+    },
+    {
+      "path": "docs/product/blocks/B23.md",
+      "relation": "Preserve primary prerequisites and session identity; correct the derived Dependency mirror or prose for B23."
+    },
+    {
+      "path": "docs/product/blocks/B24.md",
+      "relation": "Preserve primary prerequisites and session identity; correct the derived Dependency mirror or prose for B24."
+    },
+    {
+      "path": "docs/product/blocks/B25.md",
+      "relation": "Preserve primary prerequisites and session identity; correct the derived Dependency mirror or prose for B25."
+    },
+    {
+      "path": "docs/product/blocks/B26.md",
+      "relation": "Preserve primary prerequisites and session identity; correct the derived Dependency mirror or prose for B26."
+    },
+    {
+      "path": "docs/product/blocks/B27.md",
+      "relation": "Preserve primary prerequisites and session identity; correct the derived Dependency mirror or prose for B27."
+    },
+    {
+      "path": "docs/product/blocks/B28.md",
+      "relation": "Preserve primary prerequisites and session identity; correct the derived Dependency mirror or prose for B28."
+    },
+    {
+      "path": "docs/product/blocks/B29.md",
+      "relation": "Preserve primary prerequisites and session identity; correct the derived Dependency mirror or prose for B29."
+    },
+    {
+      "path": "docs/product/blocks/B30.md",
+      "relation": "Preserve primary prerequisites and session identity; correct the derived Dependency mirror or prose for B30."
+    },
+    {
+      "path": "docs/product/blocks/B31.md",
+      "relation": "Preserve primary prerequisites and session identity; correct the derived Dependency mirror or prose for B31."
+    },
+    {
+      "path": "docs/product/blocks/B32.md",
+      "relation": "Preserve primary prerequisites and session identity; correct the derived Dependency mirror or prose for B32."
+    },
+    {
+      "path": "docs/product/blocks/B33.md",
+      "relation": "Preserve primary prerequisites and session identity; correct the derived Dependency mirror or prose for B33."
+    },
+    {
+      "path": "docs/product/decision-log.md",
+      "relation": "Preserve named domain identifiers and recorded decisions while validating the changed docs/product/decision-log.md document."
+    },
+    {
+      "path": "docs/product/design-system.md",
+      "relation": "Preserve named domain identifiers and recorded decisions while validating the changed docs/product/design-system.md document."
+    },
+    {
+      "path": "docs/product/domain/events.md",
+      "relation": "Preserve named domain identifiers and recorded decisions while validating the changed docs/product/domain/events.md document."
+    },
+    {
+      "path": "docs/product/domain/model.md",
+      "relation": "Preserve named domain identifiers and recorded decisions while validating the changed docs/product/domain/model.md document."
+    },
+    {
+      "path": "docs/product/glossary.md",
+      "relation": "Preserve named domain identifiers and recorded decisions while validating the changed docs/product/glossary.md document."
+    },
+    {
+      "path": "docs/product/module-map.md",
+      "relation": "Preserve named domain identifiers and recorded decisions while validating the changed docs/product/module-map.md document."
+    },
+    {
+      "path": "docs/product/pending/alex-b03-s1-docs-gates.md",
+      "relation": "Preserve named domain identifiers and recorded decisions while validating the changed docs/product/pending/alex-b03-s1-docs-gates.md document."
+    },
+    {
+      "path": "docs/product/pending/alex-b05-s1-procedure-ladder.md",
+      "relation": "Preserve named domain identifiers and recorded decisions while validating the changed docs/product/pending/alex-b05-s1-procedure-ladder.md document."
+    },
+    {
+      "path": "docs/product/pending/alex-b06-s1-tokens.md",
+      "relation": "Preserve named domain identifiers and recorded decisions while validating the changed docs/product/pending/alex-b06-s1-tokens.md document."
+    },
+    {
+      "path": "docs/product/programme.md",
+      "relation": "Preserve named domain identifiers and recorded decisions while validating the changed docs/product/programme.md document."
+    },
+    {
+      "path": "docs/product/sessions.md",
+      "relation": "Preserve named domain identifiers and recorded decisions while validating the changed docs/product/sessions.md document."
+    },
+    {
+      "path": "formal/b03/B03.cfg",
+      "relation": "Bind the actual B03 transition obligations, selected data, trace links, and stated proof limits."
+    },
+    {
+      "path": "formal/b03/B03.tla",
+      "relation": "Bind the actual B03 transition obligations, selected data, trace links, and stated proof limits."
+    },
+    {
+      "path": "formal/b03/contract.md",
+      "relation": "Bind the actual B03 transition obligations, selected data, trace links, and stated proof limits."
+    },
+    {
+      "path": "formal/b03/scope.json",
+      "relation": "Bind the actual B03 transition obligations, selected data, trace links, and stated proof limits."
+    },
+    {
+      "path": "formal/b03/spec-drift.json",
+      "relation": "Bind the actual B03 transition obligations, selected data, trace links, and stated proof limits."
+    },
+    {
+      "path": "package.json",
+      "relation": "Ordered gate execution and root script composition."
+    },
+    {
+      "path": "tooling/b03-preservation.test.ts",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "tooling/conflict-markers.test.ts",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "tooling/conflict-markers.ts",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "tooling/docs-check.test.ts",
+      "relation": "Document validation and independent citation clauses."
+    },
+    {
+      "path": "tooling/docs-check/adr.ts",
+      "relation": "Document validation and independent citation clauses."
+    },
+    {
+      "path": "tooling/docs-check/agents-md.ts",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "tooling/docs-check/briefs.ts",
+      "relation": "Canonical dependency parsing and inverse mirrors."
+    },
+    {
+      "path": "tooling/docs-check/decision-log.ts",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "tooling/docs-check/forbidden-words.ts",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "tooling/docs-check/lane-ranges.ts",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "tooling/docs-check/read.ts",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "tooling/forecast.test.ts",
+      "relation": "Canonical dependency parsing and inverse mirrors."
+    },
+    {
+      "path": "tooling/forecast/graph.test.ts",
+      "relation": "Canonical dependency parsing and inverse mirrors."
+    },
+    {
+      "path": "tooling/forecast/graph.ts",
+      "relation": "Canonical dependency parsing and inverse mirrors."
+    },
+    {
+      "path": "tooling/gates.test.ts",
+      "relation": "Ordered gate execution and root script composition."
+    },
+    {
+      "path": "tooling/gates.ts",
+      "relation": "Ordered gate execution and root script composition."
+    },
+    {
+      "path": "tooling/ledger.test.ts",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "tooling/ledger.ts",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "tooling/licenses.test.ts",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "tooling/markdown.ts",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "tooling/package-names.test.ts",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "tooling/package.json",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    },
+    {
+      "path": "tooling/pg-tap.test.ts",
+      "relation": "Selected project routing and refusal controls."
+    },
+    {
+      "path": "tooling/pg-tap.ts",
+      "relation": "Selected project routing and refusal controls."
+    },
+    {
+      "path": "tooling/tenant-alias.test.ts",
+      "relation": "Preservation of named document data, imported main installation, or separate existing gate behavior; see contract and executable controls."
+    }
+  ]
+}

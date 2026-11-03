@@ -168,7 +168,7 @@ describe("§5 Depends on", () => {
     ],
     [
       "B05",
-      "B02; B04/S5 before S1; B04/S5b before S2b and S3b; B03/S2, B04/S4 before S5; B06/S4 before S6",
+      "B02; B04/S5 before S1; B04/S5b before S2b and S3b; B03/S2 before S5; B04/S4 before S5; B06/S4 before S6",
       lettered(numbered(6), ["S2", "S3"]),
       ["B02 → *", "B04/S5 → S1", "B04/S5b → S2b, S3b", "B03/S2 → S5", "B04/S4 → S5", "B06/S4 → S6"],
     ],

@@ -65,16 +65,16 @@
 | **Daily balance** | `account_balances_daily` | End-of-day balance per Account with `source` provider \| derived \| reverse_derived \| valuation \| adjustment; liabilities stored positive with `flows_factor = −1` (I7). | "history", "snapshot" |
 | **Valuation** | `valuations` | Dated manual anchor for an Account's value (`kind` opening_anchor \| current_anchor \| reconciliation). | "estimate", "snapshot" |
 | **Minor units** | `amount_minor bigint` + `currency char(3)` + `currencies(code, exponent, is_iso)` | All money is integer minor units with the currency's exponent; Drizzle `minorUnits()` returns a JS number; crypto only as Holdings (D19). | "decimal amount", "float", `numeric(10,2)` |
-| **Transaction** | `transactions` | One bank-side money event in one Account's currency; negative = outflow; single-entry; `status` pending \| posted \| excluded \| needs_review. | "entry", "posting", "payment", "expense" |
+| **Transaction** | `transactions` | One bank-side money event in one Account's currency; negative = outflow; one row per money event, never a debit and credit pair; `status` `pending \| posted \| excluded \| needs_review`. | "entry", "posting", "payment", "expense" |
 | **Effective date** | `transactions.effective_date` = `coalesce(authorized_date, booked_date)` | The one date used for the FX snapshot, Envelopes, recurring detection, Sankey periods and month boundaries (D50). | "transaction date", "value date" |
 | **Pending / Posted** | `transactions.status` | Provider lifecycle; pending shown greyed; edits migrate to the posted row via `pending_transaction_id` or Fingerprint with an FX re-snapshot (D29, I5). | "unsettled", "cleared" |
-| **Excluded** | `transactions.status = excluded` | The user hides the row from every report and Envelope; never deleted. | "hidden", "ignored" |
+| **`excluded`** | `transactions.status = excluded` | The user hides the row from every report and Envelope; never deleted. | "hidden", "ignored" |
 | **Needs review** | `transactions.status = needs_review` | Quarantined Provider row whose currency or amount could not be reconciled to the Account currency; never silently converted (I12). | "error", "unknown" |
 | **Held Provider change** | Ledger compatibility state, T40 (#381) | A normalized Provider modification awaiting resolution because applying it would violate a Transaction invariant after User locks apply. The active Transaction stays valid. DZ-91 defines its reads and resolution. | "current bank amount" for the last applied amount |
 | **Synthetic** | `transactions.synthetic` | A row Nech created (one-sided Transfer mirror, manual-loan interest accrual); counts in reports, never in Provider reconciliation or dedup tiers 1–4. | "virtual", "fake", "placeholder" |
 | **Kind** | `transactions.kind` | Structural nature: standard \| transfer \| cc_payment \| cash_advance \| balance_transfer \| loan_payment \| loan_interest \| refund \| adjustment \| cash_withdrawal (D28, D46). | "type", "class" |
 | **Original currency** | `original_amount_minor`, `original_currency` | The card-side foreign amount a Provider reports; `amount_minor` stays in the Account currency (I12). | "foreign amount" |
-| **FX snapshot** | `base_amount_minor`, `base_currency`, `fx_rate`, `fx_rate_date` | Rate and date frozen on every monetary row at its Effective date; re-snapshotted on posting unless locked (D19). | "conversion", "live rate" |
+| **FX snapshot** | `base_amount_minor`, `base_currency`, `fx_rate`, `fx_rate_date` | Rate and date frozen on every monetary row at its Effective date; re-snapshotted when the row posts unless locked (D19). | "conversion", "live rate" |
 | **FX rate** | `fx_rates` (`date`, `base`, `quote`, `rate numeric(20,10)`, `provider`) | Daily ECB mid-market rate via Frankfurter, carried forward on non-trading days; a missing rate blocks, never defaults 1:1 (I10). | "conversion rate", "exchange rate table" |
 | **Locked fields** | `transactions.locked_fields[]` | Columns the user edited; never overwritten by sync, enrichment or Rules (I5). | "user override" (generic) |
 | **Fingerprint** | `transactions.fingerprint` | `hash(account_id, amount_minor, currency, normalised_description)`; dedup tier 4 with a ±3-day join. | "hash key", "checksum" |
@@ -86,7 +86,7 @@
 | **Transfer suggestion** | `transfer_suggestions` (+ `rejected_transfers`) | Scored candidate pair awaiting confirm/reject; auto-linked only when unique both sides and score ≥ 0.9; rejected pairs never re-suggested and follow supersession. | "possible transfer" |
 | **Card payment** | `transfers.kind = cc_payment` | Asset → credit-card liability move; hidden from the Sankey; purchases stay expenses at purchase date (D28). | "bill payment", "repayment" |
 | **Cash withdrawal** | `transfers.kind = cash_withdrawal` | ATM / `card_atm` / `transaction_code=atm` outflow paired to a Cash account; without one the row stays `kind=standard`, Category Cash, `flow_type=discretionary_irregular`. | "ATM expense" |
-| **Implied FX cost** | `transfers.fx_spread_minor` (derived) | `out_base − in_base − Σ linked real fee rows` at the outflow Effective date; reported "implied FX cost (est.)" under Fees & interest; excluded from balances, Envelopes and cash flow; never a Transaction (D50). | "FX fee row", "spread transaction" |
+| **Implied FX cost** | `transfers.fx_spread_minor` (derived) | `out_base − in_base − Σ linked real fee rows` at the outflow Effective date; reported "implied FX cost (est.)" under Fees & interest; left out of balances, Envelopes and cash flow; never a Transaction (D50). | "FX fee row", "spread transaction" |
 | **Duplicate candidate** | `duplicate_candidates` | Scored pair suspected to be one event (tiers 1 → 5) with plain-word evidence; `status` open \| merged \| dismissed. | "dupe" |
 | **Merge** | `transactions.merged_into_id` | Keeps the canonical row, moves links, applies precedence I20; the loser is hidden, never deleted, never resurrects (I14). | "delete duplicate", "combine" |
 | **Reconciliation** | `reconciliations` | Statement-vs-ledger check per Account and date; marks `reconciled_at`. | "match" (reserved for the Inbox) |
@@ -116,7 +116,7 @@
 | Term | Identifier | Meaning | Aliases to avoid |
 |---|---|---|---|
 | **Recurring series** | `recurring_series` | Detected or declared cadence keyed on Merchant or name key and direction (Account is an attribute); `status` early_detection \| mature \| tombstoned \| muted; mature needs ≥3 occurrences, 2 for annual (I8). | "subscription" (an `importance` value), "schedule", "standing order" (importance `transfer`) |
-| **Importance** | `recurring_series.importance` | essential \| subscription \| income \| transfer \| other; `transfer` marks standing orders — on the calendar, outside committed spend. | "priority", "regular important" in code |
+| **Importance** | `recurring_series.importance` | `essential \| subscription \| income \| transfer \| other`; `transfer` marks standing orders — on the calendar, outside committed spend. | "priority", "regular important" in code |
 | **Recurring event** | `recurring_events` | amount_changed \| account_changed \| missed \| resumed on a series — a price rise is never "cancelled". | "alert", "tombstone" |
 | **Bill occurrence** | `bill_occurrences` | One expected instance on a date (`source` series \| invoice \| manual \| card_due \| loan_payment) linked to the satisfying Transaction; `status` expected \| overdue \| paid \| paid_different \| late \| missed \| skipped; an `overdue` occurrence stays in committed spend until it is paid or skipped (B20, [R11](https://github.com/nech-ai/nech/blob/research/community-wishlists/docs/research/community-wishlists.md)). | "due", "event", "bill" alone |
 | **Bills calendar** | `/calendar` | Month grid plus next-30-days agenda: series occurrences, invoice due dates, card due dates, loan payment days, manual bills (B20). | "schedule view" |
@@ -151,7 +151,7 @@
 | **Card state** | `card_statements.state_after` | transactor \| revolving; purchases are interest-free only when the card entered the cycle as transactor; revolving → transactor costs one trailing-interest cycle (I11). | "grace period flag", "in grace" |
 | **Loan terms** | `loan_terms`, `loan_rate_periods`, `loan_schedule_rows` | Principal, `repayment_type` repayment \| interest_only \| income_contingent, rate periods, interest basis, term, overpayment mode, ERC rules, `interest_posting` lender \| synthetic. | "mortgage" (a `kind`), "amortisation table" |
 | **Loan payment** | `transfers.kind = loan_payment` | Payment into a loan Account as a Transfer pair; interest recognised exactly once, lender-posted or Synthetic (I17). | "principal split", "repayment expense" |
-| **Payoff plan** | `payoff_plans` | Simulation for `strategy` avalanche \| snowball \| custom with a monthly budget over per-bucket balances; income-contingent loans excluded by default (D48). | "debt plan", "snowball" alone |
+| **Payoff plan** | `payoff_plans` | Simulation for `strategy` avalanche \| snowball \| custom with a monthly budget over per-bucket balances; income-contingent loans left out by default (D48). | "debt plan", "snowball" alone |
 | **Interest explainer** | `debts_interest_forecast` door | ADB × DPR per bucket from the nominal rate quote, in one sentence plus the forecast (B22b). | "APR calculator" |
 
 ## Investments
@@ -318,3 +318,11 @@ Rules: the gate scans prose only (fenced code and backticked spans are skipped),
 **Preservation snapshot** records the complete protected file inventory and byte digests before and after preparation.
 **Fresh review admission** permits a new bounded review run after every adoption prerequisite passes.
 It grants no merge authority.
+
+## Programme gates
+
+| Term | Identifier | Meaning | Aliases to avoid |
+|---|---|---|---|
+| **Gate run** | `tooling/gates.ts` | One ordered execution of Nech programme checks, with each outcome reported before the summary. | conditional checks |
+| **Programme document** | `Docs` | Nech programme text checked against its decision records, block briefs, and session history. | unchecked specification |
+| **Dependency mirror** | `Depends on` / `Unblocks` | The two directions of the same Nech block or session prerequisite relation. | independent schedules |

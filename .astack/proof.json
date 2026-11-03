@@ -1,50 +1,567 @@
 {
   "version": 1,
-  "change": "Nech proof adoption with preserved review state",
-  "base": "8977e4ba82b7c1bfa761bec9695aedbf5e4964a8",
+  "change": "B03 ordered gates and programme document contracts",
+  "base": "249c82d17a3dd2cbf4870a4db6d295cee3bdd145",
   "scope": [
     {
-      "path": "**",
-      "obligation": "ADOPT-admission",
-      "modelRefs": ["Admission", "HistoryPreserved", "InstallationAuthorized"]
+      "path": ".astack/proof.json",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "AGENTS.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "REVIEW.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "docs/DEPLOYMENT.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "docs/RUNBOOK.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "docs/adr/0001-nech-is-original-code-with-no-upstream.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "docs/adr/0002-never-build-list-enforced-by-docs-check.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "docs/adr/0003-money-is-bigint-minor-units-with-an-fx-snapshot-and-sql-is-the-schema-source.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "docs/adr/0004-the-tenant-is-the-space-one-per-user.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "docs/adr/0005-trigger-jobs-over-api-services-one-migration-runner-per-runtime-secrets.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "docs/adr/0008-providers-behind-banking-interface-v2-salt-edge-partner-primary-plaid-sandbox-first.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "docs/adr/0009-rls-first-ladder-private-schema-roles-superadmin.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "docs/adr/0010-adr-process.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "docs/adr/0011-mcp-sdk-v2-in-hono-descriptors-oauth-contract-test.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "docs/adr/0012-multi-market-base-currency-effective-date-seeds.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "docs/adr/0014-transaction-identity-relink-dedup-pending-merge.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "docs/adr/0015-transfers-pair-table-kinds-windows-derived-fx-spread.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "docs/adr/0016-cards-loans-interest-state-machine-payoff.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "docs/adr/0017-envelope-budgets-run-on-calendar-months-over-budget-accounts.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "docs/adr/0018-merchant-directory-admits-space-data-by-submission-or-three-space-candidate-and-publishes-only-licensed-logos.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "docs/adr/0019-notifications-are-a-matrix-as-data-over-an-outbox-service-mail-sent-only-by-the-api.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "docs/adr/0020-paid-plans-stripe-billing-price-lock-hosted-only.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "docs/adr/0021-cost-basis-is-per-country-data-over-full-trade-history-prices-resolve-through-licence-gated-sources.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "docs/adr/0022-every-table-declares-its-retention-and-a-space-leaves-through-one-erasure-saga.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "docs/adr/0023-copy-is-keyed-icu-in-namespaced-catalogues-and-locales-open-per-residence.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "docs/adr/0025-five-agent-tooling-paths-may-name-the-agent-plugins-and-never-name-skips-them.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "docs/product/README.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "docs/product/blocks/B01.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "docs/product/blocks/B02.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "docs/product/blocks/B03.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "docs/product/blocks/B04.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "docs/product/blocks/B05.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "docs/product/blocks/B06.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "docs/product/blocks/B07.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "docs/product/blocks/B08.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "docs/product/blocks/B09.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "docs/product/blocks/B10.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "docs/product/blocks/B12.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "docs/product/blocks/B13.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "docs/product/blocks/B14.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "docs/product/blocks/B15.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "docs/product/blocks/B16.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "docs/product/blocks/B17.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "docs/product/blocks/B20.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "docs/product/blocks/B21.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "docs/product/blocks/B22.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "docs/product/blocks/B22b.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "docs/product/blocks/B23.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "docs/product/blocks/B24.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "docs/product/blocks/B25.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "docs/product/blocks/B26.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "docs/product/blocks/B27.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "docs/product/blocks/B28.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "docs/product/blocks/B29.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "docs/product/blocks/B30.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "docs/product/blocks/B31.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "docs/product/blocks/B32.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "docs/product/blocks/B33.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "docs/product/decision-log.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "docs/product/design-system.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "docs/product/domain/events.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "docs/product/domain/model.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "docs/product/glossary.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "docs/product/module-map.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "docs/product/pending/alex-b03-s1-docs-gates.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "docs/product/pending/alex-b05-s1-procedure-ladder.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "docs/product/pending/alex-b06-s1-tokens.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "docs/product/programme.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "docs/product/sessions.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "formal/b03/B03.cfg",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "formal/b03/B03.tla",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "formal/b03/contract.md",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "formal/b03/scope.json",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "formal/b03/spec-drift.json",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "package.json",
+      "obligation": "B03-order",
+      "modelRefs": ["OrderedLegs", "FailureIsRed", "SignalStops"]
+    },
+    {
+      "path": "tooling/b03-preservation.test.ts",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "tooling/conflict-markers.test.ts",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "tooling/conflict-markers.ts",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "tooling/docs-check.test.ts",
+      "obligation": "B03-clause",
+      "modelRefs": ["ClauseIsolation"]
+    },
+    {
+      "path": "tooling/docs-check/adr.ts",
+      "obligation": "B03-clause",
+      "modelRefs": ["ClauseIsolation"]
+    },
+    {
+      "path": "tooling/docs-check/agents-md.ts",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "tooling/docs-check/briefs.ts",
+      "obligation": "B03-inverse",
+      "modelRefs": ["CanonicalInverse"]
+    },
+    {
+      "path": "tooling/docs-check/decision-log.ts",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "tooling/docs-check/forbidden-words.ts",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "tooling/docs-check/lane-ranges.ts",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "tooling/docs-check/read.ts",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "tooling/forecast.test.ts",
+      "obligation": "B03-inverse",
+      "modelRefs": ["CanonicalInverse"]
+    },
+    {
+      "path": "tooling/forecast/graph.test.ts",
+      "obligation": "B03-inverse",
+      "modelRefs": ["CanonicalInverse"]
+    },
+    {
+      "path": "tooling/forecast/graph.ts",
+      "obligation": "B03-inverse",
+      "modelRefs": ["CanonicalInverse"]
+    },
+    {
+      "path": "tooling/gates.test.ts",
+      "obligation": "B03-order",
+      "modelRefs": ["OrderedLegs", "FailureIsRed", "SignalStops"]
+    },
+    {
+      "path": "tooling/gates.ts",
+      "obligation": "B03-order",
+      "modelRefs": ["OrderedLegs", "FailureIsRed", "SignalStops"]
+    },
+    {
+      "path": "tooling/ledger.test.ts",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "tooling/ledger.ts",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "tooling/licenses.test.ts",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "tooling/markdown.ts",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "tooling/package-names.test.ts",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "tooling/package.json",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
+    },
+    {
+      "path": "tooling/pg-tap.test.ts",
+      "obligation": "B03-route",
+      "modelRefs": ["SafeRouting"]
+    },
+    {
+      "path": "tooling/pg-tap.ts",
+      "obligation": "B03-route",
+      "modelRefs": ["SafeRouting"]
+    },
+    {
+      "path": "tooling/tenant-alias.test.ts",
+      "obligation": "B03-domain",
+      "modelRefs": ["DomainPreserved"]
     }
   ],
   "domain": {
-    "context": "Programme adoption",
+    "context": "Programme gates",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/proof-adoption.ts",
-      "symbol": "AdoptionEvidence"
+      "path": "tooling/gates.ts",
+      "symbol": "Result"
     },
-    "terms": [
-      "Proof adoption",
-      "Adoption evidence",
-      "Preservation snapshot",
-      "Fresh review admission"
-    ],
+    "terms": ["Gate run", "Programme document", "Dependency mirror"],
     "invariants": [
       {
-        "name": "Fresh review requires complete current evidence",
-        "modelRef": "Admission"
+        "name": "OrderedLegs",
+        "modelRef": "OrderedLegs"
       },
       {
-        "name": "Owned actions preserve historical findings",
-        "modelRef": "HistoryPreserved"
+        "name": "FailureIsRed",
+        "modelRef": "FailureIsRed"
       },
       {
-        "name": "Installation needs separate authority and committed source",
-        "modelRef": "InstallationAuthorized"
+        "name": "SignalStops",
+        "modelRef": "SignalStops"
+      },
+      {
+        "name": "ClauseIsolation",
+        "modelRef": "ClauseIsolation"
+      },
+      {
+        "name": "CanonicalInverse",
+        "modelRef": "CanonicalInverse"
+      },
+      {
+        "name": "DomainPreserved",
+        "modelRef": "DomainPreserved"
+      },
+      {
+        "name": "SafeRouting",
+        "modelRef": "SafeRouting"
       }
     ],
     "adrs": [
+      {
+        "file": "docs/adr/0010-adr-process.md",
+        "decision": "D7"
+      },
       {
         "file": "docs/adr/0010-adr-process.md",
         "decision": "D6"
       }
     ],
     "controls": {
-      "matrix": "formal/adoption/spec-drift.json",
-      "criteria": ["ADOPT-admission", "ADOPT-current", "ADOPT-preserve"]
+      "matrix": "formal/b03/spec-drift.json",
+      "criteria": [
+        "B03-order",
+        "B03-signal",
+        "B03-clause",
+        "B03-inverse",
+        "B03-domain",
+        "B03-route"
+      ]
     }
   },
   "category": {
@@ -53,163 +570,176 @@
     },
     "objects": [
       {
-        "name": "AdoptionEvidence",
+        "name": "Docs",
         "link": {
-          "path": "tooling/proof-adoption.ts",
-          "symbol": "AdoptionEvidence"
+          "path": "tooling/docs-check/read.ts",
+          "symbol": "Docs"
         }
       },
       {
-        "name": "AdoptionDecision",
+        "name": "Diagnostics",
         "link": {
-          "path": "tooling/proof-adoption.ts",
-          "symbol": "AdoptionDecision"
+          "path": "tooling/docs-check/adr.ts",
+          "symbol": "checkHeaders"
         }
       }
     ],
     "arrows": [
       {
-        "name": "adoptionDecision",
-        "from": "AdoptionEvidence",
-        "to": "AdoptionDecision",
+        "name": "checkHeaders",
+        "from": "Docs",
+        "to": "Diagnostics",
         "link": {
-          "path": "tooling/proof-adoption.ts",
-          "symbol": "adoptionDecision"
+          "path": "tooling/docs-check/adr.ts",
+          "symbol": "checkHeaders"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Structural equality of candidate identity, input digest, prerequisite values, complete inventories, and ordered blocking reasons.",
+    "equality": "Structural equality of ordered diagnostic strings. Shell effect order is recorded separately in the contract and is not a pure arrow claim.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "This record declares one pure arrow and no custom composition operator, functor, or monad. It claims no executable algebra on functions."
+        "reason": "This pure boundary record declares no custom composition, functor, or monad. Ordinary function calls preserve evaluation order; no executable algebra is claimed."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "This record declares one pure arrow and no custom composition operator, functor, or monad. It claims no executable algebra on functions."
+        "reason": "This pure boundary record declares no custom composition, functor, or monad. Ordinary function calls preserve evaluation order; no executable algebra is claimed."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "This record declares one pure arrow and no custom composition operator, functor, or monad. It claims no executable algebra on functions."
+        "reason": "This pure boundary record declares no custom composition, functor, or monad. Ordinary function calls preserve evaluation order; no executable algebra is claimed."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "This record declares one pure arrow and no custom composition operator, functor, or monad. It claims no executable algebra on functions."
+        "reason": "This pure boundary record declares no custom composition, functor, or monad. Ordinary function calls preserve evaluation order; no executable algebra is claimed."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "This record declares one pure arrow and no custom composition operator, functor, or monad. It claims no executable algebra on functions."
+        "reason": "This pure boundary record declares no custom composition, functor, or monad. Ordinary function calls preserve evaluation order; no executable algebra is claimed."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "This record declares one pure arrow and no custom composition operator, functor, or monad. It claims no executable algebra on functions."
+        "reason": "This pure boundary record declares no custom composition, functor, or monad. Ordinary function calls preserve evaluation order; no executable algebra is claimed."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "This record declares one pure arrow and no custom composition operator, functor, or monad. It claims no executable algebra on functions."
+        "reason": "This pure boundary record declares no custom composition, functor, or monad. Ordinary function calls preserve evaluation order; no executable algebra is claimed."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "This record declares one pure arrow and no custom composition operator, functor, or monad. It claims no executable algebra on functions."
+        "reason": "This pure boundary record declares no custom composition, functor, or monad. Ordinary function calls preserve evaluation order; no executable algebra is claimed."
       }
     ],
-    "typedWitness": "tooling/proof-adoption.test.ts"
+    "typedWitness": "tooling/docs-check.test.ts"
   },
   "abstraction": {
-    "hides": "The conjunctive admission rule and complete nonempty inventory comparison. It does not hide the need to authenticate evidence.",
+    "hides": "Ordered outcome accumulation, independent clause validation, and canonical dependency mirrors.",
     "callersKnow": [
-      "Construct typed evidence only from verified current reports.",
-      "Preserve every protected artifact and compare complete inventories.",
-      "Fresh review admission grants no merge or installation authority."
+      "Supply parsed documents and declared leg order.",
+      "Validate the selected local stack identity before database calls."
     ],
-    "deletionTest": "Deleting adoptionDecision removes one shared fail-closed predicate for admission controls. No runtime wrapper or new framework is introduced.",
+    "deletionTest": "Deleting these rules hides later failures or permits unrelated clauses to supply missing evidence. No wrapper is added.",
     "alternatives": [
       {
-        "name": "Treat prior CI as current proof",
-        "rejectedBecause": "A prior run does not bind the adoption candidate or changed proof inputs."
-      },
-      {
-        "name": "Relax the pin guard",
-        "rejectedBecause": "A configuration update does not supply an owner exception or preserved review history."
+        "name": "Duplicate dependency regex",
+        "rejectedBecause": "A second parser disagrees with canonical qualified scheduling edges."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/proof-adoption.ts",
-          "symbol": "adoptionDecision"
+          "path": "tooling/gates.ts",
+          "symbol": "main"
         },
-        "modelAction": "StartFresh"
+        "modelAction": "RunLeg"
       },
       {
         "concrete": {
-          "path": "tooling/proof-adoption.ts",
-          "symbol": "ownerException"
+          "path": "tooling/gates.ts",
+          "symbol": "main"
         },
-        "modelAction": "Grant"
+        "modelAction": "Finish"
       },
       {
         "concrete": {
-          "path": "tooling/proof-adoption.ts",
-          "symbol": "companionCommitted"
+          "path": "tooling/docs-check/adr.ts",
+          "symbol": "checkHeaders"
         },
-        "modelAction": "CommitSource"
+        "modelAction": "CheckClause"
       },
       {
         "concrete": {
-          "path": "tooling/proof-adoption.ts",
-          "symbol": "profileGenerated"
+          "path": "tooling/docs-check/briefs.ts",
+          "symbol": "inverseOf"
         },
-        "modelAction": "Apply"
+        "modelAction": "InvertEdge"
+      },
+      {
+        "concrete": {
+          "path": "tooling/pg-tap.ts",
+          "symbol": "workdir"
+        },
+        "modelAction": "RoutePgTAP"
+      },
+      {
+        "concrete": {
+          "path": "formal/b03/scope.json",
+          "symbol": "preservation"
+        },
+        "modelAction": "PreserveDocs"
       }
     ],
     "omitted": [
-      "Arbitrary file contents collapse to preservation success or failure.",
-      "Gate execution and report authenticity remain external implementation obligations.",
-      "The proposal does not model product runtime, PostgreSQL, or actual CI scheduling."
+      "OS and parser correctness need separate implementation controls.",
+      "Selected document data preservation does not prove all document semantics."
     ]
   },
   "model": {
-    "module": "formal/adoption/Adoption.tla",
-    "config": "formal/adoption/Adoption.cfg",
+    "module": "formal/b03/B03.tla",
+    "config": "formal/b03/B03.cfg",
     "dependencies": [],
     "bounds": [
-      "One candidate and one installation transition.",
-      "Ten Boolean state variables; the ledger count is 17 or 0.",
-      "Success actions can occur in any enabled order; drift and damage can occur before admission.",
-      "Explicit idle allows a safe pause without a deadlock."
+      "Three legs with three outcome classes; two independent clauses.",
+      "Two owners and two dependant sessions, all 16 dependency relations.",
+      "Four routing input classes and one selected document snapshot."
     ],
     "fairness": [],
-    "invariants": ["TypeOK", "Admission", "HistoryPreserved", "InstallationAuthorized"],
+    "invariants": [
+      "TypeOK",
+      "OrderedLegs",
+      "FailureIsRed",
+      "SignalStops",
+      "ClauseIsolation",
+      "CanonicalInverse",
+      "DomainPreserved",
+      "SafeRouting"
+    ],
     "properties": []
   },
   "negative": {
-    "file": "formal/adoption/Adoption.tla",
-    "action": "StartFresh",
-    "original": "/\\ pins /\\ proof /\\ gates /\\ current /\\ preserved",
-    "replacement": "/\\ pins /\\ gates /\\ current /\\ preserved",
-    "defect": "Removing the current proof prerequisite permits a fresh review run without required proof.",
+    "file": "formal/b03/B03.tla",
+    "action": "Finish",
+    "original": "success' = (\\A i \\in Legs: results[i] = \"pass\")",
+    "replacement": "success' = (\\A i \\in Legs: results[i] \\in {\"pass\", \"exit\"})",
+    "defect": "An ordinary failed leg can report whole-run success.",
     "expect": {
       "kind": "invariant",
-      "name": "Admission"
+      "name": "FailureIsRed"
     }
   },
   "limits": [
-    "Finite-state safety only; no liveness or eventual success claim.",
-    "SHA equality and inventory matching abstract collision-resistant byte digests; no cryptographic theorem.",
-    "The Admission invariant assumes external gate flags truthfully describe independent successful checks.",
-    "Full review histories are preserved byte-for-byte separately; the model uses the representative count 17.",
-    "No runtime, database, hosted, Shipping, clean-stop, or merge evidence follows from model success.",
-    "ADR 0010 D6 governs preservation. ADR 0026 remains a proposed candidate procedure, not an accepted governing decision."
+    "Finite transition safety only. No OS, parser, SQL, hosted CI, Shipping, readiness, or merge proof follows.",
+    "Canonical parsed edges and parsed clause validity are inputs. Existing tests check their concrete construction.",
+    "Domain preservation represents selected contract data, with external byte and data comparisons for changed documents."
   ]
 }

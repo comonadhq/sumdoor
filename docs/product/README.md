@@ -6,7 +6,7 @@
 
 | Read first | Purpose |
 |---|---|
-| [`../../AGENTS.md`](../../AGENTS.md) | Entry point: pointers, commands, ports, standing rules, traps, canonical session and resume prompts (`CLAUDE.md` is its symlink, D52) |
+| [`../../AGENTS.md`](../../AGENTS.md) | Starting point: pointers, commands, ports, standing rules, traps, canonical session and resume prompts (`CLAUDE.md` is its symlink, D52) |
 | [`programme.md`](./programme.md) | §1 rationale · §2 waves W0–W5 × lanes A/B/C + spine · §3 coordination (schema bands, routers, append-only files, stack lanes, minute decades) · §4 milestones M0–M6 (M4 = the owner uses Nech daily, committed 2027-01-22 by DZ-83; Date and Forecast columns) · §5 block ledger (copied from the briefs) · §6 ticket map · §7 registers (GitHub issues, never markdown tables) |
 | [`glossary.md`](./glossary.md) | The ubiquitous language — Term · Identifier · Meaning · Aliases to avoid; the aliases are forbidden words gated by `docs:check` |
 | [`domain/context-map.md`](./domain/context-map.md) | The fourteen bounded contexts, their tables and packages, lane-reserved schema and router ranges, and the arrows between them |

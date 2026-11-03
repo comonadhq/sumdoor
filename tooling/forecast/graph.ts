@@ -5,6 +5,7 @@
 //   bun tooling/forecast.ts --graph      prints the parsed graph as JSON
 //   bun test tooling/forecast/graph.test.ts
 
+import { cell, findTable, section } from "../markdown";
 import { isCalendarDate } from "./calendar";
 
 export const LANES = ["A", "B", "C", "spine"] as const;
@@ -114,91 +115,6 @@ export type Edge = {
 
 function isLane(value: string): value is Lane {
   return LANES.some((lane) => lane === value);
-}
-
-// ── markdown ────────────────────────────────────────────────────────────────────────────────────
-
-/** The lines under the one heading `heading` matches, up to the next heading of its level or above. */
-function section(text: string, heading: RegExp, where: string): string[] {
-  const lines = text.split("\n");
-  const starts = lines.flatMap((line, index) => (heading.test(line) ? [index] : []));
-  const [start] = starts;
-  if (start === undefined || starts.length !== 1) {
-    throw new Error(`${where}: expected one heading matching ${heading}, found ${starts.length}`);
-  }
-  const level = /^#+/.exec(lines[start] ?? "")?.[0].length ?? 0;
-  const below = lines.slice(start + 1);
-  const end = below.findIndex((line) => {
-    const hashes = /^(#+) /.exec(line)?.[1];
-    return hashes !== undefined && hashes.length <= level;
-  });
-  return end === -1 ? below : below.slice(0, end);
-}
-
-function rowCells(line: string): string[] | null {
-  const trimmed = line.trim();
-  if (!trimmed.startsWith("|") || !trimmed.endsWith("|") || trimmed.length < 2) return null;
-  return trimmed
-    .slice(1, -1)
-    .split(/(?<!\\)\|/)
-    .map((cell) => cell.trim());
-}
-
-type Table = { header: string[]; rows: { cells: string[]; text: string }[] };
-
-/** Whether `line` is the `|---|---|` line that follows a table's header. */
-function isRule(line: string): boolean {
-  return rowCells(line)?.every((cell) => /^:?-+:?$/.test(cell)) === true;
-}
-
-/**
- * The first table under `lines` whose header row holds every name in `columns`. It ends at the
- * first blank line. A line between its `|---|` line and that blank line which is not a row of the
- * header's width is an error, and so are rows further down the section that no header of their own
- * opens: nothing would read them.
- */
-function findTable(lines: string[], columns: readonly string[], where: string): Table {
-  const at = lines.findIndex((line) => {
-    const header = rowCells(line);
-    return header !== null && columns.every((column) => header.includes(column));
-  });
-  const header = at === -1 ? null : rowCells(lines[at] ?? "");
-  if (header === null)
-    throw new Error(`${where}: no table with the columns ${columns.join(" | ")}`);
-  if (!isRule(lines[at + 1] ?? "")) {
-    throw new Error(`${where}: the table's header is not followed by a |---| line`);
-  }
-  const rows: Table["rows"] = [];
-  let end = at + 2;
-  for (; end < lines.length; end += 1) {
-    const line = lines[end] ?? "";
-    if (line.trim() === "") break;
-    const cells = rowCells(line);
-    if (cells === null) throw new Error(`${where}: a line inside the table is not a row: ${line}`);
-    if (cells.length !== header.length) {
-      throw new Error(
-        `${where}: a row has ${cells.length} cells and the header has ${header.length}: ${line}`,
-      );
-    }
-    rows.push({ cells, text: line });
-  }
-  const piped = (index: number) => (lines[index] ?? "").trim().startsWith("|");
-  for (let index = end; index < lines.length; index += 1) {
-    if (!piped(index)) continue;
-    if (!isRule(lines[index + 1] ?? "")) {
-      throw new Error(
-        `${where}: a row below the table's end belongs to no table: ${lines[index] ?? ""}`,
-      );
-    }
-    while (piped(index + 1)) index += 1;
-  }
-  return { header, rows };
-}
-
-function cell(table: Table, row: { cells: string[] }, column: string, where: string): string {
-  const value = row.cells[table.header.indexOf(column)];
-  if (value === undefined) throw new Error(`${where}: no column ${column}`);
-  return value;
 }
 
 // ── session lists ───────────────────────────────────────────────────────────────────────────────

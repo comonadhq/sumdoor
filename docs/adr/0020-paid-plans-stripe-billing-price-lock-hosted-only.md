@@ -3,10 +3,12 @@
 - **Status:** Proposed · lands B34 (B02: the `spaces.plan` CHECK and column grants; B24: `messages.gateway_cost_micro_usd`)
 - **Date:** 2026-10-08
 - **Deciders:** Alex (owner; decided by delegation 2026-10-08)
-- **Implements:** D79 (DZ-79; G7, #158)
+- **Implements:** DZ-79 (G7, #158)
 - **Amends:** 0001 — the open-source posture (§D9 here); 0002 — never-build rows 17–18; 0004 — §D1's `plan` becomes the Space's entitlement set and §D2 admits no billing column on `spaces` beyond it; 0006 — §D1's `.meta.plan` and `requirePlan`, and §D7's Plan gate; 0009 — §D3 adds `private.billing_customers` and `private.billing_events`; 0012 — §D6 opens paid Plans per country through `SALES_MARKETS` (each rewritten in place under ADR 0010 D6)
 - **Builds on:** 0001, 0002, 0004, 0005, 0006, 0008, 0009, 0012, 0014
 - **Context:** Access (owner) · Platform · Connections (consumer) · Agentic (allowance)
+
+> **Amended 2026-10-21 by B03/S1 — the delegated decisions are cited as decision-log rows.** This record cited `D79` as a plan decision. The plan table of `docs/product/decision-log.md` §1 ends at D72, so a reader who trusted it looked for a plan decision that does not exist. Each citation now reads `DZ-79`, the decision-log row, as ADR 0010 D8 asks. Source: B03/S1, PR #296, the `adr citations` leg.
 
 ## Context
 
@@ -32,11 +34,11 @@ Decision sentences (DZ-79): "Comonad Limited sells Nech's Plans itself on a Stri
 
 ### D1 — Comonad is the seller on one hosted Stripe stack
 
-Implements D79. Comonad Limited is the seller on a Stripe UK account. The stack is Stripe Billing + hosted Checkout (`mode: subscription`, `automatic_tax.enabled: true`, `billing_address_collection: auto`) + the Customer Portal + Stripe Tax, with threshold monitoring on and collection enabled per registration. Plans are created only by Checkout Sessions: no Elements, no `@stripe/stripe-js`, no `stripe.subscriptions.create`. One product `nech_plan` with tax code `txcd_10103000` carries four `Price`s with `tax_behavior: inclusive`. Checkout sets `consent_collection.terms_of_service: required`, and `custom_text.submit` states the obligation to pay in wording from counsel. The Stripe API version is pinned in `apps/api/src/services/access/billing/stripe.ts` and on the webhook destination. Stripe sends only receipts and the 3-D Secure payment-confirmation link. Smart Retries: 4 attempts over 14 days, then cancel. The Portal offers the payment method, invoice history and switching between the four `Price`s: upgrades, monthly → annual included, apply at once with proration; downgrades are scheduled at period end; Portal cancellation, retention coupons and promotion codes are off.
+Implements DZ-79. Comonad Limited is the seller on a Stripe UK account. The stack is Stripe Billing + hosted Checkout (`mode: subscription`, `automatic_tax.enabled: true`, `billing_address_collection: auto`) + the Customer Portal + Stripe Tax, with threshold monitoring on and collection enabled per registration. Plans are created only by Checkout Sessions: no Elements, no `@stripe/stripe-js`, no `stripe.subscriptions.create`. One product `nech_plan` with tax code `txcd_10103000` carries four `Price`s with `tax_behavior: inclusive`. Checkout sets `consent_collection.terms_of_service: required`, and `custom_text.submit` states the obligation to pay in wording from counsel. The Stripe API version is pinned in `apps/api/src/services/access/billing/stripe.ts` and on the webhook destination. Stripe sends only receipts and the 3-D Secure payment-confirmation link. Smart Retries: 4 attempts over 14 days, then cancel. The Portal offers the payment method, invoice history and switching between the four `Price`s: upgrades, monthly → annual included, apply at once with proration; downgrades are scheduled at period end; Portal cancellation, retention coupons and promotion codes are off.
 
 ### D2 — A Plan is an entitlement set; the guard reads it
 
-Implements D79. Features are `write`, `bank_connections` and `assistant`: `beta`, `trial`, `comp` and `connected` have all three; `core` has `write` and `assistant`; `lapsed` has none. The entitlement depends on the Plan only; whether a Connection can start is I21's rule, and `billing.checkoutStart` offers Connected only when `spaces.home_country` has an enabled `provider_routes` row. The Connected ceiling is 20 Connections in status `active|syncing|needs_reauth`; a reconnect carrying `supersedes_connection_id` is exempt (ADR 0014 D2).
+Implements DZ-79. Features are `write`, `bank_connections` and `assistant`: `beta`, `trial`, `comp` and `connected` have all three; `core` has `write` and `assistant`; `lapsed` has none. The entitlement depends on the Plan only; whether a Connection can start is I21's rule, and `billing.checkoutStart` offers Connected only when `spaces.home_country` has an enabled `provider_routes` row. The Connected ceiling is 20 Connections in status `active|syncing|needs_reauth`; a reconnect carrying `supersedes_connection_id` is exempt (ADR 0014 D2).
 
 The guard `requirePlan(ctx, feature)` reads `.meta.plan`; mutations default to `write`, queries to `none`. Explicitly `plan: 'none'`: export Doors, `profile.delete`, `connections.disconnect`, `billing.*`, `notification_settings.*`, `preferences.*`, MFA and session management, `developer.*` revoke, `developer.*` mint when every requested scope ends in `.read`, and marking Activities read. While `paid_plans` is off every Space passes. A refusal is 403 with `code: NOT_ENABLED`, `reason: plan_gated` and `requiredFeature`, and the `error` sentence names the Plan that includes the feature.
 
@@ -44,11 +46,11 @@ Assistant allowance: `chat.*` (portal-only, B24/S9) carries `.meta.plan: 'assist
 
 ### D3 — The catalogue lives in code; a `Price` is a version
 
-Implements D79. `packages/permissions/src/plans.ts` holds `PLAN_CATALOGUE` — per Plan: features, `connectionCeiling`, `assistantAllowanceMicroUsd`, and `Price`s by stable lookup key with `metadata.version = 'v1'`: `core_month_gbp` 400, `core_year_gbp` 4000, `connected_month_gbp` 800, `connected_year_gbp` 8000 (minor units, VAT-inclusive) — plus coupon `founding_30` (30 %, `duration: forever`), `SALES_MARKETS = { GB: 'GBP' }`, `REMINDERS = { year: [30, 7], month: { perSixMonths: 1, daysBefore: 7 } }`, `TRIAL_DAYS = 30` and `LAUNCH_TRIAL_DAYS = 60`. `tooling/billing/catalogue.ts --write` creates any missing `Price`; a list-price change creates a new `Price` with the version bumped and `transfer_lookup_key: true`. `--check` exits 1 when a live `Price`, coupon or Portal configuration differs from code. A `Price` in use is never edited, archived-and-migrated or deleted.
+Implements DZ-79. `packages/permissions/src/plans.ts` holds `PLAN_CATALOGUE` — per Plan: features, `connectionCeiling`, `assistantAllowanceMicroUsd`, and `Price`s by stable lookup key with `metadata.version = 'v1'`: `core_month_gbp` 400, `core_year_gbp` 4000, `connected_month_gbp` 800, `connected_year_gbp` 8000 (minor units, VAT-inclusive) — plus coupon `founding_30` (30 %, `duration: forever`), `SALES_MARKETS = { GB: 'GBP' }`, `REMINDERS = { year: [30, 7], month: { perSixMonths: 1, daysBefore: 7 } }`, `TRIAL_DAYS = 30` and `LAUNCH_TRIAL_DAYS = 60`. `tooling/billing/catalogue.ts --write` creates any missing `Price`; a list-price change creates a new `Price` with the version bumped and `transfer_lookup_key: true`. `--check` exits 1 when a live `Price`, coupon or Portal configuration differs from code. A `Price` in use is never edited, archived-and-migrated or deleted.
 
 ### D4 — Schema: the Plan on `spaces`, the billing facts in `space_billing`, Stripe ids in `private`
 
-Implements D79, ADR 0009 D3, D5. Every column carries a purpose comment (DZ-68).
+Implements DZ-79, ADR 0009 D3, D5. Every column carries a purpose comment (DZ-68).
 
 `spaces.plan` (B02): `text not null default 'beta'` with a CHECK on the six values, which are appended to `packages/db/src/vocabularies.ts`; the `authenticated` and `nech_jobs` UPDATE grants on `spaces` are column-listed and omit `plan`.
 
@@ -74,7 +76,7 @@ Implements D79, ADR 0009 D3, D5. Every column carries a purpose comment (DZ-68).
 
 ### D5 — Doors, webhook and jobs
 
-Implements D79, ADR 0005 D1, D6, ADR 0006 D4, D6. `billing.read` is in the `read` and `all` aliases; `billing.write` is in neither and is granted to an API key or OAuth client only explicitly.
+Implements DZ-79, ADR 0005 D1, D6, ADR 0006 D4, D6. `billing.read` is in the `read` and `all` aliases; `billing.write` is in neither and is granted to an API key or OAuth client only explicitly.
 
 | Door | Scope | Contract |
 |---|---|---|
@@ -91,23 +93,23 @@ Cron `billing.daily` (`gatedCron`, IDs only, `db` concurrency) calls `internalPr
 
 ### D6 — Consumer-law mechanics are the standard, not a minimum
 
-Implements D79. Before Checkout a key-information screen states the Plan, the VAT-inclusive price, the interval, the renewal date, the reminder period, how to cancel, cooling-off, the price lock and, for Connected, the AIS-fee sentence, with an unticked acknowledgement of the obligation to pay. A purchase during a trial ends the trial. Reminders follow `REMINDERS`. A cooling-off notice is sent on day 1 of a first paid period, of every annual renewal and of a switch into annual. `billing.cancel` inside `cooling_off_until` cancels at once and refunds that invoice — in full when `cooling_off_refunded_at` is null or more than 12 months old, then stamps it; otherwise proportionately, price × unused days ÷ period days with `round_half_even` (ADR 0003 D2). Outside cooling-off, `billing.cancel` sets `cancel_at_period_end`. A Space deletion outside cooling-off gives no refund. The notices are class `legal` (ADR 0019 D2): email, outside `notification_settings`. No retention offers; the control is labelled 'Cancel plan'. Space deletion sets `cancel_at_period_end`, restored if the deletion is cancelled; erasure cancels the Plan with this record's refund judged at the request date and deletes the Stripe `Customer` (DZ-81).
+Implements DZ-79. Before Checkout a key-information screen states the Plan, the VAT-inclusive price, the interval, the renewal date, the reminder period, how to cancel, cooling-off, the price lock and, for Connected, the AIS-fee sentence, with an unticked acknowledgement of the obligation to pay. A purchase during a trial ends the trial. Reminders follow `REMINDERS`. A cooling-off notice is sent on day 1 of a first paid period, of every annual renewal and of a switch into annual. `billing.cancel` inside `cooling_off_until` cancels at once and refunds that invoice — in full when `cooling_off_refunded_at` is null or more than 12 months old, then stamps it; otherwise proportionately, price × unused days ÷ period days with `round_half_even` (ADR 0003 D2). Outside cooling-off, `billing.cancel` sets `cancel_at_period_end`. A Space deletion outside cooling-off gives no refund. The notices are class `legal` (ADR 0019 D2): email, outside `notification_settings`. No retention offers; the control is labelled 'Cancel plan'. Space deletion sets `cancel_at_period_end`, restored if the deletion is cancelled; erasure cancels the Plan with this record's refund judged at the request date and deletes the Stripe `Customer` (DZ-81).
 
 ### D7 — Lapse and route turn-off
 
-Implements D79, ADR 0014. Every Plan transition emits `space.plan_changed`. When a Space loses `bank_connections`, `bank.fanout_cron` skips it at once through the read contract `planAllows`; its Accounts read `partial` with `plan_gated`; a delayed Trigger task `connections.revoke_for_plan` (`{spaceId}`, 30 d) re-checks and disconnects with reason `plan_lapsed`, keeping history; regaining the feature resumes syncs and revoked Connections relink. A `lapsed` Space keeps read, export, disconnect, delete, billing, security settings and read-scope keys, and skips inbox ingress and per-Space jobs. When `provider_routes_set` turns off the route for a Space's `home_country`, Connected renews as Core at the same version and interval, after at least 30 days' notice (`plan_changing`) that offers cancellation with a pro-rata refund.
+Implements DZ-79, ADR 0014. Every Plan transition emits `space.plan_changed`. When a Space loses `bank_connections`, `bank.fanout_cron` skips it at once through the read contract `planAllows`; its Accounts read `partial` with `plan_gated`; a delayed Trigger task `connections.revoke_for_plan` (`{spaceId}`, 30 d) re-checks and disconnects with reason `plan_lapsed`, keeping history; regaining the feature resumes syncs and revoked Connections relink. A `lapsed` Space keeps read, export, disconnect, delete, billing, security settings and read-scope keys, and skips inbox ingress and per-Space jobs. When `provider_routes_set` turns off the route for a Space's `home_country`, Connected renews as Core at the same version and interval, after at least 30 days' notice (`plan_changing`) that offers cancellation with a pro-rata refund.
 
 ### D8 — A started price never rises
 
-Implements D79. The only `items[].price` call is §D7's downgrade, and `price-lock.test.ts` spies the Stripe client to prove it. `catalogue.ts --check` is green before launch and after any `Price` change. A User's own Portal switch takes the current-version `Price`, and the copy says so.
+Implements DZ-79. The only `items[].price` call is §D7's downgrade, and `price-lock.test.ts` spies the Stripe client to prove it. `catalogue.ts --check` is green before launch and after any `Price` change. A User's own Portal switch takes the current-version `Price`, and the copy says so.
 
 ### D9 — Hosted-only, with an MIT-licensed CLI
 
-Implements D9, D79. Nech is hosted-only, all rights reserved, with no self-hosted or source-available edition. `packages/cli` publishes `license: MIT` with its own LICENSE file; its bundle is `packages/cli` plus the client generated from `/openapi.json`, enforced by `packages/cli/src/__tests__/pack.test.ts` (`npm pack --dry-run --json`). Export works on every Plan, `lapsed` included. Shutdown: at least 90 days' notice, export working throughout, and a pro-rata refund of unused paid time.
+Implements D9, DZ-79. Nech is hosted-only, all rights reserved, with no self-hosted or source-available edition. `packages/cli` publishes `license: MIT` with its own LICENSE file; its bundle is `packages/cli` plus the client generated from `/openapi.json`, enforced by `packages/cli/src/__tests__/pack.test.ts` (`npm pack --dry-run --json`). Export works on every Plan, `lapsed` included. Shutdown: at least 90 days' notice, export working throughout, and a pro-rata refund of unused paid time.
 
 ### D10 — A launch margin gate per Plan (B34/S8)
 
-Implements D17, D79. For each Plan, the annual price ÷ 12, less 20 % VAT and less Stripe fees, must be ≥ 2 × (p75 Provider cost + p75 Assistant cost per Space-month, from beta data) and ≥ p75 Provider cost + that Plan's full allowance. Otherwise that Plan's allowance is lowered or its list price raised before anyone pays. The founding discount is left out of the test.
+Implements D17, DZ-79. For each Plan, the annual price ÷ 12, less 20 % VAT and less Stripe fees, must be ≥ 2 × (p75 Provider cost + p75 Assistant cost per Space-month, from beta data) and ≥ p75 Provider cost + that Plan's full allowance. Otherwise that Plan's allowance is lowered or its list price raised before anyone pays. The founding discount is left out of the test.
 
 ## Consequences
 
