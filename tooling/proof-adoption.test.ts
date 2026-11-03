@@ -53,11 +53,17 @@ test("[control:adoption-current] changed candidate or inputs refuse old evidence
 });
 
 test("[control:adoption-preserve] changed bytes or inventory refuse admission", () => {
+  const inheritedInventory: Record<string, string> = {
+    userFiles: "4".repeat(64),
+    foreignFile: "6".repeat(64),
+  };
+  Object.setPrototypeOf(inheritedInventory, { ledger: "3".repeat(64) });
   const changedInventories: readonly AdoptionEvidence["after"][] = [
     { ledger: "5".repeat(64), userFiles: "4".repeat(64) },
     { ledger: "3".repeat(64) },
     { ...evidence().after, foreignFile: "6".repeat(64) },
     {},
+    inheritedInventory,
   ];
   for (const after of changedInventories) {
     expect(adoptionDecision({ ...evidence(), after })).toEqual({
