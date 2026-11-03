@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { parseBriefSessions, parseDependsOn, parseLedger } from "./forecast/graph";
 import { REPO_ROOT } from "./never-name";
 
 const BASE = "249c82d17a3dd2cbf4870a4db6d295cee3bdd145";
@@ -27,7 +28,19 @@ test("B03 corrections preserve recorded decisions and domain identifiers [contro
   expect(row(current(log), "DZ-91")).toBe(row(at(OLD, log), "DZ-91"));
   expect(row(current(log), "DZ-92")).toBe(row(at(BASE, log), "DZ-92"));
   const model = current("docs/product/domain/model.md");
-  expect(model).toContain("excluded");
+  const transaction = row(model, "`transactions`");
+  expect(transaction).toContain("`pending\\|posted\\|excluded\\|needs_review`");
+  const dependencies = (text: string) =>
+    parseLedger(text).map(({ block, dependsOn }) => ({
+      block,
+      dependencies: parseDependsOn(
+        block,
+        dependsOn,
+        parseBriefSessions(block, current(`docs/product/blocks/${block}.md`)),
+      ),
+    }));
+  const programme = "docs/product/programme.md";
+  expect(dependencies(current(programme))).toEqual(dependencies(at(BASE, programme)));
   const design = "docs/product/design-system.md";
   const neutral = (text: string) =>
     text.split("\n").find((line) => line.startsWith("| `neutral` |") && line.includes("excluded"));

@@ -1,70 +1,10 @@
 {
   "version": 1,
   "change": "B03 ordered gates and programme document contracts",
-  "base": "8977e4ba82b7c1bfa761bec9695aedbf5e4964a8",
+  "base": "249c82d17a3dd2cbf4870a4db6d295cee3bdd145",
   "scope": [
     {
-      "path": ".astack/NOTICE",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": ".astack/actions/proof/action.yml",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": ".astack/pr-review-hardening/FALLBACK.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": ".astack/profile.json",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
       "path": ".astack/proof.json",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": ".claude/pr-review-hardening.profile.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": ".claude/rules/standards/agent-skills.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": ".claude/rules/standards/coding.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": ".claude/rules/standards/comments.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": ".claude/rules/standards/postgres.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": ".claude/rules/standards/typescript.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": ".claude/skills/pr-review-hardening/SKILL.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": ".github/workflows/check.yml",
       "obligation": "B03-domain",
       "modelRefs": ["DomainPreserved"]
     },
@@ -190,31 +130,6 @@
     },
     {
       "path": "docs/adr/0025-five-agent-tooling-paths-may-name-the-agent-plugins-and-never-name-skips-them.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/adr/0026-proof-adoption-preserves-review-state.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/adr/README.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/agents/domain.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/agents/issue-tracker.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "docs/agents/triage-labels.md",
       "obligation": "B03-domain",
       "modelRefs": ["DomainPreserved"]
     },
@@ -389,11 +304,6 @@
       "modelRefs": ["DomainPreserved"]
     },
     {
-      "path": "docs/product/domain/context-map.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
       "path": "docs/product/domain/events.md",
       "obligation": "B03-domain",
       "modelRefs": ["DomainPreserved"]
@@ -435,26 +345,6 @@
     },
     {
       "path": "docs/product/sessions.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "formal/adoption/Adoption.cfg",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "formal/adoption/Adoption.tla",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "formal/adoption/contract.md",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "formal/adoption/spec-drift.json",
       "obligation": "B03-domain",
       "modelRefs": ["DomainPreserved"]
     },
@@ -607,16 +497,6 @@
       "path": "tooling/pg-tap.ts",
       "obligation": "B03-route",
       "modelRefs": ["SafeRouting"]
-    },
-    {
-      "path": "tooling/proof-adoption.test.ts",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
-    },
-    {
-      "path": "tooling/proof-adoption.ts",
-      "obligation": "B03-domain",
-      "modelRefs": ["DomainPreserved"]
     },
     {
       "path": "tooling/tenant-alias.test.ts",
