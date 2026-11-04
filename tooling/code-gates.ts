@@ -5,7 +5,9 @@ import { checkEnvironment } from "./env-inventory";
 import { checkMigrations } from "./migration-versions";
 import { checkModels } from "./model-ids";
 import { gitEnv, REPO_ROOT } from "./never-name";
+import { checkDoors } from "./parity/doors";
 import { checkRetention } from "./retention";
+import { deployFilterNotes, scaffoldNotes, workflowNotes } from "./scaffolds";
 import { type GateReport, printReport, repositorySources } from "./source";
 import { checkDependencies } from "./workspace-deps";
 
@@ -68,6 +70,26 @@ switch (name) {
     break;
   case "migration-versions":
     report = checkMigrations(sources);
+    break;
+  case "deploy-filters":
+    report = {
+      diagnostics: [],
+      pending: deployFilterNotes(sources.get(".github/workflows/production.yml") ?? "", [
+        ...sources.keys(),
+      ]),
+    };
+    break;
+  case "workflow-parity":
+    report = {
+      diagnostics: [],
+      pending: workflowNotes(
+        sources.get(".github/workflows/production.yml") ?? "",
+        sources.get("apps/api/fly.toml") ?? "",
+      ),
+    };
+    break;
+  case "scaffolds":
+    report = { diagnostics: [], pending: [...scaffoldNotes(sources), ...checkDoors(sources)] };
     break;
   default:
     console.error(

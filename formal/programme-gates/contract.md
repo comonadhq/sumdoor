@@ -34,6 +34,7 @@ The pinned CLI sentinel probe separately establishes empty-value behavior. Rende
 
 [criterion:schema-layout] JOIN aliases do not enter the schema inventory, while the existing layout and drift guarantees remain.
 
+[criterion:scaffolds] Deploy, workflow, and Door scaffolds report advisory limitations without granting strict parity.
 
 [criterion:admission] Strict diagnostics produce a failing command and absent future layers stay visibly pending.
 

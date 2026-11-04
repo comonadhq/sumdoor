@@ -84,6 +84,11 @@
       "modelRefs": ["StrictFailure", "FutureIsVisible"]
     },
     {
+      "path": "tooling/deploy-filters.test.ts",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
       "path": "tooling/env-inventory.test.ts",
       "obligation": "admission",
       "modelRefs": ["StrictFailure", "FutureIsVisible"]
@@ -124,12 +129,32 @@
       "modelRefs": ["StrictFailure", "FutureIsVisible"]
     },
     {
+      "path": "tooling/parity/doors.test.ts",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
+      "path": "tooling/parity/doors.ts",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
+      "path": "tooling/parity/report.md",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
       "path": "tooling/retention.test.ts",
       "obligation": "admission",
       "modelRefs": ["StrictFailure", "FutureIsVisible"]
     },
     {
       "path": "tooling/retention.ts",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
+      "path": "tooling/scaffolds.ts",
       "obligation": "admission",
       "modelRefs": ["StrictFailure", "FutureIsVisible"]
     },
@@ -160,6 +185,11 @@
     },
     {
       "path": "tooling/supabase-layout.test.ts",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
+      "path": "tooling/workflow-parity.test.ts",
       "obligation": "admission",
       "modelRefs": ["StrictFailure", "FutureIsVisible"]
     },
@@ -295,6 +325,7 @@
         "dependencies",
         "migrations",
         "schema-layout",
+        "scaffolds",
         "admission",
         "studio-explicit"
       ]

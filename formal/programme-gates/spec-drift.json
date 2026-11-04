@@ -4,12 +4,15 @@
   "tests": [
     "tooling/boundaries.test.ts",
     "tooling/code-gates.test.ts",
+    "tooling/deploy-filters.test.ts",
     "tooling/env-inventory.test.ts",
     "tooling/migration-versions.test.ts",
     "tooling/model-ids.test.ts",
+    "tooling/parity/doors.test.ts",
     "tooling/retention.test.ts",
     "tooling/stack/render.test.ts",
     "tooling/stack/schema-drift.test.ts",
+    "tooling/workflow-parity.test.ts",
     "tooling/workspace-deps.test.ts",
     "tooling/gates.test.ts"
   ],
@@ -59,6 +62,10 @@
     {
       "criterion": "schema-layout",
       "controls": ["join-schema", "ddl-schema"]
+    },
+    {
+      "criterion": "scaffolds",
+      "controls": ["doors-verdicts", "doors-advisory", "deploy-advisory", "workflow-advisory"]
     },
     {
       "criterion": "admission",
