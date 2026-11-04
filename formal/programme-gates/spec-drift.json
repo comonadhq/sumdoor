@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "specs": ["formal/programme-gates/contract.md"],
+  "tests": ["tooling/stack/render.test.ts"],
+  "links": [
+    {
+      "criterion": "studio-explicit",
+      "controls": ["studio-empty"]
+    }
+  ],
+  "exemptions": []
+}

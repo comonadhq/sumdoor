@@ -1,120 +1,66 @@
 {
   "version": 1,
-  "change": "Adopt the reviewed Nech proof pin with selected component provenance",
-  "base": "e415942fa011f2526af8178a53fe61ba8a747043",
+  "change": "Enforce explicit empty Studio provider configuration in default and fresh lane renders",
+  "base": "1c3f09743833e1c5251200e25ffc84596364cdcd",
   "scope": [
     {
-      "path": ".astack/actions/proof/action.yml",
-      "obligation": "ADOPT-admission",
-      "modelRefs": ["InstallationAuthorized", "Admission", "HistoryPreserved"]
-    },
-    {
       "path": ".astack/proof.json",
-      "obligation": "ADOPT-current",
-      "modelRefs": ["Admission"]
+      "obligation": "studio-explicit",
+      "modelRefs": ["NoProviderRead"]
     },
     {
-      "path": "formal/ci-pin/contract.md",
-      "obligation": "ADOPT-preserve",
-      "modelRefs": ["HistoryPreserved", "Admission"]
+      "path": "formal/programme-gates/*",
+      "obligation": "studio-explicit",
+      "modelRefs": ["NoProviderRead"]
+    },
+    {
+      "path": "packages/supabase/supabase/config.toml",
+      "obligation": "studio-explicit",
+      "modelRefs": ["NoProviderRead"]
+    },
+    {
+      "path": "packages/supabase/supabase/config.toml.template",
+      "obligation": "studio-explicit",
+      "modelRefs": ["NoProviderRead"]
+    },
+    {
+      "path": "tooling/stack/render.test.ts",
+      "obligation": "studio-explicit",
+      "modelRefs": ["NoProviderRead"]
     }
   ],
   "domain": {
-    "context": "Programme adoption",
+    "context": "Programme",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/proof-adoption.ts",
-      "symbol": "AdoptionEvidence"
+      "path": "tooling/stack/render.ts",
+      "symbol": "Rendered"
     },
-    "terms": [
-      "Proof adoption",
-      "Adoption evidence",
-      "Preservation snapshot",
-      "Fresh review admission"
-    ],
+    "terms": ["Session", "Gate"],
     "invariants": [
       {
-        "name": "Fresh review requires complete current evidence",
-        "modelRef": "Admission"
-      },
-      {
-        "name": "Owned actions preserve historical findings",
-        "modelRef": "HistoryPreserved"
-      },
-      {
-        "name": "Installation needs separate authority and committed source",
-        "modelRef": "InstallationAuthorized"
+        "name": "NoProviderRead",
+        "modelRef": "NoProviderRead"
       }
     ],
     "adrs": [
       {
-        "file": "docs/adr/0010-adr-process.md",
-        "decision": "D4"
-      },
-      {
-        "file": "docs/adr/0010-adr-process.md",
-        "decision": "D6"
-      },
-      {
-        "file": "docs/adr/0010-adr-process.md",
-        "decision": "D7"
-      },
-      {
-        "file": "docs/adr/0026-proof-adoption-preserves-review-state.md",
-        "decision": "D2",
+        "file": "docs/adr/0005-trigger-jobs-over-api-services-one-migration-runner-per-runtime-secrets.md",
+        "decision": "D6",
         "ratification": {
           "kind": "integrated-proposal",
           "process": {
             "file": "docs/adr/0010-adr-process.md",
             "decision": "D4"
           },
-          "integratedAt": "e415942fa011f2526af8178a53fe61ba8a747043",
-          "proofRecord": "formal/ci-pin/contract.md"
-        }
-      },
-      {
-        "file": "docs/adr/0025-five-agent-tooling-paths-may-name-the-agent-plugins-and-never-name-skips-them.md",
-        "decision": "D1",
-        "ratification": {
-          "kind": "integrated-proposal",
-          "process": {
-            "file": "docs/adr/0010-adr-process.md",
-            "decision": "D4"
-          },
-          "integratedAt": "e415942fa011f2526af8178a53fe61ba8a747043",
-          "proofRecord": "formal/ci-pin/contract.md"
-        }
-      },
-      {
-        "file": "docs/adr/0025-five-agent-tooling-paths-may-name-the-agent-plugins-and-never-name-skips-them.md",
-        "decision": "D4",
-        "ratification": {
-          "kind": "integrated-proposal",
-          "process": {
-            "file": "docs/adr/0010-adr-process.md",
-            "decision": "D4"
-          },
-          "integratedAt": "e415942fa011f2526af8178a53fe61ba8a747043",
-          "proofRecord": "formal/ci-pin/contract.md"
-        }
-      },
-      {
-        "file": "docs/adr/0026-proof-adoption-preserves-review-state.md",
-        "decision": "D1",
-        "ratification": {
-          "kind": "integrated-proposal",
-          "process": {
-            "file": "docs/adr/0010-adr-process.md",
-            "decision": "D4"
-          },
-          "integratedAt": "e415942fa011f2526af8178a53fe61ba8a747043",
-          "proofRecord": "formal/ci-pin/contract.md"
+          "integratedAt": "1c3f09743833e1c5251200e25ffc84596364cdcd",
+          "proofRecord": "formal/programme-gates/contract.md"
         }
       }
     ],
     "controls": {
-      "matrix": "formal/adoption/spec-drift.json",
-      "criteria": ["ADOPT-admission", "ADOPT-current", "ADOPT-preserve"]
+      "matrix": "formal/programme-gates/spec-drift.json",
+      "criteria": ["studio-explicit"]
     }
   },
   "category": {
@@ -123,165 +69,129 @@
     },
     "objects": [
       {
-        "name": "AdoptionEvidence",
+        "name": "ConfigurationInputs",
         "link": {
-          "path": "tooling/proof-adoption.ts",
-          "symbol": "AdoptionEvidence"
+          "path": "tooling/stack/render.ts",
+          "symbol": "configValues"
         }
       },
       {
-        "name": "AdoptionDecision",
+        "name": "RenderedConfiguration",
         "link": {
-          "path": "tooling/proof-adoption.ts",
-          "symbol": "AdoptionDecision"
+          "path": "tooling/stack/render.ts",
+          "symbol": "Rendered"
         }
       }
     ],
     "arrows": [
       {
-        "name": "adoptionDecision",
-        "from": "AdoptionEvidence",
-        "to": "AdoptionDecision",
+        "name": "renderConfig",
+        "from": "ConfigurationInputs",
+        "to": "RenderedConfiguration",
         "link": {
-          "path": "tooling/proof-adoption.ts",
-          "symbol": "adoptionDecision"
+          "path": "tooling/stack/render.ts",
+          "symbol": "renderConfig"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Structural equality of candidate identity, input digest, prerequisite values, complete inventories, and ordered blocking reasons.",
+    "equality": "Structural equality of parsed configuration values after placeholder substitution.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "This record declares one pure arrow and no custom composition operator, functor, or monad. It claims no executable algebra on functions."
+        "reason": "The existing pure renderer declares no custom composition, functor or monad. Renderer controls separately check placeholder substitution and preservation."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "This record declares one pure arrow and no custom composition operator, functor, or monad. It claims no executable algebra on functions."
+        "reason": "The existing pure renderer declares no custom composition, functor or monad. Renderer controls separately check placeholder substitution and preservation."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "This record declares one pure arrow and no custom composition operator, functor, or monad. It claims no executable algebra on functions."
+        "reason": "The existing pure renderer declares no custom composition, functor or monad. Renderer controls separately check placeholder substitution and preservation."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "This record declares one pure arrow and no custom composition operator, functor, or monad. It claims no executable algebra on functions."
+        "reason": "The existing pure renderer declares no custom composition, functor or monad. Renderer controls separately check placeholder substitution and preservation."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "This record declares one pure arrow and no custom composition operator, functor, or monad. It claims no executable algebra on functions."
+        "reason": "The existing pure renderer declares no custom composition, functor or monad. Renderer controls separately check placeholder substitution and preservation."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "This record declares one pure arrow and no custom composition operator, functor, or monad. It claims no executable algebra on functions."
+        "reason": "The existing pure renderer declares no custom composition, functor or monad. Renderer controls separately check placeholder substitution and preservation."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "This record declares one pure arrow and no custom composition operator, functor, or monad. It claims no executable algebra on functions."
+        "reason": "The existing pure renderer declares no custom composition, functor or monad. Renderer controls separately check placeholder substitution and preservation."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "This record declares one pure arrow and no custom composition operator, functor, or monad. It claims no executable algebra on functions."
+        "reason": "The existing pure renderer declares no custom composition, functor or monad. Renderer controls separately check placeholder substitution and preservation."
       }
     ],
-    "typedWitness": "tooling/proof-adoption.test.ts"
+    "typedWitness": "tooling/stack/render.test.ts"
   },
   "abstraction": {
-    "hides": "The conjunctive admission rule and complete nonempty inventory comparison. It does not hide the need to authenticate evidence.",
+    "hides": "Placeholder substitution and observation of the explicitly disabled Studio provider key.",
     "callersKnow": [
-      "Construct typed evidence only from verified current reports.",
-      "Preserve every protected artifact and compare complete inventories.",
-      "Fresh review admission grants no merge or installation authority."
+      "The template explicitly contains an empty Studio provider key.",
+      "The supplied rendering values match the template placeholders."
     ],
-    "deletionTest": "Deleting adoptionDecision removes one shared fail-closed predicate for admission controls. No runtime wrapper or new framework is introduced.",
+    "deletionTest": "Deleting renderConfig duplicates placeholder validation among stack callers. No wrapper is introduced.",
     "alternatives": [
       {
-        "name": "Treat prior CI as current proof",
-        "rejectedBecause": "A prior run does not bind the adoption candidate or changed proof inputs."
-      },
-      {
-        "name": "Relax the pin guard",
-        "rejectedBecause": "A configuration update does not supply an owner exception or preserved review history."
+        "name": "Omit the configuration field",
+        "rejectedBecause": "The pinned CLI default can restore the environment reference."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/proof-adoption.ts",
-          "symbol": "adoptionDecision"
+          "path": "tooling/stack/render.ts",
+          "symbol": "renderConfig"
         },
-        "modelAction": "StartFresh"
-      },
-      {
-        "concrete": {
-          "path": "tooling/proof-adoption.ts",
-          "symbol": "ownerException"
-        },
-        "modelAction": "Grant"
-      },
-      {
-        "concrete": {
-          "path": "tooling/proof-adoption.ts",
-          "symbol": "companionCommitted"
-        },
-        "modelAction": "CommitSource"
-      },
-      {
-        "concrete": {
-          "path": "tooling/proof-adoption.ts",
-          "symbol": "profileGenerated"
-        },
-        "modelAction": "Apply"
+        "modelAction": "Render"
       }
     ],
     "omitted": [
-      "Arbitrary file contents collapse to preservation success or failure.",
-      "Gate execution and report authenticity remain external implementation obligations.",
-      "The proposal does not model product runtime, PostgreSQL, or actual CI scheduling.",
-      "The CI pin procedure reuses the unchanged admission witness through the explicit preservation relation in formal/ci-pin/contract.md. It does not execute the download or generator.",
-      "Twelve settings artifacts match current committed output. The frozen fallback retains its older committed source. The current installed plugin supplies metadata-transition support."
+      "The model fixes the accepted explicit-empty configuration. Controls bind that precondition to tracked sources.",
+      "CLI parsing and environment resolution need separate pinned-source sentinel evidence.",
+      "Other fields are preserved through the bounded two-line configuration diff and existing renderer equality controls."
     ]
   },
   "model": {
-    "module": "formal/adoption/Adoption.tla",
-    "config": "formal/adoption/Adoption.cfg",
+    "module": "formal/programme-gates/ProgrammeGate.tla",
+    "config": "formal/programme-gates/ProgrammeGate.cfg",
     "dependencies": [],
-    "bounds": [
-      "One candidate and one installation transition.",
-      "Ten Boolean state variables; the ledger count is 17 or 0.",
-      "Success actions can occur in any enabled order; drift and damage can occur before admission.",
-      "Explicit idle allows a safe pause without a deadlock."
-    ],
+    "bounds": ["One explicit empty setting and both observation states."],
     "fairness": [],
-    "invariants": ["TypeOK", "Admission", "HistoryPreserved", "InstallationAuthorized"],
+    "invariants": ["TypeOK", "NoProviderRead"],
     "properties": []
   },
   "negative": {
-    "file": "formal/adoption/Adoption.tla",
-    "action": "StartFresh",
-    "original": "/\\ pins /\\ proof /\\ gates /\\ current /\\ preserved",
-    "replacement": "/\\ pins /\\ gates /\\ current /\\ preserved",
-    "defect": "Removing the current proof prerequisite permits a fresh review run without required proof.",
+    "file": "formal/programme-gates/ProgrammeGate.tla",
+    "action": "Render",
+    "original": "providerLookup' = (setting # \"empty\")",
+    "replacement": "providerLookup' = TRUE",
+    "defect": "Rendering an explicit empty setting still performs a provider-key lookup.",
     "expect": {
       "kind": "invariant",
-      "name": "Admission"
+      "name": "NoProviderRead"
     }
   },
   "limits": [
-    "Finite-state safety only; no liveness or eventual success claim.",
-    "SHA equality and inventory matching abstract collision-resistant byte digests; no cryptographic theorem.",
-    "The Admission invariant assumes external gate flags truthfully describe independent successful checks.",
-    "Full review histories are preserved byte-for-byte separately; the model uses the representative count 17.",
-    "No runtime, database, hosted, Shipping, clean-stop, or merge evidence follows from model success.",
-    "ADR 0010 D4 ratifies the integrated Proposed ADR 0026 D2. All authority bytes and statuses remain unchanged."
+    "Finite safety for the explicit-empty Studio setting only.",
+    "Parser, CLI, runtime activation and configuration preservation have separate implementation controls.",
+    "No hosted, readiness, Shipping or merge claim."
   ]
 }

@@ -61,6 +61,20 @@ const DEFAULT_STACK = configValues(
 );
 
 describe("config.toml.template", () => {
+  test("[control:studio-empty] default and fresh lane configurations explicitly disable the Studio provider key", () => {
+    for (const text of [
+      CONFIG,
+      rendered(DEFAULT_STACK),
+      rendered(laneConfigValues("a", LANE_PORTS.a)),
+    ]) {
+      const config = flatten(Bun.TOML.parse(text));
+      expect({ enabled: config["studio.enabled"], key: config["studio.openai_api_key"] }).toEqual({
+        enabled: true,
+        key: "",
+      });
+    }
+  });
+
   test("rendered for the default stack is the committed config.toml, key for key", () => {
     expect(Bun.TOML.parse(rendered(DEFAULT_STACK))).toEqual(Bun.TOML.parse(CONFIG));
   });
