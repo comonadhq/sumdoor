@@ -3,7 +3,7 @@ VARIABLES source, mode, environmentPresent, enabled, admitted
 vars == <<source, mode, environmentPresent, enabled, admitted>>
 Sources == {"committed", "defaultRender", "laneRender"}
 Modes == {"empty", "reference", "absent"}
-Resolved == IF mode = "empty" THEN "" ELSE IF environmentPresent THEN "sentinel" ELSE IF mode = "reference" THEN "unresolvedReference" ELSE ""
+Resolved == IF mode = "empty" THEN "" ELSE IF environmentPresent THEN "sentinel" ELSE "unresolvedReference"
 Init == /\ source \in Sources
         /\ mode \in Modes
         /\ environmentPresent \in BOOLEAN

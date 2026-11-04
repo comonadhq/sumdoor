@@ -12,6 +12,7 @@ The manifest selects the unchanged records at the fixed base, without a metadata
 
 [criterion:STUDIO-empty] The committed configuration and default and lane renders use a literal empty Studio key.
 [criterion:STUDIO-enabled] Studio remains enabled in all three configurations.
+[criterion:STUDIO-parser] Resolved matches all six actual parser classes, including rejected initial states.
 `formal/studio/Studio.tla` and `formal/studio/Studio.cfg` check `ExplicitEmpty` and `StudioAvailable`.
 The model represents three sources, three key modes, both environment classes, and both enabled states.
 `Admit` accepts only an enabled configuration with an explicit empty key.
@@ -37,9 +38,10 @@ Each source represents one consumer path in that test.
 The committed file and template hold the literal value. Rendering substitutes unrelated placeholders.
 `Resolved` represents explicit empty, environment reference, and omitted-field cases in the isolated pinned parser probe.
 The retained probe checks all three cases with Studio enabled and a fixed non-secret sentinel.
-Source inspection of `LoadEnvHook` also shows that an absent environment leaves a reference unresolved.
+The CLI merges its template defaults before decoding. Omission supplies the same reference as an explicit environment setting.
+An absent or empty environment leaves both reference classes unresolved. An explicit empty key stays empty in both environment classes.
 That probe establishes parser behavior only. It does not establish Studio UI or provider network behavior.
-`formal/studio/spec-drift.json` links both criteria to the renderer control.
+`formal/studio/spec-drift.json` links the literal-key and enabled criteria to the renderer control.
 The model explores rejected configurations too. Only admitted configurations must satisfy the selected invariants.
 
 ### Verification
@@ -49,6 +51,9 @@ The control must fail against the original reference before both settings change
 Independently remove each key line in an owned temporary fixture and require that same control to fail.
 Disable Studio in each selected source and require failure before restoration passes.
 Authenticate the retained CLI 2.117.0 parser source and its three sentinel cases separately.
+Run `tooling/stack/studio-parser-correspondence.ts` with the pinned archive, jar, and isolated Go caches.
+It observes all six mode/environment cases through the real parser and checks `Resolved` across every state, including rejected initial states.
+`formal/studio/parser_probe_test.go` supplies those observations. The checker derives its expected classes from the observed results, not a copied model formula.
 Run current proof, the profile gates, and `bun run docs:check`.
 The named mutation removes the empty-mode guard in `Admit` and must violate `ExplicitEmpty`.
 The restored positive run must return the same state counts.

@@ -19,6 +19,11 @@
       "modelRefs": ["ExplicitEmpty", "StudioAvailable"]
     },
     {
+      "path": "tooling/stack/studio-parser-correspondence.ts",
+      "obligation": "STUDIO-parser",
+      "modelRefs": ["TypeOK", "ExplicitEmpty", "StudioAvailable"]
+    },
+    {
       "path": ".astack/proof.json",
       "obligation": "STUDIO-empty",
       "modelRefs": ["ExplicitEmpty", "StudioAvailable"]
@@ -64,7 +69,7 @@
     ],
     "controls": {
       "matrix": "formal/studio/spec-drift.json",
-      "criteria": ["STUDIO-empty", "STUDIO-enabled"]
+      "criteria": ["STUDIO-empty", "STUDIO-enabled", "STUDIO-parser"]
     }
   },
   "category": {
