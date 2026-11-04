@@ -32,6 +32,7 @@ The pinned CLI sentinel probe separately establishes empty-value behavior. Rende
 
 [criterion:migrations] Migration versions are unique valid timestamps with exact lane headers and minute decades.
 
+[criterion:schema-layout] JOIN aliases do not enter the schema inventory, while the existing layout and drift guarantees remain.
 
 
 [criterion:admission] Strict diagnostics produce a failing command and absent future layers stay visibly pending.
@@ -69,6 +70,12 @@ The B03 Session record and pending fragment record delivery facts. They change n
 This contract and manifest bind those obligations to actual changed files. They grant no merge or hosted permission.
 Deleting a rule module would duplicate its contract at its callers. No pass-through runtime framework is added.
 A text-only import grep was rejected because aliases, exports and dynamic imports can cross a context boundary.
+
+
+`Discover` abstracts `referencedSchemas` over a JOIN condition and an object-qualified DDL statement.
+`JoinAliasExcluded` excludes the JOIN alias. `DDLRetained` keeps the DDL catalogue name.
+The finite model uses these two SQL classes. It assumes lexical classification and does not execute PostgreSQL.
+The actual migration-file regression and qualified-form controls establish implementation correspondence separately.
 
 ### Verification
 

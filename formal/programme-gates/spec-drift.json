@@ -9,6 +9,7 @@
     "tooling/model-ids.test.ts",
     "tooling/retention.test.ts",
     "tooling/stack/render.test.ts",
+    "tooling/stack/schema-drift.test.ts",
     "tooling/workspace-deps.test.ts",
     "tooling/gates.test.ts"
   ],
@@ -54,6 +55,10 @@
     {
       "criterion": "migrations",
       "controls": ["migration-duplicate", "migration-lane"]
+    },
+    {
+      "criterion": "schema-layout",
+      "controls": ["join-schema", "ddl-schema"]
     },
     {
       "criterion": "admission",

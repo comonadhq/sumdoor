@@ -203,20 +203,31 @@ export function splitStatements(sql: string): string[] {
 /** SQL with `--` to the end of its line removed, then each `'…'` run emptied, for the scans below. */
 const code = (sql: string) => sql.replace(/--[^\n]*/g, "").replace(/'(?:[^']|'')*'/g, "''");
 
-/** The schemas its two patterns match in the migrations, lower-case and sorted. */
+export function referencedSchemas(sql: string): string[] {
+  const text = code(sql);
+  const qualified =
+    /\b(?:table|function|view|type|sequence|column|index)\s+(?:if\s+(?:not\s+)?exists\s+)?"?([a-z_][a-z0-9_]*)"?\."?[a-z_]/gi;
+  const objectOn =
+    /\b(?:create\s+(?:unique\s+)?index|create\s+(?:constraint\s+)?trigger|create\s+policy|alter\s+policy|drop\s+policy|alter\s+trigger|drop\s+trigger|grant|revoke)\b[^;]*?\bon\s+(?:(?:table|sequence|function)\s+)?"?([a-z_][a-z0-9_]*)"?\."?[a-z_]/gi;
+  const created = /\bcreate\s+schema\s+(?:if\s+not\s+exists\s+)?"?([a-z_][a-z0-9_]*)/gi;
+  return [
+    ...new Set(
+      [...text.matchAll(qualified), ...text.matchAll(objectOn), ...text.matchAll(created)].flatMap(
+        (match) => match[1]?.toLowerCase() ?? [],
+      ),
+    ),
+  ].sort();
+}
+
 export function migrationSchemas(supabaseDir = SUPABASE_DIR): string[] {
   const dir = join(supabaseDir, "migrations");
-  const target =
-    /\b(?:table|on|function|view|type|sequence)\s+(?:if\s+(?:not\s+)?exists\s+)?"?([a-z_][a-z0-9_]*)"?\."?[a-z_]/gi;
-  const created = /\bcreate\s+schema\s+(?:if\s+not\s+exists\s+)?"?([a-z_][a-z0-9_]*)/gi;
-  const out = new Set<string>();
-  for (const f of readdirSync(dir).filter((name) => name.endsWith(".sql"))) {
-    const text = code(readFileSync(join(dir, f), "utf8"));
-    for (const m of [...text.matchAll(target), ...text.matchAll(created)]) {
-      out.add((m[1] ?? "").toLowerCase());
-    }
-  }
-  return [...out].sort();
+  return [
+    ...new Set(
+      readdirSync(dir)
+        .filter((name) => name.endsWith(".sql"))
+        .flatMap((file) => referencedSchemas(readFileSync(join(dir, file), "utf8"))),
+    ),
+  ].sort();
 }
 
 /**

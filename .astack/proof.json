@@ -149,6 +149,16 @@
       "modelRefs": ["NoProviderRead"]
     },
     {
+      "path": "tooling/stack/schema-drift.test.ts",
+      "obligation": "schema-layout",
+      "modelRefs": ["JoinAliasExcluded", "DDLRetained"]
+    },
+    {
+      "path": "tooling/stack/schema-drift.ts",
+      "obligation": "schema-layout",
+      "modelRefs": ["JoinAliasExcluded", "DDLRetained"]
+    },
+    {
       "path": "tooling/supabase-layout.test.ts",
       "obligation": "admission",
       "modelRefs": ["StrictFailure", "FutureIsVisible"]
@@ -184,6 +194,14 @@
       {
         "name": "NoProviderRead",
         "modelRef": "NoProviderRead"
+      },
+      {
+        "name": "JoinAliasExcluded",
+        "modelRef": "JoinAliasExcluded"
+      },
+      {
+        "name": "DDLRetained",
+        "modelRef": "DDLRetained"
       }
     ],
     "adrs": [
@@ -276,6 +294,7 @@
         "retention",
         "dependencies",
         "migrations",
+        "schema-layout",
         "admission",
         "studio-explicit"
       ]
@@ -380,6 +399,13 @@
           "symbol": "gateExit"
         },
         "modelAction": "Evaluate"
+      },
+      {
+        "concrete": {
+          "path": "tooling/stack/schema-drift.ts",
+          "symbol": "referencedSchemas"
+        },
+        "modelAction": "Discover"
       }
     ],
     "omitted": [
@@ -393,10 +419,18 @@
     "config": "formal/programme-gates/CodeGates.cfg",
     "dependencies": [],
     "bounds": [
-      "Three report modes, two diagnostic states, one fixed explicit-empty Studio configuration, and checked or unchecked state."
+      "Three report modes, two diagnostic states, one fixed explicit-empty Studio configuration, and checked or unchecked state.",
+      "Two normalized SQL classes and unexamined or classified schema observations."
     ],
     "fairness": [],
-    "invariants": ["TypeOK", "StrictFailure", "FutureIsVisible", "NoProviderRead"],
+    "invariants": [
+      "TypeOK",
+      "StrictFailure",
+      "FutureIsVisible",
+      "NoProviderRead",
+      "JoinAliasExcluded",
+      "DDLRetained"
+    ],
     "properties": []
   },
   "negative": {

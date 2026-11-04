@@ -57,6 +57,7 @@ import {
   PRELUDE_MIGRATIONS,
   preludeOutOfOrder,
   pullCheck,
+  referencedSchemas,
   SCRATCH_ENTRIES,
   splitStatements,
   UNSEEN_SCHEMAS,
@@ -828,8 +829,34 @@ describe("check 1: the CLI as a child process", () => {
 });
 
 describe("check 1's scope", () => {
-  const TARGET =
-    /\b(?:table|on|function|view|type|sequence)\s+(?:if\s+(?:not\s+)?exists\s+)?"?([a-z_][a-z0-9_]*)"?\."?[a-z_]/gi;
+  test("[control:ddl-schema] object-qualified ON forms retain their schemas", () => {
+    expect(
+      referencedSchemas(
+        [
+          "create index probe on idx_schema.t(id);",
+          "create trigger probe after insert on trigger_schema.t execute function util.f();",
+          "create policy probe on policy_schema.t using (true);",
+          "grant select on grant_schema.t to authenticated;",
+          "drop trigger probe on drop_schema.t;",
+        ].join("\n"),
+      ),
+    ).toEqual([
+      "drop_schema",
+      "grant_schema",
+      "idx_schema",
+      "policy_schema",
+      "trigger_schema",
+      "util",
+    ]);
+  });
+  test("[control:join-schema] JOIN aliases do not become schema names", () => {
+    const copy = supabaseCopy("nech-drift-join-");
+    writeFileSync(
+      join(copy, `migrations/${LATE}_join.sql`),
+      `${LATE_HEADER}create function util.join_probe() returns bigint language sql as $$ select count(*) from public.spaces s join public.users u on u.id = s.owner_id $$;\n`,
+    );
+    expect(migrationSchemas(copy)).toEqual(migrationSchemas());
+  });
 
   test("DECLARED_SCHEMAS equals the schemas this test reads in schemas/, and each is given to the CLI", () => {
     const dir = join(SUPABASE_DIR, "schemas");
@@ -838,7 +865,7 @@ describe("check 1's scope", () => {
       const text = readFileSync(join(dir, f), "utf8")
         .replace(/--[^\n]*/g, "")
         .replace(/'(?:[^']|'')*'/g, "''");
-      for (const m of text.matchAll(TARGET)) written.add((m[1] ?? "").toLowerCase());
+      for (const schema of referencedSchemas(text)) written.add(schema);
     }
     expect([...written].sort()).toEqual([...DECLARED_SCHEMAS].sort());
     expect(comparedSchemas()).toEqual(expect.arrayContaining([...DECLARED_SCHEMAS]));
