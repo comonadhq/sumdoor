@@ -15,9 +15,9 @@ runs:
         set -eo pipefail
         proof_bin=$(mktemp -d "$RUNNER_TEMP/nech-proof.XXXXXXXX")
         curl --fail --silent --show-error --location \
-          https://raw.githubusercontent.com/vahaah/astack/1dee0a1c84dcf103aa094853e4c5c87fbaeb0ec3/dist/cli/astack.js \
+          https://raw.githubusercontent.com/vahaah/astack/0c930d74772578d7a449a35186f3309f7911a8a8/dist/cli/astack.js \
           --output "$proof_bin/astack"
-        echo "d154a02c3ce209f6c121db75350584401ddc8c949fa6496ff042e7bab17ce394  $proof_bin/astack" | sha256sum --check --strict
+        echo "2db25f35022f8504fd23d4c491c86c61fdcd2135671c0d1e129c2837b34d79b4  $proof_bin/astack" | sha256sum --check --strict
         chmod 700 "$proof_bin/astack"
         echo "$proof_bin" >> "$GITHUB_PATH"
     - name: change-proof
