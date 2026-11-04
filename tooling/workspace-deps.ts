@@ -9,13 +9,26 @@ const manifest = z
     devDependencies: dependencies.optional(),
     peerDependencies: dependencies.optional(),
     optionalDependencies: dependencies.optional(),
-    workspaces: z.object({ catalog: dependencies.optional() }).passthrough().optional(),
+    catalog: dependencies.optional(),
+    catalogs: z.record(z.string(), dependencies).optional(),
+    workspaces: z
+      .union([
+        z.array(z.string()),
+        z
+          .object({
+            catalog: dependencies.optional(),
+            catalogs: z.record(z.string(), dependencies).optional(),
+          })
+          .passthrough(),
+      ])
+      .optional(),
   })
   .passthrough();
 
 export function checkDependencies(files: Sources): GateReport {
   const diagnostics: string[] = [];
   const root = manifest.parse(JSON.parse(files.get("package.json") ?? "{}"));
+  const workspace = Array.isArray(root.workspaces) ? undefined : root.workspaces;
   const refused = [
     ...(files.get("tooling/never-build.txt") ?? "").matchAll(/^dep\s+(\S+)/gm),
   ].flatMap((match) => match[1] ?? []);
@@ -24,13 +37,20 @@ export function checkDependencies(files: Sources): GateReport {
     const data = manifest.parse(JSON.parse(text));
     for (const field of DEP_FIELDS)
       for (const [declared, specifier] of Object.entries(data[field] ?? {})) {
-        const aliased = /^npm:((?:@[^/]+\/)?[^@]+)(?:@(.+))?$/.exec(specifier);
+        const catalogueName = specifier.startsWith("catalog:")
+          ? specifier.slice("catalog:".length)
+          : undefined;
+        const catalogue =
+          catalogueName === ""
+            ? (workspace?.catalog ?? root.catalog)
+            : catalogueName === undefined
+              ? undefined
+              : (workspace?.catalogs?.[catalogueName] ?? root.catalogs?.[catalogueName]);
+        const resolved = catalogueName === undefined ? specifier : (catalogue?.[declared] ?? "");
+        const aliased = /^npm:((?:@[^/]+\/)?[^@]+)(?:@(.+))?$/.exec(resolved);
         const name = aliased?.[1] ?? declared;
-        const version =
-          specifier === "catalog:"
-            ? (root.workspaces?.catalog?.[declared] ?? "")
-            : (aliased?.[2] ?? specifier);
-        if (specifier === "catalog:" && version === "")
+        const version = aliased?.[2] ?? resolved;
+        if (catalogueName !== undefined && resolved === "")
           diagnostics.push(`${path}: missing catalogue value ${declared}`);
         const banned =
           ["@radix-ui/react-icons", "react-icons"].includes(name) ||

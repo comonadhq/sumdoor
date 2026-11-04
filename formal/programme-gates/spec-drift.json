@@ -68,7 +68,7 @@
     },
     {
       "criterion": "dependencies",
-      "controls": ["dependency-icons", "dependency-classes"]
+      "controls": ["dependency-icons", "dependency-classes", "dependency-catalogue-alias"]
     },
     {
       "criterion": "migrations",

@@ -39,3 +39,21 @@ test("[control:dependency-classes] aliases, catalogues and dashboard database pa
     ).diagnostics,
   ).toEqual([]);
 });
+test("[control:dependency-catalogue-alias] catalogue aliases resolve before package policy", () => {
+  const files = new Map([
+    [
+      "package.json",
+      '{"workspaces":{"catalog":{"db":"npm:postgres@3.4.9","icons":"npm:react-icons@5","allowed":"npm:lucide-react@1.55.0"},"catalogs":{"legacy":{"styled":"npm:tailwindcss@3.4.19"}}}}',
+    ],
+    ["apps/dashboard/package.json", '{"dependencies":{"db":"catalog:"}}'],
+    [
+      "packages/ui/package.json",
+      '{"dependencies":{"icons":"catalog:","allowed":"catalog:","styled":"catalog:legacy"}}',
+    ],
+  ]);
+  expect(checkDependencies(files).diagnostics).toEqual([
+    "apps/dashboard/package.json: refused dependency postgres",
+    "packages/ui/package.json: refused dependency react-icons",
+    "packages/ui/package.json: Tailwind major 3 is refused",
+  ]);
+});
