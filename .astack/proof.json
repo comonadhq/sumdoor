@@ -1,49 +1,56 @@
 {
   "version": 1,
-  "change": "Record the actual B03/S1 squash date without changing its work date",
-  "base": "cb055cca88594da661966af88db6db3e184e0148",
+  "change": "Update the Nech proof pin with preserved authority and review state",
+  "base": "e415942fa011f2526af8178a53fe61ba8a747043",
   "scope": [
     {
+      "path": ".astack/actions/proof/action.yml",
+      "obligation": "ADOPT-admission",
+      "modelRefs": ["InstallationAuthorized", "Admission", "HistoryPreserved"]
+    },
+    {
       "path": ".astack/proof.json",
-      "obligation": "S0-live",
-      "modelRefs": ["ExactConsistency"]
+      "obligation": "ADOPT-current",
+      "modelRefs": ["Admission"]
     },
     {
-      "path": "docs/product/blocks/B03.md",
-      "obligation": "S0-live",
-      "modelRefs": ["ExactConsistency"]
-    },
-    {
-      "path": "docs/adr/0010-adr-process.md",
-      "obligation": "S0-live",
-      "modelRefs": ["ExactConsistency"]
-    },
-    {
-      "path": "tooling/ledger.test.ts",
-      "obligation": "S0-live",
-      "modelRefs": ["ExactConsistency"]
-    },
-    {
-      "path": "formal/session-record/*",
-      "obligation": "S0-live",
-      "modelRefs": ["ExactConsistency"]
+      "path": "formal/ci-pin/contract.md",
+      "obligation": "ADOPT-preserve",
+      "modelRefs": ["HistoryPreserved", "Admission"]
     }
   ],
   "domain": {
-    "context": "Programme",
+    "context": "Programme adoption",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/ledger.ts",
-      "symbol": "Commit"
+      "path": "tooling/proof-adoption.ts",
+      "symbol": "AdoptionEvidence"
     },
-    "terms": ["Session", "Block", "Gate"],
+    "terms": [
+      "Proof adoption",
+      "Adoption evidence",
+      "Preservation snapshot",
+      "Fresh review admission"
+    ],
     "invariants": [
       {
-        "name": "ExactConsistency",
-        "modelRef": "ExactConsistency"
+        "name": "Fresh review requires complete current evidence",
+        "modelRef": "Admission"
+      },
+      {
+        "name": "Owned actions preserve historical findings",
+        "modelRef": "HistoryPreserved"
+      },
+      {
+        "name": "Installation needs separate authority and committed source",
+        "modelRef": "InstallationAuthorized"
       }
     ],
     "adrs": [
+      {
+        "file": "docs/adr/0010-adr-process.md",
+        "decision": "D4"
+      },
       {
         "file": "docs/adr/0010-adr-process.md",
         "decision": "D6"
@@ -51,11 +58,63 @@
       {
         "file": "docs/adr/0010-adr-process.md",
         "decision": "D7"
+      },
+      {
+        "file": "docs/adr/0026-proof-adoption-preserves-review-state.md",
+        "decision": "D2",
+        "ratification": {
+          "kind": "integrated-proposal",
+          "process": {
+            "file": "docs/adr/0010-adr-process.md",
+            "decision": "D4"
+          },
+          "integratedAt": "e415942fa011f2526af8178a53fe61ba8a747043",
+          "proofRecord": "formal/ci-pin/contract.md"
+        }
+      },
+      {
+        "file": "docs/adr/0025-five-agent-tooling-paths-may-name-the-agent-plugins-and-never-name-skips-them.md",
+        "decision": "D1",
+        "ratification": {
+          "kind": "integrated-proposal",
+          "process": {
+            "file": "docs/adr/0010-adr-process.md",
+            "decision": "D4"
+          },
+          "integratedAt": "e415942fa011f2526af8178a53fe61ba8a747043",
+          "proofRecord": "formal/ci-pin/contract.md"
+        }
+      },
+      {
+        "file": "docs/adr/0025-five-agent-tooling-paths-may-name-the-agent-plugins-and-never-name-skips-them.md",
+        "decision": "D4",
+        "ratification": {
+          "kind": "integrated-proposal",
+          "process": {
+            "file": "docs/adr/0010-adr-process.md",
+            "decision": "D4"
+          },
+          "integratedAt": "e415942fa011f2526af8178a53fe61ba8a747043",
+          "proofRecord": "formal/ci-pin/contract.md"
+        }
+      },
+      {
+        "file": "docs/adr/0026-proof-adoption-preserves-review-state.md",
+        "decision": "D1",
+        "ratification": {
+          "kind": "integrated-proposal",
+          "process": {
+            "file": "docs/adr/0010-adr-process.md",
+            "decision": "D4"
+          },
+          "integratedAt": "e415942fa011f2526af8178a53fe61ba8a747043",
+          "proofRecord": "formal/ci-pin/contract.md"
+        }
       }
     ],
     "controls": {
-      "matrix": "formal/session-record/spec-drift.json",
-      "criteria": ["S0-history", "S0-pending", "S0-live"]
+      "matrix": "formal/adoption/spec-drift.json",
+      "criteria": ["ADOPT-admission", "ADOPT-current", "ADOPT-preserve"]
     }
   },
   "category": {
@@ -64,130 +123,164 @@
     },
     "objects": [
       {
-        "name": "SessionInputs",
+        "name": "AdoptionEvidence",
         "link": {
-          "path": "tooling/ledger.ts",
-          "symbol": "Commit"
+          "path": "tooling/proof-adoption.ts",
+          "symbol": "AdoptionEvidence"
         }
       },
       {
-        "name": "Diagnostics",
+        "name": "AdoptionDecision",
         "link": {
-          "path": "tooling/ledger.ts",
-          "symbol": "checkSessionLog"
+          "path": "tooling/proof-adoption.ts",
+          "symbol": "AdoptionDecision"
         }
       }
     ],
     "arrows": [
       {
-        "name": "checkSessionLog",
-        "from": "SessionInputs",
-        "to": "Diagnostics",
+        "name": "adoptionDecision",
+        "from": "AdoptionEvidence",
+        "to": "AdoptionDecision",
         "link": {
-          "path": "tooling/ledger.ts",
-          "symbol": "checkSessionLog"
+          "path": "tooling/proof-adoption.ts",
+          "symbol": "adoptionDecision"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Structural equality of ordered diagnostic strings for the same parsed Docs and readonly Commit records.",
+    "equality": "Structural equality of candidate identity, input digest, prerequisite values, complete inventories, and ordered blocking reasons.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "This single pure arrow declares no custom composition, functor, or monad. Existing typed controls check the date predicate separately."
+        "reason": "This record declares one pure arrow and no custom composition operator, functor, or monad. It claims no executable algebra on functions."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "This single pure arrow declares no custom composition, functor, or monad. Existing typed controls check the date predicate separately."
+        "reason": "This record declares one pure arrow and no custom composition operator, functor, or monad. It claims no executable algebra on functions."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "This single pure arrow declares no custom composition, functor, or monad. Existing typed controls check the date predicate separately."
+        "reason": "This record declares one pure arrow and no custom composition operator, functor, or monad. It claims no executable algebra on functions."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "This single pure arrow declares no custom composition, functor, or monad. Existing typed controls check the date predicate separately."
+        "reason": "This record declares one pure arrow and no custom composition operator, functor, or monad. It claims no executable algebra on functions."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "This single pure arrow declares no custom composition, functor, or monad. Existing typed controls check the date predicate separately."
+        "reason": "This record declares one pure arrow and no custom composition operator, functor, or monad. It claims no executable algebra on functions."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "This single pure arrow declares no custom composition, functor, or monad. Existing typed controls check the date predicate separately."
+        "reason": "This record declares one pure arrow and no custom composition operator, functor, or monad. It claims no executable algebra on functions."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "This single pure arrow declares no custom composition, functor, or monad. Existing typed controls check the date predicate separately."
+        "reason": "This record declares one pure arrow and no custom composition operator, functor, or monad. It claims no executable algebra on functions."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "This single pure arrow declares no custom composition, functor, or monad. Existing typed controls check the date predicate separately."
+        "reason": "This record declares one pure arrow and no custom composition operator, functor, or monad. It claims no executable algebra on functions."
       }
     ],
-    "typedWitness": "tooling/ledger.test.ts"
+    "typedWitness": "tooling/proof-adoption.test.ts"
   },
   "abstraction": {
-    "hides": "Date consistency comparison after selecting authentic parsed Session history.",
+    "hides": "The conjunctive admission rule and complete nonempty inventory comparison. It does not hide the need to authenticate evidence.",
     "callersKnow": [
-      "Supply Docs and authentic readonly Commit records.",
-      "The selected Session and PR identity have matched."
+      "Construct typed evidence only from verified current reports.",
+      "Preserve every protected artifact and compare complete inventories.",
+      "Fresh review admission grants no merge or installation authority."
     ],
-    "deletionTest": "Deleting checkSessionLog would duplicate actual-history validation across its callers. No wrapper is introduced.",
+    "deletionTest": "Deleting adoptionDecision removes one shared fail-closed predicate for admission controls. No runtime wrapper or new framework is introduced.",
     "alternatives": [
       {
-        "name": "New runtime witness",
-        "rejectedBecause": "The existing validator and typed tests already exercise this predicate."
+        "name": "Treat prior CI as current proof",
+        "rejectedBecause": "A prior run does not bind the adoption candidate or changed proof inputs."
+      },
+      {
+        "name": "Relax the pin guard",
+        "rejectedBecause": "A configuration update does not supply an owner exception or preserved review history."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/ledger.ts",
-          "symbol": "checkSessionLog"
+          "path": "tooling/proof-adoption.ts",
+          "symbol": "adoptionDecision"
         },
-        "modelAction": "Validate"
+        "modelAction": "StartFresh"
+      },
+      {
+        "concrete": {
+          "path": "tooling/proof-adoption.ts",
+          "symbol": "ownerException"
+        },
+        "modelAction": "Grant"
+      },
+      {
+        "concrete": {
+          "path": "tooling/proof-adoption.ts",
+          "symbol": "companionCommitted"
+        },
+        "modelAction": "CommitSource"
+      },
+      {
+        "concrete": {
+          "path": "tooling/proof-adoption.ts",
+          "symbol": "profileGenerated"
+        },
+        "modelAction": "Apply"
       }
     ],
     "omitted": [
-      "Parsing, duplicate history, PR identity, and London conversion remain implementation controls.",
-      "Other B03 text and prior ADR explanations are preserved by the bounded diff, not a general document semantics claim."
+      "Arbitrary file contents collapse to preservation success or failure.",
+      "Gate execution and report authenticity remain external implementation obligations.",
+      "The proposal does not model product runtime, PostgreSQL, or actual CI scheduling.",
+      "The CI pin procedure reuses the unchanged admission witness through the explicit preservation relation in formal/ci-pin/contract.md. It does not execute the download or generator."
     ]
   },
   "model": {
-    "module": "formal/session-record/SessionRecord.tla",
-    "config": "formal/session-record/SessionRecord.cfg",
+    "module": "formal/adoption/Adoption.tla",
+    "config": "formal/adoption/Adoption.cfg",
     "dependencies": [],
     "bounds": [
-      "One final Session row, both merged states, and three recorded-date equivalence classes."
+      "One candidate and one installation transition.",
+      "Ten Boolean state variables; the ledger count is 17 or 0.",
+      "Success actions can occur in any enabled order; drift and damage can occur before admission.",
+      "Explicit idle allows a safe pause without a deadlock."
     ],
     "fairness": [],
-    "invariants": ["TypeOK", "ExactConsistency"],
+    "invariants": ["TypeOK", "Admission", "HistoryPreserved", "InstallationAuthorized"],
     "properties": []
   },
   "negative": {
-    "file": "formal/session-record/SessionRecord.tla",
-    "action": "Validate",
-    "original": "accepted' = Consistent",
-    "replacement": "accepted' = TRUE",
-    "defect": "Every record passes, including a missing or wrong date after merge.",
+    "file": "formal/adoption/Adoption.tla",
+    "action": "StartFresh",
+    "original": "/\\ pins /\\ proof /\\ gates /\\ current /\\ preserved",
+    "replacement": "/\\ pins /\\ gates /\\ current /\\ preserved",
+    "defect": "Removing the current proof prerequisite permits a fresh review run without required proof.",
     "expect": {
       "kind": "invariant",
-      "name": "ExactConsistency"
+      "name": "Admission"
     }
   },
   "limits": [
-    "Finite selected validation safety only. No hosted CI, runtime, readiness, Shipping, or merge proof.",
-    "The model assumes authentic matching history and correct parsing and London conversion. Normal gates check their implementation separately.",
-    "Preservation scope is the explicit one-line product diff and explanatory evidence additions."
+    "Finite-state safety only; no liveness or eventual success claim.",
+    "SHA equality and inventory matching abstract collision-resistant byte digests; no cryptographic theorem.",
+    "The Admission invariant assumes external gate flags truthfully describe independent successful checks.",
+    "Full review histories are preserved byte-for-byte separately; the model uses the representative count 17.",
+    "No runtime, database, hosted, Shipping, clean-stop, or merge evidence follows from model success.",
+    "ADR 0010 D4 ratifies the integrated Proposed ADR 0026 D2. All authority bytes and statuses remain unchanged."
   ]
 }
