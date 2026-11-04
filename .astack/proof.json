@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "change": "Update the Nech proof pin with preserved authority and review state",
+  "change": "Adopt the reviewed Nech proof pin with selected component provenance",
   "base": "e415942fa011f2526af8178a53fe61ba8a747043",
   "scope": [
     {
@@ -247,7 +247,8 @@
       "Arbitrary file contents collapse to preservation success or failure.",
       "Gate execution and report authenticity remain external implementation obligations.",
       "The proposal does not model product runtime, PostgreSQL, or actual CI scheduling.",
-      "The CI pin procedure reuses the unchanged admission witness through the explicit preservation relation in formal/ci-pin/contract.md. It does not execute the download or generator."
+      "The CI pin procedure reuses the unchanged admission witness through the explicit preservation relation in formal/ci-pin/contract.md. It does not execute the download or generator.",
+      "Twelve settings artifacts match current committed output. The frozen fallback retains its older committed source. The current installed plugin supplies metadata-transition support."
     ]
   },
   "model": {

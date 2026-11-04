@@ -9,11 +9,11 @@ The current proof manifest explicitly records this ratification and this separat
 
 ### Formal claim
 
-The selected procedure generates the managed artifacts, copies the committed action, verifies their provenance, and permits only a fresh review after independent checks.
-Source identity is `e1aba42105434f60af302fa95270c48e1345c06a`.
-Producer identity is `062b23edc91157730e7f368e1a6e57b320d0fef2`.
-The executable digest is `b6b81b90f4ecc3b264c4395d441b4f11275ee1960a9dbcf1ff3c0793ba351b5e`.
-The action digest is `8591df415257d846345ae2e952469bca637535b6440f4424bc2bfcda3e2d8167`.
+The selected procedure compares generated settings, preserves selected older components, copies the committed action, and permits only a fresh review after independent checks.
+Source identity is `0c930d74772578d7a449a35186f3309f7911a8a8`.
+Producer identity is `8ce81c10930ab68db00a39a36d2336e32e0dcb76`.
+The executable digest is `2db25f35022f8504fd23d4c491c86c61fdcd2135671c0d1e129c2837b34d79b4`.
+The action digest is `7c2fc753c0b1e00aeaf96593a4fa4c46a34c821d4cc09589cc1ba232eeefacd9`.
 The profile digest is `002e68ff8111132fd0bd9628d715954bc50a10a0f61c78a4f135605c0cad49d9`.
 
 `formal/adoption/Adoption.tla` and `formal/adoption/Adoption.cfg` model this procedure through the preservation relation below.
@@ -40,8 +40,15 @@ The preservation relation maps verified operating facts into the unchanged witne
 `Prepare` selects the fixed base and records protected bytes before generation.
 `Grant` represents the owner's explicit transition approval.
 `CommitSource` requires both clean committed source identities above.
-`Apply` represents exact generator output and the byte-identical committed action.
-The profile and all thirteen managed generator outputs remain byte-identical to the fixed base.
+`Apply` represents the selected component update and the byte-identical committed action.
+Twelve current generator outputs match the retained consumer bytes, including the frozen profile.
+The thirteenth comparison output is the fallback, which this transition deliberately retains from an older committed source.
+The retained `.astack/pr-review-hardening/FALLBACK.md` matches the committed template at `e1aba42105434f60af302fa95270c48e1345c06a`.
+Its digest is `24cd45748bf33f201c137a9601ab3dc7b78dd6baceed327de41704d0faf57528`.
+The deferred replacement digest is `55043f55539e2ef02af202ddb5abe0a716f8704d06353a58a22a4228862fb301`.
+All thirteen retained settings artifacts remain byte-identical to the fixed base.
+This selection is not a complete managed refresh. Root owns the fallback replacement in a later non-CI tooling Session.
+The current installed plugin supplies the permitted metadata transition mode. The retained fallback cannot establish that support.
 Only the action's download identity and checksum change among generated artifacts.
 `CheckPins` represents the actual CI-parity and pin-guard results, never a saved claim of success.
 `CheckProof` represents a current positive, named negative, and restored model run on the candidate.
@@ -66,7 +73,9 @@ The admission control must fail before restoration passes.
 The named model mutation removes the proof guard from `StartFresh` and must violate `Admission`.
 The restored positive must return matching state counts.
 
-Compare all generated artifacts with the committed writer and producer outputs.
+Compare the twelve selected settings artifacts with current committed output.
+Compare the retained fallback with its actual older committed template.
+Compare the action with the current committed producer bytes.
 Check applicable writer path refusals and complete CI parity with the producer configuration bound to this worktree in memory.
 Execute the committed download preparation and its tampered-checksum control.
 The correct bytes must publish one executable path. A mismatch must publish none.
