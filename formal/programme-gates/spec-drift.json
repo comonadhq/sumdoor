@@ -59,7 +59,8 @@
         "model-selection",
         "model-config",
         "model-alias",
-        "gateway-override"
+        "gateway-override",
+        "model-fallback"
       ]
     },
     {

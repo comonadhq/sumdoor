@@ -123,3 +123,19 @@ test("[control:gateway-override] helper spreads cannot override privacy constrai
     "apps/api/src/probe.ts: gatewayOptions must require zeroDataRetention and only Anthropic",
   ]);
 });
+test("[control:model-fallback] every reachable nullish operand keeps the model policy", async () => {
+  for (const source of [
+    'gateway(process.env.NECH_MODEL_FAST ?? "openai/gpt-5");',
+    "gateway(process.env.NECH_MODEL_FAST ?? request.model);",
+  ])
+    expect((await checkModels(new Map([["apps/api/src/probe.ts", source]]))).diagnostics).toEqual([
+      "apps/api/src/probe.ts: model selection must use NECH_MODEL_FAST or NECH_MODEL_SMART",
+    ]);
+  for (const source of [
+    'gateway(process.env.NECH_MODEL_FAST ?? "anthropic/claude-haiku-5.5");',
+    'gateway(process.env.NECH_MODEL_FAST ?? ("anthropic/claude-haiku-5.5" as const));',
+  ])
+    expect((await checkModels(new Map([["apps/api/src/probe.ts", source]]))).diagnostics).toEqual(
+      [],
+    );
+});

@@ -1,6 +1,21 @@
 import * as ts from "typescript/unstable/ast";
 import { access, type GateReport, imports, parsedSources, type Sources, walk } from "./source";
 
+const MODEL_DEFAULTS: ReadonlySet<string> = new Set([
+  "anthropic/claude-haiku-5.5",
+  "anthropic/claude-sonnet-5.5",
+]);
+function unwrap(value: ts.Expression): ts.Expression {
+  let result = value;
+  while (
+    ts.isParenthesizedExpression(result) ||
+    ts.isAsExpression(result) ||
+    ts.isSatisfiesExpression(result)
+  )
+    result = result.expression;
+  return result;
+}
+
 function constrainedGateway(body: ts.Node): boolean {
   const returned: ts.Expression[] = [];
   if (ts.isBlock(body))
@@ -94,24 +109,35 @@ export async function checkModels(files: Sources): Promise<GateReport> {
         bindings.set(node.name.text, node.initializer);
     });
     const governed = (
-      expression: ts.Expression,
+      input: ts.Expression,
       seen: ReadonlySet<string> = new Set(),
+      allowDefault = false,
     ): boolean => {
+      const expression = unwrap(input);
+      if (
+        allowDefault &&
+        ts.isStringLiteralLikeNode(expression) &&
+        MODEL_DEFAULTS.has(expression.text)
+      )
+        return true;
       const path = access(expression);
       if (
         path &&
         /^(?:process\.env|Bun\.env|env|source)\.NECH_MODEL_(FAST|SMART)$/.test(path.join("."))
       )
         return true;
-      if (ts.isParenthesizedExpression(expression)) return governed(expression.expression, seen);
       if (
         ts.isBinaryExpression(expression) &&
         expression.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken
       )
-        return governed(expression.left, seen);
+        return (
+          governed(expression.left, seen, allowDefault) && governed(expression.right, seen, true)
+        );
       if (ts.isIdentifier(expression) && !seen.has(expression.text)) {
         const value = bindings.get(expression.text);
-        return value !== undefined && governed(value, new Set([...seen, expression.text]));
+        return (
+          value !== undefined && governed(value, new Set([...seen, expression.text]), allowDefault)
+        );
       }
       return false;
     };
@@ -128,10 +154,15 @@ export async function checkModels(files: Sources): Promise<GateReport> {
         )
           fail(`refused model id ${value}`);
         else if (/^(?:anthropic\/)?claude-/.test(value)) {
-          const permitted = ["anthropic/claude-haiku-5.5", "anthropic/claude-sonnet-5.5"].includes(
-            value,
-          );
-          const context = node.parent.getText(file);
+          const permitted = MODEL_DEFAULTS.has(value);
+          let parent = node.parent;
+          while (
+            ts.isParenthesizedExpression(parent) ||
+            ts.isAsExpression(parent) ||
+            ts.isSatisfiesExpression(parent)
+          )
+            parent = parent.parent;
+          const context = parent.getText(file);
           if (!permitted || !/NECH_MODEL_(FAST|SMART)/.test(context))
             fail(`model id must come from governed environment defaults: ${value}`);
         }
