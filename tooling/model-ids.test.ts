@@ -37,8 +37,8 @@ test("[control:model-refusals] covered models, unsupported APIs, tools and raw G
 });
 test("[control:gateway-positive] governed defaults and the constrained Gateway helper pass", async () => {
   const accepted = `const model = process.env.NECH_MODEL_FAST ?? "anthropic/claude-haiku-5.5";
-  function gatewayOptions() {return {only:["anthropic"], zeroDataRetention:true};}
-  const opts = {providerOptions: {gateway: gatewayOptions()}};`;
+  function gatewayOptions() {return {gateway:{only:["anthropic"], zeroDataRetention:true}};}
+  const opts = {providerOptions: gatewayOptions()};`;
   expect((await checkModels(new Map([["apps/api/src/probe.ts", accepted]]))).diagnostics).toEqual(
     [],
   );
@@ -54,7 +54,7 @@ test("[control:gateway-positive] governed defaults and the constrained Gateway h
       )
     ).diagnostics,
   ).toEqual([
-    "apps/api/src/probe.ts: gatewayOptions must require zeroDataRetention and only Anthropic",
+    "apps/api/src/probe.ts: gatewayOptions must require zeroDataRetention and permitted Anthropic routes",
   ]);
 });
 test("[control:gateway-arrow] arrow helpers cannot remove Gateway privacy restrictions", async () => {
@@ -67,7 +67,7 @@ test("[control:gateway-arrow] arrow helpers cannot remove Gateway privacy restri
     ]),
   );
   expect(result.diagnostics).toEqual([
-    "apps/api/src/probe.ts: gatewayOptions must require zeroDataRetention and only Anthropic",
+    "apps/api/src/probe.ts: gatewayOptions must require zeroDataRetention and permitted Anthropic routes",
   ]);
 });
 test("[control:model-selection] runtime model selection cannot come from an arbitrary expression", async () => {
@@ -114,13 +114,13 @@ test("[control:gateway-override] helper spreads cannot override privacy constrai
         new Map([
           [
             "apps/api/src/probe.ts",
-            'function gatewayOptions(extra: Record<string,unknown>) {return {only:["anthropic"],zeroDataRetention:true,...extra};}',
+            'function gatewayOptions(extra: Record<string,unknown>) {return {gateway:{only:["anthropic"],zeroDataRetention:true,...extra}};}',
           ],
         ]),
       )
     ).diagnostics,
   ).toEqual([
-    "apps/api/src/probe.ts: gatewayOptions must require zeroDataRetention and only Anthropic",
+    "apps/api/src/probe.ts: gatewayOptions must require zeroDataRetention and permitted Anthropic routes",
   ]);
 });
 test("[control:model-fallback] every reachable nullish operand keeps the model policy", async () => {
@@ -160,4 +160,18 @@ test("[control:model-scope] unrelated declarations cannot govern a shadowed mode
       )
     ).diagnostics,
   ).toEqual([]);
+});
+test("[control:gateway-routes] the effective helper permits only the declared Anthropic route subset", async () => {
+  for (const routes of [["anthropic"], ["claudeaws"], ["anthropic", "claudeaws"]]) {
+    const source = `function gatewayOptions(){ return {gateway:{zeroDataRetention:true,only:${JSON.stringify(routes)}}} as const; }`;
+    expect((await checkModels(new Map([["apps/api/src/probe.ts", source]]))).diagnostics).toEqual(
+      [],
+    );
+  }
+  for (const routes of [["openai"], []]) {
+    const source = `function gatewayOptions(){ return {gateway:{zeroDataRetention:true,only:${JSON.stringify(routes)}}}; }`;
+    expect((await checkModels(new Map([["apps/api/src/probe.ts", source]]))).diagnostics).toEqual([
+      "apps/api/src/probe.ts: gatewayOptions must require zeroDataRetention and permitted Anthropic routes",
+    ]);
+  }
 });

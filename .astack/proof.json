@@ -317,6 +317,19 @@
           "integratedAt": "1c3f09743833e1c5251200e25ffc84596364cdcd",
           "proofRecord": "formal/programme-gates/contract.md"
         }
+      },
+      {
+        "file": "docs/adr/0022-every-table-declares-its-retention-and-a-space-leaves-through-one-erasure-saga.md",
+        "decision": "D7",
+        "ratification": {
+          "kind": "integrated-proposal",
+          "process": {
+            "file": "docs/adr/0010-adr-process.md",
+            "decision": "D4"
+          },
+          "integratedAt": "1c3f09743833e1c5251200e25ffc84596364cdcd",
+          "proofRecord": "formal/programme-gates/contract.md"
+        }
       }
     ],
     "controls": {

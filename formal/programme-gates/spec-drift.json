@@ -62,7 +62,8 @@
         "model-alias",
         "gateway-override",
         "model-fallback",
-        "model-scope"
+        "model-scope",
+        "gateway-routes"
       ]
     },
     {

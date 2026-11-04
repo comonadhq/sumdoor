@@ -78,6 +78,10 @@ A text-only import grep was rejected because aliases, exports and dynamic import
 The finite model uses these two SQL classes. It assumes lexical classification and does not execute PostgreSQL.
 The actual migration-file regression and qualified-form controls establish implementation correspondence separately.
 
+DS-179 defines the effective helper return shape and the permitted Anthropic routes.
+T33 (#304) owns the later generate, stream, and agent caller-presence checks and the exclusive Gateway-module boundary.
+The current S2 scanner refuses raw Gateway literals and validates present helper definitions. It does not claim the future caller seam.
+
 ### Verification
 
 Run the linked controls through the normal compiler and test gates.

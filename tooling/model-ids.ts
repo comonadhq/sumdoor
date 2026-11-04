@@ -108,6 +108,40 @@ function bindingAt(
   return undefined;
 }
 
+function propertyText(name: ts.PropertyName): string | undefined {
+  return ts.isIdentifier(name) || ts.isStringLiteralLikeNode(name) ? name.text : undefined;
+}
+
+function insideGatewayHelper(node: ts.Node): boolean {
+  let parent: ts.Node | undefined = node.parent;
+  while (parent) {
+    if (ts.isFunctionDeclaration(parent) && parent.name?.text === "gatewayOptions") return true;
+    if (
+      (ts.isArrowFunction(parent) || ts.isFunctionExpression(parent)) &&
+      ts.isVariableDeclaration(parent.parent) &&
+      ts.isIdentifier(parent.parent.name) &&
+      parent.parent.name.text === "gatewayOptions"
+    )
+      return true;
+    if (ts.isSourceFile(parent)) return false;
+    parent = parent.parent;
+  }
+  return false;
+}
+function literalProperties(value: ts.Expression): readonly ts.PropertyAssignment[] | undefined {
+  const expression = unwrap(value);
+  if (
+    !ts.isObjectLiteralExpression(expression) ||
+    expression.properties.some(
+      (property) =>
+        ts.isSpreadAssignment(property) ||
+        (property.name && ts.isComputedPropertyName(property.name)),
+    )
+  )
+    return undefined;
+  const properties = expression.properties.filter(ts.isPropertyAssignment);
+  return properties.length === expression.properties.length ? properties : undefined;
+}
 function constrainedGateway(body: ts.Node): boolean {
   const returned: ts.Expression[] = [];
   if (ts.isBlock(body))
@@ -118,40 +152,32 @@ function constrainedGateway(body: ts.Node): boolean {
   return (
     returned.length !== 0 &&
     returned.every((value) => {
-      let expression = value;
-      while (ts.isParenthesizedExpression(expression)) expression = expression.expression;
-      if (
-        !ts.isObjectLiteralExpression(expression) ||
-        expression.properties.some(
-          (property) =>
-            ts.isSpreadAssignment(property) ||
-            (property.name && ts.isComputedPropertyName(property.name)),
-        )
-      )
-        return false;
-      const properties = expression.properties.filter(ts.isPropertyAssignment);
-      if (
-        properties.filter(
-          (property) => property.name.getText().replace(/["']/g, "") === "zeroDataRetention",
-        ).length !== 1 ||
-        properties.filter((property) => property.name.getText().replace(/["']/g, "") === "only")
-          .length !== 1
-      )
-        return false;
-      const privacy = properties.find(
-        (property) => property.name.getText().replace(/["']/g, "") === "zeroDataRetention",
+      const outer = literalProperties(value);
+      const gateways = outer?.filter((property) => propertyText(property.name) === "gateway");
+      const gateway = gateways?.length === 1 ? gateways[0] : undefined;
+      if (!gateway) return false;
+      const properties = literalProperties(gateway.initializer);
+      if (!properties) return false;
+      const privacy = properties.filter(
+        (property) => propertyText(property.name) === "zeroDataRetention",
       );
-      const providers = properties.find(
-        (property) => property.name.getText().replace(/["']/g, "") === "only",
-      );
+      const providers = properties.filter((property) => propertyText(property.name) === "only");
+      const only =
+        providers.length === 1 && providers[0] ? unwrap(providers[0].initializer) : undefined;
       return (
-        privacy?.initializer.kind === ts.SyntaxKind.TrueKeyword &&
-        providers !== undefined &&
-        ts.isArrayLiteralExpression(providers.initializer) &&
-        providers.initializer.elements.length === 1 &&
-        providers.initializer.elements.every(
-          (element) => ts.isStringLiteralLikeNode(element) && element.text === "anthropic",
-        )
+        privacy.length === 1 &&
+        privacy[0] !== undefined &&
+        unwrap(privacy[0].initializer).kind === ts.SyntaxKind.TrueKeyword &&
+        only !== undefined &&
+        ts.isArrayLiteralExpression(only) &&
+        only.elements.length !== 0 &&
+        only.elements.every((element) => {
+          const route = unwrap(element);
+          return (
+            ts.isStringLiteralLikeNode(route) &&
+            ["anthropic", "claudeaws"].some((allowed) => allowed === route.text)
+          );
+        })
       );
     })
   );
@@ -264,7 +290,8 @@ export async function checkModels(files: Sources): Promise<GateReport> {
       }
       if (
         ts.isPropertyAssignment(node) &&
-        node.name.getText(file).replace(/["']/g, "") === "gateway"
+        propertyText(node.name) === "gateway" &&
+        !insideGatewayHelper(node)
       ) {
         if (
           !(
@@ -288,7 +315,7 @@ export async function checkModels(files: Sources): Promise<GateReport> {
         node.name?.text === "gatewayOptions" &&
         (!node.body || !constrainedGateway(node.body))
       )
-        fail("gatewayOptions must require zeroDataRetention and only Anthropic");
+        fail("gatewayOptions must require zeroDataRetention and permitted Anthropic routes");
       if (
         ts.isVariableDeclaration(node) &&
         ts.isIdentifier(node.name) &&
@@ -297,7 +324,7 @@ export async function checkModels(files: Sources): Promise<GateReport> {
         (ts.isArrowFunction(node.initializer) || ts.isFunctionExpression(node.initializer)) &&
         !constrainedGateway(node.initializer.body)
       )
-        fail("gatewayOptions must require zeroDataRetention and only Anthropic");
+        fail("gatewayOptions must require zeroDataRetention and permitted Anthropic routes");
       const parts = access(node);
       const key = parts?.at(-1);
       if (key?.startsWith("NECH_MODEL_") && key !== "NECH_MODEL_FAST" && key !== "NECH_MODEL_SMART")
