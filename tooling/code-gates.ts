@@ -20,11 +20,13 @@ switch (name) {
     const contract = sources.get("docs/product/domain/context-map.md");
     if (!contract) throw new Error("missing context map");
     const scanned = await checkBoundaries(sources, contract);
-    const branch = execFileSync("git", ["branch", "--show-current"], {
-      encoding: "utf8",
-      cwd: root,
-      env: gitEnv(),
-    }).trim();
+    const branch =
+      process.env.GITHUB_HEAD_REF?.trim() ||
+      execFileSync("git", ["branch", "--show-current"], {
+        encoding: "utf8",
+        cwd: root,
+        env: gitEnv(),
+      }).trim();
     const lane = /alex\/(?:s0-|b0[1-6]-)/.test(branch)
       ? "spine"
       : /\blane[/-]([abc])\b/.exec(branch)?.[1];

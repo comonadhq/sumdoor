@@ -56,4 +56,21 @@ test("[control:gate-command] the real boundary command rejects a planted file an
   expect(accepted.stdout.toString()).toContain(
     "pending: jobs-wrap-services-only: guarded layer not built",
   );
+  mkdirSync(join(root, "packages/cache/src"), { recursive: true });
+  writeFileSync(join(root, "packages/cache/src/probe.ts"), "export const value = 1;");
+  git(["add", "."]);
+  git([
+    "-c",
+    "user.name=Gate Control",
+    "-c",
+    "user.email=gate@example.invalid",
+    "commit",
+    "-qm",
+    "fixture change",
+  ]);
+  git(["checkout", "--detach", "-q"]);
+  const ci = Bun.spawnSync([process.execPath, command, "boundaries", root], {
+    env: { ...process.env, GITHUB_HEAD_REF: "alex/b06-s1b-primitives" },
+  });
+  expect(ci.exitCode).toBe(0);
 });
