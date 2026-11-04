@@ -106,6 +106,10 @@ export function boundaryReport(
     if (service) activated.add("cross-context-via-contracts-only");
     if (PURE.test(path)) activated.add("pure-packages-have-no-io");
     for (const specifier of imports(file)) {
+      if (specifier === "<dynamic>") {
+        diagnostics.push(`${path}: import graph: dynamic module source is not static`);
+        continue;
+      }
       const target = importPath(path, specifier, files);
       if (path.startsWith("packages/") && target.startsWith("apps/"))
         fail("packages-never-import-apps", specifier);
@@ -113,7 +117,13 @@ export function boundaryReport(
         fail("api-never-imports-apps", specifier);
       if (ui && (DB.test(specifier) || target.startsWith("packages/db/")))
         fail("dashboard-never-imports-db", specifier);
-      if (ui && (/\/services\/|\/providers\//.test(target) || PROVIDER.test(specifier)))
+      if (
+        ui &&
+        (/\/services\/|\/providers\//.test(target) ||
+          PROVIDER.test(specifier) ||
+          (specifier.startsWith("@nech/") &&
+            !/^@nech\/(trpc|ui|i18n|supabase)(?:\/|$)/.test(specifier)))
+      )
         fail("ui-never-imports-services", specifier);
       if (
         jobs &&
@@ -178,6 +188,26 @@ export function boundaryReport(
           fail("events-are-catalogued", event?.getText(file) ?? "missing event");
       }
     });
+    if (path.startsWith("packages/db/src/schema/"))
+      walk(file, (node) => {
+        if (!ts.isCallExpression(node) || node.expression.getText(file) !== "numeric") return;
+        const options = node.arguments.find(ts.isObjectLiteralExpression);
+        if (!options) return;
+        const properties = options.properties.filter(ts.isPropertyAssignment);
+        if (
+          properties.some(
+            (property) =>
+              property.name.getText(file).replace(/["']/g, "") === "precision" &&
+              property.initializer.getText(file) === "10",
+          ) &&
+          properties.some(
+            (property) =>
+              property.name.getText(file).replace(/["']/g, "") === "scale" &&
+              property.initializer.getText(file) === "2",
+          )
+        )
+          fail("money-through-minor-units", "decimal money type");
+      });
     if (path.startsWith("packages/db/src/schema/")) activated.add("money-through-minor-units");
     if (router && file.getLineAndCharacterOfPosition(file.end).line > 100)
       fail("routers-are-thin", "router exceeds 100 lines");
@@ -198,6 +228,17 @@ export function boundaryReport(
     }
     if (service) {
       activated.add("globals-written-by-platform-or-jobs");
+      if (service !== "platform")
+        for (const match of text.matchAll(
+          /\b(?:insert\s+into|update|delete\s+from)\s+(?:public\.)?([a-z_][a-z0-9_]*)/gi,
+        )) {
+          if (match[1] && globalTarget(match[1]))
+            fail(
+              "globals-written-by-platform-or-jobs",
+              "global write outside Platform or job body",
+            );
+        }
+
       walk(file, (node) => {
         if (
           service === "platform" ||

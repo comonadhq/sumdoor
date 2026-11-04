@@ -4,9 +4,13 @@ import { checkEnvironment } from "./env-inventory";
 
 const inventory = readFileSync(new URL("../docs/DEPLOYMENT.md", import.meta.url), "utf8");
 test("[control:env-vercel] dashboard database reads fail even when an inventory row exists", async () => {
+  const inventoried = inventory.replace(
+    "| `NEXT_PUBLIC_SUPABASE_URL` |",
+    "| `DATABASE_URL` | Yes (D) | Yes | No | Vercel | planted control | B03 |\n| `NEXT_PUBLIC_SUPABASE_URL` |",
+  );
   const result = await checkEnvironment(
     new Map([
-      ["docs/DEPLOYMENT.md", inventory],
+      ["docs/DEPLOYMENT.md", inventoried],
       ["apps/dashboard/src/probe.ts", "const value = process.env.DATABASE_URL;"],
     ]),
   );
@@ -103,4 +107,47 @@ test("[control:env-reverse] removing the last read leaves a current inventory ro
     ]),
   );
   expect(result.diagnostics).toEqual(["DEPLOYMENT.md: api: unused environment row PORT"]);
+});
+test("[control:env-dynamic] unknown environment keys fail and lowercase direct reads need inventory rows", async () => {
+  const result = await checkEnvironment(
+    new Map([
+      ["docs/DEPLOYMENT.md", inventory],
+      [
+        "apps/dashboard/src/probe.ts",
+        "const x = process.env[selected]; const y = process.env.lowercase;",
+      ],
+    ]),
+  );
+  expect(result.diagnostics).toEqual([
+    "apps/dashboard/src/probe.ts: dashboard: unlisted environment name <dynamic>",
+    "apps/dashboard/src/probe.ts: dashboard: unlisted environment name lowercase",
+  ]);
+});
+test("[control:env-global] global environment access keeps Vercel restrictions", async () => {
+  expect(
+    (
+      await checkEnvironment(
+        new Map([
+          ["docs/DEPLOYMENT.md", inventory],
+          ["apps/dashboard/src/probe.ts", "globalThis.process.env.DATABASE_URL;"],
+        ]),
+      )
+    ).diagnostics,
+  ).toEqual(["apps/dashboard/src/probe.ts: dashboard: forbidden environment name DATABASE_URL"]);
+});
+test("[control:env-inventory-refusals] runtime Forbidden rows override a planted inventory row", async () => {
+  const inventoried = inventory.replace(
+    "| `NEXT_PUBLIC_SUPABASE_URL` |",
+    "| `POSTGRES_URL` | Yes (D) | Yes | No | Vercel | planted control | B03 |\n| `NEXT_PUBLIC_SUPABASE_URL` |",
+  );
+  expect(
+    (
+      await checkEnvironment(
+        new Map([
+          ["docs/DEPLOYMENT.md", inventoried],
+          ["apps/dashboard/src/probe.ts", "process.env.POSTGRES_URL;"],
+        ]),
+      )
+    ).diagnostics,
+  ).toEqual(["apps/dashboard/src/probe.ts: dashboard: forbidden environment name POSTGRES_URL"]);
 });

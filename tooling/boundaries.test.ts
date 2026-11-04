@@ -123,3 +123,45 @@ test("[control:boundary-authority] routes cannot read private data and Ledger ca
     "apps/api/src/services/ledger/probe.ts: globals-written-by-platform-or-jobs: global write outside Platform or job body",
   ]);
 });
+test("[control:boundary-dynamic] an unclassified dynamic module cannot pass the import graph", async () => {
+  expect(
+    (
+      await checkBoundaries(
+        new Map([["packages/db/src/probe.ts", "const selected = input; await import(selected);"]]),
+        contract,
+      )
+    ).diagnostics,
+  ).toEqual(["packages/db/src/probe.ts: import graph: dynamic module source is not static"]);
+});
+test("[control:boundary-contracts] workspace dependencies, money types and SQL writes obey their owning contracts", async () => {
+  const precision = 10;
+  const scale = 2;
+  const result = await checkBoundaries(
+    new Map([
+      ["apps/dashboard/src/probe.ts", 'import {load} from "@nech/cache";'],
+      [
+        "packages/db/src/schema/probe.ts",
+        `const amount = numeric("amount", ${JSON.stringify({ precision, scale })});`,
+      ],
+      [
+        "apps/api/src/services/ledger/probe.ts",
+        "db.execute(sql`update public.country_profiles set x = 1`);",
+      ],
+    ]),
+    contract,
+  );
+  expect(result.diagnostics).toEqual([
+    "apps/dashboard/src/probe.ts: ui-never-imports-services: @nech/cache",
+    "packages/db/src/schema/probe.ts: money-through-minor-units: decimal money type",
+    "apps/api/src/services/ledger/probe.ts: globals-written-by-platform-or-jobs: global write outside Platform or job body",
+  ]);
+});
+test("[control:boundary-catalogue] a new contract rule cannot disappear from the gate silently", async () => {
+  const extended = contract.replace(
+    "## 6. Lane reservations",
+    "| `new-contract-rule` | new rule | import graph | active |\n\n## 6. Lane reservations",
+  );
+  expect((await checkBoundaries(new Map(), extended)).diagnostics).toEqual([
+    "context-map: unimplemented boundary rule new-contract-rule",
+  ]);
+});

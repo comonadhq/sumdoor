@@ -24,7 +24,10 @@
         "boundary-classes",
         "boundary-positive",
         "boundary-alias",
-        "boundary-authority"
+        "boundary-authority",
+        "boundary-dynamic",
+        "boundary-contracts",
+        "boundary-catalogue"
       ]
     },
     {
@@ -40,12 +43,24 @@
         "env-config",
         "env-positive",
         "env-alias",
-        "env-reverse"
+        "env-reverse",
+        "env-dynamic",
+        "env-global",
+        "env-inventory-refusals"
       ]
     },
     {
       "criterion": "models",
-      "controls": ["model-retired", "model-refusals", "gateway-positive", "gateway-arrow"]
+      "controls": [
+        "model-retired",
+        "model-refusals",
+        "gateway-positive",
+        "gateway-arrow",
+        "model-selection",
+        "model-config",
+        "model-alias",
+        "gateway-override"
+      ]
     },
     {
       "criterion": "retention",

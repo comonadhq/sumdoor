@@ -13,8 +13,24 @@ function constrainedGateway(body: ts.Node): boolean {
     returned.every((value) => {
       let expression = value;
       while (ts.isParenthesizedExpression(expression)) expression = expression.expression;
-      if (!ts.isObjectLiteralExpression(expression)) return false;
+      if (
+        !ts.isObjectLiteralExpression(expression) ||
+        expression.properties.some(
+          (property) =>
+            ts.isSpreadAssignment(property) ||
+            (property.name && ts.isComputedPropertyName(property.name)),
+        )
+      )
+        return false;
       const properties = expression.properties.filter(ts.isPropertyAssignment);
+      if (
+        properties.filter(
+          (property) => property.name.getText().replace(/["']/g, "") === "zeroDataRetention",
+        ).length !== 1 ||
+        properties.filter((property) => property.name.getText().replace(/["']/g, "") === "only")
+          .length !== 1
+      )
+        return false;
       const privacy = properties.find(
         (property) => property.name.getText().replace(/["']/g, "") === "zeroDataRetention",
       );
@@ -36,11 +52,69 @@ function constrainedGateway(body: ts.Node): boolean {
 
 export async function checkModels(files: Sources): Promise<GateReport> {
   const diagnostics: string[] = [];
+  for (const [path, text] of files) {
+    if (!/^(?:apps|packages|\.github)\//.test(path) || !/\.(toml|json|ya?ml)$/.test(path)) continue;
+    const decoded: unknown = path.endsWith(".toml")
+      ? Bun.TOML.parse(text)
+      : path.endsWith(".json")
+        ? JSON.parse(text)
+        : Bun.YAML.parse(text);
+    const inspect = (value: unknown) => {
+      if (
+        typeof value === "string" &&
+        /claude-[a-z0-9-]*-\d{8}\b|claude-(?:fable|mythos)-|claude-(?:3|opus-4|sonnet-4|haiku-4)\b/.test(
+          value,
+        )
+      )
+        diagnostics.push(`${path}: refused model id ${value}`);
+      else if (Array.isArray(value)) for (const item of value) inspect(item);
+      else if (typeof value === "object" && value !== null)
+        for (const item of Object.values(value)) inspect(item);
+    };
+    inspect(decoded);
+  }
   const parsed = await parsedSources(
     new Map([...files].filter(([path]) => /^(apps|packages)\//.test(path))),
   );
   for (const [path, file] of parsed) {
     const fail = (reason: string) => diagnostics.push(`${path}: ${reason}`);
+    const gatewayNames = new Set(["gateway"]);
+    walk(file, (node) => {
+      if (ts.isImportSpecifier(node) && (node.propertyName?.text ?? node.name.text) === "gateway")
+        gatewayNames.add(node.name.text);
+    });
+    const bindings = new Map<string, ts.Expression>();
+    walk(file, (node) => {
+      if (
+        ts.isVariableDeclaration(node) &&
+        ts.isIdentifier(node.name) &&
+        node.initializer &&
+        (node.parent.flags & ts.NodeFlags.Const) !== 0
+      )
+        bindings.set(node.name.text, node.initializer);
+    });
+    const governed = (
+      expression: ts.Expression,
+      seen: ReadonlySet<string> = new Set(),
+    ): boolean => {
+      const path = access(expression);
+      if (
+        path &&
+        /^(?:process\.env|Bun\.env|env|source)\.NECH_MODEL_(FAST|SMART)$/.test(path.join("."))
+      )
+        return true;
+      if (ts.isParenthesizedExpression(expression)) return governed(expression.expression, seen);
+      if (
+        ts.isBinaryExpression(expression) &&
+        expression.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken
+      )
+        return governed(expression.left, seen);
+      if (ts.isIdentifier(expression) && !seen.has(expression.text)) {
+        const value = bindings.get(expression.text);
+        return value !== undefined && governed(value, new Set([...seen, expression.text]));
+      }
+      return false;
+    };
     for (const name of imports(file))
       if (/^(?:@anthropic-ai\/sdk|@ai-sdk\/(?:anthropic|openai|google|mistral))$/.test(name))
         fail(`direct model provider ${name}`);
@@ -62,7 +136,7 @@ export async function checkModels(files: Sources): Promise<GateReport> {
             fail(`model id must come from governed environment defaults: ${value}`);
         }
         if (
-          /\/v1\/(?:files|messages\/batches)\b|^(?:code_execution|programmatic_tool_calling)(?:_|$)/.test(
+          /\/v1\/(?:files|messages\/batches)\b|(?:^|_)(?:code_execution|programmatic_tool_calling)(?:_|$)/.test(
             value,
           )
         )
@@ -70,6 +144,8 @@ export async function checkModels(files: Sources): Promise<GateReport> {
       }
       if (ts.isCallExpression(node)) {
         const target = access(node.expression)?.join(".") ?? "";
+        if (gatewayNames.has(target) && (!node.arguments[0] || !governed(node.arguments[0])))
+          fail("model selection must use NECH_MODEL_FAST or NECH_MODEL_SMART");
         if (/(?:^|\.)(?:files|batches)\.(?:create|upload|retrieve|list|delete)$/.test(target))
           fail(`refused model API ${target}`);
       }
@@ -77,10 +153,7 @@ export async function checkModels(files: Sources): Promise<GateReport> {
         ts.isPropertyAssignment(node) &&
         node.name.getText(file).replace(/["']/g, "") === "gateway"
       ) {
-        const parent = node.parent.parent;
         if (
-          ts.isPropertyAssignment(parent) &&
-          parent.name.getText(file) === "providerOptions" &&
           !(
             ts.isCallExpression(node.initializer) &&
             node.initializer.expression.getText(file) === "gatewayOptions"

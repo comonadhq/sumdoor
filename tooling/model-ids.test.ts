@@ -70,3 +70,56 @@ test("[control:gateway-arrow] arrow helpers cannot remove Gateway privacy restri
     "apps/api/src/probe.ts: gatewayOptions must require zeroDataRetention and only Anthropic",
   ]);
 });
+test("[control:model-selection] runtime model selection cannot come from an arbitrary expression", async () => {
+  expect(
+    (await checkModels(new Map([["apps/api/src/probe.ts", "gateway(request.model);"]])))
+      .diagnostics,
+  ).toEqual([
+    "apps/api/src/probe.ts: model selection must use NECH_MODEL_FAST or NECH_MODEL_SMART",
+  ]);
+});
+test("[control:model-config] retired configuration ids and indirect raw Gateway objects fail", async () => {
+  const result = await checkModels(
+    new Map([
+      ["apps/api/fly.toml", '[env]\nNECH_MODEL_FAST = "claude-3-haiku-20240307"'],
+      [
+        "apps/api/src/probe.ts",
+        'const raw = {gateway: {zeroDataRetention:false}}; const options = {providerOptions:raw}; const tool = "bash_code_execution_20250101";',
+      ],
+    ]),
+  );
+  expect(result.diagnostics).toEqual([
+    "apps/api/fly.toml: refused model id claude-3-haiku-20240307",
+    "apps/api/src/probe.ts: providerOptions.gateway must call gatewayOptions()",
+    "apps/api/src/probe.ts: refused model API or tool bash_code_execution_20250101",
+  ]);
+});
+test("[control:model-alias] renaming the Gateway import retains governed model selection", async () => {
+  expect(
+    (
+      await checkModels(
+        new Map([
+          ["apps/api/src/probe.ts", 'import {gateway as choose} from "ai"; choose(request.model);'],
+        ]),
+      )
+    ).diagnostics,
+  ).toEqual([
+    "apps/api/src/probe.ts: model selection must use NECH_MODEL_FAST or NECH_MODEL_SMART",
+  ]);
+});
+test("[control:gateway-override] helper spreads cannot override privacy constraints", async () => {
+  expect(
+    (
+      await checkModels(
+        new Map([
+          [
+            "apps/api/src/probe.ts",
+            'function gatewayOptions(extra: Record<string,unknown>) {return {only:["anthropic"],zeroDataRetention:true,...extra};}',
+          ],
+        ]),
+      )
+    ).diagnostics,
+  ).toEqual([
+    "apps/api/src/probe.ts: gatewayOptions must require zeroDataRetention and only Anthropic",
+  ]);
+});

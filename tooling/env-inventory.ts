@@ -37,7 +37,7 @@ const TRIGGER_FORBIDDEN =
   /^(?:SUPABASE_SECRET_KEY|NECH_ENCRYPTION_KEY|TRIGGER_SECRET_KEY|SALTEDGE_.*|PLAID_.*|RESEND_.*|NECH_EMAIL_LINK_SECRET|NECH_VAPID_PRIVATE_KEY|STRIPE_.*|EODHD_API_TOKEN|POSTHOG_PERSONAL_API_KEY)$/;
 
 function names(text: string): readonly string[] {
-  return [...text.matchAll(/`([A-Z][A-Z0-9_]*\*?)`/g)].flatMap((match) => match[1] ?? []);
+  return [...text.matchAll(/`([A-Za-z_][A-Za-z0-9_]*\*?)`/g)].flatMap((match) => match[1] ?? []);
 }
 function matches(name: string, pattern: string): boolean {
   return pattern.endsWith("*") ? name.startsWith(pattern.slice(0, -1)) : name === pattern;
@@ -46,18 +46,30 @@ function matches(name: string, pattern: string): boolean {
 export function environmentReads(file: ts.SourceFile): readonly string[] {
   const found = new Set<string>();
   const aliases = new Set(["env", "source"]);
+  const exactAliases = new Set<string>();
   let changed = true;
   while (changed) {
     changed = false;
     walk(file, (node) => {
-      if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
+      if (
+        (ts.isVariableDeclaration(node) || ts.isParameterDeclaration(node)) &&
+        node.name &&
+        ts.isIdentifier(node.name) &&
+        node.initializer
+      ) {
         const value = node.initializer.getText(file);
-        if (
-          (/^(process|Bun)\.env$/.test(value) || aliases.has(value)) &&
-          !aliases.has(node.name.text)
-        ) {
-          aliases.add(node.name.text);
-          changed = true;
+        if (/^(?:globalThis\.)?(process|Bun)\.env$/.test(value) || aliases.has(value)) {
+          if (!aliases.has(node.name.text)) {
+            aliases.add(node.name.text);
+            changed = true;
+          }
+          if (
+            (/^(?:globalThis\.)?(process|Bun)\.env$/.test(value) || exactAliases.has(value)) &&
+            !exactAliases.has(node.name.text)
+          ) {
+            exactAliases.add(node.name.text);
+            changed = true;
+          }
         }
       }
     });
@@ -66,7 +78,7 @@ export function environmentReads(file: ts.SourceFile): readonly string[] {
     if (
       ts.isVariableDeclaration(node) &&
       node.initializer &&
-      /^(process|Bun)\.env$/.test(node.initializer.getText(file)) &&
+      /^(?:globalThis\.)?(process|Bun)\.env$/.test(node.initializer.getText(file)) &&
       ts.isIdentifier(node.name)
     )
       aliases.add(node.name.text);
@@ -75,16 +87,29 @@ export function environmentReads(file: ts.SourceFile): readonly string[] {
     if (
       parts &&
       key &&
-      /^[A-Z][A-Z0-9_]+$/.test(key) &&
-      ((parts.length === 3 && /^(process|Bun)$/.test(parts[0] ?? "") && parts[1] === "env") ||
-        (parts.length === 2 && aliases.has(parts[0] ?? "")))
+      (/^(?:globalThis\.)?(?:process|Bun)\.env\.[A-Za-z_][A-Za-z0-9_]*$/.test(parts.join(".")) ||
+        (parts.length === 2 &&
+          (exactAliases.has(parts[0] ?? "") ||
+            (/^[A-Z][A-Z0-9_]+$/.test(key) && aliases.has(parts[0] ?? "")))))
     )
       found.add(key);
+    if (
+      ts.isElementAccessExpression(node) &&
+      !access(node) &&
+      !ts.isDeleteExpression(node.parent)
+    ) {
+      const target = access(node.expression)?.join(".");
+      if (
+        target &&
+        (/^(?:globalThis\.)?(process|Bun)\.env$/.test(target) || exactAliases.has(target))
+      )
+        found.add("<dynamic>");
+    }
     if (
       ts.isVariableDeclaration(node) &&
       ts.isObjectBindingPattern(node.name) &&
       node.initializer &&
-      /^(process|Bun)\.env$/.test(node.initializer.getText(file))
+      /^(?:globalThis\.)?(process|Bun)\.env$/.test(node.initializer.getText(file))
     ) {
       for (const binding of node.name.elements) {
         const name = binding.propertyName ?? binding.name;
@@ -209,11 +234,26 @@ export async function checkEnvironment(sources: Sources): Promise<GateReport> {
     const rows = lines
       .map(rowCells)
       .filter((row): row is string[] => row?.[0]?.startsWith("`") === true);
+    const forbiddenAt = lines.findIndex((line) => line.startsWith("**Forbidden"));
+    const declaredForbidden =
+      forbiddenAt < 0
+        ? []
+        : names(
+            lines
+              .slice(forbiddenAt)
+              .map((line) => (line.startsWith("- ") ? (line.split(":")[0] ?? line) : line))
+              .join("\n"),
+          );
+    const neverSet = section(inventory, /^### 5\.6 /, "environment refusals").flatMap((line) => {
+      const cells = rowCells(line);
+      return cells && !/platform-provided/.test(cells[1] ?? "") ? names(cells[0] ?? "") : [];
+    });
     const owned = reads.filter((read) => read.runtime === runtime);
     const listed = rows.flatMap((row) => names(row[0] ?? ""));
     for (const read of owned) {
       if (
         COMMON_FORBIDDEN.test(read.name) ||
+        [...declaredForbidden, ...neverSet].some((pattern) => matches(read.name, pattern)) ||
         (["dashboard", "website", "docs"].includes(runtime) && VERCEL_FORBIDDEN.test(read.name)) ||
         (runtime === "jobs" && TRIGGER_FORBIDDEN.test(read.name)) ||
         (runtime === "api" && /^NEXT_PUBLIC_|^ANTHROPIC_API_KEY$/.test(read.name))

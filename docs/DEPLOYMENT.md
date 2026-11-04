@@ -269,7 +269,7 @@ Rule: **no job that runs PR code holds a hosted credential.**
 | Variable | Local value |
 |---|---|
 | `SUPABASE_SECRET_KEY` | CLI-published local service key. `tooling/auth/sign-in-link.ts` uses it only against the selected local stack. |
-| `BUN_CONFIG_REGISTRY`, `NPM_CONFIG_REGISTRY` | Optional package registry overrides for licence metadata checks. |
+| `BUN_CONFIG_REGISTRY`, `NPM_CONFIG_REGISTRY`, `npm_config_registry` | Optional package registry overrides for licence metadata checks. |
 | `HOME`, `PATH` | Host-provided paths passed into isolated stack test processes. |
 | `SUPABASE_AUTH_SMS_TWILIO_AUTH_TOKEN`, `SUPABASE_AUTH_EXTERNAL_APPLE_SECRET` | Optional local CLI configuration references. Their authentication providers remain disabled. |
 | `S3_HOST`, `S3_REGION`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` | Optional local CLI configuration references for the disabled S3 backend. |

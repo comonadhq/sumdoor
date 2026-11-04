@@ -103,6 +103,7 @@ export function imports(file: ts.SourceFile): readonly string[] {
     ) {
       const argument = node.arguments[0];
       if (argument && ts.isStringLiteralLikeNode(argument)) found.push(argument.text);
+      else found.push("<dynamic>");
     }
     if (
       ts.isImportTypeNode(node) &&
