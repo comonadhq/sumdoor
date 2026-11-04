@@ -16,6 +16,7 @@
     "drizzle-orm": "catalog:",
     "oxc-parser": "catalog:",
     "postgres": "catalog:",
-    "typescript": "catalog:"
+    "typescript": "catalog:",
+    "zod": "catalog:"
   }
 }

@@ -1,0 +1,106 @@
+import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { checkEnvironment } from "./env-inventory";
+
+const inventory = readFileSync(new URL("../docs/DEPLOYMENT.md", import.meta.url), "utf8");
+test("[control:env-vercel] dashboard database reads fail even when an inventory row exists", async () => {
+  const result = await checkEnvironment(
+    new Map([
+      ["docs/DEPLOYMENT.md", inventory],
+      ["apps/dashboard/src/probe.ts", "const value = process.env.DATABASE_URL;"],
+    ]),
+  );
+  expect(result.diagnostics).toContain(
+    "apps/dashboard/src/probe.ts: dashboard: forbidden environment name DATABASE_URL",
+  );
+});
+test("[control:env-runtime] Trigger configuration refuses sender keys and platform-owned dispatch keys", async () => {
+  const result = await checkEnvironment(
+    new Map([
+      ["docs/DEPLOYMENT.md", inventory],
+      [
+        "apps/jobs/trigger.config.ts",
+        'export default {env: {RESEND_API_KEY: "sentinel", TRIGGER_SECRET_KEY: "sentinel"}};',
+      ],
+    ]),
+  );
+  expect(result.diagnostics).toEqual([
+    "apps/jobs/trigger.config.ts: jobs: forbidden environment name RESEND_API_KEY",
+    "apps/jobs/trigger.config.ts: jobs: forbidden environment name TRIGGER_SECRET_KEY",
+  ]);
+});
+test("[control:env-graph] imported package reads and injected environment records use the caller runtime", async () => {
+  const result = await checkEnvironment(
+    new Map([
+      ["docs/DEPLOYMENT.md", inventory],
+      ["apps/dashboard/src/probe.ts", 'import {load} from "@nech/cache";'],
+      [
+        "packages/cache/src/index.ts",
+        "export function load(env: Record<string,string>) { return env.DATABASE_URL; }",
+      ],
+      ["apps/api/src/probe.ts", "const {UNKNOWN_ENV} = Bun.env;"],
+    ]),
+  );
+  expect(result.diagnostics).toEqual([
+    "apps/api/src/probe.ts: api: unlisted environment name UNKNOWN_ENV",
+    "packages/cache/src/index.ts: dashboard: forbidden environment name DATABASE_URL",
+  ]);
+});
+test("[control:env-config] parsed configuration sources cannot hide undeclared names", async () => {
+  const result = await checkEnvironment(
+    new Map([
+      ["docs/DEPLOYMENT.md", inventory],
+      ["apps/api/fly.toml", '[env]\nUNLISTED_CONFIG = "sentinel"'],
+      ["apps/api/Dockerfile", "ARG UNLISTED_BUILD"],
+      ["turbo.json", '{"globalEnv":["UNLISTED_GLOBAL"]}'],
+      [".github/workflows/probe.yml", "env:\n  UNLISTED_CI: sentinel"],
+      [
+        "packages/supabase/supabase/config.toml",
+        '[studio]\nopenai_api_key = "env(OPENAI_API_KEY)"',
+      ],
+    ]),
+  );
+  expect(result.diagnostics).toEqual([
+    "apps/api/fly.toml: api: unlisted environment name UNLISTED_CONFIG",
+    "apps/api/Dockerfile: api: unlisted environment name UNLISTED_BUILD",
+    ".github/workflows/probe.yml: ci: unlisted environment name UNLISTED_CI",
+    "turbo.json: local: unlisted environment name UNLISTED_GLOBAL",
+    "packages/supabase/supabase/config.toml: local: forbidden environment name OPENAI_API_KEY",
+  ]);
+});
+test("[control:env-positive] declared reads pass and future rows stay visibly pending", async () => {
+  const result = await checkEnvironment(
+    new Map([
+      ["docs/DEPLOYMENT.md", inventory],
+      ["apps/api/src/probe.ts", "const p = process.env.PORT;"],
+    ]),
+  );
+  expect(result.diagnostics).toEqual([]);
+  expect(
+    result.pending.some((line) => line.startsWith("jobs: unreached planned row DATABASE_URL")),
+  ).toBe(true);
+});
+test("[control:env-alias] copied environment objects retain their runtime restrictions", async () => {
+  const result = await checkEnvironment(
+    new Map([
+      ["docs/DEPLOYMENT.md", inventory],
+      [
+        "apps/dashboard/src/probe.ts",
+        "const original = process.env; const copied = original; copied.DATABASE_URL;",
+      ],
+    ]),
+  );
+  expect(result.diagnostics).toEqual([
+    "apps/dashboard/src/probe.ts: dashboard: forbidden environment name DATABASE_URL",
+  ]);
+});
+test("[control:env-reverse] removing the last read leaves a current inventory row unused", async () => {
+  const result = await checkEnvironment(
+    new Map([
+      ["docs/DEPLOYMENT.md", inventory],
+      ["apps/api/src/probe.ts", "export const value = 1;"],
+      ["docs/product/blocks/B01.md", "- [x] complete"],
+    ]),
+  );
+  expect(result.diagnostics).toEqual(["DEPLOYMENT.md: api: unused environment row PORT"]);
+});

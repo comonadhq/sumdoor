@@ -1,8 +1,44 @@
 {
   "version": 1,
   "specs": ["formal/programme-gates/contract.md"],
-  "tests": ["tooling/stack/render.test.ts"],
+  "tests": [
+    "tooling/boundaries.test.ts",
+    "tooling/code-gates.test.ts",
+    "tooling/env-inventory.test.ts",
+    "tooling/stack/render.test.ts",
+    "tooling/gates.test.ts"
+  ],
   "links": [
+    {
+      "criterion": "imports",
+      "controls": [
+        "boundary-import",
+        "boundary-classes",
+        "boundary-positive",
+        "boundary-alias",
+        "boundary-authority"
+      ]
+    },
+    {
+      "criterion": "shared",
+      "controls": ["shared-append"]
+    },
+    {
+      "criterion": "environment",
+      "controls": [
+        "env-vercel",
+        "env-runtime",
+        "env-graph",
+        "env-config",
+        "env-positive",
+        "env-alias",
+        "env-reverse"
+      ]
+    },
+    {
+      "criterion": "admission",
+      "controls": ["gate-admission", "gate-command", "gate-wiring", "B03-ordinary", "B03-signal"]
+    },
     {
       "criterion": "studio-explicit",
       "controls": ["studio-empty"]

@@ -1,0 +1,125 @@
+import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { checkBoundaries, sharedEditAllowed } from "./boundaries";
+
+const contract = readFileSync(
+  new URL("../docs/product/domain/context-map.md", import.meta.url),
+  "utf8",
+);
+test("[control:boundary-import] package imports cannot cross into applications", async () => {
+  expect(
+    (
+      await checkBoundaries(
+        new Map([["packages/db/src/probe.ts", 'import { x } from "@nech/api";']]),
+        contract,
+      )
+    ).diagnostics,
+  ).toEqual(["packages/db/src/probe.ts: packages-never-import-apps: @nech/api"]);
+});
+
+test("[control:boundary-classes] import graph rules refuse the guarded crossings", async () => {
+  const cases = [
+    ["apps/api/src/probe.ts", 'export { x } from "@nech/dashboard";', "api-never-imports-apps"],
+    ["apps/dashboard/src/probe.ts", 'const x = import("postgres");', "dashboard-never-imports-db"],
+    [
+      "apps/dashboard/src/probe.ts",
+      'import x from "../../api/src/services/ledger/write";',
+      "ui-never-imports-services",
+    ],
+    ["apps/jobs/src/probe.ts", 'import x from "@nech/db";', "jobs-wrap-services-only"],
+    ["apps/api/src/trpc/routers/ledger.ts", 'import x from "postgres";', "routers-are-thin"],
+    ["packages/mcp/src/probe.ts", "const x = {inputSchema: {}};", "descriptors-from-registry-only"],
+    [
+      "apps/api/src/services/ledger/probe.ts",
+      'const x = "select * from private.api_keys";',
+      "private-schema-only-privileged",
+    ],
+    [
+      "apps/api/src/services/ledger/probe.ts",
+      'import x from "../connections/write";',
+      "cross-context-via-contracts-only",
+    ],
+    ["packages/db/src/schema/probe.ts", "const x = Number(amount);", "money-through-minor-units"],
+    ["apps/api/src/services/ledger/probe.ts", 'emit("ledger.unknown");', "events-are-catalogued"],
+    [
+      "apps/api/src/services/ledger/probe.ts",
+      "db.insert(currencies);",
+      "globals-written-by-platform-or-jobs",
+    ],
+    [
+      "packages/ledger/src/probe.ts",
+      'import {readFile} from "node:fs";',
+      "pure-packages-have-no-io",
+    ],
+    [
+      "packages/banking/src/probe.ts",
+      'import type {Item} from "plaid";',
+      "provider-vocabulary-stays-in-adapters",
+    ],
+  ];
+  for (const row of cases) {
+    const [path, text, id] = row;
+    if (!path || !text || !id) throw new Error("invalid control row");
+    const result = await checkBoundaries(new Map([[path, text]]), contract);
+    expect(result.diagnostics.some((line) => line.includes(`${id}:`))).toBe(true);
+  }
+});
+
+test("[control:boundary-positive] accepted imports, read contracts and external UI properties stay valid", async () => {
+  const result = await checkBoundaries(
+    new Map([
+      ["packages/cache/src/probe.ts", "export const value = 1;"],
+      ["apps/dashboard/src/probe.tsx", "const control = <Menu.Item />;"],
+      ["apps/api/src/services/ledger/probe.ts", 'import x from "../connections/read-contracts";'],
+      ["apps/api/src/services/connections/read-contracts.ts", "export const x = 1;"],
+      ["packages/banking/src/providers/plaid/probe.ts", 'import type {Item} from "plaid";'],
+    ]),
+    contract,
+  );
+  expect(result.diagnostics).toEqual([]);
+  expect(result.pending).toContain("jobs-wrap-services-only: guarded layer not built");
+  expect(result.pending).toContain("descriptors-from-registry-only: guarded layer not built");
+});
+
+test("[control:shared-append] lane sections permit appends but refuse edits and foreign sections", () => {
+  const before = "/* ═══ Lane A ═══ */\nconst old = 1;\n/* ═══ Lane B ═══ */\nconst foreign = 2;\n";
+  expect([
+    sharedEditAllowed(
+      before,
+      before.replace("/* ═══ Lane B", "const added = 3;\n/* ═══ Lane B"),
+      "a",
+    ),
+    sharedEditAllowed(before, before.replace("old = 1", "old = 4"), "a"),
+    sharedEditAllowed(before, before.replace("foreign = 2", "foreign = 4"), "a"),
+    sharedEditAllowed(before, before.replace("old = 1", "old = 4"), "spine"),
+  ]).toEqual([true, false, false, true]);
+});
+test("[control:boundary-alias] declared compiler paths cannot hide application imports", async () => {
+  const result = await checkBoundaries(
+    new Map([
+      [
+        "packages/db/tsconfig.json",
+        '{"compilerOptions":{"paths":{"@api/*":["../../apps/api/src/*"]}}}',
+      ],
+      ["packages/db/src/probe.ts", 'import {x} from "@api/x";'],
+      ["apps/api/src/x.ts", "export const x = 1;"],
+    ]),
+    contract,
+  );
+  expect(result.diagnostics).toEqual([
+    "packages/db/src/probe.ts: packages-never-import-apps: @api/x",
+  ]);
+});
+test("[control:boundary-authority] routes cannot read private data and Ledger cannot write market globals", async () => {
+  const result = await checkBoundaries(
+    new Map([
+      ["apps/api/src/routes/probe.ts", 'db.execute("select * from private.api_keys");'],
+      ["apps/api/src/services/ledger/probe.ts", "db.insert(countryProfiles);"],
+    ]),
+    contract,
+  );
+  expect(result.diagnostics).toEqual([
+    "apps/api/src/routes/probe.ts: private-schema-only-privileged: private schema access without service authority",
+    "apps/api/src/services/ledger/probe.ts: globals-written-by-platform-or-jobs: global write outside Platform or job body",
+  ]);
+});

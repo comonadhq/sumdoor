@@ -1,17 +1,57 @@
 {
   "version": 1,
-  "change": "Enforce explicit empty Studio provider configuration in default and fresh lane renders",
+  "change": "B03/S2 repository code gates with explicit future states and preserved Studio refusal",
   "base": "1c3f09743833e1c5251200e25ffc84596364cdcd",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "studio-explicit",
-      "modelRefs": ["NoProviderRead"]
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
     },
     {
-      "path": "formal/programme-gates/*",
-      "obligation": "studio-explicit",
-      "modelRefs": ["NoProviderRead"]
+      "path": "docs/DEPLOYMENT.md",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
+      "path": "docs/product/blocks/B03.md",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
+      "path": "formal/programme-gates/CodeGates.cfg",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
+      "path": "formal/programme-gates/CodeGates.tla",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
+      "path": "formal/programme-gates/ProgrammeGate.cfg",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
+      "path": "formal/programme-gates/ProgrammeGate.tla",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
+      "path": "formal/programme-gates/contract.md",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
+      "path": "formal/programme-gates/spec-drift.json",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
+      "path": "package.json",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
     },
     {
       "path": "packages/supabase/supabase/config.toml",
@@ -24,6 +64,51 @@
       "modelRefs": ["NoProviderRead"]
     },
     {
+      "path": "tooling/boundaries.test.ts",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
+      "path": "tooling/boundaries.ts",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
+      "path": "tooling/code-gates.test.ts",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
+      "path": "tooling/code-gates.ts",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
+      "path": "tooling/env-inventory.test.ts",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
+      "path": "tooling/env-inventory.ts",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
+      "path": "tooling/gates.test.ts",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
+      "path": "tooling/package.json",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
+      "path": "tooling/source.ts",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
       "path": "tooling/stack/render.test.ts",
       "obligation": "studio-explicit",
       "modelRefs": ["NoProviderRead"]
@@ -33,11 +118,19 @@
     "context": "Programme",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/stack/render.ts",
-      "symbol": "Rendered"
+      "path": "tooling/source.ts",
+      "symbol": "GateReport"
     },
     "terms": ["Session", "Gate"],
     "invariants": [
+      {
+        "name": "StrictFailure",
+        "modelRef": "StrictFailure"
+      },
+      {
+        "name": "FutureIsVisible",
+        "modelRef": "FutureIsVisible"
+      },
       {
         "name": "NoProviderRead",
         "modelRef": "NoProviderRead"
@@ -45,8 +138,73 @@
     ],
     "adrs": [
       {
+        "file": "docs/adr/0003-money-is-bigint-minor-units-with-an-fx-snapshot-and-sql-is-the-schema-source.md",
+        "decision": "D5",
+        "ratification": {
+          "kind": "integrated-proposal",
+          "process": {
+            "file": "docs/adr/0010-adr-process.md",
+            "decision": "D4"
+          },
+          "integratedAt": "1c3f09743833e1c5251200e25ffc84596364cdcd",
+          "proofRecord": "formal/programme-gates/contract.md"
+        }
+      },
+      {
         "file": "docs/adr/0005-trigger-jobs-over-api-services-one-migration-runner-per-runtime-secrets.md",
         "decision": "D6",
+        "ratification": {
+          "kind": "integrated-proposal",
+          "process": {
+            "file": "docs/adr/0010-adr-process.md",
+            "decision": "D4"
+          },
+          "integratedAt": "1c3f09743833e1c5251200e25ffc84596364cdcd",
+          "proofRecord": "formal/programme-gates/contract.md"
+        }
+      },
+      {
+        "file": "docs/adr/0006-one-annotated-procedure-four-doors-registry-is-the-only-openapi-generator.md",
+        "decision": "D9",
+        "ratification": {
+          "kind": "integrated-proposal",
+          "process": {
+            "file": "docs/adr/0010-adr-process.md",
+            "decision": "D4"
+          },
+          "integratedAt": "1c3f09743833e1c5251200e25ffc84596364cdcd",
+          "proofRecord": "formal/programme-gates/contract.md"
+        }
+      },
+      {
+        "file": "docs/adr/0007-one-gated-design-system-geist-tailwind-v4-tokens-lucide-6px-screenshotted.md",
+        "decision": "D7",
+        "ratification": {
+          "kind": "integrated-proposal",
+          "process": {
+            "file": "docs/adr/0010-adr-process.md",
+            "decision": "D4"
+          },
+          "integratedAt": "1c3f09743833e1c5251200e25ffc84596364cdcd",
+          "proofRecord": "formal/programme-gates/contract.md"
+        }
+      },
+      {
+        "file": "docs/adr/0022-every-table-declares-its-retention-and-a-space-leaves-through-one-erasure-saga.md",
+        "decision": "D1",
+        "ratification": {
+          "kind": "integrated-proposal",
+          "process": {
+            "file": "docs/adr/0010-adr-process.md",
+            "decision": "D4"
+          },
+          "integratedAt": "1c3f09743833e1c5251200e25ffc84596364cdcd",
+          "proofRecord": "formal/programme-gates/contract.md"
+        }
+      },
+      {
+        "file": "docs/adr/0023-copy-is-keyed-icu-in-namespaced-catalogues-and-locales-open-per-residence.md",
+        "decision": "D2",
         "ratification": {
           "kind": "integrated-proposal",
           "process": {
@@ -60,7 +218,7 @@
     ],
     "controls": {
       "matrix": "formal/programme-gates/spec-drift.json",
-      "criteria": ["studio-explicit"]
+      "criteria": ["imports", "shared", "environment", "admission", "studio-explicit"]
     }
   },
   "category": {
@@ -69,129 +227,132 @@
     },
     "objects": [
       {
-        "name": "ConfigurationInputs",
+        "name": "GateReport",
         "link": {
-          "path": "tooling/stack/render.ts",
-          "symbol": "configValues"
+          "path": "tooling/source.ts",
+          "symbol": "GateReport"
         }
       },
       {
-        "name": "RenderedConfiguration",
+        "name": "CommandResult",
         "link": {
-          "path": "tooling/stack/render.ts",
-          "symbol": "Rendered"
+          "path": "tooling/source.ts",
+          "symbol": "gateExit"
         }
       }
     ],
     "arrows": [
       {
-        "name": "renderConfig",
-        "from": "ConfigurationInputs",
-        "to": "RenderedConfiguration",
+        "name": "gateExit",
+        "from": "GateReport",
+        "to": "CommandResult",
         "link": {
-          "path": "tooling/stack/render.ts",
-          "symbol": "renderConfig"
+          "path": "tooling/source.ts",
+          "symbol": "gateExit"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Structural equality of parsed configuration values after placeholder substitution.",
+    "equality": "Structural equality of ordered diagnostic and pending strings, and exact command exit codes.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The existing pure renderer declares no custom composition, functor or monad. Renderer controls separately check placeholder substitution and preservation."
+        "reason": "One pure admission predicate declares no custom function composition, functor or monad. Real controls separately check refusal and pending command behavior."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The existing pure renderer declares no custom composition, functor or monad. Renderer controls separately check placeholder substitution and preservation."
+        "reason": "One pure admission predicate declares no custom function composition, functor or monad. Real controls separately check refusal and pending command behavior."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The existing pure renderer declares no custom composition, functor or monad. Renderer controls separately check placeholder substitution and preservation."
+        "reason": "One pure admission predicate declares no custom function composition, functor or monad. Real controls separately check refusal and pending command behavior."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The existing pure renderer declares no custom composition, functor or monad. Renderer controls separately check placeholder substitution and preservation."
+        "reason": "One pure admission predicate declares no custom function composition, functor or monad. Real controls separately check refusal and pending command behavior."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The existing pure renderer declares no custom composition, functor or monad. Renderer controls separately check placeholder substitution and preservation."
+        "reason": "One pure admission predicate declares no custom function composition, functor or monad. Real controls separately check refusal and pending command behavior."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The existing pure renderer declares no custom composition, functor or monad. Renderer controls separately check placeholder substitution and preservation."
+        "reason": "One pure admission predicate declares no custom function composition, functor or monad. Real controls separately check refusal and pending command behavior."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The existing pure renderer declares no custom composition, functor or monad. Renderer controls separately check placeholder substitution and preservation."
+        "reason": "One pure admission predicate declares no custom function composition, functor or monad. Real controls separately check refusal and pending command behavior."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The existing pure renderer declares no custom composition, functor or monad. Renderer controls separately check placeholder substitution and preservation."
+        "reason": "One pure admission predicate declares no custom function composition, functor or monad. Real controls separately check refusal and pending command behavior."
       }
     ],
-    "typedWitness": "tooling/stack/render.test.ts"
+    "typedWitness": "tooling/code-gates.test.ts"
   },
   "abstraction": {
-    "hides": "Placeholder substitution and observation of the explicitly disabled Studio provider key.",
+    "hides": "Strict command admission after parsed rule diagnostics while exposing every future-layer limitation.",
     "callersKnow": [
-      "The template explicitly contains an empty Studio provider key.",
-      "The supplied rendering values match the template placeholders."
+      "Supply diagnostics from the actual typed rule evaluations.",
+      "Keep pending and advisory notes distinct from strict diagnostics.",
+      "The explicit-empty Studio setting is a separately controlled precondition."
     ],
-    "deletionTest": "Deleting renderConfig duplicates placeholder validation among stack callers. No wrapper is introduced.",
+    "deletionTest": "Deleting gateExit duplicates the strict failure predicate among CLI callers. Removing rule modules duplicates their domain comparisons.",
     "alternatives": [
       {
-        "name": "Omit the configuration field",
-        "rejectedBecause": "The pinned CLI default can restore the environment reference."
+        "name": "Use import text grep",
+        "rejectedBecause": "Aliases, exports and dynamic imports require parsed source information."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/stack/render.ts",
-          "symbol": "renderConfig"
+          "path": "tooling/source.ts",
+          "symbol": "gateExit"
         },
-        "modelAction": "Render"
+        "modelAction": "Evaluate"
       }
     ],
     "omitted": [
-      "The model fixes the accepted explicit-empty configuration. Controls bind that precondition to tracked sources.",
-      "CLI parsing and environment resolution need separate pinned-source sentinel evidence.",
-      "Other fields are preserved through the bounded two-line configuration diff and existing renderer equality controls."
+      "The finite model abstracts parser and rule results as diagnostic presence. All concrete refusal classes require separate controls.",
+      "SQL drift and CLI behavior run through their actual tools, not this report model.",
+      "Configuration preservation is checked by the explicit bounded diff, renderer equality and pinned CLI sentinel evidence."
     ]
   },
   "model": {
-    "module": "formal/programme-gates/ProgrammeGate.tla",
-    "config": "formal/programme-gates/ProgrammeGate.cfg",
+    "module": "formal/programme-gates/CodeGates.tla",
+    "config": "formal/programme-gates/CodeGates.cfg",
     "dependencies": [],
-    "bounds": ["One explicit empty setting and both observation states."],
+    "bounds": [
+      "Three report modes, two diagnostic states, one fixed explicit-empty Studio configuration, and checked or unchecked state."
+    ],
     "fairness": [],
-    "invariants": ["TypeOK", "NoProviderRead"],
+    "invariants": ["TypeOK", "StrictFailure", "FutureIsVisible", "NoProviderRead"],
     "properties": []
   },
   "negative": {
-    "file": "formal/programme-gates/ProgrammeGate.tla",
-    "action": "Render",
-    "original": "providerLookup' = (setting # \"empty\")",
-    "replacement": "providerLookup' = TRUE",
-    "defect": "Rendering an explicit empty setting still performs a provider-key lookup.",
+    "file": "formal/programme-gates/CodeGates.tla",
+    "action": "Evaluate",
+    "original": "exitCode' = IF mode = \"strict\" /\\ violations THEN 1 ELSE 0",
+    "replacement": "exitCode' = 0",
+    "defect": "Strict diagnostics no longer fail the command.",
     "expect": {
       "kind": "invariant",
-      "name": "NoProviderRead"
+      "name": "StrictFailure"
     }
   },
   "limits": [
-    "Finite safety for the explicit-empty Studio setting only.",
-    "Parser, CLI, runtime activation and configuration preservation have separate implementation controls.",
-    "No hosted, readiness, Shipping or merge claim."
+    "Finite report safety under authentic parsed inputs and truthful diagnostics.",
+    "TypeScript, SQL, OS, CLI, provider behavior and runtime authorization remain separate control assumptions.",
+    "No hosted, readiness, Shipping, clean-stop or merge conclusion follows from this model."
   ]
 }

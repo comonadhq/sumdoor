@@ -189,10 +189,11 @@ describe.each(["test", "docs:check"])("%s in package.json composes through gates
 });
 
 describe("test in package.json", () => {
-  test("bun run test runs pgTAP on the local stack beside turbo test, so purpose.test.sql runs in it", () => {
+  test("[control:gate-wiring] bun run test runs pgTAP and boundaries beside turbo test", () => {
     expect(legsOf(rootScript("test"))).toEqual([
       { name: "turbo test", command: "turbo test --continue=dependencies-successful" },
       { name: "pgTAP", command: "bun tooling/pg-tap.ts" },
+      { name: "boundaries", command: "bun tooling/code-gates.ts boundaries" },
     ]);
   });
 });

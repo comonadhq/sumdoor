@@ -268,6 +268,11 @@ Rule: **no job that runs PR code holds a hosted credential.**
 
 | Variable | Local value |
 |---|---|
+| `SUPABASE_SECRET_KEY` | CLI-published local service key. `tooling/auth/sign-in-link.ts` uses it only against the selected local stack. |
+| `BUN_CONFIG_REGISTRY`, `NPM_CONFIG_REGISTRY` | Optional package registry overrides for licence metadata checks. |
+| `HOME`, `PATH` | Host-provided paths passed into isolated stack test processes. |
+| `SUPABASE_AUTH_SMS_TWILIO_AUTH_TOKEN`, `SUPABASE_AUTH_EXTERNAL_APPLE_SECRET` | Optional local CLI configuration references. Their authentication providers remain disabled. |
+| `S3_HOST`, `S3_REGION`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` | Optional local CLI configuration references for the disabled S3 backend. |
 | `NECH_STACK_LANE` | the lane key `a`, `b`, `c` or `ops`, on the first line of a lane's `.env`, written by `stack:new`. `bun run seed` and `bun run reset` read it. It is not set on the default stack, and `dev-bootstrap` refuses a `.env` that sets it (DS-129) |
 | `DATABASE_URL` | `postgresql://nech_api:nech_api@127.0.0.1:54822/postgres` on the default stack; a lane uses its own db port (`56722` · `56822` · `56922` · `57022`) |
 | `SUPABASE_URL` | `http://127.0.0.1:54821` (lanes `+1` of their base) |

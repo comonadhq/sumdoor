@@ -1,35 +1,77 @@
-# Programme Gate configuration obligation
+# Programme Gate verification contract
 
-[criterion:studio-explicit] Default and newly rendered configurations keep Studio enabled and use an explicit empty provider-key setting.
-
-Model artifacts: `formal/programme-gates/ProgrammeGate.tla`, `formal/programme-gates/ProgrammeGate.cfg`, and `formal/programme-gates/spec-drift.json`.
+ADR 0010 D4 ratifies the integrated Proposed engineering records used below.
+Their complete bytes and statuses remain unchanged at integration, base, and candidate.
+The fixed base is `1c3f09743833e1c5251200e25ffc84596364cdcd`.
 
 ### Formal claim
 
-ADR 0010 D4 ratifies the integrated Proposed ADR 0005 D6. Its complete authority bytes remain unchanged.
-ADR 0005 D6 governs the refusal of provider keys outside the accepted Gateway path.
-The Programme Gate configuration input is the template plus the rendering values.
+The Programme Gate aggregate is `GateReport` in `tooling/source.ts`.
+It contains strict diagnostic strings and explicit pending or advisory descriptions.
+`formal/programme-gates/CodeGates.tla` and `formal/programme-gates/CodeGates.cfg` model report admission.
+`formal/programme-gates/spec-drift.json` links the independently declared criteria and controls.
+`StrictFailure` preserves strict refusals. `FutureIsVisible` distinguishes future-layer output from a verified pass.
+`NoProviderRead` preserves the explicit-empty Studio configuration precondition.
+The earlier `ProgrammeGate.tla` and its configuration remain preserved as the initial repair's bounded model.
+The current model chooses three modes and both diagnostic states. It has no fairness or liveness claim.
+It assumes authentic parsed input, the committed configuration precondition, and truthful rule diagnostics.
+It does not prove parser completeness, SQL semantics, TypeScript native process behavior, or vendor configuration semantics.
+The pinned CLI sentinel probe separately establishes empty-value behavior. Renderer controls bind the actual tracked configuration.
+
+[criterion:imports] Packages and applications respect all fifteen context-map import and ownership rules.
+
+[criterion:shared] Lane changes preserve append-only shared sections and foreign sections.
+
+[criterion:environment] Runtime reads and declared configuration match their inventory and refuse runtime-forbidden names.
+
+
+
+
+
+
+
+[criterion:admission] Strict diagnostics produce a failing command and absent future layers stay visibly pending.
+
+[criterion:studio-explicit] Default and fresh rendered configurations keep Studio enabled with an explicit empty provider-key setting.
+
 ### Category composition
 
-`renderConfig` is the pure typed arrow from these inputs to `Rendered`.
-The normal compiler checks its test witness in `tooling/stack/render.test.ts`.
-Equality is structural equality of the parsed configuration, checked by existing renderer controls.
-No custom composition, functor or monad is introduced.
+`gateExit` maps the real typed `GateReport` to an integer command result without I/O.
+Equality is structural equality of ordered diagnostics and pending descriptions.
+`tooling/code-gates.test.ts` is the compiled typed witness for this arrow.
+No custom composition, functor, or monad is introduced. All eight custom law entries are inapplicable.
+The standard array operations preserve diagnostic order and do not create a separate algebra.
+TypeScript parsing uses its native async API at the parser edge. It closes both snapshot and API resources.
+Git, filesystem reads, native parser processes, and console output remain outside the pure rule predicates.
 
 ### Implementation correspondence
 
-`Render` abstracts observation of the Studio provider lookup after rendering the fixed empty setting.
-The implementation control binds that model precondition to the actual default and fresh lane configuration.
-The pinned CLI parser sentinel probe separately checks the meaning of an explicit empty setting.
-The model assumes parser semantics and correct placeholder substitution. It does not model the CLI or its environment.
-`NoProviderRead` requires no lookup after rendering. The negative control changes that observation to a lookup.
-The source file, template, test, manifest and model preserve every other configuration field.
-The unchanged existing renderer equality and planted-change controls check preservation separately.
-Deleting the renderer would duplicate placeholder validation across stack callers.
-A new configuration wrapper would add no rule, so none is introduced.
-No model result proves runtime activation, hosted behavior, readiness, Shipping or merge authority.
+`Evaluate` maps `gateExit` to strict command admission after rule evaluation.
+`boundaryReport` and `sharedEditAllowed` compare typed inputs without I/O.
+`checkEnvironment` obtains TypeScript ASTs before its rule evaluations.
+`printReport` exposes all pending and advisory rows and uses `gateExit` for strict failure.
+`renderConfig` preserves the explicit-empty Studio field during placeholder substitution.
+The parser and each rule's real controls supply correspondence separately from the finite report model.
+The negative model mutation ignores strict diagnostics. It must violate `StrictFailure`.
+A restored positive must return the original state counts.
+
+The source and tooling files map to admission and visible future-state obligations through their actual reports.
+The root scripts preserve the existing composed runner while adding named rule and schema-drift commands.
+The Supabase configuration sources map to the explicit-empty preservation obligation.
+The lane source and layout test retain the same decade data and all distinct DS-112 text guarantees.
+The JOIN repair changes only schema-name discovery and retains qualified DDL controls.
+The deployment additions document existing local reads and do not set credentials.
+The B03 Session record and pending fragment record delivery facts. They change no product authority.
+This contract and manifest bind those obligations to actual changed files. They grant no merge or hosted permission.
+Deleting a rule module would duplicate its contract at its callers. No pass-through runtime framework is added.
+A text-only import grep was rejected because aliases, exports and dynamic imports can cross a context boundary.
 
 ### Verification
 
-Run `tooling/stack/render.test.ts` and the named model control.
-Run every applicable repository gate separately.
+Run the linked controls through the normal compiler and test gates.
+The controls include forbidden inputs and literal accepted outputs, pending states, and actual command exit status.
+Preserve the failing-first controls and current removal-control output outside the checkout.
+Run the current positive, named negative, and restored model. Never substitute a saved receipt.
+Run all profile gates and the full document command with the pinned tools and current recorded synthetic default stack.
+Check non-default preservation after lifecycle effects. Keep earlier histories and all governing ADR bytes unchanged.
+The independent Shipping session owns behavior admission, readiness, every merge, and final cleanup.
