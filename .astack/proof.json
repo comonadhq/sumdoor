@@ -202,6 +202,11 @@
       "path": "tooling/workspace-deps.ts",
       "obligation": "admission",
       "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
+      "path": "docs/product/pending/alex-b03-s2-code-gates.md",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
     }
   ],
   "domain": {
