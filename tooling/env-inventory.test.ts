@@ -151,3 +151,35 @@ test("[control:env-inventory-refusals] runtime Forbidden rows override a planted
     ).diagnostics,
   ).toEqual(["apps/dashboard/src/probe.ts: dashboard: forbidden environment name POSTGRES_URL"]);
 });
+test("[control:env-docker-bindings] Docker instructions retain all bindings and quoted values", async () => {
+  for (const text of [
+    "ENV PORT=3502 OPENAI_API_KEY=sentinel",
+    "ENV PORT=3502 \\\n# continuation comment\n OPENAI_API_KEY=sentinel",
+    "env PORT=3502 OPENAI_API_KEY='sentinel value'",
+  ])
+    expect(
+      (
+        await checkEnvironment(
+          new Map([
+            ["docs/DEPLOYMENT.md", inventory],
+            ["apps/api/Dockerfile", text],
+          ]),
+        )
+      ).diagnostics,
+    ).toEqual(["apps/api/Dockerfile: api: forbidden environment name OPENAI_API_KEY"]);
+  for (const text of [
+    'ENV NODE_ENV="OPENAI_API_KEY=sentinel value" PORT=3502',
+    "ENV NODE_ENV legacy value OPENAI_API_KEY=not-a-binding",
+    "RUN <<'EOF'\nENV OPENAI_API_KEY=not-an-instruction\nEOF\nENV PORT=3502",
+  ])
+    expect(
+      (
+        await checkEnvironment(
+          new Map([
+            ["docs/DEPLOYMENT.md", inventory],
+            ["apps/api/Dockerfile", text],
+          ]),
+        )
+      ).diagnostics,
+    ).toEqual([]);
+});

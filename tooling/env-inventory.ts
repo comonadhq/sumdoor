@@ -125,6 +125,109 @@ function object(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+interface DockerDocument {
+  readonly marker: string;
+  readonly tabs: boolean;
+}
+
+function dockerWords(
+  text: string,
+  escapeCharacter: string,
+): { words: string[]; documents: DockerDocument[]; complete: boolean } {
+  const words: string[] = [];
+  const documents: DockerDocument[] = [];
+  let word = "";
+  let quote: "'" | '"' | undefined;
+  let escaped = false;
+  let active = false;
+  for (let index = 0; index < text.length; index += 1) {
+    const char = text[index];
+    if (char === undefined) break;
+    if (escaped) {
+      word += char;
+      escaped = false;
+      active = true;
+      continue;
+    }
+    if (char === escapeCharacter && quote !== "'") {
+      escaped = true;
+      active = true;
+      continue;
+    }
+    if (quote) {
+      if (char === quote) quote = undefined;
+      else word += char;
+      continue;
+    }
+    if (char === "'" || char === '"') {
+      quote = char;
+      active = true;
+      continue;
+    }
+    if (char === "<" && text[index + 1] === "<") {
+      const match = /^<<(-?)(?:"([^"]+)"|'([^']+)'|([A-Za-z_][A-Za-z0-9_]*))/.exec(
+        text.slice(index),
+      );
+      const marker = match?.[2] ?? match?.[3] ?? match?.[4];
+      if (match && marker) {
+        documents.push({ marker, tabs: match[1] === "-" });
+        word += match[0];
+        active = true;
+        index += match[0].length - 1;
+        continue;
+      }
+    }
+    if (/\s/.test(char)) {
+      if (active) {
+        words.push(word);
+        word = "";
+        active = false;
+      }
+    } else {
+      word += char;
+      active = true;
+    }
+  }
+  if (active) words.push(word);
+  return { words, documents, complete: quote === undefined && !escaped };
+}
+
+function dockerEnvironmentNames(text: string): readonly string[] {
+  const escapeCharacter = /^\s*#\s*escape\s*=\s*([\\`])/m.exec(text)?.[1] ?? "\\";
+  const found = new Set<string>();
+  const documents: DockerDocument[] = [];
+  let continued = "";
+  for (const raw of text.split(/\r?\n/)) {
+    const document = documents[0];
+    if (document) {
+      if ((document.tabs ? raw.replace(/^\t+/, "") : raw) === document.marker) documents.shift();
+      continue;
+    }
+    if (/^\s*#/.test(raw) || raw.trim() === "") continue;
+    const line = raw.trimEnd();
+    continued += line.endsWith(escapeCharacter) ? line.slice(0, -1) : line;
+    if (line.endsWith(escapeCharacter)) continue;
+    const instruction = /^\s*([A-Za-z]+)\s+([\s\S]*)$/.exec(continued);
+    continued = "";
+    if (!instruction?.[1] || instruction[2] === undefined) continue;
+    const kind = instruction[1].toUpperCase();
+    const parsed = dockerWords(instruction[2], escapeCharacter);
+    if (["RUN", "COPY", "ADD"].includes(kind)) documents.push(...parsed.documents);
+    if (kind !== "ENV" && kind !== "ARG") continue;
+    const first = parsed.words[0];
+    if (!parsed.complete || !first) {
+      found.add("<dynamic>");
+      continue;
+    }
+    if (kind === "ARG" || !first.includes("=")) found.add(first.split("=")[0] ?? "<dynamic>");
+    else
+      for (const word of parsed.words)
+        found.add(word.includes("=") ? word.slice(0, word.indexOf("=")) : "<dynamic>");
+  }
+  if (continued !== "") found.add("<dynamic>");
+  return [...found];
+}
+
 function configurationReads(path: string, text: string): readonly string[] {
   const found = new Set<string>();
   const collect = (value: unknown, parents: readonly string[] = []) => {
@@ -149,8 +252,7 @@ function configurationReads(path: string, text: string): readonly string[] {
   else if (/\.json$/.test(path)) collect(z.record(z.string(), z.unknown()).parse(JSON.parse(text)));
   else if (/\.ya?ml$/.test(path)) collect(Bun.YAML.parse(text));
   else if (/Dockerfile$/.test(path))
-    for (const match of text.matchAll(/^\s*(?:ENV|ARG)\s+([A-Z][A-Z0-9_]+)/gm))
-      if (match[1]) found.add(match[1]);
+    for (const name of dockerEnvironmentNames(text)) found.add(name);
   return [...found];
 }
 

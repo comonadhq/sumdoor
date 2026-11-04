@@ -46,7 +46,8 @@
         "env-reverse",
         "env-dynamic",
         "env-global",
-        "env-inventory-refusals"
+        "env-inventory-refusals",
+        "env-docker-bindings"
       ]
     },
     {
