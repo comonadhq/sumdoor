@@ -43,7 +43,7 @@ enabled = true
 enabled = true
 port = {{studio_port}}
 api_url = "http://127.0.0.1"
-openai_api_key = "env(OPENAI_API_KEY)"
+openai_api_key = ""
 
 [local_smtp]
 enabled = true
