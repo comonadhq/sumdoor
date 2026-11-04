@@ -139,3 +139,25 @@ test("[control:model-fallback] every reachable nullish operand keeps the model p
       [],
     );
 });
+test("[control:model-scope] unrelated declarations cannot govern a shadowed model", async () => {
+  const declaration = 'const model = process.env.NECH_MODEL_FAST ?? "anthropic/claude-haiku-5.5";';
+  for (const source of [
+    `${declaration} function choose(model:string){ return gateway(model); }`,
+    `${declaration} { const model = request.model; gateway(model); }`,
+  ])
+    expect((await checkModels(new Map([["apps/api/src/probe.ts", source]]))).diagnostics).toEqual([
+      "apps/api/src/probe.ts: model selection must use NECH_MODEL_FAST or NECH_MODEL_SMART",
+    ]);
+  expect(
+    (
+      await checkModels(
+        new Map([
+          [
+            "apps/api/src/probe.ts",
+            `${declaration} function choose(){ const selected = model; return gateway(selected); }`,
+          ],
+        ]),
+      )
+    ).diagnostics,
+  ).toEqual([]);
+});

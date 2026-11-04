@@ -60,7 +60,8 @@
         "model-config",
         "model-alias",
         "gateway-override",
-        "model-fallback"
+        "model-fallback",
+        "model-scope"
       ]
     },
     {

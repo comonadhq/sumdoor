@@ -16,6 +16,98 @@ function unwrap(value: ts.Expression): ts.Expression {
   return result;
 }
 
+type ModelBinding =
+  | { readonly kind: "constant"; readonly value: ts.Expression }
+  | { readonly kind: "opaque" };
+function functionScope(node: ts.Node): boolean {
+  return (
+    ts.isFunctionDeclaration(node) ||
+    ts.isFunctionExpression(node) ||
+    ts.isArrowFunction(node) ||
+    ts.isMethodDeclaration(node) ||
+    ts.isConstructorDeclaration(node) ||
+    ts.isGetAccessorDeclaration(node) ||
+    ts.isSetAccessorDeclaration(node)
+  );
+}
+function bindingNames(node: ts.Node | undefined): readonly string[] {
+  if (!node) return [];
+  if (ts.isIdentifier(node)) return [node.text];
+  if (ts.isObjectBindingPattern(node) || ts.isArrayBindingPattern(node))
+    return node.elements.flatMap((element) =>
+      ts.isBindingElement(element) ? bindingNames(element.name) : [],
+    );
+  return [];
+}
+function modelBindings(
+  file: ts.SourceFile,
+): ReadonlyMap<ts.Node, ReadonlyMap<string, ModelBinding>> {
+  const scopes = new Map<ts.Node, Map<string, ModelBinding>>();
+  const save = (scope: ts.Node, names: readonly string[], value: ModelBinding) => {
+    let values = scopes.get(scope);
+    if (!values) {
+      values = new Map();
+      scopes.set(scope, values);
+    }
+    for (const name of names) values.set(name, value);
+  };
+  const owner = (node: ts.Node, lexical: boolean): ts.Node => {
+    let scope: ts.Node | undefined = node.parent;
+    while (scope) {
+      if (
+        ts.isSourceFile(scope) ||
+        (lexical &&
+          (ts.isBlock(scope) ||
+            ts.isForStatement(scope) ||
+            ts.isForOfStatement(scope) ||
+            ts.isForInStatement(scope) ||
+            ts.isCaseBlock(scope))) ||
+        (!lexical && functionScope(scope))
+      )
+        return scope;
+      scope = scope.parent;
+    }
+    return file;
+  };
+  walk(file, (node) => {
+    if (ts.isParameterDeclaration(node))
+      save(node.parent, bindingNames(node.name), { kind: "opaque" });
+    if (ts.isVariableDeclaration(node)) {
+      const list = node.parent;
+      const lexical =
+        ts.isVariableDeclarationList(list) &&
+        (list.flags & (ts.NodeFlags.Const | ts.NodeFlags.Let)) !== 0;
+      const scope = ts.isCatchClause(list) ? list : owner(node, lexical);
+      const value: ModelBinding =
+        ts.isVariableDeclarationList(list) &&
+        (list.flags & ts.NodeFlags.Const) !== 0 &&
+        ts.isIdentifier(node.name) &&
+        node.initializer
+          ? { kind: "constant", value: node.initializer }
+          : { kind: "opaque" };
+      save(scope, bindingNames(node.name), value);
+    }
+    if (ts.isFunctionDeclaration(node) && node.name)
+      save(owner(node, true), [node.name.text], { kind: "opaque" });
+    if (ts.isFunctionExpression(node) && node.name)
+      save(node, [node.name.text], { kind: "opaque" });
+  });
+  return scopes;
+}
+function bindingAt(
+  name: string,
+  at: ts.Node,
+  scopes: ReadonlyMap<ts.Node, ReadonlyMap<string, ModelBinding>>,
+): ModelBinding | undefined {
+  let scope: ts.Node | undefined = at;
+  while (scope) {
+    const value = scopes.get(scope)?.get(name);
+    if (value || ts.isSourceFile(scope)) return value;
+    scope = scope.parent;
+  }
+  return undefined;
+}
+
 function constrainedGateway(body: ts.Node): boolean {
   const returned: ts.Expression[] = [];
   if (ts.isBlock(body))
@@ -98,19 +190,10 @@ export async function checkModels(files: Sources): Promise<GateReport> {
       if (ts.isImportSpecifier(node) && (node.propertyName?.text ?? node.name.text) === "gateway")
         gatewayNames.add(node.name.text);
     });
-    const bindings = new Map<string, ts.Expression>();
-    walk(file, (node) => {
-      if (
-        ts.isVariableDeclaration(node) &&
-        ts.isIdentifier(node.name) &&
-        node.initializer &&
-        (node.parent.flags & ts.NodeFlags.Const) !== 0
-      )
-        bindings.set(node.name.text, node.initializer);
-    });
+    const bindings = modelBindings(file);
     const governed = (
       input: ts.Expression,
-      seen: ReadonlySet<string> = new Set(),
+      seen: ReadonlySet<ts.Expression> = new Set(),
       allowDefault = false,
     ): boolean => {
       const expression = unwrap(input);
@@ -133,11 +216,10 @@ export async function checkModels(files: Sources): Promise<GateReport> {
         return (
           governed(expression.left, seen, allowDefault) && governed(expression.right, seen, true)
         );
-      if (ts.isIdentifier(expression) && !seen.has(expression.text)) {
-        const value = bindings.get(expression.text);
-        return (
-          value !== undefined && governed(value, new Set([...seen, expression.text]), allowDefault)
-        );
+      if (ts.isIdentifier(expression)) {
+        const binding = bindingAt(expression.text, expression, bindings);
+        if (!binding || binding.kind === "opaque" || seen.has(binding.value)) return false;
+        return governed(binding.value, new Set([...seen, binding.value]), allowDefault);
       }
       return false;
     };
