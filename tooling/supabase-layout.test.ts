@@ -19,6 +19,7 @@
 // and it does not see a missing header, all of which these rules hold.
 // B03/S1's docs:check legs (migration versions, lane ranges) take over the version and band rules
 // when they land.
+
 import { describe, expect, test } from "bun:test";
 import {
   cpSync,
@@ -31,6 +32,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { LANE_MINUTES } from "./stack/lanes";
 
 const PACKAGE = resolve(import.meta.dir, "../packages/supabase");
 
@@ -56,8 +58,7 @@ export const SPINE_FILES: ReadonlySet<string> = new Set([
   "08_functions.sql",
   "09_realtime.sql",
 ]);
-// Source: docs/product/programme.md §3 rule 8 (migration minute decades).
-export const LANE_MINUTES: Readonly<Record<string, number>> = { ops: 0, a: 1, b: 2, c: 3 };
+
 // Source: docs/product/blocks/B02.md, Contracts › Roles and grants; docs/DEPLOYMENT.md §5.5.
 export const LOCAL_PASSWORDS: Readonly<Record<string, string>> = {
   nech_api: "nech_api",

@@ -140,3 +140,6 @@ export function parseLane(raw: string): LaneArg {
   }
   return { ok: false, problem: `unknown lane ${raw}; ${pick}` };
 }
+
+// Source: docs/product/programme.md §3 rule 8.
+export const LANE_MINUTES: Readonly<Record<string, number>> = { ops: 0, a: 1, b: 2, c: 3 };

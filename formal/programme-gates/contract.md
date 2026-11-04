@@ -24,9 +24,13 @@ The pinned CLI sentinel probe separately establishes empty-value behavior. Rende
 
 [criterion:environment] Runtime reads and declared configuration match their inventory and refuse runtime-forbidden names.
 
+[criterion:models] Governed model ids, supported APIs, and Gateway privacy restrictions remain mandatory.
 
+[criterion:retention] Every declared table has valid complete retention JSON equal to its privacy schedule.
 
+[criterion:dependencies] Manifest aliases and catalogue versions preserve database, never-build, icon, and Tailwind refusals.
 
+[criterion:migrations] Migration versions are unique valid timestamps with exact lane headers and minute decades.
 
 
 
@@ -47,8 +51,8 @@ Git, filesystem reads, native parser processes, and console output remain outsid
 ### Implementation correspondence
 
 `Evaluate` maps `gateExit` to strict command admission after rule evaluation.
-`boundaryReport` and `sharedEditAllowed` compare typed inputs without I/O.
-`checkEnvironment` obtains TypeScript ASTs before its rule evaluations.
+`boundaryReport`, `sharedEditAllowed`, `checkRetention`, `checkDependencies`, and `checkMigrations` compare typed inputs without I/O.
+`checkEnvironment` and `checkModels` obtain TypeScript ASTs before their rule evaluations.
 `printReport` exposes all pending and advisory rows and uses `gateExit` for strict failure.
 `renderConfig` preserves the explicit-empty Studio field during placeholder substitution.
 The parser and each rule's real controls supply correspondence separately from the finite report model.

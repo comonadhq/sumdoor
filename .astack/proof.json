@@ -99,7 +99,37 @@
       "modelRefs": ["StrictFailure", "FutureIsVisible"]
     },
     {
+      "path": "tooling/migration-versions.test.ts",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
+      "path": "tooling/migration-versions.ts",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
+      "path": "tooling/model-ids.test.ts",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
+      "path": "tooling/model-ids.ts",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
       "path": "tooling/package.json",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
+      "path": "tooling/retention.test.ts",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
+      "path": "tooling/retention.ts",
       "obligation": "admission",
       "modelRefs": ["StrictFailure", "FutureIsVisible"]
     },
@@ -109,9 +139,29 @@
       "modelRefs": ["StrictFailure", "FutureIsVisible"]
     },
     {
+      "path": "tooling/stack/lanes.ts",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
       "path": "tooling/stack/render.test.ts",
       "obligation": "studio-explicit",
       "modelRefs": ["NoProviderRead"]
+    },
+    {
+      "path": "tooling/supabase-layout.test.ts",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
+      "path": "tooling/workspace-deps.test.ts",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
+      "path": "tooling/workspace-deps.ts",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
     }
   ],
   "domain": {
@@ -218,7 +268,17 @@
     ],
     "controls": {
       "matrix": "formal/programme-gates/spec-drift.json",
-      "criteria": ["imports", "shared", "environment", "admission", "studio-explicit"]
+      "criteria": [
+        "imports",
+        "shared",
+        "environment",
+        "models",
+        "retention",
+        "dependencies",
+        "migrations",
+        "admission",
+        "studio-explicit"
+      ]
     }
   },
   "category": {

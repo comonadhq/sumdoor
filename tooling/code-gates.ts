@@ -2,8 +2,12 @@ import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 import { checkBoundaries, sharedEditAllowed } from "./boundaries";
 import { checkEnvironment } from "./env-inventory";
+import { checkMigrations } from "./migration-versions";
+import { checkModels } from "./model-ids";
 import { gitEnv, REPO_ROOT } from "./never-name";
+import { checkRetention } from "./retention";
 import { type GateReport, printReport, repositorySources } from "./source";
+import { checkDependencies } from "./workspace-deps";
 
 const root = resolve(Bun.argv[3] ?? REPO_ROOT);
 const sources = repositorySources(root);
@@ -52,6 +56,18 @@ switch (name) {
   }
   case "env-inventory":
     report = await checkEnvironment(sources);
+    break;
+  case "model-ids":
+    report = await checkModels(sources);
+    break;
+  case "retention":
+    report = checkRetention(sources);
+    break;
+  case "workspace-deps":
+    report = checkDependencies(sources);
+    break;
+  case "migration-versions":
+    report = checkMigrations(sources);
     break;
   default:
     console.error(

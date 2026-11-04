@@ -5,7 +5,11 @@
     "tooling/boundaries.test.ts",
     "tooling/code-gates.test.ts",
     "tooling/env-inventory.test.ts",
+    "tooling/migration-versions.test.ts",
+    "tooling/model-ids.test.ts",
+    "tooling/retention.test.ts",
     "tooling/stack/render.test.ts",
+    "tooling/workspace-deps.test.ts",
     "tooling/gates.test.ts"
   ],
   "links": [
@@ -34,6 +38,22 @@
         "env-alias",
         "env-reverse"
       ]
+    },
+    {
+      "criterion": "models",
+      "controls": ["model-retired", "model-refusals", "gateway-positive", "gateway-arrow"]
+    },
+    {
+      "criterion": "retention",
+      "controls": ["retention-disagrees", "retention-shape"]
+    },
+    {
+      "criterion": "dependencies",
+      "controls": ["dependency-icons", "dependency-classes"]
+    },
+    {
+      "criterion": "migrations",
+      "controls": ["migration-duplicate", "migration-lane"]
     },
     {
       "criterion": "admission",
