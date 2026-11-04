@@ -1,4 +1,5 @@
 import * as ts from "typescript/unstable/ast";
+import { parseGraph } from "./forecast/graph";
 import { section } from "./markdown";
 import {
   type GateReport,
@@ -9,6 +10,7 @@ import {
   type Sources,
   walk,
 } from "./source";
+import { LANES as STACK_LANES } from "./stack/lanes";
 
 const PURE = /packages\/(ledger|finance-math|recurring|matching|merchants|geo)\//;
 const DB = /^(?:pg|postgres|drizzle-orm|@nech\/db)(?:\/|$)/;
@@ -31,21 +33,96 @@ const IMPLEMENTED = new Set([
   "pure-packages-have-no-io",
 ]);
 
-export function sharedEditAllowed(before: string, after: string, lane: string): boolean {
-  if (lane === "spine" || before === after) return true;
+function laneSection(
+  text: string,
+  lane: string,
+): { readonly begin: number; readonly end: number } | undefined {
   const markers = [
-    ...before.matchAll(/\/\*\s*(?:═+\s*Lane\s+|─+\s*lane\s+)([ABCabc])\b[\s\S]*?\*\//g),
+    ...text.matchAll(/\/\*\s*(?:═+\s*Lane\s+|─+\s*lane\s+)([ABCabc])\b[\s\S]*?\*\//g),
   ];
   const own = markers.find((marker) => marker[1]?.toLowerCase() === lane);
-  if (!own || own.index === undefined) return false;
+  if (!own || own.index === undefined) return undefined;
   const begin = own.index + own[0].length;
-  const next = markers.find((marker) => (marker.index ?? 0) > begin)?.index ?? before.length;
-  const prefix = before.slice(0, begin);
-  const suffix = before.slice(next);
+  return {
+    begin,
+    end: markers.find((marker) => (marker.index ?? 0) > begin)?.index ?? text.length,
+  };
+}
+
+export function sharedLane(
+  branch: string,
+  sources: Sources,
+  declared?: string,
+): string | undefined {
+  if (/^alex\/s0-/.test(branch)) return "spine";
+  const session = /^alex\/b(\d{2}[a-z]?)-s(\d+[a-z]?)-/.exec(branch);
+  const programme = sources.get("docs/product/programme.md");
+  if (session && programme) {
+    const briefs = new Map<string, string>();
+    for (const [path, text] of sources) {
+      const block = /^docs\/product\/blocks\/(B\d{2}[a-z]?)\.md$/.exec(path)?.[1];
+      if (block) briefs.set(block, text);
+    }
+    return parseGraph(programme, briefs)
+      .sessions.find((row) => row.id === `B${session[1]}/S${session[2]}`)
+      ?.lane.toLowerCase();
+  }
+  if (/^alex\/b0[1-6]-/.test(branch)) return "spine";
+  const known = STACK_LANES.find((lane) => lane === declared);
+  return known === "ops" ? "spine" : known;
+}
+
+export async function catalogueEditAllowed(
+  path: string,
+  lane: string,
+  sources: Sources,
+): Promise<boolean> {
+  if (lane === "spine") return path.startsWith("packages/i18n/messages/");
+  const encoded = /^packages\/i18n\/messages\/[^/]+\/[^/]+\/(a|b|c|spine)(?:\.meta)?\.json$/.exec(
+    path,
+  )?.[1];
+  if (encoded) return encoded === lane;
+  const namespace = /^packages\/i18n\/messages\/[^/]+\/([^/]+?)(?:\.meta)?\.json$/.exec(path)?.[1];
+  const registryPath = "packages/i18n/src/namespaces.ts";
+  const text = sources.get(registryPath);
+  if (!namespace || text === undefined) return false;
+  const own = laneSection(text, lane);
+  if (!own) return false;
+  const file = (await parsedSources(new Map([[registryPath, text]]))).get(registryPath);
+  if (!file) return false;
+  let seen = false;
+  let foreign = false;
+  walk(file, (node) => {
+    if (
+      !ts.isStringLiteralLikeNode(node) ||
+      !(
+        node.text === namespace ||
+        node.text.endsWith(`/${namespace}.json`) ||
+        node.text.endsWith(`/${namespace}.meta.json`)
+      )
+    )
+      return;
+    seen = true;
+    const at = node.getStart(file);
+    if (at < own.begin || at >= own.end) foreign = true;
+  });
+  return seen && !foreign;
+}
+
+export function sharedEditAllowed(before: string, after: string, lane: string): boolean {
+  if (lane === "spine" || before === after) return true;
+  const own = laneSection(before, lane);
+  if (!own) return false;
+  const prefix = before.slice(0, own.begin);
+  const suffix = before.slice(own.end);
   if (!after.startsWith(prefix) || !after.endsWith(suffix)) return false;
-  const previous = before.slice(begin, next).trimEnd();
-  const current = after.slice(begin, suffix.length === 0 ? undefined : -suffix.length);
-  return current.startsWith(previous) && current.length >= previous.length;
+  const previous = before.slice(own.begin, own.end).split("\n");
+  const current = after
+    .slice(own.begin, suffix.length === 0 ? undefined : -suffix.length)
+    .split("\n");
+  let position = 0;
+  for (const line of current) if (line === previous[position]) position += 1;
+  return position === previous.length;
 }
 
 export async function checkBoundaries(files: Sources, contract: string): Promise<GateReport> {

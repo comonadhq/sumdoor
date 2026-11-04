@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
-import { checkBoundaries, sharedEditAllowed } from "./boundaries";
+import { catalogueEditAllowed, checkBoundaries, sharedEditAllowed, sharedLane } from "./boundaries";
 import { checkEnvironment } from "./env-inventory";
 import { checkMigrations } from "./migration-versions";
 import { checkModels } from "./model-ids";
@@ -27,9 +27,7 @@ switch (name) {
         cwd: root,
         env: gitEnv(),
       }).trim();
-    const lane = /alex\/(?:s0-|b0[1-6]-)/.test(branch)
-      ? "spine"
-      : /\blane[/-]([abc])\b/.exec(branch)?.[1];
+    const lane = sharedLane(branch, sources, process.env.NECH_STACK_LANE);
     const diagnostics = [...scanned.diagnostics];
     for (const path of execFileSync("git", ["diff", "--name-only", "origin/main", "--"], {
       encoding: "utf8",
@@ -44,6 +42,7 @@ switch (name) {
           path,
         ) || /\/(?:05_private_helpers|08_functions)\.sql$/.test(path);
       if (!shared || lane === "spine") continue;
+      if (lane && (await catalogueEditAllowed(path, lane, sources))) continue;
       const prior = Bun.spawnSync(["git", "show", `origin/main:${path}`], {
         cwd: root,
         env: gitEnv(),

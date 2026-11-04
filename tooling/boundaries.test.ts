@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { checkBoundaries, sharedEditAllowed } from "./boundaries";
+import { catalogueEditAllowed, checkBoundaries, sharedEditAllowed, sharedLane } from "./boundaries";
+import { repositorySources } from "./source";
 
 const contract = readFileSync(
   new URL("../docs/product/domain/context-map.md", import.meta.url),
@@ -94,6 +95,27 @@ test("[control:shared-append] lane sections permit appends but refuse edits and 
     sharedEditAllowed(before, before.replace("old = 1", "old = 4"), "spine"),
   ]).toEqual([true, false, false, true]);
 });
+test("[control:shared-insertion] adding a tuple value preserves every existing line", () => {
+  const before = '/* ═══ Lane A ═══ */\nconst values = [\n"one",\n];\n/* ═══ Lane B ═══ */\n';
+  expect(sharedEditAllowed(before, before.replace('"one",', '"one",\n"two",'), "a")).toBe(true);
+  expect(sharedEditAllowed(before, before.replace('"one",\n', ""), "a")).toBe(false);
+});
+test("[control:shared-catalogue] catalogue ownership follows lane files and namespace sections", async () => {
+  const files = new Map([
+    [
+      "packages/i18n/src/namespaces.ts",
+      '/* ═══ Lane A ═══ */\nexport const ledger = "ledger";\n/* ═══ Lane B ═══ */\nexport const budgets = "budgets";',
+    ],
+  ]);
+  expect(
+    await Promise.all([
+      catalogueEditAllowed("packages/i18n/messages/en-GB/ui/a.json", "a", files),
+      catalogueEditAllowed("packages/i18n/messages/en-GB/ui/b.json", "a", files),
+      catalogueEditAllowed("packages/i18n/messages/en-GB/ledger.json", "a", files),
+      catalogueEditAllowed("packages/i18n/messages/en-GB/budgets.json", "a", files),
+    ]),
+  ).toEqual([true, false, true, false]);
+});
 test("[control:boundary-alias] declared compiler paths cannot hide application imports", async () => {
   const result = await checkBoundaries(
     new Map([
@@ -164,4 +186,14 @@ test("[control:boundary-catalogue] a new contract rule cannot disappear from the
   expect((await checkBoundaries(new Map(), extended)).diagnostics).toEqual([
     "context-map: unimplemented boundary rule new-contract-rule",
   ]);
+});
+
+test("[control:shared-placement] canonical Session branches use the programme lane and Session crossings", () => {
+  const sources = repositorySources();
+  expect([
+    sharedLane("alex/b07-s1-ledger", sources),
+    sharedLane("alex/b09-s7-export", sources),
+    sharedLane("alex/b06-s1b-primitives", sources),
+    sharedLane("alex/s0-maintenance", sources),
+  ]).toEqual(["a", "c", "spine", "spine"]);
 });

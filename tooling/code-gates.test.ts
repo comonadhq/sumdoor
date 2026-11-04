@@ -73,4 +73,24 @@ test("[control:gate-command] the real boundary command rejects a planted file an
     env: { ...process.env, GITHUB_HEAD_REF: "alex/b06-s1b-primitives" },
   });
   expect(ci.exitCode).toBe(0);
+  const vocabulary = join(root, "packages/db/src/vocabularies.ts");
+  const initial =
+    "/* ═══ Lane A ═══ */\nconst old = 1;\n/* ═══ Lane B ═══ */\nconst foreign = 2;\n";
+  writeFileSync(vocabulary, initial);
+  git(["add", "."]);
+  git([
+    "-c",
+    "user.name=Gate Control",
+    "-c",
+    "user.email=gate@example.invalid",
+    "commit",
+    "-qm",
+    "lane baseline",
+  ]);
+  git(["update-ref", "refs/remotes/origin/main", "HEAD"]);
+  writeFileSync(vocabulary, initial.replace("/* ═══ Lane B", "const appended = 3;\n/* ═══ Lane B"));
+  const lane = Bun.spawnSync([process.execPath, command, "boundaries", root], {
+    env: { ...process.env, GITHUB_HEAD_REF: "alex/b07-s1-ledger", NECH_STACK_LANE: "a" },
+  });
+  expect(lane.exitCode).toBe(0);
 });

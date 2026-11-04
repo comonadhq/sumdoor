@@ -32,7 +32,7 @@
     },
     {
       "criterion": "shared",
-      "controls": ["shared-append"]
+      "controls": ["shared-append", "shared-insertion", "shared-catalogue", "shared-placement"]
     },
     {
       "criterion": "environment",
