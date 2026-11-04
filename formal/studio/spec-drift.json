@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "specs": ["formal/studio/contract.md"],
+  "tests": ["tooling/stack/render.test.ts"],
+  "links": [
+    {
+      "criterion": "STUDIO-empty",
+      "controls": ["studio-empty"]
+    },
+    {
+      "criterion": "STUDIO-enabled",
+      "controls": ["studio-empty"]
+    }
+  ],
+  "exemptions": []
+}
