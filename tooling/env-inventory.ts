@@ -48,9 +48,7 @@ export function environmentReads(file: ts.SourceFile): readonly string[] {
   const aliases = new Set(["env", "source"]);
   const exactAliases = new Set<string>();
   const receiver = (expression: ts.Expression): string | undefined => {
-    let value = expression;
-    while (ts.isParenthesizedExpression(value)) value = value.expression;
-    return access(value)?.join(".");
+    return access(expression)?.join(".");
   };
   const environmentReceiver = (value: string | undefined): boolean =>
     value !== undefined &&

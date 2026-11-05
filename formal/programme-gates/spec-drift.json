@@ -51,7 +51,8 @@
         "env-global",
         "env-inventory-refusals",
         "env-docker-bindings",
-        "env-copied-binding"
+        "env-copied-binding",
+        "env-wrapper"
       ]
     },
     {

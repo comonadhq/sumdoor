@@ -148,3 +148,11 @@ Supported statements are update/set/where, delete/where, and single-row insert/v
 SQL predicates use id and space_id equalities joined by AND. Dynamic predicates and unsupported expressions fail strictly.
 The bounded SQL grammar grants no complete SQL parsing or runtime authorization claim.
 `boundary-category-space` pairs accepted query and SQL writes with global, foreign-Space, unqualified, disjunctive, and job refusals.
+
+### Structural source analysis
+
+The transparent expression subset is parentheses, `as`, type assertions, and `satisfies`.
+These wrappers preserve static access classification. Non-null assertions and optional chains do not establish new authority.
+`env-wrapper` pairs forbidden and permitted reads through the supported wrappers and receiver copies.
+The owner approved structural repair on 2026-11-05. The distinct review starts only after green repairs.
+The two earlier recurring stops remain historical records.

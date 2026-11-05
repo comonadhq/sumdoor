@@ -63,7 +63,20 @@ export function walk(node: ts.Node, visit: (node: ts.Node) => void): void {
   node.forEachChild((child) => walk(child, visit));
 }
 
-export function access(node: ts.Node): readonly string[] | undefined {
+export function normalize(node: ts.Node): ts.Node {
+  let value = node;
+  while (
+    ts.isParenthesizedExpression(value) ||
+    ts.isAsExpression(value) ||
+    ts.isTypeAssertion(value) ||
+    ts.isSatisfiesExpression(value)
+  )
+    value = value.expression;
+  return value;
+}
+
+export function access(input: ts.Node): readonly string[] | undefined {
+  const node = normalize(input);
   if (ts.isIdentifier(node)) return [node.text];
   if (ts.isPropertyAccessExpression(node)) {
     const prefix = access(node.expression);

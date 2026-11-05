@@ -211,3 +211,31 @@ test("[control:env-copied-binding] copied destructuring keeps runtime refusals a
     ).toEqual(expected);
   }
 });
+
+test("[control:env-wrapper] transparent receivers preserve environment classifications", async () => {
+  for (const receiver of [
+    "process.env",
+    "(process.env)",
+    "((process.env) satisfies unknown)",
+    "(copied)",
+  ]) {
+    for (const [name, expected] of [
+      [
+        "DATABASE_URL",
+        ["apps/dashboard/src/probe.ts: dashboard: forbidden environment name DATABASE_URL"],
+      ],
+      ["NEXT_PUBLIC_SUPABASE_URL", []],
+    ] as const) {
+      const report = await checkEnvironment(
+        new Map([
+          ["docs/DEPLOYMENT.md", inventory],
+          [
+            "apps/dashboard/src/probe.ts",
+            `const copied=process.env; const value=${receiver}.${name};`,
+          ],
+        ]),
+      );
+      expect(report.diagnostics).toEqual(expected);
+    }
+  }
+});
