@@ -96,3 +96,52 @@ test("[control:retention-schema-context] unqualified declarations and comments r
     ).toEqual({ diagnostics, pending });
   }
 });
+
+test("[control:retention-directive-names] quoted configuration names cannot retain stale schema authority", () => {
+  const privacy =
+    "## 3. Retention schedule\n| Table | Clause (rules · export) | Lands |\n|---|---|---|\n| `users` | `space_life`, delete · export | B02 |\n| `private.users` | `P90D` from `created_at`, delete · export | B02 |\n";
+  const life = '{"rules":[{"keep":"space_life","action":"delete"}],"export":true}';
+  const timed = '{"rules":[{"keep":"P90D","from":"created_at","action":"delete"}],"export":true}';
+  const path = "packages/supabase/supabase/schemas/03_users.sql";
+  for (const setting of [
+    "set search_path=private",
+    'set "search_path"=private',
+    'set "SEARCH_PATH"=private',
+  ]) {
+    for (const [clause, diagnostics] of [
+      [life, ["private.users: retention differs from PRIVACY.md"]],
+      [timed, []],
+    ] as const) {
+      const sql = `${setting}; create table users(id uuid); comment on table users is 'User. retention: ${clause}';`;
+      expect(
+        checkRetention(
+          new Map([
+            ["docs/PRIVACY.md", privacy],
+            [path, sql],
+          ]),
+        ),
+      ).toEqual({ diagnostics, pending: ["public.users: table not built"] });
+    }
+  }
+  const reset = `set search_path=private; reset "search_path"; create table users(id uuid); comment on table users is 'User. retention: ${timed}';`;
+  expect(
+    checkRetention(
+      new Map([
+        ["docs/PRIVACY.md", privacy],
+        [path, reset],
+      ]),
+    ),
+  ).toEqual({
+    diagnostics: [`${path}: retention cannot resolve an unqualified table schema`],
+    pending: ["public.users: table not built", "private.users: table not built"],
+  });
+  const unrelated = `set "search_path"=private; set statement_timeout='1s'; create table users(id uuid); comment on table users is 'User. retention: ${timed}';`;
+  expect(
+    checkRetention(
+      new Map([
+        ["docs/PRIVACY.md", privacy],
+        [path, unrelated],
+      ]),
+    ),
+  ).toEqual({ diagnostics: [], pending: ["public.users: table not built"] });
+});

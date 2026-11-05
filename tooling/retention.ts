@@ -127,6 +127,37 @@ function sqlStatements(text: string): readonly string[] {
   return statements;
 }
 
+type SchemaDirective =
+  | { readonly kind: "unrelated" }
+  | { readonly kind: "invalidate" }
+  | { readonly kind: "path"; readonly local: boolean; readonly value: string | undefined };
+
+function schemaDirective(statement: string): SchemaDirective {
+  if (!/^(?:set|reset)\b/i.test(statement)) return { kind: "unrelated" };
+  const key = String.raw`(?:"(?:[^"\n]|"")*"|[a-z_][a-z0-9_.]*)`;
+  const decode = (name: string): string =>
+    (name.startsWith('"') ? name.slice(1, -1).replace(/""/g, '"') : name).toLowerCase();
+  if (/^reset\b/i.test(statement)) {
+    const name = new RegExp(`^reset\\b\\s*(${key})\\s*$`, "i").exec(statement)?.[1];
+    return name === undefined ||
+      ["search_path", "role", "session_authorization", "all"].includes(decode(name))
+      ? { kind: "invalidate" }
+      : { kind: "unrelated" };
+  }
+  if (/^set\b\s+session\s+authorization\b/i.test(statement)) return { kind: "invalidate" };
+  const parsed = new RegExp(`^set\\b\\s*(?:(local|session)\\b\\s*)?(${key})([\\s\\S]*)$`, "i").exec(
+    statement,
+  );
+  const rawName = parsed?.[2];
+  if (!parsed || rawName === undefined) return { kind: "invalidate" };
+  const name = decode(rawName);
+  if (["role", "session_authorization"].includes(name)) return { kind: "invalidate" };
+  if (name !== "search_path" && name !== "schema") return { kind: "unrelated" };
+  const tail = parsed[3]?.trim() ?? "";
+  const value = name === "schema" ? tail : /^(?:=\s*|to\b\s*)([\s\S]+)$/i.exec(tail)?.[1];
+  return { kind: "path", local: parsed[1]?.toLowerCase() === "local", value };
+}
+
 function retentionTables(files: Sources): {
   readonly declared: ReadonlySet<string>;
   readonly comments: ReadonlyMap<string, readonly string[]>;
@@ -184,42 +215,47 @@ function retentionTables(files: Sources): {
         localActive = false;
         continue;
       }
-      if (
-        /^(?:savepoint|release|rollback\s+to|reset\s+(?:search_path|all|role|session\s+authorization)|set\s+(?:role|session\s+authorization))\b/i.test(
-          statement,
-        )
-      ) {
+      if (/^(?:savepoint|release|rollback\s+to)\b/i.test(statement)) {
         sessionSchema = undefined;
         localActive = false;
         continue;
       }
-      const setting =
-        /^set\s+(?:(local|session)\s+)?(?:search_path\s*(?:=\s*|to\s+)|schema\s+)([\s\S]+)$/i.exec(
-          statement,
-        );
-      if (setting) {
-        const raw = setting[2]?.trim() ?? "";
-        const wholeLiteral = /^'((?:[^']|'')*)'$/.exec(raw)?.[1];
-        const list = wholeLiteral === undefined ? raw : wholeLiteral.replace(/''/g, "'");
-        const first =
-          /^\s*('(?:[^']|'')*'|"[a-z_][a-z0-9_]*"|[a-z_][a-z0-9_]*)(?=\s*(?:,|$))/i.exec(
-            list,
-          )?.[1] ?? "";
-        const target = first.startsWith("'") ? first.slice(1, -1).replace(/''/g, "'") : first;
-        const decoded = new RegExp(`^${identifier}$`, "i").test(target)
-          ? decode(target)
-          : undefined;
-        const schema = decoded === "public" || decoded === "private" ? decoded : undefined;
-        if (setting[1]?.toLowerCase() === "local") {
-          if (transaction) {
-            localSchema = schema;
-            localActive = true;
-          }
-        } else {
-          sessionSchema = schema;
+      const directive = schemaDirective(statement);
+      switch (directive.kind) {
+        case "unrelated":
+          break;
+        case "invalidate":
+          sessionSchema = undefined;
           localActive = false;
+          continue;
+        case "path": {
+          const raw = directive.value?.trim() ?? "";
+          const wholeLiteral = /^'((?:[^']|'')*)'$/.exec(raw)?.[1];
+          const list = wholeLiteral === undefined ? raw : wholeLiteral.replace(/''/g, "'");
+          const first =
+            /^\s*('(?:[^']|'')*'|"[a-z_][a-z0-9_]*"|[a-z_][a-z0-9_]*)(?=\s*(?:,|$))/i.exec(
+              list,
+            )?.[1] ?? "";
+          const target = first.startsWith("'") ? first.slice(1, -1).replace(/''/g, "'") : first;
+          const decoded = new RegExp(`^${identifier}$`, "i").test(target)
+            ? decode(target)
+            : undefined;
+          const schema = decoded === "public" || decoded === "private" ? decoded : undefined;
+          if (directive.local) {
+            if (transaction) {
+              localSchema = schema;
+              localActive = true;
+            }
+          } else {
+            sessionSchema = schema;
+            localActive = false;
+          }
+          continue;
         }
-        continue;
+        default: {
+          const unhandled: never = directive;
+          throw new Error(`retention: unhandled schema directive ${unhandled}`);
+        }
       }
       if (!/^create\b/i.test(statement) && /\bset_config\s*\(\s*'search_path'/i.test(statement)) {
         sessionSchema = undefined;
@@ -246,7 +282,7 @@ function retentionTables(files: Sources): {
         diagnostics.push(`${path}: unsupported retention table comment`);
     }
   }
-  return { declared, comments, diagnostics };
+  return { declared, comments, diagnostics: [...new Set(diagnostics)] };
 }
 
 export function checkRetention(files: Sources): GateReport {

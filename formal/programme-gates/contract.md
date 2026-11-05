@@ -295,3 +295,9 @@ Schema files use deterministic path order and the repository's public default. E
 Unknown contexts and opaque dynamic table declarations fail strictly. Statement boundaries preserve quoted text, dollar bodies and nested comments, so function configuration is not a top-level search-path change.
 Qualified names retain their schema independently. Comments across the declared sources retain the existing unique-clause and schedule checks.
 This inventories the declared DDL subset. It does not execute procedural SQL, model transactional DDL rollback, or claim complete PostgreSQL semantics.
+
+
+`retention-directive-names` classifies SET and RESET configuration names through one canonical directive view.
+Quoted and unquoted configuration keys preserve the same schema effect. Known unrelated settings preserve context; unresolved schema effects invalidate it.
+The control pairs private-clause agreement and mismatch across spellings, quoted RESET invalidation and an unrelated setting.
+The directive view supplies context facts only. It adds no database authority or full PostgreSQL execution claim.
