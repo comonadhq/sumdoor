@@ -64,6 +64,7 @@
         "gateway-override",
         "model-fallback",
         "model-scope",
+        "model-receiver",
         "gateway-routes",
         "gateway-completion",
         "gateway-expression"

@@ -109,3 +109,10 @@ Each conditional arm must return the wrapper or terminate abruptly before the fi
 Nested function declarations do not contribute returns to their owner.
 Async helpers, generators, loops, switch, and try statements cannot establish supported completion and produce strict helper diagnostics.
 `gateway-completion` pairs complete branches and nested return ownership with bare returns, fall-through, and unsupported statements.
+
+### Model receiver provenance
+
+Model selections support unshadowed process and Bun environment roots, including globalThis, and immutable lexical receiver copies.
+Static named properties and selected-value aliases retain their origin.
+Local objects, parameters, imported roots, cycles, and unsupported receiver expressions produce strict model-selection diagnostics.
+`model-receiver` pairs authentic roots and copied receivers with local, parameter, block, import, and builtin-root shadows.

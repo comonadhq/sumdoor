@@ -231,3 +231,27 @@ test("[control:gateway-expression] concise helpers pass while asynchronous and g
     ]);
   }
 });
+
+test("[control:model-receiver] only authentic lexical environment receivers grant model origin", async () => {
+  for (const source of [
+    'const source={NECH_MODEL_FAST:"openai/gpt-5"}; gateway(source.NECH_MODEL_FAST);',
+    "function choose(source){return gateway(source.NECH_MODEL_FAST);}",
+    "const env=process.env; function choose(env){return gateway(env.NECH_MODEL_FAST);}",
+    'const source=process.env; { const source={NECH_MODEL_FAST:"foreign"}; gateway(source.NECH_MODEL_FAST); }',
+    "function choose(process){return gateway(process.env.NECH_MODEL_FAST);}",
+    'import process from "./fake"; gateway(process.env.NECH_MODEL_FAST);',
+    "gateway(load().NECH_MODEL_FAST);",
+  ]) {
+    expect((await checkModels(new Map([["apps/api/src/probe.ts", source]]))).diagnostics).toEqual([
+      "apps/api/src/probe.ts: model selection must use NECH_MODEL_FAST or NECH_MODEL_SMART",
+    ]);
+  }
+  for (const source of [
+    "gateway(Bun.env.NECH_MODEL_SMART);",
+    'const source=process.env; const copied=source; gateway(copied["NECH_MODEL_FAST"]);',
+    "gateway(globalThis.process.env.NECH_MODEL_FAST);",
+  ])
+    expect((await checkModels(new Map([["apps/api/src/probe.ts", source]]))).diagnostics).toEqual(
+      [],
+    );
+});

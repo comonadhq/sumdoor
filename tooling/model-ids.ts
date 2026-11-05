@@ -70,6 +70,11 @@ function modelBindings(
     return file;
   };
   walk(file, (node) => {
+    if (ts.isImportClause(node) && node.name) save(file, [node.name.text], { kind: "opaque" });
+    if (ts.isImportSpecifier(node) || ts.isNamespaceImport(node))
+      save(file, [node.name.text], { kind: "opaque" });
+    if (ts.isClassDeclaration(node) && node.name)
+      save(owner(node, true), [node.name.text], { kind: "opaque" });
     if (ts.isParameterDeclaration(node))
       save(node.parent, bindingNames(node.name), { kind: "opaque" });
     if (ts.isVariableDeclaration(node)) {
@@ -256,6 +261,23 @@ export async function checkModels(files: Sources): Promise<GateReport> {
         gatewayNames.add(node.name.text);
     });
     const bindings = modelBindings(file);
+    const environmentReceiver = (
+      input: ts.Expression,
+      seen: ReadonlySet<ts.Expression> = new Set(),
+    ): boolean => {
+      const expression = unwrap(input);
+      const path = access(expression);
+      if (path && /^(?:(?:globalThis\.)?(?:process|Bun))\.env$/.test(path.join("."))) {
+        const root = path[0];
+        return root !== undefined && bindingAt(root, expression, bindings) === undefined;
+      }
+      if (ts.isIdentifier(expression)) {
+        const binding = bindingAt(expression.text, expression, bindings);
+        if (binding?.kind !== "constant" || seen.has(binding.value)) return false;
+        return environmentReceiver(binding.value, new Set([...seen, binding.value]));
+      }
+      return false;
+    };
     const governed = (
       input: ts.Expression,
       seen: ReadonlySet<ts.Expression> = new Set(),
@@ -271,7 +293,9 @@ export async function checkModels(files: Sources): Promise<GateReport> {
       const path = access(expression);
       if (
         path &&
-        /^(?:process\.env|Bun\.env|env|source)\.NECH_MODEL_(FAST|SMART)$/.test(path.join("."))
+        /^NECH_MODEL_(FAST|SMART)$/.test(path.at(-1) ?? "") &&
+        (ts.isPropertyAccessExpression(expression) || ts.isElementAccessExpression(expression)) &&
+        environmentReceiver(expression.expression)
       )
         return true;
       if (
