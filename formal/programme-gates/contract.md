@@ -288,3 +288,10 @@ Unquoted Category SQL identifiers use one lexical normalization before INSERT, U
 ASCII unquoted identifier case folds to lowercase. Quoted identifiers remain outside this bounded grammar and fail strictly; quoted text is not folded into an allowance.
 `boundary-sql-identifiers` pairs permitted case variants with foreign-Space, forbidden-column and quoted-identifier refusals.
 This preserves existing column and Space permissions. It adds no SQL runtime authority or full PostgreSQL parser claim.
+
+
+`retention-schema-context` resolves direct table declarations and table comments through the same static schema context.
+Schema files use deterministic path order and the repository's public default. Explicit public/private search paths override it; standard transaction-local scope is restored at transaction end.
+Unknown contexts and opaque dynamic table declarations fail strictly. Statement boundaries preserve quoted text, dollar bodies and nested comments, so function configuration is not a top-level search-path change.
+Qualified names retain their schema independently. Comments across the declared sources retain the existing unique-clause and schedule checks.
+This inventories the declared DDL subset. It does not execute procedural SQL, model transactional DDL rollback, or claim complete PostgreSQL semantics.

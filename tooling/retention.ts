@@ -59,6 +59,196 @@ function scheduleClause(text: string): Retention | undefined {
   return undefined;
 }
 
+function sqlStatements(text: string): readonly string[] {
+  const statements: string[] = [];
+  let statement = "";
+  for (let index = 0; index < text.length; ) {
+    const char = text[index];
+    if (char === undefined) break;
+    if (text.startsWith("--", index)) {
+      const end = text.indexOf("\n", index + 2);
+      index = end < 0 ? text.length : end;
+      statement += " ";
+    } else if (text.startsWith("/*", index)) {
+      let depth = 1;
+      index += 2;
+      while (depth > 0 && index < text.length) {
+        if (text.startsWith("/*", index)) {
+          depth += 1;
+          index += 2;
+        } else if (text.startsWith("*/", index)) {
+          depth -= 1;
+          index += 2;
+        } else index += 1;
+      }
+      if (depth !== 0) throw new Error("retention: unterminated SQL comment");
+      statement += " ";
+    } else if (char === "'" || char === '"') {
+      const start = index;
+      const escaped = char === "'" && /(?:^|\W)e$/i.test(statement);
+      index += 1;
+      let closed = false;
+      while (index < text.length) {
+        if (escaped && text[index] === "\\") {
+          index += 2;
+          continue;
+        }
+        if (text[index] !== char) {
+          index += 1;
+          continue;
+        }
+        if (text[index + 1] === char) {
+          index += 2;
+          continue;
+        }
+        index += 1;
+        closed = true;
+        break;
+      }
+      if (!closed) throw new Error("retention: unterminated SQL quote");
+      statement += text.slice(start, index);
+    } else if (char === "$" && /^\$(?:[a-z_][a-z0-9_]*)?\$/i.test(text.slice(index))) {
+      const marker = /^\$(?:[a-z_][a-z0-9_]*)?\$/i.exec(text.slice(index))?.[0];
+      if (marker === undefined) throw new Error("retention: missing SQL dollar marker");
+      const end = text.indexOf(marker, index + marker.length);
+      if (end < 0) throw new Error("retention: unterminated SQL dollar quote");
+      statement += text.slice(index, end + marker.length);
+      index = end + marker.length;
+    } else if (char === ";") {
+      if (statement.trim()) statements.push(statement.trim());
+      statement = "";
+      index += 1;
+    } else {
+      statement += char;
+      index += 1;
+    }
+  }
+  if (statement.trim()) statements.push(statement.trim());
+  return statements;
+}
+
+function retentionTables(files: Sources): {
+  readonly declared: ReadonlySet<string>;
+  readonly comments: ReadonlyMap<string, readonly string[]>;
+  readonly diagnostics: readonly string[];
+} {
+  const declared = new Set<string>();
+  const comments = new Map<string, string[]>();
+  const diagnostics: string[] = [];
+  const identifier = String.raw`(?:"[a-z_][a-z0-9_]*"|[a-z_][a-z0-9_]*)`;
+  const create = new RegExp(
+    `^create\\s+(?:unlogged\\s+)?table\\s+(?:if\\s+not\\s+exists\\s+)?(${identifier})(?:\\s*\\.\\s*(${identifier}))?(?=\\s|\\()`,
+    "i",
+  );
+  const comment = new RegExp(
+    `^comment\\s+on\\s+table\\s+(${identifier})(?:\\s*\\.\\s*(${identifier}))?\\s+is\\s+'((?:[^']|'')*)'\\s*$`,
+    "i",
+  );
+  const decode = (value: string): string =>
+    value.startsWith('"') ? value.slice(1, -1) : value.toLowerCase();
+  let sessionSchema: string | undefined = "public";
+  let localSchema: string | undefined;
+  let localActive = false;
+  let transaction: { readonly schema: string | undefined } | undefined;
+  for (const [path, text] of [...files].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
+    if (!/^packages\/supabase\/supabase\/schemas\/[^/]+\.sql$/.test(path)) continue;
+    const nameOf = (first: string | undefined, second: string | undefined): string | undefined => {
+      if (first === undefined) {
+        diagnostics.push(`${path}: unsupported retention table identifier`);
+        return undefined;
+      }
+      const schema =
+        second === undefined ? (localActive ? localSchema : sessionSchema) : decode(first);
+      if (schema === undefined) {
+        diagnostics.push(`${path}: retention cannot resolve an unqualified table schema`);
+        return undefined;
+      }
+      return schema === "public" || schema === "private"
+        ? `${schema}.${decode(second ?? first)}`
+        : undefined;
+    };
+    for (const statement of sqlStatements(text)) {
+      if (/^(?:begin|start\s+transaction)\b/i.test(statement)) {
+        transaction = { schema: sessionSchema };
+        localActive = false;
+        continue;
+      }
+      if (/^(?:commit|end)\b/i.test(statement)) {
+        transaction = undefined;
+        localActive = false;
+        continue;
+      }
+      if (/^(?:rollback|abort)\b/i.test(statement) && !/^rollback\s+to\b/i.test(statement)) {
+        if (transaction) sessionSchema = transaction.schema;
+        transaction = undefined;
+        localActive = false;
+        continue;
+      }
+      if (
+        /^(?:savepoint|release|rollback\s+to|reset\s+(?:search_path|all|role|session\s+authorization)|set\s+(?:role|session\s+authorization))\b/i.test(
+          statement,
+        )
+      ) {
+        sessionSchema = undefined;
+        localActive = false;
+        continue;
+      }
+      const setting =
+        /^set\s+(?:(local|session)\s+)?(?:search_path\s*(?:=\s*|to\s+)|schema\s+)([\s\S]+)$/i.exec(
+          statement,
+        );
+      if (setting) {
+        const raw = setting[2]?.trim() ?? "";
+        const wholeLiteral = /^'((?:[^']|'')*)'$/.exec(raw)?.[1];
+        const list = wholeLiteral === undefined ? raw : wholeLiteral.replace(/''/g, "'");
+        const first =
+          /^\s*('(?:[^']|'')*'|"[a-z_][a-z0-9_]*"|[a-z_][a-z0-9_]*)(?=\s*(?:,|$))/i.exec(
+            list,
+          )?.[1] ?? "";
+        const target = first.startsWith("'") ? first.slice(1, -1).replace(/''/g, "'") : first;
+        const decoded = new RegExp(`^${identifier}$`, "i").test(target)
+          ? decode(target)
+          : undefined;
+        const schema = decoded === "public" || decoded === "private" ? decoded : undefined;
+        if (setting[1]?.toLowerCase() === "local") {
+          if (transaction) {
+            localSchema = schema;
+            localActive = true;
+          }
+        } else {
+          sessionSchema = schema;
+          localActive = false;
+        }
+        continue;
+      }
+      if (!/^create\b/i.test(statement) && /\bset_config\s*\(\s*'search_path'/i.test(statement)) {
+        sessionSchema = undefined;
+        localActive = false;
+      }
+      const table = create.exec(statement);
+      if (table) {
+        const name = nameOf(table[1], table[2]);
+        if (name) declared.add(name);
+      } else if (/^create\s+(?:unlogged\s+)?table\b/i.test(statement))
+        diagnostics.push(`${path}: unsupported retention table identifier`);
+      const purpose = comment.exec(statement);
+      if (
+        !table &&
+        !purpose &&
+        !/^comment\s+on\s+table\b/i.test(statement) &&
+        /\b(?:create\s+(?:unlogged\s+)?table|comment\s+on\s+table)\b/i.test(statement)
+      )
+        diagnostics.push(`${path}: unsupported dynamic retention statement`);
+      if (purpose) {
+        const name = nameOf(purpose[1], purpose[2]);
+        if (name) comments.set(name, [...(comments.get(name) ?? []), purpose[3] ?? ""]);
+      } else if (/^comment\s+on\s+table\b/i.test(statement))
+        diagnostics.push(`${path}: unsupported retention table comment`);
+    }
+  }
+  return { declared, comments, diagnostics };
+}
+
 export function checkRetention(files: Sources): GateReport {
   const privacy = files.get("docs/PRIVACY.md");
   if (!privacy) return { diagnostics: ["retention: missing PRIVACY.md"], pending: [] };
@@ -70,55 +260,45 @@ export function checkRetention(files: Sources): GateReport {
       if (match[1])
         schedules.set(match[1].includes(".") ? match[1] : `public.${match[1]}`, cells[1] ?? "");
   }
-  const diagnostics: string[] = [];
-  const declared = new Set<string>();
-  for (const [path, text] of files) {
-    if (!/^packages\/supabase\/supabase\/schemas\/[^/]+\.sql$/.test(path)) continue;
-    const sql = text.replace(/--[^\n]*/g, "");
-    for (const match of sql.matchAll(
-      /\bcreate\s+table\s+(?:if\s+not\s+exists\s+)?"?(public|private)"?\."?([a-z_][a-z0-9_]*)"?/gi,
-    )) {
-      const name = `${match[1]?.toLowerCase()}.${match[2]?.toLowerCase()}`;
-      declared.add(name);
-      const comments = [
-        ...sql.matchAll(
-          /comment\s+on\s+table\s+"?(public|private)"?\."?([a-z_][a-z0-9_]*)"?\s+is\s+'((?:[^']|'')*)'\s*;/gi,
-        ),
-      ].filter((comment) => `${comment[1]?.toLowerCase()}.${comment[2]?.toLowerCase()}` === name);
-      const raw =
-        comments.length === 1
-          ? /retention:\s*(\{[\s\S]*\})\s*$/.exec((comments[0]?.[3] ?? "").replace(/''/g, "'"))?.[1]
-          : undefined;
-      if (!raw) {
-        diagnostics.push(`${name}: missing unique retention clause`);
-        continue;
-      }
-      let data: unknown;
-      try {
-        data = JSON.parse(raw);
-      } catch {
-        diagnostics.push(`${name}: invalid retention JSON`);
-        continue;
-      }
-      const parsed = retention.safeParse(data);
-      if (!parsed.success) {
-        diagnostics.push(`${name}: invalid retention shape`);
-        continue;
-      }
-      const cell = schedules.get(name);
-      if (!cell) {
-        diagnostics.push(`${name}: missing PRIVACY.md schedule`);
-        continue;
-      }
-      const expected = scheduleClause(cell);
-      if (!expected) {
-        diagnostics.push(`${name}: unsupported PRIVACY.md clause: ${cell}`);
-        continue;
-      }
-      if (!isDeepStrictEqual(parsed.data, expected))
-        diagnostics.push(`${name}: retention differs from PRIVACY.md`);
+  const inventory = retentionTables(files);
+  const diagnostics = [...inventory.diagnostics];
+  const declared = inventory.declared;
+  for (const name of declared) {
+    const comments = inventory.comments.get(name) ?? [];
+    const raw =
+      comments.length === 1
+        ? /retention:\s*(\{[\s\S]*\})\s*$/.exec((comments[0] ?? "").replace(/''/g, "'"))?.[1]
+        : undefined;
+    if (!raw) {
+      diagnostics.push(`${name}: missing unique retention clause`);
+      continue;
     }
+    let data: unknown;
+    try {
+      data = JSON.parse(raw);
+    } catch {
+      diagnostics.push(`${name}: invalid retention JSON`);
+      continue;
+    }
+    const parsed = retention.safeParse(data);
+    if (!parsed.success) {
+      diagnostics.push(`${name}: invalid retention shape`);
+      continue;
+    }
+    const cell = schedules.get(name);
+    if (!cell) {
+      diagnostics.push(`${name}: missing PRIVACY.md schedule`);
+      continue;
+    }
+    const expected = scheduleClause(cell);
+    if (!expected) {
+      diagnostics.push(`${name}: unsupported PRIVACY.md clause: ${cell}`);
+      continue;
+    }
+    if (!isDeepStrictEqual(parsed.data, expected))
+      diagnostics.push(`${name}: retention differs from PRIVACY.md`);
   }
+
   return {
     diagnostics,
     pending: [...schedules.keys()]

@@ -42,3 +42,57 @@ test("[control:retention-shape] a clause must be complete and match the schedule
     "public.users: missing unique retention clause",
   ]);
 });
+
+test("[control:retention-schema-context] unqualified declarations and comments retain their static schema", () => {
+  const privacy =
+    "## 3. Retention schedule\n| Table | Clause (rules · export) | Lands |\n|---|---|---|\n| `users` | `space_life`, delete · export | B02 |\n";
+  const clause =
+    'User -- purpose. retention: {"rules":[{"keep":"space_life","action":"delete"}],"export":true}';
+  const matched = `create table users(id uuid); comment on table users is '${clause}';`;
+  const path = "packages/supabase/supabase/schemas/03_users.sql";
+  for (const [sql, schedule, diagnostics, pending] of [
+    [
+      "set search_path=public; create table users(id uuid);",
+      privacy,
+      ["public.users: missing unique retention clause"],
+      [],
+    ],
+    [`set search_path=public; ${matched}`, privacy, [], []],
+    [matched, privacy, [], []],
+    [`set search_path=private; ${matched}`, privacy.replace("`users`", "`private.users`"), [], []],
+    [
+      `set search_path='private','public'; ${matched}`,
+      privacy.replace("`users`", "`private.users`"),
+      [],
+      [],
+    ],
+    [`begin; set local search_path=private; commit; ${matched}`, privacy, [], []],
+    [
+      `create function marker() returns void set search_path=private as $$begin return; end;$$ language plpgsql; ${matched}`,
+      privacy,
+      [],
+      [],
+    ],
+    [
+      "set search_path=unavailable,public; create table users(id uuid);",
+      privacy,
+      [`${path}: retention cannot resolve an unqualified table schema`],
+      ["public.users: table not built"],
+    ],
+    [
+      "do $$begin create table public.users(id uuid); end;$$;",
+      privacy,
+      [`${path}: unsupported dynamic retention statement`],
+      ["public.users: table not built"],
+    ],
+  ] as const) {
+    expect(
+      checkRetention(
+        new Map([
+          ["docs/PRIVACY.md", schedule],
+          [path, sql],
+        ]),
+      ),
+    ).toEqual({ diagnostics, pending });
+  }
+});

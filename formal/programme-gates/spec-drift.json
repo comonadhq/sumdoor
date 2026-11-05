@@ -99,7 +99,7 @@
     },
     {
       "criterion": "retention",
-      "controls": ["retention-disagrees", "retention-shape"]
+      "controls": ["retention-disagrees", "retention-shape", "retention-schema-context"]
     },
     {
       "criterion": "dependencies",
