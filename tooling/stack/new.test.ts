@@ -11,8 +11,15 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { parseDownArgs } from "./down";
-import { type StackRepo, stackRepo } from "./fixture";
-import { LANE_PORTS, type Lane, type StackBases } from "./lanes";
+import { FIXTURE_BASES, type StackRepo, stackRepo } from "./fixture";
+import {
+  appBlock,
+  blockPorts,
+  LANE_PORTS,
+  type Lane,
+  type StackBases,
+  supabaseBlock,
+} from "./lanes";
 import { parseArgs, refusals, resolveBases, type Situation } from "./new";
 
 const NEW = join(import.meta.dir, "new.ts");
@@ -268,7 +275,13 @@ describe("refusals", () => {
   }
 });
 
-const FREE = ["c", "--base", "59920", "--app-base", "3590"];
+const FREE = [
+  "c",
+  "--base",
+  String(FIXTURE_BASES.supabase),
+  "--app-base",
+  String(FIXTURE_BASES.app),
+];
 const LINKS = ["migrations", "schemas", "seed", "seed.sql", "tests"];
 
 function copiedTemplates(stack: string): string[] | "a link" {
@@ -568,4 +581,34 @@ describe("RUNBOOK §stack:new", () => {
     );
     expect(runbookUsage(readFileSync(RUNBOOK, "utf8"))).toEqual(usage);
   });
+});
+
+test("[control:stack-fixture-port-ownership] fixture ports are excluded from automatic source allocation", () => {
+  const range = /^([0-9]+)\s+([0-9]+)$/.exec(
+    readFileSync("/proc/sys/net/ipv4/ip_local_port_range", "utf8").trim(),
+  );
+  if (!range?.[1] || !range[2]) throw new Error("missing kernel ephemeral port range");
+  const first = Number(range[1]);
+  const last = Number(range[2]);
+  const reserved = readFileSync("/proc/sys/net/ipv4/ip_local_reserved_ports", "utf8")
+    .trim()
+    .split(",")
+    .filter(Boolean)
+    .map((text) => {
+      const parsed = /^([0-9]+)(?:-([0-9]+))?$/.exec(text);
+      if (!parsed?.[1]) throw new Error("invalid kernel reserved port range");
+      return { first: Number(parsed[1]), last: Number(parsed[2] ?? parsed[1]) };
+    });
+  const ports = [
+    ...blockPorts(appBlock(FIXTURE_BASES.app)),
+    ...blockPorts(supabaseBlock(FIXTURE_BASES.supabase)),
+  ];
+  expect(
+    ports.filter(
+      (port) =>
+        port >= first &&
+        port <= last &&
+        !reserved.some((part) => port >= part.first && port <= part.last),
+    ),
+  ).toEqual([]);
 });

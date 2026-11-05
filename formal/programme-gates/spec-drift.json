@@ -145,7 +145,8 @@
         "stack-fixture-collision",
         "stack-fixture-down",
         "stack-fixture-composition",
-        "test-routing"
+        "test-routing",
+        "stack-fixture-port-ownership"
       ]
     },
     {

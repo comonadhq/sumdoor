@@ -3,6 +3,14 @@ import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
+import { FIXTURE_BASES } from "./fixture";
+import { appBlock, blockPorts, supabaseBlock } from "./lanes";
+
+const reservedPorts = [
+  ...blockPorts(appBlock(FIXTURE_BASES.app)),
+  ...blockPorts(supabaseBlock(FIXTURE_BASES.supabase)),
+].join(",");
+
 const root = resolve(import.meta.dir, "../..");
 const docker = Bun.which("docker");
 if (!docker) throw new Error("stack fixture isolation requires Docker");
@@ -50,6 +58,8 @@ try {
       "--rm",
       "--network",
       "none",
+      "--sysctl",
+      `net.ipv4.ip_local_reserved_ports=${reservedPorts}`,
       "--platform",
       "linux/amd64",
       "--name",

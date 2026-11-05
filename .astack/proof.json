@@ -196,7 +196,7 @@
     {
       "path": "tooling/stack/test-fixtures.ts",
       "obligation": "admission",
-      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+      "modelRefs": ["StrictFailure", "FutureIsVisible", "FixturePortsOwned"]
     },
     {
       "path": "tooling/stack/fixture.Dockerfile",
@@ -206,7 +206,7 @@
     {
       "path": "tooling/stack/new.test.ts",
       "obligation": "admission",
-      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+      "modelRefs": ["StrictFailure", "FutureIsVisible", "FixturePortsOwned"]
     },
     {
       "path": "tooling/stack/down.test.ts",
@@ -222,6 +222,11 @@
       "path": "tooling/test-routing.test.ts",
       "obligation": "admission",
       "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
+      "path": "tooling/stack/fixture.ts",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FixturePortsOwned"]
     }
   ],
   "domain": {
@@ -252,6 +257,10 @@
       {
         "name": "DDLRetained",
         "modelRef": "DDLRetained"
+      },
+      {
+        "name": "FixturePortsOwned",
+        "modelRef": "FixturePortsOwned"
       }
     ],
     "adrs": [
@@ -470,6 +479,13 @@
           "symbol": "referencedSchemas"
         },
         "modelAction": "Discover"
+      },
+      {
+        "concrete": {
+          "path": "tooling/stack/test-fixtures.ts",
+          "symbol": "reservedPorts"
+        },
+        "modelAction": "Allocate"
       }
     ],
     "omitted": [
@@ -484,7 +500,8 @@
     "dependencies": [],
     "bounds": [
       "Three report modes, two diagnostic states, one fixed explicit-empty Studio configuration, and checked or unchecked state.",
-      "Two normalized SQL classes and unexamined or classified schema observations."
+      "Two normalized SQL classes and unexamined or classified schema observations.",
+      "One fixture test-port class, one other source-port class, a fixed reservation and allocated/unallocated state. Actual kernel behavior remains separate evidence."
     ],
     "fairness": [],
     "invariants": [
@@ -493,25 +510,27 @@
       "FutureIsVisible",
       "NoProviderRead",
       "JoinAliasExcluded",
-      "DDLRetained"
+      "DDLRetained",
+      "FixturePortsOwned"
     ],
     "properties": []
   },
   "negative": {
     "file": "formal/programme-gates/CodeGates.tla",
-    "action": "Evaluate",
-    "original": "exitCode' = IF mode = \"strict\" /\\ violations THEN 1 ELSE 0",
-    "replacement": "exitCode' = 0",
-    "defect": "Strict diagnostics no longer fail the command.",
+    "action": "Allocate",
+    "original": "automaticPort' \\in ({\"test\", \"free\"} \\ reserved)",
+    "replacement": "automaticPort' \\in {\"test\", \"free\"}",
+    "defect": "Automatic source allocation can consume a fixture-owned test port.",
     "expect": {
       "kind": "invariant",
-      "name": "StrictFailure"
+      "name": "FixturePortsOwned"
     }
   },
   "limits": [
     "Finite report safety under authentic parsed inputs and truthful diagnostics.",
     "TypeScript, SQL, OS, CLI, provider behavior and runtime authorization remain separate control assumptions.",
     "No hosted, readiness, Shipping, clean-stop or merge conclusion follows from this model.",
-    "The report model assumes truthful fixture subprocess results. It proves no network namespace isolation, platform equivalence, or fixture completeness. The unchanged fixture assertions and owned collision controls supply direct evidence."
+    "The report model assumes truthful fixture subprocess results. It proves no network namespace isolation, platform equivalence, or fixture completeness. The unchanged fixture assertions and owned collision controls supply direct evidence.",
+    "FixturePortsOwned assumes the per-namespace kernel reservation is applied. The deterministic kernel read-back and real-listener controls provide concrete evidence; the finite model does not prove Linux TCP behavior."
   ]
 }

@@ -333,3 +333,9 @@ Bundled overlapping mappings may proceed when every mapping selects the same uni
 The internal AliasResolution view distinguishes a candidate from ambiguity. Both static-import consumers retain the existing public resolveImport alternatives.
 The controls pair forbidden-source refusals with permitted selections. Root's runtime correspondence covers fixed source-resolution observations, including expected module failures.
 These rules do not claim complete loader semantics, compiler/runtime equivalence, Cloud precedence or TypeScript configuration inheritance.
+
+
+`stack-fixture-port-ownership` requires the isolated fixture port inventory to be outside automatic client source allocation.
+The runner derives per-namespace reservations from shared fixture bases. The control compares those ports with actual kernel range/reservation read-backs.
+The namespace stays network-none, with no host sysctl change, no changed deadline and unchanged real IPv4/IPv6 refusal assertions.
+FixturePortsOwned checks a bounded allocated/unallocated projection. It assumes the observed namespace reservation; concrete kernel/self-connection/listener controls remain necessary.
