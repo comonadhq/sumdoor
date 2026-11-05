@@ -1,6 +1,6 @@
 import { posix } from "node:path";
 import * as ts from "typescript/unstable/ast";
-import { API } from "typescript/unstable/async";
+import { API, SymbolFlags } from "typescript/unstable/async";
 import { createVirtualFileSystem } from "typescript/unstable/fs";
 import { z } from "zod";
 import { readTexts } from "./docs-check/read";
@@ -25,9 +25,66 @@ export function repositorySources(root = REPO_ROOT): Sources {
   );
 }
 
-export async function parsedSources(sources: Sources): Promise<ReadonlyMap<string, ts.SourceFile>> {
+export type Binding =
+  | { readonly kind: "unbound" }
+  | {
+      readonly kind: "named-import";
+      readonly id: number;
+      readonly module: string;
+      readonly name: string;
+    }
+  | {
+      readonly kind: "parameter";
+      readonly id: number;
+      readonly declaration: ts.ParameterDeclaration;
+    }
+  | { readonly kind: "constant"; readonly id: number; readonly value: ts.Expression }
+  | { readonly kind: "unsupported"; readonly id: number };
+
+export interface SourceAnalysis {
+  readonly files: ReadonlyMap<string, ts.SourceFile>;
+  readonly bindings: ReadonlyMap<ts.Identifier, Binding>;
+}
+
+export function binding(identifier: ts.Identifier, analysis: SourceAnalysis): Binding {
+  const result = analysis.bindings.get(identifier);
+  if (!result) throw new Error("missing extracted lexical binding");
+  return result;
+}
+
+function declaredBinding(id: number, declarations: readonly (ts.Node | undefined)[]): Binding {
+  const [declaration] = declarations;
+  if (declarations.length !== 1 || !declaration) return { kind: "unsupported", id };
+  if (ts.isImportSpecifier(declaration)) {
+    const imported = declaration.parent.parent.parent;
+    if (
+      ts.isImportDeclaration(imported) &&
+      ts.isStringLiteralLikeNode(imported.moduleSpecifier) &&
+      imported.importClause?.phaseModifier === undefined &&
+      !declaration.isTypeOnly
+    )
+      return {
+        kind: "named-import",
+        id,
+        module: imported.moduleSpecifier.text,
+        name: declaration.propertyName?.text ?? declaration.name.text,
+      };
+  }
+  if (ts.isParameterDeclaration(declaration)) return { kind: "parameter", id, declaration };
+  if (
+    ts.isVariableDeclaration(declaration) &&
+    ts.isIdentifier(declaration.name) &&
+    declaration.initializer &&
+    ts.isVariableDeclarationList(declaration.parent) &&
+    (declaration.parent.flags & ts.NodeFlags.Const) !== 0
+  )
+    return { kind: "constant", id, value: declaration.initializer };
+  return { kind: "unsupported", id };
+}
+
+export async function analyzedSources(sources: Sources): Promise<SourceAnalysis> {
   const paths = [...sources.keys()].filter(productionSource);
-  if (paths.length === 0) return new Map();
+  if (paths.length === 0) return { files: new Map(), bindings: new Map() };
   const root = "/nech-source";
   const configPath = `${root}/tsconfig.json`;
   const virtual = Object.fromEntries(
@@ -49,13 +106,55 @@ export async function parsedSources(sources: Sources): Promise<ReadonlyMap<strin
         if (!file) throw new Error(`TypeScript did not parse ${path}`);
         parsed.set(path, file);
       }
-      return parsed;
+      const syntax = await project.program.getSyntacticDiagnostics();
+      if (syntax.length !== 0) throw new Error("source analysis: TypeScript syntax errors");
+      const identifiers: ts.Identifier[] = [];
+      for (const file of parsed.values())
+        walk(file, (node) => {
+          if (ts.isIdentifier(node)) identifiers.push(node);
+        });
+      const symbols = await project.checker.getSymbolAtLocation(identifiers);
+      if (symbols.length !== identifiers.length)
+        throw new Error("incomplete compiler binding batch");
+      const origins = new Map<number, Binding>();
+      const unique = new Map(
+        symbols.flatMap((symbol) => (symbol ? [[symbol.id, symbol] as const] : [])),
+      );
+      await Promise.all(
+        [...unique.values()].map(async (symbol) => {
+          const declarations = await Promise.all(
+            symbol.declarations.map((handle) => handle.resolve()),
+          );
+          origins.set(symbol.id, declaredBinding(symbol.id, declarations));
+        }),
+      );
+      const bindings = new Map<ts.Identifier, Binding>();
+      for (const [index, identifier] of identifiers.entries()) {
+        const symbol = symbols[index];
+        const local =
+          symbol && symbol.declarations.length === 0 && identifier.text === "globalThis"
+            ? await project.checker.resolveName(
+                identifier.text,
+                SymbolFlags.Value | SymbolFlags.Alias,
+                identifier,
+                true,
+              )
+            : symbol;
+        const origin = local ? origins.get(local.id) : ({ kind: "unbound" } as const);
+        if (!origin) throw new Error("missing compiler binding origin");
+        bindings.set(identifier, origin);
+      }
+      return { files: parsed, bindings };
     } finally {
       await snapshot.dispose();
     }
   } finally {
     await api.close();
   }
+}
+
+export async function parsedSources(sources: Sources): Promise<ReadonlyMap<string, ts.SourceFile>> {
+  return (await analyzedSources(sources)).files;
 }
 
 export function walk(node: ts.Node, visit: (node: ts.Node) => void): void {

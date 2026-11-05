@@ -277,3 +277,23 @@ test("[control:gateway-wrappers] helper discovery and ownership share transparen
     }
   }
 });
+
+test("[control:model-lexical] import-equals and loop bindings cannot impersonate builtin roots", async () => {
+  const path = "apps/api/src/probe.ts";
+  for (const [source, diagnostics] of [
+    [
+      'import process = require("./fake"); gateway(process.env.NECH_MODEL_FAST);',
+      [`${path}: model selection must use NECH_MODEL_FAST or NECH_MODEL_SMART`],
+    ],
+    [
+      "function run(values){for(const process of values){gateway(process.env.NECH_MODEL_FAST);}}",
+      [`${path}: model selection must use NECH_MODEL_FAST or NECH_MODEL_SMART`],
+    ],
+    [
+      "function run(values){for(const process of values){} gateway(process.env.NECH_MODEL_FAST);}",
+      [],
+    ],
+  ] as const) {
+    expect(await checkModels(new Map([[path, source]]))).toEqual({ diagnostics, pending: [] });
+  }
+});

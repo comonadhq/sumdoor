@@ -72,7 +72,8 @@
         "gateway-routes",
         "gateway-completion",
         "gateway-expression",
-        "gateway-wrappers"
+        "gateway-wrappers",
+        "model-lexical"
       ]
     },
     {

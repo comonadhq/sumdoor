@@ -160,3 +160,11 @@ The two earlier recurring stops remain historical records.
 Present helper initializers use the same transparent wrappers as static access.
 Discovery and property ownership normalize the same initializer. Unsupported initializers fail strictly.
 `gateway-wrappers` pairs wrapped undefined returns with valid constrained helpers.
+
+`analyzedSources` batches lexical symbol queries in one live compiler snapshot.
+It resolves declaration origins before disposal and closes both snapshot and compiler in `finally`.
+Returned facts contain snapshot-local identities and syntax, with no checker or declaration handles.
+Each call owns new facts. A successful unbound result differs from a compiler failure, which refuses the scan.
+Parameters, named imports, immutable local initializers, and unsupported declarations form a closed binding result.
+Compiler identity proves lexical binding only. Policy modules decide finite value provenance and permitted imports.
+`model-lexical` pairs import-equals and loop shadows with genuine builtin roots outside those scopes.

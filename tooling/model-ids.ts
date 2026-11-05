@@ -1,10 +1,11 @@
 import * as ts from "typescript/unstable/ast";
 import {
   access,
+  analyzedSources,
+  binding,
   type GateReport,
   imports,
   normalize,
-  parsedSources,
   type Sources,
   walk,
 } from "./source";
@@ -14,9 +15,6 @@ const MODEL_DEFAULTS: ReadonlySet<string> = new Set([
   "anthropic/claude-sonnet-5.5",
 ]);
 
-type ModelBinding =
-  | { readonly kind: "constant"; readonly value: ts.Expression }
-  | { readonly kind: "opaque" };
 function functionScope(node: ts.Node): boolean {
   return (
     ts.isFunctionDeclaration(node) ||
@@ -28,89 +26,6 @@ function functionScope(node: ts.Node): boolean {
     ts.isSetAccessorDeclaration(node)
   );
 }
-function bindingNames(node: ts.Node | undefined): readonly string[] {
-  if (!node) return [];
-  if (ts.isIdentifier(node)) return [node.text];
-  if (ts.isObjectBindingPattern(node) || ts.isArrayBindingPattern(node))
-    return node.elements.flatMap((element) =>
-      ts.isBindingElement(element) ? bindingNames(element.name) : [],
-    );
-  return [];
-}
-function modelBindings(
-  file: ts.SourceFile,
-): ReadonlyMap<ts.Node, ReadonlyMap<string, ModelBinding>> {
-  const scopes = new Map<ts.Node, Map<string, ModelBinding>>();
-  const save = (scope: ts.Node, names: readonly string[], value: ModelBinding) => {
-    let values = scopes.get(scope);
-    if (!values) {
-      values = new Map();
-      scopes.set(scope, values);
-    }
-    for (const name of names) values.set(name, value);
-  };
-  const owner = (node: ts.Node, lexical: boolean): ts.Node => {
-    let scope: ts.Node | undefined = node.parent;
-    while (scope) {
-      if (
-        ts.isSourceFile(scope) ||
-        (lexical &&
-          (ts.isBlock(scope) ||
-            ts.isForStatement(scope) ||
-            ts.isForOfStatement(scope) ||
-            ts.isForInStatement(scope) ||
-            ts.isCaseBlock(scope))) ||
-        (!lexical && functionScope(scope))
-      )
-        return scope;
-      scope = scope.parent;
-    }
-    return file;
-  };
-  walk(file, (node) => {
-    if (ts.isImportClause(node) && node.name) save(file, [node.name.text], { kind: "opaque" });
-    if (ts.isImportSpecifier(node) || ts.isNamespaceImport(node))
-      save(file, [node.name.text], { kind: "opaque" });
-    if (ts.isClassDeclaration(node) && node.name)
-      save(owner(node, true), [node.name.text], { kind: "opaque" });
-    if (ts.isParameterDeclaration(node))
-      save(node.parent, bindingNames(node.name), { kind: "opaque" });
-    if (ts.isVariableDeclaration(node)) {
-      const list = node.parent;
-      const lexical =
-        ts.isVariableDeclarationList(list) &&
-        (list.flags & (ts.NodeFlags.Const | ts.NodeFlags.Let)) !== 0;
-      const scope = ts.isCatchClause(list) ? list : owner(node, lexical);
-      const value: ModelBinding =
-        ts.isVariableDeclarationList(list) &&
-        (list.flags & ts.NodeFlags.Const) !== 0 &&
-        ts.isIdentifier(node.name) &&
-        node.initializer
-          ? { kind: "constant", value: node.initializer }
-          : { kind: "opaque" };
-      save(scope, bindingNames(node.name), value);
-    }
-    if (ts.isFunctionDeclaration(node) && node.name)
-      save(owner(node, true), [node.name.text], { kind: "opaque" });
-    if (ts.isFunctionExpression(node) && node.name)
-      save(node, [node.name.text], { kind: "opaque" });
-  });
-  return scopes;
-}
-function bindingAt(
-  name: string,
-  at: ts.Node,
-  scopes: ReadonlyMap<ts.Node, ReadonlyMap<string, ModelBinding>>,
-): ModelBinding | undefined {
-  let scope: ts.Node | undefined = at;
-  while (scope) {
-    const value = scopes.get(scope)?.get(name);
-    if (value || ts.isSourceFile(scope)) return value;
-    scope = scope.parent;
-  }
-  return undefined;
-}
-
 function propertyText(name: ts.PropertyName): string | undefined {
   return ts.isIdentifier(name) || ts.isStringLiteralLikeNode(name) ? name.text : undefined;
 }
@@ -252,17 +167,16 @@ export async function checkModels(files: Sources): Promise<GateReport> {
     };
     inspect(decoded);
   }
-  const parsed = await parsedSources(
+  const analysis = await analyzedSources(
     new Map([...files].filter(([path]) => /^(apps|packages)\//.test(path))),
   );
-  for (const [path, file] of parsed) {
+  for (const [path, file] of analysis.files) {
     const fail = (reason: string) => diagnostics.push(`${path}: ${reason}`);
     const gatewayNames = new Set(["gateway"]);
     walk(file, (node) => {
       if (ts.isImportSpecifier(node) && (node.propertyName?.text ?? node.name.text) === "gateway")
         gatewayNames.add(node.name.text);
     });
-    const bindings = modelBindings(file);
     const environmentReceiver = (
       input: ts.Expression,
       seen: ReadonlySet<ts.Expression> = new Set(),
@@ -270,13 +184,15 @@ export async function checkModels(files: Sources): Promise<GateReport> {
       const expression = normalize(input);
       const path = access(expression);
       if (path && /^(?:(?:globalThis\.)?(?:process|Bun))\.env$/.test(path.join("."))) {
-        const root = path[0];
-        return root !== undefined && bindingAt(root, expression, bindings) === undefined;
+        let root = expression;
+        while (ts.isPropertyAccessExpression(root) || ts.isElementAccessExpression(root))
+          root = normalize(root.expression);
+        return ts.isIdentifier(root) && binding(root, analysis).kind === "unbound";
       }
       if (ts.isIdentifier(expression)) {
-        const binding = bindingAt(expression.text, expression, bindings);
-        if (binding?.kind !== "constant" || seen.has(binding.value)) return false;
-        return environmentReceiver(binding.value, new Set([...seen, binding.value]));
+        const origin = binding(expression, analysis);
+        if (origin.kind !== "constant" || seen.has(origin.value)) return false;
+        return environmentReceiver(origin.value, new Set([...seen, origin.value]));
       }
       return false;
     };
@@ -308,9 +224,9 @@ export async function checkModels(files: Sources): Promise<GateReport> {
           governed(expression.left, seen, allowDefault) && governed(expression.right, seen, true)
         );
       if (ts.isIdentifier(expression)) {
-        const binding = bindingAt(expression.text, expression, bindings);
-        if (!binding || binding.kind === "opaque" || seen.has(binding.value)) return false;
-        return governed(binding.value, new Set([...seen, binding.value]), allowDefault);
+        const origin = binding(expression, analysis);
+        if (origin.kind !== "constant" || seen.has(origin.value)) return false;
+        return governed(origin.value, new Set([...seen, origin.value]), allowDefault);
       }
       return false;
     };
