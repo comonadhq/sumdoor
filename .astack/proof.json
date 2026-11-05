@@ -1,75 +1,85 @@
 {
   "version": 1,
-  "change": "Keep Studio enabled with an explicit empty provider key",
-  "base": "1c3f09743833e1c5251200e25ffc84596364cdcd",
+  "change": "B03 scanner evidence and one bounded renewed review",
+  "base": "fa07e201fa1fe6a02145ed39a54e9ddb2586665f",
   "scope": [
     {
-      "path": "packages/supabase/supabase/config.toml",
-      "obligation": "STUDIO-empty",
-      "modelRefs": ["ExplicitEmpty", "StudioAvailable"]
-    },
-    {
-      "path": "packages/supabase/supabase/config.toml.template",
-      "obligation": "STUDIO-empty",
-      "modelRefs": ["ExplicitEmpty", "StudioAvailable"]
-    },
-    {
-      "path": "tooling/stack/render.test.ts",
-      "obligation": "STUDIO-empty",
-      "modelRefs": ["ExplicitEmpty", "StudioAvailable"]
-    },
-    {
-      "path": "tooling/stack/studio-parser-correspondence.ts",
-      "obligation": "STUDIO-parser",
-      "modelRefs": ["TypeOK", "ExplicitEmpty", "StudioAvailable"]
+      "path": "docs/product/blocks/B03.md",
+      "obligation": "BOARD-admission",
+      "modelRefs": ["Prerequisites", "Evidence", "History", "Bounded", "Clean"]
     },
     {
       "path": ".astack/proof.json",
-      "obligation": "STUDIO-empty",
-      "modelRefs": ["ExplicitEmpty", "StudioAvailable"]
+      "obligation": "BOARD-admission",
+      "modelRefs": ["Prerequisites", "Evidence", "History", "Bounded", "Clean"]
     },
     {
-      "path": "formal/studio/**",
-      "obligation": "STUDIO-empty",
-      "modelRefs": ["ExplicitEmpty", "StudioAvailable"]
+      "path": "formal/b03-board/**",
+      "obligation": "BOARD-admission",
+      "modelRefs": ["Prerequisites", "Evidence", "History", "Bounded", "Clean"]
     }
   ],
   "domain": {
     "context": "Programme",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/stack/render.ts",
-      "symbol": "Rendered"
+      "path": "tooling/markdown.ts",
+      "symbol": "Section"
     },
-    "terms": ["Stack", "Lane", "Spine", "Gate"],
+    "terms": ["Gate", "Session", "Space", "Category"],
     "invariants": [
       {
-        "name": "Explicit empty key",
-        "modelRef": "ExplicitEmpty"
+        "name": "Prerequisites",
+        "modelRef": "Prerequisites"
       },
       {
-        "name": "Studio remains enabled",
-        "modelRef": "StudioAvailable"
+        "name": "Evidence",
+        "modelRef": "Evidence"
+      },
+      {
+        "name": "History",
+        "modelRef": "History"
+      },
+      {
+        "name": "Bounded",
+        "modelRef": "Bounded"
+      },
+      {
+        "name": "Clean",
+        "modelRef": "Clean"
       }
     ],
     "adrs": [
       {
         "file": "docs/adr/0005-trigger-jobs-over-api-services-one-migration-runner-per-runtime-secrets.md",
-        "decision": "D6",
+        "decision": "D1",
         "ratification": {
           "kind": "integrated-proposal",
           "process": {
             "file": "docs/adr/0010-adr-process.md",
             "decision": "D4"
           },
-          "integratedAt": "1c3f09743833e1c5251200e25ffc84596364cdcd",
-          "proofRecord": "formal/studio/contract.md"
+          "integratedAt": "fa07e201fa1fe6a02145ed39a54e9ddb2586665f",
+          "proofRecord": "formal/b03-board/contract.md"
+        }
+      },
+      {
+        "file": "docs/adr/0005-trigger-jobs-over-api-services-one-migration-runner-per-runtime-secrets.md",
+        "decision": "D3",
+        "ratification": {
+          "kind": "integrated-proposal",
+          "process": {
+            "file": "docs/adr/0010-adr-process.md",
+            "decision": "D4"
+          },
+          "integratedAt": "fa07e201fa1fe6a02145ed39a54e9ddb2586665f",
+          "proofRecord": "formal/b03-board/contract.md"
         }
       }
     ],
     "controls": {
-      "matrix": "formal/studio/spec-drift.json",
-      "criteria": ["STUDIO-empty", "STUDIO-enabled", "STUDIO-parser"]
+      "matrix": "formal/b03-board/spec-drift.json",
+      "criteria": ["BOARD-admission", "BOARD-cap"]
     }
   },
   "category": {
@@ -78,138 +88,138 @@
     },
     "objects": [
       {
-        "name": "TemplateAndValues",
+        "name": "Brief",
         "link": {
-          "path": "tooling/stack/render.ts",
-          "symbol": "renderConfig"
+          "path": "tooling/markdown.ts",
+          "symbol": "sectionAt"
         }
       },
       {
-        "name": "Rendered",
+        "name": "Section",
         "link": {
-          "path": "tooling/stack/render.ts",
-          "symbol": "Rendered"
+          "path": "tooling/markdown.ts",
+          "symbol": "Section"
         }
       }
     ],
     "arrows": [
       {
-        "name": "renderConfig",
-        "from": "TemplateAndValues",
-        "to": "Rendered",
+        "name": "sectionAt",
+        "from": "Brief",
+        "to": "Section",
         "link": {
-          "path": "tooling/stack/render.ts",
-          "symbol": "renderConfig"
+          "path": "tooling/markdown.ts",
+          "symbol": "sectionAt"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Structural equality of renderer results and parsed configuration values.",
+    "equality": "Equal section lines and complete preservation of the original brief prefix.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "This single pure arrow introduces no custom composition operator, functor, or monad."
+        "reason": "A single existing pure document arrow adds no custom composition operator, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "This single pure arrow introduces no custom composition operator, functor, or monad."
+        "reason": "A single existing pure document arrow adds no custom composition operator, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "This single pure arrow introduces no custom composition operator, functor, or monad."
+        "reason": "A single existing pure document arrow adds no custom composition operator, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "This single pure arrow introduces no custom composition operator, functor, or monad."
+        "reason": "A single existing pure document arrow adds no custom composition operator, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "This single pure arrow introduces no custom composition operator, functor, or monad."
+        "reason": "A single existing pure document arrow adds no custom composition operator, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "This single pure arrow introduces no custom composition operator, functor, or monad."
+        "reason": "A single existing pure document arrow adds no custom composition operator, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "This single pure arrow introduces no custom composition operator, functor, or monad."
+        "reason": "A single existing pure document arrow adds no custom composition operator, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "This single pure arrow introduces no custom composition operator, functor, or monad."
+        "reason": "A single existing pure document arrow adds no custom composition operator, functor, or monad."
       }
     ],
-    "typedWitness": "tooling/stack/render.test.ts"
+    "typedWitness": "tooling/ledger.ts"
   },
   "abstraction": {
-    "hides": "Placeholder accounting and refusal of unknown or unused names.",
+    "hides": "Fence handling and section boundaries in the existing document reader.",
     "callersKnow": [
-      "Pass a template string and complete readonly value map.",
-      "Inspect the Rendered discriminant before reading text."
+      "Pass brief text, one heading, and a diagnostic name.",
+      "Missing or duplicate headings throw at the document edge."
     ],
-    "deletionTest": "Removing renderConfig duplicates placeholder accounting in each stack caller. No new layer is introduced.",
+    "deletionTest": "Deleting sectionAt duplicates the existing section reader; this change introduces no application layer.",
     "alternatives": [
       {
-        "name": "Omit the key",
-        "rejectedBecause": "The CLI may retain the environment default."
+        "name": "Treat green scanner tests as completeness",
+        "rejectedBecause": "The five corroborated failures remain despite the green suite."
       },
       {
-        "name": "Disable Studio",
-        "rejectedBecause": "The configuration must retain Studio availability."
+        "name": "Start another run without prerequisites",
+        "rejectedBecause": "The owner permits only one run after both prerequisites merge."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/stack/render.test.ts",
-          "symbol": "test"
+          "path": "tooling/markdown.ts",
+          "symbol": "sectionAt"
         },
-        "modelAction": "Admit"
+        "modelAction": "Start"
       }
     ],
     "omitted": [
-      "The parser rule is authenticated separately against pinned CLI source.",
-      "File bytes, process execution, PostgreSQL, UI behavior, and network behavior are outside the model."
+      "The reader resolves the record, while semantic review establishes its meaning.",
+      "Scanner implementation, SQL semantics, roles, RLS, CI, and actual review execution remain outside this model."
     ]
   },
   "model": {
-    "module": "formal/studio/Studio.tla",
-    "config": "formal/studio/Studio.cfg",
+    "module": "formal/b03-board/Board.tla",
+    "config": "formal/b03-board/Board.cfg",
     "dependencies": [],
     "bounds": [
-      "Three configuration sources.",
-      "Three key modes and two environment classes.",
-      "Two enabled values and one admission transition."
+      "Two prerequisite bits, five evidence bits, and one retained-history bit.",
+      "One renewed run and review iterations zero through two.",
+      "One dirty bit records a repair after the last review."
     ],
     "fairness": [],
-    "invariants": ["TypeOK", "ExplicitEmpty", "StudioAvailable"],
+    "invariants": ["TypeOK", "Prerequisites", "Evidence", "History", "Bounded", "Clean"],
     "properties": []
   },
   "negative": {
-    "file": "formal/studio/Studio.tla",
-    "action": "Admit",
-    "original": "/\\ mode = \"empty\"",
-    "replacement": "/\\ mode \\in Modes",
-    "defect": "Admitting an environment reference or omitted field permits a provider key fallback.",
+    "file": "formal/b03-board/Board.tla",
+    "action": "Start",
+    "original": "/\\ board /\\ studio",
+    "replacement": "/\\ TRUE",
+    "defect": "A renewed run starts before both prerequisite merges.",
     "expect": {
       "kind": "invariant",
-      "name": "ExplicitEmpty"
+      "name": "Prerequisites"
     }
   },
   "limits": [
-    "Finite admission safety only, with no liveness claim.",
-    "The sentinel abstracts nonempty environment values, without real credentials.",
-    "The model assumes the independently checked pinned parser behavior.",
-    "Renderer tests, profile gates, and semantic review establish separate correspondence.",
-    "No UI, network, hosted CI, Shipping, readiness, or merge result follows."
+    "Finite admission safety only; no liveness claim.",
+    "Evidence bits assume truthful independently reviewed paired controls.",
+    "No static scanner completeness, TypeScript interpretation, SQL completeness, runtime permissions, or RLS claim.",
+    "The procedure abstracts reviews, not a review runner or its report truth.",
+    "No hosted CI, Shipping, readiness, or merge result follows."
   ]
 }
