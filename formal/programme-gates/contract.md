@@ -251,3 +251,11 @@ The recognized receiver set must not differ between static and computed member d
 `env-receiver-read-composition` generates receiver provenance and member-selection combinations through copied bindings.
 Supported public reads pass. Computed or unsupported governed reads produce the exact strict diagnostic. An unrelated object remains unrelated.
 This control tests their composition. Separate receiver-only and member-only witnesses cannot establish that law.
+
+
+Alias propagation and object-binding reads share one initialized-binding classifier for variables, parameter defaults and binding-element defaults.
+The classifier does not derive permissions from a binding's spelling. The existing receiver predicate retains provenance authority.
+`env-binding-contexts` crosses those declaration contexts with direct and copied receivers and static, computed and rest patterns.
+Supported public reads pass. Forbidden names and unsupported patterns retain strict diagnostics in every declared context.
+Recognized environment-record assignments remain outside the supported declaration grammar and produce a strict unknown-name diagnostic.
+An unrelated object parameter remains unrelated. The bounded controls do not establish complete TypeScript interpretation.

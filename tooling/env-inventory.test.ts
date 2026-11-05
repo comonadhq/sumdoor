@@ -313,3 +313,58 @@ test("[control:env-receiver-read-composition] copied receiver provenance compose
     ).diagnostics,
   ).toEqual([]);
 });
+
+test("[control:env-binding-contexts] declaration contexts preserve governed destructuring reads", async () => {
+  const path = "apps/dashboard/src/probe.ts";
+  const forbidden = `${path}: dashboard: forbidden environment name DATABASE_URL`;
+  const dynamic = `${path}: dashboard: unlisted environment name <dynamic>`;
+  for (const receiver of ["process.env", "copied"]) {
+    for (const [pattern, expected] of [
+      ["{DATABASE_URL:value}", [forbidden]],
+      ["{NEXT_PUBLIC_SUPABASE_URL:value}", []],
+      ["{[selected]:value}", [dynamic]],
+      ["{...value}", [dynamic]],
+    ] as const) {
+      for (const body of [
+        `const ${pattern}=${receiver}; return value;`,
+        `function read(${pattern}=${receiver}){return value;} return read;`,
+        `const holder:{nested?:Record<string,string|undefined>}={}; const {nested:${pattern}=${receiver}}=holder; return value;`,
+      ]) {
+        const source = `const copied=process.env; export function outer(selected:string){${body}}`;
+        expect(
+          (
+            await checkEnvironment(
+              new Map([
+                ["docs/DEPLOYMENT.md", inventory],
+                [path, source],
+              ]),
+            )
+          ).diagnostics,
+        ).toEqual(expected);
+      }
+    }
+  }
+  const assignment = "let value:string|undefined; ({DATABASE_URL:value}=process.env);";
+  expect(
+    (
+      await checkEnvironment(
+        new Map([
+          ["docs/DEPLOYMENT.md", inventory],
+          [path, assignment],
+        ]),
+      )
+    ).diagnostics,
+  ).toEqual([dynamic]);
+  const unrelated =
+    "const record={DATABASE_URL:'synthetic'}; export function read({DATABASE_URL:value}=record){return value;}";
+  expect(
+    (
+      await checkEnvironment(
+        new Map([
+          ["docs/DEPLOYMENT.md", inventory],
+          [path, unrelated],
+        ]),
+      )
+    ).diagnostics,
+  ).toEqual([]);
+});

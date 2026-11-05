@@ -46,6 +46,20 @@ function matches(name: string, pattern: string): boolean {
   return pattern.endsWith("*") ? name.startsWith(pattern.slice(0, -1)) : name === pattern;
 }
 
+function initializedBinding(
+  node: ts.Node,
+): { readonly name: ts.BindingName; readonly initializer: ts.Expression } | undefined {
+  if (
+    (ts.isVariableDeclaration(node) ||
+      ts.isParameterDeclaration(node) ||
+      ts.isBindingElement(node)) &&
+    node.name &&
+    node.initializer
+  )
+    return { name: node.name, initializer: node.initializer };
+  return undefined;
+}
+
 export function environmentReads(file: ts.SourceFile, analysis: SourceAnalysis): readonly string[] {
   const found = new Set<string>();
   const key = (identifier: ts.Identifier): string => {
@@ -73,26 +87,22 @@ export function environmentReads(file: ts.SourceFile, analysis: SourceAnalysis):
   while (changed) {
     changed = false;
     walk(file, (node) => {
-      if (
-        (ts.isVariableDeclaration(node) || ts.isParameterDeclaration(node)) &&
-        node.name &&
-        ts.isIdentifier(node.name) &&
-        node.initializer
-      ) {
-        const value = receiver(node.initializer);
+      const input = initializedBinding(node);
+      if (input && ts.isIdentifier(input.name)) {
+        const value = receiver(input.initializer);
         if (value && (environmentReceiver(value) || aliases.has(value))) {
-          if (!aliases.has(key(node.name))) {
-            aliases.add(key(node.name));
+          if (!aliases.has(key(input.name))) {
+            aliases.add(key(input.name));
             changed = true;
           }
           if (environmentReceiver(value)) {
-            const target = referenceSyntax(node.initializer);
+            const target = referenceSyntax(input.initializer);
             const destination =
               target?.kind === "unsupported" || unsupportedAliases.has(value)
                 ? unsupportedAliases
                 : exactAliases;
-            if (!destination.has(key(node.name))) {
-              destination.add(key(node.name));
+            if (!destination.has(key(input.name))) {
+              destination.add(key(input.name));
               changed = true;
             }
           }
@@ -102,12 +112,12 @@ export function environmentReads(file: ts.SourceFile, analysis: SourceAnalysis):
   }
   walk(file, (node) => {
     if (
-      ts.isVariableDeclaration(node) &&
-      node.initializer &&
-      environmentReceiver(receiver(node.initializer)) &&
-      ts.isIdentifier(node.name)
+      ts.isBinaryExpression(node) &&
+      node.operatorToken.kind >= ts.SyntaxKind.FirstAssignment &&
+      node.operatorToken.kind <= ts.SyntaxKind.LastAssignment &&
+      environmentReceiver(receiver(node.right))
     )
-      aliases.add(key(node.name));
+      found.add("<dynamic>");
     const target = referenceSyntax(node);
     const parts = target?.path;
     const propertyKey = parts?.at(-1);
@@ -137,21 +147,21 @@ export function environmentReads(file: ts.SourceFile, analysis: SourceAnalysis):
       const target = receiver(node.expression);
       if (environmentReceiver(target)) found.add("<dynamic>");
     }
+    const input = initializedBinding(node);
     if (
-      ts.isVariableDeclaration(node) &&
-      ts.isObjectBindingPattern(node.name) &&
-      node.initializer &&
-      environmentReceiver(receiver(node.initializer))
+      input &&
+      ts.isObjectBindingPattern(input.name) &&
+      environmentReceiver(receiver(input.initializer))
     ) {
-      const value = receiver(node.initializer);
+      const value = receiver(input.initializer);
       if (
-        referenceSyntax(node.initializer)?.kind === "unsupported" ||
+        referenceSyntax(input.initializer)?.kind === "unsupported" ||
         (value && unsupportedAliases.has(value))
       ) {
         found.add("<dynamic>");
         return;
       }
-      for (const binding of node.name.elements) {
+      for (const binding of input.name.elements) {
         const name = binding.propertyName ?? binding.name;
         if (binding.dotDotDotToken) found.add("<dynamic>");
         else if (name && (ts.isIdentifier(name) || ts.isStringLiteralLikeNode(name)))
