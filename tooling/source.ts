@@ -157,6 +157,77 @@ export async function parsedSources(sources: Sources): Promise<ReadonlyMap<strin
   return (await analyzedSources(sources)).files;
 }
 
+export function functionScope(
+  node: ts.Node,
+): node is
+  | ts.FunctionDeclaration
+  | ts.FunctionExpression
+  | ts.ArrowFunction
+  | ts.MethodDeclaration
+  | ts.ConstructorDeclaration
+  | ts.GetAccessorDeclaration
+  | ts.SetAccessorDeclaration {
+  return (
+    ts.isFunctionDeclaration(node) ||
+    ts.isFunctionExpression(node) ||
+    ts.isArrowFunction(node) ||
+    ts.isMethodDeclaration(node) ||
+    ts.isConstructorDeclaration(node) ||
+    ts.isGetAccessorDeclaration(node) ||
+    ts.isSetAccessorDeclaration(node)
+  );
+}
+
+export function owningFunction(node: ts.Node) {
+  let current: ts.Node | undefined = node.parent;
+  while (current) {
+    if (functionScope(current)) return current;
+    current = current.parent;
+  }
+  return undefined;
+}
+
+function assignmentTargets(input: ts.Node): readonly ts.Node[] {
+  const node = normalize(input);
+  if (ts.isObjectLiteralExpression(node))
+    return node.properties.flatMap((property) => {
+      if (ts.isPropertyAssignment(property)) return assignmentTargets(property.initializer);
+      if (ts.isShorthandPropertyAssignment(property)) return [property.name];
+      if (ts.isSpreadAssignment(property)) return assignmentTargets(property.expression);
+      return [property];
+    });
+  if (ts.isArrayLiteralExpression(node)) return node.elements.flatMap(assignmentTargets);
+  if (ts.isSpreadElement(node)) return assignmentTargets(node.expression);
+  if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken)
+    return assignmentTargets(node.left);
+  return ts.isOmittedExpression(node) ? [] : [node];
+}
+
+export function mutationTargets(node: ts.Node): readonly ts.Node[] {
+  const targets: ts.Node[] = [];
+  walk(node, (child) => {
+    if (
+      ts.isBinaryExpression(child) &&
+      child.operatorToken.kind >= ts.SyntaxKind.FirstAssignment &&
+      child.operatorToken.kind <= ts.SyntaxKind.LastAssignment
+    )
+      targets.push(...assignmentTargets(child.left));
+    if (
+      (ts.isPrefixUnaryExpression(child) || ts.isPostfixUnaryExpression(child)) &&
+      (child.operator === ts.SyntaxKind.PlusPlusToken ||
+        child.operator === ts.SyntaxKind.MinusMinusToken)
+    )
+      targets.push(...assignmentTargets(child.operand));
+    if (ts.isDeleteExpression(child)) targets.push(...assignmentTargets(child.expression));
+    if (
+      (ts.isForOfStatement(child) || ts.isForInStatement(child)) &&
+      !ts.isVariableDeclarationList(child.initializer)
+    )
+      targets.push(...assignmentTargets(child.initializer));
+  });
+  return targets;
+}
+
 export function walk(node: ts.Node, visit: (node: ts.Node) => void): void {
   visit(node);
   node.forEachChild((child) => walk(child, visit));

@@ -185,3 +185,9 @@ Each query receives authority only from its direct database receiver.
 SQL allowance uses a template as the sole argument of its immediate execute call.
 The scan visits interpolation writes independently. No ancestor search lends database authority.
 `boundary-ancestor` checks unchanged foreign job and Category writers with and without unrelated outer calls.
+
+Context authority uses the compiler parameter identity of the write's owning function.
+Mutation discovery flattens object, array, spread, and default assignment targets.
+Assignments, loop targets, increments, and deletes invalidate changed context, db, and spaceId authority.
+Unsupported targets containing that binding also invalidate it. A distinct shadow cannot invalidate the outer parameter.
+`boundary-mutation` pairs loop shadows and destructuring mutations with a preserved unshadowed receiver after the loop.

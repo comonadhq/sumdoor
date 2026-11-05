@@ -34,7 +34,8 @@
         "boundary-discovery",
         "boundary-unrelated",
         "boundary-alias-predicate",
-        "boundary-ancestor"
+        "boundary-ancestor",
+        "boundary-mutation"
       ]
     },
     {

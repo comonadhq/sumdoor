@@ -431,3 +431,56 @@ test("[control:boundary-ancestor] unrelated ancestor calls cannot authorize an u
     }
   }
 });
+
+test("[control:boundary-mutation] lexical shadows and flattened mutation targets cannot retain context authority", async () => {
+  const path = "apps/api/src/services/enrichment/write.ts";
+  const query = "ctx.db.update(categories).set({name}).where(eq(categories.spaceId,ctx.spaceId))";
+  for (const statement of [
+    "({spaceId:ctx.spaceId}=foreign);",
+    "[ctx.spaceId]=foreign;",
+    "[ctx]=foreign;",
+    "({db:ctx.db}=foreign);",
+    "delete ctx.spaceId;",
+  ]) {
+    expect(
+      (
+        await checkBoundaries(
+          new Map([
+            [path, `export function write(ctx,foreign,name){${statement}return ${query};}`],
+          ]),
+          contract,
+        )
+      ).diagnostics,
+    ).toEqual([
+      `${path}: globals-written-by-platform-or-jobs: global write outside Platform or job body`,
+    ]);
+  }
+  expect(
+    (
+      await checkBoundaries(
+        new Map([
+          [
+            path,
+            `export function write(ctx,foreign,name){for(const ctx of foreign){return ${query};}}`,
+          ],
+        ]),
+        contract,
+      )
+    ).diagnostics,
+  ).toEqual([
+    `${path}: globals-written-by-platform-or-jobs: global write outside Platform or job body`,
+  ]);
+  expect(
+    (
+      await checkBoundaries(
+        new Map([
+          [
+            path,
+            `export function write(ctx,foreign,name){for(const ctx of foreign){ctx.spaceId=name;}return ${query};}`,
+          ],
+        ]),
+        contract,
+      )
+    ).diagnostics,
+  ).toEqual([]);
+});

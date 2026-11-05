@@ -3,6 +3,7 @@ import {
   access,
   analyzedSources,
   binding,
+  functionScope,
   type GateReport,
   imports,
   normalize,
@@ -15,17 +16,6 @@ const MODEL_DEFAULTS: ReadonlySet<string> = new Set([
   "anthropic/claude-sonnet-5.5",
 ]);
 
-function functionScope(node: ts.Node): boolean {
-  return (
-    ts.isFunctionDeclaration(node) ||
-    ts.isFunctionExpression(node) ||
-    ts.isArrowFunction(node) ||
-    ts.isMethodDeclaration(node) ||
-    ts.isConstructorDeclaration(node) ||
-    ts.isGetAccessorDeclaration(node) ||
-    ts.isSetAccessorDeclaration(node)
-  );
-}
 function propertyText(name: ts.PropertyName): string | undefined {
   return ts.isIdentifier(name) || ts.isStringLiteralLikeNode(name) ? name.text : undefined;
 }

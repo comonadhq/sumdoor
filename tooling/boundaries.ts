@@ -4,10 +4,13 @@ import { section } from "./markdown";
 import {
   access,
   analyzedSources,
+  binding,
   type GateReport,
   importPath,
   imports,
+  mutationTargets,
   normalize,
+  owningFunction,
   productionSource,
   reference,
   type SourceAnalysis,
@@ -45,70 +48,37 @@ function declares(name: ts.BindingName | undefined, expected: string): boolean {
     (element) => ts.isBindingElement(element) && declares(element.name, expected),
   );
 }
-function enclosingFunction(
+function contextParameter(
   node: ts.Node,
-): ts.FunctionDeclaration | ts.FunctionExpression | ts.ArrowFunction | undefined {
-  let current: ts.Node | undefined = node.parent;
-  while (current) {
-    if (
-      ts.isFunctionDeclaration(current) ||
-      ts.isFunctionExpression(current) ||
-      ts.isArrowFunction(current)
-    )
-      return current;
-    current = current.parent;
-  }
-  return undefined;
-}
-function contextParameter(node: ts.Node, name: string): ts.ParameterDeclaration | undefined {
-  const owner = enclosingFunction(node);
-  const parameter = owner?.parameters.find(
-    (item) => ts.isIdentifier(item.name) && item.name.text === name,
-  );
-  if (!owner || !parameter) return undefined;
-  let reassigned = false;
-  if (owner.body)
-    walk(owner.body, (child) => {
+  receiver: ts.Identifier,
+  analysis: SourceAnalysis,
+): ts.ParameterDeclaration | undefined {
+  const owner = owningFunction(node);
+  const origin = binding(receiver, analysis);
+  if (!owner || origin.kind !== "parameter" || origin.declaration.parent !== owner || !owner.body)
+    return undefined;
+  for (const target of mutationTargets(owner.body)) {
+    const changed = reference(target);
+    if (changed) {
       if (
-        ts.isBinaryExpression(child) &&
-        child.operatorToken.kind >= ts.SyntaxKind.FirstAssignment &&
-        child.operatorToken.kind <= ts.SyntaxKind.LastAssignment
-      ) {
-        const path = access(child.left);
-        if (path?.[0] === name && (path.length === 1 || path[1] === "db" || path[1] === "spaceId"))
-          reassigned = true;
-      }
-    });
-  if (reassigned) return undefined;
-  let scope: ts.Node | undefined = node.parent;
-  while (scope && scope !== owner) {
-    if (
-      ts.isCatchClause(scope) &&
-      scope.variableDeclaration !== undefined &&
-      declares(scope.variableDeclaration.name, name)
-    )
-      return undefined;
-    if (ts.isBlock(scope)) {
-      for (const statement of scope.statements) {
-        if (
-          ts.isVariableStatement(statement) &&
-          statement.declarationList.declarations.some((decl) => declares(decl.name, name))
-        )
-          return undefined;
-        if (
-          (ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement)) &&
-          statement.name?.text === name
-        )
-          return undefined;
-      }
+        sameBinding(changed.root, receiver, analysis) &&
+        (changed.path.length === 1 || changed.path[1] === "db" || changed.path[1] === "spaceId")
+      )
+        return undefined;
+    } else {
+      let ambiguous = false;
+      walk(target, (child) => {
+        if (ts.isIdentifier(child) && sameBinding(child, receiver, analysis)) ambiguous = true;
+      });
+      if (ambiguous) return undefined;
     }
-    scope = scope.parent;
   }
-  return parameter;
+  return origin.declaration;
 }
 function databaseContext(
   node: ts.Node,
-): { readonly name: string; readonly parameter: ts.ParameterDeclaration } | undefined {
+  analysis: SourceAnalysis,
+): { readonly receiver: ts.Identifier; readonly parameter: ts.ParameterDeclaration } | undefined {
   let call: ts.Node = normalize(node);
   if (ts.isTaggedTemplateExpression(call)) {
     let argument: ts.Node = call;
@@ -130,13 +100,13 @@ function databaseContext(
   if (!ts.isPropertyAccessExpression(method)) return undefined;
   const database = reference(method.expression);
   if (database?.path.length !== 2 || database.path[1] !== "db") return undefined;
-  const parameter = contextParameter(call, database.root.text);
-  return parameter && { name: database.root.text, parameter };
+  const parameter = contextParameter(call, database.root, analysis);
+  return parameter && { receiver: database.root, parameter };
 }
-function canonicalJob(path: string, node: ts.Node): boolean {
+function canonicalJob(path: string, node: ts.Node, analysis: SourceAnalysis): boolean {
   if (!/^apps\/api\/src\/services\/[^/]+\/jobs\/[^/]+\.ts$/.test(path)) return false;
-  const owner = enclosingFunction(node);
-  const context = databaseContext(node);
+  const owner = owningFunction(node);
+  const context = databaseContext(node, analysis);
   return (
     owner !== undefined &&
     ts.isFunctionDeclaration(owner) &&
@@ -156,11 +126,15 @@ const CATEGORY_FIELDS = new Map([
 ]);
 function currentSpace(
   value: ts.Expression,
-  context: { readonly name: string; readonly parameter: ts.ParameterDeclaration },
+  context: { readonly receiver: ts.Identifier; readonly parameter: ts.ParameterDeclaration },
+  analysis: SourceAnalysis,
 ): boolean {
+  const current = reference(value);
   return (
-    access(value)?.join(".") === `${context.name}.spaceId` &&
-    contextParameter(value, context.name) === context.parameter
+    current?.path.length === 2 &&
+    current.path[1] === "spaceId" &&
+    sameBinding(current.root, context.receiver, analysis) &&
+    contextParameter(value, current.root, analysis) === context.parameter
   );
 }
 function operatorAvailable(file: ts.SourceFile, name: string): boolean {
@@ -191,7 +165,7 @@ function categoryQuery(
   file: ts.SourceFile,
   analysis: SourceAnalysis,
 ): boolean {
-  const context = databaseContext(node);
+  const context = databaseContext(node, analysis);
   if (!context || !ts.isPropertyAccessExpression(node.expression)) return false;
   const chain: ts.CallExpression[] = [];
   let cursor: ts.Node = node;
@@ -220,7 +194,7 @@ function categoryQuery(
       const name = property.name.text;
       names.add(name);
       if (insert && name === "spaceId" && ts.isPropertyAssignment(property))
-        space = currentSpace(property.initializer, context);
+        space = currentSpace(property.initializer, context, analysis);
       else if (!fields.has(name) && !(insert && name === "id")) return false;
     }
     return names.size !== 0 && (!insert || space);
@@ -252,7 +226,10 @@ function categoryQuery(
       )
         return { valid: false, scoped: false };
       if (column.path[1] === "spaceId")
-        return { valid: currentSpace(args[1], context), scoped: currentSpace(args[1], context) };
+        return {
+          valid: currentSpace(args[1], context, analysis),
+          scoped: currentSpace(args[1], context, analysis),
+        };
       if (column.path[1] === "id") return { valid: true, scoped: false };
     }
     return { valid: false, scoped: false };
@@ -281,14 +258,14 @@ function categoryQuery(
   }
   return operation === "insert" ? assigned : scoped && (operation === "delete" || assigned);
 }
-function categorySql(node: ts.Node, file: ts.SourceFile): boolean {
+function categorySql(node: ts.Node, file: ts.SourceFile, analysis: SourceAnalysis): boolean {
   if (
     !ts.isTaggedTemplateExpression(node) ||
     node.tag.getText(file) !== "sql" ||
     !operatorAvailable(file, "sql")
   )
     return false;
-  const context = databaseContext(node);
+  const context = databaseContext(node, analysis);
   if (!context) return false;
   const expressions: ts.Expression[] = [];
   let text: string;
@@ -328,7 +305,7 @@ function categorySql(node: ts.Node, file: ts.SourceFile): boolean {
     const value = space === undefined ? undefined : expression(space);
     return (
       value !== undefined &&
-      currentSpace(value, context) &&
+      currentSpace(value, context, analysis) &&
       values.every((part) => expression(part) !== undefined)
     );
   }
@@ -347,7 +324,7 @@ function categorySql(node: ts.Node, file: ts.SourceFile): boolean {
     if (!match?.[1] || !match[2]) return false;
     if (match[1].toLowerCase() === "space_id") {
       const value = expression(match[2]);
-      if (!value || !currentSpace(value, context)) return false;
+      if (!value || !currentSpace(value, context, analysis)) return false;
       scoped = true;
     }
   }
@@ -636,14 +613,14 @@ export function boundaryReport(
             service === "enrichment" &&
             !path.includes("/jobs/") &&
             ((ts.isCallExpression(node) && categoryQuery(node, file, analysis)) ||
-              categorySql(node, file))
+              categorySql(node, file, analysis))
           )
             return;
           fail("globals-written-by-platform-or-jobs", "global write outside Platform or job body");
           return;
         }
         if (service === "platform" || !globalTarget(target)) return;
-        if (jobTargets.has(snake(target)) && canonicalJob(path, node)) return;
+        if (jobTargets.has(snake(target)) && canonicalJob(path, node, analysis)) return;
         fail("globals-written-by-platform-or-jobs", "global write outside Platform or job body");
       };
       const queryCandidate = (node: ts.CallExpression): boolean => {
