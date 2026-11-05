@@ -197,3 +197,85 @@ test("[control:shared-placement] canonical Session branches use the programme la
     sharedLane("alex/s0-maintenance", sources),
   ]).toEqual(["a", "c", "spine", "spine"]);
 });
+
+test("[control:boundary-job-writer] canonical API job bodies write only table-authorized globals", async () => {
+  for (const [path, source, allowed] of [
+    [
+      "apps/api/src/services/fx/jobs/daily.ts",
+      'export function run(payload,ctx){return ctx.db.update(fxRates).set({rate:"1.2"});}',
+      true,
+    ],
+    [
+      "apps/api/src/services/fx/jobs/daily.ts",
+      `export function run(payload,ctx){return ctx.db.execute(sql\`update public.fx_rates set rate = \${payload.rate}\`);}`,
+      true,
+    ],
+    ["apps/api/src/services/fx/jobs/daily.ts", 'db.update(fxRates).set({rate:"1.2"});', false],
+    [
+      "apps/api/src/services/ledger/write.ts",
+      'export function run(payload,ctx){return ctx.db.update(fxRates).set({rate:"1.2"});}',
+      false,
+    ],
+    [
+      "apps/api/src/services/enrichment/jobs/daily.ts",
+      'export function run(payload,ctx){return ctx.db.update(categories).set({name:"probe"});}',
+      false,
+    ],
+    [
+      "apps/api/src/services/enrichment/jobs/daily.ts",
+      `export function run(payload,ctx){return ctx.db.execute(sql\`update public.categories set name = \${payload.name}\`);}`,
+      false,
+    ],
+    [
+      "apps/api/src/services/fx/jobs/daily.ts",
+      'export function run(payload,ctx){ const other={db}; return other.db.update(fxRates).set({rate:"1.2"});}',
+      false,
+    ],
+    [
+      "apps/jobs/src/daily.ts",
+      'export function run(payload,ctx){return ctx.db.update(fxRates).set({rate:"1.2"});}',
+      false,
+    ],
+  ] as const) {
+    const result = await checkBoundaries(new Map([[path, source]]), contract);
+    expect(result.diagnostics).toEqual(
+      allowed
+        ? []
+        : [
+            `${path}: ${path.startsWith("apps/jobs/") ? "jobs-wrap-services-only: database access in job wrapper" : "globals-written-by-platform-or-jobs: global write outside Platform or job body"}`,
+          ],
+    );
+  }
+});
+
+test("[control:boundary-table-origin] local table lookalikes and aliases cannot gain global job authority", async () => {
+  const path = "apps/api/src/services/fx/jobs/daily.ts";
+  expect(
+    (
+      await checkBoundaries(
+        new Map([
+          [
+            path,
+            "export function run(payload,ctx){const fxRates=categories;return ctx.db.update(fxRates).set({name:payload.name});}",
+          ],
+        ]),
+        contract,
+      )
+    ).diagnostics,
+  ).toEqual([`${path}: globals-written-by-platform-or-jobs: unsupported table origin`]);
+  expect(
+    (
+      await checkBoundaries(
+        new Map([
+          [
+            path,
+            'import {categories as fxRates} from "@nech/db"; export function run(payload,ctx){return ctx.db.update(fxRates).set({name:payload.name});}',
+          ],
+        ]),
+        contract,
+      )
+    ).diagnostics,
+  ).toEqual([
+    `${path}: globals-written-by-platform-or-jobs: global write outside Platform or job body`,
+  ]);
+});

@@ -2,6 +2,7 @@ import * as ts from "typescript/unstable/ast";
 import { parseGraph } from "./forecast/graph";
 import { section } from "./markdown";
 import {
+  access,
   type GateReport,
   importPath,
   imports,
@@ -32,6 +33,109 @@ const IMPLEMENTED = new Set([
   "globals-written-by-platform-or-jobs",
   "pure-packages-have-no-io",
 ]);
+
+function declares(name: ts.BindingName | undefined, expected: string): boolean {
+  if (!name) return false;
+  if (ts.isIdentifier(name)) return name.text === expected;
+  return name.elements.some(
+    (element) => ts.isBindingElement(element) && declares(element.name, expected),
+  );
+}
+function enclosingFunction(
+  node: ts.Node,
+): ts.FunctionDeclaration | ts.FunctionExpression | ts.ArrowFunction | undefined {
+  let current: ts.Node | undefined = node.parent;
+  while (current) {
+    if (
+      ts.isFunctionDeclaration(current) ||
+      ts.isFunctionExpression(current) ||
+      ts.isArrowFunction(current)
+    )
+      return current;
+    current = current.parent;
+  }
+  return undefined;
+}
+function contextParameter(node: ts.Node, name: string): ts.ParameterDeclaration | undefined {
+  const owner = enclosingFunction(node);
+  const parameter = owner?.parameters.find(
+    (item) => ts.isIdentifier(item.name) && item.name.text === name,
+  );
+  if (!owner || !parameter) return undefined;
+  let reassigned = false;
+  if (owner.body)
+    walk(owner.body, (child) => {
+      if (
+        ts.isBinaryExpression(child) &&
+        child.operatorToken.kind >= ts.SyntaxKind.FirstAssignment &&
+        child.operatorToken.kind <= ts.SyntaxKind.LastAssignment
+      ) {
+        const path = access(child.left);
+        if (path?.[0] === name && (path.length === 1 || path[1] === "db" || path[1] === "spaceId"))
+          reassigned = true;
+      }
+    });
+  if (reassigned) return undefined;
+  let scope: ts.Node | undefined = node.parent;
+  while (scope && scope !== owner) {
+    if (
+      ts.isCatchClause(scope) &&
+      scope.variableDeclaration !== undefined &&
+      declares(scope.variableDeclaration.name, name)
+    )
+      return undefined;
+    if (ts.isBlock(scope)) {
+      for (const statement of scope.statements) {
+        if (
+          ts.isVariableStatement(statement) &&
+          statement.declarationList.declarations.some((decl) => declares(decl.name, name))
+        )
+          return undefined;
+        if (
+          (ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement)) &&
+          statement.name?.text === name
+        )
+          return undefined;
+      }
+    }
+    scope = scope.parent;
+  }
+  return parameter;
+}
+function databaseContext(
+  node: ts.Node,
+): { readonly name: string; readonly parameter: ts.ParameterDeclaration } | undefined {
+  let current: ts.Node = node;
+  while (!ts.isSourceFile(current)) {
+    if (ts.isCallExpression(current) && ts.isPropertyAccessExpression(current.expression)) {
+      const database = current.expression.expression;
+      if (
+        ts.isPropertyAccessExpression(database) &&
+        database.name.text === "db" &&
+        ts.isIdentifier(database.expression)
+      ) {
+        const parameter = contextParameter(current, database.expression.text);
+        if (parameter) return { name: database.expression.text, parameter };
+      }
+    }
+    if (!current.parent) break;
+    current = current.parent;
+  }
+  return undefined;
+}
+function canonicalJob(path: string, node: ts.Node): boolean {
+  if (!/^apps\/api\/src\/services\/[^/]+\/jobs\/[^/]+\.ts$/.test(path)) return false;
+  const owner = enclosingFunction(node);
+  const context = databaseContext(node);
+  return (
+    owner !== undefined &&
+    ts.isFunctionDeclaration(owner) &&
+    owner.name !== undefined &&
+    owner.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword) === true &&
+    context !== undefined &&
+    owner.parameters[1] === context.parameter
+  );
+}
 
 function laneSection(
   text: string,
@@ -303,33 +407,69 @@ export function boundaryReport(
       )
         fail("private-schema-only-privileged", "private schema access without service authority");
     }
-    if (service) {
-      activated.add("globals-written-by-platform-or-jobs");
-      if (service !== "platform")
-        for (const match of text.matchAll(
-          /\b(?:insert\s+into|update|delete\s+from)\s+(?:public\.)?([a-z_][a-z0-9_]*)/gi,
-        )) {
-          if (match[1] && globalTarget(match[1]))
-            fail(
-              "globals-written-by-platform-or-jobs",
-              "global write outside Platform or job body",
-            );
-        }
-
+    if (service || jobs) {
+      if (service) activated.add("globals-written-by-platform-or-jobs");
+      const jobTargets = new Set(["fx_rates", "institutions", "security_prices"]);
+      const snake = (name: string) =>
+        name.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
+      const authorize = (target: string, node: ts.Node) => {
+        if (jobs) return;
+        if (service === "platform" || !globalTarget(target)) return;
+        if (jobTargets.has(snake(target)) && canonicalJob(path, node)) return;
+        fail("globals-written-by-platform-or-jobs", "global write outside Platform or job body");
+      };
       walk(file, (node) => {
         if (
-          service === "platform" ||
-          !ts.isCallExpression(node) ||
-          !ts.isPropertyAccessExpression(node.expression) ||
-          !["insert", "update", "delete"].includes(node.expression.name.text)
+          jobs &&
+          ts.isCallExpression(node) &&
+          ts.isPropertyAccessExpression(node.expression) &&
+          ["select", "insert", "update", "delete", "execute"].includes(node.expression.name.text)
         )
-          return;
-        const target = node.arguments[0];
-        if (target && ts.isIdentifier(target) && globalTarget(target.text))
-          fail("globals-written-by-platform-or-jobs", "global write outside Platform or job body");
+          fail("jobs-wrap-services-only", "database access in job wrapper");
+        if (
+          ts.isCallExpression(node) &&
+          ts.isPropertyAccessExpression(node.expression) &&
+          ["insert", "update", "delete"].includes(node.expression.name.text)
+        ) {
+          const target = node.arguments[0];
+          if (target && ts.isIdentifier(target)) {
+            let name: string | undefined = target.text;
+            walk(file, (declaration) => {
+              if (
+                (ts.isVariableDeclaration(declaration) || ts.isParameterDeclaration(declaration)) &&
+                declares(declaration.name, target.text)
+              )
+                name = undefined;
+              if (ts.isImportSpecifier(declaration) && declaration.name.text === target.text) {
+                const imported = declaration.parent.parent.parent;
+                if (
+                  !ts.isImportDeclaration(imported) ||
+                  !ts.isStringLiteralLikeNode(imported.moduleSpecifier) ||
+                  !/^@nech\/db(?:\/|$)/.test(imported.moduleSpecifier.text)
+                )
+                  name = undefined;
+                else if (name !== undefined)
+                  name = declaration.propertyName?.text ?? declaration.name.text;
+              }
+            });
+            if (name === undefined)
+              fail("globals-written-by-platform-or-jobs", "unsupported table origin");
+            else authorize(name, node);
+          } else if (!jobs) fail("globals-written-by-platform-or-jobs", "unsupported table origin");
+        }
+        if (ts.isTaggedTemplateExpression(node) || ts.isStringLiteralLikeNode(node)) {
+          const text = ts.isTaggedTemplateExpression(node)
+            ? node.template.getText(file)
+            : node.text;
+          for (const match of text.matchAll(
+            /\b(?:insert\s+into|update|delete\s+from)\s+(?:public\.)?([a-z_][a-z0-9_]*)/gi,
+          )) {
+            if (match[1]) authorize(match[1].toLowerCase(), node);
+          }
+        }
       });
     }
   }
   for (const id of ids) if (!activated.has(id)) pending.push(`${id}: guarded layer not built`);
-  return { diagnostics, pending };
+  return { diagnostics: [...new Set(diagnostics)], pending };
 }

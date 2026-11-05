@@ -25,6 +25,8 @@
         "boundary-positive",
         "boundary-alias",
         "boundary-authority",
+        "boundary-job-writer",
+        "boundary-table-origin",
         "boundary-dynamic",
         "boundary-contracts",
         "boundary-catalogue"

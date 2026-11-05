@@ -116,3 +116,17 @@ Model selections support unshadowed process and Bun environment roots, including
 Static named properties and selected-value aliases retain their origin.
 Local objects, parameters, imported roots, cycles, and unsupported receiver expressions produce strict model-selection diagnostics.
 `model-receiver` pairs authentic roots and copied receivers with local, parameter, block, import, and builtin-root shadows.
+
+### Table writer classification
+
+ADR 0005 D1 and D3 authorize exported API service job bodies with their second context parameter and direct context database calls.
+Only fx_rates, institutions, and security_prices obtain this job allowance.
+The filename and receiver spelling alone cannot grant it.
+Static query targets and SQL write targets use the same table decision.
+Thin job wrappers retain strict database refusal.
+`boundary-job-writer` covers the canonical FX body, SQL equivalence, path impostors, unauthorized receivers, and Category jobs.
+This grammar classifies source structure. It proves no runtime context identity, database role, or RLS behavior.
+
+Query targets support ambient schema identifiers and named imports from the database package.
+Local target definitions and computed target expressions produce strict origin diagnostics.
+Imported table aliases retain their original table authority. `boundary-table-origin` refuses local and imported lookalikes.
