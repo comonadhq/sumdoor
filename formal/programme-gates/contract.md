@@ -203,3 +203,22 @@ The report model still assumes truthful diagnostics. These extraction controls p
 
 `member`, `reference`, and `outerExpression` share the declared wrapper normalizer at query edges.
 `boundary-wrappers` pairs normalized permitted and foreign receivers through target, data, predicate, and chain edges.
+
+### Owned stack fixture isolation
+
+The tooling test command composes host unit tests and isolated stack fixtures through gates.ts.
+Every original new and down fixture executes in an owned container with no network attachments or published ports.
+The container owns its complete loopback namespace on both families, including the four-port and ten-port blocks.
+The source copy contains only declared synthetic fixture inputs. The mount is read-only and temporary paths have one owner.
+The runner needs Docker. Its pinned runtime images provide Bun 1.4.2 and Git 2.39.5 on linux/amd64.
+No npm dependency, host socket mount, privileged mode, product service, real database, or external credential is used.
+All CLI probes, production port constants, failure results, and the five-second per-test limit remain unchanged.
+IPv4 and IPv6 listeners are real listeners inside that namespace. Force refusal and no-side-effect assertions still execute.
+Host unit tests retain their platform. The two isolated fixture files supply Linux namespace coverage, not macOS runtime coverage.
+`stack-fixture-render`, `stack-fixture-collision`, and `stack-fixture-down` retain rendering, listener refusal, and lifecycle assertions.
+A missing Docker prerequisite, image preparation failure, or failed fixture is red. The runner propagates the subprocess result.
+The finite report model assumes truthful diagnostics and subprocess results. It does not establish namespace or scanner correctness.
+
+`stack-fixture-composition` requires the exact composed command, including host and isolated legs.
+Its package-script expectation replaces the earlier single-process command because fixture isolation changes the declared test composition.
+The assertions inside every original stack fixture remain unchanged.

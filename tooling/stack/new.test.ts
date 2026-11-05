@@ -307,7 +307,7 @@ describe("bun run stack:new", () => {
 
   const stackNew = (args: readonly string[]) => repo.bun(["--no-env-file", NEW, ...args]);
 
-  test("--no-start renders the lane config, its links and .env, and starts nothing", () => {
+  test("[control:stack-fixture-render] --no-start renders the lane config, its links and .env, and starts nothing", () => {
     const run = stackNew([...FREE, "--no-start"]);
     expect(run).toEqual({ exitCode: 0, stdout: PORT_MAP, stderr: "" });
     const stack = join(repo.root, "packages/supabase/.stack/c/supabase");
@@ -451,22 +451,25 @@ describe("bun run stack:new", () => {
   test.each([
     ["IPv4", "127.0.0.1", 59925],
     ["IPv6 only", "::1", 59926],
-  ])("refuses a port listening on %s loopback, with or without --force", (_, hostname, port) => {
-    const listener = Bun.listen({ hostname, port, socket: { data() {} } });
-    try {
-      const before = repo.tree();
-      const run = stackNew([...FREE, "--force"]);
-      expect(run).toEqual({
-        exitCode: 2,
-        stdout: "",
-        stderr: `stack:new refused, nothing written:\n  ports already listening: ${port}\n`,
-      });
-      expect(repo.tree()).toEqual(before);
-      expect(repo.calls()).toEqual([]);
-    } finally {
-      listener.stop(true);
-    }
-  });
+  ])(
+    "[control:stack-fixture-collision] refuses a port listening on %s loopback, with or without --force",
+    (_, hostname, port) => {
+      const listener = Bun.listen({ hostname, port, socket: { data() {} } });
+      try {
+        const before = repo.tree();
+        const run = stackNew([...FREE, "--force"]);
+        expect(run).toEqual({
+          exitCode: 2,
+          stdout: "",
+          stderr: `stack:new refused, nothing written:\n  ports already listening: ${port}\n`,
+        });
+        expect(repo.tree()).toEqual(before);
+        expect(repo.calls()).toEqual([]);
+      } finally {
+        listener.stop(true);
+      }
+    },
+  );
 });
 
 describe("bun run seed and bun run reset", () => {

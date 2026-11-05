@@ -6,7 +6,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "lint": "biome check .",
-    "test": "bun test --path-ignore-patterns='ledger.test.ts'"
+    "test": "bun gates.ts \"unit=bun test --path-ignore-patterns='ledger.test.ts|stack/(new|down).test.ts'\" \"stack fixtures=bun stack/test-fixtures.ts\""
   },
   "devDependencies": {
     "@nech/db": "workspace:*",

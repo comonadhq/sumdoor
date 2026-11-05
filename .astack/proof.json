@@ -192,6 +192,31 @@
       "path": "docs/product/pending/alex-b03-s2-code-gates.md",
       "obligation": "admission",
       "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
+      "path": "tooling/stack/test-fixtures.ts",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
+      "path": "tooling/stack/fixture.Dockerfile",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
+      "path": "tooling/stack/new.test.ts",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
+      "path": "tooling/stack/down.test.ts",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
+      "path": "tooling/package-names.test.ts",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
     }
   ],
   "domain": {
@@ -481,6 +506,7 @@
   "limits": [
     "Finite report safety under authentic parsed inputs and truthful diagnostics.",
     "TypeScript, SQL, OS, CLI, provider behavior and runtime authorization remain separate control assumptions.",
-    "No hosted, readiness, Shipping, clean-stop or merge conclusion follows from this model."
+    "No hosted, readiness, Shipping, clean-stop or merge conclusion follows from this model.",
+    "The report model assumes truthful fixture subprocess results. It proves no network namespace isolation, platform equivalence, or fixture completeness. The unchanged fixture assertions and owned collision controls supply direct evidence."
   ]
 }

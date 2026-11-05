@@ -14,7 +14,10 @@
     "tooling/stack/schema-drift.test.ts",
     "tooling/workflow-parity.test.ts",
     "tooling/workspace-deps.test.ts",
-    "tooling/gates.test.ts"
+    "tooling/gates.test.ts",
+    "tooling/stack/new.test.ts",
+    "tooling/stack/down.test.ts",
+    "tooling/package-names.test.ts"
   ],
   "links": [
     {
@@ -105,7 +108,17 @@
     },
     {
       "criterion": "admission",
-      "controls": ["gate-admission", "gate-command", "gate-wiring", "B03-ordinary", "B03-signal"]
+      "controls": [
+        "gate-admission",
+        "gate-command",
+        "gate-wiring",
+        "B03-ordinary",
+        "B03-signal",
+        "stack-fixture-render",
+        "stack-fixture-collision",
+        "stack-fixture-down",
+        "stack-fixture-composition"
+      ]
     },
     {
       "criterion": "studio-explicit",
