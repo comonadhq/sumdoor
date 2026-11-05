@@ -330,3 +330,15 @@ test("[control:model-call-discovery] unsupported callee wrappers cannot hide gov
     expect((await checkModels(new Map([[path, source]]))).diagnostics).toEqual(diagnostics);
   }
 });
+
+test("[control:model-production-closure] imported fixture bodies retain current model refusals", async () => {
+  const files = new Map([
+    ["apps/api/src/probe.ts", 'import {model} from "./__fixtures__/helper"; console.log(model);'],
+    ["apps/api/src/__fixtures__/helper.ts", 'export const model="claude-3-haiku-20240307";'],
+  ]);
+  expect((await checkModels(files)).diagnostics).toEqual([
+    "apps/api/src/__fixtures__/helper.ts: refused model id claude-3-haiku-20240307",
+  ]);
+  files.set("apps/api/src/probe.ts", 'export const marker="unrelated";');
+  expect((await checkModels(files)).diagnostics).toEqual([]);
+});

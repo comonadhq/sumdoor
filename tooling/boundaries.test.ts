@@ -700,3 +700,15 @@ test("[control:boundary-qualified-sql] qualification whitespace cannot hide prot
     ).toEqual([]);
   }
 });
+
+test("[control:boundary-production-closure] imported fixture bodies retain their context rules", async () => {
+  const files = new Map([
+    ["apps/dashboard/src/probe.ts", 'import {value} from "./helper.test"; console.log(value);'],
+    ["apps/dashboard/src/helper.test.ts", 'import db from "postgres"; export const value=db;'],
+  ]);
+  expect((await checkBoundaries(files, contract)).diagnostics).toEqual([
+    "apps/dashboard/src/helper.test.ts: dashboard-never-imports-db: postgres",
+  ]);
+  files.set("apps/dashboard/src/probe.ts", 'export const value="unrelated";');
+  expect((await checkBoundaries(files, contract)).diagnostics).toEqual([]);
+});

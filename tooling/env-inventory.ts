@@ -4,6 +4,7 @@ import { rowCells, section } from "./markdown";
 import {
   analyzedSources,
   binding,
+  codeSource,
   type GateReport,
   imports,
   memberSyntax,
@@ -315,7 +316,7 @@ export async function checkEnvironment(sources: Sources): Promise<GateReport> {
   const analysis = await analyzedSources(sources);
   const parsed = analysis.files;
   const reads: Read[] = [];
-  const diagnostics: string[] = [];
+  const diagnostics: string[] = [...analysis.diagnostics];
   const pending: string[] = [];
   for (const runtime of RUNTIMES) {
     const queue = [...sources.keys()].filter(
@@ -351,7 +352,7 @@ export async function checkEnvironment(sources: Sources): Promise<GateReport> {
           continue;
         }
         const target = resolution.path;
-        if (productionSource(target) && sources.has(target)) queue.push(target);
+        if (codeSource(target) && sources.has(target)) queue.push(target);
       }
     }
   }

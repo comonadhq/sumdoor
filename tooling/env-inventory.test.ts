@@ -578,3 +578,82 @@ test("[control:env-alias-runtime] missing alias targets retain witnessed runtime
     "apps/jobs/src/probe.ts: import graph: ambiguous module resolution",
   ]);
 });
+
+test("[control:env-production-closure] runtime imports retain governed reads across test and fixture names", async () => {
+  const entry = "apps/api/src/probe.ts";
+  for (const target of [
+    "helper.test.ts",
+    "__fixtures__/helper.ts",
+    "__tests__/helper.ts",
+    "e2e/helper.ts",
+    "helper.spec.ts",
+  ]) {
+    const path = `apps/api/src/${target}`;
+    const files = new Map([
+      ["docs/DEPLOYMENT.md", inventory],
+      [entry, `import {value} from './${target}'; console.log(value);`],
+      [path, "export const value=process.env.OPENAI_API_KEY;"],
+    ]);
+    expect((await checkEnvironment(files)).diagnostics).toEqual([
+      `${path}: api: forbidden environment name OPENAI_API_KEY`,
+    ]);
+    files.set(path, "export const value=process.env.PORT;");
+    expect((await checkEnvironment(files)).diagnostics).toEqual([]);
+    files.set(path, "export const value=process.env.OPENAI_API_KEY; export type Token=string;");
+    files.set(entry, `import type {Token} from './${target}'; export type Result=Token;`);
+    expect((await checkEnvironment(files)).diagnostics).toEqual([]);
+    files.set(entry, "export const marker='unrelated';");
+    expect((await checkEnvironment(files)).diagnostics).toEqual([]);
+  }
+  expect(
+    (
+      await checkEnvironment(
+        new Map([
+          ["docs/DEPLOYMENT.md", inventory],
+          [entry, "export const value=process.env.PORT;"],
+          ["apps/api/src/unrelated.test.ts", "export const broken = ;"],
+        ]),
+      )
+    ).diagnostics,
+  ).toEqual([]);
+});
+
+test("[control:env-closure-composition] re-exports and cycles retain runtime origin and binding isolation", async () => {
+  const files = new Map([
+    ["docs/DEPLOYMENT.md", inventory],
+    ["apps/api/src/probe.ts", 'import {value} from "@nech/cache"; console.log(value);'],
+    ["apps/dashboard/src/probe.ts", 'import {value} from "@nech/cache"; console.log(value);'],
+    ["packages/cache/src/index.ts", 'export {value} from "./helper.test";'],
+    [
+      "packages/cache/src/helper.test.ts",
+      'export const value=process.env.DATABASE_URL; export {marker} from "./__fixtures__/cycle";',
+    ],
+    [
+      "packages/cache/src/__fixtures__/cycle.ts",
+      'export const marker="cycle"; export {value} from "../index";',
+    ],
+    ["apps/api/src/unrelated.test.ts", 'const process={env:{DATABASE_URL:"unrelated"}};'],
+  ]);
+  expect((await checkEnvironment(files)).diagnostics).toEqual([
+    "packages/cache/src/helper.test.ts: dashboard: forbidden environment name DATABASE_URL",
+  ]);
+});
+
+test("[control:env-selected-syntax] selected malformed source remains a strict error", async () => {
+  let failure: unknown;
+  try {
+    await checkEnvironment(
+      new Map([
+        ["docs/DEPLOYMENT.md", inventory],
+        ["apps/api/src/probe.ts", 'import "./broken.test";'],
+        ["apps/api/src/broken.test.ts", "export const broken = ;"],
+      ]),
+    );
+  } catch (error) {
+    failure = error;
+  }
+  expect(failure).toBeInstanceOf(Error);
+  expect(failure instanceof Error ? failure.message : "no failure").toBe(
+    "source analysis: TypeScript syntax errors",
+  );
+});

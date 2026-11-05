@@ -42,6 +42,7 @@ export type Binding =
   | { readonly kind: "unsupported"; readonly id: number };
 
 export interface SourceAnalysis {
+  readonly diagnostics: readonly string[];
   readonly files: ReadonlyMap<string, ts.SourceFile>;
   readonly bindings: ReadonlyMap<ts.Identifier, Binding>;
 }
@@ -82,9 +83,7 @@ function declaredBinding(id: number, declarations: readonly (ts.Node | undefined
   return { kind: "unsupported", id };
 }
 
-export async function analyzedSources(sources: Sources): Promise<SourceAnalysis> {
-  const paths = [...sources.keys()].filter(productionSource);
-  if (paths.length === 0) return { files: new Map(), bindings: new Map() };
+function sourceProject(sources: Sources, paths: readonly string[]) {
   const root = "/nech-source";
   const configPath = `${root}/tsconfig.json`;
   const virtual = Object.fromEntries(
@@ -95,6 +94,78 @@ export async function analyzedSources(sources: Sources): Promise<SourceAnalysis>
     compilerOptions: { noLib: true, noResolve: true, allowJs: true, jsx: "preserve" },
   });
   const api = new API({ cwd: root, fs: createVirtualFileSystem(virtual) });
+  return { api, root, configPath };
+}
+
+async function sourceSyntax(sources: Sources): Promise<ReadonlyMap<string, ts.SourceFile>> {
+  const paths = [...sources.keys()].filter(codeSource);
+  if (paths.length === 0) return new Map();
+  const { api, root, configPath } = sourceProject(sources, paths);
+  try {
+    const snapshot = await api.updateSnapshot({ openProjects: [configPath] });
+    try {
+      const project = snapshot.getProject(configPath);
+      if (!project) throw new Error("TypeScript did not open the syntax project");
+      const parsed = new Map<string, ts.SourceFile>();
+      for (const path of paths) {
+        const file = await project.program.getSourceFile(`${root}/${path}`);
+        if (!file) throw new Error(`TypeScript did not parse ${path}`);
+        parsed.set(path, file);
+      }
+      return parsed;
+    } finally {
+      await snapshot.dispose();
+    }
+  } finally {
+    await api.close();
+  }
+}
+
+function sourceRuntime(path: string): ResolutionRuntime {
+  return /^apps\/(?:dashboard|website|docs)\//.test(path)
+    ? "next"
+    : path.startsWith("apps/jobs/")
+      ? "bundled"
+      : "bun";
+}
+
+export async function analyzedSources(sources: Sources): Promise<SourceAnalysis> {
+  const syntax = await sourceSyntax(sources);
+  const queue = [...sources.keys()]
+    .filter(productionSource)
+    .map((path) => ({ path, runtime: sourceRuntime(path) }));
+  const visited = new Set<string>();
+  const selected = new Set<string>();
+  const diagnostics: string[] = [];
+  while (queue.length !== 0) {
+    const edge = queue.shift();
+    if (!edge) break;
+    const key = `${edge.runtime}:${edge.path}`;
+    if (visited.has(key)) continue;
+    visited.add(key);
+    const file = syntax.get(edge.path);
+    if (!file) throw new Error(`missing source syntax ${edge.path}`);
+    selected.add(edge.path);
+    for (const specifier of imports(file, "runtime")) {
+      const resolution = resolveImport(edge.path, specifier, sources, edge.runtime);
+      if (resolution.kind === "ambiguous") {
+        diagnostics.push(`${edge.path}: import graph: ambiguous module resolution`);
+        continue;
+      }
+      if (codeSource(resolution.path) && sources.has(resolution.path))
+        queue.push({ path: resolution.path, runtime: edge.runtime });
+    }
+  }
+  return boundSources(sources, [...selected], [...new Set(diagnostics)]);
+}
+
+async function boundSources(
+  sources: Sources,
+  paths: readonly string[],
+  diagnostics: readonly string[],
+): Promise<SourceAnalysis> {
+  if (paths.length === 0) return { files: new Map(), bindings: new Map(), diagnostics };
+  const { api, root, configPath } = sourceProject(sources, paths);
   try {
     const snapshot = await api.updateSnapshot({ openProjects: [configPath] });
     try {
@@ -144,7 +215,7 @@ export async function analyzedSources(sources: Sources): Promise<SourceAnalysis>
         if (!origin) throw new Error("missing compiler binding origin");
         bindings.set(identifier, origin);
       }
-      return { files: parsed, bindings };
+      return { files: parsed, bindings, diagnostics };
     } finally {
       await snapshot.dispose();
     }
@@ -490,10 +561,13 @@ export function resolveImport(
   return { kind: "path", path: sources.has(candidate) ? candidate : (matches[0] ?? candidate) };
 }
 
+export function codeSource(path: string): boolean {
+  return /\.[cm]?[jt]sx?$/.test(path);
+}
+
 export function productionSource(path: string): boolean {
   return (
-    /\.[cm]?[jt]sx?$/.test(path) &&
-    !/(?:^|\/)(?:__tests__|e2e|__fixtures__)\/|\.(?:test|spec)\./.test(path)
+    codeSource(path) && !/(?:^|\/)(?:__tests__|e2e|__fixtures__)\/|\.(?:test|spec)\./.test(path)
   );
 }
 

@@ -21,12 +21,24 @@
     {
       "path": "formal/programme-gates/CodeGates.cfg",
       "obligation": "admission",
-      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+      "modelRefs": [
+        "StrictFailure",
+        "FutureIsVisible",
+        "ClosureExact",
+        "OriginRetained",
+        "UnrelatedExcluded"
+      ]
     },
     {
       "path": "formal/programme-gates/CodeGates.tla",
       "obligation": "admission",
-      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+      "modelRefs": [
+        "StrictFailure",
+        "FutureIsVisible",
+        "ClosureExact",
+        "OriginRetained",
+        "UnrelatedExcluded"
+      ]
     },
     {
       "path": "formal/programme-gates/ProgrammeGate.cfg",
@@ -41,7 +53,13 @@
     {
       "path": "formal/programme-gates/contract.md",
       "obligation": "admission",
-      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+      "modelRefs": [
+        "StrictFailure",
+        "FutureIsVisible",
+        "ClosureExact",
+        "OriginRetained",
+        "UnrelatedExcluded"
+      ]
     },
     {
       "path": "formal/programme-gates/spec-drift.json",
@@ -56,12 +74,24 @@
     {
       "path": "tooling/boundaries.test.ts",
       "obligation": "admission",
-      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+      "modelRefs": [
+        "StrictFailure",
+        "FutureIsVisible",
+        "ClosureExact",
+        "OriginRetained",
+        "UnrelatedExcluded"
+      ]
     },
     {
       "path": "tooling/boundaries.ts",
       "obligation": "admission",
-      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+      "modelRefs": [
+        "StrictFailure",
+        "FutureIsVisible",
+        "ClosureExact",
+        "OriginRetained",
+        "UnrelatedExcluded"
+      ]
     },
     {
       "path": "tooling/code-gates.test.ts",
@@ -81,12 +111,24 @@
     {
       "path": "tooling/env-inventory.test.ts",
       "obligation": "admission",
-      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+      "modelRefs": [
+        "StrictFailure",
+        "FutureIsVisible",
+        "ClosureExact",
+        "OriginRetained",
+        "UnrelatedExcluded"
+      ]
     },
     {
       "path": "tooling/env-inventory.ts",
       "obligation": "admission",
-      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+      "modelRefs": [
+        "StrictFailure",
+        "FutureIsVisible",
+        "ClosureExact",
+        "OriginRetained",
+        "UnrelatedExcluded"
+      ]
     },
     {
       "path": "tooling/gates.test.ts",
@@ -106,12 +148,24 @@
     {
       "path": "tooling/model-ids.test.ts",
       "obligation": "admission",
-      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+      "modelRefs": [
+        "StrictFailure",
+        "FutureIsVisible",
+        "ClosureExact",
+        "OriginRetained",
+        "UnrelatedExcluded"
+      ]
     },
     {
       "path": "tooling/model-ids.ts",
       "obligation": "admission",
-      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+      "modelRefs": [
+        "StrictFailure",
+        "FutureIsVisible",
+        "ClosureExact",
+        "OriginRetained",
+        "UnrelatedExcluded"
+      ]
     },
     {
       "path": "tooling/package.json",
@@ -151,7 +205,13 @@
     {
       "path": "tooling/source.ts",
       "obligation": "admission",
-      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+      "modelRefs": [
+        "StrictFailure",
+        "FutureIsVisible",
+        "ClosureExact",
+        "OriginRetained",
+        "UnrelatedExcluded"
+      ]
     },
     {
       "path": "tooling/stack/lanes.ts",
@@ -257,6 +317,18 @@
       {
         "name": "DDLRetained",
         "modelRef": "DDLRetained"
+      },
+      {
+        "name": "ClosureExact",
+        "modelRef": "ClosureExact"
+      },
+      {
+        "name": "OriginRetained",
+        "modelRef": "OriginRetained"
+      },
+      {
+        "name": "UnrelatedExcluded",
+        "modelRef": "UnrelatedExcluded"
       },
       {
         "name": "FixturePortsOwned",
@@ -482,6 +554,13 @@
       },
       {
         "concrete": {
+          "path": "tooling/source.ts",
+          "symbol": "analyzedSources"
+        },
+        "modelAction": "Walk"
+      },
+      {
+        "concrete": {
           "path": "tooling/stack/test-fixtures.ts",
           "symbol": "reservedPorts"
         },
@@ -491,7 +570,8 @@
     "omitted": [
       "The finite model abstracts parser and rule results as diagnostic presence. All concrete refusal classes require separate controls.",
       "SQL drift and CLI behavior run through their actual tools, not this report model.",
-      "Configuration preservation is checked by the explicit bounded diff, renderer equality and pinned CLI sentinel evidence."
+      "Configuration preservation is checked by the explicit bounded diff, renderer equality and pinned CLI sentinel evidence.",
+      "The finite closure model assumes authentic resolved runtime edges and root classification. It does not prove parser/import resolution completeness or compiler binding correctness."
     ]
   },
   "model": {
@@ -501,6 +581,7 @@
     "bounds": [
       "Three report modes, two diagnostic states, one fixed explicit-empty Studio configuration, and checked or unchecked state.",
       "Two normalized SQL classes and unexamined or classified schema observations.",
+      "Three source runtimes, four source nodes, one production root, a runtime re-export/cycle, and one unrelated/type-only node excluded from runtime edges.",
       "One fixture test-port class, one other source-port class, a fixed reservation and allocated/unallocated state. Actual kernel behavior remains separate evidence."
     ],
     "fairness": [],
@@ -511,19 +592,22 @@
       "NoProviderRead",
       "JoinAliasExcluded",
       "DDLRetained",
+      "ClosureExact",
+      "OriginRetained",
+      "UnrelatedExcluded",
       "FixturePortsOwned"
     ],
     "properties": []
   },
   "negative": {
     "file": "formal/programme-gates/CodeGates.tla",
-    "action": "Allocate",
-    "original": "automaticPort' \\in ({\"test\", \"free\"} \\ reserved)",
-    "replacement": "automaticPort' \\in {\"test\", \"free\"}",
-    "defect": "Automatic source allocation can consume a fixture-owned test port.",
+    "action": "Walk",
+    "original": "target \\in RuntimeEdges(edge[2])",
+    "replacement": "target \\in (RuntimeEdges(edge[2]) \\cap {\"entry\"})",
+    "defect": "Imported non-root source is excluded from production reachability.",
     "expect": {
       "kind": "invariant",
-      "name": "FixturePortsOwned"
+      "name": "ClosureExact"
     }
   },
   "limits": [
@@ -531,6 +615,7 @@
     "TypeScript, SQL, OS, CLI, provider behavior and runtime authorization remain separate control assumptions.",
     "No hosted, readiness, Shipping, clean-stop or merge conclusion follows from this model.",
     "The report model assumes truthful fixture subprocess results. It proves no network namespace isolation, platform equivalence, or fixture completeness. The unchanged fixture assertions and owned collision controls supply direct evidence.",
+    "ClosureExact, OriginRetained and UnrelatedExcluded check the bounded traversal after edge discovery, not every source-language feature or loader.",
     "FixturePortsOwned assumes the per-namespace kernel reservation is applied. The deterministic kernel read-back and real-listener controls provide concrete evidence; the finite model does not prove Linux TCP behavior."
   ]
 }

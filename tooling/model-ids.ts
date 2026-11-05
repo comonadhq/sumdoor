@@ -163,6 +163,7 @@ export async function checkModels(files: Sources): Promise<GateReport> {
   const analysis = await analyzedSources(
     new Map([...files].filter(([path]) => /^(apps|packages)\//.test(path))),
   );
+  diagnostics.push(...analysis.diagnostics);
   for (const [path, file] of analysis.files) {
     const fail = (reason: string) => diagnostics.push(`${path}: ${reason}`);
     const gatewayNames = new Set(["gateway"]);

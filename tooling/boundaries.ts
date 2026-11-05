@@ -13,7 +13,6 @@ import {
   normalize,
   outerExpression,
   owningFunction,
-  productionSource,
   reference,
   referenceSyntax,
   resolveImport,
@@ -467,7 +466,7 @@ export function boundaryReport(
   analysis: SourceAnalysis,
   contract: string,
 ): GateReport {
-  const diagnostics: string[] = [];
+  const diagnostics: string[] = [...analysis.diagnostics];
   const pending: string[] = [];
   const ids = section(contract, /^## 5\. Boundary rules/, "context map").flatMap(
     (line) => /^\| `([^`]+)`/.exec(line)?.[1] ?? [],
@@ -498,7 +497,7 @@ export function boundaryReport(
     ),
   );
   for (const [path, text] of files) {
-    if (!productionSource(path) || !/^(?:apps|packages)\//.test(path)) continue;
+    if (!analysis.files.has(path) || !/^(?:apps|packages)\//.test(path)) continue;
     const file = analysis.files.get(path);
     if (!file) throw new Error(`missing parsed source ${path}`);
     const fail = (id: string, reason: string) => {

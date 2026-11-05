@@ -335,6 +335,21 @@ The controls pair forbidden-source refusals with permitted selections. Root's ru
 These rules do not claim complete loader semantics, compiler/runtime equivalence, Cloud precedence or TypeScript configuration inheritance.
 
 
+`env-production-closure` separates eligible code, standalone production roots and the runtime import closure.
+Test/fixture/spec/e2e naming excludes standalone roots. It does not exclude code reached through a resolved runtime import.
+A syntax-only compiler stage supplies import discovery. The visited key retains the originating runtime and path, so cycles terminate without changing loader mode.
+A separate binding stage includes only selected production files. Unrelated malformed tests and unrelated test bindings do not enter that semantic project.
+Selected source syntax still receives the existing strict syntax check. Both compiler snapshots close at their effect boundaries.
+SourceAnalysis aggregates selected files, binding facts and graph diagnostics. Environment, boundary and model consumers propagate diagnostics and inspect the selected bodies within their existing scope.
+`env-closure-composition` checks re-exports, cycles, runtime origin and unrelated binding isolation. `boundary-production-closure` and `model-production-closure` retain current rules on imported helpers.
+Type-only imports do not acquire runtime reachability. This changes source eligibility, not context permissions, model policy or future T33 requirements.
+
+The bounded CodeGates model now checks ClosureExact, OriginRetained and UnrelatedExcluded for three runtimes and four source nodes.
+Its fixed runtime edges include a re-export/cycle and omit an unrelated/type-only target. The negative mutation restores the old root-only edge filter and violates ClosureExact.
+The closure law assumes authentic discovered edges and root classification. It proves neither parser/resolver completeness nor compiler binding correctness.
+GateReport/gateExit report safety remains modeled separately. No custom composition, functor or monad is introduced by this traversal.
+
+
 `stack-fixture-port-ownership` requires the isolated fixture port inventory to be outside automatic client source allocation.
 The runner derives per-namespace reservations from shared fixture bases. The control compares those ports with actual kernel range/reservation read-backs.
 The namespace stays network-none, with no host sysctl change, no changed deadline and unchanged real IPv4/IPv6 refusal assertions.

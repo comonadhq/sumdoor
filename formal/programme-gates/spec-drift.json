@@ -47,7 +47,8 @@
         "boundary-execute-members",
         "boundary-sql-owner",
         "boundary-sql-identifiers",
-        "boundary-qualified-sql"
+        "boundary-qualified-sql",
+        "boundary-production-closure"
       ]
     },
     {
@@ -75,7 +76,10 @@
         "env-binding-contexts",
         "env-runtime-imports",
         "env-alias-priority",
-        "env-alias-runtime"
+        "env-alias-runtime",
+        "env-production-closure",
+        "env-closure-composition",
+        "env-selected-syntax"
       ]
     },
     {
@@ -98,7 +102,8 @@
         "gateway-wrappers",
         "model-lexical",
         "gateway-binding-lifetime",
-        "model-call-discovery"
+        "model-call-discovery",
+        "model-production-closure"
       ]
     },
     {
