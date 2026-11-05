@@ -217,6 +217,11 @@
       "path": "tooling/package-names.test.ts",
       "obligation": "admission",
       "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
+      "path": "tooling/test-routing.test.ts",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
     }
   ],
   "domain": {

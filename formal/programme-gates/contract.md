@@ -219,6 +219,8 @@ Host unit tests retain their platform. The two isolated fixture files supply Lin
 A missing Docker prerequisite, image preparation failure, or failed fixture is red. The runner propagates the subprocess result.
 The finite report model assumes truthful diagnostics and subprocess results. It does not establish namespace or scanner correctness.
 
-`stack-fixture-composition` requires the exact composed command, including host and isolated legs.
-Its package-script expectation replaces the earlier single-process command because fixture isolation changes the declared test composition.
-The assertions inside every original stack fixture remain unchanged.
+`stack-fixture-composition` retains both composed test legs.
+`test-routing` executes the published host unit command against owned marker files.
+It requires the host marker and refuses ledger or isolated fixture markers in that leg.
+The control fails with the former regex-shaped exclusion and passes with the declared glob.
+The isolated leg still runs every original stack fixture. Their assertions remain unchanged.

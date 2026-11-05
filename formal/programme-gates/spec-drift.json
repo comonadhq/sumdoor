@@ -17,7 +17,8 @@
     "tooling/gates.test.ts",
     "tooling/stack/new.test.ts",
     "tooling/stack/down.test.ts",
-    "tooling/package-names.test.ts"
+    "tooling/package-names.test.ts",
+    "tooling/test-routing.test.ts"
   ],
   "links": [
     {
@@ -117,7 +118,8 @@
         "stack-fixture-render",
         "stack-fixture-collision",
         "stack-fixture-down",
-        "stack-fixture-composition"
+        "stack-fixture-composition",
+        "test-routing"
       ]
     },
     {

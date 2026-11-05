@@ -363,7 +363,7 @@ describe("tooling as a package", () => {
       name: "@nech/tooling",
       private: true,
       scripts: {
-        test: `bun gates.ts "unit=bun test --path-ignore-patterns='ledger.test.ts|stack/(new|down).test.ts'" "stack fixtures=bun stack/test-fixtures.ts"`,
+        test: `bun gates.ts "unit=bun test --path-ignore-patterns='{ledger.test.ts,stack/new.test.ts,stack/down.test.ts}'" "stack fixtures=bun stack/test-fixtures.ts"`,
       },
     });
   });
