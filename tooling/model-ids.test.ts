@@ -175,3 +175,59 @@ test("[control:gateway-routes] the effective helper permits only the declared An
     ]);
   }
 });
+
+test("[control:gateway-completion] helper returns belong to the helper and cover every normal completion", async () => {
+  const wrapper = '{gateway:{zeroDataRetention:true,only:["anthropic"]}}';
+  for (const body of [
+    `if(skip)return; return ${wrapper};`,
+    `if(skip)return ${wrapper};`,
+    `function nested(){return ${wrapper};}`,
+    `while(skip){return ${wrapper};}`,
+    `try{return ${wrapper};}finally{return;}`,
+  ]) {
+    expect(
+      (
+        await checkModels(
+          new Map([["apps/api/src/probe.ts", `function gatewayOptions(skip){${body}}`]]),
+        )
+      ).diagnostics,
+    ).toEqual([
+      "apps/api/src/probe.ts: gatewayOptions must require zeroDataRetention and permitted Anthropic routes",
+      ...(body.startsWith("function nested")
+        ? ["apps/api/src/probe.ts: providerOptions.gateway must call gatewayOptions()"]
+        : []),
+    ]);
+  }
+  for (const body of [
+    `if(skip)return ${wrapper}; else return ${wrapper};`,
+    `if(skip)throw Error(); return ${wrapper};`,
+    `function nested(){return undefined;} return ${wrapper};`,
+  ]) {
+    expect(
+      (
+        await checkModels(
+          new Map([["apps/api/src/probe.ts", `function gatewayOptions(skip){${body}}`]]),
+        )
+      ).diagnostics,
+    ).toEqual([]);
+  }
+});
+
+test("[control:gateway-expression] concise helpers pass while asynchronous and generator helpers remain unsupported", async () => {
+  const wrapper = '{gateway:{zeroDataRetention:true,only:["anthropic"]}}';
+  expect(
+    (
+      await checkModels(
+        new Map([["apps/api/src/probe.ts", `const gatewayOptions=()=>(${wrapper});`]]),
+      )
+    ).diagnostics,
+  ).toEqual([]);
+  for (const signature of ["async function gatewayOptions()", "function* gatewayOptions()"]) {
+    expect(
+      (await checkModels(new Map([["apps/api/src/probe.ts", `${signature}{return ${wrapper};}`]])))
+        .diagnostics,
+    ).toEqual([
+      "apps/api/src/probe.ts: gatewayOptions must require zeroDataRetention and permitted Anthropic routes",
+    ]);
+  }
+});

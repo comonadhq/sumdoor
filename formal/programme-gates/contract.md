@@ -101,3 +101,11 @@ Static environment receivers support direct and copied aliases, parentheses, and
 Object destructuring preserves the source key when a local binding renames it.
 Rest bindings and computed destructuring keys produce strict unknown-name diagnostics.
 `env-copied-binding` pairs forbidden dashboard and job names with a permitted dashboard name.
+
+### Helper completion grammar
+
+Present helpers support concise expressions, sequential blocks, returns, throws, and conditional branches.
+Each conditional arm must return the wrapper or terminate abruptly before the final return.
+Nested function declarations do not contribute returns to their owner.
+Async helpers, generators, loops, switch, and try statements cannot establish supported completion and produce strict helper diagnostics.
+`gateway-completion` pairs complete branches and nested return ownership with bare returns, fall-through, and unsupported statements.

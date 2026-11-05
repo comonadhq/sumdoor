@@ -123,7 +123,7 @@ function insideGatewayHelper(node: ts.Node): boolean {
       parent.parent.name.text === "gatewayOptions"
     )
       return true;
-    if (ts.isSourceFile(parent)) return false;
+    if (functionScope(parent) || ts.isSourceFile(parent)) return false;
     parent = parent.parent;
   }
   return false;
@@ -143,44 +143,83 @@ function literalProperties(value: ts.Expression): readonly ts.PropertyAssignment
   return properties.length === expression.properties.length ? properties : undefined;
 }
 function constrainedGateway(body: ts.Node): boolean {
-  const returned: ts.Expression[] = [];
-  if (ts.isBlock(body))
-    walk(body, (node) => {
-      if (ts.isReturnStatement(node) && node.expression) returned.push(node.expression);
-    });
-  else if (ts.isExpression(body)) returned.push(body);
-  return (
-    returned.length !== 0 &&
-    returned.every((value) => {
-      const outer = literalProperties(value);
-      const gateways = outer?.filter((property) => propertyText(property.name) === "gateway");
-      const gateway = gateways?.length === 1 ? gateways[0] : undefined;
-      if (!gateway) return false;
-      const properties = literalProperties(gateway.initializer);
-      if (!properties) return false;
-      const privacy = properties.filter(
-        (property) => propertyText(property.name) === "zeroDataRetention",
-      );
-      const providers = properties.filter((property) => propertyText(property.name) === "only");
-      const only =
-        providers.length === 1 && providers[0] ? unwrap(providers[0].initializer) : undefined;
-      return (
-        privacy.length === 1 &&
-        privacy[0] !== undefined &&
-        unwrap(privacy[0].initializer).kind === ts.SyntaxKind.TrueKeyword &&
-        only !== undefined &&
-        ts.isArrayLiteralExpression(only) &&
-        only.elements.length !== 0 &&
-        only.elements.every((element) => {
-          const route = unwrap(element);
-          return (
-            ts.isStringLiteralLikeNode(route) &&
-            ["anthropic", "claudeaws"].some((allowed) => allowed === route.text)
-          );
-        })
-      );
-    })
-  );
+  const owner = body.parent;
+  if (
+    (ts.isFunctionDeclaration(owner) ||
+      ts.isFunctionExpression(owner) ||
+      ts.isArrowFunction(owner)) &&
+    (owner.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.AsyncKeyword) ||
+      (!ts.isArrowFunction(owner) && owner.asteriskToken !== undefined))
+  )
+    return false;
+  const constrained = (value: ts.Expression): boolean => {
+    const outer = literalProperties(value);
+    const gateways = outer?.filter((property) => propertyText(property.name) === "gateway");
+    const gateway = gateways?.length === 1 ? gateways[0] : undefined;
+    if (!gateway) return false;
+    const properties = literalProperties(gateway.initializer);
+    if (!properties) return false;
+    const privacy = properties.filter(
+      (property) => propertyText(property.name) === "zeroDataRetention",
+    );
+    const providers = properties.filter((property) => propertyText(property.name) === "only");
+    const only =
+      providers.length === 1 && providers[0] ? unwrap(providers[0].initializer) : undefined;
+    return (
+      privacy.length === 1 &&
+      privacy[0] !== undefined &&
+      unwrap(privacy[0].initializer).kind === ts.SyntaxKind.TrueKeyword &&
+      only !== undefined &&
+      ts.isArrayLiteralExpression(only) &&
+      only.elements.length !== 0 &&
+      only.elements.every((element) => {
+        const route = unwrap(element);
+        return (
+          ts.isStringLiteralLikeNode(route) &&
+          ["anthropic", "claudeaws"].some((allowed) => allowed === route.text)
+        );
+      })
+    );
+  };
+  if (!ts.isBlock(body)) return ts.isExpression(body) && constrained(body);
+  const completion = (
+    statements: readonly ts.Statement[],
+  ): { valid: boolean; falls: boolean; returns: boolean } => {
+    let falls = true;
+    let valid = true;
+    let returns = false;
+    for (const statement of statements) {
+      if (!falls) break;
+      if (ts.isReturnStatement(statement)) {
+        valid = valid && statement.expression !== undefined && constrained(statement.expression);
+        returns = true;
+        falls = false;
+      } else if (ts.isThrowStatement(statement)) falls = false;
+      else if (ts.isIfStatement(statement)) {
+        const yes = completion([statement.thenStatement]);
+        const no = statement.elseStatement
+          ? completion([statement.elseStatement])
+          : { valid: true, falls: true, returns: false };
+        valid = valid && yes.valid && no.valid;
+        falls = yes.falls || no.falls;
+        returns = returns || yes.returns || no.returns;
+      } else if (ts.isBlock(statement)) {
+        const nested = completion(statement.statements);
+        valid = valid && nested.valid;
+        falls = nested.falls;
+        returns = returns || nested.returns;
+      } else if (
+        !ts.isVariableStatement(statement) &&
+        !ts.isExpressionStatement(statement) &&
+        !ts.isFunctionDeclaration(statement) &&
+        !ts.isEmptyStatement(statement)
+      )
+        valid = false;
+    }
+    return { valid, falls, returns };
+  };
+  const result = completion(body.statements);
+  return result.valid && !result.falls && result.returns;
 }
 
 export async function checkModels(files: Sources): Promise<GateReport> {
