@@ -24,6 +24,26 @@ import {
 } from "./source";
 import { LANES as STACK_LANES } from "./stack/lanes";
 
+const SQL_IDENTIFIER = String.raw`(?:"(?:[^"\n]|"")*"|[a-z_][a-z0-9_]*)`;
+const SQL_QUALIFIED_NAME = new RegExp(
+  `(?=(${SQL_IDENTIFIER})\\s*\\.\\s*(${SQL_IDENTIFIER}))`,
+  "gi",
+);
+function sqlIdentifier(value: string): string {
+  return value.startsWith('"') ? value.slice(1, -1).replace(/""/g, '"') : value.toLowerCase();
+}
+function sqlTarget(text: string): { readonly schema: string; readonly name: string } | undefined {
+  const target = new RegExp(
+    `^(${SQL_IDENTIFIER})(?:\\s*\\.\\s*(${SQL_IDENTIFIER}))?(?![a-z0-9_$"]|\\s*\\.)`,
+    "i",
+  ).exec(text);
+  if (target?.[1] === undefined) return undefined;
+  return {
+    schema: target[2] === undefined ? "public" : sqlIdentifier(target[1]),
+    name: sqlIdentifier(target[2] ?? target[1]),
+  };
+}
+
 const PURE = /packages\/(ledger|finance-math|recurring|matching|merchants|geo)\//;
 const DB = /^(?:pg|postgres|drizzle-orm|@nech\/db)(?:\/|$)/;
 const PROVIDER = /^(?:plaid|saltedge)(?:\/|$)/;
@@ -281,13 +301,13 @@ function categorySql(node: ts.Node, analysis: SourceAnalysis): boolean {
     }
   }
   const update =
-    /^\s*update\s+(?:public\.)?categories\s+set\s+([\s\S]+?)\s+where\s+([\s\S]+?)\s*;?\s*$/i.exec(
+    /^\s*update\s+(?:public\s*\.\s*)?categories\s+set\s+([\s\S]+?)\s+where\s+([\s\S]+?)\s*;?\s*$/i.exec(
       text,
     );
   const deletion =
-    /^\s*delete\s+from\s+(?:public\.)?categories\s+where\s+([\s\S]+?)\s*;?\s*$/i.exec(text);
+    /^\s*delete\s+from\s+(?:public\s*\.\s*)?categories\s+where\s+([\s\S]+?)\s*;?\s*$/i.exec(text);
   const insertion =
-    /^\s*insert\s+into\s+(?:public\.)?categories\s*\(([^)]+)\)\s*values\s*\(([^)]+)\)\s*;?\s*$/i.exec(
+    /^\s*insert\s+into\s+(?:public\s*\.\s*)?categories\s*\(([^)]+)\)\s*values\s*\(([^)]+)\)\s*;?\s*$/i.exec(
       text,
     );
   const fields = new Set(CATEGORY_FIELDS.values());
@@ -609,7 +629,9 @@ export function boundaryReport(
     if (api || jobs) {
       activated.add("private-schema-only-privileged");
       if (
-        /\bprivate\.[a-z_]+/.test(text) &&
+        [...text.matchAll(SQL_QUALIFIED_NAME)].some(
+          (match) => match[1] !== undefined && sqlIdentifier(match[1]) === "private",
+        ) &&
         !/asService|privilegedProcedure|superAdminProcedure|internalProcedure|SuperAdminContext/.test(
           text,
         )
@@ -712,10 +734,13 @@ export function boundaryReport(
             : node.text;
           if (/\b(?:insert\s+into|update|delete\s+from)\s+\$\{/.test(text))
             fail("globals-written-by-platform-or-jobs", "unsupported SQL table origin");
-          for (const match of text.matchAll(
-            /\b(?:insert\s+into|update|delete\s+from)\s+(?:(?:public|"public")\.)?"?([a-z_][a-z0-9_]*)"?/gi,
+          for (const write of text.matchAll(
+            /\b(?:insert\s+into|update|delete\s+from)\s+(?:only\s+)?/gi,
           )) {
-            if (match[1]) authorize(match[1].toLowerCase(), node);
+            const target = sqlTarget(text.slice(write.index + write[0].length));
+            if (!target)
+              fail("globals-written-by-platform-or-jobs", "unsupported SQL table origin");
+            else if (target.schema === "public") authorize(target.name, node);
           }
         }
       });

@@ -301,3 +301,9 @@ This inventories the declared DDL subset. It does not execute procedural SQL, mo
 Quoted and unquoted configuration keys preserve the same schema effect. Known unrelated settings preserve context; unresolved schema effects invalidate it.
 The control pairs private-clause agreement and mismatch across spellings, quoted RESET invalidation and an unrelated setting.
 The directive view supplies context facts only. It adds no database authority or full PostgreSQL execution claim.
+
+
+`boundary-qualified-sql` discovers a complete qualified target before checking authority. Whitespace around a schema separator cannot turn a protected table into an unrelated schema token.
+The supported public-qualified Category grammar retains its current-Space admission and foreign-Space refusal across spacing and line breaks.
+Unsupported dynamic qualifications fail strictly. Private-schema references retain their control, including overlapping catalog/schema qualification.
+Discovery and admission remain distinct. Quoted table identifiers retain their existing bounded-grammar treatment.

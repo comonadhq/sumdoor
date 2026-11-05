@@ -653,3 +653,50 @@ test("[control:boundary-sql-identifiers] unquoted identifier case preserves Cate
     );
   }
 });
+
+test("[control:boundary-qualified-sql] qualification whitespace cannot hide protected SQL targets", async () => {
+  const path = "apps/api/src/services/enrichment/write.ts";
+  for (const dot of [".", " . ", "\n.\n"]) {
+    for (const [space, allowed] of [
+      ["ctx.spaceId", true],
+      ["foreignSpace", false],
+    ] as const) {
+      const source = `export function change(ctx,name,foreignSpace){return ctx.db.execute(sql\`update public${dot}categories set name=\${name} where space_id=\${${space}}\`);}`;
+      expect((await checkBoundaries(new Map([[path, source]]), contract)).diagnostics).toEqual(
+        allowed
+          ? []
+          : [
+              `${path}: globals-written-by-platform-or-jobs: global write outside Platform or job body`,
+            ],
+      );
+    }
+  }
+  const unsupported = `export function change(ctx,table,name){return ctx.db.execute(sql\`update public.\${table} set name=\${name}\`);}`;
+  expect((await checkBoundaries(new Map([[path, unsupported]]), contract)).diagnostics).toEqual([
+    `${path}: globals-written-by-platform-or-jobs: unsupported SQL table origin`,
+  ]);
+  const platform = "apps/api/src/services/platform/write.ts";
+  expect(
+    (
+      await checkBoundaries(
+        new Map([[platform, 'db.execute("delete from public . categories");']]),
+        contract,
+      )
+    ).diagnostics,
+  ).toEqual([]);
+  const ledger = "apps/api/src/services/ledger/write.ts";
+  for (const privateRead of [
+    "ctx.db.execute(sql`select * from private . api_keys`);",
+    "ctx.db.execute(sql`select * from postgres . private . api_keys`);",
+  ]) {
+    expect((await checkBoundaries(new Map([[ledger, privateRead]]), contract)).diagnostics).toEqual(
+      [
+        `${ledger}: private-schema-only-privileged: private schema access without service authority`,
+      ],
+    );
+    expect(
+      (await checkBoundaries(new Map([[ledger, `asService(()=>{${privateRead}});`]]), contract))
+        .diagnostics,
+    ).toEqual([]);
+  }
+});

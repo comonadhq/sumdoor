@@ -46,7 +46,8 @@
         "boundary-platform-categories",
         "boundary-execute-members",
         "boundary-sql-owner",
-        "boundary-sql-identifiers"
+        "boundary-sql-identifiers",
+        "boundary-qualified-sql"
       ]
     },
     {
