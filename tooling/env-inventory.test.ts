@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { checkEnvironment } from "./env-inventory";
+import { resolveImport } from "./source";
 
 const inventory = readFileSync(new URL("../docs/DEPLOYMENT.md", import.meta.url), "utf8");
 test("[control:env-vercel] dashboard database reads fail even when an inventory row exists", async () => {
@@ -444,6 +445,136 @@ test("[control:env-runtime-imports] runtime suffix resolution preserves caller r
     [`${stem}.jsx`, 'export const value="synthetic";'],
   ]);
   expect((await checkEnvironment(bundled)).diagnostics).toEqual([
+    "apps/jobs/src/probe.ts: import graph: ambiguous module resolution",
+  ]);
+});
+
+test("[control:env-alias-priority] alias specificity precedes declaration order and target lookup", async () => {
+  const entry = "apps/api/src/probe.ts";
+  const specific = "packages/cache/src/specific.ts";
+  const broad = ["@probe/*", ["../../packages/cache/src/general/*"]] as const;
+  const exact = ["@probe/secret", ["../../packages/cache/src/specific.ts"]] as const;
+  for (const [paths, forbidden] of [
+    [Object.fromEntries([broad, exact]), true],
+    [Object.fromEntries([exact, broad]), true],
+    [Object.fromEntries([broad, ["@probe/se*", ["../../packages/cache/src/specific.ts"]]]), true],
+    [
+      {
+        "@probe/secret": [
+          "../../packages/cache/src/missing.ts",
+          "../../packages/cache/src/specific.ts",
+        ],
+      },
+      true,
+    ],
+    [Object.fromEntries([broad, ["@probe/*ret", ["../../packages/cache/src/specific.ts"]]]), true],
+    [Object.fromEntries([["@probe/*ret", ["../../packages/cache/src/specific.ts"]], broad]), true],
+    [
+      {
+        "@probe/secret": [
+          "../../packages/cache/src/general/secret.ts",
+          "../../packages/cache/src/specific.ts",
+        ],
+      },
+      false,
+    ],
+    [
+      Object.fromEntries([broad, ["@probe/secret*ret", ["../../packages/cache/src/specific.ts"]]]),
+      false,
+    ],
+    [
+      Object.fromEntries([broad, ["@probe/secret*", ["../../packages/cache/src/specific.ts"]]]),
+      true,
+    ],
+    [Object.fromEntries([broad]), false],
+  ] as const) {
+    const files = new Map([
+      ["docs/DEPLOYMENT.md", inventory],
+      [entry, 'import {value} from "@probe/secret"; console.log(value);'],
+      ["apps/api/tsconfig.json", JSON.stringify({ compilerOptions: { paths } })],
+      ["packages/cache/src/general/secret.ts", "export const value=process.env.PORT;"],
+      [specific, "export const value=process.env.OPENAI_API_KEY;"],
+    ]);
+    expect((await checkEnvironment(files)).diagnostics).toEqual(
+      forbidden ? [`${specific}: api: forbidden environment name OPENAI_API_KEY`] : [],
+    );
+  }
+});
+
+test("[control:env-alias-runtime] missing alias targets retain witnessed runtime fallback", async () => {
+  const entry = "apps/api/src/probe.ts";
+  const generic = "packages/cache/src/general/secret.ts";
+  const files = new Map([
+    ["docs/DEPLOYMENT.md", inventory],
+    [entry, 'import {value} from "@probe/secret"; console.log(value);'],
+    [
+      "apps/api/tsconfig.json",
+      JSON.stringify({
+        compilerOptions: {
+          paths: {
+            "@probe/*": ["../../packages/cache/src/general/*"],
+            "@probe/secret": ["../../packages/cache/src/missing.ts"],
+          },
+        },
+      }),
+    ],
+    [generic, "export const value=process.env.PORT;"],
+  ]);
+  expect(resolveImport(entry, "@probe/secret", files, "bun")).toEqual({
+    kind: "path",
+    path: generic,
+  });
+  expect(resolveImport(entry, "@probe/secret", files, "next")).toEqual({
+    kind: "path",
+    path: "@probe/secret",
+  });
+  files.set(
+    "apps/api/tsconfig.json",
+    JSON.stringify({
+      compilerOptions: {
+        paths: {
+          "@probe/*": ["../../packages/cache/src/general/*"],
+          "@probe/se*": ["../../packages/cache/src/missing.ts"],
+        },
+      },
+    }),
+  );
+  for (const runtime of ["bun", "next"] as const) {
+    expect(resolveImport(entry, "@probe/secret", files, runtime)).toEqual({
+      kind: "path",
+      path: "@probe/secret",
+    });
+  }
+  const jobs = new Map(files);
+  jobs.delete(entry);
+  jobs.delete("apps/api/tsconfig.json");
+  jobs.set("apps/jobs/src/probe.ts", 'import {value} from "@probe/secret"; console.log(value);');
+  jobs.set(
+    "apps/jobs/tsconfig.json",
+    JSON.stringify({
+      compilerOptions: {
+        paths: {
+          "@probe/*": ["../../packages/cache/src/general/*"],
+          "@probe/secret": ["../../packages/cache/src/general/secret.ts"],
+        },
+      },
+    }),
+  );
+  jobs.set(generic, 'export const value="synthetic";');
+  expect((await checkEnvironment(jobs)).diagnostics).toEqual([]);
+  jobs.set("packages/cache/src/specific.ts", 'export const value="specific";');
+  jobs.set(
+    "apps/jobs/tsconfig.json",
+    JSON.stringify({
+      compilerOptions: {
+        paths: {
+          "@probe/*": ["../../packages/cache/src/general/*"],
+          "@probe/secret": ["../../packages/cache/src/specific.ts"],
+        },
+      },
+    }),
+  );
+  expect((await checkEnvironment(jobs)).diagnostics).toEqual([
     "apps/jobs/src/probe.ts: import graph: ambiguous module resolution",
   ]);
 });

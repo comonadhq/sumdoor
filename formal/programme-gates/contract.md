@@ -322,3 +322,14 @@ ALL and unsupported forms invalidate later unqualified context. Complete PLANS, 
 Keyword case and comments use the same token view. Literal payload text remains data. Post-reset database/user defaults are not inferred.
 The control pairs reset refusals with resource-only forms and a harmless literal payload. Existing SET/RESET, call effects, opaque execution and qualified-name rules remain.
 This supplies conservative context facts, not arbitrary PostgreSQL execution or complete session-effect discovery.
+
+
+`env-alias-priority` selects matching configuration rules using witnessed runtime precedence before an existing generic file can hide a more specific source.
+Exact aliases precede wildcard aliases. Bun and default Next rank wildcard matches by literal prefix length, then literal suffix length.
+Targets within a mapping retain declared fallback order. Bun can try the best wildcard after a missing exact mapping; default Next does not.
+A missing selected wildcard does not promote a less specific wildcard. Empty wildcard captures remain valid, and literal prefix/suffix portions cannot overlap beyond the specifier.
+`env-alias-runtime` pairs missing-target runtime differences with bundled static convergence and ambiguity.
+Bundled overlapping mappings may proceed when every mapping selects the same unique existing source. Conflicting, partly unresolved or individually ambiguous outcomes fail strictly.
+The internal AliasResolution view distinguishes a candidate from ambiguity. Both static-import consumers retain the existing public resolveImport alternatives.
+The controls pair forbidden-source refusals with permitted selections. Root's runtime correspondence covers fixed source-resolution observations, including expected module failures.
+These rules do not claim complete loader semantics, compiler/runtime equivalence, Cloud precedence or TypeScript configuration inheritance.

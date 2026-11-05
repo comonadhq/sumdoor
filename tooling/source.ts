@@ -477,8 +477,9 @@ export function resolveImport(
   runtime: ResolutionRuntime = "bun",
 ): ImportResolution {
   const configured = configuredAlias(from, specifier, sources, runtime);
+  if (configured?.kind === "ambiguous") return configured;
   const candidate =
-    configured ??
+    configured?.path ??
     (specifier.startsWith(".")
       ? posix.normalize(posix.join(posix.dirname(from), specifier))
       : specifier.startsWith("@nech/")
@@ -502,12 +503,16 @@ export function printReport(report: GateReport): void {
   process.exitCode = gateExit(report);
 }
 
+type AliasResolution =
+  | { readonly kind: "candidate"; readonly path: string }
+  | { readonly kind: "ambiguous" };
+
 function configuredAlias(
   from: string,
   specifier: string,
   sources: Sources,
   runtime: ResolutionRuntime,
-): string | undefined {
+): AliasResolution | undefined {
   const shape = z.object({
     compilerOptions: z
       .object({
@@ -521,30 +526,60 @@ function configuredAlias(
     const text = sources.get(posix.join(directory, "tsconfig.json"));
     if (text) {
       const config = shape.parse(JSON.parse(text));
-      for (const [pattern, targets] of Object.entries(config.compilerOptions?.paths ?? {})) {
+      const matching = Object.entries(config.compilerOptions?.paths ?? {}).filter(([pattern]) => {
         const [prefix = "", suffix = ""] = pattern.split("*");
-        if (
-          specifier.startsWith(prefix) &&
-          specifier.endsWith(suffix) &&
-          (pattern.includes("*") || pattern === specifier)
-        ) {
-          const middle = specifier.slice(
-            prefix.length,
-            suffix.length === 0 ? undefined : -suffix.length,
+        return pattern.includes("*")
+          ? specifier.length >= prefix.length + suffix.length &&
+              specifier.startsWith(prefix) &&
+              specifier.endsWith(suffix)
+          : pattern === specifier;
+      });
+      const exact = matching.find(([pattern]) => !pattern.includes("*"));
+      const wildcard = matching
+        .filter(([pattern]) => pattern.includes("*"))
+        .sort(
+          ([left], [right]) => right.indexOf("*") - left.indexOf("*") || right.length - left.length,
+        )[0];
+      const candidateFor = ([pattern, targets]: (typeof matching)[number]): string | undefined => {
+        const [prefix = "", suffix = ""] = pattern.split("*");
+        const middle = specifier.slice(
+          prefix.length,
+          suffix.length === 0 ? undefined : -suffix.length,
+        );
+        for (const target of targets) {
+          const candidate = posix.normalize(
+            posix.join(
+              directory,
+              config.compilerOptions?.baseUrl ?? "",
+              target.replace("*", middle),
+            ),
           );
-          for (const target of targets) {
-            const candidate = posix.normalize(
-              posix.join(
-                directory,
-                config.compilerOptions?.baseUrl ?? "",
-                target.replace("*", middle),
-              ),
-            );
-            if (sourceCandidates(candidate, runtime).some((path) => sources.has(path)))
-              return candidate;
-          }
+          if (sourceCandidates(candidate, runtime).some((path) => sources.has(path)))
+            return candidate;
         }
+        return undefined;
+      };
+      if (runtime === "bundled" && matching.length > 1) {
+        const resolved = matching.map((entry) => {
+          const candidate = candidateFor(entry);
+          return candidate === undefined
+            ? []
+            : sourceCandidates(candidate, runtime).filter((path) => sources.has(path));
+        });
+        if (resolved.every((paths) => paths.length === 0)) return undefined;
+        const file = resolved[0]?.[0];
+        return file !== undefined &&
+          resolved.every((paths) => paths.length === 1 && paths[0] === file)
+          ? { kind: "candidate", path: file }
+          : { kind: "ambiguous" };
       }
+      const choices = runtime === "bun" ? [exact, wildcard] : [exact ?? wildcard];
+      for (const selected of choices) {
+        if (!selected) continue;
+        const candidate = candidateFor(selected);
+        if (candidate !== undefined) return { kind: "candidate", path: candidate };
+      }
+      if (matching.length !== 0) return undefined;
     }
     const parent = posix.dirname(directory);
     if (parent === directory) break;

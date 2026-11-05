@@ -73,7 +73,9 @@
         "env-unsupported-access",
         "env-receiver-read-composition",
         "env-binding-contexts",
-        "env-runtime-imports"
+        "env-runtime-imports",
+        "env-alias-priority",
+        "env-alias-runtime"
       ]
     },
     {
