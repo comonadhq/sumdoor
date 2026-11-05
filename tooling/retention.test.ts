@@ -145,3 +145,76 @@ test("[control:retention-directive-names] quoted configuration names cannot reta
     ),
   ).toEqual({ diagnostics: [], pending: ["public.users: table not built"] });
 });
+
+test("[control:retention-config-effects] configuration calls cannot hide their schema effects in literal spellings", () => {
+  const privacy =
+    "## 3. Retention schedule\n| Table | Clause (rules · export) | Lands |\n|---|---|---|\n| `users` | `space_life`, delete · export | B02 |\n| `private.users` | `P90D` from `created_at`, delete · export | B02 |\n";
+  const life = '{"rules":[{"keep":"space_life","action":"delete"}],"export":true}';
+  const timed = '{"rules":[{"keep":"P90D","from":"created_at","action":"delete"}],"export":true}';
+  const path = "packages/supabase/supabase/schemas/03_users.sql";
+  const matched = `create table users(id uuid); comment on table users is 'User. retention: ${timed}';`;
+  for (const call of [
+    "set_config('search_path', 'private', false)",
+    "pg_catalog.set_config($$search_path$$, 'private', false)",
+    "pg_catalog.\"set_config\"($key$search_path$key$, 'private', false)",
+    "pg_catalog.set_config(E'search_path', 'private', false)",
+    "pg_catalog.set_config(lower('SEARCH_PATH'), 'private', false)",
+  ]) {
+    expect(
+      checkRetention(
+        new Map([
+          ["docs/PRIVACY.md", privacy],
+          [
+            path,
+            `select ${call}; create table users(id uuid); comment on table users is 'User. retention: ${life}';`,
+          ],
+        ]),
+      ),
+    ).toEqual({
+      diagnostics: [`${path}: retention cannot resolve an unqualified table schema`],
+      pending: ["public.users: table not built", "private.users: table not built"],
+    });
+  }
+  expect(
+    checkRetention(
+      new Map([
+        ["docs/PRIVACY.md", privacy],
+        [
+          path,
+          `create materialized view marker as select pg_catalog.set_config($$search_path$$, 'private', false); create table users(id uuid); comment on table users is 'User. retention: ${life}';`,
+        ],
+      ]),
+    ),
+  ).toEqual({
+    diagnostics: [`${path}: retention cannot resolve an unqualified table schema`],
+    pending: ["public.users: table not built", "private.users: table not built"],
+  });
+  for (const harmless of [
+    "select set_config('statement_timeout', '1s', false)",
+    "select $$set_config('search_path', 'public', false)$$",
+    "create function marker() returns void as $$begin perform set_config('search_path', 'public', false); end;$$ language plpgsql",
+  ]) {
+    expect(
+      checkRetention(
+        new Map([
+          ["docs/PRIVACY.md", privacy],
+          [path, `set search_path=private; ${harmless}; ${matched}`],
+        ]),
+      ),
+    ).toEqual({ diagnostics: [], pending: ["public.users: table not built"] });
+  }
+  expect(
+    checkRetention(
+      new Map([
+        ["docs/PRIVACY.md", privacy],
+        [
+          path,
+          `do $$begin perform set_config('search_path', 'private', false); end;$$; ${matched}`,
+        ],
+      ]),
+    ),
+  ).toEqual({
+    diagnostics: [`${path}: retention cannot resolve an unqualified table schema`],
+    pending: ["public.users: table not built", "private.users: table not built"],
+  });
+});

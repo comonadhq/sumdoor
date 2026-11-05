@@ -59,9 +59,15 @@ function scheduleClause(text: string): Retention | undefined {
   return undefined;
 }
 
-function sqlStatements(text: string): readonly string[] {
-  const statements: string[] = [];
+type SqlToken =
+  | { readonly kind: "word" | "identifier" | "symbol"; readonly value: string }
+  | { readonly kind: "literal"; readonly value: string | undefined };
+type SqlStatement = { readonly text: string; readonly tokens: readonly SqlToken[] };
+
+function sqlStatements(text: string): readonly SqlStatement[] {
+  const statements: SqlStatement[] = [];
   let statement = "";
+  let tokens: SqlToken[] = [];
   for (let index = 0; index < text.length; ) {
     const char = text[index];
     if (char === undefined) break;
@@ -106,25 +112,69 @@ function sqlStatements(text: string): readonly string[] {
         break;
       }
       if (!closed) throw new Error("retention: unterminated SQL quote");
-      statement += text.slice(start, index);
+      const raw = text.slice(start, index);
+      statement += raw;
+      tokens.push(
+        char === '"'
+          ? { kind: "identifier", value: raw.slice(1, -1).replace(/""/g, '"') }
+          : {
+              kind: "literal",
+              value:
+                escaped || raw.includes("\\") ? undefined : raw.slice(1, -1).replace(/''/g, "'"),
+            },
+      );
     } else if (char === "$" && /^\$(?:[a-z_][a-z0-9_]*)?\$/i.test(text.slice(index))) {
       const marker = /^\$(?:[a-z_][a-z0-9_]*)?\$/i.exec(text.slice(index))?.[0];
       if (marker === undefined) throw new Error("retention: missing SQL dollar marker");
       const end = text.indexOf(marker, index + marker.length);
       if (end < 0) throw new Error("retention: unterminated SQL dollar quote");
       statement += text.slice(index, end + marker.length);
+      tokens.push({ kind: "literal", value: text.slice(index + marker.length, end) });
       index = end + marker.length;
     } else if (char === ";") {
-      if (statement.trim()) statements.push(statement.trim());
+      if (statement.trim()) statements.push({ text: statement.trim(), tokens });
       statement = "";
+      tokens = [];
       index += 1;
+    } else if (/[a-z_]/i.test(char)) {
+      const start = index;
+      index += 1;
+      while (index < text.length && /[a-z0-9_$]/i.test(text[index] ?? "")) index += 1;
+      const value = text.slice(start, index);
+      statement += value;
+      tokens.push({ kind: "word", value });
     } else {
       statement += char;
+      if (!/\s/.test(char)) tokens.push({ kind: "symbol", value: char });
       index += 1;
     }
   }
-  if (statement.trim()) statements.push(statement.trim());
+  if (statement.trim()) statements.push({ text: statement.trim(), tokens });
   return statements;
+}
+
+function unresolvedConfigurationEffect(tokens: readonly SqlToken[]): boolean {
+  for (const [index, token] of tokens.entries()) {
+    const name = token.kind === "word" ? token.value.toLowerCase() : token.value;
+    if (
+      (token.kind !== "word" && token.kind !== "identifier") ||
+      name !== "set_config" ||
+      tokens[index + 1]?.kind !== "symbol" ||
+      tokens[index + 1]?.value !== "("
+    )
+      continue;
+    const key = tokens[index + 2];
+    const separator = tokens[index + 3];
+    if (
+      key?.kind !== "literal" ||
+      key.value === undefined ||
+      separator?.kind !== "symbol" ||
+      separator.value !== "," ||
+      ["search_path", "role", "session_authorization"].includes(key.value.toLowerCase())
+    )
+      return true;
+  }
+  return false;
 }
 
 type SchemaDirective =
@@ -198,7 +248,7 @@ function retentionTables(files: Sources): {
         ? `${schema}.${decode(second ?? first)}`
         : undefined;
     };
-    for (const statement of sqlStatements(text)) {
+    for (const { text: statement, tokens } of sqlStatements(text)) {
       if (/^(?:begin|start\s+transaction)\b/i.test(statement)) {
         transaction = { schema: sessionSchema };
         localActive = false;
@@ -257,7 +307,10 @@ function retentionTables(files: Sources): {
           throw new Error(`retention: unhandled schema directive ${unhandled}`);
         }
       }
-      if (!/^create\b/i.test(statement) && /\bset_config\s*\(\s*'search_path'/i.test(statement)) {
+      if (
+        !/^create\s+(?:or\s+replace\s+)?(?:function|procedure)\b/i.test(statement) &&
+        (/^(?:do|call)\b/i.test(statement) || unresolvedConfigurationEffect(tokens))
+      ) {
         sessionSchema = undefined;
         localActive = false;
       }

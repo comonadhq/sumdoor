@@ -307,3 +307,11 @@ An ambiguous bundled target fails strictly. This avoids applying Bun or frontend
 
 Static resolution returns a typed selected-path or ambiguity result. The environment graph turns ambiguity into a strict GateReport diagnostic.
 The expected failure does not use exception control flow. All internal callers use resolveImport; the earlier string-only importPath API is removed.
+
+
+`retention-config-effects` classifies configuration calls from the statement splitter's typed lexical view.
+Executable words and identifiers remain distinct from quoted literal data and punctuation. Static literal key spellings share their effect classification.
+Schema-affecting or unresolved configuration keys invalidate later unqualified context. Known unrelated literal keys preserve it.
+Literal payloads and nonexecuting function/procedure definitions do not acquire execution effects. Other CREATE forms cannot hide a discovered configuration call.
+Opaque DO/CALL execution invalidates context without interpreting its body. The control pairs strict refusals with unrelated settings, data payloads and function definitions.
+The view supplies conservative context facts for the declared DDL inventory. It adds no SQL execution, complete parser, runtime authority or materialized-view contract.

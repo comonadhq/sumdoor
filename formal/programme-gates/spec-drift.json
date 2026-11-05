@@ -105,7 +105,8 @@
         "retention-disagrees",
         "retention-shape",
         "retention-schema-context",
-        "retention-directive-names"
+        "retention-directive-names",
+        "retention-config-effects"
       ]
     },
     {
