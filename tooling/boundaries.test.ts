@@ -356,3 +356,38 @@ test("[control:boundary-category-space] only restricting current-Space Category 
     `${jobPath}: globals-written-by-platform-or-jobs: global write outside Platform or job body`,
   ]);
 });
+
+test("[control:boundary-discovery] API folder placement cannot hide governed query or SQL writes", async () => {
+  for (const folder of ["routes", "services/ledger", "services/platform"]) {
+    const path = `apps/api/src/${folder}/probe.ts`;
+    for (const source of [
+      "db.update(institutions).set({name});",
+      `db.execute(sql\`update public.institutions set name = \${name}\`);`,
+    ]) {
+      const report = await checkBoundaries(new Map([[path, source]]), contract);
+      expect(report.diagnostics).toEqual(
+        folder === "services/platform"
+          ? []
+          : [
+              `${path}: globals-written-by-platform-or-jobs: global write outside Platform or job body`,
+            ],
+      );
+    }
+  }
+});
+
+test("[control:boundary-unrelated] non-query calls remain separate from unsupported governed queries", async () => {
+  const path = "apps/api/src/routes/probe.ts";
+  expect(
+    (
+      await checkBoundaries(
+        new Map([[path, 'createHash("sha256").update(token).digest(); credentials.delete(hash);']]),
+        contract,
+      )
+    ).diagnostics,
+  ).toEqual([]);
+  expect(
+    (await checkBoundaries(new Map([[path, "writer.update(tables[key]).set({name});"]]), contract))
+      .diagnostics,
+  ).toEqual([`${path}: globals-written-by-platform-or-jobs: unsupported table origin`]);
+});

@@ -168,3 +168,10 @@ Each call owns new facts. A successful unbound result differs from a compiler fa
 Parameters, named imports, immutable local initializers, and unsupported declarations form a closed binding result.
 Compiler identity proves lexical binding only. Policy modules decide finite value provenance and permitted imports.
 `model-lexical` pairs import-equals and loop shadows with genuine builtin roots outside those scopes.
+
+API production files discover governed writes before folder permissions apply.
+`boundary-discovery` pairs route and Ledger refusals with owning Platform writes for both query and SQL forms.
+
+Query discovery includes declared global targets, database receivers, and write chains with set, values, where, or returning.
+A discovered query with an unsupported target fails strictly. Other method calls remain unrelated syntax.
+`boundary-unrelated` pairs unrelated hash and cache operations with a refused computed query target.

@@ -30,7 +30,9 @@
         "boundary-category-space",
         "boundary-dynamic",
         "boundary-contracts",
-        "boundary-catalogue"
+        "boundary-catalogue",
+        "boundary-discovery",
+        "boundary-unrelated"
       ]
     },
     {

@@ -601,8 +601,8 @@ export function boundaryReport(
       )
         fail("private-schema-only-privileged", "private schema access without service authority");
     }
-    if (service || jobs) {
-      if (service) activated.add("globals-written-by-platform-or-jobs");
+    if (api || jobs) {
+      if (api) activated.add("globals-written-by-platform-or-jobs");
       const jobTargets = new Set(["fx_rates", "institutions", "security_prices"]);
       const snake = (name: string) =>
         name.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
@@ -622,6 +622,23 @@ export function boundaryReport(
         if (jobTargets.has(snake(target)) && canonicalJob(path, node)) return;
         fail("globals-written-by-platform-or-jobs", "global write outside Platform or job body");
       };
+      const queryCandidate = (node: ts.CallExpression): boolean => {
+        const target = node.arguments[0];
+        if (target && globalTarget(access(target)?.at(-1) ?? "")) return true;
+        const receiver = access(node.expression)?.slice(0, -1) ?? [];
+        if (receiver.some((part) => /^(?:db|database)$/i.test(part))) return true;
+        let cursor: ts.Node = node;
+        while (
+          ts.isPropertyAccessExpression(cursor.parent) &&
+          cursor.parent.expression === cursor &&
+          ts.isCallExpression(cursor.parent.parent)
+        ) {
+          if (["set", "values", "where", "returning"].includes(cursor.parent.name.text))
+            return true;
+          cursor = cursor.parent.parent;
+        }
+        return false;
+      };
       walk(file, (node) => {
         if (
           jobs &&
@@ -633,7 +650,8 @@ export function boundaryReport(
         if (
           ts.isCallExpression(node) &&
           ts.isPropertyAccessExpression(node.expression) &&
-          ["insert", "update", "delete"].includes(node.expression.name.text)
+          ["insert", "update", "delete"].includes(node.expression.name.text) &&
+          queryCandidate(node)
         ) {
           const target = node.arguments[0];
           if (target && ts.isIdentifier(target)) {
