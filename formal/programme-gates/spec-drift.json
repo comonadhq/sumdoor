@@ -33,7 +33,8 @@
         "boundary-catalogue",
         "boundary-discovery",
         "boundary-unrelated",
-        "boundary-alias-predicate"
+        "boundary-alias-predicate",
+        "boundary-ancestor"
       ]
     },
     {

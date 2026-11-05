@@ -180,3 +180,8 @@ A discovered query with an unsupported target fails strictly. Other method calls
 Category target and predicate roots must share one binding. Trusted named aliases keep that identity.
 Optional access and unsupported expressions cannot establish a static reference.
 `boundary-alias-predicate` pairs canonical and named-alias current-Space writes with foreign-Space refusals.
+
+Each query receives authority only from its direct database receiver.
+SQL allowance uses a template as the sole argument of its immediate execute call.
+The scan visits interpolation writes independently. No ancestor search lends database authority.
+`boundary-ancestor` checks unchanged foreign job and Category writers with and without unrelated outer calls.

@@ -411,3 +411,23 @@ test("[control:boundary-alias-predicate] trusted table aliases preserve current-
     }
   }
 });
+
+test("[control:boundary-ancestor] unrelated ancestor calls cannot authorize an unchanged foreign writer", async () => {
+  for (const [path, write] of [
+    [
+      "apps/api/src/services/fx/jobs/daily.ts",
+      "foreignDb.update(fxRates).set({rate:payload.rate})",
+    ],
+    [
+      "apps/api/src/services/enrichment/write.ts",
+      "foreignDb.update(categories).set({name:payload.name}).where(eq(categories.spaceId,ctx.spaceId))",
+    ],
+  ] as const) {
+    for (const body of [write, `ctx.db.execute(sql\`select \${await ${write}}\`)`]) {
+      const source = `export async function write(payload,ctx){return ${body};}`;
+      expect((await checkBoundaries(new Map([[path, source]]), contract)).diagnostics).toEqual([
+        `${path}: globals-written-by-platform-or-jobs: global write outside Platform or job body`,
+      ]);
+    }
+  }
+});

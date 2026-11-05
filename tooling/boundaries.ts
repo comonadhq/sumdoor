@@ -7,6 +7,7 @@ import {
   type GateReport,
   importPath,
   imports,
+  normalize,
   productionSource,
   reference,
   type SourceAnalysis,
@@ -108,23 +109,29 @@ function contextParameter(node: ts.Node, name: string): ts.ParameterDeclaration 
 function databaseContext(
   node: ts.Node,
 ): { readonly name: string; readonly parameter: ts.ParameterDeclaration } | undefined {
-  let current: ts.Node = node;
-  while (!ts.isSourceFile(current)) {
-    if (ts.isCallExpression(current) && ts.isPropertyAccessExpression(current.expression)) {
-      const database = current.expression.expression;
-      if (
-        ts.isPropertyAccessExpression(database) &&
-        database.name.text === "db" &&
-        ts.isIdentifier(database.expression)
-      ) {
-        const parameter = contextParameter(current, database.expression.text);
-        if (parameter) return { name: database.expression.text, parameter };
-      }
-    }
-    if (!current.parent) break;
-    current = current.parent;
+  let call: ts.Node = normalize(node);
+  if (ts.isTaggedTemplateExpression(call)) {
+    let argument: ts.Node = call;
+    while (normalize(argument.parent) === call) argument = argument.parent;
+    const executor = argument.parent;
+    if (
+      !ts.isCallExpression(executor) ||
+      executor.arguments.length !== 1 ||
+      executor.arguments[0] !== argument ||
+      !ts.isPropertyAccessExpression(normalize(executor.expression))
+    )
+      return undefined;
+    const method = normalize(executor.expression);
+    if (!ts.isPropertyAccessExpression(method) || method.name.text !== "execute") return undefined;
+    call = executor;
   }
-  return undefined;
+  if (!ts.isCallExpression(call)) return undefined;
+  const method = normalize(call.expression);
+  if (!ts.isPropertyAccessExpression(method)) return undefined;
+  const database = reference(method.expression);
+  if (database?.path.length !== 2 || database.path[1] !== "db") return undefined;
+  const parameter = contextParameter(call, database.root.text);
+  return parameter && { name: database.root.text, parameter };
 }
 function canonicalJob(path: string, node: ts.Node): boolean {
   if (!/^apps\/api\/src\/services\/[^/]+\/jobs\/[^/]+\.ts$/.test(path)) return false;
