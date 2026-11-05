@@ -182,7 +182,15 @@ type SchemaDirective =
   | { readonly kind: "invalidate" }
   | { readonly kind: "path"; readonly local: boolean; readonly value: string | undefined };
 
-function schemaDirective(statement: string): SchemaDirective {
+function schemaDirective(statement: string, tokens: readonly SqlToken[]): SchemaDirective {
+  const [command, operation, ...trailingTokens] = tokens;
+  if (command?.kind === "word" && command.value.toLowerCase() === "discard") {
+    const resourceOnly =
+      operation?.kind === "word" &&
+      ["plans", "sequences", "temp", "temporary"].includes(operation.value.toLowerCase()) &&
+      trailingTokens.length === 0;
+    return { kind: resourceOnly ? "unrelated" : "invalidate" };
+  }
   if (!/^(?:set|reset)\b/i.test(statement)) return { kind: "unrelated" };
   const key = String.raw`(?:"(?:[^"\n]|"")*"|[a-z_][a-z0-9_.]*)`;
   const decode = (name: string): string =>
@@ -270,7 +278,7 @@ function retentionTables(files: Sources): {
         localActive = false;
         continue;
       }
-      const directive = schemaDirective(statement);
+      const directive = schemaDirective(statement, tokens);
       switch (directive.kind) {
         case "unrelated":
           break;

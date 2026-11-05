@@ -218,3 +218,40 @@ test("[control:retention-config-effects] configuration calls cannot hide their s
     pending: ["public.users: table not built", "private.users: table not built"],
   });
 });
+
+test("[control:retention-discard] session resets cannot retain stale schema authority", () => {
+  const privacy =
+    "## 3. Retention schedule\n| Table | Clause (rules · export) | Lands |\n|---|---|---|\n| `users` | `space_life`, delete · export | B02 |\n| `private.users` | `P90D` from `created_at`, delete · export | B02 |\n";
+  const timed = '{"rules":[{"keep":"P90D","from":"created_at","action":"delete"}],"export":true}';
+  const path = "packages/supabase/supabase/schemas/03_users.sql";
+  const matched = `create table users(id uuid); comment on table users is 'User. retention: ${timed}';`;
+  for (const reset of ["discard all", "DiScArD /* context */ ALL", "discard unsupported"]) {
+    expect(
+      checkRetention(
+        new Map([
+          ["docs/PRIVACY.md", privacy],
+          [path, `set search_path=private; ${reset}; ${matched}`],
+        ]),
+      ),
+    ).toEqual({
+      diagnostics: [`${path}: retention cannot resolve an unqualified table schema`],
+      pending: ["public.users: table not built", "private.users: table not built"],
+    });
+  }
+  for (const unrelated of [
+    "discard plans",
+    "discard sequences",
+    "discard temp",
+    "discard temporary",
+    "select $$discard all$$",
+  ]) {
+    expect(
+      checkRetention(
+        new Map([
+          ["docs/PRIVACY.md", privacy],
+          [path, `set search_path=private; ${unrelated}; ${matched}`],
+        ]),
+      ),
+    ).toEqual({ diagnostics: [], pending: ["public.users: table not built"] });
+  }
+});

@@ -315,3 +315,10 @@ Schema-affecting or unresolved configuration keys invalidate later unqualified c
 Literal payloads and nonexecuting function/procedure definitions do not acquire execution effects. Other CREATE forms cannot hide a discovered configuration call.
 Opaque DO/CALL execution invalidates context without interpreting its body. The control pairs strict refusals with unrelated settings, data payloads and function definitions.
 The view supplies conservative context facts for the declared DDL inventory. It adds no SQL execution, complete parser, runtime authority or materialized-view contract.
+
+
+`retention-discard` supplies DISCARD effects through the canonical schema-directive view and the existing statement tokens.
+ALL and unsupported forms invalidate later unqualified context. Complete PLANS, SEQUENCES and TEMP/TEMPORARY forms preserve it within the declared public/private inventory.
+Keyword case and comments use the same token view. Literal payload text remains data. Post-reset database/user defaults are not inferred.
+The control pairs reset refusals with resource-only forms and a harmless literal payload. Existing SET/RESET, call effects, opaque execution and qualified-name rules remain.
+This supplies conservative context facts, not arbitrary PostgreSQL execution or complete session-effect discovery.
