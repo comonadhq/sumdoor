@@ -530,3 +530,22 @@ test("[control:boundary-wrappers] normalized query edges preserve permitted and 
     );
   }
 });
+
+test("[control:boundary-unsupported-access] unsupported query access remains a discovered refusal", async () => {
+  const path = "apps/api/src/services/ledger/write.ts";
+  for (const source of [
+    'db?.["update"](institutions).set({name});',
+    "db?.update(institutions).set({name});",
+    "db?.client.update(institutions).set({name});",
+    "db.update?.(institutions).set({name});",
+    "db?.[method](institutions).set({name});",
+    "db.update!(institutions).set({name});",
+  ]) {
+    expect((await checkBoundaries(new Map([[path, source]]), contract)).diagnostics).toEqual([
+      `${path}: globals-written-by-platform-or-jobs: unsupported table origin`,
+    ]);
+  }
+  expect(
+    (await checkBoundaries(new Map([[path, 'cache?.["update"](key);']]), contract)).diagnostics,
+  ).toEqual([]);
+});

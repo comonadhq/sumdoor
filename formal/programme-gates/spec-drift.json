@@ -41,7 +41,8 @@
         "boundary-ancestor",
         "boundary-mutation",
         "boundary-import-origin",
-        "boundary-wrappers"
+        "boundary-wrappers",
+        "boundary-unsupported-access"
       ]
     },
     {
@@ -63,7 +64,8 @@
         "env-inventory-refusals",
         "env-docker-bindings",
         "env-copied-binding",
-        "env-wrapper"
+        "env-wrapper",
+        "env-unsupported-access"
       ]
     },
     {

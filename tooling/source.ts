@@ -249,27 +249,70 @@ export function outerExpression(node: ts.Node): ts.Node {
   return outer;
 }
 
+export function memberSyntax(input: ts.Node):
+  | {
+      readonly kind: "static" | "unsupported";
+      readonly receiver: ts.Expression;
+      readonly name: string | undefined;
+    }
+  | undefined {
+  const node = normalize(input);
+  if (ts.isPropertyAccessExpression(node))
+    return {
+      kind: node.questionDotToken ? "unsupported" : "static",
+      receiver: node.expression,
+      name: node.name.text,
+    };
+  if (ts.isElementAccessExpression(node) && node.argumentExpression) {
+    const key = normalize(node.argumentExpression);
+    const name = ts.isStringLiteralLikeNode(key) ? key.text : undefined;
+    return {
+      kind: node.questionDotToken || name === undefined ? "unsupported" : "static",
+      receiver: node.expression,
+      name,
+    };
+  }
+  return undefined;
+}
+
 export function member(
   input: ts.Node,
 ): { readonly receiver: ts.Expression; readonly name: string } | undefined {
+  const value = memberSyntax(input);
+  return value?.kind === "static" && value.name !== undefined
+    ? { receiver: value.receiver, name: value.name }
+    : undefined;
+}
+
+export function referenceSyntax(input: ts.Node):
+  | {
+      readonly kind: "static" | "unsupported";
+      readonly root: ts.Identifier;
+      readonly path: readonly string[];
+    }
+  | undefined {
   const node = normalize(input);
-  if (ts.isPropertyAccessExpression(node) && !node.questionDotToken)
-    return { receiver: node.expression, name: node.name.text };
-  if (ts.isElementAccessExpression(node) && !node.questionDotToken && node.argumentExpression) {
-    const key = normalize(node.argumentExpression);
-    if (ts.isStringLiteralLikeNode(key)) return { receiver: node.expression, name: key.text };
+  if (ts.isNonNullExpression(node)) {
+    const value = referenceSyntax(node.expression);
+    return value && { ...value, kind: "unsupported" };
   }
-  return undefined;
+  if (ts.isIdentifier(node)) return { kind: "static", root: node, path: [node.text] };
+  const access = memberSyntax(node);
+  const prefix = access && referenceSyntax(access.receiver);
+  return prefix && access?.name !== undefined
+    ? {
+        kind: prefix.kind === "static" && access.kind === "static" ? "static" : "unsupported",
+        root: prefix.root,
+        path: [...prefix.path, access.name],
+      }
+    : undefined;
 }
 
 export function reference(
   input: ts.Node,
 ): { readonly root: ts.Identifier; readonly path: readonly string[] } | undefined {
-  const node = normalize(input);
-  if (ts.isIdentifier(node)) return { root: node, path: [node.text] };
-  const access = member(node);
-  const prefix = access && reference(access.receiver);
-  return prefix && access && { root: prefix.root, path: [...prefix.path, access.name] };
+  const value = referenceSyntax(input);
+  return value?.kind === "static" ? { root: value.root, path: value.path } : undefined;
 }
 
 export function access(node: ts.Node): readonly string[] | undefined {

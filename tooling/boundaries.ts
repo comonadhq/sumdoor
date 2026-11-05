@@ -9,12 +9,14 @@ import {
   importPath,
   imports,
   member,
+  memberSyntax,
   mutationTargets,
   normalize,
   outerExpression,
   owningFunction,
   productionSource,
   reference,
+  referenceSyntax,
   type SourceAnalysis,
   type Sources,
   sameBinding,
@@ -645,10 +647,16 @@ export function boundaryReport(
       const queryOrigin = (node: ts.CallExpression): Origin | { readonly kind: "unrelated" } => {
         const callee = normalize(node.expression);
         const method = member(callee)?.name;
-        const hinted = ts.isPropertyAccessExpression(callee) ? callee.name.text : method;
-        if (!["insert", "update", "delete"].includes(hinted ?? "") || !queryCandidate(node))
+        const syntax = memberSyntax(callee);
+        const hinted = syntax?.name ?? referenceSyntax(callee)?.path.at(-1);
+        const unknownMethod = syntax?.kind === "unsupported" && syntax.name === undefined;
+        if (
+          (!["insert", "update", "delete"].includes(hinted ?? "") && !unknownMethod) ||
+          !queryCandidate(node)
+        )
           return { kind: "unrelated" };
-        if (!method) return { kind: "unsupported" };
+        if (!method || node.questionDotToken || referenceSyntax(callee)?.kind === "unsupported")
+          return { kind: "unsupported" };
         const target = node.arguments[0];
         return target
           ? declaredOrigin(target, analysis, /^@nech\/db(?:\/|$)/)

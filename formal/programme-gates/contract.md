@@ -224,3 +224,13 @@ The finite report model assumes truthful diagnostics and subprocess results. It 
 It requires the host marker and refuses ledger or isolated fixture markers in that leg.
 The control fails with the former regex-shaped exclusion and passes with the declared glob.
 The isolated leg still runs every original stack fixture. Their assertions remain unchanged.
+
+
+### Governed syntax discovery
+
+`memberSyntax` and `referenceSyntax` retain a known name and lexical root for unsupported optional or non-null access.
+The static `member` and `reference` projections admit only supported forms. Discovery cannot grant writer or receiver authority.
+Environment aliases preserve unsupported provenance separately from exact aliases. A read through that provenance produces a strict unknown-name diagnostic.
+`env-unsupported-access` checks optional property, element, root and copied-receiver forms against a supported public read.
+`boundary-unsupported-access` checks optional query methods and receivers against an unrelated optional cache call.
+These direct controls establish parser-to-policy correspondence for the declared forms. The report model still assumes truthful diagnostics.

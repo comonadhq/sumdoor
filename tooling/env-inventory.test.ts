@@ -239,3 +239,37 @@ test("[control:env-wrapper] transparent receivers preserve environment classific
     }
   }
 });
+
+test("[control:env-unsupported-access] unsupported environment access produces a strict diagnostic", async () => {
+  const path = "apps/dashboard/src/probe.ts";
+  for (const source of [
+    "process.env?.DATABASE_URL;",
+    'process.env?.["DATABASE_URL"];',
+    "process?.env.DATABASE_URL;",
+    "globalThis.Bun?.env.DATABASE_URL;",
+    "const copied = process.env; copied?.DATABASE_URL;",
+    "const copied = process?.env; const next = copied; next.DATABASE_URL;",
+    "process.env![selected];",
+  ]) {
+    expect(
+      (
+        await checkEnvironment(
+          new Map([
+            ["docs/DEPLOYMENT.md", inventory],
+            [path, source],
+          ]),
+        )
+      ).diagnostics,
+    ).toEqual([`${path}: dashboard: unlisted environment name <dynamic>`]);
+  }
+  expect(
+    (
+      await checkEnvironment(
+        new Map([
+          ["docs/DEPLOYMENT.md", inventory],
+          [path, "const copied = process.env; copied.NEXT_PUBLIC_SUPABASE_URL;"],
+        ]),
+      )
+    ).diagnostics,
+  ).toEqual([]);
+});

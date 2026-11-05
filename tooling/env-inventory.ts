@@ -2,14 +2,14 @@ import * as ts from "typescript/unstable/ast";
 import { z } from "zod";
 import { rowCells, section } from "./markdown";
 import {
-  access,
   analyzedSources,
   binding,
   type GateReport,
   importPath,
   imports,
+  memberSyntax,
   productionSource,
-  reference,
+  referenceSyntax,
   type SourceAnalysis,
   type Sources,
   walk,
@@ -57,15 +57,18 @@ export function environmentReads(file: ts.SourceFile, analysis: SourceAnalysis):
     if (ts.isIdentifier(node) && ["env", "source"].includes(node.text)) aliases.add(key(node));
   });
   const exactAliases = new Set<string>();
+  const unsupportedAliases = new Set<string>();
   const receiver = (expression: ts.Expression): string | undefined => {
-    const target = reference(expression);
+    const target = referenceSyntax(expression);
     if (!target) return undefined;
     if (target.path.length === 1) return key(target.root);
     return binding(target.root, analysis).kind === "unbound" ? target.path.join(".") : undefined;
   };
   const environmentReceiver = (value: string | undefined): boolean =>
     value !== undefined &&
-    (/^(?:globalThis\.)?(process|Bun)\.env$/.test(value) || exactAliases.has(value));
+    (/^(?:globalThis\.)?(process|Bun)\.env$/.test(value) ||
+      exactAliases.has(value) ||
+      unsupportedAliases.has(value));
   let changed = true;
   while (changed) {
     changed = false;
@@ -77,17 +80,21 @@ export function environmentReads(file: ts.SourceFile, analysis: SourceAnalysis):
         node.initializer
       ) {
         const value = receiver(node.initializer);
-        if (value && (/^(?:globalThis\.)?(process|Bun)\.env$/.test(value) || aliases.has(value))) {
+        if (value && (environmentReceiver(value) || aliases.has(value))) {
           if (!aliases.has(key(node.name))) {
             aliases.add(key(node.name));
             changed = true;
           }
-          if (
-            (/^(?:globalThis\.)?(process|Bun)\.env$/.test(value) || exactAliases.has(value)) &&
-            !exactAliases.has(key(node.name))
-          ) {
-            exactAliases.add(key(node.name));
-            changed = true;
+          if (environmentReceiver(value)) {
+            const target = referenceSyntax(node.initializer);
+            const destination =
+              target?.kind === "unsupported" || unsupportedAliases.has(value)
+                ? unsupportedAliases
+                : exactAliases;
+            if (!destination.has(key(node.name))) {
+              destination.add(key(node.name));
+              changed = true;
+            }
           }
         }
       }
@@ -101,7 +108,7 @@ export function environmentReads(file: ts.SourceFile, analysis: SourceAnalysis):
       ts.isIdentifier(node.name)
     )
       aliases.add(key(node.name));
-    const target = reference(node);
+    const target = referenceSyntax(node);
     const parts = target?.path;
     const propertyKey = parts?.at(-1);
     if (
@@ -109,19 +116,22 @@ export function environmentReads(file: ts.SourceFile, analysis: SourceAnalysis):
       propertyKey &&
       (/^(?:globalThis\.)?(?:process|Bun)\.env\.[A-Za-z_][A-Za-z0-9_]*$/.test(parts.join(".")) ||
         (parts.length === 2 &&
-          ((target && exactAliases.has(key(target.root))) ||
+          ((target &&
+            (exactAliases.has(key(target.root)) || unsupportedAliases.has(key(target.root)))) ||
             (/^[A-Z][A-Z0-9_]+$/.test(propertyKey) && target && aliases.has(key(target.root))))))
     )
       found.add(
-        target &&
-          /^(?:globalThis\.)?(?:process|Bun)\.env\./.test(parts.join(".")) &&
-          binding(target.root, analysis).kind !== "unbound"
+        target && (target.kind === "unsupported" || unsupportedAliases.has(key(target.root)))
           ? "<dynamic>"
-          : propertyKey,
+          : target &&
+              /^(?:globalThis\.)?(?:process|Bun)\.env\./.test(parts.join(".")) &&
+              binding(target.root, analysis).kind !== "unbound"
+            ? "<dynamic>"
+            : propertyKey,
       );
     if (
-      ts.isElementAccessExpression(node) &&
-      !access(node) &&
+      memberSyntax(node)?.kind === "unsupported" &&
+      (ts.isElementAccessExpression(node) || ts.isPropertyAccessExpression(node)) &&
       !ts.isDeleteExpression(node.parent)
     ) {
       const target = receiver(node.expression);
@@ -137,6 +147,14 @@ export function environmentReads(file: ts.SourceFile, analysis: SourceAnalysis):
       node.initializer &&
       environmentReceiver(receiver(node.initializer))
     ) {
+      const value = receiver(node.initializer);
+      if (
+        referenceSyntax(node.initializer)?.kind === "unsupported" ||
+        (value && unsupportedAliases.has(value))
+      ) {
+        found.add("<dynamic>");
+        return;
+      }
       for (const binding of node.name.elements) {
         const name = binding.propertyName ?? binding.name;
         if (binding.dotDotDotToken) found.add("<dynamic>");
