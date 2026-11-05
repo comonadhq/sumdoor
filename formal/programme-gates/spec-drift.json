@@ -67,7 +67,8 @@
         "env-docker-bindings",
         "env-copied-binding",
         "env-wrapper",
-        "env-unsupported-access"
+        "env-unsupported-access",
+        "env-receiver-read-composition"
       ]
     },
     {

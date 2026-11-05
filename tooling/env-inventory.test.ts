@@ -273,3 +273,43 @@ test("[control:env-unsupported-access] unsupported environment access produces a
     ).diagnostics,
   ).toEqual([]);
 });
+
+test("[control:env-receiver-read-composition] copied receiver provenance composes with member selection", async () => {
+  const path = "apps/dashboard/src/probe.ts";
+  for (const [receiver, supported] of [
+    ["process.env", true],
+    ["process?.env", false],
+    ["process.env!", false],
+    ["globalThis.Bun?.env", false],
+  ] as const) {
+    for (const [read, staticRead] of [
+      [".NEXT_PUBLIC_SUPABASE_URL", true],
+      ['["NEXT_PUBLIC_SUPABASE_URL"]', true],
+      ["[selected]", false],
+      ["?.NEXT_PUBLIC_SUPABASE_URL", false],
+    ] as const) {
+      const source = `export function read(selected:string){const original=${receiver}; const copied=original; return copied${read};}`;
+      const result = await checkEnvironment(
+        new Map([
+          ["docs/DEPLOYMENT.md", inventory],
+          [path, source],
+        ]),
+      );
+      expect(result.diagnostics).toEqual(
+        supported && staticRead ? [] : [`${path}: dashboard: unlisted environment name <dynamic>`],
+      );
+    }
+  }
+  const unrelated =
+    "export function read(selected:string){const copied:Record<string,string>={key:'value'};return copied[selected];}";
+  expect(
+    (
+      await checkEnvironment(
+        new Map([
+          ["docs/DEPLOYMENT.md", inventory],
+          [path, unrelated],
+        ]),
+      )
+    ).diagnostics,
+  ).toEqual([]);
+});

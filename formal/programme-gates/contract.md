@@ -244,3 +244,10 @@ This restores the context-map permission. It grants no new runtime role or datab
 `boundary-execute-members` pairs static element execution with the existing dot execution grammar.
 The immediate sole-argument call uses the same static member projection. Optional calls, computed methods and foreign receivers cannot obtain context authority.
 Canonical FX jobs and restricting current-Space Category SQL retain their declared allowances.
+
+
+Environment fallback discovery uses the same environmentReceiver predicate as alias propagation and destructuring.
+The recognized receiver set must not differ between static and computed member discovery.
+`env-receiver-read-composition` generates receiver provenance and member-selection combinations through copied bindings.
+Supported public reads pass. Computed or unsupported governed reads produce the exact strict diagnostic. An unrelated object remains unrelated.
+This control tests their composition. Separate receiver-only and member-only witnesses cannot establish that law.

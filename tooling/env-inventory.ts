@@ -135,11 +135,7 @@ export function environmentReads(file: ts.SourceFile, analysis: SourceAnalysis):
       !ts.isDeleteExpression(node.parent)
     ) {
       const target = receiver(node.expression);
-      if (
-        target &&
-        (/^(?:globalThis\.)?(process|Bun)\.env$/.test(target) || exactAliases.has(target))
-      )
-        found.add("<dynamic>");
+      if (environmentReceiver(target)) found.add("<dynamic>");
     }
     if (
       ts.isVariableDeclaration(node) &&
