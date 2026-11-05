@@ -35,7 +35,9 @@
         "boundary-unrelated",
         "boundary-alias-predicate",
         "boundary-ancestor",
-        "boundary-mutation"
+        "boundary-mutation",
+        "boundary-import-origin",
+        "boundary-wrappers"
       ]
     },
     {

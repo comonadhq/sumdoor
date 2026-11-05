@@ -153,10 +153,6 @@ export async function analyzedSources(sources: Sources): Promise<SourceAnalysis>
   }
 }
 
-export async function parsedSources(sources: Sources): Promise<ReadonlyMap<string, ts.SourceFile>> {
-  return (await analyzedSources(sources)).files;
-}
-
 export function functionScope(
   node: ts.Node,
 ): node is
@@ -247,27 +243,33 @@ export function normalize(node: ts.Node): ts.Node {
   return value;
 }
 
+export function outerExpression(node: ts.Node): ts.Node {
+  let outer = node;
+  while (outer.parent && normalize(outer.parent) === node) outer = outer.parent;
+  return outer;
+}
+
+export function member(
+  input: ts.Node,
+): { readonly receiver: ts.Expression; readonly name: string } | undefined {
+  const node = normalize(input);
+  if (ts.isPropertyAccessExpression(node) && !node.questionDotToken)
+    return { receiver: node.expression, name: node.name.text };
+  if (ts.isElementAccessExpression(node) && !node.questionDotToken && node.argumentExpression) {
+    const key = normalize(node.argumentExpression);
+    if (ts.isStringLiteralLikeNode(key)) return { receiver: node.expression, name: key.text };
+  }
+  return undefined;
+}
+
 export function reference(
   input: ts.Node,
 ): { readonly root: ts.Identifier; readonly path: readonly string[] } | undefined {
   const node = normalize(input);
   if (ts.isIdentifier(node)) return { root: node, path: [node.text] };
-  if (ts.isPropertyAccessExpression(node) && !node.questionDotToken) {
-    const prefix = reference(node.expression);
-    return prefix && { root: prefix.root, path: [...prefix.path, node.name.text] };
-  }
-  if (
-    ts.isElementAccessExpression(node) &&
-    !node.questionDotToken &&
-    node.argumentExpression &&
-    ts.isStringLiteralLikeNode(normalize(node.argumentExpression))
-  ) {
-    const key = normalize(node.argumentExpression);
-    const prefix = reference(node.expression);
-    if (prefix && ts.isStringLiteralLikeNode(key))
-      return { root: prefix.root, path: [...prefix.path, key.text] };
-  }
-  return undefined;
+  const access = member(node);
+  const prefix = access && reference(access.receiver);
+  return prefix && access && { root: prefix.root, path: [...prefix.path, access.name] };
 }
 
 export function access(node: ts.Node): readonly string[] | undefined {

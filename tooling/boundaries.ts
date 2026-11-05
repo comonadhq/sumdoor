@@ -8,8 +8,10 @@ import {
   type GateReport,
   importPath,
   imports,
+  member,
   mutationTargets,
   normalize,
+  outerExpression,
   owningFunction,
   productionSource,
   reference,
@@ -41,12 +43,38 @@ const IMPLEMENTED = new Set([
   "pure-packages-have-no-io",
 ]);
 
-function declares(name: ts.BindingName | undefined, expected: string): boolean {
-  if (!name) return false;
-  if (ts.isIdentifier(name)) return name.text === expected;
-  return name.elements.some(
-    (element) => ts.isBindingElement(element) && declares(element.name, expected),
-  );
+type Origin = { readonly kind: "known"; readonly name: string } | { readonly kind: "unsupported" };
+function declaredOrigin(value: ts.Node, analysis: SourceAnalysis, module: RegExp): Origin {
+  const normalized = normalize(value);
+  if (!ts.isIdentifier(normalized)) return { kind: "unsupported" };
+  const origin = binding(normalized, analysis);
+  switch (origin.kind) {
+    case "unbound":
+      return { kind: "known", name: normalized.text };
+    case "named-import":
+      return module.test(origin.module)
+        ? { kind: "known", name: origin.name }
+        : { kind: "unsupported" };
+    case "constant":
+    case "parameter":
+    case "unsupported":
+      return { kind: "unsupported" };
+    default: {
+      const unhandled: never = origin;
+      return unhandled;
+    }
+  }
+}
+function operator(value: ts.Node, analysis: SourceAnalysis): string | undefined {
+  const origin = declaredOrigin(value, analysis, /^drizzle-orm$/);
+  return origin.kind === "known" && ["eq", "and", "sql"].includes(origin.name)
+    ? origin.name
+    : undefined;
+}
+function sameTable(left: ts.Identifier, right: ts.Identifier, analysis: SourceAnalysis): boolean {
+  const a = declaredOrigin(left, analysis, /^@nech\/db(?:\/|$)/);
+  const b = declaredOrigin(right, analysis, /^@nech\/db(?:\/|$)/);
+  return a.kind === "known" && b.kind === "known" && a.name === b.name;
 }
 function contextParameter(
   node: ts.Node,
@@ -81,8 +109,7 @@ function databaseContext(
 ): { readonly receiver: ts.Identifier; readonly parameter: ts.ParameterDeclaration } | undefined {
   let call: ts.Node = normalize(node);
   if (ts.isTaggedTemplateExpression(call)) {
-    let argument: ts.Node = call;
-    while (normalize(argument.parent) === call) argument = argument.parent;
+    const argument = outerExpression(call);
     const executor = argument.parent;
     if (
       !ts.isCallExpression(executor) ||
@@ -96,10 +123,8 @@ function databaseContext(
     call = executor;
   }
   if (!ts.isCallExpression(call)) return undefined;
-  const method = normalize(call.expression);
-  if (!ts.isPropertyAccessExpression(method)) return undefined;
-  const database = reference(method.expression);
-  if (database?.path.length !== 2 || database.path[1] !== "db") return undefined;
+  const database = reference(call.expression);
+  if (database?.path.length !== 3 || database.path[1] !== "db") return undefined;
   const parameter = contextParameter(call, database.root, analysis);
   return parameter && { receiver: database.root, parameter };
 }
@@ -108,6 +133,7 @@ function canonicalJob(path: string, node: ts.Node, analysis: SourceAnalysis): bo
   const owner = owningFunction(node);
   const context = databaseContext(node, analysis);
   return (
+    (!ts.isTaggedTemplateExpression(node) || operator(node.tag, analysis) === "sql") &&
     owner !== undefined &&
     ts.isFunctionDeclaration(owner) &&
     owner.name !== undefined &&
@@ -137,50 +163,30 @@ function currentSpace(
     contextParameter(value, current.root, analysis) === context.parameter
   );
 }
-function operatorAvailable(file: ts.SourceFile, name: string): boolean {
-  let available = true;
-  walk(file, (node) => {
-    if (
-      (ts.isVariableDeclaration(node) || ts.isParameterDeclaration(node)) &&
-      declares(node.name, name)
-    )
-      available = false;
-    if ((ts.isFunctionDeclaration(node) || ts.isClassDeclaration(node)) && node.name?.text === name)
-      available = false;
-    if (ts.isImportSpecifier(node) && node.name.text === name) {
-      const declaration = node.parent.parent.parent;
-      if (
-        !ts.isImportDeclaration(declaration) ||
-        !ts.isStringLiteralLikeNode(declaration.moduleSpecifier) ||
-        declaration.moduleSpecifier.text !== "drizzle-orm" ||
-        (node.propertyName?.text ?? node.name.text) !== name
-      )
-        available = false;
-    }
-  });
-  return available;
-}
-function categoryQuery(
-  node: ts.CallExpression,
-  file: ts.SourceFile,
-  analysis: SourceAnalysis,
-): boolean {
-  const context = databaseContext(node, analysis);
-  if (!context || !ts.isPropertyAccessExpression(node.expression)) return false;
+function queryChain(node: ts.CallExpression): readonly ts.CallExpression[] {
   const chain: ts.CallExpression[] = [];
   let cursor: ts.Node = node;
-  while (
-    ts.isPropertyAccessExpression(cursor.parent) &&
-    cursor.parent.expression === cursor &&
-    ts.isCallExpression(cursor.parent.parent) &&
-    cursor.parent.parent.expression === cursor.parent
-  ) {
-    cursor = cursor.parent.parent;
-    if (ts.isCallExpression(cursor)) chain.push(cursor);
+  while (true) {
+    const parent = outerExpression(cursor).parent;
+    if (!parent) break;
+    const access = member(parent);
+    if (!access || normalize(access.receiver) !== cursor) break;
+    const candidate = outerExpression(parent).parent;
+    if (!candidate || !ts.isCallExpression(candidate) || normalize(candidate.expression) !== parent)
+      break;
+    chain.push(candidate);
+    cursor = candidate;
   }
-  const operation = node.expression.name.text;
+  return chain;
+}
+function categoryQuery(node: ts.CallExpression, analysis: SourceAnalysis): boolean {
+  const context = databaseContext(node, analysis);
+  if (!context || !access(node.expression)) return false;
+  const chain = queryChain(node);
+  const operation = member(node.expression)?.name;
   const fields = CATEGORY_FIELDS;
-  const data = (value: ts.Expression | undefined, insert: boolean): boolean => {
+  const data = (input: ts.Expression | undefined, insert: boolean): boolean => {
+    const value = input && normalize(input);
     if (!value || !ts.isObjectLiteralExpression(value)) return false;
     let space = false;
     const names = new Set<string>();
@@ -199,22 +205,23 @@ function categoryQuery(
     }
     return names.size !== 0 && (!insert || space);
   };
-  const predicate = (value: ts.Expression): { valid: boolean; scoped: boolean } => {
+  const predicate = (input: ts.Expression): { valid: boolean; scoped: boolean } => {
+    const value = normalize(input);
     if (
       !ts.isCallExpression(value) ||
-      !ts.isIdentifier(value.expression) ||
-      !operatorAvailable(file, value.expression.text)
+      !ts.isIdentifier(normalize(value.expression)) ||
+      !operator(value.expression, analysis)
     )
       return { valid: false, scoped: false };
     const args = value.arguments;
-    if (value.expression.text === "and" && args.length !== 0) {
+    if (operator(value.expression, analysis) === "and" && args.length !== 0) {
       const parts = args.map(predicate);
       return {
         valid: parts.every((part) => part.valid),
         scoped: parts.some((part) => part.scoped),
       };
     }
-    if (value.expression.text === "eq" && args.length === 2 && args[0] && args[1]) {
+    if (operator(value.expression, analysis) === "eq" && args.length === 2 && args[0] && args[1]) {
       const column = reference(args[0]);
       const target = node.arguments[0] && reference(node.arguments[0]);
       if (
@@ -222,7 +229,7 @@ function categoryQuery(
         !target ||
         column.path.length !== 2 ||
         target.path.length !== 1 ||
-        !sameBinding(column.root, target.root, analysis)
+        !sameTable(column.root, target.root, analysis)
       )
         return { valid: false, scoped: false };
       if (column.path[1] === "spaceId")
@@ -237,8 +244,8 @@ function categoryQuery(
   let scoped = false;
   let assigned = false;
   for (const call of chain) {
-    if (!ts.isPropertyAccessExpression(call.expression)) return false;
-    const method = call.expression.name.text;
+    const method = member(call.expression)?.name;
+    if (!method) return false;
     if (method === "where" && !scoped && call.arguments.length === 1 && call.arguments[0]) {
       const result = predicate(call.arguments[0]);
       if (!result.valid || !result.scoped) return false;
@@ -258,13 +265,8 @@ function categoryQuery(
   }
   return operation === "insert" ? assigned : scoped && (operation === "delete" || assigned);
 }
-function categorySql(node: ts.Node, file: ts.SourceFile, analysis: SourceAnalysis): boolean {
-  if (
-    !ts.isTaggedTemplateExpression(node) ||
-    node.tag.getText(file) !== "sql" ||
-    !operatorAvailable(file, "sql")
-  )
-    return false;
+function categorySql(node: ts.Node, analysis: SourceAnalysis): boolean {
+  if (!ts.isTaggedTemplateExpression(node) || operator(node.tag, analysis) !== "sql") return false;
   const context = databaseContext(node, analysis);
   if (!context) return false;
   const expressions: ts.Expression[] = [];
@@ -612,8 +614,8 @@ export function boundaryReport(
           if (
             service === "enrichment" &&
             !path.includes("/jobs/") &&
-            ((ts.isCallExpression(node) && categoryQuery(node, file, analysis)) ||
-              categorySql(node, file, analysis))
+            ((ts.isCallExpression(node) && categoryQuery(node, analysis)) ||
+              categorySql(node, analysis))
           )
             return;
           fail("globals-written-by-platform-or-jobs", "global write outside Platform or job body");
@@ -625,60 +627,57 @@ export function boundaryReport(
       };
       const queryCandidate = (node: ts.CallExpression): boolean => {
         const target = node.arguments[0];
-        if (target && globalTarget(access(target)?.at(-1) ?? "")) return true;
+        if (target) {
+          const origin = declaredOrigin(target, analysis, /^@nech\/db(?:\/|$)/);
+          if (origin.kind === "known" && globalTarget(origin.name)) return true;
+          if (globalTarget(access(target)?.at(-1) ?? "")) return true;
+        }
         const receiver = access(node.expression)?.slice(0, -1) ?? [];
         if (receiver.some((part) => /^(?:db|database)$/i.test(part))) return true;
-        let cursor: ts.Node = node;
-        while (
-          ts.isPropertyAccessExpression(cursor.parent) &&
-          cursor.parent.expression === cursor &&
-          ts.isCallExpression(cursor.parent.parent)
-        ) {
-          if (["set", "values", "where", "returning"].includes(cursor.parent.name.text))
-            return true;
-          cursor = cursor.parent.parent;
-        }
+        if (
+          queryChain(node).some((call) =>
+            ["set", "values", "where", "returning"].includes(member(call.expression)?.name ?? ""),
+          )
+        )
+          return true;
         return false;
       };
+      const queryOrigin = (node: ts.CallExpression): Origin | { readonly kind: "unrelated" } => {
+        const callee = normalize(node.expression);
+        const method = member(callee)?.name;
+        const hinted = ts.isPropertyAccessExpression(callee) ? callee.name.text : method;
+        if (!["insert", "update", "delete"].includes(hinted ?? "") || !queryCandidate(node))
+          return { kind: "unrelated" };
+        if (!method) return { kind: "unsupported" };
+        const target = node.arguments[0];
+        return target
+          ? declaredOrigin(target, analysis, /^@nech\/db(?:\/|$)/)
+          : { kind: "unsupported" };
+      };
       walk(file, (node) => {
-        if (
-          jobs &&
-          ts.isCallExpression(node) &&
-          ts.isPropertyAccessExpression(node.expression) &&
-          ["select", "insert", "update", "delete", "execute"].includes(node.expression.name.text)
-        )
-          fail("jobs-wrap-services-only", "database access in job wrapper");
-        if (
-          ts.isCallExpression(node) &&
-          ts.isPropertyAccessExpression(node.expression) &&
-          ["insert", "update", "delete"].includes(node.expression.name.text) &&
-          queryCandidate(node)
-        ) {
-          const target = node.arguments[0];
-          if (target && ts.isIdentifier(target)) {
-            let name: string | undefined = target.text;
-            walk(file, (declaration) => {
-              if (
-                (ts.isVariableDeclaration(declaration) || ts.isParameterDeclaration(declaration)) &&
-                declares(declaration.name, target.text)
-              )
-                name = undefined;
-              if (ts.isImportSpecifier(declaration) && declaration.name.text === target.text) {
-                const imported = declaration.parent.parent.parent;
-                if (
-                  !ts.isImportDeclaration(imported) ||
-                  !ts.isStringLiteralLikeNode(imported.moduleSpecifier) ||
-                  !/^@nech\/db(?:\/|$)/.test(imported.moduleSpecifier.text)
-                )
-                  name = undefined;
-                else if (name !== undefined)
-                  name = declaration.propertyName?.text ?? declaration.name.text;
-              }
-            });
-            if (name === undefined)
+        if (ts.isCallExpression(node)) {
+          const method = member(node.expression)?.name;
+          if (
+            jobs &&
+            method &&
+            ["select", "insert", "update", "delete", "execute"].includes(method)
+          )
+            fail("jobs-wrap-services-only", "database access in job wrapper");
+          const origin = queryOrigin(node);
+          switch (origin.kind) {
+            case "known":
+              authorize(origin.name, node);
+              break;
+            case "unsupported":
               fail("globals-written-by-platform-or-jobs", "unsupported table origin");
-            else authorize(name, node);
-          } else if (!jobs) fail("globals-written-by-platform-or-jobs", "unsupported table origin");
+              break;
+            case "unrelated":
+              break;
+            default: {
+              const unhandled: never = origin;
+              return unhandled;
+            }
+          }
         }
         if (ts.isTaggedTemplateExpression(node) || ts.isStringLiteralLikeNode(node)) {
           const text = ts.isTaggedTemplateExpression(node)

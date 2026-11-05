@@ -191,3 +191,15 @@ Mutation discovery flattens object, array, spread, and default assignment target
 Assignments, loop targets, increments, and deletes invalidate changed context, db, and spaceId authority.
 Unsupported targets containing that binding also invalidate it. A distinct shadow cannot invalidate the outer parameter.
 `boundary-mutation` pairs loop shadows and destructuring mutations with a preserved unshadowed receiver after the loop.
+
+Named database and Drizzle imports preserve their declared export names through aliases.
+Default, import-equals, namespace, type-only, and local lookalikes cannot obtain table or operator authority.
+Compiler declarations override the narrow ambient schema, eq, and, and sql forms.
+`boundary-import-origin` pairs unsupported imports with genuine named operator aliases.
+
+Query discovery returns known origin, unsupported governed origin, or unrelated syntax as distinct typed results.
+All internal parser callers use the shared analysis lifetime. Environment alias copies use extracted binding identities.
+The report model still assumes truthful diagnostics. These extraction controls prove no scanner completeness or imported export correctness.
+
+`member`, `reference`, and `outerExpression` share the declared wrapper normalizer at query edges.
+`boundary-wrappers` pairs normalized permitted and foreign receivers through target, data, predicate, and chain edges.

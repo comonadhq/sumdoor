@@ -484,3 +484,49 @@ test("[control:boundary-mutation] lexical shadows and flattened mutation targets
     ).diagnostics,
   ).toEqual([]);
 });
+
+test("[control:boundary-import-origin] only named trusted imports retain table and operator authority", async () => {
+  const job = "apps/api/src/services/fx/jobs/daily.ts";
+  const category = "apps/api/src/services/enrichment/write.ts";
+  for (const declaration of [
+    'import fxRates from "./fake";',
+    'import fxRates from "@nech/db";',
+    'import fxRates = require("./fake");',
+  ]) {
+    const source = `${declaration} export function run(payload,ctx){return ctx.db.update(fxRates).set({rate:payload.rate});}`;
+    expect((await checkBoundaries(new Map([[job, source]]), contract)).diagnostics).toEqual([
+      `${job}: globals-written-by-platform-or-jobs: unsupported table origin`,
+    ]);
+  }
+  for (const [declaration, operator, allowed] of [
+    ['import eq from "./fake";', "eq", false],
+    ['import eq = require("./fake");', "eq", false],
+    ['import {eq as equal} from "drizzle-orm";', "equal", true],
+  ] as const) {
+    const source = `${declaration} export function run(ctx,name){return ctx.db.update(categories).set({name}).where(${operator}(categories.spaceId,ctx.spaceId));}`;
+    expect((await checkBoundaries(new Map([[category, source]]), contract)).diagnostics).toEqual(
+      allowed
+        ? []
+        : [
+            `${category}: globals-written-by-platform-or-jobs: global write outside Platform or job body`,
+          ],
+    );
+  }
+});
+
+test("[control:boundary-wrappers] normalized query edges preserve permitted and foreign receiver classifications", async () => {
+  const path = "apps/api/src/services/enrichment/write.ts";
+  for (const [receiver, allowed] of [
+    ["ctx.db", true],
+    ["foreignDb", false],
+  ] as const) {
+    const source = `export function run(ctx,name){return (((${receiver})["update"])((categories))).set(({name})).where((eq((categories.spaceId),(ctx.spaceId))));}`;
+    expect((await checkBoundaries(new Map([[path, source]]), contract)).diagnostics).toEqual(
+      allowed
+        ? []
+        : [
+            `${path}: globals-written-by-platform-or-jobs: global write outside Platform or job body`,
+          ],
+    );
+  }
+});

@@ -3,11 +3,14 @@ import { z } from "zod";
 import { rowCells, section } from "./markdown";
 import {
   access,
+  analyzedSources,
+  binding,
   type GateReport,
   importPath,
   imports,
-  parsedSources,
   productionSource,
+  reference,
+  type SourceAnalysis,
   type Sources,
   walk,
 } from "./source";
@@ -43,12 +46,22 @@ function matches(name: string, pattern: string): boolean {
   return pattern.endsWith("*") ? name.startsWith(pattern.slice(0, -1)) : name === pattern;
 }
 
-export function environmentReads(file: ts.SourceFile): readonly string[] {
+export function environmentReads(file: ts.SourceFile, analysis: SourceAnalysis): readonly string[] {
   const found = new Set<string>();
-  const aliases = new Set(["env", "source"]);
+  const key = (identifier: ts.Identifier): string => {
+    const origin = binding(identifier, analysis);
+    return origin.kind === "unbound" ? `ambient:${identifier.text}` : `binding:${origin.id}`;
+  };
+  const aliases = new Set<string>();
+  walk(file, (node) => {
+    if (ts.isIdentifier(node) && ["env", "source"].includes(node.text)) aliases.add(key(node));
+  });
   const exactAliases = new Set<string>();
   const receiver = (expression: ts.Expression): string | undefined => {
-    return access(expression)?.join(".");
+    const target = reference(expression);
+    if (!target) return undefined;
+    if (target.path.length === 1) return key(target.root);
+    return binding(target.root, analysis).kind === "unbound" ? target.path.join(".") : undefined;
   };
   const environmentReceiver = (value: string | undefined): boolean =>
     value !== undefined &&
@@ -65,15 +78,15 @@ export function environmentReads(file: ts.SourceFile): readonly string[] {
       ) {
         const value = receiver(node.initializer);
         if (value && (/^(?:globalThis\.)?(process|Bun)\.env$/.test(value) || aliases.has(value))) {
-          if (!aliases.has(node.name.text)) {
-            aliases.add(node.name.text);
+          if (!aliases.has(key(node.name))) {
+            aliases.add(key(node.name));
             changed = true;
           }
           if (
             (/^(?:globalThis\.)?(process|Bun)\.env$/.test(value) || exactAliases.has(value)) &&
-            !exactAliases.has(node.name.text)
+            !exactAliases.has(key(node.name))
           ) {
-            exactAliases.add(node.name.text);
+            exactAliases.add(key(node.name));
             changed = true;
           }
         }
@@ -87,24 +100,31 @@ export function environmentReads(file: ts.SourceFile): readonly string[] {
       environmentReceiver(receiver(node.initializer)) &&
       ts.isIdentifier(node.name)
     )
-      aliases.add(node.name.text);
-    const parts = access(node);
-    const key = parts?.at(-1);
+      aliases.add(key(node.name));
+    const target = reference(node);
+    const parts = target?.path;
+    const propertyKey = parts?.at(-1);
     if (
       parts &&
-      key &&
+      propertyKey &&
       (/^(?:globalThis\.)?(?:process|Bun)\.env\.[A-Za-z_][A-Za-z0-9_]*$/.test(parts.join(".")) ||
         (parts.length === 2 &&
-          (exactAliases.has(parts[0] ?? "") ||
-            (/^[A-Z][A-Z0-9_]+$/.test(key) && aliases.has(parts[0] ?? "")))))
+          ((target && exactAliases.has(key(target.root))) ||
+            (/^[A-Z][A-Z0-9_]+$/.test(propertyKey) && target && aliases.has(key(target.root))))))
     )
-      found.add(key);
+      found.add(
+        target &&
+          /^(?:globalThis\.)?(?:process|Bun)\.env\./.test(parts.join(".")) &&
+          binding(target.root, analysis).kind !== "unbound"
+          ? "<dynamic>"
+          : propertyKey,
+      );
     if (
       ts.isElementAccessExpression(node) &&
       !access(node) &&
       !ts.isDeleteExpression(node.parent)
     ) {
-      const target = access(node.expression)?.join(".");
+      const target = receiver(node.expression);
       if (
         target &&
         (/^(?:globalThis\.)?(process|Bun)\.env$/.test(target) || exactAliases.has(target))
@@ -268,7 +288,8 @@ export async function checkEnvironment(sources: Sources): Promise<GateReport> {
   const inventory = sources.get("docs/DEPLOYMENT.md");
   if (!inventory)
     return { diagnostics: ["env-inventory: missing docs/DEPLOYMENT.md"], pending: [] };
-  const parsed = await parsedSources(sources);
+  const analysis = await analyzedSources(sources);
+  const parsed = analysis.files;
   const reads: Read[] = [];
   const diagnostics: string[] = [];
   const pending: string[] = [];
@@ -289,7 +310,7 @@ export async function checkEnvironment(sources: Sources): Promise<GateReport> {
       visited.add(path);
       const file = parsed.get(path);
       if (!file) continue;
-      for (const name of environmentReads(file)) reads.push({ path, name, runtime });
+      for (const name of environmentReads(file, analysis)) reads.push({ path, name, runtime });
       for (const imported of imports(file)) {
         const target = importPath(path, imported, sources);
         if (productionSource(target) && sources.has(target)) queue.push(target);
