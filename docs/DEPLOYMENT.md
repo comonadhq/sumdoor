@@ -271,6 +271,7 @@ Rule: **no job that runs PR code holds a hosted credential.**
 | `SUPABASE_SECRET_KEY` | CLI-published local service key. `tooling/auth/sign-in-link.ts` uses it only against the selected local stack. |
 | `BUN_CONFIG_REGISTRY`, `NPM_CONFIG_REGISTRY`, `npm_config_registry` | Optional package registry overrides for licence metadata checks. |
 | `HOME`, `PATH` | Host-provided paths passed into isolated stack test processes. |
+| `JAVA_HOME` | Optional host Java installation passed to local parser and model checks. |
 | `SUPABASE_AUTH_SMS_TWILIO_AUTH_TOKEN`, `SUPABASE_AUTH_EXTERNAL_APPLE_SECRET` | Optional local CLI configuration references. Their authentication providers remain disabled. |
 | `S3_HOST`, `S3_REGION`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` | Optional local CLI configuration references for the disabled S3 backend. |
 | `NECH_STACK_LANE` | the lane key `a`, `b`, `c` or `ops`, on the first line of a lane's `.env`, written by `stack:new`. `bun run seed` and `bun run reset` read it. It is not set on the default stack, and `dev-bootstrap` refuses a `.env` that sets it (DS-129) |
