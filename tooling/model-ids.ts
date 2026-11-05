@@ -6,8 +6,11 @@ import {
   functionScope,
   type GateReport,
   imports,
+  mutationTargets,
   normalize,
+  referenceSyntax,
   type Sources,
+  sameBinding,
   walk,
 } from "./source";
 
@@ -163,10 +166,27 @@ export async function checkModels(files: Sources): Promise<GateReport> {
   for (const [path, file] of analysis.files) {
     const fail = (reason: string) => diagnostics.push(`${path}: ${reason}`);
     const gatewayNames = new Set(["gateway"]);
+    const helperNames: ts.Identifier[] = [];
     walk(file, (node) => {
       if (ts.isImportSpecifier(node) && (node.propertyName?.text ?? node.name.text) === "gateway")
         gatewayNames.add(node.name.text);
+      if (ts.isFunctionDeclaration(node) && node.name?.text === "gatewayOptions")
+        helperNames.push(node.name);
+      if (
+        ts.isVariableDeclaration(node) &&
+        ts.isIdentifier(node.name) &&
+        node.name.text === "gatewayOptions"
+      )
+        helperNames.push(node.name);
     });
+    for (const target of mutationTargets(file)) {
+      const assigned = referenceSyntax(target);
+      if (
+        assigned?.path.length === 1 &&
+        helperNames.some((name) => sameBinding(name, assigned.root, analysis))
+      )
+        fail("gatewayOptions must not be reassigned");
+    }
     const environmentReceiver = (
       input: ts.Expression,
       seen: ReadonlySet<ts.Expression> = new Set(),

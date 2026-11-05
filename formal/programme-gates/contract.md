@@ -265,3 +265,8 @@ A tagged SQL expression owns its template payload for authorization. A no-substi
 `boundary-sql-owner` pairs static and interpolated job SQL with foreign-context refusals, standalone SQL text and independently visited interpolation writes.
 Standalone SQL strings keep their existing strict classification. Nested writes retain their own immediate executor and cannot inherit outer authority.
 The AST traversal still visits interpolation descendants. This ownership rule changes no table, role, context or predicate allowance.
+
+
+`gateway-binding-lifetime` pairs a compiling mutable helper replacement with unchanged and distinct-shadow controls.
+A present helper binding that is reassigned cannot retain the validated definition's authority. Mutation targets use the extracted lexical identity.
+This controls present helper lifetime. It adds no caller-presence or exclusive-module requirement from T33.

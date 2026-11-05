@@ -297,3 +297,22 @@ test("[control:model-lexical] imported and shadowed roots cannot grant builtin o
     expect(await checkModels(new Map([[path, source]]))).toEqual({ diagnostics, pending: [] });
   }
 });
+
+test("[control:gateway-binding-lifetime] a replaced helper cannot retain definition authority", async () => {
+  const path = "apps/api/src/probe.ts";
+  const definition =
+    'let gatewayOptions:()=>Record<string,unknown>=()=>({gateway:{zeroDataRetention:true,only:["anthropic"]}});';
+  expect(
+    (
+      await checkModels(
+        new Map([[path, `${definition} gatewayOptions=()=>({}); gatewayOptions();`]]),
+      )
+    ).diagnostics,
+  ).toEqual([`${path}: gatewayOptions must not be reassigned`]);
+  expect(
+    (await checkModels(new Map([[path, `${definition} gatewayOptions();`]]))).diagnostics,
+  ).toEqual([]);
+  const shadow =
+    "function use(gatewayOptions:()=>Record<string,unknown>){gatewayOptions=()=>({});return gatewayOptions();}";
+  expect((await checkModels(new Map([[path, `${definition} ${shadow}`]]))).diagnostics).toEqual([]);
+});
