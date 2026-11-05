@@ -183,3 +183,31 @@ test("[control:env-docker-bindings] Docker instructions retain all bindings and 
       ).diagnostics,
     ).toEqual([]);
 });
+
+test("[control:env-copied-binding] copied destructuring keeps runtime refusals and static permitted reads", async () => {
+  for (const [runtime, name, expected] of [
+    [
+      "dashboard",
+      "DATABASE_URL",
+      ["apps/dashboard/src/probe.ts: dashboard: forbidden environment name DATABASE_URL"],
+    ],
+    [
+      "jobs",
+      "RESEND_API_KEY",
+      ["apps/jobs/src/probe.ts: jobs: forbidden environment name RESEND_API_KEY"],
+    ],
+    ["dashboard", "NEXT_PUBLIC_SUPABASE_URL", []],
+  ] as const) {
+    const source = `const original = process.env; const copied = original; const {${name}: value} = copied;`;
+    expect(
+      (
+        await checkEnvironment(
+          new Map([
+            ["docs/DEPLOYMENT.md", inventory],
+            [`apps/${runtime}/src/probe.ts`, source],
+          ]),
+        )
+      ).diagnostics,
+    ).toEqual(expected);
+  }
+});

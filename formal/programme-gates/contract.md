@@ -94,3 +94,10 @@ Run the current positive, named negative, and restored model. Never substitute a
 Run all profile gates and the full document command with the pinned tools and current recorded synthetic default stack.
 Check non-default preservation after lifecycle effects. Keep earlier histories and all governing ADR bytes unchanged.
 The independent Shipping session owns behavior admission, readiness, every merge, and final cleanup.
+
+### Copied environment bindings
+
+Static environment receivers support direct and copied aliases, parentheses, and static property access.
+Object destructuring preserves the source key when a local binding renames it.
+Rest bindings and computed destructuring keys produce strict unknown-name diagnostics.
+`env-copied-binding` pairs forbidden dashboard and job names with a permitted dashboard name.

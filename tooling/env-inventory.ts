@@ -47,6 +47,14 @@ export function environmentReads(file: ts.SourceFile): readonly string[] {
   const found = new Set<string>();
   const aliases = new Set(["env", "source"]);
   const exactAliases = new Set<string>();
+  const receiver = (expression: ts.Expression): string | undefined => {
+    let value = expression;
+    while (ts.isParenthesizedExpression(value)) value = value.expression;
+    return access(value)?.join(".");
+  };
+  const environmentReceiver = (value: string | undefined): boolean =>
+    value !== undefined &&
+    (/^(?:globalThis\.)?(process|Bun)\.env$/.test(value) || exactAliases.has(value));
   let changed = true;
   while (changed) {
     changed = false;
@@ -57,8 +65,8 @@ export function environmentReads(file: ts.SourceFile): readonly string[] {
         ts.isIdentifier(node.name) &&
         node.initializer
       ) {
-        const value = node.initializer.getText(file);
-        if (/^(?:globalThis\.)?(process|Bun)\.env$/.test(value) || aliases.has(value)) {
+        const value = receiver(node.initializer);
+        if (value && (/^(?:globalThis\.)?(process|Bun)\.env$/.test(value) || aliases.has(value))) {
           if (!aliases.has(node.name.text)) {
             aliases.add(node.name.text);
             changed = true;
@@ -78,7 +86,7 @@ export function environmentReads(file: ts.SourceFile): readonly string[] {
     if (
       ts.isVariableDeclaration(node) &&
       node.initializer &&
-      /^(?:globalThis\.)?(process|Bun)\.env$/.test(node.initializer.getText(file)) &&
+      environmentReceiver(receiver(node.initializer)) &&
       ts.isIdentifier(node.name)
     )
       aliases.add(node.name.text);
@@ -109,12 +117,14 @@ export function environmentReads(file: ts.SourceFile): readonly string[] {
       ts.isVariableDeclaration(node) &&
       ts.isObjectBindingPattern(node.name) &&
       node.initializer &&
-      /^(?:globalThis\.)?(process|Bun)\.env$/.test(node.initializer.getText(file))
+      environmentReceiver(receiver(node.initializer))
     ) {
       for (const binding of node.name.elements) {
         const name = binding.propertyName ?? binding.name;
-        if (name && (ts.isIdentifier(name) || ts.isStringLiteralLikeNode(name)))
+        if (binding.dotDotDotToken) found.add("<dynamic>");
+        else if (name && (ts.isIdentifier(name) || ts.isStringLiteralLikeNode(name)))
           found.add(name.text);
+        else found.add("<dynamic>");
       }
     }
   });
