@@ -687,7 +687,14 @@ export function boundaryReport(
             }
           }
         }
-        if (ts.isTaggedTemplateExpression(node) || ts.isStringLiteralLikeNode(node)) {
+        const ownedTemplatePayload =
+          ts.isNoSubstitutionTemplateLiteral(node) &&
+          ts.isTaggedTemplateExpression(node.parent) &&
+          node.parent.template === node;
+        if (
+          ts.isTaggedTemplateExpression(node) ||
+          (ts.isStringLiteralLikeNode(node) && !ownedTemplatePayload)
+        ) {
           const text = ts.isTaggedTemplateExpression(node)
             ? node.template.getText(file)
             : node.text;

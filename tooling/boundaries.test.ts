@@ -600,3 +600,28 @@ test("[control:boundary-execute-members] static execute access shares immediate 
   const source = `export function rename(ctx,name){return ctx.db["execute"](sql\`update public.categories set name = \${name} where space_id = \${ctx.spaceId}\`);}`;
   expect((await checkBoundaries(new Map([[path, source]]), contract)).diagnostics).toEqual([]);
 });
+
+test("[control:boundary-sql-owner] tagged SQL keeps one authority owner and nested writes stay independent", async () => {
+  const job = "apps/api/src/services/ledger/jobs/fx.ts";
+  const foreign = "apps/api/src/services/ledger/write.ts";
+  const literal = "sql`delete from fx_rates`";
+  const bound = `sql\`delete from fx_rates where currency = \${payload.currency}\``;
+  const nested = `ctx.db.execute(sql\`select \${other.db.execute(${literal})}\`)`;
+  for (const [path, expression, allowed] of [
+    [job, `ctx.db.execute(${literal})`, true],
+    [job, `ctx.db.execute(${bound})`, true],
+    [foreign, `ctx.db.execute(${literal})`, false],
+    ["apps/api/src/services/platform/write.ts", `ctx.db.execute(${literal})`, true],
+    [job, JSON.stringify("delete from fx_rates"), false],
+    [job, nested, false],
+  ] as const) {
+    const source = `export async function run(payload,ctx){return ${expression};}`;
+    expect((await checkBoundaries(new Map([[path, source]]), contract)).diagnostics).toEqual(
+      allowed
+        ? []
+        : [
+            `${path}: globals-written-by-platform-or-jobs: global write outside Platform or job body`,
+          ],
+    );
+  }
+});

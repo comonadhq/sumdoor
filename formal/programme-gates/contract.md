@@ -259,3 +259,9 @@ The classifier does not derive permissions from a binding's spelling. The existi
 Supported public reads pass. Forbidden names and unsupported patterns retain strict diagnostics in every declared context.
 Recognized environment-record assignments remain outside the supported declaration grammar and produce a strict unknown-name diagnostic.
 An unrelated object parameter remains unrelated. The bounded controls do not establish complete TypeScript interpretation.
+
+
+A tagged SQL expression owns its template payload for authorization. A no-substitution payload is not a second independent SQL unit.
+`boundary-sql-owner` pairs static and interpolated job SQL with foreign-context refusals, standalone SQL text and independently visited interpolation writes.
+Standalone SQL strings keep their existing strict classification. Nested writes retain their own immediate executor and cannot inherit outer authority.
+The AST traversal still visits interpolation descendants. This ownership rule changes no table, role, context or predicate allowance.
