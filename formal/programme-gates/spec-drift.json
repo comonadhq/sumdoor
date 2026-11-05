@@ -72,7 +72,8 @@
         "env-wrapper",
         "env-unsupported-access",
         "env-receiver-read-composition",
-        "env-binding-contexts"
+        "env-binding-contexts",
+        "env-runtime-imports"
       ]
     },
     {

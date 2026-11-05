@@ -331,9 +331,37 @@ export function sameBinding(
     : b.kind !== "unbound" && a.id === b.id;
 }
 
-export function imports(file: ts.SourceFile): readonly string[] {
+export function imports(file: ts.SourceFile, mode: "all" | "runtime" = "all"): readonly string[] {
   const found: string[] = [];
   walk(file, (node) => {
+    if (mode === "runtime") {
+      if (ts.isImportTypeNode(node) || (ts.isImportEqualsDeclaration(node) && node.isTypeOnly))
+        return;
+      if (ts.isImportDeclaration(node) && node.importClause) {
+        const clause = node.importClause;
+        const named = clause.namedBindings;
+        if (
+          clause.phaseModifier === ts.SyntaxKind.TypeKeyword ||
+          (!clause.name &&
+            named &&
+            ts.isNamedImports(named) &&
+            named.elements.length !== 0 &&
+            named.elements.every((item) => item.isTypeOnly))
+        )
+          return;
+      }
+      if (ts.isExportDeclaration(node)) {
+        const named = node.exportClause;
+        if (
+          node.isTypeOnly ||
+          (named &&
+            ts.isNamedExports(named) &&
+            named.elements.length !== 0 &&
+            named.elements.every((item) => item.isTypeOnly))
+        )
+          return;
+      }
+    }
     if (
       (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
       node.moduleSpecifier &&
@@ -366,26 +394,99 @@ export function imports(file: ts.SourceFile): readonly string[] {
   return [...new Set(found)];
 }
 
-export function importPath(from: string, specifier: string, sources: Sources): string {
-  const configured = configuredAlias(from, specifier, sources);
+type ResolutionRuntime = "bun" | "next" | "bundled";
+const SOURCE_EXTENSIONS = {
+  bun: [".tsx", ".jsx", ".mts", ".ts", ".mjs", ".js", ".cts", ".cjs", ".json"],
+  next: [".tsx", ".ts", ".jsx", ".js", ".mjs", ".json"],
+  bundled: [".tsx", ".jsx", ".mts", ".ts", ".mjs", ".js", ".cts", ".cjs", ".json"],
+} satisfies Readonly<Record<ResolutionRuntime, readonly string[]>>;
+const EMITTED_SOURCE: Readonly<Record<string, readonly string[]>> = {
+  ".js": [".ts", ".tsx", ".mts"],
+  ".jsx": [".ts", ".tsx", ".mts"],
+  ".mjs": [".mts"],
+  ".cjs": [".cts"],
+};
+function sourceCandidates(candidate: string, runtime: ResolutionRuntime): readonly string[] {
+  const extension = posix.extname(candidate);
+  if (/^\.[cm]?[jt]sx?$|^\.json$/.test(extension)) {
+    const stem = candidate.slice(0, -extension.length);
+    return [
+      candidate,
+      ...(runtime === "bun" ? (EMITTED_SOURCE[extension] ?? []) : []).map(
+        (suffix) => `${stem}${suffix}`,
+      ),
+    ];
+  }
+  return [
+    candidate,
+    ...SOURCE_EXTENSIONS[runtime].map((suffix) => `${candidate}${suffix}`),
+    ...SOURCE_EXTENSIONS[runtime].map((suffix) => `${candidate}/index${suffix}`),
+  ];
+}
+function workspacePath(specifier: string, sources: Sources): string {
+  const [name = "", ...tail] = specifier.slice(6).split("/");
+  const parent = ["api", "dashboard", "website", "docs", "jobs"].includes(name)
+    ? "apps"
+    : "packages";
+  const directory = `${parent}/${name}`;
+  const text = sources.get(`${directory}/package.json`);
+  if (text) {
+    const data = z
+      .object({ exports: z.union([z.string(), z.record(z.string(), z.string())]).optional() })
+      .parse(JSON.parse(text));
+    if (data.exports !== undefined) {
+      const key = tail.length === 0 ? "." : `./${tail.join("/")}`;
+      let target =
+        typeof data.exports === "string"
+          ? key === "."
+            ? data.exports
+            : undefined
+          : data.exports[key];
+      if (target === undefined && typeof data.exports !== "string") {
+        for (const [pattern, value] of Object.entries(data.exports).sort(
+          ([a], [b]) => b.length - a.length,
+        )) {
+          const star = pattern.indexOf("*");
+          if (star < 0) continue;
+          const prefix = pattern.slice(0, star);
+          const suffix = pattern.slice(star + 1);
+          if (key.startsWith(prefix) && key.endsWith(suffix)) {
+            target = value.replace(
+              "*",
+              key.slice(prefix.length, suffix.length === 0 ? undefined : -suffix.length),
+            );
+            break;
+          }
+        }
+      }
+      if (target === undefined) return specifier;
+      if (!target.startsWith("./")) throw new Error("workspace export must name a local source");
+      return posix.normalize(posix.join(directory, target));
+    }
+  }
+  return `${directory}/${tail.length === 0 ? "src/index" : `src/${tail.join("/")}`}`;
+}
+type ImportResolution =
+  | { readonly kind: "path"; readonly path: string }
+  | { readonly kind: "ambiguous" };
+
+export function resolveImport(
+  from: string,
+  specifier: string,
+  sources: Sources,
+  runtime: ResolutionRuntime = "bun",
+): ImportResolution {
+  const configured = configuredAlias(from, specifier, sources, runtime);
   const candidate =
     configured ??
     (specifier.startsWith(".")
       ? posix.normalize(posix.join(posix.dirname(from), specifier))
       : specifier.startsWith("@nech/")
-        ? (() => {
-            const [name = "", ...tail] = specifier.slice(6).split("/");
-            const parent = ["api", "dashboard", "website", "docs", "jobs"].includes(name)
-              ? "apps"
-              : "packages";
-            return `${parent}/${name}/${tail.length === 0 ? "src/index" : `src/${tail.join("/")}`}`;
-          })()
+        ? workspacePath(specifier, sources)
         : specifier);
-  return (
-    [candidate, `${candidate}.ts`, `${candidate}.tsx`, `${candidate}/index.ts`].find((path) =>
-      sources.has(path),
-    ) ?? candidate
-  );
+  const matches = sourceCandidates(candidate, runtime).filter((path) => sources.has(path));
+  if (runtime === "bundled" && matches.length > 1) return { kind: "ambiguous" };
+  return { kind: "path", path: sources.has(candidate) ? candidate : (matches[0] ?? candidate) };
 }
 
 export function productionSource(path: string): boolean {
@@ -401,7 +502,12 @@ export function printReport(report: GateReport): void {
   process.exitCode = gateExit(report);
 }
 
-function configuredAlias(from: string, specifier: string, sources: Sources): string | undefined {
+function configuredAlias(
+  from: string,
+  specifier: string,
+  sources: Sources,
+  runtime: ResolutionRuntime,
+): string | undefined {
   const shape = z.object({
     compilerOptions: z
       .object({
@@ -434,11 +540,7 @@ function configuredAlias(from: string, specifier: string, sources: Sources): str
                 target.replace("*", middle),
               ),
             );
-            if (
-              [candidate, `${candidate}.ts`, `${candidate}.tsx`, `${candidate}/index.ts`].some(
-                (path) => sources.has(path),
-              )
-            )
+            if (sourceCandidates(candidate, runtime).some((path) => sources.has(path)))
               return candidate;
           }
         }

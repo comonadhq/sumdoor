@@ -368,3 +368,82 @@ test("[control:env-binding-contexts] declaration contexts preserve governed dest
     ).diagnostics,
   ).toEqual([]);
 });
+
+test("[control:env-runtime-imports] runtime suffix resolution preserves caller restrictions", async () => {
+  for (const [specifier, target] of [
+    [".js", ".ts"],
+    [".jsx", ".tsx"],
+    [".mjs", ".mts"],
+    [".cjs", ".cts"],
+  ] as const) {
+    const helper = `packages/cache/src/helper${target}`;
+    const files = new Map([
+      ["docs/DEPLOYMENT.md", inventory],
+      [
+        "apps/api/src/probe.ts",
+        `import {value} from "../../../packages/cache/src/helper${specifier}";console.log(value);`,
+      ],
+      [helper, "export const value=process.env.OPENAI_API_KEY;"],
+    ]);
+    expect((await checkEnvironment(files)).diagnostics).toEqual([
+      `${helper}: api: forbidden environment name OPENAI_API_KEY`,
+    ]);
+  }
+  const entry = "apps/api/src/probe.ts";
+  const stem = "packages/cache/src/helper";
+  const priority = new Map([
+    ["docs/DEPLOYMENT.md", inventory],
+    [entry, 'import {value} from "../../../packages/cache/src/helper";console.log(value);'],
+    [`${stem}.ts`, "export const value=process.env.PORT;"],
+    [`${stem}.tsx`, "export const value=process.env.OPENAI_API_KEY;"],
+  ]);
+  expect((await checkEnvironment(priority)).diagnostics).toEqual([
+    `${stem}.tsx: api: forbidden environment name OPENAI_API_KEY`,
+  ]);
+  priority.set(
+    entry,
+    'import {value} from "../../../packages/cache/src/helper.js";console.log(value);',
+  );
+  priority.set(`${stem}.js`, "export const value=process.env.PORT;");
+  expect((await checkEnvironment(priority)).diagnostics).toEqual([]);
+  priority.set(
+    entry,
+    'import type {Value} from "../../../packages/cache/src/helper.js";export type Result=Value;',
+  );
+  priority.delete(`${stem}.js`);
+  priority.set(
+    `${stem}.ts`,
+    "export type Value={readonly value:string};export const value=process.env.OPENAI_API_KEY;",
+  );
+  expect((await checkEnvironment(priority)).diagnostics).toEqual([]);
+  priority.set(`${stem}.ts`, "export const value=process.env.PORT;");
+  priority.set(entry, 'import {value} from "@nech/cache";console.log(value);');
+  priority.set("packages/cache/package.json", '{"exports":{".":"./src/helper.ts"}}');
+  expect((await checkEnvironment(priority)).diagnostics).toEqual([]);
+  const frontend = new Map([
+    ["docs/DEPLOYMENT.md", inventory],
+    [
+      "apps/dashboard/src/probe.ts",
+      'import {value} from "../../../packages/cache/src/helper";console.log(value);',
+    ],
+    [`${stem}.ts`, "export const value=process.env.NEXT_PUBLIC_SUPABASE_URL;"],
+    [`${stem}.jsx`, "export const value=process.env.DATABASE_URL;"],
+  ]);
+  expect((await checkEnvironment(frontend)).diagnostics).toEqual([]);
+  frontend.delete(`${stem}.ts`);
+  expect((await checkEnvironment(frontend)).diagnostics).toEqual([
+    `${stem}.jsx: dashboard: forbidden environment name DATABASE_URL`,
+  ]);
+  const bundled = new Map([
+    ["docs/DEPLOYMENT.md", inventory],
+    [
+      "apps/jobs/src/probe.ts",
+      'import {value} from "../../../packages/cache/src/helper";console.log(value);',
+    ],
+    [`${stem}.ts`, "export const value=process.env.RESEND_API_KEY;"],
+    [`${stem}.jsx`, 'export const value="synthetic";'],
+  ]);
+  expect((await checkEnvironment(bundled)).diagnostics).toEqual([
+    "apps/jobs/src/probe.ts: import graph: ambiguous module resolution",
+  ]);
+});

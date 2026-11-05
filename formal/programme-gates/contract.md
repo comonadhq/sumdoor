@@ -75,7 +75,6 @@ This contract and manifest bind those obligations to actual changed files. They 
 Deleting a rule module would duplicate its contract at its callers. No pass-through runtime framework is added.
 A text-only import grep was rejected because aliases, exports and dynamic imports can cross a context boundary.
 
-
 `Discover` abstracts `referencedSchemas` over a JOIN condition and an object-qualified DDL statement.
 `JoinAliasExcluded` excludes the JOIN alias. `DDLRetained` keeps the DDL catalogue name.
 The finite model uses these two SQL classes. It assumes lexical classification and does not execute PostgreSQL.
@@ -225,7 +224,6 @@ It requires the host marker and refuses ledger or isolated fixture markers in th
 The control fails with the former regex-shaped exclusion and passes with the declared glob.
 The isolated leg still runs every original stack fixture. Their assertions remain unchanged.
 
-
 ### Governed syntax discovery
 
 `memberSyntax` and `referenceSyntax` retain a known name and lexical root for unsupported optional or non-null access.
@@ -235,23 +233,19 @@ Environment aliases preserve unsupported provenance separately from exact aliase
 `boundary-unsupported-access` checks optional query methods and receivers against an unrelated optional cache call.
 These direct controls establish parser-to-policy correspondence for the declared forms. The report model still assumes truthful diagnostics.
 
-
 `boundary-platform-categories` preserves the existing Platform allowance for global Category query and SQL writes.
 The Category-specific branch retains the API job refusal, including Platform job paths, and the foreign-service refusal.
 This restores the context-map permission. It grants no new runtime role or database privilege.
 
-
 `boundary-execute-members` pairs static element execution with the existing dot execution grammar.
 The immediate sole-argument call uses the same static member projection. Optional calls, computed methods and foreign receivers cannot obtain context authority.
 Canonical FX jobs and restricting current-Space Category SQL retain their declared allowances.
-
 
 Environment fallback discovery uses the same environmentReceiver predicate as alias propagation and destructuring.
 The recognized receiver set must not differ between static and computed member discovery.
 `env-receiver-read-composition` generates receiver provenance and member-selection combinations through copied bindings.
 Supported public reads pass. Computed or unsupported governed reads produce the exact strict diagnostic. An unrelated object remains unrelated.
 This control tests their composition. Separate receiver-only and member-only witnesses cannot establish that law.
-
 
 Alias propagation and object-binding reads share one initialized-binding classifier for variables, parameter defaults and binding-element defaults.
 The classifier does not derive permissions from a binding's spelling. The existing receiver predicate retains provenance authority.
@@ -260,22 +254,18 @@ Supported public reads pass. Forbidden names and unsupported patterns retain str
 Recognized environment-record assignments remain outside the supported declaration grammar and produce a strict unknown-name diagnostic.
 An unrelated object parameter remains unrelated. The bounded controls do not establish complete TypeScript interpretation.
 
-
 A tagged SQL expression owns its template payload for authorization. A no-substitution payload is not a second independent SQL unit.
 `boundary-sql-owner` pairs static and interpolated job SQL with foreign-context refusals, standalone SQL text and independently visited interpolation writes.
 Standalone SQL strings keep their existing strict classification. Nested writes retain their own immediate executor and cannot inherit outer authority.
 The AST traversal still visits interpolation descendants. This ownership rule changes no table, role, context or predicate allowance.
 
-
 `gateway-binding-lifetime` pairs a compiling mutable helper replacement with unchanged and distinct-shadow controls.
 A present helper binding that is reassigned cannot retain the validated definition's authority. Mutation targets use the extracted lexical identity.
 This controls present helper lifetime. It adds no caller-presence or exclusive-module requirement from T33.
 
-
 `model-call-discovery` retains the known callee path before static admission. Unsupported wrappers cannot hide a present governed-model selection or refused model API.
 The model argument still requires the existing strict provenance. Discovery supplies no new authority from the wrapper.
 The separate type rule still rejects non-null syntax. T33 retains caller-presence and exclusive-module scope.
-
 
 `dependency-tailwind-ranges` requires each admitted declaration to establish exclusion of major three.
 The bounded grammar supports single-major pins, caret and tilde forms, numeric comparator conjunctions, numeric hyphen ranges and unions whose branches all exclude that major.
@@ -283,12 +273,10 @@ Comparator exclusion follows a bound outside major three. A less-than-three boun
 Unknown tags or unsupported range forms produce a strict diagnostic without printing their potentially sensitive specifier.
 Literal major-three refusals and catalogue/alias resolution retain their existing diagnostics. No actual dependency version changes.
 
-
 Unquoted Category SQL identifiers use one lexical normalization before INSERT, UPDATE and WHERE permissions are checked.
 ASCII unquoted identifier case folds to lowercase. Quoted identifiers remain outside this bounded grammar and fail strictly; quoted text is not folded into an allowance.
 `boundary-sql-identifiers` pairs permitted case variants with foreign-Space, forbidden-column and quoted-identifier refusals.
 This preserves existing column and Space permissions. It adds no SQL runtime authority or full PostgreSQL parser claim.
-
 
 `retention-schema-context` resolves direct table declarations and table comments through the same static schema context.
 Schema files use deterministic path order and the repository's public default. Explicit public/private search paths override it; standard transaction-local scope is restored at transaction end.
@@ -296,14 +284,26 @@ Unknown contexts and opaque dynamic table declarations fail strictly. Statement 
 Qualified names retain their schema independently. Comments across the declared sources retain the existing unique-clause and schedule checks.
 This inventories the declared DDL subset. It does not execute procedural SQL, model transactional DDL rollback, or claim complete PostgreSQL semantics.
 
-
 `retention-directive-names` classifies SET and RESET configuration names through one canonical directive view.
 Quoted and unquoted configuration keys preserve the same schema effect. Known unrelated settings preserve context; unresolved schema effects invalidate it.
 The control pairs private-clause agreement and mismatch across spellings, quoted RESET invalidation and an unrelated setting.
 The directive view supplies context facts only. It adds no database authority or full PostgreSQL execution claim.
 
-
 `boundary-qualified-sql` discovers a complete qualified target before checking authority. Whitespace around a schema separator cannot turn a protected table into an unrelated schema token.
 The supported public-qualified Category grammar retains its current-Space admission and foreign-Space refusal across spacing and line breaks.
 Unsupported dynamic qualifications fail strictly. Private-schema references retain their control, including overlapping catalog/schema qualification.
 Discovery and admission remain distinct. Quoted table identifiers retain their existing bounded-grammar treatment.
+
+`env-runtime-imports` carries the originating runtime through imported source reads. Exact files and declared static workspace exports precede layout inference.
+Direct and configured aliases use the same candidate selection. Bun service/tooling source mode supports witnessed emitted-suffix aliases; default frontend source mode retains its distinct witnessed resolution.
+Pinned Bun source order is tsx, jsx, mts, ts, mjs, js, cts, cjs, json. Default pinned Next source order is tsx, ts, jsx, js, mjs, json.
+Bun js and jsx suffix aliases try ts, tsx and mts after an exact file. Module suffixes mjs and cjs map to mts and cts respectively. The default frontend loader does not apply those substitutions.
+Environment reachability uses runtime imports only. Boundary and provider-policy import inspection retains type-only declarations.
+The control pairs forbidden and permitted runtime reads, source priority, exact-file precedence, type-only omission, static exports and frontend resolution.
+These are bounded static defaults for the fixed repository runtimes and layouts. They do not implement every loader condition, dynamic import, package export condition or custom bundler override.
+
+Bundled job source resolution admits an exact target or one unambiguous static candidate. It does not infer the Cloud bundler's ordering when multiple candidates exist.
+An ambiguous bundled target fails strictly. This avoids applying Bun or frontend precedence without a runtime witness.
+
+Static resolution returns a typed selected-path or ambiguity result. The environment graph turns ambiguity into a strict GateReport diagnostic.
+The expected failure does not use exception control flow. All internal callers use resolveImport; the earlier string-only importPath API is removed.

@@ -5,11 +5,11 @@ import {
   analyzedSources,
   binding,
   type GateReport,
-  importPath,
   imports,
   memberSyntax,
   productionSource,
   referenceSyntax,
+  resolveImport,
   type SourceAnalysis,
   type Sources,
   walk,
@@ -335,8 +335,22 @@ export async function checkEnvironment(sources: Sources): Promise<GateReport> {
       const file = parsed.get(path);
       if (!file) continue;
       for (const name of environmentReads(file, analysis)) reads.push({ path, name, runtime });
-      for (const imported of imports(file)) {
-        const target = importPath(path, imported, sources);
+      for (const imported of imports(file, "runtime")) {
+        const resolution = resolveImport(
+          path,
+          imported,
+          sources,
+          ["dashboard", "website", "docs"].includes(runtime)
+            ? "next"
+            : runtime === "jobs"
+              ? "bundled"
+              : "bun",
+        );
+        if (resolution.kind === "ambiguous") {
+          diagnostics.push(`${path}: import graph: ambiguous module resolution`);
+          continue;
+        }
+        const target = resolution.path;
         if (productionSource(target) && sources.has(target)) queue.push(target);
       }
     }

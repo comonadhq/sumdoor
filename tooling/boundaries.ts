@@ -6,7 +6,6 @@ import {
   analyzedSources,
   binding,
   type GateReport,
-  importPath,
   imports,
   member,
   memberSyntax,
@@ -17,6 +16,7 @@ import {
   productionSource,
   reference,
   referenceSyntax,
+  resolveImport,
   type SourceAnalysis,
   type Sources,
   sameBinding,
@@ -520,7 +520,17 @@ export function boundaryReport(
         diagnostics.push(`${path}: import graph: dynamic module source is not static`);
         continue;
       }
-      const target = importPath(path, specifier, files);
+      const resolution = resolveImport(
+        path,
+        specifier,
+        files,
+        /^apps\/(?:dashboard|website|docs)\//.test(path) ? "next" : "bun",
+      );
+      if (resolution.kind === "ambiguous") {
+        diagnostics.push(`${path}: import graph: ambiguous module resolution`);
+        continue;
+      }
+      const target = resolution.path;
       if (path.startsWith("packages/") && target.startsWith("apps/"))
         fail("packages-never-import-apps", specifier);
       if (api && /^apps\/(jobs|dashboard)\//.test(target))
