@@ -316,3 +316,17 @@ test("[control:gateway-binding-lifetime] a replaced helper cannot retain definit
     "function use(gatewayOptions:()=>Record<string,unknown>){gatewayOptions=()=>({});return gatewayOptions();}";
   expect((await checkModels(new Map([[path, `${definition} ${shadow}`]]))).diagnostics).toEqual([]);
 });
+
+test("[control:model-call-discovery] unsupported callee wrappers cannot hide governed calls", async () => {
+  const path = "apps/api/src/probe.ts";
+  for (const [source, diagnostics] of [
+    [
+      "gateway!(request.model);",
+      [`${path}: model selection must use NECH_MODEL_FAST or NECH_MODEL_SMART`],
+    ],
+    ["client.files!.create({});", [`${path}: refused model API client.files.create`]],
+    ["gateway(process.env.NECH_MODEL_FAST);", []],
+  ] as const) {
+    expect((await checkModels(new Map([[path, source]]))).diagnostics).toEqual(diagnostics);
+  }
+});

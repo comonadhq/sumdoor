@@ -92,7 +92,8 @@
         "gateway-expression",
         "gateway-wrappers",
         "model-lexical",
-        "gateway-binding-lifetime"
+        "gateway-binding-lifetime",
+        "model-call-discovery"
       ]
     },
     {

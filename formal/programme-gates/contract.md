@@ -270,3 +270,8 @@ The AST traversal still visits interpolation descendants. This ownership rule ch
 `gateway-binding-lifetime` pairs a compiling mutable helper replacement with unchanged and distinct-shadow controls.
 A present helper binding that is reassigned cannot retain the validated definition's authority. Mutation targets use the extracted lexical identity.
 This controls present helper lifetime. It adds no caller-presence or exclusive-module requirement from T33.
+
+
+`model-call-discovery` retains the known callee path before static admission. Unsupported wrappers cannot hide a present governed-model selection or refused model API.
+The model argument still requires the existing strict provenance. Discovery supplies no new authority from the wrapper.
+The separate type rule still rejects non-null syntax. T33 retains caller-presence and exclusive-module scope.

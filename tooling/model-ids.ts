@@ -268,7 +268,7 @@ export async function checkModels(files: Sources): Promise<GateReport> {
           fail(`refused model API or tool ${value}`);
       }
       if (ts.isCallExpression(node)) {
-        const target = access(node.expression)?.join(".") ?? "";
+        const target = referenceSyntax(node.expression)?.path.join(".") ?? "";
         if (gatewayNames.has(target) && (!node.arguments[0] || !governed(node.arguments[0])))
           fail("model selection must use NECH_MODEL_FAST or NECH_MODEL_SMART");
         if (/(?:^|\.)(?:files|batches)\.(?:create|upload|retrieve|list|delete)$/.test(target))
