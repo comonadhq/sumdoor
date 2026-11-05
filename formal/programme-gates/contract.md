@@ -130,3 +130,21 @@ This grammar classifies source structure. It proves no runtime context identity,
 Query targets support ambient schema identifiers and named imports from the database package.
 Local target definitions and computed target expressions produce strict origin diagnostics.
 Imported table aliases retain their original table authority. `boundary-table-origin` refuses local and imported lookalikes.
+
+### Space Category write grammar
+
+B10 retains its Category grants and writable columns. API jobs cannot write Categories, including Space rows.
+Enrichment query writes use the same direct context parameter for the database and current Space value.
+Supported query methods are update/set/where, delete/where, and insert/values, with optional returning.
+Data objects have static unique keys and no spread. Updates use only the B10 authenticated writable columns.
+Insert values additionally require the current Space and permit an id. They cannot set global seed fields.
+Predicates use unshadowed eq and and forms. A restricting Category spaceId equality is mandatory for update and delete.
+Conjunctions also permit Category id equality. Disjunctions, arbitrary expressions, and local operator lookalikes fail strictly.
+Context reassignment and declarations that shadow the active receiver cannot establish current-Space authority.
+Closures without their own context parameter and unsupported table origins cannot receive an allowance.
+
+Equivalent SQL uses a static sql template with unqualified or public-qualified categories, bound values, and static column lists.
+Supported statements are update/set/where, delete/where, and single-row insert/values.
+SQL predicates use id and space_id equalities joined by AND. Dynamic predicates and unsupported expressions fail strictly.
+The bounded SQL grammar grants no complete SQL parsing or runtime authorization claim.
+`boundary-category-space` pairs accepted query and SQL writes with global, foreign-Space, unqualified, disjunctive, and job refusals.

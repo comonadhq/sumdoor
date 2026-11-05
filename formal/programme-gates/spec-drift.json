@@ -27,6 +27,7 @@
         "boundary-authority",
         "boundary-job-writer",
         "boundary-table-origin",
+        "boundary-category-space",
         "boundary-dynamic",
         "boundary-contracts",
         "boundary-catalogue"

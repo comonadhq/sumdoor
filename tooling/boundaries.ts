@@ -137,6 +137,200 @@ function canonicalJob(path: string, node: ts.Node): boolean {
   );
 }
 
+const CATEGORY_FIELDS = new Map([
+  ["name", "name"],
+  ["parentId", "parent_id"],
+  ["icon", "icon"],
+  ["colour", "colour"],
+  ["flowTypeDefault", "flow_type_default"],
+]);
+function currentSpace(
+  value: ts.Expression,
+  context: { readonly name: string; readonly parameter: ts.ParameterDeclaration },
+): boolean {
+  return (
+    access(value)?.join(".") === `${context.name}.spaceId` &&
+    contextParameter(value, context.name) === context.parameter
+  );
+}
+function operatorAvailable(file: ts.SourceFile, name: string): boolean {
+  let available = true;
+  walk(file, (node) => {
+    if (
+      (ts.isVariableDeclaration(node) || ts.isParameterDeclaration(node)) &&
+      declares(node.name, name)
+    )
+      available = false;
+    if ((ts.isFunctionDeclaration(node) || ts.isClassDeclaration(node)) && node.name?.text === name)
+      available = false;
+    if (ts.isImportSpecifier(node) && node.name.text === name) {
+      const declaration = node.parent.parent.parent;
+      if (
+        !ts.isImportDeclaration(declaration) ||
+        !ts.isStringLiteralLikeNode(declaration.moduleSpecifier) ||
+        declaration.moduleSpecifier.text !== "drizzle-orm" ||
+        (node.propertyName?.text ?? node.name.text) !== name
+      )
+        available = false;
+    }
+  });
+  return available;
+}
+function categoryQuery(node: ts.CallExpression, file: ts.SourceFile): boolean {
+  const context = databaseContext(node);
+  if (!context || !ts.isPropertyAccessExpression(node.expression)) return false;
+  const chain: ts.CallExpression[] = [];
+  let cursor: ts.Node = node;
+  while (
+    ts.isPropertyAccessExpression(cursor.parent) &&
+    cursor.parent.expression === cursor &&
+    ts.isCallExpression(cursor.parent.parent) &&
+    cursor.parent.parent.expression === cursor.parent
+  ) {
+    cursor = cursor.parent.parent;
+    if (ts.isCallExpression(cursor)) chain.push(cursor);
+  }
+  const operation = node.expression.name.text;
+  const fields = CATEGORY_FIELDS;
+  const data = (value: ts.Expression | undefined, insert: boolean): boolean => {
+    if (!value || !ts.isObjectLiteralExpression(value)) return false;
+    let space = false;
+    const names = new Set<string>();
+    for (const property of value.properties) {
+      if (
+        (!ts.isPropertyAssignment(property) && !ts.isShorthandPropertyAssignment(property)) ||
+        !ts.isIdentifier(property.name) ||
+        names.has(property.name.text)
+      )
+        return false;
+      const name = property.name.text;
+      names.add(name);
+      if (insert && name === "spaceId" && ts.isPropertyAssignment(property))
+        space = currentSpace(property.initializer, context);
+      else if (!fields.has(name) && !(insert && name === "id")) return false;
+    }
+    return names.size !== 0 && (!insert || space);
+  };
+  const predicate = (value: ts.Expression): { valid: boolean; scoped: boolean } => {
+    if (
+      !ts.isCallExpression(value) ||
+      !ts.isIdentifier(value.expression) ||
+      !operatorAvailable(file, value.expression.text)
+    )
+      return { valid: false, scoped: false };
+    const args = value.arguments;
+    if (value.expression.text === "and" && args.length !== 0) {
+      const parts = args.map(predicate);
+      return {
+        valid: parts.every((part) => part.valid),
+        scoped: parts.some((part) => part.scoped),
+      };
+    }
+    if (value.expression.text === "eq" && args.length === 2 && args[0] && args[1]) {
+      const column = access(args[0])?.join(".");
+      if (column === "categories.spaceId")
+        return { valid: currentSpace(args[1], context), scoped: currentSpace(args[1], context) };
+      if (column === "categories.id") return { valid: true, scoped: false };
+    }
+    return { valid: false, scoped: false };
+  };
+  let scoped = false;
+  let assigned = false;
+  for (const call of chain) {
+    if (!ts.isPropertyAccessExpression(call.expression)) return false;
+    const method = call.expression.name.text;
+    if (method === "where" && !scoped && call.arguments.length === 1 && call.arguments[0]) {
+      const result = predicate(call.arguments[0]);
+      if (!result.valid || !result.scoped) return false;
+      scoped = true;
+    } else if (
+      (method === "set" && operation === "update") ||
+      (method === "values" && operation === "insert")
+    ) {
+      if (
+        assigned ||
+        call.arguments.length !== 1 ||
+        !data(call.arguments[0], operation === "insert")
+      )
+        return false;
+      assigned = true;
+    } else if (method !== "returning") return false;
+  }
+  return operation === "insert" ? assigned : scoped && (operation === "delete" || assigned);
+}
+function categorySql(node: ts.Node, file: ts.SourceFile): boolean {
+  if (
+    !ts.isTaggedTemplateExpression(node) ||
+    node.tag.getText(file) !== "sql" ||
+    !operatorAvailable(file, "sql")
+  )
+    return false;
+  const context = databaseContext(node);
+  if (!context) return false;
+  const expressions: ts.Expression[] = [];
+  let text: string;
+  if (ts.isNoSubstitutionTemplateLiteral(node.template)) text = node.template.text;
+  else {
+    text = node.template.head.text;
+    for (const span of node.template.templateSpans) {
+      text += ` __p${expressions.length}__ ${span.literal.text}`;
+      expressions.push(span.expression);
+    }
+  }
+  const update =
+    /^\s*update\s+(?:public\.)?categories\s+set\s+([\s\S]+?)\s+where\s+([\s\S]+?)\s*;?\s*$/i.exec(
+      text,
+    );
+  const deletion =
+    /^\s*delete\s+from\s+(?:public\.)?categories\s+where\s+([\s\S]+?)\s*;?\s*$/i.exec(text);
+  const insertion =
+    /^\s*insert\s+into\s+(?:public\.)?categories\s*\(([^)]+)\)\s*values\s*\(([^)]+)\)\s*;?\s*$/i.exec(
+      text,
+    );
+  const fields = new Set(CATEGORY_FIELDS.values());
+  const expression = (value: string): ts.Expression | undefined => {
+    const index = /^__p(\d+)__$/.exec(value.trim())?.[1];
+    return index === undefined ? undefined : expressions[Number(index)];
+  };
+  if (insertion?.[1] && insertion[2]) {
+    const columns = insertion[1].split(",").map((part) => part.trim().toLowerCase());
+    const values = insertion[2].split(",").map((part) => part.trim());
+    if (
+      new Set(columns).size !== columns.length ||
+      columns.length !== values.length ||
+      !columns.every((column) => fields.has(column) || column === "space_id" || column === "id")
+    )
+      return false;
+    const space = values[columns.indexOf("space_id")];
+    const value = space === undefined ? undefined : expression(space);
+    return (
+      value !== undefined &&
+      currentSpace(value, context) &&
+      values.every((part) => expression(part) !== undefined)
+    );
+  }
+  if (update?.[1]) {
+    const columns = update[1]
+      .split(",")
+      .map((part) => /^\s*([a-z_]+)\s*=\s*(__p\d+__)\s*$/i.exec(part));
+    if (!columns.every((column) => column?.[1] !== undefined && fields.has(column[1])))
+      return false;
+  } else if (!deletion) return false;
+  const where = update?.[2] ?? deletion?.[1];
+  if (!where) return false;
+  let scoped = false;
+  for (const part of where.split(/\s+and\s+/i)) {
+    const match = /^\s*(space_id|id)\s*=\s*(__p\d+__)\s*$/i.exec(part);
+    if (!match?.[1] || !match[2]) return false;
+    if (match[1].toLowerCase() === "space_id") {
+      const value = expression(match[2]);
+      if (!value || !currentSpace(value, context)) return false;
+      scoped = true;
+    }
+  }
+  return scoped;
+}
+
 function laneSection(
   text: string,
   lane: string,
@@ -414,6 +608,16 @@ export function boundaryReport(
         name.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
       const authorize = (target: string, node: ts.Node) => {
         if (jobs) return;
+        if (snake(target) === "categories") {
+          if (
+            service === "enrichment" &&
+            !path.includes("/jobs/") &&
+            ((ts.isCallExpression(node) && categoryQuery(node, file)) || categorySql(node, file))
+          )
+            return;
+          fail("globals-written-by-platform-or-jobs", "global write outside Platform or job body");
+          return;
+        }
         if (service === "platform" || !globalTarget(target)) return;
         if (jobTargets.has(snake(target)) && canonicalJob(path, node)) return;
         fail("globals-written-by-platform-or-jobs", "global write outside Platform or job body");
@@ -461,8 +665,10 @@ export function boundaryReport(
           const text = ts.isTaggedTemplateExpression(node)
             ? node.template.getText(file)
             : node.text;
+          if (/\b(?:insert\s+into|update|delete\s+from)\s+\$\{/.test(text))
+            fail("globals-written-by-platform-or-jobs", "unsupported SQL table origin");
           for (const match of text.matchAll(
-            /\b(?:insert\s+into|update|delete\s+from)\s+(?:public\.)?([a-z_][a-z0-9_]*)/gi,
+            /\b(?:insert\s+into|update|delete\s+from)\s+(?:(?:public|"public")\.)?"?([a-z_][a-z0-9_]*)"?/gi,
           )) {
             if (match[1]) authorize(match[1].toLowerCase(), node);
           }

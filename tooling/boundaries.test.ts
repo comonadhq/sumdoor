@@ -279,3 +279,80 @@ test("[control:boundary-table-origin] local table lookalikes and aliases cannot 
     `${path}: globals-written-by-platform-or-jobs: global write outside Platform or job body`,
   ]);
 });
+
+test("[control:boundary-category-space] only restricting current-Space Category predicates permit source writes", async () => {
+  const path = "apps/api/src/services/enrichment/write.ts";
+  for (const [operation, allowed] of [
+    [
+      "ctx.db.update(categories).set({name}).where(and(eq(categories.id,id),eq(categories.spaceId,ctx.spaceId)))",
+      true,
+    ],
+    ["ctx.db.insert(categories).values({id,spaceId:ctx.spaceId,name})", true],
+    [
+      `ctx.db.execute(sql\`insert into public.categories (id,space_id,name) values (\${id},\${ctx.spaceId},\${name})\`)`,
+      true,
+    ],
+    ["ctx.db.delete(categories).where(eq(categories.spaceId,ctx.spaceId))", true],
+    [
+      `ctx.db.execute(sql\`update public.categories set name = \${name} where space_id = \${ctx.spaceId} and id = \${id}\`)`,
+      true,
+    ],
+    [`ctx.db.execute(sql\`delete from public.categories where space_id = \${ctx.spaceId}\`)`, true],
+    ["ctx.db.update(categories).set({name})", false],
+    ["ctx.db.update(categories).set({name}).where(eq(categories.spaceId,null))", false],
+    ["ctx.db.update(categories).set({name}).where(eq(categories.spaceId,id))", false],
+    [
+      "ctx.db.update(categories).set({name}).where(or(eq(categories.spaceId,ctx.spaceId),eq(categories.id,id)))",
+      false,
+    ],
+    [
+      "ctx.db.update(categories).set({spaceId:id}).where(eq(categories.spaceId,ctx.spaceId))",
+      false,
+    ],
+    [
+      `ctx.db.execute(sql\`update public.categories set name = \${name} where space_id is null\`)`,
+      false,
+    ],
+    [
+      `ctx.db.execute(sql\`update public.categories set name = \${name} where space_id = \${id}\`)`,
+      false,
+    ],
+    [
+      `ctx.db.execute(sql\`update public.categories set name = \${name} where space_id = \${ctx.spaceId} or id = \${id}\`)`,
+      false,
+    ],
+  ] as const) {
+    const source = `export function rename(ctx,id,name){return ${operation};}`;
+    expect((await checkBoundaries(new Map([[path, source]]), contract)).diagnostics).toEqual(
+      allowed
+        ? []
+        : [
+            `${path}: globals-written-by-platform-or-jobs: global write outside Platform or job body`,
+          ],
+    );
+  }
+  for (const source of [
+    "export function rename(ctx,id,name){const other={db,spaceId:id}; return other.db.update(categories).set({name}).where(eq(categories.spaceId,ctx.spaceId));}",
+    "export function rename(ctx,id,name){const eq=()=>true; return ctx.db.update(categories).set({name}).where(eq(categories.spaceId,ctx.spaceId));}",
+    "export function rename(ctx,id,name){ctx.spaceId=id; return ctx.db.update(categories).set({name}).where(eq(categories.spaceId,ctx.spaceId));}",
+  ])
+    expect((await checkBoundaries(new Map([[path, source]]), contract)).diagnostics).toEqual([
+      `${path}: globals-written-by-platform-or-jobs: global write outside Platform or job body`,
+    ]);
+  const jobPath = "apps/api/src/services/enrichment/jobs/daily.ts";
+  expect(
+    (
+      await checkBoundaries(
+        new Map([
+          [
+            jobPath,
+            "export function run(payload,ctx){return ctx.db.update(categories).set({name:payload.name}).where(eq(categories.spaceId,ctx.spaceId));}",
+          ],
+        ]),
+        contract,
+      )
+    ).diagnostics,
+  ).toEqual([
+    `${jobPath}: globals-written-by-platform-or-jobs: global write outside Platform or job body`,
+  ]);
+});
