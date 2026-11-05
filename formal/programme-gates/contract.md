@@ -234,3 +234,8 @@ Environment aliases preserve unsupported provenance separately from exact aliase
 `env-unsupported-access` checks optional property, element, root and copied-receiver forms against a supported public read.
 `boundary-unsupported-access` checks optional query methods and receivers against an unrelated optional cache call.
 These direct controls establish parser-to-policy correspondence for the declared forms. The report model still assumes truthful diagnostics.
+
+
+`boundary-platform-categories` preserves the existing Platform allowance for global Category query and SQL writes.
+The Category-specific branch retains the API job refusal, including Platform job paths, and the foreign-service refusal.
+This restores the context-map permission. It grants no new runtime role or database privilege.

@@ -42,7 +42,8 @@
         "boundary-mutation",
         "boundary-import-origin",
         "boundary-wrappers",
-        "boundary-unsupported-access"
+        "boundary-unsupported-access",
+        "boundary-platform-categories"
       ]
     },
     {

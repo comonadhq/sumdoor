@@ -549,3 +549,29 @@ test("[control:boundary-unsupported-access] unsupported query access remains a d
     (await checkBoundaries(new Map([[path, 'cache?.["update"](key);']]), contract)).diagnostics,
   ).toEqual([]);
 });
+
+test("[control:boundary-platform-categories] Platform retains global Category writes without granting job writes", async () => {
+  for (const source of [
+    "db.update(categories).set({name});",
+    `db.execute(sql\`update public.categories set name = \${name}\`);`,
+  ]) {
+    expect(
+      (
+        await checkBoundaries(
+          new Map([["apps/api/src/services/platform/write.ts", source]]),
+          contract,
+        )
+      ).diagnostics,
+    ).toEqual([]);
+    const foreign = "apps/api/src/services/ledger/write.ts";
+    expect((await checkBoundaries(new Map([[foreign, source]]), contract)).diagnostics).toEqual([
+      `${foreign}: globals-written-by-platform-or-jobs: global write outside Platform or job body`,
+    ]);
+  }
+  const job = "apps/api/src/services/platform/jobs/daily.ts";
+  const source =
+    "export function run(payload,ctx){return ctx.db.update(categories).set({name:payload.name});}";
+  expect((await checkBoundaries(new Map([[job, source]]), contract)).diagnostics).toEqual([
+    `${job}: globals-written-by-platform-or-jobs: global write outside Platform or job body`,
+  ]);
+});

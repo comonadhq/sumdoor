@@ -613,6 +613,7 @@ export function boundaryReport(
       const authorize = (target: string, node: ts.Node) => {
         if (jobs) return;
         if (snake(target) === "categories") {
+          if (service === "platform" && !path.includes("/jobs/")) return;
           if (
             service === "enrichment" &&
             !path.includes("/jobs/") &&
