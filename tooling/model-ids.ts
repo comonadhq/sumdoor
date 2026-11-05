@@ -1,20 +1,18 @@
 import * as ts from "typescript/unstable/ast";
-import { access, type GateReport, imports, parsedSources, type Sources, walk } from "./source";
+import {
+  access,
+  type GateReport,
+  imports,
+  normalize,
+  parsedSources,
+  type Sources,
+  walk,
+} from "./source";
 
 const MODEL_DEFAULTS: ReadonlySet<string> = new Set([
   "anthropic/claude-haiku-5.5",
   "anthropic/claude-sonnet-5.5",
 ]);
-function unwrap(value: ts.Expression): ts.Expression {
-  let result = value;
-  while (
-    ts.isParenthesizedExpression(result) ||
-    ts.isAsExpression(result) ||
-    ts.isSatisfiesExpression(result)
-  )
-    result = result.expression;
-  return result;
-}
 
 type ModelBinding =
   | { readonly kind: "constant"; readonly value: ts.Expression }
@@ -121,20 +119,24 @@ function insideGatewayHelper(node: ts.Node): boolean {
   let parent: ts.Node | undefined = node.parent;
   while (parent) {
     if (ts.isFunctionDeclaration(parent) && parent.name?.text === "gatewayOptions") return true;
-    if (
-      (ts.isArrowFunction(parent) || ts.isFunctionExpression(parent)) &&
-      ts.isVariableDeclaration(parent.parent) &&
-      ts.isIdentifier(parent.parent.name) &&
-      parent.parent.name.text === "gatewayOptions"
-    )
-      return true;
+    if (ts.isArrowFunction(parent) || ts.isFunctionExpression(parent)) {
+      let declaration: ts.Node = parent.parent;
+      while (normalize(declaration) !== declaration) declaration = declaration.parent;
+      return (
+        ts.isVariableDeclaration(declaration) &&
+        ts.isIdentifier(declaration.name) &&
+        declaration.name.text === "gatewayOptions" &&
+        declaration.initializer !== undefined &&
+        normalize(declaration.initializer) === parent
+      );
+    }
     if (functionScope(parent) || ts.isSourceFile(parent)) return false;
     parent = parent.parent;
   }
   return false;
 }
 function literalProperties(value: ts.Expression): readonly ts.PropertyAssignment[] | undefined {
-  const expression = unwrap(value);
+  const expression = normalize(value);
   if (
     !ts.isObjectLiteralExpression(expression) ||
     expression.properties.some(
@@ -169,16 +171,16 @@ function constrainedGateway(body: ts.Node): boolean {
     );
     const providers = properties.filter((property) => propertyText(property.name) === "only");
     const only =
-      providers.length === 1 && providers[0] ? unwrap(providers[0].initializer) : undefined;
+      providers.length === 1 && providers[0] ? normalize(providers[0].initializer) : undefined;
     return (
       privacy.length === 1 &&
       privacy[0] !== undefined &&
-      unwrap(privacy[0].initializer).kind === ts.SyntaxKind.TrueKeyword &&
+      normalize(privacy[0].initializer).kind === ts.SyntaxKind.TrueKeyword &&
       only !== undefined &&
       ts.isArrayLiteralExpression(only) &&
       only.elements.length !== 0 &&
       only.elements.every((element) => {
-        const route = unwrap(element);
+        const route = normalize(element);
         return (
           ts.isStringLiteralLikeNode(route) &&
           ["anthropic", "claudeaws"].some((allowed) => allowed === route.text)
@@ -265,7 +267,7 @@ export async function checkModels(files: Sources): Promise<GateReport> {
       input: ts.Expression,
       seen: ReadonlySet<ts.Expression> = new Set(),
     ): boolean => {
-      const expression = unwrap(input);
+      const expression = normalize(input);
       const path = access(expression);
       if (path && /^(?:(?:globalThis\.)?(?:process|Bun))\.env$/.test(path.join("."))) {
         const root = path[0];
@@ -283,7 +285,7 @@ export async function checkModels(files: Sources): Promise<GateReport> {
       seen: ReadonlySet<ts.Expression> = new Set(),
       allowDefault = false,
     ): boolean => {
-      const expression = unwrap(input);
+      const expression = normalize(input);
       if (
         allowDefault &&
         ts.isStringLiteralLikeNode(expression) &&
@@ -327,12 +329,7 @@ export async function checkModels(files: Sources): Promise<GateReport> {
         else if (/^(?:anthropic\/)?claude-/.test(value)) {
           const permitted = MODEL_DEFAULTS.has(value);
           let parent = node.parent;
-          while (
-            ts.isParenthesizedExpression(parent) ||
-            ts.isAsExpression(parent) ||
-            ts.isSatisfiesExpression(parent)
-          )
-            parent = parent.parent;
+          while (normalize(parent) !== parent) parent = parent.parent;
           const context = parent.getText(file);
           if (!permitted || !/NECH_MODEL_(FAST|SMART)/.test(context))
             fail(`model id must come from governed environment defaults: ${value}`);
@@ -382,12 +379,16 @@ export async function checkModels(files: Sources): Promise<GateReport> {
       if (
         ts.isVariableDeclaration(node) &&
         ts.isIdentifier(node.name) &&
-        node.name.text === "gatewayOptions" &&
-        node.initializer &&
-        (ts.isArrowFunction(node.initializer) || ts.isFunctionExpression(node.initializer)) &&
-        !constrainedGateway(node.initializer.body)
-      )
-        fail("gatewayOptions must require zeroDataRetention and permitted Anthropic routes");
+        node.name.text === "gatewayOptions"
+      ) {
+        const initializer = node.initializer && normalize(node.initializer);
+        if (
+          !initializer ||
+          !(ts.isArrowFunction(initializer) || ts.isFunctionExpression(initializer)) ||
+          !constrainedGateway(initializer.body)
+        )
+          fail("gatewayOptions must require zeroDataRetention and permitted Anthropic routes");
+      }
       const parts = access(node);
       const key = parts?.at(-1);
       if (key?.startsWith("NECH_MODEL_") && key !== "NECH_MODEL_FAST" && key !== "NECH_MODEL_SMART")

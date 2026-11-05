@@ -71,7 +71,8 @@
         "model-receiver",
         "gateway-routes",
         "gateway-completion",
-        "gateway-expression"
+        "gateway-expression",
+        "gateway-wrappers"
       ]
     },
     {

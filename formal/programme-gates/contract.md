@@ -156,3 +156,7 @@ These wrappers preserve static access classification. Non-null assertions and op
 `env-wrapper` pairs forbidden and permitted reads through the supported wrappers and receiver copies.
 The owner approved structural repair on 2026-11-05. The distinct review starts only after green repairs.
 The two earlier recurring stops remain historical records.
+
+Present helper initializers use the same transparent wrappers as static access.
+Discovery and property ownership normalize the same initializer. Unsupported initializers fail strictly.
+`gateway-wrappers` pairs wrapped undefined returns with valid constrained helpers.

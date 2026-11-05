@@ -63,6 +63,8 @@ export function walk(node: ts.Node, visit: (node: ts.Node) => void): void {
   node.forEachChild((child) => walk(child, visit));
 }
 
+export function normalize(node: ts.Expression): ts.Expression;
+export function normalize(node: ts.Node): ts.Node;
 export function normalize(node: ts.Node): ts.Node {
   let value = node;
   while (

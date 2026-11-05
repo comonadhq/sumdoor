@@ -255,3 +255,25 @@ test("[control:model-receiver] only authentic lexical environment receivers gran
       [],
     );
 });
+
+test("[control:gateway-wrappers] helper discovery and ownership share transparent wrappers", async () => {
+  const path = "apps/api/src/probe.ts";
+  const wrapper = '{gateway:{zeroDataRetention:true,only:["anthropic"]}}';
+  for (const wrap of [
+    (value: string) => `(${value})`,
+    (value: string) => `((${value}) satisfies (()=>unknown))`,
+  ]) {
+    for (const [body, expected] of [
+      [
+        "undefined",
+        [`${path}: gatewayOptions must require zeroDataRetention and permitted Anthropic routes`],
+      ],
+      [`(${wrapper})`, []],
+    ] as const) {
+      const report = await checkModels(
+        new Map([[path, `const gatewayOptions=${wrap(`()=>${body}`)};`]]),
+      );
+      expect(report).toEqual({ diagnostics: expected, pending: [] });
+    }
+  }
+});
