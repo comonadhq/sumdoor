@@ -282,3 +282,9 @@ The bounded grammar supports single-major pins, caret and tilde forms, numeric c
 Comparator exclusion follows a bound outside major three. A less-than-three boundary applies only without a prerelease comparator.
 Unknown tags or unsupported range forms produce a strict diagnostic without printing their potentially sensitive specifier.
 Literal major-three refusals and catalogue/alias resolution retain their existing diagnostics. No actual dependency version changes.
+
+
+Unquoted Category SQL identifiers use one lexical normalization before INSERT, UPDATE and WHERE permissions are checked.
+ASCII unquoted identifier case folds to lowercase. Quoted identifiers remain outside this bounded grammar and fail strictly; quoted text is not folded into an allowance.
+`boundary-sql-identifiers` pairs permitted case variants with foreign-Space, forbidden-column and quoted-identifier refusals.
+This preserves existing column and Space permissions. It adds no SQL runtime authority or full PostgreSQL parser claim.

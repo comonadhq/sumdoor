@@ -625,3 +625,31 @@ test("[control:boundary-sql-owner] tagged SQL keeps one authority owner and nest
     );
   }
 });
+
+test("[control:boundary-sql-identifiers] unquoted identifier case preserves Category permissions", async () => {
+  const path = "apps/api/src/services/enrichment/write.ts";
+  for (const [statement, allowed] of [
+    [`update categories set NAME = \${name} where SPACE_ID = \${ctx.spaceId}`, true],
+    [
+      `UPDATE PUBLIC.CATEGORIES SET FLOW_TYPE_DEFAULT = \${name} WHERE SPACE_ID = \${ctx.spaceId}`,
+      true,
+    ],
+    [
+      `insert into categories (ID, SPACE_ID, NAME) values (\${id}, \${ctx.spaceId}, \${name})`,
+      true,
+    ],
+    [`delete from categories where SPACE_ID = \${ctx.spaceId}`, true],
+    [`update categories set NAME = \${name} where SPACE_ID = \${foreignSpace}`, false],
+    [`update categories set COUNTRY = \${name} where SPACE_ID = \${ctx.spaceId}`, false],
+    [`update categories set "NAME" = \${name} where SPACE_ID = \${ctx.spaceId}`, false],
+  ] as const) {
+    const source = `export function change(ctx,name,id,foreignSpace){return ctx.db.execute(sql\`${statement}\`);}`;
+    expect((await checkBoundaries(new Map([[path, source]]), contract)).diagnostics).toEqual(
+      allowed
+        ? []
+        : [
+            `${path}: globals-written-by-platform-or-jobs: global write outside Platform or job body`,
+          ],
+    );
+  }
+});

@@ -291,17 +291,24 @@ function categorySql(node: ts.Node, analysis: SourceAnalysis): boolean {
       text,
     );
   const fields = new Set(CATEGORY_FIELDS.values());
+  const identifier = (value: string): string | undefined => {
+    const text = value.trim();
+    return /^[a-z_][a-z0-9_]*$/i.test(text) ? text.toLowerCase() : undefined;
+  };
   const expression = (value: string): ts.Expression | undefined => {
     const index = /^__p(\d+)__$/.exec(value.trim())?.[1];
     return index === undefined ? undefined : expressions[Number(index)];
   };
   if (insertion?.[1] && insertion[2]) {
-    const columns = insertion[1].split(",").map((part) => part.trim().toLowerCase());
+    const columns = insertion[1].split(",").map(identifier);
     const values = insertion[2].split(",").map((part) => part.trim());
     if (
       new Set(columns).size !== columns.length ||
       columns.length !== values.length ||
-      !columns.every((column) => fields.has(column) || column === "space_id" || column === "id")
+      !columns.every(
+        (column) =>
+          column !== undefined && (fields.has(column) || column === "space_id" || column === "id"),
+      )
     )
       return false;
     const space = values[columns.indexOf("space_id")];
@@ -316,7 +323,12 @@ function categorySql(node: ts.Node, analysis: SourceAnalysis): boolean {
     const columns = update[1]
       .split(",")
       .map((part) => /^\s*([a-z_]+)\s*=\s*(__p\d+__)\s*$/i.exec(part));
-    if (!columns.every((column) => column?.[1] !== undefined && fields.has(column[1])))
+    if (
+      !columns.every((column) => {
+        const name = column?.[1] === undefined ? undefined : identifier(column[1]);
+        return name !== undefined && fields.has(name);
+      })
+    )
       return false;
   } else if (!deletion) return false;
   const where = update?.[2] ?? deletion?.[1];
@@ -325,7 +337,7 @@ function categorySql(node: ts.Node, analysis: SourceAnalysis): boolean {
   for (const part of where.split(/\s+and\s+/i)) {
     const match = /^\s*(space_id|id)\s*=\s*(__p\d+__)\s*$/i.exec(part);
     if (!match?.[1] || !match[2]) return false;
-    if (match[1].toLowerCase() === "space_id") {
+    if (identifier(match[1]) === "space_id") {
       const value = expression(match[2]);
       if (!value || !currentSpace(value, context, analysis)) return false;
       scoped = true;
