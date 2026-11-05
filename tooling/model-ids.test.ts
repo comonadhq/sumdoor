@@ -278,7 +278,7 @@ test("[control:gateway-wrappers] helper discovery and ownership share transparen
   }
 });
 
-test("[control:model-lexical] import-equals and loop bindings cannot impersonate builtin roots", async () => {
+test("[control:model-lexical] imported and shadowed roots cannot grant builtin origin", async () => {
   const path = "apps/api/src/probe.ts";
   for (const [source, diagnostics] of [
     [
