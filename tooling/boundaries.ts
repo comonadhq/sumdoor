@@ -115,13 +115,12 @@ function databaseContext(
     const executor = argument.parent;
     if (
       !ts.isCallExpression(executor) ||
+      executor.questionDotToken ||
       executor.arguments.length !== 1 ||
-      executor.arguments[0] !== argument ||
-      !ts.isPropertyAccessExpression(normalize(executor.expression))
+      executor.arguments[0] !== argument
     )
       return undefined;
-    const method = normalize(executor.expression);
-    if (!ts.isPropertyAccessExpression(method) || method.name.text !== "execute") return undefined;
+    if (member(executor.expression)?.name !== "execute") return undefined;
     call = executor;
   }
   if (!ts.isCallExpression(call)) return undefined;

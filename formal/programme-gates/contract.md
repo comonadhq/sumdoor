@@ -239,3 +239,8 @@ These direct controls establish parser-to-policy correspondence for the declared
 `boundary-platform-categories` preserves the existing Platform allowance for global Category query and SQL writes.
 The Category-specific branch retains the API job refusal, including Platform job paths, and the foreign-service refusal.
 This restores the context-map permission. It grants no new runtime role or database privilege.
+
+
+`boundary-execute-members` pairs static element execution with the existing dot execution grammar.
+The immediate sole-argument call uses the same static member projection. Optional calls, computed methods and foreign receivers cannot obtain context authority.
+Canonical FX jobs and restricting current-Space Category SQL retain their declared allowances.

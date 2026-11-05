@@ -43,7 +43,8 @@
         "boundary-import-origin",
         "boundary-wrappers",
         "boundary-unsupported-access",
-        "boundary-platform-categories"
+        "boundary-platform-categories",
+        "boundary-execute-members"
       ]
     },
     {

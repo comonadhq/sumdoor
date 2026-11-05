@@ -575,3 +575,28 @@ test("[control:boundary-platform-categories] Platform retains global Category wr
     `${job}: globals-written-by-platform-or-jobs: global write outside Platform or job body`,
   ]);
 });
+
+test("[control:boundary-execute-members] static execute access shares immediate receiver rules", async () => {
+  const job = "apps/api/src/services/fx/jobs/daily.ts";
+  const sql = `sql\`update public.fx_rates set rate = \${payload.rate}\``;
+  for (const [path, executor, allowed] of [
+    [job, 'ctx.db["execute"]', true],
+    [job, "ctx.db.execute?.", false],
+    [job, 'ctx.db?.["execute"]', false],
+    [job, "ctx.db[method]", false],
+    [job, 'other.db["execute"]', false],
+    ["apps/api/src/services/ledger/write.ts", 'ctx.db["execute"]', false],
+  ] as const) {
+    const source = `export function run(payload,ctx){return ${executor}(${sql});}`;
+    expect((await checkBoundaries(new Map([[path, source]]), contract)).diagnostics).toEqual(
+      allowed
+        ? []
+        : [
+            `${path}: globals-written-by-platform-or-jobs: global write outside Platform or job body`,
+          ],
+    );
+  }
+  const path = "apps/api/src/services/enrichment/write.ts";
+  const source = `export function rename(ctx,name){return ctx.db["execute"](sql\`update public.categories set name = \${name} where space_id = \${ctx.spaceId}\`);}`;
+  expect((await checkBoundaries(new Map([[path, source]]), contract)).diagnostics).toEqual([]);
+});
