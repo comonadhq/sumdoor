@@ -57,3 +57,18 @@ test("[control:dependency-catalogue-alias] catalogue aliases resolve before pack
     "packages/ui/package.json: Tailwind major 3 is refused",
   ]);
 });
+
+test("[control:dependency-tailwind-ranges] accepted declarations establish exclusion of major three", () => {
+  const path = "packages/ui/package.json";
+  for (const range of [">=2 <4", "latest"]) {
+    expect(
+      checkDependencies(new Map([[path, JSON.stringify({ dependencies: { tailwindcss: range } })]]))
+        .diagnostics,
+    ).toEqual([`${path}: Tailwind range cannot exclude major 3`]);
+  }
+  for (const range of ["^4.3.3", ">=4 <5", "4.0.0 - 4.9.0", "<3 || >=4"])
+    expect(
+      checkDependencies(new Map([[path, JSON.stringify({ dependencies: { tailwindcss: range } })]]))
+        .diagnostics,
+    ).toEqual([]);
+});

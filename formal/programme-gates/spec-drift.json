@@ -102,7 +102,12 @@
     },
     {
       "criterion": "dependencies",
-      "controls": ["dependency-icons", "dependency-classes", "dependency-catalogue-alias"]
+      "controls": [
+        "dependency-icons",
+        "dependency-classes",
+        "dependency-catalogue-alias",
+        "dependency-tailwind-ranges"
+      ]
     },
     {
       "criterion": "migrations",

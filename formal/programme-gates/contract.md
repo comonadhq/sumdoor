@@ -275,3 +275,10 @@ This controls present helper lifetime. It adds no caller-presence or exclusive-m
 `model-call-discovery` retains the known callee path before static admission. Unsupported wrappers cannot hide a present governed-model selection or refused model API.
 The model argument still requires the existing strict provenance. Discovery supplies no new authority from the wrapper.
 The separate type rule still rejects non-null syntax. T33 retains caller-presence and exclusive-module scope.
+
+
+`dependency-tailwind-ranges` requires each admitted declaration to establish exclusion of major three.
+The bounded grammar supports single-major pins, caret and tilde forms, numeric comparator conjunctions, numeric hyphen ranges and unions whose branches all exclude that major.
+Comparator exclusion follows a bound outside major three. A less-than-three boundary applies only without a prerelease comparator.
+Unknown tags or unsupported range forms produce a strict diagnostic without printing their potentially sensitive specifier.
+Literal major-three refusals and catalogue/alias resolution retain their existing diagnostics. No actual dependency version changes.
