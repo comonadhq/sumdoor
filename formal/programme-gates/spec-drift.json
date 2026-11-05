@@ -32,7 +32,8 @@
         "boundary-contracts",
         "boundary-catalogue",
         "boundary-discovery",
-        "boundary-unrelated"
+        "boundary-unrelated",
+        "boundary-alias-predicate"
       ]
     },
     {

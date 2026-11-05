@@ -176,22 +176,43 @@ export function normalize(node: ts.Node): ts.Node {
   return value;
 }
 
-export function access(input: ts.Node): readonly string[] | undefined {
+export function reference(
+  input: ts.Node,
+): { readonly root: ts.Identifier; readonly path: readonly string[] } | undefined {
   const node = normalize(input);
-  if (ts.isIdentifier(node)) return [node.text];
-  if (ts.isPropertyAccessExpression(node)) {
-    const prefix = access(node.expression);
-    return prefix === undefined ? undefined : [...prefix, node.name.text];
+  if (ts.isIdentifier(node)) return { root: node, path: [node.text] };
+  if (ts.isPropertyAccessExpression(node) && !node.questionDotToken) {
+    const prefix = reference(node.expression);
+    return prefix && { root: prefix.root, path: [...prefix.path, node.name.text] };
   }
   if (
     ts.isElementAccessExpression(node) &&
+    !node.questionDotToken &&
     node.argumentExpression &&
-    ts.isStringLiteralLikeNode(node.argumentExpression)
+    ts.isStringLiteralLikeNode(normalize(node.argumentExpression))
   ) {
-    const prefix = access(node.expression);
-    return prefix === undefined ? undefined : [...prefix, node.argumentExpression.text];
+    const key = normalize(node.argumentExpression);
+    const prefix = reference(node.expression);
+    if (prefix && ts.isStringLiteralLikeNode(key))
+      return { root: prefix.root, path: [...prefix.path, key.text] };
   }
   return undefined;
+}
+
+export function access(node: ts.Node): readonly string[] | undefined {
+  return reference(node)?.path;
+}
+
+export function sameBinding(
+  left: ts.Identifier,
+  right: ts.Identifier,
+  analysis: SourceAnalysis,
+): boolean {
+  const a = binding(left, analysis);
+  const b = binding(right, analysis);
+  return a.kind === "unbound"
+    ? b.kind === "unbound" && left.text === right.text
+    : b.kind !== "unbound" && a.id === b.id;
 }
 
 export function imports(file: ts.SourceFile): readonly string[] {

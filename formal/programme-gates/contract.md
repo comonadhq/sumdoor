@@ -175,3 +175,8 @@ API production files discover governed writes before folder permissions apply.
 Query discovery includes declared global targets, database receivers, and write chains with set, values, where, or returning.
 A discovered query with an unsupported target fails strictly. Other method calls remain unrelated syntax.
 `boundary-unrelated` pairs unrelated hash and cache operations with a refused computed query target.
+
+`reference` supplies the normalized static path and its lexical root to every static-access caller.
+Category target and predicate roots must share one binding. Trusted named aliases keep that identity.
+Optional access and unsupported expressions cannot establish a static reference.
+`boundary-alias-predicate` pairs canonical and named-alias current-Space writes with foreign-Space refusals.

@@ -3,12 +3,15 @@ import { parseGraph } from "./forecast/graph";
 import { section } from "./markdown";
 import {
   access,
+  analyzedSources,
   type GateReport,
   importPath,
   imports,
-  parsedSources,
   productionSource,
+  reference,
+  type SourceAnalysis,
   type Sources,
+  sameBinding,
   walk,
 } from "./source";
 import { LANES as STACK_LANES } from "./stack/lanes";
@@ -176,7 +179,11 @@ function operatorAvailable(file: ts.SourceFile, name: string): boolean {
   });
   return available;
 }
-function categoryQuery(node: ts.CallExpression, file: ts.SourceFile): boolean {
+function categoryQuery(
+  node: ts.CallExpression,
+  file: ts.SourceFile,
+  analysis: SourceAnalysis,
+): boolean {
   const context = databaseContext(node);
   if (!context || !ts.isPropertyAccessExpression(node.expression)) return false;
   const chain: ts.CallExpression[] = [];
@@ -227,10 +234,19 @@ function categoryQuery(node: ts.CallExpression, file: ts.SourceFile): boolean {
       };
     }
     if (value.expression.text === "eq" && args.length === 2 && args[0] && args[1]) {
-      const column = access(args[0])?.join(".");
-      if (column === "categories.spaceId")
+      const column = reference(args[0]);
+      const target = node.arguments[0] && reference(node.arguments[0]);
+      if (
+        !column ||
+        !target ||
+        column.path.length !== 2 ||
+        target.path.length !== 1 ||
+        !sameBinding(column.root, target.root, analysis)
+      )
+        return { valid: false, scoped: false };
+      if (column.path[1] === "spaceId")
         return { valid: currentSpace(args[1], context), scoped: currentSpace(args[1], context) };
-      if (column === "categories.id") return { valid: true, scoped: false };
+      if (column.path[1] === "id") return { valid: true, scoped: false };
     }
     return { valid: false, scoped: false };
   };
@@ -386,7 +402,7 @@ export async function catalogueEditAllowed(
   if (!namespace || text === undefined) return false;
   const own = laneSection(text, lane);
   if (!own) return false;
-  const file = (await parsedSources(new Map([[registryPath, text]]))).get(registryPath);
+  const file = (await analyzedSources(new Map([[registryPath, text]]))).files.get(registryPath);
   if (!file) return false;
   let seen = false;
   let foreign = false;
@@ -424,12 +440,12 @@ export function sharedEditAllowed(before: string, after: string, lane: string): 
 }
 
 export async function checkBoundaries(files: Sources, contract: string): Promise<GateReport> {
-  return boundaryReport(files, await parsedSources(files), contract);
+  return boundaryReport(files, await analyzedSources(files), contract);
 }
 
 export function boundaryReport(
   files: Sources,
-  parsed: ReadonlyMap<string, ts.SourceFile>,
+  analysis: SourceAnalysis,
   contract: string,
 ): GateReport {
   const diagnostics: string[] = [];
@@ -464,7 +480,7 @@ export function boundaryReport(
   );
   for (const [path, text] of files) {
     if (!productionSource(path) || !/^(?:apps|packages)\//.test(path)) continue;
-    const file = parsed.get(path);
+    const file = analysis.files.get(path);
     if (!file) throw new Error(`missing parsed source ${path}`);
     const fail = (id: string, reason: string) => {
       activated.add(id);
@@ -612,7 +628,8 @@ export function boundaryReport(
           if (
             service === "enrichment" &&
             !path.includes("/jobs/") &&
-            ((ts.isCallExpression(node) && categoryQuery(node, file)) || categorySql(node, file))
+            ((ts.isCallExpression(node) && categoryQuery(node, file, analysis)) ||
+              categorySql(node, file))
           )
             return;
           fail("globals-written-by-platform-or-jobs", "global write outside Platform or job body");

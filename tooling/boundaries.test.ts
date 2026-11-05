@@ -391,3 +391,23 @@ test("[control:boundary-unrelated] non-query calls remain separate from unsuppor
       .diagnostics,
   ).toEqual([`${path}: globals-written-by-platform-or-jobs: unsupported table origin`]);
 });
+
+test("[control:boundary-alias-predicate] trusted table aliases preserve current-Space query classifications", async () => {
+  const path = "apps/api/src/services/enrichment/write.ts";
+  for (const table of ["categories", "cats"]) {
+    for (const [operation, predicate, allowed] of [
+      ["update", `eq(${table}.spaceId,ctx.spaceId)`, true],
+      ["delete", `and(eq(${table}.spaceId,ctx.spaceId),eq(${table}.id,id))`, true],
+      ["update", `eq(${table}.spaceId,id)`, false],
+    ] as const) {
+      const source = `import {categories as ${table}} from "@nech/db"; export function write(ctx,id,name){return ctx.db.${operation}(${table})${operation === "update" ? ".set({name})" : ""}.where(${predicate});}`;
+      expect((await checkBoundaries(new Map([[path, source]]), contract)).diagnostics).toEqual(
+        allowed
+          ? []
+          : [
+              `${path}: globals-written-by-platform-or-jobs: global write outside Platform or job body`,
+            ],
+      );
+    }
+  }
+});
