@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B03/S2 repository code gates with explicit future states and preserved Studio refusal",
-  "base": "1c3f09743833e1c5251200e25ffc84596364cdcd",
+  "base": "71e73e76335475fd6913a81ad2a0cd0486eb1cb8",
   "scope": [
     {
       "path": ".astack/proof.json",
@@ -52,16 +52,6 @@
       "path": "package.json",
       "obligation": "admission",
       "modelRefs": ["StrictFailure", "FutureIsVisible"]
-    },
-    {
-      "path": "packages/supabase/supabase/config.toml",
-      "obligation": "studio-explicit",
-      "modelRefs": ["NoProviderRead"]
-    },
-    {
-      "path": "packages/supabase/supabase/config.toml.template",
-      "obligation": "studio-explicit",
-      "modelRefs": ["NoProviderRead"]
     },
     {
       "path": "tooling/boundaries.test.ts",
@@ -167,11 +157,6 @@
       "path": "tooling/stack/lanes.ts",
       "obligation": "admission",
       "modelRefs": ["StrictFailure", "FutureIsVisible"]
-    },
-    {
-      "path": "tooling/stack/render.test.ts",
-      "obligation": "studio-explicit",
-      "modelRefs": ["NoProviderRead"]
     },
     {
       "path": "tooling/stack/schema-drift.test.ts",

@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "specs": ["formal/b03-board/contract.md"],
+  "tests": ["formal/b03-board/check.ts"],
+  "links": [
+    {
+      "criterion": "BOARD-admission",
+      "controls": ["board-admission"]
+    },
+    {
+      "criterion": "BOARD-cap",
+      "controls": ["board-admission"]
+    }
+  ],
+  "exemptions": []
+}

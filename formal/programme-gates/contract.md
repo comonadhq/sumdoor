@@ -2,7 +2,10 @@
 
 ADR 0010 D4 ratifies the integrated Proposed engineering records used below.
 Their complete bytes and statuses remain unchanged at integration, base, and candidate.
-The fixed base is `1c3f09743833e1c5251200e25ffc84596364cdcd`.
+The fixed base is `71e73e76335475fd6913a81ad2a0cd0486eb1cb8`.
+The unchanged Proposed records remain integrated at `1c3f09743833e1c5251200e25ffc84596364cdcd`.
+PR #389 supplies the landed Studio settings and regression. PR #390 supplies the complete renewed-run board record.
+Their formal records and the earlier S2 history remain preserved.
 
 ### Formal claim
 
