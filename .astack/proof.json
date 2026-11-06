@@ -28,7 +28,10 @@
         "OriginRetained",
         "UnrelatedExcluded",
         "RetentionContextSound",
-        "ChainedContextExact"
+        "ChainedContextExact",
+        "GatewayPrivacyRefused",
+        "GatewayKeyDiscovered",
+        "GatewayPrivacyAllowed"
       ]
     },
     {
@@ -41,7 +44,10 @@
         "OriginRetained",
         "UnrelatedExcluded",
         "RetentionContextSound",
-        "ChainedContextExact"
+        "ChainedContextExact",
+        "GatewayPrivacyRefused",
+        "GatewayKeyDiscovered",
+        "GatewayPrivacyAllowed"
       ]
     },
     {
@@ -157,7 +163,10 @@
         "FutureIsVisible",
         "ClosureExact",
         "OriginRetained",
-        "UnrelatedExcluded"
+        "UnrelatedExcluded",
+        "GatewayPrivacyRefused",
+        "GatewayKeyDiscovered",
+        "GatewayPrivacyAllowed"
       ]
     },
     {
@@ -168,7 +177,10 @@
         "FutureIsVisible",
         "ClosureExact",
         "OriginRetained",
-        "UnrelatedExcluded"
+        "UnrelatedExcluded",
+        "GatewayPrivacyRefused",
+        "GatewayKeyDiscovered",
+        "GatewayPrivacyAllowed"
       ]
     },
     {
@@ -355,6 +367,18 @@
       {
         "name": "ChainedContextExact",
         "modelRef": "ChainedContextExact"
+      },
+      {
+        "name": "GatewayPrivacyRefused",
+        "modelRef": "GatewayPrivacyRefused"
+      },
+      {
+        "name": "GatewayKeyDiscovered",
+        "modelRef": "GatewayKeyDiscovered"
+      },
+      {
+        "name": "GatewayPrivacyAllowed",
+        "modelRef": "GatewayPrivacyAllowed"
       }
     ],
     "adrs": [
@@ -595,6 +619,13 @@
           "symbol": "retentionTables"
         },
         "modelAction": "ContextOpaque"
+      },
+      {
+        "concrete": {
+          "path": "tooling/model-ids.ts",
+          "symbol": "checkModels"
+        },
+        "modelAction": "PrivacyEvaluate"
       }
     ],
     "omitted": [
@@ -617,7 +648,8 @@
       "One fixture test-port class, one other source-port class, a fixed reservation and allocated/unallocated state. Actual kernel behavior remains separate evidence.",
       "Transaction context starts with public snapshot/private session, two ending outcomes, chain/final/unknown continuations, two local targets, two possible implicit activity states, two final outcomes and two unknown session choices.",
       "After a final ending, an optional session/local setting uses both implicit activity possibilities and can be followed by BEGIN, local override or final completion. Each added setting/conversion occurs at most once.",
-      "One optional opaque parameter effect, before the added setting/BEGIN transitions, uses existing session/local scopes, public/private targets and implicit activity choices."
+      "One optional opaque parameter effect, before the added setting/BEGIN transitions, uses existing session/local scopes, public/private targets and implicit activity choices.",
+      "After independent context completion, all six key classes and raw/helper value choices are selected and checked. Staged choice removes unrelated initialization products without dropping any privacy input combination."
     ],
     "fairness": [],
     "invariants": [
@@ -632,19 +664,22 @@
       "UnrelatedExcluded",
       "FixturePortsOwned",
       "RetentionContextSound",
-      "ChainedContextExact"
+      "ChainedContextExact",
+      "GatewayPrivacyRefused",
+      "GatewayKeyDiscovered",
+      "GatewayPrivacyAllowed"
     ],
     "properties": []
   },
   "negative": {
     "file": "formal/programme-gates/CodeGates.tla",
-    "action": "ContextOpaque",
-    "original": "!.scanSession = \"unknown\", !.scanLocal = \"none\"",
-    "replacement": "!.scanSession = context.scanSession, !.scanLocal = context.scanLocal",
-    "defect": "An unsupported parameter name is treated as unrelated, retaining prior schema authority while the real setting changes the schema.",
+    "action": "PrivacyEvaluate",
+    "original": "knownGateway == privacy.key \\in {\"identifier\", \"quoted\", \"computed\", \"constant\"}",
+    "replacement": "knownGateway == privacy.key \\in {\"identifier\", \"quoted\", \"constant\"}",
+    "defect": "A computed Gateway key is omitted from discovery, so a present raw privacy value receives no refusal.",
     "expect": {
       "kind": "invariant",
-      "name": "RetentionContextSound"
+      "name": "GatewayPrivacyRefused"
     }
   },
   "limits": [
@@ -658,6 +693,7 @@
     "RetentionContextSound permits conservative unknown schema. ChainedContextExact separately requires exact classification after a known chained successor. Implicit message batches can activate a local setting outside a recognized explicit block, so such context refuses unqualified objects.",
     "The added setting/snapshot projection checks current schema separately from rollback certainty, including implicit-to-explicit conversion. It covers only the declared bounded traces and does not prove arbitrary protocol segmentation or PostgreSQL behavior.",
     "The opaque-parameter projection assumes the real setting effect supplied by separate PostgreSQL controls. It verifies conservative invalidation, not full Unicode lexical decoding, suffix parsing or every ordering of effects.",
-    "Independent base and context projections commute and their safety invariants are separate. Context transitions are scheduled after base completion to remove redundant interleavings without reducing either projection, bounds or invariants. No liveness property is claimed."
+    "Independent base and context projections commute and their safety invariants are separate. Context transitions are scheduled after base completion to remove redundant interleavings without reducing either projection, bounds or invariants. No liveness property is claimed.",
+    "The privacy projection assumes authentic key/binding/helper classifications. It checks verdict parity and conservative unresolved governed names, not complete JavaScript/object flow, diagnostic strings, SDK calls or account-wide enforcement."
   ]
 }

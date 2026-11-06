@@ -1,7 +1,7 @@
 -------------------------- MODULE CodeGates --------------------------
-VARIABLES context, reserved, allocated, automaticPort, rootRuntime, frontier, visited, selected, closureChecked, mode, violations, studioSetting, checked, exitCode, reported, sqlKind, schemaChecked, discovered
+VARIABLES privacy, context, reserved, allocated, automaticPort, rootRuntime, frontier, visited, selected, closureChecked, mode, violations, studioSetting, checked, exitCode, reported, sqlKind, schemaChecked, discovered
 baseVars == <<reserved, allocated, automaticPort, rootRuntime, frontier, visited, selected, closureChecked, mode, violations, studioSetting, checked, exitCode, reported, sqlKind, schemaChecked, discovered>>
-vars == <<baseVars, context>>
+vars == <<baseVars, context, privacy>>
 Runtimes == {"bun", "next", "bundled"}
 Nodes == {"entry", "middle", "fixture", "unused"}
 RuntimeEdges(node) == IF node = "entry" THEN {"middle"}
@@ -29,7 +29,7 @@ ContextBoundary ==
                 !.scanSession = scannedSession, !.scanSnapshot = scannedSession, !.scanLocal = "none",
                 !.dbActive = (context.continuation = "chain"), !.dbSession = postSession,
                 !.dbSnapshot = postSession, !.dbLocal = "none"]
-  /\ UNCHANGED baseVars
+  /\ UNCHANGED <<baseVars, privacy>>
 
 
 ContextOpaque ==
@@ -43,7 +43,7 @@ ContextOpaque ==
           !.dbSession = IF context.settingScope = "session" THEN context.target ELSE context.dbSession,
           !.dbLocal = IF context.settingScope = "session" THEN "none"
                      ELSE IF referenceActive THEN context.target ELSE context.dbLocal]
-  /\ UNCHANGED baseVars
+  /\ UNCHANGED <<baseVars, privacy>>
 ContextSetting ==
   /\ ContextReady
   /\ context.phase = 1 /\ context.continuation = "final" /\ ~context.changed
@@ -58,7 +58,7 @@ ContextSetting ==
           !.dbSession = IF context.settingScope = "session" THEN context.target ELSE context.dbSession,
           !.dbLocal = IF context.settingScope = "session" THEN "none"
                      ELSE IF referenceActive THEN context.target ELSE context.dbLocal]
-  /\ UNCHANGED baseVars
+  /\ UNCHANGED <<baseVars, privacy>>
 ContextBegin ==
   /\ ContextReady
   /\ context.phase = 1 /\ context.changed /\ ~context.converted
@@ -69,7 +69,7 @@ ContextBegin ==
        !.scanLocal = IF context.scanState = "idle" THEN "none" ELSE context.scanLocal,
        !.dbActive = TRUE,
        !.dbSnapshot = IF context.dbActive THEN context.dbSnapshot ELSE context.dbSession]
-  /\ UNCHANGED baseVars
+  /\ UNCHANGED <<baseVars, privacy>>
 ContextLocal ==
   /\ ContextReady
   /\ context.phase = 1
@@ -79,7 +79,7 @@ ContextLocal ==
           !.dbActive = referenceActive,
           !.dbSnapshot = IF ~context.dbActive /\ referenceActive THEN context.dbSession ELSE context.dbSnapshot,
           !.dbLocal = IF referenceActive THEN context.target ELSE "none"]
-  /\ UNCHANGED baseVars
+  /\ UNCHANGED <<baseVars, privacy>>
 ContextFinal ==
   /\ ContextReady
   /\ (context.phase = 2 \/ (context.phase = 1 /\ context.changed))
@@ -89,7 +89,7 @@ ContextFinal ==
                       ELSE context.scanSession,
        !.dbActive = FALSE, !.dbLocal = "none",
        !.dbSession = IF context.lastEnding = "rollback" /\ context.dbActive THEN context.dbSnapshot ELSE context.dbSession]
-  /\ UNCHANGED baseVars
+  /\ UNCHANGED <<baseVars, privacy>>
 ContextType ==
   /\ context.phase \in {0, 1, 2, 3}
   /\ context.opaqueApplied \in BOOLEAN
@@ -115,6 +115,29 @@ ReferenceSchema == IF context.dbLocal = "none" THEN context.dbSession ELSE conte
 RetentionContextSound == ScannedSchema = "unknown" \/ ScannedSchema = ReferenceSchema
 ChainedContextExact == context.phase = 2 /\ context.continuation = "chain" => ScannedSchema = context.target
 
+PrivacyReady == ContextReady /\ context.phase = 3
+PrivacyKeys == {"identifier", "quoted", "computed", "constant", "unresolved", "benign"}
+PrivacyChoose ==
+  /\ PrivacyReady /\ privacy.key = "unselected"
+  /\ \E key \in PrivacyKeys, value \in {"raw", "helper"}:
+       privacy' = [key |-> key, value |-> value, checked |-> FALSE, discovered |-> FALSE, rejected |-> FALSE]
+  /\ UNCHANGED <<baseVars, context>>
+PrivacyEvaluate ==
+  /\ PrivacyReady /\ privacy.key # "unselected" /\ ~privacy.checked
+  /\ LET knownGateway == privacy.key \in {"identifier", "quoted", "computed", "constant"}
+     IN privacy' = [privacy EXCEPT !.checked = TRUE, !.discovered = knownGateway,
+          !.rejected = (privacy.key = "unresolved") \/ (knownGateway /\ privacy.value = "raw")]
+  /\ UNCHANGED <<baseVars, context>>
+PrivacyType ==
+  /\ privacy.key \in (PrivacyKeys \cup {"unselected"})
+  /\ privacy.value \in {"none", "raw", "helper"}
+  /\ privacy.checked \in BOOLEAN
+  /\ privacy.discovered \in BOOLEAN
+  /\ privacy.rejected \in BOOLEAN
+GatewayKeyDiscovered == privacy.checked /\ privacy.key \in {"identifier", "quoted", "computed", "constant"} => privacy.discovered
+GatewayPrivacyRefused == privacy.checked /\ ((privacy.key \in {"identifier", "quoted", "computed", "constant"} /\ privacy.value = "raw") \/ privacy.key = "unresolved") => privacy.rejected
+GatewayPrivacyAllowed == privacy.checked /\ (privacy.key = "benign" \/ (privacy.key \in {"identifier", "quoted", "computed", "constant"} /\ privacy.value = "helper")) => ~privacy.rejected
+
 Init == /\ reserved = {"test"}
         /\ allocated = FALSE
         /\ automaticPort = "unallocated"
@@ -133,15 +156,16 @@ Init == /\ reserved = {"test"}
         /\ schemaChecked = FALSE
         /\ discovered = "unexamined"
         /\ context \in ContextInit
+        /\ privacy = [key |-> "unselected", value |-> "none", checked |-> FALSE, discovered |-> FALSE, rejected |-> FALSE]
 Evaluate == /\ ~checked
             /\ exitCode' = IF mode = "strict" /\ violations THEN 1 ELSE 0
             /\ reported' = IF mode = "strict" THEN IF violations THEN "fail" ELSE "pass" ELSE mode
             /\ checked' = TRUE
-            /\ UNCHANGED <<context, reserved, allocated, automaticPort, rootRuntime, frontier, visited, selected, closureChecked, mode, violations, studioSetting, sqlKind, schemaChecked, discovered>>
+            /\ UNCHANGED <<privacy, context, reserved, allocated, automaticPort, rootRuntime, frontier, visited, selected, closureChecked, mode, violations, studioSetting, sqlKind, schemaChecked, discovered>>
 Discover == /\ ~schemaChecked
             /\ discovered' = IF sqlKind = "join" THEN "none" ELSE "catalogue"
             /\ schemaChecked' = TRUE
-            /\ UNCHANGED <<context, reserved, allocated, automaticPort, rootRuntime, frontier, visited, selected, closureChecked, mode, violations, studioSetting, checked, exitCode, reported, sqlKind>>
+            /\ UNCHANGED <<privacy, context, reserved, allocated, automaticPort, rootRuntime, frontier, visited, selected, closureChecked, mode, violations, studioSetting, checked, exitCode, reported, sqlKind>>
 Walk == /\ ~closureChecked
         /\ frontier # {}
         /\ \E edge \in frontier:
@@ -149,17 +173,18 @@ Walk == /\ ~closureChecked
                               ({<<edge[1], target>> : target \in RuntimeEdges(edge[2])} \ (visited \cup {edge}))
              /\ visited' = visited \cup {edge}
              /\ selected' = selected \cup {edge[2]}
-        /\ UNCHANGED <<context, reserved, allocated, automaticPort, rootRuntime, closureChecked, mode, violations, studioSetting, checked, exitCode, reported, sqlKind, schemaChecked, discovered>>
+        /\ UNCHANGED <<privacy, context, reserved, allocated, automaticPort, rootRuntime, closureChecked, mode, violations, studioSetting, checked, exitCode, reported, sqlKind, schemaChecked, discovered>>
 Finish == /\ ~closureChecked /\ frontier = {}
           /\ closureChecked' = TRUE
-          /\ UNCHANGED <<context, reserved, allocated, automaticPort, rootRuntime, frontier, visited, selected, mode, violations, studioSetting, checked, exitCode, reported, sqlKind, schemaChecked, discovered>>
+          /\ UNCHANGED <<privacy, context, reserved, allocated, automaticPort, rootRuntime, frontier, visited, selected, mode, violations, studioSetting, checked, exitCode, reported, sqlKind, schemaChecked, discovered>>
 Allocate == /\ ~allocated
             /\ automaticPort' \in ({"test", "free"} \ reserved)
             /\ allocated' = TRUE
-            /\ UNCHANGED <<context, reserved, rootRuntime, frontier, visited, selected, closureChecked, mode, violations, studioSetting, checked, exitCode, reported, sqlKind, schemaChecked, discovered>>
-Next == ContextOpaque \/ ContextSetting \/ ContextBegin \/ ContextBoundary \/ ContextLocal \/ ContextFinal \/ Allocate \/ Discover \/ Evaluate \/ Walk \/ Finish \/ (checked /\ closureChecked /\ UNCHANGED vars)
+            /\ UNCHANGED <<privacy, context, reserved, rootRuntime, frontier, visited, selected, closureChecked, mode, violations, studioSetting, checked, exitCode, reported, sqlKind, schemaChecked, discovered>>
+Next == PrivacyChoose \/ PrivacyEvaluate \/ ContextOpaque \/ ContextSetting \/ ContextBegin \/ ContextBoundary \/ ContextLocal \/ ContextFinal \/ Allocate \/ Discover \/ Evaluate \/ Walk \/ Finish \/ (checked /\ closureChecked /\ UNCHANGED vars)
 Spec == Init /\ [][Next]_vars
-TypeOK == /\ ContextType
+TypeOK == /\ PrivacyType
+          /\ ContextType
           /\ reserved = {"test"}
           /\ allocated \in BOOLEAN
           /\ automaticPort \in {"unallocated", "test", "free"}

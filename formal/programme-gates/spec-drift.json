@@ -104,7 +104,8 @@
         "gateway-binding-lifetime",
         "model-call-discovery",
         "model-production-closure",
-        "model-analysis-context"
+        "model-analysis-context",
+        "gateway-property-keys"
       ]
     },
     {

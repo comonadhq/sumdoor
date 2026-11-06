@@ -10,6 +10,7 @@ import {
   normalize,
   productionSource,
   referenceSyntax,
+  type SourceAnalysis,
   type Sources,
   sameBinding,
   walk,
@@ -20,8 +21,18 @@ const MODEL_DEFAULTS: ReadonlySet<string> = new Set([
   "anthropic/claude-sonnet-5.5",
 ]);
 
-function propertyText(name: ts.PropertyName): string | undefined {
-  return ts.isIdentifier(name) || ts.isStringLiteralLikeNode(name) ? name.text : undefined;
+function propertyText(name: ts.PropertyName, analysis: SourceAnalysis): string | undefined {
+  if (!ts.isComputedPropertyName(name))
+    return ts.isIdentifier(name) || ts.isStringLiteralLikeNode(name) ? name.text : undefined;
+  const textOf = (input: ts.Expression, seen: ReadonlySet<ts.Expression>): string | undefined => {
+    const expression = normalize(input);
+    if (ts.isStringLiteralLikeNode(expression)) return expression.text;
+    if (!ts.isIdentifier(expression)) return undefined;
+    const origin = binding(expression, analysis);
+    if (origin.kind !== "constant" || seen.has(origin.value)) return undefined;
+    return textOf(origin.value, new Set([...seen, origin.value]));
+  };
+  return textOf(name.expression, new Set());
 }
 
 function insideGatewayHelper(node: ts.Node): boolean {
@@ -58,7 +69,7 @@ function literalProperties(value: ts.Expression): readonly ts.PropertyAssignment
   const properties = expression.properties.filter(ts.isPropertyAssignment);
   return properties.length === expression.properties.length ? properties : undefined;
 }
-function constrainedGateway(body: ts.Node): boolean {
+function constrainedGateway(body: ts.Node, analysis: SourceAnalysis): boolean {
   const owner = body.parent;
   if (
     (ts.isFunctionDeclaration(owner) ||
@@ -70,15 +81,19 @@ function constrainedGateway(body: ts.Node): boolean {
     return false;
   const constrained = (value: ts.Expression): boolean => {
     const outer = literalProperties(value);
-    const gateways = outer?.filter((property) => propertyText(property.name) === "gateway");
+    const gateways = outer?.filter(
+      (property) => propertyText(property.name, analysis) === "gateway",
+    );
     const gateway = gateways?.length === 1 ? gateways[0] : undefined;
     if (!gateway) return false;
     const properties = literalProperties(gateway.initializer);
     if (!properties) return false;
     const privacy = properties.filter(
-      (property) => propertyText(property.name) === "zeroDataRetention",
+      (property) => propertyText(property.name, analysis) === "zeroDataRetention",
     );
-    const providers = properties.filter((property) => propertyText(property.name) === "only");
+    const providers = properties.filter(
+      (property) => propertyText(property.name, analysis) === "only",
+    );
     const only =
       providers.length === 1 && providers[0] ? normalize(providers[0].initializer) : undefined;
     return (
@@ -280,15 +295,38 @@ export async function checkModels(files: Sources): Promise<GateReport> {
         if (/(?:^|\.)(?:files|batches)\.(?:create|upload|retrieve|list|delete)$/.test(target))
           fail(`refused model API ${target}`);
       }
-      if (
-        ts.isPropertyAssignment(node) &&
-        propertyText(node.name) === "gateway" &&
-        !insideGatewayHelper(node)
-      ) {
+      const member =
+        (ts.isPropertyAssignment(node) ||
+          ts.isShorthandPropertyAssignment(node) ||
+          ts.isMethodDeclaration(node) ||
+          ts.isGetAccessorDeclaration(node) ||
+          ts.isSetAccessorDeclaration(node)) &&
+        ts.isObjectLiteralExpression(node.parent)
+          ? node
+          : undefined;
+      const memberName = member ? propertyText(member.name, analysis) : undefined;
+      if (member && ts.isComputedPropertyName(member.name) && memberName === undefined) {
+        let owner: ts.Node = member.parent.parent;
+        while (normalize(owner) !== owner) owner = owner.parent;
+        const containerName =
+          ts.isVariableDeclaration(owner) && ts.isIdentifier(owner.name)
+            ? owner.name.text
+            : ts.isPropertyAssignment(owner)
+              ? propertyText(owner.name, analysis)
+              : ts.isBinaryExpression(owner) &&
+                  owner.operatorToken.kind === ts.SyntaxKind.EqualsToken
+                ? referenceSyntax(owner.left)?.path.at(-1)
+                : undefined;
+        if (containerName === "providerOptions")
+          fail("providerOptions must use statically known string keys");
+      }
+      if (member && memberName === "gateway" && !insideGatewayHelper(member)) {
+        const value = ts.isPropertyAssignment(member) ? member.initializer : undefined;
         if (
           !(
-            ts.isCallExpression(node.initializer) &&
-            node.initializer.expression.getText(file) === "gatewayOptions"
+            value &&
+            ts.isCallExpression(value) &&
+            value.expression.getText(file) === "gatewayOptions"
           )
         )
           fail("providerOptions.gateway must call gatewayOptions()");
@@ -305,7 +343,7 @@ export async function checkModels(files: Sources): Promise<GateReport> {
       if (
         ts.isFunctionDeclaration(node) &&
         node.name?.text === "gatewayOptions" &&
-        (!node.body || !constrainedGateway(node.body))
+        (!node.body || !constrainedGateway(node.body, analysis))
       )
         fail("gatewayOptions must require zeroDataRetention and permitted Anthropic routes");
       if (
@@ -317,7 +355,7 @@ export async function checkModels(files: Sources): Promise<GateReport> {
         if (
           !initializer ||
           !(ts.isArrowFunction(initializer) || ts.isFunctionExpression(initializer)) ||
-          !constrainedGateway(initializer.body)
+          !constrainedGateway(initializer.body, analysis)
         )
           fail("gatewayOptions must require zeroDataRetention and permitted Anthropic routes");
       }

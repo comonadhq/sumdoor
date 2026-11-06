@@ -365,3 +365,50 @@ test("[control:model-analysis-context] policy roots do not discard root alias co
     );
   }
 });
+
+test("[control:gateway-property-keys] computed Gateway members retain the privacy refusal", async () => {
+  const raw = '{zeroDataRetention:false,only:["openai"]}';
+  const refusal = "providerOptions.gateway must call gatewayOptions()";
+  const unknown = "providerOptions must use statically known string keys";
+  for (const [source, reason] of [
+    [`export const providerOptions={gateway:${raw}};`, refusal],
+    [`export const providerOptions={"gateway":${raw}};`, refusal],
+    [`export const providerOptions={["gateway"]:${raw}};`, refusal],
+    [`export const providerOptions={[("gateway" as const)]:${raw}};`, refusal],
+    [
+      'export const providerOptions={[`gateway`]:{zeroDataRetention:false,only:["openai"]}};',
+      refusal,
+    ],
+    [
+      `const first="gateway"; const selected=first; export const providerOptions={[selected]:${raw}};`,
+      refusal,
+    ],
+    [`const gateway=${raw}; export const providerOptions={gateway};`, refusal],
+    [`export const providerOptions={get ["gateway"](){return ${raw};}};`, refusal],
+    [`export const providerOptions={["gateway"](){return ${raw};}};`, refusal],
+    [
+      `export function prepare(key:string){const providerOptions={[key]:${raw}};return providerOptions;}`,
+      unknown,
+    ],
+    [
+      `const options:{providerOptions?:unknown}={};export function prepare(key:string){options.providerOptions={[key]:${raw}};}`,
+      unknown,
+    ],
+    [
+      `const key="cache";export function prepare(key:string){return {providerOptions:{[key]:${raw}}};}`,
+      unknown,
+    ],
+    [`export function prepare(key:string){return {providerOptions:{[key]:${raw}}};}`, unknown],
+    ["export function cache(key:string){return {[key]:{enabled:false}};}", undefined],
+    ['export const options={["cache"]:{enabled:false}};', undefined],
+    [
+      'function gatewayOptions(){return {gateway:{zeroDataRetention:true,only:["anthropic"]}};} export const providerOptions=gatewayOptions();',
+      undefined,
+    ],
+  ] as const) {
+    expect(await checkModels(new Map([["apps/api/src/privacy-probe.ts", source]]))).toEqual({
+      diagnostics: reason === undefined ? [] : [`apps/api/src/privacy-probe.ts: ${reason}`],
+      pending: [],
+    });
+  }
+});

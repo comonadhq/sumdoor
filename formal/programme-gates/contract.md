@@ -432,7 +432,7 @@ Unicode data in unrelated parameter values remains data. Fresh read-only Postgre
 The typed composition remains token/name classification to schema effect and retention context, GateReport and gateExit.
 No I/O or custom algebra enters the rule. ADR 0022 D1 remains authoritative.
 The model adds one bounded opaque parameter effect before optional setting/BEGIN transitions.
-Its ContextOpaque negative restores unrelated-effect classification and violates RetentionContextSound through retained wrong schema authority.
+The earlier ContextOpaque negative restored unrelated-effect classification and violated RetentionContextSound through retained wrong schema authority. Its receipt remains preserved.
 All transaction, snapshot, known-chain, report, closure and fixture-port invariants remain checked. Earlier proof records remain historical.
 The opaque effect assumes its real meaning from the separate SQL controls. It does not prove Unicode decoding, suffix parsing or arbitrary effect ordering.
 
@@ -444,3 +444,25 @@ All safety invariants belong to one projection or are their conjunction. No fair
 Reordering these commuting actions preserves each reachable projection and its safety obligations while removing redundant interleavings.
 Normalized whole-module comparison retains identical transition effects, bounds and invariants. Separate context checks retain the same 2112 states before and after.
 No deadline, gate configuration, assertion or modeled input bound was weakened.
+
+
+### Gateway property discovery and conservative keys
+
+`gateway-property-keys` uses one bounded key resolver for identifiers, quoted strings, computed string/template literals, transparent wrappers and immutable lexical aliases.
+The resolver uses existing SourceAnalysis binding facts and cycle protection. Unknown expressions do not become trusted names.
+All model-policy property readers and constrainedGateway callers receive the same analysis context.
+Named object-literal assignments, shorthand, methods and accessors share discovery. A known gateway member reaches the existing strict privacy decision.
+Only the existing permitted direct helper-call assignment is admitted outside its helper. Other known gateway shapes refuse.
+Unresolved computed keys in present providerOptions literals refuse strictly. Direct declarations, named properties and direct assignments establish that container scope.
+Known non-Gateway keys and unrelated dynamic objects retain their existing behavior.
+The constrained-helper literal, completion, route, spread and computed-property restrictions remain unchanged. No helper admission is broadened.
+This adds no T33 caller-presence or exclusive-module requirement and no general object-flow or JavaScript interpreter.
+
+Typed composition is parsed/bound key facts to privacy policy, GateReport and gateExit. No I/O or custom algebra enters the rule.
+ADR 0022 D7 and DS-179 remain authoritative. Fresh strict compiler/runtime object fixtures establish syntax and key meaning without SDK calls.
+The privacy projection selects every declared key/value case after independent context completion, avoiding redundant initialization products without dropping privacy inputs.
+GatewayPrivacyRefused, GatewayKeyDiscovered and GatewayPrivacyAllowed check refusal, discovery and existing permitted cases.
+The named PrivacyEvaluate negative omits computed keys and violates GatewayPrivacyRefused.
+Every earlier report, closure, fixture-port, retention, snapshot and known-chain invariant remains checked.
+The model assumes authentic lexical/binding/helper facts. It proves no complete property evaluation, arbitrary object flow, SDK request or account-wide enforcement.
+The fixed deadline and independent-projection safety argument remain unchanged. No fairness/liveness property is added.
