@@ -586,3 +586,30 @@ test("[control:model-api-components] API recognition preserves component boundar
     expect(gateExit(report)).toBe(diagnostics.length === 0 ? 0 : 1);
   }
 });
+
+test("[control:model-api-prefix] known API suffixes survive unknown prefixes", async () => {
+  const prefix =
+    'const leaf={files:{create(){return "ids";},retrieve(){return "ids";}},batches:{delete(){return "ids";},upload(){return "ids";},list(){return "ids";}},get(){return "ids";}};const clients={tenant:leaf};const key="tenant";const benign={"files.create"(){return "ids";}};function factory(){return leaf;}';
+  for (const [expression, api] of [
+    ["clients.tenant.files.create()", "clients.tenant.files.create"],
+    ["clients[key].files.create()", "<unknown>.files.create"],
+    ["factory().files.create()", "<unknown>.files.create"],
+    ["factory()?.batches.list()", "<unknown>.batches.list"],
+    ["factory().files!.retrieve()", "<unknown>.files.retrieve"],
+    ["factory().files.create!()", "<unknown>.files.create"],
+    ['factory()["batches"]["delete"]()', "<unknown>.batches.delete"],
+    ["(factory().batches as typeof leaf.batches).upload()", "<unknown>.batches.upload"],
+    ['benign["files.create"]()', undefined],
+    ["clients[key].get()", undefined],
+  ] as const) {
+    const report = await checkModels(
+      new Map([["apps/api/src/model-probe.ts", prefix + expression + ";"]]),
+    );
+    expect(report).toEqual({
+      diagnostics:
+        api === undefined ? [] : [`apps/api/src/model-probe.ts: refused model API ${api}`],
+      pending: [],
+    });
+    expect(gateExit(report)).toBe(api === undefined ? 0 : 1);
+  }
+});

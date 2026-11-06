@@ -115,7 +115,8 @@
         "gateway-property-keys",
         "gateway-assignment-keys",
         "gateway-binary-operators",
-        "gateway-identifier-targets"
+        "gateway-identifier-targets",
+        "model-api-prefix"
       ]
     },
     {

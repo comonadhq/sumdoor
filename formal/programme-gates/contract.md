@@ -704,3 +704,24 @@ The fixed proof deadline, heap, worker count, tool pins and hosted admission req
 Typed composition is a Boolean flag to the identical pure outcome record to the existing transition assignment.
 The maps have no I/O or new domain authority. Existing parsed-fact assumptions and ADR obligations still apply.
 Local timing and semantic equivalence do not establish hosted performance, scanner completeness, readiness or merge authority.
+
+
+### Visible API suffixes after unknown prefixes
+
+`model-api-prefix` keeps the last two actual member names visible when an earlier computed or opaque prefix has no exact reference.
+API refusal reads normalized property and literal-element suffix nodes directly. Transparent, optional and non-null forms retain known terminal names.
+Exact reference extraction and single-component Gateway factory identity remain unchanged. The suffix supplies no root, binding or factory authority.
+Known complete paths retain their existing diagnostic. An unresolved prefix uses the explicit display marker <unknown> before the visible family and operation.
+Literal dotted names remain one component. Unknown suffix names remain unknown without key evaluation or return-value inference.
+The two governed families and five operations remain unchanged. Model defaults, imports, origins, privacy helpers and future T33 scope remain unchanged.
+Typed composition is parsed member facts to the existing suffix policy to GateReport and gateExit.
+The kernel owns AST types. Compiler, filesystem and console effects remain at the existing edges, without custom algebra or a value-flow interpreter.
+ADR 0022 D7, DS-179 and the existing API refusal define policy. No new runtime or provider authority follows.
+
+The model retains all sixteen earlier API targets and adds eleven bounded prefix/suffix cases in the existing environment summary.
+ModelApiForbiddenSuffixRefused requires refusal for known forbidden suffixes after computed, opaque, optional, non-null, literal and wrapped prefixes.
+ModelApiOrdinaryKeysAllowed preserves dotted-component, ordinary-method and unresolved-suffix boundaries. Prefix markers do not represent evaluated values.
+The named negative drops visible suffixes when the prefix is unresolved and violates ModelApiForbiddenSuffixRefused.
+All previous inputs, invariants, constant evaluation, mutation sites, category laws, owner-fact quotient and fixed deadline remain.
+The five earlier Reference, Query, Wrapper, Retention and API negatives retain their expected invariant failures separately.
+Concrete compiler/runtime/full-consumer checks supply parsed-fact correspondence. The model proves no complete language, arbitrary value flow, SDK call or process authority.

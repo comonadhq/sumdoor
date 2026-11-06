@@ -141,7 +141,19 @@ EnvironmentOriginInputs == (AuthenticEnvironmentPaths \cup DotContainingEnvironm
 ModelApiFamilies == {"files", "batches"}
 ModelApiOperations == {"create", "upload", "retrieve", "list", "delete"}
 DottedModelApiPaths == {<<"local", "files.create">>, <<"local", "batches.create">>, <<"local", "client.files.create">>, <<"local", "client.files", "create">>}
-ModelApiTargets == {<<<<"client", "files", "create">>, TRUE>>, <<<<"client", "files", "upload">>, TRUE>>, <<<<"client", "files", "retrieve">>, TRUE>>, <<<<"client", "files", "list">>, TRUE>>, <<<<"client", "files", "delete">>, TRUE>>, <<<<"client", "batches", "create">>, TRUE>>, <<<<"client", "batches", "upload">>, TRUE>>, <<<<"client", "batches", "retrieve">>, TRUE>>, <<<<"client", "batches", "list">>, TRUE>>, <<<<"client", "batches", "delete">>, TRUE>>, <<<<"local", "files.create">>, FALSE>>, <<<<"local", "batches.create">>, FALSE>>, <<<<"local", "client.files.create">>, FALSE>>, <<<<"local", "client.files", "create">>, FALSE>>, <<<<"local", "files_create">>, FALSE>>, <<<<"root", "root.path", "files", "create">>, TRUE>>}
+OpaqueModelApiTargets == {
+  <<<<"<computed>", "files", "create">>, TRUE>>,
+  <<<<"<opaque>", "files", "create">>, TRUE>>,
+  <<<<"<optional>", "files", "list">>, TRUE>>,
+  <<<<"<nonnull>", "files", "retrieve">>, TRUE>>,
+  <<<<"<literal>", "batches", "delete">>, TRUE>>,
+  <<<<"<wrapped>", "batches", "upload">>, TRUE>>,
+  <<<<"<opaque>", "files.create">>, FALSE>>,
+  <<<<"<computed>", "client.files", "create">>, FALSE>>,
+  <<<<"<opaque>", "files", "get">>, FALSE>>,
+  <<<<"<opaque>", "<unknown>", "create">>, FALSE>>,
+  <<<<"<opaque>", "files", "<unknown>">>, FALSE>>}
+ModelApiTargets == {<<<<"client", "files", "create">>, TRUE>>, <<<<"client", "files", "upload">>, TRUE>>, <<<<"client", "files", "retrieve">>, TRUE>>, <<<<"client", "files", "list">>, TRUE>>, <<<<"client", "files", "delete">>, TRUE>>, <<<<"client", "batches", "create">>, TRUE>>, <<<<"client", "batches", "upload">>, TRUE>>, <<<<"client", "batches", "retrieve">>, TRUE>>, <<<<"client", "batches", "list">>, TRUE>>, <<<<"client", "batches", "delete">>, TRUE>>, <<<<"local", "files.create">>, FALSE>>, <<<<"local", "batches.create">>, FALSE>>, <<<<"local", "client.files.create">>, FALSE>>, <<<<"local", "client.files", "create">>, FALSE>>, <<<<"local", "files_create">>, FALSE>>, <<<<"root", "root.path", "files", "create">>, TRUE>>} \cup OpaqueModelApiTargets
 ModelApiSuffix(components) ==
   IF 4 \in DOMAIN components THEN <<components[3], components[4]>>
   ELSE IF 3 \in DOMAIN components THEN <<components[2], components[3]>>
@@ -149,7 +161,8 @@ ModelApiSuffix(components) ==
 EnvironmentClassify ==
   /\ PrivacyReady /\ privacy.binaryChecked /\ ~privacy.environment.checked
   /\ LET apiObservations == [target \in ModelApiTargets |->
-         LET components == target[1]
+         LET apiPrefixPartsRetained == TRUE
+             components == IF apiPrefixPartsRetained \/ target \notin OpaqueModelApiTargets THEN target[1] ELSE <<>>
              suffix == ModelApiSuffix(components)
              flattenedComponentsRefuse == FALSE
          IN (suffix[1] \in ModelApiFamilies /\ suffix[2] \in ModelApiOperations)

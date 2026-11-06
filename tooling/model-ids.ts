@@ -7,6 +7,7 @@ import {
   functionScope,
   type GateReport,
   imports,
+  memberSyntax,
   mutationTargets,
   normalize,
   productionSource,
@@ -327,14 +328,22 @@ export async function checkModels(files: Sources): Promise<GateReport> {
           (!node.arguments[0] || !governed(node.arguments[0]))
         )
           fail("model selection must use NECH_MODEL_FAST or NECH_MODEL_SMART");
-        const family = components.at(-2);
-        const operation = components.at(-1);
+        let callee = normalize(node.expression);
+        while (ts.isNonNullExpression(callee)) callee = normalize(callee.expression);
+        const tail = memberSyntax(callee);
+        let receiver = tail && normalize(tail.receiver);
+        while (receiver && ts.isNonNullExpression(receiver))
+          receiver = normalize(receiver.expression);
+        const family = receiver ? memberSyntax(receiver)?.name : undefined;
+        const operation = tail?.name;
         if (
           (family === "files" || family === "batches") &&
           operation !== undefined &&
           ["create", "upload", "retrieve", "list", "delete"].includes(operation)
         )
-          fail(`refused model API ${components.join(".")}`);
+          fail(
+            `refused model API ${components.length === 0 ? `<unknown>.${family}.${operation}` : components.join(".")}`,
+          );
       }
       const member =
         (ts.isPropertyAssignment(node) ||
