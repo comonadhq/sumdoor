@@ -462,7 +462,7 @@ Typed composition is parsed/bound key facts to privacy policy, GateReport and ga
 ADR 0022 D7 and DS-179 remain authoritative. Fresh strict compiler/runtime object fixtures establish syntax and key meaning without SDK calls.
 The privacy projection selects every declared key/value case after independent context completion, avoiding redundant initialization products without dropping privacy inputs.
 GatewayPrivacyRefused, GatewayKeyDiscovered and GatewayPrivacyAllowed check refusal, discovery and existing permitted cases.
-The earlier computed-key negative receipt remains retained. The current PrivacyChoose negative restores literal-only assignment discovery and violates GatewayOwnerDiscovered.
+The earlier computed-key negative receipt remains retained. The PrivacyChoose owner-discovery negative remains retained. The current BinaryClassify negative treats every binary operator as an assignment.
 Every earlier report, closure, fixture-port, retention, snapshot and known-chain invariant remains checked.
 The model assumes authentic lexical/binding/helper facts. It proves no complete property evaluation, arbitrary object flow, SDK request or account-wide enforcement.
 The fixed deadline and independent-projection safety argument remain unchanged. No fairness/liveness property is added.
@@ -480,7 +480,7 @@ ADR 0022 D7 and DS-179 still govern the privacy rule. T33 retains caller-presenc
 The projection retains every earlier key/value input and adds named, direct, quoted, aliased, wrapped and mutation owner forms.
 Each governed owner form composes with all six key classes and both value classes. An unrelated owner uses the benign key class.
 GatewayOwnerDiscovered requires discovery for every governed owner. All earlier invariants remain unchanged and checked.
-The negative restores literal-only assignment discovery. It removes aliased owner recognition and violates GatewayOwnerDiscovered.
+The earlier owner-discovery negative restores literal-only assignment discovery. It removes aliased owner recognition and violates GatewayOwnerDiscovered.
 The model assumes truthful parsed key and binding facts. Fresh compiler/runtime fixtures and exported consumers test the real classification.
 No full JavaScript evaluation, SDK request, account-wide enforcement, fairness or liveness conclusion follows.
 
@@ -488,3 +488,21 @@ The owner syntax remains an enumerated action input. Classification retains expe
 Equivalent owner forms share those facts after classification. Every declared input still executes the same shared classification operator.
 This finite state quotient preserves owner, key, value and refusal observations. It removes only redundant stored syntax identities.
 The expanded syntax-state timeout remains retained. The fixed deadline, independent-projection ordering and all older definitions stay unchanged.
+
+### Binary operator classification
+
+`gateway-binary-operators` applies direct privacy write checks only to supported assignment operators.
+One private predicate uses the existing assignment-operator range for both container discovery and direct mutation checks.
+A pure comparison or coalescing read adds no assignment-specific diagnostic. Other literal, model and helper checks remain independent.
+Raw Gateway mutations and unresolved governed-key assignments still refuse. Existing permitted helper assignments remain permitted.
+Walking a read expression still visits nested assignments. No source, helper or comparison receives a blanket exemption.
+
+Typed composition is parsed operator/key facts to assignment classification to privacy policy, GateReport and gateExit.
+ADR 0022 D7 and DS-179 remain authoritative. No new I/O or custom algebra enters the production rule.
+BinaryClassify evaluates the bounded comparison, coalescing, assignment and logical-assignment classes together.
+The classified write set remains in privacy state before the existing owner/key/value choices. All previous choices remain.
+GatewayBinaryReadsAllowed excludes pure reads from that set. GatewayBinaryWritesKept retains both supported write classes.
+The named negative classifies every binary operator as a write and violates GatewayBinaryReadsAllowed.
+Erasing binaryWrites maps BinaryClassify to stutter and retains each earlier transition and observation.
+The model assumes authentic parsed operator/key/binding facts. It proves no complete language, receiver flow, SDK or account-wide behavior.
+Every earlier invariant, owner-fact quotient, input range, independent-projection order and fixed deadline remains unchanged.

@@ -32,7 +32,9 @@
         "GatewayPrivacyRefused",
         "GatewayKeyDiscovered",
         "GatewayPrivacyAllowed",
-        "GatewayOwnerDiscovered"
+        "GatewayOwnerDiscovered",
+        "GatewayBinaryReadsAllowed",
+        "GatewayBinaryWritesKept"
       ]
     },
     {
@@ -49,7 +51,9 @@
         "GatewayPrivacyRefused",
         "GatewayKeyDiscovered",
         "GatewayPrivacyAllowed",
-        "GatewayOwnerDiscovered"
+        "GatewayOwnerDiscovered",
+        "GatewayBinaryReadsAllowed",
+        "GatewayBinaryWritesKept"
       ]
     },
     {
@@ -169,7 +173,9 @@
         "GatewayPrivacyRefused",
         "GatewayKeyDiscovered",
         "GatewayPrivacyAllowed",
-        "GatewayOwnerDiscovered"
+        "GatewayOwnerDiscovered",
+        "GatewayBinaryReadsAllowed",
+        "GatewayBinaryWritesKept"
       ]
     },
     {
@@ -184,7 +190,9 @@
         "GatewayPrivacyRefused",
         "GatewayKeyDiscovered",
         "GatewayPrivacyAllowed",
-        "GatewayOwnerDiscovered"
+        "GatewayOwnerDiscovered",
+        "GatewayBinaryReadsAllowed",
+        "GatewayBinaryWritesKept"
       ]
     },
     {
@@ -387,6 +395,14 @@
       {
         "name": "GatewayOwnerDiscovered",
         "modelRef": "GatewayOwnerDiscovered"
+      },
+      {
+        "name": "GatewayBinaryReadsAllowed",
+        "modelRef": "GatewayBinaryReadsAllowed"
+      },
+      {
+        "name": "GatewayBinaryWritesKept",
+        "modelRef": "GatewayBinaryWritesKept"
       }
     ],
     "adrs": [
@@ -657,7 +673,8 @@
       "Transaction context starts with public snapshot/private session, two ending outcomes, chain/final/unknown continuations, two local targets, two possible implicit activity states, two final outcomes and two unknown session choices.",
       "After a final ending, an optional session/local setting uses both implicit activity possibilities and can be followed by BEGIN, local override or final completion. Each added setting/conversion occurs at most once.",
       "One optional opaque parameter effect, before the added setting/BEGIN transitions, uses existing session/local scopes, public/private targets and implicit activity choices.",
-      "After independent context completion, each of six governed owner forms composes with all six key classes and both raw/helper values. One unrelated owner uses the benign key class with both values. Every previous privacy input remains. After classification, equivalent syntactic owner forms share the same expected/discovered fact state. No input choice is removed."
+      "After independent context completion, each of six governed owner forms composes with all six key classes and both raw/helper values. One unrelated owner uses the benign key class with both values. Every previous privacy input remains. After classification, equivalent syntactic owner forms share the same expected/discovered fact state. No input choice is removed.",
+      "After independent context completion, one BinaryClassify step evaluates comparison, coalescing, assignment and logical-assignment classes as a set. It preserves every prior owner/key/value choice and stores the classified write set."
     ],
     "fairness": [],
     "invariants": [
@@ -676,19 +693,21 @@
       "GatewayPrivacyRefused",
       "GatewayKeyDiscovered",
       "GatewayPrivacyAllowed",
-      "GatewayOwnerDiscovered"
+      "GatewayOwnerDiscovered",
+      "GatewayBinaryReadsAllowed",
+      "GatewayBinaryWritesKept"
     ],
     "properties": []
   },
   "negative": {
     "file": "formal/programme-gates/CodeGates.tla",
-    "action": "PrivacyChoose",
-    "original": "governedOwner == owner \\in PrivacyOwners",
-    "replacement": "governedOwner == owner \\in {\"member\", \"direct\", \"quoted-assignment\"}",
-    "defect": "Literal-only assignment discovery drops aliased and wrapped providerOptions owners, so an unresolved inner key receives no refusal.",
+    "action": "BinaryClassify",
+    "original": "operator \\in AssignmentOperators",
+    "replacement": "operator \\in BinaryOperators",
+    "defect": "A broad binary-expression check classifies pure comparisons and coalescing reads as assignments.",
     "expect": {
       "kind": "invariant",
-      "name": "GatewayOwnerDiscovered"
+      "name": "GatewayBinaryReadsAllowed"
     }
   },
   "limits": [
@@ -704,6 +723,7 @@
     "The opaque-parameter projection assumes the real setting effect supplied by separate PostgreSQL controls. It verifies conservative invalidation, not full Unicode lexical decoding, suffix parsing or every ordering of effects.",
     "Independent base and context projections commute and their safety invariants are separate. Context transitions are scheduled after base completion to remove redundant interleavings without reducing either projection, bounds or invariants. No liveness property is claimed.",
     "The privacy projection assumes authentic key/binding/helper classifications. It checks verdict parity and conservative unresolved governed names, not complete JavaScript/object flow, diagnostic strings, SDK calls or account-wide enforcement.",
-    "Owner syntax is an action input. Its expected/discovered facts, key class and value remain state. Equivalent owner inputs collapse only after shared classification; the owner negative makes missing alias classification observable."
+    "Owner syntax is an action input. Its expected/discovered facts, key class and value remain state. Equivalent owner inputs collapse only after shared classification; the owner negative makes missing alias classification observable.",
+    "Binary operator classes are bounded parsed facts. The read invariant constrains assignment-specific diagnostics only; other scanner checks remain independent. Erasing the fixed classification set recovers every previous projection."
   ]
 }

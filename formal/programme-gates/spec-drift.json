@@ -106,7 +106,8 @@
         "model-production-closure",
         "model-analysis-context",
         "gateway-property-keys",
-        "gateway-assignment-keys"
+        "gateway-assignment-keys",
+        "gateway-binary-operators"
       ]
     },
     {

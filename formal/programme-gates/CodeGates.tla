@@ -118,14 +118,20 @@ ChainedContextExact == context.phase = 2 /\ context.continuation = "chain" => Sc
 PrivacyReady == ContextReady /\ context.phase = 3
 PrivacyOwners == {"member", "direct", "quoted-assignment", "alias-assignment", "wrapped-assignment", "alias-mutation"}
 PrivacyKeys == {"identifier", "quoted", "computed", "constant", "unresolved", "benign"}
+BinaryOperators == {"comparison", "coalescing", "assignment", "logical-assignment"}
+AssignmentOperators == {"assignment", "logical-assignment"}
+BinaryClassify ==
+  /\ PrivacyReady /\ ~privacy.binaryChecked
+  /\ privacy' = [privacy EXCEPT !.binaryChecked = TRUE, !.binaryWrites = {operator \in BinaryOperators : operator \in AssignmentOperators}]
+  /\ UNCHANGED <<baseVars, context>>
 PrivacyChoose ==
-  /\ PrivacyReady /\ privacy.key = "unselected"
+  /\ PrivacyReady /\ privacy.key = "unselected" /\ privacy.binaryChecked
   /\ \E owner \in (PrivacyOwners \cup {"other"}), key \in PrivacyKeys, value \in {"raw", "helper"}:
        /\ (owner # "other" \/ key = "benign")
        /\ LET governedOwner == owner \in PrivacyOwners
           IN privacy' = [key |-> key, value |-> value, checked |-> FALSE,
                          ownerExpected |-> owner # "other", ownerDiscovered |-> governedOwner,
-                         discovered |-> FALSE, rejected |-> FALSE]
+                         discovered |-> FALSE, rejected |-> FALSE, binaryChecked |-> privacy.binaryChecked, binaryWrites |-> privacy.binaryWrites]
   /\ UNCHANGED <<baseVars, context>>
 PrivacyEvaluate ==
   /\ PrivacyReady /\ privacy.key # "unselected" /\ ~privacy.checked
@@ -134,6 +140,9 @@ PrivacyEvaluate ==
           !.rejected = privacy.ownerDiscovered /\ ((privacy.key = "unresolved") \/ (knownGateway /\ privacy.value = "raw"))]
   /\ UNCHANGED <<baseVars, context>>
 PrivacyType ==
+  /\ privacy.binaryChecked \in BOOLEAN
+  /\ privacy.binaryWrites \subseteq BinaryOperators
+  /\ (~privacy.binaryChecked => privacy.binaryWrites = {})
   /\ privacy.ownerExpected \in BOOLEAN
   /\ (~privacy.ownerExpected /\ privacy.key # "unselected" => privacy.key = "benign")
   /\ privacy.ownerDiscovered \in BOOLEAN
@@ -142,6 +151,8 @@ PrivacyType ==
   /\ privacy.checked \in BOOLEAN
   /\ privacy.discovered \in BOOLEAN
   /\ privacy.rejected \in BOOLEAN
+GatewayBinaryReadsAllowed == privacy.binaryChecked => privacy.binaryWrites \cap {"comparison", "coalescing"} = {}
+GatewayBinaryWritesKept == privacy.binaryChecked => AssignmentOperators \subseteq privacy.binaryWrites
 GatewayOwnerDiscovered == privacy.checked /\ privacy.ownerExpected => privacy.ownerDiscovered
 GatewayKeyDiscovered == privacy.checked /\ privacy.key \in {"identifier", "quoted", "computed", "constant"} => privacy.discovered
 GatewayPrivacyRefused == privacy.checked /\ ((privacy.key \in {"identifier", "quoted", "computed", "constant"} /\ privacy.value = "raw") \/ privacy.key = "unresolved") => privacy.rejected
@@ -165,7 +176,7 @@ Init == /\ reserved = {"test"}
         /\ schemaChecked = FALSE
         /\ discovered = "unexamined"
         /\ context \in ContextInit
-        /\ privacy = [key |-> "unselected", value |-> "none", checked |-> FALSE, ownerExpected |-> FALSE, ownerDiscovered |-> FALSE, discovered |-> FALSE, rejected |-> FALSE]
+        /\ privacy = [key |-> "unselected", value |-> "none", checked |-> FALSE, ownerExpected |-> FALSE, ownerDiscovered |-> FALSE, discovered |-> FALSE, rejected |-> FALSE, binaryChecked |-> FALSE, binaryWrites |-> {}]
 Evaluate == /\ ~checked
             /\ exitCode' = IF mode = "strict" /\ violations THEN 1 ELSE 0
             /\ reported' = IF mode = "strict" THEN IF violations THEN "fail" ELSE "pass" ELSE mode
@@ -190,7 +201,7 @@ Allocate == /\ ~allocated
             /\ automaticPort' \in ({"test", "free"} \ reserved)
             /\ allocated' = TRUE
             /\ UNCHANGED <<privacy, context, reserved, rootRuntime, frontier, visited, selected, closureChecked, mode, violations, studioSetting, checked, exitCode, reported, sqlKind, schemaChecked, discovered>>
-Next == PrivacyChoose \/ PrivacyEvaluate \/ ContextOpaque \/ ContextSetting \/ ContextBegin \/ ContextBoundary \/ ContextLocal \/ ContextFinal \/ Allocate \/ Discover \/ Evaluate \/ Walk \/ Finish \/ (checked /\ closureChecked /\ UNCHANGED vars)
+Next == BinaryClassify \/ PrivacyChoose \/ PrivacyEvaluate \/ ContextOpaque \/ ContextSetting \/ ContextBegin \/ ContextBoundary \/ ContextLocal \/ ContextFinal \/ Allocate \/ Discover \/ Evaluate \/ Walk \/ Finish \/ (checked /\ closureChecked /\ UNCHANGED vars)
 Spec == Init /\ [][Next]_vars
 TypeOK == /\ PrivacyType
           /\ ContextType

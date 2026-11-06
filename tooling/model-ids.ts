@@ -55,6 +55,14 @@ function accessKeyText(input: ts.Expression, analysis: SourceAnalysis): string |
   return undefined;
 }
 
+function isAssignment(node: ts.Node): node is ts.BinaryExpression {
+  return (
+    ts.isBinaryExpression(node) &&
+    node.operatorToken.kind >= ts.SyntaxKind.FirstAssignment &&
+    node.operatorToken.kind <= ts.SyntaxKind.LastAssignment
+  );
+}
+
 function insideGatewayHelper(node: ts.Node): boolean {
   let parent: ts.Node | undefined = node.parent;
   while (parent) {
@@ -333,9 +341,7 @@ export async function checkModels(files: Sources): Promise<GateReport> {
             ? owner.name.text
             : ts.isPropertyAssignment(owner)
               ? propertyText(owner.name, analysis)
-              : ts.isBinaryExpression(owner) &&
-                  owner.operatorToken.kind >= ts.SyntaxKind.FirstAssignment &&
-                  owner.operatorToken.kind <= ts.SyntaxKind.LastAssignment
+              : isAssignment(owner)
                 ? accessKeyText(owner.left, analysis)
                 : undefined;
         if (containerName === "providerOptions")
@@ -352,17 +358,14 @@ export async function checkModels(files: Sources): Promise<GateReport> {
         )
           fail("providerOptions.gateway must call gatewayOptions()");
       }
-      if (ts.isBinaryExpression(node)) {
+      if (isAssignment(node)) {
         const target = normalize(node.left);
         if (
           (ts.isPropertyAccessExpression(target) || ts.isElementAccessExpression(target)) &&
           accessKeyText(target.expression, analysis) === "providerOptions"
         ) {
           const key = accessKeyText(target, analysis);
-          const assignment =
-            node.operatorToken.kind >= ts.SyntaxKind.FirstAssignment &&
-            node.operatorToken.kind <= ts.SyntaxKind.LastAssignment;
-          if (key === undefined && ts.isElementAccessExpression(target) && assignment)
+          if (key === undefined && ts.isElementAccessExpression(target))
             fail("providerOptions must use statically known string keys");
           if (
             key === "gateway" &&

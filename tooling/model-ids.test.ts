@@ -466,3 +466,23 @@ test("[control:gateway-assignment-keys] direct privacy assignments share bounded
     expect(gateExit(report)).toBe(reason === undefined ? 0 : 1);
   }
 });
+
+test("[control:gateway-binary-operators] privacy write checks preserve pure comparisons and reads", async () => {
+  const prefix =
+    'function gatewayOptions(){return {gateway:{zeroDataRetention:true,only:["anthropic"]}};}const options:{providerOptions:Record<string,unknown>}={providerOptions:gatewayOptions()};const owner="providerOptions";const key="gateway";';
+  const refusal =
+    "apps/api/src/privacy-probe.ts: providerOptions.gateway must call gatewayOptions()";
+  for (const [operation, diagnostics] of [
+    ["const same=options.providerOptions.gateway===options.providerOptions.gateway;", []],
+    ["const same=options[owner][key]===options[owner][key];", []],
+    ["const value=options[owner][key]??null;", []],
+    ['options[owner][key]={zeroDataRetention:false,only:["openai"]};', [refusal]],
+    ["options[owner][key]=gatewayOptions();", []],
+  ] as const) {
+    const report = await checkModels(
+      new Map([["apps/api/src/privacy-probe.ts", prefix + operation]]),
+    );
+    expect(report).toEqual({ diagnostics: [...diagnostics], pending: [] });
+    expect(gateExit(report)).toBe(diagnostics.length === 0 ? 0 : 1);
+  }
+});
