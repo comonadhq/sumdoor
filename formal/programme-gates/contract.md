@@ -546,7 +546,26 @@ Each combines with Vercel/API runtime classes and ASCII, dollar, Unicode, punctu
 The API model assumes its DATABASE_URL row is listed. Other non-platform model names remain unlisted there.
 EnvironmentClassify checks every declared case together and stores name/policy summary observations before the existing privacy choices.
 EnvironmentNamesPreserved requires exact read discovery. EnvironmentPolicyExact requires the same composed policy verdict.
-The named negative restores spelling-based direct discovery loss and violates EnvironmentNamesPreserved.
+The earlier EnvironmentClassify spelling-loss negative remains retained.
 Erasing environment bookkeeping maps its classification action to stutter. Every previous choice, invariant and ordering remains.
 The model assumes authentic receiver/key/binding/runtime facts. It proves no full language, configuration parser or general record-flow completeness.
 The owner-fact quotient, finite composition law and fixed deadline remain unchanged. All previous negatives and failures remain retained.
+
+### Shared authentic environment components
+
+`model-environment-components` makes inventory discovery and model-origin recognition use the same environmentPath predicate from the tooling kernel.
+The supported component sequences remain process/env, Bun/env and their globalThis-qualified forms.
+A dot-containing component does not become several components. A display string grants no receiver authority.
+The inventory private duplicate is removed. Both consumer imports migrate in the same change.
+Model lexical-root checks, wrappers, immutable copies, cycle guards, FAST/SMART keys and default rules remain unchanged.
+All inventory policy/configuration behavior and model privacy/helper/import/API rules remain unchanged.
+Typed composition is parsed components/binding facts to authentic origin to model selection or runtime Read records to GateReport/gateExit.
+No public package API, general receiver-value flow or T33 scope is added. Compiler/filesystem/console effects stay at existing edges.
+
+The origin projection includes all four authentic component sequences, two dot-containing lookalikes and an ordinary local path.
+Each combines with ambient/shadowed roots and direct/copied modes, giving28 bounded input cases.
+EnvironmentOriginsAuthentic requires exact component origin and lexical root. Copying preserves the source origin and grants no new authority.
+The named EnvironmentClassify negative admits flattened dot-containing components and violates EnvironmentOriginsAuthentic.
+The previous72 environment cases and every earlier privacy/identifier/binary/retention/closure/report/fixture input and invariant remain.
+The owner-fact quotient, finite composition law, independent-projection order and fixed deadline remain unchanged.
+The model assumes authentic parsed components/binding/runtime facts. It proves no full source/configuration grammar, general value flow or account-wide enforcement.

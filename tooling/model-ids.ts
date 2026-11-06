@@ -3,6 +3,7 @@ import {
   access,
   analyzedSources,
   binding,
+  environmentPath,
   functionScope,
   type GateReport,
   imports,
@@ -243,7 +244,7 @@ export async function checkModels(files: Sources): Promise<GateReport> {
     ): boolean => {
       const expression = normalize(input);
       const path = access(expression);
-      if (path && /^(?:(?:globalThis\.)?(?:process|Bun))\.env$/.test(path.join("."))) {
+      if (path && environmentPath(path)) {
         let root = expression;
         while (ts.isPropertyAccessExpression(root) || ts.isElementAccessExpression(root))
           root = normalize(root.expression);

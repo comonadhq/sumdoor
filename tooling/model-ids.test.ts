@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { checkEnvironment } from "./env-inventory";
 import { checkModels } from "./model-ids";
 import { gateExit } from "./source";
 
@@ -528,5 +529,41 @@ test("[control:gateway-identifier-targets] identifier owners retain direct assig
       pending: [],
     });
     expect(gateExit(report)).toBe(reason === undefined ? 0 : 1);
+  }
+});
+
+test("[control:model-environment-components] model origin and inventory retain receiver component boundaries", async () => {
+  const headers =
+    "### 5.1 API\n\n### 5.2 Vercel\n\n### 5.3 Jobs\n\n### 5.4 CI\n\n### 5.5 Local\n\n### 5.6 Refusals\n";
+  const path = "apps/api/src/probe.ts";
+  const prefix =
+    'Object.defineProperty(globalThis,"process.env",{value:{NECH_MODEL_FAST:"sentinel"},configurable:true});function gateway(model:string|undefined){}';
+  const fake =
+    '(globalThis as typeof globalThis & {"process.env":{NECH_MODEL_FAST:string}})["process.env"]';
+  for (const [code, genuine] of [
+    [`gateway(${fake}.NECH_MODEL_FAST);`, false],
+    ['gateway((globalThis as typeof globalThis)["process"]["env"].NECH_MODEL_FAST);', true],
+    [`const copied=${fake};gateway(copied.NECH_MODEL_FAST);`, false],
+    ["const copied=process.env;gateway(copied.NECH_MODEL_FAST);", true],
+  ] as const) {
+    const source = prefix + code;
+    const model = await checkModels(new Map([[path, source]]));
+    expect(model).toEqual({
+      diagnostics: genuine
+        ? []
+        : [`${path}: model selection must use NECH_MODEL_FAST or NECH_MODEL_SMART`],
+      pending: [],
+    });
+    expect(gateExit(model)).toBe(genuine ? 0 : 1);
+    const inventory = await checkEnvironment(
+      new Map([
+        ["docs/DEPLOYMENT.md", headers],
+        [path, source],
+      ]),
+    );
+    expect(inventory).toEqual({
+      diagnostics: genuine ? [`${path}: api: unlisted environment name NECH_MODEL_FAST`] : [],
+      pending: [],
+    });
   }
 });

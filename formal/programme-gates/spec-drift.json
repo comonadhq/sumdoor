@@ -106,6 +106,7 @@
         "model-call-discovery",
         "model-production-closure",
         "model-analysis-context",
+        "model-environment-components",
         "gateway-property-keys",
         "gateway-assignment-keys",
         "gateway-binary-operators",

@@ -135,9 +135,16 @@ EnvironmentPolicy(runtime, name) ==
   ELSE IF name = "<dynamic>" THEN "unlisted"
   ELSE IF runtime = "vercel" /\ name \in {"DATABASE_URL", "DATABASE_URL$", "DATABASE_URLé", "DATABASE_URL.part"} THEN "forbidden"
   ELSE IF name = "DATABASE_URL" THEN "none" ELSE "unlisted"
+AuthenticEnvironmentPaths == {<<"process", "env">>, <<"Bun", "env">>, <<"globalThis", "process", "env">>, <<"globalThis", "Bun", "env">>}
+DotContainingEnvironmentPaths == {<<"globalThis", "process.env">>, <<"globalThis", "Bun.env">>}
+EnvironmentOriginInputs == (AuthenticEnvironmentPaths \cup DotContainingEnvironmentPaths \cup {<<"cache", "env">>}) \X {"ambient", "shadowed"} \X {"direct", "copied"}
 EnvironmentClassify ==
   /\ PrivacyReady /\ privacy.binaryChecked /\ ~privacy.environment.checked
-  /\ LET observed == [input \in EnvironmentCases |->
+  /\ LET originObservations == [origin \in EnvironmentOriginInputs |->
+         LET components == origin[1]
+             authenticPath == components \in AuthenticEnvironmentPaths
+         IN authenticPath /\ origin[2] = "ambient"]
+         observed == [input \in EnvironmentCases |->
          LET receiver == input[1]
              name == input[3]
              directKeyDiscovered == TRUE
@@ -145,6 +152,7 @@ EnvironmentClassify ==
             ELSE IF receiver = "copied" THEN name
             ELSE IF receiver \in {"shadowed", "unsupported"} THEN "<dynamic>" ELSE "<absent>"]
      IN privacy' = [privacy EXCEPT !.environment = [checked |-> TRUE,
+          authenticOrigins |-> \A origin \in EnvironmentOriginInputs : originObservations[origin] = (origin[1] \in AuthenticEnvironmentPaths /\ origin[2] = "ambient"),
           exactNames |-> \A input \in EnvironmentCases : observed[input] = ExpectedEnvironmentRead(input),
           exactPolicy |-> \A input \in EnvironmentCases : EnvironmentPolicy(input[2], observed[input]) = EnvironmentPolicy(input[2], ExpectedEnvironmentRead(input))]]
   /\ UNCHANGED <<baseVars, context>>
@@ -167,6 +175,7 @@ PrivacyEvaluate ==
           !.rejected = privacy.ownerDiscovered /\ ((privacy.key = "unresolved") \/ (knownGateway /\ privacy.value = "raw"))]
   /\ UNCHANGED <<baseVars, context>>
 PrivacyType ==
+  /\ privacy.environment.authenticOrigins \in BOOLEAN
   /\ privacy.environment.checked \in BOOLEAN
   /\ privacy.environment.exactNames \in BOOLEAN
   /\ privacy.environment.exactPolicy \in BOOLEAN
@@ -181,6 +190,7 @@ PrivacyType ==
   /\ privacy.checked \in BOOLEAN
   /\ privacy.discovered \in BOOLEAN
   /\ privacy.rejected \in BOOLEAN
+EnvironmentOriginsAuthentic == privacy.environment.checked => privacy.environment.authenticOrigins
 EnvironmentNamesPreserved == privacy.environment.checked => privacy.environment.exactNames
 EnvironmentPolicyExact == privacy.environment.checked => privacy.environment.exactPolicy
 GatewayBinaryReadsAllowed == privacy.binaryChecked => privacy.binaryWrites \cap {"comparison", "coalescing"} = {}
@@ -208,7 +218,7 @@ Init == /\ reserved = {"test"}
         /\ schemaChecked = FALSE
         /\ discovered = "unexamined"
         /\ context \in ContextInit
-        /\ privacy = [key |-> "unselected", value |-> "none", checked |-> FALSE, ownerExpected |-> FALSE, ownerDiscovered |-> FALSE, discovered |-> FALSE, rejected |-> FALSE, binaryChecked |-> FALSE, binaryWrites |-> {}, environment |-> [checked |-> FALSE, exactNames |-> FALSE, exactPolicy |-> FALSE]]
+        /\ privacy = [key |-> "unselected", value |-> "none", checked |-> FALSE, ownerExpected |-> FALSE, ownerDiscovered |-> FALSE, discovered |-> FALSE, rejected |-> FALSE, binaryChecked |-> FALSE, binaryWrites |-> {}, environment |-> [checked |-> FALSE, authenticOrigins |-> FALSE, exactNames |-> FALSE, exactPolicy |-> FALSE]]
 Evaluate == /\ ~checked
             /\ exitCode' = IF mode = "strict" /\ violations THEN 1 ELSE 0
             /\ reported' = IF mode = "strict" THEN IF violations THEN "fail" ELSE "pass" ELSE mode

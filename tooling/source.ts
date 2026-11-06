@@ -662,3 +662,13 @@ function configuredAlias(
   }
   return undefined;
 }
+
+export function environmentPath(parts: readonly string[]): boolean {
+  return (
+    (parts.length === 2 && (parts[0] === "process" || parts[0] === "Bun") && parts[1] === "env") ||
+    (parts.length === 3 &&
+      parts[0] === "globalThis" &&
+      (parts[1] === "process" || parts[1] === "Bun") &&
+      parts[2] === "env")
+  );
+}

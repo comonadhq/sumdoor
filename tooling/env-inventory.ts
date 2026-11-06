@@ -5,6 +5,7 @@ import {
   analyzedSources,
   binding,
   codeSource,
+  environmentPath,
   type GateReport,
   imports,
   memberSyntax,
@@ -59,16 +60,6 @@ function initializedBinding(
   )
     return { name: node.name, initializer: node.initializer };
   return undefined;
-}
-
-function environmentPath(parts: readonly string[]): boolean {
-  return (
-    (parts.length === 2 && (parts[0] === "process" || parts[0] === "Bun") && parts[1] === "env") ||
-    (parts.length === 3 &&
-      parts[0] === "globalThis" &&
-      (parts[1] === "process" || parts[1] === "Bun") &&
-      parts[2] === "env")
-  );
 }
 
 export function environmentReads(file: ts.SourceFile, analysis: SourceAnalysis): readonly string[] {

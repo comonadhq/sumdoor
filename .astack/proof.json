@@ -36,7 +36,8 @@
         "GatewayBinaryReadsAllowed",
         "GatewayBinaryWritesKept",
         "EnvironmentNamesPreserved",
-        "EnvironmentPolicyExact"
+        "EnvironmentPolicyExact",
+        "EnvironmentOriginsAuthentic"
       ]
     },
     {
@@ -57,7 +58,8 @@
         "GatewayBinaryReadsAllowed",
         "GatewayBinaryWritesKept",
         "EnvironmentNamesPreserved",
-        "EnvironmentPolicyExact"
+        "EnvironmentPolicyExact",
+        "EnvironmentOriginsAuthentic"
       ]
     },
     {
@@ -138,7 +140,8 @@
         "OriginRetained",
         "UnrelatedExcluded",
         "EnvironmentNamesPreserved",
-        "EnvironmentPolicyExact"
+        "EnvironmentPolicyExact",
+        "EnvironmentOriginsAuthentic"
       ]
     },
     {
@@ -151,7 +154,8 @@
         "OriginRetained",
         "UnrelatedExcluded",
         "EnvironmentNamesPreserved",
-        "EnvironmentPolicyExact"
+        "EnvironmentPolicyExact",
+        "EnvironmentOriginsAuthentic"
       ]
     },
     {
@@ -183,7 +187,8 @@
         "GatewayPrivacyAllowed",
         "GatewayOwnerDiscovered",
         "GatewayBinaryReadsAllowed",
-        "GatewayBinaryWritesKept"
+        "GatewayBinaryWritesKept",
+        "EnvironmentOriginsAuthentic"
       ]
     },
     {
@@ -200,7 +205,8 @@
         "GatewayPrivacyAllowed",
         "GatewayOwnerDiscovered",
         "GatewayBinaryReadsAllowed",
-        "GatewayBinaryWritesKept"
+        "GatewayBinaryWritesKept",
+        "EnvironmentOriginsAuthentic"
       ]
     },
     {
@@ -256,7 +262,8 @@
         "FutureIsVisible",
         "ClosureExact",
         "OriginRetained",
-        "UnrelatedExcluded"
+        "UnrelatedExcluded",
+        "EnvironmentOriginsAuthentic"
       ]
     },
     {
@@ -419,6 +426,10 @@
       {
         "name": "EnvironmentPolicyExact",
         "modelRef": "EnvironmentPolicyExact"
+      },
+      {
+        "name": "EnvironmentOriginsAuthentic",
+        "modelRef": "EnvironmentOriginsAuthentic"
       }
     ],
     "adrs": [
@@ -693,7 +704,8 @@
       "After independent context completion, one BinaryClassify step evaluates comparison, coalescing, assignment and logical-assignment classes as a set. It preserves every prior owner/key/value choice and stores the classified write set.",
       "Identifier assignment and identifier mutation are explicit owner inputs. Each composes with every previous key/value choice; all prior owner forms remain and share the same classified fact quotient.",
       "Every declared owner form first contributes its expected/discovered record to a set. Key/value choices compose with that complete fact set, removing duplicate derivations without removing owner inputs.",
-      "After context and binary classification, six environment receiver classes compose with Vercel/API runtime classes and six static name classes. All72 cases are evaluated together into exact-name and exact-policy observations before prior privacy choices."
+      "After context and binary classification, six environment receiver classes compose with Vercel/API runtime classes and six static name classes. All72 cases are evaluated together into exact-name and exact-policy observations before prior privacy choices.",
+      "All four authentic component sequences, two dotted-component lookalikes and an ordinary local path compose with ambient/shadowed roots and direct/copied modes. All28 origin cases are checked with the previous72 discovery/policy cases."
     ],
     "fairness": [],
     "invariants": [
@@ -716,19 +728,20 @@
       "GatewayBinaryReadsAllowed",
       "GatewayBinaryWritesKept",
       "EnvironmentNamesPreserved",
-      "EnvironmentPolicyExact"
+      "EnvironmentPolicyExact",
+      "EnvironmentOriginsAuthentic"
     ],
     "properties": []
   },
   "negative": {
     "file": "formal/programme-gates/CodeGates.tla",
     "action": "EnvironmentClassify",
-    "original": "directKeyDiscovered == TRUE",
-    "replacement": "directKeyDiscovered == name \\notin {\"DATABASE_URL$\", \"DATABASE_URL\u00e9\", \"DATABASE_URL.part\"}",
-    "defect": "A spelling filter drops valid direct static environment names before runtime policy can refuse or inventory them.",
+    "original": "authenticPath == components \\in AuthenticEnvironmentPaths",
+    "replacement": "authenticPath == components \\in (AuthenticEnvironmentPaths \\cup DotContainingEnvironmentPaths)",
+    "defect": "Flattened dot-containing receiver components acquire authentic environment origin.",
     "expect": {
       "kind": "invariant",
-      "name": "EnvironmentNamesPreserved"
+      "name": "EnvironmentOriginsAuthentic"
     }
   },
   "limits": [
@@ -747,6 +760,7 @@
     "Owner syntax is an action input. Its expected/discovered facts, key class and value remain state. Equivalent owner inputs collapse only after shared classification; the owner negative makes missing alias classification observable.",
     "Binary operator classes are bounded parsed facts. The read invariant constrains assignment-specific diagnostics only; other scanner checks remain independent. Erasing the fixed classification set recovers every previous projection.",
     "Direct identifier names are parsed target syntax, not evaluated identifier values. The new owner forms do not prove receiver-value or interprocedural flow, caller presence or exclusive Gateway module behavior.",
-    "Environment discovery assumes authentic receiver, key and runtime facts. The bounded API policy assumes DATABASE_URL is listed. Conventional-name heuristics, all configuration grammars and general interprocedural environment-record flow remain outside this projection."
+    "Environment discovery assumes authentic receiver, key and runtime facts. The bounded API policy assumes DATABASE_URL is listed. Conventional-name heuristics, all configuration grammars and general interprocedural environment-record flow remain outside this projection.",
+    "The origin projection assumes authentic parsed component sequences and lexical binding facts. Direct/copied modes preserve the same origin. It does not prove TypeScript normalization, full loader semantics, general value flow or toolkit process authority."
   ]
 }
