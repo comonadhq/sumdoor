@@ -61,6 +61,16 @@ function initializedBinding(
   return undefined;
 }
 
+function environmentPath(parts: readonly string[]): boolean {
+  return (
+    (parts.length === 2 && (parts[0] === "process" || parts[0] === "Bun") && parts[1] === "env") ||
+    (parts.length === 3 &&
+      parts[0] === "globalThis" &&
+      (parts[1] === "process" || parts[1] === "Bun") &&
+      parts[2] === "env")
+  );
+}
+
 export function environmentReads(file: ts.SourceFile, analysis: SourceAnalysis): readonly string[] {
   const found = new Set<string>();
   const key = (identifier: ts.Identifier): string => {
@@ -77,13 +87,13 @@ export function environmentReads(file: ts.SourceFile, analysis: SourceAnalysis):
     const target = referenceSyntax(expression);
     if (!target) return undefined;
     if (target.path.length === 1) return key(target.root);
-    return binding(target.root, analysis).kind === "unbound" ? target.path.join(".") : undefined;
+    return binding(target.root, analysis).kind === "unbound" && environmentPath(target.path)
+      ? target.path.join(".")
+      : undefined;
   };
   const environmentReceiver = (value: string | undefined): boolean =>
     value !== undefined &&
-    (/^(?:globalThis\.)?(process|Bun)\.env$/.test(value) ||
-      exactAliases.has(value) ||
-      unsupportedAliases.has(value));
+    (environmentPath(value.split(".")) || exactAliases.has(value) || unsupportedAliases.has(value));
   let changed = true;
   while (changed) {
     changed = false;
@@ -122,10 +132,11 @@ export function environmentReads(file: ts.SourceFile, analysis: SourceAnalysis):
     const target = referenceSyntax(node);
     const parts = target?.path;
     const propertyKey = parts?.at(-1);
+    const directEnvironment = parts !== undefined && environmentPath(parts.slice(0, -1));
     if (
       parts &&
-      propertyKey &&
-      (/^(?:globalThis\.)?(?:process|Bun)\.env\.[A-Za-z_][A-Za-z0-9_]*$/.test(parts.join(".")) ||
+      propertyKey !== undefined &&
+      (directEnvironment ||
         (parts.length === 2 &&
           ((target &&
             (exactAliases.has(key(target.root)) || unsupportedAliases.has(key(target.root)))) ||
@@ -134,9 +145,7 @@ export function environmentReads(file: ts.SourceFile, analysis: SourceAnalysis):
       found.add(
         target && (target.kind === "unsupported" || unsupportedAliases.has(key(target.root)))
           ? "<dynamic>"
-          : target &&
-              /^(?:globalThis\.)?(?:process|Bun)\.env\./.test(parts.join(".")) &&
-              binding(target.root, analysis).kind !== "unbound"
+          : target && directEnvironment && binding(target.root, analysis).kind !== "unbound"
             ? "<dynamic>"
             : propertyKey,
       );

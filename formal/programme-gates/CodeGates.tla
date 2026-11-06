@@ -124,8 +124,32 @@ BinaryClassify ==
   /\ PrivacyReady /\ ~privacy.binaryChecked
   /\ privacy' = [privacy EXCEPT !.binaryChecked = TRUE, !.binaryWrites = {operator \in BinaryOperators : operator \in AssignmentOperators}]
   /\ UNCHANGED <<baseVars, context>>
+EnvironmentReceivers == {"direct", "copied", "shadowed", "unsupported", "unrelated", "lookalike"}
+EnvironmentNames == {"DATABASE_URL", "DATABASE_URL$", "DATABASE_URLé", "DATABASE_URL.part", "CI", "UNLISTED_KEY"}
+EnvironmentCases == EnvironmentReceivers \X {"vercel", "api"} \X EnvironmentNames
+ExpectedEnvironmentRead(input) ==
+  IF input[1] \in {"direct", "copied"} THEN input[3]
+  ELSE IF input[1] \in {"shadowed", "unsupported"} THEN "<dynamic>" ELSE "<absent>"
+EnvironmentPolicy(runtime, name) ==
+  IF name \in {"<absent>", "CI"} THEN "none"
+  ELSE IF name = "<dynamic>" THEN "unlisted"
+  ELSE IF runtime = "vercel" /\ name \in {"DATABASE_URL", "DATABASE_URL$", "DATABASE_URLé", "DATABASE_URL.part"} THEN "forbidden"
+  ELSE IF name = "DATABASE_URL" THEN "none" ELSE "unlisted"
+EnvironmentClassify ==
+  /\ PrivacyReady /\ privacy.binaryChecked /\ ~privacy.environment.checked
+  /\ LET observed == [input \in EnvironmentCases |->
+         LET receiver == input[1]
+             name == input[3]
+             directKeyDiscovered == TRUE
+         IN IF receiver = "direct" THEN IF directKeyDiscovered THEN name ELSE "<absent>"
+            ELSE IF receiver = "copied" THEN name
+            ELSE IF receiver \in {"shadowed", "unsupported"} THEN "<dynamic>" ELSE "<absent>"]
+     IN privacy' = [privacy EXCEPT !.environment = [checked |-> TRUE,
+          exactNames |-> \A input \in EnvironmentCases : observed[input] = ExpectedEnvironmentRead(input),
+          exactPolicy |-> \A input \in EnvironmentCases : EnvironmentPolicy(input[2], observed[input]) = EnvironmentPolicy(input[2], ExpectedEnvironmentRead(input))]]
+  /\ UNCHANGED <<baseVars, context>>
 PrivacyChoose ==
-  /\ PrivacyReady /\ privacy.key = "unselected" /\ privacy.binaryChecked
+  /\ PrivacyReady /\ privacy.key = "unselected" /\ privacy.binaryChecked /\ privacy.environment.checked
   /\ LET ownerFacts ==
        { LET governedOwner == owner \in PrivacyOwners
          IN [expected |-> owner # "other", discovered |-> governedOwner]
@@ -134,7 +158,7 @@ PrivacyChoose ==
        /\ (fact.expected \/ key = "benign")
        /\ privacy' = [key |-> key, value |-> value, checked |-> FALSE,
                        ownerExpected |-> fact.expected, ownerDiscovered |-> fact.discovered,
-                       discovered |-> FALSE, rejected |-> FALSE, binaryChecked |-> privacy.binaryChecked, binaryWrites |-> privacy.binaryWrites]
+                       discovered |-> FALSE, rejected |-> FALSE, binaryChecked |-> privacy.binaryChecked, binaryWrites |-> privacy.binaryWrites, environment |-> privacy.environment]
   /\ UNCHANGED <<baseVars, context>>
 PrivacyEvaluate ==
   /\ PrivacyReady /\ privacy.key # "unselected" /\ ~privacy.checked
@@ -143,6 +167,9 @@ PrivacyEvaluate ==
           !.rejected = privacy.ownerDiscovered /\ ((privacy.key = "unresolved") \/ (knownGateway /\ privacy.value = "raw"))]
   /\ UNCHANGED <<baseVars, context>>
 PrivacyType ==
+  /\ privacy.environment.checked \in BOOLEAN
+  /\ privacy.environment.exactNames \in BOOLEAN
+  /\ privacy.environment.exactPolicy \in BOOLEAN
   /\ privacy.binaryChecked \in BOOLEAN
   /\ privacy.binaryWrites \subseteq BinaryOperators
   /\ (~privacy.binaryChecked => privacy.binaryWrites = {})
@@ -154,6 +181,8 @@ PrivacyType ==
   /\ privacy.checked \in BOOLEAN
   /\ privacy.discovered \in BOOLEAN
   /\ privacy.rejected \in BOOLEAN
+EnvironmentNamesPreserved == privacy.environment.checked => privacy.environment.exactNames
+EnvironmentPolicyExact == privacy.environment.checked => privacy.environment.exactPolicy
 GatewayBinaryReadsAllowed == privacy.binaryChecked => privacy.binaryWrites \cap {"comparison", "coalescing"} = {}
 GatewayBinaryWritesKept == privacy.binaryChecked => AssignmentOperators \subseteq privacy.binaryWrites
 GatewayOwnerDiscovered == privacy.checked /\ privacy.ownerExpected => privacy.ownerDiscovered
@@ -179,7 +208,7 @@ Init == /\ reserved = {"test"}
         /\ schemaChecked = FALSE
         /\ discovered = "unexamined"
         /\ context \in ContextInit
-        /\ privacy = [key |-> "unselected", value |-> "none", checked |-> FALSE, ownerExpected |-> FALSE, ownerDiscovered |-> FALSE, discovered |-> FALSE, rejected |-> FALSE, binaryChecked |-> FALSE, binaryWrites |-> {}]
+        /\ privacy = [key |-> "unselected", value |-> "none", checked |-> FALSE, ownerExpected |-> FALSE, ownerDiscovered |-> FALSE, discovered |-> FALSE, rejected |-> FALSE, binaryChecked |-> FALSE, binaryWrites |-> {}, environment |-> [checked |-> FALSE, exactNames |-> FALSE, exactPolicy |-> FALSE]]
 Evaluate == /\ ~checked
             /\ exitCode' = IF mode = "strict" /\ violations THEN 1 ELSE 0
             /\ reported' = IF mode = "strict" THEN IF violations THEN "fail" ELSE "pass" ELSE mode
@@ -204,7 +233,7 @@ Allocate == /\ ~allocated
             /\ automaticPort' \in ({"test", "free"} \ reserved)
             /\ allocated' = TRUE
             /\ UNCHANGED <<privacy, context, reserved, rootRuntime, frontier, visited, selected, closureChecked, mode, violations, studioSetting, checked, exitCode, reported, sqlKind, schemaChecked, discovered>>
-Next == BinaryClassify \/ PrivacyChoose \/ PrivacyEvaluate \/ ContextOpaque \/ ContextSetting \/ ContextBegin \/ ContextBoundary \/ ContextLocal \/ ContextFinal \/ Allocate \/ Discover \/ Evaluate \/ Walk \/ Finish \/ (checked /\ closureChecked /\ UNCHANGED vars)
+Next == BinaryClassify \/ EnvironmentClassify \/ PrivacyChoose \/ PrivacyEvaluate \/ ContextOpaque \/ ContextSetting \/ ContextBegin \/ ContextBoundary \/ ContextLocal \/ ContextFinal \/ Allocate \/ Discover \/ Evaluate \/ Walk \/ Finish \/ (checked /\ closureChecked /\ UNCHANGED vars)
 Spec == Init /\ [][Next]_vars
 TypeOK == /\ PrivacyType
           /\ ContextType

@@ -521,10 +521,32 @@ ADR 0022 D7 and DS-179 remain authoritative. No new production I/O or custom alg
 
 The owner input set adds identifier-assignment and identifier-mutation. Every earlier owner/key/value input remains.
 The added inputs compose with all existing key/value choices and retain the owner-fact quotient.
-The current PrivacyChoose negative omits identifier owner discovery and violates GatewayOwnerDiscovered.
+The identifier-owner PrivacyChoose negative remains retained.
 Both binary invariants and every other previous invariant, bound, independent-projection order and fixed deadline remain.
 The model assumes authentic parsed target/key/operator/binding facts. It proves no complete language, object flow, SDK or account-wide behavior.
 
 Owner forms first produce expected/discovered facts as a set. Key/value choices then compose with that fact set.
 This factors duplicate syntactic derivations before composition. Every owner form still executes the same classification expression.
 The factored and unfactored privacy projections must have identical state images. No original input or safety observation is removed.
+
+### Complete static environment names
+
+`env-static-key-spelling` recognizes supported ambient receiver components before it examines the final static key.
+One private structural predicate serves direct reads, canonical receiver recognition and alias-source recognition.
+Receiver components remain distinct. A quoted component containing dots does not become several components.
+Known direct and exact copied receivers preserve the complete parsed static name. No C-style key spelling filter precedes policy.
+Exact/unsupported alias propagation, lexical shadow checks, unknown-member refusal and caller-runtime propagation remain unchanged.
+The legacy env/source conventional-name heuristic remains bounded and unchanged. It proves no general interprocedural record flow.
+Existing forbidden/platform/runtime policy, inventory row syntax and configuration extractors remain unchanged.
+Typed composition is parsed receiver/key facts to runtime-tagged Read records to policy, GateReport and gateExit.
+Compiler, filesystem and console effects stay at existing edges. No public source.ts API or custom algebra is added.
+
+The bounded environment projection classifies direct, copied, shadowed, unsupported, unrelated and receiver-lookalike cases.
+Each combines with Vercel/API runtime classes and ASCII, dollar, Unicode, punctuation, platform and unlisted names.
+The API model assumes its DATABASE_URL row is listed. Other non-platform model names remain unlisted there.
+EnvironmentClassify checks every declared case together and stores name/policy summary observations before the existing privacy choices.
+EnvironmentNamesPreserved requires exact read discovery. EnvironmentPolicyExact requires the same composed policy verdict.
+The named negative restores spelling-based direct discovery loss and violates EnvironmentNamesPreserved.
+Erasing environment bookkeeping maps its classification action to stutter. Every previous choice, invariant and ordering remains.
+The model assumes authentic receiver/key/binding/runtime facts. It proves no full language, configuration parser or general record-flow completeness.
+The owner-fact quotient, finite composition law and fixed deadline remain unchanged. All previous negatives and failures remain retained.

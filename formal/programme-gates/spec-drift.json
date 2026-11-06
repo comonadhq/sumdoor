@@ -78,6 +78,7 @@
         "env-alias-priority",
         "env-alias-runtime",
         "env-production-closure",
+        "env-static-key-spelling",
         "env-closure-composition",
         "env-selected-syntax"
       ]

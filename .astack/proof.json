@@ -34,7 +34,9 @@
         "GatewayPrivacyAllowed",
         "GatewayOwnerDiscovered",
         "GatewayBinaryReadsAllowed",
-        "GatewayBinaryWritesKept"
+        "GatewayBinaryWritesKept",
+        "EnvironmentNamesPreserved",
+        "EnvironmentPolicyExact"
       ]
     },
     {
@@ -53,7 +55,9 @@
         "GatewayPrivacyAllowed",
         "GatewayOwnerDiscovered",
         "GatewayBinaryReadsAllowed",
-        "GatewayBinaryWritesKept"
+        "GatewayBinaryWritesKept",
+        "EnvironmentNamesPreserved",
+        "EnvironmentPolicyExact"
       ]
     },
     {
@@ -132,7 +136,9 @@
         "FutureIsVisible",
         "ClosureExact",
         "OriginRetained",
-        "UnrelatedExcluded"
+        "UnrelatedExcluded",
+        "EnvironmentNamesPreserved",
+        "EnvironmentPolicyExact"
       ]
     },
     {
@@ -143,7 +149,9 @@
         "FutureIsVisible",
         "ClosureExact",
         "OriginRetained",
-        "UnrelatedExcluded"
+        "UnrelatedExcluded",
+        "EnvironmentNamesPreserved",
+        "EnvironmentPolicyExact"
       ]
     },
     {
@@ -403,6 +411,14 @@
       {
         "name": "GatewayBinaryWritesKept",
         "modelRef": "GatewayBinaryWritesKept"
+      },
+      {
+        "name": "EnvironmentNamesPreserved",
+        "modelRef": "EnvironmentNamesPreserved"
+      },
+      {
+        "name": "EnvironmentPolicyExact",
+        "modelRef": "EnvironmentPolicyExact"
       }
     ],
     "adrs": [
@@ -676,7 +692,8 @@
       "After independent context completion, each of eight governed owner forms composes with all six key classes and both raw/helper values. One unrelated owner uses the benign key class with both values. Every previous privacy input remains. After classification, equivalent syntactic owner forms share the same expected/discovered fact state. No input choice is removed.",
       "After independent context completion, one BinaryClassify step evaluates comparison, coalescing, assignment and logical-assignment classes as a set. It preserves every prior owner/key/value choice and stores the classified write set.",
       "Identifier assignment and identifier mutation are explicit owner inputs. Each composes with every previous key/value choice; all prior owner forms remain and share the same classified fact quotient.",
-      "Every declared owner form first contributes its expected/discovered record to a set. Key/value choices compose with that complete fact set, removing duplicate derivations without removing owner inputs."
+      "Every declared owner form first contributes its expected/discovered record to a set. Key/value choices compose with that complete fact set, removing duplicate derivations without removing owner inputs.",
+      "After context and binary classification, six environment receiver classes compose with Vercel/API runtime classes and six static name classes. All72 cases are evaluated together into exact-name and exact-policy observations before prior privacy choices."
     ],
     "fairness": [],
     "invariants": [
@@ -697,19 +714,21 @@
       "GatewayPrivacyAllowed",
       "GatewayOwnerDiscovered",
       "GatewayBinaryReadsAllowed",
-      "GatewayBinaryWritesKept"
+      "GatewayBinaryWritesKept",
+      "EnvironmentNamesPreserved",
+      "EnvironmentPolicyExact"
     ],
     "properties": []
   },
   "negative": {
     "file": "formal/programme-gates/CodeGates.tla",
-    "action": "PrivacyChoose",
-    "original": "governedOwner == owner \\in PrivacyOwners",
-    "replacement": "governedOwner == owner \\in (PrivacyOwners \\ {\"identifier-assignment\", \"identifier-mutation\"})",
-    "defect": "A member-only name reader drops direct identifier owners and receivers, admitting unresolved governed keys.",
+    "action": "EnvironmentClassify",
+    "original": "directKeyDiscovered == TRUE",
+    "replacement": "directKeyDiscovered == name \\notin {\"DATABASE_URL$\", \"DATABASE_URL\u00e9\", \"DATABASE_URL.part\"}",
+    "defect": "A spelling filter drops valid direct static environment names before runtime policy can refuse or inventory them.",
     "expect": {
       "kind": "invariant",
-      "name": "GatewayOwnerDiscovered"
+      "name": "EnvironmentNamesPreserved"
     }
   },
   "limits": [
@@ -727,6 +746,7 @@
     "The privacy projection assumes authentic key/binding/helper classifications. It checks verdict parity and conservative unresolved governed names, not complete JavaScript/object flow, diagnostic strings, SDK calls or account-wide enforcement.",
     "Owner syntax is an action input. Its expected/discovered facts, key class and value remain state. Equivalent owner inputs collapse only after shared classification; the owner negative makes missing alias classification observable.",
     "Binary operator classes are bounded parsed facts. The read invariant constrains assignment-specific diagnostics only; other scanner checks remain independent. Erasing the fixed classification set recovers every previous projection.",
-    "Direct identifier names are parsed target syntax, not evaluated identifier values. The new owner forms do not prove receiver-value or interprocedural flow, caller presence or exclusive Gateway module behavior."
+    "Direct identifier names are parsed target syntax, not evaluated identifier values. The new owner forms do not prove receiver-value or interprocedural flow, caller presence or exclusive Gateway module behavior.",
+    "Environment discovery assumes authentic receiver, key and runtime facts. The bounded API policy assumes DATABASE_URL is listed. Conventional-name heuristics, all configuration grammars and general interprocedural environment-record flow remain outside this projection."
   ]
 }

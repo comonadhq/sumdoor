@@ -657,3 +657,39 @@ test("[control:env-selected-syntax] selected malformed source remains a strict e
     "source analysis: TypeScript syntax errors",
   );
 });
+
+test("[control:env-static-key-spelling] recognized environment receivers preserve complete static keys", async () => {
+  const emptyInventory =
+    "### 5.1 API\n\n### 5.2 Vercel\n\n### 5.3 Jobs\n\n### 5.4 CI\n\n### 5.5 Local\n\n### 5.6 Refusals\n";
+  for (const [source, diagnostics] of [
+    [
+      "const value=process.env.DATABASE_URL$;",
+      ["apps/dashboard/src/probe.ts: dashboard: forbidden environment name DATABASE_URL$"],
+    ],
+    [
+      'const value=process.env["DATABASE_URLé"];',
+      ["apps/dashboard/src/probe.ts: dashboard: forbidden environment name DATABASE_URLé"],
+    ],
+    [
+      'const value=Bun.env["DATABASE_URL.part"];',
+      ["apps/dashboard/src/probe.ts: dashboard: forbidden environment name DATABASE_URL.part"],
+    ],
+    [
+      "const copied=process.env;const value=copied.DATABASE_URL$;",
+      ["apps/dashboard/src/probe.ts: dashboard: forbidden environment name DATABASE_URL$"],
+    ],
+    [
+      'function sample(){const process={"env.DATABASE_URL":"value"};return process["env.DATABASE_URL"]}',
+      [],
+    ],
+    ["const value=process.env.CI;", []],
+  ] as const) {
+    const result = await checkEnvironment(
+      new Map([
+        ["docs/DEPLOYMENT.md", emptyInventory],
+        ["apps/dashboard/src/probe.ts", source],
+      ]),
+    );
+    expect(result).toEqual({ diagnostics: [...diagnostics], pending: [] });
+  }
+});
