@@ -115,7 +115,8 @@
         "retention-schema-context",
         "retention-directive-names",
         "retention-config-effects",
-        "retention-discard"
+        "retention-discard",
+        "retention-transaction-chain"
       ]
     },
     {

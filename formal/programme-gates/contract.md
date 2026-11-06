@@ -61,7 +61,7 @@ Git, filesystem reads, native parser processes, and console output remain outsid
 `printReport` exposes all pending and advisory rows and uses `gateExit` for strict failure.
 `renderConfig` preserves the explicit-empty Studio field during placeholder substitution.
 The parser and each rule's real controls supply correspondence separately from the finite report model.
-The negative model mutation ignores strict diagnostics. It must violate `StrictFailure`.
+The initial negative model mutation ignored strict diagnostics and violated `StrictFailure`. Its historical record remains preserved.
 A restored positive must return the original state counts.
 
 The source and tooling files map to admission and visible future-state obligations through their actual reports.
@@ -345,7 +345,7 @@ SourceAnalysis aggregates selected files, binding facts and graph diagnostics. E
 Type-only imports do not acquire runtime reachability. This changes source eligibility, not context permissions, model policy or future T33 requirements.
 
 The bounded CodeGates model now checks ClosureExact, OriginRetained and UnrelatedExcluded for three runtimes and four source nodes.
-Its fixed runtime edges include a re-export/cycle and omit an unrelated/type-only target. The negative mutation restores the old root-only edge filter and violates ClosureExact.
+Its fixed runtime edges include a re-export/cycle and omit an unrelated/type-only target. The earlier closure mutation restored the root-only edge filter and violated ClosureExact.
 The closure law assumes authentic discovered edges and root classification. It proves neither parser/resolver completeness nor compiler binding correctness.
 GateReport/gateExit report safety remains modeled separately. No custom composition, functor or monad is introduced by this traversal.
 
@@ -371,3 +371,29 @@ DS-179 still governs the model policy. T33 caller-presence and module exclusivit
 The unchanged finite closure model assumes authentic configuration, policy roots and resolved edges.
 It proves bounded traversal after discovery, not metadata discovery, complete import resolution or consumer integration.
 Fresh positive, negative and restored proof remains required alongside the concrete consumer controls.
+
+
+### Transaction endings and retention context
+
+`transactionEffect` maps the existing SQL token view to typed begin, finish, unrelated or uncertain effects.
+Complete COMMIT/END and ROLLBACK/ABORT endings support optional WORK/TRANSACTION and AND CHAIN or AND NO CHAIN.
+A commit retains current session settings. A rollback restores the active transaction snapshot. Both remove local overrides.
+Chaining establishes a fresh active successor and snapshot. A final ending removes the recognized explicit block.
+A nested BEGIN keeps the existing active snapshot and local override. Unknown transaction effects cannot establish known schema authority.
+Savepoint and unsupported two-phase effects remain conservative. This adds no complete savepoint, PostgreSQL parser or transactional DDL inventory.
+`retention-transaction-chain` checks exact reports for chained local mismatches, matching clauses, commit persistence, rollback restoration, aliases, final endings and lexical data.
+Its unknown-context controls preserve strict refusal rather than granting either schedule.
+
+A Simple Query message can create an implicit transaction for commands after a final ending. Statement-wise input may instead warn and ignore SET LOCAL.
+The text input holds no protocol-mode evidence. Therefore SET LOCAL without a proved active block makes unqualified schema unresolved.
+An explicit supported BEGIN or chained successor can establish that block. Known public/private session settings and qualified table names retain their existing rules.
+Read-only PostgreSQL controls distinguish statement-wise input from message batching. They perform no DDL and read no product rows.
+The first batched witness contradicted a statement-wise expectation. Its failure remains recorded alongside the exact protocol explanation.
+
+The typed composition is SqlToken[] to TransactionEffect, a local schema-context fold, then GateReport to gateExit.
+The classifier and fold introduce no new I/O, custom algebra or runtime authority. ADR 0022 D1 remains authoritative.
+The finite context projection starts after an explicit begin and session change. It explores commit/rollback, chain/final/unknown, local override and final completion.
+It includes both implicit activity possibilities for local settings outside a recognized block. RetentionContextSound permits a conservative unknown result.
+ChainedContextExact requires exact local classification for a known chained successor. The named negative drops that active status and violates this invariant.
+The model assumes authentic lexical effects. It does not prove discovery, nested-BEGIN handling, complete transaction semantics, DDL rollback or protocol coverage.
+Existing report, closure and fixture-port invariants remain checked. Earlier negative records remain historical and are not relabeled.

@@ -216,6 +216,39 @@ function schemaDirective(statement: string, tokens: readonly SqlToken[]): Schema
   return { kind: "path", local: parsed[1]?.toLowerCase() === "local", value };
 }
 
+type TransactionEffect =
+  | { readonly kind: "unrelated" | "begin" | "uncertain" }
+  | { readonly kind: "finish"; readonly outcome: "commit" | "rollback"; readonly chain: boolean };
+type TransactionContext =
+  | { readonly kind: "idle" | "unknown" }
+  | { readonly kind: "active"; readonly schema: string | undefined };
+
+function transactionEffect(tokens: readonly SqlToken[]): TransactionEffect {
+  const words = tokens.map((token) =>
+    token.kind === "word" ? token.value.toLowerCase() : undefined,
+  );
+  const command = words[0];
+  if (command === "begin" || (command === "start" && words[1] === "transaction"))
+    return { kind: "begin" };
+  if (
+    command === "savepoint" ||
+    command === "release" ||
+    (command === "prepare" && words[1] === "transaction")
+  )
+    return { kind: "uncertain" };
+  const rollback = command === "rollback" || command === "abort";
+  if (!rollback && command !== "commit" && command !== "end") return { kind: "unrelated" };
+  let tail = words.slice(1);
+  if (tail[0] === "work" || tail[0] === "transaction") tail = tail.slice(1);
+  const outcome = rollback ? "rollback" : "commit";
+  if (tail.length === 0) return { kind: "finish", outcome, chain: false };
+  if (tail.length === 2 && tail[0] === "and" && tail[1] === "chain")
+    return { kind: "finish", outcome, chain: true };
+  if (tail.length === 3 && tail[0] === "and" && tail[1] === "no" && tail[2] === "chain")
+    return { kind: "finish", outcome, chain: false };
+  return { kind: "uncertain" };
+}
+
 function retentionTables(files: Sources): {
   readonly declared: ReadonlySet<string>;
   readonly comments: ReadonlyMap<string, readonly string[]>;
@@ -238,7 +271,7 @@ function retentionTables(files: Sources): {
   let sessionSchema: string | undefined = "public";
   let localSchema: string | undefined;
   let localActive = false;
-  let transaction: { readonly schema: string | undefined } | undefined;
+  let transaction: TransactionContext = { kind: "idle" };
   for (const [path, text] of [...files].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
     if (!/^packages\/supabase\/supabase\/schemas\/[^/]+\.sql$/.test(path)) continue;
     const nameOf = (first: string | undefined, second: string | undefined): string | undefined => {
@@ -257,26 +290,42 @@ function retentionTables(files: Sources): {
         : undefined;
     };
     for (const { text: statement, tokens } of sqlStatements(text)) {
-      if (/^(?:begin|start\s+transaction)\b/i.test(statement)) {
-        transaction = { schema: sessionSchema };
-        localActive = false;
-        continue;
-      }
-      if (/^(?:commit|end)\b/i.test(statement)) {
-        transaction = undefined;
-        localActive = false;
-        continue;
-      }
-      if (/^(?:rollback|abort)\b/i.test(statement) && !/^rollback\s+to\b/i.test(statement)) {
-        if (transaction) sessionSchema = transaction.schema;
-        transaction = undefined;
-        localActive = false;
-        continue;
-      }
-      if (/^(?:savepoint|release|rollback\s+to)\b/i.test(statement)) {
-        sessionSchema = undefined;
-        localActive = false;
-        continue;
+      const effect = transactionEffect(tokens);
+      switch (effect.kind) {
+        case "unrelated":
+          break;
+        case "begin":
+          if (transaction.kind === "idle") {
+            transaction = { kind: "active", schema: sessionSchema };
+            localActive = false;
+          } else if (transaction.kind === "unknown") {
+            transaction = { kind: "active", schema: undefined };
+            localSchema = undefined;
+            localActive = true;
+          }
+          continue;
+        case "uncertain":
+          sessionSchema = undefined;
+          transaction = { kind: "unknown" };
+          localActive = false;
+          continue;
+        case "finish":
+          if (effect.outcome === "rollback" && transaction.kind !== "idle")
+            sessionSchema = transaction.kind === "active" ? transaction.schema : undefined;
+          if (effect.chain && transaction.kind === "idle") {
+            sessionSchema = undefined;
+            transaction = { kind: "unknown" };
+          } else {
+            transaction = effect.chain
+              ? { kind: "active", schema: sessionSchema }
+              : { kind: "idle" };
+          }
+          localActive = false;
+          continue;
+        default: {
+          const unhandled: never = effect;
+          throw new Error(`retention: unhandled transaction effect ${unhandled}`);
+        }
       }
       const directive = schemaDirective(statement, tokens);
       switch (directive.kind) {
@@ -300,10 +349,8 @@ function retentionTables(files: Sources): {
             : undefined;
           const schema = decoded === "public" || decoded === "private" ? decoded : undefined;
           if (directive.local) {
-            if (transaction) {
-              localSchema = schema;
-              localActive = true;
-            }
+            localSchema = transaction.kind === "active" ? schema : undefined;
+            localActive = true;
           } else {
             sessionSchema = schema;
             localActive = false;

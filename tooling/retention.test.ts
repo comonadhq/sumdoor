@@ -255,3 +255,51 @@ test("[control:retention-discard] session resets cannot retain stale schema auth
     ).toEqual({ diagnostics: [], pending: ["public.users: table not built"] });
   }
 });
+
+test("[control:retention-transaction-chain] local schema follows the chained transaction and end outcome", () => {
+  const path = "packages/supabase/supabase/schemas/03_users.sql";
+  const privacy =
+    "## 3. Retention schedule\n| Table | Clause (rules · export) | Lands |\n|---|---|---|\n| `users` | `space_life`, delete · export | B02 |\n| `private.users` | `P90D` from `created_at`, delete · export | B02 |\n";
+  const life = '{"rules":[{"keep":"space_life","action":"delete"}],"export":true}';
+  const timed = '{"rules":[{"keep":"P90D","from":"created_at","action":"delete"}],"export":true}';
+  for (const [prefix, clause, schema, refused] of [
+    ["begin; commit and chain; set local search_path=private;", life, "private", true],
+    ["begin; commit and chain; set local search_path=private;", timed, "private", false],
+    ["begin; set search_path=private; rollback and chain;", life, "public", false],
+    ["begin; set search_path=private; commit and chain;", timed, "private", false],
+    ["begin; end work and chain; set local search_path=private;", life, "private", true],
+    ["begin; set search_path=private; abort transaction and chain;", life, "public", false],
+    ["begin; commit and no chain;", life, "public", false],
+    ["begin; commit and no chain; set local search_path=private;", life, undefined, true],
+    ["select 'commit and chain';", life, "public", false],
+    ["begin; set local search_path=private; begin;", timed, "private", false],
+    [
+      "begin; CoMmIt /* marker */ TrAnSaCtIoN aNd ChAiN; set local search_path=private;",
+      life,
+      "private",
+      true,
+    ],
+    ["begin; savepoint selected; set local search_path=private;", life, undefined, true],
+  ] as const) {
+    const sql = `${prefix} create table users(id uuid); comment on table users is 'User. retention: ${clause}'; commit;`;
+    expect(
+      checkRetention(
+        new Map([
+          ["docs/PRIVACY.md", privacy],
+          [path, sql],
+        ]),
+      ),
+    ).toEqual({
+      diagnostics:
+        schema === undefined
+          ? [`${path}: retention cannot resolve an unqualified table schema`]
+          : refused
+            ? [`${schema}.users: retention differs from PRIVACY.md`]
+            : [],
+      pending:
+        schema === undefined
+          ? ["public.users: table not built", "private.users: table not built"]
+          : [`${schema === "private" ? "public" : "private"}.users: table not built`],
+    });
+  }
+});

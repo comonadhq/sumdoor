@@ -1,11 +1,72 @@
 -------------------------- MODULE CodeGates --------------------------
-VARIABLES reserved, allocated, automaticPort, rootRuntime, frontier, visited, selected, closureChecked, mode, violations, studioSetting, checked, exitCode, reported, sqlKind, schemaChecked, discovered
-vars == <<reserved, allocated, automaticPort, rootRuntime, frontier, visited, selected, closureChecked, mode, violations, studioSetting, checked, exitCode, reported, sqlKind, schemaChecked, discovered>>
+VARIABLES context, reserved, allocated, automaticPort, rootRuntime, frontier, visited, selected, closureChecked, mode, violations, studioSetting, checked, exitCode, reported, sqlKind, schemaChecked, discovered
+baseVars == <<reserved, allocated, automaticPort, rootRuntime, frontier, visited, selected, closureChecked, mode, violations, studioSetting, checked, exitCode, reported, sqlKind, schemaChecked, discovered>>
+vars == <<baseVars, context>>
 Runtimes == {"bun", "next", "bundled"}
 Nodes == {"entry", "middle", "fixture", "unused"}
 RuntimeEdges(node) == IF node = "entry" THEN {"middle"}
                       ELSE IF node = "middle" THEN {"fixture"}
                       ELSE IF node = "fixture" THEN {"entry"} ELSE {}
+ContextInit ==
+  { [phase |-> 0, ending |-> choice[1], continuation |-> choice[2], target |-> choice[3],
+     mayImplicit |-> choice[4], lastEnding |-> choice[5], unknownSession |-> choice[6],
+     scanState |-> "active", scanSession |-> "private", scanSnapshot |-> "public", scanLocal |-> "none",
+     dbActive |-> TRUE, dbSession |-> "private", dbSnapshot |-> "public", dbLocal |-> "none"]
+    : choice \in ({"commit", "rollback"} \X {"chain", "final", "unknown"} \X {"public", "private"}
+                   \X BOOLEAN \X {"commit", "rollback"} \X {"public", "private"}) }
+ContextBoundary ==
+  /\ context.phase = 0
+  /\ context' = IF context.continuation = "unknown"
+       THEN [context EXCEPT !.phase = 1, !.scanState = "unknown", !.scanSession = "unknown",
+             !.scanSnapshot = "unknown", !.scanLocal = "none", !.dbActive = context.mayImplicit,
+             !.dbSession = context.unknownSession, !.dbSnapshot = context.unknownSession, !.dbLocal = "none"]
+       ELSE LET postSession == IF context.ending = "rollback" THEN context.dbSnapshot ELSE context.dbSession
+                scannedSession == IF context.ending = "rollback" THEN context.scanSnapshot ELSE context.scanSession
+            IN [context EXCEPT !.phase = 1,
+                !.scanState = IF context.continuation = "chain" THEN "active" ELSE "idle",
+                !.scanSession = scannedSession, !.scanSnapshot = scannedSession, !.scanLocal = "none",
+                !.dbActive = (context.continuation = "chain"), !.dbSession = postSession,
+                !.dbSnapshot = postSession, !.dbLocal = "none"]
+  /\ UNCHANGED baseVars
+ContextLocal ==
+  /\ context.phase = 1
+  /\ LET referenceActive == context.dbActive \/ (context.continuation = "final" /\ context.mayImplicit)
+     IN context' = [context EXCEPT !.phase = 2,
+          !.scanLocal = IF context.scanState = "active" THEN context.target ELSE "unknown",
+          !.dbActive = referenceActive,
+          !.dbSnapshot = IF ~context.dbActive /\ referenceActive THEN context.dbSession ELSE context.dbSnapshot,
+          !.dbLocal = IF referenceActive THEN context.target ELSE "none"]
+  /\ UNCHANGED baseVars
+ContextFinal ==
+  /\ context.phase = 2
+  /\ context' = [context EXCEPT !.phase = 3, !.scanState = "idle", !.scanLocal = "none",
+       !.scanSession = IF context.lastEnding = "rollback" /\ context.scanState # "idle"
+                      THEN IF context.scanState = "active" THEN context.scanSnapshot ELSE "unknown"
+                      ELSE context.scanSession,
+       !.dbActive = FALSE, !.dbLocal = "none",
+       !.dbSession = IF context.lastEnding = "rollback" /\ context.dbActive THEN context.dbSnapshot ELSE context.dbSession]
+  /\ UNCHANGED baseVars
+ContextType ==
+  /\ context.phase \in {0, 1, 2, 3}
+  /\ context.ending \in {"commit", "rollback"}
+  /\ context.continuation \in {"chain", "final", "unknown"}
+  /\ context.target \in {"public", "private"}
+  /\ context.mayImplicit \in BOOLEAN
+  /\ context.lastEnding \in {"commit", "rollback"}
+  /\ context.unknownSession \in {"public", "private"}
+  /\ context.scanState \in {"idle", "active", "unknown"}
+  /\ context.scanSession \in {"public", "private", "unknown"}
+  /\ context.scanSnapshot \in {"public", "private", "unknown"}
+  /\ context.scanLocal \in {"none", "public", "private", "unknown"}
+  /\ context.dbActive \in BOOLEAN
+  /\ context.dbSession \in {"public", "private"}
+  /\ context.dbSnapshot \in {"public", "private"}
+  /\ context.dbLocal \in {"none", "public", "private"}
+ScannedSchema == IF context.scanLocal = "none" THEN context.scanSession ELSE context.scanLocal
+ReferenceSchema == IF context.dbLocal = "none" THEN context.dbSession ELSE context.dbLocal
+RetentionContextSound == ScannedSchema = "unknown" \/ ScannedSchema = ReferenceSchema
+ChainedContextExact == context.phase = 2 /\ context.continuation = "chain" => ScannedSchema = context.target
+
 Init == /\ reserved = {"test"}
         /\ allocated = FALSE
         /\ automaticPort = "unallocated"
@@ -23,15 +84,16 @@ Init == /\ reserved = {"test"}
         /\ sqlKind \in {"join", "ddl"}
         /\ schemaChecked = FALSE
         /\ discovered = "unexamined"
+        /\ context \in ContextInit
 Evaluate == /\ ~checked
             /\ exitCode' = IF mode = "strict" /\ violations THEN 1 ELSE 0
             /\ reported' = IF mode = "strict" THEN IF violations THEN "fail" ELSE "pass" ELSE mode
             /\ checked' = TRUE
-            /\ UNCHANGED <<reserved, allocated, automaticPort, rootRuntime, frontier, visited, selected, closureChecked, mode, violations, studioSetting, sqlKind, schemaChecked, discovered>>
+            /\ UNCHANGED <<context, reserved, allocated, automaticPort, rootRuntime, frontier, visited, selected, closureChecked, mode, violations, studioSetting, sqlKind, schemaChecked, discovered>>
 Discover == /\ ~schemaChecked
             /\ discovered' = IF sqlKind = "join" THEN "none" ELSE "catalogue"
             /\ schemaChecked' = TRUE
-            /\ UNCHANGED <<reserved, allocated, automaticPort, rootRuntime, frontier, visited, selected, closureChecked, mode, violations, studioSetting, checked, exitCode, reported, sqlKind>>
+            /\ UNCHANGED <<context, reserved, allocated, automaticPort, rootRuntime, frontier, visited, selected, closureChecked, mode, violations, studioSetting, checked, exitCode, reported, sqlKind>>
 Walk == /\ ~closureChecked
         /\ frontier # {}
         /\ \E edge \in frontier:
@@ -39,17 +101,18 @@ Walk == /\ ~closureChecked
                               ({<<edge[1], target>> : target \in RuntimeEdges(edge[2])} \ (visited \cup {edge}))
              /\ visited' = visited \cup {edge}
              /\ selected' = selected \cup {edge[2]}
-        /\ UNCHANGED <<reserved, allocated, automaticPort, rootRuntime, closureChecked, mode, violations, studioSetting, checked, exitCode, reported, sqlKind, schemaChecked, discovered>>
+        /\ UNCHANGED <<context, reserved, allocated, automaticPort, rootRuntime, closureChecked, mode, violations, studioSetting, checked, exitCode, reported, sqlKind, schemaChecked, discovered>>
 Finish == /\ ~closureChecked /\ frontier = {}
           /\ closureChecked' = TRUE
-          /\ UNCHANGED <<reserved, allocated, automaticPort, rootRuntime, frontier, visited, selected, mode, violations, studioSetting, checked, exitCode, reported, sqlKind, schemaChecked, discovered>>
+          /\ UNCHANGED <<context, reserved, allocated, automaticPort, rootRuntime, frontier, visited, selected, mode, violations, studioSetting, checked, exitCode, reported, sqlKind, schemaChecked, discovered>>
 Allocate == /\ ~allocated
             /\ automaticPort' \in ({"test", "free"} \ reserved)
             /\ allocated' = TRUE
-            /\ UNCHANGED <<reserved, rootRuntime, frontier, visited, selected, closureChecked, mode, violations, studioSetting, checked, exitCode, reported, sqlKind, schemaChecked, discovered>>
-Next == Allocate \/ Discover \/ Evaluate \/ Walk \/ Finish \/ (checked /\ closureChecked /\ UNCHANGED vars)
+            /\ UNCHANGED <<context, reserved, rootRuntime, frontier, visited, selected, closureChecked, mode, violations, studioSetting, checked, exitCode, reported, sqlKind, schemaChecked, discovered>>
+Next == ContextBoundary \/ ContextLocal \/ ContextFinal \/ Allocate \/ Discover \/ Evaluate \/ Walk \/ Finish \/ (checked /\ closureChecked /\ UNCHANGED vars)
 Spec == Init /\ [][Next]_vars
-TypeOK == /\ reserved = {"test"}
+TypeOK == /\ ContextType
+          /\ reserved = {"test"}
           /\ allocated \in BOOLEAN
           /\ automaticPort \in {"unallocated", "test", "free"}
           /\ rootRuntime \in Runtimes

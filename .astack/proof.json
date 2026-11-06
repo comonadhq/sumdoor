@@ -26,7 +26,9 @@
         "FutureIsVisible",
         "ClosureExact",
         "OriginRetained",
-        "UnrelatedExcluded"
+        "UnrelatedExcluded",
+        "RetentionContextSound",
+        "ChainedContextExact"
       ]
     },
     {
@@ -37,7 +39,9 @@
         "FutureIsVisible",
         "ClosureExact",
         "OriginRetained",
-        "UnrelatedExcluded"
+        "UnrelatedExcluded",
+        "RetentionContextSound",
+        "ChainedContextExact"
       ]
     },
     {
@@ -190,12 +194,22 @@
     {
       "path": "tooling/retention.test.ts",
       "obligation": "admission",
-      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+      "modelRefs": [
+        "StrictFailure",
+        "FutureIsVisible",
+        "RetentionContextSound",
+        "ChainedContextExact"
+      ]
     },
     {
       "path": "tooling/retention.ts",
       "obligation": "admission",
-      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+      "modelRefs": [
+        "StrictFailure",
+        "FutureIsVisible",
+        "RetentionContextSound",
+        "ChainedContextExact"
+      ]
     },
     {
       "path": "tooling/scaffolds.ts",
@@ -333,6 +347,14 @@
       {
         "name": "FixturePortsOwned",
         "modelRef": "FixturePortsOwned"
+      },
+      {
+        "name": "RetentionContextSound",
+        "modelRef": "RetentionContextSound"
+      },
+      {
+        "name": "ChainedContextExact",
+        "modelRef": "ChainedContextExact"
       }
     ],
     "adrs": [
@@ -566,6 +588,13 @@
           "symbol": "reservedPorts"
         },
         "modelAction": "Allocate"
+      },
+      {
+        "concrete": {
+          "path": "tooling/retention.ts",
+          "symbol": "retentionTables"
+        },
+        "modelAction": "ContextBoundary"
       }
     ],
     "omitted": [
@@ -573,7 +602,8 @@
       "SQL drift and CLI behavior run through their actual tools, not this report model.",
       "Configuration preservation is checked by the explicit bounded diff, renderer equality and pinned CLI sentinel evidence.",
       "The finite closure model assumes authentic resolved runtime edges and root classification. It does not prove parser/import resolution completeness or compiler binding correctness.",
-      "The closure projection assumes the full configuration universe reaches resolution unchanged. model-analysis-context supplies real consumer evidence; no model state proves configuration discovery or caller integration."
+      "The closure projection assumes the full configuration universe reaches resolution unchanged. model-analysis-context supplies real consumer evidence; no model state proves configuration discovery or caller integration.",
+      "The transaction projection starts after BEGIN and a session update. It assumes authentic parsed effects and checks bounded ending/local-setting behavior, not lexical discovery, nested blocks or DDL rollback."
     ]
   },
   "model": {
@@ -584,7 +614,8 @@
       "Three report modes, two diagnostic states, one fixed explicit-empty Studio configuration, and checked or unchecked state.",
       "Two normalized SQL classes and unexamined or classified schema observations.",
       "Three source runtimes, four source nodes, one production root, a runtime re-export/cycle, and one unrelated/type-only node excluded from runtime edges.",
-      "One fixture test-port class, one other source-port class, a fixed reservation and allocated/unallocated state. Actual kernel behavior remains separate evidence."
+      "One fixture test-port class, one other source-port class, a fixed reservation and allocated/unallocated state. Actual kernel behavior remains separate evidence.",
+      "Transaction context starts with public snapshot/private session, two ending outcomes, chain/final/unknown continuations, two local targets, two possible implicit activity states, two final outcomes and two unknown session choices."
     ],
     "fairness": [],
     "invariants": [
@@ -597,19 +628,21 @@
       "ClosureExact",
       "OriginRetained",
       "UnrelatedExcluded",
-      "FixturePortsOwned"
+      "FixturePortsOwned",
+      "RetentionContextSound",
+      "ChainedContextExact"
     ],
     "properties": []
   },
   "negative": {
     "file": "formal/programme-gates/CodeGates.tla",
-    "action": "Walk",
-    "original": "target \\in RuntimeEdges(edge[2])",
-    "replacement": "target \\in (RuntimeEdges(edge[2]) \\cap {\"entry\"})",
-    "defect": "Imported non-root source is excluded from production reachability.",
+    "action": "ContextBoundary",
+    "original": "!.scanState = IF context.continuation = \"chain\" THEN \"active\" ELSE \"idle\"",
+    "replacement": "!.scanState = \"idle\"",
+    "defect": "The chained successor loses active status, preventing exact supported local schema classification. Conservative unknown handling separately prevents false admission.",
     "expect": {
       "kind": "invariant",
-      "name": "ClosureExact"
+      "name": "ChainedContextExact"
     }
   },
   "limits": [
@@ -619,6 +652,7 @@
     "The report model assumes truthful fixture subprocess results. It proves no network namespace isolation, platform equivalence, or fixture completeness. The unchanged fixture assertions and owned collision controls supply direct evidence.",
     "ClosureExact, OriginRetained and UnrelatedExcluded check the bounded traversal after edge discovery, not every source-language feature or loader.",
     "FixturePortsOwned assumes the per-namespace kernel reservation is applied. The deterministic kernel read-back and real-listener controls provide concrete evidence; the finite model does not prove Linux TCP behavior.",
-    "The model assumes truthful configuration and policy-root inputs. Root alias, app alias, relative import and benign model correspondence remain separate exported-consumer controls."
+    "The model assumes truthful configuration and policy-root inputs. Root alias, app alias, relative import and benign model correspondence remain separate exported-consumer controls.",
+    "RetentionContextSound permits conservative unknown schema. ChainedContextExact separately requires exact classification after a known chained successor. Implicit message batches can activate a local setting outside a recognized explicit block, so such context refuses unqualified objects."
   ]
 }
