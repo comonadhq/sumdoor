@@ -49,7 +49,9 @@
         "boundary-sql-identifiers",
         "boundary-qualified-sql",
         "boundary-production-closure",
-        "boundary-wrapper-discovery"
+        "boundary-wrapper-discovery",
+        "boundary-query-discovery",
+        "boundary-query-static-mode"
       ]
     },
     {

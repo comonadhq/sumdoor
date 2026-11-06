@@ -579,21 +579,25 @@ test("[control:boundary-platform-categories] Platform retains global Category wr
 test("[control:boundary-execute-members] static execute access shares immediate receiver rules", async () => {
   const job = "apps/api/src/services/fx/jobs/daily.ts";
   const sql = `sql\`update public.fx_rates set rate = \${payload.rate}\``;
-  for (const [path, executor, allowed] of [
-    [job, 'ctx.db["execute"]', true],
-    [job, "ctx.db.execute?.", false],
-    [job, 'ctx.db?.["execute"]', false],
-    [job, "ctx.db[method]", false],
-    [job, 'other.db["execute"]', false],
-    ["apps/api/src/services/ledger/write.ts", 'ctx.db["execute"]', false],
+  for (const [path, executor, reasons] of [
+    [job, 'ctx.db["execute"]', []],
+    [job, "ctx.db.execute?.", ["global write outside Platform or job body"]],
+    [job, 'ctx.db?.["execute"]', ["global write outside Platform or job body"]],
+    [
+      job,
+      "ctx.db[method]",
+      ["unsupported table origin", "global write outside Platform or job body"],
+    ],
+    [job, 'other.db["execute"]', ["global write outside Platform or job body"]],
+    [
+      "apps/api/src/services/ledger/write.ts",
+      'ctx.db["execute"]',
+      ["global write outside Platform or job body"],
+    ],
   ] as const) {
     const source = `export function run(payload,ctx){return ${executor}(${sql});}`;
     expect((await checkBoundaries(new Map([[path, source]]), contract)).diagnostics).toEqual(
-      allowed
-        ? []
-        : [
-            `${path}: globals-written-by-platform-or-jobs: global write outside Platform or job body`,
-          ],
+      reasons.map((reason) => `${path}: globals-written-by-platform-or-jobs: ${reason}`),
     );
   }
   const path = "apps/api/src/services/enrichment/write.ts";
@@ -739,6 +743,73 @@ test("[control:boundary-wrapper-discovery] wrapper reads cannot disappear before
       diagnostics: forbidden
         ? [`${path}: jobs-wrap-services-only: database access in job wrapper`]
         : [],
+      pending,
+    });
+  }
+});
+
+test("[control:boundary-query-discovery] unsupported receivers, targets and fluent calls remain query candidates", async () => {
+  const path = "apps/api/src/services/fx/jobs/daily.ts";
+  const pending = [
+    "ui-never-imports-services: guarded layer not built",
+    "jobs-wrap-services-only: guarded layer not built",
+    "routers-are-thin: guarded layer not built",
+    "descriptors-from-registry-only: guarded layer not built",
+    "money-through-minor-units: guarded layer not built",
+    "events-are-catalogued: guarded layer not built",
+    "pure-packages-have-no-io: guarded layer not built",
+  ];
+  for (const [expression, forbidden] of [
+    ["db.update(table)", true],
+    ["db?.update(table)", true],
+    ['db?.["update"](table)', true],
+    ["db.update!(table)", true],
+    ["db!.update(table)", true],
+    ["client.update(tables?.fxRates)", true],
+    ["writer.update(table)?.values({})", true],
+    ["writer.update(table).values!({})", true],
+    ["writer.update(table)!.values({})", true],
+    ["db[key](table)", true],
+    ["db[key]!(table)", true],
+    ["get(table)", false],
+    ["cache.get(table)?.values({})", false],
+  ] as const) {
+    const source = `const table={id:"ids"};const key="update";const tables={fxRates:table};const db={update(value){return value.id;}};const client=db;const writer={update(value){return {values(data){return value.id;}};}};const cache={get(value){return {values(data){return value.id;}};}};function get(value){return value.id;} ${expression};`;
+    expect(await checkBoundaries(new Map([[path, source]]), contract)).toEqual({
+      diagnostics: forbidden
+        ? [`${path}: globals-written-by-platform-or-jobs: unsupported table origin`]
+        : [],
+      pending,
+    });
+  }
+});
+
+test("[control:boundary-query-static-mode] Category authorization retains its static scope projection", async () => {
+  const path = "apps/api/src/services/enrichment/write.ts";
+  const pending = [
+    "ui-never-imports-services: guarded layer not built",
+    "jobs-wrap-services-only: guarded layer not built",
+    "routers-are-thin: guarded layer not built",
+    "descriptors-from-registry-only: guarded layer not built",
+    "money-through-minor-units: guarded layer not built",
+    "events-are-catalogued: guarded layer not built",
+    "pure-packages-have-no-io: guarded layer not built",
+  ];
+  for (const [expression, allowed] of [
+    [
+      "ctx.db.update(categories).set({name}).where(eq(categories.spaceId,ctx.spaceId))?.returning()",
+      true,
+    ],
+    ["ctx.db.update(categories).set({name})?.where(eq(categories.spaceId,ctx.spaceId))", false],
+    ["ctx.db.update(categories).set({name}).where(eq(categories.spaceId,id))", false],
+  ] as const) {
+    const source = `export function rename(ctx,id,name){return ${expression};}`;
+    expect(await checkBoundaries(new Map([[path, source]]), contract)).toEqual({
+      diagnostics: allowed
+        ? []
+        : [
+            `${path}: globals-written-by-platform-or-jobs: global write outside Platform or job body`,
+          ],
       pending,
     });
   }

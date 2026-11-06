@@ -210,8 +210,28 @@ WrapperClassify ==
           ordinaryAllowed |-> \A input \in WrapperInputs : ~WrapperExpected(input) => ~refused[input]]]
   /\ UNCHANGED <<baseVars, context>>
 
+
+QuerySyntaxes == {"static", "optional-member", "nonnull", "computed-unknown", "optional-call"}
+QueryCases == {input \in (BOOLEAN \X BOOLEAN \X BOOLEAN \X QuerySyntaxes \X {"known", "unknown", "other"} \X {"supported", "unsupported"}) :
+                IF input[5] = "unknown" THEN input[4] \in {"optional-member", "nonnull", "computed-unknown"}
+                ELSE input[4] # "computed-unknown"}
+QueryCandidateExpected(input) == input[5] \in {"known", "unknown"} /\ (input[1] \/ input[2] \/ input[3])
+QueryUnsupported(input) == input[4] # "static" \/ input[6] = "unsupported"
+QueryClassify ==
+  /\ PrivacyReady /\ privacy.wrapper.checked /\ ~privacy.query.checked
+  /\ LET unsupportedReceiverRetained == TRUE
+         candidates == [input \in QueryCases |->
+           input[5] \in {"known", "unknown"} /\
+             ((input[1] /\ (unsupportedReceiverRetained \/ input[4] \notin {"optional-member", "nonnull", "computed-unknown"})) \/ input[2] \/ input[3])]
+         refused == [input \in QueryCases |-> candidates[input] /\ QueryUnsupported(input)]
+     IN privacy' = [privacy EXCEPT !.query = [checked |-> TRUE,
+          discoveryExact |-> \A input \in QueryCases : candidates[input] = QueryCandidateExpected(input),
+          unsupportedRefused |-> \A input \in QueryCases : QueryCandidateExpected(input) /\ QueryUnsupported(input) => refused[input],
+          unrelatedAllowed |-> \A input \in QueryCases : ~QueryCandidateExpected(input) => ~refused[input]]]
+  /\ UNCHANGED <<baseVars, context>>
+
 PrivacyChoose ==
-  /\ PrivacyReady /\ privacy.key = "unselected" /\ privacy.binaryChecked /\ privacy.environment.checked /\ privacy.retention.checked /\ privacy.wrapper.checked
+  /\ PrivacyReady /\ privacy.key = "unselected" /\ privacy.binaryChecked /\ privacy.environment.checked /\ privacy.retention.checked /\ privacy.wrapper.checked /\ privacy.query.checked
   /\ LET ownerFacts ==
        { LET governedOwner == owner \in PrivacyOwners
          IN [expected |-> owner # "other", discovered |-> governedOwner]
@@ -220,7 +240,7 @@ PrivacyChoose ==
        /\ (fact.expected \/ key = "benign")
        /\ privacy' = [key |-> key, value |-> value, checked |-> FALSE,
                        ownerExpected |-> fact.expected, ownerDiscovered |-> fact.discovered,
-                       discovered |-> FALSE, rejected |-> FALSE, binaryChecked |-> privacy.binaryChecked, binaryWrites |-> privacy.binaryWrites, environment |-> privacy.environment, retention |-> privacy.retention, wrapper |-> privacy.wrapper]
+                       discovered |-> FALSE, rejected |-> FALSE, binaryChecked |-> privacy.binaryChecked, binaryWrites |-> privacy.binaryWrites, environment |-> privacy.environment, retention |-> privacy.retention, wrapper |-> privacy.wrapper, query |-> privacy.query]
   /\ UNCHANGED <<baseVars, context>>
 PrivacyEvaluate ==
   /\ PrivacyReady /\ privacy.key # "unselected" /\ ~privacy.checked
@@ -229,6 +249,10 @@ PrivacyEvaluate ==
           !.rejected = privacy.ownerDiscovered /\ ((privacy.key = "unresolved") \/ (knownGateway /\ privacy.value = "raw"))]
   /\ UNCHANGED <<baseVars, context>>
 PrivacyType ==
+  /\ privacy.query.checked \in BOOLEAN
+  /\ privacy.query.discoveryExact \in BOOLEAN
+  /\ privacy.query.unsupportedRefused \in BOOLEAN
+  /\ privacy.query.unrelatedAllowed \in BOOLEAN
   /\ privacy.wrapper.checked \in BOOLEAN
   /\ privacy.wrapper.namesExact \in BOOLEAN
   /\ privacy.wrapper.databaseRefused \in BOOLEAN
@@ -254,6 +278,9 @@ PrivacyType ==
   /\ privacy.checked \in BOOLEAN
   /\ privacy.discovered \in BOOLEAN
   /\ privacy.rejected \in BOOLEAN
+UnsupportedQueriesRefused == privacy.query.checked => privacy.query.unsupportedRefused
+QueryDiscoveryExact == privacy.query.checked => privacy.query.discoveryExact
+UnrelatedQueriesAllowed == privacy.query.checked => privacy.query.unrelatedAllowed
 WrapperDatabaseRefused == privacy.wrapper.checked => privacy.wrapper.databaseRefused
 WrapperOrdinaryAllowed == privacy.wrapper.checked => privacy.wrapper.ordinaryAllowed
 WrapperNamesDiscovered == privacy.wrapper.checked => privacy.wrapper.namesExact
@@ -290,7 +317,7 @@ Init == /\ reserved = {"test"}
         /\ schemaChecked = FALSE
         /\ discovered = "unexamined"
         /\ context \in ContextInit
-        /\ privacy = [key |-> "unselected", value |-> "none", checked |-> FALSE, ownerExpected |-> FALSE, ownerDiscovered |-> FALSE, discovered |-> FALSE, rejected |-> FALSE, binaryChecked |-> FALSE, binaryWrites |-> {}, environment |-> [checked |-> FALSE, apiOrdinaryAllowed |-> FALSE, apiForbiddenRefused |-> FALSE, authenticOrigins |-> FALSE, exactNames |-> FALSE, exactPolicy |-> FALSE], retention |-> [checked |-> FALSE, exact |-> FALSE, matchingAllowed |-> FALSE, unsupportedRefused |-> FALSE], wrapper |-> [checked |-> FALSE, namesExact |-> FALSE, databaseRefused |-> FALSE, ordinaryAllowed |-> FALSE]]
+        /\ privacy = [key |-> "unselected", value |-> "none", checked |-> FALSE, ownerExpected |-> FALSE, ownerDiscovered |-> FALSE, discovered |-> FALSE, rejected |-> FALSE, binaryChecked |-> FALSE, binaryWrites |-> {}, environment |-> [checked |-> FALSE, apiOrdinaryAllowed |-> FALSE, apiForbiddenRefused |-> FALSE, authenticOrigins |-> FALSE, exactNames |-> FALSE, exactPolicy |-> FALSE], retention |-> [checked |-> FALSE, exact |-> FALSE, matchingAllowed |-> FALSE, unsupportedRefused |-> FALSE], wrapper |-> [checked |-> FALSE, namesExact |-> FALSE, databaseRefused |-> FALSE, ordinaryAllowed |-> FALSE], query |-> [checked |-> FALSE, discoveryExact |-> FALSE, unsupportedRefused |-> FALSE, unrelatedAllowed |-> FALSE]]
 Evaluate == /\ ~checked
             /\ exitCode' = IF mode = "strict" /\ violations THEN 1 ELSE 0
             /\ reported' = IF mode = "strict" THEN IF violations THEN "fail" ELSE "pass" ELSE mode
@@ -315,7 +342,7 @@ Allocate == /\ ~allocated
             /\ automaticPort' \in ({"test", "free"} \ reserved)
             /\ allocated' = TRUE
             /\ UNCHANGED <<privacy, context, reserved, rootRuntime, frontier, visited, selected, closureChecked, mode, violations, studioSetting, checked, exitCode, reported, sqlKind, schemaChecked, discovered>>
-Next == BinaryClassify \/ EnvironmentClassify \/ RetentionClassify \/ WrapperClassify \/ PrivacyChoose \/ PrivacyEvaluate \/ ContextOpaque \/ ContextSetting \/ ContextBegin \/ ContextBoundary \/ ContextLocal \/ ContextFinal \/ Allocate \/ Discover \/ Evaluate \/ Walk \/ Finish \/ (checked /\ closureChecked /\ UNCHANGED vars)
+Next == BinaryClassify \/ EnvironmentClassify \/ RetentionClassify \/ WrapperClassify \/ QueryClassify \/ PrivacyChoose \/ PrivacyEvaluate \/ ContextOpaque \/ ContextSetting \/ ContextBegin \/ ContextBoundary \/ ContextLocal \/ ContextFinal \/ Allocate \/ Discover \/ Evaluate \/ Walk \/ Finish \/ (checked /\ closureChecked /\ UNCHANGED vars)
 Spec == Init /\ [][Next]_vars
 TypeOK == /\ PrivacyType
           /\ ContextType

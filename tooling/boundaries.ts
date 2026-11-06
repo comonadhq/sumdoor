@@ -65,9 +65,13 @@ const IMPLEMENTED = new Set([
   "pure-packages-have-no-io",
 ]);
 
-function queryMethodName(input: ts.Node): string | undefined {
+function querySyntax(input: ts.Node): ReturnType<typeof memberSyntax> {
   const node = normalize(input);
-  return ts.isNonNullExpression(node) ? queryMethodName(node.expression) : memberSyntax(node)?.name;
+  if (ts.isNonNullExpression(node)) {
+    const syntax = querySyntax(node.expression);
+    return syntax && { ...syntax, kind: "unsupported" };
+  }
+  return memberSyntax(node);
 }
 
 type Origin = { readonly kind: "known"; readonly name: string } | { readonly kind: "unsupported" };
@@ -189,26 +193,39 @@ function currentSpace(
     contextParameter(value, current.root, analysis) === context.parameter
   );
 }
-function queryChain(node: ts.CallExpression): readonly ts.CallExpression[] {
-  const chain: ts.CallExpression[] = [];
+function queryCalls(
+  node: ts.CallExpression,
+  mode: "static" | "discovery",
+): readonly ts.CallExpression[] {
+  const calls: ts.CallExpression[] = [];
   let cursor: ts.Node = node;
   while (true) {
-    const parent = outerExpression(cursor).parent;
+    let receiver = outerExpression(cursor);
+    while (mode === "discovery" && receiver.parent && ts.isNonNullExpression(receiver.parent))
+      receiver = outerExpression(receiver.parent);
+    const parent = receiver.parent;
     if (!parent) break;
-    const access = member(parent);
-    if (!access || normalize(access.receiver) !== cursor) break;
-    const candidate = outerExpression(parent).parent;
-    if (!candidate || !ts.isCallExpression(candidate) || normalize(candidate.expression) !== parent)
+    const access = mode === "discovery" ? querySyntax(parent) : member(parent);
+    if (!access || normalize(access.receiver) !== normalize(receiver)) break;
+    let callee = outerExpression(parent);
+    while (mode === "discovery" && callee.parent && ts.isNonNullExpression(callee.parent))
+      callee = outerExpression(callee.parent);
+    const candidate = callee.parent;
+    if (
+      !candidate ||
+      !ts.isCallExpression(candidate) ||
+      normalize(candidate.expression) !== normalize(callee)
+    )
       break;
-    chain.push(candidate);
+    calls.push(candidate);
     cursor = candidate;
   }
-  return chain;
+  return calls;
 }
 function categoryQuery(node: ts.CallExpression, analysis: SourceAnalysis): boolean {
   const context = databaseContext(node, analysis);
   if (!context || !access(node.expression)) return false;
-  const chain = queryChain(node);
+  const chain = queryCalls(node, "static");
   const operation = member(node.expression)?.name;
   const fields = CATEGORY_FIELDS;
   const data = (input: ts.Expression | undefined, insert: boolean): boolean => {
@@ -687,13 +704,16 @@ export function boundaryReport(
         if (target) {
           const origin = declaredOrigin(target, analysis, /^@nech\/db(?:\/|$)/);
           if (origin.kind === "known" && globalTarget(origin.name)) return true;
-          if (globalTarget(access(target)?.at(-1) ?? "")) return true;
+          if (globalTarget(referenceSyntax(target)?.path.at(-1) ?? "")) return true;
         }
-        const receiver = access(node.expression)?.slice(0, -1) ?? [];
+        const syntax = querySyntax(node.expression);
+        const receiver = syntax ? (referenceSyntax(syntax.receiver)?.path ?? []) : [];
         if (receiver.some((part) => /^(?:db|database)$/i.test(part))) return true;
         if (
-          queryChain(node).some((call) =>
-            ["set", "values", "where", "returning"].includes(member(call.expression)?.name ?? ""),
+          queryCalls(node, "discovery").some((call) =>
+            ["set", "values", "where", "returning"].includes(
+              querySyntax(call.expression)?.name ?? "",
+            ),
           )
         )
           return true;
@@ -702,8 +722,8 @@ export function boundaryReport(
       const queryOrigin = (node: ts.CallExpression): Origin | { readonly kind: "unrelated" } => {
         const callee = normalize(node.expression);
         const method = member(callee)?.name;
-        const syntax = memberSyntax(callee);
-        const hinted = queryMethodName(callee) ?? referenceSyntax(callee)?.path.at(-1);
+        const syntax = querySyntax(callee);
+        const hinted = syntax?.name ?? referenceSyntax(callee)?.path.at(-1);
         const unknownMethod = syntax?.kind === "unsupported" && syntax.name === undefined;
         if (
           (!["insert", "update", "delete"].includes(hinted ?? "") && !unknownMethod) ||
@@ -719,7 +739,7 @@ export function boundaryReport(
       };
       walk(file, (node) => {
         if (ts.isCallExpression(node)) {
-          const method = queryMethodName(node.expression);
+          const method = querySyntax(node.expression)?.name;
           if (
             jobs &&
             method &&

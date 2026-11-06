@@ -616,7 +616,7 @@ It proves no general English grammar, database execution, Storage deletion, runt
 ### Shared query-name discovery before wrapper policy
 
 `boundary-wrapper-discovery` keeps known optional and non-null member names visible to the thin-wrapper refusal.
-One private queryMethodName reader serves wrapper policy and global-write name discovery.
+One private querySyntax reader retains member name, receiver and static/unsupported kind for wrapper and global-write discovery.
 It normalizes transparent wrappers and recurses through non-null syntax for discovery only.
 Member names remain distinct from ordinary free identifier calls. The global reference fallback remains unchanged.
 Static origin/context admission still receives the original callee and unsupported syntax metadata.
@@ -637,3 +637,31 @@ Erasing the wrapper summary maps WrapperClassify to stutter and preserves every 
 All prior inputs, invariants, category laws, owner-fact quotient, independent-projection order and fixed deadline remain.
 The model assumes authentic parsed names, forms and file locations. Actual compiler/runtime/exported controls establish those facts separately.
 It proves no full source language, receiver flow, database execution, SDK behavior, role identity or process authority.
+
+
+### Complete query candidate discovery and static projection
+
+`boundary-query-discovery` preserves all three candidate arms before static admission: database receiver, global target and fluent marker.
+querySyntax derives its result from memberSyntax and retains non-null unsupported metadata with the discovered receiver/name.
+Receiver and target components use referenceSyntax. Discovery never joins display strings into new path components.
+queryCalls replaces the former chain API with explicit static/discovery modes and migrates both callers.
+Discovery traverses unsupported optional/non-null members and exposes the existing marker names.
+Static mode preserves the former traversal and prefix behavior. Category authorization explicitly selects that mode.
+`boundary-query-static-mode` preserves scoped admission and current-Space/unsupported-scope refusals.
+Existing method sets, catalogue patterns, canonical jobs, Category field/predicate rules and SQL ownership remain unchanged.
+An unknown computed database executor now also emits its previously missed unsupported-origin diagnostic.
+Its independent SQL-owner refusal remains. Complete expected diagnostics retain both strict reasons in order.
+Typed composition is parsed Node to retained syntax facts to candidate discovery to static origin/context policy to GateReport/gateExit.
+AST/kernel contracts own types. Compiler/filesystem/console effects remain at the existing edges. No custom algebra or value-flow interpreter is added.
+ADR 0005 D1 and the current discovery-before-admission contract remain authoritative.
+
+The model adds 176 candidate cases after the existing wrapper step.
+All receiver/target/fluent trait combinations compose with representable known/unknown/other methods, callee/reference syntax and target origins.
+UnsupportedQueriesRefused requires strict refusal after authentic unsupported candidate discovery. QueryDiscoveryExact keeps the three-arm disjunction exact.
+UnrelatedQueriesAllowed prevents this diagnostic on ordinary unrelated calls. It grants no writer or runtime permission.
+The named negative drops unsupported receiver facts and violates UnsupportedQueriesRefused.
+All earlier wrapper, retention, API, environment, owner, context, closure, report and fixture cases/invariants remain unchanged.
+Erasing the query summary maps QueryClassify to stutter and recovers every earlier choice and observation.
+Category laws, the owner-fact quotient, independent-projection order and fixed deadline remain unchanged.
+The model assumes authentic parsed facts. Direct static-chain and Category/job controls establish projection compatibility separately.
+It proves no complete source language, arbitrary value flow, actual database/SDK behavior, role identity or process authority.
