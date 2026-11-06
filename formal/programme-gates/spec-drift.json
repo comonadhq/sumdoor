@@ -48,7 +48,8 @@
         "boundary-sql-owner",
         "boundary-sql-identifiers",
         "boundary-qualified-sql",
-        "boundary-production-closure"
+        "boundary-production-closure",
+        "boundary-wrapper-discovery"
       ]
     },
     {

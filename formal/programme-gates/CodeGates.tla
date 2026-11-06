@@ -190,8 +190,28 @@ RetentionClassify ==
           unsupportedRefused |-> \A input \in RetentionCases : input[7] = "unsupported" => ~observed[input]]]
   /\ UNCHANGED <<baseVars, context>>
 
+
+WrapperMethods == {"select", "insert", "update", "delete", "execute"}
+WrapperForms == {"direct", "element", "optional-member", "optional-element", "optional-call", "nonnull", "factory-nonnull", "nested-nonnull", "wrapped"}
+UnsupportedWrapperForms == {"optional-member", "optional-element", "nonnull", "factory-nonnull", "nested-nonnull"}
+WrapperInputs == ({"jobs", "api"} \X (WrapperMethods \cup {"get"}) \X WrapperForms)
+                 \cup ({"jobs", "api"} \X {"select", "get"} \X {"free"})
+WrapperExpected(input) == input[1] = "jobs" /\ input[2] \in WrapperMethods /\ input[3] # "free"
+WrapperClassify ==
+  /\ PrivacyReady /\ privacy.retention.checked /\ ~privacy.wrapper.checked
+  /\ LET unsupportedNamesRetained == TRUE
+         names == [input \in WrapperInputs |->
+           IF input[3] = "free" \/ (~unsupportedNamesRetained /\ input[3] \in UnsupportedWrapperForms)
+           THEN "none" ELSE input[2]]
+         refused == [input \in WrapperInputs |-> input[1] = "jobs" /\ names[input] \in WrapperMethods]
+     IN privacy' = [privacy EXCEPT !.wrapper = [checked |-> TRUE,
+          namesExact |-> \A input \in WrapperInputs : names[input] = (IF input[3] = "free" THEN "none" ELSE input[2]),
+          databaseRefused |-> \A input \in WrapperInputs : WrapperExpected(input) => refused[input],
+          ordinaryAllowed |-> \A input \in WrapperInputs : ~WrapperExpected(input) => ~refused[input]]]
+  /\ UNCHANGED <<baseVars, context>>
+
 PrivacyChoose ==
-  /\ PrivacyReady /\ privacy.key = "unselected" /\ privacy.binaryChecked /\ privacy.environment.checked /\ privacy.retention.checked
+  /\ PrivacyReady /\ privacy.key = "unselected" /\ privacy.binaryChecked /\ privacy.environment.checked /\ privacy.retention.checked /\ privacy.wrapper.checked
   /\ LET ownerFacts ==
        { LET governedOwner == owner \in PrivacyOwners
          IN [expected |-> owner # "other", discovered |-> governedOwner]
@@ -200,7 +220,7 @@ PrivacyChoose ==
        /\ (fact.expected \/ key = "benign")
        /\ privacy' = [key |-> key, value |-> value, checked |-> FALSE,
                        ownerExpected |-> fact.expected, ownerDiscovered |-> fact.discovered,
-                       discovered |-> FALSE, rejected |-> FALSE, binaryChecked |-> privacy.binaryChecked, binaryWrites |-> privacy.binaryWrites, environment |-> privacy.environment, retention |-> privacy.retention]
+                       discovered |-> FALSE, rejected |-> FALSE, binaryChecked |-> privacy.binaryChecked, binaryWrites |-> privacy.binaryWrites, environment |-> privacy.environment, retention |-> privacy.retention, wrapper |-> privacy.wrapper]
   /\ UNCHANGED <<baseVars, context>>
 PrivacyEvaluate ==
   /\ PrivacyReady /\ privacy.key # "unselected" /\ ~privacy.checked
@@ -209,6 +229,10 @@ PrivacyEvaluate ==
           !.rejected = privacy.ownerDiscovered /\ ((privacy.key = "unresolved") \/ (knownGateway /\ privacy.value = "raw"))]
   /\ UNCHANGED <<baseVars, context>>
 PrivacyType ==
+  /\ privacy.wrapper.checked \in BOOLEAN
+  /\ privacy.wrapper.namesExact \in BOOLEAN
+  /\ privacy.wrapper.databaseRefused \in BOOLEAN
+  /\ privacy.wrapper.ordinaryAllowed \in BOOLEAN
   /\ privacy.retention.checked \in BOOLEAN
   /\ privacy.retention.exact \in BOOLEAN
   /\ privacy.retention.matchingAllowed \in BOOLEAN
@@ -230,6 +254,9 @@ PrivacyType ==
   /\ privacy.checked \in BOOLEAN
   /\ privacy.discovered \in BOOLEAN
   /\ privacy.rejected \in BOOLEAN
+WrapperDatabaseRefused == privacy.wrapper.checked => privacy.wrapper.databaseRefused
+WrapperOrdinaryAllowed == privacy.wrapper.checked => privacy.wrapper.ordinaryAllowed
+WrapperNamesDiscovered == privacy.wrapper.checked => privacy.wrapper.namesExact
 RetentionProjectionExact == privacy.retention.checked => privacy.retention.exact
 RetentionMatchesAllowed == privacy.retention.checked => privacy.retention.matchingAllowed
 RetentionUnsupportedRefused == privacy.retention.checked => privacy.retention.unsupportedRefused
@@ -263,7 +290,7 @@ Init == /\ reserved = {"test"}
         /\ schemaChecked = FALSE
         /\ discovered = "unexamined"
         /\ context \in ContextInit
-        /\ privacy = [key |-> "unselected", value |-> "none", checked |-> FALSE, ownerExpected |-> FALSE, ownerDiscovered |-> FALSE, discovered |-> FALSE, rejected |-> FALSE, binaryChecked |-> FALSE, binaryWrites |-> {}, environment |-> [checked |-> FALSE, apiOrdinaryAllowed |-> FALSE, apiForbiddenRefused |-> FALSE, authenticOrigins |-> FALSE, exactNames |-> FALSE, exactPolicy |-> FALSE], retention |-> [checked |-> FALSE, exact |-> FALSE, matchingAllowed |-> FALSE, unsupportedRefused |-> FALSE]]
+        /\ privacy = [key |-> "unselected", value |-> "none", checked |-> FALSE, ownerExpected |-> FALSE, ownerDiscovered |-> FALSE, discovered |-> FALSE, rejected |-> FALSE, binaryChecked |-> FALSE, binaryWrites |-> {}, environment |-> [checked |-> FALSE, apiOrdinaryAllowed |-> FALSE, apiForbiddenRefused |-> FALSE, authenticOrigins |-> FALSE, exactNames |-> FALSE, exactPolicy |-> FALSE], retention |-> [checked |-> FALSE, exact |-> FALSE, matchingAllowed |-> FALSE, unsupportedRefused |-> FALSE], wrapper |-> [checked |-> FALSE, namesExact |-> FALSE, databaseRefused |-> FALSE, ordinaryAllowed |-> FALSE]]
 Evaluate == /\ ~checked
             /\ exitCode' = IF mode = "strict" /\ violations THEN 1 ELSE 0
             /\ reported' = IF mode = "strict" THEN IF violations THEN "fail" ELSE "pass" ELSE mode
@@ -288,7 +315,7 @@ Allocate == /\ ~allocated
             /\ automaticPort' \in ({"test", "free"} \ reserved)
             /\ allocated' = TRUE
             /\ UNCHANGED <<privacy, context, reserved, rootRuntime, frontier, visited, selected, closureChecked, mode, violations, studioSetting, checked, exitCode, reported, sqlKind, schemaChecked, discovered>>
-Next == BinaryClassify \/ EnvironmentClassify \/ RetentionClassify \/ PrivacyChoose \/ PrivacyEvaluate \/ ContextOpaque \/ ContextSetting \/ ContextBegin \/ ContextBoundary \/ ContextLocal \/ ContextFinal \/ Allocate \/ Discover \/ Evaluate \/ Walk \/ Finish \/ (checked /\ closureChecked /\ UNCHANGED vars)
+Next == BinaryClassify \/ EnvironmentClassify \/ RetentionClassify \/ WrapperClassify \/ PrivacyChoose \/ PrivacyEvaluate \/ ContextOpaque \/ ContextSetting \/ ContextBegin \/ ContextBoundary \/ ContextLocal \/ ContextFinal \/ Allocate \/ Discover \/ Evaluate \/ Walk \/ Finish \/ (checked /\ closureChecked /\ UNCHANGED vars)
 Spec == Init /\ [][Next]_vars
 TypeOK == /\ PrivacyType
           /\ ContextType

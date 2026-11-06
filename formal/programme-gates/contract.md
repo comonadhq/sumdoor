@@ -611,3 +611,29 @@ Erasing the retention summary maps RetentionClassify to stutter and recovers all
 Every previous input, invariant, owner-fact quotient, independent-projection order and fixed deadline remains.
 The model assumes authentic complete grammar and ordered core equality facts from the concrete parser controls.
 It proves no general English grammar, database execution, Storage deletion, runtime erasure or process authority.
+
+
+### Shared query-name discovery before wrapper policy
+
+`boundary-wrapper-discovery` keeps known optional and non-null member names visible to the thin-wrapper refusal.
+One private queryMethodName reader serves wrapper policy and global-write name discovery.
+It normalizes transparent wrappers and recurses through non-null syntax for discovery only.
+Member names remain distinct from ordinary free identifier calls. The global reference fallback remains unchanged.
+Static origin/context admission still receives the original callee and unsupported syntax metadata.
+Discovery grants no writer, table, receiver, job-body or current-Space authority.
+The five wrapper methods, global write methods, imported/local targets, SQL policy and Category predicates remain unchanged.
+Typed composition is parsed Node to discovered name to wrapper/origin policy to GateReport and gateExit.
+Existing AST/report contracts own the types. Compiler, filesystem and console effects remain at existing edges.
+ADR 0005 D1 and the existing discovery-before-admission contract remain authoritative. No custom algebra is added.
+
+The model adds 112 wrapper inputs after retention classification and before the previous privacy choices.
+Jobs/API locations combine with five governed names, get, nine member forms and ordinary free select/get calls.
+WrapperDatabaseRefused requires every modeled governed wrapper call to refuse.
+WrapperOrdinaryAllowed preserves unrelated/free-call admission and makes no global-write authorization claim.
+WrapperNamesDiscovered preserves the complete parsed member name through the declared syntax forms.
+The named negative drops optional/non-null names and violates WrapperDatabaseRefused.
+The previous retention and API negatives remain retained separately.
+Erasing the wrapper summary maps WrapperClassify to stutter and preserves every earlier choice and observation.
+All prior inputs, invariants, category laws, owner-fact quotient, independent-projection order and fixed deadline remain.
+The model assumes authentic parsed names, forms and file locations. Actual compiler/runtime/exported controls establish those facts separately.
+It proves no full source language, receiver flow, database execution, SDK behavior, role identity or process authority.

@@ -712,3 +712,34 @@ test("[control:boundary-production-closure] imported fixture bodies retain their
   files.set("apps/dashboard/src/probe.ts", 'export const value="unrelated";');
   expect((await checkBoundaries(files, contract)).diagnostics).toEqual([]);
 });
+
+test("[control:boundary-wrapper-discovery] wrapper reads cannot disappear before static admission", async () => {
+  const path = "apps/jobs/src/tasks/access/read.ts";
+  const pending = [
+    "ui-never-imports-services: guarded layer not built",
+    "routers-are-thin: guarded layer not built",
+    "descriptors-from-registry-only: guarded layer not built",
+    "cross-context-via-contracts-only: guarded layer not built",
+    "money-through-minor-units: guarded layer not built",
+    "events-are-catalogued: guarded layer not built",
+    "globals-written-by-platform-or-jobs: guarded layer not built",
+    "pure-packages-have-no-io: guarded layer not built",
+  ];
+  for (const [expression, forbidden] of [
+    ["db.select()", true],
+    ["db?.select()", true],
+    ['db?.["select"]()', true],
+    ["db.select!()", true],
+    ["makeDb()?.select!()", true],
+    ["cache?.get()", false],
+    ["select()", false],
+  ] as const) {
+    const source = `const db={select(){return "ids";}};const cache={get(){return "ids";}};function makeDb(){return db;}function select(){return "ids";} ${expression};`;
+    expect(await checkBoundaries(new Map([[path, source]]), contract)).toEqual({
+      diagnostics: forbidden
+        ? [`${path}: jobs-wrap-services-only: database access in job wrapper`]
+        : [],
+      pending,
+    });
+  }
+});

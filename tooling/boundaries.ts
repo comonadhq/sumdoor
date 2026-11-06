@@ -65,6 +65,11 @@ const IMPLEMENTED = new Set([
   "pure-packages-have-no-io",
 ]);
 
+function queryMethodName(input: ts.Node): string | undefined {
+  const node = normalize(input);
+  return ts.isNonNullExpression(node) ? queryMethodName(node.expression) : memberSyntax(node)?.name;
+}
+
 type Origin = { readonly kind: "known"; readonly name: string } | { readonly kind: "unsupported" };
 function declaredOrigin(value: ts.Node, analysis: SourceAnalysis, module: RegExp): Origin {
   const normalized = normalize(value);
@@ -698,7 +703,7 @@ export function boundaryReport(
         const callee = normalize(node.expression);
         const method = member(callee)?.name;
         const syntax = memberSyntax(callee);
-        const hinted = syntax?.name ?? referenceSyntax(callee)?.path.at(-1);
+        const hinted = queryMethodName(callee) ?? referenceSyntax(callee)?.path.at(-1);
         const unknownMethod = syntax?.kind === "unsupported" && syntax.name === undefined;
         if (
           (!["insert", "update", "delete"].includes(hinted ?? "") && !unknownMethod) ||
@@ -714,7 +719,7 @@ export function boundaryReport(
       };
       walk(file, (node) => {
         if (ts.isCallExpression(node)) {
-          const method = member(node.expression)?.name;
+          const method = queryMethodName(node.expression);
           if (
             jobs &&
             method &&
