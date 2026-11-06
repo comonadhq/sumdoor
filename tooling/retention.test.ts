@@ -303,3 +303,43 @@ test("[control:retention-transaction-chain] local schema follows the chained tra
     });
   }
 });
+
+test("[control:retention-session-snapshot] current settings do not establish an unproved rollback snapshot", () => {
+  const path = "packages/supabase/supabase/schemas/03_users.sql";
+  const privacy =
+    "## 3. Retention schedule\n| Table | Clause (rules · export) | Lands |\n|---|---|---|\n| `users` | `space_life`, delete · export | B02 |\n| `private.users` | `P90D` from `created_at`, delete · export | B02 |\n";
+  const life = '{"rules":[{"keep":"space_life","action":"delete"}],"export":true}';
+  const timed = '{"rules":[{"keep":"P90D","from":"created_at","action":"delete"}],"export":true}';
+  for (const [prefix, schema, clause, mismatch] of [
+    ["begin; commit; set search_path=private; rollback;", undefined, timed, false],
+    ["set search_path=private; begin; rollback;", undefined, timed, false],
+    ["begin; commit; set local search_path=private; begin;", undefined, life, false],
+    ["set search_path=private; begin;", "private", timed, false],
+    ["set search_path=private; commit; begin; rollback;", "private", timed, false],
+    ["begin; set search_path=private; rollback;", "public", life, false],
+    ["begin; set search_path=private; rollback;", "public", timed, true],
+    ["begin; set search_path=private; commit;", "private", timed, false],
+    ["begin; set local search_path=private; savepoint selected; begin;", undefined, life, false],
+  ] as const) {
+    const sql = `${prefix} create table users(id uuid, created_at timestamptz); comment on table users is 'User. retention: ${clause}';`;
+    expect(
+      checkRetention(
+        new Map([
+          ["docs/PRIVACY.md", privacy],
+          [path, sql],
+        ]),
+      ),
+    ).toEqual({
+      diagnostics:
+        schema === undefined
+          ? [`${path}: retention cannot resolve an unqualified table schema`]
+          : mismatch
+            ? [`${schema}.users: retention differs from PRIVACY.md`]
+            : [],
+      pending:
+        schema === undefined
+          ? ["public.users: table not built", "private.users: table not built"]
+          : [`${schema === "private" ? "public" : "private"}.users: table not built`],
+    });
+  }
+});

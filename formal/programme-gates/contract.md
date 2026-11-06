@@ -394,6 +394,27 @@ The typed composition is SqlToken[] to TransactionEffect, a local schema-context
 The classifier and fold introduce no new I/O, custom algebra or runtime authority. ADR 0022 D1 remains authoritative.
 The finite context projection starts after an explicit begin and session change. It explores commit/rollback, chain/final/unknown, local override and final completion.
 It includes both implicit activity possibilities for local settings outside a recognized block. RetentionContextSound permits a conservative unknown result.
-ChainedContextExact requires exact local classification for a known chained successor. The named negative drops that active status and violates this invariant.
+ChainedContextExact requires exact local classification for a known chained successor. The earlier negative dropped that active status and violated this invariant. Its record remains preserved.
 The model assumes authentic lexical effects. It does not prove discovery, nested-BEGIN handling, complete transaction semantics, DDL rollback or protocol coverage.
 Existing report, closure and fixture-port invariants remain checked. Earlier negative records remain historical and are not relabeled.
+
+
+### Current settings and rollback snapshot certainty
+
+`retention-session-snapshot` keeps effective session/local schema facts separate from rollback baseline certainty.
+A setting outside a proved active block marks transaction context unknown, for both setting scopes.
+A later rollback therefore cannot retain a known schedule using a missing entry snapshot.
+BEGIN establishes an active block with an unknown entry snapshot when prior work may belong to an implicit transaction.
+It preserves current effective-setting facts, including an existing unknown local override. It does not invent a rollback baseline.
+A supported explicit commit barrier makes the current session setting durable across a later block. Known explicit-block rollback and chained behavior remain.
+
+The source text carries no message-boundary evidence. Both batched and statement-wise execution remain possible.
+Fresh read-only correspondence checks session/local assignment, final endings, implicit-to-explicit conversion and explicit barriers in both modes.
+Those controls use no DDL or product-row access and require exact warnings. No protocol is inferred from a successful static scan.
+The typed fold still maps parsed effects to retention context, GateReport and gateExit. No I/O or new custom algebra enters the rule.
+
+The current bounded model adds optional settings after a final boundary and a later BEGIN conversion.
+It explores both setting scopes and implicit activity possibilities before local override or final completion.
+The named ContextSetting negative omits snapshot uncertainty and violates RetentionContextSound through a known wrong schema.
+Existing known-chain, report, closure and fixture-port invariants remain checked. Earlier negative records remain unchanged.
+The model covers only its declared finite traces and assumes authentic lexical effects. It proves no complete SQL or protocol segmentation.

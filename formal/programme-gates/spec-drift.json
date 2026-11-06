@@ -116,7 +116,8 @@
         "retention-directive-names",
         "retention-config-effects",
         "retention-discard",
-        "retention-transaction-chain"
+        "retention-transaction-chain",
+        "retention-session-snapshot"
       ]
     },
     {

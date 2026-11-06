@@ -300,8 +300,6 @@ function retentionTables(files: Sources): {
             localActive = false;
           } else if (transaction.kind === "unknown") {
             transaction = { kind: "active", schema: undefined };
-            localSchema = undefined;
-            localActive = true;
           }
           continue;
         case "uncertain":
@@ -355,6 +353,7 @@ function retentionTables(files: Sources): {
             sessionSchema = schema;
             localActive = false;
           }
+          if (transaction.kind === "idle") transaction = { kind: "unknown" };
           continue;
         }
         default: {

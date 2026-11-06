@@ -594,7 +594,7 @@
           "path": "tooling/retention.ts",
           "symbol": "retentionTables"
         },
-        "modelAction": "ContextBoundary"
+        "modelAction": "ContextSetting"
       }
     ],
     "omitted": [
@@ -615,7 +615,8 @@
       "Two normalized SQL classes and unexamined or classified schema observations.",
       "Three source runtimes, four source nodes, one production root, a runtime re-export/cycle, and one unrelated/type-only node excluded from runtime edges.",
       "One fixture test-port class, one other source-port class, a fixed reservation and allocated/unallocated state. Actual kernel behavior remains separate evidence.",
-      "Transaction context starts with public snapshot/private session, two ending outcomes, chain/final/unknown continuations, two local targets, two possible implicit activity states, two final outcomes and two unknown session choices."
+      "Transaction context starts with public snapshot/private session, two ending outcomes, chain/final/unknown continuations, two local targets, two possible implicit activity states, two final outcomes and two unknown session choices.",
+      "After a final ending, an optional session/local setting uses both implicit activity possibilities and can be followed by BEGIN, local override or final completion. Each added setting/conversion occurs at most once."
     ],
     "fairness": [],
     "invariants": [
@@ -636,13 +637,13 @@
   },
   "negative": {
     "file": "formal/programme-gates/CodeGates.tla",
-    "action": "ContextBoundary",
-    "original": "!.scanState = IF context.continuation = \"chain\" THEN \"active\" ELSE \"idle\"",
-    "replacement": "!.scanState = \"idle\"",
-    "defect": "The chained successor loses active status, preventing exact supported local schema classification. Conservative unknown handling separately prevents false admission.",
+    "action": "ContextSetting",
+    "original": "!.scanState = IF context.scanState = \"idle\" THEN \"unknown\" ELSE context.scanState",
+    "replacement": "!.scanState = context.scanState",
+    "defect": "A setting outside a proved block retains idle status. Rollback or later BEGIN can then use a false session snapshot and grant a known wrong schema.",
     "expect": {
       "kind": "invariant",
-      "name": "ChainedContextExact"
+      "name": "RetentionContextSound"
     }
   },
   "limits": [
@@ -653,6 +654,7 @@
     "ClosureExact, OriginRetained and UnrelatedExcluded check the bounded traversal after edge discovery, not every source-language feature or loader.",
     "FixturePortsOwned assumes the per-namespace kernel reservation is applied. The deterministic kernel read-back and real-listener controls provide concrete evidence; the finite model does not prove Linux TCP behavior.",
     "The model assumes truthful configuration and policy-root inputs. Root alias, app alias, relative import and benign model correspondence remain separate exported-consumer controls.",
-    "RetentionContextSound permits conservative unknown schema. ChainedContextExact separately requires exact classification after a known chained successor. Implicit message batches can activate a local setting outside a recognized explicit block, so such context refuses unqualified objects."
+    "RetentionContextSound permits conservative unknown schema. ChainedContextExact separately requires exact classification after a known chained successor. Implicit message batches can activate a local setting outside a recognized explicit block, so such context refuses unqualified objects.",
+    "The added setting/snapshot projection checks current schema separately from rollback certainty, including implicit-to-explicit conversion. It covers only the declared bounded traces and does not prove arbitrary protocol segmentation or PostgreSQL behavior."
   ]
 }
