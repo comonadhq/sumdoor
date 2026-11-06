@@ -384,3 +384,43 @@ test("[control:retention-parameter-boundary] unsupported parameter syntax cannot
     });
   }
 });
+
+test("[control:retention-objects-projection] complete schedules preserve required object deletion", () => {
+  const schedule = "P7D from `created_at`, delete with `objects` = `path` · no export";
+  const mismatch = "public.exports: retention differs from PRIVACY.md";
+  for (const [cell, objects, diagnostics] of [
+    [schedule, "path", []],
+    [schedule, undefined, [mismatch]],
+    [schedule, "other_path", [mismatch]],
+    [
+      "P7D from `created_at`, delete with missing_rule · no export",
+      undefined,
+      [
+        "public.exports: unsupported PRIVACY.md clause: P7D from `created_at`, delete with missing_rule · no export",
+      ],
+    ],
+  ] as const) {
+    const rule = {
+      keep: "P7D",
+      from: "created_at",
+      action: "delete",
+      ...(objects === undefined ? {} : { objects }),
+    };
+    const privacy =
+      "## 3. Retention schedule\n| Table | Clause | Lands |\n|---|---|---|\n| `exports` | " +
+      cell +
+      " | B09/S7 |\n";
+    const sql =
+      "create table public.exports(created_at timestamptz,path text);comment on table public.exports is 'Synthetic export. retention: " +
+      JSON.stringify({ rules: [rule], export: false }) +
+      "';";
+    expect(
+      checkRetention(
+        new Map([
+          ["docs/PRIVACY.md", privacy],
+          ["packages/supabase/supabase/schemas/10_probe.sql", sql],
+        ]),
+      ),
+    ).toEqual({ diagnostics: [...diagnostics], pending: [] });
+  }
+});

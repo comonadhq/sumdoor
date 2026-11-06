@@ -125,7 +125,8 @@
         "retention-discard",
         "retention-transaction-chain",
         "retention-session-snapshot",
-        "retention-parameter-boundary"
+        "retention-parameter-boundary",
+        "retention-objects-projection"
       ]
     },
     {

@@ -588,3 +588,26 @@ The named negative restores flattened suffix recognition and violates ModelApiOr
 All earlier environment, owner, binary, retention, closure, report and fixture cases/invariants remain unchanged.
 The model assumes authentic parsed components. It proves no actual SDK behavior, full language, general value flow or toolkit authority.
 The independent-projection order, composition laws, owner-fact quotient and fixed deadline remain unchanged.
+
+
+### Complete supported retention schedule projection
+
+`retention-objects-projection` requires the complete supported schedule to match validated retention JSON.
+The parser consumes the full rule and explicit export annotation. It preserves `objects` on every supported delete rule.
+Lifetime, timed and current revocation branches keep their rule order, conditions, windows and export choices.
+Unsupported structured suffixes refuse. The exact documented platform-audit erasure annotation stays outside purge-rule JSON.
+No privacy row, ADR, actual table clause, erasure path or Storage behavior changes.
+Typed composition is schedule text to schema-derived Retention to structural comparison with parsed JSON to GateReport and gateExit.
+Filesystem and console effects stay at existing edges. No custom algebra or second domain type is introduced.
+ADR 0022 D1 remains authoritative. Complex future schedules stay unsupported until their contract is implemented.
+
+The bounded projection evaluates480 complete schedule cases before the existing privacy choices.
+Five families combine with required/absent objects, three actual object values, ordered core-rule equality and both export flags.
+Complete and unsupported grammar are separate inputs. RetentionProjectionExact requires verdict equality for every case.
+RetentionMatchesAllowed separately prevents false refusals. RetentionUnsupportedRefused requires unknown grammar to refuse.
+The named negative drops required objects and violates RetentionProjectionExact.
+The previous API-flattening negative and every older receipt remain retained separately.
+Erasing the retention summary maps RetentionClassify to stutter and recovers all earlier choices and observations.
+Every previous input, invariant, owner-fact quotient, independent-projection order and fixed deadline remains.
+The model assumes authentic complete grammar and ordered core equality facts from the concrete parser controls.
+It proves no general English grammar, database execution, Storage deletion, runtime erasure or process authority.

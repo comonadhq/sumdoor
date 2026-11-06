@@ -39,7 +39,10 @@
         "EnvironmentPolicyExact",
         "EnvironmentOriginsAuthentic",
         "ModelApiOrdinaryKeysAllowed",
-        "ModelApiForbiddenSuffixRefused"
+        "ModelApiForbiddenSuffixRefused",
+        "RetentionProjectionExact",
+        "RetentionMatchesAllowed",
+        "RetentionUnsupportedRefused"
       ]
     },
     {
@@ -63,7 +66,10 @@
         "EnvironmentPolicyExact",
         "EnvironmentOriginsAuthentic",
         "ModelApiOrdinaryKeysAllowed",
-        "ModelApiForbiddenSuffixRefused"
+        "ModelApiForbiddenSuffixRefused",
+        "RetentionProjectionExact",
+        "RetentionMatchesAllowed",
+        "RetentionUnsupportedRefused"
       ]
     },
     {
@@ -244,7 +250,10 @@
         "StrictFailure",
         "FutureIsVisible",
         "RetentionContextSound",
-        "ChainedContextExact"
+        "ChainedContextExact",
+        "RetentionProjectionExact",
+        "RetentionMatchesAllowed",
+        "RetentionUnsupportedRefused"
       ]
     },
     {
@@ -254,7 +263,10 @@
         "StrictFailure",
         "FutureIsVisible",
         "RetentionContextSound",
-        "ChainedContextExact"
+        "ChainedContextExact",
+        "RetentionProjectionExact",
+        "RetentionMatchesAllowed",
+        "RetentionUnsupportedRefused"
       ]
     },
     {
@@ -446,6 +458,18 @@
       {
         "name": "ModelApiForbiddenSuffixRefused",
         "modelRef": "ModelApiForbiddenSuffixRefused"
+      },
+      {
+        "name": "RetentionProjectionExact",
+        "modelRef": "RetentionProjectionExact"
+      },
+      {
+        "name": "RetentionMatchesAllowed",
+        "modelRef": "RetentionMatchesAllowed"
+      },
+      {
+        "name": "RetentionUnsupportedRefused",
+        "modelRef": "RetentionUnsupportedRefused"
       }
     ],
     "adrs": [
@@ -693,6 +717,13 @@
           "symbol": "checkModels"
         },
         "modelAction": "PrivacyEvaluate"
+      },
+      {
+        "concrete": {
+          "path": "tooling/retention.ts",
+          "symbol": "scheduleClause"
+        },
+        "modelAction": "RetentionClassify"
       }
     ],
     "omitted": [
@@ -701,7 +732,8 @@
       "Configuration preservation is checked by the explicit bounded diff, renderer equality and pinned CLI sentinel evidence.",
       "The finite closure model assumes authentic resolved runtime edges and root classification. It does not prove parser/import resolution completeness or compiler binding correctness.",
       "The closure projection assumes the full configuration universe reaches resolution unchanged. model-analysis-context supplies real consumer evidence; no model state proves configuration discovery or caller integration.",
-      "The transaction projection starts after BEGIN and a session update. It assumes authentic parsed effects and checks bounded ending/local-setting behavior, not lexical discovery, nested blocks or DDL rollback."
+      "The transaction projection starts after BEGIN and a session update. It assumes authentic parsed effects and checks bounded ending/local-setting behavior, not lexical discovery, nested blocks or DDL rollback.",
+      "RetentionClassify assumes authentic complete grammar and ordered core-rule equality facts. It models object-field projection and complete matching/refusal, not English parsing, SQL execution, Storage deletion or erasure behavior."
     ]
   },
   "model": {
@@ -722,7 +754,8 @@
       "Every declared owner form first contributes its expected/discovered record to a set. Key/value choices compose with that complete fact set, removing duplicate derivations without removing owner inputs.",
       "After context and binary classification, six environment receiver classes compose with Vercel/API runtime classes and six static name classes. All72 cases are evaluated together into exact-name and exact-policy observations before prior privacy choices.",
       "All four authentic component sequences, two dotted-component lookalikes and an ordinary local path compose with ambient/shadowed roots and direct/copied modes. All28 origin cases are checked with the previous72 discovery/policy cases.",
-      "Sixteen API target cases include every two-family/five-operation pair and ordinary merged-component/prefix boundary cases. Component sequences have length two to four. Summary observations retain ordinary admission and genuine forbidden refusal with all previous inputs unchanged."
+      "Sixteen API target cases include every two-family/five-operation pair and ordinary merged-component/prefix boundary cases. Component sequences have length two to four. Summary observations retain ordinary admission and genuine forbidden refusal with all previous inputs unchanged.",
+      "After the existing environment classification,480 schedule cases compose five supported rule families, required/absent objects, three actual object values, core-rule equality, both expected/actual export flags and complete/unsupported grammar. One summary step precedes the unchanged privacy choices."
     ],
     "fairness": [],
     "invariants": [
@@ -748,19 +781,22 @@
       "EnvironmentPolicyExact",
       "EnvironmentOriginsAuthentic",
       "ModelApiOrdinaryKeysAllowed",
-      "ModelApiForbiddenSuffixRefused"
+      "ModelApiForbiddenSuffixRefused",
+      "RetentionProjectionExact",
+      "RetentionMatchesAllowed",
+      "RetentionUnsupportedRefused"
     ],
     "properties": []
   },
   "negative": {
     "file": "formal/programme-gates/CodeGates.tla",
-    "action": "EnvironmentClassify",
-    "original": "flattenedComponentsRefuse == FALSE",
-    "replacement": "flattenedComponentsRefuse == TRUE",
-    "defect": "Flattened API suffix recognition falsely refuses ordinary dot-containing components.",
+    "action": "RetentionClassify",
+    "original": "objectsRetained == TRUE",
+    "replacement": "objectsRetained == FALSE",
+    "defect": "Dropping required object deletion during schedule projection falsely admits omission and refuses the matching clause.",
     "expect": {
       "kind": "invariant",
-      "name": "ModelApiOrdinaryKeysAllowed"
+      "name": "RetentionProjectionExact"
     }
   },
   "limits": [
@@ -781,6 +817,7 @@
     "Direct identifier names are parsed target syntax, not evaluated identifier values. The new owner forms do not prove receiver-value or interprocedural flow, caller presence or exclusive Gateway module behavior.",
     "Environment discovery assumes authentic receiver, key and runtime facts. The bounded API policy assumes DATABASE_URL is listed. Conventional-name heuristics, all configuration grammars and general interprocedural environment-record flow remain outside this projection.",
     "The origin projection assumes authentic parsed component sequences and lexical binding facts. Direct/copied modes preserve the same origin. It does not prove TypeScript normalization, full loader semantics, general value flow or toolkit process authority.",
-    "The API target projection covers bounded component sequences and the current syntactic family/operation grammar. It does not establish SDK origin, actual remote calls, arbitrary invocation styles or general source-language completeness."
+    "The API target projection covers bounded component sequences and the current syntactic family/operation grammar. It does not establish SDK origin, actual remote calls, arbitrary invocation styles or general source-language completeness.",
+    "The retention projection evaluates all480 declared schedule cases. Erasing its summary maps RetentionClassify to stutter and restores every previous choice and invariant. Concrete exported controls establish the parsed facts separately."
   ]
 }

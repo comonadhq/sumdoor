@@ -15,47 +15,68 @@ const retention = z.strictObject({ rules: z.array(rule).min(1), export: z.boolea
 type Retention = z.infer<typeof retention>;
 
 function scheduleClause(text: string): Retention | undefined {
-  const plain = text.replace(/`/g, "");
-  const exported = !/no export/.test(plain) && /\bexport\b/.test(plain);
-  if (/^(space_life|global), delete/.test(plain))
-    return {
-      rules: [{ keep: plain.startsWith("global") ? "global" : "space_life", action: "delete" }],
-      export: exported,
-    };
-  if (/^revoked:/.test(plain)) {
-    const first = /^revoked: (P\d+[DMY]) from ([a-z_]+)/.exec(plain);
-    if (!first?.[1] || !first[2]) return undefined;
-    const second = /(?:not revoked with an expiry:|otherwise) (P\d+[DMY]) from ([a-z_]+)/.exec(
-      plain,
+  const parts = text
+    .replace(/`/g, "")
+    .trim()
+    .split(/\s*·\s*/);
+  const schedule = parts[0];
+  const exportPart = parts[1];
+  if (!schedule || parts.length !== 2 || (exportPart !== "export" && exportPart !== "no export"))
+    return undefined;
+  const deletion =
+    /^(.*)(?:,|;) delete(?: with objects = ([a-z_]+))?(?:; space_id, before and after nulled at erasure by private\.redact_platform_audit \(B31\))?$/.exec(
+      schedule,
     );
-    if (!second?.[1] || !second[2]) return undefined;
+  const basis = deletion?.[1];
+  if (!basis) return undefined;
+  const objects = deletion?.[2];
+  const objectRule = objects === undefined ? {} : { objects };
+  const exported = exportPart === "export";
+  if (basis === "space_life" || basis === "global")
+    return { rules: [{ keep: basis, action: "delete", ...objectRule }], export: exported };
+  const expiry =
+    /^revoked: (P\d+[DMY]) from ([a-z_]+); not revoked with an expiry: (P\d+[DMY]) from ([a-z_]+); neither: space_life$/.exec(
+      basis,
+    );
+  const otherwise =
+    /^revoked: (P\d+[DMY]) from ([a-z_]+); otherwise (P\d+[DMY]) from ([a-z_]+)$/.exec(basis);
+  const revoked = expiry ?? otherwise;
+  if (revoked?.[1] && revoked[2] && revoked[3] && revoked[4])
     return {
       rules: [
-        { keep: first[1], from: first[2], where: { revoked_at: "not_null" }, action: "delete" },
         {
-          keep: second[1],
-          from: second[2],
-          where: plain.includes("not revoked with an expiry")
-            ? { revoked_at: "null", expires_at: "not_null" }
-            : { revoked_at: "null" },
+          keep: revoked[1],
+          from: revoked[2],
+          where: { revoked_at: "not_null" },
           action: "delete",
+          ...objectRule,
         },
-        ...(plain.includes("neither: space_life")
+        {
+          keep: revoked[3],
+          from: revoked[4],
+          where: expiry ? { revoked_at: "null", expires_at: "not_null" } : { revoked_at: "null" },
+          action: "delete",
+          ...objectRule,
+        },
+        ...(expiry
           ? [
               {
                 keep: "space_life",
                 where: { revoked_at: "null", expires_at: "null" },
                 action: "delete" as const,
+                ...objectRule,
               },
             ]
           : []),
       ],
       export: exported,
     };
-  }
-  const timed = /^(P\d+[DMY]) from ([a-z_]+), delete/.exec(plain);
+  const timed = /^(P\d+[DMY]) from ([a-z_]+)$/.exec(basis);
   if (timed?.[1] && timed[2])
-    return { rules: [{ keep: timed[1], from: timed[2], action: "delete" }], export: exported };
+    return {
+      rules: [{ keep: timed[1], from: timed[2], action: "delete", ...objectRule }],
+      export: exported,
+    };
   return undefined;
 }
 
