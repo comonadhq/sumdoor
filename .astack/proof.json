@@ -528,7 +528,8 @@
     "callersKnow": [
       "Supply diagnostics from the actual typed rule evaluations.",
       "Keep pending and advisory notes distinct from strict diagnostics.",
-      "The explicit-empty Studio setting is a separately controlled precondition."
+      "The explicit-empty Studio setting is a separately controlled precondition.",
+      "Supply the complete source/configuration universe separately from explicit policy roots to analyzedSources."
     ],
     "deletionTest": "Deleting gateExit duplicates the strict failure predicate among CLI callers. Removing rule modules duplicates their domain comparisons.",
     "alternatives": [
@@ -571,7 +572,8 @@
       "The finite model abstracts parser and rule results as diagnostic presence. All concrete refusal classes require separate controls.",
       "SQL drift and CLI behavior run through their actual tools, not this report model.",
       "Configuration preservation is checked by the explicit bounded diff, renderer equality and pinned CLI sentinel evidence.",
-      "The finite closure model assumes authentic resolved runtime edges and root classification. It does not prove parser/import resolution completeness or compiler binding correctness."
+      "The finite closure model assumes authentic resolved runtime edges and root classification. It does not prove parser/import resolution completeness or compiler binding correctness.",
+      "The closure projection assumes the full configuration universe reaches resolution unchanged. model-analysis-context supplies real consumer evidence; no model state proves configuration discovery or caller integration."
     ]
   },
   "model": {
@@ -616,6 +618,7 @@
     "No hosted, readiness, Shipping, clean-stop or merge conclusion follows from this model.",
     "The report model assumes truthful fixture subprocess results. It proves no network namespace isolation, platform equivalence, or fixture completeness. The unchanged fixture assertions and owned collision controls supply direct evidence.",
     "ClosureExact, OriginRetained and UnrelatedExcluded check the bounded traversal after edge discovery, not every source-language feature or loader.",
-    "FixturePortsOwned assumes the per-namespace kernel reservation is applied. The deterministic kernel read-back and real-listener controls provide concrete evidence; the finite model does not prove Linux TCP behavior."
+    "FixturePortsOwned assumes the per-namespace kernel reservation is applied. The deterministic kernel read-back and real-listener controls provide concrete evidence; the finite model does not prove Linux TCP behavior.",
+    "The model assumes truthful configuration and policy-root inputs. Root alias, app alias, relative import and benign model correspondence remain separate exported-consumer controls."
   ]
 }

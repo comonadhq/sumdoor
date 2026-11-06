@@ -13,6 +13,7 @@ import {
   normalize,
   outerExpression,
   owningFunction,
+  productionSource,
   reference,
   referenceSyntax,
   resolveImport,
@@ -420,7 +421,9 @@ export async function catalogueEditAllowed(
   if (!namespace || text === undefined) return false;
   const own = laneSection(text, lane);
   if (!own) return false;
-  const file = (await analyzedSources(new Map([[registryPath, text]]))).files.get(registryPath);
+  const file = (await analyzedSources(new Map([[registryPath, text]]), [registryPath])).files.get(
+    registryPath,
+  );
   if (!file) return false;
   let seen = false;
   let foreign = false;
@@ -458,7 +461,11 @@ export function sharedEditAllowed(before: string, after: string, lane: string): 
 }
 
 export async function checkBoundaries(files: Sources, contract: string): Promise<GateReport> {
-  return boundaryReport(files, await analyzedSources(files), contract);
+  return boundaryReport(
+    files,
+    await analyzedSources(files, [...files.keys()].filter(productionSource)),
+    contract,
+  );
 }
 
 export function boundaryReport(

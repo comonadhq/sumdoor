@@ -8,6 +8,7 @@ import {
   imports,
   mutationTargets,
   normalize,
+  productionSource,
   referenceSyntax,
   type Sources,
   sameBinding,
@@ -137,6 +138,10 @@ function constrainedGateway(body: ts.Node): boolean {
   return result.valid && !result.falls && result.returns;
 }
 
+function modelSource(path: string): boolean {
+  return /^(apps|packages)\//.test(path);
+}
+
 export async function checkModels(files: Sources): Promise<GateReport> {
   const diagnostics: string[] = [];
   for (const [path, text] of files) {
@@ -160,11 +165,11 @@ export async function checkModels(files: Sources): Promise<GateReport> {
     };
     inspect(decoded);
   }
-  const analysis = await analyzedSources(
-    new Map([...files].filter(([path]) => /^(apps|packages)\//.test(path))),
-  );
+  const roots = [...files.keys()].filter((path) => productionSource(path) && modelSource(path));
+  const analysis = await analyzedSources(files, roots);
   diagnostics.push(...analysis.diagnostics);
   for (const [path, file] of analysis.files) {
+    if (!modelSource(path)) continue;
     const fail = (reason: string) => diagnostics.push(`${path}: ${reason}`);
     const gatewayNames = new Set(["gateway"]);
     const helperNames: ts.Identifier[] = [];

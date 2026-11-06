@@ -342,3 +342,26 @@ test("[control:model-production-closure] imported fixture bodies retain current 
   files.set("apps/api/src/probe.ts", 'export const marker="unrelated";');
   expect((await checkModels(files)).diagnostics).toEqual([]);
 });
+
+test("[control:model-analysis-context] policy roots do not discard root alias configuration", async () => {
+  const entry = "apps/api/src/probe.ts";
+  const helper = "apps/api/src/helper.test.ts";
+  for (const [config, specifier, model, refused] of [
+    ["tsconfig.json", "@selected", "claude-3-haiku-20240307", true],
+    ["apps/api/tsconfig.json", "@selected", "claude-3-haiku-20240307", true],
+    ["tsconfig.json", "./helper.test.ts", "claude-3-haiku-20240307", true],
+    ["tsconfig.json", "@selected", "SYNTHETIC_ALLOWED_MARKER", false],
+  ] as const) {
+    const target =
+      config === "tsconfig.json" ? "./apps/api/src/helper.test.ts" : "./src/helper.test.ts";
+    const files = new Map([
+      [entry, `import {value} from '${specifier}'; console.log(value);`],
+      [helper, `export const value='${model}';`],
+      [config, JSON.stringify({ compilerOptions: { paths: { "@selected": [target] } } })],
+      ["tooling/unrelated.ts", 'export const model="claude-3-haiku-20240307";'],
+    ]);
+    expect((await checkModels(files)).diagnostics).toEqual(
+      refused ? [`${helper}: refused model id claude-3-haiku-20240307`] : [],
+    );
+  }
+});

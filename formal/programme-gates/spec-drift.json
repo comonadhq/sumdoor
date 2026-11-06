@@ -103,7 +103,8 @@
         "model-lexical",
         "gateway-binding-lifetime",
         "model-call-discovery",
-        "model-production-closure"
+        "model-production-closure",
+        "model-analysis-context"
       ]
     },
     {

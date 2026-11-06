@@ -129,11 +129,12 @@ function sourceRuntime(path: string): ResolutionRuntime {
       : "bun";
 }
 
-export async function analyzedSources(sources: Sources): Promise<SourceAnalysis> {
+export async function analyzedSources(
+  sources: Sources,
+  roots: readonly string[],
+): Promise<SourceAnalysis> {
   const syntax = await sourceSyntax(sources);
-  const queue = [...sources.keys()]
-    .filter(productionSource)
-    .map((path) => ({ path, runtime: sourceRuntime(path) }));
+  const queue = roots.map((path) => ({ path, runtime: sourceRuntime(path) }));
   const visited = new Set<string>();
   const selected = new Set<string>();
   const diagnostics: string[] = [];

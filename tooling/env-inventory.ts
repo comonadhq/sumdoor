@@ -313,7 +313,7 @@ export async function checkEnvironment(sources: Sources): Promise<GateReport> {
   const inventory = sources.get("docs/DEPLOYMENT.md");
   if (!inventory)
     return { diagnostics: ["env-inventory: missing docs/DEPLOYMENT.md"], pending: [] };
-  const analysis = await analyzedSources(sources);
+  const analysis = await analyzedSources(sources, [...sources.keys()].filter(productionSource));
   const parsed = analysis.files;
   const reads: Read[] = [];
   const diagnostics: string[] = [...analysis.diagnostics];

@@ -354,3 +354,20 @@ GateReport/gateExit report safety remains modeled separately. No custom composit
 The runner derives per-namespace reservations from shared fixture bases. The control compares those ports with actual kernel range/reservation read-backs.
 The namespace stays network-none, with no host sysctl change, no changed deadline and unchanged real IPv4/IPv6 refusal assertions.
 FixturePortsOwned checks a bounded allocated/unallocated projection. It assumes the observed namespace reservation; concrete kernel/self-connection/listener controls remain necessary.
+
+
+### Complete analysis context and explicit policy roots
+
+`analyzedSources` receives the full source/configuration map and a separate required policy-root list.
+Environment and general boundary callers keep their existing production-root selectors without truncating metadata.
+The registry catalogue call intentionally supplies a single syntax fragment and its explicit root.
+The model caller selects production roots within apps/packages and keeps its existing apps/packages body policy.
+Root configuration, package metadata and imported eligible source remain available to the shared resolver.
+No legacy implicit-root API remains. Runtime origins, type-only exclusion, cycle handling and binding resource lifetimes remain unchanged.
+`model-analysis-context` pairs a root-configured alias with app-local, relative-import and benign controls, plus an unrelated tooling refusal sentinel.
+The typed composition is complete `Sources` plus explicit roots to `SourceAnalysis`, then the existing policy to `GateReport`, then `gateExit`.
+Parser effects remain at the existing compiler edge. No custom algebra or new provider authority is introduced.
+DS-179 still governs the model policy. T33 caller-presence and module exclusivity remain future work.
+The unchanged finite closure model assumes authentic configuration, policy roots and resolved edges.
+It proves bounded traversal after discovery, not metadata discovery, complete import resolution or consumer integration.
+Fresh positive, negative and restored proof remains required alongside the concrete consumer controls.
