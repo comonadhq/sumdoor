@@ -691,3 +691,16 @@ Erasing the reference summary maps ReferenceClassify to stutter and retains all 
 The category laws, owner-fact quotient, independent-projection order and fixed deadline remain unchanged.
 The model assumes authentic parsed slots. It proves no full source language, arbitrary value flow, real DB/SDK behavior, binding identity or process authority.
 Exact/static compatibility and the absence of new writer admission remain separate direct evidence.
+
+
+### Constant classifier evaluation
+
+RetentionClassify, WrapperClassify, QueryClassify and ReferenceClassify use pure finite constant outcomes during state exploration.
+Each Boolean-indexed constant map retains both original mutation choices. Ordinary function application selects the same original outcome for each flag.
+The selected outcome equals the original action expression for each Boolean flag. Guards, mutation sites and UNCHANGED tuples remain unchanged.
+State variables, Init, Next, input bounds, invariants and configuration remain unchanged. The optimization removes repeated evaluation, not reachable behavior.
+The current positive, all five named negative controls and restored positive must retain their original results and complete state counts.
+The fixed proof deadline, heap, worker count, tool pins and hosted admission requirements remain unchanged.
+Typed composition is a Boolean flag to the identical pure outcome record to the existing transition assignment.
+The maps have no I/O or new domain authority. Existing parsed-fact assumptions and ADR obligations still apply.
+Local timing and semantic equivalence do not establish hosted performance, scanner completeness, readiness or merge authority.

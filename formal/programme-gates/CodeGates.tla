@@ -178,18 +178,21 @@ RetentionCases == {"timed", "space_life", "global", "revoked-two", "revoked-thre
                   \X BOOLEAN \X BOOLEAN \X BOOLEAN \X {"complete", "unsupported"}
 RetentionExpected(input) == input[7] = "complete" /\ input[2] = input[3]
                             /\ input[4] /\ input[5] = input[6]
+RetentionClassifyOutcome(objectsRetained) ==
+  LET observed == [input \in RetentionCases |->
+           input[7] = "complete" /\ (IF objectsRetained THEN input[2] ELSE "none") = input[3]
+             /\ input[4] /\ input[5] = input[6]]
+  IN [checked |-> TRUE,
+          exact |-> \A input \in RetentionCases : observed[input] = RetentionExpected(input),
+          matchingAllowed |-> \A input \in RetentionCases : RetentionExpected(input) => observed[input],
+          unsupportedRefused |-> \A input \in RetentionCases : input[7] = "unsupported" => ~observed[input]]
+RetentionClassifyValues == [choice \in BOOLEAN |-> RetentionClassifyOutcome(choice)]
+
 RetentionClassify ==
   /\ PrivacyReady /\ privacy.environment.checked /\ ~privacy.retention.checked
   /\ LET objectsRetained == TRUE
-         observed == [input \in RetentionCases |->
-           input[7] = "complete" /\ (IF objectsRetained THEN input[2] ELSE "none") = input[3]
-             /\ input[4] /\ input[5] = input[6]]
-     IN privacy' = [privacy EXCEPT !.retention = [checked |-> TRUE,
-          exact |-> \A input \in RetentionCases : observed[input] = RetentionExpected(input),
-          matchingAllowed |-> \A input \in RetentionCases : RetentionExpected(input) => observed[input],
-          unsupportedRefused |-> \A input \in RetentionCases : input[7] = "unsupported" => ~observed[input]]]
+     IN privacy' = [privacy EXCEPT !.retention = RetentionClassifyValues[objectsRetained]]
   /\ UNCHANGED <<baseVars, context>>
-
 
 WrapperMethods == {"select", "insert", "update", "delete", "execute"}
 WrapperForms == {"direct", "element", "optional-member", "optional-element", "optional-call", "nonnull", "factory-nonnull", "nested-nonnull", "wrapped"}
@@ -197,19 +200,22 @@ UnsupportedWrapperForms == {"optional-member", "optional-element", "nonnull", "f
 WrapperInputs == ({"jobs", "api"} \X (WrapperMethods \cup {"get"}) \X WrapperForms)
                  \cup ({"jobs", "api"} \X {"select", "get"} \X {"free"})
 WrapperExpected(input) == input[1] = "jobs" /\ input[2] \in WrapperMethods /\ input[3] # "free"
-WrapperClassify ==
-  /\ PrivacyReady /\ privacy.retention.checked /\ ~privacy.wrapper.checked
-  /\ LET unsupportedNamesRetained == TRUE
-         names == [input \in WrapperInputs |->
+WrapperClassifyOutcome(unsupportedNamesRetained) ==
+  LET names == [input \in WrapperInputs |->
            IF input[3] = "free" \/ (~unsupportedNamesRetained /\ input[3] \in UnsupportedWrapperForms)
            THEN "none" ELSE input[2]]
          refused == [input \in WrapperInputs |-> input[1] = "jobs" /\ names[input] \in WrapperMethods]
-     IN privacy' = [privacy EXCEPT !.wrapper = [checked |-> TRUE,
+  IN [checked |-> TRUE,
           namesExact |-> \A input \in WrapperInputs : names[input] = (IF input[3] = "free" THEN "none" ELSE input[2]),
           databaseRefused |-> \A input \in WrapperInputs : WrapperExpected(input) => refused[input],
-          ordinaryAllowed |-> \A input \in WrapperInputs : ~WrapperExpected(input) => ~refused[input]]]
-  /\ UNCHANGED <<baseVars, context>>
+          ordinaryAllowed |-> \A input \in WrapperInputs : ~WrapperExpected(input) => ~refused[input]]
+WrapperClassifyValues == [choice \in BOOLEAN |-> WrapperClassifyOutcome(choice)]
 
+WrapperClassify ==
+  /\ PrivacyReady /\ privacy.retention.checked /\ ~privacy.wrapper.checked
+  /\ LET unsupportedNamesRetained == TRUE
+     IN privacy' = [privacy EXCEPT !.wrapper = WrapperClassifyValues[unsupportedNamesRetained]]
+  /\ UNCHANGED <<baseVars, context>>
 
 QuerySyntaxes == {"static", "optional-member", "nonnull", "computed-unknown", "optional-call"}
 QueryCases == {input \in (BOOLEAN \X BOOLEAN \X BOOLEAN \X QuerySyntaxes \X {"known", "unknown", "other"} \X {"supported", "unsupported"}) :
@@ -217,19 +223,22 @@ QueryCases == {input \in (BOOLEAN \X BOOLEAN \X BOOLEAN \X QuerySyntaxes \X {"kn
                 ELSE input[4] # "computed-unknown"}
 QueryCandidateExpected(input) == input[5] \in {"known", "unknown"} /\ (input[1] \/ input[2] \/ input[3])
 QueryUnsupported(input) == input[4] # "static" \/ input[6] = "unsupported"
-QueryClassify ==
-  /\ PrivacyReady /\ privacy.wrapper.checked /\ ~privacy.query.checked
-  /\ LET unsupportedReceiverRetained == TRUE
-         candidates == [input \in QueryCases |->
+QueryClassifyOutcome(unsupportedReceiverRetained) ==
+  LET candidates == [input \in QueryCases |->
            input[5] \in {"known", "unknown"} /\
              ((input[1] /\ (unsupportedReceiverRetained \/ input[4] \notin {"optional-member", "nonnull", "computed-unknown"})) \/ input[2] \/ input[3])]
          refused == [input \in QueryCases |-> candidates[input] /\ QueryUnsupported(input)]
-     IN privacy' = [privacy EXCEPT !.query = [checked |-> TRUE,
+  IN [checked |-> TRUE,
           discoveryExact |-> \A input \in QueryCases : candidates[input] = QueryCandidateExpected(input),
           unsupportedRefused |-> \A input \in QueryCases : QueryCandidateExpected(input) /\ QueryUnsupported(input) => refused[input],
-          unrelatedAllowed |-> \A input \in QueryCases : ~QueryCandidateExpected(input) => ~refused[input]]]
-  /\ UNCHANGED <<baseVars, context>>
+          unrelatedAllowed |-> \A input \in QueryCases : ~QueryCandidateExpected(input) => ~refused[input]]
+QueryClassifyValues == [choice \in BOOLEAN |-> QueryClassifyOutcome(choice)]
 
+QueryClassify ==
+  /\ PrivacyReady /\ privacy.wrapper.checked /\ ~privacy.query.checked
+  /\ LET unsupportedReceiverRetained == TRUE
+     IN privacy' = [privacy EXCEPT !.query = QueryClassifyValues[unsupportedReceiverRetained]]
+  /\ UNCHANGED <<baseVars, context>>
 
 KnownReferencePart(name) == [kind |-> "known", name |-> name]
 ReferenceGap == [kind |-> "gap", name |-> ""]
@@ -252,14 +261,18 @@ ReferenceInputs == ReferenceCases \X {"static", "unsupported"}
 HasReferenceGap(parts) == \E index \in DOMAIN parts : parts[index].kind = "gap"
 ReferenceReceiver(parts) == \E index \in DOMAIN parts : parts[index].kind = "known" /\ parts[index].name \in {"db", "Db", "database"}
 LastReferencePart(parts) == IF 3 \in DOMAIN parts THEN parts[3] ELSE IF 2 \in DOMAIN parts THEN parts[2] ELSE IF 1 \in DOMAIN parts THEN parts[1] ELSE ReferenceGap
+ReferenceClassifyOutcome(partialPartsRetained) ==
+  LET observed == [input \in ReferenceInputs |-> IF partialPartsRetained \/ ~HasReferenceGap(input[1].parts) THEN input[1].parts ELSE <<>>]
+  IN [checked |-> TRUE,
+          receiverRetained |-> \A input \in ReferenceInputs : input[1].receiver => ReferenceReceiver(observed[input]),
+          finalPreserved |-> \A input \in ReferenceInputs : LastReferencePart(observed[input]) = input[1].final,
+          unrelatedExcluded |-> \A input \in ReferenceInputs : ~input[1].receiver => ~ReferenceReceiver(observed[input])]
+ReferenceClassifyValues == [choice \in BOOLEAN |-> ReferenceClassifyOutcome(choice)]
+
 ReferenceClassify ==
   /\ PrivacyReady /\ privacy.query.checked /\ ~privacy.reference.checked
   /\ LET partialPartsRetained == TRUE
-         observed == [input \in ReferenceInputs |-> IF partialPartsRetained \/ ~HasReferenceGap(input[1].parts) THEN input[1].parts ELSE <<>>]
-     IN privacy' = [privacy EXCEPT !.reference = [checked |-> TRUE,
-          receiverRetained |-> \A input \in ReferenceInputs : input[1].receiver => ReferenceReceiver(observed[input]),
-          finalPreserved |-> \A input \in ReferenceInputs : LastReferencePart(observed[input]) = input[1].final,
-          unrelatedExcluded |-> \A input \in ReferenceInputs : ~input[1].receiver => ~ReferenceReceiver(observed[input])]]
+     IN privacy' = [privacy EXCEPT !.reference = ReferenceClassifyValues[partialPartsRetained]]
   /\ UNCHANGED <<baseVars, context>>
 
 PrivacyChoose ==
