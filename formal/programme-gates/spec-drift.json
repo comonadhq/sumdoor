@@ -51,7 +51,8 @@
         "boundary-production-closure",
         "boundary-wrapper-discovery",
         "boundary-query-discovery",
-        "boundary-query-static-mode"
+        "boundary-query-static-mode",
+        "boundary-query-partial"
       ]
     },
     {

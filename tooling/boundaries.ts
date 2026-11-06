@@ -74,6 +74,14 @@ function querySyntax(input: ts.Node): ReturnType<typeof memberSyntax> {
   return memberSyntax(node);
 }
 
+function queryDiscoveryParts(input: ts.Node): readonly (string | undefined)[] {
+  const node = normalize(input);
+  if (ts.isNonNullExpression(node)) return queryDiscoveryParts(node.expression);
+  if (ts.isIdentifier(node)) return [node.text];
+  const syntax = querySyntax(node);
+  return syntax ? [...queryDiscoveryParts(syntax.receiver), syntax.name] : [undefined];
+}
+
 type Origin = { readonly kind: "known"; readonly name: string } | { readonly kind: "unsupported" };
 function declaredOrigin(value: ts.Node, analysis: SourceAnalysis, module: RegExp): Origin {
   const normalized = normalize(value);
@@ -704,11 +712,12 @@ export function boundaryReport(
         if (target) {
           const origin = declaredOrigin(target, analysis, /^@nech\/db(?:\/|$)/);
           if (origin.kind === "known" && globalTarget(origin.name)) return true;
-          if (globalTarget(referenceSyntax(target)?.path.at(-1) ?? "")) return true;
+          if (globalTarget(queryDiscoveryParts(target).at(-1) ?? "")) return true;
         }
         const syntax = querySyntax(node.expression);
-        const receiver = syntax ? (referenceSyntax(syntax.receiver)?.path ?? []) : [];
-        if (receiver.some((part) => /^(?:db|database)$/i.test(part))) return true;
+        const receiver = syntax ? queryDiscoveryParts(syntax.receiver) : [];
+        if (receiver.some((part) => part !== undefined && /^(?:db|database)$/i.test(part)))
+          return true;
         if (
           queryCalls(node, "discovery").some((call) =>
             ["set", "values", "where", "returning"].includes(

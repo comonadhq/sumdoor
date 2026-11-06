@@ -230,8 +230,40 @@ QueryClassify ==
           unrelatedAllowed |-> \A input \in QueryCases : ~QueryCandidateExpected(input) => ~refused[input]]]
   /\ UNCHANGED <<baseVars, context>>
 
+
+KnownReferencePart(name) == [kind |-> "known", name |-> name]
+ReferenceGap == [kind |-> "gap", name |-> ""]
+ReferenceCases == {
+  [parts |-> <<KnownReferencePart("db"), KnownReferencePart("client")>>, receiver |-> TRUE, final |-> KnownReferencePart("client")],
+  [parts |-> <<KnownReferencePart("db"), ReferenceGap>>, receiver |-> TRUE, final |-> ReferenceGap],
+  [parts |-> <<KnownReferencePart("db"), ReferenceGap, ReferenceGap>>, receiver |-> TRUE, final |-> ReferenceGap],
+  [parts |-> <<KnownReferencePart("holder"), ReferenceGap, KnownReferencePart("db")>>, receiver |-> TRUE, final |-> KnownReferencePart("db")],
+  [parts |-> <<KnownReferencePart("catalogue"), ReferenceGap, KnownReferencePart("fxRates")>>, receiver |-> FALSE, final |-> KnownReferencePart("fxRates")],
+  [parts |-> <<KnownReferencePart("fxRates"), ReferenceGap>>, receiver |-> FALSE, final |-> ReferenceGap],
+  [parts |-> <<KnownReferencePart("local"), KnownReferencePart("db.client"), ReferenceGap>>, receiver |-> FALSE, final |-> ReferenceGap],
+  [parts |-> <<ReferenceGap, ReferenceGap>>, receiver |-> FALSE, final |-> ReferenceGap],
+  [parts |-> <<KnownReferencePart("cache"), ReferenceGap>>, receiver |-> FALSE, final |-> ReferenceGap],
+  [parts |-> <<KnownReferencePart("database"), ReferenceGap>>, receiver |-> TRUE, final |-> ReferenceGap],
+  [parts |-> <<KnownReferencePart("Db"), ReferenceGap>>, receiver |-> TRUE, final |-> ReferenceGap],
+  [parts |-> <<KnownReferencePart("local"), KnownReferencePart("db.client")>>, receiver |-> FALSE, final |-> KnownReferencePart("db.client")],
+  [parts |-> <<KnownReferencePart("catalogue"), KnownReferencePart("fxRates")>>, receiver |-> FALSE, final |-> KnownReferencePart("fxRates")]
+}
+ReferenceInputs == ReferenceCases \X {"static", "unsupported"}
+HasReferenceGap(parts) == \E index \in DOMAIN parts : parts[index].kind = "gap"
+ReferenceReceiver(parts) == \E index \in DOMAIN parts : parts[index].kind = "known" /\ parts[index].name \in {"db", "Db", "database"}
+LastReferencePart(parts) == IF 3 \in DOMAIN parts THEN parts[3] ELSE IF 2 \in DOMAIN parts THEN parts[2] ELSE IF 1 \in DOMAIN parts THEN parts[1] ELSE ReferenceGap
+ReferenceClassify ==
+  /\ PrivacyReady /\ privacy.query.checked /\ ~privacy.reference.checked
+  /\ LET partialPartsRetained == TRUE
+         observed == [input \in ReferenceInputs |-> IF partialPartsRetained \/ ~HasReferenceGap(input[1].parts) THEN input[1].parts ELSE <<>>]
+     IN privacy' = [privacy EXCEPT !.reference = [checked |-> TRUE,
+          receiverRetained |-> \A input \in ReferenceInputs : input[1].receiver => ReferenceReceiver(observed[input]),
+          finalPreserved |-> \A input \in ReferenceInputs : LastReferencePart(observed[input]) = input[1].final,
+          unrelatedExcluded |-> \A input \in ReferenceInputs : ~input[1].receiver => ~ReferenceReceiver(observed[input])]]
+  /\ UNCHANGED <<baseVars, context>>
+
 PrivacyChoose ==
-  /\ PrivacyReady /\ privacy.key = "unselected" /\ privacy.binaryChecked /\ privacy.environment.checked /\ privacy.retention.checked /\ privacy.wrapper.checked /\ privacy.query.checked
+  /\ PrivacyReady /\ privacy.key = "unselected" /\ privacy.binaryChecked /\ privacy.environment.checked /\ privacy.retention.checked /\ privacy.wrapper.checked /\ privacy.query.checked /\ privacy.reference.checked
   /\ LET ownerFacts ==
        { LET governedOwner == owner \in PrivacyOwners
          IN [expected |-> owner # "other", discovered |-> governedOwner]
@@ -240,7 +272,7 @@ PrivacyChoose ==
        /\ (fact.expected \/ key = "benign")
        /\ privacy' = [key |-> key, value |-> value, checked |-> FALSE,
                        ownerExpected |-> fact.expected, ownerDiscovered |-> fact.discovered,
-                       discovered |-> FALSE, rejected |-> FALSE, binaryChecked |-> privacy.binaryChecked, binaryWrites |-> privacy.binaryWrites, environment |-> privacy.environment, retention |-> privacy.retention, wrapper |-> privacy.wrapper, query |-> privacy.query]
+                       discovered |-> FALSE, rejected |-> FALSE, binaryChecked |-> privacy.binaryChecked, binaryWrites |-> privacy.binaryWrites, environment |-> privacy.environment, retention |-> privacy.retention, wrapper |-> privacy.wrapper, query |-> privacy.query, reference |-> privacy.reference]
   /\ UNCHANGED <<baseVars, context>>
 PrivacyEvaluate ==
   /\ PrivacyReady /\ privacy.key # "unselected" /\ ~privacy.checked
@@ -249,6 +281,10 @@ PrivacyEvaluate ==
           !.rejected = privacy.ownerDiscovered /\ ((privacy.key = "unresolved") \/ (knownGateway /\ privacy.value = "raw"))]
   /\ UNCHANGED <<baseVars, context>>
 PrivacyType ==
+  /\ privacy.reference.checked \in BOOLEAN
+  /\ privacy.reference.receiverRetained \in BOOLEAN
+  /\ privacy.reference.finalPreserved \in BOOLEAN
+  /\ privacy.reference.unrelatedExcluded \in BOOLEAN
   /\ privacy.query.checked \in BOOLEAN
   /\ privacy.query.discoveryExact \in BOOLEAN
   /\ privacy.query.unsupportedRefused \in BOOLEAN
@@ -278,6 +314,9 @@ PrivacyType ==
   /\ privacy.checked \in BOOLEAN
   /\ privacy.discovered \in BOOLEAN
   /\ privacy.rejected \in BOOLEAN
+KnownReceiverPartsRetained == privacy.reference.checked => privacy.reference.receiverRetained
+FinalReferencePartPreserved == privacy.reference.checked => privacy.reference.finalPreserved
+UnrelatedReceiverPartsExcluded == privacy.reference.checked => privacy.reference.unrelatedExcluded
 UnsupportedQueriesRefused == privacy.query.checked => privacy.query.unsupportedRefused
 QueryDiscoveryExact == privacy.query.checked => privacy.query.discoveryExact
 UnrelatedQueriesAllowed == privacy.query.checked => privacy.query.unrelatedAllowed
@@ -317,7 +356,7 @@ Init == /\ reserved = {"test"}
         /\ schemaChecked = FALSE
         /\ discovered = "unexamined"
         /\ context \in ContextInit
-        /\ privacy = [key |-> "unselected", value |-> "none", checked |-> FALSE, ownerExpected |-> FALSE, ownerDiscovered |-> FALSE, discovered |-> FALSE, rejected |-> FALSE, binaryChecked |-> FALSE, binaryWrites |-> {}, environment |-> [checked |-> FALSE, apiOrdinaryAllowed |-> FALSE, apiForbiddenRefused |-> FALSE, authenticOrigins |-> FALSE, exactNames |-> FALSE, exactPolicy |-> FALSE], retention |-> [checked |-> FALSE, exact |-> FALSE, matchingAllowed |-> FALSE, unsupportedRefused |-> FALSE], wrapper |-> [checked |-> FALSE, namesExact |-> FALSE, databaseRefused |-> FALSE, ordinaryAllowed |-> FALSE], query |-> [checked |-> FALSE, discoveryExact |-> FALSE, unsupportedRefused |-> FALSE, unrelatedAllowed |-> FALSE]]
+        /\ privacy = [key |-> "unselected", value |-> "none", checked |-> FALSE, ownerExpected |-> FALSE, ownerDiscovered |-> FALSE, discovered |-> FALSE, rejected |-> FALSE, binaryChecked |-> FALSE, binaryWrites |-> {}, environment |-> [checked |-> FALSE, apiOrdinaryAllowed |-> FALSE, apiForbiddenRefused |-> FALSE, authenticOrigins |-> FALSE, exactNames |-> FALSE, exactPolicy |-> FALSE], retention |-> [checked |-> FALSE, exact |-> FALSE, matchingAllowed |-> FALSE, unsupportedRefused |-> FALSE], wrapper |-> [checked |-> FALSE, namesExact |-> FALSE, databaseRefused |-> FALSE, ordinaryAllowed |-> FALSE], query |-> [checked |-> FALSE, discoveryExact |-> FALSE, unsupportedRefused |-> FALSE, unrelatedAllowed |-> FALSE], reference |-> [checked |-> FALSE, receiverRetained |-> FALSE, finalPreserved |-> FALSE, unrelatedExcluded |-> FALSE]]
 Evaluate == /\ ~checked
             /\ exitCode' = IF mode = "strict" /\ violations THEN 1 ELSE 0
             /\ reported' = IF mode = "strict" THEN IF violations THEN "fail" ELSE "pass" ELSE mode
@@ -342,7 +381,7 @@ Allocate == /\ ~allocated
             /\ automaticPort' \in ({"test", "free"} \ reserved)
             /\ allocated' = TRUE
             /\ UNCHANGED <<privacy, context, reserved, rootRuntime, frontier, visited, selected, closureChecked, mode, violations, studioSetting, checked, exitCode, reported, sqlKind, schemaChecked, discovered>>
-Next == BinaryClassify \/ EnvironmentClassify \/ RetentionClassify \/ WrapperClassify \/ QueryClassify \/ PrivacyChoose \/ PrivacyEvaluate \/ ContextOpaque \/ ContextSetting \/ ContextBegin \/ ContextBoundary \/ ContextLocal \/ ContextFinal \/ Allocate \/ Discover \/ Evaluate \/ Walk \/ Finish \/ (checked /\ closureChecked /\ UNCHANGED vars)
+Next == BinaryClassify \/ EnvironmentClassify \/ RetentionClassify \/ WrapperClassify \/ QueryClassify \/ ReferenceClassify \/ PrivacyChoose \/ PrivacyEvaluate \/ ContextOpaque \/ ContextSetting \/ ContextBegin \/ ContextBoundary \/ ContextLocal \/ ContextFinal \/ Allocate \/ Discover \/ Evaluate \/ Walk \/ Finish \/ (checked /\ closureChecked /\ UNCHANGED vars)
 Spec == Init /\ [][Next]_vars
 TypeOK == /\ PrivacyType
           /\ ContextType

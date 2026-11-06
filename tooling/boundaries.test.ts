@@ -814,3 +814,38 @@ test("[control:boundary-query-static-mode] Category authorization retains its st
     });
   }
 });
+
+test("[control:boundary-query-partial] unresolved intermediates retain discovery facts without inventing final components", async () => {
+  const path = "apps/api/src/services/fx/jobs/daily.ts";
+  const pending = [
+    "ui-never-imports-services: guarded layer not built",
+    "jobs-wrap-services-only: guarded layer not built",
+    "routers-are-thin: guarded layer not built",
+    "descriptors-from-registry-only: guarded layer not built",
+    "money-through-minor-units: guarded layer not built",
+    "events-are-catalogued: guarded layer not built",
+    "pure-packages-have-no-io: guarded layer not built",
+  ];
+  for (const [expression, governed] of [
+    ["db.client.update(table)", true],
+    ["db[key].update(table)", true],
+    ["db[key][key].update(table)", true],
+    ["holder[key].db.update(table)", true],
+    ["client.update(catalogue[key].fxRates)", true],
+    ["client.update(fxRates[key])", false],
+    ['local["db.client"][key].update(table)', false],
+    ["opaqueFactory(db)[key].update(table)", false],
+    ["cache[key].get(table)", false],
+  ] as const) {
+    const source =
+      'const calls:string[]=[];const table={id:"ids"};const key="client";const leaf={update(value:typeof table){calls.push("update");return value.id;}};const layer={client:leaf,update:leaf.update};const db={client:layer};const holder={client:{db:leaf}};const catalogue={client:{fxRates:table}};const fxRates={client:table};const client=leaf;const local={"db.client":{client:leaf}};const cache={client:{get(value:typeof table){calls.push("get");return value.id;}}};function opaqueFactory(_value:typeof db){return {client:leaf};}' +
+      expression +
+      "; export {};";
+    expect(await checkBoundaries(new Map([[path, source]]), contract)).toEqual({
+      diagnostics: governed
+        ? [`${path}: globals-written-by-platform-or-jobs: unsupported table origin`]
+        : [],
+      pending,
+    });
+  }
+});
