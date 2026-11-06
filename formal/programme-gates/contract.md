@@ -462,7 +462,7 @@ Typed composition is parsed/bound key facts to privacy policy, GateReport and ga
 ADR 0022 D7 and DS-179 remain authoritative. Fresh strict compiler/runtime object fixtures establish syntax and key meaning without SDK calls.
 The privacy projection selects every declared key/value case after independent context completion, avoiding redundant initialization products without dropping privacy inputs.
 GatewayPrivacyRefused, GatewayKeyDiscovered and GatewayPrivacyAllowed check refusal, discovery and existing permitted cases.
-The earlier computed-key negative receipt remains retained. The PrivacyChoose owner-discovery negative remains retained. The current BinaryClassify negative treats every binary operator as an assignment.
+The earlier computed-key negative receipt remains retained. The PrivacyChoose owner-discovery negative remains retained. The BinaryClassify read-preservation negative remains retained.
 Every earlier report, closure, fixture-port, retention, snapshot and known-chain invariant remains checked.
 The model assumes authentic lexical/binding/helper facts. It proves no complete property evaluation, arbitrary object flow, SDK request or account-wide enforcement.
 The fixed deadline and independent-projection safety argument remain unchanged. No fairness/liveness property is added.
@@ -502,7 +502,29 @@ ADR 0022 D7 and DS-179 remain authoritative. No new I/O or custom algebra enters
 BinaryClassify evaluates the bounded comparison, coalescing, assignment and logical-assignment classes together.
 The classified write set remains in privacy state before the existing owner/key/value choices. All previous choices remain.
 GatewayBinaryReadsAllowed excludes pure reads from that set. GatewayBinaryWritesKept retains both supported write classes.
-The named negative classifies every binary operator as a write and violates GatewayBinaryReadsAllowed.
+The earlier BinaryClassify negative classifies every binary operator as a write and violates GatewayBinaryReadsAllowed.
 Erasing binaryWrites maps BinaryClassify to stutter and retains each earlier transition and observation.
 The model assumes authentic parsed operator/key/binding facts. It proves no complete language, receiver flow, SDK or account-wide behavior.
 Every earlier invariant, owner-fact quotient, input range, independent-projection order and fixed deadline remains unchanged.
+
+### Direct identifier target names
+
+`gateway-identifier-targets` uses targetName for direct assignment owners, direct mutation receivers and final member keys.
+After transparent normalization, an identifier target contributes its name. A property target contributes its member name.
+A computed member keeps the existing bounded static-string resolver, immutable lexical aliases and cycle protection.
+Every caller migrates from accessKeyText. No old literal-only reader or public source.ts API is added.
+The name of a target differs from its value. The reader does not follow identifier values or general receiver flow.
+Unknown keys in present identifier-named providerOptions assignments and mutations receive the same strict refusal as member targets.
+Known raw Gateway writes still refuse. Existing helper assignments, benign names and pure reads retain their behavior.
+Typed composition is parsed target/key/operator facts to owner discovery to privacy policy, GateReport and gateExit.
+ADR 0022 D7 and DS-179 remain authoritative. No new production I/O or custom algebra is added.
+
+The owner input set adds identifier-assignment and identifier-mutation. Every earlier owner/key/value input remains.
+The added inputs compose with all existing key/value choices and retain the owner-fact quotient.
+The current PrivacyChoose negative omits identifier owner discovery and violates GatewayOwnerDiscovered.
+Both binary invariants and every other previous invariant, bound, independent-projection order and fixed deadline remain.
+The model assumes authentic parsed target/key/operator/binding facts. It proves no complete language, object flow, SDK or account-wide behavior.
+
+Owner forms first produce expected/discovered facts as a set. Key/value choices then compose with that fact set.
+This factors duplicate syntactic derivations before composition. Every owner form still executes the same classification expression.
+The factored and unfactored privacy projections must have identical state images. No original input or safety observation is removed.

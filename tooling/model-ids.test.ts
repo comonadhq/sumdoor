@@ -486,3 +486,47 @@ test("[control:gateway-binary-operators] privacy write checks preserve pure comp
     expect(gateExit(report)).toBe(diagnostics.length === 0 ? 0 : 1);
   }
 });
+
+test("[control:gateway-identifier-targets] identifier owners retain direct assignment and mutation policy", async () => {
+  const raw = '{zeroDataRetention:false,only:["openai"]}';
+  const helper =
+    'function gatewayOptions(){return {gateway:{zeroDataRetention:true,only:["anthropic"]}};}';
+  const unknown = "providerOptions must use statically known string keys";
+  const refused = "providerOptions.gateway must call gatewayOptions()";
+  for (const [source, reason] of [
+    [
+      `function prepare(key:string){let providerOptions:Record<string,unknown>;providerOptions={[key]:${raw}};return providerOptions;}`,
+      unknown,
+    ],
+    [
+      `function prepare(key:string){let providerOptions:Record<string,unknown>;(providerOptions)={[key]:${raw}};return providerOptions;}`,
+      unknown,
+    ],
+    [
+      `let providerOptions:Record<string,unknown>={};export function update(key:string){providerOptions[key]=${raw};}`,
+      unknown,
+    ],
+    [`let providerOptions:Record<string,unknown>={};providerOptions.gateway=${raw};`, refused],
+    [
+      helper +
+        "let providerOptions:Record<string,unknown>={};providerOptions.gateway=gatewayOptions();",
+      undefined,
+    ],
+    [
+      "function prepare(key:string){let cache:Record<string,unknown>;cache={[key]:{enabled:false}};return cache;}",
+      undefined,
+    ],
+    [
+      helper +
+        "const providerOptions:Record<string,unknown>=gatewayOptions();const same=providerOptions.gateway===providerOptions.gateway;",
+      undefined,
+    ],
+  ] as const) {
+    const report = await checkModels(new Map([["apps/api/src/privacy-probe.ts", source]]));
+    expect(report).toEqual({
+      diagnostics: reason === undefined ? [] : [`apps/api/src/privacy-probe.ts: ${reason}`],
+      pending: [],
+    });
+    expect(gateExit(report)).toBe(reason === undefined ? 0 : 1);
+  }
+});

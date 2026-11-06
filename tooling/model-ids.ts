@@ -42,8 +42,9 @@ function propertyText(name: ts.PropertyName, analysis: SourceAnalysis): string |
       : undefined;
 }
 
-function accessKeyText(input: ts.Expression, analysis: SourceAnalysis): string | undefined {
+function targetName(input: ts.Expression, analysis: SourceAnalysis): string | undefined {
   const expression = normalize(input);
+  if (ts.isIdentifier(expression)) return expression.text;
   if (ts.isPropertyAccessExpression(expression) && !expression.questionDotToken)
     return expression.name.text;
   if (
@@ -342,7 +343,7 @@ export async function checkModels(files: Sources): Promise<GateReport> {
             : ts.isPropertyAssignment(owner)
               ? propertyText(owner.name, analysis)
               : isAssignment(owner)
-                ? accessKeyText(owner.left, analysis)
+                ? targetName(owner.left, analysis)
                 : undefined;
         if (containerName === "providerOptions")
           fail("providerOptions must use statically known string keys");
@@ -362,9 +363,9 @@ export async function checkModels(files: Sources): Promise<GateReport> {
         const target = normalize(node.left);
         if (
           (ts.isPropertyAccessExpression(target) || ts.isElementAccessExpression(target)) &&
-          accessKeyText(target.expression, analysis) === "providerOptions"
+          targetName(target.expression, analysis) === "providerOptions"
         ) {
-          const key = accessKeyText(target, analysis);
+          const key = targetName(target, analysis);
           if (key === undefined && ts.isElementAccessExpression(target))
             fail("providerOptions must use statically known string keys");
           if (

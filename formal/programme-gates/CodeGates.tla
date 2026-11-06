@@ -116,7 +116,7 @@ RetentionContextSound == ScannedSchema = "unknown" \/ ScannedSchema = ReferenceS
 ChainedContextExact == context.phase = 2 /\ context.continuation = "chain" => ScannedSchema = context.target
 
 PrivacyReady == ContextReady /\ context.phase = 3
-PrivacyOwners == {"member", "direct", "quoted-assignment", "alias-assignment", "wrapped-assignment", "alias-mutation"}
+PrivacyOwners == {"member", "direct", "quoted-assignment", "alias-assignment", "wrapped-assignment", "alias-mutation", "identifier-assignment", "identifier-mutation"}
 PrivacyKeys == {"identifier", "quoted", "computed", "constant", "unresolved", "benign"}
 BinaryOperators == {"comparison", "coalescing", "assignment", "logical-assignment"}
 AssignmentOperators == {"assignment", "logical-assignment"}
@@ -126,12 +126,15 @@ BinaryClassify ==
   /\ UNCHANGED <<baseVars, context>>
 PrivacyChoose ==
   /\ PrivacyReady /\ privacy.key = "unselected" /\ privacy.binaryChecked
-  /\ \E owner \in (PrivacyOwners \cup {"other"}), key \in PrivacyKeys, value \in {"raw", "helper"}:
-       /\ (owner # "other" \/ key = "benign")
-       /\ LET governedOwner == owner \in PrivacyOwners
-          IN privacy' = [key |-> key, value |-> value, checked |-> FALSE,
-                         ownerExpected |-> owner # "other", ownerDiscovered |-> governedOwner,
-                         discovered |-> FALSE, rejected |-> FALSE, binaryChecked |-> privacy.binaryChecked, binaryWrites |-> privacy.binaryWrites]
+  /\ LET ownerFacts ==
+       { LET governedOwner == owner \in PrivacyOwners
+         IN [expected |-> owner # "other", discovered |-> governedOwner]
+         : owner \in (PrivacyOwners \cup {"other"}) }
+     IN \E fact \in ownerFacts, key \in PrivacyKeys, value \in {"raw", "helper"}:
+       /\ (fact.expected \/ key = "benign")
+       /\ privacy' = [key |-> key, value |-> value, checked |-> FALSE,
+                       ownerExpected |-> fact.expected, ownerDiscovered |-> fact.discovered,
+                       discovered |-> FALSE, rejected |-> FALSE, binaryChecked |-> privacy.binaryChecked, binaryWrites |-> privacy.binaryWrites]
   /\ UNCHANGED <<baseVars, context>>
 PrivacyEvaluate ==
   /\ PrivacyReady /\ privacy.key # "unselected" /\ ~privacy.checked

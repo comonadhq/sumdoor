@@ -107,7 +107,8 @@
         "model-analysis-context",
         "gateway-property-keys",
         "gateway-assignment-keys",
-        "gateway-binary-operators"
+        "gateway-binary-operators",
+        "gateway-identifier-targets"
       ]
     },
     {
