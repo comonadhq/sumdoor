@@ -567,3 +567,22 @@ test("[control:model-environment-components] model origin and inventory retain r
     });
   }
 });
+
+test("[control:model-api-components] API recognition preserves component boundaries and opaque prefixes", async () => {
+  for (const [source, diagnostics] of [
+    ['const local={"files.create":()=>"ok"};local["files.create"]();', []],
+    [
+      'const client={files:{create:()=>"ok"}};client["files"]["create"]();',
+      ["apps/api/src/probe.ts: refused model API client.files.create"],
+    ],
+    [
+      'const root={"root.path":{files:{create:()=>"ok"}}};root["root.path"].files.create();',
+      ["apps/api/src/probe.ts: refused model API root.root.path.files.create"],
+    ],
+    ['const local={"client.files":{create:()=>"ok"}};local["client.files"].create();', []],
+  ] as const) {
+    const report = await checkModels(new Map([["apps/api/src/probe.ts", source]]));
+    expect(report).toEqual({ diagnostics: [...diagnostics], pending: [] });
+    expect(gateExit(report)).toBe(diagnostics.length === 0 ? 0 : 1);
+  }
+});

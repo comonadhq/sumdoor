@@ -107,6 +107,7 @@
         "model-production-closure",
         "model-analysis-context",
         "model-environment-components",
+        "model-api-components",
         "gateway-property-keys",
         "gateway-assignment-keys",
         "gateway-binary-operators",

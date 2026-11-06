@@ -37,7 +37,9 @@
         "GatewayBinaryWritesKept",
         "EnvironmentNamesPreserved",
         "EnvironmentPolicyExact",
-        "EnvironmentOriginsAuthentic"
+        "EnvironmentOriginsAuthentic",
+        "ModelApiOrdinaryKeysAllowed",
+        "ModelApiForbiddenSuffixRefused"
       ]
     },
     {
@@ -59,7 +61,9 @@
         "GatewayBinaryWritesKept",
         "EnvironmentNamesPreserved",
         "EnvironmentPolicyExact",
-        "EnvironmentOriginsAuthentic"
+        "EnvironmentOriginsAuthentic",
+        "ModelApiOrdinaryKeysAllowed",
+        "ModelApiForbiddenSuffixRefused"
       ]
     },
     {
@@ -188,7 +192,9 @@
         "GatewayOwnerDiscovered",
         "GatewayBinaryReadsAllowed",
         "GatewayBinaryWritesKept",
-        "EnvironmentOriginsAuthentic"
+        "EnvironmentOriginsAuthentic",
+        "ModelApiOrdinaryKeysAllowed",
+        "ModelApiForbiddenSuffixRefused"
       ]
     },
     {
@@ -206,7 +212,9 @@
         "GatewayOwnerDiscovered",
         "GatewayBinaryReadsAllowed",
         "GatewayBinaryWritesKept",
-        "EnvironmentOriginsAuthentic"
+        "EnvironmentOriginsAuthentic",
+        "ModelApiOrdinaryKeysAllowed",
+        "ModelApiForbiddenSuffixRefused"
       ]
     },
     {
@@ -430,6 +438,14 @@
       {
         "name": "EnvironmentOriginsAuthentic",
         "modelRef": "EnvironmentOriginsAuthentic"
+      },
+      {
+        "name": "ModelApiOrdinaryKeysAllowed",
+        "modelRef": "ModelApiOrdinaryKeysAllowed"
+      },
+      {
+        "name": "ModelApiForbiddenSuffixRefused",
+        "modelRef": "ModelApiForbiddenSuffixRefused"
       }
     ],
     "adrs": [
@@ -705,7 +721,8 @@
       "Identifier assignment and identifier mutation are explicit owner inputs. Each composes with every previous key/value choice; all prior owner forms remain and share the same classified fact quotient.",
       "Every declared owner form first contributes its expected/discovered record to a set. Key/value choices compose with that complete fact set, removing duplicate derivations without removing owner inputs.",
       "After context and binary classification, six environment receiver classes compose with Vercel/API runtime classes and six static name classes. All72 cases are evaluated together into exact-name and exact-policy observations before prior privacy choices.",
-      "All four authentic component sequences, two dotted-component lookalikes and an ordinary local path compose with ambient/shadowed roots and direct/copied modes. All28 origin cases are checked with the previous72 discovery/policy cases."
+      "All four authentic component sequences, two dotted-component lookalikes and an ordinary local path compose with ambient/shadowed roots and direct/copied modes. All28 origin cases are checked with the previous72 discovery/policy cases.",
+      "Sixteen API target cases include every two-family/five-operation pair and ordinary merged-component/prefix boundary cases. Component sequences have length two to four. Summary observations retain ordinary admission and genuine forbidden refusal with all previous inputs unchanged."
     ],
     "fairness": [],
     "invariants": [
@@ -729,19 +746,21 @@
       "GatewayBinaryWritesKept",
       "EnvironmentNamesPreserved",
       "EnvironmentPolicyExact",
-      "EnvironmentOriginsAuthentic"
+      "EnvironmentOriginsAuthentic",
+      "ModelApiOrdinaryKeysAllowed",
+      "ModelApiForbiddenSuffixRefused"
     ],
     "properties": []
   },
   "negative": {
     "file": "formal/programme-gates/CodeGates.tla",
     "action": "EnvironmentClassify",
-    "original": "authenticPath == components \\in AuthenticEnvironmentPaths",
-    "replacement": "authenticPath == components \\in (AuthenticEnvironmentPaths \\cup DotContainingEnvironmentPaths)",
-    "defect": "Flattened dot-containing receiver components acquire authentic environment origin.",
+    "original": "flattenedComponentsRefuse == FALSE",
+    "replacement": "flattenedComponentsRefuse == TRUE",
+    "defect": "Flattened API suffix recognition falsely refuses ordinary dot-containing components.",
     "expect": {
       "kind": "invariant",
-      "name": "EnvironmentOriginsAuthentic"
+      "name": "ModelApiOrdinaryKeysAllowed"
     }
   },
   "limits": [
@@ -761,6 +780,7 @@
     "Binary operator classes are bounded parsed facts. The read invariant constrains assignment-specific diagnostics only; other scanner checks remain independent. Erasing the fixed classification set recovers every previous projection.",
     "Direct identifier names are parsed target syntax, not evaluated identifier values. The new owner forms do not prove receiver-value or interprocedural flow, caller presence or exclusive Gateway module behavior.",
     "Environment discovery assumes authentic receiver, key and runtime facts. The bounded API policy assumes DATABASE_URL is listed. Conventional-name heuristics, all configuration grammars and general interprocedural environment-record flow remain outside this projection.",
-    "The origin projection assumes authentic parsed component sequences and lexical binding facts. Direct/copied modes preserve the same origin. It does not prove TypeScript normalization, full loader semantics, general value flow or toolkit process authority."
+    "The origin projection assumes authentic parsed component sequences and lexical binding facts. Direct/copied modes preserve the same origin. It does not prove TypeScript normalization, full loader semantics, general value flow or toolkit process authority.",
+    "The API target projection covers bounded component sequences and the current syntactic family/operation grammar. It does not establish SDK origin, actual remote calls, arbitrary invocation styles or general source-language completeness."
   ]
 }

@@ -138,9 +138,23 @@ EnvironmentPolicy(runtime, name) ==
 AuthenticEnvironmentPaths == {<<"process", "env">>, <<"Bun", "env">>, <<"globalThis", "process", "env">>, <<"globalThis", "Bun", "env">>}
 DotContainingEnvironmentPaths == {<<"globalThis", "process.env">>, <<"globalThis", "Bun.env">>}
 EnvironmentOriginInputs == (AuthenticEnvironmentPaths \cup DotContainingEnvironmentPaths \cup {<<"cache", "env">>}) \X {"ambient", "shadowed"} \X {"direct", "copied"}
+ModelApiFamilies == {"files", "batches"}
+ModelApiOperations == {"create", "upload", "retrieve", "list", "delete"}
+DottedModelApiPaths == {<<"local", "files.create">>, <<"local", "batches.create">>, <<"local", "client.files.create">>, <<"local", "client.files", "create">>}
+ModelApiTargets == {<<<<"client", "files", "create">>, TRUE>>, <<<<"client", "files", "upload">>, TRUE>>, <<<<"client", "files", "retrieve">>, TRUE>>, <<<<"client", "files", "list">>, TRUE>>, <<<<"client", "files", "delete">>, TRUE>>, <<<<"client", "batches", "create">>, TRUE>>, <<<<"client", "batches", "upload">>, TRUE>>, <<<<"client", "batches", "retrieve">>, TRUE>>, <<<<"client", "batches", "list">>, TRUE>>, <<<<"client", "batches", "delete">>, TRUE>>, <<<<"local", "files.create">>, FALSE>>, <<<<"local", "batches.create">>, FALSE>>, <<<<"local", "client.files.create">>, FALSE>>, <<<<"local", "client.files", "create">>, FALSE>>, <<<<"local", "files_create">>, FALSE>>, <<<<"root", "root.path", "files", "create">>, TRUE>>}
+ModelApiSuffix(components) ==
+  IF 4 \in DOMAIN components THEN <<components[3], components[4]>>
+  ELSE IF 3 \in DOMAIN components THEN <<components[2], components[3]>>
+  ELSE IF 2 \in DOMAIN components THEN <<components[1], components[2]>> ELSE <<"", "">>
 EnvironmentClassify ==
   /\ PrivacyReady /\ privacy.binaryChecked /\ ~privacy.environment.checked
-  /\ LET originObservations == [origin \in EnvironmentOriginInputs |->
+  /\ LET apiObservations == [target \in ModelApiTargets |->
+         LET components == target[1]
+             suffix == ModelApiSuffix(components)
+             flattenedComponentsRefuse == FALSE
+         IN (suffix[1] \in ModelApiFamilies /\ suffix[2] \in ModelApiOperations)
+            \/ (flattenedComponentsRefuse /\ components \in DottedModelApiPaths)]
+         originObservations == [origin \in EnvironmentOriginInputs |->
          LET components == origin[1]
              authenticPath == components \in AuthenticEnvironmentPaths
          IN authenticPath /\ origin[2] = "ambient"]
@@ -152,6 +166,8 @@ EnvironmentClassify ==
             ELSE IF receiver = "copied" THEN name
             ELSE IF receiver \in {"shadowed", "unsupported"} THEN "<dynamic>" ELSE "<absent>"]
      IN privacy' = [privacy EXCEPT !.environment = [checked |-> TRUE,
+          apiOrdinaryAllowed |-> \A target \in ModelApiTargets : ~target[2] => ~apiObservations[target],
+          apiForbiddenRefused |-> \A target \in ModelApiTargets : target[2] => apiObservations[target],
           authenticOrigins |-> \A origin \in EnvironmentOriginInputs : originObservations[origin] = (origin[1] \in AuthenticEnvironmentPaths /\ origin[2] = "ambient"),
           exactNames |-> \A input \in EnvironmentCases : observed[input] = ExpectedEnvironmentRead(input),
           exactPolicy |-> \A input \in EnvironmentCases : EnvironmentPolicy(input[2], observed[input]) = EnvironmentPolicy(input[2], ExpectedEnvironmentRead(input))]]
@@ -175,6 +191,8 @@ PrivacyEvaluate ==
           !.rejected = privacy.ownerDiscovered /\ ((privacy.key = "unresolved") \/ (knownGateway /\ privacy.value = "raw"))]
   /\ UNCHANGED <<baseVars, context>>
 PrivacyType ==
+  /\ privacy.environment.apiOrdinaryAllowed \in BOOLEAN
+  /\ privacy.environment.apiForbiddenRefused \in BOOLEAN
   /\ privacy.environment.authenticOrigins \in BOOLEAN
   /\ privacy.environment.checked \in BOOLEAN
   /\ privacy.environment.exactNames \in BOOLEAN
@@ -190,6 +208,8 @@ PrivacyType ==
   /\ privacy.checked \in BOOLEAN
   /\ privacy.discovered \in BOOLEAN
   /\ privacy.rejected \in BOOLEAN
+ModelApiOrdinaryKeysAllowed == privacy.environment.checked => privacy.environment.apiOrdinaryAllowed
+ModelApiForbiddenSuffixRefused == privacy.environment.checked => privacy.environment.apiForbiddenRefused
 EnvironmentOriginsAuthentic == privacy.environment.checked => privacy.environment.authenticOrigins
 EnvironmentNamesPreserved == privacy.environment.checked => privacy.environment.exactNames
 EnvironmentPolicyExact == privacy.environment.checked => privacy.environment.exactPolicy
@@ -218,7 +238,7 @@ Init == /\ reserved = {"test"}
         /\ schemaChecked = FALSE
         /\ discovered = "unexamined"
         /\ context \in ContextInit
-        /\ privacy = [key |-> "unselected", value |-> "none", checked |-> FALSE, ownerExpected |-> FALSE, ownerDiscovered |-> FALSE, discovered |-> FALSE, rejected |-> FALSE, binaryChecked |-> FALSE, binaryWrites |-> {}, environment |-> [checked |-> FALSE, authenticOrigins |-> FALSE, exactNames |-> FALSE, exactPolicy |-> FALSE]]
+        /\ privacy = [key |-> "unselected", value |-> "none", checked |-> FALSE, ownerExpected |-> FALSE, ownerDiscovered |-> FALSE, discovered |-> FALSE, rejected |-> FALSE, binaryChecked |-> FALSE, binaryWrites |-> {}, environment |-> [checked |-> FALSE, apiOrdinaryAllowed |-> FALSE, apiForbiddenRefused |-> FALSE, authenticOrigins |-> FALSE, exactNames |-> FALSE, exactPolicy |-> FALSE]]
 Evaluate == /\ ~checked
             /\ exitCode' = IF mode = "strict" /\ violations THEN 1 ELSE 0
             /\ reported' = IF mode = "strict" THEN IF violations THEN "fail" ELSE "pass" ELSE mode

@@ -565,7 +565,26 @@ No public package API, general receiver-value flow or T33 scope is added. Compil
 The origin projection includes all four authentic component sequences, two dot-containing lookalikes and an ordinary local path.
 Each combines with ambient/shadowed roots and direct/copied modes, giving28 bounded input cases.
 EnvironmentOriginsAuthentic requires exact component origin and lexical root. Copying preserves the source origin and grants no new authority.
-The named EnvironmentClassify negative admits flattened dot-containing components and violates EnvironmentOriginsAuthentic.
+The earlier EnvironmentClassify component-origin negative remains retained.
 The previous72 environment cases and every earlier privacy/identifier/binary/retention/closure/report/fixture input and invariant remain.
 The owner-fact quotient, finite composition law, independent-projection order and fixed deadline remain unchanged.
 The model assumes authentic parsed components/binding/runtime facts. It proves no full source/configuration grammar, general value flow or account-wide enforcement.
+
+### Component-preserving model API targets
+
+`model-api-components` retains reference components through factory and API recognition.
+A Gateway factory uses the same single-component names that previously matched. No dotted display text supplies factory identity.
+The current files/batches rule matches the final two actual components against its existing operation names.
+Prefix components stay opaque. A dot in an earlier prefix does not suppress a genuine forbidden suffix.
+A merged family/operation component remains one key. No spelling blacklist or blanket dotted-key exemption is added.
+Only diagnostic formatting joins the recognized components. Genuine-path diagnostic text remains unchanged.
+Typed composition is parsed components to structural call recognition to policy, GateReport and gateExit.
+Existing origin/default/privacy/helper/import/API restrictions and unsupported-reference behavior stay unchanged. No T33 scope is added.
+
+The bounded API projection includes all ten current family/operation pairs and six ordinary/prefix boundary cases.
+Component sequences have two to four entries. The suffix observer preserves the actual final two entries within that declared bound.
+ModelApiOrdinaryKeysAllowed rejects false refusals. ModelApiForbiddenSuffixRefused requires every modeled genuine forbidden suffix to refuse.
+The named negative restores flattened suffix recognition and violates ModelApiOrdinaryKeysAllowed.
+All earlier environment, owner, binary, retention, closure, report and fixture cases/invariants remain unchanged.
+The model assumes authentic parsed components. It proves no actual SDK behavior, full language, general value flow or toolkit authority.
+The independent-projection order, composition laws, owner-fact quotient and fixed deadline remain unchanged.
