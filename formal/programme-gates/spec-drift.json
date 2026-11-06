@@ -105,7 +105,8 @@
         "model-call-discovery",
         "model-production-closure",
         "model-analysis-context",
-        "gateway-property-keys"
+        "gateway-property-keys",
+        "gateway-assignment-keys"
       ]
     },
     {

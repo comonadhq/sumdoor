@@ -21,18 +21,38 @@ const MODEL_DEFAULTS: ReadonlySet<string> = new Set([
   "anthropic/claude-sonnet-5.5",
 ]);
 
+function staticKeyText(
+  input: ts.Expression,
+  analysis: SourceAnalysis,
+  seen: ReadonlySet<ts.Expression> = new Set(),
+): string | undefined {
+  const expression = normalize(input);
+  if (ts.isStringLiteralLikeNode(expression)) return expression.text;
+  if (!ts.isIdentifier(expression)) return undefined;
+  const origin = binding(expression, analysis);
+  if (origin.kind !== "constant" || seen.has(origin.value)) return undefined;
+  return staticKeyText(origin.value, analysis, new Set([...seen, origin.value]));
+}
+
 function propertyText(name: ts.PropertyName, analysis: SourceAnalysis): string | undefined {
-  if (!ts.isComputedPropertyName(name))
-    return ts.isIdentifier(name) || ts.isStringLiteralLikeNode(name) ? name.text : undefined;
-  const textOf = (input: ts.Expression, seen: ReadonlySet<ts.Expression>): string | undefined => {
-    const expression = normalize(input);
-    if (ts.isStringLiteralLikeNode(expression)) return expression.text;
-    if (!ts.isIdentifier(expression)) return undefined;
-    const origin = binding(expression, analysis);
-    if (origin.kind !== "constant" || seen.has(origin.value)) return undefined;
-    return textOf(origin.value, new Set([...seen, origin.value]));
-  };
-  return textOf(name.expression, new Set());
+  return ts.isComputedPropertyName(name)
+    ? staticKeyText(name.expression, analysis)
+    : ts.isIdentifier(name) || ts.isStringLiteralLikeNode(name)
+      ? name.text
+      : undefined;
+}
+
+function accessKeyText(input: ts.Expression, analysis: SourceAnalysis): string | undefined {
+  const expression = normalize(input);
+  if (ts.isPropertyAccessExpression(expression) && !expression.questionDotToken)
+    return expression.name.text;
+  if (
+    ts.isElementAccessExpression(expression) &&
+    !expression.questionDotToken &&
+    expression.argumentExpression
+  )
+    return staticKeyText(expression.argumentExpression, analysis);
+  return undefined;
 }
 
 function insideGatewayHelper(node: ts.Node): boolean {
@@ -314,8 +334,9 @@ export async function checkModels(files: Sources): Promise<GateReport> {
             : ts.isPropertyAssignment(owner)
               ? propertyText(owner.name, analysis)
               : ts.isBinaryExpression(owner) &&
-                  owner.operatorToken.kind === ts.SyntaxKind.EqualsToken
-                ? referenceSyntax(owner.left)?.path.at(-1)
+                  owner.operatorToken.kind >= ts.SyntaxKind.FirstAssignment &&
+                  owner.operatorToken.kind <= ts.SyntaxKind.LastAssignment
+                ? accessKeyText(owner.left, analysis)
                 : undefined;
         if (containerName === "providerOptions")
           fail("providerOptions must use statically known string keys");
@@ -331,15 +352,28 @@ export async function checkModels(files: Sources): Promise<GateReport> {
         )
           fail("providerOptions.gateway must call gatewayOptions()");
       }
-      if (
-        ts.isBinaryExpression(node) &&
-        access(node.left)?.slice(-2).join(".") === "providerOptions.gateway" &&
-        !(
-          ts.isCallExpression(node.right) &&
-          node.right.expression.getText(file) === "gatewayOptions"
-        )
-      )
-        fail("providerOptions.gateway must call gatewayOptions()");
+      if (ts.isBinaryExpression(node)) {
+        const target = normalize(node.left);
+        if (
+          (ts.isPropertyAccessExpression(target) || ts.isElementAccessExpression(target)) &&
+          accessKeyText(target.expression, analysis) === "providerOptions"
+        ) {
+          const key = accessKeyText(target, analysis);
+          const assignment =
+            node.operatorToken.kind >= ts.SyntaxKind.FirstAssignment &&
+            node.operatorToken.kind <= ts.SyntaxKind.LastAssignment;
+          if (key === undefined && ts.isElementAccessExpression(target) && assignment)
+            fail("providerOptions must use statically known string keys");
+          if (
+            key === "gateway" &&
+            !(
+              ts.isCallExpression(node.right) &&
+              node.right.expression.getText(file) === "gatewayOptions"
+            )
+          )
+            fail("providerOptions.gateway must call gatewayOptions()");
+        }
+      }
       if (
         ts.isFunctionDeclaration(node) &&
         node.name?.text === "gatewayOptions" &&

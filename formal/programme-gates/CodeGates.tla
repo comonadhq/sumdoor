@@ -116,24 +116,33 @@ RetentionContextSound == ScannedSchema = "unknown" \/ ScannedSchema = ReferenceS
 ChainedContextExact == context.phase = 2 /\ context.continuation = "chain" => ScannedSchema = context.target
 
 PrivacyReady == ContextReady /\ context.phase = 3
+PrivacyOwners == {"member", "direct", "quoted-assignment", "alias-assignment", "wrapped-assignment", "alias-mutation"}
 PrivacyKeys == {"identifier", "quoted", "computed", "constant", "unresolved", "benign"}
 PrivacyChoose ==
   /\ PrivacyReady /\ privacy.key = "unselected"
-  /\ \E key \in PrivacyKeys, value \in {"raw", "helper"}:
-       privacy' = [key |-> key, value |-> value, checked |-> FALSE, discovered |-> FALSE, rejected |-> FALSE]
+  /\ \E owner \in (PrivacyOwners \cup {"other"}), key \in PrivacyKeys, value \in {"raw", "helper"}:
+       /\ (owner # "other" \/ key = "benign")
+       /\ LET governedOwner == owner \in PrivacyOwners
+          IN privacy' = [key |-> key, value |-> value, checked |-> FALSE,
+                         ownerExpected |-> owner # "other", ownerDiscovered |-> governedOwner,
+                         discovered |-> FALSE, rejected |-> FALSE]
   /\ UNCHANGED <<baseVars, context>>
 PrivacyEvaluate ==
   /\ PrivacyReady /\ privacy.key # "unselected" /\ ~privacy.checked
-  /\ LET knownGateway == privacy.key \in {"identifier", "quoted", "computed", "constant"}
+  /\ LET knownGateway == privacy.ownerDiscovered /\ privacy.key \in {"identifier", "quoted", "computed", "constant"}
      IN privacy' = [privacy EXCEPT !.checked = TRUE, !.discovered = knownGateway,
-          !.rejected = (privacy.key = "unresolved") \/ (knownGateway /\ privacy.value = "raw")]
+          !.rejected = privacy.ownerDiscovered /\ ((privacy.key = "unresolved") \/ (knownGateway /\ privacy.value = "raw"))]
   /\ UNCHANGED <<baseVars, context>>
 PrivacyType ==
+  /\ privacy.ownerExpected \in BOOLEAN
+  /\ (~privacy.ownerExpected /\ privacy.key # "unselected" => privacy.key = "benign")
+  /\ privacy.ownerDiscovered \in BOOLEAN
   /\ privacy.key \in (PrivacyKeys \cup {"unselected"})
   /\ privacy.value \in {"none", "raw", "helper"}
   /\ privacy.checked \in BOOLEAN
   /\ privacy.discovered \in BOOLEAN
   /\ privacy.rejected \in BOOLEAN
+GatewayOwnerDiscovered == privacy.checked /\ privacy.ownerExpected => privacy.ownerDiscovered
 GatewayKeyDiscovered == privacy.checked /\ privacy.key \in {"identifier", "quoted", "computed", "constant"} => privacy.discovered
 GatewayPrivacyRefused == privacy.checked /\ ((privacy.key \in {"identifier", "quoted", "computed", "constant"} /\ privacy.value = "raw") \/ privacy.key = "unresolved") => privacy.rejected
 GatewayPrivacyAllowed == privacy.checked /\ (privacy.key = "benign" \/ (privacy.key \in {"identifier", "quoted", "computed", "constant"} /\ privacy.value = "helper")) => ~privacy.rejected
@@ -156,7 +165,7 @@ Init == /\ reserved = {"test"}
         /\ schemaChecked = FALSE
         /\ discovered = "unexamined"
         /\ context \in ContextInit
-        /\ privacy = [key |-> "unselected", value |-> "none", checked |-> FALSE, discovered |-> FALSE, rejected |-> FALSE]
+        /\ privacy = [key |-> "unselected", value |-> "none", checked |-> FALSE, ownerExpected |-> FALSE, ownerDiscovered |-> FALSE, discovered |-> FALSE, rejected |-> FALSE]
 Evaluate == /\ ~checked
             /\ exitCode' = IF mode = "strict" /\ violations THEN 1 ELSE 0
             /\ reported' = IF mode = "strict" THEN IF violations THEN "fail" ELSE "pass" ELSE mode

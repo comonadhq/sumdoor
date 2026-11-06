@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { checkModels } from "./model-ids";
+import { gateExit } from "./source";
 
 test("[control:model-retired] date-suffixed model selection fails", async () => {
   expect(
@@ -406,9 +407,62 @@ test("[control:gateway-property-keys] computed Gateway members retain the privac
       undefined,
     ],
   ] as const) {
-    expect(await checkModels(new Map([["apps/api/src/privacy-probe.ts", source]]))).toEqual({
+    const report = await checkModels(new Map([["apps/api/src/privacy-probe.ts", source]]));
+    expect(report).toEqual({
       diagnostics: reason === undefined ? [] : [`apps/api/src/privacy-probe.ts: ${reason}`],
       pending: [],
     });
+    expect(gateExit(report)).toBe(reason === undefined ? 0 : 1);
+  }
+});
+
+test("[control:gateway-assignment-keys] direct privacy assignments share bounded key resolution", async () => {
+  const raw = '{zeroDataRetention:false,only:["openai"]}';
+  const unknown = "providerOptions must use statically known string keys";
+  const refused = "providerOptions.gateway must call gatewayOptions()";
+  for (const [source, reason] of [
+    [
+      `const options:{providerOptions?:unknown}={};export function prepare(key:string){options.providerOptions={[key]:${raw}};}`,
+      unknown,
+    ],
+    [
+      `const selected="providerOptions";const options:{providerOptions?:unknown}={};export function prepare(key:string){options[selected]={[key]:${raw}};}`,
+      unknown,
+    ],
+    [
+      `const first="providerOptions";const selected=first;const options:{providerOptions?:unknown}={};export function prepare(key:string){options[(selected)]={[key]:${raw}};}`,
+      unknown,
+    ],
+    [
+      `const selected="providerOptions";const options:{providerOptions?:unknown}={};export function prepare(key:string){options[selected]??={[key]:${raw}};}`,
+      unknown,
+    ],
+    [
+      `const selected="providerOptions";const slot="gateway";const options:{providerOptions:{gateway?:unknown}}={providerOptions:{}};options[selected][slot]=${raw};`,
+      refused,
+    ],
+    [
+      `const selected="providerOptions";const options:{providerOptions:Record<string,unknown>}={providerOptions:{}};export function prepare(key:string){options[selected][key]=${raw};}`,
+      unknown,
+    ],
+    [
+      'const selected="cache";const options:{cache?:unknown}={};export function prepare(key:string){options[selected]={[key]:{enabled:false}};}',
+      undefined,
+    ],
+    [
+      'const selected="providerOptions";const slot="cache";const options:{providerOptions:Record<string,unknown>}={providerOptions:{}};options[selected][slot]={enabled:false};',
+      undefined,
+    ],
+    [
+      'function gatewayOptions(){return {gateway:{zeroDataRetention:true,only:["anthropic"]}};}const selected="providerOptions";const options:{providerOptions?:unknown}={};options[selected]=gatewayOptions();',
+      undefined,
+    ],
+  ] as const) {
+    const report = await checkModels(new Map([["apps/api/src/privacy-probe.ts", source]]));
+    expect(report).toEqual({
+      diagnostics: reason === undefined ? [] : [`apps/api/src/privacy-probe.ts: ${reason}`],
+      pending: [],
+    });
+    expect(gateExit(report)).toBe(reason === undefined ? 0 : 1);
   }
 });
