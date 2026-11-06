@@ -594,7 +594,7 @@
           "path": "tooling/retention.ts",
           "symbol": "retentionTables"
         },
-        "modelAction": "ContextSetting"
+        "modelAction": "ContextOpaque"
       }
     ],
     "omitted": [
@@ -616,7 +616,8 @@
       "Three source runtimes, four source nodes, one production root, a runtime re-export/cycle, and one unrelated/type-only node excluded from runtime edges.",
       "One fixture test-port class, one other source-port class, a fixed reservation and allocated/unallocated state. Actual kernel behavior remains separate evidence.",
       "Transaction context starts with public snapshot/private session, two ending outcomes, chain/final/unknown continuations, two local targets, two possible implicit activity states, two final outcomes and two unknown session choices.",
-      "After a final ending, an optional session/local setting uses both implicit activity possibilities and can be followed by BEGIN, local override or final completion. Each added setting/conversion occurs at most once."
+      "After a final ending, an optional session/local setting uses both implicit activity possibilities and can be followed by BEGIN, local override or final completion. Each added setting/conversion occurs at most once.",
+      "One optional opaque parameter effect, before the added setting/BEGIN transitions, uses existing session/local scopes, public/private targets and implicit activity choices."
     ],
     "fairness": [],
     "invariants": [
@@ -637,10 +638,10 @@
   },
   "negative": {
     "file": "formal/programme-gates/CodeGates.tla",
-    "action": "ContextSetting",
-    "original": "!.scanState = IF context.scanState = \"idle\" THEN \"unknown\" ELSE context.scanState",
-    "replacement": "!.scanState = context.scanState",
-    "defect": "A setting outside a proved block retains idle status. Rollback or later BEGIN can then use a false session snapshot and grant a known wrong schema.",
+    "action": "ContextOpaque",
+    "original": "!.scanSession = \"unknown\", !.scanLocal = \"none\"",
+    "replacement": "!.scanSession = context.scanSession, !.scanLocal = context.scanLocal",
+    "defect": "An unsupported parameter name is treated as unrelated, retaining prior schema authority while the real setting changes the schema.",
     "expect": {
       "kind": "invariant",
       "name": "RetentionContextSound"
@@ -655,6 +656,8 @@
     "FixturePortsOwned assumes the per-namespace kernel reservation is applied. The deterministic kernel read-back and real-listener controls provide concrete evidence; the finite model does not prove Linux TCP behavior.",
     "The model assumes truthful configuration and policy-root inputs. Root alias, app alias, relative import and benign model correspondence remain separate exported-consumer controls.",
     "RetentionContextSound permits conservative unknown schema. ChainedContextExact separately requires exact classification after a known chained successor. Implicit message batches can activate a local setting outside a recognized explicit block, so such context refuses unqualified objects.",
-    "The added setting/snapshot projection checks current schema separately from rollback certainty, including implicit-to-explicit conversion. It covers only the declared bounded traces and does not prove arbitrary protocol segmentation or PostgreSQL behavior."
+    "The added setting/snapshot projection checks current schema separately from rollback certainty, including implicit-to-explicit conversion. It covers only the declared bounded traces and does not prove arbitrary protocol segmentation or PostgreSQL behavior.",
+    "The opaque-parameter projection assumes the real setting effect supplied by separate PostgreSQL controls. It verifies conservative invalidation, not full Unicode lexical decoding, suffix parsing or every ordering of effects.",
+    "Independent base and context projections commute and their safety invariants are separate. Context transitions are scheduled after base completion to remove redundant interleavings without reducing either projection, bounds or invariants. No liveness property is claimed."
   ]
 }

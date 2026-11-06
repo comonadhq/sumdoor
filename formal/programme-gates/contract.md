@@ -415,6 +415,32 @@ The typed fold still maps parsed effects to retention context, GateReport and ga
 
 The current bounded model adds optional settings after a final boundary and a later BEGIN conversion.
 It explores both setting scopes and implicit activity possibilities before local override or final completion.
-The named ContextSetting negative omits snapshot uncertainty and violates RetentionContextSound through a known wrong schema.
+The earlier ContextSetting negative omitted snapshot uncertainty and violated RetentionContextSound through a known wrong schema. Its receipt remains preserved.
 Existing known-chain, report, closure and fixture-port invariants remain checked. Earlier negative records remain unchanged.
 The model covers only its declared finite traces and assumes authentic lexical effects. It proves no complete SQL or protocol segmentation.
+
+
+### Complete parameter boundaries and scoped selection
+
+`retention-parameter-boundary` requires a complete supported parameter name before a setting can be classified as unrelated.
+An unquoted name cannot stop at the prefix of unsupported syntax. Quoted canonical names retain their self-delimited behavior.
+LOCAL/SESSION is selected through the existing token view and consumed once. Unsupported scoped names cannot fall back to a qualifier name.
+Opaque Unicode-delimited names conservatively invalidate schema context. This adds no Unicode decoder or complete PostgreSQL lexical grammar.
+Canonical names, supported custom names, TO/assignment forms and the existing SCHEMA alias retain their rules.
+Unicode data in unrelated parameter values remains data. Fresh read-only PostgreSQL controls establish valid syntax and schema effects separately.
+
+The typed composition remains token/name classification to schema effect and retention context, GateReport and gateExit.
+No I/O or custom algebra enters the rule. ADR 0022 D1 remains authoritative.
+The model adds one bounded opaque parameter effect before optional setting/BEGIN transitions.
+Its ContextOpaque negative restores unrelated-effect classification and violates RetentionContextSound through retained wrong schema authority.
+All transaction, snapshot, known-chain, report, closure and fixture-port invariants remain checked. Earlier proof records remain historical.
+The opaque effect assumes its real meaning from the separate SQL controls. It does not prove Unicode decoding, suffix parsing or arbitrary effect ordering.
+
+
+The initial combined opaque-effect model passed once, but a later restored run exceeded the unchanged sixty-second deadline.
+That timeout remains a failed run. Context transitions now wait for completion of the independent base projections.
+Every original context transition leaves base variables unchanged, and every base transition leaves context unchanged.
+All safety invariants belong to one projection or are their conjunction. No fairness or liveness property is claimed.
+Reordering these commuting actions preserves each reachable projection and its safety obligations while removing redundant interleavings.
+Normalized whole-module comparison retains identical transition effects, bounds and invariants. Separate context checks retain the same 2112 states before and after.
+No deadline, gate configuration, assertion or modeled input bound was weakened.

@@ -7,14 +7,16 @@ Nodes == {"entry", "middle", "fixture", "unused"}
 RuntimeEdges(node) == IF node = "entry" THEN {"middle"}
                       ELSE IF node = "middle" THEN {"fixture"}
                       ELSE IF node = "fixture" THEN {"entry"} ELSE {}
+ContextReady == checked /\ schemaChecked /\ closureChecked /\ allocated
 ContextInit ==
   { [phase |-> 0, ending |-> choice[1], continuation |-> choice[2], target |-> choice[3],
-     mayImplicit |-> choice[4], lastEnding |-> choice[5], unknownSession |-> choice[6], settingScope |-> choice[7], changed |-> FALSE, converted |-> FALSE,
+     mayImplicit |-> choice[4], lastEnding |-> choice[5], unknownSession |-> choice[6], settingScope |-> choice[7], changed |-> FALSE, converted |-> FALSE, opaqueApplied |-> FALSE,
      scanState |-> "active", scanSession |-> "private", scanSnapshot |-> "public", scanLocal |-> "none",
      dbActive |-> TRUE, dbSession |-> "private", dbSnapshot |-> "public", dbLocal |-> "none"]
     : choice \in ({"commit", "rollback"} \X {"chain", "final", "unknown"} \X {"public", "private"}
                    \X BOOLEAN \X {"commit", "rollback"} \X {"public", "private"} \X {"session", "local"}) }
 ContextBoundary ==
+  /\ ContextReady
   /\ context.phase = 0
   /\ context' = IF context.continuation = "unknown"
        THEN [context EXCEPT !.phase = 1, !.scanState = "unknown", !.scanSession = "unknown",
@@ -29,7 +31,21 @@ ContextBoundary ==
                 !.dbSnapshot = postSession, !.dbLocal = "none"]
   /\ UNCHANGED baseVars
 
+
+ContextOpaque ==
+  /\ ContextReady
+  /\ context.phase = 1 /\ ~context.opaqueApplied /\ ~context.changed /\ ~context.converted
+  /\ LET referenceActive == context.dbActive \/ (context.continuation = "final" /\ context.mayImplicit)
+     IN context' = [context EXCEPT !.opaqueApplied = TRUE,
+          !.scanSession = "unknown", !.scanLocal = "none",
+          !.dbActive = referenceActive,
+          !.dbSnapshot = IF ~context.dbActive /\ referenceActive THEN context.dbSession ELSE context.dbSnapshot,
+          !.dbSession = IF context.settingScope = "session" THEN context.target ELSE context.dbSession,
+          !.dbLocal = IF context.settingScope = "session" THEN "none"
+                     ELSE IF referenceActive THEN context.target ELSE context.dbLocal]
+  /\ UNCHANGED baseVars
 ContextSetting ==
+  /\ ContextReady
   /\ context.phase = 1 /\ context.continuation = "final" /\ ~context.changed
   /\ LET referenceActive == context.dbActive \/ context.mayImplicit
      IN context' = [context EXCEPT !.changed = TRUE,
@@ -44,6 +60,7 @@ ContextSetting ==
                      ELSE IF referenceActive THEN context.target ELSE context.dbLocal]
   /\ UNCHANGED baseVars
 ContextBegin ==
+  /\ ContextReady
   /\ context.phase = 1 /\ context.changed /\ ~context.converted
   /\ context' = [context EXCEPT !.converted = TRUE,
        !.scanState = "active",
@@ -54,6 +71,7 @@ ContextBegin ==
        !.dbSnapshot = IF context.dbActive THEN context.dbSnapshot ELSE context.dbSession]
   /\ UNCHANGED baseVars
 ContextLocal ==
+  /\ ContextReady
   /\ context.phase = 1
   /\ LET referenceActive == context.dbActive \/ (context.continuation = "final" /\ context.mayImplicit)
      IN context' = [context EXCEPT !.phase = 2,
@@ -63,6 +81,7 @@ ContextLocal ==
           !.dbLocal = IF referenceActive THEN context.target ELSE "none"]
   /\ UNCHANGED baseVars
 ContextFinal ==
+  /\ ContextReady
   /\ (context.phase = 2 \/ (context.phase = 1 /\ context.changed))
   /\ context' = [context EXCEPT !.phase = 3, !.scanState = "idle", !.scanLocal = "none",
        !.scanSession = IF context.lastEnding = "rollback" /\ context.scanState # "idle"
@@ -73,6 +92,7 @@ ContextFinal ==
   /\ UNCHANGED baseVars
 ContextType ==
   /\ context.phase \in {0, 1, 2, 3}
+  /\ context.opaqueApplied \in BOOLEAN
   /\ context.changed \in BOOLEAN
   /\ context.converted \in BOOLEAN
   /\ context.settingScope \in {"session", "local"}
@@ -137,7 +157,7 @@ Allocate == /\ ~allocated
             /\ automaticPort' \in ({"test", "free"} \ reserved)
             /\ allocated' = TRUE
             /\ UNCHANGED <<context, reserved, rootRuntime, frontier, visited, selected, closureChecked, mode, violations, studioSetting, checked, exitCode, reported, sqlKind, schemaChecked, discovered>>
-Next == ContextSetting \/ ContextBegin \/ ContextBoundary \/ ContextLocal \/ ContextFinal \/ Allocate \/ Discover \/ Evaluate \/ Walk \/ Finish \/ (checked /\ closureChecked /\ UNCHANGED vars)
+Next == ContextOpaque \/ ContextSetting \/ ContextBegin \/ ContextBoundary \/ ContextLocal \/ ContextFinal \/ Allocate \/ Discover \/ Evaluate \/ Walk \/ Finish \/ (checked /\ closureChecked /\ UNCHANGED vars)
 Spec == Init /\ [][Next]_vars
 TypeOK == /\ ContextType
           /\ reserved = {"test"}

@@ -192,7 +192,7 @@ function schemaDirective(statement: string, tokens: readonly SqlToken[]): Schema
     return { kind: resourceOnly ? "unrelated" : "invalidate" };
   }
   if (!/^(?:set|reset)\b/i.test(statement)) return { kind: "unrelated" };
-  const key = String.raw`(?:"(?:[^"\n]|"")*"|[a-z_][a-z0-9_.]*)`;
+  const key = String.raw`(?:"(?:[^"\n]|"")*"|[a-z_][a-z0-9_.]*(?=$|[\s=']))`;
   const decode = (name: string): string =>
     (name.startsWith('"') ? name.slice(1, -1).replace(/""/g, '"') : name).toLowerCase();
   if (/^reset\b/i.test(statement)) {
@@ -203,17 +203,25 @@ function schemaDirective(statement: string, tokens: readonly SqlToken[]): Schema
       : { kind: "unrelated" };
   }
   if (/^set\b\s+session\s+authorization\b/i.test(statement)) return { kind: "invalidate" };
-  const parsed = new RegExp(`^set\\b\\s*(?:(local|session)\\b\\s*)?(${key})([\\s\\S]*)$`, "i").exec(
-    statement,
+  const qualifier =
+    operation?.kind === "word" &&
+    ["local", "session"].includes(operation.value.toLowerCase()) &&
+    tokens[2]?.value !== "."
+      ? operation.value.toLowerCase()
+      : undefined;
+  const parameter = statement.replace(
+    qualifier === undefined ? /^set\b\s*/i : /^set\b\s*(?:local|session)\b\s*/i,
+    "",
   );
-  const rawName = parsed?.[2];
+  const parsed = new RegExp(`^(${key})([\\s\\S]*)$`, "i").exec(parameter);
+  const rawName = parsed?.[1];
   if (!parsed || rawName === undefined) return { kind: "invalidate" };
   const name = decode(rawName);
   if (["role", "session_authorization"].includes(name)) return { kind: "invalidate" };
   if (name !== "search_path" && name !== "schema") return { kind: "unrelated" };
-  const tail = parsed[3]?.trim() ?? "";
+  const tail = parsed[2]?.trim() ?? "";
   const value = name === "schema" ? tail : /^(?:=\s*|to\b\s*)([\s\S]+)$/i.exec(tail)?.[1];
-  return { kind: "path", local: parsed[1]?.toLowerCase() === "local", value };
+  return { kind: "path", local: qualifier === "local", value };
 }
 
 type TransactionEffect =

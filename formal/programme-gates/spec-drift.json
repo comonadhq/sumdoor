@@ -117,7 +117,8 @@
         "retention-config-effects",
         "retention-discard",
         "retention-transaction-chain",
-        "retention-session-snapshot"
+        "retention-session-snapshot",
+        "retention-parameter-boundary"
       ]
     },
     {
