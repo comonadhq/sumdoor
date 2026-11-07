@@ -116,7 +116,8 @@ RetentionContextSound == ScannedSchema = "unknown" \/ ScannedSchema = ReferenceS
 ChainedContextExact == context.phase = 2 /\ context.continuation = "chain" => ScannedSchema = context.target
 
 PrivacyReady == ContextReady /\ context.phase = 3
-PrivacyOwners == {"member", "direct", "quoted-assignment", "alias-assignment", "wrapped-assignment", "alias-mutation", "identifier-assignment", "identifier-mutation"}
+WrappedPrivacyOwners == {"optional-owner", "nonnull-owner", "nonnull-target", "optional-element-owner", "wrapped-logical-assignment", "nested-nonnull-owner"}
+PrivacyOwners == {"member", "direct", "quoted-assignment", "alias-assignment", "wrapped-assignment", "alias-mutation", "identifier-assignment", "identifier-mutation"} \cup WrappedPrivacyOwners
 PrivacyKeys == {"identifier", "quoted", "computed", "constant", "unresolved", "benign"}
 BinaryOperators == {"comparison", "coalescing", "assignment", "logical-assignment"}
 AssignmentOperators == {"assignment", "logical-assignment"}
@@ -288,12 +289,16 @@ ReferenceClassify ==
      IN privacy' = [privacy EXCEPT !.reference = ReferenceClassifyValues[partialPartsRetained]]
   /\ UNCHANGED <<baseVars, context>>
 
-PrivacyChoose ==
-  /\ PrivacyReady /\ privacy.key = "unselected" /\ privacy.binaryChecked /\ privacy.environment.checked /\ privacy.retention.checked /\ privacy.wrapper.checked /\ privacy.query.checked /\ privacy.reference.checked
-  /\ LET ownerFacts ==
-       { LET governedOwner == owner \in PrivacyOwners
+PrivacyOwnerFacts(wrappedOwnerFactsRetained) ==
+  { LET governedOwner == owner \in PrivacyOwners /\ (wrappedOwnerFactsRetained \/ owner \notin WrappedPrivacyOwners)
          IN [expected |-> owner # "other", discovered |-> governedOwner]
          : owner \in (PrivacyOwners \cup {"other"}) }
+PrivacyOwnerFactValues == [retain \in BOOLEAN |-> PrivacyOwnerFacts(retain)]
+
+PrivacyChoose ==
+  /\ PrivacyReady /\ privacy.key = "unselected" /\ privacy.binaryChecked /\ privacy.environment.checked /\ privacy.retention.checked /\ privacy.wrapper.checked /\ privacy.query.checked /\ privacy.reference.checked
+  /\ LET wrappedOwnerFactsRetained == TRUE
+         ownerFacts == PrivacyOwnerFactValues[wrappedOwnerFactsRetained]
      IN \E fact \in ownerFacts, key \in PrivacyKeys, value \in {"raw", "helper"}:
        /\ (fact.expected \/ key = "benign")
        /\ privacy' = [key |-> key, value |-> value, checked |-> FALSE,

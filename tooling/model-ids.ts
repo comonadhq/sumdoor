@@ -44,18 +44,21 @@ function propertyText(name: ts.PropertyName, analysis: SourceAnalysis): string |
       : undefined;
 }
 
+function targetExpression(input: ts.Expression): ts.Expression {
+  let expression = normalize(input);
+  while (ts.isNonNullExpression(expression)) expression = normalize(expression.expression);
+  return expression;
+}
+
 function targetName(input: ts.Expression, analysis: SourceAnalysis): string | undefined {
-  const expression = normalize(input);
+  const expression = targetExpression(input);
   if (ts.isIdentifier(expression)) return expression.text;
-  if (ts.isPropertyAccessExpression(expression) && !expression.questionDotToken)
-    return expression.name.text;
-  if (
-    ts.isElementAccessExpression(expression) &&
-    !expression.questionDotToken &&
-    expression.argumentExpression
-  )
-    return staticKeyText(expression.argumentExpression, analysis);
-  return undefined;
+  return (
+    memberSyntax(expression)?.name ??
+    (ts.isElementAccessExpression(expression) && expression.argumentExpression
+      ? staticKeyText(expression.argumentExpression, analysis)
+      : undefined)
+  );
 }
 
 function isAssignment(node: ts.Node): node is ts.BinaryExpression {
@@ -381,7 +384,7 @@ export async function checkModels(files: Sources): Promise<GateReport> {
           fail("providerOptions.gateway must call gatewayOptions()");
       }
       if (isAssignment(node)) {
-        const target = normalize(node.left);
+        const target = targetExpression(node.left);
         if (
           (ts.isPropertyAccessExpression(target) || ts.isElementAccessExpression(target)) &&
           targetName(target.expression, analysis) === "providerOptions"

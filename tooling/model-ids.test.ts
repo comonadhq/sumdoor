@@ -613,3 +613,30 @@ test("[control:model-api-prefix] known API suffixes survive unknown prefixes", a
     expect(gateExit(report)).toBe(api === undefined ? 0 : 1);
   }
 });
+
+test("[control:gateway-mutation-syntax] visible privacy names survive mutation wrappers", async () => {
+  const prefix =
+    'const providerOptions:{gateway?:{zeroDataRetention:boolean}}={};const options={providerOptions,ordinaryOptions:providerOptions};const owner="providerOptions";const key="gateway";const raw={zeroDataRetention:false};';
+  for (const [operation, refused] of [
+    ["(options.providerOptions).gateway=raw", true],
+    ["(options?.providerOptions).gateway=raw", true],
+    ["(options.providerOptions!).gateway=raw", true],
+    ["((options.providerOptions).gateway!)=raw", true],
+    ["(options?.[owner])[key]=raw", true],
+    ["(options?.providerOptions).gateway??=raw", true],
+    ["((options.providerOptions!)!).gateway=raw", true],
+    ["(options?.ordinaryOptions).gateway=raw", false],
+    ["const same=options?.providerOptions.gateway===undefined", false],
+  ] as const) {
+    const report = await checkModels(
+      new Map([["apps/api/src/privacy-probe.ts", prefix + operation + ";"]]),
+    );
+    expect(report).toEqual({
+      diagnostics: refused
+        ? ["apps/api/src/privacy-probe.ts: providerOptions.gateway must call gatewayOptions()"]
+        : [],
+      pending: [],
+    });
+    expect(gateExit(report)).toBe(refused ? 1 : 0);
+  }
+});

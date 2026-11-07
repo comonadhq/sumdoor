@@ -855,7 +855,8 @@
       "After retention classification,112 wrapper cases cover jobs/API locations, five governed methods plus get, nine member forms and ordinary free select/get calls. One summary step precedes unchanged privacy choices.",
       "After wrapper classification,176 query cases compose all eight receiver/target/fluent trait combinations, representable known/unknown/other methods, five callee/reference syntax classes and supported/unsupported origins. One summary step precedes unchanged privacy choices.",
       "After the existing query classification,26 reference inputs combine13 explicit complete/partial/opaque component sequences of length one to three with static/unsupported wrapper contexts. Unknown slots remain explicit. One independent summary precedes unchanged privacy choices.",
-      "Eleven additional API suffix cases preserve computed, opaque, optional, non-null, literal and wrapped prefixes, plus ordinary dotted-family, dotted-operation, unrelated and unresolved-suffix boundaries. All sixteen prior API cases remain. Prefix markers describe authentic parsed opacity, not runtime identity."
+      "Eleven additional API suffix cases preserve computed, opaque, optional, non-null, literal and wrapped prefixes, plus ordinary dotted-family, dotted-operation, unrelated and unresolved-suffix boundaries. All sixteen prior API cases remain. Prefix markers describe authentic parsed opacity, not runtime identity.",
+      "Six wrapped owner forms extend the eight prior owner forms. All98 previous owner/key/value inputs remain, with72 additional inputs for170 total. The same expected/discovered fact quotient and both Boolean mutation outcomes remain."
     ],
     "fairness": [],
     "invariants": [
@@ -899,13 +900,13 @@
   },
   "negative": {
     "file": "formal/programme-gates/CodeGates.tla",
-    "action": "EnvironmentClassify",
-    "original": "apiPrefixPartsRetained == TRUE",
-    "replacement": "apiPrefixPartsRetained == FALSE",
-    "defect": "Requiring a complete reference drops visible forbidden API suffixes after unresolved computed or opaque prefixes.",
+    "action": "PrivacyChoose",
+    "original": "wrappedOwnerFactsRetained == TRUE",
+    "replacement": "wrappedOwnerFactsRetained == FALSE",
+    "defect": "Static-only owner discovery drops visible names through optional or non-null mutation syntax.",
     "expect": {
       "kind": "invariant",
-      "name": "ModelApiForbiddenSuffixRefused"
+      "name": "GatewayOwnerDiscovered"
     }
   },
   "limits": [
@@ -932,6 +933,7 @@
     "QueryDiscoveryExact and UnsupportedQueriesRefused cover the176 declared candidate facts. UnrelatedQueriesAllowed constrains unsupported-query diagnostics only. Static Category/canonical-job compatibility is separate concrete evidence. Erasing privacy.query maps QueryClassify to stutter and restores all prior inputs and invariants.",
     "The26 reference inputs preserve unknown positions and literal component identity. ReferenceClassify follows the existing independent query step to remove redundant orderings. Erasing privacy.reference maps it to stutter and retains all previous choices. Exact/static authorization remains concrete compatibility evidence, not authority granted by partial parts.",
     "Four pure finite classifier outcomes use constant Boolean-indexed maps and ordinary function application. Both Boolean mutation choices, state transitions, inputs, invariants and configuration remain unchanged. Local timing does not establish hosted deadline admission.",
-    "API suffix discovery uses the final two actual member nodes. Unknown prefixes supply no root or factory identity. The bounded suffix projection assumes authentic parsed names; compiler/runtime/full-consumer controls supply correspondence. It proves no complete value-flow, SDK invocation or provider enforcement."
+    "API suffix discovery uses the final two actual member nodes. Unknown prefixes supply no root or factory identity. The bounded suffix projection assumes authentic parsed names; compiler/runtime/full-consumer controls supply correspondence. It proves no complete value-flow, SDK invocation or provider enforcement.",
+    "Mutation target normalization supplies direct owner/key syntax only. Optional/non-null names and whole assignment targets retain existing privacy refusal without granting reference, binding, factory or value-flow authority. The owner-fact model assumes authentic parsed facts. Compiler/runtime/full-consumer controls establish source correspondence separately."
   ]
 }

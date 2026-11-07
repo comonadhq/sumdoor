@@ -725,3 +725,23 @@ The named negative drops visible suffixes when the prefix is unresolved and viol
 All previous inputs, invariants, constant evaluation, mutation sites, category laws, owner-fact quotient and fixed deadline remain.
 The five earlier Reference, Query, Wrapper, Retention and API negatives retain their expected invariant failures separately.
 Concrete compiler/runtime/full-consumer checks supply parsed-fact correspondence. The model proves no complete language, arbitrary value flow, SDK call or process authority.
+
+
+### Mutation targets retain visible privacy names
+
+`gateway-mutation-syntax` retains known owner and key names through optional and non-null mutation syntax.
+A private targetExpression normalizer removes transparent and repeated non-null wrappers before target-name discovery and whole assignment-target classification.
+The shared memberSyntax view supplies known optional names. The existing staticKeyText fallback retains immutable computed-key aliases and unresolved-key refusal.
+Identifier names remain syntax, without receiver-value, root or returned-object inference. Normalized discovery grants no exact reference or static authority.
+Assignment operators, raw/helper policy, diagnostics, pure reads and ordinary owners retain their existing rules.
+Exact factory/environment/reference identities, helper constraints, FR26 API suffix discovery and future T33 scope remain unchanged.
+Typed composition is parsed target syntax to retained owner/key names to privacy policy to GateReport/gateExit.
+Normalization reaches an idempotent fixed point. Nested-wrapper consumer controls guard that behavior.
+Compiler/filesystem/console effects remain at existing edges. No custom algebra, public API or general object interpreter is introduced.
+ADR 0022 D7 and DS-179 retain policy authority. Non-null discovery grants no exception from the separate type rule.
+
+The owner model retains all98 previous inputs and adds72 wrapper inputs for170 total.
+The expected/discovered fact quotient remains unchanged. Pure Boolean-indexed constant maps preserve both mutation outcomes without repeating the fact fold.
+The named negative drops wrapped owner facts and violates GatewayOwnerDiscovered. All six earlier negative sites remain independently testable.
+State variables, Init, Next, configuration and every earlier invariant/input range remain unchanged. The fixed proof deadline remains mandatory.
+The model assumes authentic parsed facts. It proves no complete language, arbitrary value flow, SDK invocation, binding identity or process authority.
