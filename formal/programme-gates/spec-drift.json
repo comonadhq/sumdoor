@@ -1,0 +1,182 @@
+{
+  "version": 1,
+  "specs": ["formal/programme-gates/contract.md"],
+  "tests": [
+    "tooling/boundaries.test.ts",
+    "tooling/code-gates.test.ts",
+    "tooling/deploy-filters.test.ts",
+    "tooling/env-inventory.test.ts",
+    "tooling/migration-versions.test.ts",
+    "tooling/model-ids.test.ts",
+    "tooling/parity/doors.test.ts",
+    "tooling/retention.test.ts",
+    "tooling/stack/render.test.ts",
+    "tooling/stack/schema-drift.test.ts",
+    "tooling/workflow-parity.test.ts",
+    "tooling/workspace-deps.test.ts",
+    "tooling/gates.test.ts",
+    "tooling/stack/new.test.ts",
+    "tooling/stack/down.test.ts",
+    "tooling/package-names.test.ts",
+    "tooling/test-routing.test.ts"
+  ],
+  "links": [
+    {
+      "criterion": "imports",
+      "controls": [
+        "boundary-import",
+        "boundary-classes",
+        "boundary-positive",
+        "boundary-alias",
+        "boundary-authority",
+        "boundary-job-writer",
+        "boundary-table-origin",
+        "boundary-category-space",
+        "boundary-dynamic",
+        "boundary-contracts",
+        "boundary-catalogue",
+        "boundary-discovery",
+        "boundary-unrelated",
+        "boundary-alias-predicate",
+        "boundary-ancestor",
+        "boundary-mutation",
+        "boundary-import-origin",
+        "boundary-wrappers",
+        "boundary-unsupported-access",
+        "boundary-platform-categories",
+        "boundary-execute-members",
+        "boundary-sql-owner",
+        "boundary-sql-identifiers",
+        "boundary-qualified-sql",
+        "boundary-production-closure",
+        "boundary-wrapper-discovery",
+        "boundary-query-discovery",
+        "boundary-query-static-mode",
+        "boundary-query-partial"
+      ]
+    },
+    {
+      "criterion": "shared",
+      "controls": ["shared-append", "shared-insertion", "shared-catalogue", "shared-placement"]
+    },
+    {
+      "criterion": "environment",
+      "controls": [
+        "env-vercel",
+        "env-runtime",
+        "env-graph",
+        "env-config",
+        "env-positive",
+        "env-alias",
+        "env-reverse",
+        "env-dynamic",
+        "env-global",
+        "env-inventory-refusals",
+        "env-docker-bindings",
+        "env-copied-binding",
+        "env-wrapper",
+        "env-unsupported-access",
+        "env-receiver-read-composition",
+        "env-binding-contexts",
+        "env-runtime-imports",
+        "env-alias-priority",
+        "env-alias-runtime",
+        "env-production-closure",
+        "env-static-key-spelling",
+        "env-closure-composition",
+        "env-selected-syntax"
+      ]
+    },
+    {
+      "criterion": "models",
+      "controls": [
+        "model-retired",
+        "model-refusals",
+        "gateway-positive",
+        "gateway-arrow",
+        "model-selection",
+        "model-config",
+        "model-alias",
+        "gateway-override",
+        "model-fallback",
+        "model-scope",
+        "model-receiver",
+        "gateway-routes",
+        "gateway-completion",
+        "gateway-expression",
+        "gateway-wrappers",
+        "model-lexical",
+        "gateway-binding-lifetime",
+        "model-call-discovery",
+        "model-production-closure",
+        "model-analysis-context",
+        "model-environment-components",
+        "model-api-components",
+        "gateway-property-keys",
+        "gateway-assignment-keys",
+        "gateway-binary-operators",
+        "gateway-identifier-targets",
+        "model-api-prefix",
+        "gateway-mutation-syntax",
+        "gateway-literal-ownership"
+      ]
+    },
+    {
+      "criterion": "retention",
+      "controls": [
+        "retention-disagrees",
+        "retention-shape",
+        "retention-schema-context",
+        "retention-directive-names",
+        "retention-config-effects",
+        "retention-discard",
+        "retention-transaction-chain",
+        "retention-session-snapshot",
+        "retention-parameter-boundary",
+        "retention-objects-projection"
+      ]
+    },
+    {
+      "criterion": "dependencies",
+      "controls": [
+        "dependency-icons",
+        "dependency-classes",
+        "dependency-catalogue-alias",
+        "dependency-tailwind-ranges"
+      ]
+    },
+    {
+      "criterion": "migrations",
+      "controls": ["migration-duplicate", "migration-lane"]
+    },
+    {
+      "criterion": "schema-layout",
+      "controls": ["join-schema", "ddl-schema"]
+    },
+    {
+      "criterion": "scaffolds",
+      "controls": ["doors-verdicts", "doors-advisory", "deploy-advisory", "workflow-advisory"]
+    },
+    {
+      "criterion": "admission",
+      "controls": [
+        "gate-admission",
+        "gate-command",
+        "gate-wiring",
+        "B03-ordinary",
+        "B03-signal",
+        "stack-fixture-render",
+        "stack-fixture-collision",
+        "stack-fixture-down",
+        "stack-fixture-composition",
+        "test-routing",
+        "stack-fixture-port-ownership"
+      ]
+    },
+    {
+      "criterion": "studio-explicit",
+      "controls": ["studio-empty"]
+    }
+  ],
+  "exemptions": []
+}

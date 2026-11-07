@@ -1,57 +1,604 @@
 {
   "version": 1,
-  "change": "B03 scanner evidence and one bounded renewed review",
-  "base": "fa07e201fa1fe6a02145ed39a54e9ddb2586665f",
+  "change": "B03/S2 repository code gates with explicit future states and preserved Studio refusal",
+  "base": "71e73e76335475fd6913a81ad2a0cd0486eb1cb8",
   "scope": [
     {
-      "path": "docs/product/blocks/B03.md",
-      "obligation": "BOARD-admission",
-      "modelRefs": ["Prerequisites", "Evidence", "History", "Bounded", "Clean"]
-    },
-    {
       "path": ".astack/proof.json",
-      "obligation": "BOARD-admission",
-      "modelRefs": ["Prerequisites", "Evidence", "History", "Bounded", "Clean"]
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
     },
     {
-      "path": "formal/b03-board/**",
-      "obligation": "BOARD-admission",
-      "modelRefs": ["Prerequisites", "Evidence", "History", "Bounded", "Clean"]
+      "path": "docs/DEPLOYMENT.md",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
+      "path": "docs/product/blocks/B03.md",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
+      "path": "formal/programme-gates/CodeGates.cfg",
+      "obligation": "admission",
+      "modelRefs": [
+        "StrictFailure",
+        "FutureIsVisible",
+        "ClosureExact",
+        "OriginRetained",
+        "UnrelatedExcluded",
+        "RetentionContextSound",
+        "ChainedContextExact",
+        "GatewayPrivacyRefused",
+        "GatewayKeyDiscovered",
+        "GatewayPrivacyAllowed",
+        "GatewayOwnerDiscovered",
+        "GatewayBinaryReadsAllowed",
+        "GatewayBinaryWritesKept",
+        "EnvironmentNamesPreserved",
+        "EnvironmentPolicyExact",
+        "EnvironmentOriginsAuthentic",
+        "ModelApiOrdinaryKeysAllowed",
+        "ModelApiForbiddenSuffixRefused",
+        "RetentionProjectionExact",
+        "RetentionMatchesAllowed",
+        "RetentionUnsupportedRefused",
+        "WrapperDatabaseRefused",
+        "WrapperOrdinaryAllowed",
+        "WrapperNamesDiscovered",
+        "UnsupportedQueriesRefused",
+        "QueryDiscoveryExact",
+        "UnrelatedQueriesAllowed",
+        "KnownReceiverPartsRetained",
+        "FinalReferencePartPreserved",
+        "UnrelatedReceiverPartsExcluded"
+      ]
+    },
+    {
+      "path": "formal/programme-gates/CodeGates.tla",
+      "obligation": "admission",
+      "modelRefs": [
+        "StrictFailure",
+        "FutureIsVisible",
+        "ClosureExact",
+        "OriginRetained",
+        "UnrelatedExcluded",
+        "RetentionContextSound",
+        "ChainedContextExact",
+        "GatewayPrivacyRefused",
+        "GatewayKeyDiscovered",
+        "GatewayPrivacyAllowed",
+        "GatewayOwnerDiscovered",
+        "GatewayBinaryReadsAllowed",
+        "GatewayBinaryWritesKept",
+        "EnvironmentNamesPreserved",
+        "EnvironmentPolicyExact",
+        "EnvironmentOriginsAuthentic",
+        "ModelApiOrdinaryKeysAllowed",
+        "ModelApiForbiddenSuffixRefused",
+        "RetentionProjectionExact",
+        "RetentionMatchesAllowed",
+        "RetentionUnsupportedRefused",
+        "WrapperDatabaseRefused",
+        "WrapperOrdinaryAllowed",
+        "WrapperNamesDiscovered",
+        "UnsupportedQueriesRefused",
+        "QueryDiscoveryExact",
+        "UnrelatedQueriesAllowed",
+        "KnownReceiverPartsRetained",
+        "FinalReferencePartPreserved",
+        "UnrelatedReceiverPartsExcluded"
+      ]
+    },
+    {
+      "path": "formal/programme-gates/ProgrammeGate.cfg",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
+      "path": "formal/programme-gates/ProgrammeGate.tla",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
+      "path": "formal/programme-gates/contract.md",
+      "obligation": "admission",
+      "modelRefs": [
+        "StrictFailure",
+        "FutureIsVisible",
+        "ClosureExact",
+        "OriginRetained",
+        "UnrelatedExcluded"
+      ]
+    },
+    {
+      "path": "formal/programme-gates/spec-drift.json",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
+      "path": "package.json",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
+      "path": "tooling/boundaries.test.ts",
+      "obligation": "admission",
+      "modelRefs": [
+        "StrictFailure",
+        "FutureIsVisible",
+        "ClosureExact",
+        "OriginRetained",
+        "UnrelatedExcluded",
+        "WrapperDatabaseRefused",
+        "WrapperOrdinaryAllowed",
+        "WrapperNamesDiscovered",
+        "UnsupportedQueriesRefused",
+        "QueryDiscoveryExact",
+        "UnrelatedQueriesAllowed",
+        "KnownReceiverPartsRetained",
+        "FinalReferencePartPreserved",
+        "UnrelatedReceiverPartsExcluded"
+      ]
+    },
+    {
+      "path": "tooling/boundaries.ts",
+      "obligation": "admission",
+      "modelRefs": [
+        "StrictFailure",
+        "FutureIsVisible",
+        "ClosureExact",
+        "OriginRetained",
+        "UnrelatedExcluded",
+        "WrapperDatabaseRefused",
+        "WrapperOrdinaryAllowed",
+        "WrapperNamesDiscovered",
+        "UnsupportedQueriesRefused",
+        "QueryDiscoveryExact",
+        "UnrelatedQueriesAllowed",
+        "KnownReceiverPartsRetained",
+        "FinalReferencePartPreserved",
+        "UnrelatedReceiverPartsExcluded"
+      ]
+    },
+    {
+      "path": "tooling/code-gates.test.ts",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
+      "path": "tooling/code-gates.ts",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
+      "path": "tooling/deploy-filters.test.ts",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
+      "path": "tooling/env-inventory.test.ts",
+      "obligation": "admission",
+      "modelRefs": [
+        "StrictFailure",
+        "FutureIsVisible",
+        "ClosureExact",
+        "OriginRetained",
+        "UnrelatedExcluded",
+        "EnvironmentNamesPreserved",
+        "EnvironmentPolicyExact",
+        "EnvironmentOriginsAuthentic"
+      ]
+    },
+    {
+      "path": "tooling/env-inventory.ts",
+      "obligation": "admission",
+      "modelRefs": [
+        "StrictFailure",
+        "FutureIsVisible",
+        "ClosureExact",
+        "OriginRetained",
+        "UnrelatedExcluded",
+        "EnvironmentNamesPreserved",
+        "EnvironmentPolicyExact",
+        "EnvironmentOriginsAuthentic"
+      ]
+    },
+    {
+      "path": "tooling/gates.test.ts",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
+      "path": "tooling/migration-versions.test.ts",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
+      "path": "tooling/migration-versions.ts",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
+      "path": "tooling/model-ids.test.ts",
+      "obligation": "admission",
+      "modelRefs": [
+        "StrictFailure",
+        "FutureIsVisible",
+        "ClosureExact",
+        "OriginRetained",
+        "UnrelatedExcluded",
+        "GatewayPrivacyRefused",
+        "GatewayKeyDiscovered",
+        "GatewayPrivacyAllowed",
+        "GatewayOwnerDiscovered",
+        "GatewayBinaryReadsAllowed",
+        "GatewayBinaryWritesKept",
+        "EnvironmentOriginsAuthentic",
+        "ModelApiOrdinaryKeysAllowed",
+        "ModelApiForbiddenSuffixRefused"
+      ]
+    },
+    {
+      "path": "tooling/model-ids.ts",
+      "obligation": "admission",
+      "modelRefs": [
+        "StrictFailure",
+        "FutureIsVisible",
+        "ClosureExact",
+        "OriginRetained",
+        "UnrelatedExcluded",
+        "GatewayPrivacyRefused",
+        "GatewayKeyDiscovered",
+        "GatewayPrivacyAllowed",
+        "GatewayOwnerDiscovered",
+        "GatewayBinaryReadsAllowed",
+        "GatewayBinaryWritesKept",
+        "EnvironmentOriginsAuthentic",
+        "ModelApiOrdinaryKeysAllowed",
+        "ModelApiForbiddenSuffixRefused"
+      ]
+    },
+    {
+      "path": "tooling/package.json",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
+      "path": "tooling/parity/doors.test.ts",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
+      "path": "tooling/parity/doors.ts",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
+      "path": "tooling/parity/report.md",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
+      "path": "tooling/retention.test.ts",
+      "obligation": "admission",
+      "modelRefs": [
+        "StrictFailure",
+        "FutureIsVisible",
+        "RetentionContextSound",
+        "ChainedContextExact",
+        "RetentionProjectionExact",
+        "RetentionMatchesAllowed",
+        "RetentionUnsupportedRefused"
+      ]
+    },
+    {
+      "path": "tooling/retention.ts",
+      "obligation": "admission",
+      "modelRefs": [
+        "StrictFailure",
+        "FutureIsVisible",
+        "RetentionContextSound",
+        "ChainedContextExact",
+        "RetentionProjectionExact",
+        "RetentionMatchesAllowed",
+        "RetentionUnsupportedRefused"
+      ]
+    },
+    {
+      "path": "tooling/scaffolds.ts",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
+      "path": "tooling/source.ts",
+      "obligation": "admission",
+      "modelRefs": [
+        "StrictFailure",
+        "FutureIsVisible",
+        "ClosureExact",
+        "OriginRetained",
+        "UnrelatedExcluded",
+        "EnvironmentOriginsAuthentic"
+      ]
+    },
+    {
+      "path": "tooling/stack/lanes.ts",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
+      "path": "tooling/stack/schema-drift.test.ts",
+      "obligation": "schema-layout",
+      "modelRefs": ["JoinAliasExcluded", "DDLRetained"]
+    },
+    {
+      "path": "tooling/stack/schema-drift.ts",
+      "obligation": "schema-layout",
+      "modelRefs": ["JoinAliasExcluded", "DDLRetained"]
+    },
+    {
+      "path": "tooling/supabase-layout.test.ts",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
+      "path": "tooling/workflow-parity.test.ts",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
+      "path": "tooling/workspace-deps.test.ts",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
+      "path": "tooling/workspace-deps.ts",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
+      "path": "docs/product/pending/alex-b03-s2-code-gates.md",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
+      "path": "tooling/stack/test-fixtures.ts",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible", "FixturePortsOwned"]
+    },
+    {
+      "path": "tooling/stack/fixture.Dockerfile",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
+      "path": "tooling/stack/new.test.ts",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible", "FixturePortsOwned"]
+    },
+    {
+      "path": "tooling/stack/down.test.ts",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
+      "path": "tooling/package-names.test.ts",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
+      "path": "tooling/test-routing.test.ts",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FutureIsVisible"]
+    },
+    {
+      "path": "tooling/stack/fixture.ts",
+      "obligation": "admission",
+      "modelRefs": ["StrictFailure", "FixturePortsOwned"]
     }
   ],
   "domain": {
     "context": "Programme",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/markdown.ts",
-      "symbol": "Section"
+      "path": "tooling/source.ts",
+      "symbol": "GateReport"
     },
-    "terms": ["Gate", "Session", "Space", "Category"],
+    "terms": ["Session", "Gate"],
     "invariants": [
       {
-        "name": "Prerequisites",
-        "modelRef": "Prerequisites"
+        "name": "StrictFailure",
+        "modelRef": "StrictFailure"
       },
       {
-        "name": "Evidence",
-        "modelRef": "Evidence"
+        "name": "FutureIsVisible",
+        "modelRef": "FutureIsVisible"
       },
       {
-        "name": "History",
-        "modelRef": "History"
+        "name": "NoProviderRead",
+        "modelRef": "NoProviderRead"
       },
       {
-        "name": "Bounded",
-        "modelRef": "Bounded"
+        "name": "JoinAliasExcluded",
+        "modelRef": "JoinAliasExcluded"
       },
       {
-        "name": "Clean",
-        "modelRef": "Clean"
+        "name": "DDLRetained",
+        "modelRef": "DDLRetained"
+      },
+      {
+        "name": "ClosureExact",
+        "modelRef": "ClosureExact"
+      },
+      {
+        "name": "OriginRetained",
+        "modelRef": "OriginRetained"
+      },
+      {
+        "name": "UnrelatedExcluded",
+        "modelRef": "UnrelatedExcluded"
+      },
+      {
+        "name": "FixturePortsOwned",
+        "modelRef": "FixturePortsOwned"
+      },
+      {
+        "name": "RetentionContextSound",
+        "modelRef": "RetentionContextSound"
+      },
+      {
+        "name": "ChainedContextExact",
+        "modelRef": "ChainedContextExact"
+      },
+      {
+        "name": "GatewayPrivacyRefused",
+        "modelRef": "GatewayPrivacyRefused"
+      },
+      {
+        "name": "GatewayKeyDiscovered",
+        "modelRef": "GatewayKeyDiscovered"
+      },
+      {
+        "name": "GatewayPrivacyAllowed",
+        "modelRef": "GatewayPrivacyAllowed"
+      },
+      {
+        "name": "GatewayOwnerDiscovered",
+        "modelRef": "GatewayOwnerDiscovered"
+      },
+      {
+        "name": "GatewayBinaryReadsAllowed",
+        "modelRef": "GatewayBinaryReadsAllowed"
+      },
+      {
+        "name": "GatewayBinaryWritesKept",
+        "modelRef": "GatewayBinaryWritesKept"
+      },
+      {
+        "name": "EnvironmentNamesPreserved",
+        "modelRef": "EnvironmentNamesPreserved"
+      },
+      {
+        "name": "EnvironmentPolicyExact",
+        "modelRef": "EnvironmentPolicyExact"
+      },
+      {
+        "name": "EnvironmentOriginsAuthentic",
+        "modelRef": "EnvironmentOriginsAuthentic"
+      },
+      {
+        "name": "ModelApiOrdinaryKeysAllowed",
+        "modelRef": "ModelApiOrdinaryKeysAllowed"
+      },
+      {
+        "name": "ModelApiForbiddenSuffixRefused",
+        "modelRef": "ModelApiForbiddenSuffixRefused"
+      },
+      {
+        "name": "RetentionProjectionExact",
+        "modelRef": "RetentionProjectionExact"
+      },
+      {
+        "name": "RetentionMatchesAllowed",
+        "modelRef": "RetentionMatchesAllowed"
+      },
+      {
+        "name": "RetentionUnsupportedRefused",
+        "modelRef": "RetentionUnsupportedRefused"
+      },
+      {
+        "name": "WrapperDatabaseRefused",
+        "modelRef": "WrapperDatabaseRefused"
+      },
+      {
+        "name": "WrapperOrdinaryAllowed",
+        "modelRef": "WrapperOrdinaryAllowed"
+      },
+      {
+        "name": "WrapperNamesDiscovered",
+        "modelRef": "WrapperNamesDiscovered"
+      },
+      {
+        "name": "UnsupportedQueriesRefused",
+        "modelRef": "UnsupportedQueriesRefused"
+      },
+      {
+        "name": "QueryDiscoveryExact",
+        "modelRef": "QueryDiscoveryExact"
+      },
+      {
+        "name": "UnrelatedQueriesAllowed",
+        "modelRef": "UnrelatedQueriesAllowed"
+      },
+      {
+        "name": "KnownReceiverPartsRetained",
+        "modelRef": "KnownReceiverPartsRetained"
+      },
+      {
+        "name": "FinalReferencePartPreserved",
+        "modelRef": "FinalReferencePartPreserved"
+      },
+      {
+        "name": "UnrelatedReceiverPartsExcluded",
+        "modelRef": "UnrelatedReceiverPartsExcluded"
       }
     ],
     "adrs": [
       {
+        "file": "docs/adr/0003-money-is-bigint-minor-units-with-an-fx-snapshot-and-sql-is-the-schema-source.md",
+        "decision": "D5",
+        "ratification": {
+          "kind": "integrated-proposal",
+          "process": {
+            "file": "docs/adr/0010-adr-process.md",
+            "decision": "D4"
+          },
+          "integratedAt": "1c3f09743833e1c5251200e25ffc84596364cdcd",
+          "proofRecord": "formal/programme-gates/contract.md"
+        }
+      },
+      {
         "file": "docs/adr/0005-trigger-jobs-over-api-services-one-migration-runner-per-runtime-secrets.md",
+        "decision": "D6",
+        "ratification": {
+          "kind": "integrated-proposal",
+          "process": {
+            "file": "docs/adr/0010-adr-process.md",
+            "decision": "D4"
+          },
+          "integratedAt": "1c3f09743833e1c5251200e25ffc84596364cdcd",
+          "proofRecord": "formal/programme-gates/contract.md"
+        }
+      },
+      {
+        "file": "docs/adr/0006-one-annotated-procedure-four-doors-registry-is-the-only-openapi-generator.md",
+        "decision": "D9",
+        "ratification": {
+          "kind": "integrated-proposal",
+          "process": {
+            "file": "docs/adr/0010-adr-process.md",
+            "decision": "D4"
+          },
+          "integratedAt": "1c3f09743833e1c5251200e25ffc84596364cdcd",
+          "proofRecord": "formal/programme-gates/contract.md"
+        }
+      },
+      {
+        "file": "docs/adr/0007-one-gated-design-system-geist-tailwind-v4-tokens-lucide-6px-screenshotted.md",
+        "decision": "D7",
+        "ratification": {
+          "kind": "integrated-proposal",
+          "process": {
+            "file": "docs/adr/0010-adr-process.md",
+            "decision": "D4"
+          },
+          "integratedAt": "1c3f09743833e1c5251200e25ffc84596364cdcd",
+          "proofRecord": "formal/programme-gates/contract.md"
+        }
+      },
+      {
+        "file": "docs/adr/0022-every-table-declares-its-retention-and-a-space-leaves-through-one-erasure-saga.md",
         "decision": "D1",
         "ratification": {
           "kind": "integrated-proposal",
@@ -59,27 +606,52 @@
             "file": "docs/adr/0010-adr-process.md",
             "decision": "D4"
           },
-          "integratedAt": "fa07e201fa1fe6a02145ed39a54e9ddb2586665f",
-          "proofRecord": "formal/b03-board/contract.md"
+          "integratedAt": "1c3f09743833e1c5251200e25ffc84596364cdcd",
+          "proofRecord": "formal/programme-gates/contract.md"
         }
       },
       {
-        "file": "docs/adr/0005-trigger-jobs-over-api-services-one-migration-runner-per-runtime-secrets.md",
-        "decision": "D3",
+        "file": "docs/adr/0023-copy-is-keyed-icu-in-namespaced-catalogues-and-locales-open-per-residence.md",
+        "decision": "D2",
         "ratification": {
           "kind": "integrated-proposal",
           "process": {
             "file": "docs/adr/0010-adr-process.md",
             "decision": "D4"
           },
-          "integratedAt": "fa07e201fa1fe6a02145ed39a54e9ddb2586665f",
-          "proofRecord": "formal/b03-board/contract.md"
+          "integratedAt": "1c3f09743833e1c5251200e25ffc84596364cdcd",
+          "proofRecord": "formal/programme-gates/contract.md"
+        }
+      },
+      {
+        "file": "docs/adr/0022-every-table-declares-its-retention-and-a-space-leaves-through-one-erasure-saga.md",
+        "decision": "D7",
+        "ratification": {
+          "kind": "integrated-proposal",
+          "process": {
+            "file": "docs/adr/0010-adr-process.md",
+            "decision": "D4"
+          },
+          "integratedAt": "1c3f09743833e1c5251200e25ffc84596364cdcd",
+          "proofRecord": "formal/programme-gates/contract.md"
         }
       }
     ],
     "controls": {
-      "matrix": "formal/b03-board/spec-drift.json",
-      "criteria": ["BOARD-admission", "BOARD-cap"]
+      "matrix": "formal/programme-gates/spec-drift.json",
+      "criteria": [
+        "imports",
+        "shared",
+        "environment",
+        "models",
+        "retention",
+        "dependencies",
+        "migrations",
+        "schema-layout",
+        "scaffolds",
+        "admission",
+        "studio-explicit"
+      ]
     }
   },
   "category": {
@@ -88,138 +660,282 @@
     },
     "objects": [
       {
-        "name": "Brief",
+        "name": "GateReport",
         "link": {
-          "path": "tooling/markdown.ts",
-          "symbol": "sectionAt"
+          "path": "tooling/source.ts",
+          "symbol": "GateReport"
         }
       },
       {
-        "name": "Section",
+        "name": "CommandResult",
         "link": {
-          "path": "tooling/markdown.ts",
-          "symbol": "Section"
+          "path": "tooling/source.ts",
+          "symbol": "gateExit"
         }
       }
     ],
     "arrows": [
       {
-        "name": "sectionAt",
-        "from": "Brief",
-        "to": "Section",
+        "name": "gateExit",
+        "from": "GateReport",
+        "to": "CommandResult",
         "link": {
-          "path": "tooling/markdown.ts",
-          "symbol": "sectionAt"
+          "path": "tooling/source.ts",
+          "symbol": "gateExit"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Equal section lines and complete preservation of the original brief prefix.",
+    "equality": "Structural equality of ordered diagnostic and pending strings, and exact command exit codes.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "A single existing pure document arrow adds no custom composition operator, functor, or monad."
+        "reason": "One pure admission predicate declares no custom function composition, functor or monad. Real controls separately check refusal and pending command behavior."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "A single existing pure document arrow adds no custom composition operator, functor, or monad."
+        "reason": "One pure admission predicate declares no custom function composition, functor or monad. Real controls separately check refusal and pending command behavior."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "A single existing pure document arrow adds no custom composition operator, functor, or monad."
+        "reason": "One pure admission predicate declares no custom function composition, functor or monad. Real controls separately check refusal and pending command behavior."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "A single existing pure document arrow adds no custom composition operator, functor, or monad."
+        "reason": "One pure admission predicate declares no custom function composition, functor or monad. Real controls separately check refusal and pending command behavior."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "A single existing pure document arrow adds no custom composition operator, functor, or monad."
+        "reason": "One pure admission predicate declares no custom function composition, functor or monad. Real controls separately check refusal and pending command behavior."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "A single existing pure document arrow adds no custom composition operator, functor, or monad."
+        "reason": "One pure admission predicate declares no custom function composition, functor or monad. Real controls separately check refusal and pending command behavior."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "A single existing pure document arrow adds no custom composition operator, functor, or monad."
+        "reason": "One pure admission predicate declares no custom function composition, functor or monad. Real controls separately check refusal and pending command behavior."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "A single existing pure document arrow adds no custom composition operator, functor, or monad."
+        "reason": "One pure admission predicate declares no custom function composition, functor or monad. Real controls separately check refusal and pending command behavior."
       }
     ],
-    "typedWitness": "tooling/ledger.ts"
+    "typedWitness": "tooling/code-gates.test.ts"
   },
   "abstraction": {
-    "hides": "Fence handling and section boundaries in the existing document reader.",
+    "hides": "Strict command admission after parsed rule diagnostics while exposing every future-layer limitation.",
     "callersKnow": [
-      "Pass brief text, one heading, and a diagnostic name.",
-      "Missing or duplicate headings throw at the document edge."
+      "Supply diagnostics from the actual typed rule evaluations.",
+      "Keep pending and advisory notes distinct from strict diagnostics.",
+      "The explicit-empty Studio setting is a separately controlled precondition.",
+      "Supply the complete source/configuration universe separately from explicit policy roots to analyzedSources."
     ],
-    "deletionTest": "Deleting sectionAt duplicates the existing section reader; this change introduces no application layer.",
+    "deletionTest": "Deleting gateExit duplicates the strict failure predicate among CLI callers. Removing rule modules duplicates their domain comparisons.",
     "alternatives": [
       {
-        "name": "Treat green scanner tests as completeness",
-        "rejectedBecause": "The five corroborated failures remain despite the green suite."
-      },
-      {
-        "name": "Start another run without prerequisites",
-        "rejectedBecause": "The owner permits only one run after both prerequisites merge."
+        "name": "Use import text grep",
+        "rejectedBecause": "Aliases, exports and dynamic imports require parsed source information."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/markdown.ts",
-          "symbol": "sectionAt"
+          "path": "tooling/source.ts",
+          "symbol": "gateExit"
         },
-        "modelAction": "Start"
+        "modelAction": "Evaluate"
+      },
+      {
+        "concrete": {
+          "path": "tooling/stack/schema-drift.ts",
+          "symbol": "referencedSchemas"
+        },
+        "modelAction": "Discover"
+      },
+      {
+        "concrete": {
+          "path": "tooling/source.ts",
+          "symbol": "analyzedSources"
+        },
+        "modelAction": "Walk"
+      },
+      {
+        "concrete": {
+          "path": "tooling/stack/test-fixtures.ts",
+          "symbol": "reservedPorts"
+        },
+        "modelAction": "Allocate"
+      },
+      {
+        "concrete": {
+          "path": "tooling/retention.ts",
+          "symbol": "retentionTables"
+        },
+        "modelAction": "ContextOpaque"
+      },
+      {
+        "concrete": {
+          "path": "tooling/model-ids.ts",
+          "symbol": "checkModels"
+        },
+        "modelAction": "PrivacyEvaluate"
+      },
+      {
+        "concrete": {
+          "path": "tooling/retention.ts",
+          "symbol": "scheduleClause"
+        },
+        "modelAction": "RetentionClassify"
+      },
+      {
+        "concrete": {
+          "path": "tooling/boundaries.ts",
+          "symbol": "querySyntax"
+        },
+        "modelAction": "WrapperClassify"
+      },
+      {
+        "concrete": {
+          "path": "tooling/boundaries.ts",
+          "symbol": "queryCalls"
+        },
+        "modelAction": "QueryClassify"
+      },
+      {
+        "concrete": {
+          "path": "tooling/boundaries.ts",
+          "symbol": "queryDiscoveryParts"
+        },
+        "modelAction": "ReferenceClassify"
       }
     ],
     "omitted": [
-      "The reader resolves the record, while semantic review establishes its meaning.",
-      "Scanner implementation, SQL semantics, roles, RLS, CI, and actual review execution remain outside this model."
+      "The finite model abstracts parser and rule results as diagnostic presence. All concrete refusal classes require separate controls.",
+      "SQL drift and CLI behavior run through their actual tools, not this report model.",
+      "Configuration preservation is checked by the explicit bounded diff, renderer equality and pinned CLI sentinel evidence.",
+      "The finite closure model assumes authentic resolved runtime edges and root classification. It does not prove parser/import resolution completeness or compiler binding correctness.",
+      "The closure projection assumes the full configuration universe reaches resolution unchanged. model-analysis-context supplies real consumer evidence; no model state proves configuration discovery or caller integration.",
+      "The transaction projection starts after BEGIN and a session update. It assumes authentic parsed effects and checks bounded ending/local-setting behavior, not lexical discovery, nested blocks or DDL rollback.",
+      "RetentionClassify assumes authentic complete grammar and ordered core-rule equality facts. It models object-field projection and complete matching/refusal, not English parsing, SQL execution, Storage deletion or erasure behavior.",
+      "WrapperClassify assumes authentic parsed member names, syntax forms and file locations. It checks wrapper-specific discovery/refusal only. Global table/context authorization remains independent and is never granted by discovery.",
+      "QueryClassify assumes authentic receiver/target/fluent facts and callee/reference syntax. Target/fluent syntax correspondence and unchanged static-chain authority require the direct compiler/runtime/consumer and static-projection controls. The model grants no writer authority.",
+      "ReferenceClassify assumes authentic parsed known/unknown slots. It checks surviving receiver names, exact final-slot position and unrelated/dotted/opaque exclusion. Its independent projection does not prove a full JavaScript reader, binding identity or static authority."
     ]
   },
   "model": {
-    "module": "formal/b03-board/Board.tla",
-    "config": "formal/b03-board/Board.cfg",
+    "module": "formal/programme-gates/CodeGates.tla",
+    "config": "formal/programme-gates/CodeGates.cfg",
     "dependencies": [],
     "bounds": [
-      "Two prerequisite bits, five evidence bits, and one retained-history bit.",
-      "One renewed run and review iterations zero through two.",
-      "One dirty bit records a repair after the last review."
+      "Three report modes, two diagnostic states, one fixed explicit-empty Studio configuration, and checked or unchecked state.",
+      "Two normalized SQL classes and unexamined or classified schema observations.",
+      "Three source runtimes, four source nodes, one production root, a runtime re-export/cycle, and one unrelated/type-only node excluded from runtime edges.",
+      "One fixture test-port class, one other source-port class, a fixed reservation and allocated/unallocated state. Actual kernel behavior remains separate evidence.",
+      "Transaction context starts with public snapshot/private session, two ending outcomes, chain/final/unknown continuations, two local targets, two possible implicit activity states, two final outcomes and two unknown session choices.",
+      "After a final ending, an optional session/local setting uses both implicit activity possibilities and can be followed by BEGIN, local override or final completion. Each added setting/conversion occurs at most once.",
+      "One optional opaque parameter effect, before the added setting/BEGIN transitions, uses existing session/local scopes, public/private targets and implicit activity choices.",
+      "After independent context completion, each of eight governed owner forms composes with all six key classes and both raw/helper values. One unrelated owner uses the benign key class with both values. Every previous privacy input remains. After classification, equivalent syntactic owner forms share the same expected/discovered fact state. No input choice is removed.",
+      "After independent context completion, one BinaryClassify step evaluates comparison, coalescing, assignment and logical-assignment classes as a set. It preserves every prior owner/key/value choice and stores the classified write set.",
+      "Identifier assignment and identifier mutation are explicit owner inputs. Each composes with every previous key/value choice; all prior owner forms remain and share the same classified fact quotient.",
+      "Every declared owner form first contributes its expected/discovered record to a set. Key/value choices compose with that complete fact set, removing duplicate derivations without removing owner inputs.",
+      "After context and binary classification, six environment receiver classes compose with Vercel/API runtime classes and six static name classes. All72 cases are evaluated together into exact-name and exact-policy observations before prior privacy choices.",
+      "All four authentic component sequences, two dotted-component lookalikes and an ordinary local path compose with ambient/shadowed roots and direct/copied modes. All28 origin cases are checked with the previous72 discovery/policy cases.",
+      "Sixteen API target cases include every two-family/five-operation pair and ordinary merged-component/prefix boundary cases. Component sequences have length two to four. Summary observations retain ordinary admission and genuine forbidden refusal with all previous inputs unchanged.",
+      "After the existing environment classification,480 schedule cases compose five supported rule families, required/absent objects, three actual object values, core-rule equality, both expected/actual export flags and complete/unsupported grammar. One summary step precedes the unchanged privacy choices.",
+      "After retention classification,112 wrapper cases cover jobs/API locations, five governed methods plus get, nine member forms and ordinary free select/get calls. One summary step precedes unchanged privacy choices.",
+      "After wrapper classification,176 query cases compose all eight receiver/target/fluent trait combinations, representable known/unknown/other methods, five callee/reference syntax classes and supported/unsupported origins. One summary step precedes unchanged privacy choices.",
+      "After the existing query classification,26 reference inputs combine13 explicit complete/partial/opaque component sequences of length one to three with static/unsupported wrapper contexts. Unknown slots remain explicit. One independent summary precedes unchanged privacy choices.",
+      "Eleven additional API suffix cases preserve computed, opaque, optional, non-null, literal and wrapped prefixes, plus ordinary dotted-family, dotted-operation, unrelated and unresolved-suffix boundaries. All sixteen prior API cases remain. Prefix markers describe authentic parsed opacity, not runtime identity.",
+      "Six wrapped owner forms extend the eight prior owner forms. All98 previous owner/key/value inputs remain, with72 additional inputs for170 total. The same expected/discovered fact quotient and both Boolean mutation outcomes remain.",
+      "Four non-null/nested literal-owner forms extend all170 previous owner/key/value inputs by48, for218 total. Literal-owner and wrapped-target choices remain independent in the complete Boolean-pair fact map."
     ],
     "fairness": [],
-    "invariants": ["TypeOK", "Prerequisites", "Evidence", "History", "Bounded", "Clean"],
+    "invariants": [
+      "TypeOK",
+      "StrictFailure",
+      "FutureIsVisible",
+      "NoProviderRead",
+      "JoinAliasExcluded",
+      "DDLRetained",
+      "ClosureExact",
+      "OriginRetained",
+      "UnrelatedExcluded",
+      "FixturePortsOwned",
+      "RetentionContextSound",
+      "ChainedContextExact",
+      "GatewayPrivacyRefused",
+      "GatewayKeyDiscovered",
+      "GatewayPrivacyAllowed",
+      "GatewayOwnerDiscovered",
+      "GatewayBinaryReadsAllowed",
+      "GatewayBinaryWritesKept",
+      "EnvironmentNamesPreserved",
+      "EnvironmentPolicyExact",
+      "EnvironmentOriginsAuthentic",
+      "ModelApiOrdinaryKeysAllowed",
+      "ModelApiForbiddenSuffixRefused",
+      "RetentionProjectionExact",
+      "RetentionMatchesAllowed",
+      "RetentionUnsupportedRefused",
+      "WrapperDatabaseRefused",
+      "WrapperOrdinaryAllowed",
+      "WrapperNamesDiscovered",
+      "UnsupportedQueriesRefused",
+      "QueryDiscoveryExact",
+      "UnrelatedQueriesAllowed",
+      "KnownReceiverPartsRetained",
+      "FinalReferencePartPreserved",
+      "UnrelatedReceiverPartsExcluded"
+    ],
     "properties": []
   },
   "negative": {
-    "file": "formal/b03-board/Board.tla",
-    "action": "Start",
-    "original": "/\\ board /\\ studio",
-    "replacement": "/\\ TRUE",
-    "defect": "A renewed run starts before both prerequisite merges.",
+    "file": "formal/programme-gates/CodeGates.tla",
+    "action": "PrivacyChoose",
+    "original": "literalOwnerFactsRetained == TRUE",
+    "replacement": "literalOwnerFactsRetained == FALSE",
+    "defect": "Stopping the enclosing-literal walk at a non-null wrapper drops the directly named container before unresolved-key refusal.",
     "expect": {
       "kind": "invariant",
-      "name": "Prerequisites"
+      "name": "GatewayOwnerDiscovered"
     }
   },
   "limits": [
-    "Finite admission safety only; no liveness claim.",
-    "Evidence bits assume truthful independently reviewed paired controls.",
-    "No static scanner completeness, TypeScript interpretation, SQL completeness, runtime permissions, or RLS claim.",
-    "The procedure abstracts reviews, not a review runner or its report truth.",
-    "No hosted CI, Shipping, readiness, or merge result follows."
+    "Finite report safety under authentic parsed inputs and truthful diagnostics.",
+    "TypeScript, SQL, OS, CLI, provider behavior and runtime authorization remain separate control assumptions.",
+    "No hosted, readiness, Shipping, clean-stop or merge conclusion follows from this model.",
+    "The report model assumes truthful fixture subprocess results. It proves no network namespace isolation, platform equivalence, or fixture completeness. The unchanged fixture assertions and owned collision controls supply direct evidence.",
+    "ClosureExact, OriginRetained and UnrelatedExcluded check the bounded traversal after edge discovery, not every source-language feature or loader.",
+    "FixturePortsOwned assumes the per-namespace kernel reservation is applied. The deterministic kernel read-back and real-listener controls provide concrete evidence; the finite model does not prove Linux TCP behavior.",
+    "The model assumes truthful configuration and policy-root inputs. Root alias, app alias, relative import and benign model correspondence remain separate exported-consumer controls.",
+    "RetentionContextSound permits conservative unknown schema. ChainedContextExact separately requires exact classification after a known chained successor. Implicit message batches can activate a local setting outside a recognized explicit block, so such context refuses unqualified objects.",
+    "The added setting/snapshot projection checks current schema separately from rollback certainty, including implicit-to-explicit conversion. It covers only the declared bounded traces and does not prove arbitrary protocol segmentation or PostgreSQL behavior.",
+    "The opaque-parameter projection assumes the real setting effect supplied by separate PostgreSQL controls. It verifies conservative invalidation, not full Unicode lexical decoding, suffix parsing or every ordering of effects.",
+    "Independent base and context projections commute and their safety invariants are separate. Context transitions are scheduled after base completion to remove redundant interleavings without reducing either projection, bounds or invariants. No liveness property is claimed.",
+    "The privacy projection assumes authentic key/binding/helper classifications. It checks verdict parity and conservative unresolved governed names, not complete JavaScript/object flow, diagnostic strings, SDK calls or account-wide enforcement.",
+    "Owner syntax is an action input. Its expected/discovered facts, key class and value remain state. Equivalent owner inputs collapse only after shared classification; the owner negative makes missing alias classification observable.",
+    "Binary operator classes are bounded parsed facts. The read invariant constrains assignment-specific diagnostics only; other scanner checks remain independent. Erasing the fixed classification set recovers every previous projection.",
+    "Direct identifier names are parsed target syntax, not evaluated identifier values. The new owner forms do not prove receiver-value or interprocedural flow, caller presence or exclusive Gateway module behavior.",
+    "Environment discovery assumes authentic receiver, key and runtime facts. The bounded API policy assumes DATABASE_URL is listed. Conventional-name heuristics, all configuration grammars and general interprocedural environment-record flow remain outside this projection.",
+    "The origin projection assumes authentic parsed component sequences and lexical binding facts. Direct/copied modes preserve the same origin. It does not prove TypeScript normalization, full loader semantics, general value flow or toolkit process authority.",
+    "The API target projection covers bounded component sequences and the current syntactic family/operation grammar. It does not establish SDK origin, actual remote calls, arbitrary invocation styles or general source-language completeness.",
+    "The retention projection evaluates all480 declared schedule cases. Erasing its summary maps RetentionClassify to stutter and restores every previous choice and invariant. Concrete exported controls establish the parsed facts separately.",
+    "The112 wrapper cases retain ordinary unrelated/free-call admission. Erasing privacy.wrapper maps WrapperClassify to stutter and recovers all previous observations. Concrete compiler/runtime/exported controls establish call facts separately. No complete source-language, database, SDK, runtime role or process-authority claim follows.",
+    "QueryDiscoveryExact and UnsupportedQueriesRefused cover the176 declared candidate facts. UnrelatedQueriesAllowed constrains unsupported-query diagnostics only. Static Category/canonical-job compatibility is separate concrete evidence. Erasing privacy.query maps QueryClassify to stutter and restores all prior inputs and invariants.",
+    "The26 reference inputs preserve unknown positions and literal component identity. ReferenceClassify follows the existing independent query step to remove redundant orderings. Erasing privacy.reference maps it to stutter and retains all previous choices. Exact/static authorization remains concrete compatibility evidence, not authority granted by partial parts.",
+    "Four pure finite classifier outcomes use constant Boolean-indexed maps and ordinary function application. Both Boolean mutation choices, state transitions, inputs, invariants and configuration remain unchanged. Local timing does not establish hosted deadline admission.",
+    "API suffix discovery uses the final two actual member nodes. Unknown prefixes supply no root or factory identity. The bounded suffix projection assumes authentic parsed names; compiler/runtime/full-consumer controls supply correspondence. It proves no complete value-flow, SDK invocation or provider enforcement.",
+    "Mutation target normalization supplies direct owner/key syntax only. Optional/non-null names and whole assignment targets retain existing privacy refusal without granting reference, binding, factory or value-flow authority. The owner-fact model assumes authentic parsed facts. Compiler/runtime/full-consumer controls establish source correspondence separately.",
+    "Enclosing-literal discovery removes only declared transparent/non-null syntax. It infers no receiver values, arguments, returned objects or root identity. Independent literal/wrapped flags preserve all previous inputs and mutation sites. Source correspondence and type-rule compliance remain separate from the finite model."
   ]
 }

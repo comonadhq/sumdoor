@@ -23,7 +23,7 @@ describe("bun run stack:down", () => {
   const down = (args: readonly string[], env?: Record<string, string>) =>
     repo.bun(["--no-env-file", DOWN, ...args], env);
 
-  test("stops the lane's containers on its own workdir and keeps its volumes and render", () => {
+  test("[control:stack-fixture-down] stops the lane's containers on its own workdir and keeps its volumes and render", () => {
     render();
     expect(down(["c"])).toMatchObject({ exitCode: 0, stderr: "" });
     expect(repo.calls()).toEqual([`${repo.root}/packages/supabase|stop --workdir .stack/c`]);

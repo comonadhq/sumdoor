@@ -11,8 +11,15 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { parseDownArgs } from "./down";
-import { type StackRepo, stackRepo } from "./fixture";
-import { LANE_PORTS, type Lane, type StackBases } from "./lanes";
+import { FIXTURE_BASES, type StackRepo, stackRepo } from "./fixture";
+import {
+  appBlock,
+  blockPorts,
+  LANE_PORTS,
+  type Lane,
+  type StackBases,
+  supabaseBlock,
+} from "./lanes";
 import { parseArgs, refusals, resolveBases, type Situation } from "./new";
 
 const NEW = join(import.meta.dir, "new.ts");
@@ -268,7 +275,13 @@ describe("refusals", () => {
   }
 });
 
-const FREE = ["c", "--base", "59920", "--app-base", "3590"];
+const FREE = [
+  "c",
+  "--base",
+  String(FIXTURE_BASES.supabase),
+  "--app-base",
+  String(FIXTURE_BASES.app),
+];
 const LINKS = ["migrations", "schemas", "seed", "seed.sql", "tests"];
 
 function copiedTemplates(stack: string): string[] | "a link" {
@@ -307,7 +320,7 @@ describe("bun run stack:new", () => {
 
   const stackNew = (args: readonly string[]) => repo.bun(["--no-env-file", NEW, ...args]);
 
-  test("--no-start renders the lane config, its links and .env, and starts nothing", () => {
+  test("[control:stack-fixture-render] --no-start renders the lane config, its links and .env, and starts nothing", () => {
     const run = stackNew([...FREE, "--no-start"]);
     expect(run).toEqual({ exitCode: 0, stdout: PORT_MAP, stderr: "" });
     const stack = join(repo.root, "packages/supabase/.stack/c/supabase");
@@ -451,22 +464,25 @@ describe("bun run stack:new", () => {
   test.each([
     ["IPv4", "127.0.0.1", 59925],
     ["IPv6 only", "::1", 59926],
-  ])("refuses a port listening on %s loopback, with or without --force", (_, hostname, port) => {
-    const listener = Bun.listen({ hostname, port, socket: { data() {} } });
-    try {
-      const before = repo.tree();
-      const run = stackNew([...FREE, "--force"]);
-      expect(run).toEqual({
-        exitCode: 2,
-        stdout: "",
-        stderr: `stack:new refused, nothing written:\n  ports already listening: ${port}\n`,
-      });
-      expect(repo.tree()).toEqual(before);
-      expect(repo.calls()).toEqual([]);
-    } finally {
-      listener.stop(true);
-    }
-  });
+  ])(
+    "[control:stack-fixture-collision] refuses a port listening on %s loopback, with or without --force",
+    (_, hostname, port) => {
+      const listener = Bun.listen({ hostname, port, socket: { data() {} } });
+      try {
+        const before = repo.tree();
+        const run = stackNew([...FREE, "--force"]);
+        expect(run).toEqual({
+          exitCode: 2,
+          stdout: "",
+          stderr: `stack:new refused, nothing written:\n  ports already listening: ${port}\n`,
+        });
+        expect(repo.tree()).toEqual(before);
+        expect(repo.calls()).toEqual([]);
+      } finally {
+        listener.stop(true);
+      }
+    },
+  );
 });
 
 describe("bun run seed and bun run reset", () => {
@@ -565,4 +581,34 @@ describe("RUNBOOK §stack:new", () => {
     );
     expect(runbookUsage(readFileSync(RUNBOOK, "utf8"))).toEqual(usage);
   });
+});
+
+test("[control:stack-fixture-port-ownership] fixture ports are excluded from automatic source allocation", () => {
+  const range = /^([0-9]+)\s+([0-9]+)$/.exec(
+    readFileSync("/proc/sys/net/ipv4/ip_local_port_range", "utf8").trim(),
+  );
+  if (!range?.[1] || !range[2]) throw new Error("missing kernel ephemeral port range");
+  const first = Number(range[1]);
+  const last = Number(range[2]);
+  const reserved = readFileSync("/proc/sys/net/ipv4/ip_local_reserved_ports", "utf8")
+    .trim()
+    .split(",")
+    .filter(Boolean)
+    .map((text) => {
+      const parsed = /^([0-9]+)(?:-([0-9]+))?$/.exec(text);
+      if (!parsed?.[1]) throw new Error("invalid kernel reserved port range");
+      return { first: Number(parsed[1]), last: Number(parsed[2] ?? parsed[1]) };
+    });
+  const ports = [
+    ...blockPorts(appBlock(FIXTURE_BASES.app)),
+    ...blockPorts(supabaseBlock(FIXTURE_BASES.supabase)),
+  ];
+  expect(
+    ports.filter(
+      (port) =>
+        port >= first &&
+        port <= last &&
+        !reserved.some((part) => port >= part.first && port <= part.last),
+    ),
+  ).toEqual([]);
 });

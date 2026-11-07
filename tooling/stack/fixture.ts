@@ -14,6 +14,10 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 
+import type { StackBases } from "./lanes";
+
+export const FIXTURE_BASES: StackBases = { supabase: 59920, app: 3590 };
+
 const REPO = resolve(import.meta.dir, "../..");
 
 export const STATUS_ENV = [

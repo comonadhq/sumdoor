@@ -358,11 +358,13 @@ describe("package names on the real tree", () => {
 describe("tooling as a package", () => {
   const read = (path: string) => JSON.parse(readFileSync(join(REPO_ROOT, path), "utf8"));
 
-  test("tooling/package.json is @nech/tooling, private, testing with bun test but for the ledger leg", () => {
+  test("[control:stack-fixture-composition] tooling test composes host units and isolated stack fixtures", () => {
     expect(read("tooling/package.json")).toMatchObject({
       name: "@nech/tooling",
       private: true,
-      scripts: { test: "bun test --path-ignore-patterns='ledger.test.ts'" },
+      scripts: {
+        test: `bun gates.ts "unit=bun test --path-ignore-patterns='{ledger.test.ts,stack/new.test.ts,stack/down.test.ts}'" "stack fixtures=bun stack/test-fixtures.ts"`,
+      },
     });
   });
 
