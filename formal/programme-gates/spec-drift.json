@@ -117,7 +117,8 @@
         "gateway-binary-operators",
         "gateway-identifier-targets",
         "model-api-prefix",
-        "gateway-mutation-syntax"
+        "gateway-mutation-syntax",
+        "gateway-literal-ownership"
       ]
     },
     {

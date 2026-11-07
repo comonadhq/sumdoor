@@ -640,3 +640,28 @@ test("[control:gateway-mutation-syntax] visible privacy names survive mutation w
     expect(gateExit(report)).toBe(refused ? 1 : 0);
   }
 });
+
+test("[control:gateway-literal-ownership] unresolved keys retain wrapped literal ownership", async () => {
+  const prefix =
+    "const key=String.fromCharCode(103,97,116,101,119,97,121);const raw={zeroDataRetention:false};";
+  for (const [body, refused] of [
+    ["const providerOptions={[key]:raw};", true],
+    ["const providerOptions=({[key]:raw} satisfies Record<string,unknown>);", true],
+    ["const providerOptions=({[key]:raw})!;", true],
+    ["const providerOptions=((({[key]:raw})!)!);", true],
+    ["const options={providerOptions:({[key]:raw})!};", true],
+    ["let providerOptions:Record<string,unknown>={};providerOptions=({[key]:raw})!;", true],
+    ["let providerOptions:Record<string,unknown>={};(providerOptions!)=({[key]:raw})!;", true],
+    ["const ordinaryOptions=({[key]:raw})!;", false],
+    ['const providerOptions=({["cache"]:{enabled:false}})!;', false],
+  ] as const) {
+    const report = await checkModels(new Map([["apps/api/src/privacy-probe.ts", prefix + body]]));
+    expect(report).toEqual({
+      diagnostics: refused
+        ? ["apps/api/src/privacy-probe.ts: providerOptions must use statically known string keys"]
+        : [],
+      pending: [],
+    });
+    expect(gateExit(report)).toBe(refused ? 1 : 0);
+  }
+});

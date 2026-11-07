@@ -730,7 +730,7 @@ Concrete compiler/runtime/full-consumer checks supply parsed-fact correspondence
 ### Mutation targets retain visible privacy names
 
 `gateway-mutation-syntax` retains known owner and key names through optional and non-null mutation syntax.
-A private targetExpression normalizer removes transparent and repeated non-null wrappers before target-name discovery and whole assignment-target classification.
+A private discoveryExpression normalizer removes transparent and repeated non-null wrappers before target-name discovery and whole assignment-target classification.
 The shared memberSyntax view supplies known optional names. The existing staticKeyText fallback retains immutable computed-key aliases and unresolved-key refusal.
 Identifier names remain syntax, without receiver-value, root or returned-object inference. Normalized discovery grants no exact reference or static authority.
 Assignment operators, raw/helper policy, diagnostics, pure reads and ordinary owners retain their existing rules.
@@ -745,3 +745,22 @@ The expected/discovered fact quotient remains unchanged. Pure Boolean-indexed co
 The named negative drops wrapped owner facts and violates GatewayOwnerDiscovered. All six earlier negative sites remain independently testable.
 State variables, Init, Next, configuration and every earlier invariant/input range remain unchanged. The fixed proof deadline remains mandatory.
 The model assumes authentic parsed facts. It proves no complete language, arbitrary value flow, SDK invocation, binding identity or process authority.
+
+
+### Enclosing literals retain direct container ownership
+
+`gateway-literal-ownership` preserves the strict unresolved-key diagnostic through non-null wrappers around present literals.
+The same discoveryExpression normalizer serves target names, whole assignment targets and the enclosing-literal parent walk.
+Expression/Node overloads retain each caller's type without a cast. All current callers migrate and the former private name is removed.
+The walk reaches only the existing directly named declaration, property or assignment. It evaluates no value, argument or returned object.
+Current container names, static key rules, helper/value admission, exact identity, diagnostics and ordinary ownership remain unchanged.
+Nested wrappers retain the normalizer's idempotent fixed point. The shared kernel and future T33 scope remain unchanged.
+Typed composition is parsed expression/parent syntax to direct container name to key/privacy policy to GateReport/gateExit.
+Effects remain at existing compiler/filesystem/console edges, without custom algebra or a public API.
+ADR 0022 D7, DS-179 and the present-literal contract retain authority. This discovery grants no exception from the separate type rule.
+
+The owner model retains all170 previous inputs and adds48 literal-owner inputs for218 total.
+Independent wrapped-target and literal-owner flags preserve all four constant-map outcomes and the expected/discovered fact quotient.
+The literal-only negative drops enclosing ownership and violates GatewayOwnerDiscovered. All seven earlier mutation sites remain.
+State variables, Init, Next, configuration, existing invariants and earlier projection bounds remain unchanged. The fixed deadline remains mandatory.
+The model assumes authentic parsed facts. It proves no complete language, arbitrary value flow, SDK call, identity or process authority.

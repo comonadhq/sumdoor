@@ -44,14 +44,16 @@ function propertyText(name: ts.PropertyName, analysis: SourceAnalysis): string |
       : undefined;
 }
 
-function targetExpression(input: ts.Expression): ts.Expression {
+function discoveryExpression(input: ts.Expression): ts.Expression;
+function discoveryExpression(input: ts.Node): ts.Node;
+function discoveryExpression(input: ts.Node): ts.Node {
   let expression = normalize(input);
   while (ts.isNonNullExpression(expression)) expression = normalize(expression.expression);
   return expression;
 }
 
 function targetName(input: ts.Expression, analysis: SourceAnalysis): string | undefined {
-  const expression = targetExpression(input);
+  const expression = discoveryExpression(input);
   if (ts.isIdentifier(expression)) return expression.text;
   return (
     memberSyntax(expression)?.name ??
@@ -360,7 +362,7 @@ export async function checkModels(files: Sources): Promise<GateReport> {
       const memberName = member ? propertyText(member.name, analysis) : undefined;
       if (member && ts.isComputedPropertyName(member.name) && memberName === undefined) {
         let owner: ts.Node = member.parent.parent;
-        while (normalize(owner) !== owner) owner = owner.parent;
+        while (discoveryExpression(owner) !== owner) owner = owner.parent;
         const containerName =
           ts.isVariableDeclaration(owner) && ts.isIdentifier(owner.name)
             ? owner.name.text
@@ -384,7 +386,7 @@ export async function checkModels(files: Sources): Promise<GateReport> {
           fail("providerOptions.gateway must call gatewayOptions()");
       }
       if (isAssignment(node)) {
-        const target = targetExpression(node.left);
+        const target = discoveryExpression(node.left);
         if (
           (ts.isPropertyAccessExpression(target) || ts.isElementAccessExpression(target)) &&
           targetName(target.expression, analysis) === "providerOptions"

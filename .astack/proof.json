@@ -856,7 +856,8 @@
       "After wrapper classification,176 query cases compose all eight receiver/target/fluent trait combinations, representable known/unknown/other methods, five callee/reference syntax classes and supported/unsupported origins. One summary step precedes unchanged privacy choices.",
       "After the existing query classification,26 reference inputs combine13 explicit complete/partial/opaque component sequences of length one to three with static/unsupported wrapper contexts. Unknown slots remain explicit. One independent summary precedes unchanged privacy choices.",
       "Eleven additional API suffix cases preserve computed, opaque, optional, non-null, literal and wrapped prefixes, plus ordinary dotted-family, dotted-operation, unrelated and unresolved-suffix boundaries. All sixteen prior API cases remain. Prefix markers describe authentic parsed opacity, not runtime identity.",
-      "Six wrapped owner forms extend the eight prior owner forms. All98 previous owner/key/value inputs remain, with72 additional inputs for170 total. The same expected/discovered fact quotient and both Boolean mutation outcomes remain."
+      "Six wrapped owner forms extend the eight prior owner forms. All98 previous owner/key/value inputs remain, with72 additional inputs for170 total. The same expected/discovered fact quotient and both Boolean mutation outcomes remain.",
+      "Four non-null/nested literal-owner forms extend all170 previous owner/key/value inputs by48, for218 total. Literal-owner and wrapped-target choices remain independent in the complete Boolean-pair fact map."
     ],
     "fairness": [],
     "invariants": [
@@ -901,9 +902,9 @@
   "negative": {
     "file": "formal/programme-gates/CodeGates.tla",
     "action": "PrivacyChoose",
-    "original": "wrappedOwnerFactsRetained == TRUE",
-    "replacement": "wrappedOwnerFactsRetained == FALSE",
-    "defect": "Static-only owner discovery drops visible names through optional or non-null mutation syntax.",
+    "original": "literalOwnerFactsRetained == TRUE",
+    "replacement": "literalOwnerFactsRetained == FALSE",
+    "defect": "Stopping the enclosing-literal walk at a non-null wrapper drops the directly named container before unresolved-key refusal.",
     "expect": {
       "kind": "invariant",
       "name": "GatewayOwnerDiscovered"
@@ -934,6 +935,7 @@
     "The26 reference inputs preserve unknown positions and literal component identity. ReferenceClassify follows the existing independent query step to remove redundant orderings. Erasing privacy.reference maps it to stutter and retains all previous choices. Exact/static authorization remains concrete compatibility evidence, not authority granted by partial parts.",
     "Four pure finite classifier outcomes use constant Boolean-indexed maps and ordinary function application. Both Boolean mutation choices, state transitions, inputs, invariants and configuration remain unchanged. Local timing does not establish hosted deadline admission.",
     "API suffix discovery uses the final two actual member nodes. Unknown prefixes supply no root or factory identity. The bounded suffix projection assumes authentic parsed names; compiler/runtime/full-consumer controls supply correspondence. It proves no complete value-flow, SDK invocation or provider enforcement.",
-    "Mutation target normalization supplies direct owner/key syntax only. Optional/non-null names and whole assignment targets retain existing privacy refusal without granting reference, binding, factory or value-flow authority. The owner-fact model assumes authentic parsed facts. Compiler/runtime/full-consumer controls establish source correspondence separately."
+    "Mutation target normalization supplies direct owner/key syntax only. Optional/non-null names and whole assignment targets retain existing privacy refusal without granting reference, binding, factory or value-flow authority. The owner-fact model assumes authentic parsed facts. Compiler/runtime/full-consumer controls establish source correspondence separately.",
+    "Enclosing-literal discovery removes only declared transparent/non-null syntax. It infers no receiver values, arguments, returned objects or root identity. Independent literal/wrapped flags preserve all previous inputs and mutation sites. Source correspondence and type-rule compliance remain separate from the finite model."
   ]
 }
