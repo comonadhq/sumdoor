@@ -74,6 +74,53 @@ function inspectBoard(input: BoardInput): Diagnostics {
       const handle = /^(S\d+[a-z]?) — /.exec(section)?.[1];
       const files = section.split("\n").find((line) => line.startsWith("- **Files:**")) ?? "";
       const paths = [...files.matchAll(/`([^`]+)`/g)].flatMap((match) => match[1] ?? []);
+      const checkpoints = [...section.matchAll(/^- \[[ x]\] (\d+)[a-z]? /gm)].map((match) =>
+        Number(match[1]),
+      );
+      const required = new Set([9, 12]);
+      const schemas = paths.filter((path) =>
+        path.startsWith("packages/supabase/supabase/schemas/"),
+      );
+      if (schemas.length > 0) {
+        required.add(1);
+        required.add(2);
+        if (checkpoints.filter((step) => step === 1).length < schemas.length)
+          problems.push(`${block}/${handle}: each schema file needs a Migration checkpoint`);
+      }
+      const hasDoor = paths.some((path) =>
+        /\/trpc\/routers\/|packages\/cli\/|apps\/api\/src\/mcp\//.test(path),
+      );
+      const hasJob = paths.some((path) =>
+        /packages\/jobs\/|apps\/jobs\/|\/services\/[^/]+\/jobs\//.test(path),
+      );
+      const hasUi = paths.some(
+        (path) =>
+          /^(apps\/dashboard\/|packages\/ui\/)/.test(path) &&
+          !/\/e2e\/|\/__tests__\/|\.test\./.test(path),
+      );
+      if (hasDoor) required.add(4);
+      if (
+        paths.some((path) => /\/events\.ts$|packages\/notifications\/src\/registry\.ts$/.test(path))
+      )
+        required.add(5);
+      if (hasJob) required.add(6);
+      if (hasUi) {
+        required.add(7);
+        required.add(10);
+      }
+      if (paths.some((path) => path.includes("/e2e/screens/"))) required.add(10);
+      if (paths.some((path) => path.includes("/supabase/seed/"))) required.add(8);
+      if (
+        hasDoor ||
+        hasJob ||
+        hasUi ||
+        schemas.length > 0 ||
+        paths.some((path) => path.startsWith("apps/api/") || path.startsWith("apps/dashboard/e2e/"))
+      )
+        required.add(11);
+      for (const step of [...required].sort((a, b) => a - b))
+        if (!checkpoints.includes(step))
+          problems.push(`${block}/${handle}: missing applicable checkpoint ${step}`);
       for (const path of paths) {
         const schema = /^packages\/supabase\/supabase\/schemas\/\d{2}_(.+\.sql)$/.exec(path)?.[1];
         if (schema === undefined) continue;
@@ -173,7 +220,7 @@ assert.deepEqual(inspectBoard({ current: missingGate, original, date: today }), 
   `${firstPath}:${line}: S1 has no "- **Gate:**" bullet`,
 ]);
 const falseCompletion = new Map(current);
-falseCompletion.set(firstPath, first.replace("- [ ] 3a Service", "- [x] 3a Service"));
+falseCompletion.set(firstPath, first.replace(/^- \[ \] (\d+[a-z]? [^\n]+)$/m, "- [x] $1"));
 assert.deepEqual(inspectBoard({ current: falseCompletion, original, date: today }), [
   "B14: a future checkpoint is marked complete",
 ]);
@@ -251,4 +298,44 @@ assert.deepEqual(inspectBoard({ current: missingMigration, original, date: today
 assert.deepEqual(inspectBoard({ current, original, date: today }), []);
 console.log(
   "[control:w2-migrations] every declared schema file has its own replay migration in the fence",
+);
+
+const incompleteCheckpoints = new Map(current);
+for (const [path, handle, omitted] of [
+  ["docs/product/blocks/B14.md", "S3", [6]],
+  ["docs/product/blocks/B14.md", "S5", [1, 2, 4, 5, 7, 8, 10, 11]],
+  ["docs/product/blocks/B15.md", "S1", [9, 12]],
+] as const) {
+  const text = incompleteCheckpoints.get(path);
+  if (text === undefined) throw new Error(`${path}: document is absent`);
+  const start = text.indexOf(`### ${handle} — `);
+  const next = text.indexOf("\n### ", start + 1);
+  if (start < 0 || next < 0) throw new Error(`${path}: checkpoint control seam is absent`);
+  const section = text
+    .slice(start, next)
+    .split("\n")
+    .filter((line) => {
+      const step = /^- \[ \] (\d+)/.exec(line)?.[1];
+      return step === undefined || !omitted.some((value) => value === Number(step));
+    })
+    .join("\n");
+  incompleteCheckpoints.set(path, text.slice(0, start) + section + text.slice(next));
+}
+assert.deepEqual(inspectBoard({ current: incompleteCheckpoints, original, date: today }), [
+  "B14/S3: missing applicable checkpoint 6",
+  "B14/S5: each schema file needs a Migration checkpoint",
+  "B14/S5: missing applicable checkpoint 1",
+  "B14/S5: missing applicable checkpoint 2",
+  "B14/S5: missing applicable checkpoint 4",
+  "B14/S5: missing applicable checkpoint 5",
+  "B14/S5: missing applicable checkpoint 7",
+  "B14/S5: missing applicable checkpoint 8",
+  "B14/S5: missing applicable checkpoint 10",
+  "B14/S5: missing applicable checkpoint 11",
+  "B15/S1: missing applicable checkpoint 9",
+  "B15/S1: missing applicable checkpoint 12",
+]);
+assert.deepEqual(inspectBoard({ current, original, date: today }), []);
+console.log(
+  "[control:w2-checkpoints] omitted source-derived checkpoints refuse in every required work class",
 );

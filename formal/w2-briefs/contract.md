@@ -33,7 +33,7 @@ The eight standard custom-algebra laws are inapplicable because these are existi
 ### Formal claim
 
 `Board.tla` chooses each of the 56 scoped Session handles.
-Five shapes cover complete structure and one missing required field per class.
+Six shapes cover complete structure, missing required fields and a missing checkpoint.
 Issue binding, preserved history, recorded policy, declared dependencies and completed prerequisites each have both Boolean values.
 `Classify` computes exact documentation admission.
 `Admit` cannot admit an incomplete, unbound, rewritten or unratified record.
@@ -58,6 +58,9 @@ The address-event control rejects the declared address fields in creation or rot
 The rotation event keeps its existing timestamp identity and locked security notice.
 Every declared schema file has a separate handwritten replay migration inside its Session file fence.
 Removing one declared Merchant migration makes the correspondence control refuse admission.
+The checkpoint control derives required work classes from the Session file fences.
+It rejects omitted migration, vocabulary, Door, Activity, job, UI, seed, test, screenshot, persona and documentation checkpoints.
+Independent review still checks semantic applicability and the Service work that a path alone cannot classify.
 Restoring the current document map returns an empty diagnostic list.
 These controls supply the parsed facts represented by the model's Boolean projections.
 They do not supply a universal natural-language interpretation.
