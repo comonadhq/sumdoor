@@ -17,19 +17,6 @@
       ]
     },
     {
-      "path": "docs/plans/w2-brief-expansion.md",
-      "obligation": "W2-complete",
-      "modelRefs": [
-        "AdmissionExact",
-        "FullBriefRequired",
-        "IssueBound",
-        "HistoryPreserved",
-        "PolicyRecorded",
-        "DependenciesDeclared",
-        "PrerequisitesBeforeStart"
-      ]
-    },
-    {
       "path": "docs/product/blocks/B14.md",
       "obligation": "W2-complete",
       "modelRefs": [
