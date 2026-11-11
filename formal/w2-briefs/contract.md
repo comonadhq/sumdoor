@@ -114,3 +114,7 @@ The finite documentation model does not prove runtime authorization.
 B07 assigns creation of the Transfer reference to B14/S1.
 The inherited-field control refuses a document that calls that reference an existing B07 column.
 It checks document ownership, not a future SQL migration.
+
+ADR 0019 D8 assigns the unsubscribe protocol to the Fly API.
+The protocol-fence control refuses an omitted HTTP handler, explicit mount or API behavior test.
+This control does not claim future token, delivery or HTTP behavior.

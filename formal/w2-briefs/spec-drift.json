@@ -14,7 +14,8 @@
         "w2-locale-fence",
         "w2-upsert-fence",
         "w2-admin-independence",
-        "w2-transfer-owner"
+        "w2-transfer-owner",
+        "w2-unsubscribe-fence"
       ]
     },
     {

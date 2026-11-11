@@ -10,6 +10,11 @@ import { parseBriefSessions } from "../../tooling/forecast/graph";
 const root = resolve(import.meta.dir, "../..");
 const blocks: readonly string[] = ["B14", "B15", "B16", "B17", "B18", "B19"];
 const inheritedUpsert = "apps/api/src/services/ledger/upsert.ts";
+const unsubscribeFiles = [
+  "apps/api/src/routes/email-unsubscribe.ts",
+  "apps/api/src/routes/email-unsubscribe.test.ts",
+  "apps/api/src/app.ts",
+] as const;
 const activationFiles = [
   "packages/banking/src/providers/saltedge/env.ts",
   "packages/banking/src/providers/saltedge/index.ts",
@@ -103,6 +108,14 @@ function inspectBoard(input: BoardInput): Diagnostics {
             "B14/S1: Transfer reference creation belongs to B14, not inherited B07 fields",
           );
       }
+      if (
+        block === "B16" &&
+        handle === "S10" &&
+        unsubscribeFiles.some((path) => !paths.includes(path))
+      )
+        problems.push(
+          "B16/S10: Fly unsubscribe handler, mount and behavior test must stay inside the fence",
+        );
       const renderedPages = paths.filter((path) =>
         /^apps\/dashboard\/src\/app\/(?:\((?:app|admin)\)\/|\[locale\]\/\((?:app|admin)\)\/)/.test(
           path,
@@ -538,4 +551,17 @@ assert.deepEqual(inspectBoard({ current: wrongTransferOwner, original, date: tod
 assert.deepEqual(inspectBoard({ current, original, date: today }), []);
 console.log(
   "[control:w2-transfer-owner] the Transfer reference remains owned by its creating Session",
+);
+
+const missingUnsubscribeRoute = new Map(current);
+const noticesPath = "docs/product/blocks/B16.md";
+const notices = current.get(noticesPath);
+if (notices === undefined) throw new Error("B16 is absent");
+missingUnsubscribeRoute.set(noticesPath, notices.replace(`, \`${unsubscribeFiles[0]}\``, ""));
+assert.deepEqual(inspectBoard({ current: missingUnsubscribeRoute, original, date: today }), [
+  "B16/S10: Fly unsubscribe handler, mount and behavior test must stay inside the fence",
+]);
+assert.deepEqual(inspectBoard({ current, original, date: today }), []);
+console.log(
+  "[control:w2-unsubscribe-fence] the protocol handler and explicit mount retain their API owner",
 );
