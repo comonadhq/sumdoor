@@ -110,3 +110,7 @@ The path control checks the Platform Admin purpose before generic personal or ga
 Its negative keeps the locale segment but moves admin routes beneath the onboarding sidebar.
 Future B16/S8b and B18/S6 Gates verify the actual authority and no-redirect behavior.
 The finite documentation model does not prove runtime authorization.
+
+B07 assigns creation of the Transfer reference to B14/S1.
+The inherited-field control refuses a document that calls that reference an existing B07 column.
+It checks document ownership, not a future SQL migration.

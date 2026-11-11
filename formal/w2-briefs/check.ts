@@ -90,6 +90,19 @@ function inspectBoard(input: BoardInput): Diagnostics {
         !paths.includes(inheritedUpsert)
       )
         problems.push(`B17/${handle}: inherited Ledger upsert is outside the file fence`);
+      if (block === "B14" && handle === "S1") {
+        const inherited =
+          text
+            .split("\n")
+            .find((line) => line.startsWith("| Inherited fields and Cash lookup |")) ?? "";
+        if (
+          /\btransfer_id\b/.test(inherited.split("S1 ")[0] ?? "") ||
+          !inherited.includes("S1 creates transactions.transfer_id")
+        )
+          problems.push(
+            "B14/S1: Transfer reference creation belongs to B14, not inherited B07 fields",
+          );
+      }
       const renderedPages = paths.filter((path) =>
         /^apps\/dashboard\/src\/app\/(?:\((?:app|admin)\)\/|\[locale\]\/\((?:app|admin)\)\/)/.test(
           path,
@@ -509,4 +522,20 @@ assert.deepEqual(inspectBoard({ current: gatedAdmin, original, date: today }), [
 assert.deepEqual(inspectBoard({ current, original, date: today }), []);
 console.log(
   "[control:w2-admin-independence] Platform Admin layouts remain outside personal onboarding",
+);
+
+const wrongTransferOwner = new Map(current);
+const transferBriefPath = "docs/product/blocks/B14.md";
+const transferBrief = current.get(transferBriefPath);
+if (transferBrief === undefined) throw new Error("B14 is absent");
+wrongTransferOwner.set(
+  transferBriefPath,
+  transferBrief.replace("including kind, flow_type", "including transfer_id, kind, flow_type"),
+);
+assert.deepEqual(inspectBoard({ current: wrongTransferOwner, original, date: today }), [
+  "B14/S1: Transfer reference creation belongs to B14, not inherited B07 fields",
+]);
+assert.deepEqual(inspectBoard({ current, original, date: today }), []);
+console.log(
+  "[control:w2-transfer-owner] the Transfer reference remains owned by its creating Session",
 );
