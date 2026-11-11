@@ -54,6 +54,8 @@ The object-path control rejects a singular retention field in either the Inbox b
 The canonical path-array field covers both an original document and its owned preview.
 The document-event control rejects a message-only key that collapses two document deliveries.
 Callback replay identity remains separate from per-document event identity.
+The address-event control rejects the declared address fields in creation or rotation payloads.
+The rotation event keeps its existing timestamp identity and locked security notice.
 Restoring the current document map returns an empty diagnostic list.
 These controls supply the parsed facts represented by the model's Boolean projections.
 They do not supply a universal natural-language interpretation.

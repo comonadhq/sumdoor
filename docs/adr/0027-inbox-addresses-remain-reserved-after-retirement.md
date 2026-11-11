@@ -60,6 +60,9 @@ The old hash remains reserved without an owner link.
 
 The mutation requires its documented Scope and confirmation contract.
 It emits the locked security notice after commit without either address in its payload or email.
+Published creation and rotation events and their retained Activities carry neither an Inbox address nor its hash.
+The existing Space-and-rotation-time key identifies the rotation without the retired hash.
+T42 binds these redacted event contracts before B19 consumes the allocator.
 An Undo cannot reactivate a retired address. A later rotation allocates another new address.
 
 ### D4 — The board record grants no runtime implementation or deployment claim

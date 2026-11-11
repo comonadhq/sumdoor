@@ -118,6 +118,15 @@ function inspectBoard(input: BoardInput): Diagnostics {
     .find((line) => line.startsWith("| `inbox.received` |"));
   if (received?.split(" | ").at(-1) !== "`inboxItemId` + `correlationId` |")
     problems.push("Inbox events: document delivery identity must include its item and correlation");
+  for (const event of ["space.created", "inbox.address_rotated"]) {
+    const payload = docs
+      .get("docs/product/domain/events.md")
+      ?.split("\n")
+      .find((line) => line.startsWith(`| \`${event}\` |`))
+      ?.split(" | ")[2];
+    if (payload === undefined || /inboxSlug|oldSlugHash|newSlugHash/.test(payload))
+      problems.push(`Inbox address privacy: ${event} payload must omit address values and hashes`);
+  }
   return problems;
 }
 
@@ -194,4 +203,19 @@ assert.deepEqual(inspectBoard({ current: messageEvents, original, date: today })
 assert.deepEqual(inspectBoard({ current, original, date: today }), []);
 console.log(
   "[control:w2-document-events] two documents in one callback retain distinct delivery keys",
+);
+const linkedReservation = new Map(current);
+linkedReservation.set(
+  eventsPath,
+  events.replace(
+    /^(\| `inbox\.address_rotated` \|[^\n]+? \| )`rotatedAt`( \|)/m,
+    "$1`oldSlugHash`, `rotatedAt`$2",
+  ),
+);
+assert.deepEqual(inspectBoard({ current: linkedReservation, original, date: today }), [
+  "Inbox address privacy: inbox.address_rotated payload must omit address values and hashes",
+]);
+assert.deepEqual(inspectBoard({ current, original, date: today }), []);
+console.log(
+  "[control:w2-address-events] published creation and rotation payloads omit the declared address fields",
 );

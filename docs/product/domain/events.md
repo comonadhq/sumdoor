@@ -25,7 +25,7 @@ Columns: **Event** · **Producer** (context · command or job · block) · **Pay
 
 | Event | Producer | Payload | Consumers | Activity | Key |
 |---|---|---|---|---|---|
-| `space.created` | Access · sign-up trigger `private.handle_new_user()` · B02 | `inboxSlug` (Base currency and home country are null at sign-up, DZ-77) | nothing until `space.onboarded` | `space_created` (audit) | `spaceId` |
+| `space.created` | Access · sign-up trigger `private.handle_new_user()` · B02 | — (Base currency and home country are null at sign-up, DZ-77) | nothing until `space.onboarded` | `space_created` (audit) | `spaceId` |
 | `space.onboarded` | Access · `profile.update` when `users.onboarded_at` is first set · B05, emitted from B07 | `homeCountry`, `baseCurrency` | Enrichment → the country-tagged Category seeds for `spaces.home_country` (ADR 0012 D1); no Budgets consumer (DZ-73) | `space_onboarded` (audit) | `spaceId` |
 | `profile.home_country_changed` | Access · `profile.update` after onboarding · B05, emitted from B07 | `from`, `to` | Enrichment → the Category seeds for `to`; Investments → `investments.recompute_pools` (cost basis follows `spaces.home_country`, DZ-80) | `home_country_changed` (audit) | `spaceId` + `to` + `correlationId` |
 | `profile.base_currency_changed` | Access · `profile.update` · B12 | `from`, `to` | Ledger → `ledger.recompute_base` (every row re-snapshotted at its own effective date); Insights → rollups rebuilt; Budgets → totals re-rendered | `base_currency_changed` (notify · 2; owner) | `spaceId` + `to` + `correlationId` |
@@ -158,7 +158,7 @@ Columns: **Event** · **Producer** (context · command or job · block) · **Pay
 | `receipt.match_confirmed` | Inbox · `inbox.confirm_match` (user or auto once calibrated) · B19 | `inboxItemId`, `transactionId`, `attachmentId`, `lineItems` | Ledger → Attachment written on the Transaction (the one sanctioned cross-context write, by door); Recurring → invoice occurrence `paid`; Enrichment → line items as Category hints (W4); Notifications → owner | `receipt_matched` (notify · 3; owner; `undo` = unmatch) | `inboxItemId` + `transactionId` |
 | `receipt.match_declined` / `receipt.unmatched` | Inbox · `inbox.decline_match` / `unmatch` · B19 | `inboxItemId`, `transactionId`, `reason?` | Inbox → decline memory (`inbox_blocklist` pattern on repeated declines); Ledger → Attachment unlinked on unmatch | `receipt_match_declined`, `receipt_unmatched` (audit; `undo`) | `inboxItemId` + `transactionId` + event |
 | `inbox.transaction_created` | Inbox · `inbox.create_transaction` door (cash / unsynced Account) · B19 | `inboxItemId`, `transactionId`, `accountId` | Ledger → `transaction.posted` follows with the Attachment linked on creation | `inbox_transaction_created` (audit; `undo`) | `inboxItemId` |
-| `inbox.address_rotated` | Inbox · `inbox.rotate_address` · B19 | `oldSlugHash`, `rotatedAt` | Notifications → owner (new address; email) | `inbox_address_rotated` (notify · 2; owner) | `spaceId` + `rotatedAt` |
+| `inbox.address_rotated` | Inbox · `inbox.rotate_address` through Access rotation · B19 | `rotatedAt` | Notifications → locked security notice; read the current address in the app, never in email | `inbox_address_rotated` (notify · 2; owner; security; locked_on) + audit, with neither address nor hash in retained payloads | `spaceId` + `rotatedAt` |
 
 ### 2.12 Insights
 
