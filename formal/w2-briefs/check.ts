@@ -106,6 +106,18 @@ function inspectBoard(input: BoardInput): Diagnostics {
     if (retention === undefined || !/`objects` = (?:the )?`file_paths`/.test(retention))
       problems.push(`${path}: Inbox retention objects must use file_paths`);
   }
+  const contexts = docs.get("docs/product/domain/context-map.md") ?? "";
+  const inboxContext = contexts
+    .split("\n")
+    .find((line) => line.startsWith("| **Inbox & Documents** |"));
+  if (inboxContext === undefined || inboxContext.includes("`message_id` unique"))
+    problems.push("Inbox identity: a message may contain several document items");
+  const received = docs
+    .get("docs/product/domain/events.md")
+    ?.split("\n")
+    .find((line) => line.startsWith("| `inbox.received` |"));
+  if (received?.split(" | ").at(-1) !== "`inboxItemId` + `correlationId` |")
+    problems.push("Inbox events: document delivery identity must include its item and correlation");
   return problems;
 }
 
@@ -164,4 +176,22 @@ assert.deepEqual(inspectBoard({ current: singularObjects, original, date: today 
 assert.deepEqual(inspectBoard({ current, original, date: today }), []);
 console.log(
   "[control:w2-retention] plural object paths survive the original-plus-preview contract",
+);
+const messageEvents = new Map(current);
+const eventsPath = "docs/product/domain/events.md";
+const events = current.get(eventsPath);
+if (events === undefined) throw new Error("event catalogue is absent");
+messageEvents.set(
+  eventsPath,
+  events.replace(
+    /^(\| `inbox\.received` \|.*)\| `inboxItemId` \+ `correlationId` \|$/m,
+    "$1| `messageId` |",
+  ),
+);
+assert.deepEqual(inspectBoard({ current: messageEvents, original, date: today }), [
+  "Inbox events: document delivery identity must include its item and correlation",
+]);
+assert.deepEqual(inspectBoard({ current, original, date: today }), []);
+console.log(
+  "[control:w2-document-events] two documents in one callback retain distinct delivery keys",
 );

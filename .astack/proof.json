@@ -215,6 +215,11 @@
       "path": "tooling/b03-preservation.test.ts",
       "obligation": "W2-preserve",
       "modelRefs": ["HistoryPreserved", "DependenciesDeclared"]
+    },
+    {
+      "path": "docs/product/domain/events.md",
+      "obligation": "W2-policy",
+      "modelRefs": ["PolicyRecorded", "DependenciesDeclared"]
     }
   ],
   "domain": {
