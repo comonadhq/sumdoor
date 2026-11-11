@@ -9,6 +9,7 @@ import { parseBriefSessions } from "../../tooling/forecast/graph";
 
 const root = resolve(import.meta.dir, "../..");
 const blocks: readonly string[] = ["B14", "B15", "B16", "B17", "B18", "B19"];
+const attachmentExtension = "packages/supabase/supabase/schemas/17_attachments_inbox.sql";
 const inheritedUpsert = "apps/api/src/services/ledger/upsert.ts";
 const unsubscribeFiles = [
   "apps/api/src/routes/email-unsubscribe.ts",
@@ -116,6 +117,8 @@ function inspectBoard(input: BoardInput): Diagnostics {
         problems.push(
           "B16/S10: Fly unsubscribe handler, mount and behavior test must stay inside the fence",
         );
+      if (block === "B19" && handle === "S1" && !paths.includes(attachmentExtension))
+        problems.push("B19/S1: inherited Ledger Attachment extension must stay inside the fence");
       const renderedPages = paths.filter((path) =>
         /^apps\/dashboard\/src\/app\/(?:\((?:app|admin)\)\/|\[locale\]\/\((?:app|admin)\)\/)/.test(
           path,
@@ -564,4 +567,20 @@ assert.deepEqual(inspectBoard({ current: missingUnsubscribeRoute, original, date
 assert.deepEqual(inspectBoard({ current, original, date: today }), []);
 console.log(
   "[control:w2-unsubscribe-fence] the protocol handler and explicit mount retain their API owner",
+);
+
+const missingAttachmentExtension = new Map(current);
+const inboxSchemaPath = "docs/product/blocks/B19.md";
+const inboxSchema = current.get(inboxSchemaPath);
+if (inboxSchema === undefined) throw new Error("B19 is absent");
+missingAttachmentExtension.set(
+  inboxSchemaPath,
+  inboxSchema.replace(`\`${attachmentExtension}\`, `, ""),
+);
+assert.deepEqual(inspectBoard({ current: missingAttachmentExtension, original, date: today }), [
+  "B19/S1: inherited Ledger Attachment extension must stay inside the fence",
+]);
+assert.deepEqual(inspectBoard({ current, original, date: today }), []);
+console.log(
+  "[control:w2-attachment-fence] inherited schema effects have a declaration before migration-pair checks",
 );

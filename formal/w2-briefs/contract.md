@@ -118,3 +118,8 @@ It checks document ownership, not a future SQL migration.
 ADR 0019 D8 assigns the unsubscribe protocol to the Fly API.
 The protocol-fence control refuses an omitted HTTP handler, explicit mount or API behavior test.
 This control does not claim future token, delivery or HTTP behavior.
+
+B07 assigns the later Ledger-band Attachment column to B19/S1.
+The inherited-effect control requires its declaration before the existing migration-pair and checkpoint checks run.
+The column migration precedes Inbox creation. The Inbox schema declares the same-Space foreign key after its target exists.
+No board control executes those future migrations or proves their PostgreSQL behavior.
