@@ -9,6 +9,7 @@ import { parseBriefSessions } from "../../tooling/forecast/graph";
 
 const root = resolve(import.meta.dir, "../..");
 const blocks: readonly string[] = ["B14", "B15", "B16", "B17", "B18", "B19"];
+const inheritedUpsert = "apps/api/src/services/ledger/upsert.ts";
 const activationFiles = [
   "packages/banking/src/providers/saltedge/env.ts",
   "packages/banking/src/providers/saltedge/index.ts",
@@ -82,6 +83,12 @@ function inspectBoard(input: BoardInput): Diagnostics {
       const handle = /^(S\d+[a-z]?) — /.exec(section)?.[1];
       const files = section.split("\n").find((line) => line.startsWith("- **Files:**")) ?? "";
       const paths = [...files.matchAll(/`([^`]+)`/g)].flatMap((match) => match[1] ?? []);
+      if (
+        block === "B17" &&
+        (handle === "S3" || handle === "S4") &&
+        !paths.includes(inheritedUpsert)
+      )
+        problems.push(`B17/${handle}: inherited Ledger upsert is outside the file fence`);
       const renderedPages = paths.filter((path) =>
         /^apps\/dashboard\/src\/app\/(?:\((?:app|admin)\)\/|\[locale\]\/\(app\)\/)/.test(path),
       );
@@ -462,4 +469,18 @@ assert.deepEqual(inspectBoard({ current: misplacedPages, original, date: today }
 assert.deepEqual(inspectBoard({ current, original, date: today }), []);
 console.log(
   "[control:w2-locale-fence] rendered pages retain the inherited locale, sidebar and gallery placement",
+);
+
+const absentUpsert = new Map(current);
+const syncPath = "docs/product/blocks/B17.md";
+const sync = current.get(syncPath);
+if (sync === undefined) throw new Error("B17 is absent");
+absentUpsert.set(syncPath, sync.replaceAll(`, \`${inheritedUpsert}\``, ""));
+assert.deepEqual(inspectBoard({ current: absentUpsert, original, date: today }), [
+  "B17/S3: inherited Ledger upsert is outside the file fence",
+  "B17/S4: inherited Ledger upsert is outside the file fence",
+]);
+assert.deepEqual(inspectBoard({ current, original, date: today }), []);
+console.log(
+  "[control:w2-upsert-fence] both inherited extension Sessions retain the canonical Ledger implementation",
 );

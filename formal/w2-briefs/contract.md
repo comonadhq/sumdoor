@@ -99,3 +99,7 @@ Run its strict TypeScript check, current `astack check proof` and every normal p
 Traceability proves links. It does not replace semantic review or runtime verification.
 Independent Shipping covers the whole expanded specification with ALLOW/refusal walkthroughs and preservation evidence.
 No hosted result, clean stop, readiness, merge or historical-resource recovery follows from this model alone.
+
+B13/S3b and DS-169 assign canonical Ledger upsert extensions to B17/S3 and S4.
+Their Files fences include the implementation and its existing behavior tests while Connections remains a caller of the published write contract.
+The upsert-fence control rejects omission in either Session. It proves document correspondence, not future upsert behavior.
