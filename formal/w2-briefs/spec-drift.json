@@ -5,7 +5,13 @@
   "links": [
     {
       "criterion": "W2-complete",
-      "controls": ["w2-complete", "w2-negative", "w2-migrations", "w2-checkpoints"]
+      "controls": [
+        "w2-complete",
+        "w2-negative",
+        "w2-migrations",
+        "w2-checkpoints",
+        "w2-adapter-fence"
+      ]
     },
     {
       "criterion": "W2-preserve",

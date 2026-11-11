@@ -9,6 +9,10 @@ import { parseBriefSessions } from "../../tooling/forecast/graph";
 
 const root = resolve(import.meta.dir, "../..");
 const blocks: readonly string[] = ["B14", "B15", "B16", "B17", "B18", "B19"];
+const activationFiles = [
+  "packages/banking/src/providers/saltedge/env.ts",
+  "packages/banking/src/providers/saltedge/index.ts",
+] as const;
 const raw: unknown = JSON.parse(readFileSync(resolve(root, ".astack/proof.json"), "utf8"));
 if (typeof raw !== "object" || raw === null || !("base" in raw) || typeof raw.base !== "string")
   throw new Error("proof base is missing");
@@ -74,6 +78,11 @@ function inspectBoard(input: BoardInput): Diagnostics {
       const handle = /^(S\d+[a-z]?) — /.exec(section)?.[1];
       const files = section.split("\n").find((line) => line.startsWith("- **Files:**")) ?? "";
       const paths = [...files.matchAll(/`([^`]+)`/g)].flatMap((match) => match[1] ?? []);
+      if (block === "B16" && handle === "S1") {
+        for (const path of activationFiles)
+          if (!paths.includes(path))
+            problems.push(`B16/S1: inherited activation file is absent: ${path}`);
+      }
       const checkpoints = [...section.matchAll(/^- \[[ x]\] (\d+)[a-z]? /gm)].map((match) =>
         Number(match[1]),
       );
@@ -401,4 +410,20 @@ assert.deepEqual(inspectBoard({ current: alteredRecords, original, date: today }
 assert.deepEqual(inspectBoard({ current, original, date: today }), []);
 console.log(
   "[control:w2-record-preservation] changed ledger, Session, issue, date and message-identity records refuse admission",
+);
+
+const absentActivation = new Map(current);
+const bankingPath = "docs/product/blocks/B16.md";
+const banking = current.get(bankingPath);
+if (banking === undefined) throw new Error("B16 is absent");
+let absentFiles = banking;
+for (const path of activationFiles) absentFiles = absentFiles.replace(`\`${path}\`, `, "");
+absentActivation.set(bankingPath, absentFiles);
+assert.deepEqual(inspectBoard({ current: absentActivation, original, date: today }), [
+  "B16/S1: inherited activation file is absent: packages/banking/src/providers/saltedge/env.ts",
+  "B16/S1: inherited activation file is absent: packages/banking/src/providers/saltedge/index.ts",
+]);
+assert.deepEqual(inspectBoard({ current, original, date: today }), []);
+console.log(
+  "[control:w2-adapter-fence] inherited optional facade activation files remain inside S1",
 );

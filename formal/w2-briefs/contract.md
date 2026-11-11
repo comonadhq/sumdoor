@@ -64,6 +64,8 @@ Removing one declared Merchant migration makes the correspondence control refuse
 The checkpoint control derives required work classes from the Session file fences.
 It rejects omitted migration, vocabulary, Door, Activity, job, UI, seed, test, screenshot, persona and documentation checkpoints.
 Independent review still checks semantic applicability and the Service work that a path alone cannot classify.
+The inherited-adapter control rejects removal of the env parser and adapter entrypoint from B16/S1.
+B13 and ADR 0008 D1 own the future optional facade behavior. This document control does not execute that future adapter.
 Restoring the current document map returns an empty diagnostic list.
 These controls supply the parsed facts represented by the model's Boolean projections.
 They do not supply a universal natural-language interpretation.
