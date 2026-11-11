@@ -33,7 +33,7 @@ The eight standard custom-algebra laws are inapplicable because these are existi
 ### Formal claim
 
 `Board.tla` chooses each of the 56 scoped Session handles.
-Six shapes cover complete structure, missing required fields and a missing checkpoint.
+Seven shapes cover complete structure, missing required fields, a missing checkpoint and a wrong admin layout.
 Issue binding, preserved history, recorded policy, declared dependencies and completed prerequisites each have both Boolean values.
 `Classify` computes exact documentation admission.
 `Admit` cannot admit an incomplete, unbound, rewritten or unratified record.
@@ -103,3 +103,10 @@ No hosted result, clean stop, readiness, merge or historical-resource recovery f
 B13/S3b and DS-169 assign canonical Ledger upsert extensions to B17/S3 and S4.
 Their Files fences include the implementation and its existing behavior tests while Connections remains a caller of the published write contract.
 The upsert-fence control rejects omission in either Session. It proves document correspondence, not future upsert behavior.
+
+ADR 0009 D6 governs the independent Platform Admin route group.
+An unonboarded AAL2 Platform Admin must not inherit B06’s personal sidebar redirect.
+The path control checks the Platform Admin purpose before generic personal or gallery roots.
+Its negative keeps the locale segment but moves admin routes beneath the onboarding sidebar.
+Future B16/S8b and B18/S6 Gates verify the actual authority and no-redirect behavior.
+The finite documentation model does not prove runtime authorization.

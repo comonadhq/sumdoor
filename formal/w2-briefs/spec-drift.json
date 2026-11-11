@@ -12,7 +12,8 @@
         "w2-checkpoints",
         "w2-adapter-fence",
         "w2-locale-fence",
-        "w2-upsert-fence"
+        "w2-upsert-fence",
+        "w2-admin-independence"
       ]
     },
     {

@@ -5,7 +5,7 @@ SessionKeys == {"B14/S1", "B14/S2", "B14/S3", "B14/S4", "B14/S5", "B14/S6", "B14
  "B17/S1", "B17/S2", "B17/S3", "B17/S4", "B17/S5", "B17/S6", "B17/S7", "B17/S8", "B17/S9",
  "B18/S1", "B18/S2", "B18/S3", "B18/S4", "B18/S5", "B18/S6", "B18/S7", "B18/S8", "B18/S9",
  "B19/S1", "B19/S2", "B19/S3", "B19/S4", "B19/S4b", "B19/S5", "B19/S5b", "B19/S6", "B19/S7", "B19/S8"}
-Shapes == {"all", "missing-scope", "missing-files", "missing-gate", "missing-handoff", "missing-checkpoint"}
+Shapes == {"all", "missing-scope", "missing-files", "missing-gate", "missing-handoff", "missing-checkpoint", "wrong-admin-layout"}
 VARIABLES session, shape, issueBound, preserved, policies, depsDeclared, depsDone, stage, admissible
 vars == <<session, shape, issueBound, preserved, policies, depsDeclared, depsDone, stage, admissible>>
 Init == /\ session \in SessionKeys /\ shape \in Shapes

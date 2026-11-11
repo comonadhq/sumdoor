@@ -286,6 +286,19 @@
           "integratedAt": "71e73e76335475fd6913a81ad2a0cd0486eb1cb8",
           "proofRecord": "formal/w2-briefs/contract.md"
         }
+      },
+      {
+        "file": "docs/adr/0009-rls-first-ladder-private-schema-roles-superadmin.md",
+        "decision": "D6",
+        "ratification": {
+          "kind": "integrated-proposal",
+          "process": {
+            "file": "docs/adr/0010-adr-process.md",
+            "decision": "D4"
+          },
+          "integratedAt": "71e73e76335475fd6913a81ad2a0cd0486eb1cb8",
+          "proofRecord": "formal/w2-briefs/contract.md"
+        }
       }
     ],
     "controls": {
@@ -409,7 +422,7 @@
     "dependencies": [],
     "bounds": [
       "All56 existing Session handles across the six expanded briefs.",
-      "Six required-field/checkpoint shapes and both values of five independent metadata/prerequisite flags.",
+      "Seven required-field/checkpoint/admin-layout shapes and both values of five independent metadata/prerequisite flags.",
       "Four document/implementation stages. No fairness or liveness claim."
     ],
     "fairness": [],

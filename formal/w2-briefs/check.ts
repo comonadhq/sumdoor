@@ -14,10 +14,11 @@ const activationFiles = [
   "packages/banking/src/providers/saltedge/env.ts",
   "packages/banking/src/providers/saltedge/index.ts",
 ] as const;
-const pageRoots = [
-  "apps/dashboard/src/app/[locale]/(app)/(sidebar)/",
-  "apps/dashboard/src/app/[locale]/(app)/design-system/",
-] as const;
+const pageRoots = {
+  personal: "apps/dashboard/src/app/[locale]/(app)/(sidebar)/",
+  gallery: "apps/dashboard/src/app/[locale]/(app)/design-system/",
+  platform: "apps/dashboard/src/app/[locale]/(admin)/",
+} as const;
 const raw: unknown = JSON.parse(readFileSync(resolve(root, ".astack/proof.json"), "utf8"));
 if (typeof raw !== "object" || raw === null || !("base" in raw) || typeof raw.base !== "string")
   throw new Error("proof base is missing");
@@ -90,9 +91,16 @@ function inspectBoard(input: BoardInput): Diagnostics {
       )
         problems.push(`B17/${handle}: inherited Ledger upsert is outside the file fence`);
       const renderedPages = paths.filter((path) =>
-        /^apps\/dashboard\/src\/app\/(?:\((?:app|admin)\)\/|\[locale\]\/\(app\)\/)/.test(path),
+        /^apps\/dashboard\/src\/app\/(?:\((?:app|admin)\)\/|\[locale\]\/\((?:app|admin)\)\/)/.test(
+          path,
+        ),
       );
-      if (renderedPages.some((path) => !pageRoots.some((prefix) => path.startsWith(prefix))))
+      if (
+        renderedPages.some((path) => {
+          if (path.includes("/(admin)/")) return !path.startsWith(pageRoots.platform);
+          return !path.startsWith(pageRoots.personal) && !path.startsWith(pageRoots.gallery);
+        })
+      )
         problems.push(
           `${block}/${handle}: rendered page fence must use its inherited locale and layout`,
         );
@@ -483,4 +491,22 @@ assert.deepEqual(inspectBoard({ current: absentUpsert, original, date: today }),
 assert.deepEqual(inspectBoard({ current, original, date: today }), []);
 console.log(
   "[control:w2-upsert-fence] both inherited extension Sessions retain the canonical Ledger implementation",
+);
+
+const gatedAdmin = new Map(current);
+for (const path of ["docs/product/blocks/B16.md", "docs/product/blocks/B18.md"]) {
+  const text = current.get(path);
+  if (text === undefined) throw new Error(`${path}: brief is absent`);
+  gatedAdmin.set(
+    path,
+    text.replaceAll(pageRoots.platform, "apps/dashboard/src/app/[locale]/(app)/(sidebar)/(admin)/"),
+  );
+}
+assert.deepEqual(inspectBoard({ current: gatedAdmin, original, date: today }), [
+  "B16/S8b: rendered page fence must use its inherited locale and layout",
+  "B18/S6: rendered page fence must use its inherited locale and layout",
+]);
+assert.deepEqual(inspectBoard({ current, original, date: today }), []);
+console.log(
+  "[control:w2-admin-independence] Platform Admin layouts remain outside personal onboarding",
 );
