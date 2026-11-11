@@ -13,6 +13,10 @@ const activationFiles = [
   "packages/banking/src/providers/saltedge/env.ts",
   "packages/banking/src/providers/saltedge/index.ts",
 ] as const;
+const pageRoots = [
+  "apps/dashboard/src/app/[locale]/(app)/(sidebar)/",
+  "apps/dashboard/src/app/[locale]/(app)/design-system/",
+] as const;
 const raw: unknown = JSON.parse(readFileSync(resolve(root, ".astack/proof.json"), "utf8"));
 if (typeof raw !== "object" || raw === null || !("base" in raw) || typeof raw.base !== "string")
   throw new Error("proof base is missing");
@@ -78,6 +82,13 @@ function inspectBoard(input: BoardInput): Diagnostics {
       const handle = /^(S\d+[a-z]?) — /.exec(section)?.[1];
       const files = section.split("\n").find((line) => line.startsWith("- **Files:**")) ?? "";
       const paths = [...files.matchAll(/`([^`]+)`/g)].flatMap((match) => match[1] ?? []);
+      const renderedPages = paths.filter((path) =>
+        /^apps\/dashboard\/src\/app\/(?:\((?:app|admin)\)\/|\[locale\]\/\(app\)\/)/.test(path),
+      );
+      if (renderedPages.some((path) => !pageRoots.some((prefix) => path.startsWith(prefix))))
+        problems.push(
+          `${block}/${handle}: rendered page fence must use its inherited locale and layout`,
+        );
       if (block === "B16" && handle === "S1") {
         for (const path of activationFiles)
           if (!paths.includes(path))
@@ -426,4 +437,29 @@ assert.deepEqual(inspectBoard({ current: absentActivation, original, date: today
 assert.deepEqual(inspectBoard({ current, original, date: today }), []);
 console.log(
   "[control:w2-adapter-fence] inherited optional facade activation files remain inside S1",
+);
+
+const misplacedPages = new Map(current);
+const reportsPath = "docs/product/blocks/B15.md";
+const reports = current.get(reportsPath);
+if (reports === undefined) throw new Error("B15 is absent");
+misplacedPages.set(
+  reportsPath,
+  reports
+    .replace(
+      "apps/dashboard/src/app/[locale]/(app)/(sidebar)/flow/",
+      "apps/dashboard/src/app/[locale]/(app)/flow/",
+    )
+    .replace(
+      "apps/dashboard/src/app/[locale]/(app)/(sidebar)/page.tsx",
+      "apps/dashboard/src/app/(app)/page.tsx",
+    ),
+);
+assert.deepEqual(inspectBoard({ current: misplacedPages, original, date: today }), [
+  "B15/S4: rendered page fence must use its inherited locale and layout",
+  "B15/S5: rendered page fence must use its inherited locale and layout",
+]);
+assert.deepEqual(inspectBoard({ current, original, date: today }), []);
+console.log(
+  "[control:w2-locale-fence] rendered pages retain the inherited locale, sidebar and gallery placement",
 );
