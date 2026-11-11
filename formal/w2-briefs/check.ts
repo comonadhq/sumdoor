@@ -69,6 +69,24 @@ function inspectBoard(input: BoardInput): Diagnostics {
     if (JSON.stringify(issues.map((match) => match[1])) !== JSON.stringify(handles))
       problems.push(`${block}: Session issue bindings differ`);
     allIssues.push(...issues.flatMap((match) => match[2] ?? []));
+    const sessionSection = text.split("## Sessions")[1]?.split("## Open questions")[0] ?? "";
+    for (const section of sessionSection.split(/^### /m).slice(1)) {
+      const handle = /^(S\d+[a-z]?) — /.exec(section)?.[1];
+      const files = section.split("\n").find((line) => line.startsWith("- **Files:**")) ?? "";
+      const paths = [...files.matchAll(/`([^`]+)`/g)].flatMap((match) => match[1] ?? []);
+      for (const path of paths) {
+        const schema = /^packages\/supabase\/supabase\/schemas\/\d{2}_(.+\.sql)$/.exec(path)?.[1];
+        if (schema === undefined) continue;
+        if (
+          !paths.some(
+            (candidate) =>
+              candidate.startsWith("packages/supabase/supabase/migrations/") &&
+              candidate.endsWith(`_${schema}`),
+          )
+        )
+          problems.push(`${block}/${handle}: Files omit the migration for ${schema}`);
+      }
+    }
   }
   if (new Set(allIssues).size !== allIssues.length) problems.push("Session issues are duplicated");
   const dates = (text: string) =>
@@ -218,4 +236,19 @@ assert.deepEqual(inspectBoard({ current: linkedReservation, original, date: toda
 assert.deepEqual(inspectBoard({ current, original, date: today }), []);
 console.log(
   "[control:w2-address-events] published creation and rotation payloads omit the declared address fields",
+);
+const missingMigration = new Map(current);
+const merchantsPath = "docs/product/blocks/B18.md";
+const merchants = current.get(merchantsPath);
+if (merchants === undefined) throw new Error("B18 is absent");
+missingMigration.set(
+  merchantsPath,
+  merchants.replace(/, `packages\/supabase\/supabase\/migrations\/[^`]+_merchants\.sql`/, ""),
+);
+assert.deepEqual(inspectBoard({ current: missingMigration, original, date: today }), [
+  "B18/S1: Files omit the migration for merchants.sql",
+]);
+assert.deepEqual(inspectBoard({ current, original, date: today }), []);
+console.log(
+  "[control:w2-migrations] every declared schema file has its own replay migration in the fence",
 );

@@ -5,7 +5,7 @@
   "links": [
     {
       "criterion": "W2-complete",
-      "controls": ["w2-complete", "w2-negative"]
+      "controls": ["w2-complete", "w2-negative", "w2-migrations"]
     },
     {
       "criterion": "W2-preserve",

@@ -56,6 +56,8 @@ The document-event control rejects a message-only key that collapses two documen
 Callback replay identity remains separate from per-document event identity.
 The address-event control rejects the declared address fields in creation or rotation payloads.
 The rotation event keeps its existing timestamp identity and locked security notice.
+Every declared schema file has a separate handwritten replay migration inside its Session file fence.
+Removing one declared Merchant migration makes the correspondence control refuse admission.
 Restoring the current document map returns an empty diagnostic list.
 These controls supply the parsed facts represented by the model's Boolean projections.
 They do not supply a universal natural-language interpretation.
