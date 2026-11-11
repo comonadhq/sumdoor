@@ -1,0 +1,142 @@
+import { strict as assert } from "node:assert";
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { checkBriefShape } from "../../tooling/docs-check/briefs";
+import { type Docs, readTree } from "../../tooling/docs-check/read";
+import { londonDate } from "../../tooling/forecast/calendar";
+import { parseBriefSessions } from "../../tooling/forecast/graph";
+
+const root = resolve(import.meta.dir, "../..");
+const blocks: readonly string[] = ["B14", "B15", "B16", "B17", "B18", "B19"];
+const raw: unknown = JSON.parse(readFileSync(resolve(root, ".astack/proof.json"), "utf8"));
+if (typeof raw !== "object" || raw === null || !("base" in raw) || typeof raw.base !== "string")
+  throw new Error("proof base is missing");
+const base = raw.base;
+if (!/^[a-f0-9]{40}$/.test(base)) throw new Error("proof base is not a commit pin");
+const git = (...args: string[]) =>
+  execFileSync("git", args, {
+    cwd: root,
+    encoding: "utf8",
+    env: { ...process.env, GIT_OPTIONAL_LOCKS: "0" },
+  });
+const paths = git("ls-tree", "-r", "--name-only", base, "docs/product")
+  .trim()
+  .split("\n")
+  .filter((path) => path.endsWith(".md"));
+const original: Docs = new Map(paths.map((path) => [path, git("show", `${base}:${path}`)]));
+const current = readTree(root).docs;
+const today = londonDate(Date.now());
+
+interface BoardInput {
+  readonly current: Docs;
+  readonly original: Docs;
+  readonly date: string;
+}
+type Diagnostics = ReturnType<typeof checkBriefShape>;
+
+function inspectBoard(input: BoardInput): Diagnostics {
+  const { current: docs, original: before, date } = input;
+  const problems = [...checkBriefShape(docs, date)];
+  if (problems.length > 0) return problems;
+  const allIssues: string[] = [];
+  for (const block of blocks) {
+    const path = `docs/product/blocks/${block}.md`;
+    const text = docs.get(path);
+    const old = before.get(path);
+    if (text === undefined || old === undefined) {
+      problems.push(`${block}: missing current or BASE brief`);
+      continue;
+    }
+    const oldRow = old.split("\n").find((line) => line.startsWith(`| milestone \`${block}\``));
+    const newRow = text.split("\n").find((line) => line.startsWith(`| milestone \`${block}\``));
+    if (oldRow === undefined || newRow === undefined) {
+      problems.push(`${block}: missing ledger row`);
+      continue;
+    }
+    const beforeCells = oldRow.split(" | ");
+    const currentCells = newRow.split(" | ");
+    if ([3, 4, 7].some((index) => beforeCells[index] !== currentCells[index]))
+      problems.push(`${block}: placement, estimate or completion changed`);
+    if (/^- \[x\] /m.test(text)) problems.push(`${block}: a future checkpoint is marked complete`);
+    const handles = parseBriefSessions(block, text);
+    const oldHandles = parseBriefSessions(block, old);
+    if (block === "B16" && !text.includes("S8b before S8"))
+      problems.push("B16: the clock must precede health");
+    if (JSON.stringify([...handles].sort()) !== JSON.stringify([...oldHandles].sort()))
+      problems.push(`${block}: Session identities changed`);
+    const issues = [...(currentCells[0] ?? "").matchAll(/\b(S\d+[a-z]?) #(\d+)\b/g)];
+    if (JSON.stringify(issues.map((match) => match[1])) !== JSON.stringify(handles))
+      problems.push(`${block}: Session issue bindings differ`);
+    allIssues.push(...issues.flatMap((match) => match[2] ?? []));
+  }
+  if (new Set(allIssues).size !== allIssues.length) problems.push("Session issues are duplicated");
+  const dates = (text: string) =>
+    text.split("\n").flatMap((line) => {
+      const key = /^\| \*\*(M[0-6]|W[0-5])\b/.exec(line)?.[1];
+      if (key === undefined) return [];
+      const cells = line.split(" | ");
+      return [[key, cells[key.startsWith("M") ? 2 : 1]]];
+    });
+  const originalDates = dates(before.get("docs/product/programme.md") ?? "");
+  if (originalDates.length !== 13) throw new Error("BASE calendar projection is incomplete");
+  if (
+    JSON.stringify(dates(docs.get("docs/product/programme.md") ?? "")) !==
+    JSON.stringify(originalDates)
+  )
+    problems.push("Wave dates or milestone commitments changed");
+  const decisions = docs.get("docs/product/decision-log.md") ?? "";
+  if (!/\| DS-187 \|[^\n]*independent review[^\n]*regression fail/.test(decisions))
+    problems.push("reviewed eval policy is missing");
+  if (!/\| DS-188 \|[^\n]*permanently unavailable[^\n]*no Space or email link/.test(decisions))
+    problems.push("address retirement policy is missing");
+  if (!/\| DS-189 \|[^\n]*first matching Rule[^\n]*locked fields preserved/.test(decisions))
+    problems.push("first matching Rule policy is missing");
+  const inbox = docs.get("docs/product/blocks/B19.md") ?? "";
+  if (!inbox.includes("T42 for S6 and S7"))
+    problems.push("B19: address allocator prerequisite is absent");
+  return problems;
+}
+
+assert.deepEqual(inspectBoard({ current: current, original, date: today }), []);
+console.log(
+  "[control:w2-complete] current briefs preserve their ledger projections and real issue bindings",
+);
+const baseProblems = checkBriefShape(original, today).filter((problem) =>
+  blocks.some((block) => problem.startsWith(`docs/product/blocks/${block}.md:`)),
+);
+assert.deepEqual(
+  baseProblems.map((problem) => problem.split(":")[0]),
+  blocks.map((block) => `docs/product/blocks/${block}.md`),
+);
+const firstPath = "docs/product/blocks/B14.md";
+const first = current.get(firstPath);
+if (first === undefined) throw new Error("B14 is absent");
+const head = first.indexOf("### S1 — ");
+const gateStart = first.indexOf("- **Gate:**", head);
+const gateEnd = first.indexOf("\n", gateStart);
+if (head < 0 || gateStart < 0 || gateEnd < 0) throw new Error("S1 control seam is absent");
+const missingGate = new Map(current);
+missingGate.set(firstPath, first.slice(0, gateStart) + first.slice(gateEnd + 1));
+const line = first.slice(0, head).split("\n").length;
+assert.deepEqual(inspectBoard({ current: missingGate, original, date: today }), [
+  `${firstPath}:${line}: S1 has no "- **Gate:**" bullet`,
+]);
+const falseCompletion = new Map(current);
+falseCompletion.set(firstPath, first.replace("- [ ] 3a Service", "- [x] 3a Service"));
+assert.deepEqual(inspectBoard({ current: falseCompletion, original, date: today }), [
+  "B14: a future checkpoint is marked complete",
+]);
+console.log(
+  "[control:w2-negative] BASE, missing-Gate and false-completion controls refuse for their declared reasons",
+);
+const missingPolicy = new Map(current);
+missingPolicy.set(
+  "docs/product/decision-log.md",
+  (current.get("docs/product/decision-log.md") ?? "").replace(/^\| DS-188 \|.*\n/m, ""),
+);
+assert.deepEqual(inspectBoard({ current: missingPolicy, original, date: today }), [
+  "address retirement policy is missing",
+]);
+assert.deepEqual(inspectBoard({ current: current, original, date: today }), []);
+console.log("[control:w2-policies] required owner decisions survive and restored documents pass");

@@ -1,57 +1,289 @@
 {
   "version": 1,
-  "change": "B03 scanner evidence and one bounded renewed review",
-  "base": "fa07e201fa1fe6a02145ed39a54e9ddb2586665f",
+  "change": "Six W2 briefs retain complete implementable Session and owner-policy contracts",
+  "base": "71e73e76335475fd6913a81ad2a0cd0486eb1cb8",
   "scope": [
     {
-      "path": "docs/product/blocks/B03.md",
-      "obligation": "BOARD-admission",
-      "modelRefs": ["Prerequisites", "Evidence", "History", "Bounded", "Clean"]
-    },
-    {
       "path": ".astack/proof.json",
-      "obligation": "BOARD-admission",
-      "modelRefs": ["Prerequisites", "Evidence", "History", "Bounded", "Clean"]
+      "obligation": "W2-complete",
+      "modelRefs": [
+        "AdmissionExact",
+        "FullBriefRequired",
+        "IssueBound",
+        "HistoryPreserved",
+        "PolicyRecorded",
+        "DependenciesDeclared",
+        "PrerequisitesBeforeStart"
+      ]
     },
     {
-      "path": "formal/b03-board/**",
-      "obligation": "BOARD-admission",
-      "modelRefs": ["Prerequisites", "Evidence", "History", "Bounded", "Clean"]
+      "path": "docs/plans/w2-brief-expansion.md",
+      "obligation": "W2-complete",
+      "modelRefs": [
+        "AdmissionExact",
+        "FullBriefRequired",
+        "IssueBound",
+        "HistoryPreserved",
+        "PolicyRecorded",
+        "DependenciesDeclared",
+        "PrerequisitesBeforeStart"
+      ]
+    },
+    {
+      "path": "docs/product/blocks/B14.md",
+      "obligation": "W2-complete",
+      "modelRefs": [
+        "AdmissionExact",
+        "FullBriefRequired",
+        "IssueBound",
+        "HistoryPreserved",
+        "PolicyRecorded",
+        "DependenciesDeclared",
+        "PrerequisitesBeforeStart"
+      ]
+    },
+    {
+      "path": "docs/product/blocks/B15.md",
+      "obligation": "W2-complete",
+      "modelRefs": [
+        "AdmissionExact",
+        "FullBriefRequired",
+        "IssueBound",
+        "HistoryPreserved",
+        "PolicyRecorded",
+        "DependenciesDeclared",
+        "PrerequisitesBeforeStart"
+      ]
+    },
+    {
+      "path": "docs/product/blocks/B16.md",
+      "obligation": "W2-complete",
+      "modelRefs": [
+        "AdmissionExact",
+        "FullBriefRequired",
+        "IssueBound",
+        "HistoryPreserved",
+        "PolicyRecorded",
+        "DependenciesDeclared",
+        "PrerequisitesBeforeStart"
+      ]
+    },
+    {
+      "path": "docs/product/blocks/B17.md",
+      "obligation": "W2-complete",
+      "modelRefs": [
+        "AdmissionExact",
+        "FullBriefRequired",
+        "IssueBound",
+        "HistoryPreserved",
+        "PolicyRecorded",
+        "DependenciesDeclared",
+        "PrerequisitesBeforeStart"
+      ]
+    },
+    {
+      "path": "docs/product/blocks/B18.md",
+      "obligation": "W2-complete",
+      "modelRefs": [
+        "AdmissionExact",
+        "FullBriefRequired",
+        "IssueBound",
+        "HistoryPreserved",
+        "PolicyRecorded",
+        "DependenciesDeclared",
+        "PrerequisitesBeforeStart"
+      ]
+    },
+    {
+      "path": "docs/product/blocks/B19.md",
+      "obligation": "W2-complete",
+      "modelRefs": [
+        "AdmissionExact",
+        "FullBriefRequired",
+        "IssueBound",
+        "HistoryPreserved",
+        "PolicyRecorded",
+        "DependenciesDeclared",
+        "PrerequisitesBeforeStart"
+      ]
+    },
+    {
+      "path": "docs/product/programme.md",
+      "obligation": "W2-prerequisite",
+      "modelRefs": [
+        "AdmissionExact",
+        "FullBriefRequired",
+        "IssueBound",
+        "HistoryPreserved",
+        "PolicyRecorded",
+        "DependenciesDeclared",
+        "PrerequisitesBeforeStart"
+      ]
+    },
+    {
+      "path": "docs/product/decision-log.md",
+      "obligation": "W2-policy",
+      "modelRefs": [
+        "AdmissionExact",
+        "FullBriefRequired",
+        "IssueBound",
+        "HistoryPreserved",
+        "PolicyRecorded",
+        "DependenciesDeclared",
+        "PrerequisitesBeforeStart"
+      ]
+    },
+    {
+      "path": "docs/product/glossary.md",
+      "obligation": "W2-policy",
+      "modelRefs": [
+        "AdmissionExact",
+        "FullBriefRequired",
+        "IssueBound",
+        "HistoryPreserved",
+        "PolicyRecorded",
+        "DependenciesDeclared",
+        "PrerequisitesBeforeStart"
+      ]
+    },
+    {
+      "path": "docs/product/domain/context-map.md",
+      "obligation": "W2-prerequisite",
+      "modelRefs": [
+        "AdmissionExact",
+        "FullBriefRequired",
+        "IssueBound",
+        "HistoryPreserved",
+        "PolicyRecorded",
+        "DependenciesDeclared",
+        "PrerequisitesBeforeStart"
+      ]
+    },
+    {
+      "path": "docs/product/domain/model.md",
+      "obligation": "W2-prerequisite",
+      "modelRefs": [
+        "AdmissionExact",
+        "FullBriefRequired",
+        "IssueBound",
+        "HistoryPreserved",
+        "PolicyRecorded",
+        "DependenciesDeclared",
+        "PrerequisitesBeforeStart"
+      ]
+    },
+    {
+      "path": "docs/PRIVACY.md",
+      "obligation": "W2-policy",
+      "modelRefs": [
+        "AdmissionExact",
+        "FullBriefRequired",
+        "IssueBound",
+        "HistoryPreserved",
+        "PolicyRecorded",
+        "DependenciesDeclared",
+        "PrerequisitesBeforeStart"
+      ]
+    },
+    {
+      "path": "docs/adr/README.md",
+      "obligation": "W2-policy",
+      "modelRefs": [
+        "AdmissionExact",
+        "FullBriefRequired",
+        "IssueBound",
+        "HistoryPreserved",
+        "PolicyRecorded",
+        "DependenciesDeclared",
+        "PrerequisitesBeforeStart"
+      ]
+    },
+    {
+      "path": "docs/adr/0027-inbox-addresses-remain-reserved-after-retirement.md",
+      "obligation": "W2-policy",
+      "modelRefs": [
+        "AdmissionExact",
+        "FullBriefRequired",
+        "IssueBound",
+        "HistoryPreserved",
+        "PolicyRecorded",
+        "DependenciesDeclared",
+        "PrerequisitesBeforeStart"
+      ]
+    },
+    {
+      "path": "formal/w2-briefs/**",
+      "obligation": "W2-complete",
+      "modelRefs": [
+        "AdmissionExact",
+        "FullBriefRequired",
+        "IssueBound",
+        "HistoryPreserved",
+        "PolicyRecorded",
+        "DependenciesDeclared",
+        "PrerequisitesBeforeStart"
+      ]
+    },
+    {
+      "path": "tooling/b03-preservation.test.ts",
+      "obligation": "W2-preserve",
+      "modelRefs": ["HistoryPreserved", "DependenciesDeclared"]
     }
   ],
   "domain": {
     "context": "Programme",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/markdown.ts",
-      "symbol": "Section"
+      "path": "tooling/docs-check/read.ts",
+      "symbol": "Docs"
     },
-    "terms": ["Gate", "Session", "Space", "Category"],
+    "terms": ["Block", "Session", "Gate", "Inbox address", "Rule"],
     "invariants": [
       {
-        "name": "Prerequisites",
-        "modelRef": "Prerequisites"
+        "name": "AdmissionExact",
+        "modelRef": "AdmissionExact"
       },
       {
-        "name": "Evidence",
-        "modelRef": "Evidence"
+        "name": "FullBriefRequired",
+        "modelRef": "FullBriefRequired"
       },
       {
-        "name": "History",
-        "modelRef": "History"
+        "name": "IssueBound",
+        "modelRef": "IssueBound"
       },
       {
-        "name": "Bounded",
-        "modelRef": "Bounded"
+        "name": "HistoryPreserved",
+        "modelRef": "HistoryPreserved"
       },
       {
-        "name": "Clean",
-        "modelRef": "Clean"
+        "name": "PolicyRecorded",
+        "modelRef": "PolicyRecorded"
+      },
+      {
+        "name": "DependenciesDeclared",
+        "modelRef": "DependenciesDeclared"
+      },
+      {
+        "name": "PrerequisitesBeforeStart",
+        "modelRef": "PrerequisitesBeforeStart"
       }
     ],
     "adrs": [
       {
-        "file": "docs/adr/0005-trigger-jobs-over-api-services-one-migration-runner-per-runtime-secrets.md",
+        "file": "docs/adr/0009-rls-first-ladder-private-schema-roles-superadmin.md",
+        "decision": "D5",
+        "ratification": {
+          "kind": "integrated-proposal",
+          "process": {
+            "file": "docs/adr/0010-adr-process.md",
+            "decision": "D4"
+          },
+          "integratedAt": "71e73e76335475fd6913a81ad2a0cd0486eb1cb8",
+          "proofRecord": "formal/w2-briefs/contract.md"
+        }
+      },
+      {
+        "file": "docs/adr/0022-every-table-declares-its-retention-and-a-space-leaves-through-one-erasure-saga.md",
         "decision": "D1",
         "ratification": {
           "kind": "integrated-proposal",
@@ -59,27 +291,14 @@
             "file": "docs/adr/0010-adr-process.md",
             "decision": "D4"
           },
-          "integratedAt": "fa07e201fa1fe6a02145ed39a54e9ddb2586665f",
-          "proofRecord": "formal/b03-board/contract.md"
-        }
-      },
-      {
-        "file": "docs/adr/0005-trigger-jobs-over-api-services-one-migration-runner-per-runtime-secrets.md",
-        "decision": "D3",
-        "ratification": {
-          "kind": "integrated-proposal",
-          "process": {
-            "file": "docs/adr/0010-adr-process.md",
-            "decision": "D4"
-          },
-          "integratedAt": "fa07e201fa1fe6a02145ed39a54e9ddb2586665f",
-          "proofRecord": "formal/b03-board/contract.md"
+          "integratedAt": "71e73e76335475fd6913a81ad2a0cd0486eb1cb8",
+          "proofRecord": "formal/w2-briefs/contract.md"
         }
       }
     ],
     "controls": {
-      "matrix": "formal/b03-board/spec-drift.json",
-      "criteria": ["BOARD-admission", "BOARD-cap"]
+      "matrix": "formal/w2-briefs/spec-drift.json",
+      "criteria": ["W2-complete", "W2-preserve", "W2-policy", "W2-prerequisite"]
     }
   },
   "category": {
@@ -88,138 +307,148 @@
     },
     "objects": [
       {
-        "name": "Brief",
+        "name": "BoardInput",
         "link": {
-          "path": "tooling/markdown.ts",
-          "symbol": "sectionAt"
+          "path": "formal/w2-briefs/check.ts",
+          "symbol": "BoardInput"
         }
       },
       {
-        "name": "Section",
+        "name": "Diagnostics",
         "link": {
-          "path": "tooling/markdown.ts",
-          "symbol": "Section"
+          "path": "formal/w2-briefs/check.ts",
+          "symbol": "Diagnostics"
         }
       }
     ],
     "arrows": [
       {
-        "name": "sectionAt",
-        "from": "Brief",
-        "to": "Section",
+        "name": "inspectBoard",
+        "from": "BoardInput",
+        "to": "Diagnostics",
         "link": {
-          "path": "tooling/markdown.ts",
-          "symbol": "sectionAt"
+          "path": "formal/w2-briefs/check.ts",
+          "symbol": "inspectBoard"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Equal section lines and complete preservation of the original brief prefix.",
+    "equality": "Exact ordered diagnostics and selected original ledger cells and Session identity sets.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "A single existing pure document arrow adds no custom composition operator, functor, or monad."
+        "reason": "Existing document parsing and validation arrows introduce no custom composition operator, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "A single existing pure document arrow adds no custom composition operator, functor, or monad."
+        "reason": "Existing document parsing and validation arrows introduce no custom composition operator, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "A single existing pure document arrow adds no custom composition operator, functor, or monad."
+        "reason": "Existing document parsing and validation arrows introduce no custom composition operator, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "A single existing pure document arrow adds no custom composition operator, functor, or monad."
+        "reason": "Existing document parsing and validation arrows introduce no custom composition operator, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "A single existing pure document arrow adds no custom composition operator, functor, or monad."
+        "reason": "Existing document parsing and validation arrows introduce no custom composition operator, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "A single existing pure document arrow adds no custom composition operator, functor, or monad."
+        "reason": "Existing document parsing and validation arrows introduce no custom composition operator, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "A single existing pure document arrow adds no custom composition operator, functor, or monad."
+        "reason": "Existing document parsing and validation arrows introduce no custom composition operator, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "A single existing pure document arrow adds no custom composition operator, functor, or monad."
+        "reason": "Existing document parsing and validation arrows introduce no custom composition operator, functor or monad."
       }
     ],
-    "typedWitness": "tooling/ledger.ts"
+    "typedWitness": "formal/w2-briefs/check.ts"
   },
   "abstraction": {
-    "hides": "Fence handling and section boundaries in the existing document reader.",
+    "hides": "Markdown parsing and document field extraction, not natural-language semantic authority.",
     "callersKnow": [
-      "Pass brief text, one heading, and a diagnostic name.",
-      "Missing or duplicate headings throw at the document edge."
+      "Supply current and original Docs with the real date.",
+      "Required fields, issue bindings, preserved state and declared prerequisites are independent obligations."
     ],
-    "deletionTest": "Deleting sectionAt duplicates the existing section reader; this change introduces no application layer.",
+    "deletionTest": "Deleting inspectBoard would distribute the same preservation and policy checks across the executable controls. It adds no application layer.",
     "alternatives": [
       {
-        "name": "Treat green scanner tests as completeness",
-        "rejectedBecause": "The five corroborated failures remain despite the green suite."
+        "name": "Change the date or weaken the stub check",
+        "rejectedBecause": "The programme prerequisite is genuinely overdue."
       },
       {
-        "name": "Start another run without prerequisites",
-        "rejectedBecause": "The owner permits only one run after both prerequisites merge."
+        "name": "Claim a complete implementation from a complete brief",
+        "rejectedBecause": "Document admission and prerequisite-complete implementation are separate states."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/markdown.ts",
-          "symbol": "sectionAt"
+          "path": "formal/w2-briefs/check.ts",
+          "symbol": "inspectBoard"
         },
-        "modelAction": "Start"
+        "modelAction": "Classify"
       }
     ],
     "omitted": [
-      "The reader resolves the record, while semantic review establishes its meaning.",
-      "Scanner implementation, SQL semantics, roles, RLS, CI, and actual review execution remain outside this model."
+      "Natural-language completeness and settled-decision meaning require independent semantic review.",
+      "Financial calculations, Provider/API behavior, allocation and runtime data safety are future implementation obligations.",
+      "No task, review, hosted, readiness or merge authority follows from this finite model."
     ]
   },
   "model": {
-    "module": "formal/b03-board/Board.tla",
-    "config": "formal/b03-board/Board.cfg",
+    "module": "formal/w2-briefs/Board.tla",
+    "config": "formal/w2-briefs/Board.cfg",
     "dependencies": [],
     "bounds": [
-      "Two prerequisite bits, five evidence bits, and one retained-history bit.",
-      "One renewed run and review iterations zero through two.",
-      "One dirty bit records a repair after the last review."
+      "All56 existing Session handles across the six expanded briefs.",
+      "Five required-field shapes and both values of five independent metadata/prerequisite flags.",
+      "Four document/implementation stages. No fairness or liveness claim."
     ],
     "fairness": [],
-    "invariants": ["TypeOK", "Prerequisites", "Evidence", "History", "Bounded", "Clean"],
+    "invariants": [
+      "TypeOK",
+      "AdmissionExact",
+      "FullBriefRequired",
+      "IssueBound",
+      "HistoryPreserved",
+      "PolicyRecorded",
+      "DependenciesDeclared",
+      "PrerequisitesBeforeStart"
+    ],
     "properties": []
   },
   "negative": {
-    "file": "formal/b03-board/Board.tla",
-    "action": "Start",
-    "original": "/\\ board /\\ studio",
-    "replacement": "/\\ TRUE",
-    "defect": "A renewed run starts before both prerequisite merges.",
+    "file": "formal/w2-briefs/Board.tla",
+    "action": "Classify",
+    "original": "complete == shape = \"all\"",
+    "replacement": "complete == TRUE",
+    "defect": "Documentation admission ignores a missing Scope, Files, Gate or Hand-off field.",
     "expect": {
       "kind": "invariant",
-      "name": "Prerequisites"
+      "name": "AdmissionExact"
     }
   },
   "limits": [
-    "Finite admission safety only; no liveness claim.",
-    "Evidence bits assume truthful independently reviewed paired controls.",
-    "No static scanner completeness, TypeScript interpretation, SQL completeness, runtime permissions, or RLS claim.",
-    "The procedure abstracts reviews, not a review runner or its report truth.",
-    "No hosted CI, Shipping, readiness, or merge result follows."
+    "Finite documentation-admission safety only. Authentic parsed fields and truthful independent review remain assumptions.",
+    "The executable controls supply current-document, BASE, omission, false-completion and policy-preservation evidence.",
+    "The model does not prove any future runtime implementation or claim that a named prerequisite already merged.",
+    "Proposed ADR0027 is a new policy output. It is not claimed as an implemented governing ADR.",
+    "Old stopped runs, ledgers, accepted original-version losses and resource/index/provenance limits remain unchanged."
   ]
 }

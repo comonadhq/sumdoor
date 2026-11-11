@@ -44,7 +44,26 @@ test("B03 corrections preserve recorded decisions and domain identifiers [contro
       ),
     }));
   const programme = "docs/product/programme.md";
-  expect(dependencies(current(programme))).toEqual(dependencies(at(BASE, programme)));
+  const expectedDependencies = dependencies(at(BASE, programme)).map((entry): typeof entry => {
+    if (entry.block === "B15")
+      return {
+        ...entry,
+        dependencies: [
+          ...entry.dependencies,
+          { kind: "session", on: "B17/S1", gates: ["S2"], qualified: true },
+        ],
+      };
+    if (entry.block === "B19")
+      return {
+        ...entry,
+        dependencies: [
+          ...entry.dependencies,
+          { kind: "ticket", on: "T42", gates: ["S6", "S7"], qualified: true },
+        ],
+      };
+    return entry;
+  });
+  expect(dependencies(current(programme))).toEqual(expectedDependencies);
   const design = "docs/product/design-system.md";
   const neutral = (text: string) =>
     text.split("\n").find((line) => line.startsWith("| `neutral` |") && line.includes("excluded"));

@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "specs": ["formal/w2-briefs/contract.md"],
+  "tests": ["formal/w2-briefs/check.ts", "tooling/b03-preservation.test.ts"],
+  "links": [
+    {
+      "criterion": "W2-complete",
+      "controls": ["w2-complete", "w2-negative"]
+    },
+    {
+      "criterion": "W2-preserve",
+      "controls": ["w2-complete", "w2-negative", "B03-domain"]
+    },
+    {
+      "criterion": "W2-policy",
+      "controls": ["w2-policies"]
+    },
+    {
+      "criterion": "W2-prerequisite",
+      "controls": ["w2-complete"]
+    }
+  ],
+  "exemptions": []
+}

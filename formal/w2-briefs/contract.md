@@ -1,0 +1,83 @@
+# W2 board document-admission contract
+
+The board expands B14 through B19 while preserving their existing implementation boundaries.
+The current base is `71e73e76335475fd6913a81ad2a0cd0486eb1cb8`.
+The six briefs contain 56 existing Sessions, including B16/S8b, B19/S4b and B19/S5b.
+Their placement, estimates, runtime completion state and committed milestone dates remain unchanged.
+The new owner decisions are DS-187, DS-188 and DS-189 in the decision log.
+ADR 0027 records the address policy as a Proposed output. It supplies no implemented allocator claim.
+
+### Category composition
+
+The context is Programme, with Access and Inbox policy records as document outputs.
+`Docs` in `tooling/docs-check/read.ts` is the immutable map read by the existing document parser.
+`inspectBoard` in `formal/w2-briefs/check.ts` maps `BoardInput` to `Diagnostics`.
+`checkBriefShape(Docs, date)` returns strict diagnostic strings without I/O.
+`inspectBoard(BoardInput { current, original, date })` adds preservation, issue-binding, owner-record and named-prerequisite checks.
+Equality is exact ordered diagnostics and exact selected ledger projections.
+Git, filesystem and console effects occur only at the executable control's edges.
+The clock is supplied to the pure checks as a date.
+No application wrapper, generic FP library, custom composition, functor or monad is introduced.
+The eight standard custom-algebra laws are inapplicable because these are existing document arrows and ordinary array composition.
+
+## Criteria
+
+[criterion:W2-complete] All six briefs supply complete Scope, Files, Gate, Hand-off and checkpoint structure for their existing Sessions.
+
+[criterion:W2-preserve] Existing Session identities, placement, estimates and runtime completion state remain. Real Session issue bindings are unique and complete.
+
+[criterion:W2-policy] The independently reviewed eval baseline, permanent non-routing address reservation and first-matching-Rule decisions remain recorded.
+
+[criterion:W2-prerequisite] Named future prerequisites remain declared. A document admission does not authorize implementation before those prerequisites hold.
+
+### Formal claim
+
+`Board.tla` chooses each of the 56 scoped Session handles.
+Five shapes cover complete structure and one missing required field per class.
+Issue binding, preserved history, recorded policy, declared dependencies and completed prerequisites each have both Boolean values.
+`Classify` computes exact documentation admission.
+`Admit` cannot admit an incomplete, unbound, rewritten or unratified record.
+`Start` separately requires the declared prerequisites to hold.
+No fairness or liveness property is claimed.
+The named negative removes completeness from `Classify` and must violate `AdmissionExact`.
+The unchanged restored model must return the complete original state counts.
+
+### Implementation correspondence
+
+The executable `check.ts` calls the real `checkBriefShape` with current documents and the real London date.
+It checks the selected BASE ledger projections, Session identities and actual issue numbers in the briefs.
+The BASE control still returns the six overdue-stub diagnostics.
+Removing one real Gate bullet gives its exact missing-Gate diagnostic.
+Marking a future checkpoint complete gives the declared preservation refusal.
+Removing DS-188 gives the declared missing-policy refusal.
+Restoring the current document map returns an empty diagnostic list.
+These controls supply the parsed facts represented by the model's Boolean projections.
+They do not supply a universal natural-language interpretation.
+
+The current approval records authorize the document changes. Independent semantic review checks the domain meaning and inherited contracts.
+The model does not prove transfer scoring, Sankey arithmetic, Provider behavior, storage safety, Rule execution or address allocation.
+Those future implementations retain their named direct tests and current proof obligations.
+A declared dependency is distinct from a completed dependency.
+
+## Governing records
+
+The existing engineering ADRs remain byte-identical to their integrated BASE versions.
+The board uses ADR 0010 D4's ratification process without changing Proposed status early.
+ADR 0009 D5 governs field purpose and data minimisation.
+ADR 0022 D1 governs retention declarations and the approved global reservation record.
+The new ADR 0027 is a scoped document output, not an already implemented governing-record claim.
+The board adds no authority to alter managed tools, gates, thresholds or proof deadlines.
+The existing B03 preservation test keeps its historical baseline and all strict comparisons.
+Its expected dependency projection adds only the two exact W2 prerequisites: B17/S1 for B15/S2 and T42 for B19/S6-S7.
+That verification-data correspondence is not a regenerated baseline or a weaker assertion.
+
+### Verification
+
+The proof artifacts are `formal/w2-briefs/Board.tla`, `formal/w2-briefs/Board.cfg`, `formal/w2-briefs/spec-drift.json` and `formal/w2-briefs/check.ts`.
+
+Run `bun formal/w2-briefs/check.ts` as the explicit additional document-control gate at baseline and both review iterations.
+Run its strict TypeScript check, current `astack check proof` and every normal profile/repository gate.
+`spec-drift.json` binds each criterion to the executable controls.
+Traceability proves links. It does not replace semantic review or runtime verification.
+Independent Shipping covers the whole expanded specification with ALLOW/refusal walkthroughs and preservation evidence.
+No hosted result, clean stop, readiness, merge or historical-resource recovery follows from this model alone.
