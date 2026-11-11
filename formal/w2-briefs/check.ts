@@ -95,6 +95,17 @@ function inspectBoard(input: BoardInput): Diagnostics {
   const inbox = docs.get("docs/product/blocks/B19.md") ?? "";
   if (!inbox.includes("T42 for S6 and S7"))
     problems.push("B19: address allocator prerequisite is absent");
+  for (const [path, prefix] of [
+    ["docs/product/blocks/B19.md", "| C-S1 "],
+    ["docs/PRIVACY.md", "| `inbox_items` |"],
+  ] as const) {
+    const retention = docs
+      .get(path)
+      ?.split("\n")
+      .find((line) => line.startsWith(prefix));
+    if (retention === undefined || !/`objects` = (?:the )?`file_paths`/.test(retention))
+      problems.push(`${path}: Inbox retention objects must use file_paths`);
+  }
   return problems;
 }
 
@@ -140,3 +151,17 @@ assert.deepEqual(inspectBoard({ current: missingPolicy, original, date: today })
 ]);
 assert.deepEqual(inspectBoard({ current: current, original, date: today }), []);
 console.log("[control:w2-policies] required owner decisions survive and restored documents pass");
+const singularObjects = new Map(current);
+for (const path of ["docs/product/blocks/B19.md", "docs/PRIVACY.md"]) {
+  const text = singularObjects.get(path);
+  if (text === undefined) throw new Error(`${path}: document is absent`);
+  singularObjects.set(path, text.replace(/(`objects` = (?:the )?)`file_paths`/, "$1`file_path`"));
+}
+assert.deepEqual(inspectBoard({ current: singularObjects, original, date: today }), [
+  "docs/product/blocks/B19.md: Inbox retention objects must use file_paths",
+  "docs/PRIVACY.md: Inbox retention objects must use file_paths",
+]);
+assert.deepEqual(inspectBoard({ current, original, date: today }), []);
+console.log(
+  "[control:w2-retention] plural object paths survive the original-plus-preview contract",
+);

@@ -50,6 +50,8 @@ The BASE control still returns the six overdue-stub diagnostics.
 Removing one real Gate bullet gives its exact missing-Gate diagnostic.
 Marking a future checkpoint complete gives the declared preservation refusal.
 Removing DS-188 gives the declared missing-policy refusal.
+The object-path control rejects a singular retention field in either the Inbox brief or privacy schedule.
+The canonical path-array field covers both an original document and its owned preview.
 Restoring the current document map returns an empty diagnostic list.
 These controls supply the parsed facts represented by the model's Boolean projections.
 They do not supply a universal natural-language interpretation.

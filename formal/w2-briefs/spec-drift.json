@@ -13,7 +13,7 @@
     },
     {
       "criterion": "W2-policy",
-      "controls": ["w2-policies"]
+      "controls": ["w2-policies", "w2-retention"]
     },
     {
       "criterion": "W2-prerequisite",
