@@ -339,3 +339,66 @@ assert.deepEqual(inspectBoard({ current, original, date: today }), []);
 console.log(
   "[control:w2-checkpoints] omitted source-derived checkpoints refuse in every required work class",
 );
+
+const missingOtherPolicies = new Map(current);
+const decisionPath = "docs/product/decision-log.md";
+const decisions = current.get(decisionPath);
+if (decisions === undefined) throw new Error("decision log is absent");
+missingOtherPolicies.set(decisionPath, decisions.replace(/^\| DS-(187|189) \|.*\n/gm, ""));
+assert.deepEqual(inspectBoard({ current: missingOtherPolicies, original, date: today }), [
+  "reviewed eval policy is missing",
+  "first matching Rule policy is missing",
+]);
+assert.deepEqual(inspectBoard({ current, original, date: today }), []);
+console.log(
+  "[control:w2-other-policies] missing eval and Rule policies refuse independently of address policy",
+);
+const missingPrerequisite = new Map(current);
+const inboxPath = "docs/product/blocks/B19.md";
+const inbox = current.get(inboxPath);
+if (inbox === undefined) throw new Error("B19 is absent");
+missingPrerequisite.set(inboxPath, inbox.replace("T42 for S6 and S7", ""));
+assert.deepEqual(inspectBoard({ current: missingPrerequisite, original, date: today }), [
+  "B19: address allocator prerequisite is absent",
+]);
+assert.deepEqual(inspectBoard({ current, original, date: today }), []);
+console.log(
+  "[control:w2-prerequisites] removal of the allocator prerequisite refuses document admission",
+);
+
+const alteredRecords = new Map(current);
+alteredRecords.set(
+  firstPath,
+  first
+    .replace("| W2 · A | 8 sessions |", "| W2 · A | 9 sessions |")
+    .replace("### S2 — ", "### S2b — ")
+    .replace("S1 #393", "S1 #394"),
+);
+const clockPath = "docs/product/blocks/B16.md";
+const clock = current.get(clockPath);
+if (clock === undefined) throw new Error("B16 is absent");
+alteredRecords.set(clockPath, clock.replaceAll("S8b before S8", "S8 before S8b"));
+const programmePath = "docs/product/programme.md";
+const programme = current.get(programmePath);
+if (programme === undefined) throw new Error("programme is absent");
+alteredRecords.set(programmePath, programme.replace("**2027-01-22**", "**2027-01-23**"));
+const contextPath = "docs/product/domain/context-map.md";
+const contexts = current.get(contextPath);
+if (contexts === undefined) throw new Error("context map is absent");
+alteredRecords.set(
+  contextPath,
+  contexts.replace("repeatable Provider `message_id`", "`message_id` unique"),
+);
+assert.deepEqual(inspectBoard({ current: alteredRecords, original, date: today }), [
+  "B14: placement, estimate or completion changed",
+  "B14: Session identities changed",
+  "B14: Session issue bindings differ",
+  "B16: the clock must precede health",
+  "Session issues are duplicated",
+  "Wave dates or milestone commitments changed",
+  "Inbox identity: a message may contain several document items",
+]);
+assert.deepEqual(inspectBoard({ current, original, date: today }), []);
+console.log(
+  "[control:w2-record-preservation] changed ledger, Session, issue, date and message-identity records refuse admission",
+);

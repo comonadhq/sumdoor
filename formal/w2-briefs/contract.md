@@ -50,6 +50,9 @@ The BASE control still returns the six overdue-stub diagnostics.
 Removing one real Gate bullet gives its exact missing-Gate diagnostic.
 Marking a future checkpoint complete gives the declared preservation refusal.
 Removing DS-188 gives the declared missing-policy refusal.
+Removing the eval and Rule decision rows gives their two independent missing-policy refusals.
+Removing T42 from B19 gives the allocator-prerequisite refusal.
+One combined altered-record control covers ledger cells, Session handles, issue bindings, duplicate issue ids, clock order, committed dates and document identity.
 The object-path control rejects a singular retention field in either the Inbox brief or privacy schedule.
 The canonical path-array field covers both an original document and its owned preview.
 The document-event control rejects a message-only key that collapses two document deliveries.

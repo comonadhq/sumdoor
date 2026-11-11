@@ -9,15 +9,22 @@
     },
     {
       "criterion": "W2-preserve",
-      "controls": ["w2-complete", "w2-negative", "B03-domain"]
+      "controls": ["w2-complete", "w2-negative", "B03-domain", "w2-record-preservation"]
     },
     {
       "criterion": "W2-policy",
-      "controls": ["w2-policies", "w2-retention", "w2-document-events", "w2-address-events"]
+      "controls": [
+        "w2-policies",
+        "w2-retention",
+        "w2-document-events",
+        "w2-address-events",
+        "w2-other-policies",
+        "w2-record-preservation"
+      ]
     },
     {
       "criterion": "W2-prerequisite",
-      "controls": ["w2-complete"]
+      "controls": ["w2-complete", "w2-prerequisites", "B03-domain", "w2-record-preservation"]
     }
   ],
   "exemptions": []
