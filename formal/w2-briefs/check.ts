@@ -464,19 +464,19 @@ const retiredStatements = [
   ],
 ] as const;
 const inheritedQuestions = [
-  ["B14", "B12 Open question 15"],
-  ["B14", "B08 Open question 9"],
-  ["B16", "B07 Open question 28"],
-  ["B17", "B07 Open question 51"],
-  ["B17", "B07 Open question 23"],
-  ["B17", "B09 Open question 21"],
-  ["B17", "B11 Open question 32"],
-  ["B17", "B13 Open question 23"],
-  ["B17", "B13 Open question 48"],
-  ["B18", "DS-173"],
-  ["B18", "B10 Open question 21"],
-  ["B18", "does `merchants.apply_merge` re-point a locked `merchant_id`?"],
-  ["B19", "B09 Open question 20"],
+  ["B14", "B12 Open question 15", "Settled by DS-196"],
+  ["B14", "B08 Open question 9", "DS-197"],
+  ["B16", "B07 Open question 28", "DS-198"],
+  ["B17", "B07 Open question 51", "Default"],
+  ["B17", "B07 Open question 23", "Default"],
+  ["B17", "B09 Open question 21", "Default"],
+  ["B17", "B11 Open question 32", "Default"],
+  ["B17", "B13 Open question 23", "Default"],
+  ["B17", "B13 Open question 48", "Default"],
+  ["B18", "DS-173", "Settled by DS-200"],
+  ["B18", "B10 Open question 21", "recorded default"],
+  ["B18", "does `merchants.apply_merge` re-point a locked `merchant_id`?", "Default: yes"],
+  ["B19", "B09 Open question 20", "DS-201"],
 ] as const;
 const namedPrerequisites = [
   ["B14", "T43 for S3"],
@@ -928,9 +928,15 @@ function inspectBoard(input: BoardInput): Diagnostics {
         problems.push(`${block}: Depends on breaks the DS-96 (2) order at "${clause}"`);
       previous = key;
     }
-    for (const [owner, question] of inheritedQuestions)
-      if (owner === block && !text.includes(question))
+    for (const [owner, question, answer] of inheritedQuestions) {
+      if (owner !== block) continue;
+      if (!text.includes(question))
         problems.push(`${block}: inherited question ${question} is not carried`);
+      else if (!text.split("\n").some((line) => line.includes(question) && line.includes(answer)))
+        problems.push(
+          `${block}: inherited question ${question} lacks its answer or default (${answer})`,
+        );
+    }
     const testHomeClass = classLines.some((line) => line.startsWith("- **Test homes"));
     const lane = /^W\d · ([ABC])\b/.exec(currentCells[3] ?? "")?.[1]?.toLowerCase();
     const laneSeed = `packages/supabase/supabase/seed/lanes/${lane}.sql`;
@@ -2276,6 +2282,20 @@ uncarriedQuestion.set(
 );
 assert.deepEqual(inspectBoard({ current: uncarriedQuestion, original, date: today }), [
   "B17: inherited question B13 Open question 48 is not carried",
+]);
+const unansweredQuestion = new Map(current);
+const overrideBriefPath = "docs/product/blocks/B18.md";
+const overrideBrief = current.get(overrideBriefPath);
+if (overrideBrief === undefined) throw new Error("B18 is absent");
+unansweredQuestion.set(
+  overrideBriefPath,
+  overrideBrief
+    .split("\n")
+    .filter((line) => !line.startsWith("- Settled by DS-200 "))
+    .join("\n"),
+);
+assert.deepEqual(inspectBoard({ current: unansweredQuestion, original, date: today }), [
+  "B18: inherited question DS-173 lacks its answer or default (Settled by DS-200)",
 ]);
 assert.deepEqual(inspectBoard({ current, original, date: today }), []);
 console.log(

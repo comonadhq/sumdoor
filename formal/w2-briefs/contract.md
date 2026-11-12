@@ -224,7 +224,8 @@ These controls check document correspondence. They execute no future consumer, c
 
 The inherited-question table holds each open question of an earlier brief or DS row that this expansion must carry.
 The brief must name each question with its answer or its recorded default. DS-196 to DS-201 record the board answers.
-Its control removes one question from B17 and checks the exact refusal.
+Each row names an answer anchor, a settling row or a default, that must stand on one line with the question.
+Its control removes one question from B17 and checks the exact refusal. A second control removes the B18 DS-200 bullet and checks its exact refusal.
 The table also holds the B18 question on the S9 re-point of a locked `merchant_id`, with its recorded default.
 This control checks document correspondence. It decides no open question beyond the recorded board rows.
 
