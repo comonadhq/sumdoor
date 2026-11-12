@@ -9,6 +9,7 @@ import { parseBriefSessions } from "../../tooling/forecast/graph";
 
 const root = resolve(import.meta.dir, "../..");
 const blocks: readonly string[] = ["B14", "B15", "B16", "B17", "B18", "B19"];
+const merchantExtension = "packages/supabase/supabase/schemas/17_transactions_merchants.sql";
 const attachmentExtension = "packages/supabase/supabase/schemas/17_attachments_inbox.sql";
 const inheritedUpsert = "apps/api/src/services/ledger/upsert.ts";
 const unsubscribeFiles = [
@@ -144,6 +145,8 @@ function inspectBoard(input: BoardInput): Diagnostics {
         problems.push(
           `${block}/${handle}: declared HTTP handler requires its recorded explicit API composition root`,
         );
+      if (block === "B18" && handle === "S1" && !paths.includes(merchantExtension))
+        problems.push("B18/S1: inherited Ledger Merchant declaration must stay inside the fence");
       const renderedPages = paths.filter((path) =>
         /^apps\/dashboard\/src\/app\/(?:\((?:app|admin)\)\/|\[locale\]\/\((?:app|admin)\)\/)/.test(
           path,
@@ -216,8 +219,9 @@ function inspectBoard(input: BoardInput): Diagnostics {
         if (
           !paths.some(
             (candidate) =>
-              candidate.startsWith("packages/supabase/supabase/migrations/") &&
-              candidate.endsWith(`_${schema}`),
+              /^packages\/supabase\/supabase\/migrations\/(?:<lane-(?:a|b|c|ops)>|[0-9]{14})_(.+\.sql)$/.exec(
+                candidate,
+              )?.[1] === schema,
           )
         )
           problems.push(`${block}/${handle}: Files omit the migration for ${schema}`);
@@ -379,7 +383,7 @@ const merchants = current.get(merchantsPath);
 if (merchants === undefined) throw new Error("B18 is absent");
 missingMigration.set(
   merchantsPath,
-  merchants.replace(/, `packages\/supabase\/supabase\/migrations\/[^`]+_merchants\.sql`/, ""),
+  merchants.replace(", `packages/supabase/supabase/migrations/<lane-c>_merchants.sql`", ""),
 );
 assert.deepEqual(inspectBoard({ current: missingMigration, original, date: today }), [
   "B18/S1: Files omit the migration for merchants.sql",
@@ -650,4 +654,20 @@ assert.deepEqual(inspectBoard({ current: missingMountRecord, original, date: tod
 assert.deepEqual(inspectBoard({ current, original, date: today }), []);
 console.log(
   "[control:w2-http-mounts] declared HTTP handlers retain the composition root and its governed crossing",
+);
+
+const missingMerchantColumns = new Map(current);
+const merchantBriefPath = "docs/product/blocks/B18.md";
+const merchantBrief = current.get(merchantBriefPath);
+if (merchantBrief === undefined) throw new Error("B18 is absent");
+missingMerchantColumns.set(
+  merchantBriefPath,
+  merchantBrief.replace(`\`${merchantExtension}\`, `, ""),
+);
+assert.deepEqual(inspectBoard({ current: missingMerchantColumns, original, date: today }), [
+  "B18/S1: inherited Ledger Merchant declaration must stay inside the fence",
+]);
+assert.deepEqual(inspectBoard({ current, original, date: today }), []);
+console.log(
+  "[control:w2-merchant-columns] inherited Transaction provenance has its owning declaration before migration pairing",
 );

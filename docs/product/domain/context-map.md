@@ -161,3 +161,5 @@ It preserves the historical review ledger and every product-context boundary.
 ADR 0026 records the proposed adoption procedure and its limits.
 
 W2 public HTTP composition crossings are recorded in DS-190. B16/S5, B16/S10 and B19/S2 retain the explicit API mount until the inherited spine protocol changes it.
+
+B18/S1 declares the deferred Transaction Merchant provenance columns in a later Ledger-band file, as B07 assigns. Its brief owns the column purposes, separate lane-C migration and target-band key order.

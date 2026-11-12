@@ -128,3 +128,8 @@ B13 Open question 62 and DS-190 own the explicit HTTP composition crossing.
 The HTTP-fence check follows declared route or webhook files before generic Session checks.
 Its controls refuse omitted mounts in both webhook Sessions and removal of the governing crossing row.
 These are document correspondence checks, not live HTTP results.
+
+B07 assigns the deferred Transaction Merchant provenance columns to B18/S1.
+The inherited-effect check requires their later Ledger declaration before generic migration pairing and checkpoint checks.
+The column migration precedes Merchant creation. The target schema adds the global foreign key after its target exists.
+This control does not execute PostgreSQL or establish runtime migration safety.

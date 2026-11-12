@@ -17,7 +17,8 @@
         "w2-transfer-owner",
         "w2-unsubscribe-fence",
         "w2-attachment-fence",
-        "w2-http-mounts"
+        "w2-http-mounts",
+        "w2-merchant-columns"
       ]
     },
     {
