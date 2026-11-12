@@ -148,7 +148,9 @@ Future Gates exercise routed and inline callers and internal-key refusals. Docum
 
 The first-use package inventory declares package manifests, strict configuration, normal lock updates and first consumer dependency manifests.
 Its representative removal control rejects an omitted owned configuration path and restores admission.
-This inventory covers the named four package bootstraps and two later first consumers. It makes no package runtime claim.
+This inventory covers the named four package bootstraps, two later first consumers and eight audited package-setup Sessions. It makes no package runtime claim.
+The notice control removes the B18/S7 `NOTICE.md` permission and checks its exact refusal.
+A package manifest is not UI work, so it adds no UI checkpoint. A planted UI path in B15/S7 still requires that checkpoint.
 
 The declared Activity-registration Session inventory retains each owning lane tuple and its Vocabulary checkpoint independently of file-derived applicability.
 The EULA control removes both permissions while retaining its semantic registration contract and checks exact refusals.
@@ -190,6 +192,20 @@ B16/S4 extends the canonical field-persistence acceptance test assigned by B13/S
 Its independent file-fence check requires that existing test before the adapter Session can be admitted.
 The control removes its permission, checks the exact diagnostic and restores admission.
 This checks the implementation boundary. It executes no future adapter, upsert or database behavior.
+
+The six W2 briefs share one class preamble before their Session fences. It names six file classes that inherited records assign.
+The classes are exact listings, test homes, seed rows, docs-of-record rows, dependencies, and Door and surface registration.
+Each class names its governing record. It limits the edit to the Session's own lane section, rows or listing lines.
+The class-permission control removes one class bullet from each brief and checks the six exact refusals.
+Without the test-home class, the B15/S5 and B15/S6 Gates have no test home. The control also checks those two refusals.
+The seed-lane check reads the loader list of `tooling/stack/render.ts` at the module edge.
+A fenced seed path must be the fragment of the Session's lane. B10's reference and market generator paths are the exception.
+Its control replaces one lane fragment with a per-Session file and checks the exact refusal.
+The ADR-named test inventory holds each test path that a cited ADR names for an audited Session.
+Its control removes the committed Salt Edge snapshot directory from B16/S4 and checks the exact refusal.
+The surface-registration inventory holds the router, route, registry, parser and copy files of each audited Session. It also holds the paths that the repair retired.
+Its control moves B17/S8 back to the Spine platform router and checks both exact refusals.
+These controls check document correspondence. They execute no future test, seed, package or route behavior.
 
 ## Owned shutdown-test arrangement
 

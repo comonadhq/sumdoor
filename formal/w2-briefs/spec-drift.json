@@ -35,7 +35,11 @@
         "w2-home-dependencies",
         "w2-inbox-creation",
         "w2-merchant-search",
-        "w2-saltedge-persistence"
+        "w2-saltedge-persistence",
+        "w2-class-permissions",
+        "w2-seed-lanes",
+        "w2-adr-tests",
+        "w2-surface-registration"
       ]
     },
     {

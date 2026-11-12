@@ -49,13 +49,13 @@ Each `public` and `private` table's comment ends with its retention clause (ADR 
 | `users`, `spaces` | `space_life`, delete · export | B02/S2 |
 | `activity_undo_receipts` | `space_life` · export; erased with the Space and source Activity | B09/S6 |
 | `activities` | notify band: P90D from `created_at`, delete; audit band: `space_life` · export | B07 |
-| `notification_deliveries` | P90D after a terminal status, delete · no export | B16/S9 |
+| `notification_deliveries` | terminal (`combined`, `sent`, `skipped`, `failed`): P90D from `created_at`, delete · no export | B16/S9 |
 | `push_devices` | delete once `revoked_at` is set (unsubscribe or expiry) · no export | B29/S7 |
 | `insights` | P24M from `created_at`, delete · export | B29/S6 |
 | `provider_webhooks` | processed: P30D from `processed_at`; unprocessed: P90D from `received_at`; delete · no export (B13/S4 lands P90D from `received_at`; B17/S1 refines) | B13/S4, B17/S1 |
 | `sync_runs` | P90D from `finished_at`, `keep_latest_per` `connection_id`, delete · export | B13, B17 |
-| `inbox_items` | `type = other`: P30D; `no_match` or `archived`: P12M with `objects` = `file_paths`; otherwise `space_life` · export | B19/S1 |
-| `match_suggestions` | declined or expired: P90D, delete · export | B19/S1 |
+| `inbox_items` | `type = other`: P30D from `received_at`; `no_match` or `archived`: P12M from `received_at` with `objects` = `file_paths`; otherwise `space_life` · export | B19/S1 |
+| `match_suggestions` | declined or expired: P90D from `decided_at`, delete · export | B19/S1 |
 | `import_batches` | P90D from creation: `{"null": ["file_path"]}` with `objects` = `file_path`; the row stays · export | B07/S3 (B11/S5 tests it) |
 | `exports` (export zips) | P7D from `created_at`, delete with `objects` = `path` · no export | B09/S7 (B31/S1 widens the job to the whole Space) |
 | `chats`, `messages`, `tool_calls` | P12M from the chat's last activity, delete · export | B24/S6 |

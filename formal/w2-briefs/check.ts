@@ -6,10 +6,59 @@ import { checkBriefShape } from "../../tooling/docs-check/briefs";
 import { type Docs, readTree } from "../../tooling/docs-check/read";
 import { londonDate } from "../../tooling/forecast/calendar";
 import { parseBriefSessions } from "../../tooling/forecast/graph";
+import { SEED_PATHS } from "../../tooling/stack/render";
 
+for (const lane of ["a", "b", "c"])
+  if (!SEED_PATHS.includes(`./seed/lanes/${lane}.sql`))
+    throw new Error(`seed loader omits lane ${lane}`);
 const root = resolve(import.meta.dir, "../..");
 const blocks: readonly string[] = ["B14", "B15", "B16", "B17", "B18", "B19"];
 const packageSetupContracts = [
+  {
+    block: "B14",
+    handle: "S4",
+    files: ["packages/ledger/package.json", "bun.lock"],
+  },
+  {
+    block: "B14",
+    handle: "S5",
+    files: ["packages/categories/src/index.ts"],
+  },
+  {
+    block: "B15",
+    handle: "S5",
+    files: ["NOTICE.md"],
+  },
+  {
+    block: "B15",
+    handle: "S7",
+    files: ["packages/e2e/", "apps/dashboard/package.json", "bun.lock"],
+  },
+  {
+    block: "B16",
+    handle: "S1",
+    files: [
+      "packages/banking/src/providers/saltedge/swagger-v6.json",
+      "packages/banking/src/providers/saltedge/api.generated.ts",
+      "packages/banking/package.json",
+      "bun.lock",
+    ],
+  },
+  {
+    block: "B16",
+    handle: "S10",
+    files: ["packages/email/package.json", "apps/api/package.json", "bun.lock"],
+  },
+  {
+    block: "B18",
+    handle: "S7",
+    files: ["packages/merchants/package.json", "bun.lock", "NOTICE.md"],
+  },
+  {
+    block: "B19",
+    handle: "S4b",
+    files: ["packages/documents/package.json", "bun.lock"],
+  },
   {
     block: "B16",
     handle: "S9",
@@ -38,6 +87,7 @@ const packageSetupContracts = [
       "packages/documents/tsconfig.json",
       "apps/api/package.json",
       "bun.lock",
+      "NOTICE.md",
     ],
   },
   {
@@ -143,6 +193,164 @@ const pageRoots = {
   gallery: "apps/dashboard/src/app/[locale]/(app)/design-system/",
   platform: "apps/dashboard/src/app/[locale]/(admin)/",
 } as const;
+const classPermissions = [
+  [
+    "exact listings",
+    "- **Exact listings",
+    "packages/supabase/supabase/tests/space_fk_cascade.test.sql",
+  ],
+  ["test homes", "- **Test homes", "DS-97 (5)"],
+  ["seed rows", "- **Seed rows", "packages/supabase/supabase/seed/lanes/"],
+  ["docs-of-record rows", "- **Docs-of-record rows", "docs/PRIVACY.md"],
+  ["dependencies", "- **Dependencies", "bun.lock"],
+  [
+    "Door and surface registration",
+    "- **Door and surface registration",
+    "packages/permissions/src/portal-only.ts",
+  ],
+] as const;
+const adrNamedTests = [
+  { block: "B14", handle: "S2", path: "packages/ledger/transfers.test.ts" },
+  { block: "B14", handle: "S8", path: "apps/api/src/services/ledger/no-synthetic-fees.test.ts" },
+  { block: "B15", handle: "S1", path: "apps/api/src/services/insights/sankey.test.ts" },
+  { block: "B15", handle: "S1", path: "apps/api/src/services/insights/basis.test.ts" },
+  { block: "B16", handle: "S1", path: "packages/banking/src/providers/saltedge/signing.test.ts" },
+  { block: "B16", handle: "S3", path: "packages/banking/src/providers/saltedge/connect.test.ts" },
+  { block: "B16", handle: "S4", path: "packages/banking/src/providers/saltedge/transform.test.ts" },
+  { block: "B16", handle: "S4", path: "packages/banking/src/providers/saltedge/__snapshots__/" },
+  { block: "B16", handle: "S5", path: "apps/api/src/rest/routers/webhooks/saltedge.test.ts" },
+  { block: "B16", handle: "S9", path: "packages/notifications/src/registry.test.ts" },
+  {
+    block: "B17",
+    handle: "S4",
+    path: "apps/api/src/services/connections/__tests__/pending-carry.test.ts",
+  },
+  { block: "B17", handle: "S5", path: "packages/ledger/relink-merge.test.ts" },
+  { block: "B17", handle: "S6", path: "packages/ledger/relink-merge.test.ts" },
+  {
+    block: "B18",
+    handle: "S8",
+    path: "apps/api/src/services/enrichment/__tests__/governance-output.test.ts",
+  },
+  {
+    block: "B18",
+    handle: "S9",
+    path: "apps/api/src/services/enrichment/__tests__/merge-repoint.test.ts",
+  },
+] as const;
+const registrationFiles = [
+  {
+    block: "B14",
+    handle: "S5",
+    requires: [
+      "apps/dashboard/src/lib/search-params/rules.ts",
+      "apps/dashboard/src/components/rules/",
+      "apps/dashboard/src/components/sheets/registry.ts",
+    ],
+    forbids: [],
+  },
+  {
+    block: "B14",
+    handle: "S6",
+    requires: ["apps/api/src/trpc/routers/transactions.ts"],
+    forbids: [],
+  },
+  {
+    block: "B14",
+    handle: "S7",
+    requires: ["apps/api/src/trpc/routers/transactions.ts", "packages/i18n/messages/en-GB/"],
+    forbids: [],
+  },
+  {
+    block: "B15",
+    handle: "S4",
+    requires: [
+      "apps/dashboard/src/lib/search-params/flow.ts",
+      "apps/dashboard/src/lib/search-params/flow.test.ts",
+    ],
+    forbids: [],
+  },
+  {
+    block: "B16",
+    handle: "S2",
+    requires: ["packages/permissions/src/portal-only.ts"],
+    forbids: [],
+  },
+  {
+    block: "B16",
+    handle: "S3",
+    requires: [
+      "apps/api/src/trpc/routers/connections.ts",
+      "packages/permissions/src/portal-only.ts",
+    ],
+    forbids: [],
+  },
+  {
+    block: "B16",
+    handle: "S5",
+    requires: ["apps/api/src/rest/routers/webhooks/saltedge.ts"],
+    forbids: ["apps/api/src/webhooks/saltedge.ts"],
+  },
+  {
+    block: "B16",
+    handle: "S8b",
+    requires: ["packages/permissions/src/portal-only.ts"],
+    forbids: [],
+  },
+  {
+    block: "B16",
+    handle: "S12",
+    requires: ["apps/dashboard/src/components/notification-center/"],
+    forbids: ["apps/dashboard/src/components/notifications/"],
+  },
+  {
+    block: "B17",
+    handle: "S7",
+    requires: ["apps/dashboard/src/components/accounts/registry.ts"],
+    forbids: [],
+  },
+  {
+    block: "B17",
+    handle: "S8",
+    requires: ["apps/api/src/trpc/routers/connections.ts"],
+    forbids: ["apps/api/src/trpc/routers/platform.ts"],
+  },
+  {
+    block: "B18",
+    handle: "S9",
+    requires: ["apps/api/src/trpc/routers/merchants.ts", "packages/i18n/messages/en-GB/"],
+    forbids: ["apps/api/src/trpc/routers/superadmin.ts"],
+  },
+  {
+    block: "B19",
+    handle: "S2",
+    requires: ["apps/api/src/rest/routers/webhooks/resend-inbound.ts"],
+    forbids: ["apps/api/src/webhooks/resend-inbound.ts"],
+  },
+  {
+    block: "B19",
+    handle: "S5b",
+    requires: ["packages/notifications/src/registry.ts", "packages/i18n/messages/en-GB/"],
+    forbids: [],
+  },
+  {
+    block: "B19",
+    handle: "S6",
+    requires: [
+      "apps/dashboard/src/components/sheets/registry.ts",
+      "apps/dashboard/src/lib/search-params/inbox.ts",
+    ],
+    forbids: [],
+  },
+  {
+    block: "B19",
+    handle: "S7",
+    requires: ["packages/notifications/src/registry.ts", "packages/i18n/messages/en-GB/"],
+    forbids: [],
+  },
+] as const;
+const covers = (paths: readonly string[], file: string) =>
+  paths.some((path) => path === file || (path.endsWith("/") && file.startsWith(path)));
 const raw: unknown = JSON.parse(readFileSync(resolve(root, ".astack/proof.json"), "utf8"));
 if (typeof raw !== "object" || raw === null || !("base" in raw) || typeof raw.base !== "string")
   throw new Error("proof base is missing");
@@ -204,6 +412,13 @@ function inspectBoard(input: BoardInput): Diagnostics {
       problems.push(`${block}: Session issue bindings differ`);
     allIssues.push(...issues.flatMap((match) => match[2] ?? []));
     const sessionSection = text.split("## Sessions")[1]?.split("## Open questions")[0] ?? "";
+    const classLines = (sessionSection.split(/^### /m)[0] ?? "").split("\n");
+    for (const [name, anchor, record] of classPermissions)
+      if (!classLines.some((line) => line.startsWith(anchor) && line.includes(record)))
+        problems.push(`${block}: Session fences lack the ${name} class permission`);
+    const testHomeClass = classLines.some((line) => line.startsWith("- **Test homes"));
+    const lane = /^W\d · ([ABC])\b/.exec(currentCells[3] ?? "")?.[1]?.toLowerCase();
+    const laneSeed = `packages/supabase/supabase/seed/lanes/${lane}.sql`;
     for (const section of sessionSection.split(/^### /m).slice(1)) {
       const handle = /^(S\d+[a-z]?) — /.exec(section)?.[1];
       const files = section.split("\n").find((line) => line.startsWith("- **Files:**")) ?? "";
@@ -431,7 +646,7 @@ function inspectBoard(input: BoardInput): Diagnostics {
       const hasUi = paths.some(
         (path) =>
           /^(apps\/dashboard\/|packages\/ui\/)/.test(path) &&
-          !/\/e2e\/|\/__tests__\/|\.test\./.test(path),
+          !/\/e2e\/|\/__tests__\/|\.test\.|\/package\.json$/.test(path),
       );
       if (registersActivity) required.add(2);
       if (hasDoor) required.add(4);
@@ -470,6 +685,41 @@ function inspectBoard(input: BoardInput): Diagnostics {
         )
           problems.push(`${block}/${handle}: Files omit the migration for ${schema}`);
       }
+      const explicitHome = (path: string) =>
+        /(?:^|\/)__tests__\/|\.test\.[cm]?[jt]sx?$|^packages\/supabase\/supabase\/tests\/|\/goldens\/|\.spec\.ts$/.test(
+          path,
+        );
+      const classHome = (path: string) =>
+        /^apps\/api\/src\/services\/[^/]+\/|^packages\/[^/]+\/src\/.+\.tsx?$|^packages\/supabase\/supabase\/schemas\/|^apps\/dashboard\/src\/(?:app|components)\//.test(
+          path,
+        );
+      if (
+        checkpoints.includes(9) &&
+        !paths.some(explicitHome) &&
+        !(testHomeClass && paths.some(classHome))
+      )
+        problems.push(`${block}/${handle}: Gate tests have no test home inside the fence`);
+      for (const path of paths)
+        if (
+          path.startsWith("packages/supabase/supabase/seed/") &&
+          !/^packages\/supabase\/supabase\/seed\/(?:reference|markets)\//.test(path) &&
+          path !== laneSeed
+        )
+          problems.push(
+            `${block}/${handle}: seed rows must use the loaded lane fragment ${laneSeed}`,
+          );
+      for (const test of adrNamedTests)
+        if (test.block === block && test.handle === handle && !covers(paths, test.path))
+          problems.push(`${block}/${handle}: ADR-named test ${test.path} is outside the fence`);
+      const registration = registrationFiles.find(
+        (item) => item.block === block && item.handle === handle,
+      );
+      for (const file of registration?.requires ?? [])
+        if (!covers(paths, file))
+          problems.push(`${block}/${handle}: surface registration requires ${file}`);
+      for (const file of registration?.forbids ?? [])
+        if (paths.includes(file))
+          problems.push(`${block}/${handle}: surface registration forbids ${file}`);
     }
   }
   if (new Set(allIssues).size !== allIssues.length) problems.push("Session issues are duplicated");
@@ -976,6 +1226,28 @@ missingPackageSetup.set(
 assert.deepEqual(inspectBoard({ current: missingPackageSetup, original, date: today }), [
   "B16/S9: package setup requires owned configuration and consumer declarations",
 ]);
+const missingNotice = new Map(current);
+const pslBriefPath = "docs/product/blocks/B18.md";
+const pslBrief = current.get(pslBriefPath);
+if (pslBrief === undefined) throw new Error("B18 is absent");
+missingNotice.set(pslBriefPath, pslBrief.replace("`bun.lock`, `NOTICE.md`, ", "`bun.lock`, "));
+assert.deepEqual(inspectBoard({ current: missingNotice, original, date: today }), [
+  "B18/S7: package setup requires owned configuration and consumer declarations",
+]);
+const manifestOnlyUi = new Map(current);
+const e2eBriefPath = "docs/product/blocks/B15.md";
+const e2eBrief = current.get(e2eBriefPath);
+if (e2eBrief === undefined) throw new Error("B15 is absent");
+manifestOnlyUi.set(
+  e2eBriefPath,
+  e2eBrief.replace(
+    "`packages/e2e/`, `apps/dashboard/package.json`, ",
+    "`packages/e2e/`, `apps/dashboard/package.json`, `apps/dashboard/src/components/reports/`, ",
+  ),
+);
+assert.deepEqual(inspectBoard({ current: manifestOnlyUi, original, date: today }), [
+  "B15/S7: missing applicable checkpoint 7",
+]);
 assert.deepEqual(inspectBoard({ current, original, date: today }), []);
 console.log(
   "[control:w2-package-setup] declared ownership and composition refuse incomplete records",
@@ -1217,4 +1489,93 @@ assert.deepEqual(inspectBoard({ current: missingSaltEdgeAcceptance, original, da
 assert.deepEqual(inspectBoard({ current, original, date: today }), []);
 console.log(
   "[control:w2-saltedge-persistence] the adapter acceptance retains its inherited upsert-level test permission",
+);
+
+const withoutClasses = new Map(current);
+for (const [path, anchor] of [
+  ["docs/product/blocks/B14.md", "- **Exact listings"],
+  ["docs/product/blocks/B15.md", "- **Test homes"],
+  ["docs/product/blocks/B16.md", "- **Seed rows"],
+  ["docs/product/blocks/B17.md", "- **Docs-of-record rows"],
+  ["docs/product/blocks/B18.md", "- **Dependencies"],
+  ["docs/product/blocks/B19.md", "- **Door and surface registration"],
+] as const) {
+  const text = withoutClasses.get(path);
+  if (text === undefined) throw new Error(`${path}: brief is absent`);
+  withoutClasses.set(
+    path,
+    text
+      .split("\n")
+      .filter((line) => !line.startsWith(anchor))
+      .join("\n"),
+  );
+}
+assert.deepEqual(inspectBoard({ current: withoutClasses, original, date: today }), [
+  "B14: Session fences lack the exact listings class permission",
+  "B15: Session fences lack the test homes class permission",
+  "B15/S5: Gate tests have no test home inside the fence",
+  "B15/S6: Gate tests have no test home inside the fence",
+  "B16: Session fences lack the seed rows class permission",
+  "B17: Session fences lack the docs-of-record rows class permission",
+  "B18: Session fences lack the dependencies class permission",
+  "B19: Session fences lack the Door and surface registration class permission",
+]);
+assert.deepEqual(inspectBoard({ current, original, date: today }), []);
+console.log(
+  "[control:w2-class-permissions] each governed file class keeps its fence permission in every brief",
+);
+
+const unloadedSeed = new Map(current);
+const seedBriefPath = "docs/product/blocks/B14.md";
+const seedBrief = current.get(seedBriefPath);
+if (seedBrief === undefined) throw new Error("B14 is absent");
+unloadedSeed.set(
+  seedBriefPath,
+  seedBrief.replace(
+    "`packages/supabase/supabase/seed/lanes/a.sql`",
+    "`packages/supabase/supabase/seed/a_b14_s1.sql`",
+  ),
+);
+assert.deepEqual(inspectBoard({ current: unloadedSeed, original, date: today }), [
+  "B14/S1: seed rows must use the loaded lane fragment packages/supabase/supabase/seed/lanes/a.sql",
+]);
+assert.deepEqual(inspectBoard({ current, original, date: today }), []);
+console.log(
+  "[control:w2-seed-lanes] seed fixtures use only the lane fragment that the loader reads",
+);
+
+const missingSnapshots = new Map(current);
+const transformBriefPath = "docs/product/blocks/B16.md";
+const transformBrief = current.get(transformBriefPath);
+if (transformBrief === undefined) throw new Error("B16 is absent");
+missingSnapshots.set(
+  transformBriefPath,
+  transformBrief.replace("`packages/banking/src/providers/saltedge/__snapshots__/`, ", ""),
+);
+assert.deepEqual(inspectBoard({ current: missingSnapshots, original, date: today }), [
+  "B16/S4: ADR-named test packages/banking/src/providers/saltedge/__snapshots__/ is outside the fence",
+]);
+assert.deepEqual(inspectBoard({ current, original, date: today }), []);
+console.log(
+  "[control:w2-adr-tests] every audited ADR-named test keeps its path inside its Session fence",
+);
+
+const spineRouter = new Map(current);
+const replayBriefPath = "docs/product/blocks/B17.md";
+const replayBrief = current.get(replayBriefPath);
+if (replayBrief === undefined) throw new Error("B17 is absent");
+spineRouter.set(
+  replayBriefPath,
+  replayBrief.replace(
+    "`apps/api/src/trpc/routers/accounts.ts`, `apps/api/src/trpc/routers/connections.ts`, ",
+    "`apps/api/src/trpc/routers/accounts.ts`, `apps/api/src/trpc/routers/platform.ts`, ",
+  ),
+);
+assert.deepEqual(inspectBoard({ current: spineRouter, original, date: today }), [
+  "B17/S8: surface registration requires apps/api/src/trpc/routers/connections.ts",
+  "B17/S8: surface registration forbids apps/api/src/trpc/routers/platform.ts",
+]);
+assert.deepEqual(inspectBoard({ current, original, date: today }), []);
+console.log(
+  "[control:w2-surface-registration] Doors, routes, registries and copy keys use their owning lane files",
 );
