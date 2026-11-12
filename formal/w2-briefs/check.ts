@@ -454,6 +454,10 @@ const retiredStatements = [
     "`apps/api/src/services/ledger/__tests__/write-contracts.test.ts`",
   ],
   ["docs/product/blocks/B19.md", "that contract's same-Space link"],
+  [
+    "docs/product/blocks/B17.md",
+    "Fly writes the reported balance, available balance and credit limit",
+  ],
 ] as const;
 const inheritedQuestions = [
   ["B14", "B12 Open question 15"],
