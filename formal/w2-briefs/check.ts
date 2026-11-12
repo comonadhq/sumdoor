@@ -437,6 +437,8 @@ const retiredStatements = [
   ["docs/product/decision-log.md", "leaves PDF metadata to the owner (#313)"],
   ["docs/product/blocks/B16.md", "the Spine Access file that T37 writes"],
   ["docs/product/decision-log.md", "the Spine Access file that T37 writes"],
+  ["docs/PRIVACY.md", "`failed`): P90D from `created_at`"],
+  ["docs/product/blocks/B16.md", '"from":"created_at","where":{"status":["combined"'],
 ] as const;
 const inheritedQuestions = [
   ["B14", "B12 Open question 15"],

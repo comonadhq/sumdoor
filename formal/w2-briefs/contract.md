@@ -219,7 +219,7 @@ These controls check document correspondence. They execute no future contract, c
 The session-duty table holds each hand-off that an inherited brief, ADR or DS row gives to a W2 Session.
 Each row names its Session, a scope and an anchor. The scope is the Session section with its contract row, its Gate or its Files line.
 Its control removes two anchors and checks both exact refusals. The retired-statement control also puts the B14 recompute statement back and checks that refusal.
-DS-192 to DS-195 record the crossings and the board decisions that these duties apply. A B14/S1 duty row requires DS-207, which accepts `fx_spread_currency` as a column of `transfers`. Two duty rows give the `ledger.enrich` skip record to the B17/S8 fan-out and state it in B18 C-S3. T43 and T44 are named prerequisites, not completed work.
+DS-192 to DS-195 record the crossings and the board decisions that these duties apply. A B14/S1 duty row requires DS-207, which accepts `fx_spread_currency` as a column of `transfers`. Two duty rows give the `ledger.enrich` skip record to the B17/S8 fan-out and state it in B18 C-S3. The retired-statement table holds the `created_at` anchor of the delivery retention, because DF-48 starts it at a terminal status. T43 and T44 are named prerequisites, not completed work.
 These controls check document correspondence. They execute no future consumer, callback, notice or sync behavior.
 
 The inherited-question table holds each open question of an earlier brief or DS row that this expansion must carry.
