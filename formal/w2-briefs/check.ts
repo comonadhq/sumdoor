@@ -986,6 +986,13 @@ function inspectBoard(input: BoardInput): Diagnostics {
       const handle = /^(S\d+[a-z]?) — /.exec(section)?.[1];
       const files = section.split("\n").find((line) => line.startsWith("- **Files:**")) ?? "";
       const paths = [...files.matchAll(/`([^`]+)`/g)].flatMap((match) => match[1] ?? []);
+      const repoPaths = paths.filter((path) =>
+        /^(?:apps|packages|tooling|docs|formal)\/|^[A-Za-z0-9_.-]+\.[a-z]+$/.test(path),
+      );
+      for (const path of new Set(
+        repoPaths.filter((path, index) => repoPaths.indexOf(path) !== index),
+      ))
+        problems.push(`${block}/${handle}: Files list ${path} twice`);
       if (
         block === "B17" &&
         (handle === "S3" || handle === "S4") &&
