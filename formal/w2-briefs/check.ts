@@ -317,6 +317,18 @@ const registrationFiles = [
   },
   {
     block: "B18",
+    handle: "S6",
+    requires: ["apps/api/src/trpc/routers/merchants.ts"],
+    forbids: ["apps/api/src/trpc/routers/superadmin.ts"],
+  },
+  {
+    block: "B18",
+    handle: "S7",
+    requires: ["apps/api/src/trpc/routers/merchants.ts"],
+    forbids: ["apps/api/src/trpc/routers/superadmin.ts"],
+  },
+  {
+    block: "B18",
     handle: "S9",
     requires: ["apps/api/src/trpc/routers/merchants.ts", "packages/i18n/messages/en-GB/"],
     forbids: ["apps/api/src/trpc/routers/superadmin.ts"],
@@ -462,6 +474,7 @@ const retiredStatements = [
     "docs/product/blocks/B17.md",
     "It then commits the new cursor and next pageRef in that same transaction.",
   ],
+  ["docs/product/blocks/B18.md", "Every Door this Block names, the governance Doors included"],
 ] as const;
 const inheritedQuestions = [
   ["B14", "B12 Open question 15", "Settled by DS-196"],
