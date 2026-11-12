@@ -22,7 +22,8 @@
         "w2-widget-registry",
         "w2-internal-composition",
         "w2-package-setup",
-        "w2-activity-types"
+        "w2-activity-types",
+        "w2-cash-owner"
       ]
     },
     {

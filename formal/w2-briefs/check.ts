@@ -258,6 +258,18 @@ function inspectBoard(input: BoardInput): Diagnostics {
         )
       )
         problems.push("B15/S5: inherited Widget registry must stay inside the fence");
+      if (block === "B14" && handle === "S3") {
+        const lookup =
+          text
+            .split("\n")
+            .find((line) => line.startsWith("| Inherited fields and Cash lookup |")) ?? "";
+        if (!lookup.includes("S3 obtains Category Cash"))
+          problems.push(
+            "B14/S3: Cash Category lookup belongs to the API service, not the pure scorer Session",
+          );
+        if (!paths.includes("apps/api/src/services/enrichment/read-contracts.ts"))
+          problems.push("B14/S3: Cash Category lookup requires its published Enrichment reader");
+      }
       const packageSetup = packageSetupContracts.find(
         (item) => item.block === block && item.handle === handle,
       );
@@ -901,3 +913,25 @@ assert.deepEqual(inspectBoard({ current, original, date: today }), []);
 console.log(
   "[control:w2-activity-types] declared ownership and composition refuse incomplete records",
 );
+
+const wrongCashOwner = new Map(current);
+const cashLookupBriefPath = "docs/product/blocks/B14.md";
+const cashLookupBrief = current.get(cashLookupBriefPath);
+if (cashLookupBrief === undefined) throw new Error("B14 is absent");
+wrongCashOwner.set(
+  cashLookupBriefPath,
+  cashLookupBrief.replace("S3 obtains Category Cash", "S2 obtains Category Cash"),
+);
+assert.deepEqual(inspectBoard({ current: wrongCashOwner, original, date: today }), [
+  "B14/S3: Cash Category lookup belongs to the API service, not the pure scorer Session",
+]);
+const missingCashReader = new Map(current);
+missingCashReader.set(
+  cashLookupBriefPath,
+  cashLookupBrief.replace("`apps/api/src/services/enrichment/read-contracts.ts`, ", ""),
+);
+assert.deepEqual(inspectBoard({ current: missingCashReader, original, date: today }), [
+  "B14/S3: Cash Category lookup requires its published Enrichment reader",
+]);
+assert.deepEqual(inspectBoard({ current, original, date: today }), []);
+console.log("[control:w2-cash-owner] declared ownership and composition refuse incomplete records");

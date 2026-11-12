@@ -147,6 +147,7 @@ A migration is `packages/supabase/supabase/migrations/<YYYYMMDDHHMMSS>_<slug>.sq
 
    One crossing is not yet sanctioned: `accounts.wrapper_code` (Ledger, `10–17`) is a lane-C column that B23/S2 adds (ADR 0012 D7). B23's open question holds the default: an additive lane-C migration, moving to B08 or a spine PR if the lane-ranges leg refuses it.
 2. A new cross-context need is first expressed as a read contract or an event in the upstream context's `read-contracts.ts` / `events.ts` and a row in [`events.md`](./events.md); only then is it consumed.
+   B14/S3 supplies the declared Enrichment reader systemCategoryBySlug(db,slug) in Enrichment read-contracts.ts and composes it from the Ledger service. S2 receives the Category id as pure input. This crossing adds no Category write or foreign table join.
 3. A new capability is a Door (`add-capability-all-doors` skill) or a recorded portal-only exception with a reason. `tooling/parity/doors.ts` refuses any other state.
 4. A new vocabulary value (kind, flow type, status, cadence, Scope, task id) is appended inside the owning lane's section of `vocabularies.ts` (or `SCOPES`, `ROUTED_TASKS`) in the lane PR, with its `text + CHECK` in the owning context's band. Changing or removing an existing value, writing outside the lane's section, or changing an invariant is a spine PR that also updates this map.
 5. A new context is an ADR that amends this file, allocates a band in programme.md §3 and a lane here, and adds its rows to `boundaries.test.ts`.

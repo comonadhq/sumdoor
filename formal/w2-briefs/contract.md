@@ -154,3 +154,6 @@ The declared Activity-registration Session inventory retains each owning lane tu
 The EULA control removes both permissions while retaining its semantic registration contract and checks exact refusals.
 B07 owns plain Activity tuples. No SQL CHECK, vocabulary() registration or new Activity value follows from this board correction.
 A declared Session with no new type has no tuple append. Its conditional checkpoint states that limit.
+
+The Cash Category database read belongs to B14/S3 and the declared Enrichment published reader. S2 receives a Category id as pure input.
+The ownership and missing-reader controls reject both contradictions without executing future banking or Transfer behavior.
