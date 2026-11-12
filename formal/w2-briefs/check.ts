@@ -425,6 +425,10 @@ const retiredStatements = [
   ["docs/product/blocks/B19.md", "HEIC converted to JPEG before upload"],
   ["docs/product/blocks/B19.md", "Prove HEIC conversion"],
   ["docs/product/blocks/B16.md", "an `internalProcedure` on the staging Fly API"],
+  ["docs/product/blocks/B16.md", "T45 (#371)"],
+  ["docs/product/blocks/B18.md", "T45 (#371)"],
+  ["docs/product/programme.md", "T45 (#371)"],
+  ["docs/product/decision-log.md", "names #371 as T45"],
 ] as const;
 const inheritedQuestions = [
   ["B14", "B12 Open question 15"],

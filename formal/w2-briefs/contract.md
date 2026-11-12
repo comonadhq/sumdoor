@@ -232,6 +232,7 @@ The control puts a B18 path and a domain-model cell back and checks both exact r
 The table also holds the `transaction.posted` producer of `rule.applied`. DS-204 records the owner's backfill-only answer.
 It also holds the three B19 HEIC conversion statements. DS-205 records the owner's answer that the Inbox refuses HEIC.
 It also holds the B16/S6 call to an unnamed staging API. Two session-duty rows require DS-206's staging cron exception in that Gate and the DEPLOYMENT permission in that fence.
+It also holds each `T45 (#371)` form, because DS-203 names #453, the TOTP-only sub-issue, as T45.
 
 The landing-citation check reads each ADR Status line in the current documents. An ADR whose Status line names a W2 Block must be cited in that brief's ADRs cell.
 The check found ADR 0027 and ADR 0022 in B19 and ADR 0019 in B16. The preamble then gives each Session its own landing clauses of those ADRs.
@@ -239,7 +240,7 @@ Two more retired statements hold ADR 0027's bare `D2` and B14's bare `D4`.
 Its control removes the ADR 0027 citation from B19 and checks the exact refusal. This control does not stamp or land any ADR.
 
 The named-prerequisite table holds each ticket or Session edge that the repair adds. Each edge must stand in the brief's Depends on cell and in the programme section 5 row.
-T43 (#451), T44 (#452) and T45 (#371) have programme section 6 rows. DS-195, DS-194 and DS-203 record them.
+T43 (#451), T44 (#452) and T45 (#453) have programme section 6 rows. DS-195, DS-194 and DS-203 record them.
 Its control removes one edge from the programme row and checks the exact refusal. A declared prerequisite is not a completed prerequisite.
 The P50 and P85 forecast of programme section 4 is not refreshed by this repair. The committed dates stay unchanged.
 
