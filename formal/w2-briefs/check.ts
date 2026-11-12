@@ -854,6 +854,13 @@ const sessionDuties: readonly {
     anchor: "Add the tRPC path `connections.replayCallback` with `support`.",
     record: "DS-97 (1)",
   },
+  {
+    block: "B16",
+    handle: "S2",
+    scope: "files",
+    anchor: "a Partner customer reference, never `customer_id`",
+    record: "ADR 0008 D1",
+  },
 ];
 const covers = (paths: readonly string[], file: string) =>
   paths.some((path) => path === file || (path.endsWith("/") && file.startsWith(path)));
