@@ -622,6 +622,13 @@ const sessionDuties: readonly {
   {
     block: "B16",
     handle: "S8b",
+    scope: "gate",
+    anchor: "- **Gate:** T45 (#453) is on `main`, as Depends on states.",
+    record: "DS-96 (6)",
+  },
+  {
+    block: "B16",
+    handle: "S8b",
     scope: "section",
     anchor: "client_status_refused",
     record: "ADR 0008 D3",
@@ -746,6 +753,13 @@ const sessionDuties: readonly {
     scope: "gate",
     anchor: "T46 (#454) is on `main`",
     record: "DS-200",
+  },
+  {
+    block: "B18",
+    handle: "S6",
+    scope: "gate",
+    anchor: "- **Gate:** T45 (#453) is on `main`, as Depends on states.",
+    record: "DS-96 (6)",
   },
   {
     block: "B18",
