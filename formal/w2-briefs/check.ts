@@ -401,7 +401,251 @@ const recordedCrossings = [
 ] as const;
 const retiredStatements = [
   ["docs/product/blocks/B14.md", "bulk confirm creates a Space alias or a Rule"],
+  ["docs/product/blocks/B14.md", "The base-currency recompute invokes that same contract."],
+  [
+    "docs/product/blocks/B16.md",
+    "is shown again when `eula_accepted_at` < `saltedge.live_granted_at`",
+  ],
 ] as const;
+type DutyScope = "section" | "gate" | "files";
+const sessionDuties: readonly {
+  readonly block: string;
+  readonly handle: string;
+  readonly scope: DutyScope;
+  readonly anchor: string;
+  readonly record: string;
+}[] = [
+  {
+    block: "B14",
+    handle: "S3",
+    scope: "section",
+    anchor: "I19_import_undo_scope",
+    record: "ADR 0014 D6",
+  },
+  {
+    block: "B14",
+    handle: "S3",
+    scope: "section",
+    anchor: "base_currency.recomputed",
+    record: "B12 Contracts",
+  },
+  {
+    block: "B14",
+    handle: "S3",
+    scope: "section",
+    anchor: "ledger.snapshot_balances",
+    record: "B08 Contracts",
+  },
+  {
+    block: "B14",
+    handle: "S3",
+    scope: "section",
+    anchor: "T43's hook",
+    record: "B07 Activity handler registry",
+  },
+  {
+    block: "B14",
+    handle: "S6",
+    scope: "section",
+    anchor: "transfer glyph",
+    record: "design-system section 7",
+  },
+  {
+    block: "B15",
+    handle: "S2",
+    scope: "section",
+    anchor: "import.restored",
+    record: "B11 Contracts › Undo",
+  },
+  {
+    block: "B15",
+    handle: "S2",
+    scope: "section",
+    anchor: "base_currency.recomputed",
+    record: "B12 Contracts",
+  },
+  {
+    block: "B15",
+    handle: "S2",
+    scope: "section",
+    anchor: "T43's hook",
+    record: "B07 Activity handler registry",
+  },
+  {
+    block: "B15",
+    handle: "S4",
+    scope: "section",
+    anchor: "custom_sankey",
+    record: "module-map section 7",
+  },
+  { block: "B15", handle: "S7", scope: "section", anchor: "Accepted · B15", record: "DS-98 (5)" },
+  {
+    block: "B16",
+    handle: "S2",
+    scope: "files",
+    anchor: "packages/banking/src/providers/saltedge/customer.ts",
+    record: "ADR 0008 D1",
+  },
+  {
+    block: "B16",
+    handle: "S2",
+    scope: "gate",
+    anchor: "email is unverified",
+    record: "ADR 0008 D3",
+  },
+  { block: "B16", handle: "S3", scope: "section", anchor: "GB → saltedge", record: "ADR 0008 D8" },
+  {
+    block: "B16",
+    handle: "S4",
+    scope: "section",
+    anchor: "provider_category_map.csv",
+    record: "B10 Open question 39",
+  },
+  { block: "B16", handle: "S5", scope: "section", anchor: "revoke_reason", record: "DS-181" },
+  {
+    block: "B16",
+    handle: "S5",
+    scope: "section",
+    anchor: "automatic_refresh",
+    record: "ADR 0008 D2",
+  },
+  {
+    block: "B16",
+    handle: "S7",
+    scope: "files",
+    anchor: "institution_extra_fields.sql",
+    record: "B13 Contracts › institutions",
+  },
+  {
+    block: "B16",
+    handle: "S8",
+    scope: "section",
+    anchor: "connections.status",
+    record: "B13 Open question 61",
+  },
+  {
+    block: "B16",
+    handle: "S8b",
+    scope: "section",
+    anchor: "client_status_refused",
+    record: "ADR 0008 D3",
+  },
+  {
+    block: "B16",
+    handle: "S9",
+    scope: "section",
+    anchor: "export_completed",
+    record: "B12 Open question 42",
+  },
+  { block: "B16", handle: "S10", scope: "files", anchor: "consent-watch", record: "ADR 0005 D4" },
+  {
+    block: "B16",
+    handle: "S10",
+    scope: "gate",
+    anchor: "expiresAt",
+    record: "B13 Open question 12",
+  },
+  { block: "B17", handle: "S2", scope: "gate", anchor: "`syncing` arrow", record: "DS-181" },
+  {
+    block: "B17",
+    handle: "S3",
+    scope: "files",
+    anchor: "apps/api/src/services/connections/sync.ts",
+    record: "B13/S3b Hand-off",
+  },
+  {
+    block: "B17",
+    handle: "S3",
+    scope: "files",
+    anchor: "apps/api/src/services/ledger/events.ts",
+    record: "DS-97 (2)",
+  },
+  {
+    block: "B17",
+    handle: "S5",
+    scope: "section",
+    anchor: "overlapMerged",
+    record: "B11 Contracts",
+  },
+  {
+    block: "B17",
+    handle: "S8",
+    scope: "section",
+    anchor: "reconnected_at",
+    record: "B13 Open question 13",
+  },
+  {
+    block: "B17",
+    handle: "S8",
+    scope: "section",
+    anchor: "disableConnectionAccounts",
+    record: "B13 Hand-off",
+  },
+  {
+    block: "B17",
+    handle: "S8",
+    scope: "gate",
+    anchor: "first sync",
+    record: "events.md history backfill",
+  },
+  {
+    block: "B17",
+    handle: "S8",
+    scope: "gate",
+    anchor: "the kind `sync`",
+    record: "B09 Contracts › Export Doors",
+  },
+  {
+    block: "B17",
+    handle: "S8",
+    scope: "section",
+    anchor: "connections_replay_callback",
+    record: "ADR 0006",
+  },
+  {
+    block: "B17",
+    handle: "S8",
+    scope: "section",
+    anchor: "pending-semantics.ts",
+    record: "B08 Open question 28",
+  },
+  {
+    block: "B18",
+    handle: "S2",
+    scope: "section",
+    anchor: "pure-packages-have-no-io",
+    record: "DS-90 (2)",
+  },
+  {
+    block: "B18",
+    handle: "S3",
+    scope: "section",
+    anchor: "T43's hook",
+    record: "B07 Activity handler registry",
+  },
+  {
+    block: "B18",
+    handle: "S6",
+    scope: "section",
+    anchor: "merchant.approved",
+    record: "events.md section 2.2",
+  },
+  {
+    block: "B19",
+    handle: "S5b",
+    scope: "section",
+    anchor: "import.undone",
+    record: "B11/S4 Hand-off",
+  },
+  {
+    block: "B19",
+    handle: "S5b",
+    scope: "section",
+    anchor: "transaction.posted",
+    record: "ADR 0005 D4",
+  },
+  { block: "B19", handle: "S7", scope: "gate", anchor: "retired address", record: "ADR 0027 D3" },
+];
 const covers = (paths: readonly string[], file: string) =>
   paths.some((path) => path === file || (path.endsWith("/") && file.startsWith(path)));
 const raw: unknown = JSON.parse(readFileSync(resolve(root, ".astack/proof.json"), "utf8"));
@@ -773,6 +1017,18 @@ function inspectBoard(input: BoardInput): Diagnostics {
       for (const file of registration?.forbids ?? [])
         if (paths.includes(file))
           problems.push(`${block}/${handle}: surface registration forbids ${file}`);
+      const contractRow = text.split("\n").find((line) => line.startsWith(`| C-${handle} `)) ?? "";
+      const gate = section.split("\n").find((line) => line.startsWith("- **Gate:**")) ?? "";
+      const dutyText = { section: `${section}\n${contractRow}`, gate, files } as const;
+      for (const duty of sessionDuties)
+        if (
+          duty.block === block &&
+          duty.handle === handle &&
+          !dutyText[duty.scope].includes(duty.anchor)
+        )
+          problems.push(
+            `${block}/${handle}: inherited duty of ${duty.record} has no owner (${duty.anchor})`,
+          );
       for (const crossing of recordedCrossings) {
         if (crossing.block !== block || crossing.handle !== handle) continue;
         if (!covers(paths, crossing.file))
@@ -1689,7 +1945,42 @@ restoredStatements.set(
 assert.deepEqual(inspectBoard({ current: restoredStatements, original, date: today }), [
   "docs/product/blocks/B14.md: a contradicted statement remains: bulk confirm creates a Space alias or a Rule",
 ]);
+const restoredRecompute = new Map(current);
+restoredRecompute.set(
+  aliasBriefPath,
+  aliasBrief.replace(
+    "After a Base currency switch, S3's consumer of `base_currency.recomputed` rebuilds it.",
+    "The base-currency recompute invokes that same contract.",
+  ),
+);
+assert.deepEqual(inspectBoard({ current: restoredRecompute, original, date: today }), [
+  "docs/product/blocks/B14.md: a contradicted statement remains: The base-currency recompute invokes that same contract.",
+]);
 assert.deepEqual(inspectBoard({ current, original, date: today }), []);
 console.log(
   "[control:w2-retired-statements] statements that contradict governing records stay retired",
+);
+
+const unownedDuty = new Map(current);
+const flagBriefPath = "docs/product/blocks/B15.md";
+const flagBrief = current.get(flagBriefPath);
+if (flagBrief === undefined) throw new Error("B15 is absent");
+unownedDuty.set(flagBriefPath, flagBrief.replaceAll("custom_sankey", "renderer flag"));
+const reviewBriefPath = "docs/product/blocks/B17.md";
+const reviewBrief = current.get(reviewBriefPath);
+if (reviewBrief === undefined) throw new Error("B17 is absent");
+unownedDuty.set(
+  reviewBriefPath,
+  reviewBrief.replace(
+    "`apps/api/src/services/connections/events.ts`, `apps/api/src/services/ledger/events.ts`, `apps/api/src/services/ledger/upsert.ts`",
+    "`apps/api/src/services/connections/events.ts`, `apps/api/src/services/ledger/upsert.ts`",
+  ),
+);
+assert.deepEqual(inspectBoard({ current: unownedDuty, original, date: today }), [
+  "B15/S4: inherited duty of module-map section 7 has no owner (custom_sankey)",
+  "B17/S3: inherited duty of DS-97 (2) has no owner (apps/api/src/services/ledger/events.ts)",
+]);
+assert.deepEqual(inspectBoard({ current, original, date: today }), []);
+console.log(
+  "[control:w2-session-duties] each inherited duty keeps its owning Session, Gate or fence",
 );

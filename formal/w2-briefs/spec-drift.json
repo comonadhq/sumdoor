@@ -41,7 +41,8 @@
         "w2-adr-tests",
         "w2-surface-registration",
         "w2-recorded-crossings",
-        "w2-retired-statements"
+        "w2-retired-statements",
+        "w2-session-duties"
       ]
     },
     {

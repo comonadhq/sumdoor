@@ -215,6 +215,12 @@ The retired-statement table holds the statements that the repair removed because
 Its control puts the B14/S6 Space-alias statement back and checks the exact refusal.
 These controls check document correspondence. They execute no future contract, crossing or Rule behavior.
 
+The session-duty table holds each hand-off that an inherited brief, ADR or DS row gives to a W2 Session.
+Each row names its Session, a scope and an anchor. The scope is the Session section with its contract row, its Gate or its Files line.
+Its control removes two anchors and checks both exact refusals. The retired-statement control also puts the B14 recompute statement back and checks that refusal.
+DS-192 to DS-195 record the crossings and the board decisions that these duties apply. T43 and T44 are named prerequisites, not completed work.
+These controls check document correspondence. They execute no future consumer, callback, notice or sync behavior.
+
 ## Owned shutdown-test arrangement
 
 [criterion:W2-fixture] The shutdown test prepares its own configuration and SQL links without probing unrelated live host ports or discovering Docker volumes.
