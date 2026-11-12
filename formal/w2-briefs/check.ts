@@ -503,6 +503,12 @@ const retiredStatements = [
   ],
   ["docs/product/blocks/B16.md", "that `main` registers when S9 starts"],
   ["docs/product/decision-log.md", "that `main` registers when S9 starts"],
+  ["docs/product/blocks/B18.md", "the board records whether that router may call both"],
+  ["docs/product/blocks/B18.md", "service directories before S5 is claimed"],
+  [
+    "docs/product/decision-log.md",
+    "and the Router home question stay open with their recorded defaults",
+  ],
 ] as const;
 const inheritedQuestions = [
   ["B14", "B12 Open question 15", "Settled by DS-196"],
@@ -1463,6 +1469,12 @@ function inspectBoard(input: BoardInput): Diagnostics {
     problems.push("DS-208 lacks the owner exemption of the disabled GB launch route");
   if (!/^\| DS-209 \|[^\n]*`inbox_create_transaction`[^\n]*leaves no record/m.test(decisions))
     problems.push("DS-209 lacks the sync-only scope of the ledger.enrich skip record");
+  if (
+    !/^\| DS-210 \|[^\n]*`apps\/api\/src\/services\/platform\/merchants\.ts`[^\n]*\| board \(owner-delegated\) \|/m.test(
+      decisions,
+    )
+  )
+    problems.push("DS-210 lacks the router merchants exception to DS-99 (1)");
   if (!/^\| DS-206 \|[^\n]*ADR 0028[^\n]*`NECH_CRONS_ALLOWLIST`/m.test(decisions))
     problems.push("DS-206 lacks the ADR 0028 cron allow-list");
   const cronAmendment = [...docs].find(([path]) => path.startsWith("docs/adr/0028-"))?.[1] ?? "";
