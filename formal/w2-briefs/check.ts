@@ -435,6 +435,8 @@ const retiredStatements = [
   ["docs/product/blocks/B18.md", "the board confirms it before S3 is claimed"],
   ["docs/product/blocks/B19.md", "the owner's answer to B09 Open question 20"],
   ["docs/product/decision-log.md", "leaves PDF metadata to the owner (#313)"],
+  ["docs/product/blocks/B16.md", "the Spine Access file that T37 writes"],
+  ["docs/product/decision-log.md", "the Spine Access file that T37 writes"],
 ] as const;
 const inheritedQuestions = [
   ["B14", "B12 Open question 15"],
@@ -624,6 +626,13 @@ const sessionDuties: readonly {
     handle: "S9",
     scope: "section",
     anchor: "export_completed",
+    record: "B12 Open question 42",
+  },
+  {
+    block: "B16",
+    handle: "S9",
+    scope: "gate",
+    anchor: "that `main` registers when S9 starts",
     record: "B12 Open question 42",
   },
   { block: "B16", handle: "S10", scope: "files", anchor: "consent-watch", record: "ADR 0005 D4" },
