@@ -159,3 +159,5 @@ It reads no product tables and publishes no product event or Door.
 Its decision permits only fresh review admission.
 It preserves the historical review ledger and every product-context boundary.
 ADR 0026 records the proposed adoption procedure and its limits.
+
+W2 public HTTP composition crossings are recorded in DS-190. B16/S5, B16/S10 and B19/S2 retain the explicit API mount until the inherited spine protocol changes it.

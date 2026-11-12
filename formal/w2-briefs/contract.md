@@ -123,3 +123,8 @@ B07 assigns the later Ledger-band Attachment column to B19/S1.
 The inherited-effect control requires its declaration before the existing migration-pair and checkpoint checks run.
 The column migration precedes Inbox creation. The Inbox schema declares the same-Space foreign key after its target exists.
 No board control executes those future migrations or proves their PostgreSQL behavior.
+
+B13 Open question 62 and DS-190 own the explicit HTTP composition crossing.
+The HTTP-fence check follows declared route or webhook files before generic Session checks.
+Its controls refuse omitted mounts in both webhook Sessions and removal of the governing crossing row.
+These are document correspondence checks, not live HTTP results.

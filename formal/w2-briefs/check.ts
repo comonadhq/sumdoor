@@ -119,6 +119,31 @@ function inspectBoard(input: BoardInput): Diagnostics {
         );
       if (block === "B19" && handle === "S1" && !paths.includes(attachmentExtension))
         problems.push("B19/S1: inherited Ledger Attachment extension must stay inside the fence");
+      const declaresHttpHandler = paths.some(
+        (path) =>
+          /^apps\/api\/src\/(?:routes|webhooks|rest\/routers\/webhooks)\//.test(path) &&
+          !/\.test\.[cm]?[jt]sx?$/.test(path),
+      );
+      const mountRecord =
+        docs
+          .get("docs/product/decision-log.md")
+          ?.split("\n")
+          .find((line) => line.startsWith("| DS-190 |")) ?? "";
+      const hasMountRecord = ["B16/S5", "B16/S10", "B19/S2", "apps/api/src/app.ts"].every((value) =>
+        mountRecord.includes(value),
+      );
+      if (
+        declaresHttpHandler &&
+        (!paths.some(
+          (path) =>
+            path === "apps/api/src/app.ts" ||
+            (path.endsWith("/") && "apps/api/src/app.ts".startsWith(path)),
+        ) ||
+          !hasMountRecord)
+      )
+        problems.push(
+          `${block}/${handle}: declared HTTP handler requires its recorded explicit API composition root`,
+        );
       const renderedPages = paths.filter((path) =>
         /^apps\/dashboard\/src\/app\/(?:\((?:app|admin)\)\/|\[locale\]\/\((?:app|admin)\)\/)/.test(
           path,
@@ -583,4 +608,46 @@ assert.deepEqual(inspectBoard({ current: missingAttachmentExtension, original, d
 assert.deepEqual(inspectBoard({ current, original, date: today }), []);
 console.log(
   "[control:w2-attachment-fence] inherited schema effects have a declaration before migration-pair checks",
+);
+
+const missingHttpMounts = new Map(current);
+for (const [block, handle] of [
+  ["B16", "S5"],
+  ["B19", "S2"],
+] as const) {
+  const path = `docs/product/blocks/${block}.md`;
+  const text = current.get(path);
+  if (text === undefined) throw new Error(`${block} is absent`);
+  missingHttpMounts.set(
+    path,
+    text.replace(
+      new RegExp(
+        `(### ${handle} [\\s\\S]*?- \\*\\*Files:\\*\\* )\\x60apps/api/src/app\\.ts\\x60, `,
+      ),
+      "$1",
+    ),
+  );
+}
+assert.deepEqual(inspectBoard({ current: missingHttpMounts, original, date: today }), [
+  "B16/S5: declared HTTP handler requires its recorded explicit API composition root",
+  "B19/S2: declared HTTP handler requires its recorded explicit API composition root",
+]);
+const missingMountRecord = new Map(current);
+const decisionText = current.get(decisionPath);
+if (decisionText === undefined) throw new Error("decision log is absent");
+missingMountRecord.set(
+  decisionPath,
+  decisionText
+    .split("\n")
+    .filter((line) => !line.startsWith("| DS-190 |"))
+    .join("\n"),
+);
+assert.deepEqual(inspectBoard({ current: missingMountRecord, original, date: today }), [
+  "B16/S5: declared HTTP handler requires its recorded explicit API composition root",
+  "B16/S10: declared HTTP handler requires its recorded explicit API composition root",
+  "B19/S2: declared HTTP handler requires its recorded explicit API composition root",
+]);
+assert.deepEqual(inspectBoard({ current, original, date: today }), []);
+console.log(
+  "[control:w2-http-mounts] declared HTTP handlers retain the composition root and its governed crossing",
 );
