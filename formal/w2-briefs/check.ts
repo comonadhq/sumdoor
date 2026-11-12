@@ -2451,6 +2451,17 @@ assert.deepEqual(inspectBoard({ current: undeclaredPrerequisite, original, date:
   "B17: named prerequisite T44 for S8 is missing from Depends on",
   "B17: named prerequisite T44 for S8 is missing from programme section 5",
 ]);
+const misorderedPrerequisites = new Map(current);
+misorderedPrerequisites.set(
+  edgesProgrammePath,
+  edgesProgramme.replace(
+    "; T33 for S4; B11/S4 before S5b; B16/S9 before S5b; T43 for S5b; T42 for S6 and S7;",
+    "; B11/S4 before S5b; B16/S9 before S5b; T43 for S5b; T42 for S6 and S7; T33 for S4;",
+  ),
+);
+assert.deepEqual(inspectBoard({ current: misorderedPrerequisites, original, date: today }), [
+  'B19: Depends on breaks the DS-96 (2) order at "T33 for S4"',
+]);
 assert.deepEqual(inspectBoard({ current, original, date: today }), []);
 console.log(
   "[control:w2-named-prerequisites] each added ticket and Session edge stays declared in the brief and the programme",
