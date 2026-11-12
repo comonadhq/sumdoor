@@ -466,6 +466,7 @@ const retiredStatements = [
 const inheritedQuestions = [
   ["B14", "B12 Open question 15", "Settled by DS-196"],
   ["B14", "B08 Open question 9", "DS-197"],
+  ["B14", "B13 Open question 23", "Default"],
   ["B16", "B07 Open question 28", "DS-198"],
   ["B17", "B07 Open question 51", "Default"],
   ["B17", "B07 Open question 23", "Default"],
