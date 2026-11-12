@@ -181,6 +181,11 @@ The file-fence control requires that contract and its owned behavior test indepe
 Its planted controls remove the creation permission or the recorded crossing and verify their exact refusals.
 Restoration admits the current document map. This control executes no Transaction creation or future database behavior.
 
+B18/S8 extends the canonical global-search Merchant consumer that B09 assigns to Enrichment's published reader.
+The file-fence control requires its consumer, affected tests and additive result composition independently of the declared Files clues.
+Its planted controls remove the consumer permission or the recorded crossing and check their exact refusals.
+Restoration admits the current map. The document controls establish no future search, Scope, transport or UI runtime behavior.
+
 ## Owned shutdown-test arrangement
 
 [criterion:W2-fixture] The shutdown test prepares its own configuration and SQL links without probing unrelated live host ports or discovering Docker volumes.

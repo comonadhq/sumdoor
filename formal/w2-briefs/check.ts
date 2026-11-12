@@ -117,6 +117,17 @@ const inboxCreationFiles = [
   "apps/api/src/services/ledger/write-contracts.ts",
   "apps/api/src/services/ledger/__tests__/inbox-write-contracts.test.ts",
 ] as const;
+const merchantSearchFiles = [
+  "apps/api/src/services/ledger/search.ts",
+  "apps/api/src/services/ledger/__tests__/search.test.ts",
+  "apps/api/src/services/enrichment/read-contracts.ts",
+  "apps/api/src/trpc/routers/search.ts",
+  "apps/api/src/__snapshots__/openapi.json",
+  "apps/api/src/mcp/tools.snapshot.json",
+  "packages/cli/src/",
+  "apps/dashboard/src/components/search/registry.ts",
+  "apps/dashboard/e2e/merchants.spec.ts",
+] as const;
 const inheritedUpsert = "apps/api/src/services/ledger/upsert.ts";
 const unsubscribeFiles = [
   "apps/api/src/routes/email-unsubscribe.ts",
@@ -235,6 +246,16 @@ function inspectBoard(input: BoardInput): Diagnostics {
             ?.includes("B19/S6 publishes createTransactionFromInbox")
         )
           problems.push("B19/S6: Inbox creation requires its recorded Ledger crossing");
+      }
+      if (block === "B18" && handle === "S8") {
+        if (merchantSearchFiles.some((file) => !paths.includes(file)))
+          problems.push("B18/S8: Merchant search requires its canonical global-search consumer");
+        if (
+          !docs
+            .get("docs/product/domain/context-map.md")
+            ?.includes("B18/S8 extends Ledger search_global")
+        )
+          problems.push("B18/S8: Merchant search requires its recorded Enrichment crossing");
       }
       const declaresHttpHandler = paths.some(
         (path) =>
@@ -1147,4 +1168,28 @@ assert.deepEqual(inspectBoard({ current: missingInboxCrossing, original, date: t
 assert.deepEqual(inspectBoard({ current, original, date: today }), []);
 console.log(
   "[control:w2-inbox-creation] the canonical Ledger writer and its crossing stay inside the declared Session",
+);
+
+const missingMerchantSearch = new Map(current);
+const merchantSearchPath = "docs/product/blocks/B18.md";
+const merchantSearchBrief = current.get(merchantSearchPath);
+if (merchantSearchBrief === undefined) throw new Error("B18 is absent");
+missingMerchantSearch.set(
+  merchantSearchPath,
+  merchantSearchBrief.replace("`apps/api/src/services/ledger/search.ts`, ", ""),
+);
+assert.deepEqual(inspectBoard({ current: missingMerchantSearch, original, date: today }), [
+  "B18/S8: Merchant search requires its canonical global-search consumer",
+]);
+const missingMerchantSearchCrossing = new Map(current);
+missingMerchantSearchCrossing.set(
+  creationContextPath,
+  creationContext.replace("B18/S8 extends Ledger search_global", "Merchant search"),
+);
+assert.deepEqual(inspectBoard({ current: missingMerchantSearchCrossing, original, date: today }), [
+  "B18/S8: Merchant search requires its recorded Enrichment crossing",
+]);
+assert.deepEqual(inspectBoard({ current, original, date: today }), []);
+console.log(
+  "[control:w2-merchant-search] the inherited global-search consumer and its crossing retain an implementation owner",
 );

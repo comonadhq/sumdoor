@@ -33,7 +33,8 @@
         "w2-copy-registration",
         "w2-category-consumer",
         "w2-home-dependencies",
-        "w2-inbox-creation"
+        "w2-inbox-creation",
+        "w2-merchant-search"
       ]
     },
     {
