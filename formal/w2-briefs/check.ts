@@ -700,6 +700,15 @@ const sessionDuties: readonly {
     anchor: "that `main` registers when S9 starts",
     record: "B12 Open question 42",
   },
+  {
+    block: "B16",
+    handle: "S9",
+    scope: "section",
+    anchor:
+      "a CHECK holds `finished_at` null exactly when the status is `pending`, `held` or `sending`",
+    record: "DF-48",
+  },
+  { block: "B16", handle: "S9", scope: "gate", anchor: "`finished_at` CHECK", record: "DF-48" },
   { block: "B16", handle: "S10", scope: "files", anchor: "consent-watch", record: "ADR 0005 D4" },
   {
     block: "B16",
