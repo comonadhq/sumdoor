@@ -478,6 +478,7 @@ const sessionDuties: readonly {
   readonly anchor: string;
   readonly record: string;
 }[] = [
+  { block: "B14", handle: "S1", scope: "section", anchor: "DS-207", record: "ADR 0015 D1" },
   {
     block: "B14",
     handle: "S3",
