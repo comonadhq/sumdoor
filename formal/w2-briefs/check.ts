@@ -424,6 +424,7 @@ const retiredStatements = [
   ["docs/product/blocks/B19.md", "HEIC → JPEG"],
   ["docs/product/blocks/B19.md", "HEIC converted to JPEG before upload"],
   ["docs/product/blocks/B19.md", "Prove HEIC conversion"],
+  ["docs/product/blocks/B16.md", "an `internalProcedure` on the staging Fly API"],
 ] as const;
 const inheritedQuestions = [
   ["B14", "B12 Open question 15"],
@@ -570,6 +571,20 @@ const sessionDuties: readonly {
     scope: "section",
     anchor: "automatic_refresh",
     record: "ADR 0008 D2",
+  },
+  {
+    block: "B16",
+    handle: "S6",
+    scope: "gate",
+    anchor: "DS-206",
+    record: "DEPLOYMENT.md section 2",
+  },
+  {
+    block: "B16",
+    handle: "S6",
+    scope: "files",
+    anchor: "`docs/DEPLOYMENT.md`",
+    record: "DEPLOYMENT.md section 5.3",
   },
   {
     block: "B16",
