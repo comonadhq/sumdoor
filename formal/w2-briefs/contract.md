@@ -234,6 +234,7 @@ The table also holds the `transaction.posted` producer of `rule.applied`. DS-204
 It also holds the three B19 HEIC conversion statements. DS-205 records the owner's answer that the Inbox refuses HEIC.
 It also holds the B16/S6 call to an unnamed staging API. Two session-duty rows require DS-206's staging cron exception in that Gate and the DEPLOYMENT permission in that fence.
 It also holds each `T45 (#371)` form, because DS-203 names #453, the TOTP-only sub-issue, as T45.
+It also holds the stored refund match of B14 and DS-196, because the pure refund rule derives the match again.
 
 The landing-citation check reads each ADR Status line in the current documents. An ADR whose Status line names a W2 Block must be cited in that brief's ADRs cell.
 The check found ADR 0027 and ADR 0022 in B19 and ADR 0019 in B16. The preamble then gives each Session its own landing clauses of those ADRs.

@@ -429,6 +429,9 @@ const retiredStatements = [
   ["docs/product/blocks/B18.md", "T45 (#371)"],
   ["docs/product/programme.md", "T45 (#371)"],
   ["docs/product/decision-log.md", "names #371 as T45"],
+  ["docs/product/blocks/B14.md", "S4 stores the refund's match."],
+  ["docs/product/blocks/B14.md", "the stored match"],
+  ["docs/product/decision-log.md", "B14/S4 stores the match of a refund to its purchase"],
 ] as const;
 const inheritedQuestions = [
   ["B14", "B12 Open question 15"],
