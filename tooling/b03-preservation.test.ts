@@ -45,12 +45,48 @@ test("B03 corrections preserve recorded decisions and domain identifiers [contro
     }));
   const programme = "docs/product/programme.md";
   const expectedDependencies = dependencies(at(BASE, programme)).map((entry): typeof entry => {
+    if (entry.block === "B14")
+      return {
+        ...entry,
+        dependencies: [
+          ...entry.dependencies,
+          { kind: "ticket", on: "T43", gates: ["S3"], qualified: true },
+        ],
+      };
     if (entry.block === "B15")
       return {
         ...entry,
         dependencies: [
           ...entry.dependencies,
           { kind: "session", on: "B17/S1", gates: ["S2"], qualified: true },
+          { kind: "ticket", on: "T43", gates: ["S2"], qualified: true },
+        ],
+      };
+    if (entry.block === "B16")
+      return {
+        ...entry,
+        dependencies: [
+          ...entry.dependencies,
+          { kind: "ticket", on: "T45", gates: ["S8b"], qualified: true },
+        ],
+      };
+    if (entry.block === "B17")
+      return {
+        ...entry,
+        dependencies: [
+          ...entry.dependencies,
+          { kind: "ticket", on: "T40", gates: ["S3", "S4", "S5", "S6"], qualified: true },
+          { kind: "ticket", on: "T44", gates: ["S8"], qualified: true },
+        ],
+      };
+    if (entry.block === "B18")
+      return {
+        ...entry,
+        dependencies: [
+          ...entry.dependencies,
+          { kind: "ticket", on: "T33", gates: ["S3"], qualified: true },
+          { kind: "ticket", on: "T43", gates: ["S3"], qualified: true },
+          { kind: "ticket", on: "T45", gates: ["S6"], qualified: true },
         ],
       };
     if (entry.block === "B19")
@@ -59,6 +95,10 @@ test("B03 corrections preserve recorded decisions and domain identifiers [contro
         dependencies: [
           ...entry.dependencies,
           { kind: "ticket", on: "T42", gates: ["S6", "S7"], qualified: true },
+          { kind: "ticket", on: "T33", gates: ["S4"], qualified: true },
+          { kind: "ticket", on: "T43", gates: ["S5b"], qualified: true },
+          { kind: "session", on: "B16/S9", gates: ["S5b"], qualified: true },
+          { kind: "session", on: "B16/S10", gates: ["S7"], qualified: true },
         ],
       };
     return entry;

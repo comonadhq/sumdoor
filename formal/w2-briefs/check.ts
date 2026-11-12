@@ -435,6 +435,20 @@ const inheritedQuestions = [
   ["B18", "B10 Open question 21"],
   ["B19", "B09 Open question 20"],
 ] as const;
+const namedPrerequisites = [
+  ["B14", "T43 for S3"],
+  ["B15", "T43 for S2"],
+  ["B16", "T45 for S8b"],
+  ["B17", "T40 for S3–S6"],
+  ["B17", "T44 for S8"],
+  ["B18", "T33 for S3"],
+  ["B18", "T43 for S3"],
+  ["B18", "T45 for S6"],
+  ["B19", "T33 for S4"],
+  ["B19", "T43 for S5b"],
+  ["B19", "B16/S9 before S5b"],
+  ["B19", "B16/S10 before S7"],
+] as const;
 type DutyScope = "section" | "gate" | "files";
 const sessionDuties: readonly {
   readonly block: string;
@@ -751,6 +765,18 @@ function inspectBoard(input: BoardInput): Diagnostics {
     for (const [name, anchor, record] of classPermissions)
       if (!classLines.some((line) => line.startsWith(anchor) && line.includes(record)))
         problems.push(`${block}: Session fences lack the ${name} class permission`);
+    const programmeRow =
+      docs
+        .get("docs/product/programme.md")
+        ?.split("\n")
+        .find((line) => line.startsWith(`| [${block}](./blocks/${block}.md) |`)) ?? "";
+    for (const [owner, token] of namedPrerequisites) {
+      if (owner !== block) continue;
+      if (!(currentCells[5] ?? "").includes(token))
+        problems.push(`${block}: named prerequisite ${token} is missing from Depends on`);
+      if (!programmeRow.includes(token))
+        problems.push(`${block}: named prerequisite ${token} is missing from programme section 5`);
+    }
     for (const [owner, question] of inheritedQuestions)
       if (owner === block && !text.includes(question))
         problems.push(`${block}: inherited question ${question} is not carried`);
@@ -2076,4 +2102,28 @@ assert.deepEqual(inspectBoard({ current: uncitedLanding, original, date: today }
 assert.deepEqual(inspectBoard({ current, original, date: today }), []);
 console.log(
   "[control:w2-landing-citations] each ADR that lands in a W2 Block is cited in that brief's ADRs cell",
+);
+
+const undeclaredPrerequisite = new Map(current);
+const edgesBriefPath = "docs/product/blocks/B17.md";
+const edgesBrief = current.get(edgesBriefPath);
+if (edgesBrief === undefined) throw new Error("B17 is absent");
+undeclaredPrerequisite.set(
+  edgesBriefPath,
+  edgesBrief.replace("; T40 for S3–S6; T44 for S8 |", "; T40 for S3–S6 |"),
+);
+const edgesProgrammePath = "docs/product/programme.md";
+const edgesProgramme = current.get(edgesProgrammePath);
+if (edgesProgramme === undefined) throw new Error("programme is absent");
+undeclaredPrerequisite.set(
+  edgesProgrammePath,
+  edgesProgramme.replace("; T40 for S3–S6; T44 for S8 |", "; T40 for S3–S6 |"),
+);
+assert.deepEqual(inspectBoard({ current: undeclaredPrerequisite, original, date: today }), [
+  "B17: named prerequisite T44 for S8 is missing from Depends on",
+  "B17: named prerequisite T44 for S8 is missing from programme section 5",
+]);
+assert.deepEqual(inspectBoard({ current, original, date: today }), []);
+console.log(
+  "[control:w2-named-prerequisites] each added ticket and Session edge stays declared in the brief and the programme",
 );
