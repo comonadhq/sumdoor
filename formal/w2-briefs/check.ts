@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 import { checkBriefShape } from "../../tooling/docs-check/briefs";
 import { type Docs, readTree } from "../../tooling/docs-check/read";
 import { londonDate } from "../../tooling/forecast/calendar";
-import { parseBriefSessions } from "../../tooling/forecast/graph";
+import { parseBriefSessions, parseDependsOn } from "../../tooling/forecast/graph";
 import { SEED_PATHS } from "../../tooling/stack/render";
 
 for (const lane of ["a", "b", "c"])
@@ -865,6 +865,18 @@ function inspectBoard(input: BoardInput): Diagnostics {
         problems.push(`${block}: named prerequisite ${token} is missing from Depends on`);
       if (!programmeRow.includes(token))
         problems.push(`${block}: named prerequisite ${token} is missing from programme section 5`);
+    }
+    let previous: readonly [number, number] = [-1, 0];
+    for (const clause of (programmeRow.split(" | ")[4] ?? "").split("; ").slice(1)) {
+      const edges = parseDependsOn(block, clause, handles);
+      if (!edges.every((edge) => edge.qualified)) continue;
+      const first = Math.min(
+        ...edges.flatMap((edge) => edge.gates.map((gate) => handles.indexOf(gate))),
+      );
+      const key = [first, edges.some((edge) => edge.kind === "ticket") ? 1 : 0] as const;
+      if (key[0] < previous[0] || (key[0] === previous[0] && key[1] < previous[1]))
+        problems.push(`${block}: Depends on breaks the DS-96 (2) order at "${clause}"`);
+      previous = key;
     }
     for (const [owner, question] of inheritedQuestions)
       if (owner === block && !text.includes(question))

@@ -97,11 +97,11 @@ test("B03 corrections preserve recorded decisions and domain identifiers [contro
         ...entry,
         dependencies: [
           ...entry.dependencies,
-          { kind: "ticket", on: "T42", gates: ["S6", "S7"], qualified: true },
           { kind: "ticket", on: "T33", gates: ["S4"], qualified: true },
-          { kind: "ticket", on: "T43", gates: ["S5b"], qualified: true },
           { kind: "session", on: "B11/S4", gates: ["S5b"], qualified: true },
           { kind: "session", on: "B16/S9", gates: ["S5b"], qualified: true },
+          { kind: "ticket", on: "T43", gates: ["S5b"], qualified: true },
+          { kind: "ticket", on: "T42", gates: ["S6", "S7"], qualified: true },
           { kind: "session", on: "B16/S10", gates: ["S7"], qualified: true },
         ],
       };
