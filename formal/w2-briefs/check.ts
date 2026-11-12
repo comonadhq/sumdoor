@@ -433,6 +433,8 @@ const retiredStatements = [
   ["docs/product/blocks/B14.md", "the stored match"],
   ["docs/product/decision-log.md", "B14/S4 stores the match of a refund to its purchase"],
   ["docs/product/blocks/B18.md", "the board confirms it before S3 is claimed"],
+  ["docs/product/blocks/B19.md", "the owner's answer to B09 Open question 20"],
+  ["docs/product/decision-log.md", "leaves PDF metadata to the owner (#313)"],
 ] as const;
 const inheritedQuestions = [
   ["B14", "B12 Open question 15"],
@@ -723,6 +725,13 @@ const sessionDuties: readonly {
     scope: "section",
     anchor: "merchant.approved",
     record: "events.md section 2.2",
+  },
+  {
+    block: "B19",
+    handle: "S3",
+    scope: "gate",
+    anchor: "the board has answered B09 Open question 20",
+    record: "B09 Open question 20",
   },
   {
     block: "B19",
