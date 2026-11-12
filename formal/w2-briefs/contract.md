@@ -206,6 +206,7 @@ Its control removes the committed Salt Edge snapshot directory from B16/S4 and c
 The surface-registration inventory holds the router, route, registry, parser and copy files of each audited Session. It also holds the paths that the repair retired.
 Its control moves B17/S8 back to the Spine platform router and checks both exact refusals.
 These controls check document correspondence. They execute no future test, seed, package or route behavior.
+A Session whose fence holds a `provider_routes` row migration must hold no connect code, as REVIEW.md Market routes requires. B16/S7 holds the disabled GB launch row for that reason.
 
 The recorded-crossing inventory holds each audited Session that publishes or calls a contract of another context.
 Each row names the contract file that the Session fence must hold. A crossing row also names the context-map section 7 line that records it.

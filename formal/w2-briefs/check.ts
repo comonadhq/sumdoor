@@ -568,7 +568,7 @@ const sessionDuties: readonly {
     anchor: "email is unverified",
     record: "ADR 0008 D3",
   },
-  { block: "B16", handle: "S3", scope: "section", anchor: "GB → saltedge", record: "ADR 0008 D8" },
+  { block: "B16", handle: "S7", scope: "section", anchor: "GB → saltedge", record: "ADR 0008 D8" },
   {
     block: "B16",
     handle: "S4",
@@ -961,6 +961,15 @@ function inspectBoard(input: BoardInput): Diagnostics {
       )
         problems.push(
           "B17/S8: adjustment work requires the inherited snapshot body and affected Ledger tests",
+        );
+      if (
+        paths.some((path) =>
+          /^packages\/supabase\/supabase\/migrations\/.+_route\.sql$/.test(path),
+        ) &&
+        paths.some((path) => /(?:^|\/)(?:connect|link)\.ts$|\/(?:connect|callback)\/$/.test(path))
+      )
+        problems.push(
+          `${block}/${handle}: a provider_routes row migration shares its fence with connect code`,
         );
       const installsHomeWidgets = block === "B15" && handle === "S5";
       if (installsHomeWidgets && !paths.includes("apps/dashboard/package.json"))
