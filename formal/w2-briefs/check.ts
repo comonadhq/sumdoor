@@ -440,6 +440,10 @@ const retiredStatements = [
   ["docs/PRIVACY.md", "`failed`): P90D from `created_at`"],
   ["docs/product/blocks/B16.md", '"from":"created_at","where":{"status":["combined"'],
   ["docs/product/blocks/B19.md", "name the D3 rotation service"],
+  [
+    "docs/product/blocks/B17.md",
+    "`apps/api/src/services/ledger/__tests__/write-contracts.test.ts`",
+  ],
 ] as const;
 const inheritedQuestions = [
   ["B14", "B12 Open question 15"],
@@ -656,6 +660,13 @@ const sessionDuties: readonly {
     record: "B13 Open question 12",
   },
   { block: "B17", handle: "S2", scope: "gate", anchor: "`syncing` arrow", record: "DS-181" },
+  {
+    block: "B17",
+    handle: "S2",
+    scope: "files",
+    anchor: "`apps/api/src/services/ledger/__tests__/provider-balances-contracts.test.ts`",
+    record: "DS-97 (5)",
+  },
   {
     block: "B17",
     handle: "S3",
