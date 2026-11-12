@@ -480,6 +480,7 @@ const retiredStatements = [
     "keep the ADR's path (DS-97 (5)), pending, rejected and retired Merchants",
   ],
   ["docs/product/blocks/B18.md", "the Trigger env schema reads both model names"],
+  ["docs/product/blocks/B14.md", "B18/S3 consumes that widened path. It writes"],
 ] as const;
 const inheritedQuestions = [
   ["B14", "B12 Open question 15", "Settled by DS-196"],

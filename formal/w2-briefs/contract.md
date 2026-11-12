@@ -240,6 +240,7 @@ It also holds the stored refund match of B14 and DS-196, because the pure refund
 It also holds the B18/S3 claim condition on the `payee_hints` answer, because S3 builds the recorded default.
 It also holds the B16/S9 wait for the T37 copy file. S9 writes only the Spine rows that `main` registers when it starts, and a session-duty row holds that Gate.
 It also holds the owner reading of the PDF-metadata answer. B09 Open question 20 gives that answer to the board before B19/S3, and a session-duty row holds the S3 Gate start.
+It also holds the B14 Tag-write sentence whose subject read as B18/S3. applyRuleChanges is the subject of that sentence and of the sentences after it.
 
 The landing-citation check reads each ADR Status line in the current documents. An ADR whose Status line names a W2 Block must be cited in that brief's ADRs cell.
 The check found ADR 0027 and ADR 0022 in B19 and ADR 0019 in B16. The preamble then gives each Session its own landing clauses of those ADRs.
