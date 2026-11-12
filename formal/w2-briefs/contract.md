@@ -133,3 +133,7 @@ B07 assigns the deferred Transaction Merchant provenance columns to B18/S1.
 The inherited-effect check requires their later Ledger declaration before generic migration pairing and checkpoint checks.
 The column migration precedes Merchant creation. The target schema adds the global foreign key after its target exists.
 This control does not execute PostgreSQL or establish runtime migration safety.
+
+B06 and DS-163 assign Home Widget registration to the inherited Widget registry.
+The registry-fence control refuses its omission while the future Gate preserves unrelated lane rows.
+The board implements no Widget or rendered UI behavior.

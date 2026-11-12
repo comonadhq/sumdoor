@@ -9,6 +9,7 @@ import { parseBriefSessions } from "../../tooling/forecast/graph";
 
 const root = resolve(import.meta.dir, "../..");
 const blocks: readonly string[] = ["B14", "B15", "B16", "B17", "B18", "B19"];
+const widgetRegistry = "apps/dashboard/src/components/widgets/registry.ts";
 const merchantExtension = "packages/supabase/supabase/schemas/17_transactions_merchants.sql";
 const attachmentExtension = "packages/supabase/supabase/schemas/17_attachments_inbox.sql";
 const inheritedUpsert = "apps/api/src/services/ledger/upsert.ts";
@@ -147,6 +148,15 @@ function inspectBoard(input: BoardInput): Diagnostics {
         );
       if (block === "B18" && handle === "S1" && !paths.includes(merchantExtension))
         problems.push("B18/S1: inherited Ledger Merchant declaration must stay inside the fence");
+      if (
+        block === "B15" &&
+        handle === "S5" &&
+        !paths.some(
+          (path) =>
+            path === widgetRegistry || (path.endsWith("/") && widgetRegistry.startsWith(path)),
+        )
+      )
+        problems.push("B15/S5: inherited Widget registry must stay inside the fence");
       const renderedPages = paths.filter((path) =>
         /^apps\/dashboard\/src\/app\/(?:\((?:app|admin)\)\/|\[locale\]\/\((?:app|admin)\)\/)/.test(
           path,
@@ -670,4 +680,17 @@ assert.deepEqual(inspectBoard({ current: missingMerchantColumns, original, date:
 assert.deepEqual(inspectBoard({ current, original, date: today }), []);
 console.log(
   "[control:w2-merchant-columns] inherited Transaction provenance has its owning declaration before migration pairing",
+);
+
+const missingWidgetRegistry = new Map(current);
+const homeBriefPath = "docs/product/blocks/B15.md";
+const homeBrief = current.get(homeBriefPath);
+if (homeBrief === undefined) throw new Error("B15 is absent");
+missingWidgetRegistry.set(homeBriefPath, homeBrief.replace(`\`${widgetRegistry}\`, `, ""));
+assert.deepEqual(inspectBoard({ current: missingWidgetRegistry, original, date: today }), [
+  "B15/S5: inherited Widget registry must stay inside the fence",
+]);
+assert.deepEqual(inspectBoard({ current, original, date: today }), []);
+console.log(
+  "[control:w2-widget-registry] Home report registration retains the inherited lane-scoped registry",
 );
