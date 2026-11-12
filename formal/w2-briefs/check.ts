@@ -1210,6 +1210,18 @@ function inspectBoard(input: BoardInput): Diagnostics {
     if (docs.get(path)?.includes(statement))
       problems.push(`${path}: a contradicted statement remains: ${statement}`);
   if (new Set(allIssues).size !== allIssues.length) problems.push("Session issues are duplicated");
+  const idBlocks = [
+    ...(docs.get("docs/product/pending/README.md") ?? "").matchAll(
+      /^\| \d{4}-\d{2}-\d{2} \| [^|]+ \| DS-(\d+)–DS-(\d+) \|/gm,
+    ),
+  ].map((match) => [Number(match[1]), Number(match[2])] as const);
+  for (const match of (docs.get("docs/product/decision-log.md") ?? "").matchAll(
+    /^\| DS-(\d+) \|/gm,
+  )) {
+    const id = Number(match[1]);
+    if (!idBlocks.some(([low, high]) => id >= low && id <= high))
+      problems.push(`DS-${id}: no id block of docs/product/pending/README.md holds this id`);
+  }
   const dates = (text: string) =>
     text.split("\n").flatMap((line) => {
       const key = /^\| \*\*(M[0-6]|W[0-5])\b/.exec(line)?.[1];

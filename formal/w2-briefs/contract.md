@@ -247,6 +247,7 @@ Its control removes the ADR 0027 citation from B19 and checks the exact refusal.
 
 The named-prerequisite table holds each ticket or Session edge that the repair adds. Each edge must stand in the brief's Depends on cell and in the programme section 5 row.
 T43 (#451), T44 (#452), T45 (#453) and T46 (#454) have programme section 6 rows. DS-195, DS-194, DS-203 and DS-200 record them.
+Each `DS` row of the decision log must lie in an id block of `docs/product/pending/README.md`. The board block DS-201 to DS-240 holds the rows of this repair.
 Its control removes one edge from the programme row and checks the exact refusal. A declared prerequisite is not a completed prerequisite.
 The P50 and P85 forecast of programme section 4 is not refreshed by this repair. The committed dates stay unchanged.
 

@@ -224,6 +224,11 @@
       "modelRefs": ["PolicyRecorded", "DependenciesDeclared"]
     },
     {
+      "path": "docs/product/pending/README.md",
+      "obligation": "W2-policy",
+      "modelRefs": ["PolicyRecorded"]
+    },
+    {
       "path": "tooling/stack/down.test.ts",
       "obligation": "W2-fixture",
       "modelRefs": ["FixtureSetupSucceeds"]
