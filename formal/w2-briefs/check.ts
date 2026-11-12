@@ -861,6 +861,13 @@ const sessionDuties: readonly {
     anchor: "a Partner customer reference, never `customer_id`",
     record: "ADR 0008 D1",
   },
+  {
+    block: "B17",
+    handle: "S3",
+    scope: "gate",
+    anchor: "first sync",
+    record: "events.md history backfill",
+  },
 ];
 const covers = (paths: readonly string[], file: string) =>
   paths.some((path) => path === file || (path.endsWith("/") && file.startsWith(path)));
@@ -2303,6 +2310,24 @@ unownedDuty.set(
 assert.deepEqual(inspectBoard({ current: unownedDuty, original, date: today }), [
   "B15/S4: inherited duty of module-map section 7 has no owner (custom_sankey)",
   "B17/S3: inherited duty of DS-97 (2) has no owner (apps/api/src/services/ledger/events.ts)",
+]);
+const unownedBackfill = new Map(current);
+unownedBackfill.set(
+  reviewBriefPath,
+  reviewBrief
+    .split(/^### /m)
+    .map((part) =>
+      part.startsWith("S3 — ")
+        ? part.replace(
+            " Prove an unreconciled-currency row on a Connection's first sync raises no `transaction_needs_review` notice.",
+            "",
+          )
+        : part,
+    )
+    .join("### "),
+);
+assert.deepEqual(inspectBoard({ current: unownedBackfill, original, date: today }), [
+  "B17/S3: inherited duty of events.md history backfill has no owner (first sync)",
 ]);
 assert.deepEqual(inspectBoard({ current, original, date: today }), []);
 console.log(
