@@ -270,6 +270,17 @@ function inspectBoard(input: BoardInput): Diagnostics {
         if (!paths.includes("apps/api/src/services/enrichment/read-contracts.ts"))
           problems.push("B14/S3: Cash Category lookup requires its published Enrichment reader");
       }
+      if (
+        block === "B17" &&
+        handle === "S8" &&
+        [
+          "apps/api/src/services/ledger/jobs/snapshot-balances.ts",
+          "apps/api/src/services/ledger/__tests__/",
+        ].some((file) => !paths.includes(file))
+      )
+        problems.push(
+          "B17/S8: adjustment work requires the inherited snapshot body and affected Ledger tests",
+        );
       const packageSetup = packageSetupContracts.find(
         (item) => item.block === block && item.handle === handle,
       );
@@ -935,3 +946,17 @@ assert.deepEqual(inspectBoard({ current: missingCashReader, original, date: toda
 ]);
 assert.deepEqual(inspectBoard({ current, original, date: today }), []);
 console.log("[control:w2-cash-owner] declared ownership and composition refuse incomplete records");
+
+const missingSnapshotBody = new Map(current);
+const snapshotOwnerPath = "docs/product/blocks/B17.md";
+const snapshotOwnerBrief = current.get(snapshotOwnerPath);
+if (snapshotOwnerBrief === undefined) throw new Error("B17 is absent");
+missingSnapshotBody.set(
+  snapshotOwnerPath,
+  snapshotOwnerBrief.replace("`apps/api/src/services/ledger/jobs/snapshot-balances.ts`, ", ""),
+);
+assert.deepEqual(inspectBoard({ current: missingSnapshotBody, original, date: today }), [
+  "B17/S8: adjustment work requires the inherited snapshot body and affected Ledger tests",
+]);
+assert.deepEqual(inspectBoard({ current, original, date: today }), []);
+console.log("[control:w2-snapshot-owner] incomplete declared composition refuses admission");

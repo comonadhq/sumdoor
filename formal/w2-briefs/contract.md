@@ -157,3 +157,6 @@ A declared Session with no new type has no tuple append. Its conditional checkpo
 
 The Cash Category database read belongs to B14/S3 and the declared Enrichment published reader. S2 receives a Category id as pure input.
 The ownership and missing-reader controls reject both contradictions without executing future banking or Transfer behavior.
+
+B17/S8 extends the canonical B08 snapshot task for adjustments and its affected Ledger tests. Its removal control rejects a missing inherited body.
+This adds no task, balance derivation or adjustment-policy value.
