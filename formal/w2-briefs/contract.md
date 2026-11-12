@@ -232,7 +232,7 @@ This control checks document correspondence. It decides no open question beyond 
 The retired-statement table also holds the statements that contradicted ADR 0005 D7, B06's logo component, B10's Flow type owner and the Inbox blocklist purpose.
 DS-202 records the alignment of B17 to ADR 0005 D7. It changes no policy.
 The control puts a B18 path and a domain-model cell back and checks both exact refusals.
-The table also holds the `transaction.posted` producer of `rule.applied`. DS-204 records the owner's backfill-only answer.
+The table also holds the `transaction.posted` producer of `rule.applied`. DS-204 records the owner's answer "Backfill only".
 It also holds the three B19 HEIC conversion statements. DS-205 records the owner's answer that the Inbox refuses HEIC.
 It also holds the B16/S6 call to an unnamed staging API. Two session-duty rows require DS-206's staging cron exception in that Gate and the DEPLOYMENT permission in that fence.
 It also holds each `T45 (#371)` form, because DS-203 names #453, the TOTP-only sub-issue, as T45.
@@ -243,6 +243,7 @@ It also holds the owner reading of the PDF-metadata answer. B09 Open question 20
 It also holds the B14 Tag-write sentence whose subject read as B18/S3. applyRuleChanges is the subject of that sentence and of the sentences after it.
 It also holds the B18 sentence that gave B18/S3 the Merchant columns and `display_name`, because B14/S5 adds them to the update path. Its control puts that sentence back and checks the exact refusal.
 It also holds the `rules` column purpose that named future classification, because DS-204 applies a Rule only by a previewed run.
+It also holds each sentence of this repair that calls a Rule run a backfill, because the glossary lists that word as an alias to avoid.
 
 The landing-citation check reads each ADR Status line in the current documents. An ADR whose Status line names a W2 Block must be cited in that brief's ADRs cell.
 The check found ADR 0027 and ADR 0022 in B19 and ADR 0019 in B16. The preamble then gives each Session its own landing clauses of those ADRs.

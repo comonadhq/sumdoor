@@ -486,6 +486,10 @@ const retiredStatements = [
     "each Transaction column that ledger.enrich and S5 write and the path lacks",
   ],
   ["docs/product/blocks/B14.md", "solely for predictable future classification"],
+  ["docs/product/blocks/B14.md", "run, as a backfill"],
+  ["docs/product/decision-log.md", "`rules_apply` with backfill"],
+  ["docs/product/domain/events.md", "`rules.apply` (preview → backfill)"],
+  ["formal/w2-briefs/contract.md", "the owner's backfill-only answer"],
 ] as const;
 const inheritedQuestions = [
   ["B14", "B12 Open question 15", "Settled by DS-196"],
