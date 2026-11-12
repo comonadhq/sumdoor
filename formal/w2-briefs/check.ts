@@ -281,6 +281,17 @@ function inspectBoard(input: BoardInput): Diagnostics {
         problems.push(
           "B17/S8: adjustment work requires the inherited snapshot body and affected Ledger tests",
         );
+      const installsCodecs = block === "B18" && handle === "S4";
+      if (installsCodecs && !paths.includes("apps/api/package.json"))
+        problems.push("B18/S4: mandated logo codecs require the API dependency manifest");
+      if (
+        (installsCodecs ||
+          paths.some((path) => path === "package.json" || path.endsWith("/package.json"))) &&
+        !paths.includes("bun.lock")
+      )
+        problems.push(
+          `${block}/${handle}: declared dependency changes need permission for normal lock updates`,
+        );
       const packageSetup = packageSetupContracts.find(
         (item) => item.block === block && item.handle === handle,
       );
@@ -960,3 +971,39 @@ assert.deepEqual(inspectBoard({ current: missingSnapshotBody, original, date: to
 ]);
 assert.deepEqual(inspectBoard({ current, original, date: today }), []);
 console.log("[control:w2-snapshot-owner] incomplete declared composition refuses admission");
+
+const missingCodecManifest = new Map(current);
+const codecOwnerPath = "docs/product/blocks/B18.md";
+const codecOwnerBrief = current.get(codecOwnerPath);
+if (codecOwnerBrief === undefined) throw new Error("B18 is absent");
+missingCodecManifest.set(
+  codecOwnerPath,
+  codecOwnerBrief
+    .split(/^### /m)
+    .map((part) =>
+      part.startsWith("S4 — ")
+        ? part.replace("`apps/api/package.json`, ", "").replace("`bun.lock`, ", "")
+        : part,
+    )
+    .join("### "),
+);
+assert.deepEqual(inspectBoard({ current: missingCodecManifest, original, date: today }), [
+  "B18/S4: mandated logo codecs require the API dependency manifest",
+  "B18/S4: declared dependency changes need permission for normal lock updates",
+]);
+const missingRendererLock = new Map(current);
+const rendererOwnerPath = "docs/product/blocks/B15.md";
+const rendererOwnerBrief = current.get(rendererOwnerPath);
+if (rendererOwnerBrief === undefined) throw new Error("B15 is absent");
+missingRendererLock.set(
+  rendererOwnerPath,
+  rendererOwnerBrief
+    .split(/^### /m)
+    .map((part) => (part.startsWith("S3 — ") ? part.replace("`bun.lock`, ", "") : part))
+    .join("### "),
+);
+assert.deepEqual(inspectBoard({ current: missingRendererLock, original, date: today }), [
+  "B15/S3: declared dependency changes need permission for normal lock updates",
+]);
+assert.deepEqual(inspectBoard({ current, original, date: today }), []);
+console.log("[control:w2-installation-inputs] incomplete declared composition refuses admission");

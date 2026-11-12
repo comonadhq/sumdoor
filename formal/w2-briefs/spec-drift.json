@@ -24,7 +24,8 @@
         "w2-package-setup",
         "w2-activity-types",
         "w2-cash-owner",
-        "w2-snapshot-owner"
+        "w2-snapshot-owner",
+        "w2-installation-inputs"
       ]
     },
     {

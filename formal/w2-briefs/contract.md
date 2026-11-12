@@ -160,3 +160,7 @@ The ownership and missing-reader controls reject both contradictions without exe
 
 B17/S8 extends the canonical B08 snapshot task for adjustments and its affected Ledger tests. Its removal control rejects a missing inherited body.
 This adds no task, balance derivation or adjustment-policy value.
+
+The mandated logo codec Session permits its API manifest. Dependency-changing Sessions permit their normal lock updates.
+The codec-manifest and renderer-lock controls reject missing permissions. This does not require a lock edit when the installation graph stays unchanged.
+The independent offline existing-lock experiment fails frozen installation for an added external package and passes after a normal lock update. Workspace-only probes that returned success remain advisory.
