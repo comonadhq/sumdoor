@@ -51,6 +51,7 @@ test("B03 corrections preserve recorded decisions and domain identifiers [contro
         dependencies: [
           ...entry.dependencies,
           { kind: "ticket", on: "T43", gates: ["S3"], qualified: true },
+          { kind: "session", on: "B18/S1", gates: ["S4"], qualified: true },
         ],
       };
     if (entry.block === "B15")

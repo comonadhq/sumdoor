@@ -437,6 +437,7 @@ const inheritedQuestions = [
 ] as const;
 const namedPrerequisites = [
   ["B14", "T43 for S3"],
+  ["B14", "B18/S1 before S4"],
   ["B15", "T43 for S2"],
   ["B16", "T45 for S8b"],
   ["B17", "T40 for S3–S6"],

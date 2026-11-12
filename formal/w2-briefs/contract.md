@@ -86,7 +86,7 @@ ADR 0022 D1 governs retention declarations and the approved global reservation r
 The new ADR 0027 is a scoped document output, not an already implemented governing-record claim.
 The board adds no authority to alter managed tools, gates, thresholds or proof deadlines.
 The existing B03 preservation test keeps its historical baseline and all strict comparisons.
-Its expected dependency projection adds only the exact W2 prerequisites that the briefs name: B17/S1 and T43 for B15/S2, T43 for B14/S3, T45 for B16/S8b, T40 for B17/S3-S6, T44 for B17/S8, T33, T43 and T45 for B18/S3 and S6, and T42, T33, T43, B16/S9 and B16/S10 for B19/S6-S7, S4, S5b and S7.
+Its expected dependency projection adds only the exact W2 prerequisites that the briefs name: B17/S1 and T43 for B15/S2, T43 for B14/S3, B18/S1 for B14/S4, T45 for B16/S8b, T40 for B17/S3-S6, T44 for B17/S8, T33, T43 and T45 for B18/S3 and S6, and T42, T33, T43, B16/S9 and B16/S10 for B19/S6-S7, S4, S5b and S7.
 That verification-data correspondence is not a regenerated baseline or a weaker assertion.
 
 ### Verification
