@@ -221,6 +221,11 @@ Its control removes two anchors and checks both exact refusals. The retired-stat
 DS-192 to DS-195 record the crossings and the board decisions that these duties apply. T43 and T44 are named prerequisites, not completed work.
 These controls check document correspondence. They execute no future consumer, callback, notice or sync behavior.
 
+The inherited-question table holds each open question of an earlier brief or DS row that this expansion must carry.
+The brief must name each question with its answer or its recorded default. DS-196 to DS-201 record the board answers.
+Its control removes one question from B17 and checks the exact refusal.
+This control checks document correspondence. It decides no open question beyond the recorded board rows.
+
 ## Owned shutdown-test arrangement
 
 [criterion:W2-fixture] The shutdown test prepares its own configuration and SQL links without probing unrelated live host ports or discovering Docker volumes.

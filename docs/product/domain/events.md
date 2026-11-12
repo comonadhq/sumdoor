@@ -55,7 +55,7 @@ Columns: **Event** · **Producer** (context · command or job · block) · **Pay
 | `merchant.updated` | Platform · `merchants.update` or a correction's approval · B18 | `merchantId`, `fields[]` | Enrichment → `display_name` re-rendered on rows that follow the global name (not locked, no override) | `transactions_enriched` (audit) | `merchantId` + `correlationId` |
 | `merchant.taken_down` | Platform · `merchants.takedown` · B18 | `merchantId`, `lifted` | Enrichment → the `media` object deleted and the Logo.dev webhook registration removed (B32); UI → broadcast | — (`platform_audit` only) | `merchantId` + `lifted` + `correlationId` |
 | `merchant.alias_promoted` | Platform · `merchants.approve` on a Promotion candidate · B32 | `merchantId`, `aliasId`, `kind`, `pattern`, `country` | Enrichment → matching rows re-resolved in every Space, I5 honoured | `transactions_enriched` (audit) | `aliasId` |
-| `institution.synced` | Platform · `platform.sync_institutions` cron · B16 | `provider`, `added`, `updated` | Connections → catalogue refresh | `institutions_synced` (audit) | `provider` + `runDate` |
+| `institution.synced` | Platform · `platform.sync_institutions` cron · B16 | `provider`, `added`, `updated` | Connections → catalogue refresh | — (a run of no Space; the record is the `institutions` rows it upserted) | `provider` + `runDate` |
 
 ### 2.3 Connections
 

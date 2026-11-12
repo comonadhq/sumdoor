@@ -407,6 +407,20 @@ const retiredStatements = [
     "is shown again when `eula_accepted_at` < `saltedge.live_granted_at`",
   ],
 ] as const;
+const inheritedQuestions = [
+  ["B14", "B12 Open question 15"],
+  ["B14", "B08 Open question 9"],
+  ["B16", "B07 Open question 28"],
+  ["B17", "B07 Open question 51"],
+  ["B17", "B07 Open question 23"],
+  ["B17", "B09 Open question 21"],
+  ["B17", "B11 Open question 32"],
+  ["B17", "B13 Open question 23"],
+  ["B17", "B13 Open question 48"],
+  ["B18", "DS-173"],
+  ["B18", "B10 Open question 21"],
+  ["B19", "B09 Open question 20"],
+] as const;
 type DutyScope = "section" | "gate" | "files";
 const sessionDuties: readonly {
   readonly block: string;
@@ -713,6 +727,9 @@ function inspectBoard(input: BoardInput): Diagnostics {
     for (const [name, anchor, record] of classPermissions)
       if (!classLines.some((line) => line.startsWith(anchor) && line.includes(record)))
         problems.push(`${block}: Session fences lack the ${name} class permission`);
+    for (const [owner, question] of inheritedQuestions)
+      if (owner === block && !text.includes(question))
+        problems.push(`${block}: inherited question ${question} is not carried`);
     const testHomeClass = classLines.some((line) => line.startsWith("- **Test homes"));
     const lane = /^W\d · ([ABC])\b/.exec(currentCells[3] ?? "")?.[1]?.toLowerCase();
     const laneSeed = `packages/supabase/supabase/seed/lanes/${lane}.sql`;
@@ -1983,4 +2000,20 @@ assert.deepEqual(inspectBoard({ current: unownedDuty, original, date: today }), 
 assert.deepEqual(inspectBoard({ current, original, date: today }), []);
 console.log(
   "[control:w2-session-duties] each inherited duty keeps its owning Session, Gate or fence",
+);
+
+const uncarriedQuestion = new Map(current);
+const relinkBriefPath = "docs/product/blocks/B17.md";
+const relinkBrief = current.get(relinkBriefPath);
+if (relinkBrief === undefined) throw new Error("B17 is absent");
+uncarriedQuestion.set(
+  relinkBriefPath,
+  relinkBrief.replaceAll("B13 Open question 48", "a B13 question"),
+);
+assert.deepEqual(inspectBoard({ current: uncarriedQuestion, original, date: today }), [
+  "B17: inherited question B13 Open question 48 is not carried",
+]);
+assert.deepEqual(inspectBoard({ current, original, date: today }), []);
+console.log(
+  "[control:w2-inherited-questions] each inherited open question due at this expansion stays carried with its answer or default",
 );
