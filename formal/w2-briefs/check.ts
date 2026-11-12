@@ -421,6 +421,9 @@ const retiredStatements = [
   ["docs/adr/0027-inbox-addresses-remain-reserved-after-retirement.md", "transaction to D2."],
   ["docs/product/blocks/B14.md", ". D4 requires the stored derived spread"],
   ["docs/product/domain/events.md", "(preview → backfill) or on `transaction.posted`"],
+  ["docs/product/blocks/B19.md", "HEIC → JPEG"],
+  ["docs/product/blocks/B19.md", "HEIC converted to JPEG before upload"],
+  ["docs/product/blocks/B19.md", "Prove HEIC conversion"],
 ] as const;
 const inheritedQuestions = [
   ["B14", "B12 Open question 15"],
