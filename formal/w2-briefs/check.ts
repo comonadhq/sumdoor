@@ -458,6 +458,7 @@ const namedPrerequisites = [
   ["B18", "B14/S5 before S3"],
   ["B18", "T33 for S3"],
   ["B18", "T43 for S3"],
+  ["B18", "T46 for S5"],
   ["B18", "T45 for S6"],
   ["B19", "T33 for S4"],
   ["B19", "T43 for S5b"],
@@ -707,6 +708,13 @@ const sessionDuties: readonly {
     scope: "section",
     anchor: "T43's hook",
     record: "B07 Activity handler registry",
+  },
+  {
+    block: "B18",
+    handle: "S5",
+    scope: "gate",
+    anchor: "T46 (#454) is on `main`",
+    record: "DS-200",
   },
   {
     block: "B18",

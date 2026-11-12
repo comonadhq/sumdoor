@@ -86,7 +86,7 @@ ADR 0022 D1 governs retention declarations and the approved global reservation r
 The new ADR 0027 is a scoped document output, not an already implemented governing-record claim.
 The board adds no authority to alter managed tools, gates, thresholds or proof deadlines.
 The existing B03 preservation test keeps its historical baseline and all strict comparisons.
-Its expected dependency projection adds only the exact W2 prerequisites that the briefs name: B17/S1 and T43 for B15/S2, T43 for B14/S3, B18/S1 for B14/S4, T45 for B16/S8b, T40 for B17/S3-S6, T44 for B17/S8, B14/S5, T33, T43 and T45 for B18/S3 and S6, and T42, T33, T43, B16/S9 and B16/S10 for B19/S6-S7, S4, S5b and S7.
+Its expected dependency projection adds only the exact W2 prerequisites that the briefs name: B17/S1 and T43 for B15/S2, T43 for B14/S3, B18/S1 for B14/S4, T45 for B16/S8b, T40 for B17/S3-S6, T44 for B17/S8, B14/S5, T33, T43, T46 and T45 for B18/S3, S5 and S6, and T42, T33, T43, B16/S9 and B16/S10 for B19/S6-S7, S4, S5b and S7.
 That verification-data correspondence is not a regenerated baseline or a weaker assertion.
 
 ### Verification
@@ -242,7 +242,7 @@ Two more retired statements hold ADR 0027's bare `D2` and B14's bare `D4`.
 Its control removes the ADR 0027 citation from B19 and checks the exact refusal. This control does not stamp or land any ADR.
 
 The named-prerequisite table holds each ticket or Session edge that the repair adds. Each edge must stand in the brief's Depends on cell and in the programme section 5 row.
-T43 (#451), T44 (#452) and T45 (#453) have programme section 6 rows. DS-195, DS-194 and DS-203 record them.
+T43 (#451), T44 (#452), T45 (#453) and T46 (#454) have programme section 6 rows. DS-195, DS-194, DS-203 and DS-200 record them.
 Its control removes one edge from the programme row and checks the exact refusal. A declared prerequisite is not a completed prerequisite.
 The P50 and P85 forecast of programme section 4 is not refreshed by this repair. The committed dates stay unchanged.
 

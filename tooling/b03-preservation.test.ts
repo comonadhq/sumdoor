@@ -88,6 +88,7 @@ test("B03 corrections preserve recorded decisions and domain identifiers [contro
           { kind: "session", on: "B14/S5", gates: ["S3"], qualified: true },
           { kind: "ticket", on: "T33", gates: ["S3"], qualified: true },
           { kind: "ticket", on: "T43", gates: ["S3"], qualified: true },
+          { kind: "ticket", on: "T46", gates: ["S5"], qualified: true },
           { kind: "ticket", on: "T45", gates: ["S6"], qualified: true },
         ],
       };
