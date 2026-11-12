@@ -444,6 +444,7 @@ const retiredStatements = [
     "docs/product/blocks/B17.md",
     "`apps/api/src/services/ledger/__tests__/write-contracts.test.ts`",
   ],
+  ["docs/product/blocks/B19.md", "that contract's same-Space link"],
 ] as const;
 const inheritedQuestions = [
   ["B14", "B12 Open question 15"],
