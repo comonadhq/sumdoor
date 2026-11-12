@@ -515,7 +515,7 @@ const inheritedQuestions = [
   ["B17", "B13 Open question 48", "Default"],
   ["B18", "DS-173", "Settled by DS-200"],
   ["B18", "B10 Open question 21", "recorded default"],
-  ["B18", "does `merchants.apply_merge` re-point a locked `merchant_id`?", "Default: yes"],
+  ["B18", "does `merchants.apply_merge` re-point a locked `merchant_id`?", "Default: no"],
   ["B19", "B09 Open question 20", "DS-201"],
 ] as const;
 const namedPrerequisites = [
@@ -873,6 +873,13 @@ const sessionDuties: readonly {
     scope: "section",
     anchor: "merchant.approved",
     record: "events.md section 2.2",
+  },
+  {
+    block: "B18",
+    handle: "S9",
+    scope: "gate",
+    anchor: "a locked `merchant_id` on the loser",
+    record: "B07 Locked fields",
   },
   {
     block: "B19",
