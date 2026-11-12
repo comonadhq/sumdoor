@@ -872,6 +872,13 @@ const sessionDuties: readonly {
     anchor: "first sync",
     record: "events.md history backfill",
   },
+  {
+    block: "B19",
+    handle: "S4b",
+    scope: "files",
+    anchor: "`docs/DEPLOYMENT.md` (§1, the `NECH_MODEL_SMART` text only)",
+    record: "DEPLOYMENT.md section 1",
+  },
 ];
 const covers = (paths: readonly string[], file: string) =>
   paths.some((path) => path === file || (path.endsWith("/") && file.startsWith(path)));
