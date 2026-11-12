@@ -485,6 +485,7 @@ const retiredStatements = [
     "docs/product/blocks/B18.md",
     "each Transaction column that ledger.enrich and S5 write and the path lacks",
   ],
+  ["docs/product/blocks/B14.md", "solely for predictable future classification"],
 ] as const;
 const inheritedQuestions = [
   ["B14", "B12 Open question 15", "Settled by DS-196"],
