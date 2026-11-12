@@ -237,6 +237,12 @@ function inspectBoard(input: BoardInput): Diagnostics {
         );
       if (block === "B19" && handle === "S1" && !paths.includes(attachmentExtension))
         problems.push("B19/S1: inherited Ledger Attachment extension must stay inside the fence");
+      if (
+        block === "B16" &&
+        handle === "S4" &&
+        !paths.includes("apps/api/src/services/connections/__tests__/field-persistence.test.ts")
+      )
+        problems.push("B16/S4: Salt Edge acceptance requires the inherited field-persistence test");
       if (block === "B19" && handle === "S6") {
         if (inboxCreationFiles.some((file) => !paths.includes(file)))
           problems.push("B19/S6: Inbox creation requires its published Ledger contract and test");
@@ -1192,4 +1198,23 @@ assert.deepEqual(inspectBoard({ current: missingMerchantSearchCrossing, original
 assert.deepEqual(inspectBoard({ current, original, date: today }), []);
 console.log(
   "[control:w2-merchant-search] the inherited global-search consumer and its crossing retain an implementation owner",
+);
+
+const missingSaltEdgeAcceptance = new Map(current);
+const saltEdgeAcceptancePath = "docs/product/blocks/B16.md";
+const saltEdgeAcceptanceBrief = current.get(saltEdgeAcceptancePath);
+if (saltEdgeAcceptanceBrief === undefined) throw new Error("B16 is absent");
+missingSaltEdgeAcceptance.set(
+  saltEdgeAcceptancePath,
+  saltEdgeAcceptanceBrief.replace(
+    "`apps/api/src/services/connections/__tests__/field-persistence.test.ts`, ",
+    "",
+  ),
+);
+assert.deepEqual(inspectBoard({ current: missingSaltEdgeAcceptance, original, date: today }), [
+  "B16/S4: Salt Edge acceptance requires the inherited field-persistence test",
+]);
+assert.deepEqual(inspectBoard({ current, original, date: today }), []);
+console.log(
+  "[control:w2-saltedge-persistence] the adapter acceptance retains its inherited upsert-level test permission",
 );

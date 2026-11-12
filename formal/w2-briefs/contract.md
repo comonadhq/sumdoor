@@ -186,6 +186,11 @@ The file-fence control requires its consumer, affected tests and additive result
 Its planted controls remove the consumer permission or the recorded crossing and check their exact refusals.
 Restoration admits the current map. The document controls establish no future search, Scope, transport or UI runtime behavior.
 
+B16/S4 extends the canonical field-persistence acceptance test assigned by B13/S6 and ADR 0008 D7.
+Its independent file-fence check requires that existing test before the adapter Session can be admitted.
+The control removes its permission, checks the exact diagnostic and restores admission.
+This checks the implementation boundary. It executes no future adapter, upsert or database behavior.
+
 ## Owned shutdown-test arrangement
 
 [criterion:W2-fixture] The shutdown test prepares its own configuration and SQL links without probing unrelated live host ports or discovering Docker volumes.
