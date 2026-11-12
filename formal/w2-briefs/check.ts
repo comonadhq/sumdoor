@@ -442,6 +442,7 @@ const inheritedQuestions = [
   ["B17", "B13 Open question 48"],
   ["B18", "DS-173"],
   ["B18", "B10 Open question 21"],
+  ["B18", "does `merchants.apply_merge` re-point a locked `merchant_id`?"],
   ["B19", "B09 Open question 20"],
 ] as const;
 const namedPrerequisites = [
