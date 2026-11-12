@@ -162,7 +162,7 @@ A **Budget line** is derived, not stored: one Envelope's assigned, activity, ava
 |---|---|---|
 | `inbox_items` | `space_id`, `source` (`email\|upload\|chat\|mcp`), `message_id` (a repeatable Provider message reference), `sender`, `subject`, `received_at`, `auth_verdict jsonb` (SPF/DKIM), `file_paths[]` (immutable original path first; same-Space document identity), `extracted jsonb`, `line_items jsonb`, `amount_minor`, `currency`, `date`, `due_date`, `merchant_guess`, `type` (`receipt\|invoice\|statement\|other`), `status` (`processing\|pending\|suggested\|matched\|no_match\|archived`) | `type = invoice` + `due_date` → `bill_occurrences(source = invoice)`; `inbox_create_transaction` for cash / unsynced Accounts; kept 30 d when `type = other`, 12 months when `no_match\|archived` (with `objects = file_paths`), otherwise for the Space's life; raw MIME is never stored (DZ-81) |
 | `match_suggestions` | `inbox_item_id`, `transaction_id`, `name_score`, `amount_score`, `date_score`, `currency_score`, `confidence`, `match_type`, `status`, `decided_at` (when the suggestion was confirmed, declined or expired) | suggested at ≥ 600 (thousandths); auto-match floor 900 by default, clamp(suggested floor + 300, 880, 950) per Space once calibrated; auto-match off until ≥20 labelled pairs (fog, DF-04); declined or expired rows kept 90 d (DZ-81) |
-| `inbox_blocklist` | `space_id`, `sender_pattern`, `reason` | decline memory |
+| `inbox_blocklist` | `space_id`, `sender_pattern`, `reason` | scoped sender patterns that inbound refuses (B19/S2, S3), set by the owner's blocklist action; a decline never writes it, because decline memory is the declined `match_suggestions` rows (B19/S5b) |
 
 ### Insights · Agentic · Notifications & Audit
 

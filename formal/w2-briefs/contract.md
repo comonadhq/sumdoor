@@ -226,6 +226,10 @@ The brief must name each question with its answer or its recorded default. DS-19
 Its control removes one question from B17 and checks the exact refusal.
 This control checks document correspondence. It decides no open question beyond the recorded board rows.
 
+The retired-statement table also holds the statements that contradicted ADR 0005 D7, B06's logo component, B10's Flow type owner and the Inbox blocklist purpose.
+DS-202 records the alignment of B17 to ADR 0005 D7. It changes no policy.
+The control puts a B18 path and a domain-model cell back and checks both exact refusals.
+
 ## Owned shutdown-test arrangement
 
 [criterion:W2-fixture] The shutdown test prepares its own configuration and SQL links without probing unrelated live host ports or discovering Docker volumes.

@@ -406,6 +406,18 @@ const retiredStatements = [
     "docs/product/blocks/B16.md",
     "is shown again when `eula_accepted_at` < `saltedge.live_granted_at`",
   ],
+  ["docs/product/blocks/B14.md", "`packages/categories/src/flow-type.ts`"],
+  [
+    "docs/product/blocks/B17.md",
+    "Fly reads the cursor, fetches and applies the complete normalized page",
+  ],
+  [
+    "docs/product/blocks/B17.md",
+    "Fly reads credentials, fetches/normalises the Provider page and commits apply-or-hold plus cursor.",
+  ],
+  ["docs/product/blocks/B18.md", "`packages/ui/src/logo-img.tsx`"],
+  ["docs/product/domain/model.md", "`sender_pattern`, `reason` | decline memory |"],
+  ["docs/product/domain/events.md", "`inbox_blocklist` pattern on repeated declines"],
 ] as const;
 const inheritedQuestions = [
   ["B14", "B12 Open question 15"],
@@ -1972,6 +1984,29 @@ restoredRecompute.set(
 );
 assert.deepEqual(inspectBoard({ current: restoredRecompute, original, date: today }), [
   "docs/product/blocks/B14.md: a contradicted statement remains: The base-currency recompute invokes that same contract.",
+]);
+assert.deepEqual(inspectBoard({ current, original, date: today }), []);
+const restoredRecords = new Map(current);
+const logoBriefPath = "docs/product/blocks/B18.md";
+const logoBrief = current.get(logoBriefPath);
+if (logoBrief === undefined) throw new Error("B18 is absent");
+restoredRecords.set(
+  logoBriefPath,
+  logoBrief.replace("`packages/ui/src/components/logo-img.tsx`", "`packages/ui/src/logo-img.tsx`"),
+);
+const blocklistModelPath = "docs/product/domain/model.md";
+const blocklistModel = current.get(blocklistModelPath);
+if (blocklistModel === undefined) throw new Error("model is absent");
+restoredRecords.set(
+  blocklistModelPath,
+  blocklistModel.replace(
+    /(\| `inbox_blocklist` \| `space_id`, `sender_pattern`, `reason` \| )[^|]+\|/,
+    "$1decline memory |",
+  ),
+);
+assert.deepEqual(inspectBoard({ current: restoredRecords, original, date: today }), [
+  "docs/product/blocks/B18.md: a contradicted statement remains: `packages/ui/src/logo-img.tsx`",
+  "docs/product/domain/model.md: a contradicted statement remains: `sender_pattern`, `reason` | decline memory |",
 ]);
 assert.deepEqual(inspectBoard({ current, original, date: today }), []);
 console.log(
