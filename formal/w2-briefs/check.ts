@@ -113,6 +113,10 @@ const internalDoorContracts = [
 const widgetRegistry = "apps/dashboard/src/components/widgets/registry.ts";
 const merchantExtension = "packages/supabase/supabase/schemas/17_transactions_merchants.sql";
 const attachmentExtension = "packages/supabase/supabase/schemas/17_attachments_inbox.sql";
+const inboxCreationFiles = [
+  "apps/api/src/services/ledger/write-contracts.ts",
+  "apps/api/src/services/ledger/__tests__/inbox-write-contracts.test.ts",
+] as const;
 const inheritedUpsert = "apps/api/src/services/ledger/upsert.ts";
 const unsubscribeFiles = [
   "apps/api/src/routes/email-unsubscribe.ts",
@@ -222,6 +226,16 @@ function inspectBoard(input: BoardInput): Diagnostics {
         );
       if (block === "B19" && handle === "S1" && !paths.includes(attachmentExtension))
         problems.push("B19/S1: inherited Ledger Attachment extension must stay inside the fence");
+      if (block === "B19" && handle === "S6") {
+        if (inboxCreationFiles.some((file) => !paths.includes(file)))
+          problems.push("B19/S6: Inbox creation requires its published Ledger contract and test");
+        if (
+          !docs
+            .get("docs/product/domain/context-map.md")
+            ?.includes("B19/S6 publishes createTransactionFromInbox")
+        )
+          problems.push("B19/S6: Inbox creation requires its recorded Ledger crossing");
+      }
       const declaresHttpHandler = paths.some(
         (path) =>
           /^apps\/api\/src\/(?:routes|webhooks|rest\/routers\/webhooks)\//.test(path) &&
@@ -1099,4 +1113,38 @@ assert.deepEqual(inspectBoard({ current: missingHomeDependencies, original, date
 assert.deepEqual(inspectBoard({ current, original, date: today }), []);
 console.log(
   "[control:w2-home-dependencies] declared consumer composition refuses incomplete permissions",
+);
+
+const missingInboxCreation = new Map(current);
+const inboxCreationPath = "docs/product/blocks/B19.md";
+const inboxCreationBrief = current.get(inboxCreationPath);
+if (inboxCreationBrief === undefined) throw new Error("B19 is absent");
+missingInboxCreation.set(
+  inboxCreationPath,
+  inboxCreationBrief
+    .split(/^### /m)
+    .map((part) =>
+      part.startsWith("S6 — ")
+        ? part.replace("`apps/api/src/services/ledger/write-contracts.ts`, ", "")
+        : part,
+    )
+    .join("### "),
+);
+assert.deepEqual(inspectBoard({ current: missingInboxCreation, original, date: today }), [
+  "B19/S6: Inbox creation requires its published Ledger contract and test",
+]);
+const missingInboxCrossing = new Map(current);
+const creationContextPath = "docs/product/domain/context-map.md";
+const creationContext = current.get(creationContextPath);
+if (creationContext === undefined) throw new Error("context map is absent");
+missingInboxCrossing.set(
+  creationContextPath,
+  creationContext.replace("B19/S6 publishes createTransactionFromInbox", "Inbox creation"),
+);
+assert.deepEqual(inspectBoard({ current: missingInboxCrossing, original, date: today }), [
+  "B19/S6: Inbox creation requires its recorded Ledger crossing",
+]);
+assert.deepEqual(inspectBoard({ current, original, date: today }), []);
+console.log(
+  "[control:w2-inbox-creation] the canonical Ledger writer and its crossing stay inside the declared Session",
 );

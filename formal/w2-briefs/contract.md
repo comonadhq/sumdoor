@@ -176,6 +176,11 @@ B15/S5 permits its dashboard manifest and normal lock updates for the already-de
 The semantic Home obligation remains when both file clues are removed. Its control expects both refusals.
 An unchanged graph requires no lock edit. No dependency/version substitute or actual package installation occurs in this board.
 
+B19/S6 publishes the Ledger creation export required by B08 before its Inbox UI consumes it.
+The file-fence control requires that contract and its owned behavior test independently of file-derived applicability.
+Its planted controls remove the creation permission or the recorded crossing and verify their exact refusals.
+Restoration admits the current document map. This control executes no Transaction creation or future database behavior.
+
 ## Owned shutdown-test arrangement
 
 [criterion:W2-fixture] The shutdown test prepares its own configuration and SQL links without probing unrelated live host ports or discovering Docker volumes.
