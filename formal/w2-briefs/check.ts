@@ -9,6 +9,53 @@ import { parseBriefSessions } from "../../tooling/forecast/graph";
 
 const root = resolve(import.meta.dir, "../..");
 const blocks: readonly string[] = ["B14", "B15", "B16", "B17", "B18", "B19"];
+const packageSetupContracts = [
+  {
+    block: "B16",
+    handle: "S9",
+    files: [
+      "packages/notifications/package.json",
+      "packages/notifications/tsconfig.json",
+      "apps/api/package.json",
+      "bun.lock",
+    ],
+  },
+  {
+    block: "B18",
+    handle: "S2",
+    files: ["packages/merchants/package.json", "packages/merchants/tsconfig.json", "bun.lock"],
+  },
+  {
+    block: "B18",
+    handle: "S3",
+    files: ["apps/api/package.json"],
+  },
+  {
+    block: "B19",
+    handle: "S4",
+    files: [
+      "packages/documents/package.json",
+      "packages/documents/tsconfig.json",
+      "apps/api/package.json",
+      "bun.lock",
+    ],
+  },
+  {
+    block: "B19",
+    handle: "S5",
+    files: [
+      "packages/inbox/package.json",
+      "packages/inbox/tsconfig.json",
+      "tooling/package.json",
+      "bun.lock",
+    ],
+  },
+  {
+    block: "B19",
+    handle: "S5b",
+    files: ["apps/api/package.json"],
+  },
+] as const;
 const internalDoorContracts = [
   {
     block: "B16",
@@ -179,6 +226,13 @@ function inspectBoard(input: BoardInput): Diagnostics {
         )
       )
         problems.push("B15/S5: inherited Widget registry must stay inside the fence");
+      const packageSetup = packageSetupContracts.find(
+        (item) => item.block === block && item.handle === handle,
+      );
+      if (packageSetup?.files.some((file) => !paths.includes(file)))
+        problems.push(
+          `${block}/${handle}: package setup requires owned configuration and consumer declarations`,
+        );
       const internalDoorContract = internalDoorContracts.find(
         (item) => item.block === block && item.handle === handle,
       );
@@ -766,4 +820,20 @@ assert.deepEqual(inspectBoard({ current: missingInternalComposition, original, d
 assert.deepEqual(inspectBoard({ current, original, date: today }), []);
 console.log(
   "[control:w2-internal-composition] named internal contracts retain composition and a Door checkpoint independently of file-derived work",
+);
+
+const missingPackageSetup = new Map(current);
+const notificationBriefPath = "docs/product/blocks/B16.md";
+const notificationBrief = current.get(notificationBriefPath);
+if (notificationBrief === undefined) throw new Error("B16 is absent");
+missingPackageSetup.set(
+  notificationBriefPath,
+  notificationBrief.replace("`packages/notifications/tsconfig.json`, ", ""),
+);
+assert.deepEqual(inspectBoard({ current: missingPackageSetup, original, date: today }), [
+  "B16/S9: package setup requires owned configuration and consumer declarations",
+]);
+assert.deepEqual(inspectBoard({ current, original, date: today }), []);
+console.log(
+  "[control:w2-package-setup] declared ownership and composition refuse incomplete records",
 );

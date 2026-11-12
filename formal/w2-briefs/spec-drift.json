@@ -20,7 +20,8 @@
         "w2-http-mounts",
         "w2-merchant-columns",
         "w2-widget-registry",
-        "w2-internal-composition"
+        "w2-internal-composition",
+        "w2-package-setup"
       ]
     },
     {

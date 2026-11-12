@@ -145,3 +145,7 @@ An independent contract inventory requires the router, composed registration, ex
 The control removes those files and checkpoint while preserving each declared internal contract. It checks exact refusals, then restores admission.
 This inventory is separate from the Files list, so an incomplete fence cannot hide its required Door work.
 Future Gates exercise routed and inline callers and internal-key refusals. Document checks do not prove future transport or authorization behavior.
+
+The first-use package inventory declares package manifests, strict configuration, normal lock updates and first consumer dependency manifests.
+Its representative removal control rejects an omitted owned configuration path and restores admission.
+This inventory covers the named four package bootstraps and two later first consumers. It makes no package runtime claim.
