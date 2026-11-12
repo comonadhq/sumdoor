@@ -1375,6 +1375,8 @@ function inspectBoard(input: BoardInput): Diagnostics {
     problems.push("address retirement policy is missing");
   if (!/\| DS-189 \|[^\n]*first matching Rule[^\n]*locked fields preserved/.test(decisions))
     problems.push("first matching Rule policy is missing");
+  for (const match of decisions.matchAll(/^\| (DS-\d+) \|[^\n]*\bA1\.\d+/gm))
+    problems.push(`${match[1]}: a decision row cites an audit-internal id`);
   if (!/\| DS-198 \|[^\n]*§1 Envelope says otherwise/.test(decisions))
     problems.push("DS-198 lacks the events.md section 1 Envelope clause");
   const inbox = docs.get("docs/product/blocks/B19.md") ?? "";
