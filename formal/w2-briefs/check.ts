@@ -496,6 +496,10 @@ const retiredStatements = [
     "formal/w2-briefs/contract.md",
     "No `DS` row cites an id that only an audit record outside the repository defines.",
   ],
+  [
+    "docs/product/blocks/B14.md",
+    "for the refund rule and the Merchant Rule predicates and actions",
+  ],
 ] as const;
 const inheritedQuestions = [
   ["B14", "B12 Open question 15", "Settled by DS-196"],
@@ -567,6 +571,13 @@ const sessionDuties: readonly {
     scope: "section",
     anchor: "T43's hook",
     record: "B07 Activity handler registry",
+  },
+  {
+    block: "B14",
+    handle: "S5",
+    scope: "gate",
+    anchor: "through the in-Block order after S4",
+    record: "DS-96 (1)",
   },
   {
     block: "B14",

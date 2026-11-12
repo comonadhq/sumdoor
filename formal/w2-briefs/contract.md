@@ -255,6 +255,7 @@ T43 (#451), T44 (#452), T45 (#453) and T46 (#454) have programme section 6 rows.
 Each `DS` row of the decision log must lie in an id block of `docs/product/pending/README.md`. The board block DS-201 to DS-240 holds the rows of this repair. No `DS` row cites an audit item id of the form `A1.<n>`.
 Its control removes `T44 for S8` from the B17 Depends on cell and from its programme section 5 row and checks both exact refusals in order. A declared prerequisite is not a completed prerequisite.
 Each qualified clause after the first `;` of a programme section 5 cell follows DS-96 (2): the order of the first Session it gates, Block references before tickets. Its control moves one B19 clause out of order and checks the exact refusal.
+The B14 cell gives B18/S1 to S4 for the refund rule. A B14/S5 duty row holds the Gate sentence that S5 takes the Merchant columns through the in-Block order after S4 (DS-96 (1)).
 The P50 and P85 forecast of programme section 4 is not refreshed by this repair. The committed dates stay unchanged.
 
 ## Owned shutdown-test arrangement
