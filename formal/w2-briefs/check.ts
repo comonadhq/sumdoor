@@ -490,6 +490,7 @@ const retiredStatements = [
   ["docs/product/decision-log.md", "`rules_apply` with backfill"],
   ["docs/product/domain/events.md", "`rules.apply` (preview → backfill)"],
   ["formal/w2-briefs/contract.md", "the owner's backfill-only answer"],
+  ["docs/product/blocks/B19.md", "the owner's recorded answer"],
 ] as const;
 const inheritedQuestions = [
   ["B14", "B12 Open question 15", "Settled by DS-196"],

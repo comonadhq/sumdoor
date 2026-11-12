@@ -239,7 +239,7 @@ It also holds each `T45 (#371)` form, because DS-203 names #453, the TOTP-only s
 It also holds the stored refund match of B14 and DS-196, because the pure refund rule derives the match again.
 It also holds the B18/S3 claim condition on the `payee_hints` answer, because S3 builds the recorded default.
 It also holds the B16/S9 wait for the T37 copy file. S9 writes only the Spine rows that `main` registers when it starts, and a session-duty row holds that Gate.
-It also holds the owner reading of the PDF-metadata answer. B09 Open question 20 gives that answer to the board before B19/S3, and a session-duty row holds the S3 Gate start.
+It also holds the owner reading of the PDF-metadata answer. B09 Open question 20 gives that answer to the board before B19/S3, and a session-duty row holds the S3 Gate start. A second row holds the owner reading in the S3 Gate proof sentence.
 It also holds the B14 Tag-write sentence whose subject read as B18/S3. applyRuleChanges is the subject of that sentence and of the sentences after it.
 It also holds the B18 sentence that gave B18/S3 the Merchant columns and `display_name`, because B14/S5 adds them to the update path. Its control puts that sentence back and checks the exact refusal.
 It also holds the `rules` column purpose that named future classification, because DS-204 applies a Rule only by a previewed run.
