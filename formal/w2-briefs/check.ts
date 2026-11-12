@@ -475,6 +475,10 @@ const retiredStatements = [
     "It then commits the new cursor and next pageRef in that same transaction.",
   ],
   ["docs/product/blocks/B18.md", "Every Door this Block names, the governance Doors included"],
+  [
+    "docs/product/blocks/B18.md",
+    "keep the ADR's path (DS-97 (5)), pending, rejected and retired Merchants",
+  ],
 ] as const;
 const inheritedQuestions = [
   ["B14", "B12 Open question 15", "Settled by DS-196"],
