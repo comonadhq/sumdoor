@@ -691,6 +691,13 @@ const sessionDuties: readonly {
   {
     block: "B16",
     handle: "S7",
+    scope: "gate",
+    anchor: "DS-208",
+    record: "REVIEW.md Market routes",
+  },
+  {
+    block: "B16",
+    handle: "S7",
     scope: "files",
     anchor: "institution_extra_fields.sql",
     record: "B13 Contracts › institutions",
@@ -1439,6 +1446,12 @@ function inspectBoard(input: BoardInput): Diagnostics {
     problems.push("DS-198 lacks the events.md section 1 Envelope clause");
   if (!/^\| DS-192 \|.*\| [^|]*T37 \(#308\)[^|]* \|$/m.test(decisions))
     problems.push("DS-192: the Lands cell does not name T37 (#308)");
+  if (
+    !/^\| DS-208 \|[^\n]*`enabled = false`[^\n]*`nech-ai\/nech#174`[^\n]*\| board \(owner\) \|/m.test(
+      decisions,
+    )
+  )
+    problems.push("DS-208 lacks the owner exemption of the disabled GB launch route");
   if (!/^\| DS-206 \|[^\n]*ADR 0028[^\n]*`NECH_CRONS_ALLOWLIST`/m.test(decisions))
     problems.push("DS-206 lacks the ADR 0028 cron allow-list");
   const cronAmendment = [...docs].find(([path]) => path.startsWith("docs/adr/0028-"))?.[1] ?? "";

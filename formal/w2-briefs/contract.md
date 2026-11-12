@@ -208,6 +208,7 @@ The surface-registration inventory holds the router, route, registry, parser and
 Its control moves B17/S8 back to the Spine platform router and checks both exact refusals.
 These controls check document correspondence. They execute no future test, seed, package or route behavior.
 A Files line lists each repository path once. A Session whose fence holds a `provider_routes` row migration must hold no connect code, as REVIEW.md Market routes requires. B16/S7 holds the disabled GB launch row for that reason.
+DS-208 exempts only the disabled `GB → saltedge` launch row from the market-review citation. A B16/S7 duty row holds that citation in the Gate, and a check holds the owner row.
 
 The recorded-crossing inventory holds each audited Session that publishes or calls a contract of another context.
 Each row names every contract file that the Session fence must hold, with one refusal for each missing file. A crossing row also names the context-map section 7 line that records it.
