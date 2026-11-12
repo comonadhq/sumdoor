@@ -281,11 +281,15 @@ function inspectBoard(input: BoardInput): Diagnostics {
         problems.push(
           "B17/S8: adjustment work requires the inherited snapshot body and affected Ledger tests",
         );
+      const installsHomeWidgets = block === "B15" && handle === "S5";
+      if (installsHomeWidgets && !paths.includes("apps/dashboard/package.json"))
+        problems.push("B15/S5: mandated Home dependencies require the dashboard manifest");
       const installsCodecs = block === "B18" && handle === "S4";
       if (installsCodecs && !paths.includes("apps/api/package.json"))
         problems.push("B18/S4: mandated logo codecs require the API dependency manifest");
       if (
         (installsCodecs ||
+          installsHomeWidgets ||
           paths.some((path) => path === "package.json" || path.endsWith("/package.json"))) &&
         !paths.includes("bun.lock")
       )
@@ -1071,4 +1075,28 @@ assert.deepEqual(inspectBoard({ current: missingCategoryConsumer, original, date
 assert.deepEqual(inspectBoard({ current, original, date: today }), []);
 console.log(
   "[control:w2-category-consumer] declared consumer composition refuses incomplete permissions",
+);
+
+const missingHomeDependencies = new Map(current);
+const homeDependencyPath = "docs/product/blocks/B15.md";
+const homeDependencyBrief = current.get(homeDependencyPath);
+if (homeDependencyBrief === undefined) throw new Error("B15 is absent");
+missingHomeDependencies.set(
+  homeDependencyPath,
+  homeDependencyBrief
+    .split(/^### /m)
+    .map((part) =>
+      part.startsWith("S5 — ")
+        ? part.replace("`apps/dashboard/package.json`, ", "").replace("`bun.lock`, ", "")
+        : part,
+    )
+    .join("### "),
+);
+assert.deepEqual(inspectBoard({ current: missingHomeDependencies, original, date: today }), [
+  "B15/S5: mandated Home dependencies require the dashboard manifest",
+  "B15/S5: declared dependency changes need permission for normal lock updates",
+]);
+assert.deepEqual(inspectBoard({ current, original, date: today }), []);
+console.log(
+  "[control:w2-home-dependencies] declared consumer composition refuses incomplete permissions",
 );

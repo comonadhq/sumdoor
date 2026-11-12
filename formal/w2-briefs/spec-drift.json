@@ -27,7 +27,8 @@
         "w2-snapshot-owner",
         "w2-installation-inputs",
         "w2-copy-registration",
-        "w2-category-consumer"
+        "w2-category-consumer",
+        "w2-home-dependencies"
       ]
     },
     {

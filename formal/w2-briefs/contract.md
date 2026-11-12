@@ -171,3 +171,7 @@ The Rule index-removal control checks the permission. It proves no present Messa
 B15/S4 extends the existing Category drill-down through B09's one Transaction parser, its affected consumer, and B07's exported filter object and existing list/search path.
 The fence covers their owned tests and Transaction Door. It adds no second parser, filter signature or Category policy. The absent key retains no narrowing.
 The parser-removal control refuses the missing canonical consumer permission. No current or future UI/query runtime is claimed.
+
+B15/S5 permits its dashboard manifest and normal lock updates for the already-declared Home dependencies, including sortable use.
+The semantic Home obligation remains when both file clues are removed. Its control expects both refusals.
+An unchanged graph requires no lock edit. No dependency/version substitute or actual package installation occurs in this board.
