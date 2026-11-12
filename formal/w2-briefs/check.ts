@@ -183,8 +183,7 @@ function inspectBoard(input: BoardInput): Diagnostics {
         (item) => item.block === block && item.handle === handle,
       );
       if (
-        internalDoorContract !== undefined &&
-        internalDoorContract.files.some(
+        internalDoorContract?.files.some(
           (required) =>
             !paths.some(
               (path) => path === required || (path.endsWith("/") && required.startsWith(path)),
