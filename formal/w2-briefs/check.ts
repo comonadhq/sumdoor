@@ -458,6 +458,10 @@ const retiredStatements = [
     "docs/product/blocks/B17.md",
     "Fly writes the reported balance, available balance and credit limit",
   ],
+  [
+    "docs/product/blocks/B17.md",
+    "It then commits the new cursor and next pageRef in that same transaction.",
+  ],
 ] as const;
 const inheritedQuestions = [
   ["B14", "B12 Open question 15"],
