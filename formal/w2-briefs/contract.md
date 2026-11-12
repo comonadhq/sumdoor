@@ -137,3 +137,11 @@ This control does not execute PostgreSQL or establish runtime migration safety.
 B06 and DS-163 assign Home Widget registration to the inherited Widget registry.
 The registry-fence control refuses its omission while the future Gate preserves unrelated lane rows.
 The board implements no Widget or rendered UI behavior.
+
+
+B16/S10 and B17/S2 explicitly own the first callers of notifications.send and connections.syncPage.
+DS-161 assigns each internal procedure to its owning context router. ADR 0006 D4 requires the jobs-only exception with no public descriptor.
+An independent contract inventory requires the router, composed registration, exception file, task wrappers and Door checkpoint.
+The control removes those files and checkpoint while preserving each declared internal contract. It checks exact refusals, then restores admission.
+This inventory is separate from the Files list, so an incomplete fence cannot hide its required Door work.
+Future Gates exercise routed and inline callers and internal-key refusals. Document checks do not prove future transport or authorization behavior.

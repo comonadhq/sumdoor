@@ -19,7 +19,8 @@
         "w2-attachment-fence",
         "w2-http-mounts",
         "w2-merchant-columns",
-        "w2-widget-registry"
+        "w2-widget-registry",
+        "w2-internal-composition"
       ]
     },
     {

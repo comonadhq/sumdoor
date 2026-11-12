@@ -9,6 +9,28 @@ import { parseBriefSessions } from "../../tooling/forecast/graph";
 
 const root = resolve(import.meta.dir, "../..");
 const blocks: readonly string[] = ["B14", "B15", "B16", "B17", "B18", "B19"];
+const internalDoorContracts = [
+  {
+    block: "B16",
+    handle: "S10",
+    files: [
+      "apps/api/src/trpc/routers/notifications.ts",
+      "apps/api/src/trpc/routers/_app.ts",
+      "packages/permissions/src/portal-only.ts",
+      "apps/jobs/src/tasks/notifications/",
+    ],
+  },
+  {
+    block: "B17",
+    handle: "S2",
+    files: [
+      "apps/api/src/trpc/routers/connections.ts",
+      "apps/api/src/trpc/routers/_app.ts",
+      "packages/permissions/src/portal-only.ts",
+      "apps/jobs/src/tasks/connections/",
+    ],
+  },
+] as const;
 const widgetRegistry = "apps/dashboard/src/components/widgets/registry.ts";
 const merchantExtension = "packages/supabase/supabase/schemas/17_transactions_merchants.sql";
 const attachmentExtension = "packages/supabase/supabase/schemas/17_attachments_inbox.sql";
@@ -157,6 +179,21 @@ function inspectBoard(input: BoardInput): Diagnostics {
         )
       )
         problems.push("B15/S5: inherited Widget registry must stay inside the fence");
+      const internalDoorContract = internalDoorContracts.find(
+        (item) => item.block === block && item.handle === handle,
+      );
+      if (
+        internalDoorContract !== undefined &&
+        internalDoorContract.files.some(
+          (required) =>
+            !paths.some(
+              (path) => path === required || (path.endsWith("/") && required.startsWith(path)),
+            ),
+        )
+      )
+        problems.push(
+          `${block}/${handle}: declared internal Door requires its router, registration, exception and task composition`,
+        );
       const renderedPages = paths.filter((path) =>
         /^apps\/dashboard\/src\/app\/(?:\((?:app|admin)\)\/|\[locale\]\/\((?:app|admin)\)\/)/.test(
           path,
@@ -180,6 +217,7 @@ function inspectBoard(input: BoardInput): Diagnostics {
         Number(match[1]),
       );
       const required = new Set([9, 12]);
+      if (internalDoorContract !== undefined) required.add(4);
       const schemas = paths.filter((path) =>
         path.startsWith("packages/supabase/supabase/schemas/"),
       );
@@ -693,4 +731,40 @@ assert.deepEqual(inspectBoard({ current: missingWidgetRegistry, original, date: 
 assert.deepEqual(inspectBoard({ current, original, date: today }), []);
 console.log(
   "[control:w2-widget-registry] Home report registration retains the inherited lane-scoped registry",
+);
+
+const missingInternalComposition = new Map(current);
+for (const contract of internalDoorContracts) {
+  const path = `docs/product/blocks/${contract.block}.md`;
+  const text = current.get(path);
+  if (text === undefined) throw new Error(`${contract.block} is absent`);
+  const sections = text.split(/^### /m);
+  missingInternalComposition.set(
+    path,
+    sections
+      .map((part) => {
+        if (!part.startsWith(`${contract.handle} — `)) return part;
+        return part
+          .split("\n")
+          .map((line) => {
+            if (!line.startsWith("- **Files:**")) return line;
+            return line.replace(/`([^`]+)`(?:,\s*)?/g, (match: string, item: string) =>
+              contract.files.some((required) => required === item) ? "" : match,
+            );
+          })
+          .filter((line) => !line.startsWith("- [ ] 4 Door"))
+          .join("\n");
+      })
+      .join("### "),
+  );
+}
+assert.deepEqual(inspectBoard({ current: missingInternalComposition, original, date: today }), [
+  "B16/S10: declared internal Door requires its router, registration, exception and task composition",
+  "B16/S10: missing applicable checkpoint 4",
+  "B17/S2: declared internal Door requires its router, registration, exception and task composition",
+  "B17/S2: missing applicable checkpoint 4",
+]);
+assert.deepEqual(inspectBoard({ current, original, date: today }), []);
+console.log(
+  "[control:w2-internal-composition] named internal contracts retain composition and a Door checkpoint independently of file-derived work",
 );
