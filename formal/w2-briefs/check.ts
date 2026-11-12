@@ -220,6 +220,7 @@ const adrNamedTests = [
   { block: "B16", handle: "S4", path: "packages/banking/src/providers/saltedge/__snapshots__/" },
   { block: "B16", handle: "S5", path: "apps/api/src/rest/routers/webhooks/saltedge.test.ts" },
   { block: "B16", handle: "S9", path: "packages/notifications/src/registry.test.ts" },
+  { block: "B16", handle: "S6", path: "apps/jobs/src/gated-cron.test.ts" },
   {
     block: "B17",
     handle: "S4",
@@ -672,6 +673,20 @@ const sessionDuties: readonly {
     scope: "files",
     anchor: "`docs/DEPLOYMENT.md`",
     record: "DEPLOYMENT.md section 5.3",
+  },
+  {
+    block: "B16",
+    handle: "S6",
+    scope: "files",
+    anchor: "`apps/jobs/src/gated-cron.ts`",
+    record: "ADR 0028 D1",
+  },
+  {
+    block: "B16",
+    handle: "S6",
+    scope: "gate",
+    anchor: "`NECH_CRONS_ALLOWLIST`",
+    record: "ADR 0028 D1",
   },
   {
     block: "B16",
@@ -1417,6 +1432,19 @@ function inspectBoard(input: BoardInput): Diagnostics {
     problems.push("DS-198 lacks the events.md section 1 Envelope clause");
   if (!/^\| DS-192 \|.*\| [^|]*T37 \(#308\)[^|]* \|$/m.test(decisions))
     problems.push("DS-192: the Lands cell does not name T37 (#308)");
+  if (!/^\| DS-206 \|[^\n]*ADR 0028[^\n]*`NECH_CRONS_ALLOWLIST`/m.test(decisions))
+    problems.push("DS-206 lacks the ADR 0028 cron allow-list");
+  const cronAmendment = [...docs].find(([path]) => path.startsWith("docs/adr/0028-"))?.[1] ?? "";
+  if (!cronAmendment.includes("- **Amends:** 0005 — ADR 0005 D4"))
+    problems.push("ADR 0028 does not amend ADR 0005 D4");
+  if (
+    !docs
+      .get(
+        "docs/adr/0005-trigger-jobs-over-api-services-one-migration-runner-per-runtime-secrets.md",
+      )
+      ?.includes("- **Amended by:** 0028")
+  )
+    problems.push("ADR 0005 lacks its Amended by: 0028 line");
   const inbox = docs.get("docs/product/blocks/B19.md") ?? "";
   if (!inbox.includes("T42 for S6 and S7"))
     problems.push("B19: address allocator prerequisite is absent");

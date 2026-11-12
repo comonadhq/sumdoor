@@ -6,6 +6,7 @@ The six briefs contain 56 existing Sessions, including B16/S8b, B19/S4b and B19/
 Their placement, estimates, runtime completion state and committed milestone dates remain unchanged.
 The new owner decisions are DS-187, DS-188 and DS-189 in the decision log.
 ADR 0027 records the address policy as a Proposed output. It supplies no implemented allocator claim.
+ADR 0028 records the staging cron allow-list as a Proposed output that amends ADR 0005 D4. It supplies no implemented `gatedCron` claim.
 
 ### Category composition
 
@@ -79,11 +80,11 @@ A declared dependency is distinct from a completed dependency.
 
 ## Governing records
 
-The existing engineering ADRs remain byte-identical to their integrated BASE versions.
+The existing engineering ADRs remain byte-identical to their integrated BASE versions, except one added `Amended by: 0028` header line in ADR 0005 (ADR 0010 D6).
 The board uses ADR 0010 D4's ratification process without changing Proposed status early.
 ADR 0009 D5 governs field purpose and data minimisation.
 ADR 0022 D1 governs retention declarations and the approved global reservation record.
-The new ADR 0027 is a scoped document output, not an already implemented governing-record claim.
+The new ADRs 0027 and 0028 are scoped document outputs, not already implemented governing-record claims.
 The board adds no authority to alter managed tools, gates, thresholds or proof deadlines.
 The existing B03 preservation test keeps its historical baseline and all strict comparisons.
 Its expected dependency projection adds only the exact W2 prerequisites that the briefs name: T43 for B14/S3, B18/S1 for B14/S4, B17/S1 and T43 for B15/S2, T45 for B16/S8b, T40 for B17/S3-S6, T44 for B17/S8, B14/S5, T33 and T43 for B18/S3, T46 for B18/S5, T45 for B18/S6, T33 for B19/S4, B11/S4, B16/S9 and T43 for B19/S5b, T42 for B19/S6-S7 and B16/S10 for B19/S7.
@@ -235,6 +236,7 @@ The control puts a B18 path and a domain-model cell back and checks both exact r
 The table also holds the `transaction.posted` producer of `rule.applied`. DS-204 records the owner's answer "Backfill only".
 It also holds the three B19 HEIC conversion statements. DS-205 records the owner's answer that the Inbox refuses HEIC.
 It also holds the B16/S6 call to an unnamed staging API. Two session-duty rows require DS-206's staging cron exception in that Gate and the DEPLOYMENT permission in that fence.
+ADR 0028 amends ADR 0005 D4 with the `NECH_CRONS_ALLOWLIST` variable. Two duty rows hold the `gated-cron.ts` permission in the B16/S6 fence and the variable in its Gate. The ADR-named test inventory holds `gated-cron.test.ts` in that fence. A check holds ADR 0028 and the variable in DS-206, the `Amends:` line of ADR 0028 and the `Amended by: 0028` line of ADR 0005.
 It also holds each `T45 (#371)` form, because DS-203 names #453, the TOTP-only sub-issue, as T45.
 It also holds the stored refund match of B14 and DS-196, because the pure refund rule derives the match again.
 It also holds the B18/S3 claim condition on the `payee_hints` answer, because S3 builds the recorded default.
@@ -246,7 +248,7 @@ It also holds the `rules` column purpose that named future classification, becau
 It also holds each sentence of this repair that calls a Rule run a backfill, because the glossary lists that word as an alias to avoid.
 
 The landing-citation check reads each ADR Status line in the current documents. An ADR whose Status line names a W2 Block must be cited in that brief's ADRs cell.
-The check found ADR 0027 and ADR 0022 in B19 and ADR 0019 in B16. The preamble then gives each Session its own landing clauses of those ADRs.
+The check found ADR 0027 and ADR 0022 in B19 and ADR 0019 and ADR 0028 in B16. The preamble then gives each Session its own landing clauses of those ADRs.
 Three more retired statements hold ADR 0027's bare `D2`, B14's bare `D4` and B19's bare `D3`.
 Its control removes the ADR 0027 citation from B19 and checks the exact refusal. This control does not stamp or land any ADR.
 

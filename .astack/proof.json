@@ -187,6 +187,16 @@
       ]
     },
     {
+      "path": "docs/adr/0005-trigger-jobs-over-api-services-one-migration-runner-per-runtime-secrets.md",
+      "obligation": "W2-policy",
+      "modelRefs": ["PolicyRecorded"]
+    },
+    {
+      "path": "docs/adr/0028-a-cron-also-runs-when-the-allowlist-names-it-and-staging-lists-only-the-nightly-fake-refresh.md",
+      "obligation": "W2-policy",
+      "modelRefs": ["PolicyRecorded"]
+    },
+    {
       "path": "docs/adr/0027-inbox-addresses-remain-reserved-after-retirement.md",
       "obligation": "W2-policy",
       "modelRefs": [
