@@ -230,6 +230,11 @@ The retired-statement table also holds the statements that contradicted ADR 0005
 DS-202 records the alignment of B17 to ADR 0005 D7. It changes no policy.
 The control puts a B18 path and a domain-model cell back and checks both exact refusals.
 
+The landing-citation check reads each ADR Status line in the current documents. An ADR whose Status line names a W2 Block must be cited in that brief's ADRs cell.
+The check found ADR 0027 and ADR 0022 in B19 and ADR 0019 in B16. The preamble then gives each Session its own landing clauses of those ADRs.
+Two more retired statements hold ADR 0027's bare `D2` and B14's bare `D4`.
+Its control removes the ADR 0027 citation from B19 and checks the exact refusal. This control does not stamp or land any ADR.
+
 ## Owned shutdown-test arrangement
 
 [criterion:W2-fixture] The shutdown test prepares its own configuration and SQL links without probing unrelated live host ports or discovering Docker volumes.

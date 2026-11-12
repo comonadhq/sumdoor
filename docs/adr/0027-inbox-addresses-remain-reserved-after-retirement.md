@@ -89,7 +89,7 @@ No custom algebra is introduced. Equality compares the assigned slug and reserva
 
 #### Implementation correspondence
 
-T42 must bind the allocator's INSERT and assignment transaction to D2.
+T42 must bind the allocator's INSERT and assignment transaction to §D2.
 Its concurrency tests must include forced candidate collisions and rollback.
 The B19 read path must demonstrate that only the committed current slug routes mail.
 The board's scope and policy controls bind this ADR and DS-188 to the prerequisite, without claiming those runtime tests passed.

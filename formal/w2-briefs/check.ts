@@ -418,6 +418,8 @@ const retiredStatements = [
   ["docs/product/blocks/B18.md", "`packages/ui/src/logo-img.tsx`"],
   ["docs/product/domain/model.md", "`sender_pattern`, `reason` | decline memory |"],
   ["docs/product/domain/events.md", "`inbox_blocklist` pattern on repeated declines"],
+  ["docs/adr/0027-inbox-addresses-remain-reserved-after-retirement.md", "transaction to D2."],
+  ["docs/product/blocks/B14.md", ". D4 requires the stored derived spread"],
 ] as const;
 const inheritedQuestions = [
   ["B14", "B12 Open question 15"],
@@ -723,6 +725,16 @@ function inspectBoard(input: BoardInput): Diagnostics {
     const currentCells = newRow.split(" | ");
     if ([3, 4, 7].some((index) => beforeCells[index] !== currentCells[index]))
       problems.push(`${block}: placement, estimate or completion changed`);
+    for (const [adrPath, adr] of docs) {
+      const number = /^docs\/adr\/(\d{4})-/.exec(adrPath)?.[1];
+      if (number === undefined) continue;
+      const status = adr.split("\n").find((line) => line.startsWith("- **Status:**")) ?? "";
+      if (
+        new RegExp(`\\b${block}\\b`).test(status) &&
+        !(currentCells[1] ?? "").includes(`ADR ${number}`)
+      )
+        problems.push(`${block}: ADR ${number} lands in this Block and the brief does not cite it`);
+    }
     if (/^- \[x\] /m.test(text)) problems.push(`${block}: a future checkpoint is marked complete`);
     const handles = parseBriefSessions(block, text);
     const oldHandles = parseBriefSessions(block, old);
@@ -2051,4 +2063,17 @@ assert.deepEqual(inspectBoard({ current: uncarriedQuestion, original, date: toda
 assert.deepEqual(inspectBoard({ current, original, date: today }), []);
 console.log(
   "[control:w2-inherited-questions] each inherited open question due at this expansion stays carried with its answer or default",
+);
+
+const uncitedLanding = new Map(current);
+const addressBriefPath = "docs/product/blocks/B19.md";
+const addressBrief = current.get(addressBriefPath);
+if (addressBrief === undefined) throw new Error("B19 is absent");
+uncitedLanding.set(addressBriefPath, addressBrief.replace(", `ADR 0027` (lands B19) |", " |"));
+assert.deepEqual(inspectBoard({ current: uncitedLanding, original, date: today }), [
+  "B19: ADR 0027 lands in this Block and the brief does not cite it",
+]);
+assert.deepEqual(inspectBoard({ current, original, date: today }), []);
+console.log(
+  "[control:w2-landing-citations] each ADR that lands in a W2 Block is cited in that brief's ADRs cell",
 );
