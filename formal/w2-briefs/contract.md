@@ -242,7 +242,7 @@ It also holds the owner reading of the PDF-metadata answer. B09 Open question 20
 
 The landing-citation check reads each ADR Status line in the current documents. An ADR whose Status line names a W2 Block must be cited in that brief's ADRs cell.
 The check found ADR 0027 and ADR 0022 in B19 and ADR 0019 in B16. The preamble then gives each Session its own landing clauses of those ADRs.
-Two more retired statements hold ADR 0027's bare `D2` and B14's bare `D4`.
+Three more retired statements hold ADR 0027's bare `D2`, B14's bare `D4` and B19's bare `D3`.
 Its control removes the ADR 0027 citation from B19 and checks the exact refusal. This control does not stamp or land any ADR.
 
 The named-prerequisite table holds each ticket or Session edge that the repair adds. Each edge must stand in the brief's Depends on cell and in the programme section 5 row.
