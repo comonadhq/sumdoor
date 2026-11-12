@@ -1328,6 +1328,8 @@ function inspectBoard(input: BoardInput): Diagnostics {
     problems.push("address retirement policy is missing");
   if (!/\| DS-189 \|[^\n]*first matching Rule[^\n]*locked fields preserved/.test(decisions))
     problems.push("first matching Rule policy is missing");
+  if (!/\| DS-198 \|[^\n]*§1 Envelope says otherwise/.test(decisions))
+    problems.push("DS-198 lacks the events.md section 1 Envelope clause");
   const inbox = docs.get("docs/product/blocks/B19.md") ?? "";
   if (!inbox.includes("T42 for S6 and S7"))
     problems.push("B19: address allocator prerequisite is absent");
