@@ -229,6 +229,7 @@ This control checks document correspondence. It decides no open question beyond 
 The retired-statement table also holds the statements that contradicted ADR 0005 D7, B06's logo component, B10's Flow type owner and the Inbox blocklist purpose.
 DS-202 records the alignment of B17 to ADR 0005 D7. It changes no policy.
 The control puts a B18 path and a domain-model cell back and checks both exact refusals.
+The table also holds the `transaction.posted` producer of `rule.applied`. DS-204 records the owner's backfill-only answer.
 
 The landing-citation check reads each ADR Status line in the current documents. An ADR whose Status line names a W2 Block must be cited in that brief's ADRs cell.
 The check found ADR 0027 and ADR 0022 in B19 and ADR 0019 in B16. The preamble then gives each Session its own landing clauses of those ADRs.

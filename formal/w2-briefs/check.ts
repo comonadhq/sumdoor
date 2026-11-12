@@ -420,6 +420,7 @@ const retiredStatements = [
   ["docs/product/domain/events.md", "`inbox_blocklist` pattern on repeated declines"],
   ["docs/adr/0027-inbox-addresses-remain-reserved-after-retirement.md", "transaction to D2."],
   ["docs/product/blocks/B14.md", ". D4 requires the stored derived spread"],
+  ["docs/product/domain/events.md", "(preview → backfill) or on `transaction.posted`"],
 ] as const;
 const inheritedQuestions = [
   ["B14", "B12 Open question 15"],
