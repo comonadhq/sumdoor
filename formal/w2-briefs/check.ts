@@ -684,6 +684,13 @@ const sessionDuties: readonly {
     block: "B17",
     handle: "S8",
     scope: "gate",
+    anchor: "the `ledger.enrich` skip",
+    record: "DEPLOYMENT.md section 5.3",
+  },
+  {
+    block: "B17",
+    handle: "S8",
+    scope: "gate",
     anchor: "first sync",
     record: "events.md history backfill",
   },
@@ -714,6 +721,13 @@ const sessionDuties: readonly {
     scope: "section",
     anchor: "pure-packages-have-no-io",
     record: "DS-90 (2)",
+  },
+  {
+    block: "B18",
+    handle: "S3",
+    scope: "section",
+    anchor: "B17/S8 fan-out records that skip",
+    record: "module-map section 8",
   },
   {
     block: "B18",
