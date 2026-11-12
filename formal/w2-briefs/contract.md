@@ -149,3 +149,8 @@ Future Gates exercise routed and inline callers and internal-key refusals. Docum
 The first-use package inventory declares package manifests, strict configuration, normal lock updates and first consumer dependency manifests.
 Its representative removal control rejects an omitted owned configuration path and restores admission.
 This inventory covers the named four package bootstraps and two later first consumers. It makes no package runtime claim.
+
+The declared Activity-registration Session inventory retains each owning lane tuple and its Vocabulary checkpoint independently of file-derived applicability.
+The EULA control removes both permissions while retaining its semantic registration contract and checks exact refusals.
+B07 owns plain Activity tuples. No SQL CHECK, vocabulary() registration or new Activity value follows from this board correction.
+A declared Session with no new type has no tuple append. Its conditional checkpoint states that limit.

@@ -56,6 +56,38 @@ const packageSetupContracts = [
     files: ["apps/api/package.json"],
   },
 ] as const;
+const activityRegistrationSessions: readonly string[] = [
+  "B14/S3",
+  "B14/S4",
+  "B14/S5",
+  "B14/S6",
+  "B14/S7",
+  "B15/S2",
+  "B16/S2",
+  "B16/S3",
+  "B16/S7",
+  "B16/S8",
+  "B16/S8b",
+  "B16/S9",
+  "B16/S10",
+  "B16/S12",
+  "B17/S2",
+  "B17/S3",
+  "B17/S4",
+  "B17/S5",
+  "B17/S6",
+  "B17/S8",
+  "B18/S3",
+  "B18/S5",
+  "B18/S6",
+  "B18/S7",
+  "B18/S9",
+  "B19/S3",
+  "B19/S4b",
+  "B19/S5b",
+  "B19/S6",
+  "B19/S7",
+];
 const internalDoorContracts = [
   {
     block: "B16",
@@ -233,6 +265,11 @@ function inspectBoard(input: BoardInput): Diagnostics {
         problems.push(
           `${block}/${handle}: package setup requires owned configuration and consumer declarations`,
         );
+      const registersActivity = activityRegistrationSessions.includes(`${block}/${handle}`);
+      if (registersActivity && !paths.includes("packages/db/src/vocabularies.ts"))
+        problems.push(
+          `${block}/${handle}: Activity registration requires the lane-owned type tuple`,
+        );
       const internalDoorContract = internalDoorContracts.find(
         (item) => item.block === block && item.handle === handle,
       );
@@ -291,6 +328,7 @@ function inspectBoard(input: BoardInput): Diagnostics {
           /^(apps\/dashboard\/|packages\/ui\/)/.test(path) &&
           !/\/e2e\/|\/__tests__\/|\.test\./.test(path),
       );
+      if (registersActivity) required.add(2);
       if (hasDoor) required.add(4);
       if (
         paths.some((path) => /\/events\.ts$|packages\/notifications\/src\/registry\.ts$/.test(path))
@@ -836,4 +874,30 @@ assert.deepEqual(inspectBoard({ current: missingPackageSetup, original, date: to
 assert.deepEqual(inspectBoard({ current, original, date: today }), []);
 console.log(
   "[control:w2-package-setup] declared ownership and composition refuse incomplete records",
+);
+
+const missingActivityTypes = new Map(current);
+const eulaBrief = current.get(notificationBriefPath);
+if (eulaBrief === undefined) throw new Error("B16 is absent");
+missingActivityTypes.set(
+  notificationBriefPath,
+  eulaBrief
+    .split(/^### /m)
+    .map((part) => {
+      if (!part.startsWith("S2 — ")) return part;
+      return part
+        .replace("`packages/db/src/vocabularies.ts`, ", "")
+        .split("\n")
+        .filter((line) => !line.startsWith("- [ ] 2 Vocabulary"))
+        .join("\n");
+    })
+    .join("### "),
+);
+assert.deepEqual(inspectBoard({ current: missingActivityTypes, original, date: today }), [
+  "B16/S2: Activity registration requires the lane-owned type tuple",
+  "B16/S2: missing applicable checkpoint 2",
+]);
+assert.deepEqual(inspectBoard({ current, original, date: today }), []);
+console.log(
+  "[control:w2-activity-types] declared ownership and composition refuse incomplete records",
 );

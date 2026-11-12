@@ -21,7 +21,8 @@
         "w2-merchant-columns",
         "w2-widget-registry",
         "w2-internal-composition",
-        "w2-package-setup"
+        "w2-package-setup",
+        "w2-activity-types"
       ]
     },
     {
