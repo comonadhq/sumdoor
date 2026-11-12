@@ -207,6 +207,14 @@ The surface-registration inventory holds the router, route, registry, parser and
 Its control moves B17/S8 back to the Spine platform router and checks both exact refusals.
 These controls check document correspondence. They execute no future test, seed, package or route behavior.
 
+The recorded-crossing inventory holds each audited Session that publishes or calls a contract of another context.
+Each row names the contract file that the Session fence must hold. A crossing row also names the context-map section 7 line that records it.
+DS-180 lets B16 and B17 add Ledger write contracts in its form, so the B17/S2 row needs no context-map line. The B18/S7 row is a same-lane service file.
+Its control removes one fence file and one context-map line and checks both exact refusals.
+The retired-statement table holds the statements that the repair removed because they contradict a governing record.
+Its control puts the B14/S6 Space-alias statement back and checks the exact refusal.
+These controls check document correspondence. They execute no future contract, crossing or Rule behavior.
+
 ## Owned shutdown-test arrangement
 
 [criterion:W2-fixture] The shutdown test prepares its own configuration and SQL links without probing unrelated live host ports or discovering Docker volumes.

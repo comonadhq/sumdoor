@@ -39,7 +39,9 @@
         "w2-class-permissions",
         "w2-seed-lanes",
         "w2-adr-tests",
-        "w2-surface-registration"
+        "w2-surface-registration",
+        "w2-recorded-crossings",
+        "w2-retired-statements"
       ]
     },
     {

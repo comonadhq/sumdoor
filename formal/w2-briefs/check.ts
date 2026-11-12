@@ -349,6 +349,59 @@ const registrationFiles = [
     forbids: [],
   },
 ] as const;
+const recordedCrossings = [
+  {
+    block: "B14",
+    handle: "S5",
+    file: "apps/api/src/services/ledger/write-contracts.ts",
+    marker: "B14/S5 publishes ruleCandidates",
+  },
+  {
+    block: "B14",
+    handle: "S6",
+    file: "apps/api/src/services/ledger/read-contracts.ts",
+    marker: "B14/S6 adds similarTransactions",
+  },
+  {
+    block: "B16",
+    handle: "S3",
+    file: "apps/api/src/services/ledger/write-contracts.ts",
+    marker: "B16/S3 publishes storeAccountIdentifiers",
+  },
+  {
+    block: "B17",
+    handle: "S2",
+    file: "apps/api/src/services/ledger/write-contracts.ts",
+    marker: null,
+  },
+  {
+    block: "B18",
+    handle: "S3",
+    file: "packages/db/src/queries/transactions.ts",
+    marker: "B18/S3 widens B07/S6's update path",
+  },
+  {
+    block: "B18",
+    handle: "S7",
+    file: "apps/api/src/services/enrichment/submissions.ts",
+    marker: null,
+  },
+  {
+    block: "B19",
+    handle: "S2",
+    file: "apps/api/src/services/access/read-contracts.ts",
+    marker: "B19/S2 adds spaceForInboxSlug",
+  },
+  {
+    block: "B19",
+    handle: "S5b",
+    file: "apps/api/src/services/ledger/read-contracts.ts",
+    marker: "B19/S5b publishes inboxMatchCandidates",
+  },
+] as const;
+const retiredStatements = [
+  ["docs/product/blocks/B14.md", "bulk confirm creates a Space alias or a Rule"],
+] as const;
 const covers = (paths: readonly string[], file: string) =>
   paths.some((path) => path === file || (path.endsWith("/") && file.startsWith(path)));
 const raw: unknown = JSON.parse(readFileSync(resolve(root, ".astack/proof.json"), "utf8"));
@@ -720,8 +773,23 @@ function inspectBoard(input: BoardInput): Diagnostics {
       for (const file of registration?.forbids ?? [])
         if (paths.includes(file))
           problems.push(`${block}/${handle}: surface registration forbids ${file}`);
+      for (const crossing of recordedCrossings) {
+        if (crossing.block !== block || crossing.handle !== handle) continue;
+        if (!covers(paths, crossing.file))
+          problems.push(
+            `${block}/${handle}: recorded crossing requires its published contract file ${crossing.file}`,
+          );
+        if (
+          crossing.marker !== null &&
+          !docs.get("docs/product/domain/context-map.md")?.includes(crossing.marker)
+        )
+          problems.push(`${block}/${handle}: published contract requires its recorded crossing`);
+      }
     }
   }
+  for (const [path, statement] of retiredStatements)
+    if (docs.get(path)?.includes(statement))
+      problems.push(`${path}: a contradicted statement remains: ${statement}`);
   if (new Set(allIssues).size !== allIssues.length) problems.push("Session issues are duplicated");
   const dates = (text: string) =>
     text.split("\n").flatMap((line) => {
@@ -1578,4 +1646,50 @@ assert.deepEqual(inspectBoard({ current: spineRouter, original, date: today }), 
 assert.deepEqual(inspectBoard({ current, original, date: today }), []);
 console.log(
   "[control:w2-surface-registration] Doors, routes, registries and copy keys use their owning lane files",
+);
+
+const unrecordedCrossings = new Map(current);
+const crossingMapPath = "docs/product/domain/context-map.md";
+const crossingMap = current.get(crossingMapPath);
+if (crossingMap === undefined) throw new Error("context map is absent");
+unrecordedCrossings.set(
+  crossingMapPath,
+  crossingMap.replace("B19/S5b publishes inboxMatchCandidates", "Inbox candidates"),
+);
+const submissionBriefPath = "docs/product/blocks/B18.md";
+const submissionBrief = current.get(submissionBriefPath);
+if (submissionBrief === undefined) throw new Error("B18 is absent");
+unrecordedCrossings.set(
+  submissionBriefPath,
+  submissionBrief.replace(
+    "`packages/merchants/src/governance.ts`, `apps/api/src/services/enrichment/submissions.ts`, ",
+    "`packages/merchants/src/governance.ts`, ",
+  ),
+);
+assert.deepEqual(inspectBoard({ current: unrecordedCrossings, original, date: today }), [
+  "B18/S7: recorded crossing requires its published contract file apps/api/src/services/enrichment/submissions.ts",
+  "B19/S5b: published contract requires its recorded crossing",
+]);
+assert.deepEqual(inspectBoard({ current, original, date: today }), []);
+console.log(
+  "[control:w2-recorded-crossings] each audited crossing keeps its published contract file and its recorded crossing",
+);
+
+const restoredStatements = new Map(current);
+const aliasBriefPath = "docs/product/blocks/B14.md";
+const aliasBrief = current.get(aliasBriefPath);
+if (aliasBrief === undefined) throw new Error("B14 is absent");
+restoredStatements.set(
+  aliasBriefPath,
+  aliasBrief.replace(
+    "bulk confirm creates a Rule through the S5 preview and apply service",
+    "bulk confirm creates a Space alias or a Rule",
+  ),
+);
+assert.deepEqual(inspectBoard({ current: restoredStatements, original, date: today }), [
+  "docs/product/blocks/B14.md: a contradicted statement remains: bulk confirm creates a Space alias or a Rule",
+]);
+assert.deepEqual(inspectBoard({ current, original, date: today }), []);
+console.log(
+  "[control:w2-retired-statements] statements that contradict governing records stay retired",
 );
