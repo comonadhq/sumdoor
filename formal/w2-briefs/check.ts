@@ -300,6 +300,24 @@ function inspectBoard(input: BoardInput): Diagnostics {
         problems.push(
           `${block}/${handle}: catalogue work requires permission for its lane-owned typed namespace index`,
         );
+      if (
+        block === "B15" &&
+        handle === "S4" &&
+        [
+          "apps/dashboard/src/lib/search-params/transactions.ts",
+          "apps/dashboard/src/lib/search-params/transactions.test.ts",
+          "apps/dashboard/src/components/transactions/",
+          "apps/dashboard/src/app/[locale]/(app)/(sidebar)/transactions/page.tsx",
+          "packages/db/src/queries/transactions.ts",
+          "packages/db/src/queries/transactions.test.ts",
+          "apps/api/src/services/ledger/transactions.ts",
+          "apps/api/src/services/ledger/__tests__/",
+          "apps/api/src/trpc/routers/transactions.ts",
+        ].some((file) => !paths.includes(file))
+      )
+        problems.push(
+          "B15/S4: Category drill-down requires its canonical Transaction parser and filter consumer chain",
+        );
       const packageSetup = packageSetupContracts.find(
         (item) => item.block === block && item.handle === handle,
       );
@@ -1038,3 +1056,19 @@ assert.deepEqual(inspectBoard({ current: missingTypedCopyIndex, original, date: 
 ]);
 assert.deepEqual(inspectBoard({ current, original, date: today }), []);
 console.log("[control:w2-copy-registration] incomplete declared composition refuses admission");
+
+const missingCategoryConsumer = new Map(current);
+const categoryOwnerPath = "docs/product/blocks/B15.md";
+const categoryOwnerBrief = current.get(categoryOwnerPath);
+if (categoryOwnerBrief === undefined) throw new Error("B15 is absent");
+missingCategoryConsumer.set(
+  categoryOwnerPath,
+  categoryOwnerBrief.replace("`apps/dashboard/src/lib/search-params/transactions.ts`, ", ""),
+);
+assert.deepEqual(inspectBoard({ current: missingCategoryConsumer, original, date: today }), [
+  "B15/S4: Category drill-down requires its canonical Transaction parser and filter consumer chain",
+]);
+assert.deepEqual(inspectBoard({ current, original, date: today }), []);
+console.log(
+  "[control:w2-category-consumer] declared consumer composition refuses incomplete permissions",
+);

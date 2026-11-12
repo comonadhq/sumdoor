@@ -167,3 +167,7 @@ The independent offline existing-lock experiment fails frozen installation for a
 
 Catalogue Sessions permit only their required lane-owned typed namespace registration. The named first Rule and Merchant owners remain explicit independently of catalogue-path inference.
 The Rule index-removal control checks the permission. It proves no present MessageKey compiler result or future rendering behavior.
+
+B15/S4 extends the existing Category drill-down through B09's one Transaction parser, its affected consumer, and B07's exported filter object and existing list/search path.
+The fence covers their owned tests and Transaction Door. It adds no second parser, filter signature or Category policy. The absent key retains no narrowing.
+The parser-removal control refuses the missing canonical consumer permission. No current or future UI/query runtime is claimed.
