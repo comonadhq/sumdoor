@@ -209,9 +209,9 @@ These controls check document correspondence. They execute no future test, seed,
 A Session whose fence holds a `provider_routes` row migration must hold no connect code, as REVIEW.md Market routes requires. B16/S7 holds the disabled GB launch row for that reason.
 
 The recorded-crossing inventory holds each audited Session that publishes or calls a contract of another context.
-Each row names the contract file that the Session fence must hold. A crossing row also names the context-map section 7 line that records it.
+Each row names every contract file that the Session fence must hold, with one refusal for each missing file. A crossing row also names the context-map section 7 line that records it.
 DS-180 lets B16 and B17 add Ledger write contracts in its form, so the B17/S2 row needs no context-map line. The B18/S7 row is a same-lane service file.
-Its control removes one fence file and one context-map line and checks both exact refusals.
+Its control removes one fence file and one context-map line and checks both exact refusals. A second control removes the B14/S5 read contract and checks its exact refusal.
 The retired-statement table holds the statements that the repair removed because they contradict a governing record.
 Its control puts the B14/S6 Space-alias statement back and checks the exact refusal.
 These controls check document correspondence. They execute no future contract, crossing or Rule behavior.

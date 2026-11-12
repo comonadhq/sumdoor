@@ -353,49 +353,58 @@ const recordedCrossings = [
   {
     block: "B14",
     handle: "S5",
-    file: "apps/api/src/services/ledger/write-contracts.ts",
+    files: [
+      "apps/api/src/services/ledger/read-contracts.ts",
+      "apps/api/src/services/ledger/write-contracts.ts",
+    ],
     marker: "B14/S5 publishes ruleCandidates",
   },
   {
     block: "B14",
     handle: "S6",
-    file: "apps/api/src/services/ledger/read-contracts.ts",
+    files: ["apps/api/src/services/ledger/read-contracts.ts"],
     marker: "B14/S6 adds similarTransactions",
   },
   {
     block: "B16",
     handle: "S3",
-    file: "apps/api/src/services/ledger/write-contracts.ts",
+    files: [
+      "apps/api/src/services/ledger/write-contracts.ts",
+      "apps/api/src/services/ledger/read-contracts.ts",
+    ],
     marker: "B16/S3 publishes storeAccountIdentifiers",
   },
   {
     block: "B17",
     handle: "S2",
-    file: "apps/api/src/services/ledger/write-contracts.ts",
+    files: ["apps/api/src/services/ledger/write-contracts.ts"],
     marker: null,
   },
   {
     block: "B18",
     handle: "S3",
-    file: "packages/db/src/queries/transactions.ts",
+    files: [
+      "packages/db/src/queries/transactions.ts",
+      "apps/api/src/services/ledger/write-contracts.ts",
+    ],
     marker: "B18/S3 widens B07/S6's update path",
   },
   {
     block: "B18",
     handle: "S7",
-    file: "apps/api/src/services/enrichment/submissions.ts",
+    files: ["apps/api/src/services/enrichment/submissions.ts"],
     marker: null,
   },
   {
     block: "B19",
     handle: "S2",
-    file: "apps/api/src/services/access/read-contracts.ts",
+    files: ["apps/api/src/services/access/read-contracts.ts"],
     marker: "B19/S2 adds spaceForInboxSlug",
   },
   {
     block: "B19",
     handle: "S5b",
-    file: "apps/api/src/services/ledger/read-contracts.ts",
+    files: ["apps/api/src/services/ledger/read-contracts.ts"],
     marker: "B19/S5b publishes inboxMatchCandidates",
   },
 ] as const;
@@ -1241,10 +1250,11 @@ function inspectBoard(input: BoardInput): Diagnostics {
           );
       for (const crossing of recordedCrossings) {
         if (crossing.block !== block || crossing.handle !== handle) continue;
-        if (!covers(paths, crossing.file))
-          problems.push(
-            `${block}/${handle}: recorded crossing requires its published contract file ${crossing.file}`,
-          );
+        for (const file of crossing.files)
+          if (!covers(paths, file))
+            problems.push(
+              `${block}/${handle}: recorded crossing requires its published contract file ${file}`,
+            );
         if (
           crossing.marker !== null &&
           !docs.get("docs/product/domain/context-map.md")?.includes(crossing.marker)
@@ -2147,6 +2157,24 @@ unrecordedCrossings.set(
 assert.deepEqual(inspectBoard({ current: unrecordedCrossings, original, date: today }), [
   "B18/S7: recorded crossing requires its published contract file apps/api/src/services/enrichment/submissions.ts",
   "B19/S5b: published contract requires its recorded crossing",
+]);
+const unfencedReader = new Map(current);
+const ruleBriefPath = "docs/product/blocks/B14.md";
+const ruleBrief = current.get(ruleBriefPath);
+if (ruleBrief === undefined) throw new Error("B14 is absent");
+unfencedReader.set(
+  ruleBriefPath,
+  ruleBrief
+    .split(/^### /m)
+    .map((part) =>
+      part.startsWith("S5 — ")
+        ? part.replace("`apps/api/src/services/ledger/read-contracts.ts`, ", "")
+        : part,
+    )
+    .join("### "),
+);
+assert.deepEqual(inspectBoard({ current: unfencedReader, original, date: today }), [
+  "B14/S5: recorded crossing requires its published contract file apps/api/src/services/ledger/read-contracts.ts",
 ]);
 assert.deepEqual(inspectBoard({ current, original, date: today }), []);
 console.log(
