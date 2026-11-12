@@ -859,6 +859,13 @@ const sessionDuties: readonly {
     block: "B18",
     handle: "S3",
     scope: "section",
+    anchor: "(DS-209)",
+    record: "DEPLOYMENT.md section 5.3",
+  },
+  {
+    block: "B18",
+    handle: "S3",
+    scope: "section",
     anchor: "T43's hook",
     record: "B07 Activity handler registry",
   },
@@ -1454,6 +1461,8 @@ function inspectBoard(input: BoardInput): Diagnostics {
     )
   )
     problems.push("DS-208 lacks the owner exemption of the disabled GB launch route");
+  if (!/^\| DS-209 \|[^\n]*`inbox_create_transaction`[^\n]*leaves no record/m.test(decisions))
+    problems.push("DS-209 lacks the sync-only scope of the ledger.enrich skip record");
   if (!/^\| DS-206 \|[^\n]*ADR 0028[^\n]*`NECH_CRONS_ALLOWLIST`/m.test(decisions))
     problems.push("DS-206 lacks the ADR 0028 cron allow-list");
   const cronAmendment = [...docs].find(([path]) => path.startsWith("docs/adr/0028-"))?.[1] ?? "";
