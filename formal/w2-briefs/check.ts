@@ -469,6 +469,7 @@ const namedPrerequisites = [
   ["B18", "T45 for S6"],
   ["B19", "T33 for S4"],
   ["B19", "T43 for S5b"],
+  ["B19", "B11/S4 before S5b"],
   ["B19", "B16/S9 before S5b"],
   ["B19", "B16/S10 before S7"],
 ] as const;
