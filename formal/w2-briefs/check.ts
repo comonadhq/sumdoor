@@ -442,6 +442,7 @@ const namedPrerequisites = [
   ["B16", "T45 for S8b"],
   ["B17", "T40 for S3–S6"],
   ["B17", "T44 for S8"],
+  ["B18", "B14/S5 before S3"],
   ["B18", "T33 for S3"],
   ["B18", "T43 for S3"],
   ["B18", "T45 for S6"],
@@ -485,6 +486,20 @@ const sessionDuties: readonly {
     scope: "section",
     anchor: "T43's hook",
     record: "B07 Activity handler registry",
+  },
+  {
+    block: "B14",
+    handle: "S5",
+    scope: "files",
+    anchor: "`packages/db/src/queries/transactions.ts`",
+    record: "B09 Contracts › Mutation Doors",
+  },
+  {
+    block: "B14",
+    handle: "S5",
+    scope: "files",
+    anchor: "`packages/db/src/queries/transactions-rules.test.ts`",
+    record: "B09 Contracts › Mutation Doors",
   },
   {
     block: "B14",
