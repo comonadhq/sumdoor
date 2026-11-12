@@ -840,6 +840,20 @@ const sessionDuties: readonly {
     record: "ADR 0005 D4",
   },
   { block: "B19", handle: "S7", scope: "gate", anchor: "retired address", record: "ADR 0027 D3" },
+  {
+    block: "B17",
+    handle: "S8",
+    scope: "files",
+    anchor: "`apps/api/src/__tests__/ladder.test.ts`",
+    record: "DS-97 (1)",
+  },
+  {
+    block: "B17",
+    handle: "S8",
+    scope: "gate",
+    anchor: "Add the tRPC path `connections.replayCallback` with `support`.",
+    record: "DS-97 (1)",
+  },
 ];
 const covers = (paths: readonly string[], file: string) =>
   paths.some((path) => path === file || (path.endsWith("/") && file.startsWith(path)));
