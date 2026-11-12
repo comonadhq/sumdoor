@@ -501,6 +501,8 @@ const retiredStatements = [
     "docs/product/blocks/B14.md",
     "for the refund rule and the Merchant Rule predicates and actions",
   ],
+  ["docs/product/blocks/B16.md", "that `main` registers when S9 starts"],
+  ["docs/product/decision-log.md", "that `main` registers when S9 starts"],
 ] as const;
 const inheritedQuestions = [
   ["B14", "B12 Open question 15", "Settled by DS-196"],
@@ -734,7 +736,7 @@ const sessionDuties: readonly {
     block: "B16",
     handle: "S9",
     scope: "gate",
-    anchor: "that `main` registers when S9 starts",
+    anchor: "that `main` registers at S9's last merge of `main`",
     record: "B12 Open question 42",
   },
   {
