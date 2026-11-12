@@ -481,6 +481,10 @@ const retiredStatements = [
   ],
   ["docs/product/blocks/B18.md", "the Trigger env schema reads both model names"],
   ["docs/product/blocks/B14.md", "B18/S3 consumes that widened path. It writes"],
+  [
+    "docs/product/blocks/B18.md",
+    "each Transaction column that ledger.enrich and S5 write and the path lacks",
+  ],
 ] as const;
 const inheritedQuestions = [
   ["B14", "B12 Open question 15", "Settled by DS-196"],
@@ -2308,6 +2312,17 @@ restoredRecords.set(
 assert.deepEqual(inspectBoard({ current: restoredRecords, original, date: today }), [
   "docs/product/blocks/B18.md: a contradicted statement remains: `packages/ui/src/logo-img.tsx`",
   "docs/product/domain/model.md: a contradicted statement remains: `sender_pattern`, `reason` | decline memory |",
+]);
+const restoredColumnOwner = new Map(current);
+restoredColumnOwner.set(
+  logoBriefPath,
+  logoBrief.replace(
+    "S3 adds to that path and list only the country columns that ledger.enrich writes and the path lacks.",
+    "S3 adds to B07/S6's one update path and its typed list of lockable columns in packages/db/src/queries/transactions.ts each Transaction column that ledger.enrich and S5 write and the path lacks: merchant_id, merchant_source, merchant_confidence, display_name and the country columns.",
+  ),
+);
+assert.deepEqual(inspectBoard({ current: restoredColumnOwner, original, date: today }), [
+  "docs/product/blocks/B18.md: a contradicted statement remains: each Transaction column that ledger.enrich and S5 write and the path lacks",
 ]);
 assert.deepEqual(inspectBoard({ current, original, date: today }), []);
 console.log(
