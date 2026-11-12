@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type StackRepo, stackRepo } from "./fixture";
+import { laneProjectId } from "./lanes";
 
-const NEW = join(import.meta.dir, "new.ts");
 const DOWN = join(import.meta.dir, "down.ts");
 
 describe("bun run stack:down", () => {
@@ -15,11 +15,14 @@ describe("bun run stack:down", () => {
   });
   afterEach(() => repo.cleanup());
 
-  const render = () =>
-    expect(
-      repo.bun(["--no-env-file", NEW, "c", "--base", "59920", "--app-base", "3590", "--no-start"])
-        .exitCode,
-    ).toBe(0);
+  const render = () => {
+    const configDir = join(stack, "supabase");
+    mkdirSync(configDir, { recursive: true });
+    writeFileSync(join(configDir, "config.toml"), `project_id = "${laneProjectId("c")}"\n`);
+    for (const path of ["migrations", "schemas", "seed", "tests", "seed.sql"]) {
+      symlinkSync(`../../../supabase/${path}`, join(configDir, path));
+    }
+  };
   const down = (args: readonly string[], env?: Record<string, string>) =>
     repo.bun(["--no-env-file", DOWN, ...args], env);
 
@@ -30,7 +33,8 @@ describe("bun run stack:down", () => {
     expect(existsSync(join(stack, "supabase/config.toml"))).toBe(true);
   });
 
-  test("--purge drops the volumes and the render, and leaves the committed SQL it linked to", () => {
+  test("[control:stack-down-host-independent] --purge drops the volumes and the render, and leaves the committed SQL it linked to", () => {
+    writeFileSync(join(repo.root, "bin/docker"), "#!/bin/sh\nexit 1\n");
     render();
     expect(down(["c", "--purge"])).toMatchObject({ exitCode: 0, stderr: "" });
     expect(repo.calls()).toEqual([

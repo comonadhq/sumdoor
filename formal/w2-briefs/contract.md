@@ -175,3 +175,14 @@ The parser-removal control refuses the missing canonical consumer permission. No
 B15/S5 permits its dashboard manifest and normal lock updates for the already-declared Home dependencies, including sortable use.
 The semantic Home obligation remains when both file clues are removed. Its control expects both refusals.
 An unchanged graph requires no lock edit. No dependency/version substitute or actual package installation occurs in this board.
+
+## Owned shutdown-test arrangement
+
+[criterion:W2-fixture] The shutdown test prepares its own configuration and SQL links without probing unrelated live host ports or discovering Docker volumes.
+The existing render(): void closure remains a test-only I/O edge over the owned StackRepo root. It writes configuration and symlinks or propagates a filesystem defect.
+The pure Programme carrier and inspectBoard composition remain unchanged. There is no new application abstraction, custom algebra, functor or monad.
+All shutdown, purge, failure-retention and refusal assertions remain. The purge case makes unrelated Docker discovery unavailable before arrangement.
+Its control must fail if the old stack-creation setup returns. A separate owned-listener replay and purge mutation establish host independence and retained subject sensitivity.
+PrepareFixture abstracts the arrangement outcome over hostBusy FALSE and TRUE in a disjoint finite mode. FixtureSetupSucceeds requires the attempted owned preparation to succeed in either host state.
+The negative restores a dependency on hostBusy. Existing document invariants remain unchanged. The original Classify omission mutation calibration stays retained.
+No production stack CLI, port refusal, database behavior, resource grant or product runtime is changed. CI's exact original refusal remains unknown because its setup output was discarded.

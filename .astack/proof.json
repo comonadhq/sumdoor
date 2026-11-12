@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "change": "Six W2 briefs retain complete implementable Session and owner-policy contracts",
+  "change": "W2 brief admission and deterministic owned shutdown-test arrangement",
   "base": "71e73e76335475fd6913a81ad2a0cd0486eb1cb8",
   "scope": [
     {
@@ -13,7 +13,8 @@
         "HistoryPreserved",
         "PolicyRecorded",
         "DependenciesDeclared",
-        "PrerequisitesBeforeStart"
+        "PrerequisitesBeforeStart",
+        "FixtureSetupSucceeds"
       ]
     },
     {
@@ -208,7 +209,8 @@
         "HistoryPreserved",
         "PolicyRecorded",
         "DependenciesDeclared",
-        "PrerequisitesBeforeStart"
+        "PrerequisitesBeforeStart",
+        "FixtureSetupSucceeds"
       ]
     },
     {
@@ -220,6 +222,11 @@
       "path": "docs/product/domain/events.md",
       "obligation": "W2-policy",
       "modelRefs": ["PolicyRecorded", "DependenciesDeclared"]
+    },
+    {
+      "path": "tooling/stack/down.test.ts",
+      "obligation": "W2-fixture",
+      "modelRefs": ["FixtureSetupSucceeds"]
     }
   ],
   "domain": {
@@ -258,6 +265,10 @@
       {
         "name": "PrerequisitesBeforeStart",
         "modelRef": "PrerequisitesBeforeStart"
+      },
+      {
+        "name": "FixtureSetupSucceeds",
+        "modelRef": "FixtureSetupSucceeds"
       }
     ],
     "adrs": [
@@ -303,7 +314,7 @@
     ],
     "controls": {
       "matrix": "formal/w2-briefs/spec-drift.json",
-      "criteria": ["W2-complete", "W2-preserve", "W2-policy", "W2-prerequisite"]
+      "criteria": ["W2-complete", "W2-preserve", "W2-policy", "W2-prerequisite", "W2-fixture"]
     }
   },
   "category": {
@@ -408,12 +419,20 @@
           "symbol": "inspectBoard"
         },
         "modelAction": "Classify"
+      },
+      {
+        "concrete": {
+          "path": "tooling/stack/down.test.ts",
+          "symbol": "render"
+        },
+        "modelAction": "PrepareFixture"
       }
     ],
     "omitted": [
       "Natural-language completeness and settled-decision meaning require independent semantic review.",
       "Financial calculations, Provider/API behavior, allocation and runtime data safety are future implementation obligations.",
-      "No task, review, hosted, readiness or merge authority follows from this finite model."
+      "No task, review, hosted, readiness or merge authority follows from this finite model.",
+      "The hostBusy Boolean abstracts unrelated preflight state. Direct owned-fixture and listener controls establish the concrete test-arrangement correspondence. Exact CI refusal cause remains unknown because setup output was discarded."
     ]
   },
   "model": {
@@ -423,7 +442,8 @@
     "bounds": [
       "All56 existing Session handles across the six expanded briefs.",
       "Seven required-field/checkpoint/admin-layout shapes and both values of five independent metadata/prerequisite flags.",
-      "Four document/implementation stages. No fairness or liveness claim."
+      "Four document/implementation stages. No fairness or liveness claim.",
+      "Disjoint fixture mode has two host states and one preparation action. It does not multiply the document domain. No liveness or host-operating-system correctness is claimed."
     ],
     "fairness": [],
     "invariants": [
@@ -434,19 +454,20 @@
       "HistoryPreserved",
       "PolicyRecorded",
       "DependenciesDeclared",
-      "PrerequisitesBeforeStart"
+      "PrerequisitesBeforeStart",
+      "FixtureSetupSucceeds"
     ],
     "properties": []
   },
   "negative": {
     "file": "formal/w2-briefs/Board.tla",
-    "action": "Classify",
-    "original": "complete == shape = \"all\"",
-    "replacement": "complete == TRUE",
-    "defect": "Documentation admission ignores a missing Scope, Files, Gate or Hand-off field.",
+    "action": "PrepareFixture",
+    "original": "fixtureReady' = TRUE",
+    "replacement": "fixtureReady' = ~hostBusy",
+    "defect": "Owned test arrangement incorrectly depends on unrelated host preflight state.",
     "expect": {
       "kind": "invariant",
-      "name": "AdmissionExact"
+      "name": "FixtureSetupSucceeds"
     }
   },
   "limits": [
@@ -454,6 +475,7 @@
     "The executable controls supply current-document, BASE, omission, false-completion and policy-preservation evidence.",
     "The model does not prove any future runtime implementation or claim that a named prerequisite already merged.",
     "Proposed ADR0027 is a new policy output. It is not claimed as an implemented governing ADR.",
-    "Old stopped runs, ledgers, accepted original-version losses and resource/index/provenance limits remain unchanged."
+    "Old stopped runs, ledgers, accepted original-version losses and resource/index/provenance limits remain unchanged.",
+    "The test-only arrangement writes owned configuration and symlinks. The finite transition does not prove filesystem or runtime semantics; direct controls supply that evidence. Original Classify mutation calibration remains retained separately."
   ]
 }
