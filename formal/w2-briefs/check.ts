@@ -709,6 +709,13 @@ const sessionDuties: readonly {
     block: "B17",
     handle: "S8",
     scope: "gate",
+    anchor: "(*Depends on*: `T44 for S8`",
+    record: "DS-96 (6)",
+  },
+  {
+    block: "B17",
+    handle: "S8",
+    scope: "gate",
     anchor: "the kind `sync`",
     record: "B09 Contracts › Export Doors",
   },
