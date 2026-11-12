@@ -292,6 +292,14 @@ function inspectBoard(input: BoardInput): Diagnostics {
         problems.push(
           `${block}/${handle}: declared dependency changes need permission for normal lock updates`,
         );
+      const ownsNewNamespace = (block === "B14" || block === "B18") && handle === "S5";
+      if (
+        (ownsNewNamespace || paths.some((path) => path.startsWith("packages/i18n/messages/"))) &&
+        !paths.includes("packages/i18n/src/namespaces.ts")
+      )
+        problems.push(
+          `${block}/${handle}: catalogue work requires permission for its lane-owned typed namespace index`,
+        );
       const packageSetup = packageSetupContracts.find(
         (item) => item.block === block && item.handle === handle,
       );
@@ -1007,3 +1015,26 @@ assert.deepEqual(inspectBoard({ current: missingRendererLock, original, date: to
 ]);
 assert.deepEqual(inspectBoard({ current, original, date: today }), []);
 console.log("[control:w2-installation-inputs] incomplete declared composition refuses admission");
+
+const missingTypedCopyIndex = new Map(current);
+const copyOwnerPath = "docs/product/blocks/B14.md";
+const copyOwnerBrief = current.get(copyOwnerPath);
+if (copyOwnerBrief === undefined) throw new Error("B14 is absent");
+missingTypedCopyIndex.set(
+  copyOwnerPath,
+  copyOwnerBrief
+    .split(/^### /m)
+    .map((part) =>
+      part.startsWith("S5 — ")
+        ? part
+            .replace("`packages/i18n/src/namespaces.ts`, ", "")
+            .replace("`packages/i18n/messages/en-GB/`, ", "")
+        : part,
+    )
+    .join("### "),
+);
+assert.deepEqual(inspectBoard({ current: missingTypedCopyIndex, original, date: today }), [
+  "B14/S5: catalogue work requires permission for its lane-owned typed namespace index",
+]);
+assert.deepEqual(inspectBoard({ current, original, date: today }), []);
+console.log("[control:w2-copy-registration] incomplete declared composition refuses admission");

@@ -164,3 +164,6 @@ This adds no task, balance derivation or adjustment-policy value.
 The mandated logo codec Session permits its API manifest. Dependency-changing Sessions permit their normal lock updates.
 The codec-manifest and renderer-lock controls reject missing permissions. This does not require a lock edit when the installation graph stays unchanged.
 The independent offline existing-lock experiment fails frozen installation for an added external package and passes after a normal lock update. Workspace-only probes that returned success remain advisory.
+
+Catalogue Sessions permit only their required lane-owned typed namespace registration. The named first Rule and Merchant owners remain explicit independently of catalogue-path inference.
+The Rule index-removal control checks the permission. It proves no present MessageKey compiler result or future rendering behavior.
