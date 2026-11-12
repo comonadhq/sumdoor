@@ -741,6 +741,13 @@ const sessionDuties: readonly {
   {
     block: "B16",
     handle: "S9",
+    scope: "section",
+    anchor: "S9 registers that file in lane C's section of `packages/i18n/src/namespaces.ts`",
+    record: "DS-192",
+  },
+  {
+    block: "B16",
+    handle: "S9",
     scope: "gate",
     anchor: "that `main` registers at S9's last merge of `main`",
     record: "B12 Open question 42",
@@ -1461,6 +1468,12 @@ function inspectBoard(input: BoardInput): Diagnostics {
     problems.push("DS-198 lacks the events.md section 1 Envelope clause");
   if (!/^\| DS-192 \|.*\| [^|]*T37 \(#308\)[^|]* \|$/m.test(decisions))
     problems.push("DS-192: the Lands cell does not name T37 (#308)");
+  if (
+    !/^\| DS-192 \|[^\n]*registers it in lane C's section of `packages\/i18n\/src\/namespaces\.ts`/m.test(
+      decisions,
+    )
+  )
+    problems.push("DS-192 lacks the lane C fx namespace crossing");
   if (
     !/^\| DS-208 \|[^\n]*`enabled = false`[^\n]*`nech-ai\/nech#174`[^\n]*\| board \(owner\) \|/m.test(
       decisions,
