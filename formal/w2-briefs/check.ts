@@ -1391,6 +1391,8 @@ function inspectBoard(input: BoardInput): Diagnostics {
     problems.push(`${match[1]}: a decision row cites an audit-internal id`);
   if (!/\| DS-198 \|[^\n]*§1 Envelope says otherwise/.test(decisions))
     problems.push("DS-198 lacks the events.md section 1 Envelope clause");
+  if (!/^\| DS-192 \|.*\| [^|]*T37 \(#308\)[^|]* \|$/m.test(decisions))
+    problems.push("DS-192: the Lands cell does not name T37 (#308)");
   const inbox = docs.get("docs/product/blocks/B19.md") ?? "";
   if (!inbox.includes("T42 for S6 and S7"))
     problems.push("B19: address allocator prerequisite is absent");
