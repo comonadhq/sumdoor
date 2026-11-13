@@ -15,6 +15,7 @@ const CONTROLS = {
   "records-decisions": "[control:records-decisions]",
   "records-tickets": "[control:records-tickets]",
   "records-edges": "[control:records-edges]",
+  "records-address-rows": "[control:records-address-rows]",
   "records-preserve": "[control:records-preserve]",
 } as const;
 
@@ -670,6 +671,54 @@ function checkEdges({ current, base }: RecordInput): string[] {
   return problems;
 }
 
+const RESERVATION_ROW =
+  "| `private.inbox_address_reservations` | `global`, delete · no export (a non-routing hash with no Space or email link, ADR 0027 D1) | T42 before B19/S6 |";
+const GLOSSARY_SENTENCE =
+  "A retired address stays reserved as a private non-routing hash (ADR 0027).";
+const ACCESS_SENTENCE =
+  "`inbox_slug` rotatable. Inbox address → a retired `inbox_slug` stays reserved as a non-routing hash in `private.inbox_address_reservations`, with no Space link (ADR 0027). T42 supplies the one allocator. The Space's";
+const PAYLOADS: readonly (readonly [string, string])[] = [
+  ["`space.created`", "— (Base currency and home country are null at sign-up, DZ-77)"],
+  ["`inbox.address_rotated`", "`rotatedAt`"],
+];
+
+function checkAddressRows({ current, base }: RecordInput): string[] {
+  const problems: string[] = [];
+  const privacy = (current.get(PRIVACY) ?? "").split("\n");
+  const settings = privacy.findIndex((line) => line.startsWith("| `private.platform_settings`, "));
+  if (privacy[settings + 1] !== RESERVATION_ROW) {
+    problems.push(`${PRIVACY} §3 lacks ${RESERVATION_ROW} after the platform settings row`);
+  }
+  if (privacy.length !== (base.get(PRIVACY) ?? "").split("\n").length + 1) {
+    problems.push(`${PRIVACY} changes more than the one reservation row`);
+  }
+  const inbox = tableRow(current.get(GLOSSARY) ?? "", "**Inbox address**")?.[2] ?? "";
+  if (!inbox.endsWith(` (D57). ${GLOSSARY_SENTENCE}`)) {
+    problems.push(`${GLOSSARY} Inbox address does not end with "${GLOSSARY_SENTENCE}"`);
+  }
+  const access = tableRow(current.get(CONTEXT_MAP) ?? "", "**Access** (identity & tenancy)");
+  if (!(access?.[2] ?? "").includes(ACCESS_SENTENCE)) {
+    problems.push(`${CONTEXT_MAP} Access invariants lack "${ACCESS_SENTENCE}"`);
+  }
+  if (
+    access?.[1] !== tableRow(base.get(CONTEXT_MAP) ?? "", "**Access** (identity & tenancy)")?.[1]
+  ) {
+    problems.push(`${CONTEXT_MAP} changes the Access question cell`);
+  }
+  for (const [event, payload] of PAYLOADS) {
+    const now = tableRow(current.get(EVENTS) ?? "", event) ?? [];
+    const then = tableRow(base.get(EVENTS) ?? "", event) ?? [];
+    if (now[2] !== payload) problems.push(`${EVENTS} ${event} payload is not ${payload}`);
+    if (
+      JSON.stringify([...now.slice(0, 2), ...now.slice(3)]) !==
+      JSON.stringify([...then.slice(0, 2), ...then.slice(3)])
+    ) {
+      problems.push(`${EVENTS} ${event} changes a cell other than its payload`);
+    }
+  }
+  return problems;
+}
+
 function removedLines(base: string, current: string): readonly string[] {
   const kept = new Set(current.split("\n"));
   return base.split("\n").filter((line) => !kept.has(line));
@@ -754,6 +803,7 @@ const CHECKS: readonly (readonly [ControlId, (input: RecordInput) => readonly st
   ["records-decisions", checkDecisions],
   ["records-tickets", checkTickets],
   ["records-edges", checkEdges],
+  ["records-address-rows", checkAddressRows],
   ["records-preserve", checkPreserved],
 ];
 

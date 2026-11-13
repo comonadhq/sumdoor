@@ -61,6 +61,7 @@ Each `public` and `private` table's comment ends with its retention clause (ADR 
 | `chats`, `messages`, `tool_calls` | P12M from the chat's last activity, delete · export | B24/S6 |
 | `private.platform_admin`, `private.provider_credentials` | `space_life`, delete · no export | B02/S3 (`provider_credentials` written from B13) |
 | `private.platform_settings`, `private.oauth_clients` | `global`, delete · no export | B02/S3 |
+| `private.inbox_address_reservations` | `global`, delete · no export (a non-routing hash with no Space or email link, ADR 0027 D1) | T42 before B19/S6 |
 | `private.api_keys` | revoked: P90D from `revoked_at`; not revoked with an expiry: P90D from `expires_at`; neither: `space_life`; delete · no export | B02/S3 (written from B05) |
 | `private.oauth_codes` | P1D from `expires_at`, delete · no export | B02/S3 |
 | `private.oauth_tokens` | revoked: P30D from `revoked_at`; otherwise P30D from `refresh_expires_at`; delete · no export | B02/S3 |

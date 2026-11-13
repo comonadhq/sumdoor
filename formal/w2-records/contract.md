@@ -16,6 +16,7 @@ Those three records keep their complete bytes at the fixed base.
 [criterion:REC-decide] Each owner decision has one DS row from DS-187. The row quotes the owner, cites PR #450 and issue #391 and cites no W2 stub section.
 [criterion:REC-tickets] Programme section 6 names T42 to T46 with their issues and the Sessions that each one gates.
 Each gated Session has the matching edge in programme section 5 and in its brief cell (DS-96). The two owner edges of DS-194 and their Unblocks entries are there too.
+[criterion:REC-rows] PRIVACY, the glossary, the context map and the events catalogue carry the ADR 0027 rows, and no other cell of those rows changes.
 [criterion:REC-preserve] No settled decision row, estimate, Session list, wave cell, status cell or unrelated ADR changes.
 `formal/w2-records/Records.tla` and `formal/w2-records/Records.cfg` check `AmendmentRecorded`, `ShapeRequired`, `RowsRecorded`, `TicketsBound`, `EdgesDeclared`, `Preserved`, `AdmittedOnlyAdmissible` and `AdmissionExact`.
 

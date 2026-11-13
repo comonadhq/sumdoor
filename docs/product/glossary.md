@@ -184,7 +184,7 @@
 | Term | Identifier | Meaning | Aliases to avoid |
 |---|---|---|---|
 | **Inbox item** | `inbox_items` | Received email or upload (`type` receipt \| invoice \| statement \| other) with extracted fields, line items, `due_date` and match status. | "document", "invoice" alone, "mail" |
-| **Inbox address** | `spaces.inbox_slug` (+ `inbox_slug_rotated_at`) | Random, rotatable `{slug}@inbox.nech.ai` receiving address (D57). | "forwarding email", "mailbox" |
+| **Inbox address** | `spaces.inbox_slug` (+ `inbox_slug_rotated_at`) | Random, rotatable `{slug}@inbox.nech.ai` receiving address (D57). A retired address stays reserved as a private non-routing hash (ADR 0027). | "forwarding email", "mailbox" |
 | **Match suggestion** | `match_suggestions` | Scored Inbox item ↔ Transaction candidate (name, amount, date, currency scores, confidence); auto-match off until goldens pin it. | "link", "hit" |
 | **Match** | `inbox_match`, `inbox_confirm_match`, `inbox_unmatch` doors | The verb for Inbox item ↔ Transaction; distinct from Merge (duplicates) and Reconcile (statements). | "merge", "reconcile" for this sense |
 | **Extraction** | `packages/documents` (`ExtractionProvider`, `fake` provider in CI) | Multi-pass field and line-item extraction with Claude through AI Gateway (D36). | "OCR" alone, "parsing" |

@@ -20,6 +20,10 @@
       "controls": ["records-tickets", "records-edges", "B03-domain"]
     },
     {
+      "criterion": "REC-rows",
+      "controls": ["records-address-rows"]
+    },
+    {
       "criterion": "REC-preserve",
       "controls": ["records-preserve"]
     }

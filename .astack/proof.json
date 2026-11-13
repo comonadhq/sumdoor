@@ -77,6 +77,26 @@
       "path": "tooling/b03-preservation.test.ts",
       "obligation": "REC-tickets",
       "modelRefs": ["EdgesDeclared", "Preserved"]
+    },
+    {
+      "path": "docs/PRIVACY.md",
+      "obligation": "REC-rows",
+      "modelRefs": ["RowsRecorded", "Preserved"]
+    },
+    {
+      "path": "docs/product/glossary.md",
+      "obligation": "REC-rows",
+      "modelRefs": ["RowsRecorded", "Preserved"]
+    },
+    {
+      "path": "docs/product/domain/context-map.md",
+      "obligation": "REC-rows",
+      "modelRefs": ["RowsRecorded", "Preserved"]
+    },
+    {
+      "path": "docs/product/domain/events.md",
+      "obligation": "REC-rows",
+      "modelRefs": ["RowsRecorded", "Preserved"]
     }
   ],
   "domain": {
@@ -151,7 +171,14 @@
     ],
     "controls": {
       "matrix": "formal/w2-records/spec-drift.json",
-      "criteria": ["REC-shape", "REC-preserve", "REC-amend", "REC-decide", "REC-tickets"]
+      "criteria": [
+        "REC-shape",
+        "REC-preserve",
+        "REC-amend",
+        "REC-decide",
+        "REC-tickets",
+        "REC-rows"
+      ]
     }
   },
   "category": {
