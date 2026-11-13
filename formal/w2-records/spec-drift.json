@@ -1,7 +1,11 @@
 {
   "version": 1,
   "specs": ["formal/w2-records/contract.md"],
-  "tests": ["formal/w2-records/check.ts", "tooling/b03-preservation.test.ts"],
+  "tests": [
+    "formal/w2-records/check.ts",
+    "formal/w2-records/mutations.ts",
+    "tooling/b03-preservation.test.ts"
+  ],
   "links": [
     {
       "criterion": "REC-shape",
@@ -21,7 +25,7 @@
     },
     {
       "criterion": "REC-rows",
-      "controls": ["records-address-rows"]
+      "controls": ["records-address-rows", "records-mutations"]
     },
     {
       "criterion": "REC-preserve",

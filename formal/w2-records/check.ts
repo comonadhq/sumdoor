@@ -19,7 +19,7 @@ const CONTROLS = {
   "records-preserve": "[control:records-preserve]",
 } as const;
 
-type ControlId = keyof typeof CONTROLS;
+export type ControlId = keyof typeof CONTROLS;
 export type Texts = ReadonlyMap<string, string>;
 export type RecordInput = { readonly current: Texts; readonly base: Texts };
 export type Finding = { readonly control: ControlId; readonly problem: string };
@@ -697,6 +697,29 @@ const PAYLOADS: readonly (readonly [string, string])[] = [
   ["`inbox.address_rotated`", "`rotatedAt`"],
 ];
 
+const ACCESS_TARGET = "`inbox_slug` rotatable. The Space's";
+
+function rowChange(
+  where: string,
+  now: readonly string[] | undefined,
+  then: readonly string[] | undefined,
+  index: number,
+  expected: (before: string) => string | undefined,
+): string[] {
+  if (now === undefined || then === undefined) return [`${where}: the row is missing`];
+  const before = then[index];
+  const wanted = before === undefined ? undefined : expected(before);
+  const problems: string[] = [];
+  if (wanted === undefined || now[index] !== wanted) {
+    problems.push(`${where}: cell ${index} is not "${wanted ?? "its expected text"}"`);
+  }
+  const others = (cells: readonly string[]) => cells.filter((_, at) => at !== index);
+  if (JSON.stringify(others(now)) !== JSON.stringify(others(then))) {
+    problems.push(`${where}: a cell other than cell ${index} changes`);
+  }
+  return problems;
+}
+
 function checkAddressRows({ current, base }: RecordInput): string[] {
   const problems: string[] = [];
   const privacy = (current.get(PRIVACY) ?? "").split("\n");
@@ -707,29 +730,29 @@ function checkAddressRows({ current, base }: RecordInput): string[] {
   if (privacy.length !== (base.get(PRIVACY) ?? "").split("\n").length + 1) {
     problems.push(`${PRIVACY} changes more than the one reservation row`);
   }
-  const inbox = tableRow(current.get(GLOSSARY) ?? "", "**Inbox address**")?.[2] ?? "";
-  if (!inbox.endsWith(` (D57). ${GLOSSARY_SENTENCE}`)) {
-    problems.push(`${GLOSSARY} Inbox address does not end with "${GLOSSARY_SENTENCE}"`);
-  }
-  const access = tableRow(current.get(CONTEXT_MAP) ?? "", "**Access** (identity & tenancy)");
-  if (!(access?.[2] ?? "").includes(ACCESS_SENTENCE)) {
-    problems.push(`${CONTEXT_MAP} Access invariants lack "${ACCESS_SENTENCE}"`);
-  }
-  if (
-    access?.[1] !== tableRow(base.get(CONTEXT_MAP) ?? "", "**Access** (identity & tenancy)")?.[1]
-  ) {
-    problems.push(`${CONTEXT_MAP} changes the Access question cell`);
-  }
+  const row = (path: string, key: string) => [
+    tableRow(current.get(path) ?? "", key),
+    tableRow(base.get(path) ?? "", key),
+  ];
+  const [inboxNow, inboxThen] = row(GLOSSARY, "**Inbox address**");
+  problems.push(
+    ...rowChange(
+      `${GLOSSARY} Inbox address`,
+      inboxNow,
+      inboxThen,
+      2,
+      (before) => `${before} ${GLOSSARY_SENTENCE}`,
+    ),
+  );
+  const [accessNow, accessThen] = row(CONTEXT_MAP, "**Access** (identity & tenancy)");
+  problems.push(
+    ...rowChange(`${CONTEXT_MAP} Access`, accessNow, accessThen, 2, (before) =>
+      before.includes(ACCESS_TARGET) ? before.replace(ACCESS_TARGET, ACCESS_SENTENCE) : undefined,
+    ),
+  );
   for (const [event, payload] of PAYLOADS) {
-    const now = tableRow(current.get(EVENTS) ?? "", event) ?? [];
-    const then = tableRow(base.get(EVENTS) ?? "", event) ?? [];
-    if (now[2] !== payload) problems.push(`${EVENTS} ${event} payload is not ${payload}`);
-    if (
-      JSON.stringify([...now.slice(0, 2), ...now.slice(3)]) !==
-      JSON.stringify([...then.slice(0, 2), ...then.slice(3)])
-    ) {
-      problems.push(`${EVENTS} ${event} changes a cell other than its payload`);
-    }
+    const [now, then] = row(EVENTS, event);
+    problems.push(...rowChange(`${EVENTS} ${event}`, now, then, 2, () => payload));
   }
   return problems;
 }
@@ -833,7 +856,7 @@ function readCurrent(path: string): string | undefined {
   return existsSync(full) ? readFileSync(full, "utf8") : undefined;
 }
 
-if (import.meta.main) {
+export function readRecordInput(): RecordInput {
   const git = (args: readonly string[]) =>
     execFileSync("git", ["-C", ROOT, ...args], { encoding: "utf8", maxBuffer: 1 << 26 });
   const listed = new Set(git(["ls-tree", "-r", "--name-only", BASE, "--", ...PATHS]).split("\n"));
@@ -846,7 +869,11 @@ if (import.meta.main) {
         return text === undefined ? [] : [[path, text] as const];
       }),
     );
-  const findings = inspectRecords({ current: texts(readCurrent), base: texts(readBase) });
+  return { current: texts(readCurrent), base: texts(readBase) };
+}
+
+if (import.meta.main) {
+  const findings = inspectRecords(readRecordInput());
   for (const [control, marker] of Object.entries(CONTROLS)) {
     const own = findings.filter((finding) => finding.control === control);
     console.log(`${marker} ${own.length === 0 ? "pass" : `fail (${own.length})`}`);
