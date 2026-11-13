@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { dropParentheses } from "../../tooling/docs-check/briefs";
 import { type Edge, parseBriefSessions, parseDependsOn } from "../../tooling/forecast/graph";
@@ -44,12 +44,7 @@ const B04 = "docs/product/blocks/B04.md";
 const W2_BLOCKS = ["B14", "B15", "B16", "B17", "B18", "B19"] as const;
 const briefPath = (block: string) => `docs/product/blocks/${block}.md`;
 
-const UNCHANGED_ADRS = [
-  "docs/adr/0001-nech-is-original-code-with-no-upstream.md",
-  "docs/adr/0009-rls-first-ladder-private-schema-roles-superadmin.md",
-  "docs/adr/0010-adr-process.md",
-  "docs/adr/0022-every-table-declares-its-retention-and-a-space-leaves-through-one-erasure-saga.md",
-] as const;
+const ADR_FILE = /^docs\/adr\/\d{4}-[a-z0-9-]+\.md$/;
 
 export const PATHS: readonly string[] = [
   ADR_0005,
@@ -66,7 +61,6 @@ export const PATHS: readonly string[] = [
   PERSONAS_SQL,
   DEPLOYMENT,
   B04,
-  ...UNCHANGED_ADRS,
   ...W2_BLOCKS.map(briefPath),
 ];
 
@@ -926,8 +920,22 @@ function checkPreserved({ current, base }: RecordInput): string[] {
     }
     problems.push(...checkRule(path, rule, before, after));
   }
-  for (const path of UNCHANGED_ADRS) {
-    if (current.get(path) !== base.get(path)) problems.push(`${path} changed`);
+  const adrs = (texts: Texts) => [...texts.keys()].filter((path) => ADR_FILE.test(path));
+  const allocated = /Reserved numbers: 0001–(\d{4}) are allocated/.exec(base.get(ADR_INDEX) ?? "");
+  if (adrs(base).length !== Number(allocated?.[1])) {
+    problems.push(
+      `the control read ${adrs(base).length} base ADRs, not the ${allocated?.[1]} that the base index allocates`,
+    );
+  }
+  for (const path of adrs(base)) {
+    if (path !== ADR_0005 && current.get(path) !== base.get(path)) {
+      problems.push(`${path} changed or is gone`);
+    }
+  }
+  for (const path of adrs(current)) {
+    if (!base.has(path) && path !== ADR_0027 && path !== ADR_0028) {
+      problems.push(`${path} is an ADR that this PR does not hold`);
+    }
   }
   const amended = (current.get(ADR_0005) ?? "")
     .split("\n")
@@ -986,12 +994,18 @@ function readCurrent(path: string): string | undefined {
 export function readRecordInput(): RecordInput {
   const git = (args: readonly string[]) =>
     execFileSync("git", ["-C", ROOT, ...args], { encoding: "utf8", maxBuffer: 1 << 26 });
-  const listed = new Set(git(["ls-tree", "-r", "--name-only", BASE, "--", ...PATHS]).split("\n"));
+  const isAdr = (path: string) => ADR_FILE.test(path);
+  const baseAdrs = git(["ls-tree", "--name-only", BASE, "docs/adr/"]).split("\n").filter(isAdr);
+  const currentAdrs = readdirSync(join(ROOT, "docs/adr"))
+    .map((name) => `docs/adr/${name}`)
+    .filter(isAdr);
+  const paths = [...new Set([...PATHS, ...baseAdrs, ...currentAdrs])];
+  const listed = new Set(git(["ls-tree", "-r", "--name-only", BASE, "--", ...paths]).split("\n"));
   const readBase = (path: string) =>
     listed.has(path) ? git(["show", `${BASE}:${path}`]) : undefined;
   const texts = (read: (path: string) => string | undefined): Texts =>
     new Map(
-      PATHS.flatMap((path) => {
+      paths.flatMap((path) => {
         const text = read(path);
         return text === undefined ? [] : [[path, text] as const];
       }),

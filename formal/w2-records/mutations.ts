@@ -86,6 +86,20 @@ const MUTATIONS: readonly Mutation[] = [
     from: "| DZ-1 | Destination = decisions locked",
     to: "| DZ-1 | Destination = decisions open",
   },
+  {
+    name: "the title of ADR 0003, which no record of this PR edits",
+    control: "records-preserve",
+    path: "docs/adr/0003-money-is-bigint-minor-units-with-an-fx-snapshot-and-sql-is-the-schema-source.md",
+    from: "# 0003 — Money is `bigint` minor units",
+    to: "# 0003 — Money is `numeric` minor units",
+  },
+  {
+    name: "the title of ADR 0010, the process record",
+    control: "records-preserve",
+    path: "docs/adr/0010-adr-process.md",
+    from: "# 0010 — ADRs carry a status legend",
+    to: "# 0010 — ADRs carry no status legend",
+  },
 ];
 
 const input = readRecordInput();
