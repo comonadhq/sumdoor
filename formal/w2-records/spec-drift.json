@@ -29,7 +29,7 @@
     },
     {
       "criterion": "REC-preserve",
-      "controls": ["records-preserve"]
+      "controls": ["records-preserve", "records-mutations"]
     }
   ],
   "exemptions": []

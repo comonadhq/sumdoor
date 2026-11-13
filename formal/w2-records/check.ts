@@ -757,24 +757,155 @@ function checkAddressRows({ current, base }: RecordInput): string[] {
   return problems;
 }
 
-function removedLines(base: string, current: string): readonly string[] {
-  const kept = new Set(current.split("\n"));
-  return base.split("\n").filter((line) => !kept.has(line));
+function lineDiff(base: string, current: string) {
+  const left = new Map<string, number>();
+  for (const line of base.split("\n")) left.set(line, (left.get(line) ?? 0) + 1);
+  const added: string[] = [];
+  for (const line of current.split("\n")) {
+    const count = left.get(line) ?? 0;
+    if (count > 0) left.set(line, count - 1);
+    else added.push(line);
+  }
+  const removed = [...left].flatMap(([line, count]) => Array.from({ length: count }, () => line));
+  return { added, removed };
 }
 
-const MAY_CHANGE: Readonly<Record<string, readonly string[]>> = {
-  [LOG]: ["**What:** every product and programme decision", "Status values:", "Rows DZ-73…DZ-84"],
-  [PROGRAMME]: [
-    "| T (task, owner/AFK) |",
-    ...W2_BLOCKS.map((block) => `| [${block}](./blocks/${block}.md) |`),
-  ],
-  [ADR_INDEX]: ["Reserved numbers:"],
-  [PRIVACY]: [],
-  [GLOSSARY]: ["| **Inbox address** |"],
-  [CONTEXT_MAP]: ["| **Access** (identity & tenancy) |"],
-  [EVENTS]: ["| `space.created` |", "| `inbox.address_rotated` |"],
-  ...Object.fromEntries(W2_BLOCKS.map((block) => [briefPath(block), ["| milestone `"]])),
+type Restore = (line: string, base: string) => string;
+type FileRule = {
+  readonly edits: readonly (readonly [string, Restore])[];
+  readonly newLines: readonly string[];
 };
+
+const swap =
+  (pairs: readonly (readonly [string, string])[]): Restore =>
+  (line) =>
+    pairs.reduce((text, [now, then]) => text.replace(now, then), line);
+
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+
+function restoreGlance(key: string, block: string, dependsAt: number, unblocksAt: number): Restore {
+  return (line, base) => {
+    const then = base.split("\n").find((candidate) => candidate.startsWith(key));
+    if (then === undefined) return line;
+    const cells = line.slice(2, -2).split(" | ");
+    const baseDepends = then.slice(2, -2).split(" | ")[dependsAt] ?? "";
+    const restored = cells.map((value, at) => {
+      if (at === dependsAt && value.startsWith(`${baseDepends}; `)) return baseDepends;
+      const entry = OWNER_UNBLOCKS[block];
+      if (at !== unblocksAt || entry === undefined) return value;
+      return value.replace(new RegExp(`${escapeRegExp(entry)}(?: \\([^()]*\\))?, `), "");
+    });
+    return `| ${restored.join(" | ")} |`;
+  };
+}
+
+const RULES: Readonly<Record<string, FileRule>> = {
+  [LOG]: {
+    edits: [
+      [
+        "**What:** every product and programme decision",
+        swap([
+          ["The 93 settled decisions", "The 92 settled decisions"],
+          [" DZ-93 is the owner's own decision of 2026-11-12.", ""],
+        ]),
+      ],
+      [
+        "Status values:",
+        swap([
+          [
+            "2026-11-01 for DZ-91, 2026-11-03 for DZ-92, or 2026-11-12 for DZ-93.",
+            "2026-11-01 for DZ-91, or 2026-11-03 for DZ-92.",
+          ],
+          [
+            " · **board (owner)** = the owner's own answer to a board question, recorded by the board (§6, DS-187 on)",
+            "",
+          ],
+        ]),
+      ],
+      ["Rows DZ-73…DZ-84", swap([[` ${LOG_HEADER_SENTENCES[3]}`, ""]])],
+    ],
+    newLines: ["| DZ-93 |", ...OWNER_DECISIONS.map((spec) => `| ${spec.id} |`)],
+  },
+  [PROGRAMME]: {
+    edits: [
+      ["| T (task, owner/AFK) |", (line) => line.replace(/ · T42 \(#392\) .*(?= \| — \|$)/, "")],
+      ...W2_BLOCKS.map((block): readonly [string, Restore] => {
+        const key = `| [${block}](./blocks/${block}.md) |`;
+        return [key, restoreGlance(key, block, 4, 5)];
+      }),
+    ],
+    newLines: [],
+  },
+  [ADR_INDEX]: {
+    edits: [
+      [
+        "Reserved numbers:",
+        swap([
+          ["0001–0028 are allocated", "0001–0026 are allocated"],
+          [
+            " The W2 board takes 0027 for permanent Inbox-address reservation (DS-188). It also takes 0028 for DZ-93, which DS-192 applies. It amends ADR 0005 D4 as a new record because 0005 has a `Landed:` line (ADR 0010 D6), and 0005 carries `Amended by: 0028`.",
+            "",
+          ],
+          ["**0029 is the next free number**", "**0027 is the next free number**"],
+        ]),
+      ],
+    ],
+    newLines: ["| [0027](./0027-", "| [0028](./0028-"],
+  },
+  [PRIVACY]: { edits: [], newLines: [RESERVATION_ROW] },
+  [GLOSSARY]: {
+    edits: [["| **Inbox address** |", swap([[` ${GLOSSARY_SENTENCE}`, ""]])]],
+    newLines: [],
+  },
+  [CONTEXT_MAP]: {
+    edits: [["| **Access** (identity & tenancy) |", swap([[ACCESS_SENTENCE, ACCESS_TARGET]])]],
+    newLines: [],
+  },
+  [EVENTS]: {
+    edits: [
+      ["| `space.created` |", swap([["| — (Base currency", "| `inboxSlug` (Base currency"]])],
+      [
+        "| `inbox.address_rotated` |",
+        swap([[" · B19 | `rotatedAt` |", " · B19 | `oldSlugHash`, `rotatedAt` |"]]),
+      ],
+    ],
+    newLines: [],
+  },
+  ...Object.fromEntries(
+    W2_BLOCKS.map((block) => [
+      briefPath(block),
+      { edits: [["| milestone `", restoreGlance("| milestone `", block, 5, 6)]], newLines: [] },
+    ]),
+  ),
+};
+
+function checkRule(path: string, rule: FileRule, base: string, current: string): string[] {
+  const problems: string[] = [];
+  const { added, removed } = lineDiff(base, current);
+  const pool = [...removed];
+  const seen = new Map<string, number>();
+  for (const line of added) {
+    const fresh = rule.newLines.find((prefix) => line.startsWith(prefix));
+    if (fresh !== undefined) {
+      seen.set(fresh, (seen.get(fresh) ?? 0) + 1);
+      continue;
+    }
+    const edit = rule.edits.find(([prefix]) => line.startsWith(prefix));
+    const restored = edit === undefined ? undefined : edit[1](line, base);
+    const at = restored === undefined ? -1 : pool.indexOf(restored);
+    if (at === -1)
+      problems.push(
+        `${path} adds or changes a line beyond its allowed edits: ${line.slice(0, 120)}`,
+      );
+    else pool.splice(at, 1);
+  }
+  for (const prefix of rule.newLines) {
+    if (seen.get(prefix) !== 1) problems.push(`${path} does not add exactly one line "${prefix}…"`);
+  }
+  for (const line of pool)
+    problems.push(`${path} drops a line it must keep: ${line.slice(0, 120)}`);
+  return problems;
+}
 
 const GLANCE_KEPT = ["Issues", "ADRs", "Contexts", "Wave · lane", "Estimate", "Status"] as const;
 const LEDGER_KEPT = ["Block", "Title", "Wave·lane", "Estimate (sessions)", "Status"] as const;
@@ -786,18 +917,14 @@ function keptCells(text: string, heading: RegExp, columns: readonly string[], wh
 
 function checkPreserved({ current, base }: RecordInput): string[] {
   const problems: string[] = [];
-  for (const [path, allowed] of Object.entries(MAY_CHANGE)) {
+  for (const [path, rule] of Object.entries(RULES)) {
     const before = base.get(path);
     const after = current.get(path);
     if (before === undefined || after === undefined) {
       problems.push(`${path} is missing at the base or in the candidate`);
       continue;
     }
-    for (const line of removedLines(before, after)) {
-      if (!allowed.some((prefix) => line.startsWith(prefix))) {
-        problems.push(`${path} changes or drops a line it must keep: ${line.slice(0, 120)}`);
-      }
-    }
+    problems.push(...checkRule(path, rule, before, after));
   }
   for (const path of UNCHANGED_ADRS) {
     if (current.get(path) !== base.get(path)) problems.push(`${path} changed`);

@@ -11,6 +11,10 @@ type Mutation = {
 const GLOSSARY = "docs/product/glossary.md";
 const CONTEXT_MAP = "docs/product/domain/context-map.md";
 
+const LOG = "docs/product/decision-log.md";
+const ROW_0028 =
+  "staging lists only the nightly fake Salt Edge refresh | Proposed | B16 | Platform · Connections |";
+
 const MUTATIONS: readonly Mutation[] = [
   {
     name: "glossary Inbox address aliases",
@@ -39,6 +43,48 @@ const MUTATIONS: readonly Mutation[] = [
     path: CONTEXT_MAP,
     from: "User → one Space, locale/tz/formats (D16).",
     to: "User → one Space (D16).",
+  },
+  {
+    name: "a new Session line in the B14 Sessions list",
+    control: "records-preserve",
+    path: "docs/product/blocks/B14.md",
+    from: "- **S8** Named tests I2 (incl.",
+    to: "- **S9** An extra Session.\n- **S8** Named tests I2 (incl.",
+  },
+  {
+    name: "the last cell of the programme ticket row",
+    control: "records-preserve",
+    path: "docs/product/programme.md",
+    from: "→ B18/S5 | — |",
+    to: "→ B18/S5 | B99 |",
+  },
+  {
+    name: "a settled sentence of the decision-log section 1 lead",
+    control: "records-preserve",
+    path: LOG,
+    from: "It closes P4.",
+    to: "It closes P5.",
+  },
+  {
+    name: "a settled clause of the decision-log Status values line",
+    control: "records-preserve",
+    path: LOG,
+    from: "0003 money + schema source",
+    to: "0003 money and schema source",
+  },
+  {
+    name: "an extra ADR index row",
+    control: "records-preserve",
+    path: "docs/adr/README.md",
+    from: ROW_0028,
+    to: `${ROW_0028}\n| [0029](./0029-an-extra-record.md) | An extra record | Proposed | B99 | — |`,
+  },
+  {
+    name: "a settled DZ-1 row",
+    control: "records-preserve",
+    path: LOG,
+    from: "| DZ-1 | Destination = decisions locked",
+    to: "| DZ-1 | Destination = decisions open",
   },
 ];
 
