@@ -90,7 +90,7 @@ The ADR remains Proposed until its landing conditions hold under ADR 0010.
 - Harder: the reservation table grows by one hash per committed allocation, and a hash collision refuses a free slug.
 - Forbidden: a write to `private.inbox_address_reservations` outside the allocator and a delete of a reservation. An event, an Activity or an email never holds an Inbox address or its hash.
 - Migrations: T42's spine migration, at the `ops` minute decade, creates the table and the allocator with its one EXECUTE grant. It changes `private.handle_new_user()` to call the allocator and reserves every current `spaces.inbox_slug` before the allocator is enabled.
-- Tests that prove it: T42 adds `packages/supabase/supabase/tests/inbox-address-reservations.test.sql`. It covers the grants, FORCE RLS, the reservation of every current slug, a forced candidate collision, exhaustion with `23505` and rollback. B19/S7 proves rotation, retired-address refusal and Undo on its Doors. B19/S8's named tests prove sign-up routing and that reservations remain after erasure.
+- Tests that prove it: T42 adds `packages/supabase/supabase/tests/inbox-address-reservations.test.sql`. It covers the grants, FORCE RLS and the reservation of every current slug. It also covers a sign-up slug that the table holds, a forced candidate collision, exhaustion with `23505` and rollback. B19/S7 proves rotation, retired-address refusal and Undo on its Doors. B19/S8's named tests prove sign-up routing and that reservations remain after erasure.
 
 ## Alternatives considered
 

@@ -107,6 +107,7 @@ const ADR_0027_SPEC: AdrSpec = {
     "Exhaustion raises `23505`.",
     "Published creation and rotation events and their retained Activities carry neither an Inbox address nor its hash.",
     "An Undo cannot reactivate a retired address.",
+    "It also covers a sign-up slug that the table holds, a forced candidate collision, exhaustion with `23505` and rollback.",
     "The `space.created` and `inbox.address_rotated` rows of `docs/product/domain/events.md` hold these redacted payloads.",
   ],
   indexRow:
