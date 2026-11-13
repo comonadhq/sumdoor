@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "specs": ["formal/w2-records/contract.md"],
+  "tests": ["formal/w2-records/check.ts"],
+  "links": [
+    { "criterion": "REC-shape", "controls": ["records-adr-0027"] },
+    { "criterion": "REC-preserve", "controls": ["records-preserve"] }
+  ],
+  "exemptions": []
+}

@@ -1,22 +1,27 @@
 {
   "version": 1,
-  "change": "B03 scanner evidence and one bounded renewed review",
-  "base": "fa07e201fa1fe6a02145ed39a54e9ddb2586665f",
+  "change": "W2 board records: settled owner decisions, two ADRs and five spine tickets",
+  "base": "71e73e76335475fd6913a81ad2a0cd0486eb1cb8",
   "scope": [
     {
-      "path": "docs/product/blocks/B03.md",
-      "obligation": "BOARD-admission",
-      "modelRefs": ["Prerequisites", "Evidence", "History", "Bounded", "Clean"]
-    },
-    {
       "path": ".astack/proof.json",
-      "obligation": "BOARD-admission",
-      "modelRefs": ["Prerequisites", "Evidence", "History", "Bounded", "Clean"]
+      "obligation": "REC-preserve",
+      "modelRefs": ["Classify", "Preserved", "AdmissionExact"]
     },
     {
-      "path": "formal/b03-board/**",
-      "obligation": "BOARD-admission",
-      "modelRefs": ["Prerequisites", "Evidence", "History", "Bounded", "Clean"]
+      "path": "formal/w2-records/**",
+      "obligation": "REC-shape",
+      "modelRefs": ["Classify", "AdmissionExact"]
+    },
+    {
+      "path": "docs/adr/0027-inbox-addresses-remain-reserved-after-retirement.md",
+      "obligation": "REC-shape",
+      "modelRefs": ["ShapeRequired", "Classify"]
+    },
+    {
+      "path": "docs/adr/README.md",
+      "obligation": "REC-shape",
+      "modelRefs": ["ShapeRequired", "Preserved"]
     }
   ],
   "domain": {
@@ -26,60 +31,72 @@
       "path": "tooling/markdown.ts",
       "symbol": "Section"
     },
-    "terms": ["Gate", "Session", "Space", "Category"],
+    "terms": ["Session", "Gate", "Space", "Inbox address", "Rule"],
     "invariants": [
       {
-        "name": "Prerequisites",
-        "modelRef": "Prerequisites"
+        "name": "AmendmentRecorded",
+        "modelRef": "AmendmentRecorded"
       },
       {
-        "name": "Evidence",
-        "modelRef": "Evidence"
+        "name": "ShapeRequired",
+        "modelRef": "ShapeRequired"
       },
       {
-        "name": "History",
-        "modelRef": "History"
+        "name": "RowsRecorded",
+        "modelRef": "RowsRecorded"
       },
       {
-        "name": "Bounded",
-        "modelRef": "Bounded"
+        "name": "TicketsBound",
+        "modelRef": "TicketsBound"
       },
       {
-        "name": "Clean",
-        "modelRef": "Clean"
+        "name": "EdgesDeclared",
+        "modelRef": "EdgesDeclared"
+      },
+      {
+        "name": "Preserved",
+        "modelRef": "Preserved"
+      },
+      {
+        "name": "AdmittedOnlyAdmissible",
+        "modelRef": "AdmittedOnlyAdmissible"
+      },
+      {
+        "name": "AdmissionExact",
+        "modelRef": "AdmissionExact"
       }
     ],
     "adrs": [
       {
-        "file": "docs/adr/0005-trigger-jobs-over-api-services-one-migration-runner-per-runtime-secrets.md",
+        "file": "docs/adr/0022-every-table-declares-its-retention-and-a-space-leaves-through-one-erasure-saga.md",
         "decision": "D1",
         "ratification": {
           "kind": "integrated-proposal",
           "process": {
             "file": "docs/adr/0010-adr-process.md",
-            "decision": "D4"
+            "decision": "D6"
           },
-          "integratedAt": "fa07e201fa1fe6a02145ed39a54e9ddb2586665f",
-          "proofRecord": "formal/b03-board/contract.md"
+          "integratedAt": "71e73e76335475fd6913a81ad2a0cd0486eb1cb8",
+          "proofRecord": "formal/w2-records/contract.md"
         }
       },
       {
-        "file": "docs/adr/0005-trigger-jobs-over-api-services-one-migration-runner-per-runtime-secrets.md",
-        "decision": "D3",
+        "file": "docs/adr/0009-rls-first-ladder-private-schema-roles-superadmin.md",
+        "decision": "D5",
         "ratification": {
           "kind": "integrated-proposal",
           "process": {
             "file": "docs/adr/0010-adr-process.md",
-            "decision": "D4"
+            "decision": "D6"
           },
-          "integratedAt": "fa07e201fa1fe6a02145ed39a54e9ddb2586665f",
-          "proofRecord": "formal/b03-board/contract.md"
+          "integratedAt": "71e73e76335475fd6913a81ad2a0cd0486eb1cb8",
+          "proofRecord": "formal/w2-records/contract.md"
         }
       }
     ],
     "controls": {
-      "matrix": "formal/b03-board/spec-drift.json",
-      "criteria": ["BOARD-admission", "BOARD-cap"]
+      "matrix": "formal/w2-records/spec-drift.json",
+      "criteria": ["REC-shape", "REC-preserve"]
     }
   },
   "category": {
@@ -88,138 +105,147 @@
     },
     "objects": [
       {
-        "name": "Brief",
+        "name": "RecordInput",
         "link": {
-          "path": "tooling/markdown.ts",
-          "symbol": "sectionAt"
+          "path": "formal/w2-records/check.ts",
+          "symbol": "RecordInput"
         }
       },
       {
-        "name": "Section",
+        "name": "Diagnostics",
         "link": {
-          "path": "tooling/markdown.ts",
-          "symbol": "Section"
+          "path": "formal/w2-records/check.ts",
+          "symbol": "Diagnostics"
         }
       }
     ],
     "arrows": [
       {
-        "name": "sectionAt",
-        "from": "Brief",
-        "to": "Section",
+        "name": "inspectRecords",
+        "from": "RecordInput",
+        "to": "Diagnostics",
         "link": {
-          "path": "tooling/markdown.ts",
-          "symbol": "sectionAt"
+          "path": "formal/w2-records/check.ts",
+          "symbol": "inspectRecords"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Equal section lines and complete preservation of the original brief prefix.",
+    "equality": "Equal ordered findings, each tagged with its control, for equal candidate and base texts.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "A single existing pure document arrow adds no custom composition operator, functor, or monad."
+        "reason": "One pure document arrow adds no custom composition operator, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "A single existing pure document arrow adds no custom composition operator, functor, or monad."
+        "reason": "One pure document arrow adds no custom composition operator, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "A single existing pure document arrow adds no custom composition operator, functor, or monad."
+        "reason": "One pure document arrow adds no custom composition operator, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "A single existing pure document arrow adds no custom composition operator, functor, or monad."
+        "reason": "One pure document arrow adds no custom composition operator, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "A single existing pure document arrow adds no custom composition operator, functor, or monad."
+        "reason": "One pure document arrow adds no custom composition operator, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "A single existing pure document arrow adds no custom composition operator, functor, or monad."
+        "reason": "One pure document arrow adds no custom composition operator, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "A single existing pure document arrow adds no custom composition operator, functor, or monad."
+        "reason": "One pure document arrow adds no custom composition operator, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "A single existing pure document arrow adds no custom composition operator, functor, or monad."
+        "reason": "One pure document arrow adds no custom composition operator, functor or monad."
       }
     ],
-    "typedWitness": "tooling/ledger.ts"
+    "typedWitness": "formal/w2-records/check.ts"
   },
   "abstraction": {
-    "hides": "Fence handling and section boundaries in the existing document reader.",
+    "hides": "Markdown section, table and row parsing of the governing records and their base texts.",
     "callersKnow": [
-      "Pass brief text, one heading, and a diagnostic name.",
-      "Missing or duplicate headings throw at the document edge."
+      "Supply the candidate texts and the texts at the fixed base.",
+      "Each finding names its control, and an empty list admits the records."
     ],
-    "deletionTest": "Deleting sectionAt duplicates the existing section reader; this change introduces no application layer.",
+    "deletionTest": "Deleting inspectRecords would put the same record and preservation rules into each control run. It adds no application layer.",
     "alternatives": [
       {
-        "name": "Treat green scanner tests as completeness",
-        "rejectedBecause": "The five corroborated failures remain despite the green suite."
+        "name": "Land the six brief expansions with the records",
+        "rejectedBecause": "The owner chose to split the records from the expansions and to expand each block just in time."
       },
       {
-        "name": "Start another run without prerequisites",
-        "rejectedBecause": "The owner permits only one run after both prerequisites merge."
+        "name": "Trust the docs gates alone",
+        "rejectedBecause": "No docs gate checks ADR 0010 D3 shape, the DZ row of an amending ADR or ticket edge parity."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/markdown.ts",
-          "symbol": "sectionAt"
+          "path": "formal/w2-records/check.ts",
+          "symbol": "inspectRecords"
         },
-        "modelAction": "Start"
+        "modelAction": "Classify"
       }
     ],
     "omitted": [
-      "The reader resolves the record, while semantic review establishes its meaning.",
-      "Scanner implementation, SQL semantics, roles, RLS, CI, and actual review execution remain outside this model."
+      "Natural-language truth of each record sentence needs independent semantic review.",
+      "The allocator, the cron gate, the consumer hook and every Session result are future runtime work.",
+      "No hardening, Shipping, readiness or merge authority follows from this finite model."
     ]
   },
   "model": {
-    "module": "formal/b03-board/Board.tla",
-    "config": "formal/b03-board/Board.cfg",
+    "module": "formal/w2-records/Records.tla",
+    "config": "formal/w2-records/Records.cfg",
     "dependencies": [],
     "bounds": [
-      "Two prerequisite bits, five evidence bits, and one retained-history bit.",
-      "One renewed run and review iterations zero through two.",
-      "One dirty bit records a repair after the last review."
+      "Five ticket identities, as two subsets for ticket rows and Depends-on edges.",
+      "Six Boolean record facts and three stages. No fairness or liveness claim."
     ],
     "fairness": [],
-    "invariants": ["TypeOK", "Prerequisites", "Evidence", "History", "Bounded", "Clean"],
+    "invariants": [
+      "TypeOK",
+      "AmendmentRecorded",
+      "ShapeRequired",
+      "RowsRecorded",
+      "TicketsBound",
+      "EdgesDeclared",
+      "Preserved",
+      "AdmittedOnlyAdmissible",
+      "AdmissionExact"
+    ],
     "properties": []
   },
   "negative": {
-    "file": "formal/b03-board/Board.tla",
-    "action": "Start",
-    "original": "/\\ board /\\ studio",
-    "replacement": "/\\ TRUE",
-    "defect": "A renewed run starts before both prerequisite merges.",
+    "file": "formal/w2-records/Records.tla",
+    "action": "Classify",
+    "original": "(amends => (dzRow /\\ amendedBy))",
+    "replacement": "TRUE",
+    "defect": "An ADR that amends a record with a Landed line is admitted with no DZ row and no Amended by line.",
     "expect": {
       "kind": "invariant",
-      "name": "Prerequisites"
+      "name": "AmendmentRecorded"
     }
   },
   "limits": [
-    "Finite admission safety only; no liveness claim.",
-    "Evidence bits assume truthful independently reviewed paired controls.",
-    "No static scanner completeness, TypeScript interpretation, SQL completeness, runtime permissions, or RLS claim.",
-    "The procedure abstracts reviews, not a review runner or its report truth.",
-    "No hosted CI, Shipping, readiness, or merge result follows."
+    "Finite document admission safety only. Authentic parsed texts and truthful semantic review remain assumptions.",
+    "The model proves no database allocator, cron gate, consumer hook or Session result.",
+    "The docs:check brief-shape leg is red on main for the six W2 stubs and stays red until their board PRs expand them.",
+    "No hosted CI, hardening, Shipping, readiness or merge result follows."
   ]
 }
