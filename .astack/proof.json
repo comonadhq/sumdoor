@@ -22,6 +22,21 @@
       "path": "docs/adr/README.md",
       "obligation": "REC-shape",
       "modelRefs": ["ShapeRequired", "Preserved"]
+    },
+    {
+      "path": "docs/adr/0028-a-cron-also-runs-when-the-allowlist-names-it-and-staging-lists-only-the-nightly-fake-refresh.md",
+      "obligation": "REC-shape",
+      "modelRefs": ["ShapeRequired", "AmendmentRecorded"]
+    },
+    {
+      "path": "docs/adr/0005-trigger-jobs-over-api-services-one-migration-runner-per-runtime-secrets.md",
+      "obligation": "REC-amend",
+      "modelRefs": ["AmendmentRecorded", "Preserved"]
+    },
+    {
+      "path": "docs/product/decision-log.md",
+      "obligation": "REC-amend",
+      "modelRefs": ["AmendmentRecorded", "RowsRecorded", "Preserved"]
     }
   ],
   "domain": {
@@ -96,7 +111,7 @@
     ],
     "controls": {
       "matrix": "formal/w2-records/spec-drift.json",
-      "criteria": ["REC-shape", "REC-preserve"]
+      "criteria": ["REC-shape", "REC-preserve", "REC-amend"]
     }
   },
   "category": {

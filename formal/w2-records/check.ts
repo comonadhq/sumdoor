@@ -8,6 +8,8 @@ const ROOT = resolve(import.meta.dir, "../..");
 
 const CONTROLS = {
   "records-adr-0027": "[control:records-adr-0027]",
+  "records-adr-0028": "[control:records-adr-0028]",
+  "records-amendment": "[control:records-amendment]",
   "records-preserve": "[control:records-preserve]",
 } as const;
 
@@ -20,6 +22,8 @@ export type Diagnostics = readonly Finding[];
 const ADR_0005 =
   "docs/adr/0005-trigger-jobs-over-api-services-one-migration-runner-per-runtime-secrets.md";
 const ADR_0027 = "docs/adr/0027-inbox-addresses-remain-reserved-after-retirement.md";
+const ADR_0028 =
+  "docs/adr/0028-a-cron-also-runs-when-the-allowlist-names-it-and-staging-lists-only-the-nightly-fake-refresh.md";
 const ADR_INDEX = "docs/adr/README.md";
 const LOG = "docs/product/decision-log.md";
 const PROGRAMME = "docs/product/programme.md";
@@ -29,6 +33,8 @@ const CONTEXT_MAP = "docs/product/domain/context-map.md";
 const EVENTS = "docs/product/domain/events.md";
 const SPACES_SQL = "packages/supabase/supabase/schemas/04_spaces.sql";
 const PERSONAS_SQL = "packages/supabase/supabase/tests/personas.test.sql";
+const DEPLOYMENT = "docs/DEPLOYMENT.md";
+const B04 = "docs/product/blocks/B04.md";
 const W2_BLOCKS = ["B14", "B15", "B16", "B17", "B18", "B19"] as const;
 const briefPath = (block: string) => `docs/product/blocks/${block}.md`;
 
@@ -42,6 +48,7 @@ const UNCHANGED_ADRS = [
 export const PATHS: readonly string[] = [
   ADR_0005,
   ADR_0027,
+  ADR_0028,
   ADR_INDEX,
   LOG,
   PROGRAMME,
@@ -51,6 +58,8 @@ export const PATHS: readonly string[] = [
   EVENTS,
   SPACES_SQL,
   PERSONAS_SQL,
+  DEPLOYMENT,
+  B04,
   ...UNCHANGED_ADRS,
   ...W2_BLOCKS.map(briefPath),
 ];
@@ -95,6 +104,64 @@ const ADR_0027_SPEC: AdrSpec = {
   ],
   indexRow:
     "| [0027](./0027-inbox-addresses-remain-reserved-after-retirement.md) | Inbox addresses remain reserved after retirement without a Space or email link | Proposed | B19 | Access · Inbox & Documents |",
+};
+
+const ADR_0028_SPEC: AdrSpec = {
+  path: ADR_0028,
+  status: "Proposed · lands B16",
+  implementsIds: ["D8", "DZ-93", "DS-192"],
+  decisionOpenings: [["D1", "Implements D8, DZ-93 and DS-192, and amends ADR 0005 D4."]],
+  facts: [
+    { path: ADR_0005, line: 11, token: "- **Landed:** in part · B04" },
+    {
+      path: ADR_0005,
+      line: 24,
+      token: "Trigger.dev syncs a declarative `schedules.task` to every environment",
+    },
+    {
+      path: ADR_0005,
+      line: 71,
+      token: "In production it runs only when `NECH_CRONS_ENABLED` is exactly `true`",
+    },
+    {
+      path: ADR_0005,
+      line: 115,
+      token: "`TRIGGER_ENVIRONMENT` (the cron gate reads `NECH_CRONS_ENABLED`)",
+    },
+    { path: DEPLOYMENT, line: 74, token: "Trigger `staging` (`NECH_CRONS_ENABLED=false`)" },
+    { path: DEPLOYMENT, line: 75, token: "Salt Edge Test client" },
+    {
+      path: DEPLOYMENT,
+      line: 204,
+      token: "- `TRIGGER_ENVIRONMENT`: crons are gated by `NECH_CRONS_ENABLED`",
+    },
+    {
+      path: DEPLOYMENT,
+      line: 231,
+      token: "| `NECH_CRONS_ENABLED` | Yes (`true` in `prod`, `false` in `staging`)",
+    },
+    { path: LOG, line: 105, token: "| DZ-93 |" },
+    { path: LOG, line: 243, token: "which refreshes one standing fake Connection" },
+    {
+      path: briefPath("B16"),
+      line: 24,
+      token:
+        "fixtures on lane stacks and CI only, nothing enabled and no Test-access record in production",
+    },
+    { path: B04, line: 25, token: "`gatedCron` runs only when `NECH_CRONS_ENABLED === 'true'`" },
+  ],
+  tests: ["apps/jobs/src/gated-cron.test.ts", "tooling/env-inventory.test.ts"],
+  sentences: [
+    "- **Amends:** 0005 — ADR 0005 D4.",
+    "A space, a change of case or a part of an id selects nothing.",
+    "Every other rule of ADR 0005 D4 stands.",
+    "So in production the run finds no standing fake Connection.",
+    "It then calls no Provider, writes nothing, says so in the run log and ends green.",
+    "**A second variable that only the nightly task reads.**",
+    "**A check on the Trigger environment name.**",
+  ],
+  indexRow:
+    "| [0028](./0028-a-cron-also-runs-when-the-allowlist-names-it-and-staging-lists-only-the-nightly-fake-refresh.md) | A cron also runs when `NECH_CRONS_ALLOWLIST` lists its id, and staging lists only the nightly fake Salt Edge refresh | Proposed | B16 | Platform · Connections |",
 };
 
 const FORBIDDEN_IN_ADR = ["formal/w2-briefs", "will be tested", "behavior"] as const;
@@ -234,6 +301,65 @@ function checkAdr(spec: AdrSpec, current: Texts): string[] {
   return problems;
 }
 
+function tableRow(text: string, key: string): readonly string[] | undefined {
+  const line = text.split("\n").find((candidate) => candidate.startsWith(`| ${key} |`));
+  return line === undefined
+    ? undefined
+    : line
+        .slice(1, -1)
+        .split(" | ")
+        .map((part) => part.trim());
+}
+
+const AMENDED_BY = "- **Amended by:** 0028 (DZ-93) — §D4: ";
+const LOG_HEADER_SENTENCES = [
+  "The 93 settled decisions are in §1.",
+  "DZ-93 is the owner's own decision of 2026-11-12.",
+  "2026-11-03 for DZ-92, or 2026-11-12 for DZ-93.",
+  "Row DZ-93, marked **owner**, was decided by the owner directly on 2026-11-12 and folded by the W2 board records PR.",
+] as const;
+
+function checkAmendment({ current }: RecordInput): string[] {
+  const problems: string[] = [];
+  const adr = (current.get(ADR_0005) ?? "").split("\n");
+  const amendedBy = adr.flatMap((line, index) => (line.startsWith(AMENDED_BY) ? [index] : []));
+  const previous = adr[(amendedBy[0] ?? 0) - 1] ?? "";
+  if (amendedBy.length !== 1 || !previous.startsWith("- **Amended by:** 0022 (DZ-81)")) {
+    problems.push(`${ADR_0005} needs one "${AMENDED_BY}" line after its Amended by line for 0022`);
+  }
+  const log = current.get(LOG) ?? "";
+  const row = tableRow(log, "DZ-93");
+  if (row === undefined) problems.push(`${LOG} §1 has no DZ-93 row`);
+  else {
+    const [, decision = "", date, decider, recorded = "", lands] = row;
+    if (!decision.includes('the owner answered "Amend ADR 0005 D4"')) {
+      problems.push("DZ-93 does not quote the owner's answer");
+    }
+    if (!decision.includes("ADR 0028 records the change under ADR 0010 D6")) {
+      problems.push("DZ-93 does not say that ADR 0028 records the change under ADR 0010 D6");
+    }
+    if (date !== "2026-11-12" || decider !== "owner" || lands !== "B16/S6") {
+      problems.push("DZ-93 needs date 2026-11-12, decider owner and Lands B16/S6");
+    }
+    for (const source of ["ADR 0028", "DS-192", "PR #450", "issue #391"]) {
+      if (!recorded.includes(source)) problems.push(`DZ-93's Recorded in does not cite ${source}`);
+    }
+  }
+  if (!/^\| DZ-92 \|.*\n\| DZ-93 \|/m.test(log)) problems.push("DZ-93 does not follow DZ-92");
+  for (const sentence of LOG_HEADER_SENTENCES) {
+    if (!log.includes(sentence)) problems.push(`${LOG} header lacks "${sentence}"`);
+  }
+  const index = current.get(ADR_INDEX) ?? "";
+  for (const sentence of [
+    "Reserved numbers: 0001–0028 are allocated.",
+    "It also takes 0028 for DZ-93, which DS-192 applies.",
+    "**0029 is the next free number**",
+  ]) {
+    if (!index.includes(sentence)) problems.push(`${ADR_INDEX} lacks "${sentence}"`);
+  }
+  return problems;
+}
+
 function removedLines(base: string, current: string): readonly string[] {
   const kept = new Set(current.split("\n"));
   return base.split("\n").filter((line) => !kept.has(line));
@@ -313,6 +439,8 @@ function checkPreserved({ current, base }: RecordInput): string[] {
 
 const CHECKS: readonly (readonly [ControlId, (input: RecordInput) => readonly string[]])[] = [
   ["records-adr-0027", ({ current }) => checkAdr(ADR_0027_SPEC, current)],
+  ["records-adr-0028", ({ current }) => checkAdr(ADR_0028_SPEC, current)],
+  ["records-amendment", checkAmendment],
   ["records-preserve", checkPreserved],
 ];
 
