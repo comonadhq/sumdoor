@@ -107,6 +107,7 @@ const ADR_0027_SPEC: AdrSpec = {
     "Exhaustion raises `23505`.",
     "Published creation and rotation events and their retained Activities carry neither an Inbox address nor its hash.",
     "An Undo cannot reactivate a retired address.",
+    "The `space.created` and `inbox.address_rotated` rows of `docs/product/domain/events.md` hold these redacted payloads.",
   ],
   indexRow:
     "| [0027](./0027-inbox-addresses-remain-reserved-after-retirement.md) | Inbox addresses remain reserved after retirement without a Space or email link | Proposed | B19 | Access · Inbox & Documents |",
@@ -170,7 +171,12 @@ const ADR_0028_SPEC: AdrSpec = {
     "| [0028](./0028-a-cron-also-runs-when-the-allowlist-names-it-and-staging-lists-only-the-nightly-fake-refresh.md) | A cron also runs when `NECH_CRONS_ALLOWLIST` lists its id, and staging lists only the nightly fake Salt Edge refresh | Proposed | B16 | Platform · Connections |",
 };
 
-const FORBIDDEN_IN_ADR = ["formal/w2-briefs", "will be tested", "behavior"] as const;
+const FORBIDDEN_IN_ADR = [
+  "formal/w2-briefs",
+  "will be tested",
+  "behavior",
+  "T42 binds these redacted event contracts",
+] as const;
 const CONSEQUENCE_LABELS = [
   "Easier:",
   "Harder:",
