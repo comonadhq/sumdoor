@@ -460,6 +460,9 @@ const OWNER_DECISIONS: readonly DecisionSpec[] = [
   },
 ];
 
+const DECIDER_LEGEND =
+  "a critic and a judge (§6, DS-81 on) · **board (owner)** = the owner's own answer to a board question, recorded by the board (§6, DS-187 on). ADR numbers";
+
 const STUB_SECTION = /`blocks\/B1[4-9]\.md` (?:Contracts|Session|Open question)/;
 
 function checkDecisions({ current }: RecordInput): string[] {
@@ -473,6 +476,8 @@ function checkDecisions({ current }: RecordInput): string[] {
   if (ids.join(",") !== expected.join(",")) {
     problems.push(`${LOG} §6 ends with ${ids.join(", ")}, not ${expected.join(", ")}`);
   }
+  if (!log.includes(DECIDER_LEGEND))
+    problems.push(`${LOG} header defines no decider "board (owner)"`);
   for (const spec of OWNER_DECISIONS) {
     const row = tableRow(log, spec.id);
     if (row === undefined) {
