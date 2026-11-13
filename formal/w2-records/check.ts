@@ -11,6 +11,7 @@ const CONTROLS = {
   "records-adr-0028": "[control:records-adr-0028]",
   "records-amendment": "[control:records-amendment]",
   "records-decisions": "[control:records-decisions]",
+  "records-tickets": "[control:records-tickets]",
   "records-preserve": "[control:records-preserve]",
 } as const;
 
@@ -499,6 +500,63 @@ function checkDecisions({ current }: RecordInput): string[] {
   return problems;
 }
 
+type TicketSpec = {
+  readonly id: string;
+  readonly issue: string;
+  readonly gates: string;
+  readonly phrases: readonly string[];
+};
+
+export const TICKETS: readonly TicketSpec[] = [
+  { id: "T42", issue: "#392", gates: "B19/S6, S7", phrases: ["(DS-188, ADR 0027)"] },
+  {
+    id: "T43",
+    issue: "#451",
+    gates: "B14/S3, B15/S2, B18/S3, B19/S5b",
+    phrases: [
+      "`triggerAfterCommit`",
+      "It keeps the ADR 0005 D4 order for the consumers of `transaction.posted`",
+    ],
+  },
+  { id: "T44", issue: "#452", gates: "B17/S8", phrases: ["`job_status`", "`connections.read`"] },
+  { id: "T45", issue: "#453", gates: "B16/S8b, B18/S6", phrases: ["DS-131", "#371"] },
+  { id: "T46", issue: "#454", gates: "B18/S5", phrases: ["`transactions_attach`", "DS-173"] },
+];
+
+const TICKET_ROW = "| T (task, owner/AFK) | ";
+
+function ticketItems(text: string): readonly string[] {
+  const row = text.split("\n").find((line) => line.startsWith(TICKET_ROW)) ?? "";
+  return row.slice(TICKET_ROW.length, row.lastIndexOf(" | ")).split(" · ");
+}
+
+function checkTickets({ current, base }: RecordInput): string[] {
+  const problems: string[] = [];
+  const items = ticketItems(current.get(PROGRAMME) ?? "");
+  const kept = ticketItems(base.get(PROGRAMME) ?? "");
+  if (items.slice(0, kept.length).join(" · ") !== kept.join(" · ")) {
+    problems.push(`${PROGRAMME} §6 changes a ticket item that the base holds`);
+  }
+  const added = items.slice(kept.length);
+  if (added.map((item) => item.split(" ")[0]).join(",") !== TICKETS.map((t) => t.id).join(",")) {
+    problems.push(`${PROGRAMME} §6 adds ${added.length} items, not T42 to T46 in order`);
+  }
+  for (const ticket of TICKETS) {
+    const item = added.find((candidate) => candidate.startsWith(`${ticket.id} (${ticket.issue}) `));
+    if (item === undefined) {
+      problems.push(`${PROGRAMME} §6 has no item "${ticket.id} (${ticket.issue})"`);
+      continue;
+    }
+    if (!item.endsWith(` → ${ticket.gates}`)) {
+      problems.push(`${ticket.id} does not gate exactly ${ticket.gates}`);
+    }
+    for (const phrase of ticket.phrases) {
+      if (!item.includes(phrase)) problems.push(`${ticket.id} lacks "${phrase}"`);
+    }
+  }
+  return problems;
+}
+
 function removedLines(base: string, current: string): readonly string[] {
   const kept = new Set(current.split("\n"));
   return base.split("\n").filter((line) => !kept.has(line));
@@ -581,6 +639,7 @@ const CHECKS: readonly (readonly [ControlId, (input: RecordInput) => readonly st
   ["records-adr-0028", ({ current }) => checkAdr(ADR_0028_SPEC, current)],
   ["records-amendment", checkAmendment],
   ["records-decisions", checkDecisions],
+  ["records-tickets", checkTickets],
   ["records-preserve", checkPreserved],
 ];
 

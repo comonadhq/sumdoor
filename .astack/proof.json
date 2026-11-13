@@ -37,6 +37,11 @@
       "path": "docs/product/decision-log.md",
       "obligation": "REC-amend",
       "modelRefs": ["AmendmentRecorded", "RowsRecorded", "Preserved"]
+    },
+    {
+      "path": "docs/product/programme.md",
+      "obligation": "REC-tickets",
+      "modelRefs": ["TicketsBound", "EdgesDeclared", "Preserved"]
     }
   ],
   "domain": {
@@ -111,7 +116,7 @@
     ],
     "controls": {
       "matrix": "formal/w2-records/spec-drift.json",
-      "criteria": ["REC-shape", "REC-preserve", "REC-amend", "REC-decide"]
+      "criteria": ["REC-shape", "REC-preserve", "REC-amend", "REC-decide", "REC-tickets"]
     }
   },
   "category": {

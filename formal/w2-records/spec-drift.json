@@ -16,6 +16,10 @@
       "controls": ["records-decisions"]
     },
     {
+      "criterion": "REC-tickets",
+      "controls": ["records-tickets"]
+    },
+    {
       "criterion": "REC-preserve",
       "controls": ["records-preserve"]
     }
