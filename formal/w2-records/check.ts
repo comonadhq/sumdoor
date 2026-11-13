@@ -421,8 +421,11 @@ const OWNER_DECISIONS: readonly DecisionSpec[] = [
     title: "**The Inbox refuses HEIC and converts no image in-process.**",
     date: "2026-11-12",
     answers: ["Refuse HEIC"],
-    sentences: ["B19/S3's mime allow-list refuses HEIC, as B09's `transactions_attach` does."],
-    sources: ["DS-63", "ADR 0018"],
+    sentences: [
+      "B19/S3's mime allow-list refuses HEIC, as B09's `transactions_attach` does.",
+      "The What line and S3 of `blocks/B19.md` convert HEIC to JPEG. They say otherwise until a later board PR corrects them, and this row stands.",
+    ],
+    sources: ["DS-63", "ADR 0018", "`blocks/B19.md` What and Session S3"],
     lands: "B19/S3",
   },
   {
