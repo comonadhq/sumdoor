@@ -12,6 +12,10 @@
       "controls": ["records-amendment"]
     },
     {
+      "criterion": "REC-decide",
+      "controls": ["records-decisions"]
+    },
+    {
       "criterion": "REC-preserve",
       "controls": ["records-preserve"]
     }

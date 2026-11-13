@@ -13,6 +13,7 @@ Those three records keep their complete bytes at the fixed base.
 
 [criterion:REC-shape] Each new ADR has the ADR 0010 D3 shape, cites facts that hold today and names the tests that prove it.
 [criterion:REC-amend] An ADR that amends a record with a `Landed:` line carries a DZ row, and the amended record gains one `Amended by:` line.
+[criterion:REC-decide] Each owner decision has one DS row from DS-187. The row quotes the owner, cites PR #450 and issue #391 and cites no W2 stub section.
 [criterion:REC-preserve] No settled decision row, estimate, Session list, wave cell, status cell or unrelated ADR changes.
 `formal/w2-records/Records.tla` and `formal/w2-records/Records.cfg` check `AmendmentRecorded`, `ShapeRequired`, `RowsRecorded`, `TicketsBound`, `EdgesDeclared`, `Preserved`, `AdmittedOnlyAdmissible` and `AdmissionExact`.
 

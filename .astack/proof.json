@@ -111,7 +111,7 @@
     ],
     "controls": {
       "matrix": "formal/w2-records/spec-drift.json",
-      "criteria": ["REC-shape", "REC-preserve", "REC-amend"]
+      "criteria": ["REC-shape", "REC-preserve", "REC-amend", "REC-decide"]
     }
   },
   "category": {

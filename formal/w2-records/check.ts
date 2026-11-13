@@ -10,6 +10,7 @@ const CONTROLS = {
   "records-adr-0027": "[control:records-adr-0027]",
   "records-adr-0028": "[control:records-adr-0028]",
   "records-amendment": "[control:records-amendment]",
+  "records-decisions": "[control:records-decisions]",
   "records-preserve": "[control:records-preserve]",
 } as const;
 
@@ -360,6 +361,144 @@ function checkAmendment({ current }: RecordInput): string[] {
   return problems;
 }
 
+type DecisionSpec = {
+  readonly id: string;
+  readonly title: string;
+  readonly date: string;
+  readonly answers: readonly string[];
+  readonly sentences: readonly string[];
+  readonly sources: readonly string[];
+  readonly lands: string;
+};
+
+const OWNER_DECISIONS: readonly DecisionSpec[] = [
+  {
+    id: "DS-187",
+    title: "**Inbox evaluation profiles start from reviewed labelled goldens.**",
+    date: "2026-11-11",
+    answers: ["Freeze a reviewed baseline"],
+    sentences: ["Every deterministic contract case must pass."],
+    sources: [],
+    lands: "B19/S4, S4b, S5, S5b",
+  },
+  {
+    id: "DS-188",
+    title: "**Retired Inbox addresses remain permanently unavailable.**",
+    date: "2026-11-11",
+    answers: ["Never reuse retired addresses"],
+    sentences: ["ADR 0027 D1 to D4 hold the policy, purpose and retention."],
+    sources: ["ADR 0027", "issue #392"],
+    lands: "T42; B19/S6, S7",
+  },
+  {
+    id: "DS-189",
+    title: "**Only the first matching Rule applies.**",
+    date: "2026-11-11",
+    answers: ["Apply the first matching Rule"],
+    sentences: ["Later matches do not combine actions with that Rule."],
+    sources: [],
+    lands: "B14/S5, S6",
+  },
+  {
+    id: "DS-190",
+    title: "**Rules apply only by a previewed run.**",
+    date: "2026-11-12",
+    answers: ["Backfill only"],
+    sentences: [
+      "ADR 0005 D4's post-upsert chain gains no Rule step.",
+      "It says otherwise until a later board PR corrects it, and this row stands.",
+    ],
+    sources: ["ADR 0005 D4", "`domain/events.md` `rule.applied`"],
+    lands: "B14/S5",
+  },
+  {
+    id: "DS-191",
+    title: "**The Inbox refuses HEIC and converts no image in-process.**",
+    date: "2026-11-12",
+    answers: ["Refuse HEIC"],
+    sentences: ["B19/S3's mime allow-list refuses HEIC, as B09's `transactions_attach` does."],
+    sources: ["DS-63", "ADR 0018"],
+    lands: "B19/S3",
+  },
+  {
+    id: "DS-192",
+    title: "**One staging cron runs: the nightly fake Salt Edge refresh.**",
+    date: "2026-11-12",
+    answers: ["Staging cron exception"],
+    sentences: [
+      "Every other staging cron stays off.",
+      "In production the run finds no standing fake Connection, calls no Provider and ends green (ADR 0028 D1).",
+    ],
+    sources: ["DZ-93", "ADR 0028", "DF-90"],
+    lands: "B16/S6",
+  },
+  {
+    id: "DS-193",
+    title: "**The disabled GB launch route needs no market-review citation.**",
+    date: "2026-11-12",
+    answers: ["Exempt the disabled row"],
+    sentences: ["This row exempts only that disabled launch row from the market-review citation."],
+    sources: ["`REVIEW.md` §2.1 Market routes", "issue #174"],
+    lands: "B16",
+  },
+  {
+    id: "DS-194",
+    title: "**B14/S4 waits for B18/S1, and B18/S3 waits for B14/S5.**",
+    date: "2026-11-12",
+    answers: ["Add B18/S1 dependency", "B14/S5 widens it"],
+    sentences: [
+      "So B14 depends on B18/S1 before S4, and B18 unblocks B14/S4.",
+      "B18/S3 only uses that path, so B18 depends on B14/S5 before S3, and B14 unblocks B18/S3.",
+    ],
+    sources: ["`programme.md` §5"],
+    lands: "B14/S4, S5; B18/S1, S3",
+  },
+];
+
+const STUB_SECTION = /`blocks\/B1[4-9]\.md` (?:Contracts|Session|Open question)/;
+
+function checkDecisions({ current }: RecordInput): string[] {
+  const log = current.get(LOG) ?? "";
+  const problems: string[] = [];
+  const ids = log
+    .split("\n")
+    .flatMap((line) => /^\| (DS-\d+) \|/.exec(line)?.[1] ?? [])
+    .filter((id) => Number(id.slice(3)) >= 186);
+  const expected = ["DS-186", ...OWNER_DECISIONS.map((spec) => spec.id)];
+  if (ids.join(",") !== expected.join(",")) {
+    problems.push(`${LOG} §6 ends with ${ids.join(", ")}, not ${expected.join(", ")}`);
+  }
+  for (const spec of OWNER_DECISIONS) {
+    const row = tableRow(log, spec.id);
+    if (row === undefined) {
+      problems.push(`${LOG} §6 has no ${spec.id} row`);
+      continue;
+    }
+    const [, decision = "", date, decider, recorded = "", lands] = row;
+    if (!decision.startsWith(`${spec.title} `)) problems.push(`${spec.id} is not "${spec.title}"`);
+    const quoted = spec.answers.map((answer) => `"${answer}"`).join(" and ");
+    if (!decision.includes(`the owner answered ${quoted}.`)) {
+      problems.push(`${spec.id} does not quote the owner's answer ${quoted}`);
+    }
+    for (const sentence of spec.sentences) {
+      if (!decision.includes(sentence)) problems.push(`${spec.id} lacks "${sentence}"`);
+    }
+    if (date !== spec.date || decider !== "board (owner)" || lands !== spec.lands) {
+      problems.push(
+        `${spec.id} needs date ${spec.date}, decider board (owner) and Lands ${spec.lands}`,
+      );
+    }
+    for (const source of [...spec.sources, "PR #450", "issue #391"]) {
+      if (!recorded.includes(source))
+        problems.push(`${spec.id}'s Recorded in does not cite ${source}`);
+    }
+    if (STUB_SECTION.test(recorded) || STUB_SECTION.test(decision)) {
+      problems.push(`${spec.id} cites a section of a W2 stub brief that main lacks`);
+    }
+  }
+  return problems;
+}
+
 function removedLines(base: string, current: string): readonly string[] {
   const kept = new Set(current.split("\n"));
   return base.split("\n").filter((line) => !kept.has(line));
@@ -441,6 +580,7 @@ const CHECKS: readonly (readonly [ControlId, (input: RecordInput) => readonly st
   ["records-adr-0027", ({ current }) => checkAdr(ADR_0027_SPEC, current)],
   ["records-adr-0028", ({ current }) => checkAdr(ADR_0028_SPEC, current)],
   ["records-amendment", checkAmendment],
+  ["records-decisions", checkDecisions],
   ["records-preserve", checkPreserved],
 ];
 
