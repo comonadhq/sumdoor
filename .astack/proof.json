@@ -42,6 +42,41 @@
       "path": "docs/product/programme.md",
       "obligation": "REC-tickets",
       "modelRefs": ["TicketsBound", "EdgesDeclared", "Preserved"]
+    },
+    {
+      "path": "docs/product/blocks/B14.md",
+      "obligation": "REC-tickets",
+      "modelRefs": ["EdgesDeclared", "Preserved"]
+    },
+    {
+      "path": "docs/product/blocks/B15.md",
+      "obligation": "REC-tickets",
+      "modelRefs": ["EdgesDeclared", "Preserved"]
+    },
+    {
+      "path": "docs/product/blocks/B16.md",
+      "obligation": "REC-tickets",
+      "modelRefs": ["EdgesDeclared", "Preserved"]
+    },
+    {
+      "path": "docs/product/blocks/B17.md",
+      "obligation": "REC-tickets",
+      "modelRefs": ["EdgesDeclared", "Preserved"]
+    },
+    {
+      "path": "docs/product/blocks/B18.md",
+      "obligation": "REC-tickets",
+      "modelRefs": ["EdgesDeclared", "Preserved"]
+    },
+    {
+      "path": "docs/product/blocks/B19.md",
+      "obligation": "REC-tickets",
+      "modelRefs": ["EdgesDeclared", "Preserved"]
+    },
+    {
+      "path": "tooling/b03-preservation.test.ts",
+      "obligation": "REC-tickets",
+      "modelRefs": ["EdgesDeclared", "Preserved"]
     }
   ],
   "domain": {

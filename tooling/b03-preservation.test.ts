@@ -2,10 +2,37 @@ import { expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { parseBriefSessions, parseDependsOn, parseLedger } from "./forecast/graph";
+import { type Edge, parseBriefSessions, parseDependsOn, parseLedger } from "./forecast/graph";
 import { REPO_ROOT } from "./never-name";
 
 const BASE = "249c82d17a3dd2cbf4870a4db6d295cee3bdd145";
+
+const ticket = (on: string, gates: string[]): Edge => ({
+  kind: "ticket",
+  on,
+  gates,
+  qualified: true,
+});
+const session = (on: string, gates: string[]): Edge => ({
+  kind: "session",
+  on,
+  gates,
+  qualified: true,
+});
+
+const ADDED_EDGES: Readonly<Record<string, readonly Edge[]>> = {
+  B14: [ticket("T43", ["S3"]), session("B18/S1", ["S4"])],
+  B15: [ticket("T43", ["S2"])],
+  B16: [ticket("T45", ["S8b"])],
+  B17: [ticket("T44", ["S8"])],
+  B18: [
+    session("B14/S5", ["S3"]),
+    ticket("T43", ["S3"]),
+    ticket("T46", ["S5"]),
+    ticket("T45", ["S6"]),
+  ],
+  B19: [ticket("T43", ["S5b"]), ticket("T42", ["S6", "S7"])],
+};
 
 function at(ref: string, path: string): string {
   const result = Bun.spawnSync(["git", "-C", REPO_ROOT, "show", `${ref}:${path}`]);
@@ -44,7 +71,11 @@ test("B03 corrections preserve recorded decisions and domain identifiers [contro
       ),
     }));
   const programme = "docs/product/programme.md";
-  expect(dependencies(current(programme))).toEqual(dependencies(at(BASE, programme)));
+  const projected = dependencies(at(BASE, programme)).map((entry) => ({
+    ...entry,
+    dependencies: [...entry.dependencies, ...(ADDED_EDGES[entry.block] ?? [])],
+  }));
+  expect(dependencies(current(programme))).toEqual(projected);
   const design = "docs/product/design-system.md";
   const neutral = (text: string) =>
     text.split("\n").find((line) => line.startsWith("| `neutral` |") && line.includes("excluded"));

@@ -15,6 +15,7 @@ Those three records keep their complete bytes at the fixed base.
 [criterion:REC-amend] An ADR that amends a record with a `Landed:` line carries a DZ row, and the amended record gains one `Amended by:` line.
 [criterion:REC-decide] Each owner decision has one DS row from DS-187. The row quotes the owner, cites PR #450 and issue #391 and cites no W2 stub section.
 [criterion:REC-tickets] Programme section 6 names T42 to T46 with their issues and the Sessions that each one gates.
+Each gated Session has the matching edge in programme section 5 and in its brief cell (DS-96). The two owner edges of DS-194 and their Unblocks entries are there too.
 [criterion:REC-preserve] No settled decision row, estimate, Session list, wave cell, status cell or unrelated ADR changes.
 `formal/w2-records/Records.tla` and `formal/w2-records/Records.cfg` check `AmendmentRecorded`, `ShapeRequired`, `RowsRecorded`, `TicketsBound`, `EdgesDeclared`, `Preserved`, `AdmittedOnlyAdmissible` and `AdmissionExact`.
 
@@ -39,6 +40,8 @@ All eight algebraic laws are not applicable to this single pure arrow.
 
 `Classify` corresponds to one run of `inspectRecords` over the candidate tree.
 `shaped` corresponds to the ADR controls, and `preserved` to the preservation control.
+`tickets` corresponds to the ticket items of section 6, and `edges` to the ticket edges of section 5.
+`tooling/b03-preservation.test.ts` holds the expected projection of every section 5 edge.
 An empty `Diagnostics` value corresponds to `admissible`.
 The model proves no database allocator, no cron gate and no Session result.
 

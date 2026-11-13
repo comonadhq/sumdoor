@@ -1,6 +1,8 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { dropParentheses } from "../../tooling/docs-check/briefs";
+import { type Edge, parseBriefSessions, parseDependsOn } from "../../tooling/forecast/graph";
 import { cell, findTable, sectionAt } from "../../tooling/markdown";
 
 const BASE = "71e73e76335475fd6913a81ad2a0cd0486eb1cb8";
@@ -12,6 +14,7 @@ const CONTROLS = {
   "records-amendment": "[control:records-amendment]",
   "records-decisions": "[control:records-decisions]",
   "records-tickets": "[control:records-tickets]",
+  "records-edges": "[control:records-edges]",
   "records-preserve": "[control:records-preserve]",
 } as const;
 
@@ -557,6 +560,116 @@ function checkTickets({ current, base }: RecordInput): string[] {
   return problems;
 }
 
+const OWNER_EDGES: Readonly<Record<string, readonly Edge[]>> = {
+  B14: [{ kind: "session", on: "B18/S1", gates: ["S4"], qualified: true }],
+  B18: [{ kind: "session", on: "B14/S5", gates: ["S3"], qualified: true }],
+};
+const OWNER_UNBLOCKS: Readonly<Record<string, string>> = { B14: "B18/S3", B18: "B14/S4" };
+
+function ticketEdges(item: string, id: string): ReadonlyMap<string, readonly string[]> {
+  const gates = new Map<string, string[]>();
+  let block = "";
+  for (const entry of (item.split(" → ")[1] ?? "").split(", ")) {
+    const [owner, session] = entry.includes("/") ? entry.split("/") : [block, entry];
+    block = owner ?? "";
+    gates.set(block, [...(gates.get(block) ?? []), session ?? ""]);
+  }
+  return new Map([...gates].map(([owner, list]) => [`${owner} ${id}`, list]));
+}
+
+function expectedEdges(programme: string, block: string): readonly Edge[] {
+  const items = ticketItems(programme);
+  const tickets = TICKETS.flatMap((ticket) => {
+    const item = items.find((candidate) => candidate.startsWith(`${ticket.id} (${ticket.issue}) `));
+    const gates =
+      item === undefined ? undefined : ticketEdges(item, ticket.id).get(`${block} ${ticket.id}`);
+    return gates === undefined
+      ? []
+      : [{ kind: "ticket" as const, on: ticket.id, gates: [...gates], qualified: true }];
+  });
+  return [...tickets, ...(OWNER_EDGES[block] ?? [])];
+}
+
+function ledgerCells(text: string): ReadonlyMap<string, { dependsOn: string; unblocks: string }> {
+  const where = `${PROGRAMME} §5`;
+  const table = findTable(
+    sectionAt(text, /^## 5\. Block ledger$/, where).lines,
+    ["Block", "Depends on", "Unblocks"],
+    where,
+  );
+  return new Map(
+    table.rows.map((row) => [
+      /^\[(B\d{2}[a-z]?)\]/.exec(cell(table, row, "Block", where))?.[1] ?? "",
+      {
+        dependsOn: cell(table, row, "Depends on", where),
+        unblocks: cell(table, row, "Unblocks", where),
+      },
+    ]),
+  );
+}
+
+function glanceCells(text: string, where: string): { dependsOn: string; unblocks: string } {
+  const table = findTable(
+    sectionAt(text, /^## At a glance$/, where).lines,
+    ["Depends on", "Unblocks"],
+    where,
+  );
+  const [row] = table.rows;
+  if (row === undefined) throw new Error(`${where}: the At a glance table has no row`);
+  return {
+    dependsOn: cell(table, row, "Depends on", where),
+    unblocks: cell(table, row, "Unblocks", where),
+  };
+}
+
+const entries = (text: string) => dropParentheses(text).split(/; |, /);
+
+function checkEdges({ current, base }: RecordInput): string[] {
+  const problems: string[] = [];
+  const programme = current.get(PROGRAMME) ?? "";
+  try {
+    const now = ledgerCells(programme);
+    const then = ledgerCells(base.get(PROGRAMME) ?? "");
+    for (const block of W2_BLOCKS) {
+      const path = briefPath(block);
+      const sessions = parseBriefSessions(block, current.get(path) ?? "");
+      const edges = (text: string) => parseDependsOn(block, dropParentheses(text), sessions);
+      const after = edges(now.get(block)?.dependsOn ?? "");
+      const before = edges(then.get(block)?.dependsOn ?? "");
+      const sorted = (list: readonly Edge[]) => list.map((edge) => JSON.stringify(edge)).sort();
+      const wantedEdges = sorted(expectedEdges(programme, block));
+      if (JSON.stringify(after.slice(0, before.length)) !== JSON.stringify(before)) {
+        problems.push(`${PROGRAMME} §5 ${block} Depends on changes an edge that the base holds`);
+      }
+      if (JSON.stringify(sorted(after.slice(before.length))) !== JSON.stringify(wantedEdges)) {
+        problems.push(
+          `${PROGRAMME} §5 ${block} Depends on does not add exactly ${wantedEdges.join(" ")}`,
+        );
+      }
+      const glance = glanceCells(current.get(path) ?? "", path);
+      if (dropParentheses(glance.dependsOn) !== dropParentheses(now.get(block)?.dependsOn ?? "")) {
+        problems.push(`${path} Depends on differs from ${PROGRAMME} §5`);
+      }
+      const added = OWNER_UNBLOCKS[block];
+      const wanted = [
+        ...entries(then.get(block)?.unblocks ?? ""),
+        ...(added === undefined ? [] : [added]),
+      ].sort();
+      for (const [where, unblocks] of [
+        [PROGRAMME, now.get(block)?.unblocks ?? ""],
+        [path, glance.unblocks],
+      ] as const) {
+        if (JSON.stringify([...entries(unblocks)].sort()) !== JSON.stringify(wanted)) {
+          problems.push(`${where} ${block} Unblocks is not ${wanted.join(", ")}`);
+        }
+      }
+    }
+  } catch (error) {
+    problems.push(error instanceof Error ? error.message : String(error));
+  }
+  return problems;
+}
+
 function removedLines(base: string, current: string): readonly string[] {
   const kept = new Set(current.split("\n"));
   return base.split("\n").filter((line) => !kept.has(line));
@@ -640,6 +753,7 @@ const CHECKS: readonly (readonly [ControlId, (input: RecordInput) => readonly st
   ["records-amendment", checkAmendment],
   ["records-decisions", checkDecisions],
   ["records-tickets", checkTickets],
+  ["records-edges", checkEdges],
   ["records-preserve", checkPreserved],
 ];
 
@@ -654,16 +768,12 @@ function readCurrent(path: string): string | undefined {
   return existsSync(full) ? readFileSync(full, "utf8") : undefined;
 }
 
-const git = (args: readonly string[]) =>
-  execFileSync("git", ["-C", ROOT, ...args], { encoding: "utf8", maxBuffer: 1 << 26 });
-
-const BASE_PATHS = new Set(git(["ls-tree", "-r", "--name-only", BASE, "--", ...PATHS]).split("\n"));
-
-function readBase(path: string): string | undefined {
-  return BASE_PATHS.has(path) ? git(["show", `${BASE}:${path}`]) : undefined;
-}
-
 if (import.meta.main) {
+  const git = (args: readonly string[]) =>
+    execFileSync("git", ["-C", ROOT, ...args], { encoding: "utf8", maxBuffer: 1 << 26 });
+  const listed = new Set(git(["ls-tree", "-r", "--name-only", BASE, "--", ...PATHS]).split("\n"));
+  const readBase = (path: string) =>
+    listed.has(path) ? git(["show", `${BASE}:${path}`]) : undefined;
   const texts = (read: (path: string) => string | undefined): Texts =>
     new Map(
       PATHS.flatMap((path) => {
