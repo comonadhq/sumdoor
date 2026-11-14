@@ -132,7 +132,7 @@ ADR 0006 D1 and D2 govern the registry. §D4 above ratified ADR 0006, which stay
 
 For the B05/S2b onboarding gate, `requireOnboarded` on the ladder corresponds to `Gated`, and `updateProfile` with its stamp of `onboarded_at` corresponds to `Update`.
 `formal/b05-onboarding/Onboarding.tla`, `formal/b05-onboarding/Onboarding.cfg`, and `formal/b05-onboarding/spec-drift.json` record the finite correspondence and controls.
-ADR 0006 D1, D4 and D7 and DZ-77 govern the gate. §D4 above ratified ADR 0006, which stays Proposed.
+ADR 0006 D1 and D7 and DZ-77 govern the gate. §D4 above ratified ADR 0006, which stays Proposed.
 
 > **Note 2026-11-14, S0 — the review loop of DZ-95.**
 > Source: ADR 0027 D3, `formal/review-loop/contract.md` and PR #459.
