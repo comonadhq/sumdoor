@@ -27,7 +27,9 @@ import {
   OWNER_ID,
   openDatabase,
   SEED_PAT_READ,
+  serveJwks,
   spaceIdOf,
+  type TestJwks,
   userPrincipal,
 } from "./harness";
 
@@ -40,8 +42,10 @@ let fresh: MintedUser;
 let freshPrincipal: SpacePrincipal;
 let restorePatRead: () => Promise<unknown>;
 let errorLog: ReturnType<typeof spyOn<Console, "error">>;
+let jwks: TestJwks;
 
 beforeAll(async () => {
+  jwks = await serveJwks();
   restorePatRead = await keepPatReadLastUsed(database);
   owner = userPrincipal(OWNER_ID, await spaceIdOf(database, OWNER_ID));
   fresh = await mintUser(`profile-${crypto.randomUUID()}@nech.localhost`);
@@ -51,6 +55,7 @@ afterAll(async () => {
   await asServiceRole(database, sql`delete from private.api_keys where name like 'profile-%'`);
   await fresh.drop();
   await restorePatRead();
+  await jwks.stop();
   await database.$client.end();
 });
 beforeEach(() => {
@@ -180,6 +185,56 @@ describe("profile.update from the dashboard's superjson client", () => {
       fullName: undefined,
     });
     expect([updated.fullName, updated.space.homeCountry]).toEqual([null, "GB"]);
+  });
+});
+
+const USER_FIELDS = z.object({
+  fullName: z.string().nullable(),
+  locale: z.string().nullable(),
+  timezone: z.string().nullable(),
+  dateFormat: z.string().nullable(),
+  numberFormat: z.string().nullable(),
+});
+
+describe("profile.update on /v1 with the User's JWT", () => {
+  let user: MintedUser;
+
+  beforeAll(async () => {
+    user = await mintUser(`fields-${crypto.randomUUID()}@nech.localhost`);
+  });
+  afterAll(() => user.drop());
+
+  test("PATCH /v1/profile writes each User field, and GET /v1/profile reads the same values back", async () => {
+    const jwtApp = createApp({
+      database,
+      env: { SUPABASE_URL: jwks.supabaseUrl },
+      router: appRouter,
+    });
+    const headers = {
+      authorization: `Bearer ${await jwks.sign(user.id)}`,
+      "content-type": "application/json",
+    };
+    const fields = {
+      fullName: "Ada Lovelace",
+      locale: "fr-FR",
+      timezone: "Europe/Paris",
+      dateFormat: "dd/MM/yyyy",
+      numberFormat: "1 234,5",
+    };
+    const patched = await jwtApp.request("/v1/profile", {
+      method: "PATCH",
+      headers,
+      body: JSON.stringify(fields),
+    });
+    const patchedFields = USER_FIELDS.parse(await patched.json());
+    const read = await jwtApp.request("/v1/profile", { headers });
+
+    expect([
+      patched.status,
+      patchedFields,
+      read.status,
+      USER_FIELDS.parse(await read.json()),
+    ]).toEqual([200, fields, 200, fields]);
   });
 });
 
