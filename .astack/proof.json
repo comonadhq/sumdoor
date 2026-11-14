@@ -29,11 +29,6 @@
       "modelRefs": ["Caught", "NamedStay"]
     },
     {
-      "path": "packages/db/src/test/database.test.ts",
-      "obligation": "CUT-caught",
-      "modelRefs": ["Caught"]
-    },
-    {
       "path": "packages/db/src/vocabularies.test.ts",
       "obligation": "CUT-caught",
       "modelRefs": ["Caught"]
@@ -60,11 +55,6 @@
     },
     {
       "path": "tooling/stack/new.test.ts",
-      "obligation": "CUT-caught",
-      "modelRefs": ["Caught"]
-    },
-    {
-      "path": "tooling/stack/render.test.ts",
       "obligation": "CUT-caught",
       "modelRefs": ["Caught"]
     },
