@@ -1,0 +1,125 @@
+import { describe, expect, test } from "bun:test";
+import { initTRPC } from "@trpc/server";
+import { z } from "zod";
+import { buildRegistry } from "./registry";
+
+const t = initTRPC.meta<Record<string, unknown>>().create();
+
+const LIST = { method: "GET", path: "/things", summary: "List things" };
+const tool = (name: string, hints = { readOnlyHint: true, destructiveHint: false }) => ({
+  tool: name,
+  title: "Things",
+  description: "Lists the things.",
+  idempotentHint: true,
+  ...hints,
+});
+const BY_ID = z.object({ id: z.guid() });
+
+describe("buildRegistry at boot", () => {
+  test("admits a door that declares a known scope [control:R-admit]", () => {
+    const fixture = t.router({
+      list: t.procedure
+        .meta({ rest: LIST, mcp: tool("list"), scope: "profile.read" })
+        .query(() => []),
+      portal: t.procedure.query(() => "not exposed"),
+    });
+
+    expect(buildRegistry(fixture).map((door) => door.path)).toEqual(["list"]);
+  });
+
+  test.each([
+    [
+      "a door without a scope [control:R-missing]",
+      t.router({ list: t.procedure.meta({ rest: LIST }).query(() => []) }),
+      "list: a door on REST or MCP declares its scope",
+    ],
+    [
+      "an unknown scope [control:R-unknown]",
+      t.router({ list: t.procedure.meta({ rest: LIST, scope: "things.read" }).query(() => []) }),
+      "list: .meta.scope: unknown scope things.read",
+    ],
+    [
+      "a subscription marked for exposure [control:R-stream]",
+      t.router({
+        list: t.procedure
+          .meta({ rest: LIST, scope: "profile.read" })
+          .subscription(async function* () {}),
+      }),
+      "list: a subscription is never exposed on REST or MCP",
+    ],
+    [
+      "an MCP tool with no REST twin",
+      t.router({
+        list: t.procedure.meta({ mcp: tool("list"), scope: "profile.read" }).query(() => []),
+      }),
+      "list: every MCP tool has a REST twin",
+    ],
+    [
+      "a destructive tool without confirm",
+      t.router({
+        remove: t.procedure
+          .meta({
+            rest: { method: "DELETE", path: "/things/{id}", summary: "Delete a thing" },
+            mcp: tool("remove", { readOnlyHint: false, destructiveHint: true }),
+            scope: "profile.write",
+          })
+          .input(BY_ID)
+          .mutation(() => null),
+      }),
+      "remove: destructiveHint and confirm differ",
+    ],
+    [
+      "a tool name its path does not derive",
+      t.router({
+        listThings: t.procedure
+          .meta({ rest: LIST, mcp: tool("list_things_now"), scope: "profile.read" })
+          .query(() => []),
+      }),
+      "listThings: the MCP tool of listThings is list_things",
+    ],
+    [
+      "a path parameter its input lacks",
+      t.router({
+        get: t.procedure
+          .meta({
+            rest: { method: "GET", path: "/things/{id}", summary: "Get a thing" },
+            scope: "profile.read",
+          })
+          .query(() => null),
+      }),
+      "get: the path parameter {id} is no field of its input",
+    ],
+    [
+      "an input that is not an object",
+      t.router({
+        get: t.procedure
+          .meta({ rest: LIST, scope: "profile.read" })
+          .input(z.string())
+          .query(() => null),
+      }),
+      "get: its input is not a zod object",
+    ],
+    [
+      "a second door on one route",
+      t.router({
+        one: t.procedure
+          .meta({
+            rest: { method: "GET", path: "/things/{id}", summary: "One" },
+            scope: "profile.read",
+          })
+          .input(BY_ID)
+          .query(() => null),
+        two: t.procedure
+          .meta({
+            rest: { method: "GET", path: "/things/{key}", summary: "Two" },
+            scope: "profile.read",
+          })
+          .input(z.object({ key: z.string() }))
+          .query(() => null),
+      }),
+      "two: GET /things/{key} is the route of one",
+    ],
+  ])("refuses %s", (_case, fixture, message) => {
+    expect(() => buildRegistry(fixture)).toThrow(message);
+  });
+});

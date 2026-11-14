@@ -1,0 +1,34 @@
+import { SCOPES } from "@nech/permissions/scopes";
+import { z } from "zod";
+
+// Source: B05 Contracts › Registry; ADR 0006 D1 and D2.
+const REST_PATH = /^(?:\/(?:[a-z][a-z0-9-]*|\{[a-z][a-zA-Z0-9]*\}))+$/;
+
+const REST = z.strictObject({
+  method: z.enum(["GET", "POST", "PATCH", "PUT", "DELETE"]),
+  path: z.string().regex(REST_PATH, { error: "a path is lowercase segments and {param}s" }),
+  summary: z.string().min(1),
+  binary: z.boolean().optional(),
+});
+
+const MCP = z.strictObject({
+  tool: z.string().min(1),
+  title: z.string().min(1),
+  description: z.string().min(1),
+  readOnlyHint: z.boolean(),
+  destructiveHint: z.boolean(),
+  idempotentHint: z.boolean(),
+  confirm: z.boolean().optional(),
+});
+
+export const DOOR_META = z.strictObject({
+  rest: REST.optional(),
+  mcp: MCP.optional(),
+  scope: z.enum(SCOPES, { error: (issue) => `unknown scope ${String(issue.input)}` }).optional(),
+});
+
+export type DoorMeta = z.input<typeof DOOR_META>;
+
+export type RestMeta = z.output<typeof REST>;
+
+export type McpMeta = z.output<typeof MCP>;

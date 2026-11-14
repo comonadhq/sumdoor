@@ -3,6 +3,7 @@ import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import { Hono } from "hono";
 import { requestId } from "hono/request-id";
 import { refusalOfThrown } from "./api/errors";
+import { buildRegistry } from "./api/registry";
 import { createPrincipalResolver, jwksFrom } from "./api/resolve-principal";
 import { apiCors } from "./cors";
 import { type AuthVariables, bearerAuth } from "./rest/middleware/auth";
@@ -34,6 +35,7 @@ export function createApp(deps: {
   readonly router: LadderRouter;
 }) {
   const { database, env, router } = deps;
+  buildRegistry(router);
   logMissingEnv(env);
   const { resolve } = createPrincipalResolver({ database, jwks: jwksFrom(env) });
   return new Hono<{ Variables: AuthVariables }>()
