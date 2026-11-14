@@ -43,7 +43,14 @@
     {
       "path": "REVIEW.md",
       "obligation": "R-scope",
-      "modelRefs": ["ProductPath", "DocsPath", "CriticalBlocks", "ImportantResolved", "RecurringTicketed", "ProofHeld"]
+      "modelRefs": [
+        "ProductPath",
+        "DocsPath",
+        "CriticalBlocks",
+        "ImportantResolved",
+        "RecurringTicketed",
+        "ProofHeld"
+      ]
     },
     {
       "path": "AGENTS.md",
@@ -58,7 +65,13 @@
     {
       "path": "docs/product/blocks/B03.md",
       "obligation": "R-scope",
-      "modelRefs": ["ProductPath", "DocsPath", "CriticalBlocks", "ImportantResolved", "RecurringTicketed"]
+      "modelRefs": [
+        "ProductPath",
+        "DocsPath",
+        "CriticalBlocks",
+        "ImportantResolved",
+        "RecurringTicketed"
+      ]
     },
     {
       "path": "docs/product/programme.md",
