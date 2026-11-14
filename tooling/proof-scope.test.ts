@@ -20,6 +20,19 @@ function jsonObject(file: string, key: string): object {
   return value;
 }
 
+function field(value: unknown, key: string): unknown {
+  return typeof value === "object" && value !== null && key in value
+    ? Reflect.get(value, key)
+    : undefined;
+}
+
+function yamlList(file: string, keys: readonly string[]): readonly unknown[] {
+  const value = keys.reduce(field, Bun.YAML.parse(readFileSync(join(REPO_ROOT, file), "utf8")));
+  if (!Array.isArray(value)) throw new Error(`${file} has no list at ${keys.join(".")}`);
+  const list: readonly unknown[] = value;
+  return list;
+}
+
 function scriptsOf(file: string): ReadonlyMap<string, string> {
   return new Map(
     Object.entries(jsonObject(file, "scripts")).filter(
@@ -205,6 +218,32 @@ describe("[control:P-step] the change-proof step on a test merge commit", () => 
   afterAll(() => {
     rmSync(root, { recursive: true, force: true });
     rmSync(dirname(output), { recursive: true, force: true });
+  });
+
+  test("the change-proof step of check.yml runs the scope script, then the proof only when the script writes required=true", () => {
+    const check = yamlList(".github/workflows/check.yml", ["jobs", "check", "steps"]);
+    expect(
+      check
+        .filter((step) => field(step, "name") === "change-proof")
+        .map((step) => field(step, "uses")),
+    ).toEqual(["./.github/actions/change-proof"]);
+    const action = yamlList(".github/actions/change-proof/action.yml", ["runs", "steps"]);
+    expect(
+      action.map((step) => [
+        field(step, "id"),
+        field(step, "if"),
+        field(step, "run"),
+        field(step, "uses"),
+      ]),
+    ).toEqual([
+      ["scope", "${{ !cancelled() }}", 'bun tooling/proof-scope.ts "$EVENT" "$BEFORE"', undefined],
+      [
+        undefined,
+        "${{ !cancelled() && steps.scope.outputs.required == 'true' }}",
+        undefined,
+        "./.astack/actions/proof",
+      ],
+    ]);
   });
 
   test("a PR that changes only a brief passes with the reason, though its base changed a gate", () => {
