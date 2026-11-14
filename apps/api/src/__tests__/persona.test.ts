@@ -10,6 +10,7 @@ import {
   spaceProcedure,
   superAdminProcedure,
 } from "../trpc/init";
+import { appRouter } from "../trpc/routers/_app";
 import {
   ADMIN_ID,
   fullNameOf,
@@ -316,5 +317,33 @@ describe("persona writes on /trpc", () => {
     } finally {
       await restoreOwner();
     }
+  });
+});
+
+const PROFILE_IDS = z.object({ id: z.guid(), space: z.object({ id: z.guid() }) });
+
+describe("persona reads of profile.get on /v1", () => {
+  let profileApp: ReturnType<typeof createApp>;
+  beforeAll(() => {
+    profileApp = createApp({
+      database,
+      env: { SUPABASE_URL: jwks.supabaseUrl, INTERNAL_API_KEY: INTERNAL_KEY },
+      router: appRouter,
+    });
+  });
+
+  test.each([
+    ["ALLOW owner@ · GET /v1/profile answers the owner's User and Space", OWNER_ID, "ownerSpace"],
+    [
+      "DENY other@ · GET /v1/profile answers other@'s own User and Space, never the owner's",
+      OTHER_ID,
+      "otherSpace",
+    ],
+  ] as const)("%s", async (_pair, userId, space) => {
+    const res = await profileApp.request("/v1/profile", {
+      headers: bearer(await jwks.sign(userId)),
+    });
+    const body = PROFILE_IDS.parse(await res.json());
+    expect([res.status, body.id, body.space.id]).toEqual([200, userId, seeded[space]]);
   });
 });

@@ -54,6 +54,11 @@
       "modelRefs": ["GateExact", "StampedExactly"]
     },
     {
+      "path": "apps/api/src/__tests__/persona.test.ts",
+      "obligation": "P-read",
+      "modelRefs": ["StampedExactly"]
+    },
+    {
       "path": "apps/api/src/services/access/profile.ts",
       "obligation": "O-stamp",
       "modelRefs": ["StampedExactly"]
