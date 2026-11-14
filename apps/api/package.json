@@ -13,6 +13,7 @@
   "dependencies": {
     "@nech/cache": "workspace:*",
     "@nech/db": "workspace:*",
+    "@nech/permissions": "workspace:*",
     "@trpc/server": "catalog:",
     "drizzle-orm": "catalog:",
     "hono": "catalog:",

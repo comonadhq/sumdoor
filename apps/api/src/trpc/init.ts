@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { PlatformCapability } from "@nech/db";
+import type { Scope } from "@nech/permissions/scopes";
 import { initTRPC, type TRPCError } from "@trpc/server";
 import { type SQL, sql } from "drizzle-orm";
 import superjson from "superjson";
@@ -14,7 +15,7 @@ import type { Context, Transaction } from "./context";
 // Source: DS-6.
 const NO_CONTEXT_REQUEST_ID = "unknown";
 
-type DoorMeta = { readonly scope?: string };
+type DoorMeta = { readonly scope?: Scope };
 
 const t = initTRPC
   .context<Context>()

@@ -15,6 +15,7 @@
       "dependencies": {
         "@nech/cache": "workspace:*",
         "@nech/db": "workspace:*",
+        "@nech/permissions": "workspace:*",
         "@trpc/server": "catalog:",
         "drizzle-orm": "catalog:",
         "hono": "catalog:",
@@ -104,6 +105,15 @@
         "@types/bun": "catalog:",
         "@types/react": "catalog:",
         "@types/react-dom": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
+    "packages/permissions": {
+      "name": "@nech/permissions",
+      "version": "0.0.0",
+      "devDependencies": {
+        "@nech/tsconfig": "workspace:*",
+        "@types/bun": "catalog:",
         "typescript": "catalog:",
       },
     },
@@ -311,6 +321,8 @@
     "@nech/db": ["@nech/db@workspace:packages/db"],
 
     "@nech/email": ["@nech/email@workspace:packages/email"],
+
+    "@nech/permissions": ["@nech/permissions@workspace:packages/permissions"],
 
     "@nech/supabase": ["@nech/supabase@workspace:packages/supabase"],
 

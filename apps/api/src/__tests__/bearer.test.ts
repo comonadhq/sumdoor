@@ -9,6 +9,7 @@ import {
   spyOn,
   test,
 } from "bun:test";
+import type { Scope } from "@nech/permissions/scopes";
 import { Hono } from "hono";
 import { requestId } from "hono/request-id";
 import { createPrincipalResolver, jwksFrom } from "../api/resolve-principal";
@@ -228,7 +229,7 @@ describe("the Scope a procedure declares, on /trpc", () => {
 
 describe("scopeRequired on a plain Hono route", () => {
   const { resolve } = createPrincipalResolver({ database, jwks: null });
-  const route = (scope: string) =>
+  const route = (scope: Scope) =>
     new Hono()
       .use(requestId())
       .use(bearerAuth(resolve))
@@ -250,7 +251,7 @@ describe("scopeRequired on a plain Hono route", () => {
       '{"error":"Scope required","code":"SCOPE_REQUIRED","requiredScope":"profile.write","requestId":"req-bearer"}',
     ],
     ["no bearer is sent", "profile.read", {}, 401, UNAUTHORIZED_BODY],
-  ])("when %s", async (_case, scope, headers, status, body) => {
+  ] as const)("when %s", async (_case, scope, headers, status, body) => {
     const res = await call(route(scope), "/fixture", headers);
 
     expect([res.status, await res.text()]).toEqual([status, body]);
