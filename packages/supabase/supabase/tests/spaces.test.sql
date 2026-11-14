@@ -104,8 +104,6 @@ select is_empty(
   'every users and spaces policy compares (select auth.uid()), the initPlan shape'
 );
 
--- Purpose (D68): S3's purpose suite walks every table; these hold users and spaces to it from their
--- first migration.
 select is_empty(
   $$ select c.relname || '.' || a.attname from pg_attribute a join pg_class c on c.oid = a.attrelid
      where c.oid in ('public.users'::regclass, 'public.spaces'::regclass) and a.attnum > 0
