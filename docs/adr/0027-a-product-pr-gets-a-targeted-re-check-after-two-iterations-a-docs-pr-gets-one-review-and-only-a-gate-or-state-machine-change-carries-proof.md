@@ -65,7 +65,7 @@ The `change-proof` step of `check.yml` stays one named step, and it calls `.gith
 - When a changed path matches `PROOF_PATHS`, the step prints the paths and runs the unchanged proof action of `.astack/actions/proof/`. `PROOF_PATHS` holds the gate files above and `formal/**`. The proof record is under `.astack/`.
 - Otherwise the step prints the reason and passes. It never passes after a skip for a path in that list.
 
-A state machine has no path that CI can see. So review asks a product PR that changes one for a proof record, and the changed record makes the step run the proof. The `P-cover` control reads the files that a CI step runs. It also reads the files that a gate script of the root or the `tooling/` `package.json` runs. It fails when one of these files, or a module that it imports, is outside `PROOF_PATHS`.
+A state machine has no path that CI can see. So review asks a product PR that changes one for a proof record, and the changed record makes the step run the proof. The `P-cover` control reads the script files that a CI step names by path. It also reads the script files that a gate script of the root or the `tooling/` `package.json` names by path. It fails when one of these files, or a module that it imports by a relative path, is outside `PROOF_PATHS`.
 
 The review settings change through the agent tooling writer (ADR 0025 D1): the `change-proof` gate of `.claude/pr-review-hardening.profile.md` takes `PROOF_PATHS` as its `when_changed`.
 

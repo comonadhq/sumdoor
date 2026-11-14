@@ -78,7 +78,7 @@ describe("proofScope", () => {
     expect(proofScope([])).toEqual({ kind: "not_required" });
   });
 
-  test("[control:P-cover] the proof paths cover every file that a CI step or a gate script runs, and every module that such a file imports", () => {
+  test("[control:P-cover] the proof paths cover every script file that a CI step or a gate script names by path, and every module that such a file imports by a relative path", () => {
     const root = scriptsOf("package.json");
     const rootTasks = Object.keys(jsonObject("turbo.json", "tasks")).flatMap((task) =>
       task.startsWith("//#") ? [task.slice(3)] : [],
