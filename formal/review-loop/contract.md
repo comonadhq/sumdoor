@@ -3,8 +3,8 @@
 The board owns the review paths and the proof scope of DZ-95.
 Source: DZ-95, ADR 0027, `REVIEW.md` §0 and §6, and `.github/workflows/check.yml`.
 
-[criterion:R-scope] A PR needs change proof when it changes a gate, the proof record or a formal model. No other change needs it.
-[criterion:R-cover] `PROOF_PATHS` covers `tooling/gates.ts` and every module that a `docs:check` leg imports.
+[criterion:R-scope] A PR needs change proof when it changes a gate file, the proof record or a formal model. No other change needs it. A gate file is any file under `tooling/`, `.github/` or `.astack/`, any `package.json`, `turbo.json`, `biome.json` or `tsconfig*.json`, and any file under `packages/tsconfig/`.
+[criterion:R-cover] `PROOF_PATHS` covers each file that a CI step or a gate script of the root or the `tooling/` `package.json` runs, and each module that such a file imports.
 
 [criterion:R-base] A pull_request run measures the test merge commit against its first parent. A push run measures `HEAD` against the commit before the push. Any other run fails.
 [criterion:R-step] The step passes and prints the reason when no changed path needs proof. It names the paths and runs the proof when one does. It fails when `HEAD` of a pull_request run is not a merge.
@@ -36,7 +36,7 @@ The model has two PR kinds, four change classes and one finding of each severity
 TLC explores every order of the steps. The finite model has no fairness claim.
 
 The merge paths have no code yet. Review holds them until B03/S5's `tree-gate.ts` reads the `## Hardening <n>` comments.
-CI cannot see a state machine or a change to the `docs:check` script by path. The model takes the review rule as given.
+CI cannot see a state machine by path. The model takes the review rule as given.
 
 The negative control makes `RunCI` skip the proof for every change.
 It must violate `ProofHeld` with a counterexample.

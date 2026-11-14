@@ -270,6 +270,6 @@
   "limits": [
     "Finite selected review and proof-scope safety only. No hosted CI, runtime, readiness, Shipping, or merge proof.",
     "The model assumes a correct classification of each changed path. The proof-scope controls check it separately.",
-    "Review, not CI, holds the state machine rule and a change to the docs:check script of the root package.json."
+    "Review, not CI, holds the state machine rule."
   ]
 }

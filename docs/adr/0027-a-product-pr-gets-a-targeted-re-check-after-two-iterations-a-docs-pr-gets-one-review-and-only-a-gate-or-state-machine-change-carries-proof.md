@@ -24,7 +24,7 @@ Verified today:
 | The proof checker needs a scope row for every path changed since the base of the proof record | `.astack/proof.json` (`scope`, `base`) | a PR that carries no proof record cannot pass the old step, so §D3 must skip it by path, not by the record |
 | The `change-proof` gate of the review settings applies to every diff | `.claude/pr-review-hardening.profile.md:54` | the agent tooling writer changes it (ADR 0025 D1), and §D3 names the value |
 | PRs #456 and #457 ran under this rule and merged | the `## Hardening 1` comments of PR #456 and PR #457 | §D2 records the path they took |
-| The import closure of the `docs:check` legs and `tooling/gates.ts` is 23 files under `tooling/` | `tooling/proof-scope.test.ts` (`P-cover`) | §D3 lists them, and the control keeps the list complete |
+| The root `test` script runs `tooling/pg-tap.ts` through `tooling/gates.ts`, and the `test` step of `check.yml` runs that script. The `lint`, `typecheck` and `build` gates read every `package.json`, `turbo.json`, `biome.json` and tsconfig file | `package.json` (`test`); `.github/workflows/check.yml`; `tooling/turbo.json` | §D3 covers every file under `tooling/` and every such configuration file, and `P-cover` reads the files that CI and the gate scripts run |
 
 The owner's words, with the name of the agent tooling replaced (ADR 0025 D1): "Lighter loop (Recommended): Product PRs keep 2 hardening iterations. Then fixes get one targeted re-check, and a recurring non-Critical finding becomes a ticket. Docs PRs get docs:check plus one review. TLA+ only for gate or state-machine changes. Amends DZ-87, the profile and the [agent tooling's] proof rule."
 
@@ -53,22 +53,22 @@ Implements DZ-95. It amends DZ-87 and DZ-92 for docs PRs. A docs PR is a board d
 
 Implements DZ-95. It amends DZ-92.
 
-A PR carries change proof only when it changes a gate or a state machine in product code. Change proof is the TLA+ model and its contract under `formal/`, the spec-drift matrix and `.astack/proof.json`. A gate is a `docs:check` leg, `tooling/gates.ts`, the gate steps of a CI workflow or the merge scripts. Other PRs carry none. Each candidate that carries proof owns it (ADR 0026 D2).
+A PR carries change proof only when it changes a gate file or a state machine in product code. Change proof is the TLA+ model and its contract under `formal/`, the spec-drift matrix and `.astack/proof.json`. A gate file is any file under `tooling/`, `.github/` or `.astack/`, any `package.json`, `turbo.json`, `biome.json` or `tsconfig*.json`, and any file under `packages/tsconfig/`. These paths hold the `docs:check` legs, `tooling/gates.ts`, the CI workflows, the merge scripts, each script that a gate runs and the configuration that a gate reads. The rule fails safe: a path that a gate can run or read is a gate file. Other PRs carry none. Each candidate that carries proof owns it (ADR 0026 D2).
 
 The `change-proof` step of `check.yml` stays one named step, and it calls `.github/actions/change-proof/action.yml`. That action runs `tooling/proof-scope.ts` first:
 
 - A pull_request run measures the test merge commit against its first parent. A push run measures `HEAD` against the commit before the push. Any other event, or a pull_request run whose `HEAD` is not a merge, fails the step.
-- When a changed path matches `PROOF_PATHS`, the step prints the paths and runs the unchanged proof action of `.astack/actions/proof/`. `PROOF_PATHS` holds the proof record, `formal/**`, `.github/workflows/**`, `.github/actions/**`, `.astack/actions/**`, `tooling/gates.ts`, `tooling/merge/**`, `tooling/proof-scope.ts` with its test, and the 23-file import closure of the `docs:check` legs.
+- When a changed path matches `PROOF_PATHS`, the step prints the paths and runs the unchanged proof action of `.astack/actions/proof/`. `PROOF_PATHS` holds the gate files above and `formal/**`. The proof record is under `.astack/`.
 - Otherwise the step prints the reason and passes. It never passes after a skip for a path in that list.
 
-A state machine has no path that CI can see. So review asks a product PR that changes one for a proof record, and the changed record makes the step run the proof. The path list cannot see a change to the `docs:check` script of the root `package.json` either. Review holds that gate change the same way. A new module of a leg fails the `P-cover` control until `PROOF_PATHS` lists it.
+A state machine has no path that CI can see. So review asks a product PR that changes one for a proof record, and the changed record makes the step run the proof. The `P-cover` control fails when a CI step, or a gate script of the root or the `tooling/` `package.json`, runs a file outside `PROOF_PATHS`, or when such a file imports one.
 
 The review settings change through the agent tooling writer (ADR 0025 D1): the `change-proof` gate of `.claude/pr-review-hardening.profile.md` takes `PROOF_PATHS` as its `when_changed`.
 
 ## Consequences
 
 - Easier: a recurring non-Critical finding no longer waits for the board. A docs PR merges after one review and one re-check. A PR that changes no gate and no state machine carries no TLA+ model.
-- Harder: a re-check reads only the fixes, so a defect outside them waits for its ticket. A new module of a `docs:check` leg needs a `PROOF_PATHS` row.
+- Harder: a re-check reads only the fixes, so a defect outside them waits for its ticket. A PR that changes a gate file carries change proof, and a dependency change in a `package.json` is such a change.
 - Forbidden: a full hardening run as a merge condition of a docs PR. A board hold for a non-Critical finding that recurs after its fix. A merge with an open Critical finding. A proof record that a PR without a gate change or a state machine change must carry. A pass of the `change-proof` step after a skip for a path in `PROOF_PATHS`.
 - Migrations: none.
 - Tests that prove it: `tooling/proof-scope.test.ts` with the controls `P-scope`, `P-cover`, `P-base` and `P-step`. `formal/review-loop/ReviewLoop.tla` with `formal/review-loop/ReviewLoop.cfg` examines the merge paths and the proof scope. Review holds §D1, §D2 and the state machine rule of §D3 (`REVIEW.md` §0 and §6).

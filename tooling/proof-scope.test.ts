@@ -7,19 +7,47 @@ import { gitEnv, REPO_ROOT } from "./never-name";
 import { baseRef, proofScope } from "./proof-scope";
 
 const SCRIPT = join(import.meta.dir, "proof-scope.ts");
+const RUN_FILE =
+  /(?<![\w./:$-])(?:\.{1,2}\/)*((?:[\w@-][\w.@-]*\/)+[\w.@-]+\.(?:ts|tsx|mts|cts|js|mjs|cjs|sh))(?![\w.])/g;
+
+function jsonObject(file: string, key: string): object {
+  const parsed: unknown = JSON.parse(readFileSync(join(REPO_ROOT, file), "utf8"));
+  const value =
+    typeof parsed === "object" && parsed !== null && key in parsed
+      ? Reflect.get(parsed, key)
+      : undefined;
+  if (typeof value !== "object" || value === null) throw new Error(`${file} has no ${key} object`);
+  return value;
+}
+
+function scriptsOf(file: string): ReadonlyMap<string, string> {
+  return new Map(
+    Object.entries(jsonObject(file, "scripts")).filter(
+      (entry): entry is [string, string] => typeof entry[1] === "string",
+    ),
+  );
+}
 
 describe("proofScope", () => {
-  test("[control:P-scope] a changed gate, proof record or formal model needs the proof, and no other change does", () => {
+  test("[control:P-scope] a changed gate file, proof record or formal model needs the proof, and no other change does", () => {
     for (const path of [
       ".github/workflows/check.yml",
-      ".github/actions/change-proof/action.yml",
-      ".astack/actions/proof/action.yml",
-      "tooling/gates.ts",
-      "tooling/merge/safe-merge.sh",
-      "tooling/docs-check/adr.ts",
-      "tooling/forecast/graph.ts",
+      ".github/PULL_REQUEST_TEMPLATE.md",
       ".astack/proof.json",
+      ".astack/profile.json",
       "formal/review-loop/ReviewLoop.tla",
+      "tooling/gates.ts",
+      "tooling/pg-tap.ts",
+      "tooling/turbo.json",
+      "tooling/package.json",
+      "tooling/never-name.sha256",
+      "package.json",
+      "apps/api/package.json",
+      "turbo.json",
+      "packages/db/turbo.json",
+      "biome.json",
+      "apps/api/tsconfig.json",
+      "packages/tsconfig/base.json",
     ]) {
       expect(proofScope(["docs/product/programme.md", path, "apps/api/src/index.ts"])).toEqual({
         kind: "required",
@@ -29,29 +57,52 @@ describe("proofScope", () => {
     expect(
       proofScope([
         "docs/product/decision-log.md",
+        "AGENTS.md",
         "apps/api/src/index.ts",
         "packages/db/src/client.ts",
-        "tooling/never-name.sha256",
-        "tooling/forecast/schedule.ts",
-        "package.json",
-        ".github/PULL_REQUEST_TEMPLATE.md",
-        ".astack/profile.json",
       ]),
     ).toEqual({ kind: "not_required" });
     expect(proofScope([])).toEqual({ kind: "not_required" });
   });
 
-  test("[control:P-cover] the proof paths cover gates.ts and every module that a docs:check leg imports", () => {
-    const manifest = readFileSync(join(REPO_ROOT, "package.json"), "utf8");
-    const docsCheck = manifest
-      .split("\n")
-      .find((line) => line.trimStart().startsWith('"docs:check"'));
-    const legs = [...(docsCheck ?? "").matchAll(/bun test \.\/(tooling\/[\w./-]+\.test\.ts)/g)].map(
-      (match) => match[1] ?? "",
+  test("[control:P-cover] the proof paths cover every file that a CI step or a gate script runs, and every module that such a file imports", () => {
+    const root = scriptsOf("package.json");
+    const rootTasks = Object.keys(jsonObject("turbo.json", "tasks")).flatMap((task) =>
+      task.startsWith("//#") ? [task.slice(3)] : [],
     );
+    const commands = [
+      ...[
+        ...new Bun.Glob("{.github,.astack}/**/*.{yml,yaml}").scanSync({
+          cwd: REPO_ROOT,
+          dot: true,
+        }),
+      ].map((file) => readFileSync(join(REPO_ROOT, file), "utf8")),
+      ...scriptsOf("tooling/package.json").values(),
+    ];
+    const called = (command: string) =>
+      [...command.matchAll(/\bbun run ([\w:-]+)/g)].map((match) => match[1] ?? "");
+    const reached = new Set<string>();
+    const pending = ["docs:check", ...rootTasks, ...commands.flatMap(called)];
+    for (let name = pending.pop(); name !== undefined; name = pending.pop()) {
+      if (reached.has(name)) continue;
+      reached.add(name);
+      const script = root.get(name);
+      expect(script, `the root package.json has the script ${name}`).toBeDefined();
+      if (script === undefined) continue;
+      commands.push(script);
+      pending.push(...called(script));
+    }
+    const run = [
+      ...new Set(
+        commands.flatMap((command) =>
+          [...command.matchAll(RUN_FILE)].map((match) => match[1] ?? ""),
+        ),
+      ),
+    ];
+    for (const file of run) expect(existsSync(join(REPO_ROOT, file)), `${file} exists`).toBe(true);
     const transpiler = new Bun.Transpiler({ loader: "ts" });
     const seen = new Set<string>();
-    const queue = ["tooling/gates.ts", ...legs];
+    const queue = run.filter((file) => /\.[mc]?tsx?$/.test(file));
     for (let file = queue.pop(); file !== undefined; file = queue.pop()) {
       if (seen.has(file)) continue;
       seen.add(file);
@@ -66,9 +117,23 @@ describe("proofScope", () => {
         if (module !== undefined) queue.push(module);
       }
     }
-    expect(new Set(legs).size).toBe(6);
+    expect([...reached]).toEqual(
+      expect.arrayContaining(["build", "docs:check", "lint", "lint:root", "test", "typecheck"]),
+    );
+    expect(run).toEqual(
+      expect.arrayContaining([
+        "tooling/gates.ts",
+        "tooling/pg-tap.ts",
+        "tooling/proof-scope.ts",
+        "tooling/docs-check.test.ts",
+        "tooling/licenses.test.ts",
+      ]),
+    );
     expect(seen).toContain("tooling/docs-check/adr.ts");
-    expect([...seen].filter((file) => proofScope([file]).kind === "not_required")).toEqual([]);
+    expect(seen).toContain("tooling/stack/lanes.ts");
+    expect(
+      [...new Set([...run, ...seen])].filter((file) => proofScope([file]).kind === "not_required"),
+    ).toEqual([]);
   });
 });
 
