@@ -1,12 +1,11 @@
 # 0028 — The REST caller rate limit counts each resolved principal, and a bearer that does not resolve is refused before it counts
 
-- **Status:** Proposed · lands B05 (the address layer of ADR 0006 D2 B31/S7)
+- **Status:** Proposed · lands B05 (§D1, §D2) and B04/S1 (§D3)
 - **Date:** 2026-11-14
-- **Deciders:** Alex (owner; the ruling is outstanding, see Needs)
+- **Deciders:** Alex (owner, DZ-97, 2026-11-14)
 - **Implements:** DS-19 (session B05/S2, accepted by the board's fold of 2026-11-14)
-- **Amends:** 0006 — §D2's Rate limit row: the keys of the caller layer and its `unverified` bucket. The address layer, the window and the store of ADR 0006 D2 do not change.
+- **Amends:** 0006 — §D2's Rate limit row: the keys of the caller layer and its `unverified` bucket, and the number and landing Session of the address layer. The address layer, the window and the store of ADR 0006 D2 do not change.
 - **Builds on:** 0006 (D2 the rate limit, D5 the principals, D7 the error body), 0010 (D6 changing a decision)
-- **Needs:** Alex — a `DZ-<n>` row that ratifies DS-19's caller keys, which ADR 0010 D6 asks of an amending record. Interim default: §D1 and §D2 as B05/S2 built them.
 - **Landed:** in part · B05 — §D1 and §D2 (B05/S2, PR #458, DS-19)
 - **Context:** Agentic · Access
 
@@ -40,12 +39,21 @@ Implements DS-19. It amends ADR 0006 D2.
 
 - The caller layer has no `unverified` bucket. A bearer that does not resolve gets 401 with the ADR 0006 D7 body, before any count.
 - A call with no bearer passes the caller layer uncounted, and a Door that needs a principal refuses it with 401.
-- The address layer of ADR 0006 D2, keyed on the client IP alone, still refuses a flood before any credential is verified. B31/S7 lands it, because no brief or ADR gives its number.
+- The address layer of ADR 0006 D2, keyed on the client address alone, still refuses a flood before any credential is verified (§D3).
+
+### D3 — The address layer counts each client address at 300 calls a minute, and lands in B04/S1 before `api.nech.ai` opens
+
+The owner decided it on 2026-11-14 (DZ-97). It amends ADR 0006 D2, which gave the address layer no number and no Session before B31/S7.
+
+- Each client address gets 300 calls a minute on `/v1`, in one fixed window on each Fly machine, held in memory, the same store as the caller layer.
+- The key is the client address that Fly's proxy puts in the `Fly-Client-IP` header. No log line and no Sentry event holds it (DZ-81).
+- The address layer runs before any bearer resolves. The 301st call in a window gets 429 with `Retry-After` and the `RATE_LIMITED` body of ADR 0006 D7.
+- The number is one named value in `apps/api/src/api/rate-limit.ts`. A board PR changes it.
 
 ## Consequences
 
 - Easier: a refresh keeps an OAuth client in its window. The count of an API key reads by its id.
-- Harder: until B31/S7 lands the address layer, no limit applies to calls whose bearer does not resolve, and each such call costs one resolve.
+- Harder: a call whose bearer does not resolve still costs one resolve, within the address layer's 300 calls a minute.
 - Forbidden: a caller key from a prefix of the `Authorization` header. A caller window that counts a bearer that does not resolve.
 - Migrations: none.
 - Tests that prove it: `apps/api/src/api/rate-limit.test.ts` with `admits the 60th call and refuses the 61st with 429, Retry-After and the error body [control:L-limit]`, `a new window admits the caller again`, `a call with no principal passes to its Door and is not counted` and `another principal's calls do not count against the caller`. Also `apps/api/src/__tests__/bearer.test.ts` with `%s answers 401 with the error body, even on a public procedure`. No test reads the OAuth key of §D1 yet. The final `## Hardening` comment of PR #458 lists that gap as R1.15.
@@ -61,4 +69,3 @@ Implements DS-19. It amends ADR 0006 D2.
 
 | Ticket | Question | Default until decided | Decide by |
 |---|---|---|---|
-| — | Does the owner ratify DS-19's caller keys in a `DZ-<n>` row (ADR 0010 D6)? | §D1 and §D2 as B05/S2 built them | owner · before B31/S7 |
