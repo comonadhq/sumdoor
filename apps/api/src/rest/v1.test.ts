@@ -10,7 +10,14 @@ import {
 } from "bun:test";
 import { z } from "zod";
 import { fixtureRouter } from "../__tests__/fixtures/router";
-import { keepPatReadLastUsed, openDatabase, SEED_PAT_READ } from "../__tests__/harness";
+import {
+  keepPatReadLastUsed,
+  OWNER_ID,
+  openDatabase,
+  SEED_PAT_READ,
+  serveJwks,
+  type TestJwks,
+} from "../__tests__/harness";
 import { createApp } from "../app";
 import { publicProcedure, router } from "../trpc/init";
 
@@ -116,6 +123,47 @@ describe("/v1 from the registry", () => {
     expect(await answer("/v1/nothing")).toEqual([
       404,
       { error: "Not found", code: "NOT_FOUND", requestId: "req-v1" },
+    ]);
+  });
+});
+
+describe("/v1 with a JSON body", () => {
+  let jwks: TestJwks;
+  let owner: Record<string, string>;
+  let signedIn: ReturnType<typeof createApp>;
+
+  beforeAll(async () => {
+    jwks = await serveJwks();
+    owner = { authorization: `Bearer ${await jwks.sign(OWNER_ID)}`, "x-request-id": "req-body" };
+    signedIn = createApp({
+      database,
+      env: { SUPABASE_JWKS_URL: jwks.jwksUrl },
+      router: fixtureRouter,
+    });
+  });
+  afterAll(() => jwks.stop());
+
+  async function patch(body: string) {
+    const res = await signedIn.request("/v1/things/one", { method: "PATCH", headers: owner, body });
+    return [res.status, await res.json()];
+  }
+
+  test("the body reaches the procedure beside the path parameter", async () => {
+    expect(await patch(JSON.stringify({ name: "renamed" }))).toEqual([
+      200,
+      { id: "one", name: "renamed" },
+    ]);
+  });
+
+  test("a body that is not valid JSON answers 400 with the error body", async () => {
+    expect(await patch("{bad")).toEqual([
+      400,
+      {
+        error: "Invalid input",
+        code: "BAD_REQUEST",
+        reason: "the body is not valid JSON",
+        requestId: "req-body",
+      },
     ]);
   });
 });
