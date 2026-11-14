@@ -69,6 +69,23 @@ describe("buildRegistry at boot", () => {
       "remove: destructiveHint and confirm differ",
     ],
     [
+      "a confirm tool that is not destructive",
+      t.router({
+        rename: t.procedure
+          .meta({
+            rest: { method: "PATCH", path: "/things/{id}", summary: "Rename a thing" },
+            mcp: {
+              ...tool("rename", { readOnlyHint: false, destructiveHint: false }),
+              confirm: true,
+            },
+            scope: "profile.write",
+          })
+          .input(BY_ID)
+          .mutation(() => null),
+      }),
+      "rename: destructiveHint and confirm differ",
+    ],
+    [
       "a tool name its path does not derive",
       t.router({
         listThings: t.procedure
