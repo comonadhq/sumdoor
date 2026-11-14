@@ -120,6 +120,19 @@ describe("buildRegistry at boot", () => {
       "get: the path parameter {toString} is no field of its input",
     ],
     [
+      "a path that names one parameter twice",
+      t.router({
+        part: t.procedure
+          .meta({
+            rest: { method: "GET", path: "/things/{id}/parts/{id}", summary: "Get a part" },
+            scope: "profile.read",
+          })
+          .input(BY_ID)
+          .query(() => null),
+      }),
+      "part: the path names {id} twice",
+    ],
+    [
       "an input that is not an object",
       t.router({
         get: t.procedure

@@ -59,7 +59,9 @@ function doorOf(path: string, procedure: AnyProcedure): Door | null {
   } catch (error) {
     throw refuse(error instanceof Error ? error.message : String(error));
   }
-  for (const param of pathParamsOf(rest.path)) {
+  const params = pathParamsOf(rest.path);
+  for (const [at, param] of params.entries()) {
+    if (params.indexOf(param) !== at) throw refuse(`the path names {${param}} twice`);
     if (input === null || !Object.hasOwn(input.shape, param)) {
       throw refuse(`the path parameter {${param}} is no field of its input`);
     }
