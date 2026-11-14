@@ -53,9 +53,9 @@ consecutive forecasts, pull the next DZ-83 lever or open a `decision` issue; exp
 stub whose wave's Window (programme §2) starts within 10 working days to the full B01 shape,
 folding in its open `hidden-work` issues, and create its session issues; close merged session
 issues and open the next; decide every open PR labelled `hardening-blocked` (fix the brief,
-split the session, or close the PR with its reason; REVIEW.md §6); open one docs PR titled
-`S0 — Board <date>: …`, reviewed by `docs:check`, one independent review and a targeted
-re-check of the fixes (REVIEW.md §6, DZ-95).
+split the session, or close the PR with its reason; REVIEW.md §6); open one PR titled
+`S0 — Board <date>: …`, reviewed on the path that REVIEW.md §0 gives for its changed
+files (REVIEW.md §6, DZ-95).
 ```
 
 **W0 bootstrap** (B01–B06). The prompts above assume issues, a session CLI, lane stacks and a merge script that W0 itself builds. Until each exists on `main`, a W0 session follows this table instead:
@@ -191,7 +191,7 @@ The owner does not review PRs (DZ-87). A docs PR changes only Markdown documents
 | Billing (`services/access/billing`, `/webhook/stripe`, `90_billing.sql`; label `kind:billing`, DZ-79) | the `plan-writers` leg, the webhook idempotency test, `price-lock.test.ts`, the consumer-notice copy | those three legs green |
 | Jobs (`apps/jobs`, crons) | idempotency key, IDs-only payload, inline fallback, `gatedCron`, `concurrencyLimit` | one dry-run log attached |
 | UI | `persona-review`, the `## Screenshots` comment, the nuqs module, the page | `design-system-check` + screenshots gate |
-| Docs / ADR | `docs:check`, ADR header + `Dn` numbering, index row | green `docs:check`, one independent review and a targeted re-check of its fixes (DZ-95) |
+| Docs / ADR | `docs:check`, ADR header + `Dn` numbering, index row | green `docs:check`, and the review path that REVIEW.md §0 gives for its changed files (DZ-95) |
 
 The full checklists per kind are in [`../../REVIEW.md`](../../REVIEW.md).
 
