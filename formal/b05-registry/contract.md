@@ -4,7 +4,7 @@ ADR 0010 D4 ratifies an engineering proposal when its documentation reaches main
 ADR 0006 D1 and D2 are on main at the fixed base `51f431005024d21e00dc0684c7ddf127066a76bb` and govern this candidate.
 ADR 0006 stays Proposed, and ADR 0010 stays Accepted.
 This candidate adds its explanation to the proof notes under ADR 0010 D4.
-In ADR 0006 it changes only the value of the Landed header.
+In ADR 0006 it changes the value of the Landed header and adds one in-place block under D2 (ADR 0010 D6).
 Source: the B05 Registry and Scopes contract rows and the S2 Gate line.
 
 ## Obligations
