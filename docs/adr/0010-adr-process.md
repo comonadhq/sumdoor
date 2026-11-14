@@ -98,9 +98,11 @@ For the B04 chain of DZ-94, `parseGraph` maps the programme, the briefs and `RUL
 `tooling/forecast/graph.test.ts` is its existing compiled typed witness.
 It uses structural equality and introduces no custom composition, functor, or monad.
 
-For the review loop of DZ-95, `proofScope` maps `ChangedPaths` to a `ProofScope` without effects.
-`tooling/proof-scope.test.ts` is its compiled typed witness.
-It uses structural equality and introduces no custom composition, functor, or monad.
+> **Note 2026-11-14, S0 — the review loop of DZ-95.**
+> Source: ADR 0027 D3, `formal/review-loop/contract.md` and PR #459.
+> `proofScope` maps `ChangedPaths` to a `ProofScope` without effects.
+> `tooling/proof-scope.test.ts` is its compiled typed witness.
+> It uses structural equality and introduces no custom composition, functor, or monad.
 
 #### Implementation correspondence
 
@@ -114,8 +116,10 @@ For the wave Windows, the stub window branch of `checkBriefShape` corresponds to
 For the B04 chain, the B04 session order, deps and ticket gates of `parseGraph` correspond to the guard of `Merge`.
 `formal/b04-chain/B04Chain.tla`, `formal/b04-chain/B04Chain.cfg`, and `formal/b04-chain/spec-drift.json` record the finite correspondence and controls.
 
-For the review loop, `proofScope` corresponds to the proof guard of `RunCI`, and the merge rules of `REVIEW.md` §6 correspond to the guard of `Merge`.
-`formal/review-loop/ReviewLoop.tla`, `formal/review-loop/ReviewLoop.cfg`, and `formal/review-loop/spec-drift.json` record the finite correspondence and controls.
+> **Note 2026-11-14, S0 — the review loop of DZ-95.**
+> Source: ADR 0027 D3, `formal/review-loop/contract.md` and PR #459.
+> `proofScope` corresponds to the proof guard of `RunCI`, and the merge rules of `REVIEW.md` §6 correspond to the guard of `Merge`.
+> `formal/review-loop/ReviewLoop.tla`, `formal/review-loop/ReviewLoop.cfg`, and `formal/review-loop/spec-drift.json` record the finite correspondence and controls.
 
 The candidate and input comparisons represent evidence drift.
 The before and after inventories represent the preservation duty of §D6.
