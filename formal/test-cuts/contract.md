@@ -8,7 +8,8 @@ Source: the read-only test audit of 2026-11-13 at 71e73e7, and the review of eac
 [criterion:CUT-log] DZ-96 records the owner's decision as a §1 row with the decider `owner`.
 
 The largest removed class is the shape pins of the pgTAP files: `has_table`, `columns_are`, the column types, nullability, defaults and primary keys.
-Check 2 of `schema:drift` catches that class. It pulls the stack and compares it with `packages/db/src/schema` through `diffModels`.
+Check 2 of `schema:drift`, `pullCheck`, catches that class. It pulls the stack and compares it with `packages/db/src/schema` through `diffModels`.
+It also compares each derived file byte for byte with a fresh derivation, which catches a changed default value.
 Check 1 catches a difference between `schemas/` and the replayed migrations.
 The other removed cases restate a constant or a fixture, read back what Postgres guarantees, or repeat a remaining case.
 

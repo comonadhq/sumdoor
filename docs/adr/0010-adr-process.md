@@ -134,7 +134,8 @@ ADR 0006 D1 and D2 govern the registry. §D4 above ratified ADR 0006, which stay
 > `proofScope` corresponds to the proof guard of `RunCI`, and the merge rules of `REVIEW.md` §6 correspond to the guard of `Merge`.
 > `formal/review-loop/ReviewLoop.tla`, `formal/review-loop/ReviewLoop.cfg`, and `formal/review-loop/spec-drift.json` record the finite correspondence and controls.
 
-For the test cuts, the review of one listed case corresponds to the guard of `Cut`, and `diffModels` is its catcher of the shape class.
+For the test cuts, the review of one listed case corresponds to the guard of `Cut`.
+Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 `formal/test-cuts/TestCuts.tla`, `formal/test-cuts/TestCuts.cfg`, and `formal/test-cuts/spec-drift.json` record the finite correspondence and controls.
 
 The candidate and input comparisons represent evidence drift.
