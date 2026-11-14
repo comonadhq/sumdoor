@@ -3,7 +3,7 @@ import { type HTTPHeaders, httpLink, splitLink, type TRPCLink } from "@trpc/clie
 import superjson from "superjson";
 import { z } from "zod";
 
-// Source: docs/DEPLOYMENT.md §5.2, the NEXT_PUBLIC_API_URL row.
+// Source: docs/DEPLOYMENT.md §5.5, the NEXT_PUBLIC_API_URL row.
 const LOCAL_API_URL = "http://localhost:3502";
 
 const configuredApiUrl = process.env.NEXT_PUBLIC_API_URL?.trim();
