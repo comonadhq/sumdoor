@@ -39,10 +39,11 @@ describe("rateLimit, 60 a minute per principal", () => {
   test("admits the 60th call and refuses the 61st with 429, Retry-After and the error body [control:L-limit]", async () => {
     const clock = { now: 120_000 + 15_000 };
     const app = limitedApp(clock);
-    await burst(app, 60);
+    const admitted = await burst(app, 60);
     const res = await app.request("/v1/thing", { headers: { "x-request-id": "req-limit" } });
 
-    expect([res.status, res.headers.get("retry-after"), await res.json()]).toEqual([
+    expect([admitted, res.status, res.headers.get("retry-after"), await res.json()]).toEqual([
+      Array(60).fill(200),
       429,
       "45",
       { error: "Too many requests", code: "RATE_LIMITED", requestId: "req-limit" },
