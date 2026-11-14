@@ -125,6 +125,12 @@ describe("profile.update", () => {
   test.each([
     ["an unknown home country", { homeCountry: "ZZ" }, "homeCountry: unknown country"],
     ["an unknown Base currency", { baseCurrency: "ZZZ" }, "baseCurrency: unknown currency"],
+    ["a locale that is not a BCP 47 tag", { locale: "en_GB" }, "locale: a locale is a BCP 47 tag"],
+    [
+      "a time zone that is not an IANA name",
+      { timezone: "Mars/Olympus" },
+      "timezone: a time zone is an IANA name",
+    ],
     [
       "XXX as the Base currency",
       { baseCurrency: "XXX" },

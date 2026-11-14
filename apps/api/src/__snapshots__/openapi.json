@@ -136,12 +136,10 @@
                     "minLength": 1
                   },
                   "locale": {
-                    "type": "string",
-                    "minLength": 1
+                    "type": "string"
                   },
                   "timezone": {
-                    "type": "string",
-                    "minLength": 1
+                    "type": "string"
                   },
                   "dateFormat": {
                     "type": "string",

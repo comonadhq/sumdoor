@@ -13,6 +13,26 @@ const CURRENCY_CODE = z
   .refine((code) => code !== NO_CURRENCY, { error: `${NO_CURRENCY} is never a Base currency` });
 const TEXT = z.string().min(1);
 
+function isLocale(tag: string): boolean {
+  try {
+    return Intl.getCanonicalLocales(tag).length === 1;
+  } catch {
+    return false;
+  }
+}
+
+function isTimeZone(name: string): boolean {
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: name });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const LOCALE = z.string().refine(isLocale, { error: "a locale is a BCP 47 tag" });
+const TIME_ZONE = z.string().refine(isTimeZone, { error: "a time zone is an IANA name" });
+
 export const PROFILE = z.object({
   id: z.guid(),
   email: z.string().nullable(),
@@ -33,8 +53,8 @@ export type Profile = z.output<typeof PROFILE>;
 
 export const PROFILE_UPDATE = z.strictObject({
   fullName: TEXT.optional(),
-  locale: TEXT.optional(),
-  timezone: TEXT.optional(),
+  locale: LOCALE.optional(),
+  timezone: TIME_ZONE.optional(),
   dateFormat: TEXT.optional(),
   numberFormat: TEXT.optional(),
   homeCountry: COUNTRY_CODE.optional(),
