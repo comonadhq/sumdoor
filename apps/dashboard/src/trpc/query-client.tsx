@@ -5,7 +5,7 @@ import {
 } from "@tanstack/react-query";
 import superjson from "superjson";
 
-// Source: B05 Contracts › Dashboard tRPC client: the browser does not refetch a prefetched query.
+// Source: the B05/S2b Gate: the browser makes no profile.get request after hydration.
 const FRESH_FOR_MS = 30_000;
 
 export function makeQueryClient(mutationCache?: MutationCache): QueryClient {
