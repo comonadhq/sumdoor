@@ -8,11 +8,13 @@
     "start": "bun src/index.ts",
     "typecheck": "tsc --noEmit",
     "lint": "biome check .",
-    "test": "bun test"
+    "test": "bun test",
+    "openapi:snapshot": "bun src/rest/openapi-snapshot.ts"
   },
   "dependencies": {
     "@nech/cache": "workspace:*",
     "@nech/db": "workspace:*",
+    "@nech/permissions": "workspace:*",
     "@trpc/server": "catalog:",
     "drizzle-orm": "catalog:",
     "hono": "catalog:",
@@ -22,6 +24,7 @@
   },
   "devDependencies": {
     "@nech/tsconfig": "workspace:*",
+    "@scalar/openapi-parser": "0.29.19",
     "@types/bun": "catalog:",
     "typescript": "catalog:"
   }

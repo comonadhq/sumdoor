@@ -9,6 +9,7 @@ export type DoorError =
         | "FORBIDDEN"
         | "CAPABILITY_REQUIRED"
         | "NOT_FOUND"
+        | "RATE_LIMITED"
         | "INTERNAL";
     }
   | { readonly code: "BAD_REQUEST"; readonly reason: string }
@@ -30,6 +31,7 @@ const DOOR_CODES = {
   CAPABILITY_REQUIRED: { trpc: "FORBIDDEN", status: 403, error: "Capability required" },
   BAD_REQUEST: { trpc: "BAD_REQUEST", status: 400, error: "Invalid input" },
   NOT_FOUND: { trpc: "NOT_FOUND", status: 404, error: "Not found" },
+  RATE_LIMITED: { trpc: "TOO_MANY_REQUESTS", status: 429, error: "Too many requests" },
   INTERNAL: { trpc: "INTERNAL_SERVER_ERROR", status: 500, error: "Internal error" },
 } as const satisfies Record<
   DoorError["code"],

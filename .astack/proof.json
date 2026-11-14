@@ -1,110 +1,171 @@
 {
   "version": 1,
-  "change": "Run the first test deployment on a relaxed B04 chain",
-  "base": "51f431005024d21e00dc0684c7ddf127066a76bb",
+  "change": "Doors registry, REST /v1, OpenAPI 3.1 and the Scope vocabulary",
+  "base": "1da436b8860f42d53b4710f2a4db0eb41a4ff6c6",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "C-order",
-      "modelRefs": ["RunOrder", "EdgesHeld"]
+      "obligation": "R-scope",
+      "modelRefs": ["ExactAdmission"]
     },
     {
-      "path": "docs/product/blocks/B04.md",
-      "obligation": "C-order",
-      "modelRefs": ["RunOrder", "EdgesHeld", "FirstDeploymentReady"]
+      "path": "formal/b05-registry/*",
+      "obligation": "R-scope",
+      "modelRefs": ["ExactAdmission", "NoUnscopedDoor"]
     },
     {
-      "path": "docs/product/blocks/B03.md",
-      "obligation": "C-inverse",
-      "modelRefs": ["EdgesHeld"]
+      "path": "packages/permissions/*",
+      "obligation": "R-scope",
+      "modelRefs": ["NoUnscopedDoor"]
     },
     {
-      "path": "docs/product/blocks/B01.md",
-      "obligation": "C-inverse",
-      "modelRefs": ["EdgesHeld"]
+      "path": "packages/permissions/src/*",
+      "obligation": "R-scope",
+      "modelRefs": ["NoUnscopedDoor"]
+    },
+    {
+      "path": "apps/api/src/api/meta.ts",
+      "obligation": "R-scope",
+      "modelRefs": ["NoUnscopedDoor"]
+    },
+    {
+      "path": "apps/api/src/api/scope.ts",
+      "obligation": "R-scope",
+      "modelRefs": ["NoUnscopedDoor"]
+    },
+    {
+      "path": "apps/api/src/rest/middleware/scope.ts",
+      "obligation": "R-scope",
+      "modelRefs": ["NoUnscopedDoor"]
+    },
+    {
+      "path": "apps/api/src/trpc/init.ts",
+      "obligation": "R-scope",
+      "modelRefs": ["NoUnscopedDoor"]
+    },
+    {
+      "path": "apps/api/src/__tests__/bearer.test.ts",
+      "obligation": "R-scope",
+      "modelRefs": ["NoUnscopedDoor"]
+    },
+    {
+      "path": "apps/api/src/api/registry.ts",
+      "obligation": "R-admit",
+      "modelRefs": ["ExactAdmission"]
+    },
+    {
+      "path": "apps/api/src/api/registry.test.ts",
+      "obligation": "R-admit",
+      "modelRefs": ["ExactAdmission"]
+    },
+    {
+      "path": "apps/api/src/app.ts",
+      "obligation": "R-admit",
+      "modelRefs": ["ExactAdmission"]
+    },
+    {
+      "path": "apps/api/src/api/translate.ts",
+      "obligation": "Q-query",
+      "modelRefs": ["ExactAdmission"]
+    },
+    {
+      "path": "apps/api/src/api/translate.test.ts",
+      "obligation": "Q-query",
+      "modelRefs": ["ExactAdmission"]
+    },
+    {
+      "path": "apps/api/src/__tests__/fixtures/router.ts",
+      "obligation": "Q-query",
+      "modelRefs": ["ExactAdmission"]
+    },
+    {
+      "path": "apps/api/src/rest/*",
+      "obligation": "Q-query",
+      "modelRefs": ["ExactAdmission"]
+    },
+    {
+      "path": "apps/api/src/api/errors.ts",
+      "obligation": "L-limit",
+      "modelRefs": ["ExactAdmission"]
+    },
+    {
+      "path": "apps/api/src/api/rate-limit.ts",
+      "obligation": "L-limit",
+      "modelRefs": ["ExactAdmission"]
+    },
+    {
+      "path": "apps/api/src/api/rate-limit.test.ts",
+      "obligation": "L-limit",
+      "modelRefs": ["ExactAdmission"]
+    },
+    {
+      "path": "apps/api/src/__snapshots__/openapi.json",
+      "obligation": "O-document",
+      "modelRefs": ["ExactAdmission"]
+    },
+    {
+      "path": "apps/api/src/__tests__/openapi.snapshot.test.ts",
+      "obligation": "O-document",
+      "modelRefs": ["ExactAdmission"]
+    },
+    {
+      "path": "apps/api/package.json",
+      "obligation": "O-document",
+      "modelRefs": ["ExactAdmission"]
+    },
+    {
+      "path": "bun.lock",
+      "obligation": "O-document",
+      "modelRefs": ["ExactAdmission"]
     },
     {
       "path": "docs/product/blocks/B05.md",
-      "obligation": "C-inverse",
-      "modelRefs": ["EdgesHeld"]
+      "obligation": "R-admit",
+      "modelRefs": ["ExactAdmission"]
     },
     {
-      "path": ".github/workflows/check.yml",
-      "obligation": "C-inverse",
-      "modelRefs": ["EdgesHeld"]
+      "path": "docs/adr/0006-one-annotated-procedure-four-doors-registry-is-the-only-openapi-generator.md",
+      "obligation": "R-admit",
+      "modelRefs": ["ExactAdmission"]
     },
     {
-      "path": "docs/product/programme.md",
-      "obligation": "C-edges",
-      "modelRefs": ["RunOrder", "EdgesHeld", "FirstDeploymentReady"]
-    },
-    {
-      "path": "docs/product/decision-log.md",
-      "obligation": "C-log",
-      "modelRefs": ["RunOrder", "EdgesHeld", "FirstDeploymentReady"]
+      "path": "docs/product/pending/alex-b05-s2-registry-doors.md",
+      "obligation": "R-admit",
+      "modelRefs": ["ExactAdmission"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "C-order",
-      "modelRefs": ["RunOrder", "EdgesHeld"]
-    },
-    {
-      "path": "tooling/forecast/graph.ts",
-      "obligation": "C-order",
-      "modelRefs": ["RunOrder"]
-    },
-    {
-      "path": "tooling/forecast/graph.test.ts",
-      "obligation": "C-edges",
-      "modelRefs": ["RunOrder", "EdgesHeld", "FirstDeploymentReady"]
-    },
-    {
-      "path": "tooling/docs-check.test.ts",
-      "obligation": "C-mirror",
-      "modelRefs": ["EdgesHeld"]
-    },
-    {
-      "path": "tooling/b03-preservation.test.ts",
-      "obligation": "C-preserve",
-      "modelRefs": ["EdgesHeld"]
-    },
-    {
-      "path": "formal/b04-chain/*",
-      "obligation": "C-order",
-      "modelRefs": ["RunOrder", "EdgesHeld", "FirstDeploymentReady"]
+      "obligation": "R-admit",
+      "modelRefs": ["ExactAdmission"]
     }
   ],
   "domain": {
-    "context": "Programme",
+    "context": "Agentic surface",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/forecast/graph.ts",
-      "symbol": "Graph"
+      "path": "apps/api/src/api/registry.ts",
+      "symbol": "Door"
     },
-    "terms": ["Block", "Session", "Ticket", "Lane"],
+    "terms": ["Door", "Scope", "API key"],
     "invariants": [
       {
-        "name": "RunOrder",
-        "modelRef": "RunOrder"
+        "name": "ExactAdmission",
+        "modelRef": "ExactAdmission"
       },
       {
-        "name": "EdgesHeld",
-        "modelRef": "EdgesHeld"
-      },
-      {
-        "name": "FirstDeploymentReady",
-        "modelRef": "FirstDeploymentReady"
+        "name": "NoUnscopedDoor",
+        "modelRef": "NoUnscopedDoor"
       }
     ],
     "adrs": [
       {
         "file": "docs/adr/0010-adr-process.md",
-        "decision": "D6"
+        "decision": "D4"
       }
     ],
     "controls": {
-      "matrix": "formal/b04-chain/spec-drift.json",
-      "criteria": ["C-order", "C-edges", "C-mirror", "C-inverse", "C-shape", "C-log", "C-preserve"]
+      "matrix": "formal/b05-registry/spec-drift.json",
+      "criteria": ["R-scope", "R-stream", "R-admit", "Q-query", "O-document", "P-static", "L-limit"]
     }
   },
   "category": {
@@ -113,131 +174,152 @@
     },
     "objects": [
       {
-        "name": "PlanInputs",
+        "name": "Router",
         "link": {
-          "path": "tooling/forecast/graph.ts",
-          "symbol": "Rules"
+          "path": "apps/api/src/api/registry.ts",
+          "symbol": "buildRegistry"
         }
       },
       {
-        "name": "ForecastGraph",
+        "name": "Doors",
         "link": {
-          "path": "tooling/forecast/graph.ts",
-          "symbol": "Graph"
+          "path": "apps/api/src/api/registry.ts",
+          "symbol": "Door"
+        }
+      },
+      {
+        "name": "RestParts",
+        "link": {
+          "path": "apps/api/src/api/translate.ts",
+          "symbol": "RestParts"
+        }
+      },
+      {
+        "name": "RestInput",
+        "link": {
+          "path": "apps/api/src/api/translate.ts",
+          "symbol": "RestInput"
         }
       }
     ],
     "arrows": [
       {
-        "name": "parseGraph",
-        "from": "PlanInputs",
-        "to": "ForecastGraph",
+        "name": "buildRegistry",
+        "from": "Router",
+        "to": "Doors",
         "link": {
-          "path": "tooling/forecast/graph.ts",
-          "symbol": "parseGraph"
+          "path": "apps/api/src/api/registry.ts",
+          "symbol": "buildRegistry"
+        },
+        "effects": []
+      },
+      {
+        "name": "restInput",
+        "from": "RestParts",
+        "to": "RestInput",
+        "link": {
+          "path": "apps/api/src/api/translate.ts",
+          "symbol": "restInput"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Structural equality of the parsed sessions, queues, milestones and tickets for the same programme, briefs and rules.",
+    "equality": "Structural equality of Door lists, RestInput values and JSON documents for the same router and request.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "This single pure arrow declares no custom composition, functor, or monad. Existing typed controls check the parsed B04 order and edges separately."
+        "reason": "These pure arrows declare no custom composition, functor or monad. Ordinary function calls compose them."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "This single pure arrow declares no custom composition, functor, or monad. Existing typed controls check the parsed B04 order and edges separately."
+        "reason": "These pure arrows declare no custom composition, functor or monad. Ordinary function calls compose them."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "This single pure arrow declares no custom composition, functor, or monad. Existing typed controls check the parsed B04 order and edges separately."
+        "reason": "These pure arrows declare no custom composition, functor or monad. Ordinary function calls compose them."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "This single pure arrow declares no custom composition, functor, or monad. Existing typed controls check the parsed B04 order and edges separately."
+        "reason": "These pure arrows declare no custom composition, functor or monad. Ordinary function calls compose them."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "This single pure arrow declares no custom composition, functor, or monad. Existing typed controls check the parsed B04 order and edges separately."
+        "reason": "These pure arrows declare no custom composition, functor or monad. Ordinary function calls compose them."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "This single pure arrow declares no custom composition, functor, or monad. Existing typed controls check the parsed B04 order and edges separately."
+        "reason": "These pure arrows declare no custom composition, functor or monad. Ordinary function calls compose them."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "This single pure arrow declares no custom composition, functor, or monad. Existing typed controls check the parsed B04 order and edges separately."
+        "reason": "These pure arrows declare no custom composition, functor or monad. Ordinary function calls compose them."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "This single pure arrow declares no custom composition, functor, or monad. Existing typed controls check the parsed B04 order and edges separately."
+        "reason": "These pure arrows declare no custom composition, functor or monad. Ordinary function calls compose them."
       }
     ],
-    "typedWitness": "tooling/forecast/graph.test.ts"
+    "typedWitness": "apps/api/src/api/translate.test.ts"
   },
   "abstraction": {
-    "hides": "The B04 run order and the session and ticket edges that the B04 Depends on cell and RULES.runOrder declare.",
+    "hides": "The boot checks that keep a door off REST and MCP without a known scope, and the decode of path, body and query into one input.",
     "callersKnow": [
-      "Supply programme.md and every brief as text.",
-      "Read each session's deps and each ticket's gated sessions from the Graph."
+      "Supply the app router at boot.",
+      "Supply the path parameters, the query values and the parsed body of one request."
     ],
-    "deletionTest": "Deleting parseGraph would move the run-order and Depends-on rules into the scheduler and into each test. No wrapper is introduced.",
+    "deletionTest": "Deleting buildRegistry would move the scope and exposure checks into each Door. No wrapper is added.",
     "alternatives": [
       {
-        "name": "Model the Monte Carlo scheduler",
-        "rejectedBecause": "The change edits one run order and the declared edges, not the scheduling rule. The schedule tests already control the scheduler."
+        "name": "A tRPC to OpenAPI library",
+        "rejectedBecause": "ADR 0006 rejects it: it has no MCP or CLI output, so a second generator would follow."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/forecast/graph.ts",
-          "symbol": "parseGraph"
+          "path": "apps/api/src/api/registry.ts",
+          "symbol": "buildRegistry"
         },
-        "modelAction": "Merge"
+        "modelAction": "Build"
       }
     ],
     "omitted": [
-      "The forecast reads T5, T6 and T7 as need-by dates in Graph.tickets. The model reads them as gates that the owner resolves.",
-      "The parse of the programme and brief tables, the B05 lane chain and the other blocks remain implementation controls.",
-      "Other programme, brief and decision-log text is preserved by the bounded diff, not by a general document semantics claim."
+      "The zod parse of the meta and the walk of the router are implementation controls.",
+      "The REST translation, the document, the route order and the rate limit have normal tests, not a model."
     ]
   },
   "model": {
-    "module": "formal/b04-chain/B04Chain.tla",
-    "config": "formal/b04-chain/B04Chain.cfg",
+    "module": "formal/b05-registry/Registry.tla",
+    "config": "formal/b05-registry/Registry.cfg",
     "dependencies": [],
-    "bounds": [
-      "The nine B04 Sessions in run order and the four gates T5, T6, T7 and B03/S3, in every resolution order."
-    ],
+    "bounds": ["Two doors, each with every exposure, scope class and procedure kind."],
     "fairness": [],
-    "invariants": ["TypeOK", "RunOrder", "EdgesHeld", "FirstDeploymentReady"],
+    "invariants": ["TypeOK", "ExactAdmission", "NoUnscopedDoor"],
     "properties": []
   },
   "negative": {
-    "file": "formal/b04-chain/B04Chain.tla",
-    "action": "Merge",
-    "original": "Edge(Order[i]) \\subseteq done",
-    "replacement": "TRUE",
-    "defect": "A Session merges before an owner account or B03/S3 that its Depends on cell names.",
+    "file": "formal/b05-registry/Registry.tla",
+    "action": "Build",
+    "original": "admitted' = Admissible",
+    "replacement": "admitted' = TRUE",
+    "defect": "Boot admits a router that has a door on REST without a known scope.",
     "expect": {
       "kind": "invariant",
-      "name": "EdgesHeld"
+      "name": "ExactAdmission"
     }
   },
   "limits": [
-    "Finite selected scheduling safety only. No hosted CI, runtime, deployment, readiness, Shipping, or merge proof.",
-    "The model assumes a correct parse of the B04 Depends on cell and Sessions list. The graph and docs-check controls check that parse separately.",
-    "The model does not prove that a hosted Session works. Each Session's Gate proves that when the Session runs."
+    "Finite boot validation safety only. No hosted CI, runtime, readiness, Shipping or merge proof.",
+    "The model assumes a correct parse of the meta and a correct walk of the router. Normal tests check them.",
+    "The REST translation, the OpenAPI document, the route order and the rate limit have tests only."
   ]
 }
