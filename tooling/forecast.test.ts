@@ -85,6 +85,15 @@ function forecastCommand(args: string[], env: NodeJS.ProcessEnv = process.env) {
 }
 
 describe("bun run forecast: its arguments", () => {
+  test("the root script `forecast` runs this file's command", () => {
+    const manifest: unknown = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
+    const scripts =
+      typeof manifest === "object" && manifest !== null && "scripts" in manifest
+        ? manifest.scripts
+        : null;
+    expect(scripts).toMatchObject({ forecast: "bun tooling/forecast.ts" });
+  });
+
   test("no argument is a text report as of today", () => {
     expect(parseArguments([])).toEqual({ asOf: null, json: false, graph: false, write: false });
   });

@@ -111,6 +111,11 @@ describe("--db-url, the one argument schema:derive and schema:drift take", () =>
   };
   const NOWHERE = "postgresql://postgres:postgres@127.0.0.1:1/postgres";
 
+  test("the root script `schema:derive` runs the file these tests run", () => {
+    const manifest = recordOf(JSON.parse(readFileSync(join(REPO_ROOT, "package.json"), "utf8")));
+    expect(recordOf(manifest.scripts)["schema:derive"]).toBe(`bun ${SCRIPT}`);
+  });
+
   test("schema:derive reads the database either spelling names, and writes nothing when it cannot", () => {
     // The third names the host: on macOS, where `localhost` has two addresses, the driver rejects
     // with an error whose own message is empty, for which the command printed a blank line
