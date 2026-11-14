@@ -1,85 +1,62 @@
 {
   "version": 1,
-  "change": "B03 scanner evidence and one bounded renewed review",
-  "base": "fa07e201fa1fe6a02145ed39a54e9ddb2586665f",
+  "change": "Re-date the W1 to W5 forecast starts after the W0 slip",
+  "base": "71e73e76335475fd6913a81ad2a0cd0486eb1cb8",
   "scope": [
     {
-      "path": "docs/product/blocks/B03.md",
-      "obligation": "BOARD-admission",
-      "modelRefs": ["Prerequisites", "Evidence", "History", "Bounded", "Clean"]
-    },
-    {
       "path": ".astack/proof.json",
-      "obligation": "BOARD-admission",
-      "modelRefs": ["Prerequisites", "Evidence", "History", "Bounded", "Clean"]
+      "obligation": "W-live",
+      "modelRefs": ["ExactWindow"]
     },
     {
-      "path": "formal/b03-board/**",
-      "obligation": "BOARD-admission",
-      "modelRefs": ["Prerequisites", "Evidence", "History", "Bounded", "Clean"]
+      "path": "docs/product/programme.md",
+      "obligation": "W-live",
+      "modelRefs": ["ExactWindow"]
+    },
+    {
+      "path": "docs/product/decision-log.md",
+      "obligation": "W-live",
+      "modelRefs": ["ExactWindow"]
+    },
+    {
+      "path": "docs/adr/0010-adr-process.md",
+      "obligation": "W-live",
+      "modelRefs": ["ExactWindow"]
+    },
+    {
+      "path": "tooling/docs-check.test.ts",
+      "obligation": "W-live",
+      "modelRefs": ["ExactWindow"]
+    },
+    {
+      "path": "formal/wave-windows/*",
+      "obligation": "W-live",
+      "modelRefs": ["ExactWindow"]
     }
   ],
   "domain": {
     "context": "Programme",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/markdown.ts",
-      "symbol": "Section"
+      "path": "tooling/docs-check/read.ts",
+      "symbol": "Docs"
     },
-    "terms": ["Gate", "Session", "Space", "Category"],
+    "terms": ["Session", "Block", "Gate"],
     "invariants": [
       {
-        "name": "Prerequisites",
-        "modelRef": "Prerequisites"
-      },
-      {
-        "name": "Evidence",
-        "modelRef": "Evidence"
-      },
-      {
-        "name": "History",
-        "modelRef": "History"
-      },
-      {
-        "name": "Bounded",
-        "modelRef": "Bounded"
-      },
-      {
-        "name": "Clean",
-        "modelRef": "Clean"
+        "name": "ExactWindow",
+        "modelRef": "ExactWindow"
       }
     ],
     "adrs": [
       {
-        "file": "docs/adr/0005-trigger-jobs-over-api-services-one-migration-runner-per-runtime-secrets.md",
-        "decision": "D1",
-        "ratification": {
-          "kind": "integrated-proposal",
-          "process": {
-            "file": "docs/adr/0010-adr-process.md",
-            "decision": "D4"
-          },
-          "integratedAt": "fa07e201fa1fe6a02145ed39a54e9ddb2586665f",
-          "proofRecord": "formal/b03-board/contract.md"
-        }
-      },
-      {
-        "file": "docs/adr/0005-trigger-jobs-over-api-services-one-migration-runner-per-runtime-secrets.md",
-        "decision": "D3",
-        "ratification": {
-          "kind": "integrated-proposal",
-          "process": {
-            "file": "docs/adr/0010-adr-process.md",
-            "decision": "D4"
-          },
-          "integratedAt": "fa07e201fa1fe6a02145ed39a54e9ddb2586665f",
-          "proofRecord": "formal/b03-board/contract.md"
-        }
+        "file": "docs/adr/0010-adr-process.md",
+        "decision": "D6"
       }
     ],
     "controls": {
-      "matrix": "formal/b03-board/spec-drift.json",
-      "criteria": ["BOARD-admission", "BOARD-cap"]
+      "matrix": "formal/wave-windows/spec-drift.json",
+      "criteria": ["W-live", "W-boundary", "W-ahead"]
     }
   },
   "category": {
@@ -88,138 +65,125 @@
     },
     "objects": [
       {
-        "name": "Brief",
+        "name": "BriefInputs",
         "link": {
-          "path": "tooling/markdown.ts",
-          "symbol": "sectionAt"
+          "path": "tooling/docs-check/read.ts",
+          "symbol": "Docs"
         }
       },
       {
-        "name": "Section",
+        "name": "Diagnostics",
         "link": {
-          "path": "tooling/markdown.ts",
-          "symbol": "Section"
+          "path": "tooling/docs-check/briefs.ts",
+          "symbol": "checkBriefShape"
         }
       }
     ],
     "arrows": [
       {
-        "name": "sectionAt",
-        "from": "Brief",
-        "to": "Section",
+        "name": "checkBriefShape",
+        "from": "BriefInputs",
+        "to": "Diagnostics",
         "link": {
-          "path": "tooling/markdown.ts",
-          "symbol": "sectionAt"
+          "path": "tooling/docs-check/briefs.ts",
+          "symbol": "checkBriefShape"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Equal section lines and complete preservation of the original brief prefix.",
+    "equality": "Structural equality of ordered diagnostic strings for the same parsed Docs and date.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "A single existing pure document arrow adds no custom composition operator, functor, or monad."
+        "reason": "This single pure arrow declares no custom composition, functor, or monad. Existing typed controls check the window predicate separately."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "A single existing pure document arrow adds no custom composition operator, functor, or monad."
+        "reason": "This single pure arrow declares no custom composition, functor, or monad. Existing typed controls check the window predicate separately."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "A single existing pure document arrow adds no custom composition operator, functor, or monad."
+        "reason": "This single pure arrow declares no custom composition, functor, or monad. Existing typed controls check the window predicate separately."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "A single existing pure document arrow adds no custom composition operator, functor, or monad."
+        "reason": "This single pure arrow declares no custom composition, functor, or monad. Existing typed controls check the window predicate separately."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "A single existing pure document arrow adds no custom composition operator, functor, or monad."
+        "reason": "This single pure arrow declares no custom composition, functor, or monad. Existing typed controls check the window predicate separately."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "A single existing pure document arrow adds no custom composition operator, functor, or monad."
+        "reason": "This single pure arrow declares no custom composition, functor, or monad. Existing typed controls check the window predicate separately."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "A single existing pure document arrow adds no custom composition operator, functor, or monad."
+        "reason": "This single pure arrow declares no custom composition, functor, or monad. Existing typed controls check the window predicate separately."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "A single existing pure document arrow adds no custom composition operator, functor, or monad."
+        "reason": "This single pure arrow declares no custom composition, functor, or monad. Existing typed controls check the window predicate separately."
       }
     ],
-    "typedWitness": "tooling/ledger.ts"
+    "typedWitness": "tooling/docs-check.test.ts"
   },
   "abstraction": {
-    "hides": "Fence handling and section boundaries in the existing document reader.",
-    "callersKnow": [
-      "Pass brief text, one heading, and a diagnostic name.",
-      "Missing or duplicate headings throw at the document edge."
-    ],
-    "deletionTest": "Deleting sectionAt duplicates the existing section reader; this change introduces no application layer.",
+    "hides": "The working-day comparison of a stub brief with its wave's forecast start.",
+    "callersKnow": ["Supply the parsed Docs of the tree.", "Supply today's Europe/London date."],
+    "deletionTest": "Deleting checkBriefShape would move the stub lead-time rule into each caller. No wrapper is introduced.",
     "alternatives": [
       {
-        "name": "Treat green scanner tests as completeness",
-        "rejectedBecause": "The five corroborated failures remain despite the green suite."
-      },
-      {
-        "name": "Start another run without prerequisites",
-        "rejectedBecause": "The owner permits only one run after both prerequisites merge."
+        "name": "New runtime witness",
+        "rejectedBecause": "The existing leg and its typed tests already exercise this predicate."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/markdown.ts",
-          "symbol": "sectionAt"
+          "path": "tooling/docs-check/briefs.ts",
+          "symbol": "checkBriefShape"
         },
-        "modelAction": "Start"
+        "modelAction": "Validate"
       }
     ],
     "omitted": [
-      "The reader resolves the record, while semantic review establishes its meaning.",
-      "Scanner implementation, SQL semantics, roles, RLS, CI, and actual review execution remain outside this model."
+      "The parse of briefs and programme tables, the wave lookup and the working-day count remain implementation controls.",
+      "Other programme text and other decision-log rows are preserved by the bounded diff, not a general document semantics claim."
     ]
   },
   "model": {
-    "module": "formal/b03-board/Board.tla",
-    "config": "formal/b03-board/Board.cfg",
+    "module": "formal/wave-windows/WaveWindows.tla",
+    "config": "formal/wave-windows/WaveWindows.cfg",
     "dependencies": [],
-    "bounds": [
-      "Two prerequisite bits, five evidence bits, and one retained-history bit.",
-      "One renewed run and review iterations zero through two.",
-      "One dirty bit records a repair after the last review."
-    ],
+    "bounds": ["Full briefs and stubs with 3, 5, 6 and 30 working days to the wave start."],
     "fairness": [],
-    "invariants": ["TypeOK", "Prerequisites", "Evidence", "History", "Bounded", "Clean"],
+    "invariants": ["TypeOK", "ExactWindow"],
     "properties": []
   },
   "negative": {
-    "file": "formal/b03-board/Board.tla",
-    "action": "Start",
-    "original": "/\\ board /\\ studio",
-    "replacement": "/\\ TRUE",
-    "defect": "A renewed run starts before both prerequisite merges.",
+    "file": "formal/wave-windows/WaveWindows.tla",
+    "action": "Validate",
+    "original": "accepted' = Clear",
+    "replacement": "accepted' = TRUE",
+    "defect": "Every brief passes, including a stub inside its wave's window.",
     "expect": {
       "kind": "invariant",
-      "name": "Prerequisites"
+      "name": "ExactWindow"
     }
   },
   "limits": [
-    "Finite admission safety only; no liveness claim.",
-    "Evidence bits assume truthful independently reviewed paired controls.",
-    "No static scanner completeness, TypeScript interpretation, SQL completeness, runtime permissions, or RLS claim.",
-    "The procedure abstracts reviews, not a review runner or its report truth.",
-    "No hosted CI, Shipping, readiness, or merge result follows."
+    "Finite selected validation safety only. No hosted CI, runtime, readiness, Shipping, or merge proof.",
+    "The model assumes a correct parse, wave lookup and working-day count. Normal gates check their implementation separately.",
+    "The forecast starts come from one fixed-rate scheduler run, not a measured forecast. Decision #455 owns the commitments."
   ]
 }

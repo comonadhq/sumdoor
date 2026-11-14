@@ -1252,11 +1252,11 @@ describe("brief shape", () => {
     expect(checkBriefShape(tree.docs, "2026-01-05")).toEqual([]);
   });
 
-  test("no stub on the real tree is inside its wave's window today", () => {
+  test("no stub on the real tree is inside its wave's window today [control:W-live]", () => {
     expect(checkBriefShape(tree.docs, londonDate(Date.now()))).toEqual([]);
   });
 
-  test("a full brief and stubs six working days before their wave pass", () => {
+  test("a full brief and stubs six working days before their wave pass [control:W-ahead]", () => {
     expect(shape()).toEqual([]);
   });
 
@@ -1267,7 +1267,7 @@ describe("brief shape", () => {
     ]);
   });
 
-  test("a stub reds at 5 working days before its wave, the boundary", () => {
+  test("a stub reds at 5 working days before its wave, the boundary [control:W-boundary]", () => {
     expect(shape({}, "2026-10-26")).toEqual([
       windowRed(B02, 5, "2026-10-26"),
       windowRed(B22B, 5, "2026-10-26"),

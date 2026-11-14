@@ -26,11 +26,13 @@ Three lanes (`D39`): **A** ledger & rhythm, **B** connections & budgets, **C** F
 | Wave | Window (forecast start → committed exit) | Spine | Lane A | Lane B | Lane C | Exit |
 |---|---|---|---|---|---|---|
 | **W0 Spine** | 2026-10-12 → 2026-11-02 | B01 → B02 → { B03 ∥ B04/S5 } (≤ 2 at once, one on the default stack) → { B03 rest · B04/S5b, S1, S2, S2b, S3, S4, S6 ∥ B05 ∥ B06 } (≤ 3 at once, on lane stacks) → `ops` pull: B10/S1, B07/S1–S3 (DZ-83, DZ-89) | — | — | board: B07–B13 expanded | M0 |
-| **W1 Ledger + CSV** | 2026-10-26 → 2026-11-25 | spine PRs only | B07 → B08 → B09/S1–S6 | B10 → B11 | B12 → B13 → B09/S7–S9 | M1 |
-| **W2 Flows** | 2026-11-16 → 2026-12-16 | spine PRs only | B14 → B15 | B16 (S1–S11) → B17 | B18 (S1–S8) → B19 → B18/S9 | M2 |
-| **W3 Rhythm** | 2026-12-07 → 2027-01-22 | spine PRs only | B20 → B22b | B21 → B22 (S1–S8, S10–S12) → B16/S12 | B25 (S1, S2, S7–S12) → B23 → B24 (S10 after M4 if late) | M3 (mid-wave) · **M4** |
-| **W4 Depth** | 2026-12-23 → 2027-02-12 | B32/S1 only when its latest merge day (the go-live gate, §1, DZ-82) falls before W5's forecast start; the board expands B32 before it | B25/S3–S6 → B26 → B27 (S12–S13 on lane C) | B22/S9 → B28 → B29 | B30 → B31 → B27/S12–S13 | M5 |
-| **W5 Launch** | 2027-01-25 → 2027-03-19 | B34 (≤12) | — | B32 (S1b first) | B33 | M6 |
+| **W1 Ledger + CSV** | 2026-11-23 → 2026-11-25 | spine PRs only | B07 → B08 → B09/S1–S6 | B10 → B11 | B12 → B13 → B09/S7–S9 | M1 |
+| **W2 Flows** | 2026-12-29 → 2026-12-16 | spine PRs only | B14 → B15 | B16 (S1–S11) → B17 | B18 (S1–S8) → B19 → B18/S9 | M2 |
+| **W3 Rhythm** | 2027-01-25 → 2027-01-22 | spine PRs only | B20 → B22b | B21 → B22 (S1–S8, S10–S12) → B16/S12 | B25 (S1, S2, S7–S12) → B23 → B24 (S10 after M4 if late) | M3 (mid-wave) · **M4** |
+| **W4 Depth** | 2027-02-16 → 2027-02-12 | B32/S1 only when its latest merge day (the go-live gate, §1, DZ-82) falls before W5's forecast start; the board expands B32 before it | B25/S3–S6 → B26 → B27 (S12–S13 on lane C) | B22/S9 → B28 → B29 | B30 → B31 → B27/S12–S13 | M5 |
+| **W5 Launch** | 2027-04-02 → 2027-03-19 | B34 (≤12) | — | B32 (S1b first) | B33 | M6 |
+
+The board re-dated the forecast starts of W1 to W5 by hand on 2026-11-14 (DZ-93). Each is the first start of a wave Session in `tooling/forecast/schedule.ts` at 1.0 merged sessions per lane per working day from 2026-11-17, the low end of §1's prior. `bun run forecast` cannot give a current report (#449). The committed exits stay until decision #455 closes with a new DZ row (§1), so a forecast start can fall after its committed exit.
 
 Three lane crossings balance the load, each recorded in its brief — a crossing is a spine decision, never a silent pick-up: **B09/S7–S9** (export, onboarding wizard, CLI) run on lane C after B13, leaving W1 at 19 sessions on lane A, 11 on B and 16 on C; **B25/S3–S6** (the CLI generator) run on lane A at the start of W4, leaving W3 at 16 on A, 22 on B and 23 on C; **B27/S12–S13** run on lane C once B27/S4 merges, leaving W4 at 26 on A, 21 on B and 19 on C (DZ-83). Two sessions run a wave later on their own lane: B16/S12 (notification centre) on lane B in W3, after B22 and before M4, and B22/S9 (goals) on lane B in W4, before B28 (DZ-83). In W3, lane C runs B25's sessions before B23 and B24, so the agentic polish, the legal pages and both filings fill its wait for B17, B20 and B22 (DZ-83). Every milestone is forecast and re-dated by §1's rule.
 
