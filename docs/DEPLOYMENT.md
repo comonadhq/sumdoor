@@ -101,7 +101,7 @@ push to main ─► changes ─► gates ─► migrate (read-back; a no-op when
 
 | Job | What it does | Needs |
 |---|---|---|
-| `changes` | `dorny/paths-filter` over `packages/supabase/supabase/migrations/**`, `apps/api/**`, `apps/jobs/**`, `apps/dashboard/**`, `apps/website/**`, `apps/docs/**`, `packages/**` (fan-in); `tooling/deploy-filters.test.ts` proves each deployable's inputs are listed | — |
+| `changes` | `dorny/paths-filter` over `packages/supabase/supabase/migrations/**`, `apps/api/**`, `apps/jobs/**`, `apps/dashboard/**`, `apps/website/**`, `apps/docs/**`, `packages/**` (fan-in), and `.github/workflows/production.yml` as an input of every deploy job, so a change to the pipeline deploys every app once; `tooling/deploy-filters.test.ts` proves each deployable's inputs are listed | — |
 | `gates` | the exact-tree rule: `check` must be green for this SHA, else the gates re-run here with the same preparation steps as `check.yml` (`workflow-parity`) | `changes` |
 | `migrate` | §4: GitHub environment `production`; staging first, then production; `supabase migration list` read-back; idempotent `ALTER ROLE nech_api / nech_jobs PASSWORD` from CI secrets (`nech_service` is NOLOGIN and has none) | `gates` |
 | `deploy-trigger` | `bunx trigger.dev@<pinned> deploy --env staging`, then `--env prod`, from `apps/jobs`; before any api, so every task id the new api triggers exists | `migrate` |
