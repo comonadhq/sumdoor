@@ -52,6 +52,7 @@
     "email:auth": "bun --no-env-file packages/email/src/render-auth.ts",
     "schema:derive": "bun tooling/stack/derive-schema.ts",
     "schema:drift": "bun tooling/stack/schema-drift.ts",
+    "permissions:verify": "bun packages/permissions/src/verify.ts",
     "forecast": "bun tooling/forecast.ts",
     "stack:new": "bun --no-env-file tooling/stack/new.ts",
     "stack:down": "bun --no-env-file tooling/stack/down.ts",

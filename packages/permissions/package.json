@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./scopes": "./src/scopes.ts"
+    "./scopes": "./src/scopes.ts",
+    "./portal-only": "./src/portal-only.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
