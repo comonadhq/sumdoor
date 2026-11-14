@@ -1,19 +1,5 @@
 // schema:drift (ADR 0003 D5; B02/S4 gate): both checks are zero on the real tree, and each turns red
 // on planted controls built at runtime.
-//
-// Check 1 — one planted difference per kind of object the check is said to see, once on the schemas/
-// side and once on the migration side; an object kind pg-delta does not manage; a CLI that fails, is
-// not installed, writes nothing without saying why, or writes a migration no statement is read in.
-// Check 2 — each arm of the model comparison on hand-built models; on a scratch database a decimal
-// amount on a minorUnits() column, a column added in SQL only, a derived file edited by hand, one too
-// many and one missing, an empty database, and a stack whose applied migrations were since edited;
-// the committed files against pg_attribute, read without drizzle-kit.
-// The command — `bun tooling/stack/schema-drift.ts` in a child process: exit 0 with both checks at
-// zero, exit 1 when either could not run, the other still reported.
-//
-// Controls never touch the shared stack's database: check 1 works on a scratch copy of the Supabase
-// directory, the stale-stack controls only read the stack's migration history, and check 2's controls
-// use scratch databases created beside it and dropped afterwards. Needs the local stack and Docker.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import {
   chmodSync,
