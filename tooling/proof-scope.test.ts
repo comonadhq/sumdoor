@@ -228,6 +228,7 @@ describe("[control:P-step] the change-proof step on a test merge commit", () => 
         .map((step) => field(step, "uses")),
     ).toEqual(["./.github/actions/change-proof"]);
     const action = yamlList(".github/actions/change-proof/action.yml", ["runs", "steps"]);
+    const expression = (body: string) => `\${{ ${body} }}`;
     expect(
       action.map((step) => [
         field(step, "id"),
@@ -236,10 +237,15 @@ describe("[control:P-step] the change-proof step on a test merge commit", () => 
         field(step, "uses"),
       ]),
     ).toEqual([
-      ["scope", "${{ !cancelled() }}", 'bun tooling/proof-scope.ts "$EVENT" "$BEFORE"', undefined],
+      [
+        "scope",
+        expression("!cancelled()"),
+        'bun tooling/proof-scope.ts "$EVENT" "$BEFORE"',
+        undefined,
+      ],
       [
         undefined,
-        "${{ !cancelled() && steps.scope.outputs.required == 'true' }}",
+        expression("!cancelled() && steps.scope.outputs.required == 'true'"),
         undefined,
         "./.astack/actions/proof",
       ],
