@@ -233,6 +233,7 @@ describe("[control:P-step] the change-proof step on a test merge commit", () => 
       action.map((step) => [
         field(step, "id"),
         field(step, "if"),
+        field(step, "env"),
         field(step, "run"),
         field(step, "uses"),
       ]),
@@ -240,12 +241,14 @@ describe("[control:P-step] the change-proof step on a test merge commit", () => 
       [
         "scope",
         expression("!cancelled()"),
+        { EVENT: expression("github.event_name"), BEFORE: expression("github.event.before") },
         'bun tooling/proof-scope.ts "$EVENT" "$BEFORE"',
         undefined,
       ],
       [
         undefined,
         expression("!cancelled() && steps.scope.outputs.required == 'true'"),
+        undefined,
         undefined,
         "./.astack/actions/proof",
       ],
