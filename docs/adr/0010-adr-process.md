@@ -103,8 +103,8 @@ For the B05/S2 doors registry, `buildRegistry` maps a tRPC router to the ordered
 `apps/api/src/api/translate.test.ts` is their compiled typed witness.
 They use structural equality and introduce no custom composition, functor, or monad.
 
-For the B05/S2b onboarding gate, `portalOnlyProblems` maps the `PortalOnlyRow` list to ordered problem strings without effects.
-`postQueryPaths` maps the registry document to the tRPC paths that the API serves on POST, without effects.
+For B05/S2b, `portalOnlyProblems` maps the `PortalOnlyRow` list to ordered problem strings without effects.
+`postQueryPaths` maps the registry document to the tRPC paths of the Doors whose REST method is POST, without effects.
 `packages/permissions/src/verify.test.ts` and `apps/dashboard/src/trpc/links.test.ts` are their compiled typed witnesses.
 They use structural equality and introduce no custom composition, functor, or monad.
 
