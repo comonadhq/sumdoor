@@ -16,7 +16,7 @@ Verified today:
 
 | Fact | Where | Consequence |
 |---|---|---|
-| Every PR runs `pr-review-hardening`, and a run with no clean stop after two iterations goes to the board | `REVIEW.md:15`, `:179`, `:182`; `AGENTS.md:122` | §D1 and §D2 replace these rules, and §6 of `REVIEW.md` stays the one place for the clean stop |
+| Every PR runs `pr-review-hardening`, and a run with no clean stop after two iterations goes to the board | `REVIEW.md:15`, `:179`, `:182` and `AGENTS.md:122` at 1da436b | §D1 and §D2 replace these rules, and §6 of `REVIEW.md` stays the one place for the clean stop |
 | ADR 0025 D4: "A run that does not stop clean by then is an unclean stop under `REVIEW.md` §6" | `docs/adr/0025-five-agent-tooling-paths-may-name-the-agent-plugins-and-never-name-skips-them.md:96` | §D1 amends this sentence |
 | ADR 0025 has a `Landed:` line | `docs/adr/0025-five-agent-tooling-paths-may-name-the-agent-plugins-and-never-name-skips-them.md:10` | ADR 0010 D6 (`docs/adr/0010-adr-process.md`, `### D6 — Changing a decision`) puts the amendment in this new record, and ADR 0025 gets an `Amended by:` line |
 | DZ-92: "Every change carries current domain and formal proof", with two bounded review iterations | `docs/product/decision-log.md:104` | §D3 narrows the proof to gates and state machines, and §D2 removes the iterations from a docs PR |
