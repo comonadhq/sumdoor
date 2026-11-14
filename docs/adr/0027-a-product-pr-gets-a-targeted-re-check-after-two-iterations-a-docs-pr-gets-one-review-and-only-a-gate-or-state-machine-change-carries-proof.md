@@ -55,7 +55,7 @@ Implements DZ-95. It amends DZ-87 and DZ-92 for docs PRs. A docs PR is a PR whos
 
 Implements DZ-95. It amends DZ-92.
 
-A PR carries change proof only when it changes a gate file or a state machine in product code. Change proof is the TLA+ model and its contract under `formal/`, the spec-drift matrix and `.astack/proof.json`. A gate file is any file under `tooling/`, `.github/` or `.astack/`, any `package.json`, `turbo.json`, `biome.json` or `tsconfig*.json`, and any file under `packages/tsconfig/`. These paths hold the `docs:check` legs, `tooling/gates.ts`, the CI workflows, the merge scripts, each script that a gate runs and the configuration that a gate reads. The rule fails safe: a path that a gate can run or read is a gate file. Other PRs carry none. Each candidate that carries proof owns it (ADR 0026 D2).
+A PR carries change proof only when it changes a gate file or a state machine in product code. Change proof is the TLA+ model and its contract under `formal/`, the spec-drift matrix and `.astack/proof.json`. A gate file is any file under `tooling/`, `.github/` or `.astack/`, any `package.json`, `turbo.json`, `biome.json` or `tsconfig*.json`, and any file under `packages/tsconfig/`. These paths hold the `docs:check` legs, `tooling/gates.ts`, the CI workflows and the merge scripts. They also hold each script that a gate runs and each configuration file that a gate reads. The rule fails safe: a path that a gate can run or read is a gate file. Other PRs carry none. Each candidate that carries proof owns it (ADR 0026 D2).
 
 The `change-proof` step of `check.yml` stays one named step, and it calls `.github/actions/change-proof/action.yml`. That action runs `tooling/proof-scope.ts` first:
 
@@ -63,7 +63,7 @@ The `change-proof` step of `check.yml` stays one named step, and it calls `.gith
 - When a changed path matches `PROOF_PATHS`, the step prints the paths and runs the unchanged proof action of `.astack/actions/proof/`. `PROOF_PATHS` holds the gate files above and `formal/**`. The proof record is under `.astack/`.
 - Otherwise the step prints the reason and passes. It never passes after a skip for a path in that list.
 
-A state machine has no path that CI can see. So review asks a product PR that changes one for a proof record, and the changed record makes the step run the proof. The `P-cover` control fails when a CI step, or a gate script of the root or the `tooling/` `package.json`, runs a file outside `PROOF_PATHS`, or when such a file imports one.
+A state machine has no path that CI can see. So review asks a product PR that changes one for a proof record, and the changed record makes the step run the proof. The `P-cover` control reads the files that a CI step runs. It also reads the files that a gate script of the root or the `tooling/` `package.json` runs. It fails when one of these files, or a module that it imports, is outside `PROOF_PATHS`.
 
 The review settings change through the agent tooling writer (ADR 0025 D1): the `change-proof` gate of `.claude/pr-review-hardening.profile.md` takes `PROOF_PATHS` as its `when_changed`.
 
