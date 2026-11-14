@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "Doors registry, REST /v1, OpenAPI 3.1 and the Scope vocabulary",
-  "base": "51f431005024d21e00dc0684c7ddf127066a76bb",
+  "base": "1da436b8860f42d53b4710f2a4db0eb41a4ff6c6",
   "scope": [
     {
       "path": ".astack/proof.json",

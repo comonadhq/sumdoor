@@ -44,7 +44,8 @@ test("B03 corrections preserve recorded decisions and domain identifiers [contro
       ),
     }));
   const programme = "docs/product/programme.md";
-  expect(dependencies(current(programme))).toEqual(dependencies(at(BASE, programme)));
+  const outsideDz94 = (text: string) => dependencies(text).filter(({ block }) => block !== "B04");
+  expect(outsideDz94(current(programme))).toEqual(outsideDz94(at(BASE, programme)));
   const design = "docs/product/design-system.md";
   const neutral = (text: string) =>
     text.split("\n").find((line) => line.startsWith("| `neutral` |") && line.includes("excluded"));

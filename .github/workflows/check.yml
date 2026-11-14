@@ -46,7 +46,7 @@ jobs:
       # `turbo test` exits 0 having run no task when no package declares a `test` script, and it never
       # runs a test file outside a package that does, so a run of nothing, or a tracked test file no task
       # runs, fails here instead of reading green. Each package's own `test` script is read, not turbo's
-      # placeholder for a missing one. `*.spec.*` is left to the e2e shards (B04/S4), `*.test.sql` to pgTAP.
+      # placeholder for a missing one. `*.spec.*` is left to the e2e shards (B04/S4b), `*.test.sql` to pgTAP.
       - name: test inventory
         if: ${{ !cancelled() }}
         run: |

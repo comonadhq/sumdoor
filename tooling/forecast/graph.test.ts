@@ -156,14 +156,14 @@ describe("§5 Depends on", () => {
     ["B01", "T2", numbered(2), ["T2 → *"]],
     [
       "B04",
-      "B02; T5, T6, T7 for S1, S2, S2b, S3, S4 and S6; B03/S3 before S4 and S6",
-      lettered(numbered(6), ["S2", "S5"]),
+      "B02; T5 for S2b; T6, T7 for S1, S2, S2b, S3, S4, S4b and S6; B03/S3 before S4b and S6",
+      lettered(numbered(6), ["S2", "S4", "S5"]),
       [
         "B02 → *",
-        "T5 → S1, S2, S2b, S3, S4, S6",
-        "T6 → S1, S2, S2b, S3, S4, S6",
-        "T7 → S1, S2, S2b, S3, S4, S6",
-        "B03/S3 → S4, S6",
+        "T5 → S2b",
+        "T6 → S1, S2, S2b, S3, S4, S4b, S6",
+        "T7 → S1, S2, S2b, S3, S4, S4b, S6",
+        "B03/S3 → S4b, S6",
       ],
     ],
     [
@@ -1081,17 +1081,38 @@ describe("the live documents", () => {
     expect(blocksOf(graph.queues.C)).not.toContain("B05");
   });
 
-  test("B04's run order is the one its brief and §2 state", () => {
-    const listed = parseBriefSessions("B04", brief("B04"));
+  test("B04's run order is the one its brief and §2 state [control:C-order]", () => {
+    const stated = /in the order (S5(?: → S\d+[a-z]?)+) \(DZ-83, DZ-89, DZ-94\)/
+      .exec(brief("B04"))?.[1]
+      ?.split(" → ");
+    const onOps = /On `ops`, B04\/(S5b(?:, S\d+[a-z]?)+ and S\d+[a-z]?) run in that order \(DZ-94\)/
+      .exec(waves)?.[1]
+      ?.split(/, | and /);
     expect(brief("B04")).toContain("so they run first and second, before S1 (DZ-89)");
     expect(waves).toContain("B04/S5, the first B04 Session");
-    expect(waves).toContain("B04/S5b, S1, S2, S2b, S3, S4 and S6 run in that order");
-    const local = ["S5", "S5b"];
-    const first = [...local, ...listed.filter((name) => !local.includes(name))];
-    expect(first).toEqual([...(RULES.runOrder.B04 ?? [])]);
-    expect(graph.sessions.filter((one) => one.block === "B04").map((one) => one.name)).toEqual(
-      first,
-    );
+    expect(stated).toEqual([...(RULES.runOrder.B04 ?? [])]);
+    expect(["S5", ...(onOps ?? [])]).toEqual([...(stated ?? [])]);
+    expect([...(stated ?? [])].sort()).toEqual(parseBriefSessions("B04", brief("B04")).sort());
+    const run = graph.sessions.filter((one) => one.block === "B04");
+    expect(run.map((one) => one.name)).toEqual([...(stated ?? [])]);
+    expect(run.map((one) => one.deps[0])).toEqual([
+      "B02",
+      ...run.slice(0, -1).map((one) => one.id),
+    ]);
+  });
+
+  test("B04's Depends on gates T5 to S2b, T6 and T7 to the hosted Sessions, and B03/S3 to S4b and S6 [control:C-edges]", () => {
+    const hosted = ["B04/S1", "B04/S2", "B04/S2b", "B04/S4", "B04/S3", "B04/S4b", "B04/S6"];
+    const gates = (code: string) => graph.tickets.find((one) => one.code === code)?.gates;
+    expect(gates("T5")).toEqual(["B04/S2b", "B19"]);
+    expect(gates("T6")).toEqual(hosted);
+    expect(gates("T7")).toEqual(hosted);
+    const b04 = graph.sessions.filter((one) => one.block === "B04");
+    expect(b04.filter((one) => one.deps.includes("B03/S3")).map((one) => one.id)).toEqual([
+      "B04/S4b",
+      "B04/S6",
+    ]);
+    expect(deps(graph, "B04/S4")).toEqual(["B04/S2b", "B02"]);
   });
 
   test("B16 runs S8b before S8, as its brief states", () => {
