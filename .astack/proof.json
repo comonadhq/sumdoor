@@ -56,6 +56,11 @@
       "modelRefs": ["ProductPath", "DocsPath", "CriticalBlocks", "RecurringTicketed", "ProofHeld"]
     },
     {
+      "path": "docs/product/blocks/B03.md",
+      "obligation": "R-scope",
+      "modelRefs": ["ProductPath", "DocsPath", "CriticalBlocks", "ImportantResolved", "RecurringTicketed"]
+    },
+    {
       "path": "docs/product/programme.md",
       "obligation": "R-scope",
       "modelRefs": ["ProductPath", "DocsPath", "CriticalBlocks", "RecurringTicketed"]
