@@ -34,7 +34,7 @@ A new Important finding gets its own `Fix` and a new `Recheck`. A Critical findi
 `DocsPath` forbids a hardening iteration on a docs PR.
 `RecurringTicketed` requires a ticket for each recurring non-Critical finding at merge.
 
-The model has two PR kinds, four change classes and one finding of each severity.
+The model has two PR kinds, four change classes, one Critical finding and one Important finding.
 A docs PR changes only the record class and the other class, which stands for its Markdown documents. Every other PR is a product PR.
 TLC explores every order of the steps. The finite model has no fairness claim.
 
