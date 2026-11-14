@@ -162,6 +162,16 @@
       "path": "docs/adr/0010-adr-process.md",
       "obligation": "O-gate",
       "modelRefs": ["GateExact"]
+    },
+    {
+      "path": "docs/product/pending/alex-b05-s2b-profile-doors.md",
+      "obligation": "O-gate",
+      "modelRefs": ["GateExact"]
+    },
+    {
+      "path": "docs/adr/0006-one-annotated-procedure-four-doors-registry-is-the-only-openapi-generator.md",
+      "obligation": "O-gate",
+      "modelRefs": ["GateExact"]
     }
   ],
   "domain": {
