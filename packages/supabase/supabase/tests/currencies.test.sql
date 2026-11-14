@@ -9,7 +9,7 @@ set search_path = extensions, public;
 -- The owner may administer the runtime roles but not act as them (PostgreSQL 16+; AGENTS.md §9).
 grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
 
-select plan(31);
+select plan(32);
 
 select columns_are('public', 'currencies', array['code', 'exponent', 'is_iso', 'name', 'symbol'],
   'currencies has exactly code, exponent, is_iso, name, symbol');
@@ -65,6 +65,10 @@ select is_empty(
 select is_empty(
   $$ select code from public.currencies where code in ('BTC', 'ETH', 'USDT', 'GBX', 'HRK', 'SLL') $$,
   'no crypto, quote unit or withdrawn code'
+);
+select ok(
+  (select bool_and(is_iso and symbol is null) from public.currencies),
+  'every row is ISO 4217 and leaves its symbol to Intl'
 );
 
 -- Constraints.
