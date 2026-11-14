@@ -42,7 +42,8 @@ export function createApp(deps: {
   const doors = buildRegistry(router);
   logMissingEnv(env);
   const { resolve } = createPrincipalResolver({ database, jwks: jwksFrom(env) });
-  const serverUrl = isBlank(env.NECH_API_URL) ? DEFAULT_API_URL : (env.NECH_API_URL ?? "");
+  const apiUrl = env.NECH_API_URL?.trim();
+  const serverUrl = apiUrl === undefined || apiUrl === "" ? DEFAULT_API_URL : apiUrl;
   return new Hono<{ Variables: AuthVariables }>()
     .onError((error, c) => {
       const { status, body } = refusalOfThrown(error, {
