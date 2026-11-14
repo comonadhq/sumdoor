@@ -102,7 +102,7 @@ push to main ─► changes ─► gates ─► migrate (read-back; a no-op when
 | Job | What it does | Needs |
 |---|---|---|
 | `changes` | `dorny/paths-filter` over `packages/supabase/supabase/migrations/**`, `apps/api/**`, `apps/jobs/**`, `apps/dashboard/**`, `apps/website/**`, `apps/docs/**`, `packages/**` (fan-in), and `.github/workflows/production.yml` as an input of every deploy job, so a change to the pipeline deploys every app once; `tooling/deploy-filters.test.ts` proves each deployable's inputs are listed | — |
-| `gates` | the exact-tree rule: `check` must be green for this SHA, else the gates re-run here with the same preparation steps as `check.yml` (`workflow-parity`) | `changes` |
+| `gates` | the exact-tree rule: `check` must be green for this SHA, else the gates re-run here with the same preparation steps as `check.yml` (`workflow-parity`); between B03/S3 and B04/S4b the steps can differ, an exception that ends with B04/S4b (B04 brief) | `changes` |
 | `migrate` | §4: GitHub environment `production`; staging first, then production; `supabase migration list` read-back; idempotent `ALTER ROLE nech_api / nech_jobs PASSWORD` from CI secrets (`nech_service` is NOLOGIN and has none) | `gates` |
 | `deploy-trigger` | `bunx trigger.dev@<pinned> deploy --env staging`, then `--env prod`, from `apps/jobs`; before any api, so every task id the new api triggers exists | `migrate` |
 | `deploy-staging`, `contract` | deploy `nech-api-staging`, then run `tooling/contract/mcp-handshake.test.ts` (Claude and, from B25, ChatGPT profiles) against it; a red profile stops the run before production (ADR 0011 D6). Added by the session that stands up staging; until then `contract` runs inside `probe` against production | `deploy-trigger` |
