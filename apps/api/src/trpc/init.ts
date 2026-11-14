@@ -140,7 +140,7 @@ const accessModeOf = (type: string) => (type === "query" ? "read only" : "read w
 const isAal2Session = (principal: SpacePrincipal) =>
   principal.kind === "user" && principal.aal === "aal2";
 
-// TODO(B05/S2b): refuse the commit when a write left no afterMutation audit row (DS-8).
+// TODO(B05/S6): refuse the commit when a write left no afterMutation audit row.
 export const privilegedProcedure = privateProcedure.use(({ ctx, meta, type, next }) => {
   if (type === "mutation" && !isAal2Session(ctx.principal)) {
     throw doorError({ code: "CAPABILITY_REQUIRED" });
