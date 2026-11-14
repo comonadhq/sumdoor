@@ -103,6 +103,51 @@ function jsonSchemaOf(schema: z.ZodType, io: "input" | "output"): JsonSchema {
   return body;
 }
 
+type Retarget = (ref: string) => string;
+
+function retargetIn(schema: JsonSchema, retarget: Retarget): JsonSchema {
+  return Object.fromEntries(
+    Object.entries(schema).map(([keyword, value]) => [
+      keyword,
+      keyword === "$ref" && typeof value === "string"
+        ? retarget(value)
+        : retargetAny(value, retarget),
+    ]),
+  );
+}
+
+function retargetAny(value: unknown, retarget: Retarget): unknown {
+  if (Array.isArray(value)) return value.map((item) => retargetAny(item, retarget));
+  return isJsonObject(value) ? retargetIn(value, retarget) : value;
+}
+
+const LOCAL_DEFS = "#/$defs/";
+const COMPONENT_SCHEMAS = "#/components/schemas/";
+
+type Placed = { readonly schema: JsonSchema; readonly schemas: Readonly<Record<string, unknown>> };
+
+// Source: OpenAPI 3.1 resolves a $ref against the whole document, which holds no $defs.
+function placedSchemaOf(schema: z.ZodType, io: "input" | "output", owner: string): Placed {
+  const { $defs, ...body } = jsonSchemaOf(schema, io);
+  const name = `${owner}.${io}`;
+  let recursiveRoot = false;
+  const retarget = (ref: string) => {
+    if (ref === "#") {
+      recursiveRoot = true;
+      return `${COMPONENT_SCHEMAS}${name}`;
+    }
+    return ref.startsWith(LOCAL_DEFS)
+      ? `${COMPONENT_SCHEMAS}${name}.${ref.slice(LOCAL_DEFS.length)}`
+      : ref;
+  };
+  const placed = retargetIn(body, retarget);
+  const defs = Object.entries(isJsonObject($defs) ? $defs : {}).map(
+    ([def, value]): [string, unknown] => [`${name}.${def}`, retargetAny(value, retarget)],
+  );
+  const root: [string, unknown][] = recursiveRoot ? [[name, placed]] : [];
+  return { schema: placed, schemas: Object.fromEntries([...defs, ...root]) };
+}
+
 type Parameter = {
   readonly name: string;
   readonly in: "path" | "query";
@@ -130,7 +175,11 @@ export type OpenApiDocument = {
   readonly servers: readonly { readonly url: string }[];
   readonly security: readonly Readonly<Record<string, readonly string[]>>[];
   readonly paths: Readonly<Record<string, Partial<Record<Method, Operation>>>>;
-  readonly components: Readonly<Record<string, unknown>>;
+  readonly components: {
+    readonly securitySchemes: Readonly<Record<string, unknown>>;
+    readonly schemas: Readonly<Record<string, unknown>>;
+    readonly responses: Readonly<Record<string, unknown>>;
+  };
 };
 
 const ERROR_RESPONSE = { $ref: "#/components/responses/Error" };
@@ -196,8 +245,13 @@ function queryParameter(door: Door, name: string, schema: unknown, required: boo
   return { name, in: "query", required, schema };
 }
 
-function operationOf(door: Door): Operation {
-  const input = door.input === null ? null : jsonSchemaOf(door.input, "input");
+function operationOf(door: Door): {
+  readonly operation: Operation;
+  readonly schemas: Placed["schemas"];
+} {
+  const placedInput = door.input === null ? null : placedSchemaOf(door.input, "input", door.path);
+  const output = door.output === null ? null : placedSchemaOf(door.output, "output", door.path);
+  const input = placedInput?.schema;
   const properties = isJsonObject(input?.properties) ? input.properties : {};
   const required = new Set(Array.isArray(input?.required) ? input.required : []);
   const inPath = pathParamsOf(door.rest.path);
@@ -220,7 +274,7 @@ function operationOf(door: Door): Operation {
     properties: Object.fromEntries(fields.map((name) => [name, properties[name]])),
     ...(bodyRequired.length > 0 ? { required: bodyRequired } : {}),
   };
-  return {
+  const operation = {
     operationId: door.path,
     summary: door.rest.summary,
     "x-nech-scope": door.scope,
@@ -236,15 +290,12 @@ function operationOf(door: Door): Operation {
     responses: {
       "200": {
         description: door.rest.summary,
-        content: {
-          "application/json": {
-            schema: door.output === null ? {} : jsonSchemaOf(door.output, "output"),
-          },
-        },
+        content: { "application/json": { schema: output?.schema ?? {} } },
       },
       ...ERROR_RESPONSES,
     },
   };
+  return { operation, schemas: { ...placedInput?.schemas, ...output?.schemas } };
 }
 
 const METHOD = {
@@ -258,9 +309,12 @@ const METHOD = {
 // Source: B05 Contracts › Registry; ADR 0006 D2. The only OpenAPI generator.
 export function openApiDocument(doors: readonly Door[], serverUrl: string): OpenApiDocument {
   const paths: Record<string, Partial<Record<Method, Operation>>> = {};
+  let schemas: Placed["schemas"] = COMPONENTS.schemas;
   for (const door of doors) {
     const path = `/v1${door.rest.path}`;
-    paths[path] = { ...paths[path], [METHOD[door.rest.method]]: operationOf(door) };
+    const { operation, schemas: placed } = operationOf(door);
+    paths[path] = { ...paths[path], [METHOD[door.rest.method]]: operation };
+    schemas = { ...schemas, ...placed };
   }
   return {
     openapi: "3.1.0",
@@ -268,7 +322,7 @@ export function openApiDocument(doors: readonly Door[], serverUrl: string): Open
     servers: [{ url: serverUrl }],
     security: [{ bearer: [] }],
     paths,
-    components: COMPONENTS,
+    components: { ...COMPONENTS, schemas },
   };
 }
 

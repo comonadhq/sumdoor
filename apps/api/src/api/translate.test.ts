@@ -101,6 +101,53 @@ describe("openApiDocument", () => {
     expect((await validate(withoutInfo)).valid).toBe(false);
   });
 
+  test("a recursive schema and a named schema resolve inside the document", async () => {
+    const NODE = z.object({
+      name: z.string(),
+      get children() {
+        return z.array(NODE);
+      },
+    });
+    const PRICE = z
+      .object({ minor: z.string(), currency: z.string() })
+      .meta({ id: "TranslateTestPrice" });
+    const plant = router({
+      plant: privateProcedure
+        .meta({
+          rest: { method: "POST", path: "/trees", summary: "Plant" },
+          scope: "profile.write",
+        })
+        .input(z.object({ tree: NODE, price: PRICE }))
+        .output(NODE)
+        .mutation(({ input }) => input.tree),
+    });
+    const trees = openApiDocument(buildRegistry(plant), "https://api.example.test");
+    const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` });
+
+    expect(await validate(trees)).toMatchObject({ valid: true, errors: [] });
+    expect([
+      Object.keys(trees.components.schemas),
+      trees.paths["/v1/trees"]?.post?.requestBody,
+    ]).toEqual([
+      ["Error", "plant.input.__schema0", "plant.input.TranslateTestPrice", "plant.output"],
+      {
+        required: true,
+        content: {
+          "application/json": {
+            schema: {
+              type: "object",
+              properties: {
+                tree: ref("plant.input.__schema0"),
+                price: ref("plant.input.TranslateTestPrice"),
+              },
+              required: ["tree", "price"],
+            },
+          },
+        },
+      },
+    ]);
+  });
+
   test("each operation carries its tRPC path, its scope, its schemas and the D7 error rows", () => {
     const error = { $ref: "#/components/responses/Error" };
     const errors = {
