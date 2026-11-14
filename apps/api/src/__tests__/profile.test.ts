@@ -239,9 +239,10 @@ describe("profile.update on /v1 with the User's JWT", () => {
 });
 
 describe("profile.update once the Space has an Account", () => {
-  const withAccount = createCallerFactory(
-    router({ profile: profileRouter({ accountCount: () => Promise.resolve(1) }) }),
-  );
+  const accountRouter = router({
+    profile: profileRouter({ accountCount: () => Promise.resolve(1) }),
+  });
+  const withAccount = createCallerFactory(accountRouter);
   let user: MintedUser;
   let principal: SpacePrincipal;
 
@@ -252,14 +253,30 @@ describe("profile.update once the Space has an Account", () => {
   });
   afterAll(() => user.drop());
 
-  test("refuses a new Base currency with 409 base_currency_locked and writes nothing [control:P-locked]", async () => {
-    const caller = withAccount(contextFor(database, principal));
-    expect(await refusal(caller.profile.update({ baseCurrency: "USD" }))).toEqual({
-      error: "Conflict",
-      code: "CONFLICT",
-      reason: "base_currency_locked",
-      requestId: "test-request",
+  test("PATCH /v1/profile refuses a new Base currency with 409 base_currency_locked and writes nothing [control:P-locked]", async () => {
+    const accountApp = createApp({
+      database,
+      env: { SUPABASE_URL: jwks.supabaseUrl },
+      router: accountRouter,
     });
+    const res = await accountApp.request("/v1/profile", {
+      method: "PATCH",
+      headers: {
+        authorization: `Bearer ${await jwks.sign(user.id)}`,
+        "content-type": "application/json",
+        "x-request-id": "req-locked",
+      },
+      body: JSON.stringify({ baseCurrency: "USD" }),
+    });
+    expect([res.status, await res.json()]).toEqual([
+      409,
+      {
+        error: "Conflict",
+        code: "CONFLICT",
+        reason: "base_currency_locked",
+        requestId: "req-locked",
+      },
+    ]);
     expect(
       await readAsService(sql`select base_currency as value from public.spaces
       where id = ${principal.spaceId}`),
