@@ -22,8 +22,10 @@ export function toolNameOf(path: string): string {
     .join("_");
 }
 
+const templateOf = (path: string) => path.replace(PATH_PARAM, "{}");
+
 export function routeOf(rest: Pick<RestMeta, "method" | "path">): string {
-  return `${rest.method} ${rest.path.replace(PATH_PARAM, "{}")}`;
+  return `${rest.method} ${templateOf(rest.path)}`;
 }
 
 function metaOf(path: string, procedure: AnyProcedure) {
@@ -79,6 +81,7 @@ function isProcedure(value: unknown): value is AnyProcedure {
 export function buildRegistry(router: AnyRouter): readonly Door[] {
   const doors: Door[] = [];
   const routes = new Map<string, string>();
+  const templates = new Map<string, Door>();
   for (const [path, procedure] of Object.entries(router._def.procedures)) {
     const door = isProcedure(procedure) ? doorOf(path, procedure) : null;
     if (door === null) continue;
@@ -88,6 +91,13 @@ export function buildRegistry(router: AnyRouter): readonly Door[] {
       throw new Error(`${path}: ${door.rest.method} ${door.rest.path} is the route of ${holder}`);
     }
     routes.set(route, path);
+    const twin = templates.get(templateOf(door.rest.path));
+    if (twin !== undefined && twin.rest.path !== door.rest.path) {
+      throw new Error(
+        `${path}: ${door.rest.path} and ${twin.rest.path} of ${twin.path} differ only in parameter names`,
+      );
+    }
+    templates.set(templateOf(door.rest.path), door);
     doors.push(door);
   }
   return doors;

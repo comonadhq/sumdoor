@@ -162,6 +162,26 @@ describe("buildRegistry at boot", () => {
       }),
       "two: GET /things/{key} is the route of one",
     ],
+    [
+      "two doors whose paths differ only in parameter names",
+      t.router({
+        get: t.procedure
+          .meta({
+            rest: { method: "GET", path: "/things/{id}", summary: "Get a thing" },
+            scope: "profile.read",
+          })
+          .input(BY_ID)
+          .query(() => null),
+        rename: t.procedure
+          .meta({
+            rest: { method: "PATCH", path: "/things/{thingId}", summary: "Rename a thing" },
+            scope: "profile.write",
+          })
+          .input(z.object({ thingId: z.string(), name: z.string() }))
+          .mutation(() => null),
+      }),
+      "rename: /things/{thingId} and /things/{id} of get differ only in parameter names",
+    ],
   ])("refuses %s", (_case, fixture, message) => {
     expect(() => buildRegistry(fixture)).toThrow(message);
   });
