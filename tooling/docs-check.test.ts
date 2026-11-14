@@ -702,7 +702,7 @@ describe("decision-log", () => {
   const decisionLog = (zero = ZERO_ROWS, sessions = SESSION_ROWS) =>
     checkDecisionLog(docsOf({ [LOG]: log(zero, sessions) }), FILES);
 
-  test("the real tree has no red line", () => {
+  test("the real tree has no red line [control:C-log]", () => {
     expect(checkDecisionLog(tree.docs, tree.files)).toEqual([]);
   });
 
@@ -1141,7 +1141,7 @@ function ledger(block: string, row: string): string {
 const SIX_DAYS_BEFORE_W1 = "2026-10-23";
 
 describe("briefs ↔ programme", () => {
-  test("the real tree has no red line", () => {
+  test("the real tree has no red line [control:C-mirror]", () => {
     expect(checkBriefsProgramme(tree.docs)).toEqual([]);
   });
 
@@ -1248,7 +1248,7 @@ describe("brief shape", () => {
   const windowRed = (path: string, days: number, today: string) =>
     `${path}:1: is a stub, and its wave W1 starts on 2026-11-02, ${days} working days after ${today}: the board expands a stub at least 5 working days before its wave (programme.md §2)`;
 
-  test("the real tree's briefs have their shape", () => {
+  test("the real tree's briefs have their shape [control:C-shape]", () => {
     expect(checkBriefShape(tree.docs, "2026-01-05")).toEqual([]);
   });
 
@@ -1399,7 +1399,7 @@ describe("brief shape", () => {
 describe("deps-symmetry", () => {
   const symmetry = (changes: Record<string, string | null>) => checkDepsSymmetry(world(changes));
 
-  test("the real tree has no red line", () => {
+  test("the real tree has no red line [control:C-inverse]", () => {
     expect(checkDepsSymmetry(tree.docs)).toEqual([]);
   });
 
