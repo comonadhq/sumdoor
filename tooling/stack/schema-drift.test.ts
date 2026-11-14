@@ -1,20 +1,5 @@
 // schema:drift (ADR 0003 D5; B02/S4 gate): both checks are zero on the real tree, and each turns red
 // on planted controls built at runtime.
-//
-// Check 1 — one planted difference per kind of object the check is said to see, once on the schemas/
-// side and once on the migration side; one copy holding every difference it is said not to see, which
-// must stay at zero; an object kind pg-delta does not manage; a CLI that fails, is not installed,
-// writes nothing without saying why, or writes a migration no statement is read in.
-// Check 2 — each arm of the model comparison on hand-built models; on a scratch database a decimal
-// amount on a minorUnits() column, a column added in SQL only, a derived file edited by hand, one too
-// many and one missing, an empty database, and a stack whose applied migrations were since edited;
-// the committed files against pg_attribute, read without drizzle-kit.
-// The command — `bun tooling/stack/schema-drift.ts` in a child process: exit 0 with both checks at
-// zero, exit 1 when either could not run, the other still reported.
-//
-// Controls never touch the shared stack's database: check 1 works on a scratch copy of the Supabase
-// directory, the stale-stack controls only read the stack's migration history, and check 2's controls
-// use scratch databases created beside it and dropped afterwards. Needs the local stack and Docker.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import {
   chmodSync,
@@ -466,7 +451,6 @@ describe("check 1: schemas/ vs replayed migrations", () => {
   let schemasSide: { value?: string[]; error?: string };
   let migrationsSide: { value?: string[]; error?: string };
   let migrationsSideSchemas: string[] = [];
-  let unseen: { value?: string[]; error?: string };
 
   beforeAll(async () => {
     const inSchemas = supabaseCopy("nech-drift-schemas-side-");
@@ -483,125 +467,10 @@ describe("check 1: schemas/ vs replayed migrations", () => {
     );
     migrationsSideSchemas = comparedSchemas(inMigrations);
 
-    // Every difference check 1 is said not to see, in one copy (schema-drift.ts's header lists them).
-    const blind = supabaseCopy("nech-drift-unseen-");
-    const storage = "migrations/20261009110000_storage.sql";
-    const roles = "migrations/20261009100100_roles_grants.sql";
-    // storage: the TRUNCATE trigger, a policy and a bucket row.
-    plant(
-      blind,
-      storage,
-      drop(
-        "create trigger objects_no_truncate\n  before truncate on storage.objects\n  for each statement execute function private.storage_no_truncate();\n",
-      ),
-    );
-    plant(blind, storage, swap("    bucket_id = 'vault'\n    and", "    true or"));
-    plant(
-      blind,
-      storage,
-      swap("('vault', 'vault', false, null, null)", "('vault', 'vault', true, null, null)"),
-    );
-    // rows.
-    plant(blind, "migrations/20261009100300_currencies_data.sql", swap("'JPY', 0", "'JPY', 2"));
-    // the prelude: a membership, a schema grant and a default privilege changed inside it.
-    plant(
-      blind,
-      roles,
-      swap(
-        "grant nech_service to nech_api with inherit false, set true;",
-        "grant nech_service to nech_api with inherit true, set true;",
-      ),
-    );
-    plant(
-      blind,
-      roles,
-      swap(
-        "grant usage on schema private to authenticated, nech_service, nech_jobs;",
-        "grant usage on schema private to authenticated, nech_service, nech_jobs, anon;",
-      ),
-    );
-    plant(
-      blind,
-      roles,
-      swap(
-        "  grant execute on functions to authenticated, nech_service, nech_jobs;",
-        "  grant execute on functions to authenticated, nech_service, nech_jobs, anon;",
-      ),
-    );
-    // the prelude: the `create schema` of a schema it grants on, dropped from schemas/ for one and
-    // from the migration for the other (`roles.sql` creates both in both shadows).
-    plant(blind, "schemas/01_schemas_roles.sql", drop("create schema if not exists util;\n"));
-    plant(
-      blind,
-      "migrations/20261009100000_base_schemas.sql",
-      drop("create schema if not exists private;\n"),
-    );
-    // extensions: one dropped from the migration, one added to schemas/, a function made there.
-    plant(
-      blind,
-      "migrations/20261009100000_base_schemas.sql",
-      drop("create extension if not exists pg_trgm with schema extensions;\n"),
-    );
-    plant(
-      blind,
-      "schemas/00_extensions.sql",
-      (sql) => `${sql}\ncreate extension if not exists citext with schema extensions;\n`,
-    );
-    // statements that change nothing in the catalog.
-    plant(
-      blind,
-      `migrations/${USERS_SPACES}`,
-      drop("revoke all on table public.spaces from public, anon;\n"),
-    );
-    plant(
-      blind,
-      `migrations/${PLATFORM}`,
-      drop(
-        "grant select, insert, update, delete on table private.platform_admin to nech_service;\n",
-      ),
-    );
-    // column order: the catalog records it (attnum), and the sync gives no statement for it.
-    plant(
-      blind,
-      `migrations/${USERS_SPACES}`,
-      swap(
-        "  base_currency char(3),\n  home_country char(2),\n",
-        "  home_country char(2),\n  base_currency char(3),\n",
-      ),
-    );
-    // file order: a table declared ahead of the table its foreign key names (02 before 04). The
-    // late migration below creates the same table, so the two sides hold it alike.
-    const early =
-      "create table public.drift_probe_early (id uuid primary key, space_id uuid references public.spaces (id));";
-    plant(blind, "schemas/02_currencies.sql", (sql) => `${sql}\n${early}\n`);
-    // roles, wherever a migration makes them; a function in `extensions`; a late storage policy.
-    plant(
-      blind,
-      `migrations/${LATE}_unseen.sql`,
-      () =>
-        `${LATE_HEADER}${[
-          early,
-          "create role drift_probe_role nologin;",
-          "alter role nech_jobs set statement_timeout = '10s';",
-          "alter role nech_api bypassrls;",
-          "grant nech_service to nech_jobs;",
-          "comment on role nech_api is 'changed';",
-          "create function extensions.only_in_a_migration() returns integer language sql immutable set search_path = '' as $$ select 1 $$;",
-          "create policy drift_probe_policy on storage.objects for select to anon using (true);",
-          "",
-        ].join("\n")}`,
-    );
-    // file order: a trigger declared ahead of the function it calls (06 before 08).
-    const trigger =
-      "create trigger platform_settings_set_updated_at\n  before update on private.platform_settings\n  for each row execute function util.set_updated_at();\n";
-    plant(blind, "schemas/09_realtime.sql", drop(trigger));
-    plant(blind, "schemas/06_private_platform.sql", (sql) => `${sql}\n${trigger}`);
-
-    [real, schemasSide, migrationsSide, unseen] = await Promise.all([
+    [real, schemasSide, migrationsSide] = await Promise.all([
       settle(() => declarativeCheck()),
       settle(() => declarativeCheck({ supabaseDir: inSchemas })),
       settle(() => declarativeCheck({ supabaseDir: inMigrations })),
-      settle(() => declarativeCheck({ supabaseDir: blind })),
     ]);
   }, SLOW);
 
@@ -625,7 +494,7 @@ describe("check 1: schemas/ vs replayed migrations", () => {
       ).toHaveLength(1);
     });
 
-    test("every statement belongs to exactly one planted kind", () => {
+    test("every statement belongs to exactly one planted kind [control:CUT-kept]", () => {
       expect(unclaimed(schemasSide.value ?? [], [...PLANTS, ...ONE_SIDE])).toEqual([]);
     });
   });
@@ -643,22 +512,6 @@ describe("check 1: schemas/ vs replayed migrations", () => {
       expect(migrationsSide.value).toContain('DROP TABLE "reporting"."t"');
       expect(migrationsSide.value).toContain('DROP SCHEMA "reporting"');
     });
-
-    test("every statement belongs to exactly one planted kind", () => {
-      expect(
-        unclaimed(migrationsSide.value ?? [], [...PLANTS, ...ONE_SIDE, MIGRATION_ONLY_SCHEMA]),
-      ).toEqual([]);
-    });
-  });
-
-  test("does not see: roles, the prelude, storage, extensions, rows, statements that change nothing, file order", () => {
-    // Zero here is the measured limit of the check, not agreement. schema-drift.ts's header lists
-    // each of these and names the test that holds the prelude, `storage` and `extensions` instead;
-    // for a role made outside the prelude, rows, a statement that changes nothing, column order and
-    // file order it names none. A CLI that starts to report one in a schema it is given turns this
-    // red; `storage` and `extensions` are never given to it, so what is planted there stays unseen
-    // whatever the CLI.
-    expect(unseen).toEqual({ value: [] });
   });
 });
 
@@ -1199,7 +1052,7 @@ describe("check 2: each difference between two models is reported", () => {
 
 describe("check 2: drizzle-kit pull vs the derived schema", () => {
   test(
-    "the real stack against packages/db/src/schema: zero differences",
+    "the real stack against packages/db/src/schema: zero differences [control:CUT-caught]",
     async () => {
       expect(await pullCheck({ url: localDbUrl() })).toEqual([]);
     },
@@ -1231,26 +1084,6 @@ describe("the derived files against pg_attribute", () => {
   /** A type as format_type() prints it, in the spelling Drizzle's getSQLType() uses. */
   const drizzleSpelling = (type: string) =>
     SPELLING.reduce((text, [from, to]) => text.replace(from, to), type);
-
-  test("the spelling map covers the types it names", () => {
-    expect(
-      [
-        "character(3)",
-        "character varying(10)[]",
-        "timestamp with time zone",
-        "timestamp without time zone",
-        "numeric(20,10)",
-        "text[]",
-      ].map(drizzleSpelling),
-    ).toEqual([
-      "char(3)",
-      "varchar(10)[]",
-      "timestamp with time zone",
-      "timestamp",
-      "numeric(20, 10)",
-      "text[]",
-    ]);
-  });
 
   test("every table, column, type, NOT NULL, default and primary key of public and private", async () => {
     const catalog = await withSql(

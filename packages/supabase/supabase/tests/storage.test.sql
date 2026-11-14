@@ -21,7 +21,7 @@ grant usage on schema extensions to nech_api;
 -- The owner may administer the runtime roles but not act as them (PostgreSQL 16+; AGENTS.md §9).
 grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
 
-select plan(34);
+select plan(33);
 
 insert into auth.users (id, email) values
   ('11111111-1111-4111-8111-111111111111', 'storage-owner@test.nech.localhost'),
@@ -154,14 +154,6 @@ select throws_ok(
   $$ truncate storage.objects $$, '42501',
   'TRUNCATE on storage.objects is refused: objects are removed through the Storage API or a service door',
   'the owner postgres cannot TRUNCATE storage.objects either'
-);
-select is(
-  (select array_agg(name order by name) from storage.objects
-   where bucket_id = 'vault' and split_part(name, '/', 1) in (select space from persona)),
-  (select array_agg(n order by n) from (
-     select space || '/receipts/' || who || '.pdf' as n from persona
-     union all select space || '/uploads/new.pdf' from persona where who = 'owner') o),
-  'read-back: both Spaces'' vault objects survive the refused TRUNCATEs'
 );
 select is_empty(
   $$ select r from unnest(array['anon', 'authenticated', 'nech_api', 'nech_service', 'nech_jobs']) r

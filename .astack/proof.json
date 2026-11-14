@@ -1,156 +1,101 @@
 {
   "version": 1,
-  "change": "Run a lighter review loop and require change proof only for gates and state machines",
-  "base": "94a5b53e1c51b10031ee907163d98af6f900f4cd",
+  "change": "Remove test cases that cannot fail for a real defect",
+  "base": "88147edcd51ea9d6549cf97f2bf258060e560897",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "R-scope",
-      "modelRefs": ["ProofHeld", "RunCI"]
-    },
-    {
-      "path": ".github/workflows/check.yml",
-      "obligation": "R-step",
-      "modelRefs": ["RunCI", "ProofHeld", "OtherNone"]
-    },
-    {
-      "path": ".github/actions/change-proof/action.yml",
-      "obligation": "R-step",
-      "modelRefs": ["RunCI", "ProofHeld", "OtherNone"]
-    },
-    {
-      "path": "tooling/proof-scope.ts",
-      "obligation": "R-scope",
-      "modelRefs": ["RunCI", "ProofHeld", "OtherNone"]
-    },
-    {
-      "path": "tooling/proof-scope.test.ts",
-      "obligation": "R-cover",
-      "modelRefs": ["RunCI", "ProofHeld"]
-    },
-    {
-      "path": "formal/review-loop/*",
-      "obligation": "R-scope",
-      "modelRefs": [
-        "ProofHeld",
-        "OtherNone",
-        "CriticalBlocks",
-        "ProductPath",
-        "DocsPath",
-        "RecurringTicketed"
-      ]
-    },
-    {
-      "path": "REVIEW.md",
-      "obligation": "R-scope",
-      "modelRefs": [
-        "ProductPath",
-        "DocsPath",
-        "CriticalBlocks",
-        "ImportantResolved",
-        "RecurringTicketed",
-        "ProofHeld"
-      ]
-    },
-    {
-      "path": "AGENTS.md",
-      "obligation": "R-scope",
-      "modelRefs": ["ProductPath", "DocsPath", "CriticalBlocks", "RecurringTicketed", "ProofHeld"]
-    },
-    {
-      "path": "docs/product/sessions.md",
-      "obligation": "R-scope",
-      "modelRefs": ["ProductPath", "DocsPath", "CriticalBlocks", "RecurringTicketed", "ProofHeld"]
-    },
-    {
-      "path": "docs/product/blocks/B03.md",
-      "obligation": "R-scope",
-      "modelRefs": [
-        "ProductPath",
-        "DocsPath",
-        "CriticalBlocks",
-        "ImportantResolved",
-        "RecurringTicketed"
-      ]
-    },
-    {
-      "path": "docs/product/programme.md",
-      "obligation": "R-scope",
-      "modelRefs": ["ProductPath", "DocsPath", "CriticalBlocks", "RecurringTicketed"]
-    },
-    {
-      "path": "docs/product/decision-log.md",
-      "obligation": "R-log",
-      "modelRefs": ["ProductPath", "DocsPath", "CriticalBlocks", "RecurringTicketed", "ProofHeld"]
-    },
-    {
-      "path": "docs/adr/0027-*.md",
-      "obligation": "R-scope",
-      "modelRefs": ["ProductPath", "DocsPath", "CriticalBlocks", "RecurringTicketed", "ProofHeld"]
-    },
-    {
-      "path": "docs/adr/0025-*.md",
-      "obligation": "R-log",
-      "modelRefs": ["ProductPath", "RecurringTicketed"]
-    },
-    {
-      "path": "docs/adr/README.md",
-      "obligation": "R-log",
-      "modelRefs": ["ProductPath"]
+      "obligation": "CUT-caught",
+      "modelRefs": ["Caught"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "R-scope",
-      "modelRefs": ["RunCI", "Merge"]
+      "obligation": "CUT-caught",
+      "modelRefs": ["Caught"]
+    },
+    {
+      "path": "docs/product/decision-log.md",
+      "obligation": "CUT-log",
+      "modelRefs": ["Caught"]
+    },
+    {
+      "path": "formal/test-cuts/*",
+      "obligation": "CUT-caught",
+      "modelRefs": ["Caught", "NamedStay"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/*.test.sql",
+      "obligation": "CUT-caught",
+      "modelRefs": ["Caught", "NamedStay"]
+    },
+    {
+      "path": "packages/db/src/vocabularies.test.ts",
+      "obligation": "CUT-caught",
+      "modelRefs": ["Caught"]
+    },
+    {
+      "path": "packages/ui/src/styles/*.test.ts",
+      "obligation": "CUT-caught",
+      "modelRefs": ["Caught"]
+    },
+    {
+      "path": "tooling/*.test.ts",
+      "obligation": "CUT-caught",
+      "modelRefs": ["Caught"]
+    },
+    {
+      "path": "tooling/forecast/*.test.ts",
+      "obligation": "CUT-caught",
+      "modelRefs": ["Caught"]
+    },
+    {
+      "path": "tooling/stack/derive-schema.test.ts",
+      "obligation": "CUT-caught",
+      "modelRefs": ["Caught"]
+    },
+    {
+      "path": "tooling/stack/new.test.ts",
+      "obligation": "CUT-caught",
+      "modelRefs": ["Caught"]
+    },
+    {
+      "path": "tooling/stack/schema-drift.test.ts",
+      "obligation": "CUT-kept",
+      "modelRefs": ["Caught", "NamedStay"]
+    },
+    {
+      "path": "tooling/stack/schema-drift.ts",
+      "obligation": "CUT-caught",
+      "modelRefs": ["NamedStay"]
     }
   ],
   "domain": {
-    "context": "Programme",
+    "context": "Programme gates",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/proof-scope.ts",
-      "symbol": "ProofScope"
+      "path": "tooling/gates.ts",
+      "symbol": "Result"
     },
-    "terms": ["Gate", "Session", "Decision", "Ticket", "ADR"],
+    "terms": ["Gate", "Gate run", "Session"],
     "invariants": [
       {
-        "name": "ProofHeld",
-        "modelRef": "ProofHeld"
+        "name": "Caught",
+        "modelRef": "Caught"
       },
       {
-        "name": "OtherNone",
-        "modelRef": "OtherNone"
-      },
-      {
-        "name": "CriticalBlocks",
-        "modelRef": "CriticalBlocks"
-      },
-      {
-        "name": "ImportantResolved",
-        "modelRef": "ImportantResolved"
-      },
-      {
-        "name": "ProductPath",
-        "modelRef": "ProductPath"
-      },
-      {
-        "name": "DocsPath",
-        "modelRef": "DocsPath"
-      },
-      {
-        "name": "RecurringTicketed",
-        "modelRef": "RecurringTicketed"
+        "name": "NamedStay",
+        "modelRef": "NamedStay"
       }
     ],
     "adrs": [
       {
         "file": "docs/adr/0010-adr-process.md",
-        "decision": "D6"
+        "decision": "D3"
       }
     ],
     "controls": {
-      "matrix": "formal/review-loop/spec-drift.json",
-      "criteria": ["R-scope", "R-cover", "R-base", "R-step", "R-log"]
+      "matrix": "formal/test-cuts/spec-drift.json",
+      "criteria": ["CUT-caught", "CUT-kept", "CUT-log"]
     }
   },
   "category": {
@@ -159,140 +104,129 @@
     },
     "objects": [
       {
-        "name": "ChangedPaths",
+        "name": "TableModels",
         "link": {
-          "path": "tooling/proof-scope.ts",
-          "symbol": "ChangedPaths"
+          "path": "tooling/stack/derive-schema.ts",
+          "symbol": "TableModel"
         }
       },
       {
-        "name": "ProofScope",
+        "name": "Differences",
         "link": {
-          "path": "tooling/proof-scope.ts",
-          "symbol": "ProofScope"
+          "path": "tooling/stack/schema-drift.ts",
+          "symbol": "diffModels"
         }
       }
     ],
     "arrows": [
       {
-        "name": "proofScope",
-        "from": "ChangedPaths",
-        "to": "ProofScope",
+        "name": "diffModels",
+        "from": "TableModels",
+        "to": "Differences",
         "link": {
-          "path": "tooling/proof-scope.ts",
-          "symbol": "proofScope"
+          "path": "tooling/stack/schema-drift.ts",
+          "symbol": "diffModels"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Structural equality of the returned ProofScope union for the same changed paths.",
+    "equality": "Structural equality of the ordered difference strings for the same two lists of table models.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "This single pure arrow declares no custom composition, functor, or monad. The proof-scope controls check the classification directly."
+        "reason": "This single pure arrow declares no custom composition, functor, or monad. The schema-drift controls check diffModels separately."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "This single pure arrow declares no custom composition, functor, or monad. The proof-scope controls check the classification directly."
+        "reason": "This single pure arrow declares no custom composition, functor, or monad. The schema-drift controls check diffModels separately."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "This single pure arrow declares no custom composition, functor, or monad. The proof-scope controls check the classification directly."
+        "reason": "This single pure arrow declares no custom composition, functor, or monad. The schema-drift controls check diffModels separately."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "This single pure arrow declares no custom composition, functor, or monad. The proof-scope controls check the classification directly."
+        "reason": "This single pure arrow declares no custom composition, functor, or monad. The schema-drift controls check diffModels separately."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "This single pure arrow declares no custom composition, functor, or monad. The proof-scope controls check the classification directly."
+        "reason": "This single pure arrow declares no custom composition, functor, or monad. The schema-drift controls check diffModels separately."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "This single pure arrow declares no custom composition, functor, or monad. The proof-scope controls check the classification directly."
+        "reason": "This single pure arrow declares no custom composition, functor, or monad. The schema-drift controls check diffModels separately."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "This single pure arrow declares no custom composition, functor, or monad. The proof-scope controls check the classification directly."
+        "reason": "This single pure arrow declares no custom composition, functor, or monad. The schema-drift controls check diffModels separately."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "This single pure arrow declares no custom composition, functor, or monad. The proof-scope controls check the classification directly."
+        "reason": "This single pure arrow declares no custom composition, functor, or monad. The schema-drift controls check diffModels separately."
       }
     ],
-    "typedWitness": "tooling/proof-scope.test.ts"
+    "typedWitness": "tooling/stack/schema-drift.test.ts"
   },
   "abstraction": {
-    "hides": "The glob list of the gates, the proof record and the formal models, and the match of each changed path against it.",
+    "hides": "Which remaining test catches each defect class of a removed case, and which listed case is the only catcher of its class.",
     "callersKnow": [
-      "Supply the changed paths of one PR or one push.",
-      "Read required with its paths, or not_required."
+      "Read the cut table of the PR body for each listed case and its catcher.",
+      "Run bun run test with pgTAP on a local stack to run the remaining catchers."
     ],
-    "deletionTest": "Deleting proofScope would move the path list into the workflow as untested shell globs. No wrapper is introduced.",
+    "deletionTest": "Deleting diffModels would move the shape comparison of check 2 into each pgTAP file as restated column lists. No wrapper is introduced.",
     "alternatives": [
       {
-        "name": "Model each glob of the path list",
-        "rejectedBecause": "The P-scope and P-cover controls check the list against the real tree. The model needs only the class of a change."
+        "name": "Model each of the 117 listed cases",
+        "rejectedBecause": "The state space grows with every case, and the defect classes, not the case count, carry the claim."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/proof-scope.ts",
-          "symbol": "proofScope"
+          "path": "tooling/stack/schema-drift.ts",
+          "symbol": "diffModels"
         },
-        "modelAction": "RunCI"
+        "modelAction": "Cut"
       }
     ],
     "omitted": [
-      "The model reads a change as four classes, not as paths. The P-scope and P-cover controls check the paths.",
-      "The model reads review findings as one Critical and one Important flag. It does not model Minor findings or their count.",
-      "The proof run in RunCI always passes in the model. A failing proof makes check red, so the PR cannot merge."
+      "The model reads a defect class as a label. The review in the PR body gives each case its classes.",
+      "The cases in apps and formal stay, and a later Session folds them.",
+      "The merge-verdict cases stay. A Session folds them when it touches their file."
     ]
   },
   "model": {
-    "module": "formal/review-loop/ReviewLoop.tla",
-    "config": "formal/review-loop/ReviewLoop.cfg",
+    "module": "formal/test-cuts/TestCuts.tla",
+    "config": "formal/test-cuts/TestCuts.cfg",
     "dependencies": [],
-    "bounds": [
-      "Two PR kinds, every nonempty set of four change classes for a product PR and of the record and other classes for a docs PR, two hardening iterations, one review, and fix and re-check rounds while a re-check finds a new Important finding in a fix."
-    ],
+    "bounds": ["Six listed classes and two named remaining tests, in every cut order."],
     "fairness": [],
-    "invariants": [
-      "TypeOK",
-      "ProofHeld",
-      "OtherNone",
-      "CriticalBlocks",
-      "ImportantResolved",
-      "ProductPath",
-      "DocsPath",
-      "RecurringTicketed"
-    ],
+    "invariants": ["TypeOK", "Caught", "NamedStay"],
     "properties": []
   },
   "negative": {
-    "file": "formal/review-loop/ReviewLoop.tla",
-    "action": "RunCI",
-    "original": "proof' = NeedsProof(changes)",
-    "replacement": "proof' = FALSE",
-    "defect": "The change-proof step passes after a skip for a PR that changes a gate or a state machine.",
+    "file": "formal/test-cuts/TestCuts.tla",
+    "action": "Cut",
+    "original": "Catches(t) \\subseteq UNION {Catches(k) : k \\in suite \\ {t}}",
+    "replacement": "TRUE",
+    "defect": "A listed case is removed although no other test in the suite catches its defect class.",
     "expect": {
       "kind": "invariant",
-      "name": "ProofHeld"
+      "name": "Caught"
     }
   },
   "limits": [
-    "Finite selected review and proof-scope safety only. No hosted CI, runtime, readiness, Shipping, or merge proof.",
-    "The model assumes a correct classification of each changed path. The proof-scope controls check it separately.",
-    "Review, not CI, holds the state machine rule."
+    "Finite selected safety of the cut rule only. No hosted CI, runtime, readiness, Shipping, or merge proof.",
+    "The model assumes that the review gives each case its true defect classes. The remaining tests run separately in bun run test and pgTAP.",
+    "The model does not prove that a remaining test is strong. Its own planted controls prove that."
   ]
 }

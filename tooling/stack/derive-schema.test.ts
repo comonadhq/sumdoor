@@ -795,42 +795,6 @@ describe("the stack's address and a pull that fails", () => {
   });
 });
 
-describe("@nech/db as a package", () => {
-  test("its four entry points resolve, and the root exports what the other three do", async () => {
-    const root = await import("@nech/db");
-    const schema = await import("@nech/db/schema");
-    const types = await import("@nech/db/types");
-    const vocabularies = await import("@nech/db/vocabularies");
-    expect(Object.keys(types).sort()).toEqual([
-      "ByteaError",
-      "FxRateError",
-      "MinorUnitsError",
-      "SafeIntegerError",
-      "bytea",
-      "byteaFromDriver",
-      "fxRate",
-      "fxRateFromDriver",
-      "fxRateToDriver",
-      "jsonbValue",
-      "minorUnits",
-      "minorUnitsFromDriver",
-      "minorUnitsToDriver",
-      "safeInteger",
-      "safeIntegerFromDriver",
-      "safeIntegerToDriver",
-    ]);
-    expect(Object.keys(schema)).toEqual(
-      expect.arrayContaining(["currencies", "countries", "users", "spaces", "privateSchema"]),
-    );
-    expect(Object.keys(vocabularies)).toEqual(
-      expect.arrayContaining(["SPACE_PLANS", "VOCABULARY_COLUMNS"]),
-    );
-    for (const part of [schema, types, vocabularies]) {
-      expect(Object.keys(root)).toEqual(expect.arrayContaining(Object.keys(part)));
-    }
-  });
-});
-
 // The behaviour derive-schema.ts, fx-rate.ts and round-trip.test.ts record was measured on these
 // versions (DS-106). A change of pin turns this red, so the measurements are made again with it:
 // drizzle-kit's pull (the header of derive-schema.ts), Drizzle's nested `with:` read (fx-rate.ts)

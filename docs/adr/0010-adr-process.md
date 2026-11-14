@@ -109,6 +109,10 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `tooling/proof-scope.test.ts` is its compiled typed witness.
 > It uses structural equality and introduces no custom composition, functor, or monad.
 
+For the test cuts, `diffModels` maps the table models of the stack and of the derived files to ordered differences without effects.
+`tooling/stack/schema-drift.test.ts` is its existing compiled typed witness.
+It uses structural equality and introduces no custom composition, functor, or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -129,6 +133,10 @@ ADR 0006 D1 and D2 govern the registry. §D4 above ratified ADR 0006, which stay
 > Source: ADR 0027 D3, `formal/review-loop/contract.md` and PR #459.
 > `proofScope` corresponds to the proof guard of `RunCI`, and the merge rules of `REVIEW.md` §6 correspond to the guard of `Merge`.
 > `formal/review-loop/ReviewLoop.tla`, `formal/review-loop/ReviewLoop.cfg`, and `formal/review-loop/spec-drift.json` record the finite correspondence and controls.
+
+For the test cuts, the review of one listed case corresponds to the guard of `Cut`.
+Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
+`formal/test-cuts/TestCuts.tla`, `formal/test-cuts/TestCuts.cfg`, and `formal/test-cuts/spec-drift.json` record the finite correspondence and controls.
 
 The candidate and input comparisons represent evidence drift.
 The before and after inventories represent the preservation duty of §D6.

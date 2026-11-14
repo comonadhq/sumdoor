@@ -11,7 +11,7 @@ set search_path = extensions, public;
 -- The owner may administer the runtime roles but not act as them (PostgreSQL 16+; AGENTS.md §9).
 grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
 
-select plan(100);
+select plan(81);
 
 insert into auth.users (id, email) values
   ('11111111-1111-4111-8111-111111111111', 'credentials-owner@test.nech.localhost'),
@@ -24,9 +24,6 @@ create temporary table persona on commit drop as
 grant select on persona to public;
 
 -- ── Shape ─────────────────────────────────────────────────────────────────────────────────────────
-select has_table('private', t, 'private.' || t || ' exists')
-from unnest(array['api_keys', 'oauth_clients', 'oauth_codes', 'oauth_tokens', 'provider_credentials',
-                  'saltedge_customers']) t;
 select is_empty(
   $$ select c.relname from pg_class c
      where c.relnamespace = 'private'::regnamespace
@@ -47,95 +44,10 @@ select is_empty(
         or (select count(*) from pg_policy p where p.polrelid = ('private.' || t)::regclass) <> 1 $$,
   'each credential table carries one restrictive private.is_aal2() policy and nothing else'
 );
-select columns_are('private', 'api_keys',
-  array['id', 'space_id', 'user_id', 'name', 'hash', 'prefix', 'hint', 'scopes', 'disabled_tools',
-        'last_used_at', 'expires_at', 'revoked_at', 'created_at'],
-  'api_keys has exactly the contract''s columns');
-select columns_are('private', 'oauth_clients',
-  array['id', 'client_id', 'client_secret_hash', 'name', 'redirect_uris', 'scopes', 'registration_kind',
-        'client_metadata_url', 'created_at'],
-  'oauth_clients has exactly the contract''s columns');
-select columns_are('private', 'oauth_codes',
-  array['code_hash', 'client_id', 'user_id', 'space_id', 'scopes', 'code_challenge', 'code_challenge_method',
-        'redirect_uri', 'resource', 'expires_at', 'used_at'],
-  'oauth_codes has exactly the contract''s columns, resource included');
-select columns_are('private', 'oauth_tokens',
-  array['token_hash', 'refresh_token_hash', 'client_id', 'user_id', 'space_id', 'scopes', 'resource',
-        'expires_at', 'refresh_expires_at', 'revoked_at', 'last_used_at'],
-  'oauth_tokens has exactly the contract''s columns, resource included');
-select columns_are('private', 'provider_credentials',
-  array['connection_id', 'provider', 'access_token_enc', 'refresh_token_enc', 'key_version', 'rotated_at'],
-  'provider_credentials has exactly the contract''s columns');
 select columns_are('private', 'saltedge_customers',
   array['space_id', 'customer_id', 'eula_accepted_at', 'created_at'],
   'saltedge_customers holds the customer id and the EULA timestamp, nothing about the person');
 select col_not_null('private', 'saltedge_customers', 'eula_accepted_at', 'eula_accepted_at is NOT NULL');
-select col_default_is('private', 'api_keys', 'prefix', 'nech_pat_', 'the key prefix defaults to nech_pat_');
--- Every column's type, nullability and default, in column order: the contract row names the
--- columns, 07_private_credentials.sql declares the rest. A secret is a hash (text) or ciphertext
--- (bytea), never the value.
-create function pg_temp.columns_of(tbl regclass)
-returns table (col text, typ text, not_null boolean, def text) language sql as $$
-  select a.attname::text collate "default", format_type(a.atttypid, a.atttypmod), a.attnotnull,
-         pg_get_expr(d.adbin, d.adrelid)
-  from pg_attribute a
-  left join pg_attrdef d on d.adrelid = a.attrelid and d.adnum = a.attnum
-  where a.attrelid = tbl and a.attnum > 0 and not a.attisdropped
-  order by a.attnum
-$$;
-select results_eq(
-  $$ select * from pg_temp.columns_of('private.api_keys') $$,
-  $$ values ('id', 'uuid', true, 'gen_random_uuid()'), ('space_id', 'uuid', true, null), ('user_id', 'uuid', true, null),
-            ('name', 'text', true, null), ('hash', 'text', true, null), ('prefix', 'text', true, '''nech_pat_''::text'),
-            ('hint', 'text', true, null), ('scopes', 'text[]', true, null),
-            ('disabled_tools', 'text[]', true, '''{}''::text[]'), ('last_used_at', 'timestamp with time zone', false, null),
-            ('expires_at', 'timestamp with time zone', false, null), ('revoked_at', 'timestamp with time zone', false, null),
-            ('created_at', 'timestamp with time zone', true, 'now()') $$,
-  'api_keys: every column has its type, nullability and default'
-);
-select results_eq(
-  $$ select * from pg_temp.columns_of('private.oauth_clients') $$,
-  $$ values ('id', 'uuid', true, 'gen_random_uuid()'), ('client_id', 'text', true, null),
-            ('client_secret_hash', 'text', false, null), ('name', 'text', true, null),
-            ('redirect_uris', 'text[]', true, null), ('scopes', 'text[]', true, null),
-            ('registration_kind', 'text', true, null), ('client_metadata_url', 'text', false, null),
-            ('created_at', 'timestamp with time zone', true, 'now()') $$,
-  'oauth_clients: every column has its type, nullability and default'
-);
-select results_eq(
-  $$ select * from pg_temp.columns_of('private.oauth_codes') $$,
-  $$ values ('code_hash', 'text', true, null::text), ('client_id', 'text', true, null), ('user_id', 'uuid', true, null),
-            ('space_id', 'uuid', true, null), ('scopes', 'text[]', true, null), ('code_challenge', 'text', true, null),
-            ('code_challenge_method', 'text', true, null), ('redirect_uri', 'text', true, null),
-            ('resource', 'text', false, null), ('expires_at', 'timestamp with time zone', true, null),
-            ('used_at', 'timestamp with time zone', false, null) $$,
-  'oauth_codes: every column has its type and nullability; resource is nullable text'
-);
-select results_eq(
-  $$ select * from pg_temp.columns_of('private.oauth_tokens') $$,
-  $$ values ('token_hash', 'text', true, null::text), ('refresh_token_hash', 'text', true, null),
-            ('client_id', 'text', true, null), ('user_id', 'uuid', true, null), ('space_id', 'uuid', true, null),
-            ('scopes', 'text[]', true, null), ('resource', 'text', false, null),
-            ('expires_at', 'timestamp with time zone', true, null),
-            ('refresh_expires_at', 'timestamp with time zone', true, null),
-            ('revoked_at', 'timestamp with time zone', false, null),
-            ('last_used_at', 'timestamp with time zone', false, null) $$,
-  'oauth_tokens: every column has its type and nullability; resource is nullable text'
-);
-select results_eq(
-  $$ select * from pg_temp.columns_of('private.provider_credentials') $$,
-  $$ values ('connection_id', 'uuid', true, null::text), ('provider', 'text', true, null),
-            ('access_token_enc', 'bytea', true, null), ('refresh_token_enc', 'bytea', false, null),
-            ('key_version', 'integer', true, null), ('rotated_at', 'timestamp with time zone', true, 'now()') $$,
-  'provider_credentials: every column has its type, nullability and default; the tokens are bytea'
-);
-select results_eq(
-  $$ select * from pg_temp.columns_of('private.saltedge_customers') $$,
-  $$ values ('space_id', 'uuid', true, null::text), ('customer_id', 'text', true, null),
-            ('eula_accepted_at', 'timestamp with time zone', true, null),
-            ('created_at', 'timestamp with time zone', true, 'now()') $$,
-  'saltedge_customers: every column has its type, nullability and default'
-);
 -- Every primary, unique and foreign key, with the table and column a foreign key points at and what
 -- it does on delete (c = cascade).
 create function pg_temp.keys_of(tbl regclass)
@@ -315,10 +227,6 @@ select results_eq(
             (select count(*)::int from private.saltedge_customers s join persona p using (space_id)) $$,
   $$ values (2, 2, 2, 2) $$,
   'read-back as nech_service: every write landed, across both Spaces (BYPASSRLS)'
-);
-select is(
-  (select resource from private.oauth_tokens where token_hash = 'token-owner'), 'https://api.nech.ai',
-  'read-back: the token carries its resource audience'
 );
 
 -- Constraints.

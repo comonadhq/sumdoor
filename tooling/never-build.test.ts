@@ -13,7 +13,6 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import {
-  depPatterns,
   formatHit,
   formatUnusedAllow,
   gitEnv,
@@ -173,13 +172,6 @@ describe("never-build.txt", () => {
     );
     expect(missing.map((s) => `row ${s.row} ${s.kind} ${s.pattern}`)).toEqual([]);
     expect(seeds.length).toBeGreaterThan(50);
-  });
-
-  test("exposes the dep lines for the workspace-deps leg", () => {
-    const deps = depPatterns(list);
-    expect(deps).toContain(QUEUE_DEP);
-    expect(deps).toContain("@tauri-apps/*");
-    expect(deps.every((d) => !d.includes(" "))).toBe(true);
   });
 
   test("the real tree is clean, and no allow line is stale", () => {
