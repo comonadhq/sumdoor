@@ -33,6 +33,7 @@ It runs the proof exactly when a changed class is a gate or the proof record.
 `RecurringTicketed` requires a ticket for each recurring non-Critical finding at merge.
 
 The model has two PR kinds, four change classes and one finding of each severity.
+A docs PR changes only the record class and the other class, which stands for its Markdown documents. Every other PR is a product PR.
 TLC explores every order of the steps. The finite model has no fairness claim.
 
 The merge paths have no code yet. Review holds them until B03/S5's `tree-gate.ts` reads the `## Hardening <n>` comments.

@@ -9,7 +9,7 @@ VARIABLES kind, changes, step, critical, important, recurs, ticket, ci, proof, m
 vars == <<kind, changes, step, critical, important, recurs, ticket, ci, proof, merged>>
 Init == /\ kind \in Kinds
         /\ changes \in (SUBSET Classes) \ {{}}
-        /\ "machine" \in changes => kind = "product"
+        /\ kind = "docs" => changes \subseteq {"record", "other"}
         /\ step = "start"
         /\ critical = FALSE /\ important = FALSE
         /\ recurs = FALSE /\ ticket = FALSE

@@ -23,7 +23,7 @@ Verified today:
 | The `change-proof` step of `check.yml` ran the proof action on every PR, and that action runs the proof with no path filter | `.github/workflows/check.yml:40-42` at 1da436b; `.astack/actions/proof/action.yml:23-26` | §D3 puts the path rule in front of the unchanged proof action |
 | The proof checker needs a scope row for every path changed since the base of the proof record | `.astack/proof.json` (`scope`, `base`) | a PR that carries no proof record cannot pass the old step, so §D3 must skip it by path, not by the record |
 | The `change-proof` gate of the review settings applies to every diff | `.claude/pr-review-hardening.profile.md:54` | the agent tooling writer changes it (ADR 0025 D1), and §D3 names the value |
-| PRs #456 and #457 ran under this rule and merged | the `## Hardening 1` comments of PR #456 and PR #457 | §D2 records the path they took |
+| PRs #456 and #457 ran under this rule and merged on one review | the `## Hardening 1` comments of PR #456 and PR #457 | they changed files under `tooling/` and `formal/` and `.astack/proof.json`, and #457 also `check.yml`, so §D2 sends a PR like them to the product path from now on |
 | The root `test` script runs `tooling/pg-tap.ts` through `tooling/gates.ts`, and the `test` step of `check.yml` runs that script. The `lint`, `typecheck` and `build` gates read every `package.json`, `turbo.json`, `biome.json` and tsconfig file | `package.json` (`test`); `.github/workflows/check.yml`; `tooling/turbo.json` | §D3 covers every file under `tooling/` and every such configuration file, and `P-cover` reads the files that CI and the gate scripts run |
 
 The owner's words, with the name of the agent tooling replaced (ADR 0025 D1): "Lighter loop (Recommended): Product PRs keep 2 hardening iterations. Then fixes get one targeted re-check, and a recurring non-Critical finding becomes a ticket. Docs PRs get docs:check plus one review. TLA+ only for gate or state-machine changes. Amends DZ-87, the profile and the [agent tooling's] proof rule."
@@ -32,7 +32,7 @@ The owner's words, with the name of the agent tooling replaced (ADR 0025 D1): "L
 
 ### D1 — A product PR keeps two hardening iterations, and then its fixes get one targeted re-check
 
-Implements DZ-95. It amends DZ-87 and ADR 0025 D4. A product PR is a Session PR (`B<nn>/S<n> — …`), or a spine PR that changes product code under `apps/` or `packages/`.
+Implements DZ-95. It amends DZ-87 and ADR 0025 D4. A product PR is every PR that is not a docs PR (§D2): a PR that changes code, tests, configuration, CI or tooling, whether it is a Session PR (`B<nn>/S<n> — …`) or a spine PR.
 
 - The hardening loop runs two iterations, as before. An iteration 2 with zero blocking findings is a clean stop, as before.
 - If blocking findings remain after iteration 2, the Session fixes each Important finding in its own commit. One independent reviewer then re-checks only those fixes on the new head.
@@ -42,7 +42,7 @@ Implements DZ-95. It amends DZ-87 and ADR 0025 D4. A product PR is a Session PR 
 
 ### D2 — A docs PR gets `docs:check`, one independent review and one targeted re-check of the fixes
 
-Implements DZ-95. It amends DZ-87 and DZ-92 for docs PRs. A docs PR is a board docs PR, or a spine PR that changes no product code.
+Implements DZ-95. It amends DZ-87 and DZ-92 for docs PRs. A docs PR is a PR whose changed files are all Markdown documents or change proof records: Markdown files under `docs/` (the briefs and the decision log included), Markdown files at the root of the repository, `.astack/proof.json` and files under `formal/`. Any other changed file, such as code, a test, configuration, CI or tooling, makes the PR a product PR (§D1).
 
 - `bun run docs:check` passes on the head.
 - One independent reviewer reviews the PR. The session fixes each finding in its own commit.
