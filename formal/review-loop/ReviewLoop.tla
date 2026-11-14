@@ -61,6 +61,7 @@ TypeOK == /\ kind \in Kinds /\ changes \subseteq Classes /\ step \in Steps
 ProofHeld == merged => (changes \cap {"gate", "machine"} # {} => proof)
 OtherNone == (merged /\ changes \cap {"gate", "record", "machine"} = {}) => ~proof
 CriticalBlocks == merged => ~critical
+ImportantResolved == merged => ~important
 ProductPath == (merged /\ kind = "product") => step \in {"iteration2", "rechecked"}
 DocsPath == kind = "docs" => step \notin {"iteration1", "iteration2"}
 RecurringTicketed == merged => (recurs => ticket)

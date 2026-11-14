@@ -43,7 +43,7 @@
     {
       "path": "REVIEW.md",
       "obligation": "R-scope",
-      "modelRefs": ["ProductPath", "DocsPath", "CriticalBlocks", "RecurringTicketed", "ProofHeld"]
+      "modelRefs": ["ProductPath", "DocsPath", "CriticalBlocks", "ImportantResolved", "RecurringTicketed", "ProofHeld"]
     },
     {
       "path": "AGENTS.md",
@@ -106,6 +106,10 @@
       {
         "name": "CriticalBlocks",
         "modelRef": "CriticalBlocks"
+      },
+      {
+        "name": "ImportantResolved",
+        "modelRef": "ImportantResolved"
       },
       {
         "name": "ProductPath",
@@ -250,6 +254,7 @@
       "ProofHeld",
       "OtherNone",
       "CriticalBlocks",
+      "ImportantResolved",
       "ProductPath",
       "DocsPath",
       "RecurringTicketed"

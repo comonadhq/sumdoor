@@ -30,6 +30,7 @@ A new Important finding gets its own `Fix` and a new `Recheck`. A Critical findi
 `ProofHeld` requires the proof run of each merged gate or state machine change.
 `OtherNone` requires a merged PR with no gate, record or state machine to carry no proof.
 `CriticalBlocks` requires no open Critical finding at merge.
+`ImportantResolved` requires no open Important finding at merge. `Recheck` closes a recurring Important finding, and `RecurringTicketed` requires its ticket.
 `ProductPath` requires two hardening iterations before a product PR merges.
 `DocsPath` forbids a hardening iteration on a docs PR.
 `RecurringTicketed` requires a ticket for each recurring non-Critical finding at merge.
