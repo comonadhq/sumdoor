@@ -1,4 +1,4 @@
-// Source: B05 Contracts › Scopes + Portal-only; ADR 0006 D4. A row lands in the PR that needs it.
+// Source: B05 Contracts › Scopes + Portal-only; ADR 0006 D4.
 export type PortalOnlyRow = {
   readonly procedure: `${string}.${string}`;
   readonly kind: "portal_only" | "binary_deviation";
