@@ -14,7 +14,7 @@ grant usage on schema extensions to nech_api;
 -- The owner may administer the runtime roles but not act as them (PostgreSQL 16+; AGENTS.md §9).
 grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
 
-select plan(62);
+select plan(63);
 
 insert into auth.users (id, email) values
   ('11111111-1111-4111-8111-111111111111', 'persona-owner@test.nech.localhost'),
@@ -220,6 +220,10 @@ reset role;
 select is(
   (select plan from public.spaces where owner_id = '11111111-1111-4111-8111-111111111111'), 'comp',
   'ALLOW nech_service · read-back: plan reads comp'
+);
+select is(
+  (select inbox_slug_rotated_at from public.spaces where owner_id = '11111111-1111-4111-8111-111111111111'),
+  now(), 'ALLOW nech_service · read-back: the rotation is stamped'
 );
 
 -- ── anon ──────────────────────────────────────────────────────────────────────────────────────────
