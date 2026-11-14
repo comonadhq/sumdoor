@@ -20,7 +20,7 @@ import {
   type TestJwks,
 } from "../__tests__/harness";
 import { createApp } from "../app";
-import { publicProcedure, router } from "../trpc/init";
+import { privateProcedure, publicProcedure, router } from "../trpc/init";
 
 const SERVED = z.object({ openapi: z.string(), paths: z.record(z.string(), z.unknown()) });
 const SERVERS = z.object({ servers: z.array(z.object({ url: z.string() })) });
@@ -118,6 +118,35 @@ describe("/v1 from the registry", () => {
     expect([res.status, await res.json()]).toEqual([
       401,
       { error: "Authentication required", code: "UNAUTHORIZED", requestId: "req-v1" },
+    ]);
+  });
+
+  test("a procedure that refuses its input answers 400 with the error body", async () => {
+    expect(await answer("/v1/things?limit=abc")).toEqual([
+      400,
+      {
+        error: "Invalid input",
+        code: "BAD_REQUEST",
+        reason: "limit: Invalid input: expected number, received string",
+        requestId: "req-v1",
+      },
+    ]);
+  });
+
+  test("a procedure that throws answers the fixed 500 body", async () => {
+    const failing = router({
+      boom: privateProcedure
+        .meta({ rest: { method: "GET", path: "/boom", summary: "Boom" }, scope: "profile.read" })
+        .query(() => {
+          throw new Error("a driver error that names a table");
+        }),
+    });
+    const served = createApp({ database, env: {}, router: failing });
+    const res = await served.request("/v1/boom", { headers: PAT_READ });
+
+    expect([res.status, await res.json()]).toEqual([
+      500,
+      { error: "Internal error", code: "INTERNAL", requestId: "req-v1" },
     ]);
   });
 
