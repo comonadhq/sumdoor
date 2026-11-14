@@ -55,9 +55,11 @@ The `scope` value is the `scope` field: absent, a member of `SCOPES`, or a refus
 The `kind` value is the procedure type that tRPC records.
 `admitted` is a returned `Door` list, and a refusal is the thrown `Error`.
 
-`buildRegistry` also refuses an MCP tool with no REST twin and a destructive tool without confirm.
+`buildRegistry` also refuses an MCP tool with no REST twin, and a tool whose `destructiveHint` and `confirm` differ.
 It refuses a tool name that its path does not give, and a path parameter that its input lacks.
+It refuses a path that names one parameter twice, and two paths that differ only in parameter names.
 It refuses an input that is not an object, and a second door on one route.
+It refuses a meta that fails `DOOR_META` on any procedure, exposed or not, such as an unknown scope.
 The model leaves out those refusals. `apps/api/src/api/registry.test.ts` holds each one.
 `createApp` calls `buildRegistry` once, at boot, before it mounts `/v1`.
 

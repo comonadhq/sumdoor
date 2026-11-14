@@ -39,6 +39,11 @@ describe("buildRegistry at boot", () => {
       "list: .meta.scope: unknown scope things.read",
     ],
     [
+      "an unknown scope on a procedure that no door exposes",
+      t.router({ portal: t.procedure.meta({ scope: "things.read" }).query(() => null) }),
+      "portal: .meta.scope: unknown scope things.read",
+    ],
+    [
       "a subscription marked for exposure [control:R-stream]",
       t.router({
         list: t.procedure
