@@ -9,7 +9,7 @@ set search_path = extensions, public;
 -- The acting roles below call pgTAP as themselves: its functions belong to supabase_admin and stay
 -- executable by PUBLIC.
 
-select plan(58);
+select plan(59);
 
 -- Shape.
 select columns_are('public', 'users', array['id', 'email', 'full_name', 'locale', 'timezone', 'date_format',
@@ -165,6 +165,11 @@ select ok(
 select is(
   (select plan from public.spaces where owner_id = '11111111-1111-4111-8111-111111111111'),
   'beta', 'a new Space starts on the beta plan'
+);
+select ok(
+  (select flags = '{}' and settings = '{}'::jsonb and created_at = now()
+   from public.spaces where owner_id = '11111111-1111-4111-8111-111111111111'),
+  'a new Space starts with no flags, empty settings and its creation time'
 );
 select is(
   (select analytics_consent from public.users where id = '11111111-1111-4111-8111-111111111111'),
