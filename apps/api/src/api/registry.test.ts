@@ -107,6 +107,19 @@ describe("buildRegistry at boot", () => {
       "get: the path parameter {id} is no field of its input",
     ],
     [
+      "a path parameter that only the object prototype holds",
+      t.router({
+        get: t.procedure
+          .meta({
+            rest: { method: "GET", path: "/things/{toString}", summary: "Get a thing" },
+            scope: "profile.read",
+          })
+          .input(BY_ID)
+          .query(() => null),
+      }),
+      "get: the path parameter {toString} is no field of its input",
+    ],
+    [
       "an input that is not an object",
       t.router({
         get: t.procedure
