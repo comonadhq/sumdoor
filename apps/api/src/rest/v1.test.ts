@@ -1,0 +1,104 @@
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  spyOn,
+  test,
+} from "bun:test";
+import { z } from "zod";
+import { fixtureRouter } from "../__tests__/fixtures/router";
+import { keepPatReadLastUsed, openDatabase, SEED_PAT_READ } from "../__tests__/harness";
+import { createApp } from "../app";
+
+const SERVED = z.object({ openapi: z.string(), paths: z.record(z.string(), z.unknown()) });
+
+const database = openDatabase();
+const app = createApp({ database, env: {}, router: fixtureRouter });
+const PAT_READ = { authorization: `Bearer ${SEED_PAT_READ}`, "x-request-id": "req-v1" };
+
+let restorePatRead: () => Promise<unknown>;
+let errorLog: ReturnType<typeof spyOn<Console, "error">>;
+
+beforeAll(async () => {
+  restorePatRead = await keepPatReadLastUsed(database);
+});
+afterAll(async () => {
+  await restorePatRead();
+  await database.$client.end();
+});
+beforeEach(() => {
+  errorLog = spyOn(console, "error").mockImplementation(() => {});
+});
+afterEach(() => errorLog.mockRestore());
+
+async function answer(path: string, init: RequestInit = {}) {
+  const res = await app.request(path, { ...init, headers: { ...PAT_READ, ...init.headers } });
+  return [res.status, await res.json()];
+}
+
+describe("/v1 from the registry", () => {
+  test("?status=a&status=b reaches the fixture procedure as an array [control:Q-roundtrip]", async () => {
+    expect(await answer("/v1/things?status=pending&status=posted&limit=5")).toEqual([
+      200,
+      { status: ["pending", "posted"], limit: 5 },
+    ]);
+  });
+
+  test("a malformed JSON query value answers 400 with the error body", async () => {
+    expect(await answer("/v1/things?filter=%7Ba%3A1")).toEqual([
+      400,
+      {
+        error: "Invalid input",
+        code: "BAD_REQUEST",
+        reason: "filter: the value is not valid JSON",
+        requestId: "req-v1",
+      },
+    ]);
+  });
+
+  test("a key without the door's scope answers 403 naming it", async () => {
+    const init = { method: "PATCH", body: JSON.stringify({ name: "renamed" }) };
+    expect(await answer("/v1/things/one", init)).toEqual([
+      403,
+      {
+        error: "Scope required",
+        code: "SCOPE_REQUIRED",
+        requiredScope: "profile.write",
+        requestId: "req-v1",
+      },
+    ]);
+  });
+
+  test("an unknown route answers 404 with the error body", async () => {
+    expect(await answer("/v1/nothing")).toEqual([
+      404,
+      { error: "Not found", code: "NOT_FOUND", requestId: "req-v1" },
+    ]);
+  });
+});
+
+describe("/openapi.json and the reference", () => {
+  test("/openapi.json serves the document of the registry", async () => {
+    const res = await app.request("/openapi.json");
+    const document = SERVED.parse(await res.json());
+
+    expect([res.status, document.openapi, Object.keys(document.paths)]).toEqual([
+      200,
+      "3.1.0",
+      ["/v1/things", "/v1/things/{id}", "/v1/things/export"],
+    ]);
+  });
+
+  test("/ renders the reference of /openapi.json", async () => {
+    const res = await app.request("/");
+    const page = await res.text();
+
+    expect([
+      res.status,
+      page.includes('createApiReference("#app", { url: "/openapi.json" })'),
+    ]).toEqual([200, true]);
+  });
+});
