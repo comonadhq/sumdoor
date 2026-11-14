@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "specs": ["formal/b05-registry/contract.md"],
+  "tests": [
+    "apps/api/src/api/registry.test.ts",
+    "apps/api/src/api/translate.test.ts",
+    "apps/api/src/api/rate-limit.test.ts",
+    "apps/api/src/rest/v1.test.ts",
+    "apps/api/src/rest/rest-path-shadowing.test.ts",
+    "apps/api/src/__tests__/openapi.snapshot.test.ts"
+  ],
+  "links": [
+    {
+      "criterion": "R-scope",
+      "controls": ["R-missing", "R-unknown"]
+    },
+    {
+      "criterion": "R-stream",
+      "controls": ["R-stream"]
+    },
+    {
+      "criterion": "R-admit",
+      "controls": ["R-admit"]
+    },
+    {
+      "criterion": "Q-query",
+      "controls": ["Q-array", "Q-advertised", "Q-roundtrip", "Q-json"]
+    },
+    {
+      "criterion": "O-document",
+      "controls": ["O-valid", "O-snapshot"]
+    },
+    {
+      "criterion": "P-static",
+      "controls": ["P-static"]
+    },
+    {
+      "criterion": "L-limit",
+      "controls": ["L-limit"]
+    }
+  ],
+  "exemptions": []
+}

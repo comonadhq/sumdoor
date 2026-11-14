@@ -2,17 +2,22 @@ import type { Database } from "@nech/db";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import { Hono } from "hono";
 import { requestId } from "hono/request-id";
-import { refusalOfThrown } from "./api/errors";
+import { refusal, refusalOfThrown } from "./api/errors";
+import { buildRegistry } from "./api/registry";
 import { createPrincipalResolver, jwksFrom } from "./api/resolve-principal";
 import { apiCors } from "./cors";
 import { type AuthVariables, bearerAuth } from "./rest/middleware/auth";
+import { restRouter } from "./rest/router";
 import { health } from "./routes/health";
 import { createContext } from "./trpc/context";
 import type { LadderRouter } from "./trpc/init";
 
 type AppEnv = Parameters<typeof apiCors>[0] &
   Parameters<typeof jwksFrom>[0] &
-  Readonly<{ INTERNAL_API_KEY?: string | undefined }>;
+  Readonly<{ INTERNAL_API_KEY?: string | undefined; NECH_API_URL?: string | undefined }>;
+
+// Source: docs/DEPLOYMENT.md §5, the NECH_API_URL rows.
+const DEFAULT_API_URL = "http://localhost:3502";
 
 const isBlank = (value: string | undefined) => value === undefined || value.trim() === "";
 
@@ -34,8 +39,11 @@ export function createApp(deps: {
   readonly router: LadderRouter;
 }) {
   const { database, env, router } = deps;
+  const doors = buildRegistry(router);
   logMissingEnv(env);
   const { resolve } = createPrincipalResolver({ database, jwks: jwksFrom(env) });
+  const apiUrl = env.NECH_API_URL?.trim();
+  const serverUrl = apiUrl === undefined || apiUrl === "" ? DEFAULT_API_URL : apiUrl;
   return new Hono<{ Variables: AuthVariables }>()
     .onError((error, c) => {
       const { status, body } = refusalOfThrown(error, {
@@ -46,9 +54,14 @@ export function createApp(deps: {
       });
       return c.json(body, status);
     })
+    .notFound((c) => {
+      const { status, body } = refusal({ code: "NOT_FOUND" }, c.get("requestId"));
+      return c.json(body, status);
+    })
     .use(apiCors(env))
     .use(requestId())
     .route("/", health)
+    .route("/", restRouter({ database, router, doors, resolve, serverUrl }))
     .use("/trpc/*", bearerAuth(resolve))
     .all("/trpc/*", (c) =>
       fetchRequestHandler({
