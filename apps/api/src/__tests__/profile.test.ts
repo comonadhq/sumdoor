@@ -1,0 +1,296 @@
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  spyOn,
+  test,
+} from "bun:test";
+import { TRPCError } from "@trpc/server";
+import { sql } from "drizzle-orm";
+import { z } from "zod";
+import { type ErrorBody, errorBody } from "../api/errors";
+import type { SpacePrincipal } from "../api/resolve-principal";
+import { createApp } from "../app";
+import type { Transaction } from "../trpc/context";
+import { createCallerFactory, privilegedProcedure, router, spaceProcedure } from "../trpc/init";
+import { appRouter } from "../trpc/routers/_app";
+import { profileRouter } from "../trpc/routers/profile";
+import {
+  asServiceRole,
+  contextFor,
+  keepPatReadLastUsed,
+  type MintedUser,
+  mintUser,
+  OWNER_ID,
+  openDatabase,
+  SEED_PAT_READ,
+  spaceIdOf,
+  userPrincipal,
+} from "./harness";
+
+const database = openDatabase();
+const app = createApp({ database, env: {}, router: appRouter });
+const PAT_READ = { authorization: `Bearer ${SEED_PAT_READ}`, "x-request-id": "req-profile" };
+
+let owner: SpacePrincipal;
+let fresh: MintedUser;
+let freshPrincipal: SpacePrincipal;
+let restorePatRead: () => Promise<unknown>;
+let errorLog: ReturnType<typeof spyOn<Console, "error">>;
+
+beforeAll(async () => {
+  restorePatRead = await keepPatReadLastUsed(database);
+  owner = userPrincipal(OWNER_ID, await spaceIdOf(database, OWNER_ID));
+  fresh = await mintUser(`profile-${crypto.randomUUID()}@nech.localhost`);
+  freshPrincipal = userPrincipal(fresh.id, await spaceIdOf(database, fresh.id), "aal2");
+});
+afterAll(async () => {
+  await asServiceRole(database, sql`delete from private.api_keys where name like 'profile-%'`);
+  await fresh.drop();
+  await restorePatRead();
+  await database.$client.end();
+});
+beforeEach(() => {
+  errorLog = spyOn(console, "error").mockImplementation(() => {});
+});
+afterEach(() => errorLog.mockRestore());
+
+async function refusal(call: Promise<unknown>): Promise<ErrorBody> {
+  const error = await call.then(
+    () => undefined,
+    (thrown: unknown) => thrown,
+  );
+  if (!(error instanceof TRPCError)) throw new Error(`expected a TRPCError, got ${String(error)}`);
+  return errorBody(error, "test-request");
+}
+
+async function rest(path: string, init: RequestInit = {}) {
+  const res = await app.request(path, { ...init, headers: { ...PAT_READ, ...init.headers } });
+  return [res.status, await res.json()];
+}
+
+const ROW = z.object({ value: z.string().nullable() });
+
+async function readAsService(statement: ReturnType<typeof sql>): Promise<string | null> {
+  const [row] = await asServiceRole(database, statement);
+  return ROW.parse(row).value;
+}
+
+const onboardedAtOf = (userId: string) =>
+  readAsService(sql`select to_json(onboarded_at) #>> '{}' as value
+    from public.users where id = ${userId}`);
+
+const callApp = createCallerFactory(appRouter);
+
+describe("profile.get", () => {
+  test("GET /v1/profile with the seeded pat-read key answers its owner's Goal object [control:P-read]", async () => {
+    expect(await rest("/v1/profile")).toEqual([
+      200,
+      {
+        id: OWNER_ID,
+        email: "owner@nech.localhost",
+        fullName: null,
+        locale: "en-GB",
+        timezone: "Europe/London",
+        dateFormat: null,
+        numberFormat: null,
+        onboardedAt: await onboardedAtOf(OWNER_ID),
+        space: { id: owner.spaceId, baseCurrency: "GBP", homeCountry: "GB" },
+      },
+    ]);
+  });
+});
+
+describe("profile.update", () => {
+  test("a profile.read key on PATCH /v1/profile answers 403 naming profile.write [control:P-scope]", async () => {
+    const init = { method: "PATCH", body: JSON.stringify({ fullName: "Renamed" }) };
+    expect(await rest("/v1/profile", init)).toEqual([
+      403,
+      {
+        error: "Scope required",
+        code: "SCOPE_REQUIRED",
+        requiredScope: "profile.write",
+        requestId: "req-profile",
+      },
+    ]);
+    expect(
+      await readAsService(sql`select full_name as value from public.users
+      where id = ${OWNER_ID}`),
+    ).toBeNull();
+  });
+
+  test.each([
+    ["an unknown home country", { homeCountry: "ZZ" }, "homeCountry: unknown country"],
+    [
+      "XXX as the Base currency",
+      { baseCurrency: "XXX" },
+      "baseCurrency: XXX is never a Base currency",
+    ],
+  ])("refuses %s with 400", async (_case, input, reason) => {
+    const caller = callApp(contextFor(database, owner));
+    expect(await refusal(caller.profile.update(input))).toEqual({
+      error: "Invalid input",
+      code: "BAD_REQUEST",
+      reason,
+      requestId: "test-request",
+    });
+  });
+
+  test("stamps onboarded_at in the write that sets the second fact, and keeps it after [control:O-stamp]", async () => {
+    const caller = callApp(contextFor(database, freshPrincipal));
+
+    const homeOnly = await caller.profile.update({ homeCountry: "DE" });
+    expect([homeOnly.onboardedAt, homeOnly.space.homeCountry]).toEqual([null, "DE"]);
+
+    const both = await caller.profile.update({ baseCurrency: "EUR" });
+    expect(both.onboardedAt).toBe(await onboardedAtOf(fresh.id));
+    expect(both.onboardedAt).not.toBeNull();
+
+    const later = await caller.profile.update({ homeCountry: "FR" });
+    expect([later.onboardedAt, later.space]).toEqual([
+      both.onboardedAt,
+      { id: freshPrincipal.spaceId, baseCurrency: "EUR", homeCountry: "FR" },
+    ]);
+  });
+});
+
+describe("profile.update once the Space has an Account", () => {
+  const withAccount = createCallerFactory(
+    router({ profile: profileRouter({ accountCount: () => Promise.resolve(1) }) }),
+  );
+  let user: MintedUser;
+  let principal: SpacePrincipal;
+
+  beforeAll(async () => {
+    user = await mintUser(`locked-${crypto.randomUUID()}@nech.localhost`);
+    principal = userPrincipal(user.id, await spaceIdOf(database, user.id));
+    await callApp(contextFor(database, principal)).profile.update({ baseCurrency: "EUR" });
+  });
+  afterAll(() => user.drop());
+
+  test("refuses a new Base currency with 409 base_currency_locked and writes nothing [control:P-locked]", async () => {
+    const caller = withAccount(contextFor(database, principal));
+    expect(await refusal(caller.profile.update({ baseCurrency: "USD" }))).toEqual({
+      error: "Conflict",
+      code: "CONFLICT",
+      reason: "base_currency_locked",
+      requestId: "test-request",
+    });
+    expect(
+      await readAsService(sql`select base_currency as value from public.spaces
+      where id = ${principal.spaceId}`),
+    ).toBe("EUR");
+  });
+
+  test("admits the Base currency the Space already has", async () => {
+    const caller = withAccount(contextFor(database, principal));
+    expect((await caller.profile.update({ baseCurrency: "EUR" })).space.baseCurrency).toBe("EUR");
+  });
+});
+
+describe("profile.options", () => {
+  test("REST and tRPC answer the same object, without XXX and with null defaults [control:P-options]", async () => {
+    const [status, body] = await rest("/v1/profile/options");
+    const viaTrpc = await callApp(contextFor(database, owner)).profile.options();
+
+    expect([status, body]).toEqual([200, viaTrpc]);
+    expect(viaTrpc.currencies.map(({ code }) => code)).not.toContain("XXX");
+    expect(viaTrpc.currencies).toContainEqual({ code: "GBP", exponent: 2 });
+    expect(viaTrpc.countries).toContainEqual({
+      code: "GB",
+      currencyDefault: null,
+      localeDefault: null,
+      timezoneDefault: null,
+    });
+  });
+});
+
+const KEY_NAME = z.object({ name: z.string() });
+
+const mintKey = (db: Transaction, principal: SpacePrincipal, name: string) =>
+  db.execute(sql`insert into private.api_keys (space_id, user_id, name, hash, hint, scopes)
+    values (${principal.spaceId}, ${principal.userId}, ${name}, ${`hash:${name}`}, 'test', '{}')`);
+
+const gated = createCallerFactory(
+  router({
+    renameSelf: spaceProcedure.input(KEY_NAME).mutation(async ({ ctx, input }) => {
+      await ctx.db.execute(sql`update public.users set full_name = ${input.name}
+        where id = (select auth.uid())`);
+    }),
+    developer: router({
+      apiKeysCreate: privilegedProcedure.input(KEY_NAME).mutation(async ({ ctx, input }) => {
+        await mintKey(ctx.db, ctx.principal, input.name);
+      }),
+    }),
+    oauth: router({
+      allow: privilegedProcedure.input(KEY_NAME).mutation(async ({ ctx, input }) => {
+        await ctx.db.execute(sql`insert into private.oauth_codes (code_hash, client_id, user_id,
+            space_id, scopes, code_challenge, code_challenge_method, redirect_uri, expires_at)
+          values (${`hash:${input.name}`}, 'profile-client', ${ctx.principal.userId},
+            ${ctx.principal.spaceId}, '{profile.read}', 'challenge', 'S256',
+            'http://127.0.0.1:1/callback', now() + interval '5 minutes')`);
+      }),
+    }),
+  }),
+);
+
+const ONBOARDING_INCOMPLETE: ErrorBody = {
+  error: "Conflict",
+  code: "CONFLICT",
+  reason: "onboarding_incomplete",
+  requestId: "test-request",
+};
+
+async function keysNamed(name: string): Promise<number> {
+  const [row] = await asServiceRole(
+    database,
+    sql`select count(*)::int as n from private.api_keys where name = ${name}`,
+  );
+  return z.object({ n: z.number() }).parse(row).n;
+}
+
+describe("the onboarding gate on the ladder", () => {
+  let notOnboarded: MintedUser;
+  let principal: SpacePrincipal;
+
+  beforeAll(async () => {
+    notOnboarded = await mintUser(`gate-${crypto.randomUUID()}@nech.localhost`);
+    principal = userPrincipal(notOnboarded.id, await spaceIdOf(database, notOnboarded.id), "aal2");
+  });
+  afterAll(() => notOnboarded.drop());
+
+  type Gated = ReturnType<typeof gated>;
+
+  test.each([
+    [
+      "a Space mutation [control:O-space]",
+      (caller: Gated) => caller.renameSelf({ name: "profile-space" }),
+    ],
+    [
+      "API-key creation [control:O-key]",
+      (caller: Gated) => caller.developer.apiKeysCreate({ name: "profile-key" }),
+    ],
+    [
+      "the OAuth Allow [control:O-allow]",
+      (caller: Gated) => caller.oauth.allow({ name: "profile-allow" }),
+    ],
+  ])("answers 409 onboarding_incomplete to %s of a User not yet onboarded", async (_case, call) => {
+    expect(await refusal(call(gated(contextFor(database, principal))))).toEqual(
+      ONBOARDING_INCOMPLETE,
+    );
+    expect(
+      await readAsService(sql`select full_name as value from public.users
+      where id = ${notOnboarded.id}`),
+    ).toBeNull();
+    expect(await keysNamed("profile-key")).toBe(0);
+  });
+
+  test("admits the same API-key creation once the User is onboarded", async () => {
+    const ownerAal2 = userPrincipal(OWNER_ID, owner.spaceId, "aal2");
+    await gated(contextFor(database, ownerAal2)).developer.apiKeysCreate({ name: "profile-owner" });
+    expect(await keysNamed("profile-owner")).toBe(1);
+  });
+});

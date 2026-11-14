@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "specs": ["formal/b05-onboarding/contract.md"],
+  "tests": [
+    "packages/permissions/src/verify.test.ts",
+    "apps/api/src/__tests__/profile.test.ts",
+    "apps/dashboard/e2e/hydration.spec.ts"
+  ],
+  "links": [
+    { "criterion": "O-gate", "controls": ["O-space", "O-key", "O-allow"] },
+    { "criterion": "O-stamp", "controls": ["O-stamp"] },
+    { "criterion": "P-read", "controls": ["P-read"] },
+    { "criterion": "P-scope", "controls": ["P-scope"] },
+    { "criterion": "P-locked", "controls": ["P-locked"] },
+    { "criterion": "P-options", "controls": ["P-options"] },
+    { "criterion": "V-reason", "controls": ["V-reason"] },
+    { "criterion": "H-hydrate", "controls": ["H-hydrate"] }
+  ],
+  "exemptions": []
+}

@@ -11,6 +11,8 @@ const NO_LANE = ".env names no lane stack this worktree rendered; run bun run st
 const LaneEnv = z.object({
   NECH_STACK_LANE: z.string().regex(/^[a-z]+$/),
   NECH_DASHBOARD_PORT: z.coerce.number().int().positive(),
+  PORT: z.coerce.number().int().positive(),
+  NEXT_PUBLIC_API_URL: z.url({ protocol: /^http$/ }),
   SUPABASE_URL: z.url({ protocol: /^http$/ }),
   NEXT_PUBLIC_SUPABASE_URL: z.url({ protocol: /^http$/ }),
 });
@@ -23,6 +25,7 @@ const LaneStatus = z.object({
 
 export type Lane = {
   readonly dashboard: URL;
+  readonly api: URL;
   readonly supabase: URL;
   readonly secretKey: string;
   readonly mailpit: URL;
@@ -49,8 +52,15 @@ export function lane(): Lane {
       );
     }
   }
+  const laneApi = new URL(`http://localhost:${env.data.PORT}`);
+  if (new URL(env.data.NEXT_PUBLIC_API_URL).origin !== laneApi.origin) {
+    throw new Error(
+      `NEXT_PUBLIC_API_URL in .env is ${env.data.NEXT_PUBLIC_API_URL}, not lane ${env.data.NECH_STACK_LANE}'s ${laneApi.origin}`,
+    );
+  }
   return {
     dashboard: new URL(`http://localhost:${env.data.NECH_DASHBOARD_PORT}`),
+    api: laneApi,
     supabase: api,
     secretKey: stack.SECRET_KEY,
     mailpit: new URL(stack.MAILPIT_URL),

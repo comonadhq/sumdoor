@@ -1,160 +1,184 @@
 {
   "version": 1,
-  "change": "Doors registry, REST /v1, OpenAPI 3.1 and the Scope vocabulary",
-  "base": "1da436b8860f42d53b4710f2a4db0eb41a4ff6c6",
+  "change": "Portal-only list, profile Doors, the onboarding gate and the dashboard tRPC client",
+  "base": "94a5b53e1c51b10031ee907163d98af6f900f4cd",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "R-scope",
-      "modelRefs": ["ExactAdmission"]
+      "obligation": "O-gate",
+      "modelRefs": ["GateExact", "StampedExactly"]
     },
     {
-      "path": "formal/b05-registry/*",
-      "obligation": "R-scope",
-      "modelRefs": ["ExactAdmission", "NoUnscopedDoor"]
-    },
-    {
-      "path": "packages/permissions/*",
-      "obligation": "R-scope",
-      "modelRefs": ["NoUnscopedDoor"]
-    },
-    {
-      "path": "packages/permissions/src/*",
-      "obligation": "R-scope",
-      "modelRefs": ["NoUnscopedDoor"]
-    },
-    {
-      "path": "apps/api/src/api/meta.ts",
-      "obligation": "R-scope",
-      "modelRefs": ["NoUnscopedDoor"]
-    },
-    {
-      "path": "apps/api/src/api/scope.ts",
-      "obligation": "R-scope",
-      "modelRefs": ["NoUnscopedDoor"]
-    },
-    {
-      "path": "apps/api/src/rest/middleware/scope.ts",
-      "obligation": "R-scope",
-      "modelRefs": ["NoUnscopedDoor"]
+      "path": "formal/b05-onboarding/*",
+      "obligation": "O-gate",
+      "modelRefs": ["GateExact", "StampedExactly"]
     },
     {
       "path": "apps/api/src/trpc/init.ts",
-      "obligation": "R-scope",
-      "modelRefs": ["NoUnscopedDoor"]
+      "obligation": "O-gate",
+      "modelRefs": ["GateExact"]
     },
     {
-      "path": "apps/api/src/__tests__/bearer.test.ts",
-      "obligation": "R-scope",
-      "modelRefs": ["NoUnscopedDoor"]
-    },
-    {
-      "path": "apps/api/src/api/registry.ts",
-      "obligation": "R-admit",
-      "modelRefs": ["ExactAdmission"]
-    },
-    {
-      "path": "apps/api/src/api/registry.test.ts",
-      "obligation": "R-admit",
-      "modelRefs": ["ExactAdmission"]
-    },
-    {
-      "path": "apps/api/src/app.ts",
-      "obligation": "R-admit",
-      "modelRefs": ["ExactAdmission"]
-    },
-    {
-      "path": "apps/api/src/api/translate.ts",
-      "obligation": "Q-query",
-      "modelRefs": ["ExactAdmission"]
-    },
-    {
-      "path": "apps/api/src/api/translate.test.ts",
-      "obligation": "Q-query",
-      "modelRefs": ["ExactAdmission"]
-    },
-    {
-      "path": "apps/api/src/__tests__/fixtures/router.ts",
-      "obligation": "Q-query",
-      "modelRefs": ["ExactAdmission"]
-    },
-    {
-      "path": "apps/api/src/rest/*",
-      "obligation": "Q-query",
-      "modelRefs": ["ExactAdmission"]
+      "path": "apps/api/src/api/meta.ts",
+      "obligation": "O-gate",
+      "modelRefs": ["GateExact"]
     },
     {
       "path": "apps/api/src/api/errors.ts",
-      "obligation": "L-limit",
-      "modelRefs": ["ExactAdmission"]
+      "obligation": "O-gate",
+      "modelRefs": ["GateExact"]
     },
     {
-      "path": "apps/api/src/api/rate-limit.ts",
-      "obligation": "L-limit",
-      "modelRefs": ["ExactAdmission"]
+      "path": "apps/api/src/api/translate.ts",
+      "obligation": "O-gate",
+      "modelRefs": ["GateExact"]
     },
     {
-      "path": "apps/api/src/api/rate-limit.test.ts",
-      "obligation": "L-limit",
-      "modelRefs": ["ExactAdmission"]
+      "path": "apps/api/src/api/translate.test.ts",
+      "obligation": "O-gate",
+      "modelRefs": ["GateExact"]
     },
     {
       "path": "apps/api/src/__snapshots__/openapi.json",
-      "obligation": "O-document",
-      "modelRefs": ["ExactAdmission"]
+      "obligation": "O-gate",
+      "modelRefs": ["GateExact"]
     },
     {
-      "path": "apps/api/src/__tests__/openapi.snapshot.test.ts",
-      "obligation": "O-document",
-      "modelRefs": ["ExactAdmission"]
+      "path": "apps/api/src/__tests__/harness.ts",
+      "obligation": "O-gate",
+      "modelRefs": ["GateExact"]
+    },
+    {
+      "path": "apps/api/src/__tests__/profile.test.ts",
+      "obligation": "O-gate",
+      "modelRefs": ["GateExact", "StampedExactly"]
+    },
+    {
+      "path": "apps/api/src/services/access/profile.ts",
+      "obligation": "O-stamp",
+      "modelRefs": ["StampedExactly"]
+    },
+    {
+      "path": "apps/api/src/trpc/routers/profile.ts",
+      "obligation": "P-read",
+      "modelRefs": ["StampedExactly"]
+    },
+    {
+      "path": "apps/api/src/trpc/routers/_app.ts",
+      "obligation": "P-locked",
+      "modelRefs": ["StampedExactly"]
     },
     {
       "path": "apps/api/package.json",
-      "obligation": "O-document",
-      "modelRefs": ["ExactAdmission"]
+      "obligation": "P-read",
+      "modelRefs": ["GateExact"]
+    },
+    {
+      "path": "package.json",
+      "obligation": "V-reason",
+      "modelRefs": ["GateExact"]
+    },
+    {
+      "path": "packages/permissions/package.json",
+      "obligation": "V-reason",
+      "modelRefs": ["GateExact"]
+    },
+    {
+      "path": "packages/permissions/src/*",
+      "obligation": "V-reason",
+      "modelRefs": ["GateExact"]
+    },
+    {
+      "path": "apps/dashboard/package.json",
+      "obligation": "H-hydrate",
+      "modelRefs": ["GateExact"]
+    },
+    {
+      "path": "apps/dashboard/playwright.config.ts",
+      "obligation": "H-hydrate",
+      "modelRefs": ["GateExact"]
+    },
+    {
+      "path": "apps/dashboard/e2e/*",
+      "obligation": "H-hydrate",
+      "modelRefs": ["GateExact"]
+    },
+    {
+      "path": "apps/dashboard/src/app/[locale]/(app)/*",
+      "obligation": "H-hydrate",
+      "modelRefs": ["GateExact"]
+    },
+    {
+      "path": "apps/dashboard/src/trpc/*",
+      "obligation": "H-hydrate",
+      "modelRefs": ["GateExact"]
     },
     {
       "path": "bun.lock",
-      "obligation": "O-document",
-      "modelRefs": ["ExactAdmission"]
+      "obligation": "H-hydrate",
+      "modelRefs": ["GateExact"]
+    },
+    {
+      "path": "NOTICE.md",
+      "obligation": "H-hydrate",
+      "modelRefs": ["GateExact"]
+    },
+    {
+      "path": "tooling/stack/render.ts",
+      "obligation": "H-hydrate",
+      "modelRefs": ["GateExact"]
+    },
+    {
+      "path": "tooling/stack/render.test.ts",
+      "obligation": "H-hydrate",
+      "modelRefs": ["GateExact"]
+    },
+    {
+      "path": "tooling/stack/new.test.ts",
+      "obligation": "H-hydrate",
+      "modelRefs": ["GateExact"]
+    },
+    {
+      "path": "docs/RUNBOOK.md",
+      "obligation": "H-hydrate",
+      "modelRefs": ["GateExact"]
+    },
+    {
+      "path": "docs/DEPLOYMENT.md",
+      "obligation": "H-hydrate",
+      "modelRefs": ["GateExact"]
     },
     {
       "path": "docs/product/blocks/B05.md",
-      "obligation": "R-admit",
-      "modelRefs": ["ExactAdmission"]
-    },
-    {
-      "path": "docs/adr/0006-one-annotated-procedure-four-doors-registry-is-the-only-openapi-generator.md",
-      "obligation": "R-admit",
-      "modelRefs": ["ExactAdmission"]
-    },
-    {
-      "path": "docs/product/pending/alex-b05-s2-registry-doors.md",
-      "obligation": "R-admit",
-      "modelRefs": ["ExactAdmission"]
+      "obligation": "O-gate",
+      "modelRefs": ["GateExact"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "R-admit",
-      "modelRefs": ["ExactAdmission"]
+      "obligation": "O-gate",
+      "modelRefs": ["GateExact"]
     }
   ],
   "domain": {
-    "context": "Agentic surface",
+    "context": "Access and tenancy",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "apps/api/src/api/registry.ts",
-      "symbol": "Door"
+      "path": "apps/api/src/services/access/profile.ts",
+      "symbol": "Profile"
     },
-    "terms": ["Door", "Scope", "API key"],
+    "terms": ["Space", "User", "Onboarding", "Base currency", "Home country"],
     "invariants": [
       {
-        "name": "ExactAdmission",
-        "modelRef": "ExactAdmission"
+        "name": "StampedExactly",
+        "modelRef": "StampedExactly"
       },
       {
-        "name": "NoUnscopedDoor",
-        "modelRef": "NoUnscopedDoor"
+        "name": "GateExact",
+        "modelRef": "GateExact"
+      },
+      {
+        "name": "NeverCleared",
+        "modelRef": "NeverCleared"
       }
     ],
     "adrs": [
@@ -164,8 +188,17 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b05-registry/spec-drift.json",
-      "criteria": ["R-scope", "R-stream", "R-admit", "Q-query", "O-document", "P-static", "L-limit"]
+      "matrix": "formal/b05-onboarding/spec-drift.json",
+      "criteria": [
+        "O-gate",
+        "O-stamp",
+        "P-read",
+        "P-scope",
+        "P-locked",
+        "P-options",
+        "V-reason",
+        "H-hydrate"
+      ]
     }
   },
   "category": {
@@ -174,152 +207,134 @@
     },
     "objects": [
       {
-        "name": "Router",
+        "name": "PortalOnlyRows",
         "link": {
-          "path": "apps/api/src/api/registry.ts",
-          "symbol": "buildRegistry"
+          "path": "packages/permissions/src/portal-only.ts",
+          "symbol": "PortalOnlyRow"
         }
       },
       {
-        "name": "Doors",
+        "name": "Problems",
         "link": {
-          "path": "apps/api/src/api/registry.ts",
-          "symbol": "Door"
-        }
-      },
-      {
-        "name": "RestParts",
-        "link": {
-          "path": "apps/api/src/api/translate.ts",
-          "symbol": "RestParts"
-        }
-      },
-      {
-        "name": "RestInput",
-        "link": {
-          "path": "apps/api/src/api/translate.ts",
-          "symbol": "RestInput"
+          "path": "packages/permissions/src/verify.ts",
+          "symbol": "portalOnlyProblems"
         }
       }
     ],
     "arrows": [
       {
-        "name": "buildRegistry",
-        "from": "Router",
-        "to": "Doors",
+        "name": "portalOnlyProblems",
+        "from": "PortalOnlyRows",
+        "to": "Problems",
         "link": {
-          "path": "apps/api/src/api/registry.ts",
-          "symbol": "buildRegistry"
-        },
-        "effects": []
-      },
-      {
-        "name": "restInput",
-        "from": "RestParts",
-        "to": "RestInput",
-        "link": {
-          "path": "apps/api/src/api/translate.ts",
-          "symbol": "restInput"
+          "path": "packages/permissions/src/verify.ts",
+          "symbol": "portalOnlyProblems"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Structural equality of Door lists, RestInput values and JSON documents for the same router and request.",
+    "equality": "Structural equality of problem lists for the same Portal-only rows.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "These pure arrows declare no custom composition, functor or monad. Ordinary function calls compose them."
+        "reason": "These arrows declare no custom composition, functor or monad. Ordinary function calls compose them."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "These pure arrows declare no custom composition, functor or monad. Ordinary function calls compose them."
+        "reason": "These arrows declare no custom composition, functor or monad. Ordinary function calls compose them."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "These pure arrows declare no custom composition, functor or monad. Ordinary function calls compose them."
+        "reason": "These arrows declare no custom composition, functor or monad. Ordinary function calls compose them."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "These pure arrows declare no custom composition, functor or monad. Ordinary function calls compose them."
+        "reason": "These arrows declare no custom composition, functor or monad. Ordinary function calls compose them."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "These pure arrows declare no custom composition, functor or monad. Ordinary function calls compose them."
+        "reason": "These arrows declare no custom composition, functor or monad. Ordinary function calls compose them."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "These pure arrows declare no custom composition, functor or monad. Ordinary function calls compose them."
+        "reason": "These arrows declare no custom composition, functor or monad. Ordinary function calls compose them."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "These pure arrows declare no custom composition, functor or monad. Ordinary function calls compose them."
+        "reason": "These arrows declare no custom composition, functor or monad. Ordinary function calls compose them."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "These pure arrows declare no custom composition, functor or monad. Ordinary function calls compose them."
+        "reason": "These arrows declare no custom composition, functor or monad. Ordinary function calls compose them."
       }
     ],
-    "typedWitness": "apps/api/src/api/translate.test.ts"
+    "typedWitness": "packages/permissions/src/verify.test.ts"
   },
   "abstraction": {
-    "hides": "The boot checks that keep a door off REST and MCP without a known scope, and the decode of path, body and query into one input.",
+    "hides": "The onboarding check that every gated mutation runs, and the stamp of onboarded_at in the profile write.",
     "callersKnow": [
-      "Supply the app router at boot.",
-      "Supply the path parameters, the query values and the parsed body of one request."
+      "Mark a Door that must run before onboarding with .meta({ preOnboarding: true }).",
+      "Read the 409 CONFLICT body with reason onboarding_incomplete."
     ],
-    "deletionTest": "Deleting buildRegistry would move the scope and exposure checks into each Door. No wrapper is added.",
+    "deletionTest": "Deleting the gate would move the onboarding check into each mutation Door. No wrapper is added.",
     "alternatives": [
       {
-        "name": "A tRPC to OpenAPI library",
-        "rejectedBecause": "ADR 0006 rejects it: it has no MCP or CLI output, so a second generator would follow."
+        "name": "A check in each Door",
+        "rejectedBecause": "DZ-77 puts the gate on the ladder, so a new Door cannot forget it."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "apps/api/src/api/registry.ts",
-          "symbol": "buildRegistry"
+          "path": "apps/api/src/trpc/init.ts",
+          "symbol": "requireOnboarded"
         },
-        "modelAction": "Build"
+        "modelAction": "Gated"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/access/profile.ts",
+          "symbol": "updateProfile"
+        },
+        "modelAction": "Update"
       }
     ],
     "omitted": [
-      "The zod parse of the meta and the walk of the router are implementation controls.",
-      "The REST translation, the document, the route order and the rate limit have normal tests, not a model."
+      "The REST and tRPC transport, the Portal-only list, the Base currency lock and the server render have normal tests, not a model."
     ]
   },
   "model": {
-    "module": "formal/b05-registry/Registry.tla",
-    "config": "formal/b05-registry/Registry.cfg",
+    "module": "formal/b05-onboarding/Onboarding.tla",
+    "config": "formal/b05-onboarding/Onboarding.cfg",
     "dependencies": [],
-    "bounds": ["Two doors, each with every exposure, scope class and procedure kind."],
+    "bounds": ["One User, every order of profile updates and gated mutations."],
     "fairness": [],
-    "invariants": ["TypeOK", "ExactAdmission", "NoUnscopedDoor"],
+    "invariants": ["TypeOK", "StampedExactly", "GateExact", "NeverCleared"],
     "properties": []
   },
   "negative": {
-    "file": "formal/b05-registry/Registry.tla",
-    "action": "Build",
-    "original": "admitted' = Admissible",
-    "replacement": "admitted' = TRUE",
-    "defect": "Boot admits a router that has a door on REST without a known scope.",
+    "file": "formal/b05-onboarding/Onboarding.tla",
+    "action": "Gated",
+    "original": "gated' = IF onboarded THEN \"admitted\" ELSE \"refused\"",
+    "replacement": "gated' = \"admitted\"",
+    "defect": "The rung admits a gated mutation of a User who is not onboarded.",
     "expect": {
       "kind": "invariant",
-      "name": "ExactAdmission"
+      "name": "GateExact"
     }
   },
   "limits": [
-    "Finite boot validation safety only. No hosted CI, runtime, readiness, Shipping or merge proof.",
-    "The model assumes a correct parse of the meta and a correct walk of the router. Normal tests check them.",
-    "The REST translation, the OpenAPI document, the route order and the rate limit have tests only."
+    "Finite onboarding safety only. No hosted CI, runtime, readiness, Shipping or merge proof.",
+    "The model assumes that profile.update is the only writer of the home country, the Base currency and onboarded_at.",
+    "The profile Doors, the Portal-only list and the dashboard render have tests only."
   ]
 }
