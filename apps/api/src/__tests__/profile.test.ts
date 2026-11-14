@@ -145,6 +145,11 @@ describe("profile.update", () => {
       "timezone: a time zone is an IANA name",
     ],
     [
+      "a UTC offset as the time zone",
+      { timezone: "+01:00" },
+      "timezone: a time zone is an IANA name",
+    ],
+    [
       "XXX as the Base currency",
       { baseCurrency: "XXX" },
       "baseCurrency: XXX is never a Base currency",

@@ -21,10 +21,12 @@ function isLocale(tag: string): boolean {
   }
 }
 
+const UTC_OFFSET = /^[+-]/;
+
 function isTimeZone(name: string): boolean {
   try {
-    new Intl.DateTimeFormat("en", { timeZone: name });
-    return true;
+    const { timeZone } = new Intl.DateTimeFormat("en", { timeZone: name }).resolvedOptions();
+    return !UTC_OFFSET.test(timeZone);
   } catch {
     return false;
   }
