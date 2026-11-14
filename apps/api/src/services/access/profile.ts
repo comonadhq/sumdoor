@@ -32,8 +32,8 @@ function isTimeZone(name: string): boolean {
   }
 }
 
-const LOCALE = z.string().refine(isLocale, { error: "a locale is a BCP 47 tag" });
-const TIME_ZONE = z.string().refine(isTimeZone, { error: "a time zone is an IANA name" });
+const LOCALE = TEXT.refine(isLocale, { error: "a locale is a BCP 47 tag" });
+const TIME_ZONE = TEXT.refine(isTimeZone, { error: "a time zone is an IANA name" });
 
 export const PROFILE = z.object({
   id: z.guid(),
