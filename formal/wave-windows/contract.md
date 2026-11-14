@@ -34,7 +34,7 @@ The negative control changes `Validate` to accept every brief.
 It must violate `ExactWindow` with a counterexample.
 The unchanged model must pass again with equal state counts.
 
-The product change edits only five Window start dates and one note in `programme.md` §2.
+The product change edits only five Window start dates, one note and the four stub deadlines of the B07–B13 row in `programme.md` §2.
 It adds one DZ row. It keeps every other byte of both files.
 Test changes add control markers to three existing cases only.
 No model result grants readiness, Shipping or merge authority.
