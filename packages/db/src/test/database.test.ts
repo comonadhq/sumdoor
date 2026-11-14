@@ -39,6 +39,12 @@ describe("a database that is not there", () => {
     });
   }
 
+  test("positive control: the same child process passes against the stack", () => {
+    const { exit, output } = run("src/vocabularies.test.ts", process.env.DATABASE_URL);
+    expect(output).toMatch(/^\s*0 fail$/m);
+    expect(exit).toBe(0);
+  });
+
   test("every test file that connects is in the list above", async () => {
     const glob = new Bun.Glob("src/**/*.test.ts");
     const connecting: string[] = [];
