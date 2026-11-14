@@ -1,7 +1,7 @@
 import type { Scope } from "@nech/permissions/scopes";
 import type { AnyProcedure, AnyRouter } from "@trpc/server";
 import { z } from "zod";
-import { DOOR_META, type McpMeta, type RestMeta } from "./meta";
+import { DOOR_META, type McpMeta, PATH_PARAM, pathParamsOf, type RestMeta } from "./meta";
 import { objectShapeOf } from "./translate";
 
 export type Door = {
@@ -13,8 +13,6 @@ export type Door = {
   readonly input: z.ZodObject | null;
   readonly output: z.ZodType | null;
 };
-
-const PATH_PARAM = /\{([^}]+)\}/g;
 
 // Source: ADR 0006 D3.
 export function toolNameOf(path: string): string {
@@ -61,8 +59,8 @@ function doorOf(path: string, procedure: AnyProcedure): Door | null {
   } catch (error) {
     throw refuse(error instanceof Error ? error.message : String(error));
   }
-  for (const [, param] of rest.path.matchAll(PATH_PARAM)) {
-    if (param === undefined || input?.shape[param] === undefined) {
+  for (const param of pathParamsOf(rest.path)) {
+    if (input?.shape[param] === undefined) {
       throw refuse(`the path parameter {${param}} is no field of its input`);
     }
   }

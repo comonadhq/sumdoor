@@ -29,6 +29,11 @@ export const DOOR_META = z.strictObject({
 
 export type DoorMeta = z.input<typeof DOOR_META>;
 
+export const PATH_PARAM = /\{([^}]+)\}/g;
+
+export const pathParamsOf = (path: string) =>
+  Array.from(path.matchAll(PATH_PARAM), ([, name]) => name ?? "");
+
 export type RestMeta = z.output<typeof REST>;
 
 export type McpMeta = z.output<typeof MCP>;

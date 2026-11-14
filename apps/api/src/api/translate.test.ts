@@ -1,0 +1,138 @@
+import { describe, expect, test } from "bun:test";
+import { validate } from "@scalar/openapi-parser";
+import { fixtureRouter } from "../__tests__/fixtures/router";
+import { buildRegistry, type Door } from "./registry";
+import { mcpDescriptors, openApiDocument, restInput } from "./translate";
+
+const doors = buildRegistry(fixtureRouter);
+
+function doorAt(path: string): Door {
+  const door = doors.find((candidate) => candidate.path === path);
+  if (door === undefined) throw new Error(`no fixture door ${path}`);
+  return door;
+}
+
+const NO_PARTS = { params: {}, query: {}, body: undefined };
+
+describe("restInput", () => {
+  test.each([
+    [
+      "repeated keys reach an array field as an array [control:Q-array]",
+      { status: ["pending", "posted"] },
+      { status: ["pending", "posted"] },
+    ],
+    [
+      "one value of an array field is a one-item array",
+      { status: ["posted"] },
+      { status: ["posted"] },
+    ],
+    [
+      "a scalar takes its first value, coerced to its type",
+      { limit: ["5", "6"], archived: ["true"] },
+      { limit: 5, archived: true },
+    ],
+    ["an object field is one JSON document", { filter: ['{"a":1}'] }, { filter: { a: 1 } }],
+  ])("%s", (_case, query, input) => {
+    expect(restInput(doorAt("things.list"), { ...NO_PARTS, query })).toEqual({ ok: true, input });
+  });
+
+  test("a malformed JSON value is refused, naming its field [control:Q-json]", () => {
+    expect(restInput(doorAt("things.list"), { ...NO_PARTS, query: { filter: ["{a:1"] } })).toEqual({
+      ok: false,
+      reason: "filter: the value is not valid JSON",
+    });
+  });
+
+  test("a path parameter wins over the body, and the body over the query", () => {
+    const parts = {
+      params: { id: "from-path" },
+      query: { id: ["from-query"], name: ["from-query"] },
+      body: { id: "from-body", name: "from-body" },
+    };
+    expect(restInput(doorAt("things.rename"), parts)).toEqual({
+      ok: true,
+      input: { id: "from-path", name: "from-body" },
+    });
+  });
+
+  test("a body that is not a JSON object is refused", () => {
+    expect(restInput(doorAt("things.rename"), { ...NO_PARTS, body: ["a"] })).toEqual({
+      ok: false,
+      reason: "the body is not a JSON object",
+    });
+  });
+});
+
+describe("openApiDocument", () => {
+  const document = openApiDocument(doors, "https://api.example.test");
+
+  test("validates as OpenAPI 3.1, and the validator refuses it without info [control:O-valid]", async () => {
+    const { info: _info, ...withoutInfo } = document;
+
+    expect(await validate(document)).toMatchObject({ valid: true, errors: [] });
+    expect((await validate(withoutInfo)).valid).toBe(false);
+  });
+
+  test("advertises an array as repeated keys and an object as one JSON document [control:Q-advertised]", () => {
+    expect(document.paths["/v1/things"]?.get?.parameters).toEqual([
+      {
+        name: "status",
+        in: "query",
+        required: false,
+        style: "form",
+        explode: true,
+        schema: { type: "array", items: { type: "string", enum: ["pending", "posted"] } },
+      },
+      {
+        name: "limit",
+        in: "query",
+        required: false,
+        schema: { type: "integer", minimum: -9007199254740991, maximum: 9007199254740991 },
+      },
+      { name: "archived", in: "query", required: false, schema: { type: "boolean" } },
+      {
+        name: "filter",
+        in: "query",
+        required: false,
+        content: {
+          "application/json": {
+            schema: {
+              type: "object",
+              propertyNames: { type: "string" },
+              additionalProperties: { type: "number" },
+            },
+          },
+        },
+      },
+    ]);
+  });
+});
+
+describe("mcpDescriptors", () => {
+  test("describe a tool by the object its optional input wraps", () => {
+    expect(mcpDescriptors(doors)).toEqual([
+      {
+        name: "things_list",
+        title: "List things",
+        description: "Lists the things, filtered by status.",
+        inputSchema: {
+          type: "object",
+          properties: {
+            status: { type: "array", items: { type: "string", enum: ["pending", "posted"] } },
+            limit: { type: "integer", minimum: -9007199254740991, maximum: 9007199254740991 },
+            archived: { type: "boolean" },
+            filter: {
+              type: "object",
+              propertyNames: { type: "string" },
+              additionalProperties: { type: "number" },
+            },
+          },
+        },
+        annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
+        confirm: false,
+        scope: "profile.read",
+        operationId: "things.list",
+      },
+    ]);
+  });
+});

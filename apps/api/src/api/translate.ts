@@ -1,19 +1,314 @@
+import type { Scope } from "@nech/permissions/scopes";
 import { z } from "zod";
+import { pathParamsOf } from "./meta";
+import type { Door } from "./registry";
 
-function withoutOptional(schema: unknown): unknown {
-  if (schema instanceof z.ZodOptional || schema instanceof z.ZodDefault) {
-    return withoutOptional(schema.unwrap());
+type JsonSchema = { readonly [keyword: string]: unknown };
+
+function withoutWrappers(schema: unknown): unknown {
+  if (
+    schema instanceof z.ZodOptional ||
+    schema instanceof z.ZodDefault ||
+    schema instanceof z.ZodNullable
+  ) {
+    return withoutWrappers(schema.unwrap());
   }
   return schema;
 }
 
+// Source: B05 Contracts › Registry. REST and MCP read an input through this one reader.
 export function objectShapeOf(inputs: readonly unknown[]): z.ZodObject | null {
   const objects = inputs.map((input) => {
-    const schema = withoutOptional(input);
+    const schema = withoutWrappers(input);
     if (!(schema instanceof z.ZodObject)) throw new Error("its input is not a zod object");
     return schema;
   });
   const [first, ...rest] = objects;
   if (first === undefined) return null;
   return rest.reduce<z.ZodObject>((merged, next) => merged.extend(next.shape), first);
+}
+
+const isJsonDocument = (field: unknown) =>
+  field instanceof z.ZodObject || field instanceof z.ZodRecord;
+
+export type RestParts = {
+  readonly params: Readonly<Record<string, string>>;
+  readonly query: Readonly<Record<string, readonly string[]>>;
+  readonly body: unknown;
+};
+
+type Refused = { readonly ok: false; readonly reason: string };
+
+export type RestInput = { readonly ok: true; readonly input: unknown } | Refused;
+
+type Decoded = { readonly ok: true; readonly value: unknown } | Refused;
+
+function decode(schema: unknown, key: string, raw: string): Decoded {
+  const field = withoutWrappers(schema);
+  if (isJsonDocument(field)) {
+    try {
+      return { ok: true, value: JSON.parse(raw) };
+    } catch {
+      return { ok: false, reason: `${key}: the value is not valid JSON` };
+    }
+  }
+  if (field instanceof z.ZodNumber) {
+    const number = Number(raw);
+    return { ok: true, value: raw.trim() !== "" && Number.isFinite(number) ? number : raw };
+  }
+  if (field instanceof z.ZodBoolean) {
+    return { ok: true, value: raw === "true" ? true : raw === "false" ? false : raw };
+  }
+  return { ok: true, value: raw };
+}
+
+function decodeQuery(schema: unknown, key: string, values: readonly string[]): Decoded {
+  const field = withoutWrappers(schema);
+  if (!(field instanceof z.ZodArray)) return decode(field, key, values[0] ?? "");
+  const items: unknown[] = [];
+  for (const raw of values) {
+    const item = decode(field.element, key, raw);
+    if (!item.ok) return item;
+    items.push(item.value);
+  }
+  return { ok: true, value: items };
+}
+
+const isJsonObject = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+// Source: B05 Contracts › Registry: path params › body › query.
+export function restInput(door: Door, parts: RestParts): RestInput {
+  const body = parts.body ?? {};
+  if (!isJsonObject(body)) return { ok: false, reason: "the body is not a JSON object" };
+  if (door.input === null) return { ok: true, input: undefined };
+  const { shape } = door.input;
+  const query: Record<string, unknown> = {};
+  for (const [key, values] of Object.entries(parts.query)) {
+    const decoded = decodeQuery(shape[key], key, values);
+    if (!decoded.ok) return decoded;
+    query[key] = decoded.value;
+  }
+  const params: Record<string, unknown> = {};
+  for (const [key, raw] of Object.entries(parts.params)) {
+    const decoded = decode(shape[key], key, raw);
+    if (!decoded.ok) return decoded;
+    params[key] = decoded.value;
+  }
+  return { ok: true, input: { ...query, ...body, ...params } };
+}
+
+function jsonSchemaOf(schema: z.ZodType, io: "input" | "output"): JsonSchema {
+  const { $schema: _dialect, ...body } = z.toJSONSchema(schema, { target: "draft-2020-12", io });
+  return body;
+}
+
+type Parameter = {
+  readonly name: string;
+  readonly in: "path" | "query";
+  readonly required: boolean;
+  readonly style?: "form";
+  readonly explode?: boolean;
+  readonly schema?: unknown;
+  readonly content?: { readonly "application/json": { readonly schema: unknown } };
+};
+
+type Operation = {
+  readonly operationId: string;
+  readonly summary: string;
+  readonly "x-nech-scope": Scope;
+  readonly parameters: readonly Parameter[];
+  readonly requestBody?: unknown;
+  readonly responses: Readonly<Record<string, unknown>>;
+};
+
+type Method = "get" | "post" | "patch" | "put" | "delete";
+
+export type OpenApiDocument = {
+  readonly openapi: "3.1.0";
+  readonly info: { readonly title: string; readonly version: string };
+  readonly servers: readonly { readonly url: string }[];
+  readonly security: readonly Readonly<Record<string, readonly string[]>>[];
+  readonly paths: Readonly<Record<string, Partial<Record<Method, Operation>>>>;
+  readonly components: Readonly<Record<string, unknown>>;
+};
+
+const ERROR_RESPONSE = { $ref: "#/components/responses/Error" };
+
+// Source: ADR 0006 D7, the rows that this API answers today.
+const ERROR_RESPONSES = {
+  "400": ERROR_RESPONSE,
+  "401": ERROR_RESPONSE,
+  "403": ERROR_RESPONSE,
+  "404": ERROR_RESPONSE,
+  "429": { $ref: "#/components/responses/RateLimited" },
+  "500": ERROR_RESPONSE,
+};
+
+const ERROR_BODY = {
+  "application/json": { schema: { $ref: "#/components/schemas/Error" } },
+};
+
+const COMPONENTS = {
+  securitySchemes: {
+    bearer: {
+      type: "http",
+      scheme: "bearer",
+      description: "A Supabase session JWT, an OAuth token (nech_at_) or an API key (nech_pat_).",
+    },
+  },
+  schemas: {
+    Error: {
+      type: "object",
+      required: ["error", "code", "requestId"],
+      properties: {
+        error: { type: "string" },
+        code: { type: "string" },
+        reason: { type: "string" },
+        requiredScope: { type: "string" },
+        requestId: { type: "string" },
+      },
+    },
+  },
+  responses: {
+    Error: { description: "The error body of every Door.", content: ERROR_BODY },
+    RateLimited: {
+      description: "The caller sent more requests than the window admits.",
+      headers: {
+        "Retry-After": {
+          description: "Seconds until the next window opens.",
+          schema: { type: "integer" },
+        },
+      },
+      content: ERROR_BODY,
+    },
+  },
+};
+
+function queryParameter(door: Door, name: string, schema: unknown, required: boolean): Parameter {
+  const field = withoutWrappers(door.input?.shape[name]);
+  if (field instanceof z.ZodArray) {
+    return { name, in: "query", required, style: "form", explode: true, schema };
+  }
+  if (isJsonDocument(field)) {
+    return { name, in: "query", required, content: { "application/json": { schema } } };
+  }
+  return { name, in: "query", required, schema };
+}
+
+function operationOf(door: Door): Operation {
+  const input = door.input === null ? null : jsonSchemaOf(door.input, "input");
+  const properties = isJsonObject(input?.properties) ? input.properties : {};
+  const required = new Set(Array.isArray(input?.required) ? input.required : []);
+  const inPath = pathParamsOf(door.rest.path);
+  const fields = Object.keys(properties).filter((name) => !inPath.includes(name));
+  const inQuery = door.rest.method === "GET" || door.rest.method === "DELETE";
+  const parameters: Parameter[] = [
+    ...inPath.map((name) => ({
+      name,
+      in: "path" as const,
+      required: true,
+      schema: properties[name],
+    })),
+    ...(inQuery
+      ? fields.map((name) => queryParameter(door, name, properties[name], required.has(name)))
+      : []),
+  ];
+  const bodyRequired = fields.filter((name) => required.has(name));
+  const bodySchema = {
+    type: "object",
+    properties: Object.fromEntries(fields.map((name) => [name, properties[name]])),
+    ...(bodyRequired.length > 0 ? { required: bodyRequired } : {}),
+  };
+  return {
+    operationId: door.path,
+    summary: door.rest.summary,
+    "x-nech-scope": door.scope,
+    parameters,
+    ...(!inQuery && fields.length > 0
+      ? {
+          requestBody: {
+            required: bodyRequired.length > 0,
+            content: { "application/json": { schema: bodySchema } },
+          },
+        }
+      : {}),
+    responses: {
+      "200": {
+        description: door.rest.summary,
+        content: {
+          "application/json": {
+            schema: door.output === null ? {} : jsonSchemaOf(door.output, "output"),
+          },
+        },
+      },
+      ...ERROR_RESPONSES,
+    },
+  };
+}
+
+const METHOD = {
+  GET: "get",
+  POST: "post",
+  PATCH: "patch",
+  PUT: "put",
+  DELETE: "delete",
+} as const satisfies Record<Door["rest"]["method"], Method>;
+
+// Source: B05 Contracts › Registry; ADR 0006 D2. The only OpenAPI generator.
+export function openApiDocument(doors: readonly Door[], serverUrl: string): OpenApiDocument {
+  const paths: Record<string, Partial<Record<Method, Operation>>> = {};
+  for (const door of doors) {
+    const path = `/v1${door.rest.path}`;
+    paths[path] = { ...paths[path], [METHOD[door.rest.method]]: operationOf(door) };
+  }
+  return {
+    openapi: "3.1.0",
+    info: { title: "Nech API", version: "v1" },
+    servers: [{ url: serverUrl }],
+    security: [{ bearer: [] }],
+    paths,
+    components: COMPONENTS,
+  };
+}
+
+export type McpDescriptor = {
+  readonly name: string;
+  readonly title: string;
+  readonly description: string;
+  readonly inputSchema: JsonSchema;
+  readonly annotations: {
+    readonly readOnlyHint: boolean;
+    readonly destructiveHint: boolean;
+    readonly idempotentHint: boolean;
+  };
+  readonly confirm: boolean;
+  readonly scope: Scope;
+  readonly operationId: string;
+};
+
+const NO_INPUT = { type: "object", properties: {} };
+
+// Source: ADR 0011 D1.
+export function mcpDescriptors(doors: readonly Door[]): McpDescriptor[] {
+  return doors.flatMap(({ mcp, input, scope, path }) =>
+    mcp === null
+      ? []
+      : [
+          {
+            name: mcp.tool,
+            title: mcp.title,
+            description: mcp.description,
+            inputSchema: input === null ? NO_INPUT : jsonSchemaOf(input, "input"),
+            annotations: {
+              readOnlyHint: mcp.readOnlyHint,
+              destructiveHint: mcp.destructiveHint,
+              idempotentHint: mcp.idempotentHint,
+            },
+            confirm: mcp.confirm === true,
+            scope,
+            operationId: path,
+          },
+        ],
+  );
 }
