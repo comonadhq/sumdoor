@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { validate } from "@scalar/openapi-parser";
+import { z } from "zod";
 import { fixtureRouter } from "../__tests__/fixtures/router";
+import { privateProcedure, router } from "../trpc/init";
 import { buildRegistry, type Door } from "./registry";
 import { mcpDescriptors, openApiDocument, restInput } from "./translate";
 
@@ -59,6 +61,32 @@ describe("restInput", () => {
     expect(restInput(doorAt("things.rename"), { ...NO_PARTS, body: ["a"] })).toEqual({
       ok: false,
       reason: "the body is not a JSON object",
+    });
+  });
+
+  test("reads through .default() and .nullable(), and an object field as one JSON document", () => {
+    const [page] = buildRegistry(
+      router({
+        page: privateProcedure
+          .meta({ rest: { method: "GET", path: "/pages", summary: "Page" }, scope: "profile.read" })
+          .input(
+            z
+              .object({
+                limit: z.number().default(10),
+                count: z.number().nullable(),
+                where: z.object({ a: z.number() }),
+              })
+              .default({ limit: 10, count: null, where: { a: 0 } }),
+          )
+          .query(() => null),
+      }),
+    );
+    if (page === undefined) throw new Error("the page door is not in the registry");
+    const query = { limit: ["5"], count: ["7"], where: ['{"a":1}'] };
+
+    expect(restInput(page, { ...NO_PARTS, query })).toEqual({
+      ok: true,
+      input: { limit: 5, count: 7, where: { a: 1 } },
     });
   });
 });
