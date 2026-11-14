@@ -27,6 +27,24 @@ describe("buildRegistry at boot", () => {
     expect(buildRegistry(fixture).map((door) => door.path)).toEqual(["list"]);
   });
 
+  test("admits an admin scope on a query and on a mutation", () => {
+    const fixture = t.router({
+      queue: t.procedure.meta({ rest: LIST, scope: "merchants.admin" }).query(() => []),
+      approve: t.procedure
+        .meta({
+          rest: { method: "POST", path: "/things/{id}/approve", summary: "Approve a thing" },
+          scope: "merchants.admin",
+        })
+        .input(BY_ID)
+        .mutation(() => null),
+    });
+
+    expect(buildRegistry(fixture).map((door) => [door.path, door.type])).toEqual([
+      ["queue", "query"],
+      ["approve", "mutation"],
+    ]);
+  });
+
   test.each([
     [
       "a door without a scope [control:R-missing]",
@@ -42,6 +60,24 @@ describe("buildRegistry at boot", () => {
       "an unknown scope on a procedure that no door exposes",
       t.router({ portal: t.procedure.meta({ scope: "things.read" }).query(() => null) }),
       "portal: .meta.scope: unknown scope things.read",
+    ],
+    [
+      "a mutation that declares a read scope",
+      t.router({
+        remove: t.procedure
+          .meta({
+            rest: { method: "POST", path: "/things/{id}/remove", summary: "Remove a thing" },
+            scope: "profile.read",
+          })
+          .input(BY_ID)
+          .mutation(() => null),
+      }),
+      "remove: a mutation declares profile.read; ADR 0006 D5 gives it a .write scope",
+    ],
+    [
+      "a query that declares a write scope",
+      t.router({ list: t.procedure.meta({ rest: LIST, scope: "profile.write" }).query(() => []) }),
+      "list: a query declares profile.write; ADR 0006 D5 gives it a .read scope",
     ],
     [
       "a subscription marked for exposure [control:R-stream]",

@@ -59,6 +59,7 @@ The `kind` value is the procedure type that tRPC records.
 It refuses a tool name that its path does not give, and a path parameter that its input lacks.
 It refuses a path that names one parameter twice, and two paths that differ only in parameter names.
 It refuses an input that is not an object, and a second door on one route.
+It refuses a query with a `.write` scope and a mutation with a `.read` scope (ADR 0006 D5).
 It refuses a meta that fails `DOOR_META` on any procedure, exposed or not, such as an unknown scope.
 The model leaves out those refusals. `apps/api/src/api/registry.test.ts` holds each one.
 `createApp` calls `buildRegistry` once, at boot, before it mounts `/v1`.

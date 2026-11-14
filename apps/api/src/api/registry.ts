@@ -28,6 +28,8 @@ export function routeOf(rest: Pick<RestMeta, "method" | "path">): string {
   return `${rest.method} ${templateOf(rest.path)}`;
 }
 
+const SCOPE_SUFFIX = { query: ".read", mutation: ".write" } as const;
+
 function metaOf(path: string, procedure: AnyProcedure) {
   const parsed = DOOR_META.safeParse(procedure._def.meta ?? {});
   if (parsed.success) return parsed.data;
@@ -48,6 +50,10 @@ function doorOf(path: string, procedure: AnyProcedure): Door | null {
   if (scope === undefined) throw refuse("a door on REST or MCP declares its scope");
   const { type } = procedure._def;
   if (type === "subscription") throw refuse("a subscription is never exposed on REST or MCP");
+  const other = type === "query" ? "mutation" : "query";
+  if (scope.endsWith(SCOPE_SUFFIX[other])) {
+    throw refuse(`a ${type} declares ${scope}; ADR 0006 D5 gives it a ${SCOPE_SUFFIX[type]} scope`);
+  }
   if (rest === undefined) throw refuse("every MCP tool has a REST twin");
   if (mcp !== undefined && mcp.destructiveHint !== (mcp.confirm === true)) {
     throw refuse("destructiveHint and confirm differ");
