@@ -1,4 +1,4 @@
-# 0027 — A product PR gets one targeted re-check after its two hardening iterations, a docs PR gets `docs:check` and one review, and only a change to a gate or a state machine carries change proof
+# 0027 — A product PR gets one targeted re-check after its two hardening iterations, a docs PR gets `docs:check`, one review and a re-check of its fixes, and only a change to a gate or a state machine carries change proof
 
 - **Status:** Proposed · lands W0 spine
 - **Date:** 2026-11-14
@@ -45,6 +45,8 @@ Implements DZ-95. It amends DZ-87 and ADR 0025 D4. A product PR is every PR that
 ### D2 — A docs PR gets `docs:check`, one independent review and one targeted re-check of the fixes
 
 Implements DZ-95. It amends DZ-87 and DZ-92 for docs PRs. A docs PR is a PR whose changed files are all Markdown documents or change proof records. These are the Markdown files under `docs/`, with the briefs and the decision log, and the Markdown files at the root of the repository. They are also `.astack/proof.json` and the files under `formal/`. Any other changed file, such as code, a test, configuration, CI or tooling, makes the PR a product PR (§D1).
+
+The owner's words give a docs PR `docs:check` and one review. The board added the targeted re-check. It follows from the exact-tree rule of `REVIEW.md` §6, because each fix commit after the review needs a step on the new head.
 
 - `bun run docs:check` passes on the head.
 - One independent reviewer reviews the PR. The session fixes each finding in its own commit.
