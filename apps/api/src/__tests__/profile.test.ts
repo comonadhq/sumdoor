@@ -369,58 +369,95 @@ async function countOf(statement: ReturnType<typeof sql>): Promise<number> {
 const keysNamed = (name: string) =>
   countOf(sql`select count(*)::int as n from private.api_keys where name = ${name}`);
 
-const namedUsers = (userId: string) =>
+const usersNamed = (userId: string, name: string) =>
   countOf(sql`select count(*)::int as n from public.users
-    where id = ${userId} and full_name is not null`);
+    where id = ${userId} and full_name = ${name}`);
+
+const codesNamed = (name: string) =>
+  countOf(sql`select count(*)::int as n from private.oauth_codes
+    where code_hash = ${`hash:${name}`}`);
+
+type Gated = ReturnType<typeof gated>;
+type GatedCall = (caller: Gated, spaceId: string, name: string) => Promise<unknown>;
+type Written = (userId: string, name: string) => Promise<number>;
+
+const GATED_DOORS: readonly (readonly [string, string, GatedCall, Written])[] = [
+  [
+    "a Space mutation [control:O-space]",
+    "space",
+    (caller, _spaceId, name) => caller.renameSelf({ name }),
+    usersNamed,
+  ],
+  [
+    "an id-addressed Space mutation [control:O-row]",
+    "row",
+    (caller, spaceId, name) => caller.renameInSpace({ id: spaceId, name }),
+    usersNamed,
+  ],
+  [
+    "API-key creation [control:O-key]",
+    "key",
+    (caller, _spaceId, name) => caller.developer.apiKeysCreate({ name }),
+    (_userId, name) => keysNamed(name),
+  ],
+  [
+    "the OAuth Allow [control:O-allow]",
+    "allow",
+    (caller, _spaceId, name) => caller.oauth.allow({ name }),
+    (_userId, name) => codesNamed(name),
+  ],
+];
 
 describe("the onboarding gate on the ladder", () => {
   let notOnboarded: MintedUser;
-  let principal: SpacePrincipal;
+  let onboarded: MintedUser;
+  let refused: SpacePrincipal;
+  let admitted: SpacePrincipal;
 
   beforeAll(async () => {
+    await asServiceRole(
+      database,
+      sql`insert into private.oauth_clients (client_id, name, redirect_uris, scopes,
+          registration_kind)
+        values ('profile-client', 'Profile fixture', '{http://127.0.0.1:1/callback}',
+          '{profile.read}', 'dcr')`,
+    );
     notOnboarded = await mintUser(`gate-${crypto.randomUUID()}@nech.localhost`);
-    principal = userPrincipal(notOnboarded.id, await spaceIdOf(database, notOnboarded.id), "aal2");
+    refused = userPrincipal(notOnboarded.id, await spaceIdOf(database, notOnboarded.id), "aal2");
+    onboarded = await mintUser(`admit-${crypto.randomUUID()}@nech.localhost`);
+    admitted = userPrincipal(onboarded.id, await spaceIdOf(database, onboarded.id), "aal2");
+    await callApp(contextFor(database, admitted)).profile.update({
+      homeCountry: "GB",
+      baseCurrency: "GBP",
+    });
   });
-  afterAll(() => notOnboarded.drop());
+  afterAll(async () => {
+    await asServiceRole(
+      database,
+      sql`delete from private.oauth_clients
+      where client_id = 'profile-client'`,
+    );
+    await notOnboarded.drop();
+    await onboarded.drop();
+  });
 
-  type Gated = ReturnType<typeof gated>;
-
-  test.each([
-    [
-      "a Space mutation [control:O-space]",
-      (caller: Gated) => caller.renameSelf({ name: "profile-space" }),
-      () => namedUsers(notOnboarded.id),
-    ],
-    [
-      "an id-addressed Space mutation [control:O-row]",
-      (caller: Gated) => caller.renameInSpace({ id: principal.spaceId, name: "profile-row" }),
-      () => namedUsers(notOnboarded.id),
-    ],
-    [
-      "API-key creation [control:O-key]",
-      (caller: Gated) => caller.developer.apiKeysCreate({ name: "profile-key" }),
-      () => keysNamed("profile-key"),
-    ],
-    [
-      "the OAuth Allow [control:O-allow]",
-      (caller: Gated) => caller.oauth.allow({ name: "profile-allow" }),
-      () =>
-        countOf(sql`select count(*)::int as n from private.oauth_codes
-          where code_hash = 'hash:profile-allow'`),
-    ],
-  ])(
+  test.each(GATED_DOORS)(
     "answers 409 onboarding_incomplete to %s of a User not yet onboarded, and writes nothing",
-    async (_case, call, written) => {
-      expect(await refusal(call(gated(contextFor(database, principal))))).toEqual(
-        ONBOARDING_INCOMPLETE,
-      );
-      expect(await written()).toBe(0);
+    async (_case, slug, call, written) => {
+      const name = `profile-refused-${slug}`;
+      expect(
+        await refusal(call(gated(contextFor(database, refused)), refused.spaceId, name)),
+      ).toEqual(ONBOARDING_INCOMPLETE);
+      expect(await written(notOnboarded.id, name)).toBe(0);
     },
   );
 
-  test("admits the same API-key creation once the User is onboarded", async () => {
-    const ownerAal2 = userPrincipal(OWNER_ID, owner.spaceId, "aal2");
-    await gated(contextFor(database, ownerAal2)).developer.apiKeysCreate({ name: "profile-owner" });
-    expect(await keysNamed("profile-owner")).toBe(1);
-  });
+  test.each(GATED_DOORS)(
+    "admits %s once the User is onboarded",
+    async (_case, slug, call, written) => {
+      const name = `profile-admitted-${slug}`;
+      await call(gated(contextFor(database, admitted)), admitted.spaceId, name);
+      expect(await written(onboarded.id, name)).toBe(1);
+    },
+  );
 });
