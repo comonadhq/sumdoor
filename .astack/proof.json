@@ -242,7 +242,7 @@
     "config": "formal/review-loop/ReviewLoop.cfg",
     "dependencies": [],
     "bounds": [
-      "Two PR kinds, every nonempty set of four change classes for a product PR and of the record and other classes for a docs PR, two hardening iterations, one review, one fix and one re-check."
+      "Two PR kinds, every nonempty set of four change classes for a product PR and of the record and other classes for a docs PR, two hardening iterations, one review, and fix and re-check rounds while a re-check finds a new Important finding in a fix."
     ],
     "fairness": [],
     "invariants": [

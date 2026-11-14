@@ -28,15 +28,16 @@ Review == /\ ~merged /\ kind = "docs" /\ step = "start"
           /\ step' = "review"
           /\ critical' \in BOOLEAN /\ important' \in BOOLEAN
           /\ UNCHANGED <<kind, changes, recurs, ticket, ci, proof, merged>>
-Fix == /\ ~merged /\ step \in {"iteration2", "review"} /\ important
+Fix == /\ ~merged /\ step \in {"iteration2", "review", "rechecked"} /\ important
        /\ step' = "fixed"
        /\ ci' = FALSE /\ proof' = FALSE
        /\ UNCHANGED <<kind, changes, critical, important, recurs, ticket, merged>>
 Recheck == /\ ~merged /\ step = "fixed"
            /\ step' = "rechecked"
-           /\ important' = FALSE
-           /\ recurs' \in BOOLEAN
-           /\ UNCHANGED <<kind, changes, critical, ticket, ci, proof, merged>>
+           /\ \/ important' = FALSE /\ recurs' \in {recurs, TRUE}
+              \/ important' = TRUE /\ recurs' = recurs
+           /\ critical' \in {critical, TRUE}
+           /\ UNCHANGED <<kind, changes, ticket, ci, proof, merged>>
 File == /\ recurs /\ ~ticket
         /\ ticket' = TRUE
         /\ UNCHANGED <<kind, changes, step, critical, important, recurs, ci, proof, merged>>

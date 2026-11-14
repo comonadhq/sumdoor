@@ -38,6 +38,8 @@ Implements DZ-95. It amends DZ-87 and ADR 0025 D4. A product PR is every PR that
 - If blocking findings remain after iteration 2, the Session fixes each Important finding in its own commit. One independent reviewer then re-checks only those fixes on the new head.
 - A Critical finding still blocks the merge. The PR goes to draft with `hardening-blocked`, and the board decides it (`REVIEW.md` §6).
 - A non-Critical finding that recurs after its fix becomes a ticket, a GitHub issue in this repository, instead of a board hold. The PR can merge.
+- The re-check posts a `## Hardening <n>` comment. Its decision is `stop_clean` when no Critical finding remains and each Important finding is fixed and confirmed. A recurring Important finding with its ticket also allows `stop_clean`. The comment lists each recurring non-Critical finding with its ticket.
+- When the re-check finds a new Important finding in a fix, its decision is `continue`. The Session fixes that finding in its own commit, and a new targeted re-check of that fix runs on the new head. A new Critical finding blocks the PR.
 - The clean stop and the exact-tree rule of `REVIEW.md` §6 still apply to the final head. The re-check stands in for a fresh iteration. So a later commit, other than a clean merge of the base, needs a new re-check on the new head.
 
 ### D2 — A docs PR gets `docs:check`, one independent review and one targeted re-check of the fixes

@@ -21,7 +21,9 @@ It runs the proof exactly when a changed class is a gate or the proof record.
 
 `AddRecord` abstracts the review rule that a state machine in product code brings its proof record.
 `Iterate` abstracts one hardening iteration of a product PR, and `Review` the one review of a docs PR.
-`Fix` abstracts the fix commits, and `Recheck` the one targeted re-check of those fixes.
+`Fix` abstracts the fix commits, and `Recheck` the targeted re-check of those fixes.
+A re-check confirms each fix, or a fixed finding recurs, or the re-check finds a new Important or Critical finding in a fix.
+A new Important finding gets its own `Fix` and a new `Recheck`. A Critical finding blocks the merge.
 `File` abstracts the ticket of a non-Critical finding that recurs after its fix.
 `Merge` abstracts the merge conditions of `REVIEW.md` §6 on the final head.
 
