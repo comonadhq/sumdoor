@@ -164,6 +164,25 @@ describe("profile.update", () => {
   });
 });
 
+describe("profile.update from the dashboard's superjson client", () => {
+  let user: MintedUser;
+  let principal: SpacePrincipal;
+
+  beforeAll(async () => {
+    user = await mintUser(`undefined-${crypto.randomUUID()}@nech.localhost`);
+    principal = userPrincipal(user.id, await spaceIdOf(database, user.id));
+  });
+  afterAll(() => user.drop());
+
+  test("leaves out a User field whose value is undefined and writes the Space field", async () => {
+    const updated = await callApp(contextFor(database, principal)).profile.update({
+      homeCountry: "GB",
+      fullName: undefined,
+    });
+    expect([updated.fullName, updated.space.homeCountry]).toEqual([null, "GB"]);
+  });
+});
+
 describe("profile.update once the Space has an Account", () => {
   const withAccount = createCallerFactory(
     router({ profile: profileRouter({ accountCount: () => Promise.resolve(1) }) }),

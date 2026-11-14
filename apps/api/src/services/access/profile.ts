@@ -169,7 +169,7 @@ export async function updateProfile(
     const refusal = await baseCurrencyRefusal(db, owner, baseCurrency, ledger);
     if (refusal !== null) return { ok: false, refusal };
   }
-  if (Object.keys(userFields).length > 0) {
+  if (Object.values(userFields).some((value) => value !== undefined)) {
     await db.update(users).set(userFields).where(eq(users.id, owner.userId));
   }
   if (homeCountry !== undefined || baseCurrency !== undefined) {
