@@ -1,0 +1,181 @@
+import { countries, currencies, spaces, users } from "@nech/db";
+import { asc, eq, ne, sql } from "drizzle-orm";
+import { z } from "zod";
+import type { Transaction } from "../../trpc/context";
+
+// Source: B05 Contracts › `profile.get` / `profile.update` and › `profile.options`; DZ-77.
+const NO_CURRENCY = "XXX";
+
+const COUNTRY_CODE = z.string().regex(/^[A-Z]{2}$/, { error: "a country code is two capitals" });
+const CURRENCY_CODE = z
+  .string()
+  .regex(/^[A-Z]{3}$/, { error: "a currency code is three capitals" })
+  .refine((code) => code !== NO_CURRENCY, { error: `${NO_CURRENCY} is never a Base currency` });
+const TEXT = z.string().min(1);
+
+export const PROFILE = z.object({
+  id: z.guid(),
+  email: z.string().nullable(),
+  fullName: z.string().nullable(),
+  locale: z.string().nullable(),
+  timezone: z.string().nullable(),
+  dateFormat: z.string().nullable(),
+  numberFormat: z.string().nullable(),
+  onboardedAt: z.iso.datetime({ offset: true }).nullable(),
+  space: z.object({
+    id: z.guid(),
+    baseCurrency: z.string().nullable(),
+    homeCountry: z.string().nullable(),
+  }),
+});
+
+export type Profile = z.output<typeof PROFILE>;
+
+export const PROFILE_UPDATE = z.strictObject({
+  fullName: TEXT.optional(),
+  locale: TEXT.optional(),
+  timezone: TEXT.optional(),
+  dateFormat: TEXT.optional(),
+  numberFormat: TEXT.optional(),
+  homeCountry: COUNTRY_CODE.optional(),
+  baseCurrency: CURRENCY_CODE.optional(),
+});
+
+export type ProfileUpdate = z.output<typeof PROFILE_UPDATE>;
+
+export const PROFILE_OPTIONS = z.object({
+  countries: z.array(
+    z.object({
+      code: z.string(),
+      currencyDefault: z.string().nullable(),
+      localeDefault: z.string().nullable(),
+      timezoneDefault: z.string().nullable(),
+    }),
+  ),
+  currencies: z.array(z.object({ code: z.string(), exponent: z.number().int() })),
+});
+
+export type ProfileOptions = z.output<typeof PROFILE_OPTIONS>;
+
+export type ProfileRefusal = "unknown_country" | "unknown_currency" | "base_currency_locked";
+
+export type ProfileUpdated =
+  | { readonly ok: true; readonly profile: Profile }
+  | { readonly ok: false; readonly refusal: ProfileRefusal };
+
+export type LedgerReads = {
+  readonly accountCount: (db: Transaction, spaceId: string) => Promise<number>;
+};
+
+type Owner = { readonly userId: string; readonly spaceId: string };
+
+export async function readProfile(db: Transaction, userId: string): Promise<Profile> {
+  const [row] = await db
+    .select({
+      id: users.id,
+      email: users.email,
+      fullName: users.fullName,
+      locale: users.locale,
+      timezone: users.timezone,
+      dateFormat: users.dateFormat,
+      numberFormat: users.numberFormat,
+      onboardedAt: sql<string | null>`to_json(${users.onboardedAt}) #>> '{}'`,
+      spaceId: spaces.id,
+      baseCurrency: spaces.baseCurrency,
+      homeCountry: spaces.homeCountry,
+    })
+    .from(users)
+    .innerJoin(spaces, eq(spaces.ownerId, users.id))
+    .where(eq(users.id, userId));
+  if (row === undefined) throw new Error("profile: the principal's User has no row it can read");
+  const { spaceId, baseCurrency, homeCountry, ...user } = row;
+  return { ...user, space: { id: spaceId, baseCurrency, homeCountry } };
+}
+
+async function isCountry(db: Transaction, code: string): Promise<boolean> {
+  const found = await db
+    .select({ code: countries.code })
+    .from(countries)
+    .where(eq(countries.code, code));
+  return found.length === 1;
+}
+
+async function isCurrency(db: Transaction, code: string): Promise<boolean> {
+  const found = await db
+    .select({ code: currencies.code })
+    .from(currencies)
+    .where(eq(currencies.code, code));
+  return found.length === 1;
+}
+
+async function baseCurrencyOf(db: Transaction, spaceId: string): Promise<string | null> {
+  const [space] = await db
+    .select({ baseCurrency: spaces.baseCurrency })
+    .from(spaces)
+    .where(eq(spaces.id, spaceId));
+  return space?.baseCurrency ?? null;
+}
+
+async function baseCurrencyRefusal(
+  db: Transaction,
+  owner: Owner,
+  baseCurrency: string,
+  ledger: LedgerReads,
+): Promise<ProfileRefusal | null> {
+  if ((await baseCurrencyOf(db, owner.spaceId)) === baseCurrency) return null;
+  if (!(await isCurrency(db, baseCurrency))) return "unknown_currency";
+  if ((await ledger.accountCount(db, owner.spaceId)) > 0) return "base_currency_locked";
+  return null;
+}
+
+function stampOnboarded(db: Transaction, owner: Owner) {
+  return db.execute(sql`update public.users u set onboarded_at = now()
+    where u.id = ${owner.userId} and u.onboarded_at is null
+      and exists (select 1 from public.spaces s where s.id = ${owner.spaceId}
+        and s.home_country is not null and s.base_currency is not null)`);
+}
+
+export async function updateProfile(
+  db: Transaction,
+  owner: Owner,
+  input: ProfileUpdate,
+  ledger: LedgerReads,
+): Promise<ProfileUpdated> {
+  const { homeCountry, baseCurrency, ...userFields } = input;
+  if (homeCountry !== undefined && !(await isCountry(db, homeCountry))) {
+    return { ok: false, refusal: "unknown_country" };
+  }
+  if (baseCurrency !== undefined) {
+    const refusal = await baseCurrencyRefusal(db, owner, baseCurrency, ledger);
+    if (refusal !== null) return { ok: false, refusal };
+  }
+  if (Object.keys(userFields).length > 0) {
+    await db.update(users).set(userFields).where(eq(users.id, owner.userId));
+  }
+  if (homeCountry !== undefined || baseCurrency !== undefined) {
+    await db.update(spaces).set({ homeCountry, baseCurrency }).where(eq(spaces.id, owner.spaceId));
+  }
+  await stampOnboarded(db, owner);
+  return { ok: true, profile: await readProfile(db, owner.userId) };
+}
+
+export async function readProfileOptions(db: Transaction): Promise<ProfileOptions> {
+  const countryRows = await db
+    .select({ code: countries.code })
+    .from(countries)
+    .orderBy(asc(countries.code));
+  const currencyRows = await db
+    .select({ code: currencies.code, exponent: currencies.exponent })
+    .from(currencies)
+    .where(ne(currencies.code, NO_CURRENCY))
+    .orderBy(asc(currencies.code));
+  return {
+    countries: countryRows.map(({ code }) => ({
+      code,
+      currencyDefault: null,
+      localeDefault: null,
+      timezoneDefault: null,
+    })),
+    currencies: currencyRows,
+  };
+}
