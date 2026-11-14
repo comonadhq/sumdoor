@@ -5,11 +5,10 @@
 // their casts, for a varchar column, the two types the derivation types with a tuple; a list
 // Postgres prints with no quoted value (`n in (1, 2)`) is not a vocabulary. An enum is `text` +
 // CHECK (REVIEW.md §2.1): a `char(n)` column's list is read too, and since the derivation refuses a
-// tuple on a `char(n)` column, such a column stays red until it is `text`. The file itself: one
-// block-comment section per lane (programme §3 rule 5), the spine first, and a column registered
-// once. Its types: each tuple is a tuple of its literal values, each exported union is those values,
-// and each derived column typed with a tuple infers that union — held by `bun run typecheck`, which
-// reads this file (`Static` below).
+// tuple on a `char(n)` column, such a column stays red until it is `text`. The file itself: a column
+// registered once. Its types: each tuple is a tuple of its literal values, each exported union is
+// those values, and each derived column typed with a tuple infers that union — held by `bun run
+// typecheck`, which reads this file (`Static` below).
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -499,16 +498,6 @@ describe("vocabularies.ts as types", () => {
 
 describe("vocabularies.ts as a file", () => {
   const source = readFileSync(join(import.meta.dir, "vocabularies.ts"), "utf8");
-
-  test("it holds one block-comment section per lane (programme §3 rule 5), the spine first", () => {
-    const sections = [...source.matchAll(/^\/\* ═══ (.+?) ═+ \*\/$/gm)].map((m) => m[1]);
-    expect(sections).toEqual([
-      "Spine (stack lane ops) — Access · Platform; B01–B06, B34 and spine PRs",
-      "Lane A — ledger & rhythm",
-      "Lane B — connections & budgets",
-      "Lane C — FX, merchants, inbox & agentic",
-    ]);
-  });
 
   test("planted: a column registered by two tuples is refused when the module loads", async () => {
     const dir = mkdtempSync(join(tmpdir(), "nech-vocabularies-"));

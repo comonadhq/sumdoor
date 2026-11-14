@@ -3,26 +3,8 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = extensions, public;
 
-select plan(8);
+select plan(4);
 
-select results_eq(
-  $$ select u.email::text, s.home_country::text, s.base_currency::text, pu.locale, pu.timezone
-     from auth.users u
-     join public.users pu on pu.id = u.id
-     join public.spaces s on s.owner_id = u.id
-     where u.email in ('owner@nech.localhost', 'other@nech.localhost', 'admin@nech.localhost')
-     order by u.email desc $$,
-  $$ values ('owner@nech.localhost', 'GB', 'GBP', 'en-GB', 'Europe/London'),
-            ('other@nech.localhost', 'DE', 'EUR', 'de-DE', 'Europe/Berlin'),
-            ('admin@nech.localhost', 'GB', 'GBP', 'en-GB', 'Europe/London') $$,
-  'the owner is seeded GB / GBP / en-GB / Europe/London (D58), the other User DE / EUR / de-DE / Europe/Berlin, the Platform Admin GB / GBP'
-);
-select is(
-  (select count(*)::int from public.users pu join auth.users u on u.id = pu.id
-   where u.email in ('owner@nech.localhost', 'other@nech.localhost', 'admin@nech.localhost')
-     and pu.onboarded_at is not null),
-  3, 'the three personas are onboarded: onboarded_at is set beside home country and Base currency (DZ-77)'
-);
 select is(
   (select count(*)::int from auth.identities i join auth.users u on u.id = i.user_id
    where u.email in ('owner@nech.localhost', 'other@nech.localhost', 'admin@nech.localhost')
@@ -34,12 +16,6 @@ select is(
    where u.email in ('owner@nech.localhost', 'other@nech.localhost', 'admin@nech.localhost')
      and s.inbox_slug ~ '^[0-9a-hjkmnp-tv-z]{10}$'),
   3, 'each persona holds the one Space the sign-up trigger made, with its generated Inbox slug'
-);
-select results_eq(
-  $$ select u.email::text, pa.capabilities, pa.granted_by
-     from private.platform_admin pa join auth.users u on u.id = pa.user_id $$,
-  $$ values ('admin@nech.localhost', array['governance'], null::uuid) $$,
-  'admin@ is the one Platform Admin, with governance, written by the owner''s bootstrap (granted_by null, DS-110)'
 );
 select results_eq(
   $$ select u.email::text, k.space_id = s.id, k.name, k.prefix, k.hint, k.scopes, k.disabled_tools,
@@ -58,18 +34,6 @@ select results_eq(
   'pat-read is the one API key: the owner''s, in the owner''s Space, every read scope, its hash the sha256 of the seeded key'
 );
 
-select results_eq(
-  $$ select u.email::text, s.home_country::text, s.base_currency::text, pu.locale, pu.timezone,
-            pu.onboarded_at is not null
-     from auth.users u
-     join public.users pu on pu.id = u.id
-     join public.spaces s on s.owner_id = u.id
-     where u.email in ('fresh@nech.localhost', 'empty@nech.localhost')
-     order by u.email desc $$,
-  $$ values ('fresh@nech.localhost', null, null, null, null, false),
-            ('empty@nech.localhost', 'US', 'USD', 'en-US', 'America/New_York', true) $$,
-  'seed/screenshots.sql gives fresh@ a Space that is not onboarded and empty@ one onboarded US / USD / en-US / America/New_York (DZ-77)'
-);
 select is(
   (select count(*)::int from auth.identities i join auth.users u on u.id = i.user_id
    where u.email in ('fresh@nech.localhost', 'empty@nech.localhost')

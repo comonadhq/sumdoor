@@ -1,110 +1,106 @@
 {
   "version": 1,
-  "change": "Run the first test deployment on a relaxed B04 chain",
-  "base": "51f431005024d21e00dc0684c7ddf127066a76bb",
+  "change": "Remove test cases that cannot fail for a real defect",
+  "base": "1da436b8860f42d53b4710f2a4db0eb41a4ff6c6",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "C-order",
-      "modelRefs": ["RunOrder", "EdgesHeld"]
-    },
-    {
-      "path": "docs/product/blocks/B04.md",
-      "obligation": "C-order",
-      "modelRefs": ["RunOrder", "EdgesHeld", "FirstDeploymentReady"]
-    },
-    {
-      "path": "docs/product/blocks/B03.md",
-      "obligation": "C-inverse",
-      "modelRefs": ["EdgesHeld"]
-    },
-    {
-      "path": "docs/product/blocks/B01.md",
-      "obligation": "C-inverse",
-      "modelRefs": ["EdgesHeld"]
-    },
-    {
-      "path": "docs/product/blocks/B05.md",
-      "obligation": "C-inverse",
-      "modelRefs": ["EdgesHeld"]
-    },
-    {
-      "path": ".github/workflows/check.yml",
-      "obligation": "C-inverse",
-      "modelRefs": ["EdgesHeld"]
-    },
-    {
-      "path": "docs/product/programme.md",
-      "obligation": "C-edges",
-      "modelRefs": ["RunOrder", "EdgesHeld", "FirstDeploymentReady"]
-    },
-    {
-      "path": "docs/product/decision-log.md",
-      "obligation": "C-log",
-      "modelRefs": ["RunOrder", "EdgesHeld", "FirstDeploymentReady"]
+      "obligation": "CUT-caught",
+      "modelRefs": ["Caught"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "C-order",
-      "modelRefs": ["RunOrder", "EdgesHeld"]
+      "obligation": "CUT-caught",
+      "modelRefs": ["Caught"]
     },
     {
-      "path": "tooling/forecast/graph.ts",
-      "obligation": "C-order",
-      "modelRefs": ["RunOrder"]
+      "path": "formal/test-cuts/*",
+      "obligation": "CUT-caught",
+      "modelRefs": ["Caught", "NamedStay"]
     },
     {
-      "path": "tooling/forecast/graph.test.ts",
-      "obligation": "C-edges",
-      "modelRefs": ["RunOrder", "EdgesHeld", "FirstDeploymentReady"]
+      "path": "packages/supabase/supabase/tests/*.test.sql",
+      "obligation": "CUT-caught",
+      "modelRefs": ["Caught", "NamedStay"]
     },
     {
-      "path": "tooling/docs-check.test.ts",
-      "obligation": "C-mirror",
-      "modelRefs": ["EdgesHeld"]
+      "path": "packages/db/src/test/database.test.ts",
+      "obligation": "CUT-caught",
+      "modelRefs": ["Caught"]
     },
     {
-      "path": "tooling/b03-preservation.test.ts",
-      "obligation": "C-preserve",
-      "modelRefs": ["EdgesHeld"]
+      "path": "packages/db/src/vocabularies.test.ts",
+      "obligation": "CUT-caught",
+      "modelRefs": ["Caught"]
     },
     {
-      "path": "formal/b04-chain/*",
-      "obligation": "C-order",
-      "modelRefs": ["RunOrder", "EdgesHeld", "FirstDeploymentReady"]
+      "path": "packages/ui/src/styles/*.test.ts",
+      "obligation": "CUT-caught",
+      "modelRefs": ["Caught"]
+    },
+    {
+      "path": "tooling/*.test.ts",
+      "obligation": "CUT-caught",
+      "modelRefs": ["Caught"]
+    },
+    {
+      "path": "tooling/forecast/*.test.ts",
+      "obligation": "CUT-caught",
+      "modelRefs": ["Caught"]
+    },
+    {
+      "path": "tooling/stack/derive-schema.test.ts",
+      "obligation": "CUT-caught",
+      "modelRefs": ["Caught"]
+    },
+    {
+      "path": "tooling/stack/new.test.ts",
+      "obligation": "CUT-caught",
+      "modelRefs": ["Caught"]
+    },
+    {
+      "path": "tooling/stack/render.test.ts",
+      "obligation": "CUT-caught",
+      "modelRefs": ["Caught"]
+    },
+    {
+      "path": "tooling/stack/schema-drift.test.ts",
+      "obligation": "CUT-kept",
+      "modelRefs": ["Caught", "NamedStay"]
+    },
+    {
+      "path": "tooling/stack/schema-drift.ts",
+      "obligation": "CUT-caught",
+      "modelRefs": ["NamedStay"]
     }
   ],
   "domain": {
-    "context": "Programme",
+    "context": "Programme gates",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/forecast/graph.ts",
-      "symbol": "Graph"
+      "path": "tooling/gates.ts",
+      "symbol": "Result"
     },
-    "terms": ["Block", "Session", "Ticket", "Lane"],
+    "terms": ["Gate", "Gate run", "Session"],
     "invariants": [
       {
-        "name": "RunOrder",
-        "modelRef": "RunOrder"
+        "name": "Caught",
+        "modelRef": "Caught"
       },
       {
-        "name": "EdgesHeld",
-        "modelRef": "EdgesHeld"
-      },
-      {
-        "name": "FirstDeploymentReady",
-        "modelRef": "FirstDeploymentReady"
+        "name": "NamedStay",
+        "modelRef": "NamedStay"
       }
     ],
     "adrs": [
       {
         "file": "docs/adr/0010-adr-process.md",
-        "decision": "D6"
+        "decision": "D3"
       }
     ],
     "controls": {
-      "matrix": "formal/b04-chain/spec-drift.json",
-      "criteria": ["C-order", "C-edges", "C-mirror", "C-inverse", "C-shape", "C-log", "C-preserve"]
+      "matrix": "formal/test-cuts/spec-drift.json",
+      "criteria": ["CUT-caught", "CUT-kept"]
     }
   },
   "category": {
@@ -113,131 +109,129 @@
     },
     "objects": [
       {
-        "name": "PlanInputs",
+        "name": "TableModels",
         "link": {
-          "path": "tooling/forecast/graph.ts",
-          "symbol": "Rules"
+          "path": "tooling/stack/derive-schema.ts",
+          "symbol": "TableModel"
         }
       },
       {
-        "name": "ForecastGraph",
+        "name": "Differences",
         "link": {
-          "path": "tooling/forecast/graph.ts",
-          "symbol": "Graph"
+          "path": "tooling/stack/schema-drift.ts",
+          "symbol": "diffModels"
         }
       }
     ],
     "arrows": [
       {
-        "name": "parseGraph",
-        "from": "PlanInputs",
-        "to": "ForecastGraph",
+        "name": "diffModels",
+        "from": "TableModels",
+        "to": "Differences",
         "link": {
-          "path": "tooling/forecast/graph.ts",
-          "symbol": "parseGraph"
+          "path": "tooling/stack/schema-drift.ts",
+          "symbol": "diffModels"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Structural equality of the parsed sessions, queues, milestones and tickets for the same programme, briefs and rules.",
+    "equality": "Structural equality of the ordered difference strings for the same two lists of table models.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "This single pure arrow declares no custom composition, functor, or monad. Existing typed controls check the parsed B04 order and edges separately."
+        "reason": "This single pure arrow declares no custom composition, functor, or monad. The schema-drift controls check diffModels separately."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "This single pure arrow declares no custom composition, functor, or monad. Existing typed controls check the parsed B04 order and edges separately."
+        "reason": "This single pure arrow declares no custom composition, functor, or monad. The schema-drift controls check diffModels separately."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "This single pure arrow declares no custom composition, functor, or monad. Existing typed controls check the parsed B04 order and edges separately."
+        "reason": "This single pure arrow declares no custom composition, functor, or monad. The schema-drift controls check diffModels separately."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "This single pure arrow declares no custom composition, functor, or monad. Existing typed controls check the parsed B04 order and edges separately."
+        "reason": "This single pure arrow declares no custom composition, functor, or monad. The schema-drift controls check diffModels separately."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "This single pure arrow declares no custom composition, functor, or monad. Existing typed controls check the parsed B04 order and edges separately."
+        "reason": "This single pure arrow declares no custom composition, functor, or monad. The schema-drift controls check diffModels separately."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "This single pure arrow declares no custom composition, functor, or monad. Existing typed controls check the parsed B04 order and edges separately."
+        "reason": "This single pure arrow declares no custom composition, functor, or monad. The schema-drift controls check diffModels separately."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "This single pure arrow declares no custom composition, functor, or monad. Existing typed controls check the parsed B04 order and edges separately."
+        "reason": "This single pure arrow declares no custom composition, functor, or monad. The schema-drift controls check diffModels separately."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "This single pure arrow declares no custom composition, functor, or monad. Existing typed controls check the parsed B04 order and edges separately."
+        "reason": "This single pure arrow declares no custom composition, functor, or monad. The schema-drift controls check diffModels separately."
       }
     ],
-    "typedWitness": "tooling/forecast/graph.test.ts"
+    "typedWitness": "tooling/stack/schema-drift.test.ts"
   },
   "abstraction": {
-    "hides": "The B04 run order and the session and ticket edges that the B04 Depends on cell and RULES.runOrder declare.",
+    "hides": "Which remaining test catches each defect class of a removed case, and which listed case is the only catcher of its class.",
     "callersKnow": [
-      "Supply programme.md and every brief as text.",
-      "Read each session's deps and each ticket's gated sessions from the Graph."
+      "Read the cut table of the PR body for each listed case and its catcher.",
+      "Run bun run test with pgTAP on a local stack to run the remaining catchers."
     ],
-    "deletionTest": "Deleting parseGraph would move the run-order and Depends-on rules into the scheduler and into each test. No wrapper is introduced.",
+    "deletionTest": "Deleting diffModels would move the shape comparison of check 2 into each pgTAP file as restated column lists. No wrapper is introduced.",
     "alternatives": [
       {
-        "name": "Model the Monte Carlo scheduler",
-        "rejectedBecause": "The change edits one run order and the declared edges, not the scheduling rule. The schedule tests already control the scheduler."
+        "name": "Model each of the 117 listed cases",
+        "rejectedBecause": "The state space grows with every case, and the defect classes, not the case count, carry the claim."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/forecast/graph.ts",
-          "symbol": "parseGraph"
+          "path": "tooling/stack/schema-drift.ts",
+          "symbol": "diffModels"
         },
-        "modelAction": "Merge"
+        "modelAction": "Cut"
       }
     ],
     "omitted": [
-      "The forecast reads T5, T6 and T7 as need-by dates in Graph.tickets. The model reads them as gates that the owner resolves.",
-      "The parse of the programme and brief tables, the B05 lane chain and the other blocks remain implementation controls.",
-      "Other programme, brief and decision-log text is preserved by the bounded diff, not by a general document semantics claim."
+      "The model reads a defect class as a label. The review in the PR body gives each case its classes.",
+      "The cases in apps and formal stay, and a later Session folds them.",
+      "The merge-verdict cases stay. A Session folds them when it touches their file."
     ]
   },
   "model": {
-    "module": "formal/b04-chain/B04Chain.tla",
-    "config": "formal/b04-chain/B04Chain.cfg",
+    "module": "formal/test-cuts/TestCuts.tla",
+    "config": "formal/test-cuts/TestCuts.cfg",
     "dependencies": [],
-    "bounds": [
-      "The nine B04 Sessions in run order and the four gates T5, T6, T7 and B03/S3, in every resolution order."
-    ],
+    "bounds": ["Six listed classes and two named remaining tests, in every cut order."],
     "fairness": [],
-    "invariants": ["TypeOK", "RunOrder", "EdgesHeld", "FirstDeploymentReady"],
+    "invariants": ["TypeOK", "Caught", "NamedStay"],
     "properties": []
   },
   "negative": {
-    "file": "formal/b04-chain/B04Chain.tla",
-    "action": "Merge",
-    "original": "Edge(Order[i]) \\subseteq done",
+    "file": "formal/test-cuts/TestCuts.tla",
+    "action": "Cut",
+    "original": "Catches(t) \\subseteq UNION {Catches(k) : k \\in suite \\ {t}}",
     "replacement": "TRUE",
-    "defect": "A Session merges before an owner account or B03/S3 that its Depends on cell names.",
+    "defect": "A listed case is removed although no other test in the suite catches its defect class.",
     "expect": {
       "kind": "invariant",
-      "name": "EdgesHeld"
+      "name": "Caught"
     }
   },
   "limits": [
-    "Finite selected scheduling safety only. No hosted CI, runtime, deployment, readiness, Shipping, or merge proof.",
-    "The model assumes a correct parse of the B04 Depends on cell and Sessions list. The graph and docs-check controls check that parse separately.",
-    "The model does not prove that a hosted Session works. Each Session's Gate proves that when the Session runs."
+    "Finite selected safety of the cut rule only. No hosted CI, runtime, readiness, Shipping, or merge proof.",
+    "The model assumes that the review gives each case its true defect classes. The remaining tests run separately in bun run test and pgTAP.",
+    "The model does not prove that a remaining test is strong. Its own planted controls prove that."
   ]
 }

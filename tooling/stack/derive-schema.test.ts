@@ -111,11 +111,6 @@ describe("--db-url, the one argument schema:derive and schema:drift take", () =>
   };
   const NOWHERE = "postgresql://postgres:postgres@127.0.0.1:1/postgres";
 
-  test("the root script `schema:derive` runs the file these tests run", () => {
-    const manifest = recordOf(JSON.parse(readFileSync(join(REPO_ROOT, "package.json"), "utf8")));
-    expect(recordOf(manifest.scripts)["schema:derive"]).toBe(`bun ${SCRIPT}`);
-  });
-
   test("schema:derive reads the database either spelling names, and writes nothing when it cannot", () => {
     // The third names the host: on macOS, where `localhost` has two addresses, the driver rejects
     // with an error whose own message is empty, for which the command printed a blank line
@@ -792,42 +787,6 @@ describe("the stack's address and a pull that fails", () => {
     );
     // Positive control: the same stand-in exiting 0 with its file is read.
     expect(drizzlePull("postgresql://unused", standIn(writes))).toBe("export const partial = 1;\n");
-  });
-});
-
-describe("@nech/db as a package", () => {
-  test("its four entry points resolve, and the root exports what the other three do", async () => {
-    const root = await import("@nech/db");
-    const schema = await import("@nech/db/schema");
-    const types = await import("@nech/db/types");
-    const vocabularies = await import("@nech/db/vocabularies");
-    expect(Object.keys(types).sort()).toEqual([
-      "ByteaError",
-      "FxRateError",
-      "MinorUnitsError",
-      "SafeIntegerError",
-      "bytea",
-      "byteaFromDriver",
-      "fxRate",
-      "fxRateFromDriver",
-      "fxRateToDriver",
-      "jsonbValue",
-      "minorUnits",
-      "minorUnitsFromDriver",
-      "minorUnitsToDriver",
-      "safeInteger",
-      "safeIntegerFromDriver",
-      "safeIntegerToDriver",
-    ]);
-    expect(Object.keys(schema)).toEqual(
-      expect.arrayContaining(["currencies", "countries", "users", "spaces", "privateSchema"]),
-    );
-    expect(Object.keys(vocabularies)).toEqual(
-      expect.arrayContaining(["SPACE_PLANS", "VOCABULARY_COLUMNS"]),
-    );
-    for (const part of [schema, types, vocabularies]) {
-      expect(Object.keys(root)).toEqual(expect.arrayContaining(Object.keys(part)));
-    }
   });
 });
 

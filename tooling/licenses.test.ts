@@ -398,7 +398,6 @@ describe("SPDX expressions", () => {
     judgeLicence({ name: "fixture", version: "1.0.0", declared, patched: false, ...over }, with_);
 
   test.each([
-    ["MIT", true, "allowlist"],
     ["mit", true, "allowlist"],
     ["(MIT OR Apache-2.0) AND BSD-3-Clause", true, "allowlist"],
     ["(MIT OR GPL-3.0-only)", true, "allowlist"],

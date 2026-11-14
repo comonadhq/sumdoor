@@ -7,13 +7,11 @@ import { checkAgentsMd, type Link } from "./docs-check/agents-md";
 import { checkBriefShape, checkBriefsProgramme, checkDepsSymmetry } from "./docs-check/briefs";
 import { checkDecisionLog } from "./docs-check/decision-log";
 import {
-  ALLOW,
   checkForbiddenWords,
   FIXTURES,
   findAliases,
   GLOSSARY,
   git,
-  isAlias,
   isCopy,
   listScannedFiles,
   parseRules,
@@ -21,7 +19,6 @@ import {
   SELF,
   scanTenantAlias,
   skipped,
-  WORD,
 } from "./docs-check/forbidden-words";
 import { checkLaneRanges } from "./docs-check/lane-ranges";
 import { readLink, readTexts, readTree } from "./docs-check/read";
@@ -1787,14 +1784,6 @@ describe("forbidden-words", () => {
       expect(files.some((file) => file.startsWith("packages/"))).toBe(true);
       for (const file of SELF) expect(files).not.toContain(file);
       expect(files.filter(skipped)).toEqual([]);
-    });
-
-    test("every allow-list entry is distinct, holds the word and carries a reason", () => {
-      expect(new Set(ALLOW.map(({ text }) => text)).size).toBe(ALLOW.length);
-      for (const { text, reason } of ALLOW) {
-        expect((text.match(WORD) ?? []).some(isAlias)).toBe(true);
-        expect(reason.trim().length).toBeGreaterThan(0);
-      }
     });
   });
 

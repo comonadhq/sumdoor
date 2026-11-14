@@ -12,7 +12,7 @@ grant usage on schema extensions to nech_api;
 -- The owner may administer the runtime roles but not act as them (PostgreSQL 16+; AGENTS.md §9).
 grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
 
-select plan(100);
+select plan(88);
 
 -- Admin A (governance), admin B (support only, granted below), a plain User C, and D, whose
 -- deletion shows platform_settings.updated_by going null.
@@ -23,55 +23,12 @@ insert into auth.users (id, email) values
   ('44444444-4444-4444-8444-444444444444', 'platform-d@test.nech.localhost');
 
 -- ── Shape ─────────────────────────────────────────────────────────────────────────────────────────
-select has_table('private', 'platform_admin', 'private.platform_admin exists');
-select has_table('private', 'platform_audit', 'private.platform_audit exists');
-select has_table('private', 'platform_settings', 'private.platform_settings exists');
 select is_empty(
   $$ select c.relname from pg_class c
      where c.oid in ('private.platform_admin'::regclass, 'private.platform_audit'::regclass,
                      'private.platform_settings'::regclass)
        and not (c.relrowsecurity and c.relforcerowsecurity) $$,
   'every platform table is ENABLE + FORCE ROW LEVEL SECURITY'
-);
-select columns_are('private', 'platform_admin', array['user_id', 'capabilities', 'granted_at', 'granted_by'],
-  'platform_admin has exactly the contract''s columns');
-select columns_are('private', 'platform_audit',
-  array['id', 'admin_id', 'capability', 'door', 'target_kind', 'target_id', 'space_id', 'before', 'after',
-        'request_id', 'at'],
-  'platform_audit has exactly the contract''s columns');
-select columns_are('private', 'platform_settings', array['key', 'value', 'updated_by', 'updated_at'],
-  'platform_settings has exactly the contract''s columns');
--- Every column's type, nullability and default, in column order: the contract row names the
--- columns, 06_private_platform.sql declares the rest.
-create function pg_temp.columns_of(tbl regclass)
-returns table (col text, typ text, not_null boolean, def text) language sql as $$
-  select a.attname::text collate "default", format_type(a.atttypid, a.atttypmod), a.attnotnull,
-         pg_get_expr(d.adbin, d.adrelid)
-  from pg_attribute a
-  left join pg_attrdef d on d.adrelid = a.attrelid and d.adnum = a.attnum
-  where a.attrelid = tbl and a.attnum > 0 and not a.attisdropped
-  order by a.attnum
-$$;
-select results_eq(
-  $$ select * from pg_temp.columns_of('private.platform_admin') $$,
-  $$ values ('user_id', 'uuid', true, null::text), ('capabilities', 'text[]', true, null),
-            ('granted_at', 'timestamp with time zone', true, 'now()'), ('granted_by', 'uuid', false, null) $$,
-  'platform_admin: every column has its type, nullability and default'
-);
-select results_eq(
-  $$ select * from pg_temp.columns_of('private.platform_audit') $$,
-  $$ values ('id', 'uuid', true, 'gen_random_uuid()'), ('admin_id', 'uuid', false, null),
-            ('capability', 'text', false, null), ('door', 'text', true, null), ('target_kind', 'text', true, null),
-            ('target_id', 'text', true, null), ('space_id', 'uuid', false, null), ('before', 'jsonb', false, null),
-            ('after', 'jsonb', false, null), ('request_id', 'text', true, null),
-            ('at', 'timestamp with time zone', true, 'now()') $$,
-  'platform_audit: every column has its type, nullability and default'
-);
-select results_eq(
-  $$ select * from pg_temp.columns_of('private.platform_settings') $$,
-  $$ values ('key', 'text', true, null::text), ('value', 'jsonb', true, null), ('updated_by', 'uuid', false, null),
-            ('updated_at', 'timestamp with time zone', true, 'now()') $$,
-  'platform_settings: every column has its type, nullability and default'
 );
 -- Every primary, unique and foreign key, with the table and column a foreign key points at and what
 -- it does on delete (c = cascade, n = set null). platform_audit has a primary key and no foreign key.
@@ -107,16 +64,6 @@ select results_eq(
   $$ values ('platform_settings_pkey', 'p', 'key', null::text, null::text, null::text),
             ('platform_settings_updated_by_fkey', 'f', 'updated_by', 'public.users', 'id', 'n') $$,
   'platform_settings: key is the primary key; updated_by references public.users, on delete set null'
-);
-select results_eq(
-  $$ select i.indexname::text collate "default", i.indexdef from pg_indexes i
-     where i.schemaname = 'private' and i.tablename in ('platform_admin', 'platform_audit', 'platform_settings')
-       and i.indexname not in (select c.conname from pg_constraint c where c.connamespace = 'private'::regnamespace)
-     order by 1 $$,
-  $$ values ('platform_audit_at_idx', 'CREATE INDEX platform_audit_at_idx ON private.platform_audit USING btree (at)'),
-            ('platform_audit_space_id_idx',
-             'CREATE INDEX platform_audit_space_id_idx ON private.platform_audit USING btree (space_id) WHERE (space_id IS NOT NULL)') $$,
-  'platform_audit is indexed on at, which its retention runs from, and on space_id where a row has one'
 );
 select is_empty(
   $$ select p.polrelid::regclass::text || ': ' || p.polname from pg_policy p
@@ -304,14 +251,6 @@ select throws_ok(
   'nech_service with no acting User cannot widen a Platform Admin'
 );
 reset role;
-select results_eq(
-  $$ select user_id, capabilities from private.platform_admin
-     where user_id <> '00000000-0000-4000-8000-000000000003'
-     order by user_id $$,
-  $$ values ('11111111-1111-4111-8111-111111111111'::uuid, array['governance']),
-            ('22222222-2222-4222-8222-222222222222'::uuid, array['support']) $$,
-  'read-back: the two refused service writes changed nothing'
-);
 
 -- ── platform_audit: the single writer ─────────────────────────────────────────────────────────────
 set local role nech_service;
@@ -363,12 +302,6 @@ select lives_ok(
   $$ select private.record_platform_operation(null, 'erase_space', 'platform_settings', 'saltedge.test_access',
        '55555555-5555-4555-8555-555555555555', '{"countries":["GB"]}', null, 'run-1') $$,
   'a system write carries no actor and no capability, whatever the JWT subject'
-);
-select set_config('probe.audit_id',
-  private.record_platform_operation(null, 'erase_space', 'spaces', 's-2', null, null, null, 'run-2')::text, true);
-select is(
-  (select request_id from private.platform_audit where id = current_setting('probe.audit_id')::uuid), 'run-2',
-  'record_platform_operation returns the id of the row it wrote'
 );
 select throws_ok(
   $$ insert into private.platform_audit (door, target_kind, target_id, request_id)

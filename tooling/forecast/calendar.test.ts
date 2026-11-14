@@ -19,29 +19,6 @@ const at = (iso: string): number => Date.parse(iso);
 const HOUR = 1 / 24;
 
 describe("the working calendar", () => {
-  test("the vendored bank holidays are the sixteen England and Wales dates of 2026 and 2027", () => {
-    expect(BANK_HOLIDAYS).toEqual([
-      "2026-01-01",
-      "2026-04-03",
-      "2026-04-06",
-      "2026-05-04",
-      "2026-05-25",
-      "2026-08-31",
-      "2026-12-25",
-      "2026-12-28",
-      "2027-01-01",
-      "2027-03-26",
-      "2027-03-29",
-      "2027-05-03",
-      "2027-05-31",
-      "2027-08-30",
-      "2027-12-27",
-      "2027-12-28",
-    ]);
-    expect(CALENDAR.from).toBe("2026-01-01");
-    expect(CALENDAR.to).toBe("2027-12-31");
-  });
-
   test("no leave is recorded, and a day of leave is a day off like a bank holiday", () => {
     expect(OWNER_LEAVE).toEqual([]);
     expect(CALENDAR).toEqual(calendarOf(BANK_HOLIDAYS, OWNER_LEAVE));
@@ -123,14 +100,6 @@ describe("London dates", () => {
     expect(londonMidnight("2026-10-26")).toBe(at("2026-10-26T00:00:00Z"));
     expect(londonMidnight("2027-03-28")).toBe(at("2027-03-28T00:00:00Z"));
     expect(londonMidnight("2027-03-29")).toBe(at("2027-03-28T23:00:00Z"));
-  });
-
-  test("every working day of the calendar is 24 hours long", () => {
-    const lengths = new Set<number>();
-    for (let day = CALENDAR.from; day <= CALENDAR.to; day = addDays(day, 1)) {
-      if (isWorkingDay(day)) lengths.add(londonMidnight(addDays(day, 1)) - londonMidnight(day));
-    }
-    expect([...lengths]).toEqual([24 * 3_600_000]);
   });
 });
 

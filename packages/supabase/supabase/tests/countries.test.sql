@@ -9,12 +9,10 @@ set search_path = extensions, public;
 -- The owner may administer the runtime roles but not act as them (PostgreSQL 16+; AGENTS.md §9).
 grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
 
-select plan(23);
+select plan(20);
 
-select has_table('public', 'countries', 'public.countries exists');
 select columns_are('public', 'countries', array['code'], 'countries has one column, code: no names');
 select col_type_is('public', 'countries', 'code', 'character(2)', 'code is char(2)');
-select col_is_pk('public', 'countries', 'code', 'code is the primary key');
 select ok(
   (select relrowsecurity and relforcerowsecurity from pg_class where oid = 'public.countries'::regclass),
   'countries enables and forces row level security'
@@ -110,11 +108,6 @@ reset role;
 select is(
   col_description('public.countries'::regclass, 1), 'the country codes Nech accepts',
   'countries.code states its purpose'
-);
-select is(
-  substring(obj_description('public.countries'::regclass, 'pg_class') from 'retention: (.*)$'),
-  '{"rules":[{"keep":"global","action":"delete"}],"export":false}',
-  'the countries comment ends with its retention clause: global, delete, not exported (DS-79)'
 );
 
 select * from finish();

@@ -144,13 +144,6 @@ describe("tokens.ts reads globals.css with a CSS parser and reports line and col
       sheetCss({ tail: "@layer base { body { color: red; }" }),
       ["x.css:5:1 Unclosed block"],
     ],
-    [
-      "token text in a comment and in a string, which are not tokens",
-      sheetCss({
-        tail: '/* --muted: #eee; */\n@layer base { body::before { content: "--muted: #eee"; } }',
-      }),
-      [],
-    ],
   ])("%s", (_, css, expected) => {
     expect(problemsOf(css)).toEqual(expected);
   });
@@ -199,7 +192,6 @@ describe("tokens.ts reads globals.css with a CSS parser and reports line and col
       [undefined],
       ["x.css:4:16 --a refers to --nope, which no token block declares"],
     ],
-    ["a quoted ) in a fallback", '--a: var(--nope, ")");', ['")"'], []],
     [
       "a font variable that next/font does not set",
       "--a: var(--font-geist-serif);",

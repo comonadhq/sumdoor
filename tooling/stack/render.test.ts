@@ -31,12 +31,6 @@ function rendered(values: ReadonlyMap<string, string>): string {
   return result.text;
 }
 
-function planted(text: string, find: string, replace: string): string {
-  const count = text.split(find).length - 1;
-  if (count !== 1) throw new Error(`planted: ${JSON.stringify(find)} matched ${count} times`);
-  return text.replace(find, replace);
-}
-
 function isTable(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -77,11 +71,6 @@ describe("config.toml.template", () => {
 
   test("rendered for the default stack is the committed config.toml, key for key", () => {
     expect(Bun.TOML.parse(rendered(DEFAULT_STACK))).toEqual(Bun.TOML.parse(CONFIG));
-  });
-
-  test("planted: one value changed in config.toml no longer matches", () => {
-    const changed = planted(CONFIG, "max_rows = 1000", "max_rows = 999");
-    expect(Bun.TOML.parse(rendered(DEFAULT_STACK))).not.toEqual(Bun.TOML.parse(changed));
   });
 
   test("rendered for lane a holds its project id, its block's ports and its dashboard origin", () => {

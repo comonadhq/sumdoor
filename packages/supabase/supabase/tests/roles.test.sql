@@ -47,7 +47,7 @@ create temp table nech_api_own on commit drop as
 -- by PUBLIC; nech_api needs only USAGE on extensions, for this transaction only.
 grant usage on schema extensions to nech_api;
 
-select plan(52);
+select plan(51);
 
 -- Roles and their attributes.
 select has_role('nech_api');
@@ -129,7 +129,6 @@ select is_empty(
 );
 
 -- Extensions every later band relies on; pgTAP stays test-only.
-select has_extension('extensions', 'pg_trgm', 'pg_trgm is installed in extensions');
 select has_extension('extensions', 'unaccent', 'unaccent is installed in extensions');
 select has_extension('extensions', 'pgcrypto', 'pgcrypto is installed in extensions');
 

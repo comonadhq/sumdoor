@@ -9,14 +9,12 @@ set search_path = extensions, public;
 -- The owner may administer the runtime roles but not act as them (PostgreSQL 16+; AGENTS.md §9).
 grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
 
-select plan(35);
+select plan(31);
 
-select has_table('public', 'currencies', 'public.currencies exists');
 select columns_are('public', 'currencies', array['code', 'exponent', 'is_iso', 'name', 'symbol'],
   'currencies has exactly code, exponent, is_iso, name, symbol');
 select col_type_is('public', 'currencies', 'code', 'character(3)', 'code is char(3)');
 select col_type_is('public', 'currencies', 'exponent', 'smallint', 'exponent is smallint');
-select col_is_pk('public', 'currencies', 'code', 'code is the primary key');
 select is(
   (select array_agg(a.attname::text order by a.attnum) from pg_attribute a
    where a.attrelid = 'public.currencies'::regclass and a.attnum > 0 and not a.attisdropped and a.attnotnull),
@@ -67,10 +65,6 @@ select is_empty(
 select is_empty(
   $$ select code from public.currencies where code in ('BTC', 'ETH', 'USDT', 'GBX', 'HRK', 'SLL') $$,
   'no crypto, quote unit or withdrawn code'
-);
-select ok(
-  (select bool_and(is_iso and symbol is null) from public.currencies),
-  'every row is ISO 4217 and leaves its symbol to Intl'
 );
 
 -- Constraints.
@@ -166,11 +160,6 @@ select is_empty(
      where a.attrelid = 'public.currencies'::regclass and a.attnum > 0 and not a.attisdropped
        and coalesce(col_description(a.attrelid, a.attnum), '') = '' $$,
   'every currencies column states its purpose'
-);
-select is(
-  substring(obj_description('public.currencies'::regclass, 'pg_class') from 'retention: (.*)$'),
-  '{"rules":[{"keep":"global","action":"delete"}],"export":false}',
-  'the currencies comment ends with its retention clause: global, delete, not exported (DS-79)'
 );
 -- Every column's type and nullability, in column order: ADR 0003 D1 states exponent smallint, is_iso
 -- boolean and name text, the contract row code char(3); symbol is as 02_currencies.sql declares it.

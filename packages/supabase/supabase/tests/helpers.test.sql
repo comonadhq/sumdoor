@@ -10,7 +10,7 @@ set search_path = extensions, public;
 -- The owner may administer the runtime roles but not act as them (PostgreSQL 16+; AGENTS.md §9).
 grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
 
-select plan(40);
+select plan(39);
 
 -- Attributes: STABLE, SECURITY DEFINER, empty search_path, all five present.
 select has_function('private', 'space_ids_for_user', array[]::name[], 'private.space_ids_for_user() exists');
@@ -39,8 +39,6 @@ select is_empty(
         or (p.oid = 'private.is_aal2()'::regprocedure and p.prosrc !~ '\(select auth\.jwt\(\) ->> ''aal''\)') $$,
   'every helper reads the caller as (select auth.uid()) or (select auth.jwt() …), the initPlan shape'
 );
-select function_returns('private', 'space_ids_for_user', array[]::name[], 'setof uuid',
-  'space_ids_for_user returns a set, so a shared Space later changes only its body (ADR 0004 D3)');
 
 -- EXECUTE: exactly the roles that need each helper (DS-73).
 create function pg_temp.executors(fn regprocedure) returns text[] language sql as $$

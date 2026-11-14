@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "specs": ["formal/test-cuts/contract.md"],
+  "tests": ["tooling/stack/schema-drift.test.ts"],
+  "links": [
+    {
+      "criterion": "CUT-caught",
+      "controls": ["CUT-caught"]
+    },
+    {
+      "criterion": "CUT-kept",
+      "controls": ["CUT-kept"]
+    }
+  ],
+  "exemptions": []
+}
