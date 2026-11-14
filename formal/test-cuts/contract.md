@@ -44,6 +44,7 @@ The unchanged model must pass again with equal state counts.
 
 The product change deletes test cases and the helpers that only they used.
 The decision log adds DZ-96 and counts it in its header. DZ-95 belongs to another spine PR.
-It corrects four comments that named a removed case.
+It corrects one comment in the header of `schema-drift.ts` that named a removed case.
+It deletes three other edited comments, except the first two lines of the `schema-drift.test.ts` header, under the repo's comment rules.
 Two test names gain a control marker. No product code changes.
 No model result grants readiness, Shipping or merge authority.
