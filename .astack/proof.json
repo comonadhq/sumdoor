@@ -1,171 +1,156 @@
 {
   "version": 1,
-  "change": "Doors registry, REST /v1, OpenAPI 3.1 and the Scope vocabulary",
-  "base": "1da436b8860f42d53b4710f2a4db0eb41a4ff6c6",
+  "change": "Run a lighter review loop and require change proof only for gates and state machines",
+  "base": "94a5b53e1c51b10031ee907163d98af6f900f4cd",
   "scope": [
     {
       "path": ".astack/proof.json",
       "obligation": "R-scope",
-      "modelRefs": ["ExactAdmission"]
+      "modelRefs": ["ProofHeld", "RunCI"]
     },
     {
-      "path": "formal/b05-registry/*",
+      "path": ".github/workflows/check.yml",
+      "obligation": "R-step",
+      "modelRefs": ["RunCI", "ProofHeld", "OtherNone"]
+    },
+    {
+      "path": ".github/actions/change-proof/action.yml",
+      "obligation": "R-step",
+      "modelRefs": ["RunCI", "ProofHeld", "OtherNone"]
+    },
+    {
+      "path": "tooling/proof-scope.ts",
       "obligation": "R-scope",
-      "modelRefs": ["ExactAdmission", "NoUnscopedDoor"]
+      "modelRefs": ["RunCI", "ProofHeld", "OtherNone"]
     },
     {
-      "path": "packages/permissions/*",
+      "path": "tooling/proof-scope.test.ts",
+      "obligation": "R-cover",
+      "modelRefs": ["RunCI", "ProofHeld"]
+    },
+    {
+      "path": "formal/review-loop/*",
       "obligation": "R-scope",
-      "modelRefs": ["NoUnscopedDoor"]
+      "modelRefs": [
+        "ProofHeld",
+        "OtherNone",
+        "CriticalBlocks",
+        "ProductPath",
+        "DocsPath",
+        "RecurringTicketed"
+      ]
     },
     {
-      "path": "packages/permissions/src/*",
+      "path": "REVIEW.md",
       "obligation": "R-scope",
-      "modelRefs": ["NoUnscopedDoor"]
+      "modelRefs": [
+        "ProductPath",
+        "DocsPath",
+        "CriticalBlocks",
+        "ImportantResolved",
+        "RecurringTicketed",
+        "ProofHeld"
+      ]
     },
     {
-      "path": "apps/api/src/api/meta.ts",
+      "path": "AGENTS.md",
       "obligation": "R-scope",
-      "modelRefs": ["NoUnscopedDoor"]
+      "modelRefs": ["ProductPath", "DocsPath", "CriticalBlocks", "RecurringTicketed", "ProofHeld"]
     },
     {
-      "path": "apps/api/src/api/scope.ts",
+      "path": "docs/product/sessions.md",
       "obligation": "R-scope",
-      "modelRefs": ["NoUnscopedDoor"]
+      "modelRefs": ["ProductPath", "DocsPath", "CriticalBlocks", "RecurringTicketed", "ProofHeld"]
     },
     {
-      "path": "apps/api/src/rest/middleware/scope.ts",
+      "path": "docs/product/blocks/B03.md",
       "obligation": "R-scope",
-      "modelRefs": ["NoUnscopedDoor"]
+      "modelRefs": [
+        "ProductPath",
+        "DocsPath",
+        "CriticalBlocks",
+        "ImportantResolved",
+        "RecurringTicketed"
+      ]
     },
     {
-      "path": "apps/api/src/trpc/init.ts",
+      "path": "docs/product/programme.md",
       "obligation": "R-scope",
-      "modelRefs": ["NoUnscopedDoor"]
+      "modelRefs": ["ProductPath", "DocsPath", "CriticalBlocks", "RecurringTicketed"]
     },
     {
-      "path": "apps/api/src/__tests__/bearer.test.ts",
+      "path": "docs/product/decision-log.md",
+      "obligation": "R-log",
+      "modelRefs": ["ProductPath", "DocsPath", "CriticalBlocks", "RecurringTicketed", "ProofHeld"]
+    },
+    {
+      "path": "docs/adr/0027-*.md",
       "obligation": "R-scope",
-      "modelRefs": ["NoUnscopedDoor"]
+      "modelRefs": ["ProductPath", "DocsPath", "CriticalBlocks", "RecurringTicketed", "ProofHeld"]
     },
     {
-      "path": "apps/api/src/api/registry.ts",
-      "obligation": "R-admit",
-      "modelRefs": ["ExactAdmission"]
+      "path": "docs/adr/0025-*.md",
+      "obligation": "R-log",
+      "modelRefs": ["ProductPath", "RecurringTicketed"]
     },
     {
-      "path": "apps/api/src/api/registry.test.ts",
-      "obligation": "R-admit",
-      "modelRefs": ["ExactAdmission"]
-    },
-    {
-      "path": "apps/api/src/app.ts",
-      "obligation": "R-admit",
-      "modelRefs": ["ExactAdmission"]
-    },
-    {
-      "path": "apps/api/src/api/translate.ts",
-      "obligation": "Q-query",
-      "modelRefs": ["ExactAdmission"]
-    },
-    {
-      "path": "apps/api/src/api/translate.test.ts",
-      "obligation": "Q-query",
-      "modelRefs": ["ExactAdmission"]
-    },
-    {
-      "path": "apps/api/src/__tests__/fixtures/router.ts",
-      "obligation": "Q-query",
-      "modelRefs": ["ExactAdmission"]
-    },
-    {
-      "path": "apps/api/src/rest/*",
-      "obligation": "Q-query",
-      "modelRefs": ["ExactAdmission"]
-    },
-    {
-      "path": "apps/api/src/api/errors.ts",
-      "obligation": "L-limit",
-      "modelRefs": ["ExactAdmission"]
-    },
-    {
-      "path": "apps/api/src/api/rate-limit.ts",
-      "obligation": "L-limit",
-      "modelRefs": ["ExactAdmission"]
-    },
-    {
-      "path": "apps/api/src/api/rate-limit.test.ts",
-      "obligation": "L-limit",
-      "modelRefs": ["ExactAdmission"]
-    },
-    {
-      "path": "apps/api/src/__snapshots__/openapi.json",
-      "obligation": "O-document",
-      "modelRefs": ["ExactAdmission"]
-    },
-    {
-      "path": "apps/api/src/__tests__/openapi.snapshot.test.ts",
-      "obligation": "O-document",
-      "modelRefs": ["ExactAdmission"]
-    },
-    {
-      "path": "apps/api/package.json",
-      "obligation": "O-document",
-      "modelRefs": ["ExactAdmission"]
-    },
-    {
-      "path": "bun.lock",
-      "obligation": "O-document",
-      "modelRefs": ["ExactAdmission"]
-    },
-    {
-      "path": "docs/product/blocks/B05.md",
-      "obligation": "R-admit",
-      "modelRefs": ["ExactAdmission"]
-    },
-    {
-      "path": "docs/adr/0006-one-annotated-procedure-four-doors-registry-is-the-only-openapi-generator.md",
-      "obligation": "R-admit",
-      "modelRefs": ["ExactAdmission"]
-    },
-    {
-      "path": "docs/product/pending/alex-b05-s2-registry-doors.md",
-      "obligation": "R-admit",
-      "modelRefs": ["ExactAdmission"]
+      "path": "docs/adr/README.md",
+      "obligation": "R-log",
+      "modelRefs": ["ProductPath"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "R-admit",
-      "modelRefs": ["ExactAdmission"]
+      "obligation": "R-scope",
+      "modelRefs": ["RunCI", "Merge"]
     }
   ],
   "domain": {
-    "context": "Agentic surface",
+    "context": "Programme",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "apps/api/src/api/registry.ts",
-      "symbol": "Door"
+      "path": "tooling/proof-scope.ts",
+      "symbol": "ProofScope"
     },
-    "terms": ["Door", "Scope", "API key"],
+    "terms": ["Gate", "Session", "Decision", "Ticket", "ADR"],
     "invariants": [
       {
-        "name": "ExactAdmission",
-        "modelRef": "ExactAdmission"
+        "name": "ProofHeld",
+        "modelRef": "ProofHeld"
       },
       {
-        "name": "NoUnscopedDoor",
-        "modelRef": "NoUnscopedDoor"
+        "name": "OtherNone",
+        "modelRef": "OtherNone"
+      },
+      {
+        "name": "CriticalBlocks",
+        "modelRef": "CriticalBlocks"
+      },
+      {
+        "name": "ImportantResolved",
+        "modelRef": "ImportantResolved"
+      },
+      {
+        "name": "ProductPath",
+        "modelRef": "ProductPath"
+      },
+      {
+        "name": "DocsPath",
+        "modelRef": "DocsPath"
+      },
+      {
+        "name": "RecurringTicketed",
+        "modelRef": "RecurringTicketed"
       }
     ],
     "adrs": [
       {
         "file": "docs/adr/0010-adr-process.md",
-        "decision": "D4"
+        "decision": "D6"
       }
     ],
     "controls": {
-      "matrix": "formal/b05-registry/spec-drift.json",
-      "criteria": ["R-scope", "R-stream", "R-admit", "Q-query", "O-document", "P-static", "L-limit"]
+      "matrix": "formal/review-loop/spec-drift.json",
+      "criteria": ["R-scope", "R-cover", "R-base", "R-step", "R-log"]
     }
   },
   "category": {
@@ -174,152 +159,140 @@
     },
     "objects": [
       {
-        "name": "Router",
+        "name": "ChangedPaths",
         "link": {
-          "path": "apps/api/src/api/registry.ts",
-          "symbol": "buildRegistry"
+          "path": "tooling/proof-scope.ts",
+          "symbol": "ChangedPaths"
         }
       },
       {
-        "name": "Doors",
+        "name": "ProofScope",
         "link": {
-          "path": "apps/api/src/api/registry.ts",
-          "symbol": "Door"
-        }
-      },
-      {
-        "name": "RestParts",
-        "link": {
-          "path": "apps/api/src/api/translate.ts",
-          "symbol": "RestParts"
-        }
-      },
-      {
-        "name": "RestInput",
-        "link": {
-          "path": "apps/api/src/api/translate.ts",
-          "symbol": "RestInput"
+          "path": "tooling/proof-scope.ts",
+          "symbol": "ProofScope"
         }
       }
     ],
     "arrows": [
       {
-        "name": "buildRegistry",
-        "from": "Router",
-        "to": "Doors",
+        "name": "proofScope",
+        "from": "ChangedPaths",
+        "to": "ProofScope",
         "link": {
-          "path": "apps/api/src/api/registry.ts",
-          "symbol": "buildRegistry"
-        },
-        "effects": []
-      },
-      {
-        "name": "restInput",
-        "from": "RestParts",
-        "to": "RestInput",
-        "link": {
-          "path": "apps/api/src/api/translate.ts",
-          "symbol": "restInput"
+          "path": "tooling/proof-scope.ts",
+          "symbol": "proofScope"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Structural equality of Door lists, RestInput values and JSON documents for the same router and request.",
+    "equality": "Structural equality of the returned ProofScope union for the same changed paths.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "These pure arrows declare no custom composition, functor or monad. Ordinary function calls compose them."
+        "reason": "This single pure arrow declares no custom composition, functor, or monad. The proof-scope controls check the classification directly."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "These pure arrows declare no custom composition, functor or monad. Ordinary function calls compose them."
+        "reason": "This single pure arrow declares no custom composition, functor, or monad. The proof-scope controls check the classification directly."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "These pure arrows declare no custom composition, functor or monad. Ordinary function calls compose them."
+        "reason": "This single pure arrow declares no custom composition, functor, or monad. The proof-scope controls check the classification directly."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "These pure arrows declare no custom composition, functor or monad. Ordinary function calls compose them."
+        "reason": "This single pure arrow declares no custom composition, functor, or monad. The proof-scope controls check the classification directly."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "These pure arrows declare no custom composition, functor or monad. Ordinary function calls compose them."
+        "reason": "This single pure arrow declares no custom composition, functor, or monad. The proof-scope controls check the classification directly."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "These pure arrows declare no custom composition, functor or monad. Ordinary function calls compose them."
+        "reason": "This single pure arrow declares no custom composition, functor, or monad. The proof-scope controls check the classification directly."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "These pure arrows declare no custom composition, functor or monad. Ordinary function calls compose them."
+        "reason": "This single pure arrow declares no custom composition, functor, or monad. The proof-scope controls check the classification directly."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "These pure arrows declare no custom composition, functor or monad. Ordinary function calls compose them."
+        "reason": "This single pure arrow declares no custom composition, functor, or monad. The proof-scope controls check the classification directly."
       }
     ],
-    "typedWitness": "apps/api/src/api/translate.test.ts"
+    "typedWitness": "tooling/proof-scope.test.ts"
   },
   "abstraction": {
-    "hides": "The boot checks that keep a door off REST and MCP without a known scope, and the decode of path, body and query into one input.",
+    "hides": "The glob list of the gates, the proof record and the formal models, and the match of each changed path against it.",
     "callersKnow": [
-      "Supply the app router at boot.",
-      "Supply the path parameters, the query values and the parsed body of one request."
+      "Supply the changed paths of one PR or one push.",
+      "Read required with its paths, or not_required."
     ],
-    "deletionTest": "Deleting buildRegistry would move the scope and exposure checks into each Door. No wrapper is added.",
+    "deletionTest": "Deleting proofScope would move the path list into the workflow as untested shell globs. No wrapper is introduced.",
     "alternatives": [
       {
-        "name": "A tRPC to OpenAPI library",
-        "rejectedBecause": "ADR 0006 rejects it: it has no MCP or CLI output, so a second generator would follow."
+        "name": "Model each glob of the path list",
+        "rejectedBecause": "The P-scope and P-cover controls check the list against the real tree. The model needs only the class of a change."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "apps/api/src/api/registry.ts",
-          "symbol": "buildRegistry"
+          "path": "tooling/proof-scope.ts",
+          "symbol": "proofScope"
         },
-        "modelAction": "Build"
+        "modelAction": "RunCI"
       }
     ],
     "omitted": [
-      "The zod parse of the meta and the walk of the router are implementation controls.",
-      "The REST translation, the document, the route order and the rate limit have normal tests, not a model."
+      "The model reads a change as four classes, not as paths. The P-scope and P-cover controls check the paths.",
+      "The model reads review findings as one Critical and one Important flag. It does not model Minor findings or their count.",
+      "The proof run in RunCI always passes in the model. A failing proof makes check red, so the PR cannot merge."
     ]
   },
   "model": {
-    "module": "formal/b05-registry/Registry.tla",
-    "config": "formal/b05-registry/Registry.cfg",
+    "module": "formal/review-loop/ReviewLoop.tla",
+    "config": "formal/review-loop/ReviewLoop.cfg",
     "dependencies": [],
-    "bounds": ["Two doors, each with every exposure, scope class and procedure kind."],
+    "bounds": [
+      "Two PR kinds, every nonempty set of four change classes for a product PR and of the record and other classes for a docs PR, two hardening iterations, one review, and fix and re-check rounds while a re-check finds a new Important finding in a fix."
+    ],
     "fairness": [],
-    "invariants": ["TypeOK", "ExactAdmission", "NoUnscopedDoor"],
+    "invariants": [
+      "TypeOK",
+      "ProofHeld",
+      "OtherNone",
+      "CriticalBlocks",
+      "ImportantResolved",
+      "ProductPath",
+      "DocsPath",
+      "RecurringTicketed"
+    ],
     "properties": []
   },
   "negative": {
-    "file": "formal/b05-registry/Registry.tla",
-    "action": "Build",
-    "original": "admitted' = Admissible",
-    "replacement": "admitted' = TRUE",
-    "defect": "Boot admits a router that has a door on REST without a known scope.",
+    "file": "formal/review-loop/ReviewLoop.tla",
+    "action": "RunCI",
+    "original": "proof' = NeedsProof(changes)",
+    "replacement": "proof' = FALSE",
+    "defect": "The change-proof step passes after a skip for a PR that changes a gate or a state machine.",
     "expect": {
       "kind": "invariant",
-      "name": "ExactAdmission"
+      "name": "ProofHeld"
     }
   },
   "limits": [
-    "Finite boot validation safety only. No hosted CI, runtime, readiness, Shipping or merge proof.",
-    "The model assumes a correct parse of the meta and a correct walk of the router. Normal tests check them.",
-    "The REST translation, the OpenAPI document, the route order and the rate limit have tests only."
+    "Finite selected review and proof-scope safety only. No hosted CI, runtime, readiness, Shipping, or merge proof.",
+    "The model assumes a correct classification of each changed path. The proof-scope controls check it separately.",
+    "Review, not CI, holds the state machine rule."
   ]
 }

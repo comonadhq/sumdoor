@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "specs": ["formal/review-loop/contract.md"],
+  "tests": ["tooling/proof-scope.test.ts", "tooling/docs-check.test.ts"],
+  "links": [
+    {
+      "criterion": "R-scope",
+      "controls": ["P-scope"]
+    },
+    {
+      "criterion": "R-cover",
+      "controls": ["P-cover"]
+    },
+    {
+      "criterion": "R-base",
+      "controls": ["P-base"]
+    },
+    {
+      "criterion": "R-step",
+      "controls": ["P-step"]
+    },
+    {
+      "criterion": "R-log",
+      "controls": ["C-log"]
+    }
+  ],
+  "exemptions": [
+    {
+      "control": "B03-clause",
+      "kind": "shared",
+      "reason": "The B03 proof in formal/b03 links this control. This change does not touch the ADR clause rule."
+    },
+    {
+      "control": "B03-inverse",
+      "kind": "shared",
+      "reason": "The B03 proof in formal/b03 links this control. This change does not touch the Depends-on inverse rule."
+    },
+    {
+      "control": "C-mirror",
+      "kind": "shared",
+      "reason": "The B04 chain proof in formal/b04-chain links this control. This change does not touch the brief and programme mirror."
+    },
+    {
+      "control": "C-shape",
+      "kind": "shared",
+      "reason": "The B04 chain proof in formal/b04-chain links this control. This change does not touch the brief shape rule."
+    },
+    {
+      "control": "C-inverse",
+      "kind": "shared",
+      "reason": "The B04 chain proof in formal/b04-chain links this control. This change does not touch the Unblocks inverse."
+    },
+    {
+      "control": "W-live",
+      "kind": "shared",
+      "reason": "The wave-window proof in formal/wave-windows links this control. This change does not touch the stub lead-time rule."
+    },
+    {
+      "control": "W-ahead",
+      "kind": "shared",
+      "reason": "The wave-window proof in formal/wave-windows links this control. This change does not touch the stub lead-time rule."
+    },
+    {
+      "control": "W-boundary",
+      "kind": "shared",
+      "reason": "The wave-window proof in formal/wave-windows links this control. This change does not touch the stub lead-time rule."
+    }
+  ]
+}
