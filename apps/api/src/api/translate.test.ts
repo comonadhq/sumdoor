@@ -249,6 +249,62 @@ describe("openApiDocument", () => {
   });
 });
 
+describe("a door with chained inputs", () => {
+  const [rename] = buildRegistry(
+    router({
+      rename: privateProcedure
+        .meta({
+          rest: { method: "PATCH", path: "/things/{id}", summary: "Rename" },
+          mcp: {
+            tool: "rename",
+            title: "Rename",
+            description: "Renames a thing.",
+            readOnlyHint: false,
+            destructiveHint: false,
+            idempotentHint: true,
+          },
+          scope: "profile.write",
+        })
+        .input(z.object({ id: z.string() }))
+        .input(z.object({ name: z.string() }))
+        .mutation(() => null),
+    }),
+  );
+  if (rename === undefined) throw new Error("the rename door is not in the registry");
+
+  test("gives REST, OpenAPI and MCP the fields of every input", () => {
+    const operation = openApiDocument([rename], "https://api.example.test").paths["/v1/things/{id}"]
+      ?.patch;
+
+    expect([
+      restInput(rename, { params: { id: "one" }, query: {}, body: { name: "renamed" } }),
+      operation?.requestBody,
+      mcpDescriptors([rename]).map(({ inputSchema }) => inputSchema),
+    ]).toEqual([
+      { ok: true, input: { id: "one", name: "renamed" } },
+      {
+        required: true,
+        content: {
+          "application/json": {
+            schema: {
+              type: "object",
+              properties: { name: { type: "string" } },
+              required: ["name"],
+            },
+          },
+        },
+      },
+      [
+        {
+          type: "object",
+          properties: { id: { type: "string" }, name: { type: "string" } },
+          required: ["id", "name"],
+        },
+      ],
+    ]);
+  });
+});
+
 describe("an input whose root schema has an id", () => {
   const RENAME = z.object({ id: z.string(), name: z.string() }).meta({ id: "TranslateTestRename" });
   const named = buildRegistry(
