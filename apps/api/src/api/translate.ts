@@ -98,9 +98,13 @@ export function restInput(door: Door, parts: RestParts): RestInput {
   return { ok: true, input: { ...query, ...body, ...params } };
 }
 
+const LOCAL_DEFS = "#/$defs/";
+
 function jsonSchemaOf(schema: z.ZodType, io: "input" | "output"): JsonSchema {
   const { $schema: _dialect, ...body } = z.toJSONSchema(schema, { target: "draft-2020-12", io });
-  return body;
+  const { $ref, $defs, ...rest } = body;
+  const root = $ref?.startsWith(LOCAL_DEFS) ? $defs?.[$ref.slice(LOCAL_DEFS.length)] : undefined;
+  return isJsonObject(root) && Object.keys(rest).length === 0 ? { ...root, $defs } : body;
 }
 
 type Retarget = (ref: string) => string;
@@ -121,7 +125,6 @@ function retargetAny(value: unknown, retarget: Retarget): unknown {
   return isJsonObject(value) ? retargetIn(value, retarget) : value;
 }
 
-const LOCAL_DEFS = "#/$defs/";
 const COMPONENT_SCHEMAS = "#/components/schemas/";
 
 type Placed = { readonly schema: JsonSchema; readonly schemas: Readonly<Record<string, unknown>> };

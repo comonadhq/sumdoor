@@ -249,6 +249,70 @@ describe("openApiDocument", () => {
   });
 });
 
+describe("an input whose root schema has an id", () => {
+  const RENAME = z.object({ id: z.string(), name: z.string() }).meta({ id: "TranslateTestRename" });
+  const named = buildRegistry(
+    router({
+      rename: privateProcedure
+        .meta({
+          rest: { method: "PATCH", path: "/things/{id}", summary: "Rename" },
+          mcp: {
+            tool: "rename",
+            title: "Rename",
+            description: "Renames a thing.",
+            readOnlyHint: false,
+            destructiveHint: false,
+            idempotentHint: true,
+          },
+          scope: "profile.write",
+        })
+        .input(RENAME)
+        .mutation(() => null),
+    }),
+  );
+
+  test("keeps its path parameter and its body in the document", async () => {
+    const document = openApiDocument(named, "https://api.example.test");
+
+    expect(await validate(document)).toMatchObject({ valid: true, errors: [] });
+    expect([
+      document.paths["/v1/things/{id}"]?.patch?.parameters,
+      document.paths["/v1/things/{id}"]?.patch?.requestBody,
+    ]).toEqual([
+      [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
+      {
+        required: true,
+        content: {
+          "application/json": {
+            schema: {
+              type: "object",
+              properties: { name: { type: "string" } },
+              required: ["name"],
+            },
+          },
+        },
+      },
+    ]);
+  });
+
+  test("gives its MCP tool an object schema at the root", () => {
+    expect(mcpDescriptors(named).map(({ inputSchema }) => inputSchema)).toEqual([
+      {
+        type: "object",
+        properties: { id: { type: "string" }, name: { type: "string" } },
+        required: ["id", "name"],
+        $defs: {
+          TranslateTestRename: {
+            type: "object",
+            properties: { id: { type: "string" }, name: { type: "string" } },
+            required: ["id", "name"],
+          },
+        },
+      },
+    ]);
+  });
+});
+
 describe("mcpDescriptors", () => {
   test("describe a tool by the object its optional input wraps", () => {
     expect(mcpDescriptors(doors)).toEqual([
