@@ -358,6 +358,14 @@ describe("package names on the real tree", () => {
 describe("tooling as a package", () => {
   const read = (path: string) => JSON.parse(readFileSync(join(REPO_ROOT, path), "utf8"));
 
+  test("tooling/package.json is @nech/tooling, private, testing with bun test but for the ledger leg", () => {
+    expect(read("tooling/package.json")).toMatchObject({
+      name: "@nech/tooling",
+      private: true,
+      scripts: { test: "bun test --path-ignore-patterns='ledger.test.ts'" },
+    });
+  });
+
   test("tooling/turbo.json turns caching off for test", () => {
     expect(read("tooling/turbo.json").tasks?.test?.cache).toBe(false);
   });
