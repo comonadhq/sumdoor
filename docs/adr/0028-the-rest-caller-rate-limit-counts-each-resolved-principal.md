@@ -47,6 +47,7 @@ The owner decided it on 2026-11-14 (DZ-97). It amends ADR 0006 D2, which gave th
 
 - Each client address gets 300 calls a minute on `/v1`, in one fixed window on each Fly machine, held in memory, the same store as the caller layer.
 - The key is the client address that Fly's proxy puts in the `Fly-Client-IP` header. No log line and no Sentry event holds it (DZ-81).
+- A call with no `Fly-Client-IP` header is not counted, because only Fly's proxy sets it: the local API on its raw port and the CI e2e shards run without it. The layer never reads `X-Forwarded-For`, which a client can set.
 - The address layer runs before any bearer resolves. The 301st call in a window gets 429 with `Retry-After` and the `RATE_LIMITED` body of ADR 0006 D7.
 - The number is one named value in `apps/api/src/api/rate-limit.ts`. A board PR changes it.
 
