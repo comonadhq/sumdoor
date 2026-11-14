@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "Run the first test deployment on a relaxed B04 chain",
-  "base": "f2c2b3c563006e1a558a7e01bc4cdebe9904ad39",
+  "base": "51f431005024d21e00dc0684c7ddf127066a76bb",
   "scope": [
     {
       "path": ".astack/proof.json",
@@ -15,6 +15,21 @@
     },
     {
       "path": "docs/product/blocks/B03.md",
+      "obligation": "C-inverse",
+      "modelRefs": ["EdgesHeld"]
+    },
+    {
+      "path": "docs/product/blocks/B01.md",
+      "obligation": "C-inverse",
+      "modelRefs": ["EdgesHeld"]
+    },
+    {
+      "path": "docs/product/blocks/B05.md",
+      "obligation": "C-inverse",
+      "modelRefs": ["EdgesHeld"]
+    },
+    {
+      "path": ".github/workflows/check.yml",
       "obligation": "C-inverse",
       "modelRefs": ["EdgesHeld"]
     },
