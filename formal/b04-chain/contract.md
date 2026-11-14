@@ -40,9 +40,11 @@ The negative control deletes the edge guard of `Merge`.
 It must violate `EdgesHeld` with a counterexample.
 The unchanged model must pass again with equal state counts.
 
-The B03 brief changes its *Unblocks* cell, the inverse of the changed B03/S3 edge, and two Hand-off references that now name B04/S4b.
+The B03 brief changes its *Unblocks* cell, the inverse of the changed B03/S3 edge, its contract row and two Hand-off references that now name B04/S4b.
 The B01 brief changes two references that now name B04/S4b. One `check.yml` comment names B04/S4b. No workflow step changes.
-The B05/S2b Gate adds the production read of `profile.get` once B04/S4 has merged.
+The B05/S2b Gate adds the production read of `profile.get` after its squash deploys, if B04/S4 merged first.
+Within B04, S4 also takes the `staging` branch, the database CA and the hosted owner mint, and S4b also takes `production.yml`.
+These move work between Sessions and add no edge, so the model and its invariants do not change.
 The decision-log header counts DZ-93 and DZ-94, and DZ-93 cites DZ-82 and ADR 0008 for the Salt Edge targets.
 DZ-89 changes only its Recorded in cell, which now names DZ-94.
 No model result grants readiness, Shipping or merge authority.
