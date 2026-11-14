@@ -17,8 +17,9 @@ Read AGENTS.md, then that brief, then the ADRs and the context doc it cites, the
 docs/product/sessions.md for the procedure. The brief is the spec: build exactly the
 session named above, in its step order, checkpointing every step with
 `bun run session checkpoint "<step>"`, hand off with `bun run session handoff` (session
-log row committed and pushed), run pr-review-hardening to a clean stop on that head, then
-squash it yourself with `tooling/merge/safe-merge.sh <pr>` (REVIEW.md §6, DZ-87).
+log row committed and pushed), run pr-review-hardening to a clean stop on that head (two
+iterations, then a targeted re-check if blocking findings remain), then squash it yourself
+with `tooling/merge/safe-merge.sh <pr>` (REVIEW.md §6, DZ-87, DZ-95).
 Do not start the next session, and do not touch another lane's files without saying so
 first.
 
@@ -52,8 +53,9 @@ consecutive forecasts, pull the next DZ-83 lever or open a `decision` issue; exp
 stub whose wave's Window (programme §2) starts within 10 working days to the full B01 shape,
 folding in its open `hidden-work` issues, and create its session issues; close merged session
 issues and open the next; decide every open PR labelled `hardening-blocked` (fix the brief,
-split the session, or close the PR with its reason; REVIEW.md §6); open one docs PR titled
-`S0 — Board <date>: …`.
+split the session, or close the PR with its reason; REVIEW.md §6); open one PR titled
+`S0 — Board <date>: …`, reviewed on the path that REVIEW.md §0 gives for its changed
+files (REVIEW.md §6, DZ-95).
 ```
 
 **W0 bootstrap** (B01–B06). The prompts above assume issues, a session CLI, lane stacks and a merge script that W0 itself builds. Until each exists on `main`, a W0 session follows this table instead:
@@ -63,7 +65,7 @@ split the session, or close the PR with its reason; REVIEW.md §6); open one doc
 | Session issues — charting step 3 | before B01/S1 the charting session creates one issue per W0 session, titled `B01/S1 — <the brief's ### S1 heading>` … `B06/S6 — …`, in milestone `B<nn>` with GitHub label `block:B<nn>`, and writes the numbers into each W0 brief's At a glance *Issues* cell. Issues for B07 onwards are created by the board when it expands a stub (§1) |
 | `bun run session` — B03/S4 | claim, checkpoint and hand off by hand in the CLI's shape, per the brief's *Sessions* header: assignee + `started by <runtime> <session-url> on lane <x> at <ts>, branch <name>` comment + pushed branch; `wip(B<nn>/S<n>): step <k> — <step>` commits with the `Claude-Session:` trailer, ticking the step's box in the same commit; draft PR at the first checkpoint; `## Hand-off` comment and the §8 row |
 | `stack:new` and `lanes.ts` — B04/S5 | one W0 session at a time owns the default stack (54820–54828, apps 3500–3503) and runs `bun dev`; its claim comment says `on lane default`; a concurrent W0 session works only on code that needs no running stack, or waits; nobody resets the default stack while another claim names it. B05/S1 and B06/S1 depend on B04/S5, so from them on every W0 session has its own lane stack |
-| `safe-merge.sh` and `merge-queue.sh` — B03/S5 | after a clean `pr-review-hardening` stop (DZ-87) the session squashes its own PR on the merge conditions of [`../../REVIEW.md`](../../REVIEW.md) §6 — the clean stop and the exact-tree rule among them, defined there and nowhere else — checking each by hand, because the script does not exist yet; then `gh pr merge <n> --squash --match-head-commit <head-sha> --subject "<pr-title> (#<n>)" --body-file <squash-body>` with the Nech-only squash body of `REVIEW.md` §6 (ADR 0025 D4), never `--admin`; branches take their base's or parent's changes by merging it in, never by a rebase or force-push (`REVIEW.md` §6); no hosted `migrate` exists before B04/S4, so W0 migrations reach only local and CI databases until then |
+| `safe-merge.sh` and `merge-queue.sh` — B03/S5 | after a clean stop (DZ-87, DZ-95: two `pr-review-hardening` iterations, then a targeted re-check if blocking findings remain; for a docs PR, `docs:check`, one review and a targeted re-check) the session squashes its own PR on the merge conditions of [`../../REVIEW.md`](../../REVIEW.md) §6 — the clean stop and the exact-tree rule among them, defined there and nowhere else — checking each by hand, because the script does not exist yet; then `gh pr merge <n> --squash --match-head-commit <head-sha> --subject "<pr-title> (#<n>)" --body-file <squash-body>` with the Nech-only squash body of `REVIEW.md` §6 (ADR 0025 D4), never `--admin`; branches take their base's or parent's changes by merging it in, never by a rebase or force-push (`REVIEW.md` §6); no hosted `migrate` exists before B04/S4, so W0 migrations reach only local and CI databases until then |
 | `bun run registers:fold` — B03/S5 | the board folds by hand, the way [`pending/README.md`](./pending/README.md) describes the tool: each fragment's §5 status line replaces its block's Status cell; each `DS` row moves unchanged into `decision-log.md` §6 in id order; the fragments are deleted |
 
 **W0 session** (B01–B06, while any row above still applies):
@@ -76,7 +78,7 @@ checkpoint and hand off by hand per the brief's Sessions header — `bun run ses
 `stack:new` may not exist yet; use the default stack only if your claim names it. Build exactly
 that session in its step order, hand off (session log row committed and pushed), run
 pr-review-hardening to a clean stop on that head, then squash it yourself by the W0
-bootstrap merge row above (REVIEW.md §6, DZ-87).
+bootstrap merge row above (REVIEW.md §6, DZ-87, DZ-95).
 ```
 
 ## 1. Pick the brief
@@ -172,14 +174,14 @@ The three standing rules, word for word as in `AGENTS.md` §6, `REVIEW.md` §0 a
 | Commits | `wip(B07/S2): step n — <step>` per checkpoint, each with the `Claude-Session:` trailer; a final `feat\|fix\|docs\|chore\|test(B07/S2): …` is optional, because `REVIEW.md` §6 sets the squash title |
 | Draft first | the first checkpoint opens the PR as a draft; CI runs `check-draft` (lane-narrowed e2e); marked ready only when §7 is ticked, every thread is resolved and no bot finding is newer than the last push; ready runs the full `check` |
 | Screenshots gate (`D64`) | a non-draft PR touching `apps/dashboard`, `apps/website`, `apps/docs` or `packages/ui` must add or change ≥ 1 screenshot and carry the `## Screenshots` comment, or carry the GitHub label `no-ui-change` with a one-line reason in the body |
-| Merge | squash via `tooling/merge/safe-merge.sh <pr>` on the merge conditions of [`../../REVIEW.md`](../../REVIEW.md) §6 — a clean `pr-review-hardening` stop that covers the head, the exact-tree rule, resolved threads, the session-log and screenshots gates — each defined there and nowhere else; batches through `tooling/merge/merge-queue.sh`, critical path first |
+| Merge | squash via `tooling/merge/safe-merge.sh <pr>` on the merge conditions of [`../../REVIEW.md`](../../REVIEW.md) §6 — a clean stop (a `pr-review-hardening` stop, or the targeted re-check of DZ-95) that covers the head, the exact-tree rule, resolved threads, the session-log and screenshots gates — each defined there and nowhere else; batches through `tooling/merge/merge-queue.sh`, critical path first |
 | Migrations | re-stamped after each merge of `main`, inside the lane's minute decade; applied to hosted only by `production.yml`'s `migrate` job, ahead of every deploy and additive-only (`D22`, `DEPLOYMENT.md` §3–§4) |
 | Nech only | code, comments, docs, file names and commit messages describe Nech only: no other codebase named, no path into one, no origin or attribution header on a file (D72), held by the `never-name` leg (`tooling/never-name.sha256`, ADR 0001 D2), which skips the agent tooling paths of ADR 0025 D1; review holds the rest of ADR 0025 D1 (`REVIEW.md` §4.6); a new dependency's licence passes the `licenses` leg (D71) and nothing listed in `tooling/never-build.txt` returns (ADR 0002) |
 | Registers | the block's §5 status line and any new `DS-n` row go to `docs/product/pending/<branch-slug>.md` ([`pending/README.md`](./pending/README.md)); never a direct edit of `programme.md` §5 Status or `decision-log.md` |
 
-## 6. Review kinds (`D52` as amended by `DZ-87`)
+## 6. Review kinds (`D52` as amended by `DZ-87` and `DZ-95`)
 
-The owner does not review PRs (DZ-87). Every kind is reviewed by `pr-review-hardening`: the review-pr agents apply the kind's checklist in [`../../REVIEW.md`](../../REVIEW.md), the session fixes each blocking finding in its own commit, and the PR merges only after a clean stop plus the kind's own gates (`REVIEW.md` §6). Greptile, once installed (T7), adds a bot review whose threads are resolved before merge. The kind decides what the reviewer opens first and what the merge also needs.
+The owner does not review PRs (DZ-87). A docs PR changes only Markdown documents under `docs/` or at the root of the repository, `.astack/proof.json` or files under `formal/`. Every other PR is a product PR, for example a PR that changes code, tests, configuration, CI or tooling. `pr-review-hardening` reviews a product PR for two iterations. The review-pr agents apply the kind's checklist in [`../../REVIEW.md`](../../REVIEW.md), and the session fixes each blocking finding in its own commit. If blocking findings remain after iteration 2, the Session fixes each Important finding in its own commit and one independent reviewer re-checks only those fixes; a Critical finding still blocks, and a non-Critical finding that recurs after its fix becomes a ticket (DZ-95). A docs PR gets `docs:check` and one independent review, then a targeted re-check of the fixes, and no full hardening run. The PR merges only after a clean stop plus the kind's own gates (`REVIEW.md` §6). A PR of any kind that changes a gate or a state machine in product code also carries change proof, which the `change-proof` step of `check.yml` runs (`REVIEW.md` §6, ADR 0027 D3). Greptile, once installed (T7), adds a bot review whose threads are resolved before merge. The kind decides what the reviewer opens first and what the merge also needs.
 
 | PR kind | Opens first | Merge also needs |
 |---|---|---|
@@ -189,7 +191,7 @@ The owner does not review PRs (DZ-87). Every kind is reviewed by `pr-review-hard
 | Billing (`services/access/billing`, `/webhook/stripe`, `90_billing.sql`; label `kind:billing`, DZ-79) | the `plan-writers` leg, the webhook idempotency test, `price-lock.test.ts`, the consumer-notice copy | those three legs green |
 | Jobs (`apps/jobs`, crons) | idempotency key, IDs-only payload, inline fallback, `gatedCron`, `concurrencyLimit` | one dry-run log attached |
 | UI | `persona-review`, the `## Screenshots` comment, the nuqs module, the page | `design-system-check` + screenshots gate |
-| Docs / ADR | `docs:check`, ADR header + `Dn` numbering, index row | green `docs:check` |
+| Docs / ADR | `docs:check`, ADR header + `Dn` numbering, index row | green `docs:check`, and the review path that REVIEW.md §0 gives for its changed files (DZ-95) |
 
 The full checklists per kind are in [`../../REVIEW.md`](../../REVIEW.md).
 

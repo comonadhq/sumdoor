@@ -108,6 +108,12 @@ For the B05/S2b onboarding gate, `portalOnlyProblems` maps the `PortalOnlyRow` l
 `packages/permissions/src/verify.test.ts` and `apps/dashboard/src/trpc/links.test.ts` are their compiled typed witnesses.
 They use structural equality and introduce no custom composition, functor, or monad.
 
+> **Note 2026-11-14, S0 — the review loop of DZ-95.**
+> Source: ADR 0027 D3, `formal/review-loop/contract.md` and PR #459.
+> `proofScope` maps `ChangedPaths` to a `ProofScope` without effects.
+> `tooling/proof-scope.test.ts` is its compiled typed witness.
+> It uses structural equality and introduces no custom composition, functor, or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -127,6 +133,11 @@ ADR 0006 D1 and D2 govern the registry. §D4 above ratified ADR 0006, which stay
 For the B05/S2b onboarding gate, `requireOnboarded` on the ladder corresponds to `Gated`, and `updateProfile` with its stamp of `onboarded_at` corresponds to `Update`.
 `formal/b05-onboarding/Onboarding.tla`, `formal/b05-onboarding/Onboarding.cfg`, and `formal/b05-onboarding/spec-drift.json` record the finite correspondence and controls.
 ADR 0006 D1, D4 and D7 and DZ-77 govern the gate. §D4 above ratified ADR 0006, which stays Proposed.
+
+> **Note 2026-11-14, S0 — the review loop of DZ-95.**
+> Source: ADR 0027 D3, `formal/review-loop/contract.md` and PR #459.
+> `proofScope` corresponds to the proof guard of `RunCI`, and the merge rules of `REVIEW.md` §6 correspond to the guard of `Merge`.
+> `formal/review-loop/ReviewLoop.tla`, `formal/review-loop/ReviewLoop.cfg`, and `formal/review-loop/spec-drift.json` record the finite correspondence and controls.
 
 The candidate and input comparisons represent evidence drift.
 The before and after inventories represent the preservation duty of §D6.

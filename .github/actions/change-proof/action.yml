@@ -1,0 +1,14 @@
+name: Nech change-proof
+description: Run the change proof when a change needs it (DZ-95), and pass with the reason when it does not.
+runs:
+  using: composite
+  steps:
+    - id: scope
+      if: ${{ !cancelled() }}
+      shell: bash
+      env:
+        EVENT: ${{ github.event_name }}
+        BEFORE: ${{ github.event.before }}
+      run: bun tooling/proof-scope.ts "$EVENT" "$BEFORE"
+    - if: ${{ !cancelled() && steps.scope.outputs.required == 'true' }}
+      uses: ./.astack/actions/proof
