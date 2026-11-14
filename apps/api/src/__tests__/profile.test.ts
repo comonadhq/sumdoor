@@ -124,6 +124,7 @@ describe("profile.update", () => {
 
   test.each([
     ["an unknown home country", { homeCountry: "ZZ" }, "homeCountry: unknown country"],
+    ["an unknown Base currency", { baseCurrency: "ZZZ" }, "baseCurrency: unknown currency"],
     [
       "XXX as the Base currency",
       { baseCurrency: "XXX" },
