@@ -1,9 +1,9 @@
 # 0028 — The REST caller rate limit counts each resolved principal, and a bearer that does not resolve is refused before it counts
 
-- **Status:** Proposed · lands B05 (§D1, §D2) and B04/S1 (§D3)
+- **Status:** Proposed · lands B05 (address layer B04/S1)
 - **Date:** 2026-11-14
 - **Deciders:** Alex (owner, DZ-97, 2026-11-14)
-- **Implements:** DS-19 (session B05/S2, accepted by the board's fold of 2026-11-14)
+- **Implements:** DS-19 (session B05/S2, accepted by the board's fold of 2026-11-14); DZ-97 (the caller keys ratified, the address layer in B04/S1)
 - **Amends:** 0006 — §D2's Rate limit row: the keys of the caller layer and its `unverified` bucket, and the number and landing Session of the address layer. The address layer, the window and the store of ADR 0006 D2 do not change.
 - **Builds on:** 0006 (D2 the rate limit, D5 the principals, D7 the error body), 0010 (D6 changing a decision)
 - **Landed:** in part · B05 — §D1 and §D2 (B05/S2, PR #458, DS-19)
@@ -65,7 +65,3 @@ The owner decided it on 2026-11-14 (DZ-97). It amends ADR 0006 D2, which gave th
 - **Key an OAuth token by its sha256, as ADR 0006 D2 says.** Rejected by DS-19: with that key, each refresh opens a new window.
 - **Keep one `unverified` bucket for each address in the caller layer.** Rejected by DS-19: the bearer gets 401 before any count, and a limit for each address belongs to the address layer of §D3.
 
-## Open questions
-
-| Ticket | Question | Default until decided | Decide by |
-|---|---|---|---|
