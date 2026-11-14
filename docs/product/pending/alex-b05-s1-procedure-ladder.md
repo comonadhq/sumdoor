@@ -2,12 +2,6 @@
 
 Stack lane: `a`
 
-## programme.md §5
-
-| Block | Status |
-|---|---|
-| B05 | in progress (S1) — [#373](https://github.com/nech-ai/nech/pull/373) |
-
 ## decision-log.md
 
 | # | Decision | Date | Decided by | Recorded in | Lands |
