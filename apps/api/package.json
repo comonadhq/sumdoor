@@ -8,7 +8,8 @@
     "start": "bun src/index.ts",
     "typecheck": "tsc --noEmit",
     "lint": "biome check .",
-    "test": "bun test"
+    "test": "bun test",
+    "openapi:snapshot": "bun src/rest/openapi-snapshot.ts"
   },
   "dependencies": {
     "@nech/cache": "workspace:*",
