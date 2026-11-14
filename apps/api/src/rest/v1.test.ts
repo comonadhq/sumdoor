@@ -22,6 +22,7 @@ import { createApp } from "../app";
 import { publicProcedure, router } from "../trpc/init";
 
 const SERVED = z.object({ openapi: z.string(), paths: z.record(z.string(), z.unknown()) });
+const SERVERS = z.object({ servers: z.array(z.object({ url: z.string() })) });
 
 const database = openDatabase();
 const app = createApp({ database, env: {}, router: fixtureRouter });
@@ -178,6 +179,20 @@ describe("/openapi.json and the reference", () => {
       "3.1.0",
       ["/v1/things", "/v1/things/{id}", "/v1/things/export"],
     ]);
+  });
+
+  test.each([
+    [
+      "names NECH_API_URL as its server, trimmed",
+      " https://api.example.test ",
+      "https://api.example.test",
+    ],
+    ["names the local API when NECH_API_URL is blank", " ", "http://localhost:3502"],
+  ])("/openapi.json %s", async (_case, url, server) => {
+    const served = createApp({ database, env: { NECH_API_URL: url }, router: fixtureRouter });
+    const { servers } = SERVERS.parse(await (await served.request("/openapi.json")).json());
+
+    expect(servers).toEqual([{ url: server }]);
   });
 
   test("/ renders the reference of /openapi.json", async () => {

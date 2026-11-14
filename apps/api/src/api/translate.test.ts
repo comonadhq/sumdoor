@@ -73,6 +73,72 @@ describe("openApiDocument", () => {
     expect((await validate(withoutInfo)).valid).toBe(false);
   });
 
+  test("each operation carries its tRPC path, its scope, its schemas and the D7 error rows", () => {
+    const error = { $ref: "#/components/responses/Error" };
+    const errors = {
+      "400": error,
+      "401": error,
+      "403": error,
+      "404": error,
+      "429": { $ref: "#/components/responses/RateLimited" },
+      "500": error,
+    };
+    const byId = [{ name: "id", in: "path" as const, required: true, schema: { type: "string" } }];
+
+    expect([document.servers, document.paths["/v1/things/{id}"]]).toEqual([
+      [{ url: "https://api.example.test" }],
+      {
+        get: {
+          operationId: "things.get",
+          summary: "Get a thing",
+          "x-nech-scope": "profile.read",
+          parameters: byId,
+          responses: {
+            "200": {
+              description: "Get a thing",
+              content: {
+                "application/json": {
+                  schema: {
+                    type: "object",
+                    properties: { id: { type: "string" } },
+                    required: ["id"],
+                    additionalProperties: false,
+                  },
+                },
+              },
+            },
+            ...errors,
+          },
+        },
+        patch: {
+          operationId: "things.rename",
+          summary: "Rename a thing",
+          "x-nech-scope": "profile.write",
+          parameters: byId,
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: { name: { type: "string" } },
+                  required: ["name"],
+                },
+              },
+            },
+          },
+          responses: {
+            "200": {
+              description: "Rename a thing",
+              content: { "application/json": { schema: {} } },
+            },
+            ...errors,
+          },
+        },
+      },
+    ]);
+  });
+
   test("advertises an array as repeated keys and an object as one JSON document [control:Q-advertised]", () => {
     expect(document.paths["/v1/things"]?.get?.parameters).toEqual([
       {
