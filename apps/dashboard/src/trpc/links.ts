@@ -14,7 +14,7 @@ const OPERATIONS = z.object({
   paths: z.record(z.string(), z.record(z.string(), z.object({ operationId: z.string() }))),
 });
 
-// Source: B05 Contracts › Dashboard tRPC client; DS-99. The registry's operationId is the tRPC path.
+// Source: B05 Contracts › Dashboard tRPC client; DS-99. ADR 0006 D2: operationId is the tRPC path.
 export function postQueryPaths(document: unknown): string[] {
   return Object.values(OPERATIONS.parse(document).paths).flatMap((methods) =>
     methods.post === undefined ? [] : [methods.post.operationId],
