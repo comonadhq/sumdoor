@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "Run a lighter review loop and require change proof only for gates and state machines",
-  "base": "1da436b8860f42d53b4710f2a4db0eb41a4ff6c6",
+  "base": "94a5b53e1c51b10031ee907163d98af6f900f4cd",
   "scope": [
     {
       "path": ".astack/proof.json",

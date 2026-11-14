@@ -1,15 +1,16 @@
+import type { Scope } from "@nech/permissions/scopes";
 import { createMiddleware } from "hono/factory";
 import { type DoorError, refusal } from "../../api/errors";
 import type { SpacePrincipal } from "../../api/resolve-principal";
 import { holdsScope } from "../../api/scope";
 import type { AuthVariables } from "./auth";
 
-function refusedFor(principal: SpacePrincipal | null, scope: string): DoorError | null {
+function refusedFor(principal: SpacePrincipal | null, scope: Scope): DoorError | null {
   if (principal === null) return { code: "UNAUTHORIZED" };
   return holdsScope(principal, scope) ? null : { code: "SCOPE_REQUIRED", requiredScope: scope };
 }
 
-export function scopeRequired(scope: string) {
+export function scopeRequired(scope: Scope) {
   return createMiddleware<{ Variables: AuthVariables }>(async (c, next) => {
     const refused = refusedFor(c.get("principal"), scope);
     if (refused !== null) {
