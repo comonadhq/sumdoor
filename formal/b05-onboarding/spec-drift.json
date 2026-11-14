@@ -7,7 +7,7 @@
     "apps/dashboard/e2e/hydration.spec.ts"
   ],
   "links": [
-    { "criterion": "O-gate", "controls": ["O-space", "O-key", "O-allow"] },
+    { "criterion": "O-gate", "controls": ["O-space", "O-row", "O-key", "O-allow"] },
     { "criterion": "O-stamp", "controls": ["O-stamp"] },
     { "criterion": "P-read", "controls": ["P-read"] },
     { "criterion": "P-scope", "controls": ["P-scope"] },

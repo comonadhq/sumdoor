@@ -15,7 +15,13 @@ import { type ErrorBody, errorBody } from "../api/errors";
 import type { SpacePrincipal } from "../api/resolve-principal";
 import { createApp } from "../app";
 import type { Transaction } from "../trpc/context";
-import { createCallerFactory, privilegedProcedure, router, spaceProcedure } from "../trpc/init";
+import {
+  createCallerFactory,
+  privilegedProcedure,
+  router,
+  rowScoped,
+  spaceProcedure,
+} from "../trpc/init";
 import { appRouter } from "../trpc/routers/_app";
 import { profileRouter } from "../trpc/routers/profile";
 import {
@@ -27,8 +33,10 @@ import {
   OWNER_ID,
   openDatabase,
   SEED_PAT_READ,
+  SPACE_ROW_INPUT,
   serveJwks,
   spaceIdOf,
+  spaceOfSpaceRow,
   type TestJwks,
   userPrincipal,
 } from "./harness";
@@ -318,6 +326,12 @@ const gated = createCallerFactory(
       await ctx.db.execute(sql`update public.users set full_name = ${input.name}
         where id = (select auth.uid())`);
     }),
+    renameInSpace: rowScoped(SPACE_ROW_INPUT, spaceOfSpaceRow)
+      .input(KEY_NAME)
+      .mutation(async ({ ctx, input }) => {
+        await ctx.db.execute(sql`update public.users set full_name = ${input.name}
+          where id = (select auth.uid())`);
+      }),
     developer: router({
       apiKeysCreate: privilegedProcedure.input(KEY_NAME).mutation(async ({ ctx, input }) => {
         await mintKey(ctx.db, ctx.principal, input.name);
@@ -342,13 +356,17 @@ const ONBOARDING_INCOMPLETE: ErrorBody = {
   requestId: "test-request",
 };
 
-async function keysNamed(name: string): Promise<number> {
-  const [row] = await asServiceRole(
-    database,
-    sql`select count(*)::int as n from private.api_keys where name = ${name}`,
-  );
+async function countOf(statement: ReturnType<typeof sql>): Promise<number> {
+  const [row] = await asServiceRole(database, statement);
   return z.object({ n: z.number() }).parse(row).n;
 }
+
+const keysNamed = (name: string) =>
+  countOf(sql`select count(*)::int as n from private.api_keys where name = ${name}`);
+
+const namedUsers = (userId: string) =>
+  countOf(sql`select count(*)::int as n from public.users
+    where id = ${userId} and full_name is not null`);
 
 describe("the onboarding gate on the ladder", () => {
   let notOnboarded: MintedUser;
@@ -366,25 +384,34 @@ describe("the onboarding gate on the ladder", () => {
     [
       "a Space mutation [control:O-space]",
       (caller: Gated) => caller.renameSelf({ name: "profile-space" }),
+      () => namedUsers(notOnboarded.id),
+    ],
+    [
+      "an id-addressed Space mutation [control:O-row]",
+      (caller: Gated) => caller.renameInSpace({ id: principal.spaceId, name: "profile-row" }),
+      () => namedUsers(notOnboarded.id),
     ],
     [
       "API-key creation [control:O-key]",
       (caller: Gated) => caller.developer.apiKeysCreate({ name: "profile-key" }),
+      () => keysNamed("profile-key"),
     ],
     [
       "the OAuth Allow [control:O-allow]",
       (caller: Gated) => caller.oauth.allow({ name: "profile-allow" }),
+      () =>
+        countOf(sql`select count(*)::int as n from private.oauth_codes
+          where code_hash = 'hash:profile-allow'`),
     ],
-  ])("answers 409 onboarding_incomplete to %s of a User not yet onboarded", async (_case, call) => {
-    expect(await refusal(call(gated(contextFor(database, principal))))).toEqual(
-      ONBOARDING_INCOMPLETE,
-    );
-    expect(
-      await readAsService(sql`select full_name as value from public.users
-      where id = ${notOnboarded.id}`),
-    ).toBeNull();
-    expect(await keysNamed("profile-key")).toBe(0);
-  });
+  ])(
+    "answers 409 onboarding_incomplete to %s of a User not yet onboarded, and writes nothing",
+    async (_case, call, written) => {
+      expect(await refusal(call(gated(contextFor(database, principal))))).toEqual(
+        ONBOARDING_INCOMPLETE,
+      );
+      expect(await written()).toBe(0);
+    },
+  );
 
   test("admits the same API-key creation once the User is onboarded", async () => {
     const ownerAal2 = userPrincipal(OWNER_ID, owner.spaceId, "aal2");
