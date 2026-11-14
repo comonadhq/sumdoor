@@ -90,11 +90,18 @@ There is no custom composition or monadic carrier.
 `tooling/proof-adoption.test.ts` supplies the typed witness and executable controls.
 The law applicability entries remain in `.astack/proof.json`.
 
+For the wave Windows, `checkBriefShape` maps `Docs` and a date to ordered diagnostics without effects.
+`tooling/docs-check.test.ts` is its existing compiled typed witness.
+It uses structural equality and introduces no custom composition, functor, or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
 `main` corresponds to `RunLeg` and `Finish`, `inverseOf` to `InvertEdge`, and `workdir` to `RoutePgTAP`.
 `formal/b03/B03.tla`, `formal/b03/B03.cfg`, and `formal/b03/spec-drift.json` record the finite correspondence and controls.
+
+For the wave Windows, the stub window branch of `checkBriefShape` corresponds to `Validate`.
+`formal/wave-windows/WaveWindows.tla`, `formal/wave-windows/WaveWindows.cfg`, and `formal/wave-windows/spec-drift.json` record the finite correspondence and controls.
 
 The candidate and input comparisons represent evidence drift.
 The before and after inventories represent the preservation duty of §D6.

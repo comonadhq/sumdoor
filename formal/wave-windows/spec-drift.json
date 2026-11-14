@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "specs": ["formal/wave-windows/contract.md"],
+  "tests": ["tooling/docs-check.test.ts"],
+  "links": [
+    {
+      "criterion": "W-live",
+      "controls": ["W-live"]
+    },
+    {
+      "criterion": "W-boundary",
+      "controls": ["W-boundary"]
+    },
+    {
+      "criterion": "W-ahead",
+      "controls": ["W-ahead"]
+    }
+  ],
+  "exemptions": [
+    {
+      "control": "B03-clause",
+      "kind": "shared",
+      "reason": "The B03 proof in formal/b03 links this control. This change does not touch the ADR clause rule."
+    },
+    {
+      "control": "B03-inverse",
+      "kind": "shared",
+      "reason": "The B03 proof in formal/b03 links this control. This change does not touch the Depends-on inverse rule."
+    }
+  ]
+}
