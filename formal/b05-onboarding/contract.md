@@ -1,7 +1,7 @@
 # B05/S2b onboarding gate proof contract
 
 ADR 0010 D4 ratifies an engineering proposal when its documentation reaches main.
-ADR 0006 D1, D4 and D7 are on main at the fixed base `94a5b53e1c51b10031ee907163d98af6f900f4cd` and govern this candidate.
+ADR 0006 D1, D4 and D7 are on main at the fixed base `0b580dbef6f0bedef489d96c91311c5d1352c12e` and govern this candidate.
 DZ-77 gives the onboarding rule. ADR 0006 stays Proposed, and ADR 0010 stays Accepted.
 
 This candidate adds its explanation to the proof notes under ADR 0010 D4.
