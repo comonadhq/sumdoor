@@ -94,6 +94,11 @@ For the wave Windows, `checkBriefShape` maps `Docs` and a date to ordered diagno
 `tooling/docs-check.test.ts` is its existing compiled typed witness.
 It uses structural equality and introduces no custom composition, functor, or monad.
 
+For the B05/S2 doors registry, `buildRegistry` maps a tRPC router to the ordered `Door` list without effects, or it throws one `Error` at boot.
+`restInput` maps a `Door` and the `RestParts` of one request to a `RestInput` value without effects.
+`apps/api/src/api/translate.test.ts` is their compiled typed witness.
+They use structural equality and introduce no custom composition, functor, or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -102,6 +107,10 @@ For B03, `checkHeaders` corresponds to `CheckClause`.
 
 For the wave Windows, the stub window branch of `checkBriefShape` corresponds to `Validate`.
 `formal/wave-windows/WaveWindows.tla`, `formal/wave-windows/WaveWindows.cfg`, and `formal/wave-windows/spec-drift.json` record the finite correspondence and controls.
+
+For the B05/S2 doors registry, the scope, procedure type, and exposure checks of `buildRegistry` correspond to `Build`.
+`formal/b05-registry/Registry.tla`, `formal/b05-registry/Registry.cfg`, and `formal/b05-registry/spec-drift.json` record the finite correspondence and controls.
+ADR 0006 D1 and D2 govern the registry. §D4 above ratified ADR 0006, which stays Proposed.
 
 The candidate and input comparisons represent evidence drift.
 The before and after inventories represent the preservation duty of §D6.

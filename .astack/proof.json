@@ -1,62 +1,171 @@
 {
   "version": 1,
-  "change": "Re-date the W1 to W5 forecast starts after the W0 slip",
-  "base": "71e73e76335475fd6913a81ad2a0cd0486eb1cb8",
+  "change": "Doors registry, REST /v1, OpenAPI 3.1 and the Scope vocabulary",
+  "base": "51f431005024d21e00dc0684c7ddf127066a76bb",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "W-live",
-      "modelRefs": ["ExactWindow"]
+      "obligation": "R-scope",
+      "modelRefs": ["ExactAdmission"]
     },
     {
-      "path": "docs/product/programme.md",
-      "obligation": "W-live",
-      "modelRefs": ["ExactWindow"]
+      "path": "formal/b05-registry/*",
+      "obligation": "R-scope",
+      "modelRefs": ["ExactAdmission", "NoUnscopedDoor"]
     },
     {
-      "path": "docs/product/decision-log.md",
-      "obligation": "W-live",
-      "modelRefs": ["ExactWindow"]
+      "path": "packages/permissions/*",
+      "obligation": "R-scope",
+      "modelRefs": ["NoUnscopedDoor"]
+    },
+    {
+      "path": "packages/permissions/src/*",
+      "obligation": "R-scope",
+      "modelRefs": ["NoUnscopedDoor"]
+    },
+    {
+      "path": "apps/api/src/api/meta.ts",
+      "obligation": "R-scope",
+      "modelRefs": ["NoUnscopedDoor"]
+    },
+    {
+      "path": "apps/api/src/api/scope.ts",
+      "obligation": "R-scope",
+      "modelRefs": ["NoUnscopedDoor"]
+    },
+    {
+      "path": "apps/api/src/rest/middleware/scope.ts",
+      "obligation": "R-scope",
+      "modelRefs": ["NoUnscopedDoor"]
+    },
+    {
+      "path": "apps/api/src/trpc/init.ts",
+      "obligation": "R-scope",
+      "modelRefs": ["NoUnscopedDoor"]
+    },
+    {
+      "path": "apps/api/src/__tests__/bearer.test.ts",
+      "obligation": "R-scope",
+      "modelRefs": ["NoUnscopedDoor"]
+    },
+    {
+      "path": "apps/api/src/api/registry.ts",
+      "obligation": "R-admit",
+      "modelRefs": ["ExactAdmission"]
+    },
+    {
+      "path": "apps/api/src/api/registry.test.ts",
+      "obligation": "R-admit",
+      "modelRefs": ["ExactAdmission"]
+    },
+    {
+      "path": "apps/api/src/app.ts",
+      "obligation": "R-admit",
+      "modelRefs": ["ExactAdmission"]
+    },
+    {
+      "path": "apps/api/src/api/translate.ts",
+      "obligation": "Q-query",
+      "modelRefs": ["ExactAdmission"]
+    },
+    {
+      "path": "apps/api/src/api/translate.test.ts",
+      "obligation": "Q-query",
+      "modelRefs": ["ExactAdmission"]
+    },
+    {
+      "path": "apps/api/src/__tests__/fixtures/router.ts",
+      "obligation": "Q-query",
+      "modelRefs": ["ExactAdmission"]
+    },
+    {
+      "path": "apps/api/src/rest/*",
+      "obligation": "Q-query",
+      "modelRefs": ["ExactAdmission"]
+    },
+    {
+      "path": "apps/api/src/api/errors.ts",
+      "obligation": "L-limit",
+      "modelRefs": ["ExactAdmission"]
+    },
+    {
+      "path": "apps/api/src/api/rate-limit.ts",
+      "obligation": "L-limit",
+      "modelRefs": ["ExactAdmission"]
+    },
+    {
+      "path": "apps/api/src/api/rate-limit.test.ts",
+      "obligation": "L-limit",
+      "modelRefs": ["ExactAdmission"]
+    },
+    {
+      "path": "apps/api/src/__snapshots__/openapi.json",
+      "obligation": "O-document",
+      "modelRefs": ["ExactAdmission"]
+    },
+    {
+      "path": "apps/api/src/__tests__/openapi.snapshot.test.ts",
+      "obligation": "O-document",
+      "modelRefs": ["ExactAdmission"]
+    },
+    {
+      "path": "apps/api/package.json",
+      "obligation": "O-document",
+      "modelRefs": ["ExactAdmission"]
+    },
+    {
+      "path": "bun.lock",
+      "obligation": "O-document",
+      "modelRefs": ["ExactAdmission"]
+    },
+    {
+      "path": "docs/product/blocks/B05.md",
+      "obligation": "R-admit",
+      "modelRefs": ["ExactAdmission"]
+    },
+    {
+      "path": "docs/adr/0006-one-annotated-procedure-four-doors-registry-is-the-only-openapi-generator.md",
+      "obligation": "R-admit",
+      "modelRefs": ["ExactAdmission"]
+    },
+    {
+      "path": "docs/product/pending/alex-b05-s2-registry-doors.md",
+      "obligation": "R-admit",
+      "modelRefs": ["ExactAdmission"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "W-live",
-      "modelRefs": ["ExactWindow"]
-    },
-    {
-      "path": "tooling/docs-check.test.ts",
-      "obligation": "W-live",
-      "modelRefs": ["ExactWindow"]
-    },
-    {
-      "path": "formal/wave-windows/*",
-      "obligation": "W-live",
-      "modelRefs": ["ExactWindow"]
+      "obligation": "R-admit",
+      "modelRefs": ["ExactAdmission"]
     }
   ],
   "domain": {
-    "context": "Programme",
+    "context": "Agentic surface",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/docs-check/read.ts",
-      "symbol": "Docs"
+      "path": "apps/api/src/api/registry.ts",
+      "symbol": "Door"
     },
-    "terms": ["Session", "Block", "Gate"],
+    "terms": ["Door", "Scope", "API key"],
     "invariants": [
       {
-        "name": "ExactWindow",
-        "modelRef": "ExactWindow"
+        "name": "ExactAdmission",
+        "modelRef": "ExactAdmission"
+      },
+      {
+        "name": "NoUnscopedDoor",
+        "modelRef": "NoUnscopedDoor"
       }
     ],
     "adrs": [
       {
         "file": "docs/adr/0010-adr-process.md",
-        "decision": "D6"
+        "decision": "D4"
       }
     ],
     "controls": {
-      "matrix": "formal/wave-windows/spec-drift.json",
-      "criteria": ["W-live", "W-boundary", "W-ahead"]
+      "matrix": "formal/b05-registry/spec-drift.json",
+      "criteria": ["R-scope", "R-stream", "R-admit", "Q-query", "O-document", "P-static", "L-limit"]
     }
   },
   "category": {
@@ -65,125 +174,152 @@
     },
     "objects": [
       {
-        "name": "BriefInputs",
+        "name": "Router",
         "link": {
-          "path": "tooling/docs-check/read.ts",
-          "symbol": "Docs"
+          "path": "apps/api/src/api/registry.ts",
+          "symbol": "buildRegistry"
         }
       },
       {
-        "name": "Diagnostics",
+        "name": "Doors",
         "link": {
-          "path": "tooling/docs-check/briefs.ts",
-          "symbol": "checkBriefShape"
+          "path": "apps/api/src/api/registry.ts",
+          "symbol": "Door"
+        }
+      },
+      {
+        "name": "RestParts",
+        "link": {
+          "path": "apps/api/src/api/translate.ts",
+          "symbol": "RestParts"
+        }
+      },
+      {
+        "name": "RestInput",
+        "link": {
+          "path": "apps/api/src/api/translate.ts",
+          "symbol": "RestInput"
         }
       }
     ],
     "arrows": [
       {
-        "name": "checkBriefShape",
-        "from": "BriefInputs",
-        "to": "Diagnostics",
+        "name": "buildRegistry",
+        "from": "Router",
+        "to": "Doors",
         "link": {
-          "path": "tooling/docs-check/briefs.ts",
-          "symbol": "checkBriefShape"
+          "path": "apps/api/src/api/registry.ts",
+          "symbol": "buildRegistry"
+        },
+        "effects": []
+      },
+      {
+        "name": "restInput",
+        "from": "RestParts",
+        "to": "RestInput",
+        "link": {
+          "path": "apps/api/src/api/translate.ts",
+          "symbol": "restInput"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Structural equality of ordered diagnostic strings for the same parsed Docs and date.",
+    "equality": "Structural equality of Door lists, RestInput values and JSON documents for the same router and request.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "This single pure arrow declares no custom composition, functor, or monad. Existing typed controls check the window predicate separately."
+        "reason": "These pure arrows declare no custom composition, functor or monad. Ordinary function calls compose them."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "This single pure arrow declares no custom composition, functor, or monad. Existing typed controls check the window predicate separately."
+        "reason": "These pure arrows declare no custom composition, functor or monad. Ordinary function calls compose them."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "This single pure arrow declares no custom composition, functor, or monad. Existing typed controls check the window predicate separately."
+        "reason": "These pure arrows declare no custom composition, functor or monad. Ordinary function calls compose them."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "This single pure arrow declares no custom composition, functor, or monad. Existing typed controls check the window predicate separately."
+        "reason": "These pure arrows declare no custom composition, functor or monad. Ordinary function calls compose them."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "This single pure arrow declares no custom composition, functor, or monad. Existing typed controls check the window predicate separately."
+        "reason": "These pure arrows declare no custom composition, functor or monad. Ordinary function calls compose them."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "This single pure arrow declares no custom composition, functor, or monad. Existing typed controls check the window predicate separately."
+        "reason": "These pure arrows declare no custom composition, functor or monad. Ordinary function calls compose them."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "This single pure arrow declares no custom composition, functor, or monad. Existing typed controls check the window predicate separately."
+        "reason": "These pure arrows declare no custom composition, functor or monad. Ordinary function calls compose them."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "This single pure arrow declares no custom composition, functor, or monad. Existing typed controls check the window predicate separately."
+        "reason": "These pure arrows declare no custom composition, functor or monad. Ordinary function calls compose them."
       }
     ],
-    "typedWitness": "tooling/docs-check.test.ts"
+    "typedWitness": "apps/api/src/api/translate.test.ts"
   },
   "abstraction": {
-    "hides": "The working-day comparison of a stub brief with its wave's forecast start.",
-    "callersKnow": ["Supply the parsed Docs of the tree.", "Supply today's Europe/London date."],
-    "deletionTest": "Deleting checkBriefShape would move the stub lead-time rule into each caller. No wrapper is introduced.",
+    "hides": "The boot checks that keep a door off REST and MCP without a known scope, and the decode of path, body and query into one input.",
+    "callersKnow": [
+      "Supply the app router at boot.",
+      "Supply the path parameters, the query values and the parsed body of one request."
+    ],
+    "deletionTest": "Deleting buildRegistry would move the scope and exposure checks into each Door. No wrapper is added.",
     "alternatives": [
       {
-        "name": "New runtime witness",
-        "rejectedBecause": "The existing leg and its typed tests already exercise this predicate."
+        "name": "A tRPC to OpenAPI library",
+        "rejectedBecause": "ADR 0006 rejects it: it has no MCP or CLI output, so a second generator would follow."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/docs-check/briefs.ts",
-          "symbol": "checkBriefShape"
+          "path": "apps/api/src/api/registry.ts",
+          "symbol": "buildRegistry"
         },
-        "modelAction": "Validate"
+        "modelAction": "Build"
       }
     ],
     "omitted": [
-      "The parse of briefs and programme tables, the wave lookup and the working-day count remain implementation controls.",
-      "Other programme text and other decision-log rows are preserved by the bounded diff, not a general document semantics claim."
+      "The zod parse of the meta and the walk of the router are implementation controls.",
+      "The REST translation, the document, the route order and the rate limit have normal tests, not a model."
     ]
   },
   "model": {
-    "module": "formal/wave-windows/WaveWindows.tla",
-    "config": "formal/wave-windows/WaveWindows.cfg",
+    "module": "formal/b05-registry/Registry.tla",
+    "config": "formal/b05-registry/Registry.cfg",
     "dependencies": [],
-    "bounds": ["Full briefs and stubs with 3, 5, 6 and 30 working days to the wave start."],
+    "bounds": ["Two doors, each with every exposure, scope class and procedure kind."],
     "fairness": [],
-    "invariants": ["TypeOK", "ExactWindow"],
+    "invariants": ["TypeOK", "ExactAdmission", "NoUnscopedDoor"],
     "properties": []
   },
   "negative": {
-    "file": "formal/wave-windows/WaveWindows.tla",
-    "action": "Validate",
-    "original": "accepted' = Clear",
-    "replacement": "accepted' = TRUE",
-    "defect": "Every brief passes, including a stub inside its wave's window.",
+    "file": "formal/b05-registry/Registry.tla",
+    "action": "Build",
+    "original": "admitted' = Admissible",
+    "replacement": "admitted' = TRUE",
+    "defect": "Boot admits a router that has a door on REST without a known scope.",
     "expect": {
       "kind": "invariant",
-      "name": "ExactWindow"
+      "name": "ExactAdmission"
     }
   },
   "limits": [
-    "Finite selected validation safety only. No hosted CI, runtime, readiness, Shipping, or merge proof.",
-    "The model assumes a correct parse, wave lookup and working-day count. Normal gates check their implementation separately.",
-    "The forecast starts come from one fixed-rate scheduler run, not a measured forecast. Decision #455 owns the commitments."
+    "Finite boot validation safety only. No hosted CI, runtime, readiness, Shipping or merge proof.",
+    "The model assumes a correct parse of the meta and a correct walk of the router. Normal tests check them.",
+    "The REST translation, the OpenAPI document, the route order and the rate limit have tests only."
   ]
 }
