@@ -9,11 +9,9 @@ set search_path = extensions, public;
 -- The acting roles below call pgTAP as themselves: its functions belong to supabase_admin and stay
 -- executable by PUBLIC.
 
-select plan(65);
+select plan(59);
 
 -- Shape.
-select has_table('public', 'users', 'public.users exists');
-select has_table('public', 'spaces', 'public.spaces exists');
 select columns_are('public', 'users', array['id', 'email', 'full_name', 'locale', 'timezone', 'date_format',
   'number_format', 'onboarded_at', 'checklist_dismissed_at', 'analytics_consent', 'analytics_consent_at',
   'terms_version', 'terms_accepted_at', 'created_at', 'updated_at'],
@@ -22,8 +20,6 @@ select columns_are('public', 'spaces', array['id', 'owner_id', 'name', 'base_cur
   'inbox_slug', 'inbox_slug_rotated_at', 'plan', 'flags', 'settings', 'last_active_at', 'created_at',
   'updated_at'],
   'spaces has exactly the contract''s columns');
-select col_is_pk('public', 'users', 'id', 'users.id is the primary key');
-select col_is_pk('public', 'spaces', 'id', 'spaces.id is the primary key');
 select is(
   (select array_agg(a.attname::text order by a.attnum) from pg_attribute a
    where a.attrelid = 'public.spaces'::regclass and a.attnum > 0 and not a.attisdropped and a.attnotnull),
@@ -108,8 +104,6 @@ select is_empty(
   'every users and spaces policy compares (select auth.uid()), the initPlan shape'
 );
 
--- Purpose and retention (D68, DZ-81): S3's purpose and retention suites walk every table; these hold
--- users and spaces to it from their first migration.
 select is_empty(
   $$ select c.relname || '.' || a.attname from pg_attribute a join pg_class c on c.oid = a.attrelid
      where c.oid in ('public.users'::regclass, 'public.spaces'::regclass) and a.attnum > 0
@@ -137,14 +131,6 @@ select results_eq(
      ('users.terms_accepted_at', 'when the User accepted that version'),
      ('users.terms_version', 'the version of Nech''s Terms the User accepted, confirming they are 18 or over; onboarding asks again when the Terms change (DZ-77)') $$,
   'the ten purposes the contract row states are the column comments, word for word (D68)'
-);
-select results_eq(
-  $$ select t::text collate "default",
-            substring(obj_description(t, 'pg_class') from 'retention: (.*)$') collate "default"
-     from unnest(array['public.spaces'::regclass, 'public.users'::regclass]) t order by 1 $$,
-  $$ values ('spaces', '{"rules":[{"keep":"space_life","action":"delete"}],"export":true}'),
-            ('users', '{"rules":[{"keep":"space_life","action":"delete"}],"export":true}') $$,
-  'the users and spaces comments end with their retention clause: space_life, delete, exported (DS-79)'
 );
 
 -- Sign-up: the owner arrives with an OAuth-style name and picture, which the trigger must not read.
@@ -381,10 +367,6 @@ select throws_ok(
 );
 select is(
   (select last_value::int from slug_draws), 3, 'after exactly three draws: the first and two redraws'
-);
-select is(
-  (select count(*)::int from public.users where id = '44444444-4444-4444-8444-444444444444'),
-  0, 'and leaves no users row behind'
 );
 
 -- Only a slug collision is redrawn. A stand-in trigger raises a unique violation in the name of

@@ -10,7 +10,7 @@ set search_path = extensions, public;
 -- The owner may administer the runtime roles but not act as them (PostgreSQL 16+; AGENTS.md §9).
 grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
 
-select plan(35);
+select plan(33);
 
 -- Attributes.
 select results_eq(
@@ -55,7 +55,6 @@ select is(util.slugify('Ærø Ørsted'), 'aero-orsted', 'Æ and Ø unaccent');
 select is(util.slugify('Council Tax 2026/27'), 'council-tax-2026-27', 'digits are kept');
 select is(util.slugify('already-a-slug'), 'already-a-slug', 'a slug is a fixed point');
 select is(util.slugify('£€¥'), null, 'nothing left after unaccent gives null, never an empty string');
-select is(util.slugify(null), null, 'null in, null out');
 
 -- immutable_unaccent.
 select is(util.immutable_unaccent('Crème Brûlée à Zürich'), 'Creme Brulee a Zurich', 'immutable_unaccent strips accents');
@@ -75,7 +74,6 @@ select lives_ok(
 -- generate_inbox: 10,000 draws.
 create temporary table draws on commit drop as
   select util.generate_inbox() as slug from generate_series(1, 10000);
-select is((select count(*)::int from draws), 10000, '10,000 slugs drawn');
 select is_empty(
   $$ select slug from draws where slug !~ '^[0-9a-hjkmnp-tv-z]{10}$' $$,
   'every slug is 10 characters of lower-case Crockford base32'

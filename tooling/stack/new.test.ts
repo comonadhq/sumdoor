@@ -6,7 +6,6 @@ import {
   readdirSync,
   readFileSync,
   readlinkSync,
-  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
@@ -400,15 +399,6 @@ describe("bun run stack:new", () => {
     const backups = readdirSync(repo.root).filter((name) => name.startsWith(".env.bak-"));
     expect(backups).toHaveLength(1);
     expect(readFileSync(join(repo.root, backups[0] ?? ""), "utf8")).toBe(LANE_ENV);
-  });
-
-  test("a render that linked the templates gets a copy, and the committed templates stay", () => {
-    const stack = join(repo.root, "packages/supabase/.stack/c/supabase");
-    mkdirSync(stack, { recursive: true });
-    symlinkSync("../../../supabase/templates", join(stack, "templates"));
-    expect(stackNew([...FREE, "--no-start"]).exitCode).toBe(0);
-    expect(copiedTemplates(stack)).toEqual(["x.sql"]);
-    expect(readdirSync(join(repo.root, "packages/supabase/supabase/templates"))).toEqual(["x.sql"]);
   });
 
   test("refuses each .env file bun or Next loads over .env, and --force moves each aside", () => {

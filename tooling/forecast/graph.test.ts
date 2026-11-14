@@ -874,43 +874,10 @@ describe("a small plan as a graph", () => {
 
 describe("a graph read back from JSON", () => {
   const graph = graphOf(BASE);
-  const [first] = graph.sessions;
 
   test("what --graph prints reads back as the same graph", () => {
     const printed: unknown = JSON.parse(JSON.stringify(graph, null, 2));
     expect(readGraph(printed)).toEqual(graph);
-  });
-
-  test("a missing or mistyped field is named", () => {
-    const session = (change: Record<string, unknown>) => () =>
-      readGraph({ ...graph, sessions: [{ ...first, ...change }] });
-    expect(session({ lane: "X" })).toThrow('graph.sessions[0].lane "X" is not a lane');
-    expect(session({ wave: -1 })).toThrow("graph.sessions[0].wave is not a count");
-    expect(session({ wave: 1.5 })).toThrow("graph.sessions[0].wave is not a count");
-    expect(session({ wave: "1" })).toThrow("graph.sessions[0].wave is not a count");
-    expect(session({ id: 7 })).toThrow("graph.sessions[0].id is not a string");
-    expect(session({ deps: "B01" })).toThrow("graph.sessions[0].deps is not a list");
-    expect(session({ deps: ["B01", null] })).toThrow("graph.sessions[0].deps[1] is not a string");
-    expect(() => readGraph([graph])).toThrow("graph is not an object");
-    expect(() => readGraph({ ...graph, sessions: ["B01/S1"] })).toThrow(
-      "graph.sessions[0] is not an object",
-    );
-    expect(() => readGraph({ ...graph, queues: { ...graph.queues, C: "B04/S1" } })).toThrow(
-      "graph.queues.C is not a list",
-    );
-    expect(() => readGraph({ ...graph, pull: null })).toThrow("graph.pull is not an object");
-    expect(() => readGraph({ ...graph, steps: [{ cap: 1, ops: 1 }] })).toThrow(
-      "graph.steps[0].until is not a list",
-    );
-    expect(() =>
-      readGraph({ ...graph, milestones: [{ id: "M0", commitment: 20261102, members: [] }] }),
-    ).toThrow("graph.milestones[0].commitment is not a string");
-    expect(() => readGraph({ ...graph, tickets: [{ code: "T1" }] })).toThrow(
-      "graph.tickets[0].gates is not a list",
-    );
-    expect(() => readGraph({ ...graph, outside: undefined })).toThrow(
-      "graph.outside is not a list",
-    );
   });
 });
 

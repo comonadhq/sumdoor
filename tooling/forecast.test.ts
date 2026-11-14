@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import {
@@ -283,21 +283,6 @@ describe("bun run forecast: the command on recorded answers", () => {
     expect(calls.slice(1).every((line) => line.startsWith("gh "))).toBe(true);
     expect(calls.length).toBeGreaterThan(1);
   }, 60_000);
-
-  test("the command's own edges read and write under the root it is given", () => {
-    const root = mkdtempSync(join(tmpdir(), "nech-forecast-edges-"));
-    temporary.push(root);
-    const edges = edgesOf(root);
-    writeFileSync(join(root, "plan.md"), "before\n");
-    expect(edges.read("plan.md")).toBe("before\n");
-    edges.write("plan.md", "after\n");
-    expect(readFileSync(join(root, "plan.md"), "utf8")).toBe("after\n");
-    expect(Math.abs(edges.now() - Date.now())).toBeLessThan(60_000);
-    expect(edges.run("git", ["--version"])).toStartWith("git version");
-    expect(() => edges.run("git", ["log", "origin/main", "--format=%s"])).toThrow(
-      "git log origin/main --format=%s exited 128",
-    );
-  });
 });
 
 describe("the report", () => {

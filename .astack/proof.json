@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "Portal-only list, profile Doors, the onboarding gate and the dashboard tRPC client",
-  "base": "0b580dbef6f0bedef489d96c91311c5d1352c12e",
+  "base": "dd7faa936961a77ac7db6120b067750f4ba5cefb",
   "scope": [
     {
       "path": ".astack/proof.json",

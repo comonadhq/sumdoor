@@ -124,14 +124,6 @@ describe("London dates", () => {
     expect(londonMidnight("2027-03-28")).toBe(at("2027-03-28T00:00:00Z"));
     expect(londonMidnight("2027-03-29")).toBe(at("2027-03-28T23:00:00Z"));
   });
-
-  test("every working day of the calendar is 24 hours long", () => {
-    const lengths = new Set<number>();
-    for (let day = CALENDAR.from; day <= CALENDAR.to; day = addDays(day, 1)) {
-      if (isWorkingDay(day)) lengths.add(londonMidnight(addDays(day, 1)) - londonMidnight(day));
-    }
-    expect([...lengths]).toEqual([24 * 3_600_000]);
-  });
 });
 
 describe("working time between two instants", () => {

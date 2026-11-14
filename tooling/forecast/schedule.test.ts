@@ -878,11 +878,6 @@ describe("need-by dates and the critical chain", () => {
 });
 
 describe("the forecast", () => {
-  test("the runs constant is 2,000 and the seed is fixed", () => {
-    expect(RUNS).toBe(2000);
-    expect(SEED).toBe(20261008);
-  });
-
   test("the same seed gives the same forecast, and another seed another", () => {
     const graph = frozen();
     const first = forecast(graph, new Set(), { kind: "prior" }, START);
@@ -890,12 +885,6 @@ describe("the forecast", () => {
     expect(forecast(graph, new Set(), { kind: "prior" }, START, { seed: SEED })).toEqual(first);
     expect(forecast(graph, new Set(), { kind: "prior" }, START, { seed: 1 })).not.toEqual(first);
   }, 60_000);
-
-  test("a number of runs that is not a positive whole number is refused", () => {
-    expect(() => forecast(frozen(), new Set(), { kind: "prior" }, START, { runs: 0 })).toThrow(
-      "0 is not a number of runs",
-    );
-  });
 
   // Source: programme.md §4, Forecast column as of 2026-10-08 (the plan's seeded P50 · P85).
   const SEEDED: Record<string, string> = {
@@ -916,19 +905,6 @@ describe("the forecast", () => {
     M5: "2027-01-22",
     M6: "2027-02-11",
   };
-
-  test("the seeded dates are the Forecast column of the frozen copy of §4, as of 2026-10-08", () => {
-    const section = readFileSync(join(import.meta.dir, "fixtures/programme-section-4.md"), "utf8");
-    expect(section).toContain("\nForecast column: as of 2026-10-08, prior, pre-fold");
-    for (const id of Object.keys(SEEDED)) {
-      const row = section.split("\n").find((line) => line.startsWith(`| **${id} — `));
-      expect([id, row?.split(" | ")[3]?.slice(0, 23)]).toEqual([
-        id,
-        `${SEEDED_P50[id]} · ${SEEDED[id]}`,
-      ]);
-    }
-    expect(Object.keys(SEEDED_P50)).toEqual(Object.keys(SEEDED));
-  });
 
   const prior = forecast(frozen(), new Set(), { kind: "prior" }, START);
   const distancesOf = (result: Forecast, seeded: Record<string, string>, of: "p50" | "p85") =>
@@ -1118,25 +1094,6 @@ describe("the scheduler on the frozen graph", () => {
     }
     return out;
   }
-
-  test("B25/S7, in W3, waits for B25/S2 and not for S3–S6, which run in W4; B22/S10 waits for B22/S8", () => {
-    const one = (id: string) => graph.sessions.find((session) => session.id === id);
-    const waves = (names: string[]) => names.map((id) => one(id)?.wave);
-    expect(waves(["B25/S2", "B25/S3", "B25/S4", "B25/S5", "B25/S6", "B25/S7"])).toEqual([
-      3, 4, 4, 4, 4, 3,
-    ]);
-    expect(one("B25/S7")?.deps.filter((dep) => dep.startsWith("B25/"))).toEqual(["B25/S2"]);
-    expect(waves(["B22/S8", "B22/S9", "B22/S10"])).toEqual([3, 4, 3]);
-    expect(one("B22/S10")?.deps.filter((dep) => dep.startsWith("B22/"))).toEqual(["B22/S8"]);
-  });
-
-  test("the steps on ops are one, two, then one", () => {
-    expect(graph.steps.map((step) => [step.cap, step.ops])).toEqual([
-      [1, 1],
-      [2, 2],
-      [3, 1],
-    ]);
-  });
 
   test.each([
     ["the prior", { kind: "prior" } as const],

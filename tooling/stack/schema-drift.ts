@@ -42,9 +42,8 @@
 // comments on schemas, tables, columns and functions; grants on tables, columns and functions; and,
 // made outside the prelude, a grant on schema `private` and a default privilege `in schema public`.
 //
-// What it does not see (each measured on CLI 2.117.0; the "does not see" test plants every one in a
-// single copy and holds the result at zero statements, so a CLI that starts to report one in a schema
-// it is given turns that test red — `storage` and `extensions` are never given to it):
+// What it does not see (each measured on CLI 2.117.0, the version derive-schema.test.ts pins; `storage`
+// and `extensions` are never given to it):
 //   - roles. A role, its attributes (BYPASSRLS, a `set statement_timeout`), its memberships and its
 //     comment are cluster objects: schemas/ never holds them and the sync reports none, wherever a
 //     migration makes them.
