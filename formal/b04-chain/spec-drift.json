@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "specs": ["formal/b04-chain/contract.md"],
+  "tests": [
+    "tooling/forecast/graph.test.ts",
+    "tooling/docs-check.test.ts",
+    "tooling/b03-preservation.test.ts"
+  ],
+  "links": [
+    {
+      "criterion": "C-order",
+      "controls": ["C-order"]
+    },
+    {
+      "criterion": "C-edges",
+      "controls": ["C-edges"]
+    },
+    {
+      "criterion": "C-mirror",
+      "controls": ["C-mirror"]
+    },
+    {
+      "criterion": "C-inverse",
+      "controls": ["C-inverse"]
+    },
+    {
+      "criterion": "C-shape",
+      "controls": ["C-shape"]
+    },
+    {
+      "criterion": "C-log",
+      "controls": ["C-log"]
+    },
+    {
+      "criterion": "C-preserve",
+      "controls": ["B03-domain"]
+    }
+  ],
+  "exemptions": [
+    {
+      "control": "B03-clause",
+      "kind": "shared",
+      "reason": "The B03 proof in formal/b03 links this control. This change does not touch the ADR clause rule."
+    },
+    {
+      "control": "B03-inverse",
+      "kind": "shared",
+      "reason": "The B03 proof in formal/b03 links this control. This change does not touch the Depends-on inverse rule."
+    },
+    {
+      "control": "W-live",
+      "kind": "shared",
+      "reason": "The wave-window proof in formal/wave-windows links this control. This change does not touch the stub lead-time rule."
+    },
+    {
+      "control": "W-ahead",
+      "kind": "shared",
+      "reason": "The wave-window proof in formal/wave-windows links this control. This change does not touch the stub lead-time rule."
+    },
+    {
+      "control": "W-boundary",
+      "kind": "shared",
+      "reason": "The wave-window proof in formal/wave-windows links this control. This change does not touch the stub lead-time rule."
+    }
+  ]
+}

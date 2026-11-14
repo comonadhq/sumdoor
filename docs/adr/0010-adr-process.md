@@ -94,6 +94,10 @@ For the wave Windows, `checkBriefShape` maps `Docs` and a date to ordered diagno
 `tooling/docs-check.test.ts` is its existing compiled typed witness.
 It uses structural equality and introduces no custom composition, functor, or monad.
 
+For the B04 chain of DZ-94, `parseGraph` maps the programme, the briefs and `RULES` to a `Graph` without effects.
+`tooling/forecast/graph.test.ts` is its existing compiled typed witness.
+It uses structural equality and introduces no custom composition, functor, or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -102,6 +106,9 @@ For B03, `checkHeaders` corresponds to `CheckClause`.
 
 For the wave Windows, the stub window branch of `checkBriefShape` corresponds to `Validate`.
 `formal/wave-windows/WaveWindows.tla`, `formal/wave-windows/WaveWindows.cfg`, and `formal/wave-windows/spec-drift.json` record the finite correspondence and controls.
+
+For the B04 chain, the B04 session order, deps and ticket gates of `parseGraph` correspond to the guard of `Merge`.
+`formal/b04-chain/B04Chain.tla`, `formal/b04-chain/B04Chain.cfg`, and `formal/b04-chain/spec-drift.json` record the finite correspondence and controls.
 
 The candidate and input comparisons represent evidence drift.
 The before and after inventories represent the preservation duty of §D6.

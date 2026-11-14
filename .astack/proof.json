@@ -1,51 +1,99 @@
 {
   "version": 1,
-  "change": "Re-date the W1 to W5 forecast starts after the W0 slip",
-  "base": "71e73e76335475fd6913a81ad2a0cd0486eb1cb8",
+  "change": "Run the first test deployment on a relaxed B04 chain",
+  "base": "51f431005024d21e00dc0684c7ddf127066a76bb",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "W-live",
-      "modelRefs": ["ExactWindow"]
+      "obligation": "C-order",
+      "modelRefs": ["RunOrder", "EdgesHeld"]
+    },
+    {
+      "path": "docs/product/blocks/B04.md",
+      "obligation": "C-order",
+      "modelRefs": ["RunOrder", "EdgesHeld", "FirstDeploymentReady"]
+    },
+    {
+      "path": "docs/product/blocks/B03.md",
+      "obligation": "C-inverse",
+      "modelRefs": ["EdgesHeld"]
+    },
+    {
+      "path": "docs/product/blocks/B01.md",
+      "obligation": "C-inverse",
+      "modelRefs": ["EdgesHeld"]
+    },
+    {
+      "path": "docs/product/blocks/B05.md",
+      "obligation": "C-inverse",
+      "modelRefs": ["EdgesHeld"]
+    },
+    {
+      "path": ".github/workflows/check.yml",
+      "obligation": "C-inverse",
+      "modelRefs": ["EdgesHeld"]
     },
     {
       "path": "docs/product/programme.md",
-      "obligation": "W-live",
-      "modelRefs": ["ExactWindow"]
+      "obligation": "C-edges",
+      "modelRefs": ["RunOrder", "EdgesHeld", "FirstDeploymentReady"]
     },
     {
       "path": "docs/product/decision-log.md",
-      "obligation": "W-live",
-      "modelRefs": ["ExactWindow"]
+      "obligation": "C-log",
+      "modelRefs": ["RunOrder", "EdgesHeld", "FirstDeploymentReady"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "W-live",
-      "modelRefs": ["ExactWindow"]
+      "obligation": "C-order",
+      "modelRefs": ["RunOrder", "EdgesHeld"]
+    },
+    {
+      "path": "tooling/forecast/graph.ts",
+      "obligation": "C-order",
+      "modelRefs": ["RunOrder"]
+    },
+    {
+      "path": "tooling/forecast/graph.test.ts",
+      "obligation": "C-edges",
+      "modelRefs": ["RunOrder", "EdgesHeld", "FirstDeploymentReady"]
     },
     {
       "path": "tooling/docs-check.test.ts",
-      "obligation": "W-live",
-      "modelRefs": ["ExactWindow"]
+      "obligation": "C-mirror",
+      "modelRefs": ["EdgesHeld"]
     },
     {
-      "path": "formal/wave-windows/*",
-      "obligation": "W-live",
-      "modelRefs": ["ExactWindow"]
+      "path": "tooling/b03-preservation.test.ts",
+      "obligation": "C-preserve",
+      "modelRefs": ["EdgesHeld"]
+    },
+    {
+      "path": "formal/b04-chain/*",
+      "obligation": "C-order",
+      "modelRefs": ["RunOrder", "EdgesHeld", "FirstDeploymentReady"]
     }
   ],
   "domain": {
     "context": "Programme",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/docs-check/read.ts",
-      "symbol": "Docs"
+      "path": "tooling/forecast/graph.ts",
+      "symbol": "Graph"
     },
-    "terms": ["Session", "Block", "Gate"],
+    "terms": ["Block", "Session", "Ticket", "Lane"],
     "invariants": [
       {
-        "name": "ExactWindow",
-        "modelRef": "ExactWindow"
+        "name": "RunOrder",
+        "modelRef": "RunOrder"
+      },
+      {
+        "name": "EdgesHeld",
+        "modelRef": "EdgesHeld"
+      },
+      {
+        "name": "FirstDeploymentReady",
+        "modelRef": "FirstDeploymentReady"
       }
     ],
     "adrs": [
@@ -55,8 +103,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/wave-windows/spec-drift.json",
-      "criteria": ["W-live", "W-boundary", "W-ahead"]
+      "matrix": "formal/b04-chain/spec-drift.json",
+      "criteria": ["C-order", "C-edges", "C-mirror", "C-inverse", "C-shape", "C-log", "C-preserve"]
     }
   },
   "category": {
@@ -65,125 +113,131 @@
     },
     "objects": [
       {
-        "name": "BriefInputs",
+        "name": "PlanInputs",
         "link": {
-          "path": "tooling/docs-check/read.ts",
-          "symbol": "Docs"
+          "path": "tooling/forecast/graph.ts",
+          "symbol": "Rules"
         }
       },
       {
-        "name": "Diagnostics",
+        "name": "ForecastGraph",
         "link": {
-          "path": "tooling/docs-check/briefs.ts",
-          "symbol": "checkBriefShape"
+          "path": "tooling/forecast/graph.ts",
+          "symbol": "Graph"
         }
       }
     ],
     "arrows": [
       {
-        "name": "checkBriefShape",
-        "from": "BriefInputs",
-        "to": "Diagnostics",
+        "name": "parseGraph",
+        "from": "PlanInputs",
+        "to": "ForecastGraph",
         "link": {
-          "path": "tooling/docs-check/briefs.ts",
-          "symbol": "checkBriefShape"
+          "path": "tooling/forecast/graph.ts",
+          "symbol": "parseGraph"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Structural equality of ordered diagnostic strings for the same parsed Docs and date.",
+    "equality": "Structural equality of the parsed sessions, queues, milestones and tickets for the same programme, briefs and rules.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "This single pure arrow declares no custom composition, functor, or monad. Existing typed controls check the window predicate separately."
+        "reason": "This single pure arrow declares no custom composition, functor, or monad. Existing typed controls check the parsed B04 order and edges separately."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "This single pure arrow declares no custom composition, functor, or monad. Existing typed controls check the window predicate separately."
+        "reason": "This single pure arrow declares no custom composition, functor, or monad. Existing typed controls check the parsed B04 order and edges separately."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "This single pure arrow declares no custom composition, functor, or monad. Existing typed controls check the window predicate separately."
+        "reason": "This single pure arrow declares no custom composition, functor, or monad. Existing typed controls check the parsed B04 order and edges separately."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "This single pure arrow declares no custom composition, functor, or monad. Existing typed controls check the window predicate separately."
+        "reason": "This single pure arrow declares no custom composition, functor, or monad. Existing typed controls check the parsed B04 order and edges separately."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "This single pure arrow declares no custom composition, functor, or monad. Existing typed controls check the window predicate separately."
+        "reason": "This single pure arrow declares no custom composition, functor, or monad. Existing typed controls check the parsed B04 order and edges separately."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "This single pure arrow declares no custom composition, functor, or monad. Existing typed controls check the window predicate separately."
+        "reason": "This single pure arrow declares no custom composition, functor, or monad. Existing typed controls check the parsed B04 order and edges separately."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "This single pure arrow declares no custom composition, functor, or monad. Existing typed controls check the window predicate separately."
+        "reason": "This single pure arrow declares no custom composition, functor, or monad. Existing typed controls check the parsed B04 order and edges separately."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "This single pure arrow declares no custom composition, functor, or monad. Existing typed controls check the window predicate separately."
+        "reason": "This single pure arrow declares no custom composition, functor, or monad. Existing typed controls check the parsed B04 order and edges separately."
       }
     ],
-    "typedWitness": "tooling/docs-check.test.ts"
+    "typedWitness": "tooling/forecast/graph.test.ts"
   },
   "abstraction": {
-    "hides": "The working-day comparison of a stub brief with its wave's forecast start.",
-    "callersKnow": ["Supply the parsed Docs of the tree.", "Supply today's Europe/London date."],
-    "deletionTest": "Deleting checkBriefShape would move the stub lead-time rule into each caller. No wrapper is introduced.",
+    "hides": "The B04 run order and the session and ticket edges that the B04 Depends on cell and RULES.runOrder declare.",
+    "callersKnow": [
+      "Supply programme.md and every brief as text.",
+      "Read each session's deps and each ticket's gated sessions from the Graph."
+    ],
+    "deletionTest": "Deleting parseGraph would move the run-order and Depends-on rules into the scheduler and into each test. No wrapper is introduced.",
     "alternatives": [
       {
-        "name": "New runtime witness",
-        "rejectedBecause": "The existing leg and its typed tests already exercise this predicate."
+        "name": "Model the Monte Carlo scheduler",
+        "rejectedBecause": "The change edits one run order and the declared edges, not the scheduling rule. The schedule tests already control the scheduler."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/docs-check/briefs.ts",
-          "symbol": "checkBriefShape"
+          "path": "tooling/forecast/graph.ts",
+          "symbol": "parseGraph"
         },
-        "modelAction": "Validate"
+        "modelAction": "Merge"
       }
     ],
     "omitted": [
-      "The parse of briefs and programme tables, the wave lookup and the working-day count remain implementation controls.",
-      "Other programme text and other decision-log rows are preserved by the bounded diff, not a general document semantics claim."
+      "The forecast reads T5, T6 and T7 as need-by dates in Graph.tickets. The model reads them as gates that the owner resolves.",
+      "The parse of the programme and brief tables, the B05 lane chain and the other blocks remain implementation controls.",
+      "Other programme, brief and decision-log text is preserved by the bounded diff, not by a general document semantics claim."
     ]
   },
   "model": {
-    "module": "formal/wave-windows/WaveWindows.tla",
-    "config": "formal/wave-windows/WaveWindows.cfg",
+    "module": "formal/b04-chain/B04Chain.tla",
+    "config": "formal/b04-chain/B04Chain.cfg",
     "dependencies": [],
-    "bounds": ["Full briefs and stubs with 3, 5, 6 and 30 working days to the wave start."],
+    "bounds": [
+      "The nine B04 Sessions in run order and the four gates T5, T6, T7 and B03/S3, in every resolution order."
+    ],
     "fairness": [],
-    "invariants": ["TypeOK", "ExactWindow"],
+    "invariants": ["TypeOK", "RunOrder", "EdgesHeld", "FirstDeploymentReady"],
     "properties": []
   },
   "negative": {
-    "file": "formal/wave-windows/WaveWindows.tla",
-    "action": "Validate",
-    "original": "accepted' = Clear",
-    "replacement": "accepted' = TRUE",
-    "defect": "Every brief passes, including a stub inside its wave's window.",
+    "file": "formal/b04-chain/B04Chain.tla",
+    "action": "Merge",
+    "original": "Edge(Order[i]) \\subseteq done",
+    "replacement": "TRUE",
+    "defect": "A Session merges before an owner account or B03/S3 that its Depends on cell names.",
     "expect": {
       "kind": "invariant",
-      "name": "ExactWindow"
+      "name": "EdgesHeld"
     }
   },
   "limits": [
-    "Finite selected validation safety only. No hosted CI, runtime, readiness, Shipping, or merge proof.",
-    "The model assumes a correct parse, wave lookup and working-day count. Normal gates check their implementation separately.",
-    "The forecast starts come from one fixed-rate scheduler run, not a measured forecast. Decision #455 owns the commitments."
+    "Finite selected scheduling safety only. No hosted CI, runtime, deployment, readiness, Shipping, or merge proof.",
+    "The model assumes a correct parse of the B04 Depends on cell and Sessions list. The graph and docs-check controls check that parse separately.",
+    "The model does not prove that a hosted Session works. Each Session's Gate proves that when the Session runs."
   ]
 }
