@@ -15,11 +15,17 @@ const KEY: SpacePrincipal = {
   disabledTools: [],
 };
 
+function principalOf(as: string | undefined): SpacePrincipal | null {
+  if (as === "key") return KEY;
+  if (as === "none") return null;
+  return OWNER;
+}
+
 function limitedApp(clock: { now: number }) {
   return new Hono<{ Variables: AuthVariables }>()
     .use(requestId())
     .use(async (c, next) => {
-      c.set("principal", c.req.header("x-as") === "key" ? KEY : OWNER);
+      c.set("principal", principalOf(c.req.header("x-as")));
       await next();
     })
     .use(rateLimit({ limit: 60, windowMs: 60_000, now: () => clock.now }))
@@ -57,6 +63,14 @@ describe("rateLimit, 60 a minute per principal", () => {
     clock.now = 180_000;
 
     expect([before.at(-1), ...(await burst(app, 1))]).toEqual([429, 200]);
+  });
+
+  test("a call with no principal passes to its Door and is not counted", async () => {
+    const app = limitedApp({ now: 0 });
+
+    expect([...(await burst(app, 61, "none")), ...(await burst(app, 1))]).toEqual(
+      Array(62).fill(200),
+    );
   });
 
   test("another principal's calls do not count against the caller", async () => {
