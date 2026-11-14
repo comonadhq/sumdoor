@@ -153,6 +153,7 @@ export function laneEnv(bases: StackBases): ReadonlyMap<string, string> {
     ["NECH_CORS_ORIGINS", laneOrigin(bases)],
     ["NECH_WEBSITE_PORT", String(app.website)],
     ["NECH_DASHBOARD_PORT", String(app.dashboard)],
+    ["NEXT_PUBLIC_API_URL", `http://localhost:${app.api}`],
   ]);
 }
 

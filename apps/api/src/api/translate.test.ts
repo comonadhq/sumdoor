@@ -148,16 +148,12 @@ describe("openApiDocument", () => {
     ]);
   });
 
-  test("each operation carries its tRPC path, its scope, its schemas and the D7 error rows", () => {
+  test("each operation carries its tRPC path, its scope, its schemas and the D7 error rows, with 409 on a mutation only", () => {
     const error = { $ref: "#/components/responses/Error" };
-    const errors = {
-      "400": error,
-      "401": error,
-      "403": error,
-      "404": error,
-      "429": { $ref: "#/components/responses/RateLimited" },
-      "500": error,
-    };
+    const rateLimited = { $ref: "#/components/responses/RateLimited" };
+    const queryErrors = { "400": error, "401": error, "403": error, "404": error };
+    const errors = { ...queryErrors, "429": rateLimited, "500": error };
+    const mutationErrors = { ...queryErrors, "409": error, "429": rateLimited, "500": error };
     const byId = [{ name: "id", in: "path" as const, required: true, schema: { type: "string" } }];
 
     expect([document.servers, document.paths["/v1/things/{id}"]]).toEqual([
@@ -207,7 +203,7 @@ describe("openApiDocument", () => {
               description: "Rename a thing",
               content: { "application/json": { schema: {} } },
             },
-            ...errors,
+            ...mutationErrors,
           },
         },
       },

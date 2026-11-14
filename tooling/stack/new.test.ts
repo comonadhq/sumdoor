@@ -283,6 +283,7 @@ const LANE_ENV = [
   "NECH_CORS_ORIGINS=http://localhost:3591",
   "NECH_WEBSITE_PORT=3590",
   "NECH_DASHBOARD_PORT=3591",
+  "NEXT_PUBLIC_API_URL=http://localhost:3592",
   "",
 ].join("\n");
 const PORT_MAP = [
