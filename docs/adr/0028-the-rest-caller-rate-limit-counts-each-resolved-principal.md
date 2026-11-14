@@ -11,7 +11,7 @@
 
 ## Context
 
-**What:** the keys of the caller layer of the REST rate limit on `/v1`. **Why:** ADR 0006 D2 keys the caller layer on a hash of an opaque token. It also puts each bearer that it cannot verify in one `unverified` bucket for each address. The B05 brief keys the limit by principal, and B05/S2 built it that way (DS-19). PR #458 wrote the change as an in-place block under ADR 0006 D2. But ADR 0006 had a `Landed:` line, and DZ-68 stated those keys, so ADR 0010 D6 puts the change in a new record. **How:** the caller layer counts each resolved principal (§D1). A bearer that does not resolve gets 401 before the caller layer, and no window counts it (§D2). The address layer of ADR 0006 D2 does not change, and B31/S7 lands it.
+**What:** the keys of the caller layer of the REST rate limit on `/v1`. **Why:** ADR 0006 D2 keys the caller layer on a hash of an opaque token. It also puts each bearer that it cannot verify in one `unverified` bucket for each address. The B05 brief keys the limit by principal, and B05/S2 built it that way (DS-19). PR #458 wrote the change as an in-place block under ADR 0006 D2. But ADR 0006 had a `Landed:` line, and DZ-68 stated those keys, so ADR 0010 D6 puts the change in a new record. **How:** the caller layer counts each resolved principal (§D1). A bearer that does not resolve gets 401 before the caller layer, and no window counts it (§D2). §D3 gives the address layer of ADR 0006 D2 its number and lands it in B04/S1.
 
 Verified today:
 
@@ -63,7 +63,7 @@ The owner decided it on 2026-11-14 (DZ-97). It amends ADR 0006 D2, which gave th
 
 - **Keep the in-place block under ADR 0006 D2.** Rejected: ADR 0006 had a `Landed:` line, and DZ-68 stated the keys. ADR 0010 D6 allows the in-place form only for a correction that leaves the decision intact.
 - **Key an OAuth token by its sha256, as ADR 0006 D2 says.** Rejected by DS-19: with that key, each refresh opens a new window.
-- **Keep one `unverified` bucket for each address in the caller layer.** Rejected by DS-19: the bearer gets 401 before any count, and a limit for each address belongs to the address layer of B31/S7.
+- **Keep one `unverified` bucket for each address in the caller layer.** Rejected by DS-19: the bearer gets 401 before any count, and a limit for each address belongs to the address layer of §D3.
 
 ## Open questions
 
