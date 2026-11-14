@@ -49,7 +49,7 @@ Implements DZ-95. It amends DZ-87 and DZ-92 for docs PRs. A docs PR is a PR whos
 The owner's words give a docs PR `docs:check` and one review. The board added the targeted re-check. It follows from the exact-tree rule of `REVIEW.md` §6, because each fix commit after the review needs a step on the new head.
 
 - `bun run docs:check` passes on the head.
-- One independent reviewer reviews the PR. The session fixes each finding in its own commit.
+- One independent reviewer reviews the PR. The session fixes each non-Critical finding in its own commit. A Critical finding blocks the PR, as §D1 says.
 - One targeted re-check of those fixes runs on the new head. It has the outcomes of §D1. A Critical finding blocks, and a non-Critical finding that recurs after its fix becomes a ticket.
 - No full hardening run applies. The review and the re-check post their `## Hardening <n>` comments (`REVIEW.md` §0).
 

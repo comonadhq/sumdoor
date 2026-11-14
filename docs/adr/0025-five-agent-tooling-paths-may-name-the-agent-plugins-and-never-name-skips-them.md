@@ -5,7 +5,7 @@
 - **Deciders:** Alex (owner)
 - **Implements:** DZ-88 (only the agent tooling paths can name the agent plugins)
 - **Amends:** 0001 — ADR 0001 D1 and D2, for the five paths of §D1 only. Those paths can name the agent plugins, hold the MIT notices of the text they quote and take their text from the agent tooling writer. The `never-name` leg skips them. The other decisions of ADR 0001 do not change.
-- **Amended by:** 0026 — candidate evidence ownership; the five tooling paths and generated settings stay unchanged; 0027 (DZ-95) — §D4: a run with blocking findings after two iterations gets one targeted re-check, not the board
+- **Amended by:** 0026 — candidate evidence ownership; the five tooling paths and generated settings stay unchanged; 0027 (DZ-95) — §D4: a run with only non-Critical blocking findings after two iterations gets one targeted re-check, not the board
 - **Builds on:** 0001 (D1 the origin rule, D2 the naming rule, D3 `NOTICE.md`), 0010 (D6 changing a decision), 0024 (the `## Hardening <n>` record of DZ-87)
 - **Landed:** in part · B03 — §D1's skip inside the `never-name` leg of `docs:check`, and §D2's `forbidden-words` leg over `docs/agents/` (B03/S1); W0 spine — §D1, §D2, §D3 and §D4 (this record's PR, 2026-10-18)
 - **Context:** — (programme-wide)
