@@ -103,6 +103,11 @@ For the B05/S2 doors registry, `buildRegistry` maps a tRPC router to the ordered
 `apps/api/src/api/translate.test.ts` is their compiled typed witness.
 They use structural equality and introduce no custom composition, functor, or monad.
 
+For B05/S2b, `portalOnlyProblems` maps the `PortalOnlyRow` list to ordered problem strings without effects.
+`postQueryPaths` maps the registry document to the tRPC paths of the Doors whose REST method is POST, without effects.
+`packages/permissions/src/verify.test.ts` and `apps/dashboard/src/trpc/links.test.ts` are their compiled typed witnesses.
+They use structural equality and introduce no custom composition, functor, or monad.
+
 > **Note 2026-11-14, S0 — the review loop of DZ-95.**
 > Source: ADR 0027 D3, `formal/review-loop/contract.md` and PR #459.
 > `proofScope` maps `ChangedPaths` to a `ProofScope` without effects.
@@ -128,6 +133,10 @@ For the B04 chain, the B04 session order, deps and ticket gates of `parseGraph` 
 For the B05/S2 doors registry, the scope, procedure type, and exposure checks of `buildRegistry` correspond to `Build`.
 `formal/b05-registry/Registry.tla`, `formal/b05-registry/Registry.cfg`, and `formal/b05-registry/spec-drift.json` record the finite correspondence and controls.
 ADR 0006 D1 and D2 govern the registry. §D4 above ratified ADR 0006, which stays Proposed.
+
+For the B05/S2b onboarding gate, `requireOnboarded` on the ladder corresponds to `Gated`, and `updateProfile` with its stamp of `onboarded_at` corresponds to `Update`.
+`formal/b05-onboarding/Onboarding.tla`, `formal/b05-onboarding/Onboarding.cfg`, and `formal/b05-onboarding/spec-drift.json` record the finite correspondence and controls.
+ADR 0006 D1 and D7 and DZ-77 govern the gate. §D4 above ratified ADR 0006, which stays Proposed.
 
 > **Note 2026-11-14, S0 — the review loop of DZ-95.**
 > Source: ADR 0027 D3, `formal/review-loop/contract.md` and PR #459.

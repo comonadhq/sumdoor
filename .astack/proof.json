@@ -1,101 +1,219 @@
 {
   "version": 1,
-  "change": "Remove test cases that cannot fail for a real defect",
-  "base": "88147edcd51ea9d6549cf97f2bf258060e560897",
+  "change": "Portal-only list, profile Doors, the onboarding gate and the dashboard tRPC client",
+  "base": "dd7faa936961a77ac7db6120b067750f4ba5cefb",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "CUT-caught",
-      "modelRefs": ["Caught"]
+      "obligation": "O-gate",
+      "modelRefs": ["GateExact", "StampedExactly"]
     },
     {
-      "path": "docs/adr/0010-adr-process.md",
-      "obligation": "CUT-caught",
-      "modelRefs": ["Caught"]
+      "path": "formal/b05-onboarding/*",
+      "obligation": "O-gate",
+      "modelRefs": ["GateExact", "StampedExactly"]
     },
     {
-      "path": "docs/product/decision-log.md",
-      "obligation": "CUT-log",
-      "modelRefs": ["Caught"]
+      "path": "apps/api/src/trpc/init.ts",
+      "obligation": "O-gate",
+      "modelRefs": ["GateExact"]
     },
     {
-      "path": "formal/test-cuts/*",
-      "obligation": "CUT-caught",
-      "modelRefs": ["Caught", "NamedStay"]
+      "path": "apps/api/src/api/meta.ts",
+      "obligation": "O-gate",
+      "modelRefs": ["GateExact"]
     },
     {
-      "path": "packages/supabase/supabase/tests/*.test.sql",
-      "obligation": "CUT-caught",
-      "modelRefs": ["Caught", "NamedStay"]
+      "path": "apps/api/src/api/errors.ts",
+      "obligation": "O-gate",
+      "modelRefs": ["GateExact"]
     },
     {
-      "path": "packages/db/src/vocabularies.test.ts",
-      "obligation": "CUT-caught",
-      "modelRefs": ["Caught"]
+      "path": "apps/api/src/api/translate.ts",
+      "obligation": "O-gate",
+      "modelRefs": ["GateExact"]
     },
     {
-      "path": "packages/ui/src/styles/*.test.ts",
-      "obligation": "CUT-caught",
-      "modelRefs": ["Caught"]
+      "path": "apps/api/src/api/translate.test.ts",
+      "obligation": "O-gate",
+      "modelRefs": ["GateExact"]
     },
     {
-      "path": "tooling/*.test.ts",
-      "obligation": "CUT-caught",
-      "modelRefs": ["Caught"]
+      "path": "apps/api/src/__snapshots__/openapi.json",
+      "obligation": "O-gate",
+      "modelRefs": ["GateExact"]
     },
     {
-      "path": "tooling/forecast/*.test.ts",
-      "obligation": "CUT-caught",
-      "modelRefs": ["Caught"]
+      "path": "apps/api/src/__tests__/harness.ts",
+      "obligation": "O-gate",
+      "modelRefs": ["GateExact"]
     },
     {
-      "path": "tooling/stack/derive-schema.test.ts",
-      "obligation": "CUT-caught",
-      "modelRefs": ["Caught"]
+      "path": "apps/api/src/__tests__/profile.test.ts",
+      "obligation": "O-gate",
+      "modelRefs": ["GateExact", "StampedExactly"]
+    },
+    {
+      "path": "apps/api/src/__tests__/persona.test.ts",
+      "obligation": "P-read",
+      "modelRefs": ["StampedExactly"]
+    },
+    {
+      "path": "apps/api/src/services/access/profile.ts",
+      "obligation": "O-stamp",
+      "modelRefs": ["StampedExactly"]
+    },
+    {
+      "path": "apps/api/src/trpc/routers/profile.ts",
+      "obligation": "P-read",
+      "modelRefs": ["StampedExactly"]
+    },
+    {
+      "path": "apps/api/src/trpc/routers/_app.ts",
+      "obligation": "P-locked",
+      "modelRefs": ["StampedExactly"]
+    },
+    {
+      "path": "apps/api/package.json",
+      "obligation": "P-read",
+      "modelRefs": ["GateExact"]
+    },
+    {
+      "path": "package.json",
+      "obligation": "V-reason",
+      "modelRefs": ["GateExact"]
+    },
+    {
+      "path": "packages/permissions/package.json",
+      "obligation": "V-reason",
+      "modelRefs": ["GateExact"]
+    },
+    {
+      "path": "packages/permissions/src/*",
+      "obligation": "V-reason",
+      "modelRefs": ["GateExact"]
+    },
+    {
+      "path": "apps/dashboard/package.json",
+      "obligation": "H-hydrate",
+      "modelRefs": ["GateExact"]
+    },
+    {
+      "path": "apps/dashboard/playwright.config.ts",
+      "obligation": "H-hydrate",
+      "modelRefs": ["GateExact"]
+    },
+    {
+      "path": "apps/dashboard/e2e/*",
+      "obligation": "H-hydrate",
+      "modelRefs": ["GateExact"]
+    },
+    {
+      "path": "apps/dashboard/src/app/[locale]/(app)/*",
+      "obligation": "H-hydrate",
+      "modelRefs": ["GateExact"]
+    },
+    {
+      "path": "apps/dashboard/src/trpc/*",
+      "obligation": "H-hydrate",
+      "modelRefs": ["GateExact"]
+    },
+    {
+      "path": "bun.lock",
+      "obligation": "H-hydrate",
+      "modelRefs": ["GateExact"]
+    },
+    {
+      "path": "NOTICE.md",
+      "obligation": "H-hydrate",
+      "modelRefs": ["GateExact"]
+    },
+    {
+      "path": "tooling/stack/render.ts",
+      "obligation": "H-hydrate",
+      "modelRefs": ["GateExact"]
+    },
+    {
+      "path": "tooling/stack/render.test.ts",
+      "obligation": "H-hydrate",
+      "modelRefs": ["GateExact"]
     },
     {
       "path": "tooling/stack/new.test.ts",
-      "obligation": "CUT-caught",
-      "modelRefs": ["Caught"]
+      "obligation": "H-hydrate",
+      "modelRefs": ["GateExact"]
     },
     {
-      "path": "tooling/stack/schema-drift.test.ts",
-      "obligation": "CUT-kept",
-      "modelRefs": ["Caught", "NamedStay"]
+      "path": "docs/RUNBOOK.md",
+      "obligation": "H-hydrate",
+      "modelRefs": ["GateExact"]
     },
     {
-      "path": "tooling/stack/schema-drift.ts",
-      "obligation": "CUT-caught",
-      "modelRefs": ["NamedStay"]
+      "path": "docs/DEPLOYMENT.md",
+      "obligation": "H-hydrate",
+      "modelRefs": ["GateExact"]
+    },
+    {
+      "path": "docs/product/blocks/B05.md",
+      "obligation": "O-gate",
+      "modelRefs": ["GateExact"]
+    },
+    {
+      "path": "docs/adr/0010-adr-process.md",
+      "obligation": "O-gate",
+      "modelRefs": ["GateExact"]
+    },
+    {
+      "path": "docs/product/pending/alex-b05-s2b-profile-doors.md",
+      "obligation": "O-gate",
+      "modelRefs": ["GateExact"]
+    },
+    {
+      "path": "docs/adr/0006-one-annotated-procedure-four-doors-registry-is-the-only-openapi-generator.md",
+      "obligation": "O-gate",
+      "modelRefs": ["GateExact"]
     }
   ],
   "domain": {
-    "context": "Programme gates",
+    "context": "Access and tenancy",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/gates.ts",
-      "symbol": "Result"
+      "path": "apps/api/src/services/access/profile.ts",
+      "symbol": "Profile"
     },
-    "terms": ["Gate", "Gate run", "Session"],
+    "terms": ["Space", "User", "Onboarding", "Base currency", "Home country"],
     "invariants": [
       {
-        "name": "Caught",
-        "modelRef": "Caught"
+        "name": "StampedExactly",
+        "modelRef": "StampedExactly"
       },
       {
-        "name": "NamedStay",
-        "modelRef": "NamedStay"
+        "name": "GateExact",
+        "modelRef": "GateExact"
+      },
+      {
+        "name": "NeverCleared",
+        "modelRef": "NeverCleared"
       }
     ],
     "adrs": [
       {
         "file": "docs/adr/0010-adr-process.md",
-        "decision": "D3"
+        "decision": "D4"
       }
     ],
     "controls": {
-      "matrix": "formal/test-cuts/spec-drift.json",
-      "criteria": ["CUT-caught", "CUT-kept", "CUT-log"]
+      "matrix": "formal/b05-onboarding/spec-drift.json",
+      "criteria": [
+        "O-gate",
+        "O-stamp",
+        "P-read",
+        "P-scope",
+        "P-locked",
+        "P-options",
+        "V-reason",
+        "H-hydrate"
+      ]
     }
   },
   "category": {
@@ -104,129 +222,134 @@
     },
     "objects": [
       {
-        "name": "TableModels",
+        "name": "PortalOnlyRows",
         "link": {
-          "path": "tooling/stack/derive-schema.ts",
-          "symbol": "TableModel"
+          "path": "packages/permissions/src/portal-only.ts",
+          "symbol": "PortalOnlyRow"
         }
       },
       {
-        "name": "Differences",
+        "name": "Problems",
         "link": {
-          "path": "tooling/stack/schema-drift.ts",
-          "symbol": "diffModels"
+          "path": "packages/permissions/src/verify.ts",
+          "symbol": "portalOnlyProblems"
         }
       }
     ],
     "arrows": [
       {
-        "name": "diffModels",
-        "from": "TableModels",
-        "to": "Differences",
+        "name": "portalOnlyProblems",
+        "from": "PortalOnlyRows",
+        "to": "Problems",
         "link": {
-          "path": "tooling/stack/schema-drift.ts",
-          "symbol": "diffModels"
+          "path": "packages/permissions/src/verify.ts",
+          "symbol": "portalOnlyProblems"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Structural equality of the ordered difference strings for the same two lists of table models.",
+    "equality": "Structural equality of problem lists for the same Portal-only rows.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "This single pure arrow declares no custom composition, functor, or monad. The schema-drift controls check diffModels separately."
+        "reason": "These arrows declare no custom composition, functor or monad. Ordinary function calls compose them."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "This single pure arrow declares no custom composition, functor, or monad. The schema-drift controls check diffModels separately."
+        "reason": "These arrows declare no custom composition, functor or monad. Ordinary function calls compose them."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "This single pure arrow declares no custom composition, functor, or monad. The schema-drift controls check diffModels separately."
+        "reason": "These arrows declare no custom composition, functor or monad. Ordinary function calls compose them."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "This single pure arrow declares no custom composition, functor, or monad. The schema-drift controls check diffModels separately."
+        "reason": "These arrows declare no custom composition, functor or monad. Ordinary function calls compose them."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "This single pure arrow declares no custom composition, functor, or monad. The schema-drift controls check diffModels separately."
+        "reason": "These arrows declare no custom composition, functor or monad. Ordinary function calls compose them."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "This single pure arrow declares no custom composition, functor, or monad. The schema-drift controls check diffModels separately."
+        "reason": "These arrows declare no custom composition, functor or monad. Ordinary function calls compose them."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "This single pure arrow declares no custom composition, functor, or monad. The schema-drift controls check diffModels separately."
+        "reason": "These arrows declare no custom composition, functor or monad. Ordinary function calls compose them."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "This single pure arrow declares no custom composition, functor, or monad. The schema-drift controls check diffModels separately."
+        "reason": "These arrows declare no custom composition, functor or monad. Ordinary function calls compose them."
       }
     ],
-    "typedWitness": "tooling/stack/schema-drift.test.ts"
+    "typedWitness": "packages/permissions/src/verify.test.ts"
   },
   "abstraction": {
-    "hides": "Which remaining test catches each defect class of a removed case, and which listed case is the only catcher of its class.",
+    "hides": "The onboarding check that every gated mutation runs, and the stamp of onboarded_at in the profile write.",
     "callersKnow": [
-      "Read the cut table of the PR body for each listed case and its catcher.",
-      "Run bun run test with pgTAP on a local stack to run the remaining catchers."
+      "Mark a Door that must run before onboarding with .meta({ preOnboarding: true }).",
+      "Read the 409 CONFLICT body with reason onboarding_incomplete."
     ],
-    "deletionTest": "Deleting diffModels would move the shape comparison of check 2 into each pgTAP file as restated column lists. No wrapper is introduced.",
+    "deletionTest": "Deleting the gate would move the onboarding check into each mutation Door. No wrapper is added.",
     "alternatives": [
       {
-        "name": "Model each of the 117 listed cases",
-        "rejectedBecause": "The state space grows with every case, and the defect classes, not the case count, carry the claim."
+        "name": "A check in each Door",
+        "rejectedBecause": "DZ-77 puts the gate on the ladder, so a new Door cannot forget it."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/stack/schema-drift.ts",
-          "symbol": "diffModels"
+          "path": "apps/api/src/trpc/init.ts",
+          "symbol": "requireOnboarded"
         },
-        "modelAction": "Cut"
+        "modelAction": "Gated"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/access/profile.ts",
+          "symbol": "updateProfile"
+        },
+        "modelAction": "Update"
       }
     ],
     "omitted": [
-      "The model reads a defect class as a label. The review in the PR body gives each case its classes.",
-      "The cases in apps and formal stay, and a later Session folds them.",
-      "The merge-verdict cases stay. A Session folds them when it touches their file."
+      "The REST and tRPC transport, the Portal-only list, the Base currency lock and the server render have normal tests, not a model."
     ]
   },
   "model": {
-    "module": "formal/test-cuts/TestCuts.tla",
-    "config": "formal/test-cuts/TestCuts.cfg",
+    "module": "formal/b05-onboarding/Onboarding.tla",
+    "config": "formal/b05-onboarding/Onboarding.cfg",
     "dependencies": [],
-    "bounds": ["Six listed classes and two named remaining tests, in every cut order."],
+    "bounds": ["One User, every order of profile updates and gated mutations."],
     "fairness": [],
-    "invariants": ["TypeOK", "Caught", "NamedStay"],
+    "invariants": ["TypeOK", "StampedExactly", "GateExact", "NeverCleared"],
     "properties": []
   },
   "negative": {
-    "file": "formal/test-cuts/TestCuts.tla",
-    "action": "Cut",
-    "original": "Catches(t) \\subseteq UNION {Catches(k) : k \\in suite \\ {t}}",
-    "replacement": "TRUE",
-    "defect": "A listed case is removed although no other test in the suite catches its defect class.",
+    "file": "formal/b05-onboarding/Onboarding.tla",
+    "action": "Gated",
+    "original": "gated' = IF onboarded THEN \"admitted\" ELSE \"refused\"",
+    "replacement": "gated' = \"admitted\"",
+    "defect": "The rung admits a gated mutation of a User who is not onboarded.",
     "expect": {
       "kind": "invariant",
-      "name": "Caught"
+      "name": "GateExact"
     }
   },
   "limits": [
-    "Finite selected safety of the cut rule only. No hosted CI, runtime, readiness, Shipping, or merge proof.",
-    "The model assumes that the review gives each case its true defect classes. The remaining tests run separately in bun run test and pgTAP.",
-    "The model does not prove that a remaining test is strong. Its own planted controls prove that."
+    "Finite onboarding safety only. No hosted CI, runtime, readiness, Shipping or merge proof.",
+    "The model assumes that profile.update is the only writer of the home country, the Base currency and onboarded_at.",
+    "The profile Doors, the Portal-only list and the dashboard render have tests only."
   ]
 }

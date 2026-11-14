@@ -187,15 +187,16 @@ export type OpenApiDocument = {
 
 const ERROR_RESPONSE = { $ref: "#/components/responses/Error" };
 
-// Source: ADR 0006 D7, the rows that this API answers today.
-const ERROR_RESPONSES = {
+// Source: ADR 0006 D7, the rows that this API answers today. Only a mutation answers 409.
+const errorResponsesOf = (type: Door["type"]) => ({
   "400": ERROR_RESPONSE,
   "401": ERROR_RESPONSE,
   "403": ERROR_RESPONSE,
   "404": ERROR_RESPONSE,
+  ...(type === "mutation" ? { "409": ERROR_RESPONSE } : {}),
   "429": { $ref: "#/components/responses/RateLimited" },
   "500": ERROR_RESPONSE,
-};
+});
 
 const ERROR_BODY = {
   "application/json": { schema: { $ref: "#/components/schemas/Error" } },
@@ -295,7 +296,7 @@ function operationOf(door: Door): {
         description: door.rest.summary,
         content: { "application/json": { schema: output?.schema ?? {} } },
       },
-      ...ERROR_RESPONSES,
+      ...errorResponsesOf(door.type),
     },
   };
   return { operation, schemas: { ...placedInput?.schemas, ...output?.schemas } };

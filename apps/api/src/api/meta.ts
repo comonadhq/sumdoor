@@ -25,6 +25,7 @@ export const DOOR_META = z.strictObject({
   rest: REST.optional(),
   mcp: MCP.optional(),
   scope: z.enum(SCOPES, { error: (issue) => `unknown scope ${String(issue.input)}` }).optional(),
+  preOnboarding: z.boolean().optional(),
 });
 
 export type DoorMeta = z.input<typeof DOOR_META>;

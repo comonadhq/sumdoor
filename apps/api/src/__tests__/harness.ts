@@ -69,14 +69,18 @@ export async function userRowOf(database: Database, userId: string): Promise<str
   return z.object({ snapshot: z.string() }).parse(row).snapshot;
 }
 
+function requireLocalStack(fixture: string): void {
+  const host = new URL(DATABASE_URL).hostname;
+  if (host !== "127.0.0.1" && host !== "localhost" && host !== "[::1]") {
+    throw new Error(`${fixture} requires a local test stack`);
+  }
+}
+
 export async function keepUserRow(
   database: Database,
   userId: string,
 ): Promise<() => Promise<void>> {
-  const host = new URL(DATABASE_URL).hostname;
-  if (host !== "127.0.0.1" && host !== "localhost" && host !== "[::1]") {
-    throw new Error("User fixture restoration requires a local test stack");
-  }
+  requireLocalStack("User fixture restoration");
   const snapshot = await userRowOf(database, userId);
   return async () => {
     if ((await userRowOf(database, userId)) !== snapshot) {
@@ -99,6 +103,30 @@ export async function keepUserRow(
     if ((await userRowOf(database, userId)) !== snapshot) {
       throw new Error("The complete borrowed User row was not restored");
     }
+  };
+}
+
+export type MintedUser = { readonly id: string; readonly drop: () => Promise<void> };
+
+export async function mintUser(email: string): Promise<MintedUser> {
+  requireLocalStack("A minted User");
+  const maintenance = openDatabase(loginAs("postgres", "postgres"));
+  const id = crypto.randomUUID();
+  await maintenance.execute(sql`insert into auth.users (instance_id, id, aud, role, email,
+      email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+      confirmation_token, recovery_token, email_change_token_new, email_change)
+    values ('00000000-0000-0000-0000-000000000000', ${id}, 'authenticated', 'authenticated',
+      ${email}, now(), '{"provider":"email","providers":["email"]}', '{}', now(), now(),
+      '', '', '', '')`);
+  return {
+    id,
+    drop: async () => {
+      try {
+        await maintenance.execute(sql`delete from auth.users where id = ${id}`);
+      } finally {
+        await maintenance.$client.end();
+      }
+    },
   };
 }
 

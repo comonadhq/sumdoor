@@ -10,7 +10,10 @@
     ],
     "catalog": {
       "@tailwindcss/postcss": "4.3.3",
+      "@tanstack/react-query": "5.105.0",
+      "@trpc/client": "11.19.0",
       "@trpc/server": "11.19.0",
+      "@trpc/tanstack-react-query": "11.19.0",
       "@types/bun": "1.4.2",
       "@types/node": "24.19.1",
       "@types/react": "19.3.0",
@@ -52,6 +55,7 @@
     "email:auth": "bun --no-env-file packages/email/src/render-auth.ts",
     "schema:derive": "bun tooling/stack/derive-schema.ts",
     "schema:drift": "bun tooling/stack/schema-drift.ts",
+    "permissions:verify": "bun packages/permissions/src/verify.ts",
     "forecast": "bun tooling/forecast.ts",
     "stack:new": "bun --no-env-file tooling/stack/new.ts",
     "stack:down": "bun --no-env-file tooling/stack/down.ts",

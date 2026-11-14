@@ -83,9 +83,36 @@ export const privateProcedure = publicProcedure.use(({ ctx, meta, next }) => {
 
 const NO_POOL = { database: undefined };
 
-export const spaceProcedure = privateProcedure.use(({ ctx, next }) =>
-  inTransaction(ctx.database, rlsContextStatement(ctx.principal), (db) =>
-    next({ ctx: { db, ...NO_POOL } }),
+// Source: DZ-77; ADR 0006 D7, gate 2.
+const ONBOARDING_INCOMPLETE = "onboarding_incomplete";
+
+const gatesOnboarding = (type: string, meta: DoorMeta | undefined) =>
+  type === "mutation" && meta?.preOnboarding !== true;
+
+async function requireOnboarded(db: Transaction, principal: SpacePrincipal): Promise<void> {
+  const [row] = await db.execute(sql`select onboarded_at is not null as onboarded
+    from public.users where id = ${principal.userId}`);
+  if (row?.onboarded !== true) {
+    throw doorError({ code: "CONFLICT", reason: ONBOARDING_INCOMPLETE });
+  }
+}
+
+type Rung = { readonly principal: SpacePrincipal; readonly type: string; readonly meta?: DoorMeta };
+
+function onboardedFirst<R>(rung: Rung, run: (db: Transaction) => Promise<R>) {
+  return async (db: Transaction): Promise<R> => {
+    if (gatesOnboarding(rung.type, rung.meta)) await requireOnboarded(db, rung.principal);
+    return run(db);
+  };
+}
+
+export const spaceProcedure = privateProcedure.use(({ ctx, meta, type, next }) =>
+  inTransaction(
+    ctx.database,
+    rlsContextStatement(ctx.principal),
+    onboardedFirst({ principal: ctx.principal, type, meta }, (db) =>
+      next({ ctx: { db, ...NO_POOL } }),
+    ),
   ),
 );
 
@@ -93,13 +120,17 @@ export function rowScoped<Row extends object, WireRow extends object>(
   rowInput: z.ZodType<Row, WireRow>,
   spaceOf: (service: Transaction, row: Row) => Promise<string | undefined>,
 ) {
-  return privateProcedure.input(rowInput).use(async ({ ctx, input, next }) => {
+  return privateProcedure.input(rowInput).use(async ({ ctx, input, meta, type, next }) => {
     const rowSpace = await asService(ctx.database, "read only", (service) =>
       spaceOf(service, input),
     );
     if (rowSpace !== ctx.principal.spaceId) throw doorError({ code: "FORBIDDEN" });
-    return inTransaction(ctx.database, rlsContextStatement(ctx.principal), (db) =>
-      next({ ctx: { db, ...NO_POOL } }),
+    return inTransaction(
+      ctx.database,
+      rlsContextStatement(ctx.principal),
+      onboardedFirst({ principal: ctx.principal, type, meta }, (db) =>
+        next({ ctx: { db, ...NO_POOL } }),
+      ),
     );
   });
 }
@@ -109,15 +140,17 @@ const accessModeOf = (type: string) => (type === "query" ? "read only" : "read w
 const isAal2Session = (principal: SpacePrincipal) =>
   principal.kind === "user" && principal.aal === "aal2";
 
-// TODO(B05/S2b): refuse the commit when a write left no afterMutation audit row (DS-8).
-export const privilegedProcedure = privateProcedure.use(({ ctx, type, next }) => {
+// TODO(B05/S6): refuse the commit when a write left no afterMutation audit row.
+export const privilegedProcedure = privateProcedure.use(({ ctx, meta, type, next }) => {
   if (type === "mutation" && !isAal2Session(ctx.principal)) {
     throw doorError({ code: "CAPABILITY_REQUIRED" });
   }
   return inTransaction(
     ctx.database,
     serviceContextStatement(ctx.principal),
-    (db) => next({ ctx: { db, ...NO_POOL } }),
+    onboardedFirst({ principal: ctx.principal, type, meta }, (db) =>
+      next({ ctx: { db, ...NO_POOL } }),
+    ),
     { accessMode: accessModeOf(type) },
   );
 });

@@ -1,0 +1,463 @@
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  spyOn,
+  test,
+} from "bun:test";
+import { TRPCError } from "@trpc/server";
+import { sql } from "drizzle-orm";
+import { z } from "zod";
+import { type ErrorBody, errorBody } from "../api/errors";
+import type { SpacePrincipal } from "../api/resolve-principal";
+import { createApp } from "../app";
+import type { Transaction } from "../trpc/context";
+import {
+  createCallerFactory,
+  privilegedProcedure,
+  router,
+  rowScoped,
+  spaceProcedure,
+} from "../trpc/init";
+import { appRouter } from "../trpc/routers/_app";
+import { profileRouter } from "../trpc/routers/profile";
+import {
+  asServiceRole,
+  contextFor,
+  keepPatReadLastUsed,
+  type MintedUser,
+  mintUser,
+  OWNER_ID,
+  openDatabase,
+  SEED_PAT_READ,
+  SPACE_ROW_INPUT,
+  serveJwks,
+  spaceIdOf,
+  spaceOfSpaceRow,
+  type TestJwks,
+  userPrincipal,
+} from "./harness";
+
+const database = openDatabase();
+const app = createApp({ database, env: {}, router: appRouter });
+const PAT_READ = { authorization: `Bearer ${SEED_PAT_READ}`, "x-request-id": "req-profile" };
+
+let owner: SpacePrincipal;
+let fresh: MintedUser;
+let freshPrincipal: SpacePrincipal;
+let restorePatRead: () => Promise<unknown>;
+let errorLog: ReturnType<typeof spyOn<Console, "error">>;
+let jwks: TestJwks;
+
+beforeAll(async () => {
+  jwks = await serveJwks();
+  restorePatRead = await keepPatReadLastUsed(database);
+  owner = userPrincipal(OWNER_ID, await spaceIdOf(database, OWNER_ID));
+  fresh = await mintUser(`profile-${crypto.randomUUID()}@nech.localhost`);
+  freshPrincipal = userPrincipal(fresh.id, await spaceIdOf(database, fresh.id), "aal2");
+});
+afterAll(async () => {
+  await asServiceRole(database, sql`delete from private.api_keys where name like 'profile-%'`);
+  await fresh.drop();
+  await restorePatRead();
+  await jwks.stop();
+  await database.$client.end();
+});
+beforeEach(() => {
+  errorLog = spyOn(console, "error").mockImplementation(() => {});
+});
+afterEach(() => errorLog.mockRestore());
+
+async function refusal(call: Promise<unknown>): Promise<ErrorBody> {
+  const error = await call.then(
+    () => undefined,
+    (thrown: unknown) => thrown,
+  );
+  if (!(error instanceof TRPCError)) throw new Error(`expected a TRPCError, got ${String(error)}`);
+  return errorBody(error, "test-request");
+}
+
+async function rest(path: string, init: RequestInit = {}) {
+  const res = await app.request(path, { ...init, headers: { ...PAT_READ, ...init.headers } });
+  return [res.status, await res.json()];
+}
+
+const ROW = z.object({ value: z.string().nullable() });
+
+async function readAsService(statement: ReturnType<typeof sql>): Promise<string | null> {
+  const [row] = await asServiceRole(database, statement);
+  return ROW.parse(row).value;
+}
+
+const onboardedAtOf = (userId: string) =>
+  readAsService(sql`select to_json(onboarded_at) #>> '{}' as value
+    from public.users where id = ${userId}`);
+
+const callApp = createCallerFactory(appRouter);
+
+describe("profile.get", () => {
+  test("GET /v1/profile with the seeded pat-read key answers its owner's Goal object [control:P-read]", async () => {
+    expect(await rest("/v1/profile")).toEqual([
+      200,
+      {
+        id: OWNER_ID,
+        email: "owner@nech.localhost",
+        fullName: null,
+        locale: "en-GB",
+        timezone: "Europe/London",
+        dateFormat: null,
+        numberFormat: null,
+        onboardedAt: await onboardedAtOf(OWNER_ID),
+        space: { id: owner.spaceId, baseCurrency: "GBP", homeCountry: "GB" },
+      },
+    ]);
+  });
+});
+
+describe("profile.update", () => {
+  test("a profile.read key on PATCH /v1/profile answers 403 naming profile.write [control:P-scope]", async () => {
+    const init = { method: "PATCH", body: JSON.stringify({ fullName: "Renamed" }) };
+    expect(await rest("/v1/profile", init)).toEqual([
+      403,
+      {
+        error: "Scope required",
+        code: "SCOPE_REQUIRED",
+        requiredScope: "profile.write",
+        requestId: "req-profile",
+      },
+    ]);
+    expect(
+      await readAsService(sql`select full_name as value from public.users
+      where id = ${OWNER_ID}`),
+    ).toBeNull();
+  });
+
+  test.each([
+    ["an unknown home country", { homeCountry: "ZZ" }, "homeCountry: unknown country"],
+    ["an unknown Base currency", { baseCurrency: "ZZZ" }, "baseCurrency: unknown currency"],
+    ["a locale that is not a BCP 47 tag", { locale: "en_GB" }, "locale: a locale is a BCP 47 tag"],
+    [
+      "a time zone that is not an IANA name",
+      { timezone: "Mars/Olympus" },
+      "timezone: a time zone is an IANA name",
+    ],
+    [
+      "a UTC offset as the time zone",
+      { timezone: "+01:00" },
+      "timezone: a time zone is an IANA name",
+    ],
+    [
+      "XXX as the Base currency",
+      { baseCurrency: "XXX" },
+      "baseCurrency: XXX is never a Base currency",
+    ],
+  ])("refuses %s with 400", async (_case, input, reason) => {
+    const caller = callApp(contextFor(database, owner));
+    expect(await refusal(caller.profile.update(input))).toEqual({
+      error: "Invalid input",
+      code: "BAD_REQUEST",
+      reason,
+      requestId: "test-request",
+    });
+  });
+
+  test("stamps onboarded_at in the write that sets the second fact, and keeps it after [control:O-stamp]", async () => {
+    const caller = callApp(contextFor(database, freshPrincipal));
+
+    const homeOnly = await caller.profile.update({ homeCountry: "DE" });
+    expect([homeOnly.onboardedAt, homeOnly.space.homeCountry]).toEqual([null, "DE"]);
+
+    const both = await caller.profile.update({ baseCurrency: "EUR" });
+    expect(both.onboardedAt).toBe(await onboardedAtOf(fresh.id));
+    expect(both.onboardedAt).not.toBeNull();
+
+    const later = await caller.profile.update({ homeCountry: "FR" });
+    expect([later.onboardedAt, later.space]).toEqual([
+      both.onboardedAt,
+      { id: freshPrincipal.spaceId, baseCurrency: "EUR", homeCountry: "FR" },
+    ]);
+  });
+});
+
+describe("profile.update from the dashboard's superjson client", () => {
+  let user: MintedUser;
+  let principal: SpacePrincipal;
+
+  beforeAll(async () => {
+    user = await mintUser(`undefined-${crypto.randomUUID()}@nech.localhost`);
+    principal = userPrincipal(user.id, await spaceIdOf(database, user.id));
+  });
+  afterAll(() => user.drop());
+
+  test("leaves out a User field whose value is undefined and writes the Space field", async () => {
+    const updated = await callApp(contextFor(database, principal)).profile.update({
+      homeCountry: "GB",
+      fullName: undefined,
+    });
+    expect([updated.fullName, updated.space.homeCountry]).toEqual([null, "GB"]);
+  });
+});
+
+const USER_FIELDS = z.object({
+  fullName: z.string().nullable(),
+  locale: z.string().nullable(),
+  timezone: z.string().nullable(),
+  dateFormat: z.string().nullable(),
+  numberFormat: z.string().nullable(),
+});
+
+describe("profile.update on /v1 with the User's JWT", () => {
+  let user: MintedUser;
+
+  beforeAll(async () => {
+    user = await mintUser(`fields-${crypto.randomUUID()}@nech.localhost`);
+  });
+  afterAll(() => user.drop());
+
+  test("PATCH /v1/profile writes each User field, and GET /v1/profile reads the same values back", async () => {
+    const jwtApp = createApp({
+      database,
+      env: { SUPABASE_URL: jwks.supabaseUrl },
+      router: appRouter,
+    });
+    const headers = {
+      authorization: `Bearer ${await jwks.sign(user.id)}`,
+      "content-type": "application/json",
+    };
+    const fields = {
+      fullName: "Ada Lovelace",
+      locale: "fr-FR",
+      timezone: "Europe/Paris",
+      dateFormat: "dd/MM/yyyy",
+      numberFormat: "1 234,5",
+    };
+    const patched = await jwtApp.request("/v1/profile", {
+      method: "PATCH",
+      headers,
+      body: JSON.stringify(fields),
+    });
+    const patchedFields = USER_FIELDS.parse(await patched.json());
+    const read = await jwtApp.request("/v1/profile", { headers });
+
+    expect([
+      patched.status,
+      patchedFields,
+      read.status,
+      USER_FIELDS.parse(await read.json()),
+    ]).toEqual([200, fields, 200, fields]);
+  });
+});
+
+describe("profile.update once the Space has an Account", () => {
+  const accountRouter = router({
+    profile: profileRouter({ accountCount: () => Promise.resolve(1) }),
+  });
+  const withAccount = createCallerFactory(accountRouter);
+  let user: MintedUser;
+  let principal: SpacePrincipal;
+
+  beforeAll(async () => {
+    user = await mintUser(`locked-${crypto.randomUUID()}@nech.localhost`);
+    principal = userPrincipal(user.id, await spaceIdOf(database, user.id));
+    await callApp(contextFor(database, principal)).profile.update({ baseCurrency: "EUR" });
+  });
+  afterAll(() => user.drop());
+
+  test("PATCH /v1/profile refuses a new Base currency with 409 base_currency_locked and writes nothing [control:P-locked]", async () => {
+    const accountApp = createApp({
+      database,
+      env: { SUPABASE_URL: jwks.supabaseUrl },
+      router: accountRouter,
+    });
+    const res = await accountApp.request("/v1/profile", {
+      method: "PATCH",
+      headers: {
+        authorization: `Bearer ${await jwks.sign(user.id)}`,
+        "content-type": "application/json",
+        "x-request-id": "req-locked",
+      },
+      body: JSON.stringify({ baseCurrency: "USD" }),
+    });
+    expect([res.status, await res.json()]).toEqual([
+      409,
+      {
+        error: "Conflict",
+        code: "CONFLICT",
+        reason: "base_currency_locked",
+        requestId: "req-locked",
+      },
+    ]);
+    expect(
+      await readAsService(sql`select base_currency as value from public.spaces
+      where id = ${principal.spaceId}`),
+    ).toBe("EUR");
+  });
+
+  test("admits the Base currency the Space already has", async () => {
+    const caller = withAccount(contextFor(database, principal));
+    expect((await caller.profile.update({ baseCurrency: "EUR" })).space.baseCurrency).toBe("EUR");
+  });
+});
+
+describe("profile.options", () => {
+  test("REST and tRPC answer the same object, without XXX and with null defaults [control:P-options]", async () => {
+    const [status, body] = await rest("/v1/profile/options");
+    const viaTrpc = await callApp(contextFor(database, owner)).profile.options();
+
+    expect([status, body]).toEqual([200, viaTrpc]);
+    expect(viaTrpc.currencies.map(({ code }) => code)).not.toContain("XXX");
+    expect(viaTrpc.currencies).toContainEqual({ code: "GBP", exponent: 2 });
+    expect(viaTrpc.countries).toContainEqual({
+      code: "GB",
+      currencyDefault: null,
+      localeDefault: null,
+      timezoneDefault: null,
+    });
+  });
+});
+
+const KEY_NAME = z.object({ name: z.string() });
+
+const mintKey = (db: Transaction, principal: SpacePrincipal, name: string) =>
+  db.execute(sql`insert into private.api_keys (space_id, user_id, name, hash, hint, scopes)
+    values (${principal.spaceId}, ${principal.userId}, ${name}, ${`hash:${name}`}, 'test', '{}')`);
+
+const gated = createCallerFactory(
+  router({
+    renameSelf: spaceProcedure.input(KEY_NAME).mutation(async ({ ctx, input }) => {
+      await ctx.db.execute(sql`update public.users set full_name = ${input.name}
+        where id = (select auth.uid())`);
+    }),
+    renameInSpace: rowScoped(SPACE_ROW_INPUT, spaceOfSpaceRow)
+      .input(KEY_NAME)
+      .mutation(async ({ ctx, input }) => {
+        await ctx.db.execute(sql`update public.users set full_name = ${input.name}
+          where id = (select auth.uid())`);
+      }),
+    developer: router({
+      apiKeysCreate: privilegedProcedure.input(KEY_NAME).mutation(async ({ ctx, input }) => {
+        await mintKey(ctx.db, ctx.principal, input.name);
+      }),
+    }),
+    oauth: router({
+      allow: privilegedProcedure.input(KEY_NAME).mutation(async ({ ctx, input }) => {
+        await ctx.db.execute(sql`insert into private.oauth_codes (code_hash, client_id, user_id,
+            space_id, scopes, code_challenge, code_challenge_method, redirect_uri, expires_at)
+          values (${`hash:${input.name}`}, 'profile-client', ${ctx.principal.userId},
+            ${ctx.principal.spaceId}, '{profile.read}', 'challenge', 'S256',
+            'http://127.0.0.1:1/callback', now() + interval '5 minutes')`);
+      }),
+    }),
+  }),
+);
+
+const ONBOARDING_INCOMPLETE: ErrorBody = {
+  error: "Conflict",
+  code: "CONFLICT",
+  reason: "onboarding_incomplete",
+  requestId: "test-request",
+};
+
+async function countOf(statement: ReturnType<typeof sql>): Promise<number> {
+  const [row] = await asServiceRole(database, statement);
+  return z.object({ n: z.number() }).parse(row).n;
+}
+
+const keysNamed = (name: string) =>
+  countOf(sql`select count(*)::int as n from private.api_keys where name = ${name}`);
+
+const usersNamed = (userId: string, name: string) =>
+  countOf(sql`select count(*)::int as n from public.users
+    where id = ${userId} and full_name = ${name}`);
+
+const codesNamed = (name: string) =>
+  countOf(sql`select count(*)::int as n from private.oauth_codes
+    where code_hash = ${`hash:${name}`}`);
+
+type Gated = ReturnType<typeof gated>;
+type GatedCall = (caller: Gated, spaceId: string, name: string) => Promise<unknown>;
+type Written = (userId: string, name: string) => Promise<number>;
+
+const GATED_DOORS: readonly (readonly [string, string, GatedCall, Written])[] = [
+  [
+    "a Space mutation [control:O-space]",
+    "space",
+    (caller, _spaceId, name) => caller.renameSelf({ name }),
+    usersNamed,
+  ],
+  [
+    "an id-addressed Space mutation [control:O-row]",
+    "row",
+    (caller, spaceId, name) => caller.renameInSpace({ id: spaceId, name }),
+    usersNamed,
+  ],
+  [
+    "API-key creation [control:O-key]",
+    "key",
+    (caller, _spaceId, name) => caller.developer.apiKeysCreate({ name }),
+    (_userId, name) => keysNamed(name),
+  ],
+  [
+    "the OAuth Allow [control:O-allow]",
+    "allow",
+    (caller, _spaceId, name) => caller.oauth.allow({ name }),
+    (_userId, name) => codesNamed(name),
+  ],
+];
+
+describe("the onboarding gate on the ladder", () => {
+  let notOnboarded: MintedUser;
+  let onboarded: MintedUser;
+  let refused: SpacePrincipal;
+  let admitted: SpacePrincipal;
+
+  beforeAll(async () => {
+    await asServiceRole(
+      database,
+      sql`insert into private.oauth_clients (client_id, name, redirect_uris, scopes,
+          registration_kind)
+        values ('profile-client', 'Profile fixture', '{http://127.0.0.1:1/callback}',
+          '{profile.read}', 'dcr')`,
+    );
+    notOnboarded = await mintUser(`gate-${crypto.randomUUID()}@nech.localhost`);
+    refused = userPrincipal(notOnboarded.id, await spaceIdOf(database, notOnboarded.id), "aal2");
+    onboarded = await mintUser(`admit-${crypto.randomUUID()}@nech.localhost`);
+    admitted = userPrincipal(onboarded.id, await spaceIdOf(database, onboarded.id), "aal2");
+    await callApp(contextFor(database, admitted)).profile.update({
+      homeCountry: "GB",
+      baseCurrency: "GBP",
+    });
+  });
+  afterAll(async () => {
+    await asServiceRole(
+      database,
+      sql`delete from private.oauth_clients
+      where client_id = 'profile-client'`,
+    );
+    await notOnboarded.drop();
+    await onboarded.drop();
+  });
+
+  test.each(GATED_DOORS)(
+    "answers 409 onboarding_incomplete to %s of a User not yet onboarded, and writes nothing",
+    async (_case, slug, call, written) => {
+      const name = `profile-refused-${slug}`;
+      expect(
+        await refusal(call(gated(contextFor(database, refused)), refused.spaceId, name)),
+      ).toEqual(ONBOARDING_INCOMPLETE);
+      expect(await written(notOnboarded.id, name)).toBe(0);
+    },
+  );
+
+  test.each(GATED_DOORS)(
+    "admits %s once the User is onboarded",
+    async (_case, slug, call, written) => {
+      const name = `profile-admitted-${slug}`;
+      await call(gated(contextFor(database, admitted)), admitted.spaceId, name);
+      expect(await written(onboarded.id, name)).toBe(1);
+    },
+  );
+});

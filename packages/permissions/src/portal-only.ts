@@ -1,0 +1,29 @@
+// Source: B05 Contracts › Scopes + Portal-only; ADR 0006 D4.
+export type PortalOnlyRow = {
+  readonly procedure: `${string}.${string}`;
+  readonly kind: "portal_only" | "binary_deviation";
+  readonly reason: string;
+  readonly lands: `B${number}`;
+};
+
+export const PORTAL_ONLY = [
+  {
+    procedure: "developer.*",
+    kind: "portal_only",
+    reason:
+      "a credential must not mint credentials; a new secret is shown once, in a browser session",
+    lands: "B05",
+  },
+  {
+    procedure: "oauth.*",
+    kind: "portal_only",
+    reason: "consent is the human's act in a browser by definition",
+    lands: "B05",
+  },
+  {
+    procedure: "preferences.*",
+    kind: "portal_only",
+    reason: "presentation state of the dashboard, meaningless to an agent",
+    lands: "B06",
+  },
+] as const satisfies readonly PortalOnlyRow[];

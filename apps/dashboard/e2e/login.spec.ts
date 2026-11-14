@@ -1,10 +1,10 @@
-import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { type APIRequestContext, test as base, expect, type Page } from "@playwright/test";
+import { type APIRequestContext, expect, type Page } from "@playwright/test";
 import { z } from "zod";
 import { lane, REPO_ROOT } from "./lane";
+import { HOME_TEXT, signInWithLink, test } from "./sign-in";
 
 const stack = lane();
 const PERSONAS = [
@@ -14,7 +14,6 @@ const PERSONAS = [
   "fresh@nech.localhost",
   "empty@nech.localhost",
 ];
-const HOME_TEXT = "The dashboard is being built.";
 const GOTRUE_VALUES: Readonly<Record<string, string>> = {
   "{{.Token}}": "(?<code>\\d+)",
   "{{.TokenHash}}": "(?<tokenHash>[\\w-]+)",
@@ -29,48 +28,14 @@ const SIGN_IN_MAIL = new RegExp(
     .join("")}$`,
 );
 
-const MintedUser = z.object({ id: z.uuid(), email: z.email() });
-type MintedUser = z.infer<typeof MintedUser>;
 const MailpitHit = z.object({ ID: z.string(), Created: z.iso.datetime({ offset: true }) });
 const MailpitSearch = z.object({ messages: z.array(MailpitHit) });
 const MailpitMessage = z.object({ HTML: z.string() });
 const SentValues = z.object({ code: z.string(), tokenHash: z.string() });
 const AuthUsers = z.object({ users: z.array(z.object({ id: z.uuid(), email: z.string() })) });
 
-const test = base.extend<{ mintedUser: MintedUser }>({
-  mintedUser: async ({ request }, use) => {
-    const email = `e2e-${randomUUID()}@nech.localhost`;
-    const raw: unknown = JSON.parse(bun(["tooling/auth/mint-user.ts", "--email", email]));
-    const user = MintedUser.parse(raw);
-    await use(user);
-    const deleted = await request.delete(
-      new URL(`/auth/v1/admin/users/${user.id}`, stack.supabase).href,
-      { headers: { apikey: stack.secretKey } },
-    );
-    expect(deleted.status()).toBe(200);
-  },
-});
-
 function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-function bun(args: readonly string[], env: NodeJS.ProcessEnv = process.env): string {
-  const run = spawnSync("bun", args, { cwd: REPO_ROOT, encoding: "utf8", env });
-  if (run.status !== 0) {
-    throw new Error(`bun ${args.join(" ")} exited ${run.status}: ${run.stderr}`);
-  }
-  return run.stdout;
-}
-
-function signInLink(email: string): string {
-  const env = {
-    ...process.env,
-    SUPABASE_URL: stack.supabase.href,
-    SUPABASE_SECRET_KEY: stack.secretKey,
-  };
-  const args = ["--no-env-file", "tooling/auth/sign-in-link.ts", email, stack.dashboard.href];
-  return bun(args, env).trim();
 }
 
 async function newMail(request: APIRequestContext, email: string, sentAfter: Date) {
@@ -114,19 +79,12 @@ async function usersWithEmail(request: APIRequestContext, email: string) {
   return found.map((user) => user.email);
 }
 
-async function signInWithLink(page: Page, email: string) {
-  await page.goto(signInLink(email));
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await page.waitForURL("/", { waitUntil: "commit" });
-  await expect(page.getByText(HOME_TEXT)).toBeVisible();
-}
-
 test.describe("sign-in", { tag: "@lane:spine" }, () => {
   for (const email of PERSONAS) {
     test(`${email} signs in with a one-time link and then reads the home with no redirect`, async ({
       page,
     }) => {
-      await signInWithLink(page, email);
+      await signInWithLink(stack, page, email);
       const home = await page.request.get("/", { maxRedirects: 0 });
       expect(home.status()).toBe(200);
     });
@@ -136,7 +94,7 @@ test.describe("sign-in", { tag: "@lane:spine" }, () => {
     page,
     mintedUser,
   }) => {
-    await signInWithLink(page, mintedUser.email);
+    await signInWithLink(stack, page, mintedUser.email);
   });
 
   test("an anonymous visit goes to /login with next, and the emailed code lands on that page", async ({
