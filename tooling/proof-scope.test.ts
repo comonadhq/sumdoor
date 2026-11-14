@@ -239,4 +239,20 @@ describe("[control:P-step] the change-proof step on a test merge commit", () => 
       output: "",
     });
   });
+
+  test("a PR that moves a gate file out of the proof paths runs the proof and names the old path", () => {
+    must("checkout", "-q", "-b", "move", "main");
+    mkdirSync(join(root, "ci"), { recursive: true });
+    must("mv", ".github/workflows/check.yml", "ci/check.yml");
+    must("commit", "-q", "-m", "move");
+    must("checkout", "-q", "main");
+    must("merge", "-q", "--no-ff", "--no-edit", "move");
+    expect(step("pull_request")).toEqual({
+      code: 0,
+      stdout:
+        "change-proof: required (DZ-95): 1 of 2 paths changed since HEAD^1 are a gate, a proof record or a formal model:\n  .github/workflows/check.yml\n",
+      stderr: "",
+      output: "required=true\n",
+    });
+  });
 });
