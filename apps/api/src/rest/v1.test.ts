@@ -5,6 +5,7 @@ import {
   beforeEach,
   describe,
   expect,
+  setSystemTime,
   spyOn,
   test,
 } from "bun:test";
@@ -118,6 +119,27 @@ describe("/v1 from the registry", () => {
       401,
       { error: "Authentication required", code: "UNAUTHORIZED", requestId: "req-v1" },
     ]);
+  });
+
+  test("the 61st call of one key in one minute answers 429 with Retry-After", async () => {
+    setSystemTime(new Date("2026-11-14T12:00:15Z"));
+    try {
+      const limited = createApp({ database, env: {}, router: fixtureRouter });
+      const admitted: number[] = [];
+      for (let sent = 0; sent < 60; sent += 1) {
+        admitted.push((await limited.request("/v1/things", { headers: PAT_READ })).status);
+      }
+      const res = await limited.request("/v1/things", { headers: PAT_READ });
+
+      expect([admitted, res.status, res.headers.get("retry-after"), await res.json()]).toEqual([
+        Array(60).fill(200),
+        429,
+        "45",
+        { error: "Too many requests", code: "RATE_LIMITED", requestId: "req-v1" },
+      ]);
+    } finally {
+      setSystemTime();
+    }
   });
 
   test("an unknown route answers 404 with the error body", async () => {
