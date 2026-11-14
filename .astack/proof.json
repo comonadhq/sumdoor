@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "Remove test cases that cannot fail for a real defect",
-  "base": "0b580dbef6f0bedef489d96c91311c5d1352c12e",
+  "base": "88147edcd51ea9d6549cf97f2bf258060e560897",
   "scope": [
     {
       "path": ".astack/proof.json",
