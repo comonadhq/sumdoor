@@ -12,6 +12,7 @@ import { z } from "zod";
 import { fixtureRouter } from "../__tests__/fixtures/router";
 import { keepPatReadLastUsed, openDatabase, SEED_PAT_READ } from "../__tests__/harness";
 import { createApp } from "../app";
+import { publicProcedure, router } from "../trpc/init";
 
 const SERVED = z.object({ openapi: z.string(), paths: z.record(z.string(), z.unknown()) });
 
@@ -69,6 +70,45 @@ describe("/v1 from the registry", () => {
         requiredScope: "profile.write",
         requestId: "req-v1",
       },
+    ]);
+  });
+
+  test("a call with no bearer answers 401 before its query is read", async () => {
+    const res = await app.request("/v1/things?filter=%7Ba%3A1", {
+      headers: { "x-request-id": "req-v1" },
+    });
+
+    expect([res.status, await res.json()]).toEqual([
+      401,
+      { error: "Authentication required", code: "UNAUTHORIZED", requestId: "req-v1" },
+    ]);
+  });
+
+  test("a key without the door's scope answers 403 before its body is read", async () => {
+    expect(await answer("/v1/things/one", { method: "PATCH", body: "{bad" })).toEqual([
+      403,
+      {
+        error: "Scope required",
+        code: "SCOPE_REQUIRED",
+        requiredScope: "profile.write",
+        requestId: "req-v1",
+      },
+    ]);
+  });
+
+  test("a public procedure that declares a scope still needs a bearer on /v1", async () => {
+    const open = router({
+      open: publicProcedure
+        .meta({ rest: { method: "GET", path: "/open", summary: "Open" }, scope: "profile.read" })
+        .query(() => "reached"),
+    });
+    const res = await createApp({ database, env: {}, router: open }).request("/v1/open", {
+      headers: { "x-request-id": "req-v1" },
+    });
+
+    expect([res.status, await res.json()]).toEqual([
+      401,
+      { error: "Authentication required", code: "UNAUTHORIZED", requestId: "req-v1" },
     ]);
   });
 

@@ -8,6 +8,7 @@ import { type RestInput, type RestParts, restInput } from "../api/translate";
 import { createContext } from "../trpc/context";
 import type { LadderRouter } from "../trpc/init";
 import type { AuthVariables } from "./middleware/auth";
+import { scopeRequired } from "./middleware/scope";
 
 const honoPathOf = (path: string) => path.replace(PATH_PARAM, ":$1");
 
@@ -42,7 +43,7 @@ export function v1Routes(deps: {
 }) {
   const v1 = new Hono<{ Variables: AuthVariables }>();
   for (const door of staticFirst(deps.doors)) {
-    v1.on(door.rest.method, honoPathOf(door.rest.path), async (c) => {
+    v1.on(door.rest.method, honoPathOf(door.rest.path), scopeRequired(door.scope), async (c) => {
       const requestId = c.get("requestId");
       const parsed = inputOf(door, await c.req.text(), {
         params: c.req.param(),
