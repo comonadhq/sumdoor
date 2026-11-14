@@ -11,14 +11,14 @@
 
 ## Context
 
-**What:** the keys of the caller layer of the REST rate limit on `/v1`. **Why:** ADR 0006 D2 keys the caller layer on a hash of an opaque token. It also puts each bearer that it cannot verify in one `unverified` bucket for each address. The B05 brief keys the limit by principal, and B05/S2 built it that way (DS-19). PR #458 wrote the change as an in-place block under ADR 0006 D2. But ADR 0006 had a `Landed:` line, and DZ-68 stated those keys, so ADR 0010 D6 puts the change in a new record. **How:** the caller layer counts each resolved principal (§D1). A bearer that does not resolve gets 401 before the caller layer, and no window counts it (§D2). §D3 gives the address layer of ADR 0006 D2 its number and lands it in B04/S1.
+**What:** the keys of the caller layer of the REST rate limit on `/v1`. **Why:** ADR 0006 D2 keys the caller layer on a hash of an opaque token. It also puts each bearer that it cannot verify in one `unverified` bucket for each address. The B05 brief keys the limit by principal, and B05/S2 built it that way (DS-19). PR #458 wrote the change as an in-place block under ADR 0006 D2. But ADR 0006 had a `Landed:` line, and the 2026-10-08 amendment by DZ-68/DZ-70/DZ-72 stated those keys, so ADR 0010 D6 puts the change in a new record. **How:** the caller layer counts each resolved principal (§D1). A bearer that does not resolve gets 401 before the caller layer, and no window counts it (§D2). §D3 gives the address layer of ADR 0006 D2 its number and lands it in B04/S1.
 
 Verified today:
 
 | Fact | Where | Consequence |
 |---|---|---|
 | ADR 0006 D2 keys the caller layer on "sha256 of an opaque `nech_at_` / `nech_pat_` token, or the **verified** `sub` of a JWT", "with an unverifiable bearer in one `unverified` bucket per address" | `docs/adr/0006-one-annotated-procedure-four-doors-registry-is-the-only-openapi-generator.md:65` | §D1 and §D2 replace these two clauses |
-| DZ-68 stated the rate-limit keys of ADR 0006 D2, and ADR 0006 had a `Landed:` line before PR #458 | `docs/adr/0006-one-annotated-procedure-four-doors-registry-is-the-only-openapi-generator.md:7`; line 10 of that file at 94a5b53^ | ADR 0010 D6 allows no in-place change of the decision, so the change is this record |
+| The 2026-10-08 amendment by DZ-68/DZ-70/DZ-72 stated the rate-limit keys of ADR 0006 D2, and ADR 0006 had a `Landed:` line before PR #458 | `docs/adr/0006-one-annotated-procedure-four-doors-registry-is-the-only-openapi-generator.md:7`; line 10 of that file at 94a5b53^ | ADR 0010 D6 allows no in-place change of the decision, so the change is this record |
 | The B05 brief keys the REST rate limit by principal, at 60 calls a minute | `docs/product/blocks/B05.md:54` (S2 Scope); `docs/product/blocks/B05.md:149` (open question 4) | §D1 follows the brief |
 | `callerOf` keys a User by its id, an API key by its id, and an OAuth token by its client and its User | `apps/api/src/api/rate-limit.ts:10-23` | §D1 is built |
 | `bearerAuth` answers 401 when a bearer does not resolve, and the rate limit runs after it. A call with no principal passes uncounted | `apps/api/src/rest/middleware/auth.ts:15-18`; `apps/api/src/rest/router.ts:42-46`; `apps/api/src/api/rate-limit.ts:34` | §D2 is built |
@@ -61,7 +61,7 @@ The owner decided it on 2026-11-14 (DZ-97). It amends ADR 0006 D2, which gave th
 
 ## Alternatives considered
 
-- **Keep the in-place block under ADR 0006 D2.** Rejected: ADR 0006 had a `Landed:` line, and DZ-68 stated the keys. ADR 0010 D6 allows the in-place form only for a correction that leaves the decision intact.
+- **Keep the in-place block under ADR 0006 D2.** Rejected: ADR 0006 had a `Landed:` line, and the 2026-10-08 amendment by DZ-68/DZ-70/DZ-72 stated the keys. ADR 0010 D6 allows the in-place form only for a correction that leaves the decision intact.
 - **Key an OAuth token by its sha256, as ADR 0006 D2 says.** Rejected by DS-19: with that key, each refresh opens a new window.
 - **Keep one `unverified` bucket for each address in the caller layer.** Rejected by DS-19: the bearer gets 401 before any count, and a limit for each address belongs to the address layer of §D3.
 
