@@ -149,3 +149,5 @@ Implements DZ-81 and D68.
 | T23 | ICO registration number and the processors' DPA transfer terms | the fee is paid before public traffic; `docs/PRIVACY.md` §4 marks each transfer row unconfirmed | before B25/S10 |
 | T18 | GDPR Art 27 representative for EEA Users | no EEA market opens until one is named (`module-map.md` §4 gate d) | before the first EEA route |
 | — | DPIA and TRA sign-off | drafted in B31/S8b; signed before the first non-owner User | before the first non-owner invitation |
+
+> **Note 2026-11-16, S0 — T23's ICO registration number is answered.** The owner gave the number `ZB690438` for Comonad Limited on 2026-11-16, and `docs/PRIVACY.md` §1 records it. The processors' DPA transfer terms stay open under T23 (#226). Source: PR #463.

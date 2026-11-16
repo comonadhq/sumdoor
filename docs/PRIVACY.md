@@ -14,7 +14,7 @@ Status: spec of record from 2026-10-08; B31/S8b completes it and drafts the DPIA
 | Stripe Payments UK Ltd | processor for Billing data; controller for payment processing and fraud prevention, per Stripe's privacy terms (verify at T23) | Plans, invoices and payment methods (DZ-79) |
 | Supabase, Fly.io, Vercel (including the AI Gateway), Trigger.dev, Resend, Sentry, PostHog, Anthropic, Logo.dev (from B32/S8) and the market-data vendor T12 picks | processors | §4 |
 
-Contacts: `privacy@nech.ai` for rights requests and `security@nech.ai` for vulnerability reports (`/.well-known/security.txt`, B25). ICO registration number: to be filled in by T23. EU representative under GDPR Art 27: to be named by T18 before any EEA market opens (`module-map.md` §4, gate d).
+Contacts: `privacy@nech.ai` for rights requests and `security@nech.ai` for vulnerability reports (`/.well-known/security.txt`, B25). ICO registration number of Comonad Limited: `ZB690438` (T23). EU representative under GDPR Art 27: to be named by T18 before any EEA market opens (`module-map.md` §4, gate d).
 
 ## 2. Record of processing (UK GDPR Art 30)
 
@@ -146,4 +146,4 @@ Detection, containment, the ICO notification within 72 hours where required (Art
 |---|---|---|---|
 | DPIA | drafted in B31/S8b | before the first non-owner User | a new data class, processor, market or LLM use; yearly |
 | TRAs (§4's US and other non-adequate rows) | drafted in B31/S8b | with the DPIA | a processor or location change; yearly |
-| ICO fee | paid before public traffic (T23) | — | yearly renewal |
+| ICO fee | registered as `ZB690438` (T23) | — | yearly renewal |
