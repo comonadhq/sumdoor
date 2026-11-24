@@ -65,6 +65,9 @@ Engineering ADRs are ratified by Alex on merge of the docs PR that adds them; th
 For B03, `formal/b03/B03.tla` and `formal/b03/B03.cfg` check ordered failure accumulation, independent clauses, dependency inversion, routing, and selected preservation.
 `formal/b03/spec-drift.json` links the corresponding normal implementation controls.
 
+For B06/S3, `formal/b06-gallery/GalleryGates.tla` and `formal/b06-gallery/GalleryGates.cfg` check `ProductionRequiresAdmin`, `GalleryTokenSetComplete`, and `ChartMotionGuarded`.
+`formal/b06-gallery/spec-drift.json` links the corresponding implementation controls.
+
 `formal/adoption/Adoption.tla`, with `formal/adoption/Adoption.cfg`, checks `Admission`, `HistoryPreserved`, and `InstallationAuthorized`.
 The bounded procedure represents one candidate and one authorised installation transition.
 It preserves the existing review history and refuses a fresh run after evidence drift or damage.
@@ -117,6 +120,12 @@ They use structural equality and introduce no custom composition, functor, or mo
 For the test cuts, `diffModels` maps the table models of the stack and of the derived files to ordered differences without effects.
 `tooling/stack/schema-drift.test.ts` is its existing compiled typed witness.
 It uses structural equality and introduces no custom composition, functor, or monad.
+
+For B06/S3, `canAccessDesignSystem` maps `DesignSystemAccessInput` to a gallery access decision without effects, and `shouldAnimateChart` maps `ChartMotionState` to a chart animation flag without effects.
+`apps/dashboard/src/components/design-system/access.test.ts`, `apps/dashboard/src/components/design-system/token-set-diff.test.tsx`, and `packages/ui/src/charts/charts.test.tsx` are their compiled typed witnesses.
+The selected model is `formal/b06-gallery/GalleryGates.tla` with `formal/b06-gallery/GalleryGates.cfg`, checking `ProductionRequiresAdmin`, `GalleryTokenSetComplete`, and `ChartMotionGuarded`.
+`formal/b06-gallery/spec-drift.json` links the implementation controls.
+They use structural equality and introduce no custom composition, functor, or monad.
 
 > **Note 2026-11-24, S0 — provider deferral and Notification core split (DZ-99).**
 > Source: DZ-99, `formal/provider-deferral/contract.md` and PR #464.
@@ -267,12 +276,6 @@ The model assumes authentic parsed history and correct London conversion.
 The normal ledger gate checks actual commit history separately.
 The negative control accepts every record and must violate `ExactConsistency`.
 The model proves selected finite validation safety only. It grants no readiness, Shipping, or merge authority.
-
-> **Note 2026-11-24, B06/S3 — `/design-system` gallery, chart kit, and Storybook 9.**
-> Source: `docs/product/blocks/B06.md` (§S3) and `formal/b06-gallery/contract.md`.
-> `formal/b06-gallery/GalleryGates.tla` and `formal/b06-gallery/GalleryGates.cfg` check `ProductionRequiresAdmin`, `GalleryTokenSetComplete`, and `ChartMotionGuarded`.
-> `canAccessDesignSystem`, `diffTokenSets`, and `shouldAnimateChart` map environment/admin flags, token name sets, and motion flags to pure outputs with structural equality and no custom composition, functor, or monad.
-> `apps/dashboard/src/components/design-system/access.test.ts`, `token-set-diff.test.tsx`, and `packages/ui/src/charts/charts.test.tsx` supply the compiled typed witnesses.
 
 ### D5 — Landed ledgers
 
