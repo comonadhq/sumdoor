@@ -124,6 +124,12 @@ It uses structural equality and introduces no custom composition, functor, or mo
 > `tooling/forecast/graph.test.ts` is its compiled typed witness.
 > It uses structural equality and introduces no custom composition, functor, or monad.
 
+> **Note 2026-11-24, B06/S1b — financial presentation primitives.**
+> Source: B06/S1b, #213 and `formal/ui-primitives/contract.md`.
+> `formatAmount` maps `MoneyFormat` inputs to formatted parts without effects, and `ReadValue` maps `Read` inputs to state markup without financial I/O.
+> `packages/ui/src/components/read.test.tsx` is their compiled typed witness.
+> They use structural equality and introduce no custom composition, functor, or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -157,6 +163,12 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > Source: DZ-99, `formal/provider-deferral/contract.md` and PR #464.
 > The W1–W4 core isolation, `B16b` Notification core split and W5 provider-after-core ordering in `parseGraph` and `simulate` correspond to `Complete` and the invariants `EdgesHeld`, `CoreNeverWaitsOnProviders`, `ProvidersWaitOnNotifCore` and `ProvidersAfterCore`.
 > `formal/provider-deferral/ProviderDeferral.tla`, `formal/provider-deferral/ProviderDeferral.cfg`, and `formal/provider-deferral/spec-drift.json` record the finite correspondence and controls.
+
+> **Note 2026-11-24, B06/S1b — financial presentation primitives.**
+> Source: B06/S1b, #213 and `formal/ui-primitives/contract.md`.
+> `formatAmount`, `ReadValue`, and `ReadDetails` correspond to `Render`, `FocusTrigger`, `OpenDetail`, `DismissDetail`, `ReturnFocus`, and `Retry`, and preserve `MissingDistinct`, `ExactMoney`, `StableUpdating`, `MaskPrivate`, `DetailAvailable`, `PopupFocus`, `FocusReturned`, `NoFormSubmission`, and `DetailIsolated`.
+> `formal/ui-primitives/Primitives.tla`, `formal/ui-primitives/Primitives.cfg`, and `formal/ui-primitives/spec-drift.json` record the finite correspondence and controls.
+> ADR 0007 D1–D5 and D7 govern the primitives; §D4 above ratified ADR 0007, which stays Proposed.
 
 The candidate and input comparisons represent evidence drift.
 The before and after inventories represent the preservation duty of §D6.

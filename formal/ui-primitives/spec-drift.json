@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "specs": ["formal/ui-primitives/contract.md"],
+  "tests": [
+    "packages/ui/src/components/amount.test.tsx",
+    "packages/ui/src/components/read.test.tsx",
+    "packages/ui/src/components/status-chip.test.tsx",
+    "packages/ui/src/components/logo-img.test.tsx",
+    "tooling/lint/logo-img.test.ts"
+  ],
+  "links": [
+    {
+      "criterion": "UI-money",
+      "controls": ["ui-money", "ui-mask"]
+    },
+    {
+      "criterion": "UI-states",
+      "controls": ["ui-states", "ui-empty"]
+    },
+    {
+      "criterion": "UI-words",
+      "controls": ["ui-words"]
+    },
+    {
+      "criterion": "UI-logo",
+      "controls": ["ui-logo", "ui-logo-lint"]
+    },
+    {
+      "criterion": "UI-details",
+      "controls": ["ui-detail-projection"]
+    }
+  ],
+  "exemptions": []
+}

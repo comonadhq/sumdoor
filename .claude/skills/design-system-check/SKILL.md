@@ -59,3 +59,23 @@ When you change a gate, plant the defect that it must refuse, run the gate and r
 ## 5. A component that resists the tokens
 
 A base component that cannot take the roles is a finding. List it in the open questions of `docs/product/blocks/B06.md`. Open a `hidden-work` issue for it. Never patch it with raw CSS. Known today: the toaster keeps the shadow and the focus ring of its own toast CSS (B06 open question 4, #375).
+
+## 6. Financial primitives
+
+Run `bun test tooling/lint/logo-img.test.ts` and `bun tooling/lint/logo-img.ts`.
+Run the primitive tests through the UI package gate.
+
+- Give `Amount` exact minor units, a currency exponent, a formatting locale, and a translated signed label function.
+- Check exponents 0, 2, and 3, both signs, real zero, and the largest safe integer.
+- Give masked amounts a translated hidden label. Check that neither twin exposes the value.
+- Give `ReadValue` translated state words and an empty view with an action.
+- Keep updating data readable at full text contrast. Show the Updating chip.
+- Keep missing data, partial coverage, empty results, and real zero distinct.
+- Use the named non-modal disclosure for missing reasons and error request identifiers.
+- Check pointer, Enter, Space, Escape, popup focus, focus return, form behavior, and long content at 390px.
+- Give each `StatusChip` a visible word. Keep warning, info, and danger washes in quiet rows.
+- Load logos through `LogoImg`. Check the named fallback after failure and forbid logos on auth routes.
+- Give `Kbd` a translated accessible label. Keep its 6px radius.
+
+Words arrive from callers until the catalogue session supplies its keys.
+The external component fixture does not replace S3 gallery or S4 shell checks.
