@@ -235,5 +235,71 @@ describe("packages/mcp Bun conformance suite (ADR 0011 D2) [control:MCP-conforma
       ok: false,
       reason: "origin",
     });
+
+    const nullOrigin = new Request("https://api.nech.ai/mcp", {
+      method: "POST",
+      headers: { host: "api.nech.ai", origin: "null" },
+    });
+    expect(validateMcpHostAndOrigin(nullOrigin, POLICY)).toEqual({
+      ok: false,
+      reason: "origin",
+    });
+
+    const missingHostStrict = new Request("https://api.nech.ai/mcp", { method: "POST" });
+    expect(
+      validateMcpHostAndOrigin(missingHostStrict, { ...POLICY, requireHostHeader: true }),
+    ).toEqual({ ok: false, reason: "host" });
+
+    const mismatchedHost = new Request("https://evil.example/mcp", {
+      method: "POST",
+      headers: { host: "api.nech.ai" },
+    });
+    expect(validateMcpHostAndOrigin(mismatchedHost, POLICY)).toEqual({
+      ok: false,
+      reason: "host",
+    });
+  });
+
+  test("door: chat suppresses MCP Tool Called telemetry events (ADR 0011 D5)", async () => {
+    const events: unknown[] = [];
+    const chatHandler = createMcpHttpHandler(() =>
+      createNechMcpServer({
+        descriptors: DESCRIPTORS,
+        principal: PRINCIPAL,
+        door: "chat",
+        onToolCalled: (event) => events.push(event),
+        execute: async () => ({
+          content: [{ type: "text", text: JSON.stringify({ ok: true }) }],
+        }),
+        translateError: () => ({
+          error: "Internal error",
+          code: "INTERNAL",
+          requestId: "req_chat",
+        }),
+      }),
+    );
+
+    const res = await chatHandler.fetch(
+      new Request("https://api.nech.ai/mcp", {
+        method: "POST",
+        headers: {
+          host: "api.nech.ai",
+          "content-type": "application/json",
+          accept: "application/json, text/event-stream",
+          "mcp-protocol-version": "2026-07-28",
+          "mcp-method": "tools/call",
+          "mcp-name": "profile_get",
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 10,
+          method: "tools/call",
+          params: { name: "profile_get", arguments: {}, _meta: MODERN_META },
+        }),
+      }),
+    );
+    expect(res.status).toBe(200);
+    expect(events).toHaveLength(0);
+    await chatHandler.close();
   });
 });

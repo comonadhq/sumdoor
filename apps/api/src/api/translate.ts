@@ -347,6 +347,24 @@ export type McpDescriptor = {
 
 const NO_INPUT = { type: "object", properties: {} };
 
+const CONFIRM_TOKEN_PROPERTY = {
+  type: "string",
+  description: "Signed confirmation token returned by a prior call to this destructive tool.",
+} as const;
+
+function mcpInputSchema(input: z.ZodObject | null, confirm: boolean): JsonSchema {
+  const base = input === null ? { ...NO_INPUT, properties: {} } : jsonSchemaOf(input, "input");
+  if (!confirm) return base;
+  const existingProps = isJsonObject(base.properties) ? base.properties : {};
+  return {
+    ...base,
+    properties: {
+      ...existingProps,
+      confirmToken: CONFIRM_TOKEN_PROPERTY,
+    },
+  };
+}
+
 // Source: ADR 0011 D1.
 export function mcpDescriptors(doors: readonly Door[]): McpDescriptor[] {
   return doors.flatMap(({ mcp, input, scope, path }) =>
@@ -357,7 +375,7 @@ export function mcpDescriptors(doors: readonly Door[]): McpDescriptor[] {
             name: mcp.tool,
             title: mcp.title,
             description: mcp.description,
-            inputSchema: input === null ? NO_INPUT : jsonSchemaOf(input, "input"),
+            inputSchema: mcpInputSchema(input, mcp.confirm === true),
             annotations: {
               readOnlyHint: mcp.readOnlyHint,
               destructiveHint: mcp.destructiveHint,

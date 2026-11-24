@@ -84,6 +84,11 @@
       "modelRefs": ["DisabledNeverRegistered", "UnscopedNeverRegistered"]
     },
     {
+      "path": "apps/api/src/api/translate.ts",
+      "obligation": "MCP-annotations",
+      "modelRefs": ["DestructiveRequiresConfirm"]
+    },
+    {
       "path": "apps/api/src/app.ts",
       "obligation": "MCP-filter",
       "modelRefs": ["HiddenNever404"]

@@ -362,4 +362,116 @@ describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B
       error: "Invalid input",
     });
   });
+
+  test("handles malformed JSON (400), empty body (400), non-JSON Content-Type (415), oversized payload (413), GET (405), Mcp-Name mismatch (400), and legacy/batch hidden tools (403)", async () => {
+    const authHeaders = {
+      host: "api.nech.ai",
+      origin: "https://claude.ai",
+      authorization: `Bearer ${readOnlyKey}`,
+      accept: "application/json, text/event-stream",
+    };
+
+    const badJson = await app.fetch(
+      new Request("https://api.nech.ai/mcp", {
+        method: "POST",
+        headers: { ...authHeaders, "content-type": "application/json" },
+        body: "{not-json",
+      }),
+    );
+    expect(badJson.status).toBe(400);
+
+    const emptyPost = await app.fetch(
+      new Request("https://api.nech.ai/mcp", {
+        method: "POST",
+        headers: { ...authHeaders, "content-type": "application/json" },
+        body: "",
+      }),
+    );
+    expect(emptyPost.status).toBe(400);
+
+    const spoofedMediaType = await app.fetch(
+      new Request("https://api.nech.ai/mcp", {
+        method: "POST",
+        headers: { ...authHeaders, "content-type": "text/plain; x=application/json" },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          method: "tools/call",
+          params: { name: "profile_update", arguments: {} },
+        }),
+      }),
+    );
+    expect(spoofedMediaType.status).toBe(415);
+
+    const tooLarge = await app.fetch(
+      new Request("https://api.nech.ai/mcp", {
+        method: "POST",
+        headers: {
+          ...authHeaders,
+          "content-type": "application/json",
+          "content-length": String(5 * 1024 * 1024),
+        },
+        body: "{}",
+      }),
+    );
+    expect(tooLarge.status).toBe(413);
+
+    const getRes = await app.fetch(
+      new Request("https://api.nech.ai/mcp", { method: "GET", headers: authHeaders }),
+    );
+    expect(getRes.status).toBe(405);
+
+    const mismatchName = await app.fetch(
+      mcpPost(
+        {
+          jsonrpc: "2.0",
+          id: 6,
+          method: "tools/call",
+          params: { name: "profile_get", arguments: {}, _meta: MODERN_META },
+        },
+        {
+          authorization: `Bearer ${readOnlyKey}`,
+          "mcp-protocol-version": "2026-07-28",
+          "mcp-method": "tools/call",
+          "mcp-name": "profile_options",
+        },
+      ),
+    );
+    expect(mismatchName.status).toBe(400);
+
+    const legacyHidden = await app.fetch(
+      mcpPost(
+        {
+          jsonrpc: "2.0",
+          id: 7,
+          method: "tools/call",
+          params: { name: "profile_update", arguments: { fullName: "Nope" } },
+        },
+        {
+          authorization: `Bearer ${readOnlyKey}`,
+          "mcp-protocol-version": "2025-11-25",
+        },
+      ),
+    );
+    expect(legacyHidden.status).toBe(403);
+
+    const batchHidden = await app.fetch(
+      mcpPost(
+        [
+          { jsonrpc: "2.0", id: 8, method: "tools/list", params: {} },
+          {
+            jsonrpc: "2.0",
+            id: 9,
+            method: "tools/call",
+            params: { name: "profile_update", arguments: {} },
+          },
+        ],
+        {
+          authorization: `Bearer ${readOnlyKey}`,
+          "mcp-protocol-version": "2025-11-25",
+        },
+      ),
+    );
+    expect(batchHidden.status).toBe(403);
+  });
 });
