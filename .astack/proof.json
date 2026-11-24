@@ -59,6 +59,11 @@
       "modelRefs": ["MissingDistinct", "ExactMoney", "StableUpdating", "MaskPrivate"]
     },
     {
+      "path": "docs/product/pending/alex-b06-s1b-financial-primitives.md",
+      "obligation": "UI-states",
+      "modelRefs": ["MissingDistinct", "ExactMoney", "StableUpdating", "MaskPrivate"]
+    },
+    {
       "path": "docs/product/design-system.md",
       "obligation": "UI-states",
       "modelRefs": ["MissingDistinct", "ExactMoney", "StableUpdating", "MaskPrivate"]
