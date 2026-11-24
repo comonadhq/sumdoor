@@ -213,6 +213,14 @@ The `none_yet` sentence and action per surface; every surface also renders `no_d
 | Merchant / Institution logos | `LogoImg {src, name, size ≤ 128}` | plain `<img loading="lazy" referrerpolicy="origin">`, never `next/image`; the source follows ADR 0007 D5's order as amended by DZ-75 — takedown → monogram; the Space's own override through a signed `vault` URL; `media` with `?v={logo_etag}`; Plaid `provider_logo_url` on Plaid rows; Brandfetch browser hotlink by domain with `fallback/404`; monogram (two initials on `--muted`); never on `/login`, `/verify`, `/oauth/authorize` |
 | `/design-system` gallery + Storybook | `apps/dashboard/src/app/[locale]/(app)/design-system`; one Storybook story per primitive in `packages/ui` | every role with its measured contrast, every primitive, `StatusChip` variant, chart and state in both themes, `Amount` in GBP, EUR, USD and JPY; axe runs on it (`design-system.spec.ts`); open outside production and to Platform Admins in production |
 
+### 6.1 Brand usage rules (B06/S2, DZ-90)
+
+- **Ink only, never recoloured.** The mark, wordmark and lockup paint strictly with `--foreground` and `--background` (in light: `#121212` and `#ffffff`; in dark: `#fafafa` and `#0d0d0d`). Never apply brand tints, gradients, drop shadows or status hues.
+- **Minimum size.** Never render the mark smaller than `16px` (`BRAND_RULES.minMarkPx`). The lockup uses a `24px` mark, `8px` gap and `22px` lowercase `"nech"` wordmark cropped to `24px` height.
+- **Clear space.** Keep at least half the mark height (`0.5 × h`, e.g. `12px` around a `24px` mark) unobstructed on all four sides.
+- **Accessibility.** Standalone `Mark` and `Wordmark` set `role="img"` with `aria-label="Nech"`; inside `Lockup`, `Mark` sets `aria-hidden="true"` beside the visible `"nech"` text.
+- **Email and CLI.** Emails embed the outlined 1x (`24×24`) and 2x (`48×48`) PNG mark from `packages/email/src/brand.ts` with `alt="Nech"`, because mail clients drop SVG. The CLI prints plain `"nech"` in the terminal default colour on interactive TTYs and prints nothing when `--json` is set or stdout is not a TTY.
+
 ## 7. Signature views (acceptance contracts; pasted into the owning briefs)
 
 Rows 1–7 are the seven signature views of the final revision §7 with the owner's decisions applied: Google Maps in 2D (D33, R7), Geist Mono numerals (D51) and the custom Sankey (D41). Row 8 is the chat-first home (D32, composed by DZ-74), which replaces the overview hero as the landing page. Row 9 is Budgets (DZ-73, ADR 0017).

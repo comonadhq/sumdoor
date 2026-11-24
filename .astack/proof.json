@@ -1,147 +1,209 @@
 {
   "version": 1,
-  "change": "B05/S4 packages/mcp on SDK v2, descriptors, guardToolRegistration, and /mcp route",
-  "base": "e10c0b8b98cb1934f0096010baf151705e75989f",
+  "change": "B06/S2 brand identity, favicons, OG image, website header and footer, email mirror, and CLI banner",
+  "base": "c293aa3e1f628fd6598d499bee40016c3d1890cf",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "MCP-filter",
-      "modelRefs": [
-        "DisabledNeverRegistered",
-        "UnscopedNeverRegistered",
-        "HiddenNever404",
-        "DestructiveRequiresConfirm"
-      ]
+      "obligation": "brand-assets",
+      "modelRefs": ["MarkNeverBelowMin", "BannerSuppressedOnJsonOrNonTty", "AppsAndEmailParity"]
     },
     {
-      "path": "formal/b05-mcp/*",
-      "obligation": "MCP-filter",
-      "modelRefs": [
-        "DisabledNeverRegistered",
-        "UnscopedNeverRegistered",
-        "HiddenNever404",
-        "DestructiveRequiresConfirm"
-      ]
+      "path": "formal/b06-brand/*",
+      "obligation": "brand-assets",
+      "modelRefs": ["MarkNeverBelowMin", "BannerSuppressedOnJsonOrNonTty", "AppsAndEmailParity"]
     },
     {
       "path": "bun.lock",
-      "obligation": "MCP-boundaries",
-      "modelRefs": ["DisabledNeverRegistered", "UnscopedNeverRegistered"]
+      "obligation": "brand-assets",
+      "modelRefs": ["AppsAndEmailParity"]
     },
     {
-      "path": "NOTICE.md",
-      "obligation": "MCP-boundaries",
-      "modelRefs": ["DisabledNeverRegistered", "UnscopedNeverRegistered"]
+      "path": "docs/adr/0007-one-gated-design-system-geist-tailwind-v4-tokens-lucide-6px-screenshotted.md",
+      "obligation": "brand-assets",
+      "modelRefs": ["MarkNeverBelowMin", "AppsAndEmailParity"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "MCP-filter",
-      "modelRefs": [
-        "DisabledNeverRegistered",
-        "UnscopedNeverRegistered",
-        "HiddenNever404",
-        "DestructiveRequiresConfirm"
-      ]
+      "obligation": "brand-assets",
+      "modelRefs": ["MarkNeverBelowMin", "BannerSuppressedOnJsonOrNonTty", "AppsAndEmailParity"]
     },
     {
-      "path": "docs/adr/0011-mcp-sdk-v2-in-hono-descriptors-oauth-contract-test.md",
-      "obligation": "MCP-conformance",
-      "modelRefs": [
-        "DisabledNeverRegistered",
-        "UnscopedNeverRegistered",
-        "HiddenNever404",
-        "DestructiveRequiresConfirm"
-      ]
+      "path": "docs/product/blocks/B06.md",
+      "obligation": "brand-assets",
+      "modelRefs": ["MarkNeverBelowMin", "BannerSuppressedOnJsonOrNonTty", "AppsAndEmailParity"]
     },
     {
-      "path": "docs/product/blocks/B05.md",
-      "obligation": "MCP-conformance",
-      "modelRefs": [
-        "DisabledNeverRegistered",
-        "UnscopedNeverRegistered",
-        "HiddenNever404",
-        "DestructiveRequiresConfirm"
-      ]
+      "path": "docs/product/pending/alex-b06-s2-brand.md",
+      "obligation": "brand-assets",
+      "modelRefs": ["MarkNeverBelowMin", "BannerSuppressedOnJsonOrNonTty", "AppsAndEmailParity"]
     },
     {
-      "path": "docs/product/pending/alex-b05-s4-mcp-sdk-v2.md",
-      "obligation": "MCP-conformance",
-      "modelRefs": ["DisabledNeverRegistered", "UnscopedNeverRegistered"]
+      "path": "docs/product/design-system.md",
+      "obligation": "brand-components",
+      "modelRefs": ["MarkNeverBelowMin", "BannerSuppressedOnJsonOrNonTty", "AppsAndEmailParity"]
     },
     {
-      "path": "packages/mcp/*",
-      "obligation": "MCP-stateless",
-      "modelRefs": ["DisabledNeverRegistered", "UnscopedNeverRegistered"]
+      "path": "packages/ui/package.json",
+      "obligation": "brand-components",
+      "modelRefs": ["MarkNeverBelowMin"]
     },
     {
-      "path": "packages/mcp/src/*",
-      "obligation": "MCP-stateless",
-      "modelRefs": ["DisabledNeverRegistered", "UnscopedNeverRegistered"]
+      "path": "packages/ui/tsconfig.json",
+      "obligation": "brand-components",
+      "modelRefs": ["MarkNeverBelowMin"]
     },
     {
-      "path": "apps/api/package.json",
-      "obligation": "MCP-boundaries",
-      "modelRefs": ["DisabledNeverRegistered", "UnscopedNeverRegistered"]
+      "path": "packages/ui/brand/*",
+      "obligation": "brand-assets",
+      "modelRefs": ["AppsAndEmailParity"]
     },
     {
-      "path": "apps/api/src/api/translate.ts",
-      "obligation": "MCP-annotations",
-      "modelRefs": ["DestructiveRequiresConfirm"]
+      "path": "packages/ui/src/brand/*",
+      "obligation": "brand-components",
+      "modelRefs": ["MarkNeverBelowMin", "AppsAndEmailParity"]
     },
     {
-      "path": "apps/api/src/app.ts",
-      "obligation": "MCP-filter",
-      "modelRefs": ["HiddenNever404"]
+      "path": "packages/ui/src/styles/classes.test.ts",
+      "obligation": "brand-components",
+      "modelRefs": ["MarkNeverBelowMin"]
     },
     {
-      "path": "apps/api/src/mcp/*",
-      "obligation": "MCP-confirm",
-      "modelRefs": [
-        "DisabledNeverRegistered",
-        "UnscopedNeverRegistered",
-        "DestructiveRequiresConfirm"
-      ]
+      "path": "packages/ui/src/components/logo.test.tsx",
+      "obligation": "brand-components",
+      "modelRefs": ["MarkNeverBelowMin"]
     },
     {
-      "path": "apps/api/src/rest/routers/mcp.ts",
-      "obligation": "MCP-filter",
-      "modelRefs": ["HiddenNever404", "DisabledNeverRegistered", "UnscopedNeverRegistered"]
+      "path": "packages/email/src/brand.ts",
+      "obligation": "brand-email",
+      "modelRefs": ["AppsAndEmailParity"]
     },
     {
-      "path": "apps/api/src/services/access/read-contracts.ts",
-      "obligation": "MCP-filter",
-      "modelRefs": ["DisabledNeverRegistered", "UnscopedNeverRegistered"]
+      "path": "packages/email/src/brand.test.ts",
+      "obligation": "brand-email",
+      "modelRefs": ["AppsAndEmailParity"]
     },
     {
-      "path": "tooling/mcp-boundaries.test.ts",
-      "obligation": "MCP-boundaries",
-      "modelRefs": ["DisabledNeverRegistered", "UnscopedNeverRegistered"]
+      "path": "packages/email/src/components/layout.tsx",
+      "obligation": "brand-email",
+      "modelRefs": ["AppsAndEmailParity"]
+    },
+    {
+      "path": "packages/supabase/supabase/templates/*",
+      "obligation": "brand-email",
+      "modelRefs": ["AppsAndEmailParity"]
+    },
+    {
+      "path": "packages/cli/*",
+      "obligation": "brand-cli",
+      "modelRefs": ["BannerSuppressedOnJsonOrNonTty"]
+    },
+    {
+      "path": "packages/cli/src/*",
+      "obligation": "brand-cli",
+      "modelRefs": ["BannerSuppressedOnJsonOrNonTty"]
+    },
+    {
+      "path": "packages/cli/src/ui/*",
+      "obligation": "brand-cli",
+      "modelRefs": ["BannerSuppressedOnJsonOrNonTty"]
+    },
+    {
+      "path": "apps/dashboard/public/*",
+      "obligation": "brand-assets",
+      "modelRefs": ["AppsAndEmailParity"]
+    },
+    {
+      "path": "apps/dashboard/public/brand/*",
+      "obligation": "brand-assets",
+      "modelRefs": ["AppsAndEmailParity"]
+    },
+    {
+      "path": "apps/dashboard/src/app/icon.tsx",
+      "obligation": "brand-assets",
+      "modelRefs": ["AppsAndEmailParity"]
+    },
+    {
+      "path": "apps/dashboard/src/app/opengraph-image.tsx",
+      "obligation": "brand-assets",
+      "modelRefs": ["AppsAndEmailParity"]
+    },
+    {
+      "path": "apps/dashboard/src/app/[locale]/layout.tsx",
+      "obligation": "brand-assets",
+      "modelRefs": ["AppsAndEmailParity"]
+    },
+    {
+      "path": "apps/dashboard/src/proxy.ts",
+      "obligation": "brand-assets",
+      "modelRefs": ["AppsAndEmailParity"]
+    },
+    {
+      "path": "apps/dashboard/src/proxy.test.ts",
+      "obligation": "brand-assets",
+      "modelRefs": ["AppsAndEmailParity"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/*",
+      "obligation": "brand-assets",
+      "modelRefs": ["AppsAndEmailParity"]
+    },
+    {
+      "path": "apps/website/package.json",
+      "obligation": "brand-assets",
+      "modelRefs": ["AppsAndEmailParity"]
+    },
+    {
+      "path": "apps/website/postcss.config.mjs",
+      "obligation": "brand-assets",
+      "modelRefs": ["AppsAndEmailParity"]
+    },
+    {
+      "path": "apps/website/public/*",
+      "obligation": "brand-assets",
+      "modelRefs": ["AppsAndEmailParity"]
+    },
+    {
+      "path": "apps/website/public/brand/*",
+      "obligation": "brand-assets",
+      "modelRefs": ["AppsAndEmailParity"]
+    },
+    {
+      "path": "apps/website/src/app/*",
+      "obligation": "brand-components",
+      "modelRefs": ["MarkNeverBelowMin"]
+    },
+    {
+      "path": "apps/website/src/components/*",
+      "obligation": "brand-components",
+      "modelRefs": ["MarkNeverBelowMin"]
+    },
+    {
+      "path": "tooling/brand/*",
+      "obligation": "brand-assets",
+      "modelRefs": ["AppsAndEmailParity"]
     }
   ],
   "domain": {
-    "context": "Agentic surface",
+    "context": "Financial presentation",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "packages/mcp/src/guard.ts",
-      "symbol": "guardToolRegistration"
+      "path": "packages/ui/src/brand/mark.tsx",
+      "symbol": "Mark"
     },
-    "terms": ["Door", "Scope", "OAuth token", "Portal-only"],
+    "terms": ["StatusChip", "Logo", "Amount"],
     "invariants": [
       {
-        "name": "DisabledNeverRegistered",
-        "modelRef": "DisabledNeverRegistered"
+        "name": "MarkNeverBelowMin",
+        "modelRef": "MarkNeverBelowMin"
       },
       {
-        "name": "UnscopedNeverRegistered",
-        "modelRef": "UnscopedNeverRegistered"
+        "name": "BannerSuppressedOnJsonOrNonTty",
+        "modelRef": "BannerSuppressedOnJsonOrNonTty"
       },
       {
-        "name": "HiddenNever404",
-        "modelRef": "HiddenNever404"
-      },
-      {
-        "name": "DestructiveRequiresConfirm",
-        "modelRef": "DestructiveRequiresConfirm"
+        "name": "AppsAndEmailParity",
+        "modelRef": "AppsAndEmailParity"
       }
     ],
     "adrs": [
@@ -151,17 +213,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b05-mcp/spec-drift.json",
-      "criteria": [
-        "MCP-stateless",
-        "MCP-conformance",
-        "MCP-boundaries",
-        "MCP-annotations",
-        "MCP-snapshot",
-        "MCP-filter",
-        "MCP-confirm",
-        "MCP-limits"
-      ]
+      "matrix": "formal/b06-brand/spec-drift.json",
+      "criteria": ["brand-assets", "brand-components", "brand-email", "brand-cli"]
     }
   },
   "category": {
@@ -170,190 +223,152 @@
     },
     "objects": [
       {
-        "name": "McpDescriptor",
+        "name": "BannerOptions",
         "link": {
-          "path": "packages/mcp/src/descriptors.ts",
-          "symbol": "McpDescriptor"
+          "path": "packages/cli/src/brand.ts",
+          "symbol": "BannerOptions"
         }
       },
       {
-        "name": "McpPrincipal",
+        "name": "MarkProps",
         "link": {
-          "path": "packages/mcp/src/guard.ts",
-          "symbol": "McpPrincipal"
+          "path": "packages/ui/src/brand/mark.tsx",
+          "symbol": "MarkProps"
         }
       }
     ],
     "arrows": [
       {
-        "name": "truncateListResponse",
-        "from": "McpDescriptor",
-        "to": "McpDescriptor",
+        "name": "formatBanner",
+        "from": "BannerOptions",
+        "to": "BannerOptions",
         "link": {
-          "path": "apps/api/src/mcp/limits.ts",
-          "symbol": "truncateListResponse"
-        },
-        "effects": []
-      },
-      {
-        "name": "sanitizeOutput",
-        "from": "McpDescriptor",
-        "to": "McpDescriptor",
-        "link": {
-          "path": "apps/api/src/mcp/limits.ts",
-          "symbol": "sanitizeOutput"
-        },
-        "effects": []
-      },
-      {
-        "name": "resolveNameOrId",
-        "from": "McpDescriptor",
-        "to": "McpDescriptor",
-        "link": {
-          "path": "apps/api/src/mcp/resolvers.ts",
-          "symbol": "resolveNameOrId"
+          "path": "packages/cli/src/brand.ts",
+          "symbol": "formatBanner"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Exact structural equality on filtered descriptors, truncated list payloads, and projected outputs; HTTP transport and database execution are verified in dedicated controls.",
+    "equality": "Exact byte equality across dashboard, website, and email PNG/ICO/SVG brand assets, and exact structural markup/string equality for components and CLI banner.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "Independent pure guards and output limiters declare no custom composition, functor, or monad."
+        "reason": "Independent pure brand renderers and CLI banner formatter declare no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "Independent pure guards and output limiters declare no custom composition, functor, or monad."
+        "reason": "Independent pure brand renderers and CLI banner formatter declare no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "Independent pure guards and output limiters declare no custom composition, functor, or monad."
+        "reason": "Independent pure brand renderers and CLI banner formatter declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "Independent pure guards and output limiters declare no custom composition, functor, or monad."
+        "reason": "Independent pure brand renderers and CLI banner formatter declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "Independent pure guards and output limiters declare no custom composition, functor, or monad."
+        "reason": "Independent pure brand renderers and CLI banner formatter declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "Independent pure guards and output limiters declare no custom composition, functor, or monad."
+        "reason": "Independent pure brand renderers and CLI banner formatter declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "Independent pure guards and output limiters declare no custom composition, functor, or monad."
+        "reason": "Independent pure brand renderers and CLI banner formatter declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "Independent pure guards and output limiters declare no custom composition, functor, or monad."
+        "reason": "Independent pure brand renderers and CLI banner formatter declare no custom composition, functor, or monad."
       }
     ],
-    "typedWitness": "apps/api/src/mcp/limits.test.ts"
+    "typedWitness": "packages/cli/src/brand.test.ts"
   },
   "abstraction": {
-    "hides": "SDK v2 per-request transport lifecycle, StandardSchema JSON Schema wrapping, authInfo request binding, HKDF confirm-token signing, and output key projection.",
+    "hides": "PNG/ICO binary encoding, 4x4 supersampled mark rasterization, Satori OG layout, and email HTML inline style mirroring.",
     "callersKnow": [
-      "SDK-agnostic JSON descriptors produced by buildRegistry and mcpDescriptors.",
-      "Scope-filtered tools/list, HTTP 403 refusal for hidden or unknown tools, and 2026-07-28/2025-11-25 HTTP handling at /mcp.",
-      "Two-step confirmToken flow for destructive tools and 25,000-char list truncation."
+      "Mark, Wordmark, and Lockup render monochrome DZ-90 ink tokens with accessible roles and a 16px size floor.",
+      "Dashboard and website serve byte-identical light/dark favicons, apple-icon.png, manifest icons, and brand SVGs; /opengraph-image returns 200 image/png 1200x630.",
+      "packages/email mirrors globals.css hexes and embeds the 1x/2x PNG mark; packages/cli emits plain 'nech' only on interactive TTYs without --json."
     ],
-    "deletionTest": "Deleting packages/mcp and apps/api/src/mcp would leak @modelcontextprotocol/server imports into apps/api and duplicate scope filtering, 403 hiding, error redaction, and confirm checks across every tool.",
+    "deletionTest": "Deleting the brand package, asset renderer, email mirror, and CLI banner would duplicate geometry and hex values across dashboard, website, email, and CLI.",
     "alternatives": [
       {
-        "name": "Direct @modelcontextprotocol/server imports in apps/api",
-        "rejectedBecause": "ADR 0011 D1 requires packages/mcp to be the sole importer of the MCP SDK so future SDK changes touch one package."
+        "name": "Inline hex literals in apps/dashboard/src/app/opengraph-image.tsx",
+        "rejectedBecause": "raw-palette.test.ts forbids raw hexes in apps/dashboard/src; mirroring BRAND_SURFACE_LIGHT from globals.css via brand.test.ts preserves a single source of truth."
       },
       {
-        "name": "Stateful Mcp-Session-Id session map",
-        "rejectedBecause": "ADR 0011 D2 forbids server-side MCP session state so Fly machines suspend and scale without sticky routing."
+        "name": "Embed SVG directly in email templates",
+        "rejectedBecause": "Mail clients strip SVG; DZ-90 requires 1x (24x24) and 2x (48x48) PNG assets with alt='Nech'."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "packages/mcp/src/server.ts",
-          "symbol": "createNechMcpServer"
+          "path": "packages/ui/src/brand/mark.tsx",
+          "symbol": "Mark"
         },
-        "modelAction": "BeginRequest"
+        "modelAction": "RenderMark"
       },
       {
         "concrete": {
-          "path": "packages/mcp/src/guard.ts",
-          "symbol": "guardToolRegistration"
+          "path": "packages/cli/src/brand.ts",
+          "symbol": "formatBanner"
         },
-        "modelAction": "CallVisibleRead"
+        "modelAction": "RunCli"
       },
       {
         "concrete": {
-          "path": "apps/api/src/rest/routers/mcp.ts",
-          "symbol": "mcpRouter"
+          "path": "tooling/brand/render-assets.ts",
+          "symbol": "buildBrandAssets"
         },
-        "modelAction": "CallHiddenTool"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/mcp/guard.ts",
-          "symbol": "checkDestructiveConfirmation"
-        },
-        "modelAction": "CallDestructiveWithoutConfirm"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/mcp/guard.ts",
-          "symbol": "checkDestructiveConfirmation"
-        },
-        "modelAction": "CallDestructiveWithConfirm"
+        "modelAction": "SyncBrandAssets"
       }
     ],
     "omitted": [
-      "Cryptographic HMAC entropy, wall-clock 10-minute expiry windows, and JSON-RPC wire framing are verified by Bun runtime tests.",
-      "Resources, prompts, ChatGPT handshake profile, CIMD, and RFC 8707 audience checks belong to B25 and B33."
+      "Pixel-level antialiasing, PNG compression, and Next.js Satori HTTP serving are checked by deterministic binary tests and live next start curl/Playwright checks."
     ]
   },
   "model": {
-    "module": "formal/b05-mcp/McpGuard.tla",
-    "config": "formal/b05-mcp/McpGuard.cfg",
+    "module": "formal/b06-brand/BrandParity.tla",
+    "config": "formal/b06-brand/BrandParity.cfg",
     "dependencies": [],
     "bounds": [
-      "Three representative tools (read, write, destructive) and three principal profiles (read_only, all_scopes, disabled_write).",
-      "Single per-request server instance with one destructive confirm token flag and execution flag."
+      "Three representative requested mark sizes (8, 16, 24), all four (json, tty) CLI flag combinations, and dashboard/website/email parity flags."
     ],
     "fairness": [],
     "invariants": [
       "TypeOK",
-      "DisabledNeverRegistered",
-      "UnscopedNeverRegistered",
-      "HiddenNever404",
-      "DestructiveRequiresConfirm"
+      "MarkNeverBelowMin",
+      "BannerSuppressedOnJsonOrNonTty",
+      "AppsAndEmailParity"
     ],
     "properties": []
   },
   "negative": {
-    "file": "formal/b05-mcp/McpGuard.tla",
-    "action": "CallDestructiveWithoutConfirm",
-    "original": "destructiveExecuted' = destructiveExecuted",
-    "replacement": "destructiveExecuted' = TRUE",
-    "defect": "Calling a destructive tool without a valid confirm token executes the mutation immediately.",
+    "file": "formal/b06-brand/BrandParity.tla",
+    "action": "RunCli",
+    "original": "bannerEmitted' = (~jsonFlag /\\ ttyFlag)",
+    "replacement": "bannerEmitted' = TRUE",
+    "defect": "Emitting the CLI banner unconditionally prints the banner when --json is set or stdout is not a TTY.",
     "expect": {
       "kind": "invariant",
-      "name": "DestructiveRequiresConfirm"
+      "name": "BannerSuppressedOnJsonOrNonTty"
     }
   },
   "limits": [
-    "Finite safety model covers single-request visibility, 403 hiding, and destructive confirmation gating.",
-    "HTTP framing, Host/Origin allowlist parsing, and HKDF constant-time comparison are checked in Bun conformance and unit tests.",
-    "Staging `claude mcp add` smoke test runs once B04/S1–S4 deploys nech-api to Fly."
+    "Finite safety model verifies mark minimum-size clamping, CLI banner suppression, and cross-surface parity flags.",
+    "Actual PNG/ICO byte parity, globals.css hex mirroring, raw-palette enforcement, and live /opengraph-image 1200x630 PNG headers are verified by Bun tests and Playwright."
   ]
 }

@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "specs": ["formal/b06-brand/contract.md"],
+  "tests": [
+    "packages/ui/src/brand/brand.test.ts",
+    "packages/ui/src/components/logo.test.tsx",
+    "packages/email/src/brand.test.ts",
+    "packages/cli/src/brand.test.ts"
+  ],
+  "links": [
+    { "criterion": "brand-assets", "controls": ["brand-assets"] },
+    { "criterion": "brand-components", "controls": ["brand-components"] },
+    { "criterion": "brand-email", "controls": ["brand-email"] },
+    { "criterion": "brand-cli", "controls": ["brand-cli"] }
+  ],
+  "exemptions": []
+}
