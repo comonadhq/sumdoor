@@ -1206,7 +1206,16 @@ describe("the live documents", () => {
       return seen;
     };
     const w5Sessions = new Set(graph.sessions.filter((one) => one.wave === 5).map((one) => one.id));
-    for (const id of ["B13/S1", "B16/S1", "B17/S1", "B25/S11", "B25/S12", "B27/S13", "B32/S1"]) {
+    for (const id of [
+      "B13/S1",
+      "B16/S1",
+      "B17/S1",
+      "B25/S11",
+      "B25/S12",
+      "B26/S6",
+      "B27/S13",
+      "B32/S1",
+    ]) {
       expect(w5Sessions.has(id)).toBe(true);
     }
     const violations = graph.sessions
@@ -1218,7 +1227,6 @@ describe("the live documents", () => {
       );
     expect(violations).toEqual([]);
     expect(graph.tickets.find((one) => one.code === "T40")?.gates).toEqual(["B16"]);
-    // Positive control: planting a W5 dependency onto B09 surfaces as a violation.
     const planted = parseGraph(
       PROGRAMME.replace(
         "| [B09](./blocks/B09.md) | Transactions table, sheet, filters, bulk bar, cmdk search, export job + `export_transactions`, onboarding wizard content | W1·A; S7–S9 W1·C | 9 | B06,",

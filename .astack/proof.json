@@ -279,7 +279,7 @@
     "hides": "Wave placement and dependency resolution across programme.md, block briefs and RULES.runOrder.",
     "callersKnow": [
       "Core W1 to W4 blocks depend only on core blocks and Notification core B16b.",
-      "Bank provider blocks B13, T40, B16, B17, B25/S11-S12, B27/S13 and B32 run in W5."
+      "Bank provider blocks B13, T40, B16, B17, B25/S11-S12, B26/S6, B27/S13 and B32 run in W5."
     ],
     "deletionTest": "Removing RULES.runOrder.B16 would drop B16's S8b-before-S8 order check in parseGraph.",
     "alternatives": [
@@ -305,7 +305,7 @@
     "module": "formal/provider-deferral/ProviderDeferral.tla",
     "config": "formal/provider-deferral/ProviderDeferral.cfg",
     "dependencies": [],
-    "bounds": ["All 14 core blocks and 7 provider blocks in every valid completion order."],
+    "bounds": ["All 14 core blocks and 8 provider blocks in every valid completion order."],
     "fairness": [],
     "invariants": ["TypeOK", "EdgesHeld", "CoreNeverWaitsOnProviders", "ProvidersWaitOnNotifCore"],
     "properties": []

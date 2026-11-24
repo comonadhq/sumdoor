@@ -3,9 +3,9 @@ EXTENDS Naturals, Sequences
 
 CoreBlocks == {
   "B09", "B16b", "B18", "B20", "B21", "B23", "B24",
-  "B25core", "B26", "B27core", "B28", "B29", "B30", "B31"
+  "B25core", "B26core", "B27core", "B28", "B29", "B30", "B31"
 }
-ProviderBlocks == {"B13", "T40", "B16", "B17", "B25prov", "B27prov", "B32"}
+ProviderBlocks == {"B13", "T40", "B16", "B17", "B25prov", "B26prov", "B27prov", "B32"}
 AllBlocks == CoreBlocks \cup ProviderBlocks
 
 Deps(b) ==
@@ -17,7 +17,7 @@ Deps(b) ==
     [] b = "B23" -> {"B20"}
     [] b = "B24" -> {"B18", "B20", "B21", "B23"}
     [] b = "B25core" -> {"B16b"}
-    [] b = "B26" -> {"B20"}
+    [] b = "B26core" -> {"B20"}
     [] b = "B27core" -> {"B23"}
     [] b = "B28" -> {"B18", "B20"}
     [] b = "B29" -> {"B16b", "B18", "B20", "B21", "B23", "B24"}
@@ -28,6 +28,7 @@ Deps(b) ==
     [] b = "B16" -> {"B13", "T40", "B16b"}
     [] b = "B17" -> {"B13", "B16", "B16b"}
     [] b = "B25prov" -> {"B16"}
+    [] b = "B26prov" -> {"B13", "B17", "B26core"}
     [] b = "B27prov" -> {"B13", "B16", "B27core"}
     [] b = "B32" -> {"B13", "B16", "B17", "B18", "B21", "B25core", "B25prov", "B31"}
     [] OTHER -> {}
