@@ -247,4 +247,66 @@ describe("OAuth code replay and refresh-token rotation", () => {
     expect(narrowed.status).toBe(200);
     expect(TOKEN_RESPONSE.parse(await narrowed.json()).scope).toBe("profile.read");
   });
+
+  test("concurrent code replay and refresh rotation never leaves an active successor token", async () => {
+    const app = createApp({
+      database,
+      env: { SUPABASE_URL: jwks.supabaseUrl },
+      router: appRouter,
+    });
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const code = await issueCode(app);
+      const initialRes = await app.request("/oauth/token", {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          grant_type: "authorization_code",
+          code,
+          redirect_uri: REDIRECT_URI,
+          client_id: CLIENT_ID,
+          code_verifier: VERIFIER,
+        }).toString(),
+      });
+      const pair1 = TOKEN_RESPONSE.parse(await initialRes.json());
+
+      const [replayRes, rotateRes] = await Promise.all([
+        app.request("/oauth/token", {
+          method: "POST",
+          headers: { "content-type": "application/x-www-form-urlencoded" },
+          body: new URLSearchParams({
+            grant_type: "authorization_code",
+            code,
+            redirect_uri: REDIRECT_URI,
+            client_id: CLIENT_ID,
+            code_verifier: VERIFIER,
+          }).toString(),
+        }),
+        app.request("/oauth/token", {
+          method: "POST",
+          headers: { "content-type": "application/x-www-form-urlencoded" },
+          body: new URLSearchParams({
+            grant_type: "refresh_token",
+            refresh_token: pair1.refresh_token,
+            client_id: CLIENT_ID,
+          }).toString(),
+        }),
+      ]);
+
+      expect(replayRes.status).toBe(400);
+      if (rotateRes.status === 200) {
+        const pair2 = TOKEN_RESPONSE.parse(await rotateRes.json());
+        const afterRace = await app.request("/v1/profile", {
+          headers: { authorization: `Bearer ${pair2.access_token}` },
+        });
+        expect(afterRace.status).toBe(401);
+      }
+
+      const activeRows = await asServiceRole(
+        database,
+        sql`select token_hash from private.oauth_tokens
+          where client_id = ${CLIENT_ID} and revoked_at is null`,
+      );
+      expect(activeRows).toHaveLength(0);
+    }
+  });
 });

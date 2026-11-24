@@ -82,6 +82,11 @@ const REFRESH_ROW = z.object({
 });
 
 const TOKEN_HASH_ROW = z.object({ token_hash: z.string() });
+const GRANT_SCOPE_ROW = z.object({
+  client_id: z.string(),
+  user_id: z.guid(),
+  space_id: z.guid(),
+});
 const ONBOARDED_ROW = z.object({ onboarded: z.boolean() });
 
 const DCR_INPUT = z.object({
@@ -656,6 +661,16 @@ export async function decideAuthorization(
   return { ok: true, redirectUrl: redirect.toString() };
 }
 
+async function lockClientGrant(
+  service: Parameters<Parameters<typeof asService>[2]>[0],
+  clientId: string,
+  userId: string,
+  spaceId: string,
+): Promise<void> {
+  const key = `oauth:${clientId}:${userId}:${spaceId}`;
+  await service.execute(sql`select pg_advisory_xact_lock(hashtextextended(${key}, 0))`);
+}
+
 async function revokeAllClientGrantTokens(
   service: Parameters<Parameters<typeof asService>[2]>[0],
   clientId: string,
@@ -715,6 +730,15 @@ export async function exchangeAuthorizationCode(
     database,
     "read write",
     async (service) => {
+      const [scopeRow] = await service.execute(sql`select client_id, user_id, space_id
+        from private.oauth_codes
+        where code_hash = ${codeHash}`);
+      if (scopeRow === undefined) {
+        return { ok: false, revokedHashes: NO_REVOKED };
+      }
+      const grant = GRANT_SCOPE_ROW.parse(scopeRow);
+      await lockClientGrant(service, grant.client_id, grant.user_id, grant.space_id);
+
       const [row] =
         await service.execute(sql`select code_hash, client_id, user_id, space_id, scopes,
         code_challenge, redirect_uri, resource, used_at, (expires_at <= now()) as expired
@@ -824,6 +848,15 @@ export async function exchangeRefreshToken(
     database,
     "read write",
     async (service) => {
+      const [scopeRow] = await service.execute(sql`select client_id, user_id, space_id
+        from private.oauth_tokens
+        where refresh_token_hash = ${refreshHash}`);
+      if (scopeRow === undefined) {
+        return { ok: false, error: "invalid_grant", revokedHashes: NO_REVOKED };
+      }
+      const grant = GRANT_SCOPE_ROW.parse(scopeRow);
+      await lockClientGrant(service, grant.client_id, grant.user_id, grant.space_id);
+
       const [row] =
         await service.execute(sql`select token_hash, client_id, user_id, space_id, scopes,
           resource, revoked_at, (refresh_expires_at <= now()) as refresh_expired
@@ -923,6 +956,12 @@ export async function revokeOAuthToken(
   if (!token) return;
   const hash = sha256(token);
   const revokedHashes = await asService(database, "read write", async (service) => {
+    const [scopeRow] = await service.execute(sql`select client_id, user_id, space_id
+      from private.oauth_tokens
+      where token_hash = ${hash} or refresh_token_hash = ${hash}`);
+    if (scopeRow === undefined) return [];
+    const grant = GRANT_SCOPE_ROW.parse(scopeRow);
+    await lockClientGrant(service, grant.client_id, grant.user_id, grant.space_id);
     const rows =
       clientId !== undefined && clientId !== ""
         ? await service.execute(sql`update private.oauth_tokens
