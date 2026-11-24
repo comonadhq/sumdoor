@@ -28,6 +28,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@nech/tsconfig": "workspace:*",
     "@playwright/test": "1.64.0",
     "@tailwindcss/postcss": "catalog:",

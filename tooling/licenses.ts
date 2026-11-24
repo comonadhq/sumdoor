@@ -107,6 +107,30 @@ export const EXCEPTIONS: readonly LicenceException[] = [
     reason:
       "the Geist and Geist Mono fonts that next/font loads in apps/dashboard (ADR 0007 D2); package.json declares `SIL OPEN FONT LICENSE`, which is not an SPDX id, and the package's LICENSE.txt is the SIL Open Font License 1.1 text under the copyright line `Copyright (c) 2023 Vercel, in collaboration with basement.studio`, which names no Reserved Font Name; OFL-1.1 passes for it through FONT_PACKAGES alone",
   },
+  {
+    package: "jackspeak@3.4.3",
+    licence: "BlueOak-1.0.0",
+    reason:
+      "transitive devDependency of storybook@9.1.21 in packages/ui (never shipped in any app bundle); LICENSE.md is the Blue Oak Model License 1.0.0 text, a permissive copyright and patent licence with a notice obligation (https://blueoakcouncil.org/license/1.0.0)",
+  },
+  {
+    package: "minipass@7.1.3",
+    licence: "BlueOak-1.0.0",
+    reason:
+      "transitive devDependency of storybook@9.1.21 in packages/ui (never shipped in any app bundle); LICENSE is the Blue Oak Model License 1.0.0 text, a permissive copyright and patent licence with a notice obligation (https://blueoakcouncil.org/license/1.0.0)",
+  },
+  {
+    package: "package-json-from-dist@1.0.1",
+    licence: "BlueOak-1.0.0",
+    reason:
+      "transitive devDependency of storybook@9.1.21 in packages/ui (never shipped in any app bundle); LICENSE.md is the Blue Oak Model License 1.0.0 text, a permissive copyright and patent licence with a notice obligation (https://blueoakcouncil.org/license/1.0.0)",
+  },
+  {
+    package: "path-scurry@1.11.1",
+    licence: "BlueOak-1.0.0",
+    reason:
+      "transitive devDependency of storybook@9.1.21 in packages/ui (never shipped in any app bundle); LICENSE.md is the Blue Oak Model License 1.0.0 text, a permissive copyright and patent licence with a notice obligation (https://blueoakcouncil.org/license/1.0.0)",
+  },
 ];
 
 // Tool-generated permissive source vendored into the tree (ADR 0001 D2); B06/S1 adds the base

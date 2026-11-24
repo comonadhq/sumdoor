@@ -268,6 +268,12 @@ The normal ledger gate checks actual commit history separately.
 The negative control accepts every record and must violate `ExactConsistency`.
 The model proves selected finite validation safety only. It grants no readiness, Shipping, or merge authority.
 
+> **Note 2026-11-24, B06/S3 — `/design-system` gallery, chart kit, and Storybook 9.**
+> Source: `docs/product/blocks/B06.md` (§S3) and `formal/b06-gallery/contract.md`.
+> `formal/b06-gallery/GalleryGates.tla` and `formal/b06-gallery/GalleryGates.cfg` check `ProductionRequiresAdmin`, `GalleryTokenSetComplete`, and `ChartMotionGuarded`.
+> `canAccessDesignSystem`, `diffTokenSets`, and `shouldAnimateChart` map environment/admin flags, token name sets, and motion flags to pure outputs with structural equality and no custom composition, functor, or monad.
+> `apps/dashboard/src/components/design-system/access.test.ts`, `token-set-diff.test.tsx`, and `packages/ui/src/charts/charts.test.tsx` supply the compiled typed witnesses.
+
 ### D5 — Landed ledgers
 
 The PR of a landing block's **first** session adds `- **Landed:** none yet · B<nn> — <what that session did instead>` (vouching only for the sessions it names) or `- **Landed:** in part · B<nn> — <which Dn>`; every later session of the block extends the line or the ledger table under `## Consequences`:

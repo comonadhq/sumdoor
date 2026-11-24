@@ -20,6 +20,7 @@ permissions:
 env:
   TURBO_TELEMETRY_DISABLED: "1"
   NEXT_TELEMETRY_DISABLED: "1"
+  STORYBOOK_DISABLE_TELEMETRY: "1"
 
 jobs:
   check:
@@ -80,6 +81,9 @@ jobs:
       - name: build
         if: ${{ !cancelled() }}
         run: bun run build
+      - name: storybook
+        if: ${{ !cancelled() }}
+        run: bun run --cwd packages/ui storybook:build
       # Database gates (B02/S1): Postgres only, from the migrations and seed; B03/S3 moves this into
       # the `test` job of the rewritten workflow. The database comes up before `bun run test`, whose
       # packages/db round-trips and schema:drift legs (B02/S4) run against it.

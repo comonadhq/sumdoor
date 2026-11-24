@@ -1,0 +1,215 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { Lockup, Mark, Wordmark } from "@nech/ui/brand";
+import { Amount } from "@nech/ui/components/amount";
+import { Button } from "@nech/ui/components/button";
+import { EmptyState } from "@nech/ui/components/empty-state";
+import { Kbd } from "@nech/ui/components/kbd";
+import { LogoImg } from "@nech/ui/components/logo-img";
+import { StatusChip } from "@nech/ui/components/status-chip";
+import { buildTokenGallery } from "@nech/ui/styles/gallery";
+import { notFound } from "next/navigation";
+import { canAccessDesignSystem } from "../../../../components/design-system/access";
+import { GalleryInteractiveSections } from "../../../../components/design-system/gallery-client";
+import { ThemeToggle } from "../../../../components/design-system/theme-toggle";
+import { TokenTable } from "../../../../components/design-system/token-table";
+
+const signedAmount = ({ amount, sign }: { amount: string; sign: "minus" | "plus" | "unsigned" }) =>
+  sign === "minus" ? `minus ${amount}` : sign === "plus" ? `plus ${amount}` : amount;
+
+const CURRENCY_FIXTURES = [
+  {
+    id: "gbp-inflow",
+    title: "GBP inflow (exponent 2)",
+    amountMinor: 245050,
+    currency: { code: "GBP", exponent: 2 },
+    mask: false as const,
+  },
+  {
+    id: "usd-outflow",
+    title: "USD outflow in en-GB (exponent 2)",
+    amountMinor: -4250,
+    currency: { code: "USD", exponent: 2 },
+    mask: false as const,
+  },
+  {
+    id: "eur-inflow",
+    title: "EUR inflow (exponent 2)",
+    amountMinor: 89200,
+    currency: { code: "EUR", exponent: 2 },
+    mask: false as const,
+  },
+  {
+    id: "jpy-outflow",
+    title: "JPY outflow (exponent 0)",
+    amountMinor: -14800,
+    currency: { code: "JPY", exponent: 0 },
+    mask: false as const,
+  },
+  {
+    id: "kwd-inflow",
+    title: "KWD inflow (exponent 3)",
+    amountMinor: 12345,
+    currency: { code: "KWD", exponent: 3 },
+    mask: false as const,
+  },
+] as const;
+
+function readGlobalsCss(): string {
+  return readFileSync(
+    join(process.cwd(), "..", "..", "packages", "ui", "src", "styles", "globals.css"),
+    "utf8",
+  );
+}
+
+const PLATFORM_ADMIN_VERIFIED = false;
+
+export default function DesignSystemPage() {
+  if (
+    !canAccessDesignSystem({
+      vercelEnv: process.env.VERCEL_ENV,
+      isPlatformAdmin: PLATFORM_ADMIN_VERIFIED,
+    })
+  ) {
+    notFound();
+  }
+
+  const tokenRows = buildTokenGallery(readGlobalsCss());
+
+  return (
+    <main className="mx-auto max-w-6xl space-y-10 px-4 py-8 sm:px-6">
+      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-6">
+        <div className="space-y-1">
+          <Lockup />
+          <h1 className="text-2xl font-semibold tracking-tight">Design system</h1>
+          <p className="text-sm text-muted-foreground">
+            Measured roles, primitives, state vocabulary, and chart shells in light and dark modes.
+          </p>
+        </div>
+        <ThemeToggle />
+      </header>
+
+      <section aria-labelledby="gallery-brand-heading" className="space-y-4">
+        <h2 id="gallery-brand-heading" className="text-base font-medium">
+          Brand identity
+        </h2>
+        <div className="flex flex-wrap items-center gap-8 rounded-md border border-border bg-card p-4">
+          <Mark size={24} />
+          <Mark size={40} />
+          <Wordmark />
+          <Lockup />
+        </div>
+      </section>
+
+      <section aria-labelledby="gallery-amounts-heading" className="space-y-4">
+        <h2 id="gallery-amounts-heading" className="text-base font-medium">
+          Amounts across currencies
+        </h2>
+        <div className="grid gap-3 rounded-md border border-border bg-card p-4 sm:grid-cols-2 lg:grid-cols-3">
+          {CURRENCY_FIXTURES.map((item) => (
+            <div
+              key={item.id}
+              data-testid={item.id}
+              className="flex items-center justify-between gap-4 rounded-md border border-border bg-background px-3 py-2"
+            >
+              <span className="text-xs text-muted-foreground">{item.title}</span>
+              <Amount
+                amountMinor={item.amountMinor}
+                currency={item.currency}
+                locale="en-GB"
+                signedLabel={signedAmount}
+              />
+            </div>
+          ))}
+          <div
+            data-testid="gbp-masked"
+            className="flex items-center justify-between gap-4 rounded-md border border-border bg-background px-3 py-2"
+          >
+            <span className="text-xs text-muted-foreground">Masked amount</span>
+            <Amount
+              amountMinor={245050}
+              currency={{ code: "GBP", exponent: 2 }}
+              locale="en-GB"
+              mask
+              maskedLabel="Hidden amount"
+              signedLabel={signedAmount}
+            />
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="gallery-status-heading" className="space-y-4">
+        <h2 id="gallery-status-heading" className="text-base font-medium">
+          StatusChip variants
+        </h2>
+        <div className="flex flex-wrap items-center gap-3 rounded-md border border-border bg-card p-4">
+          <StatusChip word="Synced" variant="positive" />
+          <StatusChip word="Posted" variant="positive" tone="quiet" />
+          <StatusChip word="Needs review" variant="warning" />
+          <StatusChip word="Updating" variant="info" />
+          <StatusChip word="Overdue" variant="danger" />
+          <StatusChip word="Not available" variant="neutral" />
+          <StatusChip word="Manual" variant="neutral" tone="quiet" />
+        </div>
+      </section>
+
+      <section aria-labelledby="gallery-primitives-heading" className="space-y-4">
+        <h2 id="gallery-primitives-heading" className="text-base font-medium">
+          Logos, keyboard hints, and empty states
+        </h2>
+        <div className="flex flex-wrap items-center gap-6 rounded-md border border-border bg-card p-4">
+          <div className="flex items-center gap-3">
+            <LogoImg name="Monzo Bank" size={24} />
+            <LogoImg name="Transport for London" size={32} />
+            <LogoImg name="Octopus Energy" size={40} />
+          </div>
+          <div className="flex items-center gap-2">
+            <Kbd label="Open command menu">⌘K</Kbd>
+            <Kbd label="Mask amounts">m</Kbd>
+            <Kbd label="Close sheet">Esc</Kbd>
+          </div>
+        </div>
+        <div className="grid gap-4 md:grid-cols-3">
+          <EmptyState
+            variant="no_data"
+            title="No accounts yet"
+            body="Import a CSV or add a manual account to start."
+            action={
+              <Button type="button" variant="outline">
+                Add your data
+              </Button>
+            }
+          />
+          <EmptyState
+            variant="none_yet"
+            title="No bills on the calendar yet"
+            body="Confirm a suggested recurring payment to add it."
+            action={
+              <Button type="button" variant="outline">
+                Review suggestions
+              </Button>
+            }
+          />
+          <EmptyState
+            variant="no_match"
+            title="Nothing matches these filters"
+            action={
+              <Button type="button" variant="outline">
+                Clear filters
+              </Button>
+            }
+          />
+        </div>
+      </section>
+
+      <GalleryInteractiveSections />
+
+      <section aria-labelledby="gallery-tokens-heading" className="space-y-4">
+        <h2 id="gallery-tokens-heading" className="text-base font-medium">
+          Measured tokens ({tokenRows.length})
+        </h2>
+        <TokenTable rows={tokenRows} />
+      </section>
+    </main>
+  );
+}

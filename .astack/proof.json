@@ -1,209 +1,159 @@
 {
   "version": 1,
-  "change": "B06/S2 brand identity, favicons, OG image, website header and footer, email mirror, and CLI banner",
-  "base": "c293aa3e1f628fd6598d499bee40016c3d1890cf",
+  "change": "B06/S3 design-system gallery, chart kit with DataTableTwin, Storybook 9, axe and theme E2E",
+  "base": "455140db0982a644019b0ef292937e5fcc80dbd6",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "brand-assets",
-      "modelRefs": ["MarkNeverBelowMin", "BannerSuppressedOnJsonOrNonTty", "AppsAndEmailParity"]
+      "obligation": "gallery-gates",
+      "modelRefs": ["ProductionRequiresAdmin", "GalleryTokenSetComplete", "ChartMotionGuarded"]
     },
     {
-      "path": "formal/b06-brand/*",
-      "obligation": "brand-assets",
-      "modelRefs": ["MarkNeverBelowMin", "BannerSuppressedOnJsonOrNonTty", "AppsAndEmailParity"]
+      "path": ".github/workflows/check.yml",
+      "obligation": "gallery-gates",
+      "modelRefs": ["GalleryTokenSetComplete"]
+    },
+    {
+      "path": ".gitignore",
+      "obligation": "gallery-gates",
+      "modelRefs": ["GalleryTokenSetComplete"]
+    },
+    {
+      "path": "NOTICE.md",
+      "obligation": "gallery-gates",
+      "modelRefs": ["GalleryTokenSetComplete"]
     },
     {
       "path": "bun.lock",
-      "obligation": "brand-assets",
-      "modelRefs": ["AppsAndEmailParity"]
+      "obligation": "gallery-gates",
+      "modelRefs": ["GalleryTokenSetComplete"]
+    },
+    {
+      "path": "package.json",
+      "obligation": "gallery-gates",
+      "modelRefs": ["GalleryTokenSetComplete"]
+    },
+    {
+      "path": "formal/b06-gallery/*",
+      "obligation": "gallery-gates",
+      "modelRefs": ["ProductionRequiresAdmin", "GalleryTokenSetComplete", "ChartMotionGuarded"]
+    },
+    {
+      "path": "docs/DEPLOYMENT.md",
+      "obligation": "gallery-access",
+      "modelRefs": ["ProductionRequiresAdmin"]
     },
     {
       "path": "docs/adr/0007-one-gated-design-system-geist-tailwind-v4-tokens-lucide-6px-screenshotted.md",
-      "obligation": "brand-assets",
-      "modelRefs": ["MarkNeverBelowMin", "AppsAndEmailParity"]
+      "obligation": "gallery-gates",
+      "modelRefs": ["ProductionRequiresAdmin", "GalleryTokenSetComplete", "ChartMotionGuarded"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "brand-assets",
-      "modelRefs": ["MarkNeverBelowMin", "BannerSuppressedOnJsonOrNonTty", "AppsAndEmailParity"]
+      "obligation": "gallery-gates",
+      "modelRefs": ["ProductionRequiresAdmin", "GalleryTokenSetComplete", "ChartMotionGuarded"]
     },
     {
       "path": "docs/product/blocks/B06.md",
-      "obligation": "brand-assets",
-      "modelRefs": ["MarkNeverBelowMin", "BannerSuppressedOnJsonOrNonTty", "AppsAndEmailParity"]
+      "obligation": "gallery-gates",
+      "modelRefs": ["ProductionRequiresAdmin", "GalleryTokenSetComplete", "ChartMotionGuarded"]
     },
     {
-      "path": "docs/product/pending/alex-b06-s2-brand.md",
-      "obligation": "brand-assets",
-      "modelRefs": ["MarkNeverBelowMin", "BannerSuppressedOnJsonOrNonTty", "AppsAndEmailParity"]
+      "path": "docs/product/pending/alex-b06-s3-gallery-storybook.md",
+      "obligation": "gallery-gates",
+      "modelRefs": ["GalleryTokenSetComplete"]
     },
     {
-      "path": "docs/product/design-system.md",
-      "obligation": "brand-components",
-      "modelRefs": ["MarkNeverBelowMin", "BannerSuppressedOnJsonOrNonTty", "AppsAndEmailParity"]
+      "path": "apps/dashboard/package.json",
+      "obligation": "gallery-gates",
+      "modelRefs": ["GalleryTokenSetComplete"]
+    },
+    {
+      "path": "apps/dashboard/e2e/design-gallery.spec.ts",
+      "obligation": "gallery-gates",
+      "modelRefs": ["GalleryTokenSetComplete", "ChartMotionGuarded"]
+    },
+    {
+      "path": "apps/dashboard/e2e/theme.spec.ts",
+      "obligation": "gallery-gates",
+      "modelRefs": ["GalleryTokenSetComplete"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/design-system__*",
+      "obligation": "gallery-gates",
+      "modelRefs": ["GalleryTokenSetComplete"]
+    },
+    {
+      "path": "apps/dashboard/src/app/[locale]/(app)/design-system/page.tsx",
+      "obligation": "gallery-access",
+      "modelRefs": ["ProductionRequiresAdmin", "GalleryTokenSetComplete"]
+    },
+    {
+      "path": "apps/dashboard/src/components/design-system/*",
+      "obligation": "gallery-access",
+      "modelRefs": ["ProductionRequiresAdmin", "GalleryTokenSetComplete", "ChartMotionGuarded"]
+    },
+    {
+      "path": "packages/ui/.storybook/*",
+      "obligation": "gallery-gates",
+      "modelRefs": ["GalleryTokenSetComplete"]
     },
     {
       "path": "packages/ui/package.json",
-      "obligation": "brand-components",
-      "modelRefs": ["MarkNeverBelowMin"]
+      "obligation": "gallery-gates",
+      "modelRefs": ["ChartMotionGuarded", "GalleryTokenSetComplete"]
     },
     {
-      "path": "packages/ui/tsconfig.json",
-      "obligation": "brand-components",
-      "modelRefs": ["MarkNeverBelowMin"]
+      "path": "packages/ui/src/charts/*",
+      "obligation": "chart-kit",
+      "modelRefs": ["ChartMotionGuarded"]
     },
     {
-      "path": "packages/ui/brand/*",
-      "obligation": "brand-assets",
-      "modelRefs": ["AppsAndEmailParity"]
+      "path": "packages/ui/src/stories/*",
+      "obligation": "gallery-gates",
+      "modelRefs": ["ChartMotionGuarded", "GalleryTokenSetComplete"]
     },
     {
-      "path": "packages/ui/src/brand/*",
-      "obligation": "brand-components",
-      "modelRefs": ["MarkNeverBelowMin", "AppsAndEmailParity"]
+      "path": "packages/ui/src/styles/*",
+      "obligation": "gallery-gates",
+      "modelRefs": ["GalleryTokenSetComplete"]
     },
     {
-      "path": "packages/ui/src/styles/classes.test.ts",
-      "obligation": "brand-components",
-      "modelRefs": ["MarkNeverBelowMin"]
+      "path": "tooling/licenses.ts",
+      "obligation": "gallery-gates",
+      "modelRefs": ["GalleryTokenSetComplete"]
     },
     {
-      "path": "packages/ui/src/components/logo.test.tsx",
-      "obligation": "brand-components",
-      "modelRefs": ["MarkNeverBelowMin"]
+      "path": "tooling/lint/chart-islands.ts",
+      "obligation": "chart-kit",
+      "modelRefs": ["ChartMotionGuarded"]
     },
     {
-      "path": "packages/email/src/brand.ts",
-      "obligation": "brand-email",
-      "modelRefs": ["AppsAndEmailParity"]
-    },
-    {
-      "path": "packages/email/src/brand.test.ts",
-      "obligation": "brand-email",
-      "modelRefs": ["AppsAndEmailParity"]
-    },
-    {
-      "path": "packages/email/src/components/layout.tsx",
-      "obligation": "brand-email",
-      "modelRefs": ["AppsAndEmailParity"]
-    },
-    {
-      "path": "packages/supabase/supabase/templates/*",
-      "obligation": "brand-email",
-      "modelRefs": ["AppsAndEmailParity"]
-    },
-    {
-      "path": "packages/cli/*",
-      "obligation": "brand-cli",
-      "modelRefs": ["BannerSuppressedOnJsonOrNonTty"]
-    },
-    {
-      "path": "packages/cli/src/*",
-      "obligation": "brand-cli",
-      "modelRefs": ["BannerSuppressedOnJsonOrNonTty"]
-    },
-    {
-      "path": "packages/cli/src/ui/*",
-      "obligation": "brand-cli",
-      "modelRefs": ["BannerSuppressedOnJsonOrNonTty"]
-    },
-    {
-      "path": "apps/dashboard/public/*",
-      "obligation": "brand-assets",
-      "modelRefs": ["AppsAndEmailParity"]
-    },
-    {
-      "path": "apps/dashboard/public/brand/*",
-      "obligation": "brand-assets",
-      "modelRefs": ["AppsAndEmailParity"]
-    },
-    {
-      "path": "apps/dashboard/src/app/icon.tsx",
-      "obligation": "brand-assets",
-      "modelRefs": ["AppsAndEmailParity"]
-    },
-    {
-      "path": "apps/dashboard/src/app/opengraph-image.tsx",
-      "obligation": "brand-assets",
-      "modelRefs": ["AppsAndEmailParity"]
-    },
-    {
-      "path": "apps/dashboard/src/app/[locale]/layout.tsx",
-      "obligation": "brand-assets",
-      "modelRefs": ["AppsAndEmailParity"]
-    },
-    {
-      "path": "apps/dashboard/src/proxy.ts",
-      "obligation": "brand-assets",
-      "modelRefs": ["AppsAndEmailParity"]
-    },
-    {
-      "path": "apps/dashboard/src/proxy.test.ts",
-      "obligation": "brand-assets",
-      "modelRefs": ["AppsAndEmailParity"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/*",
-      "obligation": "brand-assets",
-      "modelRefs": ["AppsAndEmailParity"]
-    },
-    {
-      "path": "apps/website/package.json",
-      "obligation": "brand-assets",
-      "modelRefs": ["AppsAndEmailParity"]
-    },
-    {
-      "path": "apps/website/postcss.config.mjs",
-      "obligation": "brand-assets",
-      "modelRefs": ["AppsAndEmailParity"]
-    },
-    {
-      "path": "apps/website/public/*",
-      "obligation": "brand-assets",
-      "modelRefs": ["AppsAndEmailParity"]
-    },
-    {
-      "path": "apps/website/public/brand/*",
-      "obligation": "brand-assets",
-      "modelRefs": ["AppsAndEmailParity"]
-    },
-    {
-      "path": "apps/website/src/app/*",
-      "obligation": "brand-components",
-      "modelRefs": ["MarkNeverBelowMin"]
-    },
-    {
-      "path": "apps/website/src/components/*",
-      "obligation": "brand-components",
-      "modelRefs": ["MarkNeverBelowMin"]
-    },
-    {
-      "path": "tooling/brand/*",
-      "obligation": "brand-assets",
-      "modelRefs": ["AppsAndEmailParity"]
+      "path": "tooling/lint/chart-islands.test.ts",
+      "obligation": "chart-kit",
+      "modelRefs": ["ChartMotionGuarded"]
     }
   ],
   "domain": {
     "context": "Financial presentation",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "packages/ui/src/brand/mark.tsx",
-      "symbol": "Mark"
+      "path": "packages/ui/src/charts/chart-shell.tsx",
+      "symbol": "ChartShell"
     },
-    "terms": ["StatusChip", "Logo", "Amount"],
+    "terms": ["StatusChip", "Amount", "Logo"],
     "invariants": [
       {
-        "name": "MarkNeverBelowMin",
-        "modelRef": "MarkNeverBelowMin"
+        "name": "ProductionRequiresAdmin",
+        "modelRef": "ProductionRequiresAdmin"
       },
       {
-        "name": "BannerSuppressedOnJsonOrNonTty",
-        "modelRef": "BannerSuppressedOnJsonOrNonTty"
+        "name": "GalleryTokenSetComplete",
+        "modelRef": "GalleryTokenSetComplete"
       },
       {
-        "name": "AppsAndEmailParity",
-        "modelRef": "AppsAndEmailParity"
+        "name": "ChartMotionGuarded",
+        "modelRef": "ChartMotionGuarded"
       }
     ],
     "adrs": [
@@ -213,8 +163,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b06-brand/spec-drift.json",
-      "criteria": ["brand-assets", "brand-components", "brand-email", "brand-cli"]
+      "matrix": "formal/b06-gallery/spec-drift.json",
+      "criteria": ["gallery-access", "gallery-gates", "chart-kit"]
     }
   },
   "category": {
@@ -223,152 +173,152 @@
     },
     "objects": [
       {
-        "name": "BannerOptions",
+        "name": "DesignSystemAccessInput",
         "link": {
-          "path": "packages/cli/src/brand.ts",
-          "symbol": "BannerOptions"
+          "path": "apps/dashboard/src/components/design-system/access.ts",
+          "symbol": "DesignSystemAccessInput"
         }
       },
       {
-        "name": "MarkProps",
+        "name": "ChartMotionState",
         "link": {
-          "path": "packages/ui/src/brand/mark.tsx",
-          "symbol": "MarkProps"
+          "path": "packages/ui/src/charts/chart-shell.tsx",
+          "symbol": "ChartMotionState"
         }
       }
     ],
     "arrows": [
       {
-        "name": "formatBanner",
-        "from": "BannerOptions",
-        "to": "BannerOptions",
+        "name": "canAccessDesignSystem",
+        "from": "DesignSystemAccessInput",
+        "to": "DesignSystemAccessInput",
         "link": {
-          "path": "packages/cli/src/brand.ts",
-          "symbol": "formatBanner"
+          "path": "apps/dashboard/src/components/design-system/access.ts",
+          "symbol": "canAccessDesignSystem"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Exact byte equality across dashboard, website, and email PNG/ICO/SVG brand assets, and exact structural markup/string equality for components and CLI banner.",
+    "equality": "Exact structural equality for access decisions, token name set diffs, and chart motion guards.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "Independent pure brand renderers and CLI banner formatter declare no custom composition, functor, or monad."
+        "reason": "Independent pure decision and set-diff functions declare no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "Independent pure brand renderers and CLI banner formatter declare no custom composition, functor, or monad."
+        "reason": "Independent pure decision and set-diff functions declare no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "Independent pure brand renderers and CLI banner formatter declare no custom composition, functor, or monad."
+        "reason": "Independent pure decision and set-diff functions declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "Independent pure brand renderers and CLI banner formatter declare no custom composition, functor, or monad."
+        "reason": "Independent pure decision and set-diff functions declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "Independent pure brand renderers and CLI banner formatter declare no custom composition, functor, or monad."
+        "reason": "Independent pure decision and set-diff functions declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "Independent pure brand renderers and CLI banner formatter declare no custom composition, functor, or monad."
+        "reason": "Independent pure decision and set-diff functions declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "Independent pure brand renderers and CLI banner formatter declare no custom composition, functor, or monad."
+        "reason": "Independent pure decision and set-diff functions declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "Independent pure brand renderers and CLI banner formatter declare no custom composition, functor, or monad."
+        "reason": "Independent pure decision and set-diff functions declare no custom composition, functor, or monad."
       }
     ],
-    "typedWitness": "packages/cli/src/brand.test.ts"
+    "typedWitness": "apps/dashboard/src/components/design-system/access.test.ts"
   },
   "abstraction": {
-    "hides": "PNG/ICO binary encoding, 4x4 supersampled mark rasterization, Satori OG layout, and email HTML inline style mirroring.",
+    "hides": "PostCSS token parsing, WCAG contrast compositing, Recharts responsive layout, and Storybook Vite/Tailwind bundling.",
     "callersKnow": [
-      "Mark, Wordmark, and Lockup render monochrome DZ-90 ink tokens with accessible roles and a 16px size floor.",
-      "Dashboard and website serve byte-identical light/dark favicons, apple-icon.png, manifest icons, and brand SVGs; /opengraph-image returns 200 image/png 1200x630.",
-      "packages/email mirrors globals.css hexes and embeds the 1x/2x PNG mark; packages/cli emits plain 'nech' only on interactive TTYs without --json."
+      "/design-system fails closed in Vercel production unless Platform Admin is verified, and opens in non-production environments.",
+      "Every token in globals.css renders with live swatches and measured light/dark contrast ratios, verified by set-diff test.",
+      "ChartShell enforces 'use client', fixed CSS height, DataTableTwin from the same series, accessible summary name without role='img', and first-paint/reduced-motion guards."
     ],
-    "deletionTest": "Deleting the brand package, asset renderer, email mirror, and CLI banner would duplicate geometry and hex values across dashboard, website, email, and CLI.",
+    "deletionTest": "Deleting the gallery, chart kit, and lint gates would leave primitives, tokens, and Recharts SSR constraints unverified in CI and browsers.",
     "alternatives": [
       {
-        "name": "Inline hex literals in apps/dashboard/src/app/opengraph-image.tsx",
-        "rejectedBecause": "raw-palette.test.ts forbids raw hexes in apps/dashboard/src; mirroring BRAND_SURFACE_LIGHT from globals.css via brand.test.ts preserves a single source of truth."
+        "name": "Gate /design-system on NODE_ENV === 'production'",
+        "rejectedBecause": "Local and CI next start E2E runs set NODE_ENV=production; VERCEL_ENV isolates hosted production while keeping local/CI E2E open."
       },
       {
-        "name": "Embed SVG directly in email templates",
-        "rejectedBecause": "Mail clients strip SVG; DZ-90 requires 1x (24x24) and 2x (48x48) PNG assets with alt='Nech'."
+        "name": "Hardcode measured token hexes in a dashboard module",
+        "rejectedBecause": "raw-palette.test.ts forbids raw hex literals in apps/dashboard/src; parsing globals.css directly preserves a single source of truth."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "packages/ui/src/brand/mark.tsx",
-          "symbol": "Mark"
+          "path": "apps/dashboard/src/components/design-system/access.ts",
+          "symbol": "canAccessDesignSystem"
         },
-        "modelAction": "RenderMark"
+        "modelAction": "CheckAccess"
       },
       {
         "concrete": {
-          "path": "packages/cli/src/brand.ts",
-          "symbol": "formatBanner"
+          "path": "apps/dashboard/src/components/design-system/token-table.tsx",
+          "symbol": "diffTokenSets"
         },
-        "modelAction": "RunCli"
+        "modelAction": "RenderGallery"
       },
       {
         "concrete": {
-          "path": "tooling/brand/render-assets.ts",
-          "symbol": "buildBrandAssets"
+          "path": "packages/ui/src/charts/chart-shell.tsx",
+          "symbol": "shouldAnimateChart"
         },
-        "modelAction": "SyncBrandAssets"
+        "modelAction": "EvaluateChartMotion"
       }
     ],
     "omitted": [
-      "Pixel-level antialiasing, PNG compression, and Next.js Satori HTTP serving are checked by deterministic binary tests and live next start curl/Playwright checks."
+      "Playwright browser axe audits, theme persistence across reloads, and Storybook Vite bundling are verified directly by E2E specs and storybook:build."
     ]
   },
   "model": {
-    "module": "formal/b06-brand/BrandParity.tla",
-    "config": "formal/b06-brand/BrandParity.cfg",
+    "module": "formal/b06-gallery/GalleryGates.tla",
+    "config": "formal/b06-gallery/GalleryGates.cfg",
     "dependencies": [],
     "bounds": [
-      "Three representative requested mark sizes (8, 16, 24), all four (json, tty) CLI flag combinations, and dashboard/website/email parity flags."
+      "All four VERCEL_ENV values, both Platform Admin states, missing token counts 0..2, and all four (isFirstPaint, prefersReducedMotion) combinations."
     ],
     "fairness": [],
     "invariants": [
       "TypeOK",
-      "MarkNeverBelowMin",
-      "BannerSuppressedOnJsonOrNonTty",
-      "AppsAndEmailParity"
+      "ProductionRequiresAdmin",
+      "GalleryTokenSetComplete",
+      "ChartMotionGuarded"
     ],
     "properties": []
   },
   "negative": {
-    "file": "formal/b06-brand/BrandParity.tla",
-    "action": "RunCli",
-    "original": "bannerEmitted' = (~jsonFlag /\\ ttyFlag)",
-    "replacement": "bannerEmitted' = TRUE",
-    "defect": "Emitting the CLI banner unconditionally prints the banner when --json is set or stdout is not a TTY.",
+    "file": "formal/b06-gallery/GalleryGates.tla",
+    "action": "EvaluateChartMotion",
+    "original": "chartAnimated' = (~first /\\ ~reduced)",
+    "replacement": "chartAnimated' = (~first)",
+    "defect": "Ignoring prefers-reduced-motion allows charts to animate after first paint when reduced motion is requested.",
     "expect": {
       "kind": "invariant",
-      "name": "BannerSuppressedOnJsonOrNonTty"
+      "name": "ChartMotionGuarded"
     }
   },
   "limits": [
-    "Finite safety model verifies mark minimum-size clamping, CLI banner suppression, and cross-surface parity flags.",
-    "Actual PNG/ICO byte parity, globals.css hex mirroring, raw-palette enforcement, and live /opengraph-image 1200x630 PNG headers are verified by Bun tests and Playwright."
+    "Finite safety model verifies gallery production gating, exact token set completeness, and chart first-paint/reduced-motion suppression.",
+    "Real axe 0-violation audits, Recharts SVG rendering, chart-islands AST lint, and Storybook build are verified by Bun tests, storybook:build, and Playwright."
   ]
 }
