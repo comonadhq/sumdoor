@@ -31,6 +31,37 @@ test("[control:ui-money] exact minor digits survive exponents and locale formatt
   );
   expect(markup).toContain('aria-hidden="true">-US$123.45');
   expect(markup).toContain('select-none">minus US$123.45');
+  expect(
+    formatAmount({
+      amountMinor: -12345,
+      currency: { code: "GBP", exponent: 2 },
+      locale: "en-GB",
+      sign: "never",
+    }),
+  ).toEqual({ text: "£123.45", unsigned: "£123.45", trailingDigits: 3 });
+  expect(
+    formatAmount({
+      amountMinor: 12345,
+      currency: { code: "JPY", exponent: 0 },
+      locale: "en-GB",
+      sign: "never",
+    }),
+  ).toEqual({ text: "JP¥12,345", unsigned: "JP¥12,345", trailingDigits: 0 });
+  const alignedJpy = renderToStaticMarkup(
+    <Amount
+      amountMinor={12345}
+      currency={{ code: "JPY", exponent: 0 }}
+      locale="en-GB"
+      signedLabel={signedLabel}
+      trailingDigits={3}
+    />,
+  );
+  expect(alignedJpy).toContain("padding-inline-end:3ch");
+  for (const exponent of [-1, 19, 1.5]) {
+    expect(() =>
+      formatAmount({ amountMinor: 100, currency: { code: "GBP", exponent }, locale: "en-GB" }),
+    ).toThrow("exponent");
+  }
 });
 
 test("[control:ui-mask] a masked amount discloses no digits or sign to either reader", () => {
