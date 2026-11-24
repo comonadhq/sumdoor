@@ -72,7 +72,7 @@ async function mintGrant(app: ReturnType<typeof createApp>) {
 }
 
 describe("POST /oauth/revoke (RFC 7009)", () => {
-  test("revoking an access token immediately evicts it and blocks refresh", async () => {
+  test("revoking an access token immediately evicts it and blocks refresh [control:OA-revoke]", async () => {
     const app = createApp({
       database,
       env: { SUPABASE_URL: jwks.supabaseUrl },
@@ -146,5 +146,23 @@ describe("POST /oauth/revoke (RFC 7009)", () => {
       body: new URLSearchParams({ token: "nech_at_doesNotExist00000000000000000000" }).toString(),
     });
     expect(revokeUnknown.status).toBe(200);
+
+    const otherTokens = await mintGrant(app);
+    const wrongClientRevoke = await app.request("/oauth/revoke", {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        token: otherTokens.access_token,
+        client_id: "nech_client_foreign",
+      }).toString(),
+    });
+    expect(wrongClientRevoke.status).toBe(200);
+    expect(
+      (
+        await app.request("/v1/profile", {
+          headers: { authorization: `Bearer ${otherTokens.access_token}` },
+        })
+      ).status,
+    ).toBe(200);
   });
 });

@@ -28,6 +28,8 @@ describe("OAuth redirect URI allowlist (ADR 0011 D3)", () => {
     "https://chatgpt.com/connector/oauth/",
     "https://chatgpt.com/connector/oauth/../other",
     "https://chatgpt.com/connector/oauth/%2e%2e/other",
+    " https://claude.ai/api/mcp/auth_callback",
+    "https://claude.ai/api/mcp/auth_callback\t",
     "https://127.0.0.1:8080/callback",
     "http://127.0.0.1:8080/other",
     "http://localhost:8080/callback",
@@ -68,7 +70,7 @@ describe("OAuth Origin validation", () => {
     expect(isAllowedOAuthOrigin("https://evil.example", allowed)).toBe(false);
   });
 
-  test("POST /oauth/token with a foreign Origin answers 403", async () => {
+  test("POST /oauth/token, /oauth/register, and /oauth/revoke with foreign or null Origin answer 403 [control:OA-allowlist]", async () => {
     const database = openDatabase();
     try {
       const app = createApp({
@@ -76,7 +78,7 @@ describe("OAuth Origin validation", () => {
         env: { NECH_API_URL: "https://api.nech.ai", NECH_APP_URL: "https://app.nech.ai" },
         router: appRouter,
       });
-      const res = await app.request("/oauth/token", {
+      const tokenRes = await app.request("/oauth/token", {
         method: "POST",
         headers: {
           origin: "https://evil.example",
@@ -84,7 +86,27 @@ describe("OAuth Origin validation", () => {
         },
         body: "grant_type=authorization_code&code=x",
       });
-      expect(res.status).toBe(403);
+      expect(tokenRes.status).toBe(403);
+
+      const registerRes = await app.request("/oauth/register", {
+        method: "POST",
+        headers: { origin: "null", "content-type": "application/json" },
+        body: JSON.stringify({
+          client_name: "Null Origin",
+          redirect_uris: ["https://claude.ai/api/mcp/auth_callback"],
+        }),
+      });
+      expect(registerRes.status).toBe(403);
+
+      const revokeRes = await app.request("/oauth/revoke", {
+        method: "POST",
+        headers: {
+          origin: "https://evil.example",
+          "content-type": "application/x-www-form-urlencoded",
+        },
+        body: "token=nech_at_x",
+      });
+      expect(revokeRes.status).toBe(403);
     } finally {
       await database.$client.end();
     }

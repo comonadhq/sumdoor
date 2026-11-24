@@ -8,7 +8,7 @@ const database = openDatabase();
 
 afterAll(() => database.$client.end());
 
-const RFC_8414 = z.object({
+const RFC_8414 = z.strictObject({
   issuer: z.url(),
   authorization_endpoint: z.url(),
   token_endpoint: z.url(),
@@ -22,7 +22,7 @@ const RFC_8414 = z.object({
   authorization_response_iss_parameter_supported: z.literal(true),
 });
 
-const RFC_9728 = z.object({
+const RFC_9728 = z.strictObject({
   resource: z.url(),
   authorization_servers: z.array(z.url()),
   bearer_methods_supported: z.array(z.string()),
@@ -74,7 +74,7 @@ describe("401 WWW-Authenticate challenge on /mcp and /v1", () => {
     router: appRouter,
   });
 
-  test("/mcp without auth answers 401 with byte-exact WWW-Authenticate resource_metadata header", async () => {
+  test("/mcp without auth answers 401 with byte-exact WWW-Authenticate resource_metadata header [control:OA-challenge]", async () => {
     const res = await app.request("/mcp", {
       method: "POST",
       headers: { "x-request-id": "req-mcp-401" },

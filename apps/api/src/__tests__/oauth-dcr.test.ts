@@ -36,7 +36,7 @@ afterAll(async () => {
 describe("POST /oauth/register (RFC 7591 DCR)", () => {
   const app = createApp({ database, env: {}, router: appRouter });
 
-  test("registers a public client with an allowlisted redirect URI and persists it as dcr", async () => {
+  test("registers a public client with an allowlisted redirect URI and persists it as dcr [control:OA-dcr]", async () => {
     const res = await app.request("/oauth/register", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -108,6 +108,15 @@ describe("POST /oauth/register (RFC 7591 DCR)", () => {
       "invalid_client_metadata",
     ],
     [
+      "non-grantable markets.admin scope",
+      {
+        client_name: "DCR Test Markets Admin",
+        redirect_uris: ["https://claude.ai/api/mcp/auth_callback"],
+        scope: "markets.admin",
+      },
+      "invalid_client_metadata",
+    ],
+    [
       "non-grantable profile.delete scope",
       {
         client_name: "DCR Test Delete",
@@ -115,6 +124,14 @@ describe("POST /oauth/register (RFC 7591 DCR)", () => {
         scope: "profile.delete",
       },
       "invalid_client_metadata",
+    ],
+    [
+      "unnormalized whitespace redirect URI",
+      {
+        client_name: "DCR Test Whitespace",
+        redirect_uris: [" https://claude.ai/api/mcp/auth_callback"],
+      },
+      "invalid_redirect_uri",
     ],
   ])("refuses %s with 400", async (_label, payload, expectedError) => {
     const res = await app.request("/oauth/register", {

@@ -171,7 +171,7 @@ describe("OAuth authorize and PKCE token exchange", () => {
     expect(parsed.searchParams.get("iss")).toBe("https://api.nech.ai");
   });
 
-  test("POST /oauth/authorize Allow answers 409 onboarding_incomplete for a User not yet onboarded", async () => {
+  test("POST /oauth/authorize Allow answers 409 onboarding_incomplete for a User not yet onboarded [control:OA-onboard]", async () => {
     const served = app();
     const res = await served.request("/oauth/authorize", {
       method: "POST",
@@ -205,7 +205,7 @@ describe("OAuth authorize and PKCE token exchange", () => {
     expect(rows).toHaveLength(0);
   });
 
-  test("full PKCE flow mints a scoped nech_at_ token, enforces scopes on /v1/profile, and isolates Users", async () => {
+  test("full PKCE flow mints a scoped nech_at_ token, enforces scopes on /v1/profile, and isolates Users [control:OA-pkce]", async () => {
     const served = app();
     const allowRes = await served.request("/oauth/authorize", {
       method: "POST",
@@ -423,5 +423,107 @@ describe("OAuth authorize and PKCE token exchange", () => {
         sql`delete from private.oauth_clients where client_id = ${presetClientId}`,
       );
     }
+  });
+
+  test("refuses scope escalation, empty granted_scopes, expired codes, and mismatched redirect_uri", async () => {
+    const served = app();
+    const beyondClient = await served.request(
+      `/oauth/authorize?${new URLSearchParams({
+        client_id: CLIENT_ID,
+        redirect_uri: REDIRECT_URI,
+        response_type: "code",
+        scope: "accounts.read",
+        state: "st-over",
+        code_challenge: CHALLENGE,
+        code_challenge_method: "S256",
+      })}`,
+    );
+    expect(beyondClient.status).toBe(400);
+    expect(await beyondClient.json()).toMatchObject({ error: "invalid_scope" });
+
+    const escalate = await served.request("/oauth/authorize", {
+      method: "POST",
+      headers: { authorization: `Bearer ${ownerJwt}`, "content-type": "application/json" },
+      body: JSON.stringify({
+        client_id: CLIENT_ID,
+        redirect_uri: REDIRECT_URI,
+        state: "st-esc",
+        code_challenge: CHALLENGE,
+        code_challenge_method: "S256",
+        scope: "profile.read",
+        decision: "allow",
+        granted_scopes: ["profile.read", "profile.write"],
+      }),
+    });
+    expect(escalate.status).toBe(400);
+    expect(await escalate.json()).toMatchObject({ error: "invalid_scope" });
+
+    const emptyGrant = await served.request("/oauth/authorize", {
+      method: "POST",
+      headers: { authorization: `Bearer ${ownerJwt}`, "content-type": "application/json" },
+      body: JSON.stringify({
+        client_id: CLIENT_ID,
+        redirect_uri: REDIRECT_URI,
+        state: "st-empty",
+        code_challenge: CHALLENGE,
+        code_challenge_method: "S256",
+        scope: "profile.read",
+        decision: "allow",
+        granted_scopes: [],
+      }),
+    });
+    expect(emptyGrant.status).toBe(400);
+    expect(await emptyGrant.json()).toMatchObject({ error: "invalid_scope" });
+
+    const allowRes = await served.request("/oauth/authorize", {
+      method: "POST",
+      headers: { authorization: `Bearer ${ownerJwt}`, "content-type": "application/json" },
+      body: JSON.stringify({
+        client_id: CLIENT_ID,
+        redirect_uri: REDIRECT_URI,
+        state: "st-exp",
+        code_challenge: CHALLENGE,
+        code_challenge_method: "S256",
+        scope: "profile.read",
+        decision: "allow",
+        granted_scopes: ["profile.read"],
+      }),
+    });
+    const code =
+      new URL(REDIRECT_RESPONSE.parse(await allowRes.json()).redirectUrl).searchParams.get(
+        "code",
+      ) ?? "";
+
+    const wrongRedirect = await served.request("/oauth/token", {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "authorization_code",
+        code,
+        redirect_uri: "https://chatgpt.com/connector_platform_oauth_redirect",
+        client_id: CLIENT_ID,
+        code_verifier: VERIFIER,
+      }).toString(),
+    });
+    expect(wrongRedirect.status).toBe(400);
+    expect(await wrongRedirect.json()).toMatchObject({ error: "invalid_grant" });
+
+    await asServiceRole(
+      database,
+      sql`update private.oauth_codes set expires_at = now() - interval '1 minute' where client_id = ${CLIENT_ID}`,
+    );
+    const expiredRes = await served.request("/oauth/token", {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "authorization_code",
+        code,
+        redirect_uri: REDIRECT_URI,
+        client_id: CLIENT_ID,
+        code_verifier: VERIFIER,
+      }).toString(),
+    });
+    expect(expiredRes.status).toBe(400);
+    expect(await expiredRes.json()).toMatchObject({ error: "invalid_grant" });
   });
 });

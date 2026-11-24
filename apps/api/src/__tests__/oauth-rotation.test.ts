@@ -65,7 +65,7 @@ async function issueCode(app: ReturnType<typeof createApp>): Promise<string> {
 }
 
 describe("OAuth code replay and refresh-token rotation", () => {
-  test("replaying a single-use authorization code revokes every token issued from it immediately", async () => {
+  test("replaying a single-use authorization code revokes every token issued from it immediately [control:OA-replay]", async () => {
     const app = createApp({
       database,
       env: { SUPABASE_URL: jwks.supabaseUrl },
@@ -112,7 +112,7 @@ describe("OAuth code replay and refresh-token rotation", () => {
     expect(afterReplay.status).toBe(401);
   });
 
-  test("refresh rotation issues a new pair, revokes the old, and refresh reuse revokes both", async () => {
+  test("refresh rotation issues a new pair, revokes the old, and refresh reuse revokes both [control:OA-rotate]", async () => {
     const app = createApp({
       database,
       env: { SUPABASE_URL: jwks.supabaseUrl },
@@ -188,5 +188,63 @@ describe("OAuth code replay and refresh-token rotation", () => {
         })
       ).status,
     ).toBe(401);
+  });
+
+  test("refresh requires client_id, supports scope narrowing, and refuses scope escalation", async () => {
+    const app = createApp({
+      database,
+      env: { SUPABASE_URL: jwks.supabaseUrl },
+      router: appRouter,
+    });
+    const code = await issueCode(app);
+    const initialRes = await app.request("/oauth/token", {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "authorization_code",
+        code,
+        redirect_uri: REDIRECT_URI,
+        client_id: CLIENT_ID,
+        code_verifier: VERIFIER,
+      }).toString(),
+    });
+    const pair1 = TOKEN_RESPONSE.parse(await initialRes.json());
+
+    const missingClient = await app.request("/oauth/token", {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "refresh_token",
+        refresh_token: pair1.refresh_token,
+      }).toString(),
+    });
+    expect(missingClient.status).toBe(400);
+    expect(await missingClient.json()).toMatchObject({ error: "invalid_request" });
+
+    const escalated = await app.request("/oauth/token", {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "refresh_token",
+        refresh_token: pair1.refresh_token,
+        client_id: CLIENT_ID,
+        scope: "profile.write",
+      }).toString(),
+    });
+    expect(escalated.status).toBe(400);
+    expect(await escalated.json()).toMatchObject({ error: "invalid_scope" });
+
+    const narrowed = await app.request("/oauth/token", {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "refresh_token",
+        refresh_token: pair1.refresh_token,
+        client_id: CLIENT_ID,
+        scope: "profile.read",
+      }).toString(),
+    });
+    expect(narrowed.status).toBe(200);
+    expect(TOKEN_RESPONSE.parse(await narrowed.json()).scope).toBe("profile.read");
   });
 });

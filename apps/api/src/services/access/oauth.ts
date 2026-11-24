@@ -187,6 +187,8 @@ function isLoopbackCallbackUrl(url: URL): boolean {
 
 export function isAllowedRedirectUri(uri: string): boolean {
   if (
+    uri !== uri.trim() ||
+    /[\r\n\t]/.test(uri) ||
     uri.includes("?") ||
     uri.includes("#") ||
     uri.includes("..") ||
@@ -797,11 +799,11 @@ export async function exchangeRefreshToken(
   params: Readonly<Record<string, string | undefined>>,
 ): Promise<TokenExchangeResult> {
   const { refresh_token: refreshToken, client_id: clientId, scope: requestedScopeRaw } = params;
-  if (!refreshToken) {
+  if (!refreshToken || !clientId) {
     return {
       ok: false,
       error: "invalid_request",
-      description: "refresh_token is required",
+      description: "refresh_token and client_id are required",
     };
   }
 
@@ -832,7 +834,7 @@ export async function exchangeRefreshToken(
         return { ok: false, error: "invalid_grant", revokedHashes: NO_REVOKED };
       }
       const found = REFRESH_ROW.parse(row);
-      if (clientId !== undefined && clientId !== "" && found.client_id !== clientId) {
+      if (found.client_id !== clientId) {
         return { ok: false, error: "invalid_grant", revokedHashes: NO_REVOKED };
       }
       if (found.revoked_at !== null) {
