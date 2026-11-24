@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "specs": ["formal/b05-oauth/contract.md"],
+  "tests": [
+    "apps/api/src/__tests__/oauth-dcr.test.ts",
+    "apps/api/src/__tests__/oauth-allowlist.test.ts",
+    "apps/api/src/__tests__/oauth-pkce.test.ts",
+    "apps/api/src/__tests__/oauth-rotation.test.ts",
+    "apps/api/src/__tests__/oauth-revoke.test.ts",
+    "apps/api/src/__tests__/oauth-challenge.test.ts"
+  ],
+  "links": [
+    { "criterion": "OA-dcr", "controls": ["OA-dcr"] },
+    { "criterion": "OA-allowlist", "controls": ["OA-allowlist"] },
+    { "criterion": "OA-onboard", "controls": ["OA-onboard"] },
+    { "criterion": "OA-pkce", "controls": ["OA-pkce"] },
+    { "criterion": "OA-preset", "controls": ["OA-preset"] },
+    { "criterion": "OA-replay", "controls": ["OA-replay"] },
+    { "criterion": "OA-rotate", "controls": ["OA-rotate"] },
+    { "criterion": "OA-revoke", "controls": ["OA-revoke"] },
+    { "criterion": "OA-challenge", "controls": ["OA-challenge"] }
+  ],
+  "exemptions": []
+}

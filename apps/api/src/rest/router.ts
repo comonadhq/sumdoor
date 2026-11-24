@@ -39,7 +39,7 @@ export function restRouter(deps: {
   return new Hono<{ Variables: AuthVariables }>()
     .get("/", (c) => c.html(REFERENCE_PAGE))
     .get("/openapi.json", (c) => c.json(document))
-    .use("/v1/*", bearerAuth(deps.resolve))
+    .use("/v1/*", bearerAuth(deps.resolve, { serverUrl: deps.serverUrl }))
     .use(
       "/v1/*",
       rateLimit({ limit: REST_CALLS_PER_WINDOW, windowMs: RATE_WINDOW_MS, now: Date.now }),
