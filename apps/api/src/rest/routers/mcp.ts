@@ -105,7 +105,7 @@ async function readBoundedText(
       return { ok: false, tooLarge: true };
     }
   }
-  const stream = request.clone().body;
+  const stream = request.body;
   if (stream === null) return { ok: true, text: "" };
   const reader = stream.getReader();
   const chunks: Uint8Array[] = [];

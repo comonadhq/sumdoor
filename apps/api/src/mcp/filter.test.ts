@@ -420,6 +420,28 @@ describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B
     );
     expect(tooLarge.status).toBe(413);
 
+    let chunksSent = 0;
+    const chunk = new Uint8Array(600 * 1024);
+    const oversizedStream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        if (chunksSent >= 10) {
+          controller.close();
+          return;
+        }
+        chunksSent += 1;
+        controller.enqueue(chunk);
+      },
+    });
+    const streamedTooLarge = await app.fetch(
+      new Request("https://api.nech.ai/mcp", {
+        method: "POST",
+        headers: { ...authHeaders, "content-type": "application/json" },
+        body: oversizedStream,
+      }),
+    );
+    expect(streamedTooLarge.status).toBe(413);
+    expect(chunksSent).toBeLessThan(10);
+
     const getRes = await app.fetch(
       new Request("https://api.nech.ai/mcp", { method: "GET", headers: authHeaders }),
     );
