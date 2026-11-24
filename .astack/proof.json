@@ -1,203 +1,188 @@
 {
   "version": 1,
-  "change": "Defer bank providers to W5 and split Notification core into B16b (DZ-99)",
-  "base": "b43694fab478918b720764edec85d38598846483",
+  "change": "B06/S1b financial presentation primitives: Amount, Read<T>, StatusChip, LogoImg, EmptyState, Kbd",
+  "base": "496a337f11e8184986ca599fea3f43953fcb749b",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "P-defer",
-      "modelRefs": ["EdgesHeld", "CoreNeverWaitsOnProviders", "ProvidersWaitOnNotifCore"]
-    },
-    {
-      "path": "formal/provider-deferral/*",
-      "obligation": "P-defer",
-      "modelRefs": ["EdgesHeld", "CoreNeverWaitsOnProviders", "ProvidersWaitOnNotifCore"]
-    },
-    {
-      "path": "docs/adr/0010-adr-process.md",
-      "obligation": "P-defer",
+      "obligation": "UI-states",
       "modelRefs": [
-        "EdgesHeld",
-        "CoreNeverWaitsOnProviders",
-        "ProvidersWaitOnNotifCore",
-        "ProvidersAfterCore"
+        "MissingDistinct",
+        "ExactMoney",
+        "StableUpdating",
+        "MaskPrivate",
+        "DetailAvailable",
+        "PopupFocus",
+        "FocusReturned",
+        "NoFormSubmission",
+        "DetailIsolated"
       ]
     },
     {
-      "path": "docs/plans/defer-providers-and-initial-deploy.md",
-      "obligation": "P-defer",
-      "modelRefs": ["EdgesHeld", "CoreNeverWaitsOnProviders", "ProvidersWaitOnNotifCore"]
+      "path": "formal/ui-primitives/*",
+      "obligation": "UI-states",
+      "modelRefs": [
+        "MissingDistinct",
+        "ExactMoney",
+        "StableUpdating",
+        "MaskPrivate",
+        "DetailAvailable",
+        "PopupFocus",
+        "FocusReturned",
+        "NoFormSubmission",
+        "DetailIsolated"
+      ]
     },
     {
-      "path": "docs/product/blocks/B04.md",
-      "obligation": "P-inverse",
-      "modelRefs": ["EdgesHeld", "CoreNeverWaitsOnProviders"]
+      "path": "docs/adr/0007-one-gated-design-system-geist-tailwind-v4-tokens-lucide-6px-screenshotted.md",
+      "obligation": "UI-states",
+      "modelRefs": ["MissingDistinct", "ExactMoney", "StableUpdating", "MaskPrivate"]
     },
     {
-      "path": "docs/product/blocks/B05.md",
-      "obligation": "P-inverse",
-      "modelRefs": ["EdgesHeld", "CoreNeverWaitsOnProviders"]
+      "path": "docs/adr/0010-adr-process.md",
+      "obligation": "UI-states",
+      "modelRefs": [
+        "MissingDistinct",
+        "ExactMoney",
+        "StableUpdating",
+        "MaskPrivate",
+        "DetailAvailable",
+        "PopupFocus",
+        "FocusReturned",
+        "NoFormSubmission",
+        "DetailIsolated"
+      ]
     },
     {
       "path": "docs/product/blocks/B06.md",
-      "obligation": "P-inverse",
-      "modelRefs": ["EdgesHeld", "CoreNeverWaitsOnProviders"]
+      "obligation": "UI-states",
+      "modelRefs": ["MissingDistinct", "ExactMoney", "StableUpdating", "MaskPrivate"]
     },
     {
-      "path": "docs/product/blocks/B07.md",
-      "obligation": "P-inverse",
-      "modelRefs": ["EdgesHeld", "CoreNeverWaitsOnProviders"]
+      "path": "docs/product/design-system.md",
+      "obligation": "UI-states",
+      "modelRefs": ["MissingDistinct", "ExactMoney", "StableUpdating", "MaskPrivate"]
     },
     {
-      "path": "docs/product/blocks/B09.md",
-      "obligation": "P-inverse",
-      "modelRefs": ["EdgesHeld", "CoreNeverWaitsOnProviders"]
+      "path": "docs/product/glossary.md",
+      "obligation": "UI-states",
+      "modelRefs": ["MissingDistinct", "ExactMoney", "StableUpdating", "MaskPrivate"]
     },
     {
-      "path": "docs/product/blocks/B13.md",
-      "obligation": "P-inverse",
-      "modelRefs": ["EdgesHeld", "CoreNeverWaitsOnProviders"]
+      "path": "packages/ui/package.json",
+      "obligation": "UI-states",
+      "modelRefs": ["MissingDistinct", "ExactMoney", "StableUpdating", "MaskPrivate"]
     },
     {
-      "path": "docs/product/blocks/B15.md",
-      "obligation": "P-inverse",
-      "modelRefs": ["EdgesHeld", "CoreNeverWaitsOnProviders"]
+      "path": "packages/ui/src/read.ts",
+      "obligation": "UI-states",
+      "modelRefs": ["MissingDistinct", "ExactMoney", "StableUpdating", "MaskPrivate"]
     },
     {
-      "path": "docs/product/blocks/B16.md",
-      "obligation": "P-inverse",
-      "modelRefs": ["EdgesHeld", "CoreNeverWaitsOnProviders"]
+      "path": "packages/ui/src/components/amount*",
+      "obligation": "UI-money",
+      "modelRefs": ["MissingDistinct", "ExactMoney", "StableUpdating", "MaskPrivate"]
     },
     {
-      "path": "docs/product/blocks/B16b.md",
-      "obligation": "P-inverse",
-      "modelRefs": ["EdgesHeld", "CoreNeverWaitsOnProviders"]
+      "path": "packages/ui/src/components/read*",
+      "obligation": "UI-states",
+      "modelRefs": [
+        "MissingDistinct",
+        "ExactMoney",
+        "StableUpdating",
+        "MaskPrivate",
+        "DetailAvailable",
+        "PopupFocus",
+        "FocusReturned",
+        "NoFormSubmission",
+        "DetailIsolated"
+      ]
     },
     {
-      "path": "docs/product/blocks/B17.md",
-      "obligation": "P-inverse",
-      "modelRefs": ["EdgesHeld", "CoreNeverWaitsOnProviders"]
+      "path": "packages/ui/src/components/status-chip*",
+      "obligation": "UI-words",
+      "modelRefs": ["MissingDistinct", "ExactMoney", "StableUpdating", "MaskPrivate"]
     },
     {
-      "path": "docs/product/blocks/B18.md",
-      "obligation": "P-inverse",
-      "modelRefs": ["EdgesHeld", "CoreNeverWaitsOnProviders"]
+      "path": "packages/ui/src/components/logo-img*",
+      "obligation": "UI-logo",
+      "modelRefs": ["MissingDistinct", "ExactMoney", "StableUpdating", "MaskPrivate"]
     },
     {
-      "path": "docs/product/blocks/B20.md",
-      "obligation": "P-inverse",
-      "modelRefs": ["EdgesHeld", "CoreNeverWaitsOnProviders"]
+      "path": "packages/ui/src/components/empty-state.tsx",
+      "obligation": "UI-states",
+      "modelRefs": ["MissingDistinct", "ExactMoney", "StableUpdating", "MaskPrivate"]
     },
     {
-      "path": "docs/product/blocks/B21.md",
-      "obligation": "P-inverse",
-      "modelRefs": ["EdgesHeld", "CoreNeverWaitsOnProviders"]
+      "path": "packages/ui/src/components/kbd.tsx",
+      "obligation": "UI-states",
+      "modelRefs": ["MissingDistinct", "ExactMoney", "StableUpdating", "MaskPrivate"]
     },
     {
-      "path": "docs/product/blocks/B23.md",
-      "obligation": "P-inverse",
-      "modelRefs": ["EdgesHeld", "CoreNeverWaitsOnProviders"]
+      "path": "tooling/lint/logo-img*",
+      "obligation": "UI-logo",
+      "modelRefs": ["MissingDistinct", "ExactMoney", "StableUpdating", "MaskPrivate"]
     },
     {
-      "path": "docs/product/blocks/B24.md",
-      "obligation": "P-inverse",
-      "modelRefs": ["EdgesHeld", "CoreNeverWaitsOnProviders"]
-    },
-    {
-      "path": "docs/product/blocks/B25.md",
-      "obligation": "P-inverse",
-      "modelRefs": ["EdgesHeld", "CoreNeverWaitsOnProviders"]
-    },
-    {
-      "path": "docs/product/blocks/B26.md",
-      "obligation": "P-inverse",
-      "modelRefs": ["EdgesHeld", "CoreNeverWaitsOnProviders"]
-    },
-    {
-      "path": "docs/product/blocks/B27.md",
-      "obligation": "P-inverse",
-      "modelRefs": ["EdgesHeld", "CoreNeverWaitsOnProviders"]
-    },
-    {
-      "path": "docs/product/blocks/B28.md",
-      "obligation": "P-inverse",
-      "modelRefs": ["EdgesHeld", "CoreNeverWaitsOnProviders"]
-    },
-    {
-      "path": "docs/product/blocks/B29.md",
-      "obligation": "P-inverse",
-      "modelRefs": ["EdgesHeld", "CoreNeverWaitsOnProviders"]
-    },
-    {
-      "path": "docs/product/blocks/B30.md",
-      "obligation": "P-inverse",
-      "modelRefs": ["EdgesHeld", "CoreNeverWaitsOnProviders"]
-    },
-    {
-      "path": "docs/product/blocks/B31.md",
-      "obligation": "P-inverse",
-      "modelRefs": ["EdgesHeld", "CoreNeverWaitsOnProviders"]
-    },
-    {
-      "path": "docs/product/decision-log.md",
-      "obligation": "P-defer",
-      "modelRefs": ["EdgesHeld", "CoreNeverWaitsOnProviders", "ProvidersWaitOnNotifCore"]
-    },
-    {
-      "path": "docs/product/domain/context-map.md",
-      "obligation": "P-defer",
-      "modelRefs": ["EdgesHeld", "CoreNeverWaitsOnProviders", "ProvidersWaitOnNotifCore"]
-    },
-    {
-      "path": "docs/product/programme.md",
-      "obligation": "P-defer",
-      "modelRefs": ["EdgesHeld", "CoreNeverWaitsOnProviders", "ProvidersWaitOnNotifCore"]
-    },
-    {
-      "path": "tooling/forecast/graph.test.ts",
-      "obligation": "P-core-no-providers",
-      "modelRefs": ["EdgesHeld", "CoreNeverWaitsOnProviders", "ProvidersWaitOnNotifCore"]
-    },
-    {
-      "path": "tooling/forecast/graph.ts",
-      "obligation": "P-defer",
-      "modelRefs": ["EdgesHeld", "CoreNeverWaitsOnProviders", "ProvidersWaitOnNotifCore"]
-    },
-    {
-      "path": "tooling/ledger.test.ts",
-      "obligation": "P-wave",
-      "modelRefs": ["EdgesHeld"]
-    },
-    {
-      "path": "tooling/b03-preservation.test.ts",
-      "obligation": "P-inverse",
-      "modelRefs": ["EdgesHeld"]
+      "path": ".claude/skills/design-system-check/SKILL.md",
+      "obligation": "UI-states",
+      "modelRefs": [
+        "MissingDistinct",
+        "ExactMoney",
+        "StableUpdating",
+        "MaskPrivate",
+        "DetailAvailable",
+        "PopupFocus",
+        "FocusReturned",
+        "NoFormSubmission",
+        "DetailIsolated"
+      ]
     }
   ],
   "domain": {
-    "context": "Programme",
+    "context": "Financial presentation",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/forecast/graph.ts",
-      "symbol": "parseGraph"
+      "path": "packages/ui/src/read.ts",
+      "symbol": "Read"
     },
-    "terms": ["Wave", "Block", "Session", "Dependency mirror"],
+    "terms": ["Amount", "Read", "StatusChip", "Logo"],
     "invariants": [
       {
-        "name": "EdgesHeld",
-        "modelRef": "EdgesHeld"
+        "name": "MissingDistinct",
+        "modelRef": "MissingDistinct"
       },
       {
-        "name": "CoreNeverWaitsOnProviders",
-        "modelRef": "CoreNeverWaitsOnProviders"
+        "name": "ExactMoney",
+        "modelRef": "ExactMoney"
       },
       {
-        "name": "ProvidersWaitOnNotifCore",
-        "modelRef": "ProvidersWaitOnNotifCore"
+        "name": "StableUpdating",
+        "modelRef": "StableUpdating"
       },
       {
-        "name": "ProvidersAfterCore",
-        "modelRef": "ProvidersAfterCore"
+        "name": "MaskPrivate",
+        "modelRef": "MaskPrivate"
+      },
+      {
+        "name": "DetailAvailable",
+        "modelRef": "DetailAvailable"
+      },
+      {
+        "name": "PopupFocus",
+        "modelRef": "PopupFocus"
+      },
+      {
+        "name": "FocusReturned",
+        "modelRef": "FocusReturned"
+      },
+      {
+        "name": "NoFormSubmission",
+        "modelRef": "NoFormSubmission"
+      },
+      {
+        "name": "DetailIsolated",
+        "modelRef": "DetailIsolated"
       }
     ],
     "adrs": [
@@ -207,8 +192,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/provider-deferral/spec-drift.json",
-      "criteria": ["P-defer", "P-core-no-providers", "P-notif-core", "P-wave", "P-inverse"]
+      "matrix": "formal/ui-primitives/spec-drift.json",
+      "criteria": ["UI-money", "UI-states", "UI-words", "UI-logo", "UI-details"]
     }
   },
   "category": {
@@ -217,131 +202,217 @@
     },
     "objects": [
       {
-        "name": "LedgerRow",
+        "name": "MoneyInputs",
         "link": {
-          "path": "tooling/forecast/graph.ts",
-          "symbol": "LedgerRow"
+          "path": "packages/ui/src/components/amount.tsx",
+          "symbol": "MoneyFormat"
         }
       },
       {
-        "name": "Graph",
+        "name": "FormattedMoney",
         "link": {
-          "path": "tooling/forecast/graph.ts",
-          "symbol": "Graph"
+          "path": "packages/ui/src/components/amount.tsx",
+          "symbol": "formatAmount"
+        }
+      },
+      {
+        "name": "ReadInputs",
+        "link": {
+          "path": "packages/ui/src/read.ts",
+          "symbol": "Read"
+        }
+      },
+      {
+        "name": "StateMarkup",
+        "link": {
+          "path": "packages/ui/src/components/read.tsx",
+          "symbol": "ReadValue"
         }
       }
     ],
     "arrows": [
       {
-        "name": "parseGraph",
-        "from": "LedgerRow",
-        "to": "Graph",
+        "name": "formatAmount",
+        "from": "MoneyInputs",
+        "to": "FormattedMoney",
         "link": {
-          "path": "tooling/forecast/graph.ts",
-          "symbol": "parseGraph"
+          "path": "packages/ui/src/components/amount.tsx",
+          "symbol": "formatAmount"
+        },
+        "effects": []
+      },
+      {
+        "name": "ReadValue",
+        "from": "ReadInputs",
+        "to": "StateMarkup",
+        "link": {
+          "path": "packages/ui/src/components/read.tsx",
+          "symbol": "ReadValue"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Structural equality of parsed sessions, queues, milestones and tickets.",
+    "equality": "Exact formatted strings and observable JSX projection for equal typed inputs. Popup focus, dismissal and layout effects belong to the existing kit and require separate browser correspondence controls.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "Pure parseGraph declares no custom composition, functor or monad."
+        "reason": "Independent pure arrows declare no custom composition, mapping operation, or monadic carrier. Direct deterministic controls witness the formatting and rendering rules."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "Pure parseGraph declares no custom composition, functor or monad."
+        "reason": "Independent pure arrows declare no custom composition, mapping operation, or monadic carrier. Direct deterministic controls witness the formatting and rendering rules."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "Pure parseGraph declares no custom composition, functor or monad."
+        "reason": "Independent pure arrows declare no custom composition, mapping operation, or monadic carrier. Direct deterministic controls witness the formatting and rendering rules."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "Pure parseGraph declares no custom composition, functor or monad."
+        "reason": "Independent pure arrows declare no custom composition, mapping operation, or monadic carrier. Direct deterministic controls witness the formatting and rendering rules."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "Pure parseGraph declares no custom composition, functor or monad."
+        "reason": "Independent pure arrows declare no custom composition, mapping operation, or monadic carrier. Direct deterministic controls witness the formatting and rendering rules."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "Pure parseGraph declares no custom composition, functor or monad."
+        "reason": "Independent pure arrows declare no custom composition, mapping operation, or monadic carrier. Direct deterministic controls witness the formatting and rendering rules."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "Pure parseGraph declares no custom composition, functor or monad."
+        "reason": "Independent pure arrows declare no custom composition, mapping operation, or monadic carrier. Direct deterministic controls witness the formatting and rendering rules."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "Pure parseGraph declares no custom composition, functor or monad."
+        "reason": "Independent pure arrows declare no custom composition, mapping operation, or monadic carrier. Direct deterministic controls witness the formatting and rendering rules."
       }
     ],
-    "typedWitness": "tooling/forecast/graph.test.ts"
+    "typedWitness": "packages/ui/src/components/read.test.tsx"
   },
   "abstraction": {
-    "hides": "Wave placement and dependency resolution across programme.md, block briefs and RULES.runOrder.",
+    "hides": "Exact money formatting, state distinction, and the shared named detail disclosure policy. Browser effects remain in the existing Popover kit.",
     "callersKnow": [
-      "Core W1 to W4 blocks depend only on core blocks and Notification core B16b.",
-      "Bank provider blocks B13, T40, B16, B17, B25/S11-S12, B26/S6, B27/S13 and B32 run in W5."
+      "Explicit currency exponent and formatting locale.",
+      "Safe integer minor units, typed read state and translated words.",
+      "Existing translated words name detail triggers and non-modal dialogs."
     ],
-    "deletionTest": "Removing RULES.runOrder.B16 would drop B16's S8b-before-S8 order check in parseGraph.",
+    "deletionTest": "Deleting Amount and ReadValue duplicates financial precision and absence rules in each consuming screen. Deleting private ReadDetails duplicates trigger, naming, focus and viewport policy at its two real call sites.",
     "alternatives": [
       {
-        "name": "Defer notifications with Salt Edge",
-        "rejectedBecause": "B20 bill reminders, B25/S2 security notices and B29 require notifications in W2 to W4 without Salt Edge."
+        "name": "Floating division",
+        "rejectedBecause": "Safe minor integers can lose final digits when divided as binary floats."
+      },
+      {
+        "name": "Production gallery route",
+        "rejectedBecause": "S3 owns the gallery. Primitives ship here with unit and lint gates."
+      },
+      {
+        "name": "Native-title spans",
+        "rejectedBecause": "The measured full keyboard cycle cannot reach either detail."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/forecast/graph.ts",
-          "symbol": "parseGraph"
+          "path": "packages/ui/src/components/amount.tsx",
+          "symbol": "formatAmount"
         },
-        "modelAction": "Complete"
+        "modelAction": "Render"
+      },
+      {
+        "concrete": {
+          "path": "packages/ui/src/components/read.tsx",
+          "symbol": "ReadValue"
+        },
+        "modelAction": "Render"
+      },
+      {
+        "concrete": {
+          "path": "packages/ui/src/components/read.tsx",
+          "symbol": "ReadDetails"
+        },
+        "modelAction": "FocusTrigger"
+      },
+      {
+        "concrete": {
+          "path": "packages/ui/src/components/read.tsx",
+          "symbol": "ReadDetails"
+        },
+        "modelAction": "OpenDetail"
+      },
+      {
+        "concrete": {
+          "path": "packages/ui/src/components/read.tsx",
+          "symbol": "ReadDetails"
+        },
+        "modelAction": "DismissDetail"
+      },
+      {
+        "concrete": {
+          "path": "packages/ui/src/components/read.tsx",
+          "symbol": "ReadDetails"
+        },
+        "modelAction": "ReturnFocus"
+      },
+      {
+        "concrete": {
+          "path": "packages/ui/src/components/read.tsx",
+          "symbol": "ReadValue"
+        },
+        "modelAction": "Retry"
       }
     ],
     "omitted": [
-      "Individual W5 provider adapter protocols and runtime HTTP calls are outside this scheduling model."
+      "Intl punctuation, full integer bounds and React DOM behavior need implementation controls.",
+      "The detail protocol abstracts kit focus effects; browser behavior is verified in the S3 gallery e2e."
     ]
   },
   "model": {
-    "module": "formal/provider-deferral/ProviderDeferral.tla",
-    "config": "formal/provider-deferral/ProviderDeferral.cfg",
+    "module": "formal/ui-primitives/Primitives.tla",
+    "config": "formal/ui-primitives/Primitives.cfg",
     "dependencies": [],
-    "bounds": ["All 14 core blocks and 8 provider blocks in every valid completion order."],
+    "bounds": [
+      "Seven display states, integer minor amounts from minus three through three, exponents zero, two and three, and both masking choices.",
+      "Two states permit details. Four detail phases, three focus locations, and an optional prior retry bound the selected protocol. No eventual-action or liveness claim applies."
+    ],
     "fairness": [],
     "invariants": [
       "TypeOK",
-      "EdgesHeld",
-      "CoreNeverWaitsOnProviders",
-      "ProvidersWaitOnNotifCore",
-      "ProvidersAfterCore"
+      "MissingDistinct",
+      "ExactMoney",
+      "StableUpdating",
+      "MaskPrivate",
+      "DetailAvailable",
+      "PopupFocus",
+      "FocusReturned",
+      "NoFormSubmission",
+      "DetailIsolated"
     ],
     "properties": []
   },
   "negative": {
-    "file": "formal/provider-deferral/ProviderDeferral.tla",
-    "action": "Complete",
-    "original": "/\\ Deps(b) \\subseteq done",
-    "replacement": "/\\ TRUE",
-    "defect": "A block completes before its dependencies complete.",
+    "file": "formal/ui-primitives/Primitives.tla",
+    "action": "ReturnFocus",
+    "original": "focus' = \"trigger\"",
+    "replacement": "focus' = \"elsewhere\"",
+    "defect": "Dismissal completes without returning focus to its detail trigger.",
     "expect": {
       "kind": "invariant",
-      "name": "EdgesHeld"
+      "name": "FocusReturned"
     }
   },
   "limits": [
-    "Finite block-level scheduling graph only; runtime session execution and CI checks run separately."
+    "Finite render and detail-protocol safety only, with no liveness, hosted or delivery claim.",
+    "The framework owns DOM focus and event effects.",
+    "Intl, composited CSS, image events, screen-reader operation, physical touch and runtime reduced motion require their own evidence."
   ]
 }

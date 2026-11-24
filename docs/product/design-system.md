@@ -156,7 +156,7 @@ Every view and every chart is in exactly one of `loading | updating | partial | 
 | State | Render | Never |
 |---|---|---|
 | `loading` | skeleton of the final layout, same height | a spinner in a table cell |
-| `updating` | previous data stays, `info` chip "Updating…", values dimmed 60% | a flash to empty |
+| `updating` | previous data stays at full text contrast, `info` chip "Updating…" | a flash to empty |
 | `partial` | data + warning banner naming what is missing ("History before 3 Mar 2025 is incomplete", "2 of 5 accounts synced") + hatched region on time axes | silently shorter series |
 | `not_available` | the word "Not available" as a `neutral` chip in the value's place, tooltip with the reason | `0`, `—`, an empty cell |
 | `empty` | dotted-grid canvas + one sentence + one action, in one of three `EmptyState` variants (DZ-77): `no_data` — the Space has no Account: one sentence plus Add your data → `?sheet=add-data`; `none_yet` — the view's Door answered `empty`: the per-surface sentence and action of §4.1; `no_match` — active filters: "Nothing matches these filters" plus Clear filters. `EmptyView` (B09/S8) chooses between `no_data` and `none_yet` | a blank card; a sample-data toggle anywhere but Home |

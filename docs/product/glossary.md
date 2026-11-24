@@ -326,3 +326,14 @@ It grants no merge authority.
 | **Gate run** | `tooling/gates.ts` | One ordered execution of Nech programme checks, with each outcome reported before the summary. | conditional checks |
 | **Programme document** | `Docs` | Nech programme text checked against its decision records, block briefs, and session history. | unchecked specification |
 | **Dependency mirror** | `Depends on` / `Unblocks` | The two directions of the same Nech block or session prerequisite relation. | independent schedules |
+
+## Financial presentation
+
+The shared UI kernel presents money and data coverage for every consuming context.
+
+| Term | Identifier | Meaning |
+|---|---|---|
+| **Amount** | `Amount` | A formatted safe integer in minor units, with an explicit currency exponent and the User's formatting locale. |
+| **Read** | `Read<T>` | One display state that distinguishes a value, incomplete coverage, missing data, loading, updating, an empty result, or failure. |
+| **StatusChip** | `StatusChip` | A translated status word paired with its semantic colour. |
+| **Logo** | `LogoImg` | A bounded Institution or Merchant image, with a named monogram when the image is absent or fails. |

@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./read": "./src/read.ts",
     "./globals.css": "./src/styles/globals.css",
     "./postcss.config": "./postcss.config.mjs",
     "./components/*": "./src/components/*.tsx",
