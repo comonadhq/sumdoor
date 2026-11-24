@@ -3,11 +3,11 @@ export const CLI_WORDMARK = "nech";
 
 export type BannerOptions = Readonly<{
   readonly json?: boolean;
-  readonly isTTY?: boolean;
+  readonly isTTY?: boolean | undefined;
 }>;
 
 export function formatBanner(options: BannerOptions = {}): string {
   if (options.json === true) return "";
-  if (options.isTTY === false) return "";
+  if (options.isTTY !== true) return "";
   return `${CLI_WORDMARK}\n`;
 }

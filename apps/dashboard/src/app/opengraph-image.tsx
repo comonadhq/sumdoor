@@ -1,4 +1,4 @@
-import { BRAND_RULES, MARK_SVG_PATH, WORDMARK_TEXT } from "@nech/ui/brand";
+import { BRAND_RULES, MARK_SVG_PATH, WORDMARK_SVG_PATH } from "@nech/ui/brand";
 import { BRAND_SURFACE_LIGHT } from "@nech/ui/brand/palette";
 import { ImageResponse } from "next/og";
 
@@ -38,9 +38,9 @@ export default function OpenGraphImage() {
             strokeLinejoin="miter"
           />
         </svg>
-        <span style={{ fontSize: "48px", fontWeight: 600, letterSpacing: "-0.04em" }}>
-          {WORDMARK_TEXT}
-        </span>
+        <svg width="140" height="56" viewBox="0 0 60 24" fill="none" role="img" aria-label="Nech">
+          <path d={WORDMARK_SVG_PATH} fill={tokens.foreground} />
+        </svg>
       </div>
 
       <div style={{ display: "flex", flexDirection: "column", gap: "20px", maxWidth: "880px" }}>

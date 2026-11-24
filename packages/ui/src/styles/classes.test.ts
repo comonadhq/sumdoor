@@ -10,6 +10,7 @@ import { BLOCKS, loadTokens } from "./tokens";
 
 const GLOBALS = join(import.meta.dir, "globals.css");
 const COMPONENTS = join(import.meta.dir, "..", "components");
+const BRAND = join(import.meta.dir, "..", "brand");
 const MARKER = /^(group|peer)(\/[\w-]+)?$/;
 
 type AstNode = { type?: unknown; [key: string]: unknown };
@@ -209,9 +210,11 @@ function tokenNames(): Set<string> {
 }
 
 function components(): [string, string][] {
-  return readdirSync(COMPONENTS)
-    .filter((name) => name.endsWith(".tsx") && !name.endsWith(".test.tsx"))
-    .map((name) => [name, readFileSync(join(COMPONENTS, name), "utf8")]);
+  return [COMPONENTS, BRAND].flatMap((dir) =>
+    readdirSync(dir)
+      .filter((name) => name.endsWith(".tsx") && !name.endsWith(".test.tsx"))
+      .map((name): [string, string] => [name, readFileSync(join(dir, name), "utf8")]),
+  );
 }
 
 describe("every class a base component names builds a rule on the tokens", () => {
