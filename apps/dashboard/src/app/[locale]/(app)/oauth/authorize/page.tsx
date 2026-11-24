@@ -1,5 +1,6 @@
 import { createServerSupabase } from "@nech/supabase/clients/server";
 import { redirect } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 import { z } from "zod";
 import { apiUrl } from "../../../../../components/oauth/api-url";
 import { ConsentError } from "../../../../../components/oauth/consent-error";
@@ -29,6 +30,8 @@ export default async function OAuthAuthorizePage({
     redirect(`/login?${new URLSearchParams({ next: nextPath })}`);
   }
 
+  const t = await getTranslations("auth");
+
   let response: Response;
   try {
     response = await fetch(`${apiUrl()}/oauth/authorize?${queryString}`, {
@@ -36,10 +39,7 @@ export default async function OAuthAuthorizePage({
     });
   } catch {
     return (
-      <ConsentError
-        title="Authorization unavailable"
-        detail="Nech could not verify this request right now. Try again in a moment."
-      />
+      <ConsentError title={t("oauth.unavailableTitle")} detail={t("oauth.unavailableDetail")} />
     );
   }
 
@@ -49,16 +49,16 @@ export default async function OAuthAuthorizePage({
     const detail =
       err.success && err.data.error_description !== undefined
         ? err.data.error_description
-        : "This authorization request is invalid or uses an unregistered client.";
-    return <ConsentError title="Invalid authorization request" detail={detail} />;
+        : t("oauth.invalidRequestDetail");
+    return <ConsentError title={t("oauth.invalidRequestTitle")} detail={detail} />;
   }
 
   const parsed = AUTHORIZATION_PREVIEW.safeParse(rawBody);
   if (!parsed.success || !isValidRedirectUri(parsed.data.client.redirectUri)) {
     return (
       <ConsentError
-        title="Invalid authorization request"
-        detail="The client redirect address is not permitted."
+        title={t("oauth.invalidRequestTitle")}
+        detail={t("oauth.invalidRedirectDetail")}
       />
     );
   }

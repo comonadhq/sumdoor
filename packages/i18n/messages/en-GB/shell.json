@@ -1,0 +1,49 @@
+{
+  "command": {
+    "empty": "No matching commands.",
+    "groupAccount": "Account",
+    "groupNavigate": "Navigate",
+    "groupTheme": "Appearance",
+    "placeholder": "Jump to a page or run a command...",
+    "trigger": "Search",
+    "triggerAria": "Search or open command menu"
+  },
+  "header": {
+    "notificationsAria": "Notifications",
+    "userMenuAria": "Account menu"
+  },
+  "home": {
+    "placeholder": "The dashboard is being built."
+  },
+  "nav": {
+    "accounts": "Accounts",
+    "budgets": "Budgets",
+    "calendar": "Calendar",
+    "debts": "Debts",
+    "flow": "Flow",
+    "home": "Home",
+    "inbox": "Inbox",
+    "investments": "Investments",
+    "merchants": "Merchants",
+    "recurring": "Recurring",
+    "settings": "Settings",
+    "sidebarAria": "Primary navigation",
+    "transactions": "Transactions",
+    "trips": "Trips"
+  },
+  "notifications": {
+    "body": "Notification centre lands in B16/S12.",
+    "heading": "Notifications",
+    "title": "No notifications yet"
+  },
+  "placeholder": {
+    "landsIn": "Lands in {block}."
+  },
+  "sheets": {
+    "quickSheetBody": "Sheet context stays in the URL under ?sheet=.",
+    "quickSheetTitle": "Quick sheet"
+  },
+  "userMenu": {
+    "signedInAs": "Signed in as {email}"
+  }
+}

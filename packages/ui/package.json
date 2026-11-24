@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./read": "./src/read.ts",
+    "./labels": "./src/labels.tsx",
     "./brand": "./src/brand/index.ts",
     "./brand/palette": "./brand/palette.ts",
     "./brand/*": "./src/brand/*.tsx",

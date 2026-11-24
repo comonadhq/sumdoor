@@ -1,0 +1,13 @@
+{
+  "appDescription": "Your accounts, transactions and budgets in one place.",
+  "appTitle": "Nech",
+  "backToHome": "Back to home",
+  "loading": "Loading",
+  "signOut": "Sign out",
+  "theme": {
+    "dark": "Dark",
+    "light": "Light",
+    "switchAria": "Switch colour theme",
+    "system": "System"
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "appearance": {
+    "body": "Choose light, dark, or match your system.",
+    "heading": "Appearance"
+  },
+  "data": {
+    "body": "Data export and deletion controls land in B31.",
+    "heading": "Data"
+  },
+  "developer": {
+    "body": "API keys and OAuth client settings land in B05/S6.",
+    "heading": "Developer"
+  },
+  "general": {
+    "body": "Profile, home country, and Base currency editing lands in B06/S5.",
+    "heading": "General"
+  },
+  "heading": "Settings",
+  "navAria": "Settings sections",
+  "notifications": {
+    "body": "Notification channel preferences land in B29/S1.",
+    "heading": "Notifications"
+  },
+  "security": {
+    "body": "Passkeys, TOTP, and active sessions land in B29.",
+    "heading": "Security"
+  },
+  "tabs": {
+    "appearance": "Appearance",
+    "data": "Data",
+    "developer": "Developer",
+    "general": "General",
+    "notifications": "Notifications",
+    "security": "Security"
+  }
+}

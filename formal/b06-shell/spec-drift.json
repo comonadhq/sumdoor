@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "specs": ["formal/b06-shell/contract.md"],
+  "tests": [
+    "packages/i18n/src/runtime.test.ts",
+    "packages/i18n/src/catalogue.test.ts",
+    "apps/dashboard/src/i18n/client-provider.test.tsx",
+    "tooling/lint/copy-literals.test.ts",
+    "apps/dashboard/src/proxy.test.ts"
+  ],
+  "links": [
+    { "criterion": "i18n-runtime", "controls": ["i18n-runtime", "i18n-client-provider"] },
+    { "criterion": "i18n-catalogue", "controls": ["i18n-catalogue"] },
+    { "criterion": "copy-literals", "controls": ["copy-literals"] },
+    { "criterion": "proxy-mfa", "controls": ["proxy-mfa"] }
+  ],
+  "exemptions": []
+}

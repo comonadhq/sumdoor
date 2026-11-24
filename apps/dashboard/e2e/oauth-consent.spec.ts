@@ -42,7 +42,7 @@ async function latestOtpCode(
     .toBe(1);
   const message = await request.get(new URL(`/api/v1/message/${messageId}`, stack.mailpit).href);
   const html = MAILPIT_MESSAGE.parse(await message.json()).HTML;
-  const match = /\b(\d{6})\b/.exec(html);
+  const match = />\s*(\d{6})\s*</.exec(html);
   expect(match?.[1]).toBeDefined();
   return match?.[1] ?? "";
 }

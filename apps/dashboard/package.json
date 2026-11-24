@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@nech/api": "workspace:*",
+    "@nech/i18n": "workspace:*",
     "@nech/supabase": "workspace:*",
     "@nech/ui": "workspace:*",
     "@tanstack/react-query": "catalog:",
@@ -21,7 +22,9 @@
     "@trpc/tanstack-react-query": "catalog:",
     "geist": "catalog:",
     "next": "catalog:",
+    "next-intl": "4.14.10",
     "next-themes": "catalog:",
+    "nuqs": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
     "superjson": "catalog:",

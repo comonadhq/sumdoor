@@ -12,6 +12,7 @@ type CookieWrite = {
 
 export type RefreshedSession = {
   readonly isSignedIn: boolean;
+  readonly needsMfa: boolean;
   readonly error: AuthError | null;
   readonly removesSession: boolean;
   readonly apply: (respond: (request: NextRequest) => NextResponse) => NextResponse;
@@ -35,8 +36,20 @@ export async function refreshSession(request: NextRequest): Promise<RefreshedSes
     },
   );
   const { data, error } = await supabase.auth.getClaims();
+  let needsMfa = false;
+  if (data !== null && data.claims.aal !== "aal2") {
+    const assurance = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (
+      assurance.error === null &&
+      assurance.data.currentLevel === "aal1" &&
+      assurance.data.nextLevel === "aal2"
+    ) {
+      needsMfa = true;
+    }
+  }
   return {
     isSignedIn: data !== null,
+    needsMfa,
     error,
     removesSession: writes.length > 0 && writes.every(({ value }) => value === ""),
     apply: (respond) => {
