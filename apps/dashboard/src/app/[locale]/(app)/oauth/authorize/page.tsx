@@ -64,11 +64,5 @@ export default async function OAuthAuthorizePage({
   }
 
   const scopeQuery = query.get("scope") ?? parsed.data.requestedScopes.join(" ");
-  return (
-    <ConsentForm
-      key={`${parsed.data.client.clientId}:${scopeQuery}`}
-      preview={parsed.data}
-      scopeQuery={scopeQuery}
-    />
-  );
+  return <ConsentForm key={queryString} preview={parsed.data} scopeQuery={scopeQuery} />;
 }
