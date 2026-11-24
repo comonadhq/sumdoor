@@ -10,10 +10,12 @@ type SentryEnv = Readonly<{
 const STRIPPED_HEADERS: ReadonlySet<string> = new Set([
   "authorization",
   "cookie",
+  "set-cookie",
   "fly-client-ip",
   "x-forwarded-for",
   "x-real-ip",
   "x-internal-key",
+  "x-api-key",
 ]);
 
 // Source: B04/S1 (Sentry runs only when NODE_ENV=production && SENTRY_DSN).
@@ -33,6 +35,20 @@ function scrubHeaders(
   return cleaned;
 }
 
+function scrubRequestUrl(rawUrl: string | undefined): string | undefined {
+  if (rawUrl === undefined) return undefined;
+  try {
+    const parsed = new URL(rawUrl);
+    parsed.username = "";
+    parsed.password = "";
+    parsed.search = "";
+    parsed.hash = "";
+    return scrubSensitiveText(parsed.toString());
+  } catch {
+    return scrubSensitiveText(rawUrl.split("?")[0] ?? rawUrl);
+  }
+}
+
 function scrubRecord(
   value: Record<string, unknown> | undefined,
 ): Record<string, unknown> | undefined {
@@ -41,6 +57,15 @@ function scrubRecord(
   return typeof scrubbed === "object" && scrubbed !== null && !Array.isArray(scrubbed)
     ? Object.fromEntries(Object.entries(scrubbed))
     : undefined;
+}
+
+function scrubContexts(contexts: Sentry.Event["contexts"]): Sentry.Event["contexts"] {
+  if (contexts === undefined) return undefined;
+  const out: NonNullable<Sentry.Event["contexts"]> = {};
+  for (const [key, entry] of Object.entries(contexts)) {
+    out[key] = scrubRecord(entry);
+  }
+  return out;
 }
 
 // Source: B04/S1 (sendDefaultPii: false, scrubbing beforeSend, no Replay).
@@ -55,11 +80,16 @@ export function scrubSentryEvent<T extends Sentry.Event>(event: T): T {
   if (next.request !== undefined) {
     next.request = {
       ...next.request,
+      url: scrubRequestUrl(next.request.url),
       cookies: undefined,
+      env: undefined,
       headers: scrubHeaders(next.request.headers),
       query_string: undefined,
       data: scrubSensitiveValue(next.request.data),
     };
+  }
+  if (next.contexts !== undefined) {
+    next.contexts = scrubContexts(next.contexts);
   }
   if (next.exception?.values !== undefined) {
     next.exception = {

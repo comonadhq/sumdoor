@@ -22,12 +22,14 @@ const PLANTED = {
   accountNumber: "87654321",
   ipv4: "203.0.113.42",
   ipv6: "2001:db8::42",
+  nechToken: "nech_pat_secret_value_1234",
+  internalKey: "internal_secret_key_9999",
 } as const;
 
 const FORBIDDEN_LITERALS = Object.values(PLANTED);
 
 describe("Logger and Sentry redaction (B04/S1, DZ-81) [control:H-redaction]", () => {
-  test("planted email, amount, account identifier, and client IP reach zero pino log lines", async () => {
+  test("planted email, amount, account identifier, credential, and client IP reach zero pino log lines and every line is valid JSON", async () => {
     const lines: string[] = [];
     const sink = new Writable({
       write(chunk, _encoding, callback) {
@@ -37,6 +39,7 @@ describe("Logger and Sentry redaction (B04/S1, DZ-81) [control:H-redaction]", ()
     });
     const logger = createApiLogger(sink);
 
+    const cause = new Error(`Cause with ${PLANTED.nechToken} and ${PLANTED.email}`);
     logger.info(
       {
         email: PLANTED.email,
@@ -50,13 +53,17 @@ describe("Logger and Sentry redaction (B04/S1, DZ-81) [control:H-redaction]", ()
         headers: {
           "fly-client-ip": PLANTED.ipv4,
           "x-forwarded-for": PLANTED.ipv6,
-          authorization: "Bearer nech_pat_secret_value",
+          "x-real-ip": PLANTED.ipv4,
+          "x-internal-key": PLANTED.internalKey,
+          authorization: `Bearer ${PLANTED.nechToken}`,
           cookie: "sb-access-token=secret",
         },
         nested: {
-          note: `User ${PLANTED.email} paid ${PLANTED.currencyAmount} from ${PLANTED.iban} (${PLANTED.sortCode} ${PLANTED.accountNumber}) via ${PLANTED.ipv4} / ${PLANTED.ipv6}`,
+          note: `User ${PLANTED.email} paid ${PLANTED.currencyAmount} from ${PLANTED.iban} (${PLANTED.sortCode} ${PLANTED.accountNumber}) via ${PLANTED.ipv4} / ${PLANTED.ipv6} token=${PLANTED.nechToken}`,
         },
-        err: new Error(`Failure for ${PLANTED.email} ${PLANTED.currencyAmount} ${PLANTED.ipv4}`),
+        err: new Error(`Failure for ${PLANTED.email} ${PLANTED.currencyAmount} ${PLANTED.ipv4}`, {
+          cause,
+        }),
       },
       `Request from ${PLANTED.email} at ${PLANTED.ipv4} for ${PLANTED.currencyAmount}`,
     );
@@ -75,12 +82,23 @@ describe("Logger and Sentry redaction (B04/S1, DZ-81) [control:H-redaction]", ()
     });
     expect(res.status).toBe(200);
 
-    const output = lines.join("\n");
-    expect(output.length).toBeGreaterThan(0);
+    const rawLines = lines
+      .join("")
+      .split("\n")
+      .filter((entry) => entry.trim() !== "");
+    expect(rawLines.length).toBeGreaterThanOrEqual(2);
+    for (const rawLine of rawLines) {
+      const parsed: unknown = JSON.parse(rawLine);
+      expect(typeof parsed === "object" && parsed !== null && "time" in parsed).toBe(true);
+      if (typeof parsed === "object" && parsed !== null && "time" in parsed) {
+        expect(typeof parsed.time).toBe("string");
+      }
+    }
+
+    const output = rawLines.join("\n");
     for (const secret of FORBIDDEN_LITERALS) {
       expect(output).not.toContain(secret);
     }
-    expect(output).not.toContain("nech_pat_secret_value");
     expect(output).toContain('"route":"/v1/accounts/:id"');
     expect(output).toContain('"requestId":"12345678-1234-4123-8123-123456789012"');
   });
@@ -99,7 +117,7 @@ describe("Logger and Sentry redaction (B04/S1, DZ-81) [control:H-redaction]", ()
     expect(scrubSensitiveValue(cyclic)).toEqual({ email: "[REDACTED]", self: "[REDACTED]" });
   });
 
-  test("planted email, amount, account identifier, and client IP reach zero Sentry beforeSend fields", () => {
+  test("planted email, amount, account identifier, credential, and client IP reach zero Sentry beforeSend fields", () => {
     const sample: Sentry.Event = {
       message: `Sync failed for ${PLANTED.email} balance ${PLANTED.currencyAmount} ${PLANTED.iban}`,
       user: {
@@ -109,19 +127,27 @@ describe("Logger and Sentry redaction (B04/S1, DZ-81) [control:H-redaction]", ()
         username: "alice",
       },
       request: {
-        url: "https://api.nech.ai/v1/accounts",
+        url: `https://api.nech.ai/v1/accounts?email=${PLANTED.email}&ip=${PLANTED.ipv4}`,
         cookies: { session: "secret" },
+        env: { REMOTE_ADDR: PLANTED.ipv4 },
         query_string: `email=${PLANTED.email}`,
         headers: {
           "Fly-Client-IP": PLANTED.ipv4,
           "X-Forwarded-For": PLANTED.ipv6,
-          Authorization: "Bearer nech_pat_secret_value",
+          "X-Internal-Key": PLANTED.internalKey,
+          Authorization: `Bearer ${PLANTED.nechToken}`,
           "User-Agent": `nech-cli (${PLANTED.email})`,
         },
         data: {
           amount_minor: Number(PLANTED.minorAmount),
           sort_code: PLANTED.sortCode,
           account_number: PLANTED.accountNumber,
+        },
+      },
+      contexts: {
+        runtime: {
+          client_ip: PLANTED.ipv6,
+          note: `Token ${PLANTED.nechToken}`,
         },
       },
       exception: {
@@ -152,9 +178,10 @@ describe("Logger and Sentry redaction (B04/S1, DZ-81) [control:H-redaction]", ()
     for (const secret of FORBIDDEN_LITERALS) {
       expect(serialized).not.toContain(secret);
     }
-    expect(serialized).not.toContain("nech_pat_secret_value");
     expect(event.user).toEqual({ id: "user-123" });
+    expect(event.request?.url).toBe("https://api.nech.ai/v1/accounts");
     expect(event.request?.cookies).toBeUndefined();
+    expect(event.request?.env).toBeUndefined();
     expect(event.request?.query_string).toBeUndefined();
   });
 

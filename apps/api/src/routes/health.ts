@@ -8,12 +8,12 @@ import {
   supabaseProbe,
   triggerProbe,
 } from "@nech/health";
-import { sql } from "drizzle-orm";
 import { Hono } from "hono";
 
 type HealthEnv = Readonly<{
   NECH_BUILD_SHA?: string | undefined;
   SUPABASE_URL?: string | undefined;
+  SUPABASE_JWKS_URL?: string | undefined;
   RESEND_API_KEY?: string | undefined;
   TRIGGER_SECRET_KEY?: string | undefined;
 }>;
@@ -27,6 +27,23 @@ function checksMap(results: readonly ProbeResult[]): Record<string, ProbeResult[
   return Object.fromEntries(results.map((result) => [result.name, result.status]));
 }
 
+async function pingDatabase(database: Database, signal: AbortSignal): Promise<void> {
+  const query = database.$client`select 1`;
+  const onAbort = () => {
+    query.cancel();
+  };
+  if (signal.aborted) {
+    query.cancel();
+    throw new Error("probe_timeout");
+  }
+  signal.addEventListener("abort", onAbort, { once: true });
+  try {
+    await query;
+  } finally {
+    signal.removeEventListener("abort", onAbort);
+  }
+}
+
 export function createHealthRouter(deps: {
   readonly database: Database;
   readonly env: HealthEnv;
@@ -37,8 +54,8 @@ export function createHealthRouter(deps: {
     .get("/health", (c) => c.json({ service: "api", status: "ok", sha }))
     .get("/health/ready", async (c) => {
       const results = await runProbes([
-        dbProbe(() => deps.database.execute(sql`select 1`)),
-        supabaseProbe(deps.env.SUPABASE_URL, deps.fetchImpl),
+        dbProbe((signal) => pingDatabase(deps.database, signal)),
+        supabaseProbe(deps.env.SUPABASE_URL, deps.fetchImpl, deps.env.SUPABASE_JWKS_URL),
       ]);
       const checks = checksMap(results);
       const dbOk = checks.db === "ok";

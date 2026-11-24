@@ -79,6 +79,11 @@
       "modelRefs": ["NoSensitiveLeak"]
     },
     {
+      "path": ".dockerignore",
+      "obligation": "H-redaction",
+      "modelRefs": ["DbDownNeverReady"]
+    },
+    {
       "path": "apps/api/Dockerfile",
       "obligation": "H-redaction",
       "modelRefs": ["DbDownNeverReady"]

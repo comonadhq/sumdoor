@@ -12,8 +12,22 @@ export const LOG_REDACT_PATHS: readonly string[] = [
   "*.authorization",
   "cookie",
   "*.cookie",
+  "set-cookie",
+  'headers["set-cookie"]',
   "token",
   "*.token",
+  "apiKey",
+  "*.apiKey",
+  "api_key",
+  "*.api_key",
+  "accessToken",
+  "*.accessToken",
+  "access_token",
+  "*.access_token",
+  "refreshToken",
+  "*.refreshToken",
+  "refresh_token",
+  "*.refresh_token",
   "password",
   "*.password",
   "secret",
@@ -46,15 +60,24 @@ export const LOG_REDACT_PATHS: readonly string[] = [
   "*.remoteAddress",
   'headers["fly-client-ip"]',
   'headers["x-forwarded-for"]',
+  'headers["x-real-ip"]',
+  'headers["x-internal-key"]',
+  'headers["x-api-key"]',
   "headers.authorization",
   "headers.cookie",
   'req.headers["fly-client-ip"]',
   'req.headers["x-forwarded-for"]',
+  'req.headers["x-real-ip"]',
+  'req.headers["x-internal-key"]',
+  'req.headers["x-api-key"]',
   "req.headers.authorization",
   "req.headers.cookie",
 ];
 
 const EMAIL_PATTERN = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi;
+const BEARER_PATTERN = /\bBearer\s+\S+/gi;
+const NECH_TOKEN_PATTERN = /\bnech_(?:pat|at|rt|code)_[A-Za-z0-9_-]+\b/g;
+const JWT_PATTERN = /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g;
 const CURRENCY_AMOUNT_PATTERN =
   /(?:[£$€]\s*\d[\d,]*(?:\.\d+)?|\b(?:GBP|USD|EUR|CAD)\s+\d[\d,]*(?:\.\d+)?\b|\b\d[\d,]*(?:\.\d+)?\s+(?:GBP|USD|EUR|CAD)\b)/g;
 const IBAN_PATTERN = /\b[A-Z]{2}\d{2}[A-Z0-9]{11,30}\b/g;
@@ -65,10 +88,13 @@ const IPV6_PATTERN =
   /(?:\b(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4}\b|\b(?:[0-9a-f]{1,4}:){1,7}:[0-9a-f:]*(?=\s|$|[^\w:])|::(?:[0-9a-f]{1,4}:){0,5}[0-9a-f]{1,4}\b)/gi;
 
 const SENSITIVE_KEY_PATTERN =
-  /^(?:email|authorization|cookie|token|password|secret|amount|amount_minor|amountminor|balance|iban|accountnumber|account_number|sortcode|sort_code|ip|clientip|client_ip|remoteaddress|fly-client-ip|x-forwarded-for)$/i;
+  /^(?:email|authorization|cookie|set-cookie|token|apikey|api_key|accesstoken|access_token|refreshtoken|refresh_token|password|secret|amount|amount_minor|amountminor|balance|iban|accountnumber|account_number|sortcode|sort_code|ip|clientip|client_ip|remoteaddress|remote_addr|fly-client-ip|x-forwarded-for|x-real-ip|x-internal-key|x-api-key)$/i;
 
 export function scrubSensitiveText(input: string): string {
   return input
+    .replace(BEARER_PATTERN, `Bearer ${REDACTED}`)
+    .replace(NECH_TOKEN_PATTERN, REDACTED)
+    .replace(JWT_PATTERN, REDACTED)
     .replace(EMAIL_PATTERN, REDACTED)
     .replace(CURRENCY_AMOUNT_PATTERN, REDACTED)
     .replace(IBAN_PATTERN, REDACTED)
@@ -94,6 +120,9 @@ export function scrubSensitiveValue(
     if (value.stack !== undefined) {
       out.stack = scrubSensitiveText(value.stack);
     }
+    if (value.cause !== undefined) {
+      out.cause = scrubSensitiveValue(value.cause, seen);
+    }
     for (const [key, entry] of Object.entries(value)) {
       out[key] = SENSITIVE_KEY_PATTERN.test(key) ? REDACTED : scrubSensitiveValue(entry, seen);
     }
@@ -109,11 +138,24 @@ export function scrubSensitiveValue(
   return out;
 }
 
+function scrubSerializedJsonLine(line: string): string {
+  const hasTrailingNewline = line.endsWith("\n");
+  const trimmed = hasTrailingNewline ? line.slice(0, -1) : line;
+  try {
+    const parsed: unknown = JSON.parse(trimmed);
+    const scrubbed = scrubSensitiveValue(parsed);
+    return `${JSON.stringify(scrubbed)}${hasTrailingNewline ? "\n" : ""}`;
+  } catch {
+    return `${scrubSensitiveText(trimmed)}${hasTrailingNewline ? "\n" : ""}`;
+  }
+}
+
 export function createApiLogger(destination?: DestinationStream): Logger {
   return pino(
     {
       level: "info",
       base: { service: "api" },
+      timestamp: pino.stdTimeFunctions.isoTime,
       redact: {
         paths: [...LOG_REDACT_PATHS],
         censor: REDACTED,
@@ -128,7 +170,7 @@ export function createApiLogger(destination?: DestinationStream): Logger {
       },
       hooks: {
         streamWrite(line) {
-          return scrubSensitiveText(line);
+          return scrubSerializedJsonLine(line);
         },
       },
     },

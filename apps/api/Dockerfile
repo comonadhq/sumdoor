@@ -9,7 +9,8 @@ RUN bunx turbo prune @nech/api --docker
 FROM base AS installer
 COPY --from=pruner /app/out/json/ .
 COPY --from=pruner /app/out/bun.lock ./bun.lock
-RUN bun install --frozen-lockfile --ignore-scripts
+COPY tooling/stubs/sharp ./tooling/stubs/sharp
+RUN bun install --frozen-lockfile --ignore-scripts --production
 
 FROM base AS runner
 ENV NODE_ENV=production
@@ -18,8 +19,9 @@ ARG NECH_BUILD_SHA=dev
 ENV NECH_BUILD_SHA=${NECH_BUILD_SHA}
 
 COPY --from=installer /app/node_modules ./node_modules
+COPY --from=installer /app/packages ./packages
+COPY --from=installer /app/apps ./apps
 COPY --from=pruner /app/out/full/ .
-COPY --from=installer /app/apps/api/node_modules ./apps/api/node_modules
 
 USER bun
 EXPOSE 3502
