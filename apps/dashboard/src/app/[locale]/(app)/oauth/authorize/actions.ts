@@ -102,6 +102,14 @@ export async function submitConsentDecision(
     return { kind: "redirect", redirectUrl: parsed.data.redirectUrl };
   }
 
+  if (response.status === 401) {
+    return {
+      kind: "error",
+      code: "unauthorized",
+      message: "Your session expired. Sign in again to continue.",
+    };
+  }
+
   if (response.status === 409) {
     const conflict = API_CONFLICT.safeParse(rawBody);
     if (conflict.success && conflict.data.reason === "onboarding_incomplete") {

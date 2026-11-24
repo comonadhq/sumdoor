@@ -6,7 +6,7 @@ import { ConsentError } from "../../../../../components/oauth/consent-error";
 import { ConsentForm } from "../../../../../components/oauth/consent-form";
 import {
   AUTHORIZATION_PREVIEW,
-  isValidRedirectTarget,
+  isValidRedirectUri,
   parseAuthorizeSearchParams,
 } from "../../../../../components/oauth/consent-model";
 
@@ -54,7 +54,7 @@ export default async function OAuthAuthorizePage({
   }
 
   const parsed = AUTHORIZATION_PREVIEW.safeParse(rawBody);
-  if (!parsed.success || !isValidRedirectTarget(parsed.data.client.redirectUri)) {
+  if (!parsed.success || !isValidRedirectUri(parsed.data.client.redirectUri)) {
     return (
       <ConsentError
         title="Invalid authorization request"
@@ -64,5 +64,11 @@ export default async function OAuthAuthorizePage({
   }
 
   const scopeQuery = query.get("scope") ?? parsed.data.requestedScopes.join(" ");
-  return <ConsentForm preview={parsed.data} scopeQuery={scopeQuery} />;
+  return (
+    <ConsentForm
+      key={`${parsed.data.client.clientId}:${scopeQuery}`}
+      preview={parsed.data}
+      scopeQuery={scopeQuery}
+    />
+  );
 }

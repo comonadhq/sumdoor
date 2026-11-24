@@ -103,9 +103,28 @@ export function hostOf(uri: string): string | null {
   return parsed === null ? null : parsed.host;
 }
 
-export function isValidRedirectTarget(uri: string): boolean {
+function isAllowlistedOriginAndPath(uri: string, allowQuery: boolean): boolean {
+  if (
+    uri !== uri.trim() ||
+    /[\r\n\t]/.test(uri) ||
+    uri.includes("#") ||
+    uri.includes("..") ||
+    uri.includes("\\") ||
+    /%2e/i.test(uri) ||
+    (!allowQuery && uri.includes("?"))
+  ) {
+    return false;
+  }
   const parsed = URL.parse(uri);
-  if (parsed === null || parsed.username !== "" || parsed.password !== "") return false;
+  if (
+    parsed === null ||
+    parsed.hash !== "" ||
+    parsed.username !== "" ||
+    parsed.password !== "" ||
+    (!allowQuery && parsed.search !== "")
+  ) {
+    return false;
+  }
   if (
     parsed.protocol === "http:" &&
     parsed.hostname === "127.0.0.1" &&
@@ -122,6 +141,14 @@ export function isValidRedirectTarget(uri: string): boolean {
     if (CHATGPT_OAUTH_PATH.test(parsed.pathname) && !parsed.pathname.includes("//")) return true;
   }
   return false;
+}
+
+export function isValidRedirectUri(uri: string): boolean {
+  return isAllowlistedOriginAndPath(uri, false);
+}
+
+export function isValidRedirectTarget(uri: string): boolean {
+  return isAllowlistedOriginAndPath(uri, true);
 }
 
 export function parseAuthorizeSearchParams(
