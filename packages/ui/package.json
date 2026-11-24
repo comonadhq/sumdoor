@@ -5,6 +5,10 @@
   "type": "module",
   "exports": {
     "./read": "./src/read.ts",
+    "./brand": "./src/brand/index.ts",
+    "./brand/palette": "./brand/palette.ts",
+    "./brand/*": "./src/brand/*.tsx",
+    "./styles/tokens": "./src/styles/tokens.ts",
     "./globals.css": "./src/styles/globals.css",
     "./postcss.config": "./postcss.config.mjs",
     "./components/*": "./src/components/*.tsx",

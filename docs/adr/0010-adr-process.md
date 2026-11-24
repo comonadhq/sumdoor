@@ -142,6 +142,12 @@ It uses structural equality and introduces no custom composition, functor, or mo
 > `apps/api/src/mcp/limits.test.ts` is their compiled typed witness.
 > They use structural equality and introduce no custom composition, functor, or monad.
 
+> **Note 2026-11-24, B06/S2 — brand assets, components, email mirror, and CLI banner.**
+> Source: B06/S2, #202 and `formal/b06-brand/contract.md`.
+> `formatBanner`, `Mark`, `Wordmark`, and `Lockup` are pure functions without I/O effects.
+> `packages/cli/src/brand.test.ts` and `packages/ui/src/components/logo.test.tsx` are their compiled typed witnesses.
+> They use structural equality and introduce no custom composition, functor, or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -193,6 +199,12 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > `createNechMcpServer`, `guardToolRegistration`, `mcpRouter`, and `checkDestructiveConfirmation` correspond to `BeginRequest`, `CallVisibleRead`, `CallHiddenTool`, `CallDestructiveWithoutConfirm`, and `CallDestructiveWithConfirm`, and preserve `DisabledNeverRegistered`, `UnscopedNeverRegistered`, `HiddenNever404`, and `DestructiveRequiresConfirm`.
 > `formal/b05-mcp/McpGuard.tla`, `formal/b05-mcp/McpGuard.cfg`, and `formal/b05-mcp/spec-drift.json` record the finite correspondence and controls.
 > ADR 0011 D1, D2, D4, and D5 and ADR 0006 D6 govern the MCP server; §D4 above ratified ADR 0011 and ADR 0006, which stay Proposed.
+
+> **Note 2026-11-24, B06/S2 — brand assets, components, email mirror, and CLI banner.**
+> Source: B06/S2, #202 and `formal/b06-brand/contract.md`.
+> `Mark`, `formatBanner`, and `buildBrandAssets` correspond to `RenderMark`, `RunCli`, and `SyncBrandAssets`, and preserve `MarkNeverBelowMin`, `BannerSuppressedOnJsonOrNonTty`, and `AppsAndEmailParity`.
+> `formal/b06-brand/BrandParity.tla`, `formal/b06-brand/BrandParity.cfg`, and `formal/b06-brand/spec-drift.json` record the finite correspondence and controls.
+> ADR 0007 D1, D6, and D7 govern the brand assets and mirrors; §D4 above ratified ADR 0007, which stays Proposed.
 
 The candidate and input comparisons represent evidence drift.
 The before and after inventories represent the preservation duty of §D6.

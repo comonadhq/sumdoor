@@ -56,5 +56,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
 }
 
 export const config = {
-  matcher: ["/((?!_next/).*)"],
+  matcher: [
+    "/((?!_next/|opengraph-image$|icon$|favicon\\.ico$|icon\\.svg$|icon-dark\\.svg$|apple-icon\\.png$|brand/).*)",
+  ],
 };

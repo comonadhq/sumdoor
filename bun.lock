@@ -65,20 +65,34 @@
       "name": "@nech/website",
       "version": "0.0.0",
       "dependencies": {
+        "@nech/ui": "workspace:*",
+        "geist": "catalog:",
         "next": "catalog:",
+        "next-themes": "catalog:",
         "react": "catalog:",
         "react-dom": "catalog:",
       },
       "devDependencies": {
         "@nech/tsconfig": "workspace:*",
+        "@tailwindcss/postcss": "catalog:",
         "@types/node": "catalog:",
         "@types/react": "catalog:",
         "@types/react-dom": "catalog:",
+        "tailwindcss": "catalog:",
         "typescript": "catalog:",
       },
     },
     "packages/cache": {
       "name": "@nech/cache",
+      "version": "0.0.0",
+      "devDependencies": {
+        "@nech/tsconfig": "workspace:*",
+        "@types/bun": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
+    "packages/cli": {
+      "name": "@nech/cli",
       "version": "0.0.0",
       "devDependencies": {
         "@nech/tsconfig": "workspace:*",
@@ -343,6 +357,8 @@
     "@nech/api": ["@nech/api@workspace:apps/api"],
 
     "@nech/cache": ["@nech/cache@workspace:packages/cache"],
+
+    "@nech/cli": ["@nech/cli@workspace:packages/cli"],
 
     "@nech/dashboard": ["@nech/dashboard@workspace:apps/dashboard"],
 

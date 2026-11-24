@@ -3,7 +3,8 @@
   <head>
     <meta content="text/html; charset=UTF-8" http-equiv="Content-Type" />
   </head>
-  <body>
+  <body
+    style='margin:0;padding:24px 16px;background-color:#ffffff;color:#121212;font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px'>
     <!--$--><!--html--><!--head--><!--body-->
     <div
       data-skip-in-text="true"
@@ -11,17 +12,35 @@
       Your code to sign in to
       Nech ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌ ‌
     </div>
-    <p style="font-size:24px;font-weight:700;letter-spacing:4px">{{.Token}}</p>
-    <p>Enter this code on the Nech sign-in page. You can use it once.</p>
-    <p>
-      <a href="{{.SiteURL}}/verify?token_hash={{.TokenHash}}"
-        >Or sign in with this link</a
-      >
-    </p>
-    <p>
-      The link opens a page that asks you to confirm before it signs you in.
-    </p>
-    <p>If you did not ask for this code, you can ignore this email.</p>
+    <div style="max-width:560px;margin:0 auto">
+      <div
+        data-skip-in-text="true"
+        style="padding-bottom:20px;margin-bottom:20px;border-bottom:1px solid #dad8d2">
+        <img
+          src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAABWUlEQVR42u2a0Y2DMAyGPQMTwAYswg6MwDPL9I0NeO4QTMAEYQNf/lN6ulKgCaQpRrZkCYU48RfsRCQh2pAsy3KrjdW7VWOVE6lxfaLvnELFOX5L6PA7vXmD2Ip14tEO+Sq1j/N8cq0lO78M4WLeCAIwTzlxsoT1Tuz/o89CNSc310oFaMgtGFIB7iQseV+SmT7VeFmWXFXVr+L5U/1EBYCzXdfxNE08F5ThHeqcDqAoCu77nn0FdWFzCgA4MgwDhwpsYkDQN5yPCXEIYC1sxnHktm3/khjPKFsLp68AwLElgbNrNni3JEcSezcAZpQQ57cg0FZygPlUiRDxtZ2HE9pKCoCFac/ob32FvYsdxYr/kDg+aq8ACqAACqAACqAACqAACqAA0QDMnt2Ixw/7Q0N2F47az7cWxW/uit9el33AIf6I6RKHfOKPWS9x0H2JqwaXuOwh7brND8KLBhDynPs3AAAAAElFTkSuQmCC"
+          alt="Nech"
+          width="24"
+          height="24"
+          style="display:inline-block;vertical-align:middle;border-radius:6px" /><span
+          style="display:inline-block;vertical-align:middle;margin-left:8px;font-size:20px;font-weight:600;letter-spacing:-0.04em;color:#121212"
+          >nech</span
+        >
+      </div>
+      <p
+        style='font-size:24px;font-weight:700;letter-spacing:4px;font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace'>
+        {{.Token}}
+      </p>
+      <p>Enter this code on the Nech sign-in page. You can use it once.</p>
+      <p>
+        <a href="{{.SiteURL}}/verify?token_hash={{.TokenHash}}"
+          >Or sign in with this link</a
+        >
+      </p>
+      <p>
+        The link opens a page that asks you to confirm before it signs you in.
+      </p>
+      <p>If you did not ask for this code, you can ignore this email.</p>
+    </div>
     <!--/$-->
   </body>
 </html>

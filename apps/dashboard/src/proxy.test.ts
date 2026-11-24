@@ -308,6 +308,12 @@ describe("config.matcher", () => {
     ["runs the proxy for a path with a dot", "/page.html", true],
     ["runs the proxy for a first segment that starts with an underscore", "/_vercel", true],
     ["skips the proxy for a Next.js build asset", "/_next/static/chunks/main.js", false],
+    ["skips the proxy for the Open Graph image route", "/opengraph-image", false],
+    ["skips the proxy for favicon.ico", "/favicon.ico", false],
+    ["skips the proxy for icon.svg", "/icon.svg", false],
+    ["skips the proxy for icon-dark.svg", "/icon-dark.svg", false],
+    ["skips the proxy for apple-icon.png", "/apple-icon.png", false],
+    ["skips the proxy for static brand assets", "/brand/mark.svg", false],
   ])("%s", (_case, url, expected) => {
     expect(unstable_doesMiddlewareMatch({ config, url })).toBe(expected);
   });
