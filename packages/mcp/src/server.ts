@@ -72,11 +72,18 @@ export function createMcpHttpHandler(
 export type HostOriginPolicy = {
   readonly allowedHosts: ReadonlySet<string>;
   readonly allowedOrigins: ReadonlySet<string>;
+  readonly requireHostHeader?: boolean;
 };
 
 export type HostOriginCheck =
   | { readonly ok: true }
   | { readonly ok: false; readonly reason: "host" | "origin" };
+
+export function isJsonMediaType(contentType: string | null): boolean {
+  if (contentType === null) return false;
+  const essence = contentType.split(";", 1)[0]?.trim().toLowerCase() ?? "";
+  return essence === "application/json";
+}
 
 export function validateMcpHostAndOrigin(
   request: Request,
@@ -84,13 +91,22 @@ export function validateMcpHostAndOrigin(
 ): HostOriginCheck {
   const rawHost = request.headers.get("host")?.trim().toLowerCase() ?? "";
   const urlHost = URL.parse(request.url)?.host.toLowerCase() ?? "";
-  const host = rawHost !== "" ? rawHost : urlHost;
-  if (host === "" || !policy.allowedHosts.has(host)) {
-    return { ok: false, reason: "host" };
+  if (rawHost === "") {
+    if (policy.requireHostHeader === true || urlHost === "" || !policy.allowedHosts.has(urlHost)) {
+      return { ok: false, reason: "host" };
+    }
+  } else {
+    if (!policy.allowedHosts.has(rawHost)) {
+      return { ok: false, reason: "host" };
+    }
+    if (urlHost !== "" && urlHost !== rawHost) {
+      return { ok: false, reason: "host" };
+    }
   }
   const origin = request.headers.get("origin");
-  if (origin !== null && origin !== "") {
-    if (!policy.allowedOrigins.has(origin.trim())) {
+  if (origin !== null) {
+    const trimmed = origin.trim();
+    if (trimmed === "" || !policy.allowedOrigins.has(trimmed)) {
       return { ok: false, reason: "origin" };
     }
   }

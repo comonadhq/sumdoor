@@ -26,6 +26,7 @@ export {
   createNechMcpServer,
   type HostOriginCheck,
   type HostOriginPolicy,
+  isJsonMediaType,
   type NechMcpFactory,
   type NechMcpHttpHandler,
   validateMcpHostAndOrigin,

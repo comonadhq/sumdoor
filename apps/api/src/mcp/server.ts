@@ -93,7 +93,11 @@ export type McpRequestBinding = {
 export type ApiMcpRuntime = {
   readonly descriptors: readonly McpDescriptor[];
   readonly descriptorsByName: ReadonlyMap<string, McpDescriptor>;
-  readonly bindRequest: (request: Request, binding: McpRequestBinding) => void;
+  readonly handleRequest: (
+    request: Request,
+    binding: McpRequestBinding,
+    parsedBody?: unknown,
+  ) => Promise<Response>;
   readonly handler: NechMcpHttpHandler;
   readonly createServerFor: (
     binding: McpRequestBinding,
@@ -115,7 +119,7 @@ export function createApiMcpRuntime(deps: {
     descriptors.map((descriptor) => [descriptor.name, descriptor]),
   );
   const doorsByPath = new Map<string, Door>(deps.doors.map((door) => [door.path, door]));
-  const bindings = new WeakMap<Request, McpRequestBinding>();
+  const bindings = new Map<string, McpRequestBinding>();
 
   async function createServerFor(binding: McpRequestBinding, request?: Request) {
     const instructions = await loadInstructions(deps.database, binding.principal, now);
@@ -172,20 +176,42 @@ export function createApiMcpRuntime(deps: {
   }
 
   const handler = createMcpHttpHandler(async (ctx) => {
-    const request = ctx.requestInfo;
-    const binding = request === undefined ? undefined : bindings.get(request);
+    const bindingId = ctx.authInfo?.token;
+    const binding = bindingId === undefined ? undefined : bindings.get(bindingId);
     if (binding === undefined) {
       throw new Error("MCP request reached handler without an authenticated principal binding");
     }
-    return createServerFor(binding, request);
+    return createServerFor(binding, ctx.requestInfo);
   });
+
+  async function handleRequest(
+    request: Request,
+    binding: McpRequestBinding,
+    parsedBody?: unknown,
+  ): Promise<Response> {
+    const bindingId = crypto.randomUUID();
+    bindings.set(bindingId, binding);
+    const clientId =
+      binding.principal.kind === "oauth"
+        ? binding.principal.clientId
+        : binding.principal.kind === "api_key"
+          ? binding.principal.keyId
+          : binding.principal.userId;
+    const scopes = binding.principal.kind === "user" ? [] : [...binding.principal.scopes];
+    try {
+      return await handler.fetch(request, {
+        authInfo: { token: bindingId, clientId, scopes },
+        ...(parsedBody === undefined ? {} : { parsedBody }),
+      });
+    } finally {
+      bindings.delete(bindingId);
+    }
+  }
 
   return {
     descriptors,
     descriptorsByName,
-    bindRequest: (request, binding) => {
-      bindings.set(request, binding);
-    },
+    handleRequest,
     handler,
     createServerFor,
   };

@@ -1,5 +1,6 @@
 import type { Database } from "@nech/db";
 import {
+  isJsonMediaType,
   isToolDisabled,
   type McpToolCallEvent,
   principalHoldsDescriptorScope,
@@ -91,6 +92,48 @@ function hiddenToolRefusal(
   return null;
 }
 
+async function readBoundedText(
+  request: Request,
+  maxBytes: number,
+): Promise<
+  { readonly ok: true; readonly text: string } | { readonly ok: false; readonly tooLarge: true }
+> {
+  const headerLength = request.headers.get("content-length");
+  if (headerLength !== null) {
+    const declared = Number(headerLength);
+    if (Number.isFinite(declared) && declared > maxBytes) {
+      return { ok: false, tooLarge: true };
+    }
+  }
+  const stream = request.clone().body;
+  if (stream === null) return { ok: true, text: "" };
+  const reader = stream.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value === undefined) continue;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        return { ok: false, tooLarge: true };
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return { ok: true, text: new TextDecoder().decode(merged) };
+}
+
 export function mcpRouter(deps: {
   readonly database: Database;
   readonly router: LadderRouter;
@@ -113,6 +156,7 @@ export function mcpRouter(deps: {
   const hostOriginPolicy = {
     allowedHosts: allowedMcpHosts(deps.serverUrl, deps.env),
     allowedOrigins: allowedOAuthOrigins(deps.serverUrl, deps.appUrl, deps.env),
+    requireHostHeader: deps.env.NODE_ENV === "production",
   };
 
   return new Hono<{ Variables: AuthVariables }>()
@@ -135,20 +179,26 @@ export function mcpRouter(deps: {
       }
 
       let parsedBody: unknown;
-      if (c.req.method === "POST") {
-        const contentType = c.req.header("content-type") ?? "";
-        if (contentType.toLowerCase().includes("application/json")) {
-          const text = await c.req.raw.clone().text();
-          if (Buffer.byteLength(text, "utf8") > MAX_BODY_BYTES) {
-            return c.json({ error: "Payload too large", code: "BAD_REQUEST", requestId }, 413);
-          }
-          if (text !== "") {
-            try {
-              parsedBody = JSON.parse(text);
-            } catch {
-              parsedBody = undefined;
-            }
-          }
+      if (c.req.method === "POST" && isJsonMediaType(c.req.header("content-type") ?? null)) {
+        const bounded = await readBoundedText(c.req.raw, MAX_BODY_BYTES);
+        if (!bounded.ok) {
+          return c.json({ error: "Payload too large", code: "BAD_REQUEST", requestId }, 413);
+        }
+        if (bounded.text.trim() === "") {
+          const { status, body } = refusal(
+            { code: "BAD_REQUEST", reason: "the body is empty" },
+            requestId,
+          );
+          return c.json(body, status);
+        }
+        try {
+          parsedBody = JSON.parse(bounded.text);
+        } catch {
+          const { status, body } = refusal(
+            { code: "BAD_REQUEST", reason: "the body is not valid JSON" },
+            requestId,
+          );
+          return c.json(body, status);
         }
       }
 
@@ -160,10 +210,6 @@ export function mcpRouter(deps: {
         }
       }
 
-      runtime.bindRequest(c.req.raw, { principal, requestId, door: "mcp" });
-      return runtime.handler.fetch(
-        c.req.raw,
-        parsedBody === undefined ? undefined : { parsedBody },
-      );
+      return runtime.handleRequest(c.req.raw, { principal, requestId, door: "mcp" }, parsedBody);
     });
 }
