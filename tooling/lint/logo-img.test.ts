@@ -1,5 +1,10 @@
 import { expect, test } from "bun:test";
-import { checkLogos } from "./logo-img";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { checkLogos, scanRepository } from "./logo-img";
+
+const REPO_ROOT = join(import.meta.dir, "..", "..");
 
 test("[control:ui-logo-lint] refuse optimised images and logos on authentication routes", () => {
   expect(
@@ -53,4 +58,34 @@ test("[control:ui-logo-lint] refuse optimised images and logos on authentication
       'import {LogoImg} from "@nech/ui/components/logo-img"; export const X = () => <LogoImg name="A" size={32}/>;',
     ),
   ).toEqual([]);
+});
+
+test("live repository scan passes on packages/ui and apps/dashboard and catches planted violations", () => {
+  const real = scanRepository(REPO_ROOT);
+  expect(real.files).toBeGreaterThan(0);
+  expect(real.problems).toEqual([]);
+
+  const fixture = mkdtempSync(join(tmpdir(), "nech-logo-scan-"));
+  try {
+    mkdirSync(join(fixture, "packages/ui/src/components"), { recursive: true });
+    mkdirSync(join(fixture, "apps/dashboard/src/app/[locale]/(app)/oauth/authorize"), {
+      recursive: true,
+    });
+    writeFileSync(
+      join(fixture, "packages/ui/src/components/bad.tsx"),
+      'import Image from "next/image"; export const Bad = () => <Image src="/a.png" alt="a" />;',
+    );
+    writeFileSync(
+      join(fixture, "apps/dashboard/src/app/[locale]/(app)/oauth/authorize/page.tsx"),
+      'import { LogoImg } from "@nech/ui/components/logo-img"; export const Page = () => <LogoImg name="A" size={32} />;',
+    );
+    const planted = scanRepository(fixture);
+    expect(planted.files).toBe(2);
+    expect(planted.problems).toEqual([
+      "apps/dashboard/src/app/[locale]/(app)/oauth/authorize/page.tsx: logos are forbidden on authentication routes",
+      "packages/ui/src/components/bad.tsx: next/image is forbidden in financial UI",
+    ]);
+  } finally {
+    rmSync(fixture, { recursive: true, force: true });
+  }
 });

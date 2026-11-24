@@ -1,9 +1,10 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Glob } from "bun";
 import { parseSync } from "oxc-parser";
 
 // Source: ADR 0007 D5 and D7; docs/product/design-system.md §1 P10 and §9.
+const LOGO_SCAN_DIRS = ["packages/ui/src", "apps/dashboard/src"] as const;
 const AUTH_ROUTE = /\/(?:\(public\)|login|verify|auth|oauth(?:-callback)?)(?:\/|$)/;
 const LOGO_SPECIFIER = /(?:logo-img|\/brand)(?:$|\/)/;
 const LOGO_ELEMENT = /^(?:LogoImg|img)$/;
@@ -83,19 +84,36 @@ export function checkLogos(path: string, source: string): string[] {
   return problems;
 }
 
+export function scanRepository(root: string): {
+  readonly files: number;
+  readonly problems: string[];
+} {
+  const problems: string[] = [];
+  const files: string[] = [];
+  for (const dir of LOGO_SCAN_DIRS) {
+    const abs = join(root, dir);
+    if (!existsSync(abs)) {
+      problems.push(`${dir}: expected scan root is missing`);
+      continue;
+    }
+    for (const rel of new Glob("**/*.{ts,tsx}").scanSync({ cwd: abs })) {
+      if (rel.includes(".test.") || rel.includes(".test-d.")) continue;
+      files.push(join(dir, rel));
+    }
+  }
+  files.sort();
+  for (const path of files) {
+    for (const problem of checkLogos(path, readFileSync(join(root, path), "utf8"))) {
+      problems.push(`${path}: ${problem}`);
+    }
+  }
+  return { files: files.length, problems };
+}
+
 if (import.meta.main) {
   const root = join(import.meta.dir, "..", "..");
-  const files = ["packages/ui/src", "apps/dashboard/src"].flatMap((dir) =>
-    [...new Glob("**/*.{ts,tsx}").scanSync({ cwd: join(root, dir) })]
-      .filter((path) => !path.includes(".test."))
-      .map((path) => join(dir, path)),
-  );
-  const problems = files.flatMap((path) =>
-    checkLogos(path, readFileSync(join(root, path), "utf8")).map(
-      (problem) => `${path}: ${problem}`,
-    ),
-  );
+  const { files, problems } = scanRepository(root);
   for (const problem of problems) console.error(problem);
-  console.log(`logo-img: ${files.length} files, ${problems.length} failures`);
+  console.log(`logo-img: ${files} files, ${problems.length} failures`);
   process.exitCode = problems.length === 0 ? 0 : 1;
 }
