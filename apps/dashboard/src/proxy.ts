@@ -55,8 +55,9 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   return isUnavailable && session.removesSession ? respond(request) : session.apply(respond);
 }
 
+// Source: AGENTS.md §9 (exact-path public asset exemptions only, never a prefix).
 export const config = {
   matcher: [
-    "/((?!_next/|opengraph-image$|icon$|favicon\\.ico$|icon\\.svg$|icon-dark\\.svg$|apple-icon\\.png$|brand/).*)",
+    "/((?!_next/|opengraph-image$|icon$|favicon\\.ico$|icon\\.svg$|icon-dark\\.svg$|apple-icon\\.png$|brand/mark\\.svg$|brand/mark-dark\\.svg$|brand/wordmark\\.svg$|brand/icon-192\\.png$|brand/icon-512\\.png$|brand/email-mark-1x\\.png$|brand/email-mark-2x\\.png$).*)",
   ],
 };

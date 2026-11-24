@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { BRAND_PUBLIC_FILES } from "@nech/ui/brand";
 import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
 import { NextRequest, type NextResponse } from "next/server";
 import {
@@ -124,6 +125,13 @@ describe("proxy", () => {
 
     expect(response.status).toBe(307);
     expect(response.headers.get("location")).toBe(`${ORIGIN}/login?next=%2Fflow%3Fmonth%3D2026-10`);
+  });
+
+  test("redirects an anonymous /brand/ request to /login so no prefix bypass reaches [locale]", async () => {
+    const response = await proxy(new NextRequest(`${ORIGIN}/brand/`));
+
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toBe(`${ORIGIN}/login/?next=%2Fbrand%2F`);
   });
 
   test("rewrites an anonymous /login under the locale and keeps its query", async () => {
@@ -307,15 +315,18 @@ describe("config.matcher", () => {
   test.each([
     ["runs the proxy for a path with a dot", "/page.html", true],
     ["runs the proxy for a first segment that starts with an underscore", "/_vercel", true],
+    ["runs the proxy for /brand/ directory path (no prefix bypass)", "/brand/", true],
+    ["runs the proxy for an unknown path under /brand/", "/brand/anything", true],
     ["skips the proxy for a Next.js build asset", "/_next/static/chunks/main.js", false],
     ["skips the proxy for the Open Graph image route", "/opengraph-image", false],
     ["skips the proxy for the dynamic /icon route", "/icon", false],
-    ["skips the proxy for favicon.ico", "/favicon.ico", false],
-    ["skips the proxy for icon.svg", "/icon.svg", false],
-    ["skips the proxy for icon-dark.svg", "/icon-dark.svg", false],
-    ["skips the proxy for apple-icon.png", "/apple-icon.png", false],
-    ["skips the proxy for static brand assets", "/brand/mark.svg", false],
   ])("%s", (_case, url, expected) => {
     expect(unstable_doesMiddlewareMatch({ config, url })).toBe(expected);
+  });
+
+  test("skips the proxy for every exact file in BRAND_PUBLIC_FILES", () => {
+    for (const file of BRAND_PUBLIC_FILES) {
+      expect(unstable_doesMiddlewareMatch({ config, url: `/${file}` })).toBe(false);
+    }
   });
 });
