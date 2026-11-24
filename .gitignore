@@ -21,3 +21,4 @@ test-results/
 *.tsbuildinfo
 .playwright-mcp/
 next-env.d.ts
+storybook-static/

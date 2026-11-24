@@ -1,0 +1,103 @@
+import { describe, expect, test } from "bun:test";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { renderToStaticMarkup } from "react-dom/server";
+import { BandBarChart, ChartShell, shouldAnimateChart } from "./chart-shell";
+import type { ChartDatum } from "./data-table-twin";
+import {
+  ALLOWED_CHART_PAINTS,
+  CHART_OVERFLOW_VAR,
+  CHART_SERIES_VARS,
+  seriesColor,
+} from "./palette";
+
+const SAMPLE_SERIES: readonly ChartDatum[] = [
+  {
+    id: "income",
+    date: "2026-10-01",
+    name: "Income",
+    amountMinor: 420000,
+    currency: { code: "GBP", exponent: 2 },
+    basis: "accrual",
+    source: "Synthetic fixture",
+  },
+  {
+    id: "essential",
+    date: "2026-10-01",
+    name: "Essential",
+    amountMinor: -185000,
+    currency: { code: "GBP", exponent: 2 },
+    basis: "accrual",
+    source: "Synthetic fixture",
+  },
+];
+
+const signedLabel = ({ amount, sign }: { amount: string; sign: "minus" | "plus" | "unsigned" }) =>
+  sign === "minus" ? `minus ${amount}` : sign === "plus" ? `plus ${amount}` : amount;
+
+describe("charts kit [control:chart-kit]", () => {
+  test("seriesColor maps indices 0..7 to chart-1..8 and folds index 8+ into --band-kept", () => {
+    for (const [index, expected] of CHART_SERIES_VARS.entries()) {
+      expect(seriesColor(index)).toBe(expected);
+      expect(ALLOWED_CHART_PAINTS.has(seriesColor(index))).toBe(true);
+    }
+    expect(seriesColor(8)).toBe(CHART_OVERFLOW_VAR);
+    expect(seriesColor(15)).toBe(CHART_OVERFLOW_VAR);
+    expect(() => seriesColor(-1)).toThrow(RangeError);
+  });
+
+  test("ChartShell renders DataTableTwin, sets accessible summary name, and omits role='img'", () => {
+    const html = renderToStaticMarkup(
+      <BandBarChart
+        series={SAMPLE_SERIES}
+        summary="Monthly cash allocation across bands in GBP"
+        locale="en-GB"
+        signedLabel={signedLabel}
+      />,
+    );
+    expect(html).toContain('data-slot="chart-shell"');
+    expect(html).toMatch(/aria-label="Monthly cash allocation across bands in GBP"/);
+    expect(html).toContain('data-slot="data-table-twin"');
+    expect(html).toContain("Income");
+    expect(html).toContain("Essential");
+    expect(html).toContain("minus £1,850.00");
+    expect(html).not.toContain('role="img"');
+  });
+
+  test("ChartShell rejects an empty summary", () => {
+    expect(() =>
+      renderToStaticMarkup(
+        <ChartShell series={SAMPLE_SERIES} summary="   " locale="en-GB" signedLabel={signedLabel}>
+          {() => <div />}
+        </ChartShell>,
+      ),
+    ).toThrow("ChartShell requires a non-empty summary");
+  });
+
+  test("reduced-motion and first-paint motion guard disables tweening", () => {
+    expect(shouldAnimateChart({ isFirstPaint: true, prefersReducedMotion: false })).toBe(false);
+    expect(shouldAnimateChart({ isFirstPaint: false, prefersReducedMotion: true })).toBe(false);
+    expect(shouldAnimateChart({ isFirstPaint: true, prefersReducedMotion: true })).toBe(false);
+    expect(shouldAnimateChart({ isFirstPaint: false, prefersReducedMotion: false })).toBe(true);
+  });
+
+  test("every paint variable in packages/ui/src/charts comes from charts/palette.ts", () => {
+    const files = readdirSync(import.meta.dir).filter(
+      (name) => /\.(?:ts|tsx)$/.test(name) && !name.includes(".test."),
+    );
+    const bad: string[] = [];
+    for (const file of files) {
+      const source = readFileSync(join(import.meta.dir, file), "utf8");
+      for (const match of source.matchAll(/var\((--[a-z0-9-]+)\)/g)) {
+        const token = match[0];
+        if (token !== "var(--radius)" && !ALLOWED_CHART_PAINTS.has(token)) {
+          bad.push(`${file}: ${token}`);
+        }
+      }
+      if (/#[0-9a-f]{3,8}\b/i.test(source)) {
+        bad.push(`${file}: raw hex paint`);
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+});

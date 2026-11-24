@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "specs": ["formal/b06-gallery/contract.md"],
+  "tests": [
+    "apps/dashboard/src/components/design-system/access.test.ts",
+    "apps/dashboard/src/components/design-system/token-set-diff.test.tsx",
+    "packages/ui/src/charts/charts.test.tsx",
+    "tooling/lint/chart-islands.test.ts"
+  ],
+  "links": [
+    { "criterion": "gallery-access", "controls": ["gallery-access"] },
+    { "criterion": "gallery-gates", "controls": ["gallery-gates"] },
+    { "criterion": "chart-kit", "controls": ["chart-kit", "chart-islands"] }
+  ],
+  "exemptions": []
+}
