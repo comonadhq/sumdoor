@@ -28,7 +28,7 @@ const signedLabel = ({ amount, sign }: { amount: string; sign: "minus" | "plus" 
   sign === "minus" ? `minus ${amount}` : sign === "plus" ? `plus ${amount}` : amount;
 
 describe("Recharts 3.x SSR contract (R7)", () => {
-  test("responsive BandBarChart renders a sized .recharts-wrapper and DataTableTwin on the server", () => {
+  test("responsive BandBarChart renders a sized .recharts-wrapper, pre-hydration skeleton, and DataTableTwin on the server", () => {
     const html = renderToStaticMarkup(
       <BandBarChart
         series={FIXTURE}
@@ -40,6 +40,7 @@ describe("Recharts 3.x SSR contract (R7)", () => {
     );
     expect(html).toContain("recharts-wrapper");
     expect(html).toMatch(/height:\s*240px/);
+    expect(html).toContain('data-slot="chart-skeleton"');
     expect(html).toContain('data-slot="data-table-twin"');
     expect(html).toContain("3,250.00");
   });

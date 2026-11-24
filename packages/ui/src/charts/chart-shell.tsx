@@ -3,6 +3,7 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, Tooltip, XAxis, YAxis } from "recharts";
 import { type AmountProps, formatAmount } from "../components/amount";
+import { Skeleton } from "../components/skeleton";
 import { cn } from "../lib/utils";
 import { type ChartDatum, DataTableTwin } from "./data-table-twin";
 import { CHART_FURNITURE, seriesColor } from "./palette";
@@ -19,13 +20,18 @@ export function shouldAnimateChart({
   return !isFirstPaint && !prefersReducedMotion;
 }
 
-function useChartAnimation(): boolean {
+function useChartClientState(): {
+  readonly hydrated: boolean;
+  readonly isAnimationActive: boolean;
+} {
+  const [hydrated, setHydrated] = useState(false);
   const [state, setState] = useState<ChartMotionState>({
     isFirstPaint: true,
     prefersReducedMotion: true,
   });
 
   useEffect(() => {
+    setHydrated(true);
     const query =
       typeof window !== "undefined" && typeof window.matchMedia === "function"
         ? window.matchMedia("(prefers-reduced-motion: reduce)")
@@ -44,7 +50,7 @@ function useChartAnimation(): boolean {
     };
   }, []);
 
-  return shouldAnimateChart(state);
+  return { hydrated, isAnimationActive: shouldAnimateChart(state) };
 }
 
 export interface ChartShellProps<T extends ChartDatum = ChartDatum> {
@@ -76,15 +82,22 @@ export function ChartShell<T extends ChartDatum = ChartDatum>({
   if (summary.trim().length === 0) {
     throw new Error("ChartShell requires a non-empty summary");
   }
-  const isAnimationActive = useChartAnimation();
+  const { hydrated, isAnimationActive } = useChartClientState();
 
   return (
     <section data-slot="chart-shell" aria-label={summary} className={cn("space-y-3", className)}>
       <div
         data-slot="chart-canvas"
-        className="w-full overflow-hidden rounded-md border border-border bg-card p-4"
+        className="relative w-full overflow-hidden rounded-md border border-border bg-card p-4"
         style={{ height: heightPx + 32 }}
       >
+        {!hydrated && (
+          <Skeleton
+            data-slot="chart-skeleton"
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-4"
+          />
+        )}
         {children(series, { isAnimationActive, heightPx })}
       </div>
       <DataTableTwin
