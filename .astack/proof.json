@@ -59,7 +59,7 @@
       "modelRefs": ["ProductionRequiresAdmin", "GalleryTokenSetComplete", "ChartMotionGuarded"]
     },
     {
-      "path": "docs/product/pending/alex-b06-s3-gallery-storybook.md",
+      "path": "docs/product/pending/alex-b06-s3-gallery.md",
       "obligation": "gallery-gates",
       "modelRefs": ["GalleryTokenSetComplete"]
     },

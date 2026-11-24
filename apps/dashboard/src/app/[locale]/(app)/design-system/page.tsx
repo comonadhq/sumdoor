@@ -9,6 +9,7 @@ import { LogoImg } from "@nech/ui/components/logo-img";
 import { StatusChip } from "@nech/ui/components/status-chip";
 import { buildTokenGallery } from "@nech/ui/styles/gallery";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { canAccessDesignSystem } from "../../../../components/design-system/access";
 import { GalleryInteractiveSections } from "../../../../components/design-system/gallery-client";
 import { ThemeToggle } from "../../../../components/design-system/theme-toggle";
@@ -64,7 +65,8 @@ function readGlobalsCss(): string {
 
 const PLATFORM_ADMIN_VERIFIED = false;
 
-export default function DesignSystemPage() {
+export default async function DesignSystemPage() {
+  await connection();
   if (
     !canAccessDesignSystem({
       vercelEnv: process.env.VERCEL_ENV,

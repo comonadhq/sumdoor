@@ -117,7 +117,7 @@ export const EXCEPTIONS: readonly LicenceException[] = [
     package: "minipass@7.1.3",
     licence: "BlueOak-1.0.0",
     reason:
-      "transitive devDependency of storybook@9.1.21 in packages/ui (never shipped in any app bundle); LICENSE is the Blue Oak Model License 1.0.0 text, a permissive copyright and patent licence with a notice obligation (https://blueoakcouncil.org/license/1.0.0)",
+      "transitive devDependency of storybook@9.1.21 in packages/ui (never shipped in any app bundle); LICENSE.md is the Blue Oak Model License 1.0.0 text, a permissive copyright and patent licence with a notice obligation (https://blueoakcouncil.org/license/1.0.0)",
   },
   {
     package: "package-json-from-dist@1.0.1",

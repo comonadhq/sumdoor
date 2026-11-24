@@ -44,7 +44,11 @@ function hasUseClientDirective(body: readonly unknown[]): boolean {
     const directive =
       typeof statement.directive === "string"
         ? statement.directive
-        : stringLiteralOf(statement.expression);
+        : isNode(statement.expression) &&
+            statement.expression.type === "Literal" &&
+            typeof statement.expression.value === "string"
+          ? statement.expression.value
+          : null;
     if (directive === null) break;
     if (directive === "use client") return true;
   }

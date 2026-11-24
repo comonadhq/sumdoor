@@ -37,11 +37,17 @@ describe("chart-islands lint [control:chart-islands]", () => {
     ).toEqual(["@vis.gl/react-google-maps imported without a top-level 'use client' directive"]);
   });
 
-  test("rejects 'use client' placed after an import statement", () => {
+  test("rejects 'use client' placed after an import statement or written as a template literal", () => {
     expect(
       checkChartIsland(
         "apps/dashboard/src/components/bad-order.tsx",
         `import { BarChart } from "recharts";\n"use client";\nexport const P = () => <BarChart />;`,
+      ),
+    ).toEqual(["recharts imported without a top-level 'use client' directive"]);
+    expect(
+      checkChartIsland(
+        "apps/dashboard/src/components/bad-template.tsx",
+        '`use client`;\nimport { BarChart } from "recharts";\nexport const P = () => <BarChart />;',
       ),
     ).toEqual(["recharts imported without a top-level 'use client' directive"]);
   });

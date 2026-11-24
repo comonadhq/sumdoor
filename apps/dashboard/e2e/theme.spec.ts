@@ -2,7 +2,7 @@ import { expect } from "@playwright/test";
 import { lane } from "./lane";
 import { signInWithLink, test } from "./sign-in";
 
-test.describe("theme default and persistence", () => {
+test.describe("theme default and persistence", { tag: "@lane:spine" }, () => {
   test("light system has no .dark class on first paint and toggling switches and persists", async ({
     page,
     mintedUser,

@@ -3,7 +3,7 @@ import { expect } from "@playwright/test";
 import { lane } from "./lane";
 import { signInWithLink, test } from "./sign-in";
 
-test.describe("design-system gallery", () => {
+test.describe("design-system gallery", { tag: "@lane:spine" }, () => {
   test("renders measured tokens, primitives, chart twin, USD minus accessible text, and passes axe in both themes", async ({
     page,
     mintedUser,
