@@ -16,7 +16,8 @@ export function resolveNameOrId(
 ): string {
   const trimmed = value.trim();
   if (UUID_VALUE.safeParse(trimmed).success) {
-    const byId = rows.find((row) => row.id === trimmed);
+    const normalizedId = trimmed.toLowerCase();
+    const byId = rows.find((row) => row.id.toLowerCase() === normalizedId);
     if (byId !== undefined) return byId.id;
     throw doorError({
       code: "BAD_REQUEST",

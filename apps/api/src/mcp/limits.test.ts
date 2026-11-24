@@ -30,9 +30,26 @@ describe("MCP limits, output sanitization, and resolvers (ADR 0011 D5) [control:
       .parse(truncated);
     expect(parsed.items.length).toBe(parsed.meta.returnedItems);
     expect(parsed.items.length).toBeLessThan(400);
+
+    const siblingHuge = truncateListResponse({
+      items: [{ id: "1" }],
+      summary: "y".repeat(30_000),
+    });
+    expect(JSON.stringify(siblingHuge).length).toBeLessThanOrEqual(MAX_LIST_RESPONSE_CHARS);
+
+    const secondaryArrayHuge = truncateListResponse({
+      items: [],
+      rows: Array.from({ length: 400 }, (_, i) => ({ id: `r-${i}`, note: "z".repeat(120) })),
+    });
+    expect(JSON.stringify(secondaryArrayHuge).length).toBeLessThanOrEqual(MAX_LIST_RESPONSE_CHARS);
+
+    expect(truncateListResponse(undefined)).toBeUndefined();
+    expect(JSON.stringify(truncateListResponse("a".repeat(30_000))).length).toBeLessThanOrEqual(
+      MAX_LIST_RESPONSE_CHARS,
+    );
   });
 
-  test("sanitizeOutput strips undeclared fields both on parse success and on fallback projection", () => {
+  test("sanitizeOutput strips undeclared fields both on parse success and on fallback projection including unions, records, and readonly wrappers", () => {
     const schema = z.object({
       id: z.string(),
       nested: z.object({ label: z.string() }),
@@ -57,9 +74,24 @@ describe("MCP limits, output sanitization, and resolvers (ADR 0011 D5) [control:
       id: 123,
       nested: { label: "ok" },
     });
+
+    const discUnion = z.discriminatedUnion("kind", [
+      z.object({ kind: z.literal("a"), count: z.number() }),
+      z.object({ kind: z.literal("b"), name: z.string() }),
+    ]);
+    expect(sanitizeOutput({ kind: "a", count: "bad", secret: "leak" }, discUnion)).toEqual({
+      kind: "a",
+      count: "bad",
+    });
+    expect(sanitizeOutput({ kind: "unknown", secret: "leak" }, discUnion)).toEqual({});
+
+    const readonlyRecord = z.record(z.string(), z.object({ amount: z.number() }).readonly());
+    expect(sanitizeOutput({ gbp: { amount: "bad", hash: "secret" } }, readonlyRecord)).toEqual({
+      gbp: { amount: "bad" },
+    });
   });
 
-  test("resolveNameOrId resolves Space UUIDs and case-insensitive names and refuses unknowns with available names", () => {
+  test("resolveNameOrId resolves Space UUIDs (case-insensitive) and names and refuses unknowns with available names", () => {
     const rows = [
       { id: "00000000-0000-4000-8000-000000000001", name: "Monzo Current" },
       { id: "00000000-0000-4000-8000-000000000002", name: "Amex GBP" },
@@ -68,6 +100,9 @@ describe("MCP limits, output sanitization, and resolvers (ADR 0011 D5) [control:
     expect(resolveNameOrId("00000000-0000-4000-8000-000000000002", rows, "Account")).toBe(
       "00000000-0000-4000-8000-000000000002",
     );
+    expect(
+      resolveNameOrId("00000000-0000-4000-8000-000000000001".toUpperCase(), rows, "Account"),
+    ).toBe("00000000-0000-4000-8000-000000000001");
     expect(resolveNameOrId("  monzo current ", rows, "Account")).toBe(
       "00000000-0000-4000-8000-000000000001",
     );

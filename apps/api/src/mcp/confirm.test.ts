@@ -149,5 +149,15 @@ describe("MCP destructive confirm tokens (ADR 0006 D6, ADR 0011 D5) [control:MCP
         now: t0 + 1_000,
       }),
     ).toBe(false);
+
+    expect(() =>
+      mintConfirmToken({
+        encryptionKey: "   ",
+        procedure: DESTRUCTIVE.operationId,
+        principal: OWNER,
+        input: { ids: ["tx-1"] },
+        now: t0,
+      }),
+    ).toThrow();
   });
 });

@@ -18,9 +18,11 @@ const CONFIRM_PAYLOAD = z.strictObject({
 });
 
 function deriveConfirmKey(encryptionKey: string): Buffer {
-  return Buffer.from(
-    hkdfSync("sha256", Buffer.from(encryptionKey, "utf8"), HKDF_SALT, HKDF_INFO, 32),
-  );
+  const trimmed = encryptionKey.trim();
+  if (trimmed === "") {
+    throw doorError({ code: "INTERNAL" });
+  }
+  return Buffer.from(hkdfSync("sha256", Buffer.from(trimmed, "utf8"), HKDF_SALT, HKDF_INFO, 32));
 }
 
 function canonicalValue(value: unknown): unknown {
