@@ -7,6 +7,7 @@ import {
   pageMessageHandlers,
 } from "@nech/i18n";
 import { UiLabelsProvider } from "@nech/ui/labels";
+import { usePathname } from "next/navigation";
 import { NextIntlClientProvider } from "next-intl";
 import { type ReactNode, useMemo } from "react";
 
@@ -32,23 +33,29 @@ export function I18nClientProvider({
   locale,
   messages,
   strict,
+  route,
   report = defaultClientReport,
   children,
 }: {
   readonly locale: string;
   readonly messages: ClientMessages;
   readonly strict: boolean;
+  readonly route?: string;
   readonly report?: MissingMessageReporter;
   readonly children: ReactNode;
 }) {
+  const pathname = usePathname();
+  const resolvedRoute = route ?? pathname ?? undefined;
+
   const handlers = useMemo(
     () =>
       pageMessageHandlers({
         strict,
         locale,
+        route: resolvedRoute,
         report,
       }),
-    [locale, report, strict],
+    [locale, report, resolvedRoute, strict],
   );
 
   const uiLabels = useMemo(

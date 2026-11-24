@@ -39,6 +39,26 @@ export function loadBaseline(baselinePath: string): ReadonlySet<string> {
   return new Set(lines.map((line) => line.split(/\s+/)[0] ?? ""));
 }
 
+function staticStringValue(node: unknown): string | null {
+  if (!isNode(node)) return null;
+  if (node.type === "Literal" && typeof node.value === "string") {
+    return node.value;
+  }
+  if (
+    node.type === "TemplateLiteral" &&
+    Array.isArray(node.expressions) &&
+    node.expressions.length === 0 &&
+    Array.isArray(node.quasis) &&
+    node.quasis.length === 1 &&
+    isNode(node.quasis[0]) &&
+    isNode(node.quasis[0].value) &&
+    typeof node.quasis[0].value.cooked === "string"
+  ) {
+    return node.quasis[0].value.cooked;
+  }
+  return null;
+}
+
 export function checkCopyLiterals(path: string, source: string): string[] {
   const normalized = path.replaceAll("\\", "/");
   if (ALLOWLIST_PATHS.some((pattern) => pattern.test(normalized))) return [];
@@ -48,9 +68,9 @@ export function checkCopyLiterals(path: string, source: string): string[] {
 
   const problems: string[] = [];
 
-  const visit = (node: unknown, insideAllowedTag: boolean) => {
+  const visit = (node: unknown, insideAllowedTag: boolean, insideJsxChildren: boolean) => {
     if (Array.isArray(node)) {
-      for (const item of node) visit(item, insideAllowedTag);
+      for (const item of node) visit(item, insideAllowedTag, insideJsxChildren);
       return;
     }
     if (!isNode(node)) return;
@@ -58,8 +78,13 @@ export function checkCopyLiterals(path: string, source: string): string[] {
     if (node.type === "JSXElement" && isNode(node.openingElement)) {
       const tagName = jsxElementName(node.openingElement.name);
       const nextAllowed = insideAllowedTag || (tagName !== null && ALLOWLIST_TAGS.has(tagName));
-      visit(node.openingElement, nextAllowed);
-      visit(node.children, nextAllowed);
+      visit(node.openingElement, insideAllowedTag, false);
+      visit(node.children, nextAllowed, true);
+      return;
+    }
+
+    if (node.type === "JSXFragment") {
+      visit(node.children, insideAllowedTag, true);
       return;
     }
 
@@ -71,18 +96,25 @@ export function checkCopyLiterals(path: string, source: string): string[] {
       return;
     }
 
+    if (node.type === "JSXExpressionContainer" && insideJsxChildren && !insideAllowedTag) {
+      const literal = staticStringValue(node.expression);
+      if (literal !== null) {
+        const trimmed = literal.trim();
+        if (trimmed.length > 0 && HAS_LETTERS.test(trimmed)) {
+          problems.push(`JSX text literal "${trimmed.slice(0, 48)}"`);
+        }
+        return;
+      }
+    }
+
     if (node.type === "JSXAttribute" && !insideAllowedTag && isNode(node.name)) {
       const propName = typeof node.name.name === "string" ? node.name.name : null;
       if (propName !== null && CHECKED_PROPS.has(propName) && isNode(node.value)) {
         const literal =
-          node.value.type === "Literal" && typeof node.value.value === "string"
-            ? node.value.value
-            : node.value.type === "JSXExpressionContainer" &&
-                isNode(node.value.expression) &&
-                node.value.expression.type === "Literal" &&
-                typeof node.value.expression.value === "string"
-              ? node.value.expression.value
-              : null;
+          staticStringValue(node.value) ??
+          (node.value.type === "JSXExpressionContainer"
+            ? staticStringValue(node.value.expression)
+            : null);
         if (literal !== null && HAS_LETTERS.test(literal)) {
           problems.push(`prop ${propName} literal "${literal.slice(0, 48)}"`);
         }
@@ -92,12 +124,12 @@ export function checkCopyLiterals(path: string, source: string): string[] {
 
     for (const [key, child] of Object.entries(node)) {
       if (key !== "type" && typeof child === "object" && child !== null) {
-        visit(child, insideAllowedTag);
+        visit(child, insideAllowedTag, false);
       }
     }
   };
 
-  visit(parsed.program, false);
+  visit(parsed.program, false, false);
   return problems;
 }
 

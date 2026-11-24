@@ -19,7 +19,8 @@ import { cn, focusRingInset } from "@nech/ui/lib/utils";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { NAV_MANIFEST, type NavIconName } from "../lib/nav";
+import { isNavItemActive, NAV_MANIFEST, type NavIconName } from "../lib/nav";
+import { LOCALE } from "../locale";
 
 function NavIcon({ name }: { readonly name: NavIconName }) {
   switch (name) {
@@ -65,13 +66,7 @@ export function MainMenu({
   return (
     <nav aria-label={t("shell.nav.sidebarAria")} className="flex flex-1 flex-col gap-1 p-2">
       {NAV_MANIFEST.map((item) => {
-        const active =
-          item.href === "/"
-            ? pathname === "/" || /^\/[a-z]{2}-[A-Z]{2}\/?$/.test(pathname)
-            : pathname === item.href ||
-              pathname.startsWith(`${item.href}/`) ||
-              pathname.endsWith(item.href) ||
-              pathname.includes(`${item.href}/`);
+        const active = isNavItemActive(pathname, item.href, LOCALE);
         const name = t(item.key);
         return (
           <Link

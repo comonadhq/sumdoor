@@ -18,6 +18,10 @@ export type LinkState = {
   readonly problem: Extract<SignInProblem, "invalid_link" | "unavailable"> | null;
 };
 
+export type MfaState = {
+  readonly problem: Extract<SignInProblem, "invalid_code" | "unavailable"> | null;
+};
+
 const OtpCode = z.string().trim().regex(/^\d+$/);
 
 export async function verifyCode(_previous: CodeState, form: FormData): Promise<CodeState> {
@@ -39,6 +43,37 @@ export async function verifyCode(_previous: CodeState, form: FormData): Promise<
       return { email: email.data, problem: "unavailable" };
     case "ok":
       await forgetSignInEmail();
+      redirect(safeNext(formField(form, "next")));
+  }
+}
+
+export async function verifyMfa(_previous: MfaState, form: FormData): Promise<MfaState> {
+  const code = OtpCode.safeParse(formField(form, "code"));
+  if (!code.success) return { problem: "invalid_code" };
+  const supabase = await createServerSupabase("read-write");
+  const { data: factors, error: listError } = await supabase.auth.mfa.listFactors();
+  switch (authOutcome(listError)) {
+    case "refused":
+      return { problem: "invalid_code" };
+    case "unavailable":
+      return { problem: "unavailable" };
+    case "ok":
+      break;
+  }
+  const factor = factors?.totp.find((item) => item.status === "verified");
+  if (factor === undefined) {
+    return { problem: "unavailable" };
+  }
+  const { error } = await supabase.auth.mfa.challengeAndVerify({
+    factorId: factor.id,
+    code: code.data,
+  });
+  switch (authOutcome(error)) {
+    case "refused":
+      return { problem: "invalid_code" };
+    case "unavailable":
+      return { problem: "unavailable" };
+    case "ok":
       redirect(safeNext(formField(form, "next")));
   }
 }

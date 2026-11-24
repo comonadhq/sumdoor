@@ -9,6 +9,8 @@ import { NuqsAdapter } from "nuqs/adapters/next/app";
 import { I18nClientProvider } from "../../i18n/client-provider";
 import { LOCALE } from "../../locale";
 
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3501"),
   title: enGB.common.appTitle,

@@ -22,16 +22,29 @@ describe("copy-literals lint (ADR 0023 D8) [control:copy-literals]", () => {
     ).toEqual([]);
   });
 
-  test("rejects planted JSX text and user-facing prop literals", () => {
+  test("rejects planted JSX text, JSX expression literals, and user-facing prop literals including on <Kbd>/<code>", () => {
     expect(
       checkCopyLiterals(
         "apps/dashboard/src/components/planted.tsx",
-        `export const P = () => <button title="Save now" aria-label="Confirm">Save</button>;`,
+        [
+          `export const P = () => (`,
+          `  <div>`,
+          `    <button title="Save now" aria-label="Confirm">Save</button>`,
+          `    <button title={\`Save template\`}>{"Save expr"}</button>`,
+          `    <span>{\`Template child\`}</span>`,
+          `    <Kbd label="Open menu">⌘K</Kbd>`,
+          `  </div>`,
+          `);`,
+        ].join("\n"),
       ),
     ).toEqual([
       'prop title literal "Save now"',
       'prop aria-label literal "Confirm"',
       'JSX text literal "Save"',
+      'prop title literal "Save template"',
+      'JSX text literal "Save expr"',
+      'JSX text literal "Template child"',
+      'prop label literal "Open menu"',
     ]);
   });
 

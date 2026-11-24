@@ -16,12 +16,16 @@ export function useScrollHeader(): void {
     const onScroll = () => {
       const currentY = Math.max(0, window.scrollY);
       const delta = currentY - lastYRef.current;
-      if (currentY <= HEADER_HEIGHT_PX || delta < -SCROLL_DELTA_THRESHOLD) {
+      if (currentY <= HEADER_HEIGHT_PX) {
         root.style.setProperty("--header-offset", "0px");
+        lastYRef.current = currentY;
+      } else if (delta < -SCROLL_DELTA_THRESHOLD) {
+        root.style.setProperty("--header-offset", "0px");
+        lastYRef.current = currentY;
       } else if (delta > SCROLL_DELTA_THRESHOLD) {
         root.style.setProperty("--header-offset", `-${HEADER_HEIGHT_PX}px`);
+        lastYRef.current = currentY;
       }
-      lastYRef.current = currentY;
     };
 
     window.addEventListener("scroll", onScroll, { passive: true });

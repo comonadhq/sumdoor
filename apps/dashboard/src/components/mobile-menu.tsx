@@ -7,6 +7,7 @@ import { ScrollArea } from "@nech/ui/components/scroll-area";
 import {
   Sheet,
   SheetContent,
+  SheetDescription,
   SheetHeader,
   SheetTitle,
   SheetTrigger,
@@ -38,6 +39,7 @@ export function MobileMenu() {
             <SheetTitle className="flex items-center">
               <Lockup />
             </SheetTitle>
+            <SheetDescription className="sr-only">{t("shell.nav.sidebarAria")}</SheetDescription>
           </SheetHeader>
           <ScrollArea className="h-[calc(100vh-70px)]">
             <MainMenu expanded={true} onNavigate={() => setOpen(false)} />

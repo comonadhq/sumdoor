@@ -30,6 +30,7 @@ describe("I18nClientProvider missing-message contract [control:i18n-client-provi
         locale="en-GB"
         messages={clientMessages}
         strict={false}
+        route="/transactions"
         report={(entry) => reports.push(entry)}
       >
         <MissingKeyProbe rawKey="plantedMissingKey" />
@@ -37,7 +38,10 @@ describe("I18nClientProvider missing-message contract [control:i18n-client-provi
     );
     expect(html).toBe("<span></span>");
     expect(html).not.toContain("plantedMissingKey");
-    expect(reports.length).toBeGreaterThanOrEqual(1);
-    expect(reports.some((entry) => entry.key.includes("plantedMissingKey"))).toBe(true);
+    expect(reports.length).toBe(1);
+    expect(reports[0]).toMatchObject({
+      key: "shell.plantedMissingKey",
+      route: "/transactions",
+    });
   });
 });

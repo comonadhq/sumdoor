@@ -210,7 +210,7 @@
       "modelRefs": ["MissingMessageNeverShowsKey"]
     },
     {
-      "path": "apps/dashboard/src/app/[locale]/(app)/oauth/authorize/page.tsx",
+      "path": "apps/dashboard/src/app/[locale]/(app)/oauth/authorize/*",
       "obligation": "copy-literals",
       "modelRefs": ["MissingMessageNeverShowsKey"]
     },

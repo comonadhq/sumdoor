@@ -1,8 +1,10 @@
+import { createServerTranslator } from "@nech/i18n";
 import { refreshSession } from "@nech/supabase/clients/proxy";
 import { type NextRequest, NextResponse } from "next/server";
 import { authOutcome } from "./app/[locale]/(public)/auth-outcome";
-import { PROBLEM_TEXT } from "./app/[locale]/(public)/problem";
 import { LOCALE } from "./locale";
+
+const tAuth = createServerTranslator({ locale: LOCALE, namespace: "auth" });
 
 const PUBLIC_PAGES: ReadonlySet<string> = new Set(["login", "verify", "oauth-callback"]);
 
@@ -61,7 +63,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   const isUnavailable = authOutcome(session.error) === "unavailable";
   const respond = (forwarded: NextRequest) =>
     isUnavailable && route.kind === "sign-in"
-      ? new NextResponse(PROBLEM_TEXT.unavailable, { status: 503 })
+      ? new NextResponse(tAuth("problems.unavailable"), { status: 503 })
       : routeResponse(route, forwarded);
   return isUnavailable && session.removesSession ? respond(request) : session.apply(respond);
 }

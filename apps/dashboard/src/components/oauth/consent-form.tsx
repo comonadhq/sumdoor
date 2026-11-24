@@ -84,6 +84,38 @@ export function ConsentForm({
             const inputId = `oauth-scope-${option.id}`;
             const descId = `${inputId}-desc`;
             const isChecked = selected.has(option.id);
+            let label: string;
+            let description: string;
+            switch (option.kind) {
+              case "read":
+                label = t("oauth.scopes.readLabel");
+                description = t("oauth.scopes.readDescription");
+                break;
+              case "all":
+                label = t("oauth.scopes.allLabel");
+                description = t("oauth.scopes.allDescription");
+                break;
+              case "granular_read":
+                label = t("oauth.scopes.granularReadLabel", {
+                  resourceTitle: option.resourceTitle,
+                });
+                description = t("oauth.scopes.granularReadDescription", {
+                  resource: option.resource,
+                });
+                break;
+              case "granular_write":
+                label = t("oauth.scopes.granularWriteLabel", {
+                  resourceTitle: option.resourceTitle,
+                });
+                description = t("oauth.scopes.granularWriteDescription", {
+                  resource: option.resource,
+                });
+                break;
+              default: {
+                const exhaustive: never = option;
+                throw new Error(`Unhandled scope option: ${String(exhaustive)}`);
+              }
+            }
             return (
               <div
                 key={option.id}
@@ -98,10 +130,10 @@ export function ConsentForm({
                 />
                 <div className="grid gap-0.5">
                   <Label htmlFor={inputId} className="cursor-pointer font-medium">
-                    {option.label}
+                    {label}
                   </Label>
                   <p id={descId} className="text-xs text-muted-foreground">
-                    {option.description}
+                    {description}
                   </p>
                 </div>
               </div>

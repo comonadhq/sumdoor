@@ -1,4 +1,4 @@
-import { createTranslator, type IntlError } from "use-intl/core";
+import { createTranslator, type IntlError, IntlErrorCode } from "use-intl/core";
 import { enGB, type Messages, type Namespace } from "./namespaces";
 
 export interface MissingMessageReport {
@@ -34,6 +34,9 @@ export function pageMessageHandlers(options: {
     onError(error) {
       if (options.strict) {
         throw error;
+      }
+      if (error.code === IntlErrorCode.MISSING_MESSAGE) {
+        return;
       }
       options.report({
         code: error.code,

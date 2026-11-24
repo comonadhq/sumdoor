@@ -1,4 +1,4 @@
-import { enGB, type MessageKey } from "@nech/i18n";
+import type { MessageKey } from "@nech/i18n";
 import { useTranslations } from "next-intl";
 
 export type SignInProblem =
@@ -15,14 +15,6 @@ export const PROBLEM_KEYS = {
   provider_failed: "auth.problems.providerFailed",
   unavailable: "auth.problems.unavailable",
 } as const satisfies Record<SignInProblem, MessageKey>;
-
-export const PROBLEM_TEXT = {
-  invalid_email: enGB.auth.problems.invalidEmail,
-  invalid_code: enGB.auth.problems.invalidCode,
-  invalid_link: enGB.auth.problems.invalidLink,
-  provider_failed: enGB.auth.problems.providerFailed,
-  unavailable: enGB.auth.problems.unavailable,
-} as const satisfies Record<SignInProblem, string>;
 
 export const FORM_PROBLEM_ID = "form-problem";
 

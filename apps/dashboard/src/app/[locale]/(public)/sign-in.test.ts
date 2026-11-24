@@ -40,7 +40,7 @@ mock.module("next/headers", () => ({
 }));
 
 const { continueWithProvider, requestCode } = await import("./login/actions");
-const { verifyCode, verifyLink } = await import("./verify/actions");
+const { verifyCode, verifyLink, verifyMfa } = await import("./verify/actions");
 const { GET } = await import("./oauth-callback/route");
 const { createServerSupabase } = await import("@nech/supabase/clients/server");
 
@@ -73,6 +73,27 @@ const gotrue = Bun.serve({
         return TokenRequest.parse(body).auth_code === "bad"
           ? refusal(400, "flow_state_not_found")
           : Response.json(session("refresh-next", NOW + 3600));
+      case "/auth/v1/user":
+        return Response.json({
+          ...USER,
+          factors: [
+            {
+              id: "totp-factor-1",
+              factor_type: "totp",
+              status: "verified",
+              created_at: "2026-10-08T00:00:00Z",
+              updated_at: "2026-10-08T00:00:00Z",
+            },
+          ],
+        });
+      case "/auth/v1/factors/totp-factor-1/challenge":
+        return Response.json({ id: "challenge-1", type: "totp", expires_at: NOW + 300 });
+      case "/auth/v1/factors/totp-factor-1/verify": {
+        const parsed = z.object({ code: z.string() }).parse(body);
+        return parsed.code === CODE
+          ? Response.json(session("refresh-aal2", NOW + 3600))
+          : refusal(422, "mfa_verification_failed");
+      }
       default:
         return Response.json(USER);
     }
@@ -335,5 +356,45 @@ describe("createServerSupabase", () => {
     await supabase.auth.getSession();
 
     expect(refreshTokenIn(jar.get(AUTH_COOKIE)?.value)).toBe(kept);
+  });
+});
+
+describe("verifyMfa", () => {
+  test("a valid TOTP code upgrades the session via challengeAndVerify and goes to safe next", async () => {
+    jar.set(AUTH_COOKIE, {
+      value: sessionCookieValue(session("refresh-aal1", NOW + 3600)),
+      options: {},
+    });
+
+    await expect(
+      verifyMfa({ problem: null }, form({ code: CODE, next: "/transactions?page=2" })),
+    ).rejects.toEqual(redirectTo("/transactions?page=2"));
+    expect(refreshTokenIn(jar.get(AUTH_COOKIE)?.value)).toBe("refresh-aal2");
+    expect(received.some((req) => req.path === "/auth/v1/factors/totp-factor-1/verify")).toBe(true);
+  });
+
+  test("an off-origin next after MFA verification lands on home", async () => {
+    jar.set(AUTH_COOKIE, {
+      value: sessionCookieValue(session("refresh-aal1", NOW + 3600)),
+      options: {},
+    });
+
+    await expect(
+      verifyMfa({ problem: null }, form({ code: CODE, next: "https://evil.example/steal" })),
+    ).rejects.toEqual(redirectTo("/"));
+  });
+
+  test("a wrong or malformed MFA code returns invalid_code without redirecting", async () => {
+    jar.set(AUTH_COOKIE, {
+      value: sessionCookieValue(session("refresh-aal1", NOW + 3600)),
+      options: {},
+    });
+
+    expect(await verifyMfa({ problem: null }, form({ code: "not-digits", next: "/" }))).toEqual({
+      problem: "invalid_code",
+    });
+    expect(await verifyMfa({ problem: null }, form({ code: "000000", next: "/" }))).toEqual({
+      problem: "invalid_code",
+    });
   });
 });

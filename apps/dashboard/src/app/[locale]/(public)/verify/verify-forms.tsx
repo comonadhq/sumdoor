@@ -7,7 +7,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useActionState } from "react";
 import { FORM_PROBLEM_ID, fieldProblem, Problem } from "../problem";
-import { verifyCode, verifyLink } from "./actions";
+import { verifyCode, verifyLink, verifyMfa } from "./actions";
 
 export function CodeForm({ email, next }: { readonly email: string; readonly next: string }) {
   const [state, action, isPending] = useActionState(verifyCode, { email, problem: null });
@@ -51,6 +51,38 @@ export function CodeForm({ email, next }: { readonly email: string; readonly nex
       </Button>
       <Button asChild variant="link">
         <Link href={`/login?${new URLSearchParams({ next })}`}>{t("askForNewCode")}</Link>
+      </Button>
+    </form>
+  );
+}
+
+export function MfaForm({ next }: { readonly next: string }) {
+  const [state, action, isPending] = useActionState(verifyMfa, { problem: null });
+  const t = useTranslations("auth");
+  return (
+    <form
+      className="grid gap-3"
+      action={action}
+      onSubmit={(event) => {
+        if (isPending) event.preventDefault();
+      }}
+    >
+      <p className="text-sm text-muted-foreground">{t("mfaNotice")}</p>
+      <div className="grid gap-1.5">
+        <Label htmlFor="mfa-code">{t("mfaCodeField")}</Label>
+        <Input
+          id="mfa-code"
+          name="code"
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          required
+          {...fieldProblem(state.problem, "invalid_code")}
+        />
+      </div>
+      <input type="hidden" name="next" value={next} />
+      <Problem id={FORM_PROBLEM_ID} problem={state.problem} />
+      <Button type="submit" aria-disabled={isPending} className="w-full">
+        {t("mfaVerify")}
       </Button>
     </form>
   );

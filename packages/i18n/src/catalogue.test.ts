@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseSync } from "oxc-parser";
@@ -61,6 +62,117 @@ function unsortedKeyPaths(tree: Record<string, unknown>, prefix = ""): string[] 
   return problems;
 }
 
+function scanSourceForKeys(
+  fullPath: string,
+  source: string,
+  relLabel: string,
+): {
+  readonly literals: readonly string[];
+  readonly templateCalls: readonly string[];
+} {
+  const parsed = parseSync(fullPath, source);
+  if (parsed.errors.length > 0) return { literals: [], templateCalls: [] };
+
+  const literals: string[] = [];
+  const templateCalls: string[] = [];
+  const namespaces = new Set<string>();
+  const callKeys: string[] = [];
+  const stack: unknown[] = [parsed.program];
+
+  while (stack.length > 0) {
+    const node = stack.pop();
+    if (Array.isArray(node)) {
+      stack.push(...node);
+      continue;
+    }
+    if (!isRecord(node)) continue;
+
+    if (node.type === "Literal" && typeof node.value === "string") {
+      literals.push(node.value);
+    }
+
+    if (node.type === "CallExpression" && isRecord(node.callee)) {
+      const calleeName =
+        node.callee.type === "Identifier" && typeof node.callee.name === "string"
+          ? node.callee.name
+          : null;
+
+      if (
+        (calleeName === "useTranslations" ||
+          calleeName === "getTranslations" ||
+          calleeName === "createServerTranslator") &&
+        Array.isArray(node.arguments)
+      ) {
+        const first = node.arguments[0];
+        if (isRecord(first) && first.type === "Literal" && typeof first.value === "string") {
+          namespaces.add(first.value);
+        }
+        if (
+          isRecord(first) &&
+          first.type === "ObjectExpression" &&
+          Array.isArray(first.properties)
+        ) {
+          for (const prop of first.properties) {
+            if (
+              isRecord(prop) &&
+              isRecord(prop.key) &&
+              prop.key.type === "Identifier" &&
+              prop.key.name === "namespace" &&
+              isRecord(prop.value) &&
+              prop.value.type === "Literal" &&
+              typeof prop.value.value === "string"
+            ) {
+              namespaces.add(prop.value.value);
+            }
+          }
+        }
+      }
+
+      const isTranslatorIdent = calleeName !== null && /^t(?:[A-Z][a-zA-Z0-9]*)?$/.test(calleeName);
+      const isTranslatorCall =
+        isTranslatorIdent ||
+        (node.callee.type === "MemberExpression" &&
+          isRecord(node.callee.object) &&
+          node.callee.object.type === "Identifier" &&
+          typeof node.callee.object.name === "string" &&
+          /^t(?:[A-Z][a-zA-Z0-9]*)?$/.test(node.callee.object.name) &&
+          isRecord(node.callee.property) &&
+          node.callee.property.type === "Identifier" &&
+          (node.callee.property.name === "rich" || node.callee.property.name === "markup"));
+
+      if (isTranslatorCall && Array.isArray(node.arguments)) {
+        const first = node.arguments[0];
+        if (
+          isRecord(first) &&
+          first.type === "TemplateLiteral" &&
+          Array.isArray(first.expressions) &&
+          first.expressions.length > 0
+        ) {
+          templateCalls.push(relLabel);
+        }
+        if (isRecord(first) && first.type === "Literal" && typeof first.value === "string") {
+          callKeys.push(first.value);
+        }
+      }
+    }
+
+    for (const [k, child] of Object.entries(node)) {
+      if (k !== "type" && typeof child === "object" && child !== null) {
+        stack.push(child);
+      }
+    }
+  }
+
+  for (const key of callKeys) {
+    literals.push(key);
+    for (const ns of namespaces) {
+      literals.push(`${ns}.${key}`);
+    }
+  }
+
+  return { literals, templateCalls };
+}
+
 function collectUsedLiterals(roots: readonly string[]): {
   readonly literals: ReadonlySet<string>;
   readonly templateCalls: readonly string[];
@@ -76,80 +188,13 @@ function collectUsedLiterals(roots: readonly string[]): {
         continue;
       }
       const fullPath = join(absRoot, rel);
-      const source = readFileSync(fullPath, "utf8");
-      const parsed = parseSync(fullPath, source);
-      if (parsed.errors.length > 0) continue;
-
-      const namespaces = new Set<string>();
-      const callKeys: string[] = [];
-      const stack: unknown[] = [parsed.program];
-      while (stack.length > 0) {
-        const node = stack.pop();
-        if (Array.isArray(node)) {
-          stack.push(...node);
-          continue;
-        }
-        if (!isRecord(node)) continue;
-
-        if (node.type === "Literal" && typeof node.value === "string") {
-          literals.add(node.value);
-        }
-
-        if (node.type === "CallExpression" && isRecord(node.callee)) {
-          const calleeName =
-            node.callee.type === "Identifier" && typeof node.callee.name === "string"
-              ? node.callee.name
-              : null;
-
-          if (
-            (calleeName === "useTranslations" || calleeName === "getTranslations") &&
-            Array.isArray(node.arguments)
-          ) {
-            const first = node.arguments[0];
-            if (isRecord(first) && first.type === "Literal" && typeof first.value === "string") {
-              namespaces.add(first.value);
-            }
-          }
-
-          const isTranslatorCall =
-            calleeName === "t" ||
-            (node.callee.type === "MemberExpression" &&
-              isRecord(node.callee.object) &&
-              node.callee.object.type === "Identifier" &&
-              node.callee.object.name === "t" &&
-              isRecord(node.callee.property) &&
-              node.callee.property.type === "Identifier" &&
-              (node.callee.property.name === "rich" || node.callee.property.name === "markup"));
-
-          if (isTranslatorCall && Array.isArray(node.arguments)) {
-            const first = node.arguments[0];
-            if (
-              isRecord(first) &&
-              first.type === "TemplateLiteral" &&
-              Array.isArray(first.expressions) &&
-              first.expressions.length > 0
-            ) {
-              templateCalls.push(`${relRoot}/${rel}`);
-            }
-            if (isRecord(first) && first.type === "Literal" && typeof first.value === "string") {
-              callKeys.push(first.value);
-            }
-          }
-        }
-
-        for (const [k, child] of Object.entries(node)) {
-          if (k !== "type" && typeof child === "object" && child !== null) {
-            stack.push(child);
-          }
-        }
-      }
-
-      for (const key of callKeys) {
-        literals.add(key);
-        for (const ns of namespaces) {
-          literals.add(`${ns}.${key}`);
-        }
-      }
+      const scanned = scanSourceForKeys(
+        fullPath,
+        readFileSync(fullPath, "utf8"),
+        `${relRoot}/${rel}`,
+      );
+      for (const lit of scanned.literals) literals.add(lit);
+      templateCalls.push(...scanned.templateCalls);
     }
   }
 
@@ -283,15 +328,25 @@ describe("i18n catalogue gate (ADR 0023 D2, D5, D8) [control:i18n-catalogue]", (
     ).toThrow(/collision at "common\.theme"/);
   });
 
-  test("no template translator keys exist, every en-GB key is used, and planted orphan keys fail", () => {
+  test("no template translator keys exist, every en-GB key is used, and planted template/orphan controls fail", () => {
     const scan = collectUsedLiterals(["apps/dashboard/src", "packages/i18n/src"]);
     expect(scan.templateCalls).toEqual([]);
+
+    const plantedTemplate = scanSourceForKeys(
+      "planted.ts",
+      [
+        "export function f(t: (k: string) => string, s: string) { return t(`status.",
+        "$",
+        "{s}`); }",
+      ].join(""),
+      "planted.ts",
+    );
+    expect(plantedTemplate.templateCalls).toEqual(["planted.ts"]);
 
     const allKeys = collectLeafEntries(enGB, "").map(([key]) => key);
     const directAccessKeys: string[] = [
       "common.appTitle",
       "common.appDescription",
-      "common.loading",
       "ui.close",
       "ui.commandTitle",
       "ui.commandDescription",
@@ -319,33 +374,46 @@ describe("i18n catalogue gate (ADR 0023 D2, D5, D8) [control:i18n-catalogue]", (
     }
   });
 
-  test("planted unknown keys in createServerTranslator and MessageKey fail tsc --noEmit", () => {
-    const probePath = join(THIS_DIR, "__planted_unknown_key_probe__.ts");
-    writeFileSync(
-      probePath,
-      [
-        'import { createServerTranslator, type MessageKey } from "./index";',
-        'const t = createServerTranslator({ locale: "en-GB", namespace: "common" });',
-        'export const badServer = t("doesNotExistInEnGb");',
-        'export const badNavKey: MessageKey = "shell.nav.doesNotExist";',
-        "",
-      ].join("\n"),
-    );
+  test("planted unknown keys and missing StatusWord entries fail tsc --noEmit in an isolated temp dir", () => {
+    const tempDir = mkdtempSync(join(tmpdir(), "nech-i18n-tsc-"));
     try {
-      const result = spawnSync(
-        "bunx",
-        ["tsc", "--noEmit", "--project", join(PKG_ROOT, "tsconfig.json")],
-        {
-          cwd: PKG_ROOT,
-          encoding: "utf8",
-        },
+      const probePath = join(tempDir, "probe.ts");
+      const tsconfigPath = join(tempDir, "tsconfig.json");
+      const indexImport = join(THIS_DIR, "index.ts").replaceAll("\\", "/");
+      writeFileSync(
+        probePath,
+        [
+          `import { createServerTranslator, type MessageKey, type StatusWord } from "${indexImport}";`,
+          'const t = createServerTranslator({ locale: "en-GB", namespace: "common" });',
+          'export const badServer = t("doesNotExistInEnGb");',
+          'export const badNavKey: MessageKey = "shell.nav.doesNotExist";',
+          'export const missingStatus = { synced: "status.synced" } as const satisfies Record<StatusWord, MessageKey>;',
+          "",
+        ].join("\n"),
       );
+      writeFileSync(
+        tsconfigPath,
+        JSON.stringify({
+          extends: join(PKG_ROOT, "tsconfig.json"),
+          compilerOptions: {
+            types: [],
+            resolveJsonModule: true,
+          },
+          include: [probePath],
+        }),
+      );
+
+      const result = spawnSync("bunx", ["tsc", "--noEmit", "--project", tsconfigPath], {
+        cwd: PKG_ROOT,
+        encoding: "utf8",
+      });
       expect(result.status).not.toBe(0);
       const output = `${result.stdout}\n${result.stderr}`;
       expect(output).toContain("doesNotExistInEnGb");
       expect(output).toContain("shell.nav.doesNotExist");
+      expect(output).toContain("StatusWord");
     } finally {
-      rmSync(probePath, { force: true });
+      rmSync(tempDir, { recursive: true, force: true });
     }
   });
 });

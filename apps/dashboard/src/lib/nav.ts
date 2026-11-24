@@ -53,3 +53,16 @@ export const NAV_MANIFEST: readonly NavItem[] = [
   { href: "/trips", key: "shell.nav.trips", icon: "trips", lane: "c", block: "B28" },
   { href: "/settings", key: "shell.nav.settings", icon: "settings", lane: "spine" },
 ];
+
+export function stripLocalePrefix(pathname: string, locale: string): string {
+  const prefix = `/${locale}`;
+  if (pathname === prefix || pathname === `${prefix}/`) return "/";
+  if (pathname.startsWith(`${prefix}/`)) return pathname.slice(prefix.length);
+  return pathname === "" ? "/" : pathname;
+}
+
+export function isNavItemActive(pathname: string, href: string, locale: string): boolean {
+  const normalized = stripLocalePrefix(pathname, locale);
+  if (href === "/") return normalized === "/";
+  return normalized === href || normalized.startsWith(`${href}/`);
+}

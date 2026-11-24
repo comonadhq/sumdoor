@@ -44,11 +44,20 @@ describe("i18n missing-messages runtime contract (ADR 0023 D1) [control:i18n-run
     });
     expect(fallback).toBe("");
     expect(fallback).not.toContain("unknown");
-    expect(reports.length).toBe(2);
-    expect(reports[1]).toMatchObject({
+    expect(reports.length).toBe(1);
+    expect(reports[0]).toMatchObject({
       code: IntlErrorCode.MISSING_MESSAGE,
       key: "shell.unknown",
       namespace: "shell",
+      locale: "en-GB",
+      route: "/transactions",
+    });
+
+    const formatError = new IntlError(IntlErrorCode.INVALID_MESSAGE, "Bad ICU in shell.title");
+    lenientHandlers.onError(formatError);
+    expect(reports.length).toBe(2);
+    expect(reports[1]).toMatchObject({
+      code: IntlErrorCode.INVALID_MESSAGE,
       locale: "en-GB",
       route: "/transactions",
     });
