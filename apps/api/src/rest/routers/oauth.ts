@@ -158,6 +158,7 @@ export function oauthRouter(deps: {
         principal,
         deps.serverUrl,
         parsed.value,
+        c.get("requestId"),
       );
       if (!result.ok) {
         if ("kind" in result) {
