@@ -37,6 +37,7 @@ export function ConsentForm({
     }
   }, [state]);
 
+  const isLocked = isPending || state.kind === "redirect";
   const redirectHost = hostOf(preview.client.redirectUri) ?? preview.client.redirectUri;
 
   function toggleScope(scopeId: string, checked: boolean) {
@@ -47,6 +48,7 @@ export function ConsentForm({
         if (scopeId === "all") next.add("read");
       } else {
         next.delete(scopeId);
+        if (scopeId === "read") next.delete("all");
       }
       return next;
     });
@@ -57,20 +59,53 @@ export function ConsentForm({
       <section className="grid w-full gap-4 rounded-md border border-border bg-card p-6 text-card-foreground">
         <header className="grid gap-1">
           <p className="text-xs font-medium text-muted-foreground">Connect an AI client</p>
-          <h1 className="text-lg font-semibold tracking-tight">Authorize {preview.client.name}</h1>
+          <h1 className="break-words text-lg font-semibold tracking-tight">
+            Authorize {preview.client.name}
+          </h1>
           <p className="text-sm text-muted-foreground">
             This will redirect you to{" "}
-            <span className="font-mono text-foreground">{redirectHost}</span>.
+            <span className="break-all font-mono text-foreground">{redirectHost}</span>.
           </p>
         </header>
 
         <Separator />
 
+        <fieldset className="grid gap-3">
+          <legend className="mb-1 text-sm font-medium text-foreground">Choose permissions</legend>
+          {options.map((option) => {
+            const inputId = `oauth-scope-${option.id}`;
+            const descId = `${inputId}-desc`;
+            const isChecked = selected.has(option.id);
+            return (
+              <div
+                key={option.id}
+                className="flex items-start gap-3 rounded-md border border-border bg-background p-3"
+              >
+                <Checkbox
+                  id={inputId}
+                  checked={isChecked}
+                  aria-describedby={descId}
+                  onCheckedChange={(value) => toggleScope(option.id, value === true)}
+                  disabled={isLocked}
+                />
+                <div className="grid gap-0.5">
+                  <Label htmlFor={inputId} className="cursor-pointer font-medium">
+                    {option.label}
+                  </Label>
+                  <p id={descId} className="text-xs text-muted-foreground">
+                    {option.description}
+                  </p>
+                </div>
+              </div>
+            );
+          })}
+        </fieldset>
+
         <form
           action={formAction}
           className="grid gap-4"
           onSubmit={(event) => {
-            if (isPending) event.preventDefault();
+            if (isLocked) event.preventDefault();
           }}
         >
           <input type="hidden" name="client_id" value={preview.client.clientId} />
@@ -85,33 +120,6 @@ export function ConsentForm({
           {[...selected].map((scopeId) => (
             <input key={scopeId} type="hidden" name="granted_scope" value={scopeId} />
           ))}
-
-          <fieldset className="grid gap-3">
-            <legend className="mb-1 text-sm font-medium text-foreground">Choose permissions</legend>
-            {options.map((option) => {
-              const inputId = `oauth-scope-${option.id}`;
-              const isChecked = selected.has(option.id);
-              return (
-                <div
-                  key={option.id}
-                  className="flex items-start gap-3 rounded-md border border-border bg-background p-3"
-                >
-                  <Checkbox
-                    id={inputId}
-                    checked={isChecked}
-                    onCheckedChange={(value) => toggleScope(option.id, value === true)}
-                    disabled={isPending}
-                  />
-                  <div className="grid gap-0.5">
-                    <Label htmlFor={inputId} className="cursor-pointer font-medium">
-                      {option.label}
-                    </Label>
-                    <p className="text-xs text-muted-foreground">{option.description}</p>
-                  </div>
-                </div>
-              );
-            })}
-          </fieldset>
 
           {state.kind === "error" ? (
             <p
@@ -128,7 +136,8 @@ export function ConsentForm({
               name="decision"
               value="deny"
               variant="outline"
-              aria-disabled={isPending}
+              aria-disabled={isLocked}
+              className="aria-disabled:opacity-50"
             >
               Deny
             </Button>
@@ -137,7 +146,8 @@ export function ConsentForm({
               name="decision"
               value="allow"
               variant="default"
-              aria-disabled={isPending}
+              aria-disabled={isLocked}
+              className="aria-disabled:opacity-50"
             >
               Allow
             </Button>

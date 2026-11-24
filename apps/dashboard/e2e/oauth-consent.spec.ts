@@ -11,6 +11,10 @@ const CALLBACK_URI = "http://127.0.0.1:41999/callback";
 
 const REGISTERED = z.object({ client_id: z.string().min(1) });
 const AS_METADATA = z.object({ issuer: z.string().min(1) });
+const MAILPIT_SEARCH = z.object({
+  messages: z.array(z.object({ ID: z.string(), Created: z.iso.datetime({ offset: true }) })),
+});
+const MAILPIT_MESSAGE = z.object({ HTML: z.string() });
 
 async function issuerOf(
   request: Parameters<Parameters<typeof test>[2]>[0]["request"],
@@ -18,6 +22,29 @@ async function issuerOf(
   const res = await request.get(new URL("/.well-known/oauth-authorization-server", stack.api).href);
   expect(res.status()).toBe(200);
   return AS_METADATA.parse(await res.json()).issuer;
+}
+
+async function latestOtpCode(
+  request: Parameters<Parameters<typeof test>[2]>[0]["request"],
+  email: string,
+  sentAfter: Date,
+): Promise<string> {
+  const search = new URL("/api/v1/search", stack.mailpit);
+  search.searchParams.set("query", `to:"${email}"`);
+  let messageId = "";
+  await expect
+    .poll(async () => {
+      const found = MAILPIT_SEARCH.parse(await (await request.get(search.href)).json());
+      const recent = found.messages.filter((message) => new Date(message.Created) >= sentAfter);
+      messageId = recent[0]?.ID ?? "";
+      return recent.length;
+    })
+    .toBe(1);
+  const message = await request.get(new URL(`/api/v1/message/${messageId}`, stack.mailpit).href);
+  const html = MAILPIT_MESSAGE.parse(await message.json()).HTML;
+  const match = /\b(\d{6})\b/.exec(html);
+  expect(match?.[1]).toBeDefined();
+  return match?.[1] ?? "";
 }
 
 async function registerClient(
@@ -52,16 +79,32 @@ function authorizePath(clientId: string, overrides: Record<string, string> = {})
 }
 
 test.describe("OAuth consent page (B05/S3b)", { tag: "@lane:spine" }, () => {
-  test("anonymous visit redirects to /login?next= and returns to consent after sign-in", async ({
+  test("anonymous visit redirects to /login?next= and OTP sign-in returns to consent with framing headers", async ({
     page,
     request,
+    mintedUser,
   }) => {
     const clientId = await registerClient(request, "E2E Consent Client");
     const target = authorizePath(clientId);
-    await page.goto(target);
+    const initial = await page.goto(target);
+    expect(initial).not.toBeNull();
     await expect(page).toHaveURL(new RegExp(`^${stack.dashboard.origin}/login\\?next=`));
     const loginUrl = new URL(page.url());
     expect(loginUrl.searchParams.get("next")).toBe(target);
+
+    await page.getByLabel("Email address").fill(mintedUser.email);
+    const sentAfter = new Date();
+    await page.getByRole("button", { name: "Email me a code" }).click();
+    await page.waitForURL((url) => url.pathname === "/verify", { waitUntil: "commit" });
+    const otp = await latestOtpCode(request, mintedUser.email, sentAfter);
+    await page.getByLabel("Code", { exact: true }).fill(otp);
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await page.waitForURL((url) => url.pathname === "/oauth/authorize", { waitUntil: "commit" });
+    await expect(page.getByRole("heading", { name: "Authorize E2E Consent Client" })).toBeVisible();
+
+    const headersCheck = await page.request.get(target);
+    expect(headersCheck.headers()["x-frame-options"]).toBe("DENY");
+    expect(headersCheck.headers()["content-security-policy"]).toContain("frame-ancestors 'none'");
   });
 
   test("Allow pre-selects read, redirects with code, state and iss, and exchanges for a read-scoped token", async ({
@@ -164,5 +207,60 @@ test.describe("OAuth consent page (B05/S3b)", { tag: "@lane:spine" }, () => {
     ).toBeVisible();
     await expect(page.locator("main [role=alert]")).toBeVisible();
     expect(new URL(page.url()).pathname).toBe("/oauth/authorize");
+  });
+
+  test("unchecking Read clears Read-and-write, empty grant stays inline, and un-onboarded Allow returns 409 while Deny redirects", async ({
+    page,
+    request,
+    mintedUser,
+  }) => {
+    const clientId = await registerClient(request, "E2E Edge Client");
+    await signInWithLink(stack, page, mintedUser.email);
+
+    const landed: string[] = [];
+    await page.route(`${CALLBACK_URI}**`, async (route) => {
+      landed.push(route.request().url());
+      await route.fulfill({ status: 200, contentType: "text/plain", body: "denied" });
+    });
+
+    const state = `st-edge-${randomUUID().slice(0, 8)}`;
+    await page.goto(authorizePath(clientId, { state }));
+
+    const readBox = page.getByRole("checkbox", { name: "Read access" });
+    const allBox = page.getByRole("checkbox", { name: "Read and write access" });
+    await expect(readBox).toBeChecked();
+    await expect(allBox).not.toBeChecked();
+
+    await allBox.click();
+    await expect(allBox).toBeChecked();
+    await expect(readBox).toBeChecked();
+
+    await readBox.click();
+    await expect(readBox).not.toBeChecked();
+    await expect(allBox).not.toBeChecked();
+
+    await page.getByRole("button", { name: "Allow", exact: true }).click();
+    await expect(page.locator("main [role=alert]")).toContainText(
+      "Select at least one permission before allowing access.",
+    );
+    await expect(readBox).not.toBeChecked();
+    expect(landed).toHaveLength(0);
+
+    await readBox.click();
+    await expect(readBox).toBeChecked();
+    await page.getByRole("button", { name: "Allow", exact: true }).click();
+    await expect(page.locator("main [role=alert]")).toContainText(
+      "Finish setting up your Space before connecting an AI client.",
+    );
+    expect(landed).toHaveLength(0);
+    expect(new URL(page.url()).pathname).toBe("/oauth/authorize");
+
+    await page.getByRole("button", { name: "Deny", exact: true }).click();
+    await expect.poll(() => landed.length).toBe(1);
+    const expectedIssuer = await issuerOf(request);
+    const callbackUrl = new URL(landed[0] ?? "");
+    expect(callbackUrl.searchParams.get("error")).toBe("access_denied");
+    expect(callbackUrl.searchParams.get("state")).toBe(state);
+    expect(callbackUrl.searchParams.get("iss")).toBe(expectedIssuer);
   });
 });
