@@ -3,7 +3,10 @@
 import { createServerSupabase } from "@nech/supabase/clients/server";
 import { z } from "zod";
 import { apiUrl } from "../../../../../components/oauth/api-url";
-import { isValidRedirectTarget } from "../../../../../components/oauth/consent-model";
+import {
+  isValidRedirectTarget,
+  matchesSubmittedRedirect,
+} from "../../../../../components/oauth/consent-model";
 
 export type ConsentActionState =
   | { readonly kind: "idle" }
@@ -92,7 +95,11 @@ export async function submitConsentDecision(
   const rawBody: unknown = await response.json().catch(() => null);
   if (response.status === 200) {
     const parsed = REDIRECT_RESPONSE.safeParse(rawBody);
-    if (!parsed.success || !isValidRedirectTarget(parsed.data.redirectUrl)) {
+    if (
+      !parsed.success ||
+      !isValidRedirectTarget(parsed.data.redirectUrl) ||
+      !matchesSubmittedRedirect(parsed.data.redirectUrl, payload.redirect_uri)
+    ) {
       return {
         kind: "error",
         code: "invalid_redirect",

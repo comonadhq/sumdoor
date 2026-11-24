@@ -5,6 +5,7 @@ import {
   initialSelectedScopes,
   isValidRedirectTarget,
   isValidRedirectUri,
+  matchesSubmittedRedirect,
   parseAuthorizeSearchParams,
 } from "./consent-model";
 
@@ -46,7 +47,34 @@ describe("OAuth consent model (B05/S3b)", () => {
     expect(isValidRedirectTarget("https://claude.ai/api/mcp/auth_callback?code=x&state=y")).toBe(
       true,
     );
+    expect(
+      isValidRedirectTarget(
+        "https://claude.ai/api/mcp/auth_callback?code=nech_code_1&state=opaque..state&iss=https%3A%2F%2Fapi.nech.ai",
+      ),
+    ).toBe(true);
+    expect(
+      isValidRedirectTarget("https://claude.ai/api/mcp/auth_callback?code=x&state=a%2eb"),
+    ).toBe(true);
     expect(isValidRedirectTarget("http://127.0.0.1:41234/callback?code=x")).toBe(true);
+
+    expect(
+      matchesSubmittedRedirect(
+        "https://claude.ai/api/mcp/auth_callback?code=x&state=opaque..state",
+        "https://claude.ai/api/mcp/auth_callback",
+      ),
+    ).toBe(true);
+    expect(
+      matchesSubmittedRedirect(
+        "https://chatgpt.com/connector_platform_oauth_redirect?code=x",
+        "https://claude.ai/api/mcp/auth_callback",
+      ),
+    ).toBe(false);
+    expect(
+      matchesSubmittedRedirect(
+        "http://127.0.0.1:41235/callback?code=x",
+        "http://127.0.0.1:41234/callback",
+      ),
+    ).toBe(false);
     for (const rejected of [
       " https://claude.ai/api/mcp/auth_callback",
       "https://claude.ai/api/mcp/auth_callback\t",

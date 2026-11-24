@@ -104,13 +104,14 @@ export function hostOf(uri: string): string | null {
 }
 
 function isAllowlistedOriginAndPath(uri: string, allowQuery: boolean): boolean {
+  const pathPart = allowQuery ? (uri.split("?", 1)[0] ?? uri) : uri;
   if (
     uri !== uri.trim() ||
     /[\r\n\t]/.test(uri) ||
     uri.includes("#") ||
-    uri.includes("..") ||
-    uri.includes("\\") ||
-    /%2e/i.test(uri) ||
+    pathPart.includes("..") ||
+    pathPart.includes("\\") ||
+    /%2e/i.test(pathPart) ||
     (!allowQuery && uri.includes("?"))
   ) {
     return false;
@@ -149,6 +150,13 @@ export function isValidRedirectUri(uri: string): boolean {
 
 export function isValidRedirectTarget(uri: string): boolean {
   return isAllowlistedOriginAndPath(uri, true);
+}
+
+export function matchesSubmittedRedirect(targetUrl: string, submittedRedirectUri: string): boolean {
+  const target = URL.parse(targetUrl);
+  const submitted = URL.parse(submittedRedirectUri);
+  if (target === null || submitted === null) return false;
+  return target.origin === submitted.origin && target.pathname === submitted.pathname;
 }
 
 export function parseAuthorizeSearchParams(
