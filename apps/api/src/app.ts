@@ -1,4 +1,5 @@
 import type { Database } from "@nech/db";
+import type { McpToolCallEvent } from "@nech/mcp";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import { Hono } from "hono";
 import { requestId } from "hono/request-id";
@@ -8,15 +9,21 @@ import { createPrincipalResolver, jwksFrom } from "./api/resolve-principal";
 import { apiCors } from "./cors";
 import { type AuthVariables, bearerAuth } from "./rest/middleware/auth";
 import { restRouter } from "./rest/router";
+import { mcpRouter } from "./rest/routers/mcp";
 import { oauthRouter } from "./rest/routers/oauth";
-import { bearerChallenge, wellKnownRouter } from "./rest/routers/well-known";
+import { wellKnownRouter } from "./rest/routers/well-known";
 import { health } from "./routes/health";
 import { createContext } from "./trpc/context";
 import type { LadderRouter } from "./trpc/init";
 
 type AppEnv = Parameters<typeof apiCors>[0] &
   Parameters<typeof jwksFrom>[0] &
-  Readonly<{ INTERNAL_API_KEY?: string | undefined; NECH_API_URL?: string | undefined }>;
+  Readonly<{
+    INTERNAL_API_KEY?: string | undefined;
+    NECH_API_URL?: string | undefined;
+    NECH_ENCRYPTION_KEY?: string | undefined;
+    PORT?: string | undefined;
+  }>;
 
 // Source: docs/DEPLOYMENT.md §5, the NECH_API_URL and NECH_APP_URL rows.
 const DEFAULT_API_URL = "http://localhost:3502";
@@ -36,12 +43,27 @@ function logMissingEnv(env: AppEnv): void {
   }
 }
 
+function emitMcpToolCalled(event: McpToolCallEvent): void {
+  console.info(
+    JSON.stringify({
+      level: "info",
+      event: event.event,
+      tool: event.tool,
+      authKind: event.authKind,
+      errored: event.errored,
+      durationMs: event.durationMs,
+    }),
+  );
+}
+
 export function createApp(deps: {
   readonly database: Database;
   readonly env: AppEnv;
   readonly router: LadderRouter;
+  readonly onToolCalled?: (event: McpToolCallEvent) => void;
 }) {
   const { database, env, router } = deps;
+  const onToolCalled = deps.onToolCalled ?? emitMcpToolCalled;
   const doors = buildRegistry(router);
   logMissingEnv(env);
   const { resolve, evict } = createPrincipalResolver({ database, jwks: jwksFrom(env) });
@@ -69,16 +91,10 @@ export function createApp(deps: {
     .route("/", wellKnownRouter({ serverUrl, appUrl }))
     .route("/", oauthRouter({ database, resolve, evict, serverUrl, appUrl, env }))
     .route("/", restRouter({ database, router, doors, resolve, serverUrl }))
-    .use("/mcp", bearerAuth(resolve, { serverUrl }))
-    .all("/mcp", (c) => {
-      if (c.get("principal") === null) {
-        const { status, body } = refusal({ code: "UNAUTHORIZED" }, c.get("requestId"));
-        c.header("WWW-Authenticate", bearerChallenge(serverUrl, "read"));
-        return c.json(body, status);
-      }
-      const { status, body } = refusal({ code: "NOT_FOUND" }, c.get("requestId"));
-      return c.json(body, status);
-    })
+    .route(
+      "/",
+      mcpRouter({ database, router, doors, resolve, serverUrl, appUrl, env, onToolCalled }),
+    )
     .use("/trpc/*", bearerAuth(resolve))
     .all("/trpc/*", (c) =>
       fetchRequestHandler({

@@ -1,0 +1,136 @@
+import { describe, expect, test } from "bun:test";
+import { z } from "zod";
+import {
+  createMcpHttpHandler,
+  createNechMcpServer,
+  type McpDescriptor,
+  type McpPrincipal,
+} from "./src/index";
+
+const DESCRIPTORS: readonly McpDescriptor[] = [
+  {
+    name: "profile_get",
+    title: "Read the profile",
+    description: "Reads the profile.",
+    inputSchema: { type: "object", properties: {} },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
+    confirm: false,
+    scope: "profile.read",
+    operationId: "profile.get",
+  },
+  {
+    name: "profile_update",
+    title: "Update the profile",
+    description: "Updates the profile.",
+    inputSchema: {
+      type: "object",
+      properties: { fullName: { type: "string" } },
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    confirm: false,
+    scope: "profile.write",
+    operationId: "profile.update",
+  },
+];
+
+const TOOLS_LIST_RESPONSE = z.object({
+  result: z.object({
+    tools: z.array(z.object({ name: z.string() })),
+  }),
+});
+
+describe("packages/mcp stateless per-request isolation [control:MCP-stateless]", () => {
+  test("two requests invoke the factory twice and construct two distinct server instances with no shared state", async () => {
+    const instances: unknown[] = [];
+    const principalsByHeader = new Map<string, McpPrincipal>([
+      [
+        "read-only",
+        {
+          kind: "oauth",
+          userId: "00000000-0000-4000-8000-000000000001",
+          spaceId: "00000000-0000-4000-8000-000000000011",
+          clientId: "nech_client_1",
+          scopes: ["profile.read"],
+        },
+      ],
+      [
+        "full",
+        {
+          kind: "oauth",
+          userId: "00000000-0000-4000-8000-000000000002",
+          spaceId: "00000000-0000-4000-8000-000000000022",
+          clientId: "nech_client_2",
+          scopes: ["profile.read", "profile.write"],
+        },
+      ],
+    ]);
+
+    const handler = createMcpHttpHandler((ctx) => {
+      const key = ctx.requestInfo?.headers.get("x-test-principal") ?? "read-only";
+      const principal = principalsByHeader.get(key);
+      if (principal === undefined) throw new Error("missing test principal");
+      const server = createNechMcpServer({
+        descriptors: DESCRIPTORS,
+        principal,
+        execute: async (descriptor) => ({
+          content: [
+            {
+              type: "text",
+              text: JSON.stringify({ tool: descriptor.name, userId: principal.userId }),
+            },
+          ],
+        }),
+        translateError: () => ({
+          error: "Internal error",
+          code: "INTERNAL",
+          requestId: "req_test",
+        }),
+      });
+      instances.push(server);
+      return server;
+    });
+
+    const makeListRequest = (principalKey: string) =>
+      new Request("https://api.nech.ai/mcp", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          accept: "application/json, text/event-stream",
+          "mcp-protocol-version": "2026-07-28",
+          "mcp-method": "tools/list",
+          "x-test-principal": principalKey,
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          method: "tools/list",
+          params: {
+            _meta: {
+              "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+              "io.modelcontextprotocol/clientCapabilities": {},
+            },
+          },
+        }),
+      });
+
+    const [firstRes, secondRes] = await Promise.all([
+      handler.fetch(makeListRequest("read-only")),
+      handler.fetch(makeListRequest("full")),
+    ]);
+
+    expect(firstRes.status).toBe(200);
+    expect(secondRes.status).toBe(200);
+    expect(instances).toHaveLength(2);
+    expect(instances[0]).not.toBe(instances[1]);
+
+    const firstBody = TOOLS_LIST_RESPONSE.parse(await firstRes.json());
+    const secondBody = TOOLS_LIST_RESPONSE.parse(await secondRes.json());
+    expect(firstBody.result.tools.map((tool) => tool.name)).toEqual(["profile_get"]);
+    expect(secondBody.result.tools.map((tool) => tool.name)).toEqual([
+      "profile_get",
+      "profile_update",
+    ]);
+
+    await handler.close();
+  });
+});

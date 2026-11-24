@@ -1,0 +1,83 @@
+[
+  {
+    "name": "profile_get",
+    "title": "Read the profile",
+    "description": "Reads the User's name, locale, time zone and formats, and the Space's Base currency and home country.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    },
+    "confirm": false,
+    "scope": "profile.read",
+    "operationId": "profile.get"
+  },
+  {
+    "name": "profile_update",
+    "title": "Update the profile",
+    "description": "Updates the User's name, locale, time zone and formats, and the Space's home country and Base currency. The Base currency changes only while the Space has no Account.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "fullName": {
+          "type": "string",
+          "minLength": 1
+        },
+        "locale": {
+          "type": "string",
+          "minLength": 1
+        },
+        "timezone": {
+          "type": "string",
+          "minLength": 1
+        },
+        "dateFormat": {
+          "type": "string",
+          "minLength": 1
+        },
+        "numberFormat": {
+          "type": "string",
+          "minLength": 1
+        },
+        "homeCountry": {
+          "type": "string",
+          "pattern": "^[A-Z]{2}$"
+        },
+        "baseCurrency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true
+    },
+    "confirm": false,
+    "scope": "profile.write",
+    "operationId": "profile.update"
+  },
+  {
+    "name": "profile_options",
+    "title": "List the profile options",
+    "description": "Lists the countries a home country can be and the currencies a Base currency can be.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    },
+    "confirm": false,
+    "scope": "profile.read",
+    "operationId": "profile.options"
+  }
+]

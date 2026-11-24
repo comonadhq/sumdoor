@@ -1,161 +1,147 @@
 {
   "version": 1,
-  "change": "B05/S3 OAuth 2.1 authorization server protocol, discovery metadata, and 401 bearer challenges",
-  "base": "8ae04ac23e410c90567d3b4ad54f0233f1da37e3",
+  "change": "B05/S4 packages/mcp on SDK v2, descriptors, guardToolRegistration, and /mcp route",
+  "base": "e10c0b8b98cb1934f0096010baf151705e75989f",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "OA-pkce",
+      "obligation": "MCP-filter",
       "modelRefs": [
-        "CodeRequiresOnboarding",
-        "CodeConcreteScopes",
-        "ActiveTokenRequiresUsedCode",
-        "SingleActiveToken",
-        "CompromiseRevokesAll",
-        "CacheNeverHoldsRevoked"
+        "DisabledNeverRegistered",
+        "UnscopedNeverRegistered",
+        "HiddenNever404",
+        "DestructiveRequiresConfirm"
       ]
     },
     {
-      "path": "formal/b05-oauth/*",
-      "obligation": "OA-pkce",
+      "path": "formal/b05-mcp/*",
+      "obligation": "MCP-filter",
       "modelRefs": [
-        "CodeRequiresOnboarding",
-        "CodeConcreteScopes",
-        "ActiveTokenRequiresUsedCode",
-        "SingleActiveToken",
-        "CompromiseRevokesAll",
-        "CacheNeverHoldsRevoked"
+        "DisabledNeverRegistered",
+        "UnscopedNeverRegistered",
+        "HiddenNever404",
+        "DestructiveRequiresConfirm"
       ]
+    },
+    {
+      "path": "bun.lock",
+      "obligation": "MCP-boundaries",
+      "modelRefs": ["DisabledNeverRegistered", "UnscopedNeverRegistered"]
+    },
+    {
+      "path": "NOTICE.md",
+      "obligation": "MCP-boundaries",
+      "modelRefs": ["DisabledNeverRegistered", "UnscopedNeverRegistered"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "OA-pkce",
+      "obligation": "MCP-filter",
       "modelRefs": [
-        "CodeRequiresOnboarding",
-        "CodeConcreteScopes",
-        "ActiveTokenRequiresUsedCode",
-        "SingleActiveToken",
-        "CompromiseRevokesAll",
-        "CacheNeverHoldsRevoked"
+        "DisabledNeverRegistered",
+        "UnscopedNeverRegistered",
+        "HiddenNever404",
+        "DestructiveRequiresConfirm"
       ]
     },
     {
       "path": "docs/adr/0011-mcp-sdk-v2-in-hono-descriptors-oauth-contract-test.md",
-      "obligation": "OA-challenge",
-      "modelRefs": ["CodeConcreteScopes", "CompromiseRevokesAll"]
+      "obligation": "MCP-conformance",
+      "modelRefs": [
+        "DisabledNeverRegistered",
+        "UnscopedNeverRegistered",
+        "HiddenNever404",
+        "DestructiveRequiresConfirm"
+      ]
     },
     {
       "path": "docs/product/blocks/B05.md",
-      "obligation": "OA-pkce",
-      "modelRefs": ["CodeRequiresOnboarding", "CompromiseRevokesAll"]
-    },
-    {
-      "path": "docs/product/pending/alex-b05-s3-oauth-as.md",
-      "obligation": "OA-pkce",
-      "modelRefs": ["CodeRequiresOnboarding", "CompromiseRevokesAll"]
-    },
-    {
-      "path": "apps/api/src/utils/pkce.ts",
-      "obligation": "OA-pkce",
-      "modelRefs": ["ActiveTokenRequiresUsedCode"]
-    },
-    {
-      "path": "apps/api/src/services/access/oauth.ts",
-      "obligation": "OA-rotate",
+      "obligation": "MCP-conformance",
       "modelRefs": [
-        "CodeRequiresOnboarding",
-        "CodeConcreteScopes",
-        "ActiveTokenRequiresUsedCode",
-        "SingleActiveToken",
-        "CompromiseRevokesAll",
-        "CacheNeverHoldsRevoked"
+        "DisabledNeverRegistered",
+        "UnscopedNeverRegistered",
+        "HiddenNever404",
+        "DestructiveRequiresConfirm"
       ]
     },
     {
-      "path": "apps/api/src/rest/routers/oauth.ts",
-      "obligation": "OA-dcr",
-      "modelRefs": [
-        "CodeRequiresOnboarding",
-        "CodeConcreteScopes",
-        "CompromiseRevokesAll",
-        "CacheNeverHoldsRevoked"
-      ]
+      "path": "docs/product/pending/alex-b05-s4-mcp-sdk-v2.md",
+      "obligation": "MCP-conformance",
+      "modelRefs": ["DisabledNeverRegistered", "UnscopedNeverRegistered"]
     },
     {
-      "path": "apps/api/src/rest/routers/well-known.ts",
-      "obligation": "OA-challenge",
-      "modelRefs": ["CodeConcreteScopes"]
+      "path": "packages/mcp/*",
+      "obligation": "MCP-stateless",
+      "modelRefs": ["DisabledNeverRegistered", "UnscopedNeverRegistered"]
     },
     {
-      "path": "apps/api/src/rest/middleware/auth.ts",
-      "obligation": "OA-challenge",
-      "modelRefs": ["CacheNeverHoldsRevoked"]
+      "path": "packages/mcp/src/*",
+      "obligation": "MCP-stateless",
+      "modelRefs": ["DisabledNeverRegistered", "UnscopedNeverRegistered"]
     },
     {
-      "path": "apps/api/src/rest/middleware/scope.ts",
-      "obligation": "OA-challenge",
-      "modelRefs": ["CodeConcreteScopes"]
+      "path": "apps/api/package.json",
+      "obligation": "MCP-boundaries",
+      "modelRefs": ["DisabledNeverRegistered", "UnscopedNeverRegistered"]
     },
     {
-      "path": "apps/api/src/rest/router.ts",
-      "obligation": "OA-challenge",
-      "modelRefs": ["CacheNeverHoldsRevoked"]
-    },
-    {
-      "path": "apps/api/src/rest/v1.ts",
-      "obligation": "OA-challenge",
-      "modelRefs": ["CodeConcreteScopes"]
+      "path": "apps/api/src/api/translate.ts",
+      "obligation": "MCP-annotations",
+      "modelRefs": ["DestructiveRequiresConfirm"]
     },
     {
       "path": "apps/api/src/app.ts",
-      "obligation": "OA-challenge",
-      "modelRefs": ["CacheNeverHoldsRevoked"]
+      "obligation": "MCP-filter",
+      "modelRefs": ["HiddenNever404"]
     },
     {
-      "path": "apps/api/src/__tests__/oauth-*.test.ts",
-      "obligation": "OA-pkce",
+      "path": "apps/api/src/mcp/*",
+      "obligation": "MCP-confirm",
       "modelRefs": [
-        "CodeRequiresOnboarding",
-        "CodeConcreteScopes",
-        "ActiveTokenRequiresUsedCode",
-        "SingleActiveToken",
-        "CompromiseRevokesAll",
-        "CacheNeverHoldsRevoked"
+        "DisabledNeverRegistered",
+        "UnscopedNeverRegistered",
+        "DestructiveRequiresConfirm"
       ]
+    },
+    {
+      "path": "apps/api/src/rest/routers/mcp.ts",
+      "obligation": "MCP-filter",
+      "modelRefs": ["HiddenNever404", "DisabledNeverRegistered", "UnscopedNeverRegistered"]
+    },
+    {
+      "path": "apps/api/src/services/access/read-contracts.ts",
+      "obligation": "MCP-filter",
+      "modelRefs": ["DisabledNeverRegistered", "UnscopedNeverRegistered"]
+    },
+    {
+      "path": "tooling/mcp-boundaries.test.ts",
+      "obligation": "MCP-boundaries",
+      "modelRefs": ["DisabledNeverRegistered", "UnscopedNeverRegistered"]
     }
   ],
   "domain": {
     "context": "Agentic surface",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "apps/api/src/services/access/oauth.ts",
-      "symbol": "exchangeAuthorizationCode"
+      "path": "packages/mcp/src/guard.ts",
+      "symbol": "guardToolRegistration"
     },
     "terms": ["Door", "Scope", "OAuth token", "Portal-only"],
     "invariants": [
       {
-        "name": "CodeRequiresOnboarding",
-        "modelRef": "CodeRequiresOnboarding"
+        "name": "DisabledNeverRegistered",
+        "modelRef": "DisabledNeverRegistered"
       },
       {
-        "name": "CodeConcreteScopes",
-        "modelRef": "CodeConcreteScopes"
+        "name": "UnscopedNeverRegistered",
+        "modelRef": "UnscopedNeverRegistered"
       },
       {
-        "name": "ActiveTokenRequiresUsedCode",
-        "modelRef": "ActiveTokenRequiresUsedCode"
+        "name": "HiddenNever404",
+        "modelRef": "HiddenNever404"
       },
       {
-        "name": "SingleActiveToken",
-        "modelRef": "SingleActiveToken"
-      },
-      {
-        "name": "CompromiseRevokesAll",
-        "modelRef": "CompromiseRevokesAll"
-      },
-      {
-        "name": "CacheNeverHoldsRevoked",
-        "modelRef": "CacheNeverHoldsRevoked"
+        "name": "DestructiveRequiresConfirm",
+        "modelRef": "DestructiveRequiresConfirm"
       }
     ],
     "adrs": [
@@ -165,17 +151,16 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b05-oauth/spec-drift.json",
+      "matrix": "formal/b05-mcp/spec-drift.json",
       "criteria": [
-        "OA-dcr",
-        "OA-allowlist",
-        "OA-onboard",
-        "OA-pkce",
-        "OA-preset",
-        "OA-replay",
-        "OA-rotate",
-        "OA-revoke",
-        "OA-challenge"
+        "MCP-stateless",
+        "MCP-conformance",
+        "MCP-boundaries",
+        "MCP-annotations",
+        "MCP-snapshot",
+        "MCP-filter",
+        "MCP-confirm",
+        "MCP-limits"
       ]
     }
   },
@@ -185,199 +170,190 @@
     },
     "objects": [
       {
-        "name": "RedirectUri",
+        "name": "McpDescriptor",
         "link": {
-          "path": "apps/api/src/services/access/oauth.ts",
-          "symbol": "isAllowedRedirectUri"
+          "path": "packages/mcp/src/descriptors.ts",
+          "symbol": "McpDescriptor"
         }
       },
       {
-        "name": "OAuthOrigin",
+        "name": "McpPrincipal",
         "link": {
-          "path": "apps/api/src/services/access/oauth.ts",
-          "symbol": "isAllowedOAuthOrigin"
+          "path": "packages/mcp/src/guard.ts",
+          "symbol": "McpPrincipal"
         }
       }
     ],
     "arrows": [
       {
-        "name": "isAllowedRedirectUri",
-        "from": "RedirectUri",
-        "to": "RedirectUri",
+        "name": "truncateListResponse",
+        "from": "McpDescriptor",
+        "to": "McpDescriptor",
         "link": {
-          "path": "apps/api/src/services/access/oauth.ts",
-          "symbol": "isAllowedRedirectUri"
+          "path": "apps/api/src/mcp/limits.ts",
+          "symbol": "truncateListResponse"
         },
         "effects": []
       },
       {
-        "name": "matchesRegisteredRedirect",
-        "from": "RedirectUri",
-        "to": "RedirectUri",
+        "name": "sanitizeOutput",
+        "from": "McpDescriptor",
+        "to": "McpDescriptor",
         "link": {
-          "path": "apps/api/src/services/access/oauth.ts",
-          "symbol": "matchesRegisteredRedirect"
+          "path": "apps/api/src/mcp/limits.ts",
+          "symbol": "sanitizeOutput"
         },
         "effects": []
       },
       {
-        "name": "isAllowedOAuthOrigin",
-        "from": "OAuthOrigin",
-        "to": "OAuthOrigin",
+        "name": "resolveNameOrId",
+        "from": "McpDescriptor",
+        "to": "McpDescriptor",
         "link": {
-          "path": "apps/api/src/services/access/oauth.ts",
-          "symbol": "isAllowedOAuthOrigin"
+          "path": "apps/api/src/mcp/resolvers.ts",
+          "symbol": "resolveNameOrId"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Exact boolean decisions for identical redirect URI and Origin inputs; PKCE verification, persistence, and cache eviction sit in their dedicated controls.",
+    "equality": "Exact structural equality on filtered descriptors, truncated list payloads, and projected outputs; HTTP transport and database execution are verified in dedicated controls.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "Independent pure validators and formatters declare no custom composition, functor, or monad."
+        "reason": "Independent pure guards and output limiters declare no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "Independent pure validators and formatters declare no custom composition, functor, or monad."
+        "reason": "Independent pure guards and output limiters declare no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "Independent pure validators and formatters declare no custom composition, functor, or monad."
+        "reason": "Independent pure guards and output limiters declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "Independent pure validators and formatters declare no custom composition, functor, or monad."
+        "reason": "Independent pure guards and output limiters declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "Independent pure validators and formatters declare no custom composition, functor, or monad."
+        "reason": "Independent pure guards and output limiters declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "Independent pure validators and formatters declare no custom composition, functor, or monad."
+        "reason": "Independent pure guards and output limiters declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "Independent pure validators and formatters declare no custom composition, functor, or monad."
+        "reason": "Independent pure guards and output limiters declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "Independent pure validators and formatters declare no custom composition, functor, or monad."
+        "reason": "Independent pure guards and output limiters declare no custom composition, functor, or monad."
       }
     ],
-    "typedWitness": "apps/api/src/__tests__/oauth-allowlist.test.ts"
+    "typedWitness": "apps/api/src/mcp/limits.test.ts"
   },
   "abstraction": {
-    "hides": "Hashed credential storage, FOR UPDATE locking, scope preset expansion, replay and reuse revocation, and immediate principal-cache eviction.",
+    "hides": "SDK v2 per-request transport lifecycle, StandardSchema JSON Schema wrapping, authInfo request binding, HKDF confirm-token signing, and output key projection.",
     "callersKnow": [
-      "Standard OAuth 2.1, RFC 7591, RFC 7636, RFC 7009, RFC 8414, RFC 9207, and RFC 9728 endpoints and error codes.",
-      "Allowlisted connector and loopback redirect URIs and grantable Scope vocabulary.",
-      "409 onboarding_incomplete conflict before users.onboarded_at is set."
+      "SDK-agnostic JSON descriptors produced by buildRegistry and mcpDescriptors.",
+      "Scope-filtered tools/list, HTTP 403 refusal for hidden or unknown tools, and 2026-07-28/2025-11-25 HTTP handling at /mcp.",
+      "Two-step confirmToken flow for destructive tools and 25,000-char list truncation."
     ],
-    "deletionTest": "Deleting oauth.ts and pkce.ts would duplicate allowlist checks, S256 verification, scope expansion, and compromise revocation across every OAuth route.",
+    "deletionTest": "Deleting packages/mcp and apps/api/src/mcp would leak @modelcontextprotocol/server imports into apps/api and duplicate scope filtering, 403 hiding, error redaction, and confirm checks across every tool.",
     "alternatives": [
       {
-        "name": "Per-grant family_id migration in B05",
-        "rejectedBecause": "ADR 0011 fixes zero schema migrations in B05; revoking all active tokens for (client_id, user_id, space_id) fails closed without missing rotated descendants."
+        "name": "Direct @modelcontextprotocol/server imports in apps/api",
+        "rejectedBecause": "ADR 0011 D1 requires packages/mcp to be the sole importer of the MCP SDK so future SDK changes touch one package."
       },
       {
-        "name": "Unexpanded scope aliases in oauth_tokens",
-        "rejectedBecause": "holdsScope checks concrete Scope identifiers, so unexpanded read/all aliases caused 403 on every Door."
+        "name": "Stateful Mcp-Session-Id session map",
+        "rejectedBecause": "ADR 0011 D2 forbids server-side MCP session state so Fly machines suspend and scale without sticky routing."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "apps/api/src/services/access/oauth.ts",
-          "symbol": "decideAuthorization"
+          "path": "packages/mcp/src/server.ts",
+          "symbol": "createNechMcpServer"
         },
-        "modelAction": "Allow"
+        "modelAction": "BeginRequest"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/access/oauth.ts",
-          "symbol": "exchangeAuthorizationCode"
+          "path": "packages/mcp/src/guard.ts",
+          "symbol": "guardToolRegistration"
         },
-        "modelAction": "ExchangeCode"
+        "modelAction": "CallVisibleRead"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/access/oauth.ts",
-          "symbol": "exchangeAuthorizationCode"
+          "path": "apps/api/src/rest/routers/mcp.ts",
+          "symbol": "mcpRouter"
         },
-        "modelAction": "ReplayCode"
+        "modelAction": "CallHiddenTool"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/access/oauth.ts",
-          "symbol": "exchangeRefreshToken"
+          "path": "apps/api/src/mcp/guard.ts",
+          "symbol": "checkDestructiveConfirmation"
         },
-        "modelAction": "RotateRefresh"
+        "modelAction": "CallDestructiveWithoutConfirm"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/access/oauth.ts",
-          "symbol": "exchangeRefreshToken"
+          "path": "apps/api/src/mcp/guard.ts",
+          "symbol": "checkDestructiveConfirmation"
         },
-        "modelAction": "ReuseRefresh"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/access/oauth.ts",
-          "symbol": "revokeOAuthToken"
-        },
-        "modelAction": "RevokeToken"
+        "modelAction": "CallDestructiveWithConfirm"
       }
     ],
     "omitted": [
-      "Wall-clock expiry durations, cryptographic entropy, and multi-machine LRU TTL propagation require runtime tests.",
-      "Consent UI rendering and oauth.client_authorised emission belong to B05/S3b."
+      "Cryptographic HMAC entropy, wall-clock 10-minute expiry windows, and JSON-RPC wire framing are verified by Bun runtime tests.",
+      "Resources, prompts, ChatGPT handshake profile, CIMD, and RFC 8707 audience checks belong to B25 and B33."
     ]
   },
   "model": {
-    "module": "formal/b05-oauth/OAuthLifecycle.tla",
-    "config": "formal/b05-oauth/OAuthLifecycle.cfg",
+    "module": "formal/b05-mcp/McpGuard.tla",
+    "config": "formal/b05-mcp/McpGuard.cfg",
     "dependencies": [],
     "bounds": [
-      "One (client, user, space) grant with one authorization code and two sequential token slots (initial and rotated).",
-      "Finite principal cache subset over both token slots and compromise flag on code replay or refresh reuse."
+      "Three representative tools (read, write, destructive) and three principal profiles (read_only, all_scopes, disabled_write).",
+      "Single per-request server instance with one destructive confirm token flag and execution flag."
     ],
     "fairness": [],
     "invariants": [
       "TypeOK",
-      "CodeRequiresOnboarding",
-      "CodeConcreteScopes",
-      "ActiveTokenRequiresUsedCode",
-      "SingleActiveToken",
-      "CompromiseRevokesAll",
-      "CacheNeverHoldsRevoked"
+      "DisabledNeverRegistered",
+      "UnscopedNeverRegistered",
+      "HiddenNever404",
+      "DestructiveRequiresConfirm"
     ],
     "properties": []
   },
   "negative": {
-    "file": "formal/b05-oauth/OAuthLifecycle.tla",
-    "action": "ReuseRefresh",
-    "original": "tokens' = [t \\in TokenSlots |-> IF tokens[t] = \"active\" THEN \"revoked\" ELSE tokens[t]]",
-    "replacement": "UNCHANGED tokens",
-    "defect": "Reusing a rotated refresh token fails to revoke the active rotated descendant token.",
+    "file": "formal/b05-mcp/McpGuard.tla",
+    "action": "CallDestructiveWithoutConfirm",
+    "original": "destructiveExecuted' = destructiveExecuted",
+    "replacement": "destructiveExecuted' = TRUE",
+    "defect": "Calling a destructive tool without a valid confirm token executes the mutation immediately.",
     "expect": {
       "kind": "invariant",
-      "name": "CompromiseRevokesAll"
+      "name": "DestructiveRequiresConfirm"
     }
   },
   "limits": [
-    "Finite safety model for single-grant lifecycle and single-machine cache eviction only.",
-    "Multi-machine cache eviction remains bounded by the 5-minute LRU TTL per B05 Contracts.",
-    "CIMD fetching and RFC 8707 audience enforcement are deferred to B33 per ADR 0011 D3."
+    "Finite safety model covers single-request visibility, 403 hiding, and destructive confirmation gating.",
+    "HTTP framing, Host/Origin allowlist parsing, and HKDF constant-time comparison are checked in Bun conformance and unit tests.",
+    "Staging `claude mcp add` smoke test runs once B04/S1–S4 deploys nech-api to Fly."
   ]
 }

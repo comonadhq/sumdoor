@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "specs": ["formal/b05-mcp/contract.md"],
+  "tests": [
+    "packages/mcp/stateless.test.ts",
+    "packages/mcp/conformance.test.ts",
+    "tooling/mcp-boundaries.test.ts",
+    "apps/api/src/mcp/annotations.test.ts",
+    "apps/api/src/mcp/tools.snapshot.test.ts",
+    "apps/api/src/mcp/filter.test.ts",
+    "apps/api/src/mcp/confirm.test.ts",
+    "apps/api/src/mcp/limits.test.ts"
+  ],
+  "links": [
+    { "criterion": "MCP-stateless", "controls": ["MCP-stateless"] },
+    { "criterion": "MCP-conformance", "controls": ["MCP-conformance"] },
+    { "criterion": "MCP-boundaries", "controls": ["MCP-boundaries"] },
+    { "criterion": "MCP-annotations", "controls": ["MCP-annotations"] },
+    { "criterion": "MCP-snapshot", "controls": ["MCP-snapshot"] },
+    { "criterion": "MCP-filter", "controls": ["MCP-filter"] },
+    { "criterion": "MCP-confirm", "controls": ["MCP-confirm"] },
+    { "criterion": "MCP-limits", "controls": ["MCP-limits"] }
+  ],
+  "exemptions": []
+}

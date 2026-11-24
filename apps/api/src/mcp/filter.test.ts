@@ -1,0 +1,597 @@
+import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test";
+import { createHash } from "node:crypto";
+import type { McpToolCallEvent } from "@nech/mcp";
+import { sql } from "drizzle-orm";
+import { Hono } from "hono";
+import { requestId } from "hono/request-id";
+import { z } from "zod";
+import {
+  asServiceRole,
+  OTHER_ID,
+  OWNER_ID,
+  openDatabase,
+  serveJwks,
+  spaceIdOf,
+  type TestJwks,
+} from "../__tests__/harness";
+import { buildRegistry } from "../api/registry";
+import { createPrincipalResolver, jwksFrom } from "../api/resolve-principal";
+import { createApp } from "../app";
+import type { AuthVariables } from "../rest/middleware/auth";
+import { mcpRouter } from "../rest/routers/mcp";
+import { readMcpInstructionContext } from "../services/access/read-contracts";
+import { appRouter } from "../trpc/routers/_app";
+import { formatDateInTimezone, resolveMcpInstructions } from "./server";
+
+const MODERN_META = {
+  "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+  "io.modelcontextprotocol/clientCapabilities": {},
+};
+
+const TOOLS_LIST = z.object({
+  result: z.object({
+    tools: z.array(z.object({ name: z.string() })),
+  }),
+});
+
+const TOOL_CALL = z.object({
+  result: z.object({
+    isError: z.boolean().optional(),
+    content: z.array(z.object({ type: z.literal("text"), text: z.string() })).min(1),
+  }),
+});
+
+const DISCOVER = z.object({
+  result: z.object({
+    instructions: z.string(),
+    supportedVersions: z.array(z.string()),
+  }),
+});
+
+function mcpPost(body: unknown, headers: Record<string, string>) {
+  return new Request("https://api.nech.ai/mcp", {
+    method: "POST",
+    headers: {
+      host: "api.nech.ai",
+      origin: "https://claude.ai",
+      "content-type": "application/json",
+      accept: "application/json, text/event-stream",
+      ...headers,
+    },
+    body: JSON.stringify(body),
+  });
+}
+
+async function insertKey(
+  database: ReturnType<typeof openDatabase>,
+  params: {
+    readonly userId: string;
+    readonly spaceId: string;
+    readonly scopes: readonly string[];
+    readonly disabledTools?: readonly string[];
+  },
+) {
+  const id = crypto.randomUUID();
+  const token = `nech_pat_mcp_${createHash("sha256").update(id).digest("hex").slice(0, 28)}`;
+  const hash = createHash("sha256").update(token).digest("hex");
+  const scopesSql = sql`array[${sql.join(
+    params.scopes.map((s) => sql`${s}`),
+    sql`, `,
+  )}]::text[]`;
+  const disabled = params.disabledTools ?? [];
+  const disabledSql =
+    disabled.length === 0
+      ? sql`array[]::text[]`
+      : sql`array[${sql.join(
+          disabled.map((d) => sql`${d}`),
+          sql`, `,
+        )}]::text[]`;
+  await asServiceRole(
+    database,
+    sql`insert into private.api_keys (id, user_id, space_id, name, hash, prefix, hint, scopes, disabled_tools)
+      values (${id}, ${params.userId}, ${params.spaceId}, ${`mcp-test-${id.slice(0, 8)}`}, ${hash},
+        'nech_pat_', '0000', ${scopesSql}, ${disabledSql})`,
+  );
+  return { id, token };
+}
+
+describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B05/S4) [control:MCP-filter]", () => {
+  const db = openDatabase();
+  const telemetry: McpToolCallEvent[] = [];
+  const createdKeyIds: string[] = [];
+  const doors = buildRegistry(appRouter);
+
+  let jwksServer: TestJwks;
+  let app: Hono<{ Variables: AuthVariables }>;
+  let ownerSpaceId = "";
+  let readOnlyKey = "";
+  let allKey = "";
+  let disabledUpdateKey = "";
+  let ownerJwt = "";
+
+  beforeAll(async () => {
+    jwksServer = await serveJwks();
+    ownerSpaceId = await spaceIdOf(db, OWNER_ID);
+    const { resolve } = createPrincipalResolver({
+      database: db,
+      jwks: jwksFrom({ SUPABASE_JWKS_URL: jwksServer.jwksUrl }),
+    });
+    app = new Hono<{ Variables: AuthVariables }>().use(requestId()).route(
+      "/",
+      mcpRouter({
+        database: db,
+        router: appRouter,
+        doors,
+        resolve,
+        serverUrl: "https://api.nech.ai",
+        appUrl: "https://app.nech.ai",
+        env: { NECH_ENCRYPTION_KEY: "test-encryption-key-for-mcp-filter-suite" },
+        onToolCalled: (event) => telemetry.push(event),
+        now: () => new Date("2026-11-24T12:00:00Z"),
+      }),
+    );
+
+    const readKey = await insertKey(db, {
+      userId: OWNER_ID,
+      spaceId: ownerSpaceId,
+      scopes: ["profile.read"],
+    });
+    readOnlyKey = readKey.token;
+    createdKeyIds.push(readKey.id);
+
+    const fullKey = await insertKey(db, {
+      userId: OWNER_ID,
+      spaceId: ownerSpaceId,
+      scopes: ["profile.read", "profile.write"],
+    });
+    allKey = fullKey.token;
+    createdKeyIds.push(fullKey.id);
+
+    const disabledKey = await insertKey(db, {
+      userId: OWNER_ID,
+      spaceId: ownerSpaceId,
+      scopes: ["profile.read", "profile.write"],
+      disabledTools: ["profile_update"],
+    });
+    disabledUpdateKey = disabledKey.token;
+    createdKeyIds.push(disabledKey.id);
+
+    ownerJwt = await jwksServer.sign(OWNER_ID);
+  });
+
+  afterAll(async () => {
+    for (const keyId of createdKeyIds) {
+      await asServiceRole(db, sql`delete from private.api_keys where id = ${keyId}`);
+    }
+    await jwksServer.stop();
+    await db.$client.end();
+  });
+
+  test("unauthenticated request receives 401 with byte-exact WWW-Authenticate resource_metadata challenge", async () => {
+    const res = await app.fetch(
+      mcpPost(
+        {
+          jsonrpc: "2.0",
+          id: 1,
+          method: "tools/list",
+          params: { _meta: MODERN_META },
+        },
+        {
+          "mcp-protocol-version": "2026-07-28",
+          "mcp-method": "tools/list",
+        },
+      ),
+    );
+    expect(res.status).toBe(401);
+    expect(res.headers.get("www-authenticate")).toBe(
+      'Bearer resource_metadata="https://api.nech.ai/.well-known/oauth-protected-resource", scope="read"',
+    );
+  });
+
+  test("foreign Host or Origin is refused with 403 before tool dispatch", async () => {
+    const badHost = await app.fetch(
+      mcpPost(
+        { jsonrpc: "2.0", id: 1, method: "tools/list", params: { _meta: MODERN_META } },
+        {
+          host: "evil.example",
+          authorization: `Bearer ${readOnlyKey}`,
+          "mcp-protocol-version": "2026-07-28",
+          "mcp-method": "tools/list",
+        },
+      ),
+    );
+    expect(badHost.status).toBe(403);
+
+    const badOrigin = await app.fetch(
+      mcpPost(
+        { jsonrpc: "2.0", id: 1, method: "tools/list", params: { _meta: MODERN_META } },
+        {
+          origin: "https://evil.example",
+          authorization: `Bearer ${readOnlyKey}`,
+          "mcp-protocol-version": "2026-07-28",
+          "mcp-method": "tools/list",
+        },
+      ),
+    );
+    expect(badOrigin.status).toBe(403);
+  });
+
+  test("tools/list exposes exact scope-filtered catalogue and hides disabled_tools", async () => {
+    const listFor = async (token: string) => {
+      const res = await app.fetch(
+        mcpPost(
+          { jsonrpc: "2.0", id: 1, method: "tools/list", params: { _meta: MODERN_META } },
+          {
+            authorization: `Bearer ${token}`,
+            "mcp-protocol-version": "2026-07-28",
+            "mcp-method": "tools/list",
+          },
+        ),
+      );
+      expect(res.status).toBe(200);
+      return TOOLS_LIST.parse(await res.json())
+        .result.tools.map((tool) => tool.name)
+        .sort();
+    };
+
+    expect(await listFor(readOnlyKey)).toEqual(["profile_get", "profile_options"]);
+    expect(await listFor(allKey)).toEqual(["profile_get", "profile_options", "profile_update"]);
+    expect(await listFor(disabledUpdateKey)).toEqual(["profile_get", "profile_options"]);
+    expect(await listFor(ownerJwt)).toEqual(["profile_get", "profile_options", "profile_update"]);
+  });
+
+  test("calling a scope-hidden, disabled, or unknown tool answers HTTP 403 and never 404", async () => {
+    const callTool = (token: string, name: string, args: Record<string, unknown> = {}) =>
+      app.fetch(
+        mcpPost(
+          {
+            jsonrpc: "2.0",
+            id: 2,
+            method: "tools/call",
+            params: { name, arguments: args, _meta: MODERN_META },
+          },
+          {
+            authorization: `Bearer ${token}`,
+            "mcp-protocol-version": "2026-07-28",
+            "mcp-method": "tools/call",
+            "mcp-name": name,
+          },
+        ),
+      );
+
+    const scopeHidden = await callTool(readOnlyKey, "profile_update", { fullName: "Nope" });
+    expect(scopeHidden.status).toBe(403);
+    expect(await scopeHidden.json()).toMatchObject({
+      code: "SCOPE_REQUIRED",
+      requiredScope: "profile.write",
+    });
+
+    const disabledHidden = await callTool(disabledUpdateKey, "profile_update", {
+      fullName: "Nope",
+    });
+    expect(disabledHidden.status).toBe(403);
+    expect(await disabledHidden.json()).toMatchObject({ code: "FORBIDDEN" });
+
+    const unknownHidden = await callTool(readOnlyKey, "nonexistent_tool");
+    expect(unknownHidden.status).toBe(403);
+    expect(await unknownHidden.json()).toMatchObject({ code: "FORBIDDEN" });
+  });
+
+  test("server/discover embeds instructions with date, locale, timezone, and base currency, and profile_get executes with redacted telemetry", async () => {
+    const discoverRes = await app.fetch(
+      mcpPost(
+        { jsonrpc: "2.0", id: 3, method: "server/discover", params: { _meta: MODERN_META } },
+        {
+          authorization: `Bearer ${readOnlyKey}`,
+          "mcp-protocol-version": "2026-07-28",
+          "mcp-method": "server/discover",
+        },
+      ),
+    );
+    expect(discoverRes.status).toBe(200);
+    const discover = DISCOVER.parse(await discoverRes.json());
+    expect(discover.result.instructions).toContain("2026-11-24");
+    expect(discover.result.instructions).toContain("GBP");
+
+    const beforeCount = telemetry.length;
+    const callRes = await app.fetch(
+      mcpPost(
+        {
+          jsonrpc: "2.0",
+          id: 4,
+          method: "tools/call",
+          params: { name: "profile_get", arguments: {}, _meta: MODERN_META },
+        },
+        {
+          authorization: `Bearer ${readOnlyKey}`,
+          "mcp-protocol-version": "2026-07-28",
+          "mcp-method": "tools/call",
+          "mcp-name": "profile_get",
+        },
+      ),
+    );
+    expect(callRes.status).toBe(200);
+    const call = TOOL_CALL.parse(await callRes.json());
+    expect(call.result.isError).toBeUndefined();
+    const profile: unknown = JSON.parse(call.result.content[0]?.text ?? "{}");
+    expect(profile).toMatchObject({
+      id: OWNER_ID,
+      space: { id: ownerSpaceId, baseCurrency: "GBP" },
+    });
+
+    const recorded = telemetry.slice(beforeCount);
+    expect(recorded).toHaveLength(1);
+    expect(recorded[0]).toMatchObject({
+      event: "MCP Tool Called",
+      tool: "profile_get",
+      authKind: "api_key",
+      errored: false,
+    });
+    expect(Object.keys(recorded[0] ?? {}).sort()).toEqual([
+      "authKind",
+      "durationMs",
+      "errored",
+      "event",
+      "tool",
+    ]);
+  });
+
+  test("invalid tool input returns an MCP isError result carrying the REST BAD_REQUEST error body", async () => {
+    const res = await app.fetch(
+      mcpPost(
+        {
+          jsonrpc: "2.0",
+          id: 5,
+          method: "tools/call",
+          params: {
+            name: "profile_update",
+            arguments: { homeCountry: "INVALID_COUNTRY" },
+            _meta: MODERN_META,
+          },
+        },
+        {
+          authorization: `Bearer ${allKey}`,
+          "mcp-protocol-version": "2026-07-28",
+          "mcp-method": "tools/call",
+          "mcp-name": "profile_update",
+        },
+      ),
+    );
+    expect(res.status).toBe(200);
+    const call = TOOL_CALL.parse(await res.json());
+    expect(call.result.isError).toBe(true);
+    const errBody: unknown = JSON.parse(call.result.content[0]?.text ?? "{}");
+    expect(errBody).toMatchObject({
+      code: "BAD_REQUEST",
+      error: "Invalid input",
+    });
+  });
+
+  test("handles malformed JSON (400), empty body (400), non-JSON Content-Type (415), oversized payload (413), GET (405), Mcp-Name mismatch (400), and legacy/batch hidden tools (403)", async () => {
+    const authHeaders = {
+      host: "api.nech.ai",
+      origin: "https://claude.ai",
+      authorization: `Bearer ${readOnlyKey}`,
+      accept: "application/json, text/event-stream",
+    };
+
+    const badJson = await app.fetch(
+      new Request("https://api.nech.ai/mcp", {
+        method: "POST",
+        headers: { ...authHeaders, "content-type": "application/json" },
+        body: "{not-json",
+      }),
+    );
+    expect(badJson.status).toBe(400);
+
+    const emptyPost = await app.fetch(
+      new Request("https://api.nech.ai/mcp", {
+        method: "POST",
+        headers: { ...authHeaders, "content-type": "application/json" },
+        body: "",
+      }),
+    );
+    expect(emptyPost.status).toBe(400);
+
+    const spoofedMediaType = await app.fetch(
+      new Request("https://api.nech.ai/mcp", {
+        method: "POST",
+        headers: { ...authHeaders, "content-type": "text/plain; x=application/json" },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          method: "tools/call",
+          params: { name: "profile_update", arguments: {} },
+        }),
+      }),
+    );
+    expect(spoofedMediaType.status).toBe(415);
+
+    const tooLarge = await app.fetch(
+      new Request("https://api.nech.ai/mcp", {
+        method: "POST",
+        headers: {
+          ...authHeaders,
+          "content-type": "application/json",
+          "content-length": String(5 * 1024 * 1024),
+        },
+        body: "{}",
+      }),
+    );
+    expect(tooLarge.status).toBe(413);
+
+    let chunksSent = 0;
+    const chunk = new Uint8Array(600 * 1024);
+    const oversizedStream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        if (chunksSent >= 10) {
+          controller.close();
+          return;
+        }
+        chunksSent += 1;
+        controller.enqueue(chunk);
+      },
+    });
+    const streamedTooLarge = await app.fetch(
+      new Request("https://api.nech.ai/mcp", {
+        method: "POST",
+        headers: { ...authHeaders, "content-type": "application/json" },
+        body: oversizedStream,
+      }),
+    );
+    expect(streamedTooLarge.status).toBe(413);
+    expect(chunksSent).toBeLessThan(10);
+
+    const getRes = await app.fetch(
+      new Request("https://api.nech.ai/mcp", { method: "GET", headers: authHeaders }),
+    );
+    expect(getRes.status).toBe(405);
+
+    const mismatchName = await app.fetch(
+      mcpPost(
+        {
+          jsonrpc: "2.0",
+          id: 6,
+          method: "tools/call",
+          params: { name: "profile_get", arguments: {}, _meta: MODERN_META },
+        },
+        {
+          authorization: `Bearer ${readOnlyKey}`,
+          "mcp-protocol-version": "2026-07-28",
+          "mcp-method": "tools/call",
+          "mcp-name": "profile_options",
+        },
+      ),
+    );
+    expect(mismatchName.status).toBe(400);
+
+    const legacyHidden = await app.fetch(
+      mcpPost(
+        {
+          jsonrpc: "2.0",
+          id: 7,
+          method: "tools/call",
+          params: { name: "profile_update", arguments: { fullName: "Nope" } },
+        },
+        {
+          authorization: `Bearer ${readOnlyKey}`,
+          "mcp-protocol-version": "2025-11-25",
+        },
+      ),
+    );
+    expect(legacyHidden.status).toBe(403);
+
+    const batchHidden = await app.fetch(
+      mcpPost(
+        [
+          { jsonrpc: "2.0", id: 8, method: "tools/list", params: {} },
+          {
+            jsonrpc: "2.0",
+            id: 9,
+            method: "tools/call",
+            params: { name: "profile_update", arguments: {} },
+          },
+        ],
+        {
+          authorization: `Bearer ${readOnlyKey}`,
+          "mcp-protocol-version": "2025-11-25",
+        },
+      ),
+    );
+    expect(batchHidden.status).toBe(403);
+  });
+
+  test("instruction context preserves baseCurrency when locale/timezone are null, formats date in User timezone, and enforces RLS", async () => {
+    expect(formatDateInTimezone(new Date("2026-11-25T00:30:00Z"), "America/Los_Angeles")).toBe(
+      "2026-11-24",
+    );
+    expect(formatDateInTimezone(new Date("2026-11-25T00:30:00Z"), "Invalid/Zone")).toBe(
+      "2026-11-25",
+    );
+
+    const withNullLocaleTz = resolveMcpInstructions(
+      { locale: null, timezone: null, baseCurrency: "GBP" },
+      new Date("2026-11-25T00:30:00Z"),
+    );
+    expect(withNullLocaleTz).toContain("Space base currency: GBP.");
+    expect(withNullLocaleTz).toContain("User locale: en-GB.");
+    expect(withNullLocaleTz).toContain("User timezone: UTC.");
+    expect(withNullLocaleTz).toContain("Today is 2026-11-25.");
+
+    const withLosAngeles = resolveMcpInstructions(
+      { locale: "en-US", timezone: "America/Los_Angeles", baseCurrency: "USD" },
+      new Date("2026-11-25T00:30:00Z"),
+    );
+    expect(withLosAngeles).toContain("Today is 2026-11-24.");
+    expect(withLosAngeles).toContain("Space base currency: USD.");
+
+    const crossSpace = await readMcpInstructionContext(db, {
+      kind: "user",
+      userId: OTHER_ID,
+      spaceId: ownerSpaceId,
+      aal: "aal1",
+    });
+    expect(crossSpace).toBeNull();
+  });
+
+  test("createApp mounts /mcp with default production MCP Tool Called telemetry sink", async () => {
+    const prodApp = createApp({
+      database: db,
+      env: {
+        INTERNAL_API_KEY: "test-internal-key",
+        SUPABASE_JWKS_URL: jwksServer.jwksUrl,
+        NECH_API_URL: "https://api.nech.ai",
+        NECH_APP_URL: "https://app.nech.ai",
+      },
+      router: appRouter,
+    });
+    const infoSpy = spyOn(console, "info").mockImplementation(() => {});
+    try {
+      const res = await prodApp.fetch(
+        mcpPost(
+          {
+            jsonrpc: "2.0",
+            id: 20,
+            method: "tools/call",
+            params: { name: "profile_get", arguments: {}, _meta: MODERN_META },
+          },
+          {
+            authorization: `Bearer ${readOnlyKey}`,
+            "mcp-protocol-version": "2026-07-28",
+            "mcp-method": "tools/call",
+            "mcp-name": "profile_get",
+          },
+        ),
+      );
+      expect(res.status).toBe(200);
+      const logRow = z.record(z.string(), z.unknown());
+      const emitted = infoSpy.mock.calls.flatMap((call) => {
+        try {
+          const parsed = logRow.safeParse(JSON.parse(String(call[0] ?? "")));
+          return parsed.success ? [parsed.data] : [];
+        } catch {
+          return [];
+        }
+      });
+      const toolEvent = emitted.find((entry) => entry.event === "MCP Tool Called");
+      expect(toolEvent).toMatchObject({
+        level: "info",
+        event: "MCP Tool Called",
+        tool: "profile_get",
+        authKind: "api_key",
+        errored: false,
+      });
+      expect(typeof toolEvent?.durationMs).toBe("number");
+      expect(Object.keys(toolEvent ?? {}).sort()).toEqual([
+        "authKind",
+        "durationMs",
+        "errored",
+        "event",
+        "level",
+        "tool",
+      ]);
+    } finally {
+      infoSpy.mockRestore();
+    }
+  });
+});

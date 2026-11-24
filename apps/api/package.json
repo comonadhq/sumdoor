@@ -13,11 +13,13 @@
     "typecheck": "tsc --noEmit",
     "lint": "biome check .",
     "test": "bun test",
-    "openapi:snapshot": "bun src/rest/openapi-snapshot.ts"
+    "openapi:snapshot": "bun src/rest/openapi-snapshot.ts",
+    "tools:snapshot": "bun src/mcp/tools-snapshot.ts"
   },
   "dependencies": {
     "@nech/cache": "workspace:*",
     "@nech/db": "workspace:*",
+    "@nech/mcp": "workspace:*",
     "@nech/permissions": "workspace:*",
     "@trpc/server": "catalog:",
     "drizzle-orm": "catalog:",
