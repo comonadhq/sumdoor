@@ -14,6 +14,16 @@
       "modelRefs": ["EdgesHeld", "CoreNeverWaitsOnProviders", "ProvidersWaitOnNotifCore"]
     },
     {
+      "path": "docs/adr/0010-adr-process.md",
+      "obligation": "P-defer",
+      "modelRefs": [
+        "EdgesHeld",
+        "CoreNeverWaitsOnProviders",
+        "ProvidersWaitOnNotifCore",
+        "ProvidersAfterCore"
+      ]
+    },
+    {
       "path": "docs/plans/defer-providers-and-initial-deploy.md",
       "obligation": "P-defer",
       "modelRefs": ["EdgesHeld", "CoreNeverWaitsOnProviders", "ProvidersWaitOnNotifCore"]

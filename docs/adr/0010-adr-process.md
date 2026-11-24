@@ -118,6 +118,12 @@ For the test cuts, `diffModels` maps the table models of the stack and of the de
 `tooling/stack/schema-drift.test.ts` is its existing compiled typed witness.
 It uses structural equality and introduces no custom composition, functor, or monad.
 
+> **Note 2026-11-24, S0 — provider deferral and Notification core split (DZ-99).**
+> Source: DZ-99, `formal/provider-deferral/contract.md` and PR #464.
+> `parseGraph` maps the programme, the block briefs and `RULES` to a `Graph` without effects.
+> `tooling/forecast/graph.test.ts` is its compiled typed witness.
+> It uses structural equality and introduces no custom composition, functor, or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -146,6 +152,11 @@ ADR 0006 D1 and D7 and DZ-77 govern the gate. §D4 above ratified ADR 0006, whic
 For the test cuts, the review of one listed case corresponds to the guard of `Cut`.
 Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 `formal/test-cuts/TestCuts.tla`, `formal/test-cuts/TestCuts.cfg`, and `formal/test-cuts/spec-drift.json` record the finite correspondence and controls.
+
+> **Note 2026-11-24, S0 — provider deferral and Notification core split (DZ-99).**
+> Source: DZ-99, `formal/provider-deferral/contract.md` and PR #464.
+> The W1–W4 core isolation, `B16b` Notification core split and W5 provider-after-core ordering in `parseGraph` and `simulate` correspond to `Complete` and the invariants `EdgesHeld`, `CoreNeverWaitsOnProviders`, `ProvidersWaitOnNotifCore` and `ProvidersAfterCore`.
+> `formal/provider-deferral/ProviderDeferral.tla`, `formal/provider-deferral/ProviderDeferral.cfg`, and `formal/provider-deferral/spec-drift.json` record the finite correspondence and controls.
 
 The candidate and input comparisons represent evidence drift.
 The before and after inventories represent the preservation duty of §D6.
