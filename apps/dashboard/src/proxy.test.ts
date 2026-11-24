@@ -309,6 +309,7 @@ describe("config.matcher", () => {
     ["runs the proxy for a first segment that starts with an underscore", "/_vercel", true],
     ["skips the proxy for a Next.js build asset", "/_next/static/chunks/main.js", false],
     ["skips the proxy for the Open Graph image route", "/opengraph-image", false],
+    ["skips the proxy for the dynamic /icon route", "/icon", false],
     ["skips the proxy for favicon.ico", "/favicon.ico", false],
     ["skips the proxy for icon.svg", "/icon.svg", false],
     ["skips the proxy for icon-dark.svg", "/icon-dark.svg", false],

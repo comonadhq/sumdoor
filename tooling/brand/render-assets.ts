@@ -117,12 +117,19 @@ function insideRoundedSquare(x: number, y: number, units: number, radius: number
 
 // Source: docs/product/design-system.md §6 (DZ-90: 16-unit grid for 16px and 32px favicons).
 function insideFaviconArch(x: number, y: number): boolean {
-  if (y >= 8 && y <= 12 && ((x >= 4 && x <= 6) || (x >= 10 && x <= 12))) return true;
-  if (y <= 8) {
-    const dx = x - 8;
-    const dy = y - 8;
-    const distSq = dx * dx + dy * dy;
-    return distSq >= 4 && distSq <= 16;
+  const half = BRAND_RULES.faviconArchStrokeWidth / 2;
+  const center = BRAND_RULES.faviconUnits / 2;
+  const archRadius = 3;
+  if (
+    y >= center &&
+    y <= center + 4 &&
+    (Math.abs(x - (center - archRadius)) <= half || Math.abs(x - (center + archRadius)) <= half)
+  ) {
+    return true;
+  }
+  if (y <= center) {
+    const dist = Math.hypot(x - center, y - center);
+    return dist >= archRadius - half && dist <= archRadius + half;
   }
   return false;
 }
@@ -150,8 +157,9 @@ function rasterizeMark(options: {
   readonly grid: "favicon-16" | "outline-24";
 }): Uint8Array {
   const { size, fg, bg, grid } = options;
-  const units = grid === "favicon-16" ? 16 : BRAND_RULES.markUnits;
-  const radius = grid === "favicon-16" ? 4 : BRAND_RULES.cornerRadiusUnits;
+  const units = grid === "favicon-16" ? BRAND_RULES.faviconUnits : BRAND_RULES.markUnits;
+  const radius =
+    grid === "favicon-16" ? BRAND_RULES.faviconCornerRadius : BRAND_RULES.cornerRadiusUnits;
   const samples = 4;
   const rgba = new Uint8Array(size * size * 4);
   for (let py = 0; py < size; py += 1) {

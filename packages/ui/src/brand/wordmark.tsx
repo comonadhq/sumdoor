@@ -7,16 +7,16 @@ export type WordmarkProps = Omit<HTMLAttributes<HTMLSpanElement>, "color" | "chi
   readonly decorative?: boolean;
 };
 
-const WORDMARK_CLASS =
-  "inline-block font-sans text-[22px] leading-6 font-semibold tracking-[-0.04em] text-foreground select-none";
-
 export function Wordmark({ decorative = false, className, ...props }: WordmarkProps) {
   if (decorative) {
     return (
       <span
         aria-hidden={true}
         data-slot="brand-wordmark"
-        className={cn(WORDMARK_CLASS, className)}
+        className={cn(
+          "inline-block font-sans text-[22px] leading-6 font-semibold tracking-[-0.04em] text-foreground select-none",
+          className,
+        )}
         {...props}
       >
         {WORDMARK_TEXT}
@@ -28,7 +28,10 @@ export function Wordmark({ decorative = false, className, ...props }: WordmarkPr
       role="img"
       aria-label="Nech"
       data-slot="brand-wordmark"
-      className={cn(WORDMARK_CLASS, className)}
+      className={cn(
+        "inline-block font-sans text-[22px] leading-6 font-semibold tracking-[-0.04em] text-foreground select-none",
+        className,
+      )}
       {...props}
     >
       {WORDMARK_TEXT}
