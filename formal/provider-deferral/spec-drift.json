@@ -1,0 +1,90 @@
+{
+  "version": 1,
+  "specs": ["formal/provider-deferral/contract.md"],
+  "tests": [
+    "tooling/forecast/graph.test.ts",
+    "tooling/ledger.test.ts",
+    "tooling/docs-check.test.ts"
+  ],
+  "links": [
+    {
+      "criterion": "P-defer",
+      "controls": ["P-defer"]
+    },
+    {
+      "criterion": "P-wave",
+      "controls": ["P-wave"]
+    },
+    {
+      "criterion": "P-inverse",
+      "controls": ["C-inverse"]
+    }
+  ],
+  "exemptions": [
+    {
+      "control": "C-order",
+      "kind": "shared",
+      "reason": "The B04 chain proof in formal/b04-chain links this control. This change does not touch B04 order."
+    },
+    {
+      "control": "C-edges",
+      "kind": "shared",
+      "reason": "The B04 chain proof in formal/b04-chain links this control. This change does not touch B04 edges."
+    },
+    {
+      "control": "S0-live",
+      "kind": "shared",
+      "reason": "The session-record proof in formal/session-record links this control."
+    },
+    {
+      "control": "S0-history",
+      "kind": "shared",
+      "reason": "The session-record proof in formal/session-record links this control."
+    },
+    {
+      "control": "S0-pending",
+      "kind": "shared",
+      "reason": "The session-record proof in formal/session-record links this control."
+    },
+    {
+      "control": "B03-clause",
+      "kind": "shared",
+      "reason": "The B03 proof in formal/b03 links this control."
+    },
+    {
+      "control": "B03-inverse",
+      "kind": "shared",
+      "reason": "The B03 proof in formal/b03 links this control."
+    },
+    {
+      "control": "C-mirror",
+      "kind": "shared",
+      "reason": "The B04 chain proof in formal/b04-chain links this control."
+    },
+    {
+      "control": "C-shape",
+      "kind": "shared",
+      "reason": "The B04 chain proof in formal/b04-chain links this control."
+    },
+    {
+      "control": "C-log",
+      "kind": "shared",
+      "reason": "The B04 chain proof in formal/b04-chain links this control."
+    },
+    {
+      "control": "W-live",
+      "kind": "shared",
+      "reason": "The wave-window proof in formal/wave-windows links this control."
+    },
+    {
+      "control": "W-ahead",
+      "kind": "shared",
+      "reason": "The wave-window proof in formal/wave-windows links this control."
+    },
+    {
+      "control": "W-boundary",
+      "kind": "shared",
+      "reason": "The wave-window proof in formal/wave-windows links this control."
+    }
+  ]
+}

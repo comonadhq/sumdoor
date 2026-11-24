@@ -1082,10 +1082,10 @@ describe("the live documents", () => {
     expect(deps(graph, "B04/S4")).toEqual(["B04/S2b", "B02"]);
   });
 
-  test("B16 runs S8b before S8, as its brief states", () => {
+  test("B16 runs S8b before S8, as its brief states [control:P-defer]", () => {
     const listed = parseBriefSessions("B16", brief("B16"));
     expect(brief("B16")).toContain(
-      "S1–S7, then S8b before S8 (S8's countdown reads S8b's clock columns), then S9–S11",
+      "S1–S7, then S8b before S8 (S8's countdown reads S8b's clock columns), then S11",
     );
     const swapped = listed.map((name) => (name === "S8" ? "S8b" : name === "S8b" ? "S8" : name));
     expect(listed.slice(7, 9)).toEqual(["S8", "S8b"]);
@@ -1095,9 +1095,9 @@ describe("the live documents", () => {
     );
     expect(deps(graph, "B16/S8b")?.[0]).toBe("B16/S7");
     expect(deps(graph, "B16/S8")?.[0]).toBe("B16/S8b");
-    expect(deps(graph, "B16/S9")?.[0]).toBe("B16/S8");
-    // §2 names them as `B16 (S1–S11)`; lane B queues them in the same order.
-    expect(waves).toContain("| B16 (S1–S11) → B17 |");
+    expect(deps(graph, "B16/S11")?.[0]).toBe("B16/S8");
+    // §2 names them in W5 lane B before B17 and B32.
+    expect(waves).toContain("| B16 → B17 → B32 (S1b first) |");
     const queued = graph.queues.B.filter((id) => id.startsWith("B16/")).map((id) => id.slice(4));
     expect(queued).toEqual(swapped);
   });

@@ -165,14 +165,14 @@ describe("ledger", () => {
     ]);
   });
 
-  test("a session counts in the wave it runs in: B16/S12 back in W2 moves one session from W3", () => {
+  test("a session counts in the wave it runs in: B16b/S3 back in W2 moves one session from W3 [control:P-wave]", () => {
     const [w2, w3] = [stated.wave(2), stated.wave(3)];
     expect(
       totals((text) =>
         text
-          .replace("| W2·B; S12 W3·B |", "| W2·B |")
-          .replace("| B16 (S1–S11) → B17 |", "| B16 → B17 |")
-          .replace(" → B16/S12 |", " |"),
+          .replace("| W2·B; S3 W3·B |", "| W2·B |")
+          .replace("| B16b (S1–S2) |", "| B16b |")
+          .replace(" → B16b/S3 |", " |"),
       ),
     ).toEqual([
       `${PROGRAMME}:${line()}: Totals says W2 ${w2}; §5's estimates give W2 ${w2 + 1}`,
