@@ -1,0 +1,365 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { createHash } from "node:crypto";
+import type { McpToolCallEvent } from "@nech/mcp";
+import { sql } from "drizzle-orm";
+import { Hono } from "hono";
+import { requestId } from "hono/request-id";
+import { z } from "zod";
+import {
+  asServiceRole,
+  OWNER_ID,
+  openDatabase,
+  serveJwks,
+  spaceIdOf,
+  type TestJwks,
+} from "../__tests__/harness";
+import { buildRegistry } from "../api/registry";
+import { createPrincipalResolver, jwksFrom } from "../api/resolve-principal";
+import type { AuthVariables } from "../rest/middleware/auth";
+import { mcpRouter } from "../rest/routers/mcp";
+import { appRouter } from "../trpc/routers/_app";
+
+const MODERN_META = {
+  "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+  "io.modelcontextprotocol/clientCapabilities": {},
+};
+
+const TOOLS_LIST = z.object({
+  result: z.object({
+    tools: z.array(z.object({ name: z.string() })),
+  }),
+});
+
+const TOOL_CALL = z.object({
+  result: z.object({
+    isError: z.boolean().optional(),
+    content: z.array(z.object({ type: z.literal("text"), text: z.string() })).min(1),
+  }),
+});
+
+const DISCOVER = z.object({
+  result: z.object({
+    instructions: z.string(),
+    supportedVersions: z.array(z.string()),
+  }),
+});
+
+function mcpPost(body: unknown, headers: Record<string, string>) {
+  return new Request("https://api.nech.ai/mcp", {
+    method: "POST",
+    headers: {
+      host: "api.nech.ai",
+      origin: "https://claude.ai",
+      "content-type": "application/json",
+      accept: "application/json, text/event-stream",
+      ...headers,
+    },
+    body: JSON.stringify(body),
+  });
+}
+
+async function insertKey(
+  database: ReturnType<typeof openDatabase>,
+  params: {
+    readonly userId: string;
+    readonly spaceId: string;
+    readonly scopes: readonly string[];
+    readonly disabledTools?: readonly string[];
+  },
+) {
+  const id = crypto.randomUUID();
+  const token = `nech_pat_mcp_${createHash("sha256").update(id).digest("hex").slice(0, 28)}`;
+  const hash = createHash("sha256").update(token).digest("hex");
+  const scopesSql = sql`array[${sql.join(
+    params.scopes.map((s) => sql`${s}`),
+    sql`, `,
+  )}]::text[]`;
+  const disabled = params.disabledTools ?? [];
+  const disabledSql =
+    disabled.length === 0
+      ? sql`array[]::text[]`
+      : sql`array[${sql.join(
+          disabled.map((d) => sql`${d}`),
+          sql`, `,
+        )}]::text[]`;
+  await asServiceRole(
+    database,
+    sql`insert into private.api_keys (id, user_id, space_id, name, hash, prefix, hint, scopes, disabled_tools)
+      values (${id}, ${params.userId}, ${params.spaceId}, ${`mcp-test-${id.slice(0, 8)}`}, ${hash},
+        'nech_pat_', '0000', ${scopesSql}, ${disabledSql})`,
+  );
+  return { id, token };
+}
+
+describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B05/S4) [control:MCP-filter]", () => {
+  const db = openDatabase();
+  const telemetry: McpToolCallEvent[] = [];
+  const createdKeyIds: string[] = [];
+  const doors = buildRegistry(appRouter);
+
+  let jwksServer: TestJwks;
+  let app: Hono<{ Variables: AuthVariables }>;
+  let ownerSpaceId = "";
+  let readOnlyKey = "";
+  let allKey = "";
+  let disabledUpdateKey = "";
+  let ownerJwt = "";
+
+  beforeAll(async () => {
+    jwksServer = await serveJwks();
+    ownerSpaceId = await spaceIdOf(db, OWNER_ID);
+    const { resolve } = createPrincipalResolver({
+      database: db,
+      jwks: jwksFrom({ SUPABASE_JWKS_URL: jwksServer.jwksUrl }),
+    });
+    app = new Hono<{ Variables: AuthVariables }>().use(requestId()).route(
+      "/",
+      mcpRouter({
+        database: db,
+        router: appRouter,
+        doors,
+        resolve,
+        serverUrl: "https://api.nech.ai",
+        appUrl: "https://app.nech.ai",
+        env: { NECH_ENCRYPTION_KEY: "test-encryption-key-for-mcp-filter-suite" },
+        onToolCalled: (event) => telemetry.push(event),
+        now: () => new Date("2026-11-24T12:00:00Z"),
+      }),
+    );
+
+    const readKey = await insertKey(db, {
+      userId: OWNER_ID,
+      spaceId: ownerSpaceId,
+      scopes: ["profile.read"],
+    });
+    readOnlyKey = readKey.token;
+    createdKeyIds.push(readKey.id);
+
+    const fullKey = await insertKey(db, {
+      userId: OWNER_ID,
+      spaceId: ownerSpaceId,
+      scopes: ["profile.read", "profile.write"],
+    });
+    allKey = fullKey.token;
+    createdKeyIds.push(fullKey.id);
+
+    const disabledKey = await insertKey(db, {
+      userId: OWNER_ID,
+      spaceId: ownerSpaceId,
+      scopes: ["profile.read", "profile.write"],
+      disabledTools: ["profile_update"],
+    });
+    disabledUpdateKey = disabledKey.token;
+    createdKeyIds.push(disabledKey.id);
+
+    ownerJwt = await jwksServer.sign(OWNER_ID);
+  });
+
+  afterAll(async () => {
+    for (const keyId of createdKeyIds) {
+      await asServiceRole(db, sql`delete from private.api_keys where id = ${keyId}`);
+    }
+    await jwksServer.stop();
+    await db.$client.end();
+  });
+
+  test("unauthenticated request receives 401 with byte-exact WWW-Authenticate resource_metadata challenge", async () => {
+    const res = await app.fetch(
+      mcpPost(
+        {
+          jsonrpc: "2.0",
+          id: 1,
+          method: "tools/list",
+          params: { _meta: MODERN_META },
+        },
+        {
+          "mcp-protocol-version": "2026-07-28",
+          "mcp-method": "tools/list",
+        },
+      ),
+    );
+    expect(res.status).toBe(401);
+    expect(res.headers.get("www-authenticate")).toBe(
+      'Bearer resource_metadata="https://api.nech.ai/.well-known/oauth-protected-resource", scope="read"',
+    );
+  });
+
+  test("foreign Host or Origin is refused with 403 before tool dispatch", async () => {
+    const badHost = await app.fetch(
+      mcpPost(
+        { jsonrpc: "2.0", id: 1, method: "tools/list", params: { _meta: MODERN_META } },
+        {
+          host: "evil.example",
+          authorization: `Bearer ${readOnlyKey}`,
+          "mcp-protocol-version": "2026-07-28",
+          "mcp-method": "tools/list",
+        },
+      ),
+    );
+    expect(badHost.status).toBe(403);
+
+    const badOrigin = await app.fetch(
+      mcpPost(
+        { jsonrpc: "2.0", id: 1, method: "tools/list", params: { _meta: MODERN_META } },
+        {
+          origin: "https://evil.example",
+          authorization: `Bearer ${readOnlyKey}`,
+          "mcp-protocol-version": "2026-07-28",
+          "mcp-method": "tools/list",
+        },
+      ),
+    );
+    expect(badOrigin.status).toBe(403);
+  });
+
+  test("tools/list exposes exact scope-filtered catalogue and hides disabled_tools", async () => {
+    const listFor = async (token: string) => {
+      const res = await app.fetch(
+        mcpPost(
+          { jsonrpc: "2.0", id: 1, method: "tools/list", params: { _meta: MODERN_META } },
+          {
+            authorization: `Bearer ${token}`,
+            "mcp-protocol-version": "2026-07-28",
+            "mcp-method": "tools/list",
+          },
+        ),
+      );
+      expect(res.status).toBe(200);
+      return TOOLS_LIST.parse(await res.json())
+        .result.tools.map((tool) => tool.name)
+        .sort();
+    };
+
+    expect(await listFor(readOnlyKey)).toEqual(["profile_get", "profile_options"]);
+    expect(await listFor(allKey)).toEqual(["profile_get", "profile_options", "profile_update"]);
+    expect(await listFor(disabledUpdateKey)).toEqual(["profile_get", "profile_options"]);
+    expect(await listFor(ownerJwt)).toEqual(["profile_get", "profile_options", "profile_update"]);
+  });
+
+  test("calling a scope-hidden, disabled, or unknown tool answers HTTP 403 and never 404", async () => {
+    const callTool = (token: string, name: string, args: Record<string, unknown> = {}) =>
+      app.fetch(
+        mcpPost(
+          {
+            jsonrpc: "2.0",
+            id: 2,
+            method: "tools/call",
+            params: { name, arguments: args, _meta: MODERN_META },
+          },
+          {
+            authorization: `Bearer ${token}`,
+            "mcp-protocol-version": "2026-07-28",
+            "mcp-method": "tools/call",
+            "mcp-name": name,
+          },
+        ),
+      );
+
+    const scopeHidden = await callTool(readOnlyKey, "profile_update", { fullName: "Nope" });
+    expect(scopeHidden.status).toBe(403);
+    expect(await scopeHidden.json()).toMatchObject({
+      code: "SCOPE_REQUIRED",
+      requiredScope: "profile.write",
+    });
+
+    const disabledHidden = await callTool(disabledUpdateKey, "profile_update", {
+      fullName: "Nope",
+    });
+    expect(disabledHidden.status).toBe(403);
+    expect(await disabledHidden.json()).toMatchObject({ code: "FORBIDDEN" });
+
+    const unknownHidden = await callTool(readOnlyKey, "nonexistent_tool");
+    expect(unknownHidden.status).toBe(403);
+    expect(await unknownHidden.json()).toMatchObject({ code: "FORBIDDEN" });
+  });
+
+  test("server/discover embeds instructions with date, locale, timezone, and base currency, and profile_get executes with redacted telemetry", async () => {
+    const discoverRes = await app.fetch(
+      mcpPost(
+        { jsonrpc: "2.0", id: 3, method: "server/discover", params: { _meta: MODERN_META } },
+        {
+          authorization: `Bearer ${readOnlyKey}`,
+          "mcp-protocol-version": "2026-07-28",
+          "mcp-method": "server/discover",
+        },
+      ),
+    );
+    expect(discoverRes.status).toBe(200);
+    const discover = DISCOVER.parse(await discoverRes.json());
+    expect(discover.result.instructions).toContain("2026-11-24");
+    expect(discover.result.instructions).toContain("GBP");
+
+    const beforeCount = telemetry.length;
+    const callRes = await app.fetch(
+      mcpPost(
+        {
+          jsonrpc: "2.0",
+          id: 4,
+          method: "tools/call",
+          params: { name: "profile_get", arguments: {}, _meta: MODERN_META },
+        },
+        {
+          authorization: `Bearer ${readOnlyKey}`,
+          "mcp-protocol-version": "2026-07-28",
+          "mcp-method": "tools/call",
+          "mcp-name": "profile_get",
+        },
+      ),
+    );
+    expect(callRes.status).toBe(200);
+    const call = TOOL_CALL.parse(await callRes.json());
+    expect(call.result.isError).toBeUndefined();
+    const profile: unknown = JSON.parse(call.result.content[0]?.text ?? "{}");
+    expect(profile).toMatchObject({
+      id: OWNER_ID,
+      space: { id: ownerSpaceId, baseCurrency: "GBP" },
+    });
+
+    const recorded = telemetry.slice(beforeCount);
+    expect(recorded).toHaveLength(1);
+    expect(recorded[0]).toMatchObject({
+      event: "MCP Tool Called",
+      tool: "profile_get",
+      authKind: "api_key",
+      errored: false,
+    });
+    expect(Object.keys(recorded[0] ?? {}).sort()).toEqual([
+      "authKind",
+      "durationMs",
+      "errored",
+      "event",
+      "tool",
+    ]);
+  });
+
+  test("invalid tool input returns an MCP isError result carrying the REST BAD_REQUEST error body", async () => {
+    const res = await app.fetch(
+      mcpPost(
+        {
+          jsonrpc: "2.0",
+          id: 5,
+          method: "tools/call",
+          params: {
+            name: "profile_update",
+            arguments: { homeCountry: "INVALID_COUNTRY" },
+            _meta: MODERN_META,
+          },
+        },
+        {
+          authorization: `Bearer ${allKey}`,
+          "mcp-protocol-version": "2026-07-28",
+          "mcp-method": "tools/call",
+          "mcp-name": "profile_update",
+        },
+      ),
+    );
+    expect(res.status).toBe(200);
+    const call = TOOL_CALL.parse(await res.json());
+    expect(call.result.isError).toBe(true);
+    const errBody: unknown = JSON.parse(call.result.content[0]?.text ?? "{}");
+    expect(errBody).toMatchObject({
+      code: "BAD_REQUEST",
+      error: "Invalid input",
+    });
+  });
+});

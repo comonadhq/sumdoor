@@ -19,7 +19,7 @@ The licence is confirmed from the installed package by the block named in the la
 
 | Component | Licence | Used for | Notice to keep | Confirmed at |
 |---|---|---|---|---|
-| `@modelcontextprotocol/server` 2.x | per package metadata (the npm registry declared Apache-2.0 on 2026-10-08, [R6](https://github.com/nech-ai/nech/blob/research/hono-mcp-sdk-v2/docs/research/hono-mcp-sdk-v2.md)) | the MCP server in `packages/mcp`, mounted in Hono on Bun (ADR 0011, B05) | the licence text and any NOTICE file the package ships, kept with the shipped third-party licences | B05/S4 |
+| `@modelcontextprotocol/server` 2.x | Apache-2.0 (confirmed from the installed `@modelcontextprotocol/server` 2.4.0 and its transitive `@modelcontextprotocol/core` 2.4.0: both `package.json` manifests declare `Apache-2.0`, `LICENSE` holds the Apache-2.0 text and MIT relicensing transition notice, and neither package ships a NOTICE file) | the MCP server in `packages/mcp`, mounted in Hono on Bun (ADR 0011, B05) | the licence text and any NOTICE file the package ships, kept with the shipped third-party licences | B05/S4 |
 | `@modelcontextprotocol/ext-apps` 2.x | MIT per package metadata (npm registry, 2026-10-08, [R6](https://github.com/nech-ai/nech/blob/research/hono-mcp-sdk-v2/docs/research/hono-mcp-sdk-v2.md)) | MCP Apps views `ui://nech/*` (B33) | copyright and licence notice | B33/S3 |
 | Geist, Geist Mono (`geist` 1.7.x) | SIL OFL 1.1 (confirmed from the installed `geist` 1.7.2: its `package.json` declares `SIL OPEN FONT LICENSE`, and its `LICENSE.txt` is the OFL 1.1 text under `Copyright (c) 2023 Vercel, in collaboration with basement.studio`, with no Reserved Font Name; the `EXCEPTIONS` row in `tooling/licenses.ts` reads it as `OFL-1.1`) | type for the dashboard, website, emails and CLI banner (D24, D61) | the copyright line and the OFL 1.1 text, kept with the shipped third-party licences, because `next build` ships the font files in `.next/static/media` | B06/S1 |
 | lucide (`lucide-react` 1.x) | ISC, and MIT for the icons that lucide derives from Feather (confirmed from the installed `lucide-react` 1.55.0: its `package.json` declares `ISC`, and its `LICENSE` holds the ISC notice `Copyright (c) 2026 Lucide Icons and Contributors` and the MIT notice `Copyright (c) 2013-present Cole Bemis` for the Feather icons, of which the map `packages/ui/src/components/icons.tsx` uses `check`, `search`, `x` and more) | icons (D24) | both copyright and licence notices of that `LICENSE` | B06/S1 |
@@ -38,12 +38,12 @@ The licence is confirmed from the installed package by the block named in the la
 ### 2.2 Dependency licences (generated)
 
 <!-- licenses:begin -->
-_Rendered by `bun tooling/licenses.ts --write` from `bun.lock` and an all-platform install of it; never edited by hand. Counted: the 121 packages reachable from the `dependencies` of `apps/*`, production dependencies only, transitively; Nech's own packages — its workspaces and the `file:` sources under `tooling/stubs/` — are walked through and never counted._
+_Rendered by `bun tooling/licenses.ts --write` from `bun.lock` and an all-platform install of it; never edited by hand. Counted: the 124 packages reachable from the `dependencies` of `apps/*`, production dependencies only, transitively; Nech's own packages — its workspaces and the `file:` sources under `tooling/stubs/` — are walked through and never counted._
 
 | Licence | Packages |
 |---|---|
-| MIT | 109 |
-| Apache-2.0 | 5 |
+| MIT | 110 |
+| Apache-2.0 | 7 |
 | ISC | 2 |
 | 0BSD | 1 |
 | BSD-3-Clause | 1 |
@@ -55,6 +55,8 @@ Shipped packages outside MIT, ISC, BSD-2-Clause, BSD-3-Clause, 0BSD, CC0-1.0 and
 
 | Package | Licence |
 |---|---|
+| `@modelcontextprotocol/core` | Apache-2.0 |
+| `@modelcontextprotocol/server` | Apache-2.0 |
 | `@swc/helpers` | Apache-2.0 |
 | `baseline-browser-mapping` | Apache-2.0 |
 | `caniuse-lite` | CC-BY-4.0 |

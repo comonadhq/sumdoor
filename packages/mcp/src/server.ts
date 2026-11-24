@@ -1,0 +1,98 @@
+import {
+  type CreateMcpHandlerOptions,
+  createMcpHandler,
+  type McpHandlerRequestOptions,
+  type McpRequestContext,
+  McpServer,
+} from "@modelcontextprotocol/server";
+import type { McpDescriptor } from "./descriptors";
+import {
+  guardToolRegistration,
+  type McpDoor,
+  type McpErrorTranslator,
+  type McpPrincipal,
+  type McpToolCallEvent,
+  type McpToolExecutor,
+} from "./guard";
+
+export type CreateNechMcpServerParams = {
+  readonly descriptors: readonly McpDescriptor[];
+  readonly principal: McpPrincipal;
+  readonly instructions?: string;
+  readonly execute: McpToolExecutor;
+  readonly translateError: McpErrorTranslator;
+  readonly onToolCalled?: (event: McpToolCallEvent) => void;
+  readonly door?: McpDoor;
+  readonly serverInfo?: { readonly name: string; readonly version: string };
+};
+
+const DEFAULT_SERVER_INFO = { name: "nech", version: "0.1.0" } as const;
+
+export function createNechMcpServer(params: CreateNechMcpServerParams): McpServer {
+  const server = new McpServer(
+    params.serverInfo ?? DEFAULT_SERVER_INFO,
+    params.instructions === undefined ? undefined : { instructions: params.instructions },
+  );
+  for (const descriptor of params.descriptors) {
+    guardToolRegistration({
+      server,
+      descriptor,
+      principal: params.principal,
+      execute: params.execute,
+      translateError: params.translateError,
+      onToolCalled: params.onToolCalled,
+      door: params.door,
+    });
+  }
+  return server;
+}
+
+export type NechMcpHttpHandler = {
+  readonly fetch: (request: Request, options?: McpHandlerRequestOptions) => Promise<Response>;
+  readonly close: () => Promise<void>;
+};
+
+export type NechMcpFactory = (ctx: McpRequestContext) => McpServer | Promise<McpServer>;
+
+// Source: ADR 0011 D2 (stateless per-request handler serving 2026-07-28 and 2025-11-25 via legacy: "stateless").
+export function createMcpHttpHandler(
+  factory: NechMcpFactory,
+  options?: Omit<CreateMcpHandlerOptions, "legacy">,
+): NechMcpHttpHandler {
+  const handler = createMcpHandler(factory, {
+    ...options,
+    legacy: "stateless",
+  });
+  return {
+    fetch: handler.fetch,
+    close: handler.close,
+  };
+}
+
+export type HostOriginPolicy = {
+  readonly allowedHosts: ReadonlySet<string>;
+  readonly allowedOrigins: ReadonlySet<string>;
+};
+
+export type HostOriginCheck =
+  | { readonly ok: true }
+  | { readonly ok: false; readonly reason: "host" | "origin" };
+
+export function validateMcpHostAndOrigin(
+  request: Request,
+  policy: HostOriginPolicy,
+): HostOriginCheck {
+  const rawHost = request.headers.get("host")?.trim().toLowerCase() ?? "";
+  const urlHost = URL.parse(request.url)?.host.toLowerCase() ?? "";
+  const host = rawHost !== "" ? rawHost : urlHost;
+  if (host === "" || !policy.allowedHosts.has(host)) {
+    return { ok: false, reason: "host" };
+  }
+  const origin = request.headers.get("origin");
+  if (origin !== null && origin !== "") {
+    if (!policy.allowedOrigins.has(origin.trim())) {
+      return { ok: false, reason: "origin" };
+    }
+  }
+  return { ok: true };
+}

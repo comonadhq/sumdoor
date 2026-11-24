@@ -136,6 +136,12 @@ It uses structural equality and introduces no custom composition, functor, or mo
 > `apps/api/src/__tests__/oauth-allowlist.test.ts` is their compiled typed witness.
 > They use structural equality and introduce no custom composition, functor, or monad.
 
+> **Note 2026-11-24, B05/S4 — MCP stateless handler, visibility guard, and destructive confirm tokens.**
+> Source: B05/S4, #199 and `formal/b05-mcp/contract.md`.
+> `truncateListResponse`, `sanitizeOutput`, and `resolveNameOrId` are pure functions without I/O effects.
+> `apps/api/src/mcp/limits.test.ts` is their compiled typed witness.
+> They use structural equality and introduce no custom composition, functor, or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -181,6 +187,12 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > `decideAuthorization`, `exchangeAuthorizationCode`, `exchangeRefreshToken`, and `revokeOAuthToken` correspond to `Allow`, `ExchangeCode`, `ReplayCode`, `RotateRefresh`, `ReuseRefresh`, and `RevokeToken`, and preserve `CodeRequiresOnboarding`, `CodeConcreteScopes`, `ActiveTokenRequiresUsedCode`, `SingleActiveToken`, `CompromiseRevokesAll`, and `CacheNeverHoldsRevoked`.
 > `formal/b05-oauth/OAuthLifecycle.tla`, `formal/b05-oauth/OAuthLifecycle.cfg`, and `formal/b05-oauth/spec-drift.json` record the finite correspondence and controls.
 > ADR 0011 D3 and D4 and ADR 0009 D2 govern the OAuth lifecycle; §D4 above ratified ADR 0011, which stays Proposed.
+
+> **Note 2026-11-24, B05/S4 — MCP stateless handler, visibility guard, and destructive confirm tokens.**
+> Source: B05/S4, #199 and `formal/b05-mcp/contract.md`.
+> `createNechMcpServer`, `guardToolRegistration`, `mcpRouter`, and `checkDestructiveConfirmation` correspond to `BeginRequest`, `CallVisibleRead`, `CallHiddenTool`, `CallDestructiveWithoutConfirm`, and `CallDestructiveWithConfirm`, and preserve `DisabledNeverRegistered`, `UnscopedNeverRegistered`, `HiddenNever404`, and `DestructiveRequiresConfirm`.
+> `formal/b05-mcp/McpGuard.tla`, `formal/b05-mcp/McpGuard.cfg`, and `formal/b05-mcp/spec-drift.json` record the finite correspondence and controls.
+> ADR 0011 D1, D2, D4, and D5 and ADR 0006 D6 govern the MCP server; §D4 above ratified ADR 0011 and ADR 0006, which stay Proposed.
 
 The candidate and input comparisons represent evidence drift.
 The before and after inventories represent the preservation duty of §D6.
