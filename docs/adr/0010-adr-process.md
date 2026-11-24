@@ -142,6 +142,12 @@ It uses structural equality and introduces no custom composition, functor, or mo
 > `apps/api/src/mcp/limits.test.ts` is their compiled typed witness.
 > They use structural equality and introduce no custom composition, functor, or monad.
 
+> **Note 2026-11-24, B04/S1 — Fly API packaging, health probes, redaction, and address rate limit.**
+> Source: B04/S1, #190 and `formal/b04-fly-api/contract.md`.
+> `scrubSensitiveText`, `scrubSensitiveValue`, `scrubSentryEvent`, and `shouldInitSentry` are pure functions without I/O effects.
+> `apps/api/src/__tests__/logger-redaction.test.ts` is their compiled typed witness.
+> They use structural equality and introduce no custom composition, functor, or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -193,6 +199,12 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > `createNechMcpServer`, `guardToolRegistration`, `mcpRouter`, and `checkDestructiveConfirmation` correspond to `BeginRequest`, `CallVisibleRead`, `CallHiddenTool`, `CallDestructiveWithoutConfirm`, and `CallDestructiveWithConfirm`, and preserve `DisabledNeverRegistered`, `UnscopedNeverRegistered`, `HiddenNever404`, and `DestructiveRequiresConfirm`.
 > `formal/b05-mcp/McpGuard.tla`, `formal/b05-mcp/McpGuard.cfg`, and `formal/b05-mcp/spec-drift.json` record the finite correspondence and controls.
 > ADR 0011 D1, D2, D4, and D5 and ADR 0006 D6 govern the MCP server; §D4 above ratified ADR 0011 and ADR 0006, which stay Proposed.
+
+> **Note 2026-11-24, B04/S1 — Fly API packaging, health probes, redaction, and address rate limit.**
+> Source: B04/S1, #190 and `formal/b04-fly-api/contract.md`.
+> `addressRateLimit`, `createHealthRouter`, `createApiLogger`, and `scrubSentryEvent` correspond to `CallWithoutFlyIp`, `CallWithinLimit`, `CallOverLimit`, `AdvanceWindow`, and `ProbeReady`, and preserve `MissingFlyIpUncounted`, `OverLimitNeverResolvesBearer`, `DbDownNeverReady`, and `NoSensitiveLeak`.
+> `formal/b04-fly-api/FlyApiGuard.tla`, `formal/b04-fly-api/FlyApiGuard.cfg`, and `formal/b04-fly-api/spec-drift.json` record the finite correspondence and controls.
+> ADR 0028 D3 and ADR 0005 D1 govern the address rate limit and Fly packaging; §D4 above ratified ADR 0028 and ADR 0005, which stay Proposed.
 
 The candidate and input comparisons represent evidence drift.
 The before and after inventories represent the preservation duty of §D6.

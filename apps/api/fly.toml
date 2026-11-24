@@ -1,0 +1,38 @@
+app = "nech-api"
+primary_region = "lhr"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  NODE_ENV = "production"
+  PORT = "3502"
+  NECH_API_URL = "https://api.nech.ai"
+  NECH_APP_URL = "https://app.nech.ai"
+
+[processes]
+  web = "bun apps/api/src/index.ts"
+
+[http_service]
+  internal_port = 3502
+  force_https = true
+  auto_stop_machines = "suspend"
+  auto_start_machines = true
+  min_machines_running = 1
+  processes = ["web"]
+
+  [http_service.concurrency]
+    type = "requests"
+    soft_limit = 50
+    hard_limit = 75
+
+  [[http_service.checks]]
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "10s"
+    method = "GET"
+    path = "/health"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "1gb"

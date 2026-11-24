@@ -1,5 +1,79 @@
+import type { Database } from "@nech/db";
+import {
+  dbProbe,
+  type FetchLike,
+  type ProbeResult,
+  resendProbe,
+  runProbes,
+  supabaseProbe,
+  triggerProbe,
+} from "@nech/health";
+import { sql } from "drizzle-orm";
 import { Hono } from "hono";
 
-// Liveness only: answers without touching a dependency. B04/S1 adds the build SHA,
-// `/health/ready` and `/health/dependencies`.
-export const health = new Hono().get("/health", (c) => c.json({ service: "api", status: "ok" }));
+type HealthEnv = Readonly<{
+  NECH_BUILD_SHA?: string | undefined;
+  SUPABASE_URL?: string | undefined;
+  RESEND_API_KEY?: string | undefined;
+  TRIGGER_SECRET_KEY?: string | undefined;
+}>;
+
+function shaFrom(env: HealthEnv): string {
+  const raw = env.NECH_BUILD_SHA?.trim() ?? "";
+  return raw === "" ? "dev" : raw;
+}
+
+function checksMap(results: readonly ProbeResult[]): Record<string, ProbeResult["status"]> {
+  return Object.fromEntries(results.map((result) => [result.name, result.status]));
+}
+
+export function createHealthRouter(deps: {
+  readonly database: Database;
+  readonly env: HealthEnv;
+  readonly fetchImpl?: FetchLike;
+}) {
+  const sha = shaFrom(deps.env);
+  return new Hono()
+    .get("/health", (c) => c.json({ service: "api", status: "ok", sha }))
+    .get("/health/ready", async (c) => {
+      const results = await runProbes([
+        dbProbe(() => deps.database.execute(sql`select 1`)),
+        supabaseProbe(deps.env.SUPABASE_URL, deps.fetchImpl),
+      ]);
+      const checks = checksMap(results);
+      const dbOk = checks.db === "ok";
+      const supabaseOk = checks.supabase === "ok" || checks.supabase === "not_configured";
+      const ready = dbOk && supabaseOk;
+      return c.json(
+        {
+          service: "api",
+          status: ready ? "ok" : "not_available",
+          sha,
+          checks,
+        },
+        ready ? 200 : 503,
+      );
+    })
+    .get("/health/dependencies", async (c) => {
+      const results = await runProbes([
+        resendProbe(deps.env.RESEND_API_KEY, deps.fetchImpl),
+        triggerProbe(deps.env.TRIGGER_SECRET_KEY, deps.fetchImpl),
+      ]);
+      const dependencies = checksMap(results);
+      const degraded = Object.values(dependencies).some((status) => status === "not_available");
+      return c.json({
+        service: "api",
+        status: degraded ? "degraded" : "ok",
+        sha,
+        dependencies,
+      });
+    });
+}
+
+export const health = new Hono().get("/health", (c) =>
+  c.json({
+    service: "api",
+    status: "ok",
+    sha: shaFrom({ NECH_BUILD_SHA: process.env.NECH_BUILD_SHA }),
+  }),
+);

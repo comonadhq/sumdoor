@@ -163,6 +163,7 @@ Names are fixed here and blocks cite them. **Browser** means the value is inline
 |---|---|---|---|---|---|---|
 | `NODE_ENV` | Yes (`production`) | No | No | `fly.toml [env]` | controls Sentry and the CORS floor. For authentication, see DS-3 | B04 |
 | `PORT` | Yes (`3502`) | No | No | `fly.toml [env]` | Bun `export default { port, fetch }`; the same `3502` locally (D63) and on Fly | B01 (`apps/api` reads it) · B04 (`fly.toml`) |
+| `NECH_BUILD_SHA` | No (`dev` when unset) | No | No | Docker build arg (`--build-arg NECH_BUILD_SHA=<sha>`) | git SHA returned by `GET /health` and Sentry release tag | B04 |
 | `DATABASE_URL` | Yes (DS-11). The import also throws on a value that is not a Postgres URL (`packages/db/src/client.test.ts` › `refuses a DATABASE_URL that is %s`) | Yes | No | Fly secret: the Supabase **direct** connection URL as `nech_api`, reached over IPv6; the IPv4 add-on stays off (§1.1) | the single Postgres URL; pool `max: 8` | B04 |
 | `SUPABASE_URL` | Yes | No | No | Fly secret | JWKS derivation; Storage base URL for signed URLs | B04 |
 | `SUPABASE_JWKS_URL` | Cond.: when `SUPABASE_URL` is not set | No | No | Fly secret | JWKS verification (DS-3) | B04 |

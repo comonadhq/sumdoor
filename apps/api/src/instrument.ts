@@ -1,0 +1,109 @@
+import * as Sentry from "@sentry/bun";
+import { scrubSensitiveText, scrubSensitiveValue } from "./logger";
+
+type SentryEnv = Readonly<{
+  NODE_ENV?: string | undefined;
+  SENTRY_DSN?: string | undefined;
+  NECH_BUILD_SHA?: string | undefined;
+}>;
+
+const STRIPPED_HEADERS: ReadonlySet<string> = new Set([
+  "authorization",
+  "cookie",
+  "fly-client-ip",
+  "x-forwarded-for",
+  "x-real-ip",
+  "x-internal-key",
+]);
+
+// Source: B04/S1 (Sentry runs only when NODE_ENV=production && SENTRY_DSN).
+export function shouldInitSentry(env: SentryEnv): boolean {
+  return env.NODE_ENV === "production" && (env.SENTRY_DSN?.trim() ?? "") !== "";
+}
+
+function scrubHeaders(
+  headers: Record<string, string> | undefined,
+): Record<string, string> | undefined {
+  if (headers === undefined) return undefined;
+  const cleaned: Record<string, string> = {};
+  for (const [key, value] of Object.entries(headers)) {
+    if (STRIPPED_HEADERS.has(key.toLowerCase())) continue;
+    cleaned[key] = scrubSensitiveText(value);
+  }
+  return cleaned;
+}
+
+function scrubRecord(
+  value: Record<string, unknown> | undefined,
+): Record<string, unknown> | undefined {
+  if (value === undefined) return undefined;
+  const scrubbed = scrubSensitiveValue(value);
+  return typeof scrubbed === "object" && scrubbed !== null && !Array.isArray(scrubbed)
+    ? Object.fromEntries(Object.entries(scrubbed))
+    : undefined;
+}
+
+// Source: B04/S1 (sendDefaultPii: false, scrubbing beforeSend, no Replay).
+export function scrubSentryEvent<T extends Sentry.Event>(event: T): T {
+  const next: T = { ...event };
+  if (typeof next.message === "string") {
+    next.message = scrubSensitiveText(next.message);
+  }
+  if (next.user !== undefined) {
+    next.user = next.user.id !== undefined ? { id: String(next.user.id) } : undefined;
+  }
+  if (next.request !== undefined) {
+    next.request = {
+      ...next.request,
+      cookies: undefined,
+      headers: scrubHeaders(next.request.headers),
+      query_string: undefined,
+      data: scrubSensitiveValue(next.request.data),
+    };
+  }
+  if (next.exception?.values !== undefined) {
+    next.exception = {
+      ...next.exception,
+      values: next.exception.values.map((entry) => ({
+        ...entry,
+        value: typeof entry.value === "string" ? scrubSensitiveText(entry.value) : entry.value,
+      })),
+    };
+  }
+  if (next.breadcrumbs !== undefined) {
+    next.breadcrumbs = next.breadcrumbs.map((crumb) => ({
+      ...crumb,
+      message:
+        typeof crumb.message === "string" ? scrubSensitiveText(crumb.message) : crumb.message,
+      data: scrubRecord(crumb.data),
+    }));
+  }
+  if (next.extra !== undefined) {
+    next.extra = scrubRecord(next.extra);
+  }
+  if (next.tags !== undefined) {
+    const cleanTags: Record<string, string | number | boolean> = {};
+    for (const [key, value] of Object.entries(next.tags)) {
+      if (typeof value === "string") {
+        cleanTags[key] = scrubSensitiveText(value);
+      } else if (typeof value === "number" || typeof value === "boolean") {
+        cleanTags[key] = value;
+      }
+    }
+    next.tags = cleanTags;
+  }
+  return next;
+}
+
+export function initInstrumentation(env: SentryEnv): boolean {
+  if (!shouldInitSentry(env)) return false;
+  Sentry.init({
+    dsn: env.SENTRY_DSN?.trim(),
+    release: env.NECH_BUILD_SHA?.trim() || undefined,
+    sendDefaultPii: false,
+    beforeSend: (event) => scrubSentryEvent(event),
+    integrations: (defaults) =>
+      defaults.filter((integration) => !integration.name.toLowerCase().includes("replay")),
+  });
+  return true;
+}
