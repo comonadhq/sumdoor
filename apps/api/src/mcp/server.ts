@@ -8,12 +8,13 @@ import {
   type NechMcpHttpHandler,
 } from "@nech/mcp";
 import { callTRPCProcedure } from "@trpc/server";
-import { sql } from "drizzle-orm";
-import { z } from "zod";
 import type { Door } from "../api/registry";
 import type { SpacePrincipal } from "../api/resolve-principal";
-import { asService } from "../api/roles";
 import { mcpDescriptors } from "../api/translate";
+import {
+  type McpInstructionProfile,
+  readMcpInstructionContext,
+} from "../services/access/read-contracts";
 import { createContext } from "../trpc/context";
 import type { LadderRouter } from "../trpc/init";
 import { translateMcpError } from "./error-translation";
@@ -27,11 +28,18 @@ export type McpInstructionsContext = {
   readonly baseCurrency: string | null;
 };
 
-const PROFILE_CONTEXT_ROW = z.object({
-  locale: z.string(),
-  timezone: z.string(),
-  base_currency: z.string().nullable(),
-});
+export function formatDateInTimezone(date: Date, timezone: string): string {
+  try {
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone: timezone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(date);
+  } catch {
+    return date.toISOString().slice(0, 10);
+  }
+}
 
 // Source: ADR 0011 D5 (instructions embed today's date, locale, timezone, and base currency).
 export function buildMcpInstructions(context: McpInstructionsContext): string {
@@ -46,42 +54,29 @@ export function buildMcpInstructions(context: McpInstructionsContext): string {
   ].join(" ");
 }
 
+export function resolveMcpInstructions(profile: McpInstructionProfile | null, date: Date): string {
+  const locale = profile?.locale?.trim() || "en-GB";
+  const timezone = profile?.timezone?.trim() || "UTC";
+  return buildMcpInstructions({
+    today: formatDateInTimezone(date, timezone),
+    locale,
+    timezone,
+    baseCurrency: profile?.baseCurrency ?? null,
+  });
+}
+
 async function loadInstructions(
   database: Database,
   principal: SpacePrincipal,
   now: () => Date,
 ): Promise<string> {
-  const today = now().toISOString().slice(0, 10);
+  const current = now();
   try {
-    const [row] = await asService(database, "read only", (service) =>
-      service.execute(sql`select u.locale, u.timezone, s.base_currency
-        from public.users u
-        join public.spaces s on s.owner_id = u.id
-        where u.id = ${principal.userId} and s.id = ${principal.spaceId}`),
-    );
-    const parsed = PROFILE_CONTEXT_ROW.safeParse(row);
-    if (parsed.success) {
-      return buildMcpInstructions({
-        today,
-        locale: parsed.data.locale,
-        timezone: parsed.data.timezone,
-        baseCurrency: parsed.data.base_currency,
-      });
-    }
+    const profile = await readMcpInstructionContext(database, principal);
+    return resolveMcpInstructions(profile, current);
   } catch {
-    return buildMcpInstructions({
-      today,
-      locale: "en-GB",
-      timezone: "UTC",
-      baseCurrency: null,
-    });
+    return resolveMcpInstructions(null, current);
   }
-  return buildMcpInstructions({
-    today,
-    locale: "en-GB",
-    timezone: "UTC",
-    baseCurrency: null,
-  });
 }
 
 export type McpRequestBinding = {

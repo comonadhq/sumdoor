@@ -1,0 +1,42 @@
+import type { Database } from "@nech/db";
+import { sql } from "drizzle-orm";
+import { z } from "zod";
+import type { SpacePrincipal } from "../../api/resolve-principal";
+import { rlsContextStatement } from "../../api/roles";
+
+export type McpInstructionProfile = {
+  readonly locale: string | null;
+  readonly timezone: string | null;
+  readonly baseCurrency: string | null;
+};
+
+const INSTRUCTION_PROFILE_ROW = z.object({
+  locale: z.string().nullable(),
+  timezone: z.string().nullable(),
+  base_currency: z.string().nullable(),
+});
+
+// Source: AGENTS.md §5–§6 (published Access read contract executed inside an RLS-bound transaction).
+export async function readMcpInstructionContext(
+  database: Database,
+  principal: SpacePrincipal,
+): Promise<McpInstructionProfile | null> {
+  const [row] = await database.transaction(
+    async (tx) => {
+      await tx.execute(rlsContextStatement(principal));
+      return tx.execute(sql`select u.locale, u.timezone, s.base_currency
+        from public.users u
+        join public.spaces s on s.owner_id = u.id
+        where u.id = ${principal.userId} and s.id = ${principal.spaceId}`);
+    },
+    { accessMode: "read only" },
+  );
+  if (row === undefined) return null;
+  const parsed = INSTRUCTION_PROFILE_ROW.safeParse(row);
+  if (!parsed.success) return null;
+  return {
+    locale: parsed.data.locale,
+    timezone: parsed.data.timezone,
+    baseCurrency: parsed.data.base_currency,
+  };
+}

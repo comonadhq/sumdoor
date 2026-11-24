@@ -108,6 +108,11 @@
       "modelRefs": ["HiddenNever404", "DisabledNeverRegistered", "UnscopedNeverRegistered"]
     },
     {
+      "path": "apps/api/src/services/access/read-contracts.ts",
+      "obligation": "MCP-filter",
+      "modelRefs": ["DisabledNeverRegistered", "UnscopedNeverRegistered"]
+    },
+    {
       "path": "tooling/mcp-boundaries.test.ts",
       "obligation": "MCP-boundaries",
       "modelRefs": ["DisabledNeverRegistered", "UnscopedNeverRegistered"]
@@ -258,7 +263,7 @@
     "typedWitness": "apps/api/src/mcp/limits.test.ts"
   },
   "abstraction": {
-    "hides": "SDK v2 per-request transport lifecycle, StandardSchema JSON Schema wrapping, WeakMap request binding, HKDF confirm-token signing, and output key projection.",
+    "hides": "SDK v2 per-request transport lifecycle, StandardSchema JSON Schema wrapping, authInfo request binding, HKDF confirm-token signing, and output key projection.",
     "callersKnow": [
       "SDK-agnostic JSON descriptors produced by buildRegistry and mcpDescriptors.",
       "Scope-filtered tools/list, HTTP 403 refusal for hidden or unknown tools, and 2026-07-28/2025-11-25 HTTP handling at /mcp.",

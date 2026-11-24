@@ -7,6 +7,7 @@ import { requestId } from "hono/request-id";
 import { z } from "zod";
 import {
   asServiceRole,
+  OTHER_ID,
   OWNER_ID,
   openDatabase,
   serveJwks,
@@ -17,7 +18,9 @@ import { buildRegistry } from "../api/registry";
 import { createPrincipalResolver, jwksFrom } from "../api/resolve-principal";
 import type { AuthVariables } from "../rest/middleware/auth";
 import { mcpRouter } from "../rest/routers/mcp";
+import { readMcpInstructionContext } from "../services/access/read-contracts";
 import { appRouter } from "../trpc/routers/_app";
+import { formatDateInTimezone, resolveMcpInstructions } from "./server";
 
 const MODERN_META = {
   "io.modelcontextprotocol/protocolVersion": "2026-07-28",
@@ -473,5 +476,38 @@ describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B
       ),
     );
     expect(batchHidden.status).toBe(403);
+  });
+
+  test("instruction context preserves baseCurrency when locale/timezone are null, formats date in User timezone, and enforces RLS", async () => {
+    expect(formatDateInTimezone(new Date("2026-11-25T00:30:00Z"), "America/Los_Angeles")).toBe(
+      "2026-11-24",
+    );
+    expect(formatDateInTimezone(new Date("2026-11-25T00:30:00Z"), "Invalid/Zone")).toBe(
+      "2026-11-25",
+    );
+
+    const withNullLocaleTz = resolveMcpInstructions(
+      { locale: null, timezone: null, baseCurrency: "GBP" },
+      new Date("2026-11-25T00:30:00Z"),
+    );
+    expect(withNullLocaleTz).toContain("Space base currency: GBP.");
+    expect(withNullLocaleTz).toContain("User locale: en-GB.");
+    expect(withNullLocaleTz).toContain("User timezone: UTC.");
+    expect(withNullLocaleTz).toContain("Today is 2026-11-25.");
+
+    const withLosAngeles = resolveMcpInstructions(
+      { locale: "en-US", timezone: "America/Los_Angeles", baseCurrency: "USD" },
+      new Date("2026-11-25T00:30:00Z"),
+    );
+    expect(withLosAngeles).toContain("Today is 2026-11-24.");
+    expect(withLosAngeles).toContain("Space base currency: USD.");
+
+    const crossSpace = await readMcpInstructionContext(db, {
+      kind: "user",
+      userId: OTHER_ID,
+      spaceId: ownerSpaceId,
+      aal: "aal1",
+    });
+    expect(crossSpace).toBeNull();
   });
 });
