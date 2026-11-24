@@ -159,6 +159,7 @@ describe("OAuth authorize and PKCE token exchange", () => {
         code_challenge: CHALLENGE,
         code_challenge_method: "S256",
         scope: "profile.read",
+        resource: null,
         decision: "deny",
       }),
     });

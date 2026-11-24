@@ -461,7 +461,7 @@ type AuthorizationQuery = {
   readonly state?: string | undefined;
   readonly code_challenge?: string | undefined;
   readonly code_challenge_method?: string | undefined;
-  readonly resource?: string | undefined;
+  readonly resource?: string | null | undefined;
 };
 
 async function validateAuthorizationInput(
@@ -576,7 +576,7 @@ const DECISION_BODY = z.object({
   state: z.string().optional(),
   code_challenge: z.string().optional(),
   code_challenge_method: z.string().optional(),
-  resource: z.string().optional(),
+  resource: z.string().nullish(),
   decision: z.enum(["allow", "deny"]),
   granted_scopes: z.array(z.string()).optional(),
 });
