@@ -8,6 +8,8 @@ import { createPrincipalResolver, jwksFrom } from "./api/resolve-principal";
 import { apiCors } from "./cors";
 import { type AuthVariables, bearerAuth } from "./rest/middleware/auth";
 import { restRouter } from "./rest/router";
+import { oauthRouter } from "./rest/routers/oauth";
+import { bearerChallenge, wellKnownRouter } from "./rest/routers/well-known";
 import { health } from "./routes/health";
 import { createContext } from "./trpc/context";
 import type { LadderRouter } from "./trpc/init";
@@ -16,8 +18,9 @@ type AppEnv = Parameters<typeof apiCors>[0] &
   Parameters<typeof jwksFrom>[0] &
   Readonly<{ INTERNAL_API_KEY?: string | undefined; NECH_API_URL?: string | undefined }>;
 
-// Source: docs/DEPLOYMENT.md §5, the NECH_API_URL rows.
+// Source: docs/DEPLOYMENT.md §5, the NECH_API_URL and NECH_APP_URL rows.
 const DEFAULT_API_URL = "http://localhost:3502";
+const DEFAULT_APP_URL = "http://localhost:3501";
 
 const isBlank = (value: string | undefined) => value === undefined || value.trim() === "";
 
@@ -41,9 +44,11 @@ export function createApp(deps: {
   const { database, env, router } = deps;
   const doors = buildRegistry(router);
   logMissingEnv(env);
-  const { resolve } = createPrincipalResolver({ database, jwks: jwksFrom(env) });
+  const { resolve, evict } = createPrincipalResolver({ database, jwks: jwksFrom(env) });
   const apiUrl = env.NECH_API_URL?.trim();
   const serverUrl = apiUrl === undefined || apiUrl === "" ? DEFAULT_API_URL : apiUrl;
+  const rawAppUrl = env.NECH_APP_URL?.trim();
+  const appUrl = rawAppUrl === undefined || rawAppUrl === "" ? DEFAULT_APP_URL : rawAppUrl;
   return new Hono<{ Variables: AuthVariables }>()
     .onError((error, c) => {
       const { status, body } = refusalOfThrown(error, {
@@ -61,7 +66,19 @@ export function createApp(deps: {
     .use(apiCors(env))
     .use(requestId())
     .route("/", health)
+    .route("/", wellKnownRouter({ serverUrl, appUrl }))
+    .route("/", oauthRouter({ database, resolve, evict, serverUrl, appUrl, env }))
     .route("/", restRouter({ database, router, doors, resolve, serverUrl }))
+    .use("/mcp", bearerAuth(resolve, { serverUrl }))
+    .all("/mcp", (c) => {
+      if (c.get("principal") === null) {
+        const { status, body } = refusal({ code: "UNAUTHORIZED" }, c.get("requestId"));
+        c.header("WWW-Authenticate", bearerChallenge(serverUrl, "read"));
+        return c.json(body, status);
+      }
+      const { status, body } = refusal({ code: "NOT_FOUND" }, c.get("requestId"));
+      return c.json(body, status);
+    })
     .use("/trpc/*", bearerAuth(resolve))
     .all("/trpc/*", (c) =>
       fetchRequestHandler({
