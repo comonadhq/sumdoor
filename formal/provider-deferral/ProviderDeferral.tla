@@ -1,19 +1,35 @@
 ------------------------------ MODULE ProviderDeferral ------------------------------
 EXTENDS Naturals, Sequences
 
-CoreBlocks == {"B09", "B16b", "B18", "B20", "B21", "B23", "B24", "B25core", "B26", "B27", "B28", "B29", "B30", "B31"}
-ProviderBlocks == {"B13", "B16", "B17", "B25prov", "B32"}
+CoreBlocks == {
+  "B09", "B16b", "B18", "B20", "B21", "B23", "B24",
+  "B25core", "B26", "B27core", "B28", "B29", "B30", "B31"
+}
+ProviderBlocks == {"B13", "T40", "B16", "B17", "B25prov", "B27prov", "B32"}
 AllBlocks == CoreBlocks \cup ProviderBlocks
 
 Deps(b) ==
-  CASE b = "B20" -> {"B16b"}
+  CASE b = "B09" -> {}
+    [] b = "B16b" -> {}
+    [] b = "B18" -> {"B09"}
+    [] b = "B21" -> {"B09"}
+    [] b = "B20" -> {"B16b", "B18"}
+    [] b = "B23" -> {"B20"}
+    [] b = "B24" -> {"B18", "B20", "B21", "B23"}
     [] b = "B25core" -> {"B16b"}
-    [] b = "B29" -> {"B16b"}
+    [] b = "B26" -> {"B20"}
+    [] b = "B27core" -> {"B23"}
+    [] b = "B28" -> {"B18", "B20"}
+    [] b = "B29" -> {"B16b", "B18", "B20", "B21", "B23", "B24"}
     [] b = "B30" -> {"B25core"}
-    [] b = "B16" -> {"B13", "B16b"}
+    [] b = "B31" -> {"B21"}
+    [] b = "B13" -> {}
+    [] b = "T40" -> {"B09", "B13"}
+    [] b = "B16" -> {"B13", "T40", "B16b"}
     [] b = "B17" -> {"B13", "B16", "B16b"}
     [] b = "B25prov" -> {"B16"}
-    [] b = "B32" -> {"B13", "B16", "B17", "B25prov", "B31"}
+    [] b = "B27prov" -> {"B13", "B16", "B27core"}
+    [] b = "B32" -> {"B13", "B16", "B17", "B18", "B21", "B25core", "B25prov", "B31"}
     [] OTHER -> {}
 
 VARIABLES done

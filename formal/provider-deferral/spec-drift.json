@@ -12,6 +12,14 @@
       "controls": ["P-defer"]
     },
     {
+      "criterion": "P-core-no-providers",
+      "controls": ["P-core-no-providers"]
+    },
+    {
+      "criterion": "P-notif-core",
+      "controls": ["P-notif-core"]
+    },
+    {
       "criterion": "P-wave",
       "controls": ["P-wave"]
     },

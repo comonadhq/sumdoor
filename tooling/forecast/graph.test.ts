@@ -1096,7 +1096,6 @@ describe("the live documents", () => {
     expect(deps(graph, "B16/S8b")?.[0]).toBe("B16/S7");
     expect(deps(graph, "B16/S8")?.[0]).toBe("B16/S8b");
     expect(deps(graph, "B16/S11")?.[0]).toBe("B16/S8");
-    // §2 names them in W5 lane B before B17 and B32.
     expect(waves).toContain("| B16 → B17 → B32 (S1b first) |");
     const queued = graph.queues.B.filter((id) => id.startsWith("B16/")).map((id) => id.slice(4));
     expect(queued).toEqual(swapped);
@@ -1181,6 +1180,70 @@ describe("the live documents", () => {
     expect(m4).not.toContain("B24/S10");
     expect(m4).toContain("B24/S9");
     expect(graph.milestones.find((one) => one.id === "M5")?.members).toContain("B24");
+  });
+
+  test("no W0–W4 session waits directly or transitively on a W5 provider session or T40 [control:P-core-no-providers]", () => {
+    const byId = new Map(graph.sessions.map((one) => [one.id, one]));
+    const byBlock = new Map<string, string[]>();
+    for (const one of graph.sessions) {
+      const list = byBlock.get(one.block) ?? [];
+      list.push(one.id);
+      byBlock.set(one.block, list);
+    }
+    const transitiveDeps = (rootId: string): Set<string> => {
+      const seen = new Set<string>();
+      const stack = [...(byId.get(rootId)?.deps ?? [])];
+      while (stack.length > 0) {
+        const dep = stack.pop();
+        if (dep === undefined) continue;
+        const targets = byId.has(dep) ? [dep] : (byBlock.get(dep) ?? []);
+        for (const target of targets) {
+          if (seen.has(target)) continue;
+          seen.add(target);
+          for (const next of byId.get(target)?.deps ?? []) stack.push(next);
+        }
+      }
+      return seen;
+    };
+    const w5Sessions = new Set(graph.sessions.filter((one) => one.wave === 5).map((one) => one.id));
+    for (const id of ["B13/S1", "B16/S1", "B17/S1", "B25/S11", "B25/S12", "B27/S13", "B32/S1"]) {
+      expect(w5Sessions.has(id)).toBe(true);
+    }
+    const violations = graph.sessions
+      .filter((one) => one.wave < 5)
+      .flatMap((one) =>
+        [...transitiveDeps(one.id)]
+          .filter((dep) => w5Sessions.has(dep))
+          .map((dep) => `${one.id} -> ${dep}`),
+      );
+    expect(violations).toEqual([]);
+    expect(graph.tickets.find((one) => one.code === "T40")?.gates).toEqual(["B16"]);
+    // Positive control: planting a W5 dependency onto B09 surfaces as a violation.
+    const planted = parseGraph(
+      PROGRAMME.replace(
+        "| [B09](./blocks/B09.md) | Transactions table, sheet, filters, bulk bar, cmdk search, export job + `export_transactions`, onboarding wizard content | W1·A; S7–S9 W1·C | 9 | B06,",
+        "| [B09](./blocks/B09.md) | Transactions table, sheet, filters, bulk bar, cmdk search, export job + `export_transactions`, onboarding wizard content | W1·A; S7–S9 W1·C | 9 | B13/S5, B06,",
+      ),
+      BRIEFS,
+    );
+    expect(deps(planted, "B09/S1")).toContain("B13/S5");
+  });
+
+  test("B16b lands Notification core in W2/W3 ahead of W3/W4 consumers and W5 provider notices [control:P-notif-core]", () => {
+    const b16b = graph.sessions.filter((one) => one.block === "B16b");
+    expect(b16b.map((one) => `${one.name}:W${one.wave}·${one.lane}`)).toEqual([
+      "S1:W2·B",
+      "S2:W2·B",
+      "S3:W3·B",
+    ]);
+    expect(deps(graph, "B16/S8")).toContain("B16b/S2");
+    expect(deps(graph, "B17/S8")).toContain("B16b/S2");
+    expect(deps(graph, "B20/S1")).toContain("B16b/S2");
+    expect(deps(graph, "B25/S2")).toContain("B16b/S2");
+    expect(deps(graph, "B29/S1")).toContain("B16b");
+    expect(deps(graph, "B20/S1")?.some((dep) => dep.startsWith("B16/"))).toBe(false);
+    expect(deps(graph, "B25/S2")?.some((dep) => dep.startsWith("B16/"))).toBe(false);
+    expect(deps(graph, "B29/S1")?.includes("B16")).toBe(false);
   });
 
   test("every ticket a Depends on cell names is in the graph, and no decision is", () => {
