@@ -581,11 +581,54 @@ const DECISION_BODY = z.object({
   granted_scopes: z.array(z.string()).optional(),
 });
 
+async function recordClientAuthorised(
+  database: Database,
+  input: {
+    readonly clientId: string;
+    readonly clientName: string;
+    readonly userId: string;
+    readonly spaceId: string;
+    readonly scopes: readonly string[];
+    readonly resource: string | null;
+    readonly requestId: string;
+  },
+): Promise<void> {
+  await asService(database, "read write", async (service) => {
+    await lockClientGrant(service, input.clientId, input.userId, input.spaceId);
+    const existing = await service.execute(sql`select 1 as found
+      from private.platform_audit
+      where door = 'oauth.authorize'
+        and target_kind = 'oauth_client'
+        and target_id = ${input.clientId}
+        and space_id = ${input.spaceId}::uuid
+      limit 1`);
+    if (existing.length > 0) return;
+    const payload = JSON.stringify({
+      event: "oauth.client_authorised",
+      clientId: input.clientId,
+      clientName: input.clientName,
+      scopes: input.scopes,
+      resource: input.resource,
+    });
+    await service.execute(sql`select private.record_platform_operation(
+      null,
+      'oauth.authorize',
+      'oauth_client',
+      ${input.clientId},
+      ${input.spaceId}::uuid,
+      null,
+      ${payload}::jsonb,
+      ${input.requestId}
+    )`);
+  });
+}
+
 export async function decideAuthorization(
   database: Database,
   principal: UserPrincipal,
   issuer: string,
   rawBody: unknown,
+  requestId = "unknown",
 ): Promise<AuthorizationDecisionResult> {
   const parsed = DECISION_BODY.safeParse(rawBody);
   if (!parsed.success) {
@@ -653,6 +696,16 @@ export async function decideAuthorization(
   });
 
   if (!issued) return { ok: false, kind: "onboarding_incomplete" };
+
+  await recordClientAuthorised(database, {
+    clientId: preview.client.clientId,
+    clientName: preview.client.name,
+    userId: principal.userId,
+    spaceId: principal.spaceId,
+    scopes: grantedList,
+    resource: preview.resource,
+    requestId,
+  });
 
   const redirect = new URL(preview.client.redirectUri);
   redirect.searchParams.set("code", code);

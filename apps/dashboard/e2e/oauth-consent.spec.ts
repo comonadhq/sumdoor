@@ -1,0 +1,168 @@
+import { createHash, randomUUID } from "node:crypto";
+import { expect } from "@playwright/test";
+import { z } from "zod";
+import { lane } from "./lane";
+import { signInWithLink, test } from "./sign-in";
+
+const stack = lane();
+const VERIFIER = "e2e_consent_verifier_abcdefghijklmnopqrstuvwxyz_0123456789";
+const CHALLENGE = createHash("sha256").update(VERIFIER, "ascii").digest("base64url");
+const CALLBACK_URI = "http://127.0.0.1:41999/callback";
+
+const REGISTERED = z.object({ client_id: z.string().min(1) });
+const AS_METADATA = z.object({ issuer: z.string().min(1) });
+
+async function issuerOf(
+  request: Parameters<Parameters<typeof test>[2]>[0]["request"],
+): Promise<string> {
+  const res = await request.get(new URL("/.well-known/oauth-authorization-server", stack.api).href);
+  expect(res.status()).toBe(200);
+  return AS_METADATA.parse(await res.json()).issuer;
+}
+
+async function registerClient(
+  request: Parameters<Parameters<typeof test>[2]>[0]["request"],
+  name: string,
+  scope = "all",
+): Promise<string> {
+  const res = await request.post(new URL("/oauth/register", stack.api).href, {
+    data: {
+      client_name: name,
+      redirect_uris: [CALLBACK_URI],
+      token_endpoint_auth_method: "none",
+      scope,
+    },
+  });
+  expect(res.status()).toBe(201);
+  return REGISTERED.parse(await res.json()).client_id;
+}
+
+function authorizePath(clientId: string, overrides: Record<string, string> = {}): string {
+  const params = new URLSearchParams({
+    client_id: clientId,
+    redirect_uri: CALLBACK_URI,
+    response_type: "code",
+    scope: "all",
+    state: `st-${randomUUID().slice(0, 8)}`,
+    code_challenge: CHALLENGE,
+    code_challenge_method: "S256",
+    ...overrides,
+  });
+  return `/oauth/authorize?${params.toString()}`;
+}
+
+test.describe("OAuth consent page (B05/S3b)", { tag: "@lane:spine" }, () => {
+  test("anonymous visit redirects to /login?next= and returns to consent after sign-in", async ({
+    page,
+    request,
+  }) => {
+    const clientId = await registerClient(request, "E2E Consent Client");
+    const target = authorizePath(clientId);
+    await page.goto(target);
+    await expect(page).toHaveURL(new RegExp(`^${stack.dashboard.origin}/login\\?next=`));
+    const loginUrl = new URL(page.url());
+    expect(loginUrl.searchParams.get("next")).toBe(target);
+  });
+
+  test("Allow pre-selects read, redirects with code, state and iss, and exchanges for a read-scoped token", async ({
+    page,
+    request,
+  }) => {
+    const clientId = await registerClient(request, "E2E Claude Client");
+    await signInWithLink(stack, page, "owner@nech.localhost");
+
+    const landed: string[] = [];
+    await page.route(`${CALLBACK_URI}**`, async (route) => {
+      landed.push(route.request().url());
+      await route.fulfill({ status: 200, contentType: "text/plain", body: "callback received" });
+    });
+
+    const state = `st-allow-${randomUUID().slice(0, 8)}`;
+    await page.goto(authorizePath(clientId, { state }));
+
+    await expect(page.getByRole("heading", { name: "Authorize E2E Claude Client" })).toBeVisible();
+    await expect(page.getByText("127.0.0.1:41999")).toBeVisible();
+    await expect(page.getByRole("checkbox", { name: "Read access" })).toBeChecked();
+    await expect(page.getByRole("checkbox", { name: "Read and write access" })).not.toBeChecked();
+
+    await page.getByRole("button", { name: "Allow", exact: true }).click();
+    await expect.poll(() => landed.length).toBe(1);
+
+    const expectedIssuer = await issuerOf(request);
+    const callbackUrl = new URL(landed[0] ?? "");
+    const code = callbackUrl.searchParams.get("code") ?? "";
+    expect(code.startsWith("nech_code_")).toBe(true);
+    expect(callbackUrl.searchParams.get("state")).toBe(state);
+    expect(callbackUrl.searchParams.get("iss")).toBe(expectedIssuer);
+
+    const tokenRes = await request.post(new URL("/oauth/token", stack.api).href, {
+      form: {
+        grant_type: "authorization_code",
+        code,
+        redirect_uri: CALLBACK_URI,
+        client_id: clientId,
+        code_verifier: VERIFIER,
+      },
+    });
+    expect(tokenRes.status()).toBe(200);
+    const { access_token: accessToken } = z
+      .object({ access_token: z.string() })
+      .parse(await tokenRes.json());
+
+    const profileRes = await request.get(new URL("/v1/profile", stack.api).href, {
+      headers: { authorization: `Bearer ${accessToken}` },
+    });
+    expect(profileRes.status()).toBe(200);
+    expect(await profileRes.json()).toMatchObject({ email: "owner@nech.localhost" });
+
+    const writeRes = await request.patch(new URL("/v1/profile", stack.api).href, {
+      headers: { authorization: `Bearer ${accessToken}` },
+      data: { fullName: "Blocked Write" },
+    });
+    expect(writeRes.status()).toBe(403);
+  });
+
+  test("Deny redirects with error=access_denied, state and iss", async ({ page, request }) => {
+    const clientId = await registerClient(request, "E2E Deny Client");
+    await signInWithLink(stack, page, "other@nech.localhost");
+
+    const landed: string[] = [];
+    await page.route(`${CALLBACK_URI}**`, async (route) => {
+      landed.push(route.request().url());
+      await route.fulfill({ status: 200, contentType: "text/plain", body: "denied" });
+    });
+
+    const state = `st-deny-${randomUUID().slice(0, 8)}`;
+    await page.goto(authorizePath(clientId, { state }));
+    await page.getByRole("button", { name: "Deny", exact: true }).click();
+    await expect.poll(() => landed.length).toBe(1);
+
+    const expectedIssuer = await issuerOf(request);
+    const callbackUrl = new URL(landed[0] ?? "");
+    expect(callbackUrl.searchParams.get("error")).toBe("access_denied");
+    expect(callbackUrl.searchParams.get("state")).toBe(state);
+    expect(callbackUrl.searchParams.get("iss")).toBe(expectedIssuer);
+  });
+
+  test("unknown client and mismatched redirect render an error state and never navigate away", async ({
+    page,
+    request,
+  }) => {
+    const clientId = await registerClient(request, "E2E Bad Redirect Client");
+    await signInWithLink(stack, page, "owner@nech.localhost");
+
+    await page.goto(authorizePath("nech_client_does_not_exist"));
+    await expect(
+      page.getByRole("heading", { name: "Invalid authorization request" }),
+    ).toBeVisible();
+    await expect(page.locator("main [role=alert]")).toBeVisible();
+    expect(new URL(page.url()).pathname).toBe("/oauth/authorize");
+
+    await page.goto(authorizePath(clientId, { redirect_uri: "https://evil.example/steal" }));
+    await expect(
+      page.getByRole("heading", { name: "Invalid authorization request" }),
+    ).toBeVisible();
+    await expect(page.locator("main [role=alert]")).toBeVisible();
+    expect(new URL(page.url()).pathname).toBe("/oauth/authorize");
+  });
+});
