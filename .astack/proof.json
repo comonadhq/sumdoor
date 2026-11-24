@@ -99,9 +99,19 @@
       "modelRefs": ["GalleryTokenSetComplete"]
     },
     {
+      "path": "packages/ui/gallery/*",
+      "obligation": "gallery-gates",
+      "modelRefs": ["GalleryTokenSetComplete"]
+    },
+    {
       "path": "packages/ui/package.json",
       "obligation": "gallery-gates",
       "modelRefs": ["ChartMotionGuarded", "GalleryTokenSetComplete"]
+    },
+    {
+      "path": "packages/ui/tsconfig.json",
+      "obligation": "gallery-gates",
+      "modelRefs": ["GalleryTokenSetComplete"]
     },
     {
       "path": "packages/ui/src/charts/*",

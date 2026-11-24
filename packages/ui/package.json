@@ -10,6 +10,7 @@
     "./brand/*": "./src/brand/*.tsx",
     "./charts/palette": "./src/charts/palette.ts",
     "./charts/*": "./src/charts/*.tsx",
+    "./gallery/tokens": "./gallery/tokens.ts",
     "./styles/gallery": "./src/styles/gallery.ts",
     "./styles/tokens": "./src/styles/tokens.ts",
     "./globals.css": "./src/styles/globals.css",

@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { Lockup, Mark, Wordmark } from "@nech/ui/brand";
 import { Amount } from "@nech/ui/components/amount";
 import { Button } from "@nech/ui/components/button";
@@ -7,7 +5,7 @@ import { EmptyState } from "@nech/ui/components/empty-state";
 import { Kbd } from "@nech/ui/components/kbd";
 import { LogoImg } from "@nech/ui/components/logo-img";
 import { StatusChip } from "@nech/ui/components/status-chip";
-import { buildTokenGallery } from "@nech/ui/styles/gallery";
+import { TOKEN_GALLERY_ROWS } from "@nech/ui/gallery/tokens";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { canAccessDesignSystem } from "../../../../components/design-system/access";
@@ -56,13 +54,6 @@ const CURRENCY_FIXTURES = [
   },
 ] as const;
 
-function readGlobalsCss(): string {
-  return readFileSync(
-    join(process.cwd(), "..", "..", "packages", "ui", "src", "styles", "globals.css"),
-    "utf8",
-  );
-}
-
 const PLATFORM_ADMIN_VERIFIED = false;
 
 export default async function DesignSystemPage() {
@@ -76,7 +67,7 @@ export default async function DesignSystemPage() {
     notFound();
   }
 
-  const tokenRows = buildTokenGallery(readGlobalsCss());
+  const tokenRows = TOKEN_GALLERY_ROWS;
 
   return (
     <main className="mx-auto max-w-6xl space-y-10 px-4 py-8 sm:px-6">
