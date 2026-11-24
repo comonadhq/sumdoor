@@ -344,4 +344,84 @@ describe("OAuth authorize and PKCE token exchange", () => {
     });
     expect(tokenConsent.status).toBe(403);
   });
+
+  test("DCR client with read preset expands scopes so /v1/profile GET succeeds and PATCH is 403 [control:OA-preset]", async () => {
+    const served = app();
+    const regRes = await served.request("/oauth/register", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        client_name: "PKCE Preset Client",
+        redirect_uris: [REDIRECT_URI],
+      }),
+    });
+    expect(regRes.status).toBe(201);
+    const { client_id: presetClientId } = z
+      .object({ client_id: z.string() })
+      .parse(await regRes.json());
+    try {
+      const allowRes = await served.request("/oauth/authorize", {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${ownerJwt}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          client_id: presetClientId,
+          redirect_uri: REDIRECT_URI,
+          state: "st-preset",
+          code_challenge: CHALLENGE,
+          code_challenge_method: "S256",
+          scope: "read",
+          decision: "allow",
+          granted_scopes: ["read"],
+        }),
+      });
+      expect(allowRes.status).toBe(200);
+      const code =
+        new URL(REDIRECT_RESPONSE.parse(await allowRes.json()).redirectUrl).searchParams.get(
+          "code",
+        ) ?? "";
+      const tokenRes = await served.request("/oauth/token", {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          grant_type: "authorization_code",
+          code,
+          redirect_uri: REDIRECT_URI,
+          client_id: presetClientId,
+          code_verifier: VERIFIER,
+        }).toString(),
+      });
+      expect(tokenRes.status).toBe(200);
+      const tokens = TOKEN_RESPONSE.parse(await tokenRes.json());
+      expect(tokens.scope.split(" ")).toContain("profile.read");
+      expect(tokens.scope.split(" ")).not.toContain("profile.write");
+      expect(tokens.scope.split(" ")).not.toContain("merchants.admin");
+
+      const getProfile = await served.request("/v1/profile", {
+        headers: { authorization: `Bearer ${tokens.access_token}` },
+      });
+      expect(getProfile.status).toBe(200);
+
+      const patchProfile = await served.request("/v1/profile", {
+        method: "PATCH",
+        headers: {
+          authorization: `Bearer ${tokens.access_token}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ fullName: "Blocked Read Alias" }),
+      });
+      expect(patchProfile.status).toBe(403);
+      expect(await patchProfile.json()).toMatchObject({
+        code: "SCOPE_REQUIRED",
+        requiredScope: "profile.write",
+      });
+    } finally {
+      await asServiceRole(
+        database,
+        sql`delete from private.oauth_clients where client_id = ${presetClientId}`,
+      );
+    }
+  });
 });

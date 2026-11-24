@@ -277,14 +277,18 @@ function parseGrantableScopeString(raw: string): readonly (Scope | ScopeAlias)[]
   return toGrantableTokens(parts);
 }
 
+function expandGrantable(tokens: readonly (Scope | ScopeAlias)[]): Scope[] {
+  return expandScopes(tokens).filter((scope) => !NON_GRANTABLE_SCOPES.has(scope));
+}
+
 function isSubsetOfGranted(
   candidate: readonly (Scope | ScopeAlias)[],
   allowed: readonly string[],
 ): boolean {
   const allowedTokens = toGrantableTokens(allowed);
   if (allowedTokens === null) return false;
-  const allowedExpanded = new Set(expandScopes(allowedTokens));
-  const candidateExpanded = expandScopes(candidate);
+  const allowedExpanded = new Set(expandGrantable(allowedTokens));
+  const candidateExpanded = expandGrantable(candidate);
   return candidateExpanded.every((scope) => allowedExpanded.has(scope));
 }
 
@@ -617,7 +621,7 @@ export async function decideAuthorization(
 
   const code = mintToken(CODE_PREFIX);
   const codeHash = sha256(code);
-  const grantedList = [...granted];
+  const grantedList = expandGrantable(granted);
 
   const issued = await asService(database, "read write", async (service) => {
     const [userRow] = await service.execute(sql`select onboarded_at is not null as onboarded
@@ -737,6 +741,12 @@ export async function exchangeAuthorizationCode(
         return { ok: false, revokedHashes: NO_REVOKED };
       }
 
+      const codeTokens = toGrantableTokens(found.scopes);
+      if (codeTokens === null) {
+        return { ok: false, revokedHashes: NO_REVOKED };
+      }
+      const grantedScopes = expandGrantable(codeTokens);
+
       await service.execute(
         sql`update private.oauth_codes set used_at = now() where code_hash = ${codeHash}`,
       );
@@ -751,7 +761,7 @@ export async function exchangeAuthorizationCode(
         ${found.client_id},
         ${found.user_id},
         ${found.space_id},
-        ${textArray(found.scopes)},
+        ${textArray(grantedScopes)},
         ${found.resource},
         now() + (${ACCESS_TOKEN_TTL_SECONDS} * interval '1 second'),
         now() + (${REFRESH_TOKEN_TTL_DAYS} * interval '1 day')
@@ -764,7 +774,7 @@ export async function exchangeAuthorizationCode(
           token_type: "Bearer",
           expires_in: ACCESS_TOKEN_TTL_SECONDS,
           refresh_token: refreshToken,
-          scope: found.scopes.join(" "),
+          scope: grantedScopes.join(" "),
         },
       };
     },
@@ -845,7 +855,14 @@ export async function exchangeRefreshToken(
         return { ok: false, error: "invalid_scope", revokedHashes: NO_REVOKED };
       }
 
-      const nextScopes = requestedScopes === null ? found.scopes : [...requestedScopes];
+      const existingTokens = toGrantableTokens(found.scopes);
+      if (existingTokens === null) {
+        return { ok: false, error: "invalid_grant", revokedHashes: NO_REVOKED };
+      }
+      const nextScopes =
+        requestedScopes === null
+          ? expandGrantable(existingTokens)
+          : expandGrantable(requestedScopes);
 
       await service.execute(
         sql`update private.oauth_tokens set revoked_at = now() where token_hash = ${found.token_hash}`,
