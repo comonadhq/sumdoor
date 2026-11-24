@@ -1,199 +1,203 @@
 {
   "version": 1,
-  "change": "Portal-only list, profile Doors, the onboarding gate and the dashboard tRPC client",
-  "base": "dd7faa936961a77ac7db6120b067750f4ba5cefb",
+  "change": "Defer bank providers to W5 and split Notification core into B16b (DZ-99)",
+  "base": "b43694fab478918b720764edec85d38598846483",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "O-gate",
-      "modelRefs": ["GateExact", "StampedExactly"]
+      "obligation": "P-defer",
+      "modelRefs": ["EdgesHeld", "CoreNeverWaitsOnProviders", "ProvidersWaitOnNotifCore"]
     },
     {
-      "path": "formal/b05-onboarding/*",
-      "obligation": "O-gate",
-      "modelRefs": ["GateExact", "StampedExactly"]
-    },
-    {
-      "path": "apps/api/src/trpc/init.ts",
-      "obligation": "O-gate",
-      "modelRefs": ["GateExact"]
-    },
-    {
-      "path": "apps/api/src/api/meta.ts",
-      "obligation": "O-gate",
-      "modelRefs": ["GateExact"]
-    },
-    {
-      "path": "apps/api/src/api/errors.ts",
-      "obligation": "O-gate",
-      "modelRefs": ["GateExact"]
-    },
-    {
-      "path": "apps/api/src/api/translate.ts",
-      "obligation": "O-gate",
-      "modelRefs": ["GateExact"]
-    },
-    {
-      "path": "apps/api/src/api/translate.test.ts",
-      "obligation": "O-gate",
-      "modelRefs": ["GateExact"]
-    },
-    {
-      "path": "apps/api/src/__snapshots__/openapi.json",
-      "obligation": "O-gate",
-      "modelRefs": ["GateExact"]
-    },
-    {
-      "path": "apps/api/src/__tests__/harness.ts",
-      "obligation": "O-gate",
-      "modelRefs": ["GateExact"]
-    },
-    {
-      "path": "apps/api/src/__tests__/profile.test.ts",
-      "obligation": "O-gate",
-      "modelRefs": ["GateExact", "StampedExactly"]
-    },
-    {
-      "path": "apps/api/src/__tests__/persona.test.ts",
-      "obligation": "P-read",
-      "modelRefs": ["StampedExactly"]
-    },
-    {
-      "path": "apps/api/src/services/access/profile.ts",
-      "obligation": "O-stamp",
-      "modelRefs": ["StampedExactly"]
-    },
-    {
-      "path": "apps/api/src/trpc/routers/profile.ts",
-      "obligation": "P-read",
-      "modelRefs": ["StampedExactly"]
-    },
-    {
-      "path": "apps/api/src/trpc/routers/_app.ts",
-      "obligation": "P-locked",
-      "modelRefs": ["StampedExactly"]
-    },
-    {
-      "path": "apps/api/package.json",
-      "obligation": "P-read",
-      "modelRefs": ["GateExact"]
-    },
-    {
-      "path": "package.json",
-      "obligation": "V-reason",
-      "modelRefs": ["GateExact"]
-    },
-    {
-      "path": "packages/permissions/package.json",
-      "obligation": "V-reason",
-      "modelRefs": ["GateExact"]
-    },
-    {
-      "path": "packages/permissions/src/*",
-      "obligation": "V-reason",
-      "modelRefs": ["GateExact"]
-    },
-    {
-      "path": "apps/dashboard/package.json",
-      "obligation": "H-hydrate",
-      "modelRefs": ["GateExact"]
-    },
-    {
-      "path": "apps/dashboard/playwright.config.ts",
-      "obligation": "H-hydrate",
-      "modelRefs": ["GateExact"]
-    },
-    {
-      "path": "apps/dashboard/e2e/*",
-      "obligation": "H-hydrate",
-      "modelRefs": ["GateExact"]
-    },
-    {
-      "path": "apps/dashboard/src/app/[locale]/(app)/*",
-      "obligation": "H-hydrate",
-      "modelRefs": ["GateExact"]
-    },
-    {
-      "path": "apps/dashboard/src/trpc/*",
-      "obligation": "H-hydrate",
-      "modelRefs": ["GateExact"]
-    },
-    {
-      "path": "bun.lock",
-      "obligation": "H-hydrate",
-      "modelRefs": ["GateExact"]
-    },
-    {
-      "path": "NOTICE.md",
-      "obligation": "H-hydrate",
-      "modelRefs": ["GateExact"]
-    },
-    {
-      "path": "tooling/stack/render.ts",
-      "obligation": "H-hydrate",
-      "modelRefs": ["GateExact"]
-    },
-    {
-      "path": "tooling/stack/render.test.ts",
-      "obligation": "H-hydrate",
-      "modelRefs": ["GateExact"]
-    },
-    {
-      "path": "tooling/stack/new.test.ts",
-      "obligation": "H-hydrate",
-      "modelRefs": ["GateExact"]
-    },
-    {
-      "path": "docs/RUNBOOK.md",
-      "obligation": "H-hydrate",
-      "modelRefs": ["GateExact"]
-    },
-    {
-      "path": "docs/DEPLOYMENT.md",
-      "obligation": "H-hydrate",
-      "modelRefs": ["GateExact"]
-    },
-    {
-      "path": "docs/product/blocks/B05.md",
-      "obligation": "O-gate",
-      "modelRefs": ["GateExact"]
+      "path": "formal/provider-deferral/*",
+      "obligation": "P-defer",
+      "modelRefs": ["EdgesHeld", "CoreNeverWaitsOnProviders", "ProvidersWaitOnNotifCore"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "O-gate",
-      "modelRefs": ["GateExact"]
+      "obligation": "P-defer",
+      "modelRefs": [
+        "EdgesHeld",
+        "CoreNeverWaitsOnProviders",
+        "ProvidersWaitOnNotifCore",
+        "ProvidersAfterCore"
+      ]
     },
     {
-      "path": "docs/product/pending/alex-b05-s2b-profile-doors.md",
-      "obligation": "O-gate",
-      "modelRefs": ["GateExact"]
+      "path": "docs/plans/defer-providers-and-initial-deploy.md",
+      "obligation": "P-defer",
+      "modelRefs": ["EdgesHeld", "CoreNeverWaitsOnProviders", "ProvidersWaitOnNotifCore"]
     },
     {
-      "path": "docs/adr/0006-one-annotated-procedure-four-doors-registry-is-the-only-openapi-generator.md",
-      "obligation": "O-gate",
-      "modelRefs": ["GateExact"]
+      "path": "docs/product/blocks/B04.md",
+      "obligation": "P-inverse",
+      "modelRefs": ["EdgesHeld", "CoreNeverWaitsOnProviders"]
+    },
+    {
+      "path": "docs/product/blocks/B05.md",
+      "obligation": "P-inverse",
+      "modelRefs": ["EdgesHeld", "CoreNeverWaitsOnProviders"]
+    },
+    {
+      "path": "docs/product/blocks/B06.md",
+      "obligation": "P-inverse",
+      "modelRefs": ["EdgesHeld", "CoreNeverWaitsOnProviders"]
+    },
+    {
+      "path": "docs/product/blocks/B07.md",
+      "obligation": "P-inverse",
+      "modelRefs": ["EdgesHeld", "CoreNeverWaitsOnProviders"]
+    },
+    {
+      "path": "docs/product/blocks/B09.md",
+      "obligation": "P-inverse",
+      "modelRefs": ["EdgesHeld", "CoreNeverWaitsOnProviders"]
+    },
+    {
+      "path": "docs/product/blocks/B13.md",
+      "obligation": "P-inverse",
+      "modelRefs": ["EdgesHeld", "CoreNeverWaitsOnProviders"]
+    },
+    {
+      "path": "docs/product/blocks/B15.md",
+      "obligation": "P-inverse",
+      "modelRefs": ["EdgesHeld", "CoreNeverWaitsOnProviders"]
+    },
+    {
+      "path": "docs/product/blocks/B16.md",
+      "obligation": "P-inverse",
+      "modelRefs": ["EdgesHeld", "CoreNeverWaitsOnProviders"]
+    },
+    {
+      "path": "docs/product/blocks/B16b.md",
+      "obligation": "P-inverse",
+      "modelRefs": ["EdgesHeld", "CoreNeverWaitsOnProviders"]
+    },
+    {
+      "path": "docs/product/blocks/B17.md",
+      "obligation": "P-inverse",
+      "modelRefs": ["EdgesHeld", "CoreNeverWaitsOnProviders"]
+    },
+    {
+      "path": "docs/product/blocks/B18.md",
+      "obligation": "P-inverse",
+      "modelRefs": ["EdgesHeld", "CoreNeverWaitsOnProviders"]
+    },
+    {
+      "path": "docs/product/blocks/B20.md",
+      "obligation": "P-inverse",
+      "modelRefs": ["EdgesHeld", "CoreNeverWaitsOnProviders"]
+    },
+    {
+      "path": "docs/product/blocks/B21.md",
+      "obligation": "P-inverse",
+      "modelRefs": ["EdgesHeld", "CoreNeverWaitsOnProviders"]
+    },
+    {
+      "path": "docs/product/blocks/B23.md",
+      "obligation": "P-inverse",
+      "modelRefs": ["EdgesHeld", "CoreNeverWaitsOnProviders"]
+    },
+    {
+      "path": "docs/product/blocks/B24.md",
+      "obligation": "P-inverse",
+      "modelRefs": ["EdgesHeld", "CoreNeverWaitsOnProviders"]
+    },
+    {
+      "path": "docs/product/blocks/B25.md",
+      "obligation": "P-inverse",
+      "modelRefs": ["EdgesHeld", "CoreNeverWaitsOnProviders"]
+    },
+    {
+      "path": "docs/product/blocks/B26.md",
+      "obligation": "P-inverse",
+      "modelRefs": ["EdgesHeld", "CoreNeverWaitsOnProviders"]
+    },
+    {
+      "path": "docs/product/blocks/B27.md",
+      "obligation": "P-inverse",
+      "modelRefs": ["EdgesHeld", "CoreNeverWaitsOnProviders"]
+    },
+    {
+      "path": "docs/product/blocks/B28.md",
+      "obligation": "P-inverse",
+      "modelRefs": ["EdgesHeld", "CoreNeverWaitsOnProviders"]
+    },
+    {
+      "path": "docs/product/blocks/B29.md",
+      "obligation": "P-inverse",
+      "modelRefs": ["EdgesHeld", "CoreNeverWaitsOnProviders"]
+    },
+    {
+      "path": "docs/product/blocks/B30.md",
+      "obligation": "P-inverse",
+      "modelRefs": ["EdgesHeld", "CoreNeverWaitsOnProviders"]
+    },
+    {
+      "path": "docs/product/blocks/B31.md",
+      "obligation": "P-inverse",
+      "modelRefs": ["EdgesHeld", "CoreNeverWaitsOnProviders"]
+    },
+    {
+      "path": "docs/product/decision-log.md",
+      "obligation": "P-defer",
+      "modelRefs": ["EdgesHeld", "CoreNeverWaitsOnProviders", "ProvidersWaitOnNotifCore"]
+    },
+    {
+      "path": "docs/product/domain/context-map.md",
+      "obligation": "P-defer",
+      "modelRefs": ["EdgesHeld", "CoreNeverWaitsOnProviders", "ProvidersWaitOnNotifCore"]
+    },
+    {
+      "path": "docs/product/programme.md",
+      "obligation": "P-defer",
+      "modelRefs": ["EdgesHeld", "CoreNeverWaitsOnProviders", "ProvidersWaitOnNotifCore"]
+    },
+    {
+      "path": "tooling/forecast/graph.test.ts",
+      "obligation": "P-core-no-providers",
+      "modelRefs": ["EdgesHeld", "CoreNeverWaitsOnProviders", "ProvidersWaitOnNotifCore"]
+    },
+    {
+      "path": "tooling/forecast/graph.ts",
+      "obligation": "P-defer",
+      "modelRefs": ["EdgesHeld", "CoreNeverWaitsOnProviders", "ProvidersWaitOnNotifCore"]
+    },
+    {
+      "path": "tooling/ledger.test.ts",
+      "obligation": "P-wave",
+      "modelRefs": ["EdgesHeld"]
+    },
+    {
+      "path": "tooling/b03-preservation.test.ts",
+      "obligation": "P-inverse",
+      "modelRefs": ["EdgesHeld"]
     }
   ],
   "domain": {
-    "context": "Access and tenancy",
+    "context": "Programme",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "apps/api/src/services/access/profile.ts",
-      "symbol": "Profile"
+      "path": "tooling/forecast/graph.ts",
+      "symbol": "parseGraph"
     },
-    "terms": ["Space", "User", "Onboarding", "Base currency", "Home country"],
+    "terms": ["Wave", "Block", "Session", "Dependency mirror"],
     "invariants": [
       {
-        "name": "StampedExactly",
-        "modelRef": "StampedExactly"
+        "name": "EdgesHeld",
+        "modelRef": "EdgesHeld"
       },
       {
-        "name": "GateExact",
-        "modelRef": "GateExact"
+        "name": "CoreNeverWaitsOnProviders",
+        "modelRef": "CoreNeverWaitsOnProviders"
       },
       {
-        "name": "NeverCleared",
-        "modelRef": "NeverCleared"
+        "name": "ProvidersWaitOnNotifCore",
+        "modelRef": "ProvidersWaitOnNotifCore"
+      },
+      {
+        "name": "ProvidersAfterCore",
+        "modelRef": "ProvidersAfterCore"
       }
     ],
     "adrs": [
@@ -203,17 +207,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b05-onboarding/spec-drift.json",
-      "criteria": [
-        "O-gate",
-        "O-stamp",
-        "P-read",
-        "P-scope",
-        "P-locked",
-        "P-options",
-        "V-reason",
-        "H-hydrate"
-      ]
+      "matrix": "formal/provider-deferral/spec-drift.json",
+      "criteria": ["P-defer", "P-core-no-providers", "P-notif-core", "P-wave", "P-inverse"]
     }
   },
   "category": {
@@ -222,134 +217,131 @@
     },
     "objects": [
       {
-        "name": "PortalOnlyRows",
+        "name": "LedgerRow",
         "link": {
-          "path": "packages/permissions/src/portal-only.ts",
-          "symbol": "PortalOnlyRow"
+          "path": "tooling/forecast/graph.ts",
+          "symbol": "LedgerRow"
         }
       },
       {
-        "name": "Problems",
+        "name": "Graph",
         "link": {
-          "path": "packages/permissions/src/verify.ts",
-          "symbol": "portalOnlyProblems"
+          "path": "tooling/forecast/graph.ts",
+          "symbol": "Graph"
         }
       }
     ],
     "arrows": [
       {
-        "name": "portalOnlyProblems",
-        "from": "PortalOnlyRows",
-        "to": "Problems",
+        "name": "parseGraph",
+        "from": "LedgerRow",
+        "to": "Graph",
         "link": {
-          "path": "packages/permissions/src/verify.ts",
-          "symbol": "portalOnlyProblems"
+          "path": "tooling/forecast/graph.ts",
+          "symbol": "parseGraph"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Structural equality of problem lists for the same Portal-only rows.",
+    "equality": "Structural equality of parsed sessions, queues, milestones and tickets.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "These arrows declare no custom composition, functor or monad. Ordinary function calls compose them."
+        "reason": "Pure parseGraph declares no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "These arrows declare no custom composition, functor or monad. Ordinary function calls compose them."
+        "reason": "Pure parseGraph declares no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "These arrows declare no custom composition, functor or monad. Ordinary function calls compose them."
+        "reason": "Pure parseGraph declares no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "These arrows declare no custom composition, functor or monad. Ordinary function calls compose them."
+        "reason": "Pure parseGraph declares no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "These arrows declare no custom composition, functor or monad. Ordinary function calls compose them."
+        "reason": "Pure parseGraph declares no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "These arrows declare no custom composition, functor or monad. Ordinary function calls compose them."
+        "reason": "Pure parseGraph declares no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "These arrows declare no custom composition, functor or monad. Ordinary function calls compose them."
+        "reason": "Pure parseGraph declares no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "These arrows declare no custom composition, functor or monad. Ordinary function calls compose them."
+        "reason": "Pure parseGraph declares no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "packages/permissions/src/verify.test.ts"
+    "typedWitness": "tooling/forecast/graph.test.ts"
   },
   "abstraction": {
-    "hides": "The onboarding check that every gated mutation runs, and the stamp of onboarded_at in the profile write.",
+    "hides": "Wave placement and dependency resolution across programme.md, block briefs and RULES.runOrder.",
     "callersKnow": [
-      "Mark a Door that must run before onboarding with .meta({ preOnboarding: true }).",
-      "Read the 409 CONFLICT body with reason onboarding_incomplete."
+      "Core W1 to W4 blocks depend only on core blocks and Notification core B16b.",
+      "Bank provider blocks B13, T40, B16, B17, B25/S11-S12, B26/S6, B27/S13 and B32 run in W5."
     ],
-    "deletionTest": "Deleting the gate would move the onboarding check into each mutation Door. No wrapper is added.",
+    "deletionTest": "Removing RULES.runOrder.B16 would drop B16's S8b-before-S8 order check in parseGraph.",
     "alternatives": [
       {
-        "name": "A check in each Door",
-        "rejectedBecause": "DZ-77 puts the gate on the ladder, so a new Door cannot forget it."
+        "name": "Defer notifications with Salt Edge",
+        "rejectedBecause": "B20 bill reminders, B25/S2 security notices and B29 require notifications in W2 to W4 without Salt Edge."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "apps/api/src/trpc/init.ts",
-          "symbol": "requireOnboarded"
+          "path": "tooling/forecast/graph.ts",
+          "symbol": "parseGraph"
         },
-        "modelAction": "Gated"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/access/profile.ts",
-          "symbol": "updateProfile"
-        },
-        "modelAction": "Update"
+        "modelAction": "Complete"
       }
     ],
     "omitted": [
-      "The REST and tRPC transport, the Portal-only list, the Base currency lock and the server render have normal tests, not a model."
+      "Individual W5 provider adapter protocols and runtime HTTP calls are outside this scheduling model."
     ]
   },
   "model": {
-    "module": "formal/b05-onboarding/Onboarding.tla",
-    "config": "formal/b05-onboarding/Onboarding.cfg",
+    "module": "formal/provider-deferral/ProviderDeferral.tla",
+    "config": "formal/provider-deferral/ProviderDeferral.cfg",
     "dependencies": [],
-    "bounds": ["One User, every order of profile updates and gated mutations."],
+    "bounds": ["All 14 core blocks and 8 provider blocks in every valid completion order."],
     "fairness": [],
-    "invariants": ["TypeOK", "StampedExactly", "GateExact", "NeverCleared"],
+    "invariants": [
+      "TypeOK",
+      "EdgesHeld",
+      "CoreNeverWaitsOnProviders",
+      "ProvidersWaitOnNotifCore",
+      "ProvidersAfterCore"
+    ],
     "properties": []
   },
   "negative": {
-    "file": "formal/b05-onboarding/Onboarding.tla",
-    "action": "Gated",
-    "original": "gated' = IF onboarded THEN \"admitted\" ELSE \"refused\"",
-    "replacement": "gated' = \"admitted\"",
-    "defect": "The rung admits a gated mutation of a User who is not onboarded.",
+    "file": "formal/provider-deferral/ProviderDeferral.tla",
+    "action": "Complete",
+    "original": "/\\ Deps(b) \\subseteq done",
+    "replacement": "/\\ TRUE",
+    "defect": "A block completes before its dependencies complete.",
     "expect": {
       "kind": "invariant",
-      "name": "GateExact"
+      "name": "EdgesHeld"
     }
   },
   "limits": [
-    "Finite onboarding safety only. No hosted CI, runtime, readiness, Shipping or merge proof.",
-    "The model assumes that profile.update is the only writer of the home country, the Base currency and onboarded_at.",
-    "The profile Doors, the Portal-only list and the dashboard render have tests only."
+    "Finite block-level scheduling graph only; runtime session execution and CI checks run separately."
   ]
 }
