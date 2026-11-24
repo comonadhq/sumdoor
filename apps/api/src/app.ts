@@ -1,4 +1,5 @@
 import type { Database } from "@nech/db";
+import type { McpToolCallEvent } from "@nech/mcp";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import { Hono } from "hono";
 import { requestId } from "hono/request-id";
@@ -42,12 +43,27 @@ function logMissingEnv(env: AppEnv): void {
   }
 }
 
+function emitMcpToolCalled(event: McpToolCallEvent): void {
+  console.info(
+    JSON.stringify({
+      level: "info",
+      event: event.event,
+      tool: event.tool,
+      authKind: event.authKind,
+      errored: event.errored,
+      durationMs: event.durationMs,
+    }),
+  );
+}
+
 export function createApp(deps: {
   readonly database: Database;
   readonly env: AppEnv;
   readonly router: LadderRouter;
+  readonly onToolCalled?: (event: McpToolCallEvent) => void;
 }) {
   const { database, env, router } = deps;
+  const onToolCalled = deps.onToolCalled ?? emitMcpToolCalled;
   const doors = buildRegistry(router);
   logMissingEnv(env);
   const { resolve, evict } = createPrincipalResolver({ database, jwks: jwksFrom(env) });
@@ -75,7 +91,10 @@ export function createApp(deps: {
     .route("/", wellKnownRouter({ serverUrl, appUrl }))
     .route("/", oauthRouter({ database, resolve, evict, serverUrl, appUrl, env }))
     .route("/", restRouter({ database, router, doors, resolve, serverUrl }))
-    .route("/", mcpRouter({ database, router, doors, resolve, serverUrl, appUrl, env }))
+    .route(
+      "/",
+      mcpRouter({ database, router, doors, resolve, serverUrl, appUrl, env, onToolCalled }),
+    )
     .use("/trpc/*", bearerAuth(resolve))
     .all("/trpc/*", (c) =>
       fetchRequestHandler({

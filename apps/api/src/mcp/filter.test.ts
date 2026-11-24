@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test";
 import { createHash } from "node:crypto";
 import type { McpToolCallEvent } from "@nech/mcp";
 import { sql } from "drizzle-orm";
@@ -16,6 +16,7 @@ import {
 } from "../__tests__/harness";
 import { buildRegistry } from "../api/registry";
 import { createPrincipalResolver, jwksFrom } from "../api/resolve-principal";
+import { createApp } from "../app";
 import type { AuthVariables } from "../rest/middleware/auth";
 import { mcpRouter } from "../rest/routers/mcp";
 import { readMcpInstructionContext } from "../services/access/read-contracts";
@@ -509,5 +510,66 @@ describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B
       aal: "aal1",
     });
     expect(crossSpace).toBeNull();
+  });
+
+  test("createApp mounts /mcp with default production MCP Tool Called telemetry sink", async () => {
+    const prodApp = createApp({
+      database: db,
+      env: {
+        INTERNAL_API_KEY: "test-internal-key",
+        SUPABASE_JWKS_URL: jwksServer.jwksUrl,
+        NECH_API_URL: "https://api.nech.ai",
+        NECH_APP_URL: "https://app.nech.ai",
+      },
+      router: appRouter,
+    });
+    const infoSpy = spyOn(console, "info").mockImplementation(() => {});
+    try {
+      const res = await prodApp.fetch(
+        mcpPost(
+          {
+            jsonrpc: "2.0",
+            id: 20,
+            method: "tools/call",
+            params: { name: "profile_get", arguments: {}, _meta: MODERN_META },
+          },
+          {
+            authorization: `Bearer ${readOnlyKey}`,
+            "mcp-protocol-version": "2026-07-28",
+            "mcp-method": "tools/call",
+            "mcp-name": "profile_get",
+          },
+        ),
+      );
+      expect(res.status).toBe(200);
+      const logRow = z.record(z.string(), z.unknown());
+      const emitted = infoSpy.mock.calls.flatMap((call) => {
+        try {
+          const parsed = logRow.safeParse(JSON.parse(String(call[0] ?? "")));
+          return parsed.success ? [parsed.data] : [];
+        } catch {
+          return [];
+        }
+      });
+      const toolEvent = emitted.find((entry) => entry.event === "MCP Tool Called");
+      expect(toolEvent).toMatchObject({
+        level: "info",
+        event: "MCP Tool Called",
+        tool: "profile_get",
+        authKind: "api_key",
+        errored: false,
+      });
+      expect(typeof toolEvent?.durationMs).toBe("number");
+      expect(Object.keys(toolEvent ?? {}).sort()).toEqual([
+        "authKind",
+        "durationMs",
+        "errored",
+        "event",
+        "level",
+        "tool",
+      ]);
+    } finally {
+      infoSpy.mockRestore();
+    }
   });
 });
