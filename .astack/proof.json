@@ -1,193 +1,161 @@
 {
   "version": 1,
-  "change": "B06/S1b financial presentation primitives: Amount, Read<T>, StatusChip, LogoImg, EmptyState, Kbd",
-  "base": "496a337f11e8184986ca599fea3f43953fcb749b",
+  "change": "B05/S3 OAuth 2.1 authorization server protocol, discovery metadata, and 401 bearer challenges",
+  "base": "8ae04ac23e410c90567d3b4ad54f0233f1da37e3",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "UI-states",
+      "obligation": "OA-pkce",
       "modelRefs": [
-        "MissingDistinct",
-        "ExactMoney",
-        "StableUpdating",
-        "MaskPrivate",
-        "DetailAvailable",
-        "PopupFocus",
-        "FocusReturned",
-        "NoFormSubmission",
-        "DetailIsolated"
+        "CodeRequiresOnboarding",
+        "CodeConcreteScopes",
+        "ActiveTokenRequiresUsedCode",
+        "SingleActiveToken",
+        "CompromiseRevokesAll",
+        "CacheNeverHoldsRevoked"
       ]
     },
     {
-      "path": "formal/ui-primitives/*",
-      "obligation": "UI-states",
+      "path": "formal/b05-oauth/*",
+      "obligation": "OA-pkce",
       "modelRefs": [
-        "MissingDistinct",
-        "ExactMoney",
-        "StableUpdating",
-        "MaskPrivate",
-        "DetailAvailable",
-        "PopupFocus",
-        "FocusReturned",
-        "NoFormSubmission",
-        "DetailIsolated"
+        "CodeRequiresOnboarding",
+        "CodeConcreteScopes",
+        "ActiveTokenRequiresUsedCode",
+        "SingleActiveToken",
+        "CompromiseRevokesAll",
+        "CacheNeverHoldsRevoked"
       ]
-    },
-    {
-      "path": "docs/adr/0007-one-gated-design-system-geist-tailwind-v4-tokens-lucide-6px-screenshotted.md",
-      "obligation": "UI-states",
-      "modelRefs": ["MissingDistinct", "ExactMoney", "StableUpdating", "MaskPrivate"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "UI-states",
+      "obligation": "OA-pkce",
       "modelRefs": [
-        "MissingDistinct",
-        "ExactMoney",
-        "StableUpdating",
-        "MaskPrivate",
-        "DetailAvailable",
-        "PopupFocus",
-        "FocusReturned",
-        "NoFormSubmission",
-        "DetailIsolated"
+        "CodeRequiresOnboarding",
+        "CodeConcreteScopes",
+        "ActiveTokenRequiresUsedCode",
+        "SingleActiveToken",
+        "CompromiseRevokesAll",
+        "CacheNeverHoldsRevoked"
       ]
     },
     {
-      "path": "docs/product/blocks/B06.md",
-      "obligation": "UI-states",
-      "modelRefs": ["MissingDistinct", "ExactMoney", "StableUpdating", "MaskPrivate"]
+      "path": "docs/adr/0011-mcp-sdk-v2-in-hono-descriptors-oauth-contract-test.md",
+      "obligation": "OA-challenge",
+      "modelRefs": ["CodeConcreteScopes", "CompromiseRevokesAll"]
     },
     {
-      "path": "docs/product/pending/alex-b06-s1b-financial-primitives.md",
-      "obligation": "UI-states",
-      "modelRefs": ["MissingDistinct", "ExactMoney", "StableUpdating", "MaskPrivate"]
+      "path": "docs/product/blocks/B05.md",
+      "obligation": "OA-pkce",
+      "modelRefs": ["CodeRequiresOnboarding", "CompromiseRevokesAll"]
     },
     {
-      "path": "docs/product/design-system.md",
-      "obligation": "UI-states",
-      "modelRefs": ["MissingDistinct", "ExactMoney", "StableUpdating", "MaskPrivate"]
+      "path": "docs/product/pending/alex-b05-s3-oauth-as.md",
+      "obligation": "OA-pkce",
+      "modelRefs": ["CodeRequiresOnboarding", "CompromiseRevokesAll"]
     },
     {
-      "path": "docs/product/glossary.md",
-      "obligation": "UI-states",
-      "modelRefs": ["MissingDistinct", "ExactMoney", "StableUpdating", "MaskPrivate"]
+      "path": "apps/api/src/utils/pkce.ts",
+      "obligation": "OA-pkce",
+      "modelRefs": ["ActiveTokenRequiresUsedCode"]
     },
     {
-      "path": "packages/ui/package.json",
-      "obligation": "UI-states",
-      "modelRefs": ["MissingDistinct", "ExactMoney", "StableUpdating", "MaskPrivate"]
-    },
-    {
-      "path": "packages/ui/src/read.ts",
-      "obligation": "UI-states",
-      "modelRefs": ["MissingDistinct", "ExactMoney", "StableUpdating", "MaskPrivate"]
-    },
-    {
-      "path": "packages/ui/src/components/amount*",
-      "obligation": "UI-money",
-      "modelRefs": ["MissingDistinct", "ExactMoney", "StableUpdating", "MaskPrivate"]
-    },
-    {
-      "path": "packages/ui/src/components/read*",
-      "obligation": "UI-states",
+      "path": "apps/api/src/services/access/oauth.ts",
+      "obligation": "OA-rotate",
       "modelRefs": [
-        "MissingDistinct",
-        "ExactMoney",
-        "StableUpdating",
-        "MaskPrivate",
-        "DetailAvailable",
-        "PopupFocus",
-        "FocusReturned",
-        "NoFormSubmission",
-        "DetailIsolated"
+        "CodeRequiresOnboarding",
+        "CodeConcreteScopes",
+        "ActiveTokenRequiresUsedCode",
+        "SingleActiveToken",
+        "CompromiseRevokesAll",
+        "CacheNeverHoldsRevoked"
       ]
     },
     {
-      "path": "packages/ui/src/components/status-chip*",
-      "obligation": "UI-words",
-      "modelRefs": ["MissingDistinct", "ExactMoney", "StableUpdating", "MaskPrivate"]
-    },
-    {
-      "path": "packages/ui/src/components/logo-img*",
-      "obligation": "UI-logo",
-      "modelRefs": ["MissingDistinct", "ExactMoney", "StableUpdating", "MaskPrivate"]
-    },
-    {
-      "path": "packages/ui/src/components/empty-state.tsx",
-      "obligation": "UI-states",
-      "modelRefs": ["MissingDistinct", "ExactMoney", "StableUpdating", "MaskPrivate"]
-    },
-    {
-      "path": "packages/ui/src/components/kbd.tsx",
-      "obligation": "UI-states",
-      "modelRefs": ["MissingDistinct", "ExactMoney", "StableUpdating", "MaskPrivate"]
-    },
-    {
-      "path": "tooling/lint/logo-img*",
-      "obligation": "UI-logo",
-      "modelRefs": ["MissingDistinct", "ExactMoney", "StableUpdating", "MaskPrivate"]
-    },
-    {
-      "path": ".claude/skills/design-system-check/SKILL.md",
-      "obligation": "UI-states",
+      "path": "apps/api/src/rest/routers/oauth.ts",
+      "obligation": "OA-dcr",
       "modelRefs": [
-        "MissingDistinct",
-        "ExactMoney",
-        "StableUpdating",
-        "MaskPrivate",
-        "DetailAvailable",
-        "PopupFocus",
-        "FocusReturned",
-        "NoFormSubmission",
-        "DetailIsolated"
+        "CodeRequiresOnboarding",
+        "CodeConcreteScopes",
+        "CompromiseRevokesAll",
+        "CacheNeverHoldsRevoked"
+      ]
+    },
+    {
+      "path": "apps/api/src/rest/routers/well-known.ts",
+      "obligation": "OA-challenge",
+      "modelRefs": ["CodeConcreteScopes"]
+    },
+    {
+      "path": "apps/api/src/rest/middleware/auth.ts",
+      "obligation": "OA-challenge",
+      "modelRefs": ["CacheNeverHoldsRevoked"]
+    },
+    {
+      "path": "apps/api/src/rest/middleware/scope.ts",
+      "obligation": "OA-challenge",
+      "modelRefs": ["CodeConcreteScopes"]
+    },
+    {
+      "path": "apps/api/src/rest/router.ts",
+      "obligation": "OA-challenge",
+      "modelRefs": ["CacheNeverHoldsRevoked"]
+    },
+    {
+      "path": "apps/api/src/rest/v1.ts",
+      "obligation": "OA-challenge",
+      "modelRefs": ["CodeConcreteScopes"]
+    },
+    {
+      "path": "apps/api/src/app.ts",
+      "obligation": "OA-challenge",
+      "modelRefs": ["CacheNeverHoldsRevoked"]
+    },
+    {
+      "path": "apps/api/src/__tests__/oauth-*.test.ts",
+      "obligation": "OA-pkce",
+      "modelRefs": [
+        "CodeRequiresOnboarding",
+        "CodeConcreteScopes",
+        "ActiveTokenRequiresUsedCode",
+        "SingleActiveToken",
+        "CompromiseRevokesAll",
+        "CacheNeverHoldsRevoked"
       ]
     }
   ],
   "domain": {
-    "context": "Financial presentation",
+    "context": "Agentic surface",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "packages/ui/src/read.ts",
-      "symbol": "Read"
+      "path": "apps/api/src/services/access/oauth.ts",
+      "symbol": "exchangeAuthorizationCode"
     },
-    "terms": ["Amount", "Read", "StatusChip", "Logo"],
+    "terms": ["Door", "Scope", "OAuth token", "Portal-only"],
     "invariants": [
       {
-        "name": "MissingDistinct",
-        "modelRef": "MissingDistinct"
+        "name": "CodeRequiresOnboarding",
+        "modelRef": "CodeRequiresOnboarding"
       },
       {
-        "name": "ExactMoney",
-        "modelRef": "ExactMoney"
+        "name": "CodeConcreteScopes",
+        "modelRef": "CodeConcreteScopes"
       },
       {
-        "name": "StableUpdating",
-        "modelRef": "StableUpdating"
+        "name": "ActiveTokenRequiresUsedCode",
+        "modelRef": "ActiveTokenRequiresUsedCode"
       },
       {
-        "name": "MaskPrivate",
-        "modelRef": "MaskPrivate"
+        "name": "SingleActiveToken",
+        "modelRef": "SingleActiveToken"
       },
       {
-        "name": "DetailAvailable",
-        "modelRef": "DetailAvailable"
+        "name": "CompromiseRevokesAll",
+        "modelRef": "CompromiseRevokesAll"
       },
       {
-        "name": "PopupFocus",
-        "modelRef": "PopupFocus"
-      },
-      {
-        "name": "FocusReturned",
-        "modelRef": "FocusReturned"
-      },
-      {
-        "name": "NoFormSubmission",
-        "modelRef": "NoFormSubmission"
-      },
-      {
-        "name": "DetailIsolated",
-        "modelRef": "DetailIsolated"
+        "name": "CacheNeverHoldsRevoked",
+        "modelRef": "CacheNeverHoldsRevoked"
       }
     ],
     "adrs": [
@@ -197,8 +165,18 @@
       }
     ],
     "controls": {
-      "matrix": "formal/ui-primitives/spec-drift.json",
-      "criteria": ["UI-money", "UI-states", "UI-words", "UI-logo", "UI-details"]
+      "matrix": "formal/b05-oauth/spec-drift.json",
+      "criteria": [
+        "OA-dcr",
+        "OA-allowlist",
+        "OA-onboard",
+        "OA-pkce",
+        "OA-preset",
+        "OA-replay",
+        "OA-rotate",
+        "OA-revoke",
+        "OA-challenge"
+      ]
     }
   },
   "category": {
@@ -207,217 +185,199 @@
     },
     "objects": [
       {
-        "name": "MoneyInputs",
+        "name": "RedirectUri",
         "link": {
-          "path": "packages/ui/src/components/amount.tsx",
-          "symbol": "MoneyFormat"
+          "path": "apps/api/src/services/access/oauth.ts",
+          "symbol": "isAllowedRedirectUri"
         }
       },
       {
-        "name": "FormattedMoney",
+        "name": "OAuthOrigin",
         "link": {
-          "path": "packages/ui/src/components/amount.tsx",
-          "symbol": "formatAmount"
-        }
-      },
-      {
-        "name": "ReadInputs",
-        "link": {
-          "path": "packages/ui/src/read.ts",
-          "symbol": "Read"
-        }
-      },
-      {
-        "name": "StateMarkup",
-        "link": {
-          "path": "packages/ui/src/components/read.tsx",
-          "symbol": "ReadValue"
+          "path": "apps/api/src/services/access/oauth.ts",
+          "symbol": "isAllowedOAuthOrigin"
         }
       }
     ],
     "arrows": [
       {
-        "name": "formatAmount",
-        "from": "MoneyInputs",
-        "to": "FormattedMoney",
+        "name": "isAllowedRedirectUri",
+        "from": "RedirectUri",
+        "to": "RedirectUri",
         "link": {
-          "path": "packages/ui/src/components/amount.tsx",
-          "symbol": "formatAmount"
+          "path": "apps/api/src/services/access/oauth.ts",
+          "symbol": "isAllowedRedirectUri"
         },
         "effects": []
       },
       {
-        "name": "ReadValue",
-        "from": "ReadInputs",
-        "to": "StateMarkup",
+        "name": "matchesRegisteredRedirect",
+        "from": "RedirectUri",
+        "to": "RedirectUri",
         "link": {
-          "path": "packages/ui/src/components/read.tsx",
-          "symbol": "ReadValue"
+          "path": "apps/api/src/services/access/oauth.ts",
+          "symbol": "matchesRegisteredRedirect"
+        },
+        "effects": []
+      },
+      {
+        "name": "isAllowedOAuthOrigin",
+        "from": "OAuthOrigin",
+        "to": "OAuthOrigin",
+        "link": {
+          "path": "apps/api/src/services/access/oauth.ts",
+          "symbol": "isAllowedOAuthOrigin"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Exact formatted strings and observable JSX projection for equal typed inputs. Popup focus, dismissal and layout effects belong to the existing kit and require separate browser correspondence controls.",
+    "equality": "Exact boolean decisions for identical redirect URI and Origin inputs; PKCE verification, persistence, and cache eviction sit in their dedicated controls.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "Independent pure arrows declare no custom composition, mapping operation, or monadic carrier. Direct deterministic controls witness the formatting and rendering rules."
+        "reason": "Independent pure validators and formatters declare no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "Independent pure arrows declare no custom composition, mapping operation, or monadic carrier. Direct deterministic controls witness the formatting and rendering rules."
+        "reason": "Independent pure validators and formatters declare no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "Independent pure arrows declare no custom composition, mapping operation, or monadic carrier. Direct deterministic controls witness the formatting and rendering rules."
+        "reason": "Independent pure validators and formatters declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "Independent pure arrows declare no custom composition, mapping operation, or monadic carrier. Direct deterministic controls witness the formatting and rendering rules."
+        "reason": "Independent pure validators and formatters declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "Independent pure arrows declare no custom composition, mapping operation, or monadic carrier. Direct deterministic controls witness the formatting and rendering rules."
+        "reason": "Independent pure validators and formatters declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "Independent pure arrows declare no custom composition, mapping operation, or monadic carrier. Direct deterministic controls witness the formatting and rendering rules."
+        "reason": "Independent pure validators and formatters declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "Independent pure arrows declare no custom composition, mapping operation, or monadic carrier. Direct deterministic controls witness the formatting and rendering rules."
+        "reason": "Independent pure validators and formatters declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "Independent pure arrows declare no custom composition, mapping operation, or monadic carrier. Direct deterministic controls witness the formatting and rendering rules."
+        "reason": "Independent pure validators and formatters declare no custom composition, functor, or monad."
       }
     ],
-    "typedWitness": "packages/ui/src/components/read.test.tsx"
+    "typedWitness": "apps/api/src/__tests__/oauth-allowlist.test.ts"
   },
   "abstraction": {
-    "hides": "Exact money formatting, state distinction, and the shared named detail disclosure policy. Browser effects remain in the existing Popover kit.",
+    "hides": "Hashed credential storage, FOR UPDATE locking, scope preset expansion, replay and reuse revocation, and immediate principal-cache eviction.",
     "callersKnow": [
-      "Explicit currency exponent and formatting locale.",
-      "Safe integer minor units, typed read state and translated words.",
-      "Existing translated words name detail triggers and non-modal dialogs."
+      "Standard OAuth 2.1, RFC 7591, RFC 7636, RFC 7009, RFC 8414, RFC 9207, and RFC 9728 endpoints and error codes.",
+      "Allowlisted connector and loopback redirect URIs and grantable Scope vocabulary.",
+      "409 onboarding_incomplete conflict before users.onboarded_at is set."
     ],
-    "deletionTest": "Deleting Amount and ReadValue duplicates financial precision and absence rules in each consuming screen. Deleting private ReadDetails duplicates trigger, naming, focus and viewport policy at its two real call sites.",
+    "deletionTest": "Deleting oauth.ts and pkce.ts would duplicate allowlist checks, S256 verification, scope expansion, and compromise revocation across every OAuth route.",
     "alternatives": [
       {
-        "name": "Floating division",
-        "rejectedBecause": "Safe minor integers can lose final digits when divided as binary floats."
+        "name": "Per-grant family_id migration in B05",
+        "rejectedBecause": "ADR 0011 fixes zero schema migrations in B05; revoking all active tokens for (client_id, user_id, space_id) fails closed without missing rotated descendants."
       },
       {
-        "name": "Production gallery route",
-        "rejectedBecause": "S3 owns the gallery. Primitives ship here with unit and lint gates."
-      },
-      {
-        "name": "Native-title spans",
-        "rejectedBecause": "The measured full keyboard cycle cannot reach either detail."
+        "name": "Unexpanded scope aliases in oauth_tokens",
+        "rejectedBecause": "holdsScope checks concrete Scope identifiers, so unexpanded read/all aliases caused 403 on every Door."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "packages/ui/src/components/amount.tsx",
-          "symbol": "formatAmount"
+          "path": "apps/api/src/services/access/oauth.ts",
+          "symbol": "decideAuthorization"
         },
-        "modelAction": "Render"
+        "modelAction": "Allow"
       },
       {
         "concrete": {
-          "path": "packages/ui/src/components/read.tsx",
-          "symbol": "ReadValue"
+          "path": "apps/api/src/services/access/oauth.ts",
+          "symbol": "exchangeAuthorizationCode"
         },
-        "modelAction": "Render"
+        "modelAction": "ExchangeCode"
       },
       {
         "concrete": {
-          "path": "packages/ui/src/components/read.tsx",
-          "symbol": "ReadDetails"
+          "path": "apps/api/src/services/access/oauth.ts",
+          "symbol": "exchangeAuthorizationCode"
         },
-        "modelAction": "FocusTrigger"
+        "modelAction": "ReplayCode"
       },
       {
         "concrete": {
-          "path": "packages/ui/src/components/read.tsx",
-          "symbol": "ReadDetails"
+          "path": "apps/api/src/services/access/oauth.ts",
+          "symbol": "exchangeRefreshToken"
         },
-        "modelAction": "OpenDetail"
+        "modelAction": "RotateRefresh"
       },
       {
         "concrete": {
-          "path": "packages/ui/src/components/read.tsx",
-          "symbol": "ReadDetails"
+          "path": "apps/api/src/services/access/oauth.ts",
+          "symbol": "exchangeRefreshToken"
         },
-        "modelAction": "DismissDetail"
+        "modelAction": "ReuseRefresh"
       },
       {
         "concrete": {
-          "path": "packages/ui/src/components/read.tsx",
-          "symbol": "ReadDetails"
+          "path": "apps/api/src/services/access/oauth.ts",
+          "symbol": "revokeOAuthToken"
         },
-        "modelAction": "ReturnFocus"
-      },
-      {
-        "concrete": {
-          "path": "packages/ui/src/components/read.tsx",
-          "symbol": "ReadValue"
-        },
-        "modelAction": "Retry"
+        "modelAction": "RevokeToken"
       }
     ],
     "omitted": [
-      "Intl punctuation, full integer bounds and React DOM behavior need implementation controls.",
-      "The detail protocol abstracts kit focus effects; browser behavior is verified in the S3 gallery e2e."
+      "Wall-clock expiry durations, cryptographic entropy, and multi-machine LRU TTL propagation require runtime tests.",
+      "Consent UI rendering and oauth.client_authorised emission belong to B05/S3b."
     ]
   },
   "model": {
-    "module": "formal/ui-primitives/Primitives.tla",
-    "config": "formal/ui-primitives/Primitives.cfg",
+    "module": "formal/b05-oauth/OAuthLifecycle.tla",
+    "config": "formal/b05-oauth/OAuthLifecycle.cfg",
     "dependencies": [],
     "bounds": [
-      "Seven display states, integer minor amounts from minus three through three, exponents zero, two and three, and both masking choices.",
-      "Two states permit details. Four detail phases, three focus locations, and an optional prior retry bound the selected protocol. No eventual-action or liveness claim applies."
+      "One (client, user, space) grant with one authorization code and two sequential token slots (initial and rotated).",
+      "Finite principal cache subset over both token slots and compromise flag on code replay or refresh reuse."
     ],
     "fairness": [],
     "invariants": [
       "TypeOK",
-      "MissingDistinct",
-      "ExactMoney",
-      "StableUpdating",
-      "MaskPrivate",
-      "DetailAvailable",
-      "PopupFocus",
-      "FocusReturned",
-      "NoFormSubmission",
-      "DetailIsolated"
+      "CodeRequiresOnboarding",
+      "CodeConcreteScopes",
+      "ActiveTokenRequiresUsedCode",
+      "SingleActiveToken",
+      "CompromiseRevokesAll",
+      "CacheNeverHoldsRevoked"
     ],
     "properties": []
   },
   "negative": {
-    "file": "formal/ui-primitives/Primitives.tla",
-    "action": "ReturnFocus",
-    "original": "focus' = \"trigger\"",
-    "replacement": "focus' = \"elsewhere\"",
-    "defect": "Dismissal completes without returning focus to its detail trigger.",
+    "file": "formal/b05-oauth/OAuthLifecycle.tla",
+    "action": "ReuseRefresh",
+    "original": "tokens' = [t \\in TokenSlots |-> IF tokens[t] = \"active\" THEN \"revoked\" ELSE tokens[t]]",
+    "replacement": "UNCHANGED tokens",
+    "defect": "Reusing a rotated refresh token fails to revoke the active rotated descendant token.",
     "expect": {
       "kind": "invariant",
-      "name": "FocusReturned"
+      "name": "CompromiseRevokesAll"
     }
   },
   "limits": [
-    "Finite render and detail-protocol safety only, with no liveness, hosted or delivery claim.",
-    "The framework owns DOM focus and event effects.",
-    "Intl, composited CSS, image events, screen-reader operation, physical touch and runtime reduced motion require their own evidence."
+    "Finite safety model for single-grant lifecycle and single-machine cache eviction only.",
+    "Multi-machine cache eviction remains bounded by the 5-minute LRU TTL per B05 Contracts.",
+    "CIMD fetching and RFC 8707 audience enforcement are deferred to B33 per ADR 0011 D3."
   ]
 }

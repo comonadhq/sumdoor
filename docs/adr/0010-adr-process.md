@@ -130,6 +130,12 @@ It uses structural equality and introduces no custom composition, functor, or mo
 > `packages/ui/src/components/read.test.tsx` is their compiled typed witness.
 > They use structural equality and introduce no custom composition, functor, or monad.
 
+> **Note 2026-11-24, B05/S3 — OAuth 2.1 authorization server lifecycle.**
+> Source: B05/S3, #198, PR #467 and `formal/b05-oauth/contract.md`.
+> `isAllowedRedirectUri`, `matchesRegisteredRedirect`, and `isAllowedOAuthOrigin` map redirect strings and Origins to booleans without effects.
+> `apps/api/src/__tests__/oauth-allowlist.test.ts` is their compiled typed witness.
+> They use structural equality and introduce no custom composition, functor, or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -169,6 +175,12 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > `formatAmount`, `ReadValue`, and `ReadDetails` correspond to `Render`, `FocusTrigger`, `OpenDetail`, `DismissDetail`, `ReturnFocus`, and `Retry`, and preserve `MissingDistinct`, `ExactMoney`, `StableUpdating`, `MaskPrivate`, `DetailAvailable`, `PopupFocus`, `FocusReturned`, `NoFormSubmission`, and `DetailIsolated`.
 > `formal/ui-primitives/Primitives.tla`, `formal/ui-primitives/Primitives.cfg`, and `formal/ui-primitives/spec-drift.json` record the finite correspondence and controls.
 > ADR 0007 D1–D5 and D7 govern the primitives; §D4 above ratified ADR 0007, which stays Proposed.
+
+> **Note 2026-11-24, B05/S3 — OAuth 2.1 authorization server lifecycle.**
+> Source: B05/S3, #198, PR #467 and `formal/b05-oauth/contract.md`.
+> `decideAuthorization`, `exchangeAuthorizationCode`, `exchangeRefreshToken`, and `revokeOAuthToken` correspond to `Allow`, `ExchangeCode`, `ReplayCode`, `RotateRefresh`, `ReuseRefresh`, and `RevokeToken`, and preserve `CodeRequiresOnboarding`, `CodeConcreteScopes`, `ActiveTokenRequiresUsedCode`, `SingleActiveToken`, `CompromiseRevokesAll`, and `CacheNeverHoldsRevoked`.
+> `formal/b05-oauth/OAuthLifecycle.tla`, `formal/b05-oauth/OAuthLifecycle.cfg`, and `formal/b05-oauth/spec-drift.json` record the finite correspondence and controls.
+> ADR 0011 D3 and D4 and ADR 0009 D2 govern the OAuth lifecycle; §D4 above ratified ADR 0011, which stays Proposed.
 
 The candidate and input comparisons represent evidence drift.
 The before and after inventories represent the preservation duty of §D6.
