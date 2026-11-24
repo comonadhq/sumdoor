@@ -13,5 +13,6 @@ Source: DZ-99, `docs/product/programme.md` §1–§6, `docs/product/decision-log
 `Complete` abstracts finishing one block once its `Deps` set has completed.
 `CoreNeverWaitsOnProviders` requires that no W1–W4 core block depends on any W5 provider block (`B13`, `T40`, `B16`, `B17`, `B25prov`, `B26prov`, `B27prov`, `B32`).
 `ProvidersWaitOnNotifCore` requires `B16b` to complete before `B16` or `B17` finishes.
+`ProvidersAfterCore` requires all W1–W4 core blocks to complete before any W5 provider block finishes.
 The negative control removes the `Deps(b) \subseteq done` guard on `Complete` and violates `EdgesHeld`.
 No model result grants readiness, Shipping or merge authority.

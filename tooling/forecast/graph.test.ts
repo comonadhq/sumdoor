@@ -17,6 +17,7 @@ import {
   type Rules,
   readGraph,
 } from "./graph";
+import { simulate } from "./schedule";
 
 const ROOT = resolve(import.meta.dir, "../..");
 const PROGRAMME = readFileSync(join(ROOT, "docs/product/programme.md"), "utf8");
@@ -1227,14 +1228,33 @@ describe("the live documents", () => {
       );
     expect(violations).toEqual([]);
     expect(graph.tickets.find((one) => one.code === "T40")?.gates).toEqual(["B16"]);
-    const planted = parseGraph(
-      PROGRAMME.replace(
-        "| [B09](./blocks/B09.md) | Transactions table, sheet, filters, bulk bar, cmdk search, export job + `export_transactions`, onboarding wizard content | W1·A; S7–S9 W1·C | 9 | B06,",
-        "| [B09](./blocks/B09.md) | Transactions table, sheet, filters, bulk bar, cmdk search, export job + `export_transactions`, onboarding wizard content | W1·A; S7–S9 W1·C | 9 | B13/S5, B06,",
-      ),
-      BRIEFS,
+    const trace = simulate(graph, new Set(), () => ({ occupancy: 1, latency: 0 }));
+    const providerIds = new Set(
+      graph.sessions
+        .filter(
+          (one) =>
+            one.wave === 5 && ["B13", "B16", "B17", "B25", "B26", "B27", "B32"].includes(one.block),
+        )
+        .map((one) => one.id),
     );
-    expect(deps(planted, "B09/S1")).toContain("B13/S5");
+    const maxCoreFinish = Math.max(
+      ...graph.sessions
+        .filter((one) => one.wave < 5)
+        .map((one) => trace.get(one.id)?.merge ?? Number.POSITIVE_INFINITY),
+    );
+    const minProviderStart = Math.min(
+      ...[...providerIds].map((id) => trace.get(id)?.start ?? Number.NEGATIVE_INFINITY),
+    );
+    expect(minProviderStart).toBeGreaterThanOrEqual(maxCoreFinish);
+    expect(() =>
+      parseGraph(
+        PROGRAMME.replace(
+          "| [B09](./blocks/B09.md) | Transactions table, sheet, filters, bulk bar, cmdk search, export job + `export_transactions`, onboarding wizard content | W1·A; S7–S9 W1·C | 9 | B06,",
+          "| [B09](./blocks/B09.md) | Transactions table, sheet, filters, bulk bar, cmdk search, export job + `export_transactions`, onboarding wizard content | W1·A; S7–S9 W1·C | 9 | B13/S5, B06,",
+        ),
+        BRIEFS,
+      ),
+    ).toThrow("dependency cycle");
   });
 
   test("B16b lands Notification core in W2/W3 ahead of W3/W4 consumers and W5 provider notices [control:P-notif-core]", () => {

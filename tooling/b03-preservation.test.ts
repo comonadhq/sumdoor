@@ -47,6 +47,7 @@ test("B03 corrections preserve recorded decisions and domain identifiers [contro
   const amendedByDz94AndDz99 = new Set([
     "B04",
     "B09",
+    "B13",
     "B16",
     "B16b",
     "B17",

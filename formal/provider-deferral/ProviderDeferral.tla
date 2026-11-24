@@ -23,7 +23,7 @@ Deps(b) ==
     [] b = "B29" -> {"B16b", "B18", "B20", "B21", "B23", "B24"}
     [] b = "B30" -> {"B25core"}
     [] b = "B31" -> {"B21"}
-    [] b = "B13" -> {}
+    [] b = "B13" -> {"B26core", "B27core", "B28", "B29", "B30", "B31"}
     [] b = "T40" -> {"B09", "B13"}
     [] b = "B16" -> {"B13", "T40", "B16b"}
     [] b = "B17" -> {"B13", "B16", "B16b"}
@@ -54,4 +54,6 @@ EdgesHeld == \A b \in AllBlocks : b \in done => Deps(b) \subseteq done
 CoreNeverWaitsOnProviders == \A b \in CoreBlocks : Deps(b) \cap ProviderBlocks = {}
 ProvidersWaitOnNotifCore ==
   ("B16" \in done \/ "B17" \in done) => "B16b" \in done
+ProvidersAfterCore ==
+  (\E p \in ProviderBlocks : p \in done) => CoreBlocks \subseteq done
 =============================================================================

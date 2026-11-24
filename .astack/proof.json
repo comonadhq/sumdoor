@@ -184,6 +184,10 @@
       {
         "name": "ProvidersWaitOnNotifCore",
         "modelRef": "ProvidersWaitOnNotifCore"
+      },
+      {
+        "name": "ProvidersAfterCore",
+        "modelRef": "ProvidersAfterCore"
       }
     ],
     "adrs": [
@@ -307,7 +311,13 @@
     "dependencies": [],
     "bounds": ["All 14 core blocks and 8 provider blocks in every valid completion order."],
     "fairness": [],
-    "invariants": ["TypeOK", "EdgesHeld", "CoreNeverWaitsOnProviders", "ProvidersWaitOnNotifCore"],
+    "invariants": [
+      "TypeOK",
+      "EdgesHeld",
+      "CoreNeverWaitsOnProviders",
+      "ProvidersWaitOnNotifCore",
+      "ProvidersAfterCore"
+    ],
     "properties": []
   },
   "negative": {
