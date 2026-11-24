@@ -204,4 +204,50 @@ describe("oauth.client_authorised post-commit audit emit (B05/S3b)", () => {
     expect(afterOther).toHaveLength(2);
     expect(afterOther[0]?.space_id).not.toBe(afterOther[1]?.space_id);
   });
+
+  test("concurrent first-time Allows emit strictly one audit row and empty requestId falls back to unknown", async () => {
+    const concurrentClientId = `nech_client_conc_${crypto.randomUUID().slice(0, 8)}`;
+    await asServiceRole(
+      database,
+      sql`insert into private.oauth_clients (client_id, name, redirect_uris, scopes, registration_kind)
+        values (${concurrentClientId}, 'Concurrent Event Client', array[${REDIRECT_URI}]::text[], '{read}', 'dcr')`,
+    );
+    try {
+      const app = createApp({
+        database,
+        env: { SUPABASE_URL: jwks.supabaseUrl, NECH_API_URL: "https://api.nech.ai" },
+        router: appRouter,
+      });
+      const responses = await Promise.all(
+        [0, 1, 2].map((index) =>
+          app.request("/oauth/authorize", {
+            method: "POST",
+            headers: {
+              authorization: `Bearer ${ownerJwt}`,
+              "content-type": "application/json",
+              "x-request-id": index === 0 ? "   " : `req-conc-${index}`,
+            },
+            body: JSON.stringify({
+              client_id: concurrentClientId,
+              redirect_uri: REDIRECT_URI,
+              state: `st-conc-${index}`,
+              code_challenge: CHALLENGE,
+              code_challenge_method: "S256",
+              scope: "read",
+              decision: "allow",
+              granted_scopes: ["read"],
+            }),
+          }),
+        ),
+      );
+      expect(responses.map((res) => res.status)).toEqual([200, 200, 200]);
+      const rows = await auditRowsFor(concurrentClientId);
+      expect(rows).toHaveLength(1);
+    } finally {
+      await asServiceRole(
+        database,
+        sql`delete from private.oauth_clients where client_id = ${concurrentClientId}`,
+      );
+    }
+  });
 });

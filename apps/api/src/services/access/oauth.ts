@@ -697,15 +697,27 @@ export async function decideAuthorization(
 
   if (!issued) return { ok: false, kind: "onboarding_incomplete" };
 
-  await recordClientAuthorised(database, {
-    clientId: preview.client.clientId,
-    clientName: preview.client.name,
-    userId: principal.userId,
-    spaceId: principal.spaceId,
-    scopes: grantedList,
-    resource: preview.resource,
-    requestId,
-  });
+  const safeRequestId = requestId.trim() || "unknown";
+  try {
+    await recordClientAuthorised(database, {
+      clientId: preview.client.clientId,
+      clientName: preview.client.name,
+      userId: principal.userId,
+      spaceId: principal.spaceId,
+      scopes: grantedList,
+      resource: preview.resource,
+      requestId: safeRequestId,
+    });
+  } catch {
+    console.error(
+      JSON.stringify({
+        level: "error",
+        event: "oauth_audit_emit_failed",
+        requestId: safeRequestId,
+        clientId: preview.client.clientId,
+      }),
+    );
+  }
 
   const redirect = new URL(preview.client.redirectUri);
   redirect.searchParams.set("code", code);
