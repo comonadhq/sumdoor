@@ -10,6 +10,7 @@ import {
 import { useTranslations } from "next-intl";
 import { useQueryState } from "nuqs";
 import { shellSheetParser } from "../../lib/search-params/shell";
+import { AddDataSheetContent } from "../add-data/sheet";
 
 export function GlobalSheetsProvider() {
   const [sheet, setSheet] = useQueryState("sheet", shellSheetParser);
@@ -23,10 +24,14 @@ export function GlobalSheetsProvider() {
       }}
     >
       <SheetContent side="right">
-        <SheetHeader>
-          <SheetTitle>{t("quickSheetTitle")}</SheetTitle>
-          <SheetDescription>{t("quickSheetBody")}</SheetDescription>
-        </SheetHeader>
+        {sheet === "add-data" ? (
+          <AddDataSheetContent />
+        ) : (
+          <SheetHeader>
+            <SheetTitle>{t("quickSheetTitle")}</SheetTitle>
+            <SheetDescription>{t("quickSheetBody")}</SheetDescription>
+          </SheetHeader>
+        )}
       </SheetContent>
     </Sheet>
   );

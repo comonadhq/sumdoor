@@ -1,21 +1,27 @@
-import { Button } from "@nech/ui/components/button";
-import { EmptyState } from "@nech/ui/components/empty-state";
-import Link from "next/link";
-import { getTranslations } from "next-intl/server";
+import { getLocale } from "next-intl/server";
+import { SettingsGeneralForm } from "../../../../../../components/settings/general-form";
+import {
+  formatCountryOptions,
+  formatCurrencyOptions,
+} from "../../../../../../lib/onboarding/country-suggestions";
+import { fetchProfile, fetchProfileOptions } from "../../../../../../trpc/server";
 
 export default async function SettingsGeneralPage() {
-  const t = await getTranslations();
+  const [copyLocale, profile, options] = await Promise.all([
+    getLocale(),
+    fetchProfile(),
+    fetchProfileOptions(),
+  ]);
+
   return (
-    <EmptyState
-      variant="none_yet"
-      headingLevel="h2"
-      title={t("settings.general.heading")}
-      body={t("settings.general.body")}
-      action={
-        <Button asChild variant="outline">
-          <Link href="/">{t("common.backToHome")}</Link>
-        </Button>
-      }
+    <SettingsGeneralForm
+      initialFullName={profile.fullName}
+      initialCountry={profile.space.homeCountry}
+      initialLocale={profile.locale}
+      initialTimezone={profile.timezone}
+      initialBaseCurrency={profile.space.baseCurrency}
+      countries={formatCountryOptions(options.countries, copyLocale)}
+      currencies={formatCurrencyOptions(options.currencies, copyLocale)}
     />
   );
 }

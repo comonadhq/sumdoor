@@ -1,0 +1,259 @@
+"use client";
+
+import { Amount } from "@nech/ui/components/amount";
+import { Button } from "@nech/ui/components/button";
+import { Input } from "@nech/ui/components/input";
+import { Label } from "@nech/ui/components/label";
+import { cn, focusRing } from "@nech/ui/lib/utils";
+import { useMutation } from "@tanstack/react-query";
+import { useLocale, useTranslations } from "next-intl";
+import { useEffect, useMemo, useState } from "react";
+import {
+  deriveLocaleAndTimezone,
+  type FormattedCountryOption,
+  pickSuggestedCountry,
+} from "../../../lib/onboarding/country-suggestions";
+import { useTRPC } from "../../../trpc/client";
+
+const SAMPLE_DATE = new Date("2026-10-15T12:00:00.000Z");
+const SAMPLE_AMOUNT_MINOR = 123_450;
+
+function formatSampleDate(locale: string, timezone: string): string {
+  try {
+    return new Intl.DateTimeFormat(locale, {
+      dateStyle: "medium",
+      timeZone: timezone,
+    }).format(SAMPLE_DATE);
+  } catch {
+    return "2026-10-15";
+  }
+}
+
+export function HomeCountryStep({
+  countries,
+  ipCountryHeader,
+  initialCountry,
+  initialLocale,
+  initialTimezone,
+  onComplete,
+}: {
+  readonly countries: readonly FormattedCountryOption[];
+  readonly ipCountryHeader: string | null;
+  readonly initialCountry: string | null;
+  readonly initialLocale: string | null;
+  readonly initialTimezone: string | null;
+  readonly onComplete: (countryCode: string) => void;
+}) {
+  const t = useTranslations("onboarding");
+  const copyLocale = useLocale();
+  const trpc = useTRPC();
+
+  const [browserLocales, setBrowserLocales] = useState<readonly string[]>([]);
+  const [browserTimezone, setBrowserTimezone] = useState<string | null>(null);
+  const [selectedCountry, setSelectedCountry] = useState<string>(initialCountry ?? "");
+  const [locale, setLocale] = useState<string>(initialLocale ?? "");
+  const [timezone, setTimezone] = useState<string>(initialTimezone ?? "");
+  const [editingFormats, setEditingFormats] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    const langs =
+      typeof navigator !== "undefined" && Array.isArray(navigator.languages)
+        ? [...navigator.languages]
+        : typeof navigator !== "undefined" && navigator.language
+          ? [navigator.language]
+          : [];
+    setBrowserLocales(langs);
+    try {
+      const resolved = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (typeof resolved === "string" && resolved.length > 0) {
+        setBrowserTimezone(resolved);
+      }
+    } catch {
+      // Ignore unavailable browser timezone.
+    }
+  }, []);
+
+  const availableCodes = useMemo(
+    () => new Set(countries.map((country) => country.code)),
+    [countries],
+  );
+  const countryByCode = useMemo(
+    () => new Map(countries.map((country) => [country.code, country])),
+    [countries],
+  );
+
+  const suggestedCode = useMemo(
+    () =>
+      pickSuggestedCountry({
+        ipCountryHeader,
+        browserLocales,
+        availableCodes,
+      }),
+    [availableCodes, browserLocales, ipCountryHeader],
+  );
+
+  const suggestedCountry = suggestedCode !== null ? countryByCode.get(suggestedCode) : undefined;
+  const remainingCountries = useMemo(
+    () =>
+      suggestedCode === null
+        ? countries
+        : countries.filter((country) => country.code !== suggestedCode),
+    [countries, suggestedCode],
+  );
+
+  const selectedOption = selectedCountry !== "" ? countryByCode.get(selectedCountry) : undefined;
+
+  const handleCountryChange = (code: string) => {
+    setSelectedCountry(code);
+    setErrorMessage(null);
+    const chosen = countryByCode.get(code);
+    const derived = deriveLocaleAndTimezone({
+      countryCode: code,
+      localeDefault: chosen?.localeDefault ?? null,
+      timezoneDefault: chosen?.timezoneDefault ?? null,
+      browserLocales,
+      browserTimezone,
+    });
+    setLocale(derived.locale);
+    setTimezone(derived.timezone);
+  };
+
+  const updateProfile = useMutation(trpc.profile.update.mutationOptions());
+
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (selectedCountry === "") return;
+    setErrorMessage(null);
+    try {
+      await updateProfile.mutateAsync({
+        homeCountry: selectedCountry,
+        ...(locale.trim() !== "" ? { locale: locale.trim() } : {}),
+        ...(timezone.trim() !== "" ? { timezone: timezone.trim() } : {}),
+      });
+      onComplete(selectedCountry);
+    } catch {
+      setErrorMessage(t("error.saveFailed"));
+    }
+  };
+
+  const effectiveLocale = locale.trim() !== "" ? locale.trim() : copyLocale;
+  const effectiveTimezone = timezone.trim() !== "" ? timezone.trim() : "UTC";
+  const sampleCurrencyCode = selectedOption?.currencyDefault ?? "GBP";
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-6" data-slot="onboarding-home-country">
+      <div className="space-y-1">
+        <h1 className="text-xl font-semibold tracking-tight">{t("homeCountry.title")}</h1>
+        <p className="text-sm text-muted-foreground">{t("homeCountry.description")}</p>
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="onboarding-home-country">{t("homeCountry.countryLabel")}</Label>
+        <select
+          id="onboarding-home-country"
+          name="homeCountry"
+          value={selectedCountry}
+          onChange={(event) => handleCountryChange(event.target.value)}
+          data-slot="home-country-select"
+          className={cn(
+            "h-9 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground",
+            focusRing,
+          )}
+        >
+          <option value="" disabled>
+            {t("homeCountry.countryPlaceholder")}
+          </option>
+          {suggestedCountry !== undefined ? (
+            <optgroup label={t("homeCountry.suggestedGroup")} data-slot="suggested-country-group">
+              <option value={suggestedCountry.code}>{suggestedCountry.displayName}</option>
+            </optgroup>
+          ) : null}
+          <optgroup label={t("homeCountry.allCountriesGroup")}>
+            {remainingCountries.map((country) => (
+              <option key={country.code} value={country.code}>
+                {country.displayName}
+              </option>
+            ))}
+          </optgroup>
+        </select>
+      </div>
+
+      {selectedCountry !== "" ? (
+        <div
+          className="space-y-3 rounded-md border border-border bg-card p-4"
+          data-slot="onboarding-format-summary"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-muted-foreground">
+              {t("homeCountry.formatsHeading")}
+            </span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setEditingFormats((prev) => !prev)}
+            >
+              {editingFormats ? t("homeCountry.hideFormats") : t("homeCountry.editFormats")}
+            </Button>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 text-sm">
+            <div>
+              <p className="text-xs text-muted-foreground">{t("homeCountry.sampleDateLabel")}</p>
+              <p className="font-medium">{formatSampleDate(effectiveLocale, effectiveTimezone)}</p>
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground">{t("homeCountry.sampleAmountLabel")}</p>
+              <p className="font-medium">
+                <Amount
+                  amountMinor={SAMPLE_AMOUNT_MINOR}
+                  currency={{ code: sampleCurrencyCode, exponent: 2 }}
+                  locale={effectiveLocale}
+                  signedLabel={({ amount }) => amount}
+                />
+              </p>
+            </div>
+          </div>
+
+          {editingFormats ? (
+            <div className="grid gap-3 pt-2 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="onboarding-locale">{t("homeCountry.localeLabel")}</Label>
+                <Input
+                  id="onboarding-locale"
+                  value={locale}
+                  onChange={(event) => setLocale(event.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="onboarding-timezone">{t("homeCountry.timezoneLabel")}</Label>
+                <Input
+                  id="onboarding-timezone"
+                  value={timezone}
+                  onChange={(event) => setTimezone(event.target.value)}
+                />
+              </div>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      {errorMessage !== null ? (
+        <p role="alert" className="text-sm text-destructive">
+          {errorMessage}
+        </p>
+      ) : null}
+
+      <div className="flex justify-end">
+        <Button
+          type="submit"
+          disabled={selectedCountry === "" || updateProfile.isPending}
+          data-slot="onboarding-continue"
+        >
+          {updateProfile.isPending ? t("homeCountry.saving") : t("homeCountry.continue")}
+        </Button>
+      </div>
+    </form>
+  );
+}

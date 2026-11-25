@@ -1,11 +1,15 @@
+import { headers } from "next/headers";
 import { Suspense } from "react";
 import { Header } from "../../../../components/header";
 import { GlobalSheetsProvider } from "../../../../components/sheets/global-sheets-provider";
 import { Sidebar } from "../../../../components/sidebar";
-import { HydrateClient, prefetch, trpc } from "../../../../trpc/server";
+import { requireOnboarded } from "../../../../lib/onboarding/require-onboarded";
+import { HydrateClient } from "../../../../trpc/server";
 
 export default async function SidebarLayout({ children }: LayoutProps<"/[locale]">) {
-  await prefetch(trpc.profile.get.queryOptions());
+  const headerStore = await headers();
+  const currentPath = headerStore.get("x-nech-pathname");
+  await requireOnboarded(currentPath);
 
   return (
     <HydrateClient>

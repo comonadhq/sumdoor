@@ -74,6 +74,9 @@ For B06/S4, `formal/b06-shell/ShellI18n.tla` and `formal/b06-shell/ShellI18n.cfg
 For B06/S4b, `formal/b06-tables/TableSettings.tla` and `formal/b06-tables/TableSettings.cfg` check `AmountFloorPreserved`, `StickyPrefixLocked`, and `DragNeverTriggersRowClick`.
 `formal/b06-tables/spec-drift.json` links the corresponding implementation controls.
 
+For B06/S5, `formal/b06-onboarding/OnboardingFlow.tla` and `formal/b06-onboarding/OnboardingFlow.cfg` check `UnonboardedAlwaysRedirected`, `UnsafeNextDropped`, `OnboardedRequiresCountryAndCurrency`, and `PrivateBroadcastIsolated`.
+`formal/b06-onboarding/spec-drift.json` links the corresponding implementation controls.
+
 `formal/adoption/Adoption.tla`, with `formal/adoption/Adoption.cfg`, checks `Admission`, `HistoryPreserved`, and `InstallationAuthorized`.
 The bounded procedure represents one candidate and one authorised installation transition.
 It preserves the existing review history and refuses a fresh run after evidence drift or damage.
@@ -143,6 +146,12 @@ For B06/S4b, `readTableSettings`, `sanitizeTableSettings`, `computeStickyOffsets
 `apps/dashboard/src/lib/table-settings.test.ts`, `apps/dashboard/src/hooks/use-sticky-columns.test.ts`, `apps/dashboard/src/hooks/use-table-dnd.test.ts`, and `apps/dashboard/src/hooks/use-table-scroll.test.ts` are their compiled typed witnesses.
 The selected model is `formal/b06-tables/TableSettings.tla` with `formal/b06-tables/TableSettings.cfg`, checking `AmountFloorPreserved`, `StickyPrefixLocked`, and `DragNeverTriggersRowClick`.
 `formal/b06-tables/spec-drift.json` links the implementation controls.
+They use structural equality and introduce no custom composition, functor, or monad.
+
+For B06/S5, `parseSpaceBroadcastEvent`, `sanitizeOnboardingNext`, `pickSuggestedCountry`, `deriveLocaleAndTimezone`, and `resolveOnboardingRedirect` map broadcast payloads, redirect parameters, country headers, and onboarding timestamps to validated outputs without effects.
+`apps/dashboard/src/hooks/use-realtime.test.ts`, `apps/dashboard/src/lib/search-params/onboarding.test.ts`, `apps/dashboard/src/lib/onboarding/country-suggestions.test.ts`, and `apps/dashboard/src/lib/onboarding/require-onboarded.test.ts` are their compiled typed witnesses.
+The selected model is `formal/b06-onboarding/OnboardingFlow.tla` with `formal/b06-onboarding/OnboardingFlow.cfg`, checking `UnonboardedAlwaysRedirected`, `UnsafeNextDropped`, `OnboardedRequiresCountryAndCurrency`, and `PrivateBroadcastIsolated`.
+`formal/b06-onboarding/spec-drift.json` links the implementation controls.
 They use structural equality and introduce no custom composition, functor, or monad.
 
 > **Note 2026-11-24, S0 — provider deferral and Notification core split (DZ-99).**

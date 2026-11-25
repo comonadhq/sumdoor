@@ -81,12 +81,18 @@ async function usersWithEmail(request: APIRequestContext, email: string) {
 
 test.describe("sign-in", { tag: "@lane:spine" }, () => {
   for (const email of PERSONAS) {
-    test(`${email} signs in with a one-time link and then reads the home with no redirect`, async ({
+    const isFresh = email === "fresh@nech.localhost";
+    test(`${email} signs in with a one-time link and ${isFresh ? "lands on /onboarding" : "reads the home with no redirect"}`, async ({
       page,
     }) => {
-      await signInWithLink(stack, page, email);
+      await signInWithLink(stack, page, email, { expectOnboarding: isFresh });
       const home = await page.request.get("/", { maxRedirects: 0 });
-      expect(home.status()).toBe(200);
+      if (isFresh) {
+        expect(home.status()).toBe(307);
+        expect(home.headers().location).toMatch(/\/onboarding$/);
+      } else {
+        expect(home.status()).toBe(200);
+      }
     });
   }
 

@@ -12,8 +12,18 @@
     "heading": "Developer"
   },
   "general": {
-    "body": "Profile, home country, and Base currency editing lands in B06/S5.",
-    "heading": "General"
+    "baseCurrencyLabel": "Base currency",
+    "baseCurrencyLocked": "Base currency locks once an Account exists, until B12.",
+    "body": "Manage your name, home country, formatting locale, time zone, and Base currency.",
+    "fullNameLabel": "Full name",
+    "heading": "General",
+    "homeCountryLabel": "Home country",
+    "localeLabel": "Formatting locale",
+    "save": "Save changes",
+    "saveError": "Could not update profile. Check your values and try again.",
+    "saved": "Profile updated.",
+    "saving": "Saving...",
+    "timezoneLabel": "Time zone"
   },
   "heading": "Settings",
   "navAria": "Settings sections",
