@@ -2,12 +2,33 @@ import { randomBytes } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
-import { CliError, EXIT_CODES } from "./errors";
+import { CliError, EXIT_CODES, type ExitCode } from "./errors";
 
 export const DEFAULT_PROFILE_NAME = "default";
 export const DEFAULT_API_URL = "https://api.nech.ai";
 export const CONFIG_FILE_MODE = 0o600;
 const CONFIG_DIR_MODE = 0o700;
+const RESERVED_OBJECT_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
+export function isReservedObjectKey(key: string): boolean {
+  return RESERVED_OBJECT_KEYS.has(key);
+}
+
+function assertSafeProfileName(name: string, exitCode: ExitCode): string {
+  if (isReservedObjectKey(name)) {
+    throw new CliError(exitCode, `Profile name "${name}" is reserved and cannot be used`);
+  }
+  return name;
+}
+
+function defineOwnProperty<T>(target: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(target, key, {
+    value,
+    enumerable: true,
+    configurable: true,
+    writable: true,
+  });
+}
 
 export type OAuthProfileConfig = Readonly<{
   readonly apiUrl: string;
@@ -92,17 +113,20 @@ export function parseCliConfig(raw: unknown): CliConfig {
   if (!isRecord(raw)) {
     throw new CliError(EXIT_CODES.ERROR, "Invalid CLI config: expected a JSON object");
   }
-  const activeProfile =
+  const activeProfile = assertSafeProfileName(
     typeof raw.activeProfile === "string" && raw.activeProfile.trim() !== ""
       ? raw.activeProfile.trim()
-      : DEFAULT_PROFILE_NAME;
+      : DEFAULT_PROFILE_NAME,
+    EXIT_CODES.ERROR,
+  );
   const rawProfiles = raw.profiles ?? {};
   if (!isRecord(rawProfiles)) {
     throw new CliError(EXIT_CODES.ERROR, "Invalid CLI config: profiles must be an object");
   }
   const profiles: Record<string, ProfileConfig> = {};
   for (const [name, entry] of Object.entries(rawProfiles)) {
-    profiles[name] = parseProfileConfig(name, entry);
+    assertSafeProfileName(name, EXIT_CODES.ERROR);
+    defineOwnProperty(profiles, name, parseProfileConfig(name, entry));
   }
   return { activeProfile, profiles };
 }
@@ -145,7 +169,8 @@ export function writeCliConfig(configPath: string, config: CliConfig): void {
 
 export function resolveProfileName(config: CliConfig, explicit?: string): string {
   const trimmed = explicit?.trim();
-  return trimmed !== undefined && trimmed !== "" ? trimmed : config.activeProfile;
+  const resolved = trimmed !== undefined && trimmed !== "" ? trimmed : config.activeProfile;
+  return assertSafeProfileName(resolved, EXIT_CODES.USAGE);
 }
 
 export function getProfile(config: CliConfig, profileName?: string): ProfileConfig | undefined {
@@ -159,11 +184,16 @@ export function withUpdatedProfile(
   profile: ProfileConfig,
   makeActive = false,
 ): CliConfig {
+  assertSafeProfileName(profileName, EXIT_CODES.USAGE);
+  const profiles: Record<string, ProfileConfig> = {};
+  for (const [existingName, existingProfile] of Object.entries(config.profiles)) {
+    if (!isReservedObjectKey(existingName)) {
+      defineOwnProperty(profiles, existingName, existingProfile);
+    }
+  }
+  defineOwnProperty(profiles, profileName, profile);
   return {
     activeProfile: makeActive ? profileName : config.activeProfile,
-    profiles: {
-      ...config.profiles,
-      [profileName]: profile,
-    },
+    profiles,
   };
 }

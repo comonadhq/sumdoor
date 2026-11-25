@@ -4,6 +4,7 @@ import { ensureValidBearerToken, type FetchLike, runLoopbackLogin } from "./auth
 import {
   DEFAULT_API_URL,
   getProfile,
+  isReservedObjectKey,
   readCliConfig,
   resolveConfigPath,
   resolveProfileName,
@@ -286,7 +287,20 @@ export function createCliProgram(io: CliRuntimeIo = {}): Command {
         if (!isRecord(parsed)) {
           throw new CliError(EXIT_CODES.USAGE, "Input from --stdin must be a JSON object");
         }
-        Object.assign(payload, parsed);
+        for (const [key, value] of Object.entries(parsed)) {
+          if (isReservedObjectKey(key)) {
+            throw new CliError(
+              EXIT_CODES.USAGE,
+              `Input from --stdin contains reserved key "${key}"`,
+            );
+          }
+          Object.defineProperty(payload, key, {
+            value,
+            enumerable: true,
+            configurable: true,
+            writable: true,
+          });
+        }
       }
       const fieldMap: ReadonlyArray<readonly [string, string]> = [
         ["fullName", "fullName"],

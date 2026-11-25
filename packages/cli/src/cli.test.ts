@@ -11,7 +11,7 @@ import {
 } from "./auth";
 import { CLI_VERSION, runCli } from "./cli";
 import { CLI_COMMANDS, renderCommandsSnapshot } from "./commands";
-import { readCliConfig, writeCliConfig } from "./config";
+import { parseCliConfig, readCliConfig, writeCliConfig } from "./config";
 import { EXIT_CODES } from "./errors";
 import { type CliCommandEvent, requestRestDoor } from "./http";
 import { deriveCodeChallenge } from "./pkce";
@@ -560,6 +560,45 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
       }),
     ).rejects.toMatchObject({ exitCode: EXIT_CODES.AUTH });
     expect(existsSync(configPath)).toBe(false);
+  });
+
+  test("rejects prototype-polluting profile names and --stdin JSON keys", async () => {
+    const rawConfig: unknown = JSON.parse(
+      '{"activeProfile":"default","profiles":{"__proto__":{"apiUrl":"https://api.nech.test","authKind":"api_key","apiKey":"nech_pat_x"}}}',
+    );
+    expect(() => parseCliConfig(rawConfig)).toThrow(/reserved/i);
+
+    const dir = makeTempDir("nech-cli-proto-");
+    const configPath = join(dir, "config.json");
+    const err1: string[] = [];
+    const badProfileCode = await runCli(
+      ["node", "nech", "--profile", "__proto__", "auth", "token", "--token-stdin"],
+      {
+        env: { NECH_CONFIG_PATH: configPath },
+        readStdin: async () => "nech_pat_test\n",
+        stderr: (text) => err1.push(text),
+      },
+    );
+    expect(badProfileCode).toBe(EXIT_CODES.USAGE);
+
+    writeCliConfig(configPath, {
+      activeProfile: "default",
+      profiles: {
+        default: {
+          apiUrl: "https://api.nech.test",
+          authKind: "api_key",
+          apiKey: "nech_pat_ok",
+        },
+      },
+    });
+    const err2: string[] = [];
+    const badStdinCode = await runCli(["node", "nech", "--stdin", "profile", "update"], {
+      env: { NECH_CONFIG_PATH: configPath },
+      readStdin: async () => '{"__proto__":{"polluted":true},"fullName":"Ada"}',
+      stderr: (text) => err2.push(text),
+    });
+    expect(badStdinCode).toBe(EXIT_CODES.USAGE);
+    expect("polluted" in {}).toBe(false);
   });
 
   test("npm pack of @nech/cli installs cleanly and runs --version", () => {
