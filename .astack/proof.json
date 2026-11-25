@@ -5,7 +5,7 @@
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "ds8-audit",
+      "obligation": "DS-8",
       "modelRefs": [
         "NoUnauditedCommit",
         "RevokedNeverCached",
@@ -16,7 +16,7 @@
     },
     {
       "path": "formal/b05-developer/*",
-      "obligation": "ds8-audit",
+      "obligation": "DS-8",
       "modelRefs": [
         "NoUnauditedCommit",
         "RevokedNeverCached",
@@ -27,17 +27,17 @@
     },
     {
       "path": "docs/adr/*",
-      "obligation": "ds8-audit",
+      "obligation": "DS-8",
       "modelRefs": ["NoUnauditedCommit", "Aal2RequiredForPrivilegedWrite"]
     },
     {
       "path": "docs/product/blocks/B05.md",
-      "obligation": "ds8-audit",
+      "obligation": "DS-8",
       "modelRefs": ["NoUnauditedCommit", "RevokedNeverCached"]
     },
     {
       "path": "docs/product/pending/alex-b05-s6-developer-settings.md",
-      "obligation": "ds8-audit",
+      "obligation": "DS-8",
       "modelRefs": ["NoUnauditedCommit"]
     },
     {
@@ -47,7 +47,7 @@
     },
     {
       "path": "packages/supabase/supabase/*",
-      "obligation": "ds8-audit",
+      "obligation": "DS-8",
       "modelRefs": ["Aal2RequiredForPrivilegedWrite"]
     },
     {
@@ -57,17 +57,17 @@
     },
     {
       "path": "apps/api/src/api/*",
-      "obligation": "ds8-audit",
+      "obligation": "DS-8",
       "modelRefs": ["NoUnauditedCommit", "RevokedNeverCached"]
     },
     {
       "path": "apps/api/src/app.ts",
-      "obligation": "ds8-audit",
+      "obligation": "DS-8",
       "modelRefs": ["RevokedNeverCached"]
     },
     {
       "path": "apps/api/src/services/platform/audit.ts",
-      "obligation": "ds8-audit",
+      "obligation": "DS-8",
       "modelRefs": ["NoUnauditedCommit"]
     },
     {
@@ -77,7 +77,7 @@
     },
     {
       "path": "apps/api/src/trpc/*",
-      "obligation": "ds8-audit",
+      "obligation": "DS-8",
       "modelRefs": ["NoUnauditedCommit", "Aal2RequiredForPrivilegedWrite", "RevokedNeverCached"]
     },
     {
