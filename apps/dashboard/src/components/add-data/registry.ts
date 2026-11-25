@@ -9,8 +9,8 @@ export interface AddDataOption {
 
 // Source: B06 Settings + onboarding contract (append-only, one section per lane, no placeholders).
 export const ADD_DATA_OPTIONS: readonly AddDataOption[] = [
-  // --- lane:A ---
-  // --- lane:B ---
-  // --- lane:C ---
-  // --- lane:spine ---
+  /* lane: A */
+  /* lane: B */
+  /* lane: C */
+  /* lane: spine */
 ];

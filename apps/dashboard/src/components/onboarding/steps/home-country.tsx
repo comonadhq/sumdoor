@@ -70,7 +70,7 @@ export function HomeCountryStep({
         setBrowserTimezone(resolved);
       }
     } catch {
-      // Ignore unavailable browser timezone.
+      setBrowserTimezone(null);
     }
   }, []);
 
