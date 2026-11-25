@@ -601,6 +601,51 @@ describe("[control:B04-JOBS-DISPATCH] job dispatcher routing, commit windows, id
     ]);
     expect(triggerSummary.failedEntityIds).toEqual([]);
     expect(triggerSummary.outcomes[0]).toMatchObject({ ok: true, runId: "tr_custom_1" });
+
+    const sentViaBackend: string[] = [];
+    const polledViaBackend: string[] = [];
+    const backendWaitDispatcher = createJobDispatcher({
+      database,
+      env: { NODE_ENV: "production", TRIGGER_SECRET_KEY: "tr_prod_secret" },
+      descriptors: customDescriptors,
+      bodies: customBodies,
+      triggerSender: async (id, payload) => {
+        const parsed = entityPayload.parse(payload);
+        sentViaBackend.push(`${id}:${parsed.entityId}`);
+        return { mode: "trigger", runId: `tr_run_${parsed.entityId}`, taskId: id };
+      },
+      runPoller: async (runId) => {
+        polledViaBackend.push(runId);
+        if (runId.endsWith(id2)) {
+          return {
+            id: runId,
+            taskIdentifier: "test.child",
+            isSuccess: false,
+            status: "FAILED",
+            error: { message: "child boom" },
+          };
+        }
+        return {
+          id: runId,
+          taskIdentifier: "test.child",
+          isSuccess: true,
+          status: "COMPLETED",
+          output: { polled: runId },
+        };
+      },
+    });
+    const backendSummary = await backendWaitDispatcher.triggerChildrenAndWait([
+      { entityId: id1, id: "test.child", payload: { entityId: id1 } },
+      { entityId: id2, id: "test.child", payload: { entityId: id2 } },
+    ]);
+    expect(sentViaBackend).toEqual([`test.child:${id1}`, `test.child:${id2}`]);
+    expect(polledViaBackend).toEqual([`tr_run_${id1}`, `tr_run_${id2}`]);
+    expect(backendSummary.failedEntityIds).toEqual([id2]);
+    expect(backendSummary.outcomes).toEqual([
+      { entityId: id1, ok: true, output: { polled: `tr_run_${id1}` }, runId: `tr_run_${id1}` },
+      { entityId: id2, ok: false, error: "child boom", runId: `tr_run_${id2}` },
+    ]);
+
     await expect(dispatcher.dispatchNow("toString", {})).rejects.toThrow(
       'Unknown task id: "toString"',
     );

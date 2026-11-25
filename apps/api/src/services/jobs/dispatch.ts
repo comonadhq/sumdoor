@@ -3,10 +3,12 @@ import { randomUUID } from "node:crypto";
 import type { Database } from "@nech/db";
 import {
   assertAllChildrenSucceeded,
+  type BackendRunPoller,
   type ChildOutcome,
   type ChildSpec,
   type ChildWaitSummary,
-  defaultTriggerBatchWaiter,
+  createBackendBatchWaiter,
+  defaultBackendRunPoller,
   defaultTriggerSender,
   TASK_DESCRIPTORS,
   type TaskDescriptor,
@@ -149,6 +151,7 @@ export function createJobDispatcher<
   readonly descriptors?: Descriptors;
   readonly bodies?: BodyMap<Descriptors>;
   readonly triggerSender?: TriggerSender;
+  readonly runPoller?: BackendRunPoller;
   readonly batchWaiter?: TriggerBatchWaiter;
   readonly callApi?: InternalApiCaller;
   readonly logger?: JobLogger;
@@ -158,7 +161,8 @@ export function createJobDispatcher<
     deps.descriptors ?? TASK_DESCRIPTORS;
   const bodies: Readonly<Record<string, InlineBodyEntry>> = deps.bodies ?? INLINE_BODIES;
   const triggerSender = deps.triggerSender ?? defaultTriggerSender;
-  const batchWaiter = deps.batchWaiter ?? defaultTriggerBatchWaiter;
+  const runPoller = deps.runPoller ?? defaultBackendRunPoller;
+  const batchWaiter = deps.batchWaiter ?? createBackendBatchWaiter(triggerSender, runPoller);
   const callApi = deps.callApi ?? defaultCallApi();
   const logger = deps.logger ?? defaultConsoleJobLogger();
   const maxIdempotencyKeys = deps.maxIdempotencyKeys ?? MAX_INLINE_IDEMPOTENCY_KEYS;

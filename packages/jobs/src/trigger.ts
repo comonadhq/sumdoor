@@ -1,4 +1,4 @@
-import { type BatchItem, type BatchResult, type Task, tasks } from "@trigger.dev/sdk";
+import { type BatchItem, type BatchResult, runs, type Task, tasks } from "@trigger.dev/sdk";
 import type { TaskId } from "./ids";
 import { TASK_PAYLOADS, type TaskPayload } from "./payloads";
 import { TASK_DESCRIPTORS, type TaskDescriptor } from "./tasks";
@@ -56,6 +56,17 @@ export type TriggerBatchWaiter = (
   items: Array<BatchItem<unknown>>,
 ) => Promise<BatchResult<string, unknown>>;
 
+export type BackendPolledRun = {
+  readonly id: string;
+  readonly taskIdentifier: string;
+  readonly isSuccess: boolean;
+  readonly status: string;
+  readonly output?: unknown;
+  readonly error?: { readonly message: string } | undefined;
+};
+
+export type BackendRunPoller = (runId: string) => Promise<BackendPolledRun>;
+
 /** Error thrown when one or more child runs fail in a fan-out wait, naming every failed entity id (ADR 0005 D4). */
 export class ChildWaitFailureError extends Error {
   override readonly name = "ChildWaitFailureError";
@@ -85,6 +96,76 @@ export const defaultTriggerSender: TriggerSender = async (id, payload, options) 
 
 export const defaultTriggerBatchWaiter: TriggerBatchWaiter = async (id, items) =>
   tasks.batchTriggerAndWait<DynamicTriggerTask>(id, items);
+
+export const defaultBackendRunPoller: BackendRunPoller = async (runId) => {
+  const run = await runs.poll(runId);
+  return {
+    id: run.id,
+    taskIdentifier: run.taskIdentifier,
+    isSuccess: run.isSuccess,
+    status: run.status,
+    output: run.output,
+    error: run.error,
+  };
+};
+
+/**
+ * Triggers each child with tasks.trigger and awaits completion via runs.poll for callers outside
+ * task.run() (where @trigger.dev/sdk forbids tasks.batchTriggerAndWait).
+ */
+export function createBackendBatchWaiter(
+  sender: TriggerSender = defaultTriggerSender,
+  poller: BackendRunPoller = defaultBackendRunPoller,
+): TriggerBatchWaiter {
+  return async (id, items) => {
+    const settled = await Promise.all(
+      items.map(async (item) => {
+        try {
+          const itemOpts = item.options;
+          const tags = Array.isArray(itemOpts?.tags)
+            ? itemOpts.tags
+            : typeof itemOpts?.tags === "string"
+              ? [itemOpts.tags]
+              : undefined;
+          const idempotencyKey =
+            typeof itemOpts?.idempotencyKey === "string" ? itemOpts.idempotencyKey : undefined;
+          const concurrencyKey =
+            typeof itemOpts?.concurrencyKey === "string" ? itemOpts.concurrencyKey : undefined;
+          const receipt = await sender(id, item.payload, {
+            ...(idempotencyKey !== undefined ? { idempotencyKey } : {}),
+            ...(concurrencyKey !== undefined ? { concurrencyKey } : {}),
+            ...(tags !== undefined ? { tags } : {}),
+          });
+          const polled = await poller(receipt.runId);
+          if (polled.isSuccess) {
+            return {
+              ok: true as const,
+              id: polled.id,
+              taskIdentifier: polled.taskIdentifier,
+              output: polled.output,
+            };
+          }
+          return {
+            ok: false as const,
+            id: polled.id,
+            taskIdentifier: polled.taskIdentifier,
+            error: polled.error?.message ?? `Run ended with status ${polled.status}`,
+          };
+        } catch (error) {
+          return {
+            ok: false as const,
+            id: "",
+            taskIdentifier: id,
+            error: errorText(error),
+          };
+        }
+      }),
+    );
+    return { id: `backend_${id}`, runs: settled };
+  };
+}
+
+export const defaultBackendBatchWaiter: TriggerBatchWaiter = createBackendBatchWaiter();
 
 /** Looks up id in descriptors and parses payload against its registered closed-primitive schema (ADR 0005 D1–D2). */
 export function parseRegisteredTaskPayload(
@@ -183,7 +264,7 @@ export async function triggerChildrenAndWaitOnTrigger(
             entityId: entry.child.entityId,
             ok: false,
             error: errorText(run.error),
-            runId: run.id,
+            ...(run.id !== "" ? { runId: run.id } : {}),
           };
         }
       }
