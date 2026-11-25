@@ -117,6 +117,17 @@ describe("proxyRoute", () => {
   ])("%s", (_case, path, isSignedIn, expected) => {
     expect(proxyRoute(new URL(path, ORIGIN), isSignedIn)).toEqual(expected);
   });
+
+  test("redirects a signed-in user who needs MFA to /verify?mfa=1&next=..., while allowing /verify [control:proxy-mfa]", () => {
+    expect(proxyRoute(new URL("/transactions?page=2", ORIGIN), true, true)).toEqual({
+      kind: "mfa",
+      next: "/transactions?page=2",
+    });
+    expect(proxyRoute(new URL("/verify", ORIGIN), true, true)).toEqual({
+      kind: "rewrite",
+      pathname: "/en-GB/verify",
+    });
+  });
 });
 
 describe("proxy", () => {

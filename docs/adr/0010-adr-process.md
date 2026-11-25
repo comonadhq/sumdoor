@@ -68,6 +68,9 @@ For B03, `formal/b03/B03.tla` and `formal/b03/B03.cfg` check ordered failure acc
 For B06/S3, `formal/b06-gallery/GalleryGates.tla` and `formal/b06-gallery/GalleryGates.cfg` check `ProductionRequiresAdmin`, `GalleryTokenSetComplete`, and `ChartMotionGuarded`.
 `formal/b06-gallery/spec-drift.json` links the corresponding implementation controls.
 
+For B06/S4, `formal/b06-shell/ShellI18n.tla` and `formal/b06-shell/ShellI18n.cfg` check `StrictOutsideProduction`, `MissingMessageNeverShowsKey`, and `MfaRequiredRedirectsToVerify`.
+`formal/b06-shell/spec-drift.json` links the corresponding implementation controls.
+
 `formal/adoption/Adoption.tla`, with `formal/adoption/Adoption.cfg`, checks `Admission`, `HistoryPreserved`, and `InstallationAuthorized`.
 The bounded procedure represents one candidate and one authorised installation transition.
 It preserves the existing review history and refuses a fresh run after evidence drift or damage.
@@ -125,6 +128,12 @@ For B06/S3, `canAccessDesignSystem` maps `DesignSystemAccessInput` to a gallery 
 `apps/dashboard/src/components/design-system/access.test.ts`, `apps/dashboard/src/components/design-system/token-set-diff.test.tsx`, and `packages/ui/src/charts/charts.test.tsx` are their compiled typed witnesses.
 The selected model is `formal/b06-gallery/GalleryGates.tla` with `formal/b06-gallery/GalleryGates.cfg`, checking `ProductionRequiresAdmin`, `GalleryTokenSetComplete`, and `ChartMotionGuarded`.
 `formal/b06-gallery/spec-drift.json` links the implementation controls.
+They use structural equality and introduce no custom composition, functor, or monad.
+
+For B06/S4, `messageStrictness` maps deployment environment input to a strict-mode flag without effects, `pageMessageHandlers` maps strictness configuration to message handlers without I/O effects, and `proxyRoute` maps request URLs and auth/MFA flags to a `ProxyRoute` decision without effects.
+`packages/i18n/src/runtime.test.ts`, `packages/i18n/src/catalogue.test.ts`, `apps/dashboard/src/i18n/client-provider.test.tsx`, `tooling/lint/copy-literals.test.ts`, and `apps/dashboard/src/proxy.test.ts` are their compiled typed witnesses.
+The selected model is `formal/b06-shell/ShellI18n.tla` with `formal/b06-shell/ShellI18n.cfg`, checking `StrictOutsideProduction`, `MissingMessageNeverShowsKey`, and `MfaRequiredRedirectsToVerify`.
+`formal/b06-shell/spec-drift.json` links the implementation controls.
 They use structural equality and introduce no custom composition, functor, or monad.
 
 > **Note 2026-11-24, S0 — provider deferral and Notification core split (DZ-99).**

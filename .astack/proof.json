@@ -1,169 +1,265 @@
 {
   "version": 1,
-  "change": "B06/S3 design-system gallery, chart kit with DataTableTwin, Storybook 9, axe and theme E2E",
-  "base": "455140db0982a644019b0ef292937e5fcc80dbd6",
+  "change": "B06/S4 dashboard shell, packages/i18n, next-intl strictness, copy-literals gate, and proxy MFA redirect",
+  "base": "06eeb385034803e0d2341f8d94b7629f325d2fde",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "gallery-gates",
-      "modelRefs": ["ProductionRequiresAdmin", "GalleryTokenSetComplete", "ChartMotionGuarded"]
-    },
-    {
-      "path": ".github/workflows/check.yml",
-      "obligation": "gallery-gates",
-      "modelRefs": ["GalleryTokenSetComplete"]
-    },
-    {
-      "path": ".gitignore",
-      "obligation": "gallery-gates",
-      "modelRefs": ["GalleryTokenSetComplete"]
+      "obligation": "i18n-runtime",
+      "modelRefs": [
+        "StrictOutsideProduction",
+        "MissingMessageNeverShowsKey",
+        "MfaRequiredRedirectsToVerify"
+      ]
     },
     {
       "path": "NOTICE.md",
-      "obligation": "gallery-gates",
-      "modelRefs": ["GalleryTokenSetComplete"]
+      "obligation": "i18n-catalogue",
+      "modelRefs": ["StrictOutsideProduction"]
     },
     {
       "path": "bun.lock",
-      "obligation": "gallery-gates",
-      "modelRefs": ["GalleryTokenSetComplete"]
+      "obligation": "i18n-catalogue",
+      "modelRefs": ["StrictOutsideProduction"]
     },
     {
       "path": "package.json",
-      "obligation": "gallery-gates",
-      "modelRefs": ["GalleryTokenSetComplete"]
+      "obligation": "i18n-catalogue",
+      "modelRefs": ["StrictOutsideProduction"]
     },
     {
-      "path": "formal/b06-gallery/*",
-      "obligation": "gallery-gates",
-      "modelRefs": ["ProductionRequiresAdmin", "GalleryTokenSetComplete", "ChartMotionGuarded"]
-    },
-    {
-      "path": "docs/DEPLOYMENT.md",
-      "obligation": "gallery-access",
-      "modelRefs": ["ProductionRequiresAdmin"]
+      "path": "formal/b06-shell/*",
+      "obligation": "i18n-runtime",
+      "modelRefs": [
+        "StrictOutsideProduction",
+        "MissingMessageNeverShowsKey",
+        "MfaRequiredRedirectsToVerify"
+      ]
     },
     {
       "path": "docs/adr/0007-one-gated-design-system-geist-tailwind-v4-tokens-lucide-6px-screenshotted.md",
-      "obligation": "gallery-gates",
-      "modelRefs": ["ProductionRequiresAdmin", "GalleryTokenSetComplete", "ChartMotionGuarded"]
+      "obligation": "copy-literals",
+      "modelRefs": ["MissingMessageNeverShowsKey"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "gallery-gates",
-      "modelRefs": ["ProductionRequiresAdmin", "GalleryTokenSetComplete", "ChartMotionGuarded"]
+      "obligation": "i18n-runtime",
+      "modelRefs": [
+        "StrictOutsideProduction",
+        "MissingMessageNeverShowsKey",
+        "MfaRequiredRedirectsToVerify"
+      ]
+    },
+    {
+      "path": "docs/adr/0023-copy-is-keyed-icu-in-namespaced-catalogues-and-locales-open-per-residence.md",
+      "obligation": "i18n-catalogue",
+      "modelRefs": ["StrictOutsideProduction", "MissingMessageNeverShowsKey"]
     },
     {
       "path": "docs/product/blocks/B06.md",
-      "obligation": "gallery-gates",
-      "modelRefs": ["ProductionRequiresAdmin", "GalleryTokenSetComplete", "ChartMotionGuarded"]
+      "obligation": "i18n-runtime",
+      "modelRefs": [
+        "StrictOutsideProduction",
+        "MissingMessageNeverShowsKey",
+        "MfaRequiredRedirectsToVerify"
+      ]
     },
     {
-      "path": "docs/product/pending/alex-b06-s3-gallery.md",
-      "obligation": "gallery-gates",
-      "modelRefs": ["GalleryTokenSetComplete"]
+      "path": "docs/product/pending/alex-b06-s4-shell-i18n.md",
+      "obligation": "i18n-runtime",
+      "modelRefs": ["StrictOutsideProduction"]
     },
     {
-      "path": "apps/dashboard/package.json",
-      "obligation": "gallery-gates",
-      "modelRefs": ["GalleryTokenSetComplete"]
+      "path": "packages/i18n/*",
+      "obligation": "i18n-catalogue",
+      "modelRefs": ["StrictOutsideProduction", "MissingMessageNeverShowsKey"]
     },
     {
-      "path": "apps/dashboard/e2e/design-gallery.spec.ts",
-      "obligation": "gallery-gates",
-      "modelRefs": ["GalleryTokenSetComplete", "ChartMotionGuarded"]
+      "path": "packages/i18n/src/*",
+      "obligation": "i18n-runtime",
+      "modelRefs": ["StrictOutsideProduction", "MissingMessageNeverShowsKey"]
     },
     {
-      "path": "apps/dashboard/e2e/theme.spec.ts",
-      "obligation": "gallery-gates",
-      "modelRefs": ["GalleryTokenSetComplete"]
+      "path": "packages/i18n/messages/en-GB/*",
+      "obligation": "i18n-catalogue",
+      "modelRefs": ["MissingMessageNeverShowsKey"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/design-system__*",
-      "obligation": "gallery-gates",
-      "modelRefs": ["GalleryTokenSetComplete"]
+      "path": "packages/i18n/messages/en-GB/*/*",
+      "obligation": "i18n-catalogue",
+      "modelRefs": ["MissingMessageNeverShowsKey"]
     },
     {
-      "path": "apps/dashboard/src/app/[locale]/(app)/design-system/page.tsx",
-      "obligation": "gallery-access",
-      "modelRefs": ["ProductionRequiresAdmin", "GalleryTokenSetComplete"]
-    },
-    {
-      "path": "apps/dashboard/src/components/design-system/*",
-      "obligation": "gallery-access",
-      "modelRefs": ["ProductionRequiresAdmin", "GalleryTokenSetComplete", "ChartMotionGuarded"]
-    },
-    {
-      "path": "packages/ui/.storybook/*",
-      "obligation": "gallery-gates",
-      "modelRefs": ["GalleryTokenSetComplete"]
-    },
-    {
-      "path": "packages/ui/gallery/*",
-      "obligation": "gallery-gates",
-      "modelRefs": ["GalleryTokenSetComplete"]
+      "path": "packages/supabase/src/clients/proxy.ts",
+      "obligation": "proxy-mfa",
+      "modelRefs": ["MfaRequiredRedirectsToVerify"]
     },
     {
       "path": "packages/ui/package.json",
-      "obligation": "gallery-gates",
-      "modelRefs": ["ChartMotionGuarded", "GalleryTokenSetComplete"]
+      "obligation": "copy-literals",
+      "modelRefs": ["MissingMessageNeverShowsKey"]
     },
     {
-      "path": "packages/ui/tsconfig.json",
-      "obligation": "gallery-gates",
-      "modelRefs": ["GalleryTokenSetComplete"]
+      "path": "packages/ui/src/labels.tsx",
+      "obligation": "copy-literals",
+      "modelRefs": ["MissingMessageNeverShowsKey"]
     },
     {
-      "path": "packages/ui/src/charts/*",
-      "obligation": "chart-kit",
-      "modelRefs": ["ChartMotionGuarded"]
+      "path": "packages/ui/src/charts/data-table-twin.tsx",
+      "obligation": "copy-literals",
+      "modelRefs": ["MissingMessageNeverShowsKey"]
     },
     {
-      "path": "packages/ui/src/stories/*",
-      "obligation": "gallery-gates",
-      "modelRefs": ["ChartMotionGuarded", "GalleryTokenSetComplete"]
+      "path": "packages/ui/src/components/*",
+      "obligation": "copy-literals",
+      "modelRefs": ["MissingMessageNeverShowsKey"]
     },
     {
-      "path": "packages/ui/src/styles/*",
-      "obligation": "gallery-gates",
-      "modelRefs": ["GalleryTokenSetComplete"]
+      "path": "apps/dashboard/next.config.ts",
+      "obligation": "i18n-runtime",
+      "modelRefs": ["StrictOutsideProduction"]
     },
     {
-      "path": "tooling/licenses.ts",
-      "obligation": "gallery-gates",
-      "modelRefs": ["GalleryTokenSetComplete"]
+      "path": "apps/dashboard/package.json",
+      "obligation": "i18n-runtime",
+      "modelRefs": ["StrictOutsideProduction"]
     },
     {
-      "path": "tooling/lint/chart-islands.ts",
-      "obligation": "chart-kit",
-      "modelRefs": ["ChartMotionGuarded"]
+      "path": "apps/dashboard/e2e/shell.spec.ts",
+      "obligation": "i18n-runtime",
+      "modelRefs": ["StrictOutsideProduction", "MissingMessageNeverShowsKey"]
     },
     {
-      "path": "tooling/lint/chart-islands.test.ts",
-      "obligation": "chart-kit",
-      "modelRefs": ["ChartMotionGuarded"]
+      "path": "apps/dashboard/e2e/oauth-consent.spec.ts",
+      "obligation": "copy-literals",
+      "modelRefs": ["MissingMessageNeverShowsKey"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/*",
+      "obligation": "copy-literals",
+      "modelRefs": ["MissingMessageNeverShowsKey"]
+    },
+    {
+      "path": "apps/dashboard/src/locale.ts",
+      "obligation": "i18n-catalogue",
+      "modelRefs": ["StrictOutsideProduction"]
+    },
+    {
+      "path": "apps/dashboard/src/proxy.ts",
+      "obligation": "proxy-mfa",
+      "modelRefs": ["MfaRequiredRedirectsToVerify"]
+    },
+    {
+      "path": "apps/dashboard/src/proxy.test.ts",
+      "obligation": "proxy-mfa",
+      "modelRefs": ["MfaRequiredRedirectsToVerify"]
+    },
+    {
+      "path": "apps/dashboard/src/i18n/*",
+      "obligation": "i18n-runtime",
+      "modelRefs": ["StrictOutsideProduction", "MissingMessageNeverShowsKey"]
+    },
+    {
+      "path": "apps/dashboard/src/hooks/*",
+      "obligation": "copy-literals",
+      "modelRefs": ["MissingMessageNeverShowsKey"]
+    },
+    {
+      "path": "apps/dashboard/src/lib/*",
+      "obligation": "copy-literals",
+      "modelRefs": ["MissingMessageNeverShowsKey"]
+    },
+    {
+      "path": "apps/dashboard/src/lib/search-params/*",
+      "obligation": "copy-literals",
+      "modelRefs": ["MissingMessageNeverShowsKey"]
+    },
+    {
+      "path": "apps/dashboard/src/components/*",
+      "obligation": "copy-literals",
+      "modelRefs": ["MissingMessageNeverShowsKey"]
+    },
+    {
+      "path": "apps/dashboard/src/components/*/*",
+      "obligation": "copy-literals",
+      "modelRefs": ["MissingMessageNeverShowsKey"]
+    },
+    {
+      "path": "apps/dashboard/src/app/[locale]/layout.tsx",
+      "obligation": "i18n-runtime",
+      "modelRefs": ["StrictOutsideProduction", "MissingMessageNeverShowsKey"]
+    },
+    {
+      "path": "apps/dashboard/src/app/[locale]/(app)/*",
+      "obligation": "copy-literals",
+      "modelRefs": ["MissingMessageNeverShowsKey"]
+    },
+    {
+      "path": "apps/dashboard/src/app/[locale]/(app)/(sidebar)/*",
+      "obligation": "copy-literals",
+      "modelRefs": ["MissingMessageNeverShowsKey"]
+    },
+    {
+      "path": "apps/dashboard/src/app/[locale]/(app)/(sidebar)/*/*",
+      "obligation": "copy-literals",
+      "modelRefs": ["MissingMessageNeverShowsKey"]
+    },
+    {
+      "path": "apps/dashboard/src/app/[locale]/(app)/(sidebar)/*/*/*",
+      "obligation": "copy-literals",
+      "modelRefs": ["MissingMessageNeverShowsKey"]
+    },
+    {
+      "path": "apps/dashboard/src/app/[locale]/(app)/oauth/authorize/*",
+      "obligation": "copy-literals",
+      "modelRefs": ["MissingMessageNeverShowsKey"]
+    },
+    {
+      "path": "apps/dashboard/src/app/[locale]/(public)/*",
+      "obligation": "copy-literals",
+      "modelRefs": ["MissingMessageNeverShowsKey"]
+    },
+    {
+      "path": "apps/dashboard/src/app/[locale]/(public)/*/*",
+      "obligation": "copy-literals",
+      "modelRefs": ["MissingMessageNeverShowsKey"]
+    },
+    {
+      "path": "tooling/lint/copy-literals.ts",
+      "obligation": "copy-literals",
+      "modelRefs": ["MissingMessageNeverShowsKey"]
+    },
+    {
+      "path": "tooling/lint/copy-literals.test.ts",
+      "obligation": "copy-literals",
+      "modelRefs": ["MissingMessageNeverShowsKey"]
+    },
+    {
+      "path": "tooling/lint/copy-literals.baseline.txt",
+      "obligation": "copy-literals",
+      "modelRefs": ["MissingMessageNeverShowsKey"]
     }
   ],
   "domain": {
-    "context": "Financial presentation",
+    "context": "Copy and localisation",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "packages/ui/src/charts/chart-shell.tsx",
-      "symbol": "ChartShell"
+      "path": "packages/i18n/src/runtime.ts",
+      "symbol": "messageStrictness"
     },
-    "terms": ["StatusChip", "Amount", "Logo"],
+    "terms": ["Copy locale", "Copy catalogue", "Copy key"],
     "invariants": [
       {
-        "name": "ProductionRequiresAdmin",
-        "modelRef": "ProductionRequiresAdmin"
+        "name": "StrictOutsideProduction",
+        "modelRef": "StrictOutsideProduction"
       },
       {
-        "name": "GalleryTokenSetComplete",
-        "modelRef": "GalleryTokenSetComplete"
+        "name": "MissingMessageNeverShowsKey",
+        "modelRef": "MissingMessageNeverShowsKey"
       },
       {
-        "name": "ChartMotionGuarded",
-        "modelRef": "ChartMotionGuarded"
+        "name": "MfaRequiredRedirectsToVerify",
+        "modelRef": "MfaRequiredRedirectsToVerify"
       }
     ],
     "adrs": [
@@ -173,8 +269,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b06-gallery/spec-drift.json",
-      "criteria": ["gallery-access", "gallery-gates", "chart-kit"]
+      "matrix": "formal/b06-shell/spec-drift.json",
+      "criteria": ["i18n-runtime", "i18n-catalogue", "copy-literals", "proxy-mfa"]
     }
   },
   "category": {
@@ -183,152 +279,152 @@
     },
     "objects": [
       {
-        "name": "DesignSystemAccessInput",
+        "name": "MissingMessageReport",
         "link": {
-          "path": "apps/dashboard/src/components/design-system/access.ts",
-          "symbol": "DesignSystemAccessInput"
+          "path": "packages/i18n/src/runtime.ts",
+          "symbol": "MissingMessageReport"
         }
       },
       {
-        "name": "ChartMotionState",
+        "name": "ProxyRoute",
         "link": {
-          "path": "packages/ui/src/charts/chart-shell.tsx",
-          "symbol": "ChartMotionState"
+          "path": "apps/dashboard/src/proxy.ts",
+          "symbol": "ProxyRoute"
         }
       }
     ],
     "arrows": [
       {
-        "name": "canAccessDesignSystem",
-        "from": "DesignSystemAccessInput",
-        "to": "DesignSystemAccessInput",
+        "name": "messageStrictness",
+        "from": "MissingMessageReport",
+        "to": "MissingMessageReport",
         "link": {
-          "path": "apps/dashboard/src/components/design-system/access.ts",
-          "symbol": "canAccessDesignSystem"
+          "path": "packages/i18n/src/runtime.ts",
+          "symbol": "messageStrictness"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Exact structural equality for access decisions, token name set diffs, and chart motion guards.",
+    "equality": "Exact structural equality for strictness flags, missing-message reports, and ProxyRoute decisions.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "Independent pure decision and set-diff functions declare no custom composition, functor, or monad."
+        "reason": "Independent pure decision and routing functions declare no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "Independent pure decision and set-diff functions declare no custom composition, functor, or monad."
+        "reason": "Independent pure decision and routing functions declare no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "Independent pure decision and set-diff functions declare no custom composition, functor, or monad."
+        "reason": "Independent pure decision and routing functions declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "Independent pure decision and set-diff functions declare no custom composition, functor, or monad."
+        "reason": "Independent pure decision and routing functions declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "Independent pure decision and set-diff functions declare no custom composition, functor, or monad."
+        "reason": "Independent pure decision and routing functions declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "Independent pure decision and set-diff functions declare no custom composition, functor, or monad."
+        "reason": "Independent pure decision and routing functions declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "Independent pure decision and set-diff functions declare no custom composition, functor, or monad."
+        "reason": "Independent pure decision and routing functions declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "Independent pure decision and set-diff functions declare no custom composition, functor, or monad."
+        "reason": "Independent pure decision and routing functions declare no custom composition, functor, or monad."
       }
     ],
-    "typedWitness": "apps/dashboard/src/components/design-system/access.test.ts"
+    "typedWitness": "packages/i18n/src/runtime.test.ts"
   },
   "abstraction": {
-    "hides": "PostCSS token parsing, WCAG contrast compositing, Recharts responsive layout, and Storybook Vite/Tailwind bundling.",
+    "hides": "next-intl server/client plumbing, ICU message compilation, AST JSX literal scanning, and Supabase AAL session checks.",
     "callersKnow": [
-      "/design-system fails closed in Vercel production unless Platform Admin is verified, and opens in non-production environments.",
-      "Every token in globals.css renders with live swatches and measured light/dark contrast ratios, verified by set-diff test.",
-      "ChartShell enforces 'use client', fixed CSS height, DataTableTwin from the same series, accessible summary name without role='img', and first-paint/reduced-motion guards."
+      "Pages stay strict outside Vercel production (NODE_ENV=production never relaxes strictness), and lenient production pages report + render an empty string, never a raw key path.",
+      "Server renders via createServerTranslator always throw on missing or unparsable keys.",
+      "Authenticated protected-route requests requiring MFA always redirect to /verify?mfa=1&next=..."
     ],
-    "deletionTest": "Deleting the gallery, chart kit, and lint gates would leave primitives, tokens, and Recharts SSR constraints unverified in CI and browsers.",
+    "deletionTest": "Deleting @nech/i18n, copy-literals, and the proxy MFA gate would allow raw message keys, bare UI copy literals, and unverified MFA sessions to reach production.",
     "alternatives": [
       {
-        "name": "Gate /design-system on NODE_ENV === 'production'",
-        "rejectedBecause": "Local and CI next start E2E runs set NODE_ENV=production; VERCEL_ENV isolates hosted production while keeping local/CI E2E open."
+        "name": "Gate message strictness on NODE_ENV === 'production'",
+        "rejectedBecause": "Local and CI next start E2E runs set NODE_ENV=production; reading VERCEL_ENV keeps strict mode active in CI and previews."
       },
       {
-        "name": "Hardcode measured token hexes in a dashboard module",
-        "rejectedBecause": "raw-palette.test.ts forbids raw hex literals in apps/dashboard/src; parsing globals.css directly preserves a single source of truth."
+        "name": "Pass handler functions directly from Server Component layout to NextIntlClientProvider",
+        "rejectedBecause": "Functions cannot cross the RSC boundary; I18nClientProvider builds pageMessageHandlers on the client from serialisable props."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "apps/dashboard/src/components/design-system/access.ts",
-          "symbol": "canAccessDesignSystem"
+          "path": "packages/i18n/src/runtime.ts",
+          "symbol": "messageStrictness"
         },
-        "modelAction": "CheckAccess"
+        "modelAction": "EvaluateStrictness"
       },
       {
         "concrete": {
-          "path": "apps/dashboard/src/components/design-system/token-table.tsx",
-          "symbol": "diffTokenSets"
+          "path": "packages/i18n/src/runtime.ts",
+          "symbol": "pageMessageHandlers"
         },
-        "modelAction": "RenderGallery"
+        "modelAction": "HandleMissingMessage"
       },
       {
         "concrete": {
-          "path": "packages/ui/src/charts/chart-shell.tsx",
-          "symbol": "shouldAnimateChart"
+          "path": "apps/dashboard/src/proxy.ts",
+          "symbol": "proxyRoute"
         },
-        "modelAction": "EvaluateChartMotion"
+        "modelAction": "RouteRequest"
       }
     ],
     "omitted": [
-      "Playwright browser axe audits, theme persistence across reloads, and Storybook Vite bundling are verified directly by E2E specs and storybook:build."
+      "Playwright browser axe audits, keyboard navigation, scroll header offsets, and OAuth consent UI rendering are verified directly by Playwright E2E specs."
     ]
   },
   "model": {
-    "module": "formal/b06-gallery/GalleryGates.tla",
-    "config": "formal/b06-gallery/GalleryGates.cfg",
+    "module": "formal/b06-shell/ShellI18n.tla",
+    "config": "formal/b06-shell/ShellI18n.cfg",
     "dependencies": [],
     "bounds": [
-      "All four VERCEL_ENV values, both Platform Admin states, missing token counts 0..2, and all four (isFirstPaint, prefersReducedMotion) combinations."
+      "All four VERCEL_ENV values, both NODE_ENV values, server vs page render modes, and all eight (authenticated, needsMfa, isPublicPath) request states."
     ],
     "fairness": [],
     "invariants": [
       "TypeOK",
-      "ProductionRequiresAdmin",
-      "GalleryTokenSetComplete",
-      "ChartMotionGuarded"
+      "StrictOutsideProduction",
+      "MissingMessageNeverShowsKey",
+      "MfaRequiredRedirectsToVerify"
     ],
     "properties": []
   },
   "negative": {
-    "file": "formal/b06-gallery/GalleryGates.tla",
-    "action": "EvaluateChartMotion",
-    "original": "chartAnimated' = (~first /\\ ~reduced)",
-    "replacement": "chartAnimated' = (~first)",
-    "defect": "Ignoring prefers-reduced-motion allows charts to animate after first paint when reduced motion is requested.",
+    "file": "formal/b06-shell/ShellI18n.tla",
+    "action": "EvaluateStrictness",
+    "original": "strictMessages' = (env /= \"production\")",
+    "replacement": "strictMessages' = (env /= \"production\" /\\ nEnv /= \"production\")",
+    "defect": "Relaxing message strictness when NODE_ENV is production turns off strict missing-message checks on CI next start runs.",
     "expect": {
       "kind": "invariant",
-      "name": "ChartMotionGuarded"
+      "name": "StrictOutsideProduction"
     }
   },
   "limits": [
-    "Finite safety model verifies gallery production gating, exact token set completeness, and chart first-paint/reduced-motion suppression.",
-    "Real axe 0-violation audits, Recharts SVG rendering, chart-islands AST lint, and Storybook build are verified by Bun tests, storybook:build, and Playwright."
+    "Finite safety model verifies VERCEL_ENV strictness, missing-message fallback safety, and proxy MFA enforcement.",
+    "Real ICU compilation, TypeScript unknown-key rejection, AST JSX literal scanning, axe 0-violation audits, and persona isolation are verified by Bun tests and Playwright."
   ]
 }

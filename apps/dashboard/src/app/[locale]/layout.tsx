@@ -1,22 +1,27 @@
 import "@nech/ui/globals.css";
+import { enGB, messageStrictness, selectClientMessages } from "@nech/i18n";
 import { GeistMono } from "geist/font/mono";
 import { GeistSans } from "geist/font/sans";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ThemeProvider } from "next-themes";
+import { NuqsAdapter } from "nuqs/adapters/next/app";
+import { I18nClientProvider } from "../../i18n/client-provider";
 import { LOCALE } from "../../locale";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3501"),
-  title: "Nech",
-  description: "Your accounts, transactions and budgets in one place.",
+  title: enGB.common.appTitle,
+  description: enGB.common.appDescription,
   openGraph: {
     images: [
       {
         url: "/opengraph-image",
         width: 1200,
         height: 630,
-        alt: "Nech — Personal finance across every account, currency and country.",
+        alt: enGB.common.appDescription,
       },
     ],
   },
@@ -37,9 +42,12 @@ export const metadata: Metadata = {
 export default async function LocaleLayout({ children, params }: LayoutProps<"/[locale]">) {
   const { locale } = await params;
   if (locale !== LOCALE) notFound();
+  const strict = messageStrictness({ VERCEL_ENV: process.env.VERCEL_ENV });
+  const clientMessages = selectClientMessages(enGB);
   return (
     <html
-      lang={LOCALE}
+      lang={locale}
+      data-messages={strict ? "strict" : "lenient"}
       className={`${GeistSans.variable} ${GeistMono.variable}`}
       suppressHydrationWarning
     >
@@ -50,7 +58,11 @@ export default async function LocaleLayout({ children, params }: LayoutProps<"/[
           enableSystem
           disableTransitionOnChange
         >
-          {children}
+          <NuqsAdapter>
+            <I18nClientProvider locale={locale} messages={clientMessages} strict={strict}>
+              {children}
+            </I18nClientProvider>
+          </NuqsAdapter>
         </ThemeProvider>
       </body>
     </html>

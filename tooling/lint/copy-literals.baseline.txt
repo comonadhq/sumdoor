@@ -1,0 +1,1 @@
+# Copy-literals baseline (empty: every dashboard and UI file uses packages/i18n keys).

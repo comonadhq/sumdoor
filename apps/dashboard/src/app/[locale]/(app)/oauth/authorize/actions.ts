@@ -1,5 +1,6 @@
 "use server";
 
+import { createServerTranslator } from "@nech/i18n";
 import { createServerSupabase } from "@nech/supabase/clients/server";
 import { z } from "zod";
 import { apiUrl } from "../../../../../components/oauth/api-url";
@@ -7,11 +8,14 @@ import {
   isValidRedirectTarget,
   matchesSubmittedRedirect,
 } from "../../../../../components/oauth/consent-model";
+import { LOCALE } from "../../../../../locale";
 
 export type ConsentActionState =
   | { readonly kind: "idle" }
   | { readonly kind: "redirect"; readonly redirectUrl: string }
   | { readonly kind: "error"; readonly code: string; readonly message: string };
+
+const tAuth = createServerTranslator({ locale: LOCALE, namespace: "auth" });
 
 const REDIRECT_RESPONSE = z.object({ redirectUrl: z.string().min(1) });
 const API_CONFLICT = z.object({ code: z.string().optional(), reason: z.string().optional() });
@@ -37,7 +41,11 @@ export async function submitConsentDecision(
 ): Promise<ConsentActionState> {
   const decision = field(form, "decision");
   if (decision !== "allow" && decision !== "deny") {
-    return { kind: "error", code: "invalid_request", message: "Choose Allow or Deny to continue." };
+    return {
+      kind: "error",
+      code: "invalid_request",
+      message: tAuth("oauth.errors.chooseDecision"),
+    };
   }
 
   const grantedScopes = listField(form, "granted_scope");
@@ -45,7 +53,7 @@ export async function submitConsentDecision(
     return {
       kind: "error",
       code: "invalid_scope",
-      message: "Select at least one permission before allowing access.",
+      message: tAuth("oauth.errors.selectPermission"),
     };
   }
 
@@ -56,7 +64,7 @@ export async function submitConsentDecision(
     return {
       kind: "error",
       code: "unauthorized",
-      message: "Your session expired. Sign in again to continue.",
+      message: tAuth("oauth.errors.sessionExpired"),
     };
   }
 
@@ -88,7 +96,7 @@ export async function submitConsentDecision(
     return {
       kind: "error",
       code: "unavailable",
-      message: "Nech could not reach the authorization server. Try again.",
+      message: tAuth("oauth.errors.serverUnreachable"),
     };
   }
 
@@ -103,7 +111,7 @@ export async function submitConsentDecision(
       return {
         kind: "error",
         code: "invalid_redirect",
-        message: "The redirect address returned by the server is not permitted.",
+        message: tAuth("oauth.errors.redirectNotPermitted"),
       };
     }
     return { kind: "redirect", redirectUrl: parsed.data.redirectUrl };
@@ -113,7 +121,7 @@ export async function submitConsentDecision(
     return {
       kind: "error",
       code: "unauthorized",
-      message: "Your session expired. Sign in again to continue.",
+      message: tAuth("oauth.errors.sessionExpired"),
     };
   }
 
@@ -123,7 +131,7 @@ export async function submitConsentDecision(
       return {
         kind: "error",
         code: "onboarding_incomplete",
-        message: "Finish setting up your Space before connecting an AI client.",
+        message: tAuth("oauth.errors.onboardingIncomplete"),
       };
     }
   }
@@ -135,6 +143,6 @@ export async function submitConsentDecision(
     message:
       oauthError.success && oauthError.data.error_description !== undefined
         ? oauthError.data.error_description
-        : "Authorization could not be completed. Return to the client and try again.",
+        : tAuth("oauth.errors.requestFailed"),
   };
 }

@@ -2,6 +2,7 @@
 
 import { Dialog as DialogPrimitive } from "radix-ui";
 import type * as React from "react";
+import { useUiLabels } from "../labels";
 import { cn } from "../lib/utils";
 import { Button } from "./button";
 import { XIcon } from "./icons";
@@ -46,6 +47,7 @@ function DialogContent({
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean;
 }) {
+  const labels = useUiLabels();
   return (
     <DialogPortal data-slot="dialog-portal">
       <DialogOverlay />
@@ -67,7 +69,7 @@ function DialogContent({
               className="absolute top-4 right-4"
             >
               <XIcon />
-              <span className="sr-only">Close</span>
+              <span className="sr-only">{labels.close}</span>
             </Button>
           </DialogPrimitive.Close>
         )}
@@ -94,6 +96,7 @@ function DialogFooter({
 }: React.ComponentProps<"div"> & {
   showCloseButton?: boolean;
 }) {
+  const labels = useUiLabels();
   return (
     <div
       data-slot="dialog-footer"
@@ -103,7 +106,7 @@ function DialogFooter({
       {children}
       {showCloseButton && (
         <DialogPrimitive.Close asChild>
-          <Button variant="outline">Close</Button>
+          <Button variant="outline">{labels.close}</Button>
         </DialogPrimitive.Close>
       )}
     </div>

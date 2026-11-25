@@ -1,0 +1,12 @@
+{
+  "appDescription": "Single-user, multi-currency personal finance.",
+  "appTitle": "Nech",
+  "backToHome": "Back to home",
+  "signOut": "Sign out",
+  "theme": {
+    "dark": "Dark",
+    "light": "Light",
+    "switchAria": "Switch theme",
+    "system": "System"
+  }
+}

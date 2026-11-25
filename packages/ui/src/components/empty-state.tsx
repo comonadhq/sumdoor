@@ -5,10 +5,12 @@ export interface EmptyStateProps {
   title: string;
   body?: string;
   action: ReactElement;
+  headingLevel?: "h2" | "h3";
 }
 
-export function EmptyState({ variant, title, body, action }: EmptyStateProps) {
+export function EmptyState({ variant, title, body, action, headingLevel = "h3" }: EmptyStateProps) {
   const id = useId();
+  const Heading = headingLevel;
   return (
     <div
       data-slot="empty-state"
@@ -29,7 +31,7 @@ export function EmptyState({ variant, title, body, action }: EmptyStateProps) {
         <rect width="100%" height="100%" fill={`url(#empty-${id})`} />
       </svg>
       <div className="mx-auto flex max-w-sm flex-col items-center gap-3 py-4">
-        <h3 className="bg-background text-sm font-medium text-foreground">{title}</h3>
+        <Heading className="bg-background text-sm font-medium text-foreground">{title}</Heading>
         {body !== undefined && (
           <p className="bg-background text-sm text-muted-foreground">{body}</p>
         )}
