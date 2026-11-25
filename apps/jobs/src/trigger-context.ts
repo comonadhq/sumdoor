@@ -1,0 +1,128 @@
+import {
+  type AmbientJobContext,
+  createGuardedExplicitContext,
+  type ExplicitJobContext,
+  type InternalApiCaller,
+  type JobLogger,
+} from "@nech/api/jobs/context";
+import { createDatabase, type Database } from "@nech/db";
+import { defaultTriggerSender, triggerChildrenAndWaitOnTrigger } from "@nech/jobs";
+import { logger } from "@trigger.dev/sdk";
+
+export type TriggerDatabase = Database;
+export type TriggerTransaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
+export type FetchLike = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
+
+/** Builds a Trigger per-run Postgres pool capped at max 1 connection as nech_jobs (ADR 0005 D1, D3). */
+export function createTriggerJobDatabase(databaseUrl: string | undefined): TriggerDatabase {
+  return createDatabase(databaseUrl, { max: 1 });
+}
+
+export function createTriggerJobLogger(): JobLogger {
+  return {
+    info: (entry) => {
+      logger.info(entry.event, entry.ids ? { ...entry.ids } : undefined);
+    },
+    error: (entry) => {
+      logger.error(entry.event, entry.ids ? { ...entry.ids } : undefined);
+    },
+  };
+}
+
+function unwrapTrpcResponse(body: unknown): unknown {
+  if (typeof body !== "object" || body === null) return body;
+  if (!("result" in body) || typeof body.result !== "object" || body.result === null) return body;
+  const result = body.result;
+  if (!("data" in result)) return body;
+  const data = result.data;
+  if (typeof data === "object" && data !== null && "json" in data) {
+    return data.json;
+  }
+  return data;
+}
+
+/** Creates an internalProcedure HTTPS caller authenticated with x-internal-key (ADR 0005 D7). */
+export function createTriggerInternalApiCaller(deps: {
+  readonly apiInternalUrl: string;
+  readonly internalApiKey: string;
+  readonly fetch?: FetchLike;
+  readonly signal: AbortSignal;
+}): InternalApiCaller {
+  const baseUrl = deps.apiInternalUrl.replace(/\/+$/, "");
+  const fetchFn = deps.fetch ?? fetch;
+  return async (procedure, input) => {
+    const response = await fetchFn(`${baseUrl}/trpc/${procedure}`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-internal-key": deps.internalApiKey,
+      },
+      body: JSON.stringify({ json: input }),
+      signal: deps.signal,
+    });
+    if (!response.ok) {
+      throw new Error(`internalProcedure "${procedure}" failed with status ${response.status}`);
+    }
+    const json: unknown = await response.json();
+    return unwrapTrpcResponse(json);
+  };
+}
+
+/** Executes an ambient job body on Trigger under a per-run nech_jobs pool (max 1) (ADR 0005 D1, D3). */
+export async function runTriggerAmbientBody<Output>(
+  deps: {
+    readonly databaseUrl: string | undefined;
+    readonly apiInternalUrl: string;
+    readonly internalApiKey: string;
+    readonly signal: AbortSignal;
+    readonly fetch?: FetchLike;
+  },
+  body: (ctx: AmbientJobContext<TriggerTransaction>) => Promise<Output>,
+): Promise<Output> {
+  const database = createTriggerJobDatabase(deps.databaseUrl);
+  const callApi = createTriggerInternalApiCaller({
+    apiInternalUrl: deps.apiInternalUrl,
+    internalApiKey: deps.internalApiKey,
+    fetch: deps.fetch,
+    signal: deps.signal,
+  });
+  const log = createTriggerJobLogger();
+  try {
+    return await database.transaction((db) =>
+      body({
+        db,
+        callApi,
+        log,
+        signal: deps.signal,
+        triggerTask: (id, payload, options) => defaultTriggerSender(id, payload, options),
+        triggerChildrenAndWait: (children) => triggerChildrenAndWaitOnTrigger(children),
+      }),
+    );
+  } finally {
+    await database.$client.end({ timeout: 1 });
+  }
+}
+
+/** Creates a Trigger transactionMode: 'explicit' context over a per-run nech_jobs pool (ADR 0005 D1, T30). */
+export function createTriggerExplicitContext<Tx = TriggerTransaction>(deps: {
+  readonly runTransaction: <R>(work: (db: Tx) => Promise<R>) => Promise<R>;
+  readonly apiInternalUrl: string;
+  readonly internalApiKey: string;
+  readonly signal: AbortSignal;
+  readonly fetch?: FetchLike;
+}): ExplicitJobContext<Tx> {
+  const callApi = createTriggerInternalApiCaller({
+    apiInternalUrl: deps.apiInternalUrl,
+    internalApiKey: deps.internalApiKey,
+    fetch: deps.fetch,
+    signal: deps.signal,
+  });
+  return createGuardedExplicitContext<Tx>({
+    runTransaction: deps.runTransaction,
+    callApi,
+    log: createTriggerJobLogger(),
+    signal: deps.signal,
+    triggerTask: (id, payload, options) => defaultTriggerSender(id, payload, options),
+    triggerChildrenAndWait: (children) => triggerChildrenAndWaitOnTrigger(children),
+  });
+}

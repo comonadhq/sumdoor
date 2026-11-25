@@ -1,0 +1,370 @@
+import { AsyncLocalStorage } from "node:async_hooks";
+import { randomUUID } from "node:crypto";
+import type { Database } from "@nech/db";
+import {
+  assertAllChildrenSucceeded,
+  type ChildOutcome,
+  type ChildSpec,
+  type ChildWaitSummary,
+  defaultTriggerBatchWaiter,
+  defaultTriggerSender,
+  TASK_DESCRIPTORS,
+  type TaskDescriptor,
+  type TriggerBatchWaiter,
+  type TriggerOptions,
+  type TriggerReceipt,
+  type TriggerSender,
+  triggerChildrenAndWaitOnTrigger,
+} from "@nech/jobs";
+import { doorError } from "../../api/errors";
+import type { OnAfterCommit } from "../../trpc/init";
+import {
+  createInlineExplicitContext,
+  defaultConsoleJobLogger,
+  type InternalApiCaller,
+  type JobLogger,
+  runInlineAmbientBody,
+} from "./context";
+import { INLINE_BODIES, type InlineBodyEntry } from "./inline-bodies";
+
+/**
+ * Inline idempotency policy (T30 #301, B12 Open question 45): the inline dispatcher keeps completed
+ * idempotency keys in memory per dispatcher instance, returning deduplicated receipts on repeat
+ * calls and clearing keys on failure so retries run.
+ */
+export const INLINE_IDEMPOTENCY_POLICY = "in_memory_per_dispatcher" as const;
+
+export type JobDispatchEnv = Readonly<{
+  NODE_ENV?: string | undefined;
+  TRIGGER_SECRET_KEY?: string | undefined;
+}>;
+
+export type DispatchMode = "trigger" | "inline" | "unavailable";
+
+export class JobsUnavailableError extends Error {
+  override readonly name = "JobsUnavailableError";
+
+  constructor(readonly taskId: string) {
+    super(`Routed task "${taskId}" requires TRIGGER_SECRET_KEY in production (ADR 0005 D1)`);
+  }
+}
+
+type QueuedCommitWork = () => Promise<TriggerReceipt>;
+
+type AfterCommitFrame = {
+  readonly queue: QueuedCommitWork[];
+};
+
+const afterCommitStorage = new AsyncLocalStorage<AfterCommitFrame>();
+
+/** Runs work in a commit window; queued dispatches fire only after the outermost window resolves (ADR 0005 D1). */
+export async function withAfterCommitWindow(
+  work: (onAfterCommit: OnAfterCommit) => Promise<void>,
+): Promise<readonly TriggerReceipt[]> {
+  const existing = afterCommitStorage.getStore();
+  if (existing !== undefined) {
+    const enqueue: OnAfterCommit = (callback) => {
+      existing.queue.push(async () => {
+        const result = callback();
+        return isReceipt(result) ? result : { mode: "inline", runId: randomUUID(), taskId: "void" };
+      });
+    };
+    await work(enqueue);
+    return [];
+  }
+  const frame: AfterCommitFrame = { queue: [] };
+  const pendingReceipts: Array<() => Promise<TriggerReceipt>> = [];
+  const onAfterCommit: OnAfterCommit = (callback) => {
+    pendingReceipts.push(async () => {
+      const value = await Promise.resolve(callback());
+      return isReceipt(value) ? value : { mode: "inline", runId: randomUUID(), taskId: "void" };
+    });
+  };
+  await afterCommitStorage.run(frame, () => work(onAfterCommit));
+  const tasksToRun = [...pendingReceipts, ...frame.queue];
+  const receipts: TriggerReceipt[] = [];
+  for (const runQueued of tasksToRun) {
+    receipts.push(await runQueued());
+  }
+  return receipts;
+}
+
+function isReceipt(value: unknown): value is TriggerReceipt {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "mode" in value &&
+    "runId" in value &&
+    "taskId" in value
+  );
+}
+
+function hasSecretKey(env: JobDispatchEnv): boolean {
+  return env.TRIGGER_SECRET_KEY !== undefined && env.TRIGGER_SECRET_KEY.trim() !== "";
+}
+
+/** Resolves whether a task routes to Trigger, runs inline, or refuses with 503 in production (ADR 0005 D1). */
+export function resolveDispatchMode(descriptor: TaskDescriptor, env: JobDispatchEnv): DispatchMode {
+  if (!descriptor.routed) return "inline";
+  if (hasSecretKey(env)) return "trigger";
+  if (env.NODE_ENV === "production") return "unavailable";
+  return "inline";
+}
+
+function unavailableDoorError() {
+  return doorError({ code: "SERVICE_UNAVAILABLE", reason: "jobs_unavailable" });
+}
+
+function defaultCallApi(): InternalApiCaller {
+  return async (procedure) => {
+    throw new Error(`Internal API caller is not configured for procedure "${procedure}"`);
+  };
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+type BodyMap<Descriptors extends Readonly<Record<string, TaskDescriptor>>> = {
+  readonly [K in keyof Descriptors]: InlineBodyEntry;
+};
+
+/** Creates the ADR 0005 D1 job dispatcher supporting Trigger routing, inline fallback, explicit tx, and child waits. */
+export function createJobDispatcher<
+  Descriptors extends Readonly<Record<string, TaskDescriptor>> = typeof TASK_DESCRIPTORS,
+>(deps: {
+  readonly database: Database;
+  readonly env: JobDispatchEnv;
+  readonly descriptors?: Descriptors;
+  readonly bodies?: BodyMap<Descriptors>;
+  readonly triggerSender?: TriggerSender;
+  readonly batchWaiter?: TriggerBatchWaiter;
+  readonly callApi?: InternalApiCaller;
+  readonly logger?: JobLogger;
+}) {
+  const descriptors: Readonly<Record<string, TaskDescriptor>> =
+    deps.descriptors ?? TASK_DESCRIPTORS;
+  const bodies: Readonly<Record<string, InlineBodyEntry>> = deps.bodies ?? INLINE_BODIES;
+  const triggerSender = deps.triggerSender ?? defaultTriggerSender;
+  const batchWaiter = deps.batchWaiter ?? defaultTriggerBatchWaiter;
+  const callApi = deps.callApi ?? defaultCallApi();
+  const logger = deps.logger ?? defaultConsoleJobLogger();
+  const completedKeys = new Map<string, TriggerReceipt>();
+
+  function lookupDescriptor(id: string): TaskDescriptor {
+    const descriptor = descriptors[id];
+    if (descriptor === undefined) {
+      throw new Error(`Unknown task id: "${id}"`);
+    }
+    return descriptor;
+  }
+
+  function lookupBody(id: string): InlineBodyEntry {
+    const body = bodies[id];
+    if (body === undefined) {
+      throw new Error(`No inline body registered for task id: "${id}"`);
+    }
+    return body;
+  }
+
+  async function executeInline(
+    descriptor: TaskDescriptor,
+    parsedPayload: unknown,
+    options?: TriggerOptions,
+  ): Promise<{ readonly receipt: TriggerReceipt; readonly output: unknown }> {
+    const key = options?.idempotencyKey;
+    if (key !== undefined) {
+      const existing = completedKeys.get(key);
+      if (existing !== undefined) {
+        return { receipt: { ...existing, deduplicated: true }, output: undefined };
+      }
+    }
+    const body = lookupBody(descriptor.id);
+    if (body.transactionMode !== descriptor.transactionMode) {
+      throw new Error(
+        `Task "${descriptor.id}" transactionMode mismatch: descriptor=${descriptor.transactionMode}, body=${body.transactionMode}`,
+      );
+    }
+    const runId = `inline_${randomUUID()}`;
+    const signal = new AbortController().signal;
+    const followOn = (childId: string, childPayload: unknown, childOpts?: TriggerOptions) =>
+      dispatchNow(childId, childPayload, childOpts);
+    const childWait = (children: readonly ChildSpec[]) => triggerChildrenAndWait(children);
+
+    let output: unknown;
+    switch (body.transactionMode) {
+      case "ambient":
+        output = await runInlineAmbientBody(
+          {
+            database: deps.database,
+            callApi,
+            log: logger,
+            signal,
+            triggerTask: followOn,
+            triggerChildrenAndWait: childWait,
+          },
+          (ctx) => body.run(parsedPayload, ctx),
+        );
+        break;
+      case "explicit": {
+        const ctx = createInlineExplicitContext({
+          database: deps.database,
+          callApi,
+          log: logger,
+          signal,
+          triggerTask: followOn,
+          triggerChildrenAndWait: childWait,
+        });
+        output = await body.run(parsedPayload, ctx);
+        break;
+      }
+      default: {
+        const exhaustive: never = body;
+        throw new Error(`Unsupported transaction mode: ${String(exhaustive)}`);
+      }
+    }
+
+    const receipt: TriggerReceipt = {
+      mode: "inline",
+      runId,
+      taskId: descriptor.id,
+      deduplicated: false,
+    };
+    if (key !== undefined) {
+      completedKeys.set(key, receipt);
+    }
+    return { receipt, output };
+  }
+
+  async function dispatchNow(
+    id: string,
+    payload: unknown,
+    options?: TriggerOptions,
+  ): Promise<TriggerReceipt> {
+    const descriptor = lookupDescriptor(id);
+    const parsed = descriptor.payload.parse(payload);
+    const mode = resolveDispatchMode(descriptor, deps.env);
+    switch (mode) {
+      case "trigger":
+        return triggerSender(id, parsed, options);
+      case "unavailable":
+        throw unavailableDoorError();
+      case "inline":
+        return (await executeInline(descriptor, parsed, options)).receipt;
+      default: {
+        const exhaustive: never = mode;
+        return exhaustive;
+      }
+    }
+  }
+
+  function triggerAfterCommit(
+    onAfterCommit: OnAfterCommit,
+    id: string,
+    payload: unknown,
+    options?: TriggerOptions,
+  ): void {
+    const descriptor = lookupDescriptor(id);
+    const parsed = descriptor.payload.parse(payload);
+    const mode = resolveDispatchMode(descriptor, deps.env);
+    if (mode === "unavailable") {
+      throw unavailableDoorError();
+    }
+    const frame = afterCommitStorage.getStore();
+    const run = () => dispatchNow(id, parsed, options);
+    if (frame !== undefined) {
+      frame.queue.push(run);
+      return;
+    }
+    onAfterCommit(() => {
+      void run().catch((error: unknown) => {
+        logger.error({
+          event: "job.after_commit_failed",
+          ids: { taskId: id, reason: errorMessage(error) },
+        });
+      });
+    });
+  }
+
+  async function triggerChildrenAndWait(children: readonly ChildSpec[]): Promise<ChildWaitSummary> {
+    if (children.length === 0) return { outcomes: [], failedEntityIds: [] };
+    const validated: Array<{
+      readonly child: ChildSpec;
+      readonly descriptor: TaskDescriptor;
+      readonly parsed: unknown;
+      readonly mode: DispatchMode;
+    }> = [];
+    for (const child of children) {
+      const descriptor = lookupDescriptor(child.id);
+      const parsed = descriptor.payload.parse(child.payload);
+      const mode = resolveDispatchMode(descriptor, deps.env);
+      if (mode === "unavailable") {
+        throw unavailableDoorError();
+      }
+      validated.push({ child, descriptor, parsed, mode });
+    }
+    const allTrigger = validated.every((entry) => entry.mode === "trigger");
+    if (allTrigger) {
+      return triggerChildrenAndWaitOnTrigger(
+        validated.map((entry) => ({ ...entry.child, payload: entry.parsed })),
+        batchWaiter,
+      );
+    }
+    const outcomes: ChildOutcome[] = [];
+    for (const entry of validated) {
+      try {
+        if (entry.mode === "trigger") {
+          const single = await triggerChildrenAndWaitOnTrigger(
+            [{ ...entry.child, payload: entry.parsed }],
+            batchWaiter,
+          );
+          const first = single.outcomes[0];
+          outcomes.push(
+            first ?? {
+              entityId: entry.child.entityId,
+              ok: false,
+              error: "missing child run result",
+            },
+          );
+        } else {
+          const { receipt, output } = await executeInline(entry.descriptor, entry.parsed, {
+            idempotencyKey: entry.child.idempotencyKey,
+            concurrencyKey: entry.child.concurrencyKey,
+            tags: entry.child.tags,
+          });
+          outcomes.push({
+            entityId: entry.child.entityId,
+            ok: true,
+            output,
+            runId: receipt.runId,
+          });
+        }
+      } catch (error) {
+        outcomes.push({
+          entityId: entry.child.entityId,
+          ok: false,
+          error: errorMessage(error),
+        });
+      }
+    }
+    const failedEntityIds = outcomes
+      .filter((outcome) => !outcome.ok)
+      .map((outcome) => outcome.entityId);
+    return { outcomes, failedEntityIds };
+  }
+
+  async function triggerChildrenOrFail(
+    children: readonly ChildSpec[],
+  ): Promise<readonly unknown[]> {
+    const summary = await triggerChildrenAndWait(children);
+    return assertAllChildrenSucceeded(summary);
+  }
+
+  return {
+    idempotencyPolicy: INLINE_IDEMPOTENCY_POLICY,
+    dispatchNow,
+    triggerAfterCommit,
+    triggerChildrenAndWait,
+    triggerChildrenOrFail,
+  };
+}

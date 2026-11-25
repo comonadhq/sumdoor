@@ -1,0 +1,20 @@
+/* ═══ Spine (stack lane ops) — ADR 0005 D1 ═══════════════════════════════════════════════════ */
+export const SPINE_TASK_IDS = ["fx.daily"] as const;
+
+/* ═══ Lane A — ledger & rhythm (ADR 0005 D1) ═════════════════════════════════════════════════ */
+export const LANE_A_TASK_IDS = [] as const;
+
+/* ═══ Lane B — connections & budgets (ADR 0005 D1) ═══════════════════════════════════════════ */
+export const LANE_B_TASK_IDS = [] as const;
+
+/* ═══ Lane C — FX, merchants, inbox & agentic (ADR 0005 D1) ══════════════════════════════════ */
+export const LANE_C_TASK_IDS = [] as const;
+
+export const TASK_IDS = [
+  ...SPINE_TASK_IDS,
+  ...LANE_A_TASK_IDS,
+  ...LANE_B_TASK_IDS,
+  ...LANE_C_TASK_IDS,
+] as const;
+
+export type TaskId = (typeof TASK_IDS)[number];

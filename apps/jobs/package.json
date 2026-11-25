@@ -1,0 +1,22 @@
+{
+  "name": "@nech/jobs-worker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "biome check .",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@nech/api": "workspace:*",
+    "@nech/db": "workspace:*",
+    "@nech/jobs": "workspace:*",
+    "@trigger.dev/sdk": "catalog:"
+  },
+  "devDependencies": {
+    "@nech/tsconfig": "workspace:*",
+    "@types/bun": "catalog:",
+    "typescript": "catalog:"
+  }
+}

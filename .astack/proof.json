@@ -1,128 +1,153 @@
 {
   "version": 1,
-  "change": "S0 T28 Read<T> and Reason in packages/permissions with UI server-member alignment",
-  "base": "fc5ebe28d298918c25f50a0bbee4b13c194ed9de",
+  "change": "B04/S3 + T30 Trigger jobs model, fx_rates, inline fx.daily, and explicit-transaction binding",
+  "base": "f5a310a597fcb31dd64e38dd2a7bf2686153f27c",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "T28-READ-SHAPE",
+      "obligation": "B04-JOBS-DISPATCH",
       "modelRefs": [
-        "AbsenceCarriesNoData",
-        "NotEnabledReasonBounded",
-        "ReasonInCanonicalTuple",
-        "TuplePreserved"
+        "NoInlineRoutedInProdWithoutKey",
+        "NoCallApiInsideExplicitTx",
+        "NoDispatchBeforeCommit",
+        "CronRunsOnlyWhenExactTrue",
+        "DbLimitBounded"
       ]
     },
     {
-      "path": "formal/t28-read/*",
-      "obligation": "T28-READ-SHAPE",
+      "path": "formal/b04-jobs/*",
+      "obligation": "B04-JOBS-DISPATCH",
       "modelRefs": [
-        "AbsenceCarriesNoData",
-        "NotEnabledReasonBounded",
-        "ReasonInCanonicalTuple",
-        "TuplePreserved"
+        "NoInlineRoutedInProdWithoutKey",
+        "NoCallApiInsideExplicitTx",
+        "NoDispatchBeforeCommit",
+        "CronRunsOnlyWhenExactTrue",
+        "DbLimitBounded"
       ]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "T28-READ-SHAPE",
-      "modelRefs": ["AbsenceCarriesNoData", "NotEnabledReasonBounded", "TuplePreserved"]
+      "obligation": "B04-JOBS-DISPATCH",
+      "modelRefs": ["NoCallApiInsideExplicitTx", "NoInlineRoutedInProdWithoutKey"]
+    },
+    {
+      "path": "docs/adr/0005-trigger-jobs-over-api-services-one-migration-runner-per-runtime-secrets.md",
+      "obligation": "B04-JOBS-DISPATCH",
+      "modelRefs": ["NoInlineRoutedInProdWithoutKey", "DbLimitBounded"]
+    },
+    {
+      "path": "docs/PRIVACY.md",
+      "obligation": "B04-JOBS-PAYLOADS",
+      "modelRefs": ["NoDispatchBeforeCommit"]
+    },
+    {
+      "path": "docs/product/blocks/B04.md",
+      "obligation": "B04-JOBS-DISPATCH",
+      "modelRefs": ["NoInlineRoutedInProdWithoutKey", "NoCallApiInsideExplicitTx"]
+    },
+    {
+      "path": "NOTICE.md",
+      "obligation": "B04-JOBS-LIMIT",
+      "modelRefs": ["DbLimitBounded"]
+    },
+    {
+      "path": "package.json",
+      "obligation": "B04-JOBS-LIMIT",
+      "modelRefs": ["DbLimitBounded"]
     },
     {
       "path": "bun.lock",
-      "obligation": "T28-UI-MEMBERS",
-      "modelRefs": ["ReasonInCanonicalTuple"]
+      "obligation": "B04-JOBS-LIMIT",
+      "modelRefs": ["DbLimitBounded"]
     },
     {
-      "path": "packages/permissions/package.json",
-      "obligation": "T28-REASONS",
-      "modelRefs": ["ReasonInCanonicalTuple", "TuplePreserved"]
+      "path": "packages/supabase/supabase/schemas/25_fx_rates.sql",
+      "obligation": "B04-JOBS-DISPATCH",
+      "modelRefs": ["NoDispatchBeforeCommit"]
     },
     {
-      "path": "packages/permissions/src/read.ts",
-      "obligation": "T28-READ-SHAPE",
+      "path": "packages/supabase/supabase/migrations/20261125000100_fx_rates.sql",
+      "obligation": "B04-JOBS-DISPATCH",
+      "modelRefs": ["NoDispatchBeforeCommit"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/fx_rates.test.sql",
+      "obligation": "B04-JOBS-DISPATCH",
+      "modelRefs": ["NoDispatchBeforeCommit"]
+    },
+    {
+      "path": "packages/db/src/**",
+      "obligation": "B04-JOBS-LIMIT",
+      "modelRefs": ["DbLimitBounded"]
+    },
+    {
+      "path": "packages/jobs/**",
+      "obligation": "B04-JOBS-PAYLOADS",
+      "modelRefs": ["NoDispatchBeforeCommit", "NoCallApiInsideExplicitTx"]
+    },
+    {
+      "path": "apps/jobs/**",
+      "obligation": "B04-JOBS-CRON",
+      "modelRefs": ["CronRunsOnlyWhenExactTrue", "DbLimitBounded", "NoCallApiInsideExplicitTx"]
+    },
+    {
+      "path": "apps/api/package.json",
+      "obligation": "B04-JOBS-DISPATCH",
+      "modelRefs": ["NoInlineRoutedInProdWithoutKey"]
+    },
+    {
+      "path": "apps/api/src/api/errors.ts",
+      "obligation": "B04-JOBS-DISPATCH",
+      "modelRefs": ["NoInlineRoutedInProdWithoutKey"]
+    },
+    {
+      "path": "apps/api/src/app.ts",
+      "obligation": "B04-JOBS-DISPATCH",
+      "modelRefs": ["NoInlineRoutedInProdWithoutKey"]
+    },
+    {
+      "path": "apps/api/src/services/jobs/*",
+      "obligation": "T30-EXPLICIT-TX",
       "modelRefs": [
-        "AbsenceCarriesNoData",
-        "NotEnabledReasonBounded",
-        "ReasonInCanonicalTuple",
-        "TuplePreserved"
+        "NoInlineRoutedInProdWithoutKey",
+        "NoCallApiInsideExplicitTx",
+        "NoDispatchBeforeCommit"
       ]
     },
     {
-      "path": "packages/permissions/src/read.test.ts",
-      "obligation": "T28-REASONS",
-      "modelRefs": ["ReasonInCanonicalTuple", "TuplePreserved", "AbsenceCarriesNoData"]
-    },
-    {
-      "path": "packages/i18n/package.json",
-      "obligation": "T28-UI-MEMBERS",
-      "modelRefs": ["TuplePreserved", "ReasonInCanonicalTuple"]
-    },
-    {
-      "path": "packages/i18n/messages/en-GB/status/spine.json",
-      "obligation": "T28-UI-MEMBERS",
-      "modelRefs": ["TuplePreserved", "ReasonInCanonicalTuple"]
-    },
-    {
-      "path": "packages/i18n/src/*",
-      "obligation": "T28-UI-MEMBERS",
-      "modelRefs": ["TuplePreserved", "ReasonInCanonicalTuple"]
-    },
-    {
-      "path": "packages/ui/package.json",
-      "obligation": "T28-UI-MEMBERS",
-      "modelRefs": ["ReasonInCanonicalTuple", "NotEnabledReasonBounded"]
-    },
-    {
-      "path": "packages/ui/src/read.ts",
-      "obligation": "T28-UI-MEMBERS",
-      "modelRefs": ["AbsenceCarriesNoData", "NotEnabledReasonBounded", "ReasonInCanonicalTuple"]
-    },
-    {
-      "path": "packages/ui/src/components/read.tsx",
-      "obligation": "T28-UI-MEMBERS",
-      "modelRefs": ["AbsenceCarriesNoData", "NotEnabledReasonBounded"]
-    },
-    {
-      "path": "packages/ui/src/components/read.test.tsx",
-      "obligation": "T28-UI-MEMBERS",
-      "modelRefs": ["AbsenceCarriesNoData", "NotEnabledReasonBounded", "ReasonInCanonicalTuple"]
-    },
-    {
-      "path": "packages/ui/src/stories/read.stories.tsx",
-      "obligation": "T28-UI-MEMBERS",
-      "modelRefs": ["ReasonInCanonicalTuple"]
-    },
-    {
-      "path": "apps/dashboard/src/components/design-system/gallery-client.tsx",
-      "obligation": "T28-UI-MEMBERS",
-      "modelRefs": ["ReasonInCanonicalTuple"]
+      "path": "apps/api/src/services/fx/jobs/*",
+      "obligation": "B04-JOBS-DISPATCH",
+      "modelRefs": ["NoDispatchBeforeCommit"]
     }
   ],
   "domain": {
-    "context": "Access and tenancy",
+    "context": "Ledger — accounts, transactions, transfers, FX",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "packages/permissions/src/read.ts",
-      "symbol": "READ_REASONS"
+      "path": "packages/jobs/src/tasks.ts",
+      "symbol": "TASK_DESCRIPTORS"
     },
-    "terms": ["Space", "Plan", "Empty state"],
+    "terms": ["Space", "FX rate", "Door"],
     "invariants": [
       {
-        "name": "AbsenceCarriesNoData",
-        "modelRef": "AbsenceCarriesNoData"
+        "name": "NoInlineRoutedInProdWithoutKey",
+        "modelRef": "NoInlineRoutedInProdWithoutKey"
       },
       {
-        "name": "NotEnabledReasonBounded",
-        "modelRef": "NotEnabledReasonBounded"
+        "name": "NoCallApiInsideExplicitTx",
+        "modelRef": "NoCallApiInsideExplicitTx"
       },
       {
-        "name": "ReasonInCanonicalTuple",
-        "modelRef": "ReasonInCanonicalTuple"
+        "name": "NoDispatchBeforeCommit",
+        "modelRef": "NoDispatchBeforeCommit"
       },
       {
-        "name": "TuplePreserved",
-        "modelRef": "TuplePreserved"
+        "name": "CronRunsOnlyWhenExactTrue",
+        "modelRef": "CronRunsOnlyWhenExactTrue"
+      },
+      {
+        "name": "DbLimitBounded",
+        "modelRef": "DbLimitBounded"
       }
     ],
     "adrs": [
@@ -132,8 +157,14 @@
       }
     ],
     "controls": {
-      "matrix": "formal/t28-read/spec-drift.json",
-      "criteria": ["T28-REASONS", "T28-READ-SHAPE", "T28-UI-MEMBERS"]
+      "matrix": "formal/b04-jobs/spec-drift.json",
+      "criteria": [
+        "B04-JOBS-PAYLOADS",
+        "B04-JOBS-DISPATCH",
+        "T30-EXPLICIT-TX",
+        "B04-JOBS-CRON",
+        "B04-JOBS-LIMIT"
+      ]
     }
   },
   "category": {
@@ -142,163 +173,151 @@
     },
     "objects": [
       {
-        "name": "Reason",
+        "name": "TaskDescriptor",
         "link": {
-          "path": "packages/permissions/src/read.ts",
-          "symbol": "Reason"
+          "path": "packages/jobs/src/tasks.ts",
+          "symbol": "TaskDescriptor"
         }
       },
       {
-        "name": "Read",
+        "name": "DispatchMode",
         "link": {
-          "path": "packages/permissions/src/read.ts",
-          "symbol": "Read"
-        }
-      },
-      {
-        "name": "ReadValueProps",
-        "link": {
-          "path": "packages/ui/src/components/read.tsx",
-          "symbol": "ReadValueProps"
-        }
-      },
-      {
-        "name": "ReactNode",
-        "link": {
-          "path": "packages/ui/src/components/read.tsx",
-          "symbol": "ReactNode"
+          "path": "apps/api/src/services/jobs/dispatch.ts",
+          "symbol": "DispatchMode"
         }
       }
     ],
     "arrows": [
       {
-        "name": "ReadValue",
-        "from": "ReadValueProps",
-        "to": "ReactNode",
+        "name": "resolveDispatchMode",
+        "from": "TaskDescriptor",
+        "to": "DispatchMode",
         "link": {
-          "path": "packages/ui/src/components/read.tsx",
-          "symbol": "ReadValue"
+          "path": "apps/api/src/services/jobs/dispatch.ts",
+          "symbol": "resolveDispatchMode"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Structural tuple equality on READ_REASONS and NOT_ENABLED_REASONS and exhaustive state discrimination across server and UI Read<T>.",
+    "equality": "Structural equality on DispatchMode values, closed-primitive schema diagnostics, and deterministic fx_rates insert rows.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "Read<T> and ReadValue declare no custom composition, functor, or monad."
+        "reason": "resolveDispatchMode declares no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "Read<T> and ReadValue declare no custom composition, functor, or monad."
+        "reason": "resolveDispatchMode declares no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "Read<T> and ReadValue declare no custom composition, functor, or monad."
+        "reason": "resolveDispatchMode declares no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "Read<T> and ReadValue declare no custom composition, functor, or monad."
+        "reason": "resolveDispatchMode declares no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "Read<T> and ReadValue declare no custom composition, functor, or monad."
+        "reason": "resolveDispatchMode declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "Read<T> and ReadValue declare no custom composition, functor, or monad."
+        "reason": "resolveDispatchMode declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "Read<T> and ReadValue declare no custom composition, functor, or monad."
+        "reason": "resolveDispatchMode declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "Read<T> and ReadValue declare no custom composition, functor, or monad."
+        "reason": "resolveDispatchMode declares no custom composition, functor, or monad."
       }
     ],
-    "typedWitness": "packages/ui/src/components/read.test.tsx"
+    "typedWitness": "apps/api/src/services/jobs/dispatch.test.ts"
   },
   "abstraction": {
-    "hides": "Client-only visual projection states and popover rendering behind ReadValue while sourcing canonical server states and reasons from @nech/permissions/read.",
+    "hides": "Trigger SDK transport, AsyncLocalStorage commit-window queuing, and AsyncLocalStorage explicit-transaction call guards behind the typed dispatcher and job contexts.",
     "callersKnow": [
-      "READ_REASONS and NOT_ENABLED_REASONS are append-only tuples guarded against removal or renaming.",
-      "Read<T> carries no data field on not_available, not_enabled, or empty states, and not_enabled takes an optional detail string.",
-      "packages/ui/src/read.ts derives its server states and Reason/NotEnabledReason types directly from @nech/permissions/read."
+      "Every task payload uses closed primitives only and fails inspectPayloadSchema on free strings or row arrays.",
+      "Routed tasks never fall back inline in production when TRIGGER_SECRET_KEY is absent; they fail with HTTP 503.",
+      "Explicit-transaction bodies start with no ambient transaction and reject ctx.callApi and child waits inside withTransaction callbacks.",
+      "Scheduled tasks wrap gatedCron and run only when NECH_CRONS_ENABLED is literally true, under the shared db concurrency limit of 10."
     ],
-    "deletionTest": "Removing the NotEnabledReasons bound lets arbitrary reasons enter not_enabled, and loosening packages/ui/src/read.ts to raw string breaks compile-time reason enforcement.",
+    "deletionTest": "Removing the explicit-transaction guard in createGuardedExplicitContext admits nested ctx.callApi calls inside a DB transaction, risking pool deadlock at max 8 connections.",
     "alternatives": [
       {
-        "name": "Keep packages/ui/src/read.ts typed with unconstrained string reasons",
-        "rejectedBecause": "UI code could drift from module-map.md §1 reasons and silently pass invalid machine codes instead of canonical Reason values plus human detail."
+        "name": "Run every job body under an ambient API transaction",
+        "rejectedBecause": "Long-running import bodies calling internal API endpoints would retain all 8 API pool connections and deadlock against their own callbacks (ADR 0005 D1 amendment, DS-161)."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "packages/permissions/src/read.ts",
-          "symbol": "READ_REASONS"
+          "path": "apps/api/src/services/jobs/dispatch.ts",
+          "symbol": "resolveDispatchMode"
         },
-        "modelAction": "CheckTuple"
+        "modelAction": "CommitAndDispatch"
       },
       {
         "concrete": {
-          "path": "packages/permissions/src/read.ts",
-          "symbol": "NOT_ENABLED_REASONS"
+          "path": "apps/api/src/services/jobs/context.ts",
+          "symbol": "createGuardedExplicitContext"
         },
-        "modelAction": "EmitServer"
+        "modelAction": "CallApi"
       },
       {
         "concrete": {
-          "path": "packages/ui/src/components/read.tsx",
-          "symbol": "ReadValue"
+          "path": "apps/jobs/src/gated-cron.ts",
+          "symbol": "gatedCron"
         },
-        "modelAction": "RenderUi"
+        "modelAction": "RunCron"
       }
     ],
     "omitted": [
-      "The full 19-member string list and React static markup rendering are verified directly by Bun unit tests in packages/permissions/src/read.test.ts and packages/ui/src/components/read.test.tsx."
+      "PostgreSQL advisory locking, pool-capacity concurrency across 8 parallel inline bodies, role-level RLS/privilege checks, and ECB rate formatting are proved directly by dispatch.test.ts, daily.test.ts, and fx_rates.test.sql."
     ]
   },
   "model": {
-    "module": "formal/t28-read/ReadEnvelope.tla",
-    "config": "formal/t28-read/ReadEnvelope.cfg",
+    "module": "formal/b04-jobs/JobsDispatch.tla",
+    "config": "formal/b04-jobs/JobsDispatch.cfg",
     "dependencies": [],
     "bounds": [
-      "Five server states, three client-only states, six representative reasons including no_balance and needs_review, two not_enabled reasons, and boolean detail and tuple-intact flags."
+      "Two environments (dev, prod), boolean key and routing flags, two transaction modes (ambient, explicit), five NECH_CRONS_ENABLED spellings, and shared db concurrency bound 1..10."
     ],
     "fairness": [],
     "invariants": [
       "TypeOK",
-      "AbsenceCarriesNoData",
-      "NotEnabledReasonBounded",
-      "ReasonInCanonicalTuple",
-      "TuplePreserved"
+      "NoInlineRoutedInProdWithoutKey",
+      "NoCallApiInsideExplicitTx",
+      "NoDispatchBeforeCommit",
+      "CronRunsOnlyWhenExactTrue",
+      "DbLimitBounded"
     ],
     "properties": []
   },
   "negative": {
-    "file": "formal/t28-read/ReadEnvelope.tla",
-    "action": "EmitServer",
-    "original": "  /\\ (st = \"not_enabled\" => r \\in NotEnabledReasons)\n  /\\ state' = st\n  /\\ hasData' = (st \\in {\"ready\", \"partial\"})",
-    "replacement": "  /\\ TRUE\n  /\\ state' = st\n  /\\ hasData' = (st \\in {\"ready\", \"partial\"})",
-    "defect": "Removing the not_enabled reason subset guard admits non-disabled reasons into not_enabled responses.",
+    "file": "formal/b04-jobs/JobsDispatch.tla",
+    "action": "CallApi",
+    "original": "  /\\ ~(txMode = \"explicit\" /\\ txOpen)\n  /\\ callApiInExplicitTx' = (txMode = \"explicit\" /\\ txOpen)",
+    "replacement": "  /\\ TRUE\n  /\\ callApiInExplicitTx' = (txMode = \"explicit\" /\\ txOpen)",
+    "defect": "Removing the explicit-transaction guard lets ctx.callApi execute while a withTransaction callback holds a database connection.",
     "expect": {
       "kind": "invariant",
-      "name": "NotEnabledReasonBounded"
+      "name": "NoCallApiInsideExplicitTx"
     }
   },
   "limits": [
-    "Finite safety model verifies absence-without-data, not_enabled reason bounding, canonical reason membership, and tuple preservation across server and UI states.",
-    "Full 19-value tuple order, removal/rename refusal, and React static markup rendering are checked by packages/permissions/src/read.test.ts and packages/ui/src/components/read.test.tsx."
+    "Finite safety model verifies routing guard, explicit-transaction callApi exclusion, after-commit dispatch safety, exact-true cron gating, and shared db limit bound.",
+    "Actual Postgres pool-capacity progress (8 concurrent inline bodies at max 8), Trigger nech_jobs lock contention, pgTAP role isolation, and Biome noConsole enforcement are verified by Bun, Biome, and pgTAP tests."
   ]
 }

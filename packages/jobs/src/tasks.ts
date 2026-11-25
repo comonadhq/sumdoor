@@ -1,0 +1,80 @@
+import type { z } from "zod";
+import type { TaskId } from "./ids";
+import { TASK_PAYLOADS } from "./payloads";
+
+export const TRANSACTION_MODES = ["ambient", "explicit"] as const;
+export type TransactionMode = (typeof TRANSACTION_MODES)[number];
+
+export type TaskDescriptor<
+  Id extends string = string,
+  Schema extends z.ZodType = z.ZodType,
+  Mode extends TransactionMode = TransactionMode,
+> = {
+  readonly id: Id;
+  readonly payload: Schema;
+  readonly routed: boolean;
+  readonly unroutedReason?: string;
+  readonly transactionMode: Mode;
+  readonly usesDb: boolean;
+};
+
+/* ═══ Spine (stack lane ops) — ADR 0005 D1 ═══════════════════════════════════════════════════ */
+const SPINE_TASK_DESCRIPTORS = {
+  "fx.daily": {
+    id: "fx.daily",
+    payload: TASK_PAYLOADS["fx.daily"],
+    routed: true,
+    transactionMode: "ambient",
+    usesDb: true,
+  },
+} as const;
+
+const SPINE_ROUTED_TASKS: readonly TaskId[] = ["fx.daily"];
+
+/* ═══ Lane A — ledger & rhythm (ADR 0005 D1) ═════════════════════════════════════════════════ */
+const LANE_A_TASK_DESCRIPTORS = {} as const;
+
+const LANE_A_ROUTED_TASKS: readonly TaskId[] = [];
+
+/* ═══ Lane B — connections & budgets (ADR 0005 D1) ═══════════════════════════════════════════ */
+const LANE_B_TASK_DESCRIPTORS = {} as const;
+
+const LANE_B_ROUTED_TASKS: readonly TaskId[] = [];
+
+/* ═══ Lane C — FX, merchants, inbox & agentic (ADR 0005 D1) ══════════════════════════════════ */
+const LANE_C_TASK_DESCRIPTORS = {} as const;
+
+const LANE_C_ROUTED_TASKS: readonly TaskId[] = [];
+
+export const TASK_DESCRIPTORS = {
+  ...SPINE_TASK_DESCRIPTORS,
+  ...LANE_A_TASK_DESCRIPTORS,
+  ...LANE_B_TASK_DESCRIPTORS,
+  ...LANE_C_TASK_DESCRIPTORS,
+} as const satisfies Record<TaskId, TaskDescriptor<TaskId>>;
+
+export const ROUTED_TASKS: ReadonlySet<TaskId> = new Set<TaskId>([
+  ...SPINE_ROUTED_TASKS,
+  ...LANE_A_ROUTED_TASKS,
+  ...LANE_B_ROUTED_TASKS,
+  ...LANE_C_ROUTED_TASKS,
+]);
+
+export type TaskTransactionMode<Id extends TaskId> =
+  (typeof TASK_DESCRIPTORS)[Id]["transactionMode"];
+
+/** Verifies every descriptor matches its key and explains any unrouted DB-touching task (ADR 0005 D1). */
+export function validateTaskDescriptors(
+  descriptors: Readonly<Record<string, TaskDescriptor>>,
+): string[] {
+  const problems: string[] = [];
+  for (const [key, descriptor] of Object.entries(descriptors)) {
+    if (descriptor.id !== key) {
+      problems.push(`${key}: descriptor.id "${descriptor.id}" does not match key`);
+    }
+    if (!descriptor.routed && (descriptor.unroutedReason ?? "").trim() === "") {
+      problems.push(`${key}: unrouted task must carry a non-empty unroutedReason (ADR 0005 D1)`);
+    }
+  }
+  return problems;
+}

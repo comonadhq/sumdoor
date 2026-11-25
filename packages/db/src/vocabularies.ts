@@ -80,6 +80,10 @@ export const CREDENTIAL_PROVIDERS = vocabulary(
 );
 export type CredentialProvider = (typeof CREDENTIAL_PROVIDERS)[number];
 
+/** Rate source provenance on public.fx_rates (ADR 0003 D3, ADR 0012 D4). */
+export const FX_RATE_PROVIDERS = vocabulary(["ecb", "ecb-carry"], "public.fx_rates.provider");
+export type FxRateProvider = (typeof FX_RATE_PROVIDERS)[number];
+
 /* ═══ Lane A — ledger & rhythm ═══════════════════════════════════════════════════════════════ */
 
 /* ═══ Lane B — connections & budgets ═════════════════════════════════════════════════════════ */

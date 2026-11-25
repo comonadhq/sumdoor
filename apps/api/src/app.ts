@@ -22,7 +22,9 @@ type AppEnv = Parameters<typeof apiCors>[0] &
     INTERNAL_API_KEY?: string | undefined;
     NECH_API_URL?: string | undefined;
     NECH_ENCRYPTION_KEY?: string | undefined;
+    NODE_ENV?: string | undefined;
     PORT?: string | undefined;
+    TRIGGER_SECRET_KEY?: string | undefined;
   }>;
 
 // Source: docs/DEPLOYMENT.md §5, the NECH_API_URL and NECH_APP_URL rows.
@@ -37,6 +39,9 @@ function logMissingEnv(env: AppEnv): void {
       ? ["INTERNAL_API_KEY"]
       : []),
     ...(isBlank(env.SUPABASE_URL) && isBlank(env.SUPABASE_JWKS_URL) ? ["SUPABASE_URL"] : []),
+    ...(env.NODE_ENV === "production" && isBlank(env.TRIGGER_SECRET_KEY)
+      ? ["TRIGGER_SECRET_KEY"]
+      : []),
   ];
   for (const variable of missing) {
     console.error(JSON.stringify({ level: "error", event: "missing_env", variable }));

@@ -38,26 +38,47 @@ The licence is confirmed from the installed package by the block named in the la
 ### 2.2 Dependency licences (generated)
 
 <!-- licenses:begin -->
-_Rendered by `bun tooling/licenses.ts --write` from `bun.lock` and an all-platform install of it; never edited by hand. Counted: the 193 packages reachable from the `dependencies` of `apps/*`, production dependencies only, transitively; Nech's own packages — its workspaces and the `file:` sources under `tooling/stubs/` — are walked through and never counted._
+_Rendered by `bun tooling/licenses.ts --write` from `bun.lock` and an all-platform install of it; never edited by hand. Counted: the 246 packages reachable from the `dependencies` of `apps/*`, production dependencies only, transitively; Nech's own packages — its workspaces and the `file:` sources under `tooling/stubs/` — are walked through and never counted._
 
 | Licence | Packages |
 |---|---|
-| MIT | 161 |
+| MIT | 191 |
+| Apache-2.0 | 32 |
 | ISC | 13 |
-| Apache-2.0 | 11 |
 | BSD-3-Clause | 3 |
+| Unlicense | 2 |
+| (Apache-2.0 AND BSD-3-Clause) | 1 |
 | 0BSD | 1 |
 | CC-BY-4.0 | 1 |
 | MIT AND ISC AND BSD-3-Clause | 1 |
 | OFL-1.1 | 1 |
-| Unlicense | 1 |
 
 Shipped packages outside MIT, ISC, BSD-2-Clause, BSD-3-Clause, 0BSD, CC0-1.0 and Unlicense:
 
 | Package | Licence |
 |---|---|
+| `@electric-sql/client` | Apache-2.0 |
+| `@google-cloud/precise-date` | Apache-2.0 |
 | `@modelcontextprotocol/core` | Apache-2.0 |
 | `@modelcontextprotocol/server` | Apache-2.0 |
+| `@opentelemetry/api` | Apache-2.0 |
+| `@opentelemetry/api-logs` | Apache-2.0 |
+| `@opentelemetry/context-async-hooks` | Apache-2.0 |
+| `@opentelemetry/core` | Apache-2.0 |
+| `@opentelemetry/exporter-logs-otlp-http` | Apache-2.0 |
+| `@opentelemetry/exporter-metrics-otlp-http` | Apache-2.0 |
+| `@opentelemetry/exporter-trace-otlp-http` | Apache-2.0 |
+| `@opentelemetry/host-metrics` | Apache-2.0 |
+| `@opentelemetry/instrumentation` | Apache-2.0 |
+| `@opentelemetry/otlp-exporter-base` | Apache-2.0 |
+| `@opentelemetry/otlp-transformer` | Apache-2.0 |
+| `@opentelemetry/resources` | Apache-2.0 |
+| `@opentelemetry/sdk-logs` | Apache-2.0 |
+| `@opentelemetry/sdk-metrics` | Apache-2.0 |
+| `@opentelemetry/sdk-trace-base` | Apache-2.0 |
+| `@opentelemetry/sdk-trace-node` | Apache-2.0 |
+| `@opentelemetry/semantic-conventions` | Apache-2.0 |
+| `@protobuf-ts/runtime` | (Apache-2.0 AND BSD-3-Clause) |
 | `@swc/core` | Apache-2.0 |
 | `@swc/counter` | Apache-2.0 |
 | `@swc/helpers` | Apache-2.0 |
@@ -68,10 +89,12 @@ Shipped packages outside MIT, ISC, BSD-2-Clause, BSD-3-Clause, 0BSD, CC0-1.0 and
 | `detect-libc` | Apache-2.0 |
 | `drizzle-orm` | Apache-2.0 |
 | `geist` | OFL-1.1 |
+| `import-in-the-middle` | Apache-2.0 |
+| `prom-client` | Apache-2.0 |
 | `typescript` | Apache-2.0 |
 | `victory-vendor` | MIT AND ISC AND BSD-3-Clause |
 
-Not counted: 52 platform-specific binary packages (`os`/`cpu`-restricted in `bun.lock`); a deployment installs only its own platform's, and the check judges every one of them.
+Not counted: 54 platform-specific binary packages (`os`/`cpu`-restricted in `bun.lock`); a deployment installs only its own platform's, and the check judges every one of them.
 <!-- licenses:end -->
 
 ### 2.3 Data sources and services
