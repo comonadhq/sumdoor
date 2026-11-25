@@ -176,6 +176,7 @@ describe("[control:B04-JOBS-PAYLOADS] packages/jobs payload schema gate (ADR 000
           })),
         };
       },
+      null,
     );
     expect(summary.failedEntityIds).toEqual(["ent-1"]);
     expect(summary.outcomes).toEqual([

@@ -1,6 +1,7 @@
 import { type BatchItem, type BatchResult, type Task, tasks } from "@trigger.dev/sdk";
 import type { TaskId } from "./ids";
 import { TASK_PAYLOADS, type TaskPayload } from "./payloads";
+import { TASK_DESCRIPTORS, type TaskDescriptor } from "./tasks";
 
 export type TriggerOptions = {
   readonly afterCommit?: boolean;
@@ -85,6 +86,32 @@ export const defaultTriggerSender: TriggerSender = async (id, payload, options) 
 export const defaultTriggerBatchWaiter: TriggerBatchWaiter = async (id, items) =>
   tasks.batchTriggerAndWait<DynamicTriggerTask>(id, items);
 
+/** Looks up id in descriptors and parses payload against its registered closed-primitive schema (ADR 0005 D1–D2). */
+export function parseRegisteredTaskPayload(
+  id: string,
+  payload: unknown,
+  descriptors: Readonly<Record<string, TaskDescriptor>> = TASK_DESCRIPTORS,
+): unknown {
+  const descriptor = descriptors[id];
+  if (descriptor === undefined) {
+    throw new Error(`Unknown task id: "${id}"`);
+  }
+  return descriptor.payload.parse(payload);
+}
+
+/** Validates an arbitrary runtime task id and payload against registered descriptors before Trigger dispatch. */
+export async function triggerRegisteredTask(
+  id: string,
+  payload: unknown,
+  options?: TriggerOptions,
+  sender: TriggerSender = defaultTriggerSender,
+  descriptors: Readonly<Record<string, TaskDescriptor>> = TASK_DESCRIPTORS,
+): Promise<TriggerReceipt> {
+  const parsed = parseRegisteredTaskPayload(id, payload, descriptors);
+  const receipt = await sender(id, parsed, options);
+  return { ...receipt, taskId: id };
+}
+
 /** Validates payload against TASK_PAYLOADS and dispatches the task through Trigger.dev (ADR 0005 D1–D2). */
 export async function triggerTask<Id extends TaskId>(
   id: Id,
@@ -102,24 +129,32 @@ function errorText(error: unknown): string {
   return String(error);
 }
 
-/** Triggers child runs on Trigger.dev and returns every per-entity outcome without hiding failures (ADR 0005 D4). */
+/** Triggers child runs on Trigger.dev after descriptor/payload validation and returns every per-entity outcome (ADR 0005 D2, D4). */
 export async function triggerChildrenAndWaitOnTrigger(
   children: readonly ChildSpec[],
   waiter: TriggerBatchWaiter = defaultTriggerBatchWaiter,
+  descriptors: Readonly<Record<string, TaskDescriptor>> | null = TASK_DESCRIPTORS,
 ): Promise<ChildWaitSummary> {
   if (children.length === 0) {
     return { outcomes: [], failedEntityIds: [] };
   }
-  const byTask = new Map<string, Array<{ readonly index: number; readonly child: ChildSpec }>>();
+  const byTask = new Map<
+    string,
+    Array<{ readonly index: number; readonly child: ChildSpec; readonly parsedPayload: unknown }>
+  >();
   for (const [index, child] of children.entries()) {
+    const parsedPayload =
+      descriptors === null
+        ? child.payload
+        : parseRegisteredTaskPayload(child.id, child.payload, descriptors);
     const group = byTask.get(child.id) ?? [];
-    group.push({ index, child });
+    group.push({ index, child, parsedPayload });
     byTask.set(child.id, group);
   }
   const ordered: Array<ChildOutcome | undefined> = Array.from({ length: children.length });
   for (const [taskId, entries] of byTask) {
-    const items: Array<BatchItem<unknown>> = entries.map(({ child }) => ({
-      payload: child.payload,
+    const items: Array<BatchItem<unknown>> = entries.map(({ child, parsedPayload }) => ({
+      payload: parsedPayload,
       options: sdkTriggerOptions({
         idempotencyKey: child.idempotencyKey,
         concurrencyKey: child.concurrencyKey,

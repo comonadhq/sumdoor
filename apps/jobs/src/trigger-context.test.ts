@@ -118,4 +118,39 @@ describe("apps/jobs Trigger explicit-transaction adapter (ADR 0005 D1, T30)", ()
     expect(roles).toEqual(["nech_jobs", "nech_jobs"]);
     expect(output).toEqual({ phases: 2 });
   });
+
+  test("Trigger follow-on triggerTask and triggerChildrenAndWait reject unknown task ids and invalid payloads before SDK dispatch", async () => {
+    let sdkCalls = 0;
+    const ctx = createTriggerExplicitContext<{ readonly kind: "stub" }>({
+      runTransaction: async (work) => work({ kind: "stub" }),
+      apiInternalUrl: "https://api.nech.ai",
+      internalApiKey: "secret-internal-key",
+      signal: new AbortController().signal,
+      triggerSender: async (id) => {
+        sdkCalls += 1;
+        return { mode: "trigger", runId: "r_1", taskId: id };
+      },
+      batchWaiter: async (id, items) => {
+        sdkCalls += 1;
+        return {
+          id: "b_1",
+          runs: items.map(() => ({ ok: true as const, id: "r_1", taskIdentifier: id, output: {} })),
+        };
+      },
+    });
+
+    await expect(ctx.triggerTask("unknown.task", {})).rejects.toThrow(/Unknown task id/i);
+    await expect(ctx.triggerTask("fx.daily", { date: "not-a-date" })).rejects.toThrow();
+    await expect(
+      ctx.triggerChildrenAndWait([{ entityId: "e1", id: "unknown.task", payload: {} }]),
+    ).rejects.toThrow(/Unknown task id/i);
+    await expect(
+      ctx.triggerChildrenAndWait([{ entityId: "e1", id: "fx.daily", payload: { date: "bad" } }]),
+    ).rejects.toThrow();
+    expect(sdkCalls).toBe(0);
+
+    const receipt = await ctx.triggerTask("fx.daily", { date: "2026-10-08" });
+    expect(receipt).toEqual({ mode: "trigger", runId: "r_1", taskId: "fx.daily" });
+    expect(sdkCalls).toBe(1);
+  });
 });

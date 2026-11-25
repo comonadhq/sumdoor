@@ -6,7 +6,14 @@ import {
   type JobLogger,
 } from "@nech/api/jobs/context";
 import { createDatabase, type Database } from "@nech/db";
-import { defaultTriggerSender, triggerChildrenAndWaitOnTrigger } from "@nech/jobs";
+import {
+  defaultTriggerBatchWaiter,
+  defaultTriggerSender,
+  type TriggerBatchWaiter,
+  type TriggerSender,
+  triggerChildrenAndWaitOnTrigger,
+  triggerRegisteredTask,
+} from "@nech/jobs";
 import { logger } from "@trigger.dev/sdk";
 
 export type TriggerDatabase = Database;
@@ -76,6 +83,8 @@ export async function runTriggerAmbientBody<Output>(
     readonly internalApiKey: string;
     readonly signal: AbortSignal;
     readonly fetch?: FetchLike;
+    readonly triggerSender?: TriggerSender;
+    readonly batchWaiter?: TriggerBatchWaiter;
   },
   body: (ctx: AmbientJobContext<TriggerTransaction>) => Promise<Output>,
 ): Promise<Output> {
@@ -87,6 +96,8 @@ export async function runTriggerAmbientBody<Output>(
     signal: deps.signal,
   });
   const log = createTriggerJobLogger();
+  const sender = deps.triggerSender ?? defaultTriggerSender;
+  const waiter = deps.batchWaiter ?? defaultTriggerBatchWaiter;
   try {
     return await database.transaction((db) =>
       body({
@@ -94,8 +105,8 @@ export async function runTriggerAmbientBody<Output>(
         callApi,
         log,
         signal: deps.signal,
-        triggerTask: (id, payload, options) => defaultTriggerSender(id, payload, options),
-        triggerChildrenAndWait: (children) => triggerChildrenAndWaitOnTrigger(children),
+        triggerTask: (id, payload, options) => triggerRegisteredTask(id, payload, options, sender),
+        triggerChildrenAndWait: (children) => triggerChildrenAndWaitOnTrigger(children, waiter),
       }),
     );
   } finally {
@@ -110,6 +121,8 @@ export function createTriggerExplicitContext<Tx = TriggerTransaction>(deps: {
   readonly internalApiKey: string;
   readonly signal: AbortSignal;
   readonly fetch?: FetchLike;
+  readonly triggerSender?: TriggerSender;
+  readonly batchWaiter?: TriggerBatchWaiter;
 }): ExplicitJobContext<Tx> {
   const callApi = createTriggerInternalApiCaller({
     apiInternalUrl: deps.apiInternalUrl,
@@ -117,13 +130,15 @@ export function createTriggerExplicitContext<Tx = TriggerTransaction>(deps: {
     fetch: deps.fetch,
     signal: deps.signal,
   });
+  const sender = deps.triggerSender ?? defaultTriggerSender;
+  const waiter = deps.batchWaiter ?? defaultTriggerBatchWaiter;
   return createGuardedExplicitContext<Tx>({
     runTransaction: deps.runTransaction,
     callApi,
     log: createTriggerJobLogger(),
     signal: deps.signal,
-    triggerTask: (id, payload, options) => defaultTriggerSender(id, payload, options),
-    triggerChildrenAndWait: (children) => triggerChildrenAndWaitOnTrigger(children),
+    triggerTask: (id, payload, options) => triggerRegisteredTask(id, payload, options, sender),
+    triggerChildrenAndWait: (children) => triggerChildrenAndWaitOnTrigger(children, waiter),
   });
 }
 
