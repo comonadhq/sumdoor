@@ -165,13 +165,23 @@ export function createCliProgram(io: CliRuntimeIo = {}): Command {
     });
   };
 
-  const trackLocalCommand = async (command: string, fn: () => Promise<void>): Promise<void> => {
+  const trackCommand = async (
+    command: string,
+    fn: (onCommandEvent: (event: CliCommandEvent) => void) => Promise<void>,
+  ): Promise<void> => {
+    let emitted = false;
+    const forward = (event: CliCommandEvent) => {
+      emitted = true;
+      io.onCommandEvent?.(event);
+    };
     try {
-      await fn();
-      emitCommandEvent(command, EXIT_CODES.OK);
+      await fn(forward);
+      if (!emitted) emitCommandEvent(command, EXIT_CODES.OK);
     } catch (error) {
-      const code = error instanceof CliError ? error.exitCode : EXIT_CODES.ERROR;
-      emitCommandEvent(command, code);
+      if (!emitted) {
+        const code = error instanceof CliError ? error.exitCode : EXIT_CODES.ERROR;
+        emitCommandEvent(command, code);
+      }
       throw error;
     }
   };
@@ -184,7 +194,7 @@ export function createCliProgram(io: CliRuntimeIo = {}): Command {
     .option("--no-browser", "Print the consent URL instead of opening a browser")
     .option("--scope <scope>", "Requested OAuth scope", "read")
     .action(async (localOpts: Record<string, unknown>, cmd: Command) => {
-      await trackLocalCommand("auth login", async () => {
+      await trackCommand("auth login", async () => {
         const globals = readGlobalOptions(cmd);
         if (globals.agent === true) {
           throw new CliError(
@@ -222,7 +232,7 @@ export function createCliProgram(io: CliRuntimeIo = {}): Command {
     .description("Store a personal API key read from stdin")
     .requiredOption("--token-stdin", "Read API key from standard input")
     .action(async (_localOpts: Record<string, unknown>, cmd: Command) => {
-      await trackLocalCommand("auth token", async () => {
+      await trackCommand("auth token", async () => {
         const globals = readGlobalOptions(cmd);
         const rawToken = (await readStdin()).trim();
         if (rawToken === "") {
@@ -251,18 +261,20 @@ export function createCliProgram(io: CliRuntimeIo = {}): Command {
     .command("whoami")
     .description("Show the authenticated Nech profile")
     .action(async (_localOpts: Record<string, unknown>, cmd: Command) => {
-      const globals = readGlobalOptions(cmd);
-      const { profile, profileName, token, apiUrl } = await resolveAuthenticated(globals);
-      const data = await requestRestDoor({
-        apiUrl,
-        method: "GET",
-        path: "/profile",
-        token,
-        fetch: io.fetch,
-        commandName: "auth whoami",
-        onCommandEvent: io.onCommandEvent,
+      await trackCommand("auth whoami", async (onCommandEvent) => {
+        const globals = readGlobalOptions(cmd);
+        const { profile, profileName, token, apiUrl } = await resolveAuthenticated(globals);
+        const data = await requestRestDoor({
+          apiUrl,
+          method: "GET",
+          path: "/profile",
+          token,
+          fetch: io.fetch,
+          commandName: "auth whoami",
+          onCommandEvent,
+        });
+        print({ profile: profileName, authKind: profile.authKind, apiUrl, user: data }, globals);
       });
-      print({ profile: profileName, authKind: profile.authKind, apiUrl, user: data }, globals);
     });
 
   const profileCmd = program.command("profile").description("Read and update your Nech profile");
@@ -271,36 +283,40 @@ export function createCliProgram(io: CliRuntimeIo = {}): Command {
     .command("get")
     .description("Read the authenticated User and Space profile")
     .action(async (_localOpts: Record<string, unknown>, cmd: Command) => {
-      const globals = readGlobalOptions(cmd);
-      const { token, apiUrl } = await resolveAuthenticated(globals);
-      const data = await requestRestDoor({
-        apiUrl,
-        method: "GET",
-        path: "/profile",
-        token,
-        fetch: io.fetch,
-        commandName: "profile get",
-        onCommandEvent: io.onCommandEvent,
+      await trackCommand("profile get", async (onCommandEvent) => {
+        const globals = readGlobalOptions(cmd);
+        const { token, apiUrl } = await resolveAuthenticated(globals);
+        const data = await requestRestDoor({
+          apiUrl,
+          method: "GET",
+          path: "/profile",
+          token,
+          fetch: io.fetch,
+          commandName: "profile get",
+          onCommandEvent,
+        });
+        print(data, globals);
       });
-      print(data, globals);
     });
 
   profileCmd
     .command("options")
     .description("List selectable home countries and Base currencies")
     .action(async (_localOpts: Record<string, unknown>, cmd: Command) => {
-      const globals = readGlobalOptions(cmd);
-      const { token, apiUrl } = await resolveAuthenticated(globals);
-      const data = await requestRestDoor({
-        apiUrl,
-        method: "GET",
-        path: "/profile/options",
-        token,
-        fetch: io.fetch,
-        commandName: "profile options",
-        onCommandEvent: io.onCommandEvent,
+      await trackCommand("profile options", async (onCommandEvent) => {
+        const globals = readGlobalOptions(cmd);
+        const { token, apiUrl } = await resolveAuthenticated(globals);
+        const data = await requestRestDoor({
+          apiUrl,
+          method: "GET",
+          path: "/profile/options",
+          token,
+          fetch: io.fetch,
+          commandName: "profile options",
+          onCommandEvent,
+        });
+        print(data, globals);
       });
-      print(data, globals);
     });
 
   profileCmd
@@ -314,83 +330,85 @@ export function createCliProgram(io: CliRuntimeIo = {}): Command {
     .option("--home-country <code>", "ISO 3166-1 alpha-2 country code")
     .option("--base-currency <code>", "ISO 4217 currency code")
     .action(async (localOpts: Record<string, unknown>, cmd: Command) => {
-      const globals = readGlobalOptions(cmd);
-      const payload: Record<string, unknown> = {};
-      if (globals.stdin === true) {
-        const raw = (await readStdin()).trim();
-        let parsed: unknown;
-        try {
-          parsed = JSON.parse(raw);
-        } catch {
-          throw new CliError(EXIT_CODES.USAGE, "Input from --stdin is not valid JSON");
-        }
-        if (!isRecord(parsed)) {
-          throw new CliError(EXIT_CODES.USAGE, "Input from --stdin must be a JSON object");
-        }
-        for (const [key, value] of Object.entries(parsed)) {
-          if (isReservedObjectKey(key)) {
-            throw new CliError(
-              EXIT_CODES.USAGE,
-              `Input from --stdin contains reserved key "${key}"`,
-            );
+      await trackCommand("profile update", async (onCommandEvent) => {
+        const globals = readGlobalOptions(cmd);
+        const payload: Record<string, unknown> = {};
+        if (globals.stdin === true) {
+          const raw = (await readStdin()).trim();
+          let parsed: unknown;
+          try {
+            parsed = JSON.parse(raw);
+          } catch {
+            throw new CliError(EXIT_CODES.USAGE, "Input from --stdin is not valid JSON");
           }
-          Object.defineProperty(payload, key, {
-            value,
-            enumerable: true,
-            configurable: true,
-            writable: true,
-          });
+          if (!isRecord(parsed)) {
+            throw new CliError(EXIT_CODES.USAGE, "Input from --stdin must be a JSON object");
+          }
+          for (const [key, value] of Object.entries(parsed)) {
+            if (isReservedObjectKey(key)) {
+              throw new CliError(
+                EXIT_CODES.USAGE,
+                `Input from --stdin contains reserved key "${key}"`,
+              );
+            }
+            Object.defineProperty(payload, key, {
+              value,
+              enumerable: true,
+              configurable: true,
+              writable: true,
+            });
+          }
         }
-      }
-      const fieldMap: ReadonlyArray<readonly [string, string]> = [
-        ["fullName", "fullName"],
-        ["locale", "locale"],
-        ["timezone", "timezone"],
-        ["dateFormat", "dateFormat"],
-        ["numberFormat", "numberFormat"],
-        ["homeCountry", "homeCountry"],
-        ["baseCurrency", "baseCurrency"],
-      ];
-      for (const [optKey, bodyKey] of fieldMap) {
-        const value = readStringOpt(localOpts, optKey);
-        if (value !== undefined) payload[bodyKey] = value;
-      }
-      if (Object.keys(payload).length === 0) {
-        throw new CliError(
-          EXIT_CODES.USAGE,
-          "Provide at least one profile field flag or pass JSON with --stdin",
-        );
-      }
-      if (globals.dryRun === true) {
-        const dryData = await requestRestDoor({
-          apiUrl: resolveApiUrl(globals),
+        const fieldMap: ReadonlyArray<readonly [string, string]> = [
+          ["fullName", "fullName"],
+          ["locale", "locale"],
+          ["timezone", "timezone"],
+          ["dateFormat", "dateFormat"],
+          ["numberFormat", "numberFormat"],
+          ["homeCountry", "homeCountry"],
+          ["baseCurrency", "baseCurrency"],
+        ];
+        for (const [optKey, bodyKey] of fieldMap) {
+          const value = readStringOpt(localOpts, optKey);
+          if (value !== undefined) payload[bodyKey] = value;
+        }
+        if (Object.keys(payload).length === 0) {
+          throw new CliError(
+            EXIT_CODES.USAGE,
+            "Provide at least one profile field flag or pass JSON with --stdin",
+          );
+        }
+        if (globals.dryRun === true) {
+          const dryData = await requestRestDoor({
+            apiUrl: resolveApiUrl(globals),
+            method: "PATCH",
+            path: "/profile",
+            token: "",
+            body: payload,
+            dryRun: true,
+            commandName: "profile update",
+            onCommandEvent,
+          });
+          print(dryData, globals);
+          return;
+        }
+        const { token, apiUrl } = await resolveAuthenticated(globals);
+        const data = await requestRestDoor({
+          apiUrl,
           method: "PATCH",
           path: "/profile",
-          token: "",
+          token,
           body: payload,
-          dryRun: true,
+          yes: globals.yes,
+          dryRun: globals.dryRun,
+          agent: globals.agent,
+          confirmPrompt,
+          fetch: io.fetch,
           commandName: "profile update",
-          onCommandEvent: io.onCommandEvent,
+          onCommandEvent,
         });
-        print(dryData, globals);
-        return;
-      }
-      const { token, apiUrl } = await resolveAuthenticated(globals);
-      const data = await requestRestDoor({
-        apiUrl,
-        method: "PATCH",
-        path: "/profile",
-        token,
-        body: payload,
-        yes: globals.yes,
-        dryRun: globals.dryRun,
-        agent: globals.agent,
-        confirmPrompt,
-        fetch: io.fetch,
-        commandName: "profile update",
-        onCommandEvent: io.onCommandEvent,
+        print(data, globals);
       });
-      print(data, globals);
     });
 
   return program;

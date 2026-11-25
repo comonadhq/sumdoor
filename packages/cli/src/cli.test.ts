@@ -872,6 +872,38 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
     expect(fetched).toBe(false);
   });
 
+  test("emits CLI Command telemetry on pre-request auth and validation failures without double-emitting", async () => {
+    const dir = makeTempDir("nech-cli-telemetry-");
+    const configPath = join(dir, "config.json");
+    const events: CliCommandEvent[] = [];
+
+    const unauthCode = await runCli(["node", "nech", "profile", "get"], {
+      env: { NECH_CONFIG_PATH: configPath },
+      stderr: () => {},
+      onCommandEvent: (ev) => events.push(ev),
+    });
+    expect(unauthCode).toBe(EXIT_CODES.AUTH);
+
+    const badStdinCode = await runCli(["node", "nech", "--stdin", "profile", "update"], {
+      env: { NECH_CONFIG_PATH: configPath },
+      readStdin: async () => "{not-json",
+      stderr: () => {},
+      onCommandEvent: (ev) => events.push(ev),
+    });
+    expect(badStdinCode).toBe(EXIT_CODES.USAGE);
+    expect(events).toHaveLength(2);
+    expect(events[0]).toMatchObject({
+      event: "CLI Command",
+      command: "profile get",
+      exitCode: EXIT_CODES.AUTH,
+    });
+    expect(events[1]).toMatchObject({
+      event: "CLI Command",
+      command: "profile update",
+      exitCode: EXIT_CODES.USAGE,
+    });
+  });
+
   test("npm pack of @nech/cli installs cleanly and runs --version", () => {
     const packDir = makeTempDir("nech-cli-pack-");
     const installDir = makeTempDir("nech-cli-install-");
