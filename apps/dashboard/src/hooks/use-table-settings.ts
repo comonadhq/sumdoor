@@ -85,41 +85,44 @@ export function useTableSettings({
 
   const setColumnVisibility = useCallback(
     (updater: VisibilityState | ((prev: VisibilityState) => VisibilityState)) => {
-      setVisibilityState((prev) => {
-        const nextVis = typeof updater === "function" ? updater(prev) : updater;
-        scheduleWrite({ ...latestRef.current, visibility: nextVis }, true);
-        return nextVis;
-      });
+      const nextVis =
+        typeof updater === "function" ? updater({ ...latestRef.current.visibility }) : updater;
+      const clean = sanitizeTableSettings(
+        { ...latestRef.current, visibility: nextVis },
+        defaultsRef.current,
+      );
+      latestRef.current = clean;
+      setVisibilityState({ ...clean.visibility });
+      scheduleWrite(clean, true);
     },
     [scheduleWrite],
   );
 
   const setColumnSizing = useCallback(
     (updater: ColumnSizingState | ((prev: ColumnSizingState) => ColumnSizingState)) => {
-      setSizingState((prev) => {
-        const raw = typeof updater === "function" ? updater(prev) : updater;
-        const clean = sanitizeTableSettings(
-          { ...latestRef.current, sizing: raw },
-          defaultsRef.current,
-        );
-        scheduleWrite(clean, false);
-        return { ...clean.sizing };
-      });
+      const raw =
+        typeof updater === "function" ? updater({ ...latestRef.current.sizing }) : updater;
+      const clean = sanitizeTableSettings(
+        { ...latestRef.current, sizing: raw },
+        defaultsRef.current,
+      );
+      latestRef.current = clean;
+      setSizingState({ ...clean.sizing });
+      scheduleWrite(clean, false);
     },
     [scheduleWrite],
   );
 
   const setColumnOrder = useCallback(
     (updater: ColumnOrderState | ((prev: ColumnOrderState) => ColumnOrderState)) => {
-      setOrderState((prev) => {
-        const raw = typeof updater === "function" ? updater(prev) : updater;
-        const clean = sanitizeTableSettings(
-          { ...latestRef.current, order: raw },
-          defaultsRef.current,
-        );
-        scheduleWrite(clean, true);
-        return [...clean.order];
-      });
+      const raw = typeof updater === "function" ? updater([...latestRef.current.order]) : updater;
+      const clean = sanitizeTableSettings(
+        { ...latestRef.current, order: raw },
+        defaultsRef.current,
+      );
+      latestRef.current = clean;
+      setOrderState([...clean.order]);
+      scheduleWrite(clean, true);
     },
     [scheduleWrite],
   );

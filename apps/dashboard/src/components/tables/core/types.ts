@@ -3,6 +3,7 @@ import type { ReactElement } from "react";
 export interface DataTableColumnMeta {
   readonly sticky?: boolean;
   readonly interactive?: boolean;
+  readonly rowTrigger?: boolean;
   readonly numeric?: boolean;
   readonly minWidth?: number;
   readonly defaultWidth?: number;

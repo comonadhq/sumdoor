@@ -112,4 +112,53 @@ describe("table-settings persistence [control:table-settings]", () => {
     const parsed = parseTableSettingsCookie(serialized);
     expect(parsed["table-59"]).toBeDefined();
   });
+
+  test("bounds a single oversized 65-column table under MAX_COOKIE_BYTES and keeps MRU tables on update", () => {
+    const visibility: Record<string, boolean> = {};
+    const sizing: Record<string, number> = {};
+    const order: string[] = [];
+    for (let i = 0; i < 65; i += 1) {
+      const col = `column-${i}`;
+      visibility[col] = i % 2 === 0;
+      sizing[col] = 180 + i;
+      order.push(col);
+    }
+    const oversized = updateTableSettingsStore({}, "wide-table", { visibility, sizing, order });
+    const serializedWide = serializeTableSettingsCookie(oversized);
+    expect(serializedWide.length).toBeLessThanOrEqual(MAX_COOKIE_BYTES);
+
+    let lruStore = {};
+    for (let i = 0; i < 40; i += 1) {
+      lruStore = updateTableSettingsStore(lruStore, `table-${i}`, {
+        visibility: { account: false },
+        sizing: { account: 210, amount: 200 },
+        order: [...DEFAULTS.order],
+      });
+    }
+    lruStore = updateTableSettingsStore(lruStore, "table-0", {
+      visibility: { category: false },
+      sizing: { account: 280, amount: 220 },
+      order: [...DEFAULTS.order],
+    });
+    const lruSerialized = serializeTableSettingsCookie(lruStore);
+    expect(lruSerialized.length).toBeLessThanOrEqual(MAX_COOKIE_BYTES);
+    const lruParsed = parseTableSettingsCookie(lruSerialized);
+    expect(lruParsed["table-0"]?.sizing.account).toBe(280);
+  });
+
+  test("parses already-decoded JSON cookies with percent characters and enforces 168px amount floor by default", () => {
+    const rawDecoded = JSON.stringify({
+      "table%1": { visibility: { notes: false }, sizing: { amount: 90 }, order: [] },
+    });
+    const restored = readTableSettings(rawDecoded, "table%1", {
+      order: ["amount", "notes"],
+      minWidths: {},
+      defaultWidths: { amount: 120, notes: 180 },
+    });
+    expect(restored.sizing.amount).toBe(AMOUNT_COLUMN_MIN_WIDTH_PX);
+    expect(restored.visibility.notes).toBe(false);
+    expect(readTableSettings(rawDecoded, "toString", DEFAULTS).sizing.amount).toBe(
+      AMOUNT_COLUMN_MIN_WIDTH_PX,
+    );
+  });
 });

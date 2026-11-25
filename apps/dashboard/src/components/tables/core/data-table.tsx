@@ -23,7 +23,7 @@ import {
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useTranslations } from "next-intl";
 import type * as React from "react";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useStickyColumns } from "../../../hooks/use-sticky-columns";
 import { useTableDnd } from "../../../hooks/use-table-dnd";
 import { useTableScroll } from "../../../hooks/use-table-scroll";
@@ -85,9 +85,25 @@ export function DataTable<TData>({
   enableRowSelection = true,
 }: DataTableProps<TData>) {
   const t = useTranslations("ui");
+  const tableRootRef = useRef<HTMLDivElement | null>(null);
   const scrollContainerRef = useRef<HTMLElement | null>(null);
+  const [scrollContainerEl, setScrollContainerEl] = useState<HTMLElement | null>(null);
+  const setScrollContainer = useCallback((node: HTMLElement | null) => {
+    scrollContainerRef.current = node;
+    setScrollContainerEl(node);
+  }, []);
   const resizingRef = useRef(false);
+  const resizeCleanupRef = useRef<(() => void) | null>(null);
+  const resizeResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
+
+  useEffect(() => {
+    return () => {
+      resizeCleanupRef.current?.();
+      resizeCleanupRef.current = null;
+      if (resizeResetTimerRef.current !== null) clearTimeout(resizeResetTimerRef.current);
+    };
+  }, []);
 
   const {
     columnVisibility,
@@ -193,9 +209,25 @@ export function DataTable<TData>({
     return locked;
   }, [defaults.stickyIds, resolvedColumns]);
 
+  const visibleColumnIds = useMemo(() => visibleColumns.map((col) => col.id), [visibleColumns]);
+  const rowTriggerColumnId = useMemo(() => {
+    if (onRowClick === undefined) return null;
+    for (const col of visibleColumns) {
+      const meta = extractColumnMeta(col.columnDef.meta);
+      if (meta.rowTrigger === true && meta.interactive !== true) return col.id;
+    }
+    for (const col of visibleColumns) {
+      const meta = extractColumnMeta(col.columnDef.meta);
+      if (meta.interactive !== true) return col.id;
+    }
+    return null;
+  }, [onRowClick, visibleColumns]);
+
   const dnd = useTableDnd({
     columnOrder,
+    visibleColumnIds,
     lockedIds: lockedDragIds,
+    tableRootRef,
     onOrderChange: (next) => setColumnOrder(next),
   });
 
@@ -204,17 +236,29 @@ export function DataTable<TData>({
     [stickyInputs],
   );
 
+  const totalWidth = useMemo(
+    () => stickyInputs.reduce((sum, col) => sum + col.width, 0),
+    [stickyInputs],
+  );
+
   const horizontalScroll = useTableScroll({
-    containerRef: scrollContainerRef,
+    containerEl: scrollContainerEl,
     scrollableColumnWidths: scrollableWidths,
+    contentWidth: totalWidth,
   });
 
   const startResize = useCallback(
-    (columnId: string, minWidth: number, event: React.PointerEvent<HTMLElement>) => {
+    (
+      columnId: string,
+      currentWidth: number,
+      minWidth: number,
+      event: React.PointerEvent<HTMLElement>,
+    ) => {
       event.stopPropagation();
       event.preventDefault();
+      resizeCleanupRef.current?.();
       const startX = event.clientX;
-      const startWidth = columnSizing[columnId] ?? minWidth;
+      const startWidth = currentWidth;
       resizingRef.current = true;
 
       const onMove = (moveEvent: PointerEvent) => {
@@ -222,21 +266,31 @@ export function DataTable<TData>({
         setColumnSizing((prev) => ({ ...prev, [columnId]: nextWidth }));
       };
 
-      const onUp = () => {
+      const teardown = () => {
         window.removeEventListener("pointermove", onMove);
         window.removeEventListener("pointerup", onUp);
         window.removeEventListener("pointercancel", onUp);
+        if (resizeCleanupRef.current === teardown) {
+          resizeCleanupRef.current = null;
+        }
+      };
+
+      const onUp = () => {
+        teardown();
         flushSettings();
-        setTimeout(() => {
+        if (resizeResetTimerRef.current !== null) clearTimeout(resizeResetTimerRef.current);
+        resizeResetTimerRef.current = setTimeout(() => {
           resizingRef.current = false;
+          resizeResetTimerRef.current = null;
         }, 0);
       };
 
+      resizeCleanupRef.current = teardown;
       window.addEventListener("pointermove", onMove);
       window.addEventListener("pointerup", onUp);
       window.addEventListener("pointercancel", onUp);
     },
-    [columnSizing, flushSettings, setColumnSizing],
+    [flushSettings, setColumnSizing],
   );
 
   const rows = table.getRowModel().rows;
@@ -254,11 +308,6 @@ export function DataTable<TData>({
   const lastVirtual = virtualRows[virtualRows.length - 1];
   const bottomPad = lastVirtual !== undefined ? Math.max(0, totalHeight - lastVirtual.end) : 0;
 
-  const totalWidth = useMemo(
-    () => stickyInputs.reduce((sum, col) => sum + col.width, 0),
-    [stickyInputs],
-  );
-
   const selectedRows = table.getSelectedRowModel().rows.map((row) => row.original);
   const hideableColumns = table.getAllLeafColumns().filter((col) => {
     const meta = extractColumnMeta(col.columnDef.meta);
@@ -269,7 +318,12 @@ export function DataTable<TData>({
   const emptyConfig = hasActiveFilters ? emptyNoMatch : emptyNoneYet;
 
   return (
-    <div data-slot="data-table-root" data-table-id={tableId} className="space-y-3">
+    <div
+      ref={tableRootRef}
+      data-slot="data-table-root"
+      data-table-id={tableId}
+      className="space-y-3"
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1">
           <Button
@@ -357,7 +411,7 @@ export function DataTable<TData>({
         />
       ) : (
         <section
-          ref={scrollContainerRef}
+          ref={setScrollContainer}
           aria-label={ariaLabel}
           onKeyDown={horizontalScroll.onContainerKeyDown}
           style={{ height: viewportHeightPx }}
@@ -433,7 +487,7 @@ export function DataTable<TData>({
                               onPointerDown={(event) => dnd.startDrag(colId, event)}
                               onKeyDown={(event) => dnd.onHeaderKeyDown(colId, event)}
                               className={cn(
-                                "inline-flex shrink-0 cursor-grab items-center rounded-sm text-muted-foreground hover:text-foreground active:cursor-grabbing",
+                                "inline-flex shrink-0 cursor-grab touch-none items-center rounded-md text-muted-foreground hover:text-foreground active:cursor-grabbing",
                                 focusRing,
                               )}
                             >
@@ -452,7 +506,7 @@ export function DataTable<TData>({
                               aria-label={t("table.resizeColumnAria", { column: colLabel })}
                               data-slot="column-resize-handle"
                               data-column-resize={colId}
-                              onPointerDown={(event) => startResize(colId, minWidth, event)}
+                              onPointerDown={(event) => startResize(colId, width, minWidth, event)}
                               onKeyDown={(event) => {
                                 if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
                                 event.preventDefault();
@@ -484,10 +538,11 @@ export function DataTable<TData>({
                     className="h-row border-b border-border bg-card"
                   >
                     {visibleColumns.map((col) => {
+                      const meta = extractColumnMeta(col.columnDef.meta);
                       const stickyLeft = stickyLayout.leftOffsets[col.id];
                       const isSticky = stickyLeft !== undefined;
                       const isLastSticky = stickyLayout.lastStickyId === col.id;
-                      const width = columnSizing[col.id] ?? col.getSize();
+                      const width = columnSizing[col.id] ?? meta.defaultWidth ?? col.getSize();
                       return (
                         <td
                           key={col.id}
@@ -542,6 +597,11 @@ export function DataTable<TData>({
                           const isSticky = stickyLeft !== undefined;
                           const isLastSticky = stickyLayout.lastStickyId === colId;
                           const canOpenRow = onRowClick !== undefined && meta.interactive !== true;
+                          const isRowTrigger = canOpenRow && rowTriggerColumnId === colId;
+                          const cellContent = flexRender(
+                            cell.column.columnDef.cell,
+                            cell.getContext(),
+                          );
 
                           return (
                             <td
@@ -563,7 +623,7 @@ export function DataTable<TData>({
                                   : undefined
                               }
                               onKeyDown={
-                                canOpenRow
+                                canOpenRow && !isRowTrigger
                                   ? (event) => {
                                       if (event.key !== "Enter" && event.key !== " ") return;
                                       event.preventDefault();
@@ -581,7 +641,26 @@ export function DataTable<TData>({
                                 isLastSticky && "md:border-r md:border-border",
                               )}
                             >
-                              {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                              {isRowTrigger ? (
+                                <button
+                                  type="button"
+                                  data-slot="table-row-open"
+                                  onClick={(event) => {
+                                    event.stopPropagation();
+                                    if (dnd.wasRecentDrag() || resizingRef.current) return;
+                                    onRowClick(row.original);
+                                  }}
+                                  className={cn(
+                                    "block w-full cursor-pointer truncate rounded-md py-1 text-left",
+                                    meta.numeric && "text-right",
+                                    focusRingInset,
+                                  )}
+                                >
+                                  {cellContent}
+                                </button>
+                              ) : (
+                                cellContent
+                              )}
                             </td>
                           );
                         })}
@@ -607,7 +686,7 @@ export function DataTable<TData>({
         <section
           aria-label={t("table.bulkBarAria")}
           data-slot="table-bulk-bar"
-          className="fixed bottom-4 left-1/2 z-30 flex -translate-x-1/2 items-center gap-3 rounded-md border border-border bg-card px-4 py-2 text-sm text-foreground"
+          className="fixed bottom-4 left-1/2 z-30 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap items-center gap-3 rounded-md border border-border bg-card px-4 py-2 text-sm text-foreground"
         >
           <span data-slot="table-bulk-count" className="font-medium tabular-nums">
             {t("table.selectedCount", { count: selectedRows.length })}

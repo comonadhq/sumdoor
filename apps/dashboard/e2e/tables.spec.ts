@@ -4,7 +4,7 @@ import { lane } from "./lane";
 import { signInWithLink, test } from "./sign-in";
 
 test.describe("tables kit (B06/S4b)", { tag: "@lane:spine" }, () => {
-  test("virtualises 10,000 rows, persists hidden/resized/reordered columns across reload with no first-paint shift, pins sticky columns, blocks row clicks on drag, shows bulk bar, and passes axe", async ({
+  test("virtualises 10,000 rows, persists hidden/resized/reordered columns across reload with no first-paint shift, pins sticky columns, recovers scroll observers after empty state, supports keyboard row open, blocks row clicks on drag, shows bulk bar, and passes axe in both themes", async ({
     page,
     mintedUser,
   }) => {
@@ -13,6 +13,7 @@ test.describe("tables kit (B06/S4b)", { tag: "@lane:spine" }, () => {
     await page.setViewportSize({ width: 1100, height: 900 });
     await page.goto("/design-system");
 
+    const demoSection = page.locator('section[aria-labelledby="gallery-table-heading"]');
     const tableRoot = page.locator('[data-table-id="design-system-demo"]');
     const table = tableRoot.locator('[data-slot="data-table"]');
     const scrollBox = tableRoot.locator('[data-slot="data-table-scroll"]');
@@ -42,6 +43,20 @@ test.describe("tables kit (B06/S4b)", { tag: "@lane:spine" }, () => {
     });
     await expect(table.locator('[data-row-id="row-00001"]')).toBeVisible();
 
+    const scrollRightButton = tableRoot.locator('[data-slot="table-scroll-right"]');
+    await expect(scrollRightButton).toBeEnabled();
+    await demoSection.getByRole("button", { name: "Empty", exact: true }).click();
+    await expect(table).toHaveCount(0);
+    await demoSection.getByRole("button", { name: "Ready", exact: true }).click();
+    await expect(table).toBeVisible();
+    await expect(scrollRightButton).toBeEnabled();
+    await scrollRightButton.click();
+    await expect.poll(() => scrollBox.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+
+    await scrollBox.evaluate((el) => {
+      el.scrollLeft = 0;
+    });
+
     const dateLeftBefore = await table
       .locator('th[data-column-id="date"]')
       .evaluate((el) => Math.round(el.getBoundingClientRect().left));
@@ -66,6 +81,15 @@ test.describe("tables kit (B06/S4b)", { tag: "@lane:spine" }, () => {
     await scrollBox.evaluate((el) => {
       el.scrollLeft = 0;
     });
+
+    const amountResize = table.locator('[data-column-resize="amount"]');
+    await amountResize.focus();
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("ArrowLeft");
+    const amountWidthAfterShrink = await table
+      .locator('th[data-column-id="amount"]')
+      .evaluate((el) => Math.round(el.getBoundingClientRect().width));
+    expect(amountWidthAfterShrink).toBeGreaterThanOrEqual(168);
 
     await tableRoot.locator('[data-slot="table-columns-trigger"]').click();
     await page.getByRole("checkbox", { name: "Notes" }).click();
@@ -113,6 +137,21 @@ test.describe("tables kit (B06/S4b)", { tag: "@lane:spine" }, () => {
       .evaluateAll((els) => els.map((el) => el.getAttribute("data-column-id")));
     expect(orderBeforeReload.indexOf("status")).toBeLessThan(orderBeforeReload.indexOf("account"));
 
+    await page.addInitScript(() => {
+      Reflect.set(window, "__nechCls", 0);
+      new PerformanceObserver((list) => {
+        for (const item of list.getEntries()) {
+          const hadRecentInput = Reflect.get(item, "hadRecentInput");
+          const value = Reflect.get(item, "value");
+          if (hadRecentInput !== true && typeof value === "number") {
+            const current = Reflect.get(window, "__nechCls");
+            const prev = typeof current === "number" ? current : 0;
+            Reflect.set(window, "__nechCls", prev + value);
+          }
+        }
+      }).observe({ type: "layout-shift", buffered: true });
+    });
+
     await page.reload();
     const reloadedTable = page.locator(
       '[data-table-id="design-system-demo"] [data-slot="data-table"]',
@@ -130,18 +169,40 @@ test.describe("tables kit (B06/S4b)", { tag: "@lane:spine" }, () => {
       .evaluateAll((els) => els.map((el) => el.getAttribute("data-column-id")));
     expect(orderAfterReload).toEqual(orderBeforeReload);
 
+    const cls = await page.evaluate(() => {
+      const value = Reflect.get(window, "__nechCls");
+      return typeof value === "number" ? value : 0;
+    });
+    expect(cls).toBeLessThan(0.01);
+
     const row1 = reloadedTable.locator('[data-row-id="row-00001"]');
     await row1.locator('td[data-column-id="select"] [role="checkbox"]').click();
     await expect(page.locator('[data-slot="demo-row-sheet"]')).toHaveCount(0);
     await expect(page.locator('[data-slot="table-bulk-bar"]')).toBeVisible();
     await expect(page.locator('[data-slot="table-bulk-count"]')).toHaveText("1 row selected");
 
-    await row1.locator('td[data-column-id="description"]').click();
-    await expect(page.locator('[data-slot="demo-row-sheet"]')).toContainText("row-00001");
+    const rowOpenButton = row1.locator('[data-slot="table-row-open"]');
+    await rowOpenButton.focus();
+    await page.keyboard.press("Enter");
+    const demoSheet = page.locator('[data-slot="demo-row-sheet"]');
+    await expect(demoSheet).toContainText("row-00001");
+    await demoSheet.getByRole("button", { name: "Dismiss" }).click();
+    await expect(demoSheet).toHaveCount(0);
+
+    await row1.locator('td[data-column-id="account"]').click();
+    await expect(demoSheet).toContainText("row-00001");
+    await demoSheet.getByRole("button", { name: "Dismiss" }).click();
 
     const lightAxe = await new AxeBuilder({ page })
       .include('[data-table-id="design-system-demo"]')
       .analyze();
     expect(lightAxe.violations).toEqual([]);
+
+    await page.getByRole("button", { name: "Dark", exact: true }).click();
+    await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+    const darkAxe = await new AxeBuilder({ page })
+      .include('[data-table-id="design-system-demo"]')
+      .analyze();
+    expect(darkAxe.violations).toEqual([]);
   });
 });

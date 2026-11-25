@@ -81,7 +81,10 @@ export function sanitizeTableSettings(
 
   const sizing: Record<string, number> = {};
   for (const id of defaults.order) {
-    const minWidth = defaults.minWidths[id] ?? DEFAULT_COLUMN_MIN_WIDTH_PX;
+    const minWidth = Math.max(
+      defaults.minWidths[id] ?? DEFAULT_COLUMN_MIN_WIDTH_PX,
+      id === "amount" ? AMOUNT_COLUMN_MIN_WIDTH_PX : DEFAULT_COLUMN_MIN_WIDTH_PX,
+    );
     const raw = saved?.sizing[id] ?? defaults.defaultWidths[id] ?? minWidth;
     sizing[id] = clampColumnWidth(raw, minWidth);
   }
@@ -93,7 +96,8 @@ export function sanitizeTableSettings(
 export function parseTableSettingsCookie(raw: string | undefined): TableSettingsStore {
   if (raw === undefined || raw.trim() === "") return {};
   try {
-    const decoded = decodeURIComponent(raw);
+    const trimmed = raw.trim();
+    const decoded = trimmed.startsWith("{") ? trimmed : decodeURIComponent(trimmed);
     const json: unknown = JSON.parse(decoded);
     const parsed = STORE_SCHEMA.safeParse(json);
     return parsed.success ? parsed.data : {};
@@ -108,7 +112,8 @@ export function readTableSettings(
   defaults: TableColumnDefaults,
 ): TableColumnSettings {
   const store = parseTableSettingsCookie(rawCookie);
-  return sanitizeTableSettings(store[tableId], defaults);
+  const saved = Object.hasOwn(store, tableId) ? store[tableId] : undefined;
+  return sanitizeTableSettings(saved, defaults);
 }
 
 export function updateTableSettingsStore(
@@ -116,28 +121,49 @@ export function updateTableSettingsStore(
   tableId: string,
   next: TableColumnSettings,
 ): TableSettingsStore {
-  return {
-    ...store,
-    [tableId]: next,
-  };
+  const nextStore: Record<string, TableColumnSettings> = {};
+  for (const [key, value] of Object.entries(store)) {
+    if (key !== tableId) nextStore[key] = value;
+  }
+  nextStore[tableId] = next;
+  return nextStore;
 }
 
 export function serializeTableSettingsCookie(store: TableSettingsStore): string {
-  const entries = Object.entries(store);
-  let encoded = encodeURIComponent(JSON.stringify(store));
-  if (encoded.length <= MAX_COOKIE_BYTES) return encoded;
+  const fullEncoded = encodeURIComponent(JSON.stringify(store));
+  if (fullEncoded.length <= MAX_COOKIE_BYTES) return fullEncoded;
 
-  const trimmed: Record<string, TableColumnSettings> = {};
+  const entries = Object.entries(store);
+  const kept: Array<readonly [string, TableColumnSettings]> = [];
+  let encoded = encodeURIComponent("{}");
+
   for (let i = entries.length - 1; i >= 0; i -= 1) {
     const entry = entries[i];
     if (entry === undefined) continue;
     const [key, value] = entry;
-    const candidate = { [key]: value, ...trimmed };
-    const candidateEncoded = encodeURIComponent(JSON.stringify(candidate));
-    if (candidateEncoded.length > MAX_COOKIE_BYTES) break;
-    trimmed[key] = value;
-    encoded = candidateEncoded;
+    const candidates: readonly TableColumnSettings[] = [
+      value,
+      { visibility: value.visibility, sizing: value.sizing, order: [] },
+      { visibility: value.visibility, sizing: {}, order: [] },
+    ];
+    let fitted = false;
+    for (const candidateValue of candidates) {
+      const nextPairs: Array<readonly [string, TableColumnSettings]> = [
+        [key, candidateValue],
+        ...kept,
+      ];
+      const nextStore = Object.fromEntries(nextPairs);
+      const nextEncoded = encodeURIComponent(JSON.stringify(nextStore));
+      if (nextEncoded.length <= MAX_COOKIE_BYTES) {
+        kept.unshift([key, candidateValue]);
+        encoded = nextEncoded;
+        fitted = true;
+        break;
+      }
+    }
+    if (!fitted && kept.length > 0) break;
   }
+
   return encoded;
 }
 

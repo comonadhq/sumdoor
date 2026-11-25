@@ -34,65 +34,81 @@ export function computeColumnScrollTarget(
 }
 
 export function useTableScroll({
-  containerRef,
+  containerEl,
   scrollableColumnWidths,
+  contentWidth,
 }: {
-  readonly containerRef: React.RefObject<HTMLElement | null>;
+  readonly containerEl: HTMLElement | null;
   readonly scrollableColumnWidths: readonly number[];
+  readonly contentWidth: number;
 }) {
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
 
   const sync = useCallback(() => {
-    const el = containerRef.current;
-    if (el === null) return;
-    const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
-    setCanScrollLeft(el.scrollLeft > 1);
-    setCanScrollRight(el.scrollLeft < maxScroll - 1);
-  }, [containerRef]);
+    if (containerEl === null) {
+      setCanScrollLeft(false);
+      setCanScrollRight(false);
+      return;
+    }
+    const maxScroll = Math.max(0, containerEl.scrollWidth - containerEl.clientWidth);
+    setCanScrollLeft(containerEl.scrollLeft > 1);
+    setCanScrollRight(containerEl.scrollLeft < maxScroll - 1);
+  }, [containerEl]);
 
   useEffect(() => {
-    const el = containerRef.current;
-    if (el === null) return;
+    if (containerEl === null) {
+      setCanScrollLeft(false);
+      setCanScrollRight(false);
+      return;
+    }
+    void contentWidth;
     sync();
-    el.addEventListener("scroll", sync, { passive: true });
+    containerEl.addEventListener("scroll", sync, { passive: true });
     const observer = new ResizeObserver(sync);
-    observer.observe(el);
+    observer.observe(containerEl);
     return () => {
-      el.removeEventListener("scroll", sync);
+      containerEl.removeEventListener("scroll", sync);
       observer.disconnect();
     };
-  }, [containerRef, sync]);
+  }, [containerEl, contentWidth, sync]);
 
   const scrollByColumn = useCallback(
     (direction: "left" | "right") => {
-      const el = containerRef.current;
-      if (el === null) return;
-      const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
+      if (containerEl === null) return;
+      const maxScroll = Math.max(0, containerEl.scrollWidth - containerEl.clientWidth);
       const target = computeColumnScrollTarget(
-        el.scrollLeft,
+        containerEl.scrollLeft,
         scrollableColumnWidths,
         direction,
         maxScroll,
       );
-      el.scrollTo({ left: target, behavior: "smooth" });
+      containerEl.scrollTo({ left: target, behavior: "smooth" });
     },
-    [containerRef, scrollableColumnWidths],
+    [containerEl, scrollableColumnWidths],
   );
 
   const onContainerKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLElement>) => {
-      if (event.defaultPrevented) return;
-      const target = event.target;
       if (
-        target instanceof HTMLElement &&
-        target !== event.currentTarget &&
-        (target.tagName === "INPUT" ||
-          target.tagName === "TEXTAREA" ||
-          target.tagName === "SELECT" ||
-          target.tagName === "BUTTON")
+        event.defaultPrevented ||
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.shiftKey
       ) {
         return;
+      }
+      const target = event.target;
+      if (target instanceof HTMLElement && target !== event.currentTarget) {
+        const tag = target.tagName;
+        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
+          return;
+        }
+        const slot = target.dataset.slot;
+        if (slot === "column-drag-handle" || slot === "column-resize-handle") {
+          return;
+        }
       }
       if (event.key === "ArrowLeft") {
         event.preventDefault();

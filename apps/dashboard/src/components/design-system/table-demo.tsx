@@ -118,6 +118,7 @@ export function TableDemo({ initialSettings }: { readonly initialSettings: Table
         header: "Description",
         meta: {
           sticky: true,
+          rowTrigger: true,
           canHide: false,
           label: "Description",
           minWidth: DEMO_TABLE_DEFAULTS.minWidths.description,
