@@ -54,6 +54,18 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+async function readJsonResponse(
+  res: Response,
+  exitCode: ExitCode,
+  context: string,
+): Promise<unknown> {
+  try {
+    return await res.json();
+  } catch {
+    throw new CliError(exitCode, `${context}: invalid JSON response`);
+  }
+}
+
 function requiredString(record: Record<string, unknown>, key: string, context: string): string {
   const value = record[key];
   if (typeof value !== "string" || value.trim() === "") {
@@ -115,7 +127,7 @@ export async function discoverAuthorizationServer(
       `OAuth discovery failed with HTTP ${res.status} at ${base}`,
     );
   }
-  const body: unknown = await res.json();
+  const body = await readJsonResponse(res, EXIT_CODES.ERROR, "OAuth discovery");
   if (!isRecord(body)) {
     throw new CliError(EXIT_CODES.ERROR, "OAuth discovery returned a non-object document");
   }
@@ -153,10 +165,16 @@ export function browserOpenCommand(
   return { command: "xdg-open", args: [safeUrl] };
 }
 
-function defaultOpenBrowser(url: string): void {
+function defaultOpenBrowser(url: string): Promise<void> {
   const { command, args } = browserOpenCommand(process.platform, url);
-  const child = spawn(command, args, { detached: true, stdio: "ignore" });
-  child.unref();
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, args, { detached: true, stdio: "ignore" });
+    child.once("error", reject);
+    child.once("spawn", () => {
+      child.unref();
+      resolve();
+    });
+  });
 }
 
 function sendHtml(res: ServerResponse, status: number, title: string, detail: string): void {
@@ -318,7 +336,11 @@ export async function runLoopbackLogin(
         `OAuth dynamic client registration failed with HTTP ${registerRes.status}`,
       );
     }
-    const registeredBody: unknown = await registerRes.json();
+    const registeredBody = await readJsonResponse(
+      registerRes,
+      EXIT_CODES.AUTH,
+      "OAuth registration",
+    );
     if (!isRecord(registeredBody)) {
       throw new CliError(EXIT_CODES.AUTH, "OAuth registration returned an invalid response");
     }
@@ -339,8 +361,21 @@ export async function runLoopbackLogin(
     const openerPromise =
       options.noBrowser === true
         ? Promise.resolve()
-        : Promise.resolve((options.openBrowser ?? defaultOpenBrowser)(authorizeUrlString));
-    void openerPromise.catch(() => {});
+        : Promise.resolve()
+            .then(() => (options.openBrowser ?? defaultOpenBrowser)(authorizeUrlString))
+            .catch((err: unknown) => {
+              if (!settled) {
+                settled = true;
+                const cliErr =
+                  err instanceof CliError
+                    ? err
+                    : new CliError(
+                        EXIT_CODES.AUTH,
+                        `Failed to open browser: ${err instanceof Error ? err.message : String(err)}`,
+                      );
+                rejectCallback?.(cliErr);
+              }
+            });
 
     timer = setTimeout(() => {
       if (!settled) {
@@ -377,7 +412,16 @@ export async function runLoopbackLogin(
         `OAuth token exchange failed with HTTP ${tokenRes.status}`,
       );
     }
-    const tokens = parseTokenResponse(await tokenRes.json(), "OAuth token exchange");
+    let tokens: TokenResponse;
+    try {
+      tokens = parseTokenResponse(
+        await readJsonResponse(tokenRes, EXIT_CODES.AUTH, "OAuth token exchange"),
+        "OAuth token exchange",
+      );
+    } catch (err) {
+      sendHtml(res, 502, "Sign-in failed", "The token endpoint returned an invalid response.");
+      throw err;
+    }
     const expiresAt = now() + tokens.expiresIn * 1000;
 
     const existing = readCliConfig(options.configPath);
@@ -461,7 +505,10 @@ export async function ensureValidBearerToken(deps: {
       "OAuth session expired and refresh failed; run `nech auth login` to sign in again",
     );
   }
-  const tokens = parseTokenResponse(await res.json(), "OAuth refresh");
+  const tokens = parseTokenResponse(
+    await readJsonResponse(res, EXIT_CODES.AUTH, "OAuth refresh"),
+    "OAuth refresh",
+  );
   const updated: OAuthProfileConfig = {
     ...deps.profile,
     accessToken: tokens.accessToken,

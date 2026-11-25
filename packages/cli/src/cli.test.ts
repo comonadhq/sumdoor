@@ -6,6 +6,7 @@ import { join, resolve } from "node:path";
 import {
   browserOpenCommand,
   discoverAuthorizationServer,
+  ensureValidBearerToken,
   type FetchLike,
   runLoopbackLogin,
 } from "./auth";
@@ -699,6 +700,125 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
     );
     expect(noBrowserCode).toBe(EXIT_CODES.AUTH);
     expect(noBrowserErr.join("")).toContain("https://app.nech.test/oauth/authorize");
+  });
+
+  test("maps malformed OAuth JSON responses to CliError and settles browser opener errors cleanly", async () => {
+    const dir = makeTempDir("nech-cli-errjson-");
+    const configPath = join(dir, "config.json");
+
+    await expect(
+      discoverAuthorizationServer(
+        "https://api.nech.test",
+        async () => new Response("<html>502 Bad Gateway</html>", { status: 200 }),
+      ),
+    ).rejects.toMatchObject({ name: "CliError", exitCode: EXIT_CODES.ERROR });
+
+    const badDcrFetch: FetchLike = async (input) => {
+      const url = String(input);
+      if (url.endsWith("/.well-known/oauth-authorization-server")) {
+        return new Response(
+          JSON.stringify({
+            issuer: "https://api.nech.test",
+            authorization_endpoint: "https://app.nech.test/oauth/authorize",
+            token_endpoint: "https://api.nech.test/oauth/token",
+            registration_endpoint: "https://api.nech.test/oauth/register",
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+      return new Response("not-json", { status: 201 });
+    };
+    await expect(
+      runLoopbackLogin({
+        apiUrl: "https://api.nech.test",
+        configPath,
+        profileName: "default",
+        fetch: badDcrFetch,
+      }),
+    ).rejects.toMatchObject({ name: "CliError", exitCode: EXIT_CODES.AUTH });
+
+    await expect(
+      ensureValidBearerToken({
+        profile: {
+          apiUrl: "https://api.nech.test",
+          authKind: "oauth",
+          clientId: "nech_client_1",
+          accessToken: "expired",
+          refreshToken: "rt_1",
+          expiresAt: 1,
+          scope: "read",
+        },
+        profileName: "default",
+        configPath,
+        now: () => 100_000,
+        fetch: async () => new Response("not-json", { status: 200 }),
+      }),
+    ).rejects.toMatchObject({ name: "CliError", exitCode: EXIT_CODES.AUTH });
+
+    const validOAuthFetch: FetchLike = async (input) => {
+      const url = String(input);
+      if (url.endsWith("/.well-known/oauth-authorization-server")) {
+        return new Response(
+          JSON.stringify({
+            issuer: "https://api.nech.test",
+            authorization_endpoint: "https://app.nech.test/oauth/authorize",
+            token_endpoint: "https://api.nech.test/oauth/token",
+            registration_endpoint: "https://api.nech.test/oauth/register",
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+      if (url.endsWith("/oauth/register")) {
+        return new Response(JSON.stringify({ client_id: "nech_client_open" }), {
+          status: 201,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      return new Response(
+        JSON.stringify({
+          access_token: "nech_at_open",
+          token_type: "Bearer",
+          expires_in: 3600,
+          refresh_token: "nech_rt_open",
+          scope: "read",
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    };
+
+    const start = Date.now();
+    await expect(
+      runLoopbackLogin({
+        apiUrl: "https://api.nech.test",
+        configPath,
+        profileName: "default",
+        timeoutMs: 10_000,
+        fetch: validOAuthFetch,
+        openBrowser: async () => {
+          throw new Error("spawn xdg-open ENOENT");
+        },
+      }),
+    ).rejects.toMatchObject({ name: "CliError", exitCode: EXIT_CODES.AUTH });
+    expect(Date.now() - start).toBeLessThan(2_000);
+    expect(existsSync(configPath)).toBe(false);
+
+    const lateOpenerResult = await runLoopbackLogin({
+      apiUrl: "https://api.nech.test",
+      configPath,
+      profileName: "default",
+      fetch: validOAuthFetch,
+      openBrowser: async (authUrl) => {
+        const parsed = new URL(authUrl);
+        const cb = new URL(parsed.searchParams.get("redirect_uri") ?? "");
+        cb.searchParams.set("code", "nech_code_ok");
+        cb.searchParams.set("state", parsed.searchParams.get("state") ?? "");
+        const res = await fetch(cb.toString());
+        expect(res.status).toBe(200);
+        throw new Error("late opener error after callback succeeded");
+      },
+    });
+    expect(lateOpenerResult.clientId).toBe("nech_client_open");
+    expect(existsSync(configPath)).toBe(true);
   });
 
   test("npm pack of @nech/cli installs cleanly and runs --version", () => {
