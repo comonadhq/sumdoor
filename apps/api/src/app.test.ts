@@ -20,9 +20,9 @@ import { appRouter } from "./trpc/routers/_app";
 const database = openDatabase();
 const app = createApp({ database, env: {}, router: appRouter });
 
-let restorePatRead: () => Promise<unknown>;
-let jwks: TestJwks;
-let ownerJwt: string;
+let restorePatRead: (() => Promise<unknown>) | undefined;
+let jwks: TestJwks | undefined;
+let ownerJwt = "";
 const profileOnlyKey = `nech_pat_t41ProfileOnlySyntheticKey${crypto.randomUUID().replaceAll("-", "")}`;
 const profileOnlyHash = createHash("sha256").update(profileOnlyKey).digest("hex");
 
@@ -40,10 +40,22 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await asServiceRole(database, sql`delete from private.api_keys where hash = ${profileOnlyHash}`);
-  await jwks.stop();
-  await restorePatRead();
-  await database.$client.end();
+  try {
+    await asServiceRole(
+      database,
+      sql`delete from private.api_keys where hash = ${profileOnlyHash}`,
+    );
+  } finally {
+    try {
+      await jwks?.stop();
+    } finally {
+      try {
+        await restorePatRead?.();
+      } finally {
+        await database.$client.end();
+      }
+    }
+  }
 });
 
 describe("GET /health", () => {
@@ -301,6 +313,7 @@ describe("tRPC query method override (T41)", () => {
   });
 
   test("enforces identity and Scope on POST queries and denies mutations to read-scoped principals", async () => {
+    if (jwks === undefined) throw new Error("jwks fixture did not start");
     const overrideApp = createApp({
       database,
       env: { SUPABASE_JWKS_URL: jwks.jwksUrl },
