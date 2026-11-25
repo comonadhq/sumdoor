@@ -41,14 +41,6 @@ export type JobDispatchEnv = Readonly<{
 
 export type DispatchMode = "trigger" | "inline" | "unavailable";
 
-export class JobsUnavailableError extends Error {
-  override readonly name = "JobsUnavailableError";
-
-  constructor(readonly taskId: string) {
-    super(`Routed task "${taskId}" requires TRIGGER_SECRET_KEY in production (ADR 0005 D1)`);
-  }
-}
-
 type QueuedCommitWork = () => Promise<TriggerReceipt>;
 
 type AfterCommitFrame = {
