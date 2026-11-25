@@ -83,7 +83,11 @@ export function useTableScroll({
         direction,
         maxScroll,
       );
-      containerEl.scrollTo({ left: target, behavior: "smooth" });
+      const reducedMotion =
+        typeof window !== "undefined" &&
+        typeof window.matchMedia === "function" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      containerEl.scrollTo({ left: target, behavior: reducedMotion ? "auto" : "smooth" });
     },
     [containerEl, scrollableColumnWidths],
   );

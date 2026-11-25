@@ -29,6 +29,7 @@ import { useTableDnd } from "../../../hooks/use-table-dnd";
 import { useTableScroll } from "../../../hooks/use-table-scroll";
 import { useTableSettings } from "../../../hooks/use-table-settings";
 import {
+  AMOUNT_COLUMN_MIN_WIDTH_PX,
   clampColumnWidth,
   DEFAULT_COLUMN_MIN_WIDTH_PX,
   type TableColumnDefaults,
@@ -96,6 +97,18 @@ export function DataTable<TData>({
   const resizeCleanupRef = useRef<(() => void) | null>(null);
   const resizeResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
+  const [stickyActive, setStickyActive] = useState(true);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const media = window.matchMedia("(min-width: 768px)");
+    const syncSticky = () => setStickyActive(media.matches);
+    syncSticky();
+    media.addEventListener("change", syncSticky);
+    return () => {
+      media.removeEventListener("change", syncSticky);
+    };
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -232,8 +245,11 @@ export function DataTable<TData>({
   });
 
   const scrollableWidths = useMemo(
-    () => stickyInputs.filter((col) => !col.sticky).map((col) => col.width),
-    [stickyInputs],
+    () =>
+      stickyActive
+        ? stickyInputs.filter((col) => !col.sticky).map((col) => col.width)
+        : stickyInputs.map((col) => col.width),
+    [stickyActive, stickyInputs],
   );
 
   const totalWidth = useMemo(
@@ -435,8 +451,10 @@ export function DataTable<TData>({
                     const meta = extractColumnMeta(header.column.columnDef.meta);
                     const width =
                       columnSizing[colId] ?? meta.defaultWidth ?? header.column.getSize();
-                    const minWidth =
-                      defaults.minWidths[colId] ?? meta.minWidth ?? DEFAULT_COLUMN_MIN_WIDTH_PX;
+                    const minWidth = Math.max(
+                      defaults.minWidths[colId] ?? meta.minWidth ?? DEFAULT_COLUMN_MIN_WIDTH_PX,
+                      colId === "amount" ? AMOUNT_COLUMN_MIN_WIDTH_PX : DEFAULT_COLUMN_MIN_WIDTH_PX,
+                    );
                     const stickyLeft = stickyLayout.leftOffsets[colId];
                     const isSticky = stickyLeft !== undefined;
                     const isLastSticky = stickyLayout.lastStickyId === colId;
@@ -508,7 +526,15 @@ export function DataTable<TData>({
                               data-column-resize={colId}
                               onPointerDown={(event) => startResize(colId, width, minWidth, event)}
                               onKeyDown={(event) => {
-                                if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+                                if (
+                                  event.altKey ||
+                                  event.ctrlKey ||
+                                  event.metaKey ||
+                                  event.shiftKey ||
+                                  (event.key !== "ArrowLeft" && event.key !== "ArrowRight")
+                                ) {
+                                  return;
+                                }
                                 event.preventDefault();
                                 const step = event.key === "ArrowRight" ? 16 : -16;
                                 const nextWidth = clampColumnWidth(width + step, minWidth);
@@ -516,7 +542,7 @@ export function DataTable<TData>({
                                 flushSettings();
                               }}
                               className={cn(
-                                "absolute top-0 right-0 h-full w-2 cursor-col-resize bg-transparent hover:bg-ring/40",
+                                "absolute top-0 right-0 h-full w-2 cursor-col-resize touch-none bg-transparent hover:bg-ring/40",
                                 focusRingInset,
                               )}
                             />

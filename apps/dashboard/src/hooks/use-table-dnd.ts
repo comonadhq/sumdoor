@@ -148,13 +148,13 @@ export function useTableDnd({
     (columnId: string, event: React.KeyboardEvent<HTMLElement>) => {
       if (!event.altKey || (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) return;
       if (lockedRef.current.has(columnId)) return;
+      event.preventDefault();
       const visible = visibleOrderRef.current;
       const idx = visible.indexOf(columnId);
       if (idx === -1) return;
       const delta = event.key === "ArrowLeft" ? -1 : 1;
       const targetId = visible[idx + delta];
       if (targetId === undefined || lockedRef.current.has(targetId)) return;
-      event.preventDefault();
       onOrderChangeRef.current(
         reorderColumnOrder(orderRef.current, columnId, targetId, lockedRef.current),
       );
