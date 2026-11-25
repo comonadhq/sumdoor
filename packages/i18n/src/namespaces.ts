@@ -1,3 +1,4 @@
+import type { Reason } from "@nech/permissions/read";
 import auth from "../messages/en-GB/auth.json";
 import commonSpine from "../messages/en-GB/common/spine.json";
 import onboarding from "../messages/en-GB/onboarding.json";
@@ -145,3 +146,25 @@ export const STATUS_MESSAGE_KEYS = {
   not_available: "status.notAvailable",
   archived: "status.archived",
 } as const satisfies Record<StatusWord, MessageKey>;
+
+export const READ_REASON_MESSAGE_KEYS = {
+  history_shallow: "status.reason.historyShallow",
+  consent_expired: "status.reason.consentExpired",
+  needs_reauth: "status.reason.needsReauth",
+  sync_failed: "status.reason.syncFailed",
+  test_status_expired: "status.reason.testStatusExpired",
+  provider_unsupported: "status.reason.providerUnsupported",
+  no_original_amount: "status.reason.noOriginalAmount",
+  missing_rate: "status.reason.missingRate",
+  not_calibrated: "status.reason.notCalibrated",
+  not_yet_detected: "status.reason.notYetDetected",
+  needs_terms: "status.reason.needsTerms",
+  feature_flag_off: "status.reason.featureFlagOff",
+  plan_gated: "status.reason.planGated",
+  market_not_open: "status.reason.marketNotOpen",
+  deletion_pending: "status.reason.deletionPending",
+  onboarding_incomplete: "status.reason.onboardingIncomplete",
+  assistant_allowance: "status.reason.assistantAllowance",
+  no_balance: "status.reason.noBalance",
+  needs_review: "status.reason.needsReview",
+} as const satisfies Record<Reason, MessageKey>;

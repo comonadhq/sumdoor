@@ -26,6 +26,7 @@
     "storybook:build": "STORYBOOK_DISABLE_TELEMETRY=1 storybook build --quiet"
   },
   "dependencies": {
+    "@nech/permissions": "workspace:*",
     "class-variance-authority": "catalog:",
     "clsx": "catalog:",
     "cmdk": "catalog:",

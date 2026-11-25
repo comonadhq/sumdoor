@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { cn, focusRing } from "../lib/utils";
-import type { Read } from "../read";
+import type { Read, Reason } from "../read";
 import { Button } from "./button";
 import { Popover, PopoverContent, PopoverTrigger } from "./popover";
 import { Skeleton } from "./skeleton";
@@ -14,8 +14,10 @@ export interface ReadValueProps<T> {
     updating: string;
     partial: string;
     notAvailable: string;
+    notEnabled?: string;
     error: string;
     retry: string;
+    reason: (reason: Reason) => string;
   };
   empty: ReactNode;
   onRetry: () => void;
@@ -71,7 +73,7 @@ export function ReadValue<T>({ read, renderValue, labels, empty, onRetry }: Read
         <div className="space-y-3">
           <div role="status" className="flex flex-wrap items-center gap-2 text-sm text-warning-ink">
             <StatusChip word={labels.partial} variant="warning" />
-            {read.reason}
+            {read.detail ?? labels.reason(read.reason)}
           </div>
           {renderValue(read.value)}
         </div>
@@ -79,7 +81,13 @@ export function ReadValue<T>({ read, renderValue, labels, empty, onRetry }: Read
     case "not_available":
       return (
         <ReadDetails word={labels.notAvailable} variant="neutral">
-          {read.reason}
+          {read.detail ?? labels.reason(read.reason)}
+        </ReadDetails>
+      );
+    case "not_enabled":
+      return (
+        <ReadDetails word={labels.notEnabled ?? labels.notAvailable} variant="neutral">
+          {read.detail ?? labels.reason(read.reason)}
         </ReadDetails>
       );
     case "empty":

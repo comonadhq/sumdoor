@@ -17,6 +17,7 @@
     "test": "bun test"
   },
   "dependencies": {
+    "@nech/permissions": "workspace:*",
     "use-intl": "catalog:"
   },
   "devDependencies": {

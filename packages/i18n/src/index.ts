@@ -27,6 +27,7 @@ export {
   type Messages,
   type MessageTree,
   type Namespace,
+  READ_REASON_MESSAGE_KEYS,
   SPLIT_NAMESPACES,
   type SplitNamespace,
   STATUS_MESSAGE_KEYS,

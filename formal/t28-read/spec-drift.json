@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "specs": ["formal/t28-read/contract.md"],
+  "tests": ["packages/permissions/src/read.test.ts", "packages/ui/src/components/read.test.tsx"],
+  "links": [
+    { "criterion": "T28-REASONS", "controls": ["T28-REASONS"] },
+    { "criterion": "T28-READ-SHAPE", "controls": ["T28-READ-SHAPE"] },
+    {
+      "criterion": "T28-UI-MEMBERS",
+      "controls": ["T28-UI-MEMBERS", "ui-states", "ui-detail-projection"]
+    }
+  ],
+  "exemptions": []
+}
