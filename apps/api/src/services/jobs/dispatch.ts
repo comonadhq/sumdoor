@@ -364,6 +364,7 @@ export function createJobDispatcher<
       return triggerChildrenAndWaitOnTrigger(
         validated.map((entry) => ({ ...entry.child, payload: entry.parsed })),
         batchWaiter,
+        descriptors,
       );
     }
     const outcomes: ChildOutcome[] = [];
@@ -373,6 +374,7 @@ export function createJobDispatcher<
           const single = await triggerChildrenAndWaitOnTrigger(
             [{ ...entry.child, payload: entry.parsed }],
             batchWaiter,
+            descriptors,
           );
           const first = single.outcomes[0];
           outcomes.push(

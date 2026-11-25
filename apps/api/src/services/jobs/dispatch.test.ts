@@ -563,6 +563,27 @@ describe("[control:B04-JOBS-DISPATCH] job dispatcher routing, commit windows, id
         { entityId: id4, id: "test.child", payload: { entityId: id4 } },
       ]),
     ).rejects.toThrow(new RegExp(`${id2}.*${id4}`));
+
+    const triggerDispatcher = createJobDispatcher({
+      database,
+      env: { NODE_ENV: "production", TRIGGER_SECRET_KEY: "tr_prod_secret" },
+      descriptors: customDescriptors,
+      bodies: customBodies,
+      batchWaiter: async (id, items) => ({
+        id: "batch_custom",
+        runs: items.map(() => ({
+          ok: true as const,
+          id: "tr_custom_1",
+          taskIdentifier: id,
+          output: { ok: true },
+        })),
+      }),
+    });
+    const triggerSummary = await triggerDispatcher.triggerChildrenAndWait([
+      { entityId: id1, id: "test.child", payload: { entityId: id1 } },
+    ]);
+    expect(triggerSummary.failedEntityIds).toEqual([]);
+    expect(triggerSummary.outcomes[0]).toMatchObject({ ok: true, runId: "tr_custom_1" });
   });
 });
 
