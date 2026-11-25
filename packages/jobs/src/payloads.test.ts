@@ -15,6 +15,7 @@ import { ROUTED_TASKS, TASK_DESCRIPTORS, validateTaskDescriptors } from "./tasks
 import {
   assertAllChildrenSucceeded,
   ChildWaitFailureError,
+  parseRegisteredTaskPayload,
   triggerChildrenAndWaitOnTrigger,
   triggerTask,
 } from "./trigger";
@@ -183,5 +184,12 @@ describe("[control:B04-JOBS-PAYLOADS] packages/jobs payload schema gate (ADR 000
       { entityId: "ent-1", ok: false, error: "network reset" },
       { entityId: "ent-2", ok: true, output: { ok: true }, runId: "run_b" },
     ]);
+  });
+
+  test("parseRegisteredTaskPayload rejects Object.prototype keys as unknown task ids", () => {
+    expect(() => parseRegisteredTaskPayload("toString", {})).toThrow('Unknown task id: "toString"');
+    expect(() => parseRegisteredTaskPayload("constructor", {})).toThrow(
+      'Unknown task id: "constructor"',
+    );
   });
 });

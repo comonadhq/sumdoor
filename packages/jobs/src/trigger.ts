@@ -92,7 +92,7 @@ export function parseRegisteredTaskPayload(
   payload: unknown,
   descriptors: Readonly<Record<string, TaskDescriptor>> = TASK_DESCRIPTORS,
 ): unknown {
-  const descriptor = descriptors[id];
+  const descriptor = Object.hasOwn(descriptors, id) ? descriptors[id] : undefined;
   if (descriptor === undefined) {
     throw new Error(`Unknown task id: "${id}"`);
   }

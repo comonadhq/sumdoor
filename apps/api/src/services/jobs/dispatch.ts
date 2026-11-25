@@ -171,7 +171,7 @@ export function createJobDispatcher<
   const inFlightKeys = new Map<string, Promise<InlineExecutionResult>>();
 
   function lookupDescriptor(id: string): TaskDescriptor {
-    const descriptor = descriptors[id];
+    const descriptor = Object.hasOwn(descriptors, id) ? descriptors[id] : undefined;
     if (descriptor === undefined) {
       throw new Error(`Unknown task id: "${id}"`);
     }
@@ -179,7 +179,7 @@ export function createJobDispatcher<
   }
 
   function lookupBody(id: string): InlineBodyEntry {
-    const body = bodies[id];
+    const body = Object.hasOwn(bodies, id) ? bodies[id] : undefined;
     if (body === undefined) {
       throw new Error(`No inline body registered for task id: "${id}"`);
     }

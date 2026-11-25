@@ -584,6 +584,9 @@ describe("[control:B04-JOBS-DISPATCH] job dispatcher routing, commit windows, id
     ]);
     expect(triggerSummary.failedEntityIds).toEqual([]);
     expect(triggerSummary.outcomes[0]).toMatchObject({ ok: true, runId: "tr_custom_1" });
+    await expect(dispatcher.dispatchNow("toString", {})).rejects.toThrow(
+      'Unknown task id: "toString"',
+    );
   });
 });
 
