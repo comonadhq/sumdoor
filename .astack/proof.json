@@ -139,13 +139,27 @@
           "path": "packages/permissions/src/read.ts",
           "symbol": "Read"
         }
+      },
+      {
+        "name": "ReadValueProps",
+        "link": {
+          "path": "packages/ui/src/components/read.tsx",
+          "symbol": "ReadValueProps"
+        }
+      },
+      {
+        "name": "ReactNode",
+        "link": {
+          "path": "packages/ui/src/components/read.tsx",
+          "symbol": "ReactNode"
+        }
       }
     ],
     "arrows": [
       {
         "name": "ReadValue",
-        "from": "Read",
-        "to": "Reason",
+        "from": "ReadValueProps",
+        "to": "ReactNode",
         "link": {
           "path": "packages/ui/src/components/read.tsx",
           "symbol": "ReadValue"
