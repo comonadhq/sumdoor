@@ -6,12 +6,19 @@ import { Kbd } from "@nech/ui/components/kbd";
 import { LogoImg } from "@nech/ui/components/logo-img";
 import { StatusChip } from "@nech/ui/components/status-chip";
 import { TOKEN_GALLERY_ROWS } from "@nech/ui/gallery/tokens";
+import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { canAccessDesignSystem } from "../../../../components/design-system/access";
 import { GalleryInteractiveSections } from "../../../../components/design-system/gallery-client";
+import { TableDemo } from "../../../../components/design-system/table-demo";
+import {
+  DEMO_TABLE_DEFAULTS,
+  DESIGN_SYSTEM_TABLE_ID,
+} from "../../../../components/design-system/table-demo-config";
 import { ThemeToggle } from "../../../../components/design-system/theme-toggle";
 import { TokenTable } from "../../../../components/design-system/token-table";
+import { readTableSettings, TABLE_SETTINGS_COOKIE } from "../../../../lib/table-settings";
 
 const signedAmount = ({ amount, sign }: { amount: string; sign: "minus" | "plus" | "unsigned" }) =>
   sign === "minus" ? `minus ${amount}` : sign === "plus" ? `plus ${amount}` : amount;
@@ -68,6 +75,12 @@ export default async function DesignSystemPage() {
   }
 
   const tokenRows = TOKEN_GALLERY_ROWS;
+  const cookieStore = await cookies();
+  const initialTableSettings = readTableSettings(
+    cookieStore.get(TABLE_SETTINGS_COOKIE)?.value,
+    DESIGN_SYSTEM_TABLE_ID,
+    DEMO_TABLE_DEFAULTS,
+  );
 
   return (
     <main className="mx-auto max-w-6xl space-y-10 px-4 py-8 sm:px-6">
@@ -196,6 +209,8 @@ export default async function DesignSystemPage() {
       </section>
 
       <GalleryInteractiveSections />
+
+      <TableDemo initialSettings={initialTableSettings} />
 
       <section aria-labelledby="gallery-tokens-heading" className="space-y-4">
         <h2 id="gallery-tokens-heading" className="text-base font-medium">

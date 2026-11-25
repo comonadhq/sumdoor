@@ -71,6 +71,9 @@ For B06/S3, `formal/b06-gallery/GalleryGates.tla` and `formal/b06-gallery/Galler
 For B06/S4, `formal/b06-shell/ShellI18n.tla` and `formal/b06-shell/ShellI18n.cfg` check `StrictOutsideProduction`, `MissingMessageNeverShowsKey`, and `MfaRequiredRedirectsToVerify`.
 `formal/b06-shell/spec-drift.json` links the corresponding implementation controls.
 
+For B06/S4b, `formal/b06-tables/TableSettings.tla` and `formal/b06-tables/TableSettings.cfg` check `AmountFloorPreserved`, `StickyPrefixLocked`, and `DragNeverTriggersRowClick`.
+`formal/b06-tables/spec-drift.json` links the corresponding implementation controls.
+
 `formal/adoption/Adoption.tla`, with `formal/adoption/Adoption.cfg`, checks `Admission`, `HistoryPreserved`, and `InstallationAuthorized`.
 The bounded procedure represents one candidate and one authorised installation transition.
 It preserves the existing review history and refuses a fresh run after evidence drift or damage.
@@ -134,6 +137,12 @@ For B06/S4, `messageStrictness` maps deployment environment input to a strict-mo
 `packages/i18n/src/runtime.test.ts`, `packages/i18n/src/catalogue.test.ts`, `apps/dashboard/src/i18n/client-provider.test.tsx`, `tooling/lint/copy-literals.test.ts`, and `apps/dashboard/src/proxy.test.ts` are their compiled typed witnesses.
 The selected model is `formal/b06-shell/ShellI18n.tla` with `formal/b06-shell/ShellI18n.cfg`, checking `StrictOutsideProduction`, `MissingMessageNeverShowsKey`, and `MfaRequiredRedirectsToVerify`.
 `formal/b06-shell/spec-drift.json` links the implementation controls.
+They use structural equality and introduce no custom composition, functor, or monad.
+
+For B06/S4b, `readTableSettings`, `sanitizeTableSettings`, `computeStickyOffsets`, `reorderColumnOrder`, and `computeColumnScrollTarget` map table column settings, widths, orders, and scroll positions to validated layout values without effects.
+`apps/dashboard/src/lib/table-settings.test.ts`, `apps/dashboard/src/hooks/use-sticky-columns.test.ts`, `apps/dashboard/src/hooks/use-table-dnd.test.ts`, and `apps/dashboard/src/hooks/use-table-scroll.test.ts` are their compiled typed witnesses.
+The selected model is `formal/b06-tables/TableSettings.tla` with `formal/b06-tables/TableSettings.cfg`, checking `AmountFloorPreserved`, `StickyPrefixLocked`, and `DragNeverTriggersRowClick`.
+`formal/b06-tables/spec-drift.json` links the implementation controls.
 They use structural equality and introduce no custom composition, functor, or monad.
 
 > **Note 2026-11-24, S0 — provider deferral and Notification core split (DZ-99).**
