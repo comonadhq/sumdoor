@@ -89,6 +89,32 @@ describe("a forced driver error on /trpc", () => {
     ]);
   });
 
+  test("division by zero on a POST query answers the same fixed 500 body with type query", async () => {
+    const res = await app.request("/trpc/divide", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-internal-key": KEY,
+        "x-request-id": "req-divide-post",
+      },
+      body: "{}",
+    });
+
+    expect(res.status).toBe(500);
+    expect(await res.text()).toBe(internalBody("req-divide-post"));
+    expect(loggedLines()).toEqual([
+      {
+        level: "error",
+        event: "unhandled_error",
+        requestId: "req-divide-post",
+        path: "divide",
+        type: "query",
+        principalKind: "internal",
+        sqlstate: "22012",
+      },
+    ]);
+  });
+
   test("a bad bound value answers the same body, without the value", async () => {
     const input = encodeURIComponent(JSON.stringify({ json: { secret: SECRET } }));
     const res = await wireCall(`/trpc/bind?input=${input}`, "req-bind");

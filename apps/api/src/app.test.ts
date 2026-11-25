@@ -14,7 +14,13 @@ import {
   type TestJwks,
 } from "./__tests__/harness";
 import { createApp } from "./app";
-import { privateProcedure, publicProcedure, router } from "./trpc/init";
+import {
+  privateProcedure,
+  privilegedProcedure,
+  publicProcedure,
+  router,
+  spaceProcedure,
+} from "./trpc/init";
 import { appRouter } from "./trpc/routers/_app";
 
 const database = openDatabase();
@@ -203,6 +209,24 @@ describe("tRPC query method override (T41)", () => {
         contentBase64: input.contentBase64,
         columns: input.columns,
       })),
+    spaceQuery: spaceProcedure
+      .meta({ scope: "transactions.read" })
+      .input(z.strictObject({ tag: z.string().min(1) }))
+      .query(async ({ ctx, input }) => {
+        const rows = await ctx.db.execute(
+          sql`select id, current_user as role_name from public.spaces order by id`,
+        );
+        return { tag: input.tag, rows: rows.map((row) => ({ id: row.id, role: row.role_name })) };
+      }),
+    privilegedQuery: privilegedProcedure
+      .meta({ scope: "profile.read" })
+      .input(z.strictObject({ tag: z.string().min(1) }))
+      .query(async ({ ctx, input }) => {
+        const [row] = await ctx.db.execute(
+          sql`select current_setting('transaction_read_only') as read_only`,
+        );
+        return { tag: input.tag, readOnly: row?.read_only };
+      }),
     writeMutation: privateProcedure
       .meta({ scope: "transactions.write" })
       .input(z.strictObject({ label: z.string().min(1) }))
@@ -464,5 +488,41 @@ describe("tRPC query method override (T41)", () => {
     });
 
     expect([res.status, calls.count]).toEqual([400, 0]);
+  });
+
+  test("preserves query semantics on spaceProcedure and privilegedProcedure over POST", async () => {
+    if (jwks === undefined) throw new Error("jwks fixture did not start");
+    const ownerSpace = await spaceIdOf(database, OWNER_ID);
+    const overrideApp = createApp({
+      database,
+      env: { SUPABASE_JWKS_URL: jwks.jwksUrl },
+      router: overrideRouter,
+    });
+
+    const spaceRes = await queryPost(
+      overrideApp,
+      "spaceQuery",
+      JSON.stringify(superjson.serialize({ tag: "rls-post" })),
+      { authorization: `Bearer ${SEED_PAT_READ}` },
+    );
+    expect(spaceRes.status).toBe(200);
+    expect(await spaceRes.json()).toEqual({
+      result: {
+        data: {
+          json: { tag: "rls-post", rows: [{ id: ownerSpace, role: "authenticated" }] },
+        },
+      },
+    });
+
+    const privilegedRes = await queryPost(
+      overrideApp,
+      "privilegedQuery",
+      JSON.stringify(superjson.serialize({ tag: "priv-post" })),
+      { authorization: `Bearer ${ownerJwt}` },
+    );
+    expect(privilegedRes.status).toBe(200);
+    expect(await privilegedRes.json()).toEqual({
+      result: { data: { json: { tag: "priv-post", readOnly: "on" } } },
+    });
   });
 });
