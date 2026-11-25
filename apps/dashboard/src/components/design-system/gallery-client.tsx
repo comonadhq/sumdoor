@@ -1,5 +1,6 @@
 "use client";
 
+import { READ_REASON_MESSAGE_KEYS } from "@nech/i18n";
 import { BandBarChart } from "@nech/ui/charts/chart-shell";
 import type { ChartDatum } from "@nech/ui/charts/data-table-twin";
 import { Amount } from "@nech/ui/components/amount";
@@ -12,7 +13,8 @@ import { RadioGroup, RadioGroupItem } from "@nech/ui/components/radio-group";
 import { ReadValue } from "@nech/ui/components/read";
 import { Switch } from "@nech/ui/components/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@nech/ui/components/tabs";
-import type { Read } from "@nech/ui/read";
+import type { Read, Reason } from "@nech/ui/read";
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 const signedAmount = ({ amount, sign }: { amount: string; sign: "minus" | "plus" | "unsigned" }) =>
@@ -110,10 +112,16 @@ const CHART_SERIES: readonly ChartDatum[] = [
 ];
 
 export function GalleryInteractiveSections() {
+  const t = useTranslations();
   const [retries, setRetries] = useState(0);
   const [checked, setChecked] = useState(true);
   const [switched, setSwitched] = useState(true);
   const [basis, setBasis] = useState("accrual");
+  const readLabels = {
+    ...READ_WORDS,
+    notEnabled: t("status.notEnabled"),
+    reason: (reason: Reason) => t(READ_REASON_MESSAGE_KEYS[reason]),
+  };
 
   return (
     <div className="space-y-10">
@@ -132,7 +140,7 @@ export function GalleryInteractiveSections() {
               <div className="text-xs font-medium text-muted-foreground">{title}</div>
               <ReadValue
                 read={read}
-                labels={READ_WORDS}
+                labels={readLabels}
                 onRetry={() => setRetries((count) => count + 1)}
                 empty={
                   <EmptyState

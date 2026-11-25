@@ -141,6 +141,7 @@
       "name": "@nech/i18n",
       "version": "0.0.0",
       "dependencies": {
+        "@nech/permissions": "workspace:*",
         "use-intl": "catalog:",
       },
       "devDependencies": {

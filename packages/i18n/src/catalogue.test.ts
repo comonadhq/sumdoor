@@ -4,6 +4,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { READ_REASONS } from "@nech/permissions/read";
 import { parseSync } from "oxc-parser";
 import { createTranslator } from "use-intl/core";
 import manifestJson from "../locales.json";
@@ -14,6 +15,7 @@ import {
   LANE_KEYS,
   type MessageKey,
   type MessageTree,
+  READ_REASON_MESSAGE_KEYS,
   SPLIT_NAMESPACES,
   STATUS_MESSAGE_KEYS,
   type StatusWord,
@@ -350,7 +352,9 @@ describe("i18n catalogue gate (ADR 0023 D2, D5, D8) [control:i18n-catalogue]", (
       "ui.close",
       "ui.commandTitle",
       "ui.commandDescription",
+      "status.notEnabled",
       ...Object.values(STATUS_MESSAGE_KEYS),
+      ...Object.values(READ_REASON_MESSAGE_KEYS),
     ];
 
     expect(findUnusedKeys(allKeys, scan.literals, directAccessKeys)).toEqual([]);
@@ -370,6 +374,10 @@ describe("i18n catalogue gate (ADR 0023 D2, D5, D8) [control:i18n-catalogue]", (
     ];
     for (const word of expectedWords) {
       const key: MessageKey = STATUS_MESSAGE_KEYS[word];
+      expect(allKeys).toContain(key);
+    }
+    for (const reason of READ_REASONS) {
+      const key: MessageKey = READ_REASON_MESSAGE_KEYS[reason];
       expect(allKeys).toContain(key);
     }
   });

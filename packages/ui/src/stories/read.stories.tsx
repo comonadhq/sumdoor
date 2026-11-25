@@ -3,18 +3,42 @@ import { Amount } from "../components/amount";
 import { Button } from "../components/button";
 import { EmptyState } from "../components/empty-state";
 import { ReadValue } from "../components/read";
-import type { Read } from "../read";
+import type { Read, Reason } from "../read";
 
 const signedLabel = ({ amount, sign }: { amount: string; sign: "minus" | "plus" | "unsigned" }) =>
   sign === "minus" ? `minus ${amount}` : sign === "plus" ? `plus ${amount}` : amount;
+
+const REASON_LABELS: Readonly<Record<Reason, string>> = {
+  history_shallow: "Account history is incomplete",
+  consent_expired: "Bank consent expired",
+  needs_reauth: "Account needs reconnecting",
+  sync_failed: "Last bank sync failed",
+  test_status_expired: "Bank test access ended",
+  provider_unsupported: "Not supported by this provider",
+  no_original_amount: "Original currency amount not reported",
+  missing_rate: "FX rate is not available for this date",
+  not_calibrated: "Not enough history to calibrate yet",
+  not_yet_detected: "Not detected yet",
+  needs_terms: "Account terms are needed",
+  feature_flag_off: "This feature is turned off",
+  plan_gated: "Not included in the current plan",
+  market_not_open: "Not available in this market yet",
+  deletion_pending: "Space deletion is pending",
+  onboarding_incomplete: "Finish onboarding first",
+  assistant_allowance: "Assistant allowance reached",
+  no_balance: "No balance recorded yet",
+  needs_review: "Transaction needs review",
+};
 
 const LABELS = {
   loading: "Loading value",
   updating: "Updating",
   partial: "Partial",
   notAvailable: "Not available",
+  notEnabled: "Not enabled",
   error: "Error",
   retry: "Retry",
+  reason: (reason: Reason) => REASON_LABELS[reason],
 };
 
 const STATES: readonly { readonly title: string; readonly read: Read<number> }[] = [

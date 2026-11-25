@@ -54,6 +54,21 @@
       "modelRefs": ["ReasonInCanonicalTuple", "TuplePreserved", "AbsenceCarriesNoData"]
     },
     {
+      "path": "packages/i18n/package.json",
+      "obligation": "T28-UI-MEMBERS",
+      "modelRefs": ["TuplePreserved", "ReasonInCanonicalTuple"]
+    },
+    {
+      "path": "packages/i18n/messages/en-GB/status/spine.json",
+      "obligation": "T28-UI-MEMBERS",
+      "modelRefs": ["TuplePreserved", "ReasonInCanonicalTuple"]
+    },
+    {
+      "path": "packages/i18n/src/*",
+      "obligation": "T28-UI-MEMBERS",
+      "modelRefs": ["TuplePreserved", "ReasonInCanonicalTuple"]
+    },
+    {
       "path": "packages/ui/package.json",
       "obligation": "T28-UI-MEMBERS",
       "modelRefs": ["ReasonInCanonicalTuple", "NotEnabledReasonBounded"]

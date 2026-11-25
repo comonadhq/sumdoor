@@ -3,11 +3,34 @@ import { NOT_ENABLED_REASONS, READ_REASONS } from "@nech/permissions/read";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
   type Read,
+  type Reason,
   NOT_ENABLED_REASONS as UI_NOT_ENABLED_REASONS,
   READ_REASONS as UI_READ_REASONS,
 } from "../read";
 import { formatAmount } from "./amount";
 import { ReadValue } from "./read";
+
+const REASON_LABELS: Readonly<Record<Reason, string>> = {
+  history_shallow: "Account history is incomplete",
+  consent_expired: "Bank consent expired",
+  needs_reauth: "Account needs reconnecting",
+  sync_failed: "Last bank sync failed",
+  test_status_expired: "Bank test access ended",
+  provider_unsupported: "Not supported by this provider",
+  no_original_amount: "Original currency amount not reported",
+  missing_rate: "FX rate is not available for this date",
+  not_calibrated: "Not enough history to calibrate yet",
+  not_yet_detected: "Not detected yet",
+  needs_terms: "Account terms are needed",
+  feature_flag_off: "This feature is turned off",
+  plan_gated: "Not included in the current plan",
+  market_not_open: "Not available in this market yet",
+  deletion_pending: "Space deletion is pending",
+  onboarding_incomplete: "Finish onboarding first",
+  assistant_allowance: "Assistant allowance reached",
+  no_balance: "No balance recorded yet",
+  needs_review: "Transaction needs review",
+};
 
 const labels = {
   loading: "Loading",
@@ -17,6 +40,7 @@ const labels = {
   notEnabled: "Not enabled",
   error: "Could not load",
   retry: "Try again",
+  reason: (reason: Reason) => REASON_LABELS[reason],
 };
 
 test("[control:ui-states] every state keeps absence distinct from a literal 0", () => {
@@ -111,4 +135,35 @@ test("[control:T28-UI-MEMBERS] UI Read takes server reasons from permissions and
   expect(markup).toContain("Not enabled");
   expect(markup).not.toContain("<strong>");
   expect(markup).not.toMatch(/>0</);
+
+  const resolvedReasons: Reason[] = [];
+  const trackingLabels = {
+    ...labels,
+    reason: (reason: Reason) => {
+      resolvedReasons.push(reason);
+      return REASON_LABELS[reason];
+    },
+  };
+
+  const withoutDetail: readonly Read<number>[] = [
+    { state: "partial", value: 52, reason: "needs_reauth" },
+    { state: "not_available", reason: "no_balance" },
+    { state: "not_enabled", reason: "provider_unsupported" },
+  ];
+  const outputs = withoutDetail.map((read) =>
+    renderToStaticMarkup(
+      <ReadValue<number>
+        read={read}
+        labels={trackingLabels}
+        renderValue={(value) => <strong>{value}</strong>}
+        empty={null}
+        onRetry={() => {}}
+      />,
+    ),
+  );
+  expect(resolvedReasons).toEqual(["needs_reauth", "no_balance", "provider_unsupported"]);
+  expect(outputs[0]).toContain("Account needs reconnecting");
+  expect(outputs[0]).not.toContain("needs_reauth");
+  expect(outputs[1]).not.toContain("no_balance");
+  expect(outputs[2]).not.toContain("provider_unsupported");
 });
