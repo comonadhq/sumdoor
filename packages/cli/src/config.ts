@@ -1,5 +1,18 @@
 import { randomBytes } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  closeSync,
+  constants,
+  existsSync,
+  fstatSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  renameSync,
+  statSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { CliError, EXIT_CODES, type ExitCode } from "./errors";
@@ -8,6 +21,9 @@ export const DEFAULT_PROFILE_NAME = "default";
 export const DEFAULT_API_URL = "https://api.nech.ai";
 export const CONFIG_FILE_MODE = 0o600;
 const CONFIG_DIR_MODE = 0o700;
+const REFRESH_LOCK_STALE_MS = 30_000;
+const REFRESH_LOCK_TIMEOUT_MS = 15_000;
+const REFRESH_LOCK_POLL_MS = 25;
 const RESERVED_OBJECT_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 
 export function isReservedObjectKey(key: string): boolean {
@@ -196,4 +212,83 @@ export function withUpdatedProfile(
     activeProfile: makeActive ? profileName : config.activeProfile,
     profiles,
   };
+}
+
+function sleepMs(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function isErrnoWithCode(error: unknown, code: string): boolean {
+  return typeof error === "object" && error !== null && "code" in error && error.code === code;
+}
+
+/** Acquires a cross-process exclusive lock file to serialize OAuth refreshes for one profile. */
+export async function withProfileRefreshLock<T>(
+  configPath: string,
+  profileName: string,
+  fn: () => Promise<T>,
+  options: Readonly<{
+    readonly staleMs?: number | undefined;
+    readonly timeoutMs?: number | undefined;
+  }> = {},
+): Promise<T> {
+  assertSafeProfileName(profileName, EXIT_CODES.USAGE);
+  const dir = dirname(configPath);
+  mkdirSync(dir, { recursive: true, mode: CONFIG_DIR_MODE });
+  const lockPath = `${configPath}.${encodeURIComponent(profileName)}.refresh.lock`;
+  const staleMs = options.staleMs ?? REFRESH_LOCK_STALE_MS;
+  const timeoutMs = options.timeoutMs ?? REFRESH_LOCK_TIMEOUT_MS;
+  const deadline = Date.now() + timeoutMs;
+
+  let lockIno: number | undefined;
+  while (lockIno === undefined) {
+    try {
+      const fd = openSync(
+        lockPath,
+        constants.O_CREAT | constants.O_EXCL | constants.O_WRONLY,
+        CONFIG_FILE_MODE,
+      );
+      try {
+        writeFileSync(fd, `${JSON.stringify({ pid: process.pid, createdAt: Date.now() })}\n`);
+        lockIno = fstatSync(fd).ino;
+      } finally {
+        closeSync(fd);
+      }
+    } catch (error) {
+      if (!isErrnoWithCode(error, "EEXIST")) throw error;
+      try {
+        const stats = statSync(lockPath);
+        if (Date.now() - stats.mtimeMs >= staleMs) {
+          try {
+            unlinkSync(lockPath);
+          } catch (unlinkError) {
+            if (!isErrnoWithCode(unlinkError, "ENOENT")) throw unlinkError;
+          }
+          continue;
+        }
+      } catch (statError) {
+        if (isErrnoWithCode(statError, "ENOENT")) continue;
+        throw statError;
+      }
+      if (Date.now() >= deadline) {
+        throw new CliError(
+          EXIT_CODES.AUTH,
+          `Timed out waiting for concurrent OAuth token refresh on profile "${profileName}"`,
+        );
+      }
+      await sleepMs(REFRESH_LOCK_POLL_MS);
+    }
+  }
+
+  try {
+    return await fn();
+  } finally {
+    try {
+      if (statSync(lockPath).ino === lockIno) {
+        unlinkSync(lockPath);
+      }
+    } catch (cleanupError) {
+      if (!isErrnoWithCode(cleanupError, "ENOENT")) throw cleanupError;
+    }
+  }
 }

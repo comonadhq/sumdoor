@@ -1,6 +1,14 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import {
@@ -902,6 +910,77 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
       command: "profile update",
       exitCode: EXIT_CODES.USAGE,
     });
+  });
+
+  test("serializes concurrent OAuth refreshes via profile lock and avoids refresh-token replay", async () => {
+    const dir = makeTempDir("nech-cli-lock-");
+    const configPath = join(dir, "config.json");
+    const startMs = 1_700_000_000_000;
+    const initialProfile = {
+      apiUrl: "https://api.nech.test",
+      authKind: "oauth" as const,
+      clientId: "nech_client_lock",
+      accessToken: "nech_at_expiring",
+      refreshToken: "nech_rt_v1",
+      expiresAt: startMs + 10_000,
+      scope: "read",
+      tokenEndpoint: "https://api.nech.test/oauth/token",
+    };
+    writeCliConfig(configPath, {
+      activeProfile: "default",
+      profiles: { default: initialProfile },
+    });
+
+    const staleLockPath = `${configPath}.default.refresh.lock`;
+    writeFileSync(staleLockPath, '{"pid":999999}\n', { mode: 0o600 });
+    const oldTime = new Date(Date.now() - 60_000);
+    utimesSync(staleLockPath, oldTime, oldTime);
+
+    let activeRefreshToken = "nech_rt_v1";
+    let refreshCalls = 0;
+    const rotatingFetch: FetchLike = async (_input, init) => {
+      refreshCalls += 1;
+      const form = new URLSearchParams(String(init?.body));
+      const provided = form.get("refresh_token");
+      await new Promise((resolve) => setTimeout(resolve, 40));
+      if (provided !== activeRefreshToken) {
+        activeRefreshToken = "";
+        return new Response(JSON.stringify({ error: "invalid_grant" }), { status: 400 });
+      }
+      activeRefreshToken = "nech_rt_v2";
+      return new Response(
+        JSON.stringify({
+          access_token: "nech_at_v2",
+          token_type: "Bearer",
+          expires_in: 7200,
+          refresh_token: "nech_rt_v2",
+          scope: "read",
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    };
+
+    const [tokenA, tokenB] = await Promise.all([
+      ensureValidBearerToken({
+        profile: initialProfile,
+        profileName: "default",
+        configPath,
+        fetch: rotatingFetch,
+        now: () => startMs,
+      }),
+      ensureValidBearerToken({
+        profile: initialProfile,
+        profileName: "default",
+        configPath,
+        fetch: rotatingFetch,
+        now: () => startMs,
+      }),
+    ]);
+
+    expect(refreshCalls).toBe(1);
+    expect(tokenA).toBe("nech_at_v2");
+    expect(tokenB).toBe("nech_at_v2");
+    expect(existsSync(staleLockPath)).toBe(false);
   });
 
   test("npm pack of @nech/cli installs cleanly and runs --version", () => {

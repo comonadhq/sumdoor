@@ -2,9 +2,11 @@ import { spawn } from "node:child_process";
 import { EventEmitter } from "node:events";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import {
+  getProfile,
   type OAuthProfileConfig,
   type ProfileConfig,
   readCliConfig,
+  withProfileRefreshLock,
   withUpdatedProfile,
   writeCliConfig,
 } from "./config";
@@ -475,51 +477,59 @@ export async function ensureValidBearerToken(deps: {
   if (deps.profile.expiresAt - now() > REFRESH_SKEW_MS) {
     return deps.profile.accessToken;
   }
-  const fetchFn = deps.fetch ?? fetch;
-  const tokenEndpoint = validateOAuthUrl(
-    deps.profile.tokenEndpoint ?? `${normalizeBaseUrl(deps.profile.apiUrl)}/oauth/token`,
-    "token_endpoint",
-    EXIT_CODES.AUTH,
-  );
-  const params = new URLSearchParams({
-    grant_type: "refresh_token",
-    refresh_token: deps.profile.refreshToken,
-    client_id: deps.profile.clientId,
-  });
-  let res: Response;
-  try {
-    res = await fetchFn(tokenEndpoint, {
-      method: "POST",
-      headers: {
-        "content-type": "application/x-www-form-urlencoded",
-        accept: "application/json",
-      },
-      body: params.toString(),
+  const fallbackProfile = deps.profile;
+  return withProfileRefreshLock(deps.configPath, deps.profileName, async () => {
+    const latestConfig = readCliConfig(deps.configPath);
+    const latestProfile = getProfile(latestConfig, deps.profileName);
+    const activeProfile = latestProfile?.authKind === "oauth" ? latestProfile : fallbackProfile;
+    if (activeProfile.expiresAt - now() > REFRESH_SKEW_MS) {
+      return activeProfile.accessToken;
+    }
+    const fetchFn = deps.fetch ?? fetch;
+    const tokenEndpoint = validateOAuthUrl(
+      activeProfile.tokenEndpoint ?? `${normalizeBaseUrl(activeProfile.apiUrl)}/oauth/token`,
+      "token_endpoint",
+      EXIT_CODES.AUTH,
+    );
+    const params = new URLSearchParams({
+      grant_type: "refresh_token",
+      refresh_token: activeProfile.refreshToken,
+      client_id: activeProfile.clientId,
     });
-  } catch {
-    throw new CliError(
-      EXIT_CODES.AUTH,
-      "Failed to refresh OAuth session; run `nech auth login` to sign in again",
+    let res: Response;
+    try {
+      res = await fetchFn(tokenEndpoint, {
+        method: "POST",
+        headers: {
+          "content-type": "application/x-www-form-urlencoded",
+          accept: "application/json",
+        },
+        body: params.toString(),
+      });
+    } catch {
+      throw new CliError(
+        EXIT_CODES.AUTH,
+        "Failed to refresh OAuth session; run `nech auth login` to sign in again",
+      );
+    }
+    if (!res.ok) {
+      throw new CliError(
+        EXIT_CODES.AUTH,
+        "OAuth session expired and refresh failed; run `nech auth login` to sign in again",
+      );
+    }
+    const tokens = parseTokenResponse(
+      await readJsonResponse(res, EXIT_CODES.AUTH, "OAuth refresh"),
+      "OAuth refresh",
     );
-  }
-  if (!res.ok) {
-    throw new CliError(
-      EXIT_CODES.AUTH,
-      "OAuth session expired and refresh failed; run `nech auth login` to sign in again",
-    );
-  }
-  const tokens = parseTokenResponse(
-    await readJsonResponse(res, EXIT_CODES.AUTH, "OAuth refresh"),
-    "OAuth refresh",
-  );
-  const updated: OAuthProfileConfig = {
-    ...deps.profile,
-    accessToken: tokens.accessToken,
-    refreshToken: tokens.refreshToken,
-    expiresAt: now() + tokens.expiresIn * 1000,
-    scope: tokens.scope,
-  };
-  const config = readCliConfig(deps.configPath);
-  writeCliConfig(deps.configPath, withUpdatedProfile(config, deps.profileName, updated));
-  return updated.accessToken;
+    const updated: OAuthProfileConfig = {
+      ...activeProfile,
+      accessToken: tokens.accessToken,
+      refreshToken: tokens.refreshToken,
+      expiresAt: now() + tokens.expiresIn * 1000,
+      scope: tokens.scope,
+    };
+    writeCliConfig(deps.configPath, withUpdatedProfile(latestConfig, deps.profileName, updated));
+    return updated.accessToken;
+  });
 }
