@@ -14,6 +14,7 @@
   "dependencies": {
     "@nech/api": "workspace:*",
     "@nech/i18n": "workspace:*",
+    "@nech/permissions": "workspace:*",
     "@nech/supabase": "workspace:*",
     "@nech/ui": "workspace:*",
     "@tanstack/react-query": "catalog:",

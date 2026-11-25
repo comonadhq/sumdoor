@@ -140,18 +140,26 @@ const accessModeOf = (type: string) => (type === "query" ? "read only" : "read w
 const isAal2Session = (principal: SpacePrincipal) =>
   principal.kind === "user" && principal.aal === "aal2";
 
-// TODO(B05/S6): refuse the commit when a write left no afterMutation audit row.
-export const privilegedProcedure = privateProcedure.use(({ ctx, meta, type, next }) => {
+export const privilegedProcedure = privateProcedure.use(({ ctx, meta, path, type, next }) => {
   if (type === "mutation" && !isAal2Session(ctx.principal)) {
     throw doorError({ code: "CAPABILITY_REQUIRED" });
   }
+  const accessMode = accessModeOf(type);
+  const runAndVerifyAudit = async (db: Transaction) => {
+    if (accessMode === "read write") {
+      await openAuditCount(db);
+    }
+    const result = await next({ ctx: { db, door: path, ...NO_POOL } });
+    if (result.ok && accessMode === "read write" && (await hasUnauditedWrite(db))) {
+      throw new Error(`privilegedProcedure ${path}: a write left no audit row`);
+    }
+    return result;
+  };
   return inTransaction(
     ctx.database,
     serviceContextStatement(ctx.principal),
-    onboardedFirst({ principal: ctx.principal, type, meta }, (db) =>
-      next({ ctx: { db, ...NO_POOL } }),
-    ),
-    { accessMode: accessModeOf(type) },
+    onboardedFirst({ principal: ctx.principal, type, meta }, runAndVerifyAudit),
+    { accessMode },
   );
 });
 

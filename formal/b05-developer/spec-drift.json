@@ -1,0 +1,18 @@
+{
+  "module": "DeveloperCredentials",
+  "targetFiles": [
+    "apps/api/src/api/after-mutation.ts",
+    "apps/api/src/trpc/init.ts",
+    "apps/api/src/services/access/api-keys.ts",
+    "apps/api/src/trpc/routers/developer.ts",
+    "apps/dashboard/src/components/developer/developer-settings.tsx",
+    "apps/dashboard/src/components/developer/scope-presets.ts"
+  ],
+  "invariants": [
+    "NoUnauditedCommit",
+    "RevokedNeverCached",
+    "SecretNeverVisibleWhenRevoked",
+    "NoForeignCredentialAccess",
+    "Aal2RequiredForPrivilegedWrite"
+  ]
+}

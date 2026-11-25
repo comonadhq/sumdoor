@@ -11,6 +11,7 @@ import {
 import { TRPCError } from "@trpc/server";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
+import { afterMutation } from "../api/after-mutation";
 import { type ErrorBody, errorBody } from "../api/errors";
 import type { SpacePrincipal } from "../api/resolve-principal";
 import { createApp } from "../app";
@@ -340,6 +341,12 @@ const gated = createCallerFactory(
     developer: router({
       apiKeysCreate: privilegedProcedure.input(KEY_NAME).mutation(async ({ ctx, input }) => {
         await mintKey(ctx.db, ctx.principal, input.name);
+        await afterMutation(ctx, {
+          targetKind: "api_key",
+          targetId: input.name,
+          before: null,
+          after: { name: input.name },
+        });
       }),
     }),
     oauth: router({
@@ -349,6 +356,12 @@ const gated = createCallerFactory(
           values (${`hash:${input.name}`}, 'profile-client', ${ctx.principal.userId},
             ${ctx.principal.spaceId}, '{profile.read}', 'challenge', 'S256',
             'http://127.0.0.1:1/callback', now() + interval '5 minutes')`);
+        await afterMutation(ctx, {
+          targetKind: "oauth_code",
+          targetId: input.name,
+          before: null,
+          after: { name: input.name },
+        });
       }),
     }),
   }),
