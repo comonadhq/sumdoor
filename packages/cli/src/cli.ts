@@ -116,6 +116,15 @@ export function createCliProgram(io: CliRuntimeIo = {}): Command {
         `Profile "${profileName}" is not signed in. Run \`nech auth login\` or \`nech auth token --token-stdin\`.`,
       );
     }
+    const apiUrl = resolveApiUrl(globals, profile.apiUrl);
+    const requestedUrl = URL.parse(apiUrl);
+    const storedUrl = URL.parse(profile.apiUrl);
+    if (requestedUrl === null || storedUrl === null || requestedUrl.origin !== storedUrl.origin) {
+      throw new CliError(
+        EXIT_CODES.AUTH,
+        `Refusing to send stored credentials for profile "${profileName}" (${profile.apiUrl}) to different origin ${apiUrl}`,
+      );
+    }
     const token = await ensureValidBearerToken({
       profile,
       profileName,
@@ -123,7 +132,6 @@ export function createCliProgram(io: CliRuntimeIo = {}): Command {
       fetch: io.fetch,
       now: io.now,
     });
-    const apiUrl = resolveApiUrl(globals, profile.apiUrl);
     return { profile, profileName, token, apiUrl };
   };
 
@@ -155,10 +163,16 @@ export function createCliProgram(io: CliRuntimeIo = {}): Command {
     .option("--scope <scope>", "Requested OAuth scope", "read")
     .action(async (localOpts: Record<string, unknown>, cmd: Command) => {
       const globals = readGlobalOptions(cmd);
+      if (globals.agent === true) {
+        throw new CliError(
+          EXIT_CODES.USAGE,
+          "Interactive OAuth login cannot run in --agent mode. Use `nech auth token --token-stdin` instead.",
+        );
+      }
       const config = readCliConfig(configPath);
       const profileName = resolveProfileName(config, globals.profile);
       const apiUrl = resolveApiUrl(globals, getProfile(config, profileName)?.apiUrl);
-      const noBrowser = localOpts.browser === false || globals.agent === true;
+      const noBrowser = localOpts.browser === false;
       const scope = readStringOpt(localOpts, "scope") ?? "read";
       const result = await runLoopbackLogin({
         apiUrl,
@@ -171,7 +185,7 @@ export function createCliProgram(io: CliRuntimeIo = {}): Command {
         openBrowser: io.openBrowser,
         now: io.now,
         onAuthorizeUrl: (url) => {
-          if (noBrowser && globals.json !== true && globals.agent !== true) {
+          if (noBrowser) {
             stderr(`Open this URL to sign in:\n${url}\n`);
           }
         },
@@ -320,6 +334,20 @@ export function createCliProgram(io: CliRuntimeIo = {}): Command {
           EXIT_CODES.USAGE,
           "Provide at least one profile field flag or pass JSON with --stdin",
         );
+      }
+      if (globals.dryRun === true) {
+        const dryData = await requestRestDoor({
+          apiUrl: resolveApiUrl(globals),
+          method: "PATCH",
+          path: "/profile",
+          token: "",
+          body: payload,
+          dryRun: true,
+          commandName: "profile update",
+          onCommandEvent: io.onCommandEvent,
+        });
+        print(dryData, globals);
+        return;
       }
       const { token, apiUrl } = await resolveAuthenticated(globals);
       const data = await requestRestDoor({

@@ -601,6 +601,106 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
     expect("polluted" in {}).toBe(false);
   });
 
+  test("blocks cross-origin credential leakage, runs --dry-run offline, and handles --agent / --no-browser --json login", async () => {
+    const dir = makeTempDir("nech-cli-guard-");
+    const configPath = join(dir, "config.json");
+    let fetchCalls = 0;
+
+    const dryOut: string[] = [];
+    const dryCode = await runCli(
+      ["node", "nech", "--dry-run", "--json", "profile", "update", "--full-name", "Offline"],
+      {
+        env: { NECH_CONFIG_PATH: configPath },
+        stdout: (text) => dryOut.push(text),
+        fetch: async () => {
+          fetchCalls += 1;
+          return new Response("{}", { status: 200 });
+        },
+      },
+    );
+    expect(dryCode).toBe(EXIT_CODES.OK);
+    expect(fetchCalls).toBe(0);
+    expect(JSON.parse(dryOut.join(""))).toEqual({
+      dryRun: true,
+      method: "PATCH",
+      path: "/v1/profile",
+      body: { fullName: "Offline" },
+    });
+
+    writeCliConfig(configPath, {
+      activeProfile: "default",
+      profiles: {
+        default: {
+          apiUrl: "https://api.nech.test",
+          authKind: "api_key",
+          apiKey: "nech_pat_secret",
+        },
+      },
+    });
+    const crossErr: string[] = [];
+    const crossCode = await runCli(
+      ["node", "nech", "--api-url", "https://evil.example", "profile", "get"],
+      {
+        env: { NECH_CONFIG_PATH: configPath },
+        stderr: (text) => crossErr.push(text),
+        fetch: async () => {
+          fetchCalls += 1;
+          return new Response("{}", { status: 200 });
+        },
+      },
+    );
+    expect(crossCode).toBe(EXIT_CODES.AUTH);
+    expect(fetchCalls).toBe(0);
+    expect(crossErr.join("")).toContain("different origin");
+
+    const agentErr: string[] = [];
+    const agentCode = await runCli(["node", "nech", "--agent", "auth", "login"], {
+      env: { NECH_CONFIG_PATH: configPath },
+      stderr: (text) => agentErr.push(text),
+    });
+    expect(agentCode).toBe(EXIT_CODES.USAGE);
+    expect(agentErr.join("")).toContain("auth token --token-stdin");
+
+    const noBrowserErr: string[] = [];
+    const noBrowserCode = await runCli(
+      [
+        "node",
+        "nech",
+        "--json",
+        "--api-url",
+        "https://api.nech.test",
+        "auth",
+        "login",
+        "--no-browser",
+      ],
+      {
+        env: { NECH_CONFIG_PATH: configPath },
+        loginTimeoutMs: 60,
+        stderr: (text) => noBrowserErr.push(text),
+        fetch: async (input) => {
+          const url = String(input);
+          if (url.endsWith("/.well-known/oauth-authorization-server")) {
+            return new Response(
+              JSON.stringify({
+                issuer: "https://api.nech.test",
+                authorization_endpoint: "https://app.nech.test/oauth/authorize",
+                token_endpoint: "https://api.nech.test/oauth/token",
+                registration_endpoint: "https://api.nech.test/oauth/register",
+              }),
+              { status: 200, headers: { "content-type": "application/json" } },
+            );
+          }
+          return new Response(JSON.stringify({ client_id: "nech_cli_nobrowser" }), {
+            status: 201,
+            headers: { "content-type": "application/json" },
+          });
+        },
+      },
+    );
+    expect(noBrowserCode).toBe(EXIT_CODES.AUTH);
+    expect(noBrowserErr.join("")).toContain("https://app.nech.test/oauth/authorize");
+  });
+
   test("npm pack of @nech/cli installs cleanly and runs --version", () => {
     const packDir = makeTempDir("nech-cli-pack-");
     const installDir = makeTempDir("nech-cli-install-");
