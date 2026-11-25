@@ -152,7 +152,7 @@ describe("[control:B04-JOBS-DISPATCH] job dispatcher routing, commit windows, id
       },
     });
 
-    const callbacks: Array<() => void | Promise<unknown>> = [];
+    const callbacks: Array<() => unknown> = [];
     dispatcher.triggerAfterCommit(
       (cb) => {
         callbacks.push(cb);

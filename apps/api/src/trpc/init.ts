@@ -49,7 +49,8 @@ const redactUnhandled = t.middleware(async ({ ctx, path, type, next }) =>
   }),
 );
 
-export type OnAfterCommit = (callback: () => void | Promise<unknown>) => void;
+export type AfterCommitCallback = () => unknown;
+export type OnAfterCommit = (callback: AfterCommitCallback) => void;
 
 // ADR 0009 D2: tRPC's next() answers { ok: false } instead of throwing, so the rung rolls back.
 async function inTransaction<R extends { readonly ok: boolean }>(
@@ -59,7 +60,7 @@ async function inTransaction<R extends { readonly ok: boolean }>(
   config?: Parameters<Context["database"]["transaction"]>[1],
 ): Promise<R> {
   const failed: { result?: R } = {};
-  const afterCommitCallbacks: (() => void | Promise<unknown>)[] = [];
+  const afterCommitCallbacks: AfterCommitCallback[] = [];
   const onAfterCommit: OnAfterCommit = (callback) => {
     afterCommitCallbacks.push(callback);
   };
