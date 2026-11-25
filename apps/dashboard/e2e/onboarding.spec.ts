@@ -21,11 +21,25 @@ test.describe("onboarding flow (B06/S5)", { tag: "@lane:spine" }, () => {
 
     await countrySelect.selectOption("GB");
     await expect(page.locator('[data-slot="onboarding-format-summary"]')).toBeVisible();
+    await expect(page.locator('[data-slot="onboarding-sample-number"]')).not.toContainText("£");
+    await page.getByRole("button", { name: "Edit locale and time zone" }).click();
+    await page.locator("#onboarding-locale").fill("en-");
+    await expect(page.locator('[data-slot="onboarding-sample-number"]')).toBeVisible();
+    await page.locator("#onboarding-locale").fill("en-GB");
+    await page.locator("#onboarding-timezone").fill("Europe/Dublin");
     await expect(continueBtn).toBeEnabled();
     await continueBtn.click();
 
     await expect(page.locator('[data-slot="onboarding-base-currency"]')).toBeVisible();
     await expect(page).toHaveURL(/step=base_currency/);
+
+    await page.getByRole("button", { name: "Back" }).click();
+    await expect(page.locator('[data-slot="onboarding-home-country"]')).toBeVisible();
+    await page.getByRole("button", { name: "Edit locale and time zone" }).click();
+    await expect(page.locator("#onboarding-locale")).toHaveValue("en-GB");
+    await expect(page.locator("#onboarding-timezone")).toHaveValue("Europe/Dublin");
+    await continueBtn.click();
+    await expect(page.locator('[data-slot="onboarding-base-currency"]')).toBeVisible();
 
     await page.reload();
     await expect(page.locator('[data-slot="onboarding-base-currency"]')).toBeVisible();

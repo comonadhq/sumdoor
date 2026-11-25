@@ -1,10 +1,26 @@
 "use client";
 
+import type { SpaceBroadcastEvent } from "@nech/supabase/realtime";
+import { useQueryClient } from "@tanstack/react-query";
+import { useCallback } from "react";
 import { useRealtime } from "../hooks/use-realtime";
 import { useSyncStatus } from "../hooks/use-sync-status";
+import { useTRPC } from "../trpc/client";
 
 export function RealtimeBridge({ spaceId }: { readonly spaceId: string }) {
-  const { status, lastEvent } = useRealtime(spaceId);
+  const queryClient = useQueryClient();
+  const trpc = useTRPC();
+
+  const handleBroadcastEvent = useCallback(
+    (event: SpaceBroadcastEvent) => {
+      if (event.table === "spaces") {
+        void queryClient.invalidateQueries({ queryKey: trpc.profile.get.queryKey() });
+      }
+    },
+    [queryClient, trpc],
+  );
+
+  const { status, lastEvent } = useRealtime(spaceId, handleBroadcastEvent);
   const sync = useSyncStatus(spaceId);
 
   const eventSummary =

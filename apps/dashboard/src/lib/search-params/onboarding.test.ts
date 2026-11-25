@@ -17,6 +17,8 @@ describe("onboarding next parameter sanitization [control:onboarding-next]", () 
     expect(sanitizeOnboardingNext("javascript:alert(1)")).toBeNull();
     expect(sanitizeOnboardingNext("/transactions\r\nSet-Cookie: a=1")).toBeNull();
     expect(sanitizeOnboardingNext("/onboarding?step=base_currency")).toBeNull();
+    expect(sanitizeOnboardingNext("/en-GB/onboarding")).toBeNull();
+    expect(sanitizeOnboardingNext("/en-GB/onboarding?step=base_currency")).toBeNull();
     expect(sanitizeOnboardingNext("")).toBeNull();
     expect(sanitizeOnboardingNext(null)).toBeNull();
   });

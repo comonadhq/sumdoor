@@ -37,11 +37,11 @@ export default async function OnboardingPage({ searchParams }: PageProps<"/[loca
 
   const rawStep = firstParam(resolvedParams.step);
   const initialStep: OnboardingStep =
-    rawStep === "home_country" || rawStep === "base_currency"
-      ? rawStep
-      : profile.space.homeCountry !== null
-        ? "base_currency"
-        : "home_country";
+    profile.space.homeCountry === null
+      ? "home_country"
+      : rawStep === "home_country" || rawStep === "base_currency"
+        ? rawStep
+        : "base_currency";
 
   const ipCountryHeader = headerStore.get("x-vercel-ip-country");
   const formattedCountries = formatCountryOptions(options.countries, copyLocale);

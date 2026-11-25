@@ -15,6 +15,170 @@ export interface UseRealtimeResult {
   readonly lastEvent: SpaceBroadcastEvent | null;
 }
 
+type BrowserSupabase = ReturnType<typeof createBrowserSupabase>;
+type RealtimeChannel = ReturnType<BrowserSupabase["channel"]>;
+
+interface TopicListener {
+  readonly onStatus: (status: RealtimeStatus) => void;
+  readonly onEvent: (event: SpaceBroadcastEvent) => void;
+}
+
+interface SharedTopicSubscription {
+  status: RealtimeStatus;
+  readonly listeners: Set<TopicListener>;
+  readonly dispose: () => void;
+}
+
+const clientTopics = new WeakMap<BrowserSupabase, Map<string, SharedTopicSubscription>>();
+
+function getTopicMap(supabase: BrowserSupabase): Map<string, SharedTopicSubscription> {
+  let topics = clientTopics.get(supabase);
+  if (topics === undefined) {
+    topics = new Map<string, SharedTopicSubscription>();
+    clientTopics.set(supabase, topics);
+  }
+  return topics;
+}
+
+function acquireTopicSubscription(
+  supabase: BrowserSupabase,
+  topic: string,
+  listener: TopicListener,
+): () => void {
+  const topics = getTopicMap(supabase);
+  let entry = topics.get(topic);
+
+  if (entry === undefined) {
+    const listeners = new Set<TopicListener>();
+    let disposed = false;
+    let opening = false;
+    let channel: RealtimeChannel | null = null;
+    let currentStatus: RealtimeStatus = "connecting";
+
+    const setSharedStatus = (next: RealtimeStatus) => {
+      if (disposed) return;
+      currentStatus = next;
+      if (entry !== undefined) {
+        entry.status = next;
+      }
+      for (const subscriber of listeners) {
+        subscriber.onStatus(next);
+      }
+    };
+
+    const openChannel = async (accessToken: string) => {
+      if (disposed || channel !== null || opening) return;
+      opening = true;
+      try {
+        await supabase.realtime.setAuth(accessToken);
+        if (disposed || channel !== null) return;
+
+        channel = supabase
+          .channel(topic, { config: { private: true } })
+          .on("broadcast", { event: "*" }, (rawMessage) => {
+            const parsed = parseSpaceBroadcastEvent(rawMessage);
+            if (parsed === null) return;
+            for (const subscriber of listeners) {
+              subscriber.onEvent(parsed);
+            }
+          })
+          .subscribe((channelStatus) => {
+            if (disposed) return;
+            if (channelStatus === "SUBSCRIBED") {
+              setSharedStatus("subscribed");
+            } else if (
+              channelStatus === "CHANNEL_ERROR" ||
+              channelStatus === "TIMED_OUT" ||
+              channelStatus === "CLOSED"
+            ) {
+              setSharedStatus("error");
+            }
+          });
+      } finally {
+        opening = false;
+      }
+    };
+
+    const connect = async () => {
+      try {
+        const { data, error } = await supabase.auth.getSession();
+        if (disposed) return;
+        if (error !== null) {
+          setSharedStatus("error");
+          return;
+        }
+        const accessToken = data.session?.access_token;
+        if (accessToken === undefined) {
+          setSharedStatus("error");
+          return;
+        }
+        await openChannel(accessToken);
+      } catch {
+        setSharedStatus("error");
+      }
+    };
+
+    const { data: authListener } = supabase.auth.onAuthStateChange((authEvent, session) => {
+      if (disposed) return;
+      if (authEvent === "SIGNED_OUT") {
+        if (channel !== null) {
+          const activeChannel = channel;
+          channel = null;
+          void supabase.removeChannel(activeChannel);
+        }
+        setSharedStatus("idle");
+        return;
+      }
+      if (
+        (authEvent === "TOKEN_REFRESHED" || authEvent === "SIGNED_IN") &&
+        session?.access_token !== undefined
+      ) {
+        void (async () => {
+          try {
+            if (channel === null && !opening) {
+              await openChannel(session.access_token);
+            } else {
+              await supabase.realtime.setAuth(session.access_token);
+            }
+          } catch {
+            setSharedStatus("error");
+          }
+        })();
+      }
+    });
+
+    const dispose = () => {
+      disposed = true;
+      authListener.subscription.unsubscribe();
+      if (channel !== null) {
+        const activeChannel = channel;
+        channel = null;
+        void supabase.removeChannel(activeChannel);
+      }
+      topics.delete(topic);
+    };
+
+    entry = {
+      status: currentStatus,
+      listeners,
+      dispose,
+    };
+    topics.set(topic, entry);
+    void connect();
+  }
+
+  entry.listeners.add(listener);
+  listener.onStatus(entry.status);
+
+  const shared = entry;
+  return () => {
+    shared.listeners.delete(listener);
+    if (shared.listeners.size === 0) {
+      shared.dispose();
+    }
+  };
+}
+
 export function useRealtime(
   spaceId: string | null | undefined,
   onEvent?: (event: SpaceBroadcastEvent) => void,
@@ -25,59 +189,21 @@ export function useRealtime(
   onEventRef.current = onEvent;
 
   useEffect(() => {
+    setLastEvent(null);
     if (spaceId === null || spaceId === undefined || spaceId === "") {
       setStatus("idle");
       return;
     }
 
-    let cancelled = false;
     const supabase = createBrowserSupabase();
-    let channel: ReturnType<typeof supabase.channel> | null = null;
-    setStatus("connecting");
-
-    const connect = async () => {
-      const { data } = await supabase.auth.getSession();
-      if (cancelled) return;
-      const accessToken = data.session?.access_token;
-      if (accessToken === undefined) {
-        setStatus("error");
-        return;
-      }
-
-      await supabase.realtime.setAuth(accessToken);
-      if (cancelled) return;
-
-      const topic = spaceChannelTopic(spaceId);
-      channel = supabase
-        .channel(topic, { config: { private: true } })
-        .on("broadcast", { event: "*" }, (rawMessage) => {
-          const parsed = parseSpaceBroadcastEvent(rawMessage);
-          if (parsed === null) return;
-          setLastEvent(parsed);
-          onEventRef.current?.(parsed);
-        })
-        .subscribe((channelStatus) => {
-          if (cancelled) return;
-          if (channelStatus === "SUBSCRIBED") {
-            setStatus("subscribed");
-          } else if (
-            channelStatus === "CHANNEL_ERROR" ||
-            channelStatus === "TIMED_OUT" ||
-            channelStatus === "CLOSED"
-          ) {
-            setStatus("error");
-          }
-        });
-    };
-
-    void connect();
-
-    return () => {
-      cancelled = true;
-      if (channel !== null) {
-        void supabase.removeChannel(channel);
-      }
-    };
+    const topic = spaceChannelTopic(spaceId);
+    return acquireTopicSubscription(supabase, topic, {
+      onStatus: setStatus,
+      onEvent: (event) => {
+        setLastEvent(event);
+        onEventRef.current?.(event);
+      },
+    });
   }, [spaceId]);
 
   return { status, lastEvent };

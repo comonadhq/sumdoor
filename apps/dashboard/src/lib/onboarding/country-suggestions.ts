@@ -1,3 +1,5 @@
+import { SOURCE_LOCALE } from "@nech/i18n";
+
 export interface CountryOptionRow {
   readonly code: string;
   readonly currencyDefault: string | null;
@@ -75,11 +77,36 @@ export function deriveLocaleAndTimezone({
     }
   }
 
-  const locale = matchedBrowserLocale ?? localeDefault ?? browserLocales[0] ?? "en-GB";
+  const locale = matchedBrowserLocale ?? localeDefault ?? browserLocales[0] ?? SOURCE_LOCALE;
   const tzCandidate = browserTimezone?.trim() ?? "";
   const timezone = tzCandidate !== "" ? tzCandidate : (timezoneDefault ?? "UTC");
 
   return { locale, timezone };
+}
+
+export function resolvePreviewLocale(candidate: string, fallback: string): string {
+  const trimmed = candidate.trim();
+  if (trimmed === "") return fallback;
+  try {
+    const canonical = Intl.getCanonicalLocales(trimmed);
+    const first = canonical[0];
+    if (first === undefined) return fallback;
+    new Intl.NumberFormat(first);
+    return first;
+  } catch {
+    return fallback;
+  }
+}
+
+export function formatSampleNumber(locale: string, value: number): string {
+  try {
+    return new Intl.NumberFormat(locale, {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(value);
+  } catch {
+    return "1,234.50";
+  }
 }
 
 export function formatCountryOptions(

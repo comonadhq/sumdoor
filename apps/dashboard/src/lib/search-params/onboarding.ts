@@ -1,3 +1,4 @@
+import { RELEASED_LOCALES } from "@nech/i18n";
 import { parseAsString, parseAsStringLiteral } from "nuqs/server";
 
 export const ONBOARDING_STEPS = ["home_country", "base_currency"] as const;
@@ -16,6 +17,16 @@ function hasControlChar(value: string): boolean {
   return false;
 }
 
+function isOnboardingPath(pathname: string): boolean {
+  if (pathname === "/onboarding" || pathname.startsWith("/onboarding/")) {
+    return true;
+  }
+  return RELEASED_LOCALES.some(
+    (locale) =>
+      pathname === `/${locale}/onboarding` || pathname.startsWith(`/${locale}/onboarding/`),
+  );
+}
+
 export function sanitizeOnboardingNext(
   raw: string | null | undefined,
   origin: string = FALLBACK_ORIGIN,
@@ -29,7 +40,7 @@ export function sanitizeOnboardingNext(
   try {
     const parsed = new URL(value, origin);
     if (parsed.origin !== new URL(origin).origin) return null;
-    if (parsed.pathname === "/onboarding" || parsed.pathname.startsWith("/onboarding/")) {
+    if (isOnboardingPath(parsed.pathname)) {
       return null;
     }
     return `${parsed.pathname}${parsed.search}${parsed.hash}`;

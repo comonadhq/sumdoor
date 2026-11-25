@@ -3,7 +3,9 @@ import {
   deriveLocaleAndTimezone,
   formatCountryOptions,
   formatCurrencyOptions,
+  formatSampleNumber,
   pickSuggestedCountry,
+  resolvePreviewLocale,
 } from "./country-suggestions";
 
 describe("onboarding country suggestion and formatting [control:onboarding-country]", () => {
@@ -77,5 +79,14 @@ describe("onboarding country suggestion and formatting [control:onboarding-count
     );
     expect(currencies.map((c) => c.code)).toEqual(["GBP", "USD"]);
     expect(currencies[0]?.displayName).toBe("British Pound");
+  });
+
+  test("validates editable preview locale and formats currency-neutral numbers without throwing", () => {
+    expect(resolvePreviewLocale("de-de", "en-GB")).toBe("de-DE");
+    expect(resolvePreviewLocale("en-", "en-GB")).toBe("en-GB");
+    expect(resolvePreviewLocale("e", "en-GB")).toBe("en-GB");
+    expect(resolvePreviewLocale("", "en-GB")).toBe("en-GB");
+    expect(formatSampleNumber("de-DE", 1234.5)).toBe("1.234,50");
+    expect(formatSampleNumber("en-GB", 1234.5)).toBe("1,234.50");
   });
 });

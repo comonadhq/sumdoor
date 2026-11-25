@@ -31,6 +31,7 @@ export function SettingsGeneralForm({
   readonly currencies: readonly FormattedCurrencyOption[];
 }) {
   const t = useTranslations("settings.general");
+  const tOnboarding = useTranslations("onboarding");
   const trpc = useTRPC();
 
   const [fullName, setFullName] = useState(initialFullName ?? "");
@@ -91,6 +92,11 @@ export function SettingsGeneralForm({
               focusRing,
             )}
           >
+            {homeCountry === "" ? (
+              <option value="" disabled>
+                {tOnboarding("homeCountry.countryPlaceholder")}
+              </option>
+            ) : null}
             {countries.map((country) => (
               <option key={country.code} value={country.code}>
                 {country.displayName}
@@ -129,6 +135,11 @@ export function SettingsGeneralForm({
               focusRing,
             )}
           >
+            {baseCurrency === "" ? (
+              <option value="" disabled>
+                {tOnboarding("baseCurrency.currencyPlaceholder")}
+              </option>
+            ) : null}
             {currencies.map((currency) => (
               <option key={currency.code} value={currency.code}>
                 {currency.displayName} ({currency.code})

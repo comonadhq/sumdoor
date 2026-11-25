@@ -11,12 +11,16 @@ import { useEffect, useMemo, useState } from "react";
 import {
   deriveLocaleAndTimezone,
   type FormattedCountryOption,
+  type FormattedCurrencyOption,
+  formatSampleNumber,
   pickSuggestedCountry,
+  resolvePreviewLocale,
 } from "../../../lib/onboarding/country-suggestions";
 import { useTRPC } from "../../../trpc/client";
 
 const SAMPLE_DATE = new Date("2026-10-15T12:00:00.000Z");
 const SAMPLE_AMOUNT_MINOR = 123_450;
+const SAMPLE_DECIMAL_NUMBER = 1_234.5;
 
 function formatSampleDate(locale: string, timezone: string): string {
   try {
@@ -29,8 +33,15 @@ function formatSampleDate(locale: string, timezone: string): string {
   }
 }
 
+export interface HomeCountryCompletion {
+  readonly countryCode: string;
+  readonly locale: string | null;
+  readonly timezone: string | null;
+}
+
 export function HomeCountryStep({
   countries,
+  currencies,
   ipCountryHeader,
   initialCountry,
   initialLocale,
@@ -38,11 +49,12 @@ export function HomeCountryStep({
   onComplete,
 }: {
   readonly countries: readonly FormattedCountryOption[];
+  readonly currencies: readonly FormattedCurrencyOption[];
   readonly ipCountryHeader: string | null;
   readonly initialCountry: string | null;
   readonly initialLocale: string | null;
   readonly initialTimezone: string | null;
-  readonly onComplete: (countryCode: string) => void;
+  readonly onComplete: (result: HomeCountryCompletion) => void;
 }) {
   const t = useTranslations("onboarding");
   const copyLocale = useLocale();
@@ -81,6 +93,10 @@ export function HomeCountryStep({
   const countryByCode = useMemo(
     () => new Map(countries.map((country) => [country.code, country])),
     [countries],
+  );
+  const currencyByCode = useMemo(
+    () => new Map(currencies.map((currency) => [currency.code, currency])),
+    [currencies],
   );
 
   const suggestedCode = useMemo(
@@ -125,21 +141,30 @@ export function HomeCountryStep({
     event.preventDefault();
     if (selectedCountry === "") return;
     setErrorMessage(null);
+    const trimmedLocale = locale.trim();
+    const trimmedTimezone = timezone.trim();
     try {
       await updateProfile.mutateAsync({
         homeCountry: selectedCountry,
-        ...(locale.trim() !== "" ? { locale: locale.trim() } : {}),
-        ...(timezone.trim() !== "" ? { timezone: timezone.trim() } : {}),
+        ...(trimmedLocale !== "" ? { locale: trimmedLocale } : {}),
+        ...(trimmedTimezone !== "" ? { timezone: trimmedTimezone } : {}),
       });
-      onComplete(selectedCountry);
+      onComplete({
+        countryCode: selectedCountry,
+        locale: trimmedLocale !== "" ? trimmedLocale : null,
+        timezone: trimmedTimezone !== "" ? trimmedTimezone : null,
+      });
     } catch {
       setErrorMessage(t("error.saveFailed"));
     }
   };
 
-  const effectiveLocale = locale.trim() !== "" ? locale.trim() : copyLocale;
+  const previewLocale = resolvePreviewLocale(locale, copyLocale);
   const effectiveTimezone = timezone.trim() !== "" ? timezone.trim() : "UTC";
-  const sampleCurrencyCode = selectedOption?.currencyDefault ?? "GBP";
+  const sampleCurrency =
+    selectedOption?.currencyDefault !== null && selectedOption?.currencyDefault !== undefined
+      ? currencyByCode.get(selectedOption.currencyDefault)
+      : undefined;
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6" data-slot="onboarding-home-country">
@@ -201,17 +226,24 @@ export function HomeCountryStep({
           <div className="grid grid-cols-2 gap-3 text-sm">
             <div>
               <p className="text-xs text-muted-foreground">{t("homeCountry.sampleDateLabel")}</p>
-              <p className="font-medium">{formatSampleDate(effectiveLocale, effectiveTimezone)}</p>
+              <p className="font-medium">{formatSampleDate(previewLocale, effectiveTimezone)}</p>
             </div>
             <div>
               <p className="text-xs text-muted-foreground">{t("homeCountry.sampleAmountLabel")}</p>
-              <p className="font-medium">
-                <Amount
-                  amountMinor={SAMPLE_AMOUNT_MINOR}
-                  currency={{ code: sampleCurrencyCode, exponent: 2 }}
-                  locale={effectiveLocale}
-                  signedLabel={({ amount }) => amount}
-                />
+              <p className="font-medium" data-slot="onboarding-sample-number">
+                {sampleCurrency !== undefined ? (
+                  <Amount
+                    amountMinor={SAMPLE_AMOUNT_MINOR}
+                    currency={{ code: sampleCurrency.code, exponent: sampleCurrency.exponent }}
+                    locale={previewLocale}
+                    sign="never"
+                    signedLabel={({ amount }) => amount}
+                  />
+                ) : (
+                  <span className="tabular-nums">
+                    {formatSampleNumber(previewLocale, SAMPLE_DECIMAL_NUMBER)}
+                  </span>
+                )}
               </p>
             </div>
           </div>

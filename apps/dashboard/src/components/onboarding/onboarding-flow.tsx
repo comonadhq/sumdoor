@@ -36,6 +36,8 @@ export function OnboardingFlow({
   const router = useRouter();
   const { step, setStep, safeNext } = useOnboardingStep(initialStep);
   const [chosenCountry, setChosenCountry] = useState<string | null>(initialCountry);
+  const [chosenLocale, setChosenLocale] = useState<string | null>(initialLocale);
+  const [chosenTimezone, setChosenTimezone] = useState<string | null>(initialTimezone);
 
   const defaultCurrency = useMemo(() => {
     if (initialCurrency !== null) return initialCurrency;
@@ -58,12 +60,15 @@ export function OnboardingFlow({
         {step === "home_country" ? (
           <HomeCountryStep
             countries={countries}
+            currencies={currencies}
             ipCountryHeader={ipCountryHeader}
             initialCountry={chosenCountry}
-            initialLocale={initialLocale}
-            initialTimezone={initialTimezone}
-            onComplete={(countryCode) => {
+            initialLocale={chosenLocale}
+            initialTimezone={chosenTimezone}
+            onComplete={({ countryCode, locale, timezone }) => {
               setChosenCountry(countryCode);
+              setChosenLocale(locale);
+              setChosenTimezone(timezone);
               void setStep("base_currency");
             }}
           />

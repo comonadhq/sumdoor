@@ -26,7 +26,9 @@ export function WidgetSlot({ widget }: { readonly widget: WidgetDefinition }) {
     >
       <header className="flex items-center justify-between gap-2">
         <h2 className="text-sm font-medium text-foreground">{t(widget.titleKey)}</h2>
-        <StatusChip word={t("shell.home.widgets.notAvailable")} variant="neutral" />
+        {widget.render === null ? (
+          <StatusChip word={t("status.notAvailable")} variant="neutral" />
+        ) : null}
       </header>
 
       {widget.render !== null ? (
