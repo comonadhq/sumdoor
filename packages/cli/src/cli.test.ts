@@ -483,13 +483,13 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
 
     const winCmd = browserOpenCommand(
       "win32",
-      "https://app.nech.test/oauth/authorize?client_id=1&state=2",
+      'https://app.nech.test/oauth/authorize?client_id=1&state="2 3"',
     );
     expect(winCmd.command).not.toBe("cmd");
     expect(winCmd.command).toBe("rundll32.exe");
     expect(winCmd.args).toEqual([
       "url.dll,FileProtocolHandler",
-      "https://app.nech.test/oauth/authorize?client_id=1&state=2",
+      "https://app.nech.test/oauth/authorize?client_id=1&state=%222%203%22",
     ]);
   });
 

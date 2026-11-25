@@ -153,7 +153,7 @@ export function browserOpenCommand(
   platform: NodeJS.Platform,
   url: string,
 ): Readonly<{ readonly command: string; readonly args: readonly string[] }> {
-  const safeUrl = validateOAuthUrl(url, "authorization_endpoint");
+  const safeUrl = new URL(validateOAuthUrl(url, "authorization_endpoint")).toString();
   if (platform === "darwin") {
     return { command: "open", args: [safeUrl] };
   }
