@@ -75,11 +75,24 @@ Configure(e, k, r, m) ==
   /\ committed' = FALSE
   /\ UNCHANGED <<txOpen, dispatchedBeforeCommit, inlineRanProdRouted, callApiInExplicitTx, cronFlag, cronRan, dbLimit>>
 
-CommitAndDispatch ==
+CommitWindow ==
+  /\ ~committed
   /\ committed' = TRUE
-  /\ inlineRanProdRouted' = FALSE
-  /\ dispatchedBeforeCommit' = FALSE
-  /\ UNCHANGED <<env, hasKey, routed, txMode, txOpen, callApiInExplicitTx, cronFlag, cronRan, dbLimit>>
+  /\ UNCHANGED <<env, hasKey, routed, txMode, txOpen, dispatchedBeforeCommit, inlineRanProdRouted, callApiInExplicitTx, cronFlag, cronRan, dbLimit>>
+
+DispatchInline ==
+  /\ committed
+  /\ ~(env = "prod" /\ routed /\ ~hasKey)
+  /\ inlineRanProdRouted' = (env = "prod" /\ routed /\ ~hasKey)
+  /\ dispatchedBeforeCommit' = ~committed
+  /\ UNCHANGED <<env, hasKey, routed, txMode, txOpen, committed, callApiInExplicitTx, cronFlag, cronRan, dbLimit>>
+
+DispatchTrigger ==
+  /\ committed
+  /\ routed
+  /\ hasKey
+  /\ dispatchedBeforeCommit' = ~committed
+  /\ UNCHANGED <<env, hasKey, routed, txMode, txOpen, committed, inlineRanProdRouted, callApiInExplicitTx, cronFlag, cronRan, dbLimit>>
 
 EnterExplicitTx ==
   /\ txMode = "explicit"
@@ -104,13 +117,21 @@ RunCron(flag) ==
   /\ cronRan' = (flag = "true")
   /\ UNCHANGED <<env, hasKey, routed, txMode, txOpen, committed, dispatchedBeforeCommit, inlineRanProdRouted, callApiInExplicitTx, dbLimit>>
 
+AttachDbLimit(limit) ==
+  /\ limit \in 1..10
+  /\ dbLimit' = limit
+  /\ UNCHANGED <<env, hasKey, routed, txMode, txOpen, committed, dispatchedBeforeCommit, inlineRanProdRouted, callApiInExplicitTx, cronFlag, cronRan>>
+
 Next ==
   \/ \E e \in Envs, k \in BOOLEAN, r \in BOOLEAN, m \in TxModes : Configure(e, k, r, m)
-  \/ CommitAndDispatch
+  \/ CommitWindow
+  \/ DispatchInline
+  \/ DispatchTrigger
   \/ EnterExplicitTx
   \/ ExitExplicitTx
   \/ CallApi
   \/ \E flag \in CronFlags : RunCron(flag)
+  \/ \E limit \in 1..10 : AttachDbLimit(limit)
 
 Spec == Init /\ [][Next]_vars
 
