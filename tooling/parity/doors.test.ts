@@ -19,6 +19,7 @@ function makeProc(
     hasRest: true,
     restMethod: "GET",
     restPath: "/items",
+    restBinary: false,
     hasMcp: true,
     mcpTool: "items_list",
     scope: "profile.read",
@@ -97,6 +98,7 @@ describe("[control:B05-PARITY-DOORS] strict four-door parity gate (ADR 0006 D7, 
         makeProc({
           path: "documents.download",
           restPath: "/documents/{id}/download",
+          restBinary: true,
           mcpTool: "documents_download",
           scope: "documents.read",
         }),
@@ -231,6 +233,7 @@ describe("[control:B05-PARITY-DOORS] strict four-door parity gate (ADR 0006 D7, 
           path: "billing.invoice.download",
           restMethod: "GET",
           restPath: "/billing/invoices/{id}/download",
+          restBinary: true,
           mcpTool: "billing_invoice_download",
           scope: "billing.read",
         }),
@@ -251,5 +254,52 @@ describe("[control:B05-PARITY-DOORS] strict four-door parity gate (ADR 0006 D7, 
     expect(downloadRow?.reason).toContain("binary_deviation");
     expect(previewRow?.reason).toContain("invoice portal");
     expect(result.problems).toEqual([]);
+  });
+
+  test("rejects duplicate CLI command strings and enforces rest.binary <-> binary_deviation alignment", () => {
+    const result = evaluateDoorParity({
+      portalOnly: [
+        {
+          procedure: "files.download",
+          kind: "binary_deviation",
+          reason: "REST streams binary bytes",
+          lands: "B19",
+        },
+      ],
+      cliCommands: [
+        {
+          operationId: "files.download",
+          command: "files get",
+          method: "GET",
+          path: "/files/{id}",
+          scope: "profile.read",
+        },
+        {
+          operationId: "files.export",
+          command: "files get",
+          method: "GET",
+          path: "/files/export",
+          scope: "profile.read",
+        },
+      ],
+      procedures: [
+        makeProc({
+          path: "files.download",
+          restPath: "/files/{id}",
+          mcpTool: "files_download",
+          restBinary: false,
+        }),
+        makeProc({
+          path: "files.export",
+          restPath: "/files/export",
+          mcpTool: "files_export",
+          restBinary: true,
+        }),
+      ],
+    });
+
+    expect(result.problems.some((p) => p.includes('duplicate CLI command "files get"'))).toBe(true);
+    expect(result.rows.find((r) => r.procedure === "files.download")?.verdict).toBe("gap");
+    expect(result.rows.find((r) => r.procedure === "files.export")?.verdict).toBe("gap");
   });
 });

@@ -34,6 +34,7 @@ export type ProcedureSummary = Readonly<{
   readonly hasRest: boolean;
   readonly restMethod?: string | undefined;
   readonly restPath?: string | undefined;
+  readonly restBinary: boolean;
   readonly hasMcp: boolean;
   readonly mcpTool?: string | undefined;
   readonly scope?: string | undefined;
@@ -110,6 +111,7 @@ export function extractProcedures(
       hasRest: meta.rest !== undefined,
       restMethod: meta.rest?.method,
       restPath: meta.rest?.path,
+      restBinary: meta.rest?.binary === true,
       hasMcp: meta.mcp !== undefined,
       mcpTool: meta.mcp?.tool,
       scope: meta.scope,
@@ -150,6 +152,7 @@ export function evaluateDoorParity(input: {
   readonly cliCommands: readonly CliCommandEntry[];
 }): ParityResult {
   const cliByOp = new Map<string, CliCommandEntry>();
+  const cliByCommand = new Map<string, string>();
   const problems: string[] = [];
 
   for (const entry of input.cliCommands) {
@@ -157,6 +160,14 @@ export function evaluateDoorParity(input: {
       problems.push(`duplicate CLI command inventory row for ${entry.operationId}`);
     }
     cliByOp.set(entry.operationId, entry);
+    const existingOp = cliByCommand.get(entry.command);
+    if (existingOp !== undefined && existingOp !== entry.operationId) {
+      problems.push(
+        `duplicate CLI command "${entry.command}" mapped by both ${existingOp} and ${entry.operationId}`,
+      );
+    } else {
+      cliByCommand.set(entry.command, entry.operationId);
+    }
   }
 
   const counts: Record<ParityVerdict, number> = {
@@ -205,6 +216,9 @@ export function evaluateDoorParity(input: {
       } else if (!proc.hasRest) {
         verdict = "gap";
         reason = "binary_deviation procedure is missing REST descriptor";
+      } else if (!proc.restBinary) {
+        verdict = "gap";
+        reason = "binary_deviation procedure must declare rest.binary: true";
       } else if (!proc.hasMcp) {
         verdict = "rest only";
         reason = "REST descriptor has no MCP tool";
@@ -216,7 +230,10 @@ export function evaluateDoorParity(input: {
         reason = `binary_deviation: ${portalRow.reason}`;
       }
     } else {
-      if (!proc.hasRest && !proc.hasMcp) {
+      if (proc.restBinary) {
+        verdict = "gap";
+        reason = "rest.binary: true requires a binary_deviation row in PORTAL_ONLY";
+      } else if (!proc.hasRest && !proc.hasMcp) {
         verdict = "gap";
         reason = "tRPC procedure has no REST/MCP/CLI door and no PORTAL_ONLY row";
       } else if (proc.hasRest && !proc.hasMcp) {
