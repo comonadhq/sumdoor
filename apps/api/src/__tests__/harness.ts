@@ -201,6 +201,7 @@ export function contextFor(
     internalKeyPresented: undefined,
     internalApiKey: undefined,
   },
+  evictCredential: (credentialHash: string) => void = () => {},
 ): Context {
-  return { database, principal, requestId: "test-request", ...internal };
+  return { database, principal, requestId: "test-request", evictCredential, ...internal };
 }

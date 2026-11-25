@@ -120,10 +120,12 @@ export function createPrincipalResolver(deps: {
   readonly database: Database;
   readonly jwks: JWTVerifyGetKey | null;
   readonly now?: () => number;
+  readonly cacheTtlMs?: number;
 }): PrincipalLookups {
   const { database, jwks } = deps;
   const now = deps.now ?? Date.now;
-  const lookups = { max: LOOKUP_MAX_ENTRIES, ttlMs: LOOKUP_TTL_MS, now };
+  const ttlMs = deps.cacheTtlMs ?? LOOKUP_TTL_MS;
+  const lookups = { max: LOOKUP_MAX_ENTRIES, ttlMs, now };
   const credentials: ApiKeyCache = createLruCache(lookups);
   const users: UserCache = createLruCache(lookups);
   const stamped = createLruCache<string, true>({ ...lookups, ttlMs: LAST_USED_EVERY_MS });

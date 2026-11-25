@@ -9,7 +9,10 @@ export type Context = {
   readonly principal: SpacePrincipal | null;
   readonly internalKeyPresented: string | undefined;
   readonly internalApiKey: string | undefined;
+  readonly evictCredential: (credentialHash: string) => void;
 };
+
+const NOOP_EVICT = () => {};
 
 export function createContext(input: {
   readonly database: Database;
@@ -17,6 +20,7 @@ export function createContext(input: {
   readonly principal: SpacePrincipal | null;
   readonly request: Request;
   readonly internalApiKey: string | undefined;
+  readonly evictCredential?: (credentialHash: string) => void;
 }): Context {
   return {
     database: input.database,
@@ -24,5 +28,6 @@ export function createContext(input: {
     principal: input.principal,
     internalKeyPresented: input.request.headers.get("x-internal-key") ?? undefined,
     internalApiKey: input.internalApiKey,
+    evictCredential: input.evictCredential ?? NOOP_EVICT,
   };
 }

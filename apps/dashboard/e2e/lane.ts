@@ -20,6 +20,7 @@ const LaneEnv = z.object({
 const LaneStatus = z.object({
   API_URL: z.url({ protocol: /^http$/ }),
   DB_URL: z.string().min(1),
+  PUBLISHABLE_KEY: z.string().min(1),
   SECRET_KEY: z.string().min(1),
   MAILPIT_URL: z.url({ protocol: /^http$/ }),
 });
@@ -29,6 +30,7 @@ export type Lane = {
   readonly api: URL;
   readonly supabase: URL;
   readonly dbUrl: string;
+  readonly publishableKey: string;
   readonly secretKey: string;
   readonly mailpit: URL;
 };
@@ -65,6 +67,7 @@ export function lane(): Lane {
     api: laneApi,
     supabase: api,
     dbUrl: stack.DB_URL,
+    publishableKey: stack.PUBLISHABLE_KEY,
     secretKey: stack.SECRET_KEY,
     mailpit: new URL(stack.MAILPIT_URL),
   };

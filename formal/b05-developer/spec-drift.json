@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "specs": ["formal/b05-developer/contract.md"],
+  "tests": [
+    "apps/api/src/__tests__/ladder.test.ts",
+    "apps/api/src/__tests__/api-keys.test.ts",
+    "apps/dashboard/src/components/developer/scope-presets.test.ts"
+  ],
+  "links": [
+    { "criterion": "DS-8", "controls": ["DS-8"] },
+    { "criterion": "B05-S6", "controls": ["B05-S6"] },
+    { "criterion": "developer-presets", "controls": ["developer-presets"] }
+  ],
+  "exemptions": []
+}

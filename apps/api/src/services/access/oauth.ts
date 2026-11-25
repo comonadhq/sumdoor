@@ -726,7 +726,7 @@ export async function decideAuthorization(
   return { ok: true, redirectUrl: redirect.toString() };
 }
 
-async function lockClientGrant(
+export async function lockClientGrant(
   service: Parameters<Parameters<typeof asService>[2]>[0],
   clientId: string,
   userId: string,

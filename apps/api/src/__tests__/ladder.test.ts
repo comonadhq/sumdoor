@@ -12,6 +12,7 @@ import {
 import { TRPCError } from "@trpc/server";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
+import { afterMutation } from "../api/after-mutation";
 import { type ErrorBody, errorBody } from "../api/errors";
 import type { ApiKeyPrincipal, OAuthPrincipal, SpacePrincipal } from "../api/resolve-principal";
 import { rlsContextStatement } from "../api/roles";
@@ -187,12 +188,44 @@ const fixture = router({
     .input(KEY_NAME)
     .mutation(async ({ ctx, input }) => {
       await mintKey(ctx.db, ctx.principal, input.name);
+      await afterMutation(ctx, {
+        targetKind: "api_key",
+        targetId: input.name,
+        before: null,
+        after: { name: input.name },
+      });
+    }),
+  unauditedMint: privilegedProcedure
+    .meta({ scope: WRITE })
+    .input(KEY_NAME)
+    .mutation(async ({ ctx, input }) => {
+      await mintKey(ctx.db, ctx.principal, input.name);
+    }),
+  auditedThenUnauditedMint: privilegedProcedure
+    .meta({ scope: WRITE })
+    .input(KEY_NAME)
+    .mutation(async ({ ctx, input }) => {
+      await mintKey(ctx.db, ctx.principal, input.name);
+      await afterMutation(ctx, {
+        targetKind: "api_key",
+        targetId: input.name,
+        before: null,
+        after: { name: input.name },
+      });
+      ctx.onAfterCommit(() => ctx.evictCredential(`evict:${input.name}`));
+      await mintKey(ctx.db, ctx.principal, `${input.name}-second`);
     }),
   mintInQuery: privilegedProcedure.input(KEY_NAME).query(async ({ ctx, input }) => {
     await mintKey(ctx.db, ctx.principal, input.name);
   }),
   mintThenFail: privilegedProcedure.input(KEY_NAME).mutation(async ({ ctx, input }) => {
     await mintKey(ctx.db, ctx.principal, input.name);
+    await afterMutation(ctx, {
+      targetKind: "api_key",
+      targetId: input.name,
+      before: null,
+      after: { name: input.name },
+    });
     throw new Error("after the write");
   }),
   internalSettings: internalProcedure.query(({ ctx }) => settingsOf(ctx.db)),
@@ -640,9 +673,56 @@ describe("privilegedProcedure", () => {
     },
   );
 
-  test("admits a write by a User at AAL2", async () => {
-    await callerFor(contextFor(database, ownerAal2())).mint({ name: "ladder-aal2" });
+  test("admits a write by a User at AAL2 with afterMutation and records an audit row", async () => {
+    const requestId = crypto.randomUUID();
+    await callerFor({ ...contextFor(database, ownerAal2()), requestId }).mint({
+      name: "ladder-aal2",
+    });
     expect(await keysNamed("ladder-aal2")).toBe(1);
+    expect(await auditRowsOf(requestId)).toEqual([
+      {
+        admin_id: null,
+        capability: null,
+        door: "mint",
+        target_kind: "api_key",
+        target_id: "ladder-aal2",
+        space_id: owner.spaceId,
+        before: null,
+        after: `{"name": "ladder-aal2", "actorUserId": "${OWNER_ID}"}`,
+      },
+    ]);
+  });
+
+  test("refuses and rolls back a write that leaves no afterMutation audit row [control:DS-8]", async () => {
+    const requestId = crypto.randomUUID();
+    const caller = callerFor({ ...contextFor(database, ownerAal2()), requestId });
+
+    expect(await refusal(caller.unauditedMint({ name: "ladder-unaudited-key" }))).toEqual(INTERNAL);
+    expect(await keysNamed("ladder-unaudited-key")).toBe(0);
+    expect(await auditRowsOf(requestId)).toEqual([]);
+  });
+
+  test("refuses and rolls back an unaudited write after afterMutation without firing onAfterCommit or telemetry", async () => {
+    const requestId = crypto.randomUUID();
+    const evicted: string[] = [];
+    const infoLog = spyOn(console, "info").mockImplementation(() => {});
+    try {
+      const caller = callerFor({
+        ...contextFor(database, ownerAal2(), undefined, (hash) => evicted.push(hash)),
+        requestId,
+      });
+
+      expect(
+        await refusal(caller.auditedThenUnauditedMint({ name: "ladder-after-audit" })),
+      ).toEqual(INTERNAL);
+      expect(await keysNamed("ladder-after-audit")).toBe(0);
+      expect(await keysNamed("ladder-after-audit-second")).toBe(0);
+      expect(await auditRowsOf(requestId)).toEqual([]);
+      expect(evicted).toEqual([]);
+      expect(infoLog).not.toHaveBeenCalled();
+    } finally {
+      infoLog.mockRestore();
+    }
   });
 
   test("a query runs read only: a write by a User at AAL1 is refused 25006 and leaves no row", async () => {

@@ -1,177 +1,168 @@
 {
   "version": 1,
-  "change": "B06/S5 realtime Broadcast, onboarding flow and requireOnboarded gate, and chat-first home placeholder",
-  "base": "890935f410134537b0dc6dcaea4a3a230747e02a",
+  "change": "B05/S6 developer.* Doors, privilegedProcedure DS-8 commit refusal and afterMutation, and Settings > Developer UI",
+  "base": "eed5e912c04d5244ac6ab53a2f8bda6df16e1967",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "onboarding-gate",
+      "obligation": "DS-8",
       "modelRefs": [
-        "UnonboardedAlwaysRedirected",
-        "UnsafeNextDropped",
-        "OnboardedRequiresCountryAndCurrency",
-        "PrivateBroadcastIsolated"
+        "NoUnauditedCommit",
+        "RevokedNeverCached",
+        "SecretNeverVisibleWhenRevoked",
+        "NoForeignCredentialAccess",
+        "Aal2RequiredForPrivilegedWrite"
       ]
     },
     {
-      "path": "formal/b06-onboarding/*",
-      "obligation": "onboarding-gate",
+      "path": "formal/b05-developer/*",
+      "obligation": "DS-8",
       "modelRefs": [
-        "UnonboardedAlwaysRedirected",
-        "UnsafeNextDropped",
-        "OnboardedRequiresCountryAndCurrency",
-        "PrivateBroadcastIsolated"
+        "NoUnauditedCommit",
+        "RevokedNeverCached",
+        "SecretNeverVisibleWhenRevoked",
+        "NoForeignCredentialAccess",
+        "Aal2RequiredForPrivilegedWrite"
       ]
     },
     {
-      "path": "docs/adr/0010-adr-process.md",
-      "obligation": "onboarding-gate",
-      "modelRefs": [
-        "UnonboardedAlwaysRedirected",
-        "UnsafeNextDropped",
-        "OnboardedRequiresCountryAndCurrency",
-        "PrivateBroadcastIsolated"
-      ]
+      "path": "docs/adr/*",
+      "obligation": "DS-8",
+      "modelRefs": ["NoUnauditedCommit", "Aal2RequiredForPrivilegedWrite"]
     },
     {
-      "path": "docs/product/blocks/B06.md",
-      "obligation": "onboarding-gate",
-      "modelRefs": [
-        "UnonboardedAlwaysRedirected",
-        "UnsafeNextDropped",
-        "OnboardedRequiresCountryAndCurrency",
-        "PrivateBroadcastIsolated"
-      ]
+      "path": "docs/product/blocks/B05.md",
+      "obligation": "DS-8",
+      "modelRefs": ["NoUnauditedCommit", "RevokedNeverCached"]
     },
     {
-      "path": "docs/product/pending/alex-b06-s5-realtime-onboarding-home.md",
-      "obligation": "onboarding-gate",
-      "modelRefs": ["UnonboardedAlwaysRedirected"]
+      "path": "docs/product/pending/alex-b05-s6-developer-settings.md",
+      "obligation": "DS-8",
+      "modelRefs": ["NoUnauditedCommit"]
     },
     {
-      "path": "packages/supabase/package.json",
-      "obligation": "realtime-broadcast",
-      "modelRefs": ["PrivateBroadcastIsolated"]
+      "path": "bun.lock",
+      "obligation": "developer-presets",
+      "modelRefs": ["NoForeignCredentialAccess"]
     },
     {
-      "path": "packages/supabase/src/realtime.ts",
-      "obligation": "realtime-broadcast",
-      "modelRefs": ["PrivateBroadcastIsolated"]
+      "path": "packages/permissions/src/scopes.ts",
+      "obligation": "developer-presets",
+      "modelRefs": ["NoForeignCredentialAccess"]
+    },
+    {
+      "path": "packages/supabase/supabase/*",
+      "obligation": "DS-8",
+      "modelRefs": ["Aal2RequiredForPrivilegedWrite"]
     },
     {
       "path": "packages/i18n/messages/en-GB/*",
-      "obligation": "onboarding-country",
-      "modelRefs": ["OnboardedRequiresCountryAndCurrency"]
+      "obligation": "developer-presets",
+      "modelRefs": ["SecretNeverVisibleWhenRevoked"]
     },
     {
-      "path": "packages/i18n/src/namespaces.ts",
-      "obligation": "onboarding-country",
-      "modelRefs": ["OnboardedRequiresCountryAndCurrency"]
+      "path": "apps/api/src/api/*",
+      "obligation": "DS-8",
+      "modelRefs": ["NoUnauditedCommit", "RevokedNeverCached"]
+    },
+    {
+      "path": "apps/api/src/app.ts",
+      "obligation": "DS-8",
+      "modelRefs": ["RevokedNeverCached"]
+    },
+    {
+      "path": "apps/api/src/services/platform/audit.ts",
+      "obligation": "DS-8",
+      "modelRefs": ["NoUnauditedCommit"]
+    },
+    {
+      "path": "apps/api/src/services/access/api-keys.ts",
+      "obligation": "B05-S6",
+      "modelRefs": ["NoUnauditedCommit", "RevokedNeverCached", "NoForeignCredentialAccess"]
+    },
+    {
+      "path": "apps/api/src/services/access/oauth.ts",
+      "obligation": "B05-S6",
+      "modelRefs": ["RevokedNeverCached", "NoForeignCredentialAccess"]
+    },
+    {
+      "path": "apps/api/src/trpc/*",
+      "obligation": "DS-8",
+      "modelRefs": ["NoUnauditedCommit", "Aal2RequiredForPrivilegedWrite", "RevokedNeverCached"]
+    },
+    {
+      "path": "apps/api/src/trpc/routers/*",
+      "obligation": "B05-S6",
+      "modelRefs": ["RevokedNeverCached", "NoForeignCredentialAccess"]
+    },
+    {
+      "path": "apps/api/src/__tests__/*",
+      "obligation": "B05-S6",
+      "modelRefs": [
+        "NoUnauditedCommit",
+        "RevokedNeverCached",
+        "NoForeignCredentialAccess",
+        "Aal2RequiredForPrivilegedWrite"
+      ]
+    },
+    {
+      "path": "apps/dashboard/package.json",
+      "obligation": "developer-presets",
+      "modelRefs": ["NoForeignCredentialAccess"]
+    },
+    {
+      "path": "apps/dashboard/src/components/developer/*",
+      "obligation": "developer-presets",
+      "modelRefs": ["SecretNeverVisibleWhenRevoked", "Aal2RequiredForPrivilegedWrite"]
+    },
+    {
+      "path": "apps/dashboard/src/app/[locale]/(app)/(sidebar)/settings/developer/*",
+      "obligation": "developer-presets",
+      "modelRefs": ["Aal2RequiredForPrivilegedWrite", "NoForeignCredentialAccess"]
     },
     {
       "path": "apps/dashboard/e2e/*",
-      "obligation": "onboarding-gate",
+      "obligation": "B05-S6",
       "modelRefs": [
-        "UnonboardedAlwaysRedirected",
-        "UnsafeNextDropped",
-        "OnboardedRequiresCountryAndCurrency",
-        "PrivateBroadcastIsolated"
+        "RevokedNeverCached",
+        "SecretNeverVisibleWhenRevoked",
+        "Aal2RequiredForPrivilegedWrite"
       ]
     },
     {
       "path": "apps/dashboard/e2e/screens/*",
-      "obligation": "onboarding-gate",
-      "modelRefs": ["UnonboardedAlwaysRedirected"]
-    },
-    {
-      "path": "apps/dashboard/src/proxy.ts",
-      "obligation": "onboarding-gate",
-      "modelRefs": ["UnonboardedAlwaysRedirected", "UnsafeNextDropped"]
-    },
-    {
-      "path": "apps/dashboard/src/trpc/server.tsx",
-      "obligation": "onboarding-gate",
-      "modelRefs": ["UnonboardedAlwaysRedirected"]
-    },
-    {
-      "path": "apps/dashboard/src/hooks/*",
-      "obligation": "realtime-broadcast",
-      "modelRefs": ["PrivateBroadcastIsolated", "UnsafeNextDropped"]
-    },
-    {
-      "path": "apps/dashboard/src/lib/search-params/*",
-      "obligation": "onboarding-next",
-      "modelRefs": ["UnsafeNextDropped"]
-    },
-    {
-      "path": "apps/dashboard/src/lib/onboarding/*",
-      "obligation": "onboarding-gate",
-      "modelRefs": [
-        "UnonboardedAlwaysRedirected",
-        "UnsafeNextDropped",
-        "OnboardedRequiresCountryAndCurrency"
-      ]
-    },
-    {
-      "path": "apps/dashboard/src/components/*",
-      "obligation": "realtime-broadcast",
-      "modelRefs": ["PrivateBroadcastIsolated"]
-    },
-    {
-      "path": "apps/dashboard/src/components/*/*",
-      "obligation": "onboarding-country",
-      "modelRefs": ["OnboardedRequiresCountryAndCurrency", "UnsafeNextDropped"]
-    },
-    {
-      "path": "apps/dashboard/src/components/*/*/*",
-      "obligation": "onboarding-country",
-      "modelRefs": ["OnboardedRequiresCountryAndCurrency"]
-    },
-    {
-      "path": "apps/dashboard/src/app/[locale]/(app)/(sidebar)/*",
-      "obligation": "onboarding-gate",
-      "modelRefs": ["UnonboardedAlwaysRedirected", "PrivateBroadcastIsolated"]
-    },
-    {
-      "path": "apps/dashboard/src/app/[locale]/(app)/(sidebar)/settings/general/*",
-      "obligation": "onboarding-country",
-      "modelRefs": ["OnboardedRequiresCountryAndCurrency"]
-    },
-    {
-      "path": "apps/dashboard/src/app/[locale]/(app)/oauth/authorize/*",
-      "obligation": "onboarding-gate",
-      "modelRefs": ["UnonboardedAlwaysRedirected", "UnsafeNextDropped"]
-    },
-    {
-      "path": "apps/dashboard/src/app/[locale]/(app)/onboarding/*",
-      "obligation": "onboarding-country",
-      "modelRefs": ["OnboardedRequiresCountryAndCurrency", "UnsafeNextDropped"]
+      "obligation": "developer-presets",
+      "modelRefs": ["SecretNeverVisibleWhenRevoked"]
     }
   ],
   "domain": {
     "context": "Access and tenancy",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "apps/dashboard/src/lib/onboarding/require-onboarded.ts",
-      "symbol": "resolveOnboardingRedirect"
+      "path": "apps/api/src/services/access/api-keys.ts",
+      "symbol": "createApiKey"
     },
-    "terms": ["Space", "User", "Onboarding"],
+    "terms": ["Space", "User", "Door"],
     "invariants": [
       {
-        "name": "UnonboardedAlwaysRedirected",
-        "modelRef": "UnonboardedAlwaysRedirected"
+        "name": "NoUnauditedCommit",
+        "modelRef": "NoUnauditedCommit"
       },
       {
-        "name": "UnsafeNextDropped",
-        "modelRef": "UnsafeNextDropped"
+        "name": "RevokedNeverCached",
+        "modelRef": "RevokedNeverCached"
       },
       {
-        "name": "OnboardedRequiresCountryAndCurrency",
-        "modelRef": "OnboardedRequiresCountryAndCurrency"
+        "name": "SecretNeverVisibleWhenRevoked",
+        "modelRef": "SecretNeverVisibleWhenRevoked"
       },
       {
-        "name": "PrivateBroadcastIsolated",
-        "modelRef": "PrivateBroadcastIsolated"
+        "name": "NoForeignCredentialAccess",
+        "modelRef": "NoForeignCredentialAccess"
+      },
+      {
+        "name": "Aal2RequiredForPrivilegedWrite",
+        "modelRef": "Aal2RequiredForPrivilegedWrite"
       }
     ],
     "adrs": [
@@ -181,8 +172,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b06-onboarding/spec-drift.json",
-      "criteria": ["realtime-broadcast", "onboarding-next", "onboarding-country", "onboarding-gate"]
+      "matrix": "formal/b05-developer/spec-drift.json",
+      "criteria": ["DS-8", "B05-S6", "developer-presets"]
     }
   },
   "category": {
@@ -191,153 +182,154 @@
     },
     "objects": [
       {
-        "name": "SpaceBroadcastEvent",
+        "name": "ScopePreset",
         "link": {
-          "path": "packages/supabase/src/realtime.ts",
-          "symbol": "SpaceBroadcastEvent"
+          "path": "apps/dashboard/src/components/developer/scope-presets.ts",
+          "symbol": "ScopePreset"
         }
       },
       {
-        "name": "FormattedCountryOption",
+        "name": "ApiKeyLifecycle",
         "link": {
-          "path": "apps/dashboard/src/lib/onboarding/country-suggestions.ts",
-          "symbol": "FormattedCountryOption"
+          "path": "apps/dashboard/src/components/developer/scope-presets.ts",
+          "symbol": "ApiKeyLifecycle"
         }
       }
     ],
     "arrows": [
       {
-        "name": "resolveOnboardingRedirect",
-        "from": "FormattedCountryOption",
-        "to": "FormattedCountryOption",
+        "name": "classifyApiKey",
+        "from": "ScopePreset",
+        "to": "ApiKeyLifecycle",
         "link": {
-          "path": "apps/dashboard/src/lib/onboarding/require-onboarded.ts",
-          "symbol": "resolveOnboardingRedirect"
+          "path": "apps/dashboard/src/components/developer/scope-presets.ts",
+          "symbol": "classifyApiKey"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Exact structural equality for parsed Space broadcast events, sanitized next paths, country/currency options, and onboarding redirect URLs.",
+    "equality": "Exact structural equality for scope expansion, expiry timestamps, API key lifecycle states, and redacted error bodies.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "Independent pure parsing, suggestion, and redirect functions declare no custom composition, functor, or monad."
+        "reason": "Pure scope-preset and key-lifecycle classification functions declare no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "Independent pure parsing, suggestion, and redirect functions declare no custom composition, functor, or monad."
+        "reason": "Pure scope-preset and key-lifecycle classification functions declare no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "Independent pure parsing, suggestion, and redirect functions declare no custom composition, functor, or monad."
+        "reason": "Pure scope-preset and key-lifecycle classification functions declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "Independent pure parsing, suggestion, and redirect functions declare no custom composition, functor, or monad."
+        "reason": "Pure scope-preset and key-lifecycle classification functions declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "Independent pure parsing, suggestion, and redirect functions declare no custom composition, functor, or monad."
+        "reason": "Pure scope-preset and key-lifecycle classification functions declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "Independent pure parsing, suggestion, and redirect functions declare no custom composition, functor, or monad."
+        "reason": "Pure scope-preset and key-lifecycle classification functions declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "Independent pure parsing, suggestion, and redirect functions declare no custom composition, functor, or monad."
+        "reason": "Pure scope-preset and key-lifecycle classification functions declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "Independent pure parsing, suggestion, and redirect functions declare no custom composition, functor, or monad."
+        "reason": "Pure scope-preset and key-lifecycle classification functions declare no custom composition, functor, or monad."
       }
     ],
-    "typedWitness": "apps/dashboard/src/lib/onboarding/require-onboarded.test.ts"
+    "typedWitness": "apps/dashboard/src/components/developer/scope-presets.test.ts"
   },
   "abstraction": {
-    "hides": "Supabase Realtime websocket auth and channel lifecycle, Next.js header/searchParam parsing, and tRPC profile mutation round-trips.",
+    "hides": "PostgreSQL pg_stat_xact_user_tables tuple counting, private.record_platform_operation actor GUC clearing, SHA-256 key hashing, and in-memory LRU cache eviction.",
     "callersKnow": [
-      "Un-onboarded Users visiting protected sidebar or OAuth consent routes always redirect to /onboarding with a sanitized same-origin next path.",
-      "Cross-origin, protocol-relative, backslash, and control-character next parameters are always dropped.",
-      "Private Broadcast subscriptions receive only the signed-in User's own Space topic and never use Postgres Changes."
+      "Every privilegedProcedure write rolls back unless afterMutation recorded its audit row before commit.",
+      "Revoking an API key or OAuth client immediately evicts its credential hashes from the principal resolver.",
+      "API key secrets are returned once on creation and never stored or re-exposed."
     ],
-    "deletionTest": "Deleting requireOnboarded, sanitizeOnboardingNext, or private Broadcast topic isolation would let un-onboarded Users enter app routes, allow open redirects, or leak cross-Space realtime changes.",
+    "deletionTest": "Deleting privilegedProcedure's pre-commit audit check or evictCredential would allow unaudited private-schema mutations or revoked keys to authenticate until cache expiry.",
     "alternatives": [
       {
-        "name": "Format Intl.DisplayNames options in Client Components during render",
-        "rejectedBecause": "Node/Bun SSR ICU tables can differ from Chromium ICU tables, causing React #418 hydration text mismatches; formatting once in Server Components guarantees byte-identical HTML."
+        "name": "Wait for a separate activities table before enforcing DS-8 on privilegedProcedure",
+        "rejectedBecause": "B05/S6 is the first Session with user-facing privileged writes; recording into private.platform_audit inside the same transaction enforces DS-8 immediately and leaves activities fan-out to B07."
       },
       {
-        "name": "Use Supabase Postgres Changes for realtime table listeners",
-        "rejectedBecause": "D46 and ADR 0005 D1 forbid Postgres Changes; Broadcast-from-DB triggers on private per-Space topics enforce RLS without replication-slot pressure."
+        "name": "Expose developer.* procedures on REST and MCP",
+        "rejectedBecause": "ADR 0006 D4 places developer.* on PORTAL_ONLY so no API key or OAuth token can mint or revoke credentials."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "apps/dashboard/src/lib/onboarding/require-onboarded.ts",
-          "symbol": "resolveOnboardingRedirect"
+          "path": "apps/api/src/api/after-mutation.ts",
+          "symbol": "afterMutation"
         },
-        "modelAction": "VisitProtectedRoute"
+        "modelAction": "RecordAfterMutation"
       },
       {
         "concrete": {
-          "path": "apps/dashboard/src/lib/search-params/onboarding.ts",
-          "symbol": "sanitizeOnboardingNext"
+          "path": "apps/api/src/services/access/api-keys.ts",
+          "symbol": "createApiKey"
         },
-        "modelAction": "VisitProtectedRoute"
+        "modelAction": "BeginCreateKey"
       },
       {
         "concrete": {
-          "path": "packages/supabase/src/realtime.ts",
-          "symbol": "parseSpaceBroadcastEvent"
+          "path": "apps/api/src/services/access/api-keys.ts",
+          "symbol": "revokeApiKey"
         },
-        "modelAction": "BroadcastSpaceUpdate"
+        "modelAction": "RevokeKey"
       }
     ],
     "omitted": [
-      "Live Supabase Realtime websocket delivery under psql UPDATE, multi-browser User isolation, IP-country headers, and axe audits are verified directly by Playwright E2E."
+      "Live Supabase TOTP AAL2 verification, HTTP /v1/profile bearer checks, hash-only DB verification, and axe accessibility are verified by Bun integration tests and Playwright E2E."
     ]
   },
   "model": {
-    "module": "formal/b06-onboarding/OnboardingFlow.tla",
-    "config": "formal/b06-onboarding/OnboardingFlow.cfg",
+    "module": "formal/b05-developer/DeveloperCredentials.tla",
+    "config": "formal/b05-developer/DeveloperCredentials.cfg",
     "dependencies": [],
     "bounds": [
-      "All four next-parameter shapes (root, same-origin, cross-origin, protocol-relative), both onboarding steps, and two Space broadcast targets."
+      "Three principals (owner, other, admin), two AAL levels (aal1, aal2), single API key lifecycle (none -> active -> revoked), and cache state (empty, cached)."
     ],
     "fairness": [],
     "invariants": [
       "TypeOK",
-      "UnonboardedAlwaysRedirected",
-      "UnsafeNextDropped",
-      "OnboardedRequiresCountryAndCurrency",
-      "PrivateBroadcastIsolated"
+      "NoUnauditedCommit",
+      "RevokedNeverCached",
+      "SecretNeverVisibleWhenRevoked",
+      "NoForeignCredentialAccess",
+      "Aal2RequiredForPrivilegedWrite"
     ],
     "properties": []
   },
   "negative": {
-    "file": "formal/b06-onboarding/OnboardingFlow.tla",
-    "action": "VisitProtectedRoute",
-    "original": "ELSE \"none\"",
-    "replacement": "ELSE \"same_origin\"",
-    "defect": "Accepting cross-origin or protocol-relative next URLs introduces an open redirect after onboarding completes.",
+    "file": "formal/b05-developer/DeveloperCredentials.tla",
+    "action": "CommitCreateKey",
+    "original": "  /\\ txAudited = TRUE",
+    "replacement": "  /\\ TRUE",
+    "defect": "Omitting the pre-commit audit check allows a privilegedProcedure mutation to commit a key without recording an afterMutation audit row.",
     "expect": {
       "kind": "invariant",
-      "name": "UnsafeNextDropped"
+      "name": "NoUnauditedCommit"
     }
   },
   "limits": [
-    "Finite safety model verifies onboarding gate enforcement, next-URL open-redirect rejection, and cross-Space Broadcast isolation.",
-    "Real psql-to-browser Broadcast delivery, two-User websocket isolation, server-rendered Intl.DisplayNames hydration, and axe accessibility are verified by Bun unit tests and Playwright."
+    "Finite safety model verifies DS-8 pre-commit audit enforcement, AAL2 mutation gating, immediate cache eviction on revoke, show-once secret dismissal, and foreign principal isolation.",
+    "Real PostgreSQL transaction rollbacks, SHA-256 hashing, Supabase GoTrue TOTP AAL2 flows, and Settings > Developer UI rendering are verified by Bun tests and Playwright."
   ]
 }

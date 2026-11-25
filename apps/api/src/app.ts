@@ -61,12 +61,17 @@ export function createApp(deps: {
   readonly env: AppEnv;
   readonly router: LadderRouter;
   readonly onToolCalled?: (event: McpToolCallEvent) => void;
+  readonly cacheTtlMs?: number;
 }) {
   const { database, env, router } = deps;
   const onToolCalled = deps.onToolCalled ?? emitMcpToolCalled;
   const doors = buildRegistry(router);
   logMissingEnv(env);
-  const { resolve, evict } = createPrincipalResolver({ database, jwks: jwksFrom(env) });
+  const { resolve, evict } = createPrincipalResolver({
+    database,
+    jwks: jwksFrom(env),
+    ...(deps.cacheTtlMs !== undefined ? { cacheTtlMs: deps.cacheTtlMs } : {}),
+  });
   const apiUrl = env.NECH_API_URL?.trim();
   const serverUrl = apiUrl === undefined || apiUrl === "" ? DEFAULT_API_URL : apiUrl;
   const rawAppUrl = env.NECH_APP_URL?.trim();
@@ -109,6 +114,7 @@ export function createApp(deps: {
             principal: c.get("principal"),
             request: c.req.raw,
             internalApiKey: env.INTERNAL_API_KEY,
+            evictCredential: evict,
           }),
       }),
     );

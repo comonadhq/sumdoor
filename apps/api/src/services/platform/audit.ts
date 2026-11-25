@@ -9,7 +9,7 @@ export type SuperAdminContext = {
   readonly door: string;
 };
 
-type JsonValue =
+export type JsonValue =
   | string
   | number
   | boolean
@@ -17,7 +17,7 @@ type JsonValue =
   | readonly JsonValue[]
   | { readonly [field: string]: JsonValue };
 
-type WrittenFields = { readonly [field: string]: JsonValue };
+export type WrittenFields = { readonly [field: string]: JsonValue };
 
 export type AuditEntry = {
   readonly targetKind: string;
@@ -39,6 +39,10 @@ async function tuplesWritten(db: Transaction): Promise<number> {
 }
 
 export async function openAuditCount(db: Transaction): Promise<void> {
+  tuplesAtLastAudit.set(db, await tuplesWritten(db));
+}
+
+export async function markAuditRecorded(db: Transaction): Promise<void> {
   tuplesAtLastAudit.set(db, await tuplesWritten(db));
 }
 

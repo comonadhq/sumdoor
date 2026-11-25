@@ -1,21 +1,21 @@
-import { Button } from "@nech/ui/components/button";
-import { EmptyState } from "@nech/ui/components/empty-state";
-import Link from "next/link";
-import { getTranslations } from "next-intl/server";
+import { createServerSupabase } from "@nech/supabase/clients/server";
+import { DeveloperSettings } from "../../../../../../components/developer/developer-settings";
+import { HydrateClient, prefetch, trpc } from "../../../../../../trpc/server";
 
 export default async function SettingsDeveloperPage() {
-  const t = await getTranslations();
+  const supabase = await createServerSupabase("read-only");
+  const { data } = await supabase.auth.getClaims();
+  const sessionAal = data?.claims.aal === "aal2" ? "aal2" : "aal1";
+
+  await Promise.all([
+    prefetch(trpc.developer.apiKeys.list.queryOptions()),
+    prefetch(trpc.developer.oauthClients.list.queryOptions()),
+    prefetch(trpc.developer.tools.list.queryOptions()),
+  ]);
+
   return (
-    <EmptyState
-      variant="none_yet"
-      headingLevel="h2"
-      title={t("settings.developer.heading")}
-      body={t("settings.developer.body")}
-      action={
-        <Button asChild variant="outline">
-          <Link href="/">{t("common.backToHome")}</Link>
-        </Button>
-      }
-    />
+    <HydrateClient>
+      <DeveloperSettings sessionAal={sessionAal} />
+    </HydrateClient>
   );
 }
