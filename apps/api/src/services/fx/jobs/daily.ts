@@ -145,7 +145,7 @@ async function fetchFrankfurterRates(
   fetchFn: FetchLike,
   signal: AbortSignal,
 ): Promise<{ readonly publishedDate: string; readonly rates: Record<string, number | string> }> {
-  const url = `${FRANKFURTER_V2_RATES_URL}?base=${FX_BASE_CURRENCY}&date=${encodeURIComponent(runDate)}`;
+  const url = `${FRANKFURTER_V2_RATES_URL}?base=${FX_BASE_CURRENCY}&date=${encodeURIComponent(runDate)}&providers=ecb`;
   const response = await fetchFn(url, { signal });
   if (!response.ok) {
     throw new Error(`Frankfurter v2 request failed with status ${response.status}`);

@@ -65,14 +65,17 @@ describe("fx.daily job body (B04/S3, ADR 0003 D3, ADR 0005 D1–D2)", () => {
       .where(and(eq(fxRates.base, "EUR"), inArray(fxRates.date, testDates)));
 
     const logs: Array<{ event: string; ids?: Record<string, unknown> }> = [];
-    const mockFetch: FetchLike = async () =>
-      new Response(
+    const requestedUrls: string[] = [];
+    const mockFetch: FetchLike = async (input) => {
+      requestedUrls.push(String(input));
+      return new Response(
         JSON.stringify([
           { date: "2026-10-09", base: "EUR", quote: "GBP", rate: 0.8512345678 },
           { date: "2026-10-09", base: "EUR", quote: "USD", rate: 1.1025 },
         ]),
         { status: 200, headers: { "content-type": "application/json" } },
       );
+    };
 
     try {
       const dispatcher = createJobDispatcher({
@@ -93,6 +96,11 @@ describe("fx.daily job body (B04/S3, ADR 0003 D3, ADR 0005 D1–D2)", () => {
 
       const receipt = await dispatcher.dispatchNow("fx.daily", { date: "2026-10-11" });
       expect(receipt.mode).toBe("inline");
+      expect(requestedUrls).toHaveLength(1);
+      const requestUrl = new URL(requestedUrls[0] ?? "");
+      expect(requestUrl.searchParams.get("base")).toBe("EUR");
+      expect(requestUrl.searchParams.get("date")).toBe("2026-10-11");
+      expect(requestUrl.searchParams.get("providers")).toBe("ecb");
       expect(logs).toEqual([
         {
           event: "fx.daily.completed",
