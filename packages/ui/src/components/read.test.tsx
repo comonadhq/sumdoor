@@ -1,6 +1,11 @@
 import { expect, test } from "bun:test";
+import { NOT_ENABLED_REASONS, READ_REASONS } from "@nech/permissions/read";
 import { renderToStaticMarkup } from "react-dom/server";
-import type { Read } from "../read";
+import {
+  type Read,
+  NOT_ENABLED_REASONS as UI_NOT_ENABLED_REASONS,
+  READ_REASONS as UI_READ_REASONS,
+} from "../read";
 import { formatAmount } from "./amount";
 import { ReadValue } from "./read";
 
@@ -9,6 +14,7 @@ const labels = {
   updating: "Updating",
   partial: "Partial",
   notAvailable: "Not available",
+  notEnabled: "Not enabled",
   error: "Could not load",
   retry: "Try again",
 };
@@ -18,8 +24,8 @@ test("[control:ui-states] every state keeps absence distinct from a literal 0", 
     { state: "ready", value: 0 },
     { state: "loading" },
     { state: "updating", value: 71 },
-    { state: "partial", value: 52, reason: "2 of 5 Accounts synced" },
-    { state: "not_available", reason: "No valuation" },
+    { state: "partial", value: 52, reason: "needs_reauth", detail: "2 of 5 Accounts synced" },
+    { state: "not_available", reason: "no_balance", detail: "No valuation" },
     { state: "empty" },
     { state: "error", requestId: "request-synthetic" },
   ];
@@ -60,7 +66,11 @@ test("[control:ui-states] every state keeps absence distinct from a literal 0", 
 
 test("[control:ui-detail-projection] missing and error details expose named dialog buttons without changing caller inputs", () => {
   for (const read of [
-    { state: "not_available", reason: "A balance has not been supplied." },
+    {
+      state: "not_available",
+      reason: "no_balance",
+      detail: "A balance has not been supplied.",
+    },
     { state: "error", requestId: "synthetic-request-213" },
   ] as const) {
     const markup = renderToStaticMarkup(
@@ -77,4 +87,28 @@ test("[control:ui-detail-projection] missing and error details expose named dial
     expect(markup).toContain('type="button"');
     expect(markup).toContain(read.state === "error" ? "Could not load" : "Not available");
   }
+});
+
+test("[control:T28-UI-MEMBERS] UI Read takes server reasons from permissions and renders not_enabled distinct from literal 0", () => {
+  expect(UI_READ_REASONS).toBe(READ_REASONS);
+  expect(UI_NOT_ENABLED_REASONS).toBe(NOT_ENABLED_REASONS);
+
+  const disabled: Read<number> = {
+    state: "not_enabled",
+    reason: "provider_unsupported",
+    detail: "Bank connections are not enabled for this market",
+  };
+  const markup = renderToStaticMarkup(
+    <ReadValue<number>
+      read={disabled}
+      labels={labels}
+      renderValue={(value) => <strong>{value}</strong>}
+      empty={null}
+      onRetry={() => {}}
+    />,
+  );
+  expect(markup).toContain('aria-haspopup="dialog"');
+  expect(markup).toContain("Not enabled");
+  expect(markup).not.toContain("<strong>");
+  expect(markup).not.toMatch(/>0</);
 });

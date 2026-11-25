@@ -32,11 +32,20 @@ const READ_STATES: readonly { readonly title: string; readonly read: Read<number
   { title: "Updating", read: { state: "updating", value: 145000 } },
   {
     title: "Partial",
-    read: { state: "partial", value: 98000, reason: "2 of 5 accounts synced" },
+    read: {
+      state: "partial",
+      value: 98000,
+      reason: "needs_reauth",
+      detail: "2 of 5 accounts synced",
+    },
   },
   {
     title: "Not available",
-    read: { state: "not_available", reason: "No FX rate published for 2026-10-01" },
+    read: {
+      state: "not_available",
+      reason: "missing_rate",
+      detail: "No FX rate published for 2026-10-01",
+    },
   },
   { title: "Empty", read: { state: "empty" } },
   { title: "Error", read: { state: "error", requestId: "req_01JNECH42" } },

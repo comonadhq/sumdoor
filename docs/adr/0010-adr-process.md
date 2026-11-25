@@ -83,6 +83,9 @@ For B05/S6, `formal/b05-developer/DeveloperCredentials.tla` and `formal/b05-deve
 For S0 — money module (P7), `formal/p7-money/MoneyKernel.tla` and `formal/p7-money/MoneyKernel.cfg` check `AllocationSumExact`, `ConversionWithinSafeBound`, `NoAmountInError`, and `DecimalRoundTripExact`.
 `formal/p7-money/spec-drift.json` links the corresponding implementation controls.
 
+For S0 — T28 Read<T> and Reason in `packages/permissions`, `formal/t28-read/ReadEnvelope.tla` and `formal/t28-read/ReadEnvelope.cfg` check `AbsenceCarriesNoData`, `NotEnabledReasonBounded`, `ReasonInCanonicalTuple`, and `TuplePreserved`.
+`formal/t28-read/spec-drift.json` links the corresponding implementation controls.
+
 `formal/adoption/Adoption.tla`, with `formal/adoption/Adoption.cfg`, checks `Admission`, `HistoryPreserved`, and `InstallationAuthorized`.
 The bounded procedure represents one candidate and one authorised installation transition.
 It preserves the existing review history and refuses a fresh run after evidence drift or damage.
@@ -206,6 +209,14 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `formal/p7-money/spec-drift.json` links the implementation controls.
 > They use structural equality and introduce no custom composition, functor, or monad.
 
+> **Note 2026-11-25, S0 — T28 Read<T> and Reason.**
+> Source: T28, #299 and `formal/t28-read/contract.md`.
+> `ReadValue` maps `Read<T>` values backed by `READ_REASONS` and `NOT_ENABLED_REASONS` to pure JSX markup without I/O effects.
+> `packages/permissions/src/read.test.ts` and `packages/ui/src/components/read.test.tsx` are their compiled typed witnesses.
+> The selected model is `formal/t28-read/ReadEnvelope.tla` with `formal/t28-read/ReadEnvelope.cfg`, checking `AbsenceCarriesNoData`, `NotEnabledReasonBounded`, `ReasonInCanonicalTuple`, and `TuplePreserved`.
+> `formal/t28-read/spec-drift.json` links the implementation controls.
+> They use structural equality and introduce no custom composition, functor, or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -275,6 +286,12 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > `allocate`, `convert`, and `decimalToMinor` correspond to `Allocate`, `Convert`, and `ParseDecimal`, and preserve `AllocationSumExact`, `ConversionWithinSafeBound`, `NoAmountInError`, and `DecimalRoundTripExact`.
 > `formal/p7-money/MoneyKernel.tla`, `formal/p7-money/MoneyKernel.cfg`, and `formal/p7-money/spec-drift.json` record the finite correspondence and controls.
 > ADR 0003 D2, ADR 0003 D4, and ADR 0022 D8 govern the money module; §D4 above ratified those records, which stay Proposed.
+
+> **Note 2026-11-25, S0 — T28 Read<T> and Reason.**
+> Source: T28, #299 and `formal/t28-read/contract.md`.
+> `READ_REASONS`, `NOT_ENABLED_REASONS`, and `ReadValue` correspond to `CheckTuple`, `EmitServer`, and `RenderUi`, and preserve `AbsenceCarriesNoData`, `NotEnabledReasonBounded`, `ReasonInCanonicalTuple`, and `TuplePreserved`.
+> `formal/t28-read/ReadEnvelope.tla`, `formal/t28-read/ReadEnvelope.cfg`, and `formal/t28-read/spec-drift.json` record the finite correspondence and controls.
+> ADR 0006 D1 and ADR 0007 D4 govern the read discriminant and its UI states; §D4 above ratified those records, which stay Proposed.
 
 The candidate and input comparisons represent evidence drift.
 The before and after inventories represent the preservation duty of §D6.

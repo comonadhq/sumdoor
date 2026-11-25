@@ -1,8 +1,36 @@
+import {
+  NOT_ENABLED_REASONS,
+  type NotEnabledReason,
+  READ_REASONS,
+  type Reason,
+  type Read as ServerRead,
+} from "@nech/permissions/read";
+
+export { NOT_ENABLED_REASONS, type NotEnabledReason, READ_REASONS, type Reason, type ServerRead };
+
+type ServerReadState = ServerRead<never>["state"];
+
+// Source: docs/product/design-system.md §4; docs/product/module-map.md §1; T28.
 export type Read<T> =
   | { readonly state: "loading" }
   | { readonly state: "updating"; readonly value: T }
-  | { readonly state: "partial"; readonly value: T; readonly reason: string }
-  | { readonly state: "not_available"; readonly reason: string }
-  | { readonly state: "empty" }
+  | {
+      readonly state: Extract<ServerReadState, "partial">;
+      readonly value: T;
+      readonly reason: Reason;
+      readonly completeFrom?: string;
+      readonly detail?: string;
+    }
+  | {
+      readonly state: Extract<ServerReadState, "not_available">;
+      readonly reason: Reason;
+      readonly detail?: string;
+    }
+  | {
+      readonly state: Extract<ServerReadState, "not_enabled">;
+      readonly reason: NotEnabledReason;
+      readonly detail?: string;
+    }
+  | { readonly state: Extract<ServerReadState, "empty"> }
   | { readonly state: "error"; readonly requestId: string }
-  | { readonly state: "ready"; readonly value: T };
+  | { readonly state: Extract<ServerReadState, "ready">; readonly value: T };

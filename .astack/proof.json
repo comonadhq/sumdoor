@@ -1,83 +1,113 @@
 {
   "version": 1,
-  "change": "S0 money module (P7): @nech/ledger/money pure minor-unit allocation, conversion, rounding and decimal parsing",
-  "base": "e2ca6cfe0cca4f19731a8dff91cf82fbee854ba3",
+  "change": "S0 T28 Read<T> and Reason in packages/permissions with UI server-member alignment",
+  "base": "fc5ebe28d298918c25f50a0bbee4b13c194ed9de",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "P7-CONVERT",
+      "obligation": "T28-READ-SHAPE",
       "modelRefs": [
-        "AllocationSumExact",
-        "ConversionWithinSafeBound",
-        "NoAmountInError",
-        "DecimalRoundTripExact"
+        "AbsenceCarriesNoData",
+        "NotEnabledReasonBounded",
+        "ReasonInCanonicalTuple",
+        "TuplePreserved"
       ]
     },
     {
-      "path": "formal/p7-money/*",
-      "obligation": "P7-CONVERT",
+      "path": "formal/t28-read/*",
+      "obligation": "T28-READ-SHAPE",
       "modelRefs": [
-        "AllocationSumExact",
-        "ConversionWithinSafeBound",
-        "NoAmountInError",
-        "DecimalRoundTripExact"
+        "AbsenceCarriesNoData",
+        "NotEnabledReasonBounded",
+        "ReasonInCanonicalTuple",
+        "TuplePreserved"
       ]
     },
     {
-      "path": "docs/adr/*",
-      "obligation": "P7-DECIMAL",
-      "modelRefs": ["AllocationSumExact", "ConversionWithinSafeBound", "DecimalRoundTripExact"]
+      "path": "docs/adr/0010-adr-process.md",
+      "obligation": "T28-READ-SHAPE",
+      "modelRefs": ["AbsenceCarriesNoData", "NotEnabledReasonBounded", "TuplePreserved"]
     },
     {
       "path": "bun.lock",
-      "obligation": "P7-ALLOCATE",
-      "modelRefs": ["AllocationSumExact"]
+      "obligation": "T28-UI-MEMBERS",
+      "modelRefs": ["ReasonInCanonicalTuple"]
     },
     {
-      "path": "packages/ledger/package.json",
-      "obligation": "P7-ALLOCATE",
-      "modelRefs": ["AllocationSumExact", "ConversionWithinSafeBound", "DecimalRoundTripExact"]
+      "path": "packages/permissions/package.json",
+      "obligation": "T28-REASONS",
+      "modelRefs": ["ReasonInCanonicalTuple", "TuplePreserved"]
     },
     {
-      "path": "packages/ledger/tsconfig.json",
-      "obligation": "P7-ALLOCATE",
-      "modelRefs": ["AllocationSumExact"]
-    },
-    {
-      "path": "packages/ledger/src/money/*",
-      "obligation": "P7-CONVERT",
+      "path": "packages/permissions/src/read.ts",
+      "obligation": "T28-READ-SHAPE",
       "modelRefs": [
-        "AllocationSumExact",
-        "ConversionWithinSafeBound",
-        "NoAmountInError",
-        "DecimalRoundTripExact"
+        "AbsenceCarriesNoData",
+        "NotEnabledReasonBounded",
+        "ReasonInCanonicalTuple",
+        "TuplePreserved"
       ]
+    },
+    {
+      "path": "packages/permissions/src/read.test.ts",
+      "obligation": "T28-REASONS",
+      "modelRefs": ["ReasonInCanonicalTuple", "TuplePreserved", "AbsenceCarriesNoData"]
+    },
+    {
+      "path": "packages/ui/package.json",
+      "obligation": "T28-UI-MEMBERS",
+      "modelRefs": ["ReasonInCanonicalTuple", "NotEnabledReasonBounded"]
+    },
+    {
+      "path": "packages/ui/src/read.ts",
+      "obligation": "T28-UI-MEMBERS",
+      "modelRefs": ["AbsenceCarriesNoData", "NotEnabledReasonBounded", "ReasonInCanonicalTuple"]
+    },
+    {
+      "path": "packages/ui/src/components/read.tsx",
+      "obligation": "T28-UI-MEMBERS",
+      "modelRefs": ["AbsenceCarriesNoData", "NotEnabledReasonBounded"]
+    },
+    {
+      "path": "packages/ui/src/components/read.test.tsx",
+      "obligation": "T28-UI-MEMBERS",
+      "modelRefs": ["AbsenceCarriesNoData", "NotEnabledReasonBounded", "ReasonInCanonicalTuple"]
+    },
+    {
+      "path": "packages/ui/src/stories/read.stories.tsx",
+      "obligation": "T28-UI-MEMBERS",
+      "modelRefs": ["ReasonInCanonicalTuple"]
+    },
+    {
+      "path": "apps/dashboard/src/components/design-system/gallery-client.tsx",
+      "obligation": "T28-UI-MEMBERS",
+      "modelRefs": ["ReasonInCanonicalTuple"]
     }
   ],
   "domain": {
-    "context": "Ledger — accounts, transactions, transfers, FX",
+    "context": "Access and tenancy",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "packages/ledger/src/money/convert.ts",
-      "symbol": "convert"
+      "path": "packages/permissions/src/read.ts",
+      "symbol": "READ_REASONS"
     },
-    "terms": ["Account", "Transaction", "FX rate"],
+    "terms": ["Space", "Plan", "Empty state"],
     "invariants": [
       {
-        "name": "AllocationSumExact",
-        "modelRef": "AllocationSumExact"
+        "name": "AbsenceCarriesNoData",
+        "modelRef": "AbsenceCarriesNoData"
       },
       {
-        "name": "ConversionWithinSafeBound",
-        "modelRef": "ConversionWithinSafeBound"
+        "name": "NotEnabledReasonBounded",
+        "modelRef": "NotEnabledReasonBounded"
       },
       {
-        "name": "NoAmountInError",
-        "modelRef": "NoAmountInError"
+        "name": "ReasonInCanonicalTuple",
+        "modelRef": "ReasonInCanonicalTuple"
       },
       {
-        "name": "DecimalRoundTripExact",
-        "modelRef": "DecimalRoundTripExact"
+        "name": "TuplePreserved",
+        "modelRef": "TuplePreserved"
       }
     ],
     "adrs": [
@@ -87,8 +117,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/p7-money/spec-drift.json",
-      "criteria": ["P7-ALLOCATE", "P7-CONVERT", "P7-DECIMAL"]
+      "matrix": "formal/t28-read/spec-drift.json",
+      "criteria": ["T28-REASONS", "T28-READ-SHAPE", "T28-UI-MEMBERS"]
     }
   },
   "category": {
@@ -97,193 +127,149 @@
     },
     "objects": [
       {
-        "name": "MoneyErrorCode",
+        "name": "Reason",
         "link": {
-          "path": "packages/ledger/src/money/errors.ts",
-          "symbol": "MoneyErrorCode"
+          "path": "packages/permissions/src/read.ts",
+          "symbol": "Reason"
         }
       },
       {
-        "name": "MoneyError",
+        "name": "Read",
         "link": {
-          "path": "packages/ledger/src/money/errors.ts",
-          "symbol": "MoneyError"
+          "path": "packages/permissions/src/read.ts",
+          "symbol": "Read"
         }
       }
     ],
     "arrows": [
       {
-        "name": "allocate",
-        "from": "MoneyErrorCode",
-        "to": "MoneyError",
+        "name": "ReadValue",
+        "from": "Read",
+        "to": "Reason",
         "link": {
-          "path": "packages/ledger/src/money/allocate.ts",
-          "symbol": "allocate"
-        },
-        "effects": []
-      },
-      {
-        "name": "convert",
-        "from": "MoneyErrorCode",
-        "to": "MoneyError",
-        "link": {
-          "path": "packages/ledger/src/money/convert.ts",
-          "symbol": "convert"
-        },
-        "effects": []
-      },
-      {
-        "name": "roundHalfEven",
-        "from": "MoneyErrorCode",
-        "to": "MoneyError",
-        "link": {
-          "path": "packages/ledger/src/money/round.ts",
-          "symbol": "roundHalfEven"
-        },
-        "effects": []
-      },
-      {
-        "name": "decimalToMinor",
-        "from": "MoneyErrorCode",
-        "to": "MoneyError",
-        "link": {
-          "path": "packages/ledger/src/money/decimal.ts",
-          "symbol": "decimalToMinor"
-        },
-        "effects": []
-      },
-      {
-        "name": "minorToDecimal",
-        "from": "MoneyErrorCode",
-        "to": "MoneyError",
-        "link": {
-          "path": "packages/ledger/src/money/decimal.ts",
-          "symbol": "minorToDecimal"
+          "path": "packages/ui/src/components/read.tsx",
+          "symbol": "ReadValue"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Exact integer and string structural equality across minor-unit allocations, conversions, half-even quotients, and decimal round-trips.",
+    "equality": "Structural tuple equality on READ_REASONS and NOT_ENABLED_REASONS and exhaustive state discrimination across server and UI Read<T>.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "Pure integer money functions declare no custom composition, functor, or monad."
+        "reason": "Read<T> and ReadValue declare no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "Pure integer money functions declare no custom composition, functor, or monad."
+        "reason": "Read<T> and ReadValue declare no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "Pure integer money functions declare no custom composition, functor, or monad."
+        "reason": "Read<T> and ReadValue declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "Pure integer money functions declare no custom composition, functor, or monad."
+        "reason": "Read<T> and ReadValue declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "Pure integer money functions declare no custom composition, functor, or monad."
+        "reason": "Read<T> and ReadValue declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "Pure integer money functions declare no custom composition, functor, or monad."
+        "reason": "Read<T> and ReadValue declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "Pure integer money functions declare no custom composition, functor, or monad."
+        "reason": "Read<T> and ReadValue declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "Pure integer money functions declare no custom composition, functor, or monad."
+        "reason": "Read<T> and ReadValue declare no custom composition, functor, or monad."
       }
     ],
-    "typedWitness": "packages/ledger/src/money/money.test.ts"
+    "typedWitness": "packages/ui/src/components/read.test.tsx"
   },
   "abstraction": {
-    "hides": "BigInt intermediate scaling, power-of-ten alignment, remainder sorting, and digit string padding.",
+    "hides": "Client-only visual projection states and popover rendering behind ReadValue while sourcing canonical server states and reasons from @nech/permissions/read.",
     "callersKnow": [
-      "allocate splits minor units with exact sum, zero weights at zero, and ties to earlier indices.",
-      "convert performs one exact roundHalfEven at the end and throws MoneyError without amount leakage when inputs or results violate bounds.",
-      "decimalToMinor and minorToDecimal invert each other without floats and refuse excess precision beyond the currency exponent."
+      "READ_REASONS and NOT_ENABLED_REASONS are append-only tuples guarded against removal or renaming.",
+      "Read<T> carries no data field on not_available, not_enabled, or empty states, and not_enabled takes an optional detail string.",
+      "packages/ui/src/read.ts derives its server states and Reason/NotEnabledReason types directly from @nech/permissions/read."
     ],
-    "deletionTest": "Deleting the safe-integer bound check in convert or excess-precision check in decimalToMinor would silently round or corrupt money values.",
+    "deletionTest": "Removing the NotEnabledReasons bound lets arbitrary reasons enter not_enabled, and loosening packages/ui/src/read.ts to raw string breaks compile-time reason enforcement.",
     "alternatives": [
       {
-        "name": "Use IEEE-754 floating-point multiplication with Math.round",
-        "rejectedBecause": "Binary floats cannot represent base-10 currency fractions such as 0.10 or 19.99 and use round-half-up instead of round-half-even."
-      },
-      {
-        "name": "Restrict roundHalfEven to JS safe-integer number arguments",
-        "rejectedBecause": "B12 pairRate divides 10-decimal scaled quotients whose numerators exceed 2^53 and requires bigint half-even rounding (DS-176)."
+        "name": "Keep packages/ui/src/read.ts typed with unconstrained string reasons",
+        "rejectedBecause": "UI code could drift from module-map.md §1 reasons and silently pass invalid machine codes instead of canonical Reason values plus human detail."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "packages/ledger/src/money/allocate.ts",
-          "symbol": "allocate"
+          "path": "packages/permissions/src/read.ts",
+          "symbol": "READ_REASONS"
         },
-        "modelAction": "Allocate"
+        "modelAction": "CheckTuple"
       },
       {
         "concrete": {
-          "path": "packages/ledger/src/money/convert.ts",
-          "symbol": "convert"
+          "path": "packages/permissions/src/read.ts",
+          "symbol": "NOT_ENABLED_REASONS"
         },
-        "modelAction": "Convert"
+        "modelAction": "EmitServer"
       },
       {
         "concrete": {
-          "path": "packages/ledger/src/money/decimal.ts",
-          "symbol": "decimalToMinor"
+          "path": "packages/ui/src/components/read.tsx",
+          "symbol": "ReadValue"
         },
-        "modelAction": "ParseDecimal"
+        "modelAction": "RenderUi"
       }
     ],
     "omitted": [
-      "Arbitrary weight list lengths, 18-digit exponent scaling, and ±(2^53 - 1) full-width safe integers are verified by exact BigInt Bun tests and P7 goldens."
+      "The full 19-member string list and React static markup rendering are verified directly by Bun unit tests in packages/permissions/src/read.test.ts and packages/ui/src/components/read.test.tsx."
     ]
   },
   "model": {
-    "module": "formal/p7-money/MoneyKernel.tla",
-    "config": "formal/p7-money/MoneyKernel.cfg",
+    "module": "formal/t28-read/ReadEnvelope.tla",
+    "config": "formal/t28-read/ReadEnvelope.cfg",
     "dependencies": [],
     "bounds": [
-      "Bounded integer bound SafeMax = 10, two allocation weights in {0, 1, 2} with positive sum, signed totals in {-5, -1, 0, 1, 5}, conversion factors in {1, 2}, and excess-precision Boolean flag."
+      "Five server states, three client-only states, six representative reasons including no_balance and needs_review, two not_enabled reasons, and boolean detail and tuple-intact flags."
     ],
     "fairness": [],
     "invariants": [
       "TypeOK",
-      "AllocationSumExact",
-      "ConversionWithinSafeBound",
-      "NoAmountInError",
-      "DecimalRoundTripExact"
+      "AbsenceCarriesNoData",
+      "NotEnabledReasonBounded",
+      "ReasonInCanonicalTuple",
+      "TuplePreserved"
     ],
     "properties": []
   },
   "negative": {
-    "file": "formal/p7-money/MoneyKernel.tla",
-    "action": "Convert",
-    "original": "     IN /\\ product >= -SafeMax /\\ product <= SafeMax",
-    "replacement": "     IN /\\ TRUE",
-    "defect": "Removing the safe-integer range check admits out-of-range converted amounts beyond SafeMax.",
+    "file": "formal/t28-read/ReadEnvelope.tla",
+    "action": "EmitServer",
+    "original": "  /\\ (st = \"not_enabled\" => r \\in NotEnabledReasons)\n  /\\ state' = st\n  /\\ hasData' = (st \\in {\"ready\", \"partial\"})",
+    "replacement": "  /\\ TRUE\n  /\\ state' = st\n  /\\ hasData' = (st \\in {\"ready\", \"partial\"})",
+    "defect": "Removing the not_enabled reason subset guard admits non-disabled reasons into not_enabled responses.",
     "expect": {
       "kind": "invariant",
-      "name": "ConversionWithinSafeBound"
+      "name": "NotEnabledReasonBounded"
     }
   },
   "limits": [
-    "Finite safety model checks exact allocation sum, safe-bound enforcement, excess-precision rejection, and zero amount leakage on small bounds.",
-    "Full ±(2^53 - 1) range, 0..18 currency exponents, JPY/GBP/EUR/USD/BHD goldens, and BigInt pairRate quotients are verified by packages/ledger/src/money/money.test.ts."
+    "Finite safety model verifies absence-without-data, not_enabled reason bounding, canonical reason membership, and tuple preservation across server and UI states.",
+    "Full 19-value tuple order, removal/rename refusal, and React static markup rendering are checked by packages/permissions/src/read.test.ts and packages/ui/src/components/read.test.tsx."
   ]
 }
