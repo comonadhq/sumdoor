@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { FetchLike } from "./auth";
+import { type FetchLike, normalizeBaseUrl } from "./auth";
 import { CliError, cliErrorFromApiFailure, EXIT_CODES } from "./errors";
 
 export type CliCommandEvent = Readonly<{
@@ -41,8 +41,6 @@ async function parseJsonSafe(res: Response): Promise<unknown> {
 /** Calls a Nech REST `/v1` Door with bearer auth, confirm-token replay, and typed error mapping. */
 export async function requestRestDoor(options: RestRequestOptions): Promise<unknown> {
   const requestId = randomUUID();
-  const base = options.apiUrl.replace(/\/+$/, "");
-  const url = `${base}/v1${options.path}`;
   const fetchFn = options.fetch ?? fetch;
   const emit = (exitCode: number) => {
     if (options.commandName !== undefined) {
@@ -54,6 +52,15 @@ export async function requestRestDoor(options: RestRequestOptions): Promise<unkn
       });
     }
   };
+  let base: string;
+  try {
+    base = normalizeBaseUrl(options.apiUrl);
+  } catch (error) {
+    const code = error instanceof CliError ? error.exitCode : EXIT_CODES.ERROR;
+    emit(code);
+    throw error;
+  }
+  const url = `${base}/v1${options.path}`;
 
   if (options.dryRun === true && options.method !== "GET") {
     emit(EXIT_CODES.OK);

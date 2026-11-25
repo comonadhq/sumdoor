@@ -105,12 +105,9 @@ function validateOAuthUrl(
   return rawUrl;
 }
 
-function normalizeBaseUrl(apiUrl: string): string {
-  const parsed = URL.parse(apiUrl);
-  if (parsed === null || (parsed.protocol !== "http:" && parsed.protocol !== "https:")) {
-    throw new CliError(EXIT_CODES.USAGE, `Invalid API URL: ${apiUrl}`);
-  }
-  return apiUrl.replace(/\/+$/, "");
+export function normalizeBaseUrl(apiUrl: string): string {
+  const validated = validateOAuthUrl(apiUrl, "apiUrl", EXIT_CODES.USAGE);
+  return validated.replace(/\/+$/, "");
 }
 
 /** Reads OAuth 2.1 authorization server metadata from `/.well-known/oauth-authorization-server`. */

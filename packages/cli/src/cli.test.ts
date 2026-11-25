@@ -840,6 +840,38 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
     expect(err.message).toBe("Request failed with HTTP 500");
   });
 
+  test("rejects cleartext non-loopback http:// apiUrl across auth and REST requests", async () => {
+    const dir = makeTempDir("nech-cli-http-");
+    const configPath = join(dir, "config.json");
+    const err: string[] = [];
+
+    const tokenCode = await runCli(
+      ["node", "nech", "--api-url", "http://api.nech.test", "auth", "token", "--token-stdin"],
+      {
+        env: { NECH_CONFIG_PATH: configPath },
+        readStdin: async () => "nech_pat_cleartext\n",
+        stderr: (text) => err.push(text),
+      },
+    );
+    expect(tokenCode).toBe(EXIT_CODES.USAGE);
+    expect(existsSync(configPath)).toBe(false);
+
+    let fetched = false;
+    await expect(
+      requestRestDoor({
+        apiUrl: "http://api.nech.test",
+        method: "GET",
+        path: "/profile",
+        token: "nech_pat_cleartext",
+        fetch: async () => {
+          fetched = true;
+          return new Response("{}", { status: 200 });
+        },
+      }),
+    ).rejects.toMatchObject({ exitCode: EXIT_CODES.USAGE });
+    expect(fetched).toBe(false);
+  });
+
   test("npm pack of @nech/cli installs cleanly and runs --version", () => {
     const packDir = makeTempDir("nech-cli-pack-");
     const installDir = makeTempDir("nech-cli-install-");

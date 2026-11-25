@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { createInterface } from "node:readline/promises";
 import { Command, CommanderError } from "commander";
-import { ensureValidBearerToken, type FetchLike, runLoopbackLogin } from "./auth";
+import { ensureValidBearerToken, type FetchLike, normalizeBaseUrl, runLoopbackLogin } from "./auth";
 import {
   DEFAULT_API_URL,
   getProfile,
@@ -104,7 +104,7 @@ export function createCliProgram(io: CliRuntimeIo = {}): Command {
   const resolveApiUrl = (globals: GlobalOptions, fallback?: string): string => {
     const chosen =
       globals.apiUrl?.trim() || env.NECH_API_URL?.trim() || fallback || DEFAULT_API_URL;
-    return chosen.replace(/\/+$/, "");
+    return normalizeBaseUrl(chosen);
   };
 
   const resolveAuthenticated = async (globals: GlobalOptions) => {
@@ -118,8 +118,9 @@ export function createCliProgram(io: CliRuntimeIo = {}): Command {
       );
     }
     const apiUrl = resolveApiUrl(globals, profile.apiUrl);
+    const storedApiUrl = normalizeBaseUrl(profile.apiUrl);
     const requestedUrl = URL.parse(apiUrl);
-    const storedUrl = URL.parse(profile.apiUrl);
+    const storedUrl = URL.parse(storedApiUrl);
     if (requestedUrl === null || storedUrl === null || requestedUrl.origin !== storedUrl.origin) {
       throw new CliError(
         EXIT_CODES.AUTH,
