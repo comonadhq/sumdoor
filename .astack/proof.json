@@ -76,6 +76,11 @@
       "modelRefs": ["NoDispatchBeforeCommit"]
     },
     {
+      "path": "packages/supabase/src/types/db.generated.ts",
+      "obligation": "B04-JOBS-DISPATCH",
+      "modelRefs": ["NoDispatchBeforeCommit"]
+    },
+    {
       "path": "packages/db/src/**",
       "obligation": "B04-JOBS-LIMIT",
       "modelRefs": ["DbLimitBounded"]
