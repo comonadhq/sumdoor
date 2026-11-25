@@ -280,15 +280,23 @@ export async function withProfileRefreshLock<T>(
     }
   }
 
+  let outcome:
+    | { readonly ok: true; readonly value: T }
+    | { readonly ok: false; readonly error: unknown };
   try {
-    return await fn();
-  } finally {
-    try {
-      if (statSync(lockPath).ino === lockIno) {
-        unlinkSync(lockPath);
-      }
-    } catch (cleanupError) {
-      if (!isErrnoWithCode(cleanupError, "ENOENT")) throw cleanupError;
+    outcome = { ok: true, value: await fn() };
+  } catch (error) {
+    outcome = { ok: false, error };
+  }
+  try {
+    if (statSync(lockPath).ino === lockIno) {
+      unlinkSync(lockPath);
+    }
+  } catch (cleanupError) {
+    if (outcome.ok && !isErrnoWithCode(cleanupError, "ENOENT")) {
+      throw cleanupError;
     }
   }
+  if (!outcome.ok) throw outcome.error;
+  return outcome.value;
 }
