@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "specs": ["formal/p7-money/contract.md"],
+  "tests": ["packages/ledger/src/money/money.test.ts"],
+  "links": [
+    { "criterion": "P7-ALLOCATE", "controls": ["P7-ALLOCATE"] },
+    { "criterion": "P7-CONVERT", "controls": ["P7-CONVERT"] },
+    { "criterion": "P7-DECIMAL", "controls": ["P7-DECIMAL"] }
+  ],
+  "exemptions": []
+}

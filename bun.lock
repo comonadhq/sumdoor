@@ -151,6 +151,15 @@
         "zod": "catalog:",
       },
     },
+    "packages/ledger": {
+      "name": "@nech/ledger",
+      "version": "0.0.0",
+      "devDependencies": {
+        "@nech/tsconfig": "workspace:*",
+        "@types/bun": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
     "packages/mcp": {
       "name": "@nech/mcp",
       "version": "0.0.0",
@@ -463,6 +472,8 @@
     "@nech/email": ["@nech/email@workspace:packages/email"],
 
     "@nech/i18n": ["@nech/i18n@workspace:packages/i18n"],
+
+    "@nech/ledger": ["@nech/ledger@workspace:packages/ledger"],
 
     "@nech/mcp": ["@nech/mcp@workspace:packages/mcp"],
 
