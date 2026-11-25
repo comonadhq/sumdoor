@@ -4,11 +4,14 @@ import {
   CalendarIcon as LucideCalendar,
   CheckIcon as LucideCheck,
   ChevronDownIcon as LucideChevronDown,
+  ChevronLeftIcon as LucideChevronLeft,
   ChevronRightIcon as LucideChevronRight,
   ChevronUpIcon as LucideChevronUp,
   CircleCheckIcon as LucideCircleCheck,
+  Columns3Icon as LucideColumns3,
   CreditCardIcon as LucideCreditCard,
   GitForkIcon as LucideGitFork,
+  GripVerticalIcon as LucideGripVertical,
   HomeIcon as LucideHome,
   type LucideIcon,
   InboxIcon as LucideInbox,
@@ -54,11 +57,14 @@ export const BellIcon = icon(LucideBell);
 export const CalendarIcon = icon(LucideCalendar);
 export const CheckIcon = icon(LucideCheck);
 export const ChevronDownIcon = icon(LucideChevronDown);
+export const ChevronLeftIcon = icon(LucideChevronLeft);
 export const ChevronRightIcon = icon(LucideChevronRight);
 export const ChevronUpIcon = icon(LucideChevronUp);
 export const CircleCheckIcon = icon(LucideCircleCheck);
+export const Columns3Icon = icon(LucideColumns3);
 export const CreditCardIcon = icon(LucideCreditCard);
 export const GitForkIcon = icon(LucideGitFork);
+export const GripVerticalIcon = icon(LucideGripVertical);
 export const HomeIcon = icon(LucideHome);
 export const InboxIcon = icon(LucideInbox);
 export const InfoIcon = icon(LucideInfo);

@@ -1,265 +1,164 @@
 {
   "version": 1,
-  "change": "B06/S4 dashboard shell, packages/i18n, next-intl strictness, copy-literals gate, and proxy MFA redirect",
-  "base": "06eeb385034803e0d2341f8d94b7629f325d2fde",
+  "change": "B06/S4b tables kit: DataTable, column settings cookie, sticky columns, column reorder, horizontal scroll, and 10,000-row gallery demo",
+  "base": "e67a87e84e22f31c8c5a226c89869fb37e54da29",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "i18n-runtime",
-      "modelRefs": [
-        "StrictOutsideProduction",
-        "MissingMessageNeverShowsKey",
-        "MfaRequiredRedirectsToVerify"
-      ]
+      "obligation": "table-settings",
+      "modelRefs": ["AmountFloorPreserved", "StickyPrefixLocked", "DragNeverTriggersRowClick"]
     },
     {
       "path": "NOTICE.md",
-      "obligation": "i18n-catalogue",
-      "modelRefs": ["StrictOutsideProduction"]
+      "obligation": "table-settings",
+      "modelRefs": ["AmountFloorPreserved"]
     },
     {
       "path": "bun.lock",
-      "obligation": "i18n-catalogue",
-      "modelRefs": ["StrictOutsideProduction"]
+      "obligation": "table-settings",
+      "modelRefs": ["AmountFloorPreserved"]
     },
     {
       "path": "package.json",
-      "obligation": "i18n-catalogue",
-      "modelRefs": ["StrictOutsideProduction"]
+      "obligation": "table-settings",
+      "modelRefs": ["AmountFloorPreserved"]
     },
     {
-      "path": "formal/b06-shell/*",
-      "obligation": "i18n-runtime",
-      "modelRefs": [
-        "StrictOutsideProduction",
-        "MissingMessageNeverShowsKey",
-        "MfaRequiredRedirectsToVerify"
-      ]
+      "path": "formal/b06-tables/*",
+      "obligation": "table-settings",
+      "modelRefs": ["AmountFloorPreserved", "StickyPrefixLocked", "DragNeverTriggersRowClick"]
     },
     {
       "path": "docs/adr/0007-one-gated-design-system-geist-tailwind-v4-tokens-lucide-6px-screenshotted.md",
-      "obligation": "copy-literals",
-      "modelRefs": ["MissingMessageNeverShowsKey"]
+      "obligation": "table-settings",
+      "modelRefs": ["AmountFloorPreserved", "StickyPrefixLocked"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "i18n-runtime",
-      "modelRefs": [
-        "StrictOutsideProduction",
-        "MissingMessageNeverShowsKey",
-        "MfaRequiredRedirectsToVerify"
-      ]
-    },
-    {
-      "path": "docs/adr/0023-copy-is-keyed-icu-in-namespaced-catalogues-and-locales-open-per-residence.md",
-      "obligation": "i18n-catalogue",
-      "modelRefs": ["StrictOutsideProduction", "MissingMessageNeverShowsKey"]
+      "obligation": "table-settings",
+      "modelRefs": ["AmountFloorPreserved", "StickyPrefixLocked", "DragNeverTriggersRowClick"]
     },
     {
       "path": "docs/product/blocks/B06.md",
-      "obligation": "i18n-runtime",
-      "modelRefs": [
-        "StrictOutsideProduction",
-        "MissingMessageNeverShowsKey",
-        "MfaRequiredRedirectsToVerify"
-      ]
+      "obligation": "table-settings",
+      "modelRefs": ["AmountFloorPreserved", "StickyPrefixLocked", "DragNeverTriggersRowClick"]
     },
     {
-      "path": "docs/product/pending/alex-b06-s4-shell-i18n.md",
-      "obligation": "i18n-runtime",
-      "modelRefs": ["StrictOutsideProduction"]
+      "path": "docs/product/pending/alex-b06-s4b-tables-kit.md",
+      "obligation": "table-settings",
+      "modelRefs": ["AmountFloorPreserved"]
     },
     {
-      "path": "packages/i18n/*",
-      "obligation": "i18n-catalogue",
-      "modelRefs": ["StrictOutsideProduction", "MissingMessageNeverShowsKey"]
+      "path": "packages/i18n/messages/en-GB/ui/spine.json",
+      "obligation": "table-settings",
+      "modelRefs": ["AmountFloorPreserved"]
     },
     {
-      "path": "packages/i18n/src/*",
-      "obligation": "i18n-runtime",
-      "modelRefs": ["StrictOutsideProduction", "MissingMessageNeverShowsKey"]
-    },
-    {
-      "path": "packages/i18n/messages/en-GB/*",
-      "obligation": "i18n-catalogue",
-      "modelRefs": ["MissingMessageNeverShowsKey"]
-    },
-    {
-      "path": "packages/i18n/messages/en-GB/*/*",
-      "obligation": "i18n-catalogue",
-      "modelRefs": ["MissingMessageNeverShowsKey"]
-    },
-    {
-      "path": "packages/supabase/src/clients/proxy.ts",
-      "obligation": "proxy-mfa",
-      "modelRefs": ["MfaRequiredRedirectsToVerify"]
-    },
-    {
-      "path": "packages/ui/package.json",
-      "obligation": "copy-literals",
-      "modelRefs": ["MissingMessageNeverShowsKey"]
-    },
-    {
-      "path": "packages/ui/src/labels.tsx",
-      "obligation": "copy-literals",
-      "modelRefs": ["MissingMessageNeverShowsKey"]
-    },
-    {
-      "path": "packages/ui/src/charts/data-table-twin.tsx",
-      "obligation": "copy-literals",
-      "modelRefs": ["MissingMessageNeverShowsKey"]
-    },
-    {
-      "path": "packages/ui/src/components/*",
-      "obligation": "copy-literals",
-      "modelRefs": ["MissingMessageNeverShowsKey"]
-    },
-    {
-      "path": "apps/dashboard/next.config.ts",
-      "obligation": "i18n-runtime",
-      "modelRefs": ["StrictOutsideProduction"]
+      "path": "packages/ui/src/components/icons.tsx",
+      "obligation": "table-scroll",
+      "modelRefs": ["DragNeverTriggersRowClick"]
     },
     {
       "path": "apps/dashboard/package.json",
-      "obligation": "i18n-runtime",
-      "modelRefs": ["StrictOutsideProduction"]
+      "obligation": "table-settings",
+      "modelRefs": ["AmountFloorPreserved"]
     },
     {
-      "path": "apps/dashboard/e2e/shell.spec.ts",
-      "obligation": "i18n-runtime",
-      "modelRefs": ["StrictOutsideProduction", "MissingMessageNeverShowsKey"]
-    },
-    {
-      "path": "apps/dashboard/e2e/oauth-consent.spec.ts",
-      "obligation": "copy-literals",
-      "modelRefs": ["MissingMessageNeverShowsKey"]
+      "path": "apps/dashboard/e2e/tables.spec.ts",
+      "obligation": "table-settings",
+      "modelRefs": ["AmountFloorPreserved", "StickyPrefixLocked", "DragNeverTriggersRowClick"]
     },
     {
       "path": "apps/dashboard/e2e/screens/*",
-      "obligation": "copy-literals",
-      "modelRefs": ["MissingMessageNeverShowsKey"]
+      "obligation": "table-settings",
+      "modelRefs": ["AmountFloorPreserved"]
     },
     {
-      "path": "apps/dashboard/src/locale.ts",
-      "obligation": "i18n-catalogue",
-      "modelRefs": ["StrictOutsideProduction"]
+      "path": "apps/dashboard/src/lib/table-settings.ts",
+      "obligation": "table-settings",
+      "modelRefs": ["AmountFloorPreserved", "StickyPrefixLocked"]
     },
     {
-      "path": "apps/dashboard/src/proxy.ts",
-      "obligation": "proxy-mfa",
-      "modelRefs": ["MfaRequiredRedirectsToVerify"]
+      "path": "apps/dashboard/src/lib/table-settings.test.ts",
+      "obligation": "table-settings",
+      "modelRefs": ["AmountFloorPreserved", "StickyPrefixLocked"]
     },
     {
-      "path": "apps/dashboard/src/proxy.test.ts",
-      "obligation": "proxy-mfa",
-      "modelRefs": ["MfaRequiredRedirectsToVerify"]
+      "path": "apps/dashboard/src/hooks/use-table-settings.ts",
+      "obligation": "table-settings",
+      "modelRefs": ["AmountFloorPreserved", "StickyPrefixLocked"]
     },
     {
-      "path": "apps/dashboard/src/i18n/*",
-      "obligation": "i18n-runtime",
-      "modelRefs": ["StrictOutsideProduction", "MissingMessageNeverShowsKey"]
+      "path": "apps/dashboard/src/hooks/use-sticky-columns.ts",
+      "obligation": "table-sticky",
+      "modelRefs": ["StickyPrefixLocked"]
     },
     {
-      "path": "apps/dashboard/src/hooks/*",
-      "obligation": "copy-literals",
-      "modelRefs": ["MissingMessageNeverShowsKey"]
+      "path": "apps/dashboard/src/hooks/use-sticky-columns.test.ts",
+      "obligation": "table-sticky",
+      "modelRefs": ["StickyPrefixLocked"]
     },
     {
-      "path": "apps/dashboard/src/lib/*",
-      "obligation": "copy-literals",
-      "modelRefs": ["MissingMessageNeverShowsKey"]
+      "path": "apps/dashboard/src/hooks/use-table-dnd.ts",
+      "obligation": "table-dnd",
+      "modelRefs": ["StickyPrefixLocked", "DragNeverTriggersRowClick"]
     },
     {
-      "path": "apps/dashboard/src/lib/search-params/*",
-      "obligation": "copy-literals",
-      "modelRefs": ["MissingMessageNeverShowsKey"]
+      "path": "apps/dashboard/src/hooks/use-table-dnd.test.ts",
+      "obligation": "table-dnd",
+      "modelRefs": ["StickyPrefixLocked", "DragNeverTriggersRowClick"]
     },
     {
-      "path": "apps/dashboard/src/components/*",
-      "obligation": "copy-literals",
-      "modelRefs": ["MissingMessageNeverShowsKey"]
+      "path": "apps/dashboard/src/hooks/use-table-scroll.ts",
+      "obligation": "table-scroll",
+      "modelRefs": ["StickyPrefixLocked"]
     },
     {
-      "path": "apps/dashboard/src/components/*/*",
-      "obligation": "copy-literals",
-      "modelRefs": ["MissingMessageNeverShowsKey"]
+      "path": "apps/dashboard/src/hooks/use-table-scroll.test.ts",
+      "obligation": "table-scroll",
+      "modelRefs": ["StickyPrefixLocked"]
     },
     {
-      "path": "apps/dashboard/src/app/[locale]/layout.tsx",
-      "obligation": "i18n-runtime",
-      "modelRefs": ["StrictOutsideProduction", "MissingMessageNeverShowsKey"]
+      "path": "apps/dashboard/src/components/tables/core/*",
+      "obligation": "table-settings",
+      "modelRefs": ["AmountFloorPreserved", "StickyPrefixLocked", "DragNeverTriggersRowClick"]
     },
     {
-      "path": "apps/dashboard/src/app/[locale]/(app)/*",
-      "obligation": "copy-literals",
-      "modelRefs": ["MissingMessageNeverShowsKey"]
+      "path": "apps/dashboard/src/components/design-system/table-demo.tsx",
+      "obligation": "table-settings",
+      "modelRefs": ["AmountFloorPreserved", "StickyPrefixLocked", "DragNeverTriggersRowClick"]
     },
     {
-      "path": "apps/dashboard/src/app/[locale]/(app)/(sidebar)/*",
-      "obligation": "copy-literals",
-      "modelRefs": ["MissingMessageNeverShowsKey"]
+      "path": "apps/dashboard/src/components/design-system/table-demo-config.ts",
+      "obligation": "table-settings",
+      "modelRefs": ["AmountFloorPreserved", "StickyPrefixLocked"]
     },
     {
-      "path": "apps/dashboard/src/app/[locale]/(app)/(sidebar)/*/*",
-      "obligation": "copy-literals",
-      "modelRefs": ["MissingMessageNeverShowsKey"]
-    },
-    {
-      "path": "apps/dashboard/src/app/[locale]/(app)/(sidebar)/*/*/*",
-      "obligation": "copy-literals",
-      "modelRefs": ["MissingMessageNeverShowsKey"]
-    },
-    {
-      "path": "apps/dashboard/src/app/[locale]/(app)/oauth/authorize/*",
-      "obligation": "copy-literals",
-      "modelRefs": ["MissingMessageNeverShowsKey"]
-    },
-    {
-      "path": "apps/dashboard/src/app/[locale]/(public)/*",
-      "obligation": "copy-literals",
-      "modelRefs": ["MissingMessageNeverShowsKey"]
-    },
-    {
-      "path": "apps/dashboard/src/app/[locale]/(public)/*/*",
-      "obligation": "copy-literals",
-      "modelRefs": ["MissingMessageNeverShowsKey"]
-    },
-    {
-      "path": "tooling/lint/copy-literals.ts",
-      "obligation": "copy-literals",
-      "modelRefs": ["MissingMessageNeverShowsKey"]
-    },
-    {
-      "path": "tooling/lint/copy-literals.test.ts",
-      "obligation": "copy-literals",
-      "modelRefs": ["MissingMessageNeverShowsKey"]
-    },
-    {
-      "path": "tooling/lint/copy-literals.baseline.txt",
-      "obligation": "copy-literals",
-      "modelRefs": ["MissingMessageNeverShowsKey"]
+      "path": "apps/dashboard/src/app/[locale]/(app)/design-system/page.tsx",
+      "obligation": "table-settings",
+      "modelRefs": ["AmountFloorPreserved", "StickyPrefixLocked"]
     }
   ],
   "domain": {
-    "context": "Copy and localisation",
+    "context": "Financial presentation",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "packages/i18n/src/runtime.ts",
-      "symbol": "messageStrictness"
+      "path": "apps/dashboard/src/lib/table-settings.ts",
+      "symbol": "sanitizeTableSettings"
     },
-    "terms": ["Copy locale", "Copy catalogue", "Copy key"],
+    "terms": ["Amount", "Read", "StatusChip"],
     "invariants": [
       {
-        "name": "StrictOutsideProduction",
-        "modelRef": "StrictOutsideProduction"
+        "name": "AmountFloorPreserved",
+        "modelRef": "AmountFloorPreserved"
       },
       {
-        "name": "MissingMessageNeverShowsKey",
-        "modelRef": "MissingMessageNeverShowsKey"
+        "name": "StickyPrefixLocked",
+        "modelRef": "StickyPrefixLocked"
       },
       {
-        "name": "MfaRequiredRedirectsToVerify",
-        "modelRef": "MfaRequiredRedirectsToVerify"
+        "name": "DragNeverTriggersRowClick",
+        "modelRef": "DragNeverTriggersRowClick"
       }
     ],
     "adrs": [
@@ -269,8 +168,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b06-shell/spec-drift.json",
-      "criteria": ["i18n-runtime", "i18n-catalogue", "copy-literals", "proxy-mfa"]
+      "matrix": "formal/b06-tables/spec-drift.json",
+      "criteria": ["table-settings", "table-sticky", "table-dnd", "table-scroll"]
     }
   },
   "category": {
@@ -279,152 +178,159 @@
     },
     "objects": [
       {
-        "name": "MissingMessageReport",
+        "name": "TableColumnSettings",
         "link": {
-          "path": "packages/i18n/src/runtime.ts",
-          "symbol": "MissingMessageReport"
+          "path": "apps/dashboard/src/lib/table-settings.ts",
+          "symbol": "TableColumnSettings"
         }
       },
       {
-        "name": "ProxyRoute",
+        "name": "StickyColumnsLayout",
         "link": {
-          "path": "apps/dashboard/src/proxy.ts",
-          "symbol": "ProxyRoute"
+          "path": "apps/dashboard/src/hooks/use-sticky-columns.ts",
+          "symbol": "StickyColumnsLayout"
         }
       }
     ],
     "arrows": [
       {
-        "name": "messageStrictness",
-        "from": "MissingMessageReport",
-        "to": "MissingMessageReport",
+        "name": "readTableSettings",
+        "from": "TableColumnSettings",
+        "to": "TableColumnSettings",
         "link": {
-          "path": "packages/i18n/src/runtime.ts",
-          "symbol": "messageStrictness"
+          "path": "apps/dashboard/src/lib/table-settings.ts",
+          "symbol": "readTableSettings"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Exact structural equality for strictness flags, missing-message reports, and ProxyRoute decisions.",
+    "equality": "Exact structural equality for sanitised column visibility, clamped widths, sticky offsets, column orders, and scroll targets.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "Independent pure decision and routing functions declare no custom composition, functor, or monad."
+        "reason": "Independent pure layout and sanitisation functions declare no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "Independent pure decision and routing functions declare no custom composition, functor, or monad."
+        "reason": "Independent pure layout and sanitisation functions declare no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "Independent pure decision and routing functions declare no custom composition, functor, or monad."
+        "reason": "Independent pure layout and sanitisation functions declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "Independent pure decision and routing functions declare no custom composition, functor, or monad."
+        "reason": "Independent pure layout and sanitisation functions declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "Independent pure decision and routing functions declare no custom composition, functor, or monad."
+        "reason": "Independent pure layout and sanitisation functions declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "Independent pure decision and routing functions declare no custom composition, functor, or monad."
+        "reason": "Independent pure layout and sanitisation functions declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "Independent pure decision and routing functions declare no custom composition, functor, or monad."
+        "reason": "Independent pure layout and sanitisation functions declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "Independent pure decision and routing functions declare no custom composition, functor, or monad."
+        "reason": "Independent pure layout and sanitisation functions declare no custom composition, functor, or monad."
       }
     ],
-    "typedWitness": "packages/i18n/src/runtime.test.ts"
+    "typedWitness": "apps/dashboard/src/lib/table-settings.test.ts"
   },
   "abstraction": {
-    "hides": "next-intl server/client plumbing, ICU message compilation, AST JSX literal scanning, and Supabase AAL session checks.",
+    "hides": "TanStack Table state wiring, TanStack Virtual DOM windowing, pointer drag listeners, and debounced document cookie persistence.",
     "callersKnow": [
-      "Pages stay strict outside Vercel production (NODE_ENV=production never relaxes strictness), and lenient production pages report + render an empty string, never a raw key path.",
-      "Server renders via createServerTranslator always throw on missing or unparsable keys.",
-      "Authenticated protected-route requests requiring MFA always redirect to /verify?mfa=1&next=..."
+      "Amount columns never shrink below 168px and all widths stay clamped within [minWidth, 720].",
+      "Sticky leading columns remain visible and ordered before movable columns across cookie hydration and drag reorders.",
+      "Pointer movements of at least 8px start a column drag and suppress row clicks."
     ],
-    "deletionTest": "Deleting @nech/i18n, copy-literals, and the proxy MFA gate would allow raw message keys, bare UI copy literals, and unverified MFA sessions to reach production.",
+    "deletionTest": "Deleting table-settings validation, sticky offset computation, and drag-click separation would break first-paint layout persistence, allow amount truncation below 168px, and trigger unwanted row sheets on column drag.",
     "alternatives": [
       {
-        "name": "Gate message strictness on NODE_ENV === 'production'",
-        "rejectedBecause": "Local and CI next start E2E runs set NODE_ENV=production; reading VERCEL_ENV keeps strict mode active in CI and previews."
+        "name": "Persist table column settings in localStorage only",
+        "rejectedBecause": "Client-only storage causes a layout shift on first paint before hydration; reading a cookie in the Server Component renders the saved layout immediately."
       },
       {
-        "name": "Pass handler functions directly from Server Component layout to NextIntlClientProvider",
-        "rejectedBecause": "Functions cannot cross the RSC boundary; I18nClientProvider builds pageMessageHandlers on the client from serialisable props."
+        "name": "Keep DEMO_TABLE_DEFAULTS in the client table-demo component",
+        "rejectedBecause": "Importing a data constant from a 'use client' module yields a Next.js Client Reference Proxy during Server Component cookie sanitisation."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "packages/i18n/src/runtime.ts",
-          "symbol": "messageStrictness"
+          "path": "apps/dashboard/src/lib/table-settings.ts",
+          "symbol": "clampColumnWidth"
         },
-        "modelAction": "EvaluateStrictness"
+        "modelAction": "ResizeAmount"
       },
       {
         "concrete": {
-          "path": "packages/i18n/src/runtime.ts",
-          "symbol": "pageMessageHandlers"
+          "path": "apps/dashboard/src/lib/table-settings.ts",
+          "symbol": "sanitizeTableSettings"
         },
-        "modelAction": "HandleMissingMessage"
+        "modelAction": "SanitizeVisibilityAndOrder"
       },
       {
         "concrete": {
-          "path": "apps/dashboard/src/proxy.ts",
-          "symbol": "proxyRoute"
+          "path": "apps/dashboard/src/hooks/use-table-dnd.ts",
+          "symbol": "exceedsDragThreshold"
         },
-        "modelAction": "RouteRequest"
+        "modelAction": "PointerMove"
+      },
+      {
+        "concrete": {
+          "path": "apps/dashboard/src/components/tables/core/data-table.tsx",
+          "symbol": "DataTable"
+        },
+        "modelAction": "ClickCell"
       }
     ],
     "omitted": [
-      "Playwright browser axe audits, keyboard navigation, scroll header offsets, and OAuth consent UI rendering are verified directly by Playwright E2E specs."
+      "10,000-row virtualiser DOM counts, browser cookie reload layout-shift measurements, horizontal scroll geometry, and axe audits are verified directly by Playwright E2E."
     ]
   },
   "model": {
-    "module": "formal/b06-shell/ShellI18n.tla",
-    "config": "formal/b06-shell/ShellI18n.cfg",
+    "module": "formal/b06-tables/TableSettings.tla",
+    "config": "formal/b06-tables/TableSettings.cfg",
     "dependencies": [],
     "bounds": [
-      "All four VERCEL_ENV values, both NODE_ENV values, server vs page render modes, and all eight (authenticated, needsMfa, isPublicPath) request states."
+      "Representative candidate column widths below/at/above [168, 720] and pointer drag distances below/at/above the 8px activation threshold."
     ],
     "fairness": [],
     "invariants": [
       "TypeOK",
-      "StrictOutsideProduction",
-      "MissingMessageNeverShowsKey",
-      "MfaRequiredRedirectsToVerify"
+      "AmountFloorPreserved",
+      "StickyPrefixLocked",
+      "DragNeverTriggersRowClick"
     ],
     "properties": []
   },
   "negative": {
-    "file": "formal/b06-shell/ShellI18n.tla",
-    "action": "EvaluateStrictness",
-    "original": "strictMessages' = (env /= \"production\")",
-    "replacement": "strictMessages' = (env /= \"production\" /\\ nEnv /= \"production\")",
-    "defect": "Relaxing message strictness when NODE_ENV is production turns off strict missing-message checks on CI next start runs.",
+    "file": "formal/b06-tables/TableSettings.tla",
+    "action": "ResizeAmount",
+    "original": "amountWidth' = ClampWidth(w)",
+    "replacement": "amountWidth' = w",
+    "defect": "Skipping width clamping allows an amount column to shrink below the 168px DZ-90 minimum width or exceed 720px.",
     "expect": {
       "kind": "invariant",
-      "name": "StrictOutsideProduction"
+      "name": "AmountFloorPreserved"
     }
   },
   "limits": [
-    "Finite safety model verifies VERCEL_ENV strictness, missing-message fallback safety, and proxy MFA enforcement.",
-    "Real ICU compilation, TypeScript unknown-key rejection, AST JSX literal scanning, axe 0-violation audits, and persona isolation are verified by Bun tests and Playwright."
+    "Finite safety model verifies the 168px amount column floor, sticky leading prefix lock, and drag-versus-click separation.",
+    "DOM virtualisation, cookie first-paint persistence, sticky scroll coordinates, bulk selection, and axe accessibility are verified by Bun unit tests and Playwright."
   ]
 }

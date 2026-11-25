@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "specs": ["formal/b06-tables/contract.md"],
+  "tests": [
+    "apps/dashboard/src/lib/table-settings.test.ts",
+    "apps/dashboard/src/hooks/use-sticky-columns.test.ts",
+    "apps/dashboard/src/hooks/use-table-dnd.test.ts",
+    "apps/dashboard/src/hooks/use-table-scroll.test.ts"
+  ],
+  "links": [
+    { "criterion": "table-settings", "controls": ["table-settings"] },
+    { "criterion": "table-sticky", "controls": ["table-sticky"] },
+    { "criterion": "table-dnd", "controls": ["table-dnd"] },
+    { "criterion": "table-scroll", "controls": ["table-scroll"] }
+  ],
+  "exemptions": []
+}
