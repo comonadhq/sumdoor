@@ -62,6 +62,24 @@ export class ExplicitTransactionChildWaitError extends Error {
   }
 }
 
+/** Thrown when a transactionMode: 'explicit' body nests ctx.withTransaction (ADR 0005 D1). */
+export class ExplicitTransactionNestedError extends Error {
+  override readonly name = "ExplicitTransactionNestedError";
+
+  constructor() {
+    super("Nested ctx.withTransaction is forbidden to avoid pool deadlock (ADR 0005 D1)");
+  }
+}
+
+/** Thrown when a transactionMode: 'explicit' body triggers a task inside withTransaction (ADR 0005 D1). */
+export class ExplicitTransactionTriggerError extends Error {
+  override readonly name = "ExplicitTransactionTriggerError";
+
+  constructor(readonly taskId: string) {
+    super(`ctx.triggerTask("${taskId}") is forbidden inside ctx.withTransaction (ADR 0005 D1)`);
+  }
+}
+
 const explicitTransactionDepth = new AsyncLocalStorage<number>();
 
 export function defaultConsoleJobLogger(): JobLogger {
@@ -87,6 +105,9 @@ export function createGuardedExplicitContext<Tx>(deps: {
   return {
     withTransaction: async <R>(work: (db: Tx) => Promise<R>): Promise<R> => {
       const depth = explicitTransactionDepth.getStore() ?? 0;
+      if (depth > 0) {
+        throw new ExplicitTransactionNestedError();
+      }
       return deps.runTransaction((tx) => explicitTransactionDepth.run(depth + 1, () => work(tx)));
     },
     callApi: async (procedure, input) => {
@@ -97,7 +118,12 @@ export function createGuardedExplicitContext<Tx>(deps: {
     },
     log: deps.log,
     signal: deps.signal,
-    triggerTask: deps.triggerTask,
+    triggerTask: async (id, payload, options) => {
+      if ((explicitTransactionDepth.getStore() ?? 0) > 0) {
+        throw new ExplicitTransactionTriggerError(id);
+      }
+      return deps.triggerTask(id, payload, options);
+    },
     triggerChildrenAndWait: async (children) => {
       if ((explicitTransactionDepth.getStore() ?? 0) > 0) {
         throw new ExplicitTransactionChildWaitError();

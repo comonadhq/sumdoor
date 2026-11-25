@@ -70,6 +70,22 @@ describe("apps/jobs Trigger explicit-transaction adapter (ADR 0005 D1, T30)", ()
     ).rejects.toThrow(ExplicitTransactionChildWaitError);
     expect(txStarts).toBe(2);
     expect(txReleased).toBe(2);
+
+    await expect(
+      ctx.withTransaction(async () => {
+        await ctx.withTransaction(async () => {});
+      }),
+    ).rejects.toThrow(/nested/i);
+    expect(txStarts).toBe(3);
+    expect(txReleased).toBe(3);
+
+    await expect(
+      ctx.withTransaction(async () => {
+        await ctx.triggerTask("fx.daily", {});
+      }),
+    ).rejects.toThrow(/triggerTask/i);
+    expect(txStarts).toBe(4);
+    expect(txReleased).toBe(4);
   });
 
   test("runTriggerExplicitBody manages a per-run nech_jobs max:1 pool and releases connections between callbacks", async () => {

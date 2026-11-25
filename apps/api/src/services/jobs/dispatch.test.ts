@@ -449,6 +449,18 @@ describe("[control:T30-EXPLICIT-TX] transactionMode: 'explicit' producer control
             }),
           ).rejects.toThrow(ExplicitTransactionChildWaitError);
 
+          await expect(
+            ctx.withTransaction(async () => {
+              await ctx.withTransaction(async () => {});
+            }),
+          ).rejects.toThrow(/nested/i);
+
+          await expect(
+            ctx.withTransaction(async () => {
+              await ctx.triggerTask("fx.daily", {});
+            }),
+          ).rejects.toThrow(/triggerTask/i);
+
           const rollbackDate = "2026-01-03";
           await expect(
             ctx.withTransaction(async (tx) => {
