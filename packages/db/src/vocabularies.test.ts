@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type postgres from "postgres";
 import type {
+  fxRates,
   oauthClientsInPrivate,
   oauthCodesInPrivate,
   platformAdminInPrivate,
@@ -18,6 +19,8 @@ import {
   type AnalyticsConsent,
   type CREDENTIAL_PROVIDERS,
   type CredentialProvider,
+  type FX_RATE_PROVIDERS,
+  type FxRateProvider,
   type OAUTH_CODE_CHALLENGE_METHODS,
   type OAUTH_REGISTRATION_KINDS,
   type OAuthCodeChallengeMethod,
@@ -440,6 +443,7 @@ type Static = [
   Held<Equal<typeof OAUTH_REGISTRATION_KINDS, readonly ["dcr", "cimd", "static"]>>,
   Held<Equal<typeof OAUTH_CODE_CHALLENGE_METHODS, readonly ["S256"]>>,
   Held<Equal<typeof CREDENTIAL_PROVIDERS, readonly ["saltedge", "plaid"]>>,
+  Held<Equal<typeof FX_RATE_PROVIDERS, readonly ["ecb", "ecb-carry"]>>,
   // each exported union: those values
   Held<Equal<SpacePlan, Plans>>,
   Held<Equal<AnalyticsConsent, "granted" | "denied">>,
@@ -447,6 +451,7 @@ type Static = [
   Held<Equal<OAuthRegistrationKind, "dcr" | "cimd" | "static">>,
   Held<Equal<OAuthCodeChallengeMethod, "S256">>,
   Held<Equal<CredentialProvider, "saltedge" | "plaid">>,
+  Held<Equal<FxRateProvider, "ecb" | "ecb-carry">>,
   // each derived column typed with a tuple: that union, with the column's nullability and shape
   Held<Equal<(typeof spaces.$inferSelect)["plan"], Plans>>,
   Held<Equal<(typeof users.$inferSelect)["analyticsConsent"], "granted" | "denied" | null>>,
@@ -460,6 +465,7 @@ type Static = [
   >,
   Held<Equal<(typeof oauthCodesInPrivate.$inferSelect)["codeChallengeMethod"], "S256">>,
   Held<Equal<(typeof providerCredentialsInPrivate.$inferSelect)["provider"], "saltedge" | "plaid">>,
+  Held<Equal<(typeof fxRates.$inferSelect)["provider"], "ecb" | "ecb-carry">>,
 ];
 /** Positive control: `Equal` tells a widened type from the union, so these two are `false`. */
 type Widened = [Equal<string, Plans>, Equal<readonly string[], typeof SPACE_PLANS>];
@@ -467,18 +473,16 @@ type Widened = [Equal<string, Plans>, Equal<readonly string[], typeof SPACE_PLAN
 describe("vocabularies.ts as types", () => {
   test("the compiler holds every tuple, union and derived vocabulary column: one column line per registered column", () => {
     // Both constants are typed by the lists above, so each also fails to compile if a list changes.
-    const held: Static["length"] = 19;
+    const held: Static["length"] = 22;
     const widened: Widened = [false, false];
-    expect([held, widened]).toEqual([19, [false, false]]);
-    // The seven column lines above are for these seven registered columns. A new registration reds
-    // this list until it is named here; its column line above is added by hand in the same edit,
-    // because nothing counts the lines against the registry.
+    expect([held, widened]).toEqual([22, [false, false]]);
     expect([...VOCABULARY_COLUMNS.keys()].sort()).toEqual([
       "private.oauth_clients.registration_kind",
       "private.oauth_codes.code_challenge_method",
       "private.platform_admin.capabilities",
       "private.platform_audit.capability",
       "private.provider_credentials.provider",
+      "public.fx_rates.provider",
       "public.spaces.plan",
       "public.users.analytics_consent",
     ]);

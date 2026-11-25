@@ -217,6 +217,14 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `formal/t28-read/spec-drift.json` links the implementation controls.
 > They use structural equality and introduce no custom composition, functor, or monad.
 
+> **Note 2026-11-25, B04/S3 + T30 — Trigger jobs model, fx_rates, inline fx.daily, and explicit-transaction binding.**
+> Source: B04/S3, #192, #301 and `formal/b04-jobs/contract.md`.
+> `resolveDispatchMode`, `inspectPayloadSchema`, `isCronEnabled`, and `buildFxDailyRows` map task descriptors, Zod schemas, cron env flags, and ECB rate publications to validated dispatch modes, diagnostics, booleans, and `fx_rates` insert rows without I/O effects.
+> `apps/api/src/services/jobs/dispatch.test.ts`, `packages/jobs/src/payloads.test.ts`, `apps/jobs/src/gated-cron.test.ts`, `apps/jobs/src/queues.test.ts`, and `apps/api/src/services/fx/jobs/daily.test.ts` are their compiled typed witnesses.
+> The selected model is `formal/b04-jobs/JobsDispatch.tla` with `formal/b04-jobs/JobsDispatch.cfg`, checking `NoInlineRoutedInProdWithoutKey`, `NoCallApiInsideExplicitTx`, `NoDispatchBeforeCommit`, `CronRunsOnlyWhenExactTrue`, and `DbLimitBounded`.
+> `formal/b04-jobs/spec-drift.json` links the implementation controls.
+> They use structural equality and introduce no custom composition, functor, or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.

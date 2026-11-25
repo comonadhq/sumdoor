@@ -45,6 +45,45 @@ export type Database = {
         }
         Relationships: []
       }
+      fx_rates: {
+        Row: {
+          base: string
+          date: string
+          provider: string
+          quote: string
+          rate: number
+        }
+        Insert: {
+          base: string
+          date: string
+          provider: string
+          quote: string
+          rate: number
+        }
+        Update: {
+          base?: string
+          date?: string
+          provider?: string
+          quote?: string
+          rate?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fx_rates_base_fkey"
+            columns: ["base"]
+            isOneToOne: false
+            referencedRelation: "currencies"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "fx_rates_quote_fkey"
+            columns: ["quote"]
+            isOneToOne: false
+            referencedRelation: "currencies"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
       spaces: {
         Row: {
           base_currency: string | null

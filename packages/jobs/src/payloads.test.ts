@@ -1,0 +1,195 @@
+import { describe, expect, test } from "bun:test";
+import { z } from "zod";
+import { TASK_IDS } from "./ids";
+import {
+  inspectPayloadSchema,
+  jobCurrencyCode,
+  jobCursor,
+  jobEnum,
+  jobIsoDate,
+  jobSmallInt,
+  jobUuid,
+  TASK_PAYLOADS,
+} from "./payloads";
+import { ROUTED_TASKS, TASK_DESCRIPTORS, validateTaskDescriptors } from "./tasks";
+import {
+  assertAllChildrenSucceeded,
+  ChildWaitFailureError,
+  parseRegisteredTaskPayload,
+  triggerChildrenAndWaitOnTrigger,
+  triggerTask,
+} from "./trigger";
+
+describe("[control:B04-JOBS-PAYLOADS] packages/jobs payload schema gate (ADR 0005 D2, T30)", () => {
+  test("every registered task has a closed-primitive payload schema and valid descriptor", () => {
+    expect(TASK_IDS.length).toBeGreaterThan(0);
+    expect(validateTaskDescriptors(TASK_DESCRIPTORS)).toEqual([]);
+    for (const id of TASK_IDS) {
+      expect(TASK_DESCRIPTORS[id].id).toBe(id);
+      expect(inspectPayloadSchema(TASK_PAYLOADS[id])).toEqual([]);
+      if (TASK_DESCRIPTORS[id].routed) {
+        expect(ROUTED_TASKS.has(id)).toBe(true);
+      }
+    }
+  });
+
+  test("closed primitives accept valid IDs, cursors, ISO dates, currency codes, enums and small ints", () => {
+    const schema = z.object({
+      spaceId: jobUuid(),
+      cursor: jobCursor().optional(),
+      date: jobIsoDate(),
+      currency: jobCurrencyCode(),
+      kind: jobEnum(["ecb", "ecb-carry"]),
+      attempt: jobSmallInt(0, 100),
+    });
+    expect(inspectPayloadSchema(schema)).toEqual([]);
+    expect(
+      schema.parse({
+        spaceId: "11111111-1111-4111-8111-111111111111",
+        date: "2026-10-08",
+        currency: "GBP",
+        kind: "ecb",
+        attempt: 1,
+      }),
+    ).toEqual({
+      spaceId: "11111111-1111-4111-8111-111111111111",
+      date: "2026-10-08",
+      currency: "GBP",
+      kind: "ecb",
+      attempt: 1,
+    });
+    expect(() => jobCurrencyCode().parse("gbp")).toThrow();
+    expect(() => jobCurrencyCode().parse("US")).toThrow();
+    expect(() => jobIsoDate().parse("2026-02-30")).toThrow();
+  });
+
+  test("planted: a free z.string(), unbounded number or row array fails the closed-primitive gate", () => {
+    const withDescription = z.object({
+      spaceId: jobUuid(),
+      description: z.string(),
+    });
+    expect(inspectPayloadSchema(withDescription)).toEqual([
+      "description: free string is forbidden in job payloads (ADR 0005 D2)",
+    ]);
+
+    const withBoundedFreeString = z.object({
+      merchantName: z.string().min(1).max(80),
+    });
+    expect(inspectPayloadSchema(withBoundedFreeString)).toEqual([
+      "merchantName: free string is forbidden in job payloads (ADR 0005 D2)",
+    ]);
+
+    const withUnboundedNumber = z.object({
+      amountMinor: z.number(),
+    });
+    expect(inspectPayloadSchema(withUnboundedNumber)).toEqual([
+      "amountMinor: unbounded or non-integer number is forbidden in job payloads (ADR 0005 D2)",
+    ]);
+
+    const withArray = z.object({
+      rows: z.array(jobUuid()),
+    });
+    expect(inspectPayloadSchema(withArray)).toEqual([
+      "rows: array is forbidden in job payloads (ADR 0005 D2)",
+    ]);
+  });
+
+  test("triggerTask validates payloads before calling sender and triggerChildrenAndWaitOnTrigger collects every failed id", async () => {
+    const sent: Array<{ id: string; payload: unknown; idempotencyKey?: string }> = [];
+    const receipt = await triggerTask(
+      "fx.daily",
+      { date: "2026-10-08" },
+      { idempotencyKey: "fx.daily:2026-10-08:manual" },
+      async (id, payload, options) => {
+        sent.push({ id, payload, idempotencyKey: options?.idempotencyKey });
+        return { mode: "trigger", runId: "run_1", taskId: id };
+      },
+    );
+    expect(receipt).toEqual({ mode: "trigger", runId: "run_1", taskId: "fx.daily" });
+    expect(sent).toEqual([
+      {
+        id: "fx.daily",
+        payload: { date: "2026-10-08" },
+        idempotencyKey: "fx.daily:2026-10-08:manual",
+      },
+    ]);
+
+    await expect(
+      triggerTask("fx.daily", { date: "not-a-date" }, {}, async () => ({
+        mode: "trigger",
+        runId: "never",
+        taskId: "fx.daily",
+      })),
+    ).rejects.toThrow();
+
+    const summary = await triggerChildrenAndWaitOnTrigger(
+      [
+        { entityId: "entity-a", id: "fx.daily", payload: { date: "2026-10-08" } },
+        { entityId: "entity-b", id: "fx.daily", payload: { date: "2026-10-09" } },
+        { entityId: "entity-c", id: "fx.daily", payload: { date: "2026-10-10" } },
+      ],
+      async (id, items) => ({
+        id: "batch_1",
+        runs: items.map((_item, idx) =>
+          idx === 1
+            ? { ok: true as const, id: `run_${idx}`, taskIdentifier: id, output: { written: 3 } }
+            : { ok: false as const, id: `run_${idx}`, taskIdentifier: id, error: `boom-${idx}` },
+        ),
+      }),
+    );
+    expect(summary.failedEntityIds).toEqual(["entity-a", "entity-c"]);
+    expect(summary.outcomes[1]).toEqual({
+      entityId: "entity-b",
+      ok: true,
+      output: { written: 3 },
+      runId: "run_1",
+    });
+
+    let caught: unknown;
+    try {
+      assertAllChildrenSucceeded(summary);
+    } catch (error) {
+      caught = error;
+    }
+    if (!(caught instanceof ChildWaitFailureError)) {
+      throw new Error("expected ChildWaitFailureError");
+    }
+    expect(caught.failedEntityIds).toEqual(["entity-a", "entity-c"]);
+    expect(caught.message).toContain("entity-a");
+    expect(caught.message).toContain("entity-c");
+  });
+
+  test("triggerChildrenAndWaitOnTrigger isolates batch transport errors across distinct task groups", async () => {
+    const summary = await triggerChildrenAndWaitOnTrigger(
+      [
+        { entityId: "ent-1", id: "task.a", payload: {} },
+        { entityId: "ent-2", id: "task.b", payload: {} },
+      ],
+      async (id, items) => {
+        if (id === "task.a") throw new Error("network reset");
+        return {
+          id: "batch_b",
+          runs: items.map(() => ({
+            ok: true as const,
+            id: "run_b",
+            taskIdentifier: id,
+            output: { ok: true },
+          })),
+        };
+      },
+      null,
+    );
+    expect(summary.failedEntityIds).toEqual(["ent-1"]);
+    expect(summary.outcomes).toEqual([
+      { entityId: "ent-1", ok: false, error: "network reset" },
+      { entityId: "ent-2", ok: true, output: { ok: true }, runId: "run_b" },
+    ]);
+  });
+
+  test("parseRegisteredTaskPayload rejects Object.prototype keys as unknown task ids", () => {
+    expect(() => parseRegisteredTaskPayload("toString", {})).toThrow('Unknown task id: "toString"');
+    expect(() => parseRegisteredTaskPayload("constructor", {})).toThrow(
+      'Unknown task id: "constructor"',
+    );
+  });
+});

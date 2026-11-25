@@ -46,6 +46,7 @@ Each `public` and `private` table's comment ends with its retention clause (ADR 
 | Table | Clause (rules · export) | Lands |
 |---|---|---|
 | `currencies`, `countries` | `global`, delete · no export | B02/S2 |
+| `fx_rates` | `global`, delete · no export | B04/S3 |
 | `users`, `spaces` | `space_life`, delete · export | B02/S2 |
 | `activity_undo_receipts` | `space_life` · export; erased with the Space and source Activity | B09/S6 |
 | `activities` | notify band: P90D from `created_at`, delete; audit band: `space_life` · export | B07 |
