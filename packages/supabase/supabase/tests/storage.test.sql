@@ -21,7 +21,7 @@ grant usage on schema extensions to nech_api;
 -- The owner may administer the runtime roles but not act as them (PostgreSQL 16+; AGENTS.md §9).
 grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
 
-select plan(33);
+select plan(40);
 
 insert into auth.users (id, email) values
   ('11111111-1111-4111-8111-111111111111', 'storage-owner@test.nech.localhost'),
@@ -79,7 +79,42 @@ select is((select count(*)::int from storage.objects where bucket_id = 'media'),
 select lives_ok(
   $$ insert into storage.objects (bucket_id, name)
      select 'vault', space || '/uploads/new.pdf' from persona where who = 'owner' $$,
-  'the owner creates an object under their own Space (a signed upload URL)'
+  'the owner creates an object under their own Space''s uploads/ prefix (a signed upload URL)'
+);
+select throws_ok(
+  $$ insert into storage.objects (bucket_id, name)
+     select 'vault', space || '/attachments/planted.pdf' from persona where who = 'owner' $$,
+  '42501', null, 'the owner cannot create an object under attachments/ in their own Space (T32)'
+);
+select throws_ok(
+  $$ insert into storage.objects (bucket_id, name)
+     select 'vault', space || '/exports/planted.zip' from persona where who = 'owner' $$,
+  '42501', null, 'the owner cannot create an object under exports/ in their own Space (T32)'
+);
+select throws_ok(
+  $$ insert into storage.objects (bucket_id, name)
+     select 'vault', space || '/merchant-logos/planted.webp' from persona where who = 'owner' $$,
+  '42501', null, 'the owner cannot create an object under merchant-logos/ in their own Space (T32)'
+);
+select throws_ok(
+  $$ insert into storage.objects (bucket_id, name)
+     select 'vault', space || '/imports/planted.csv' from persona where who = 'owner' $$,
+  '42501', null, 'the owner cannot create an object under imports/ in their own Space (T32)'
+);
+select throws_ok(
+  $$ insert into storage.objects (bucket_id, name)
+     select 'vault', space || '/uploads' from persona where who = 'owner' $$,
+  '42501', null, 'a file directly under the Space prefix named uploads is refused (T32)'
+);
+select throws_ok(
+  $$ insert into storage.objects (bucket_id, name)
+     select 'vault', space || '/uploads/../exports/planted.zip' from persona where who = 'owner' $$,
+  '42501', null, 'a dot-dot traversal segment out of uploads/ is refused (T32)'
+);
+select throws_ok(
+  $$ insert into storage.objects (bucket_id, name)
+     select 'vault', space || '/uploads/' from persona where who = 'owner' $$,
+  '42501', null, 'an empty filename under uploads/ is refused (T32)'
 );
 select throws_ok(
   $$ insert into storage.objects (bucket_id, name)
