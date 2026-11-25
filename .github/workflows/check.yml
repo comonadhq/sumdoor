@@ -110,6 +110,12 @@ jobs:
       - name: test
         if: ${{ !cancelled() }}
         run: bun run test
+      - name: parity:doors
+        if: ${{ !cancelled() }}
+        run: bun run parity:doors
+      - name: contract
+        if: ${{ !cancelled() }}
+        run: bun test tooling/contract/mcp-handshake.test.ts
       - name: runtime roles switch as designed
         if: ${{ !cancelled() }}
         run: |

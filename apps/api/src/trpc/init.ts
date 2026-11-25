@@ -133,12 +133,24 @@ function onboardedFirst<R>(
   };
 }
 
-export const spaceProcedure = privateProcedure.use(({ ctx, meta, type, next }) =>
-  inTransaction(
-    ctx.database,
-    rlsContextStatement(ctx.principal),
-    onboardedFirst({ principal: ctx.principal, type, meta }, (db, onAfterCommit) =>
-      next({ ctx: { db, onAfterCommit, ...NO_POOL } }),
+const transactionalRungGates = new WeakSet<object>();
+
+function markTransactional<
+  P extends { readonly _def: { readonly middlewares: readonly unknown[] } },
+>(procedure: P): P {
+  const gate = procedure._def.middlewares.at(-1);
+  if (typeof gate === "function") transactionalRungGates.add(gate);
+  return procedure;
+}
+
+export const spaceProcedure = markTransactional(
+  privateProcedure.use(({ ctx, meta, type, next }) =>
+    inTransaction(
+      ctx.database,
+      rlsContextStatement(ctx.principal),
+      onboardedFirst({ principal: ctx.principal, type, meta }, (db, onAfterCommit) =>
+        next({ ctx: { db, onAfterCommit, ...NO_POOL } }),
+      ),
     ),
   ),
 );
@@ -147,19 +159,21 @@ export function rowScoped<Row extends object, WireRow extends object>(
   rowInput: z.ZodType<Row, WireRow>,
   spaceOf: (service: Transaction, row: Row) => Promise<string | undefined>,
 ) {
-  return privateProcedure.input(rowInput).use(async ({ ctx, input, meta, type, next }) => {
-    const rowSpace = await asService(ctx.database, "read only", (service) =>
-      spaceOf(service, input),
-    );
-    if (rowSpace !== ctx.principal.spaceId) throw doorError({ code: "FORBIDDEN" });
-    return inTransaction(
-      ctx.database,
-      rlsContextStatement(ctx.principal),
-      onboardedFirst({ principal: ctx.principal, type, meta }, (db, onAfterCommit) =>
-        next({ ctx: { db, onAfterCommit, ...NO_POOL } }),
-      ),
-    );
-  });
+  return markTransactional(
+    privateProcedure.input(rowInput).use(async ({ ctx, input, meta, type, next }) => {
+      const rowSpace = await asService(ctx.database, "read only", (service) =>
+        spaceOf(service, input),
+      );
+      if (rowSpace !== ctx.principal.spaceId) throw doorError({ code: "FORBIDDEN" });
+      return inTransaction(
+        ctx.database,
+        rlsContextStatement(ctx.principal),
+        onboardedFirst({ principal: ctx.principal, type, meta }, (db, onAfterCommit) =>
+          next({ ctx: { db, onAfterCommit, ...NO_POOL } }),
+        ),
+      );
+    }),
+  );
 }
 
 const accessModeOf = (type: string) => (type === "query" ? "read only" : "read write");
@@ -167,28 +181,30 @@ const accessModeOf = (type: string) => (type === "query" ? "read only" : "read w
 const isAal2Session = (principal: SpacePrincipal) =>
   principal.kind === "user" && principal.aal === "aal2";
 
-export const privilegedProcedure = privateProcedure.use(({ ctx, meta, path, type, next }) => {
-  if (type === "mutation" && !isAal2Session(ctx.principal)) {
-    throw doorError({ code: "CAPABILITY_REQUIRED" });
-  }
-  const accessMode = accessModeOf(type);
-  const runAndVerifyAudit = async (db: Transaction, onAfterCommit: OnAfterCommit) => {
-    if (accessMode === "read write") {
-      await openAuditCount(db);
+export const privilegedProcedure = markTransactional(
+  privateProcedure.use(({ ctx, meta, path, type, next }) => {
+    if (type === "mutation" && !isAal2Session(ctx.principal)) {
+      throw doorError({ code: "CAPABILITY_REQUIRED" });
     }
-    const result = await next({ ctx: { db, door: path, onAfterCommit, ...NO_POOL } });
-    if (result.ok && accessMode === "read write" && (await hasUnauditedWrite(db))) {
-      throw new Error(`privilegedProcedure ${path}: a write left no audit row`);
-    }
-    return result;
-  };
-  return inTransaction(
-    ctx.database,
-    serviceContextStatement(ctx.principal),
-    onboardedFirst({ principal: ctx.principal, type, meta }, runAndVerifyAudit),
-    { accessMode },
-  );
-});
+    const accessMode = accessModeOf(type);
+    const runAndVerifyAudit = async (db: Transaction, onAfterCommit: OnAfterCommit) => {
+      if (accessMode === "read write") {
+        await openAuditCount(db);
+      }
+      const result = await next({ ctx: { db, door: path, onAfterCommit, ...NO_POOL } });
+      if (result.ok && accessMode === "read write" && (await hasUnauditedWrite(db))) {
+        throw new Error(`privilegedProcedure ${path}: a write left no audit row`);
+      }
+      return result;
+    };
+    return inTransaction(
+      ctx.database,
+      serviceContextStatement(ctx.principal),
+      onboardedFirst({ principal: ctx.principal, type, meta }, runAndVerifyAudit),
+      { accessMode },
+    );
+  }),
+);
 
 const INTERNAL: InternalPrincipal = { kind: "internal" };
 
@@ -198,22 +214,24 @@ function isInternalKey(presented: string | undefined, configured: string | undef
   return timingSafeEqual(digest(presented), digest(configured));
 }
 
-export const internalProcedure = publicProcedure.use(async ({ ctx, path, type, next }) => {
-  if (!isInternalKey(ctx.internalKeyPresented, ctx.internalApiKey)) {
-    throw doorError({ code: "UNAUTHORIZED" });
-  }
-  const result = await inTransaction(
-    ctx.database,
-    serviceContextStatement(null),
-    (db, onAfterCommit) => next({ ctx: { db, onAfterCommit, principal: INTERNAL, ...NO_POOL } }),
-  );
-  return redactFailed(result, {
-    requestId: ctx.requestId,
-    path,
-    type,
-    principalKind: INTERNAL.kind,
-  });
-});
+export const internalProcedure = markTransactional(
+  publicProcedure.use(async ({ ctx, path, type, next }) => {
+    if (!isInternalKey(ctx.internalKeyPresented, ctx.internalApiKey)) {
+      throw doorError({ code: "UNAUTHORIZED" });
+    }
+    const result = await inTransaction(
+      ctx.database,
+      serviceContextStatement(null),
+      (db, onAfterCommit) => next({ ctx: { db, onAfterCommit, principal: INTERNAL, ...NO_POOL } }),
+    );
+    return redactFailed(result, {
+      requestId: ctx.requestId,
+      path,
+      type,
+      principalKind: INTERNAL.kind,
+    });
+  }),
+);
 
 async function holdsCapability(db: Transaction, capability: PlatformCapability) {
   const [row] = await db.execute(
@@ -246,8 +264,23 @@ export function superAdminProcedure(capability: PlatformCapability) {
     });
   });
   const gate = procedure._def.middlewares.at(-1);
-  if (gate !== undefined) capabilityOfGate.set(gate, capability);
+  if (gate !== undefined) {
+    capabilityOfGate.set(gate, capability);
+    transactionalRungGates.add(gate);
+  }
   return procedure;
+}
+
+/** Returns true when a procedure is built on a transactional ladder rung (ADR 0006 D9, I13). */
+export function isTransactionalProcedure(procedure: unknown): boolean {
+  if (typeof procedure !== "function" || !("_def" in procedure)) return false;
+  const def: unknown = procedure._def;
+  if (typeof def !== "object" || def === null || !("middlewares" in def)) return false;
+  const middlewares: unknown = def.middlewares;
+  if (!Array.isArray(middlewares)) return false;
+  return middlewares.some(
+    (middleware) => typeof middleware === "function" && transactionalRungGates.has(middleware),
+  );
 }
 
 function capabilityOf(procedure: unknown): PlatformCapability | undefined {

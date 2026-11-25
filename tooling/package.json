@@ -9,13 +9,18 @@
     "test": "bun test --path-ignore-patterns='ledger.test.ts'"
   },
   "devDependencies": {
+    "@nech/api": "workspace:*",
+    "@nech/cli": "workspace:*",
     "@nech/db": "workspace:*",
+    "@nech/permissions": "workspace:*",
     "@nech/tsconfig": "workspace:*",
     "@types/bun": "catalog:",
     "drizzle-kit": "catalog:",
     "drizzle-orm": "catalog:",
+    "jose": "catalog:",
     "oxc-parser": "catalog:",
     "postgres": "catalog:",
-    "typescript": "catalog:"
+    "typescript": "catalog:",
+    "zod": "catalog:"
   }
 }

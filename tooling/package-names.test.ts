@@ -23,7 +23,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 const REPO_ROOT = resolve(import.meta.dir, "..");
 
 // The only packages that may drop `"private": true`; B05/S5 adds `@nech/cli`.
-export const PUBLISHED: ReadonlySet<string> = new Set<string>();
+export const PUBLISHED: ReadonlySet<string> = new Set<string>(["@nech/cli"]);
 
 const ROOT_NAME = "nech";
 const PACKAGE_NAME = /^@nech\/[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
@@ -553,7 +553,7 @@ describe("package names, planted controls", () => {
   test("a package in PUBLISHED may be public", () => {
     const tree = { "packages/cli/package.json": { name: "@nech/cli", version: "0.1.0" } };
 
-    expect(checkPlanted(tree)).toEqual([
+    expect(checkPlanted(tree, new Set())).toEqual([
       'packages/cli/package.json: "private": true is required for a package outside PUBLISHED',
     ]);
     expect(checkPlanted(tree, new Set(["@nech/cli"]))).toEqual([]);

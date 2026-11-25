@@ -1,16 +1,33 @@
 {
   "name": "@nech/cli",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0",
+  "description": "Command-line interface for Nech",
+  "license": "MIT",
   "type": "module",
+  "bin": {
+    "nech": "./dist/bin.js"
+  },
+  "files": [
+    "dist",
+    "LICENSE",
+    "README.md"
+  ],
   "exports": {
+    ".": "./src/index.ts",
     "./brand": "./src/brand.ts",
-    "./banner": "./src/ui/banner.ts"
+    "./banner": "./src/ui/banner.ts",
+    "./commands": "./src/commands.ts",
+    "./commands.json": "./src/__snapshots__/commands.json"
   },
   "scripts": {
+    "build": "bun build src/bin.ts --target=node --packages=external --outfile=dist/bin.js",
+    "prepack": "bun run build",
     "typecheck": "tsc --noEmit",
     "lint": "biome check .",
     "test": "bun test"
+  },
+  "dependencies": {
+    "commander": "15.1.0"
   },
   "devDependencies": {
     "@nech/tsconfig": "workspace:*",
