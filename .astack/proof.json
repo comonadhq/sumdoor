@@ -46,6 +46,11 @@
       "modelRefs": ["NoForeignCredentialAccess"]
     },
     {
+      "path": "packages/permissions/src/scopes.ts",
+      "obligation": "developer-presets",
+      "modelRefs": ["NoForeignCredentialAccess"]
+    },
+    {
       "path": "packages/supabase/supabase/*",
       "obligation": "DS-8",
       "modelRefs": ["Aal2RequiredForPrivilegedWrite"]
@@ -74,6 +79,11 @@
       "path": "apps/api/src/services/access/api-keys.ts",
       "obligation": "B05-S6",
       "modelRefs": ["NoUnauditedCommit", "RevokedNeverCached", "NoForeignCredentialAccess"]
+    },
+    {
+      "path": "apps/api/src/services/access/oauth.ts",
+      "obligation": "B05-S6",
+      "modelRefs": ["RevokedNeverCached", "NoForeignCredentialAccess"]
     },
     {
       "path": "apps/api/src/trpc/*",

@@ -52,6 +52,7 @@
       "scopeCount": "{count, plural, one {# scope} other {# scopes}}",
       "secretCopied": "Copied",
       "secretCopy": "Copy key",
+      "secretCopyFailed": "Clipboard unavailable. Copy the selected key manually.",
       "secretDone": "Done",
       "secretFieldLabel": "API key secret",
       "secretTitle": "Copy your new API key",
@@ -64,9 +65,26 @@
     "errors": {
       "aal2Required": "Two-factor verification (AAL2) is required for this action.",
       "createFailed": "Could not create API key. Check your inputs and try again.",
+      "loadFailed": "Could not load developer settings. Refresh the page and try again.",
       "revokeFailed": "Could not revoke access. Try again."
     },
     "heading": "Developer",
+    "mfa": {
+      "cancel": "Cancel",
+      "codeLabel": "6-digit authenticator code",
+      "codePlaceholder": "123456",
+      "enrollDescription": "Add this secret to your authenticator app, then enter the 6-digit code to enable two-factor verification.",
+      "enrollFailed": "Could not start authenticator setup. Try again.",
+      "enrollTitle": "Set up two-factor verification",
+      "loading": "Preparing authenticator setup...",
+      "secretLabel": "Authenticator setup key",
+      "setupAction": "Set up or verify authenticator",
+      "verifyConfirm": "Verify",
+      "verifyDescription": "Enter the 6-digit code from your authenticator app to unlock developer changes.",
+      "verifyFailed": "Invalid authenticator code. Try again.",
+      "verifyTitle": "Verify your identity",
+      "verifyVerifying": "Verifying..."
+    },
     "oauthClients": {
       "colActions": "Actions",
       "colClient": "Client",

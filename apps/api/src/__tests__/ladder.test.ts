@@ -212,6 +212,7 @@ const fixture = router({
         before: null,
         after: { name: input.name },
       });
+      ctx.onAfterCommit(() => ctx.evictCredential(`evict:${input.name}`));
       await mintKey(ctx.db, ctx.principal, `${input.name}-second`);
     }),
   mintInQuery: privilegedProcedure.input(KEY_NAME).query(async ({ ctx, input }) => {
@@ -701,16 +702,27 @@ describe("privilegedProcedure", () => {
     expect(await auditRowsOf(requestId)).toEqual([]);
   });
 
-  test("refuses and rolls back an unaudited write after afterMutation", async () => {
+  test("refuses and rolls back an unaudited write after afterMutation without firing onAfterCommit or telemetry", async () => {
     const requestId = crypto.randomUUID();
-    const caller = callerFor({ ...contextFor(database, ownerAal2()), requestId });
+    const evicted: string[] = [];
+    const infoLog = spyOn(console, "info").mockImplementation(() => {});
+    try {
+      const caller = callerFor({
+        ...contextFor(database, ownerAal2(), undefined, (hash) => evicted.push(hash)),
+        requestId,
+      });
 
-    expect(await refusal(caller.auditedThenUnauditedMint({ name: "ladder-after-audit" }))).toEqual(
-      INTERNAL,
-    );
-    expect(await keysNamed("ladder-after-audit")).toBe(0);
-    expect(await keysNamed("ladder-after-audit-second")).toBe(0);
-    expect(await auditRowsOf(requestId)).toEqual([]);
+      expect(
+        await refusal(caller.auditedThenUnauditedMint({ name: "ladder-after-audit" })),
+      ).toEqual(INTERNAL);
+      expect(await keysNamed("ladder-after-audit")).toBe(0);
+      expect(await keysNamed("ladder-after-audit-second")).toBe(0);
+      expect(await auditRowsOf(requestId)).toEqual([]);
+      expect(evicted).toEqual([]);
+      expect(infoLog).not.toHaveBeenCalled();
+    } finally {
+      infoLog.mockRestore();
+    }
   });
 
   test("a query runs read only: a write by a User at AAL1 is refused 25006 and leaves no row", async () => {

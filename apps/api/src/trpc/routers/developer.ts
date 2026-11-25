@@ -46,7 +46,8 @@ export function developerRouter(getTools: () => readonly DeveloperToolDescriptor
             throw doorError({ code: "FORBIDDEN" });
           }
           if (revoked.revokedHash !== null) {
-            ctx.evictCredential(revoked.revokedHash);
+            const hashToEvict = revoked.revokedHash;
+            ctx.onAfterCommit(() => ctx.evictCredential(hashToEvict));
           }
           return revoked.result;
         }),
@@ -60,8 +61,13 @@ export function developerRouter(getTools: () => readonly DeveloperToolDescriptor
         .output(OAUTH_CLIENT_REVOKE_RESULT)
         .mutation(async ({ ctx, input }) => {
           const revoked = await revokeOAuthClient(ctx, input.clientId);
-          for (const hash of revoked.revokedTokenHashes) {
-            ctx.evictCredential(hash);
+          if (revoked.revokedTokenHashes.length > 0) {
+            const hashesToEvict = [...revoked.revokedTokenHashes];
+            ctx.onAfterCommit(() => {
+              for (const hash of hashesToEvict) {
+                ctx.evictCredential(hash);
+              }
+            });
           }
           return revoked.result;
         }),

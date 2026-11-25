@@ -1,19 +1,10 @@
-import { SCOPES, type Scope } from "@nech/permissions/scopes";
+import { GRANTABLE_GRANULAR_SCOPES, type Scope } from "@nech/permissions/scopes";
+
+export { GRANTABLE_GRANULAR_SCOPES };
 
 export type ScopePreset = "read" | "all" | "custom";
 export type ExpiryPreset = "never" | "30d" | "90d" | "365d";
 export type ApiKeyLifecycle = "active" | "revoked" | "expired";
-
-const NON_GRANTABLE: ReadonlySet<string> = new Set([
-  "merchants.admin",
-  "markets.admin",
-  "profile.delete",
-  "billing.write",
-]);
-
-export const GRANTABLE_GRANULAR_SCOPES: readonly Scope[] = SCOPES.filter(
-  (scope) => !NON_GRANTABLE.has(scope),
-);
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 

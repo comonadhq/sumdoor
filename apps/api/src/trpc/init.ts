@@ -49,18 +49,25 @@ const redactUnhandled = t.middleware(async ({ ctx, path, type, next }) =>
   }),
 );
 
+export type OnAfterCommit = (callback: () => void) => void;
+
 // ADR 0009 D2: tRPC's next() answers { ok: false } instead of throwing, so the rung rolls back.
 async function inTransaction<R extends { readonly ok: boolean }>(
   database: Context["database"],
   setup: SQL,
-  run: (db: Transaction) => Promise<R>,
+  run: (db: Transaction, onAfterCommit: OnAfterCommit) => Promise<R>,
   config?: Parameters<Context["database"]["transaction"]>[1],
 ): Promise<R> {
   const failed: { result?: R } = {};
+  const afterCommitCallbacks: (() => void)[] = [];
+  const onAfterCommit: OnAfterCommit = (callback) => {
+    afterCommitCallbacks.push(callback);
+  };
+  let committed: R;
   try {
-    return await database.transaction(async (db) => {
+    committed = await database.transaction(async (db) => {
       await db.execute(setup);
-      const result = await run(db);
+      const result = await run(db, onAfterCommit);
       if (!result.ok) {
         failed.result = result;
         db.rollback();
@@ -71,6 +78,12 @@ async function inTransaction<R extends { readonly ok: boolean }>(
     if (failed.result !== undefined) return failed.result;
     throw error;
   }
+  if (committed.ok) {
+    for (const callback of afterCommitCallbacks) {
+      callback();
+    }
+  }
+  return committed;
 }
 
 export const publicProcedure = t.procedure.use(redactUnhandled);
@@ -99,10 +112,13 @@ async function requireOnboarded(db: Transaction, principal: SpacePrincipal): Pro
 
 type Rung = { readonly principal: SpacePrincipal; readonly type: string; readonly meta?: DoorMeta };
 
-function onboardedFirst<R>(rung: Rung, run: (db: Transaction) => Promise<R>) {
-  return async (db: Transaction): Promise<R> => {
+function onboardedFirst<R>(
+  rung: Rung,
+  run: (db: Transaction, onAfterCommit: OnAfterCommit) => Promise<R>,
+) {
+  return async (db: Transaction, onAfterCommit: OnAfterCommit): Promise<R> => {
     if (gatesOnboarding(rung.type, rung.meta)) await requireOnboarded(db, rung.principal);
-    return run(db);
+    return run(db, onAfterCommit);
   };
 }
 
@@ -145,11 +161,11 @@ export const privilegedProcedure = privateProcedure.use(({ ctx, meta, path, type
     throw doorError({ code: "CAPABILITY_REQUIRED" });
   }
   const accessMode = accessModeOf(type);
-  const runAndVerifyAudit = async (db: Transaction) => {
+  const runAndVerifyAudit = async (db: Transaction, onAfterCommit: OnAfterCommit) => {
     if (accessMode === "read write") {
       await openAuditCount(db);
     }
-    const result = await next({ ctx: { db, door: path, ...NO_POOL } });
+    const result = await next({ ctx: { db, door: path, onAfterCommit, ...NO_POOL } });
     if (result.ok && accessMode === "read write" && (await hasUnauditedWrite(db))) {
       throw new Error(`privilegedProcedure ${path}: a write left no audit row`);
     }

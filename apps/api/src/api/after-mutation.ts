@@ -8,6 +8,7 @@ export type PrivilegedAuditContext = {
   readonly requestId: string;
   readonly door: string;
   readonly principal: SpacePrincipal;
+  readonly onAfterCommit?: (callback: () => void) => void;
 };
 
 export type MutationAuditEntry = {
@@ -29,31 +30,34 @@ export async function afterMutation(
     actorUserId: ctx.principal.userId,
   };
   await ctx.db.execute(sql`select set_config('app.audit_actor_id', '', true)`);
-  try {
-    await ctx.db.execute(sql`select private.record_platform_operation(
-      null,
-      ${ctx.door},
-      ${entry.targetKind},
-      ${entry.targetId},
-      ${ctx.principal.spaceId}::uuid,
-      ${jsonbOf(entry.before)}::jsonb,
-      ${jsonbOf(afterPayload)}::jsonb,
-      ${ctx.requestId}
-    )`);
-  } finally {
-    await ctx.db.execute(
-      sql`select set_config('app.audit_actor_id', ${ctx.principal.userId}, true)`,
-    );
-  }
+  await ctx.db.execute(sql`select private.record_platform_operation(
+    null,
+    ${ctx.door},
+    ${entry.targetKind},
+    ${entry.targetId},
+    ${ctx.principal.spaceId}::uuid,
+    ${jsonbOf(entry.before)}::jsonb,
+    ${jsonbOf(afterPayload)}::jsonb,
+    ${ctx.requestId}
+  )`);
+  await ctx.db.execute(sql`select set_config('app.audit_actor_id', ${ctx.principal.userId}, true)`);
   await markAuditRecorded(ctx.db);
-  console.info(
-    JSON.stringify({
-      level: "info",
-      event: "API Mutation",
-      door: ctx.door,
-      targetKind: entry.targetKind,
-      authKind: ctx.principal.kind,
-      requestId: ctx.requestId,
-    }),
-  );
+
+  const emitTelemetry = () => {
+    console.info(
+      JSON.stringify({
+        level: "info",
+        event: "API Mutation",
+        door: ctx.door,
+        targetKind: entry.targetKind,
+        authKind: ctx.principal.kind,
+        requestId: ctx.requestId,
+      }),
+    );
+  };
+  if (ctx.onAfterCommit !== undefined) {
+    ctx.onAfterCommit(emitTelemetry);
+  } else {
+    emitTelemetry();
+  }
 }

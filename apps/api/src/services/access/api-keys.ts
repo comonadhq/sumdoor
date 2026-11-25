@@ -1,8 +1,8 @@
 import { createHash, randomBytes } from "node:crypto";
 import {
   expandScopes,
+  GRANTABLE_GRANULAR_SCOPES,
   SCOPE_ALIASES,
-  SCOPES,
   type Scope,
   type ScopeAlias,
 } from "@nech/permissions/scopes";
@@ -11,6 +11,7 @@ import { z } from "zod";
 import { afterMutation, type PrivilegedAuditContext } from "../../api/after-mutation";
 import type { SpacePrincipal } from "../../api/resolve-principal";
 import type { Transaction } from "../../trpc/context";
+import { lockClientGrant } from "./oauth";
 
 // Source: ADR 0006 D5; ADR 0011 D4; B05 Contracts › API keys.
 const API_KEY_PREFIX = "nech_pat_";
@@ -18,16 +19,9 @@ const KEY_RANDOM_BYTES = 32;
 const HINT_LENGTH = 4;
 const MAX_KEY_NAME_LENGTH = 100;
 
-const NON_GRANTABLE_API_KEY_SCOPES: ReadonlySet<string> = new Set([
-  "merchants.admin",
-  "markets.admin",
-  "profile.delete",
-  "billing.write",
-]);
-
 export const GRANTABLE_API_KEY_SCOPES: readonly (Scope | ScopeAlias)[] = [
   ...SCOPE_ALIASES,
-  ...SCOPES.filter((scope) => !NON_GRANTABLE_API_KEY_SCOPES.has(scope)),
+  ...GRANTABLE_GRANULAR_SCOPES,
 ];
 
 const GRANTABLE_SCOPE_BY_NAME: ReadonlyMap<string, Scope | ScopeAlias> = new Map(
@@ -415,6 +409,8 @@ export async function revokeOAuthClient(
   readonly result: OAuthClientRevokeResult;
   readonly revokedTokenHashes: readonly string[];
 }> {
+  await lockClientGrant(ctx.db, clientId, ctx.principal.userId, ctx.principal.spaceId);
+
   const revokedTokens = await ctx.db.execute(sql`update private.oauth_tokens
     set revoked_at = now()
     where client_id = ${clientId}

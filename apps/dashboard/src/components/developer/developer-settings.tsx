@@ -19,9 +19,11 @@ import { Separator } from "@nech/ui/components/separator";
 import { StatusChip } from "@nech/ui/components/status-chip";
 import { cn, focusRing } from "@nech/ui/lib/utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTRPC } from "../../trpc/client";
+import { Aal2VerifyDialog } from "./aal2-verify-dialog";
 import {
   classifyApiKey,
   type ExpiryPreset,
@@ -31,12 +33,16 @@ import {
   scopesForSelection,
 } from "./scope-presets";
 
+const MAX_KEY_NAME_LENGTH = 100;
+
 function formatShortDate(iso: string, locale: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso.slice(0, 10);
   try {
     return new Intl.DateTimeFormat(locale, {
       dateStyle: "medium",
       timeZone: "UTC",
-    }).format(new Date(iso));
+    }).format(date);
   } catch {
     return iso.slice(0, 10);
   }
@@ -53,8 +59,15 @@ function isCapabilityRequiredError(error: unknown): boolean {
 export function DeveloperSettings({ sessionAal }: { readonly sessionAal: "aal1" | "aal2" }) {
   const t = useTranslations("settings.developer");
   const locale = useLocale();
+  const router = useRouter();
   const trpc = useTRPC();
   const queryClient = useQueryClient();
+
+  const [currentAal, setCurrentAal] = useState<"aal1" | "aal2">(sessionAal);
+  const [mfaOpen, setMfaOpen] = useState(false);
+  useEffect(() => {
+    setCurrentAal(sessionAal);
+  }, [sessionAal]);
 
   const keysQuery = useQuery(trpc.developer.apiKeys.list.queryOptions());
   const clientsQuery = useQuery(trpc.developer.oauthClients.list.queryOptions());
@@ -75,7 +88,8 @@ export function DeveloperSettings({ sessionAal }: { readonly sessionAal: "aal1" 
   const [createError, setCreateError] = useState<string | null>(null);
 
   const [createdSecret, setCreatedSecret] = useState<string | null>(null);
-  const [secretCopied, setSecretCopied] = useState(false);
+  const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
+  const secretInputRef = useRef<HTMLInputElement>(null);
 
   const [pendingKeyRevoke, setPendingKeyRevoke] = useState<{
     readonly id: string;
@@ -90,7 +104,7 @@ export function DeveloperSettings({ sessionAal }: { readonly sessionAal: "aal1" 
   const apiKeys = keysQuery.data ?? [];
   const oauthClients = clientsQuery.data ?? [];
   const availableTools = toolsQuery.data ?? [];
-  const isAal2 = sessionAal === "aal2";
+  const isAal2 = currentAal === "aal2";
 
   const selectedScopes = useMemo(
     () => scopesForSelection(scopePreset, customScopes),
@@ -145,7 +159,7 @@ export function DeveloperSettings({ sessionAal }: { readonly sessionAal: "aal1" 
       await queryClient.invalidateQueries({ queryKey: trpc.developer.apiKeys.list.queryKey() });
       setCreateOpen(false);
       resetCreateForm();
-      setSecretCopied(false);
+      setCopyState("idle");
       setCreatedSecret(result.secret);
     } catch (error) {
       setCreateError(
@@ -157,10 +171,15 @@ export function DeveloperSettings({ sessionAal }: { readonly sessionAal: "aal1" 
   async function handleCopySecret() {
     if (createdSecret === null) return;
     try {
+      if (typeof navigator === "undefined" || navigator.clipboard === undefined) {
+        throw new Error("clipboard_unavailable");
+      }
       await navigator.clipboard.writeText(createdSecret);
-      setSecretCopied(true);
+      setCopyState("copied");
     } catch {
-      setSecretCopied(false);
+      secretInputRef.current?.focus();
+      secretInputRef.current?.select();
+      setCopyState("failed");
     }
   }
 
@@ -207,12 +226,33 @@ export function DeveloperSettings({ sessionAal }: { readonly sessionAal: "aal1" 
         <div
           role="status"
           data-slot="developer-aal2-notice"
-          className="rounded-md border border-border bg-warning-soft p-4 text-sm text-warning-ink"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-warning-soft p-4 text-sm text-warning-ink"
         >
-          <p className="font-medium">{t("aal2NoticeTitle")}</p>
-          <p className="mt-1 text-xs">{t("aal2NoticeBody")}</p>
+          <div>
+            <p className="font-medium">{t("aal2NoticeTitle")}</p>
+            <p className="mt-1 text-xs">{t("aal2NoticeBody")}</p>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            data-slot="developer-aal2-setup-trigger"
+            onClick={() => setMfaOpen(true)}
+          >
+            {t("mfa.setupAction")}
+          </Button>
         </div>
       ) : null}
+
+      <Aal2VerifyDialog
+        open={mfaOpen}
+        onOpenChange={setMfaOpen}
+        onVerified={() => {
+          setCurrentAal("aal2");
+          setActionError(null);
+          router.refresh();
+        }}
+      />
 
       {actionError !== null ? (
         <p
@@ -243,7 +283,14 @@ export function DeveloperSettings({ sessionAal }: { readonly sessionAal: "aal1" 
           </Button>
         </div>
 
-        {apiKeys.length === 0 ? (
+        {keysQuery.isError ? (
+          <p
+            role="alert"
+            className="rounded-md border border-border bg-danger-soft p-3 text-sm text-danger-ink"
+          >
+            {t("errors.loadFailed")}
+          </p>
+        ) : apiKeys.length === 0 ? (
           <EmptyState
             variant="none_yet"
             headingLevel="h3"
@@ -345,7 +392,14 @@ export function DeveloperSettings({ sessionAal }: { readonly sessionAal: "aal1" 
       >
         <h3 className="text-sm font-semibold tracking-tight">{t("oauthClients.heading")}</h3>
 
-        {oauthClients.length === 0 ? (
+        {clientsQuery.isError ? (
+          <p
+            role="alert"
+            className="rounded-md border border-border bg-danger-soft p-3 text-sm text-danger-ink"
+          >
+            {t("errors.loadFailed")}
+          </p>
+        ) : oauthClients.length === 0 ? (
           <div className="rounded-md border border-dashed border-border p-6 text-center">
             <p className="text-sm font-medium text-foreground">{t("oauthClients.emptyTitle")}</p>
             <p className="mt-1 text-xs text-muted-foreground">{t("oauthClients.emptyBody")}</p>
@@ -402,7 +456,13 @@ export function DeveloperSettings({ sessionAal }: { readonly sessionAal: "aal1" 
         )}
       </section>
 
-      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+      <Dialog
+        open={createOpen}
+        onOpenChange={(open) => {
+          if (!open && createKeyMutation.isPending) return;
+          setCreateOpen(open);
+        }}
+      >
         <DialogContent className="max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{t("apiKeys.createTitle")}</DialogTitle>
@@ -417,12 +477,15 @@ export function DeveloperSettings({ sessionAal }: { readonly sessionAal: "aal1" 
                 value={keyName}
                 onChange={(event) => setKeyName(event.target.value)}
                 placeholder={t("apiKeys.namePlaceholder")}
+                maxLength={MAX_KEY_NAME_LENGTH}
                 required
               />
             </div>
 
-            <div className="space-y-2">
-              <Label>{t("apiKeys.presetLabel")}</Label>
+            <fieldset className="space-y-2">
+              <legend className="text-sm font-medium leading-none text-foreground">
+                {t("apiKeys.presetLabel")}
+              </legend>
               <RadioGroup
                 value={scopePreset}
                 onValueChange={(value) => {
@@ -453,7 +516,7 @@ export function DeveloperSettings({ sessionAal }: { readonly sessionAal: "aal1" 
                   );
                 })}
               </RadioGroup>
-            </div>
+            </fieldset>
 
             {scopePreset === "custom" ? (
               <fieldset className="space-y-2">
@@ -480,7 +543,11 @@ export function DeveloperSettings({ sessionAal }: { readonly sessionAal: "aal1" 
               </fieldset>
             ) : null}
 
-            {availableTools.length > 0 ? (
+            {toolsQuery.isError ? (
+              <p role="alert" className="text-xs text-destructive">
+                {t("errors.loadFailed")}
+              </p>
+            ) : availableTools.length > 0 ? (
               <fieldset className="space-y-2">
                 <legend className="text-xs font-medium text-foreground">
                   {t("apiKeys.disabledToolsLabel")}
@@ -566,7 +633,7 @@ export function DeveloperSettings({ sessionAal }: { readonly sessionAal: "aal1" 
         onOpenChange={(open) => {
           if (!open) {
             setCreatedSecret(null);
-            setSecretCopied(false);
+            setCopyState("idle");
           }
         }}
       >
@@ -580,6 +647,7 @@ export function DeveloperSettings({ sessionAal }: { readonly sessionAal: "aal1" 
             <Label htmlFor="created-api-key-secret">{t("apiKeys.secretFieldLabel")}</Label>
             <div className="flex items-center gap-2">
               <Input
+                ref={secretInputRef}
                 id="created-api-key-secret"
                 data-slot="created-api-key-secret"
                 readOnly
@@ -587,9 +655,14 @@ export function DeveloperSettings({ sessionAal }: { readonly sessionAal: "aal1" 
                 className="font-mono text-xs"
               />
               <Button type="button" variant="outline" onClick={handleCopySecret}>
-                {secretCopied ? t("apiKeys.secretCopied") : t("apiKeys.secretCopy")}
+                {copyState === "copied" ? t("apiKeys.secretCopied") : t("apiKeys.secretCopy")}
               </Button>
             </div>
+            {copyState === "failed" ? (
+              <p role="status" className="text-xs text-muted-foreground">
+                {t("apiKeys.secretCopyFailed")}
+              </p>
+            ) : null}
           </div>
 
           <Separator />
@@ -600,7 +673,7 @@ export function DeveloperSettings({ sessionAal }: { readonly sessionAal: "aal1" 
               data-slot="created-api-key-done"
               onClick={() => {
                 setCreatedSecret(null);
-                setSecretCopied(false);
+                setCopyState("idle");
               }}
             >
               {t("apiKeys.secretDone")}
@@ -612,6 +685,7 @@ export function DeveloperSettings({ sessionAal }: { readonly sessionAal: "aal1" 
       <Dialog
         open={pendingKeyRevoke !== null}
         onOpenChange={(open) => {
+          if (!open && revokeKeyMutation.isPending) return;
           if (!open) setPendingKeyRevoke(null);
         }}
       >
@@ -623,7 +697,12 @@ export function DeveloperSettings({ sessionAal }: { readonly sessionAal: "aal1" 
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setPendingKeyRevoke(null)}>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={revokeKeyMutation.isPending}
+              onClick={() => setPendingKeyRevoke(null)}
+            >
               {t("apiKeys.revokeCancel")}
             </Button>
             <Button
@@ -644,6 +723,7 @@ export function DeveloperSettings({ sessionAal }: { readonly sessionAal: "aal1" 
       <Dialog
         open={pendingClientRevoke !== null}
         onOpenChange={(open) => {
+          if (!open && revokeClientMutation.isPending) return;
           if (!open) setPendingClientRevoke(null);
         }}
       >
@@ -655,7 +735,12 @@ export function DeveloperSettings({ sessionAal }: { readonly sessionAal: "aal1" 
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setPendingClientRevoke(null)}>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={revokeClientMutation.isPending}
+              onClick={() => setPendingClientRevoke(null)}
+            >
               {t("oauthClients.revokeCancel")}
             </Button>
             <Button

@@ -89,6 +89,15 @@ const ALIAS_MEMBERSHIP = {
   "merchants.admin": NEITHER,
 } as const satisfies Record<Scope, Record<ScopeAlias, boolean>>;
 
+export const NON_GRANTABLE_ADMIN_SCOPES: ReadonlySet<string> = new Set([
+  "merchants.admin",
+  "markets.admin",
+]);
+
+export const GRANTABLE_GRANULAR_SCOPES: readonly Scope[] = SCOPES.filter(
+  (scope) => !NON_GRANTABLE_ADMIN_SCOPES.has(scope),
+);
+
 export function expandScopes(grant: readonly (Scope | ScopeAlias)[]): Scope[] {
   const named: ReadonlySet<Scope | ScopeAlias> = new Set(grant);
   return SCOPES.filter(
