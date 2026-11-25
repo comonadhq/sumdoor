@@ -250,7 +250,7 @@
       }
     ],
     "omitted": [
-      "SHA-256 PKCE digest computation, HTML escaping on loopback responses, 0600 file permissions, npm pack installation, and live Claude Code / Claude.ai wire handshakes are proved directly by cli.test.ts and mcp-handshake.test.ts."
+      "SHA-256 PKCE digest computation, HTML escaping on loopback responses, 0600 file permissions, rest.binary <-> binary_deviation alignment, npm pack installation, and live Claude Code / Claude.ai wire handshakes are proved directly by cli.test.ts, doors.test.ts, and mcp-handshake.test.ts."
     ]
   },
   "model": {
@@ -258,7 +258,7 @@
     "config": "formal/b05-cli/CliAuthAndParity.cfg",
     "dependencies": [],
     "bounds": [
-      "Boolean callback validity flags, token lifecycle (absent, active, expired, refreshed), and all 16 combinations of (portalOnly, hasRest, hasMcp, hasCli)."
+      "Boolean callback validity flags (stateMatch, issMatch, callbackError, timedOut), token lifecycle (absent, fresh, expired), and all 16 combinations of (portalOnly, hasRest, hasMcp, hasCli)."
     ],
     "fairness": [],
     "invariants": [
@@ -281,7 +281,7 @@
     }
   },
   "limits": [
-    "Finite safety model verifies loopback callback gating, expired-token refresh gating, and four-door parity verdict soundness.",
-    "Real HTTP loopback sockets, HTML escaping, 0600 config permissions, npm pack execution, and full OAuth/MCP wire handshakes are proved by Bun tests against a live API and Postgres database."
+    "Finite safety model verifies loopback callback gating, CallApi fresh-token gating (paired with cli.test.ts refresh-before-call tests), and four-door parity verdict soundness across all 16 (portalOnly, hasRest, hasMcp, hasCli) tuples.",
+    "Real HTTP loopback sockets, HTML escaping, 0600 config permissions, rest.binary <-> binary_deviation alignment, npm pack execution, and full OAuth/MCP wire handshakes are proved by Bun tests against a live API and Postgres database."
   ]
 }
