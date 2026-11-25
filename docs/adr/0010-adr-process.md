@@ -80,6 +80,9 @@ For B06/S5, `formal/b06-onboarding/OnboardingFlow.tla` and `formal/b06-onboardin
 For B05/S6, `formal/b05-developer/DeveloperCredentials.tla` and `formal/b05-developer/DeveloperCredentials.cfg` check `NoUnauditedCommit`, `RevokedNeverCached`, `SecretNeverVisibleWhenRevoked`, `NoForeignCredentialAccess`, and `Aal2RequiredForPrivilegedWrite`.
 `formal/b05-developer/spec-drift.json` links the corresponding implementation controls.
 
+For S0 — money module (P7), `formal/p7-money/MoneyKernel.tla` and `formal/p7-money/MoneyKernel.cfg` check `AllocationSumExact`, `ConversionWithinSafeBound`, `NoAmountInError`, and `DecimalRoundTripExact`.
+`formal/p7-money/spec-drift.json` links the corresponding implementation controls.
+
 `formal/adoption/Adoption.tla`, with `formal/adoption/Adoption.cfg`, checks `Admission`, `HistoryPreserved`, and `InstallationAuthorized`.
 The bounded procedure represents one candidate and one authorised installation transition.
 It preserves the existing review history and refuses a fresh run after evidence drift or damage.
@@ -195,6 +198,14 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `formal/b05-developer/spec-drift.json` links the implementation controls.
 > They use structural equality and introduce no custom composition, functor, or monad.
 
+> **Note 2026-11-25, S0 — money module (P7).**
+> Source: P7, #169 and `formal/p7-money/contract.md`.
+> `allocate`, `convert`, `roundHalfEven`, `decimalToMinor`, and `minorToDecimal` map integer minor units, weights, decimal rates, and currency exponents to exact integer or canonical decimal results, throwing `MoneyError` with `MoneyErrorCode` on invalid inputs without I/O effects.
+> `packages/ledger/src/money/money.test.ts` is their compiled typed witness.
+> The selected model is `formal/p7-money/MoneyKernel.tla` with `formal/p7-money/MoneyKernel.cfg`, checking `AllocationSumExact`, `ConversionWithinSafeBound`, `NoAmountInError`, and `DecimalRoundTripExact`.
+> `formal/p7-money/spec-drift.json` links the implementation controls.
+> They use structural equality and introduce no custom composition, functor, or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -258,6 +269,12 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > `afterMutation`, `createApiKey`, and `revokeApiKey` correspond to `RecordAfterMutation`, `BeginCreateKey`, and `RevokeKey`, and preserve `NoUnauditedCommit`, `RevokedNeverCached`, `SecretNeverVisibleWhenRevoked`, `NoForeignCredentialAccess`, and `Aal2RequiredForPrivilegedWrite`.
 > `formal/b05-developer/DeveloperCredentials.tla`, `formal/b05-developer/DeveloperCredentials.cfg`, and `formal/b05-developer/spec-drift.json` record the finite correspondence and controls.
 > ADR 0006 D4, ADR 0006 D5, ADR 0009 D2, and ADR 0011 D4 govern developer credentials and privileged audit refusal; §D4 above ratified those records, which stay Proposed.
+
+> **Note 2026-11-25, S0 — money module (P7).**
+> Source: P7, #169 and `formal/p7-money/contract.md`.
+> `allocate`, `convert`, and `decimalToMinor` correspond to `Allocate`, `Convert`, and `ParseDecimal`, and preserve `AllocationSumExact`, `ConversionWithinSafeBound`, `NoAmountInError`, and `DecimalRoundTripExact`.
+> `formal/p7-money/MoneyKernel.tla`, `formal/p7-money/MoneyKernel.cfg`, and `formal/p7-money/spec-drift.json` record the finite correspondence and controls.
+> ADR 0003 D2 and D4 and ADR 0022 D8 govern the money module; §D4 above ratified those records, which stay Proposed.
 
 The candidate and input comparisons represent evidence drift.
 The before and after inventories represent the preservation duty of §D6.
