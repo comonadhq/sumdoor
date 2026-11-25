@@ -126,28 +126,39 @@ export async function triggerChildrenAndWaitOnTrigger(
         tags: child.tags,
       }),
     }));
-    const batch = await waiter(taskId, items);
-    for (const [offset, entry] of entries.entries()) {
-      const run = batch.runs[offset];
-      if (run === undefined) {
+    try {
+      const batch = await waiter(taskId, items);
+      for (const [offset, entry] of entries.entries()) {
+        const run = batch.runs[offset];
+        if (run === undefined) {
+          ordered[entry.index] = {
+            entityId: entry.child.entityId,
+            ok: false,
+            error: "missing child run result",
+          };
+        } else if (run.ok) {
+          ordered[entry.index] = {
+            entityId: entry.child.entityId,
+            ok: true,
+            output: run.output,
+            runId: run.id,
+          };
+        } else {
+          ordered[entry.index] = {
+            entityId: entry.child.entityId,
+            ok: false,
+            error: errorText(run.error),
+            runId: run.id,
+          };
+        }
+      }
+    } catch (error) {
+      const reason = errorText(error);
+      for (const entry of entries) {
         ordered[entry.index] = {
           entityId: entry.child.entityId,
           ok: false,
-          error: "missing child run result",
-        };
-      } else if (run.ok) {
-        ordered[entry.index] = {
-          entityId: entry.child.entityId,
-          ok: true,
-          output: run.output,
-          runId: run.id,
-        };
-      } else {
-        ordered[entry.index] = {
-          entityId: entry.child.entityId,
-          ok: false,
-          error: errorText(run.error),
-          runId: run.id,
+          error: reason,
         };
       }
     }

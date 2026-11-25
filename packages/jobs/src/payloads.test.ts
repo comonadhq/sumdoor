@@ -157,4 +157,30 @@ describe("[control:B04-JOBS-PAYLOADS] packages/jobs payload schema gate (ADR 000
     expect(caught.message).toContain("entity-a");
     expect(caught.message).toContain("entity-c");
   });
+
+  test("triggerChildrenAndWaitOnTrigger isolates batch transport errors across distinct task groups", async () => {
+    const summary = await triggerChildrenAndWaitOnTrigger(
+      [
+        { entityId: "ent-1", id: "task.a", payload: {} },
+        { entityId: "ent-2", id: "task.b", payload: {} },
+      ],
+      async (id, items) => {
+        if (id === "task.a") throw new Error("network reset");
+        return {
+          id: "batch_b",
+          runs: items.map(() => ({
+            ok: true as const,
+            id: "run_b",
+            taskIdentifier: id,
+            output: { ok: true },
+          })),
+        };
+      },
+    );
+    expect(summary.failedEntityIds).toEqual(["ent-1"]);
+    expect(summary.outcomes).toEqual([
+      { entityId: "ent-1", ok: false, error: "network reset" },
+      { entityId: "ent-2", ok: true, output: { ok: true }, runId: "run_b" },
+    ]);
+  });
 });
