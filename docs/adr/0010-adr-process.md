@@ -274,7 +274,7 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > Source: P7, #169 and `formal/p7-money/contract.md`.
 > `allocate`, `convert`, and `decimalToMinor` correspond to `Allocate`, `Convert`, and `ParseDecimal`, and preserve `AllocationSumExact`, `ConversionWithinSafeBound`, `NoAmountInError`, and `DecimalRoundTripExact`.
 > `formal/p7-money/MoneyKernel.tla`, `formal/p7-money/MoneyKernel.cfg`, and `formal/p7-money/spec-drift.json` record the finite correspondence and controls.
-> ADR 0003 D2 and D4 and ADR 0022 D8 govern the money module; §D4 above ratified those records, which stay Proposed.
+> ADR 0003 D2, ADR 0003 D4, and ADR 0022 D8 govern the money module; §D4 above ratified those records, which stay Proposed.
 
 The candidate and input comparisons represent evidence drift.
 The before and after inventories represent the preservation duty of §D6.
