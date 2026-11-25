@@ -65,10 +65,12 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
         readStdin: async () => "nech_pat_testKey1234567890\n",
         stdout: (text) => out.push(text),
         stderr: (text) => err.push(text),
+        onCommandEvent: (ev) => events.push(ev),
       },
     );
     expect(storeCode).toBe(EXIT_CODES.OK);
     expect(err).toEqual([]);
+    expect(events[0]).toMatchObject({ event: "CLI Command", command: "auth token", exitCode: 0 });
     expect(statSync(configPath).mode & 0o777).toBe(0o600);
     expect(JSON.parse(out.join(""))).toMatchObject({
       profile: "default",
@@ -117,7 +119,7 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
       email: "owner@nech.test",
       space: { baseCurrency: "GBP" },
     });
-    expect(events[0]).toMatchObject({ event: "CLI Command", command: "profile get", exitCode: 0 });
+    expect(events[1]).toMatchObject({ event: "CLI Command", command: "profile get", exitCode: 0 });
 
     const tableOut: string[] = [];
     const tableCode = await runCli(["node", "nech", "profile", "get", "--table"], {
@@ -655,12 +657,19 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
     expect(crossErr.join("")).toContain("different origin");
 
     const agentErr: string[] = [];
+    const agentEvents: CliCommandEvent[] = [];
     const agentCode = await runCli(["node", "nech", "--agent", "auth", "login"], {
       env: { NECH_CONFIG_PATH: configPath },
       stderr: (text) => agentErr.push(text),
+      onCommandEvent: (ev) => agentEvents.push(ev),
     });
     expect(agentCode).toBe(EXIT_CODES.USAGE);
     expect(agentErr.join("")).toContain("auth token --token-stdin");
+    expect(agentEvents[0]).toMatchObject({
+      event: "CLI Command",
+      command: "auth login",
+      exitCode: EXIT_CODES.USAGE,
+    });
 
     const noBrowserErr: string[] = [];
     const noBrowserCode = await runCli(

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { createInterface } from "node:readline/promises";
 import { Command, CommanderError } from "commander";
 import { ensureValidBearerToken, type FetchLike, runLoopbackLogin } from "./auth";
@@ -154,6 +155,26 @@ export function createCliProgram(io: CliRuntimeIo = {}): Command {
       writeErr: stderr,
     });
 
+  const emitCommandEvent = (command: string, exitCode: number) => {
+    io.onCommandEvent?.({
+      event: "CLI Command",
+      command,
+      requestId: randomUUID(),
+      exitCode,
+    });
+  };
+
+  const trackLocalCommand = async (command: string, fn: () => Promise<void>): Promise<void> => {
+    try {
+      await fn();
+      emitCommandEvent(command, EXIT_CODES.OK);
+    } catch (error) {
+      const code = error instanceof CliError ? error.exitCode : EXIT_CODES.ERROR;
+      emitCommandEvent(command, code);
+      throw error;
+    }
+  };
+
   const auth = program.command("auth").description("Authenticate the CLI against Nech");
 
   auth
@@ -162,35 +183,37 @@ export function createCliProgram(io: CliRuntimeIo = {}): Command {
     .option("--no-browser", "Print the consent URL instead of opening a browser")
     .option("--scope <scope>", "Requested OAuth scope", "read")
     .action(async (localOpts: Record<string, unknown>, cmd: Command) => {
-      const globals = readGlobalOptions(cmd);
-      if (globals.agent === true) {
-        throw new CliError(
-          EXIT_CODES.USAGE,
-          "Interactive OAuth login cannot run in --agent mode. Use `nech auth token --token-stdin` instead.",
-        );
-      }
-      const config = readCliConfig(configPath);
-      const profileName = resolveProfileName(config, globals.profile);
-      const apiUrl = resolveApiUrl(globals, getProfile(config, profileName)?.apiUrl);
-      const noBrowser = localOpts.browser === false;
-      const scope = readStringOpt(localOpts, "scope") ?? "read";
-      const result = await runLoopbackLogin({
-        apiUrl,
-        configPath,
-        profileName,
-        scope,
-        noBrowser,
-        timeoutMs: io.loginTimeoutMs,
-        fetch: io.fetch,
-        openBrowser: io.openBrowser,
-        now: io.now,
-        onAuthorizeUrl: (url) => {
-          if (noBrowser) {
-            stderr(`Open this URL to sign in:\n${url}\n`);
-          }
-        },
+      await trackLocalCommand("auth login", async () => {
+        const globals = readGlobalOptions(cmd);
+        if (globals.agent === true) {
+          throw new CliError(
+            EXIT_CODES.USAGE,
+            "Interactive OAuth login cannot run in --agent mode. Use `nech auth token --token-stdin` instead.",
+          );
+        }
+        const config = readCliConfig(configPath);
+        const profileName = resolveProfileName(config, globals.profile);
+        const apiUrl = resolveApiUrl(globals, getProfile(config, profileName)?.apiUrl);
+        const noBrowser = localOpts.browser === false;
+        const scope = readStringOpt(localOpts, "scope") ?? "read";
+        const result = await runLoopbackLogin({
+          apiUrl,
+          configPath,
+          profileName,
+          scope,
+          noBrowser,
+          timeoutMs: io.loginTimeoutMs,
+          fetch: io.fetch,
+          openBrowser: io.openBrowser,
+          now: io.now,
+          onAuthorizeUrl: (url) => {
+            if (noBrowser) {
+              stderr(`Open this URL to sign in:\n${url}\n`);
+            }
+          },
+        });
+        print(result, globals);
       });
-      print(result, globals);
     });
 
   auth
@@ -198,27 +221,29 @@ export function createCliProgram(io: CliRuntimeIo = {}): Command {
     .description("Store a personal API key read from stdin")
     .requiredOption("--token-stdin", "Read API key from standard input")
     .action(async (_localOpts: Record<string, unknown>, cmd: Command) => {
-      const globals = readGlobalOptions(cmd);
-      const rawToken = (await readStdin()).trim();
-      if (rawToken === "") {
-        throw new CliError(EXIT_CODES.USAGE, "No API key provided on stdin");
-      }
-      if (!rawToken.startsWith("nech_pat_")) {
-        throw new CliError(EXIT_CODES.USAGE, "API key must begin with nech_pat_");
-      }
-      const config = readCliConfig(configPath);
-      const profileName = resolveProfileName(config, globals.profile);
-      const apiUrl = resolveApiUrl(globals, getProfile(config, profileName)?.apiUrl);
-      writeCliConfig(
-        configPath,
-        withUpdatedProfile(
-          config,
-          profileName,
-          { apiUrl, authKind: "api_key", apiKey: rawToken },
-          true,
-        ),
-      );
-      print({ profile: profileName, apiUrl, authKind: "api_key", stored: true }, globals);
+      await trackLocalCommand("auth token", async () => {
+        const globals = readGlobalOptions(cmd);
+        const rawToken = (await readStdin()).trim();
+        if (rawToken === "") {
+          throw new CliError(EXIT_CODES.USAGE, "No API key provided on stdin");
+        }
+        if (!rawToken.startsWith("nech_pat_")) {
+          throw new CliError(EXIT_CODES.USAGE, "API key must begin with nech_pat_");
+        }
+        const config = readCliConfig(configPath);
+        const profileName = resolveProfileName(config, globals.profile);
+        const apiUrl = resolveApiUrl(globals, getProfile(config, profileName)?.apiUrl);
+        writeCliConfig(
+          configPath,
+          withUpdatedProfile(
+            config,
+            profileName,
+            { apiUrl, authKind: "api_key", apiKey: rawToken },
+            true,
+          ),
+        );
+        print({ profile: profileName, apiUrl, authKind: "api_key", stored: true }, globals);
+      });
     });
 
   auth
