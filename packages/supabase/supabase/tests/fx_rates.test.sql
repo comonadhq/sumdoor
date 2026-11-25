@@ -5,6 +5,7 @@ create extension if not exists pgtap with schema extensions;
 set search_path = extensions, public;
 grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
 grant usage on schema extensions to nech_api;
+delete from public.fx_rates where date in ('2026-10-08', '2026-10-09', '2026-10-10');
 
 select plan(32);
 
