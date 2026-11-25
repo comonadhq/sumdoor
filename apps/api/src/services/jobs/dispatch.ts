@@ -73,9 +73,19 @@ export async function withAfterCommitWindow(
   };
   await afterCommitStorage.run(frame, () => work(onAfterCommit));
   const receipts: TriggerReceipt[] = [];
+  let firstError: unknown;
+  let hasError = false;
   for (const runQueued of frame.queue) {
-    receipts.push(await runQueued());
+    try {
+      receipts.push(await runQueued());
+    } catch (error) {
+      if (!hasError) {
+        hasError = true;
+        firstError = error;
+      }
+    }
   }
+  if (hasError) throw firstError;
   return receipts;
 }
 

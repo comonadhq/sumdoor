@@ -4,10 +4,17 @@ import { jobIsoDate, jobUuid, type TaskDescriptor } from "@nech/jobs";
 import { TRPCError } from "@trpc/server";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
-import { refusalOfThrown } from "../../api/errors";
+import { doorError, refusalOfThrown } from "../../api/errors";
 import { createApp } from "../../app";
 import type { Transaction } from "../../trpc/context";
-import { router } from "../../trpc/init";
+import {
+  createCallerFactory,
+  internalProcedure,
+  router,
+  rowScoped,
+  spaceProcedure,
+  superAdminProcedure,
+} from "../../trpc/init";
 import {
   type AmbientJobContext,
   createGuardedExplicitContext,
@@ -222,6 +229,56 @@ describe("[control:B04-JOBS-DISPATCH] job dispatcher routing, commit windows, id
       });
     });
     expect(order).toEqual(["task", "direct-after-task"]);
+  });
+
+  test("withAfterCommitWindow and inTransaction run all post-commit callbacks even when an earlier callback throws, and all transactional rungs expose onAfterCommit", async () => {
+    const windowRan: string[] = [];
+    await expect(
+      withAfterCommitWindow(async (onAfterCommit) => {
+        onAfterCommit(() => {
+          windowRan.push("first");
+          throw new Error("first-callback-failed");
+        });
+        onAfterCommit(() => {
+          windowRan.push("second");
+        });
+      }),
+    ).rejects.toThrow("first-callback-failed");
+    expect(windowRan).toEqual(["first", "second"]);
+
+    const rungRan: string[] = [];
+    const probeRouter = router({
+      internalProbe: internalProcedure.mutation(({ ctx }) => {
+        ctx.onAfterCommit(() => {
+          rungRan.push("internal-1");
+          throw doorError({ code: "SERVICE_UNAVAILABLE", reason: "jobs_unavailable" });
+        });
+        ctx.onAfterCommit(() => {
+          rungRan.push("internal-2");
+        });
+        return { ok: true };
+      }),
+      spaceProbe: spaceProcedure.query(({ ctx }) => ({
+        hasHook: typeof ctx.onAfterCommit === "function",
+      })),
+      rowProbe: rowScoped(z.object({ id: z.string() }), async () => undefined).query(({ ctx }) => ({
+        hasHook: typeof ctx.onAfterCommit === "function",
+      })),
+      adminProbe: superAdminProcedure("governance").query(({ ctx }) => ({
+        hasHook: typeof ctx.onAfterCommit === "function",
+      })),
+    });
+    const caller = createCallerFactory(probeRouter)({
+      database,
+      requestId: "req-after-commit-isolation",
+      principal: null,
+      internalKeyPresented: "secret-internal-key",
+      internalApiKey: "secret-internal-key",
+      evictCredential: () => {},
+    });
+
+    await expect(caller.internalProbe()).rejects.toThrow(TRPCError);
+    expect(rungRan).toEqual(["internal-1", "internal-2"]);
   });
 
   test("routes to Trigger only when TRIGGER_SECRET_KEY is set and task is routed; 503 in production without key", async () => {

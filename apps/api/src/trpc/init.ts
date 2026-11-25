@@ -80,9 +80,19 @@ async function inTransaction<R extends { readonly ok: boolean }>(
     throw error;
   }
   if (committed.ok) {
+    let firstError: unknown;
+    let hasError = false;
     for (const callback of afterCommitCallbacks) {
-      await callback();
+      try {
+        await callback();
+      } catch (error) {
+        if (!hasError) {
+          hasError = true;
+          firstError = error;
+        }
+      }
     }
+    if (hasError) throw firstError;
   }
   return committed;
 }
@@ -127,8 +137,8 @@ export const spaceProcedure = privateProcedure.use(({ ctx, meta, type, next }) =
   inTransaction(
     ctx.database,
     rlsContextStatement(ctx.principal),
-    onboardedFirst({ principal: ctx.principal, type, meta }, (db) =>
-      next({ ctx: { db, ...NO_POOL } }),
+    onboardedFirst({ principal: ctx.principal, type, meta }, (db, onAfterCommit) =>
+      next({ ctx: { db, onAfterCommit, ...NO_POOL } }),
     ),
   ),
 );
@@ -145,8 +155,8 @@ export function rowScoped<Row extends object, WireRow extends object>(
     return inTransaction(
       ctx.database,
       rlsContextStatement(ctx.principal),
-      onboardedFirst({ principal: ctx.principal, type, meta }, (db) =>
-        next({ ctx: { db, ...NO_POOL } }),
+      onboardedFirst({ principal: ctx.principal, type, meta }, (db, onAfterCommit) =>
+        next({ ctx: { db, onAfterCommit, ...NO_POOL } }),
       ),
     );
   });
@@ -192,8 +202,10 @@ export const internalProcedure = publicProcedure.use(async ({ ctx, path, type, n
   if (!isInternalKey(ctx.internalKeyPresented, ctx.internalApiKey)) {
     throw doorError({ code: "UNAUTHORIZED" });
   }
-  const result = await inTransaction(ctx.database, serviceContextStatement(null), (db) =>
-    next({ ctx: { db, principal: INTERNAL, ...NO_POOL } }),
+  const result = await inTransaction(
+    ctx.database,
+    serviceContextStatement(null),
+    (db, onAfterCommit) => next({ ctx: { db, onAfterCommit, principal: INTERNAL, ...NO_POOL } }),
   );
   return redactFailed(result, {
     requestId: ctx.requestId,
@@ -215,12 +227,14 @@ const capabilityOfGate = new WeakMap<object, PlatformCapability>();
 export function superAdminProcedure(capability: PlatformCapability) {
   const procedure = privateProcedure.use(({ ctx, path, type, next }) => {
     const accessMode = accessModeOf(type);
-    const admitThenAudit = async (db: Transaction) => {
+    const admitThenAudit = async (db: Transaction, onAfterCommit: OnAfterCommit) => {
       if (!(await holdsCapability(db, capability))) {
         throw doorError({ code: "CAPABILITY_REQUIRED" });
       }
       await openAuditCount(db);
-      const result = await next({ ctx: { db, capability, door: path, ...NO_POOL } });
+      const result = await next({
+        ctx: { db, onAfterCommit, capability, door: path, ...NO_POOL },
+      });
       const mayHaveWritten = result.ok && accessMode === "read write";
       if (mayHaveWritten && (await hasUnauditedWrite(db))) {
         throw new Error(`superAdminProcedure ${path}: a write left no audit row`);
