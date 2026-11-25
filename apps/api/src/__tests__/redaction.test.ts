@@ -176,7 +176,7 @@ describe("a client fault that tRPC raises itself", () => {
 
   test.each([
     ["a GET of a mutation", "GET", "/trpc/poke"],
-    ["a POST of a query", "POST", "/trpc/divide"],
+    ["a POST of an unknown procedure", "POST", "/trpc/missing"],
   ])("%s answers 404 NOT_FOUND and logs no unhandled error", async (_case, method, path) => {
     const res = await app.request(path, {
       method,

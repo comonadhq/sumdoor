@@ -107,6 +107,7 @@ export function createApp(deps: {
         req: c.req.raw,
         router,
         allowBatching: false,
+        allowMethodOverride: true,
         createContext: () =>
           createContext({
             database,
