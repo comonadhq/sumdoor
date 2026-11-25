@@ -128,14 +128,19 @@ function findPortalOnlyRow(
   path: string,
   portalOnly: readonly PortalOnlyRow[],
 ): PortalOnlyRow | undefined {
+  let bestWildcard: PortalOnlyRow | undefined;
+  let bestPrefixLength = -1;
   for (const row of portalOnly) {
     if (row.procedure === path) return row;
     if (row.procedure.endsWith(".*")) {
       const prefix = row.procedure.slice(0, -1);
-      if (path.startsWith(prefix)) return row;
+      if (path.startsWith(prefix) && prefix.length > bestPrefixLength) {
+        bestWildcard = row;
+        bestPrefixLength = prefix.length;
+      }
     }
   }
-  return undefined;
+  return bestWildcard;
 }
 
 /** Evaluates ADR 0006 D9 four-door parity, static I13 checks, and Space-state opt-out sets. */

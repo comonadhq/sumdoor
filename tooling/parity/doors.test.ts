@@ -194,4 +194,62 @@ describe("[control:B05-PARITY-DOORS] strict four-door parity gate (ADR 0006 D7, 
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  test("prefers exact PORTAL_ONLY rows and longer wildcard prefixes over earlier broad wildcards", () => {
+    const result = evaluateDoorParity({
+      portalOnly: [
+        {
+          procedure: "billing.*",
+          kind: "portal_only",
+          reason: "checkout browser only",
+          lands: "B30",
+        },
+        {
+          procedure: "billing.invoice.download",
+          kind: "binary_deviation",
+          reason: "REST streams PDF bytes; other doors return signed URL",
+          lands: "B30",
+        },
+        {
+          procedure: "billing.invoice.*",
+          kind: "portal_only",
+          reason: "invoice portal",
+          lands: "B30",
+        },
+      ],
+      cliCommands: [
+        {
+          operationId: "billing.invoice.download",
+          command: "billing invoice download",
+          method: "GET",
+          path: "/billing/invoices/{id}/download",
+          scope: "billing.read",
+        },
+      ],
+      procedures: [
+        makeProc({
+          path: "billing.invoice.download",
+          restMethod: "GET",
+          restPath: "/billing/invoices/{id}/download",
+          mcpTool: "billing_invoice_download",
+          scope: "billing.read",
+        }),
+        makeProc({
+          path: "billing.invoice.preview",
+          hasRest: false,
+          hasMcp: false,
+          restMethod: undefined,
+          restPath: undefined,
+          mcpTool: undefined,
+        }),
+      ],
+    });
+
+    const downloadRow = result.rows.find((r) => r.procedure === "billing.invoice.download");
+    const previewRow = result.rows.find((r) => r.procedure === "billing.invoice.preview");
+    expect(downloadRow?.verdict).toBe("recorded");
+    expect(downloadRow?.reason).toContain("binary_deviation");
+    expect(previewRow?.reason).toContain("invoice portal");
+    expect(result.problems).toEqual([]);
+  });
 });
