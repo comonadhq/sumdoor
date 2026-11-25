@@ -223,6 +223,29 @@ describe("[control:B04-JOBS-DISPATCH] job dispatcher routing, commit windows, id
       });
     });
     expect(order).toEqual(["task", "direct-after-task"]);
+
+    const nestedOrder: string[] = [];
+    await withAfterCommitWindow(async (outerCommit) => {
+      outerCommit(() => {
+        nestedOrder.push("outer-before");
+      });
+      try {
+        await withAfterCommitWindow(async (innerCommit) => {
+          innerCommit(() => {
+            nestedOrder.push("inner-direct-must-discard");
+          });
+          dispatcher.triggerAfterCommit(innerCommit, "test.fifo", { date: "2026-10-09" });
+          throw new Error("inner-rollback");
+        });
+      } catch (error) {
+        if (!(error instanceof Error) || error.message !== "inner-rollback") throw error;
+      }
+      outerCommit(() => {
+        nestedOrder.push("outer-after");
+      });
+    });
+    expect(nestedOrder).toEqual(["outer-before", "outer-after"]);
+    expect(order).toEqual(["task", "direct-after-task"]);
   });
 
   test("withAfterCommitWindow and inTransaction run all post-commit callbacks even when an earlier callback throws, and all transactional rungs expose onAfterCommit", async () => {

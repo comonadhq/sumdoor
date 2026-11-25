@@ -50,29 +50,27 @@ type AfterCommitFrame = {
 
 const afterCommitStorage = new AsyncLocalStorage<AfterCommitFrame>();
 
-/** Runs work in a commit window; queued dispatches fire only after the outermost window resolves (ADR 0005 D1). */
-export async function withAfterCommitWindow(
-  work: (onAfterCommit: OnAfterCommit) => Promise<void>,
-): Promise<readonly TriggerReceipt[]> {
-  const existing = afterCommitStorage.getStore();
-  if (existing !== undefined) {
-    const enqueue: OnAfterCommit = (callback) => {
-      existing.queue.push(async () => {
-        const result = await Promise.resolve(callback());
-        return isReceipt(result) ? result : { mode: "inline", runId: randomUUID(), taskId: "void" };
-      });
-    };
-    await work(enqueue);
-    return [];
-  }
-  const frame: AfterCommitFrame = { queue: [] };
-  const onAfterCommit: OnAfterCommit = (callback) => {
+function enqueueCallback(frame: AfterCommitFrame): OnAfterCommit {
+  return (callback) => {
     frame.queue.push(async () => {
       const value = await Promise.resolve(callback());
       return isReceipt(value) ? value : { mode: "inline", runId: randomUUID(), taskId: "void" };
     });
   };
+}
+
+/** Runs work in a commit window; queued dispatches fire only after the outermost window resolves (ADR 0005 D1). */
+export async function withAfterCommitWindow(
+  work: (onAfterCommit: OnAfterCommit) => Promise<void>,
+): Promise<readonly TriggerReceipt[]> {
+  const existing = afterCommitStorage.getStore();
+  const frame: AfterCommitFrame = { queue: [] };
+  const onAfterCommit = enqueueCallback(frame);
   await afterCommitStorage.run(frame, () => work(onAfterCommit));
+  if (existing !== undefined) {
+    existing.queue.push(...frame.queue);
+    return [];
+  }
   const receipts: TriggerReceipt[] = [];
   let firstError: unknown;
   let hasError = false;
