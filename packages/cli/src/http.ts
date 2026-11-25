@@ -92,10 +92,6 @@ export async function requestRestDoor(options: RestRequestOptions): Promise<unkn
       if (token === null || token.trim() === "") {
         throw cliErrorFromApiFailure(res.status, payload);
       }
-      if (options.dryRun === true) {
-        emit(EXIT_CODES.OK);
-        return { dryRun: true, confirmationRequired: true, effect };
-      }
       let approved = options.yes === true;
       if (!approved) {
         if (options.agent === true || options.confirmPrompt === undefined) {
