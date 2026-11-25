@@ -3,7 +3,12 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { type FetchLike, runLoopbackLogin } from "./auth";
+import {
+  browserOpenCommand,
+  discoverAuthorizationServer,
+  type FetchLike,
+  runLoopbackLogin,
+} from "./auth";
 import { CLI_VERSION, runCli } from "./cli";
 import { CLI_COMMANDS, renderCommandsSnapshot } from "./commands";
 import { readCliConfig, writeCliConfig } from "./config";
@@ -437,6 +442,49 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
     });
     expect(failCode).toBe(EXIT_CODES.AUTH);
     expect(failErr.join("")).toContain("nech auth login");
+  });
+
+  test("rejects unsafe OAuth metadata URLs and avoids cmd.exe shell injection on win32", async () => {
+    const fileUrlFetch: FetchLike = async () =>
+      new Response(
+        JSON.stringify({
+          issuer: "https://api.nech.test",
+          authorization_endpoint: "file:///etc/passwd",
+          token_endpoint: "https://api.nech.test/oauth/token",
+          registration_endpoint: "https://api.nech.test/oauth/register",
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+
+    await expect(
+      discoverAuthorizationServer("https://api.nech.test", fileUrlFetch),
+    ).rejects.toMatchObject({ exitCode: EXIT_CODES.ERROR });
+
+    const remoteHttpFetch: FetchLike = async () =>
+      new Response(
+        JSON.stringify({
+          issuer: "https://api.nech.test",
+          authorization_endpoint: "http://evil.example/authorize",
+          token_endpoint: "https://api.nech.test/oauth/token",
+          registration_endpoint: "https://api.nech.test/oauth/register",
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+
+    await expect(
+      discoverAuthorizationServer("https://api.nech.test", remoteHttpFetch),
+    ).rejects.toMatchObject({ exitCode: EXIT_CODES.ERROR });
+
+    const winCmd = browserOpenCommand(
+      "win32",
+      "https://app.nech.test/oauth/authorize?client_id=1&state=2",
+    );
+    expect(winCmd.command).not.toBe("cmd");
+    expect(winCmd.command).toBe("rundll32.exe");
+    expect(winCmd.args).toEqual([
+      "url.dll,FileProtocolHandler",
+      "https://app.nech.test/oauth/authorize?client_id=1&state=2",
+    ]);
   });
 
   test("npm pack of @nech/cli installs cleanly and runs --version", () => {

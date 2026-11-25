@@ -7,7 +7,7 @@ import {
   withUpdatedProfile,
   writeCliConfig,
 } from "./config";
-import { CliError, EXIT_CODES } from "./errors";
+import { CliError, EXIT_CODES, type ExitCode } from "./errors";
 import {
   deriveCodeChallenge,
   escapeHtml,
@@ -61,6 +61,36 @@ function requiredString(record: Record<string, unknown>, key: string, context: s
   return value;
 }
 
+function isLoopbackHost(hostname: string): boolean {
+  return (
+    hostname === "127.0.0.1" ||
+    hostname === "localhost" ||
+    hostname === "::1" ||
+    hostname === "[::1]"
+  );
+}
+
+function validateOAuthUrl(
+  rawUrl: string,
+  fieldName: string,
+  exitCode: ExitCode = EXIT_CODES.ERROR,
+): string {
+  const parsed = URL.parse(rawUrl);
+  if (parsed === null) {
+    throw new CliError(exitCode, `Invalid OAuth URL for ${fieldName}: ${rawUrl}`);
+  }
+  const allowed =
+    parsed.protocol === "https:" ||
+    (parsed.protocol === "http:" && isLoopbackHost(parsed.hostname));
+  if (!allowed) {
+    throw new CliError(
+      exitCode,
+      `Unsafe OAuth URL scheme or non-loopback HTTP for ${fieldName}: ${rawUrl}`,
+    );
+  }
+  return rawUrl;
+}
+
 function normalizeBaseUrl(apiUrl: string): string {
   const parsed = URL.parse(apiUrl);
   if (parsed === null || (parsed.protocol !== "http:" && parsed.protocol !== "https:")) {
@@ -89,17 +119,39 @@ export async function discoverAuthorizationServer(
     throw new CliError(EXIT_CODES.ERROR, "OAuth discovery returned a non-object document");
   }
   return {
-    issuer: requiredString(body, "issuer", "OAuth discovery"),
-    authorizationEndpoint: requiredString(body, "authorization_endpoint", "OAuth discovery"),
-    tokenEndpoint: requiredString(body, "token_endpoint", "OAuth discovery"),
-    registrationEndpoint: requiredString(body, "registration_endpoint", "OAuth discovery"),
+    issuer: validateOAuthUrl(requiredString(body, "issuer", "OAuth discovery"), "issuer"),
+    authorizationEndpoint: validateOAuthUrl(
+      requiredString(body, "authorization_endpoint", "OAuth discovery"),
+      "authorization_endpoint",
+    ),
+    tokenEndpoint: validateOAuthUrl(
+      requiredString(body, "token_endpoint", "OAuth discovery"),
+      "token_endpoint",
+    ),
+    registrationEndpoint: validateOAuthUrl(
+      requiredString(body, "registration_endpoint", "OAuth discovery"),
+      "registration_endpoint",
+    ),
   };
 }
 
+/** Resolves the platform browser launcher argv without shell metacharacter interpretation. */
+export function browserOpenCommand(
+  platform: NodeJS.Platform,
+  url: string,
+): Readonly<{ readonly command: string; readonly args: readonly string[] }> {
+  const safeUrl = validateOAuthUrl(url, "authorization_endpoint");
+  if (platform === "darwin") {
+    return { command: "open", args: [safeUrl] };
+  }
+  if (platform === "win32") {
+    return { command: "rundll32.exe", args: ["url.dll,FileProtocolHandler", safeUrl] };
+  }
+  return { command: "xdg-open", args: [safeUrl] };
+}
+
 function defaultOpenBrowser(url: string): void {
-  const command =
-    process.platform === "darwin" ? "open" : process.platform === "win32" ? "cmd" : "xdg-open";
-  const args = process.platform === "win32" ? ["/c", "start", "", url] : [url];
+  const { command, args } = browserOpenCommand(process.platform, url);
   const child = spawn(command, args, { detached: true, stdio: "ignore" });
   child.unref();
 }
@@ -354,8 +406,11 @@ export async function ensureValidBearerToken(deps: {
     return deps.profile.accessToken;
   }
   const fetchFn = deps.fetch ?? fetch;
-  const tokenEndpoint =
-    deps.profile.tokenEndpoint ?? `${normalizeBaseUrl(deps.profile.apiUrl)}/oauth/token`;
+  const tokenEndpoint = validateOAuthUrl(
+    deps.profile.tokenEndpoint ?? `${normalizeBaseUrl(deps.profile.apiUrl)}/oauth/token`,
+    "token_endpoint",
+    EXIT_CODES.AUTH,
+  );
   const params = new URLSearchParams({
     grant_type: "refresh_token",
     refresh_token: deps.profile.refreshToken,
