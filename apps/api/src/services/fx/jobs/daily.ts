@@ -58,7 +58,10 @@ function expandScientificDecimal(text: string): string {
 }
 
 function formatRateDecimal(raw: number | string, quote: string): string {
-  const rawText = typeof raw === "string" ? raw.trim() : raw.toFixed(10).replace(/\.?0+$/, "");
+  if (typeof raw === "number" && !Number.isFinite(raw)) {
+    throw new RangeError(`Invalid FX rate for ${quote}`);
+  }
+  const rawText = typeof raw === "string" ? raw.trim() : String(raw);
   const text = expandScientificDecimal(rawText);
   if (text === "" || Number(text) <= 0 || !Number.isFinite(Number(text))) {
     throw new RangeError(`Invalid FX rate for ${quote}`);
@@ -134,7 +137,7 @@ export type FetchLike = (input: string | URL | Request, init?: RequestInit) => P
 function preserveDecimalRatesInJson(rawJson: string): string {
   return rawJson
     .replace(/("rate"\s*:\s*)(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)(?=\s*[,}\]])/g, '$1"$2"')
-    .replace(/("[A-Z]{3}"\s*:\s*)(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)(?=\s*[,}\]])/g, '$1"$2"');
+    .replace(/("[A-Za-z]{3}"\s*:\s*)(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)(?=\s*[,}\]])/g, '$1"$2"');
 }
 
 async function fetchFrankfurterRates(

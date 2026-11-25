@@ -259,5 +259,13 @@ describe("fx.daily job body (B04/S3, ADR 0003 D3, ADR 0005 D1–D2)", () => {
         knownCurrencies: new Set(["EUR", "GBP"]),
       }),
     ).toThrow(/Invalid FX rate/i);
+    expect(() =>
+      buildFxDailyRows({
+        runDate: "2026-10-16",
+        publishedDate: "2026-10-16",
+        rates: { GBP: 0.12345678901 },
+        knownCurrencies: new Set(["EUR", "GBP"]),
+      }),
+    ).toThrow(/Invalid FX rate/i);
   });
 });
