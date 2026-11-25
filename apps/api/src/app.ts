@@ -35,9 +35,7 @@ const isBlank = (value: string | undefined) => value === undefined || value.trim
 
 function logMissingEnv(env: AppEnv): void {
   const missing = [
-    ...(env.INTERNAL_API_KEY === undefined || env.INTERNAL_API_KEY === ""
-      ? ["INTERNAL_API_KEY"]
-      : []),
+    ...(isBlank(env.INTERNAL_API_KEY) ? ["INTERNAL_API_KEY"] : []),
     ...(isBlank(env.SUPABASE_URL) && isBlank(env.SUPABASE_JWKS_URL) ? ["SUPABASE_URL"] : []),
     ...(env.NODE_ENV === "production" && isBlank(env.TRIGGER_SECRET_KEY)
       ? ["TRIGGER_SECRET_KEY"]

@@ -291,7 +291,7 @@ describe("[control:B04-JOBS-DISPATCH] job dispatcher routing, commit windows, id
         database,
         env: {
           NODE_ENV: "production",
-          INTERNAL_API_KEY: "k",
+          INTERNAL_API_KEY: "   ",
           SUPABASE_URL: "https://auth.nech.ai",
         },
         router: router({}),
@@ -300,6 +300,7 @@ describe("[control:B04-JOBS-DISPATCH] job dispatcher routing, commit windows, id
       console.error = originalError;
     }
     expect(logged.some((line) => line.includes('"variable":"TRIGGER_SECRET_KEY"'))).toBe(true);
+    expect(logged.some((line) => line.includes('"variable":"INTERNAL_API_KEY"'))).toBe(true);
   });
 
   test("inline dispatcher deduplicates by idempotencyKey after success and releases key after failure", async () => {
