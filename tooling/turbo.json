@@ -4,7 +4,7 @@
   "tasks": {
     "test": {
       "cache": false,
-      "passThroughEnv": ["DATABASE_URL", "CI", "MCP_CONTRACT_URL"]
+      "passThroughEnv": ["DATABASE_URL", "CI", "MCP_CONTRACT_URL", "MCP_CONTRACT_OWNER_JWT"]
     }
   }
 }
