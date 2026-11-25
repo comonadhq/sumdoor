@@ -188,6 +188,42 @@ describe("[control:B04-JOBS-DISPATCH] job dispatcher routing, commit windows, id
     expect(receipts).toEqual([{ mode: "trigger", runId: "tr_nested_async", taskId: "fx.daily" }]);
   });
 
+  test("withAfterCommitWindow preserves FIFO order between triggerAfterCommit and direct callbacks", async () => {
+    const order: string[] = [];
+    const customDescriptors = {
+      "test.fifo": {
+        id: "test.fifo",
+        payload: datePayload,
+        routed: true,
+        transactionMode: "ambient" as const,
+        usesDb: false,
+      },
+    } satisfies Record<string, TaskDescriptor>;
+    const customBodies = {
+      "test.fifo": {
+        transactionMode: "ambient" as const,
+        run: async () => {
+          order.push("task");
+          return { ok: true };
+        },
+      },
+    } satisfies Record<string, InlineBodyEntry>;
+    const dispatcher = createJobDispatcher({
+      database,
+      env: { NODE_ENV: "test" },
+      descriptors: customDescriptors,
+      bodies: customBodies,
+    });
+
+    await withAfterCommitWindow(async (onAfterCommit) => {
+      dispatcher.triggerAfterCommit(onAfterCommit, "test.fifo", { date: "2026-10-08" });
+      onAfterCommit(() => {
+        order.push("direct-after-task");
+      });
+    });
+    expect(order).toEqual(["task", "direct-after-task"]);
+  });
+
   test("routes to Trigger only when TRIGGER_SECRET_KEY is set and task is routed; 503 in production without key", async () => {
     const triggerSent: string[] = [];
     const inlineRan: string[] = [];

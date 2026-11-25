@@ -65,17 +65,15 @@ export async function withAfterCommitWindow(
     return [];
   }
   const frame: AfterCommitFrame = { queue: [] };
-  const pendingReceipts: Array<() => Promise<TriggerReceipt>> = [];
   const onAfterCommit: OnAfterCommit = (callback) => {
-    pendingReceipts.push(async () => {
+    frame.queue.push(async () => {
       const value = await Promise.resolve(callback());
       return isReceipt(value) ? value : { mode: "inline", runId: randomUUID(), taskId: "void" };
     });
   };
   await afterCommitStorage.run(frame, () => work(onAfterCommit));
-  const tasksToRun = [...pendingReceipts, ...frame.queue];
   const receipts: TriggerReceipt[] = [];
-  for (const runQueued of tasksToRun) {
+  for (const runQueued of frame.queue) {
     receipts.push(await runQueued());
   }
   return receipts;
