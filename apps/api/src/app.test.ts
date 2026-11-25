@@ -282,7 +282,7 @@ describe("tRPC query method override (T41)", () => {
           data: {
             error: "Invalid input",
             code: "BAD_REQUEST",
-            reason: expect.any(String),
+            reason: "filename: Too small: expected string to have >=1 characters",
             requestId: "req-t41-bad-schema",
             httpStatus: 400,
           },
