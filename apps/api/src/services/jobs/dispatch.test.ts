@@ -121,6 +121,73 @@ describe("[control:B04-JOBS-DISPATCH] job dispatcher routing, commit windows, id
     expect(executed).toEqual(["2026-10-09", "2026-10-10"]);
   });
 
+  test("triggerAfterCommit outside withAfterCommitWindow propagates post-commit failures as 503 and redacts raw error messages", async () => {
+    const logged: Array<{ event: string; ids?: Record<string, unknown> }> = [];
+    const customDescriptors = {
+      "test.fail_post_commit": {
+        id: "test.fail_post_commit",
+        payload: datePayload,
+        routed: true,
+        transactionMode: "ambient" as const,
+        usesDb: true,
+      },
+    } satisfies Record<string, TaskDescriptor>;
+    const customBodies = {
+      "test.fail_post_commit": {
+        transactionMode: "ambient" as const,
+        run: async () => ({ ok: true }),
+      },
+    } satisfies Record<string, InlineBodyEntry>;
+    const dispatcher = createJobDispatcher({
+      database,
+      env: { NODE_ENV: "production", TRIGGER_SECRET_KEY: "tr_prod_secret" },
+      descriptors: customDescriptors,
+      bodies: customBodies,
+      triggerSender: async () => {
+        throw new Error("secret sql bound value hunter2");
+      },
+      logger: {
+        info: (entry) => logged.push(entry),
+        error: (entry) => logged.push(entry),
+      },
+    });
+
+    const callbacks: Array<() => void | Promise<unknown>> = [];
+    dispatcher.triggerAfterCommit(
+      (cb) => {
+        callbacks.push(cb);
+      },
+      "test.fail_post_commit",
+      { date: "2026-10-08" },
+    );
+    expect(callbacks).toHaveLength(1);
+    let thrown: unknown;
+    try {
+      await callbacks[0]?.();
+    } catch (error) {
+      thrown = error;
+    }
+    if (!(thrown instanceof TRPCError)) {
+      throw new Error("expected post-commit dispatch failure to reject with TRPCError");
+    }
+    expect(thrown.code).toBe("SERVICE_UNAVAILABLE");
+    expect(JSON.stringify(logged)).not.toContain("hunter2");
+    expect(logged[0]?.event).toBe("job.after_commit_failed");
+  });
+
+  test("nested withAfterCommitWindow awaits async callbacks and keeps their real receipts", async () => {
+    const receipts = await withAfterCommitWindow(async () => {
+      await withAfterCommitWindow(async (innerCommit) => {
+        innerCommit(async () => ({
+          mode: "trigger" as const,
+          runId: "tr_nested_async",
+          taskId: "fx.daily",
+        }));
+      });
+    });
+    expect(receipts).toEqual([{ mode: "trigger", runId: "tr_nested_async", taskId: "fx.daily" }]);
+  });
+
   test("routes to Trigger only when TRIGGER_SECRET_KEY is set and task is routed; 503 in production without key", async () => {
     const triggerSent: string[] = [];
     const inlineRan: string[] = [];

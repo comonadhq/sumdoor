@@ -65,7 +65,7 @@ export async function withAfterCommitWindow(
   if (existing !== undefined) {
     const enqueue: OnAfterCommit = (callback) => {
       existing.queue.push(async () => {
-        const result = callback();
+        const result = await Promise.resolve(callback());
         return isReceipt(result) ? result : { mode: "inline", runId: randomUUID(), taskId: "void" };
       });
     };
@@ -119,6 +119,13 @@ function defaultCallApi(): InternalApiCaller {
   return async (procedure) => {
     throw new Error(`Internal API caller is not configured for procedure "${procedure}"`);
   };
+}
+
+function sqlstateOf(error: unknown): string | null {
+  for (let at: unknown = error; at instanceof Error; at = at.cause) {
+    if (at.name === "PostgresError" && "code" in at && typeof at.code === "string") return at.code;
+  }
+  return null;
 }
 
 function errorMessage(error: unknown): string {
@@ -276,13 +283,21 @@ export function createJobDispatcher<
       frame.queue.push(run);
       return;
     }
-    onAfterCommit(() => {
-      void run().catch((error: unknown) => {
+    onAfterCommit(async () => {
+      try {
+        await run();
+      } catch (error) {
+        const sqlstate = sqlstateOf(error);
         logger.error({
           event: "job.after_commit_failed",
-          ids: { taskId: id, reason: errorMessage(error) },
+          ids: {
+            taskId: id,
+            errorName: error instanceof Error ? error.name : "UnknownError",
+            ...(sqlstate !== null ? { sqlstate } : {}),
+          },
         });
-      });
+        throw unavailableDoorError();
+      }
     });
   }
 
