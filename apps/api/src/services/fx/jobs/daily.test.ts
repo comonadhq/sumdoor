@@ -215,5 +215,49 @@ describe("fx.daily job body (B04/S3, ADR 0003 D3, ADR 0005 D1–D2)", () => {
         .delete(fxRates)
         .where(and(eq(fxRates.base, "EUR"), eq(fxRates.date, exactDate)));
     }
+
+    const sciDate = "2026-10-16";
+    await adminDb.delete(fxRates).where(and(eq(fxRates.base, "EUR"), eq(fxRates.date, sciDate)));
+    const sciJsonFetch: FetchLike = async () =>
+      new Response('[{"date":"2026-10-16","base":"EUR","quote":"GBP","rate":1.25e-5}]', {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    try {
+      await asService(database, "read write", (db) =>
+        runFxDaily(
+          { date: sciDate },
+          {
+            db,
+            callApi: async () => {
+              throw new Error("unused");
+            },
+            log: { info: () => {}, error: () => {} },
+            signal: new AbortController().signal,
+            triggerTask: async () => ({ mode: "inline", runId: "r", taskId: "fx.daily" }),
+            triggerChildrenAndWait: async () => ({ outcomes: [], failedEntityIds: [] }),
+          },
+          { fetch: sciJsonFetch },
+        ),
+      );
+      const [savedSci] = await asService(database, "read only", (db) =>
+        db
+          .select()
+          .from(fxRates)
+          .where(and(eq(fxRates.base, "EUR"), eq(fxRates.date, sciDate))),
+      );
+      expect(savedSci?.rate).toBe("0.0000125000");
+    } finally {
+      await adminDb.delete(fxRates).where(and(eq(fxRates.base, "EUR"), eq(fxRates.date, sciDate)));
+    }
+
+    expect(() =>
+      buildFxDailyRows({
+        runDate: "2026-10-16",
+        publishedDate: "2026-10-16",
+        rates: { GBP: "0.12345678901" },
+        knownCurrencies: new Set(["EUR", "GBP"]),
+      }),
+    ).toThrow(/Invalid FX rate/i);
   });
 });

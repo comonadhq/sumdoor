@@ -37,13 +37,36 @@ const frankfurterObjectResponse = z.object({
   rates: z.record(z.string(), z.union([z.number().positive(), z.string()])),
 });
 
-function formatRateDecimal(raw: number | string): string | null {
-  const text = typeof raw === "string" ? raw.trim() : raw.toFixed(10).replace(/\.?0+$/, "");
-  if (text === "" || Number(text) <= 0 || !Number.isFinite(Number(text))) return null;
+const SCIENTIFIC_RATE = /^(\d+)(?:\.(\d+))?[eE]([+-]?\d+)$/;
+
+function expandScientificDecimal(text: string): string {
+  const match = SCIENTIFIC_RATE.exec(text);
+  if (match === null) return text;
+  const intPart = match[1] ?? "";
+  const fracPart = match[2] ?? "";
+  const exponent = Number(match[3]);
+  if (!Number.isInteger(exponent) || Math.abs(exponent) > 20) return text;
+  const digits = `${intPart}${fracPart}`;
+  const decimalPos = intPart.length + exponent;
+  if (decimalPos <= 0) {
+    return `0.${"0".repeat(-decimalPos)}${digits}`.replace(/\.?0+$/, "");
+  }
+  if (decimalPos >= digits.length) {
+    return `${digits}${"0".repeat(decimalPos - digits.length)}`;
+  }
+  return `${digits.slice(0, decimalPos)}.${digits.slice(decimalPos)}`.replace(/\.?0+$/, "");
+}
+
+function formatRateDecimal(raw: number | string, quote: string): string {
+  const rawText = typeof raw === "string" ? raw.trim() : raw.toFixed(10).replace(/\.?0+$/, "");
+  const text = expandScientificDecimal(rawText);
+  if (text === "" || Number(text) <= 0 || !Number.isFinite(Number(text))) {
+    throw new RangeError(`Invalid FX rate for ${quote}`);
+  }
   try {
     return fxRateToDriver(text);
   } catch {
-    return null;
+    throw new RangeError(`Invalid FX rate precision or range for ${quote}`);
   }
 }
 
@@ -77,8 +100,7 @@ export function buildFxDailyRows(input: {
     const quote = rawQuote.trim().toUpperCase();
     if (quote === FX_BASE_CURRENCY || quote === UNASSIGNED_CURRENCY) continue;
     if (!input.knownCurrencies.has(quote)) continue;
-    const rate = formatRateDecimal(rawRate);
-    if (rate === null) continue;
+    const rate = formatRateDecimal(rawRate, quote);
     normalized.push({ quote, rate });
   }
   const rows: FxRateInsertRow[] = [];
@@ -111,8 +133,8 @@ export type FetchLike = (input: string | URL | Request, init?: RequestInit) => P
 
 function preserveDecimalRatesInJson(rawJson: string): string {
   return rawJson
-    .replace(/("rate"\s*:\s*)(\d+(?:\.\d+)?)/g, '$1"$2"')
-    .replace(/("[A-Z]{3}"\s*:\s*)(\d+(?:\.\d+)?)/g, '$1"$2"');
+    .replace(/("rate"\s*:\s*)(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)(?=\s*[,}\]])/g, '$1"$2"')
+    .replace(/("[A-Z]{3}"\s*:\s*)(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)(?=\s*[,}\]])/g, '$1"$2"');
 }
 
 async function fetchFrankfurterRates(
