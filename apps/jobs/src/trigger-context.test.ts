@@ -10,6 +10,17 @@ import {
   runTriggerExplicitBody,
 } from "./trigger-context";
 
+const CI_STACK_URL = "postgresql://nech_api:nech_api@127.0.0.1:54822/postgres";
+
+function testDatabaseUrl(): string {
+  const configured = process.env.DATABASE_URL;
+  if (configured !== undefined && configured.trim() !== "") return configured;
+  if (process.env.CI === "true") return CI_STACK_URL;
+  throw new Error(
+    "DATABASE_URL is unset: outside CI run against a lane stack (`bun run stack:new <lane>`)",
+  );
+}
+
 describe("apps/jobs Trigger explicit-transaction adapter (ADR 0005 D1, T30)", () => {
   test("provides no ambient db, calls internal API over HTTP with x-internal-key, and rejects planted callApi inside withTransaction before fetch starts", async () => {
     const requests: Array<{ url: string; key: string | null; body: unknown }> = [];
@@ -89,9 +100,7 @@ describe("apps/jobs Trigger explicit-transaction adapter (ADR 0005 D1, T30)", ()
   });
 
   test("runTriggerExplicitBody manages a per-run nech_jobs max:1 pool and releases connections between callbacks", async () => {
-    const baseUrl =
-      process.env.DATABASE_URL ?? "postgresql://nech_api:nech_api@127.0.0.1:57022/postgres";
-    const url = new URL(baseUrl);
+    const url = new URL(testDatabaseUrl());
     url.username = "nech_jobs";
     url.password = "nech_jobs";
 

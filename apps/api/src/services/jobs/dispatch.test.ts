@@ -4,6 +4,7 @@ import { jobIsoDate, jobUuid, type TaskDescriptor } from "@nech/jobs";
 import { TRPCError } from "@trpc/server";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
+import { DATABASE_URL, loginAs } from "../../__tests__/harness";
 import { doorError, refusalOfThrown } from "../../api/errors";
 import { createApp } from "../../app";
 import type { Transaction } from "../../trpc/context";
@@ -30,14 +31,7 @@ import {
 } from "./dispatch";
 import type { InlineBodyEntry } from "./inline-bodies";
 
-const DATABASE_URL =
-  process.env.DATABASE_URL ?? "postgresql://nech_api:nech_api@127.0.0.1:57022/postgres";
-const JOBS_DATABASE_URL = (() => {
-  const url = new URL(DATABASE_URL);
-  url.username = "nech_jobs";
-  url.password = "nech_jobs";
-  return url.toString();
-})();
+const JOBS_DATABASE_URL = loginAs("nech_jobs", "nech_jobs");
 
 const datePayload = z.object({ date: jobIsoDate() });
 const entityPayload = z.object({ entityId: jobUuid() });

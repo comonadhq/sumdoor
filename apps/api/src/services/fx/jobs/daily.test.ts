@@ -2,18 +2,12 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { createDatabase, type Database, fxRates } from "@nech/db";
 import { TASK_PAYLOADS } from "@nech/jobs";
 import { and, eq, inArray } from "drizzle-orm";
+import { DATABASE_URL, loginAs } from "../../../__tests__/harness";
 import { asService } from "../../../api/roles";
 import { createJobDispatcher } from "../../jobs/dispatch";
 import { buildFxDailyRows, type FetchLike, runFxDaily } from "./daily";
 
-const DATABASE_URL =
-  process.env.DATABASE_URL ?? "postgresql://nech_api:nech_api@127.0.0.1:57022/postgres";
-const ADMIN_URL = (() => {
-  const url = new URL(DATABASE_URL);
-  url.username = "postgres";
-  url.password = "postgres";
-  return url.toString();
-})();
+const ADMIN_URL = loginAs("postgres", "postgres");
 
 let database: Database;
 let adminDb: Database;
