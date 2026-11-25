@@ -26,6 +26,7 @@ export type AuthorizationServerMetadata = Readonly<{
   readonly authorizationEndpoint: string;
   readonly tokenEndpoint: string;
   readonly registrationEndpoint: string;
+  readonly authorizationResponseIssParameterSupported: boolean;
 }>;
 
 export type LoopbackLoginOptions = Readonly<{
@@ -132,6 +133,8 @@ export async function discoverAuthorizationServer(
       requiredString(body, "registration_endpoint", "OAuth discovery"),
       "registration_endpoint",
     ),
+    authorizationResponseIssParameterSupported:
+      body.authorization_response_iss_parameter_supported === true,
   };
 }
 
@@ -248,6 +251,26 @@ export async function runLoopbackLogin(
       sendHtml(res, 400, "Sign-in rejected", "The OAuth state parameter did not match.");
       rejectCallback?.(
         new CliError(EXIT_CODES.AUTH, "OAuth state mismatch: login aborted and nothing was stored"),
+      );
+      return;
+    }
+    const receivedIss = requestUrl.searchParams.get("iss");
+    if (receivedIss !== null && !safeEqualString(receivedIss, metadata.issuer)) {
+      settled = true;
+      sendHtml(res, 400, "Sign-in rejected", "The OAuth issuer parameter did not match.");
+      rejectCallback?.(
+        new CliError(
+          EXIT_CODES.AUTH,
+          "OAuth issuer mismatch: login aborted and nothing was stored",
+        ),
+      );
+      return;
+    }
+    if (metadata.authorizationResponseIssParameterSupported && receivedIss === null) {
+      settled = true;
+      sendHtml(res, 400, "Sign-in rejected", "The callback did not include the OAuth issuer.");
+      rejectCallback?.(
+        new CliError(EXIT_CODES.AUTH, "OAuth callback missing required issuer parameter"),
       );
       return;
     }

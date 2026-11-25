@@ -282,6 +282,7 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
             authorization_endpoint: "https://app.nech.test/oauth/authorize",
             token_endpoint: "https://api.nech.test/oauth/token",
             registration_endpoint: "https://api.nech.test/oauth/register",
+            authorization_response_iss_parameter_supported: true,
           }),
           { status: 200, headers: { "content-type": "application/json" } },
         );
@@ -409,6 +410,7 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
         const cb = new URL(parsed.searchParams.get("redirect_uri") ?? "");
         cb.searchParams.set("code", issuedCode);
         cb.searchParams.set("state", parsed.searchParams.get("state") ?? "");
+        cb.searchParams.set("iss", "https://api.nech.test");
         const res = await fetch(cb.toString());
         expect(res.status).toBe(200);
       },
@@ -485,6 +487,79 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
       "url.dll,FileProtocolHandler",
       "https://app.nech.test/oauth/authorize?client_id=1&state=2",
     ]);
+  });
+
+  test("rejects mismatched or missing RFC 9207 iss parameter on loopback callback", async () => {
+    const dir = makeTempDir("nech-cli-iss-");
+    const configPath = join(dir, "config.json");
+    const issFetch: FetchLike = async (input) => {
+      const url = String(input);
+      if (url.endsWith("/.well-known/oauth-authorization-server")) {
+        return new Response(
+          JSON.stringify({
+            issuer: "https://api.nech.test",
+            authorization_endpoint: "https://app.nech.test/oauth/authorize",
+            token_endpoint: "https://api.nech.test/oauth/token",
+            registration_endpoint: "https://api.nech.test/oauth/register",
+            authorization_response_iss_parameter_supported: true,
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+      if (url.endsWith("/oauth/register")) {
+        return new Response(JSON.stringify({ client_id: "nech_client_iss" }), {
+          status: 201,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      return new Response(
+        JSON.stringify({
+          access_token: "nech_at_should_not_store",
+          token_type: "Bearer",
+          expires_in: 3600,
+          refresh_token: "nech_rt_should_not_store",
+          scope: "read",
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    };
+
+    await expect(
+      runLoopbackLogin({
+        apiUrl: "https://api.nech.test",
+        configPath,
+        profileName: "default",
+        fetch: issFetch,
+        openBrowser: async (authUrl) => {
+          const parsed = new URL(authUrl);
+          const cb = new URL(parsed.searchParams.get("redirect_uri") ?? "");
+          cb.searchParams.set("code", "nech_code_1");
+          cb.searchParams.set("state", parsed.searchParams.get("state") ?? "");
+          cb.searchParams.set("iss", "https://evil.example");
+          const res = await fetch(cb.toString());
+          expect(res.status).toBe(400);
+        },
+      }),
+    ).rejects.toMatchObject({ exitCode: EXIT_CODES.AUTH });
+    expect(existsSync(configPath)).toBe(false);
+
+    await expect(
+      runLoopbackLogin({
+        apiUrl: "https://api.nech.test",
+        configPath,
+        profileName: "default",
+        fetch: issFetch,
+        openBrowser: async (authUrl) => {
+          const parsed = new URL(authUrl);
+          const cb = new URL(parsed.searchParams.get("redirect_uri") ?? "");
+          cb.searchParams.set("code", "nech_code_2");
+          cb.searchParams.set("state", parsed.searchParams.get("state") ?? "");
+          const res = await fetch(cb.toString());
+          expect(res.status).toBe(400);
+        },
+      }),
+    ).rejects.toMatchObject({ exitCode: EXIT_CODES.AUTH });
+    expect(existsSync(configPath)).toBe(false);
   });
 
   test("npm pack of @nech/cli installs cleanly and runs --version", () => {
