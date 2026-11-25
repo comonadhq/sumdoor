@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { EventEmitter } from "node:events";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import {
   type OAuthProfileConfig,
@@ -169,11 +170,16 @@ function defaultOpenBrowser(url: string): Promise<void> {
   const { command, args } = browserOpenCommand(process.platform, url);
   return new Promise((resolve, reject) => {
     const child = spawn(command, args, { detached: true, stdio: "ignore" });
-    child.once("error", reject);
-    child.once("spawn", () => {
-      child.unref();
-      resolve();
-    });
+    if (child instanceof EventEmitter) {
+      child.once("error", reject);
+      child.once("spawn", () => {
+        child.unref();
+        resolve();
+      });
+      return;
+    }
+    child.unref();
+    resolve();
   });
 }
 
