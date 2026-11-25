@@ -310,7 +310,7 @@
   "negative": {
     "file": "formal/b05-developer/DeveloperCredentials.tla",
     "action": "CommitCreateKey",
-    "original": "  /\\ txAudited",
+    "original": "  /\\ txAudited = TRUE",
     "replacement": "  /\\ TRUE",
     "defect": "Omitting the pre-commit audit check allows a privilegedProcedure mutation to commit a key without recording an afterMutation audit row.",
     "expect": {

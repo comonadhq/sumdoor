@@ -59,14 +59,14 @@ RecordAfterMutation ==
 CommitCreateKey ==
   /\ txOpen
   /\ txHasWrite
-  /\ txAudited
+  /\ txAudited = TRUE
   /\ txOpen' = FALSE
   /\ txRole' = "none"
   /\ txHasWrite' = FALSE
   /\ txAudited' = FALSE
   /\ keyState' = "active"
   /\ secretVisible' = TRUE
-  /\ auditCount' = auditCount + 1
+  /\ auditCount' = IF txAudited THEN auditCount + 1 ELSE auditCount
   /\ UNCHANGED <<txAal, keyOwner, cacheEntry, unauthorizedRead>>
 
 \* An unaudited write rolls back completely, leaving zero key and zero audit row.
