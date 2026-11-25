@@ -3,7 +3,12 @@ import {
   ExplicitTransactionCallApiError,
   ExplicitTransactionChildWaitError,
 } from "@nech/api/jobs/context";
-import { createTriggerExplicitContext, type FetchLike } from "./trigger-context";
+import { sql } from "drizzle-orm";
+import {
+  createTriggerExplicitContext,
+  type FetchLike,
+  runTriggerExplicitBody,
+} from "./trigger-context";
 
 describe("apps/jobs Trigger explicit-transaction adapter (ADR 0005 D1, T30)", () => {
   test("provides no ambient db, calls internal API over HTTP with x-internal-key, and rejects planted callApi inside withTransaction before fetch starts", async () => {
@@ -65,5 +70,36 @@ describe("apps/jobs Trigger explicit-transaction adapter (ADR 0005 D1, T30)", ()
     ).rejects.toThrow(ExplicitTransactionChildWaitError);
     expect(txStarts).toBe(2);
     expect(txReleased).toBe(2);
+  });
+
+  test("runTriggerExplicitBody manages a per-run nech_jobs max:1 pool and releases connections between callbacks", async () => {
+    const baseUrl =
+      process.env.DATABASE_URL ?? "postgresql://nech_api:nech_api@127.0.0.1:57022/postgres";
+    const url = new URL(baseUrl);
+    url.username = "nech_jobs";
+    url.password = "nech_jobs";
+
+    const roles: string[] = [];
+    const output = await runTriggerExplicitBody(
+      {
+        databaseUrl: url.toString(),
+        apiInternalUrl: "https://api.nech.ai",
+        internalApiKey: "secret-internal-key",
+        signal: new AbortController().signal,
+      },
+      async (ctx) => {
+        await ctx.withTransaction(async (tx) => {
+          const [row] = await tx.execute(sql`select current_user as role`);
+          roles.push(String(row?.role ?? ""));
+        });
+        await ctx.withTransaction(async (tx) => {
+          const [row] = await tx.execute(sql`select current_user as role`);
+          roles.push(String(row?.role ?? ""));
+        });
+        return { phases: roles.length };
+      },
+    );
+    expect(roles).toEqual(["nech_jobs", "nech_jobs"]);
+    expect(output).toEqual({ phases: 2 });
   });
 });

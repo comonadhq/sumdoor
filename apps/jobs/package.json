@@ -17,6 +17,7 @@
   "devDependencies": {
     "@nech/tsconfig": "workspace:*",
     "@types/bun": "catalog:",
+    "drizzle-orm": "catalog:",
     "typescript": "catalog:"
   }
 }

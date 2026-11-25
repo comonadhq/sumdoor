@@ -126,3 +126,29 @@ export function createTriggerExplicitContext<Tx = TriggerTransaction>(deps: {
     triggerChildrenAndWait: (children) => triggerChildrenAndWaitOnTrigger(children),
   });
 }
+
+/** Executes a transactionMode: 'explicit' job body on Trigger with a managed max: 1 nech_jobs pool (ADR 0005 D1). */
+export async function runTriggerExplicitBody<Output>(
+  deps: {
+    readonly databaseUrl: string | undefined;
+    readonly apiInternalUrl: string;
+    readonly internalApiKey: string;
+    readonly signal: AbortSignal;
+    readonly fetch?: FetchLike;
+  },
+  body: (ctx: ExplicitJobContext<TriggerTransaction>) => Promise<Output>,
+): Promise<Output> {
+  const database = createTriggerJobDatabase(deps.databaseUrl);
+  const ctx = createTriggerExplicitContext<TriggerTransaction>({
+    runTransaction: (work) => database.transaction(work),
+    apiInternalUrl: deps.apiInternalUrl,
+    internalApiKey: deps.internalApiKey,
+    signal: deps.signal,
+    fetch: deps.fetch,
+  });
+  try {
+    return await body(ctx);
+  } finally {
+    await database.$client.end({ timeout: 1 });
+  }
+}
