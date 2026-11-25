@@ -149,4 +149,71 @@ describe("fx.daily job body (B04/S3, ADR 0003 D3, ADR 0005 D1–D2)", () => {
         .where(and(eq(fxRates.base, "EUR"), inArray(fxRates.date, testDates)));
     }
   });
+
+  test("rejects multi-date Frankfurter v2 arrays and preserves exact 10-decimal JSON numbers", async () => {
+    const multiDateFetch: FetchLike = async () =>
+      new Response(
+        JSON.stringify([
+          { date: "2026-10-08", base: "EUR", quote: "GBP", rate: 0.85 },
+          { date: "2026-10-09", base: "EUR", quote: "USD", rate: 1.1 },
+        ]),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+
+    await expect(
+      asService(database, "read write", (db) =>
+        runFxDaily(
+          { date: "2026-10-09" },
+          {
+            db,
+            callApi: async () => {
+              throw new Error("unused");
+            },
+            log: { info: () => {}, error: () => {} },
+            signal: new AbortController().signal,
+            triggerTask: async () => ({ mode: "inline", runId: "r", taskId: "fx.daily" }),
+            triggerChildrenAndWait: async () => ({ outcomes: [], failedEntityIds: [] }),
+          },
+          { fetch: multiDateFetch },
+        ),
+      ),
+    ).rejects.toThrow(/multiple publication dates/i);
+
+    const exactDate = "2026-10-15";
+    await adminDb.delete(fxRates).where(and(eq(fxRates.base, "EUR"), eq(fxRates.date, exactDate)));
+    const exactJsonFetch: FetchLike = async () =>
+      new Response(
+        '[{"date":"2026-10-15","base":"EUR","quote":"GBP","rate":12345678.1234567891}]',
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    try {
+      await asService(database, "read write", (db) =>
+        runFxDaily(
+          { date: exactDate },
+          {
+            db,
+            callApi: async () => {
+              throw new Error("unused");
+            },
+            log: { info: () => {}, error: () => {} },
+            signal: new AbortController().signal,
+            triggerTask: async () => ({ mode: "inline", runId: "r", taskId: "fx.daily" }),
+            triggerChildrenAndWait: async () => ({ outcomes: [], failedEntityIds: [] }),
+          },
+          { fetch: exactJsonFetch },
+        ),
+      );
+      const [saved] = await asService(database, "read only", (db) =>
+        db
+          .select()
+          .from(fxRates)
+          .where(and(eq(fxRates.base, "EUR"), eq(fxRates.date, exactDate))),
+      );
+      expect(saved?.rate).toBe("12345678.1234567891");
+    } finally {
+      await adminDb
+        .delete(fxRates)
+        .where(and(eq(fxRates.base, "EUR"), eq(fxRates.date, exactDate)));
+    }
+  });
 });

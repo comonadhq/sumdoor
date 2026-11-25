@@ -109,6 +109,12 @@ export function buildFxDailyRows(input: {
 
 export type FetchLike = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
 
+function preserveDecimalRatesInJson(rawJson: string): string {
+  return rawJson
+    .replace(/("rate"\s*:\s*)(\d+(?:\.\d+)?)/g, '$1"$2"')
+    .replace(/("[A-Z]{3}"\s*:\s*)(\d+(?:\.\d+)?)/g, '$1"$2"');
+}
+
 async function fetchFrankfurterRates(
   runDate: string,
   fetchFn: FetchLike,
@@ -119,7 +125,7 @@ async function fetchFrankfurterRates(
   if (!response.ok) {
     throw new Error(`Frankfurter v2 request failed with status ${response.status}`);
   }
-  const json: unknown = await response.json();
+  const json: unknown = JSON.parse(preserveDecimalRatesInJson(await response.text()));
   const arrayParsed = z.array(frankfurterV2Entry).safeParse(json);
   if (arrayParsed.success) {
     const entries = arrayParsed.data.filter(
@@ -129,12 +135,14 @@ async function fetchFrankfurterRates(
     if (first === undefined) {
       throw new Error("Frankfurter v2 response contained no EUR rates");
     }
+    const distinctDates = new Set(entries.map((entry) => entry.date));
+    if (distinctDates.size > 1) {
+      throw new Error("Frankfurter v2 response contained multiple publication dates");
+    }
     const publishedDate = first.date;
     const rates: Record<string, number | string> = {};
     for (const entry of entries) {
-      if (entry.date === publishedDate) {
-        rates[entry.quote] = entry.rate;
-      }
+      rates[entry.quote] = entry.rate;
     }
     return { publishedDate, rates };
   }
