@@ -43,6 +43,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function stringField(record: Record<string, unknown>, key: string): string | undefined {
+  if (!Object.hasOwn(record, key)) return undefined;
   const value = record[key];
   return typeof value === "string" && value.length > 0 ? value : undefined;
 }

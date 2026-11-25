@@ -25,7 +25,7 @@ function stringifyCell(value: unknown): string {
   if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
     return String(value);
   }
-  return JSON.stringify(value);
+  return JSON.stringify(value) ?? "—";
 }
 
 function flattenEntries(record: Record<string, unknown>, prefix = ""): Array<[string, string]> {
@@ -59,7 +59,7 @@ function renderAsTable(data: unknown): string {
       const headers = Object.keys(first);
       const rows = data.map((item) => {
         const rec = isRecord(item) ? item : {};
-        return headers.map((key) => stringifyCell(rec[key]));
+        return headers.map((key) => stringifyCell(Object.hasOwn(rec, key) ? rec[key] : undefined));
       });
       return `${formatTableRows(headers, rows)}\n`;
     }

@@ -13,8 +13,9 @@ import {
 import { CLI_VERSION, runCli } from "./cli";
 import { CLI_COMMANDS, renderCommandsSnapshot } from "./commands";
 import { parseCliConfig, readCliConfig, writeCliConfig } from "./config";
-import { EXIT_CODES } from "./errors";
+import { cliErrorFromApiFailure, EXIT_CODES } from "./errors";
 import { type CliCommandEvent, requestRestDoor } from "./http";
+import { formatOutput } from "./output";
 import { deriveCodeChallenge } from "./pkce";
 
 const PACKAGE_ROOT = resolve(import.meta.dir, "..");
@@ -828,6 +829,15 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
     });
     expect(lateOpenerResult.clientId).toBe("nech_client_open");
     expect(existsSync(configPath)).toBe(true);
+  });
+
+  test("guards dynamic property lookups with Object.hasOwn in table output and error mapping", () => {
+    const table = formatOutput([{ toString: "custom", name: "A" }, { name: "B" }], "table", false);
+    expect(table).toContain("custom");
+    expect(table).toContain("—");
+
+    const err = cliErrorFromApiFailure(500, Object.create({ error: "inherited-error" }));
+    expect(err.message).toBe("Request failed with HTTP 500");
   });
 
   test("npm pack of @nech/cli installs cleanly and runs --version", () => {
