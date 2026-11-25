@@ -9,8 +9,7 @@ import {
   readCliConfig,
   resolveConfigPath,
   resolveProfileName,
-  withUpdatedProfile,
-  writeCliConfig,
+  updateCliConfigProfile,
 } from "./config";
 import { CliError, EXIT_CODES, type ExitCode } from "./errors";
 import { type CliCommandEvent, requestRestDoor } from "./http";
@@ -244,14 +243,11 @@ export function createCliProgram(io: CliRuntimeIo = {}): Command {
         const config = readCliConfig(configPath);
         const profileName = resolveProfileName(config, globals.profile);
         const apiUrl = resolveApiUrl(globals, getProfile(config, profileName)?.apiUrl);
-        writeCliConfig(
+        await updateCliConfigProfile(
           configPath,
-          withUpdatedProfile(
-            config,
-            profileName,
-            { apiUrl, authKind: "api_key", apiKey: rawToken },
-            true,
-          ),
+          profileName,
+          { apiUrl, authKind: "api_key", apiKey: rawToken },
+          true,
         );
         print({ profile: profileName, apiUrl, authKind: "api_key", stored: true }, globals);
       });

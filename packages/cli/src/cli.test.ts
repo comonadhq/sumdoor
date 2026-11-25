@@ -983,6 +983,81 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
     expect(existsSync(staleLockPath)).toBe(false);
   });
 
+  test("preserves sibling profiles when two different profiles refresh concurrently in the same config", async () => {
+    const dir = makeTempDir("nech-cli-multi-profile-");
+    const configPath = join(dir, "config.json");
+    const startMs = 1_700_000_000_000;
+    const profileA = {
+      apiUrl: "https://api.nech.test",
+      authKind: "oauth" as const,
+      clientId: "nech_client_a",
+      accessToken: "nech_at_a1",
+      refreshToken: "nech_rt_a1",
+      expiresAt: startMs + 10_000,
+      scope: "read",
+      tokenEndpoint: "https://api.nech.test/oauth/token",
+    };
+    const profileB = {
+      apiUrl: "https://api.nech.test",
+      authKind: "oauth" as const,
+      clientId: "nech_client_b",
+      accessToken: "nech_at_b1",
+      refreshToken: "nech_rt_b1",
+      expiresAt: startMs + 10_000,
+      scope: "read",
+      tokenEndpoint: "https://api.nech.test/oauth/token",
+    };
+    writeCliConfig(configPath, {
+      activeProfile: "alpha",
+      profiles: { alpha: profileA, beta: profileB },
+    });
+
+    const staggeredFetch: FetchLike = async (_input, init) => {
+      const form = new URLSearchParams(String(init?.body));
+      const clientId = form.get("client_id");
+      const delayMs = clientId === "nech_client_a" ? 25 : 65;
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+      const suffix = clientId === "nech_client_a" ? "a2" : "b2";
+      return new Response(
+        JSON.stringify({
+          access_token: `nech_at_${suffix}`,
+          token_type: "Bearer",
+          expires_in: 7200,
+          refresh_token: `nech_rt_${suffix}`,
+          scope: "read",
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    };
+
+    const [tokA, tokB] = await Promise.all([
+      ensureValidBearerToken({
+        profile: profileA,
+        profileName: "alpha",
+        configPath,
+        fetch: staggeredFetch,
+        now: () => startMs,
+      }),
+      ensureValidBearerToken({
+        profile: profileB,
+        profileName: "beta",
+        configPath,
+        fetch: staggeredFetch,
+        now: () => startMs,
+      }),
+    ]);
+
+    expect(tokA).toBe("nech_at_a2");
+    expect(tokB).toBe("nech_at_b2");
+    const persisted = readCliConfig(configPath);
+    expect(
+      persisted.profiles.alpha?.authKind === "oauth" ? persisted.profiles.alpha.refreshToken : null,
+    ).toBe("nech_rt_a2");
+    expect(
+      persisted.profiles.beta?.authKind === "oauth" ? persisted.profiles.beta.refreshToken : null,
+    ).toBe("nech_rt_b2");
+  });
+
   test("npm pack of @nech/cli installs cleanly and runs --version", () => {
     const packDir = makeTempDir("nech-cli-pack-");
     const installDir = makeTempDir("nech-cli-install-");

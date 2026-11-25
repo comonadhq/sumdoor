@@ -6,9 +6,8 @@ import {
   type OAuthProfileConfig,
   type ProfileConfig,
   readCliConfig,
+  updateCliConfigProfile,
   withProfileRefreshLock,
-  withUpdatedProfile,
-  writeCliConfig,
 } from "./config";
 import { CliError, EXIT_CODES, type ExitCode } from "./errors";
 import {
@@ -429,7 +428,6 @@ export async function runLoopbackLogin(
     }
     const expiresAt = now() + tokens.expiresIn * 1000;
 
-    const existing = readCliConfig(options.configPath);
     const profile: OAuthProfileConfig = {
       apiUrl: baseUrl,
       authKind: "oauth",
@@ -440,10 +438,7 @@ export async function runLoopbackLogin(
       scope: tokens.scope,
       tokenEndpoint: metadata.tokenEndpoint,
     };
-    writeCliConfig(
-      options.configPath,
-      withUpdatedProfile(existing, options.profileName, profile, true),
-    );
+    await updateCliConfigProfile(options.configPath, options.profileName, profile, true);
     sendHtml(res, 200, "Signed in to Nech", "You can close this tab and return to your terminal.");
     await openerPromise;
     return {
@@ -529,7 +524,7 @@ export async function ensureValidBearerToken(deps: {
       expiresAt: now() + tokens.expiresIn * 1000,
       scope: tokens.scope,
     };
-    writeCliConfig(deps.configPath, withUpdatedProfile(latestConfig, deps.profileName, updated));
+    await updateCliConfigProfile(deps.configPath, deps.profileName, updated);
     return updated.accessToken;
   });
 }

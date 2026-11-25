@@ -222,20 +222,19 @@ function isErrnoWithCode(error: unknown, code: string): boolean {
   return typeof error === "object" && error !== null && "code" in error && error.code === code;
 }
 
-/** Acquires a cross-process exclusive lock file to serialize OAuth refreshes for one profile. */
-export async function withProfileRefreshLock<T>(
-  configPath: string,
-  profileName: string,
+type LockOptions = Readonly<{
+  readonly staleMs?: number | undefined;
+  readonly timeoutMs?: number | undefined;
+}>;
+
+async function withFileLock<T>(
+  lockPath: string,
+  label: string,
   fn: () => Promise<T>,
-  options: Readonly<{
-    readonly staleMs?: number | undefined;
-    readonly timeoutMs?: number | undefined;
-  }> = {},
+  options: LockOptions = {},
 ): Promise<T> {
-  assertSafeProfileName(profileName, EXIT_CODES.USAGE);
-  const dir = dirname(configPath);
+  const dir = dirname(lockPath);
   mkdirSync(dir, { recursive: true, mode: CONFIG_DIR_MODE });
-  const lockPath = `${configPath}.${encodeURIComponent(profileName)}.refresh.lock`;
   const staleMs = options.staleMs ?? REFRESH_LOCK_STALE_MS;
   const timeoutMs = options.timeoutMs ?? REFRESH_LOCK_TIMEOUT_MS;
   const deadline = Date.now() + timeoutMs;
@@ -271,10 +270,7 @@ export async function withProfileRefreshLock<T>(
         throw statError;
       }
       if (Date.now() >= deadline) {
-        throw new CliError(
-          EXIT_CODES.AUTH,
-          `Timed out waiting for concurrent OAuth token refresh on profile "${profileName}"`,
-        );
+        throw new CliError(EXIT_CODES.AUTH, `Timed out waiting for ${label}`);
       }
       await sleepMs(REFRESH_LOCK_POLL_MS);
     }
@@ -299,4 +295,44 @@ export async function withProfileRefreshLock<T>(
   }
   if (!outcome.ok) throw outcome.error;
   return outcome.value;
+}
+
+/** Acquires a cross-process exclusive lock file to serialize OAuth refreshes for one profile. */
+export async function withProfileRefreshLock<T>(
+  configPath: string,
+  profileName: string,
+  fn: () => Promise<T>,
+  options: LockOptions = {},
+): Promise<T> {
+  assertSafeProfileName(profileName, EXIT_CODES.USAGE);
+  const lockPath = `${configPath}.${encodeURIComponent(profileName)}.refresh.lock`;
+  return withFileLock(
+    lockPath,
+    `concurrent OAuth token refresh on profile "${profileName}"`,
+    fn,
+    options,
+  );
+}
+
+/** Atomically reads, merges one profile, and writes the CLI config under a config-wide lock. */
+export async function updateCliConfigProfile(
+  configPath: string,
+  profileName: string,
+  profile: ProfileConfig,
+  makeActive = false,
+  options: LockOptions = {},
+): Promise<CliConfig> {
+  assertSafeProfileName(profileName, EXIT_CODES.USAGE);
+  const lockPath = `${configPath}.write.lock`;
+  return withFileLock(
+    lockPath,
+    `CLI config write lock on "${configPath}"`,
+    async () => {
+      const latest = readCliConfig(configPath);
+      const next = withUpdatedProfile(latest, profileName, profile, makeActive);
+      writeCliConfig(configPath, next);
+      return next;
+    },
+    options,
+  );
 }
