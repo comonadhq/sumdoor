@@ -8,6 +8,8 @@ export type NamedRow = {
 
 const UUID_VALUE = z.guid();
 
+/* ═══ Spine (stack lane ops) — Access · Platform; B01–B06, B34 and spine PRs (ADR 0011 D5) ═══ */
+
 // Source: B05 Contracts › MCP (name-or-id resolvers).
 export function resolveNameOrId(
   value: string,
@@ -45,3 +47,9 @@ export function resolveNameOrId(
     reason: `${prefix} ${suffix}`,
   });
 }
+
+/* ═══ Lane A — ledger & rhythm (ADR 0011 D5) ══════════════════════════════════════════════════ */
+
+/* ═══ Lane B — connections & budgets (ADR 0011 D5) ════════════════════════════════════════════ */
+
+/* ═══ Lane C — FX, merchants, inbox & agentic (ADR 0011 D5) ═══════════════════════════════════ */

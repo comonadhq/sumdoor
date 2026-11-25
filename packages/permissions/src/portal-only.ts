@@ -7,6 +7,7 @@ export type PortalOnlyRow = {
 };
 
 export const PORTAL_ONLY = [
+  /* ═══ Spine (stack lane ops) — Access · Platform; B01–B06, B34 and spine PRs (ADR 0006 D4) ═══ */
   {
     procedure: "developer.*",
     kind: "portal_only",
@@ -26,4 +27,10 @@ export const PORTAL_ONLY = [
     reason: "presentation state of the dashboard, meaningless to an agent",
     lands: "B06",
   },
+
+  /* ═══ Lane A — ledger & rhythm (ADR 0006 D4) ══════════════════════════════════════════════════ */
+
+  /* ═══ Lane B — connections & budgets (ADR 0006 D4) ════════════════════════════════════════════ */
+
+  /* ═══ Lane C — FX, merchants, inbox & agentic (ADR 0006 D4) ═══════════════════════════════════ */
 ] as const satisfies readonly PortalOnlyRow[];
