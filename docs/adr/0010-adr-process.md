@@ -77,6 +77,9 @@ For B06/S4b, `formal/b06-tables/TableSettings.tla` and `formal/b06-tables/TableS
 For B06/S5, `formal/b06-onboarding/OnboardingFlow.tla` and `formal/b06-onboarding/OnboardingFlow.cfg` check `UnonboardedAlwaysRedirected`, `UnsafeNextDropped`, `OnboardedRequiresCountryAndCurrency`, and `PrivateBroadcastIsolated`.
 `formal/b06-onboarding/spec-drift.json` links the corresponding implementation controls.
 
+For B05/S6, `formal/b05-developer/DeveloperCredentials.tla` and `formal/b05-developer/DeveloperCredentials.cfg` check `NoUnauditedCommit`, `RevokedNeverCached`, `SecretNeverVisibleWhenRevoked`, `NoForeignCredentialAccess`, and `Aal2RequiredForPrivilegedWrite`.
+`formal/b05-developer/spec-drift.json` links the corresponding implementation controls.
+
 `formal/adoption/Adoption.tla`, with `formal/adoption/Adoption.cfg`, checks `Admission`, `HistoryPreserved`, and `InstallationAuthorized`.
 The bounded procedure represents one candidate and one authorised installation transition.
 It preserves the existing review history and refuses a fresh run after evidence drift or damage.
@@ -184,6 +187,14 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `packages/cli/src/brand.test.ts` and `packages/ui/src/components/logo.test.tsx` are their compiled typed witnesses.
 > They use structural equality and introduce no custom composition, functor, or monad.
 
+> **Note 2026-11-25, B05/S6 — developer credentials and privileged audit refusal.**
+> Source: B05/S6, #212, PR #484 and `formal/b05-developer/contract.md`.
+> `classifyApiKey`, `scopesForSelection`, and `expiryIsoFromPreset` map `ScopePreset` and key metadata to `ApiKeyLifecycle` and scope lists without I/O effects.
+> `apps/dashboard/src/components/developer/scope-presets.test.ts` is their compiled typed witness.
+> The selected model is `formal/b05-developer/DeveloperCredentials.tla` with `formal/b05-developer/DeveloperCredentials.cfg`, checking `NoUnauditedCommit`, `RevokedNeverCached`, `SecretNeverVisibleWhenRevoked`, `NoForeignCredentialAccess`, and `Aal2RequiredForPrivilegedWrite`.
+> `formal/b05-developer/spec-drift.json` links the implementation controls.
+> They use structural equality and introduce no custom composition, functor, or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -241,6 +252,12 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > `Mark`, `formatBanner`, and `buildBrandAssets` correspond to `RenderMark`, `RunCli`, and `SyncBrandAssets`, and preserve `MarkNeverBelowMin`, `BannerSuppressedOnJsonOrNonTty`, and `AppsAndEmailParity`.
 > `formal/b06-brand/BrandParity.tla`, `formal/b06-brand/BrandParity.cfg`, and `formal/b06-brand/spec-drift.json` record the finite correspondence and controls.
 > ADR 0007 D1, D6, and D7 govern the brand assets and mirrors; §D4 above ratified ADR 0007, which stays Proposed.
+
+> **Note 2026-11-25, B05/S6 — developer credentials and privileged audit refusal.**
+> Source: B05/S6, #212, PR #484 and `formal/b05-developer/contract.md`.
+> `afterMutation`, `createApiKey`, and `revokeApiKey` correspond to `RecordAfterMutation`, `BeginCreateKey`, and `RevokeKey`, and preserve `NoUnauditedCommit`, `RevokedNeverCached`, `SecretNeverVisibleWhenRevoked`, `NoForeignCredentialAccess`, and `Aal2RequiredForPrivilegedWrite`.
+> `formal/b05-developer/DeveloperCredentials.tla`, `formal/b05-developer/DeveloperCredentials.cfg`, and `formal/b05-developer/spec-drift.json` record the finite correspondence and controls.
+> ADR 0006 D4, ADR 0006 D5, ADR 0009 D2, and ADR 0011 D4 govern developer credentials and privileged audit refusal; §D4 above ratified those records, which stay Proposed.
 
 The candidate and input comparisons represent evidence drift.
 The before and after inventories represent the preservation duty of §D6.
