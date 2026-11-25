@@ -1009,5 +1009,52 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
       stdio: ["ignore", "pipe", "pipe"],
     });
     expect(versionOut.trim()).toBe(CLI_VERSION);
+
+    const bunImports = execFileSync(
+      "bun",
+      [
+        "-e",
+        [
+          'import { CLI_VERSION } from "@nech/cli";',
+          'import { CLI_WORDMARK } from "@nech/cli/brand";',
+          'import { CLI_WORDMARK as BANNER_WORDMARK } from "@nech/cli/banner";',
+          'import { CLI_COMMANDS } from "@nech/cli/commands";',
+          'import commandsJson from "@nech/cli/commands.json";',
+          "console.log(JSON.stringify({ CLI_VERSION, CLI_WORDMARK, BANNER_WORDMARK, commandsCount: CLI_COMMANDS.length, jsonCount: commandsJson.length }));",
+        ].join(" "),
+      ],
+      { cwd: installDir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
+    );
+    expect(JSON.parse(bunImports)).toEqual({
+      CLI_VERSION,
+      CLI_WORDMARK: "nech",
+      BANNER_WORDMARK: "nech",
+      commandsCount: CLI_COMMANDS.length,
+      jsonCount: CLI_COMMANDS.length,
+    });
+
+    const nodeImports = execFileSync(
+      "node",
+      [
+        "--input-type=module",
+        "-e",
+        [
+          'import { CLI_VERSION } from "@nech/cli";',
+          'import { CLI_WORDMARK } from "@nech/cli/brand";',
+          'import { CLI_WORDMARK as BANNER_WORDMARK } from "@nech/cli/banner";',
+          'import { CLI_COMMANDS } from "@nech/cli/commands";',
+          'import commandsJson from "@nech/cli/commands.json" with { type: "json" };',
+          "console.log(JSON.stringify({ CLI_VERSION, CLI_WORDMARK, BANNER_WORDMARK, commandsCount: CLI_COMMANDS.length, jsonCount: commandsJson.length }));",
+        ].join(" "),
+      ],
+      { cwd: installDir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
+    );
+    expect(JSON.parse(nodeImports)).toEqual({
+      CLI_VERSION,
+      CLI_WORDMARK: "nech",
+      BANNER_WORDMARK: "nech",
+      commandsCount: CLI_COMMANDS.length,
+      jsonCount: CLI_COMMANDS.length,
+    });
   }, 30_000);
 });

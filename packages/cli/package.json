@@ -9,18 +9,36 @@
   },
   "files": [
     "dist",
+    "src",
+    "!src/**/*.test.ts",
     "LICENSE",
     "README.md"
   ],
   "exports": {
-    ".": "./src/index.ts",
-    "./brand": "./src/brand.ts",
-    "./banner": "./src/ui/banner.ts",
-    "./commands": "./src/commands.ts",
+    ".": {
+      "types": "./src/index.ts",
+      "bun": "./src/index.ts",
+      "default": "./dist/index.js"
+    },
+    "./brand": {
+      "types": "./src/brand.ts",
+      "bun": "./src/brand.ts",
+      "default": "./dist/brand.js"
+    },
+    "./banner": {
+      "types": "./src/ui/banner.ts",
+      "bun": "./src/ui/banner.ts",
+      "default": "./dist/ui/banner.js"
+    },
+    "./commands": {
+      "types": "./src/commands.ts",
+      "bun": "./src/commands.ts",
+      "default": "./dist/commands.js"
+    },
     "./commands.json": "./src/__snapshots__/commands.json"
   },
   "scripts": {
-    "build": "bun build src/bin.ts --target=node --packages=external --outfile=dist/bin.js",
+    "build": "bun build src/bin.ts src/index.ts src/brand.ts src/ui/banner.ts src/commands.ts --target=node --packages=external --outdir=dist",
     "prepack": "bun run build",
     "typecheck": "tsc --noEmit",
     "lint": "biome check .",
