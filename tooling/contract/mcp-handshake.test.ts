@@ -6,9 +6,11 @@ import { createApp } from "@nech/api/app";
 import { appRouter } from "@nech/api/trpc";
 import {
   deriveCodeChallenge,
+  discoverAuthorizationServer,
   EXIT_CODES,
   generateCodeVerifier,
   generateState,
+  readCliConfig,
   runCli,
   runLoopbackLogin,
 } from "@nech/cli";
@@ -33,8 +35,16 @@ const AUTH_SERVER = z.object({
   authorization_endpoint: z.string(),
   token_endpoint: z.string(),
   registration_endpoint: z.string(),
+  revocation_endpoint: z.string().optional(),
   code_challenge_methods_supported: z.array(z.string()),
   authorization_response_iss_parameter_supported: z.boolean(),
+});
+
+const PROFILE_SHAPE = z.object({
+  id: z.uuid(),
+  space: z.object({
+    baseCurrency: z.string().regex(/^[A-Z]{3}$/),
+  }),
 });
 
 const REGISTERED_CLIENT = z.object({
@@ -108,8 +118,21 @@ let jwksServer: ReturnType<typeof Bun.serve> | undefined;
 let apiServer: ReturnType<typeof Bun.serve> | undefined;
 let baseUrl = "";
 let ownerJwt = "";
+let isExternal = false;
 const createdClientIds: string[] = [];
+const createdTokens: Array<{
+  readonly revocationEndpoint: string;
+  readonly token: string;
+  readonly clientId: string;
+}> = [];
 const tempDirs: string[] = [];
+
+function assertProfileMatchesMode(profileJson: unknown): void {
+  const parsed = PROFILE_SHAPE.parse(profileJson);
+  if (!isExternal) {
+    expect(parsed).toMatchObject({ id: OWNER_ID, space: { baseCurrency: "GBP" } });
+  }
+}
 
 async function cleanupOAuthClients(db: Database, clientIds: readonly string[]): Promise<void> {
   if (clientIds.length === 0) return;
@@ -128,6 +151,12 @@ beforeAll(async () => {
   if (externalUrl !== undefined && externalUrl !== "") {
     baseUrl = externalUrl.replace(/\/+$/, "");
     ownerJwt = process.env.MCP_CONTRACT_OWNER_JWT?.trim() ?? "";
+    if (ownerJwt === "") {
+      throw new Error(
+        "MCP_CONTRACT_OWNER_JWT is required when MCP_CONTRACT_URL is set for external contract runs",
+      );
+    }
+    isExternal = true;
     return;
   }
 
@@ -179,6 +208,21 @@ afterAll(async () => {
       await cleanupOAuthClients(database, createdClientIds);
     } finally {
       await database.$client.end({ timeout: 1 });
+    }
+  } else {
+    for (const entry of createdTokens) {
+      try {
+        await fetch(entry.revocationEndpoint, {
+          method: "POST",
+          headers: { "content-type": "application/x-www-form-urlencoded" },
+          body: new URLSearchParams({
+            token: entry.token,
+            client_id: entry.clientId,
+          }).toString(),
+        });
+      } catch (err) {
+        console.warn(`Failed to revoke contract test token for ${entry.clientId}:`, err);
+      }
     }
   }
   await apiServer?.stop(true);
@@ -299,6 +343,11 @@ async function runOAuthDcrPkceHandshake(options: {
   expect(tokenRes.status).toBe(200);
   const tokens = TOKEN_RESPONSE.parse(await tokenRes.json());
   expect(tokens.access_token.startsWith("nech_at_")).toBe(true);
+  const revocationEndpoint = authServer.revocation_endpoint ?? `${authServerBase}/oauth/revoke`;
+  createdTokens.push(
+    { revocationEndpoint, token: tokens.access_token, clientId: registered.client_id },
+    { revocationEndpoint, token: tokens.refresh_token, clientId: registered.client_id },
+  );
   return {
     clientId: registered.client_id,
     accessToken: tokens.access_token,
@@ -376,7 +425,7 @@ describe("[control:B05-MCP-CONTRACT] connector handshakes (Claude Code, Claude.a
     expect(callRes.status).toBe(200);
     const called = JSONRPC_TOOL_CALL.parse(await parseJsonOrSse(callRes));
     const profileJson: unknown = JSON.parse(called.result.content[0]?.text ?? "{}");
-    expect(profileJson).toMatchObject({ id: OWNER_ID, space: { baseCurrency: "GBP" } });
+    assertProfileMatchesMode(profileJson);
 
     const hiddenRes = await fetch(`${baseUrl}/mcp`, {
       method: "POST",
@@ -464,6 +513,8 @@ describe("[control:B05-MCP-CONTRACT] connector handshakes (Claude Code, Claude.a
     const dir = mkdtempSync(join(tmpdir(), "nech-contract-cli-"));
     tempDirs.push(dir);
     const configPath = join(dir, "config.json");
+    const authServer = await discoverAuthorizationServer(baseUrl);
+    const authServerBase = authServer.issuer.replace(/\/+$/, "");
 
     const login = await runLoopbackLogin({
       apiUrl: baseUrl,
@@ -472,7 +523,9 @@ describe("[control:B05-MCP-CONTRACT] connector handshakes (Claude Code, Claude.a
       scope: "profile.read",
       openBrowser: async (authorizeUrl) => {
         const parsed = new URL(authorizeUrl);
-        const decideRes = await fetch(`${baseUrl}/oauth/authorize`, {
+        const registeredClientId = parsed.searchParams.get("client_id");
+        if (registeredClientId !== null) createdClientIds.push(registeredClientId);
+        const decideRes = await fetch(`${authServerBase}/oauth/authorize`, {
           method: "POST",
           headers: {
             "content-type": "application/json",
@@ -480,7 +533,7 @@ describe("[control:B05-MCP-CONTRACT] connector handshakes (Claude Code, Claude.a
           },
           body: JSON.stringify({
             decision: "allow",
-            client_id: parsed.searchParams.get("client_id"),
+            client_id: registeredClientId,
             redirect_uri: parsed.searchParams.get("redirect_uri"),
             response_type: parsed.searchParams.get("response_type"),
             scope: parsed.searchParams.get("scope"),
@@ -497,7 +550,14 @@ describe("[control:B05-MCP-CONTRACT] connector handshakes (Claude Code, Claude.a
         expect(callbackRes.status).toBe(200);
       },
     });
-    createdClientIds.push(login.clientId);
+    const storedProfile = readCliConfig(configPath).profiles.contract;
+    if (storedProfile?.authKind === "oauth") {
+      const revocationEndpoint = `${authServerBase}/oauth/revoke`;
+      createdTokens.push(
+        { revocationEndpoint, token: storedProfile.accessToken, clientId: login.clientId },
+        { revocationEndpoint, token: storedProfile.refreshToken, clientId: login.clientId },
+      );
+    }
     expect(statSync(configPath).mode & 0o777).toBe(0o600);
 
     const out: string[] = [];
@@ -506,9 +566,6 @@ describe("[control:B05-MCP-CONTRACT] connector handshakes (Claude Code, Claude.a
       stdout: (text) => out.push(text),
     });
     expect(exitCode).toBe(EXIT_CODES.OK);
-    expect(JSON.parse(out.join(""))).toMatchObject({
-      id: OWNER_ID,
-      space: { baseCurrency: "GBP" },
-    });
+    assertProfileMatchesMode(JSON.parse(out.join("")));
   });
 });
