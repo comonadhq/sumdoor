@@ -148,18 +148,15 @@ test.describe("Settings > Developer (B05/S6)", { tag: "@lane:spine" }, () => {
     const stack = lane();
     await signInWithLink(stack, page, mintedUser.email);
 
-    // At AAL1, Settings > Developer lists keys and shows the AAL2 requirement notice.
     await page.goto("/settings/developer");
     await expect(page.locator('[data-slot="settings-developer"]')).toBeVisible();
     await expect(page.locator('[data-slot="developer-aal2-notice"]')).toBeVisible();
     await expect(page.locator('[data-slot="create-api-key-trigger"]')).toBeDisabled();
 
-    // Upgrade to AAL2 via real Supabase TOTP enrollment + /verify?mfa=1.
     await upgradeSessionToAal2(stack, page);
     await expect(page.locator('[data-slot="developer-aal2-notice"]')).toHaveCount(0);
     await expect(page.locator('[data-slot="create-api-key-trigger"]')).toBeEnabled();
 
-    // Axe check in light and dark themes.
     await page.emulateMedia({ reducedMotion: "reduce" });
     const lightAxe = await new AxeBuilder({ page }).analyze();
     expect(lightAxe.violations).toEqual([]);
@@ -177,7 +174,6 @@ test.describe("Settings > Developer (B05/S6)", { tag: "@lane:spine" }, () => {
       document.documentElement.style.colorScheme = "light";
     });
 
-    // Mint a read-only API key on the page.
     await page.locator('[data-slot="create-api-key-trigger"]').click();
     await page.locator("#api-key-name").fill("E2E Read Key");
     await page.locator('[data-slot="create-api-key-submit"]').click();
@@ -189,7 +185,6 @@ test.describe("Settings > Developer (B05/S6)", { tag: "@lane:spine" }, () => {
     await page.locator('[data-slot="created-api-key-done"]').click();
     await expect(secretInput).toHaveCount(0);
 
-    // Goal sentence: minted read-only key answers GET /v1/profile and refuses PATCH /v1/profile.
     const profileRes = await page.request.get(new URL("/v1/profile", stack.api).href, {
       headers: { authorization: `Bearer ${secret}` },
     });
@@ -213,7 +208,6 @@ test.describe("Settings > Developer (B05/S6)", { tag: "@lane:spine" }, () => {
     });
     expect(writeRes.status()).toBe(403);
 
-    // Verify DB row holds only sha256 hash, prefix, and 4-char hint (never plaintext).
     const expectedHash = createHash("sha256").update(secret).digest("hex");
     const dbCheck = runPsql(
       stack.dbUrl,
@@ -221,7 +215,6 @@ test.describe("Settings > Developer (B05/S6)", { tag: "@lane:spine" }, () => {
     );
     expect(dbCheck).toBe(`${expectedHash}|nech_pat_|${secret.slice(-4)}`);
 
-    // Reloading never shows the secret again, only the masked hint row.
     await page.reload();
     await expect(page.locator('[data-slot="api-key-row"]')).toHaveCount(1);
     await expect(page.locator('[data-slot="api-key-row"]')).toContainText(
@@ -229,7 +222,6 @@ test.describe("Settings > Developer (B05/S6)", { tag: "@lane:spine" }, () => {
     );
     await expect(page.locator("body")).not.toContainText(secret);
 
-    // Revoke key via confirmation dialog -> immediate 401 on /v1/profile.
     await page.locator('[data-slot="revoke-api-key-trigger"]').click();
     await page.locator('[data-slot="confirm-revoke-api-key"]').click();
     await expect(page.locator('[data-slot="api-key-row"]')).toContainText("Revoked");

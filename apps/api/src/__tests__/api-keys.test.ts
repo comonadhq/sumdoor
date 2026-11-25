@@ -141,7 +141,6 @@ describe("developer.* Doors, API keys, OAuth client revocation, and persona isol
     expect(parsed.key.scopes).not.toContain("merchants.admin");
     expect(parsed.key.disabledTools).toEqual(["profile_options"]);
 
-    // Verify stored DB row holds hash only, never plaintext secret.
     const expectedHash = createHash("sha256").update(parsed.secret).digest("hex");
     const [dbRow] = await asServiceRole(
       database,
@@ -155,7 +154,6 @@ describe("developer.* Doors, API keys, OAuth client revocation, and persona isol
       disabled_tools: ["profile_options"],
     });
 
-    // Verify audit row recorded without leaking secret or hash.
     const [auditRow] = await asServiceRole(
       database,
       sql`select door, target_kind, target_id, space_id, after::text as after
@@ -168,7 +166,6 @@ describe("developer.* Doors, API keys, OAuth client revocation, and persona isol
     expect(String(auditRow?.after)).not.toContain(parsed.secret);
     expect(String(auditRow?.after)).not.toContain(expectedHash);
 
-    // Goal sentence: minted read-only key answers /v1/profile and refuses PATCH /v1/profile with 403.
     const profileRes = await app.request("/v1/profile", {
       headers: { authorization: `Bearer ${parsed.secret}` },
     });
@@ -182,7 +179,6 @@ describe("developer.* Doors, API keys, OAuth client revocation, and persona isol
     expect(profileJson.id).toBe(OWNER_ID);
     expect(profileJson.space.id).toBe(ownerSpaceId);
 
-    // Warm the no-cache app too.
     const profileNoCache = await appNoCache.request("/v1/profile", {
       headers: { authorization: `Bearer ${parsed.secret}` },
     });
@@ -202,7 +198,6 @@ describe("developer.* Doors, API keys, OAuth client revocation, and persona isol
       requiredScope: "profile.write",
     });
 
-    // List omits secret and hash.
     const listed = await callTrpc(app, "developer.apiKeys.list", "GET", ownerAal2Jwt);
     expect(listed.status).toBe(200);
     const serializedList = JSON.stringify(listed.body);
@@ -210,7 +205,6 @@ describe("developer.* Doors, API keys, OAuth client revocation, and persona isol
     expect(serializedList).not.toContain(parsed.secret);
     expect(serializedList).not.toContain(expectedHash);
 
-    // Revoke key: cached app evicts immediately AND TTL-0 app rejects with 401.
     const revokeRequestId = crypto.randomUUID();
     const revoked = await callTrpc(
       app,
@@ -232,7 +226,6 @@ describe("developer.* Doors, API keys, OAuth client revocation, and persona isol
     });
     expect(afterRevokeTtl0.status).toBe(401);
 
-    // Idempotent second revoke returns 200 without failing.
     const revokedAgain = await callTrpc(app, "developer.apiKeys.revoke", "POST", ownerAal2Jwt, {
       id: parsed.key.id,
     });
@@ -280,7 +273,6 @@ describe("developer.* Doors, API keys, OAuth client revocation, and persona isol
     const otherAal2Jwt = await jwks.sign(OTHER_ID, "aal2");
     const adminAal2Jwt = await jwks.sign(ADMIN_ID, "aal2");
 
-    // AAL1 can list, cannot create.
     const listAal1 = await callTrpc(app, "developer.apiKeys.list", "GET", ownerAal1Jwt);
     expect(listAal1.status).toBe(200);
 
@@ -291,7 +283,6 @@ describe("developer.* Doors, API keys, OAuth client revocation, and persona isol
     expect(createAal1.status).toBe(403);
     expect(TRPC_ERR.parse(createAal1.body).error.json.data.code).toBe("CAPABILITY_REQUIRED");
 
-    // Mint a key as owner at AAL2.
     const created = await callTrpc(app, "developer.apiKeys.create", "POST", ownerAal2Jwt, {
       name: "Owner isolation key",
       scopes: ["all"],
@@ -304,7 +295,6 @@ describe("developer.* Doors, API keys, OAuth client revocation, and persona isol
       .parse(TRPC_OK.parse(created.body).result.data.json);
     createdKeyIds.push(minted.key.id);
 
-    // An API key cannot call Portal-only developer.* Doors (DS-16).
     const keyListAttempt = await callTrpc(app, "developer.apiKeys.list", "GET", minted.secret);
     expect(keyListAttempt.status).toBe(403);
     expect(TRPC_ERR.parse(keyListAttempt.body).error.json.data.code).toBe("SCOPE_REQUIRED");
@@ -321,7 +311,6 @@ describe("developer.* Doors, API keys, OAuth client revocation, and persona isol
     );
     expect(keyCreateAttempt.status).toBe(403);
 
-    // Other User and Platform Admin at AAL2 never see owner's key and get byte-identical 403 on revoke.
     const otherList = await callTrpc(app, "developer.apiKeys.list", "GET", otherAal2Jwt);
     expect(otherList.status).toBe(200);
     expect(JSON.stringify(otherList.body)).not.toContain(minted.key.id);
@@ -385,13 +374,11 @@ describe("developer.* Doors, API keys, OAuth client revocation, and persona isol
         )`,
     );
 
-    // Warm the token cache on /v1/profile.
     const beforeRevoke = await app.request("/v1/profile", {
       headers: { authorization: `Bearer ${rawAccess}` },
     });
     expect(beforeRevoke.status).toBe(200);
 
-    // Owner sees client; Platform Admin does not.
     const ownerClients = await callTrpc(app, "developer.oauthClients.list", "GET", ownerAal2Jwt);
     expect(ownerClients.status).toBe(200);
     expect(JSON.stringify(ownerClients.body)).toContain(clientId);
@@ -400,12 +387,10 @@ describe("developer.* Doors, API keys, OAuth client revocation, and persona isol
     expect(adminClients.status).toBe(200);
     expect(JSON.stringify(adminClients.body)).not.toContain(clientId);
 
-    // Tools list returns registered MCP tools.
     const toolsRes = await callTrpc(app, "developer.tools.list", "GET", ownerAal2Jwt);
     expect(toolsRes.status).toBe(200);
     expect(JSON.stringify(toolsRes.body)).toContain("profile_get");
 
-    // Revoke client as owner → token immediately returns 401.
     const revokeRes = await callTrpc(app, "developer.oauthClients.revoke", "POST", ownerAal2Jwt, {
       clientId,
     });
