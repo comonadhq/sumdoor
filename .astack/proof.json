@@ -126,7 +126,7 @@
     }
   ],
   "domain": {
-    "context": "Access and Agentic",
+    "context": "Access and tenancy",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
       "path": "apps/api/src/services/access/api-keys.ts",
