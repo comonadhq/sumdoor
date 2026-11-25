@@ -344,38 +344,54 @@ function sameJsonDocument(actualText: string, expected: unknown): boolean {
   }
 }
 
-export function checkCurrentTree(): readonly string[] {
+function readOptionalText(path: string): string | undefined {
+  try {
+    return readFileSync(path, "utf8");
+  } catch {
+    return undefined;
+  }
+}
+
+export type CheckTreePaths = Readonly<{
+  readonly cliSnapshotPath?: string | undefined;
+  readonly reportPath?: string | undefined;
+  readonly optOutsSnapshotPath?: string | undefined;
+}>;
+
+export function checkCurrentTree(paths: CheckTreePaths = {}): readonly string[] {
+  const cliSnapshotPath = paths.cliSnapshotPath ?? CLI_SNAPSHOT_PATH;
+  const reportPath = paths.reportPath ?? REPORT_PATH;
+  const optOutsSnapshotPath = paths.optOutsSnapshotPath ?? OPTOUTS_SNAPSHOT_PATH;
+
   const result = evaluateCurrentTree();
   const problems = [...result.problems];
 
   const sortedCommands = [...CLI_COMMANDS].sort((a, b) =>
     a.operationId.localeCompare(b.operationId),
   );
-  const actualCliSnapshot = readFileSync(CLI_SNAPSHOT_PATH, "utf8");
-  if (!sameJsonDocument(actualCliSnapshot, sortedCommands)) {
+  const actualCliSnapshot = readOptionalText(cliSnapshotPath);
+  if (actualCliSnapshot === undefined) {
+    problems.push(
+      "packages/cli/src/__snapshots__/commands.json is missing; run bun tooling/parity/doors.ts --write",
+    );
+  } else if (!sameJsonDocument(actualCliSnapshot, sortedCommands)) {
     problems.push("packages/cli/src/__snapshots__/commands.json is stale");
   }
 
   const expectedReport = renderParityReport(result);
-  let actualReport = "";
-  try {
-    actualReport = readFileSync(REPORT_PATH, "utf8");
-  } catch {
+  const actualReport = readOptionalText(reportPath);
+  if (actualReport === undefined) {
     problems.push("tooling/parity/report.md is missing; run bun tooling/parity/doors.ts --write");
-  }
-  if (actualReport !== "" && actualReport !== expectedReport) {
+  } else if (actualReport !== expectedReport) {
     problems.push("tooling/parity/report.md is stale; run bun tooling/parity/doors.ts --write");
   }
 
-  let actualOptOuts = "";
-  try {
-    actualOptOuts = readFileSync(OPTOUTS_SNAPSHOT_PATH, "utf8");
-  } catch {
+  const actualOptOuts = readOptionalText(optOutsSnapshotPath);
+  if (actualOptOuts === undefined) {
     problems.push(
       "tooling/parity/opt-outs.snapshot.json is missing; run bun tooling/parity/doors.ts --write",
     );
-  }
-  if (actualOptOuts !== "" && !sameJsonDocument(actualOptOuts, result.optOuts)) {
+  } else if (!sameJsonDocument(actualOptOuts, result.optOuts)) {
     problems.push(
       "tooling/parity/opt-outs.snapshot.json is stale; run bun tooling/parity/doors.ts --write",
     );

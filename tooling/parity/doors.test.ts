@@ -1,4 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { CliCommandEntry } from "@nech/cli/commands";
 import type { PortalOnlyRow } from "@nech/permissions/portal-only";
 import {
@@ -168,5 +171,27 @@ describe("[control:B05-PARITY-DOORS] strict four-door parity gate (ADR 0006 D7, 
     expect(result.problems.some((p) => p.includes("not built on a transactional rung"))).toBe(true);
     expect(result.problems.some((p) => p.includes("disagrees with REST"))).toBe(true);
     expect(result.problems.some((p) => p.includes("disagrees with door scope"))).toBe(true);
+  });
+
+  test("checkCurrentTree flags 0-byte report/opt-outs snapshots and reports missing commands.json without throwing", () => {
+    const dir = mkdtempSync(join(tmpdir(), "nech-parity-empty-"));
+    try {
+      const emptyReport = join(dir, "report.md");
+      const emptyOptOuts = join(dir, "opt-outs.snapshot.json");
+      const missingCommands = join(dir, "missing-commands.json");
+      writeFileSync(emptyReport, "");
+      writeFileSync(emptyOptOuts, "");
+
+      const problems = checkCurrentTree({
+        cliSnapshotPath: missingCommands,
+        reportPath: emptyReport,
+        optOutsSnapshotPath: emptyOptOuts,
+      });
+      expect(problems.some((p) => p.includes("commands.json is missing"))).toBe(true);
+      expect(problems.some((p) => p.includes("report.md is stale"))).toBe(true);
+      expect(problems.some((p) => p.includes("opt-outs.snapshot.json is stale"))).toBe(true);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
