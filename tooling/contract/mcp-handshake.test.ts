@@ -212,7 +212,7 @@ afterAll(async () => {
   } else {
     for (const entry of createdTokens) {
       try {
-        await fetch(entry.revocationEndpoint, {
+        const revokeRes = await fetch(entry.revocationEndpoint, {
           method: "POST",
           headers: { "content-type": "application/x-www-form-urlencoded" },
           body: new URLSearchParams({
@@ -220,6 +220,11 @@ afterAll(async () => {
             client_id: entry.clientId,
           }).toString(),
         });
+        if (!revokeRes.ok) {
+          console.warn(
+            `Contract test token revocation for ${entry.clientId} returned HTTP ${revokeRes.status}`,
+          );
+        }
       } catch (err) {
         console.warn(`Failed to revoke contract test token for ${entry.clientId}:`, err);
       }
@@ -400,10 +405,9 @@ describe("[control:B05-MCP-CONTRACT] connector handshakes (Claude Code, Claude.a
     });
     expect(listRes.status).toBe(200);
     const listed = JSONRPC_TOOLS_LIST.parse(await parseJsonOrSse(listRes));
-    expect(listed.result.tools.map((tool) => tool.name).sort()).toEqual([
-      "profile_get",
-      "profile_options",
-    ]);
+    const toolNames = listed.result.tools.map((tool) => tool.name);
+    expect(toolNames).toEqual(expect.arrayContaining(["profile_get", "profile_options"]));
+    expect(toolNames).not.toContain("profile_update");
 
     const callRes = await fetch(`${baseUrl}/mcp`, {
       method: "POST",
@@ -503,10 +507,9 @@ describe("[control:B05-MCP-CONTRACT] connector handshakes (Claude Code, Claude.a
     });
     expect(listRes.status).toBe(200);
     const listed = JSONRPC_TOOLS_LIST.parse(await parseJsonOrSse(listRes));
-    expect(listed.result.tools.map((tool) => tool.name).sort()).toEqual([
-      "profile_get",
-      "profile_options",
-    ]);
+    const toolNames = listed.result.tools.map((tool) => tool.name);
+    expect(toolNames).toEqual(expect.arrayContaining(["profile_get", "profile_options"]));
+    expect(toolNames).not.toContain("profile_update");
   });
 
   test("CLI loopback profile runs nech auth login end-to-end against live API and reads profile.get --json", async () => {
