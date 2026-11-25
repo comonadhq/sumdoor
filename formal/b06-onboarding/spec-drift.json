@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "specs": ["formal/b06-onboarding/contract.md"],
+  "tests": [
+    "apps/dashboard/src/hooks/use-realtime.test.ts",
+    "apps/dashboard/src/lib/search-params/onboarding.test.ts",
+    "apps/dashboard/src/lib/onboarding/country-suggestions.test.ts",
+    "apps/dashboard/src/lib/onboarding/require-onboarded.test.ts"
+  ],
+  "links": [
+    { "criterion": "realtime-broadcast", "controls": ["realtime-broadcast"] },
+    { "criterion": "onboarding-next", "controls": ["onboarding-next"] },
+    { "criterion": "onboarding-country", "controls": ["onboarding-country"] },
+    { "criterion": "onboarding-gate", "controls": ["onboarding-gate"] }
+  ],
+  "exemptions": []
+}

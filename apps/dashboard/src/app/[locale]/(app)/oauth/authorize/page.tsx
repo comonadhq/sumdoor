@@ -10,6 +10,7 @@ import {
   isValidRedirectUri,
   parseAuthorizeSearchParams,
 } from "../../../../../components/oauth/consent-model";
+import { requireOnboarded } from "../../../../../lib/onboarding/require-onboarded";
 
 const API_ERROR = z.object({
   error: z.string().optional(),
@@ -25,10 +26,11 @@ export default async function OAuthAuthorizePage({
 
   const supabase = await createServerSupabase("read-only");
   const { data } = await supabase.auth.getSession();
+  const nextPath = queryString === "" ? "/oauth/authorize" : `/oauth/authorize?${queryString}`;
   if (data.session?.access_token === undefined) {
-    const nextPath = queryString === "" ? "/oauth/authorize" : `/oauth/authorize?${queryString}`;
     redirect(`/login?${new URLSearchParams({ next: nextPath })}`);
   }
+  await requireOnboarded(nextPath);
 
   const t = await getTranslations("auth");
 

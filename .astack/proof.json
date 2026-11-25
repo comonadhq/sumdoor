@@ -1,164 +1,177 @@
 {
   "version": 1,
-  "change": "B06/S4b tables kit: DataTable, column settings cookie, sticky columns, column reorder, horizontal scroll, and 10,000-row gallery demo",
-  "base": "e67a87e84e22f31c8c5a226c89869fb37e54da29",
+  "change": "B06/S5 realtime Broadcast, onboarding flow and requireOnboarded gate, and chat-first home placeholder",
+  "base": "890935f410134537b0dc6dcaea4a3a230747e02a",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "table-settings",
-      "modelRefs": ["AmountFloorPreserved", "StickyPrefixLocked", "DragNeverTriggersRowClick"]
+      "obligation": "onboarding-gate",
+      "modelRefs": [
+        "UnonboardedAlwaysRedirected",
+        "UnsafeNextDropped",
+        "OnboardedRequiresCountryAndCurrency",
+        "PrivateBroadcastIsolated"
+      ]
     },
     {
-      "path": "NOTICE.md",
-      "obligation": "table-settings",
-      "modelRefs": ["AmountFloorPreserved"]
-    },
-    {
-      "path": "bun.lock",
-      "obligation": "table-settings",
-      "modelRefs": ["AmountFloorPreserved"]
-    },
-    {
-      "path": "package.json",
-      "obligation": "table-settings",
-      "modelRefs": ["AmountFloorPreserved"]
-    },
-    {
-      "path": "formal/b06-tables/*",
-      "obligation": "table-settings",
-      "modelRefs": ["AmountFloorPreserved", "StickyPrefixLocked", "DragNeverTriggersRowClick"]
-    },
-    {
-      "path": "docs/adr/0007-one-gated-design-system-geist-tailwind-v4-tokens-lucide-6px-screenshotted.md",
-      "obligation": "table-settings",
-      "modelRefs": ["AmountFloorPreserved", "StickyPrefixLocked"]
+      "path": "formal/b06-onboarding/*",
+      "obligation": "onboarding-gate",
+      "modelRefs": [
+        "UnonboardedAlwaysRedirected",
+        "UnsafeNextDropped",
+        "OnboardedRequiresCountryAndCurrency",
+        "PrivateBroadcastIsolated"
+      ]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "table-settings",
-      "modelRefs": ["AmountFloorPreserved", "StickyPrefixLocked", "DragNeverTriggersRowClick"]
+      "obligation": "onboarding-gate",
+      "modelRefs": [
+        "UnonboardedAlwaysRedirected",
+        "UnsafeNextDropped",
+        "OnboardedRequiresCountryAndCurrency",
+        "PrivateBroadcastIsolated"
+      ]
     },
     {
       "path": "docs/product/blocks/B06.md",
-      "obligation": "table-settings",
-      "modelRefs": ["AmountFloorPreserved", "StickyPrefixLocked", "DragNeverTriggersRowClick"]
+      "obligation": "onboarding-gate",
+      "modelRefs": [
+        "UnonboardedAlwaysRedirected",
+        "UnsafeNextDropped",
+        "OnboardedRequiresCountryAndCurrency",
+        "PrivateBroadcastIsolated"
+      ]
     },
     {
-      "path": "docs/product/pending/alex-b06-s4b-tables-kit.md",
-      "obligation": "table-settings",
-      "modelRefs": ["AmountFloorPreserved"]
+      "path": "docs/product/pending/alex-b06-s5-realtime-onboarding-home.md",
+      "obligation": "onboarding-gate",
+      "modelRefs": ["UnonboardedAlwaysRedirected"]
     },
     {
-      "path": "packages/i18n/messages/en-GB/ui/spine.json",
-      "obligation": "table-settings",
-      "modelRefs": ["AmountFloorPreserved"]
+      "path": "packages/supabase/package.json",
+      "obligation": "realtime-broadcast",
+      "modelRefs": ["PrivateBroadcastIsolated"]
     },
     {
-      "path": "packages/ui/src/components/icons.tsx",
-      "obligation": "table-scroll",
-      "modelRefs": ["DragNeverTriggersRowClick"]
+      "path": "packages/supabase/src/realtime.ts",
+      "obligation": "realtime-broadcast",
+      "modelRefs": ["PrivateBroadcastIsolated"]
     },
     {
-      "path": "apps/dashboard/package.json",
-      "obligation": "table-settings",
-      "modelRefs": ["AmountFloorPreserved"]
+      "path": "packages/i18n/messages/en-GB/*",
+      "obligation": "onboarding-country",
+      "modelRefs": ["OnboardedRequiresCountryAndCurrency"]
     },
     {
-      "path": "apps/dashboard/e2e/tables.spec.ts",
-      "obligation": "table-settings",
-      "modelRefs": ["AmountFloorPreserved", "StickyPrefixLocked", "DragNeverTriggersRowClick"]
+      "path": "packages/i18n/src/namespaces.ts",
+      "obligation": "onboarding-country",
+      "modelRefs": ["OnboardedRequiresCountryAndCurrency"]
+    },
+    {
+      "path": "apps/dashboard/e2e/*",
+      "obligation": "onboarding-gate",
+      "modelRefs": [
+        "UnonboardedAlwaysRedirected",
+        "UnsafeNextDropped",
+        "OnboardedRequiresCountryAndCurrency",
+        "PrivateBroadcastIsolated"
+      ]
     },
     {
       "path": "apps/dashboard/e2e/screens/*",
-      "obligation": "table-settings",
-      "modelRefs": ["AmountFloorPreserved"]
+      "obligation": "onboarding-gate",
+      "modelRefs": ["UnonboardedAlwaysRedirected"]
     },
     {
-      "path": "apps/dashboard/src/lib/table-settings.ts",
-      "obligation": "table-settings",
-      "modelRefs": ["AmountFloorPreserved", "StickyPrefixLocked"]
+      "path": "apps/dashboard/src/proxy.ts",
+      "obligation": "onboarding-gate",
+      "modelRefs": ["UnonboardedAlwaysRedirected", "UnsafeNextDropped"]
     },
     {
-      "path": "apps/dashboard/src/lib/table-settings.test.ts",
-      "obligation": "table-settings",
-      "modelRefs": ["AmountFloorPreserved", "StickyPrefixLocked"]
+      "path": "apps/dashboard/src/trpc/server.tsx",
+      "obligation": "onboarding-gate",
+      "modelRefs": ["UnonboardedAlwaysRedirected"]
     },
     {
-      "path": "apps/dashboard/src/hooks/use-table-settings.ts",
-      "obligation": "table-settings",
-      "modelRefs": ["AmountFloorPreserved", "StickyPrefixLocked"]
+      "path": "apps/dashboard/src/hooks/*",
+      "obligation": "realtime-broadcast",
+      "modelRefs": ["PrivateBroadcastIsolated", "UnsafeNextDropped"]
     },
     {
-      "path": "apps/dashboard/src/hooks/use-sticky-columns.ts",
-      "obligation": "table-sticky",
-      "modelRefs": ["StickyPrefixLocked"]
+      "path": "apps/dashboard/src/lib/search-params/*",
+      "obligation": "onboarding-next",
+      "modelRefs": ["UnsafeNextDropped"]
     },
     {
-      "path": "apps/dashboard/src/hooks/use-sticky-columns.test.ts",
-      "obligation": "table-sticky",
-      "modelRefs": ["StickyPrefixLocked"]
+      "path": "apps/dashboard/src/lib/onboarding/*",
+      "obligation": "onboarding-gate",
+      "modelRefs": [
+        "UnonboardedAlwaysRedirected",
+        "UnsafeNextDropped",
+        "OnboardedRequiresCountryAndCurrency"
+      ]
     },
     {
-      "path": "apps/dashboard/src/hooks/use-table-dnd.ts",
-      "obligation": "table-dnd",
-      "modelRefs": ["StickyPrefixLocked", "DragNeverTriggersRowClick"]
+      "path": "apps/dashboard/src/components/*",
+      "obligation": "realtime-broadcast",
+      "modelRefs": ["PrivateBroadcastIsolated"]
     },
     {
-      "path": "apps/dashboard/src/hooks/use-table-dnd.test.ts",
-      "obligation": "table-dnd",
-      "modelRefs": ["StickyPrefixLocked", "DragNeverTriggersRowClick"]
+      "path": "apps/dashboard/src/components/*/*",
+      "obligation": "onboarding-country",
+      "modelRefs": ["OnboardedRequiresCountryAndCurrency", "UnsafeNextDropped"]
     },
     {
-      "path": "apps/dashboard/src/hooks/use-table-scroll.ts",
-      "obligation": "table-scroll",
-      "modelRefs": ["StickyPrefixLocked"]
+      "path": "apps/dashboard/src/components/*/*/*",
+      "obligation": "onboarding-country",
+      "modelRefs": ["OnboardedRequiresCountryAndCurrency"]
     },
     {
-      "path": "apps/dashboard/src/hooks/use-table-scroll.test.ts",
-      "obligation": "table-scroll",
-      "modelRefs": ["StickyPrefixLocked"]
+      "path": "apps/dashboard/src/app/[locale]/(app)/(sidebar)/*",
+      "obligation": "onboarding-gate",
+      "modelRefs": ["UnonboardedAlwaysRedirected", "PrivateBroadcastIsolated"]
     },
     {
-      "path": "apps/dashboard/src/components/tables/core/*",
-      "obligation": "table-settings",
-      "modelRefs": ["AmountFloorPreserved", "StickyPrefixLocked", "DragNeverTriggersRowClick"]
+      "path": "apps/dashboard/src/app/[locale]/(app)/(sidebar)/settings/general/*",
+      "obligation": "onboarding-country",
+      "modelRefs": ["OnboardedRequiresCountryAndCurrency"]
     },
     {
-      "path": "apps/dashboard/src/components/design-system/table-demo.tsx",
-      "obligation": "table-settings",
-      "modelRefs": ["AmountFloorPreserved", "StickyPrefixLocked", "DragNeverTriggersRowClick"]
+      "path": "apps/dashboard/src/app/[locale]/(app)/oauth/authorize/*",
+      "obligation": "onboarding-gate",
+      "modelRefs": ["UnonboardedAlwaysRedirected", "UnsafeNextDropped"]
     },
     {
-      "path": "apps/dashboard/src/components/design-system/table-demo-config.ts",
-      "obligation": "table-settings",
-      "modelRefs": ["AmountFloorPreserved", "StickyPrefixLocked"]
-    },
-    {
-      "path": "apps/dashboard/src/app/[locale]/(app)/design-system/page.tsx",
-      "obligation": "table-settings",
-      "modelRefs": ["AmountFloorPreserved", "StickyPrefixLocked"]
+      "path": "apps/dashboard/src/app/[locale]/(app)/onboarding/*",
+      "obligation": "onboarding-country",
+      "modelRefs": ["OnboardedRequiresCountryAndCurrency", "UnsafeNextDropped"]
     }
   ],
   "domain": {
-    "context": "Financial presentation",
+    "context": "Access and tenancy",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "apps/dashboard/src/lib/table-settings.ts",
-      "symbol": "sanitizeTableSettings"
+      "path": "apps/dashboard/src/lib/onboarding/require-onboarded.ts",
+      "symbol": "resolveOnboardingRedirect"
     },
-    "terms": ["Amount", "Read", "StatusChip"],
+    "terms": ["Space", "User", "Onboarding"],
     "invariants": [
       {
-        "name": "AmountFloorPreserved",
-        "modelRef": "AmountFloorPreserved"
+        "name": "UnonboardedAlwaysRedirected",
+        "modelRef": "UnonboardedAlwaysRedirected"
       },
       {
-        "name": "StickyPrefixLocked",
-        "modelRef": "StickyPrefixLocked"
+        "name": "UnsafeNextDropped",
+        "modelRef": "UnsafeNextDropped"
       },
       {
-        "name": "DragNeverTriggersRowClick",
-        "modelRef": "DragNeverTriggersRowClick"
+        "name": "OnboardedRequiresCountryAndCurrency",
+        "modelRef": "OnboardedRequiresCountryAndCurrency"
+      },
+      {
+        "name": "PrivateBroadcastIsolated",
+        "modelRef": "PrivateBroadcastIsolated"
       }
     ],
     "adrs": [
@@ -168,8 +181,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b06-tables/spec-drift.json",
-      "criteria": ["table-settings", "table-sticky", "table-dnd", "table-scroll"]
+      "matrix": "formal/b06-onboarding/spec-drift.json",
+      "criteria": ["realtime-broadcast", "onboarding-next", "onboarding-country", "onboarding-gate"]
     }
   },
   "category": {
@@ -178,159 +191,153 @@
     },
     "objects": [
       {
-        "name": "TableColumnSettings",
+        "name": "SpaceBroadcastEvent",
         "link": {
-          "path": "apps/dashboard/src/lib/table-settings.ts",
-          "symbol": "TableColumnSettings"
+          "path": "packages/supabase/src/realtime.ts",
+          "symbol": "SpaceBroadcastEvent"
         }
       },
       {
-        "name": "StickyColumnsLayout",
+        "name": "FormattedCountryOption",
         "link": {
-          "path": "apps/dashboard/src/hooks/use-sticky-columns.ts",
-          "symbol": "StickyColumnsLayout"
+          "path": "apps/dashboard/src/lib/onboarding/country-suggestions.ts",
+          "symbol": "FormattedCountryOption"
         }
       }
     ],
     "arrows": [
       {
-        "name": "readTableSettings",
-        "from": "TableColumnSettings",
-        "to": "TableColumnSettings",
+        "name": "resolveOnboardingRedirect",
+        "from": "FormattedCountryOption",
+        "to": "FormattedCountryOption",
         "link": {
-          "path": "apps/dashboard/src/lib/table-settings.ts",
-          "symbol": "readTableSettings"
+          "path": "apps/dashboard/src/lib/onboarding/require-onboarded.ts",
+          "symbol": "resolveOnboardingRedirect"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Exact structural equality for sanitised column visibility, clamped widths, sticky offsets, column orders, and scroll targets.",
+    "equality": "Exact structural equality for parsed Space broadcast events, sanitized next paths, country/currency options, and onboarding redirect URLs.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "Independent pure layout and sanitisation functions declare no custom composition, functor, or monad."
+        "reason": "Independent pure parsing, suggestion, and redirect functions declare no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "Independent pure layout and sanitisation functions declare no custom composition, functor, or monad."
+        "reason": "Independent pure parsing, suggestion, and redirect functions declare no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "Independent pure layout and sanitisation functions declare no custom composition, functor, or monad."
+        "reason": "Independent pure parsing, suggestion, and redirect functions declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "Independent pure layout and sanitisation functions declare no custom composition, functor, or monad."
+        "reason": "Independent pure parsing, suggestion, and redirect functions declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "Independent pure layout and sanitisation functions declare no custom composition, functor, or monad."
+        "reason": "Independent pure parsing, suggestion, and redirect functions declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "Independent pure layout and sanitisation functions declare no custom composition, functor, or monad."
+        "reason": "Independent pure parsing, suggestion, and redirect functions declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "Independent pure layout and sanitisation functions declare no custom composition, functor, or monad."
+        "reason": "Independent pure parsing, suggestion, and redirect functions declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "Independent pure layout and sanitisation functions declare no custom composition, functor, or monad."
+        "reason": "Independent pure parsing, suggestion, and redirect functions declare no custom composition, functor, or monad."
       }
     ],
-    "typedWitness": "apps/dashboard/src/lib/table-settings.test.ts"
+    "typedWitness": "apps/dashboard/src/lib/onboarding/require-onboarded.test.ts"
   },
   "abstraction": {
-    "hides": "TanStack Table state wiring, TanStack Virtual DOM windowing, pointer drag listeners, and debounced document cookie persistence.",
+    "hides": "Supabase Realtime websocket auth and channel lifecycle, Next.js header/searchParam parsing, and tRPC profile mutation round-trips.",
     "callersKnow": [
-      "Amount columns never shrink below 168px and all widths stay clamped within [minWidth, 720].",
-      "Sticky leading columns remain visible and ordered before movable columns across cookie hydration and drag reorders.",
-      "Pointer movements of at least 8px start a column drag and suppress row clicks."
+      "Un-onboarded Users visiting protected sidebar or OAuth consent routes always redirect to /onboarding with a sanitized same-origin next path.",
+      "Cross-origin, protocol-relative, backslash, and control-character next parameters are always dropped.",
+      "Private Broadcast subscriptions receive only the signed-in User's own Space topic and never use Postgres Changes."
     ],
-    "deletionTest": "Deleting table-settings validation, sticky offset computation, and drag-click separation would break first-paint layout persistence, allow amount truncation below 168px, and trigger unwanted row sheets on column drag.",
+    "deletionTest": "Deleting requireOnboarded, sanitizeOnboardingNext, or private Broadcast topic isolation would let un-onboarded Users enter app routes, allow open redirects, or leak cross-Space realtime changes.",
     "alternatives": [
       {
-        "name": "Persist table column settings in localStorage only",
-        "rejectedBecause": "Client-only storage causes a layout shift on first paint before hydration; reading a cookie in the Server Component renders the saved layout immediately."
+        "name": "Format Intl.DisplayNames options in Client Components during render",
+        "rejectedBecause": "Node/Bun SSR ICU tables can differ from Chromium ICU tables, causing React #418 hydration text mismatches; formatting once in Server Components guarantees byte-identical HTML."
       },
       {
-        "name": "Keep DEMO_TABLE_DEFAULTS in the client table-demo component",
-        "rejectedBecause": "Importing a data constant from a 'use client' module yields a Next.js Client Reference Proxy during Server Component cookie sanitisation."
+        "name": "Use Supabase Postgres Changes for realtime table listeners",
+        "rejectedBecause": "D46 and ADR 0005 D1 forbid Postgres Changes; Broadcast-from-DB triggers on private per-Space topics enforce RLS without replication-slot pressure."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "apps/dashboard/src/lib/table-settings.ts",
-          "symbol": "clampColumnWidth"
+          "path": "apps/dashboard/src/lib/onboarding/require-onboarded.ts",
+          "symbol": "resolveOnboardingRedirect"
         },
-        "modelAction": "ResizeAmount"
+        "modelAction": "VisitProtectedRoute"
       },
       {
         "concrete": {
-          "path": "apps/dashboard/src/lib/table-settings.ts",
-          "symbol": "sanitizeTableSettings"
+          "path": "apps/dashboard/src/lib/search-params/onboarding.ts",
+          "symbol": "sanitizeOnboardingNext"
         },
-        "modelAction": "SanitizeVisibilityAndOrder"
+        "modelAction": "VisitProtectedRoute"
       },
       {
         "concrete": {
-          "path": "apps/dashboard/src/hooks/use-table-dnd.ts",
-          "symbol": "exceedsDragThreshold"
+          "path": "packages/supabase/src/realtime.ts",
+          "symbol": "parseSpaceBroadcastEvent"
         },
-        "modelAction": "PointerMove"
-      },
-      {
-        "concrete": {
-          "path": "apps/dashboard/src/components/tables/core/data-table.tsx",
-          "symbol": "DataTable"
-        },
-        "modelAction": "ClickCell"
+        "modelAction": "BroadcastSpaceUpdate"
       }
     ],
     "omitted": [
-      "10,000-row virtualiser DOM counts, browser cookie reload layout-shift measurements, horizontal scroll geometry, and axe audits are verified directly by Playwright E2E."
+      "Live Supabase Realtime websocket delivery under psql UPDATE, multi-browser User isolation, IP-country headers, and axe audits are verified directly by Playwright E2E."
     ]
   },
   "model": {
-    "module": "formal/b06-tables/TableSettings.tla",
-    "config": "formal/b06-tables/TableSettings.cfg",
+    "module": "formal/b06-onboarding/OnboardingFlow.tla",
+    "config": "formal/b06-onboarding/OnboardingFlow.cfg",
     "dependencies": [],
     "bounds": [
-      "Representative candidate column widths below/at/above [168, 720] and pointer drag distances below/at/above the 8px activation threshold."
+      "All four next-parameter shapes (root, same-origin, cross-origin, protocol-relative), both onboarding steps, and two Space broadcast targets."
     ],
     "fairness": [],
     "invariants": [
       "TypeOK",
-      "AmountFloorPreserved",
-      "StickyPrefixLocked",
-      "DragNeverTriggersRowClick"
+      "UnonboardedAlwaysRedirected",
+      "UnsafeNextDropped",
+      "OnboardedRequiresCountryAndCurrency",
+      "PrivateBroadcastIsolated"
     ],
     "properties": []
   },
   "negative": {
-    "file": "formal/b06-tables/TableSettings.tla",
-    "action": "ResizeAmount",
-    "original": "amountWidth' = ClampWidth(w)",
-    "replacement": "amountWidth' = w",
-    "defect": "Skipping width clamping allows an amount column to shrink below the 168px DZ-90 minimum width or exceed 720px.",
+    "file": "formal/b06-onboarding/OnboardingFlow.tla",
+    "action": "VisitProtectedRoute",
+    "original": "ELSE \"none\"",
+    "replacement": "ELSE \"same_origin\"",
+    "defect": "Accepting cross-origin or protocol-relative next URLs introduces an open redirect after onboarding completes.",
     "expect": {
       "kind": "invariant",
-      "name": "AmountFloorPreserved"
+      "name": "UnsafeNextDropped"
     }
   },
   "limits": [
-    "Finite safety model verifies the 168px amount column floor, sticky leading prefix lock, and drag-versus-click separation.",
-    "DOM virtualisation, cookie first-paint persistence, sticky scroll coordinates, bulk selection, and axe accessibility are verified by Bun unit tests and Playwright."
+    "Finite safety model verifies onboarding gate enforcement, next-URL open-redirect rejection, and cross-Space Broadcast isolation.",
+    "Real psql-to-browser Broadcast delivery, two-User websocket isolation, server-rendered Intl.DisplayNames hydration, and axe accessibility are verified by Bun unit tests and Playwright."
   ]
 }

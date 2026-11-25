@@ -1,4 +1,9 @@
 {
+  "addData": {
+    "body": "Accounts, CSV import, and provider connection flows register here from W1.",
+    "emptyTitle": "No data sources registered yet",
+    "title": "Add data"
+  },
   "command": {
     "empty": "No matching commands.",
     "groupAccount": "Account",
@@ -13,7 +18,17 @@
     "userMenuAria": "Account menu"
   },
   "home": {
-    "placeholder": "The dashboard is being built."
+    "assistantHeading": "Assistant",
+    "assistantPlaceholder": "Assistant lands in B24",
+    "assistantSendAria": "Ask Assistant",
+    "widgets": {
+      "landsIn": "Lands in {block}",
+      "moneyFlow": "Money flow",
+      "netWorth": "Net worth",
+      "safeToSpend": "Safe to spend",
+      "upcomingBills": "Upcoming bills"
+    },
+    "widgetsRegionAria": "Home overview widgets"
   },
   "nav": {
     "accounts": "Accounts",

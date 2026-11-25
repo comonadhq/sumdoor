@@ -1,0 +1,33 @@
+{
+  "baseCurrency": {
+    "back": "Back",
+    "continue": "Finish setup",
+    "currencyLabel": "Base currency",
+    "currencyPlaceholder": "Choose a currency",
+    "description": "Every report, net worth view, and money flow converts into your Base currency.",
+    "lockNotice": "Base currency locks once you add an Account, until currency recompute lands in B12.",
+    "saving": "Saving...",
+    "title": "Choose your Base currency"
+  },
+  "error": {
+    "saveFailed": "Could not save your choice. Try again."
+  },
+  "homeCountry": {
+    "allCountriesGroup": "All countries",
+    "continue": "Continue",
+    "countryLabel": "Home country",
+    "countryPlaceholder": "Choose your country",
+    "description": "Sets your tax year, local categories, and formatting defaults.",
+    "editFormats": "Edit locale and time zone",
+    "formatsHeading": "Formatting defaults",
+    "hideFormats": "Done editing",
+    "localeLabel": "Formatting locale",
+    "sampleAmountLabel": "Sample amount",
+    "sampleDateLabel": "Sample date",
+    "saving": "Saving...",
+    "suggestedGroup": "Suggested",
+    "timezoneLabel": "Time zone",
+    "title": "Choose your home country"
+  },
+  "stepCounter": "Step {current} of {total}"
+}

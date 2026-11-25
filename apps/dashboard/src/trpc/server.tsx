@@ -38,6 +38,14 @@ export function prefetch<TQueryFnData, TError, TData, TQueryKey extends QueryKey
   return getQueryClient().prefetchQuery(options);
 }
 
+export function fetchProfile() {
+  return getQueryClient().fetchQuery(trpc.profile.get.queryOptions());
+}
+
+export function fetchProfileOptions() {
+  return getQueryClient().fetchQuery(trpc.profile.options.queryOptions());
+}
+
 export function HydrateClient({ children }: { readonly children: ReactNode }) {
   return <HydrationBoundary state={dehydrate(getQueryClient())}>{children}</HydrationBoundary>;
 }

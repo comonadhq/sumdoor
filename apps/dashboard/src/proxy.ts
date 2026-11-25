@@ -33,14 +33,27 @@ export function proxyRoute(url: RequestPath, isSignedIn: boolean, needsMfa = fal
   };
 }
 
+function forwardedPathHeaders(request: NextRequest): Headers {
+  const headers = new Headers(request.headers);
+  const rawPathname = request.nextUrl.pathname;
+  const strippedPathname =
+    rawPathname === `/${LOCALE}`
+      ? "/"
+      : rawPathname.startsWith(`/${LOCALE}/`)
+        ? rawPathname.slice(LOCALE.length + 1)
+        : rawPathname;
+  headers.set("x-nech-pathname", `${strippedPathname}${request.nextUrl.search}`);
+  return headers;
+}
+
 function routeResponse(route: ProxyRoute, request: NextRequest): NextResponse {
   switch (route.kind) {
     case "pass":
-      return NextResponse.next({ request });
+      return NextResponse.next({ request: { headers: forwardedPathHeaders(request) } });
     case "rewrite": {
       const target = request.nextUrl.clone();
       target.pathname = route.pathname;
-      return NextResponse.rewrite(target, { request });
+      return NextResponse.rewrite(target, { request: { headers: forwardedPathHeaders(request) } });
     }
     case "sign-in": {
       const target = request.nextUrl.clone();

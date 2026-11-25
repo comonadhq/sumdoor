@@ -1,5 +1,6 @@
 import auth from "../messages/en-GB/auth.json";
 import commonSpine from "../messages/en-GB/common/spine.json";
+import onboarding from "../messages/en-GB/onboarding.json";
 import pushSpine from "../messages/en-GB/push/spine.json";
 import settings from "../messages/en-GB/settings.json";
 import shell from "../messages/en-GB/shell.json";
@@ -85,6 +86,7 @@ export const enGB = {
   common: commonMessages,
   push: pushMessages,
   auth,
+  onboarding,
   shell,
   settings,
 } as const;
@@ -107,6 +109,7 @@ export const CLIENT_NAMESPACES = [
   "common",
   "status",
   "auth",
+  "onboarding",
   "shell",
   "settings",
 ] as const satisfies readonly Namespace[];
@@ -118,6 +121,7 @@ export function selectClientMessages(messages: Messages): Pick<Messages, ClientN
     common: messages.common,
     status: messages.status,
     auth: messages.auth,
+    onboarding: messages.onboarding,
     shell: messages.shell,
     settings: messages.settings,
   };
