@@ -456,6 +456,59 @@ describe("[control:B04-JOBS-DISPATCH] job dispatcher routing, commit windows, id
     expect(calls).toBe(3);
     expect(c1.runId).toBe(c2.runId);
     expect([c1.deduplicated, c2.deduplicated].sort()).toEqual([false, true]);
+
+    const boundedDispatcher = createJobDispatcher({
+      database,
+      env: { NODE_ENV: "test" },
+      descriptors: customDescriptors,
+      bodies: customBodies,
+      maxIdempotencyKeys: 2,
+    });
+    const seqSummary = await boundedDispatcher.triggerChildrenAndWait([
+      {
+        entityId: "11111111-1111-4111-8111-111111111101",
+        id: "test.idem",
+        payload: { date: "2026-10-10" },
+        idempotencyKey: "b:1",
+      },
+      {
+        entityId: "11111111-1111-4111-8111-111111111102",
+        id: "test.idem",
+        payload: { date: "2026-10-10" },
+        idempotencyKey: "b:1",
+      },
+    ]);
+    expect(seqSummary.outcomes[0]).toMatchObject({ ok: true, output: { calls: 4 } });
+    expect(seqSummary.outcomes[1]).toMatchObject({ ok: true, output: { calls: 4 } });
+    expect(calls).toBe(4);
+
+    await boundedDispatcher.dispatchNow(
+      "test.idem",
+      { date: "2026-10-11" },
+      { idempotencyKey: "b:2" },
+    );
+    await boundedDispatcher.dispatchNow(
+      "test.idem",
+      { date: "2026-10-12" },
+      { idempotencyKey: "b:3" },
+    );
+    expect(calls).toBe(6);
+
+    const kept = await boundedDispatcher.dispatchNow(
+      "test.idem",
+      { date: "2026-10-11" },
+      { idempotencyKey: "b:2" },
+    );
+    expect(kept.deduplicated).toBe(true);
+    expect(calls).toBe(6);
+
+    const evicted = await boundedDispatcher.dispatchNow(
+      "test.idem",
+      { date: "2026-10-10" },
+      { idempotencyKey: "b:1" },
+    );
+    expect(evicted.deduplicated).toBe(false);
+    expect(calls).toBe(7);
   });
 
   test("inline child wait isolates per-entity failure and fails at the end naming every failed entity id", async () => {

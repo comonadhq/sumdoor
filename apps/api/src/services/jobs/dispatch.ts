@@ -29,10 +29,11 @@ import { INLINE_BODIES, type InlineBodyEntry } from "./inline-bodies";
 
 /**
  * Inline idempotency policy (T30 #301, B12 Open question 45): the inline dispatcher keeps completed
- * idempotency keys in memory per dispatcher instance, returning deduplicated receipts on repeat
- * calls and clearing keys on failure so retries run.
+ * idempotency keys in a bounded FIFO cache per dispatcher instance, returning deduplicated receipts
+ * and outputs on repeat calls and clearing keys on failure so retries run.
  */
 export const INLINE_IDEMPOTENCY_POLICY = "in_memory_per_dispatcher" as const;
+export const MAX_INLINE_IDEMPOTENCY_KEYS = 1000;
 
 export type JobDispatchEnv = Readonly<{
   NODE_ENV?: string | undefined;
@@ -136,6 +137,11 @@ type BodyMap<Descriptors extends Readonly<Record<string, TaskDescriptor>>> = {
   readonly [K in keyof Descriptors]: InlineBodyEntry;
 };
 
+type InlineExecutionResult = {
+  readonly receipt: TriggerReceipt;
+  readonly output: unknown;
+};
+
 /** Creates the ADR 0005 D1 job dispatcher supporting Trigger routing, inline fallback, explicit tx, and child waits. */
 export function createJobDispatcher<
   Descriptors extends Readonly<Record<string, TaskDescriptor>> = typeof TASK_DESCRIPTORS,
@@ -148,6 +154,7 @@ export function createJobDispatcher<
   readonly batchWaiter?: TriggerBatchWaiter;
   readonly callApi?: InternalApiCaller;
   readonly logger?: JobLogger;
+  readonly maxIdempotencyKeys?: number;
 }) {
   const descriptors: Readonly<Record<string, TaskDescriptor>> =
     deps.descriptors ?? TASK_DESCRIPTORS;
@@ -156,11 +163,12 @@ export function createJobDispatcher<
   const batchWaiter = deps.batchWaiter ?? defaultTriggerBatchWaiter;
   const callApi = deps.callApi ?? defaultCallApi();
   const logger = deps.logger ?? defaultConsoleJobLogger();
-  const completedKeys = new Map<string, TriggerReceipt>();
-  const inFlightKeys = new Map<
-    string,
-    Promise<{ readonly receipt: TriggerReceipt; readonly output: unknown }>
-  >();
+  const maxIdempotencyKeys = deps.maxIdempotencyKeys ?? MAX_INLINE_IDEMPOTENCY_KEYS;
+  if (!Number.isInteger(maxIdempotencyKeys) || maxIdempotencyKeys < 1) {
+    throw new RangeError("maxIdempotencyKeys must be a positive integer");
+  }
+  const completedKeys = new Map<string, InlineExecutionResult>();
+  const inFlightKeys = new Map<string, Promise<InlineExecutionResult>>();
 
   function lookupDescriptor(id: string): TaskDescriptor {
     const descriptor = descriptors[id];
@@ -187,7 +195,10 @@ export function createJobDispatcher<
     if (key !== undefined) {
       const existing = completedKeys.get(key);
       if (existing !== undefined) {
-        return { receipt: { ...existing, deduplicated: true }, output: undefined };
+        return {
+          receipt: { ...existing.receipt, deduplicated: true },
+          output: existing.output,
+        };
       }
       const pending = inFlightKeys.get(key);
       if (pending !== undefined) {
@@ -251,7 +262,13 @@ export function createJobDispatcher<
         deduplicated: false,
       };
       if (key !== undefined) {
-        completedKeys.set(key, receipt);
+        if (completedKeys.has(key)) {
+          completedKeys.delete(key);
+        } else if (completedKeys.size >= maxIdempotencyKeys) {
+          const oldest = completedKeys.keys().next().value;
+          if (oldest !== undefined) completedKeys.delete(oldest);
+        }
+        completedKeys.set(key, { receipt, output });
       }
       return { receipt, output };
     };
