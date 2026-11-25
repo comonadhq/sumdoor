@@ -1,3 +1,5 @@
+import { createServerSupabase } from "@nech/supabase/clients/server";
+import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { safeNext } from "../safe-next";
 import { signInEmail } from "../sign-in-email";
@@ -20,6 +22,11 @@ export default async function VerifyPage({ searchParams }: PageProps<"/[locale]/
   }
 
   if (mfa === "1") {
+    const supabase = await createServerSupabase("read-only");
+    const { data } = await supabase.auth.getClaims();
+    if (data === null) {
+      redirect(`/login?${new URLSearchParams({ next: resolvedNext })}`);
+    }
     return (
       <main className="mx-auto flex min-h-screen max-w-sheet flex-col justify-center px-4 py-8 md:px-6">
         <div className="space-y-6 rounded-md border border-border bg-card p-6">

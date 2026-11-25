@@ -22,7 +22,7 @@ export function GlobalSheetsProvider() {
         if (!open) void setSheet(null);
       }}
     >
-      <SheetContent side="right" className="p-6">
+      <SheetContent side="right">
         <SheetHeader>
           <SheetTitle>{t("quickSheetTitle")}</SheetTitle>
           <SheetDescription>{t("quickSheetBody")}</SheetDescription>

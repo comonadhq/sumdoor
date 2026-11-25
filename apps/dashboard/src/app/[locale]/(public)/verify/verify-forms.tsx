@@ -84,6 +84,9 @@ export function MfaForm({ next }: { readonly next: string }) {
       <Button type="submit" aria-disabled={isPending} className="w-full">
         {t("mfaVerify")}
       </Button>
+      <Button asChild variant="link">
+        <Link href={`/login?${new URLSearchParams({ next })}`}>{t("askForNewCode")}</Link>
+      </Button>
     </form>
   );
 }

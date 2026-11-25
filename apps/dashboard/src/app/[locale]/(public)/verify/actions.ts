@@ -48,10 +48,17 @@ export async function verifyCode(_previous: CodeState, form: FormData): Promise<
 }
 
 export async function verifyMfa(_previous: MfaState, form: FormData): Promise<MfaState> {
+  const next = safeNext(formField(form, "next"));
   const code = OtpCode.safeParse(formField(form, "code"));
   if (!code.success) return { problem: "invalid_code" };
   const supabase = await createServerSupabase("read-write");
   const { data: factors, error: listError } = await supabase.auth.mfa.listFactors();
+  if (
+    listError !== null &&
+    (listError.name === "AuthSessionMissingError" || listError.status === 401)
+  ) {
+    redirect(`/login?${new URLSearchParams({ next })}`);
+  }
   switch (authOutcome(listError)) {
     case "refused":
       return { problem: "invalid_code" };
@@ -74,7 +81,7 @@ export async function verifyMfa(_previous: MfaState, form: FormData): Promise<Mf
     case "unavailable":
       return { problem: "unavailable" };
     case "ok":
-      redirect(safeNext(formField(form, "next")));
+      redirect(next);
   }
 }
 

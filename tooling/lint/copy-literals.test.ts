@@ -33,6 +33,8 @@ describe("copy-literals lint (ADR 0023 D8) [control:copy-literals]", () => {
           `    <button title={\`Save template\`}>{"Save expr"}</button>`,
           `    <span>{\`Template child\`}</span>`,
           `    <Kbd label="Open menu">⌘K</Kbd>`,
+          `    <EmptyState action={<button title="Go">Back home</button>} />`,
+          `    <span>{ok ? "Done" : "Failed"}</span>`,
           `  </div>`,
           `);`,
         ].join("\n"),
@@ -45,6 +47,10 @@ describe("copy-literals lint (ADR 0023 D8) [control:copy-literals]", () => {
       'JSX text literal "Save expr"',
       'JSX text literal "Template child"',
       'prop label literal "Open menu"',
+      'prop title literal "Go"',
+      'JSX text literal "Back home"',
+      'JSX text literal "Done"',
+      'JSX text literal "Failed"',
     ]);
   });
 

@@ -47,7 +47,6 @@ export function CommandMenu() {
       <Button
         type="button"
         variant="outline"
-        size="sm"
         onClick={() => setOpen(true)}
         data-slot="command-trigger"
         className="w-44 justify-between text-muted-foreground sm:w-64"

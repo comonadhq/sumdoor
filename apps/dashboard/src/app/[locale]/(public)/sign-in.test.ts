@@ -397,4 +397,10 @@ describe("verifyMfa", () => {
       problem: "invalid_code",
     });
   });
+
+  test("an expired or missing session during MFA verification redirects back to /login with safe next", async () => {
+    await expect(
+      verifyMfa({ problem: null }, form({ code: CODE, next: "/transactions" })),
+    ).rejects.toEqual(redirectTo("/login?next=%2Ftransactions"));
+  });
 });

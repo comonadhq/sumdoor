@@ -105,6 +105,28 @@ export function checkCopyLiterals(path: string, source: string): string[] {
         }
         return;
       }
+      if (isNode(node.expression) && node.expression.type === "ConditionalExpression") {
+        for (const branch of [node.expression.consequent, node.expression.alternate]) {
+          const branchLit = staticStringValue(branch);
+          if (branchLit !== null && HAS_LETTERS.test(branchLit.trim())) {
+            problems.push(`JSX text literal "${branchLit.trim().slice(0, 48)}"`);
+          } else {
+            visit(branch, insideAllowedTag, true);
+          }
+        }
+        visit(node.expression.test, insideAllowedTag, false);
+        return;
+      }
+      if (isNode(node.expression) && node.expression.type === "LogicalExpression") {
+        visit(node.expression.left, insideAllowedTag, false);
+        const rightLit = staticStringValue(node.expression.right);
+        if (rightLit !== null && HAS_LETTERS.test(rightLit.trim())) {
+          problems.push(`JSX text literal "${rightLit.trim().slice(0, 48)}"`);
+        } else {
+          visit(node.expression.right, insideAllowedTag, true);
+        }
+        return;
+      }
     }
 
     if (node.type === "JSXAttribute" && !insideAllowedTag && isNode(node.name)) {
@@ -118,6 +140,9 @@ export function checkCopyLiterals(path: string, source: string): string[] {
         if (literal !== null && HAS_LETTERS.test(literal)) {
           problems.push(`prop ${propName} literal "${literal.slice(0, 48)}"`);
         }
+      }
+      if (isNode(node.value)) {
+        visit(node.value, insideAllowedTag, false);
       }
       return;
     }
