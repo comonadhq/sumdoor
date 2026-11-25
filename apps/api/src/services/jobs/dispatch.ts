@@ -149,6 +149,10 @@ export function createJobDispatcher<
   const callApi = deps.callApi ?? defaultCallApi();
   const logger = deps.logger ?? defaultConsoleJobLogger();
   const completedKeys = new Map<string, TriggerReceipt>();
+  const inFlightKeys = new Map<
+    string,
+    Promise<{ readonly receipt: TriggerReceipt; readonly output: unknown }>
+  >();
 
   function lookupDescriptor(id: string): TaskDescriptor {
     const descriptor = descriptors[id];
@@ -177,62 +181,82 @@ export function createJobDispatcher<
       if (existing !== undefined) {
         return { receipt: { ...existing, deduplicated: true }, output: undefined };
       }
+      const pending = inFlightKeys.get(key);
+      if (pending !== undefined) {
+        const result = await pending;
+        return { receipt: { ...result.receipt, deduplicated: true }, output: result.output };
+      }
     }
-    const body = lookupBody(descriptor.id);
-    if (body.transactionMode !== descriptor.transactionMode) {
-      throw new Error(
-        `Task "${descriptor.id}" transactionMode mismatch: descriptor=${descriptor.transactionMode}, body=${body.transactionMode}`,
-      );
-    }
-    const runId = `inline_${randomUUID()}`;
-    const signal = new AbortController().signal;
-    const followOn = (childId: string, childPayload: unknown, childOpts?: TriggerOptions) =>
-      dispatchNow(childId, childPayload, childOpts);
-    const childWait = (children: readonly ChildSpec[]) => triggerChildrenAndWait(children);
+    const runWork = async (): Promise<{
+      readonly receipt: TriggerReceipt;
+      readonly output: unknown;
+    }> => {
+      const body = lookupBody(descriptor.id);
+      if (body.transactionMode !== descriptor.transactionMode) {
+        throw new Error(
+          `Task "${descriptor.id}" transactionMode mismatch: descriptor=${descriptor.transactionMode}, body=${body.transactionMode}`,
+        );
+      }
+      const runId = `inline_${randomUUID()}`;
+      const signal = new AbortController().signal;
+      const followOn = (childId: string, childPayload: unknown, childOpts?: TriggerOptions) =>
+        dispatchNow(childId, childPayload, childOpts);
+      const childWait = (children: readonly ChildSpec[]) => triggerChildrenAndWait(children);
 
-    let output: unknown;
-    switch (body.transactionMode) {
-      case "ambient":
-        output = await runInlineAmbientBody(
-          {
+      let output: unknown;
+      switch (body.transactionMode) {
+        case "ambient":
+          output = await runInlineAmbientBody(
+            {
+              database: deps.database,
+              callApi,
+              log: logger,
+              signal,
+              triggerTask: followOn,
+              triggerChildrenAndWait: childWait,
+            },
+            (ctx) => body.run(parsedPayload, ctx),
+          );
+          break;
+        case "explicit": {
+          const ctx = createInlineExplicitContext({
             database: deps.database,
             callApi,
             log: logger,
             signal,
             triggerTask: followOn,
             triggerChildrenAndWait: childWait,
-          },
-          (ctx) => body.run(parsedPayload, ctx),
-        );
-        break;
-      case "explicit": {
-        const ctx = createInlineExplicitContext({
-          database: deps.database,
-          callApi,
-          log: logger,
-          signal,
-          triggerTask: followOn,
-          triggerChildrenAndWait: childWait,
-        });
-        output = await body.run(parsedPayload, ctx);
-        break;
+          });
+          output = await body.run(parsedPayload, ctx);
+          break;
+        }
+        default: {
+          const exhaustive: never = body;
+          throw new Error(`Unsupported transaction mode: ${String(exhaustive)}`);
+        }
       }
-      default: {
-        const exhaustive: never = body;
-        throw new Error(`Unsupported transaction mode: ${String(exhaustive)}`);
-      }
-    }
 
-    const receipt: TriggerReceipt = {
-      mode: "inline",
-      runId,
-      taskId: descriptor.id,
-      deduplicated: false,
+      const receipt: TriggerReceipt = {
+        mode: "inline",
+        runId,
+        taskId: descriptor.id,
+        deduplicated: false,
+      };
+      if (key !== undefined) {
+        completedKeys.set(key, receipt);
+      }
+      return { receipt, output };
     };
-    if (key !== undefined) {
-      completedKeys.set(key, receipt);
+    if (key === undefined) {
+      return runWork();
     }
-    return { receipt, output };
+    const promise = runWork();
+    inFlightKeys.set(key, promise);
+    try {
+      return await promise;
+    } finally {
+      inFlightKeys.delete(key);
+    }
   }
 
   async function dispatchNow(

@@ -354,6 +354,14 @@ describe("[control:B04-JOBS-DISPATCH] job dispatcher routing, commit windows, id
     expect(second.deduplicated).toBe(true);
     expect(second.runId).toBe(first.runId);
     expect(calls).toBe(2);
+
+    const [c1, c2] = await Promise.all([
+      dispatcher.dispatchNow("test.idem", { date: "2026-10-09" }, { idempotencyKey: "k:inflight" }),
+      dispatcher.dispatchNow("test.idem", { date: "2026-10-09" }, { idempotencyKey: "k:inflight" }),
+    ]);
+    expect(calls).toBe(3);
+    expect(c1.runId).toBe(c2.runId);
+    expect([c1.deduplicated, c2.deduplicated].sort()).toEqual([false, true]);
   });
 
   test("inline child wait isolates per-entity failure and fails at the end naming every failed entity id", async () => {
