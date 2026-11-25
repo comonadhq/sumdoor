@@ -36,6 +36,11 @@ export default async function OnboardingPage({ searchParams }: PageProps<"/[loca
   }
 
   const rawStep = firstParam(resolvedParams.step);
+  if (profile.space.homeCountry === null && rawStep === "base_currency") {
+    const query = safeNext !== null ? `?next=${encodeURIComponent(safeNext)}` : "";
+    redirect(`/onboarding${query}`);
+  }
+
   const initialStep: OnboardingStep =
     profile.space.homeCountry === null
       ? "home_country"

@@ -11,6 +11,10 @@ test.describe("onboarding flow (B06/S5)", { tag: "@lane:spine" }, () => {
     const stack = lane();
     await signInWithLink(stack, page, freshUser.email, { expectOnboarding: true });
 
+    await page.goto("/onboarding?step=base_currency");
+    await expect(page.locator('[data-slot="onboarding-home-country"]')).toBeVisible();
+    await expect(page.locator('[data-slot="onboarding-base-currency"]')).toHaveCount(0);
+
     const countrySelect = page.locator('[data-slot="home-country-select"]');
     const continueBtn = page.locator('[data-slot="onboarding-continue"]');
     await expect(countrySelect).toHaveValue("");

@@ -45,7 +45,8 @@ export function OnboardingFlow({
     return countries.find((country) => country.code === chosenCountry)?.currencyDefault ?? null;
   }, [chosenCountry, countries, initialCurrency]);
 
-  const currentNumber = step === "home_country" ? 1 : 2;
+  const activeStep: OnboardingStep = chosenCountry === null ? "home_country" : step;
+  const currentNumber = activeStep === "home_country" ? 1 : 2;
 
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-lg flex-col justify-center px-4 py-10">
@@ -57,7 +58,7 @@ export function OnboardingFlow({
           </span>
         </div>
 
-        {step === "home_country" ? (
+        {activeStep === "home_country" ? (
           <HomeCountryStep
             countries={countries}
             currencies={currencies}

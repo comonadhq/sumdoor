@@ -91,6 +91,9 @@ function acquireTopicSubscription(
               channelStatus === "TIMED_OUT" ||
               channelStatus === "CLOSED"
             ) {
+              if (channelStatus === "CLOSED") {
+                channel = null;
+              }
               setSharedStatus("error");
             }
           });
@@ -136,6 +139,7 @@ function acquireTopicSubscription(
         void (async () => {
           try {
             if (channel === null && !opening) {
+              setSharedStatus("connecting");
               await openChannel(session.access_token);
             } else {
               await supabase.realtime.setAuth(session.access_token);
