@@ -272,8 +272,8 @@
   "negative": {
     "file": "formal/b05-cli/CliAuthAndParity.tla",
     "action": "AcceptCallback",
-    "original": "  /\\ stateMatch /\\ ~callbackError /\\ ~timedOut",
-    "replacement": "  /\\ ~callbackError /\\ ~timedOut",
+    "original": "  /\\ stateMatch /\\ issMatch /\\ ~callbackError /\\ ~timedOut",
+    "replacement": "  /\\ issMatch /\\ ~callbackError /\\ ~timedOut",
     "defect": "Removing the stateMatch guard lets an unverified callback store OAuth tokens on a mismatched state.",
     "expect": {
       "kind": "invariant",

@@ -3,12 +3,11 @@ EXTENDS Naturals
 
 VARIABLES
   stateMatch,
+  issMatch,
   callbackError,
   timedOut,
-  tokenStored,
-  tokenExpired,
-  refreshSucceeded,
-  apiCalledWithExpired,
+  tokenState,
+  requestTokenState,
   portalOnly,
   hasRest,
   hasMcp,
@@ -17,12 +16,11 @@ VARIABLES
 
 vars == <<
   stateMatch,
+  issMatch,
   callbackError,
   timedOut,
-  tokenStored,
-  tokenExpired,
-  refreshSucceeded,
-  apiCalledWithExpired,
+  tokenState,
+  requestTokenState,
   portalOnly,
   hasRest,
   hasMcp,
@@ -30,26 +28,26 @@ vars == <<
   verdict
 >>
 
+TokenStates == {"absent", "fresh", "expired"}
+RequestTokenStates == {"none", "fresh", "expired"}
 Verdicts == {"all_doors", "recorded", "rest_only", "no_cli", "forbidden_door", "gap"}
 
 ComputeVerdict(p, r, m, c) ==
   IF p THEN
     IF r \/ m \/ c THEN "forbidden_door" ELSE "recorded"
   ELSE
-    IF ~r /\ ~m THEN "gap"
-    ELSE IF r /\ ~m THEN "rest_only"
-    ELSE IF ~r /\ m THEN "gap"
+    IF ~r THEN "gap"
+    ELSE IF ~m THEN "rest_only"
     ELSE IF ~c THEN "no_cli"
     ELSE "all_doors"
 
 TypeOK ==
   /\ stateMatch \in BOOLEAN
+  /\ issMatch \in BOOLEAN
   /\ callbackError \in BOOLEAN
   /\ timedOut \in BOOLEAN
-  /\ tokenStored \in BOOLEAN
-  /\ tokenExpired \in BOOLEAN
-  /\ refreshSucceeded \in BOOLEAN
-  /\ apiCalledWithExpired \in BOOLEAN
+  /\ tokenState \in TokenStates
+  /\ requestTokenState \in RequestTokenStates
   /\ portalOnly \in BOOLEAN
   /\ hasRest \in BOOLEAN
   /\ hasMcp \in BOOLEAN
@@ -58,12 +56,11 @@ TypeOK ==
 
 Init ==
   /\ stateMatch = FALSE
+  /\ issMatch = FALSE
   /\ callbackError = FALSE
   /\ timedOut = FALSE
-  /\ tokenStored = FALSE
-  /\ tokenExpired = FALSE
-  /\ refreshSucceeded = FALSE
-  /\ apiCalledWithExpired = FALSE
+  /\ tokenState = "absent"
+  /\ requestTokenState = "none"
   /\ portalOnly = FALSE
   /\ hasRest = TRUE
   /\ hasMcp = TRUE
@@ -71,53 +68,48 @@ Init ==
   /\ verdict = "all_doors"
 
 ConfigureCallback ==
-  /\ ~tokenStored
-  /\ \E sm, ce, to \in BOOLEAN :
+  /\ tokenState = "absent"
+  /\ \E sm, im, ce, to \in BOOLEAN :
       /\ stateMatch' = sm
+      /\ issMatch' = im
       /\ callbackError' = ce
       /\ timedOut' = to
   /\ UNCHANGED <<
-      tokenStored, tokenExpired, refreshSucceeded, apiCalledWithExpired,
+      tokenState, requestTokenState,
       portalOnly, hasRest, hasMcp, hasCli, verdict
     >>
 
 AcceptCallback ==
-  /\ ~tokenStored
-  /\ stateMatch /\ ~callbackError /\ ~timedOut
-  /\ tokenStored' = TRUE
-  /\ tokenExpired' = FALSE
+  /\ tokenState = "absent"
+  /\ stateMatch /\ issMatch /\ ~callbackError /\ ~timedOut
+  /\ tokenState' = "fresh"
   /\ UNCHANGED <<
-      stateMatch, callbackError, timedOut, refreshSucceeded, apiCalledWithExpired,
+      stateMatch, issMatch, callbackError, timedOut, requestTokenState,
       portalOnly, hasRest, hasMcp, hasCli, verdict
     >>
 
 ExpireToken ==
-  /\ tokenStored
-  /\ ~tokenExpired
-  /\ tokenExpired' = TRUE
-  /\ refreshSucceeded' = FALSE
+  /\ tokenState = "fresh"
+  /\ tokenState' = "expired"
   /\ UNCHANGED <<
-      stateMatch, callbackError, timedOut, tokenStored, apiCalledWithExpired,
+      stateMatch, issMatch, callbackError, timedOut, requestTokenState,
       portalOnly, hasRest, hasMcp, hasCli, verdict
     >>
 
 RefreshToken ==
-  /\ tokenStored
-  /\ tokenExpired
+  /\ tokenState = "expired"
   /\ \E ok \in BOOLEAN :
-      /\ refreshSucceeded' = ok
-      /\ tokenExpired' = IF ok THEN FALSE ELSE TRUE
+      tokenState' = IF ok THEN "fresh" ELSE "expired"
   /\ UNCHANGED <<
-      stateMatch, callbackError, timedOut, tokenStored, apiCalledWithExpired,
+      stateMatch, issMatch, callbackError, timedOut, requestTokenState,
       portalOnly, hasRest, hasMcp, hasCli, verdict
     >>
 
 CallApi ==
-  /\ tokenStored
-  /\ ~tokenExpired
-  /\ apiCalledWithExpired' = tokenExpired
+  /\ tokenState = "fresh"
+  /\ requestTokenState' = tokenState
   /\ UNCHANGED <<
-      stateMatch, callbackError, timedOut, tokenStored, tokenExpired, refreshSucceeded,
+      stateMatch, issMatch, callbackError, timedOut, tokenState,
       portalOnly, hasRest, hasMcp, hasCli, verdict
     >>
 
@@ -129,8 +121,7 @@ EvaluateParity ==
       /\ hasCli' = c
       /\ verdict' = ComputeVerdict(p, r, m, c)
   /\ UNCHANGED <<
-      stateMatch, callbackError, timedOut, tokenStored, tokenExpired,
-      refreshSucceeded, apiCalledWithExpired
+      stateMatch, issMatch, callbackError, timedOut, tokenState, requestTokenState
     >>
 
 Next ==
@@ -144,15 +135,17 @@ Next ==
 Spec == Init /\ [][Next]_vars
 
 NoTokenStoredOnInvalidCallback ==
-  tokenStored => (stateMatch /\ ~callbackError /\ ~timedOut)
+  (tokenState # "absent") => (stateMatch /\ issMatch /\ ~callbackError /\ ~timedOut)
 
 NoExpiredTokenSent ==
-  ~apiCalledWithExpired
+  requestTokenState # "expired"
 
 ParityVerdictSound ==
   /\ (~portalOnly /\ hasRest /\ hasMcp /\ hasCli) => (verdict = "all_doors")
+  /\ (portalOnly /\ ~hasRest /\ ~hasMcp /\ ~hasCli) => (verdict = "recorded")
   /\ (portalOnly /\ (hasRest \/ hasMcp \/ hasCli)) => (verdict = "forbidden_door")
   /\ (~portalOnly /\ hasRest /\ hasMcp /\ ~hasCli) => (verdict = "no_cli")
   /\ (~portalOnly /\ hasRest /\ ~hasMcp) => (verdict = "rest_only")
+  /\ (~portalOnly /\ ~hasRest) => (verdict = "gap")
 
 ====
