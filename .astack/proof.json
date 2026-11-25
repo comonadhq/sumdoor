@@ -79,6 +79,11 @@
       "modelRefs": ["ParityVerdictSound"]
     },
     {
+      "path": "tooling/gates.test.ts",
+      "obligation": "B05-PARITY-DOORS",
+      "modelRefs": ["ParityVerdictSound"]
+    },
+    {
       "path": "tooling/package-names.test.ts",
       "obligation": "B05-CLI-LOOPBACK",
       "modelRefs": ["NoTokenStoredOnInvalidCallback"]
