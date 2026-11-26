@@ -223,6 +223,7 @@ describe("docs:check in package.json", () => {
       "never-build.test.ts",
       "never-name.test.ts",
       "licenses.test.ts",
+      "parity/doors.test.ts",
     ]);
   });
 });

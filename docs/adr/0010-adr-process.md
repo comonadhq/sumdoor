@@ -225,6 +225,14 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `formal/b04-jobs/spec-drift.json` links the implementation controls.
 > They use structural equality and introduce no custom composition, functor, or monad.
 
+> **Note 2026-11-25, B05/S5 — strict four-door parity, `@nech/cli` stub, and MCP connector contract.**
+> Source: B05/S5, #200 and `formal/b05-cli/contract.md`.
+> `evaluateDoorParity` maps `ProcedureSummary` lists, `PORTAL_ONLY` rows, and `CLI_COMMANDS` entries to `ParityResult` verdicts, static I13 diagnostics, and Space-state opt-out sets without I/O effects.
+> `tooling/parity/doors.test.ts` is its compiled typed witness.
+> The selected model is `formal/b05-cli/CliAuthAndParity.tla` with `formal/b05-cli/CliAuthAndParity.cfg`, checking `NoTokenStoredOnInvalidCallback`, `NoExpiredTokenSent`, and `ParityVerdictSound`.
+> `formal/b05-cli/spec-drift.json` links the implementation controls.
+> It uses structural equality and introduces no custom composition, functor, or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.

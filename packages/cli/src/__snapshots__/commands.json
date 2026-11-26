@@ -1,0 +1,23 @@
+[
+  {
+    "operationId": "profile.get",
+    "command": "profile get",
+    "method": "GET",
+    "path": "/profile",
+    "scope": "profile.read"
+  },
+  {
+    "operationId": "profile.options",
+    "command": "profile options",
+    "method": "GET",
+    "path": "/profile/options",
+    "scope": "profile.read"
+  },
+  {
+    "operationId": "profile.update",
+    "command": "profile update",
+    "method": "PATCH",
+    "path": "/profile",
+    "scope": "profile.write"
+  }
+]

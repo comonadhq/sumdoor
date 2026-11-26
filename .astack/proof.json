@@ -1,163 +1,124 @@
 {
   "version": 1,
-  "change": "B04/S3 + T30 Trigger jobs model, fx_rates, inline fx.daily, and explicit-transaction binding",
-  "base": "f5a310a597fcb31dd64e38dd2a7bf2686153f27c",
+  "change": "B05/S5 Strict four-door parity, published MIT @nech/cli stub, and MCP connector handshake contract",
+  "base": "aee59560623f2dfd5cfb66cd20b199c3b701fb95",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "B04-JOBS-DISPATCH",
-      "modelRefs": [
-        "NoInlineRoutedInProdWithoutKey",
-        "NoCallApiInsideExplicitTx",
-        "NoDispatchBeforeCommit",
-        "CronRunsOnlyWhenExactTrue",
-        "DbLimitBounded"
-      ]
+      "obligation": "B05-PARITY-DOORS",
+      "modelRefs": ["NoTokenStoredOnInvalidCallback", "NoExpiredTokenSent", "ParityVerdictSound"]
     },
     {
-      "path": "formal/b04-jobs/*",
-      "obligation": "B04-JOBS-DISPATCH",
-      "modelRefs": [
-        "NoInlineRoutedInProdWithoutKey",
-        "NoCallApiInsideExplicitTx",
-        "NoDispatchBeforeCommit",
-        "CronRunsOnlyWhenExactTrue",
-        "DbLimitBounded"
-      ]
+      "path": "formal/b05-cli/*",
+      "obligation": "B05-PARITY-DOORS",
+      "modelRefs": ["NoTokenStoredOnInvalidCallback", "NoExpiredTokenSent", "ParityVerdictSound"]
+    },
+    {
+      "path": ".github/workflows/check.yml",
+      "obligation": "B05-MCP-CONTRACT",
+      "modelRefs": ["ParityVerdictSound"]
+    },
+    {
+      "path": ".claude/skills/add-capability-all-doors/SKILL.md",
+      "obligation": "B05-PARITY-DOORS",
+      "modelRefs": ["ParityVerdictSound"]
+    },
+    {
+      "path": "docs/adr/0006-one-annotated-procedure-four-doors-registry-is-the-only-openapi-generator.md",
+      "obligation": "B05-PARITY-DOORS",
+      "modelRefs": ["ParityVerdictSound"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "B04-JOBS-DISPATCH",
-      "modelRefs": ["NoCallApiInsideExplicitTx", "NoInlineRoutedInProdWithoutKey"]
+      "obligation": "B05-PARITY-DOORS",
+      "modelRefs": ["ParityVerdictSound"]
     },
     {
-      "path": "docs/adr/0005-trigger-jobs-over-api-services-one-migration-runner-per-runtime-secrets.md",
-      "obligation": "B04-JOBS-DISPATCH",
-      "modelRefs": ["NoInlineRoutedInProdWithoutKey", "DbLimitBounded"]
+      "path": "docs/adr/0011-mcp-sdk-v2-in-hono-descriptors-oauth-contract-test.md",
+      "obligation": "B05-MCP-CONTRACT",
+      "modelRefs": ["NoTokenStoredOnInvalidCallback"]
     },
     {
-      "path": "docs/PRIVACY.md",
-      "obligation": "B04-JOBS-PAYLOADS",
-      "modelRefs": ["NoDispatchBeforeCommit"]
-    },
-    {
-      "path": "docs/product/blocks/B04.md",
-      "obligation": "B04-JOBS-DISPATCH",
-      "modelRefs": ["NoInlineRoutedInProdWithoutKey", "NoCallApiInsideExplicitTx"]
-    },
-    {
-      "path": "NOTICE.md",
-      "obligation": "B04-JOBS-LIMIT",
-      "modelRefs": ["DbLimitBounded"]
+      "path": "docs/product/blocks/B05.md",
+      "obligation": "B05-PARITY-DOORS",
+      "modelRefs": ["ParityVerdictSound"]
     },
     {
       "path": "package.json",
-      "obligation": "B04-JOBS-LIMIT",
-      "modelRefs": ["DbLimitBounded"]
+      "obligation": "B05-PARITY-DOORS",
+      "modelRefs": ["ParityVerdictSound"]
     },
     {
       "path": "bun.lock",
-      "obligation": "B04-JOBS-LIMIT",
-      "modelRefs": ["DbLimitBounded"]
-    },
-    {
-      "path": "packages/supabase/supabase/schemas/25_fx_rates.sql",
-      "obligation": "B04-JOBS-DISPATCH",
-      "modelRefs": ["NoDispatchBeforeCommit"]
-    },
-    {
-      "path": "packages/supabase/supabase/migrations/20261125000100_fx_rates.sql",
-      "obligation": "B04-JOBS-DISPATCH",
-      "modelRefs": ["NoDispatchBeforeCommit"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/fx_rates.test.sql",
-      "obligation": "B04-JOBS-DISPATCH",
-      "modelRefs": ["NoDispatchBeforeCommit"]
-    },
-    {
-      "path": "packages/supabase/src/types/db.generated.ts",
-      "obligation": "B04-JOBS-DISPATCH",
-      "modelRefs": ["NoDispatchBeforeCommit"]
-    },
-    {
-      "path": "packages/db/src/**",
-      "obligation": "B04-JOBS-LIMIT",
-      "modelRefs": ["DbLimitBounded"]
-    },
-    {
-      "path": "packages/jobs/**",
-      "obligation": "B04-JOBS-PAYLOADS",
-      "modelRefs": ["NoDispatchBeforeCommit", "NoCallApiInsideExplicitTx"]
-    },
-    {
-      "path": "apps/jobs/**",
-      "obligation": "B04-JOBS-CRON",
-      "modelRefs": ["CronRunsOnlyWhenExactTrue", "DbLimitBounded", "NoCallApiInsideExplicitTx"]
+      "obligation": "B05-CLI-LOOPBACK",
+      "modelRefs": ["NoTokenStoredOnInvalidCallback"]
     },
     {
       "path": "apps/api/package.json",
-      "obligation": "B04-JOBS-DISPATCH",
-      "modelRefs": ["NoInlineRoutedInProdWithoutKey"]
-    },
-    {
-      "path": "apps/api/src/api/errors.ts",
-      "obligation": "B04-JOBS-DISPATCH",
-      "modelRefs": ["NoInlineRoutedInProdWithoutKey"]
-    },
-    {
-      "path": "apps/api/src/app.ts",
-      "obligation": "B04-JOBS-DISPATCH",
-      "modelRefs": ["NoInlineRoutedInProdWithoutKey"]
+      "obligation": "B05-PARITY-DOORS",
+      "modelRefs": ["ParityVerdictSound"]
     },
     {
       "path": "apps/api/src/trpc/init.ts",
-      "obligation": "B04-JOBS-DISPATCH",
-      "modelRefs": ["NoDispatchBeforeCommit"]
+      "obligation": "B05-PARITY-DOORS",
+      "modelRefs": ["ParityVerdictSound"]
     },
     {
-      "path": "apps/api/src/services/jobs/*",
-      "obligation": "T30-EXPLICIT-TX",
-      "modelRefs": [
-        "NoInlineRoutedInProdWithoutKey",
-        "NoCallApiInsideExplicitTx",
-        "NoDispatchBeforeCommit"
-      ]
+      "path": "packages/cli/**",
+      "obligation": "B05-CLI-LOOPBACK",
+      "modelRefs": ["NoTokenStoredOnInvalidCallback", "NoExpiredTokenSent"]
     },
     {
-      "path": "apps/api/src/services/fx/jobs/*",
-      "obligation": "B04-JOBS-DISPATCH",
-      "modelRefs": ["NoDispatchBeforeCommit"]
+      "path": "tooling/package.json",
+      "obligation": "B05-PARITY-DOORS",
+      "modelRefs": ["ParityVerdictSound"]
+    },
+    {
+      "path": "tooling/turbo.json",
+      "obligation": "B05-MCP-CONTRACT",
+      "modelRefs": ["ParityVerdictSound"]
+    },
+    {
+      "path": "tooling/gates.test.ts",
+      "obligation": "B05-PARITY-DOORS",
+      "modelRefs": ["ParityVerdictSound"]
+    },
+    {
+      "path": "tooling/package-names.test.ts",
+      "obligation": "B05-CLI-LOOPBACK",
+      "modelRefs": ["NoTokenStoredOnInvalidCallback"]
+    },
+    {
+      "path": "tooling/parity/*",
+      "obligation": "B05-PARITY-DOORS",
+      "modelRefs": ["ParityVerdictSound"]
+    },
+    {
+      "path": "tooling/contract/*",
+      "obligation": "B05-MCP-CONTRACT",
+      "modelRefs": ["NoTokenStoredOnInvalidCallback"]
     }
   ],
   "domain": {
-    "context": "Ledger — accounts, transactions, transfers, FX",
+    "context": "Agentic surface",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "packages/jobs/src/tasks.ts",
-      "symbol": "TASK_DESCRIPTORS"
+      "path": "tooling/parity/doors.ts",
+      "symbol": "evaluateDoorParity"
     },
-    "terms": ["Space", "FX rate", "Door"],
+    "terms": ["Door", "Portal-only", "CLI", "OAuth token"],
     "invariants": [
       {
-        "name": "NoInlineRoutedInProdWithoutKey",
-        "modelRef": "NoInlineRoutedInProdWithoutKey"
+        "name": "NoTokenStoredOnInvalidCallback",
+        "modelRef": "NoTokenStoredOnInvalidCallback"
       },
       {
-        "name": "NoCallApiInsideExplicitTx",
-        "modelRef": "NoCallApiInsideExplicitTx"
+        "name": "NoExpiredTokenSent",
+        "modelRef": "NoExpiredTokenSent"
       },
       {
-        "name": "NoDispatchBeforeCommit",
-        "modelRef": "NoDispatchBeforeCommit"
-      },
-      {
-        "name": "CronRunsOnlyWhenExactTrue",
-        "modelRef": "CronRunsOnlyWhenExactTrue"
-      },
-      {
-        "name": "DbLimitBounded",
-        "modelRef": "DbLimitBounded"
+        "name": "ParityVerdictSound",
+        "modelRef": "ParityVerdictSound"
       }
     ],
     "adrs": [
@@ -167,14 +128,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b04-jobs/spec-drift.json",
-      "criteria": [
-        "B04-JOBS-PAYLOADS",
-        "B04-JOBS-DISPATCH",
-        "T30-EXPLICIT-TX",
-        "B04-JOBS-CRON",
-        "B04-JOBS-LIMIT"
-      ]
+      "matrix": "formal/b05-cli/spec-drift.json",
+      "criteria": ["B05-PARITY-DOORS", "B05-CLI-LOOPBACK", "B05-MCP-CONTRACT"]
     }
   },
   "category": {
@@ -183,165 +138,155 @@
     },
     "objects": [
       {
-        "name": "TaskDescriptor",
+        "name": "ProcedureSummary",
         "link": {
-          "path": "packages/jobs/src/tasks.ts",
-          "symbol": "TaskDescriptor"
+          "path": "tooling/parity/doors.ts",
+          "symbol": "ProcedureSummary"
         }
       },
       {
-        "name": "DispatchMode",
+        "name": "ParityResult",
         "link": {
-          "path": "apps/api/src/services/jobs/dispatch.ts",
-          "symbol": "DispatchMode"
+          "path": "tooling/parity/doors.ts",
+          "symbol": "ParityResult"
         }
       }
     ],
     "arrows": [
       {
-        "name": "resolveDispatchMode",
-        "from": "TaskDescriptor",
-        "to": "DispatchMode",
+        "name": "evaluateDoorParity",
+        "from": "ProcedureSummary",
+        "to": "ParityResult",
         "link": {
-          "path": "apps/api/src/services/jobs/dispatch.ts",
-          "symbol": "resolveDispatchMode"
+          "path": "tooling/parity/doors.ts",
+          "symbol": "evaluateDoorParity"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Structural equality on DispatchMode values, closed-primitive schema diagnostics, and deterministic fx_rates insert rows.",
+    "equality": "Structural equality on ParityVerdict rows, problem lists, and Space-state opt-out sets.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "resolveDispatchMode declares no custom composition, functor, or monad."
+        "reason": "evaluateDoorParity declares no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "resolveDispatchMode declares no custom composition, functor, or monad."
+        "reason": "evaluateDoorParity declares no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "resolveDispatchMode declares no custom composition, functor, or monad."
+        "reason": "evaluateDoorParity declares no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "resolveDispatchMode declares no custom composition, functor, or monad."
+        "reason": "evaluateDoorParity declares no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "resolveDispatchMode declares no custom composition, functor, or monad."
+        "reason": "evaluateDoorParity declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "resolveDispatchMode declares no custom composition, functor, or monad."
+        "reason": "evaluateDoorParity declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "resolveDispatchMode declares no custom composition, functor, or monad."
+        "reason": "evaluateDoorParity declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "resolveDispatchMode declares no custom composition, functor, or monad."
+        "reason": "evaluateDoorParity declares no custom composition, functor, or monad."
       }
     ],
-    "typedWitness": "apps/api/src/services/jobs/dispatch.test.ts"
+    "typedWitness": "tooling/parity/doors.test.ts"
   },
   "abstraction": {
-    "hides": "Trigger SDK transport, AsyncLocalStorage commit-window queuing, and AsyncLocalStorage explicit-transaction call guards behind the typed dispatcher and job contexts.",
+    "hides": "RFC 8252 loopback HTTP socket lifecycle, PKCE S256 verifier derivation, atomic 0600 file persistence, and tRPC router inspection behind evaluateDoorParity and runLoopbackLogin.",
     "callersKnow": [
-      "Every task payload uses closed primitives only and fails inspectPayloadSchema on free strings or row arrays.",
-      "Routed tasks never fall back inline in production when TRIGGER_SECRET_KEY is absent; they fail with HTTP 503.",
-      "Explicit-transaction bodies start with no ambient transaction and reject ctx.callApi and child waits inside withTransaction callbacks.",
-      "Scheduled tasks wrap gatedCron and run only when NECH_CRONS_ENABLED is literally true, under the shared db concurrency limit of 10."
+      "runLoopbackLogin never writes credentials on state mismatch, OAuth error callback, or timeout.",
+      "ensureValidBearerToken refreshes expired OAuth access tokens before calling /v1 or exits with code 3.",
+      "evaluateDoorParity classifies every procedure into all doors, recorded, rest only, no cli, forbidden door, or gap and fails CI on any fatal verdict or static I13 violation."
     ],
-    "deletionTest": "Removing the explicit-transaction guard in createGuardedExplicitContext admits nested ctx.callApi calls inside a DB transaction, risking pool deadlock at max 8 connections.",
+    "deletionTest": "Removing the state check in runLoopbackLogin admits CSRF callbacks that store attacker-controlled tokens into ~/.config/nech/config.json.",
     "alternatives": [
       {
-        "name": "Run every job body under an ambient API transaction",
-        "rejectedBecause": "Long-running import bodies calling internal API endpoints would retain all 8 API pool connections and deadlock against their own callbacks (ADR 0005 D1 amendment, DS-161)."
+        "name": "Leave CLI parity unchecked until B25 builds the OpenAPI command generator",
+        "rejectedBecause": "ADR 0006 D9 and B05/S5 require strict four-door parity with the no cli verdict from W0 so every W1 block ships all four Doors."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "apps/api/src/services/jobs/dispatch.ts",
-          "symbol": "withAfterCommitWindow"
+          "path": "packages/cli/src/auth.ts",
+          "symbol": "runLoopbackLogin"
         },
-        "modelAction": "DispatchInline"
+        "modelAction": "AcceptCallback"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/jobs/dispatch.ts",
-          "symbol": "resolveDispatchMode"
+          "path": "packages/cli/src/auth.ts",
+          "symbol": "ensureValidBearerToken"
         },
-        "modelAction": "DispatchTrigger"
+        "modelAction": "RefreshToken"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/jobs/context.ts",
-          "symbol": "createGuardedExplicitContext"
+          "path": "packages/cli/src/http.ts",
+          "symbol": "requestRestDoor"
         },
         "modelAction": "CallApi"
       },
       {
         "concrete": {
-          "path": "apps/jobs/src/gated-cron.ts",
-          "symbol": "gatedCron"
+          "path": "tooling/parity/doors.ts",
+          "symbol": "evaluateDoorParity"
         },
-        "modelAction": "RunCron"
-      },
-      {
-        "concrete": {
-          "path": "apps/jobs/src/queues.ts",
-          "symbol": "dbConcurrencyLimit"
-        },
-        "modelAction": "AttachDbLimit"
+        "modelAction": "EvaluateParity"
       }
     ],
     "omitted": [
-      "PostgreSQL advisory locking, pool-capacity concurrency across 8 parallel inline bodies, role-level RLS/privilege checks, and ECB rate formatting are proved directly by dispatch.test.ts, daily.test.ts, and fx_rates.test.sql."
+      "SHA-256 PKCE digest computation, HTML escaping on loopback responses, 0600 file permissions, rest.binary <-> binary_deviation alignment, npm pack installation, and live Claude Code / Claude.ai wire handshakes are proved directly by cli.test.ts, doors.test.ts, and mcp-handshake.test.ts."
     ]
   },
   "model": {
-    "module": "formal/b04-jobs/JobsDispatch.tla",
-    "config": "formal/b04-jobs/JobsDispatch.cfg",
+    "module": "formal/b05-cli/CliAuthAndParity.tla",
+    "config": "formal/b05-cli/CliAuthAndParity.cfg",
     "dependencies": [],
     "bounds": [
-      "Two environments (dev, prod), boolean key and routing flags, two transaction modes (ambient, explicit), five NECH_CRONS_ENABLED spellings, and shared db concurrency bound 1..10."
+      "Boolean callback validity flags (stateMatch, issMatch, callbackError, timedOut), token lifecycle (absent, fresh, expired), and all 16 combinations of (portalOnly, hasRest, hasMcp, hasCli)."
     ],
     "fairness": [],
     "invariants": [
       "TypeOK",
-      "NoInlineRoutedInProdWithoutKey",
-      "NoCallApiInsideExplicitTx",
-      "NoDispatchBeforeCommit",
-      "CronRunsOnlyWhenExactTrue",
-      "DbLimitBounded"
+      "NoTokenStoredOnInvalidCallback",
+      "NoExpiredTokenSent",
+      "ParityVerdictSound"
     ],
     "properties": []
   },
   "negative": {
-    "file": "formal/b04-jobs/JobsDispatch.tla",
-    "action": "CallApi",
-    "original": "  /\\ ~(txMode = \"explicit\" /\\ txOpen)\n  /\\ callApiInExplicitTx' = (txMode = \"explicit\" /\\ txOpen)",
-    "replacement": "  /\\ TRUE\n  /\\ callApiInExplicitTx' = (txMode = \"explicit\" /\\ txOpen)",
-    "defect": "Removing the explicit-transaction guard lets ctx.callApi execute while a withTransaction callback holds a database connection.",
+    "file": "formal/b05-cli/CliAuthAndParity.tla",
+    "action": "AcceptCallback",
+    "original": "  /\\ stateMatch /\\ issMatch /\\ ~callbackError /\\ ~timedOut",
+    "replacement": "  /\\ issMatch /\\ ~callbackError /\\ ~timedOut",
+    "defect": "Removing the stateMatch guard lets an unverified callback store OAuth tokens on a mismatched state.",
     "expect": {
       "kind": "invariant",
-      "name": "NoCallApiInsideExplicitTx"
+      "name": "NoTokenStoredOnInvalidCallback"
     }
   },
   "limits": [
-    "Finite safety model verifies routing guard, explicit-transaction callApi exclusion, after-commit dispatch safety, exact-true cron gating, and shared db limit bound.",
-    "Actual Postgres pool-capacity progress (8 concurrent inline bodies at max 8), Trigger nech_jobs lock contention, pgTAP role isolation, and Biome noConsole enforcement are verified by Bun, Biome, and pgTAP tests."
+    "Finite safety model verifies loopback callback gating, CallApi fresh-token gating (paired with cli.test.ts refresh-before-call tests), and four-door parity verdict soundness across all 16 (portalOnly, hasRest, hasMcp, hasCli) tuples.",
+    "Real HTTP loopback sockets, HTML escaping, 0600 config permissions, rest.binary <-> binary_deviation alignment, npm pack execution, and full OAuth/MCP wire handshakes are proved by Bun tests against a live API and Postgres database."
   ]
 }

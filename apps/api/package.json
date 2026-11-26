@@ -4,7 +4,12 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./app": "./src/app.ts",
     "./trpc": "./src/trpc/routers/_app.ts",
+    "./init": "./src/trpc/init.ts",
+    "./meta": "./src/api/meta.ts",
+    "./registry": "./src/api/registry.ts",
+    "./translate": "./src/api/translate.ts",
     "./openapi.json": "./src/__snapshots__/openapi.json",
     "./jobs/context": "./src/services/jobs/context.ts",
     "./jobs/fx-daily": "./src/services/fx/jobs/daily.ts"

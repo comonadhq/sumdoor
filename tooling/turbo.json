@@ -3,7 +3,8 @@
   "extends": ["//"],
   "tasks": {
     "test": {
-      "cache": false
+      "cache": false,
+      "passThroughEnv": ["DATABASE_URL", "CI", "MCP_CONTRACT_URL", "MCP_CONTRACT_OWNER_JWT"]
     }
   }
 }
