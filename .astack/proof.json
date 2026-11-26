@@ -1,124 +1,141 @@
 {
   "version": 1,
-  "change": "B05/S5 Strict four-door parity, published MIT @nech/cli stub, and MCP connector handshake contract",
-  "base": "aee59560623f2dfd5cfb66cd20b199c3b701fb95",
+  "change": "B10/S1 Categories, provider category mappings, multi-market schema, util.tax_year, RLS, and pgTAP",
+  "base": "6287ec7f118d23d5caa8151d08d876526afd0aa7",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "B05-PARITY-DOORS",
-      "modelRefs": ["NoTokenStoredOnInvalidCallback", "NoExpiredTokenSent", "ParityVerdictSound"]
+      "obligation": "B10-CATEGORIES-LINEAGE",
+      "modelRefs": [
+        "NoCrossSpaceOrGlobalToSpaceParent",
+        "NoCategoryCycle",
+        "MappingsTargetGlobalsOnly",
+        "TaxRulePairingSound"
+      ]
     },
     {
-      "path": "formal/b05-cli/*",
-      "obligation": "B05-PARITY-DOORS",
-      "modelRefs": ["NoTokenStoredOnInvalidCallback", "NoExpiredTokenSent", "ParityVerdictSound"]
+      "path": "formal/b10-categories-schema/*",
+      "obligation": "B10-CATEGORIES-LINEAGE",
+      "modelRefs": [
+        "NoCrossSpaceOrGlobalToSpaceParent",
+        "NoCategoryCycle",
+        "MappingsTargetGlobalsOnly",
+        "TaxRulePairingSound"
+      ]
     },
     {
-      "path": ".github/workflows/check.yml",
-      "obligation": "B05-MCP-CONTRACT",
-      "modelRefs": ["ParityVerdictSound"]
+      "path": "packages/supabase/supabase/schemas/30_categories.sql",
+      "obligation": "B10-CATEGORIES-LINEAGE",
+      "modelRefs": [
+        "NoCrossSpaceOrGlobalToSpaceParent",
+        "NoCategoryCycle",
+        "MappingsTargetGlobalsOnly"
+      ]
     },
     {
-      "path": ".claude/skills/add-capability-all-doors/SKILL.md",
-      "obligation": "B05-PARITY-DOORS",
-      "modelRefs": ["ParityVerdictSound"]
+      "path": "packages/supabase/supabase/migrations/20261126000000_categories.sql",
+      "obligation": "B10-CATEGORIES-LINEAGE",
+      "modelRefs": [
+        "NoCrossSpaceOrGlobalToSpaceParent",
+        "NoCategoryCycle",
+        "MappingsTargetGlobalsOnly"
+      ]
     },
     {
-      "path": "docs/adr/0006-one-annotated-procedure-four-doors-registry-is-the-only-openapi-generator.md",
-      "obligation": "B05-PARITY-DOORS",
-      "modelRefs": ["ParityVerdictSound"]
+      "path": "packages/supabase/supabase/schemas/31_markets.sql",
+      "obligation": "B10-MARKETS-TAX-YEAR",
+      "modelRefs": ["TaxRulePairingSound"]
+    },
+    {
+      "path": "packages/supabase/supabase/migrations/20261126000100_markets.sql",
+      "obligation": "B10-MARKETS-TAX-YEAR",
+      "modelRefs": ["TaxRulePairingSound"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/*",
+      "obligation": "B10-CATEGORIES-LINEAGE",
+      "modelRefs": [
+        "NoCrossSpaceOrGlobalToSpaceParent",
+        "NoCategoryCycle",
+        "MappingsTargetGlobalsOnly",
+        "TaxRulePairingSound"
+      ]
+    },
+    {
+      "path": "packages/supabase/src/types/db.generated.ts",
+      "obligation": "B10-VOCABULARIES",
+      "modelRefs": ["TaxRulePairingSound"]
+    },
+    {
+      "path": "packages/db/src/vocabularies.ts",
+      "obligation": "B10-VOCABULARIES",
+      "modelRefs": ["TaxRulePairingSound"]
+    },
+    {
+      "path": "packages/db/src/vocabularies.test.ts",
+      "obligation": "B10-VOCABULARIES",
+      "modelRefs": ["TaxRulePairingSound"]
+    },
+    {
+      "path": "packages/db/src/schema/*",
+      "obligation": "B10-VOCABULARIES",
+      "modelRefs": ["NoCrossSpaceOrGlobalToSpaceParent", "TaxRulePairingSound"]
+    },
+    {
+      "path": "docs/PRIVACY.md",
+      "obligation": "B10-CATEGORIES-LINEAGE",
+      "modelRefs": ["NoCrossSpaceOrGlobalToSpaceParent"]
+    },
+    {
+      "path": "docs/adr/0005-trigger-jobs-over-api-services-one-migration-runner-per-runtime-secrets.md",
+      "obligation": "B10-CATEGORIES-LINEAGE",
+      "modelRefs": ["NoCrossSpaceOrGlobalToSpaceParent"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "B05-PARITY-DOORS",
-      "modelRefs": ["ParityVerdictSound"]
+      "obligation": "B10-CATEGORIES-LINEAGE",
+      "modelRefs": [
+        "NoCrossSpaceOrGlobalToSpaceParent",
+        "NoCategoryCycle",
+        "MappingsTargetGlobalsOnly",
+        "TaxRulePairingSound"
+      ]
     },
     {
-      "path": "docs/adr/0011-mcp-sdk-v2-in-hono-descriptors-oauth-contract-test.md",
-      "obligation": "B05-MCP-CONTRACT",
-      "modelRefs": ["NoTokenStoredOnInvalidCallback"]
+      "path": "docs/product/blocks/B10.md",
+      "obligation": "B10-CATEGORIES-LINEAGE",
+      "modelRefs": ["NoCrossSpaceOrGlobalToSpaceParent", "TaxRulePairingSound"]
     },
     {
-      "path": "docs/product/blocks/B05.md",
-      "obligation": "B05-PARITY-DOORS",
-      "modelRefs": ["ParityVerdictSound"]
-    },
-    {
-      "path": "package.json",
-      "obligation": "B05-PARITY-DOORS",
-      "modelRefs": ["ParityVerdictSound"]
-    },
-    {
-      "path": "bun.lock",
-      "obligation": "B05-CLI-LOOPBACK",
-      "modelRefs": ["NoTokenStoredOnInvalidCallback"]
-    },
-    {
-      "path": "apps/api/package.json",
-      "obligation": "B05-PARITY-DOORS",
-      "modelRefs": ["ParityVerdictSound"]
-    },
-    {
-      "path": "apps/api/src/trpc/init.ts",
-      "obligation": "B05-PARITY-DOORS",
-      "modelRefs": ["ParityVerdictSound"]
-    },
-    {
-      "path": "packages/cli/**",
-      "obligation": "B05-CLI-LOOPBACK",
-      "modelRefs": ["NoTokenStoredOnInvalidCallback", "NoExpiredTokenSent"]
-    },
-    {
-      "path": "tooling/package.json",
-      "obligation": "B05-PARITY-DOORS",
-      "modelRefs": ["ParityVerdictSound"]
-    },
-    {
-      "path": "tooling/turbo.json",
-      "obligation": "B05-MCP-CONTRACT",
-      "modelRefs": ["ParityVerdictSound"]
-    },
-    {
-      "path": "tooling/gates.test.ts",
-      "obligation": "B05-PARITY-DOORS",
-      "modelRefs": ["ParityVerdictSound"]
-    },
-    {
-      "path": "tooling/package-names.test.ts",
-      "obligation": "B05-CLI-LOOPBACK",
-      "modelRefs": ["NoTokenStoredOnInvalidCallback"]
-    },
-    {
-      "path": "tooling/parity/*",
-      "obligation": "B05-PARITY-DOORS",
-      "modelRefs": ["ParityVerdictSound"]
-    },
-    {
-      "path": "tooling/contract/*",
-      "obligation": "B05-MCP-CONTRACT",
-      "modelRefs": ["NoTokenStoredOnInvalidCallback"]
+      "path": "docs/product/pending/alex-b10-s1-categories-markets-schema.md",
+      "obligation": "B10-VOCABULARIES",
+      "modelRefs": ["TaxRulePairingSound"]
     }
   ],
   "domain": {
-    "context": "Agentic surface",
+    "context": "Enrichment — merchants, names, categories, rules",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/parity/doors.ts",
-      "symbol": "evaluateDoorParity"
+      "path": "packages/db/src/schema/categories.ts",
+      "symbol": "categories"
     },
-    "terms": ["Door", "Portal-only", "CLI", "OAuth token"],
+    "terms": ["Category", "Category mapping", "Space", "Flow type"],
     "invariants": [
       {
-        "name": "NoTokenStoredOnInvalidCallback",
-        "modelRef": "NoTokenStoredOnInvalidCallback"
+        "name": "NoCrossSpaceOrGlobalToSpaceParent",
+        "modelRef": "NoCrossSpaceOrGlobalToSpaceParent"
       },
       {
-        "name": "NoExpiredTokenSent",
-        "modelRef": "NoExpiredTokenSent"
+        "name": "NoCategoryCycle",
+        "modelRef": "NoCategoryCycle"
       },
       {
-        "name": "ParityVerdictSound",
-        "modelRef": "ParityVerdictSound"
+        "name": "MappingsTargetGlobalsOnly",
+        "modelRef": "MappingsTargetGlobalsOnly"
+      },
+      {
+        "name": "TaxRulePairingSound",
+        "modelRef": "TaxRulePairingSound"
       }
     ],
     "adrs": [
@@ -128,8 +145,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b05-cli/spec-drift.json",
-      "criteria": ["B05-PARITY-DOORS", "B05-CLI-LOOPBACK", "B05-MCP-CONTRACT"]
+      "matrix": "formal/b10-categories-schema/spec-drift.json",
+      "criteria": ["B10-CATEGORIES-LINEAGE", "B10-MARKETS-TAX-YEAR", "B10-VOCABULARIES"]
     }
   },
   "category": {
@@ -138,155 +155,149 @@
     },
     "objects": [
       {
-        "name": "ProcedureSummary",
+        "name": "CategoryFlowTypeDefault",
         "link": {
-          "path": "tooling/parity/doors.ts",
-          "symbol": "ProcedureSummary"
+          "path": "packages/db/src/vocabularies.ts",
+          "symbol": "CategoryFlowTypeDefault"
         }
       },
       {
-        "name": "ParityResult",
+        "name": "TaxRuleKind",
         "link": {
-          "path": "tooling/parity/doors.ts",
-          "symbol": "ParityResult"
+          "path": "packages/db/src/vocabularies.ts",
+          "symbol": "TaxRuleKind"
         }
       }
     ],
     "arrows": [
       {
-        "name": "evaluateDoorParity",
-        "from": "ProcedureSummary",
-        "to": "ParityResult",
+        "name": "categories",
+        "from": "CategoryFlowTypeDefault",
+        "to": "TaxRuleKind",
         "link": {
-          "path": "tooling/parity/doors.ts",
-          "symbol": "evaluateDoorParity"
+          "path": "packages/db/src/schema/categories.ts",
+          "symbol": "categories"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Structural equality on ParityVerdict rows, problem lists, and Space-state opt-out sets.",
+    "equality": "Structural equality on derived Drizzle table definitions, vocabulary tuples, and PostgreSQL catalog CHECK/FK/RLS constraints.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "evaluateDoorParity declares no custom composition, functor, or monad."
+        "reason": "Derived Drizzle schema descriptors and vocabulary tuples declare no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "evaluateDoorParity declares no custom composition, functor, or monad."
+        "reason": "Derived Drizzle schema descriptors and vocabulary tuples declare no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "evaluateDoorParity declares no custom composition, functor, or monad."
+        "reason": "Derived Drizzle schema descriptors and vocabulary tuples declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "evaluateDoorParity declares no custom composition, functor, or monad."
+        "reason": "Derived Drizzle schema descriptors and vocabulary tuples declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "evaluateDoorParity declares no custom composition, functor, or monad."
+        "reason": "Derived Drizzle schema descriptors and vocabulary tuples declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "evaluateDoorParity declares no custom composition, functor, or monad."
+        "reason": "Derived Drizzle schema descriptors and vocabulary tuples declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "evaluateDoorParity declares no custom composition, functor, or monad."
+        "reason": "Derived Drizzle schema descriptors and vocabulary tuples declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "evaluateDoorParity declares no custom composition, functor, or monad."
+        "reason": "Derived Drizzle schema descriptors and vocabulary tuples declare no custom composition, functor, or monad."
       }
     ],
-    "typedWitness": "tooling/parity/doors.test.ts"
+    "typedWitness": "packages/db/src/vocabularies.test.ts"
   },
   "abstraction": {
-    "hides": "RFC 8252 loopback HTTP socket lifecycle, PKCE S256 verifier derivation, atomic 0600 file persistence, and tRPC router inspection behind evaluateDoorParity and runLoopbackLogin.",
+    "hides": "PostgreSQL SECURITY DEFINER lineage triggers, immutable slug trigger, FORCE RLS policies, partial/expression unique indexes, and data-driven tax-year calculation behind derived Drizzle table descriptors and typed vocabulary tuples.",
     "callersKnow": [
-      "runLoopbackLogin never writes credentials on state mismatch, OAuth error callback, or timeout.",
-      "ensureValidBearerToken refreshes expired OAuth access tokens before calling /v1 or exits with code 3.",
-      "evaluateDoorParity classifies every procedure into all doors, recorded, rest only, no cli, forbidden door, or gap and fails CI on any fatal verdict or static I13 violation."
+      "Global Categories only parent under global Categories, Space Categories only parent under global or same-Space Categories, and cycles are impossible.",
+      "category_mappings targets only global Categories and cannot be written by any runtime role.",
+      "tax_rules pairs allowance rules with positive limit_minor and non-XXX currency and pairs attribution rules with non-null attribution and null money fields."
     ],
-    "deletionTest": "Removing the state check in runLoopbackLogin admits CSRF callbacks that store attacker-controlled tokens into ~/.config/nech/config.json.",
+    "deletionTest": "Removing the same-Space lineage guard in private.categories_lineage() permits a Space Category to attach under another Space's Category across tenant boundaries.",
     "alternatives": [
       {
-        "name": "Leave CLI parity unchecked until B25 builds the OpenAPI command generator",
-        "rejectedBecause": "ADR 0006 D9 and B05/S5 require strict four-door parity with the no cli verdict from W0 so every W1 block ships all four Doors."
+        "name": "Enforce Category parent lineage only in API services without database triggers",
+        "rejectedBecause": "B10/S1 contracts and ADR 0009 require database-level lineage invariants binding every role, including the table owner and seed migrations."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "packages/cli/src/auth.ts",
-          "symbol": "runLoopbackLogin"
+          "path": "packages/db/src/schema/categories.ts",
+          "symbol": "categories"
         },
-        "modelAction": "AcceptCallback"
+        "modelAction": "SetParent"
       },
       {
         "concrete": {
-          "path": "packages/cli/src/auth.ts",
-          "symbol": "ensureValidBearerToken"
+          "path": "packages/db/src/schema/categories.ts",
+          "symbol": "categoryMappings"
         },
-        "modelAction": "RefreshToken"
+        "modelAction": "AttachMapping"
       },
       {
         "concrete": {
-          "path": "packages/cli/src/http.ts",
-          "symbol": "requestRestDoor"
+          "path": "packages/db/src/schema/markets.ts",
+          "symbol": "taxRules"
         },
-        "modelAction": "CallApi"
-      },
-      {
-        "concrete": {
-          "path": "tooling/parity/doors.ts",
-          "symbol": "evaluateDoorParity"
-        },
-        "modelAction": "EvaluateParity"
+        "modelAction": "WriteTaxRule"
       }
     ],
     "omitted": [
-      "SHA-256 PKCE digest computation, HTML escaping on loopback responses, 0600 file permissions, rest.binary <-> binary_deviation alignment, npm pack installation, and live Claude Code / Claude.ai wire handshakes are proved directly by cli.test.ts, doors.test.ts, and mcp-handshake.test.ts."
+      "Column-level UPDATE grants, Realtime broadcast isolation, Space auth-user cascade through ON DELETE NO ACTION foreign keys, word-for-word column purpose comments, non-ASCII case folding, and util.tax_year boundary dates are verified directly by pgTAP against PostgreSQL."
     ]
   },
   "model": {
-    "module": "formal/b05-cli/CliAuthAndParity.tla",
-    "config": "formal/b05-cli/CliAuthAndParity.cfg",
+    "module": "formal/b10-categories-schema/CategoryLineageAndTaxYear.tla",
+    "config": "formal/b10-categories-schema/CategoryLineageAndTaxYear.cfg",
     "dependencies": [],
     "bounds": [
-      "Boolean callback validity flags (stateMatch, issMatch, callbackError, timedOut), token lifecycle (absent, fresh, expired), and all 16 combinations of (portalOnly, hasRest, hasMcp, hasCli)."
+      "Five category nodes spanning global (g1, g2), space1 (s1a, s1b), and space2 (s2a), plus all 32 boolean combinations of tax_rules (kind, limit, currency, attribution, currencyIsXXX)."
     ],
     "fairness": [],
     "invariants": [
       "TypeOK",
-      "NoTokenStoredOnInvalidCallback",
-      "NoExpiredTokenSent",
-      "ParityVerdictSound"
+      "NoCrossSpaceOrGlobalToSpaceParent",
+      "NoCategoryCycle",
+      "MappingsTargetGlobalsOnly",
+      "TaxRulePairingSound"
     ],
     "properties": []
   },
   "negative": {
-    "file": "formal/b05-cli/CliAuthAndParity.tla",
-    "action": "AcceptCallback",
-    "original": "  /\\ stateMatch /\\ issMatch /\\ ~callbackError /\\ ~timedOut",
-    "replacement": "  /\\ issMatch /\\ ~callbackError /\\ ~timedOut",
-    "defect": "Removing the stateMatch guard lets an unverified callback store OAuth tokens on a mismatched state.",
+    "file": "formal/b10-categories-schema/CategoryLineageAndTaxYear.tla",
+    "action": "SetParent",
+    "original": "       /\\ (Owner(child) # \"global\" => Owner(par) \\in {\"global\", Owner(child)})))",
+    "replacement": "       /\\ TRUE))",
+    "defect": "Removing the same-Space parent check allows a Space Category to parent under another Space's Category.",
     "expect": {
       "kind": "invariant",
-      "name": "NoTokenStoredOnInvalidCallback"
+      "name": "NoCrossSpaceOrGlobalToSpaceParent"
     }
   },
   "limits": [
-    "Finite safety model verifies loopback callback gating, CallApi fresh-token gating (paired with cli.test.ts refresh-before-call tests), and four-door parity verdict soundness across all 16 (portalOnly, hasRest, hasMcp, hasCli) tuples.",
-    "Real HTTP loopback sockets, HTML escaping, 0600 config permissions, rest.binary <-> binary_deviation alignment, npm pack execution, and full OAuth/MCP wire handshakes are proved by Bun tests against a live API and Postgres database."
+    "Finite safety model verifies global/Space parent lineage, acyclicity over 5 nodes, global-only mapping targets, and tax_rules allowance/attribution field pairing.",
+    "PostgreSQL RLS policies, column-level grants, Space cascade semantics, unique indexes, util.tax_year date boundaries, and schema drift parity are verified directly by pgTAP, vocabularies.test.ts, and schema:drift."
   ]
 }

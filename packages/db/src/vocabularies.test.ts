@@ -4,6 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type postgres from "postgres";
 import type {
+  accountWrappers,
+  categories,
+  categoryMappings,
   fxRates,
   oauthClientsInPrivate,
   oauthCodesInPrivate,
@@ -11,12 +14,21 @@ import type {
   platformAuditInPrivate,
   providerCredentialsInPrivate,
   spaces,
+  taxRules,
   users,
 } from "./schema";
 import { connect } from "./test/database";
 import {
   type ANALYTICS_CONSENTS,
   type AnalyticsConsent,
+  type CATEGORY_COLOURS,
+  type CATEGORY_FLOW_TYPE_DEFAULTS,
+  type CATEGORY_MAPPING_MATCHES,
+  type CATEGORY_MAPPING_PROVIDERS,
+  type CategoryColour,
+  type CategoryFlowTypeDefault,
+  type CategoryMappingMatch,
+  type CategoryMappingProvider,
   type CREDENTIAL_PROVIDERS,
   type CredentialProvider,
   type FX_RATE_PROVIDERS,
@@ -29,8 +41,12 @@ import {
   type PlatformCapability,
   type SPACE_PLANS,
   type SpacePlan,
+  type TAX_RULE_KINDS,
+  type TaxRuleKind,
   VOCABULARY_COLUMNS,
   type VocabularyColumn,
+  type WRAPPER_LIQUIDITIES,
+  type WrapperLiquidity,
 } from "./vocabularies";
 
 type Constraint = { schema: string; table: string; name: string; definition: string };
@@ -153,7 +169,7 @@ afterAll(async () => {
   await sql?.end({ timeout: 5 });
 });
 
-describe("vocabularies.ts and the CHECKs agree", () => {
+describe("[control:B10-VOCABULARIES] vocabularies.ts and the CHECKs agree", () => {
   test("every registered tuple equals its columns' CHECK values, and every value list the walk reads is registered", () => {
     expect(vocabularyDrift(constraints, VOCABULARY_COLUMNS)).toEqual([]);
   });
@@ -427,6 +443,28 @@ type Held<T extends true> = T;
 
 type Plans = "beta" | "trial" | "core" | "connected" | "comp" | "lapsed";
 type Capabilities = "governance" | "support";
+type CategoryFlowTypeDefaults =
+  | "essential_regular"
+  | "discretionary_irregular"
+  | "fees_interest"
+  | "loan_principal";
+type CategoryColours =
+  | "chart-1"
+  | "chart-2"
+  | "chart-3"
+  | "chart-4"
+  | "chart-5"
+  | "chart-6"
+  | "chart-7"
+  | "chart-8";
+type CategoryMappingProviders =
+  | "plaid_pfc_v2"
+  | "saltedge_v6"
+  | "mcc"
+  | "ofx"
+  | "monarch"
+  | "lunchmoney"
+  | "ynab";
 
 /**
  * The types, checked when this file is compiled (`bun run typecheck`) and not when it runs. A tuple,
@@ -444,6 +482,36 @@ type Static = [
   Held<Equal<typeof OAUTH_CODE_CHALLENGE_METHODS, readonly ["S256"]>>,
   Held<Equal<typeof CREDENTIAL_PROVIDERS, readonly ["saltedge", "plaid"]>>,
   Held<Equal<typeof FX_RATE_PROVIDERS, readonly ["ecb", "ecb-carry"]>>,
+  Held<
+    Equal<
+      typeof CATEGORY_FLOW_TYPE_DEFAULTS,
+      readonly ["essential_regular", "discretionary_irregular", "fees_interest", "loan_principal"]
+    >
+  >,
+  Held<
+    Equal<
+      typeof CATEGORY_COLOURS,
+      readonly [
+        "chart-1",
+        "chart-2",
+        "chart-3",
+        "chart-4",
+        "chart-5",
+        "chart-6",
+        "chart-7",
+        "chart-8",
+      ]
+    >
+  >,
+  Held<
+    Equal<
+      typeof CATEGORY_MAPPING_PROVIDERS,
+      readonly ["plaid_pfc_v2", "saltedge_v6", "mcc", "ofx", "monarch", "lunchmoney", "ynab"]
+    >
+  >,
+  Held<Equal<typeof CATEGORY_MAPPING_MATCHES, readonly ["exact", "parent_only"]>>,
+  Held<Equal<typeof WRAPPER_LIQUIDITIES, readonly ["instant", "notice", "locked"]>>,
+  Held<Equal<typeof TAX_RULE_KINDS, readonly ["allowance", "attribution"]>>,
   // each exported union: those values
   Held<Equal<SpacePlan, Plans>>,
   Held<Equal<AnalyticsConsent, "granted" | "denied">>,
@@ -452,6 +520,12 @@ type Static = [
   Held<Equal<OAuthCodeChallengeMethod, "S256">>,
   Held<Equal<CredentialProvider, "saltedge" | "plaid">>,
   Held<Equal<FxRateProvider, "ecb" | "ecb-carry">>,
+  Held<Equal<CategoryFlowTypeDefault, CategoryFlowTypeDefaults>>,
+  Held<Equal<CategoryColour, CategoryColours>>,
+  Held<Equal<CategoryMappingProvider, CategoryMappingProviders>>,
+  Held<Equal<CategoryMappingMatch, "exact" | "parent_only">>,
+  Held<Equal<WrapperLiquidity, "instant" | "notice" | "locked">>,
+  Held<Equal<TaxRuleKind, "allowance" | "attribution">>,
   // each derived column typed with a tuple: that union, with the column's nullability and shape
   Held<Equal<(typeof spaces.$inferSelect)["plan"], Plans>>,
   Held<Equal<(typeof users.$inferSelect)["analyticsConsent"], "granted" | "denied" | null>>,
@@ -466,6 +540,12 @@ type Static = [
   Held<Equal<(typeof oauthCodesInPrivate.$inferSelect)["codeChallengeMethod"], "S256">>,
   Held<Equal<(typeof providerCredentialsInPrivate.$inferSelect)["provider"], "saltedge" | "plaid">>,
   Held<Equal<(typeof fxRates.$inferSelect)["provider"], "ecb" | "ecb-carry">>,
+  Held<Equal<(typeof categories.$inferSelect)["flowTypeDefault"], CategoryFlowTypeDefaults | null>>,
+  Held<Equal<(typeof categories.$inferSelect)["colour"], CategoryColours | null>>,
+  Held<Equal<(typeof categoryMappings.$inferSelect)["provider"], CategoryMappingProviders>>,
+  Held<Equal<(typeof categoryMappings.$inferSelect)["match"], "exact" | "parent_only">>,
+  Held<Equal<(typeof accountWrappers.$inferSelect)["liquidity"], "instant" | "notice" | "locked">>,
+  Held<Equal<(typeof taxRules.$inferSelect)["kind"], "allowance" | "attribution">>,
 ];
 /** Positive control: `Equal` tells a widened type from the union, so these two are `false`. */
 type Widened = [Equal<string, Plans>, Equal<readonly string[], typeof SPACE_PLANS>];
@@ -473,17 +553,23 @@ type Widened = [Equal<string, Plans>, Equal<readonly string[], typeof SPACE_PLAN
 describe("vocabularies.ts as types", () => {
   test("the compiler holds every tuple, union and derived vocabulary column: one column line per registered column", () => {
     // Both constants are typed by the lists above, so each also fails to compile if a list changes.
-    const held: Static["length"] = 22;
+    const held: Static["length"] = 40;
     const widened: Widened = [false, false];
-    expect([held, widened]).toEqual([22, [false, false]]);
+    expect([held, widened]).toEqual([40, [false, false]]);
     expect([...VOCABULARY_COLUMNS.keys()].sort()).toEqual([
       "private.oauth_clients.registration_kind",
       "private.oauth_codes.code_challenge_method",
       "private.platform_admin.capabilities",
       "private.platform_audit.capability",
       "private.provider_credentials.provider",
+      "public.account_wrappers.liquidity",
+      "public.categories.colour",
+      "public.categories.flow_type_default",
+      "public.category_mappings.match",
+      "public.category_mappings.provider",
       "public.fx_rates.provider",
       "public.spaces.plan",
+      "public.tax_rules.kind",
       "public.users.analytics_consent",
     ]);
   });
