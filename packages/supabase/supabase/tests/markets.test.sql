@@ -1,8 +1,4 @@
 -- Context: Platform · Block: B10/S1 · Band: 30–32
--- Platform market tables (`country_profiles`, `account_kind_labels`, `account_wrappers`,
--- `tax_rules`): exact column sets, primary keys, word-for-word column purposes, FORCE RLS,
--- globals_write_refused on all four tables, country FKs, tax_year_start CHECK, liquidity/kind
--- CHECKs, tax_rules allowance/attribution pairing, condition object CHECK and date range CHECKs.
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = extensions, public;
@@ -11,7 +7,6 @@ grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false
 
 select plan(107);
 
--- ── Shape, primary keys, FORCE RLS and word-for-word column purposes (D68) ───────────────────────
 select has_table('public', 'country_profiles', 'public.country_profiles exists');
 select columns_are(
   'public', 'country_profiles',
@@ -132,7 +127,6 @@ select results_eq(
   'tax_rules: every column comment matches its contract purpose word for word'
 );
 
--- ── Fixtures (upsert by country code or use zz-prefixed codes; never assume empty tables) ────────
 insert into auth.users (id, email) values
   ('11111111-1111-4111-8111-111111111111', 'markets-owner@test.nech.localhost');
 
@@ -158,7 +152,6 @@ insert into public.tax_rules (code, country_code, kind, "group", limit_minor, cu
   ('zz.isa.sub', 'GB', 'allowance', 'zz.isa', 1200000, 'GBP', '{"age_lt":65,"wrapper_codes":["zz.isa.instant"]}'::jsonb, null, '2026-04-06', null, 'https://www.gov.uk/individual-savings-accounts'),
   ('zz.ira.window', 'US', 'attribution', 'zz.ira', null, null, '{}'::jsonb, '"return_due_date_excl_extensions"'::jsonb, '2025-01-01', null, 'https://www.irs.gov/retirement-plans');
 
--- ── Country FKs ('XX' -> 23503) ──────────────────────────────────────────────────────────────────
 select throws_ok(
   $$ insert into public.country_profiles (code, currency_default, locale_default, timezone_default, tax_year_start)
      values ('XX', 'GBP', 'en-GB', 'Europe/London', '{"month": 1, "day": 1}'::jsonb) $$,
@@ -180,7 +173,6 @@ select throws_ok(
   '23503', null, 'tax_rules refuses country XX (23503)'
 );
 
--- ── country_profiles CHECKs ──────────────────────────────────────────────────────────────────────
 select throws_ok(
   $$ insert into public.country_profiles (code, currency_default, locale_default, timezone_default, tax_year_start)
      values ('JP', 'XXX', 'ja-JP', 'Asia/Tokyo', '{"month": 1, "day": 1}'::jsonb)
@@ -224,7 +216,6 @@ select throws_ok(
   '23514', null, 'tax_year_start refuses fractional day 6.5'
 );
 
--- ── account_wrappers CHECKs ──────────────────────────────────────────────────────────────────────
 select throws_ok(
   $$ insert into public.account_wrappers (code, country_code, kind, net_worth_group, liquidity, tax, labels)
      values ('zz.bad.liq', 'GB', 'savings', 'savings', 'weekly', '{}'::jsonb, '{"en-GB":"X"}'::jsonb) $$,
@@ -241,7 +232,6 @@ select throws_ok(
   '23514', null, 'account_wrappers refuses available_to before available_from'
 );
 
--- ── tax_rules CHECKs and primary key ─────────────────────────────────────────────────────────────
 select throws_ok(
   $$ insert into public.tax_rules (code, country_code, kind, "group", limit_minor, currency, effective_from, source_url)
      values ('zz.bad.kind', 'GB', 'credit', 'zz.isa', 100, 'GBP', '2026-04-06', 'https://example.org') $$,
@@ -313,11 +303,9 @@ select throws_ok(
   '23514', null, 'tax_rules refuses effective_to before effective_from'
 );
 
--- ── globals_write_refused across all four Platform tables ────────────────────────────────────────
 select set_config('request.jwt.claims',
   '{"sub":"11111111-1111-4111-8111-111111111111","role":"authenticated"}', true);
 
--- country_profiles
 set local role authenticated;
 select is((select currency_default::text from public.country_profiles where code = 'GB'), 'GBP', 'authenticated reads country_profiles');
 select throws_ok($$ insert into public.country_profiles (code, currency_default, locale_default, timezone_default, tax_year_start) values ('JP', 'JPY', 'ja-JP', 'Asia/Tokyo', '{"month":1,"day":1}'::jsonb) $$, '42501', null, 'globals_write_refused: authenticated INSERT on country_profiles');
@@ -337,7 +325,6 @@ select throws_ok($$ update public.country_profiles set locale_default = 'en-US' 
 select throws_ok($$ delete from public.country_profiles where code = 'GB' $$, '42501', null, 'globals_write_refused: nech_jobs DELETE on country_profiles');
 reset role;
 
--- account_kind_labels
 set local role authenticated;
 select is((select labels ->> 'en-GB' from public.account_kind_labels where country_code = 'GB' and kind = 'zz_checking'), 'ZZ Current account', 'authenticated reads account_kind_labels');
 select throws_ok($$ insert into public.account_kind_labels (country_code, kind, labels) values ('US', 'zz_checking', '{"en-GB":"X"}'::jsonb) $$, '42501', null, 'globals_write_refused: authenticated INSERT on account_kind_labels');
@@ -357,7 +344,6 @@ select throws_ok($$ update public.account_kind_labels set labels = '{}'::jsonb w
 select throws_ok($$ delete from public.account_kind_labels where country_code = 'GB' and kind = 'zz_checking' $$, '42501', null, 'globals_write_refused: nech_jobs DELETE on account_kind_labels');
 reset role;
 
--- account_wrappers
 set local role authenticated;
 select is((select liquidity from public.account_wrappers where code = 'zz.isa.instant'), 'instant', 'authenticated reads account_wrappers');
 select throws_ok($$ insert into public.account_wrappers (code, country_code, kind, net_worth_group, liquidity, tax, labels) values ('zz.w.auth', 'GB', 'savings', 'savings', 'instant', '{}'::jsonb, '{"en-GB":"X"}'::jsonb) $$, '42501', null, 'globals_write_refused: authenticated INSERT on account_wrappers');
@@ -377,7 +363,6 @@ select throws_ok($$ update public.account_wrappers set liquidity = 'locked' wher
 select throws_ok($$ delete from public.account_wrappers where code = 'zz.isa.instant' $$, '42501', null, 'globals_write_refused: nech_jobs DELETE on account_wrappers');
 reset role;
 
--- tax_rules
 set local role authenticated;
 select is((select limit_minor from public.tax_rules where code = 'zz.isa.main' and effective_from = '2026-04-06'), 2000000::bigint, 'authenticated reads tax_rules');
 select throws_ok($$ insert into public.tax_rules (code, country_code, kind, "group", limit_minor, currency, effective_from, source_url) values ('zz.r.auth', 'GB', 'allowance', 'zz.isa', 100, 'GBP', '2026-04-06', 'https://example.org') $$, '42501', null, 'globals_write_refused: authenticated INSERT on tax_rules');
@@ -397,7 +382,6 @@ select throws_ok($$ update public.tax_rules set limit_minor = 100 where code = '
 select throws_ok($$ delete from public.tax_rules where code = 'zz.isa.main' $$, '42501', null, 'globals_write_refused: nech_jobs DELETE on tax_rules');
 reset role;
 
--- anon and nech_api refused on all four tables
 set local role anon;
 select throws_ok('select * from public.country_profiles', '42501', null, 'anon refused on country_profiles');
 select throws_ok('select * from public.account_kind_labels', '42501', null, 'anon refused on account_kind_labels');

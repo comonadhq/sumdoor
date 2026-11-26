@@ -88,42 +88,42 @@ export type FxRateProvider = (typeof FX_RATE_PROVIDERS)[number];
 
 /* ═══ Lane B — connections & budgets ═════════════════════════════════════════════════════════ */
 
-/** Outflow Flow type defaults a Category may carry (ADR 0013 D3; B10/S1). */
+/** Outflow Flow type defaults a Category may carry (ADR 0013 D3). */
 export const CATEGORY_FLOW_TYPE_DEFAULTS = vocabulary(
   ["essential_regular", "discretionary_irregular", "fees_interest", "loan_principal"],
   "public.categories.flow_type_default",
 );
 export type CategoryFlowTypeDefault = (typeof CATEGORY_FLOW_TYPE_DEFAULTS)[number];
 
-/** Palette token names a Category may choose; null derives from slug (B10/S1). */
+/** Palette token names a Category may choose; null derives from slug (ADR 0007 D1). */
 export const CATEGORY_COLOURS = vocabulary(
   ["chart-1", "chart-2", "chart-3", "chart-4", "chart-5", "chart-6", "chart-7", "chart-8"],
   "public.categories.colour",
 );
 export type CategoryColour = (typeof CATEGORY_COLOURS)[number];
 
-/** Provider and importer category taxonomies mapped by public.category_mappings (B10/S1). */
+/** Provider and importer category taxonomies mapped by public.category_mappings (ADR 0012 D1). */
 export const CATEGORY_MAPPING_PROVIDERS = vocabulary(
   ["plaid_pfc_v2", "saltedge_v6", "mcc", "ofx", "monarch", "lunchmoney", "ynab"],
   "public.category_mappings.provider",
 );
 export type CategoryMappingProvider = (typeof CATEGORY_MAPPING_PROVIDERS)[number];
 
-/** Match precision for a public.category_mappings row (ADR 0012 D1; B10/S1). */
+/** Match precision for a public.category_mappings row (ADR 0012 D1). */
 export const CATEGORY_MAPPING_MATCHES = vocabulary(
   ["exact", "parent_only"],
   "public.category_mappings.match",
 );
 export type CategoryMappingMatch = (typeof CATEGORY_MAPPING_MATCHES)[number];
 
-/** Access liquidity tier of an Account wrapper (ADR 0012 D7; B10/S1). */
+/** Access liquidity tier of an Account wrapper (ADR 0012 D7). */
 export const WRAPPER_LIQUIDITIES = vocabulary(
   ["instant", "notice", "locked"],
   "public.account_wrappers.liquidity",
 );
 export type WrapperLiquidity = (typeof WRAPPER_LIQUIDITIES)[number];
 
-/** Statutory rule classes in public.tax_rules (ADR 0012 D8; B10/S1). */
+/** Statutory rule classes in public.tax_rules (ADR 0012 D8). */
 export const TAX_RULE_KINDS = vocabulary(["allowance", "attribution"], "public.tax_rules.kind");
 export type TaxRuleKind = (typeof TAX_RULE_KINDS)[number];
 

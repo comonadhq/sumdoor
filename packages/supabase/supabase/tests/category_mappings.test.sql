@@ -1,7 +1,4 @@
 -- Context: Enrichment · Block: B10/S1 · Band: 30–32
--- public.category_mappings: exact column set, word-for-word purposes, FORCE RLS,
--- globals_write_refused for all runtime roles, provider/match CHECKs, country FK, unique triple
--- (nulls not distinct), global-only lineage trigger and category_id delete refusal.
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = extensions, public;
@@ -10,7 +7,6 @@ grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false
 
 select plan(28);
 
--- ── Shape, FORCE RLS and exact column purposes (D68) ─────────────────────────────────────────────
 select has_table('public', 'category_mappings', 'public.category_mappings exists');
 select columns_are(
   'public',
@@ -39,7 +35,6 @@ select results_eq(
   'category_mappings: every column comment matches its contract purpose word for word'
 );
 
--- ── Fixtures ─────────────────────────────────────────────────────────────────────────────────────
 insert into auth.users (id, email) values
   ('11111111-1111-4111-8111-111111111111', 'cm-owner@test.nech.localhost');
 insert into public.categories (id, space_id, slug, labels) values
@@ -47,7 +42,6 @@ insert into public.categories (id, space_id, slug, labels) values
 insert into public.categories (id, space_id, name) values
   ('bbbbbbbb-0100-4000-8000-000000000100', (select id from public.spaces where owner_id = '11111111-1111-4111-8111-111111111111'), 'ZZ Map Space');
 
--- All 7 providers accepted, plus both match values and null vs country rows.
 select lives_ok(
   $$ insert into public.category_mappings (provider, provider_code, country, category_id, match) values
        ('plaid_pfc_v2', 'ZZ_CODE_1', null, 'aaaaaaaa-0100-4000-8000-000000000100', 'parent_only'),
@@ -61,7 +55,6 @@ select lives_ok(
   'all seven providers, both match values, null country and market override are accepted'
 );
 
--- ── Constraints, uniqueness, lineage and delete refusal ──────────────────────────────────────────
 select throws_ok(
   $$ insert into public.category_mappings (provider, provider_code, country, category_id, match)
      values ('plaid_pfc_v2', 'ZZ_BAD_CC', 'XX', 'aaaaaaaa-0100-4000-8000-000000000100', 'exact') $$,
@@ -97,7 +90,6 @@ select throws_ok(
   '23503', null, 'a global Category referenced by category_mappings cannot be deleted (23503)'
 );
 
--- ── globals_write_refused on public.category_mappings ────────────────────────────────────────────
 select set_config('request.jwt.claims',
   '{"sub":"11111111-1111-4111-8111-111111111111","role":"authenticated"}', true);
 
@@ -169,7 +161,6 @@ set local role nech_api;
 select throws_ok('select * from public.category_mappings', '42501', null, 'nech_api without role switch is refused on category_mappings');
 reset role;
 
--- Grants matrix over the 5 runtime roles.
 select is(
   (select array_agg(r || ':' || p order by r, p)
    from unnest(array['anon','authenticated','nech_api','nech_service','nech_jobs']) r,

@@ -1,7 +1,4 @@
 -- Context: Platform · Block: B10/S1 · Band: 30–32
--- Global multi-market reference tables (`country_profiles`, `account_kind_labels`,
--- `account_wrappers`, `tax_rules`) and `util.tax_year(char(2), date)` (ADR 0012 D1, D7, D8; DZ-77,
--- DZ-80). Written only by generated seed migrations; runtime roles hold SELECT only.
 
 create table public.country_profiles (
   code char(2) not null,

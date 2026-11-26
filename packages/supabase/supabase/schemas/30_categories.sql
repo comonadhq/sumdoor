@@ -1,7 +1,4 @@
 -- Context: Enrichment · Block: B10/S1 · Band: 30–32
--- Global and Space-owned Categories plus Provider category mappings (ADR 0012 D1, ADR 0013 D3,
--- ADR 0009 D8). One global tree is read in place; Space rows hold Space-owned additions. Every
--- foreign key pointing at categories is ON DELETE NO ACTION so a Category in use cannot be deleted.
 
 create table public.categories (
   id uuid not null default gen_random_uuid(),
