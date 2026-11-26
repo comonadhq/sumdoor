@@ -5,7 +5,7 @@ set search_path = extensions, public;
 grant usage on schema extensions to nech_api;
 grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
 
-select plan(53);
+select plan(57);
 
 select has_table('public', 'accounts', 'public.accounts exists');
 select columns_are(
@@ -149,6 +149,12 @@ select lives_ok(
      from acc_actor where who = 'owner' $$,
   'space_isolation_accounts: owner inserts Account with null connection_id and null balances'
 );
+select results_eq(
+  $$ select enabled, manual, cost_basis_method, sync_from_date
+     from public.accounts where id = 'aaaaaaaa-2000-4000-8000-000000000001' $$,
+  $$ values (true, false, null::text, null::date) $$,
+  'accounts SQL defaults: enabled = true, manual = false, cost_basis_method and sync_from_date null'
+);
 select is(
   (select count(*)::int from public.accounts where id = 'aaaaaaaa-2000-4000-8000-000000000001'),
   1, 'space_isolation_accounts: owner reads their own Account (positive control)'
@@ -285,6 +291,19 @@ select throws_ok(
 select throws_ok(
   $$ update public.accounts set currency = 'EUR' where id = 'aaaaaaaa-2000-4000-8000-000000000001' $$,
   '23514', null, 'I12_account_identity_and_currency: a change from a known code fails 23514 even with no child rows'
+);
+select throws_ok(
+  $$ update public.accounts set currency = 'XXX' where id = 'aaaaaaaa-2000-4000-8000-000000000001' $$,
+  '23514', null, 'I12_account_identity_and_currency: reverting a known code back to XXX fails 23514'
+);
+select lives_ok(
+  $$ update public.accounts set currency = 'GBP', name = 'Healing Account Confirmed' where id = 'aaaaaaaa-2010-4000-8000-000000000010' $$,
+  'I12_account_identity_and_currency: full-row UPDATE keeping the same known currency succeeds'
+);
+select is(
+  (select proconfig from pg_proc where oid = 'private.accounts_currency_fixed()'::regprocedure),
+  array['search_path=""'],
+  'private.accounts_currency_fixed() pins search_path = ""'
 );
 
 insert into public.accounts (id, space_id, name, kind, classification, currency) values
