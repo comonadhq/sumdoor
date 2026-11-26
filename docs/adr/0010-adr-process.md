@@ -233,6 +233,14 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `formal/b05-cli/spec-drift.json` links the implementation controls.
 > It uses structural equality and introduces no custom composition, functor, or monad.
 
+> **Note 2026-11-26, B10/S1 — Categories, provider category mappings, multi-market schema, and `util.tax_year`.**
+> Source: B10/S1, #287 and `formal/b10-categories-schema/contract.md`.
+> `categories`, `categoryMappings`, `countryProfiles`, `accountKindLabels`, `accountWrappers`, and `taxRules` with `CategoryFlowTypeDefault` and `TaxRuleKind` map SQL catalog CHECK constraints and table shapes to pure Drizzle schema definitions without I/O effects.
+> `packages/db/src/vocabularies.test.ts` is their compiled typed witness.
+> The selected model is `formal/b10-categories-schema/CategoryLineageAndTaxYear.tla` with `formal/b10-categories-schema/CategoryLineageAndTaxYear.cfg`, checking `NoCrossSpaceOrGlobalToSpaceParent`, `NoCategoryCycle`, `MappingsTargetGlobalsOnly`, and `TaxRulePairingSound`.
+> `formal/b10-categories-schema/spec-drift.json` links the implementation controls.
+> They use structural equality and introduce no custom composition, functor, or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -308,6 +316,12 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > `READ_REASONS`, `NOT_ENABLED_REASONS`, and `ReadValue` correspond to `CheckTuple`, `EmitServer`, and `RenderUi`, and preserve `AbsenceCarriesNoData`, `NotEnabledReasonBounded`, `ReasonInCanonicalTuple`, and `TuplePreserved`.
 > `formal/t28-read/ReadEnvelope.tla`, `formal/t28-read/ReadEnvelope.cfg`, and `formal/t28-read/spec-drift.json` record the finite correspondence and controls.
 > ADR 0006 D1 and ADR 0007 D4 govern the read discriminant and its UI states; §D4 above ratified those records, which stay Proposed.
+
+> **Note 2026-11-26, B10/S1 — Categories, provider category mappings, multi-market schema, and `util.tax_year`.**
+> Source: B10/S1, #287 and `formal/b10-categories-schema/contract.md`.
+> `categories`, `categoryMappings`, and `taxRules` correspond to `SetParent`, `AttachMapping`, and `WriteTaxRule`, and preserve `NoCrossSpaceOrGlobalToSpaceParent`, `NoCategoryCycle`, `MappingsTargetGlobalsOnly`, and `TaxRulePairingSound`.
+> `formal/b10-categories-schema/CategoryLineageAndTaxYear.tla`, `formal/b10-categories-schema/CategoryLineageAndTaxYear.cfg`, and `formal/b10-categories-schema/spec-drift.json` record the finite correspondence and controls.
+> ADR 0012 D1, ADR 0012 D7, ADR 0012 D8, ADR 0013 D3, ADR 0009 D8, and ADR 0005 D3 govern the Categories and multi-market schema; §D4 above ratified those records, which stay Proposed.
 
 The candidate and input comparisons represent evidence drift.
 The before and after inventories represent the preservation duty of §D6.

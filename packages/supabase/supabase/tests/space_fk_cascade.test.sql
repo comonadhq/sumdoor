@@ -59,9 +59,10 @@ select set_eq(
     'private.oauth_codes.oauth_codes_space_id_fkey → spaces:cascade',
     'private.oauth_tokens.oauth_tokens_user_id_fkey → users:cascade',
     'private.oauth_tokens.oauth_tokens_space_id_fkey → spaces:cascade',
-    'private.saltedge_customers.saltedge_customers_space_id_fkey → spaces:cascade'
+    'private.saltedge_customers.saltedge_customers_space_id_fkey → spaces:cascade',
+    'categories.categories_space_id_fkey → spaces:cascade'
   ],
-  'the B02 foreign keys to spaces and users are the ones the contracts name, each pointing at the table its contract names'
+  'the foreign keys to spaces and users are the ones the contracts name, each pointing at the table its contract names'
 );
 
 -- Planted controls.

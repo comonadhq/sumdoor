@@ -287,6 +287,9 @@ select results_eq(
      where p.pronamespace = 'private'::regnamespace
      order by p.proname $$,
   $$ values ('private.broadcast_space_change()', ''),
+            ('private.categories_lineage()', ''),
+            ('private.categories_slug()', ''),
+            ('private.category_mappings_lineage()', ''),
             ('private.guard_platform_admin()', ''),
             ('private.handle_new_user()', ''),
             ('private.has_platform_capability(text)', 'authenticated,nech_service'),

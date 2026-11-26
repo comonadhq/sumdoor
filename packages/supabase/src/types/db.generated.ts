@@ -9,6 +9,190 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      account_kind_labels: {
+        Row: {
+          country_code: string
+          kind: string
+          labels: Json
+        }
+        Insert: {
+          country_code: string
+          kind: string
+          labels: Json
+        }
+        Update: {
+          country_code?: string
+          kind?: string
+          labels?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "account_kind_labels_country_code_fkey"
+            columns: ["country_code"]
+            isOneToOne: false
+            referencedRelation: "countries"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
+      account_wrappers: {
+        Row: {
+          allowance_group: string | null
+          available_from: string | null
+          available_to: string | null
+          code: string
+          country_code: string
+          kind: string
+          labels: Json
+          liquidity: string
+          net_worth_group: string
+          provider_subtypes: Json
+          tax: Json
+        }
+        Insert: {
+          allowance_group?: string | null
+          available_from?: string | null
+          available_to?: string | null
+          code: string
+          country_code: string
+          kind: string
+          labels: Json
+          liquidity: string
+          net_worth_group: string
+          provider_subtypes?: Json
+          tax: Json
+        }
+        Update: {
+          allowance_group?: string | null
+          available_from?: string | null
+          available_to?: string | null
+          code?: string
+          country_code?: string
+          kind?: string
+          labels?: Json
+          liquidity?: string
+          net_worth_group?: string
+          provider_subtypes?: Json
+          tax?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "account_wrappers_country_code_fkey"
+            columns: ["country_code"]
+            isOneToOne: false
+            referencedRelation: "countries"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
+      categories: {
+        Row: {
+          amount_agnostic: boolean
+          cadence_hint: Json | null
+          colour: string | null
+          country_codes: string[]
+          flow_type_default: string | null
+          icon: string | null
+          id: string
+          labels: Json | null
+          name: string | null
+          parent_id: string | null
+          payee_hints: string[]
+          slug: string
+          space_id: string | null
+          system: boolean
+        }
+        Insert: {
+          amount_agnostic?: boolean
+          cadence_hint?: Json | null
+          colour?: string | null
+          country_codes?: string[]
+          flow_type_default?: string | null
+          icon?: string | null
+          id?: string
+          labels?: Json | null
+          name?: string | null
+          parent_id?: string | null
+          payee_hints?: string[]
+          slug: string
+          space_id?: string | null
+          system?: boolean
+        }
+        Update: {
+          amount_agnostic?: boolean
+          cadence_hint?: Json | null
+          colour?: string | null
+          country_codes?: string[]
+          flow_type_default?: string | null
+          icon?: string | null
+          id?: string
+          labels?: Json | null
+          name?: string | null
+          parent_id?: string | null
+          payee_hints?: string[]
+          slug?: string
+          space_id?: string | null
+          system?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "categories_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "categories_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      category_mappings: {
+        Row: {
+          category_id: string
+          country: string | null
+          id: string
+          match: string
+          provider: string
+          provider_code: string
+        }
+        Insert: {
+          category_id: string
+          country?: string | null
+          id?: string
+          match: string
+          provider: string
+          provider_code: string
+        }
+        Update: {
+          category_id?: string
+          country?: string | null
+          id?: string
+          match?: string
+          provider?: string
+          provider_code?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "category_mappings_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "category_mappings_country_fkey"
+            columns: ["country"]
+            isOneToOne: false
+            referencedRelation: "countries"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
       countries: {
         Row: {
           code: string
@@ -20,6 +204,45 @@ export type Database = {
           code?: string
         }
         Relationships: []
+      }
+      country_profiles: {
+        Row: {
+          code: string
+          currency_default: string
+          locale_default: string
+          tax_year_start: Json
+          timezone_default: string
+        }
+        Insert: {
+          code: string
+          currency_default: string
+          locale_default: string
+          tax_year_start: Json
+          timezone_default: string
+        }
+        Update: {
+          code?: string
+          currency_default?: string
+          locale_default?: string
+          tax_year_start?: Json
+          timezone_default?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "country_profiles_code_fkey"
+            columns: ["code"]
+            isOneToOne: true
+            referencedRelation: "countries"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "country_profiles_currency_default_fkey"
+            columns: ["currency_default"]
+            isOneToOne: false
+            referencedRelation: "currencies"
+            referencedColumns: ["code"]
+          },
+        ]
       }
       currencies: {
         Row: {
@@ -151,6 +374,63 @@ export type Database = {
             isOneToOne: true
             referencedRelation: "users"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      tax_rules: {
+        Row: {
+          attribution: Json | null
+          code: string
+          condition: Json
+          country_code: string
+          currency: string | null
+          effective_from: string
+          effective_to: string | null
+          group: string
+          kind: string
+          limit_minor: number | null
+          source_url: string
+        }
+        Insert: {
+          attribution?: Json | null
+          code: string
+          condition?: Json
+          country_code: string
+          currency?: string | null
+          effective_from: string
+          effective_to?: string | null
+          group: string
+          kind: string
+          limit_minor?: number | null
+          source_url: string
+        }
+        Update: {
+          attribution?: Json | null
+          code?: string
+          condition?: Json
+          country_code?: string
+          currency?: string | null
+          effective_from?: string
+          effective_to?: string | null
+          group?: string
+          kind?: string
+          limit_minor?: number | null
+          source_url?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tax_rules_country_code_fkey"
+            columns: ["country_code"]
+            isOneToOne: false
+            referencedRelation: "countries"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "tax_rules_currency_fkey"
+            columns: ["currency"]
+            isOneToOne: false
+            referencedRelation: "currencies"
+            referencedColumns: ["code"]
           },
         ]
       }
