@@ -50,6 +50,7 @@ Each `public` and `private` table's comment ends with its retention clause (ADR 
 | `categories` | global rows: `global`; Space rows: `space_life`; delete · export | B10/S1 |
 | `category_mappings`, `country_profiles`, `account_kind_labels`, `account_wrappers`, `tax_rules` | `global`, delete · no export | B10/S1 |
 | `users`, `spaces` | `space_life`, delete · export | B02/S2 |
+| `wallets`, `accounts`, `account_balances_daily`, `valuations` | `space_life`, delete · export | B07/S1 |
 | `activity_undo_receipts` | `space_life` · export; erased with the Space and source Activity | B09/S6 |
 | `activities` | notify band: P90D from `created_at`, delete; audit band: `space_life` · export | B07 |
 | `notification_deliveries` | P90D after a terminal status, delete · no export | B16/S9 |
@@ -69,6 +70,7 @@ Each `public` and `private` table's comment ends with its retention clause (ADR 
 | `private.oauth_tokens` | revoked: P30D from `revoked_at`; otherwise P30D from `refresh_expires_at`; delete · no export | B02/S3 |
 | `private.platform_audit` | P6Y from `at`, delete; `space_id`, `before` and `after` nulled at erasure by `private.redact_platform_audit` (B31) · no export | B02/S3 |
 | `private.saltedge_customers` | `space_life`, delete · export | B02/S3 |
+| `private.account_identifiers` | `space_life`, delete · export | B07/S1 |
 | `private.billing_events` | P30D, delete · no export | B34/S8 |
 | `private.retention_runs` | P12M from `finished_at`, delete · no export | B31/S8 |
 | `private.deleted_spaces` | ids nulled P90D after `completed_at`; row deleted P6Y after `completed_at`; cancelled rows deleted P90D after `cancelled_at` · no export | B31/S2 |

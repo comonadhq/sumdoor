@@ -9,6 +9,7 @@
 // back with each inner array as one comma-joined string (round-trip.test.ts).
 // Source: packages/supabase/supabase/schemas/06_private_platform.sql
 // Source: packages/supabase/supabase/schemas/07_private_credentials.sql
+// Source: packages/supabase/supabase/schemas/10_accounts.sql
 
 import { sql } from "drizzle-orm";
 import { integer, pgSchema, text, timestamp, uuid } from "drizzle-orm/pg-core";
@@ -125,4 +126,12 @@ export const saltedgeCustomersInPrivate = privateSchema.table("saltedge_customer
   customerId: text("customer_id").notNull(),
   eulaAcceptedAt: timestamp("eula_accepted_at", { withTimezone: true, mode: "string" }).notNull(),
   createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).notNull().defaultNow(),
+});
+
+export const accountIdentifiersInPrivate = privateSchema.table("account_identifiers", {
+  accountId: uuid("account_id").primaryKey(),
+  spaceId: uuid("space_id").notNull(),
+  ibanEnc: bytea("iban_enc"),
+  sortCodeEnc: bytea("sort_code_enc"),
+  keyVersion: integer("key_version").notNull(),
 });
