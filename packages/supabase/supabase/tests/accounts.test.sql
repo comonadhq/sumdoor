@@ -5,7 +5,7 @@ set search_path = extensions, public;
 grant usage on schema extensions to nech_api;
 grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
 
-select plan(46);
+select plan(47);
 
 select has_table('public', 'accounts', 'public.accounts exists');
 select columns_are(
@@ -220,7 +220,12 @@ select throws_ok(
 select throws_ok(
   $$ insert into public.accounts (space_id, name, kind, classification, currency)
      select space_id, '   ', 'checking', 'asset', 'GBP' from acc_actor where who = 'owner' $$,
-  '23514', null, 'accounts refuses a blank name (23514)'
+  '23514', null, 'accounts refuses a space-only blank name (23514)'
+);
+select throws_ok(
+  $$ insert into public.accounts (space_id, name, kind, classification, currency)
+     select space_id, E'\t\n', 'checking', 'asset', 'GBP' from acc_actor where who = 'owner' $$,
+  '23514', null, 'accounts refuses a tab/newline blank name (23514)'
 );
 select lives_ok(
   $$ insert into public.accounts (space_id, name, kind, classification, currency, cost_basis_method)

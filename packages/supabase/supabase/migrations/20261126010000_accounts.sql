@@ -9,7 +9,7 @@ create table public.wallets (
   constraint wallets_pkey primary key (id),
   constraint wallets_space_id_id_key unique (space_id, id),
   constraint wallets_space_id_fkey foreign key (space_id) references public.spaces (id) on delete cascade,
-  constraint wallets_name_check check (btrim(name) <> '')
+  constraint wallets_name_check check (name ~ '\S')
 );
 
 comment on table public.wallets is
@@ -74,7 +74,7 @@ create table public.accounts (
   constraint accounts_space_id_fkey foreign key (space_id) references public.spaces (id) on delete cascade,
   constraint accounts_wallet_fkey foreign key (space_id, wallet_id) references public.wallets (space_id, id) on delete no action,
   constraint accounts_currency_fkey foreign key (currency) references public.currencies (code),
-  constraint accounts_name_check check (btrim(name) <> ''),
+  constraint accounts_name_check check (name ~ '\S'),
   constraint accounts_kind_check check (
     kind in (
       'checking', 'savings', 'credit_card', 'loan', 'mortgage', 'investment',

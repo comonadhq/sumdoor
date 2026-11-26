@@ -5,7 +5,7 @@ set search_path = extensions, public;
 grant usage on schema extensions to nech_api;
 grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
 
-select plan(22);
+select plan(23);
 
 select has_table('public', 'wallets', 'public.wallets exists');
 select columns_are(
@@ -83,7 +83,12 @@ select lives_ok(
 select throws_ok(
   $$ insert into public.wallets (space_id, name)
      select space_id, '   ' from wal_actor where who = 'owner' $$,
-  '23514', null, 'wallets refuses a blank name'
+  '23514', null, 'wallets refuses a space-only blank name'
+);
+select throws_ok(
+  $$ insert into public.wallets (space_id, name)
+     select space_id, E'\t\n' from wal_actor where who = 'owner' $$,
+  '23514', null, 'wallets refuses a tab/newline blank name'
 );
 select throws_ok(
   $$ insert into public.wallets (space_id, name)
