@@ -5,7 +5,7 @@ set search_path = extensions, public;
 grant usage on schema extensions to nech_api;
 grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
 
-select plan(47);
+select plan(51);
 
 select has_table('public', 'accounts', 'public.accounts exists');
 select columns_are(
@@ -169,6 +169,24 @@ select results_eq(
      ) $$,
   'Realtime: Account INSERT reaches owner''s topic with table, operation and key'
 );
+insert into public.accounts (id, space_id, name, kind, classification, currency)
+select 'aaaaaaaa-2009-4000-8000-000000000009', space_id, 'Temp Acc', 'cash', 'asset', 'GBP'
+from acc_actor where who = 'owner';
+update public.accounts set name = 'Temp Acc Updated' where id = 'aaaaaaaa-2009-4000-8000-000000000009';
+select is(
+  (select name from public.accounts where id = 'aaaaaaaa-2009-4000-8000-000000000009'),
+  'Temp Acc Updated', 'space_isolation_accounts: owner updates their own Account (positive control)'
+);
+select throws_ok(
+  $$ update public.accounts set space_id = (select space_id from acc_actor where who = 'other')
+     where id = 'aaaaaaaa-2009-4000-8000-000000000009' $$,
+  '42501', null, 'space_isolation_accounts: owner cannot move an Account to another User''s Space'
+);
+delete from public.accounts where id = 'aaaaaaaa-2009-4000-8000-000000000009';
+select is(
+  (select count(*)::int from public.accounts where id = 'aaaaaaaa-2009-4000-8000-000000000009'),
+  0, 'space_isolation_accounts: owner deletes their own Account (positive control)'
+);
 reset role;
 
 select pg_temp.as_acc_actor('other');
@@ -184,11 +202,18 @@ select is(
   (select count(*)::int from public.accounts where id = 'aaaaaaaa-2000-4000-8000-000000000001'),
   0, 'space_isolation_accounts: other User reads none of owner''s Accounts'
 );
+update public.accounts set name = 'Hijacked' where id = 'aaaaaaaa-2000-4000-8000-000000000001';
+delete from public.accounts where id = 'aaaaaaaa-2000-4000-8000-000000000001';
 select is(
   (select count(*)::int from realtime.messages where topic = (select topic from acc_actor where who = 'owner')),
   0, 'Realtime: other User sees no broadcast on owner''s topic'
 );
 reset role;
+
+select is(
+  (select name from public.accounts where id = 'aaaaaaaa-2000-4000-8000-000000000001'),
+  'Owner Checking', 'space_isolation_accounts: other User UPDATE and DELETE leave owner''s Account unchanged'
+);
 
 select throws_ok(
   $$ insert into public.accounts (space_id, wallet_id, name, kind, classification, currency)

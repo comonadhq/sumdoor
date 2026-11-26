@@ -5,7 +5,7 @@ set search_path = extensions, public;
 grant usage on schema extensions to nech_api;
 grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
 
-select plan(26);
+select plan(30);
 
 select has_table('public', 'account_balances_daily', 'public.account_balances_daily exists');
 select columns_are(
@@ -104,6 +104,30 @@ select results_eq(
      ) $$,
   'Realtime: account_balances_daily INSERT reaches owner''s topic with table, operation and key'
 );
+insert into public.account_balances_daily (space_id, account_id, date, balance_minor, currency, source)
+select space_id, 'aaaaaaaa-3000-4000-8000-000000000001', date '2026-10-09', 1000, 'GBP', 'provider'
+from abd_actor where who = 'owner';
+update public.account_balances_daily set balance_minor = 125000
+where account_id = 'aaaaaaaa-3000-4000-8000-000000000001' and date = date '2026-10-09';
+select is(
+  (select balance_minor from public.account_balances_daily
+   where account_id = 'aaaaaaaa-3000-4000-8000-000000000001' and date = date '2026-10-09'),
+  125000::bigint, 'space_isolation_account_balances_daily: owner updates their own Daily balance (positive control)'
+);
+select throws_ok(
+  $$ update public.account_balances_daily
+     set space_id = (select space_id from abd_actor where who = 'other'),
+         account_id = 'bbbbbbbb-3000-4000-8000-000000000001'
+     where account_id = 'aaaaaaaa-3000-4000-8000-000000000001' and date = date '2026-10-09' $$,
+  '42501', null, 'space_isolation_account_balances_daily: owner cannot move a Daily balance to another User''s Space'
+);
+delete from public.account_balances_daily
+where account_id = 'aaaaaaaa-3000-4000-8000-000000000001' and date = date '2026-10-09';
+select is(
+  (select count(*)::int from public.account_balances_daily
+   where account_id = 'aaaaaaaa-3000-4000-8000-000000000001' and date = date '2026-10-09'),
+  0, 'space_isolation_account_balances_daily: owner deletes their own Daily balance (positive control)'
+);
 reset role;
 
 select pg_temp.as_abd_actor('other');
@@ -119,11 +143,21 @@ select is(
   (select count(*)::int from public.account_balances_daily where account_id = 'aaaaaaaa-3000-4000-8000-000000000001'),
   0, 'space_isolation_account_balances_daily: other User reads none of owner''s rows'
 );
+update public.account_balances_daily set balance_minor = 0
+where account_id = 'aaaaaaaa-3000-4000-8000-000000000001' and date = date '2026-10-01';
+delete from public.account_balances_daily
+where account_id = 'aaaaaaaa-3000-4000-8000-000000000001' and date = date '2026-10-01';
 select is(
   (select count(*)::int from realtime.messages where topic = (select topic from abd_actor where who = 'owner')),
   0, 'Realtime: other User sees no broadcast on owner''s topic'
 );
 reset role;
+
+select is(
+  (select balance_minor from public.account_balances_daily
+   where account_id = 'aaaaaaaa-3000-4000-8000-000000000001' and date = date '2026-10-01'),
+  120000::bigint, 'space_isolation_account_balances_daily: other User UPDATE and DELETE leave owner''s row unchanged'
+);
 
 select throws_ok(
   $$ insert into public.account_balances_daily (space_id, account_id, date, balance_minor, currency, source)

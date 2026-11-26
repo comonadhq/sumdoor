@@ -5,7 +5,7 @@ set search_path = extensions, public;
 grant usage on schema extensions to nech_api;
 grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
 
-select plan(25);
+select plan(29);
 
 select has_table('public', 'valuations', 'public.valuations exists');
 select columns_are(
@@ -103,6 +103,30 @@ select results_eq(
      ) $$,
   'Realtime: Valuation INSERT reaches owner''s topic with table, operation and key'
 );
+insert into public.valuations (space_id, account_id, date, value_minor, currency, kind)
+select space_id, 'aaaaaaaa-4000-4000-8000-000000000001', date '2026-10-09', 1000, 'GBP', 'reconciliation'
+from val_actor where who = 'owner';
+update public.valuations set value_minor = 43000000
+where account_id = 'aaaaaaaa-4000-4000-8000-000000000001' and date = date '2026-10-09';
+select is(
+  (select value_minor from public.valuations
+   where account_id = 'aaaaaaaa-4000-4000-8000-000000000001' and date = date '2026-10-09'),
+  43000000::bigint, 'space_isolation_valuations: owner updates their own Valuation (positive control)'
+);
+select throws_ok(
+  $$ update public.valuations
+     set space_id = (select space_id from val_actor where who = 'other'),
+         account_id = 'bbbbbbbb-4000-4000-8000-000000000001'
+     where account_id = 'aaaaaaaa-4000-4000-8000-000000000001' and date = date '2026-10-09' $$,
+  '42501', null, 'space_isolation_valuations: owner cannot move a Valuation to another User''s Space'
+);
+delete from public.valuations
+where account_id = 'aaaaaaaa-4000-4000-8000-000000000001' and date = date '2026-10-09';
+select is(
+  (select count(*)::int from public.valuations
+   where account_id = 'aaaaaaaa-4000-4000-8000-000000000001' and date = date '2026-10-09'),
+  0, 'space_isolation_valuations: owner deletes their own Valuation (positive control)'
+);
 reset role;
 
 select pg_temp.as_val_actor('other');
@@ -118,11 +142,21 @@ select is(
   (select count(*)::int from public.valuations where account_id = 'aaaaaaaa-4000-4000-8000-000000000001'),
   0, 'space_isolation_valuations: other User reads none of owner''s Valuations'
 );
+update public.valuations set value_minor = 0
+where account_id = 'aaaaaaaa-4000-4000-8000-000000000001' and date = date '2026-10-01';
+delete from public.valuations
+where account_id = 'aaaaaaaa-4000-4000-8000-000000000001' and date = date '2026-10-01';
 select is(
   (select count(*)::int from realtime.messages where topic = (select topic from val_actor where who = 'owner')),
   0, 'Realtime: other User sees no broadcast on owner''s topic'
 );
 reset role;
+
+select is(
+  (select value_minor from public.valuations
+   where account_id = 'aaaaaaaa-4000-4000-8000-000000000001' and date = date '2026-10-01'),
+  42500000::bigint, 'space_isolation_valuations: other User UPDATE and DELETE leave owner''s Valuation unchanged'
+);
 
 select throws_ok(
   $$ insert into public.valuations (space_id, account_id, date, value_minor, currency, kind)

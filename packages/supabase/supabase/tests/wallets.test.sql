@@ -5,7 +5,7 @@ set search_path = extensions, public;
 grant usage on schema extensions to nech_api;
 grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
 
-select plan(23);
+select plan(26);
 
 select has_table('public', 'wallets', 'public.wallets exists');
 select columns_are(
@@ -115,6 +115,23 @@ select results_eq(
        'aaaaaaaa-1001-4000-8000-000000000001'
      ) $$,
   'Realtime: Wallet INSERT reaches the owner''s topic with table, operation and key'
+);
+insert into public.wallets (id, space_id, name)
+select 'aaaaaaaa-1009-4000-8000-000000000009', space_id, 'Disposable' from wal_actor where who = 'owner';
+update public.wallets set name = 'Disposable Updated' where id = 'aaaaaaaa-1009-4000-8000-000000000009';
+select is(
+  (select name from public.wallets where id = 'aaaaaaaa-1009-4000-8000-000000000009'),
+  'Disposable Updated', 'space_isolation_wallets: owner updates their own Wallet (positive control)'
+);
+select throws_ok(
+  $$ update public.wallets set space_id = (select space_id from wal_actor where who = 'other')
+     where id = 'aaaaaaaa-1009-4000-8000-000000000009' $$,
+  '42501', null, 'space_isolation_wallets: owner cannot move a Wallet to another User''s Space'
+);
+delete from public.wallets where id = 'aaaaaaaa-1009-4000-8000-000000000009';
+select is(
+  (select count(*)::int from public.wallets where id = 'aaaaaaaa-1009-4000-8000-000000000009'),
+  0, 'space_isolation_wallets: owner deletes their own ungrouped Wallet (positive control)'
 );
 reset role;
 
