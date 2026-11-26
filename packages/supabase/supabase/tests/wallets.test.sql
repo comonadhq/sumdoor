@@ -5,7 +5,7 @@ set search_path = extensions, public;
 grant usage on schema extensions to nech_api;
 grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
 
-select plan(26);
+select plan(27);
 
 select has_table('public', 'wallets', 'public.wallets exists');
 select columns_are(
@@ -39,6 +39,12 @@ select ok(
       and contype = 'u'
   ),
   'wallets declares unique (space_id, id)'
+);
+select results_eq(
+  $$ select indexname::text collate "default", indexdef from pg_indexes
+     where schemaname = 'public' and tablename = 'wallets' and indexname = 'wallets_space_id_id_key' $$,
+  $$ values ('wallets_space_id_id_key', 'CREATE UNIQUE INDEX wallets_space_id_id_key ON public.wallets USING btree (space_id, id)') $$,
+  'wallets_space_id_id_key leads with (space_id, id)'
 );
 
 insert into auth.users (id, email) values

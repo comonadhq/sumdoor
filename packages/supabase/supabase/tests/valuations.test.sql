@@ -5,7 +5,7 @@ set search_path = extensions, public;
 grant usage on schema extensions to nech_api;
 grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
 
-select plan(29);
+select plan(30);
 
 select has_table('public', 'valuations', 'public.valuations exists');
 select columns_are(
@@ -17,6 +17,12 @@ select col_is_pk(
   'public', 'valuations',
   array['space_id', 'account_id', 'date'],
   'valuations primary key is (space_id, account_id, date)'
+);
+select results_eq(
+  $$ select indexname::text collate "default", indexdef from pg_indexes
+     where schemaname = 'public' and tablename = 'valuations' and indexname = 'valuations_pkey' $$,
+  $$ values ('valuations_pkey', 'CREATE UNIQUE INDEX valuations_pkey ON public.valuations USING btree (space_id, account_id, date)') $$,
+  'valuations_pkey leads with (space_id, account_id, date)'
 );
 select ok(
   (select relrowsecurity and relforcerowsecurity from pg_class where oid = 'public.valuations'::regclass),

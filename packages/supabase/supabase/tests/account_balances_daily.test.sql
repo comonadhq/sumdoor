@@ -5,7 +5,7 @@ set search_path = extensions, public;
 grant usage on schema extensions to nech_api;
 grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
 
-select plan(30);
+select plan(31);
 
 select has_table('public', 'account_balances_daily', 'public.account_balances_daily exists');
 select columns_are(
@@ -17,6 +17,12 @@ select col_is_pk(
   'public', 'account_balances_daily',
   array['space_id', 'account_id', 'date'],
   'account_balances_daily primary key is (space_id, account_id, date)'
+);
+select results_eq(
+  $$ select indexname::text collate "default", indexdef from pg_indexes
+     where schemaname = 'public' and tablename = 'account_balances_daily' and indexname = 'account_balances_daily_pkey' $$,
+  $$ values ('account_balances_daily_pkey', 'CREATE UNIQUE INDEX account_balances_daily_pkey ON public.account_balances_daily USING btree (space_id, account_id, date)') $$,
+  'account_balances_daily_pkey leads with (space_id, account_id, date)'
 );
 select ok(
   (select relrowsecurity and relforcerowsecurity from pg_class where oid = 'public.account_balances_daily'::regclass),
