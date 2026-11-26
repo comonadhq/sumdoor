@@ -5,7 +5,7 @@ set search_path = extensions, public;
 grant usage on schema extensions to nech_api;
 grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
 
-select plan(24);
+select plan(25);
 
 select has_table('public', 'valuations', 'public.valuations exists');
 select columns_are(
@@ -135,6 +135,11 @@ select throws_ok(
      select space_id, 'aaaaaaaa-4000-4000-8000-000000000001', date '2026-10-02', 42500000, 'USD', 'current_anchor'
      from val_actor where who = 'owner' $$,
   '23503', null, 'I12_account_identity_and_currency: Valuation in another currency than its Account fails 23503'
+);
+select fk_ok(
+  'public', 'valuations', 'currency',
+  'public', 'currencies', 'code',
+  'valuations.currency references public.currencies(code) directly'
 );
 select throws_ok(
   $$ insert into public.valuations (space_id, account_id, date, value_minor, currency, kind)

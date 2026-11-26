@@ -5,7 +5,7 @@ set search_path = extensions, public;
 grant usage on schema extensions to nech_api;
 grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
 
-select plan(25);
+select plan(26);
 
 select has_table('public', 'account_balances_daily', 'public.account_balances_daily exists');
 select columns_are(
@@ -136,6 +136,11 @@ select throws_ok(
      select space_id, 'aaaaaaaa-3000-4000-8000-000000000001', date '2026-10-02', 120000, 'USD', 'provider'
      from abd_actor where who = 'owner' $$,
   '23503', null, 'I12_account_identity_and_currency: Daily balance in another currency than its Account fails 23503'
+);
+select fk_ok(
+  'public', 'account_balances_daily', 'currency',
+  'public', 'currencies', 'code',
+  'account_balances_daily.currency references public.currencies(code) directly'
 );
 select throws_ok(
   $$ insert into public.account_balances_daily (space_id, account_id, date, balance_minor, currency, source)
