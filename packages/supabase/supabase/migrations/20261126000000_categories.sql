@@ -195,6 +195,9 @@ set search_path = ''
 as $$
 declare
   parent_space uuid;
+  ancestor_id uuid;
+  next_parent uuid;
+  visited uuid[];
 begin
   if tg_op = 'UPDATE' and new.space_id is distinct from old.space_id then
     if new.space_id is not null and exists (
@@ -222,9 +225,11 @@ begin
       using errcode = '23514';
   end if;
 
-  select c.space_id into parent_space
+  select c.space_id, c.parent_id
+    into parent_space, next_parent
   from public.categories c
-  where c.id = new.parent_id;
+  where c.id = new.parent_id
+  for share;
 
   if not found then
     return new;
@@ -240,22 +245,27 @@ begin
       using errcode = '23514';
   end if;
 
-  if exists (
-    with recursive ancestors (id, parent_id) as (
-      select c.id, c.parent_id
-      from public.categories c
-      where c.id = new.parent_id
-      union all
-      select p.id, p.parent_id
-      from public.categories p
-      join ancestors a on (p.id = a.parent_id)
-      where a.parent_id is not null
-    ) cycle id set is_cycle using path
-    select 1 from ancestors where id = new.id and not is_cycle
-  ) then
-    raise exception 'categories: a Category cannot be its own ancestor'
-      using errcode = '23514';
-  end if;
+  visited := array[new.parent_id];
+  ancestor_id := next_parent;
+  while ancestor_id is not null loop
+    if ancestor_id = new.id then
+      raise exception 'categories: a Category cannot be its own ancestor'
+        using errcode = '23514';
+    end if;
+    if ancestor_id = any (visited) then
+      exit;
+    end if;
+    visited := array_append(visited, ancestor_id);
+    select c.parent_id
+      into next_parent
+    from public.categories c
+    where c.id = ancestor_id
+    for share;
+    if not found then
+      exit;
+    end if;
+    ancestor_id := next_parent;
+  end loop;
 
   return new;
 end;
@@ -285,7 +295,8 @@ declare
 begin
   select c.space_id into target_space
   from public.categories c
-  where c.id = new.category_id;
+  where c.id = new.category_id
+  for share;
 
   if found and target_space is not null then
     raise exception 'category_mappings: category_id must reference a global Category'

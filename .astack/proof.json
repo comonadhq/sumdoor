@@ -67,6 +67,11 @@
       "modelRefs": ["TaxRulePairingSound"]
     },
     {
+      "path": "packages/db/src/categories-lineage.test.ts",
+      "obligation": "B10-CATEGORIES-LINEAGE",
+      "modelRefs": ["NoCrossSpaceOrGlobalToSpaceParent", "NoCategoryCycle"]
+    },
+    {
       "path": "packages/db/src/vocabularies.ts",
       "obligation": "B10-VOCABULARIES",
       "modelRefs": ["TaxRulePairingSound"]
