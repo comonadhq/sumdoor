@@ -5,7 +5,7 @@ set search_path = extensions, public;
 grant usage on schema extensions to nech_api;
 grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
 
-select plan(28);
+select plan(29);
 
 select has_table('public', 'category_mappings', 'public.category_mappings exists');
 select columns_are(
@@ -84,6 +84,19 @@ select throws_ok(
   $$ insert into public.category_mappings (provider, provider_code, country, category_id, match)
      values ('plaid_pfc_v2', 'ZZ_SPACE_TARGET', null, 'bbbbbbbb-0100-4000-8000-000000000100', 'exact') $$,
   '23514', null, 'a mapping that names a Space Category fails 23514 as the table owner'
+);
+select throws_ok(
+  $$ with mapped as (
+       insert into public.category_mappings (provider, provider_code, country, category_id, match)
+       values ('mcc', 'ZZ_CTE_SPACE', null, 'bbbbbbbb-0101-4000-8000-000000000101', 'exact')
+       returning category_id
+     )
+     insert into public.categories (id, space_id, name)
+     select 'bbbbbbbb-0101-4000-8000-000000000101', id, 'ZZ CTE Space'
+     from public.spaces
+     where owner_id = '11111111-1111-4111-8111-111111111111'
+       and exists (select 1 from mapped) $$,
+  '23514', null, 'writable CTE mapping before Space Category insert fails 23514'
 );
 select throws_ok(
   $$ delete from public.categories where id = 'aaaaaaaa-0100-4000-8000-000000000100' $$,

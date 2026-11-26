@@ -217,7 +217,7 @@ begin
   end if;
 
   if new.parent_id is null then
-    return new;
+    return null;
   end if;
 
   if new.parent_id = new.id then
@@ -232,7 +232,7 @@ begin
   for share;
 
   if not found then
-    return new;
+    return null;
   end if;
 
   if new.space_id is null and parent_space is not null then
@@ -267,17 +267,17 @@ begin
     ancestor_id := next_parent;
   end loop;
 
-  return new;
+  return null;
 end;
 $$;
 
 comment on function private.categories_lineage() is
-  'BEFORE INSERT OR UPDATE on public.categories: enforces global-to-global and same-Space parent lineage and prevents cycles (23514).';
+  'AFTER INSERT OR UPDATE on public.categories: enforces global-to-global and same-Space parent lineage and prevents cycles (23514).';
 
 revoke all on function private.categories_lineage() from public;
 
 create trigger categories_lineage
-  before insert or update of parent_id, space_id on public.categories
+  after insert or update of parent_id, space_id on public.categories
   for each row execute function private.categories_lineage();
 
 create trigger categories_broadcast
@@ -303,15 +303,15 @@ begin
       using errcode = '23514';
   end if;
 
-  return new;
+  return null;
 end;
 $$;
 
 comment on function private.category_mappings_lineage() is
-  'BEFORE INSERT OR UPDATE on public.category_mappings: enforces that category_id references a global Category (23514).';
+  'AFTER INSERT OR UPDATE on public.category_mappings: enforces that category_id references a global Category (23514).';
 
 revoke all on function private.category_mappings_lineage() from public;
 
 create trigger category_mappings_lineage
-  before insert or update of category_id on public.category_mappings
+  after insert or update of category_id on public.category_mappings
   for each row execute function private.category_mappings_lineage();

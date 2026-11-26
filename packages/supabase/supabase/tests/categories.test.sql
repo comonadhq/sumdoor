@@ -5,7 +5,7 @@ set search_path = extensions, public;
 grant usage on schema extensions to nech_api;
 grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
 
-select plan(85);
+select plan(88);
 
 select has_table('public', 'categories', 'public.categories exists');
 select columns_are(
@@ -512,7 +512,35 @@ select throws_ok(
      where id = 'bbbbbbbb-0020-4000-8000-000000000020' $$,
   '23514', null, 'authenticated: a row naming a descendant as parent is refused (23514)'
 );
+select throws_ok(
+  $$ update public.categories
+     set parent_id = case id
+       when 'bbbbbbbb-0020-4000-8000-000000000020' then 'bbbbbbbb-0010-4000-8000-000000000010'::uuid
+       when 'bbbbbbbb-0010-4000-8000-000000000010' then 'bbbbbbbb-0020-4000-8000-000000000020'::uuid
+     end
+     where id in ('bbbbbbbb-0020-4000-8000-000000000020', 'bbbbbbbb-0010-4000-8000-000000000010') $$,
+  '23514', null, 'authenticated: single-statement multi-row UPDATE cycle is refused (23514)'
+);
+select throws_ok(
+  $$ insert into public.categories (id, space_id, parent_id, name)
+     select v.id, a.space_id, v.parent_id, v.name
+     from cat_actor a
+     cross join (values
+       ('bbbbbbbb-0030-4000-8000-000000000030'::uuid, 'bbbbbbbb-0031-4000-8000-000000000031'::uuid, 'Multi Insert A'),
+       ('bbbbbbbb-0031-4000-8000-000000000031'::uuid, 'bbbbbbbb-0030-4000-8000-000000000030'::uuid, 'Multi Insert B')
+     ) v(id, parent_id, name)
+     where a.who = 'owner' $$,
+  '23514', null, 'authenticated: single-statement multi-row INSERT cycle is refused (23514)'
+);
 reset role;
+
+select throws_ok(
+  $$ insert into public.categories (id, space_id, parent_id, slug, name, labels)
+     values
+       ('aaaaaaaa-0032-4000-8000-000000000032', null, 'bbbbbbbb-0032-4000-8000-000000000032', 'zz-multi-global-child', null, '{"en-GB":"Bad"}'::jsonb),
+       ('bbbbbbbb-0032-4000-8000-000000000032', (select space_id from cat_actor where who = 'owner'), null, 'multi-space-parent', 'Multi Space Parent', null) $$,
+  '23514', null, 'owner: single-statement multi-row INSERT global child before Space parent is refused (23514)'
+);
 
 select throws_ok(
   $$ delete from public.categories where id = 'bbbbbbbb-0020-4000-8000-000000000020' $$,
