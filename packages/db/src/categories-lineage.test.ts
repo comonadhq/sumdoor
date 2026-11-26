@@ -29,6 +29,22 @@ function postgresErrorCode(reason: unknown): string {
   return "";
 }
 
+async function waitForLockOrSettle(pid: number, settled: () => boolean): Promise<boolean> {
+  const deadline = Date.now() + 2000;
+  while (Date.now() < deadline && !settled()) {
+    const rows = await admin<{ wait_event_type: string | null }[]>`
+      select wait_event_type from pg_stat_activity where pid = ${pid}
+    `;
+    if (rows[0]?.wait_event_type === "Lock") {
+      return true;
+    }
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 5);
+    });
+  }
+  return false;
+}
+
 beforeAll(async () => {
   admin = postgres(DATABASE_URL, { max: 1, onnotice: () => {}, connect_timeout: 5 });
   connA = postgres(DATABASE_URL, { max: 1, onnotice: () => {}, connect_timeout: 5 });
@@ -68,28 +84,37 @@ describe("categories lineage concurrency (READ COMMITTED)", () => {
       expect(catA).not.toBe("");
       expect(catB).not.toBe("");
 
+      const readyB = Promise.withResolvers<number>();
       const updatedA = Promise.withResolvers<void>();
-      const updatedB = Promise.withResolvers<void>();
+      let bSettled = false;
 
       const txA = connA.begin(async (tx) => {
-        await tx`select set_config('request.jwt.claims', ${claims}, true)`;
-        await tx`set local role authenticated`;
-        await tx`update public.categories set parent_id = ${catB} where id = ${catA}`;
-        updatedA.resolve();
-        await Promise.race([
-          updatedB.promise,
-          new Promise<void>((resolve) => {
-            setTimeout(resolve, 150);
-          }),
-        ]);
+        try {
+          const pidB = await readyB.promise;
+          await tx`select set_config('request.jwt.claims', ${claims}, true)`;
+          await tx`set local role authenticated`;
+          await tx`update public.categories set parent_id = ${catB} where id = ${catA}`;
+          updatedA.resolve();
+          const blocked = await waitForLockOrSettle(pidB, () => bSettled);
+          expect(blocked).toBe(true);
+        } finally {
+          updatedA.resolve();
+        }
       });
 
       const txB = connB.begin(async (tx) => {
-        await updatedA.promise;
-        await tx`select set_config('request.jwt.claims', ${claims}, true)`;
-        await tx`set local role authenticated`;
-        await tx`update public.categories set parent_id = ${catA} where id = ${catB}`;
-        updatedB.resolve();
+        try {
+          const pidRows = await tx<{ pid: number }[]>`select pg_backend_pid() as pid`;
+          const pidB = pidRows[0]?.pid ?? 0;
+          await tx`select set_config('request.jwt.claims', ${claims}, true)`;
+          await tx`set local role authenticated`;
+          readyB.resolve(pidB);
+          await updatedA.promise;
+          await tx`update public.categories set parent_id = ${catA} where id = ${catB}`;
+        } finally {
+          readyB.resolve(0);
+          bSettled = true;
+        }
       });
 
       const results = await Promise.allSettled([txA, txB]);
