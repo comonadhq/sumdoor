@@ -5,7 +5,7 @@ set search_path = extensions, public;
 grant usage on schema extensions to nech_api;
 grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
 
-select plan(51);
+select plan(53);
 
 select has_table('public', 'accounts', 'public.accounts exists');
 select columns_are(
@@ -65,13 +65,19 @@ select ok(
   'private.account_identifiers enables and forces row level security'
 );
 select ok(
-  (select count(*) = 1 from pg_policy p
-   where p.polrelid = 'private.account_identifiers'::regclass
-     and not p.polpermissive and p.polcmd = '*'
-     and p.polroles = array['authenticated'::regrole::oid]
-     and pg_get_expr(p.polqual, p.polrelid) = 'private.is_aal2()'
-     and pg_get_expr(p.polwithcheck, p.polrelid) = 'private.is_aal2()'),
-  'private.account_identifiers carries one restrictive private.is_aal2() policy'
+  (select count(*) = 1 from pg_policy where polrelid = 'private.account_identifiers'::regclass)
+  and (select count(*) = 1 from pg_policy p
+       where p.polrelid = 'private.account_identifiers'::regclass
+         and not p.polpermissive and p.polcmd = '*'
+         and p.polroles = array['authenticated'::regrole::oid]
+         and pg_get_expr(p.polqual, p.polrelid) = 'private.is_aal2()'
+         and pg_get_expr(p.polwithcheck, p.polrelid) = 'private.is_aal2()'),
+  'private.account_identifiers carries solely one restrictive private.is_aal2() policy'
+);
+select is(
+  (select count(*)::int from pg_trigger
+   where tgrelid = 'private.account_identifiers'::regclass and not tgisinternal),
+  0, 'private.account_identifiers attaches no non-internal triggers (no broadcast trigger)'
 );
 select results_eq(
   $$ select a.attname::text collate "default", col_description('private.account_identifiers'::regclass, a.attnum)
@@ -348,6 +354,11 @@ select lives_ok(
   'nech_service holds SELECT, INSERT, UPDATE and DELETE on accounts'
 );
 reset role;
+
+select is(
+  (select count(*)::int from realtime.messages where payload ->> 'table' = 'account_identifiers'),
+  0, 'private.account_identifiers write emits zero realtime.messages rows'
+);
 
 set local role nech_jobs;
 select lives_ok(
