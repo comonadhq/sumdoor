@@ -101,7 +101,9 @@ jobs:
       - name: supabase db start
         if: ${{ !cancelled() }}
         working-directory: packages/supabase
-        run: supabase db start
+        run: |
+          supabase stop --no-backup
+          supabase db start
       # A fresh runner initialises from the migrations; the reset proves they also replay with the seed.
       - name: supabase db reset
         if: ${{ !cancelled() }}
