@@ -24,7 +24,7 @@ env:
 
 jobs:
   check:
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -101,7 +101,9 @@ jobs:
       - name: supabase db start
         if: ${{ !cancelled() }}
         working-directory: packages/supabase
-        run: supabase db start
+        run: |
+          supabase stop --no-backup
+          supabase db start
       # A fresh runner initialises from the migrations; the reset proves they also replay with the seed.
       - name: supabase db reset
         if: ${{ !cancelled() }}
@@ -160,3 +162,9 @@ jobs:
         if: ${{ !cancelled() }}
         working-directory: packages/supabase
         run: supabase test db
+      - name: supabase stop
+        if: always()
+        run: |
+          if [ -f packages/supabase/supabase/config.toml ] && command -v supabase >/dev/null; then
+            supabase stop --no-backup --workdir packages/supabase
+          fi

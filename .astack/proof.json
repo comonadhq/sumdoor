@@ -1,146 +1,60 @@
 {
   "version": 1,
-  "change": "B10/S1 Categories, provider category mappings, multi-market schema, util.tax_year, RLS, and pgTAP",
-  "base": "6287ec7f118d23d5caa8151d08d876526afd0aa7",
+  "change": "S0 Switch GitHub Actions workflows to self-hosted runner with always-run Supabase teardown",
+  "base": "20d8fb7e69feff3a4d0b99a37fa77c9b0247fbf9",
   "scope": [
     {
+      "path": ".astack/actions/proof/action.yml",
+      "obligation": "CI-RUNNER",
+      "modelRefs": ["AdmittedJobIsSelfHosted"]
+    },
+    {
       "path": ".astack/proof.json",
-      "obligation": "B10-CATEGORIES-LINEAGE",
-      "modelRefs": [
-        "NoCrossSpaceOrGlobalToSpaceParent",
-        "NoCategoryCycle",
-        "MappingsTargetGlobalsOnly",
-        "TaxRulePairingSound"
-      ]
+      "obligation": "CI-RUNNER",
+      "modelRefs": ["AdmittedJobIsSelfHosted", "CleanAfterFinish"]
     },
     {
-      "path": "formal/b10-categories-schema/*",
-      "obligation": "B10-CATEGORIES-LINEAGE",
-      "modelRefs": [
-        "NoCrossSpaceOrGlobalToSpaceParent",
-        "NoCategoryCycle",
-        "MappingsTargetGlobalsOnly",
-        "TaxRulePairingSound"
-      ]
+      "path": "formal/self-hosted-runner/*",
+      "obligation": "CI-RUNNER",
+      "modelRefs": ["AdmittedJobIsSelfHosted", "CleanAfterFinish"]
     },
     {
-      "path": "packages/supabase/supabase/schemas/30_categories.sql",
-      "obligation": "B10-CATEGORIES-LINEAGE",
-      "modelRefs": [
-        "NoCrossSpaceOrGlobalToSpaceParent",
-        "NoCategoryCycle",
-        "MappingsTargetGlobalsOnly"
-      ]
+      "path": ".github/workflows/check.yml",
+      "obligation": "CI-CLEANUP",
+      "modelRefs": ["AdmittedJobIsSelfHosted", "CleanAfterFinish"]
     },
     {
-      "path": "packages/supabase/supabase/migrations/20261126000000_categories.sql",
-      "obligation": "B10-CATEGORIES-LINEAGE",
-      "modelRefs": [
-        "NoCrossSpaceOrGlobalToSpaceParent",
-        "NoCategoryCycle",
-        "MappingsTargetGlobalsOnly"
-      ]
+      "path": "tooling/workflow-runners.ts",
+      "obligation": "CI-RUNNER",
+      "modelRefs": ["AdmittedJobIsSelfHosted"]
     },
     {
-      "path": "packages/supabase/supabase/schemas/31_markets.sql",
-      "obligation": "B10-MARKETS-TAX-YEAR",
-      "modelRefs": ["TaxRulePairingSound"]
-    },
-    {
-      "path": "packages/supabase/supabase/migrations/20261126000100_markets.sql",
-      "obligation": "B10-MARKETS-TAX-YEAR",
-      "modelRefs": ["TaxRulePairingSound"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/*",
-      "obligation": "B10-CATEGORIES-LINEAGE",
-      "modelRefs": [
-        "NoCrossSpaceOrGlobalToSpaceParent",
-        "NoCategoryCycle",
-        "MappingsTargetGlobalsOnly",
-        "TaxRulePairingSound"
-      ]
-    },
-    {
-      "path": "packages/supabase/src/types/db.generated.ts",
-      "obligation": "B10-VOCABULARIES",
-      "modelRefs": ["TaxRulePairingSound"]
-    },
-    {
-      "path": "packages/db/src/categories-lineage.test.ts",
-      "obligation": "B10-CATEGORIES-LINEAGE",
-      "modelRefs": ["NoCrossSpaceOrGlobalToSpaceParent", "NoCategoryCycle"]
-    },
-    {
-      "path": "packages/db/src/vocabularies.ts",
-      "obligation": "B10-VOCABULARIES",
-      "modelRefs": ["TaxRulePairingSound"]
-    },
-    {
-      "path": "packages/db/src/vocabularies.test.ts",
-      "obligation": "B10-VOCABULARIES",
-      "modelRefs": ["TaxRulePairingSound"]
-    },
-    {
-      "path": "packages/db/src/schema/*",
-      "obligation": "B10-VOCABULARIES",
-      "modelRefs": ["NoCrossSpaceOrGlobalToSpaceParent", "TaxRulePairingSound"]
-    },
-    {
-      "path": "docs/PRIVACY.md",
-      "obligation": "B10-CATEGORIES-LINEAGE",
-      "modelRefs": ["NoCrossSpaceOrGlobalToSpaceParent"]
-    },
-    {
-      "path": "docs/adr/0005-trigger-jobs-over-api-services-one-migration-runner-per-runtime-secrets.md",
-      "obligation": "B10-CATEGORIES-LINEAGE",
-      "modelRefs": ["NoCrossSpaceOrGlobalToSpaceParent"]
+      "path": "tooling/toolchain.test.ts",
+      "obligation": "CI-RUNNER",
+      "modelRefs": ["AdmittedJobIsSelfHosted", "CleanAfterFinish"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "B10-CATEGORIES-LINEAGE",
-      "modelRefs": [
-        "NoCrossSpaceOrGlobalToSpaceParent",
-        "NoCategoryCycle",
-        "MappingsTargetGlobalsOnly",
-        "TaxRulePairingSound"
-      ]
-    },
-    {
-      "path": "docs/product/blocks/B10.md",
-      "obligation": "B10-CATEGORIES-LINEAGE",
-      "modelRefs": ["NoCrossSpaceOrGlobalToSpaceParent", "TaxRulePairingSound"]
-    },
-    {
-      "path": "docs/product/pending/alex-b10-s1-categories-markets-schema.md",
-      "obligation": "B10-VOCABULARIES",
-      "modelRefs": ["TaxRulePairingSound"]
+      "obligation": "CI-RUNNER",
+      "modelRefs": ["AdmittedJobIsSelfHosted", "CleanAfterFinish"]
     }
   ],
   "domain": {
-    "context": "Enrichment — merchants, names, categories, rules",
+    "context": "Programme gates",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "packages/db/src/schema/categories.ts",
-      "symbol": "categories"
+      "path": "tooling/workflow-runners.ts",
+      "symbol": "checkWorkflowRunners"
     },
-    "terms": ["Category", "Category mapping", "Space", "Flow type"],
+    "terms": ["Gate run"],
     "invariants": [
       {
-        "name": "NoCrossSpaceOrGlobalToSpaceParent",
-        "modelRef": "NoCrossSpaceOrGlobalToSpaceParent"
+        "name": "AdmittedJobIsSelfHosted",
+        "modelRef": "AdmittedJobIsSelfHosted"
       },
       {
-        "name": "NoCategoryCycle",
-        "modelRef": "NoCategoryCycle"
-      },
-      {
-        "name": "MappingsTargetGlobalsOnly",
-        "modelRef": "MappingsTargetGlobalsOnly"
-      },
-      {
-        "name": "TaxRulePairingSound",
-        "modelRef": "TaxRulePairingSound"
+        "name": "CleanAfterFinish",
+        "modelRef": "CleanAfterFinish"
       }
     ],
     "adrs": [
@@ -150,8 +64,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b10-categories-schema/spec-drift.json",
-      "criteria": ["B10-CATEGORIES-LINEAGE", "B10-MARKETS-TAX-YEAR", "B10-VOCABULARIES"]
+      "matrix": "formal/self-hosted-runner/spec-drift.json",
+      "criteria": ["CI-RUNNER", "CI-CLEANUP"]
     }
   },
   "category": {
@@ -160,149 +74,129 @@
     },
     "objects": [
       {
-        "name": "CategoryFlowTypeDefault",
+        "name": "WorkflowJob",
         "link": {
-          "path": "packages/db/src/vocabularies.ts",
-          "symbol": "CategoryFlowTypeDefault"
+          "path": "tooling/workflow-runners.ts",
+          "symbol": "WorkflowJob"
         }
       },
       {
-        "name": "TaxRuleKind",
+        "name": "RunnerVerdict",
         "link": {
-          "path": "packages/db/src/vocabularies.ts",
-          "symbol": "TaxRuleKind"
+          "path": "tooling/workflow-runners.ts",
+          "symbol": "RunnerVerdict"
         }
       }
     ],
     "arrows": [
       {
-        "name": "categories",
-        "from": "CategoryFlowTypeDefault",
-        "to": "TaxRuleKind",
+        "name": "checkWorkflowRunners",
+        "from": "WorkflowJob",
+        "to": "RunnerVerdict",
         "link": {
-          "path": "packages/db/src/schema/categories.ts",
-          "symbol": "categories"
+          "path": "tooling/workflow-runners.ts",
+          "symbol": "checkWorkflowRunners"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Structural equality on derived Drizzle table definitions, vocabulary tuples, and PostgreSQL catalog CHECK/FK/RLS constraints.",
+    "equality": "Structural equality on WorkflowJob lists and RunnerVerdict discriminated unions.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "Derived Drizzle schema descriptors and vocabulary tuples declare no custom composition, functor, or monad."
+        "reason": "Pure runner-policy validators introduce no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "Derived Drizzle schema descriptors and vocabulary tuples declare no custom composition, functor, or monad."
+        "reason": "Pure runner-policy validators introduce no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "Derived Drizzle schema descriptors and vocabulary tuples declare no custom composition, functor, or monad."
+        "reason": "Pure runner-policy validators introduce no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "Derived Drizzle schema descriptors and vocabulary tuples declare no custom composition, functor, or monad."
+        "reason": "Pure runner-policy validators introduce no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "Derived Drizzle schema descriptors and vocabulary tuples declare no custom composition, functor, or monad."
+        "reason": "Pure runner-policy validators introduce no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "Derived Drizzle schema descriptors and vocabulary tuples declare no custom composition, functor, or monad."
+        "reason": "Pure runner-policy validators introduce no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "Derived Drizzle schema descriptors and vocabulary tuples declare no custom composition, functor, or monad."
+        "reason": "Pure runner-policy validators introduce no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "Derived Drizzle schema descriptors and vocabulary tuples declare no custom composition, functor, or monad."
+        "reason": "Pure runner-policy validators introduce no custom composition, functor, or monad."
       }
     ],
-    "typedWitness": "packages/db/src/vocabularies.test.ts"
+    "typedWitness": "tooling/toolchain.test.ts"
   },
   "abstraction": {
-    "hides": "PostgreSQL SECURITY DEFINER lineage triggers, immutable slug trigger, FORCE RLS policies, partial/expression unique indexes, and data-driven tax-year calculation behind derived Drizzle table descriptors and typed vocabulary tuples.",
+    "hides": "YAML workflow parsing, runs-on string/array/object label inspection, and GitHub Actions step ordering behind checkWorkflowRunners and toolchain.test.ts.",
     "callersKnow": [
-      "Global Categories only parent under global Categories, Space Categories only parent under global or same-Space Categories, and cycles are impossible.",
-      "category_mappings targets only global Categories and cannot be written by any runtime role.",
-      "tax_rules pairs allowance rules with positive limit_minor and non-XXX currency and pairs attribution rules with non-null attribution and null money fields."
+      "Every non-reusable GitHub Actions job in .github/workflows/ must include self-hosted in runs-on.",
+      "check.yml stops the local Supabase containers under if: always() after tests complete."
     ],
-    "deletionTest": "Removing the same-Space lineage guard in private.categories_lineage() permits a Space Category to attach under another Space's Category across tenant boundaries.",
+    "deletionTest": "Removing the IsSelfHosted(r) guard in AdmitJob permits admitting ubuntu-latest jobs to CI.",
     "alternatives": [
       {
-        "name": "Enforce Category parent lineage only in API services without database triggers",
-        "rejectedBecause": "B10/S1 contracts and ADR 0009 require database-level lineage invariants binding every role, including the table owner and seed migrations."
+        "name": "Edit only check.yml without an automated workflow-runner policy test",
+        "rejectedBecause": "Later workflows added by B03/B04/B06 could silently default back to ubuntu-latest and fail on hosted runner billing limits."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "packages/db/src/schema/categories.ts",
-          "symbol": "categories"
+          "path": "tooling/workflow-runners.ts",
+          "symbol": "checkWorkflowRunners"
         },
-        "modelAction": "SetParent"
-      },
-      {
-        "concrete": {
-          "path": "packages/db/src/schema/categories.ts",
-          "symbol": "categoryMappings"
-        },
-        "modelAction": "AttachMapping"
-      },
-      {
-        "concrete": {
-          "path": "packages/db/src/schema/markets.ts",
-          "symbol": "taxRules"
-        },
-        "modelAction": "WriteTaxRule"
+        "modelAction": "AdmitJob"
       }
     ],
     "omitted": [
-      "Column-level UPDATE grants, Realtime broadcast isolation, Space auth-user cascade through ON DELETE NO ACTION foreign keys, word-for-word column purpose comments, non-ASCII case folding, and util.tax_year boundary dates are verified directly by pgTAP against PostgreSQL."
+      "Actual GitHub Actions runner assignment, Docker container execution on the self-hosted host, Supabase CLI binary availability, and the 1-runner-per-Docker-host serialization assumption for project_id \"nech\" on port 54822 are verified directly by running check.yml live on the self-hosted runner."
     ]
   },
   "model": {
-    "module": "formal/b10-categories-schema/CategoryLineageAndTaxYear.tla",
-    "config": "formal/b10-categories-schema/CategoryLineageAndTaxYear.cfg",
+    "module": "formal/self-hosted-runner/SelfHostedRunner.tla",
+    "config": "formal/self-hosted-runner/SelfHostedRunner.cfg",
     "dependencies": [],
     "bounds": [
-      "Five category nodes spanning global (g1, g2), space1 (s1a, s1b), and space2 (s2a), plus all 32 boolean combinations of tax_rules (kind, limit, currency, attribution, currencyIsXXX)."
+      "Seven runner spec classes (self-hosted, self-hosted-list, self-hosted-object, group-only, ubuntu-latest, missing, empty-inventory), five lifecycle phases (idle, admitted, running, teardown, done), and three job outcomes (pass, fail, cancel)."
     ],
     "fairness": [],
-    "invariants": [
-      "TypeOK",
-      "NoCrossSpaceOrGlobalToSpaceParent",
-      "NoCategoryCycle",
-      "MappingsTargetGlobalsOnly",
-      "TaxRulePairingSound"
-    ],
+    "invariants": ["TypeOK", "AdmittedJobIsSelfHosted", "CleanAfterFinish"],
     "properties": []
   },
   "negative": {
-    "file": "formal/b10-categories-schema/CategoryLineageAndTaxYear.tla",
-    "action": "SetParent",
-    "original": "       /\\ (Owner(child) # \"global\" => Owner(par) \\in {\"global\", Owner(child)})))",
-    "replacement": "       /\\ TRUE))",
-    "defect": "Removing the same-Space parent check allows a Space Category to parent under another Space's Category.",
+    "file": "formal/self-hosted-runner/SelfHostedRunner.tla",
+    "action": "AdmitJob",
+    "original": "  /\\ IsSelfHosted(r)",
+    "replacement": "  /\\ TRUE",
+    "defect": "Removing the self-hosted runner check admits ubuntu-latest and missing-runner workflow jobs.",
     "expect": {
       "kind": "invariant",
-      "name": "NoCrossSpaceOrGlobalToSpaceParent"
+      "name": "AdmittedJobIsSelfHosted"
     }
   },
   "limits": [
-    "Finite safety model verifies global/Space parent lineage, acyclicity over 5 nodes, global-only mapping targets, and tax_rules allowance/attribution field pairing.",
-    "PostgreSQL RLS policies, column-level grants, Space cascade semantics, unique indexes, util.tax_year date boundaries, and schema drift parity are verified directly by pgTAP, vocabularies.test.ts, and schema:drift."
+    "Finite safety model verifies self-hosted runner admission gating and post-run database teardown across pass, fail, and cancel outcomes (including early cancellation before database start).",
+    "Fixed project_id \"nech\" and port 54822 assume one runner daemon per Docker host; running multiple concurrent runner daemons on one Docker host requires per-runner --workdir port isolation.",
+    "Actual workflow YAML parsing, step ordering, and live runner execution are verified by tooling/toolchain.test.ts and the live check.yml run on the org self-hosted runner."
   ]
 }

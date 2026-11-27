@@ -241,6 +241,14 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `formal/b10-categories-schema/spec-drift.json` links the implementation controls.
 > They use structural equality and introduce no custom composition, functor, or monad.
 
+> **Note 2026-11-27, S0 — Self-hosted GitHub Actions runner policy.**
+> Source: `formal/self-hosted-runner/contract.md` and `tooling/workflow-runners.ts`.
+> `inspectWorkflowFile` maps `(file, yamlText)` to `WorkflowInspection`, `hasSelfHostedLabel` maps `unknown` to `boolean`, and `checkWorkflowFiles` and `checkWorkflowRunners` map workflow inputs to `RunnerVerdict` without I/O effects.
+> `tooling/toolchain.test.ts` is their compiled typed witness.
+> The selected model is `formal/self-hosted-runner/SelfHostedRunner.tla` with `formal/self-hosted-runner/SelfHostedRunner.cfg`, checking `AdmittedJobIsSelfHosted` and `CleanAfterFinish`.
+> `formal/self-hosted-runner/spec-drift.json` links the implementation controls.
+> They use structural equality and introduce no custom composition, functor, or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -322,6 +330,12 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > `categories`, `categoryMappings`, and `taxRules` correspond to `SetParent`, `AttachMapping`, and `WriteTaxRule`, and preserve `NoCrossSpaceOrGlobalToSpaceParent`, `NoCategoryCycle`, `MappingsTargetGlobalsOnly`, and `TaxRulePairingSound`.
 > `formal/b10-categories-schema/CategoryLineageAndTaxYear.tla`, `formal/b10-categories-schema/CategoryLineageAndTaxYear.cfg`, and `formal/b10-categories-schema/spec-drift.json` record the finite correspondence and controls.
 > ADR 0012 D1, ADR 0012 D7, ADR 0012 D8, ADR 0013 D3, ADR 0009 D8, and ADR 0005 D3 govern the Categories and multi-market schema; §D4 above ratified those records, which stay Proposed.
+
+> **Note 2026-11-27, S0 — Self-hosted GitHub Actions runner policy.**
+> Source: `formal/self-hosted-runner/contract.md` and `tooling/workflow-runners.ts`.
+> `checkWorkflowFiles` and `checkWorkflowRunners` correspond to `AdmitJob`, and the `supabase stop` `if: always()` step in `.github/workflows/check.yml` corresponds to `Teardown`, preserving `AdmittedJobIsSelfHosted` and `CleanAfterFinish`.
+> `formal/self-hosted-runner/SelfHostedRunner.tla`, `formal/self-hosted-runner/SelfHostedRunner.cfg`, and `formal/self-hosted-runner/spec-drift.json` record the finite correspondence and controls.
+> ADR 0010 D4 governs the gate proof record.
 
 The candidate and input comparisons represent evidence drift.
 The before and after inventories represent the preservation duty of §D6.
