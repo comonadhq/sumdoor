@@ -892,13 +892,17 @@ describe("check 1: the CLI as a child process", () => {
         signal: liveAbort.signal,
       }),
     );
-    const deadline = Date.now() + 2_000;
-    while (!existsSync(pidFile) && Date.now() < deadline) {
-      await Bun.sleep(10);
+    let outcome: { value?: string[]; error?: string };
+    try {
+      const deadline = Date.now() + 2_000;
+      while (!existsSync(pidFile) && Date.now() < deadline) {
+        await Bun.sleep(10);
+      }
+      expect(existsSync(pidFile)).toBe(true);
+    } finally {
+      liveAbort.abort();
+      outcome = await pending;
     }
-    expect(existsSync(pidFile)).toBe(true);
-    liveAbort.abort();
-    const outcome = await pending;
     const message = outcome.error ?? "";
     const kept = /the scratch copy is kept at (\S+):/.exec(message)?.[1] ?? "";
     if (kept) dirs.push(kept);
