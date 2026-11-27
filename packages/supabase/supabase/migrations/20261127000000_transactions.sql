@@ -69,7 +69,7 @@ create table public.transactions (
     (base_amount_minor is null and base_currency is null and fx_rate is null and fx_rate_date is null)
     or (base_amount_minor is not null and base_currency is not null and fx_rate is not null and fx_rate_date is not null)
   ),
-  constraint transactions_fx_rate_positive_check check (fx_rate > 0),
+  constraint transactions_fx_rate_positive_check check (fx_rate > 0 and fx_rate < 'Infinity'::numeric),
   constraint transactions_original_pair_check check ((original_amount_minor is null) = (original_currency is null)),
   constraint transactions_status_check check (status in ('pending', 'posted', 'excluded', 'needs_review')),
   constraint transactions_kind_check check (

@@ -5,7 +5,7 @@ set search_path = extensions, public;
 grant usage on schema extensions to nech_api;
 grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
 
-select plan(106);
+select plan(110);
 
 select has_table('public', 'transactions', 'public.transactions exists');
 select columns_are(
@@ -589,7 +589,31 @@ select throws_ok(
   $$ insert into public.transactions (space_id, account_id, booked_date, amount_minor, currency, base_amount_minor, base_currency, fx_rate, fx_rate_date, status)
      select space_id, 'aaaaaaaa-2000-4000-8000-000000000001', date '2026-10-05', -1000, 'GBP', -1180, 'EUR', 0, date '2026-10-05', 'posted'
      from txn_actor where who = 'owner' $$,
-  '23514', null, 'transactions refuses non-positive fx_rate (23514)'
+  '23514', null, 'transactions refuses zero fx_rate (23514)'
+);
+select throws_ok(
+  $$ insert into public.transactions (space_id, account_id, booked_date, amount_minor, currency, base_amount_minor, base_currency, fx_rate, fx_rate_date, status)
+     select space_id, 'aaaaaaaa-2000-4000-8000-000000000001', date '2026-10-05', -1000, 'GBP', -1180, 'EUR', -1.18, date '2026-10-05', 'posted'
+     from txn_actor where who = 'owner' $$,
+  '23514', null, 'transactions refuses negative fx_rate (23514)'
+);
+select throws_ok(
+  $$ insert into public.transactions (space_id, account_id, booked_date, amount_minor, currency, base_amount_minor, base_currency, fx_rate, fx_rate_date, status)
+     select space_id, 'aaaaaaaa-2000-4000-8000-000000000001', date '2026-10-05', -1000, 'GBP', -1180, 'EUR', 'NaN'::numeric, date '2026-10-05', 'posted'
+     from txn_actor where who = 'owner' $$,
+  '23514', null, 'transactions refuses NaN fx_rate (23514)'
+);
+select throws_ok(
+  $$ insert into public.transactions (space_id, account_id, booked_date, amount_minor, currency, base_amount_minor, base_currency, fx_rate, fx_rate_date, status)
+     select space_id, 'aaaaaaaa-2000-4000-8000-000000000001', date '2026-10-05', -1000, 'GBP', -1180, 'EUR', 'Infinity'::numeric, date '2026-10-05', 'posted'
+     from txn_actor where who = 'owner' $$,
+  '22003', null, 'transactions refuses Infinity fx_rate (22003)'
+);
+select throws_ok(
+  $$ insert into public.transactions (space_id, account_id, booked_date, amount_minor, currency, base_amount_minor, base_currency, fx_rate, fx_rate_date, status)
+     select space_id, 'aaaaaaaa-2000-4000-8000-000000000001', date '2026-10-05', -1000, 'GBP', -1180, 'EUR', '-Infinity'::numeric, date '2026-10-05', 'posted'
+     from txn_actor where who = 'owner' $$,
+  '22003', null, 'transactions refuses -Infinity fx_rate (22003)'
 );
 
 select throws_ok(
