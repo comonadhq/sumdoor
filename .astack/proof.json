@@ -4,6 +4,11 @@
   "base": "20d8fb7e69feff3a4d0b99a37fa77c9b0247fbf9",
   "scope": [
     {
+      "path": ".astack/actions/proof/action.yml",
+      "obligation": "CI-RUNNER",
+      "modelRefs": ["AdmittedJobIsSelfHosted"]
+    },
+    {
       "path": ".astack/proof.json",
       "obligation": "CI-RUNNER",
       "modelRefs": ["AdmittedJobIsSelfHosted", "CleanAfterFinish"]
