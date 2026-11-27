@@ -330,6 +330,7 @@ function spawnCli(command: string[], cwd: string) {
       cwd,
       stdout: "pipe",
       stderr: "pipe",
+      detached: process.platform !== "win32",
       env: { ...process.env, NO_COLOR: "1" },
     });
   } catch (e) {
@@ -432,14 +433,35 @@ async function drainStreamsBriefly(streams: readonly StreamCapture[]): Promise<v
   await Promise.all(streams.map((s) => s.cancel()));
 }
 
+function signalProcessGroup(pid: number, signal: "SIGTERM" | "SIGKILL"): boolean {
+  if (process.platform === "win32" || !Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(-pid, signal);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function signalCli(run: ReturnType<typeof spawnCli>, signal: "SIGTERM" | "SIGKILL"): void {
+  if (signalProcessGroup(run.pid, signal)) return;
+  if (run.exitCode === null && run.signalCode === null) {
+    run.kill(signal);
+  }
+}
+
 async function terminateCli(run: ReturnType<typeof spawnCli>, killGraceMs: number): Promise<void> {
-  if (run.exitCode !== null || run.signalCode !== null) return;
-  if (killGraceMs === 0) {
-    run.kill("SIGKILL");
-    await run.exited;
+  if (run.exitCode !== null || run.signalCode !== null) {
+    signalProcessGroup(run.pid, "SIGKILL");
     return;
   }
-  run.kill("SIGTERM");
+  if (killGraceMs === 0) {
+    signalCli(run, "SIGKILL");
+    await run.exited;
+    signalProcessGroup(run.pid, "SIGKILL");
+    return;
+  }
+  signalCli(run, "SIGTERM");
   const exitedInGrace = await new Promise<boolean>((resolve) => {
     let settled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -453,9 +475,10 @@ async function terminateCli(run: ReturnType<typeof spawnCli>, killGraceMs: numbe
     void run.exited.then(() => done(true));
   });
   if (!exitedInGrace) {
-    run.kill("SIGKILL");
+    signalCli(run, "SIGKILL");
     await run.exited;
   }
+  signalProcessGroup(run.pid, "SIGKILL");
 }
 
 /** Check 1: every statement that would turn the replayed migrations into schemas/; [] when equal. */

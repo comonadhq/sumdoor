@@ -711,6 +711,13 @@ describe("check 1: the CLI as a child process", () => {
     }
     return existsSync(path);
   };
+  const waitForExit = async (pid: number, timeoutMs = 1_000): Promise<boolean> => {
+    const deadline = Date.now() + timeoutMs;
+    while (isProcessAlive(pid) && Date.now() < deadline) {
+      await Bun.sleep(10);
+    }
+    return !isProcessAlive(pid);
+  };
   const trackKeptScratch = (message: string | undefined): string => {
     const kept = /the scratch copy is kept at (\S+):/.exec(message ?? "")?.[1] ?? "";
     if (kept) dirs.push(kept);
@@ -795,6 +802,10 @@ describe("check 1: the CLI as a child process", () => {
           "supabase db schema declarative sync timed out after 200ms; the scratch copy is kept at ",
         );
         expect(leakedPipe.error).toContain("No schema changes found");
+        expect(existsSync(grandchildPidFile)).toBe(true);
+        const gpid = Number(readFileSync(grandchildPidFile, "utf8").trim());
+        expect(Number.isInteger(gpid) && gpid > 0).toBe(true);
+        expect(await waitForExit(gpid)).toBe(true);
       } finally {
         if (existsSync(grandchildPidFile)) {
           const gpid = Number(readFileSync(grandchildPidFile, "utf8").trim());
@@ -900,6 +911,48 @@ describe("check 1: the CLI as a child process", () => {
       const immediatePid = Number(readFileSync(immediatePidFile, "utf8").trim());
       expect(Number.isInteger(immediatePid) && immediatePid > 0).toBe(true);
       expect(isProcessAlive(immediatePid)).toBe(false);
+
+      const wrapperPidFile = join(scratch("nech-drift-pid-"), "wrapper.pid");
+      const childPidFile = join(scratch("nech-drift-pid-"), "child.pid");
+      const wrapperAbort = new AbortController();
+      const wrapperCli = standIn(
+        `trap '' TERM; echo $$ > "${wrapperPidFile}.tmp" && mv "${wrapperPidFile}.tmp" "${wrapperPidFile}"; "${process.execPath}" -e 'import { renameSync, writeFileSync } from "node:fs"; process.on("SIGTERM", () => {}); writeFileSync(process.argv[1] + ".tmp", String(process.pid)); renameSync(process.argv[1] + ".tmp", process.argv[1]); setInterval(() => {}, 1000);' "${childPidFile}"`,
+      );
+      const wrapperPending = settle(() =>
+        declarativeCheck({
+          cli: wrapperCli,
+          timeoutMs: 10_000,
+          killGraceMs: 100,
+          signal: wrapperAbort.signal,
+        }),
+      );
+      let wrapperOutcome: { value?: string[]; error?: string };
+      let wrapperKept = "";
+      try {
+        try {
+          expect(await waitForFile(childPidFile)).toBe(true);
+        } finally {
+          wrapperAbort.abort();
+          wrapperOutcome = await wrapperPending;
+          wrapperKept = trackKeptScratch(wrapperOutcome.error);
+        }
+        expect(wrapperOutcome.value).toBeUndefined();
+        expect(wrapperKept).not.toBe("");
+        expect(existsSync(wrapperKept)).toBe(true);
+        const wrapperPid = Number(readFileSync(wrapperPidFile, "utf8").trim());
+        const childPid = Number(readFileSync(childPidFile, "utf8").trim());
+        expect(Number.isInteger(wrapperPid) && wrapperPid > 0).toBe(true);
+        expect(Number.isInteger(childPid) && childPid > 0 && childPid !== wrapperPid).toBe(true);
+        expect(await waitForExit(wrapperPid)).toBe(true);
+        expect(await waitForExit(childPid)).toBe(true);
+      } finally {
+        if (existsSync(childPidFile)) {
+          const cpid = Number(readFileSync(childPidFile, "utf8").trim());
+          if (Number.isInteger(cpid) && cpid > 0 && isProcessAlive(cpid)) {
+            process.kill(cpid, "SIGKILL");
+          }
+        }
+      }
     },
     SLOW,
   );
