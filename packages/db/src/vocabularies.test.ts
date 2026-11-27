@@ -4,6 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type postgres from "postgres";
 import type {
+  accountBalancesDaily,
+  accounts,
   accountWrappers,
   categories,
   categoryMappings,
@@ -16,9 +18,16 @@ import type {
   spaces,
   taxRules,
   users,
+  valuations,
 } from "./schema";
 import { connect } from "./test/database";
 import {
+  type ACCOUNT_BALANCE_SOURCES,
+  type ACCOUNT_CLASSIFICATIONS,
+  type ACCOUNT_KINDS,
+  type AccountBalanceSource,
+  type AccountClassification,
+  type AccountKind,
   type ANALYTICS_CONSENTS,
   type AnalyticsConsent,
   type CATEGORY_COLOURS,
@@ -29,6 +38,8 @@ import {
   type CategoryFlowTypeDefault,
   type CategoryMappingMatch,
   type CategoryMappingProvider,
+  type COST_BASIS_METHODS,
+  type CostBasisMethod,
   type CREDENTIAL_PROVIDERS,
   type CredentialProvider,
   type FX_RATE_PROVIDERS,
@@ -43,6 +54,8 @@ import {
   type SpacePlan,
   type TAX_RULE_KINDS,
   type TaxRuleKind,
+  type VALUATION_KINDS,
+  type ValuationKind,
   VOCABULARY_COLUMNS,
   type VocabularyColumn,
   type WRAPPER_LIQUIDITIES,
@@ -457,6 +470,28 @@ type CategoryColours =
   | "chart-6"
   | "chart-7"
   | "chart-8";
+type AccountKinds =
+  | "checking"
+  | "savings"
+  | "credit_card"
+  | "loan"
+  | "mortgage"
+  | "investment"
+  | "crypto"
+  | "ewallet"
+  | "cash"
+  | "property"
+  | "vehicle"
+  | "pension"
+  | "other";
+type CostBasisMethods = "section_104" | "fifo" | "average" | "specific_id";
+type AccountBalanceSources =
+  | "provider"
+  | "derived"
+  | "reverse_derived"
+  | "valuation"
+  | "adjustment";
+type ValuationKinds = "reconciliation" | "opening_anchor" | "current_anchor";
 type CategoryMappingProviders =
   | "plaid_pfc_v2"
   | "saltedge_v6"
@@ -482,6 +517,39 @@ type Static = [
   Held<Equal<typeof OAUTH_CODE_CHALLENGE_METHODS, readonly ["S256"]>>,
   Held<Equal<typeof CREDENTIAL_PROVIDERS, readonly ["saltedge", "plaid"]>>,
   Held<Equal<typeof FX_RATE_PROVIDERS, readonly ["ecb", "ecb-carry"]>>,
+  Held<
+    Equal<
+      typeof ACCOUNT_KINDS,
+      readonly [
+        "checking",
+        "savings",
+        "credit_card",
+        "loan",
+        "mortgage",
+        "investment",
+        "crypto",
+        "ewallet",
+        "cash",
+        "property",
+        "vehicle",
+        "pension",
+        "other",
+      ]
+    >
+  >,
+  Held<Equal<typeof ACCOUNT_CLASSIFICATIONS, readonly ["asset", "liability"]>>,
+  Held<
+    Equal<typeof COST_BASIS_METHODS, readonly ["section_104", "fifo", "average", "specific_id"]>
+  >,
+  Held<
+    Equal<
+      typeof ACCOUNT_BALANCE_SOURCES,
+      readonly ["provider", "derived", "reverse_derived", "valuation", "adjustment"]
+    >
+  >,
+  Held<
+    Equal<typeof VALUATION_KINDS, readonly ["reconciliation", "opening_anchor", "current_anchor"]>
+  >,
   Held<
     Equal<
       typeof CATEGORY_FLOW_TYPE_DEFAULTS,
@@ -520,6 +588,11 @@ type Static = [
   Held<Equal<OAuthCodeChallengeMethod, "S256">>,
   Held<Equal<CredentialProvider, "saltedge" | "plaid">>,
   Held<Equal<FxRateProvider, "ecb" | "ecb-carry">>,
+  Held<Equal<AccountKind, AccountKinds>>,
+  Held<Equal<AccountClassification, "asset" | "liability">>,
+  Held<Equal<CostBasisMethod, CostBasisMethods>>,
+  Held<Equal<AccountBalanceSource, AccountBalanceSources>>,
+  Held<Equal<ValuationKind, ValuationKinds>>,
   Held<Equal<CategoryFlowTypeDefault, CategoryFlowTypeDefaults>>,
   Held<Equal<CategoryColour, CategoryColours>>,
   Held<Equal<CategoryMappingProvider, CategoryMappingProviders>>,
@@ -540,6 +613,11 @@ type Static = [
   Held<Equal<(typeof oauthCodesInPrivate.$inferSelect)["codeChallengeMethod"], "S256">>,
   Held<Equal<(typeof providerCredentialsInPrivate.$inferSelect)["provider"], "saltedge" | "plaid">>,
   Held<Equal<(typeof fxRates.$inferSelect)["provider"], "ecb" | "ecb-carry">>,
+  Held<Equal<(typeof accounts.$inferSelect)["kind"], AccountKinds>>,
+  Held<Equal<(typeof accounts.$inferSelect)["classification"], "asset" | "liability">>,
+  Held<Equal<(typeof accounts.$inferSelect)["costBasisMethod"], CostBasisMethods | null>>,
+  Held<Equal<(typeof accountBalancesDaily.$inferSelect)["source"], AccountBalanceSources>>,
+  Held<Equal<(typeof valuations.$inferSelect)["kind"], ValuationKinds>>,
   Held<Equal<(typeof categories.$inferSelect)["flowTypeDefault"], CategoryFlowTypeDefaults | null>>,
   Held<Equal<(typeof categories.$inferSelect)["colour"], CategoryColours | null>>,
   Held<Equal<(typeof categoryMappings.$inferSelect)["provider"], CategoryMappingProviders>>,
@@ -550,19 +628,23 @@ type Static = [
 /** Positive control: `Equal` tells a widened type from the union, so these two are `false`. */
 type Widened = [Equal<string, Plans>, Equal<readonly string[], typeof SPACE_PLANS>];
 
-describe("vocabularies.ts as types", () => {
+describe("[control:B07-VOCABULARIES] vocabularies.ts as types", () => {
   test("the compiler holds every tuple, union and derived vocabulary column: one column line per registered column", () => {
     // Both constants are typed by the lists above, so each also fails to compile if a list changes.
-    const held: Static["length"] = 40;
+    const held: Static["length"] = 55;
     const widened: Widened = [false, false];
-    expect([held, widened]).toEqual([40, [false, false]]);
+    expect([held, widened]).toEqual([55, [false, false]]);
     expect([...VOCABULARY_COLUMNS.keys()].sort()).toEqual([
       "private.oauth_clients.registration_kind",
       "private.oauth_codes.code_challenge_method",
       "private.platform_admin.capabilities",
       "private.platform_audit.capability",
       "private.provider_credentials.provider",
+      "public.account_balances_daily.source",
       "public.account_wrappers.liquidity",
+      "public.accounts.classification",
+      "public.accounts.cost_basis_method",
+      "public.accounts.kind",
       "public.categories.colour",
       "public.categories.flow_type_default",
       "public.category_mappings.match",
@@ -571,6 +653,7 @@ describe("vocabularies.ts as types", () => {
       "public.spaces.plan",
       "public.tax_rules.kind",
       "public.users.analytics_consent",
+      "public.valuations.kind",
     ]);
   });
 });

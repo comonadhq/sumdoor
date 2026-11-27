@@ -14,7 +14,7 @@ grant usage on schema extensions to nech_api;
 -- The owner may administer the runtime roles but not act as them (PostgreSQL 16+; AGENTS.md §9).
 grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
 
-select plan(94);
+select plan(102);
 
 insert into auth.users (id, email) values
   ('11111111-1111-4111-8111-111111111111', 'pp-owner@test.nech.localhost'),
@@ -32,7 +32,8 @@ create temporary table persona on commit drop as
 grant select on persona to public;
 create temporary table private_table on commit drop as
   select unnest(array['platform_admin', 'platform_audit', 'platform_settings', 'api_keys', 'oauth_clients',
-                      'oauth_codes', 'oauth_tokens', 'provider_credentials', 'saltedge_customers']) as name;
+                      'oauth_codes', 'oauth_tokens', 'provider_credentials', 'saltedge_customers',
+                      'account_identifiers']) as name;
 grant select on private_table to public;
 
 select set_eq(
@@ -56,6 +57,12 @@ select 'pp-token-' || who, 'pp-refresh-' || who, 'pp-client', user_id, space_id,
 from persona where who in ('owner', 'other');
 insert into private.saltedge_customers (space_id, customer_id, eula_accepted_at)
 select space_id, 'pp-se-' || who, now() from persona where who in ('owner', 'other');
+insert into public.accounts (id, space_id, name, kind, classification, currency)
+select 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1', space_id, 'PP Account', 'checking', 'asset', 'GBP'
+from persona where who = 'owner';
+insert into private.account_identifiers (account_id, space_id, iban_enc, key_version)
+select 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1', space_id, '\x00112233', 1
+from persona where who = 'owner';
 -- A `probe.` key, never a real Provider fact, so a stack that already holds one changes nothing.
 insert into private.platform_settings (key, value) values ('probe.personas_requested_at', '"2026-10-09"');
 reset role;
@@ -107,6 +114,10 @@ from private_table order by name;
 select is(
   (select count(*)::int from private.api_keys where hash like 'pp-hash-%'), 2,
   'ALLOW nech_service · reads both Spaces'' keys past FORCE RLS'
+);
+select is(
+  (select count(*)::int from private.account_identifiers where account_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1'), 1,
+  'ALLOW nech_service · reads the account_identifiers row it wrote'
 );
 reset role;
 
@@ -258,7 +269,7 @@ select is(
   (select array_agg(g order by g) from (
      select 'nech_service:' || t || ':' || p as g
      from unnest(array['platform_admin', 'platform_settings', 'api_keys', 'oauth_clients', 'oauth_codes',
-                       'oauth_tokens', 'provider_credentials', 'saltedge_customers']) t,
+                       'oauth_tokens', 'provider_credentials', 'saltedge_customers', 'account_identifiers']) t,
           unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE']) p
      union all select 'nech_service:platform_audit:SELECT') expected),
   'private grants: of the five runtime roles, nech_service holds SELECT, INSERT, UPDATE and DELETE on every table but platform_audit (SELECT only), and the other four hold nothing'
@@ -286,7 +297,8 @@ select results_eq(
      from pg_proc p
      where p.pronamespace = 'private'::regnamespace
      order by p.proname $$,
-  $$ values ('private.broadcast_space_change()', ''),
+  $$ values ('private.accounts_currency_fixed()', ''),
+            ('private.broadcast_space_change()', ''),
             ('private.categories_lineage()', ''),
             ('private.categories_slug()', ''),
             ('private.category_mappings_lineage()', ''),

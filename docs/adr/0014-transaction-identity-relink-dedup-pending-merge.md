@@ -8,6 +8,7 @@
 - **Amended:** 2026-11-01 by DZ-91 — same-id Provider modifications preserve I1 and I5 through the compatibility prerequisite T40 before B09/S3 and S5.
 - **Amended by:** 0022 (DZ-81) — the erasure exception to "never deleted" (§D7)
 - **Builds on:** 0003 (minor units), 0004 D5 (several Connections per Institution), 0008 (providers), 0012 (`effective_date`, FX re-snapshot)
+- **Landed:** in part · B07 — §D1 in part (B07/S1: `wallets`, `accounts` with identity tuple `provider_account_id`, `persistent_account_id`, `mask`, `name`, `kind`, `currency`, `private.account_identifiers` for encrypted IBAN and sort code, `private.accounts_currency_fixed()`, and 3-column currency keys on `account_balances_daily` and `valuations`); still to land: §D1 `transactions` (B07/S2), §D2–§D7 (B07/S3–S8, B11, B17, B21)
 - **Context:** Ledger · Connections
 
 ## Context

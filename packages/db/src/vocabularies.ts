@@ -86,6 +86,55 @@ export type FxRateProvider = (typeof FX_RATE_PROVIDERS)[number];
 
 /* ═══ Lane A — ledger & rhythm ═══════════════════════════════════════════════════════════════ */
 
+/** Financial account kinds (ADR 0012 D7, ADR 0014 D1). */
+export const ACCOUNT_KINDS = vocabulary(
+  [
+    "checking",
+    "savings",
+    "credit_card",
+    "loan",
+    "mortgage",
+    "investment",
+    "crypto",
+    "ewallet",
+    "cash",
+    "property",
+    "vehicle",
+    "pension",
+    "other",
+  ],
+  "public.accounts.kind",
+);
+export type AccountKind = (typeof ACCOUNT_KINDS)[number];
+
+/** Balance-sheet side of an Account (ADR 0003 D1). */
+export const ACCOUNT_CLASSIFICATIONS = vocabulary(
+  ["asset", "liability"],
+  "public.accounts.classification",
+);
+export type AccountClassification = (typeof ACCOUNT_CLASSIFICATIONS)[number];
+
+/** Per-Account tax lot cost-basis method options (ADR 0021 D1). */
+export const COST_BASIS_METHODS = vocabulary(
+  ["section_104", "fifo", "average", "specific_id"],
+  "public.accounts.cost_basis_method",
+);
+export type CostBasisMethod = (typeof COST_BASIS_METHODS)[number];
+
+/** Provenance of an end-of-day balance row (ADR 0003 D1). */
+export const ACCOUNT_BALANCE_SOURCES = vocabulary(
+  ["provider", "derived", "reverse_derived", "valuation", "adjustment"],
+  "public.account_balances_daily.source",
+);
+export type AccountBalanceSource = (typeof ACCOUNT_BALANCE_SOURCES)[number];
+
+/** Manual Account value anchor kinds (ADR 0003 D1). */
+export const VALUATION_KINDS = vocabulary(
+  ["reconciliation", "opening_anchor", "current_anchor"],
+  "public.valuations.kind",
+);
+export type ValuationKind = (typeof VALUATION_KINDS)[number];
+
 /* ═══ Lane B — connections & budgets ═════════════════════════════════════════════════════════ */
 
 /** Outflow Flow type defaults a Category may carry (ADR 0013 D3). */

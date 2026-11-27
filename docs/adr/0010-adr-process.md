@@ -249,6 +249,14 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `formal/self-hosted-runner/spec-drift.json` links the implementation controls.
 > They use structural equality and introduce no custom composition, functor, or monad.
 
+> **Note 2026-11-26, B07/S1 — Wallets, accounts, encrypted identifiers, daily balances, and valuations schema.**
+> Source: B07/S1, #279 and `formal/b07-accounts-schema/contract.md`.
+> `wallets`, `accounts`, `accountIdentifiersInPrivate`, `accountBalancesDaily`, and `valuations` with `AccountKind`, `AccountBalanceSource`, and `ValuationKind` map SQL catalog CHECK constraints and table shapes to pure Drizzle schema definitions without I/O effects.
+> `packages/db/src/vocabularies.test.ts` is their compiled typed witness.
+> The selected model is `formal/b07-accounts-schema/AccountCurrencyAndSpaceKeys.tla` with `formal/b07-accounts-schema/AccountCurrencyAndSpaceKeys.cfg`, checking `AccountCurrencyImmutableOnceKnown`, `ChildCurrencyMatchesAccount`, `ChildNeverXXX`, and `SameSpaceParentBinding`.
+> `formal/b07-accounts-schema/spec-drift.json` links the implementation controls.
+> They use structural equality and introduce no custom composition, functor, or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -336,6 +344,12 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > `checkWorkflowFiles` and `checkWorkflowRunners` correspond to `AdmitJob`, and the `supabase stop` `if: always()` step in `.github/workflows/check.yml` corresponds to `Teardown`, preserving `AdmittedJobIsSelfHosted` and `CleanAfterFinish`.
 > `formal/self-hosted-runner/SelfHostedRunner.tla`, `formal/self-hosted-runner/SelfHostedRunner.cfg`, and `formal/self-hosted-runner/spec-drift.json` record the finite correspondence and controls.
 > ADR 0010 D4 governs the gate proof record.
+
+> **Note 2026-11-26, B07/S1 — Wallets, accounts, encrypted identifiers, daily balances, and valuations schema.**
+> Source: B07/S1, #279 and `formal/b07-accounts-schema/contract.md`.
+> `accounts`, `wallets`, `accountBalancesDaily`, and `valuations` correspond to `ChangeAccountCurrency`, `AttachWallet`, `WriteDailyBalance`, and `WriteValuation`, and preserve `AccountCurrencyImmutableOnceKnown`, `ChildCurrencyMatchesAccount`, `ChildNeverXXX`, and `SameSpaceParentBinding`.
+> `formal/b07-accounts-schema/AccountCurrencyAndSpaceKeys.tla`, `formal/b07-accounts-schema/AccountCurrencyAndSpaceKeys.cfg`, and `formal/b07-accounts-schema/spec-drift.json` record the finite correspondence and controls.
+> ADR 0003 D1, ADR 0004 D3, ADR 0009 D1, ADR 0009 D8, and ADR 0014 D1 govern the Wallets, Accounts, encrypted identifiers, Daily balances, and Valuations schema; §D4 above ratified those records, which stay Proposed.
 
 The candidate and input comparisons represent evidence drift.
 The before and after inventories represent the preservation duty of §D6.
