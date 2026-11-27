@@ -100,7 +100,9 @@ create table public.transactions (
     country_source in ('provider_location', 'merchant', 'original_currency', 'mcc')
   ),
   constraint transactions_country_pair_check check ((country_code is null) = (country_source is null)),
-  constraint transactions_country_confidence_check check (country_confidence between 0 and 100),
+  constraint transactions_country_confidence_check check (
+    country_confidence is null or (country_code is not null and country_confidence between 0 and 100)
+  ),
   constraint transactions_coords_pair_check check ((lat is null) = (lon is null)),
   constraint transactions_lat_check check (lat between -90 and 90),
   constraint transactions_lon_check check (lon between -180 and 180),

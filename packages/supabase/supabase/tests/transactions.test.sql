@@ -5,7 +5,7 @@ set search_path = extensions, public;
 grant usage on schema extensions to nech_api;
 grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
 
-select plan(113);
+select plan(115);
 
 select has_table('public', 'transactions', 'public.transactions exists');
 select columns_are(
@@ -683,10 +683,22 @@ select throws_ok(
   '23503', null, 'transactions refuses unknown country_code (23503)'
 );
 select throws_ok(
-  $$ insert into public.transactions (space_id, account_id, booked_date, amount_minor, currency, status, country_confidence)
-     select space_id, 'aaaaaaaa-2000-4000-8000-000000000001', date '2026-10-05', -100, 'GBP', 'posted', 101
+  $$ insert into public.transactions (space_id, account_id, booked_date, amount_minor, currency, status, country_code, country_source, country_confidence)
+     select space_id, 'aaaaaaaa-2000-4000-8000-000000000001', date '2026-10-05', -100, 'GBP', 'posted', 'GB', 'mcc', 101
      from txn_actor where who = 'owner' $$,
-  '23514', null, 'transactions refuses country_confidence outside 0..100 (23514)'
+  '23514', null, 'transactions refuses country_confidence above 100 (23514)'
+);
+select throws_ok(
+  $$ insert into public.transactions (space_id, account_id, booked_date, amount_minor, currency, status, country_code, country_source, country_confidence)
+     select space_id, 'aaaaaaaa-2000-4000-8000-000000000001', date '2026-10-05', -100, 'GBP', 'posted', 'GB', 'mcc', -1
+     from txn_actor where who = 'owner' $$,
+  '23514', null, 'transactions refuses negative country_confidence (23514)'
+);
+select throws_ok(
+  $$ insert into public.transactions (space_id, account_id, booked_date, amount_minor, currency, status, country_code, country_source, country_confidence)
+     select space_id, 'aaaaaaaa-2000-4000-8000-000000000001', date '2026-10-05', -100, 'GBP', 'posted', null, null, 80
+     from txn_actor where who = 'owner' $$,
+  '23514', null, 'transactions refuses country_confidence when country_code is null (23514)'
 );
 select throws_ok(
   $$ insert into public.transactions (space_id, account_id, booked_date, amount_minor, currency, status, lat, lon)
