@@ -98,15 +98,17 @@ const drop = (from: string) => swap(from, "");
 let running = 0;
 const waiting: (() => void)[] = [];
 async function limited<T>(run: () => Promise<T>): Promise<T> {
-  while (running >= MAX_CONCURRENT_CLI) {
+  if (running >= MAX_CONCURRENT_CLI) {
     await new Promise<void>((resolve) => waiting.push(resolve));
+  } else {
+    running += 1;
   }
-  running += 1;
   try {
     return await run();
   } finally {
-    running -= 1;
-    waiting.shift()?.();
+    const next = waiting.shift();
+    if (next !== undefined) next();
+    else running -= 1;
   }
 }
 const settle = async <T>(run: () => Promise<T>): Promise<{ value?: T; error?: string }> => {
@@ -908,6 +910,35 @@ describe("check 1: the CLI as a child process", () => {
     expect(b).toEqual({ error: "boom:b" });
     expect(c).toEqual({ value: "c" });
     expect(order).toEqual(["start:a", "end:a", "start:b", "end:b", "start:c", "end:c"]);
+
+    const fifoOrder: string[] = [];
+    let releaseFirst: (() => void) | undefined;
+    let barger: Promise<{ value?: string; error?: string }> | undefined;
+    const p1 = settle(async () => {
+      fifoOrder.push("1");
+      await new Promise<void>((resolve) => {
+        releaseFirst = resolve;
+      });
+      return "1";
+    });
+    const p2 = settle(async () => {
+      fifoOrder.push("2");
+      return "2";
+    });
+    const p3 = settle(async () => {
+      fifoOrder.push("3");
+      return "3";
+    });
+    const p1Done = p1.then(() => {
+      barger = settle(async () => {
+        fifoOrder.push("4");
+        return "4";
+      });
+    });
+    releaseFirst?.();
+    await Promise.all([p1Done, p2, p3]);
+    await barger;
+    expect(fifoOrder).toEqual(["1", "2", "3", "4"]);
   });
 });
 
