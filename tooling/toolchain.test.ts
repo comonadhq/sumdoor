@@ -45,34 +45,67 @@ describe("the toolchain the tests run on", () => {
     expect(`bun ${Bun.version}`).toBe(`bun ${pinned}`);
   });
 
-  test("[control:CI-CLEANUP] check.yml sets the pinned bun up again after supabase/setup-cli, before `bun run test`, and stops supabase with if: always()", () => {
-    const steps = readFileSync(resolve(ROOT, ".github/workflows/check.yml"), "utf8")
-      .split(/\n {6}- /)
-      .slice(1);
-    const at = (pattern: RegExp, from = 0) => {
-      const i = steps.findIndex((step, n) => n >= from && pattern.test(step));
+  test("[control:CI-CLEANUP] check.yml sets the pinned bun up again after supabase/setup-cli, resets cleanly before db start, and stops supabase as the final always() step", () => {
+    const parsed: unknown = Bun.YAML.parse(
+      readFileSync(resolve(ROOT, ".github/workflows/check.yml"), "utf8"),
+    );
+    const jobs = isRecord(parsed) && isRecord(parsed.jobs) ? parsed.jobs : undefined;
+    const checkJob = jobs && isRecord(jobs.check) ? jobs.check : undefined;
+    const rawSteps = checkJob && Array.isArray(checkJob.steps) ? checkJob.steps : [];
+    const steps = rawSteps.filter(isRecord);
+    expect(steps.length).toBe(rawSteps.length);
+    const at = (predicate: (step: Record<string, unknown>) => boolean, from = 0) => {
+      const i = steps.findIndex((step, n) => n >= from && predicate(step));
       return i < 0 ? Number.NaN : i;
     };
-    const setupCli = at(/^uses: supabase\/setup-cli@/);
+    const str = (step: Record<string, unknown>, key: string) =>
+      typeof step[key] === "string" ? step[key] : "";
+    const setupCli = at((s) => str(s, "uses").startsWith("supabase/setup-cli@"));
     const setupBunAgain = at(
-      /^uses: oven-sh\/setup-bun@[\s\S]*bun-version-file: package\.json/,
+      (s) =>
+        str(s, "uses").startsWith("oven-sh/setup-bun@") &&
+        isRecord(s.with) &&
+        s.with["bun-version-file"] === "package.json",
       setupCli,
     );
-    const dbStart = at(/^name: supabase db start\n/);
-    const dbReset = at(/^name: supabase db reset\n/);
-    const run = at(/^name: test\n[\s\S]*run: bun run test$/);
-    const dbStop = at(
-      /^name: supabase stop\n[\s\S]*if: always\(\)[\s\S]*supabase stop --no-backup/,
-    );
-    expect([setupCli, setupBunAgain, dbStart, dbReset, run, dbStop].every(Number.isInteger)).toBe(
-      true,
-    );
+    const dbStart = at((s) => s.name === "supabase db start");
+    const dbReset = at((s) => s.name === "supabase db reset");
+    const run = at((s) => s.name === "test" && str(s, "run").trim() === "bun run test");
+    const rolesCheck = at((s) => s.name === "runtime roles switch as designed");
+    const seedCheck = at((s) => s.name === "seed replays unchanged");
+    const pgTap = at((s) => s.name === "supabase test db");
+    const dbStop = at((s) => s.name === "supabase stop");
+    expect(
+      [setupCli, setupBunAgain, dbStart, dbReset, run, rolesCheck, seedCheck, pgTap, dbStop].every(
+        Number.isInteger,
+      ),
+    ).toBe(true);
     expect(setupCli).toBeLessThan(setupBunAgain);
     expect(setupBunAgain).toBeLessThan(dbStart);
     expect(dbStart).toBeLessThan(dbReset);
     // The database-backed tests of packages/db and tooling/stack need the replayed database.
     expect(dbReset).toBeLessThan(run);
-    expect(run).toBeLessThan(dbStop);
+    expect(run).toBeLessThan(rolesCheck);
+    expect(rolesCheck).toBeLessThan(seedCheck);
+    expect(seedCheck).toBeLessThan(pgTap);
+    expect(pgTap).toBeLessThan(dbStop);
+    expect(dbStop).toBe(steps.length - 1);
+
+    const startStep = steps[dbStart];
+    expect(startStep?.["working-directory"]).toBe("packages/supabase");
+    const startRun = startStep ? str(startStep, "run") : "";
+    expect(startRun).toMatch(/supabase stop --no-backup[\s\S]*supabase db start/);
+
+    const stopStep = steps[dbStop];
+    const stopIf = stopStep ? str(stopStep, "if").trim() : "";
+    expect(stopIf === "always()" || stopIf === "${{ always() }}").toBe(true);
+    const stopRun = stopStep ? str(stopStep, "run") : "";
+    expect(stopRun).toContain("supabase stop --no-backup");
+    expect(
+      stopStep?.["working-directory"] === "packages/supabase" ||
+        stopRun.includes("--workdir packages/supabase"),
+    ).toBe(true);
+    expect(stopRun).not.toContain("|| true");
   });
 });
 
