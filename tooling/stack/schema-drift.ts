@@ -433,7 +433,7 @@ async function drainStreamsBriefly(streams: readonly StreamCapture[]): Promise<v
 }
 
 async function terminateCli(run: ReturnType<typeof spawnCli>, killGraceMs: number): Promise<void> {
-  if (run.exitCode !== null) return;
+  if (run.exitCode !== null || run.signalCode !== null) return;
   if (killGraceMs === 0) {
     run.kill("SIGKILL");
     await run.exited;
