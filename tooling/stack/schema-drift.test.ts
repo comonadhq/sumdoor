@@ -734,12 +734,18 @@ describe("check 1: the CLI as a child process", () => {
       `exec "${process.execPath}" -e 'process.on("SIGTERM", () => { process.stderr.write("sigterm-shutdown-diagnostic\\n"); process.exit(0); }); setInterval(() => {}, 1000);'`,
     );
     const termDiag = await settle(() =>
-      declarativeCheck({ cli: termDiagCli, timeoutMs: 250, killGraceMs: 500 }),
+      declarativeCheck({ cli: termDiagCli, timeoutMs: 800, killGraceMs: 500 }),
     );
-    const termDiagKept = /the scratch copy is kept at (\S+):/.exec(termDiag.error ?? "")?.[1] ?? "";
+    const termDiagMsg = termDiag.error ?? "";
+    const termDiagKept = /the scratch copy is kept at (\S+):/.exec(termDiagMsg)?.[1] ?? "";
     if (termDiagKept) dirs.push(termDiagKept);
     expect(termDiag.value).toBeUndefined();
-    expect(termDiag.error).toContain("sigterm-shutdown-diagnostic");
+    expect(termDiagMsg).toStartWith(
+      "supabase db schema declarative sync timed out after 800ms; the scratch copy is kept at ",
+    );
+    expect(termDiagMsg).toContain("sigterm-shutdown-diagnostic");
+    expect(termDiagKept).not.toBe("");
+    expect(existsSync(termDiagKept)).toBe(true);
 
     const grandchildPidFile = join(scratch("nech-drift-gpid-"), "pid");
     const grandchildCli = standIn(
