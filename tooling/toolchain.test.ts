@@ -4,8 +4,9 @@
 // bun (AGENTS.md §9, DS-108). check.yml sets the pinned bun up again after it; this is what turns
 // red, naming both versions, when a step like it lands ahead of `bun run test`.
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { checkWorkflowRunners, extractWorkflowJobs, type WorkflowJob } from "./workflow-runners";
 
 const ROOT = resolve(import.meta.dir, "..");
 
@@ -39,7 +40,7 @@ describe("the toolchain the tests run on", () => {
     expect(`bun ${Bun.version}`).toBe(`bun ${pinned}`);
   });
 
-  test("check.yml sets the pinned bun up again after supabase/setup-cli, before `bun run test`", () => {
+  test("[control:CI-CLEANUP] check.yml sets the pinned bun up again after supabase/setup-cli, before `bun run test`, and stops supabase with if: always()", () => {
     const steps = readFileSync(resolve(ROOT, ".github/workflows/check.yml"), "utf8")
       .split(/\n {6}- /)
       .slice(1);
@@ -55,12 +56,67 @@ describe("the toolchain the tests run on", () => {
     const dbStart = at(/^name: supabase db start\n/);
     const dbReset = at(/^name: supabase db reset\n/);
     const run = at(/^name: test\n[\s\S]*run: bun run test$/);
-    expect([setupCli, setupBunAgain, dbStart, dbReset, run].every(Number.isInteger)).toBe(true);
+    const dbStop = at(
+      /^name: supabase stop\n[\s\S]*if: always\(\)[\s\S]*supabase stop --no-backup/,
+    );
+    expect([setupCli, setupBunAgain, dbStart, dbReset, run, dbStop].every(Number.isInteger)).toBe(
+      true,
+    );
     expect(setupCli).toBeLessThan(setupBunAgain);
     expect(setupBunAgain).toBeLessThan(dbStart);
     expect(dbStart).toBeLessThan(dbReset);
     // The database-backed tests of packages/db and tooling/stack need the replayed database.
     expect(dbReset).toBeLessThan(run);
+    expect(run).toBeLessThan(dbStop);
+  });
+});
+
+describe("[control:CI-RUNNER] GitHub Actions self-hosted runner policy", () => {
+  test("every non-reusable job under .github/workflows runs on self-hosted", () => {
+    const dir = resolve(ROOT, ".github/workflows");
+    const files = readdirSync(dir)
+      .filter((name) => name.endsWith(".yml") || name.endsWith(".yaml"))
+      .sort();
+    expect(files).toContain("check.yml");
+    const jobs: WorkflowJob[] = files.flatMap((file) =>
+      extractWorkflowJobs(file, readFileSync(resolve(dir, file), "utf8")),
+    );
+    expect(jobs.some((entry) => entry.file === "check.yml" && entry.job === "check")).toBe(true);
+    expect(checkWorkflowRunners(jobs)).toEqual({ ok: true, checked: jobs.length });
+  });
+
+  test("refuses GitHub-hosted, unlabelled, and empty workflow inputs while admitting self-hosted label forms", () => {
+    expect(checkWorkflowRunners([])).toEqual({
+      ok: false,
+      violations: ["no workflow jobs found"],
+    });
+    expect(
+      checkWorkflowRunners([
+        { file: "check.yml", job: "check", runsOn: "ubuntu-latest" },
+        { file: "deploy.yml", job: "ship", runsOn: ["linux", "x64"] },
+        { file: "broken.yml", job: "missing", runsOn: undefined },
+      ]),
+    ).toEqual({
+      ok: false,
+      violations: [
+        "check.yml:check uses non-self-hosted runner",
+        "deploy.yml:ship uses non-self-hosted runner",
+        "broken.yml:missing uses non-self-hosted runner",
+      ],
+    });
+    expect(
+      checkWorkflowRunners([
+        { file: "a.yml", job: "j1", runsOn: "self-hosted" },
+        { file: "b.yml", job: "j2", runsOn: ["self-hosted", "linux", "x64"] },
+        { file: "c.yml", job: "j3", runsOn: { group: "default", labels: ["self-hosted"] } },
+      ]),
+    ).toEqual({ ok: true, checked: 3 });
+    expect(
+      extractWorkflowJobs(
+        "caller.yml",
+        "jobs:\n  call:\n    uses: ./.github/workflows/check.yml\n  run:\n    runs-on: self-hosted\n",
+      ),
+    ).toEqual([{ file: "caller.yml", job: "run", runsOn: "self-hosted" }]);
   });
 });
 
