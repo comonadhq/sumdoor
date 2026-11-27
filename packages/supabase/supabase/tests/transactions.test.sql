@@ -5,7 +5,7 @@ set search_path = extensions, public;
 grant usage on schema extensions to nech_api;
 grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
 
-select plan(110);
+select plan(113);
 
 select has_table('public', 'transactions', 'public.transactions exists');
 select columns_are(
@@ -834,6 +834,32 @@ select throws_ok(
 select throws_ok(
   $$ delete from public.categories where id = 'aaaaaaaa-3000-4000-8000-000000000001' $$,
   '23503', null, 'deleting a Category referenced by a Transaction is refused (23503)'
+);
+select throws_ok(
+  $$ update public.categories
+     set space_id = (select space_id from txn_actor where who = 'other')
+     where id = 'aaaaaaaa-3000-4000-8000-000000000001' $$,
+  '23514', null, 'Category lineage: moving a Space Category to another Space while Transactions reference it is refused (23514)'
+);
+select throws_ok(
+  $$ update public.categories
+     set space_id = (select space_id from txn_actor where who = 'other'),
+         name = 'Moved Global', labels = null, system = false
+     where id = '00000000-3000-4000-8000-000000000001' $$,
+  '23514', null, 'Category lineage: moving a global Category into another Space while Transactions reference it is refused (23514)'
+);
+select lives_ok(
+  $$ insert into public.categories (id, space_id, slug, name)
+     select 'aaaaaaaa-3009-4000-8000-000000000009', space_id, 'owner-cat-promote', 'Promote Cat'
+     from txn_actor where who = 'owner';
+     insert into public.transactions (space_id, account_id, booked_date, amount_minor, currency, status, category_id)
+     select space_id, 'aaaaaaaa-2000-4000-8000-000000000001', date '2026-10-05', -100, 'GBP', 'posted',
+            'aaaaaaaa-3009-4000-8000-000000000009'
+     from txn_actor where who = 'owner';
+     update public.categories
+     set space_id = null, name = null, labels = '{"en-GB":"Promoted Cat"}'::jsonb
+     where id = 'aaaaaaaa-3009-4000-8000-000000000009' $$,
+  'Category lineage: promoting a Space Category referenced by Transactions to global succeeds'
 );
 select throws_ok(
   $$ delete from public.accounts where id = 'aaaaaaaa-2000-4000-8000-000000000001' $$,

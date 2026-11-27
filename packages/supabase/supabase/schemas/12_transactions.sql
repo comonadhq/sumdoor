@@ -241,6 +241,17 @@ as $$
 declare
   target_space uuid;
 begin
+  if tg_table_name = 'categories' then
+    if new.space_id is not null and new.space_id is distinct from old.space_id and exists (
+      select 1 from public.transactions t
+      where t.category_id = new.id and t.space_id <> new.space_id
+    ) then
+      raise exception 'transactions: cannot move Category to another Space while Transactions reference it'
+        using errcode = '23514';
+    end if;
+    return null;
+  end if;
+
   if new.category_id is null then
     return null;
   end if;
@@ -260,12 +271,16 @@ end;
 $$;
 
 comment on function private.transactions_category_lineage() is
-  'AFTER INSERT OR UPDATE on public.transactions: enforces that category_id references a global Category or one of the same Space (23514).';
+  'AFTER INSERT OR UPDATE on public.transactions and AFTER UPDATE OF space_id on public.categories: enforces that category_id references a global Category or one of the same Space (23514).';
 
 revoke all on function private.transactions_category_lineage() from public;
 
 create trigger transactions_category_lineage
   after insert or update of category_id, space_id on public.transactions
+  for each row execute function private.transactions_category_lineage();
+
+create trigger categories_transactions_lineage
+  after update of space_id on public.categories
   for each row execute function private.transactions_category_lineage();
 
 create trigger transactions_broadcast
