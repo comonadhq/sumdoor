@@ -1,7 +1,17 @@
+export type WorkflowFile = {
+  readonly file: string;
+  readonly yamlText: string;
+};
+
 export type WorkflowJob = {
   readonly file: string;
   readonly job: string;
   readonly runsOn: unknown;
+};
+
+export type WorkflowInspection = {
+  readonly jobs: readonly WorkflowJob[];
+  readonly violations: readonly string[];
 };
 
 export type RunnerVerdict =
@@ -10,6 +20,12 @@ export type RunnerVerdict =
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
+
+const isLocalWorkflowRef = (uses: unknown): boolean =>
+  typeof uses === "string" &&
+  uses.startsWith("./.github/workflows/") &&
+  uses.length > "./.github/workflows/".length &&
+  !uses.includes("..");
 
 export function hasSelfHostedLabel(runsOn: unknown): boolean {
   if (typeof runsOn === "string") return runsOn === "self-hosted";
@@ -22,16 +38,34 @@ export function hasSelfHostedLabel(runsOn: unknown): boolean {
   return false;
 }
 
-export function extractWorkflowJobs(file: string, yamlText: string): readonly WorkflowJob[] {
-  const parsed: unknown = Bun.YAML.parse(yamlText);
-  if (!isRecord(parsed) || !isRecord(parsed.jobs)) return [];
+export function inspectWorkflowFile(file: string, yamlText: string): WorkflowInspection {
+  let parsed: unknown;
+  try {
+    parsed = Bun.YAML.parse(yamlText);
+  } catch {
+    return { jobs: [], violations: [`${file}: invalid workflow YAML`] };
+  }
+  if (!isRecord(parsed)) {
+    return { jobs: [], violations: [`${file}: workflow must be a single YAML mapping`] };
+  }
+  if (!isRecord(parsed.jobs) || Object.keys(parsed.jobs).length === 0) {
+    return { jobs: [], violations: [`${file}: workflow declares no jobs mapping`] };
+  }
   const jobs: WorkflowJob[] = [];
+  const violations: string[] = [];
   for (const [job, def] of Object.entries(parsed.jobs)) {
-    if (!isRecord(def)) continue;
-    if (typeof def.uses === "string") continue;
+    if (!isRecord(def)) {
+      violations.push(`${file}:${job} is not a job mapping`);
+      continue;
+    }
+    if (Object.hasOwn(def, "uses")) {
+      if (isLocalWorkflowRef(def.uses) && !Object.hasOwn(def, "runs-on")) continue;
+      violations.push(`${file}:${job} uses external or invalid reusable workflow`);
+      continue;
+    }
     jobs.push({ file, job, runsOn: def["runs-on"] });
   }
-  return jobs;
+  return { jobs, violations };
 }
 
 export function checkWorkflowRunners(jobs: readonly WorkflowJob[]): RunnerVerdict {
@@ -45,4 +79,25 @@ export function checkWorkflowRunners(jobs: readonly WorkflowJob[]): RunnerVerdic
     }
   }
   return violations.length === 0 ? { ok: true, checked: jobs.length } : { ok: false, violations };
+}
+
+export function checkWorkflowFiles(files: readonly WorkflowFile[]): RunnerVerdict {
+  if (files.length === 0) {
+    return { ok: false, violations: ["no workflow files found"] };
+  }
+  const jobs: WorkflowJob[] = [];
+  const violations: string[] = [];
+  for (const entry of files) {
+    const inspected = inspectWorkflowFile(entry.file, entry.yamlText);
+    jobs.push(...inspected.jobs);
+    violations.push(...inspected.violations);
+  }
+  for (const job of jobs) {
+    if (!hasSelfHostedLabel(job.runsOn)) {
+      violations.push(`${job.file}:${job.job} uses non-self-hosted runner`);
+    }
+  }
+  if (violations.length > 0) return { ok: false, violations };
+  if (jobs.length === 0) return { ok: false, violations: ["no workflow jobs found"] };
+  return { ok: true, checked: jobs.length };
 }

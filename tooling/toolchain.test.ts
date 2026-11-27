@@ -6,7 +6,12 @@
 import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { checkWorkflowRunners, extractWorkflowJobs, type WorkflowJob } from "./workflow-runners";
+import {
+  checkWorkflowFiles,
+  checkWorkflowRunners,
+  inspectWorkflowFile,
+  type WorkflowFile,
+} from "./workflow-runners";
 
 const ROOT = resolve(import.meta.dir, "..");
 
@@ -78,14 +83,27 @@ describe("[control:CI-RUNNER] GitHub Actions self-hosted runner policy", () => {
       .filter((name) => name.endsWith(".yml") || name.endsWith(".yaml"))
       .sort();
     expect(files).toContain("check.yml");
-    const jobs: WorkflowJob[] = files.flatMap((file) =>
-      extractWorkflowJobs(file, readFileSync(resolve(dir, file), "utf8")),
+    const workflowFiles: WorkflowFile[] = files.map((file) => ({
+      file,
+      yamlText: readFileSync(resolve(dir, file), "utf8"),
+    }));
+    const checkInspected = inspectWorkflowFile(
+      "check.yml",
+      readFileSync(resolve(dir, "check.yml"), "utf8"),
     );
-    expect(jobs.some((entry) => entry.file === "check.yml" && entry.job === "check")).toBe(true);
-    expect(checkWorkflowRunners(jobs)).toEqual({ ok: true, checked: jobs.length });
+    expect(checkInspected.violations).toEqual([]);
+    expect(checkInspected.jobs.some((entry) => entry.job === "check")).toBe(true);
+    expect(checkWorkflowFiles(workflowFiles)).toEqual({
+      ok: true,
+      checked: expect.any(Number),
+    });
   });
 
-  test("refuses GitHub-hosted, unlabelled, and empty workflow inputs while admitting self-hosted label forms", () => {
+  test("refuses GitHub-hosted, unlabelled, malformed, and external reusable workflow inputs while admitting self-hosted forms", () => {
+    expect(checkWorkflowFiles([])).toEqual({
+      ok: false,
+      violations: ["no workflow files found"],
+    });
     expect(checkWorkflowRunners([])).toEqual({
       ok: false,
       violations: ["no workflow jobs found"],
@@ -112,11 +130,46 @@ describe("[control:CI-RUNNER] GitHub Actions self-hosted runner policy", () => {
       ]),
     ).toEqual({ ok: true, checked: 3 });
     expect(
-      extractWorkflowJobs(
+      inspectWorkflowFile(
         "caller.yml",
         "jobs:\n  call:\n    uses: ./.github/workflows/check.yml\n  run:\n    runs-on: self-hosted\n",
       ),
-    ).toEqual([{ file: "caller.yml", job: "run", runsOn: "self-hosted" }]);
+    ).toEqual({
+      jobs: [{ file: "caller.yml", job: "run", runsOn: "self-hosted" }],
+      violations: [],
+    });
+    expect(
+      checkWorkflowFiles([
+        { file: "syntax.yml", yamlText: "jobs:\n  bad: [\n" },
+        {
+          file: "multi.yml",
+          yamlText:
+            "---\njobs:\n  a:\n    runs-on: self-hosted\n---\njobs:\n  b:\n    runs-on: ubuntu-latest\n",
+        },
+        { file: "typo.yml", yamlText: "job:\n  ship:\n    runs-on: ubuntu-latest\n" },
+        { file: "scalar.yml", yamlText: "jobs:\n  ship: ubuntu-latest\n" },
+        {
+          file: "ext.yml",
+          yamlText: "jobs:\n  call:\n    uses: other/repo/.github/workflows/ci.yml@main\n",
+        },
+        { file: "empty-uses.yml", yamlText: "jobs:\n  call:\n    uses: ''\n" },
+        {
+          file: "traversal.yml",
+          yamlText: "jobs:\n  call:\n    uses: ./.github/workflows/../evil.yml\n",
+        },
+      ]),
+    ).toEqual({
+      ok: false,
+      violations: [
+        "syntax.yml: invalid workflow YAML",
+        "multi.yml: workflow must be a single YAML mapping",
+        "typo.yml: workflow declares no jobs mapping",
+        "scalar.yml:ship is not a job mapping",
+        "ext.yml:call uses external or invalid reusable workflow",
+        "empty-uses.yml:call uses external or invalid reusable workflow",
+        "traversal.yml:call uses external or invalid reusable workflow",
+      ],
+    });
   });
 });
 
