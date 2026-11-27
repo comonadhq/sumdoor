@@ -162,5 +162,7 @@ jobs:
         run: supabase test db
       - name: supabase stop
         if: always()
-        working-directory: packages/supabase
-        run: command -v supabase >/dev/null && supabase stop --no-backup || true
+        run: |
+          if [ -f packages/supabase/supabase/config.toml ] && command -v supabase >/dev/null; then
+            supabase stop --no-backup --workdir packages/supabase
+          fi
