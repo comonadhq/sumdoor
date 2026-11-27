@@ -169,7 +169,7 @@
       }
     ],
     "omitted": [
-      "Actual GitHub Actions runner assignment, Docker container execution on the self-hosted host, and Supabase CLI binary availability are verified directly by running check.yml live on the self-hosted runner."
+      "Actual GitHub Actions runner assignment, Docker container execution on the self-hosted host, Supabase CLI binary availability, and the 1-runner-per-Docker-host serialization assumption for project_id \"nech\" on port 54822 are verified directly by running check.yml live on the self-hosted runner."
     ]
   },
   "model": {
@@ -195,7 +195,8 @@
     }
   },
   "limits": [
-    "Finite safety model verifies self-hosted runner admission gating and post-run database teardown across pass, fail, and cancel outcomes.",
+    "Finite safety model verifies self-hosted runner admission gating and post-run database teardown across pass, fail, and cancel outcomes (including early cancellation before database start).",
+    "Fixed project_id \"nech\" and port 54822 assume one runner daemon per Docker host; running multiple concurrent runner daemons on one Docker host requires per-runner --workdir port isolation.",
     "Actual workflow YAML parsing, step ordering, and live runner execution are verified by tooling/toolchain.test.ts and the live check.yml run on the org self-hosted runner."
   ]
 }
