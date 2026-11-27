@@ -433,14 +433,33 @@ async function drainStreamsBriefly(streams: readonly StreamCapture[]): Promise<v
   await Promise.all(streams.map((s) => s.cancel()));
 }
 
-function signalProcessGroup(pid: number, signal: "SIGTERM" | "SIGKILL"): boolean {
-  if (process.platform === "win32" || !Number.isInteger(pid) || pid <= 0) return false;
+function errorCode(error: unknown): string | undefined {
+  if (typeof error === "object" && error !== null && "code" in error) {
+    return typeof error.code === "string" ? error.code : undefined;
+  }
+  return undefined;
+}
+
+function signalProcessGroup(pid: number, signal: "SIGTERM" | "SIGKILL" | 0): boolean {
+  if (process.platform === "win32" || !Number.isInteger(pid) || pid <= 1) return false;
   try {
     process.kill(-pid, signal);
     return true;
-  } catch {
-    return false;
+  } catch (error) {
+    const code = errorCode(error);
+    if (code === "ESRCH" || code === "EPERM") return false;
+    throw error;
   }
+}
+
+async function waitForProcessGroupExit(pid: number, remainingMs: number): Promise<boolean> {
+  if (!signalProcessGroup(pid, 0)) return true;
+  const deadline = Date.now() + Math.max(0, remainingMs);
+  while (Date.now() < deadline) {
+    await Bun.sleep(10);
+    if (!signalProcessGroup(pid, 0)) return true;
+  }
+  return !signalProcessGroup(pid, 0);
 }
 
 function signalCli(run: ReturnType<typeof spawnCli>, signal: "SIGTERM" | "SIGKILL"): void {
@@ -458,9 +477,9 @@ async function terminateCli(run: ReturnType<typeof spawnCli>, killGraceMs: numbe
   if (killGraceMs === 0) {
     signalCli(run, "SIGKILL");
     await run.exited;
-    signalProcessGroup(run.pid, "SIGKILL");
     return;
   }
+  const graceDeadline = Date.now() + killGraceMs;
   signalCli(run, "SIGTERM");
   const exitedInGrace = await new Promise<boolean>((resolve) => {
     let settled = false;
@@ -477,8 +496,12 @@ async function terminateCli(run: ReturnType<typeof spawnCli>, killGraceMs: numbe
   if (!exitedInGrace) {
     signalCli(run, "SIGKILL");
     await run.exited;
+    return;
   }
-  signalProcessGroup(run.pid, "SIGKILL");
+  const groupExited = await waitForProcessGroupExit(run.pid, graceDeadline - Date.now());
+  if (!groupExited) {
+    signalProcessGroup(run.pid, "SIGKILL");
+  }
 }
 
 /** Check 1: every statement that would turn the replayed migrations into schemas/; [] when equal. */
@@ -783,7 +806,21 @@ if (import.meta.main) {
     console.error(errorText(e));
     process.exit(1);
   }
-  const [declarative, pull] = await Promise.allSettled([declarativeCheck(), pullCheck({ url })]);
+  const shutdown = new AbortController();
+  const onSignal = () => shutdown.abort();
+  process.on("SIGINT", onSignal);
+  process.on("SIGTERM", onSignal);
+  let declarative: PromiseSettledResult<string[]>;
+  let pull: PromiseSettledResult<string[]>;
+  try {
+    [declarative, pull] = await Promise.allSettled([
+      declarativeCheck({ signal: shutdown.signal }),
+      pullCheck({ url }),
+    ]);
+  } finally {
+    process.off("SIGINT", onSignal);
+    process.off("SIGTERM", onSignal);
+  }
   const ok = [
     report({
       label: "1/2 schemas/ vs replayed migrations",

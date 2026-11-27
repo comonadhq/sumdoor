@@ -786,6 +786,59 @@ describe("check 1: the CLI as a child process", () => {
       expect(Number.isInteger(termDiagPid) && termDiagPid > 0).toBe(true);
       expect(isProcessAlive(termDiagPid)).toBe(false);
 
+      const graceWrapperPidFile = join(scratch("nech-drift-pid-"), "grace-wrapper.pid");
+      const graceChildPidFile = join(scratch("nech-drift-pid-"), "grace-child.pid");
+      const graceAbort = new AbortController();
+      const graceWrapperCli = standIn(
+        `echo $$ > "${graceWrapperPidFile}.tmp" && mv "${graceWrapperPidFile}.tmp" "${graceWrapperPidFile}"; "${process.execPath}" -e 'import { renameSync, writeFileSync } from "node:fs"; process.on("SIGTERM", () => { setTimeout(() => { process.stderr.write("wrapped-child-grace-diagnostic\\n"); process.exit(0); }, 80); }); writeFileSync(process.argv[1] + ".tmp", String(process.pid)); renameSync(process.argv[1] + ".tmp", process.argv[1]); setInterval(() => {}, 1000);' "${graceChildPidFile}"; :`,
+      );
+      const gracePending = settle(() =>
+        declarativeCheck({
+          cli: graceWrapperCli,
+          timeoutMs: 10_000,
+          killGraceMs: 800,
+          signal: graceAbort.signal,
+        }),
+      );
+      let graceOutcome: { value?: string[]; error?: string };
+      let graceKept = "";
+      try {
+        try {
+          expect(await waitForFile(graceChildPidFile)).toBe(true);
+        } finally {
+          graceAbort.abort();
+          graceOutcome = await gracePending;
+          graceKept = trackKeptScratch(graceOutcome.error);
+        }
+        const graceMsg = graceOutcome.error ?? "";
+        expect(graceOutcome.value).toBeUndefined();
+        expect(graceMsg).toStartWith(
+          "supabase db schema declarative sync aborted; the scratch copy is kept at ",
+        );
+        expect(graceMsg).toContain("wrapped-child-grace-diagnostic");
+        expect(graceKept).not.toBe("");
+        expect(existsSync(graceKept)).toBe(true);
+        const graceWrapperPid = Number(readFileSync(graceWrapperPidFile, "utf8").trim());
+        const graceChildPid = Number(readFileSync(graceChildPidFile, "utf8").trim());
+        expect(Number.isInteger(graceWrapperPid) && graceWrapperPid > 0).toBe(true);
+        expect(
+          Number.isInteger(graceChildPid) && graceChildPid > 0 && graceChildPid !== graceWrapperPid,
+        ).toBe(true);
+        expect(isProcessAlive(graceWrapperPid)).toBe(false);
+        expect(await waitForExit(graceChildPid)).toBe(true);
+      } finally {
+        for (const file of [graceWrapperPidFile, graceChildPidFile]) {
+          if (existsSync(file)) {
+            const p = Number(readFileSync(file, "utf8").trim());
+            if (Number.isInteger(p) && p > 0) {
+              try {
+                process.kill(p, "SIGKILL");
+              } catch {}
+            }
+          }
+        }
+      }
+
       const grandchildPidFile = join(scratch("nech-drift-gpid-"), "pid");
       const grandchildCli = standIn(
         `sleep 30 & echo $! > "${grandchildPidFile}.tmp" && mv "${grandchildPidFile}.tmp" "${grandchildPidFile}"; echo "No schema changes found"; exit 0`,
