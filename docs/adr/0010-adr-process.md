@@ -361,7 +361,7 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 
 > **Note 2026-11-27, S0 — Schema-drift CLI concurrency and timeout lifecycle.**
 > Source: `formal/schema-drift-lifecycle/contract.md`, `tooling/stack/schema-drift.ts`, and `tooling/stack/schema-drift.test.ts`.
-> `limited` corresponds to `AcquireAndSpawn`, `declarativeCheck` exit/error/abort/timeout branches correspond to `FinishOk`, `FinishErr`, `AbortBeforeSpawn`, `BeginTerminate`, `FinishTimedOut`, and `FinishAborted`, preserving `BoundedConcurrency`, `SlotCountMatchesActive`, `NoOrphanAfterSettle`, `ScratchKeptOnSpawnedFailure`, `NoScratchOnPreAbort`, and `ScratchRemovedOnSuccess`.
+> `limited` corresponds to `AcquireAndSpawn`, `declarativeCheck` corresponds to `FinishOk`, `FinishErr`, and `AbortBeforeSpawn`, `waitForCli` corresponds to `BeginTerminate`, and `terminateCli` corresponds to `FinishTimedOut` and `FinishAborted`, preserving `BoundedConcurrency`, `SlotCountMatchesActive`, `NoOrphanAfterSettle`, `ScratchKeptOnSpawnedFailure`, `NoScratchOnPreAbort`, and `ScratchRemovedOnSuccess`.
 > `formal/schema-drift-lifecycle/SchemaDriftLifecycle.tla`, `formal/schema-drift-lifecycle/SchemaDriftLifecycle.cfg`, and `formal/schema-drift-lifecycle/spec-drift.json` record the finite correspondence and controls.
 > ADR 0003 D5 governs `schema:drift` (§D4 above ratified that record, which stays Proposed), and ADR 0010 D4 governs the gate proof record.
 
