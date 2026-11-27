@@ -155,6 +155,15 @@ describe("[control:CI-RUNNER] GitHub Actions self-hosted runner policy", () => {
           job: "j5",
           runsOn: { group: "default", labels: ["self-hosted"], extra: true },
         },
+        { file: "group-only.yml", job: "j6", runsOn: { group: "self-hosted" } },
+        {
+          file: "obj-hosted.yml",
+          job: "j7",
+          runsOn: { group: "default", labels: "ubuntu-latest" },
+        },
+        { file: "expr.yml", job: "j8", runsOn: "${{ matrix.os }}" },
+        { file: "padded.yml", job: "j9", runsOn: " self-hosted " },
+        { file: "cased.yml", job: "j10", runsOn: "Self-Hosted" },
       ]),
     ).toEqual({
       ok: false,
@@ -167,6 +176,11 @@ describe("[control:CI-RUNNER] GitHub Actions self-hosted runner policy", () => {
         "bad-group.yml:j3 uses non-self-hosted runner",
         "blank-group.yml:j4 uses non-self-hosted runner",
         "extra-key.yml:j5 uses non-self-hosted runner",
+        "group-only.yml:j6 uses non-self-hosted runner",
+        "obj-hosted.yml:j7 uses non-self-hosted runner",
+        "expr.yml:j8 uses non-self-hosted runner",
+        "padded.yml:j9 uses non-self-hosted runner",
+        "cased.yml:j10 uses non-self-hosted runner",
       ],
     });
     expect(
@@ -174,8 +188,9 @@ describe("[control:CI-RUNNER] GitHub Actions self-hosted runner policy", () => {
         { file: "a.yml", job: "j1", runsOn: "self-hosted" },
         { file: "b.yml", job: "j2", runsOn: ["self-hosted", "linux", "x64"] },
         { file: "c.yml", job: "j3", runsOn: { group: "default", labels: ["self-hosted"] } },
+        { file: "d.yml", job: "j4", runsOn: { group: "default", labels: "self-hosted" } },
       ]),
-    ).toEqual({ ok: true, checked: 3 });
+    ).toEqual({ ok: true, checked: 4 });
     expect(
       inspectWorkflowFile(
         "caller.yml",
@@ -194,6 +209,8 @@ describe("[control:CI-RUNNER] GitHub Actions self-hosted runner policy", () => {
             "---\njobs:\n  a:\n    runs-on: self-hosted\n---\njobs:\n  b:\n    runs-on: ubuntu-latest\n",
         },
         { file: "typo.yml", yamlText: "job:\n  ship:\n    runs-on: ubuntu-latest\n" },
+        { file: "null-jobs.yml", yamlText: "jobs: null\n" },
+        { file: "empty-jobs.yml", yamlText: "jobs: {}\n" },
         { file: "scalar.yml", yamlText: "jobs:\n  ship: ubuntu-latest\n" },
         {
           file: "ext.yml",
@@ -204,6 +221,11 @@ describe("[control:CI-RUNNER] GitHub Actions self-hosted runner policy", () => {
           file: "traversal.yml",
           yamlText: "jobs:\n  call:\n    uses: ./.github/workflows/../evil.yml\n",
         },
+        {
+          file: "uses-and-runs-on.yml",
+          yamlText:
+            "jobs:\n  call:\n    uses: ./.github/workflows/check.yml\n    runs-on: self-hosted\n",
+        },
       ]),
     ).toEqual({
       ok: false,
@@ -211,10 +233,13 @@ describe("[control:CI-RUNNER] GitHub Actions self-hosted runner policy", () => {
         "syntax.yml: invalid workflow YAML",
         "multi.yml: workflow must be a single YAML mapping",
         "typo.yml: workflow declares no jobs mapping",
+        "null-jobs.yml: workflow declares no jobs mapping",
+        "empty-jobs.yml: workflow declares no jobs mapping",
         "scalar.yml:ship is not a job mapping",
         "ext.yml:call uses external or invalid reusable workflow",
         "empty-uses.yml:call uses external or invalid reusable workflow",
         "traversal.yml:call uses external or invalid reusable workflow",
+        "uses-and-runs-on.yml:call uses external or invalid reusable workflow",
       ],
     });
   });
