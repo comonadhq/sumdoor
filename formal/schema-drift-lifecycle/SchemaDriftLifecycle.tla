@@ -3,9 +3,18 @@ EXTENDS Naturals, FiniteSets
 
 Jobs == {"j1", "j2", "j3"}
 MaxSlots == 1
-JobStates == {"queued", "running", "terminating", "done_ok", "done_err", "done_timeout", "done_abort"}
-DoneStates == {"done_ok", "done_err", "done_timeout", "done_abort"}
-FailureStates == {"done_err", "done_timeout", "done_abort"}
+JobStates == {
+  "queued",
+  "running",
+  "terminating",
+  "done_ok",
+  "done_err",
+  "done_timeout",
+  "done_abort_mid",
+  "done_abort_pre"
+}
+DoneStates == {"done_ok", "done_err", "done_timeout", "done_abort_mid", "done_abort_pre"}
+SpawnedFailureStates == {"done_err", "done_timeout", "done_abort_mid"}
 ActiveStates == {"running", "terminating"}
 
 VARIABLES slots, jobState, childAlive, scratchKept
@@ -63,14 +72,14 @@ FinishAborted(j) ==
   /\ j \in Jobs
   /\ jobState[j] = "terminating"
   /\ slots' = slots - 1
-  /\ jobState' = [jobState EXCEPT ![j] = "done_abort"]
+  /\ jobState' = [jobState EXCEPT ![j] = "done_abort_mid"]
   /\ childAlive' = [childAlive EXCEPT ![j] = FALSE]
   /\ UNCHANGED scratchKept
 
 AbortBeforeSpawn(j) ==
   /\ j \in Jobs
   /\ jobState[j] = "queued"
-  /\ jobState' = [jobState EXCEPT ![j] = "done_abort"]
+  /\ jobState' = [jobState EXCEPT ![j] = "done_abort_pre"]
   /\ scratchKept' = [scratchKept EXCEPT ![j] = FALSE]
   /\ UNCHANGED <<slots, childAlive>>
 
@@ -110,7 +119,10 @@ NoOrphanAfterSettle ==
   \A j \in Jobs : jobState[j] \in DoneStates => ~childAlive[j]
 
 ScratchKeptOnSpawnedFailure ==
-  \A j \in Jobs : jobState[j] \in {"done_err", "done_timeout"} => scratchKept[j]
+  \A j \in Jobs : jobState[j] \in SpawnedFailureStates => scratchKept[j]
+
+NoScratchOnPreAbort ==
+  \A j \in Jobs : jobState[j] = "done_abort_pre" => ~scratchKept[j]
 
 ScratchRemovedOnSuccess ==
   \A j \in Jobs : jobState[j] = "done_ok" => ~scratchKept[j]

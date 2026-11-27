@@ -11,6 +11,7 @@
         "SlotCountMatchesActive",
         "NoOrphanAfterSettle",
         "ScratchKeptOnSpawnedFailure",
+        "NoScratchOnPreAbort",
         "ScratchRemovedOnSuccess"
       ]
     },
@@ -22,13 +23,19 @@
         "SlotCountMatchesActive",
         "NoOrphanAfterSettle",
         "ScratchKeptOnSpawnedFailure",
+        "NoScratchOnPreAbort",
         "ScratchRemovedOnSuccess"
       ]
     },
     {
       "path": "tooling/stack/schema-drift.ts",
       "obligation": "DRIFT-TIMEOUT",
-      "modelRefs": ["NoOrphanAfterSettle", "ScratchKeptOnSpawnedFailure", "ScratchRemovedOnSuccess"]
+      "modelRefs": [
+        "NoOrphanAfterSettle",
+        "ScratchKeptOnSpawnedFailure",
+        "NoScratchOnPreAbort",
+        "ScratchRemovedOnSuccess"
+      ]
     },
     {
       "path": "tooling/stack/schema-drift.test.ts",
@@ -38,6 +45,7 @@
         "SlotCountMatchesActive",
         "NoOrphanAfterSettle",
         "ScratchKeptOnSpawnedFailure",
+        "NoScratchOnPreAbort",
         "ScratchRemovedOnSuccess"
       ]
     },
@@ -49,6 +57,7 @@
         "SlotCountMatchesActive",
         "NoOrphanAfterSettle",
         "ScratchKeptOnSpawnedFailure",
+        "NoScratchOnPreAbort",
         "ScratchRemovedOnSuccess"
       ]
     }
@@ -77,6 +86,10 @@
       {
         "name": "ScratchKeptOnSpawnedFailure",
         "modelRef": "ScratchKeptOnSpawnedFailure"
+      },
+      {
+        "name": "NoScratchOnPreAbort",
+        "modelRef": "NoScratchOnPreAbort"
       },
       {
         "name": "ScratchRemovedOnSuccess",
@@ -238,7 +251,8 @@
       }
     ],
     "omitted": [
-      "POSIX SIGTERM-to-SIGKILL grace timing, incremental stdout/stderr stream chunking, and real Supabase CLI check 1 diffing are verified directly by tooling/stack/schema-drift.test.ts."
+      "POSIX SIGTERM-to-SIGKILL grace timing, incremental stdout/stderr stream chunking, post-terminate EOF draining, and real Supabase CLI check 1 diffing are verified directly by tooling/stack/schema-drift.test.ts.",
+      "An exit-0 run that writes neither a migration nor \"No schema changes found\" throws after cleanup (keep = false) per the existing schema-drift.ts header contract and is verified by schema-drift.test.ts."
     ]
   },
   "model": {
@@ -255,6 +269,7 @@
       "SlotCountMatchesActive",
       "NoOrphanAfterSettle",
       "ScratchKeptOnSpawnedFailure",
+      "NoScratchOnPreAbort",
       "ScratchRemovedOnSuccess"
     ],
     "properties": []
