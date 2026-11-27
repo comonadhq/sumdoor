@@ -333,6 +333,7 @@ interface StreamCapture {
   readonly text: () => string;
   readonly done: Promise<void>;
   readonly cancel: () => Promise<void>;
+  readonly throwIfErrored: () => void;
 }
 
 function captureStream(stream: ReadableStream<Uint8Array>): StreamCapture {
@@ -340,16 +341,23 @@ function captureStream(stream: ReadableStream<Uint8Array>): StreamCapture {
   const decoder = new TextDecoder();
   const chunks: string[] = [];
   let cancelled = false;
+  let finished = false;
+  let hasError = false;
+  let readError: unknown;
   const done = (async () => {
     try {
       while (true) {
-        const { done: finished, value } = await reader.read();
-        if (finished) break;
+        const { done: eof, value } = await reader.read();
+        if (eof) break;
         if (value !== undefined) chunks.push(decoder.decode(value, { stream: true }));
       }
     } catch (error) {
-      if (!cancelled) throw error;
+      if (!cancelled) {
+        hasError = true;
+        readError = error;
+      }
     } finally {
+      finished = true;
       const tail = decoder.decode();
       if (tail !== "") chunks.push(tail);
       reader.releaseLock();
@@ -360,7 +368,11 @@ function captureStream(stream: ReadableStream<Uint8Array>): StreamCapture {
     done,
     cancel: async () => {
       cancelled = true;
-      await Promise.allSettled([reader.cancel(), done]);
+      if (!finished) await Promise.allSettled([reader.cancel(), done]);
+      else await done;
+    },
+    throwIfErrored: () => {
+      if (hasError) throw readError;
     },
   };
 }
@@ -465,36 +477,48 @@ export async function declarativeCheck(options: DeclarativeOptions = {}): Promis
     );
     const stdoutCapture = captureStream(run.stdout);
     const stderrCapture = captureStream(run.stderr);
-    const outcome = await waitForCli(run, timeoutMs, options.signal);
     let stdout = "";
     let stderr = "";
-    switch (outcome.kind) {
-      case "timed_out":
-      case "aborted": {
-        keep = true;
-        await terminateCli(run, killGraceMs);
-        await Promise.all([stdoutCapture.cancel(), stderrCapture.cancel()]);
-        const reason = outcome.kind === "timed_out" ? `timed out after ${timeoutMs}ms` : "aborted";
-        throw new Error(
-          formatDeclarativeFailure(reason, scratch, stdoutCapture.text(), stderrCapture.text()),
-        );
-      }
-      case "exited": {
-        await Promise.all([stdoutCapture.done, stderrCapture.done]);
-        stdout = stdoutCapture.text();
-        stderr = stderrCapture.text();
-        if (outcome.exitCode !== 0) {
+    try {
+      const outcome = await waitForCli(run, timeoutMs, options.signal);
+      switch (outcome.kind) {
+        case "timed_out":
+        case "aborted": {
           keep = true;
+          await terminateCli(run, killGraceMs);
+          await Promise.all([stdoutCapture.cancel(), stderrCapture.cancel()]);
+          const reason =
+            outcome.kind === "timed_out" ? `timed out after ${timeoutMs}ms` : "aborted";
           throw new Error(
-            formatDeclarativeFailure(`failed (exit ${outcome.exitCode})`, scratch, stdout, stderr),
+            formatDeclarativeFailure(reason, scratch, stdoutCapture.text(), stderrCapture.text()),
           );
         }
-        break;
+        case "exited": {
+          await Promise.all([stdoutCapture.done, stderrCapture.done]);
+          stdoutCapture.throwIfErrored();
+          stderrCapture.throwIfErrored();
+          stdout = stdoutCapture.text();
+          stderr = stderrCapture.text();
+          if (outcome.exitCode !== 0) {
+            keep = true;
+            throw new Error(
+              formatDeclarativeFailure(
+                `failed (exit ${outcome.exitCode})`,
+                scratch,
+                stdout,
+                stderr,
+              ),
+            );
+          }
+          break;
+        }
+        default: {
+          const exhaustive: never = outcome;
+          throw new Error(`unexpected CLI wait outcome: ${String(exhaustive)}`);
+        }
       }
-      default: {
-        const exhaustive: never = outcome;
-        throw new Error(`unexpected CLI wait outcome: ${String(exhaustive)}`);
-      }
+    } finally {
+      await Promise.all([stdoutCapture.cancel(), stderrCapture.cancel()]);
     }
     const generated = readdirSync(join(target, "migrations")).filter((f) => !before.has(f));
     if (generated.length === 0) {
