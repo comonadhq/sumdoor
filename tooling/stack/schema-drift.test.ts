@@ -718,6 +718,15 @@ describe("check 1: the CLI as a child process", () => {
     }
     return !isProcessAlive(pid);
   };
+  const killPidFile = (file: string): void => {
+    if (!existsSync(file)) return;
+    const pid = Number(readFileSync(file, "utf8").trim());
+    if (Number.isInteger(pid) && pid > 1) {
+      try {
+        process.kill(pid, "SIGKILL");
+      } catch {}
+    }
+  };
   const trackKeptScratch = (message: string | undefined): string => {
     const kept = /the scratch copy is kept at (\S+):/.exec(message ?? "")?.[1] ?? "";
     if (kept) dirs.push(kept);
@@ -732,14 +741,14 @@ describe("check 1: the CLI as a child process", () => {
         `echo "Applying migration 01_probe.sql..." >&2; echo $$ > "${pidFile}.tmp" && mv "${pidFile}.tmp" "${pidFile}"; exec sleep 30`,
       );
       const outcome = await settle(() =>
-        declarativeCheck({ cli: stallingCli, timeoutMs: 200, killGraceMs: 100 }),
+        declarativeCheck({ cli: stallingCli, timeoutMs: 600, killGraceMs: 100 }),
       );
       const message = outcome.error ?? "";
       const kept = /the scratch copy is kept at (\S+):/.exec(message)?.[1] ?? "";
       if (kept) dirs.push(kept);
       expect(outcome.value).toBeUndefined();
       expect(message).toStartWith(
-        "supabase db schema declarative sync timed out after 200ms; the scratch copy is kept at ",
+        "supabase db schema declarative sync timed out after 600ms; the scratch copy is kept at ",
       );
       expect(message).toContain("Applying migration 01_probe.sql...");
       expect(kept).not.toBe("");
@@ -827,16 +836,8 @@ describe("check 1: the CLI as a child process", () => {
         expect(isProcessAlive(graceWrapperPid)).toBe(false);
         expect(await waitForExit(graceChildPid)).toBe(true);
       } finally {
-        for (const file of [graceWrapperPidFile, graceChildPidFile]) {
-          if (existsSync(file)) {
-            const p = Number(readFileSync(file, "utf8").trim());
-            if (Number.isInteger(p) && p > 0) {
-              try {
-                process.kill(p, "SIGKILL");
-              } catch {}
-            }
-          }
-        }
+        killPidFile(graceWrapperPidFile);
+        killPidFile(graceChildPidFile);
       }
 
       const grandchildPidFile = join(scratch("nech-drift-gpid-"), "pid");
@@ -845,27 +846,22 @@ describe("check 1: the CLI as a child process", () => {
       );
       try {
         const leakedPipe = await settle(() =>
-          declarativeCheck({ cli: grandchildCli, timeoutMs: 200, killGraceMs: 50 }),
+          declarativeCheck({ cli: grandchildCli, timeoutMs: 600, killGraceMs: 50 }),
         );
-        const leakedKept =
-          /the scratch copy is kept at (\S+):/.exec(leakedPipe.error ?? "")?.[1] ?? "";
-        if (leakedKept) dirs.push(leakedKept);
+        const leakedKept = trackKeptScratch(leakedPipe.error);
         expect(leakedPipe.value).toBeUndefined();
         expect(leakedPipe.error).toStartWith(
-          "supabase db schema declarative sync timed out after 200ms; the scratch copy is kept at ",
+          "supabase db schema declarative sync timed out after 600ms; the scratch copy is kept at ",
         );
         expect(leakedPipe.error).toContain("No schema changes found");
+        expect(leakedKept).not.toBe("");
+        expect(existsSync(leakedKept)).toBe(true);
         expect(existsSync(grandchildPidFile)).toBe(true);
         const gpid = Number(readFileSync(grandchildPidFile, "utf8").trim());
         expect(Number.isInteger(gpid) && gpid > 0).toBe(true);
         expect(await waitForExit(gpid)).toBe(true);
       } finally {
-        if (existsSync(grandchildPidFile)) {
-          const gpid = Number(readFileSync(grandchildPidFile, "utf8").trim());
-          if (Number.isInteger(gpid) && gpid > 0 && isProcessAlive(gpid)) {
-            process.kill(gpid, "SIGKILL");
-          }
-        }
+        killPidFile(grandchildPidFile);
       }
     },
     SLOW,
@@ -879,14 +875,14 @@ describe("check 1: the CLI as a child process", () => {
         `trap '' TERM; echo "sh-ignoring-sigterm" >&2; echo $$ > "${timeoutPidFile}.tmp" && mv "${timeoutPidFile}.tmp" "${timeoutPidFile}"; exec sleep 30`,
       );
       const timeoutOutcome = await settle(() =>
-        declarativeCheck({ cli: shIgnoreTermCli, timeoutMs: 250, killGraceMs: 100 }),
+        declarativeCheck({ cli: shIgnoreTermCli, timeoutMs: 600, killGraceMs: 100 }),
       );
       const timeoutMsg = timeoutOutcome.error ?? "";
       const timeoutKept = /the scratch copy is kept at (\S+):/.exec(timeoutMsg)?.[1] ?? "";
       if (timeoutKept) dirs.push(timeoutKept);
       expect(timeoutOutcome.value).toBeUndefined();
       expect(timeoutMsg).toStartWith(
-        "supabase db schema declarative sync timed out after 250ms; the scratch copy is kept at ",
+        "supabase db schema declarative sync timed out after 600ms; the scratch copy is kept at ",
       );
       expect(timeoutMsg).toContain("sh-ignoring-sigterm");
       expect(timeoutKept).not.toBe("");
@@ -969,13 +965,13 @@ describe("check 1: the CLI as a child process", () => {
       const childPidFile = join(scratch("nech-drift-pid-"), "child.pid");
       const wrapperAbort = new AbortController();
       const wrapperCli = standIn(
-        `trap '' TERM; echo $$ > "${wrapperPidFile}.tmp" && mv "${wrapperPidFile}.tmp" "${wrapperPidFile}"; "${process.execPath}" -e 'import { renameSync, writeFileSync } from "node:fs"; process.on("SIGTERM", () => {}); writeFileSync(process.argv[1] + ".tmp", String(process.pid)); renameSync(process.argv[1] + ".tmp", process.argv[1]); setInterval(() => {}, 1000);' "${childPidFile}"`,
+        `trap '' TERM; echo $$ > "${wrapperPidFile}.tmp" && mv "${wrapperPidFile}.tmp" "${wrapperPidFile}"; "${process.execPath}" -e 'import { renameSync, writeFileSync } from "node:fs"; process.on("SIGTERM", () => { process.stderr.write("wrapped-child-ignored-sigterm\\n"); }); writeFileSync(process.argv[1] + ".tmp", String(process.pid)); renameSync(process.argv[1] + ".tmp", process.argv[1]); setInterval(() => {}, 1000);' "${childPidFile}"; :`,
       );
       const wrapperPending = settle(() =>
         declarativeCheck({
           cli: wrapperCli,
           timeoutMs: 10_000,
-          killGraceMs: 100,
+          killGraceMs: 150,
           signal: wrapperAbort.signal,
         }),
       );
@@ -989,22 +985,23 @@ describe("check 1: the CLI as a child process", () => {
           wrapperOutcome = await wrapperPending;
           wrapperKept = trackKeptScratch(wrapperOutcome.error);
         }
+        const wrapperMsg = wrapperOutcome.error ?? "";
         expect(wrapperOutcome.value).toBeUndefined();
+        expect(wrapperMsg).toStartWith(
+          "supabase db schema declarative sync aborted; the scratch copy is kept at ",
+        );
+        expect(wrapperMsg).toContain("wrapped-child-ignored-sigterm");
         expect(wrapperKept).not.toBe("");
         expect(existsSync(wrapperKept)).toBe(true);
         const wrapperPid = Number(readFileSync(wrapperPidFile, "utf8").trim());
         const childPid = Number(readFileSync(childPidFile, "utf8").trim());
         expect(Number.isInteger(wrapperPid) && wrapperPid > 0).toBe(true);
         expect(Number.isInteger(childPid) && childPid > 0 && childPid !== wrapperPid).toBe(true);
-        expect(await waitForExit(wrapperPid)).toBe(true);
+        expect(isProcessAlive(wrapperPid)).toBe(false);
         expect(await waitForExit(childPid)).toBe(true);
       } finally {
-        if (existsSync(childPidFile)) {
-          const cpid = Number(readFileSync(childPidFile, "utf8").trim());
-          if (Number.isInteger(cpid) && cpid > 0 && isProcessAlive(cpid)) {
-            process.kill(cpid, "SIGKILL");
-          }
-        }
+        killPidFile(wrapperPidFile);
+        killPidFile(childPidFile);
       }
     },
     SLOW,
