@@ -166,6 +166,7 @@ export const SCRATCH_ENTRIES: readonly string[] = [
 
 // ── Check 1: declarative schemas/ vs replayed migrations ───────────────────────────────────────────
 
+// Source: formal/schema-drift-lifecycle/contract.md
 export const DEFAULT_DECLARATIVE_TIMEOUT_MS = 120_000;
 export const DEFAULT_DECLARATIVE_KILL_GRACE_MS = 5_000;
 // Source: 32-bit signed setTimeout ceiling in Bun/Node timers.
@@ -410,6 +411,7 @@ async function waitForCli(
   });
 }
 
+// Source: formal/schema-drift-lifecycle/contract.md
 const POST_TERMINATE_DRAIN_MS = 50;
 
 async function drainStreamsBriefly(streams: readonly StreamCapture[]): Promise<void> {

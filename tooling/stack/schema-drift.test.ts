@@ -56,6 +56,7 @@ import {
 // prints it back as `numeric(10, 2)`, the spelling the expected messages below carry.
 const DECIMAL_MONEY = "numeric(10,2)";
 const SLOW = 300_000;
+// Source: formal/schema-drift-lifecycle/contract.md
 const DECLARATIVE_TEST_TIMEOUT_MS = 90_000;
 const MAX_CONCURRENT_CLI = 1;
 
