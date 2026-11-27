@@ -384,6 +384,7 @@ type CliWaitResult =
 
 async function waitForCli(
   run: ReturnType<typeof spawnCli>,
+  streams: readonly StreamCapture[],
   timeoutMs: number,
   signal: AbortSignal | undefined,
 ): Promise<CliWaitResult> {
@@ -401,7 +402,9 @@ async function waitForCli(
     const onAbort = () => finish({ kind: "aborted" });
     timer = setTimeout(() => finish({ kind: "timed_out" }), timeoutMs);
     signal?.addEventListener("abort", onAbort, { once: true });
-    void run.exited.then((exitCode) => finish({ kind: "exited", exitCode }));
+    void Promise.all([run.exited, ...streams.map((s) => s.done)]).then(([exitCode]) =>
+      finish({ kind: "exited", exitCode }),
+    );
   });
 }
 
@@ -480,7 +483,12 @@ export async function declarativeCheck(options: DeclarativeOptions = {}): Promis
     let stdout = "";
     let stderr = "";
     try {
-      const outcome = await waitForCli(run, timeoutMs, options.signal);
+      const outcome = await waitForCli(
+        run,
+        [stdoutCapture, stderrCapture],
+        timeoutMs,
+        options.signal,
+      );
       switch (outcome.kind) {
         case "timed_out":
         case "aborted": {
@@ -494,7 +502,6 @@ export async function declarativeCheck(options: DeclarativeOptions = {}): Promis
           );
         }
         case "exited": {
-          await Promise.all([stdoutCapture.done, stderrCapture.done]);
           stdoutCapture.throwIfErrored();
           stderrCapture.throwIfErrored();
           stdout = stdoutCapture.text();

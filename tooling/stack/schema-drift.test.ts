@@ -725,6 +725,31 @@ describe("check 1: the CLI as a child process", () => {
       declarativeCheck({ cli: standIn('echo "No schema changes found"') }),
     );
     expect(followUp).toEqual({ value: [] });
+
+    const grandchildPidFile = join(scratch("nech-drift-gpid-"), "pid");
+    const grandchildCli = standIn(
+      `(sleep 30) & echo $! > "${grandchildPidFile}.tmp" && mv "${grandchildPidFile}.tmp" "${grandchildPidFile}"; echo "No schema changes found"; exit 0`,
+    );
+    try {
+      const leakedPipe = await settle(() =>
+        declarativeCheck({ cli: grandchildCli, timeoutMs: 200, killGraceMs: 50 }),
+      );
+      const leakedKept =
+        /the scratch copy is kept at (\S+):/.exec(leakedPipe.error ?? "")?.[1] ?? "";
+      if (leakedKept) dirs.push(leakedKept);
+      expect(leakedPipe.value).toBeUndefined();
+      expect(leakedPipe.error).toStartWith(
+        "supabase db schema declarative sync timed out after 200ms; the scratch copy is kept at ",
+      );
+      expect(leakedPipe.error).toContain("No schema changes found");
+    } finally {
+      if (existsSync(grandchildPidFile)) {
+        const gpid = Number(readFileSync(grandchildPidFile, "utf8").trim());
+        if (Number.isInteger(gpid) && gpid > 0 && isProcessAlive(gpid)) {
+          process.kill(gpid, "SIGKILL");
+        }
+      }
+    }
   });
 
   test("[control:DRIFT-SIGKILL] a CLI that ignores SIGTERM is killed with SIGKILL after killGraceMs", async () => {
