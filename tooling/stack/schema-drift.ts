@@ -408,6 +408,20 @@ async function waitForCli(
   });
 }
 
+const POST_TERMINATE_DRAIN_MS = 50;
+
+async function drainStreamsBriefly(streams: readonly StreamCapture[]): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([
+    Promise.all(streams.map((s) => s.done)),
+    new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, POST_TERMINATE_DRAIN_MS);
+    }),
+  ]);
+  if (timer !== undefined) clearTimeout(timer);
+  await Promise.all(streams.map((s) => s.cancel()));
+}
+
 async function terminateCli(run: ReturnType<typeof spawnCli>, killGraceMs: number): Promise<void> {
   run.kill("SIGTERM");
   if (killGraceMs === 0) {
@@ -494,7 +508,7 @@ export async function declarativeCheck(options: DeclarativeOptions = {}): Promis
         case "aborted": {
           keep = true;
           await terminateCli(run, killGraceMs);
-          await Promise.all([stdoutCapture.cancel(), stderrCapture.cancel()]);
+          await drainStreamsBriefly([stdoutCapture, stderrCapture]);
           const reason =
             outcome.kind === "timed_out" ? `timed out after ${timeoutMs}ms` : "aborted";
           throw new Error(

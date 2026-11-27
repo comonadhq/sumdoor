@@ -726,6 +726,17 @@ describe("check 1: the CLI as a child process", () => {
     );
     expect(followUp).toEqual({ value: [] });
 
+    const termDiagCli = standIn(
+      `exec "${process.execPath}" -e 'process.on("SIGTERM", () => { process.stderr.write("sigterm-shutdown-diagnostic\\n"); process.exit(0); }); setInterval(() => {}, 1000);'`,
+    );
+    const termDiag = await settle(() =>
+      declarativeCheck({ cli: termDiagCli, timeoutMs: 250, killGraceMs: 500 }),
+    );
+    const termDiagKept = /the scratch copy is kept at (\S+):/.exec(termDiag.error ?? "")?.[1] ?? "";
+    if (termDiagKept) dirs.push(termDiagKept);
+    expect(termDiag.value).toBeUndefined();
+    expect(termDiag.error).toContain("sigterm-shutdown-diagnostic");
+
     const grandchildPidFile = join(scratch("nech-drift-gpid-"), "pid");
     const grandchildCli = standIn(
       `(sleep 30) & echo $! > "${grandchildPidFile}.tmp" && mv "${grandchildPidFile}.tmp" "${grandchildPidFile}"; echo "No schema changes found"; exit 0`,
