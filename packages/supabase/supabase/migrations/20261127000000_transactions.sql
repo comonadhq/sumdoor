@@ -1,6 +1,5 @@
 -- stack lane: ops
--- Context: Ledger · Block: B07/S2 · Band: 10–17
--- Hand-written from schemas/12_transactions.sql.
+-- Context: Ledger · Block: B07/S2 · Band: 10–17 · Hand-written from schemas/12_transactions.sql
 
 create table public.transactions (
   id uuid not null default gen_random_uuid(),

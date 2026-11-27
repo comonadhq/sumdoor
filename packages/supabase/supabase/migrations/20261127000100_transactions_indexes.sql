@@ -1,6 +1,5 @@
 -- stack lane: ops
--- Context: Ledger · Block: B07/S2 · Band: 10–17
--- Hand-written from schemas/12_transactions_indexes.sql.
+-- Context: Ledger · Block: B07/S2 · Band: 10–17 · Hand-written from schemas/12_transactions_indexes.sql
 
 create unique index transactions_account_id_provider_txn_id_key
   on public.transactions (account_id, provider_txn_id);
