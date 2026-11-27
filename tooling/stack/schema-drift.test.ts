@@ -711,6 +711,11 @@ describe("check 1: the CLI as a child process", () => {
     }
     return existsSync(path);
   };
+  const trackKeptScratch = (message: string | undefined): string => {
+    const kept = /the scratch copy is kept at (\S+):/.exec(message ?? "")?.[1] ?? "";
+    if (kept) dirs.push(kept);
+    return kept;
+  };
 
   test(
     "[control:DRIFT-TIMEOUT] a CLI that stalls is killed on timeout, keeps its scratch copy, reports partial output, and frees its slot",
@@ -754,15 +759,15 @@ describe("check 1: the CLI as a child process", () => {
         }),
       );
       let termDiag: { value?: string[]; error?: string };
+      let termDiagKept = "";
       try {
         expect(await waitForFile(termDiagPidFile)).toBe(true);
       } finally {
         termDiagAbort.abort();
         termDiag = await termDiagPending;
+        termDiagKept = trackKeptScratch(termDiag.error);
       }
       const termDiagMsg = termDiag.error ?? "";
-      const termDiagKept = /the scratch copy is kept at (\S+):/.exec(termDiagMsg)?.[1] ?? "";
-      if (termDiagKept) dirs.push(termDiagKept);
       expect(termDiag.value).toBeUndefined();
       expect(termDiagMsg).toStartWith(
         "supabase db schema declarative sync aborted; the scratch copy is kept at ",
@@ -840,15 +845,15 @@ describe("check 1: the CLI as a child process", () => {
         }),
       );
       let outcome: { value?: string[]; error?: string };
+      let kept = "";
       try {
         expect(await waitForFile(pidFile)).toBe(true);
       } finally {
         ignoreAbort.abort();
         outcome = await ignorePending;
+        kept = trackKeptScratch(outcome.error);
       }
       const message = outcome.error ?? "";
-      const kept = /the scratch copy is kept at (\S+):/.exec(message)?.[1] ?? "";
-      if (kept) dirs.push(kept);
       expect(outcome.value).toBeUndefined();
       expect(message).toStartWith(
         "supabase db schema declarative sync aborted; the scratch copy is kept at ",
@@ -875,15 +880,15 @@ describe("check 1: the CLI as a child process", () => {
         }),
       );
       let immediate: { value?: string[]; error?: string };
+      let immediateKept = "";
       try {
         expect(await waitForFile(immediatePidFile)).toBe(true);
       } finally {
         immediateAbort.abort();
         immediate = await immediatePending;
+        immediateKept = trackKeptScratch(immediate.error);
       }
       const immediateMsg = immediate.error ?? "";
-      const immediateKept = /the scratch copy is kept at (\S+):/.exec(immediateMsg)?.[1] ?? "";
-      if (immediateKept) dirs.push(immediateKept);
       expect(immediate.value).toBeUndefined();
       expect(immediateMsg).toStartWith(
         "supabase db schema declarative sync aborted; the scratch copy is kept at ",
@@ -978,15 +983,15 @@ describe("check 1: the CLI as a child process", () => {
         }),
       );
       let outcome: { value?: string[]; error?: string };
+      let kept = "";
       try {
         expect(await waitForFile(pidFile)).toBe(true);
       } finally {
         liveAbort.abort();
         outcome = await pending;
+        kept = trackKeptScratch(outcome.error);
       }
       const message = outcome.error ?? "";
-      const kept = /the scratch copy is kept at (\S+):/.exec(message)?.[1] ?? "";
-      if (kept) dirs.push(kept);
       expect(outcome.value).toBeUndefined();
       expect(message).toStartWith(
         "supabase db schema declarative sync aborted; the scratch copy is kept at ",
