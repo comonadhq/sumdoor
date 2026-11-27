@@ -199,7 +199,20 @@ describe("[control:CI-RUNNER] GitHub Actions self-hosted runner policy", () => {
       ),
     ).toEqual({
       jobs: [{ file: "caller.yml", job: "run", runsOn: "self-hosted" }],
+      localRefs: [{ caller: "caller.yml:call", target: "check.yml" }],
       violations: [],
+    });
+    expect(
+      checkWorkflowFiles([
+        { file: "check.yml", yamlText: "jobs:\n  check:\n    runs-on: self-hosted\n" },
+        {
+          file: "caller.yml",
+          yamlText: "jobs:\n  call:\n    uses: ./.github/workflows/unscanned.yml\n",
+        },
+      ]),
+    ).toEqual({
+      ok: false,
+      violations: ["caller.yml:call references unscanned workflow unscanned.yml"],
     });
     expect(
       checkWorkflowFiles([
@@ -223,6 +236,22 @@ describe("[control:CI-RUNNER] GitHub Actions self-hosted runner policy", () => {
           yamlText: "jobs:\n  call:\n    uses: ./.github/workflows/../evil.yml\n",
         },
         {
+          file: "nested.yml",
+          yamlText: "jobs:\n  call:\n    uses: ./.github/workflows/sub/hosted.yml\n",
+        },
+        {
+          file: "spaces.yml",
+          yamlText: "jobs:\n  call:\n    uses: './.github/workflows/   '\n",
+        },
+        {
+          file: "upper-ext.yml",
+          yamlText: "jobs:\n  call:\n    uses: ./.github/workflows/hosted.YML\n",
+        },
+        {
+          file: "at-ref.yml",
+          yamlText: "jobs:\n  call:\n    uses: ./.github/workflows/check.yml@main\n",
+        },
+        {
           file: "uses-and-runs-on.yml",
           yamlText:
             "jobs:\n  call:\n    uses: ./.github/workflows/check.yml\n    runs-on: self-hosted\n",
@@ -240,6 +269,10 @@ describe("[control:CI-RUNNER] GitHub Actions self-hosted runner policy", () => {
         "ext.yml:call uses external or invalid reusable workflow",
         "empty-uses.yml:call uses external or invalid reusable workflow",
         "traversal.yml:call uses external or invalid reusable workflow",
+        "nested.yml:call uses external or invalid reusable workflow",
+        "spaces.yml:call uses external or invalid reusable workflow",
+        "upper-ext.yml:call uses external or invalid reusable workflow",
+        "at-ref.yml:call uses external or invalid reusable workflow",
         "uses-and-runs-on.yml:call uses external or invalid reusable workflow",
       ],
     });

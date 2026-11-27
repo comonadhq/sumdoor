@@ -9,8 +9,14 @@ export type WorkflowJob = {
   readonly runsOn: unknown;
 };
 
+export type LocalWorkflowRef = {
+  readonly caller: string;
+  readonly target: string;
+};
+
 export type WorkflowInspection = {
   readonly jobs: readonly WorkflowJob[];
+  readonly localRefs: readonly LocalWorkflowRef[];
   readonly violations: readonly string[];
 };
 
@@ -21,11 +27,15 @@ export type RunnerVerdict =
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-const isLocalWorkflowRef = (uses: unknown): boolean =>
-  typeof uses === "string" &&
-  uses.startsWith("./.github/workflows/") &&
-  uses.length > "./.github/workflows/".length &&
-  !uses.includes("..");
+const WORKFLOW_PREFIX = "./.github/workflows/";
+const TOP_LEVEL_WORKFLOW_FILE = /^[^/\\\s@]+\.ya?ml$/;
+
+const localWorkflowTarget = (uses: unknown): string | null => {
+  if (typeof uses !== "string" || !uses.startsWith(WORKFLOW_PREFIX)) return null;
+  const target = uses.slice(WORKFLOW_PREFIX.length);
+  if (target.includes("..") || !TOP_LEVEL_WORKFLOW_FILE.test(target)) return null;
+  return target;
+};
 
 const isNonEmptyString = (value: unknown): value is string =>
   typeof value === "string" && value.trim().length > 0;
@@ -55,15 +65,20 @@ export function inspectWorkflowFile(file: string, yamlText: string): WorkflowIns
   try {
     parsed = Bun.YAML.parse(yamlText);
   } catch {
-    return { jobs: [], violations: [`${file}: invalid workflow YAML`] };
+    return { jobs: [], localRefs: [], violations: [`${file}: invalid workflow YAML`] };
   }
   if (!isRecord(parsed)) {
-    return { jobs: [], violations: [`${file}: workflow must be a single YAML mapping`] };
+    return {
+      jobs: [],
+      localRefs: [],
+      violations: [`${file}: workflow must be a single YAML mapping`],
+    };
   }
   if (!isRecord(parsed.jobs) || Object.keys(parsed.jobs).length === 0) {
-    return { jobs: [], violations: [`${file}: workflow declares no jobs mapping`] };
+    return { jobs: [], localRefs: [], violations: [`${file}: workflow declares no jobs mapping`] };
   }
   const jobs: WorkflowJob[] = [];
+  const localRefs: LocalWorkflowRef[] = [];
   const violations: string[] = [];
   for (const [job, def] of Object.entries(parsed.jobs)) {
     if (!isRecord(def)) {
@@ -71,13 +86,17 @@ export function inspectWorkflowFile(file: string, yamlText: string): WorkflowIns
       continue;
     }
     if (Object.hasOwn(def, "uses")) {
-      if (isLocalWorkflowRef(def.uses) && !Object.hasOwn(def, "runs-on")) continue;
+      const target = !Object.hasOwn(def, "runs-on") ? localWorkflowTarget(def.uses) : null;
+      if (target !== null) {
+        localRefs.push({ caller: `${file}:${job}`, target });
+        continue;
+      }
       violations.push(`${file}:${job} uses external or invalid reusable workflow`);
       continue;
     }
     jobs.push({ file, job, runsOn: def["runs-on"] });
   }
-  return { jobs, violations };
+  return { jobs, localRefs, violations };
 }
 
 export function checkWorkflowRunners(jobs: readonly WorkflowJob[]): RunnerVerdict {
@@ -97,12 +116,20 @@ export function checkWorkflowFiles(files: readonly WorkflowFile[]): RunnerVerdic
   if (files.length === 0) {
     return { ok: false, violations: ["no workflow files found"] };
   }
+  const knownFiles = new Set(files.map((entry) => entry.file));
   const jobs: WorkflowJob[] = [];
+  const localRefs: LocalWorkflowRef[] = [];
   const violations: string[] = [];
   for (const entry of files) {
     const inspected = inspectWorkflowFile(entry.file, entry.yamlText);
     jobs.push(...inspected.jobs);
+    localRefs.push(...inspected.localRefs);
     violations.push(...inspected.violations);
+  }
+  for (const ref of localRefs) {
+    if (!knownFiles.has(ref.target)) {
+      violations.push(`${ref.caller} references unscanned workflow ${ref.target}`);
+    }
   }
   for (const job of jobs) {
     if (!hasSelfHostedLabel(job.runsOn)) {
