@@ -919,6 +919,9 @@ describe("check 1: the CLI as a child process", () => {
   });
 
   test("[control:DRIFT-SERIAL] limited() serializes concurrent CLI runs and releases its slot on error", async () => {
+    expect(3 * (DECLARATIVE_TEST_TIMEOUT_MS + DEFAULT_DECLARATIVE_KILL_GRACE_MS)).toBeLessThan(
+      SLOW,
+    );
     let active = 0;
     let peak = 0;
     const order: string[] = [];
@@ -972,6 +975,13 @@ describe("check 1: the CLI as a child process", () => {
     await Promise.all([p1Done, p2, p3]);
     await barger;
     expect(fifoOrder).toEqual(["1", "2", "3", "4"]);
+
+    const syncBoom = await settle(() => {
+      throw new Error("sync-boom");
+    });
+    expect(syncBoom).toEqual({ error: "sync-boom" });
+    const afterSync = await settle(async () => "recovered");
+    expect(afterSync).toEqual({ value: "recovered" });
   });
 });
 
