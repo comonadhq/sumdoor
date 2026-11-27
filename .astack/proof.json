@@ -1,138 +1,86 @@
 {
   "version": 1,
-  "change": "B07/S1 Wallets, accounts, private.account_identifiers, account_balances_daily, valuations schema, RLS, and pgTAP",
-  "base": "acf14e43fdaa678b1e7f83764b6c13b3e0211267",
+  "change": "S0 Serialize schema:drift CLI runs and terminate timed-out or aborted child processes",
+  "base": "1db94da3a01974719277bcb635dfced71d49b48a",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "B07-ACCOUNT-CURRENCY",
+      "obligation": "DRIFT-TIMEOUT",
       "modelRefs": [
-        "AccountCurrencyImmutableOnceKnown",
-        "ChildCurrencyMatchesAccount",
-        "ChildNeverXXX",
-        "SameSpaceParentBinding"
+        "BoundedConcurrency",
+        "SlotCountMatchesActive",
+        "NoOrphanAfterSettle",
+        "ScratchKeptOnSpawnedFailure",
+        "ScratchRemovedOnSuccess"
       ]
     },
     {
-      "path": "formal/b07-accounts-schema/*",
-      "obligation": "B07-ACCOUNT-CURRENCY",
+      "path": "formal/schema-drift-lifecycle/*",
+      "obligation": "DRIFT-TIMEOUT",
       "modelRefs": [
-        "AccountCurrencyImmutableOnceKnown",
-        "ChildCurrencyMatchesAccount",
-        "ChildNeverXXX",
-        "SameSpaceParentBinding"
+        "BoundedConcurrency",
+        "SlotCountMatchesActive",
+        "NoOrphanAfterSettle",
+        "ScratchKeptOnSpawnedFailure",
+        "ScratchRemovedOnSuccess"
       ]
     },
     {
-      "path": "packages/supabase/supabase/schemas/10_accounts.sql",
-      "obligation": "B07-ACCOUNT-CURRENCY",
-      "modelRefs": ["AccountCurrencyImmutableOnceKnown", "SameSpaceParentBinding"]
+      "path": "tooling/stack/schema-drift.ts",
+      "obligation": "DRIFT-TIMEOUT",
+      "modelRefs": ["NoOrphanAfterSettle", "ScratchKeptOnSpawnedFailure", "ScratchRemovedOnSuccess"]
     },
     {
-      "path": "packages/supabase/supabase/migrations/20261126010000_accounts.sql",
-      "obligation": "B07-ACCOUNT-CURRENCY",
-      "modelRefs": ["AccountCurrencyImmutableOnceKnown", "SameSpaceParentBinding"]
-    },
-    {
-      "path": "packages/supabase/supabase/schemas/11_balances.sql",
-      "obligation": "B07-ACCOUNT-CURRENCY",
-      "modelRefs": ["ChildCurrencyMatchesAccount", "ChildNeverXXX", "SameSpaceParentBinding"]
-    },
-    {
-      "path": "packages/supabase/supabase/migrations/20261126010100_balances.sql",
-      "obligation": "B07-ACCOUNT-CURRENCY",
-      "modelRefs": ["ChildCurrencyMatchesAccount", "ChildNeverXXX", "SameSpaceParentBinding"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/*",
-      "obligation": "B07-SPACE-KEYS",
+      "path": "tooling/stack/schema-drift.test.ts",
+      "obligation": "DRIFT-SERIAL",
       "modelRefs": [
-        "AccountCurrencyImmutableOnceKnown",
-        "ChildCurrencyMatchesAccount",
-        "ChildNeverXXX",
-        "SameSpaceParentBinding"
+        "BoundedConcurrency",
+        "SlotCountMatchesActive",
+        "NoOrphanAfterSettle",
+        "ScratchKeptOnSpawnedFailure",
+        "ScratchRemovedOnSuccess"
       ]
-    },
-    {
-      "path": "packages/supabase/src/types/db.generated.ts",
-      "obligation": "B07-VOCABULARIES",
-      "modelRefs": ["ChildCurrencyMatchesAccount"]
-    },
-    {
-      "path": "packages/db/src/vocabularies.ts",
-      "obligation": "B07-VOCABULARIES",
-      "modelRefs": ["ChildCurrencyMatchesAccount"]
-    },
-    {
-      "path": "packages/db/src/vocabularies.test.ts",
-      "obligation": "B07-VOCABULARIES",
-      "modelRefs": ["ChildCurrencyMatchesAccount"]
-    },
-    {
-      "path": "packages/db/src/schema/*",
-      "obligation": "B07-VOCABULARIES",
-      "modelRefs": ["AccountCurrencyImmutableOnceKnown", "ChildCurrencyMatchesAccount"]
-    },
-    {
-      "path": "docs/PRIVACY.md",
-      "obligation": "B07-SPACE-KEYS",
-      "modelRefs": ["SameSpaceParentBinding"]
-    },
-    {
-      "path": "docs/adr/0003-money-is-bigint-minor-units-with-an-fx-snapshot-and-sql-is-the-schema-source.md",
-      "obligation": "B07-ACCOUNT-CURRENCY",
-      "modelRefs": ["AccountCurrencyImmutableOnceKnown", "ChildCurrencyMatchesAccount"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "B07-ACCOUNT-CURRENCY",
+      "obligation": "DRIFT-TIMEOUT",
       "modelRefs": [
-        "AccountCurrencyImmutableOnceKnown",
-        "ChildCurrencyMatchesAccount",
-        "ChildNeverXXX",
-        "SameSpaceParentBinding"
+        "BoundedConcurrency",
+        "SlotCountMatchesActive",
+        "NoOrphanAfterSettle",
+        "ScratchKeptOnSpawnedFailure",
+        "ScratchRemovedOnSuccess"
       ]
-    },
-    {
-      "path": "docs/adr/0014-transaction-identity-relink-dedup-pending-merge.md",
-      "obligation": "B07-ACCOUNT-CURRENCY",
-      "modelRefs": ["AccountCurrencyImmutableOnceKnown", "SameSpaceParentBinding"]
-    },
-    {
-      "path": "docs/product/blocks/B07.md",
-      "obligation": "B07-SPACE-KEYS",
-      "modelRefs": ["AccountCurrencyImmutableOnceKnown", "SameSpaceParentBinding"]
-    },
-    {
-      "path": "docs/product/pending/alex-b07-s1-accounts-balances-schema.md",
-      "obligation": "B07-VOCABULARIES",
-      "modelRefs": ["ChildCurrencyMatchesAccount"]
     }
   ],
   "domain": {
-    "context": "Ledger — accounts, transactions, transfers, FX",
+    "context": "Programme gates",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "packages/db/src/schema/accounts.ts",
-      "symbol": "accounts"
+      "path": "tooling/stack/schema-drift.ts",
+      "symbol": "declarativeCheck"
     },
-    "terms": ["Account", "Wallet", "Daily balance", "Valuation", "Space"],
+    "terms": ["Gate run"],
     "invariants": [
       {
-        "name": "AccountCurrencyImmutableOnceKnown",
-        "modelRef": "AccountCurrencyImmutableOnceKnown"
+        "name": "BoundedConcurrency",
+        "modelRef": "BoundedConcurrency"
       },
       {
-        "name": "ChildCurrencyMatchesAccount",
-        "modelRef": "ChildCurrencyMatchesAccount"
+        "name": "SlotCountMatchesActive",
+        "modelRef": "SlotCountMatchesActive"
       },
       {
-        "name": "ChildNeverXXX",
-        "modelRef": "ChildNeverXXX"
+        "name": "NoOrphanAfterSettle",
+        "modelRef": "NoOrphanAfterSettle"
       },
       {
-        "name": "SameSpaceParentBinding",
-        "modelRef": "SameSpaceParentBinding"
+        "name": "ScratchKeptOnSpawnedFailure",
+        "modelRef": "ScratchKeptOnSpawnedFailure"
+      },
+      {
+        "name": "ScratchRemovedOnSuccess",
+        "modelRef": "ScratchRemovedOnSuccess"
       }
     ],
     "adrs": [
@@ -142,8 +90,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b07-accounts-schema/spec-drift.json",
-      "criteria": ["B07-ACCOUNT-CURRENCY", "B07-SPACE-KEYS", "B07-VOCABULARIES"]
+      "matrix": "formal/schema-drift-lifecycle/spec-drift.json",
+      "criteria": ["DRIFT-TIMEOUT", "DRIFT-SIGKILL", "DRIFT-ABORT", "DRIFT-SERIAL"]
     }
   },
   "category": {
@@ -152,156 +100,178 @@
     },
     "objects": [
       {
-        "name": "AccountKind",
+        "name": "DeclarativeOptions",
         "link": {
-          "path": "packages/db/src/vocabularies.ts",
-          "symbol": "AccountKind"
+          "path": "tooling/stack/schema-drift.ts",
+          "symbol": "DeclarativeOptions"
         }
       },
       {
-        "name": "AccountBalanceSource",
+        "name": "DeclarativeTimings",
         "link": {
-          "path": "packages/db/src/vocabularies.ts",
-          "symbol": "AccountBalanceSource"
+          "path": "tooling/stack/schema-drift.ts",
+          "symbol": "DeclarativeTimings"
         }
       }
     ],
     "arrows": [
       {
-        "name": "accounts",
-        "from": "AccountKind",
-        "to": "AccountBalanceSource",
+        "name": "validateDeclarativeTimings",
+        "from": "DeclarativeOptions",
+        "to": "DeclarativeTimings",
         "link": {
-          "path": "packages/db/src/schema/accounts.ts",
-          "symbol": "accounts"
+          "path": "tooling/stack/schema-drift.ts",
+          "symbol": "validateDeclarativeTimings"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Structural equality on derived Drizzle table definitions, vocabulary tuples, and PostgreSQL catalog CHECK/FK/RLS constraints.",
+    "equality": "Structural equality on validated DeclarativeTimings objects and formatted failure strings.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "Derived Drizzle schema descriptors and vocabulary tuples declare no custom composition, functor, or monad."
+        "reason": "Pure timing validation and failure-message helpers declare no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "Derived Drizzle schema descriptors and vocabulary tuples declare no custom composition, functor, or monad."
+        "reason": "Pure timing validation and failure-message helpers declare no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "Derived Drizzle schema descriptors and vocabulary tuples declare no custom composition, functor, or monad."
+        "reason": "Pure timing validation and failure-message helpers declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "Derived Drizzle schema descriptors and vocabulary tuples declare no custom composition, functor, or monad."
+        "reason": "Pure timing validation and failure-message helpers declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "Derived Drizzle schema descriptors and vocabulary tuples declare no custom composition, functor, or monad."
+        "reason": "Pure timing validation and failure-message helpers declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "Derived Drizzle schema descriptors and vocabulary tuples declare no custom composition, functor, or monad."
+        "reason": "Pure timing validation and failure-message helpers declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "Derived Drizzle schema descriptors and vocabulary tuples declare no custom composition, functor, or monad."
+        "reason": "Pure timing validation and failure-message helpers declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "Derived Drizzle schema descriptors and vocabulary tuples declare no custom composition, functor, or monad."
+        "reason": "Pure timing validation and failure-message helpers declare no custom composition, functor, or monad."
       }
     ],
-    "typedWitness": "packages/db/src/vocabularies.test.ts"
+    "typedWitness": "tooling/stack/schema-drift.test.ts"
   },
   "abstraction": {
-    "hides": "PostgreSQL currency-immutability trigger, 2-column and 3-column composite foreign keys, FORCE RLS policies, restrictive AAL2 policy on private.account_identifiers, and Realtime broadcast triggers behind derived Drizzle table descriptors and typed vocabulary tuples.",
+    "hides": "Incremental child-process stdout/stderr capture, timeout timer and AbortSignal teardown, SIGTERM-to-SIGKILL escalation, scratch-directory preservation, and single-slot serialization behind declarativeCheck() and limited().",
     "callersKnow": [
-      "An Account currency transitions at most once from XXX to a known ISO code while it has no balance or valuation rows and is immutable once known.",
-      "Every Daily balance and Valuation row matches its Account currency, never uses XXX, and stays within its Account's Space.",
-      "Every Account-to-Wallet and Account-identifier link stays inside one Space, and private.account_identifiers is inaccessible to authenticated, anon, nech_api, and nech_jobs."
+      "declarativeCheck rejects invalid timings or pre-aborted signals before spawning a CLI process.",
+      "Every timed-out or aborted declarativeCheck terminates its child process, preserves its scratch copy, reports partial output captured before teardown, and releases its concurrency slot.",
+      "check 1 runs at most one supabase db schema declarative sync process at a time."
     ],
-    "deletionTest": "Removing the accCurrency[a] = \"XXX\" guard in private.accounts_currency_fixed() permits mutating a known Account currency on an Account with no child rows.",
+    "deletionTest": "Omitting child termination when a declarativeCheck run times out leaves an orphaned supabase process alive after settlement.",
     "alternatives": [
       {
-        "name": "Enforce Account currency immutability and same-Space parent checks only in API services without database triggers or composite FKs",
-        "rejectedBecause": "B07/S1 contracts, ADR 0003 D1, and ADR 0004 D3 require database-level currency and tenant-boundary invariants binding every role."
+        "name": "Raise test or job timeouts while keeping three concurrent declarativeCheck runs without child termination",
+        "rejectedBecause": "Raising timeouts masks stalled shadow stacks, leaks three orphaned supabase processes on timeout, pins the limiter slot permanently, and hides partial CLI stderr."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "packages/db/src/schema/accounts.ts",
-          "symbol": "accounts"
+          "path": "tooling/stack/schema-drift.test.ts",
+          "symbol": "limited"
         },
-        "modelAction": "ChangeAccountCurrency"
+        "modelAction": "AcquireAndSpawn"
       },
       {
         "concrete": {
-          "path": "packages/db/src/schema/accounts.ts",
-          "symbol": "wallets"
+          "path": "tooling/stack/schema-drift.ts",
+          "symbol": "declarativeCheck"
         },
-        "modelAction": "AttachWallet"
+        "modelAction": "FinishOk"
       },
       {
         "concrete": {
-          "path": "packages/db/src/schema/balances.ts",
-          "symbol": "accountBalancesDaily"
+          "path": "tooling/stack/schema-drift.ts",
+          "symbol": "declarativeCheck"
         },
-        "modelAction": "WriteDailyBalance"
+        "modelAction": "FinishErr"
       },
       {
         "concrete": {
-          "path": "packages/db/src/schema/balances.ts",
-          "symbol": "valuations"
+          "path": "tooling/stack/schema-drift.ts",
+          "symbol": "declarativeCheck"
         },
-        "modelAction": "WriteValuation"
+        "modelAction": "AbortBeforeSpawn"
+      },
+      {
+        "concrete": {
+          "path": "tooling/stack/schema-drift.ts",
+          "symbol": "waitForCli"
+        },
+        "modelAction": "BeginTerminate"
+      },
+      {
+        "concrete": {
+          "path": "tooling/stack/schema-drift.ts",
+          "symbol": "terminateCli"
+        },
+        "modelAction": "FinishTimedOut"
+      },
+      {
+        "concrete": {
+          "path": "tooling/stack/schema-drift.ts",
+          "symbol": "terminateCli"
+        },
+        "modelAction": "FinishAborted"
       }
     ],
     "omitted": [
-      "FORCE RLS policies, private.account_identifiers AAL2 enforcement and grants matrix, Realtime broadcast isolation, Space auth-user cascade through ON DELETE NO ACTION on accounts.wallet_id, word-for-word column purpose comments, and I7 liability sign storage are verified directly by pgTAP against PostgreSQL."
+      "POSIX SIGTERM-to-SIGKILL grace timing, incremental stdout/stderr stream chunking, and real Supabase CLI check 1 diffing are verified directly by tooling/stack/schema-drift.test.ts."
     ]
   },
   "model": {
-    "module": "formal/b07-accounts-schema/AccountCurrencyAndSpaceKeys.tla",
-    "config": "formal/b07-accounts-schema/AccountCurrencyAndSpaceKeys.cfg",
+    "module": "formal/schema-drift-lifecycle/SchemaDriftLifecycle.tla",
+    "config": "formal/schema-drift-lifecycle/SchemaDriftLifecycle.cfg",
     "dependencies": [],
     "bounds": [
-      "Two Spaces (s1, s2), two Wallets (w1, w2), two Accounts (a1 starting at XXX, a2 starting at GBP), and three Currencies (XXX, GBP, USD)."
+      "Three concurrent jobs (j1, j2, j3) matching check 1 beforeAll's three declarativeCheck calls, with MaxSlots = 1."
     ],
     "fairness": [],
     "invariants": [
       "TypeOK",
-      "AccountCurrencyImmutableOnceKnown",
-      "ChildCurrencyMatchesAccount",
-      "ChildNeverXXX",
-      "SameSpaceParentBinding"
+      "BoundedConcurrency",
+      "SlotCountMatchesActive",
+      "NoOrphanAfterSettle",
+      "ScratchKeptOnSpawnedFailure",
+      "ScratchRemovedOnSuccess"
     ],
     "properties": []
   },
   "negative": {
-    "file": "formal/b07-accounts-schema/AccountCurrencyAndSpaceKeys.tla",
-    "action": "ChangeAccountCurrency",
-    "original": "  /\\ accCurrency[a] = \"XXX\"",
-    "replacement": "  /\\ TRUE",
-    "defect": "Removing the XXX guard allows mutating a known Account currency when no child rows exist.",
+    "file": "formal/schema-drift-lifecycle/SchemaDriftLifecycle.tla",
+    "action": "FinishTimedOut",
+    "original": "  /\\ childAlive' = [childAlive EXCEPT ![j] = FALSE]",
+    "replacement": "  /\\ UNCHANGED childAlive",
+    "defect": "Settling a timed-out declarativeCheck without killing its child process leaks an orphaned supabase process.",
     "expect": {
       "kind": "invariant",
-      "name": "AccountCurrencyImmutableOnceKnown"
+      "name": "NoOrphanAfterSettle"
     }
   },
   "limits": [
-    "Finite safety model verifies single XXX-to-known Account currency healing, immutability once known, child balance/valuation currency equality, non-XXX child currency, and same-Space Wallet binding.",
-    "PostgreSQL RLS policies, private.account_identifiers AAL2 restriction, grants matrices, Realtime broadcast triggers, Space auth-user cascades, purpose comments, retention clauses, and schema drift parity are verified directly by pgTAP, vocabularies.test.ts, docs:check, and schema:drift."
+    "Finite safety model verifies single-slot serialization across three concurrent check 1 jobs, exact slot accounting, child termination before settlement across exit/timeout/abort paths, and scratch retention rules.",
+    "Real POSIX SIGTERM/SIGKILL escalation, incremental partial stream capture, pre-spawn abort refusal, RangeError timing validation, and real Supabase CLI check 1 runs are verified by tooling/stack/schema-drift.test.ts."
   ]
 }

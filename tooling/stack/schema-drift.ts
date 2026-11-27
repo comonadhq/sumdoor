@@ -166,12 +166,56 @@ export const SCRATCH_ENTRIES: readonly string[] = [
 
 // ── Check 1: declarative schemas/ vs replayed migrations ───────────────────────────────────────────
 
+export const DEFAULT_DECLARATIVE_TIMEOUT_MS = 120_000;
+export const DEFAULT_DECLARATIVE_KILL_GRACE_MS = 2_000;
+
 export interface DeclarativeOptions {
   supabaseDir?: string;
   schemas?: readonly string[];
   prelude?: readonly string[];
   /** The Supabase CLI to run; `supabase` on PATH unless a test names another. */
   cli?: string;
+  /** Per-run timeout in milliseconds; defaults to DEFAULT_DECLARATIVE_TIMEOUT_MS. */
+  timeoutMs?: number;
+  /** Grace period in milliseconds between SIGTERM and SIGKILL on timeout or abort. */
+  killGraceMs?: number;
+  /** Optional signal that aborts the CLI run and terminates the child process. */
+  signal?: AbortSignal;
+}
+
+export interface DeclarativeTimings {
+  readonly timeoutMs: number;
+  readonly killGraceMs: number;
+}
+
+/** Validates per-run timeout and kill-grace bounds before spawning the CLI. */
+export function validateDeclarativeTimings(
+  timeoutMs: number = DEFAULT_DECLARATIVE_TIMEOUT_MS,
+  killGraceMs: number = DEFAULT_DECLARATIVE_KILL_GRACE_MS,
+): DeclarativeTimings {
+  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
+    throw new RangeError(
+      `schema:drift timeoutMs must be a positive finite number, got ${String(timeoutMs)}`,
+    );
+  }
+  if (!Number.isFinite(killGraceMs) || killGraceMs < 0) {
+    throw new RangeError(
+      `schema:drift killGraceMs must be a non-negative finite number, got ${String(killGraceMs)}`,
+    );
+  }
+  return { timeoutMs, killGraceMs };
+}
+
+/** Formats a kept-scratch error message carrying whatever stdout/stderr arrived. */
+export function formatDeclarativeFailure(
+  reason: string,
+  scratch: string,
+  stdout: string,
+  stderr: string,
+): string {
+  const combined = `${stdout.trim()}\n${stderr.trim()}`.trim();
+  const detail = combined === "" ? "(no output)" : combined;
+  return `supabase db schema declarative sync ${reason}; the scratch copy is kept at ${scratch}:\n${detail}`;
 }
 
 /** The CLI's `roles.sql` for the scratch copy: the prelude migrations, after the schemas they grant on. */
@@ -285,8 +329,104 @@ function spawnCli(command: string[], cwd: string) {
   }
 }
 
+interface StreamCapture {
+  readonly text: () => string;
+  readonly done: Promise<void>;
+  readonly cancel: () => Promise<void>;
+}
+
+function captureStream(stream: ReadableStream<Uint8Array>): StreamCapture {
+  const reader = stream.getReader();
+  const decoder = new TextDecoder();
+  const chunks: string[] = [];
+  let cancelled = false;
+  const done = (async () => {
+    try {
+      while (true) {
+        const { done: finished, value } = await reader.read();
+        if (finished) break;
+        if (value !== undefined) chunks.push(decoder.decode(value, { stream: true }));
+      }
+    } catch (error) {
+      if (!cancelled) throw error;
+    } finally {
+      const tail = decoder.decode();
+      if (tail !== "") chunks.push(tail);
+      reader.releaseLock();
+    }
+  })();
+  return {
+    text: () => chunks.join(""),
+    done,
+    cancel: async () => {
+      cancelled = true;
+      await Promise.allSettled([reader.cancel(), done]);
+    },
+  };
+}
+
+type CliWaitResult =
+  | { readonly kind: "exited"; readonly exitCode: number }
+  | { readonly kind: "timed_out" }
+  | { readonly kind: "aborted" };
+
+async function waitForCli(
+  run: ReturnType<typeof spawnCli>,
+  timeoutMs: number,
+  signal: AbortSignal | undefined,
+): Promise<CliWaitResult> {
+  if (signal?.aborted) return { kind: "aborted" };
+  return new Promise<CliWaitResult>((resolve) => {
+    let settled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const finish = (outcome: CliWaitResult) => {
+      if (settled) return;
+      settled = true;
+      if (timer !== undefined) clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
+      resolve(outcome);
+    };
+    const onAbort = () => finish({ kind: "aborted" });
+    timer = setTimeout(() => finish({ kind: "timed_out" }), timeoutMs);
+    signal?.addEventListener("abort", onAbort, { once: true });
+    void run.exited.then((exitCode) => finish({ kind: "exited", exitCode }));
+  });
+}
+
+async function terminateCli(run: ReturnType<typeof spawnCli>, killGraceMs: number): Promise<void> {
+  run.kill("SIGTERM");
+  if (killGraceMs === 0) {
+    run.kill("SIGKILL");
+    await run.exited;
+    return;
+  }
+  const exitedInGrace = await new Promise<boolean>((resolve) => {
+    let settled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const done = (exited: boolean) => {
+      if (settled) return;
+      settled = true;
+      if (timer !== undefined) clearTimeout(timer);
+      resolve(exited);
+    };
+    timer = setTimeout(() => done(false), killGraceMs);
+    void run.exited.then(() => done(true));
+  });
+  if (!exitedInGrace) {
+    run.kill("SIGKILL");
+    await run.exited;
+  }
+}
+
 /** Check 1: every statement that would turn the replayed migrations into schemas/; [] when equal. */
 export async function declarativeCheck(options: DeclarativeOptions = {}): Promise<string[]> {
+  const { timeoutMs, killGraceMs } = validateDeclarativeTimings(
+    options.timeoutMs,
+    options.killGraceMs,
+  );
+  if (options.signal?.aborted) {
+    throw new Error("supabase db schema declarative sync aborted before start");
+  }
   const supabaseDir = options.supabaseDir ?? SUPABASE_DIR;
   const schemas = options.schemas ?? comparedSchemas(supabaseDir);
   const prelude = options.prelude ?? PRELUDE_MIGRATIONS;
@@ -323,16 +463,38 @@ export async function declarativeCheck(options: DeclarativeOptions = {}): Promis
       ],
       scratch,
     );
-    const [stdout, stderr, exit] = await Promise.all([
-      new Response(run.stdout).text(),
-      new Response(run.stderr).text(),
-      run.exited,
-    ]);
-    if (exit !== 0) {
-      keep = true;
-      throw new Error(
-        `supabase db schema declarative sync failed (exit ${exit}); the scratch copy is kept at ${scratch}:\n${`${stdout.trim()}\n${stderr.trim()}`.trim()}`,
-      );
+    const stdoutCapture = captureStream(run.stdout);
+    const stderrCapture = captureStream(run.stderr);
+    const outcome = await waitForCli(run, timeoutMs, options.signal);
+    let stdout = "";
+    let stderr = "";
+    switch (outcome.kind) {
+      case "timed_out":
+      case "aborted": {
+        keep = true;
+        await terminateCli(run, killGraceMs);
+        await Promise.all([stdoutCapture.cancel(), stderrCapture.cancel()]);
+        const reason = outcome.kind === "timed_out" ? `timed out after ${timeoutMs}ms` : "aborted";
+        throw new Error(
+          formatDeclarativeFailure(reason, scratch, stdoutCapture.text(), stderrCapture.text()),
+        );
+      }
+      case "exited": {
+        await Promise.all([stdoutCapture.done, stderrCapture.done]);
+        stdout = stdoutCapture.text();
+        stderr = stderrCapture.text();
+        if (outcome.exitCode !== 0) {
+          keep = true;
+          throw new Error(
+            formatDeclarativeFailure(`failed (exit ${outcome.exitCode})`, scratch, stdout, stderr),
+          );
+        }
+        break;
+      }
+      default: {
+        const exhaustive: never = outcome;
+        throw new Error(`unexpected CLI wait outcome: ${String(exhaustive)}`);
+      }
     }
     const generated = readdirSync(join(target, "migrations")).filter((f) => !before.has(f));
     if (generated.length === 0) {
@@ -347,8 +509,6 @@ export async function declarativeCheck(options: DeclarativeOptions = {}): Promis
       splitStatements(readFileSync(join(target, "migrations", f), "utf8")),
     );
     if (statements.length === 0) {
-      // The CLI wrote a migration, so the two differ; a file this script reads no statement in must
-      // not count as zero.
       keep = true;
       throw new Error(
         `supabase db schema declarative sync wrote ${generated.join(", ")}, in which schema:drift reads no statement; the scratch copy is kept at ${scratch}`,
