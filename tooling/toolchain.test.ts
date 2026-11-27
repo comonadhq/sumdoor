@@ -17,6 +17,7 @@ const ROOT = resolve(import.meta.dir, "..");
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;
+const ghaExpr = (expr: string) => ["$", "{{ ", expr, " }}"].join("");
 
 /** What turbo resolves a package's `test` task to, read with a dry run that executes nothing. */
 function resolvedTestTask(name: string) {
@@ -98,7 +99,7 @@ describe("the toolchain the tests run on", () => {
 
     const stopStep = steps[dbStop];
     const stopIf = stopStep ? str(stopStep, "if").trim() : "";
-    expect(stopIf === "always()" || stopIf === "${{ always() }}").toBe(true);
+    expect(stopIf === "always()" || stopIf === ghaExpr("always()")).toBe(true);
     const stopRun = stopStep ? str(stopStep, "run") : "";
     expect(stopRun).toContain("supabase stop --no-backup");
     expect(
@@ -161,7 +162,7 @@ describe("[control:CI-RUNNER] GitHub Actions self-hosted runner policy", () => {
           job: "j7",
           runsOn: { group: "default", labels: "ubuntu-latest" },
         },
-        { file: "expr.yml", job: "j8", runsOn: "${{ matrix.os }}" },
+        { file: "expr.yml", job: "j8", runsOn: ghaExpr("matrix.os") },
         { file: "padded.yml", job: "j9", runsOn: " self-hosted " },
         { file: "cased.yml", job: "j10", runsOn: "Self-Hosted" },
       ]),
