@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B07/S1 Wallets, accounts, private.account_identifiers, account_balances_daily, valuations schema, RLS, and pgTAP",
-  "base": "20d8fb7e69feff3a4d0b99a37fa77c9b0247fbf9",
+  "base": "acf14e43fdaa678b1e7f83764b6c13b3e0211267",
   "scope": [
     {
       "path": ".astack/proof.json",

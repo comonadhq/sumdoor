@@ -17,7 +17,12 @@ runs:
         curl --fail --silent --show-error --location \
           https://raw.githubusercontent.com/vahaah/astack/0c930d74772578d7a449a35186f3309f7911a8a8/dist/cli/astack.js \
           --output "$proof_bin/astack"
-        echo "2db25f35022f8504fd23d4c491c86c61fdcd2135671c0d1e129c2837b34d79b4  $proof_bin/astack" | sha256sum --check --strict
+        expected="2db25f35022f8504fd23d4c491c86c61fdcd2135671c0d1e129c2837b34d79b4"
+        actual=$(sha256sum "$proof_bin/astack" 2>/dev/null || shasum -a 256 "$proof_bin/astack")
+        if [ "${actual%% *}" != "$expected" ]; then
+          echo "astack checksum mismatch: expected $expected, got ${actual%% *}" >&2
+          exit 1
+        fi
         chmod 700 "$proof_bin/astack"
         echo "$proof_bin" >> "$GITHUB_PATH"
     - name: change-proof
