@@ -799,19 +799,53 @@ describe("check 1: the CLI as a child process", () => {
   });
 
   test("[control:DRIFT-SIGKILL] a CLI that ignores SIGTERM is killed with SIGKILL after killGraceMs", async () => {
+    const timeoutPidFile = join(scratch("nech-drift-pid-"), "pid");
+    const shIgnoreTermCli = standIn(
+      `trap '' TERM; echo "sh-ignoring-sigterm" >&2; echo $$ > "${timeoutPidFile}.tmp" && mv "${timeoutPidFile}.tmp" "${timeoutPidFile}"; exec sleep 30`,
+    );
+    const timeoutOutcome = await settle(() =>
+      declarativeCheck({ cli: shIgnoreTermCli, timeoutMs: 250, killGraceMs: 100 }),
+    );
+    const timeoutMsg = timeoutOutcome.error ?? "";
+    const timeoutKept = /the scratch copy is kept at (\S+):/.exec(timeoutMsg)?.[1] ?? "";
+    if (timeoutKept) dirs.push(timeoutKept);
+    expect(timeoutOutcome.value).toBeUndefined();
+    expect(timeoutMsg).toStartWith(
+      "supabase db schema declarative sync timed out after 250ms; the scratch copy is kept at ",
+    );
+    expect(timeoutMsg).toContain("sh-ignoring-sigterm");
+    expect(timeoutKept).not.toBe("");
+    expect(existsSync(timeoutKept)).toBe(true);
+    const timeoutPid = Number(readFileSync(timeoutPidFile, "utf8").trim());
+    expect(Number.isInteger(timeoutPid) && timeoutPid > 0).toBe(true);
+    expect(isProcessAlive(timeoutPid)).toBe(false);
+
     const pidFile = join(scratch("nech-drift-pid-"), "pid");
+    const ignoreAbort = new AbortController();
     const ignoreTermCli = standIn(
       `exec "${process.execPath}" -e 'import { renameSync, writeFileSync } from "node:fs"; process.on("SIGTERM", () => { process.stderr.write("ignored-sigterm\\n"); }); process.stderr.write("stuck on realtime\\n"); writeFileSync(process.argv[1] + ".tmp", String(process.pid)); renameSync(process.argv[1] + ".tmp", process.argv[1]); setInterval(() => {}, 1000);' "${pidFile}"`,
     );
-    const outcome = await settle(() =>
-      declarativeCheck({ cli: ignoreTermCli, timeoutMs: 800, killGraceMs: 150 }),
+    const ignorePending = settle(() =>
+      declarativeCheck({
+        cli: ignoreTermCli,
+        timeoutMs: 10_000,
+        killGraceMs: 150,
+        signal: ignoreAbort.signal,
+      }),
     );
+    let outcome: { value?: string[]; error?: string };
+    try {
+      expect(await waitForFile(pidFile)).toBe(true);
+    } finally {
+      ignoreAbort.abort();
+      outcome = await ignorePending;
+    }
     const message = outcome.error ?? "";
     const kept = /the scratch copy is kept at (\S+):/.exec(message)?.[1] ?? "";
     if (kept) dirs.push(kept);
     expect(outcome.value).toBeUndefined();
     expect(message).toStartWith(
-      "supabase db schema declarative sync timed out after 800ms; the scratch copy is kept at ",
+      "supabase db schema declarative sync aborted; the scratch copy is kept at ",
     );
     expect(message).toContain("stuck on realtime");
     expect(message).toContain("ignored-sigterm");
@@ -822,16 +856,32 @@ describe("check 1: the CLI as a child process", () => {
     expect(isProcessAlive(pid)).toBe(false);
 
     const immediatePidFile = join(scratch("nech-drift-pid-"), "pid");
+    const immediateAbort = new AbortController();
     const immediateCli = standIn(
       `exec "${process.execPath}" -e 'import { renameSync, writeFileSync } from "node:fs"; process.on("SIGTERM", () => { process.stderr.write("unexpected-sigterm\\n"); }); process.stderr.write("immediate-sigkill\\n"); writeFileSync(process.argv[1] + ".tmp", String(process.pid)); renameSync(process.argv[1] + ".tmp", process.argv[1]); setInterval(() => {}, 1000);' "${immediatePidFile}"`,
     );
-    const immediate = await settle(() =>
-      declarativeCheck({ cli: immediateCli, timeoutMs: 600, killGraceMs: 0 }),
+    const immediatePending = settle(() =>
+      declarativeCheck({
+        cli: immediateCli,
+        timeoutMs: 10_000,
+        killGraceMs: 0,
+        signal: immediateAbort.signal,
+      }),
     );
+    let immediate: { value?: string[]; error?: string };
+    try {
+      expect(await waitForFile(immediatePidFile)).toBe(true);
+    } finally {
+      immediateAbort.abort();
+      immediate = await immediatePending;
+    }
     const immediateMsg = immediate.error ?? "";
     const immediateKept = /the scratch copy is kept at (\S+):/.exec(immediateMsg)?.[1] ?? "";
     if (immediateKept) dirs.push(immediateKept);
     expect(immediate.value).toBeUndefined();
+    expect(immediateMsg).toStartWith(
+      "supabase db schema declarative sync aborted; the scratch copy is kept at ",
+    );
     expect(immediateMsg).toContain("immediate-sigkill");
     expect(immediateMsg).not.toContain("unexpected-sigterm");
     expect(immediateKept).not.toBe("");
@@ -919,11 +969,7 @@ describe("check 1: the CLI as a child process", () => {
     );
     let outcome: { value?: string[]; error?: string };
     try {
-      const deadline = Date.now() + 2_000;
-      while (!existsSync(pidFile) && Date.now() < deadline) {
-        await Bun.sleep(10);
-      }
-      expect(existsSync(pidFile)).toBe(true);
+      expect(await waitForFile(pidFile)).toBe(true);
     } finally {
       liveAbort.abort();
       outcome = await pending;
