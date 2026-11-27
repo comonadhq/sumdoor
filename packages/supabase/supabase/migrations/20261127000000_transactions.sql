@@ -64,6 +64,9 @@ create table public.transactions (
   constraint transactions_currency_known_check check (currency <> 'XXX'),
   constraint transactions_base_currency_known_check check (base_currency <> 'XXX'),
   constraint transactions_original_currency_known_check check (original_currency <> 'XXX'),
+  constraint transactions_provider_txn_id_not_blank_check check (
+    provider_txn_id is null or btrim(provider_txn_id) <> ''
+  ),
   constraint transactions_fingerprint_check check (fingerprint is null or fingerprint ~ '^[0-9a-f]{64}$'),
   constraint transactions_fx_snapshot_check check (
     (base_amount_minor is null and base_currency is null and fx_rate is null and fx_rate_date is null)

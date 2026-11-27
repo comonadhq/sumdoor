@@ -5,7 +5,7 @@ set search_path = extensions, public;
 grant usage on schema extensions to nech_api;
 grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
 
-select plan(115);
+select plan(117);
 
 select has_table('public', 'transactions', 'public.transactions exists');
 select columns_are(
@@ -442,6 +442,18 @@ select lives_ok(
        ((select space_id from txn_actor where who = 'owner'), 'aaaaaaaa-2000-4000-8000-000000000001', null, date '2026-10-06', -100, 'GBP', 'posted'),
        ((select space_id from txn_actor where who = 'owner'), 'aaaaaaaa-2000-4000-8000-000000000001', null, date '2026-10-06', -100, 'GBP', 'posted') $$,
   'transactions_identity_unique: multiple rows on one Account with provider_txn_id null both land'
+);
+select throws_ok(
+  $$ insert into public.transactions (space_id, account_id, provider_txn_id, booked_date, amount_minor, currency, status)
+     select space_id, 'aaaaaaaa-2000-4000-8000-000000000001', '', date '2026-10-06', -100, 'GBP', 'posted'
+     from txn_actor where who = 'owner' $$,
+  '23514', null, 'transactions_identity_unique: empty provider_txn_id is refused (23514)'
+);
+select throws_ok(
+  $$ insert into public.transactions (space_id, account_id, provider_txn_id, booked_date, amount_minor, currency, status)
+     select space_id, 'aaaaaaaa-2000-4000-8000-000000000001', '   ', date '2026-10-06', -100, 'GBP', 'posted'
+     from txn_actor where who = 'owner' $$,
+  '23514', null, 'transactions_identity_unique: whitespace-only provider_txn_id is refused (23514)'
 );
 
 insert into public.transactions (id, space_id, account_id, authorized_date, booked_date, amount_minor, currency, status) values
