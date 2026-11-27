@@ -40,6 +40,7 @@ import {
   declarativeCheck,
   diffModels,
   formatDeclarativeFailure,
+  MAX_DECLARATIVE_TIMER_MS,
   MIGRATION_ONLY_SCHEMAS,
   migrationSchemas,
   PRELUDE_MIGRATIONS,
@@ -794,12 +795,27 @@ describe("check 1: the CLI as a child process", () => {
     );
     expect(existsSync(marker)).toBe(false);
 
-    for (const badTimeout of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
+    for (const badTimeout of [
+      0,
+      -1,
+      Number.NaN,
+      Number.POSITIVE_INFINITY,
+      MAX_DECLARATIVE_TIMER_MS + 1,
+    ]) {
       expect(() => validateDeclarativeTimings(badTimeout, 100)).toThrow(RangeError);
     }
-    for (const badGrace of [-1, Number.NaN, Number.POSITIVE_INFINITY]) {
+    for (const badGrace of [
+      -1,
+      Number.NaN,
+      Number.POSITIVE_INFINITY,
+      MAX_DECLARATIVE_TIMER_MS + 1,
+    ]) {
       expect(() => validateDeclarativeTimings(100, badGrace)).toThrow(RangeError);
     }
+    expect(validateDeclarativeTimings(MAX_DECLARATIVE_TIMER_MS, MAX_DECLARATIVE_TIMER_MS)).toEqual({
+      timeoutMs: MAX_DECLARATIVE_TIMER_MS,
+      killGraceMs: MAX_DECLARATIVE_TIMER_MS,
+    });
     expect(validateDeclarativeTimings()).toEqual({
       timeoutMs: DEFAULT_DECLARATIVE_TIMEOUT_MS,
       killGraceMs: DEFAULT_DECLARATIVE_KILL_GRACE_MS,

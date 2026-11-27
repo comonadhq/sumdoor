@@ -168,6 +168,8 @@ export const SCRATCH_ENTRIES: readonly string[] = [
 
 export const DEFAULT_DECLARATIVE_TIMEOUT_MS = 120_000;
 export const DEFAULT_DECLARATIVE_KILL_GRACE_MS = 2_000;
+// Source: 32-bit signed setTimeout ceiling in Bun/Node timers.
+export const MAX_DECLARATIVE_TIMER_MS = 2_147_483_647;
 
 export interface DeclarativeOptions {
   supabaseDir?: string;
@@ -193,14 +195,14 @@ export function validateDeclarativeTimings(
   timeoutMs: number = DEFAULT_DECLARATIVE_TIMEOUT_MS,
   killGraceMs: number = DEFAULT_DECLARATIVE_KILL_GRACE_MS,
 ): DeclarativeTimings {
-  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
+  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0 || timeoutMs > MAX_DECLARATIVE_TIMER_MS) {
     throw new RangeError(
-      `schema:drift timeoutMs must be a positive finite number, got ${String(timeoutMs)}`,
+      `schema:drift timeoutMs must be in (0, ${MAX_DECLARATIVE_TIMER_MS}], got ${String(timeoutMs)}`,
     );
   }
-  if (!Number.isFinite(killGraceMs) || killGraceMs < 0) {
+  if (!Number.isFinite(killGraceMs) || killGraceMs < 0 || killGraceMs > MAX_DECLARATIVE_TIMER_MS) {
     throw new RangeError(
-      `schema:drift killGraceMs must be a non-negative finite number, got ${String(killGraceMs)}`,
+      `schema:drift killGraceMs must be in [0, ${MAX_DECLARATIVE_TIMER_MS}], got ${String(killGraceMs)}`,
     );
   }
   return { timeoutMs, killGraceMs };
