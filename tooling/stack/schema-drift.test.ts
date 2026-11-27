@@ -813,14 +813,25 @@ describe("check 1: the CLI as a child process", () => {
   test("[control:DRIFT-ABORT] AbortSignal cancels before spawn or mid-run, and invalid timings throw RangeError before spawn", async () => {
     const marker = join(scratch("nech-drift-abort-"), "ran");
     const markerCli = standIn(`touch "${marker}"; echo "No schema changes found"`);
+    const missingDir = join(scratch("nech-drift-missing-"), "absent");
+    const driftDirs = () =>
+      readdirSync(tmpdir())
+        .filter((name) => name.startsWith("nech-schema-drift-"))
+        .sort();
+    const driftDirsBefore = driftDirs();
     const preAborted = new AbortController();
     preAborted.abort();
-    await expect(declarativeCheck({ cli: markerCli, signal: preAborted.signal })).rejects.toThrow(
-      "supabase db schema declarative sync aborted before start",
-    );
-    await expect(declarativeCheck({ cli: markerCli, timeoutMs: 0 })).rejects.toThrow(RangeError);
-    await expect(declarativeCheck({ cli: markerCli, killGraceMs: -1 })).rejects.toThrow(RangeError);
+    await expect(
+      declarativeCheck({ supabaseDir: missingDir, cli: markerCli, signal: preAborted.signal }),
+    ).rejects.toThrow("supabase db schema declarative sync aborted before start");
+    await expect(
+      declarativeCheck({ supabaseDir: missingDir, cli: markerCli, timeoutMs: 0 }),
+    ).rejects.toThrow(RangeError);
+    await expect(
+      declarativeCheck({ supabaseDir: missingDir, cli: markerCli, killGraceMs: -1 }),
+    ).rejects.toThrow(RangeError);
     expect(existsSync(marker)).toBe(false);
+    expect(driftDirs()).toEqual(driftDirsBefore);
 
     for (const badTimeout of [
       0,
