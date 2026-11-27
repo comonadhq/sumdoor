@@ -191,11 +191,21 @@ export interface DeclarativeTimings {
   readonly killGraceMs: number;
 }
 
+export interface DeclarativeFailureInput {
+  readonly reason: string;
+  readonly scratch: string;
+  readonly stdout: string;
+  readonly stderr: string;
+}
+
+export type DeclarativeFailureMessage = string;
+
 /** Validates per-run timeout and kill-grace bounds before spawning the CLI. */
 export function validateDeclarativeTimings(
-  timeoutMs: number = DEFAULT_DECLARATIVE_TIMEOUT_MS,
-  killGraceMs: number = DEFAULT_DECLARATIVE_KILL_GRACE_MS,
+  options: Pick<DeclarativeOptions, "timeoutMs" | "killGraceMs"> = {},
 ): DeclarativeTimings {
+  const timeoutMs = options.timeoutMs ?? DEFAULT_DECLARATIVE_TIMEOUT_MS;
+  const killGraceMs = options.killGraceMs ?? DEFAULT_DECLARATIVE_KILL_GRACE_MS;
   if (!Number.isFinite(timeoutMs) || timeoutMs <= 0 || timeoutMs > MAX_DECLARATIVE_TIMER_MS) {
     throw new RangeError(
       `schema:drift timeoutMs must be in (0, ${MAX_DECLARATIVE_TIMER_MS}], got ${String(timeoutMs)}`,
@@ -211,14 +221,11 @@ export function validateDeclarativeTimings(
 
 /** Formats a kept-scratch error message carrying whatever stdout/stderr arrived. */
 export function formatDeclarativeFailure(
-  reason: string,
-  scratch: string,
-  stdout: string,
-  stderr: string,
-): string {
-  const combined = `${stdout.trim()}\n${stderr.trim()}`.trim();
+  input: DeclarativeFailureInput,
+): DeclarativeFailureMessage {
+  const combined = `${input.stdout.trim()}\n${input.stderr.trim()}`.trim();
   const detail = combined === "" ? "(no output)" : combined;
-  return `supabase db schema declarative sync ${reason}; the scratch copy is kept at ${scratch}:\n${detail}`;
+  return `supabase db schema declarative sync ${input.reason}; the scratch copy is kept at ${input.scratch}:\n${detail}`;
 }
 
 /** The CLI's `roles.sql` for the scratch copy: the prelude migrations, after the schemas they grant on. */
@@ -454,10 +461,7 @@ async function terminateCli(run: ReturnType<typeof spawnCli>, killGraceMs: numbe
 
 /** Check 1: every statement that would turn the replayed migrations into schemas/; [] when equal. */
 export async function declarativeCheck(options: DeclarativeOptions = {}): Promise<string[]> {
-  const { timeoutMs, killGraceMs } = validateDeclarativeTimings(
-    options.timeoutMs,
-    options.killGraceMs,
-  );
+  const { timeoutMs, killGraceMs } = validateDeclarativeTimings(options);
   if (options.signal?.aborted) {
     throw new Error("supabase db schema declarative sync aborted before start");
   }
@@ -517,7 +521,12 @@ export async function declarativeCheck(options: DeclarativeOptions = {}): Promis
           const reason =
             outcome.kind === "timed_out" ? `timed out after ${timeoutMs}ms` : "aborted";
           throw new Error(
-            formatDeclarativeFailure(reason, scratch, stdoutCapture.text(), stderrCapture.text()),
+            formatDeclarativeFailure({
+              reason,
+              scratch,
+              stdout: stdoutCapture.text(),
+              stderr: stderrCapture.text(),
+            }),
           );
         }
         case "exited": {
@@ -528,12 +537,12 @@ export async function declarativeCheck(options: DeclarativeOptions = {}): Promis
           if (outcome.exitCode !== 0) {
             keep = true;
             throw new Error(
-              formatDeclarativeFailure(
-                `failed (exit ${outcome.exitCode})`,
+              formatDeclarativeFailure({
+                reason: `failed (exit ${outcome.exitCode})`,
                 scratch,
                 stdout,
                 stderr,
-              ),
+              }),
             );
           }
           break;

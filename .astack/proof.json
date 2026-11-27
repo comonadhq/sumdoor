@@ -125,6 +125,20 @@
           "path": "tooling/stack/schema-drift.ts",
           "symbol": "DeclarativeTimings"
         }
+      },
+      {
+        "name": "DeclarativeFailureInput",
+        "link": {
+          "path": "tooling/stack/schema-drift.ts",
+          "symbol": "DeclarativeFailureInput"
+        }
+      },
+      {
+        "name": "DeclarativeFailureMessage",
+        "link": {
+          "path": "tooling/stack/schema-drift.ts",
+          "symbol": "DeclarativeFailureMessage"
+        }
       }
     ],
     "arrows": [
@@ -135,6 +149,16 @@
         "link": {
           "path": "tooling/stack/schema-drift.ts",
           "symbol": "validateDeclarativeTimings"
+        },
+        "effects": []
+      },
+      {
+        "name": "formatDeclarativeFailure",
+        "from": "DeclarativeFailureInput",
+        "to": "DeclarativeFailureMessage",
+        "link": {
+          "path": "tooling/stack/schema-drift.ts",
+          "symbol": "formatDeclarativeFailure"
         },
         "effects": []
       }

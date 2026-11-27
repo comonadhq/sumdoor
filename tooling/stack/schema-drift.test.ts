@@ -829,7 +829,9 @@ describe("check 1: the CLI as a child process", () => {
       Number.POSITIVE_INFINITY,
       MAX_DECLARATIVE_TIMER_MS + 1,
     ]) {
-      expect(() => validateDeclarativeTimings(badTimeout, 100)).toThrow(RangeError);
+      expect(() => validateDeclarativeTimings({ timeoutMs: badTimeout, killGraceMs: 100 })).toThrow(
+        RangeError,
+      );
     }
     for (const badGrace of [
       -1,
@@ -837,9 +839,16 @@ describe("check 1: the CLI as a child process", () => {
       Number.POSITIVE_INFINITY,
       MAX_DECLARATIVE_TIMER_MS + 1,
     ]) {
-      expect(() => validateDeclarativeTimings(100, badGrace)).toThrow(RangeError);
+      expect(() => validateDeclarativeTimings({ timeoutMs: 100, killGraceMs: badGrace })).toThrow(
+        RangeError,
+      );
     }
-    expect(validateDeclarativeTimings(MAX_DECLARATIVE_TIMER_MS, MAX_DECLARATIVE_TIMER_MS)).toEqual({
+    expect(
+      validateDeclarativeTimings({
+        timeoutMs: MAX_DECLARATIVE_TIMER_MS,
+        killGraceMs: MAX_DECLARATIVE_TIMER_MS,
+      }),
+    ).toEqual({
       timeoutMs: MAX_DECLARATIVE_TIMER_MS,
       killGraceMs: MAX_DECLARATIVE_TIMER_MS,
     });
@@ -847,7 +856,9 @@ describe("check 1: the CLI as a child process", () => {
       timeoutMs: DEFAULT_DECLARATIVE_TIMEOUT_MS,
       killGraceMs: DEFAULT_DECLARATIVE_KILL_GRACE_MS,
     });
-    expect(formatDeclarativeFailure("aborted", "/tmp/x", "", "")).toBe(
+    expect(
+      formatDeclarativeFailure({ reason: "aborted", scratch: "/tmp/x", stdout: "", stderr: "" }),
+    ).toBe(
       "supabase db schema declarative sync aborted; the scratch copy is kept at /tmp/x:\n(no output)",
     );
 

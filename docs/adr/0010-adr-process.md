@@ -259,7 +259,7 @@ They use structural equality and introduce no custom composition, functor, or mo
 
 > **Note 2026-11-27, S0 — Schema-drift CLI concurrency and timeout lifecycle.**
 > Source: `formal/schema-drift-lifecycle/contract.md` and `tooling/stack/schema-drift.ts`.
-> `validateDeclarativeTimings` maps `(timeoutMs?, killGraceMs?)` to `DeclarativeTimings`, and `formatDeclarativeFailure` maps `(reason, scratch, stdout, stderr)` to `string` without I/O effects.
+> `validateDeclarativeTimings` maps `DeclarativeOptions` to `DeclarativeTimings`, and `formatDeclarativeFailure` maps `DeclarativeFailureInput` to `DeclarativeFailureMessage` without I/O effects.
 > `tooling/stack/schema-drift.test.ts` is their compiled typed witness.
 > The selected model is `formal/schema-drift-lifecycle/SchemaDriftLifecycle.tla` with `formal/schema-drift-lifecycle/SchemaDriftLifecycle.cfg`, checking `BoundedConcurrency`, `SlotCountMatchesActive`, `NoOrphanAfterSettle`, `ScratchKeptOnSpawnedFailure`, `NoScratchOnPreAbort`, and `ScratchRemovedOnSuccess`.
 > `formal/schema-drift-lifecycle/spec-drift.json` links the implementation controls.
@@ -363,7 +363,7 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > Source: `formal/schema-drift-lifecycle/contract.md`, `tooling/stack/schema-drift.ts`, and `tooling/stack/schema-drift.test.ts`.
 > `limited` corresponds to `AcquireAndSpawn`, `declarativeCheck` exit/error/abort/timeout branches correspond to `FinishOk`, `FinishErr`, `AbortBeforeSpawn`, `BeginTerminate`, `FinishTimedOut`, and `FinishAborted`, preserving `BoundedConcurrency`, `SlotCountMatchesActive`, `NoOrphanAfterSettle`, `ScratchKeptOnSpawnedFailure`, `NoScratchOnPreAbort`, and `ScratchRemovedOnSuccess`.
 > `formal/schema-drift-lifecycle/SchemaDriftLifecycle.tla`, `formal/schema-drift-lifecycle/SchemaDriftLifecycle.cfg`, and `formal/schema-drift-lifecycle/spec-drift.json` record the finite correspondence and controls.
-> ADR 0003 D5 and ADR 0010 D4 govern the schema-drift check and its proof record.
+> ADR 0003 D5 governs `schema:drift` (§D4 above ratified that record, which stays Proposed), and ADR 0010 D4 governs the gate proof record.
 
 The candidate and input comparisons represent evidence drift.
 The before and after inventories represent the preservation duty of §D6.
