@@ -361,7 +361,7 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 
 > **Note 2026-11-27, B07/S2 — Transactions schema, generated effective date, Account currency FK, Category lineage, and search indexes.**
 > Source: B07/S2, #280 and `formal/b07-transactions-schema/contract.md`.
-> `transactions`, `private.transactions_category_lineage()`, `12_transactions.sql`, and `12_transactions_indexes.sql` correspond to `InsertTxn`, `LinkMerged`, `LinkSuperseded`, `ServiceDeleteTxn`, and `ChangeAccountCurrency`, and preserve `EffectiveDateSound`, `CurrencyAndAccountBound`, `ProviderIdentityUnique`, `CategoryLineageValid`, `SelfAndCrossSpaceLinksRefused`, and `AuthRoleNeverDeletes`.
+> `transactions`, `private.transactions_category_lineage()`, `12_transactions.sql`, and `12_transactions_indexes.sql` correspond to `InsertTxn`, `LinkMerged`, `LinkSuperseded`, `DeleteTxn`, and `ChangeAccountCurrency`, and preserve `EffectiveDateSound`, `CurrencyAndAccountBound`, `ProviderIdentityUnique`, `CategoryLineageValid`, `SelfAndCrossSpaceLinksRefused`, and `AuthRoleNeverDeletes`.
 > `formal/b07-transactions-schema/TransactionsSchema.tla`, `formal/b07-transactions-schema/TransactionsSchema.cfg`, and `formal/b07-transactions-schema/spec-drift.json` record the finite correspondence and controls.
 > ADR 0003 D1, ADR 0003 D4, ADR 0004 D3, ADR 0009 D1, ADR 0012 D3, and ADR 0014 D1 govern the Transactions schema, FX snapshot columns, generated effective date, Category lineage, and search indexes; §D4 above ratified those records, which stay Proposed.
 

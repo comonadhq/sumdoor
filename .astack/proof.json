@@ -303,7 +303,7 @@
           "path": "packages/db/src/schema/transactions.ts",
           "symbol": "transactions"
         },
-        "modelAction": "ServiceDeleteTxn"
+        "modelAction": "DeleteTxn"
       },
       {
         "concrete": {
@@ -314,7 +314,7 @@
       }
     ],
     "omitted": [
-      "FORCE RLS policies, authenticated DELETE withholding, Realtime broadcast isolation, Space auth-user cascade through ON DELETE NO ACTION keys, FX/original/country/coordinate/fingerprint/locked_fields CHECKs, util.generate_transactions_fts immutability and grants, FTS/trigram/keyset/FK index definitions, and word-for-word column purpose comments are verified directly by pgTAP against PostgreSQL."
+      "FORCE RLS row-filtering policies, anon and nech_api refusals, Realtime broadcast isolation, Space auth-user cascade through ON DELETE NO ACTION keys, FX/original/country/coordinate/fingerprint/locked_fields CHECKs, util.generate_transactions_fts immutability and grants, FTS/trigram/keyset/FK index definitions, and word-for-word column purpose comments are verified directly by pgTAP against PostgreSQL."
     ]
   },
   "model": {
@@ -322,7 +322,7 @@
     "config": "formal/b07-transactions-schema/TransactionsSchema.cfg",
     "dependencies": [],
     "bounds": [
-      "Two Spaces (s1, s2), two Accounts (a1 in s1 starting XXX, a2 in s2 starting USD), two known Currencies plus XXX, AuthDates {d1} and BookedDates {d2}, three Categories (cg global, c1 in s1, c2 in s2), one Provider id (p1), and two Transaction slots (t1, t2)."
+      "Two Spaces (s1, s2), two Accounts (a1 in s1 starting XXX, a2 in s2 starting USD), two known Currencies plus XXX, AuthDates {d1} and BookedDates {d2}, three Categories (cg global, c1 in s1, c2 in s2), one Provider id (p1), three runtime Roles (authenticated, nech_service, nech_jobs), and two Transaction slots (t1, t2)."
     ],
     "fairness": [],
     "invariants": [

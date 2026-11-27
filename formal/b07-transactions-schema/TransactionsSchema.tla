@@ -11,6 +11,8 @@ Dates == AuthDates \cup BookedDates
 Categories == {"cg", "c1", "c2"}
 ProvIds == {"p1"}
 Txns == {"t1", "t2"}
+Roles == {"authenticated", "nech_service", "nech_jobs"}
+DeleteRoles == {"nech_service", "nech_jobs"}
 
 AccSpace(a) == IF a = "a1" THEN "s1" ELSE "s2"
 CatSpace(c) == IF c = "cg" THEN "global" ELSE IF c = "c1" THEN "s1" ELSE "s2"
@@ -82,7 +84,8 @@ LinkSuperseded(t, target) ==
   /\ UNCHANGED <<accCurrency, txPresent, txSpace, txAcc, txCurr, txProvId,
                  txAuthDate, txBookedDate, txEffDate, txCat, txMergedInto, authDeleted>>
 
-ServiceDeleteTxn(t) ==
+DeleteTxn(r, t) ==
+  /\ r \in DeleteRoles
   /\ txPresent[t]
   /\ \A u \in Txns : txPresent[u] => (txMergedInto[u] # t /\ txSupersededBy[u] # t)
   /\ txPresent' = [txPresent EXCEPT ![t] = FALSE]
@@ -96,7 +99,8 @@ ServiceDeleteTxn(t) ==
   /\ txCat' = [txCat EXCEPT ![t] = "none"]
   /\ txMergedInto' = [txMergedInto EXCEPT ![t] = "none"]
   /\ txSupersededBy' = [txSupersededBy EXCEPT ![t] = "none"]
-  /\ UNCHANGED <<accCurrency, authDeleted>>
+  /\ authDeleted' = (authDeleted \/ r = "authenticated")
+  /\ UNCHANGED <<accCurrency>>
 
 ChangeAccountCurrency(a, c) ==
   /\ accCurrency[a] = "XXX"
@@ -114,7 +118,7 @@ Next ==
        InsertTxn(t, s, a, c, pid, ad, bd, cat)
   \/ \E t \in Txns, target \in Txns : LinkMerged(t, target)
   \/ \E t \in Txns, target \in Txns : LinkSuperseded(t, target)
-  \/ \E t \in Txns : ServiceDeleteTxn(t)
+  \/ \E r \in Roles, t \in Txns : DeleteTxn(r, t)
   \/ \E a \in Accounts, c \in KnownCurrencies : ChangeAccountCurrency(a, c)
 
 Spec == Init /\ [][Next]_vars
