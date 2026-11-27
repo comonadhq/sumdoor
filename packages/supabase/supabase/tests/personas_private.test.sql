@@ -313,7 +313,8 @@ select results_eq(
             ('private.space_has_active_client(uuid)', 'authenticated'),
             ('private.space_ids_for_user()', 'authenticated'),
             ('private.storage_no_truncate()', ''),
-            ('private.sync_user_email()', '') $$,
+            ('private.sync_user_email()', ''),
+            ('private.transactions_category_lineage()', '') $$,
   'proacl: every private function names, beside its owner, exactly the roles its migration grants'
 );
 

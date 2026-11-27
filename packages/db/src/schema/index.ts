@@ -7,4 +7,5 @@ export * from "./fx_rates";
 export * from "./markets";
 export * from "./private";
 export * from "./spaces";
+export * from "./transactions";
 export * from "./users";

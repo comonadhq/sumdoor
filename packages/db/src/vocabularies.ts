@@ -135,6 +135,82 @@ export const VALUATION_KINDS = vocabulary(
 );
 export type ValuationKind = (typeof VALUATION_KINDS)[number];
 
+/** Transaction lifecycle statuses (ADR 0003 D1, ADR 0014 D4). */
+export const TRANSACTION_STATUSES = vocabulary(
+  ["pending", "posted", "excluded", "needs_review"],
+  "public.transactions.status",
+);
+export type TransactionStatus = (typeof TRANSACTION_STATUSES)[number];
+
+/** Structural kinds of a Transaction (ADR 0013 D4, ADR 0015 D1, ADR 0016). */
+export const TRANSACTION_KINDS = vocabulary(
+  [
+    "standard",
+    "transfer",
+    "cc_payment",
+    "cash_advance",
+    "balance_transfer",
+    "loan_payment",
+    "loan_interest",
+    "refund",
+    "adjustment",
+    "cash_withdrawal",
+  ],
+  "public.transactions.kind",
+);
+export type TransactionKind = (typeof TRANSACTION_KINDS)[number];
+
+/** Sankey flow-type bands derived or overridden on a Transaction (ADR 0013 D3, D4). */
+export const FLOW_TYPES = vocabulary(
+  [
+    "income",
+    "essential_regular",
+    "discretionary_irregular",
+    "fees_interest",
+    "savings_investment",
+    "loan_principal",
+    "refund",
+    "transfer",
+    "uncategorised",
+  ],
+  "public.transactions.flow_type",
+  "public.transactions.flow_type_override",
+);
+export type FlowType = (typeof FLOW_TYPES)[number];
+
+/** Normalised payment methods on a Transaction (ADR 0015). */
+export const TRANSACTION_METHODS = vocabulary(
+  [
+    "payment",
+    "card_purchase",
+    "card_atm",
+    "transfer",
+    "ach",
+    "wire",
+    "deposit",
+    "interest",
+    "fee",
+    "other",
+    "unknown",
+  ],
+  "public.transactions.method",
+);
+export type TransactionMethod = (typeof TRANSACTION_METHODS)[number];
+
+/** Provider mode signal on a Transaction (ADR 0013 D4, ADR 0015). */
+export const TRANSACTION_PROVIDER_MODES = vocabulary(
+  ["normal", "fee", "transfer"],
+  "public.transactions.provider_mode",
+);
+export type TransactionProviderMode = (typeof TRANSACTION_PROVIDER_MODES)[number];
+
+/** Country precedence steps that resolved transactions.country_code (D33). */
+export const TRANSACTION_COUNTRY_SOURCES = vocabulary(
+  ["provider_location", "merchant", "original_currency", "mcc"],
+  "public.transactions.country_source",
+);
+export type TransactionCountrySource = (typeof TRANSACTION_COUNTRY_SOURCES)[number];
+
 /* ═══ Lane B — connections & budgets ═════════════════════════════════════════════════════════ */
 
 /** Outflow Flow type defaults a Category may carry (ADR 0013 D3). */

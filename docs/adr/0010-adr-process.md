@@ -257,6 +257,14 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `formal/b07-accounts-schema/spec-drift.json` links the implementation controls.
 > They use structural equality and introduce no custom composition, functor, or monad.
 
+> **Note 2026-11-27, B07/S2 — Transactions schema, generated effective date, Account currency FK, Category lineage, and search indexes.**
+> Source: B07/S2, #280 and `formal/b07-transactions-schema/contract.md`.
+> `transactions` with `TRANSACTION_STATUSES`, `TRANSACTION_KINDS`, `FLOW_TYPES`, `TRANSACTION_METHODS`, `TRANSACTION_PROVIDER_MODES`, and `TRANSACTION_COUNTRY_SOURCES` map SQL catalog CHECK constraints and table shapes to pure Drizzle schema definitions without I/O effects.
+> `packages/db/src/vocabularies.test.ts` is their compiled typed witness.
+> The selected model is `formal/b07-transactions-schema/TransactionsSchema.tla` with `formal/b07-transactions-schema/TransactionsSchema.cfg`, checking `EffectiveDateSound`, `CurrencyAndAccountBound`, `ProviderIdentityUnique`, `CategoryLineageValid`, `SelfAndCrossSpaceLinksRefused`, and `AuthRoleNeverDeletes`.
+> `formal/b07-transactions-schema/spec-drift.json` links the implementation controls.
+> They use structural equality and introduce no custom composition, functor, or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -350,6 +358,12 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > `accounts`, `wallets`, `accountBalancesDaily`, and `valuations` correspond to `ChangeAccountCurrency`, `AttachWallet`, `WriteDailyBalance`, and `WriteValuation`, and preserve `AccountCurrencyImmutableOnceKnown`, `ChildCurrencyMatchesAccount`, `ChildNeverXXX`, and `SameSpaceParentBinding`.
 > `formal/b07-accounts-schema/AccountCurrencyAndSpaceKeys.tla`, `formal/b07-accounts-schema/AccountCurrencyAndSpaceKeys.cfg`, and `formal/b07-accounts-schema/spec-drift.json` record the finite correspondence and controls.
 > ADR 0003 D1, ADR 0004 D3, ADR 0009 D1, ADR 0009 D8, and ADR 0014 D1 govern the Wallets, Accounts, encrypted identifiers, Daily balances, and Valuations schema; §D4 above ratified those records, which stay Proposed.
+
+> **Note 2026-11-27, B07/S2 — Transactions schema, generated effective date, Account currency FK, Category lineage, and search indexes.**
+> Source: B07/S2, #280 and `formal/b07-transactions-schema/contract.md`.
+> `transactions`, `private.transactions_category_lineage()`, `12_transactions.sql`, and `12_transactions_indexes.sql` correspond to `InsertTxn`, `LinkMerged`, `LinkSuperseded`, `ServiceDeleteTxn`, and `ChangeAccountCurrency`, and preserve `EffectiveDateSound`, `CurrencyAndAccountBound`, `ProviderIdentityUnique`, `CategoryLineageValid`, `SelfAndCrossSpaceLinksRefused`, and `AuthRoleNeverDeletes`.
+> `formal/b07-transactions-schema/TransactionsSchema.tla`, `formal/b07-transactions-schema/TransactionsSchema.cfg`, and `formal/b07-transactions-schema/spec-drift.json` record the finite correspondence and controls.
+> ADR 0003 D1, ADR 0003 D4, ADR 0004 D3, ADR 0009 D1, ADR 0012 D3, and ADR 0014 D1 govern the Transactions schema, FX snapshot columns, generated effective date, Category lineage, and search indexes; §D4 above ratified those records, which stay Proposed.
 
 The candidate and input comparisons represent evidence drift.
 The before and after inventories represent the preservation duty of §D6.

@@ -1,0 +1,11 @@
+# B07/S2 Contract — Transactions Schema, Generated Effective Date, Account Currency Binding, Category Lineage, and Search Indexes
+
+## Domain boundaries
+
+- **Context:** Ledger — accounts, transactions, transfers, FX (`docs/product/glossary.md`).
+- **Criteria:**
+  - `[criterion:B07-S2-TXN-IDENTITY]`: `public.transactions` enforces unique `(account_id, provider_txn_id)` for Provider rows while admitting multiple manual or imported rows with `provider_txn_id` null on one Account, withholds `DELETE` from `authenticated` while granting full DML to `nech_service` and `nech_jobs`, and refuses self-referential or cross-Space `merged_into_id` and `superseded_by_id` links (`ProviderIdentityUnique`, `AuthRoleNeverDeletes`, `SelfAndCrossSpaceLinksRefused`).
+  - `[criterion:B07-S2-TXN-EFFECTIVE-DATE]`: `public.transactions.effective_date` is `date not null generated always as (coalesce(authorized_date, booked_date)) stored`, equals `authorized_date` when set else `booked_date`, refuses explicit writes (`428C9`), and refuses rows with neither date (`23502`) (`EffectiveDateSound`).
+  - `[criterion:B07-S2-TXN-CURRENCY]`: `public.transactions` enforces `currency <> 'XXX'`, binds `(space_id, account_id, currency)` to `public.accounts (space_id, id, currency)` (`on delete no action on update no action`), and blocks any currency mismatch or Account currency mutation while a Transaction exists (`CurrencyAndAccountBound`).
+  - `[criterion:B07-S2-TXN-LINEAGE]`: `private.transactions_category_lineage()` enforces for every role (RLS-bound and RLS-bypass alike) that `transactions.category_id` references either a global Category or a Category of the same Space (`23514`), while `transactions_category_id_fkey` (`on delete no action`, not deferrable) prevents deleting a referenced Category and Space deletion cascades cleanly (`CategoryLineageValid`).
+  - `[criterion:B07-S2-VOCABULARIES]`: `packages/db/src/vocabularies.ts` registers all six B07/S2 closed CHECK vocabularies (`TRANSACTION_STATUSES`, `TRANSACTION_KINDS`, `FLOW_TYPES` on both `flow_type` and `flow_type_override`, `TRANSACTION_METHODS`, `TRANSACTION_PROVIDER_MODES`, `TRANSACTION_COUNTRY_SOURCES`) in Lane A's section in exact CHECK order, and `schema:derive`, `db:types`, and `schema:drift` stay aligned with zero statements on both checks.

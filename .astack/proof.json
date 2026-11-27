@@ -1,138 +1,170 @@
 {
   "version": 1,
-  "change": "B07/S1 Wallets, accounts, private.account_identifiers, account_balances_daily, valuations schema, RLS, and pgTAP",
-  "base": "acf14e43fdaa678b1e7f83764b6c13b3e0211267",
+  "change": "B07/S2 Transactions schema, generated effective_date, Account currency FK, Category lineage trigger, search indexes, and pgTAP",
+  "base": "1db94da3a01974719277bcb635dfced71d49b48a",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "B07-ACCOUNT-CURRENCY",
+      "obligation": "B07-S2-TXN-IDENTITY",
       "modelRefs": [
-        "AccountCurrencyImmutableOnceKnown",
-        "ChildCurrencyMatchesAccount",
-        "ChildNeverXXX",
-        "SameSpaceParentBinding"
+        "EffectiveDateSound",
+        "CurrencyAndAccountBound",
+        "ProviderIdentityUnique",
+        "CategoryLineageValid",
+        "SelfAndCrossSpaceLinksRefused",
+        "AuthRoleNeverDeletes"
       ]
     },
     {
-      "path": "formal/b07-accounts-schema/*",
-      "obligation": "B07-ACCOUNT-CURRENCY",
+      "path": "formal/b07-transactions-schema/*",
+      "obligation": "B07-S2-TXN-IDENTITY",
       "modelRefs": [
-        "AccountCurrencyImmutableOnceKnown",
-        "ChildCurrencyMatchesAccount",
-        "ChildNeverXXX",
-        "SameSpaceParentBinding"
+        "EffectiveDateSound",
+        "CurrencyAndAccountBound",
+        "ProviderIdentityUnique",
+        "CategoryLineageValid",
+        "SelfAndCrossSpaceLinksRefused",
+        "AuthRoleNeverDeletes"
       ]
     },
     {
-      "path": "packages/supabase/supabase/schemas/10_accounts.sql",
-      "obligation": "B07-ACCOUNT-CURRENCY",
-      "modelRefs": ["AccountCurrencyImmutableOnceKnown", "SameSpaceParentBinding"]
+      "path": "packages/supabase/supabase/schemas/12_transactions.sql",
+      "obligation": "B07-S2-TXN-CURRENCY",
+      "modelRefs": [
+        "EffectiveDateSound",
+        "CurrencyAndAccountBound",
+        "CategoryLineageValid",
+        "SelfAndCrossSpaceLinksRefused",
+        "AuthRoleNeverDeletes"
+      ]
     },
     {
-      "path": "packages/supabase/supabase/migrations/20261126010000_accounts.sql",
-      "obligation": "B07-ACCOUNT-CURRENCY",
-      "modelRefs": ["AccountCurrencyImmutableOnceKnown", "SameSpaceParentBinding"]
+      "path": "packages/supabase/supabase/migrations/20261127000000_transactions.sql",
+      "obligation": "B07-S2-TXN-CURRENCY",
+      "modelRefs": [
+        "EffectiveDateSound",
+        "CurrencyAndAccountBound",
+        "CategoryLineageValid",
+        "SelfAndCrossSpaceLinksRefused",
+        "AuthRoleNeverDeletes"
+      ]
     },
     {
-      "path": "packages/supabase/supabase/schemas/11_balances.sql",
-      "obligation": "B07-ACCOUNT-CURRENCY",
-      "modelRefs": ["ChildCurrencyMatchesAccount", "ChildNeverXXX", "SameSpaceParentBinding"]
+      "path": "packages/supabase/supabase/schemas/12_transactions_indexes.sql",
+      "obligation": "B07-S2-TXN-IDENTITY",
+      "modelRefs": ["ProviderIdentityUnique"]
     },
     {
-      "path": "packages/supabase/supabase/migrations/20261126010100_balances.sql",
-      "obligation": "B07-ACCOUNT-CURRENCY",
-      "modelRefs": ["ChildCurrencyMatchesAccount", "ChildNeverXXX", "SameSpaceParentBinding"]
+      "path": "packages/supabase/supabase/migrations/20261127000100_transactions_indexes.sql",
+      "obligation": "B07-S2-TXN-IDENTITY",
+      "modelRefs": ["ProviderIdentityUnique"]
     },
     {
       "path": "packages/supabase/supabase/tests/*",
-      "obligation": "B07-SPACE-KEYS",
+      "obligation": "B07-S2-TXN-LINEAGE",
       "modelRefs": [
-        "AccountCurrencyImmutableOnceKnown",
-        "ChildCurrencyMatchesAccount",
-        "ChildNeverXXX",
-        "SameSpaceParentBinding"
+        "EffectiveDateSound",
+        "CurrencyAndAccountBound",
+        "ProviderIdentityUnique",
+        "CategoryLineageValid",
+        "SelfAndCrossSpaceLinksRefused",
+        "AuthRoleNeverDeletes"
       ]
     },
     {
       "path": "packages/supabase/src/types/db.generated.ts",
-      "obligation": "B07-VOCABULARIES",
-      "modelRefs": ["ChildCurrencyMatchesAccount"]
+      "obligation": "B07-S2-VOCABULARIES",
+      "modelRefs": ["EffectiveDateSound"]
     },
     {
       "path": "packages/db/src/vocabularies.ts",
-      "obligation": "B07-VOCABULARIES",
-      "modelRefs": ["ChildCurrencyMatchesAccount"]
+      "obligation": "B07-S2-VOCABULARIES",
+      "modelRefs": ["CurrencyAndAccountBound"]
     },
     {
       "path": "packages/db/src/vocabularies.test.ts",
-      "obligation": "B07-VOCABULARIES",
-      "modelRefs": ["ChildCurrencyMatchesAccount"]
+      "obligation": "B07-S2-VOCABULARIES",
+      "modelRefs": ["CurrencyAndAccountBound"]
     },
     {
       "path": "packages/db/src/schema/*",
-      "obligation": "B07-VOCABULARIES",
-      "modelRefs": ["AccountCurrencyImmutableOnceKnown", "ChildCurrencyMatchesAccount"]
+      "obligation": "B07-S2-VOCABULARIES",
+      "modelRefs": ["EffectiveDateSound", "CurrencyAndAccountBound"]
     },
     {
       "path": "docs/PRIVACY.md",
-      "obligation": "B07-SPACE-KEYS",
-      "modelRefs": ["SameSpaceParentBinding"]
+      "obligation": "B07-S2-TXN-LINEAGE",
+      "modelRefs": ["AuthRoleNeverDeletes"]
     },
     {
       "path": "docs/adr/0003-money-is-bigint-minor-units-with-an-fx-snapshot-and-sql-is-the-schema-source.md",
-      "obligation": "B07-ACCOUNT-CURRENCY",
-      "modelRefs": ["AccountCurrencyImmutableOnceKnown", "ChildCurrencyMatchesAccount"]
+      "obligation": "B07-S2-TXN-CURRENCY",
+      "modelRefs": ["EffectiveDateSound", "CurrencyAndAccountBound"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "B07-ACCOUNT-CURRENCY",
+      "obligation": "B07-S2-TXN-IDENTITY",
       "modelRefs": [
-        "AccountCurrencyImmutableOnceKnown",
-        "ChildCurrencyMatchesAccount",
-        "ChildNeverXXX",
-        "SameSpaceParentBinding"
+        "EffectiveDateSound",
+        "CurrencyAndAccountBound",
+        "ProviderIdentityUnique",
+        "CategoryLineageValid",
+        "SelfAndCrossSpaceLinksRefused",
+        "AuthRoleNeverDeletes"
       ]
     },
     {
       "path": "docs/adr/0014-transaction-identity-relink-dedup-pending-merge.md",
-      "obligation": "B07-ACCOUNT-CURRENCY",
-      "modelRefs": ["AccountCurrencyImmutableOnceKnown", "SameSpaceParentBinding"]
+      "obligation": "B07-S2-TXN-IDENTITY",
+      "modelRefs": [
+        "ProviderIdentityUnique",
+        "SelfAndCrossSpaceLinksRefused",
+        "AuthRoleNeverDeletes"
+      ]
     },
     {
       "path": "docs/product/blocks/B07.md",
-      "obligation": "B07-SPACE-KEYS",
-      "modelRefs": ["AccountCurrencyImmutableOnceKnown", "SameSpaceParentBinding"]
+      "obligation": "B07-S2-TXN-IDENTITY",
+      "modelRefs": ["EffectiveDateSound", "ProviderIdentityUnique"]
     },
     {
-      "path": "docs/product/pending/alex-b07-s1-accounts-balances-schema.md",
-      "obligation": "B07-VOCABULARIES",
-      "modelRefs": ["ChildCurrencyMatchesAccount"]
+      "path": "docs/product/pending/alex-b07-s2-transactions-schema.md",
+      "obligation": "B07-S2-VOCABULARIES",
+      "modelRefs": ["EffectiveDateSound", "CurrencyAndAccountBound"]
     }
   ],
   "domain": {
     "context": "Ledger — accounts, transactions, transfers, FX",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "packages/db/src/schema/accounts.ts",
-      "symbol": "accounts"
+      "path": "packages/db/src/schema/transactions.ts",
+      "symbol": "transactions"
     },
-    "terms": ["Account", "Wallet", "Daily balance", "Valuation", "Space"],
+    "terms": ["Transaction", "Account", "Category", "Space", "Flow type"],
     "invariants": [
       {
-        "name": "AccountCurrencyImmutableOnceKnown",
-        "modelRef": "AccountCurrencyImmutableOnceKnown"
+        "name": "EffectiveDateSound",
+        "modelRef": "EffectiveDateSound"
       },
       {
-        "name": "ChildCurrencyMatchesAccount",
-        "modelRef": "ChildCurrencyMatchesAccount"
+        "name": "CurrencyAndAccountBound",
+        "modelRef": "CurrencyAndAccountBound"
       },
       {
-        "name": "ChildNeverXXX",
-        "modelRef": "ChildNeverXXX"
+        "name": "ProviderIdentityUnique",
+        "modelRef": "ProviderIdentityUnique"
       },
       {
-        "name": "SameSpaceParentBinding",
-        "modelRef": "SameSpaceParentBinding"
+        "name": "CategoryLineageValid",
+        "modelRef": "CategoryLineageValid"
+      },
+      {
+        "name": "SelfAndCrossSpaceLinksRefused",
+        "modelRef": "SelfAndCrossSpaceLinksRefused"
+      },
+      {
+        "name": "AuthRoleNeverDeletes",
+        "modelRef": "AuthRoleNeverDeletes"
       }
     ],
     "adrs": [
@@ -142,8 +174,14 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b07-accounts-schema/spec-drift.json",
-      "criteria": ["B07-ACCOUNT-CURRENCY", "B07-SPACE-KEYS", "B07-VOCABULARIES"]
+      "matrix": "formal/b07-transactions-schema/spec-drift.json",
+      "criteria": [
+        "B07-S2-TXN-IDENTITY",
+        "B07-S2-TXN-EFFECTIVE-DATE",
+        "B07-S2-TXN-CURRENCY",
+        "B07-S2-TXN-LINEAGE",
+        "B07-S2-VOCABULARIES"
+      ]
     }
   },
   "category": {
@@ -152,34 +190,34 @@
     },
     "objects": [
       {
-        "name": "AccountKind",
+        "name": "TransactionKind",
         "link": {
           "path": "packages/db/src/vocabularies.ts",
-          "symbol": "AccountKind"
+          "symbol": "TransactionKind"
         }
       },
       {
-        "name": "AccountBalanceSource",
+        "name": "FlowType",
         "link": {
           "path": "packages/db/src/vocabularies.ts",
-          "symbol": "AccountBalanceSource"
+          "symbol": "FlowType"
         }
       }
     ],
     "arrows": [
       {
-        "name": "accounts",
-        "from": "AccountKind",
-        "to": "AccountBalanceSource",
+        "name": "transactions",
+        "from": "TransactionKind",
+        "to": "FlowType",
         "link": {
-          "path": "packages/db/src/schema/accounts.ts",
-          "symbol": "accounts"
+          "path": "packages/db/src/schema/transactions.ts",
+          "symbol": "transactions"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Structural equality on derived Drizzle table definitions, vocabulary tuples, and PostgreSQL catalog CHECK/FK/RLS constraints.",
+    "equality": "Structural equality on derived Drizzle table definitions, vocabulary tuples, and PostgreSQL catalog CHECK/FK/index/RLS constraints.",
     "laws": [
       {
         "law": "id-left",
@@ -225,83 +263,92 @@
     "typedWitness": "packages/db/src/vocabularies.test.ts"
   },
   "abstraction": {
-    "hides": "PostgreSQL currency-immutability trigger, 2-column and 3-column composite foreign keys, FORCE RLS policies, restrictive AAL2 policy on private.account_identifiers, and Realtime broadcast triggers behind derived Drizzle table descriptors and typed vocabulary tuples.",
+    "hides": "PostgreSQL generated effective_date expression, 3-column Account currency FK, same-Space merged/superseded FKs, Category lineage SECURITY DEFINER trigger, FORCE RLS policies without authenticated DELETE, Realtime broadcast trigger, and FTS/trigram GIN indexes behind the derived Drizzle transactions descriptor and Lane A vocabulary tuples.",
     "callersKnow": [
-      "An Account currency transitions at most once from XXX to a known ISO code while it has no balance or valuation rows and is immutable once known.",
-      "Every Daily balance and Valuation row matches its Account currency, never uses XXX, and stays within its Account's Space.",
-      "Every Account-to-Wallet and Account-identifier link stays inside one Space, and private.account_identifiers is inaccessible to authenticated, anon, nech_api, and nech_jobs."
+      "effective_date is generated not null as coalesce(authorized_date, booked_date) and refuses explicit writes or rows missing both dates.",
+      "Every Transaction matches its Account currency (never XXX), belongs to its Account's Space, and blocks Account currency mutation while rows exist.",
+      "Provider transactions are unique per (account_id, provider_txn_id), authenticated never holds DELETE, Category links stay global or same-Space, and merged/superseded links stay same-Space and non-self."
     ],
-    "deletionTest": "Removing the accCurrency[a] = \"XXX\" guard in private.accounts_currency_fixed() permits mutating a known Account currency on an Account with no child rows.",
+    "deletionTest": "Removing the (ad # \"none\" \\/ bd # \"none\") guard from InsertTxn permits inserting a Transaction with neither authorized_date nor booked_date.",
     "alternatives": [
       {
-        "name": "Enforce Account currency immutability and same-Space parent checks only in API services without database triggers or composite FKs",
-        "rejectedBecause": "B07/S1 contracts, ADR 0003 D1, and ADR 0004 D3 require database-level currency and tenant-boundary invariants binding every role."
+        "name": "Enforce Category lineage, Account currency binding, and effective_date calculation only in API services without database constraints or triggers",
+        "rejectedBecause": "B07/S2 contracts, ADR 0003 D1/D4, ADR 0012 D3, and ADR 0014 D1 require database-level guarantees that hold for every role including RLS-bypassing jobs."
       }
     ],
     "relation": [
+      {
+        "concrete": {
+          "path": "packages/db/src/schema/transactions.ts",
+          "symbol": "transactions"
+        },
+        "modelAction": "InsertTxn"
+      },
+      {
+        "concrete": {
+          "path": "packages/db/src/schema/transactions.ts",
+          "symbol": "transactions"
+        },
+        "modelAction": "LinkMerged"
+      },
+      {
+        "concrete": {
+          "path": "packages/db/src/schema/transactions.ts",
+          "symbol": "transactions"
+        },
+        "modelAction": "LinkSuperseded"
+      },
+      {
+        "concrete": {
+          "path": "packages/db/src/schema/transactions.ts",
+          "symbol": "transactions"
+        },
+        "modelAction": "ServiceDeleteTxn"
+      },
       {
         "concrete": {
           "path": "packages/db/src/schema/accounts.ts",
           "symbol": "accounts"
         },
         "modelAction": "ChangeAccountCurrency"
-      },
-      {
-        "concrete": {
-          "path": "packages/db/src/schema/accounts.ts",
-          "symbol": "wallets"
-        },
-        "modelAction": "AttachWallet"
-      },
-      {
-        "concrete": {
-          "path": "packages/db/src/schema/balances.ts",
-          "symbol": "accountBalancesDaily"
-        },
-        "modelAction": "WriteDailyBalance"
-      },
-      {
-        "concrete": {
-          "path": "packages/db/src/schema/balances.ts",
-          "symbol": "valuations"
-        },
-        "modelAction": "WriteValuation"
       }
     ],
     "omitted": [
-      "FORCE RLS policies, private.account_identifiers AAL2 enforcement and grants matrix, Realtime broadcast isolation, Space auth-user cascade through ON DELETE NO ACTION on accounts.wallet_id, word-for-word column purpose comments, and I7 liability sign storage are verified directly by pgTAP against PostgreSQL."
+      "FORCE RLS policies, authenticated DELETE withholding, Realtime broadcast isolation, Space auth-user cascade through ON DELETE NO ACTION keys, FX/original/country/coordinate/fingerprint/locked_fields CHECKs, util.generate_transactions_fts immutability and grants, FTS/trigram/keyset/FK index definitions, and word-for-word column purpose comments are verified directly by pgTAP against PostgreSQL."
     ]
   },
   "model": {
-    "module": "formal/b07-accounts-schema/AccountCurrencyAndSpaceKeys.tla",
-    "config": "formal/b07-accounts-schema/AccountCurrencyAndSpaceKeys.cfg",
+    "module": "formal/b07-transactions-schema/TransactionsSchema.tla",
+    "config": "formal/b07-transactions-schema/TransactionsSchema.cfg",
     "dependencies": [],
     "bounds": [
-      "Two Spaces (s1, s2), two Wallets (w1, w2), two Accounts (a1 starting at XXX, a2 starting at GBP), and three Currencies (XXX, GBP, USD)."
+      "Two Spaces (s1, s2), two Accounts (a1 in s1 starting XXX, a2 in s2 starting USD), two known Currencies plus XXX, AuthDates {d1} and BookedDates {d2}, three Categories (cg global, c1 in s1, c2 in s2), one Provider id (p1), and two Transaction slots (t1, t2)."
     ],
     "fairness": [],
     "invariants": [
       "TypeOK",
-      "AccountCurrencyImmutableOnceKnown",
-      "ChildCurrencyMatchesAccount",
-      "ChildNeverXXX",
-      "SameSpaceParentBinding"
+      "EffectiveDateSound",
+      "CurrencyAndAccountBound",
+      "ProviderIdentityUnique",
+      "CategoryLineageValid",
+      "SelfAndCrossSpaceLinksRefused",
+      "AuthRoleNeverDeletes"
     ],
     "properties": []
   },
   "negative": {
-    "file": "formal/b07-accounts-schema/AccountCurrencyAndSpaceKeys.tla",
-    "action": "ChangeAccountCurrency",
-    "original": "  /\\ accCurrency[a] = \"XXX\"",
+    "file": "formal/b07-transactions-schema/TransactionsSchema.tla",
+    "action": "InsertTxn",
+    "original": "  /\\ (ad # \"none\" \\/ bd # \"none\")",
     "replacement": "  /\\ TRUE",
-    "defect": "Removing the XXX guard allows mutating a known Account currency when no child rows exist.",
+    "defect": "Removing the non-empty date guard allows inserting a Transaction with neither authorized_date nor booked_date, leaving effective_date null.",
     "expect": {
       "kind": "invariant",
-      "name": "AccountCurrencyImmutableOnceKnown"
+      "name": "EffectiveDateSound"
     }
   },
   "limits": [
-    "Finite safety model verifies single XXX-to-known Account currency healing, immutability once known, child balance/valuation currency equality, non-XXX child currency, and same-Space Wallet binding.",
-    "PostgreSQL RLS policies, private.account_identifiers AAL2 restriction, grants matrices, Realtime broadcast triggers, Space auth-user cascades, purpose comments, retention clauses, and schema drift parity are verified directly by pgTAP, vocabularies.test.ts, docs:check, and schema:drift."
+    "Finite safety model verifies generated effective_date soundness, Account currency binding and immutability while rows exist, Provider identity uniqueness, same-Space or global Category lineage, same-Space non-self merged/superseded links, and authenticated never deleting rows.",
+    "PostgreSQL RLS policies, grants matrices, Realtime broadcast triggers, Space auth-user cascades, CHECK constraints, util.generate_transactions_fts, index definitions, purpose comments, retention clauses, and schema drift parity are verified directly by pgTAP, vocabularies.test.ts, docs:check, and schema:drift."
   ]
 }
