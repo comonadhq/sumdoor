@@ -98,14 +98,13 @@ describe("the toolchain the tests run on", () => {
     expect(startRun).toMatch(/supabase stop --no-backup[\s\S]*supabase db start/);
 
     const stopStep = steps[dbStop];
+    expect(stopStep?.["working-directory"]).toBeUndefined();
     const stopIf = stopStep ? str(stopStep, "if").trim() : "";
     expect(stopIf === "always()" || stopIf === ghaExpr("always()")).toBe(true);
     const stopRun = stopStep ? str(stopStep, "run") : "";
-    expect(stopRun).toContain("supabase stop --no-backup");
-    expect(
-      stopStep?.["working-directory"] === "packages/supabase" ||
-        stopRun.includes("--workdir packages/supabase"),
-    ).toBe(true);
+    expect(stopRun).toContain("packages/supabase/supabase/config.toml");
+    expect(stopRun).toContain("command -v supabase");
+    expect(stopRun).toContain("supabase stop --no-backup --workdir packages/supabase");
     expect(stopRun).not.toContain("|| true");
   });
 });
