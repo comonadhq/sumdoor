@@ -343,7 +343,9 @@ interface StreamCapture {
   readonly text: () => string;
   readonly done: Promise<void>;
   readonly cancel: () => Promise<void>;
-  readonly throwIfErrored: () => void;
+  readonly error: () =>
+    | { readonly failed: true; readonly value: unknown }
+    | { readonly failed: false };
 }
 
 function captureStream(stream: ReadableStream<Uint8Array>): StreamCapture {
@@ -352,8 +354,8 @@ function captureStream(stream: ReadableStream<Uint8Array>): StreamCapture {
   const chunks: string[] = [];
   let cancelled = false;
   let finished = false;
-  let hasError = false;
-  let readError: unknown;
+  let readFailure: { readonly failed: true; readonly value: unknown } | { readonly failed: false } =
+    { failed: false };
   const done = (async () => {
     try {
       while (true) {
@@ -363,8 +365,7 @@ function captureStream(stream: ReadableStream<Uint8Array>): StreamCapture {
       }
     } catch (error) {
       if (!cancelled) {
-        hasError = true;
-        readError = error;
+        readFailure = { failed: true, value: error };
       }
     } finally {
       finished = true;
@@ -381,9 +382,7 @@ function captureStream(stream: ReadableStream<Uint8Array>): StreamCapture {
       if (!finished) await Promise.allSettled([reader.cancel(), done]);
       else await done;
     },
-    throwIfErrored: () => {
-      if (hasError) throw readError;
-    },
+    error: () => readFailure,
   };
 }
 
@@ -530,10 +529,27 @@ export async function declarativeCheck(options: DeclarativeOptions = {}): Promis
           );
         }
         case "exited": {
-          stdoutCapture.throwIfErrored();
-          stderrCapture.throwIfErrored();
           stdout = stdoutCapture.text();
           stderr = stderrCapture.text();
+          const stdoutErr = stdoutCapture.error();
+          const stderrErr = stderrCapture.error();
+          const failedStream = stdoutErr.failed
+            ? { name: "stdout", cause: stdoutErr.value }
+            : stderrErr.failed
+              ? { name: "stderr", cause: stderrErr.value }
+              : undefined;
+          if (failedStream !== undefined) {
+            keep = true;
+            throw new Error(
+              formatDeclarativeFailure({
+                reason: `stream read failed on ${failedStream.name} (exit ${outcome.exitCode}): ${errorText(failedStream.cause)}`,
+                scratch,
+                stdout,
+                stderr,
+              }),
+              { cause: failedStream.cause },
+            );
+          }
           if (outcome.exitCode !== 0) {
             keep = true;
             throw new Error(
