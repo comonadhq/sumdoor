@@ -27,13 +27,25 @@ const isLocalWorkflowRef = (uses: unknown): boolean =>
   uses.length > "./.github/workflows/".length &&
   !uses.includes("..");
 
+const isNonEmptyString = (value: unknown): value is string =>
+  typeof value === "string" && value.trim().length > 0;
+
+const hasValidSelfHostedLabels = (value: unknown): boolean => {
+  if (typeof value === "string") return value === "self-hosted";
+  if (Array.isArray(value)) {
+    return value.every(isNonEmptyString) && value.includes("self-hosted");
+  }
+  return false;
+};
+
 export function hasSelfHostedLabel(runsOn: unknown): boolean {
-  if (typeof runsOn === "string") return runsOn === "self-hosted";
-  if (Array.isArray(runsOn)) return runsOn.some((label) => label === "self-hosted");
+  if (hasValidSelfHostedLabels(runsOn)) return true;
   if (isRecord(runsOn)) {
-    const labels = runsOn.labels;
-    if (typeof labels === "string") return labels === "self-hosted";
-    if (Array.isArray(labels)) return labels.some((label) => label === "self-hosted");
+    for (const key of Object.keys(runsOn)) {
+      if (key !== "group" && key !== "labels") return false;
+    }
+    if (Object.hasOwn(runsOn, "group") && !isNonEmptyString(runsOn.group)) return false;
+    return hasValidSelfHostedLabels(runsOn.labels);
   }
   return false;
 }

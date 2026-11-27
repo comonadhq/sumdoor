@@ -113,6 +113,15 @@ describe("[control:CI-RUNNER] GitHub Actions self-hosted runner policy", () => {
         { file: "check.yml", job: "check", runsOn: "ubuntu-latest" },
         { file: "deploy.yml", job: "ship", runsOn: ["linux", "x64"] },
         { file: "broken.yml", job: "missing", runsOn: undefined },
+        { file: "bad-arr.yml", job: "j1", runsOn: ["self-hosted", 123] },
+        { file: "blank-arr.yml", job: "j2", runsOn: ["self-hosted", "  "] },
+        { file: "bad-group.yml", job: "j3", runsOn: { group: 42, labels: ["self-hosted"] } },
+        { file: "blank-group.yml", job: "j4", runsOn: { group: "", labels: ["self-hosted"] } },
+        {
+          file: "extra-key.yml",
+          job: "j5",
+          runsOn: { group: "default", labels: ["self-hosted"], extra: true },
+        },
       ]),
     ).toEqual({
       ok: false,
@@ -120,6 +129,11 @@ describe("[control:CI-RUNNER] GitHub Actions self-hosted runner policy", () => {
         "check.yml:check uses non-self-hosted runner",
         "deploy.yml:ship uses non-self-hosted runner",
         "broken.yml:missing uses non-self-hosted runner",
+        "bad-arr.yml:j1 uses non-self-hosted runner",
+        "blank-arr.yml:j2 uses non-self-hosted runner",
+        "bad-group.yml:j3 uses non-self-hosted runner",
+        "blank-group.yml:j4 uses non-self-hosted runner",
+        "extra-key.yml:j5 uses non-self-hosted runner",
       ],
     });
     expect(
