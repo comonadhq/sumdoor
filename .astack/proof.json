@@ -177,7 +177,7 @@
     "config": "formal/self-hosted-runner/SelfHostedRunner.cfg",
     "dependencies": [],
     "bounds": [
-      "Four runner spec classes (self-hosted, self-hosted-list, ubuntu-latest, missing) and three job outcomes (pass, fail, cancel)."
+      "Seven runner spec classes (self-hosted, self-hosted-list, self-hosted-object, group-only, ubuntu-latest, missing, empty-inventory), five lifecycle phases (idle, admitted, running, teardown, done), and three job outcomes (pass, fail, cancel)."
     ],
     "fairness": [],
     "invariants": ["TypeOK", "AdmittedJobIsSelfHosted", "CleanAfterFinish"],

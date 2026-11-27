@@ -1,11 +1,18 @@
 ---- MODULE SelfHostedRunner ----
-EXTENDS Naturals
 
-RunnerSpecs == {"self-hosted", "self-hosted-list", "ubuntu-latest", "missing"}
+RunnerSpecs == {
+  "self-hosted",
+  "self-hosted-list",
+  "self-hosted-object",
+  "group-only",
+  "ubuntu-latest",
+  "missing",
+  "empty-inventory"
+}
 Outcomes == {"pass", "fail", "cancel"}
 Phases == {"idle", "admitted", "running", "teardown", "done"}
 
-IsSelfHosted(r) == r \in {"self-hosted", "self-hosted-list"}
+IsSelfHosted(r) == r \in {"self-hosted", "self-hosted-list", "self-hosted-object"}
 
 VARIABLES phase, runner, dbUp, outcome
 
@@ -25,13 +32,19 @@ AdmitJob(r) ==
   /\ runner' = r
   /\ UNCHANGED <<dbUp, outcome>>
 
-StartAndRun(o) ==
+StartDb ==
   /\ phase = "admitted"
-  /\ o \in Outcomes
-  /\ phase' = "teardown"
+  /\ phase' = "running"
   /\ dbUp' = TRUE
+  /\ UNCHANGED <<runner, outcome>>
+
+Finish(o) ==
+  /\ phase \in {"admitted", "running"}
+  /\ o \in Outcomes
+  /\ (phase = "admitted" => o \in {"fail", "cancel"})
+  /\ phase' = "teardown"
   /\ outcome' = o
-  /\ UNCHANGED <<runner>>
+  /\ UNCHANGED <<runner, dbUp>>
 
 Teardown ==
   /\ phase = "teardown"
@@ -48,7 +61,8 @@ Reset ==
 
 Next ==
   \/ \E r \in RunnerSpecs : AdmitJob(r)
-  \/ \E o \in Outcomes : StartAndRun(o)
+  \/ StartDb
+  \/ \E o \in Outcomes : Finish(o)
   \/ Teardown
   \/ Reset
 

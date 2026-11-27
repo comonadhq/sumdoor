@@ -243,7 +243,7 @@ They use structural equality and introduce no custom composition, functor, or mo
 
 > **Note 2026-11-27, S0 — Self-hosted GitHub Actions runner policy.**
 > Source: `formal/self-hosted-runner/contract.md` and `tooling/workflow-runners.ts`.
-> `extractWorkflowJobs`, `hasSelfHostedLabel`, and `checkWorkflowRunners` map `WorkflowJob` descriptors to `RunnerVerdict` without I/O effects.
+> `inspectWorkflowFile` maps `(file, yamlText)` to `WorkflowInspection`, `hasSelfHostedLabel` maps `unknown` to `boolean`, and `checkWorkflowFiles` and `checkWorkflowRunners` map workflow inputs to `RunnerVerdict` without I/O effects.
 > `tooling/toolchain.test.ts` is their compiled typed witness.
 > The selected model is `formal/self-hosted-runner/SelfHostedRunner.tla` with `formal/self-hosted-runner/SelfHostedRunner.cfg`, checking `AdmittedJobIsSelfHosted` and `CleanAfterFinish`.
 > `formal/self-hosted-runner/spec-drift.json` links the implementation controls.
@@ -333,7 +333,7 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 
 > **Note 2026-11-27, S0 — Self-hosted GitHub Actions runner policy.**
 > Source: `formal/self-hosted-runner/contract.md` and `tooling/workflow-runners.ts`.
-> `checkWorkflowRunners` corresponds to `AdmitJob`, and the `supabase stop` `if: always()` step in `.github/workflows/check.yml` corresponds to `Teardown`, preserving `AdmittedJobIsSelfHosted` and `CleanAfterFinish`.
+> `checkWorkflowFiles` and `checkWorkflowRunners` correspond to `AdmitJob`, and the `supabase stop` `if: always()` step in `.github/workflows/check.yml` corresponds to `Teardown`, preserving `AdmittedJobIsSelfHosted` and `CleanAfterFinish`.
 > `formal/self-hosted-runner/SelfHostedRunner.tla`, `formal/self-hosted-runner/SelfHostedRunner.cfg`, and `formal/self-hosted-runner/spec-drift.json` record the finite correspondence and controls.
 > ADR 0010 D4 governs the gate proof record.
 
