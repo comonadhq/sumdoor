@@ -707,7 +707,7 @@ describe("check 1: the CLI as a child process", () => {
   test("[control:DRIFT-TIMEOUT] a CLI that stalls is killed on timeout, keeps its scratch copy, reports partial output, and frees its slot", async () => {
     const pidFile = join(scratch("nech-drift-pid-"), "pid");
     const stallingCli = standIn(
-      `echo $$ > "${pidFile}"; echo "Applying migration 01_probe.sql..." >&2; exec sleep 30`,
+      `echo "Applying migration 01_probe.sql..." >&2; echo $$ > "${pidFile}.tmp" && mv "${pidFile}.tmp" "${pidFile}"; exec sleep 30`,
     );
     const outcome = await settle(() =>
       declarativeCheck({ cli: stallingCli, timeoutMs: 200, killGraceMs: 100 }),
@@ -749,7 +749,7 @@ describe("check 1: the CLI as a child process", () => {
 
     const grandchildPidFile = join(scratch("nech-drift-gpid-"), "pid");
     const grandchildCli = standIn(
-      `(sleep 30) & echo $! > "${grandchildPidFile}.tmp" && mv "${grandchildPidFile}.tmp" "${grandchildPidFile}"; echo "No schema changes found"; exit 0`,
+      `sleep 30 & echo $! > "${grandchildPidFile}.tmp" && mv "${grandchildPidFile}.tmp" "${grandchildPidFile}"; echo "No schema changes found"; exit 0`,
     );
     try {
       const leakedPipe = await settle(() =>
