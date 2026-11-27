@@ -167,7 +167,7 @@ export const SCRATCH_ENTRIES: readonly string[] = [
 // ── Check 1: declarative schemas/ vs replayed migrations ───────────────────────────────────────────
 
 export const DEFAULT_DECLARATIVE_TIMEOUT_MS = 120_000;
-export const DEFAULT_DECLARATIVE_KILL_GRACE_MS = 2_000;
+export const DEFAULT_DECLARATIVE_KILL_GRACE_MS = 5_000;
 // Source: 32-bit signed setTimeout ceiling in Bun/Node timers.
 export const MAX_DECLARATIVE_TIMER_MS = 2_147_483_647;
 
@@ -425,12 +425,13 @@ async function drainStreamsBriefly(streams: readonly StreamCapture[]): Promise<v
 }
 
 async function terminateCli(run: ReturnType<typeof spawnCli>, killGraceMs: number): Promise<void> {
-  run.kill("SIGTERM");
+  if (run.exitCode !== null) return;
   if (killGraceMs === 0) {
     run.kill("SIGKILL");
     await run.exited;
     return;
   }
+  run.kill("SIGTERM");
   const exitedInGrace = await new Promise<boolean>((resolve) => {
     let settled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
