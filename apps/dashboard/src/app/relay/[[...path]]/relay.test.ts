@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { forwardPostHogRelay, resolvePostHogUpstreamUrl } from "./relay";
 
 describe("dashboard PostHog /relay handler [control:V-relay-headers]", () => {
-  test("strips Cookie, Authorization, x-nech-pathname, and upstream Set-Cookie headers", async () => {
+  test("strips Cookie, Authorization, x-nech-pathname, upstream Set-Cookie, and clamps cache-control", async () => {
     let seenUrl = "";
     let seenHeaders = new Headers();
     let seenBody: ArrayBuffer | undefined;
@@ -29,7 +29,7 @@ describe("dashboard PostHog /relay handler [control:V-relay-headers]", () => {
         status: 200,
         headers: {
           "content-type": "application/json",
-          "cache-control": "no-store",
+          "cache-control": "public, max-age=3600",
           "set-cookie": "ph_evil=1; Path=/",
           "content-encoding": "gzip",
         },
@@ -47,10 +47,46 @@ describe("dashboard PostHog /relay handler [control:V-relay-headers]", () => {
 
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe("application/json");
-    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(res.headers.get("cache-control")).toBe("private, no-store");
     expect(res.headers.get("set-cookie")).toBeNull();
     expect(res.headers.get("content-encoding")).toBeNull();
     expect(await res.json()).toEqual({ status: 1 });
+  });
+
+  test("handles null-body statuses (204, 304) without throwing, converts non-304 3xx redirects to 502, and catches mid-body stream failures", async () => {
+    for (const status of [204, 304]) {
+      const res = await forwardPostHogRelay(
+        new Request("https://app.nech.ai/relay/e/", { method: "POST" }),
+        ["e"],
+        async () => new Response(null, { status }),
+      );
+      expect(res.status).toBe(status);
+      expect(res.body).toBeNull();
+    }
+
+    const redirect = await forwardPostHogRelay(
+      new Request("https://app.nech.ai/relay/e", { method: "POST" }),
+      ["e"],
+      async () =>
+        new Response("moved", {
+          status: 308,
+          headers: { location: "https://eu.i.posthog.com/e/" },
+        }),
+    );
+    expect(redirect.status).toBe(502);
+    expect(redirect.headers.get("location")).toBeNull();
+
+    const brokenBody = new ReadableStream({
+      start(controller) {
+        controller.error(new Error("mid-body timeout"));
+      },
+    });
+    const streamFail = await forwardPostHogRelay(
+      new Request("https://app.nech.ai/relay/e/", { method: "POST" }),
+      ["e"],
+      async () => new Response(brokenBody, { status: 200 }),
+    );
+    expect(streamFail.status).toBe(502);
   });
 
   test("routes static assets to eu-assets.i.posthog.com and rejects traversal or empty paths", () => {

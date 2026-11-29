@@ -30,4 +30,35 @@ describe("website PostHog /relay handler [control:V-website-relay-headers]", () 
     expect(res.headers.get("set-cookie")).toBeNull();
     expect(res.status).toBe(200);
   });
+
+  test("handles 204/304 null-body statuses, turns non-304 3xx redirects into 502, and catches mid-body stream errors", async () => {
+    for (const status of [204, 304]) {
+      const res = await forwardPostHogRelay(
+        new Request("https://nech.ai/relay/e/", { method: "POST" }),
+        ["e"],
+        async () => new Response(null, { status }),
+      );
+      expect(res.status).toBe(status);
+      expect(res.body).toBeNull();
+    }
+
+    const redirect = await forwardPostHogRelay(
+      new Request("https://nech.ai/relay/e", { method: "POST" }),
+      ["e"],
+      async () => new Response("moved", { status: 301 }),
+    );
+    expect(redirect.status).toBe(502);
+
+    const brokenBody = new ReadableStream({
+      start(controller) {
+        controller.error(new Error("socket reset"));
+      },
+    });
+    const streamFail = await forwardPostHogRelay(
+      new Request("https://nech.ai/relay/e/", { method: "POST" }),
+      ["e"],
+      async () => new Response(brokenBody, { status: 200 }),
+    );
+    expect(streamFail.status).toBe(502);
+  });
 });
