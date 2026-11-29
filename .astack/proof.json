@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B07/S2 Transactions schema, generated effective_date, Account currency FK, Category lineage trigger, search indexes, and pgTAP",
-  "base": "1db94da3a01974719277bcb635dfced71d49b48a",
+  "base": "3abba26cd20ec1f6a92510daf089b004c9c436e9",
   "scope": [
     {
       "path": ".astack/proof.json",
