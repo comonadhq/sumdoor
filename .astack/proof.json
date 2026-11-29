@@ -46,6 +46,17 @@
       "modelRefs": ["FreshDashboardWritesNoStorage", "FreshWebsiteWritesNoStorage"]
     },
     {
+      "path": "docs/adr/0010-adr-process.md",
+      "obligation": "V-vercel-docs",
+      "modelRefs": [
+        "AnonymousRelayNeverPasses",
+        "MfaPendingRelayNeverPasses",
+        "FreshDashboardWritesNoStorage",
+        "FreshWebsiteWritesNoStorage",
+        "OptedOutWebsiteNeverEmits"
+      ]
+    },
+    {
       "path": "docs/product/blocks/B04.md",
       "obligation": "V-vercel-docs",
       "modelRefs": [
@@ -206,7 +217,7 @@
     }
   ],
   "domain": {
-    "context": "Platform",
+    "context": "Access and tenancy",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
       "path": "apps/dashboard/src/proxy.ts",
@@ -237,8 +248,8 @@
     ],
     "adrs": [
       {
-        "file": "docs/adr/0022-privacy-and-legal-posture.md",
-        "decision": "D6"
+        "file": "docs/adr/0010-adr-process.md",
+        "decision": "D4"
       }
     ],
     "controls": {
@@ -263,20 +274,6 @@
           "path": "apps/dashboard/src/proxy.ts",
           "symbol": "ProxyRoute"
         }
-      },
-      {
-        "name": "DashboardPostHogInit",
-        "link": {
-          "path": "apps/dashboard/src/components/analytics/posthog-config.ts",
-          "symbol": "DashboardPostHogInit"
-        }
-      },
-      {
-        "name": "WebsitePostHogInit",
-        "link": {
-          "path": "apps/website/src/components/analytics/posthog-config.ts",
-          "symbol": "WebsitePostHogInit"
-        }
       }
     ],
     "arrows": [
@@ -287,26 +284,6 @@
         "link": {
           "path": "apps/dashboard/src/proxy.ts",
           "symbol": "proxyRoute"
-        },
-        "effects": []
-      },
-      {
-        "name": "dashboardPostHogConfig",
-        "from": "DashboardPostHogInit",
-        "to": "DashboardPostHogInit",
-        "link": {
-          "path": "apps/dashboard/src/components/analytics/posthog-config.ts",
-          "symbol": "dashboardPostHogConfig"
-        },
-        "effects": []
-      },
-      {
-        "name": "websitePostHogConfig",
-        "from": "WebsitePostHogInit",
-        "to": "WebsitePostHogInit",
-        "link": {
-          "path": "apps/website/src/components/analytics/posthog-config.ts",
-          "symbol": "websitePostHogConfig"
         },
         "effects": []
       }

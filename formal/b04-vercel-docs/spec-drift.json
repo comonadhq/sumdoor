@@ -11,7 +11,7 @@
   "links": [
     { "criterion": "V-vercel-docs", "controls": ["V-vercel-docs"] },
     { "criterion": "V-docs-port", "controls": ["V-docs-port"] },
-    { "criterion": "V-relay-proxy", "controls": ["V-relay-proxy"] },
+    { "criterion": "V-relay-proxy", "controls": ["V-relay-proxy", "proxy-mfa"] },
     { "criterion": "V-dashboard-analytics", "controls": ["V-dashboard-analytics"] },
     { "criterion": "V-website-cookieless", "controls": ["V-website-cookieless"] }
   ],
