@@ -1,6 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { config as vercelConfig } from "../../../vercel";
-import { dashboardPostHogConfig, resolvePostHogHost } from "./posthog-config";
+import {
+  dashboardPostHogConfig,
+  resolvePostHogHost,
+  shouldInitDashboardPostHog,
+} from "./posthog-config";
 
 describe("dashboardPostHogConfig [control:V-dashboard-analytics]", () => {
   test("returns undefined when NEXT_PUBLIC_POSTHOG_KEY is unset or blank", () => {
@@ -8,7 +12,16 @@ describe("dashboardPostHogConfig [control:V-dashboard-analytics]", () => {
     expect(dashboardPostHogConfig({ NEXT_PUBLIC_POSTHOG_KEY: "   " })).toBeUndefined();
   });
 
-  test("defaults to opted-out, memory-only persistence and no autocapture via /relay", () => {
+  test("refuses to initialize before analytics consent is granted", () => {
+    expect(
+      shouldInitDashboardPostHog(false, { NEXT_PUBLIC_POSTHOG_KEY: "phc_test_dashboard" }),
+    ).toBeUndefined();
+    expect(
+      shouldInitDashboardPostHog(true, { NEXT_PUBLIC_POSTHOG_KEY: "phc_test_dashboard" })?.key,
+    ).toBe("phc_test_dashboard");
+  });
+
+  test("defaults to opted-out, memory-only persistence with remote flags and autocapture off via /relay", () => {
     const init = dashboardPostHogConfig({ NEXT_PUBLIC_POSTHOG_KEY: "phc_test_dashboard" });
     expect(init).toEqual({
       key: "phc_test_dashboard",
@@ -16,12 +29,19 @@ describe("dashboardPostHogConfig [control:V-dashboard-analytics]", () => {
         api_host: "/relay",
         ui_host: "https://eu.posthog.com",
         opt_out_capturing_by_default: true,
+        opt_out_persistence_by_default: true,
         persistence: "memory",
         autocapture: false,
         capture_pageview: false,
         capture_pageleave: false,
+        capture_performance: false,
+        capture_dead_clicks: false,
+        capture_exceptions: false,
         disable_session_recording: true,
         enable_heatmaps: false,
+        disable_surveys: true,
+        disable_external_dependency_loading: true,
+        advanced_disable_flags: true,
         person_profiles: "identified_only",
       },
     });
