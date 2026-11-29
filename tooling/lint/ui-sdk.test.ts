@@ -177,6 +177,36 @@ describe("UI SDK standardization gate (DZ-101, ADR 0029)", () => {
       } finally {
         rmSync(urlRepo, { recursive: true, force: true });
       }
+
+      const inputRepo = plantRepo({
+        "apps/dashboard/src/inputs.tsx": [
+          "export function Inputs(props: { flag: boolean; kind: string; extra: Record<string, string> }) {",
+          "  return (",
+          "    <div>",
+          '      <input type={"hidden"} name="ok-expr" />',
+          '      <input type={`hidden`} name="ok-tpl" />',
+          '      <input {...props.extra} type="hidden" />',
+          '      <input type={props.flag && "hidden"} />',
+          '      <input type={props.kind ?? "hidden"} />',
+          '      <input type={props.flag ? "hidden" : props.kind} />',
+          '      <input type="hidden" type="text" />',
+          '      <input type="hidden" {...props.extra} />',
+          "    </div>",
+          "  );",
+          "}",
+        ].join("\n"),
+      });
+      try {
+        expect(inspectSourceFiles(inputRepo)).toEqual([
+          "apps/dashboard/src/inputs.tsx:10 bare native <input>",
+          "apps/dashboard/src/inputs.tsx:11 bare native <input>",
+          "apps/dashboard/src/inputs.tsx:7 bare native <input>",
+          "apps/dashboard/src/inputs.tsx:8 bare native <input>",
+          "apps/dashboard/src/inputs.tsx:9 bare native <input>",
+        ]);
+      } finally {
+        rmSync(inputRepo, { recursive: true, force: true });
+      }
     } finally {
       rmSync(repo, { recursive: true, force: true });
     }

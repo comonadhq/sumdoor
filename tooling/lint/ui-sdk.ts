@@ -128,16 +128,50 @@ function stringValues(node: unknown): string[] {
   }
 }
 
+function staticStringLiteral(node: unknown): string | undefined {
+  if (!isNode(node)) return undefined;
+  switch (node.type) {
+    case "Literal":
+      return typeof node.value === "string" ? node.value : undefined;
+    case "JSXExpressionContainer":
+    case "ParenthesizedExpression":
+    case "TSAsExpression":
+    case "TSSatisfiesExpression":
+    case "TSTypeAssertion":
+      return staticStringLiteral(node.expression);
+    case "TemplateLiteral": {
+      const expressions = Array.isArray(node.expressions) ? node.expressions : [];
+      if (expressions.length > 0) return undefined;
+      const quasis = childValues(node.quasis);
+      if (quasis.length !== 1) return undefined;
+      const [quasi] = quasis;
+      return isNode(quasi) && isNode(quasi.value) && typeof quasi.value.cooked === "string"
+        ? quasi.value.cooked
+        : undefined;
+    }
+    default:
+      return undefined;
+  }
+}
+
 function hasHiddenType(attributes: unknown[]): boolean {
+  let hidden = false;
   for (const attr of attributes) {
-    if (!isNode(attr) || attr.type !== "JSXAttribute") continue;
-    if (!isNode(attr.name) || attr.name.type !== "JSXIdentifier" || attr.name.name !== "type") {
+    if (!isNode(attr)) continue;
+    if (attr.type === "JSXSpreadAttribute") {
+      hidden = false;
       continue;
     }
-    const values = stringValues(attr.value);
-    if (values.length === 1 && values[0] === "hidden") return true;
+    if (
+      attr.type === "JSXAttribute" &&
+      isNode(attr.name) &&
+      attr.name.type === "JSXIdentifier" &&
+      attr.name.name === "type"
+    ) {
+      hidden = staticStringLiteral(attr.value) === "hidden";
+    }
   }
-  return false;
+  return hidden;
 }
 
 function langFor(file: string): "ts" | "tsx" | "js" | "jsx" {
