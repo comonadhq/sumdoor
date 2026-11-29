@@ -148,10 +148,25 @@ export async function inRole<T>(
 
 /** Verifies that either authenticated or nech_service holds INSERT on a table, refusing by table name otherwise. */
 export async function assertRoleCanInsert(db: Db, qualifiedTable: string): Promise<void> {
+  const parts = qualifiedTable.split(".");
+  const [schemaName, tableName] = parts;
+  if (parts.length !== 2 || !schemaName || !tableName) {
+    throw new Error(
+      `role test helper: expected schema-qualified table name, got ${qualifiedTable}`,
+    );
+  }
   const rows = await db.execute(sql`select
-    has_table_privilege('authenticated', ${qualifiedTable}, 'INSERT') as auth_insert,
-    has_table_privilege('nech_service', ${qualifiedTable}, 'INSERT') as service_insert`);
-  const row = extractSingleRow(rows);
+    has_table_privilege('authenticated', c.oid, 'INSERT') as auth_insert,
+    has_table_privilege('nech_service', c.oid, 'INSERT') as service_insert
+  from pg_catalog.pg_class c
+  join pg_catalog.pg_namespace n on (n.oid = c.relnamespace)
+  where n.nspname = ${schemaName}
+    and c.relname = ${tableName}
+    and c.relkind in ('r', 'p')`);
+  const [row] = rows;
+  if (row === undefined) {
+    throw new Error(`role test helper: table ${qualifiedTable} does not exist`);
+  }
   if (!readBooleanField(row, "auth_insert") && !readBooleanField(row, "service_insert")) {
     throw new Error(
       `role test helper: neither authenticated nor nech_service holds INSERT on ${qualifiedTable}`,

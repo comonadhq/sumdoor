@@ -100,5 +100,18 @@ describe("packages/db role test helper", () => {
       }
       expect(message).toContain("public.currencies");
     });
+
+    await helper.withRolledBackTransaction(async (tx) => {
+      await assertRoleCanInsert(tx, "private.account_identifiers");
+
+      let message = "";
+      try {
+        await assertRoleCanInsert(tx, "private.platform_audit");
+      } catch (error) {
+        message = error instanceof Error ? error.message : String(error);
+      }
+      expect(message).toContain("private.platform_audit");
+      expect(message).toContain("INSERT");
+    });
   });
 });
