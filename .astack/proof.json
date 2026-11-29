@@ -46,6 +46,11 @@
       "modelRefs": ["FreshDashboardWritesNoStorage", "FreshWebsiteWritesNoStorage"]
     },
     {
+      "path": "docs/DEPLOYMENT.md",
+      "obligation": "V-docs-port",
+      "modelRefs": ["FreshWebsiteWritesNoStorage"]
+    },
+    {
       "path": "docs/adr/0010-adr-process.md",
       "obligation": "V-vercel-docs",
       "modelRefs": [
@@ -408,7 +413,7 @@
       }
     ],
     "omitted": [
-      "PostHog EU server-side daily hash rotation and Vercel edge rewrite execution are verified by live production deploys and Playwright fresh-browser checks."
+      "PostHog EU server-side daily hash rotation and Vercel App Router /relay execution are verified by live production deploys and Playwright fresh-browser checks."
     ]
   },
   "model": {
