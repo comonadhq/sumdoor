@@ -479,7 +479,7 @@ describe("bun tooling/auth/mint-user.ts", () => {
         from private.platform_admin
         where user_id = ${testUserId}::uuid
       `;
-      expect(adminRows).toEqual([
+      expect([...adminRows]).toEqual([
         { user_id: testUserId, capabilities: ["governance", "support"], granted_by: null },
       ]);
 
@@ -499,7 +499,7 @@ describe("bun tooling/auth/mint-user.ts", () => {
         from private.platform_audit
         where id = ${granted.auditId}::uuid
       `;
-      expect(auditRows).toEqual([
+      expect([...auditRows]).toEqual([
         {
           admin_id: null,
           capability: null,
