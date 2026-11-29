@@ -166,12 +166,66 @@ export const SCRATCH_ENTRIES: readonly string[] = [
 
 // ── Check 1: declarative schemas/ vs replayed migrations ───────────────────────────────────────────
 
+// Source: formal/schema-drift-lifecycle/contract.md
+export const DEFAULT_DECLARATIVE_TIMEOUT_MS = 120_000;
+export const DEFAULT_DECLARATIVE_KILL_GRACE_MS = 5_000;
+// Source: 32-bit signed setTimeout ceiling in Bun/Node timers.
+export const MAX_DECLARATIVE_TIMER_MS = 2_147_483_647;
+
 export interface DeclarativeOptions {
   supabaseDir?: string;
   schemas?: readonly string[];
   prelude?: readonly string[];
   /** The Supabase CLI to run; `supabase` on PATH unless a test names another. */
   cli?: string;
+  /** Per-run timeout in milliseconds; defaults to DEFAULT_DECLARATIVE_TIMEOUT_MS. */
+  timeoutMs?: number;
+  /** Grace period in milliseconds between SIGTERM and SIGKILL on timeout or abort. */
+  killGraceMs?: number;
+  /** Optional signal that aborts the CLI run and terminates the child process. */
+  signal?: AbortSignal;
+}
+
+export interface DeclarativeTimings {
+  readonly timeoutMs: number;
+  readonly killGraceMs: number;
+}
+
+export interface DeclarativeFailureInput {
+  readonly reason: string;
+  readonly scratch: string;
+  readonly stdout: string;
+  readonly stderr: string;
+}
+
+export type DeclarativeFailureMessage = string;
+
+/** Validates per-run timeout and kill-grace bounds before spawning the CLI. */
+export function validateDeclarativeTimings(
+  options: Pick<DeclarativeOptions, "timeoutMs" | "killGraceMs"> = {},
+): DeclarativeTimings {
+  const timeoutMs = options.timeoutMs ?? DEFAULT_DECLARATIVE_TIMEOUT_MS;
+  const killGraceMs = options.killGraceMs ?? DEFAULT_DECLARATIVE_KILL_GRACE_MS;
+  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0 || timeoutMs > MAX_DECLARATIVE_TIMER_MS) {
+    throw new RangeError(
+      `schema:drift timeoutMs must be in (0, ${MAX_DECLARATIVE_TIMER_MS}], got ${String(timeoutMs)}`,
+    );
+  }
+  if (!Number.isFinite(killGraceMs) || killGraceMs < 0 || killGraceMs > MAX_DECLARATIVE_TIMER_MS) {
+    throw new RangeError(
+      `schema:drift killGraceMs must be in [0, ${MAX_DECLARATIVE_TIMER_MS}], got ${String(killGraceMs)}`,
+    );
+  }
+  return { timeoutMs, killGraceMs };
+}
+
+/** Formats a kept-scratch error message carrying whatever stdout/stderr arrived. */
+export function formatDeclarativeFailure(
+  input: DeclarativeFailureInput,
+): DeclarativeFailureMessage {
+  const combined = `${input.stdout.trim()}\n${input.stderr.trim()}`.trim();
+  const detail = combined === "" ? "(no output)" : combined;
+  return `supabase db schema declarative sync ${input.reason}; the scratch copy is kept at ${input.scratch}:\n${detail}`;
 }
 
 /** The CLI's `roles.sql` for the scratch copy: the prelude migrations, after the schemas they grant on. */
@@ -276,7 +330,10 @@ function spawnCli(command: string[], cwd: string) {
       cwd,
       stdout: "pipe",
       stderr: "pipe",
-      env: { ...process.env, NO_COLOR: "1" },
+      detached: process.platform !== "win32",
+      // Disable @napi-rs/keyring so the bundled CLI keeps its virtual require root instead of
+      // walking /home/runner.
+      env: { ...process.env, NO_COLOR: "1", SUPABASE_NO_KEYRING: "1" },
     });
   } catch (e) {
     throw new Error(
@@ -285,8 +342,176 @@ function spawnCli(command: string[], cwd: string) {
   }
 }
 
+interface StreamCapture {
+  readonly text: () => string;
+  readonly done: Promise<void>;
+  readonly cancel: () => Promise<void>;
+  readonly error: () =>
+    | { readonly failed: true; readonly value: unknown }
+    | { readonly failed: false };
+}
+
+function captureStream(stream: ReadableStream<Uint8Array>): StreamCapture {
+  const reader = stream.getReader();
+  const decoder = new TextDecoder();
+  const chunks: string[] = [];
+  let cancelled = false;
+  let finished = false;
+  let readFailure: { readonly failed: true; readonly value: unknown } | { readonly failed: false } =
+    { failed: false };
+  const done = (async () => {
+    try {
+      while (true) {
+        const { done: eof, value } = await reader.read();
+        if (eof) break;
+        if (value !== undefined) chunks.push(decoder.decode(value, { stream: true }));
+      }
+    } catch (error) {
+      if (!cancelled) {
+        readFailure = { failed: true, value: error };
+      }
+    } finally {
+      finished = true;
+      const tail = decoder.decode();
+      if (tail !== "") chunks.push(tail);
+      reader.releaseLock();
+    }
+  })();
+  return {
+    text: () => chunks.join(""),
+    done,
+    cancel: async () => {
+      cancelled = true;
+      if (!finished) await Promise.allSettled([reader.cancel(), done]);
+      else await done;
+    },
+    error: () => readFailure,
+  };
+}
+
+type CliWaitResult =
+  | { readonly kind: "exited"; readonly exitCode: number }
+  | { readonly kind: "timed_out" }
+  | { readonly kind: "aborted" };
+
+async function waitForCli(
+  run: ReturnType<typeof spawnCli>,
+  streams: readonly StreamCapture[],
+  timeoutMs: number,
+  signal: AbortSignal | undefined,
+): Promise<CliWaitResult> {
+  if (signal?.aborted) return { kind: "aborted" };
+  return new Promise<CliWaitResult>((resolve) => {
+    let settled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const finish = (outcome: CliWaitResult) => {
+      if (settled) return;
+      settled = true;
+      if (timer !== undefined) clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
+      resolve(outcome);
+    };
+    const onAbort = () => finish({ kind: "aborted" });
+    timer = setTimeout(() => finish({ kind: "timed_out" }), timeoutMs);
+    signal?.addEventListener("abort", onAbort, { once: true });
+    void Promise.all([run.exited, ...streams.map((s) => s.done)]).then(([exitCode]) =>
+      finish({ kind: "exited", exitCode }),
+    );
+  });
+}
+
+// Source: formal/schema-drift-lifecycle/contract.md
+const POST_TERMINATE_DRAIN_MS = 50;
+
+async function drainStreamsBriefly(streams: readonly StreamCapture[]): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([
+    Promise.all(streams.map((s) => s.done)),
+    new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, POST_TERMINATE_DRAIN_MS);
+    }),
+  ]);
+  if (timer !== undefined) clearTimeout(timer);
+  await Promise.all(streams.map((s) => s.cancel()));
+}
+
+function errorCode(error: unknown): string | undefined {
+  if (typeof error === "object" && error !== null && "code" in error) {
+    return typeof error.code === "string" ? error.code : undefined;
+  }
+  return undefined;
+}
+
+function signalProcessGroup(pid: number, signal: "SIGTERM" | "SIGKILL" | 0): boolean {
+  if (process.platform === "win32" || !Number.isInteger(pid) || pid <= 1) return false;
+  try {
+    process.kill(-pid, signal);
+    return true;
+  } catch (error) {
+    const code = errorCode(error);
+    if (code === "ESRCH" || code === "EPERM") return false;
+    throw error;
+  }
+}
+
+async function waitForProcessGroupExit(pid: number, remainingMs: number): Promise<boolean> {
+  if (!signalProcessGroup(pid, 0)) return true;
+  const deadline = Date.now() + Math.max(0, remainingMs);
+  while (Date.now() < deadline) {
+    await Bun.sleep(10);
+    if (!signalProcessGroup(pid, 0)) return true;
+  }
+  return !signalProcessGroup(pid, 0);
+}
+
+function signalCli(run: ReturnType<typeof spawnCli>, signal: "SIGTERM" | "SIGKILL"): void {
+  if (signalProcessGroup(run.pid, signal)) return;
+  if (run.exitCode === null && run.signalCode === null) {
+    run.kill(signal);
+  }
+}
+
+async function terminateCli(run: ReturnType<typeof spawnCli>, killGraceMs: number): Promise<void> {
+  if (run.exitCode !== null || run.signalCode !== null) {
+    signalProcessGroup(run.pid, "SIGKILL");
+    return;
+  }
+  if (killGraceMs === 0) {
+    signalCli(run, "SIGKILL");
+    await run.exited;
+    return;
+  }
+  const graceDeadline = Date.now() + killGraceMs;
+  signalCli(run, "SIGTERM");
+  const exitedInGrace = await new Promise<boolean>((resolve) => {
+    let settled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const done = (exited: boolean) => {
+      if (settled) return;
+      settled = true;
+      if (timer !== undefined) clearTimeout(timer);
+      resolve(exited);
+    };
+    timer = setTimeout(() => done(false), killGraceMs);
+    void run.exited.then(() => done(true));
+  });
+  if (!exitedInGrace) {
+    signalCli(run, "SIGKILL");
+    await run.exited;
+    return;
+  }
+  const groupExited = await waitForProcessGroupExit(run.pid, graceDeadline - Date.now());
+  if (!groupExited) {
+    signalProcessGroup(run.pid, "SIGKILL");
+  }
+}
+
 /** Check 1: every statement that would turn the replayed migrations into schemas/; [] when equal. */
 export async function declarativeCheck(options: DeclarativeOptions = {}): Promise<string[]> {
+  const { timeoutMs, killGraceMs } = validateDeclarativeTimings(options);
+  if (options.signal?.aborted) {
+    throw new Error("supabase db schema declarative sync aborted before start");
+  }
   const supabaseDir = options.supabaseDir ?? SUPABASE_DIR;
   const schemas = options.schemas ?? comparedSchemas(supabaseDir);
   const prelude = options.prelude ?? PRELUDE_MIGRATIONS;
@@ -323,16 +548,76 @@ export async function declarativeCheck(options: DeclarativeOptions = {}): Promis
       ],
       scratch,
     );
-    const [stdout, stderr, exit] = await Promise.all([
-      new Response(run.stdout).text(),
-      new Response(run.stderr).text(),
-      run.exited,
-    ]);
-    if (exit !== 0) {
-      keep = true;
-      throw new Error(
-        `supabase db schema declarative sync failed (exit ${exit}); the scratch copy is kept at ${scratch}:\n${`${stdout.trim()}\n${stderr.trim()}`.trim()}`,
+    const stdoutCapture = captureStream(run.stdout);
+    const stderrCapture = captureStream(run.stderr);
+    let stdout = "";
+    let stderr = "";
+    try {
+      const outcome = await waitForCli(
+        run,
+        [stdoutCapture, stderrCapture],
+        timeoutMs,
+        options.signal,
       );
+      switch (outcome.kind) {
+        case "timed_out":
+        case "aborted": {
+          keep = true;
+          await terminateCli(run, killGraceMs);
+          await drainStreamsBriefly([stdoutCapture, stderrCapture]);
+          const reason =
+            outcome.kind === "timed_out" ? `timed out after ${timeoutMs}ms` : "aborted";
+          throw new Error(
+            formatDeclarativeFailure({
+              reason,
+              scratch,
+              stdout: stdoutCapture.text(),
+              stderr: stderrCapture.text(),
+            }),
+          );
+        }
+        case "exited": {
+          stdout = stdoutCapture.text();
+          stderr = stderrCapture.text();
+          const stdoutErr = stdoutCapture.error();
+          const stderrErr = stderrCapture.error();
+          const failedStream = stdoutErr.failed
+            ? { name: "stdout", cause: stdoutErr.value }
+            : stderrErr.failed
+              ? { name: "stderr", cause: stderrErr.value }
+              : undefined;
+          if (failedStream !== undefined) {
+            keep = true;
+            throw new Error(
+              formatDeclarativeFailure({
+                reason: `stream read failed on ${failedStream.name} (exit ${outcome.exitCode}): ${errorText(failedStream.cause)}`,
+                scratch,
+                stdout,
+                stderr,
+              }),
+              { cause: failedStream.cause },
+            );
+          }
+          if (outcome.exitCode !== 0) {
+            keep = true;
+            throw new Error(
+              formatDeclarativeFailure({
+                reason: `failed (exit ${outcome.exitCode})`,
+                scratch,
+                stdout,
+                stderr,
+              }),
+            );
+          }
+          break;
+        }
+        default: {
+          const exhaustive: never = outcome;
+          throw new Error(`unexpected CLI wait outcome: ${String(exhaustive)}`);
+        }
+      }
+    } finally {
+      await Promise.all([stdoutCapture.cancel(), stderrCapture.cancel()]);
     }
     const generated = readdirSync(join(target, "migrations")).filter((f) => !before.has(f));
     if (generated.length === 0) {
@@ -347,8 +632,6 @@ export async function declarativeCheck(options: DeclarativeOptions = {}): Promis
       splitStatements(readFileSync(join(target, "migrations", f), "utf8")),
     );
     if (statements.length === 0) {
-      // The CLI wrote a migration, so the two differ; a file this script reads no statement in must
-      // not count as zero.
       keep = true;
       throw new Error(
         `supabase db schema declarative sync wrote ${generated.join(", ")}, in which schema:drift reads no statement; the scratch copy is kept at ${scratch}`,
@@ -525,7 +808,45 @@ if (import.meta.main) {
     console.error(errorText(e));
     process.exit(1);
   }
-  const [declarative, pull] = await Promise.allSettled([declarativeCheck(), pullCheck({ url })]);
+  type ShutdownSignal = "SIGINT" | "SIGTERM";
+  const shutdown = new AbortController();
+  let shutdownSignal: ShutdownSignal | undefined;
+  let abortPull: ((error: Error) => void) | undefined;
+  const pullAborted = new Promise<never>((_resolve, reject) => {
+    abortPull = reject;
+  });
+  void pullAborted.catch(() => {});
+  const onSigint = () => onSignal("SIGINT");
+  const onSigterm = () => onSignal("SIGTERM");
+  const onSignal = (signal: ShutdownSignal) => {
+    shutdownSignal = signal;
+    process.off("SIGINT", onSigint);
+    process.off("SIGTERM", onSigterm);
+    shutdown.abort();
+    abortPull?.(new Error(`schema:drift aborted by ${signal}`));
+  };
+  process.on("SIGINT", onSigint);
+  process.on("SIGTERM", onSigterm);
+  let declarative: PromiseSettledResult<string[]>;
+  let pull: PromiseSettledResult<string[]>;
+  try {
+    const pullRun = pullCheck({ url });
+    void pullRun.then(
+      () => {
+        abortPull = undefined;
+      },
+      () => {
+        abortPull = undefined;
+      },
+    );
+    [declarative, pull] = await Promise.allSettled([
+      declarativeCheck({ signal: shutdown.signal }),
+      Promise.race([pullRun, pullAborted]),
+    ]);
+  } finally {
+    process.off("SIGINT", onSigint);
+    process.off("SIGTERM", onSigterm);
+  }
   const ok = [
     report({
       label: "1/2 schemas/ vs replayed migrations",
@@ -538,5 +859,8 @@ if (import.meta.main) {
       result: pull,
     }),
   ].every(Boolean);
+  if (shutdownSignal !== undefined) {
+    process.exit(shutdownSignal === "SIGINT" ? 130 : 143);
+  }
   process.exit(ok ? 0 : 1);
 }
