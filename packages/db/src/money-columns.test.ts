@@ -69,7 +69,7 @@ function isMinorUnitsColumn(column: unknown): boolean {
 function checkMoneyColumns(
   tables: Readonly<Record<string, DerivedTable>>,
   listedAmounts: Readonly<Record<string, readonly string[]>>,
-  expectedSchema?: string,
+  expectedSchema = "public",
 ): string[] {
   const issues: string[] = [];
 
@@ -84,10 +84,9 @@ function checkMoneyColumns(
     if (config.name !== tableName) {
       issues.push(`${tableName}: derived SQL table name is ${config.name}`);
     }
-    if (expectedSchema !== undefined && config.schema !== expectedSchema) {
-      issues.push(
-        `${tableName}: expected schema ${expectedSchema}, got ${config.schema ?? "public"}`,
-      );
+    const actualSchema = config.schema ?? "public";
+    if (actualSchema !== expectedSchema) {
+      issues.push(`${tableName}: expected schema ${expectedSchema}, got ${actualSchema}`);
     }
 
     const columnsBySqlName = new Map(
@@ -159,6 +158,16 @@ describe("[control:B07-S4-MONEY-COLUMNS] B07 derived money columns (money-throug
         "private",
       ).some((issue) => issue.includes("account_identifiers.leaked_minor")),
     ).toBe(true);
+
+    const plantedPublicInPrivate = pgSchema("private").table("wallets", {
+      id: uuid("id").primaryKey(),
+    });
+    expect(
+      checkMoneyColumns(
+        { ...LEDGER_PUBLIC_TABLES, wallets: plantedPublicInPrivate },
+        LISTED_AMOUNTS,
+      ),
+    ).toContain("wallets: expected schema public, got private");
   });
 
   test("reds on a listed amount planted as a bigint without the _minor suffix or without minorUnits()", () => {
