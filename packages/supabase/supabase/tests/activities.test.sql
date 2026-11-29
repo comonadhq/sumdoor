@@ -5,7 +5,7 @@ set search_path = extensions, public;
 grant usage on schema extensions to nech_api;
 grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
 
-select plan(70);
+select plan(73);
 
 select has_table('public', 'activities', 'public.activities exists');
 select columns_are(
@@ -253,6 +253,23 @@ select lives_ok(
   $$ insert into public.activities (space_id, type, band, priority, actor_kind, actor_id, door, dedup_key, correlation_id)
      select space_id, 'x', 'audit', 4, 'agent', user_id, 'mcp', 'k-auth-agent', 'c1' from p where who = 'a' $$,
   'authenticated INSERT with actor_kind=agent in own Space lands'
+);
+select lives_ok(
+  $$ insert into public.activities (space_id, type, band, priority, actor_kind, actor_id, door, status, dedup_key, correlation_id, user_id)
+     select space_id, 'x', 'notify', 2, 'user', user_id, 'trpc', 'unread', 'k-auth-notify-own', 'c1', user_id from p where who = 'a' $$,
+  'authenticated INSERT of notify-band row with own user_id and actor_id in own Space lands (positive control)'
+);
+select throws_ok(
+  $$ insert into public.activities (space_id, type, band, priority, actor_kind, actor_id, door, status, dedup_key, correlation_id, user_id)
+     select a.space_id, 'x', 'notify', 2, 'user', a.user_id, 'trpc', 'unread', 'k-auth-other-uid', 'c1', b.user_id
+     from p a join p b on (a.who = 'a' and b.who = 'b') $$,
+  '42501', null, 'authenticated INSERT into own Space with another User user_id is refused by RLS (42501)'
+);
+select throws_ok(
+  $$ insert into public.activities (space_id, type, band, priority, actor_kind, actor_id, door, dedup_key, correlation_id)
+     select a.space_id, 'x', 'audit', 4, 'user', b.user_id, 'trpc', 'k-auth-other-actor', 'c1'
+     from p a join p b on (a.who = 'a' and b.who = 'b') $$,
+  '42501', null, 'authenticated INSERT into own Space with another User actor_id is refused by RLS (42501)'
 );
 select lives_ok(
   $$ update public.activities set status = 'read' where id = '83000000-0000-4000-8000-000000000001' $$,

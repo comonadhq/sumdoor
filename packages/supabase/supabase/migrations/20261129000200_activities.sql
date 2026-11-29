@@ -98,6 +98,12 @@ create policy activities_insert_own on public.activities
   with check (
     space_id in (select private.space_ids_for_user())
     and actor_kind in ('user', 'agent')
+    and exists (
+      select 1 from public.spaces s
+      where s.id = activities.space_id
+        and s.owner_id = activities.actor_id
+        and (activities.user_id is null or s.owner_id = activities.user_id)
+    )
   );
 create policy activities_update_notify_own on public.activities
   for update to authenticated
