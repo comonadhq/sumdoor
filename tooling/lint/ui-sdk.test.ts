@@ -1,0 +1,158 @@
+import { describe, expect, test } from "bun:test";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import {
+  inspectGlobalsCss,
+  inspectManifests,
+  inspectSourceFiles,
+  inspectUiSdk,
+  listUiCodeFiles,
+  NON_PRIMITIVE_COMPONENTS,
+} from "./ui-sdk";
+
+const REPO = join(import.meta.dir, "..", "..");
+const TEST_FILE = /\.(?:test|spec)(?:-d)?\.[cm]?[jt]sx?$/;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function plantRepo(files: Readonly<Record<string, string>>): string {
+  const repo = mkdtempSync(join(tmpdir(), "nech-ui-sdk-"));
+  for (const [file, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(repo, file)), { recursive: true });
+    writeFileSync(join(repo, file), text);
+  }
+  return repo;
+}
+
+describe("UI SDK standardization gate (DZ-101, ADR 0029)", () => {
+  test("[control:UI-SDK-MANIFESTS] manifests declare @ui-sdk/core and @ui-sdk/react with zero forbidden legacy UI packages", () => {
+    expect(inspectManifests(REPO)).toEqual([]);
+
+    const rootPkg: unknown = JSON.parse(readFileSync(join(REPO, "package.json"), "utf8"));
+    const uiPkg: unknown = JSON.parse(readFileSync(join(REPO, "packages/ui/package.json"), "utf8"));
+
+    const catalog =
+      isRecord(rootPkg) && isRecord(rootPkg.workspaces) && isRecord(rootPkg.workspaces.catalog)
+        ? rootPkg.workspaces.catalog
+        : undefined;
+    const uiDeps = isRecord(uiPkg) && isRecord(uiPkg.dependencies) ? uiPkg.dependencies : undefined;
+
+    expect(typeof catalog?.["@ui-sdk/core"]).toBe("string");
+    expect(typeof catalog?.["@ui-sdk/react"]).toBe("string");
+    expect(uiDeps?.["@ui-sdk/core"]).toBe("catalog:");
+    expect(uiDeps?.["@ui-sdk/react"]).toBe("catalog:");
+  });
+
+  test("[control:UI-SDK-PRIMITIVES] every interactive primitive in packages/ui/src/components wraps @ui-sdk/react or @ui-sdk/core and every allowlist entry exists", () => {
+    expect(inspectSourceFiles(REPO)).toEqual([]);
+
+    const files = listUiCodeFiles(REPO);
+    expect(files).toEqual(
+      expect.arrayContaining([
+        "packages/ui/src/components/button.tsx",
+        "apps/dashboard/src/components/theme-switch.tsx",
+        "apps/website/src/app/page.tsx",
+      ]),
+    );
+
+    const componentDir = join(REPO, "packages/ui/src/components");
+    for (const file of NON_PRIMITIVE_COMPONENTS) {
+      expect(existsSync(join(componentDir, file))).toBe(true);
+    }
+
+    const primitiveFiles = readdirSync(componentDir).filter(
+      (name) =>
+        name.endsWith(".tsx") && !TEST_FILE.test(name) && !NON_PRIMITIVE_COMPONENTS.has(name),
+    );
+    expect(primitiveFiles.length).toBeGreaterThanOrEqual(19);
+  });
+
+  test("[control:UI-SDK-LAYER] globals.css declares @layer ui-sdk before Tailwind and excludes @ui-sdk/core/web.css", () => {
+    expect(inspectGlobalsCss(REPO)).toEqual([]);
+  });
+
+  test("[control:UI-SDK-CONTROLS] planted legacy packages, bare controls, asChild, hand-rolled widget roles, unbacked primitives, and bad layer order red the gate; hidden inputs pass", () => {
+    const repo = plantRepo({
+      "package.json": JSON.stringify({
+        workspaces: {
+          catalog: { "radix-ui": "1.0.0", sonner: "2.0.0", "tw-animate-css": "1.0.0" },
+        },
+        overrides: { "@radix-ui/react-dialog": "1.0.0" },
+      }),
+      "packages/ui/package.json": JSON.stringify({
+        dependencies: { cmdk: "1.0.0" },
+      }),
+      "packages/ui/src/styles/globals.css": [
+        '@import "tailwindcss";',
+        "@layer ui-sdk;",
+        '@import "@ui-sdk/core/web.css";',
+      ].join("\n"),
+      "packages/ui/src/components/planted-primitive.tsx": [
+        'import { Dialog } from "radix-ui";',
+        "export const Planted = () => <Dialog />;",
+      ].join("\n"),
+      "packages/ui/src/components/nested/unbacked.tsx": [
+        "export const Unbacked = () => <span />;",
+      ].join("\n"),
+      "packages/ui/src/stories/planted.stories.tsx": [
+        'export * from "@radix-ui/react-dialog";',
+      ].join("\n"),
+      "apps/dashboard/src/planted.tsx": [
+        'import { toast } from "sonner";',
+        "export function Planted() {",
+        "  return (",
+        "    <form>",
+        '      <input type="hidden" name="next" value="/" />',
+        '      <input type="text" name="bad" />',
+        '      <label htmlFor="bad">Bad</label>',
+        "      <select><option>One</option></select>",
+        "      <textarea />",
+        "      <dialog />",
+        '      <button type="button" onClick={() => toast("hi")}>Hi</button>',
+        '      <div role="dialog" />',
+        '      <div role="status" />',
+        "      <Trigger asChild><span /></Trigger>",
+        "    </form>",
+        "  );",
+        "}",
+      ].join("\n"),
+    });
+    try {
+      expect(inspectUiSdk(repo)).toEqual([
+        "package.json (overrides) forbidden package @radix-ui/react-dialog",
+        "package.json (workspaces.catalog) forbidden package radix-ui",
+        "package.json (workspaces.catalog) forbidden package sonner",
+        "package.json (workspaces.catalog) forbidden package tw-animate-css",
+        "packages/ui/package.json (dependencies) forbidden package cmdk",
+        "apps/dashboard/src/planted.tsx:1 forbidden import sonner",
+        "apps/dashboard/src/planted.tsx:10 bare native <dialog>",
+        "apps/dashboard/src/planted.tsx:11 bare native <button>",
+        'apps/dashboard/src/planted.tsx:12 hand-rolled ARIA widget role="dialog"',
+        "apps/dashboard/src/planted.tsx:14 legacy asChild prop",
+        "apps/dashboard/src/planted.tsx:6 bare native <input>",
+        "apps/dashboard/src/planted.tsx:7 bare native <label>",
+        "apps/dashboard/src/planted.tsx:8 bare native <select>",
+        "apps/dashboard/src/planted.tsx:9 bare native <textarea>",
+        "packages/ui/src/components/nested/unbacked.tsx:1 interactive primitive must import from @ui-sdk/react or @ui-sdk/core",
+        "packages/ui/src/components/planted-primitive.tsx:1 forbidden import radix-ui",
+        "packages/ui/src/components/planted-primitive.tsx:1 interactive primitive must import from @ui-sdk/react or @ui-sdk/core",
+        "packages/ui/src/stories/planted.stories.tsx:1 forbidden import @radix-ui/react-dialog",
+        'packages/ui/src/styles/globals.css: @layer ui-sdk; must appear before @import "tailwindcss";',
+        "packages/ui/src/styles/globals.css: must not import @ui-sdk/core/web.css",
+      ]);
+    } finally {
+      rmSync(repo, { recursive: true, force: true });
+    }
+  });
+});

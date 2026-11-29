@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { cn, focusRing } from "../lib/utils";
 import type { Read, Reason } from "../read";
-import { Button } from "./button";
+import { Button, buttonVariants } from "./button";
 import { Popover, PopoverContent, PopoverTrigger } from "./popover";
 import { Skeleton } from "./skeleton";
 import { StatusChip, type StatusChipProps } from "./status-chip";
@@ -30,16 +30,14 @@ type ReadDetailsProps = Readonly<
 function ReadDetails({ word, variant, children }: ReadDetailsProps) {
   return (
     <Popover modal={false}>
-      <PopoverTrigger asChild>
-        <Button type="button" variant="ghost" size="chip" className="p-0">
-          <StatusChip word={word} variant={variant} />
-        </Button>
+      <PopoverTrigger className={cn(buttonVariants({ variant: "ghost", size: "chip" }), "p-0")}>
+        <StatusChip word={word} variant={variant} />
       </PopoverTrigger>
       <PopoverContent
         aria-label={word}
         collisionPadding={16}
         className={cn(
-          "max-h-(--radix-popover-content-available-height) max-w-(--radix-popover-content-available-width) overflow-y-auto wrap-anywhere focus-visible:outline-solid",
+          "max-h-(--available-height) max-w-(--available-width) overflow-y-auto wrap-anywhere focus-visible:outline-solid",
           focusRing,
         )}
       >

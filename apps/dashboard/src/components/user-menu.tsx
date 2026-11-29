@@ -1,10 +1,11 @@
 "use client";
 
 import { Avatar, AvatarFallback } from "@nech/ui/components/avatar";
-import { Button } from "@nech/ui/components/button";
+import { buttonVariants } from "@nech/ui/components/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -40,39 +41,35 @@ export function UserMenu() {
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          aria-label={t("shell.header.userMenuAria")}
-          data-slot="user-menu-trigger"
-        >
-          <UserIcon aria-hidden="true" />
-        </Button>
+      <DropdownMenuTrigger
+        aria-label={t("shell.header.userMenuAria")}
+        data-testid="user-menu-trigger"
+        className={buttonVariants({ variant: "ghost", size: "icon" })}
+      >
+        <UserIcon aria-hidden="true" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">
-        <DropdownMenuLabel className="flex items-center gap-2">
-          <Avatar className="size-7">
-            <AvatarFallback className="text-xs">
-              {initials.length > 0 ? initials : <UserIcon aria-hidden="true" />}
-            </AvatarFallback>
-          </Avatar>
-          <div className="min-w-0 space-y-0.5">
-            {fullName ? <div className="truncate text-sm font-medium">{fullName}</div> : null}
-            {email ? (
-              <div className="truncate text-xs font-normal text-muted-foreground">
-                {t("shell.userMenu.signedInAs", { email })}
-              </div>
-            ) : null}
-          </div>
-        </DropdownMenuLabel>
+        <DropdownMenuGroup>
+          <DropdownMenuLabel className="flex items-center gap-2">
+            <Avatar className="size-7">
+              <AvatarFallback className="text-xs">
+                {initials.length > 0 ? initials : <UserIcon aria-hidden="true" />}
+              </AvatarFallback>
+            </Avatar>
+            <div className="min-w-0 space-y-0.5">
+              {fullName ? <div className="truncate text-sm font-medium">{fullName}</div> : null}
+              {email ? (
+                <div className="truncate text-xs font-normal text-muted-foreground">
+                  {t("shell.userMenu.signedInAs", { email })}
+                </div>
+              ) : null}
+            </div>
+          </DropdownMenuLabel>
+        </DropdownMenuGroup>
         <DropdownMenuSeparator />
-        <DropdownMenuItem asChild>
-          <Link href="/settings">
-            <SettingsIcon aria-hidden="true" />
-            {t("shell.nav.settings")}
-          </Link>
+        <DropdownMenuItem render={<Link href="/settings" />}>
+          <SettingsIcon aria-hidden="true" />
+          {t("shell.nav.settings")}
         </DropdownMenuItem>
         <DropdownMenuItem
           onSelect={() => {

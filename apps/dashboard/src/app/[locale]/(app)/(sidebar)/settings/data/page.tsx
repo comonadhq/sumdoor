@@ -12,8 +12,8 @@ export default async function SettingsDataPage() {
       title={t("settings.data.heading")}
       body={t("settings.data.body")}
       action={
-        <Button asChild variant="outline">
-          <Link href="/">{t("common.backToHome")}</Link>
+        <Button variant="outline" render={<Link href="/" />}>
+          {t("common.backToHome")}
         </Button>
       }
     />

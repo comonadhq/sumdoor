@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "specs": ["formal/ui-sdk/contract.md"],
+  "tests": ["tooling/lint/ui-sdk.test.ts"],
+  "links": [
+    { "criterion": "UI-SDK-MANIFESTS", "controls": ["UI-SDK-MANIFESTS"] },
+    { "criterion": "UI-SDK-PRIMITIVES", "controls": ["UI-SDK-PRIMITIVES"] },
+    { "criterion": "UI-SDK-LAYER", "controls": ["UI-SDK-LAYER"] },
+    { "criterion": "UI-SDK-CONTROLS", "controls": ["UI-SDK-CONTROLS"] }
+  ],
+  "exemptions": []
+}

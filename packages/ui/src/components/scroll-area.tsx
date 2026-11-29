@@ -1,54 +1,61 @@
 "use client";
 
-import { ScrollArea as ScrollAreaPrimitive } from "radix-ui";
+import {
+  ScrollAreaContent,
+  ScrollAreaCorner,
+  ScrollAreaScrollbar,
+  ScrollAreaThumb,
+  ScrollAreaViewport,
+  ScrollArea as UiScrollArea,
+} from "@ui-sdk/react/scroll-area";
 import type * as React from "react";
 import { cn, focusRingInset } from "../lib/utils";
 
-function ScrollArea({
-  className,
-  children,
-  ...props
-}: React.ComponentProps<typeof ScrollAreaPrimitive.Root>) {
+type ScrollAreaProps = Omit<React.ComponentProps<typeof UiScrollArea>, "className"> & {
+  className?: string;
+};
+
+function ScrollArea({ className, children, ...props }: ScrollAreaProps) {
   return (
-    <ScrollAreaPrimitive.Root
+    <UiScrollArea
       data-slot="scroll-area"
-      className={cn("relative", className)}
+      className={cn("relative overflow-hidden", className)}
       {...props}
     >
-      <ScrollAreaPrimitive.Viewport
+      <ScrollAreaViewport
         data-slot="scroll-area-viewport"
-        className={cn("size-full rounded-[inherit]", focusRingInset)}
+        className={cn("size-full overflow-auto rounded-[inherit]", focusRingInset)}
       >
-        {children}
-      </ScrollAreaPrimitive.Viewport>
+        <ScrollAreaContent data-slot="scroll-area-content">{children}</ScrollAreaContent>
+      </ScrollAreaViewport>
       <ScrollBar />
-      <ScrollAreaPrimitive.Corner />
-    </ScrollAreaPrimitive.Root>
+      <ScrollAreaCorner data-slot="scroll-area-corner" />
+    </UiScrollArea>
   );
 }
 
-function ScrollBar({
-  className,
-  orientation = "vertical",
-  ...props
-}: React.ComponentProps<typeof ScrollAreaPrimitive.ScrollAreaScrollbar>) {
+type ScrollBarProps = Omit<React.ComponentProps<typeof ScrollAreaScrollbar>, "className"> & {
+  className?: string;
+};
+
+function ScrollBar({ className, orientation = "vertical", ...props }: ScrollBarProps) {
   return (
-    <ScrollAreaPrimitive.ScrollAreaScrollbar
+    <ScrollAreaScrollbar
       data-slot="scroll-area-scrollbar"
       orientation={orientation}
       className={cn(
-        "flex touch-none select-none p-px motion-safe:transition-colors",
+        "invisible flex touch-none select-none p-px motion-safe:transition-colors data-hovering:visible data-scrolling:visible data-visible:visible",
         orientation === "vertical" && "h-full w-2.5 border-l border-l-transparent",
         orientation === "horizontal" && "h-2.5 flex-col border-t border-t-transparent",
         className,
       )}
       {...props}
     >
-      <ScrollAreaPrimitive.ScrollAreaThumb
+      <ScrollAreaThumb
         data-slot="scroll-area-thumb"
         className="relative flex-1 rounded-full bg-border"
       />
-    </ScrollAreaPrimitive.ScrollAreaScrollbar>
+    </ScrollAreaScrollbar>
   );
 }
 

@@ -1,0 +1,10 @@
+# S0 Contract — UI SDK Interactive Primitive Standardization and AST Gate
+
+## Domain boundaries
+
+- **Context:** Design System (`docs/product/design-system.md`, `docs/adr/0007-one-gated-design-system-geist-tailwind-v4-tokens-lucide-6px-screenshotted.md`, `docs/adr/0029-interactive-ui-primitives-run-on-ui-sdk-gated-by-ui-sdk-test.md`, DZ-101).
+- **Criteria:**
+  - `[criterion:UI-SDK-MANIFESTS]`: `tooling/lint/ui-sdk.ts` (`inspectManifests`) verifies that `@ui-sdk/core` and `@ui-sdk/react` are pinned in the root catalog and declared by `@nech/ui`, and that `radix-ui`, `@radix-ui/*`, `cmdk`, `sonner`, and `tw-animate-css` appear in zero monorepo manifests (`ManifestsClean`).
+  - `[criterion:UI-SDK-PRIMITIVES]`: `tooling/lint/ui-sdk.ts` (`inspectSourceFiles`) verifies that every interactive component under `packages/ui/src/components/` imports `@ui-sdk/react/*` or `@ui-sdk/core/*`, that every entry in `NON_PRIMITIVE_COMPONENTS` exists, and that zero bare native interactive HTML controls (`<button>`, `<select>`, `<textarea>`, `<dialog>`, `<label>`, or non-hidden `<input>`), zero `asChild` props, and zero hand-rolled ARIA widget roles exist across `packages/ui/src`, `apps/dashboard/src`, and `apps/website/src` (`PrimitivesBacked`, `ControlsUsePrimitives`).
+  - `[criterion:UI-SDK-LAYER]`: `tooling/lint/ui-sdk.ts` (`inspectGlobalsCss`) verifies that `packages/ui/src/styles/globals.css` declares `@layer ui-sdk;` before `@import "tailwindcss";` and never imports `@ui-sdk/core/web.css` (`LayerOrderValid`).
+  - `[criterion:UI-SDK-CONTROLS]`: `tooling/lint/ui-sdk.test.ts` plants negative controls covering legacy packages in manifests and imports, unbacked primitives (including nested files), bare native controls, `asChild`, hand-rolled ARIA widget roles, misordered `@layer ui-sdk;`, and imported `@ui-sdk/core/web.css`, asserting exact file and line diagnostics while allowing `<input type="hidden">` and non-widget status roles (`ManifestsClean`, `PrimitivesBacked`, `ControlsUsePrimitives`, `LayerOrderValid`).

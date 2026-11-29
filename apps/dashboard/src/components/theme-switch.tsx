@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@nech/ui/components/button";
+import { buttonVariants } from "@nech/ui/components/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -32,16 +32,12 @@ export function ThemeSwitch() {
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          aria-label={t("switchAria")}
-          data-slot="theme-switch"
-        >
-          {currentIcon}
-        </Button>
+      <DropdownMenuTrigger
+        aria-label={t("switchAria")}
+        data-testid="theme-switch"
+        className={buttonVariants({ variant: "ghost", size: "icon" })}
+      >
+        {currentIcon}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuRadioGroup

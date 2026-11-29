@@ -12,8 +12,8 @@ export default async function SettingsNotificationsPage() {
       title={t("settings.notifications.heading")}
       body={t("settings.notifications.body")}
       action={
-        <Button asChild variant="outline">
-          <Link href="/">{t("common.backToHome")}</Link>
+        <Button variant="outline" render={<Link href="/" />}>
+          {t("common.backToHome")}
         </Button>
       }
     />

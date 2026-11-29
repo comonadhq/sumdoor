@@ -5,6 +5,7 @@
 - **Deciders:** Alex (owner)
 - **Implements:** D24, D51, D61, D64; binding correction "logos rendered as plain `<img loading=lazy referrerpolicy=origin>` (never `next/image`)"; the final revision §7 shared contract (state vocabulary, chart twin, reduced motion) wherever D51 does not override it; wayfinder P4
 - **Amends:** none
+- **Amended by:** 0029 — every interactive UI primitive runs on UI SDK (`@ui-sdk/react` and `@ui-sdk/core`), `globals.css` declares `@layer ui-sdk;` without `tw-animate-css`, and `tooling/lint/ui-sdk.test.ts` gates UI SDK compliance
 - **Amended:** 2026-10-08 by DZ-70/DZ-72 — Context evidence restated as Nech's requirements; D2, D5, D6 and the Alternatives are stated in Nech's own terms; no design value changed; 2026-10-08 by DZ-75 — D5 Merchant logo order and sources
 - **Amended:** 2026-10-24 by DZ-90 — DZ-90 settles P4 (#166). The radius row of §D3 gives the switch thumb and the 16px checkbox 4px corners and the radio a circle. The controls row of §D3 adds the inset focus ring. The brand of §D6 is ink only with no accent role, and it uses the wordmark and the mark that DZ-90 settled. So the header `Needs` is answered and leaves the header. The three P4 open questions are settled, and three rejected options join the Alternatives.
 - **Builds on:** 0001 (every name, asset and line of copy is Nech's own), 0003 D2 (`minorUnits()` numbers are what `Amount` formats), 0012 D5 (one locale of copy, per-User formatting)
