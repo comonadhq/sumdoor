@@ -6,7 +6,7 @@
 - **Implements:** DS-19 (session B05/S2, accepted by the board's fold of 2026-11-14); DZ-97 (the caller keys ratified, the address layer in B04/S1)
 - **Amends:** 0006 — §D2's Rate limit row: the keys of the caller layer and its `unverified` bucket, and the number and landing Session of the address layer. The address layer, the window and the store of ADR 0006 D2 do not change.
 - **Builds on:** 0006 (D2 the rate limit, D5 the principals, D7 the error body), 0010 (D6 changing a decision)
-- **Landed:** in part · B05 — §D1 and §D2 (B05/S2, PR #458, DS-19)
+- **Landed:** in part · B05 — §D1 and §D2 (B05/S2, PR #458, DS-19); §D3 (B04/S1, PR #473: `addressRateLimit` on `Fly-Client-IP` ahead of `bearerAuth` in `apps/api/src/rest/router.ts`)
 - **Context:** Agentic · Access
 
 ## Context

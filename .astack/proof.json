@@ -44,6 +44,11 @@
       "modelRefs": ["DbDownNeverReady"]
     },
     {
+      "path": "docs/adr/0005-trigger-jobs-over-api-services-one-migration-runner-per-runtime-secrets.md",
+      "obligation": "H-routes",
+      "modelRefs": ["DbDownNeverReady"]
+    },
+    {
       "path": "docs/adr/0010-adr-process.md",
       "obligation": "H-redaction",
       "modelRefs": [
@@ -54,6 +59,11 @@
       ]
     },
     {
+      "path": "docs/adr/0028-the-rest-caller-rate-limit-counts-each-resolved-principal.md",
+      "obligation": "L-address-limit",
+      "modelRefs": ["MissingFlyIpUncounted", "OverLimitNeverResolvesBearer"]
+    },
+    {
       "path": "docs/product/blocks/B04.md",
       "obligation": "H-routes",
       "modelRefs": [
@@ -62,6 +72,11 @@
         "DbDownNeverReady",
         "NoSensitiveLeak"
       ]
+    },
+    {
+      "path": "docs/product/pending/alex-b04-s1-fly-api.md",
+      "obligation": "H-routes",
+      "modelRefs": ["DbDownNeverReady"]
     },
     {
       "path": "packages/health/*",
