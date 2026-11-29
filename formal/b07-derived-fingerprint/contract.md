@@ -1,0 +1,10 @@
+# B07/S4 Contract — Derived Schema Verification, Fingerprint Module, and Boundary Rules
+
+## Domain boundaries
+
+- **Context:** Ledger (`docs/product/glossary.md`, `docs/product/domain/context-map.md`).
+- **Criteria:**
+  - `[criterion:B07-S4-MONEY-COLUMNS]`: `packages/db/src/money-columns.test.ts` verifies all eleven B07 `public` tables plus `private.account_identifiers`, holds every listed amount to a `*_minor` column built by `minorUnits()`, rejects any non-`_minor` column built by `minorUnits()`, rejects planted `bigint`/`safeInteger` amounts, and admits later `*_minor` columns built by `minorUnits()` (`MoneyThroughMinorUnitsSound`).
+  - `[criterion:B07-S4-FINGERPRINT]`: `packages/ledger/src/fingerprint.ts` (`@nech/ledger/fingerprint`) exports `normaliseFingerprintDescription` (NFKC, lower case, whitespace and Unicode control runs collapsed to one space, trimmed, preserving `PENDING` and digits) and synchronous `fingerprint({ accountId, amountMinor, currency, description })` returning 64 lower-case hex SHA-256 characters over `U+001F`-joined parts or `null` when empty (`FingerprintDeterministic`, `EmptyDescriptionYieldsNull`).
+  - `[criterion:B07-S4-BOUNDARY-MONEY]`: `tooling/boundaries.test.ts` switches on `money-through-minor-units` over `packages/db/src/schema`, green on the tree and red on planted `bigint` `*_minor`, `numeric(10,2)`, `parseFloat`, and `Number()` breaches, and marks the rule `active · B07` in `docs/product/domain/context-map.md` §5 (`MoneyThroughMinorUnitsSound`).
+  - `[criterion:B07-S4-BOUNDARY-PURE]`: `tooling/boundaries.test.ts` switches on `pure-packages-have-no-io` for `packages/ledger`, green on the tree and red on planted `@nech/db/client`, `@nech/supabase`, `node:fs`, `fetch`, `Date.now`, `process.env`, `Math.random`, and value `@nech/db/vocabularies` breaches while admitting type-only `@nech/db/vocabularies` imports, verifies `@nech/ledger/fingerprint` resolves from `apps/api`, and marks the rule active for `packages/ledger` in `docs/product/domain/context-map.md` §5 (`PureLedgerHasNoIo`).

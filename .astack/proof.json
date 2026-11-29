@@ -1,181 +1,118 @@
 {
   "version": 1,
-  "change": "B07/S3 Transaction details, import batches, activities schema, query handle, role test helper, and activity handler registry",
-  "base": "d6b94afde5918adf1df337a57570ea35c5a75d2f",
+  "change": "B07/S4 Derived Drizzle money columns, pure transaction fingerprint, and money/purity boundary rules",
+  "base": "ac7f6aaff13a49edd7f9403ffa7d545a95a92bc1",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "B07-S3-SPLITS-GUARD",
+      "obligation": "B07-S4-BOUNDARY-MONEY",
       "modelRefs": [
-        "SplitsSumAndCurrencySound",
-        "ActivityBandInvariants",
-        "ActivityDedupSound",
-        "AuditImmutableWhileSpaceAlive",
-        "ImportBatchesLiveUntilSpaceErased"
+        "MoneyThroughMinorUnitsSound",
+        "PureLedgerHasNoIo",
+        "FingerprintDeterministic",
+        "EmptyDescriptionYieldsNull"
       ]
     },
     {
-      "path": "formal/b07-details-activities/*",
-      "obligation": "B07-S3-SPLITS-GUARD",
+      "path": "formal/b07-derived-fingerprint/*",
+      "obligation": "B07-S4-BOUNDARY-MONEY",
       "modelRefs": [
-        "SplitsSumAndCurrencySound",
-        "ActivityBandInvariants",
-        "ActivityDedupSound",
-        "AuditImmutableWhileSpaceAlive",
-        "ImportBatchesLiveUntilSpaceErased"
+        "MoneyThroughMinorUnitsSound",
+        "PureLedgerHasNoIo",
+        "FingerprintDeterministic",
+        "EmptyDescriptionYieldsNull"
       ]
     },
     {
-      "path": "packages/supabase/supabase/schemas/13_transaction_details.sql",
-      "obligation": "B07-S3-SPLITS-GUARD",
-      "modelRefs": ["SplitsSumAndCurrencySound"]
+      "path": "packages/db/src/money-columns.test.ts",
+      "obligation": "B07-S4-MONEY-COLUMNS",
+      "modelRefs": ["MoneyThroughMinorUnitsSound"]
     },
     {
-      "path": "packages/supabase/supabase/migrations/20261129000000_transaction_details.sql",
-      "obligation": "B07-S3-SPLITS-GUARD",
-      "modelRefs": ["SplitsSumAndCurrencySound"]
+      "path": "packages/ledger/src/fingerprint.ts",
+      "obligation": "B07-S4-FINGERPRINT",
+      "modelRefs": ["FingerprintDeterministic", "EmptyDescriptionYieldsNull", "PureLedgerHasNoIo"]
     },
     {
-      "path": "packages/supabase/supabase/schemas/18_import_batches.sql",
-      "obligation": "B07-S3-IMPORT-BATCHES",
-      "modelRefs": ["ImportBatchesLiveUntilSpaceErased"]
+      "path": "packages/ledger/src/fingerprint.test.ts",
+      "obligation": "B07-S4-FINGERPRINT",
+      "modelRefs": ["FingerprintDeterministic", "EmptyDescriptionYieldsNull"]
     },
     {
-      "path": "packages/supabase/supabase/migrations/20261129000100_import_batches.sql",
-      "obligation": "B07-S3-IMPORT-BATCHES",
-      "modelRefs": ["ImportBatchesLiveUntilSpaceErased"]
+      "path": "packages/ledger/package.json",
+      "obligation": "B07-S4-FINGERPRINT",
+      "modelRefs": ["PureLedgerHasNoIo"]
     },
     {
-      "path": "packages/supabase/supabase/schemas/85_activities.sql",
-      "obligation": "B07-S3-ACTIVITIES-SCHEMA",
-      "modelRefs": ["ActivityBandInvariants", "ActivityDedupSound", "AuditImmutableWhileSpaceAlive"]
+      "path": "apps/api/package.json",
+      "obligation": "B07-S4-BOUNDARY-PURE",
+      "modelRefs": ["PureLedgerHasNoIo"]
     },
     {
-      "path": "packages/supabase/supabase/migrations/20261129000200_activities.sql",
-      "obligation": "B07-S3-ACTIVITIES-SCHEMA",
-      "modelRefs": ["ActivityBandInvariants", "ActivityDedupSound", "AuditImmutableWhileSpaceAlive"]
+      "path": "bun.lock",
+      "obligation": "B07-S4-BOUNDARY-PURE",
+      "modelRefs": ["PureLedgerHasNoIo"]
     },
     {
-      "path": "packages/supabase/supabase/tests/*",
-      "obligation": "B07-S3-ACTIVITIES-SCHEMA",
-      "modelRefs": [
-        "SplitsSumAndCurrencySound",
-        "ActivityBandInvariants",
-        "ActivityDedupSound",
-        "AuditImmutableWhileSpaceAlive",
-        "ImportBatchesLiveUntilSpaceErased"
-      ]
+      "path": "tooling/boundaries.test.ts",
+      "obligation": "B07-S4-BOUNDARY-MONEY",
+      "modelRefs": ["MoneyThroughMinorUnitsSound", "PureLedgerHasNoIo"]
     },
     {
-      "path": "packages/supabase/src/types/db.generated.ts",
-      "obligation": "B07-S3-VOCABULARIES",
-      "modelRefs": ["SplitsSumAndCurrencySound"]
-    },
-    {
-      "path": "packages/db/package.json",
-      "obligation": "B07-S3-ACTIVITIES-EMIT",
-      "modelRefs": ["ActivityBandInvariants"]
-    },
-    {
-      "path": "packages/db/README.md",
-      "obligation": "B07-S3-ACTIVITIES-EMIT",
-      "modelRefs": ["ActivityBandInvariants"]
-    },
-    {
-      "path": "packages/db/src/vocabularies.ts",
-      "obligation": "B07-S3-VOCABULARIES",
-      "modelRefs": ["ActivityBandInvariants"]
-    },
-    {
-      "path": "packages/db/src/vocabularies.test.ts",
-      "obligation": "B07-S3-VOCABULARIES",
-      "modelRefs": ["ActivityBandInvariants"]
-    },
-    {
-      "path": "packages/db/src/schema/*",
-      "obligation": "B07-S3-VOCABULARIES",
-      "modelRefs": ["SplitsSumAndCurrencySound", "ActivityBandInvariants"]
-    },
-    {
-      "path": "packages/db/src/queries/*",
-      "obligation": "B07-S3-ACTIVITIES-EMIT",
-      "modelRefs": ["ActivityBandInvariants"]
-    },
-    {
-      "path": "packages/db/src/test/*",
-      "obligation": "B07-S3-ACTIVITIES-EMIT",
-      "modelRefs": ["ActivityBandInvariants"]
-    },
-    {
-      "path": "apps/api/src/services/notifications/*",
-      "obligation": "B07-S3-ACTIVITIES-EMIT",
-      "modelRefs": ["ActivityBandInvariants", "ActivityDedupSound"]
-    },
-    {
-      "path": "docs/PRIVACY.md",
-      "obligation": "B07-S3-IMPORT-BATCHES",
-      "modelRefs": ["ImportBatchesLiveUntilSpaceErased", "AuditImmutableWhileSpaceAlive"]
-    },
-    {
-      "path": "docs/adr/0005-trigger-jobs-over-api-services-one-migration-runner-per-runtime-secrets.md",
-      "obligation": "B07-S3-IMPORT-BATCHES",
-      "modelRefs": ["ImportBatchesLiveUntilSpaceErased", "AuditImmutableWhileSpaceAlive"]
+      "path": "docs/product/domain/context-map.md",
+      "obligation": "B07-S4-BOUNDARY-PURE",
+      "modelRefs": ["MoneyThroughMinorUnitsSound", "PureLedgerHasNoIo"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "B07-S3-SPLITS-GUARD",
+      "obligation": "B07-S4-BOUNDARY-MONEY",
       "modelRefs": [
-        "SplitsSumAndCurrencySound",
-        "ActivityBandInvariants",
-        "ActivityDedupSound",
-        "AuditImmutableWhileSpaceAlive",
-        "ImportBatchesLiveUntilSpaceErased"
+        "MoneyThroughMinorUnitsSound",
+        "PureLedgerHasNoIo",
+        "FingerprintDeterministic",
+        "EmptyDescriptionYieldsNull"
       ]
     },
     {
       "path": "docs/adr/0014-transaction-identity-relink-dedup-pending-merge.md",
-      "obligation": "B07-S3-IMPORT-BATCHES",
-      "modelRefs": ["SplitsSumAndCurrencySound", "ImportBatchesLiveUntilSpaceErased"]
+      "obligation": "B07-S4-FINGERPRINT",
+      "modelRefs": ["FingerprintDeterministic", "EmptyDescriptionYieldsNull"]
     },
     {
       "path": "docs/product/blocks/B07.md",
-      "obligation": "B07-S3-SPLITS-GUARD",
-      "modelRefs": ["SplitsSumAndCurrencySound", "ActivityBandInvariants"]
+      "obligation": "B07-S4-MONEY-COLUMNS",
+      "modelRefs": ["MoneyThroughMinorUnitsSound", "FingerprintDeterministic"]
     },
     {
-      "path": "docs/product/pending/alex-b07-s3-details-activities.md",
-      "obligation": "B07-S3-VOCABULARIES",
-      "modelRefs": ["SplitsSumAndCurrencySound", "ActivityBandInvariants"]
+      "path": "docs/product/pending/alex-b07-s4-derived-fingerprint.md",
+      "obligation": "B07-S4-MONEY-COLUMNS",
+      "modelRefs": ["MoneyThroughMinorUnitsSound"]
     }
   ],
   "domain": {
     "context": "Ledger — accounts, transactions, transfers, FX",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "packages/db/src/schema/activities.ts",
-      "symbol": "activities"
+      "path": "packages/ledger/src/fingerprint.ts",
+      "symbol": "fingerprint"
     },
-    "terms": ["Split", "Tag", "Attachment", "Import batch", "Activity", "Undo", "Space"],
+    "terms": ["Fingerprint", "Minor units", "Transaction", "Account"],
     "invariants": [
       {
-        "name": "SplitsSumAndCurrencySound",
-        "modelRef": "SplitsSumAndCurrencySound"
+        "name": "MoneyThroughMinorUnitsSound",
+        "modelRef": "MoneyThroughMinorUnitsSound"
       },
       {
-        "name": "ActivityBandInvariants",
-        "modelRef": "ActivityBandInvariants"
+        "name": "PureLedgerHasNoIo",
+        "modelRef": "PureLedgerHasNoIo"
       },
       {
-        "name": "ActivityDedupSound",
-        "modelRef": "ActivityDedupSound"
+        "name": "FingerprintDeterministic",
+        "modelRef": "FingerprintDeterministic"
       },
       {
-        "name": "AuditImmutableWhileSpaceAlive",
-        "modelRef": "AuditImmutableWhileSpaceAlive"
-      },
-      {
-        "name": "ImportBatchesLiveUntilSpaceErased",
-        "modelRef": "ImportBatchesLiveUntilSpaceErased"
+        "name": "EmptyDescriptionYieldsNull",
+        "modelRef": "EmptyDescriptionYieldsNull"
       }
     ],
     "adrs": [
@@ -185,13 +122,12 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b07-details-activities/spec-drift.json",
+      "matrix": "formal/b07-derived-fingerprint/spec-drift.json",
       "criteria": [
-        "B07-S3-SPLITS-GUARD",
-        "B07-S3-IMPORT-BATCHES",
-        "B07-S3-ACTIVITIES-SCHEMA",
-        "B07-S3-ACTIVITIES-EMIT",
-        "B07-S3-VOCABULARIES"
+        "B07-S4-MONEY-COLUMNS",
+        "B07-S4-FINGERPRINT",
+        "B07-S4-BOUNDARY-MONEY",
+        "B07-S4-BOUNDARY-PURE"
       ]
     }
   },
@@ -201,202 +137,159 @@
     },
     "objects": [
       {
-        "name": "ActivityBand",
+        "name": "FingerprintInput",
         "link": {
-          "path": "packages/db/src/vocabularies.ts",
-          "symbol": "ActivityBand"
+          "path": "packages/ledger/src/fingerprint.ts",
+          "symbol": "FingerprintInput"
         }
       },
       {
-        "name": "ActivityStatus",
+        "name": "FingerprintErrorCode",
         "link": {
-          "path": "packages/db/src/vocabularies.ts",
-          "symbol": "ActivityStatus"
-        }
-      },
-      {
-        "name": "ImportBatchStatus",
-        "link": {
-          "path": "packages/db/src/vocabularies.ts",
-          "symbol": "ImportBatchStatus"
+          "path": "packages/ledger/src/fingerprint.ts",
+          "symbol": "FingerprintErrorCode"
         }
       }
     ],
     "arrows": [
       {
-        "name": "activities",
-        "from": "ActivityBand",
-        "to": "ActivityStatus",
+        "name": "normaliseFingerprintDescription",
+        "from": "FingerprintInput",
+        "to": "FingerprintInput",
         "link": {
-          "path": "packages/db/src/schema/activities.ts",
-          "symbol": "activities"
+          "path": "packages/ledger/src/fingerprint.ts",
+          "symbol": "normaliseFingerprintDescription"
         },
         "effects": []
       },
       {
-        "name": "importBatches",
-        "from": "ImportBatchStatus",
-        "to": "ActivityStatus",
+        "name": "fingerprint",
+        "from": "FingerprintInput",
+        "to": "FingerprintErrorCode",
         "link": {
-          "path": "packages/db/src/schema/import_batches.ts",
-          "symbol": "importBatches"
+          "path": "packages/ledger/src/fingerprint.ts",
+          "symbol": "fingerprint"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Structural equality on derived Drizzle table definitions, vocabulary tuples, dedup keys, and EmittedActivity records.",
+    "equality": "Structural string equality on normalized descriptions, 64-char SHA-256 hex digests, and AST boundary rule violation lists.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "Derived schema definitions, registry registrations, and emit() introduce no custom composition, functor, or monad."
+        "reason": "fingerprint(), normaliseFingerprintDescription(), and boundary checks introduce no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "Derived schema definitions, registry registrations, and emit() introduce no custom composition, functor, or monad."
+        "reason": "fingerprint(), normaliseFingerprintDescription(), and boundary checks introduce no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "Derived schema definitions, registry registrations, and emit() introduce no custom composition, functor, or monad."
+        "reason": "fingerprint(), normaliseFingerprintDescription(), and boundary checks introduce no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "Derived schema definitions, registry registrations, and emit() introduce no custom composition, functor, or monad."
+        "reason": "fingerprint(), normaliseFingerprintDescription(), and boundary checks introduce no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "Derived schema definitions, registry registrations, and emit() introduce no custom composition, functor, or monad."
+        "reason": "fingerprint(), normaliseFingerprintDescription(), and boundary checks introduce no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "Derived schema definitions, registry registrations, and emit() introduce no custom composition, functor, or monad."
+        "reason": "fingerprint(), normaliseFingerprintDescription(), and boundary checks introduce no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "Derived schema definitions, registry registrations, and emit() introduce no custom composition, functor, or monad."
+        "reason": "fingerprint(), normaliseFingerprintDescription(), and boundary checks introduce no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "Derived schema definitions, registry registrations, and emit() introduce no custom composition, functor, or monad."
+        "reason": "fingerprint(), normaliseFingerprintDescription(), and boundary checks introduce no custom composition, functor, or monad."
       }
     ],
-    "typedWitness": "packages/db/src/vocabularies.test.ts"
+    "typedWitness": "packages/ledger/src/fingerprint.test.ts"
   },
   "abstraction": {
-    "hides": "Deferred PostgreSQL split-sum and currency constraint triggers, Category lineage trigger, non-destructive import batch grants, append-only audit triggers, partial unique dedup indexes, and tuple-typed event dispatch behind the derived Drizzle schemas, Db handle, and notifications events surface.",
+    "hides": "Pure FIPS 180-4 SHA-256 hashing, NFKC/control-character normalisation, Drizzle minorUnits() driver-function verification, and TypeScript AST boundary scans behind @nech/ledger/fingerprint and tooling/boundaries.test.ts.",
     "callersKnow": [
-      "Splits on a Transaction must match its currency and sum to amount_minor at commit, while zero Splits always pass.",
-      "import_batches refuses DELETE for all runtime roles, leaving only on Space cascade, and links transactions.import_batch_id.",
-      "activities enforces notify/audit band CHECKs, partial unique dedup indexes, append-only audit rows while the Space exists, and tuple-typed atomic emit()/emitNotice() dispatch."
+      "Every money column across the eleven B07 derived tables is named *_minor and mapped through minorUnits(), never raw bigint or numeric(10,2).",
+      "fingerprint() returns a deterministic 64-char lower-case SHA-256 hex digest over U+001F-joined normalized parts, or null when description normalises empty.",
+      "packages/ledger stays free of I/O, DB clients, Supabase, clock, env, and randomness, admitting only type-only @nech/db/vocabularies imports."
     ],
-    "deletionTest": "Removing the total = txnAmt[t] guard from CommitSplits permits committing Splits whose sum differs from the Transaction amount_minor.",
+    "deletionTest": "Removing the (col in MinorCols) <=> (builder = minorUnits) guard from VerifyMoneyColumn permits mapping a *_minor column with raw bigint.",
     "alternatives": [
       {
-        "name": "Check Split sums and audit immutability only in application services without database constraint or append-only triggers",
-        "rejectedBecause": "B07/S3 contracts, I1, I12, ADR 0009 D6, and ADR 0019 D1 require database-level guarantees that hold for every role including RLS-bypassing jobs and table owners."
+        "name": "Use node:crypto in packages/ledger/src/fingerprint.ts and carve out node:crypto from pure-packages-have-no-io",
+        "rejectedBecause": "Pure TypeScript SHA-256 matches packages/ledger/src/money/money.test.ts's zero-node-import purity bar without adding an exemption to pure-packages-have-no-io."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "packages/db/src/schema/transaction_details.ts",
-          "symbol": "transactionSplits"
+          "path": "tooling/boundaries.test.ts",
+          "symbol": "checkMoneyThroughMinorUnits"
         },
-        "modelAction": "CommitSplits"
+        "modelAction": "VerifyMoneyColumn"
       },
       {
         "concrete": {
-          "path": "packages/db/src/schema/transaction_details.ts",
-          "symbol": "transactionSplits"
+          "path": "tooling/boundaries.test.ts",
+          "symbol": "checkPurePackageHasNoIo"
         },
-        "modelAction": "ClearSplits"
+        "modelAction": "AddLedgerImport"
       },
       {
         "concrete": {
-          "path": "packages/db/src/schema/transactions.ts",
-          "symbol": "transactions"
+          "path": "packages/ledger/src/fingerprint.ts",
+          "symbol": "fingerprint"
         },
-        "modelAction": "UpdateTxnAmount"
-      },
-      {
-        "concrete": {
-          "path": "packages/db/src/schema/import_batches.ts",
-          "symbol": "importBatches"
-        },
-        "modelAction": "CreateBatch"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/notifications/events.ts",
-          "symbol": "emitNotice"
-        },
-        "modelAction": "EmitNotify"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/notifications/events.ts",
-          "symbol": "emit"
-        },
-        "modelAction": "EmitAudit"
-      },
-      {
-        "concrete": {
-          "path": "packages/db/src/schema/activities.ts",
-          "symbol": "activities"
-        },
-        "modelAction": "MarkNotifyRead"
-      },
-      {
-        "concrete": {
-          "path": "packages/db/src/schema/activities.ts",
-          "symbol": "activities"
-        },
-        "modelAction": "EraseSpace"
+        "modelAction": "ComputeFingerprint"
       }
     ],
     "omitted": [
-      "FORCE RLS policies, column-level UPDATE (status) grants, Realtime broadcast isolation, case-insensitive trimmed Tag uniqueness, Attachment path/kind CHECKs, Space auth-user cascade SQL mechanics, word-for-word column comments, retention clause JSON validation, and schema drift parity are verified directly by pgTAP, vocabularies.test.ts, docs:check, and schema:drift."
+      "Full UTF-8 multi-block SHA-256 arithmetic, Unicode NFKC tables, Drizzle column metadata inspection, and schema:drift replay are verified directly by fingerprint.test.ts, money-columns.test.ts, boundaries.test.ts, and schema-drift.test.ts."
     ]
   },
   "model": {
-    "module": "formal/b07-details-activities/DetailsActivities.tla",
-    "config": "formal/b07-details-activities/DetailsActivities.cfg",
+    "module": "formal/b07-derived-fingerprint/DerivedFingerprint.tla",
+    "config": "formal/b07-derived-fingerprint/DerivedFingerprint.cfg",
     "dependencies": [],
     "bounds": [
-      "Two Spaces (s1, s2), two Transactions (t1 in s1 GBP, t2 in s2 USD), up to two Splits per Transaction over bounded amounts {-10, -6, -4, 0}, two Import batches (b1, b2), two Activity slots (a1, a2), two actor kinds (user, system), one dedup key (k1), and two correlation ids (c1, c2)."
+      "Three columns (amount_minor, base_amount_minor, name), three builders (minorUnits, bigint, text), three import kinds (vocab_type_only, db_client, fetch_io), two Accounts, two signed amounts, two currencies, and five raw descriptions covering case, whitespace, PENDING, and empty."
     ],
     "fairness": [],
     "invariants": [
       "TypeOK",
-      "SplitsSumAndCurrencySound",
-      "ActivityBandInvariants",
-      "ActivityDedupSound",
-      "AuditImmutableWhileSpaceAlive",
-      "ImportBatchesLiveUntilSpaceErased"
+      "MoneyThroughMinorUnitsSound",
+      "PureLedgerHasNoIo",
+      "FingerprintDeterministic",
+      "EmptyDescriptionYieldsNull"
     ],
     "properties": []
   },
   "negative": {
-    "file": "formal/b07-details-activities/DetailsActivities.tla",
-    "action": "CommitSplits",
-    "original": "     IN /\\ total = txnAmt[t]",
-    "replacement": "     IN /\\ TRUE",
-    "defect": "Removing the sum equality guard in CommitSplits permits committing Splits whose sum disagrees with the parent Transaction amount_minor.",
+    "file": "formal/b07-derived-fingerprint/DerivedFingerprint.tla",
+    "action": "VerifyMoneyColumn",
+    "original": "  /\\ (col \\in MinorCols) <=> (builder = \"minorUnits\")",
+    "replacement": "  /\\ TRUE",
+    "defect": "Removing the minorUnits() equivalence guard in VerifyMoneyColumn allows mapping amount_minor with raw bigint.",
     "expect": {
       "kind": "invariant",
-      "name": "SplitsSumAndCurrencySound"
+      "name": "MoneyThroughMinorUnitsSound"
     }
   },
   "limits": [
-    "Finite safety model checks deferred Split sum and currency soundness, Import batch non-destructive lifetime until Space erasure, Activity band/priority/status/actor invariants, partial-unique dedup soundness across notify and audit bands, and audit-band immutability while the Space exists.",
-    "PostgreSQL RLS policies, grants matrices, Realtime broadcast triggers, Tag expression uniqueness, Category lineage trigger, retention clauses, column purpose comments, and TypeScript runtime tests are verified directly by pgTAP, bun test, docs:check, and schema:drift."
+    "Finite safety model verifies *_minor <-> minorUnits() equivalence, zero-I/O import restriction for packages/ledger, deterministic fingerprint mapping over normalized inputs, and null result for empty descriptions.",
+    "Bit-exact SHA-256 against node:crypto, Unicode NFKC and control-char normalisation, Drizzle column driver-function checks, and AST boundary checks are verified directly by bun test and schema:drift."
   ]
 }

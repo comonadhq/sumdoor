@@ -16,6 +16,7 @@
         "@nech/cache": "workspace:*",
         "@nech/db": "workspace:*",
         "@nech/jobs": "workspace:*",
+        "@nech/ledger": "workspace:*",
         "@nech/mcp": "workspace:*",
         "@nech/permissions": "workspace:*",
         "@trpc/server": "catalog:",

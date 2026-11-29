@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./fingerprint": "./src/fingerprint.ts",
     "./money": "./src/money/index.ts"
   },
   "scripts": {
