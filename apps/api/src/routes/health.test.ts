@@ -189,4 +189,35 @@ describe("API health routes (B04/S1) [control:H-routes]", () => {
       process.off("unhandledRejection", onUnhandled);
     }
   });
+
+  test("in production, missing SUPABASE_URL/JWKS fails /health/ready 503 and missing TRIGGER_SECRET_KEY marks /health/dependencies degraded", async () => {
+    const db = openDatabase();
+    try {
+      const prodRouter = createHealthRouter({
+        database: db,
+        env: { NODE_ENV: "production", NECH_BUILD_SHA: "abc1234", RESEND_API_KEY: "re_test" },
+        fetchImpl: async () => new Response("ok", { status: 200 }),
+      });
+
+      const readyRes = await prodRouter.request("/health/ready");
+      expect(readyRes.status).toBe(503);
+      expect(await readyRes.json()).toEqual({
+        service: "api",
+        status: "not_available",
+        sha: "abc1234",
+        checks: { db: "ok", supabase: "not_available" },
+      });
+
+      const depsRes = await prodRouter.request("/health/dependencies");
+      expect(depsRes.status).toBe(200);
+      expect(await depsRes.json()).toEqual({
+        service: "api",
+        status: "degraded",
+        sha: "abc1234",
+        dependencies: { resend: "ok", trigger: "not_available" },
+      });
+    } finally {
+      await db.$client.end();
+    }
+  });
 });

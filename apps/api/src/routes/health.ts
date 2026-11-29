@@ -3,6 +3,7 @@ import {
   dbProbe,
   type FetchLike,
   type ProbeResult,
+  type ProbeStatus,
   resendProbe,
   runProbes,
   supabaseProbe,
@@ -17,6 +18,7 @@ export type PingDatabase = {
 };
 
 type HealthEnv = Readonly<{
+  NODE_ENV?: string | undefined;
   NECH_BUILD_SHA?: string | undefined;
   SUPABASE_URL?: string | undefined;
   SUPABASE_JWKS_URL?: string | undefined;
@@ -29,8 +31,45 @@ function shaFrom(env: HealthEnv): string {
   return raw === "" ? "dev" : raw;
 }
 
-function checksMap(results: readonly ProbeResult[]): Record<string, ProbeResult["status"]> {
-  return Object.fromEntries(results.map((result) => [result.name, result.status]));
+function resolveProbeStatus(status: ProbeStatus, requiredInEnv: boolean): ProbeStatus {
+  switch (status) {
+    case "ok":
+      return "ok";
+    case "not_available":
+      return "not_available";
+    case "not_configured":
+      return requiredInEnv ? "not_available" : "not_configured";
+    default: {
+      const unhandled: never = status;
+      return unhandled;
+    }
+  }
+}
+
+function isHealthyStatus(status: ProbeStatus): boolean {
+  switch (status) {
+    case "ok":
+    case "not_configured":
+      return true;
+    case "not_available":
+      return false;
+    default: {
+      const unhandled: never = status;
+      return unhandled;
+    }
+  }
+}
+
+function checksMap(
+  results: readonly ProbeResult[],
+  requiredNames: ReadonlySet<string>,
+): Record<string, ProbeStatus> {
+  return Object.fromEntries(
+    results.map((result) => [
+      result.name,
+      resolveProbeStatus(result.status, requiredNames.has(result.name)),
+    ]),
+  );
 }
 
 function cancelSafely(query: CancelableQuery): void {
@@ -67,6 +106,10 @@ export function createHealthRouter(deps: {
   readonly fetchImpl?: FetchLike;
 }) {
   const sha = shaFrom(deps.env);
+  const isProduction = deps.env.NODE_ENV === "production";
+  // Source: docs/DEPLOYMENT.md §5.1 (SUPABASE_URL required in production) and ADR 0005 D1 (missing TRIGGER_SECRET_KEY reports not_available in production).
+  const requiredReady = new Set(isProduction ? ["db", "supabase"] : ["db"]);
+  const requiredDependencies = new Set(isProduction ? ["trigger"] : []);
   return new Hono()
     .get("/health", (c) => c.json({ service: "api", status: "ok", sha }))
     .get("/health/ready", async (c) => {
@@ -74,10 +117,8 @@ export function createHealthRouter(deps: {
         dbProbe((signal) => pingDatabase(deps.database, signal)),
         supabaseProbe(deps.env.SUPABASE_URL, deps.fetchImpl, deps.env.SUPABASE_JWKS_URL),
       ]);
-      const checks = checksMap(results);
-      const dbOk = checks.db === "ok";
-      const supabaseOk = checks.supabase === "ok" || checks.supabase === "not_configured";
-      const ready = dbOk && supabaseOk;
+      const checks = checksMap(results, requiredReady);
+      const ready = Object.values(checks).every(isHealthyStatus);
       return c.json(
         {
           service: "api",
@@ -93,8 +134,8 @@ export function createHealthRouter(deps: {
         resendProbe(deps.env.RESEND_API_KEY, deps.fetchImpl),
         triggerProbe(deps.env.TRIGGER_SECRET_KEY, deps.fetchImpl),
       ]);
-      const dependencies = checksMap(results);
-      const degraded = Object.values(dependencies).some((status) => status === "not_available");
+      const dependencies = checksMap(results, requiredDependencies);
+      const degraded = !Object.values(dependencies).every(isHealthyStatus);
       return c.json({
         service: "api",
         status: degraded ? "degraded" : "ok",
