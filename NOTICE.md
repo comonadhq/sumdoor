@@ -39,17 +39,18 @@ The licence is confirmed from the installed package by the block named in the la
 ### 2.2 Dependency licences (generated)
 
 <!-- licenses:begin -->
-_Rendered by `bun tooling/licenses.ts --write` from `bun.lock` and an all-platform install of it; never edited by hand. Counted: the 172 packages reachable from the `dependencies` of `apps/*`, production dependencies only, transitively; Nech's own packages — its workspaces and the `file:` sources under `tooling/stubs/` — are walked through and never counted._
+_Rendered by `bun tooling/licenses.ts --write` from `bun.lock` and an all-platform install of it; never edited by hand. Counted: the 210 packages reachable from the `dependencies` of `apps/*`, production dependencies only, transitively; Nech's own packages — its workspaces and the `file:` sources under `tooling/stubs/` — are walked through and never counted._
 
 | Licence | Packages |
 |---|---|
-| MIT | 115 |
-| Apache-2.0 | 34 |
-| ISC | 13 |
-| BSD-3-Clause | 3 |
+| MIT | 140 |
+| Apache-2.0 | 42 |
+| ISC | 15 |
+| BSD-3-Clause | 5 |
 | Unlicense | 2 |
 | (Apache-2.0 AND BSD-3-Clause) | 1 |
 | 0BSD | 1 |
+| BSD-2-Clause | 1 |
 | CC-BY-4.0 | 1 |
 | MIT AND ISC AND BSD-3-Clause | 1 |
 | OFL-1.1 | 1 |
@@ -58,6 +59,7 @@ Shipped packages outside MIT, ISC, BSD-2-Clause, BSD-3-Clause, 0BSD, CC0-1.0 and
 
 | Package | Licence |
 |---|---|
+| `@apm-js-collab/code-transformer` | Apache-2.0 |
 | `@electric-sql/client` | Apache-2.0 |
 | `@google-cloud/precise-date` | Apache-2.0 |
 | `@modelcontextprotocol/core` | Apache-2.0 |
@@ -76,6 +78,7 @@ Shipped packages outside MIT, ISC, BSD-2-Clause, BSD-3-Clause, 0BSD, CC0-1.0 and
 | `@opentelemetry/resources` | Apache-2.0 |
 | `@opentelemetry/sdk-logs` | Apache-2.0 |
 | `@opentelemetry/sdk-metrics` | Apache-2.0 |
+| `@opentelemetry/sdk-trace` | Apache-2.0 |
 | `@opentelemetry/sdk-trace-base` | Apache-2.0 |
 | `@opentelemetry/sdk-trace-node` | Apache-2.0 |
 | `@opentelemetry/semantic-conventions` | Apache-2.0 |
@@ -94,6 +97,7 @@ Shipped packages outside MIT, ISC, BSD-2-Clause, BSD-3-Clause, 0BSD, CC0-1.0 and
 | `geist` | OFL-1.1 |
 | `import-in-the-middle` | Apache-2.0 |
 | `prom-client` | Apache-2.0 |
+| `semifies` | Apache-2.0 |
 | `typescript` | Apache-2.0 |
 | `victory-vendor` | MIT AND ISC AND BSD-3-Clause |
 

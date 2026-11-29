@@ -70,7 +70,7 @@ describe("GET /health", () => {
 
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toStartWith("application/json");
-    expect(await res.text()).toBe('{"service":"api","status":"ok"}');
+    expect(await res.json()).toEqual({ service: "api", status: "ok", sha: "dev" });
   });
 
   test("an unknown path is a 404, not a health answer", async () => {

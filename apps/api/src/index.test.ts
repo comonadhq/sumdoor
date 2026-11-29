@@ -48,12 +48,17 @@ function importEntry(port: string | undefined, databaseUrl: string | null = UNOP
 
 describe("the entry module", () => {
   test("exports port 3502 and a fetch that answers /health when PORT is unset or blank", () => {
-    expect(importEntry(undefined)).toMatchObject({ exitCode: 0, stdout: "3502 200\n" });
-    expect(importEntry("")).toMatchObject({ exitCode: 0, stdout: "3502 200\n" });
+    for (const value of [undefined, ""]) {
+      const run = importEntry(value);
+      expect(run.exitCode).toBe(0);
+      expect(run.stdout.trim().split("\n").at(-1)).toBe("3502 200");
+    }
   });
 
   test("exports PORT as the port when it is set", () => {
-    expect(importEntry("3512")).toMatchObject({ exitCode: 0, stdout: "3512 200\n" });
+    const run = importEntry("3512");
+    expect(run.exitCode).toBe(0);
+    expect(run.stdout.trim().split("\n").at(-1)).toBe("3512 200");
   });
 
   test("refuses to boot without DATABASE_URL, naming it", () => {

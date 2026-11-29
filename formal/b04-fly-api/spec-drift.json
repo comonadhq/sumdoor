@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "specs": ["formal/b04-fly-api/contract.md"],
+  "tests": [
+    "packages/health/src/probes.test.ts",
+    "apps/api/src/routes/health.test.ts",
+    "apps/api/src/__tests__/logger-redaction.test.ts",
+    "apps/api/src/api/rate-limit.test.ts"
+  ],
+  "links": [
+    { "criterion": "H-probes", "controls": ["H-probes"] },
+    { "criterion": "H-routes", "controls": ["H-routes"] },
+    { "criterion": "H-redaction", "controls": ["H-redaction"] },
+    { "criterion": "L-limit", "controls": ["L-limit"] },
+    { "criterion": "L-address-limit", "controls": ["L-address-limit"] }
+  ],
+  "exemptions": []
+}

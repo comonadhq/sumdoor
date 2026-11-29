@@ -1,18 +1,22 @@
 import type { Database } from "@nech/db";
+import type { FetchLike } from "@nech/health";
 import type { McpToolCallEvent } from "@nech/mcp";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import { Hono } from "hono";
 import { requestId } from "hono/request-id";
+import { routePath } from "hono/route";
+import type { Logger } from "pino";
 import { refusal, refusalOfThrown } from "./api/errors";
 import { buildRegistry } from "./api/registry";
 import { createPrincipalResolver, jwksFrom } from "./api/resolve-principal";
 import { apiCors } from "./cors";
+import { createApiLogger, requestLoggerMiddleware, scrubSensitiveText } from "./logger";
 import { type AuthVariables, bearerAuth } from "./rest/middleware/auth";
 import { restRouter } from "./rest/router";
 import { mcpRouter } from "./rest/routers/mcp";
 import { oauthRouter } from "./rest/routers/oauth";
 import { wellKnownRouter } from "./rest/routers/well-known";
-import { health } from "./routes/health";
+import { createHealthRouter } from "./routes/health";
 import { createContext } from "./trpc/context";
 import type { LadderRouter } from "./trpc/init";
 
@@ -21,9 +25,11 @@ type AppEnv = Parameters<typeof apiCors>[0] &
   Readonly<{
     INTERNAL_API_KEY?: string | undefined;
     NECH_API_URL?: string | undefined;
+    NECH_BUILD_SHA?: string | undefined;
     NECH_ENCRYPTION_KEY?: string | undefined;
     NODE_ENV?: string | undefined;
     PORT?: string | undefined;
+    RESEND_API_KEY?: string | undefined;
     TRIGGER_SECRET_KEY?: string | undefined;
   }>;
 
@@ -64,10 +70,13 @@ export function createApp(deps: {
   readonly env: AppEnv;
   readonly router: LadderRouter;
   readonly onToolCalled?: (event: McpToolCallEvent) => void;
+  readonly logger?: Logger;
+  readonly fetchImpl?: FetchLike;
   readonly cacheTtlMs?: number;
 }) {
   const { database, env, router } = deps;
   const onToolCalled = deps.onToolCalled ?? emitMcpToolCalled;
+  const logger = deps.logger ?? createApiLogger();
   const doors = buildRegistry(router);
   logMissingEnv(env);
   const { resolve, evict } = createPrincipalResolver({
@@ -81,9 +90,12 @@ export function createApp(deps: {
   const appUrl = rawAppUrl === undefined || rawAppUrl === "" ? DEFAULT_APP_URL : rawAppUrl;
   return new Hono<{ Variables: AuthVariables }>()
     .onError((error, c) => {
+      const safePath = c.req.path.startsWith("/trpc/")
+        ? scrubSensitiveText(c.req.path)
+        : scrubSensitiveText(routePath(c));
       const { status, body } = refusalOfThrown(error, {
         requestId: c.get("requestId"),
-        path: c.req.path,
+        path: safePath,
         type: c.req.method,
         principalKind: c.get("principal")?.kind ?? null,
       });
@@ -95,7 +107,8 @@ export function createApp(deps: {
     })
     .use(apiCors(env))
     .use(requestId())
-    .route("/", health)
+    .use(requestLoggerMiddleware(logger))
+    .route("/", createHealthRouter({ database, env, fetchImpl: deps.fetchImpl }))
     .route("/", wellKnownRouter({ serverUrl, appUrl }))
     .route("/", oauthRouter({ database, resolve, evict, serverUrl, appUrl, env }))
     .route("/", restRouter({ database, router, doors, resolve, serverUrl }))

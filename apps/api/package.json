@@ -26,14 +26,17 @@
   "dependencies": {
     "@nech/cache": "workspace:*",
     "@nech/db": "workspace:*",
+    "@nech/health": "workspace:*",
     "@nech/jobs": "workspace:*",
     "@nech/ledger": "workspace:*",
     "@nech/mcp": "workspace:*",
     "@nech/permissions": "workspace:*",
+    "@sentry/bun": "catalog:",
     "@trpc/server": "catalog:",
     "drizzle-orm": "catalog:",
     "hono": "catalog:",
     "jose": "catalog:",
+    "pino": "catalog:",
     "superjson": "catalog:",
     "zod": "catalog:"
   },

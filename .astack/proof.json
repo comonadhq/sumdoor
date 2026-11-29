@@ -1,153 +1,208 @@
 {
   "version": 1,
-  "change": "S0 Standardize all interactive UI primitives on UI SDK (@ui-sdk/core, @ui-sdk/react) and add AST verification gate (DZ-101, ADR 0029)",
-  "base": "3775f29574a962ca3efd385538747ca8120ea977",
+  "change": "B04/S1 Fly API packaging, health probes, pino and Sentry redaction, and Fly-Client-IP address rate limit",
+  "base": "160fb70f29fe9607fa80dd658b5c93cf7f9cedf6",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "UI-SDK-CONTROLS",
+      "obligation": "H-redaction",
       "modelRefs": [
-        "ManifestsClean",
-        "PrimitivesBacked",
-        "ControlsUsePrimitives",
-        "LayerOrderValid"
+        "MissingFlyIpUncounted",
+        "OverLimitNeverResolvesBearer",
+        "DbDownNeverReady",
+        "NoSensitiveLeak"
       ]
     },
     {
-      "path": "formal/ui-sdk/*",
-      "obligation": "UI-SDK-CONTROLS",
+      "path": "formal/b04-fly-api/*",
+      "obligation": "H-redaction",
       "modelRefs": [
-        "ManifestsClean",
-        "PrimitivesBacked",
-        "ControlsUsePrimitives",
-        "LayerOrderValid"
+        "MissingFlyIpUncounted",
+        "OverLimitNeverResolvesBearer",
+        "DbDownNeverReady",
+        "NoSensitiveLeak"
       ]
     },
     {
       "path": "package.json",
-      "obligation": "UI-SDK-MANIFESTS",
-      "modelRefs": ["ManifestsClean"]
-    },
-    {
-      "path": "packages/ui/package.json",
-      "obligation": "UI-SDK-MANIFESTS",
-      "modelRefs": ["ManifestsClean"]
+      "obligation": "H-redaction",
+      "modelRefs": ["NoSensitiveLeak"]
     },
     {
       "path": "bun.lock",
-      "obligation": "UI-SDK-MANIFESTS",
-      "modelRefs": ["ManifestsClean"]
+      "obligation": "H-redaction",
+      "modelRefs": ["NoSensitiveLeak"]
     },
     {
       "path": "NOTICE.md",
-      "obligation": "UI-SDK-MANIFESTS",
-      "modelRefs": ["ManifestsClean"]
+      "obligation": "H-redaction",
+      "modelRefs": ["NoSensitiveLeak"]
     },
     {
-      "path": "packages/ui/src/components/*",
-      "obligation": "UI-SDK-PRIMITIVES",
-      "modelRefs": ["PrimitivesBacked"]
+      "path": "docs/DEPLOYMENT.md",
+      "obligation": "H-routes",
+      "modelRefs": ["DbDownNeverReady"]
     },
     {
-      "path": "packages/ui/src/lib/*",
-      "obligation": "UI-SDK-PRIMITIVES",
-      "modelRefs": ["PrimitivesBacked"]
+      "path": "docs/adr/0005-trigger-jobs-over-api-services-one-migration-runner-per-runtime-secrets.md",
+      "obligation": "H-routes",
+      "modelRefs": ["DbDownNeverReady"]
     },
     {
-      "path": "packages/ui/src/styles/*",
-      "obligation": "UI-SDK-LAYER",
-      "modelRefs": ["LayerOrderValid"]
-    },
-    {
-      "path": "apps/dashboard/src/**",
-      "obligation": "UI-SDK-PRIMITIVES",
-      "modelRefs": ["ControlsUsePrimitives"]
-    },
-    {
-      "path": "apps/dashboard/e2e/*",
-      "obligation": "UI-SDK-CONTROLS",
-      "modelRefs": ["ControlsUsePrimitives"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/*",
-      "obligation": "UI-SDK-CONTROLS",
-      "modelRefs": ["ControlsUsePrimitives"]
-    },
-    {
-      "path": "tooling/lint/ui-sdk.ts",
-      "obligation": "UI-SDK-CONTROLS",
+      "path": "docs/adr/0010-adr-process.md",
+      "obligation": "H-redaction",
       "modelRefs": [
-        "ManifestsClean",
-        "PrimitivesBacked",
-        "ControlsUsePrimitives",
-        "LayerOrderValid"
+        "MissingFlyIpUncounted",
+        "OverLimitNeverResolvesBearer",
+        "DbDownNeverReady",
+        "NoSensitiveLeak"
       ]
     },
     {
-      "path": "tooling/lint/ui-sdk.test.ts",
-      "obligation": "UI-SDK-CONTROLS",
+      "path": "docs/adr/0028-the-rest-caller-rate-limit-counts-each-resolved-principal.md",
+      "obligation": "L-address-limit",
+      "modelRefs": ["MissingFlyIpUncounted", "OverLimitNeverResolvesBearer"]
+    },
+    {
+      "path": "docs/product/blocks/B04.md",
+      "obligation": "H-routes",
       "modelRefs": [
-        "ManifestsClean",
-        "PrimitivesBacked",
-        "ControlsUsePrimitives",
-        "LayerOrderValid"
+        "MissingFlyIpUncounted",
+        "OverLimitNeverResolvesBearer",
+        "DbDownNeverReady",
+        "NoSensitiveLeak"
       ]
     },
     {
-      "path": "docs/adr/*",
-      "obligation": "UI-SDK-MANIFESTS",
-      "modelRefs": [
-        "ManifestsClean",
-        "PrimitivesBacked",
-        "ControlsUsePrimitives",
-        "LayerOrderValid"
-      ]
+      "path": "docs/product/pending/alex-b04-s1-fly-api.md",
+      "obligation": "H-routes",
+      "modelRefs": ["DbDownNeverReady"]
     },
     {
-      "path": "docs/product/*",
-      "obligation": "UI-SDK-MANIFESTS",
-      "modelRefs": [
-        "ManifestsClean",
-        "PrimitivesBacked",
-        "ControlsUsePrimitives",
-        "LayerOrderValid"
-      ]
+      "path": "packages/health/*",
+      "obligation": "H-probes",
+      "modelRefs": ["DbDownNeverReady"]
     },
     {
-      "path": "AGENTS.md",
-      "obligation": "UI-SDK-MANIFESTS",
-      "modelRefs": ["PrimitivesBacked", "ControlsUsePrimitives"]
+      "path": "packages/health/src/*",
+      "obligation": "H-probes",
+      "modelRefs": ["DbDownNeverReady"]
     },
     {
-      "path": ".claude/skills/design-system-check/SKILL.md",
-      "obligation": "UI-SDK-CONTROLS",
-      "modelRefs": ["PrimitivesBacked", "LayerOrderValid"]
+      "path": "apps/api/package.json",
+      "obligation": "H-redaction",
+      "modelRefs": ["NoSensitiveLeak"]
+    },
+    {
+      "path": ".dockerignore",
+      "obligation": "H-redaction",
+      "modelRefs": ["DbDownNeverReady"]
+    },
+    {
+      "path": "apps/api/Dockerfile",
+      "obligation": "H-redaction",
+      "modelRefs": ["DbDownNeverReady"]
+    },
+    {
+      "path": "apps/api/fly.toml",
+      "obligation": "H-redaction",
+      "modelRefs": ["DbDownNeverReady"]
+    },
+    {
+      "path": "apps/api/fly.preview.toml",
+      "obligation": "H-redaction",
+      "modelRefs": ["DbDownNeverReady"]
+    },
+    {
+      "path": "apps/api/src/index.ts",
+      "obligation": "H-redaction",
+      "modelRefs": ["NoSensitiveLeak"]
+    },
+    {
+      "path": "apps/api/src/index.test.ts",
+      "obligation": "H-routes",
+      "modelRefs": ["DbDownNeverReady"]
+    },
+    {
+      "path": "apps/api/src/app.ts",
+      "obligation": "H-routes",
+      "modelRefs": ["DbDownNeverReady", "NoSensitiveLeak"]
+    },
+    {
+      "path": "apps/api/src/app.test.ts",
+      "obligation": "H-routes",
+      "modelRefs": ["DbDownNeverReady"]
+    },
+    {
+      "path": "apps/api/src/instrument.ts",
+      "obligation": "H-redaction",
+      "modelRefs": ["NoSensitiveLeak"]
+    },
+    {
+      "path": "apps/api/src/logger.ts",
+      "obligation": "H-redaction",
+      "modelRefs": ["NoSensitiveLeak"]
+    },
+    {
+      "path": "apps/api/src/__tests__/logger-redaction.test.ts",
+      "obligation": "H-redaction",
+      "modelRefs": ["NoSensitiveLeak"]
+    },
+    {
+      "path": "apps/api/src/routes/health.ts",
+      "obligation": "H-routes",
+      "modelRefs": ["DbDownNeverReady"]
+    },
+    {
+      "path": "apps/api/src/routes/health.test.ts",
+      "obligation": "H-routes",
+      "modelRefs": ["DbDownNeverReady"]
+    },
+    {
+      "path": "apps/api/src/api/errors.ts",
+      "obligation": "H-redaction",
+      "modelRefs": ["NoSensitiveLeak"]
+    },
+    {
+      "path": "apps/api/src/api/rate-limit.ts",
+      "obligation": "L-address-limit",
+      "modelRefs": ["MissingFlyIpUncounted", "OverLimitNeverResolvesBearer"]
+    },
+    {
+      "path": "apps/api/src/api/rate-limit.test.ts",
+      "obligation": "L-address-limit",
+      "modelRefs": ["MissingFlyIpUncounted", "OverLimitNeverResolvesBearer"]
+    },
+    {
+      "path": "apps/api/src/rest/router.ts",
+      "obligation": "L-address-limit",
+      "modelRefs": ["MissingFlyIpUncounted", "OverLimitNeverResolvesBearer"]
     }
   ],
   "domain": {
-    "context": "Programme gates",
+    "context": "Agentic surface",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/lint/ui-sdk.ts",
-      "symbol": "inspectUiSdk"
+      "path": "apps/api/src/api/rate-limit.ts",
+      "symbol": "addressRateLimit"
     },
-    "terms": ["Gate run", "Programme document", "Read"],
+    "terms": ["Door", "Scope", "OAuth token"],
     "invariants": [
       {
-        "name": "ManifestsClean",
-        "modelRef": "ManifestsClean"
+        "name": "MissingFlyIpUncounted",
+        "modelRef": "MissingFlyIpUncounted"
       },
       {
-        "name": "PrimitivesBacked",
-        "modelRef": "PrimitivesBacked"
+        "name": "OverLimitNeverResolvesBearer",
+        "modelRef": "OverLimitNeverResolvesBearer"
       },
       {
-        "name": "ControlsUsePrimitives",
-        "modelRef": "ControlsUsePrimitives"
+        "name": "DbDownNeverReady",
+        "modelRef": "DbDownNeverReady"
       },
       {
-        "name": "LayerOrderValid",
-        "modelRef": "LayerOrderValid"
+        "name": "NoSensitiveLeak",
+        "modelRef": "NoSensitiveLeak"
       }
     ],
     "adrs": [
@@ -157,8 +212,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/ui-sdk/spec-drift.json",
-      "criteria": ["UI-SDK-MANIFESTS", "UI-SDK-PRIMITIVES", "UI-SDK-LAYER", "UI-SDK-CONTROLS"]
+      "matrix": "formal/b04-fly-api/spec-drift.json",
+      "criteria": ["H-probes", "H-routes", "H-redaction", "L-limit", "L-address-limit"]
     }
   },
   "category": {
@@ -167,207 +222,190 @@
     },
     "objects": [
       {
-        "name": "UiSdkManifestEntries",
+        "name": "ProbeStatus",
         "link": {
-          "path": "tooling/lint/ui-sdk.ts",
-          "symbol": "UiSdkManifestEntries"
+          "path": "packages/health/src/probes.ts",
+          "symbol": "ProbeStatus"
         }
       },
       {
-        "name": "UiSdkSourceEntries",
+        "name": "ProbeResult",
         "link": {
-          "path": "tooling/lint/ui-sdk.ts",
-          "symbol": "UiSdkSourceEntries"
-        }
-      },
-      {
-        "name": "UiSdkComponentFiles",
-        "link": {
-          "path": "tooling/lint/ui-sdk.ts",
-          "symbol": "UiSdkComponentFiles"
-        }
-      },
-      {
-        "name": "UiSdkCssEntry",
-        "link": {
-          "path": "tooling/lint/ui-sdk.ts",
-          "symbol": "UiSdkCssEntry"
-        }
-      },
-      {
-        "name": "UiSdkFindings",
-        "link": {
-          "path": "tooling/lint/ui-sdk.ts",
-          "symbol": "UiSdkFindings"
+          "path": "packages/health/src/probes.ts",
+          "symbol": "ProbeResult"
         }
       }
     ],
     "arrows": [
       {
-        "name": "inspectManifestEntries",
-        "from": "UiSdkManifestEntries",
-        "to": "UiSdkFindings",
+        "name": "scrubSensitiveText",
+        "from": "ProbeStatus",
+        "to": "ProbeStatus",
         "link": {
-          "path": "tooling/lint/ui-sdk.ts",
-          "symbol": "inspectManifestEntries"
+          "path": "apps/api/src/logger.ts",
+          "symbol": "scrubSensitiveText"
         },
         "effects": []
       },
       {
-        "name": "inspectSourceEntries",
-        "from": "UiSdkSourceEntries",
-        "to": "UiSdkFindings",
+        "name": "scrubSensitiveValue",
+        "from": "ProbeResult",
+        "to": "ProbeResult",
         "link": {
-          "path": "tooling/lint/ui-sdk.ts",
-          "symbol": "inspectSourceEntries"
+          "path": "apps/api/src/logger.ts",
+          "symbol": "scrubSensitiveValue"
         },
         "effects": []
       },
       {
-        "name": "inspectAllowlistFiles",
-        "from": "UiSdkComponentFiles",
-        "to": "UiSdkFindings",
+        "name": "scrubSentryEvent",
+        "from": "ProbeResult",
+        "to": "ProbeResult",
         "link": {
-          "path": "tooling/lint/ui-sdk.ts",
-          "symbol": "inspectAllowlistFiles"
-        },
-        "effects": []
-      },
-      {
-        "name": "inspectGlobalsCssText",
-        "from": "UiSdkCssEntry",
-        "to": "UiSdkFindings",
-        "link": {
-          "path": "tooling/lint/ui-sdk.ts",
-          "symbol": "inspectGlobalsCssText"
+          "path": "apps/api/src/instrument.ts",
+          "symbol": "scrubSentryEvent"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Structural string-array equality over deterministic sorted file:line finding lists.",
+    "equality": "Exact structural equality on scrubbed strings, redacted JSON records, Sentry events, and HTTP responses; network probes and HTTP middleware are verified by executable controls.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "UI SDK AST and manifest inspectors introduce no custom composition, functor, or monad."
+        "reason": "Independent pure scrubbers and health-probe helpers declare no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "UI SDK AST and manifest inspectors introduce no custom composition, functor, or monad."
+        "reason": "Independent pure scrubbers and health-probe helpers declare no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "UI SDK AST and manifest inspectors introduce no custom composition, functor, or monad."
+        "reason": "Independent pure scrubbers and health-probe helpers declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "UI SDK AST and manifest inspectors introduce no custom composition, functor, or monad."
+        "reason": "Independent pure scrubbers and health-probe helpers declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "UI SDK AST and manifest inspectors introduce no custom composition, functor, or monad."
+        "reason": "Independent pure scrubbers and health-probe helpers declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "UI SDK AST and manifest inspectors introduce no custom composition, functor, or monad."
+        "reason": "Independent pure scrubbers and health-probe helpers declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "UI SDK AST and manifest inspectors introduce no custom composition, functor, or monad."
+        "reason": "Independent pure scrubbers and health-probe helpers declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "UI SDK AST and manifest inspectors introduce no custom composition, functor, or monad."
+        "reason": "Independent pure scrubbers and health-probe helpers declare no custom composition, functor, or monad."
       }
     ],
-    "typedWitness": "tooling/lint/ui-sdk.test.ts"
+    "typedWitness": "apps/api/src/__tests__/logger-redaction.test.ts"
   },
   "abstraction": {
-    "hides": "AST traversal over oxc-parser trees, manifest catalog scanning, and comment-stripped CSS layer checks behind tooling/lint/ui-sdk.ts.",
+    "hides": "Regex and key-path redaction rules, Sentry SDK event structure, AbortController probe timeouts, and fixed-window IP counter maps.",
     "callersKnow": [
-      "@ui-sdk/core and @ui-sdk/react are the sole interactive UI primitive packages; radix-ui, @radix-ui/*, cmdk, sonner, and tw-animate-css are forbidden.",
-      "Every interactive component in packages/ui/src/components wraps @ui-sdk/react or @ui-sdk/core and callers use @nech/ui primitives rather than bare native controls, asChild, or hand-rolled ARIA widget roles.",
-      "packages/ui/src/styles/globals.css declares @layer ui-sdk before @import \"tailwindcss\" and never imports @ui-sdk/core/web.css."
+      "GET /health returns 200 with build SHA; GET /health/ready returns 503 when DB is unavailable; GET /health/dependencies probes Resend and Trigger.",
+      "Pino request logs and Sentry beforeSend events emit no planted email, currency or minor amount, account identifier, credential, or client IP.",
+      "POST/GET/PATCH/DELETE on /v1/* enforce 300 calls/min per Fly-Client-IP before bearerAuth runs and ignore X-Forwarded-For."
     ],
-    "deletionTest": "Removing pkg in AllowedPackages from AddManifestPackage permits a forbidden legacy UI package to enter manifestPackages and violates ManifestsClean.",
+    "deletionTest": "Deleting packages/health, apps/api/src/logger.ts, apps/api/src/instrument.ts, and addressRateLimit would remove Fly health/readiness probes, leak PII into logs and Sentry, and expose bearer resolution to unthrottled floods.",
     "alternatives": [
       {
-        "name": "Keep radix-ui, cmdk, and sonner alongside UI SDK without an AST gate",
-        "rejectedBecause": "Splits focus, popup, and keyboard behavior across four libraries, leaves #375 open, and allows bare native controls to drift back into dashboard screens."
+        "name": "Key address rate limit on X-Forwarded-For",
+        "rejectedBecause": "ADR 0028 D3 forbids reading X-Forwarded-For because clients can spoof it; only Fly-Client-IP set by Fly proxy is trusted."
+      },
+      {
+        "name": "Use @sentry/bun 11.x",
+        "rejectedBecause": "@sentry/bun 11.x pulls in sentry FSL-1.1-Apache-2.0 and BlueOak-1.0.0 transitive dependencies that fail tooling/licenses.test.ts; @sentry/bun 10.78.0 is MIT."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/lint/ui-sdk.ts",
-          "symbol": "inspectManifestEntries"
+          "path": "apps/api/src/api/rate-limit.ts",
+          "symbol": "addressRateLimit"
         },
-        "modelAction": "AddManifestPackage"
+        "modelAction": "CallWithoutFlyIp"
       },
       {
         "concrete": {
-          "path": "tooling/lint/ui-sdk.ts",
-          "symbol": "inspectSourceEntries"
+          "path": "apps/api/src/api/rate-limit.ts",
+          "symbol": "addressRateLimit"
         },
-        "modelAction": "UpdatePrimitive"
+        "modelAction": "CallWithinLimit"
       },
       {
         "concrete": {
-          "path": "tooling/lint/ui-sdk.ts",
-          "symbol": "inspectSourceEntries"
+          "path": "apps/api/src/api/rate-limit.ts",
+          "symbol": "addressRateLimit"
         },
-        "modelAction": "UpdateCallerControl"
+        "modelAction": "CallOverLimit"
       },
       {
         "concrete": {
-          "path": "tooling/lint/ui-sdk.ts",
-          "symbol": "inspectGlobalsCssText"
+          "path": "apps/api/src/api/rate-limit.ts",
+          "symbol": "addressRateLimit"
         },
-        "modelAction": "UpdateGlobalsLayer"
+        "modelAction": "AdvanceWindow"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/routes/health.ts",
+          "symbol": "createHealthRouter"
+        },
+        "modelAction": "ProbeReady"
       }
     ],
     "omitted": [
-      "Full TypeScript/JSX parsing, Storybook bundling, Next.js production builds, WCAG contrast checks, and Playwright browser/axe interactions are verified directly by bun test, storybook:build, next build, and Playwright e2e."
+      "Hosted nech_api select 1 over IPv6 with verify-full and bundled Supabase CA certificate stay in B04/S4 after the first hosted migrate sets the nech_api password (ADR 0005 D5).",
+      "Wall-clock 60-second window arithmetic and full regex redaction edge cases are checked in Bun unit tests."
     ]
   },
   "model": {
-    "module": "formal/ui-sdk/UiSdkGate.tla",
-    "config": "formal/ui-sdk/UiSdkGate.cfg",
+    "module": "formal/b04-fly-api/FlyApiGuard.tla",
+    "config": "formal/b04-fly-api/FlyApiGuard.cfg",
     "dependencies": [],
     "bounds": [
-      "Six packages (two UI SDK packages and four forbidden legacy packages), six representative interactive components, four caller control slots including hidden Server Action inputs, and four globals.css layer configurations."
+      "Two distinct Fly-Client-IP addresses plus missing-header calls with MaxCalls = 2 scaling the 300-call window.",
+      "Single DB availability flag and single sensitive-leak flag across health probes and rate-limit decisions."
     ],
     "fairness": [],
     "invariants": [
       "TypeOK",
-      "ManifestsClean",
-      "PrimitivesBacked",
-      "ControlsUsePrimitives",
-      "LayerOrderValid"
+      "MissingFlyIpUncounted",
+      "OverLimitNeverResolvesBearer",
+      "DbDownNeverReady",
+      "NoSensitiveLeak"
     ],
     "properties": []
   },
   "negative": {
-    "file": "formal/ui-sdk/UiSdkGate.tla",
-    "action": "AddManifestPackage",
-    "original": "  /\\ pkg \\in AllowedPackages",
-    "replacement": "  /\\ TRUE",
-    "defect": "Removing the AllowedPackages guard in AddManifestPackage permits forbidden legacy packages such as radix-ui into manifestPackages.",
+    "file": "formal/b04-fly-api/FlyApiGuard.tla",
+    "action": "CallOverLimit",
+    "original": "bearerResolved' = FALSE",
+    "replacement": "bearerResolved' = TRUE",
+    "defect": "Refusing an over-limit Fly-Client-IP still invokes bearer resolution.",
     "expect": {
       "kind": "invariant",
-      "name": "ManifestsClean"
+      "name": "OverLimitNeverResolvesBearer"
     }
   },
   "limits": [
-    "Finite safety model verifies manifest allowlisting, UI SDK primitive backing, caller control restrictions, and CSS layer ordering over bounded representative sets.",
-    "Real AST parsing across all source roots, visual rendering, keyboard behavior, and WCAG/axe accessibility are verified directly by tooling/lint/ui-sdk.test.ts, packages/ui tests, and Playwright e2e."
+    "Finite safety model scales the 300-call address limit to MaxCalls = 2 and checks bearer-short-circuiting, missing-header non-counting, readiness safety, and leak freedom.",
+    "Regex redaction, Sentry beforeSend scrubbing, AbortController timeouts, and Docker/Fly manifest checks are verified by Bun runtime tests.",
+    "Live Fly deploy to nech-api (lhr), suspend-to-wake (0.539 s), api.nech.ai TLS, and lhr IPv6 pg_isready reachability with IPv4 add-on off were verified on 2026-11-29; nech_api select 1 verifies in B04/S4."
   ]
 }
