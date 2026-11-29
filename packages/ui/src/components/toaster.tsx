@@ -57,7 +57,7 @@ function Toaster({ side = "bottom", align = "end", className, ...props }: Toaste
       side={side}
       align={align}
       className={cn(
-        "fixed inset-auto z-50 m-4 w-88 max-w-[calc(100vw-2rem)] border-0 bg-transparent p-0 data-[align=center]:left-1/2 data-[align=center]:mx-0 data-[align=center]:-translate-x-1/2 data-[align=end]:right-0 data-[align=start]:left-0 data-[side=bottom]:bottom-0 data-[side=top]:top-0",
+        "fixed inset-auto z-50 m-4 w-88 max-w-[calc(100vw-2rem)] border-0 bg-transparent p-0 data-[align=center]:left-1/2 data-[align=center]:mx-0 data-[align=center]:-translate-x-1/2 data-[align=end]:right-0 data-[align=start]:left-0 data-[side=bottom]:bottom-0 data-[side=top]:top-0 [&_[data-slot=toast-list]]:flex [&_[data-slot=toast-list]]:flex-col [&_[data-slot=toast-list]]:gap-2 data-[side=bottom]:[&_[data-slot=toast-list]]:flex-col-reverse",
         className,
       )}
       {...props}
@@ -65,7 +65,10 @@ function Toaster({ side = "bottom", align = "end", className, ...props }: Toaste
       {(item) => (
         <Toast
           data-slot="toast"
-          className="flex items-start gap-3 rounded-md border border-border bg-popover p-4 text-popover-foreground text-sm shadow-sheet motion-safe:transition-[opacity,transform] motion-safe:duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0 data-[type=error]:border-destructive"
+          className={cn(
+            "flex select-none items-start gap-3 rounded-md border border-border bg-popover p-4 text-popover-foreground text-sm shadow-sheet translate-x-(--toast-swipe-x,0px) translate-y-(--toast-swipe-y,0px) motion-safe:transition-[opacity,transform] motion-safe:duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0 data-swiping:transition-none data-[type=error]:border-destructive",
+            focusRing,
+          )}
         >
           <ToastTypeIcon type={item.type} />
           <div className="min-w-0 flex-1 space-y-1">
@@ -83,6 +86,18 @@ function Toaster({ side = "bottom", align = "end", className, ...props }: Toaste
                 focusRing,
               )}
             />
+          ) : null}
+          {item.cancel ? (
+            <ToastClose
+              data-slot="toast-close"
+              action={item.cancel.onCancel}
+              className={cn(
+                "inline-flex h-7 shrink-0 items-center justify-center rounded-md border border-border bg-background px-2.5 font-medium text-foreground text-xs hover:bg-accent",
+                focusRing,
+              )}
+            >
+              {item.cancel.label}
+            </ToastClose>
           ) : null}
           {item.dismissible !== false ? (
             <ToastClose
