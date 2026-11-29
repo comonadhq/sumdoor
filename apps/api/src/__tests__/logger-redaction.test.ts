@@ -321,11 +321,52 @@ describe("Logger and Sentry redaction (B04/S1, DZ-81) [control:H-redaction]", ()
 
   test("scrubSentryEvent strips raw Drizzle and Postgres query error values containing arbitrary user text", () => {
     const sample: Sentry.Event = {
+      logentry: {
+        message: "Failed query: insert into api_keys params: Alice Smith payroll",
+        params: [
+          'Failed query: select * from api_keys where name = $1 params: "Alice Smith payroll"',
+          { query: "insert into api_keys values ($1)", params: ["Alice Smith payroll"] },
+        ],
+      },
+      request: {
+        data: { detail: "Key (name)=(Alice Smith payroll) already exists." },
+      },
+      contexts: {
+        db: {
+          query: "insert into api_keys values ($1)",
+          parameters: ["Alice Smith payroll"],
+          note: "Failed query: select 1 params: Alice Smith payroll",
+        },
+      },
+      breadcrumbs: [
+        {
+          message: "Key (name)=(Alice Smith payroll) already exists.",
+          data: {
+            query: "insert into api_keys values ($1)",
+            params: ["Alice Smith payroll"],
+            detail: "Key (name)=(Alice Smith payroll) already exists.",
+          },
+        },
+      ],
+      extra: {
+        query: "insert into api_keys values ($1)",
+        params: ["Alice Smith payroll"],
+        summary: "Failed query: update users params: Alice Smith payroll",
+      },
       exception: {
         values: [
           {
             type: "DrizzleQueryError",
             value: 'Failed query: insert into "api_keys" values ($1) params: Alice Smith payroll',
+            mechanism: {
+              type: "generic",
+              handled: true,
+              data: {
+                query: "insert into api_keys values ($1)",
+                detail: "Key (name)=(Alice Smith payroll) already exists.",
+                note: "Failed query: select 1 params: Alice Smith payroll",
+              },
+            },
           },
           {
             type: "PostgresError",
@@ -344,6 +385,7 @@ describe("Logger and Sentry redaction (B04/S1, DZ-81) [control:H-redaction]", ()
     expect(serialized).not.toContain("Alice Smith payroll");
     expect(serialized).not.toContain("Rent flat 4");
     expect(serialized).not.toContain("Failed query:");
+    expect(serialized).not.toContain("insert into api_keys");
     expect(event.exception?.values?.map((entry) => entry.value)).toEqual([
       "[REDACTED_QUERY_ERROR]",
       "[REDACTED_QUERY_ERROR]",

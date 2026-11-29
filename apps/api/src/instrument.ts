@@ -1,5 +1,5 @@
 import * as Sentry from "@sentry/bun";
-import { isSensitiveKey, scrubSensitiveText, scrubSensitiveValue } from "./logger";
+import { isSensitiveKey, scrubSensitiveText } from "./logger";
 
 type SentryEnv = Readonly<{
   NODE_ENV?: string | undefined;
@@ -19,12 +19,50 @@ const STRIPPED_HEADERS: ReadonlySet<string> = new Set([
 ]);
 
 const QUERY_ERROR_TYPES: ReadonlySet<string> = new Set(["DrizzleQueryError", "PostgresError"]);
+const SENTRY_SENSITIVE_KEYS: ReadonlySet<string> = new Set([
+  "query",
+  "params",
+  "parameters",
+  "detail",
+  "sql",
+  "statement",
+]);
 const QUERY_ERROR_MESSAGE = /\bFailed query:|Key\s*\([^)]+\)\s*=\s*\(/i;
 const SAFE_ERROR_NAME = /^[A-Za-z0-9_$.]{1,64}$/;
 const STACK_FRAME_LINE = /^\s+at\s+(?:.+:\d+(?::\d+)?\)?|.*\[native code\])$/;
 
+function isSentrySensitiveKey(key: string): boolean {
+  return isSensitiveKey(key) || SENTRY_SENSITIVE_KEYS.has(key.toLowerCase());
+}
+
 function scrubSentryText(text: string): string {
   return QUERY_ERROR_MESSAGE.test(text) ? "[REDACTED_QUERY_ERROR]" : scrubSensitiveText(text);
+}
+
+function scrubSentryValue(value: unknown, seen = new Set<unknown>()): unknown {
+  if (typeof value === "string") return scrubSentryText(value);
+  if (value === null || typeof value !== "object") return value;
+  if (value instanceof Date) return value.toISOString();
+  if (seen.has(value)) return "[REDACTED]";
+  seen.add(value);
+  try {
+    if (Array.isArray(value)) {
+      return value.map((item) => scrubSentryValue(item, seen));
+    }
+    if (value instanceof Error) {
+      return {
+        name: value.name,
+        message: scrubSentryText(value.message),
+      };
+    }
+    const out: Record<string, unknown> = {};
+    for (const [key, entry] of Object.entries(value)) {
+      out[key] = isSentrySensitiveKey(key) ? "[REDACTED]" : scrubSentryValue(entry, seen);
+    }
+    return out;
+  } finally {
+    seen.delete(value);
+  }
 }
 
 function isDatabaseError(error: unknown): boolean {
@@ -122,7 +160,7 @@ function scrubRecord(
   value: Record<string, unknown> | undefined,
 ): Record<string, unknown> | undefined {
   if (value === undefined) return undefined;
-  const scrubbed = scrubSensitiveValue(value);
+  const scrubbed = scrubSentryValue(value);
   return typeof scrubbed === "object" && scrubbed !== null && !Array.isArray(scrubbed)
     ? Object.fromEntries(Object.entries(scrubbed))
     : undefined;
@@ -143,10 +181,10 @@ function scrubMechanismData(
   if (data === undefined) return undefined;
   const cleaned: Record<string, string | boolean> = {};
   for (const [key, value] of Object.entries(data)) {
-    if (isSensitiveKey(key)) {
+    if (isSentrySensitiveKey(key)) {
       cleaned[key] = "[REDACTED]";
     } else if (typeof value === "string") {
-      cleaned[key] = scrubSensitiveText(value);
+      cleaned[key] = scrubSentryText(value);
     } else {
       cleaned[key] = value;
     }
@@ -171,7 +209,7 @@ export function scrubSentryEvent<T extends Sentry.Event>(event: T): T {
           ? scrubSentryText(next.logentry.message)
           : next.logentry.message,
       params: Array.isArray(next.logentry.params)
-        ? next.logentry.params.map((entry) => scrubSensitiveValue(entry))
+        ? next.logentry.params.map((entry) => scrubSentryValue(entry))
         : next.logentry.params,
     };
   }
@@ -187,7 +225,7 @@ export function scrubSentryEvent<T extends Sentry.Event>(event: T): T {
       env: undefined,
       headers: scrubHeaders(next.request.headers),
       query_string: undefined,
-      data: scrubSensitiveValue(next.request.data),
+      data: scrubSentryValue(next.request.data),
     };
   }
   if (next.contexts !== undefined) {
@@ -228,7 +266,7 @@ export function scrubSentryEvent<T extends Sentry.Event>(event: T): T {
   if (next.tags !== undefined) {
     const cleanTags: Record<string, string | number | boolean> = {};
     for (const [key, value] of Object.entries(next.tags)) {
-      if (isSensitiveKey(key)) {
+      if (isSentrySensitiveKey(key)) {
         cleanTags[key] = "[REDACTED]";
       } else if (typeof value === "string") {
         cleanTags[key] = scrubSentryText(value);
