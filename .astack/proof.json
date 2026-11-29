@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B07/S4 Derived Drizzle money columns, pure transaction fingerprint, and money/purity boundary rules",
-  "base": "ac7f6aaff13a49edd7f9403ffa7d545a95a92bc1",
+  "base": "08ea3628ac593f0e978578b9f9a314a79a6b6bb6",
   "scope": [
     {
       "path": ".astack/proof.json",
