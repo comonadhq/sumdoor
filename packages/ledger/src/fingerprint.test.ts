@@ -280,5 +280,13 @@ describe("[control:B07-S4-FINGERPRINT] normaliseFingerprintDescription and finge
       "invalid_description",
       ["42"],
     );
+
+    for (const badInput of [null, undefined, "bad", 42]) {
+      expectFingerprintError(
+        () => Reflect.apply(fingerprint, undefined, [badInput]),
+        "invalid_input",
+        ["bad", "42"],
+      );
+    }
   });
 });

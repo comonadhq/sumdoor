@@ -15,6 +15,7 @@ const SHA256_K = new Uint32Array([
 ]);
 
 export type FingerprintErrorCode =
+  | "invalid_input"
   | "invalid_account_id"
   | "invalid_amount_minor"
   | "invalid_currency"
@@ -145,6 +146,9 @@ export function normaliseFingerprintDescription(
 
 /** Computes the tier-4 SHA-256 transaction fingerprint over accountId, amountMinor, currency and normalised description, or null when empty (ADR 0014 D3). */
 export function fingerprint(input: FingerprintInput): TransactionFingerprint {
+  if (typeof input !== "object" || input === null) {
+    throw new FingerprintError("invalid_input", "fingerprint: input must be an object");
+  }
   if (typeof input.accountId !== "string" || !UUID_PATTERN.test(input.accountId)) {
     throw new FingerprintError("invalid_account_id", "fingerprint: accountId must be a UUID");
   }
