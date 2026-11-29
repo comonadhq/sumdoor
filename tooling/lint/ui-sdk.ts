@@ -10,12 +10,13 @@ export const UI_SDK_SOURCE_ROOTS = [
 ] as const;
 
 const CODE_FILE = /\.[cm]?[jt]sx?$/;
+const CSS_FILE = /\.css$/i;
 const JSX_FILE = /\.[jt]sx$/;
 const TEST_FILE = /\.(?:test|spec)(?:-d)?\.[cm]?[jt]sx?$/;
 
 export const FORBIDDEN_UI_PACKAGES =
-  /^(?:radix-ui(?:\/|$)|@radix-ui\/|cmdk(?:\/|$)|sonner(?:\/|$)|tw-animate-css(?:\/|$))/;
-export const FORBIDDEN_UI_STYLESHEET = /^@ui-sdk\/.+\.css(?:[?#].*)?$/;
+  /^(?:radix-ui(?:\/|$)|@radix-ui\/|cmdk(?:\/|$)|sonner(?:\/|$)|tw-animate-css(?:\/|$))/i;
+export const FORBIDDEN_UI_STYLESHEET = /^@ui-sdk\/.+\.css(?:[?#].*)?$/i;
 export const UI_SDK_IMPORT = /^@ui-sdk\/(?:react|core)(?:\/|$)/;
 
 const BARE_INTERACTIVE_ELEMENTS = new Set(["button", "select", "textarea", "dialog", "label"]);
@@ -68,6 +69,7 @@ export type UiSdkFindings = readonly string[];
 export type UiSdkManifestEntry = { readonly path: string; readonly data: unknown };
 export type UiSdkSourceEntry = { readonly path: string; readonly text: string };
 export type UiSdkCssEntry = { readonly path: string; readonly text: string };
+export type UiSdkCssEntries = readonly UiSdkCssEntry[];
 export type UiSdkManifestEntries = readonly UiSdkManifestEntry[];
 export type UiSdkSourceEntries = readonly UiSdkSourceEntry[];
 export type UiSdkComponentFiles = readonly string[];
@@ -460,29 +462,76 @@ export function inspectSourceFiles(repo: UiSdkRepoRoot): UiSdkFindings {
   return issues.sort();
 }
 
-export function inspectGlobalsCssText(entry: UiSdkCssEntry): UiSdkFindings {
-  const css = entry.text.replace(/\/\*[\s\S]*?\*\//g, "");
+export function listUiCssFiles(repo: UiSdkRepoRoot): string[] {
+  return UI_SDK_SOURCE_ROOTS.flatMap((root) => {
+    const dir = join(repo, root);
+    if (!existsSync(dir)) return [];
+    return readdirSync(dir, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => {
+        const rel = relative(dir, join(entry.parentPath, entry.name)).replaceAll("\\", "/");
+        return `${root}/${rel}`;
+      })
+      .filter((file) => CSS_FILE.test(file));
+  }).sort();
+}
+
+const GLOBALS_CSS_PATH = "packages/ui/src/styles/globals.css";
+const CSS_IMPORT_RULE =
+  /@import\s+(?:url\(\s*)?(?:"([^"]+)"|'([^']+)'|([^\s"');]+))\s*\)?[^;]*(?:;|$)/gi;
+const CSS_TAILWIND_IMPORT =
+  /@import\s+(?:url\(\s*)?["']?tailwindcss["']?\s*\)?(?:\s+[^;]*)?(?:;|$)/i;
+
+function inspectCssImportRules(path: string, css: string): string[] {
   const issues: string[] = [];
-  const layerMatch = /@layer\s+ui-sdk\s*;/.exec(css);
-  const tailwindMatch = /@import\s+["']tailwindcss["']\s*;/.exec(css);
-  if (layerMatch === null) {
-    issues.push(`${entry.path}: missing @layer ui-sdk; declaration`);
-  } else if (tailwindMatch !== null && layerMatch.index > tailwindMatch.index) {
-    issues.push(`${entry.path}: @layer ui-sdk; must appear before @import "tailwindcss";`);
-  }
-  if (
-    /@import\s+(?:url\(\s*)?["']?@ui-sdk\/[^\s"')]+?\.css(?:[?#][^\s"')]*)?["']?\s*\)?/.test(css)
-  ) {
-    issues.push(`${entry.path}: must not import @ui-sdk/core/web.css`);
+  for (const match of css.matchAll(CSS_IMPORT_RULE)) {
+    const spec = match[1] ?? match[2] ?? match[3];
+    if (spec === undefined) continue;
+    if (FORBIDDEN_UI_STYLESHEET.test(spec)) {
+      issues.push(`${path}: forbidden stylesheet ${spec}`);
+    } else if (FORBIDDEN_UI_PACKAGES.test(spec)) {
+      issues.push(`${path}: forbidden import ${spec}`);
+    }
   }
   return issues;
 }
 
+export function inspectGlobalsCssText(entry: UiSdkCssEntry): UiSdkFindings {
+  const css = entry.text.replace(/\/\*[\s\S]*?\*\//g, "");
+  const issues = inspectCssImportRules(entry.path, css);
+  if (entry.path === GLOBALS_CSS_PATH) {
+    const layerMatch = /@layer\s+ui-sdk\s*;/i.exec(css);
+    const tailwindMatch = CSS_TAILWIND_IMPORT.exec(css);
+    if (layerMatch === null) {
+      issues.push(`${entry.path}: missing @layer ui-sdk; declaration`);
+    } else if (tailwindMatch === null) {
+      issues.push(`${entry.path}: missing @import "tailwindcss"; declaration`);
+    } else if (layerMatch.index > tailwindMatch.index) {
+      issues.push(`${entry.path}: @layer ui-sdk; must appear before @import "tailwindcss";`);
+    }
+  }
+  return issues.sort();
+}
+
+export function inspectCssEntries(entries: UiSdkCssEntries): UiSdkFindings {
+  const issues: string[] = [];
+  let sawGlobals = false;
+  for (const entry of entries) {
+    if (entry.path === GLOBALS_CSS_PATH) sawGlobals = true;
+    issues.push(...inspectGlobalsCssText(entry));
+  }
+  if (!sawGlobals) {
+    issues.push(`${GLOBALS_CSS_PATH}: missing stylesheet`);
+  }
+  return issues.sort();
+}
+
 export function inspectGlobalsCss(repo: UiSdkRepoRoot): UiSdkFindings {
-  const path = "packages/ui/src/styles/globals.css";
-  const fullPath = join(repo, path);
-  if (!existsSync(fullPath)) return [`${path}: missing stylesheet`];
-  return inspectGlobalsCssText({ path, text: readFileSync(fullPath, "utf8") });
+  const entries: UiSdkCssEntry[] = listUiCssFiles(repo).map((path) => ({
+    path,
+    text: readFileSync(join(repo, path), "utf8"),
+  }));
+  return inspectCssEntries(entries);
 }
 
 export function inspectUiSdk(repo: UiSdkRepoRoot): UiSdkFindings {

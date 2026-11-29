@@ -181,7 +181,7 @@ describe("UI SDK standardization gate (DZ-101, ADR 0029)", () => {
         "packages/ui/src/components/planted-web-css.tsx:1 interactive primitive must import from @ui-sdk/react or @ui-sdk/core",
         "packages/ui/src/stories/planted.stories.tsx:1 forbidden import @radix-ui/react-dialog",
         'packages/ui/src/styles/globals.css: @layer ui-sdk; must appear before @import "tailwindcss";',
-        "packages/ui/src/styles/globals.css: must not import @ui-sdk/core/web.css",
+        "packages/ui/src/styles/globals.css: forbidden stylesheet @ui-sdk/core/web.css",
       ]);
 
       expect(
@@ -193,7 +193,33 @@ describe("UI SDK standardization gate (DZ-101, ADR 0029)", () => {
             '@import url("@ui-sdk/core/dist/web.css");',
           ].join("\n"),
         }),
-      ).toEqual(["packages/ui/src/styles/globals.css: must not import @ui-sdk/core/web.css"]);
+      ).toEqual([
+        "packages/ui/src/styles/globals.css: forbidden stylesheet @ui-sdk/core/dist/web.css",
+      ]);
+
+      const cssBypassRepo = plantRepo({
+        "packages/ui/src/styles/globals.css": [
+          '@import "tailwindcss" source("../");',
+          "@layer ui-sdk;",
+          '@IMPORT URL("@ui-sdk/core/web.css");',
+          '@import "tw-animate-css";',
+        ].join("\n"),
+        "apps/dashboard/src/app/extra.css": [
+          '@import "@ui-sdk/core/web.css";',
+          '@import "tw-animate-css";',
+        ].join("\n"),
+      });
+      try {
+        expect(inspectGlobalsCss(cssBypassRepo)).toEqual([
+          "apps/dashboard/src/app/extra.css: forbidden import tw-animate-css",
+          "apps/dashboard/src/app/extra.css: forbidden stylesheet @ui-sdk/core/web.css",
+          'packages/ui/src/styles/globals.css: @layer ui-sdk; must appear before @import "tailwindcss";',
+          "packages/ui/src/styles/globals.css: forbidden import tw-animate-css",
+          "packages/ui/src/styles/globals.css: forbidden stylesheet @ui-sdk/core/web.css",
+        ]);
+      } finally {
+        rmSync(cssBypassRepo, { recursive: true, force: true });
+      }
 
       expect(
         inspectSourceEntries([
