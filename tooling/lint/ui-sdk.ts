@@ -121,9 +121,12 @@ function stringValues(node: unknown): string[] {
     case "JSXExpressionContainer":
     case "ParenthesizedExpression":
     case "TSAsExpression":
+    case "TSNonNullExpression":
     case "TSSatisfiesExpression":
     case "TSTypeAssertion":
       return stringValues(node.expression);
+    case "TSLiteralType":
+      return stringValues(node.literal);
     case "ConditionalExpression":
       return [...stringValues(node.consequent), ...stringValues(node.alternate)];
     case "LogicalExpression":
@@ -150,6 +153,7 @@ function staticStringLiteral(node: unknown): string | undefined {
     case "JSXExpressionContainer":
     case "ParenthesizedExpression":
     case "TSAsExpression":
+    case "TSNonNullExpression":
     case "TSSatisfiesExpression":
     case "TSTypeAssertion":
       return staticStringLiteral(node.expression);
@@ -201,6 +205,14 @@ function hasValueModuleBinding(node: AstNode): boolean {
     return node.exportKind !== "type";
   }
   return false;
+}
+
+function isUiSdkRuntimeModule(spec: string): boolean {
+  return (
+    UI_SDK_IMPORT.test(spec) &&
+    !FORBIDDEN_UI_STYLESHEET.test(spec) &&
+    !/\.json(?:[?#].*)?$/i.test(spec)
+  );
 }
 
 function langFor(file: string): "ts" | "tsx" | "js" | "jsx" {
@@ -353,8 +365,32 @@ export function inspectSourceEntries(entries: UiSdkSourceEntries): UiSdkFindings
           issues.push(`${file}:${lineOf(starts, node.start)} forbidden import ${spec}`);
         } else if (FORBIDDEN_UI_STYLESHEET.test(spec)) {
           issues.push(`${file}:${lineOf(starts, node.start)} forbidden stylesheet ${spec}`);
-        } else if (UI_SDK_IMPORT.test(spec) && hasValueModuleBinding(node)) {
+        } else if (isUiSdkRuntimeModule(spec) && hasValueModuleBinding(node)) {
           importsUiSdk = true;
+        }
+      }
+
+      if (
+        node.type === "TSImportEqualsDeclaration" &&
+        isNode(node.moduleReference) &&
+        node.moduleReference.type === "TSExternalModuleReference"
+      ) {
+        for (const spec of stringValues(node.moduleReference.expression)) {
+          if (FORBIDDEN_UI_PACKAGES.test(spec)) {
+            issues.push(`${file}:${lineOf(starts, node.start)} forbidden import ${spec}`);
+          } else if (FORBIDDEN_UI_STYLESHEET.test(spec)) {
+            issues.push(`${file}:${lineOf(starts, node.start)} forbidden stylesheet ${spec}`);
+          }
+        }
+      }
+
+      if (node.type === "TSImportType") {
+        for (const spec of stringValues(node.source)) {
+          if (FORBIDDEN_UI_PACKAGES.test(spec)) {
+            issues.push(`${file}:${lineOf(starts, node.start)} forbidden import ${spec}`);
+          } else if (FORBIDDEN_UI_STYLESHEET.test(spec)) {
+            issues.push(`${file}:${lineOf(starts, node.start)} forbidden stylesheet ${spec}`);
+          }
         }
       }
 
@@ -365,14 +401,6 @@ export function inspectSourceEntries(entries: UiSdkSourceEntries): UiSdkFindings
           } else if (FORBIDDEN_UI_STYLESHEET.test(spec)) {
             issues.push(`${file}:${lineOf(starts, node.start)} forbidden stylesheet ${spec}`);
           }
-        }
-        const staticSpec = staticStringLiteral(node.source);
-        if (
-          staticSpec !== undefined &&
-          !FORBIDDEN_UI_STYLESHEET.test(staticSpec) &&
-          UI_SDK_IMPORT.test(staticSpec)
-        ) {
-          importsUiSdk = true;
         }
       }
 
@@ -390,14 +418,6 @@ export function inspectSourceEntries(entries: UiSdkSourceEntries): UiSdkFindings
           } else if (FORBIDDEN_UI_STYLESHEET.test(spec)) {
             issues.push(`${file}:${lineOf(starts, node.start)} forbidden stylesheet ${spec}`);
           }
-        }
-        const staticSpec = staticStringLiteral(first);
-        if (
-          staticSpec !== undefined &&
-          !FORBIDDEN_UI_STYLESHEET.test(staticSpec) &&
-          UI_SDK_IMPORT.test(staticSpec)
-        ) {
-          importsUiSdk = true;
         }
       }
 

@@ -342,6 +342,54 @@ describe("UI SDK standardization gate (DZ-101, ADR 0029)", () => {
       ]);
 
       expect(
+        inspectSourceEntries([
+          {
+            path: "apps/dashboard/src/ts-bypasses.tsx",
+            text: [
+              'import legacyUi = require("radix-ui");',
+              'type BadProps = import("sonner").ToasterProps;',
+              'type BadCss = import("@ui-sdk/core/web.css");',
+              "export async function TsBypasses(_a: typeof legacyUi, _b: BadProps, _c: BadCss) {",
+              '  await import("radix-ui"!);',
+              '  require("@ui-sdk/core/web.css"!);',
+              '  return <div role={"dialog"!} />;',
+              "}",
+            ].join("\n"),
+          },
+          {
+            path: "packages/ui/src/components/fake-pkg-json.tsx",
+            text: [
+              'import pkg from "@ui-sdk/core/package.json";',
+              "export const Fake = () => <span>{pkg.name}</span>;",
+            ].join("\n"),
+          },
+          {
+            path: "packages/ui/src/components/fake-dynamic.tsx",
+            text: [
+              'export const load = () => import("@ui-sdk/react/button");',
+              "export const Fake = () => <div />;",
+            ].join("\n"),
+          },
+          {
+            path: "packages/ui/src/components/fake-require.tsx",
+            text: ['require("@ui-sdk/react/button");', "export const Fake = () => <div />;"].join(
+              "\n",
+            ),
+          },
+        ]),
+      ).toEqual([
+        "apps/dashboard/src/ts-bypasses.tsx:1 forbidden import radix-ui",
+        "apps/dashboard/src/ts-bypasses.tsx:2 forbidden import sonner",
+        "apps/dashboard/src/ts-bypasses.tsx:3 forbidden stylesheet @ui-sdk/core/web.css",
+        "apps/dashboard/src/ts-bypasses.tsx:5 forbidden import radix-ui",
+        "apps/dashboard/src/ts-bypasses.tsx:6 forbidden stylesheet @ui-sdk/core/web.css",
+        'apps/dashboard/src/ts-bypasses.tsx:7 hand-rolled ARIA widget role="dialog"',
+        "packages/ui/src/components/fake-dynamic.tsx:1 interactive primitive must import from @ui-sdk/react or @ui-sdk/core",
+        "packages/ui/src/components/fake-pkg-json.tsx:1 interactive primitive must import from @ui-sdk/react or @ui-sdk/core",
+        "packages/ui/src/components/fake-require.tsx:1 interactive primitive must import from @ui-sdk/react or @ui-sdk/core",
+      ]);
+
+      expect(
         inspectManifestEntries([
           {
             path: "package.json",
