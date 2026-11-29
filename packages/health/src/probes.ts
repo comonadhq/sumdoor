@@ -3,7 +3,7 @@ export type ProbeStatus = "ok" | "not_available" | "not_configured";
 export type ProbeResult = {
   readonly name: string;
   readonly status: ProbeStatus;
-  readonly latencyMs?: number;
+  readonly latencyMs: number;
 };
 
 export type HealthProbe = {
@@ -83,6 +83,14 @@ function supabaseJwksTarget(
   return `${base}/auth/v1/.well-known/jwks.json`;
 }
 
+async function drainResponse(res: Response): Promise<void> {
+  try {
+    await res.body?.cancel();
+  } catch {
+    return;
+  }
+}
+
 export function supabaseProbe(
   supabaseUrl: string | undefined,
   fetchImpl: FetchLike = fetch,
@@ -94,13 +102,17 @@ export function supabaseProbe(
       const target = supabaseJwksTarget(supabaseUrl, supabaseJwksUrl);
       if (target === null) return "not_configured";
       const res = await fetchImpl(target, { method: "GET", signal });
+      await drainResponse(res);
       return res.ok ? "ok" : "not_available";
     },
   };
 }
 
 async function isRestrictedSendingKey(res: Response): Promise<boolean> {
-  if (res.status !== 401) return false;
+  if (res.status !== 401) {
+    await drainResponse(res);
+    return false;
+  }
   try {
     const body: unknown = await res.json();
     return (
@@ -125,7 +137,10 @@ export function resendProbe(apiKey: string | undefined, fetchImpl: FetchLike = f
         headers: { authorization: `Bearer ${key}` },
         signal,
       });
-      if (res.ok) return "ok";
+      if (res.ok) {
+        await drainResponse(res);
+        return "ok";
+      }
       // Source: docs/DEPLOYMENT.md §5.1 (RESEND_API_KEY is a sending_access key restricted to mail.nech.ai).
       if (await isRestrictedSendingKey(res)) return "ok";
       return "not_available";
@@ -147,6 +162,7 @@ export function triggerProbe(
         headers: { authorization: `Bearer ${key}` },
         signal,
       });
+      await drainResponse(res);
       return res.ok ? "ok" : "not_available";
     },
   };
