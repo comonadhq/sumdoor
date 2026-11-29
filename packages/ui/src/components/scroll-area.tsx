@@ -44,8 +44,8 @@ function ScrollBar({ className, orientation = "vertical", ...props }: ScrollBarP
       data-slot="scroll-area-scrollbar"
       orientation={orientation}
       className={cn(
-        "invisible flex touch-none select-none p-px motion-safe:transition-colors data-hovering:visible data-scrolling:visible data-visible:visible",
-        orientation === "vertical" && "h-full w-2.5 border-l border-l-transparent",
+        "invisible flex touch-none select-none p-px motion-safe:transition-colors data-visible:visible",
+        orientation === "vertical" && "w-2.5 border-l border-l-transparent",
         orientation === "horizontal" && "h-2.5 flex-col border-t border-t-transparent",
         className,
       )}
