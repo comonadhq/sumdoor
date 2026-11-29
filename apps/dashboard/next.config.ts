@@ -12,6 +12,7 @@ const OAUTH_CONSENT_HEADERS = [
 const config: NextConfig = {
   agentRules: false,
   poweredByHeader: false,
+  skipTrailingSlashRedirect: true,
   async headers() {
     return [
       { source: "/oauth/authorize", headers: OAUTH_CONSENT_HEADERS },

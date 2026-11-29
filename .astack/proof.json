@@ -1,208 +1,264 @@
 {
   "version": 1,
-  "change": "B04/S1 Fly API packaging, health probes, pino and Sentry redaction, and Fly-Client-IP address rate limit",
-  "base": "160fb70f29fe9607fa80dd658b5c93cf7f9cedf6",
+  "change": "B04/S2 Vercel projects, website and Fumadocs shells, lane docs port, and privacy-preserving PostHog analytics",
+  "base": "2cf56563f62ce7e49be73d239130041f949ba01f",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "H-redaction",
+      "obligation": "V-vercel-docs",
       "modelRefs": [
-        "MissingFlyIpUncounted",
-        "OverLimitNeverResolvesBearer",
-        "DbDownNeverReady",
-        "NoSensitiveLeak"
+        "AnonymousRelayNeverPasses",
+        "MfaPendingRelayNeverPasses",
+        "FreshDashboardWritesNoStorage",
+        "FreshWebsiteWritesNoStorage",
+        "OptedOutWebsiteNeverEmits"
       ]
     },
     {
-      "path": "formal/b04-fly-api/*",
-      "obligation": "H-redaction",
+      "path": "formal/b04-vercel-docs/*",
+      "obligation": "V-vercel-docs",
       "modelRefs": [
-        "MissingFlyIpUncounted",
-        "OverLimitNeverResolvesBearer",
-        "DbDownNeverReady",
-        "NoSensitiveLeak"
+        "AnonymousRelayNeverPasses",
+        "MfaPendingRelayNeverPasses",
+        "FreshDashboardWritesNoStorage",
+        "FreshWebsiteWritesNoStorage",
+        "OptedOutWebsiteNeverEmits"
       ]
+    },
+    {
+      "path": ".gitignore",
+      "obligation": "V-vercel-docs",
+      "modelRefs": ["FreshWebsiteWritesNoStorage"]
     },
     {
       "path": "package.json",
-      "obligation": "H-redaction",
-      "modelRefs": ["NoSensitiveLeak"]
+      "obligation": "V-vercel-docs",
+      "modelRefs": ["FreshDashboardWritesNoStorage", "FreshWebsiteWritesNoStorage"]
     },
     {
       "path": "bun.lock",
-      "obligation": "H-redaction",
-      "modelRefs": ["NoSensitiveLeak"]
+      "obligation": "V-vercel-docs",
+      "modelRefs": ["FreshDashboardWritesNoStorage", "FreshWebsiteWritesNoStorage"]
     },
     {
       "path": "NOTICE.md",
-      "obligation": "H-redaction",
-      "modelRefs": ["NoSensitiveLeak"]
+      "obligation": "V-vercel-docs",
+      "modelRefs": ["FreshDashboardWritesNoStorage", "FreshWebsiteWritesNoStorage"]
     },
     {
       "path": "docs/DEPLOYMENT.md",
-      "obligation": "H-routes",
-      "modelRefs": ["DbDownNeverReady"]
-    },
-    {
-      "path": "docs/adr/0005-trigger-jobs-over-api-services-one-migration-runner-per-runtime-secrets.md",
-      "obligation": "H-routes",
-      "modelRefs": ["DbDownNeverReady"]
+      "obligation": "V-docs-port",
+      "modelRefs": ["FreshWebsiteWritesNoStorage"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "H-redaction",
+      "obligation": "V-vercel-docs",
       "modelRefs": [
-        "MissingFlyIpUncounted",
-        "OverLimitNeverResolvesBearer",
-        "DbDownNeverReady",
-        "NoSensitiveLeak"
+        "AnonymousRelayNeverPasses",
+        "MfaPendingRelayNeverPasses",
+        "FreshDashboardWritesNoStorage",
+        "FreshWebsiteWritesNoStorage",
+        "OptedOutWebsiteNeverEmits"
       ]
-    },
-    {
-      "path": "docs/adr/0028-the-rest-caller-rate-limit-counts-each-resolved-principal.md",
-      "obligation": "L-address-limit",
-      "modelRefs": ["MissingFlyIpUncounted", "OverLimitNeverResolvesBearer"]
     },
     {
       "path": "docs/product/blocks/B04.md",
-      "obligation": "H-routes",
+      "obligation": "V-vercel-docs",
       "modelRefs": [
-        "MissingFlyIpUncounted",
-        "OverLimitNeverResolvesBearer",
-        "DbDownNeverReady",
-        "NoSensitiveLeak"
+        "AnonymousRelayNeverPasses",
+        "FreshDashboardWritesNoStorage",
+        "FreshWebsiteWritesNoStorage"
       ]
     },
     {
-      "path": "docs/product/pending/alex-b04-s1-fly-api.md",
-      "obligation": "H-routes",
-      "modelRefs": ["DbDownNeverReady"]
+      "path": "docs/product/pending/alex-b04-s2-vercel-docs.md",
+      "obligation": "V-vercel-docs",
+      "modelRefs": ["FreshWebsiteWritesNoStorage"]
     },
     {
-      "path": "packages/health/*",
-      "obligation": "H-probes",
-      "modelRefs": ["DbDownNeverReady"]
+      "path": "tooling/stack/render.ts",
+      "obligation": "V-docs-port",
+      "modelRefs": ["FreshWebsiteWritesNoStorage"]
     },
     {
-      "path": "packages/health/src/*",
-      "obligation": "H-probes",
-      "modelRefs": ["DbDownNeverReady"]
+      "path": "tooling/stack/render.test.ts",
+      "obligation": "V-docs-port",
+      "modelRefs": ["FreshWebsiteWritesNoStorage"]
     },
     {
-      "path": "apps/api/package.json",
-      "obligation": "H-redaction",
-      "modelRefs": ["NoSensitiveLeak"]
+      "path": "tooling/stack/new.test.ts",
+      "obligation": "V-docs-port",
+      "modelRefs": ["FreshWebsiteWritesNoStorage"]
     },
     {
-      "path": ".dockerignore",
-      "obligation": "H-redaction",
-      "modelRefs": ["DbDownNeverReady"]
+      "path": "tooling/stack/app-ports.test.ts",
+      "obligation": "V-docs-port",
+      "modelRefs": ["FreshWebsiteWritesNoStorage"]
     },
     {
-      "path": "apps/api/Dockerfile",
-      "obligation": "H-redaction",
-      "modelRefs": ["DbDownNeverReady"]
+      "path": "apps/dashboard/package.json",
+      "obligation": "V-dashboard-analytics",
+      "modelRefs": ["FreshDashboardWritesNoStorage"]
     },
     {
-      "path": "apps/api/fly.toml",
-      "obligation": "H-redaction",
-      "modelRefs": ["DbDownNeverReady"]
+      "path": "apps/dashboard/tsconfig.json",
+      "obligation": "V-vercel-docs",
+      "modelRefs": ["FreshDashboardWritesNoStorage"]
     },
     {
-      "path": "apps/api/fly.preview.toml",
-      "obligation": "H-redaction",
-      "modelRefs": ["DbDownNeverReady"]
+      "path": "apps/dashboard/vercel.ts",
+      "obligation": "V-vercel-docs",
+      "modelRefs": ["FreshDashboardWritesNoStorage"]
     },
     {
-      "path": "apps/api/src/index.ts",
-      "obligation": "H-redaction",
-      "modelRefs": ["NoSensitiveLeak"]
+      "path": "apps/dashboard/next.config.ts",
+      "obligation": "V-relay-proxy",
+      "modelRefs": ["AnonymousRelayNeverPasses", "MfaPendingRelayNeverPasses"]
     },
     {
-      "path": "apps/api/src/index.test.ts",
-      "obligation": "H-routes",
-      "modelRefs": ["DbDownNeverReady"]
+      "path": "apps/dashboard/src/proxy.ts",
+      "obligation": "V-relay-proxy",
+      "modelRefs": ["AnonymousRelayNeverPasses", "MfaPendingRelayNeverPasses"]
     },
     {
-      "path": "apps/api/src/app.ts",
-      "obligation": "H-routes",
-      "modelRefs": ["DbDownNeverReady", "NoSensitiveLeak"]
+      "path": "apps/dashboard/src/proxy.test.ts",
+      "obligation": "V-relay-proxy",
+      "modelRefs": ["AnonymousRelayNeverPasses", "MfaPendingRelayNeverPasses"]
     },
     {
-      "path": "apps/api/src/app.test.ts",
-      "obligation": "H-routes",
-      "modelRefs": ["DbDownNeverReady"]
+      "path": "apps/dashboard/src/app/[locale]/layout.tsx",
+      "obligation": "V-dashboard-analytics",
+      "modelRefs": ["FreshDashboardWritesNoStorage"]
     },
     {
-      "path": "apps/api/src/instrument.ts",
-      "obligation": "H-redaction",
-      "modelRefs": ["NoSensitiveLeak"]
+      "path": "apps/dashboard/src/app/relay/[[...path]]/*",
+      "obligation": "V-relay-proxy",
+      "modelRefs": ["AnonymousRelayNeverPasses", "MfaPendingRelayNeverPasses"]
     },
     {
-      "path": "apps/api/src/logger.ts",
-      "obligation": "H-redaction",
-      "modelRefs": ["NoSensitiveLeak"]
+      "path": "apps/dashboard/src/components/analytics/*",
+      "obligation": "V-dashboard-analytics",
+      "modelRefs": ["FreshDashboardWritesNoStorage"]
     },
     {
-      "path": "apps/api/src/__tests__/logger-redaction.test.ts",
-      "obligation": "H-redaction",
-      "modelRefs": ["NoSensitiveLeak"]
+      "path": "apps/dashboard/e2e/screens/*",
+      "obligation": "V-vercel-docs",
+      "modelRefs": ["FreshWebsiteWritesNoStorage"]
     },
     {
-      "path": "apps/api/src/routes/health.ts",
-      "obligation": "H-routes",
-      "modelRefs": ["DbDownNeverReady"]
+      "path": "apps/website/package.json",
+      "obligation": "V-website-cookieless",
+      "modelRefs": ["FreshWebsiteWritesNoStorage", "OptedOutWebsiteNeverEmits"]
     },
     {
-      "path": "apps/api/src/routes/health.test.ts",
-      "obligation": "H-routes",
-      "modelRefs": ["DbDownNeverReady"]
+      "path": "apps/website/tsconfig.json",
+      "obligation": "V-vercel-docs",
+      "modelRefs": ["FreshWebsiteWritesNoStorage"]
     },
     {
-      "path": "apps/api/src/api/errors.ts",
-      "obligation": "H-redaction",
-      "modelRefs": ["NoSensitiveLeak"]
+      "path": "apps/website/vercel.ts",
+      "obligation": "V-vercel-docs",
+      "modelRefs": ["FreshWebsiteWritesNoStorage"]
     },
     {
-      "path": "apps/api/src/api/rate-limit.ts",
-      "obligation": "L-address-limit",
-      "modelRefs": ["MissingFlyIpUncounted", "OverLimitNeverResolvesBearer"]
+      "path": "apps/website/next.config.ts",
+      "obligation": "V-website-cookieless",
+      "modelRefs": ["FreshWebsiteWritesNoStorage"]
     },
     {
-      "path": "apps/api/src/api/rate-limit.test.ts",
-      "obligation": "L-address-limit",
-      "modelRefs": ["MissingFlyIpUncounted", "OverLimitNeverResolvesBearer"]
+      "path": "apps/website/src/app/*",
+      "obligation": "V-website-cookieless",
+      "modelRefs": ["FreshWebsiteWritesNoStorage", "OptedOutWebsiteNeverEmits"]
     },
     {
-      "path": "apps/api/src/rest/router.ts",
-      "obligation": "L-address-limit",
-      "modelRefs": ["MissingFlyIpUncounted", "OverLimitNeverResolvesBearer"]
+      "path": "apps/website/src/app/relay/[[...path]]/*",
+      "obligation": "V-relay-proxy",
+      "modelRefs": ["FreshWebsiteWritesNoStorage"]
+    },
+    {
+      "path": "apps/website/src/components/*",
+      "obligation": "V-website-cookieless",
+      "modelRefs": ["FreshWebsiteWritesNoStorage", "OptedOutWebsiteNeverEmits"]
+    },
+    {
+      "path": "apps/website/src/components/analytics/*",
+      "obligation": "V-website-cookieless",
+      "modelRefs": ["FreshWebsiteWritesNoStorage", "OptedOutWebsiteNeverEmits"]
+    },
+    {
+      "path": "apps/docs/*",
+      "obligation": "V-vercel-docs",
+      "modelRefs": ["FreshWebsiteWritesNoStorage"]
+    },
+    {
+      "path": "apps/docs/content/docs/*",
+      "obligation": "V-vercel-docs",
+      "modelRefs": ["FreshWebsiteWritesNoStorage"]
+    },
+    {
+      "path": "apps/docs/public/*",
+      "obligation": "V-vercel-docs",
+      "modelRefs": ["FreshWebsiteWritesNoStorage"]
+    },
+    {
+      "path": "apps/docs/src/*",
+      "obligation": "V-vercel-docs",
+      "modelRefs": ["FreshWebsiteWritesNoStorage"]
+    },
+    {
+      "path": "apps/docs/src/lib/*",
+      "obligation": "V-vercel-docs",
+      "modelRefs": ["FreshWebsiteWritesNoStorage"]
+    },
+    {
+      "path": "apps/docs/src/app/*",
+      "obligation": "V-vercel-docs",
+      "modelRefs": ["FreshWebsiteWritesNoStorage"]
+    },
+    {
+      "path": "apps/docs/src/app/(docs)/*",
+      "obligation": "V-vercel-docs",
+      "modelRefs": ["FreshWebsiteWritesNoStorage"]
+    },
+    {
+      "path": "apps/docs/src/app/(docs)/[[...slug]]/*",
+      "obligation": "V-vercel-docs",
+      "modelRefs": ["FreshWebsiteWritesNoStorage"]
+    },
+    {
+      "path": "apps/docs/src/app/api/search/*",
+      "obligation": "V-vercel-docs",
+      "modelRefs": ["FreshWebsiteWritesNoStorage"]
     }
   ],
   "domain": {
-    "context": "Agentic surface",
+    "context": "Access and tenancy",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "apps/api/src/api/rate-limit.ts",
-      "symbol": "addressRateLimit"
+      "path": "apps/dashboard/src/proxy.ts",
+      "symbol": "proxyRoute"
     },
-    "terms": ["Door", "Scope", "OAuth token"],
+    "terms": ["Door", "Space", "Scope"],
     "invariants": [
       {
-        "name": "MissingFlyIpUncounted",
-        "modelRef": "MissingFlyIpUncounted"
+        "name": "AnonymousRelayNeverPasses",
+        "modelRef": "AnonymousRelayNeverPasses"
       },
       {
-        "name": "OverLimitNeverResolvesBearer",
-        "modelRef": "OverLimitNeverResolvesBearer"
+        "name": "MfaPendingRelayNeverPasses",
+        "modelRef": "MfaPendingRelayNeverPasses"
       },
       {
-        "name": "DbDownNeverReady",
-        "modelRef": "DbDownNeverReady"
+        "name": "FreshDashboardWritesNoStorage",
+        "modelRef": "FreshDashboardWritesNoStorage"
       },
       {
-        "name": "NoSensitiveLeak",
-        "modelRef": "NoSensitiveLeak"
+        "name": "FreshWebsiteWritesNoStorage",
+        "modelRef": "FreshWebsiteWritesNoStorage"
+      },
+      {
+        "name": "OptedOutWebsiteNeverEmits",
+        "modelRef": "OptedOutWebsiteNeverEmits"
       }
     ],
     "adrs": [
@@ -212,8 +268,14 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b04-fly-api/spec-drift.json",
-      "criteria": ["H-probes", "H-routes", "H-redaction", "L-limit", "L-address-limit"]
+      "matrix": "formal/b04-vercel-docs/spec-drift.json",
+      "criteria": [
+        "V-vercel-docs",
+        "V-docs-port",
+        "V-relay-proxy",
+        "V-dashboard-analytics",
+        "V-website-cookieless"
+      ]
     }
   },
   "category": {
@@ -222,190 +284,169 @@
     },
     "objects": [
       {
-        "name": "ProbeStatus",
+        "name": "ProxyRoute",
         "link": {
-          "path": "packages/health/src/probes.ts",
-          "symbol": "ProbeStatus"
-        }
-      },
-      {
-        "name": "ProbeResult",
-        "link": {
-          "path": "packages/health/src/probes.ts",
-          "symbol": "ProbeResult"
+          "path": "apps/dashboard/src/proxy.ts",
+          "symbol": "ProxyRoute"
         }
       }
     ],
     "arrows": [
       {
-        "name": "scrubSensitiveText",
-        "from": "ProbeStatus",
-        "to": "ProbeStatus",
+        "name": "proxyRoute",
+        "from": "ProxyRoute",
+        "to": "ProxyRoute",
         "link": {
-          "path": "apps/api/src/logger.ts",
-          "symbol": "scrubSensitiveText"
-        },
-        "effects": []
-      },
-      {
-        "name": "scrubSensitiveValue",
-        "from": "ProbeResult",
-        "to": "ProbeResult",
-        "link": {
-          "path": "apps/api/src/logger.ts",
-          "symbol": "scrubSensitiveValue"
-        },
-        "effects": []
-      },
-      {
-        "name": "scrubSentryEvent",
-        "from": "ProbeResult",
-        "to": "ProbeResult",
-        "link": {
-          "path": "apps/api/src/instrument.ts",
-          "symbol": "scrubSentryEvent"
+          "path": "apps/dashboard/src/proxy.ts",
+          "symbol": "proxyRoute"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Exact structural equality on scrubbed strings, redacted JSON records, Sentry events, and HTTP responses; network probes and HTTP middleware are verified by executable controls.",
+    "equality": "Exact structural equality on ProxyRoute decisions, PostHog configuration records, storage snapshots, and origin sanitization.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "Independent pure scrubbers and health-probe helpers declare no custom composition, functor, or monad."
+        "reason": "Independent pure configuration and routing helpers declare no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "Independent pure scrubbers and health-probe helpers declare no custom composition, functor, or monad."
+        "reason": "Independent pure configuration and routing helpers declare no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "Independent pure scrubbers and health-probe helpers declare no custom composition, functor, or monad."
+        "reason": "Independent pure configuration and routing helpers declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "Independent pure scrubbers and health-probe helpers declare no custom composition, functor, or monad."
+        "reason": "Independent pure configuration and routing helpers declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "Independent pure scrubbers and health-probe helpers declare no custom composition, functor, or monad."
+        "reason": "Independent pure configuration and routing helpers declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "Independent pure scrubbers and health-probe helpers declare no custom composition, functor, or monad."
+        "reason": "Independent pure configuration and routing helpers declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "Independent pure scrubbers and health-probe helpers declare no custom composition, functor, or monad."
+        "reason": "Independent pure configuration and routing helpers declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "Independent pure scrubbers and health-probe helpers declare no custom composition, functor, or monad."
+        "reason": "Independent pure configuration and routing helpers declare no custom composition, functor, or monad."
       }
     ],
-    "typedWitness": "apps/api/src/__tests__/logger-redaction.test.ts"
+    "typedWitness": "apps/dashboard/src/proxy.test.ts"
   },
   "abstraction": {
-    "hides": "Regex and key-path redaction rules, Sentry SDK event structure, AbortController probe timeouts, and fixed-window IP counter maps.",
+    "hides": "PostHog SDK option validation, before_send opt-out filtering, localStorage error isolation, and Fumadocs MDX source compilation.",
     "callersKnow": [
-      "GET /health returns 200 with build SHA; GET /health/ready returns 503 when DB is unavailable; GET /health/dependencies probes Resend and Trigger.",
-      "Pino request logs and Sentry beforeSend events emit no planted email, currency or minor amount, account identifier, credential, or client IP.",
-      "POST/GET/PATCH/DELETE on /v1/* enforce 300 calls/min per Fly-Client-IP before bearerAuth runs and ignore X-Forwarded-For."
+      "Dashboard /relay/* requests require an authenticated MFA-satisfied session and pass through proxy.ts without a locale prefix.",
+      "Dashboard PostHog starts opted out with memory persistence and no autocapture; a fresh browser on /login holds no PostHog cookies or storage keys.",
+      "Website PostHog runs cookieless with person_profiles never and memory persistence, writes no cookies or storage on fresh load, shows the cookieless footer notice, and suppresses capture once opted out.",
+      "apps/docs serves the Fumadocs shell and /api/search index on NECH_DOCS_PORT (default 3503) and all three apps deploy to Vercel lhr1 with Fluid Compute and no forbidden env vars."
     ],
-    "deletionTest": "Deleting packages/health, apps/api/src/logger.ts, apps/api/src/instrument.ts, and addressRateLimit would remove Fly health/readiness probes, leak PII into logs and Sentry, and expose bearer resolution to unthrottled floods.",
+    "deletionTest": "Deleting the relay proxy rule, PostHog config builders, cookieless notice, or apps/docs shell would break authenticated dashboard analytics routing, leak storage or capture before consent, or remove docs.nech.ai.",
     "alternatives": [
       {
-        "name": "Key address rate limit on X-Forwarded-For",
-        "rejectedBecause": "ADR 0028 D3 forbids reading X-Forwarded-For because clients can spoof it; only Fly-Client-IP set by Fly proxy is trusted."
+        "name": "Exempt /relay/ prefix in apps/dashboard/src/proxy.ts config.matcher or use external next.config.ts rewrites",
+        "rejectedBecause": "AGENTS.md section 9 forbids prefix exemptions in config.matcher, and external Next.js beforeFiles rewrites forward same-origin Auth cookies upstream and discard rotated Set-Cookie headers; routing /relay inside proxyRoute into a header-scrubbing App Router handler preserves session and MFA checks while stripping cookies and authorization."
       },
       {
-        "name": "Use @sentry/bun 11.x",
-        "rejectedBecause": "@sentry/bun 11.x pulls in sentry FSL-1.1-Apache-2.0 and BlueOak-1.0.0 transitive dependencies that fail tooling/licenses.test.ts; @sentry/bun 10.78.0 is MIT."
+        "name": "Call posthog.opt_out_capturing() under cookieless_mode always",
+        "rejectedBecause": "posthog-js ignores opt_out_capturing() with a warning when cookieless_mode is always; gating posthog.init and returning null in before_send enforces website opt-out immediately and across reloads without writing storage on fresh load."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "apps/api/src/api/rate-limit.ts",
-          "symbol": "addressRateLimit"
+          "path": "apps/dashboard/src/proxy.ts",
+          "symbol": "proxyRoute"
         },
-        "modelAction": "CallWithoutFlyIp"
+        "modelAction": "RequestRelayUnauthenticated"
       },
       {
         "concrete": {
-          "path": "apps/api/src/api/rate-limit.ts",
-          "symbol": "addressRateLimit"
+          "path": "apps/dashboard/src/proxy.ts",
+          "symbol": "proxyRoute"
         },
-        "modelAction": "CallWithinLimit"
+        "modelAction": "RequestRelayMfaPending"
       },
       {
         "concrete": {
-          "path": "apps/api/src/api/rate-limit.ts",
-          "symbol": "addressRateLimit"
+          "path": "apps/dashboard/src/proxy.ts",
+          "symbol": "proxyRoute"
         },
-        "modelAction": "CallOverLimit"
+        "modelAction": "RequestRelayAuthenticated"
       },
       {
         "concrete": {
-          "path": "apps/api/src/api/rate-limit.ts",
-          "symbol": "addressRateLimit"
+          "path": "apps/dashboard/src/components/analytics/posthog-config.ts",
+          "symbol": "dashboardPostHogConfig"
         },
-        "modelAction": "AdvanceWindow"
+        "modelAction": "LoadDashboardFresh"
       },
       {
         "concrete": {
-          "path": "apps/api/src/routes/health.ts",
-          "symbol": "createHealthRouter"
+          "path": "apps/website/src/components/analytics/posthog-config.ts",
+          "symbol": "websitePostHogConfig"
         },
-        "modelAction": "ProbeReady"
+        "modelAction": "LoadWebsiteFresh"
+      },
+      {
+        "concrete": {
+          "path": "apps/website/src/components/analytics/posthog-config.ts",
+          "symbol": "writeWebsiteOptOut"
+        },
+        "modelAction": "OptOutWebsite"
       }
     ],
     "omitted": [
-      "Hosted nech_api select 1 over IPv6 with verify-full and bundled Supabase CA certificate stay in B04/S4 after the first hosted migrate sets the nech_api password (ADR 0005 D5).",
-      "Wall-clock 60-second window arithmetic and full regex redaction edge cases are checked in Bun unit tests."
+      "PostHog EU server-side daily hash rotation and Vercel App Router /relay execution are verified by live production deploys and Playwright fresh-browser checks."
     ]
   },
   "model": {
-    "module": "formal/b04-fly-api/FlyApiGuard.tla",
-    "config": "formal/b04-fly-api/FlyApiGuard.cfg",
+    "module": "formal/b04-vercel-docs/VercelDocsGuard.tla",
+    "config": "formal/b04-vercel-docs/VercelDocsGuard.cfg",
     "dependencies": [],
     "bounds": [
-      "Two distinct Fly-Client-IP addresses plus missing-header calls with MaxCalls = 2 scaling the 300-call window.",
-      "Single DB availability flag and single sensitive-leak flag across health probes and rate-limit decisions."
+      "Three dashboard authentication states (anonymous, mfa_pending, authenticated) and boolean flags for relay passage, browser storage writes, website opt-out state, and event emission."
     ],
     "fairness": [],
     "invariants": [
       "TypeOK",
-      "MissingFlyIpUncounted",
-      "OverLimitNeverResolvesBearer",
-      "DbDownNeverReady",
-      "NoSensitiveLeak"
+      "AnonymousRelayNeverPasses",
+      "MfaPendingRelayNeverPasses",
+      "FreshDashboardWritesNoStorage",
+      "FreshWebsiteWritesNoStorage",
+      "OptedOutWebsiteNeverEmits"
     ],
     "properties": []
   },
   "negative": {
-    "file": "formal/b04-fly-api/FlyApiGuard.tla",
-    "action": "CallOverLimit",
-    "original": "bearerResolved' = FALSE",
-    "replacement": "bearerResolved' = TRUE",
-    "defect": "Refusing an over-limit Fly-Client-IP still invokes bearer resolution.",
+    "file": "formal/b04-vercel-docs/VercelDocsGuard.tla",
+    "action": "RequestRelayUnauthenticated",
+    "original": "relayPassed' = FALSE",
+    "replacement": "relayPassed' = TRUE",
+    "defect": "Unauthenticated requests to /relay bypass session gating.",
     "expect": {
       "kind": "invariant",
-      "name": "OverLimitNeverResolvesBearer"
+      "name": "AnonymousRelayNeverPasses"
     }
   },
   "limits": [
-    "Finite safety model scales the 300-call address limit to MaxCalls = 2 and checks bearer-short-circuiting, missing-header non-counting, readiness safety, and leak freedom.",
-    "Regex redaction, Sentry beforeSend scrubbing, AbortController timeouts, and Docker/Fly manifest checks are verified by Bun runtime tests.",
-    "Live Fly deploy to nech-api (lhr), suspend-to-wake (0.539 s), api.nech.ai TLS, and lhr IPv6 pg_isready reachability with IPv4 add-on off were verified on 2026-11-29; nech_api select 1 verifies in B04/S4."
+    "Finite safety model verifies dashboard /relay session and MFA gating, zero fresh-load browser storage writes, and website opt-out suppression.",
+    "Fumadocs search indexing, CSS layout across light/dark 1440/390 viewports, and Vercel production deploys were verified live with Playwright and HTTP probes on 2026-11-29."
   ]
 }

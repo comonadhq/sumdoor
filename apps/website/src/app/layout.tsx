@@ -4,12 +4,29 @@ import { GeistSans } from "geist/font/sans";
 import type { Metadata } from "next";
 import { ThemeProvider } from "next-themes";
 import type { ReactNode } from "react";
+import { WebsitePostHogProvider } from "../components/analytics/posthog-provider";
 import { SiteFooter } from "../components/footer";
 import { SiteHeader } from "../components/header";
 
 export const metadata: Metadata = {
-  title: "Nech",
-  description: "Personal finance across every account, currency and country.",
+  metadataBase: new URL("https://nech.ai"),
+  title: "Nech — Agent-first personal finance",
+  description:
+    "Coming soon. An agent-first, multi-currency personal finance system across dashboard, REST API, MCP and CLI.",
+  openGraph: {
+    title: "Nech — Agent-first personal finance",
+    description:
+      "Coming soon. An agent-first, multi-currency personal finance system across dashboard, REST API, MCP and CLI.",
+    url: "https://nech.ai",
+    siteName: "Nech",
+    type: "website",
+  },
+  twitter: {
+    card: "summary",
+    title: "Nech — Agent-first personal finance",
+    description:
+      "Coming soon. An agent-first, multi-currency personal finance system across dashboard, REST API, MCP and CLI.",
+  },
   icons: {
     icon: [
       { url: "/icon.svg", type: "image/svg+xml", media: "(prefers-color-scheme: light)" },
@@ -34,6 +51,7 @@ export default function RootLayout({ children }: { readonly children: ReactNode 
           enableSystem
           disableTransitionOnChange
         >
+          <WebsitePostHogProvider />
           <SiteHeader />
           <div className="flex-1">{children}</div>
           <SiteFooter />

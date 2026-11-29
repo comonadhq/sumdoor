@@ -303,6 +303,12 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `apps/api/src/__tests__/logger-redaction.test.ts` is their compiled typed witness.
 > They use structural equality and introduce no custom composition, functor, or monad.
 
+> **Note 2026-11-29, B04/S2 — Vercel projects, website and Fumadocs shells, and privacy-preserving analytics.**
+> Source: B04/S2, #191 and `formal/b04-vercel-docs/contract.md`.
+> `proxyRoute`, `dashboardPostHogConfig`, and `websitePostHogConfig` are pure functions without I/O effects.
+> `apps/dashboard/src/proxy.test.ts` is their compiled typed witness.
+> They use structural equality and introduce no custom composition, functor, or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -432,6 +438,12 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > `addressRateLimit`, `createHealthRouter`, `createApiLogger`, and `scrubSentryEvent` correspond to `CallWithoutFlyIp`, `CallWithinLimit`, `CallOverLimit`, `AdvanceWindow`, and `ProbeReady`, and preserve `MissingFlyIpUncounted`, `OverLimitNeverResolvesBearer`, `DbDownNeverReady`, and `NoSensitiveLeak`.
 > `formal/b04-fly-api/FlyApiGuard.tla`, `formal/b04-fly-api/FlyApiGuard.cfg`, and `formal/b04-fly-api/spec-drift.json` record the finite correspondence and controls.
 > ADR 0028 D3, ADR 0005 D1, D5, and D8, and ADR 0022 D8 govern the address rate limit, Fly packaging, health probes, and telemetry redaction; §D4 above ratified those records, which stay Proposed.
+
+> **Note 2026-11-29, B04/S2 — Vercel projects, website and Fumadocs shells, and privacy-preserving analytics.**
+> Source: B04/S2, #191 and `formal/b04-vercel-docs/contract.md`.
+> `proxyRoute`, `dashboardPostHogConfig`, `websitePostHogConfig`, and `writeWebsiteOptOut` correspond to `RequestRelayUnauthenticated`, `RequestRelayMfaPending`, `RequestRelayAuthenticated`, `LoadDashboardFresh`, `LoadWebsiteFresh`, and `OptOutWebsite`, and preserve `AnonymousRelayNeverPasses`, `MfaPendingRelayNeverPasses`, `FreshDashboardWritesNoStorage`, `FreshWebsiteWritesNoStorage`, and `OptedOutWebsiteNeverEmits`.
+> `formal/b04-vercel-docs/VercelDocsGuard.tla`, `formal/b04-vercel-docs/VercelDocsGuard.cfg`, and `formal/b04-vercel-docs/spec-drift.json` record the finite correspondence and controls.
+> ADR 0022 D6 and ADR 0005 D6 govern browser analytics posture and Vercel per-runtime secrets; §D4 above ratified those records, which stay Proposed.
 
 The candidate and input comparisons represent evidence drift.
 The before and after inventories represent the preservation duty of §D6.
