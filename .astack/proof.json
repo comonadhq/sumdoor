@@ -370,7 +370,7 @@
       }
     ],
     "omitted": [
-      "Live Fly lhr IPv6 pg_isready reachability probe, first fly deploy, and api.nech.ai TLS certificate remain for owner execution on Day 2-3.",
+      "Hosted nech_api select 1 over IPv6 with verify-full and bundled Supabase CA certificate stay in B04/S4 after the first hosted migrate sets the nech_api password (ADR 0005 D5).",
       "Wall-clock 60-second window arithmetic and full regex redaction edge cases are checked in Bun unit tests."
     ]
   },
@@ -406,6 +406,6 @@
   "limits": [
     "Finite safety model scales the 300-call address limit to MaxCalls = 2 and checks bearer-short-circuiting, missing-header non-counting, readiness safety, and leak freedom.",
     "Regex redaction, Sentry beforeSend scrubbing, AbortController timeouts, and Docker/Fly manifest checks are verified by Bun runtime tests.",
-    "Live Fly deploy and IPv6 Supabase probe (B04/S1 steps 3c and 3d) run once the owner creates the Fly app and Supabase project."
+    "Live Fly deploy to nech-api (lhr), suspend-to-wake (0.539 s), api.nech.ai TLS, and lhr IPv6 pg_isready reachability with IPv4 add-on off were verified on 2026-11-29; nech_api select 1 verifies in B04/S4."
   ]
 }

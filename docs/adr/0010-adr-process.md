@@ -431,7 +431,7 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > Source: B04/S1, #190 and `formal/b04-fly-api/contract.md`.
 > `addressRateLimit`, `createHealthRouter`, `createApiLogger`, and `scrubSentryEvent` correspond to `CallWithoutFlyIp`, `CallWithinLimit`, `CallOverLimit`, `AdvanceWindow`, and `ProbeReady`, and preserve `MissingFlyIpUncounted`, `OverLimitNeverResolvesBearer`, `DbDownNeverReady`, and `NoSensitiveLeak`.
 > `formal/b04-fly-api/FlyApiGuard.tla`, `formal/b04-fly-api/FlyApiGuard.cfg`, and `formal/b04-fly-api/spec-drift.json` record the finite correspondence and controls.
-> ADR 0028 D3 and ADR 0005 D1 govern the address rate limit and Fly packaging; §D4 above ratified ADR 0028 and ADR 0005, which stay Proposed.
+> ADR 0028 D3, ADR 0005 D1, D5, and D8, and ADR 0022 D8 govern the address rate limit, Fly packaging, health probes, and telemetry redaction; §D4 above ratified those records, which stay Proposed.
 
 The candidate and input comparisons represent evidence drift.
 The before and after inventories represent the preservation duty of §D6.
