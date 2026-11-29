@@ -1,10 +1,11 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { Writable } from "node:stream";
-import type * as Sentry from "@sentry/bun";
+import * as Sentry from "@sentry/bun";
 import { Hono } from "hono";
 import { requestId } from "hono/request-id";
+import { doorError, logAndRedactUnhandled } from "../api/errors";
 import { scrubSentryEvent, shouldInitSentry } from "../instrument";
 import {
   createApiLogger,
@@ -218,5 +219,33 @@ describe("Logger and Sentry redaction (B04/S1, DZ-81) [control:H-redaction]", ()
     expect(previewToml).toContain("internal_port = 3502");
     expect(previewToml).toContain('auto_stop_machines = "stop"');
     expect(previewToml).toContain("min_machines_running = 0");
+  });
+
+  test("unhandled 500 errors invoke Sentry.captureException while mapped DoorErrors do not", () => {
+    const capture = spyOn(Sentry, "captureException").mockImplementation(() => "event-id");
+    const errLog = spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const expected = doorError({ code: "FORBIDDEN" });
+      logAndRedactUnhandled(expected, {
+        requestId: "req-403",
+        path: "/v1/profile",
+        type: "GET",
+        principalKind: "user",
+      });
+      expect(capture).not.toHaveBeenCalled();
+
+      const boom = new Error(`DB crash for ${PLANTED.email}`);
+      logAndRedactUnhandled(boom, {
+        requestId: "req-500",
+        path: "/v1/profile",
+        type: "GET",
+        principalKind: "user",
+      });
+      expect(capture).toHaveBeenCalledTimes(1);
+      expect(capture).toHaveBeenCalledWith(boom, { tags: { requestId: "req-500" } });
+    } finally {
+      capture.mockRestore();
+      errLog.mockRestore();
+    }
   });
 });

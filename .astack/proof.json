@@ -159,6 +159,11 @@
       "modelRefs": ["DbDownNeverReady"]
     },
     {
+      "path": "apps/api/src/api/errors.ts",
+      "obligation": "H-redaction",
+      "modelRefs": ["NoSensitiveLeak"]
+    },
+    {
       "path": "apps/api/src/api/rate-limit.ts",
       "obligation": "L-address-limit",
       "modelRefs": ["MissingFlyIpUncounted", "OverLimitNeverResolvesBearer"]

@@ -125,6 +125,17 @@ export function scrubSentryEvent<T extends Sentry.Event>(event: T): T {
   return next;
 }
 
+export function captureUnhandledException(
+  error: unknown,
+  context: { readonly requestId: string; readonly sqlstate?: string | null },
+): void {
+  const tags: Record<string, string> = { requestId: context.requestId };
+  if (context.sqlstate !== undefined && context.sqlstate !== null) {
+    tags.sqlstate = context.sqlstate;
+  }
+  Sentry.captureException(error, { tags });
+}
+
 export function initInstrumentation(env: SentryEnv): boolean {
   if (!shouldInitSentry(env)) return false;
   Sentry.init({
