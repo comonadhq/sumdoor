@@ -236,7 +236,7 @@
   "abstraction": {
     "hides": "Pure FIPS 180-4 SHA-256 hashing, NFKC/control-character normalisation, Drizzle minorUnits() driver-function verification, and TypeScript AST boundary scans behind @nech/ledger/fingerprint and tooling/boundaries.test.ts.",
     "callersKnow": [
-      "Every money column across the eleven B07 derived tables is named *_minor and mapped through minorUnits(), never raw bigint or numeric(10,2).",
+      "Every money column across the eleven B07 public derived tables plus private.account_identifiers is named *_minor and mapped through minorUnits(), never raw bigint or numeric(10,2).",
       "fingerprint() returns a deterministic 64-char lower-case SHA-256 hex digest over U+001F-joined normalized parts, or null when description normalises empty.",
       "packages/ledger stays free of I/O, DB clients, Supabase, clock, env, and randomness, admitting only type-only @nech/db/vocabularies imports."
     ],
