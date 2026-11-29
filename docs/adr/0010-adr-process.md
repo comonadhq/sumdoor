@@ -291,7 +291,7 @@ They use structural equality and introduce no custom composition, functor, or mo
 
 > **Note 2026-11-29, S0 — UI SDK interactive primitive standardization and AST gate (DZ-101, ADR 0029).**
 > Source: DZ-101, ADR 0029 and `formal/ui-sdk/contract.md`.
-> `inspectManifests`, `inspectSourceFiles`, `inspectGlobalsCss`, and `inspectUiSdk` map a `UiSdkRepoRoot` path to ordered `UiSdkFindings` over manifests, source ASTs, and `globals.css`.
+> `inspectManifestEntries`, `inspectSourceEntries`, `inspectAllowlistFiles`, and `inspectGlobalsCssText` map parsed manifest entries, source AST texts, component filename lists, and `globals.css` text to ordered `UiSdkFindings` without I/O effects; `inspectManifests`, `inspectSourceFiles`, `inspectGlobalsCss`, and `inspectUiSdk` provide the filesystem shell.
 > `tooling/lint/ui-sdk.test.ts` is the compiled typed witness.
 > The selected model is `formal/ui-sdk/UiSdkGate.tla` with `formal/ui-sdk/UiSdkGate.cfg`, checking `ManifestsClean`, `PrimitivesBacked`, `ControlsUsePrimitives`, and `LayerOrderValid`.
 > `formal/ui-sdk/spec-drift.json` links the implementation controls.
@@ -417,7 +417,7 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 
 > **Note 2026-11-29, S0 — UI SDK interactive primitive standardization and AST gate (DZ-101, ADR 0029).**
 > Source: DZ-101, ADR 0029 and `formal/ui-sdk/contract.md`.
-> `inspectManifests`, `inspectSourceFiles`, and `inspectGlobalsCss` correspond to `AddManifestPackage`, `UpdatePrimitive`, `UpdateCallerControl`, and `UpdateGlobalsLayer`, and preserve `ManifestsClean`, `PrimitivesBacked`, `ControlsUsePrimitives`, and `LayerOrderValid`.
+> `inspectManifestEntries`, `inspectSourceEntries`, and `inspectGlobalsCssText` correspond to `AddManifestPackage`, `UpdatePrimitive`, `UpdateCallerControl`, and `UpdateGlobalsLayer`, and preserve `ManifestsClean`, `PrimitivesBacked`, `ControlsUsePrimitives`, and `LayerOrderValid`.
 > `formal/ui-sdk/UiSdkGate.tla`, `formal/ui-sdk/UiSdkGate.cfg`, and `formal/ui-sdk/spec-drift.json` record the finite correspondence and controls.
 > ADR 0007 D1, ADR 0007 D3, ADR 0007 D7, and ADR 0029 D1–D3 govern UI SDK adoption, stylesheet layering, and the AST gate; §D4 above ratified those records, which stay Proposed.
 

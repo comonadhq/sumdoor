@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { parseSync } from "oxc-parser";
 
 // Source: DZ-101, ADR 0029 D1–D3; docs/product/design-system.md §9.
@@ -61,8 +61,16 @@ export const NON_PRIMITIVE_COMPONENTS = new Set([
   "table.tsx",
 ]);
 
+export const REQUIRED_UI_SDK_PACKAGES = ["@ui-sdk/core", "@ui-sdk/react"] as const;
+
 export type UiSdkRepoRoot = string;
 export type UiSdkFindings = readonly string[];
+export type UiSdkManifestEntry = { readonly path: string; readonly data: unknown };
+export type UiSdkSourceEntry = { readonly path: string; readonly text: string };
+export type UiSdkCssEntry = { readonly path: string; readonly text: string };
+export type UiSdkManifestEntries = readonly UiSdkManifestEntry[];
+export type UiSdkSourceEntries = readonly UiSdkSourceEntry[];
+export type UiSdkComponentFiles = readonly string[];
 
 type AstNode = { type?: unknown; start?: unknown; [key: string]: unknown };
 
@@ -204,8 +212,12 @@ export function listUiCodeFiles(repo: UiSdkRepoRoot): string[] {
   return UI_SDK_SOURCE_ROOTS.flatMap((root) => {
     const dir = join(repo, root);
     if (!existsSync(dir)) return [];
-    return readdirSync(dir, { recursive: true, encoding: "utf8" })
-      .map((rel) => `${root}/${rel}`)
+    return readdirSync(dir, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => {
+        const rel = relative(dir, join(entry.parentPath, entry.name)).replaceAll("\\", "/");
+        return `${root}/${rel}`;
+      })
       .filter((file) => CODE_FILE.test(file) && !TEST_FILE.test(file));
   }).sort();
 }
@@ -230,10 +242,9 @@ function recordKeys(value: unknown): string[] {
   return isRecord(value) ? Object.keys(value) : [];
 }
 
-export function inspectManifests(repo: UiSdkRepoRoot): UiSdkFindings {
+export function inspectManifestEntries(entries: UiSdkManifestEntries): UiSdkFindings {
   const issues: string[] = [];
-  for (const manifest of listManifests(repo)) {
-    const parsed: unknown = JSON.parse(readFileSync(join(repo, manifest), "utf8"));
+  for (const { path: manifest, data: parsed } of entries) {
     if (!isRecord(parsed)) continue;
     const sections: [string, unknown][] = [
       ["dependencies", parsed.dependencies],
@@ -241,9 +252,15 @@ export function inspectManifests(repo: UiSdkRepoRoot): UiSdkFindings {
       ["peerDependencies", parsed.peerDependencies],
       ["optionalDependencies", parsed.optionalDependencies],
       ["overrides", parsed.overrides],
+      ["resolutions", parsed.resolutions],
     ];
     if (isRecord(parsed.workspaces)) {
       sections.push(["workspaces.catalog", parsed.workspaces.catalog]);
+      if (isRecord(parsed.workspaces.catalogs)) {
+        for (const [catalogName, table] of Object.entries(parsed.workspaces.catalogs)) {
+          sections.push([`workspaces.catalogs.${catalogName}`, table]);
+        }
+      }
     }
     for (const [section, table] of sections) {
       for (const name of recordKeys(table)) {
@@ -252,14 +269,54 @@ export function inspectManifests(repo: UiSdkRepoRoot): UiSdkFindings {
         }
       }
     }
+    if (manifest === "package.json") {
+      const catalog =
+        isRecord(parsed.workspaces) && isRecord(parsed.workspaces.catalog)
+          ? parsed.workspaces.catalog
+          : undefined;
+      for (const pkg of REQUIRED_UI_SDK_PACKAGES) {
+        const version = catalog?.[pkg];
+        if (typeof version !== "string" || version.trim().length === 0) {
+          issues.push(`${manifest} (workspaces.catalog) missing required package ${pkg}`);
+        }
+      }
+    }
+    if (manifest === "packages/ui/package.json") {
+      const deps = isRecord(parsed.dependencies) ? parsed.dependencies : undefined;
+      for (const pkg of REQUIRED_UI_SDK_PACKAGES) {
+        if (deps?.[pkg] !== "catalog:") {
+          issues.push(`${manifest} (dependencies) missing catalog dependency ${pkg}`);
+        }
+      }
+    }
   }
-  return issues;
+  return issues.sort();
 }
 
-export function inspectSourceFiles(repo: UiSdkRepoRoot): UiSdkFindings {
+export function inspectManifests(repo: UiSdkRepoRoot): UiSdkFindings {
+  const entries: UiSdkManifestEntry[] = listManifests(repo).map((path) => ({
+    path,
+    data: JSON.parse(readFileSync(join(repo, path), "utf8")),
+  }));
+  return inspectManifestEntries(entries);
+}
+
+export function inspectAllowlistFiles(componentFiles: UiSdkComponentFiles): UiSdkFindings {
+  const present = new Set(componentFiles);
   const issues: string[] = [];
-  for (const file of listUiCodeFiles(repo)) {
-    const text = readFileSync(join(repo, file), "utf8");
+  for (const name of NON_PRIMITIVE_COMPONENTS) {
+    if (!present.has(name)) {
+      issues.push(
+        `packages/ui/src/components/${name}: missing allowlisted non-primitive component`,
+      );
+    }
+  }
+  return issues.sort();
+}
+
+export function inspectSourceEntries(entries: UiSdkSourceEntries): UiSdkFindings {
+  const issues: string[] = [];
+  for (const { path: file, text } of entries) {
     const { program, errors } = parseSync(file, text, {
       lang: langFor(file),
       sourceType: "module",
@@ -387,25 +444,45 @@ export function inspectSourceFiles(repo: UiSdkRepoRoot): UiSdkFindings {
   return issues.sort();
 }
 
-export function inspectGlobalsCss(repo: UiSdkRepoRoot): UiSdkFindings {
-  const rel = "packages/ui/src/styles/globals.css";
-  const path = join(repo, rel);
-  if (!existsSync(path)) return [`${rel}: missing stylesheet`];
-  const css = readFileSync(path, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+export function inspectSourceFiles(repo: UiSdkRepoRoot): UiSdkFindings {
+  const entries: UiSdkSourceEntry[] = listUiCodeFiles(repo).map((path) => ({
+    path,
+    text: readFileSync(join(repo, path), "utf8"),
+  }));
+  const issues = [...inspectSourceEntries(entries)];
+  const componentDir = join(repo, "packages/ui/src/components");
+  if (existsSync(componentDir)) {
+    const componentFiles = readdirSync(componentDir, { withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => entry.name);
+    issues.push(...inspectAllowlistFiles(componentFiles));
+  }
+  return issues.sort();
+}
+
+export function inspectGlobalsCssText(entry: UiSdkCssEntry): UiSdkFindings {
+  const css = entry.text.replace(/\/\*[\s\S]*?\*\//g, "");
   const issues: string[] = [];
   const layerMatch = /@layer\s+ui-sdk\s*;/.exec(css);
   const tailwindMatch = /@import\s+["']tailwindcss["']\s*;/.exec(css);
   if (layerMatch === null) {
-    issues.push(`${rel}: missing @layer ui-sdk; declaration`);
+    issues.push(`${entry.path}: missing @layer ui-sdk; declaration`);
   } else if (tailwindMatch !== null && layerMatch.index > tailwindMatch.index) {
-    issues.push(`${rel}: @layer ui-sdk; must appear before @import "tailwindcss";`);
+    issues.push(`${entry.path}: @layer ui-sdk; must appear before @import "tailwindcss";`);
   }
   if (
     /@import\s+(?:url\(\s*)?["']?@ui-sdk\/[^\s"')]+?\.css(?:[?#][^\s"')]*)?["']?\s*\)?/.test(css)
   ) {
-    issues.push(`${rel}: must not import @ui-sdk/core/web.css`);
+    issues.push(`${entry.path}: must not import @ui-sdk/core/web.css`);
   }
   return issues;
+}
+
+export function inspectGlobalsCss(repo: UiSdkRepoRoot): UiSdkFindings {
+  const path = "packages/ui/src/styles/globals.css";
+  const fullPath = join(repo, path);
+  if (!existsSync(fullPath)) return [`${path}: missing stylesheet`];
+  return inspectGlobalsCssText({ path, text: readFileSync(fullPath, "utf8") });
 }
 
 export function inspectUiSdk(repo: UiSdkRepoRoot): UiSdkFindings {

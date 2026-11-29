@@ -49,6 +49,11 @@
       "modelRefs": ["PrimitivesBacked"]
     },
     {
+      "path": "packages/ui/src/lib/*",
+      "obligation": "UI-SDK-PRIMITIVES",
+      "modelRefs": ["PrimitivesBacked"]
+    },
+    {
       "path": "packages/ui/src/styles/*",
       "obligation": "UI-SDK-LAYER",
       "modelRefs": ["LayerOrderValid"]
@@ -162,10 +167,31 @@
     },
     "objects": [
       {
-        "name": "UiSdkRepoRoot",
+        "name": "UiSdkManifestEntries",
         "link": {
           "path": "tooling/lint/ui-sdk.ts",
-          "symbol": "UiSdkRepoRoot"
+          "symbol": "UiSdkManifestEntries"
+        }
+      },
+      {
+        "name": "UiSdkSourceEntries",
+        "link": {
+          "path": "tooling/lint/ui-sdk.ts",
+          "symbol": "UiSdkSourceEntries"
+        }
+      },
+      {
+        "name": "UiSdkComponentFiles",
+        "link": {
+          "path": "tooling/lint/ui-sdk.ts",
+          "symbol": "UiSdkComponentFiles"
+        }
+      },
+      {
+        "name": "UiSdkCssEntry",
+        "link": {
+          "path": "tooling/lint/ui-sdk.ts",
+          "symbol": "UiSdkCssEntry"
         }
       },
       {
@@ -178,42 +204,42 @@
     ],
     "arrows": [
       {
-        "name": "inspectManifests",
-        "from": "UiSdkRepoRoot",
+        "name": "inspectManifestEntries",
+        "from": "UiSdkManifestEntries",
         "to": "UiSdkFindings",
         "link": {
           "path": "tooling/lint/ui-sdk.ts",
-          "symbol": "inspectManifests"
+          "symbol": "inspectManifestEntries"
         },
         "effects": []
       },
       {
-        "name": "inspectSourceFiles",
-        "from": "UiSdkRepoRoot",
+        "name": "inspectSourceEntries",
+        "from": "UiSdkSourceEntries",
         "to": "UiSdkFindings",
         "link": {
           "path": "tooling/lint/ui-sdk.ts",
-          "symbol": "inspectSourceFiles"
+          "symbol": "inspectSourceEntries"
         },
         "effects": []
       },
       {
-        "name": "inspectGlobalsCss",
-        "from": "UiSdkRepoRoot",
+        "name": "inspectAllowlistFiles",
+        "from": "UiSdkComponentFiles",
         "to": "UiSdkFindings",
         "link": {
           "path": "tooling/lint/ui-sdk.ts",
-          "symbol": "inspectGlobalsCss"
+          "symbol": "inspectAllowlistFiles"
         },
         "effects": []
       },
       {
-        "name": "inspectUiSdk",
-        "from": "UiSdkRepoRoot",
+        "name": "inspectGlobalsCssText",
+        "from": "UiSdkCssEntry",
         "to": "UiSdkFindings",
         "link": {
           "path": "tooling/lint/ui-sdk.ts",
-          "symbol": "inspectUiSdk"
+          "symbol": "inspectGlobalsCssText"
         },
         "effects": []
       }
@@ -282,28 +308,28 @@
       {
         "concrete": {
           "path": "tooling/lint/ui-sdk.ts",
-          "symbol": "inspectManifests"
+          "symbol": "inspectManifestEntries"
         },
         "modelAction": "AddManifestPackage"
       },
       {
         "concrete": {
           "path": "tooling/lint/ui-sdk.ts",
-          "symbol": "inspectSourceFiles"
+          "symbol": "inspectSourceEntries"
         },
         "modelAction": "UpdatePrimitive"
       },
       {
         "concrete": {
           "path": "tooling/lint/ui-sdk.ts",
-          "symbol": "inspectSourceFiles"
+          "symbol": "inspectSourceEntries"
         },
         "modelAction": "UpdateCallerControl"
       },
       {
         "concrete": {
           "path": "tooling/lint/ui-sdk.ts",
-          "symbol": "inspectGlobalsCss"
+          "symbol": "inspectGlobalsCssText"
         },
         "modelAction": "UpdateGlobalsLayer"
       }

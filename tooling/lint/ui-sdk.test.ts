@@ -11,8 +11,12 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import {
+  inspectAllowlistFiles,
   inspectGlobalsCss,
+  inspectGlobalsCssText,
+  inspectManifestEntries,
   inspectManifests,
+  inspectSourceEntries,
   inspectSourceFiles,
   inspectUiSdk,
   listUiCodeFiles,
@@ -83,15 +87,32 @@ describe("UI SDK standardization gate (DZ-101, ADR 0029)", () => {
   });
 
   test("[control:UI-SDK-CONTROLS] planted legacy packages, bare controls, asChild, hand-rolled widget roles, unbacked primitives, and bad layer order red the gate; hidden inputs pass", () => {
+    const allowlistStubs = Object.fromEntries(
+      [...NON_PRIMITIVE_COMPONENTS].map((name) => [
+        `packages/ui/src/components/${name}`,
+        "export const Stub = () => <span />;",
+      ]),
+    );
     const repo = plantRepo({
+      ...allowlistStubs,
       "package.json": JSON.stringify({
         workspaces: {
-          catalog: { "radix-ui": "1.0.0", sonner: "2.0.0", "tw-animate-css": "1.0.0" },
+          catalog: {
+            "@ui-sdk/core": "0.1.0-beta.20",
+            "@ui-sdk/react": "0.1.0-beta.20",
+            "radix-ui": "1.0.0",
+            sonner: "2.0.0",
+            "tw-animate-css": "1.0.0",
+          },
         },
         overrides: { "@radix-ui/react-dialog": "1.0.0" },
       }),
       "packages/ui/package.json": JSON.stringify({
-        dependencies: { cmdk: "1.0.0" },
+        dependencies: {
+          "@ui-sdk/core": "catalog:",
+          "@ui-sdk/react": "catalog:",
+          cmdk: "1.0.0",
+        },
       }),
       "packages/ui/src/styles/globals.css": [
         '@import "tailwindcss";',
@@ -163,124 +184,204 @@ describe("UI SDK standardization gate (DZ-101, ADR 0029)", () => {
         "packages/ui/src/styles/globals.css: must not import @ui-sdk/core/web.css",
       ]);
 
-      const urlRepo = plantRepo({
-        "packages/ui/src/styles/globals.css": [
-          "@layer ui-sdk;",
-          '@import "tailwindcss";',
-          '@import url("@ui-sdk/core/dist/web.css");',
-        ].join("\n"),
-      });
-      try {
-        expect(inspectGlobalsCss(urlRepo)).toEqual([
-          "packages/ui/src/styles/globals.css: must not import @ui-sdk/core/web.css",
-        ]);
-      } finally {
-        rmSync(urlRepo, { recursive: true, force: true });
-      }
+      expect(
+        inspectGlobalsCssText({
+          path: "packages/ui/src/styles/globals.css",
+          text: [
+            "@layer ui-sdk;",
+            '@import "tailwindcss";',
+            '@import url("@ui-sdk/core/dist/web.css");',
+          ].join("\n"),
+        }),
+      ).toEqual(["packages/ui/src/styles/globals.css: must not import @ui-sdk/core/web.css"]);
 
-      const inputRepo = plantRepo({
-        "apps/dashboard/src/inputs.tsx": [
-          "export function Inputs(props: { flag: boolean; kind: string; extra: Record<string, string> }) {",
-          "  return (",
-          "    <div>",
-          '      <input type={"hidden"} name="ok-expr" />',
-          '      <input type={`hidden`} name="ok-tpl" />',
-          '      <input {...props.extra} type="hidden" />',
-          '      <input type={props.flag && "hidden"} />',
-          '      <input type={props.kind ?? "hidden"} />',
-          '      <input type={props.flag ? "hidden" : props.kind} />',
-          '      <input type="hidden" type="text" />',
-          '      <input type="hidden" {...props.extra} />',
-          "    </div>",
-          "  );",
-          "}",
-        ].join("\n"),
-      });
-      try {
-        expect(inspectSourceFiles(inputRepo)).toEqual([
-          "apps/dashboard/src/inputs.tsx:10 bare native <input>",
-          "apps/dashboard/src/inputs.tsx:11 bare native <input>",
-          "apps/dashboard/src/inputs.tsx:7 bare native <input>",
-          "apps/dashboard/src/inputs.tsx:8 bare native <input>",
-          "apps/dashboard/src/inputs.tsx:9 bare native <input>",
-        ]);
-      } finally {
-        rmSync(inputRepo, { recursive: true, force: true });
-      }
+      expect(
+        inspectSourceEntries([
+          {
+            path: "apps/dashboard/src/inputs.tsx",
+            text: [
+              "export function Inputs(props: { flag: boolean; kind: string; extra: Record<string, string> }) {",
+              "  return (",
+              "    <div>",
+              '      <input type={"hidden"} name="ok-expr" />',
+              '      <input type={`hidden`} name="ok-tpl" />',
+              '      <input {...props.extra} type="hidden" />',
+              '      <input type={props.flag && "hidden"} />',
+              '      <input type={props.kind ?? "hidden"} />',
+              '      <input type={props.flag ? "hidden" : props.kind} />',
+              '      <input type="hidden" type="text" />',
+              '      <input type="hidden" {...props.extra} />',
+              "    </div>",
+              "  );",
+              "}",
+            ].join("\n"),
+          },
+        ]),
+      ).toEqual([
+        "apps/dashboard/src/inputs.tsx:10 bare native <input>",
+        "apps/dashboard/src/inputs.tsx:11 bare native <input>",
+        "apps/dashboard/src/inputs.tsx:7 bare native <input>",
+        "apps/dashboard/src/inputs.tsx:8 bare native <input>",
+        "apps/dashboard/src/inputs.tsx:9 bare native <input>",
+      ]);
 
-      const primitiveRepo = plantRepo({
-        "packages/ui/src/components/type-only.tsx": [
-          'import type { ButtonProps } from "@ui-sdk/react/button";',
-          "export const Fake = (_p: ButtonProps) => <div />;",
-        ].join("\n"),
-        "packages/ui/src/components/inline-type.tsx": [
-          'import { type ButtonProps } from "@ui-sdk/react/button";',
-          "export const Fake = (_p: ButtonProps) => <div />;",
-        ].join("\n"),
-        "packages/ui/src/components/export-type.tsx": [
-          'export { type ButtonProps } from "@ui-sdk/react/button";',
-          "export const Fake = () => <div />;",
-        ].join("\n"),
-        "packages/ui/src/components/export-all-type.tsx": [
-          'export type * from "@ui-sdk/react/button";',
-          "export const Fake = () => <div />;",
-        ].join("\n"),
-        "packages/ui/src/components/side-effect.tsx": [
-          'import "@ui-sdk/react/button";',
-          "export const Fake = () => <div />;",
-        ].join("\n"),
-        "packages/ui/src/components/unbacked.jsx": ["export const FakeJsx = () => <div />;"].join(
-          "\n",
-        ),
-        "packages/ui/src/components/valid-mixed.tsx": [
-          'import { Button, type ButtonProps } from "@ui-sdk/react/button";',
-          "export const Real = (p: ButtonProps) => <Button {...p} />;",
-        ].join("\n"),
-      });
-      try {
-        expect(inspectSourceFiles(primitiveRepo)).toEqual([
-          "packages/ui/src/components/export-all-type.tsx:1 interactive primitive must import from @ui-sdk/react or @ui-sdk/core",
-          "packages/ui/src/components/export-type.tsx:1 interactive primitive must import from @ui-sdk/react or @ui-sdk/core",
-          "packages/ui/src/components/inline-type.tsx:1 interactive primitive must import from @ui-sdk/react or @ui-sdk/core",
-          "packages/ui/src/components/side-effect.tsx:1 interactive primitive must import from @ui-sdk/react or @ui-sdk/core",
-          "packages/ui/src/components/type-only.tsx:1 interactive primitive must import from @ui-sdk/react or @ui-sdk/core",
-          "packages/ui/src/components/unbacked.jsx:1 interactive primitive must import from @ui-sdk/react or @ui-sdk/core",
-        ]);
-      } finally {
-        rmSync(primitiveRepo, { recursive: true, force: true });
-      }
+      expect(
+        inspectSourceEntries([
+          {
+            path: "packages/ui/src/components/type-only.tsx",
+            text: [
+              'import type { ButtonProps } from "@ui-sdk/react/button";',
+              "export const Fake = (_p: ButtonProps) => <div />;",
+            ].join("\n"),
+          },
+          {
+            path: "packages/ui/src/components/inline-type.tsx",
+            text: [
+              'import { type ButtonProps } from "@ui-sdk/react/button";',
+              "export const Fake = (_p: ButtonProps) => <div />;",
+            ].join("\n"),
+          },
+          {
+            path: "packages/ui/src/components/export-type.tsx",
+            text: [
+              'export { type ButtonProps } from "@ui-sdk/react/button";',
+              "export const Fake = () => <div />;",
+            ].join("\n"),
+          },
+          {
+            path: "packages/ui/src/components/export-all-type.tsx",
+            text: [
+              'export type * from "@ui-sdk/react/button";',
+              "export const Fake = () => <div />;",
+            ].join("\n"),
+          },
+          {
+            path: "packages/ui/src/components/side-effect.tsx",
+            text: ['import "@ui-sdk/react/button";', "export const Fake = () => <div />;"].join(
+              "\n",
+            ),
+          },
+          {
+            path: "packages/ui/src/components/unbacked.jsx",
+            text: "export const FakeJsx = () => <div />;",
+          },
+          {
+            path: "packages/ui/src/components/valid-mixed.tsx",
+            text: [
+              'import { Button, type ButtonProps } from "@ui-sdk/react/button";',
+              "export const Real = (p: ButtonProps) => <Button {...p} />;",
+            ].join("\n"),
+          },
+        ]),
+      ).toEqual([
+        "packages/ui/src/components/export-all-type.tsx:1 interactive primitive must import from @ui-sdk/react or @ui-sdk/core",
+        "packages/ui/src/components/export-type.tsx:1 interactive primitive must import from @ui-sdk/react or @ui-sdk/core",
+        "packages/ui/src/components/inline-type.tsx:1 interactive primitive must import from @ui-sdk/react or @ui-sdk/core",
+        "packages/ui/src/components/side-effect.tsx:1 interactive primitive must import from @ui-sdk/react or @ui-sdk/core",
+        "packages/ui/src/components/type-only.tsx:1 interactive primitive must import from @ui-sdk/react or @ui-sdk/core",
+        "packages/ui/src/components/unbacked.jsx:1 interactive primitive must import from @ui-sdk/react or @ui-sdk/core",
+      ]);
 
-      const bypassRepo = plantRepo({
-        "apps/dashboard/src/bypasses.tsx": [
-          "export async function Bypasses() {",
-          "  await import(`radix-ui`);",
-          '  await import("@ui-sdk/core/web.css" as string);',
-          "  require(`sonner`);",
-          "  return (",
-          "    <div>",
-          '      <div role="dialog presentation" />',
-          '      <div role=" tablist " />',
-          '      <div role={"menu" as const} />',
-          '      <div role={("checkbox")} />',
-          '      <div role={"tooltip" satisfies string} />',
-          "    </div>",
-          "  );",
-          "}",
+      expect(
+        inspectSourceEntries([
+          {
+            path: "apps/dashboard/src/bypasses.tsx",
+            text: [
+              "export async function Bypasses() {",
+              "  await import(`radix-ui`);",
+              '  await import("@ui-sdk/core/web.css" as string);',
+              "  require(`sonner`);",
+              "  return (",
+              "    <div>",
+              '      <div role="dialog presentation" />',
+              '      <div role=" tablist " />',
+              '      <div role={"menu" as const} />',
+              '      <div role={("checkbox")} />',
+              '      <div role={"tooltip" satisfies string} />',
+              "    </div>",
+              "  );",
+              "}",
+            ].join("\n"),
+          },
+        ]),
+      ).toEqual([
+        'apps/dashboard/src/bypasses.tsx:10 hand-rolled ARIA widget role="checkbox"',
+        'apps/dashboard/src/bypasses.tsx:11 hand-rolled ARIA widget role="tooltip"',
+        "apps/dashboard/src/bypasses.tsx:2 forbidden import radix-ui",
+        "apps/dashboard/src/bypasses.tsx:3 forbidden stylesheet @ui-sdk/core/web.css",
+        "apps/dashboard/src/bypasses.tsx:4 forbidden require sonner",
+        'apps/dashboard/src/bypasses.tsx:7 hand-rolled ARIA widget role="dialog"',
+        'apps/dashboard/src/bypasses.tsx:8 hand-rolled ARIA widget role="tablist"',
+        'apps/dashboard/src/bypasses.tsx:9 hand-rolled ARIA widget role="menu"',
+      ]);
+
+      expect(
+        inspectManifestEntries([
+          {
+            path: "package.json",
+            data: {
+              workspaces: {
+                catalog: { "@ui-sdk/core": "0.1.0-beta.20" },
+                catalogs: { legacy: { "radix-ui": "1.0.0" } },
+              },
+              resolutions: { sonner: "2.0.0" },
+            },
+          },
+          {
+            path: "packages/ui/package.json",
+            data: { dependencies: { "@ui-sdk/core": "0.1.0-beta.20" } },
+          },
+        ]),
+      ).toEqual([
+        "package.json (resolutions) forbidden package sonner",
+        "package.json (workspaces.catalog) missing required package @ui-sdk/react",
+        "package.json (workspaces.catalogs.legacy) forbidden package radix-ui",
+        "packages/ui/package.json (dependencies) missing catalog dependency @ui-sdk/core",
+        "packages/ui/package.json (dependencies) missing catalog dependency @ui-sdk/react",
+      ]);
+      expect(inspectAllowlistFiles(["button.tsx"])).toEqual(
+        [...NON_PRIMITIVE_COMPONENTS]
+          .sort()
+          .map(
+            (name) =>
+              `packages/ui/src/components/${name}: missing allowlisted non-primitive component`,
+          ),
+      );
+
+      const missingPinRepo = plantRepo({
+        "package.json": JSON.stringify({
+          workspaces: {
+            catalog: { "@ui-sdk/core": "0.1.0-beta.20" },
+            catalogs: { legacy: { "radix-ui": "1.0.0" } },
+          },
+          resolutions: { sonner: "2.0.0" },
+        }),
+        "packages/ui/package.json": JSON.stringify({
+          dependencies: { "@ui-sdk/core": "0.1.0-beta.20" },
+        }),
+        "packages/ui/src/components/button.tsx": [
+          'import { Button as UiButton } from "@ui-sdk/react/button";',
+          "export const Button = () => <UiButton />;",
         ].join("\n"),
       });
       try {
-        expect(inspectSourceFiles(bypassRepo)).toEqual([
-          'apps/dashboard/src/bypasses.tsx:10 hand-rolled ARIA widget role="checkbox"',
-          'apps/dashboard/src/bypasses.tsx:11 hand-rolled ARIA widget role="tooltip"',
-          "apps/dashboard/src/bypasses.tsx:2 forbidden import radix-ui",
-          "apps/dashboard/src/bypasses.tsx:3 forbidden stylesheet @ui-sdk/core/web.css",
-          "apps/dashboard/src/bypasses.tsx:4 forbidden require sonner",
-          'apps/dashboard/src/bypasses.tsx:7 hand-rolled ARIA widget role="dialog"',
-          'apps/dashboard/src/bypasses.tsx:8 hand-rolled ARIA widget role="tablist"',
-          'apps/dashboard/src/bypasses.tsx:9 hand-rolled ARIA widget role="menu"',
+        expect(inspectManifests(missingPinRepo)).toEqual([
+          "package.json (resolutions) forbidden package sonner",
+          "package.json (workspaces.catalog) missing required package @ui-sdk/react",
+          "package.json (workspaces.catalogs.legacy) forbidden package radix-ui",
+          "packages/ui/package.json (dependencies) missing catalog dependency @ui-sdk/core",
+          "packages/ui/package.json (dependencies) missing catalog dependency @ui-sdk/react",
         ]);
+        expect(inspectSourceFiles(missingPinRepo)).toEqual(
+          [...NON_PRIMITIVE_COMPONENTS]
+            .sort()
+            .map(
+              (name) =>
+                `packages/ui/src/components/${name}: missing allowlisted non-primitive component`,
+            ),
+        );
       } finally {
-        rmSync(bypassRepo, { recursive: true, force: true });
+        rmSync(missingPinRepo, { recursive: true, force: true });
       }
     } finally {
       rmSync(repo, { recursive: true, force: true });
