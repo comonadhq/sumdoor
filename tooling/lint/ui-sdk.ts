@@ -15,6 +15,7 @@ const TEST_FILE = /\.(?:test|spec)(?:-d)?\.[cm]?[jt]sx?$/;
 
 export const FORBIDDEN_UI_PACKAGES =
   /^(?:radix-ui(?:\/|$)|@radix-ui\/|cmdk(?:\/|$)|sonner(?:\/|$)|tw-animate-css(?:\/|$))/;
+export const FORBIDDEN_UI_STYLESHEET = /^@ui-sdk\/.+\.css(?:[?#].*)?$/;
 export const UI_SDK_IMPORT = /^@ui-sdk\/(?:react|core)(?:\/|$)/;
 
 const BARE_INTERACTIVE_ELEMENTS = new Set(["button", "select", "textarea", "dialog", "label"]);
@@ -238,8 +239,11 @@ export function inspectSourceFiles(repo: UiSdkRepoRoot): UiSdkFindings {
         const spec = node.source.value;
         if (FORBIDDEN_UI_PACKAGES.test(spec)) {
           issues.push(`${file}:${lineOf(starts, node.start)} forbidden import ${spec}`);
+        } else if (FORBIDDEN_UI_STYLESHEET.test(spec)) {
+          issues.push(`${file}:${lineOf(starts, node.start)} forbidden stylesheet ${spec}`);
+        } else if (UI_SDK_IMPORT.test(spec)) {
+          importsUiSdk = true;
         }
-        if (UI_SDK_IMPORT.test(spec)) importsUiSdk = true;
       }
 
       if (
@@ -251,8 +255,11 @@ export function inspectSourceFiles(repo: UiSdkRepoRoot): UiSdkFindings {
         const spec = node.source.value;
         if (FORBIDDEN_UI_PACKAGES.test(spec)) {
           issues.push(`${file}:${lineOf(starts, node.start)} forbidden import ${spec}`);
+        } else if (FORBIDDEN_UI_STYLESHEET.test(spec)) {
+          issues.push(`${file}:${lineOf(starts, node.start)} forbidden stylesheet ${spec}`);
+        } else if (UI_SDK_IMPORT.test(spec)) {
+          importsUiSdk = true;
         }
-        if (UI_SDK_IMPORT.test(spec)) importsUiSdk = true;
       }
 
       if (
@@ -266,8 +273,13 @@ export function inspectSourceFiles(repo: UiSdkRepoRoot): UiSdkFindings {
         if (isNode(first) && first.type === "Literal" && typeof first.value === "string") {
           if (FORBIDDEN_UI_PACKAGES.test(first.value)) {
             issues.push(`${file}:${lineOf(starts, node.start)} forbidden require ${first.value}`);
+          } else if (FORBIDDEN_UI_STYLESHEET.test(first.value)) {
+            issues.push(
+              `${file}:${lineOf(starts, node.start)} forbidden stylesheet ${first.value}`,
+            );
+          } else if (UI_SDK_IMPORT.test(first.value)) {
+            importsUiSdk = true;
           }
-          if (UI_SDK_IMPORT.test(first.value)) importsUiSdk = true;
         }
       }
 
@@ -326,7 +338,9 @@ export function inspectGlobalsCss(repo: UiSdkRepoRoot): UiSdkFindings {
   } else if (tailwindMatch !== null && layerMatch.index > tailwindMatch.index) {
     issues.push(`${rel}: @layer ui-sdk; must appear before @import "tailwindcss";`);
   }
-  if (/@import\s+["']@ui-sdk\/core\/web\.css["']/.test(css)) {
+  if (
+    /@import\s+(?:url\(\s*)?["']?@ui-sdk\/[^\s"')]+?\.css(?:[?#][^\s"')]*)?["']?\s*\)?/.test(css)
+  ) {
     issues.push(`${rel}: must not import @ui-sdk/core/web.css`);
   }
   return issues;

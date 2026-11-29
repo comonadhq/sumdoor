@@ -98,6 +98,14 @@ describe("UI SDK standardization gate (DZ-101, ADR 0029)", () => {
         "@layer ui-sdk;",
         '@import "@ui-sdk/core/web.css";',
       ].join("\n"),
+      "packages/ui/src/components/planted-web-css.tsx": [
+        'import "@ui-sdk/core/web.css";',
+        "export const PlantedCss = () => <div />;",
+      ].join("\n"),
+      "apps/dashboard/src/planted-web-css.tsx": [
+        'import "@ui-sdk/core/dist/web.css";',
+        "export const Layout = () => <div />;",
+      ].join("\n"),
       "packages/ui/src/components/planted-primitive.tsx": [
         'import { Dialog } from "radix-ui";',
         "export const Planted = () => <Dialog />;",
@@ -135,6 +143,7 @@ describe("UI SDK standardization gate (DZ-101, ADR 0029)", () => {
         "package.json (workspaces.catalog) forbidden package sonner",
         "package.json (workspaces.catalog) forbidden package tw-animate-css",
         "packages/ui/package.json (dependencies) forbidden package cmdk",
+        "apps/dashboard/src/planted-web-css.tsx:1 forbidden stylesheet @ui-sdk/core/dist/web.css",
         "apps/dashboard/src/planted.tsx:1 forbidden import sonner",
         "apps/dashboard/src/planted.tsx:10 bare native <dialog>",
         "apps/dashboard/src/planted.tsx:11 bare native <button>",
@@ -147,10 +156,27 @@ describe("UI SDK standardization gate (DZ-101, ADR 0029)", () => {
         "packages/ui/src/components/nested/unbacked.tsx:1 interactive primitive must import from @ui-sdk/react or @ui-sdk/core",
         "packages/ui/src/components/planted-primitive.tsx:1 forbidden import radix-ui",
         "packages/ui/src/components/planted-primitive.tsx:1 interactive primitive must import from @ui-sdk/react or @ui-sdk/core",
+        "packages/ui/src/components/planted-web-css.tsx:1 forbidden stylesheet @ui-sdk/core/web.css",
+        "packages/ui/src/components/planted-web-css.tsx:1 interactive primitive must import from @ui-sdk/react or @ui-sdk/core",
         "packages/ui/src/stories/planted.stories.tsx:1 forbidden import @radix-ui/react-dialog",
         'packages/ui/src/styles/globals.css: @layer ui-sdk; must appear before @import "tailwindcss";',
         "packages/ui/src/styles/globals.css: must not import @ui-sdk/core/web.css",
       ]);
+
+      const urlRepo = plantRepo({
+        "packages/ui/src/styles/globals.css": [
+          "@layer ui-sdk;",
+          '@import "tailwindcss";',
+          '@import url("@ui-sdk/core/dist/web.css");',
+        ].join("\n"),
+      });
+      try {
+        expect(inspectGlobalsCss(urlRepo)).toEqual([
+          "packages/ui/src/styles/globals.css: must not import @ui-sdk/core/web.css",
+        ]);
+      } finally {
+        rmSync(urlRepo, { recursive: true, force: true });
+      }
     } finally {
       rmSync(repo, { recursive: true, force: true });
     }
