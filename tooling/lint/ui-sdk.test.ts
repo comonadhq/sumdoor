@@ -413,6 +413,10 @@ describe("UI SDK standardization gate (DZ-101, ADR 0029)", () => {
         "packages/ui/package.json (dependencies) missing catalog dependency @ui-sdk/core",
         "packages/ui/package.json (dependencies) missing catalog dependency @ui-sdk/react",
       ]);
+      expect(inspectManifestEntries([])).toEqual([
+        "package.json: missing manifest",
+        "packages/ui/package.json: missing manifest",
+      ]);
       expect(inspectAllowlistFiles(["button.tsx"])).toEqual(
         [...NON_PRIMITIVE_COMPONENTS]
           .sort()

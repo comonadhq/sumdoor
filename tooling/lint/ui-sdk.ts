@@ -258,7 +258,11 @@ function recordKeys(value: unknown): string[] {
 
 export function inspectManifestEntries(entries: UiSdkManifestEntries): UiSdkFindings {
   const issues: string[] = [];
+  let sawRoot = false;
+  let sawUi = false;
   for (const { path: manifest, data: parsed } of entries) {
+    if (manifest === "package.json") sawRoot = true;
+    if (manifest === "packages/ui/package.json") sawUi = true;
     if (!isRecord(parsed)) continue;
     const sections: [string, unknown][] = [
       ["dependencies", parsed.dependencies],
@@ -304,6 +308,8 @@ export function inspectManifestEntries(entries: UiSdkManifestEntries): UiSdkFind
       }
     }
   }
+  if (!sawRoot) issues.push("package.json: missing manifest");
+  if (!sawUi) issues.push("packages/ui/package.json: missing manifest");
   return issues.sort();
 }
 
