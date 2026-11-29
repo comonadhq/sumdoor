@@ -10,6 +10,9 @@ import { BLOCKS, loadTokens } from "./tokens";
 
 const GLOBALS = join(import.meta.dir, "globals.css");
 const COMPONENTS = join(import.meta.dir, "..", "components");
+const BRAND = join(import.meta.dir, "..", "brand");
+const CHARTS = join(import.meta.dir, "..", "charts");
+const LIB = join(import.meta.dir, "..", "lib");
 const MARKER = /^(group|peer)(\/[\w-]+)?$/;
 
 type AstNode = { type?: unknown; [key: string]: unknown };
@@ -134,10 +137,17 @@ function fourPxFiles(files: readonly [string, string][]): string[] {
 }
 
 const HIDDEN_OUTLINE = new Set(["outline-hidden", "outline-none"]);
-const FOCUS_FILL = /^(?:focus|data-\[selected=true\]):bg-/;
+const FOCUS_FILL = /^(?:focus|data-\[selected=true\]|data-highlighted):bg-/;
 const RING_CLASS = /(?:^|:)outline-ring$/;
 const RING_HELPERS = new Set(["focusRing", "focusRingInset"]);
-const OUTLINELESS_SLOTS = new Set(["dialog-content", "popover-content", "command-input"]);
+const OUTLINELESS_SLOTS = new Set([
+  "dialog-content",
+  "drawer-content",
+  "popover-content",
+  "menu-content",
+  "select-content",
+  "command-input",
+]);
 
 function namesRing(node: unknown): boolean {
   if (isNode(node) && node.type === "Identifier" && typeof node.name === "string") {
@@ -185,7 +195,8 @@ function focusCueGaps(files: readonly [string, string][]): string[] {
     .sort();
 }
 
-const FOREIGN = /^--(?:radix|tw)-/;
+const FOREIGN =
+  /^--(?:tw-|anchor-(?:width|height)$|available-(?:width|height)$|transform-origin$|drawer-|dialog-|toast-)/;
 
 function unknownVariables(
   files: readonly [string, string][],
@@ -209,9 +220,16 @@ function tokenNames(): Set<string> {
 }
 
 function components(): [string, string][] {
-  return readdirSync(COMPONENTS)
-    .filter((name) => name.endsWith(".tsx") && !name.endsWith(".test.tsx"))
-    .map((name) => [name, readFileSync(join(COMPONENTS, name), "utf8")]);
+  return [
+    ...[COMPONENTS, BRAND, CHARTS].flatMap((dir) =>
+      readdirSync(dir)
+        .filter((name) => name.endsWith(".tsx") && !name.endsWith(".test.tsx"))
+        .map((name): [string, string] => [name, readFileSync(join(dir, name), "utf8")]),
+    ),
+    ...readdirSync(LIB)
+      .filter((name) => name.endsWith(".ts") && !name.endsWith(".test.ts"))
+      .map((name): [string, string] => [name, readFileSync(join(LIB, name), "utf8")]),
+  ];
 }
 
 describe("every class a base component names builds a rule on the tokens", () => {
@@ -284,11 +302,11 @@ const D = () => <Item data-slot="ringed" className={cn("focus:bg-accent", focusR
     ]);
   });
 
-  test("each variable a base component reads is a token, its own, or Radix's, and a misspelt one is named", () => {
+  test("each variable a base component reads is a token, its own, or UI SDK's, and a misspelt one is named", () => {
     const planted: [string, string] = [
       "planted.tsx",
       `const s = { "--normal-bg": "var(--popovr)" };
-const P = () => <i style={s} className="shadow-[inset_0_-1px_0_var(--bordr)] origin-(--radix-popover-content-transform-origin) bg-(--normal-bg)" />;`,
+const P = () => <i style={s} className="shadow-[inset_0_-1px_0_var(--bordr)] origin-(--transform-origin) bg-(--normal-bg)" />;`,
     ];
     expect(unknownVariables(components(), tokenNames())).toEqual([]);
     expect(unknownVariables([planted], tokenNames())).toEqual([

@@ -1,0 +1,37 @@
+import { getTranslations } from "next-intl/server";
+import { AssistantInput } from "../../../../components/assistant-input";
+import { RealtimeBridge } from "../../../../components/realtime-bridge";
+import { WIDGET_REGISTRY } from "../../../../components/widgets/registry";
+import { WidgetSlot } from "../../../../components/widgets/slot";
+import { fetchProfile } from "../../../../trpc/server";
+import { SignedInEmail } from "../signed-in-email";
+
+export default async function HomePage() {
+  const [t, profile] = await Promise.all([getTranslations(), fetchProfile()]);
+  const activeWidgets = WIDGET_REGISTRY.filter((widget) => widget.defaultOn);
+
+  return (
+    <div className="space-y-6 pb-20 md:pb-0">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h1 className="text-xl font-semibold tracking-tight">{t("common.appTitle")}</h1>
+        <div className="text-xs text-muted-foreground">
+          <SignedInEmail />
+        </div>
+      </div>
+
+      <AssistantInput />
+
+      <section
+        aria-label={t("shell.home.widgetsRegionAria")}
+        data-slot="home-widgets-grid"
+        className="grid grid-cols-1 gap-4 md:grid-cols-12"
+      >
+        {activeWidgets.map((widget) => (
+          <WidgetSlot key={widget.id} widget={widget} />
+        ))}
+      </section>
+
+      <RealtimeBridge spaceId={profile.space.id} />
+    </div>
+  );
+}

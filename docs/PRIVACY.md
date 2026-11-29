@@ -24,7 +24,7 @@ Lawful bases: contract for the service; legitimate interests, each with a legiti
 |---|---|---|---|---|---|---|
 | Sign-in and account: email, auth identities, sessions, MFA factors | let the User sign in and keep the account secure | contract | the User | Supabase | the Space's life; `auth.audit_log_entries` 90 d | none (UK) |
 | Profile and settings: home country, base currency, locale, time zone, the name the User types, Terms version and acceptance time, analytics consent | run the service in the User's market and language; record the Terms accepted | contract | the User | Supabase, Fly | the Space's life | none (UK) |
-| Ledger and planning: Accounts, Transactions, splits, Transfers, Budgets, Envelopes, Goals, Recurring series, debts, investments, Trips | the personal-finance service | contract | the User, CSV and manual import, Providers | Supabase, Fly | the Space's life | none (UK) |
+| Ledger and planning: Accounts, Categories, Transactions, splits, Transfers, Budgets, Envelopes, Goals, Recurring series, debts, investments, Trips | the personal-finance service | contract | the User, CSV and manual import, Providers | Supabase, Fly | the Space's life | none (UK) |
 | Bank connection data: Connection identifiers, Consents, Provider customer ids, encrypted Provider tokens, `sync_runs`, `provider_webhooks` | connect and sync the User's accounts | contract; joint controllership with Salt Edge for its part | Salt Edge, Plaid | Salt Edge, Plaid, Supabase, Fly | Connections the Space's life; `sync_runs` 90 d, keeping the latest per Connection; `provider_webhooks` 30 d processed, 90 d unprocessed | none (UK) for Salt Edge UK; §4 for Plaid |
 | Inbox and documents: forwarded receipts and invoices, attachments, extractions, match suggestions | attach evidence to Transactions and find bills | contract | the User's forwarding and uploads | Resend (inbound), Anthropic (extraction), Supabase Storage | `other` 30 d; `no_match` and `archived` 12 months; matched Attachments the Space's life; raw MIME never stored | §4 (Resend, Anthropic) |
 | Assistant chats: messages, tool calls, Gateway cost | answer the User through the same Doors | contract | the User | Vercel AI Gateway, Anthropic | 12 months after the chat's last activity | §4 (Anthropic) |
@@ -46,9 +46,16 @@ Each `public` and `private` table's comment ends with its retention clause (ADR 
 | Table | Clause (rules · export) | Lands |
 |---|---|---|
 | `currencies`, `countries` | `global`, delete · no export | B02/S2 |
+| `fx_rates` | `global`, delete · no export | B04/S3 |
+| `categories` | global rows: `global`; Space rows: `space_life`; delete · export | B10/S1 |
+| `category_mappings`, `country_profiles`, `account_kind_labels`, `account_wrappers`, `tax_rules` | `global`, delete · no export | B10/S1 |
 | `users`, `spaces` | `space_life`, delete · export | B02/S2 |
+| `wallets`, `accounts`, `account_balances_daily`, `valuations` | `space_life`, delete · export | B07/S1 |
+| `transactions` | `space_life`, delete · export | B07/S2 |
+| `transaction_splits`, `tags`, `transaction_tags` | `space_life`, delete · export | B07/S3 |
+| `attachments` | `space_life`, delete with `objects` = `path` · export | B07/S3 |
 | `activity_undo_receipts` | `space_life` · export; erased with the Space and source Activity | B09/S6 |
-| `activities` | notify band: P90D from `created_at`, delete; audit band: `space_life` · export | B07 |
+| `activities` | notify band: P90D from `created_at`, delete; audit band: `space_life` · export | B07/S3 |
 | `notification_deliveries` | P90D after a terminal status, delete · no export | B16/S9 |
 | `push_devices` | delete once `revoked_at` is set (unsubscribe or expiry) · no export | B29/S7 |
 | `insights` | P24M from `created_at`, delete · export | B29/S6 |
@@ -66,6 +73,7 @@ Each `public` and `private` table's comment ends with its retention clause (ADR 
 | `private.oauth_tokens` | revoked: P30D from `revoked_at`; otherwise P30D from `refresh_expires_at`; delete · no export | B02/S3 |
 | `private.platform_audit` | P6Y from `at`, delete; `space_id`, `before` and `after` nulled at erasure by `private.redact_platform_audit` (B31) · no export | B02/S3 |
 | `private.saltedge_customers` | `space_life`, delete · export | B02/S3 |
+| `private.account_identifiers` | `space_life`, delete · export | B07/S1 |
 | `private.billing_events` | P30D, delete · no export | B34/S8 |
 | `private.retention_runs` | P12M from `finished_at`, delete · no export | B31/S8 |
 | `private.deleted_spaces` | ids nulled P90D after `completed_at`; row deleted P6Y after `completed_at`; cancelled rows deleted P90D after `cancelled_at` · no export | B31/S2 |

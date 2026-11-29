@@ -13,6 +13,7 @@ export type DoorError =
         | "INTERNAL";
     }
   | { readonly code: "BAD_REQUEST" | "CONFLICT"; readonly reason: string }
+  | { readonly code: "SERVICE_UNAVAILABLE"; readonly reason?: string }
   | { readonly code: "SCOPE_REQUIRED"; readonly requiredScope: string | null };
 
 export type ErrorBody = {
@@ -33,6 +34,7 @@ const DOOR_CODES = {
   NOT_FOUND: { trpc: "NOT_FOUND", status: 404, error: "Not found" },
   CONFLICT: { trpc: "CONFLICT", status: 409, error: "Conflict" },
   RATE_LIMITED: { trpc: "TOO_MANY_REQUESTS", status: 429, error: "Too many requests" },
+  SERVICE_UNAVAILABLE: { trpc: "SERVICE_UNAVAILABLE", status: 503, error: "Service unavailable" },
   INTERNAL: { trpc: "INTERNAL_SERVER_ERROR", status: 500, error: "Internal error" },
 } as const satisfies Record<
   DoorError["code"],
@@ -129,10 +131,14 @@ export function logAndRedactUnhandled(error: unknown, at: UnhandledAt): TRPCErro
 }
 
 function bodyOf(door: DoorError, requestId: string): ErrorBody {
+  const reason =
+    door.code === "BAD_REQUEST" || door.code === "CONFLICT" || door.code === "SERVICE_UNAVAILABLE"
+      ? door.reason
+      : undefined;
   return {
     error: DOOR_CODES[door.code].error,
     code: door.code,
-    ...(door.code === "BAD_REQUEST" || door.code === "CONFLICT" ? { reason: door.reason } : {}),
+    ...(reason !== undefined ? { reason } : {}),
     ...(door.code === "SCOPE_REQUIRED" && door.requiredScope !== null
       ? { requiredScope: door.requiredScope }
       : {}),

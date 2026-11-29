@@ -80,8 +80,228 @@ export const CREDENTIAL_PROVIDERS = vocabulary(
 );
 export type CredentialProvider = (typeof CREDENTIAL_PROVIDERS)[number];
 
+/** Rate source provenance on public.fx_rates (ADR 0003 D3, ADR 0012 D4). */
+export const FX_RATE_PROVIDERS = vocabulary(["ecb", "ecb-carry"], "public.fx_rates.provider");
+export type FxRateProvider = (typeof FX_RATE_PROVIDERS)[number];
+
 /* ═══ Lane A — ledger & rhythm ═══════════════════════════════════════════════════════════════ */
 
+/** Financial account kinds (ADR 0012 D7, ADR 0014 D1). */
+export const ACCOUNT_KINDS = vocabulary(
+  [
+    "checking",
+    "savings",
+    "credit_card",
+    "loan",
+    "mortgage",
+    "investment",
+    "crypto",
+    "ewallet",
+    "cash",
+    "property",
+    "vehicle",
+    "pension",
+    "other",
+  ],
+  "public.accounts.kind",
+);
+export type AccountKind = (typeof ACCOUNT_KINDS)[number];
+
+/** Balance-sheet side of an Account (ADR 0003 D1). */
+export const ACCOUNT_CLASSIFICATIONS = vocabulary(
+  ["asset", "liability"],
+  "public.accounts.classification",
+);
+export type AccountClassification = (typeof ACCOUNT_CLASSIFICATIONS)[number];
+
+/** Per-Account tax lot cost-basis method options (ADR 0021 D1). */
+export const COST_BASIS_METHODS = vocabulary(
+  ["section_104", "fifo", "average", "specific_id"],
+  "public.accounts.cost_basis_method",
+);
+export type CostBasisMethod = (typeof COST_BASIS_METHODS)[number];
+
+/** Provenance of an end-of-day balance row (ADR 0003 D1). */
+export const ACCOUNT_BALANCE_SOURCES = vocabulary(
+  ["provider", "derived", "reverse_derived", "valuation", "adjustment"],
+  "public.account_balances_daily.source",
+);
+export type AccountBalanceSource = (typeof ACCOUNT_BALANCE_SOURCES)[number];
+
+/** Manual Account value anchor kinds (ADR 0003 D1). */
+export const VALUATION_KINDS = vocabulary(
+  ["reconciliation", "opening_anchor", "current_anchor"],
+  "public.valuations.kind",
+);
+export type ValuationKind = (typeof VALUATION_KINDS)[number];
+
+/** Transaction lifecycle statuses (ADR 0003 D1, ADR 0014 D4). */
+export const TRANSACTION_STATUSES = vocabulary(
+  ["pending", "posted", "excluded", "needs_review"],
+  "public.transactions.status",
+);
+export type TransactionStatus = (typeof TRANSACTION_STATUSES)[number];
+
+/** Structural kinds of a Transaction (ADR 0013 D4, ADR 0015 D1, ADR 0016). */
+export const TRANSACTION_KINDS = vocabulary(
+  [
+    "standard",
+    "transfer",
+    "cc_payment",
+    "cash_advance",
+    "balance_transfer",
+    "loan_payment",
+    "loan_interest",
+    "refund",
+    "adjustment",
+    "cash_withdrawal",
+  ],
+  "public.transactions.kind",
+);
+export type TransactionKind = (typeof TRANSACTION_KINDS)[number];
+
+/** Sankey flow-type bands derived or overridden on a Transaction (ADR 0013 D3, D4). */
+export const FLOW_TYPES = vocabulary(
+  [
+    "income",
+    "essential_regular",
+    "discretionary_irregular",
+    "fees_interest",
+    "savings_investment",
+    "loan_principal",
+    "refund",
+    "transfer",
+    "uncategorised",
+  ],
+  "public.transactions.flow_type",
+  "public.transactions.flow_type_override",
+);
+export type FlowType = (typeof FLOW_TYPES)[number];
+
+/** Normalised payment methods on a Transaction (ADR 0015). */
+export const TRANSACTION_METHODS = vocabulary(
+  [
+    "payment",
+    "card_purchase",
+    "card_atm",
+    "transfer",
+    "ach",
+    "wire",
+    "deposit",
+    "interest",
+    "fee",
+    "other",
+    "unknown",
+  ],
+  "public.transactions.method",
+);
+export type TransactionMethod = (typeof TRANSACTION_METHODS)[number];
+
+/** Provider mode signal on a Transaction (ADR 0013 D4, ADR 0015). */
+export const TRANSACTION_PROVIDER_MODES = vocabulary(
+  ["normal", "fee", "transfer"],
+  "public.transactions.provider_mode",
+);
+export type TransactionProviderMode = (typeof TRANSACTION_PROVIDER_MODES)[number];
+
+/** Country precedence steps that resolved transactions.country_code (D33). */
+export const TRANSACTION_COUNTRY_SOURCES = vocabulary(
+  ["provider_location", "merchant", "original_currency", "mcc"],
+  "public.transactions.country_source",
+);
+export type TransactionCountrySource = (typeof TRANSACTION_COUNTRY_SOURCES)[number];
+
+vocabulary(FLOW_TYPES, "public.transaction_splits.flow_type");
+
+/** Document kinds for Transaction attachments (ADR 0022 D2). */
+export const ATTACHMENT_KINDS = vocabulary(
+  ["receipt", "invoice", "statement"],
+  "public.attachments.kind",
+);
+export type AttachmentKind = (typeof ATTACHMENT_KINDS)[number];
+
+/** Import source formats accepted on public.import_batches (ADR 0014 D5). */
+export const IMPORT_BATCH_SOURCES = vocabulary(
+  ["csv", "ofx", "qif", "preset"],
+  "public.import_batches.source",
+);
+export type ImportBatchSource = (typeof IMPORT_BATCH_SOURCES)[number];
+
+/** Sign conventions for imported file amounts (ADR 0003 D1). */
+export const IMPORT_BATCH_SIGNAGES = vocabulary(
+  ["outflow_negative", "outflow_positive"],
+  "public.import_batches.signage",
+);
+export type ImportBatchSignage = (typeof IMPORT_BATCH_SIGNAGES)[number];
+
+/** Lifecycle statuses for public.import_batches (ADR 0005 D1, ADR 0014 D5). */
+export const IMPORT_BATCH_STATUSES = vocabulary(
+  ["pending", "running", "completed", "failed"],
+  "public.import_batches.status",
+);
+export type ImportBatchStatus = (typeof IMPORT_BATCH_STATUSES)[number];
+
+/** Activity channels separating user notices from append-only audit rows (ADR 0019 D1). */
+export const ACTIVITY_BANDS = vocabulary(["notify", "audit"], "public.activities.band");
+export type ActivityBand = (typeof ACTIVITY_BANDS)[number];
+
+/** Principal classes that may produce an Activity row (ADR 0009 D6). */
+export const ACTIVITY_ACTOR_KINDS = vocabulary(
+  ["user", "agent", "platform", "system"],
+  "public.activities.actor_kind",
+);
+export type ActivityActorKind = (typeof ACTIVITY_ACTOR_KINDS)[number];
+
+/** Entry doors recorded on an Activity row (ADR 0006, ADR 0019 D1). */
+export const ACTIVITY_DOORS = vocabulary(
+  ["trpc", "rest", "mcp", "cli", "job", "chat", "email"],
+  "public.activities.door",
+);
+export type ActivityDoor = (typeof ACTIVITY_DOORS)[number];
+
+/** Read statuses carried on notify-band Activity rows (ADR 0019 D1). */
+export const ACTIVITY_STATUSES = vocabulary(["unread", "read"], "public.activities.status");
+export type ActivityStatus = (typeof ACTIVITY_STATUSES)[number];
+
 /* ═══ Lane B — connections & budgets ═════════════════════════════════════════════════════════ */
+
+/** Outflow Flow type defaults a Category may carry (ADR 0013 D3). */
+export const CATEGORY_FLOW_TYPE_DEFAULTS = vocabulary(
+  ["essential_regular", "discretionary_irregular", "fees_interest", "loan_principal"],
+  "public.categories.flow_type_default",
+);
+export type CategoryFlowTypeDefault = (typeof CATEGORY_FLOW_TYPE_DEFAULTS)[number];
+
+/** Palette token names a Category may choose; null derives from slug (ADR 0007 D1). */
+export const CATEGORY_COLOURS = vocabulary(
+  ["chart-1", "chart-2", "chart-3", "chart-4", "chart-5", "chart-6", "chart-7", "chart-8"],
+  "public.categories.colour",
+);
+export type CategoryColour = (typeof CATEGORY_COLOURS)[number];
+
+/** Provider and importer category taxonomies mapped by public.category_mappings (ADR 0012 D1). */
+export const CATEGORY_MAPPING_PROVIDERS = vocabulary(
+  ["plaid_pfc_v2", "saltedge_v6", "mcc", "ofx", "monarch", "lunchmoney", "ynab"],
+  "public.category_mappings.provider",
+);
+export type CategoryMappingProvider = (typeof CATEGORY_MAPPING_PROVIDERS)[number];
+
+/** Match precision for a public.category_mappings row (ADR 0012 D1). */
+export const CATEGORY_MAPPING_MATCHES = vocabulary(
+  ["exact", "parent_only"],
+  "public.category_mappings.match",
+);
+export type CategoryMappingMatch = (typeof CATEGORY_MAPPING_MATCHES)[number];
+
+/** Access liquidity tier of an Account wrapper (ADR 0012 D7). */
+export const WRAPPER_LIQUIDITIES = vocabulary(
+  ["instant", "notice", "locked"],
+  "public.account_wrappers.liquidity",
+);
+export type WrapperLiquidity = (typeof WRAPPER_LIQUIDITIES)[number];
+
+/** Statutory rule classes in public.tax_rules (ADR 0012 D8). */
+export const TAX_RULE_KINDS = vocabulary(["allowance", "attribution"], "public.tax_rules.kind");
+export type TaxRuleKind = (typeof TAX_RULE_KINDS)[number];
 
 /* ═══ Lane C — FX, merchants, inbox & agentic ═══════════════════════════════════════════════ */

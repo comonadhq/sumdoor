@@ -26,6 +26,7 @@ type AppEnv = Parameters<typeof apiCors>[0] &
     NECH_API_URL?: string | undefined;
     NECH_BUILD_SHA?: string | undefined;
     NECH_ENCRYPTION_KEY?: string | undefined;
+    NODE_ENV?: string | undefined;
     PORT?: string | undefined;
     RESEND_API_KEY?: string | undefined;
     TRIGGER_SECRET_KEY?: string | undefined;
@@ -39,10 +40,11 @@ const isBlank = (value: string | undefined) => value === undefined || value.trim
 
 function logMissingEnv(env: AppEnv): void {
   const missing = [
-    ...(env.INTERNAL_API_KEY === undefined || env.INTERNAL_API_KEY === ""
-      ? ["INTERNAL_API_KEY"]
-      : []),
+    ...(isBlank(env.INTERNAL_API_KEY) ? ["INTERNAL_API_KEY"] : []),
     ...(isBlank(env.SUPABASE_URL) && isBlank(env.SUPABASE_JWKS_URL) ? ["SUPABASE_URL"] : []),
+    ...(env.NODE_ENV === "production" && isBlank(env.TRIGGER_SECRET_KEY)
+      ? ["TRIGGER_SECRET_KEY"]
+      : []),
   ];
   for (const variable of missing) {
     console.error(JSON.stringify({ level: "error", event: "missing_env", variable }));
@@ -69,13 +71,18 @@ export function createApp(deps: {
   readonly onToolCalled?: (event: McpToolCallEvent) => void;
   readonly logger?: Logger;
   readonly fetchImpl?: FetchLike;
+  readonly cacheTtlMs?: number;
 }) {
   const { database, env, router } = deps;
   const onToolCalled = deps.onToolCalled ?? emitMcpToolCalled;
   const logger = deps.logger ?? createApiLogger();
   const doors = buildRegistry(router);
   logMissingEnv(env);
-  const { resolve, evict } = createPrincipalResolver({ database, jwks: jwksFrom(env) });
+  const { resolve, evict } = createPrincipalResolver({
+    database,
+    jwks: jwksFrom(env),
+    ...(deps.cacheTtlMs !== undefined ? { cacheTtlMs: deps.cacheTtlMs } : {}),
+  });
   const apiUrl = env.NECH_API_URL?.trim();
   const serverUrl = apiUrl === undefined || apiUrl === "" ? DEFAULT_API_URL : apiUrl;
   const rawAppUrl = env.NECH_APP_URL?.trim();
@@ -112,6 +119,7 @@ export function createApp(deps: {
         req: c.req.raw,
         router,
         allowBatching: false,
+        allowMethodOverride: true,
         createContext: () =>
           createContext({
             database,
@@ -119,6 +127,7 @@ export function createApp(deps: {
             principal: c.get("principal"),
             request: c.req.raw,
             internalApiKey: env.INTERNAL_API_KEY,
+            evictCredential: evict,
           }),
       }),
     );

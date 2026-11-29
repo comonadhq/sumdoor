@@ -9,6 +9,450 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      account_balances_daily: {
+        Row: {
+          account_id: string
+          balance_minor: number
+          currency: string
+          date: string
+          holdings_minor: number | null
+          source: string
+          space_id: string
+        }
+        Insert: {
+          account_id: string
+          balance_minor: number
+          currency: string
+          date: string
+          holdings_minor?: number | null
+          source: string
+          space_id: string
+        }
+        Update: {
+          account_id?: string
+          balance_minor?: number
+          currency?: string
+          date?: string
+          holdings_minor?: number | null
+          source?: string
+          space_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "account_balances_daily_account_fkey"
+            columns: ["space_id", "account_id", "currency"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["space_id", "id", "currency"]
+          },
+          {
+            foreignKeyName: "account_balances_daily_currency_fkey"
+            columns: ["currency"]
+            isOneToOne: false
+            referencedRelation: "currencies"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "account_balances_daily_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      account_kind_labels: {
+        Row: {
+          country_code: string
+          kind: string
+          labels: Json
+        }
+        Insert: {
+          country_code: string
+          kind: string
+          labels: Json
+        }
+        Update: {
+          country_code?: string
+          kind?: string
+          labels?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "account_kind_labels_country_code_fkey"
+            columns: ["country_code"]
+            isOneToOne: false
+            referencedRelation: "countries"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
+      account_wrappers: {
+        Row: {
+          allowance_group: string | null
+          available_from: string | null
+          available_to: string | null
+          code: string
+          country_code: string
+          kind: string
+          labels: Json
+          liquidity: string
+          net_worth_group: string
+          provider_subtypes: Json
+          tax: Json
+        }
+        Insert: {
+          allowance_group?: string | null
+          available_from?: string | null
+          available_to?: string | null
+          code: string
+          country_code: string
+          kind: string
+          labels: Json
+          liquidity: string
+          net_worth_group: string
+          provider_subtypes?: Json
+          tax: Json
+        }
+        Update: {
+          allowance_group?: string | null
+          available_from?: string | null
+          available_to?: string | null
+          code?: string
+          country_code?: string
+          kind?: string
+          labels?: Json
+          liquidity?: string
+          net_worth_group?: string
+          provider_subtypes?: Json
+          tax?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "account_wrappers_country_code_fkey"
+            columns: ["country_code"]
+            isOneToOne: false
+            referencedRelation: "countries"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
+      accounts: {
+        Row: {
+          available_minor: number | null
+          classification: string
+          connection_id: string | null
+          cost_basis_method: string | null
+          credit_limit_minor: number | null
+          currency: string
+          current_minor: number | null
+          enabled: boolean
+          history_complete_from: string | null
+          id: string
+          kind: string
+          manual: boolean
+          mask: string | null
+          name: string
+          opened_at: string | null
+          persistent_account_id: string | null
+          provider_account_id: string | null
+          space_id: string
+          sync_from_date: string | null
+          wallet_id: string | null
+        }
+        Insert: {
+          available_minor?: number | null
+          classification: string
+          connection_id?: string | null
+          cost_basis_method?: string | null
+          credit_limit_minor?: number | null
+          currency: string
+          current_minor?: number | null
+          enabled?: boolean
+          history_complete_from?: string | null
+          id?: string
+          kind: string
+          manual?: boolean
+          mask?: string | null
+          name: string
+          opened_at?: string | null
+          persistent_account_id?: string | null
+          provider_account_id?: string | null
+          space_id: string
+          sync_from_date?: string | null
+          wallet_id?: string | null
+        }
+        Update: {
+          available_minor?: number | null
+          classification?: string
+          connection_id?: string | null
+          cost_basis_method?: string | null
+          credit_limit_minor?: number | null
+          currency?: string
+          current_minor?: number | null
+          enabled?: boolean
+          history_complete_from?: string | null
+          id?: string
+          kind?: string
+          manual?: boolean
+          mask?: string | null
+          name?: string
+          opened_at?: string | null
+          persistent_account_id?: string | null
+          provider_account_id?: string | null
+          space_id?: string
+          sync_from_date?: string | null
+          wallet_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "accounts_currency_fkey"
+            columns: ["currency"]
+            isOneToOne: false
+            referencedRelation: "currencies"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "accounts_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "accounts_wallet_fkey"
+            columns: ["space_id", "wallet_id"]
+            isOneToOne: false
+            referencedRelation: "wallets"
+            referencedColumns: ["space_id", "id"]
+          },
+        ]
+      }
+      activities: {
+        Row: {
+          actor_id: string | null
+          actor_kind: string
+          band: string
+          correlation_id: string
+          created_at: string
+          dedup_key: string
+          door: string | null
+          group_id: string | null
+          id: string
+          payload: Json
+          priority: number
+          space_id: string
+          status: string | null
+          type: string
+          undo: Json | null
+          user_id: string | null
+        }
+        Insert: {
+          actor_id?: string | null
+          actor_kind: string
+          band: string
+          correlation_id: string
+          created_at?: string
+          dedup_key: string
+          door?: string | null
+          group_id?: string | null
+          id?: string
+          payload?: Json
+          priority: number
+          space_id: string
+          status?: string | null
+          type: string
+          undo?: Json | null
+          user_id?: string | null
+        }
+        Update: {
+          actor_id?: string | null
+          actor_kind?: string
+          band?: string
+          correlation_id?: string
+          created_at?: string
+          dedup_key?: string
+          door?: string | null
+          group_id?: string | null
+          id?: string
+          payload?: Json
+          priority?: number
+          space_id?: string
+          status?: string | null
+          type?: string
+          undo?: Json | null
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "activities_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "activities_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      attachments: {
+        Row: {
+          extracted: Json | null
+          id: string
+          kind: string
+          line_items: Json | null
+          path: string
+          space_id: string
+          transaction_id: string
+        }
+        Insert: {
+          extracted?: Json | null
+          id?: string
+          kind: string
+          line_items?: Json | null
+          path: string
+          space_id: string
+          transaction_id: string
+        }
+        Update: {
+          extracted?: Json | null
+          id?: string
+          kind?: string
+          line_items?: Json | null
+          path?: string
+          space_id?: string
+          transaction_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "attachments_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "attachments_transaction_fkey"
+            columns: ["space_id", "transaction_id"]
+            isOneToOne: false
+            referencedRelation: "transactions"
+            referencedColumns: ["space_id", "id"]
+          },
+        ]
+      }
+      categories: {
+        Row: {
+          amount_agnostic: boolean
+          cadence_hint: Json | null
+          colour: string | null
+          country_codes: string[]
+          flow_type_default: string | null
+          icon: string | null
+          id: string
+          labels: Json | null
+          name: string | null
+          parent_id: string | null
+          payee_hints: string[]
+          slug: string
+          space_id: string | null
+          system: boolean
+        }
+        Insert: {
+          amount_agnostic?: boolean
+          cadence_hint?: Json | null
+          colour?: string | null
+          country_codes?: string[]
+          flow_type_default?: string | null
+          icon?: string | null
+          id?: string
+          labels?: Json | null
+          name?: string | null
+          parent_id?: string | null
+          payee_hints?: string[]
+          slug: string
+          space_id?: string | null
+          system?: boolean
+        }
+        Update: {
+          amount_agnostic?: boolean
+          cadence_hint?: Json | null
+          colour?: string | null
+          country_codes?: string[]
+          flow_type_default?: string | null
+          icon?: string | null
+          id?: string
+          labels?: Json | null
+          name?: string | null
+          parent_id?: string | null
+          payee_hints?: string[]
+          slug?: string
+          space_id?: string | null
+          system?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "categories_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "categories_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      category_mappings: {
+        Row: {
+          category_id: string
+          country: string | null
+          id: string
+          match: string
+          provider: string
+          provider_code: string
+        }
+        Insert: {
+          category_id: string
+          country?: string | null
+          id?: string
+          match: string
+          provider: string
+          provider_code: string
+        }
+        Update: {
+          category_id?: string
+          country?: string | null
+          id?: string
+          match?: string
+          provider?: string
+          provider_code?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "category_mappings_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "category_mappings_country_fkey"
+            columns: ["country"]
+            isOneToOne: false
+            referencedRelation: "countries"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
       countries: {
         Row: {
           code: string
@@ -20,6 +464,45 @@ export type Database = {
           code?: string
         }
         Relationships: []
+      }
+      country_profiles: {
+        Row: {
+          code: string
+          currency_default: string
+          locale_default: string
+          tax_year_start: Json
+          timezone_default: string
+        }
+        Insert: {
+          code: string
+          currency_default: string
+          locale_default: string
+          tax_year_start: Json
+          timezone_default: string
+        }
+        Update: {
+          code?: string
+          currency_default?: string
+          locale_default?: string
+          tax_year_start?: Json
+          timezone_default?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "country_profiles_code_fkey"
+            columns: ["code"]
+            isOneToOne: true
+            referencedRelation: "countries"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "country_profiles_currency_default_fkey"
+            columns: ["currency_default"]
+            isOneToOne: false
+            referencedRelation: "currencies"
+            referencedColumns: ["code"]
+          },
+        ]
       }
       currencies: {
         Row: {
@@ -44,6 +527,111 @@ export type Database = {
           symbol?: string | null
         }
         Relationships: []
+      }
+      fx_rates: {
+        Row: {
+          base: string
+          date: string
+          provider: string
+          quote: string
+          rate: number
+        }
+        Insert: {
+          base: string
+          date: string
+          provider: string
+          quote: string
+          rate: number
+        }
+        Update: {
+          base?: string
+          date?: string
+          provider?: string
+          quote?: string
+          rate?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fx_rates_base_fkey"
+            columns: ["base"]
+            isOneToOne: false
+            referencedRelation: "currencies"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "fx_rates_quote_fkey"
+            columns: ["quote"]
+            isOneToOne: false
+            referencedRelation: "currencies"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
+      import_batches: {
+        Row: {
+          account_id: string
+          created_at: string
+          file_path: string | null
+          file_sha256: string
+          id: string
+          invalid_rows: Json
+          mapping: Json
+          row_count: number
+          signage: string
+          source: string
+          space_id: string
+          status: string
+          superseded_from_date: string | null
+          undone_at: string | null
+        }
+        Insert: {
+          account_id: string
+          created_at?: string
+          file_path?: string | null
+          file_sha256: string
+          id?: string
+          invalid_rows?: Json
+          mapping?: Json
+          row_count?: number
+          signage: string
+          source: string
+          space_id: string
+          status: string
+          superseded_from_date?: string | null
+          undone_at?: string | null
+        }
+        Update: {
+          account_id?: string
+          created_at?: string
+          file_path?: string | null
+          file_sha256?: string
+          id?: string
+          invalid_rows?: Json
+          mapping?: Json
+          row_count?: number
+          signage?: string
+          source?: string
+          space_id?: string
+          status?: string
+          superseded_from_date?: string | null
+          undone_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "import_batches_account_fkey"
+            columns: ["space_id", "account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["space_id", "id"]
+          },
+          {
+            foreignKeyName: "import_batches_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       spaces: {
         Row: {
@@ -115,6 +703,415 @@ export type Database = {
           },
         ]
       }
+      tags: {
+        Row: {
+          id: string
+          name: string
+          space_id: string
+        }
+        Insert: {
+          id?: string
+          name: string
+          space_id: string
+        }
+        Update: {
+          id?: string
+          name?: string
+          space_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tags_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tax_rules: {
+        Row: {
+          attribution: Json | null
+          code: string
+          condition: Json
+          country_code: string
+          currency: string | null
+          effective_from: string
+          effective_to: string | null
+          group: string
+          kind: string
+          limit_minor: number | null
+          source_url: string
+        }
+        Insert: {
+          attribution?: Json | null
+          code: string
+          condition?: Json
+          country_code: string
+          currency?: string | null
+          effective_from: string
+          effective_to?: string | null
+          group: string
+          kind: string
+          limit_minor?: number | null
+          source_url: string
+        }
+        Update: {
+          attribution?: Json | null
+          code?: string
+          condition?: Json
+          country_code?: string
+          currency?: string | null
+          effective_from?: string
+          effective_to?: string | null
+          group?: string
+          kind?: string
+          limit_minor?: number | null
+          source_url?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tax_rules_country_code_fkey"
+            columns: ["country_code"]
+            isOneToOne: false
+            referencedRelation: "countries"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "tax_rules_currency_fkey"
+            columns: ["currency"]
+            isOneToOne: false
+            referencedRelation: "currencies"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
+      transaction_splits: {
+        Row: {
+          amount_minor: number
+          category_id: string | null
+          currency: string
+          flow_type: string | null
+          id: string
+          note: string | null
+          space_id: string
+          transaction_id: string
+        }
+        Insert: {
+          amount_minor: number
+          category_id?: string | null
+          currency: string
+          flow_type?: string | null
+          id?: string
+          note?: string | null
+          space_id: string
+          transaction_id: string
+        }
+        Update: {
+          amount_minor?: number
+          category_id?: string | null
+          currency?: string
+          flow_type?: string | null
+          id?: string
+          note?: string | null
+          space_id?: string
+          transaction_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "transaction_splits_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transaction_splits_currency_fkey"
+            columns: ["currency"]
+            isOneToOne: false
+            referencedRelation: "currencies"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "transaction_splits_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transaction_splits_transaction_fkey"
+            columns: ["space_id", "transaction_id"]
+            isOneToOne: false
+            referencedRelation: "transactions"
+            referencedColumns: ["space_id", "id"]
+          },
+        ]
+      }
+      transaction_tags: {
+        Row: {
+          space_id: string
+          tag_id: string
+          transaction_id: string
+        }
+        Insert: {
+          space_id: string
+          tag_id: string
+          transaction_id: string
+        }
+        Update: {
+          space_id?: string
+          tag_id?: string
+          transaction_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "transaction_tags_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transaction_tags_tag_fkey"
+            columns: ["space_id", "tag_id"]
+            isOneToOne: false
+            referencedRelation: "tags"
+            referencedColumns: ["space_id", "id"]
+          },
+          {
+            foreignKeyName: "transaction_tags_transaction_fkey"
+            columns: ["space_id", "transaction_id"]
+            isOneToOne: false
+            referencedRelation: "transactions"
+            referencedColumns: ["space_id", "id"]
+          },
+        ]
+      }
+      transactions: {
+        Row: {
+          account_id: string
+          amount_minor: number
+          authorized_date: string | null
+          base_amount_minor: number | null
+          base_currency: string | null
+          booked_date: string | null
+          category_id: string | null
+          counterparty_name: string | null
+          country_code: string | null
+          country_confidence: number | null
+          country_source: string | null
+          currency: string
+          display_name: string | null
+          effective_date: string
+          fingerprint: string | null
+          flow_type: string
+          flow_type_override: string | null
+          fx_rate: number | null
+          fx_rate_date: string | null
+          id: string
+          import_batch_id: string | null
+          kind: string
+          lat: number | null
+          locked_fields: string[]
+          lon: number | null
+          manual: boolean
+          mcc: string | null
+          merged_into_id: string | null
+          method: string | null
+          notes: string | null
+          original_amount_minor: number | null
+          original_currency: string | null
+          payment_channel: string | null
+          pending_provider_id: string | null
+          provider_bank_ref: string | null
+          provider_category: string | null
+          provider_merchant_id: string | null
+          provider_mode: string | null
+          provider_txn_id: string | null
+          raw_description: string | null
+          reconciled_at: string | null
+          recurring_series_id: string | null
+          removed_at: string | null
+          space_id: string
+          splits_stale: boolean
+          status: string
+          superseded_by_id: string | null
+          synthetic: boolean
+        }
+        Insert: {
+          account_id: string
+          amount_minor: number
+          authorized_date?: string | null
+          base_amount_minor?: number | null
+          base_currency?: string | null
+          booked_date?: string | null
+          category_id?: string | null
+          counterparty_name?: string | null
+          country_code?: string | null
+          country_confidence?: number | null
+          country_source?: string | null
+          currency: string
+          display_name?: string | null
+          effective_date?: string
+          fingerprint?: string | null
+          flow_type?: string
+          flow_type_override?: string | null
+          fx_rate?: number | null
+          fx_rate_date?: string | null
+          id?: string
+          import_batch_id?: string | null
+          kind?: string
+          lat?: number | null
+          locked_fields?: string[]
+          lon?: number | null
+          manual?: boolean
+          mcc?: string | null
+          merged_into_id?: string | null
+          method?: string | null
+          notes?: string | null
+          original_amount_minor?: number | null
+          original_currency?: string | null
+          payment_channel?: string | null
+          pending_provider_id?: string | null
+          provider_bank_ref?: string | null
+          provider_category?: string | null
+          provider_merchant_id?: string | null
+          provider_mode?: string | null
+          provider_txn_id?: string | null
+          raw_description?: string | null
+          reconciled_at?: string | null
+          recurring_series_id?: string | null
+          removed_at?: string | null
+          space_id: string
+          splits_stale?: boolean
+          status: string
+          superseded_by_id?: string | null
+          synthetic?: boolean
+        }
+        Update: {
+          account_id?: string
+          amount_minor?: number
+          authorized_date?: string | null
+          base_amount_minor?: number | null
+          base_currency?: string | null
+          booked_date?: string | null
+          category_id?: string | null
+          counterparty_name?: string | null
+          country_code?: string | null
+          country_confidence?: number | null
+          country_source?: string | null
+          currency?: string
+          display_name?: string | null
+          effective_date?: string
+          fingerprint?: string | null
+          flow_type?: string
+          flow_type_override?: string | null
+          fx_rate?: number | null
+          fx_rate_date?: string | null
+          id?: string
+          import_batch_id?: string | null
+          kind?: string
+          lat?: number | null
+          locked_fields?: string[]
+          lon?: number | null
+          manual?: boolean
+          mcc?: string | null
+          merged_into_id?: string | null
+          method?: string | null
+          notes?: string | null
+          original_amount_minor?: number | null
+          original_currency?: string | null
+          payment_channel?: string | null
+          pending_provider_id?: string | null
+          provider_bank_ref?: string | null
+          provider_category?: string | null
+          provider_merchant_id?: string | null
+          provider_mode?: string | null
+          provider_txn_id?: string | null
+          raw_description?: string | null
+          reconciled_at?: string | null
+          recurring_series_id?: string | null
+          removed_at?: string | null
+          space_id?: string
+          splits_stale?: boolean
+          status?: string
+          superseded_by_id?: string | null
+          synthetic?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "transactions_account_currency_fkey"
+            columns: ["space_id", "account_id", "currency"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["space_id", "id", "currency"]
+          },
+          {
+            foreignKeyName: "transactions_base_currency_fkey"
+            columns: ["base_currency"]
+            isOneToOne: false
+            referencedRelation: "currencies"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "transactions_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transactions_country_code_fkey"
+            columns: ["country_code"]
+            isOneToOne: false
+            referencedRelation: "countries"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "transactions_currency_fkey"
+            columns: ["currency"]
+            isOneToOne: false
+            referencedRelation: "currencies"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "transactions_import_batch_fkey"
+            columns: ["space_id", "import_batch_id"]
+            isOneToOne: false
+            referencedRelation: "import_batches"
+            referencedColumns: ["space_id", "id"]
+          },
+          {
+            foreignKeyName: "transactions_merged_into_fkey"
+            columns: ["space_id", "merged_into_id"]
+            isOneToOne: false
+            referencedRelation: "transactions"
+            referencedColumns: ["space_id", "id"]
+          },
+          {
+            foreignKeyName: "transactions_original_currency_fkey"
+            columns: ["original_currency"]
+            isOneToOne: false
+            referencedRelation: "currencies"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "transactions_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transactions_superseded_by_fkey"
+            columns: ["space_id", "superseded_by_id"]
+            isOneToOne: false
+            referencedRelation: "transactions"
+            referencedColumns: ["space_id", "id"]
+          },
+        ]
+      }
       users: {
         Row: {
           analytics_consent: string | null
@@ -168,6 +1165,87 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      valuations: {
+        Row: {
+          account_id: string
+          currency: string
+          date: string
+          kind: string
+          note: string | null
+          space_id: string
+          value_minor: number
+        }
+        Insert: {
+          account_id: string
+          currency: string
+          date: string
+          kind: string
+          note?: string | null
+          space_id: string
+          value_minor: number
+        }
+        Update: {
+          account_id?: string
+          currency?: string
+          date?: string
+          kind?: string
+          note?: string | null
+          space_id?: string
+          value_minor?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "valuations_account_fkey"
+            columns: ["space_id", "account_id", "currency"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["space_id", "id", "currency"]
+          },
+          {
+            foreignKeyName: "valuations_currency_fkey"
+            columns: ["currency"]
+            isOneToOne: false
+            referencedRelation: "currencies"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "valuations_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      wallets: {
+        Row: {
+          id: string
+          institution_id: string | null
+          name: string
+          space_id: string
+        }
+        Insert: {
+          id?: string
+          institution_id?: string | null
+          name: string
+          space_id: string
+        }
+        Update: {
+          id?: string
+          institution_id?: string | null
+          name?: string
+          space_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "wallets_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+        ]
       }
     }
     Views: {

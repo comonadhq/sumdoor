@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "specs": ["formal/schema-drift-lifecycle/contract.md"],
+  "tests": ["tooling/stack/schema-drift.test.ts"],
+  "links": [
+    { "criterion": "DRIFT-TIMEOUT", "controls": ["DRIFT-TIMEOUT"] },
+    { "criterion": "DRIFT-SIGKILL", "controls": ["DRIFT-SIGKILL"] },
+    { "criterion": "DRIFT-ABORT", "controls": ["DRIFT-ABORT"] },
+    { "criterion": "DRIFT-SERIAL", "controls": ["DRIFT-SERIAL"] }
+  ],
+  "exemptions": [
+    {
+      "control": "CUT-kept",
+      "kind": "shared",
+      "reason": "The test-cuts proof in formal/test-cuts links this control. This change does not touch the test-cuts policy."
+    },
+    {
+      "control": "CUT-caught",
+      "kind": "shared",
+      "reason": "The test-cuts proof in formal/test-cuts links this control. This change does not touch the test-cuts policy."
+    }
+  ]
+}

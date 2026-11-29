@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "specs": ["formal/b07-transactions-schema/contract.md"],
+  "tests": [
+    "packages/supabase/supabase/tests/transactions.test.sql",
+    "packages/db/src/vocabularies.test.ts"
+  ],
+  "links": [
+    { "criterion": "B07-S2-TXN-IDENTITY", "controls": ["B07-S2-TXN-IDENTITY"] },
+    { "criterion": "B07-S2-TXN-EFFECTIVE-DATE", "controls": ["B07-S2-TXN-EFFECTIVE-DATE"] },
+    { "criterion": "B07-S2-TXN-CURRENCY", "controls": ["B07-S2-TXN-CURRENCY"] },
+    { "criterion": "B07-S2-TXN-LINEAGE", "controls": ["B07-S2-TXN-LINEAGE"] },
+    { "criterion": "B07-S2-VOCABULARIES", "controls": ["B07-S2-VOCABULARIES"] }
+  ],
+  "exemptions": [
+    {
+      "control": "B10-VOCABULARIES",
+      "kind": "shared",
+      "reason": "The B10/S1 proof in formal/b10-categories-schema links this control. This change adds only B07/S2 vocabularies."
+    },
+    {
+      "control": "B07-VOCABULARIES",
+      "kind": "shared",
+      "reason": "The B07/S1 proof in formal/b07-accounts-schema links this control. This change adds only B07/S2 vocabularies."
+    }
+  ]
+}

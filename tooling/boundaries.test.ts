@@ -1,0 +1,1752 @@
+import { afterAll, describe, expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { parseSync } from "oxc-parser";
+
+const REPO_ROOT = resolve(import.meta.dir, "..");
+const SCHEMA_DIR = join(REPO_ROOT, "packages/db/src/schema");
+const LEDGER_SRC_DIR = join(REPO_ROOT, "packages/ledger/src");
+const CONTEXT_MAP = join(REPO_ROOT, "docs/product/domain/context-map.md");
+const API_SRC_DIR = join(REPO_ROOT, "apps/api/src");
+
+type AstNode = { readonly type?: unknown; readonly [key: string]: unknown };
+
+const tempRoots: string[] = [];
+afterAll(() => {
+  for (const root of tempRoots) {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+function isNode(value: unknown): value is AstNode {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+type WalkContext = {
+  readonly parent: AstNode | null;
+  readonly parentKey: string | null;
+  readonly inTypeContext: boolean;
+  readonly inBindingPattern: boolean;
+};
+
+const TYPE_CHILD_KEYS = new Set([
+  "typeAnnotation",
+  "returnType",
+  "typeParameters",
+  "typeArguments",
+  "superTypeArguments",
+  "implements",
+]);
+
+const VALUE_WRAPPING_TS_NODES = new Set([
+  "TSAsExpression",
+  "TSSatisfiesExpression",
+  "TSNonNullExpression",
+  "TSInstantiationExpression",
+  "TSTypeAssertion",
+]);
+
+function isExecutableTsValueEdge(parent: AstNode, parentType: string, key: string): boolean {
+  if (VALUE_WRAPPING_TS_NODES.has(parentType) && key === "expression") return true;
+  if (parentType === "TSModuleDeclaration" && parent.declare !== true && key === "body") {
+    return true;
+  }
+  if (parentType === "TSModuleBlock" && key === "body") return true;
+  if (parentType === "TSEnumDeclaration" && parent.declare !== true && key === "body") return true;
+  if (parentType === "TSEnumBody" && key === "members") return true;
+  if (parentType === "TSEnumMember" && key === "initializer") return true;
+  if (parentType === "TSParameterProperty" && key === "parameter") return true;
+  if (parentType === "TSExportAssignment" && key === "expression") return true;
+  return false;
+}
+
+function nextWalkFlags(
+  parent: AstNode,
+  key: string,
+  parentInType: boolean,
+  parentInBinding: boolean,
+): { readonly inTypeContext: boolean; readonly inBindingPattern: boolean } {
+  const parentType = typeof parent.type === "string" ? parent.type : "";
+  const inTypeContext =
+    parentInType ||
+    TYPE_CHILD_KEYS.has(key) ||
+    (parentType === "ExportNamedDeclaration" &&
+      key === "specifiers" &&
+      (parent.exportKind === "type" || parent.source !== null)) ||
+    (parentType === "ExportSpecifier" && parent.exportKind === "type") ||
+    (parentType.startsWith("TS") && !isExecutableTsValueEdge(parent, parentType, key));
+
+  let inBindingPattern = parentInBinding;
+  if (
+    (parentType === "VariableDeclarator" && key === "id") ||
+    ((parentType === "FunctionDeclaration" ||
+      parentType === "FunctionExpression" ||
+      parentType === "ArrowFunctionExpression") &&
+      key === "params") ||
+    (parentType === "CatchClause" && key === "param") ||
+    ((parentType === "ForInStatement" || parentType === "ForOfStatement") && key === "left") ||
+    (parentType === "AssignmentExpression" &&
+      key === "left" &&
+      isNode(parent.left) &&
+      (parent.left.type === "ObjectPattern" || parent.left.type === "ArrayPattern"))
+  ) {
+    inBindingPattern = true;
+  } else if (
+    (parentType === "AssignmentPattern" && key === "right") ||
+    (parentType === "Property" && key === "key" && parent.computed === true) ||
+    parentType === "MemberExpression"
+  ) {
+    inBindingPattern = false;
+  }
+
+  return { inTypeContext, inBindingPattern };
+}
+
+function walkAst(root: unknown, onNode: (node: AstNode, context: WalkContext) => void): void {
+  const stack: Array<{
+    readonly value: unknown;
+    readonly parent: AstNode | null;
+    readonly parentKey: string | null;
+    readonly inTypeContext: boolean;
+    readonly inBindingPattern: boolean;
+  }> = [
+    {
+      value: root,
+      parent: null,
+      parentKey: null,
+      inTypeContext: false,
+      inBindingPattern: false,
+    },
+  ];
+  while (stack.length > 0) {
+    const frame = stack.pop();
+    if (frame === undefined) continue;
+    const { value: current, parent, parentKey, inTypeContext, inBindingPattern } = frame;
+    if (Array.isArray(current)) {
+      for (let i = current.length - 1; i >= 0; i -= 1) {
+        stack.push({ value: current[i], parent, parentKey, inTypeContext, inBindingPattern });
+      }
+      continue;
+    }
+    if (!isNode(current)) continue;
+    onNode(current, { parent, parentKey, inTypeContext, inBindingPattern });
+    const entries = Object.entries(current);
+    for (let i = entries.length - 1; i >= 0; i -= 1) {
+      const entry = entries[i];
+      if (entry === undefined) continue;
+      const [key, child] = entry;
+      if (key !== "type" && typeof child === "object" && child !== null) {
+        const flags = nextWalkFlags(current, key, inTypeContext, inBindingPattern);
+        stack.push({
+          value: child,
+          parent: current,
+          parentKey: key,
+          inTypeContext: flags.inTypeContext,
+          inBindingPattern: flags.inBindingPattern,
+        });
+      }
+    }
+  }
+}
+
+function plantFiles(prefix: string, files: Readonly<Record<string, string>>): string {
+  const root = mkdtempSync(join(tmpdir(), prefix));
+  tempRoots.push(root);
+  for (const [relPath, content] of Object.entries(files)) {
+    const fullPath = join(root, relPath);
+    mkdirSync(resolve(fullPath, ".."), { recursive: true });
+    writeFileSync(fullPath, content);
+  }
+  return root;
+}
+
+function collectSourceFiles(
+  rootDir: string,
+  options: { readonly includeTests: boolean },
+): string[] {
+  const results: string[] = [];
+  function walk(currentDir: string): void {
+    for (const entry of readdirSync(currentDir, { withFileTypes: true })) {
+      const fullPath = join(currentDir, entry.name);
+      if (entry.isDirectory()) {
+        walk(fullPath);
+        continue;
+      }
+      if (!/\.(?:[mc]?[jt]s|[jt]sx)$/.test(entry.name)) continue;
+      if (
+        !options.includeTests &&
+        /\.(?:test|test-d|spec)\.(?:[mc]?[jt]s|[jt]sx)$/.test(entry.name)
+      ) {
+        continue;
+      }
+      results.push(fullPath);
+    }
+  }
+  walk(rootDir);
+  return results.sort();
+}
+
+function parserLangForFile(filePath: string): "ts" | "tsx" | "js" | "jsx" {
+  if (filePath.endsWith(".tsx")) return "tsx";
+  if (filePath.endsWith(".jsx")) return "jsx";
+  if (/\.(?:js|mjs|cjs)$/.test(filePath)) return "js";
+  return "ts";
+}
+
+function parseModule(filePath: string, content: string): ReturnType<typeof parseSync> {
+  return parseSync(filePath, content, {
+    lang: parserLangForFile(filePath),
+    sourceType: "module",
+    preserveParens: false,
+  });
+}
+
+function unwrapExpression(node: unknown): unknown {
+  let current = node;
+  while (
+    isNode(current) &&
+    typeof current.type === "string" &&
+    (current.type === "ParenthesizedExpression" ||
+      current.type === "ChainExpression" ||
+      VALUE_WRAPPING_TS_NODES.has(current.type))
+  ) {
+    current = current.expression;
+  }
+  return current;
+}
+
+function stringLiteralValue(node: unknown): string | null {
+  const unwrapped = unwrapExpression(node);
+  if (!isNode(unwrapped)) return null;
+  if (unwrapped.type === "Literal" && typeof unwrapped.value === "string") {
+    return unwrapped.value;
+  }
+  if (
+    unwrapped.type === "TemplateLiteral" &&
+    Array.isArray(unwrapped.expressions) &&
+    unwrapped.expressions.length === 0
+  ) {
+    const quasis = unwrapped.quasis;
+    if (
+      Array.isArray(quasis) &&
+      quasis.length === 1 &&
+      isNode(quasis[0]) &&
+      isNode(quasis[0].value)
+    ) {
+      const cooked = quasis[0].value.cooked;
+      if (typeof cooked === "string") return cooked;
+    }
+  }
+  return null;
+}
+
+function identifierName(node: unknown): string | null {
+  const unwrapped = unwrapExpression(node);
+  if (isNode(unwrapped) && unwrapped.type === "Identifier" && typeof unwrapped.name === "string") {
+    return unwrapped.name;
+  }
+  return null;
+}
+
+function propertyName(node: unknown, computed: boolean): string | null {
+  if (!computed) return identifierName(node) ?? stringLiteralValue(node);
+  return stringLiteralValue(node);
+}
+
+const GLOBAL_CONTAINERS = new Set(["globalThis", "window", "self", "global"]);
+
+function rawMemberPath(node: unknown): string[] | null {
+  const unwrapped = unwrapExpression(node);
+  const direct = identifierName(unwrapped);
+  if (direct !== null) return [direct];
+  if (isNode(unwrapped) && unwrapped.type === "MemberExpression") {
+    const base = rawMemberPath(unwrapped.object);
+    const prop = propertyName(unwrapped.property, unwrapped.computed === true);
+    if (base === null || prop === null) return null;
+    return [...base, prop];
+  }
+  return null;
+}
+
+function normalizedGlobalPath(node: unknown): string[] | null {
+  const raw = rawMemberPath(node);
+  if (raw === null) return null;
+  let start = 0;
+  while (start < raw.length && GLOBAL_CONTAINERS.has(raw[start] ?? "")) {
+    start += 1;
+  }
+  const stripped = raw.slice(start);
+  return stripped.length > 0 ? stripped : null;
+}
+
+function isGlobalContainerChain(node: unknown): boolean {
+  const raw = rawMemberPath(node);
+  return raw !== null && raw.length > 0 && raw.every((part) => GLOBAL_CONTAINERS.has(part));
+}
+
+function numericLiteralValue(node: unknown): number | null {
+  const unwrapped = unwrapExpression(node);
+  if (!isNode(unwrapped)) return null;
+  if (unwrapped.type === "Literal" && typeof unwrapped.value === "number") {
+    return unwrapped.value;
+  }
+  if (
+    unwrapped.type === "UnaryExpression" &&
+    (unwrapped.operator === "+" || unwrapped.operator === "-")
+  ) {
+    const inner = numericLiteralValue(unwrapped.argument);
+    if (inner !== null) {
+      return unwrapped.operator === "-" ? -inner : inner;
+    }
+  }
+  return null;
+}
+
+function collectConstObjectBindings(program: unknown): Map<string, AstNode> {
+  const bindings = new Map<string, AstNode>();
+  walkAst(program, (node) => {
+    if (node.type !== "VariableDeclaration" || node.kind !== "const") return;
+    if (!Array.isArray(node.declarations)) return;
+    for (const decl of node.declarations) {
+      if (!isNode(decl) || decl.type !== "VariableDeclarator") continue;
+      const name = identifierName(decl.id);
+      const init = unwrapExpression(decl.init);
+      if (name !== null && isNode(init) && init.type === "ObjectExpression") {
+        bindings.set(name, init);
+      }
+    }
+  });
+  return bindings;
+}
+
+function numericOptionValue(
+  node: unknown,
+  key: string,
+  constObjects: ReadonlyMap<string, AstNode>,
+): number | null {
+  let unwrapped = unwrapExpression(node);
+  const ident = identifierName(unwrapped);
+  if (ident !== null) {
+    const resolvedObj = constObjects.get(ident);
+    if (resolvedObj !== undefined) {
+      unwrapped = resolvedObj;
+    }
+  }
+  if (
+    !isNode(unwrapped) ||
+    unwrapped.type !== "ObjectExpression" ||
+    !Array.isArray(unwrapped.properties)
+  ) {
+    return null;
+  }
+  for (const prop of unwrapped.properties) {
+    if (!isNode(prop) || prop.type !== "Property") continue;
+    const propKey = propertyName(prop.key, prop.computed === true);
+    if (propKey !== key) continue;
+    const num = numericLiteralValue(prop.value);
+    if (num !== null) return num;
+  }
+  return null;
+}
+
+type ImportBinding = {
+  readonly source: string;
+  readonly imported: string;
+};
+
+type ResolvedCallee = {
+  readonly source: string | null;
+  readonly imported: string;
+  readonly label: string;
+};
+
+function isDrizzleSource(source: string | null): boolean {
+  return source === "drizzle-orm" || (source?.startsWith("drizzle-orm/") ?? false);
+}
+
+function collectImportBindings(program: unknown): Map<string, ImportBinding> {
+  const bindings = new Map<string, ImportBinding>();
+  if (!isNode(program)) return bindings;
+  const body = program.body;
+  if (!Array.isArray(body)) return bindings;
+  for (const stmt of body) {
+    if (!isNode(stmt) || stmt.type !== "ImportDeclaration" || stmt.importKind === "type") continue;
+    const source = stringLiteralValue(stmt.source);
+    if (source === null || !Array.isArray(stmt.specifiers)) continue;
+    for (const spec of stmt.specifiers) {
+      if (!isNode(spec) || spec.importKind === "type") continue;
+      const local = identifierName(spec.local);
+      if (local === null) continue;
+      if (spec.type === "ImportSpecifier") {
+        const imported = identifierName(spec.imported) ?? stringLiteralValue(spec.imported);
+        if (imported !== null) {
+          bindings.set(local, { source, imported });
+        }
+      } else if (spec.type === "ImportDefaultSpecifier") {
+        bindings.set(local, { source, imported: "default" });
+      } else if (spec.type === "ImportNamespaceSpecifier") {
+        bindings.set(local, { source, imported: "*" });
+      }
+    }
+  }
+  return bindings;
+}
+
+function resolveCallee(
+  callee: unknown,
+  imports: ReadonlyMap<string, ImportBinding>,
+  builderParam: string | null = null,
+): ResolvedCallee | null {
+  const unwrapped = unwrapExpression(callee);
+  const direct = identifierName(unwrapped);
+  if (direct !== null) {
+    const binding = imports.get(direct);
+    return {
+      source: binding?.source ?? null,
+      imported: binding?.imported ?? direct,
+      label: direct,
+    };
+  }
+  if (isNode(unwrapped) && unwrapped.type === "MemberExpression") {
+    const prop = propertyName(unwrapped.property, unwrapped.computed === true);
+    if (prop === null) return null;
+    const objName = identifierName(unwrapped.object);
+    if (objName !== null) {
+      if (builderParam !== null && objName === builderParam) {
+        return { source: "drizzle-orm/pg-core", imported: prop, label: `${objName}.${prop}` };
+      }
+      const binding = imports.get(objName);
+      if (binding?.imported === "*") {
+        return { source: binding.source, imported: prop, label: `${objName}.${prop}` };
+      }
+    }
+    const raw = rawMemberPath(unwrapped);
+    const norm = normalizedGlobalPath(unwrapped);
+    if (raw !== null && norm !== null) {
+      return { source: null, imported: norm.join("."), label: raw.join(".") };
+    }
+  }
+  return null;
+}
+
+function isVerifiedMinorUnits(
+  resolved: ResolvedCallee | null,
+  filePath: string,
+  schemaDir: string,
+): boolean {
+  if (resolved === null || resolved.imported !== "minorUnits" || resolved.source === null) {
+    return false;
+  }
+  if (!resolved.source.startsWith(".")) return false;
+  const target = resolve(dirname(filePath), resolved.source)
+    .replace(/\.(?:[mc]?[jt]s|[jt]sx)$/, "")
+    .replace(/\/index$/, "");
+  const typesDir = resolve(schemaDir, "../types");
+  return target === typesDir || target === join(typesDir, "minor-units");
+}
+
+function isDecimalBuilder(resolved: ResolvedCallee | null): boolean {
+  return (
+    resolved !== null &&
+    (resolved.imported === "numeric" || resolved.imported === "decimal") &&
+    (resolved.source === null || isDrizzleSource(resolved.source))
+  );
+}
+
+function isTableDefinitionCall(
+  node: AstNode,
+  imports: ReadonlyMap<string, ImportBinding>,
+): boolean {
+  const callee = unwrapExpression(node.callee);
+  const resolved = resolveCallee(callee, imports);
+  if (
+    resolved !== null &&
+    resolved.imported === "pgTable" &&
+    (resolved.source === null || isDrizzleSource(resolved.source))
+  ) {
+    return true;
+  }
+  if (isNode(callee) && callee.type === "MemberExpression") {
+    return propertyName(callee.property, callee.computed === true) === "table";
+  }
+  return false;
+}
+
+function extractTableColumns(
+  arg: unknown,
+): { readonly columnsObj: AstNode; readonly builderParam: string | null } | null {
+  const unwrapped = unwrapExpression(arg);
+  if (!isNode(unwrapped)) return null;
+  if (unwrapped.type === "ObjectExpression") {
+    return { columnsObj: unwrapped, builderParam: null };
+  }
+  if (unwrapped.type === "ArrowFunctionExpression" || unwrapped.type === "FunctionExpression") {
+    const params = Array.isArray(unwrapped.params) ? unwrapped.params : [];
+    const builderParam = identifierName(params[0]);
+    const body = unwrapExpression(unwrapped.body);
+    if (isNode(body) && body.type === "ObjectExpression") {
+      return { columnsObj: body, builderParam };
+    }
+    if (isNode(body) && body.type === "BlockStatement" && Array.isArray(body.body)) {
+      for (const stmt of body.body) {
+        if (!isNode(stmt) || stmt.type !== "ReturnStatement") continue;
+        const ret = unwrapExpression(stmt.argument);
+        if (isNode(ret) && ret.type === "ObjectExpression") {
+          return { columnsObj: ret, builderParam };
+        }
+      }
+    }
+  }
+  return null;
+}
+
+function rootColumnBuilderCall(expr: unknown): AstNode | null {
+  let current = unwrapExpression(expr);
+  while (isNode(current) && current.type === "CallExpression") {
+    const callee = unwrapExpression(current.callee);
+    if (isNode(callee) && callee.type === "MemberExpression") {
+      const obj = unwrapExpression(callee.object);
+      if (isNode(obj) && obj.type === "CallExpression") {
+        current = obj;
+        continue;
+      }
+    }
+    return current;
+  }
+  return null;
+}
+
+const COLUMN_BUILDERS = new Set([
+  "minorUnits",
+  "safeInteger",
+  "fxRate",
+  "bytea",
+  "jsonbValue",
+  "bigint",
+  "bigserial",
+  "boolean",
+  "char",
+  "date",
+  "decimal",
+  "doublePrecision",
+  "integer",
+  "json",
+  "jsonb",
+  "numeric",
+  "real",
+  "serial",
+  "smallint",
+  "smallserial",
+  "text",
+  "time",
+  "timestamp",
+  "uuid",
+  "varchar",
+]);
+
+const DECIMAL_10_2_LITERAL = /(?:numeric|decimal)\s*\(\s*10\s*,\s*2\s*\)/i;
+
+function checkNumeric102Options(
+  rel: string,
+  columnLabel: string,
+  args: readonly unknown[],
+  explicitSqlColumn: string | null,
+  constObjects: ReadonlyMap<string, AstNode>,
+  violations: string[],
+): void {
+  const optionsArg = explicitSqlColumn !== null ? args[1] : args[0];
+  const precision = numericOptionValue(optionsArg, "precision", constObjects);
+  const scale = numericOptionValue(optionsArg, "scale", constObjects);
+  if (precision === 10 && scale === 2) {
+    violations.push(`${rel}: forbidden numeric(10,2) money column "${columnLabel}"`);
+  }
+}
+
+/** Enforces `money-through-minor-units` over derived schema files (context-map.md §5). */
+export function checkMoneyThroughMinorUnits(schemaDir: string): string[] {
+  const violations: string[] = [];
+  const files = collectSourceFiles(schemaDir, { includeTests: false });
+
+  for (const filePath of files) {
+    const rel = relative(schemaDir, filePath);
+    const content = readFileSync(filePath, "utf8");
+    const parsed = parseModule(filePath, content);
+    if (parsed.errors.length > 0) {
+      violations.push(`${rel}: failed to parse schema file`);
+      continue;
+    }
+
+    const imports = collectImportBindings(parsed.program);
+    const constObjects = collectConstObjectBindings(parsed.program);
+    const checkedColumnCalls = new Set<AstNode>();
+
+    walkAst(parsed.program, (node) => {
+      if (node.type === "NewExpression") {
+        const resolved = resolveCallee(node.callee, imports);
+        if (resolved !== null && resolved.imported === "Number" && resolved.source === null) {
+          violations.push(`${rel}: forbidden new Number() conversion in schema file`);
+        }
+        return;
+      }
+
+      if (node.type === "CallExpression") {
+        const args = Array.isArray(node.arguments) ? node.arguments : [];
+
+        if (isTableDefinitionCall(node, imports)) {
+          const extracted = extractTableColumns(args[1]);
+          if (extracted !== null && Array.isArray(extracted.columnsObj.properties)) {
+            for (const prop of extracted.columnsObj.properties) {
+              if (!isNode(prop) || prop.type !== "Property") continue;
+              const propKey = propertyName(prop.key, prop.computed === true);
+              const rootCall = rootColumnBuilderCall(prop.value);
+              if (rootCall === null) {
+                if (propKey?.endsWith("_minor")) {
+                  violations.push(
+                    `${rel}: *_minor column "${propKey}" must be built directly by minorUnits()`,
+                  );
+                }
+                continue;
+              }
+              checkedColumnCalls.add(rootCall);
+              const callArgs = Array.isArray(rootCall.arguments) ? rootCall.arguments : [];
+              const explicitSqlColumn = stringLiteralValue(callArgs[0]);
+              const effectiveColumn = explicitSqlColumn ?? propKey;
+              const resolved = resolveCallee(rootCall.callee, imports, extracted.builderParam);
+              const verifiedMinorUnits = isVerifiedMinorUnits(resolved, filePath, schemaDir);
+
+              if (effectiveColumn?.endsWith("_minor")) {
+                if (!verifiedMinorUnits) {
+                  if (resolved !== null && resolved.label === "minorUnits") {
+                    violations.push(
+                      `${rel}: *_minor column "${effectiveColumn}" must use minorUnits() from "../types", got ${resolved.imported}() from "${resolved.source ?? "local"}"`,
+                    );
+                  } else {
+                    violations.push(
+                      `${rel}: *_minor column "${effectiveColumn}" must use minorUnits(), got ${resolved?.label ?? "unknown"}()`,
+                    );
+                  }
+                }
+              } else if (verifiedMinorUnits) {
+                violations.push(
+                  `${rel}: minorUnits("${effectiveColumn ?? ""}") must use a *_minor column name`,
+                );
+              }
+
+              if (isDecimalBuilder(resolved)) {
+                checkNumeric102Options(
+                  rel,
+                  effectiveColumn ?? "",
+                  callArgs,
+                  explicitSqlColumn,
+                  constObjects,
+                  violations,
+                );
+              }
+            }
+          }
+          return;
+        }
+
+        const resolved = resolveCallee(node.callee, imports);
+        if (
+          resolved !== null &&
+          resolved.source === null &&
+          (resolved.imported === "parseFloat" || resolved.imported === "Number.parseFloat")
+        ) {
+          violations.push(`${rel}: forbidden parseFloat() call in schema file`);
+          return;
+        }
+        if (resolved !== null && resolved.source === null && resolved.imported === "Number") {
+          violations.push(`${rel}: forbidden Number() conversion in schema file`);
+          return;
+        }
+
+        if (checkedColumnCalls.has(node)) return;
+
+        const explicitSqlColumn = stringLiteralValue(args[0]);
+        if (isDecimalBuilder(resolved)) {
+          checkNumeric102Options(
+            rel,
+            explicitSqlColumn ?? "",
+            args,
+            explicitSqlColumn,
+            constObjects,
+            violations,
+          );
+        }
+
+        const verifiedMinorUnits = isVerifiedMinorUnits(resolved, filePath, schemaDir);
+        if (
+          verifiedMinorUnits &&
+          explicitSqlColumn !== null &&
+          !explicitSqlColumn.endsWith("_minor")
+        ) {
+          violations.push(
+            `${rel}: minorUnits("${explicitSqlColumn}") must use a *_minor column name`,
+          );
+        } else if (
+          !verifiedMinorUnits &&
+          explicitSqlColumn !== null &&
+          explicitSqlColumn.endsWith("_minor") &&
+          resolved !== null &&
+          (COLUMN_BUILDERS.has(resolved.imported) || isDrizzleSource(resolved.source))
+        ) {
+          violations.push(
+            `${rel}: *_minor column "${explicitSqlColumn}" must use minorUnits(), got ${resolved.label}()`,
+          );
+        }
+        return;
+      }
+
+      if (
+        node.type === "Literal" &&
+        typeof node.value === "string" &&
+        DECIMAL_10_2_LITERAL.test(node.value)
+      ) {
+        violations.push(`${rel}: forbidden numeric(10,2) literal in schema file`);
+      }
+
+      if (
+        node.type === "TemplateElement" &&
+        isNode(node.value) &&
+        ((typeof node.value.raw === "string" && DECIMAL_10_2_LITERAL.test(node.value.raw)) ||
+          (typeof node.value.cooked === "string" && DECIMAL_10_2_LITERAL.test(node.value.cooked)))
+      ) {
+        violations.push(`${rel}: forbidden numeric(10,2) literal in schema file`);
+      }
+    });
+  }
+
+  return violations;
+}
+
+const BARE_NODE_IO_MODULES = new Set([
+  "async_hooks",
+  "child_process",
+  "cluster",
+  "crypto",
+  "dgram",
+  "diagnostics_channel",
+  "dns",
+  "domain",
+  "fs",
+  "http",
+  "http2",
+  "https",
+  "inspector",
+  "module",
+  "net",
+  "os",
+  "path",
+  "perf_hooks",
+  "process",
+  "readline",
+  "repl",
+  "sqlite",
+  "stream",
+  "timers",
+  "tls",
+  "trace_events",
+  "tty",
+  "url",
+  "v8",
+  "vm",
+  "wasi",
+  "worker_threads",
+  "zlib",
+]);
+
+const FORBIDDEN_PACKAGES = [
+  "@nech/supabase",
+  "@nech/banking",
+  "@nech/api",
+  "@nech/dashboard",
+  "@nech/website",
+  "@nech/jobs",
+  "@nech/jobs-worker",
+  "@supabase/",
+  "@trigger.dev/",
+  "postgres",
+  "pg",
+  "drizzle-orm",
+  "plaid",
+  "@plaid/",
+  "saltedge",
+  "@saltedge/",
+  "undici",
+  "axios",
+  "node-fetch",
+  "got",
+  "ky",
+  "ioredis",
+  "redis",
+  "ws",
+  "resend",
+];
+
+function isTypeOnlyImport(node: AstNode): boolean {
+  if (node.importKind === "type") return true;
+  const specifiers = node.specifiers;
+  if (!Array.isArray(specifiers) || specifiers.length === 0) return false;
+  return specifiers.every(
+    (spec) => isNode(spec) && spec.type === "ImportSpecifier" && spec.importKind === "type",
+  );
+}
+
+function isTypeOnlyExport(node: AstNode): boolean {
+  if (node.exportKind === "type") return true;
+  const specifiers = node.specifiers;
+  if (!Array.isArray(specifiers) || specifiers.length === 0) return false;
+  return specifiers.every(
+    (spec) => isNode(spec) && spec.type === "ExportSpecifier" && spec.exportKind === "type",
+  );
+}
+
+function checkPureImportSpecifier(
+  rel: string,
+  filePath: string,
+  packageSrcDir: string,
+  specifier: string,
+  isTypeOnly: boolean,
+  violations: string[],
+): void {
+  if (specifier === "@nech/db/vocabularies") {
+    if (!isTypeOnly) {
+      violations.push(
+        `${rel}: only type-only imports from "@nech/db/vocabularies" are permitted in pure packages`,
+      );
+    }
+    return;
+  }
+  if (specifier === "@nech/db" || specifier.startsWith("@nech/db/")) {
+    violations.push(`${rel}: forbidden @nech/db import "${specifier}" in pure package`);
+    return;
+  }
+  if (specifier === "bun" || specifier.startsWith("bun:") || specifier.startsWith("bun/")) {
+    violations.push(`${rel}: forbidden Bun runtime import "${specifier}" in pure package`);
+    return;
+  }
+  const bareRoot = specifier.split("/")[0] ?? "";
+  if (specifier.startsWith("node:") || BARE_NODE_IO_MODULES.has(bareRoot)) {
+    violations.push(`${rel}: forbidden Node runtime import "${specifier}" in pure package`);
+    return;
+  }
+  if (specifier.startsWith("/") || /^[a-z][a-z0-9+.-]*:/i.test(specifier)) {
+    violations.push(`${rel}: forbidden URL or absolute import "${specifier}" in pure package`);
+    return;
+  }
+  if (
+    specifier === "." ||
+    specifier === ".." ||
+    specifier.startsWith("./") ||
+    specifier.startsWith("../")
+  ) {
+    if (/(?:^|\/)[^/]+\.(?:test|test-d|spec)(?:\.(?:[mc]?[jt]s|[jt]sx))?$/.test(specifier)) {
+      violations.push(`${rel}: forbidden test-file import "${specifier}" in pure package`);
+      return;
+    }
+    const resolvedTarget = resolve(dirname(filePath), specifier);
+    const relFromPackageSrc = relative(resolve(packageSrcDir), resolvedTarget);
+    if (
+      relFromPackageSrc === ".." ||
+      relFromPackageSrc.startsWith("../") ||
+      isAbsolute(relFromPackageSrc)
+    ) {
+      violations.push(
+        `${rel}: forbidden relative import "${specifier}" escaping pure package source directory`,
+      );
+    }
+    return;
+  }
+  if (/(?:^|\/)apps\//.test(specifier)) {
+    violations.push(`${rel}: forbidden apps/ import "${specifier}" in pure package`);
+    return;
+  }
+  for (const pkg of FORBIDDEN_PACKAGES) {
+    if (pkg.endsWith("/")) {
+      if (specifier.startsWith(pkg)) {
+        violations.push(`${rel}: forbidden import "${specifier}" in pure package`);
+        return;
+      }
+    } else if (specifier === pkg || specifier.startsWith(`${pkg}/`)) {
+      violations.push(`${rel}: forbidden import "${specifier}" in pure package`);
+      return;
+    }
+  }
+}
+
+const FORBIDDEN_VALUE_IDENTIFIERS = new Set([
+  "globalThis",
+  "window",
+  "self",
+  "eval",
+  "Function",
+  "crypto",
+  "performance",
+  "fetch",
+  "process",
+  "Bun",
+  "Date",
+  "require",
+  "parseFloat",
+  "setTimeout",
+  "setInterval",
+  "setImmediate",
+  "XMLHttpRequest",
+  "WebSocket",
+  "EventSource",
+  "Worker",
+]);
+
+const FORBIDDEN_CONSTRUCTORS = new Set([
+  "Date",
+  "Function",
+  "XMLHttpRequest",
+  "WebSocket",
+  "EventSource",
+  "Worker",
+]);
+
+const FORBIDDEN_CRYPTO_MEMBERS = new Set(["randomUUID", "getRandomValues", "subtle"]);
+
+function markSubtreeHandled(root: unknown, handled: Set<AstNode>): void {
+  walkAst(root, (node) => {
+    handled.add(node);
+  });
+}
+
+function isValueIdentifierReference(context: WalkContext): boolean {
+  if (context.inTypeContext || context.inBindingPattern) return false;
+  const { parent, parentKey } = context;
+  if (parent === null) return false;
+  if (parent.type === "MemberExpression" && parentKey === "property" && parent.computed !== true) {
+    return false;
+  }
+  if (parent.type === "Property" && parentKey === "key" && parent.computed !== true) {
+    return false;
+  }
+  if (
+    (parent.type === "FunctionDeclaration" ||
+      parent.type === "FunctionExpression" ||
+      parent.type === "ClassDeclaration" ||
+      parent.type === "ClassExpression") &&
+    parentKey === "id"
+  ) {
+    return false;
+  }
+  if (
+    (parent.type === "MethodDefinition" ||
+      parent.type === "PropertyDefinition" ||
+      parent.type === "AccessorProperty") &&
+    parentKey === "key" &&
+    parent.computed !== true
+  ) {
+    return false;
+  }
+  if (
+    (parent.type === "LabeledStatement" ||
+      parent.type === "BreakStatement" ||
+      parent.type === "ContinueStatement") &&
+    parentKey === "label"
+  ) {
+    return false;
+  }
+  if (
+    parent.type === "ImportSpecifier" ||
+    parent.type === "ImportDefaultSpecifier" ||
+    parent.type === "ImportNamespaceSpecifier"
+  ) {
+    return false;
+  }
+  if (parent.type === "ExportSpecifier" && parentKey === "exported") {
+    return false;
+  }
+  if (
+    parent.type === "ExportNamedDeclaration" ||
+    parent.type === "ExportAllDeclaration" ||
+    parent.type === "ImportDeclaration"
+  ) {
+    return false;
+  }
+  return true;
+}
+
+function checkNestedObjectPattern(
+  rel: string,
+  pattern: unknown,
+  containerLabel: string,
+  containerKind: "global" | "Math" | "Number" | "performance" | "crypto",
+  init: unknown,
+  handled: Set<AstNode>,
+  violations: string[],
+): void {
+  const unwrappedPattern = unwrapExpression(pattern);
+  if (
+    !isNode(unwrappedPattern) ||
+    unwrappedPattern.type !== "ObjectPattern" ||
+    !Array.isArray(unwrappedPattern.properties)
+  ) {
+    return;
+  }
+
+  for (const prop of unwrappedPattern.properties) {
+    if (!isNode(prop)) continue;
+    if (prop.type === "RestElement") {
+      violations.push(`${rel}: forbidden destructuring of ${containerLabel} in pure package`);
+      markSubtreeHandled(init, handled);
+      continue;
+    }
+    if (prop.type !== "Property") continue;
+    const key = propertyName(prop.key, prop.computed === true);
+    if (key === null) continue;
+
+    if (containerKind === "global") {
+      if (FORBIDDEN_VALUE_IDENTIFIERS.has(key) || GLOBAL_CONTAINERS.has(key)) {
+        violations.push(`${rel}: forbidden ${containerLabel}.${key} destructuring in pure package`);
+        markSubtreeHandled(init, handled);
+        continue;
+      }
+      if (key === "Math" || key === "Number") {
+        checkNestedObjectPattern(
+          rel,
+          prop.value,
+          `${containerLabel}.${key}`,
+          key,
+          init,
+          handled,
+          violations,
+        );
+      }
+      continue;
+    }
+
+    const forbidden =
+      (containerKind === "Math" && key === "random") ||
+      (containerKind === "Number" && key === "parseFloat") ||
+      (containerKind === "performance" && key === "now") ||
+      (containerKind === "crypto" && FORBIDDEN_CRYPTO_MEMBERS.has(key));
+    if (forbidden) {
+      violations.push(`${rel}: forbidden ${containerLabel}.${key} destructuring in pure package`);
+      markSubtreeHandled(init, handled);
+    }
+  }
+}
+
+function checkDestructuredPattern(
+  rel: string,
+  pattern: unknown,
+  init: unknown,
+  handled: Set<AstNode>,
+  violations: string[],
+): void {
+  if (isGlobalContainerChain(init)) {
+    const raw = rawMemberPath(init);
+    const label = raw?.[0] ?? "globalThis";
+    checkNestedObjectPattern(rel, pattern, label, "global", init, handled, violations);
+    return;
+  }
+
+  const initPath = normalizedGlobalPath(init);
+  if (initPath === null || initPath.length !== 1) return;
+  const root = initPath[0];
+  if (root === "Math" || root === "Number" || root === "performance" || root === "crypto") {
+    checkNestedObjectPattern(rel, pattern, root, root, init, handled, violations);
+  }
+}
+
+/** Enforces `pure-packages-have-no-io` over a pure package's source tree (context-map.md §5). */
+export function checkPurePackageHasNoIo(packageSrcDir: string): string[] {
+  const violations: string[] = [];
+  const files = collectSourceFiles(packageSrcDir, { includeTests: false });
+
+  for (const filePath of files) {
+    const rel = relative(packageSrcDir, filePath);
+    const content = readFileSync(filePath, "utf8");
+    const parsed = parseModule(filePath, content);
+    if (parsed.errors.length > 0) {
+      violations.push(`${rel}: failed to parse pure package file`);
+      continue;
+    }
+
+    const handledExpressions = new Set<AstNode>();
+
+    walkAst(parsed.program, (node, context) => {
+      if (node.type === "ImportDeclaration") {
+        const spec = stringLiteralValue(node.source);
+        if (spec !== null) {
+          checkPureImportSpecifier(
+            rel,
+            filePath,
+            packageSrcDir,
+            spec,
+            isTypeOnlyImport(node),
+            violations,
+          );
+        }
+        return;
+      }
+
+      if (node.type === "ExportNamedDeclaration" || node.type === "ExportAllDeclaration") {
+        const spec = stringLiteralValue(node.source);
+        if (spec !== null) {
+          checkPureImportSpecifier(
+            rel,
+            filePath,
+            packageSrcDir,
+            spec,
+            isTypeOnlyExport(node),
+            violations,
+          );
+        }
+        return;
+      }
+
+      if (
+        node.type === "TSImportEqualsDeclaration" &&
+        isNode(node.moduleReference) &&
+        node.moduleReference.type === "TSExternalModuleReference"
+      ) {
+        const spec = stringLiteralValue(node.moduleReference.expression);
+        if (spec !== null) {
+          checkPureImportSpecifier(
+            rel,
+            filePath,
+            packageSrcDir,
+            spec,
+            node.importKind === "type",
+            violations,
+          );
+        } else {
+          violations.push(`${rel}: forbidden dynamic import= reference in pure package`);
+        }
+        return;
+      }
+
+      if (node.type === "TSImportType") {
+        const spec = stringLiteralValue(node.source);
+        if (spec !== null) {
+          checkPureImportSpecifier(rel, filePath, packageSrcDir, spec, true, violations);
+        }
+        return;
+      }
+
+      if (node.type === "ImportExpression") {
+        const spec = stringLiteralValue(node.source);
+        if (spec !== null) {
+          checkPureImportSpecifier(rel, filePath, packageSrcDir, spec, false, violations);
+        } else {
+          violations.push(`${rel}: forbidden dynamic import() in pure package`);
+        }
+        return;
+      }
+
+      if (node.type === "VariableDeclarator") {
+        checkDestructuredPattern(rel, node.id, node.init, handledExpressions, violations);
+        return;
+      }
+
+      if (node.type === "AssignmentExpression" || node.type === "AssignmentPattern") {
+        checkDestructuredPattern(rel, node.left, node.right, handledExpressions, violations);
+        return;
+      }
+
+      if (node.type === "MetaProperty") {
+        if (handledExpressions.has(node)) return;
+        const meta = identifierName(node.meta);
+        const prop = identifierName(node.property);
+        if (meta === "import" && prop === "meta") {
+          violations.push(`${rel}: forbidden import.meta access in pure package`);
+          markSubtreeHandled(node, handledExpressions);
+        }
+        return;
+      }
+
+      if (node.type === "CallExpression") {
+        const path = normalizedGlobalPath(node.callee);
+        const args = Array.isArray(node.arguments) ? node.arguments : [];
+        if (path === null) return;
+        const [first, second] = path;
+        if (path.length === 1 && first === "require") {
+          const spec = stringLiteralValue(args[0]);
+          if (spec !== null) {
+            checkPureImportSpecifier(rel, filePath, packageSrcDir, spec, false, violations);
+          } else {
+            violations.push(`${rel}: forbidden dynamic require() in pure package`);
+          }
+          markSubtreeHandled(node.callee, handledExpressions);
+          return;
+        }
+        if (path.length === 1 && first === "fetch") {
+          violations.push(`${rel}: forbidden fetch() call in pure package`);
+          markSubtreeHandled(node.callee, handledExpressions);
+          return;
+        }
+        if (
+          (path.length === 1 && first === "parseFloat") ||
+          (path.length === 2 && first === "Number" && second === "parseFloat")
+        ) {
+          violations.push(`${rel}: forbidden parseFloat() call in pure package`);
+          markSubtreeHandled(node.callee, handledExpressions);
+          return;
+        }
+        if (
+          first === "Date" ||
+          first === "Bun" ||
+          first === "process" ||
+          (path.length === 1 &&
+            (first === "eval" ||
+              first === "Function" ||
+              first === "setTimeout" ||
+              first === "setInterval" ||
+              first === "setImmediate")) ||
+          (path.length === 2 && first === "performance" && second === "now") ||
+          (path.length === 2 && first === "Math" && second === "random") ||
+          (first === "crypto" && second !== undefined && FORBIDDEN_CRYPTO_MEMBERS.has(second))
+        ) {
+          violations.push(`${rel}: forbidden ${path.join(".")}() call in pure package`);
+          markSubtreeHandled(node.callee, handledExpressions);
+        }
+        return;
+      }
+
+      if (node.type === "NewExpression") {
+        const path = normalizedGlobalPath(node.callee);
+        if (path !== null && path.length === 1 && FORBIDDEN_CONSTRUCTORS.has(path[0] ?? "")) {
+          const ctor = path[0];
+          violations.push(
+            ctor === "Date"
+              ? `${rel}: forbidden new Date() clock access in pure package`
+              : `${rel}: forbidden new ${ctor}() access in pure package`,
+          );
+          markSubtreeHandled(node.callee, handledExpressions);
+        }
+        return;
+      }
+
+      if (node.type === "MemberExpression") {
+        if (handledExpressions.has(node)) return;
+        const path = normalizedGlobalPath(node);
+        if (path === null) return;
+        const [first, second] = path;
+        if (
+          first === "process" ||
+          first === "Bun" ||
+          first === "Date" ||
+          (path.length === 1 && first !== undefined && FORBIDDEN_VALUE_IDENTIFIERS.has(first)) ||
+          (first === "Math" && second === "random") ||
+          (first === "Number" && second === "parseFloat") ||
+          (first === "performance" && second === "now") ||
+          (first === "crypto" && second !== undefined && FORBIDDEN_CRYPTO_MEMBERS.has(second))
+        ) {
+          const label = second !== undefined ? `${first}.${second}` : first;
+          violations.push(`${rel}: forbidden ${label} access in pure package`);
+          markSubtreeHandled(node, handledExpressions);
+        }
+        return;
+      }
+
+      if (node.type === "Identifier") {
+        if (handledExpressions.has(node)) return;
+        const name = identifierName(node);
+        if (
+          name !== null &&
+          FORBIDDEN_VALUE_IDENTIFIERS.has(name) &&
+          isValueIdentifierReference(context)
+        ) {
+          violations.push(`${rel}: forbidden ${name} reference in pure package`);
+        }
+      }
+    });
+  }
+
+  return violations;
+}
+
+describe("boundary rules (docs/product/domain/context-map.md §5)", () => {
+  test("[control:B07-S4-BOUNDARY-MONEY] money-through-minor-units is green on packages/db/src/schema and reds on planted breaches", () => {
+    expect(checkMoneyThroughMinorUnits(SCHEMA_DIR)).toEqual([]);
+
+    const plantedBigint = plantFiles("nech-boundary-money-bigint-", {
+      "bad.ts": `import { bigint, pgTable } from "drizzle-orm/pg-core";
+export const bad = pgTable("bad", { amountMinor: bigint("amount_minor", { mode: "number" }).notNull() });`,
+    });
+    expect(checkMoneyThroughMinorUnits(plantedBigint)).toEqual([
+      'bad.ts: *_minor column "amount_minor" must use minorUnits(), got bigint()',
+    ]);
+
+    const decimalOpts = ["precision: 10", "scale: 2"].join(", ");
+    const plantedNumeric = plantFiles("nech-boundary-money-numeric-", {
+      "bad.ts": `import { numeric, pgTable } from "drizzle-orm/pg-core";
+export const bad = pgTable("bad", { amount: numeric("amount", { ${decimalOpts} }).notNull() });`,
+    });
+    expect(checkMoneyThroughMinorUnits(plantedNumeric)).toEqual([
+      'bad.ts: forbidden numeric(10,2) money column "amount"',
+    ]);
+
+    const plantedFloat = plantFiles("nech-boundary-money-float-", {
+      "bad.ts": `export const x = parseFloat("1.23");
+export const y = Number("4.56");
+export const z = new Number("7.89");`,
+    });
+    expect(checkMoneyThroughMinorUnits(plantedFloat)).toEqual([
+      "bad.ts: forbidden parseFloat() call in schema file",
+      "bad.ts: forbidden Number() conversion in schema file",
+      "bad.ts: forbidden new Number() conversion in schema file",
+    ]);
+
+    const plantedSpoofedMinorUnits = plantFiles("nech-boundary-money-spoof-", {
+      "bad.ts": `import { bigint as minorUnits, pgTable } from "drizzle-orm/pg-core";
+export const bad = pgTable("bad", { amountMinor: minorUnits("amount_minor", { mode: "number" }).notNull() });`,
+    });
+    expect(checkMoneyThroughMinorUnits(plantedSpoofedMinorUnits)).toEqual([
+      'bad.ts: *_minor column "amount_minor" must use minorUnits() from "../types", got bigint() from "drizzle-orm/pg-core"',
+    ]);
+
+    const plantedAliasedBuilders = plantFiles("nech-boundary-money-alias-", {
+      "bad.ts": `import { bigint as rawBigint, numeric as dec, pgTable } from "drizzle-orm/pg-core";
+export const bad = pgTable("bad", {
+  amountMinor: rawBigint("amount_minor", { mode: "number" }).notNull(),
+  legacy: dec("legacy", { ${decimalOpts} }).notNull(),
+});`,
+    });
+    expect(checkMoneyThroughMinorUnits(plantedAliasedBuilders)).toEqual([
+      'bad.ts: *_minor column "amount_minor" must use minorUnits(), got rawBigint()',
+      'bad.ts: forbidden numeric(10,2) money column "legacy"',
+    ]);
+
+    const plantedCustomBuilder = plantFiles("nech-boundary-money-custom-", {
+      "bad.ts": `import { customType, pgTable } from "drizzle-orm/pg-core";
+const badMoney = customType<{ data: number }>({ dataType: () => "bigint" });
+export const bad = pgTable("bad", { amountMinor: badMoney("amount_minor").notNull() });`,
+    });
+    expect(checkMoneyThroughMinorUnits(plantedCustomBuilder)).toEqual([
+      'bad.ts: *_minor column "amount_minor" must use minorUnits(), got badMoney()',
+    ]);
+
+    const plantedPrivateSchema = plantFiles("nech-boundary-money-private-schema-", {
+      "private.ts": `import { bigint, pgSchema } from "drizzle-orm/pg-core";
+const privateSchema = pgSchema("private");
+export const accountIdentifiersInPrivate = privateSchema.table("account_identifiers", {
+  amountMinor: bigint("amount_minor", { mode: "number" }).notNull(),
+});`,
+    });
+    expect(checkMoneyThroughMinorUnits(plantedPrivateSchema)).toEqual([
+      'private.ts: *_minor column "amount_minor" must use minorUnits(), got bigint()',
+    ]);
+
+    const plantedOneArg = plantFiles("nech-boundary-money-one-arg-", {
+      "bad.ts": `import { bigint, numeric, pgTable } from "drizzle-orm/pg-core";
+export const bad = pgTable("bad", {
+  amount_minor: bigint({ mode: "number" }).notNull(),
+  legacy: numeric({ ${decimalOpts} }).notNull(),
+});`,
+    });
+    expect(checkMoneyThroughMinorUnits(plantedOneArg)).toEqual([
+      'bad.ts: *_minor column "amount_minor" must use minorUnits(), got bigint()',
+      'bad.ts: forbidden numeric(10,2) money column "legacy"',
+    ]);
+
+    const plantedParens = plantFiles("nech-boundary-money-parens-", {
+      "bad.ts": `import { bigint, numeric, pgTable } from "drizzle-orm/pg-core";
+export const bad = pgTable("bad", {
+  amountMinor: (bigint)("amount_minor", { mode: "number" }).notNull(),
+  legacy: numeric("legacy", ({ ${decimalOpts} })).notNull(),
+});
+export const x = (parseFloat)("1.23");
+export const y = (Number)("4.56");`,
+    });
+    expect(checkMoneyThroughMinorUnits(plantedParens)).toEqual([
+      'bad.ts: *_minor column "amount_minor" must use minorUnits(), got bigint()',
+      'bad.ts: forbidden numeric(10,2) money column "legacy"',
+      "bad.ts: forbidden parseFloat() call in schema file",
+      "bad.ts: forbidden Number() conversion in schema file",
+    ]);
+
+    const decimalLiteral = ["decimal(10", "2)"].join(", ");
+    const plantedIndexLiteral = plantFiles("nech-boundary-money-index-", {
+      "index.ts": `export const sqlType = "${decimalLiteral}";`,
+    });
+    expect(checkMoneyThroughMinorUnits(plantedIndexLiteral)).toEqual([
+      "index.ts: forbidden numeric(10,2) literal in schema file",
+    ]);
+
+    const plantedTsWrappers = plantFiles("nech-boundary-money-ts-wrappers-", {
+      "bad.ts": `import { bigint, numeric, pgTable } from "drizzle-orm/pg-core";
+export const bad1 = pgTable("bad1", {
+  amountMinor: bigint("amount_minor" as const, { mode: "number" }).notNull(),
+  legacy: numeric("legacy", { ${decimalOpts} } as const).notNull(),
+});
+export const bad2 = pgTable("bad2", {
+  amount_minor: bigint({ mode: "number" }).notNull(),
+} as const);`,
+    });
+    expect(checkMoneyThroughMinorUnits(plantedTsWrappers)).toEqual([
+      'bad.ts: *_minor column "amount_minor" must use minorUnits(), got bigint()',
+      'bad.ts: forbidden numeric(10,2) money column "legacy"',
+      'bad.ts: *_minor column "amount_minor" must use minorUnits(), got bigint()',
+    ]);
+
+    const plantedCallbacksAndGlobals = plantFiles("nech-boundary-money-callbacks-", {
+      "bad.ts": `import { numeric, pgTable } from "drizzle-orm/pg-core";
+import { bigint as subBigint } from "drizzle-orm/pg-core/columns/bigint";
+const opts = { precision: +10, scale: +2 };
+export const bad1 = pgTable("bad1", (t) => ({
+  legacy: t.numeric("legacy", { ${decimalOpts} }).notNull(),
+}));
+export const bad2 = pgTable("bad2", (t) => {
+  return {
+    amountMinor: t.bigint("amount_minor", { mode: "number" }).notNull(),
+    legacy: t.numeric("legacy", { ${decimalOpts} }).notNull(),
+  };
+});
+export const bad3 = pgTable("bad3", function (t) {
+  return {
+    legacy: t.decimal("legacy", opts).notNull(),
+  };
+});
+export const standalone = subBigint("fee_minor", { mode: "number" });
+export const bad4 = pgTable("bad4", {
+  legacy: numeric("legacy", opts).notNull(),
+});
+export const floats = [
+  globalThis.Number.parseFloat("1.23"),
+  globalThis.globalThis.parseFloat("1.23"),
+  global.parseFloat("1.23"),
+  global.Number("4.56"),
+  new global.Number("7.89"),
+];`,
+    });
+    expect(checkMoneyThroughMinorUnits(plantedCallbacksAndGlobals)).toEqual([
+      'bad.ts: forbidden numeric(10,2) money column "legacy"',
+      'bad.ts: *_minor column "amount_minor" must use minorUnits(), got t.bigint()',
+      'bad.ts: forbidden numeric(10,2) money column "legacy"',
+      'bad.ts: forbidden numeric(10,2) money column "legacy"',
+      'bad.ts: *_minor column "fee_minor" must use minorUnits(), got subBigint()',
+      'bad.ts: forbidden numeric(10,2) money column "legacy"',
+      "bad.ts: forbidden parseFloat() call in schema file",
+      "bad.ts: forbidden parseFloat() call in schema file",
+      "bad.ts: forbidden parseFloat() call in schema file",
+      "bad.ts: forbidden Number() conversion in schema file",
+      "bad.ts: forbidden new Number() conversion in schema file",
+    ]);
+  });
+
+  test("[control:B07-S4-BOUNDARY-PURE] pure-packages-have-no-io is green on packages/ledger and reds on planted breaches", () => {
+    expect(checkPurePackageHasNoIo(LEDGER_SRC_DIR)).toEqual([]);
+
+    const plantedDbClient = plantFiles("nech-boundary-pure-db-", {
+      "bad.ts": `import { db } from "@nech/db/client";
+export const leak = () => db;`,
+    });
+    expect(checkPurePackageHasNoIo(plantedDbClient)).toEqual([
+      'bad.ts: forbidden @nech/db import "@nech/db/client" in pure package',
+    ]);
+
+    const plantedIoAndGlobals = plantFiles("nech-boundary-pure-io-", {
+      "bad.ts": `import { createClient } from "@nech/supabase";
+import { readFileSync } from "node:fs";
+export function bad() {
+  void createClient;
+  void readFileSync;
+  const url = process.env.API_URL ?? "";
+  const when = Date.now();
+  const rnd = Math.random();
+  return fetch(url + String(when) + String(rnd));
+}`,
+    });
+    expect(checkPurePackageHasNoIo(plantedIoAndGlobals)).toEqual([
+      'bad.ts: forbidden import "@nech/supabase" in pure package',
+      'bad.ts: forbidden Node runtime import "node:fs" in pure package',
+      "bad.ts: forbidden process.env access in pure package",
+      "bad.ts: forbidden Date.now() call in pure package",
+      "bad.ts: forbidden Math.random() call in pure package",
+      "bad.ts: forbidden fetch() call in pure package",
+    ]);
+
+    const plantedVocabTypeOnly = plantFiles("nech-boundary-pure-vocab-", {
+      "ok.ts": `import type { FlowType } from "@nech/db/vocabularies";
+export const kind = (flow: FlowType): FlowType => flow;`,
+    });
+    expect(checkPurePackageHasNoIo(plantedVocabTypeOnly)).toEqual([]);
+
+    const plantedVocabValue = plantFiles("nech-boundary-pure-vocab-val-", {
+      "bad.ts": `import { FLOW_TYPES } from "@nech/db/vocabularies";
+export const list = FLOW_TYPES;`,
+    });
+    expect(checkPurePackageHasNoIo(plantedVocabValue)).toEqual([
+      'bad.ts: only type-only imports from "@nech/db/vocabularies" are permitted in pure packages',
+    ]);
+
+    const plantedNodeSubpathsAndBun = plantFiles("nech-boundary-pure-subpaths-", {
+      "bad.ts": `import { readFile } from "fs/promises";
+import { lookup } from "dns/promises";
+import { setTimeout as waitTimeout } from "timers/promises";
+import { Database } from "bun:sqlite";
+import { file } from "bun";
+export const leaks = [readFile, lookup, waitTimeout, Database, file];`,
+    });
+    expect(checkPurePackageHasNoIo(plantedNodeSubpathsAndBun)).toEqual([
+      'bad.ts: forbidden Node runtime import "fs/promises" in pure package',
+      'bad.ts: forbidden Node runtime import "dns/promises" in pure package',
+      'bad.ts: forbidden Node runtime import "timers/promises" in pure package',
+      'bad.ts: forbidden Bun runtime import "bun:sqlite" in pure package',
+      'bad.ts: forbidden Bun runtime import "bun" in pure package',
+    ]);
+
+    const plantedRelativeEscape = plantFiles("nech-boundary-pure-escape-", {
+      "nested/bad.ts": `import { db } from "../../../db/src/client";
+export const leak = db;`,
+    });
+    expect(checkPurePackageHasNoIo(plantedRelativeEscape)).toEqual([
+      'nested/bad.ts: forbidden relative import "../../../db/src/client" escaping pure package source directory',
+    ]);
+
+    const plantedForbiddenPkgs = plantFiles("nech-boundary-pure-pkgs-", {
+      "bad.ts": `import { createClient } from "@supabase/supabase-js";
+import { sync } from "@nech/banking";
+import { task } from "@trigger.dev/sdk";
+import { request } from "undici";
+export const leaks = [createClient, sync, task, request];`,
+    });
+    expect(checkPurePackageHasNoIo(plantedForbiddenPkgs)).toEqual([
+      'bad.ts: forbidden import "@supabase/supabase-js" in pure package',
+      'bad.ts: forbidden import "@nech/banking" in pure package',
+      'bad.ts: forbidden import "@trigger.dev/sdk" in pure package',
+      'bad.ts: forbidden import "undici" in pure package',
+    ]);
+
+    const plantedMjs = plantFiles("nech-boundary-pure-mjs-", {
+      "helper.mjs": `import { readFile } from "fs/promises";
+export const leak = readFile;`,
+    });
+    expect(checkPurePackageHasNoIo(plantedMjs)).toEqual([
+      'helper.mjs: forbidden Node runtime import "fs/promises" in pure package',
+    ]);
+
+    const plantedGlobalChains = plantFiles("nech-boundary-pure-globals-", {
+      "bad.ts": `export function bad(url: string) {
+  return [
+    globalThis.Date.now(),
+    new globalThis.Date(),
+    globalThis.Math.random(),
+    globalThis.process.env,
+    globalThis.Bun.env,
+    globalThis.performance.now(),
+    globalThis.crypto.randomUUID(),
+    globalThis.crypto.subtle,
+    self.fetch(url),
+  ];
+}`,
+    });
+    expect(checkPurePackageHasNoIo(plantedGlobalChains)).toEqual([
+      "bad.ts: forbidden Date.now() call in pure package",
+      "bad.ts: forbidden new Date() clock access in pure package",
+      "bad.ts: forbidden Math.random() call in pure package",
+      "bad.ts: forbidden process.env access in pure package",
+      "bad.ts: forbidden Bun.env access in pure package",
+      "bad.ts: forbidden performance.now() call in pure package",
+      "bad.ts: forbidden crypto.randomUUID() call in pure package",
+      "bad.ts: forbidden crypto.subtle access in pure package",
+      "bad.ts: forbidden fetch() call in pure package",
+    ]);
+
+    const plantedDirectIo = plantFiles("nech-boundary-pure-direct-io-", {
+      "bad.ts": `export function bad() {
+  return [
+    Date(),
+    Bun.file("/tmp/a"),
+    process.cwd(),
+    setTimeout(() => {}, 0),
+    setInterval(() => {}, 0),
+    new XMLHttpRequest(),
+    new WebSocket("wss://example.com"),
+  ];
+}`,
+    });
+    expect(checkPurePackageHasNoIo(plantedDirectIo)).toEqual([
+      "bad.ts: forbidden Date() call in pure package",
+      "bad.ts: forbidden Bun.file() call in pure package",
+      "bad.ts: forbidden process.cwd() call in pure package",
+      "bad.ts: forbidden setTimeout() call in pure package",
+      "bad.ts: forbidden setInterval() call in pure package",
+      "bad.ts: forbidden new XMLHttpRequest() access in pure package",
+      "bad.ts: forbidden new WebSocket() access in pure package",
+    ]);
+
+    const plantedAliasesAndDestructuring = plantFiles("nech-boundary-pure-aliases-", {
+      "bad.ts": `export function bad(url: string) {
+  const { env } = process;
+  const { now } = Date;
+  const { random } = Math;
+  const { fetch: gf } = globalThis;
+  const f = fetch;
+  const g = globalThis.fetch;
+  const maybeEnv = process?.env;
+  return [env, now(), random(), gf(url), f(url), g(url), (fetch)(url), (Date).now(), maybeEnv];
+}`,
+    });
+    expect(checkPurePackageHasNoIo(plantedAliasesAndDestructuring)).toEqual([
+      "bad.ts: forbidden process reference in pure package",
+      "bad.ts: forbidden Date reference in pure package",
+      "bad.ts: forbidden Math.random destructuring in pure package",
+      "bad.ts: forbidden globalThis.fetch destructuring in pure package",
+      "bad.ts: forbidden fetch reference in pure package",
+      "bad.ts: forbidden fetch access in pure package",
+      "bad.ts: forbidden process.env access in pure package",
+      "bad.ts: forbidden fetch() call in pure package",
+      "bad.ts: forbidden Date.now() call in pure package",
+    ]);
+
+    const plantedSafeProperties = plantFiles("nech-boundary-pure-safe-props-", {
+      "ok.ts": `export function ok(input: { readonly fetch: number; readonly process: number }) {
+  const holder = { fetch: input.fetch, process: input.process, Date: 1 };
+  return holder.fetch + holder.process + Math.ceil(1.5);
+}`,
+    });
+    expect(checkPurePackageHasNoIo(plantedSafeProperties)).toEqual([]);
+
+    const plantedPureTsWrappers = plantFiles("nech-boundary-pure-ts-wrappers-", {
+      "bad.ts": `export function bad(url: string) {
+  const { fetch: gf } = globalThis!;
+  return [
+    gf(url),
+    (globalThis as typeof globalThis).fetch(url),
+    globalThis!.process.env,
+    (Math as typeof Math).random(),
+    (crypto satisfies typeof crypto).randomUUID(),
+    performance!.now(),
+  ];
+}`,
+    });
+    expect(checkPurePackageHasNoIo(plantedPureTsWrappers)).toEqual([
+      "bad.ts: forbidden globalThis.fetch destructuring in pure package",
+      "bad.ts: forbidden fetch() call in pure package",
+      "bad.ts: forbidden process.env access in pure package",
+      "bad.ts: forbidden Math.random() call in pure package",
+      "bad.ts: forbidden crypto.randomUUID() call in pure package",
+      "bad.ts: forbidden performance.now() call in pure package",
+    ]);
+
+    const plantedGlobalAndDynamic = plantFiles("nech-boundary-pure-global-dyn-", {
+      "bad.ts": `export function bad(url: string, key: string) {
+  const { fetch: gf } = global;
+  const { Math: { random: rnd } } = global;
+  const g = globalThis;
+  const c = crypto;
+  const p = performance;
+  const m = import.meta;
+  const pf = Number.parseFloat;
+  const { parseFloat: pf2 } = Number;
+  return [
+    gf(url),
+    rnd(),
+    global.fetch(url),
+    global.process.env,
+    g,
+    globalThis[key],
+    c,
+    p,
+    m,
+    import.meta.require("node:fs"),
+    pf("1.2"),
+    pf2("3.4"),
+    eval("1+1"),
+    Function("return 1")(),
+    new Function("return 2")(),
+  ];
+}
+export function defaults({ fetch: f } = globalThis, { random: r } = Math) {
+  return [f, r];
+}`,
+    });
+    expect(checkPurePackageHasNoIo(plantedGlobalAndDynamic)).toEqual([
+      "bad.ts: forbidden global.fetch destructuring in pure package",
+      "bad.ts: forbidden global.Math.random destructuring in pure package",
+      "bad.ts: forbidden globalThis reference in pure package",
+      "bad.ts: forbidden crypto reference in pure package",
+      "bad.ts: forbidden performance reference in pure package",
+      "bad.ts: forbidden import.meta access in pure package",
+      "bad.ts: forbidden Number.parseFloat access in pure package",
+      "bad.ts: forbidden Number.parseFloat destructuring in pure package",
+      "bad.ts: forbidden fetch() call in pure package",
+      "bad.ts: forbidden process.env access in pure package",
+      "bad.ts: forbidden globalThis reference in pure package",
+      "bad.ts: forbidden import.meta access in pure package",
+      "bad.ts: forbidden eval() call in pure package",
+      "bad.ts: forbidden Function() call in pure package",
+      "bad.ts: forbidden new Function() access in pure package",
+      "bad.ts: forbidden globalThis.fetch destructuring in pure package",
+      "bad.ts: forbidden Math.random destructuring in pure package",
+    ]);
+
+    const plantedLocalGlobalParam = plantFiles("nech-boundary-pure-local-global-", {
+      "ok.ts": `export function ok(global: boolean) {
+  return global ? 1 : 0;
+}`,
+    });
+    expect(checkPurePackageHasNoIo(plantedLocalGlobalParam)).toEqual([]);
+
+    const plantedValidExports = plantFiles("nech-boundary-pure-valid-exports-", {
+      "ok.ts": `export type { Date } from "./types";
+export { type Date as IsoDate } from "./types";
+export { process } from "./pipeline";
+export type LocalDate = string;
+export type { LocalDate as DateAlias };`,
+    });
+    expect(checkPurePackageHasNoIo(plantedValidExports)).toEqual([]);
+
+    const plantedExecutableTsAndDestructuring = plantFiles("nech-boundary-pure-exec-ts-", {
+      "bad.ts": `export { fetch as f };
+namespace N {
+  export const a = fetch;
+}
+export class C {
+  constructor(public f = fetch) {}
+}
+export enum E {
+  A = fetch,
+}
+export function destr(obj: Record<string, unknown>, src: { a: number }) {
+  ({ a: obj[fetch] } = src);
+}`,
+      "cjs.ts": `export = fetch;`,
+    });
+    expect(checkPurePackageHasNoIo(plantedExecutableTsAndDestructuring)).toEqual([
+      "bad.ts: forbidden fetch reference in pure package",
+      "bad.ts: forbidden fetch reference in pure package",
+      "bad.ts: forbidden fetch reference in pure package",
+      "bad.ts: forbidden fetch reference in pure package",
+      "bad.ts: forbidden fetch reference in pure package",
+      "cjs.ts: forbidden fetch reference in pure package",
+    ]);
+
+    const plantedTestUrlAndImportType = plantFiles("nech-boundary-pure-url-import-type-", {
+      "bad.ts": `import { leak } from "./helper.test";
+import x from "data:text/javascript,export default 1";
+import y from "https://example.com/mod.js";
+export type DbRef = import("@nech/db/client").Db;
+export type FsStats = import("node:fs").Stats;
+export const refs = [leak, x, y];`,
+      "ok.ts": `export type FlowRef = import("@nech/db/vocabularies").FlowType;`,
+    });
+    expect(checkPurePackageHasNoIo(plantedTestUrlAndImportType)).toEqual([
+      'bad.ts: forbidden test-file import "./helper.test" in pure package',
+      'bad.ts: forbidden URL or absolute import "data:text/javascript,export default 1" in pure package',
+      'bad.ts: forbidden URL or absolute import "https://example.com/mod.js" in pure package',
+      'bad.ts: forbidden @nech/db import "@nech/db/client" in pure package',
+      'bad.ts: forbidden Node runtime import "node:fs" in pure package',
+    ]);
+  });
+
+  test("context-map.md §5 marks both B07/S4 boundary rules active and @nech/ledger/fingerprint resolves from apps/api", () => {
+    const mapText = readFileSync(CONTEXT_MAP, "utf8");
+    expect(mapText).toMatch(/\| `money-through-minor-units` \|[^\n]*\| active · B07 \|/);
+    expect(mapText).toMatch(
+      /\| `pure-packages-have-no-io` \|[^\n]*\| active for `packages\/ledger` · B07/,
+    );
+
+    const resolved = Bun.resolveSync("@nech/ledger/fingerprint", API_SRC_DIR);
+    expect(resolved).toBe(join(LEDGER_SRC_DIR, "fingerprint.ts"));
+  });
+});

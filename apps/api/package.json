@@ -4,8 +4,15 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./app": "./src/app.ts",
     "./trpc": "./src/trpc/routers/_app.ts",
-    "./openapi.json": "./src/__snapshots__/openapi.json"
+    "./init": "./src/trpc/init.ts",
+    "./meta": "./src/api/meta.ts",
+    "./registry": "./src/api/registry.ts",
+    "./translate": "./src/api/translate.ts",
+    "./openapi.json": "./src/__snapshots__/openapi.json",
+    "./jobs/context": "./src/services/jobs/context.ts",
+    "./jobs/fx-daily": "./src/services/fx/jobs/daily.ts"
   },
   "scripts": {
     "dev": "bun --watch src/index.ts",
@@ -20,6 +27,8 @@
     "@nech/cache": "workspace:*",
     "@nech/db": "workspace:*",
     "@nech/health": "workspace:*",
+    "@nech/jobs": "workspace:*",
+    "@nech/ledger": "workspace:*",
     "@nech/mcp": "workspace:*",
     "@nech/permissions": "workspace:*",
     "@sentry/bun": "catalog:",

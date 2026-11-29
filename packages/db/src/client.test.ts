@@ -65,4 +65,20 @@ describe("createDatabase", () => {
       await db.$client.end({ timeout: 0.1 });
     }
   });
+
+  test("refuses a max outside 1..8 and accepts max: 1 for Trigger runs", async () => {
+    expect(thrownMessage(() => createDatabase(DATABASE_URL, { max: 0 }))).toBe(
+      "createDatabase: max must be an integer between 1 and 8",
+    );
+    expect(thrownMessage(() => createDatabase(DATABASE_URL, { max: 9 }))).toBe(
+      "createDatabase: max must be an integer between 1 and 8",
+    );
+    const db = createDatabase(DATABASE_URL, { max: 1 });
+    try {
+      const rows = await db.execute(sql`select 1 as answer`);
+      expect([...rows]).toEqual([{ answer: 1 }]);
+    } finally {
+      await db.$client.end({ timeout: 0.1 });
+    }
+  });
 });

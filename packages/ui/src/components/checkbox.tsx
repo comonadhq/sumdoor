@@ -1,28 +1,34 @@
 "use client";
 
-import { Checkbox as CheckboxPrimitive } from "radix-ui";
+import { CheckboxIndicator, Checkbox as UiCheckbox } from "@ui-sdk/react/checkbox";
 import type * as React from "react";
 import { cn, focusRing } from "../lib/utils";
-import { CheckIcon } from "./icons";
+import { CheckIcon, MinusIcon } from "./icons";
 
-function Checkbox({ className, ...props }: React.ComponentProps<typeof CheckboxPrimitive.Root>) {
+type CheckboxProps = Omit<React.ComponentProps<typeof UiCheckbox>, "className"> & {
+  className?: string;
+};
+
+function Checkbox({ className, ...props }: CheckboxProps) {
   return (
-    <CheckboxPrimitive.Root
+    <UiCheckbox
       data-slot="checkbox"
       className={cn(
-        "peer size-4 shrink-0 rounded-sm border border-input disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground",
+        "peer size-4 shrink-0 rounded-sm border border-input disabled:cursor-not-allowed disabled:opacity-50 data-disabled:cursor-not-allowed data-disabled:opacity-50 aria-invalid:border-destructive data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground data-indeterminate:border-primary data-indeterminate:bg-primary data-indeterminate:text-primary-foreground",
         focusRing,
         className,
       )}
       {...props}
     >
-      <CheckboxPrimitive.Indicator
+      <CheckboxIndicator
         data-slot="checkbox-indicator"
         className="grid place-content-center text-current"
       >
-        <CheckIcon />
-      </CheckboxPrimitive.Indicator>
-    </CheckboxPrimitive.Root>
+        {(state) =>
+          state.indeterminate ? <MinusIcon aria-hidden="true" /> : <CheckIcon aria-hidden="true" />
+        }
+      </CheckboxIndicator>
+    </UiCheckbox>
   );
 }
 

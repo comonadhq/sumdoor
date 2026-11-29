@@ -1,36 +1,50 @@
 "use client";
 
-import { Dialog as DialogPrimitive } from "radix-ui";
+import {
+  DialogBackdrop,
+  Dialog as UiDialog,
+  DialogClose as UiDialogClose,
+  DialogContent as UiDialogContent,
+  DialogDescription as UiDialogDescription,
+  DialogTitle as UiDialogTitle,
+  DialogTrigger as UiDialogTrigger,
+} from "@ui-sdk/react/dialog";
 import type * as React from "react";
+import { useUiLabels } from "../labels";
 import { cn } from "../lib/utils";
-import { Button } from "./button";
+import { buttonVariants } from "./button";
 import { XIcon } from "./icons";
 
-function Dialog({ ...props }: React.ComponentProps<typeof DialogPrimitive.Root>) {
-  return <DialogPrimitive.Root data-slot="dialog" {...props} />;
+function Dialog({ ...props }: React.ComponentProps<typeof UiDialog>) {
+  return <UiDialog {...props} />;
 }
 
-function DialogTrigger({ ...props }: React.ComponentProps<typeof DialogPrimitive.Trigger>) {
-  return <DialogPrimitive.Trigger data-slot="dialog-trigger" {...props} />;
+type DialogTriggerProps = Omit<React.ComponentProps<typeof UiDialogTrigger>, "className"> & {
+  className?: string;
+};
+
+function DialogTrigger({ className, ...props }: DialogTriggerProps) {
+  return <UiDialogTrigger data-slot="dialog-trigger" className={className} {...props} />;
 }
 
-function DialogPortal({ ...props }: React.ComponentProps<typeof DialogPrimitive.Portal>) {
-  return <DialogPrimitive.Portal data-slot="dialog-portal" {...props} />;
+type DialogCloseProps = Omit<React.ComponentProps<typeof UiDialogClose>, "className"> & {
+  className?: string;
+};
+
+function DialogClose({ className, ...props }: DialogCloseProps) {
+  return <UiDialogClose data-slot="dialog-close" className={className} {...props} />;
 }
 
-function DialogClose({ ...props }: React.ComponentProps<typeof DialogPrimitive.Close>) {
-  return <DialogPrimitive.Close data-slot="dialog-close" {...props} />;
-}
+type DialogOverlayProps = Omit<React.ComponentProps<typeof DialogBackdrop>, "className"> & {
+  className?: string;
+};
 
-function DialogOverlay({
-  className,
-  ...props
-}: React.ComponentProps<typeof DialogPrimitive.Overlay>) {
+function DialogOverlay({ className, ...props }: DialogOverlayProps) {
   return (
-    <DialogPrimitive.Overlay
-      data-slot="dialog-overlay"
+    <DialogBackdrop
+      data-slot="dialog-backdrop"
       className={cn(
-        "fixed inset-0 z-50 bg-overlay data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:motion-safe:animate-out data-[state=open]:motion-safe:animate-in",
+        "fixed inset-0 z-50 m-0 size-auto border-0 bg-overlay p-0 motion-safe:transition-opacity motion-safe:duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0",
         className,
       )}
       {...props}
@@ -38,41 +52,47 @@ function DialogOverlay({
   );
 }
 
+type DialogContentProps = Omit<
+  React.ComponentProps<typeof UiDialogContent>,
+  "className" | "children"
+> & {
+  className?: string;
+  children?: React.ReactNode;
+  showCloseButton?: boolean;
+};
+
 function DialogContent({
   className,
   children,
   showCloseButton = true,
   ...props
-}: React.ComponentProps<typeof DialogPrimitive.Content> & {
-  showCloseButton?: boolean;
-}) {
+}: DialogContentProps) {
+  const labels = useUiLabels();
   return (
-    <DialogPortal data-slot="dialog-portal">
+    <>
       <DialogOverlay />
-      <DialogPrimitive.Content
+      <UiDialogContent
         data-slot="dialog-content"
         className={cn(
-          "fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-md border border-border bg-popover p-6 text-popover-foreground shadow-sheet outline-none duration-200 data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:motion-safe:animate-out data-[state=open]:motion-safe:animate-in sm:max-w-lg",
+          "fixed inset-0 z-50 m-auto grid h-fit max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] gap-4 overflow-y-auto rounded-md border border-border bg-popover p-6 text-popover-foreground shadow-sheet outline-none motion-safe:transition-[opacity,scale] motion-safe:duration-150 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 sm:max-w-lg",
           className,
         )}
         {...props}
       >
         {children}
         {showCloseButton && (
-          <DialogPrimitive.Close asChild>
-            <Button
-              data-slot="dialog-close"
-              variant="ghost"
-              size="icon-sm"
-              className="absolute top-4 right-4"
-            >
-              <XIcon />
-              <span className="sr-only">Close</span>
-            </Button>
-          </DialogPrimitive.Close>
+          <UiDialogClose
+            aria-label={labels.close}
+            className={cn(
+              buttonVariants({ variant: "ghost", size: "icon-sm" }),
+              "absolute top-4 right-4",
+            )}
+          >
+            <XIcon aria-hidden="true" />
+          </UiDialogClose>
         )}
-      </DialogPrimitive.Content>
-    </DialogPortal>
+      </UiDialogContent>
+    </>
   );
 }
 
@@ -94,6 +114,7 @@ function DialogFooter({
 }: React.ComponentProps<"div"> & {
   showCloseButton?: boolean;
 }) {
+  const labels = useUiLabels();
   return (
     <div
       data-slot="dialog-footer"
@@ -102,17 +123,21 @@ function DialogFooter({
     >
       {children}
       {showCloseButton && (
-        <DialogPrimitive.Close asChild>
-          <Button variant="outline">Close</Button>
-        </DialogPrimitive.Close>
+        <UiDialogClose className={buttonVariants({ variant: "outline" })}>
+          {labels.close}
+        </UiDialogClose>
       )}
     </div>
   );
 }
 
-function DialogTitle({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Title>) {
+type DialogTitleProps = Omit<React.ComponentProps<typeof UiDialogTitle>, "className"> & {
+  className?: string;
+};
+
+function DialogTitle({ className, ...props }: DialogTitleProps) {
   return (
-    <DialogPrimitive.Title
+    <UiDialogTitle
       data-slot="dialog-title"
       className={cn("font-semibold text-lg leading-none", className)}
       {...props}
@@ -120,12 +145,16 @@ function DialogTitle({ className, ...props }: React.ComponentProps<typeof Dialog
   );
 }
 
-function DialogDescription({
-  className,
-  ...props
-}: React.ComponentProps<typeof DialogPrimitive.Description>) {
+type DialogDescriptionProps = Omit<
+  React.ComponentProps<typeof UiDialogDescription>,
+  "className"
+> & {
+  className?: string;
+};
+
+function DialogDescription({ className, ...props }: DialogDescriptionProps) {
   return (
-    <DialogPrimitive.Description
+    <UiDialogDescription
       data-slot="dialog-description"
       className={cn("text-muted-foreground text-sm", className)}
       {...props}
@@ -141,7 +170,6 @@ export {
   DialogFooter,
   DialogHeader,
   DialogOverlay,
-  DialogPortal,
   DialogTitle,
   DialogTrigger,
 };

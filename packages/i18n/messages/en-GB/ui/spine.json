@@ -1,0 +1,21 @@
+{
+  "close": "Close",
+  "commandDescription": "Search for a command or destination.",
+  "commandTitle": "Command menu",
+  "openNavigation": "Open navigation",
+  "table": {
+    "bulkBarAria": "Bulk actions",
+    "clearSelection": "Clear selection",
+    "columns": "Columns",
+    "columnsAria": "Toggle visible columns",
+    "loadingRowsAria": "Loading rows",
+    "reorderColumnAria": "Reorder {column} column",
+    "resetColumns": "Reset layout",
+    "resizeColumnAria": "Resize {column} column",
+    "scrollLeftAria": "Scroll table left one column",
+    "scrollRightAria": "Scroll table right one column",
+    "selectAllAria": "Select all visible rows",
+    "selectRowAria": "Select row {row}",
+    "selectedCount": "{count, plural, one {# row selected} other {# rows selected}}"
+  }
+}

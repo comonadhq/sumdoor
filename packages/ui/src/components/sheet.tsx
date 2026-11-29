@@ -1,88 +1,95 @@
 "use client";
 
-import { Dialog as SheetPrimitive } from "radix-ui";
+import {
+  Drawer,
+  DrawerBackdrop,
+  DrawerClose,
+  DrawerContent,
+  DrawerDescription,
+  DrawerTitle,
+  DrawerTrigger,
+} from "@ui-sdk/react/drawer";
 import type * as React from "react";
+import { useUiLabels } from "../labels";
 import { cn } from "../lib/utils";
-import { Button } from "./button";
+import { buttonVariants } from "./button";
 import { XIcon } from "./icons";
 
-function Sheet({ ...props }: React.ComponentProps<typeof SheetPrimitive.Root>) {
-  return <SheetPrimitive.Root data-slot="sheet" {...props} />;
+function Sheet({ side = "right", ...props }: React.ComponentProps<typeof Drawer>) {
+  return <Drawer side={side} {...props} />;
 }
 
-function SheetTrigger({ ...props }: React.ComponentProps<typeof SheetPrimitive.Trigger>) {
-  return <SheetPrimitive.Trigger data-slot="sheet-trigger" {...props} />;
+type SheetTriggerProps = Omit<React.ComponentProps<typeof DrawerTrigger>, "className"> & {
+  className?: string;
+};
+
+function SheetTrigger({ className, ...props }: SheetTriggerProps) {
+  return <DrawerTrigger data-slot="drawer-trigger" className={className} {...props} />;
 }
 
-function SheetClose({ ...props }: React.ComponentProps<typeof SheetPrimitive.Close>) {
-  return <SheetPrimitive.Close data-slot="sheet-close" {...props} />;
+type SheetCloseProps = Omit<React.ComponentProps<typeof DrawerClose>, "className"> & {
+  className?: string;
+};
+
+function SheetClose({ className, ...props }: SheetCloseProps) {
+  return <DrawerClose data-slot="drawer-close" className={className} {...props} />;
 }
 
-function SheetPortal({ ...props }: React.ComponentProps<typeof SheetPrimitive.Portal>) {
-  return <SheetPrimitive.Portal data-slot="sheet-portal" {...props} />;
-}
+type SheetOverlayProps = Omit<React.ComponentProps<typeof DrawerBackdrop>, "className"> & {
+  className?: string;
+};
 
-function SheetOverlay({
-  className,
-  ...props
-}: React.ComponentProps<typeof SheetPrimitive.Overlay>) {
+function SheetOverlay({ className, ...props }: SheetOverlayProps) {
   return (
-    <SheetPrimitive.Overlay
-      data-slot="sheet-overlay"
-      className={cn(
-        "fixed inset-0 z-50 bg-overlay data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:motion-safe:animate-out data-[state=open]:motion-safe:animate-in",
-        className,
-      )}
+    <DrawerBackdrop
+      data-slot="drawer-backdrop"
+      className={cn("fixed inset-0 z-50 m-0 size-auto border-0 bg-overlay p-0", className)}
       {...props}
     />
   );
 }
 
+type SheetContentProps = Omit<
+  React.ComponentProps<typeof DrawerContent>,
+  "className" | "children"
+> & {
+  className?: string;
+  children?: React.ReactNode;
+  showCloseButton?: boolean;
+};
+
 function SheetContent({
   className,
   children,
-  side = "right",
   showCloseButton = true,
   ...props
-}: React.ComponentProps<typeof SheetPrimitive.Content> & {
-  side?: "top" | "right" | "bottom" | "left";
-  showCloseButton?: boolean;
-}) {
+}: SheetContentProps) {
+  const labels = useUiLabels();
   return (
-    <SheetPortal>
+    <>
       <SheetOverlay />
-      <SheetPrimitive.Content
-        data-slot="sheet-content"
+      <DrawerContent
+        data-slot="drawer-content"
         className={cn(
-          "fixed z-50 flex flex-col gap-4 rounded-md border border-border bg-popover text-popover-foreground shadow-sheet ease-in-out data-[state=closed]:duration-300 data-[state=open]:duration-500 data-[state=closed]:motion-safe:animate-out data-[state=open]:motion-safe:animate-in",
-          side === "right" &&
-            "inset-y-0 right-0 h-full w-full data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right md:w-sheet",
-          side === "left" &&
-            "inset-y-0 left-0 h-full w-full data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left md:w-sheet",
-          side === "top" &&
-            "inset-x-0 top-0 h-auto data-[state=closed]:slide-out-to-top data-[state=open]:slide-in-from-top",
-          side === "bottom" &&
-            "inset-x-0 bottom-0 h-auto data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom",
+          "relative flex w-full flex-col gap-4 rounded-md border border-border bg-popover text-popover-foreground shadow-sheet outline-none data-[side=bottom]:h-auto data-[side=left]:h-full data-[side=right]:h-full data-[side=top]:h-auto data-[side=left]:md:w-sheet data-[side=right]:md:w-sheet",
           className,
         )}
         {...props}
       >
         {children}
         {showCloseButton && (
-          <SheetPrimitive.Close asChild>
-            <Button
-              data-slot="sheet-close"
-              variant="ghost"
-              size="icon-sm"
-              className="absolute top-4 right-4"
-            >
-              <XIcon />
-              <span className="sr-only">Close</span>
-            </Button>
-          </SheetPrimitive.Close>
+          <DrawerClose
+            aria-label={labels.close}
+            className={cn(
+              buttonVariants({ variant: "ghost", size: "icon-sm" }),
+              "absolute top-4 right-4",
+            )}
+          >
+            <XIcon aria-hidden="true" />
+          </DrawerClose>
         )}
-      </SheetPrimitive.Content>
-    </SheetPortal>
+      </DrawerContent>
+    </>
   );
 }
 
@@ -106,23 +113,28 @@ function SheetFooter({ className, ...props }: React.ComponentProps<"div">) {
   );
 }
 
-function SheetTitle({ className, ...props }: React.ComponentProps<typeof SheetPrimitive.Title>) {
+type SheetTitleProps = Omit<React.ComponentProps<typeof DrawerTitle>, "className"> & {
+  className?: string;
+};
+
+function SheetTitle({ className, ...props }: SheetTitleProps) {
   return (
-    <SheetPrimitive.Title
-      data-slot="sheet-title"
+    <DrawerTitle
+      data-slot="drawer-title"
       className={cn("font-semibold text-foreground", className)}
       {...props}
     />
   );
 }
 
-function SheetDescription({
-  className,
-  ...props
-}: React.ComponentProps<typeof SheetPrimitive.Description>) {
+type SheetDescriptionProps = Omit<React.ComponentProps<typeof DrawerDescription>, "className"> & {
+  className?: string;
+};
+
+function SheetDescription({ className, ...props }: SheetDescriptionProps) {
   return (
-    <SheetPrimitive.Description
-      data-slot="sheet-description"
+    <DrawerDescription
+      data-slot="drawer-description"
       className={cn("text-muted-foreground text-sm", className)}
       {...props}
     />

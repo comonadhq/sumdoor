@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "specs": ["formal/b07-accounts-schema/contract.md"],
+  "tests": [
+    "packages/supabase/supabase/tests/accounts.test.sql",
+    "packages/db/src/vocabularies.test.ts"
+  ],
+  "links": [
+    { "criterion": "B07-ACCOUNT-CURRENCY", "controls": ["B07-ACCOUNT-CURRENCY"] },
+    { "criterion": "B07-SPACE-KEYS", "controls": ["B07-SPACE-KEYS"] },
+    { "criterion": "B07-VOCABULARIES", "controls": ["B07-VOCABULARIES"] }
+  ],
+  "exemptions": [
+    {
+      "control": "B10-VOCABULARIES",
+      "kind": "shared",
+      "reason": "The B10/S1 proof in formal/b10-categories-schema links this control. This change adds only B07/S1 vocabularies."
+    }
+  ]
+}

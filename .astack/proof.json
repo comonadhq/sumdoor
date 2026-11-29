@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B04/S1 Fly API packaging, health probes, pino and Sentry redaction, and Fly-Client-IP address rate limit",
-  "base": "c293aa3e1f628fd6598d499bee40016c3d1890cf",
+  "base": "160fb70f29fe9607fa80dd658b5c93cf7f9cedf6",
   "scope": [
     {
       "path": ".astack/proof.json",

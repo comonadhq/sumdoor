@@ -15,12 +15,19 @@ export const AUTHORIZATION_PREVIEW = z.object({
 
 export type AuthorizationPreview = z.output<typeof AUTHORIZATION_PREVIEW>;
 
-export type ScopeOption = {
-  readonly id: string;
-  readonly label: string;
-  readonly description: string;
-  readonly defaultSelected: boolean;
-};
+export type ScopeOption =
+  | {
+      readonly id: string;
+      readonly kind: "read" | "all";
+      readonly defaultSelected: boolean;
+    }
+  | {
+      readonly id: string;
+      readonly kind: "granular_read" | "granular_write";
+      readonly resource: string;
+      readonly resourceTitle: string;
+      readonly defaultSelected: boolean;
+    };
 
 const AUTHORIZE_QUERY_KEYS = [
   "client_id",
@@ -38,57 +45,26 @@ const CHATGPT_PLATFORM_PATH = "/connector_platform_oauth_redirect";
 const CHATGPT_OAUTH_PATH = /^\/connector\/oauth\/[A-Za-z0-9._~/-]+$/;
 const LOOPBACK_CALLBACK_PATH = "/callback";
 
-function describeGranularScope(scope: string): {
-  readonly label: string;
-  readonly description: string;
-} {
-  const [resource = scope, action = "read"] = scope.split(".");
-  const resourceTitle = resource.charAt(0).toUpperCase() + resource.slice(1);
-  if (action === "write") {
-    return {
-      label: `Modify ${resourceTitle}`,
-      description: `Create, update, or remove ${resource} records in your Space.`,
-    };
-  }
-  return {
-    label: `Read ${resourceTitle}`,
-    description: `View ${resource} data in your Space.`,
-  };
-}
-
 // Source: ADR 0011 D4 (consent page pre-selects read).
 export function buildScopeOptions(requestedScopes: readonly string[]): ScopeOption[] {
   const unique = [...new Set(requestedScopes)];
   if (unique.includes("all")) {
     return [
-      {
-        id: "read",
-        label: "Read access",
-        description: "View your Space data without making changes.",
-        defaultSelected: true,
-      },
-      {
-        id: "all",
-        label: "Read and write access",
-        description: "View and modify records in your Space.",
-        defaultSelected: false,
-      },
+      { id: "read", kind: "read", defaultSelected: true },
+      { id: "all", kind: "all", defaultSelected: false },
     ];
   }
   return unique.map((scope) => {
     if (scope === "read") {
-      return {
-        id: "read",
-        label: "Read access",
-        description: "View your Space data without making changes.",
-        defaultSelected: true,
-      };
+      return { id: "read", kind: "read", defaultSelected: true };
     }
-    const { label, description } = describeGranularScope(scope);
+    const [resource = scope, action = "read"] = scope.split(".");
+    const resourceTitle = resource.charAt(0).toUpperCase() + resource.slice(1);
     return {
       id: scope,
-      label,
-      description,
+      kind: action === "write" ? "granular_write" : "granular_read",
+      resource,
+      resourceTitle,
       defaultSelected: scope.endsWith(".read"),
     };
   });

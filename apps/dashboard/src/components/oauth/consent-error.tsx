@@ -1,3 +1,5 @@
+import { useTranslations } from "next-intl";
+
 export function ConsentError({
   title,
   detail,
@@ -5,6 +7,7 @@ export function ConsentError({
   readonly title: string;
   readonly detail: string;
 }) {
+  const t = useTranslations("auth");
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-sheet items-center p-4 md:p-6">
       <section className="grid w-full gap-3 rounded-md border border-border bg-card p-6 text-card-foreground">
@@ -15,9 +18,7 @@ export function ConsentError({
         >
           {detail}
         </p>
-        <p className="text-xs text-muted-foreground">
-          Close this tab or return to the application that sent you here. Nech did not redirect you.
-        </p>
+        <p className="text-xs text-muted-foreground">{t("oauth.closeTabHint")}</p>
       </section>
     </main>
   );

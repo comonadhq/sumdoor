@@ -1,0 +1,134 @@
+import { randomUUID } from "node:crypto";
+import { type FetchLike, normalizeBaseUrl } from "./auth";
+import { CliError, cliErrorFromApiFailure, EXIT_CODES } from "./errors";
+
+export type CliCommandEvent = Readonly<{
+  readonly event: "CLI Command";
+  readonly command: string;
+  readonly requestId: string;
+  readonly exitCode: number;
+}>;
+
+export type RestRequestOptions = Readonly<{
+  readonly apiUrl: string;
+  readonly method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
+  readonly path: string;
+  readonly token: string;
+  readonly body?: unknown;
+  readonly yes?: boolean | undefined;
+  readonly dryRun?: boolean | undefined;
+  readonly agent?: boolean | undefined;
+  readonly confirmPrompt?: ((effect: string) => Promise<boolean>) | undefined;
+  readonly fetch?: FetchLike | undefined;
+  readonly commandName?: string | undefined;
+  readonly onCommandEvent?: ((event: CliCommandEvent) => void) | undefined;
+}>;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+async function parseJsonSafe(res: Response): Promise<unknown> {
+  const text = await res.text();
+  if (text.trim() === "") return null;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return { error: text };
+  }
+}
+
+/** Calls a Nech REST `/v1` Door with bearer auth, confirm-token replay, and typed error mapping. */
+export async function requestRestDoor(options: RestRequestOptions): Promise<unknown> {
+  const requestId = randomUUID();
+  const fetchFn = options.fetch ?? fetch;
+  const emit = (exitCode: number) => {
+    if (options.commandName !== undefined) {
+      options.onCommandEvent?.({
+        event: "CLI Command",
+        command: options.commandName,
+        requestId,
+        exitCode,
+      });
+    }
+  };
+  let base: string;
+  try {
+    base = normalizeBaseUrl(options.apiUrl);
+  } catch (error) {
+    const code = error instanceof CliError ? error.exitCode : EXIT_CODES.ERROR;
+    emit(code);
+    throw error;
+  }
+  const url = `${base}/v1${options.path}`;
+
+  if (options.dryRun === true && options.method !== "GET") {
+    emit(EXIT_CODES.OK);
+    return {
+      dryRun: true,
+      method: options.method,
+      path: `/v1${options.path}`,
+      ...(options.body !== undefined ? { body: options.body } : {}),
+    };
+  }
+
+  const send = async (confirmToken?: string): Promise<Response> => {
+    const headers: Record<string, string> = {
+      authorization: `Bearer ${options.token}`,
+      accept: "application/json",
+      "x-request-id": requestId,
+      ...(options.body !== undefined ? { "content-type": "application/json" } : {}),
+      ...(confirmToken !== undefined ? { "nech-confirm-token": confirmToken } : {}),
+    };
+    return fetchFn(url, {
+      method: options.method,
+      headers,
+      ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
+    });
+  };
+
+  try {
+    let res = await send();
+    if (res.status === 412) {
+      const payload = await parseJsonSafe(res);
+      const token = res.headers.get("nech-confirm-token");
+      const effect =
+        isRecord(payload) && typeof payload.reason === "string"
+          ? payload.reason
+          : "This action requires confirmation.";
+      if (token === null || token.trim() === "") {
+        throw cliErrorFromApiFailure(res.status, payload);
+      }
+      let approved = options.yes === true;
+      if (!approved) {
+        if (options.agent === true || options.confirmPrompt === undefined) {
+          throw new CliError(EXIT_CODES.DECLINED, effect, {
+            code: "CONFIRM_REQUIRED",
+            reason: effect,
+            requestId,
+          });
+        }
+        approved = await options.confirmPrompt(effect);
+      }
+      if (!approved) {
+        throw new CliError(EXIT_CODES.DECLINED, "Confirmation declined", {
+          code: "CONFIRM_REQUIRED",
+          reason: effect,
+          requestId,
+        });
+      }
+      res = await send(token);
+    }
+
+    const body = await parseJsonSafe(res);
+    if (!res.ok) {
+      throw cliErrorFromApiFailure(res.status, body);
+    }
+    emit(EXIT_CODES.OK);
+    return body;
+  } catch (error) {
+    const code = error instanceof CliError ? error.exitCode : EXIT_CODES.ERROR;
+    emit(code);
+    throw error;
+  }
+}

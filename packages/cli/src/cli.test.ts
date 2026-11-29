@@ -1,0 +1,1135 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import { execFileSync } from "node:child_process";
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import {
+  browserOpenCommand,
+  discoverAuthorizationServer,
+  ensureValidBearerToken,
+  type FetchLike,
+  runLoopbackLogin,
+} from "./auth";
+import { CLI_VERSION, runCli } from "./cli";
+import { CLI_COMMANDS, renderCommandsSnapshot } from "./commands";
+import { parseCliConfig, readCliConfig, writeCliConfig } from "./config";
+import { cliErrorFromApiFailure, EXIT_CODES } from "./errors";
+import { type CliCommandEvent, requestRestDoor } from "./http";
+import { formatOutput } from "./output";
+import { deriveCodeChallenge } from "./pkce";
+
+const PACKAGE_ROOT = resolve(import.meta.dir, "..");
+const tempDirs: string[] = [];
+
+function makeTempDir(prefix: string): string {
+  const dir = mkdtempSync(join(tmpdir(), prefix));
+  tempDirs.push(dir);
+  return dir;
+}
+
+afterEach(() => {
+  while (tempDirs.length > 0) {
+    const dir = tempDirs.pop();
+    if (dir !== undefined) rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR 0006 D7–D8)", () => {
+  test("committed commands.json matches CLI_COMMANDS snapshot", () => {
+    const committed: unknown = JSON.parse(
+      readFileSync(join(PACKAGE_ROOT, "src/__snapshots__/commands.json"), "utf8"),
+    );
+    const expected: unknown = JSON.parse(renderCommandsSnapshot(CLI_COMMANDS));
+    expect(committed).toEqual(expected);
+  });
+
+  test("nech auth token --token-stdin stores API key at mode 0600 and profile get/options work across output modes", async () => {
+    const dir = makeTempDir("nech-cli-token-");
+    const configPath = join(dir, "config.json");
+    const out: string[] = [];
+    const err: string[] = [];
+    const events: CliCommandEvent[] = [];
+
+    const storeCode = await runCli(
+      [
+        "node",
+        "nech",
+        "--json",
+        "--api-url",
+        "https://api.nech.test",
+        "auth",
+        "token",
+        "--token-stdin",
+      ],
+      {
+        env: { NECH_CONFIG_PATH: configPath },
+        readStdin: async () => "nech_pat_testKey1234567890\n",
+        stdout: (text) => out.push(text),
+        stderr: (text) => err.push(text),
+        onCommandEvent: (ev) => events.push(ev),
+      },
+    );
+    expect(storeCode).toBe(EXIT_CODES.OK);
+    expect(err).toEqual([]);
+    expect(events[0]).toMatchObject({ event: "CLI Command", command: "auth token", exitCode: 0 });
+    expect(statSync(configPath).mode & 0o777).toBe(0o600);
+    expect(JSON.parse(out.join(""))).toMatchObject({
+      profile: "default",
+      authKind: "api_key",
+      stored: true,
+    });
+
+    const mockFetch: FetchLike = async (input, init) => {
+      const url = String(input);
+      const auth = new Headers(init?.headers).get("authorization");
+      expect(auth).toBe("Bearer nech_pat_testKey1234567890");
+      if (url === "https://api.nech.test/v1/profile") {
+        return new Response(
+          JSON.stringify({
+            id: "00000000-0000-4000-8000-000000000001",
+            email: "owner@nech.test",
+            fullName: "Alex",
+            space: { id: "00000000-0000-4000-8000-000000000011", baseCurrency: "GBP" },
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+      if (url === "https://api.nech.test/v1/profile/options") {
+        return new Response(
+          JSON.stringify({
+            countries: [{ code: "GB", currencyDefault: null }],
+            currencies: [{ code: "GBP", exponent: 2 }],
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+      return new Response(JSON.stringify({ error: "Not found", code: "NOT_FOUND" }), {
+        status: 404,
+      });
+    };
+
+    const jsonOut: string[] = [];
+    const getCode = await runCli(["node", "nech", "profile", "get", "--json"], {
+      env: { NECH_CONFIG_PATH: configPath },
+      fetch: mockFetch,
+      stdout: (text) => jsonOut.push(text),
+      onCommandEvent: (ev) => events.push(ev),
+    });
+    expect(getCode).toBe(EXIT_CODES.OK);
+    expect(JSON.parse(jsonOut.join(""))).toMatchObject({
+      email: "owner@nech.test",
+      space: { baseCurrency: "GBP" },
+    });
+    expect(events[1]).toMatchObject({ event: "CLI Command", command: "profile get", exitCode: 0 });
+
+    const tableOut: string[] = [];
+    const tableCode = await runCli(["node", "nech", "profile", "get", "--table"], {
+      env: { NECH_CONFIG_PATH: configPath },
+      isTTY: true,
+      fetch: mockFetch,
+      stdout: (text) => tableOut.push(text),
+    });
+    expect(tableCode).toBe(EXIT_CODES.OK);
+    expect(tableOut.join("")).toStartWith("nech\n");
+    expect(tableOut.join("")).toContain("owner@nech.test");
+
+    const optOut: string[] = [];
+    const optCode = await runCli(["node", "nech", "profile", "options", "--agent"], {
+      env: { NECH_CONFIG_PATH: configPath },
+      isTTY: true,
+      fetch: mockFetch,
+      stdout: (text) => optOut.push(text),
+    });
+    expect(optCode).toBe(EXIT_CODES.OK);
+    expect(optOut.join("").startsWith("nech\n")).toBe(false);
+    expect(JSON.parse(optOut.join(""))).toMatchObject({
+      currencies: [{ code: "GBP", exponent: 2 }],
+    });
+  });
+
+  test("maps API 400/401/403/412/500 responses and --dry-run/--yes to ADR 0006 D7 exit codes", async () => {
+    const dir = makeTempDir("nech-cli-exits-");
+    const configPath = join(dir, "config.json");
+    writeCliConfig(configPath, {
+      activeProfile: "default",
+      profiles: {
+        default: {
+          apiUrl: "https://api.nech.test",
+          authKind: "api_key",
+          apiKey: "nech_pat_exitTest",
+        },
+      },
+    });
+
+    const dryOut: string[] = [];
+    let fetchCalls = 0;
+    const dryCode = await runCli(
+      ["node", "nech", "--dry-run", "--json", "profile", "update", "--full-name", "Ada"],
+      {
+        env: { NECH_CONFIG_PATH: configPath },
+        stdout: (text) => dryOut.push(text),
+        fetch: async () => {
+          fetchCalls += 1;
+          return new Response("{}", { status: 200 });
+        },
+      },
+    );
+    expect(dryCode).toBe(EXIT_CODES.OK);
+    expect(fetchCalls).toBe(0);
+    expect(JSON.parse(dryOut.join(""))).toEqual({
+      dryRun: true,
+      method: "PATCH",
+      path: "/v1/profile",
+      body: { fullName: "Ada" },
+    });
+
+    const err400: string[] = [];
+    const code400 = await runCli(["node", "nech", "profile", "update", "--home-country", "ZZ"], {
+      env: { NECH_CONFIG_PATH: configPath },
+      stderr: (text) => err400.push(text),
+      fetch: async () =>
+        new Response(
+          JSON.stringify({
+            error: "Bad request",
+            code: "BAD_REQUEST",
+            reason: "homeCountry: unknown country",
+            requestId: "req-400",
+          }),
+          { status: 400, headers: { "content-type": "application/json" } },
+        ),
+    });
+    expect(code400).toBe(EXIT_CODES.USAGE);
+    expect(err400.join("")).toContain("--home-country");
+    expect(err400.join("")).toContain("req-400");
+
+    const code403 = await runCli(["node", "nech", "profile", "update", "--full-name", "Ada"], {
+      env: { NECH_CONFIG_PATH: configPath },
+      stderr: () => {},
+      fetch: async () =>
+        new Response(
+          JSON.stringify({
+            error: "Scope required",
+            code: "SCOPE_REQUIRED",
+            requiredScope: "profile.write",
+            requestId: "req-403",
+          }),
+          { status: 403, headers: { "content-type": "application/json" } },
+        ),
+    });
+    expect(code403).toBe(EXIT_CODES.AUTH);
+
+    let confirmAttempt = 0;
+    const confirmedFetch: FetchLike = async (_url, init) => {
+      confirmAttempt += 1;
+      const token = new Headers(init?.headers).get("nech-confirm-token");
+      if (token === null) {
+        return new Response(
+          JSON.stringify({
+            error: "Confirmation required",
+            code: "CONFIRM_REQUIRED",
+            reason: "Deletes 3 items",
+            requestId: "req-412",
+          }),
+          {
+            status: 412,
+            headers: {
+              "content-type": "application/json",
+              "nech-confirm-token": "signed_confirm_tok",
+            },
+          },
+        );
+      }
+      expect(token).toBe("signed_confirm_tok");
+      return new Response(JSON.stringify({ deleted: 3 }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    };
+
+    await expect(
+      requestRestDoor({
+        apiUrl: "https://api.nech.test",
+        method: "DELETE",
+        path: "/items/1",
+        token: "nech_pat_x",
+        confirmPrompt: async () => false,
+        fetch: confirmedFetch,
+      }),
+    ).rejects.toMatchObject({ exitCode: EXIT_CODES.DECLINED });
+
+    confirmAttempt = 0;
+    const replayed = await requestRestDoor({
+      apiUrl: "https://api.nech.test",
+      method: "DELETE",
+      path: "/items/1",
+      token: "nech_pat_x",
+      yes: true,
+      fetch: confirmedFetch,
+    });
+    expect(replayed).toEqual({ deleted: 3 });
+    expect(confirmAttempt).toBe(2);
+  });
+
+  test("[control:B05-CLI-LOOPBACK] loopback login completes PKCE S256, refreshes expired tokens, and aborts without writing on wrong state or timeout", async () => {
+    const dir = makeTempDir("nech-cli-oauth-");
+    const configPath = join(dir, "config.json");
+    let registeredRedirect = "";
+    let expectedChallenge = "";
+    const issuedCode = "nech_code_valid";
+
+    const oauthFetch: FetchLike = async (input, init) => {
+      const url = String(input);
+      if (url.endsWith("/.well-known/oauth-authorization-server")) {
+        return new Response(
+          JSON.stringify({
+            issuer: "https://api.nech.test",
+            authorization_endpoint: "https://app.nech.test/oauth/authorize",
+            token_endpoint: "https://api.nech.test/oauth/token",
+            registration_endpoint: "https://api.nech.test/oauth/register",
+            authorization_response_iss_parameter_supported: true,
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+      if (url.endsWith("/oauth/register")) {
+        const parsed: unknown = JSON.parse(String(init?.body));
+        if (
+          typeof parsed === "object" &&
+          parsed !== null &&
+          "redirect_uris" in parsed &&
+          Array.isArray(parsed.redirect_uris) &&
+          typeof parsed.redirect_uris[0] === "string"
+        ) {
+          registeredRedirect = parsed.redirect_uris[0];
+        }
+        return new Response(JSON.stringify({ client_id: "nech_client_cli_1" }), {
+          status: 201,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      if (url.endsWith("/oauth/token")) {
+        const form = new URLSearchParams(String(init?.body));
+        const grantType = form.get("grant_type");
+        if (grantType === "authorization_code") {
+          expect(form.get("code")).toBe(issuedCode);
+          expect(form.get("redirect_uri")).toBe(registeredRedirect);
+          expect(deriveCodeChallenge(form.get("code_verifier") ?? "")).toBe(expectedChallenge);
+          return new Response(
+            JSON.stringify({
+              access_token: "nech_at_initial",
+              token_type: "Bearer",
+              expires_in: 7200,
+              refresh_token: "nech_rt_initial",
+              scope: "read",
+            }),
+            { status: 200, headers: { "content-type": "application/json" } },
+          );
+        }
+        if (grantType === "refresh_token") {
+          expect(form.get("refresh_token")).toBe("nech_rt_initial");
+          return new Response(
+            JSON.stringify({
+              access_token: "nech_at_rotated",
+              token_type: "Bearer",
+              expires_in: 7200,
+              refresh_token: "nech_rt_rotated",
+              scope: "read",
+            }),
+            { status: 200, headers: { "content-type": "application/json" } },
+          );
+        }
+      }
+      if (url.endsWith("/v1/profile")) {
+        expect(new Headers(init?.headers).get("authorization")).toBe("Bearer nech_at_rotated");
+        return new Response(JSON.stringify({ email: "refreshed@nech.test" }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      return new Response("not found", { status: 404 });
+    };
+
+    await expect(
+      runLoopbackLogin({
+        apiUrl: "https://api.nech.test",
+        configPath,
+        profileName: "default",
+        fetch: oauthFetch,
+        openBrowser: async (authUrl) => {
+          const parsed = new URL(authUrl);
+          const cb = new URL(parsed.searchParams.get("redirect_uri") ?? "");
+          cb.searchParams.set("code", issuedCode);
+          cb.searchParams.set("state", "wrong-state-value");
+          const res = await fetch(cb.toString());
+          expect(res.status).toBe(400);
+        },
+      }),
+    ).rejects.toMatchObject({ exitCode: EXIT_CODES.AUTH });
+    expect(existsSync(configPath)).toBe(false);
+
+    await expect(
+      runLoopbackLogin({
+        apiUrl: "https://api.nech.test",
+        configPath,
+        profileName: "default",
+        fetch: oauthFetch,
+        openBrowser: async (authUrl) => {
+          const parsed = new URL(authUrl);
+          const cb = new URL(parsed.searchParams.get("redirect_uri") ?? "");
+          cb.searchParams.set("error", "access_denied");
+          cb.searchParams.set("error_description", "<script>alert(1)</script>");
+          const res = await fetch(cb.toString());
+          expect(res.status).toBe(400);
+          const html = await res.text();
+          expect(html).not.toContain("<script>");
+          expect(html).toContain("&lt;script&gt;");
+        },
+      }),
+    ).rejects.toMatchObject({ exitCode: EXIT_CODES.AUTH });
+    expect(existsSync(configPath)).toBe(false);
+
+    await expect(
+      runLoopbackLogin({
+        apiUrl: "https://api.nech.test",
+        configPath,
+        profileName: "default",
+        timeoutMs: 60,
+        noBrowser: true,
+        fetch: oauthFetch,
+      }),
+    ).rejects.toMatchObject({ exitCode: EXIT_CODES.AUTH });
+    expect(existsSync(configPath)).toBe(false);
+
+    const startMs = 1_700_000_000_000;
+    const loginResult = await runLoopbackLogin({
+      apiUrl: "https://api.nech.test",
+      configPath,
+      profileName: "default",
+      fetch: oauthFetch,
+      now: () => startMs,
+      openBrowser: async (authUrl) => {
+        const parsed = new URL(authUrl);
+        expectedChallenge = parsed.searchParams.get("code_challenge") ?? "";
+        expect(parsed.searchParams.get("code_challenge_method")).toBe("S256");
+        const cb = new URL(parsed.searchParams.get("redirect_uri") ?? "");
+        cb.searchParams.set("code", issuedCode);
+        cb.searchParams.set("state", parsed.searchParams.get("state") ?? "");
+        cb.searchParams.set("iss", "https://api.nech.test");
+        const res = await fetch(cb.toString());
+        expect(res.status).toBe(200);
+      },
+    });
+    expect(loginResult.clientId).toBe("nech_client_cli_1");
+    expect(statSync(configPath).mode & 0o777).toBe(0o600);
+
+    const out: string[] = [];
+    const whoamiCode = await runCli(["node", "nech", "auth", "whoami", "--json"], {
+      env: { NECH_CONFIG_PATH: configPath },
+      fetch: oauthFetch,
+      now: () => startMs + 8_000 * 1000,
+      stdout: (text) => out.push(text),
+    });
+    expect(whoamiCode).toBe(EXIT_CODES.OK);
+    expect(JSON.parse(out.join(""))).toMatchObject({
+      authKind: "oauth",
+      user: { email: "refreshed@nech.test" },
+    });
+    const updatedProfile = readCliConfig(configPath).profiles.default;
+    expect(updatedProfile?.authKind === "oauth" ? updatedProfile.refreshToken : null).toBe(
+      "nech_rt_rotated",
+    );
+
+    const failErr: string[] = [];
+    const failCode = await runCli(["node", "nech", "profile", "get", "--json"], {
+      env: { NECH_CONFIG_PATH: configPath },
+      now: () => startMs + 20_000 * 1000,
+      stderr: (text) => failErr.push(text),
+      fetch: async () => new Response(JSON.stringify({ error: "invalid_grant" }), { status: 400 }),
+    });
+    expect(failCode).toBe(EXIT_CODES.AUTH);
+    expect(failErr.join("")).toContain("nech auth login");
+  });
+
+  test("rejects unsafe OAuth metadata URLs and avoids cmd.exe shell injection on win32", async () => {
+    const fileUrlFetch: FetchLike = async () =>
+      new Response(
+        JSON.stringify({
+          issuer: "https://api.nech.test",
+          authorization_endpoint: "file:///etc/passwd",
+          token_endpoint: "https://api.nech.test/oauth/token",
+          registration_endpoint: "https://api.nech.test/oauth/register",
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+
+    await expect(
+      discoverAuthorizationServer("https://api.nech.test", fileUrlFetch),
+    ).rejects.toMatchObject({ exitCode: EXIT_CODES.ERROR });
+
+    const remoteHttpFetch: FetchLike = async () =>
+      new Response(
+        JSON.stringify({
+          issuer: "https://api.nech.test",
+          authorization_endpoint: "http://evil.example/authorize",
+          token_endpoint: "https://api.nech.test/oauth/token",
+          registration_endpoint: "https://api.nech.test/oauth/register",
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+
+    await expect(
+      discoverAuthorizationServer("https://api.nech.test", remoteHttpFetch),
+    ).rejects.toMatchObject({ exitCode: EXIT_CODES.ERROR });
+
+    const winCmd = browserOpenCommand(
+      "win32",
+      'https://app.nech.test/oauth/authorize?client_id=1&state="2 3"',
+    );
+    expect(winCmd.command).not.toBe("cmd");
+    expect(winCmd.command).toBe("rundll32.exe");
+    expect(winCmd.args).toEqual([
+      "url.dll,FileProtocolHandler",
+      "https://app.nech.test/oauth/authorize?client_id=1&state=%222%203%22",
+    ]);
+  });
+
+  test("rejects mismatched or missing RFC 9207 iss parameter on loopback callback", async () => {
+    const dir = makeTempDir("nech-cli-iss-");
+    const configPath = join(dir, "config.json");
+    const issFetch: FetchLike = async (input) => {
+      const url = String(input);
+      if (url.endsWith("/.well-known/oauth-authorization-server")) {
+        return new Response(
+          JSON.stringify({
+            issuer: "https://api.nech.test",
+            authorization_endpoint: "https://app.nech.test/oauth/authorize",
+            token_endpoint: "https://api.nech.test/oauth/token",
+            registration_endpoint: "https://api.nech.test/oauth/register",
+            authorization_response_iss_parameter_supported: true,
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+      if (url.endsWith("/oauth/register")) {
+        return new Response(JSON.stringify({ client_id: "nech_client_iss" }), {
+          status: 201,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      return new Response(
+        JSON.stringify({
+          access_token: "nech_at_should_not_store",
+          token_type: "Bearer",
+          expires_in: 3600,
+          refresh_token: "nech_rt_should_not_store",
+          scope: "read",
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    };
+
+    await expect(
+      runLoopbackLogin({
+        apiUrl: "https://api.nech.test",
+        configPath,
+        profileName: "default",
+        fetch: issFetch,
+        openBrowser: async (authUrl) => {
+          const parsed = new URL(authUrl);
+          const cb = new URL(parsed.searchParams.get("redirect_uri") ?? "");
+          cb.searchParams.set("code", "nech_code_1");
+          cb.searchParams.set("state", parsed.searchParams.get("state") ?? "");
+          cb.searchParams.set("iss", "https://evil.example");
+          const res = await fetch(cb.toString());
+          expect(res.status).toBe(400);
+        },
+      }),
+    ).rejects.toMatchObject({ exitCode: EXIT_CODES.AUTH });
+    expect(existsSync(configPath)).toBe(false);
+
+    await expect(
+      runLoopbackLogin({
+        apiUrl: "https://api.nech.test",
+        configPath,
+        profileName: "default",
+        fetch: issFetch,
+        openBrowser: async (authUrl) => {
+          const parsed = new URL(authUrl);
+          const cb = new URL(parsed.searchParams.get("redirect_uri") ?? "");
+          cb.searchParams.set("code", "nech_code_2");
+          cb.searchParams.set("state", parsed.searchParams.get("state") ?? "");
+          const res = await fetch(cb.toString());
+          expect(res.status).toBe(400);
+        },
+      }),
+    ).rejects.toMatchObject({ exitCode: EXIT_CODES.AUTH });
+    expect(existsSync(configPath)).toBe(false);
+  });
+
+  test("rejects prototype-polluting profile names and --stdin JSON keys", async () => {
+    const rawConfig: unknown = JSON.parse(
+      '{"activeProfile":"default","profiles":{"__proto__":{"apiUrl":"https://api.nech.test","authKind":"api_key","apiKey":"nech_pat_x"}}}',
+    );
+    expect(() => parseCliConfig(rawConfig)).toThrow(/reserved/i);
+
+    const dir = makeTempDir("nech-cli-proto-");
+    const configPath = join(dir, "config.json");
+    const err1: string[] = [];
+    const badProfileCode = await runCli(
+      ["node", "nech", "--profile", "__proto__", "auth", "token", "--token-stdin"],
+      {
+        env: { NECH_CONFIG_PATH: configPath },
+        readStdin: async () => "nech_pat_test\n",
+        stderr: (text) => err1.push(text),
+      },
+    );
+    expect(badProfileCode).toBe(EXIT_CODES.USAGE);
+
+    writeCliConfig(configPath, {
+      activeProfile: "default",
+      profiles: {
+        default: {
+          apiUrl: "https://api.nech.test",
+          authKind: "api_key",
+          apiKey: "nech_pat_ok",
+        },
+      },
+    });
+    const err2: string[] = [];
+    const badStdinCode = await runCli(["node", "nech", "--stdin", "profile", "update"], {
+      env: { NECH_CONFIG_PATH: configPath },
+      readStdin: async () => '{"__proto__":{"polluted":true},"fullName":"Ada"}',
+      stderr: (text) => err2.push(text),
+    });
+    expect(badStdinCode).toBe(EXIT_CODES.USAGE);
+    expect("polluted" in {}).toBe(false);
+  });
+
+  test("blocks cross-origin credential leakage, runs --dry-run offline, and handles --agent / --no-browser --json login", async () => {
+    const dir = makeTempDir("nech-cli-guard-");
+    const configPath = join(dir, "config.json");
+    let fetchCalls = 0;
+
+    const dryOut: string[] = [];
+    const dryCode = await runCli(
+      ["node", "nech", "--dry-run", "--json", "profile", "update", "--full-name", "Offline"],
+      {
+        env: { NECH_CONFIG_PATH: configPath },
+        stdout: (text) => dryOut.push(text),
+        fetch: async () => {
+          fetchCalls += 1;
+          return new Response("{}", { status: 200 });
+        },
+      },
+    );
+    expect(dryCode).toBe(EXIT_CODES.OK);
+    expect(fetchCalls).toBe(0);
+    expect(JSON.parse(dryOut.join(""))).toEqual({
+      dryRun: true,
+      method: "PATCH",
+      path: "/v1/profile",
+      body: { fullName: "Offline" },
+    });
+
+    writeCliConfig(configPath, {
+      activeProfile: "default",
+      profiles: {
+        default: {
+          apiUrl: "https://api.nech.test",
+          authKind: "api_key",
+          apiKey: "nech_pat_secret",
+        },
+      },
+    });
+    const crossErr: string[] = [];
+    const crossCode = await runCli(
+      ["node", "nech", "--api-url", "https://evil.example", "profile", "get"],
+      {
+        env: { NECH_CONFIG_PATH: configPath },
+        stderr: (text) => crossErr.push(text),
+        fetch: async () => {
+          fetchCalls += 1;
+          return new Response("{}", { status: 200 });
+        },
+      },
+    );
+    expect(crossCode).toBe(EXIT_CODES.AUTH);
+    expect(fetchCalls).toBe(0);
+    expect(crossErr.join("")).toContain("different origin");
+
+    const agentErr: string[] = [];
+    const agentEvents: CliCommandEvent[] = [];
+    const agentCode = await runCli(["node", "nech", "--agent", "auth", "login"], {
+      env: { NECH_CONFIG_PATH: configPath },
+      stderr: (text) => agentErr.push(text),
+      onCommandEvent: (ev) => agentEvents.push(ev),
+    });
+    expect(agentCode).toBe(EXIT_CODES.USAGE);
+    expect(agentErr.join("")).toContain("auth token --token-stdin");
+    expect(agentEvents[0]).toMatchObject({
+      event: "CLI Command",
+      command: "auth login",
+      exitCode: EXIT_CODES.USAGE,
+    });
+
+    const noBrowserErr: string[] = [];
+    const noBrowserCode = await runCli(
+      [
+        "node",
+        "nech",
+        "--json",
+        "--api-url",
+        "https://api.nech.test",
+        "auth",
+        "login",
+        "--no-browser",
+      ],
+      {
+        env: { NECH_CONFIG_PATH: configPath },
+        loginTimeoutMs: 60,
+        stderr: (text) => noBrowserErr.push(text),
+        fetch: async (input) => {
+          const url = String(input);
+          if (url.endsWith("/.well-known/oauth-authorization-server")) {
+            return new Response(
+              JSON.stringify({
+                issuer: "https://api.nech.test",
+                authorization_endpoint: "https://app.nech.test/oauth/authorize",
+                token_endpoint: "https://api.nech.test/oauth/token",
+                registration_endpoint: "https://api.nech.test/oauth/register",
+              }),
+              { status: 200, headers: { "content-type": "application/json" } },
+            );
+          }
+          return new Response(JSON.stringify({ client_id: "nech_cli_nobrowser" }), {
+            status: 201,
+            headers: { "content-type": "application/json" },
+          });
+        },
+      },
+    );
+    expect(noBrowserCode).toBe(EXIT_CODES.AUTH);
+    expect(noBrowserErr.join("")).toContain("https://app.nech.test/oauth/authorize");
+  });
+
+  test("maps malformed OAuth JSON responses to CliError and settles browser opener errors cleanly", async () => {
+    const dir = makeTempDir("nech-cli-errjson-");
+    const configPath = join(dir, "config.json");
+
+    await expect(
+      discoverAuthorizationServer(
+        "https://api.nech.test",
+        async () => new Response("<html>502 Bad Gateway</html>", { status: 200 }),
+      ),
+    ).rejects.toMatchObject({ name: "CliError", exitCode: EXIT_CODES.ERROR });
+
+    const badDcrFetch: FetchLike = async (input) => {
+      const url = String(input);
+      if (url.endsWith("/.well-known/oauth-authorization-server")) {
+        return new Response(
+          JSON.stringify({
+            issuer: "https://api.nech.test",
+            authorization_endpoint: "https://app.nech.test/oauth/authorize",
+            token_endpoint: "https://api.nech.test/oauth/token",
+            registration_endpoint: "https://api.nech.test/oauth/register",
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+      return new Response("not-json", { status: 201 });
+    };
+    await expect(
+      runLoopbackLogin({
+        apiUrl: "https://api.nech.test",
+        configPath,
+        profileName: "default",
+        fetch: badDcrFetch,
+      }),
+    ).rejects.toMatchObject({ name: "CliError", exitCode: EXIT_CODES.AUTH });
+
+    await expect(
+      ensureValidBearerToken({
+        profile: {
+          apiUrl: "https://api.nech.test",
+          authKind: "oauth",
+          clientId: "nech_client_1",
+          accessToken: "expired",
+          refreshToken: "rt_1",
+          expiresAt: 1,
+          scope: "read",
+        },
+        profileName: "default",
+        configPath,
+        now: () => 100_000,
+        fetch: async () => new Response("not-json", { status: 200 }),
+      }),
+    ).rejects.toMatchObject({ name: "CliError", exitCode: EXIT_CODES.AUTH });
+
+    const validOAuthFetch: FetchLike = async (input) => {
+      const url = String(input);
+      if (url.endsWith("/.well-known/oauth-authorization-server")) {
+        return new Response(
+          JSON.stringify({
+            issuer: "https://api.nech.test",
+            authorization_endpoint: "https://app.nech.test/oauth/authorize",
+            token_endpoint: "https://api.nech.test/oauth/token",
+            registration_endpoint: "https://api.nech.test/oauth/register",
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+      if (url.endsWith("/oauth/register")) {
+        return new Response(JSON.stringify({ client_id: "nech_client_open" }), {
+          status: 201,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      return new Response(
+        JSON.stringify({
+          access_token: "nech_at_open",
+          token_type: "Bearer",
+          expires_in: 3600,
+          refresh_token: "nech_rt_open",
+          scope: "read",
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    };
+
+    const start = Date.now();
+    await expect(
+      runLoopbackLogin({
+        apiUrl: "https://api.nech.test",
+        configPath,
+        profileName: "default",
+        timeoutMs: 10_000,
+        fetch: validOAuthFetch,
+        openBrowser: async () => {
+          throw new Error("spawn xdg-open ENOENT");
+        },
+      }),
+    ).rejects.toMatchObject({ name: "CliError", exitCode: EXIT_CODES.AUTH });
+    expect(Date.now() - start).toBeLessThan(2_000);
+    expect(existsSync(configPath)).toBe(false);
+
+    const lateOpenerResult = await runLoopbackLogin({
+      apiUrl: "https://api.nech.test",
+      configPath,
+      profileName: "default",
+      fetch: validOAuthFetch,
+      openBrowser: async (authUrl) => {
+        const parsed = new URL(authUrl);
+        const cb = new URL(parsed.searchParams.get("redirect_uri") ?? "");
+        cb.searchParams.set("code", "nech_code_ok");
+        cb.searchParams.set("state", parsed.searchParams.get("state") ?? "");
+        const res = await fetch(cb.toString());
+        expect(res.status).toBe(200);
+        throw new Error("late opener error after callback succeeded");
+      },
+    });
+    expect(lateOpenerResult.clientId).toBe("nech_client_open");
+    expect(existsSync(configPath)).toBe(true);
+  });
+
+  test("guards dynamic property lookups with Object.hasOwn in table output and error mapping", () => {
+    const table = formatOutput([{ toString: "custom", name: "A" }, { name: "B" }], "table", false);
+    expect(table).toContain("custom");
+    expect(table).toContain("—");
+
+    const err = cliErrorFromApiFailure(500, Object.create({ error: "inherited-error" }));
+    expect(err.message).toBe("Request failed with HTTP 500");
+  });
+
+  test("rejects cleartext non-loopback http:// apiUrl across auth and REST requests", async () => {
+    const dir = makeTempDir("nech-cli-http-");
+    const configPath = join(dir, "config.json");
+    const err: string[] = [];
+
+    const tokenCode = await runCli(
+      ["node", "nech", "--api-url", "http://api.nech.test", "auth", "token", "--token-stdin"],
+      {
+        env: { NECH_CONFIG_PATH: configPath },
+        readStdin: async () => "nech_pat_cleartext\n",
+        stderr: (text) => err.push(text),
+      },
+    );
+    expect(tokenCode).toBe(EXIT_CODES.USAGE);
+    expect(existsSync(configPath)).toBe(false);
+
+    let fetched = false;
+    await expect(
+      requestRestDoor({
+        apiUrl: "http://api.nech.test",
+        method: "GET",
+        path: "/profile",
+        token: "nech_pat_cleartext",
+        fetch: async () => {
+          fetched = true;
+          return new Response("{}", { status: 200 });
+        },
+      }),
+    ).rejects.toMatchObject({ exitCode: EXIT_CODES.USAGE });
+    expect(fetched).toBe(false);
+  });
+
+  test("emits CLI Command telemetry on pre-request auth and validation failures without double-emitting", async () => {
+    const dir = makeTempDir("nech-cli-telemetry-");
+    const configPath = join(dir, "config.json");
+    const events: CliCommandEvent[] = [];
+
+    const unauthCode = await runCli(["node", "nech", "profile", "get"], {
+      env: { NECH_CONFIG_PATH: configPath },
+      stderr: () => {},
+      onCommandEvent: (ev) => events.push(ev),
+    });
+    expect(unauthCode).toBe(EXIT_CODES.AUTH);
+
+    const badStdinCode = await runCli(["node", "nech", "--stdin", "profile", "update"], {
+      env: { NECH_CONFIG_PATH: configPath },
+      readStdin: async () => "{not-json",
+      stderr: () => {},
+      onCommandEvent: (ev) => events.push(ev),
+    });
+    expect(badStdinCode).toBe(EXIT_CODES.USAGE);
+    expect(events).toHaveLength(2);
+    expect(events[0]).toMatchObject({
+      event: "CLI Command",
+      command: "profile get",
+      exitCode: EXIT_CODES.AUTH,
+    });
+    expect(events[1]).toMatchObject({
+      event: "CLI Command",
+      command: "profile update",
+      exitCode: EXIT_CODES.USAGE,
+    });
+  });
+
+  test("serializes concurrent OAuth refreshes via profile lock and avoids refresh-token replay", async () => {
+    const dir = makeTempDir("nech-cli-lock-");
+    const configPath = join(dir, "config.json");
+    const startMs = 1_700_000_000_000;
+    const initialProfile = {
+      apiUrl: "https://api.nech.test",
+      authKind: "oauth" as const,
+      clientId: "nech_client_lock",
+      accessToken: "nech_at_expiring",
+      refreshToken: "nech_rt_v1",
+      expiresAt: startMs + 10_000,
+      scope: "read",
+      tokenEndpoint: "https://api.nech.test/oauth/token",
+    };
+    writeCliConfig(configPath, {
+      activeProfile: "default",
+      profiles: { default: initialProfile },
+    });
+
+    const staleLockPath = `${configPath}.default.refresh.lock`;
+    writeFileSync(staleLockPath, '{"pid":999999}\n', { mode: 0o600 });
+    const oldTime = new Date(Date.now() - 60_000);
+    utimesSync(staleLockPath, oldTime, oldTime);
+
+    let activeRefreshToken = "nech_rt_v1";
+    let refreshCalls = 0;
+    const rotatingFetch: FetchLike = async (_input, init) => {
+      refreshCalls += 1;
+      const form = new URLSearchParams(String(init?.body));
+      const provided = form.get("refresh_token");
+      await new Promise((resolve) => setTimeout(resolve, 40));
+      if (provided !== activeRefreshToken) {
+        activeRefreshToken = "";
+        return new Response(JSON.stringify({ error: "invalid_grant" }), { status: 400 });
+      }
+      activeRefreshToken = "nech_rt_v2";
+      return new Response(
+        JSON.stringify({
+          access_token: "nech_at_v2",
+          token_type: "Bearer",
+          expires_in: 7200,
+          refresh_token: "nech_rt_v2",
+          scope: "read",
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    };
+
+    const [tokenA, tokenB] = await Promise.all([
+      ensureValidBearerToken({
+        profile: initialProfile,
+        profileName: "default",
+        configPath,
+        fetch: rotatingFetch,
+        now: () => startMs,
+      }),
+      ensureValidBearerToken({
+        profile: initialProfile,
+        profileName: "default",
+        configPath,
+        fetch: rotatingFetch,
+        now: () => startMs,
+      }),
+    ]);
+
+    expect(refreshCalls).toBe(1);
+    expect(tokenA).toBe("nech_at_v2");
+    expect(tokenB).toBe("nech_at_v2");
+    expect(existsSync(staleLockPath)).toBe(false);
+  });
+
+  test("preserves sibling profiles when two different profiles refresh concurrently in the same config", async () => {
+    const dir = makeTempDir("nech-cli-multi-profile-");
+    const configPath = join(dir, "config.json");
+    const startMs = 1_700_000_000_000;
+    const profileA = {
+      apiUrl: "https://api.nech.test",
+      authKind: "oauth" as const,
+      clientId: "nech_client_a",
+      accessToken: "nech_at_a1",
+      refreshToken: "nech_rt_a1",
+      expiresAt: startMs + 10_000,
+      scope: "read",
+      tokenEndpoint: "https://api.nech.test/oauth/token",
+    };
+    const profileB = {
+      apiUrl: "https://api.nech.test",
+      authKind: "oauth" as const,
+      clientId: "nech_client_b",
+      accessToken: "nech_at_b1",
+      refreshToken: "nech_rt_b1",
+      expiresAt: startMs + 10_000,
+      scope: "read",
+      tokenEndpoint: "https://api.nech.test/oauth/token",
+    };
+    writeCliConfig(configPath, {
+      activeProfile: "alpha",
+      profiles: { alpha: profileA, beta: profileB },
+    });
+
+    const staggeredFetch: FetchLike = async (_input, init) => {
+      const form = new URLSearchParams(String(init?.body));
+      const clientId = form.get("client_id");
+      const delayMs = clientId === "nech_client_a" ? 25 : 65;
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+      const suffix = clientId === "nech_client_a" ? "a2" : "b2";
+      return new Response(
+        JSON.stringify({
+          access_token: `nech_at_${suffix}`,
+          token_type: "Bearer",
+          expires_in: 7200,
+          refresh_token: `nech_rt_${suffix}`,
+          scope: "read",
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    };
+
+    const [tokA, tokB] = await Promise.all([
+      ensureValidBearerToken({
+        profile: profileA,
+        profileName: "alpha",
+        configPath,
+        fetch: staggeredFetch,
+        now: () => startMs,
+      }),
+      ensureValidBearerToken({
+        profile: profileB,
+        profileName: "beta",
+        configPath,
+        fetch: staggeredFetch,
+        now: () => startMs,
+      }),
+    ]);
+
+    expect(tokA).toBe("nech_at_a2");
+    expect(tokB).toBe("nech_at_b2");
+    const persisted = readCliConfig(configPath);
+    expect(
+      persisted.profiles.alpha?.authKind === "oauth" ? persisted.profiles.alpha.refreshToken : null,
+    ).toBe("nech_rt_a2");
+    expect(
+      persisted.profiles.beta?.authKind === "oauth" ? persisted.profiles.beta.refreshToken : null,
+    ).toBe("nech_rt_b2");
+  });
+
+  test("npm pack of @nech/cli installs cleanly and runs --version", () => {
+    const packDir = makeTempDir("nech-cli-pack-");
+    const installDir = makeTempDir("nech-cli-install-");
+    execFileSync("bun", ["run", "build"], { cwd: PACKAGE_ROOT, stdio: "pipe" });
+    const packStdout = execFileSync("npm", ["pack", "--pack-destination", packDir], {
+      cwd: PACKAGE_ROOT,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    const tarballName = packStdout
+      .trim()
+      .split("\n")
+      .map((line) => line.trim())
+      .filter((line) => line.endsWith(".tgz"))
+      .at(-1);
+    expect(tarballName).toBeDefined();
+    const tarballPath = join(packDir, tarballName ?? "");
+
+    execFileSync("bun", ["init", "-y"], { cwd: installDir, stdio: "pipe" });
+    execFileSync("bun", ["add", tarballPath], { cwd: installDir, stdio: "pipe" });
+    const versionOut = execFileSync("bunx", ["--bun", "nech", "--version"], {
+      cwd: installDir,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    expect(versionOut.trim()).toBe(CLI_VERSION);
+
+    const bunImports = execFileSync(
+      "bun",
+      [
+        "-e",
+        [
+          'import { CLI_VERSION } from "@nech/cli";',
+          'import { CLI_WORDMARK } from "@nech/cli/brand";',
+          'import { CLI_WORDMARK as BANNER_WORDMARK } from "@nech/cli/banner";',
+          'import { CLI_COMMANDS } from "@nech/cli/commands";',
+          'import commandsJson from "@nech/cli/commands.json";',
+          "console.log(JSON.stringify({ CLI_VERSION, CLI_WORDMARK, BANNER_WORDMARK, commandsCount: CLI_COMMANDS.length, jsonCount: commandsJson.length }));",
+        ].join(" "),
+      ],
+      { cwd: installDir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
+    );
+    expect(JSON.parse(bunImports)).toEqual({
+      CLI_VERSION,
+      CLI_WORDMARK: "nech",
+      BANNER_WORDMARK: "nech",
+      commandsCount: CLI_COMMANDS.length,
+      jsonCount: CLI_COMMANDS.length,
+    });
+
+    const nodeImports = execFileSync(
+      "node",
+      [
+        "--input-type=module",
+        "-e",
+        [
+          'import { CLI_VERSION } from "@nech/cli";',
+          'import { CLI_WORDMARK } from "@nech/cli/brand";',
+          'import { CLI_WORDMARK as BANNER_WORDMARK } from "@nech/cli/banner";',
+          'import { CLI_COMMANDS } from "@nech/cli/commands";',
+          'import commandsJson from "@nech/cli/commands.json" with { type: "json" };',
+          "console.log(JSON.stringify({ CLI_VERSION, CLI_WORDMARK, BANNER_WORDMARK, commandsCount: CLI_COMMANDS.length, jsonCount: commandsJson.length }));",
+        ].join(" "),
+      ],
+      { cwd: installDir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
+    );
+    expect(JSON.parse(nodeImports)).toEqual({
+      CLI_VERSION,
+      CLI_WORDMARK: "nech",
+      BANNER_WORDMARK: "nech",
+      commandsCount: CLI_COMMANDS.length,
+      jsonCount: CLI_COMMANDS.length,
+    });
+  }, 30_000);
+});

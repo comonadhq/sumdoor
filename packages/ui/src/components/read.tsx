@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
+import { buttonVariants } from "../lib/button-variants";
 import { cn, focusRing } from "../lib/utils";
-import type { Read } from "../read";
+import type { Read, Reason } from "../read";
 import { Button } from "./button";
 import { Popover, PopoverContent, PopoverTrigger } from "./popover";
 import { Skeleton } from "./skeleton";
@@ -14,8 +15,10 @@ export interface ReadValueProps<T> {
     updating: string;
     partial: string;
     notAvailable: string;
+    notEnabled?: string;
     error: string;
     retry: string;
+    reason: (reason: Reason) => string;
   };
   empty: ReactNode;
   onRetry: () => void;
@@ -28,16 +31,14 @@ type ReadDetailsProps = Readonly<
 function ReadDetails({ word, variant, children }: ReadDetailsProps) {
   return (
     <Popover modal={false}>
-      <PopoverTrigger asChild>
-        <Button type="button" variant="ghost" size="chip" className="p-0">
-          <StatusChip word={word} variant={variant} />
-        </Button>
+      <PopoverTrigger className={cn(buttonVariants({ variant: "ghost", size: "chip" }), "p-0")}>
+        <StatusChip word={word} variant={variant} />
       </PopoverTrigger>
       <PopoverContent
         aria-label={word}
         collisionPadding={16}
         className={cn(
-          "max-h-(--radix-popover-content-available-height) max-w-(--radix-popover-content-available-width) overflow-y-auto wrap-anywhere focus-visible:outline-solid",
+          "max-h-(--available-height) max-w-(--available-width) overflow-y-auto wrap-anywhere focus-visible:outline-solid",
           focusRing,
         )}
       >
@@ -71,7 +72,7 @@ export function ReadValue<T>({ read, renderValue, labels, empty, onRetry }: Read
         <div className="space-y-3">
           <div role="status" className="flex flex-wrap items-center gap-2 text-sm text-warning-ink">
             <StatusChip word={labels.partial} variant="warning" />
-            {read.reason}
+            {read.detail ?? labels.reason(read.reason)}
           </div>
           {renderValue(read.value)}
         </div>
@@ -79,7 +80,13 @@ export function ReadValue<T>({ read, renderValue, labels, empty, onRetry }: Read
     case "not_available":
       return (
         <ReadDetails word={labels.notAvailable} variant="neutral">
-          {read.reason}
+          {read.detail ?? labels.reason(read.reason)}
+        </ReadDetails>
+      );
+    case "not_enabled":
+      return (
+        <ReadDetails word={labels.notEnabled ?? labels.notAvailable} variant="neutral">
+          {read.detail ?? labels.reason(read.reason)}
         </ReadDetails>
       );
     case "empty":

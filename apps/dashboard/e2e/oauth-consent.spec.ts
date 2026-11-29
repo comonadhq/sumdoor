@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { expect } from "@playwright/test";
 import { z } from "zod";
 import { lane } from "./lane";
-import { signInWithLink, test } from "./sign-in";
+import { runPsql, signInWithLink, test } from "./sign-in";
 
 const stack = lane();
 const VERIFIER = "e2e_consent_verifier_abcdefghijklmnopqrstuvwxyz_0123456789";
@@ -42,7 +42,7 @@ async function latestOtpCode(
     .toBe(1);
   const message = await request.get(new URL(`/api/v1/message/${messageId}`, stack.mailpit).href);
   const html = MAILPIT_MESSAGE.parse(await message.json()).HTML;
-  const match = /\b(\d{6})\b/.exec(html);
+  const match = />\s*(\d{6})\s*</.exec(html);
   expect(match?.[1]).toBeDefined();
   return match?.[1] ?? "";
 }
@@ -246,6 +246,10 @@ test.describe("OAuth consent page (B05/S3b)", { tag: "@lane:spine" }, () => {
     await expect(readBox).not.toBeChecked();
     expect(landed).toHaveLength(0);
 
+    runPsql(
+      stack.dbUrl,
+      `UPDATE public.users SET onboarded_at = NULL WHERE id = '${mintedUser.id}'::uuid;`,
+    );
     await readBox.click();
     await expect(readBox).toBeChecked();
     await page.getByRole("button", { name: "Allow", exact: true }).click();

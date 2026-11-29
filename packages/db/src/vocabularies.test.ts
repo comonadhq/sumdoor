@@ -4,20 +4,69 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type postgres from "postgres";
 import type {
+  accountBalancesDaily,
+  accounts,
+  accountWrappers,
+  activities,
+  attachments,
+  categories,
+  categoryMappings,
+  fxRates,
+  importBatches,
   oauthClientsInPrivate,
   oauthCodesInPrivate,
   platformAdminInPrivate,
   platformAuditInPrivate,
   providerCredentialsInPrivate,
   spaces,
+  taxRules,
+  transactionSplits,
+  transactions,
   users,
+  valuations,
 } from "./schema";
 import { connect } from "./test/database";
 import {
+  type ACCOUNT_BALANCE_SOURCES,
+  type ACCOUNT_CLASSIFICATIONS,
+  type ACCOUNT_KINDS,
+  type ACTIVITY_ACTOR_KINDS,
+  type ACTIVITY_BANDS,
+  type ACTIVITY_DOORS,
+  type ACTIVITY_STATUSES,
+  type AccountBalanceSource,
+  type AccountClassification,
+  type AccountKind,
+  type ActivityActorKind,
+  type ActivityBand,
+  type ActivityDoor,
+  type ActivityStatus,
   type ANALYTICS_CONSENTS,
   type AnalyticsConsent,
+  type ATTACHMENT_KINDS,
+  type AttachmentKind,
+  type CATEGORY_COLOURS,
+  type CATEGORY_FLOW_TYPE_DEFAULTS,
+  type CATEGORY_MAPPING_MATCHES,
+  type CATEGORY_MAPPING_PROVIDERS,
+  type CategoryColour,
+  type CategoryFlowTypeDefault,
+  type CategoryMappingMatch,
+  type CategoryMappingProvider,
+  type COST_BASIS_METHODS,
+  type CostBasisMethod,
   type CREDENTIAL_PROVIDERS,
   type CredentialProvider,
+  FLOW_TYPES,
+  type FlowType,
+  type FX_RATE_PROVIDERS,
+  type FxRateProvider,
+  type IMPORT_BATCH_SIGNAGES,
+  type IMPORT_BATCH_SOURCES,
+  type IMPORT_BATCH_STATUSES,
+  type ImportBatchSignage,
+  type ImportBatchSource,
+  type ImportBatchStatus,
   type OAUTH_CODE_CHALLENGE_METHODS,
   type OAUTH_REGISTRATION_KINDS,
   type OAuthCodeChallengeMethod,
@@ -26,8 +75,24 @@ import {
   type PlatformCapability,
   type SPACE_PLANS,
   type SpacePlan,
+  type TAX_RULE_KINDS,
+  type TaxRuleKind,
+  type TRANSACTION_COUNTRY_SOURCES,
+  TRANSACTION_KINDS,
+  type TRANSACTION_METHODS,
+  type TRANSACTION_PROVIDER_MODES,
+  type TRANSACTION_STATUSES,
+  type TransactionCountrySource,
+  type TransactionKind,
+  type TransactionMethod,
+  type TransactionProviderMode,
+  type TransactionStatus,
+  type VALUATION_KINDS,
+  type ValuationKind,
   VOCABULARY_COLUMNS,
   type VocabularyColumn,
+  type WRAPPER_LIQUIDITIES,
+  type WrapperLiquidity,
 } from "./vocabularies";
 
 type Constraint = { schema: string; table: string; name: string; definition: string };
@@ -150,7 +215,7 @@ afterAll(async () => {
   await sql?.end({ timeout: 5 });
 });
 
-describe("vocabularies.ts and the CHECKs agree", () => {
+describe("[control:B10-VOCABULARIES] vocabularies.ts and the CHECKs agree", () => {
   test("every registered tuple equals its columns' CHECK values, and every value list the walk reads is registered", () => {
     expect(vocabularyDrift(constraints, VOCABULARY_COLUMNS)).toEqual([]);
   });
@@ -424,6 +489,94 @@ type Held<T extends true> = T;
 
 type Plans = "beta" | "trial" | "core" | "connected" | "comp" | "lapsed";
 type Capabilities = "governance" | "support";
+type CategoryFlowTypeDefaults =
+  | "essential_regular"
+  | "discretionary_irregular"
+  | "fees_interest"
+  | "loan_principal";
+type CategoryColours =
+  | "chart-1"
+  | "chart-2"
+  | "chart-3"
+  | "chart-4"
+  | "chart-5"
+  | "chart-6"
+  | "chart-7"
+  | "chart-8";
+type AccountKinds =
+  | "checking"
+  | "savings"
+  | "credit_card"
+  | "loan"
+  | "mortgage"
+  | "investment"
+  | "crypto"
+  | "ewallet"
+  | "cash"
+  | "property"
+  | "vehicle"
+  | "pension"
+  | "other";
+type CostBasisMethods = "section_104" | "fifo" | "average" | "specific_id";
+type AccountBalanceSources =
+  | "provider"
+  | "derived"
+  | "reverse_derived"
+  | "valuation"
+  | "adjustment";
+type ValuationKinds = "reconciliation" | "opening_anchor" | "current_anchor";
+type TransactionStatuses = "pending" | "posted" | "excluded" | "needs_review";
+type TransactionKinds =
+  | "standard"
+  | "transfer"
+  | "cc_payment"
+  | "cash_advance"
+  | "balance_transfer"
+  | "loan_payment"
+  | "loan_interest"
+  | "refund"
+  | "adjustment"
+  | "cash_withdrawal";
+type FlowTypes =
+  | "income"
+  | "essential_regular"
+  | "discretionary_irregular"
+  | "fees_interest"
+  | "savings_investment"
+  | "loan_principal"
+  | "refund"
+  | "transfer"
+  | "uncategorised";
+type TransactionMethods =
+  | "payment"
+  | "card_purchase"
+  | "card_atm"
+  | "transfer"
+  | "ach"
+  | "wire"
+  | "deposit"
+  | "interest"
+  | "fee"
+  | "other"
+  | "unknown";
+type TransactionProviderModes = "normal" | "fee" | "transfer";
+type TransactionCountrySources = "provider_location" | "merchant" | "original_currency" | "mcc";
+type AttachmentKinds = "receipt" | "invoice" | "statement";
+type ImportBatchSources = "csv" | "ofx" | "qif" | "preset";
+type ImportBatchSignages = "outflow_negative" | "outflow_positive";
+type ImportBatchStatuses = "pending" | "running" | "completed" | "failed";
+type ActivityBands = "notify" | "audit";
+type ActivityActorKinds = "user" | "agent" | "platform" | "system";
+type ActivityDoors = "trpc" | "rest" | "mcp" | "cli" | "job" | "chat" | "email";
+type ActivityStatuses = "unread" | "read";
+type CategoryMappingProviders =
+  | "plaid_pfc_v2"
+  | "saltedge_v6"
+  | "mcc"
+  | "ofx"
+  | "monarch"
+  | "lunchmoney"
+  | "ynab";
 
 /**
  * The types, checked when this file is compiled (`bun run typecheck`) and not when it runs. A tuple,
@@ -440,6 +593,141 @@ type Static = [
   Held<Equal<typeof OAUTH_REGISTRATION_KINDS, readonly ["dcr", "cimd", "static"]>>,
   Held<Equal<typeof OAUTH_CODE_CHALLENGE_METHODS, readonly ["S256"]>>,
   Held<Equal<typeof CREDENTIAL_PROVIDERS, readonly ["saltedge", "plaid"]>>,
+  Held<Equal<typeof FX_RATE_PROVIDERS, readonly ["ecb", "ecb-carry"]>>,
+  Held<
+    Equal<
+      typeof ACCOUNT_KINDS,
+      readonly [
+        "checking",
+        "savings",
+        "credit_card",
+        "loan",
+        "mortgage",
+        "investment",
+        "crypto",
+        "ewallet",
+        "cash",
+        "property",
+        "vehicle",
+        "pension",
+        "other",
+      ]
+    >
+  >,
+  Held<Equal<typeof ACCOUNT_CLASSIFICATIONS, readonly ["asset", "liability"]>>,
+  Held<
+    Equal<typeof COST_BASIS_METHODS, readonly ["section_104", "fifo", "average", "specific_id"]>
+  >,
+  Held<
+    Equal<
+      typeof ACCOUNT_BALANCE_SOURCES,
+      readonly ["provider", "derived", "reverse_derived", "valuation", "adjustment"]
+    >
+  >,
+  Held<
+    Equal<typeof VALUATION_KINDS, readonly ["reconciliation", "opening_anchor", "current_anchor"]>
+  >,
+  Held<
+    Equal<typeof TRANSACTION_STATUSES, readonly ["pending", "posted", "excluded", "needs_review"]>
+  >,
+  Held<
+    Equal<
+      typeof TRANSACTION_KINDS,
+      readonly [
+        "standard",
+        "transfer",
+        "cc_payment",
+        "cash_advance",
+        "balance_transfer",
+        "loan_payment",
+        "loan_interest",
+        "refund",
+        "adjustment",
+        "cash_withdrawal",
+      ]
+    >
+  >,
+  Held<
+    Equal<
+      typeof FLOW_TYPES,
+      readonly [
+        "income",
+        "essential_regular",
+        "discretionary_irregular",
+        "fees_interest",
+        "savings_investment",
+        "loan_principal",
+        "refund",
+        "transfer",
+        "uncategorised",
+      ]
+    >
+  >,
+  Held<
+    Equal<
+      typeof TRANSACTION_METHODS,
+      readonly [
+        "payment",
+        "card_purchase",
+        "card_atm",
+        "transfer",
+        "ach",
+        "wire",
+        "deposit",
+        "interest",
+        "fee",
+        "other",
+        "unknown",
+      ]
+    >
+  >,
+  Held<Equal<typeof TRANSACTION_PROVIDER_MODES, readonly ["normal", "fee", "transfer"]>>,
+  Held<
+    Equal<
+      typeof TRANSACTION_COUNTRY_SOURCES,
+      readonly ["provider_location", "merchant", "original_currency", "mcc"]
+    >
+  >,
+  Held<Equal<typeof ATTACHMENT_KINDS, readonly ["receipt", "invoice", "statement"]>>,
+  Held<Equal<typeof IMPORT_BATCH_SOURCES, readonly ["csv", "ofx", "qif", "preset"]>>,
+  Held<Equal<typeof IMPORT_BATCH_SIGNAGES, readonly ["outflow_negative", "outflow_positive"]>>,
+  Held<Equal<typeof IMPORT_BATCH_STATUSES, readonly ["pending", "running", "completed", "failed"]>>,
+  Held<Equal<typeof ACTIVITY_BANDS, readonly ["notify", "audit"]>>,
+  Held<Equal<typeof ACTIVITY_ACTOR_KINDS, readonly ["user", "agent", "platform", "system"]>>,
+  Held<
+    Equal<typeof ACTIVITY_DOORS, readonly ["trpc", "rest", "mcp", "cli", "job", "chat", "email"]>
+  >,
+  Held<Equal<typeof ACTIVITY_STATUSES, readonly ["unread", "read"]>>,
+  Held<
+    Equal<
+      typeof CATEGORY_FLOW_TYPE_DEFAULTS,
+      readonly ["essential_regular", "discretionary_irregular", "fees_interest", "loan_principal"]
+    >
+  >,
+  Held<
+    Equal<
+      typeof CATEGORY_COLOURS,
+      readonly [
+        "chart-1",
+        "chart-2",
+        "chart-3",
+        "chart-4",
+        "chart-5",
+        "chart-6",
+        "chart-7",
+        "chart-8",
+      ]
+    >
+  >,
+  Held<
+    Equal<
+      typeof CATEGORY_MAPPING_PROVIDERS,
+      readonly ["plaid_pfc_v2", "saltedge_v6", "mcc", "ofx", "monarch", "lunchmoney", "ynab"]
+    >
+  >,
+  Held<Equal<typeof CATEGORY_MAPPING_MATCHES, readonly ["exact", "parent_only"]>>,
+  Held<Equal<typeof WRAPPER_LIQUIDITIES, readonly ["instant", "notice", "locked"]>>,
+  Held<Equal<typeof TAX_RULE_KINDS, readonly ["allowance", "attribution"]>>,
   // each exported union: those values
   Held<Equal<SpacePlan, Plans>>,
   Held<Equal<AnalyticsConsent, "granted" | "denied">>,
@@ -447,6 +735,32 @@ type Static = [
   Held<Equal<OAuthRegistrationKind, "dcr" | "cimd" | "static">>,
   Held<Equal<OAuthCodeChallengeMethod, "S256">>,
   Held<Equal<CredentialProvider, "saltedge" | "plaid">>,
+  Held<Equal<FxRateProvider, "ecb" | "ecb-carry">>,
+  Held<Equal<AccountKind, AccountKinds>>,
+  Held<Equal<AccountClassification, "asset" | "liability">>,
+  Held<Equal<CostBasisMethod, CostBasisMethods>>,
+  Held<Equal<AccountBalanceSource, AccountBalanceSources>>,
+  Held<Equal<ValuationKind, ValuationKinds>>,
+  Held<Equal<TransactionStatus, TransactionStatuses>>,
+  Held<Equal<TransactionKind, TransactionKinds>>,
+  Held<Equal<FlowType, FlowTypes>>,
+  Held<Equal<TransactionMethod, TransactionMethods>>,
+  Held<Equal<TransactionProviderMode, TransactionProviderModes>>,
+  Held<Equal<TransactionCountrySource, TransactionCountrySources>>,
+  Held<Equal<AttachmentKind, AttachmentKinds>>,
+  Held<Equal<ImportBatchSource, ImportBatchSources>>,
+  Held<Equal<ImportBatchSignage, ImportBatchSignages>>,
+  Held<Equal<ImportBatchStatus, ImportBatchStatuses>>,
+  Held<Equal<ActivityBand, ActivityBands>>,
+  Held<Equal<ActivityActorKind, ActivityActorKinds>>,
+  Held<Equal<ActivityDoor, ActivityDoors>>,
+  Held<Equal<ActivityStatus, ActivityStatuses>>,
+  Held<Equal<CategoryFlowTypeDefault, CategoryFlowTypeDefaults>>,
+  Held<Equal<CategoryColour, CategoryColours>>,
+  Held<Equal<CategoryMappingProvider, CategoryMappingProviders>>,
+  Held<Equal<CategoryMappingMatch, "exact" | "parent_only">>,
+  Held<Equal<WrapperLiquidity, "instant" | "notice" | "locked">>,
+  Held<Equal<TaxRuleKind, "allowance" | "attribution">>,
   // each derived column typed with a tuple: that union, with the column's nullability and shape
   Held<Equal<(typeof spaces.$inferSelect)["plan"], Plans>>,
   Held<Equal<(typeof users.$inferSelect)["analyticsConsent"], "granted" | "denied" | null>>,
@@ -460,28 +774,93 @@ type Static = [
   >,
   Held<Equal<(typeof oauthCodesInPrivate.$inferSelect)["codeChallengeMethod"], "S256">>,
   Held<Equal<(typeof providerCredentialsInPrivate.$inferSelect)["provider"], "saltedge" | "plaid">>,
+  Held<Equal<(typeof fxRates.$inferSelect)["provider"], "ecb" | "ecb-carry">>,
+  Held<Equal<(typeof accounts.$inferSelect)["kind"], AccountKinds>>,
+  Held<Equal<(typeof accounts.$inferSelect)["classification"], "asset" | "liability">>,
+  Held<Equal<(typeof accounts.$inferSelect)["costBasisMethod"], CostBasisMethods | null>>,
+  Held<Equal<(typeof accountBalancesDaily.$inferSelect)["source"], AccountBalanceSources>>,
+  Held<Equal<(typeof valuations.$inferSelect)["kind"], ValuationKinds>>,
+  Held<Equal<(typeof transactions.$inferSelect)["status"], TransactionStatuses>>,
+  Held<Equal<(typeof transactions.$inferSelect)["kind"], TransactionKinds>>,
+  Held<Equal<(typeof transactions.$inferSelect)["flowType"], FlowTypes>>,
+  Held<Equal<(typeof transactions.$inferSelect)["flowTypeOverride"], FlowTypes | null>>,
+  Held<Equal<(typeof transactions.$inferSelect)["method"], TransactionMethods | null>>,
+  Held<Equal<(typeof transactions.$inferSelect)["providerMode"], TransactionProviderModes | null>>,
+  Held<
+    Equal<(typeof transactions.$inferSelect)["countrySource"], TransactionCountrySources | null>
+  >,
+  Held<Equal<(typeof transactionSplits.$inferSelect)["flowType"], FlowTypes | null>>,
+  Held<Equal<(typeof attachments.$inferSelect)["kind"], AttachmentKinds>>,
+  Held<Equal<(typeof importBatches.$inferSelect)["source"], ImportBatchSources>>,
+  Held<Equal<(typeof importBatches.$inferSelect)["signage"], ImportBatchSignages>>,
+  Held<Equal<(typeof importBatches.$inferSelect)["status"], ImportBatchStatuses>>,
+  Held<Equal<(typeof activities.$inferSelect)["band"], ActivityBands>>,
+  Held<Equal<(typeof activities.$inferSelect)["actorKind"], ActivityActorKinds>>,
+  Held<Equal<(typeof activities.$inferSelect)["door"], ActivityDoors | null>>,
+  Held<Equal<(typeof activities.$inferSelect)["status"], ActivityStatuses | null>>,
+  Held<Equal<(typeof categories.$inferSelect)["flowTypeDefault"], CategoryFlowTypeDefaults | null>>,
+  Held<Equal<(typeof categories.$inferSelect)["colour"], CategoryColours | null>>,
+  Held<Equal<(typeof categoryMappings.$inferSelect)["provider"], CategoryMappingProviders>>,
+  Held<Equal<(typeof categoryMappings.$inferSelect)["match"], "exact" | "parent_only">>,
+  Held<Equal<(typeof accountWrappers.$inferSelect)["liquidity"], "instant" | "notice" | "locked">>,
+  Held<Equal<(typeof taxRules.$inferSelect)["kind"], "allowance" | "attribution">>,
 ];
 /** Positive control: `Equal` tells a widened type from the union, so these two are `false`. */
 type Widened = [Equal<string, Plans>, Equal<readonly string[], typeof SPACE_PLANS>];
 
-describe("vocabularies.ts as types", () => {
+describe("[control:B07-VOCABULARIES] vocabularies.ts as types", () => {
   test("the compiler holds every tuple, union and derived vocabulary column: one column line per registered column", () => {
     // Both constants are typed by the lists above, so each also fails to compile if a list changes.
-    const held: Static["length"] = 19;
+    const held: Static["length"] = 99;
     const widened: Widened = [false, false];
-    expect([held, widened]).toEqual([19, [false, false]]);
-    // The seven column lines above are for these seven registered columns. A new registration reds
-    // this list until it is named here; its column line above is added by hand in the same edit,
-    // because nothing counts the lines against the registry.
+    expect([held, widened]).toEqual([99, [false, false]]);
     expect([...VOCABULARY_COLUMNS.keys()].sort()).toEqual([
       "private.oauth_clients.registration_kind",
       "private.oauth_codes.code_challenge_method",
       "private.platform_admin.capabilities",
       "private.platform_audit.capability",
       "private.provider_credentials.provider",
+      "public.account_balances_daily.source",
+      "public.account_wrappers.liquidity",
+      "public.accounts.classification",
+      "public.accounts.cost_basis_method",
+      "public.accounts.kind",
+      "public.activities.actor_kind",
+      "public.activities.band",
+      "public.activities.door",
+      "public.activities.status",
+      "public.attachments.kind",
+      "public.categories.colour",
+      "public.categories.flow_type_default",
+      "public.category_mappings.match",
+      "public.category_mappings.provider",
+      "public.fx_rates.provider",
+      "public.import_batches.signage",
+      "public.import_batches.source",
+      "public.import_batches.status",
       "public.spaces.plan",
+      "public.tax_rules.kind",
+      "public.transaction_splits.flow_type",
+      "public.transactions.country_source",
+      "public.transactions.flow_type",
+      "public.transactions.flow_type_override",
+      "public.transactions.kind",
+      "public.transactions.method",
+      "public.transactions.provider_mode",
+      "public.transactions.status",
       "public.users.analytics_consent",
+      "public.valuations.kind",
     ]);
+  });
+
+  test("[control:B07-S2-VOCABULARIES] FLOW_TYPES and TRANSACTION_KINDS share single canonical tuples on transactions", () => {
+    expect(VOCABULARY_COLUMNS.get("public.transactions.flow_type")).toBe(FLOW_TYPES);
+    expect(VOCABULARY_COLUMNS.get("public.transactions.flow_type_override")).toBe(FLOW_TYPES);
+    expect(VOCABULARY_COLUMNS.get("public.transactions.kind")).toBe(TRANSACTION_KINDS);
+  });
+
+  test("[control:B07-S3-VOCABULARIES] transaction_splits.flow_type shares FLOW_TYPES without a second export", () => {
+    expect(VOCABULARY_COLUMNS.get("public.transaction_splits.flow_type")).toBe(FLOW_TYPES);
   });
 });
 

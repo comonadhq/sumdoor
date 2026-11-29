@@ -5,6 +5,15 @@
   "type": "module",
   "exports": {
     "./read": "./src/read.ts",
+    "./labels": "./src/labels.tsx",
+    "./brand": "./src/brand/index.ts",
+    "./brand/palette": "./brand/palette.ts",
+    "./brand/*": "./src/brand/*.tsx",
+    "./charts/palette": "./src/charts/palette.ts",
+    "./charts/*": "./src/charts/*.tsx",
+    "./gallery/tokens": "./gallery/tokens.ts",
+    "./styles/gallery": "./src/styles/gallery.ts",
+    "./styles/tokens": "./src/styles/tokens.ts",
     "./globals.css": "./src/styles/globals.css",
     "./postcss.config": "./postcss.config.mjs",
     "./components/*": "./src/components/*.tsx",
@@ -13,30 +22,36 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "lint": "biome check .",
-    "test": "bun test"
+    "test": "bun test",
+    "storybook:build": "STORYBOOK_DISABLE_TELEMETRY=1 storybook build --quiet"
   },
   "dependencies": {
+    "@nech/permissions": "workspace:*",
+    "@ui-sdk/core": "catalog:",
+    "@ui-sdk/react": "catalog:",
     "class-variance-authority": "catalog:",
     "clsx": "catalog:",
-    "cmdk": "catalog:",
     "lucide-react": "catalog:",
     "next-themes": "catalog:",
-    "radix-ui": "catalog:",
+    "postcss": "8.5.29",
     "react": "catalog:",
-    "sonner": "catalog:",
+    "react-is": "catalog:",
+    "recharts": "catalog:",
     "tailwind-merge": "catalog:",
-    "tailwindcss": "catalog:",
-    "tw-animate-css": "catalog:"
+    "tailwindcss": "catalog:"
   },
   "devDependencies": {
     "@nech/tsconfig": "workspace:*",
+    "@storybook/react-vite": "9.1.21",
     "@tailwindcss/postcss": "catalog:",
     "@types/bun": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
+    "@vitejs/plugin-react": "5.2.0",
     "oxc-parser": "catalog:",
-    "postcss": "8.5.29",
     "react-dom": "catalog:",
-    "typescript": "catalog:"
+    "storybook": "9.1.21",
+    "typescript": "catalog:",
+    "vite": "7.3.8"
   }
 }

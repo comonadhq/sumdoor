@@ -65,6 +65,27 @@ Engineering ADRs are ratified by Alex on merge of the docs PR that adds them; th
 For B03, `formal/b03/B03.tla` and `formal/b03/B03.cfg` check ordered failure accumulation, independent clauses, dependency inversion, routing, and selected preservation.
 `formal/b03/spec-drift.json` links the corresponding normal implementation controls.
 
+For B06/S3, `formal/b06-gallery/GalleryGates.tla` and `formal/b06-gallery/GalleryGates.cfg` check `ProductionRequiresAdmin`, `GalleryTokenSetComplete`, and `ChartMotionGuarded`.
+`formal/b06-gallery/spec-drift.json` links the corresponding implementation controls.
+
+For B06/S4, `formal/b06-shell/ShellI18n.tla` and `formal/b06-shell/ShellI18n.cfg` check `StrictOutsideProduction`, `MissingMessageNeverShowsKey`, and `MfaRequiredRedirectsToVerify`.
+`formal/b06-shell/spec-drift.json` links the corresponding implementation controls.
+
+For B06/S4b, `formal/b06-tables/TableSettings.tla` and `formal/b06-tables/TableSettings.cfg` check `AmountFloorPreserved`, `StickyPrefixLocked`, and `DragNeverTriggersRowClick`.
+`formal/b06-tables/spec-drift.json` links the corresponding implementation controls.
+
+For B06/S5, `formal/b06-onboarding/OnboardingFlow.tla` and `formal/b06-onboarding/OnboardingFlow.cfg` check `UnonboardedAlwaysRedirected`, `UnsafeNextDropped`, `OnboardedRequiresCountryAndCurrency`, and `PrivateBroadcastIsolated`.
+`formal/b06-onboarding/spec-drift.json` links the corresponding implementation controls.
+
+For B05/S6, `formal/b05-developer/DeveloperCredentials.tla` and `formal/b05-developer/DeveloperCredentials.cfg` check `NoUnauditedCommit`, `RevokedNeverCached`, `SecretNeverVisibleWhenRevoked`, `NoForeignCredentialAccess`, and `Aal2RequiredForPrivilegedWrite`.
+`formal/b05-developer/spec-drift.json` links the corresponding implementation controls.
+
+For S0 — money module (P7), `formal/p7-money/MoneyKernel.tla` and `formal/p7-money/MoneyKernel.cfg` check `AllocationSumExact`, `ConversionWithinSafeBound`, `NoAmountInError`, and `DecimalRoundTripExact`.
+`formal/p7-money/spec-drift.json` links the corresponding implementation controls.
+
+For S0 — T28 Read<T> and Reason in `packages/permissions`, `formal/t28-read/ReadEnvelope.tla` and `formal/t28-read/ReadEnvelope.cfg` check `AbsenceCarriesNoData`, `NotEnabledReasonBounded`, `ReasonInCanonicalTuple`, and `TuplePreserved`.
+`formal/t28-read/spec-drift.json` links the corresponding implementation controls.
+
 `formal/adoption/Adoption.tla`, with `formal/adoption/Adoption.cfg`, checks `Admission`, `HistoryPreserved`, and `InstallationAuthorized`.
 The bounded procedure represents one candidate and one authorised installation transition.
 It preserves the existing review history and refuses a fresh run after evidence drift or damage.
@@ -118,6 +139,30 @@ For the test cuts, `diffModels` maps the table models of the stack and of the de
 `tooling/stack/schema-drift.test.ts` is its existing compiled typed witness.
 It uses structural equality and introduces no custom composition, functor, or monad.
 
+For B06/S3, `canAccessDesignSystem` maps `DesignSystemAccessInput` to a gallery access decision without effects, and `shouldAnimateChart` maps `ChartMotionState` to a chart animation flag without effects.
+`apps/dashboard/src/components/design-system/access.test.ts`, `apps/dashboard/src/components/design-system/token-set-diff.test.tsx`, and `packages/ui/src/charts/charts.test.tsx` are their compiled typed witnesses.
+The selected model is `formal/b06-gallery/GalleryGates.tla` with `formal/b06-gallery/GalleryGates.cfg`, checking `ProductionRequiresAdmin`, `GalleryTokenSetComplete`, and `ChartMotionGuarded`.
+`formal/b06-gallery/spec-drift.json` links the implementation controls.
+They use structural equality and introduce no custom composition, functor, or monad.
+
+For B06/S4, `messageStrictness` maps deployment environment input to a strict-mode flag without effects, `pageMessageHandlers` maps strictness configuration to message handlers without I/O effects, and `proxyRoute` maps request URLs and auth/MFA flags to a `ProxyRoute` decision without effects.
+`packages/i18n/src/runtime.test.ts`, `packages/i18n/src/catalogue.test.ts`, `apps/dashboard/src/i18n/client-provider.test.tsx`, `tooling/lint/copy-literals.test.ts`, and `apps/dashboard/src/proxy.test.ts` are their compiled typed witnesses.
+The selected model is `formal/b06-shell/ShellI18n.tla` with `formal/b06-shell/ShellI18n.cfg`, checking `StrictOutsideProduction`, `MissingMessageNeverShowsKey`, and `MfaRequiredRedirectsToVerify`.
+`formal/b06-shell/spec-drift.json` links the implementation controls.
+They use structural equality and introduce no custom composition, functor, or monad.
+
+For B06/S4b, `readTableSettings`, `sanitizeTableSettings`, `computeStickyOffsets`, `reorderColumnOrder`, and `computeColumnScrollTarget` map table column settings, widths, orders, and scroll positions to validated layout values without effects.
+`apps/dashboard/src/lib/table-settings.test.ts`, `apps/dashboard/src/hooks/use-sticky-columns.test.ts`, `apps/dashboard/src/hooks/use-table-dnd.test.ts`, and `apps/dashboard/src/hooks/use-table-scroll.test.ts` are their compiled typed witnesses.
+The selected model is `formal/b06-tables/TableSettings.tla` with `formal/b06-tables/TableSettings.cfg`, checking `AmountFloorPreserved`, `StickyPrefixLocked`, and `DragNeverTriggersRowClick`.
+`formal/b06-tables/spec-drift.json` links the implementation controls.
+They use structural equality and introduce no custom composition, functor, or monad.
+
+For B06/S5, `parseSpaceBroadcastEvent`, `sanitizeOnboardingNext`, `pickSuggestedCountry`, `deriveLocaleAndTimezone`, and `resolveOnboardingRedirect` map broadcast payloads, redirect parameters, country headers, and onboarding timestamps to validated outputs without effects.
+`apps/dashboard/src/hooks/use-realtime.test.ts`, `apps/dashboard/src/lib/search-params/onboarding.test.ts`, `apps/dashboard/src/lib/onboarding/country-suggestions.test.ts`, and `apps/dashboard/src/lib/onboarding/require-onboarded.test.ts` are their compiled typed witnesses.
+The selected model is `formal/b06-onboarding/OnboardingFlow.tla` with `formal/b06-onboarding/OnboardingFlow.cfg`, checking `UnonboardedAlwaysRedirected`, `UnsafeNextDropped`, `OnboardedRequiresCountryAndCurrency`, and `PrivateBroadcastIsolated`.
+`formal/b06-onboarding/spec-drift.json` links the implementation controls.
+They use structural equality and introduce no custom composition, functor, or monad.
+
 > **Note 2026-11-24, S0 — provider deferral and Notification core split (DZ-99).**
 > Source: DZ-99, `formal/provider-deferral/contract.md` and PR #464.
 > `parseGraph` maps the programme, the block briefs and `RULES` to a `Graph` without effects.
@@ -140,6 +185,116 @@ It uses structural equality and introduces no custom composition, functor, or mo
 > Source: B05/S4, #199 and `formal/b05-mcp/contract.md`.
 > `truncateListResponse`, `sanitizeOutput`, and `resolveNameOrId` are pure functions without I/O effects.
 > `apps/api/src/mcp/limits.test.ts` is their compiled typed witness.
+> They use structural equality and introduce no custom composition, functor, or monad.
+
+> **Note 2026-11-24, B06/S2 — brand assets, components, email mirror, and CLI banner.**
+> Source: B06/S2, #202 and `formal/b06-brand/contract.md`.
+> `formatBanner`, `Mark`, `Wordmark`, and `Lockup` are pure functions without I/O effects.
+> `packages/cli/src/brand.test.ts` and `packages/ui/src/components/logo.test.tsx` are their compiled typed witnesses.
+> They use structural equality and introduce no custom composition, functor, or monad.
+
+> **Note 2026-11-25, B05/S6 — developer credentials and privileged audit refusal.**
+> Source: B05/S6, #212, PR #484 and `formal/b05-developer/contract.md`.
+> `classifyApiKey`, `scopesForSelection`, and `expiryIsoFromPreset` map `ScopePreset` and key metadata to `ApiKeyLifecycle` and scope lists without I/O effects.
+> `apps/dashboard/src/components/developer/scope-presets.test.ts` is their compiled typed witness.
+> The selected model is `formal/b05-developer/DeveloperCredentials.tla` with `formal/b05-developer/DeveloperCredentials.cfg`, checking `NoUnauditedCommit`, `RevokedNeverCached`, `SecretNeverVisibleWhenRevoked`, `NoForeignCredentialAccess`, and `Aal2RequiredForPrivilegedWrite`.
+> `formal/b05-developer/spec-drift.json` links the implementation controls.
+> They use structural equality and introduce no custom composition, functor, or monad.
+
+> **Note 2026-11-25, S0 — money module (P7).**
+> Source: P7, #169 and `formal/p7-money/contract.md`.
+> `allocate`, `convert`, `roundHalfEven`, `decimalToMinor`, and `minorToDecimal` map integer minor units, weights, decimal rates, and currency exponents to exact integer or canonical decimal results, throwing `MoneyError` with `MoneyErrorCode` on invalid inputs without I/O effects.
+> `packages/ledger/src/money/money.test.ts` is their compiled typed witness.
+> The selected model is `formal/p7-money/MoneyKernel.tla` with `formal/p7-money/MoneyKernel.cfg`, checking `AllocationSumExact`, `ConversionWithinSafeBound`, `NoAmountInError`, and `DecimalRoundTripExact`.
+> `formal/p7-money/spec-drift.json` links the implementation controls.
+> They use structural equality and introduce no custom composition, functor, or monad.
+
+> **Note 2026-11-25, S0 — T28 Read<T> and Reason.**
+> Source: T28, #299 and `formal/t28-read/contract.md`.
+> `ReadValue` maps `Read<T>` values backed by `READ_REASONS` and `NOT_ENABLED_REASONS` to pure JSX markup without I/O effects.
+> `packages/permissions/src/read.test.ts` and `packages/ui/src/components/read.test.tsx` are their compiled typed witnesses.
+> The selected model is `formal/t28-read/ReadEnvelope.tla` with `formal/t28-read/ReadEnvelope.cfg`, checking `AbsenceCarriesNoData`, `NotEnabledReasonBounded`, `ReasonInCanonicalTuple`, and `TuplePreserved`.
+> `formal/t28-read/spec-drift.json` links the implementation controls.
+> They use structural equality and introduce no custom composition, functor, or monad.
+
+> **Note 2026-11-25, B04/S3 + T30 — Trigger jobs model, fx_rates, inline fx.daily, and explicit-transaction binding.**
+> Source: B04/S3, #192, #301 and `formal/b04-jobs/contract.md`.
+> `resolveDispatchMode`, `inspectPayloadSchema`, `isCronEnabled`, and `buildFxDailyRows` map task descriptors, Zod schemas, cron env flags, and ECB rate publications to validated dispatch modes, diagnostics, booleans, and `fx_rates` insert rows without I/O effects.
+> `apps/api/src/services/jobs/dispatch.test.ts`, `packages/jobs/src/payloads.test.ts`, `apps/jobs/src/gated-cron.test.ts`, `apps/jobs/src/queues.test.ts`, and `apps/api/src/services/fx/jobs/daily.test.ts` are their compiled typed witnesses.
+> The selected model is `formal/b04-jobs/JobsDispatch.tla` with `formal/b04-jobs/JobsDispatch.cfg`, checking `NoInlineRoutedInProdWithoutKey`, `NoCallApiInsideExplicitTx`, `NoDispatchBeforeCommit`, `CronRunsOnlyWhenExactTrue`, and `DbLimitBounded`.
+> `formal/b04-jobs/spec-drift.json` links the implementation controls.
+> They use structural equality and introduce no custom composition, functor, or monad.
+
+> **Note 2026-11-25, B05/S5 — strict four-door parity, `@nech/cli` stub, and MCP connector contract.**
+> Source: B05/S5, #200 and `formal/b05-cli/contract.md`.
+> `evaluateDoorParity` maps `ProcedureSummary` lists, `PORTAL_ONLY` rows, and `CLI_COMMANDS` entries to `ParityResult` verdicts, static I13 diagnostics, and Space-state opt-out sets without I/O effects.
+> `tooling/parity/doors.test.ts` is its compiled typed witness.
+> The selected model is `formal/b05-cli/CliAuthAndParity.tla` with `formal/b05-cli/CliAuthAndParity.cfg`, checking `NoTokenStoredOnInvalidCallback`, `NoExpiredTokenSent`, and `ParityVerdictSound`.
+> `formal/b05-cli/spec-drift.json` links the implementation controls.
+> It uses structural equality and introduces no custom composition, functor, or monad.
+
+> **Note 2026-11-26, B10/S1 — Categories, provider category mappings, multi-market schema, and `util.tax_year`.**
+> Source: B10/S1, #287 and `formal/b10-categories-schema/contract.md`.
+> `categories`, `categoryMappings`, `countryProfiles`, `accountKindLabels`, `accountWrappers`, and `taxRules` with `CategoryFlowTypeDefault` and `TaxRuleKind` map SQL catalog CHECK constraints and table shapes to pure Drizzle schema definitions without I/O effects.
+> `packages/db/src/vocabularies.test.ts` is their compiled typed witness.
+> The selected model is `formal/b10-categories-schema/CategoryLineageAndTaxYear.tla` with `formal/b10-categories-schema/CategoryLineageAndTaxYear.cfg`, checking `NoCrossSpaceOrGlobalToSpaceParent`, `NoCategoryCycle`, `MappingsTargetGlobalsOnly`, and `TaxRulePairingSound`.
+> `formal/b10-categories-schema/spec-drift.json` links the implementation controls.
+> They use structural equality and introduce no custom composition, functor, or monad.
+
+> **Note 2026-11-27, S0 — Self-hosted GitHub Actions runner policy.**
+> Source: `formal/self-hosted-runner/contract.md` and `tooling/workflow-runners.ts`.
+> `inspectWorkflowFile` maps `(file, yamlText)` to `WorkflowInspection`, `hasSelfHostedLabel` maps `unknown` to `boolean`, and `checkWorkflowFiles` and `checkWorkflowRunners` map workflow inputs to `RunnerVerdict` without I/O effects.
+> `tooling/toolchain.test.ts` is their compiled typed witness.
+> The selected model is `formal/self-hosted-runner/SelfHostedRunner.tla` with `formal/self-hosted-runner/SelfHostedRunner.cfg`, checking `AdmittedJobIsSelfHosted` and `CleanAfterFinish`.
+> `formal/self-hosted-runner/spec-drift.json` links the implementation controls.
+> They use structural equality and introduce no custom composition, functor, or monad.
+
+> **Note 2026-11-26, B07/S1 — Wallets, accounts, encrypted identifiers, daily balances, and valuations schema.**
+> Source: B07/S1, #279 and `formal/b07-accounts-schema/contract.md`.
+> `wallets`, `accounts`, `accountIdentifiersInPrivate`, `accountBalancesDaily`, and `valuations` with `AccountKind`, `AccountBalanceSource`, and `ValuationKind` map SQL catalog CHECK constraints and table shapes to pure Drizzle schema definitions without I/O effects.
+> `packages/db/src/vocabularies.test.ts` is their compiled typed witness.
+> The selected model is `formal/b07-accounts-schema/AccountCurrencyAndSpaceKeys.tla` with `formal/b07-accounts-schema/AccountCurrencyAndSpaceKeys.cfg`, checking `AccountCurrencyImmutableOnceKnown`, `ChildCurrencyMatchesAccount`, `ChildNeverXXX`, and `SameSpaceParentBinding`.
+> `formal/b07-accounts-schema/spec-drift.json` links the implementation controls.
+> They use structural equality and introduce no custom composition, functor, or monad.
+
+> **Note 2026-11-27, S0 — Schema-drift CLI concurrency and timeout lifecycle.**
+> Source: `formal/schema-drift-lifecycle/contract.md` and `tooling/stack/schema-drift.ts`.
+> `validateDeclarativeTimings` maps `DeclarativeOptions` to `DeclarativeTimings`, and `formatDeclarativeFailure` maps `DeclarativeFailureInput` to `DeclarativeFailureMessage` without I/O effects.
+> `tooling/stack/schema-drift.test.ts` is their compiled typed witness.
+> The selected model is `formal/schema-drift-lifecycle/SchemaDriftLifecycle.tla` with `formal/schema-drift-lifecycle/SchemaDriftLifecycle.cfg`, checking `BoundedConcurrency`, `SlotCountMatchesActive`, `NoOrphanAfterSettle`, `ScratchKeptOnSpawnedFailure`, `NoScratchOnPreAbort`, and `ScratchRemovedOnSuccess`.
+> `formal/schema-drift-lifecycle/spec-drift.json` links the implementation controls.
+> They use structural equality and introduce no custom composition, functor, or monad.
+
+> **Note 2026-11-27, B07/S2 — Transactions schema, generated effective date, Account currency FK, Category lineage, and search indexes.**
+> Source: B07/S2, #280 and `formal/b07-transactions-schema/contract.md`.
+> `transactions` with `TRANSACTION_STATUSES`, `TRANSACTION_KINDS`, `FLOW_TYPES`, `TRANSACTION_METHODS`, `TRANSACTION_PROVIDER_MODES`, and `TRANSACTION_COUNTRY_SOURCES` map SQL catalog CHECK constraints and table shapes to pure Drizzle schema definitions without I/O effects.
+> `packages/db/src/vocabularies.test.ts` is their compiled typed witness.
+> The selected model is `formal/b07-transactions-schema/TransactionsSchema.tla` with `formal/b07-transactions-schema/TransactionsSchema.cfg`, checking `EffectiveDateSound`, `CurrencyAndAccountBound`, `ProviderIdentityUnique`, `CategoryLineageValid`, `SelfAndCrossSpaceLinksRefused`, and `AuthRoleNeverDeletes`.
+> `formal/b07-transactions-schema/spec-drift.json` links the implementation controls.
+> They use structural equality and introduce no custom composition, functor, or monad.
+
+> **Note 2026-11-29, B07/S3 — Transaction details, import batches, activities schema, query handle, and activity event registry.**
+> Source: B07/S3, #281 and `formal/b07-details-activities/contract.md`.
+> `transactionSplits`, `tags`, `transactionTags`, `attachments`, `importBatches`, `activities`, and `apps/api/src/services/notifications/{events,registry}.ts` map SQL catalog constraints, deferred split-sum checks, append-only audit guarantees, and tuple-typed event registrations to pure Drizzle descriptors and `emit()`/`emitNotice()` handlers.
+> `packages/db/src/vocabularies.test.ts` and `apps/api/src/services/notifications/registry.test-d.ts` are their compiled typed witnesses.
+> The selected model is `formal/b07-details-activities/DetailsActivities.tla` with `formal/b07-details-activities/DetailsActivities.cfg`, checking `SplitsSumAndCurrencySound`, `ActivityBandInvariants`, `ActivityDedupSound`, `AuditImmutableWhileSpaceAlive`, and `ImportBatchesLiveUntilSpaceErased`.
+> `formal/b07-details-activities/spec-drift.json` links the implementation controls.
+> They use structural equality and introduce no custom composition, functor, or monad.
+
+> **Note 2026-11-29, B07/S4 — Derived Drizzle money columns, pure transaction fingerprint, and money/purity boundary rules.**
+> Source: B07/S4, #282 and `formal/b07-derived-fingerprint/contract.md`.
+> `normaliseFingerprintDescription`, `fingerprint`, `checkMoneyThroughMinorUnits`, and `checkPurePackageHasNoIo` map raw transaction descriptors, derived Drizzle schema definitions, and pure-package import graphs to deterministic SHA-256 digests and structural boundary checks.
+> `packages/ledger/src/fingerprint.test.ts` is the compiled typed witness.
+> The selected model is `formal/b07-derived-fingerprint/DerivedFingerprint.tla` with `formal/b07-derived-fingerprint/DerivedFingerprint.cfg`, checking `MoneyThroughMinorUnitsSound`, `PureLedgerHasNoIo`, `FingerprintDeterministic`, and `EmptyDescriptionYieldsNull`.
+> `formal/b07-derived-fingerprint/spec-drift.json` links the implementation controls.
+> They use structural equality and introduce no custom composition, functor, or monad.
+
+> **Note 2026-11-29, S0 — UI SDK interactive primitive standardization and AST gate (DZ-101, ADR 0029).**
+> Source: DZ-101, ADR 0029 and `formal/ui-sdk/contract.md`.
+> `inspectManifestEntries`, `inspectSourceEntries`, `inspectAllowlistFiles`, and `inspectGlobalsCssText` map parsed manifest entries, source AST texts, component filename lists, and `globals.css` text to ordered `UiSdkFindings` without I/O effects; `inspectManifests`, `inspectSourceFiles`, `inspectGlobalsCss`, and `inspectUiSdk` provide the filesystem shell.
+> `tooling/lint/ui-sdk.test.ts` is the compiled typed witness.
+> The selected model is `formal/ui-sdk/UiSdkGate.tla` with `formal/ui-sdk/UiSdkGate.cfg`, checking `ManifestsClean`, `PrimitivesBacked`, `ControlsUsePrimitives`, and `LayerOrderValid`.
+> `formal/ui-sdk/spec-drift.json` links the implementation controls.
 > They use structural equality and introduce no custom composition, functor, or monad.
 
 > **Note 2026-11-24, B04/S1 — Fly API packaging, health probes, redaction, and address rate limit.**
@@ -199,6 +354,78 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > `createNechMcpServer`, `guardToolRegistration`, `mcpRouter`, and `checkDestructiveConfirmation` correspond to `BeginRequest`, `CallVisibleRead`, `CallHiddenTool`, `CallDestructiveWithoutConfirm`, and `CallDestructiveWithConfirm`, and preserve `DisabledNeverRegistered`, `UnscopedNeverRegistered`, `HiddenNever404`, and `DestructiveRequiresConfirm`.
 > `formal/b05-mcp/McpGuard.tla`, `formal/b05-mcp/McpGuard.cfg`, and `formal/b05-mcp/spec-drift.json` record the finite correspondence and controls.
 > ADR 0011 D1, D2, D4, and D5 and ADR 0006 D6 govern the MCP server; §D4 above ratified ADR 0011 and ADR 0006, which stay Proposed.
+
+> **Note 2026-11-24, B06/S2 — brand assets, components, email mirror, and CLI banner.**
+> Source: B06/S2, #202 and `formal/b06-brand/contract.md`.
+> `Mark`, `formatBanner`, and `buildBrandAssets` correspond to `RenderMark`, `RunCli`, and `SyncBrandAssets`, and preserve `MarkNeverBelowMin`, `BannerSuppressedOnJsonOrNonTty`, and `AppsAndEmailParity`.
+> `formal/b06-brand/BrandParity.tla`, `formal/b06-brand/BrandParity.cfg`, and `formal/b06-brand/spec-drift.json` record the finite correspondence and controls.
+> ADR 0007 D1, D6, and D7 govern the brand assets and mirrors; §D4 above ratified ADR 0007, which stays Proposed.
+
+> **Note 2026-11-25, B05/S6 — developer credentials and privileged audit refusal.**
+> Source: B05/S6, #212, PR #484 and `formal/b05-developer/contract.md`.
+> `afterMutation`, `createApiKey`, and `revokeApiKey` correspond to `RecordAfterMutation`, `BeginCreateKey`, and `RevokeKey`, and preserve `NoUnauditedCommit`, `RevokedNeverCached`, `SecretNeverVisibleWhenRevoked`, `NoForeignCredentialAccess`, and `Aal2RequiredForPrivilegedWrite`.
+> `formal/b05-developer/DeveloperCredentials.tla`, `formal/b05-developer/DeveloperCredentials.cfg`, and `formal/b05-developer/spec-drift.json` record the finite correspondence and controls.
+> ADR 0006 D4, ADR 0006 D5, ADR 0009 D2, and ADR 0011 D4 govern developer credentials and privileged audit refusal; §D4 above ratified those records, which stay Proposed.
+
+> **Note 2026-11-25, S0 — money module (P7).**
+> Source: P7, #169 and `formal/p7-money/contract.md`.
+> `allocate`, `convert`, and `decimalToMinor` correspond to `Allocate`, `Convert`, and `ParseDecimal`, and preserve `AllocationSumExact`, `ConversionWithinSafeBound`, `NoAmountInError`, and `DecimalRoundTripExact`.
+> `formal/p7-money/MoneyKernel.tla`, `formal/p7-money/MoneyKernel.cfg`, and `formal/p7-money/spec-drift.json` record the finite correspondence and controls.
+> ADR 0003 D2, ADR 0003 D4, and ADR 0022 D8 govern the money module; §D4 above ratified those records, which stay Proposed.
+
+> **Note 2026-11-25, S0 — T28 Read<T> and Reason.**
+> Source: T28, #299 and `formal/t28-read/contract.md`.
+> `READ_REASONS`, `NOT_ENABLED_REASONS`, and `ReadValue` correspond to `CheckTuple`, `EmitServer`, and `RenderUi`, and preserve `AbsenceCarriesNoData`, `NotEnabledReasonBounded`, `ReasonInCanonicalTuple`, and `TuplePreserved`.
+> `formal/t28-read/ReadEnvelope.tla`, `formal/t28-read/ReadEnvelope.cfg`, and `formal/t28-read/spec-drift.json` record the finite correspondence and controls.
+> ADR 0006 D1 and ADR 0007 D4 govern the read discriminant and its UI states; §D4 above ratified those records, which stay Proposed.
+
+> **Note 2026-11-26, B10/S1 — Categories, provider category mappings, multi-market schema, and `util.tax_year`.**
+> Source: B10/S1, #287 and `formal/b10-categories-schema/contract.md`.
+> `categories`, `categoryMappings`, and `taxRules` correspond to `SetParent`, `AttachMapping`, and `WriteTaxRule`, and preserve `NoCrossSpaceOrGlobalToSpaceParent`, `NoCategoryCycle`, `MappingsTargetGlobalsOnly`, and `TaxRulePairingSound`.
+> `formal/b10-categories-schema/CategoryLineageAndTaxYear.tla`, `formal/b10-categories-schema/CategoryLineageAndTaxYear.cfg`, and `formal/b10-categories-schema/spec-drift.json` record the finite correspondence and controls.
+> ADR 0012 D1, ADR 0012 D7, ADR 0012 D8, ADR 0013 D3, ADR 0009 D8, and ADR 0005 D3 govern the Categories and multi-market schema; §D4 above ratified those records, which stay Proposed.
+
+> **Note 2026-11-27, S0 — Self-hosted GitHub Actions runner policy.**
+> Source: `formal/self-hosted-runner/contract.md` and `tooling/workflow-runners.ts`.
+> `checkWorkflowFiles` and `checkWorkflowRunners` correspond to `AdmitJob`, and the `supabase stop` `if: always()` step in `.github/workflows/check.yml` corresponds to `Teardown`, preserving `AdmittedJobIsSelfHosted` and `CleanAfterFinish`.
+> `formal/self-hosted-runner/SelfHostedRunner.tla`, `formal/self-hosted-runner/SelfHostedRunner.cfg`, and `formal/self-hosted-runner/spec-drift.json` record the finite correspondence and controls.
+> ADR 0010 D4 governs the gate proof record.
+
+> **Note 2026-11-26, B07/S1 — Wallets, accounts, encrypted identifiers, daily balances, and valuations schema.**
+> Source: B07/S1, #279 and `formal/b07-accounts-schema/contract.md`.
+> `accounts`, `wallets`, `accountBalancesDaily`, and `valuations` correspond to `ChangeAccountCurrency`, `AttachWallet`, `WriteDailyBalance`, and `WriteValuation`, and preserve `AccountCurrencyImmutableOnceKnown`, `ChildCurrencyMatchesAccount`, `ChildNeverXXX`, and `SameSpaceParentBinding`.
+> `formal/b07-accounts-schema/AccountCurrencyAndSpaceKeys.tla`, `formal/b07-accounts-schema/AccountCurrencyAndSpaceKeys.cfg`, and `formal/b07-accounts-schema/spec-drift.json` record the finite correspondence and controls.
+> ADR 0003 D1, ADR 0004 D3, ADR 0009 D1, ADR 0009 D8, and ADR 0014 D1 govern the Wallets, Accounts, encrypted identifiers, Daily balances, and Valuations schema; §D4 above ratified those records, which stay Proposed.
+
+> **Note 2026-11-27, S0 — Schema-drift CLI concurrency and timeout lifecycle.**
+> Source: `formal/schema-drift-lifecycle/contract.md`, `tooling/stack/schema-drift.ts`, and `tooling/stack/schema-drift.test.ts`.
+> `limited` corresponds to `AcquireAndSpawn`, `declarativeCheck` corresponds to `FinishOk`, `FinishErr`, and `AbortBeforeSpawn`, `waitForCli` corresponds to `BeginTerminate`, and `terminateCli` corresponds to `FinishTimedOut` and `FinishAborted`, preserving `BoundedConcurrency`, `SlotCountMatchesActive`, `NoOrphanAfterSettle`, `ScratchKeptOnSpawnedFailure`, `NoScratchOnPreAbort`, and `ScratchRemovedOnSuccess`.
+> `formal/schema-drift-lifecycle/SchemaDriftLifecycle.tla`, `formal/schema-drift-lifecycle/SchemaDriftLifecycle.cfg`, and `formal/schema-drift-lifecycle/spec-drift.json` record the finite correspondence and controls.
+> ADR 0003 D5 governs `schema:drift` (§D4 above ratified that record, which stays Proposed), and ADR 0010 D4 governs the gate proof record.
+
+> **Note 2026-11-27, B07/S2 — Transactions schema, generated effective date, Account currency FK, Category lineage, and search indexes.**
+> Source: B07/S2, #280 and `formal/b07-transactions-schema/contract.md`.
+> `transactions`, `private.transactions_category_lineage()`, `12_transactions.sql`, and `12_transactions_indexes.sql` correspond to `InsertTxn`, `LinkMerged`, `LinkSuperseded`, `DeleteTxn`, and `ChangeAccountCurrency`, and preserve `EffectiveDateSound`, `CurrencyAndAccountBound`, `ProviderIdentityUnique`, `CategoryLineageValid`, `SelfAndCrossSpaceLinksRefused`, and `AuthRoleNeverDeletes`.
+> `formal/b07-transactions-schema/TransactionsSchema.tla`, `formal/b07-transactions-schema/TransactionsSchema.cfg`, and `formal/b07-transactions-schema/spec-drift.json` record the finite correspondence and controls.
+> ADR 0003 D1, ADR 0003 D4, ADR 0004 D3, ADR 0009 D1, ADR 0012 D3, and ADR 0014 D1 govern the Transactions schema, FX snapshot columns, generated effective date, Category lineage, and search indexes; §D4 above ratified those records, which stay Proposed.
+
+> **Note 2026-11-29, B07/S3 — Transaction details, import batches, activities schema, query handle, and activity event registry.**
+> Source: B07/S3, #281 and `formal/b07-details-activities/contract.md`.
+> `transactionSplits`, `importBatches`, `activities`, `private.transaction_splits_sum_guard()`, `private.activities_append_only()`, `emit()`, and `emitNotice()` correspond to `CommitSplits`, `ClearSplits`, `UpdateTxnAmount`, `CreateBatch`, `EmitNotify`, `EmitAudit`, `MarkNotifyRead`, and `EraseSpace`, and preserve `SplitsSumAndCurrencySound`, `ActivityBandInvariants`, `ActivityDedupSound`, `AuditImmutableWhileSpaceAlive`, and `ImportBatchesLiveUntilSpaceErased`.
+> `formal/b07-details-activities/DetailsActivities.tla`, `formal/b07-details-activities/DetailsActivities.cfg`, and `formal/b07-details-activities/spec-drift.json` record the finite correspondence and controls.
+> ADR 0003 D2, ADR 0004 D3, ADR 0005 D3, ADR 0006 D6, ADR 0009 D1, ADR 0014 D5, ADR 0014 D6, ADR 0019 D1, ADR 0019 D5, and ADR 0022 D1 govern these tables, grants, retention clauses, and the activity handler registry; §D4 above ratified those records, which stay Proposed.
+
+> **Note 2026-11-29, B07/S4 — Derived Drizzle money columns, pure transaction fingerprint, and money/purity boundary rules.**
+> Source: B07/S4, #282 and `formal/b07-derived-fingerprint/contract.md`.
+> `checkMoneyThroughMinorUnits`, `checkPurePackageHasNoIo`, and `fingerprint` correspond to `VerifyMoneyColumn`, `AddLedgerImport`, and `ComputeFingerprint`, and preserve `MoneyThroughMinorUnitsSound`, `PureLedgerHasNoIo`, `FingerprintDeterministic`, and `EmptyDescriptionYieldsNull`.
+> `formal/b07-derived-fingerprint/DerivedFingerprint.tla`, `formal/b07-derived-fingerprint/DerivedFingerprint.cfg`, and `formal/b07-derived-fingerprint/spec-drift.json` record the finite correspondence and controls.
+> ADR 0003 D1, ADR 0003 D2, ADR 0003 D5, and ADR 0014 D3 govern minor-unit column derivation, tier-4 transaction fingerprinting, and pure-package boundaries; §D4 above ratified those records, which stay Proposed.
+
+> **Note 2026-11-29, S0 — UI SDK interactive primitive standardization and AST gate (DZ-101, ADR 0029).**
+> Source: DZ-101, ADR 0029 and `formal/ui-sdk/contract.md`.
+> `inspectManifestEntries`, `inspectSourceEntries`, and `inspectGlobalsCssText` correspond to `AddManifestPackage`, `UpdatePrimitive`, `UpdateCallerControl`, and `UpdateGlobalsLayer`, and preserve `ManifestsClean`, `PrimitivesBacked`, `ControlsUsePrimitives`, and `LayerOrderValid`.
+> `formal/ui-sdk/UiSdkGate.tla`, `formal/ui-sdk/UiSdkGate.cfg`, and `formal/ui-sdk/spec-drift.json` record the finite correspondence and controls.
+> ADR 0007 D1, ADR 0007 D3, ADR 0007 D7, and ADR 0029 D1–D3 govern UI SDK adoption, stylesheet layering, and the AST gate; §D4 above ratified those records, which stay Proposed.
 
 > **Note 2026-11-24, B04/S1 — Fly API packaging, health probes, redaction, and address rate limit.**
 > Source: B04/S1, #190 and `formal/b04-fly-api/contract.md`.

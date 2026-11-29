@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "specs": ["formal/b04-jobs/contract.md"],
+  "tests": [
+    "packages/jobs/src/payloads.test.ts",
+    "apps/jobs/src/gated-cron.test.ts",
+    "apps/jobs/src/queues.test.ts",
+    "apps/api/src/services/jobs/dispatch.test.ts"
+  ],
+  "links": [
+    { "criterion": "B04-JOBS-PAYLOADS", "controls": ["B04-JOBS-PAYLOADS"] },
+    { "criterion": "B04-JOBS-DISPATCH", "controls": ["B04-JOBS-DISPATCH"] },
+    { "criterion": "T30-EXPLICIT-TX", "controls": ["T30-EXPLICIT-TX"] },
+    { "criterion": "B04-JOBS-CRON", "controls": ["B04-JOBS-CRON"] },
+    { "criterion": "B04-JOBS-LIMIT", "controls": ["B04-JOBS-LIMIT"] }
+  ],
+  "exemptions": []
+}

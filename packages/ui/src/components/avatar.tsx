@@ -1,18 +1,21 @@
 "use client";
 
-import { Avatar as AvatarPrimitive } from "radix-ui";
+import {
+  Avatar as UiAvatar,
+  AvatarFallback as UiAvatarFallback,
+  AvatarImage as UiAvatarImage,
+} from "@ui-sdk/react/avatar";
 import type * as React from "react";
 import { cn } from "../lib/utils";
 
-function Avatar({
-  className,
-  size = "default",
-  ...props
-}: React.ComponentProps<typeof AvatarPrimitive.Root> & {
+type AvatarProps = Omit<React.ComponentProps<typeof UiAvatar>, "className"> & {
+  className?: string;
   size?: "default" | "sm" | "lg";
-}) {
+};
+
+function Avatar({ className, size = "default", ...props }: AvatarProps) {
   return (
-    <AvatarPrimitive.Root
+    <UiAvatar
       data-slot="avatar"
       data-size={size}
       className={cn(
@@ -24,9 +27,13 @@ function Avatar({
   );
 }
 
-function AvatarImage({ className, ...props }: React.ComponentProps<typeof AvatarPrimitive.Image>) {
+type AvatarImageProps = Omit<React.ComponentProps<typeof UiAvatarImage>, "className"> & {
+  className?: string;
+};
+
+function AvatarImage({ className, ...props }: AvatarImageProps) {
   return (
-    <AvatarPrimitive.Image
+    <UiAvatarImage
       data-slot="avatar-image"
       className={cn("aspect-square size-full", className)}
       {...props}
@@ -34,12 +41,13 @@ function AvatarImage({ className, ...props }: React.ComponentProps<typeof Avatar
   );
 }
 
-function AvatarFallback({
-  className,
-  ...props
-}: React.ComponentProps<typeof AvatarPrimitive.Fallback>) {
+type AvatarFallbackProps = Omit<React.ComponentProps<typeof UiAvatarFallback>, "className"> & {
+  className?: string;
+};
+
+function AvatarFallback({ className, ...props }: AvatarFallbackProps) {
   return (
-    <AvatarPrimitive.Fallback
+    <UiAvatarFallback
       data-slot="avatar-fallback"
       className={cn(
         "flex size-full items-center justify-center rounded-full bg-muted text-muted-foreground text-sm group-data-[size=sm]/avatar:text-xs",

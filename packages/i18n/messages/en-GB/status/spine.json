@@ -1,0 +1,31 @@
+{
+  "archived": "Archived",
+  "error": "Error",
+  "needsReview": "Needs review",
+  "notAvailable": "Not available",
+  "notEnabled": "Not enabled",
+  "partial": "Partial",
+  "reason": {
+    "assistantAllowance": "Assistant allowance reached",
+    "consentExpired": "Bank consent expired",
+    "deletionPending": "Space deletion is pending",
+    "featureFlagOff": "This feature is turned off",
+    "historyShallow": "Account history is incomplete",
+    "marketNotOpen": "Not available in this market yet",
+    "missingRate": "FX rate is not available for this date",
+    "needsReauth": "Account needs reconnecting",
+    "needsReview": "Transaction needs review",
+    "needsTerms": "Account terms are needed",
+    "noBalance": "No balance recorded yet",
+    "noOriginalAmount": "Original currency amount not reported",
+    "notCalibrated": "Not enough history to calibrate yet",
+    "notYetDetected": "Not detected yet",
+    "onboardingIncomplete": "Finish onboarding first",
+    "planGated": "Not included in the current plan",
+    "providerUnsupported": "Not supported by this provider",
+    "syncFailed": "Last bank sync failed",
+    "testStatusExpired": "Bank test access ended"
+  },
+  "synced": "Synced",
+  "updating": "Updating"
+}

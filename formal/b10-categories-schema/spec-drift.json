@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "specs": ["formal/b10-categories-schema/contract.md"],
+  "tests": [
+    "packages/supabase/supabase/tests/categories.test.sql",
+    "packages/supabase/supabase/tests/markets.test.sql",
+    "packages/db/src/vocabularies.test.ts"
+  ],
+  "links": [
+    { "criterion": "B10-CATEGORIES-LINEAGE", "controls": ["B10-CATEGORIES-LINEAGE"] },
+    { "criterion": "B10-MARKETS-TAX-YEAR", "controls": ["B10-MARKETS-TAX-YEAR"] },
+    { "criterion": "B10-VOCABULARIES", "controls": ["B10-VOCABULARIES"] }
+  ],
+  "exemptions": []
+}
