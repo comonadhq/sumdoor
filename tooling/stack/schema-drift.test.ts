@@ -2199,4 +2199,108 @@ describe("bun run schema:drift: what it prints and how it exits", () => {
     },
     SLOW,
   );
+
+  test(
+    "SIGTERM shuts down cleanly and kills the CLI child even while check 2 stalls",
+    async () => {
+      let markConnected: (() => void) | undefined;
+      const connected = new Promise<void>((resolve) => {
+        markConnected = resolve;
+      });
+      const server = Bun.listen({
+        hostname: "127.0.0.1",
+        port: 0,
+        socket: {
+          open() {
+            markConnected?.();
+          },
+          data() {},
+        },
+      });
+      const pidFile = join(scratch("nech-drift-sigterm-"), "cli.pid");
+      const bin = withCli(
+        `echo $$ > "${pidFile}.tmp" && mv "${pidFile}.tmp" "${pidFile}"; exec sleep 30`,
+      );
+      const child = Bun.spawn(
+        [
+          process.execPath,
+          SCRIPT,
+          "--db-url",
+          `postgresql://postgres:postgres@127.0.0.1:${server.port}/postgres`,
+        ],
+        {
+          cwd: REPO_ROOT,
+          env: { ...process.env, PATH: `${bin}:/usr/bin:/bin` },
+          stdout: "pipe",
+          stderr: "pipe",
+        },
+      );
+      const outPromise = new Response(child.stdout).text();
+      let cliPid: number | undefined;
+      let keptScratch = "";
+      try {
+        const deadline = Date.now() + 5_000;
+        while (!existsSync(pidFile) && Date.now() < deadline) {
+          await Bun.sleep(10);
+        }
+        expect(existsSync(pidFile)).toBe(true);
+        cliPid = Number(readFileSync(pidFile, "utf8").trim());
+        expect(Number.isInteger(cliPid) && cliPid > 1).toBe(true);
+
+        let connectTimer: ReturnType<typeof setTimeout> | undefined;
+        const sawConnect = await Promise.race([
+          connected.then(() => true),
+          new Promise<boolean>((resolve) => {
+            connectTimer = setTimeout(() => resolve(false), 5_000);
+          }),
+        ]);
+        if (connectTimer !== undefined) clearTimeout(connectTimer);
+        expect(sawConnect).toBe(true);
+
+        child.kill("SIGTERM");
+        let exitTimer: ReturnType<typeof setTimeout> | undefined;
+        const exitCode = await Promise.race([
+          child.exited,
+          new Promise<null>((resolve) => {
+            exitTimer = setTimeout(() => resolve(null), 3_000);
+          }),
+        ]);
+        if (exitTimer !== undefined) clearTimeout(exitTimer);
+        if (exitCode === null) {
+          child.kill("SIGKILL");
+          await child.exited;
+        }
+        const out = await outPromise;
+        keptScratch = /the scratch copy is kept at (\S+):/.exec(out)?.[1] ?? "";
+        if (keptScratch) dirs.push(keptScratch);
+        expect(exitCode).toBe(143);
+        expect(out).toContain(
+          "schema:drift 1/2 schemas/ vs replayed migrations: could not run\n    supabase db schema declarative sync aborted",
+        );
+        expect(out).toContain(
+          "schema:drift 2/2 drizzle-kit pull vs packages/db/src/schema: could not run\n    schema:drift aborted by SIGTERM",
+        );
+        let cliAlive = false;
+        if (cliPid !== undefined) {
+          try {
+            process.kill(cliPid, 0);
+            cliAlive = true;
+          } catch {}
+        }
+        expect(cliAlive).toBe(false);
+      } finally {
+        if (child.exitCode === null && child.signalCode === null) {
+          child.kill("SIGKILL");
+          await child.exited;
+        }
+        if (cliPid !== undefined && cliPid > 1) {
+          try {
+            process.kill(cliPid, "SIGKILL");
+          } catch {}
+        }
+        server.stop(true);
+      }
+    },
+    SLOW,
+  );
 });

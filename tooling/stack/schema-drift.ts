@@ -808,20 +808,44 @@ if (import.meta.main) {
     console.error(errorText(e));
     process.exit(1);
   }
+  type ShutdownSignal = "SIGINT" | "SIGTERM";
   const shutdown = new AbortController();
-  const onSignal = () => shutdown.abort();
-  process.on("SIGINT", onSignal);
-  process.on("SIGTERM", onSignal);
+  let shutdownSignal: ShutdownSignal | undefined;
+  let abortPull: ((error: Error) => void) | undefined;
+  const pullAborted = new Promise<never>((_resolve, reject) => {
+    abortPull = reject;
+  });
+  void pullAborted.catch(() => {});
+  const onSigint = () => onSignal("SIGINT");
+  const onSigterm = () => onSignal("SIGTERM");
+  const onSignal = (signal: ShutdownSignal) => {
+    shutdownSignal = signal;
+    process.off("SIGINT", onSigint);
+    process.off("SIGTERM", onSigterm);
+    shutdown.abort();
+    abortPull?.(new Error(`schema:drift aborted by ${signal}`));
+  };
+  process.on("SIGINT", onSigint);
+  process.on("SIGTERM", onSigterm);
   let declarative: PromiseSettledResult<string[]>;
   let pull: PromiseSettledResult<string[]>;
   try {
+    const pullRun = pullCheck({ url });
+    void pullRun.then(
+      () => {
+        abortPull = undefined;
+      },
+      () => {
+        abortPull = undefined;
+      },
+    );
     [declarative, pull] = await Promise.allSettled([
       declarativeCheck({ signal: shutdown.signal }),
-      pullCheck({ url }),
+      Promise.race([pullRun, pullAborted]),
     ]);
   } finally {
-    process.off("SIGINT", onSignal);
-    process.off("SIGTERM", onSignal);
+    process.off("SIGINT", onSigint);
+    process.off("SIGTERM", onSigterm);
   }
   const ok = [
     report({
@@ -835,5 +859,8 @@ if (import.meta.main) {
       result: pull,
     }),
   ].every(Boolean);
+  if (shutdownSignal !== undefined) {
+    process.exit(shutdownSignal === "SIGINT" ? 130 : 143);
+  }
   process.exit(ok ? 0 : 1);
 }
