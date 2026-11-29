@@ -3,14 +3,12 @@
 import posthog from "posthog-js";
 import { useEffect } from "react";
 import {
-  OPT_OUT_EVENT,
-  readWebsiteOptOut,
+  createWebsiteOptOutStore,
+  OPT_OUT_STORAGE_KEY,
   websitePostHogConfig,
-  writeWebsiteOptOut,
 } from "./posthog-config";
 
 let initialized = false;
-let optedOutInMemory = false;
 
 function browserStorage(): Storage | null {
   try {
@@ -20,20 +18,18 @@ function browserStorage(): Storage | null {
   }
 }
 
+export const websiteOptOutStore = createWebsiteOptOutStore(browserStorage);
+
 export function isWebsiteAnalyticsOptedOut(): boolean {
-  return optedOutInMemory || readWebsiteOptOut(browserStorage());
+  return websiteOptOutStore.isOptedOut();
 }
 
 export function setWebsiteAnalyticsOptOut(optedOut: boolean): void {
-  optedOutInMemory = optedOut;
-  writeWebsiteOptOut(browserStorage(), optedOut);
-  if (typeof window !== "undefined") {
-    window.dispatchEvent(new CustomEvent(OPT_OUT_EVENT, { detail: optedOut }));
-  }
+  websiteOptOutStore.setOptOut(optedOut);
 }
 
 function maybeInitPostHog(): void {
-  if (initialized || isWebsiteAnalyticsOptedOut()) return;
+  if (initialized || websiteOptOutStore.isOptedOut()) return;
   const config = websitePostHogConfig(
     {
       NEXT_PUBLIC_POSTHOG_KEY: process.env.NEXT_PUBLIC_POSTHOG_KEY,
@@ -48,15 +44,21 @@ function maybeInitPostHog(): void {
 
 export function WebsitePostHogProvider() {
   useEffect(() => {
-    optedOutInMemory = readWebsiteOptOut(browserStorage());
     maybeInitPostHog();
 
-    const onChange = () => {
-      optedOutInMemory = readWebsiteOptOut(browserStorage());
-      maybeInitPostHog();
+    const unsubscribe = websiteOptOutStore.subscribe((optedOut) => {
+      if (!optedOut) maybeInitPostHog();
+    });
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === null || event.key === OPT_OUT_STORAGE_KEY) {
+        if (!websiteOptOutStore.syncFromStorage()) maybeInitPostHog();
+      }
     };
-    window.addEventListener(OPT_OUT_EVENT, onChange);
-    return () => window.removeEventListener(OPT_OUT_EVENT, onChange);
+    window.addEventListener("storage", onStorage);
+    return () => {
+      unsubscribe();
+      window.removeEventListener("storage", onStorage);
+    };
   }, []);
 
   return null;

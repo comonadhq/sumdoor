@@ -2,17 +2,18 @@
 
 import { Button } from "@nech/ui/components/button";
 import { useEffect, useState } from "react";
-import { OPT_OUT_EVENT } from "./posthog-config";
-import { isWebsiteAnalyticsOptedOut, setWebsiteAnalyticsOptOut } from "./posthog-provider";
+import {
+  isWebsiteAnalyticsOptedOut,
+  setWebsiteAnalyticsOptOut,
+  websiteOptOutStore,
+} from "./posthog-provider";
 
 export function CookielessNotice() {
   const [optedOut, setOptedOut] = useState(false);
 
   useEffect(() => {
-    const sync = () => setOptedOut(isWebsiteAnalyticsOptedOut());
-    sync();
-    window.addEventListener(OPT_OUT_EVENT, sync);
-    return () => window.removeEventListener(OPT_OUT_EVENT, sync);
+    setOptedOut(isWebsiteAnalyticsOptedOut());
+    return websiteOptOutStore.subscribe(setOptedOut);
   }, []);
 
   if (optedOut) {
@@ -24,10 +25,7 @@ export function CookielessNotice() {
           variant="link"
           size="chip"
           className="h-auto px-0 py-0 text-xs font-normal text-muted-foreground hover:text-foreground"
-          onClick={() => {
-            setWebsiteAnalyticsOptOut(false);
-            setOptedOut(false);
-          }}
+          onClick={() => setWebsiteAnalyticsOptOut(false)}
         >
           Allow cookieless count
         </Button>
@@ -43,10 +41,7 @@ export function CookielessNotice() {
         variant="link"
         size="chip"
         className="h-auto px-0 py-0 text-xs font-normal text-muted-foreground hover:text-foreground"
-        onClick={() => {
-          setWebsiteAnalyticsOptOut(true);
-          setOptedOut(true);
-        }}
+        onClick={() => setWebsiteAnalyticsOptOut(true)}
       >
         Opt out
       </Button>

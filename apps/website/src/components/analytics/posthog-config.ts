@@ -1,7 +1,6 @@
 import type { PostHogConfig } from "posthog-js";
 
 export const OPT_OUT_STORAGE_KEY = "nech_web_analytics_opt_out";
-export const OPT_OUT_EVENT = "nech:web-analytics-opt-out";
 const DEFAULT_RELAY_HOST = "/relay";
 const DEFAULT_APP_URL = "https://app.nech.ai";
 const EU_UI_HOST = "https://eu.posthog.com";
@@ -67,6 +66,46 @@ export function writeWebsiteOptOut(storage: StorageLike | null, optedOut: boolea
       storage.removeItem(OPT_OUT_STORAGE_KEY);
     }
   } catch {}
+}
+
+export type WebsiteOptOutStore = {
+  readonly isOptedOut: () => boolean;
+  readonly setOptOut: (optedOut: boolean) => void;
+  readonly syncFromStorage: () => boolean;
+  readonly subscribe: (listener: (optedOut: boolean) => void) => () => void;
+};
+
+export function createWebsiteOptOutStore(getStorage: () => StorageLike | null): WebsiteOptOutStore {
+  let optedOutInMemory: boolean | undefined;
+  const listeners = new Set<(optedOut: boolean) => void>();
+
+  const isOptedOut = (): boolean => {
+    if (optedOutInMemory !== undefined) return optedOutInMemory;
+    return readWebsiteOptOut(getStorage());
+  };
+
+  return {
+    isOptedOut,
+    setOptOut(optedOut: boolean) {
+      optedOutInMemory = optedOut;
+      writeWebsiteOptOut(getStorage(), optedOut);
+      for (const listener of listeners) listener(optedOut);
+    },
+    syncFromStorage() {
+      const stored = readWebsiteOptOut(getStorage());
+      if (optedOutInMemory !== stored) {
+        optedOutInMemory = stored;
+        for (const listener of listeners) listener(stored);
+      }
+      return stored;
+    },
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
 }
 
 export function websitePostHogConfig(

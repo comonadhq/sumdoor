@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { CaptureResult } from "posthog-js";
 import { config as vercelConfig } from "../../../vercel";
 import {
+  createWebsiteOptOutStore,
   OPT_OUT_STORAGE_KEY,
   readWebsiteOptOut,
   resolveWebsitePostHogHost,
@@ -81,6 +82,50 @@ describe("websitePostHogConfig [control:V-website-cookieless]", () => {
     writeWebsiteOptOut(storage, false);
     expect(readWebsiteOptOut(storage)).toBe(false);
     expect(storage.keys()).toEqual([]);
+  });
+
+  test("preserves in-memory opt-out when localStorage throws and syncs cross-tab storage updates", () => {
+    const blocked: StorageLike = {
+      getItem: () => {
+        throw new Error("SecurityError");
+      },
+      setItem: () => {
+        throw new Error("SecurityError");
+      },
+      removeItem: () => {
+        throw new Error("SecurityError");
+      },
+    };
+    const blockedStore = createWebsiteOptOutStore(() => blocked);
+    const seenBlocked: boolean[] = [];
+    blockedStore.subscribe((value) => seenBlocked.push(value));
+    const init = websitePostHogConfig(
+      { NEXT_PUBLIC_POSTHOG_KEY: "phc_test_website" },
+      blockedStore.isOptedOut,
+    );
+    const beforeSend = init?.options.before_send;
+    if (typeof beforeSend !== "function") throw new Error("expected before_send function");
+    const sample: CaptureResult = {
+      uuid: "00000000-0000-4000-8000-000000000002",
+      event: "$pageview",
+      properties: {},
+    };
+
+    expect(blockedStore.isOptedOut()).toBe(false);
+    blockedStore.setOptOut(true);
+    expect(blockedStore.isOptedOut()).toBe(true);
+    expect(seenBlocked).toEqual([true]);
+    expect(beforeSend(sample)).toBeNull();
+
+    const shared = memoryStorage();
+    const tabStore = createWebsiteOptOutStore(() => shared);
+    const seenTab: boolean[] = [];
+    tabStore.subscribe((value) => seenTab.push(value));
+    expect(tabStore.isOptedOut()).toBe(false);
+    shared.setItem(OPT_OUT_STORAGE_KEY, "1");
+    expect(tabStore.syncFromStorage()).toBe(true);
+    expect(tabStore.isOptedOut()).toBe(true);
+    expect(seenTab).toEqual([true]);
   });
 
   test("validates host and app URLs and pins Fluid Compute in lhr1", () => {
