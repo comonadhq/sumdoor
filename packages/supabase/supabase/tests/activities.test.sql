@@ -5,7 +5,7 @@ set search_path = extensions, public;
 grant usage on schema extensions to nech_api;
 grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
 
-select plan(73);
+select plan(79);
 
 select has_table('public', 'activities', 'public.activities exists');
 select columns_are(
@@ -447,9 +447,60 @@ select is(
 );
 reset role;
 
+insert into public.accounts (id, space_id, name, kind, classification, currency)
+select
+  case who when 'a' then '85000000-0000-4000-8000-000000000001'::uuid else '85000000-0000-4000-8000-000000000002'::uuid end,
+  space_id, 'Cascade Current', 'checking', 'asset', 'GBP'
+from p;
+
+insert into public.import_batches (id, space_id, account_id, source, file_path, file_sha256, signage, status)
+select
+  case who when 'a' then '85000000-0000-4000-8000-000000000011'::uuid else '85000000-0000-4000-8000-000000000012'::uuid end,
+  space_id,
+  case who when 'a' then '85000000-0000-4000-8000-000000000001'::uuid else '85000000-0000-4000-8000-000000000002'::uuid end,
+  'csv', 'vault/cascade.csv', repeat('c', 64), 'outflow_negative', 'completed'
+from p;
+
+insert into public.transactions (id, space_id, account_id, booked_date, amount_minor, currency, status, raw_description, import_batch_id)
+select
+  case who when 'a' then '85000000-0000-4000-8000-000000000021'::uuid else '85000000-0000-4000-8000-000000000022'::uuid end,
+  space_id,
+  case who when 'a' then '85000000-0000-4000-8000-000000000001'::uuid else '85000000-0000-4000-8000-000000000002'::uuid end,
+  date '2026-11-01', -1000, 'GBP', 'posted', 'Cascade txn',
+  case who when 'a' then '85000000-0000-4000-8000-000000000011'::uuid else '85000000-0000-4000-8000-000000000012'::uuid end
+from p;
+
+insert into public.transaction_splits (space_id, transaction_id, amount_minor, currency)
+select
+  space_id,
+  case who when 'a' then '85000000-0000-4000-8000-000000000021'::uuid else '85000000-0000-4000-8000-000000000022'::uuid end,
+  split_amt, 'GBP'
+from p cross join (values (-600), (-400)) as v(split_amt);
+
+insert into public.tags (id, space_id, name)
+select
+  case who when 'a' then '85000000-0000-4000-8000-000000000031'::uuid else '85000000-0000-4000-8000-000000000032'::uuid end,
+  space_id, 'CascadeTag'
+from p;
+
+insert into public.transaction_tags (space_id, transaction_id, tag_id)
+select
+  space_id,
+  case who when 'a' then '85000000-0000-4000-8000-000000000021'::uuid else '85000000-0000-4000-8000-000000000022'::uuid end,
+  case who when 'a' then '85000000-0000-4000-8000-000000000031'::uuid else '85000000-0000-4000-8000-000000000032'::uuid end
+from p;
+
+insert into public.attachments (space_id, transaction_id, path, kind)
+select
+  space_id,
+  case who when 'a' then '85000000-0000-4000-8000-000000000021'::uuid else '85000000-0000-4000-8000-000000000022'::uuid end,
+  'vault/cascade-receipt.pdf', 'receipt'
+from p;
+
 select lives_ok(
-  $$ delete from auth.users where id = '81111111-1111-4111-8111-111111111111' $$,
-  '[control:B07-S3-ACTIVITIES-SCHEMA] deleting auth user of Space A cascades through activities_append_only cleanly'
+  $$ delete from auth.users where id = '81111111-1111-4111-8111-111111111111';
+     set constraints all immediate; $$,
+  '[control:B07-S3-ACTIVITIES-SCHEMA] deleting auth user of Space A cascades cleanly across all six S3 tables and activities_append_only'
 );
 select is(
   (select count(*)::int from public.activities where space_id = (select space_id from p where who = 'a')),
@@ -457,9 +508,45 @@ select is(
   'Space cascade removes all activities of both notify and audit bands for Space A'
 );
 select is(
+  (select count(*)::int from public.transaction_splits where space_id = (select space_id from p where who = 'a')),
+  0,
+  'Space cascade removes all transaction_splits for Space A'
+);
+select is(
+  (select count(*)::int from public.tags where space_id = (select space_id from p where who = 'a')),
+  0,
+  'Space cascade removes all tags for Space A'
+);
+select is(
+  (select count(*)::int from public.transaction_tags where space_id = (select space_id from p where who = 'a')),
+  0,
+  'Space cascade removes all transaction_tags for Space A'
+);
+select is(
+  (select count(*)::int from public.attachments where space_id = (select space_id from p where who = 'a')),
+  0,
+  'Space cascade removes all attachments for Space A'
+);
+select is(
+  (select count(*)::int from public.import_batches where space_id = (select space_id from p where who = 'a')),
+  0,
+  'Space cascade removes all import_batches for Space A'
+);
+select is(
   (select count(*)::int from public.activities where id = '84000000-0000-4000-8000-000000000001'),
   1,
   'Space cascade leaves Space B activities intact (positive control)'
+);
+select is(
+  array[
+    (select count(*)::int from public.transaction_splits where space_id = (select space_id from p where who = 'b')),
+    (select count(*)::int from public.tags where space_id = (select space_id from p where who = 'b')),
+    (select count(*)::int from public.transaction_tags where space_id = (select space_id from p where who = 'b')),
+    (select count(*)::int from public.attachments where space_id = (select space_id from p where who = 'b')),
+    (select count(*)::int from public.import_batches where space_id = (select space_id from p where who = 'b'))
+  ],
+  array[2, 1, 1, 1, 1],
+  'Space cascade leaves Space B rows across all five Ledger and import S3 tables intact (positive control)'
 );
 
 select * from finish();
