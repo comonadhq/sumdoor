@@ -142,7 +142,7 @@ export function Aal2VerifyDialog({
                 <Label htmlFor="mfa-totp-secret">{t("secretLabel")}</Label>
                 <Input
                   id="mfa-totp-secret"
-                  data-slot="mfa-totp-secret"
+                  data-testid="mfa-totp-secret"
                   readOnly
                   value={step.secret}
                   className="font-mono text-xs"
@@ -181,7 +181,7 @@ export function Aal2VerifyDialog({
               <Button
                 type="submit"
                 disabled={submitting || code.trim() === ""}
-                data-slot="mfa-verify-submit"
+                data-testid="mfa-verify-submit"
               >
                 {submitting ? t("verifyVerifying") : t("verifyConfirm")}
               </Button>

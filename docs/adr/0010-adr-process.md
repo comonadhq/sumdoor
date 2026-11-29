@@ -289,6 +289,14 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `formal/b07-derived-fingerprint/spec-drift.json` links the implementation controls.
 > They use structural equality and introduce no custom composition, functor, or monad.
 
+> **Note 2026-11-29, S0 — UI SDK interactive primitive standardization and AST gate (DZ-101, ADR 0029).**
+> Source: DZ-101, ADR 0029 and `formal/ui-sdk/contract.md`.
+> `inspectManifestEntries`, `inspectSourceEntries`, `inspectAllowlistFiles`, and `inspectGlobalsCssText` map parsed manifest entries, source AST texts, component filename lists, and `globals.css` text to ordered `UiSdkFindings` without I/O effects; `inspectManifests`, `inspectSourceFiles`, `inspectGlobalsCss`, and `inspectUiSdk` provide the filesystem shell.
+> `tooling/lint/ui-sdk.test.ts` is the compiled typed witness.
+> The selected model is `formal/ui-sdk/UiSdkGate.tla` with `formal/ui-sdk/UiSdkGate.cfg`, checking `ManifestsClean`, `PrimitivesBacked`, `ControlsUsePrimitives`, and `LayerOrderValid`.
+> `formal/ui-sdk/spec-drift.json` links the implementation controls.
+> They use structural equality and introduce no custom composition, functor, or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -406,6 +414,12 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > `checkMoneyThroughMinorUnits`, `checkPurePackageHasNoIo`, and `fingerprint` correspond to `VerifyMoneyColumn`, `AddLedgerImport`, and `ComputeFingerprint`, and preserve `MoneyThroughMinorUnitsSound`, `PureLedgerHasNoIo`, `FingerprintDeterministic`, and `EmptyDescriptionYieldsNull`.
 > `formal/b07-derived-fingerprint/DerivedFingerprint.tla`, `formal/b07-derived-fingerprint/DerivedFingerprint.cfg`, and `formal/b07-derived-fingerprint/spec-drift.json` record the finite correspondence and controls.
 > ADR 0003 D1, ADR 0003 D2, ADR 0003 D5, and ADR 0014 D3 govern minor-unit column derivation, tier-4 transaction fingerprinting, and pure-package boundaries; §D4 above ratified those records, which stay Proposed.
+
+> **Note 2026-11-29, S0 — UI SDK interactive primitive standardization and AST gate (DZ-101, ADR 0029).**
+> Source: DZ-101, ADR 0029 and `formal/ui-sdk/contract.md`.
+> `inspectManifestEntries`, `inspectSourceEntries`, and `inspectGlobalsCssText` correspond to `AddManifestPackage`, `UpdatePrimitive`, `UpdateCallerControl`, and `UpdateGlobalsLayer`, and preserve `ManifestsClean`, `PrimitivesBacked`, `ControlsUsePrimitives`, and `LayerOrderValid`.
+> `formal/ui-sdk/UiSdkGate.tla`, `formal/ui-sdk/UiSdkGate.cfg`, and `formal/ui-sdk/spec-drift.json` record the finite correspondence and controls.
+> ADR 0007 D1, ADR 0007 D3, ADR 0007 D7, and ADR 0029 D1–D3 govern UI SDK adoption, stylesheet layering, and the AST gate; §D4 above ratified those records, which stay Proposed.
 
 The candidate and input comparisons represent evidence drift.
 The before and after inventories represent the preservation duty of §D6.

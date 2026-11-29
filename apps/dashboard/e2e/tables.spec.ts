@@ -43,7 +43,7 @@ test.describe("tables kit (B06/S4b)", { tag: "@lane:spine" }, () => {
     });
     await expect(table.locator('[data-row-id="row-00001"]')).toBeVisible();
 
-    const scrollRightButton = tableRoot.locator('[data-slot="table-scroll-right"]');
+    const scrollRightButton = tableRoot.getByTestId("table-scroll-right");
     await expect(scrollRightButton).toBeEnabled();
     await demoSection.getByRole("button", { name: "Empty", exact: true }).click();
     await expect(table).toHaveCount(0);
@@ -91,7 +91,7 @@ test.describe("tables kit (B06/S4b)", { tag: "@lane:spine" }, () => {
       .evaluate((el) => Math.round(el.getBoundingClientRect().width));
     expect(amountWidthAfterShrink).toBeGreaterThanOrEqual(168);
 
-    await tableRoot.locator('[data-slot="table-columns-trigger"]').click();
+    await tableRoot.getByTestId("table-columns-trigger").click();
     await page.getByRole("checkbox", { name: "Notes" }).click();
     await page.keyboard.press("Escape");
     await expect(table.locator('th[data-column-id="notes"]')).toHaveCount(0);
@@ -181,7 +181,7 @@ test.describe("tables kit (B06/S4b)", { tag: "@lane:spine" }, () => {
     await expect(page.locator('[data-slot="table-bulk-bar"]')).toBeVisible();
     await expect(page.locator('[data-slot="table-bulk-count"]')).toHaveText("1 row selected");
 
-    const rowOpenButton = row1.locator('[data-slot="table-row-open"]');
+    const rowOpenButton = row1.getByTestId("table-row-open");
     await rowOpenButton.focus();
     await page.keyboard.press("Enter");
     const demoSheet = page.locator('[data-slot="demo-row-sheet"]');

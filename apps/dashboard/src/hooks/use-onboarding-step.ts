@@ -9,7 +9,10 @@ import {
 } from "../lib/search-params/onboarding";
 
 export function useOnboardingStep(defaultStep: OnboardingStep) {
-  const [step, setStep] = useQueryState("step", onboardingStepParser.withDefault(defaultStep));
+  const [step, setStep] = useQueryState(
+    "step",
+    onboardingStepParser.withDefault(defaultStep).withOptions({ clearOnDefault: false }),
+  );
   const [rawNext] = useQueryState("next", onboardingNextParser);
   const safeNext = sanitizeOnboardingNext(rawNext);
 

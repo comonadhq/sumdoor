@@ -21,8 +21,8 @@ export async function RoutePlaceholder({
         title={t(titleKey)}
         body={t("shell.placeholder.landsIn", { block })}
         action={
-          <Button asChild variant="outline">
-            <Link href="/">{t("common.backToHome")}</Link>
+          <Button variant="outline" render={<Link href="/" />}>
+            {t("common.backToHome")}
           </Button>
         }
       />

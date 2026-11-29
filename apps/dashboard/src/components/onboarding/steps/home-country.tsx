@@ -4,7 +4,16 @@ import { Amount } from "@nech/ui/components/amount";
 import { Button } from "@nech/ui/components/button";
 import { Input } from "@nech/ui/components/input";
 import { Label } from "@nech/ui/components/label";
-import { cn, focusRing } from "@nech/ui/lib/utils";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectGroupLabel,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from "@nech/ui/components/select";
 import { useMutation } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
@@ -117,6 +126,16 @@ export function HomeCountryStep({
         : countries.filter((country) => country.code !== suggestedCode),
     [countries, suggestedCode],
   );
+  const countrySelectItems = useMemo(() => {
+    const ordered =
+      suggestedCountry !== undefined
+        ? [suggestedCountry, ...remainingCountries]
+        : remainingCountries;
+    return ordered.map((country) => ({
+      value: country.code,
+      label: country.displayName,
+    }));
+  }, [remainingCountries, suggestedCountry]);
 
   const selectedOption = selectedCountry !== "" ? countryByCode.get(selectedCountry) : undefined;
 
@@ -174,34 +193,46 @@ export function HomeCountryStep({
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="onboarding-home-country">{t("homeCountry.countryLabel")}</Label>
-        <select
-          id="onboarding-home-country"
+        <Select
           name="homeCountry"
-          value={selectedCountry}
-          onChange={(event) => handleCountryChange(event.target.value)}
-          data-slot="home-country-select"
-          className={cn(
-            "h-9 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground",
-            focusRing,
-          )}
+          items={countrySelectItems}
+          value={selectedCountry === "" ? null : selectedCountry}
+          onValueChange={(next) => {
+            if (next !== null) handleCountryChange(next);
+          }}
+          placeholder={t("homeCountry.countryPlaceholder")}
         >
-          <option value="" disabled>
-            {t("homeCountry.countryPlaceholder")}
-          </option>
-          {suggestedCountry !== undefined ? (
-            <optgroup label={t("homeCountry.suggestedGroup")} data-slot="suggested-country-group">
-              <option value={suggestedCountry.code}>{suggestedCountry.displayName}</option>
-            </optgroup>
-          ) : null}
-          <optgroup label={t("homeCountry.allCountriesGroup")}>
-            {remainingCountries.map((country) => (
-              <option key={country.code} value={country.code}>
-                {country.displayName}
-              </option>
-            ))}
-          </optgroup>
-        </select>
+          <SelectLabel>{t("homeCountry.countryLabel")}</SelectLabel>
+          <SelectTrigger
+            id="onboarding-home-country"
+            data-testid="home-country-select"
+            className="w-full"
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {suggestedCountry !== undefined ? (
+              <SelectGroup data-testid="suggested-country-group">
+                <SelectGroupLabel>{t("homeCountry.suggestedGroup")}</SelectGroupLabel>
+                <SelectItem value={suggestedCountry.code} data-country-code={suggestedCountry.code}>
+                  {suggestedCountry.displayName}
+                </SelectItem>
+              </SelectGroup>
+            ) : null}
+            <SelectGroup>
+              <SelectGroupLabel>{t("homeCountry.allCountriesGroup")}</SelectGroupLabel>
+              {remainingCountries.map((country) => (
+                <SelectItem
+                  key={country.code}
+                  value={country.code}
+                  data-country-code={country.code}
+                >
+                  {country.displayName}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          </SelectContent>
+        </Select>
       </div>
 
       {selectedCountry !== "" ? (
@@ -281,7 +312,7 @@ export function HomeCountryStep({
         <Button
           type="submit"
           disabled={selectedCountry === "" || updateProfile.isPending}
-          data-slot="onboarding-continue"
+          data-testid="onboarding-continue"
         >
           {updateProfile.isPending ? t("homeCountry.saving") : t("homeCountry.continue")}
         </Button>

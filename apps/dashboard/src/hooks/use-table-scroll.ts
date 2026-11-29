@@ -106,11 +106,15 @@ export function useTableScroll({
       const target = event.target;
       if (target instanceof HTMLElement && target !== event.currentTarget) {
         const tag = target.tagName;
-        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
+        if (
+          tag === "INPUT" ||
+          tag === "TEXTAREA" ||
+          tag === "SELECT" ||
+          target.getAttribute("role") === "combobox"
+        ) {
           return;
         }
-        const slot = target.dataset.slot;
-        if (slot === "column-drag-handle" || slot === "column-resize-handle") {
+        if (target.dataset.columnDrag !== undefined || target.dataset.columnResize !== undefined) {
           return;
         }
       }

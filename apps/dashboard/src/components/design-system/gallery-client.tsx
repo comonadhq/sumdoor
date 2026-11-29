@@ -213,7 +213,9 @@ export function GalleryInteractiveSections() {
 
             <RadioGroup
               value={basis}
-              onValueChange={setBasis}
+              onValueChange={(value) => {
+                if (value !== null) setBasis(value);
+              }}
               aria-label="Accounting basis"
               className="flex flex-wrap items-center gap-6"
             >

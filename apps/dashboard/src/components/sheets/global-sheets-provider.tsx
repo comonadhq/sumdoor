@@ -18,12 +18,13 @@ export function GlobalSheetsProvider() {
 
   return (
     <Sheet
+      side="right"
       open={sheet !== null}
       onOpenChange={(open) => {
         if (!open) void setSheet(null);
       }}
     >
-      <SheetContent side="right">
+      <SheetContent>
         {sheet === "add-data" ? (
           <AddDataSheetContent />
         ) : (

@@ -1,118 +1,153 @@
 {
   "version": 1,
-  "change": "B07/S4 Derived Drizzle money columns, pure transaction fingerprint, and money/purity boundary rules",
-  "base": "08ea3628ac593f0e978578b9f9a314a79a6b6bb6",
+  "change": "S0 Standardize all interactive UI primitives on UI SDK (@ui-sdk/core, @ui-sdk/react) and add AST verification gate (DZ-101, ADR 0029)",
+  "base": "3775f29574a962ca3efd385538747ca8120ea977",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "B07-S4-BOUNDARY-MONEY",
+      "obligation": "UI-SDK-CONTROLS",
       "modelRefs": [
-        "MoneyThroughMinorUnitsSound",
-        "PureLedgerHasNoIo",
-        "FingerprintDeterministic",
-        "EmptyDescriptionYieldsNull"
+        "ManifestsClean",
+        "PrimitivesBacked",
+        "ControlsUsePrimitives",
+        "LayerOrderValid"
       ]
     },
     {
-      "path": "formal/b07-derived-fingerprint/*",
-      "obligation": "B07-S4-BOUNDARY-MONEY",
+      "path": "formal/ui-sdk/*",
+      "obligation": "UI-SDK-CONTROLS",
       "modelRefs": [
-        "MoneyThroughMinorUnitsSound",
-        "PureLedgerHasNoIo",
-        "FingerprintDeterministic",
-        "EmptyDescriptionYieldsNull"
+        "ManifestsClean",
+        "PrimitivesBacked",
+        "ControlsUsePrimitives",
+        "LayerOrderValid"
       ]
     },
     {
-      "path": "packages/db/src/money-columns.test.ts",
-      "obligation": "B07-S4-MONEY-COLUMNS",
-      "modelRefs": ["MoneyThroughMinorUnitsSound"]
+      "path": "package.json",
+      "obligation": "UI-SDK-MANIFESTS",
+      "modelRefs": ["ManifestsClean"]
     },
     {
-      "path": "packages/ledger/src/fingerprint.ts",
-      "obligation": "B07-S4-FINGERPRINT",
-      "modelRefs": ["FingerprintDeterministic", "EmptyDescriptionYieldsNull", "PureLedgerHasNoIo"]
-    },
-    {
-      "path": "packages/ledger/src/fingerprint.test.ts",
-      "obligation": "B07-S4-FINGERPRINT",
-      "modelRefs": ["FingerprintDeterministic", "EmptyDescriptionYieldsNull"]
-    },
-    {
-      "path": "packages/ledger/package.json",
-      "obligation": "B07-S4-FINGERPRINT",
-      "modelRefs": ["PureLedgerHasNoIo"]
-    },
-    {
-      "path": "apps/api/package.json",
-      "obligation": "B07-S4-BOUNDARY-PURE",
-      "modelRefs": ["PureLedgerHasNoIo"]
+      "path": "packages/ui/package.json",
+      "obligation": "UI-SDK-MANIFESTS",
+      "modelRefs": ["ManifestsClean"]
     },
     {
       "path": "bun.lock",
-      "obligation": "B07-S4-BOUNDARY-PURE",
-      "modelRefs": ["PureLedgerHasNoIo"]
+      "obligation": "UI-SDK-MANIFESTS",
+      "modelRefs": ["ManifestsClean"]
     },
     {
-      "path": "tooling/boundaries.test.ts",
-      "obligation": "B07-S4-BOUNDARY-MONEY",
-      "modelRefs": ["MoneyThroughMinorUnitsSound", "PureLedgerHasNoIo"]
+      "path": "NOTICE.md",
+      "obligation": "UI-SDK-MANIFESTS",
+      "modelRefs": ["ManifestsClean"]
     },
     {
-      "path": "docs/product/domain/context-map.md",
-      "obligation": "B07-S4-BOUNDARY-PURE",
-      "modelRefs": ["MoneyThroughMinorUnitsSound", "PureLedgerHasNoIo"]
+      "path": "packages/ui/src/components/*",
+      "obligation": "UI-SDK-PRIMITIVES",
+      "modelRefs": ["PrimitivesBacked"]
     },
     {
-      "path": "docs/adr/0010-adr-process.md",
-      "obligation": "B07-S4-BOUNDARY-MONEY",
+      "path": "packages/ui/src/lib/*",
+      "obligation": "UI-SDK-PRIMITIVES",
+      "modelRefs": ["PrimitivesBacked"]
+    },
+    {
+      "path": "packages/ui/src/styles/*",
+      "obligation": "UI-SDK-LAYER",
+      "modelRefs": ["LayerOrderValid"]
+    },
+    {
+      "path": "apps/dashboard/src/**",
+      "obligation": "UI-SDK-PRIMITIVES",
+      "modelRefs": ["ControlsUsePrimitives"]
+    },
+    {
+      "path": "apps/dashboard/e2e/*",
+      "obligation": "UI-SDK-CONTROLS",
+      "modelRefs": ["ControlsUsePrimitives"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/*",
+      "obligation": "UI-SDK-CONTROLS",
+      "modelRefs": ["ControlsUsePrimitives"]
+    },
+    {
+      "path": "tooling/lint/ui-sdk.ts",
+      "obligation": "UI-SDK-CONTROLS",
       "modelRefs": [
-        "MoneyThroughMinorUnitsSound",
-        "PureLedgerHasNoIo",
-        "FingerprintDeterministic",
-        "EmptyDescriptionYieldsNull"
+        "ManifestsClean",
+        "PrimitivesBacked",
+        "ControlsUsePrimitives",
+        "LayerOrderValid"
       ]
     },
     {
-      "path": "docs/adr/0014-transaction-identity-relink-dedup-pending-merge.md",
-      "obligation": "B07-S4-FINGERPRINT",
-      "modelRefs": ["FingerprintDeterministic", "EmptyDescriptionYieldsNull"]
+      "path": "tooling/lint/ui-sdk.test.ts",
+      "obligation": "UI-SDK-CONTROLS",
+      "modelRefs": [
+        "ManifestsClean",
+        "PrimitivesBacked",
+        "ControlsUsePrimitives",
+        "LayerOrderValid"
+      ]
     },
     {
-      "path": "docs/product/blocks/B07.md",
-      "obligation": "B07-S4-MONEY-COLUMNS",
-      "modelRefs": ["MoneyThroughMinorUnitsSound", "FingerprintDeterministic"]
+      "path": "docs/adr/*",
+      "obligation": "UI-SDK-MANIFESTS",
+      "modelRefs": [
+        "ManifestsClean",
+        "PrimitivesBacked",
+        "ControlsUsePrimitives",
+        "LayerOrderValid"
+      ]
     },
     {
-      "path": "docs/product/pending/alex-b07-s4-derived-fingerprint.md",
-      "obligation": "B07-S4-MONEY-COLUMNS",
-      "modelRefs": ["MoneyThroughMinorUnitsSound"]
+      "path": "docs/product/*",
+      "obligation": "UI-SDK-MANIFESTS",
+      "modelRefs": [
+        "ManifestsClean",
+        "PrimitivesBacked",
+        "ControlsUsePrimitives",
+        "LayerOrderValid"
+      ]
+    },
+    {
+      "path": "AGENTS.md",
+      "obligation": "UI-SDK-MANIFESTS",
+      "modelRefs": ["PrimitivesBacked", "ControlsUsePrimitives"]
+    },
+    {
+      "path": ".claude/skills/design-system-check/SKILL.md",
+      "obligation": "UI-SDK-CONTROLS",
+      "modelRefs": ["PrimitivesBacked", "LayerOrderValid"]
     }
   ],
   "domain": {
-    "context": "Ledger — accounts, transactions, transfers, FX",
+    "context": "Programme gates",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "packages/ledger/src/fingerprint.ts",
-      "symbol": "fingerprint"
+      "path": "tooling/lint/ui-sdk.ts",
+      "symbol": "inspectUiSdk"
     },
-    "terms": ["Fingerprint", "Minor units", "Transaction", "Account"],
+    "terms": ["Gate run", "Programme document", "Read"],
     "invariants": [
       {
-        "name": "MoneyThroughMinorUnitsSound",
-        "modelRef": "MoneyThroughMinorUnitsSound"
+        "name": "ManifestsClean",
+        "modelRef": "ManifestsClean"
       },
       {
-        "name": "PureLedgerHasNoIo",
-        "modelRef": "PureLedgerHasNoIo"
+        "name": "PrimitivesBacked",
+        "modelRef": "PrimitivesBacked"
       },
       {
-        "name": "FingerprintDeterministic",
-        "modelRef": "FingerprintDeterministic"
+        "name": "ControlsUsePrimitives",
+        "modelRef": "ControlsUsePrimitives"
       },
       {
-        "name": "EmptyDescriptionYieldsNull",
-        "modelRef": "EmptyDescriptionYieldsNull"
+        "name": "LayerOrderValid",
+        "modelRef": "LayerOrderValid"
       }
     ],
     "adrs": [
@@ -122,13 +157,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b07-derived-fingerprint/spec-drift.json",
-      "criteria": [
-        "B07-S4-MONEY-COLUMNS",
-        "B07-S4-FINGERPRINT",
-        "B07-S4-BOUNDARY-MONEY",
-        "B07-S4-BOUNDARY-PURE"
-      ]
+      "matrix": "formal/ui-sdk/spec-drift.json",
+      "criteria": ["UI-SDK-MANIFESTS", "UI-SDK-PRIMITIVES", "UI-SDK-LAYER", "UI-SDK-CONTROLS"]
     }
   },
   "category": {
@@ -137,173 +167,207 @@
     },
     "objects": [
       {
-        "name": "RawDescription",
+        "name": "UiSdkManifestEntries",
         "link": {
-          "path": "packages/ledger/src/fingerprint.ts",
-          "symbol": "RawDescription"
+          "path": "tooling/lint/ui-sdk.ts",
+          "symbol": "UiSdkManifestEntries"
         }
       },
       {
-        "name": "NormalisedDescription",
+        "name": "UiSdkSourceEntries",
         "link": {
-          "path": "packages/ledger/src/fingerprint.ts",
-          "symbol": "NormalisedDescription"
+          "path": "tooling/lint/ui-sdk.ts",
+          "symbol": "UiSdkSourceEntries"
         }
       },
       {
-        "name": "FingerprintInput",
+        "name": "UiSdkComponentFiles",
         "link": {
-          "path": "packages/ledger/src/fingerprint.ts",
-          "symbol": "FingerprintInput"
+          "path": "tooling/lint/ui-sdk.ts",
+          "symbol": "UiSdkComponentFiles"
         }
       },
       {
-        "name": "TransactionFingerprint",
+        "name": "UiSdkCssEntry",
         "link": {
-          "path": "packages/ledger/src/fingerprint.ts",
-          "symbol": "TransactionFingerprint"
+          "path": "tooling/lint/ui-sdk.ts",
+          "symbol": "UiSdkCssEntry"
+        }
+      },
+      {
+        "name": "UiSdkFindings",
+        "link": {
+          "path": "tooling/lint/ui-sdk.ts",
+          "symbol": "UiSdkFindings"
         }
       }
     ],
     "arrows": [
       {
-        "name": "normaliseFingerprintDescription",
-        "from": "RawDescription",
-        "to": "NormalisedDescription",
+        "name": "inspectManifestEntries",
+        "from": "UiSdkManifestEntries",
+        "to": "UiSdkFindings",
         "link": {
-          "path": "packages/ledger/src/fingerprint.ts",
-          "symbol": "normaliseFingerprintDescription"
+          "path": "tooling/lint/ui-sdk.ts",
+          "symbol": "inspectManifestEntries"
         },
         "effects": []
       },
       {
-        "name": "fingerprint",
-        "from": "FingerprintInput",
-        "to": "TransactionFingerprint",
+        "name": "inspectSourceEntries",
+        "from": "UiSdkSourceEntries",
+        "to": "UiSdkFindings",
         "link": {
-          "path": "packages/ledger/src/fingerprint.ts",
-          "symbol": "fingerprint"
+          "path": "tooling/lint/ui-sdk.ts",
+          "symbol": "inspectSourceEntries"
+        },
+        "effects": []
+      },
+      {
+        "name": "inspectAllowlistFiles",
+        "from": "UiSdkComponentFiles",
+        "to": "UiSdkFindings",
+        "link": {
+          "path": "tooling/lint/ui-sdk.ts",
+          "symbol": "inspectAllowlistFiles"
+        },
+        "effects": []
+      },
+      {
+        "name": "inspectGlobalsCssText",
+        "from": "UiSdkCssEntry",
+        "to": "UiSdkFindings",
+        "link": {
+          "path": "tooling/lint/ui-sdk.ts",
+          "symbol": "inspectGlobalsCssText"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Structural string equality on normalized descriptions, 64-char SHA-256 hex digests, and AST boundary rule violation lists.",
+    "equality": "Structural string-array equality over deterministic sorted file:line finding lists.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "fingerprint(), normaliseFingerprintDescription(), and boundary checks introduce no custom composition, functor, or monad."
+        "reason": "UI SDK AST and manifest inspectors introduce no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "fingerprint(), normaliseFingerprintDescription(), and boundary checks introduce no custom composition, functor, or monad."
+        "reason": "UI SDK AST and manifest inspectors introduce no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "fingerprint(), normaliseFingerprintDescription(), and boundary checks introduce no custom composition, functor, or monad."
+        "reason": "UI SDK AST and manifest inspectors introduce no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "fingerprint(), normaliseFingerprintDescription(), and boundary checks introduce no custom composition, functor, or monad."
+        "reason": "UI SDK AST and manifest inspectors introduce no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "fingerprint(), normaliseFingerprintDescription(), and boundary checks introduce no custom composition, functor, or monad."
+        "reason": "UI SDK AST and manifest inspectors introduce no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "fingerprint(), normaliseFingerprintDescription(), and boundary checks introduce no custom composition, functor, or monad."
+        "reason": "UI SDK AST and manifest inspectors introduce no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "fingerprint(), normaliseFingerprintDescription(), and boundary checks introduce no custom composition, functor, or monad."
+        "reason": "UI SDK AST and manifest inspectors introduce no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "fingerprint(), normaliseFingerprintDescription(), and boundary checks introduce no custom composition, functor, or monad."
+        "reason": "UI SDK AST and manifest inspectors introduce no custom composition, functor, or monad."
       }
     ],
-    "typedWitness": "packages/ledger/src/fingerprint.test.ts"
+    "typedWitness": "tooling/lint/ui-sdk.test.ts"
   },
   "abstraction": {
-    "hides": "Pure FIPS 180-4 SHA-256 hashing, NFKC/control-character normalisation, Drizzle minorUnits() driver-function verification, and TypeScript AST boundary scans behind @nech/ledger/fingerprint and tooling/boundaries.test.ts.",
+    "hides": "AST traversal over oxc-parser trees, manifest catalog scanning, and comment-stripped CSS layer checks behind tooling/lint/ui-sdk.ts.",
     "callersKnow": [
-      "Every money column across the eleven B07 public derived tables plus private.account_identifiers is named *_minor and mapped through minorUnits(), never raw bigint or numeric(10,2).",
-      "fingerprint() returns a deterministic 64-char lower-case SHA-256 hex digest over U+001F-joined normalized parts, or null when description normalises empty.",
-      "packages/ledger stays free of I/O, DB clients, Supabase, clock, env, and randomness, admitting only type-only @nech/db/vocabularies imports."
+      "@ui-sdk/core and @ui-sdk/react are the sole interactive UI primitive packages; radix-ui, @radix-ui/*, cmdk, sonner, and tw-animate-css are forbidden.",
+      "Every interactive component in packages/ui/src/components wraps @ui-sdk/react or @ui-sdk/core and callers use @nech/ui primitives rather than bare native controls, asChild, or hand-rolled ARIA widget roles.",
+      "packages/ui/src/styles/globals.css declares @layer ui-sdk before @import \"tailwindcss\" and never imports @ui-sdk/core/web.css."
     ],
-    "deletionTest": "Removing the (col in MinorCols) <=> (builder = minorUnits) guard from VerifyMoneyColumn permits mapping a *_minor column with raw bigint.",
+    "deletionTest": "Removing pkg in AllowedPackages from AddManifestPackage permits a forbidden legacy UI package to enter manifestPackages and violates ManifestsClean.",
     "alternatives": [
       {
-        "name": "Use node:crypto in packages/ledger/src/fingerprint.ts and carve out node:crypto from pure-packages-have-no-io",
-        "rejectedBecause": "Pure TypeScript SHA-256 matches packages/ledger/src/money/money.test.ts's zero-node-import purity bar without adding an exemption to pure-packages-have-no-io."
+        "name": "Keep radix-ui, cmdk, and sonner alongside UI SDK without an AST gate",
+        "rejectedBecause": "Splits focus, popup, and keyboard behavior across four libraries, leaves #375 open, and allows bare native controls to drift back into dashboard screens."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/boundaries.test.ts",
-          "symbol": "checkMoneyThroughMinorUnits"
+          "path": "tooling/lint/ui-sdk.ts",
+          "symbol": "inspectManifestEntries"
         },
-        "modelAction": "VerifyMoneyColumn"
+        "modelAction": "AddManifestPackage"
       },
       {
         "concrete": {
-          "path": "tooling/boundaries.test.ts",
-          "symbol": "checkPurePackageHasNoIo"
+          "path": "tooling/lint/ui-sdk.ts",
+          "symbol": "inspectSourceEntries"
         },
-        "modelAction": "AddLedgerImport"
+        "modelAction": "UpdatePrimitive"
       },
       {
         "concrete": {
-          "path": "packages/ledger/src/fingerprint.ts",
-          "symbol": "fingerprint"
+          "path": "tooling/lint/ui-sdk.ts",
+          "symbol": "inspectSourceEntries"
         },
-        "modelAction": "ComputeFingerprint"
+        "modelAction": "UpdateCallerControl"
+      },
+      {
+        "concrete": {
+          "path": "tooling/lint/ui-sdk.ts",
+          "symbol": "inspectGlobalsCssText"
+        },
+        "modelAction": "UpdateGlobalsLayer"
       }
     ],
     "omitted": [
-      "Full UTF-8 multi-block SHA-256 arithmetic, Unicode NFKC tables, Drizzle column metadata inspection, and schema:drift replay are verified directly by fingerprint.test.ts, money-columns.test.ts, boundaries.test.ts, and schema-drift.test.ts."
+      "Full TypeScript/JSX parsing, Storybook bundling, Next.js production builds, WCAG contrast checks, and Playwright browser/axe interactions are verified directly by bun test, storybook:build, next build, and Playwright e2e."
     ]
   },
   "model": {
-    "module": "formal/b07-derived-fingerprint/DerivedFingerprint.tla",
-    "config": "formal/b07-derived-fingerprint/DerivedFingerprint.cfg",
+    "module": "formal/ui-sdk/UiSdkGate.tla",
+    "config": "formal/ui-sdk/UiSdkGate.cfg",
     "dependencies": [],
     "bounds": [
-      "Three columns (amount_minor, base_amount_minor, name), three builders (minorUnits, bigint, text), three import kinds (vocab_type_only, db_client, fetch_io), two Accounts, two signed amounts, two currencies, and five raw descriptions covering case, whitespace, PENDING, and empty."
+      "Six packages (two UI SDK packages and four forbidden legacy packages), six representative interactive components, four caller control slots including hidden Server Action inputs, and four globals.css layer configurations."
     ],
     "fairness": [],
     "invariants": [
       "TypeOK",
-      "MoneyThroughMinorUnitsSound",
-      "PureLedgerHasNoIo",
-      "FingerprintDeterministic",
-      "EmptyDescriptionYieldsNull"
+      "ManifestsClean",
+      "PrimitivesBacked",
+      "ControlsUsePrimitives",
+      "LayerOrderValid"
     ],
     "properties": []
   },
   "negative": {
-    "file": "formal/b07-derived-fingerprint/DerivedFingerprint.tla",
-    "action": "VerifyMoneyColumn",
-    "original": "  /\\ (col \\in MinorCols) <=> (builder = \"minorUnits\")",
+    "file": "formal/ui-sdk/UiSdkGate.tla",
+    "action": "AddManifestPackage",
+    "original": "  /\\ pkg \\in AllowedPackages",
     "replacement": "  /\\ TRUE",
-    "defect": "Removing the minorUnits() equivalence guard in VerifyMoneyColumn allows mapping amount_minor with raw bigint.",
+    "defect": "Removing the AllowedPackages guard in AddManifestPackage permits forbidden legacy packages such as radix-ui into manifestPackages.",
     "expect": {
       "kind": "invariant",
-      "name": "MoneyThroughMinorUnitsSound"
+      "name": "ManifestsClean"
     }
   },
   "limits": [
-    "Finite safety model verifies *_minor <-> minorUnits() equivalence, zero-I/O import restriction for packages/ledger, deterministic fingerprint mapping over normalized inputs, and null result for empty descriptions.",
-    "Bit-exact SHA-256 against node:crypto, Unicode NFKC and control-char normalisation, Drizzle column driver-function checks, and AST boundary checks are verified directly by bun test and schema:drift."
+    "Finite safety model verifies manifest allowlisting, UI SDK primitive backing, caller control restrictions, and CSS layer ordering over bounded representative sets.",
+    "Real AST parsing across all source roots, visual rendering, keyboard behavior, and WCAG/axe accessibility are verified directly by tooling/lint/ui-sdk.test.ts, packages/ui tests, and Playwright e2e."
   ]
 }

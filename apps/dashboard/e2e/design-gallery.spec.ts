@@ -31,6 +31,27 @@ test.describe("design-system gallery", { tag: "@lane:spine" }, () => {
     await twin.locator("summary").click();
     await expect(twin.getByRole("cell", { name: "Income", exact: true })).toBeVisible();
 
+    const reconciledCheckbox = page.getByRole("checkbox", { name: "Reconciled (4px corners)" });
+    await expect(reconciledCheckbox).toHaveAttribute("aria-checked", "true");
+    await reconciledCheckbox.click();
+    await expect(reconciledCheckbox).toHaveAttribute("aria-checked", "false");
+
+    const privateSwitch = page.getByRole("switch", { name: "Private mode" });
+    await expect(privateSwitch).toHaveAttribute("aria-checked", "true");
+    await privateSwitch.click();
+    await expect(privateSwitch).toHaveAttribute("aria-checked", "false");
+
+    const cashRadio = page.getByRole("radio", { name: "Cash basis" });
+    await cashRadio.click();
+    await expect(cashRadio).toHaveAttribute("aria-checked", "true");
+
+    await page.getByRole("tab", { name: "Rules" }).click();
+    await expect(page.getByText("Keyboard focus uses the ink ring with 2px offset.")).toBeVisible();
+
+    await page.getByRole("button", { name: "Not available" }).click();
+    await expect(page.getByText("No FX rate published for 2026-10-01")).toBeVisible();
+    await page.keyboard.press("Escape");
+
     await page.getByRole("button", { name: "Light", exact: true }).click();
     await expect(page.locator("html")).not.toHaveClass(/\bdark\b/);
     const lightAxe = await new AxeBuilder({ page }).analyze();

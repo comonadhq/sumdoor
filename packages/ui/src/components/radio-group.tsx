@@ -1,43 +1,41 @@
 "use client";
 
-import { RadioGroup as RadioGroupPrimitive } from "radix-ui";
+import { Radio, RadioIndicator, RadioGroup as UiRadioGroup } from "@ui-sdk/react/radio";
 import type * as React from "react";
 import { cn, focusRing } from "../lib/utils";
 
-function RadioGroup({
-  className,
-  ...props
-}: React.ComponentProps<typeof RadioGroupPrimitive.Root>) {
+type RadioGroupProps = Omit<React.ComponentProps<typeof UiRadioGroup>, "className"> & {
+  className?: string;
+};
+
+function RadioGroup({ className, ...props }: RadioGroupProps) {
   return (
-    <RadioGroupPrimitive.Root
-      data-slot="radio-group"
-      className={cn("grid gap-3", className)}
-      {...props}
-    />
+    <UiRadioGroup data-slot="radio-group" className={cn("grid gap-3", className)} {...props} />
   );
 }
 
-function RadioGroupItem({
-  className,
-  ...props
-}: React.ComponentProps<typeof RadioGroupPrimitive.Item>) {
+type RadioGroupItemProps = Omit<React.ComponentProps<typeof Radio>, "className"> & {
+  className?: string;
+};
+
+function RadioGroupItem({ className, ...props }: RadioGroupItemProps) {
   return (
-    <RadioGroupPrimitive.Item
-      data-slot="radio-group-item"
+    <Radio
+      data-slot="radio"
       className={cn(
-        "aspect-square size-4 shrink-0 rounded-full border border-input disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive data-[state=checked]:border-primary",
+        "aspect-square size-4 shrink-0 rounded-full border border-input disabled:cursor-not-allowed disabled:opacity-50 data-disabled:cursor-not-allowed data-disabled:opacity-50 aria-invalid:border-destructive data-checked:border-primary",
         focusRing,
         className,
       )}
       {...props}
     >
-      <RadioGroupPrimitive.Indicator
-        data-slot="radio-group-indicator"
+      <RadioIndicator
+        data-slot="radio-indicator"
         className="flex size-full items-center justify-center"
       >
         <span className="size-2 rounded-full bg-primary" />
-      </RadioGroupPrimitive.Indicator>
-    </RadioGroupPrimitive.Item>
+      </RadioIndicator>
+    </Radio>
   );
 }
 
