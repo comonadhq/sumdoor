@@ -19,20 +19,6 @@ const config: NextConfig = {
       { source: "/:locale/oauth/authorize", headers: OAUTH_CONSENT_HEADERS },
     ];
   },
-  async rewrites() {
-    return {
-      beforeFiles: [
-        {
-          source: "/relay/static/:path*",
-          destination: "https://eu-assets.i.posthog.com/static/:path*",
-        },
-        {
-          source: "/relay/:path*",
-          destination: "https://eu.i.posthog.com/:path*",
-        },
-      ],
-    };
-  },
 };
 
 export default withNextIntl(config);

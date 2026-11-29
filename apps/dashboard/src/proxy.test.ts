@@ -163,12 +163,25 @@ describe("proxy", () => {
     expect(response.headers.get("location")).toBeNull();
     expect(response.headers.get("x-middleware-rewrite")).toBe(`${ORIGIN}/en-GB/login?next=%2Fflow`);
   });
+
+  test("redirects an anonymous /relay/e/ request to /login", async () => {
+    const response = await proxy(new NextRequest(`${ORIGIN}/relay/e/`));
+
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toBe(`${ORIGIN}/login/?next=%2Frelay%2Fe%2F`);
+  });
 });
 
 describe("proxy with a session cookie", () => {
   test.each([
     ["rewrites an (app) request", "/flow", "x-middleware-rewrite", `${ORIGIN}/en-GB/flow`],
     ["passes a prefixed request", "/en-GB/flow", "x-middleware-next", "1"],
+    [
+      "passes a signed-in /relay/e/ request without locale prefix",
+      "/relay/e/",
+      "x-middleware-next",
+      "1",
+    ],
   ])(
     "%s with an expired session and sends the new one to the page and the browser, uncached",
     async (_case, path, header, value) => {
@@ -340,6 +353,9 @@ describe("config.matcher", () => {
     ["runs the proxy for a first segment that starts with an underscore", "/_vercel", true],
     ["runs the proxy for /brand/ directory path (no prefix bypass)", "/brand/", true],
     ["runs the proxy for an unknown path under /brand/", "/brand/anything", true],
+    ["runs the proxy for /relay root", "/relay", true],
+    ["runs the proxy for /relay/e/ ingest path", "/relay/e/", true],
+    ["runs the proxy for /relay/static/array.js asset path", "/relay/static/array.js", true],
     ["skips the proxy for a Next.js build asset", "/_next/static/chunks/main.js", false],
     ["skips the proxy for the Open Graph image route", "/opengraph-image", false],
     ["skips the proxy for the dynamic /icon route", "/icon", false],
