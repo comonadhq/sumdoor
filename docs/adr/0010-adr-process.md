@@ -281,6 +281,14 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `formal/b07-details-activities/spec-drift.json` links the implementation controls.
 > They use structural equality and introduce no custom composition, functor, or monad.
 
+> **Note 2026-11-29, B07/S4 — Derived Drizzle money columns, pure transaction fingerprint, and money/purity boundary rules.**
+> Source: B07/S4, #282 and `formal/b07-derived-fingerprint/contract.md`.
+> `normaliseFingerprintDescription`, `fingerprint`, `checkMoneyThroughMinorUnits`, and `checkPurePackageHasNoIo` map raw transaction descriptors, derived Drizzle schema definitions, and pure-package import graphs to deterministic SHA-256 digests and structural boundary checks.
+> `packages/ledger/src/fingerprint.test.ts` is the compiled typed witness.
+> The selected model is `formal/b07-derived-fingerprint/DerivedFingerprint.tla` with `formal/b07-derived-fingerprint/DerivedFingerprint.cfg`, checking `MoneyThroughMinorUnitsSound`, `PureLedgerHasNoIo`, `FingerprintDeterministic`, and `EmptyDescriptionYieldsNull`.
+> `formal/b07-derived-fingerprint/spec-drift.json` links the implementation controls.
+> They use structural equality and introduce no custom composition, functor, or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -392,6 +400,12 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > `transactionSplits`, `importBatches`, `activities`, `private.transaction_splits_sum_guard()`, `private.activities_append_only()`, `emit()`, and `emitNotice()` correspond to `CommitSplits`, `ClearSplits`, `UpdateTxnAmount`, `CreateBatch`, `EmitNotify`, `EmitAudit`, `MarkNotifyRead`, and `EraseSpace`, and preserve `SplitsSumAndCurrencySound`, `ActivityBandInvariants`, `ActivityDedupSound`, `AuditImmutableWhileSpaceAlive`, and `ImportBatchesLiveUntilSpaceErased`.
 > `formal/b07-details-activities/DetailsActivities.tla`, `formal/b07-details-activities/DetailsActivities.cfg`, and `formal/b07-details-activities/spec-drift.json` record the finite correspondence and controls.
 > ADR 0003 D2, ADR 0004 D3, ADR 0005 D3, ADR 0006 D6, ADR 0009 D1, ADR 0014 D5, ADR 0014 D6, ADR 0019 D1, ADR 0019 D5, and ADR 0022 D1 govern these tables, grants, retention clauses, and the activity handler registry; §D4 above ratified those records, which stay Proposed.
+
+> **Note 2026-11-29, B07/S4 — Derived Drizzle money columns, pure transaction fingerprint, and money/purity boundary rules.**
+> Source: B07/S4, #282 and `formal/b07-derived-fingerprint/contract.md`.
+> `checkMoneyThroughMinorUnits`, `checkPurePackageHasNoIo`, and `fingerprint` correspond to `VerifyMoneyColumn`, `AddLedgerImport`, and `ComputeFingerprint`, and preserve `MoneyThroughMinorUnitsSound`, `PureLedgerHasNoIo`, `FingerprintDeterministic`, and `EmptyDescriptionYieldsNull`.
+> `formal/b07-derived-fingerprint/DerivedFingerprint.tla`, `formal/b07-derived-fingerprint/DerivedFingerprint.cfg`, and `formal/b07-derived-fingerprint/spec-drift.json` record the finite correspondence and controls.
+> ADR 0003 D1, ADR 0003 D2, ADR 0003 D5, and ADR 0014 D3 govern minor-unit column derivation, tier-4 transaction fingerprinting, and pure-package boundaries; §D4 above ratified those records, which stay Proposed.
 
 The candidate and input comparisons represent evidence drift.
 The before and after inventories represent the preservation duty of §D6.

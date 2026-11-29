@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "specs": ["formal/b07-derived-fingerprint/contract.md"],
+  "tests": [
+    "packages/db/src/money-columns.test.ts",
+    "packages/ledger/src/fingerprint.test.ts",
+    "tooling/boundaries.test.ts"
+  ],
+  "links": [
+    { "criterion": "B07-S4-MONEY-COLUMNS", "controls": ["B07-S4-MONEY-COLUMNS"] },
+    { "criterion": "B07-S4-FINGERPRINT", "controls": ["B07-S4-FINGERPRINT"] },
+    { "criterion": "B07-S4-BOUNDARY-MONEY", "controls": ["B07-S4-BOUNDARY-MONEY"] },
+    { "criterion": "B07-S4-BOUNDARY-PURE", "controls": ["B07-S4-BOUNDARY-PURE"] }
+  ],
+  "exemptions": []
+}
