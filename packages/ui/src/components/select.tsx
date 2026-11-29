@@ -1,8 +1,8 @@
 "use client";
 
 import {
+  Select,
   SelectItemIndicator,
-  Select as UiSelect,
   SelectClear as UiSelectClear,
   SelectContent as UiSelectContent,
   SelectEmpty as UiSelectEmpty,
@@ -19,10 +19,6 @@ import {
 import type * as React from "react";
 import { cn, focusRing, focusRingInset } from "../lib/utils";
 import { CheckIcon, ChevronDownIcon } from "./icons";
-
-function Select<T = string>(props: React.ComponentProps<typeof UiSelect<T>>) {
-  return <UiSelect {...props} />;
-}
 
 type SelectGroupProps = Omit<React.ComponentProps<typeof UiSelectGroup>, "className"> & {
   className?: string;
