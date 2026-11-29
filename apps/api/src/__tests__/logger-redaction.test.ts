@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { Writable } from "node:stream";
 import * as Sentry from "@sentry/bun";
+import { DrizzleQueryError } from "drizzle-orm";
 import { Hono } from "hono";
 import { requestId } from "hono/request-id";
 import { doorError, logAndRedactUnhandled } from "../api/errors";
@@ -265,15 +266,10 @@ describe("Logger and Sentry redaction (B04/S1, DZ-81) [control:H-redaction]", ()
           detail: "Key (name)=(Alice Smith payroll) already exists.",
         },
       );
-      const dbBoom = Object.assign(
-        new Error('Failed query: insert into "api_keys" values ($1) params: Alice Smith payroll', {
-          cause: pgCause,
-        }),
-        {
-          name: "DrizzleQueryError",
-          query: 'insert into "api_keys" values ($1)',
-          params: ["Alice Smith payroll"],
-        },
+      const dbBoom = new DrizzleQueryError(
+        'insert into "api_keys" values ($1)',
+        ["Alice Smith payroll\n    at Alice Smith payroll\n    at injected.ts:1:2"],
+        pgCause,
       );
       logAndRedactUnhandled(dbBoom, {
         requestId: "req-500-db",
@@ -291,7 +287,9 @@ describe("Logger and Sentry redaction (B04/S1, DZ-81) [control:H-redaction]", ()
         expect(capturedDb.message).toBe("Unhandled database error (23505)");
         expect(capturedDb.cause).toBeUndefined();
         expect(capturedDb.stack ?? "").not.toContain("Alice Smith payroll");
+        expect(capturedDb.stack ?? "").not.toContain("injected.ts");
         expect(capturedDb.stack ?? "").not.toContain("Failed query:");
+        expect(capturedDb.stack ?? "").toContain("logger-redaction.test.ts");
         expect(JSON.stringify(capturedDb)).not.toContain("Alice Smith payroll");
       }
 

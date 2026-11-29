@@ -21,7 +21,7 @@ const STRIPPED_HEADERS: ReadonlySet<string> = new Set([
 const QUERY_ERROR_TYPES: ReadonlySet<string> = new Set(["DrizzleQueryError", "PostgresError"]);
 const QUERY_ERROR_MESSAGE = /\bFailed query:|Key\s*\([^)]+\)\s*=\s*\(/i;
 const SAFE_ERROR_NAME = /^[A-Za-z0-9_$.]{1,64}$/;
-const STACK_FRAME_LINE = /^\s+at\s+/;
+const STACK_FRAME_LINE = /^\s+at\s+(?:.+:\d+(?::\d+)?\)?|.*\[native code\])$/;
 
 function scrubSentryText(text: string): string {
   return QUERY_ERROR_MESSAGE.test(text) ? "[REDACTED_QUERY_ERROR]" : scrubSensitiveText(text);
@@ -31,14 +31,47 @@ function isDatabaseError(error: unknown): boolean {
   const seen = new Set<unknown>();
   for (let at: unknown = error; at instanceof Error && !seen.has(at); at = at.cause) {
     seen.add(at);
-    if (QUERY_ERROR_TYPES.has(at.name) || QUERY_ERROR_MESSAGE.test(at.message)) return true;
+    const ctorName = typeof at.constructor?.name === "string" ? at.constructor.name : "";
+    if (
+      QUERY_ERROR_TYPES.has(at.name) ||
+      QUERY_ERROR_TYPES.has(ctorName) ||
+      QUERY_ERROR_MESSAGE.test(at.message)
+    ) {
+      return true;
+    }
     if ("query" in at || "params" in at || "parameters" in at) return true;
   }
   return false;
 }
 
+function extractStackFrames(error: Error): string[] {
+  if (typeof error.stack !== "string") return [];
+  const prefixWithName = `${error.name}: ${error.message}`;
+  let tail: string;
+  if (error.stack.startsWith(`${prefixWithName}\n`)) {
+    tail = error.stack.slice(prefixWithName.length + 1);
+  } else if (error.message !== "" && error.stack.startsWith(`${error.message}\n`)) {
+    tail = error.stack.slice(error.message.length + 1);
+  } else {
+    const headerLines = Math.max(1, error.message.split("\n").length);
+    tail = error.stack.split("\n").slice(headerLines).join("\n");
+  }
+  return tail.split("\n").filter((line) => STACK_FRAME_LINE.test(line));
+}
+
 function sanitizeCapturedError(error: unknown, sqlstate?: string | null): Error {
-  const rawName = error instanceof Error ? error.name : "Error";
+  const ctorName =
+    error instanceof Error && typeof error.constructor?.name === "string"
+      ? error.constructor.name
+      : "";
+  const rawName =
+    error instanceof Error
+      ? error.name !== "Error"
+        ? error.name
+        : ctorName !== ""
+          ? ctorName
+          : error.name
+      : "Error";
   const name = SAFE_ERROR_NAME.test(rawName) ? rawName : "Error";
   const hasSqlstate = sqlstate !== undefined && sqlstate !== null;
   const message = hasSqlstate
@@ -48,10 +81,7 @@ function sanitizeCapturedError(error: unknown, sqlstate?: string | null): Error 
       : "Unhandled internal error";
   const sanitized = new Error(message);
   sanitized.name = name;
-  const frames =
-    error instanceof Error && typeof error.stack === "string"
-      ? error.stack.split("\n").filter((line) => STACK_FRAME_LINE.test(line))
-      : [];
+  const frames = error instanceof Error ? extractStackFrames(error) : [];
   sanitized.stack =
     frames.length > 0 ? `${name}: ${message}\n${frames.join("\n")}` : `${name}: ${message}`;
   return sanitized;
