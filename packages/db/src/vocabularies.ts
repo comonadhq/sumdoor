@@ -211,6 +211,58 @@ export const TRANSACTION_COUNTRY_SOURCES = vocabulary(
 );
 export type TransactionCountrySource = (typeof TRANSACTION_COUNTRY_SOURCES)[number];
 
+vocabulary(FLOW_TYPES, "public.transaction_splits.flow_type");
+
+/** Document kinds for Transaction attachments (ADR 0022 D2). */
+export const ATTACHMENT_KINDS = vocabulary(
+  ["receipt", "invoice", "statement"],
+  "public.attachments.kind",
+);
+export type AttachmentKind = (typeof ATTACHMENT_KINDS)[number];
+
+/** Import source formats accepted on public.import_batches (ADR 0014 D5). */
+export const IMPORT_BATCH_SOURCES = vocabulary(
+  ["csv", "ofx", "qif", "preset"],
+  "public.import_batches.source",
+);
+export type ImportBatchSource = (typeof IMPORT_BATCH_SOURCES)[number];
+
+/** Sign conventions for imported file amounts (ADR 0003 D1). */
+export const IMPORT_BATCH_SIGNAGES = vocabulary(
+  ["outflow_negative", "outflow_positive"],
+  "public.import_batches.signage",
+);
+export type ImportBatchSignage = (typeof IMPORT_BATCH_SIGNAGES)[number];
+
+/** Lifecycle statuses for public.import_batches (ADR 0005 D1, ADR 0014 D5). */
+export const IMPORT_BATCH_STATUSES = vocabulary(
+  ["pending", "running", "completed", "failed"],
+  "public.import_batches.status",
+);
+export type ImportBatchStatus = (typeof IMPORT_BATCH_STATUSES)[number];
+
+/** Activity channels separating user notices from append-only audit rows (ADR 0019 D1). */
+export const ACTIVITY_BANDS = vocabulary(["notify", "audit"], "public.activities.band");
+export type ActivityBand = (typeof ACTIVITY_BANDS)[number];
+
+/** Principal classes that may produce an Activity row (ADR 0009 D6). */
+export const ACTIVITY_ACTOR_KINDS = vocabulary(
+  ["user", "agent", "platform", "system"],
+  "public.activities.actor_kind",
+);
+export type ActivityActorKind = (typeof ACTIVITY_ACTOR_KINDS)[number];
+
+/** Entry doors recorded on an Activity row (ADR 0006, ADR 0019 D1). */
+export const ACTIVITY_DOORS = vocabulary(
+  ["trpc", "rest", "mcp", "cli", "job", "chat", "email"],
+  "public.activities.door",
+);
+export type ActivityDoor = (typeof ACTIVITY_DOORS)[number];
+
+/** Read statuses carried on notify-band Activity rows (ADR 0019 D1). */
+export const ACTIVITY_STATUSES = vocabulary(["unread", "read"], "public.activities.status");
+export type ActivityStatus = (typeof ACTIVITY_STATUSES)[number];
+
 /* ═══ Lane B — connections & budgets ═════════════════════════════════════════════════════════ */
 
 /** Outflow Flow type defaults a Category may carry (ADR 0013 D3). */

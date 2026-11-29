@@ -298,6 +298,7 @@ select results_eq(
      where p.pronamespace = 'private'::regnamespace
      order by p.proname $$,
   $$ values ('private.accounts_currency_fixed()', ''),
+            ('private.activities_append_only()', ''),
             ('private.broadcast_space_change()', ''),
             ('private.categories_lineage()', ''),
             ('private.categories_slug()', ''),
@@ -314,6 +315,8 @@ select results_eq(
             ('private.space_ids_for_user()', 'authenticated'),
             ('private.storage_no_truncate()', ''),
             ('private.sync_user_email()', ''),
+            ('private.transaction_splits_category_lineage()', ''),
+            ('private.transaction_splits_sum_guard()', ''),
             ('private.transactions_category_lineage()', '') $$,
   'proacl: every private function names, beside its owner, exactly the roles its migration grants'
 );

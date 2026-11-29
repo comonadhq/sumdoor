@@ -7,7 +7,9 @@
     ".": "./src/index.ts",
     "./schema": "./src/schema/index.ts",
     "./types": "./src/types/index.ts",
-    "./vocabularies": "./src/vocabularies.ts"
+    "./vocabularies": "./src/vocabularies.ts",
+    "./queries/*": "./src/queries/*.ts",
+    "./test/*": "./src/test/*.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

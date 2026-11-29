@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "specs": ["formal/b07-details-activities/contract.md"],
+  "tests": [
+    "packages/supabase/supabase/tests/transaction_splits.test.sql",
+    "packages/supabase/supabase/tests/import_batches.test.sql",
+    "packages/supabase/supabase/tests/activities.test.sql",
+    "apps/api/src/services/notifications/events.test.ts",
+    "packages/db/src/vocabularies.test.ts"
+  ],
+  "links": [
+    { "criterion": "B07-S3-SPLITS-GUARD", "controls": ["B07-S3-SPLITS-GUARD"] },
+    { "criterion": "B07-S3-IMPORT-BATCHES", "controls": ["B07-S3-IMPORT-BATCHES"] },
+    { "criterion": "B07-S3-ACTIVITIES-SCHEMA", "controls": ["B07-S3-ACTIVITIES-SCHEMA"] },
+    { "criterion": "B07-S3-ACTIVITIES-EMIT", "controls": ["B07-S3-ACTIVITIES-EMIT"] },
+    { "criterion": "B07-S3-VOCABULARIES", "controls": ["B07-S3-VOCABULARIES"] }
+  ],
+  "exemptions": [
+    {
+      "control": "B10-VOCABULARIES",
+      "kind": "shared",
+      "reason": "The B10/S1 proof in formal/b10-categories-schema links this control. This change adds only B07/S3 vocabularies."
+    },
+    {
+      "control": "B07-VOCABULARIES",
+      "kind": "shared",
+      "reason": "The B07/S1 proof in formal/b07-accounts-schema links this control. This change adds only B07/S3 vocabularies."
+    },
+    {
+      "control": "B07-S2-VOCABULARIES",
+      "kind": "shared",
+      "reason": "The B07/S2 proof in formal/b07-transactions-schema links this control. This change adds only B07/S3 vocabularies."
+    }
+  ]
+}

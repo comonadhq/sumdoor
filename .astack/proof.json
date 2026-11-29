@@ -1,170 +1,181 @@
 {
   "version": 1,
-  "change": "B07/S2 Transactions schema, generated effective_date, Account currency FK, Category lineage trigger, search indexes, and pgTAP",
-  "base": "3abba26cd20ec1f6a92510daf089b004c9c436e9",
+  "change": "B07/S3 Transaction details, import batches, activities schema, query handle, role test helper, and activity handler registry",
+  "base": "2edb0d7851455626ba224673e4531a119610638c",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "B07-S2-TXN-IDENTITY",
+      "obligation": "B07-S3-SPLITS-GUARD",
       "modelRefs": [
-        "EffectiveDateSound",
-        "CurrencyAndAccountBound",
-        "ProviderIdentityUnique",
-        "CategoryLineageValid",
-        "SelfAndCrossSpaceLinksRefused",
-        "AuthRoleNeverDeletes"
+        "SplitsSumAndCurrencySound",
+        "ActivityBandInvariants",
+        "ActivityDedupSound",
+        "AuditImmutableWhileSpaceAlive",
+        "ImportBatchesLiveUntilSpaceErased"
       ]
     },
     {
-      "path": "formal/b07-transactions-schema/*",
-      "obligation": "B07-S2-TXN-IDENTITY",
+      "path": "formal/b07-details-activities/*",
+      "obligation": "B07-S3-SPLITS-GUARD",
       "modelRefs": [
-        "EffectiveDateSound",
-        "CurrencyAndAccountBound",
-        "ProviderIdentityUnique",
-        "CategoryLineageValid",
-        "SelfAndCrossSpaceLinksRefused",
-        "AuthRoleNeverDeletes"
+        "SplitsSumAndCurrencySound",
+        "ActivityBandInvariants",
+        "ActivityDedupSound",
+        "AuditImmutableWhileSpaceAlive",
+        "ImportBatchesLiveUntilSpaceErased"
       ]
     },
     {
-      "path": "packages/supabase/supabase/schemas/12_transactions.sql",
-      "obligation": "B07-S2-TXN-CURRENCY",
-      "modelRefs": [
-        "EffectiveDateSound",
-        "CurrencyAndAccountBound",
-        "CategoryLineageValid",
-        "SelfAndCrossSpaceLinksRefused",
-        "AuthRoleNeverDeletes"
-      ]
+      "path": "packages/supabase/supabase/schemas/13_transaction_details.sql",
+      "obligation": "B07-S3-SPLITS-GUARD",
+      "modelRefs": ["SplitsSumAndCurrencySound"]
     },
     {
-      "path": "packages/supabase/supabase/migrations/20261127000000_transactions.sql",
-      "obligation": "B07-S2-TXN-CURRENCY",
-      "modelRefs": [
-        "EffectiveDateSound",
-        "CurrencyAndAccountBound",
-        "CategoryLineageValid",
-        "SelfAndCrossSpaceLinksRefused",
-        "AuthRoleNeverDeletes"
-      ]
+      "path": "packages/supabase/supabase/migrations/20261129000000_transaction_details.sql",
+      "obligation": "B07-S3-SPLITS-GUARD",
+      "modelRefs": ["SplitsSumAndCurrencySound"]
     },
     {
-      "path": "packages/supabase/supabase/schemas/12_transactions_indexes.sql",
-      "obligation": "B07-S2-TXN-IDENTITY",
-      "modelRefs": ["ProviderIdentityUnique"]
+      "path": "packages/supabase/supabase/schemas/18_import_batches.sql",
+      "obligation": "B07-S3-IMPORT-BATCHES",
+      "modelRefs": ["ImportBatchesLiveUntilSpaceErased"]
     },
     {
-      "path": "packages/supabase/supabase/migrations/20261127000100_transactions_indexes.sql",
-      "obligation": "B07-S2-TXN-IDENTITY",
-      "modelRefs": ["ProviderIdentityUnique"]
+      "path": "packages/supabase/supabase/migrations/20261129000100_import_batches.sql",
+      "obligation": "B07-S3-IMPORT-BATCHES",
+      "modelRefs": ["ImportBatchesLiveUntilSpaceErased"]
+    },
+    {
+      "path": "packages/supabase/supabase/schemas/85_activities.sql",
+      "obligation": "B07-S3-ACTIVITIES-SCHEMA",
+      "modelRefs": ["ActivityBandInvariants", "ActivityDedupSound", "AuditImmutableWhileSpaceAlive"]
+    },
+    {
+      "path": "packages/supabase/supabase/migrations/20261129000200_activities.sql",
+      "obligation": "B07-S3-ACTIVITIES-SCHEMA",
+      "modelRefs": ["ActivityBandInvariants", "ActivityDedupSound", "AuditImmutableWhileSpaceAlive"]
     },
     {
       "path": "packages/supabase/supabase/tests/*",
-      "obligation": "B07-S2-TXN-LINEAGE",
+      "obligation": "B07-S3-ACTIVITIES-SCHEMA",
       "modelRefs": [
-        "EffectiveDateSound",
-        "CurrencyAndAccountBound",
-        "ProviderIdentityUnique",
-        "CategoryLineageValid",
-        "SelfAndCrossSpaceLinksRefused",
-        "AuthRoleNeverDeletes"
+        "SplitsSumAndCurrencySound",
+        "ActivityBandInvariants",
+        "ActivityDedupSound",
+        "AuditImmutableWhileSpaceAlive",
+        "ImportBatchesLiveUntilSpaceErased"
       ]
     },
     {
       "path": "packages/supabase/src/types/db.generated.ts",
-      "obligation": "B07-S2-VOCABULARIES",
-      "modelRefs": ["EffectiveDateSound"]
+      "obligation": "B07-S3-VOCABULARIES",
+      "modelRefs": ["SplitsSumAndCurrencySound"]
+    },
+    {
+      "path": "packages/db/package.json",
+      "obligation": "B07-S3-ACTIVITIES-EMIT",
+      "modelRefs": ["ActivityBandInvariants"]
+    },
+    {
+      "path": "packages/db/README.md",
+      "obligation": "B07-S3-ACTIVITIES-EMIT",
+      "modelRefs": ["ActivityBandInvariants"]
     },
     {
       "path": "packages/db/src/vocabularies.ts",
-      "obligation": "B07-S2-VOCABULARIES",
-      "modelRefs": ["CurrencyAndAccountBound"]
+      "obligation": "B07-S3-VOCABULARIES",
+      "modelRefs": ["ActivityBandInvariants"]
     },
     {
       "path": "packages/db/src/vocabularies.test.ts",
-      "obligation": "B07-S2-VOCABULARIES",
-      "modelRefs": ["CurrencyAndAccountBound"]
+      "obligation": "B07-S3-VOCABULARIES",
+      "modelRefs": ["ActivityBandInvariants"]
     },
     {
       "path": "packages/db/src/schema/*",
-      "obligation": "B07-S2-VOCABULARIES",
-      "modelRefs": ["EffectiveDateSound", "CurrencyAndAccountBound"]
+      "obligation": "B07-S3-VOCABULARIES",
+      "modelRefs": ["SplitsSumAndCurrencySound", "ActivityBandInvariants"]
+    },
+    {
+      "path": "packages/db/src/queries/*",
+      "obligation": "B07-S3-ACTIVITIES-EMIT",
+      "modelRefs": ["ActivityBandInvariants"]
+    },
+    {
+      "path": "packages/db/src/test/*",
+      "obligation": "B07-S3-ACTIVITIES-EMIT",
+      "modelRefs": ["ActivityBandInvariants"]
+    },
+    {
+      "path": "apps/api/src/services/notifications/*",
+      "obligation": "B07-S3-ACTIVITIES-EMIT",
+      "modelRefs": ["ActivityBandInvariants", "ActivityDedupSound"]
     },
     {
       "path": "docs/PRIVACY.md",
-      "obligation": "B07-S2-TXN-LINEAGE",
-      "modelRefs": ["AuthRoleNeverDeletes"]
+      "obligation": "B07-S3-IMPORT-BATCHES",
+      "modelRefs": ["ImportBatchesLiveUntilSpaceErased", "AuditImmutableWhileSpaceAlive"]
     },
     {
-      "path": "docs/adr/0003-money-is-bigint-minor-units-with-an-fx-snapshot-and-sql-is-the-schema-source.md",
-      "obligation": "B07-S2-TXN-CURRENCY",
-      "modelRefs": ["EffectiveDateSound", "CurrencyAndAccountBound"]
+      "path": "docs/adr/0005-trigger-jobs-over-api-services-one-migration-runner-per-runtime-secrets.md",
+      "obligation": "B07-S3-IMPORT-BATCHES",
+      "modelRefs": ["ImportBatchesLiveUntilSpaceErased", "AuditImmutableWhileSpaceAlive"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "B07-S2-TXN-IDENTITY",
+      "obligation": "B07-S3-SPLITS-GUARD",
       "modelRefs": [
-        "EffectiveDateSound",
-        "CurrencyAndAccountBound",
-        "ProviderIdentityUnique",
-        "CategoryLineageValid",
-        "SelfAndCrossSpaceLinksRefused",
-        "AuthRoleNeverDeletes"
+        "SplitsSumAndCurrencySound",
+        "ActivityBandInvariants",
+        "ActivityDedupSound",
+        "AuditImmutableWhileSpaceAlive",
+        "ImportBatchesLiveUntilSpaceErased"
       ]
     },
     {
       "path": "docs/adr/0014-transaction-identity-relink-dedup-pending-merge.md",
-      "obligation": "B07-S2-TXN-IDENTITY",
-      "modelRefs": [
-        "ProviderIdentityUnique",
-        "SelfAndCrossSpaceLinksRefused",
-        "AuthRoleNeverDeletes"
-      ]
+      "obligation": "B07-S3-IMPORT-BATCHES",
+      "modelRefs": ["SplitsSumAndCurrencySound", "ImportBatchesLiveUntilSpaceErased"]
     },
     {
       "path": "docs/product/blocks/B07.md",
-      "obligation": "B07-S2-TXN-IDENTITY",
-      "modelRefs": ["EffectiveDateSound", "ProviderIdentityUnique"]
+      "obligation": "B07-S3-SPLITS-GUARD",
+      "modelRefs": ["SplitsSumAndCurrencySound", "ActivityBandInvariants"]
     },
     {
-      "path": "docs/product/pending/alex-b07-s2-transactions-schema.md",
-      "obligation": "B07-S2-VOCABULARIES",
-      "modelRefs": ["EffectiveDateSound", "CurrencyAndAccountBound"]
+      "path": "docs/product/pending/alex-b07-s3-details-activities.md",
+      "obligation": "B07-S3-VOCABULARIES",
+      "modelRefs": ["SplitsSumAndCurrencySound", "ActivityBandInvariants"]
     }
   ],
   "domain": {
     "context": "Ledger — accounts, transactions, transfers, FX",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "packages/db/src/schema/transactions.ts",
-      "symbol": "transactions"
+      "path": "packages/db/src/schema/activities.ts",
+      "symbol": "activities"
     },
-    "terms": ["Transaction", "Account", "Category", "Space", "Flow type"],
+    "terms": ["Split", "Tag", "Attachment", "Import batch", "Activity", "Undo", "Space"],
     "invariants": [
       {
-        "name": "EffectiveDateSound",
-        "modelRef": "EffectiveDateSound"
+        "name": "SplitsSumAndCurrencySound",
+        "modelRef": "SplitsSumAndCurrencySound"
       },
       {
-        "name": "CurrencyAndAccountBound",
-        "modelRef": "CurrencyAndAccountBound"
+        "name": "ActivityBandInvariants",
+        "modelRef": "ActivityBandInvariants"
       },
       {
-        "name": "ProviderIdentityUnique",
-        "modelRef": "ProviderIdentityUnique"
+        "name": "ActivityDedupSound",
+        "modelRef": "ActivityDedupSound"
       },
       {
-        "name": "CategoryLineageValid",
-        "modelRef": "CategoryLineageValid"
+        "name": "AuditImmutableWhileSpaceAlive",
+        "modelRef": "AuditImmutableWhileSpaceAlive"
       },
       {
-        "name": "SelfAndCrossSpaceLinksRefused",
-        "modelRef": "SelfAndCrossSpaceLinksRefused"
-      },
-      {
-        "name": "AuthRoleNeverDeletes",
-        "modelRef": "AuthRoleNeverDeletes"
+        "name": "ImportBatchesLiveUntilSpaceErased",
+        "modelRef": "ImportBatchesLiveUntilSpaceErased"
       }
     ],
     "adrs": [
@@ -174,13 +185,13 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b07-transactions-schema/spec-drift.json",
+      "matrix": "formal/b07-details-activities/spec-drift.json",
       "criteria": [
-        "B07-S2-TXN-IDENTITY",
-        "B07-S2-TXN-EFFECTIVE-DATE",
-        "B07-S2-TXN-CURRENCY",
-        "B07-S2-TXN-LINEAGE",
-        "B07-S2-VOCABULARIES"
+        "B07-S3-SPLITS-GUARD",
+        "B07-S3-IMPORT-BATCHES",
+        "B07-S3-ACTIVITIES-SCHEMA",
+        "B07-S3-ACTIVITIES-EMIT",
+        "B07-S3-VOCABULARIES"
       ]
     }
   },
@@ -190,165 +201,202 @@
     },
     "objects": [
       {
-        "name": "TransactionKind",
+        "name": "ActivityBand",
         "link": {
           "path": "packages/db/src/vocabularies.ts",
-          "symbol": "TransactionKind"
+          "symbol": "ActivityBand"
         }
       },
       {
-        "name": "FlowType",
+        "name": "ActivityStatus",
         "link": {
           "path": "packages/db/src/vocabularies.ts",
-          "symbol": "FlowType"
+          "symbol": "ActivityStatus"
+        }
+      },
+      {
+        "name": "ImportBatchStatus",
+        "link": {
+          "path": "packages/db/src/vocabularies.ts",
+          "symbol": "ImportBatchStatus"
         }
       }
     ],
     "arrows": [
       {
-        "name": "transactions",
-        "from": "TransactionKind",
-        "to": "FlowType",
+        "name": "activities",
+        "from": "ActivityBand",
+        "to": "ActivityStatus",
         "link": {
-          "path": "packages/db/src/schema/transactions.ts",
-          "symbol": "transactions"
+          "path": "packages/db/src/schema/activities.ts",
+          "symbol": "activities"
+        },
+        "effects": []
+      },
+      {
+        "name": "importBatches",
+        "from": "ImportBatchStatus",
+        "to": "ActivityStatus",
+        "link": {
+          "path": "packages/db/src/schema/import_batches.ts",
+          "symbol": "importBatches"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Structural equality on derived Drizzle table definitions, vocabulary tuples, and PostgreSQL catalog CHECK/FK/index/RLS constraints.",
+    "equality": "Structural equality on derived Drizzle table definitions, vocabulary tuples, dedup keys, and EmittedActivity records.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "Derived Drizzle schema descriptors and vocabulary tuples declare no custom composition, functor, or monad."
+        "reason": "Derived schema definitions, registry registrations, and emit() introduce no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "Derived Drizzle schema descriptors and vocabulary tuples declare no custom composition, functor, or monad."
+        "reason": "Derived schema definitions, registry registrations, and emit() introduce no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "Derived Drizzle schema descriptors and vocabulary tuples declare no custom composition, functor, or monad."
+        "reason": "Derived schema definitions, registry registrations, and emit() introduce no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "Derived Drizzle schema descriptors and vocabulary tuples declare no custom composition, functor, or monad."
+        "reason": "Derived schema definitions, registry registrations, and emit() introduce no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "Derived Drizzle schema descriptors and vocabulary tuples declare no custom composition, functor, or monad."
+        "reason": "Derived schema definitions, registry registrations, and emit() introduce no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "Derived Drizzle schema descriptors and vocabulary tuples declare no custom composition, functor, or monad."
+        "reason": "Derived schema definitions, registry registrations, and emit() introduce no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "Derived Drizzle schema descriptors and vocabulary tuples declare no custom composition, functor, or monad."
+        "reason": "Derived schema definitions, registry registrations, and emit() introduce no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "Derived Drizzle schema descriptors and vocabulary tuples declare no custom composition, functor, or monad."
+        "reason": "Derived schema definitions, registry registrations, and emit() introduce no custom composition, functor, or monad."
       }
     ],
     "typedWitness": "packages/db/src/vocabularies.test.ts"
   },
   "abstraction": {
-    "hides": "PostgreSQL generated effective_date expression, 3-column Account currency FK, same-Space merged/superseded FKs, Category lineage SECURITY DEFINER trigger, FORCE RLS policies without authenticated DELETE, Realtime broadcast trigger, and FTS/trigram GIN indexes behind the derived Drizzle transactions descriptor and Lane A vocabulary tuples.",
+    "hides": "Deferred PostgreSQL split-sum and currency constraint triggers, Category lineage trigger, non-destructive import batch grants, append-only audit triggers, partial unique dedup indexes, and tuple-typed event dispatch behind the derived Drizzle schemas, Db handle, and notifications events surface.",
     "callersKnow": [
-      "effective_date is generated not null as coalesce(authorized_date, booked_date) and refuses explicit writes or rows missing both dates.",
-      "Every Transaction matches its Account currency (never XXX), belongs to its Account's Space, and blocks Account currency mutation while rows exist.",
-      "Provider transactions are unique per (account_id, provider_txn_id), authenticated never holds DELETE, Category links stay global or same-Space, and merged/superseded links stay same-Space and non-self."
+      "Splits on a Transaction must match its currency and sum to amount_minor at commit, while zero Splits always pass.",
+      "import_batches refuses DELETE for all runtime roles, leaving only on Space cascade, and links transactions.import_batch_id.",
+      "activities enforces notify/audit band CHECKs, partial unique dedup indexes, append-only audit rows while the Space exists, and tuple-typed atomic emit()/emitNotice() dispatch."
     ],
-    "deletionTest": "Removing the (ad # \"none\" \\/ bd # \"none\") guard from InsertTxn permits inserting a Transaction with neither authorized_date nor booked_date.",
+    "deletionTest": "Removing the total = txnAmt[t] guard from CommitSplits permits committing Splits whose sum differs from the Transaction amount_minor.",
     "alternatives": [
       {
-        "name": "Enforce Category lineage, Account currency binding, and effective_date calculation only in API services without database constraints or triggers",
-        "rejectedBecause": "B07/S2 contracts, ADR 0003 D1/D4, ADR 0012 D3, and ADR 0014 D1 require database-level guarantees that hold for every role including RLS-bypassing jobs."
+        "name": "Check Split sums and audit immutability only in application services without database constraint or append-only triggers",
+        "rejectedBecause": "B07/S3 contracts, I1, I12, ADR 0009 D6, and ADR 0019 D1 require database-level guarantees that hold for every role including RLS-bypassing jobs and table owners."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "packages/db/src/schema/transactions.ts",
-          "symbol": "transactions"
+          "path": "packages/db/src/schema/transaction_details.ts",
+          "symbol": "transactionSplits"
         },
-        "modelAction": "InsertTxn"
+        "modelAction": "CommitSplits"
+      },
+      {
+        "concrete": {
+          "path": "packages/db/src/schema/transaction_details.ts",
+          "symbol": "transactionSplits"
+        },
+        "modelAction": "ClearSplits"
       },
       {
         "concrete": {
           "path": "packages/db/src/schema/transactions.ts",
           "symbol": "transactions"
         },
-        "modelAction": "LinkMerged"
+        "modelAction": "UpdateTxnAmount"
       },
       {
         "concrete": {
-          "path": "packages/db/src/schema/transactions.ts",
-          "symbol": "transactions"
+          "path": "packages/db/src/schema/import_batches.ts",
+          "symbol": "importBatches"
         },
-        "modelAction": "LinkSuperseded"
+        "modelAction": "CreateBatch"
       },
       {
         "concrete": {
-          "path": "packages/db/src/schema/transactions.ts",
-          "symbol": "transactions"
+          "path": "apps/api/src/services/notifications/events.ts",
+          "symbol": "emitNotice"
         },
-        "modelAction": "DeleteTxn"
+        "modelAction": "EmitNotify"
       },
       {
         "concrete": {
-          "path": "packages/db/src/schema/accounts.ts",
-          "symbol": "accounts"
+          "path": "apps/api/src/services/notifications/events.ts",
+          "symbol": "emit"
         },
-        "modelAction": "ChangeAccountCurrency"
+        "modelAction": "EmitAudit"
+      },
+      {
+        "concrete": {
+          "path": "packages/db/src/schema/activities.ts",
+          "symbol": "activities"
+        },
+        "modelAction": "MarkNotifyRead"
+      },
+      {
+        "concrete": {
+          "path": "packages/db/src/schema/activities.ts",
+          "symbol": "activities"
+        },
+        "modelAction": "EraseSpace"
       }
     ],
     "omitted": [
-      "FORCE RLS row-filtering policies, anon and nech_api refusals, Realtime broadcast isolation, Space auth-user cascade through ON DELETE NO ACTION keys, FX/original/country/coordinate/fingerprint/locked_fields CHECKs, util.generate_transactions_fts immutability and grants, FTS/trigram/keyset/FK index definitions, and word-for-word column purpose comments are verified directly by pgTAP against PostgreSQL."
+      "FORCE RLS policies, column-level UPDATE (status) grants, Realtime broadcast isolation, case-insensitive trimmed Tag uniqueness, Attachment path/kind CHECKs, Space auth-user cascade SQL mechanics, word-for-word column comments, retention clause JSON validation, and schema drift parity are verified directly by pgTAP, vocabularies.test.ts, docs:check, and schema:drift."
     ]
   },
   "model": {
-    "module": "formal/b07-transactions-schema/TransactionsSchema.tla",
-    "config": "formal/b07-transactions-schema/TransactionsSchema.cfg",
+    "module": "formal/b07-details-activities/DetailsActivities.tla",
+    "config": "formal/b07-details-activities/DetailsActivities.cfg",
     "dependencies": [],
     "bounds": [
-      "Two Spaces (s1, s2), two Accounts (a1 in s1 starting XXX, a2 in s2 starting USD), two known Currencies plus XXX, AuthDates {d1} and BookedDates {d2}, three Categories (cg global, c1 in s1, c2 in s2), one Provider id (p1), three runtime Roles (authenticated, nech_service, nech_jobs), and two Transaction slots (t1, t2)."
+      "Two Spaces (s1, s2), two Transactions (t1 in s1 GBP, t2 in s2 USD), up to two Splits per Transaction over bounded amounts {-10, -6, -4, 0}, two Import batches (b1, b2), two Activity slots (a1, a2), two actor kinds (user, system), one dedup key (k1), and two correlation ids (c1, c2)."
     ],
     "fairness": [],
     "invariants": [
       "TypeOK",
-      "EffectiveDateSound",
-      "CurrencyAndAccountBound",
-      "ProviderIdentityUnique",
-      "CategoryLineageValid",
-      "SelfAndCrossSpaceLinksRefused",
-      "AuthRoleNeverDeletes"
+      "SplitsSumAndCurrencySound",
+      "ActivityBandInvariants",
+      "ActivityDedupSound",
+      "AuditImmutableWhileSpaceAlive",
+      "ImportBatchesLiveUntilSpaceErased"
     ],
     "properties": []
   },
   "negative": {
-    "file": "formal/b07-transactions-schema/TransactionsSchema.tla",
-    "action": "InsertTxn",
-    "original": "  /\\ (ad # \"none\" \\/ bd # \"none\")",
-    "replacement": "  /\\ TRUE",
-    "defect": "Removing the non-empty date guard allows inserting a Transaction with neither authorized_date nor booked_date, leaving effective_date null.",
+    "file": "formal/b07-details-activities/DetailsActivities.tla",
+    "action": "CommitSplits",
+    "original": "     IN /\\ total = txnAmt[t]",
+    "replacement": "     IN /\\ TRUE",
+    "defect": "Removing the sum equality guard in CommitSplits permits committing Splits whose sum disagrees with the parent Transaction amount_minor.",
     "expect": {
       "kind": "invariant",
-      "name": "EffectiveDateSound"
+      "name": "SplitsSumAndCurrencySound"
     }
   },
   "limits": [
-    "Finite safety model verifies generated effective_date soundness, Account currency binding and immutability while rows exist, Provider identity uniqueness, same-Space or global Category lineage, same-Space non-self merged/superseded links, and authenticated never deleting rows.",
-    "PostgreSQL RLS policies, grants matrices, Realtime broadcast triggers, Space auth-user cascades, CHECK constraints, util.generate_transactions_fts, index definitions, purpose comments, retention clauses, and schema drift parity are verified directly by pgTAP, vocabularies.test.ts, docs:check, and schema:drift."
+    "Finite safety model checks deferred Split sum and currency soundness, Import batch non-destructive lifetime until Space erasure, Activity band/priority/status/actor invariants, partial-unique dedup soundness across notify and audit bands, and audit-band immutability while the Space exists.",
+    "PostgreSQL RLS policies, grants matrices, Realtime broadcast triggers, Tag expression uniqueness, Category lineage trigger, retention clauses, column purpose comments, and TypeScript runtime tests are verified directly by pgTAP, bun test, docs:check, and schema:drift."
   ]
 }
