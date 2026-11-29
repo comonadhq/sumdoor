@@ -1,4 +1,6 @@
 import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { NOT_ENABLED_REASONS, READ_REASONS } from "@nech/permissions/read";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
@@ -166,4 +168,19 @@ test("[control:T28-UI-MEMBERS] UI Read takes server reasons from permissions and
   expect(outputs[0]).not.toContain("needs_reauth");
   expect(outputs[1]).not.toContain("no_balance");
   expect(outputs[2]).not.toContain("provider_unsupported");
+});
+
+test("read.tsx does not call buttonVariants from a use-client module", () => {
+  const readSource = readFileSync(join(import.meta.dir, "read.tsx"), "utf8");
+  const isClientRead = /^\s*["']use client["']/.test(readSource);
+  if (!isClientRead) {
+    expect(readSource).not.toMatch(
+      /import\s+\{[^}]*\bbuttonVariants\b[^}]*\}\s+from\s+["']\.\/button["']/,
+    );
+    const variantsSource = readFileSync(
+      join(import.meta.dir, "..", "lib", "button-variants.ts"),
+      "utf8",
+    );
+    expect(variantsSource).not.toMatch(/^\s*["']use client["']/);
+  }
 });

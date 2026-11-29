@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
+import { buttonVariants } from "../lib/button-variants";
 import { cn, focusRing } from "../lib/utils";
 import type { Read, Reason } from "../read";
-import { Button, buttonVariants } from "./button";
+import { Button } from "./button";
 import { Popover, PopoverContent, PopoverTrigger } from "./popover";
 import { Skeleton } from "./skeleton";
 import { StatusChip, type StatusChipProps } from "./status-chip";
