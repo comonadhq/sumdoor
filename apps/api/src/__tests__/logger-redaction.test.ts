@@ -6,6 +6,7 @@ import * as Sentry from "@sentry/bun";
 import { Hono } from "hono";
 import { requestId } from "hono/request-id";
 import { doorError, logAndRedactUnhandled } from "../api/errors";
+import { createApp } from "../app";
 import { scrubSentryEvent, shouldInitSentry } from "../instrument";
 import {
   createApiLogger,
@@ -13,6 +14,8 @@ import {
   scrubSensitiveText,
   scrubSensitiveValue,
 } from "../logger";
+import { publicProcedure, router } from "../trpc/init";
+import { openDatabase } from "./harness";
 
 const PLANTED = {
   email: "alice.smith@example.com",
@@ -246,6 +249,84 @@ describe("Logger and Sentry redaction (B04/S1, DZ-81) [control:H-redaction]", ()
     } finally {
       capture.mockRestore();
       errLog.mockRestore();
+    }
+  });
+
+  test("scrubSentryEvent scrubs sensitive tag keys, transaction, logentry, mechanism.data, user.id, and relative URL fragments", () => {
+    const sample: Sentry.Event = {
+      transaction: `GET /v1/accounts/${PLANTED.email}`,
+      user: { id: PLANTED.email },
+      request: {
+        url: `/v1/accounts/${PLANTED.iban}#token=${PLANTED.nechToken}`,
+      },
+      logentry: {
+        message: `Paid ${PLANTED.currencyAmount} by ${PLANTED.email}`,
+        params: [PLANTED.iban, PLANTED.ipv4],
+      },
+      exception: {
+        values: [
+          {
+            type: "Error",
+            value: "Boom",
+            mechanism: {
+              type: "generic",
+              handled: true,
+              data: {
+                email: PLANTED.email,
+                amount_minor: PLANTED.minorAmount,
+              },
+            },
+          },
+        ],
+      },
+      tags: {
+        amount_minor: Number(PLANTED.minorAmount),
+        account_number: "654321",
+        requestId: "12345678-1234-4123-8123-123456789012",
+      },
+    };
+
+    const event = scrubSentryEvent(sample);
+    const serialized = JSON.stringify(event);
+    for (const secret of FORBIDDEN_LITERALS) {
+      expect(serialized).not.toContain(secret);
+    }
+    expect(serialized).not.toContain("654321");
+    expect(event.tags?.amount_minor).toBe("[REDACTED]");
+    expect(event.tags?.account_number).toBe("[REDACTED]");
+    expect(event.request?.url).not.toContain("#");
+    expect(event.tags?.requestId).toBe("12345678-1234-4123-8123-123456789012");
+  });
+
+  test("app.onError never logs raw REST path parameters when an unhandled error occurs", async () => {
+    const errLog = spyOn(console, "error").mockImplementation(() => {});
+    const capture = spyOn(Sentry, "captureException").mockImplementation(() => "event-id");
+    const db = openDatabase();
+    try {
+      const app = createApp({
+        database: db,
+        env: {},
+        router: router({ ok: publicProcedure.query(() => "ok") }),
+        logger: createApiLogger(
+          new Writable({
+            write(_chunk, _encoding, callback) {
+              callback();
+            },
+          }),
+        ),
+      }).get("/v1/accounts/:id", () => {
+        throw new Error(`Boom for ${PLANTED.email}`);
+      });
+
+      const res = await app.request(`/v1/accounts/${PLANTED.email}`);
+      expect(res.status).toBe(500);
+      const logged = errLog.mock.calls.map(([line]) => String(line)).join("\n");
+      expect(logged).not.toContain(PLANTED.email);
+      expect(logged).toContain('"/v1/accounts/:id"');
+    } finally {
+      capture.mockRestore();
+      errLog.mockRestore();
+      await db.$client.end();
     }
   });
 });

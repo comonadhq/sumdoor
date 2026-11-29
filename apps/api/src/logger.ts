@@ -90,6 +90,10 @@ const IPV6_PATTERN =
 const SENSITIVE_KEY_PATTERN =
   /^(?:email|authorization|cookie|set-cookie|token|apikey|api_key|accesstoken|access_token|refreshtoken|refresh_token|password|secret|amount|amount_minor|amountminor|balance|iban|accountnumber|account_number|sortcode|sort_code|ip|clientip|client_ip|remoteaddress|remote_addr|fly-client-ip|x-forwarded-for|x-real-ip|x-internal-key|x-api-key)$/i;
 
+export function isSensitiveKey(key: string): boolean {
+  return SENSITIVE_KEY_PATTERN.test(key);
+}
+
 export function scrubSensitiveText(input: string): string {
   return input
     .replace(BEARER_PATTERN, `Bearer ${REDACTED}`)

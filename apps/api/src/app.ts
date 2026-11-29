@@ -4,12 +4,13 @@ import type { McpToolCallEvent } from "@nech/mcp";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import { Hono } from "hono";
 import { requestId } from "hono/request-id";
+import { routePath } from "hono/route";
 import type { Logger } from "pino";
 import { refusal, refusalOfThrown } from "./api/errors";
 import { buildRegistry } from "./api/registry";
 import { createPrincipalResolver, jwksFrom } from "./api/resolve-principal";
 import { apiCors } from "./cors";
-import { createApiLogger, requestLoggerMiddleware } from "./logger";
+import { createApiLogger, requestLoggerMiddleware, scrubSensitiveText } from "./logger";
 import { type AuthVariables, bearerAuth } from "./rest/middleware/auth";
 import { restRouter } from "./rest/router";
 import { mcpRouter } from "./rest/routers/mcp";
@@ -89,9 +90,12 @@ export function createApp(deps: {
   const appUrl = rawAppUrl === undefined || rawAppUrl === "" ? DEFAULT_APP_URL : rawAppUrl;
   return new Hono<{ Variables: AuthVariables }>()
     .onError((error, c) => {
+      const safePath = c.req.path.startsWith("/trpc/")
+        ? scrubSensitiveText(c.req.path)
+        : scrubSensitiveText(routePath(c));
       const { status, body } = refusalOfThrown(error, {
         requestId: c.get("requestId"),
-        path: c.req.path,
+        path: safePath,
         type: c.req.method,
         principalKind: c.get("principal")?.kind ?? null,
       });

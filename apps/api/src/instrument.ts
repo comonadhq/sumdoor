@@ -1,5 +1,5 @@
 import * as Sentry from "@sentry/bun";
-import { scrubSensitiveText, scrubSensitiveValue } from "./logger";
+import { isSensitiveKey, scrubSensitiveText, scrubSensitiveValue } from "./logger";
 
 type SentryEnv = Readonly<{
   NODE_ENV?: string | undefined;
@@ -45,7 +45,7 @@ function scrubRequestUrl(rawUrl: string | undefined): string | undefined {
     parsed.hash = "";
     return scrubSensitiveText(parsed.toString());
   } catch {
-    return scrubSensitiveText(rawUrl.split("?")[0] ?? rawUrl);
+    return scrubSensitiveText(rawUrl.split(/[?#]/)[0] ?? rawUrl);
   }
 }
 
@@ -68,14 +68,47 @@ function scrubContexts(contexts: Sentry.Event["contexts"]): Sentry.Event["contex
   return out;
 }
 
+function scrubMechanismData(
+  data: Record<string, string | boolean> | undefined,
+): Record<string, string | boolean> | undefined {
+  if (data === undefined) return undefined;
+  const cleaned: Record<string, string | boolean> = {};
+  for (const [key, value] of Object.entries(data)) {
+    if (isSensitiveKey(key)) {
+      cleaned[key] = "[REDACTED]";
+    } else if (typeof value === "string") {
+      cleaned[key] = scrubSensitiveText(value);
+    } else {
+      cleaned[key] = value;
+    }
+  }
+  return cleaned;
+}
+
 // Source: B04/S1 (sendDefaultPii: false, scrubbing beforeSend, no Replay).
 export function scrubSentryEvent<T extends Sentry.Event>(event: T): T {
   const next: T = { ...event };
   if (typeof next.message === "string") {
     next.message = scrubSensitiveText(next.message);
   }
+  if (typeof next.transaction === "string") {
+    next.transaction = scrubSensitiveText(next.transaction);
+  }
+  if (next.logentry !== undefined) {
+    next.logentry = {
+      ...next.logentry,
+      message:
+        typeof next.logentry.message === "string"
+          ? scrubSensitiveText(next.logentry.message)
+          : next.logentry.message,
+      params: Array.isArray(next.logentry.params)
+        ? next.logentry.params.map((entry) => scrubSensitiveValue(entry))
+        : next.logentry.params,
+    };
+  }
   if (next.user !== undefined) {
-    next.user = next.user.id !== undefined ? { id: String(next.user.id) } : undefined;
+    next.user =
+      next.user.id !== undefined ? { id: scrubSensitiveText(String(next.user.id)) } : undefined;
   }
   if (next.request !== undefined) {
     next.request = {
@@ -97,6 +130,14 @@ export function scrubSentryEvent<T extends Sentry.Event>(event: T): T {
       values: next.exception.values.map((entry) => ({
         ...entry,
         value: typeof entry.value === "string" ? scrubSensitiveText(entry.value) : entry.value,
+        ...(entry.mechanism !== undefined
+          ? {
+              mechanism: {
+                ...entry.mechanism,
+                data: scrubMechanismData(entry.mechanism.data),
+              },
+            }
+          : {}),
       })),
     };
   }
@@ -114,7 +155,9 @@ export function scrubSentryEvent<T extends Sentry.Event>(event: T): T {
   if (next.tags !== undefined) {
     const cleanTags: Record<string, string | number | boolean> = {};
     for (const [key, value] of Object.entries(next.tags)) {
-      if (typeof value === "string") {
+      if (isSensitiveKey(key)) {
+        cleanTags[key] = "[REDACTED]";
+      } else if (typeof value === "string") {
         cleanTags[key] = scrubSensitiveText(value);
       } else if (typeof value === "number" || typeof value === "boolean") {
         cleanTags[key] = value;
