@@ -1,4 +1,5 @@
 import { Lockup } from "@nech/ui/brand";
+import { StatusChip } from "@nech/ui/components/status-chip";
 import Link from "next/link";
 
 export function SiteHeader() {
@@ -8,10 +9,11 @@ export function SiteHeader() {
         <Link
           href="/"
           aria-label="Nech home"
-          className="inline-flex items-center p-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="-ml-3 inline-flex items-center p-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           <Lockup />
         </Link>
+        <StatusChip variant="info" word="Coming soon" />
       </div>
     </header>
   );
