@@ -79,7 +79,7 @@ const BEARER_PATTERN = /\bBearer\s+\S+/gi;
 const NECH_TOKEN_PATTERN = /\bnech_(?:pat|at|rt|code)_[A-Za-z0-9_-]+\b/g;
 const JWT_PATTERN = /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g;
 const CURRENCY_AMOUNT_PATTERN =
-  /(?:[£$€]\s*\d[\d,]*(?:\.\d+)?|\b(?:GBP|USD|EUR|CAD)\s+\d[\d,]*(?:\.\d+)?\b|\b\d[\d,]*(?:\.\d+)?\s+(?:GBP|USD|EUR|CAD)\b)/g;
+  /(?:[£$€]\s*[+-]?\d[\d,]*(?:\.\d+)?|\b(?:GBP|USD|EUR|CAD)\s+[+-]?\d[\d,]*(?:\.\d+)?\b|[+-]?\b\d[\d,]*(?:\.\d+)?\s+(?:GBP|USD|EUR|CAD)\b)/g;
 const IBAN_PATTERN = /\b[A-Z]{2}\d{2}[A-Z0-9]{11,30}\b/g;
 const SORT_CODE_PATTERN = /\b\d{2}-\d{2}-\d{2}\b/g;
 const ACCOUNT_DIGITS_PATTERN = /(?<![0-9a-fA-F-])\b\d{8,19}\b(?![0-9a-fA-F-])/g;
@@ -88,7 +88,7 @@ const IPV6_PATTERN =
   /(?:\b(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4}\b|\b(?:[0-9a-f]{1,4}:){1,7}:[0-9a-f:]*(?=\s|$|[^\w:])|::(?:[0-9a-f]{1,4}:){0,5}[0-9a-f]{1,4}\b)/gi;
 
 const SENSITIVE_KEY_PATTERN =
-  /^(?:email|authorization|cookie|set-cookie|token|apikey|api_key|accesstoken|access_token|refreshtoken|refresh_token|password|secret|amount|amount_minor|amountminor|balance|iban|accountnumber|account_number|sortcode|sort_code|ip|clientip|client_ip|remoteaddress|remote_addr|fly-client-ip|x-forwarded-for|x-real-ip|x-internal-key|x-api-key)$/i;
+  /^(?:email|authorization|cookie|set-cookie|token|apikey|api_key|accesstoken|access_token|refreshtoken|refresh_token|password|secret|amount|.*_minor|.*minor|balance|iban|accountnumber|account_number|sortcode|sort_code|ip|clientip|client_ip|remoteaddress|remote_addr|fly-client-ip|x-forwarded-for|x-real-ip|x-internal-key|x-api-key)$/i;
 
 export function isSensitiveKey(key: string): boolean {
   return SENSITIVE_KEY_PATTERN.test(key);
@@ -114,32 +114,37 @@ export function scrubSensitiveValue(
 ): unknown {
   if (typeof value === "string") return scrubSensitiveText(value);
   if (value === null || typeof value !== "object") return value;
+  if (value instanceof Date) return value.toISOString();
   if (seen.has(value)) return REDACTED;
   seen.add(value);
-  if (value instanceof Error) {
-    const out: Record<string, unknown> = {
-      name: value.name,
-      message: scrubSensitiveText(value.message),
-    };
-    if (value.stack !== undefined) {
-      out.stack = scrubSensitiveText(value.stack);
+  try {
+    if (value instanceof Error) {
+      const out: Record<string, unknown> = {
+        name: value.name,
+        message: scrubSensitiveText(value.message),
+      };
+      if (value.stack !== undefined) {
+        out.stack = scrubSensitiveText(value.stack);
+      }
+      if (value.cause !== undefined) {
+        out.cause = scrubSensitiveValue(value.cause, seen);
+      }
+      for (const [key, entry] of Object.entries(value)) {
+        out[key] = SENSITIVE_KEY_PATTERN.test(key) ? REDACTED : scrubSensitiveValue(entry, seen);
+      }
+      return out;
     }
-    if (value.cause !== undefined) {
-      out.cause = scrubSensitiveValue(value.cause, seen);
+    if (Array.isArray(value)) {
+      return value.map((entry) => scrubSensitiveValue(entry, seen));
     }
+    const out: Record<string, unknown> = {};
     for (const [key, entry] of Object.entries(value)) {
       out[key] = SENSITIVE_KEY_PATTERN.test(key) ? REDACTED : scrubSensitiveValue(entry, seen);
     }
     return out;
+  } finally {
+    seen.delete(value);
   }
-  if (Array.isArray(value)) {
-    return value.map((entry) => scrubSensitiveValue(entry, seen));
-  }
-  const out: Record<string, unknown> = {};
-  for (const [key, entry] of Object.entries(value)) {
-    out[key] = SENSITIVE_KEY_PATTERN.test(key) ? REDACTED : scrubSensitiveValue(entry, seen);
-  }
-  return out;
 }
 
 function scrubSerializedJsonLine(line: string): string {

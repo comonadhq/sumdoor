@@ -119,6 +119,26 @@ describe("Logger and Sentry redaction (B04/S1, DZ-81) [control:H-redaction]", ()
     const cyclic: Record<string, unknown> = { email: PLANTED.email };
     cyclic.self = cyclic;
     expect(scrubSensitiveValue(cyclic)).toEqual({ email: "[REDACTED]", self: "[REDACTED]" });
+
+    const shared = { status: "ok" };
+    const stamp = new Date("2026-11-29T12:00:00.000Z");
+    expect(
+      scrubSensitiveValue({
+        first: shared,
+        second: shared,
+        at: stamp,
+        base_amount_minor: -4500,
+        fxSpreadMinor: 120,
+        note: "outflow £-1,234.56 or GBP -123.45",
+      }),
+    ).toEqual({
+      first: { status: "ok" },
+      second: { status: "ok" },
+      at: "2026-11-29T12:00:00.000Z",
+      base_amount_minor: "[REDACTED]",
+      fxSpreadMinor: "[REDACTED]",
+      note: "outflow [REDACTED] or [REDACTED]",
+    });
   });
 
   test("planted email, amount, account identifier, credential, and client IP reach zero Sentry beforeSend fields", () => {
