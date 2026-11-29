@@ -832,8 +832,8 @@ function checkPureImportSpecifier(
     violations.push(`${rel}: forbidden Node runtime import "${specifier}" in pure package`);
     return;
   }
-  if (specifier.startsWith("/") || specifier.startsWith("file:")) {
-    violations.push(`${rel}: forbidden absolute or file URL import "${specifier}" in pure package`);
+  if (specifier.startsWith("/") || /^[a-z][a-z0-9+.-]*:/i.test(specifier)) {
+    violations.push(`${rel}: forbidden URL or absolute import "${specifier}" in pure package`);
     return;
   }
   if (
@@ -842,6 +842,10 @@ function checkPureImportSpecifier(
     specifier.startsWith("./") ||
     specifier.startsWith("../")
   ) {
+    if (/(?:^|\/)[^/]+\.(?:test|test-d|spec)(?:\.(?:[mc]?[jt]s|[jt]sx))?$/.test(specifier)) {
+      violations.push(`${rel}: forbidden test-file import "${specifier}" in pure package`);
+      return;
+    }
     const resolvedTarget = resolve(dirname(filePath), specifier);
     const relFromPackageSrc = relative(resolve(packageSrcDir), resolvedTarget);
     if (
@@ -1116,6 +1120,14 @@ export function checkPurePackageHasNoIo(packageSrcDir: string): string[] {
           );
         } else {
           violations.push(`${rel}: forbidden dynamic import= reference in pure package`);
+        }
+        return;
+      }
+
+      if (node.type === "TSImportType") {
+        const spec = stringLiteralValue(node.source);
+        if (spec !== null) {
+          checkPureImportSpecifier(rel, filePath, packageSrcDir, spec, true, violations);
         }
         return;
       }
@@ -1639,6 +1651,23 @@ export function destr(obj: Record<string, unknown>, src: { a: number }) {
       "bad.ts: forbidden fetch reference in pure package",
       "bad.ts: forbidden fetch reference in pure package",
       "cjs.ts: forbidden fetch reference in pure package",
+    ]);
+
+    const plantedTestUrlAndImportType = plantFiles("nech-boundary-pure-url-import-type-", {
+      "bad.ts": `import { leak } from "./helper.test";
+import x from "data:text/javascript,export default 1";
+import y from "https://example.com/mod.js";
+export type DbRef = import("@nech/db/client").Db;
+export type FsStats = import("node:fs").Stats;
+export const refs = [leak, x, y];`,
+      "ok.ts": `export type FlowRef = import("@nech/db/vocabularies").FlowType;`,
+    });
+    expect(checkPurePackageHasNoIo(plantedTestUrlAndImportType)).toEqual([
+      'bad.ts: forbidden test-file import "./helper.test" in pure package',
+      'bad.ts: forbidden URL or absolute import "data:text/javascript,export default 1" in pure package',
+      'bad.ts: forbidden URL or absolute import "https://example.com/mod.js" in pure package',
+      'bad.ts: forbidden @nech/db import "@nech/db/client" in pure package',
+      'bad.ts: forbidden Node runtime import "node:fs" in pure package',
     ]);
   });
 
