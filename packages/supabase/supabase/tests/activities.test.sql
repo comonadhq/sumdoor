@@ -5,7 +5,7 @@ set search_path = extensions, public;
 grant usage on schema extensions to nech_api;
 grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
 
-select plan(79);
+select plan(80);
 
 select has_table('public', 'activities', 'public.activities exists');
 select columns_are(
@@ -320,7 +320,14 @@ select throws_ok(
   '42501', null,
   'space_isolation_activities: other User cannot insert into owner Space'
 );
+update public.activities set status = 'unread' where id = '83000000-0000-4000-8000-000000000001';
 reset role;
+
+select is(
+  (select status from public.activities where id = '83000000-0000-4000-8000-000000000001'),
+  'read',
+  'space_isolation_activities: other User update left owner notify-band row unchanged'
+);
 
 set local role anon;
 select throws_ok('select count(*) from public.activities', '42501', null,

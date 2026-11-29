@@ -321,10 +321,11 @@ describe("[control:B07-S3-ACTIVITIES-EMIT] emitNotice() and emit() on the databa
   });
 
   test("emit() admits platform and system actors under nech_service", async () => {
-    const keyBase = `svc-actor-${crypto.randomUUID()}`;
+    const systemKey = `svc-system-${crypto.randomUUID()}`;
+    const platformKey = `svc-platform-${crypto.randomUUID()}`;
 
     await helper.withRolledBackRole({ role: "nech_service" }, async (tx) => {
-      const results = await emit(
+      const systemResults = await emit(
         tx,
         {
           spaceId: personas.owner.spaceId,
@@ -332,15 +333,41 @@ describe("[control:B07-S3-ACTIVITIES-EMIT] emitNotice() and emit() on the databa
           door: "job",
           correlationId: "job-run-1",
         },
-        [{ event: "s3_fixture.notified", keyParts: [keyBase], payload: { ok: true } }],
+        [{ event: "s3_fixture.notified", keyParts: [systemKey], payload: { ok: true } }],
       );
-      expect(results[0]?.written).toBe(true);
+      expect(systemResults[0]?.written).toBe(true);
 
-      const rows = await tx.select().from(activities).where(eq(activities.dedupKey, keyBase));
-      expect(rows.length).toBe(1);
-      expect(rows[0]?.actorKind).toBe("system");
-      expect(rows[0]?.actorId).toBeNull();
-      expect(rows[0]?.userId).toBe(personas.owner.userId);
+      const systemRows = await tx
+        .select()
+        .from(activities)
+        .where(eq(activities.dedupKey, systemKey));
+      expect(systemRows.length).toBe(1);
+      expect(systemRows[0]?.actorKind).toBe("system");
+      expect(systemRows[0]?.actorId).toBeNull();
+      expect(systemRows[0]?.door).toBe("job");
+      expect(systemRows[0]?.userId).toBe(personas.owner.userId);
+
+      const platformResults = await emit(
+        tx,
+        {
+          spaceId: personas.owner.spaceId,
+          actorKind: "platform",
+          door: null,
+          correlationId: "admin-run-1",
+        },
+        [{ event: "s3_fixture.audited", keyParts: [platformKey], payload: { op: "admin" } }],
+      );
+      expect(platformResults[0]?.written).toBe(true);
+
+      const platformRows = await tx
+        .select()
+        .from(activities)
+        .where(eq(activities.dedupKey, platformKey));
+      expect(platformRows.length).toBe(1);
+      expect(platformRows[0]?.actorKind).toBe("platform");
+      expect(platformRows[0]?.actorId).toBeNull();
+      expect(platformRows[0]?.door).toBeNull();
+      expect(platformRows[0]?.userId).toBeNull();
     });
   });
 });
