@@ -331,7 +331,9 @@ function spawnCli(command: string[], cwd: string) {
       stdout: "pipe",
       stderr: "pipe",
       detached: process.platform !== "win32",
-      env: { ...process.env, NO_COLOR: "1" },
+      // Disable @napi-rs/keyring so the bundled CLI keeps its virtual require root instead of
+      // walking /home/runner.
+      env: { ...process.env, NO_COLOR: "1", SUPABASE_NO_KEYRING: "1" },
     });
   } catch (e) {
     throw new Error(

@@ -676,6 +676,26 @@ describe("check 1: the CLI as a child process", () => {
     expect(args).not.toContain("--yes");
   });
 
+  test("the CLI runs with SUPABASE_NO_KEYRING=1 even when unset or disabled by the caller", async () => {
+    const seen = join(scratch("nech-drift-cli-"), "env");
+    const cli = standIn(
+      `printf '%s|%s\\n' "\${NO_COLOR:-}" "\${SUPABASE_NO_KEYRING:-}" > "${seen}"; echo "No schema changes found"`,
+    );
+    const saved = process.env.SUPABASE_NO_KEYRING;
+    try {
+      delete process.env.SUPABASE_NO_KEYRING;
+      await declarativeCheck({ cli });
+      expect(readFileSync(seen, "utf8").trim()).toBe("1|1");
+
+      process.env.SUPABASE_NO_KEYRING = "0";
+      await declarativeCheck({ cli });
+      expect(readFileSync(seen, "utf8").trim()).toBe("1|1");
+    } finally {
+      if (saved === undefined) delete process.env.SUPABASE_NO_KEYRING;
+      else process.env.SUPABASE_NO_KEYRING = saved;
+    }
+  });
+
   test("every email template that config.toml names is in the scratch copy the CLI is given", async () => {
     const seen = join(scratch("nech-drift-cli-"), "templates");
     const outcome = await settle(() =>
