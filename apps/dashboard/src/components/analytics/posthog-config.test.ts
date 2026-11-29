@@ -47,10 +47,16 @@ describe("dashboardPostHogConfig [control:V-dashboard-analytics]", () => {
     });
   });
 
-  test("validates NEXT_PUBLIC_POSTHOG_HOST and rejects protocol-relative or non-http values", () => {
+  test("validates NEXT_PUBLIC_POSTHOG_HOST, preserving URL paths and rejecting unsafe relative paths", () => {
     expect(resolvePostHogHost("/relay")).toBe("/relay");
+    expect(resolvePostHogHost("/relay/")).toBe("/relay");
     expect(resolvePostHogHost("https://eu.i.posthog.com/")).toBe("https://eu.i.posthog.com");
+    expect(resolvePostHogHost("https://app.nech.ai/relay/")).toBe("https://app.nech.ai/relay");
+    expect(resolvePostHogHost("https://app.nech.ai/relay?x=1#y")).toBe("https://app.nech.ai/relay");
     expect(resolvePostHogHost("//evil.example")).toBe("/relay");
+    expect(resolvePostHogHost("/\\evil.example")).toBe("/relay");
+    expect(resolvePostHogHost("/relay?x=1")).toBe("/relay");
+    expect(resolvePostHogHost("/relay/../other")).toBe("/relay");
     expect(resolvePostHogHost("javascript:alert(1)")).toBe("/relay");
     expect(resolvePostHogHost("not-a-url")).toBe("/relay");
   });

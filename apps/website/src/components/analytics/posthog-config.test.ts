@@ -129,8 +129,12 @@ describe("websitePostHogConfig [control:V-website-cookieless]", () => {
   });
 
   test("validates host and app URLs and pins Fluid Compute in lhr1", () => {
+    expect(resolveWebsitePostHogHost("/relay/")).toBe("/relay");
     expect(resolveWebsitePostHogHost("//evil.example")).toBe("/relay");
+    expect(resolveWebsitePostHogHost("/\\evil.example")).toBe("/relay");
+    expect(resolveWebsitePostHogHost("/relay?x=1")).toBe("/relay");
     expect(resolveWebsitePostHogHost("https://eu.i.posthog.com/")).toBe("https://eu.i.posthog.com");
+    expect(resolveWebsitePostHogHost("https://nech.ai/relay/")).toBe("https://nech.ai/relay");
     expect(safeAppUrl(undefined)).toBe("https://app.nech.ai");
     expect(safeAppUrl("https://app.nech.ai/login")).toBe("https://app.nech.ai");
     expect(safeAppUrl("javascript:alert(1)")).toBe("https://app.nech.ai");

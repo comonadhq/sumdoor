@@ -2,6 +2,7 @@ import type { PostHogConfig } from "posthog-js";
 
 const DEFAULT_RELAY_HOST = "/relay";
 const EU_UI_HOST = "https://eu.posthog.com";
+const SAFE_RELATIVE_HOST_PATH = /^\/[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*$/;
 
 export type PostHogEnv = {
   readonly NEXT_PUBLIC_POSTHOG_KEY?: string | undefined;
@@ -16,16 +17,17 @@ export type DashboardPostHogInit = {
 export function resolvePostHogHost(raw: string | undefined): string {
   const value = raw?.trim() ?? "";
   if (value === "") return DEFAULT_RELAY_HOST;
-  if (value.startsWith("/") && !value.startsWith("//")) return value;
+  const trimmedPath = value.endsWith("/") && value.length > 1 ? value.replace(/\/+$/, "") : value;
+  if (SAFE_RELATIVE_HOST_PATH.test(trimmedPath)) return trimmedPath;
+  if (value.startsWith("/")) return DEFAULT_RELAY_HOST;
   try {
     const parsed = new URL(value);
-    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
-      return parsed.origin;
-    }
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return DEFAULT_RELAY_HOST;
+    const normalizedPath = parsed.pathname.replace(/\/+$/, "");
+    return normalizedPath === "" ? parsed.origin : `${parsed.origin}${normalizedPath}`;
   } catch {
     return DEFAULT_RELAY_HOST;
   }
-  return DEFAULT_RELAY_HOST;
 }
 
 export function dashboardPostHogConfig(env: PostHogEnv): DashboardPostHogInit | undefined {
