@@ -126,6 +126,11 @@
       "modelRefs": ["FreshDashboardWritesNoStorage"]
     },
     {
+      "path": "apps/dashboard/src/app/relay/[[...path]]/*",
+      "obligation": "V-relay-proxy",
+      "modelRefs": ["AnonymousRelayNeverPasses", "MfaPendingRelayNeverPasses"]
+    },
+    {
       "path": "apps/dashboard/src/components/analytics/*",
       "obligation": "V-dashboard-analytics",
       "modelRefs": ["FreshDashboardWritesNoStorage"]
@@ -159,6 +164,11 @@
       "path": "apps/website/src/app/*",
       "obligation": "V-website-cookieless",
       "modelRefs": ["FreshWebsiteWritesNoStorage", "OptedOutWebsiteNeverEmits"]
+    },
+    {
+      "path": "apps/website/src/app/relay/[[...path]]/*",
+      "obligation": "V-relay-proxy",
+      "modelRefs": ["FreshWebsiteWritesNoStorage"]
     },
     {
       "path": "apps/website/src/components/*",
@@ -345,8 +355,8 @@
     "deletionTest": "Deleting the relay proxy rule, PostHog config builders, cookieless notice, or apps/docs shell would break authenticated dashboard analytics routing, leak storage or capture before consent, or remove docs.nech.ai.",
     "alternatives": [
       {
-        "name": "Exempt /relay/ prefix in apps/dashboard/src/proxy.ts config.matcher",
-        "rejectedBecause": "AGENTS.md section 9 forbids prefix exemptions in config.matcher; routing /relay inside proxyRoute preserves session and MFA checks while passing authenticated calls directly to next.config.ts beforeFiles rewrites."
+        "name": "Exempt /relay/ prefix in apps/dashboard/src/proxy.ts config.matcher or use external next.config.ts rewrites",
+        "rejectedBecause": "AGENTS.md section 9 forbids prefix exemptions in config.matcher, and external Next.js beforeFiles rewrites forward same-origin Auth cookies upstream and discard rotated Set-Cookie headers; routing /relay inside proxyRoute into a header-scrubbing App Router handler preserves session and MFA checks while stripping cookies and authorization."
       },
       {
         "name": "Call posthog.opt_out_capturing() under cookieless_mode always",

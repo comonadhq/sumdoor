@@ -5,13 +5,18 @@
     "apps/docs/src/lib/origins.test.ts",
     "tooling/stack/app-ports.test.ts",
     "apps/dashboard/src/proxy.test.ts",
+    "apps/dashboard/src/app/relay/[[...path]]/relay.test.ts",
     "apps/dashboard/src/components/analytics/posthog-config.test.ts",
+    "apps/website/src/app/relay/[[...path]]/relay.test.ts",
     "apps/website/src/components/analytics/posthog-config.test.ts"
   ],
   "links": [
     { "criterion": "V-vercel-docs", "controls": ["V-vercel-docs"] },
     { "criterion": "V-docs-port", "controls": ["V-docs-port"] },
-    { "criterion": "V-relay-proxy", "controls": ["V-relay-proxy", "proxy-mfa"] },
+    {
+      "criterion": "V-relay-proxy",
+      "controls": ["V-relay-proxy", "proxy-mfa", "V-relay-headers", "V-website-relay-headers"]
+    },
     { "criterion": "V-dashboard-analytics", "controls": ["V-dashboard-analytics"] },
     { "criterion": "V-website-cookieless", "controls": ["V-website-cookieless"] }
   ],
