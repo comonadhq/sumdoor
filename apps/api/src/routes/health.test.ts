@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { openDatabase } from "../__tests__/harness";
-import { createHealthRouter } from "./health";
+import { createHealthRouter, pingDatabase } from "./health";
 
 describe("API health routes (B04/S1) [control:H-routes]", () => {
   test("GET /health answers 200 with service, status, and build SHA", async () => {
@@ -114,6 +114,79 @@ describe("API health routes (B04/S1) [control:H-routes]", () => {
       });
     } finally {
       await db.$client.end();
+    }
+  });
+
+  test("pingDatabase handles pre-aborted signals, rejecting cancel(), and Fly suspend CONNECTION_CLOSED reconnect", async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => {
+      unhandled.push(reason);
+    };
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      let createdOnPreAbort = 0;
+      const preAborted = new AbortController();
+      preAborted.abort();
+      await expect(
+        pingDatabase(
+          {
+            $client: () => {
+              createdOnPreAbort += 1;
+              return Object.assign(Promise.resolve([]), { cancel: () => undefined });
+            },
+          },
+          preAborted.signal,
+        ),
+      ).rejects.toThrow("probe_timeout");
+      expect(createdOnPreAbort).toBe(0);
+
+      let cancelCalled = 0;
+      const activeAbort = new AbortController();
+      const pending = pingDatabase(
+        {
+          $client: () => {
+            let rejectQuery: ((err: Error) => void) | undefined;
+            const promise = new Promise<never>((_resolve, reject) => {
+              rejectQuery = reject;
+            });
+            return Object.assign(promise, {
+              cancel: () => {
+                cancelCalled += 1;
+                rejectQuery?.(new Error("canceled"));
+                return Promise.reject(new Error("cancel_socket_unreachable"));
+              },
+            });
+          },
+        },
+        activeAbort.signal,
+      );
+      activeAbort.abort();
+      await expect(pending).rejects.toThrow("canceled");
+      await Bun.sleep(10);
+      expect(cancelCalled).toBe(1);
+      expect(unhandled).toEqual([]);
+
+      let attempts = 0;
+      await pingDatabase(
+        {
+          $client: () => {
+            attempts += 1;
+            if (attempts === 1) {
+              const dropped = Object.assign(new Error("connection dropped"), {
+                code: "CONNECTION_CLOSED",
+              });
+              return Object.assign(Promise.reject(dropped), { cancel: () => undefined });
+            }
+            return Object.assign(Promise.resolve([{ "?column?": 1 }]), {
+              cancel: () => undefined,
+            });
+          },
+        },
+        new AbortController().signal,
+      );
+      expect(attempts).toBe(2);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
     }
   });
 });

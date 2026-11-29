@@ -1,4 +1,4 @@
-import type { Database } from "@nech/db";
+import { type Database, withReconnect } from "@nech/db";
 import {
   dbProbe,
   type FetchLike,
@@ -9,6 +9,12 @@ import {
   triggerProbe,
 } from "@nech/health";
 import { Hono } from "hono";
+
+type CancelableQuery = PromiseLike<unknown> & { cancel(): unknown };
+
+export type PingDatabase = {
+  readonly $client: (strings: TemplateStringsArray) => CancelableQuery;
+};
 
 type HealthEnv = Readonly<{
   NECH_BUILD_SHA?: string | undefined;
@@ -27,21 +33,32 @@ function checksMap(results: readonly ProbeResult[]): Record<string, ProbeResult[
   return Object.fromEntries(results.map((result) => [result.name, result.status]));
 }
 
-async function pingDatabase(database: Database, signal: AbortSignal): Promise<void> {
-  const query = database.$client`select 1`;
-  const onAbort = () => {
-    query.cancel();
-  };
+function cancelSafely(query: CancelableQuery): void {
+  try {
+    void Promise.resolve(query.cancel()).catch(() => undefined);
+  } catch {
+    return;
+  }
+}
+
+async function pingOnce(database: PingDatabase, signal: AbortSignal): Promise<void> {
   if (signal.aborted) {
-    query.cancel();
     throw new Error("probe_timeout");
   }
+  const query = database.$client`select 1`;
+  const onAbort = () => {
+    cancelSafely(query);
+  };
   signal.addEventListener("abort", onAbort, { once: true });
   try {
     await query;
   } finally {
     signal.removeEventListener("abort", onAbort);
   }
+}
+
+export async function pingDatabase(database: PingDatabase, signal: AbortSignal): Promise<void> {
+  await withReconnect(() => pingOnce(database, signal));
 }
 
 export function createHealthRouter(deps: {
