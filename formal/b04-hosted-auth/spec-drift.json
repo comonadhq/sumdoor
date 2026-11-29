@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "specs": ["formal/b04-hosted-auth/contract.md"],
+  "tests": [
+    "tooling/auth/push-hosted-auth.test.ts",
+    "tooling/auth/mint-user.test.ts",
+    "tooling/stack/render.test.ts"
+  ],
+  "links": [
+    { "criterion": "V-hosted-auth", "controls": ["V-hosted-auth"] },
+    { "criterion": "V-mint-user", "controls": ["V-mint-user"] },
+    { "criterion": "V-auth-config", "controls": ["studio-empty"] }
+  ],
+  "exemptions": []
+}

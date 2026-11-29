@@ -2,12 +2,12 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type Run, type StackRepo, stackRepo } from "../stack/fixture";
+import { hostedTarget, parseCapabilities, parseMintArgs, USAGE } from "./mint-user";
 
 const MINT_USER = join(import.meta.dir, "mint-user.ts");
 const EMAIL = "minted@nech.localhost";
 const SECRET = "sb_secret_fixture";
 const USER_ID = "91d7e119-7065-449b-a94c-585fa7bb1c0f";
-const USAGE = "usage: bun tooling/auth/mint-user.ts --email <email>\n";
 const NO_LANE =
   "mint-user: .env names no lane stack this worktree rendered; run bun run stack:new <lane>\n";
 
@@ -35,6 +35,7 @@ const CREATED: Answer = {
 
 interface Worktree {
   readonly projectId?: string;
+  readonly dbPort?: number;
   readonly env: Readonly<Record<string, string>>;
 }
 
@@ -72,14 +73,15 @@ describe("bun tooling/auth/mint-user.ts", () => {
     repo.cleanup();
   });
 
-  const arrange = ({ projectId, env }: Worktree) => {
+  const arrange = ({ projectId, dbPort, env }: Worktree) => {
     const lane = env.NECH_STACK_LANE ?? "ops";
     if (projectId !== undefined) {
       const dir = join(repo.root, "packages/supabase/.stack", lane, "supabase");
       mkdirSync(dir, { recursive: true });
+      const dbBlock = dbPort !== undefined ? `\n[db]\nport = ${dbPort}\n` : "";
       writeFileSync(
         join(dir, "config.toml"),
-        `project_id = "${projectId}"\n\n[api]\nenabled = true\nport = ${lanePort}\n`,
+        `project_id = "${projectId}"\n\n[api]\nenabled = true\nport = ${lanePort}\n${dbBlock}`,
       );
     }
     const lines = Object.entries(env).map(([key, value]) => `${key}=${value}`);
@@ -102,7 +104,7 @@ describe("bun tooling/auth/mint-user.ts", () => {
     return { exitCode, stdout, stderr };
   };
 
-  test("creates a confirmed User on the worktree's lane stack and prints its id and email", async () => {
+  test("[control:V-mint-user] creates a confirmed User on the worktree's lane stack and prints its id and email", async () => {
     arrange({ projectId: "nech-ops", env: opsEnv() });
     expect(await mint(["--email", EMAIL])).toEqual({
       exitCode: 0,
@@ -140,10 +142,28 @@ describe("bun tooling/auth/mint-user.ts", () => {
   const refused: [string, () => Worktree, readonly string[], () => string][] = [
     ["no --email", () => ({ projectId: "nech-ops", env: opsEnv() }), [], () => USAGE],
     [
-      "a flag this Session does not build",
+      "an unknown flag",
+      () => ({ projectId: "nech-ops", env: opsEnv() }),
+      ["--email", EMAIL, "--unknown-flag"],
+      () => USAGE,
+    ],
+    [
+      "an invalid platform capability",
+      () => ({ projectId: "nech-ops", dbPort: 57022, env: opsEnv() }),
+      ["--email", EMAIL, "--platform-admin", "superadmin"],
+      () => 'mint-user: unknown platform capability "superadmin" (expected governance, support)\n',
+    ],
+    [
+      "a duplicate platform capability",
+      () => ({ projectId: "nech-ops", dbPort: 57022, env: opsEnv() }),
+      ["--email", EMAIL, "--platform-admin", "governance,governance"],
+      () => 'mint-user: duplicate platform capability "governance"\n',
+    ],
+    [
+      "--platform-admin when rendered config.toml has no [db] port",
       () => ({ projectId: "nech-ops", env: opsEnv() }),
       ["--email", EMAIL, "--platform-admin", "governance"],
-      () => USAGE,
+      () => "mint-user: lane ops's rendered config.toml has no [db] port for --platform-admin\n",
     ],
     [
       "the main checkout's .env, which names no lane",
@@ -203,4 +223,71 @@ describe("bun tooling/auth/mint-user.ts", () => {
       expect(received).toEqual([]);
     });
   }
+
+  test("parseCapabilities and parseMintArgs validate --platform-admin and --hosted", () => {
+    expect(parseCapabilities("governance,support")).toEqual({
+      ok: true,
+      capabilities: ["governance", "support"],
+    });
+    expect(parseCapabilities("")).toEqual({
+      ok: false,
+      problem: "mint-user: --platform-admin requires governance and/or support\n",
+    });
+    expect(parseMintArgs(["--email", EMAIL, "--platform-admin", "governance", "--hosted"])).toEqual(
+      {
+        ok: true,
+        email: EMAIL,
+        capabilities: ["governance"],
+        hosted: true,
+      },
+    );
+  });
+
+  test("hostedTarget refuses local URLs, non-https URLs, and missing DB URL for --platform-admin", () => {
+    expect(
+      hostedTarget(
+        { HOSTED_SUPABASE_URL: "http://auth.nech.ai", HOSTED_SUPABASE_SECRET_KEY: "sb_secret_x" },
+        false,
+      ).ok,
+    ).toBe(false);
+    expect(
+      hostedTarget(
+        {
+          HOSTED_SUPABASE_URL: "https://localhost:54821",
+          HOSTED_SUPABASE_SECRET_KEY: "sb_secret_x",
+        },
+        false,
+      ).ok,
+    ).toBe(false);
+    expect(
+      hostedTarget(
+        { HOSTED_SUPABASE_URL: "https://auth.nech.ai", HOSTED_SUPABASE_SECRET_KEY: "sb_secret_x" },
+        true,
+      ).ok,
+    ).toBe(false);
+    expect(
+      hostedTarget(
+        {
+          HOSTED_SUPABASE_URL: "https://auth.nech.ai",
+          HOSTED_SUPABASE_SECRET_KEY: "sb_secret_x",
+          HOSTED_SUPABASE_DB_URL: "postgresql://postgres:pw@127.0.0.1:54822/postgres",
+        },
+        true,
+      ).ok,
+    ).toBe(false);
+    const valid = hostedTarget(
+      {
+        HOSTED_SUPABASE_URL: "https://auth.nech.ai",
+        HOSTED_SUPABASE_SECRET_KEY: "sb_secret_x",
+        HOSTED_SUPABASE_DB_URL:
+          "postgresql://postgres:pw@aws-0-eu-west-2.pooler.supabase.com:5432/postgres",
+      },
+      true,
+    );
+    expect(valid.ok).toBe(true);
+    if (valid.ok) {
+      expect(valid.api.origin).toBe("https://auth.nech.ai");
+      expect(valid.dbSsl).toBe("require");
+    }
+  });
 });
