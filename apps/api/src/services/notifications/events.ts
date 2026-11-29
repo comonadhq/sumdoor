@@ -130,7 +130,7 @@ function validateEnvelope(envelope: ActivityEnvelope): string | null {
       return null;
     default: {
       const exhaustive: never = envelope;
-      return exhaustive;
+      throw new ActivityValidationError(`activities: unsupported actorKind ${String(exhaustive)}`);
     }
   }
 }
@@ -334,7 +334,7 @@ export async function emit(
       }
       default: {
         const exhaustive: never = item.spec;
-        return exhaustive;
+        throw new ActivityValidationError(`activities: unsupported band ${String(exhaustive)}`);
       }
     }
   }

@@ -44,7 +44,8 @@ function isValidPriority(spec: ActivitySpec): boolean {
       return Number.isInteger(spec.priority) && spec.priority >= 4 && spec.priority <= 10;
     default: {
       const exhaustive: never = spec;
-      return exhaustive;
+      void exhaustive;
+      return false;
     }
   }
 }
@@ -80,6 +81,12 @@ export function createActivityRegistry(): ActivityRegistry {
         const seenSpecs = new Set<string>();
         const normalizedSpecs: ActivitySpec[] = [];
         for (const spec of reg.activities) {
+          const activityType = spec.type.trim();
+          if (activityType === "" || activityType !== spec.type) {
+            throw new Error(
+              `activity registry: event "${eventName}" activity type "${spec.type}" must be non-empty and trimmed`,
+            );
+          }
           if (!allowedTypes.has(spec.type)) {
             throw new Error(
               `activity registry: event "${eventName}" references activity type "${spec.type}" outside the supplied tuple`,

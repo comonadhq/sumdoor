@@ -87,5 +87,24 @@ describe("activity handler registry", () => {
         },
       ]),
     ).toThrow('declares duplicate notify activity "fixture_warned"');
+
+    const untrimmedTypes = ["   ", " fixture_created "] as const;
+    expect(() =>
+      registry.register(untrimmedTypes, [
+        {
+          event: "fixture.blank_type",
+          activities: [{ type: "   ", band: "audit", priority: 4 }],
+        },
+      ]),
+    ).toThrow("must be non-empty and trimmed");
+
+    expect(() =>
+      registry.register(untrimmedTypes, [
+        {
+          event: "fixture.padded_type",
+          activities: [{ type: " fixture_created ", band: "audit", priority: 4 }],
+        },
+      ]),
+    ).toThrow("must be non-empty and trimmed");
   });
 });
