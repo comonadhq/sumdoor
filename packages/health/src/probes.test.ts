@@ -94,4 +94,44 @@ describe("packages/health probes [control:H-probes]", () => {
     expect(dbSlow?.status).toBe("not_available");
     expect(aborted).toBe(true);
   });
+
+  test("triggerProbe and resendProbe send Bearer authorization headers and cover 200 ok, non-JSON 401, and unset credentials", async () => {
+    const authHeaders: Array<{ readonly url: string; readonly auth: string | null }> = [];
+    const recordAuth =
+      (responseFactory: () => Response) => async (url: string, init?: RequestInit) => {
+        const headers = new Headers(init?.headers);
+        authHeaders.push({ url, auth: headers.get("authorization") });
+        return responseFactory();
+      };
+
+    const results = await runProbes([
+      triggerProbe(
+        "tr_live_secret",
+        recordAuth(() => new Response('{"data":[]}', { status: 200 })),
+      ),
+      triggerProbe(undefined, async () => new Response("ok", { status: 200 })),
+      resendProbe(
+        "re_full_access",
+        recordAuth(() => new Response('{"data":[]}', { status: 200 })),
+      ),
+      resendProbe(
+        "re_bad_text",
+        recordAuth(() => new Response("unauthorized", { status: 401 })),
+      ),
+      resendProbe("   ", async () => new Response("ok", { status: 200 })),
+    ]);
+
+    expect(results.map(({ name, status }) => ({ name, status }))).toEqual([
+      { name: "trigger", status: "ok" },
+      { name: "trigger", status: "not_configured" },
+      { name: "resend", status: "ok" },
+      { name: "resend", status: "not_available" },
+      { name: "resend", status: "not_configured" },
+    ]);
+    expect(authHeaders).toEqual([
+      { url: "https://api.trigger.dev/api/v1/runs?limit=1", auth: "Bearer tr_live_secret" },
+      { url: "https://api.resend.com/domains", auth: "Bearer re_full_access" },
+      { url: "https://api.resend.com/domains", auth: "Bearer re_bad_text" },
+    ]);
+  });
 });
