@@ -916,7 +916,7 @@ function markSubtreeHandled(root: unknown, handled: Set<AstNode>): void {
   });
 }
 
-function isValueIdentifierReference(node: AstNode, context: WalkContext): boolean {
+function isValueIdentifierReference(context: WalkContext): boolean {
   if (context.inTypeContext || context.inBindingPattern) return false;
   const { parent, parentKey } = context;
   if (parent === null) return false;
@@ -969,7 +969,6 @@ function isValueIdentifierReference(node: AstNode, context: WalkContext): boolea
   ) {
     return false;
   }
-  void node;
   return true;
 }
 
@@ -1253,7 +1252,7 @@ export function checkPurePackageHasNoIo(packageSrcDir: string): string[] {
         if (
           name !== null &&
           FORBIDDEN_VALUE_IDENTIFIERS.has(name) &&
-          isValueIdentifierReference(node, context)
+          isValueIdentifierReference(context)
         ) {
           violations.push(`${rel}: forbidden ${name} reference in pure package`);
         }
@@ -1300,7 +1299,9 @@ export const z = new Number("7.89");`,
       "bad.ts": `import { bigint as minorUnits, pgTable } from "drizzle-orm/pg-core";
 export const bad = pgTable("bad", { amountMinor: minorUnits("amount_minor", { mode: "number" }).notNull() });`,
     });
-    expect(checkMoneyThroughMinorUnits(plantedSpoofedMinorUnits).length).toBeGreaterThan(0);
+    expect(checkMoneyThroughMinorUnits(plantedSpoofedMinorUnits)).toEqual([
+      'bad.ts: *_minor column "amount_minor" must use minorUnits() from "../types", got bigint() from "drizzle-orm/pg-core"',
+    ]);
 
     const plantedAliasedBuilders = plantFiles("nech-boundary-money-alias-", {
       "bad.ts": `import { bigint as rawBigint, numeric as dec, pgTable } from "drizzle-orm/pg-core";
@@ -1309,14 +1310,30 @@ export const bad = pgTable("bad", {
   legacy: dec("legacy", { ${decimalOpts} }).notNull(),
 });`,
     });
-    expect(checkMoneyThroughMinorUnits(plantedAliasedBuilders)).toHaveLength(2);
+    expect(checkMoneyThroughMinorUnits(plantedAliasedBuilders)).toEqual([
+      'bad.ts: *_minor column "amount_minor" must use minorUnits(), got rawBigint()',
+      'bad.ts: forbidden numeric(10,2) money column "legacy"',
+    ]);
 
     const plantedCustomBuilder = plantFiles("nech-boundary-money-custom-", {
       "bad.ts": `import { customType, pgTable } from "drizzle-orm/pg-core";
 const badMoney = customType<{ data: number }>({ dataType: () => "bigint" });
 export const bad = pgTable("bad", { amountMinor: badMoney("amount_minor").notNull() });`,
     });
-    expect(checkMoneyThroughMinorUnits(plantedCustomBuilder).length).toBeGreaterThan(0);
+    expect(checkMoneyThroughMinorUnits(plantedCustomBuilder)).toEqual([
+      'bad.ts: *_minor column "amount_minor" must use minorUnits(), got badMoney()',
+    ]);
+
+    const plantedPrivateSchema = plantFiles("nech-boundary-money-private-schema-", {
+      "private.ts": `import { bigint, pgSchema } from "drizzle-orm/pg-core";
+const privateSchema = pgSchema("private");
+export const accountIdentifiersInPrivate = privateSchema.table("account_identifiers", {
+  amountMinor: bigint("amount_minor", { mode: "number" }).notNull(),
+});`,
+    });
+    expect(checkMoneyThroughMinorUnits(plantedPrivateSchema)).toEqual([
+      'private.ts: *_minor column "amount_minor" must use minorUnits(), got bigint()',
+    ]);
 
     const plantedOneArg = plantFiles("nech-boundary-money-one-arg-", {
       "bad.ts": `import { bigint, numeric, pgTable } from "drizzle-orm/pg-core";
@@ -1325,7 +1342,10 @@ export const bad = pgTable("bad", {
   legacy: numeric({ ${decimalOpts} }).notNull(),
 });`,
     });
-    expect(checkMoneyThroughMinorUnits(plantedOneArg)).toHaveLength(2);
+    expect(checkMoneyThroughMinorUnits(plantedOneArg)).toEqual([
+      'bad.ts: *_minor column "amount_minor" must use minorUnits(), got bigint()',
+      'bad.ts: forbidden numeric(10,2) money column "legacy"',
+    ]);
 
     const plantedParens = plantFiles("nech-boundary-money-parens-", {
       "bad.ts": `import { bigint, numeric, pgTable } from "drizzle-orm/pg-core";
@@ -1336,13 +1356,20 @@ export const bad = pgTable("bad", {
 export const x = (parseFloat)("1.23");
 export const y = (Number)("4.56");`,
     });
-    expect(checkMoneyThroughMinorUnits(plantedParens)).toHaveLength(4);
+    expect(checkMoneyThroughMinorUnits(plantedParens)).toEqual([
+      'bad.ts: *_minor column "amount_minor" must use minorUnits(), got bigint()',
+      'bad.ts: forbidden numeric(10,2) money column "legacy"',
+      "bad.ts: forbidden parseFloat() call in schema file",
+      "bad.ts: forbidden Number() conversion in schema file",
+    ]);
 
     const decimalLiteral = ["decimal(10", "2)"].join(", ");
     const plantedIndexLiteral = plantFiles("nech-boundary-money-index-", {
       "index.ts": `export const sqlType = "${decimalLiteral}";`,
     });
-    expect(checkMoneyThroughMinorUnits(plantedIndexLiteral).length).toBeGreaterThan(0);
+    expect(checkMoneyThroughMinorUnits(plantedIndexLiteral)).toEqual([
+      "index.ts: forbidden numeric(10,2) literal in schema file",
+    ]);
 
     const plantedTsWrappers = plantFiles("nech-boundary-money-ts-wrappers-", {
       "bad.ts": `import { bigint, numeric, pgTable } from "drizzle-orm/pg-core";
@@ -1459,13 +1486,21 @@ import { Database } from "bun:sqlite";
 import { file } from "bun";
 export const leaks = [readFile, lookup, waitTimeout, Database, file];`,
     });
-    expect(checkPurePackageHasNoIo(plantedNodeSubpathsAndBun)).toHaveLength(5);
+    expect(checkPurePackageHasNoIo(plantedNodeSubpathsAndBun)).toEqual([
+      'bad.ts: forbidden Node runtime import "fs/promises" in pure package',
+      'bad.ts: forbidden Node runtime import "dns/promises" in pure package',
+      'bad.ts: forbidden Node runtime import "timers/promises" in pure package',
+      'bad.ts: forbidden Bun runtime import "bun:sqlite" in pure package',
+      'bad.ts: forbidden Bun runtime import "bun" in pure package',
+    ]);
 
     const plantedRelativeEscape = plantFiles("nech-boundary-pure-escape-", {
       "nested/bad.ts": `import { db } from "../../../db/src/client";
 export const leak = db;`,
     });
-    expect(checkPurePackageHasNoIo(plantedRelativeEscape).length).toBeGreaterThan(0);
+    expect(checkPurePackageHasNoIo(plantedRelativeEscape)).toEqual([
+      'nested/bad.ts: forbidden relative import "../../../db/src/client" escaping pure package source directory',
+    ]);
 
     const plantedForbiddenPkgs = plantFiles("nech-boundary-pure-pkgs-", {
       "bad.ts": `import { createClient } from "@supabase/supabase-js";
@@ -1474,13 +1509,20 @@ import { task } from "@trigger.dev/sdk";
 import { request } from "undici";
 export const leaks = [createClient, sync, task, request];`,
     });
-    expect(checkPurePackageHasNoIo(plantedForbiddenPkgs)).toHaveLength(4);
+    expect(checkPurePackageHasNoIo(plantedForbiddenPkgs)).toEqual([
+      'bad.ts: forbidden import "@supabase/supabase-js" in pure package',
+      'bad.ts: forbidden import "@nech/banking" in pure package',
+      'bad.ts: forbidden import "@trigger.dev/sdk" in pure package',
+      'bad.ts: forbidden import "undici" in pure package',
+    ]);
 
     const plantedMjs = plantFiles("nech-boundary-pure-mjs-", {
       "helper.mjs": `import { readFile } from "fs/promises";
 export const leak = readFile;`,
     });
-    expect(checkPurePackageHasNoIo(plantedMjs).length).toBeGreaterThan(0);
+    expect(checkPurePackageHasNoIo(plantedMjs)).toEqual([
+      'helper.mjs: forbidden Node runtime import "fs/promises" in pure package',
+    ]);
 
     const plantedGlobalChains = plantFiles("nech-boundary-pure-globals-", {
       "bad.ts": `export function bad(url: string) {
@@ -1497,7 +1539,17 @@ export const leak = readFile;`,
   ];
 }`,
     });
-    expect(checkPurePackageHasNoIo(plantedGlobalChains).length).toBeGreaterThanOrEqual(9);
+    expect(checkPurePackageHasNoIo(plantedGlobalChains)).toEqual([
+      "bad.ts: forbidden Date.now() call in pure package",
+      "bad.ts: forbidden new Date() clock access in pure package",
+      "bad.ts: forbidden Math.random() call in pure package",
+      "bad.ts: forbidden process.env access in pure package",
+      "bad.ts: forbidden Bun.env access in pure package",
+      "bad.ts: forbidden performance.now() call in pure package",
+      "bad.ts: forbidden crypto.randomUUID() call in pure package",
+      "bad.ts: forbidden crypto.subtle access in pure package",
+      "bad.ts: forbidden fetch() call in pure package",
+    ]);
 
     const plantedDirectIo = plantFiles("nech-boundary-pure-direct-io-", {
       "bad.ts": `export function bad() {
@@ -1512,7 +1564,15 @@ export const leak = readFile;`,
   ];
 }`,
     });
-    expect(checkPurePackageHasNoIo(plantedDirectIo).length).toBeGreaterThanOrEqual(7);
+    expect(checkPurePackageHasNoIo(plantedDirectIo)).toEqual([
+      "bad.ts: forbidden Date() call in pure package",
+      "bad.ts: forbidden Bun.file() call in pure package",
+      "bad.ts: forbidden process.cwd() call in pure package",
+      "bad.ts: forbidden setTimeout() call in pure package",
+      "bad.ts: forbidden setInterval() call in pure package",
+      "bad.ts: forbidden new XMLHttpRequest() access in pure package",
+      "bad.ts: forbidden new WebSocket() access in pure package",
+    ]);
 
     const plantedAliasesAndDestructuring = plantFiles("nech-boundary-pure-aliases-", {
       "bad.ts": `export function bad(url: string) {
@@ -1526,9 +1586,17 @@ export const leak = readFile;`,
   return [env, now(), random(), gf(url), f(url), g(url), (fetch)(url), (Date).now(), maybeEnv];
 }`,
     });
-    expect(checkPurePackageHasNoIo(plantedAliasesAndDestructuring).length).toBeGreaterThanOrEqual(
-      9,
-    );
+    expect(checkPurePackageHasNoIo(plantedAliasesAndDestructuring)).toEqual([
+      "bad.ts: forbidden process reference in pure package",
+      "bad.ts: forbidden Date reference in pure package",
+      "bad.ts: forbidden Math.random destructuring in pure package",
+      "bad.ts: forbidden globalThis.fetch destructuring in pure package",
+      "bad.ts: forbidden fetch reference in pure package",
+      "bad.ts: forbidden fetch access in pure package",
+      "bad.ts: forbidden process.env access in pure package",
+      "bad.ts: forbidden fetch() call in pure package",
+      "bad.ts: forbidden Date.now() call in pure package",
+    ]);
 
     const plantedSafeProperties = plantFiles("nech-boundary-pure-safe-props-", {
       "ok.ts": `export function ok(input: { readonly fetch: number; readonly process: number }) {
