@@ -43,10 +43,7 @@ function SheetOverlay({ className, ...props }: SheetOverlayProps) {
   return (
     <DrawerBackdrop
       data-slot="drawer-backdrop"
-      className={cn(
-        "fixed inset-0 z-50 m-0 size-auto border-0 bg-overlay p-0 data-hidden:hidden",
-        className,
-      )}
+      className={cn("fixed inset-0 z-50 m-0 size-auto border-0 bg-overlay p-0", className)}
       {...props}
     />
   );
@@ -74,7 +71,7 @@ function SheetContent({
       <DrawerContent
         data-slot="drawer-content"
         className={cn(
-          "relative flex flex-col gap-4 rounded-md border border-border bg-popover text-popover-foreground shadow-sheet outline-none data-[side=bottom]:h-auto data-[side=bottom]:w-full data-[side=left]:h-full data-[side=left]:w-full data-[side=right]:h-full data-[side=right]:w-full data-[side=top]:h-auto data-[side=top]:w-full data-[side=left]:md:w-sheet data-[side=right]:md:w-sheet",
+          "relative flex w-full flex-col gap-4 rounded-md border border-border bg-popover text-popover-foreground shadow-sheet outline-none data-[side=bottom]:h-auto data-[side=left]:h-full data-[side=right]:h-full data-[side=top]:h-auto data-[side=left]:md:w-sheet data-[side=right]:md:w-sheet",
           className,
         )}
         {...props}

@@ -91,6 +91,8 @@ test.describe("dashboard shell", { tag: "@lane:spine" }, () => {
     await page.getByTestId("mobile-menu-trigger").click();
     const navSheet = page.getByRole("dialog");
     await expect(navSheet).toBeVisible();
+    const navBox = await navSheet.boundingBox();
+    expect(navBox?.width).toBeCloseTo(288, 0);
     await navSheet.getByRole("link", { name: "Settings" }).click();
     await page.waitForURL(/\/settings/);
 
