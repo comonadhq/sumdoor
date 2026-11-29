@@ -745,9 +745,16 @@ function checkPureImportSpecifier(
   }
 }
 
-const GLOBAL_CONTAINERS = new Set(["globalThis", "window", "self"]);
+const GLOBAL_CONTAINERS = new Set(["globalThis", "window", "self", "global"]);
 
 const FORBIDDEN_VALUE_IDENTIFIERS = new Set([
+  "globalThis",
+  "window",
+  "self",
+  "eval",
+  "Function",
+  "crypto",
+  "performance",
   "fetch",
   "process",
   "Bun",
@@ -765,6 +772,7 @@ const FORBIDDEN_VALUE_IDENTIFIERS = new Set([
 
 const FORBIDDEN_CONSTRUCTORS = new Set([
   "Date",
+  "Function",
   "XMLHttpRequest",
   "WebSocket",
   "EventSource",
@@ -865,9 +873,11 @@ function isValueIdentifierReference(node: AstNode, context: WalkContext): boolea
   return true;
 }
 
-function checkDestructuredPattern(
+function checkNestedObjectPattern(
   rel: string,
   pattern: unknown,
+  containerLabel: string,
+  containerKind: "global" | "Math" | "Number" | "performance" | "crypto",
   init: unknown,
   handled: Set<AstNode>,
   violations: string[],
@@ -881,40 +891,68 @@ function checkDestructuredPattern(
     return;
   }
 
-  const properties = unwrappedPattern.properties;
-  const checkKeys = (containerLabel: string, isForbiddenKey: (key: string) => boolean): void => {
-    for (const prop of properties) {
-      if (!isNode(prop)) continue;
-      if (prop.type === "RestElement") {
-        violations.push(`${rel}: forbidden destructuring of ${containerLabel} in pure package`);
+  for (const prop of unwrappedPattern.properties) {
+    if (!isNode(prop)) continue;
+    if (prop.type === "RestElement") {
+      violations.push(`${rel}: forbidden destructuring of ${containerLabel} in pure package`);
+      markSubtreeHandled(init, handled);
+      continue;
+    }
+    if (prop.type !== "Property") continue;
+    const key = propertyName(prop.key, prop.computed === true);
+    if (key === null) continue;
+
+    if (containerKind === "global") {
+      if (FORBIDDEN_VALUE_IDENTIFIERS.has(key) || GLOBAL_CONTAINERS.has(key)) {
+        violations.push(`${rel}: forbidden ${containerLabel}.${key} destructuring in pure package`);
         markSubtreeHandled(init, handled);
         continue;
       }
-      if (prop.type === "Property") {
-        const key = propertyName(prop.key, prop.computed === true);
-        if (key !== null && isForbiddenKey(key)) {
-          violations.push(
-            `${rel}: forbidden ${containerLabel}.${key} destructuring in pure package`,
-          );
-          markSubtreeHandled(init, handled);
-        }
+      if (key === "Math" || key === "Number") {
+        checkNestedObjectPattern(
+          rel,
+          prop.value,
+          `${containerLabel}.${key}`,
+          key,
+          init,
+          handled,
+          violations,
+        );
       }
+      continue;
     }
-  };
 
+    const forbidden =
+      (containerKind === "Math" && key === "random") ||
+      (containerKind === "Number" && key === "parseFloat") ||
+      (containerKind === "performance" && key === "now") ||
+      (containerKind === "crypto" && FORBIDDEN_CRYPTO_MEMBERS.has(key));
+    if (forbidden) {
+      violations.push(`${rel}: forbidden ${containerLabel}.${key} destructuring in pure package`);
+      markSubtreeHandled(init, handled);
+    }
+  }
+}
+
+function checkDestructuredPattern(
+  rel: string,
+  pattern: unknown,
+  init: unknown,
+  handled: Set<AstNode>,
+  violations: string[],
+): void {
   if (isGlobalContainerChain(init)) {
-    checkKeys("globalThis", (key) => FORBIDDEN_VALUE_IDENTIFIERS.has(key));
+    const raw = rawMemberPath(init);
+    const label = raw?.[0] ?? "globalThis";
+    checkNestedObjectPattern(rel, pattern, label, "global", init, handled, violations);
     return;
   }
 
   const initPath = normalizedGlobalPath(init);
-  if (initPath === null) return;
-  if (initPath.length === 1 && initPath[0] === "Math") {
-    checkKeys("Math", (key) => key === "random");
-  } else if (initPath.length === 1 && initPath[0] === "performance") {
-    checkKeys("performance", (key) => key === "now");
-  } else if (initPath.length === 1 && initPath[0] === "crypto") {
-    checkKeys("crypto", (key) => FORBIDDEN_CRYPTO_MEMBERS.has(key));
+  if (initPath === null || initPath.length !== 1) return;
+  const root = initPath[0];
+  if (root === "Math" || root === "Number" || root === "performance" || root === "crypto") {
+    checkNestedObjectPattern(rel, pattern, root, root, init, handled, violations);
   }
 }
 
@@ -1001,8 +1039,19 @@ export function checkPurePackageHasNoIo(packageSrcDir: string): string[] {
         return;
       }
 
-      if (node.type === "AssignmentExpression") {
+      if (node.type === "AssignmentExpression" || node.type === "AssignmentPattern") {
         checkDestructuredPattern(rel, node.left, node.right, handledExpressions, violations);
+        return;
+      }
+
+      if (node.type === "MetaProperty") {
+        if (handledExpressions.has(node)) return;
+        const meta = identifierName(node.meta);
+        const prop = identifierName(node.property);
+        if (meta === "import" && prop === "meta") {
+          violations.push(`${rel}: forbidden import.meta access in pure package`);
+          markSubtreeHandled(node, handledExpressions);
+        }
         return;
       }
 
@@ -1039,7 +1088,11 @@ export function checkPurePackageHasNoIo(packageSrcDir: string): string[] {
           first === "Bun" ||
           first === "process" ||
           (path.length === 1 &&
-            (first === "setTimeout" || first === "setInterval" || first === "setImmediate")) ||
+            (first === "eval" ||
+              first === "Function" ||
+              first === "setTimeout" ||
+              first === "setInterval" ||
+              first === "setImmediate")) ||
           (path.length === 2 && first === "performance" && second === "now") ||
           (path.length === 2 && first === "Math" && second === "random") ||
           (first === "crypto" && second !== undefined && FORBIDDEN_CRYPTO_MEMBERS.has(second))
@@ -1066,12 +1119,6 @@ export function checkPurePackageHasNoIo(packageSrcDir: string): string[] {
 
       if (node.type === "MemberExpression") {
         if (handledExpressions.has(node)) return;
-        const prop = propertyName(node.property, node.computed === true);
-        if (isNode(node.object) && node.object.type === "MetaProperty" && prop === "env") {
-          violations.push(`${rel}: forbidden import.meta.env access in pure package`);
-          markSubtreeHandled(node, handledExpressions);
-          return;
-        }
         const path = normalizedGlobalPath(node);
         if (path === null) return;
         const [first, second] = path;
@@ -1081,6 +1128,7 @@ export function checkPurePackageHasNoIo(packageSrcDir: string): string[] {
           first === "Date" ||
           (path.length === 1 && first !== undefined && FORBIDDEN_VALUE_IDENTIFIERS.has(first)) ||
           (first === "Math" && second === "random") ||
+          (first === "Number" && second === "parseFloat") ||
           (first === "performance" && second === "now") ||
           (first === "crypto" && second !== undefined && FORBIDDEN_CRYPTO_MEMBERS.has(second))
         ) {
@@ -1359,6 +1407,65 @@ export const leak = readFile;`,
       "bad.ts: forbidden crypto.randomUUID() call in pure package",
       "bad.ts: forbidden performance.now() call in pure package",
     ]);
+
+    const plantedGlobalAndDynamic = plantFiles("nech-boundary-pure-global-dyn-", {
+      "bad.ts": `export function bad(url: string, key: string) {
+  const { fetch: gf } = global;
+  const { Math: { random: rnd } } = global;
+  const g = globalThis;
+  const c = crypto;
+  const p = performance;
+  const m = import.meta;
+  const pf = Number.parseFloat;
+  const { parseFloat: pf2 } = Number;
+  return [
+    gf(url),
+    rnd(),
+    global.fetch(url),
+    global.process.env,
+    g,
+    globalThis[key],
+    c,
+    p,
+    m,
+    import.meta.require("node:fs"),
+    pf("1.2"),
+    pf2("3.4"),
+    eval("1+1"),
+    Function("return 1")(),
+    new Function("return 2")(),
+  ];
+}
+export function defaults({ fetch: f } = globalThis, { random: r } = Math) {
+  return [f, r];
+}`,
+    });
+    expect(checkPurePackageHasNoIo(plantedGlobalAndDynamic)).toEqual([
+      "bad.ts: forbidden global.fetch destructuring in pure package",
+      "bad.ts: forbidden global.Math.random destructuring in pure package",
+      "bad.ts: forbidden globalThis reference in pure package",
+      "bad.ts: forbidden crypto reference in pure package",
+      "bad.ts: forbidden performance reference in pure package",
+      "bad.ts: forbidden import.meta access in pure package",
+      "bad.ts: forbidden Number.parseFloat access in pure package",
+      "bad.ts: forbidden Number.parseFloat destructuring in pure package",
+      "bad.ts: forbidden fetch() call in pure package",
+      "bad.ts: forbidden process.env access in pure package",
+      "bad.ts: forbidden globalThis reference in pure package",
+      "bad.ts: forbidden import.meta access in pure package",
+      "bad.ts: forbidden eval() call in pure package",
+      "bad.ts: forbidden Function() call in pure package",
+      "bad.ts: forbidden new Function() access in pure package",
+      "bad.ts: forbidden globalThis.fetch destructuring in pure package",
+      "bad.ts: forbidden Math.random destructuring in pure package",
+    ]);
+
+    const plantedLocalGlobalParam = plantFiles("nech-boundary-pure-local-global-", {
+      "ok.ts": `export function ok(global: boolean) {
+  return global ? 1 : 0;
+}`,
+    });
+    expect(checkPurePackageHasNoIo(plantedLocalGlobalParam)).toEqual([]);
   });
 
   test("context-map.md §5 marks both B07/S4 boundary rules active and @nech/ledger/fingerprint resolves from apps/api", () => {
