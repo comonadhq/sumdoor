@@ -128,6 +128,18 @@ describe("proxyRoute", () => {
       pathname: "/en-GB/verify",
     });
   });
+
+  test("passes signed-in PostHog /relay requests without locale prefix and gates unauthenticated or MFA-pending calls [control:V-relay-proxy]", () => {
+    expect(proxyRoute(new URL("/relay/e/", ORIGIN), false)).toEqual({
+      kind: "sign-in",
+      next: "/relay/e/",
+    });
+    expect(proxyRoute(new URL("/relay/e/", ORIGIN), true, true)).toEqual({
+      kind: "mfa",
+      next: "/relay/e/",
+    });
+    expect(proxyRoute(new URL("/relay/e/", ORIGIN), true, false)).toEqual({ kind: "pass" });
+  });
 });
 
 describe("proxy", () => {

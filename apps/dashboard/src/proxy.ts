@@ -26,6 +26,7 @@ export function proxyRoute(url: RequestPath, isSignedIn: boolean, needsMfa = fal
   if (isSignedIn && needsMfa && !PUBLIC_PAGES.has(page)) {
     return { kind: "mfa", next: `${url.pathname}${url.search}` };
   }
+  if (first === "relay") return { kind: "pass" };
   if (isPrefixed) return { kind: "pass" };
   return {
     kind: "rewrite",

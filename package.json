@@ -19,16 +19,21 @@
       "@trpc/server": "11.19.0",
       "@trpc/tanstack-react-query": "11.19.0",
       "@types/bun": "1.4.2",
+      "@types/mdx": "2.0.14",
       "@types/node": "24.19.1",
       "@types/react": "19.3.0",
       "@types/react-dom": "19.3.0",
       "@ui-sdk/core": "0.1.0-beta.20",
       "@ui-sdk/react": "0.1.0-beta.20",
+      "@vercel/config": "0.15.1",
       "class-variance-authority": "0.7.1",
       "clsx": "2.1.1",
       "commander": "15.1.0",
       "drizzle-kit": "0.31.11",
       "drizzle-orm": "0.45.3",
+      "fumadocs-core": "16.19.7",
+      "fumadocs-mdx": "15.6.4",
+      "fumadocs-ui": "16.19.7",
       "geist": "1.7.2",
       "hono": "4.13.13",
       "jose": "6.2.12",
@@ -40,6 +45,7 @@
       "oxc-parser": "0.153.0",
       "pino": "10.4.0",
       "postgres": "3.4.9",
+      "posthog-js": "1.455.4",
       "react": "19.3.0",
       "react-dom": "19.3.0",
       "react-is": "19.3.0",
@@ -49,7 +55,7 @@
       "tailwindcss": "4.3.3",
       "typescript": "7.0.2",
       "use-intl": "4.14.10",
-      "zod": "4.6.5"
+      "zod": "4.6.7"
     }
   },
   "scripts": {

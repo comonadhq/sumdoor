@@ -164,6 +164,7 @@ describe("renderEnv", () => {
         "NECH_CORS_ORIGINS=http://localhost:3511",
         "NECH_WEBSITE_PORT=3510",
         "NECH_DASHBOARD_PORT=3511",
+        "NECH_DOCS_PORT=3513",
         "NEXT_PUBLIC_API_URL=http://localhost:3512",
         "",
       ].join("\n"),

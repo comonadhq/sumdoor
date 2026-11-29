@@ -4,6 +4,7 @@ import { GeistSans } from "geist/font/sans";
 import type { Metadata } from "next";
 import { ThemeProvider } from "next-themes";
 import type { ReactNode } from "react";
+import { WebsitePostHogProvider } from "../components/analytics/posthog-provider";
 import { SiteFooter } from "../components/footer";
 import { SiteHeader } from "../components/header";
 
@@ -50,6 +51,7 @@ export default function RootLayout({ children }: { readonly children: ReactNode 
           enableSystem
           disableTransitionOnChange
         >
+          <WebsitePostHogProvider />
           <SiteHeader />
           <div className="flex-1">{children}</div>
           <SiteFooter />

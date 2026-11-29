@@ -39,16 +39,18 @@ The licence is confirmed from the installed package by the block named in the la
 ### 2.2 Dependency licences (generated)
 
 <!-- licenses:begin -->
-_Rendered by `bun tooling/licenses.ts --write` from `bun.lock` and an all-platform install of it; never edited by hand. Counted: the 210 packages reachable from the `dependencies` of `apps/*`, production dependencies only, transitively; Nech's own packages — its workspaces and the `file:` sources under `tooling/stubs/` — are walked through and never counted._
+_Rendered by `bun tooling/licenses.ts --write` from `bun.lock` and an all-platform install of it; never edited by hand. Counted: the 446 packages reachable from the `dependencies` of `apps/*`, production dependencies only, transitively; Nech's own packages — its workspaces and the `file:` sources under `tooling/stubs/` — are walked through and never counted._
 
 | Licence | Packages |
 |---|---|
-| MIT | 140 |
-| Apache-2.0 | 42 |
-| ISC | 15 |
-| BSD-3-Clause | 5 |
+| MIT | 366 |
+| Apache-2.0 | 44 |
+| ISC | 20 |
+| BSD-3-Clause | 6 |
 | Unlicense | 2 |
 | (Apache-2.0 AND BSD-3-Clause) | 1 |
+| (Apache-2.0 AND MIT) | 1 |
+| (MPL-2.0 OR Apache-2.0) | 1 |
 | 0BSD | 1 |
 | BSD-2-Clause | 1 |
 | CC-BY-4.0 | 1 |
@@ -93,15 +95,19 @@ Shipped packages outside MIT, ISC, BSD-2-Clause, BSD-3-Clause, 0BSD, CC0-1.0 and
 | `caniuse-lite` | CC-BY-4.0 |
 | `class-variance-authority` | Apache-2.0 |
 | `detect-libc` | Apache-2.0 |
+| `dompurify` | (MPL-2.0 OR Apache-2.0) |
 | `drizzle-orm` | Apache-2.0 |
 | `geist` | OFL-1.1 |
 | `import-in-the-middle` | Apache-2.0 |
+| `posthog-js` | (Apache-2.0 AND MIT) |
 | `prom-client` | Apache-2.0 |
 | `semifies` | Apache-2.0 |
 | `typescript` | Apache-2.0 |
 | `victory-vendor` | MIT AND ISC AND BSD-3-Clause |
+| `web-vitals` | Apache-2.0 |
+| `zbsearch` | Apache-2.0 |
 
-Not counted: 54 platform-specific binary packages (`os`/`cpu`-restricted in `bun.lock`); a deployment installs only its own platform's, and the check judges every one of them.
+Not counted: 92 platform-specific binary packages (`os`/`cpu`-restricted in `bun.lock`); a deployment installs only its own platform's, and the check judges every one of them.
 <!-- licenses:end -->
 
 ### 2.3 Data sources and services

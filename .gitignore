@@ -22,3 +22,4 @@ test-results/
 .playwright-mcp/
 next-env.d.ts
 storybook-static/
+.source/

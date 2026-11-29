@@ -6,6 +6,7 @@
   "include": [
     "next-env.d.ts",
     "next.config.ts",
+    "vercel.ts",
     "playwright.config.ts",
     "e2e/**/*.ts",
     "src/**/*.ts",

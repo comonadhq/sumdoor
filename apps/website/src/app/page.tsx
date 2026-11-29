@@ -108,10 +108,10 @@ export default function HomePage() {
           </div>
 
           <div className="grid divide-y divide-border lg:grid-cols-12 lg:divide-x lg:divide-y-0">
-            <ul className="divide-y divide-border lg:col-span-7">
+            <ul className="min-w-0 divide-y divide-border lg:col-span-7">
               {DOORS.map((door) => (
                 <li key={door.surface} className="flex flex-col gap-1 px-4 py-3.5">
-                  <div className="flex items-baseline justify-between gap-3">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
                     <span className="text-sm font-medium text-foreground">{door.surface}</span>
                     <code className="font-mono text-xs tabular-nums text-muted-foreground">
                       {door.route}
@@ -122,8 +122,8 @@ export default function HomePage() {
               ))}
             </ul>
 
-            <div className="flex flex-col justify-between gap-4 bg-background p-4 lg:col-span-5">
-              <div className="flex items-center justify-between border-b border-border pb-2.5">
+            <div className="flex min-w-0 flex-col justify-between gap-4 bg-background p-4 lg:col-span-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2.5">
                 <code className="font-mono text-xs text-foreground">$ nech status --json</code>
                 <span className="font-mono text-2xs text-muted-foreground">application/json</span>
               </div>

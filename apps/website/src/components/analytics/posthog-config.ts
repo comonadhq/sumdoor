@@ -1,0 +1,93 @@
+import type { PostHogConfig } from "posthog-js";
+
+export const OPT_OUT_STORAGE_KEY = "nech_web_analytics_opt_out";
+export const OPT_OUT_EVENT = "nech:web-analytics-opt-out";
+const DEFAULT_RELAY_HOST = "/relay";
+const DEFAULT_APP_URL = "https://app.nech.ai";
+const EU_UI_HOST = "https://eu.posthog.com";
+
+export type WebsitePostHogEnv = {
+  readonly NEXT_PUBLIC_POSTHOG_KEY?: string | undefined;
+  readonly NEXT_PUBLIC_POSTHOG_HOST?: string | undefined;
+};
+
+export type WebsitePostHogInit = {
+  readonly key: string;
+  readonly options: Partial<PostHogConfig>;
+};
+
+export type StorageLike = {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem(key: string): void;
+};
+
+export function resolveWebsitePostHogHost(raw: string | undefined): string {
+  const value = raw?.trim() ?? "";
+  if (value === "") return DEFAULT_RELAY_HOST;
+  if (value.startsWith("/") && !value.startsWith("//")) return value;
+  try {
+    const parsed = new URL(value);
+    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+      return parsed.origin;
+    }
+  } catch {
+    return DEFAULT_RELAY_HOST;
+  }
+  return DEFAULT_RELAY_HOST;
+}
+
+export function safeAppUrl(raw: string | undefined): string {
+  const value = raw?.trim() ?? "";
+  if (value === "") return DEFAULT_APP_URL;
+  try {
+    const parsed = new URL(value);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return DEFAULT_APP_URL;
+    return parsed.origin;
+  } catch {
+    return DEFAULT_APP_URL;
+  }
+}
+
+export function readWebsiteOptOut(storage: StorageLike | null): boolean {
+  if (storage === null) return false;
+  try {
+    return storage.getItem(OPT_OUT_STORAGE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function writeWebsiteOptOut(storage: StorageLike | null, optedOut: boolean): void {
+  if (storage === null) return;
+  try {
+    if (optedOut) {
+      storage.setItem(OPT_OUT_STORAGE_KEY, "1");
+    } else {
+      storage.removeItem(OPT_OUT_STORAGE_KEY);
+    }
+  } catch {}
+}
+
+export function websitePostHogConfig(
+  env: WebsitePostHogEnv,
+  isOptedOut: () => boolean,
+): WebsitePostHogInit | undefined {
+  const key = env.NEXT_PUBLIC_POSTHOG_KEY?.trim() ?? "";
+  if (key === "") return undefined;
+
+  return {
+    key,
+    options: {
+      api_host: resolveWebsitePostHogHost(env.NEXT_PUBLIC_POSTHOG_HOST),
+      ui_host: EU_UI_HOST,
+      cookieless_mode: "always",
+      person_profiles: "never",
+      persistence: "memory",
+      autocapture: false,
+      disable_session_recording: true,
+      enable_heatmaps: false,
+      before_send: (event) => (isOptedOut() ? null : event),
+    },
+  };
+}
