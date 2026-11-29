@@ -21,7 +21,7 @@ type RadioGroupItemProps = Omit<React.ComponentProps<typeof Radio>, "className">
 function RadioGroupItem({ className, ...props }: RadioGroupItemProps) {
   return (
     <Radio
-      data-slot="radio-group-item"
+      data-slot="radio"
       className={cn(
         "aspect-square size-4 shrink-0 rounded-full border border-input disabled:cursor-not-allowed disabled:opacity-50 data-disabled:cursor-not-allowed data-disabled:opacity-50 aria-invalid:border-destructive data-checked:border-primary",
         focusRing,
@@ -30,7 +30,7 @@ function RadioGroupItem({ className, ...props }: RadioGroupItemProps) {
       {...props}
     >
       <RadioIndicator
-        data-slot="radio-group-indicator"
+        data-slot="radio-indicator"
         className="flex size-full items-center justify-center"
       >
         <span className="size-2 rounded-full bg-primary" />

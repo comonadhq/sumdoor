@@ -145,7 +145,6 @@ const OUTLINELESS_SLOTS = new Set([
   "drawer-content",
   "popover-content",
   "menu-content",
-  "menu-sub-content",
   "select-content",
   "command-input",
 ]);
