@@ -47,6 +47,20 @@ const VALUE_WRAPPING_TS_NODES = new Set([
   "TSTypeAssertion",
 ]);
 
+function isExecutableTsValueEdge(parent: AstNode, parentType: string, key: string): boolean {
+  if (VALUE_WRAPPING_TS_NODES.has(parentType) && key === "expression") return true;
+  if (parentType === "TSModuleDeclaration" && parent.declare !== true && key === "body") {
+    return true;
+  }
+  if (parentType === "TSModuleBlock" && key === "body") return true;
+  if (parentType === "TSEnumDeclaration" && parent.declare !== true && key === "body") return true;
+  if (parentType === "TSEnumBody" && key === "members") return true;
+  if (parentType === "TSEnumMember" && key === "initializer") return true;
+  if (parentType === "TSParameterProperty" && key === "parameter") return true;
+  if (parentType === "TSExportAssignment" && key === "expression") return true;
+  return false;
+}
+
 function nextWalkFlags(
   parent: AstNode,
   key: string,
@@ -57,8 +71,11 @@ function nextWalkFlags(
   const inTypeContext =
     parentInType ||
     TYPE_CHILD_KEYS.has(key) ||
-    (parentType.startsWith("TS") &&
-      !(VALUE_WRAPPING_TS_NODES.has(parentType) && key === "expression"));
+    (parentType === "ExportNamedDeclaration" &&
+      key === "specifiers" &&
+      (parent.exportKind === "type" || parent.source !== null)) ||
+    (parentType === "ExportSpecifier" && parent.exportKind === "type") ||
+    (parentType.startsWith("TS") && !isExecutableTsValueEdge(parent, parentType, key));
 
   let inBindingPattern = parentInBinding;
   if (
@@ -77,7 +94,8 @@ function nextWalkFlags(
     inBindingPattern = true;
   } else if (
     (parentType === "AssignmentPattern" && key === "right") ||
-    (parentType === "Property" && key === "key" && parent.computed === true)
+    (parentType === "Property" && key === "key" && parent.computed === true) ||
+    parentType === "MemberExpression"
   ) {
     inBindingPattern = false;
   }
@@ -1588,6 +1606,40 @@ export function defaults({ fetch: f } = globalThis, { random: r } = Math) {
 }`,
     });
     expect(checkPurePackageHasNoIo(plantedLocalGlobalParam)).toEqual([]);
+
+    const plantedValidExports = plantFiles("nech-boundary-pure-valid-exports-", {
+      "ok.ts": `export type { Date } from "./types";
+export { type Date as IsoDate } from "./types";
+export { process } from "./pipeline";
+export type LocalDate = string;
+export type { LocalDate as DateAlias };`,
+    });
+    expect(checkPurePackageHasNoIo(plantedValidExports)).toEqual([]);
+
+    const plantedExecutableTsAndDestructuring = plantFiles("nech-boundary-pure-exec-ts-", {
+      "bad.ts": `export { fetch as f };
+namespace N {
+  export const a = fetch;
+}
+export class C {
+  constructor(public f = fetch) {}
+}
+export enum E {
+  A = fetch,
+}
+export function destr(obj: Record<string, unknown>, src: { a: number }) {
+  ({ a: obj[fetch] } = src);
+}`,
+      "cjs.ts": `export = fetch;`,
+    });
+    expect(checkPurePackageHasNoIo(plantedExecutableTsAndDestructuring)).toEqual([
+      "bad.ts: forbidden fetch reference in pure package",
+      "bad.ts: forbidden fetch reference in pure package",
+      "bad.ts: forbidden fetch reference in pure package",
+      "bad.ts: forbidden fetch reference in pure package",
+      "bad.ts: forbidden fetch reference in pure package",
+      "cjs.ts: forbidden fetch reference in pure package",
+    ]);
   });
 
   test("context-map.md §5 marks both B07/S4 boundary rules active and @nech/ledger/fingerprint resolves from apps/api", () => {
