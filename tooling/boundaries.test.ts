@@ -23,25 +23,110 @@ function isNode(value: unknown): value is AstNode {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function walkAst(root: unknown, onNode: (node: AstNode) => void): void {
-  const stack: unknown[] = [root];
+type WalkContext = {
+  readonly parent: AstNode | null;
+  readonly parentKey: string | null;
+  readonly inTypeContext: boolean;
+  readonly inBindingPattern: boolean;
+};
+
+const TYPE_CHILD_KEYS = new Set([
+  "typeAnnotation",
+  "returnType",
+  "typeParameters",
+  "typeArguments",
+  "superTypeArguments",
+  "implements",
+]);
+
+const VALUE_WRAPPING_TS_NODES = new Set([
+  "TSAsExpression",
+  "TSSatisfiesExpression",
+  "TSNonNullExpression",
+  "TSInstantiationExpression",
+  "TSTypeAssertion",
+]);
+
+function nextWalkFlags(
+  parent: AstNode,
+  key: string,
+  parentInType: boolean,
+  parentInBinding: boolean,
+): { readonly inTypeContext: boolean; readonly inBindingPattern: boolean } {
+  const parentType = typeof parent.type === "string" ? parent.type : "";
+  const inTypeContext =
+    parentInType ||
+    TYPE_CHILD_KEYS.has(key) ||
+    (parentType.startsWith("TS") &&
+      !(VALUE_WRAPPING_TS_NODES.has(parentType) && key === "expression"));
+
+  let inBindingPattern = parentInBinding;
+  if (
+    (parentType === "VariableDeclarator" && key === "id") ||
+    ((parentType === "FunctionDeclaration" ||
+      parentType === "FunctionExpression" ||
+      parentType === "ArrowFunctionExpression") &&
+      key === "params") ||
+    (parentType === "CatchClause" && key === "param") ||
+    ((parentType === "ForInStatement" || parentType === "ForOfStatement") && key === "left") ||
+    (parentType === "AssignmentExpression" &&
+      key === "left" &&
+      isNode(parent.left) &&
+      (parent.left.type === "ObjectPattern" || parent.left.type === "ArrayPattern"))
+  ) {
+    inBindingPattern = true;
+  } else if (
+    (parentType === "AssignmentPattern" && key === "right") ||
+    (parentType === "Property" && key === "key" && parent.computed === true)
+  ) {
+    inBindingPattern = false;
+  }
+
+  return { inTypeContext, inBindingPattern };
+}
+
+function walkAst(root: unknown, onNode: (node: AstNode, context: WalkContext) => void): void {
+  const stack: Array<{
+    readonly value: unknown;
+    readonly parent: AstNode | null;
+    readonly parentKey: string | null;
+    readonly inTypeContext: boolean;
+    readonly inBindingPattern: boolean;
+  }> = [
+    {
+      value: root,
+      parent: null,
+      parentKey: null,
+      inTypeContext: false,
+      inBindingPattern: false,
+    },
+  ];
   while (stack.length > 0) {
-    const current = stack.pop();
+    const frame = stack.pop();
+    if (frame === undefined) continue;
+    const { value: current, parent, parentKey, inTypeContext, inBindingPattern } = frame;
     if (Array.isArray(current)) {
       for (let i = current.length - 1; i >= 0; i -= 1) {
-        stack.push(current[i]);
+        stack.push({ value: current[i], parent, parentKey, inTypeContext, inBindingPattern });
       }
       continue;
     }
     if (!isNode(current)) continue;
-    onNode(current);
+    onNode(current, { parent, parentKey, inTypeContext, inBindingPattern });
     const entries = Object.entries(current);
     for (let i = entries.length - 1; i >= 0; i -= 1) {
       const entry = entries[i];
       if (entry === undefined) continue;
       const [key, child] = entry;
       if (key !== "type" && typeof child === "object" && child !== null) {
-        stack.push(child);
+        const flags = nextWalkFlags(current, key, inTypeContext, inBindingPattern);
+        stack.push({
+          value: child,
+          parent: current,
+          parentKey: key,
+          inTypeContext: flags.inTypeContext,
+          inBindingPattern: flags.inBindingPattern,
+        });
       }
     }
   }
@@ -656,6 +741,179 @@ function checkPureImportSpecifier(
   }
 }
 
+const GLOBAL_CONTAINERS = new Set(["globalThis", "window", "self"]);
+
+const FORBIDDEN_VALUE_IDENTIFIERS = new Set([
+  "fetch",
+  "process",
+  "Bun",
+  "Date",
+  "require",
+  "parseFloat",
+  "setTimeout",
+  "setInterval",
+  "setImmediate",
+  "XMLHttpRequest",
+  "WebSocket",
+  "EventSource",
+  "Worker",
+]);
+
+const FORBIDDEN_CONSTRUCTORS = new Set([
+  "Date",
+  "XMLHttpRequest",
+  "WebSocket",
+  "EventSource",
+  "Worker",
+]);
+
+const FORBIDDEN_CRYPTO_MEMBERS = new Set(["randomUUID", "getRandomValues", "subtle"]);
+
+function rawMemberPath(node: unknown): string[] | null {
+  const unwrapped = unwrapExpression(node);
+  const direct = identifierName(unwrapped);
+  if (direct !== null) return [direct];
+  if (isNode(unwrapped) && unwrapped.type === "MemberExpression") {
+    const base = rawMemberPath(unwrapped.object);
+    const prop = propertyName(unwrapped.property, unwrapped.computed === true);
+    if (base === null || prop === null) return null;
+    return [...base, prop];
+  }
+  return null;
+}
+
+function normalizedGlobalPath(node: unknown): string[] | null {
+  const raw = rawMemberPath(node);
+  if (raw === null) return null;
+  let start = 0;
+  while (start < raw.length && GLOBAL_CONTAINERS.has(raw[start] ?? "")) {
+    start += 1;
+  }
+  const stripped = raw.slice(start);
+  return stripped.length > 0 ? stripped : null;
+}
+
+function isGlobalContainerChain(node: unknown): boolean {
+  const raw = rawMemberPath(node);
+  return raw !== null && raw.length > 0 && raw.every((part) => GLOBAL_CONTAINERS.has(part));
+}
+
+function markSubtreeHandled(root: unknown, handled: Set<AstNode>): void {
+  walkAst(root, (node) => {
+    handled.add(node);
+  });
+}
+
+function isValueIdentifierReference(node: AstNode, context: WalkContext): boolean {
+  if (context.inTypeContext || context.inBindingPattern) return false;
+  const { parent, parentKey } = context;
+  if (parent === null) return false;
+  if (parent.type === "MemberExpression" && parentKey === "property" && parent.computed !== true) {
+    return false;
+  }
+  if (parent.type === "Property" && parentKey === "key" && parent.computed !== true) {
+    return false;
+  }
+  if (
+    (parent.type === "FunctionDeclaration" ||
+      parent.type === "FunctionExpression" ||
+      parent.type === "ClassDeclaration" ||
+      parent.type === "ClassExpression") &&
+    parentKey === "id"
+  ) {
+    return false;
+  }
+  if (
+    (parent.type === "MethodDefinition" ||
+      parent.type === "PropertyDefinition" ||
+      parent.type === "AccessorProperty") &&
+    parentKey === "key" &&
+    parent.computed !== true
+  ) {
+    return false;
+  }
+  if (
+    (parent.type === "LabeledStatement" ||
+      parent.type === "BreakStatement" ||
+      parent.type === "ContinueStatement") &&
+    parentKey === "label"
+  ) {
+    return false;
+  }
+  if (
+    parent.type === "ImportSpecifier" ||
+    parent.type === "ImportDefaultSpecifier" ||
+    parent.type === "ImportNamespaceSpecifier"
+  ) {
+    return false;
+  }
+  if (parent.type === "ExportSpecifier" && parentKey === "exported") {
+    return false;
+  }
+  if (
+    parent.type === "ExportNamedDeclaration" ||
+    parent.type === "ExportAllDeclaration" ||
+    parent.type === "ImportDeclaration"
+  ) {
+    return false;
+  }
+  void node;
+  return true;
+}
+
+function checkDestructuredPattern(
+  rel: string,
+  pattern: unknown,
+  init: unknown,
+  handled: Set<AstNode>,
+  violations: string[],
+): void {
+  const unwrappedPattern = unwrapExpression(pattern);
+  if (
+    !isNode(unwrappedPattern) ||
+    unwrappedPattern.type !== "ObjectPattern" ||
+    !Array.isArray(unwrappedPattern.properties)
+  ) {
+    return;
+  }
+
+  const properties = unwrappedPattern.properties;
+  const checkKeys = (containerLabel: string, isForbiddenKey: (key: string) => boolean): void => {
+    for (const prop of properties) {
+      if (!isNode(prop)) continue;
+      if (prop.type === "RestElement") {
+        violations.push(`${rel}: forbidden destructuring of ${containerLabel} in pure package`);
+        markSubtreeHandled(init, handled);
+        continue;
+      }
+      if (prop.type === "Property") {
+        const key = propertyName(prop.key, prop.computed === true);
+        if (key !== null && isForbiddenKey(key)) {
+          violations.push(
+            `${rel}: forbidden ${containerLabel}.${key} destructuring in pure package`,
+          );
+          markSubtreeHandled(init, handled);
+        }
+      }
+    }
+  };
+
+  if (isGlobalContainerChain(init)) {
+    checkKeys("globalThis", (key) => FORBIDDEN_VALUE_IDENTIFIERS.has(key));
+    return;
+  }
+
+  const initPath = normalizedGlobalPath(init);
+  if (initPath === null) return;
+  if (initPath.length === 1 && initPath[0] === "Math") {
+    checkKeys("Math", (key) => key === "random");
+  } else if (initPath.length === 1 && initPath[0] === "performance") {
+    checkKeys("performance", (key) => key === "now");
+  } else if (initPath.length === 1 && initPath[0] === "crypto") {
+    checkKeys("crypto", (key) => FORBIDDEN_CRYPTO_MEMBERS.has(key));
+  }
+}
+
 /** Enforces `pure-packages-have-no-io` over a pure package's source tree (context-map.md §5). */
 export function checkPurePackageHasNoIo(packageSrcDir: string): string[] {
   const violations: string[] = [];
@@ -670,7 +928,9 @@ export function checkPurePackageHasNoIo(packageSrcDir: string): string[] {
       continue;
     }
 
-    walkAst(parsed.program, (node) => {
+    const handledExpressions = new Set<AstNode>();
+
+    walkAst(parsed.program, (node, context) => {
       if (node.type === "ImportDeclaration") {
         const spec = stringLiteralValue(node.source);
         if (spec !== null) {
@@ -732,60 +992,110 @@ export function checkPurePackageHasNoIo(packageSrcDir: string): string[] {
         return;
       }
 
+      if (node.type === "VariableDeclarator") {
+        checkDestructuredPattern(rel, node.id, node.init, handledExpressions, violations);
+        return;
+      }
+
+      if (node.type === "AssignmentExpression") {
+        checkDestructuredPattern(rel, node.left, node.right, handledExpressions, violations);
+        return;
+      }
+
       if (node.type === "CallExpression") {
-        const direct = identifierName(node.callee);
+        const path = normalizedGlobalPath(node.callee);
         const args = Array.isArray(node.arguments) ? node.arguments : [];
-        if (direct === "require") {
+        if (path === null) return;
+        const [first, second] = path;
+        if (path.length === 1 && first === "require") {
           const spec = stringLiteralValue(args[0]);
           if (spec !== null) {
             checkPureImportSpecifier(rel, filePath, packageSrcDir, spec, false, violations);
           } else {
             violations.push(`${rel}: forbidden dynamic require() in pure package`);
           }
-        } else if (direct === "fetch") {
+          markSubtreeHandled(node.callee, handledExpressions);
+          return;
+        }
+        if (path.length === 1 && first === "fetch") {
           violations.push(`${rel}: forbidden fetch() call in pure package`);
-        } else if (direct === "parseFloat") {
+          markSubtreeHandled(node.callee, handledExpressions);
+          return;
+        }
+        if (
+          (path.length === 1 && first === "parseFloat") ||
+          (path.length === 2 && first === "Number" && second === "parseFloat")
+        ) {
           violations.push(`${rel}: forbidden parseFloat() call in pure package`);
-        } else if (isNode(node.callee) && node.callee.type === "MemberExpression") {
-          const obj = identifierName(node.callee.object);
-          const prop = propertyName(node.callee.property, node.callee.computed === true);
-          if (
-            obj !== null &&
-            prop !== null &&
-            ((obj === "globalThis" && prop === "fetch") ||
-              (obj === "window" && prop === "fetch") ||
-              (obj === "Date" && (prop === "now" || prop === "parse" || prop === "UTC")) ||
-              (obj === "performance" && prop === "now") ||
-              (obj === "Math" && prop === "random") ||
-              (obj === "crypto" && (prop === "randomUUID" || prop === "getRandomValues")))
-          ) {
-            violations.push(`${rel}: forbidden ${obj}.${prop}() call in pure package`);
-          }
+          markSubtreeHandled(node.callee, handledExpressions);
+          return;
+        }
+        if (
+          first === "Date" ||
+          first === "Bun" ||
+          first === "process" ||
+          (path.length === 1 &&
+            (first === "setTimeout" || first === "setInterval" || first === "setImmediate")) ||
+          (path.length === 2 && first === "performance" && second === "now") ||
+          (path.length === 2 && first === "Math" && second === "random") ||
+          (first === "crypto" && second !== undefined && FORBIDDEN_CRYPTO_MEMBERS.has(second))
+        ) {
+          violations.push(`${rel}: forbidden ${path.join(".")}() call in pure package`);
+          markSubtreeHandled(node.callee, handledExpressions);
         }
         return;
       }
 
       if (node.type === "NewExpression") {
-        if (identifierName(node.callee) === "Date") {
-          violations.push(`${rel}: forbidden new Date() clock access in pure package`);
+        const path = normalizedGlobalPath(node.callee);
+        if (path !== null && path.length === 1 && FORBIDDEN_CONSTRUCTORS.has(path[0] ?? "")) {
+          const ctor = path[0];
+          violations.push(
+            ctor === "Date"
+              ? `${rel}: forbidden new Date() clock access in pure package`
+              : `${rel}: forbidden new ${ctor}() access in pure package`,
+          );
+          markSubtreeHandled(node.callee, handledExpressions);
         }
         return;
       }
 
       if (node.type === "MemberExpression") {
-        const obj = identifierName(node.object);
+        if (handledExpressions.has(node)) return;
         const prop = propertyName(node.property, node.computed === true);
-        if (
-          obj !== null &&
-          prop !== null &&
-          ((obj === "process" && prop === "env") ||
-            (obj === "Bun" && prop === "env") ||
-            (obj === "crypto" && prop === "subtle"))
-        ) {
-          violations.push(`${rel}: forbidden ${obj}.${prop} access in pure package`);
-        }
         if (isNode(node.object) && node.object.type === "MetaProperty" && prop === "env") {
           violations.push(`${rel}: forbidden import.meta.env access in pure package`);
+          markSubtreeHandled(node, handledExpressions);
+          return;
+        }
+        const path = normalizedGlobalPath(node);
+        if (path === null) return;
+        const [first, second] = path;
+        if (
+          first === "process" ||
+          first === "Bun" ||
+          first === "Date" ||
+          (path.length === 1 && first !== undefined && FORBIDDEN_VALUE_IDENTIFIERS.has(first)) ||
+          (first === "Math" && second === "random") ||
+          (first === "performance" && second === "now") ||
+          (first === "crypto" && second !== undefined && FORBIDDEN_CRYPTO_MEMBERS.has(second))
+        ) {
+          const label = second !== undefined ? `${first}.${second}` : first;
+          violations.push(`${rel}: forbidden ${label} access in pure package`);
+          markSubtreeHandled(node, handledExpressions);
+        }
+        return;
+      }
+
+      if (node.type === "Identifier") {
+        if (handledExpressions.has(node)) return;
+        const name = identifierName(node);
+        if (
+          name !== null &&
+          FORBIDDEN_VALUE_IDENTIFIERS.has(name) &&
+          isValueIdentifierReference(node, context)
+        ) {
+          violations.push(`${rel}: forbidden ${name} reference in pure package`);
         }
       }
     });
@@ -924,10 +1234,10 @@ export const list = FLOW_TYPES;`,
     const plantedNodeSubpathsAndBun = plantFiles("nech-boundary-pure-subpaths-", {
       "bad.ts": `import { readFile } from "fs/promises";
 import { lookup } from "dns/promises";
-import { setTimeout } from "timers/promises";
+import { setTimeout as waitTimeout } from "timers/promises";
 import { Database } from "bun:sqlite";
 import { file } from "bun";
-export const leaks = [readFile, lookup, setTimeout, Database, file];`,
+export const leaks = [readFile, lookup, waitTimeout, Database, file];`,
     });
     expect(checkPurePackageHasNoIo(plantedNodeSubpathsAndBun)).toHaveLength(5);
 
@@ -951,6 +1261,62 @@ export const leaks = [createClient, sync, task, request];`,
 export const leak = readFile;`,
     });
     expect(checkPurePackageHasNoIo(plantedMjs).length).toBeGreaterThan(0);
+
+    const plantedGlobalChains = plantFiles("nech-boundary-pure-globals-", {
+      "bad.ts": `export function bad(url: string) {
+  return [
+    globalThis.Date.now(),
+    new globalThis.Date(),
+    globalThis.Math.random(),
+    globalThis.process.env,
+    globalThis.Bun.env,
+    globalThis.performance.now(),
+    globalThis.crypto.randomUUID(),
+    globalThis.crypto.subtle,
+    self.fetch(url),
+  ];
+}`,
+    });
+    expect(checkPurePackageHasNoIo(plantedGlobalChains).length).toBeGreaterThanOrEqual(9);
+
+    const plantedDirectIo = plantFiles("nech-boundary-pure-direct-io-", {
+      "bad.ts": `export function bad() {
+  return [
+    Date(),
+    Bun.file("/tmp/a"),
+    process.cwd(),
+    setTimeout(() => {}, 0),
+    setInterval(() => {}, 0),
+    new XMLHttpRequest(),
+    new WebSocket("wss://example.com"),
+  ];
+}`,
+    });
+    expect(checkPurePackageHasNoIo(plantedDirectIo).length).toBeGreaterThanOrEqual(7);
+
+    const plantedAliasesAndDestructuring = plantFiles("nech-boundary-pure-aliases-", {
+      "bad.ts": `export function bad(url: string) {
+  const { env } = process;
+  const { now } = Date;
+  const { random } = Math;
+  const { fetch: gf } = globalThis;
+  const f = fetch;
+  const g = globalThis.fetch;
+  const maybeEnv = process?.env;
+  return [env, now(), random(), gf(url), f(url), g(url), (fetch)(url), (Date).now(), maybeEnv];
+}`,
+    });
+    expect(checkPurePackageHasNoIo(plantedAliasesAndDestructuring).length).toBeGreaterThanOrEqual(
+      9,
+    );
+
+    const plantedSafeProperties = plantFiles("nech-boundary-pure-safe-props-", {
+      "ok.ts": `export function ok(input: { readonly fetch: number; readonly process: number }) {
+  const holder = { fetch: input.fetch, process: input.process, Date: 1 };
+  return holder.fetch + holder.process + Math.ceil(1.5);
+}`,
+    });
+    expect(checkPurePackageHasNoIo(plantedSafeProperties)).toEqual([]);
   });
 
   test("context-map.md §5 marks both B07/S4 boundary rules active and @nech/ledger/fingerprint resolves from apps/api", () => {
