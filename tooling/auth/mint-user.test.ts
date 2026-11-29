@@ -1,10 +1,23 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { randomUUID } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import postgres from "postgres";
 import { type Run, type StackRepo, stackRepo } from "../stack/fixture";
-import { hostedTarget, parseCapabilities, parseMintArgs, USAGE } from "./mint-user";
+import { parseEnv } from "../stack/render";
+import {
+  grantPlatformAdmin,
+  hostedTarget,
+  isLocalOrPrivateHost,
+  mintUser,
+  parseCapabilities,
+  parseMintArgs,
+  redactSecrets,
+  USAGE,
+} from "./mint-user";
 
 const MINT_USER = join(import.meta.dir, "mint-user.ts");
+const REPO_ROOT = resolve(import.meta.dir, "../..");
 const EMAIL = "minted@nech.localhost";
 const SECRET = "sb_secret_fixture";
 const USER_ID = "91d7e119-7065-449b-a94c-585fa7bb1c0f";
@@ -13,7 +26,7 @@ const NO_LANE =
 
 interface Answer {
   readonly status: number;
-  readonly body: Readonly<Record<string, unknown>>;
+  readonly body: Readonly<Record<string, unknown>> | string;
 }
 
 interface Received {
@@ -39,6 +52,19 @@ interface Worktree {
   readonly env: Readonly<Record<string, string>>;
 }
 
+function localOwnerDbUrl(): string {
+  const raw =
+    process.env.DATABASE_URL ??
+    (() => {
+      const envPath = join(REPO_ROOT, ".env");
+      if (!existsSync(envPath)) return undefined;
+      return parseEnv(readFileSync(envPath, "utf8")).get("DATABASE_URL");
+    })();
+  const parsed = raw === undefined ? null : URL.parse(raw);
+  const port = parsed?.port && /^\d+$/.test(parsed.port) ? parsed.port : "54822";
+  return `postgresql://postgres:postgres@127.0.0.1:${port}/postgres`;
+}
+
 describe("bun tooling/auth/mint-user.ts", () => {
   let repo: StackRepo;
   let received: Received[];
@@ -55,12 +81,22 @@ describe("bun tooling/auth/mint-user.ts", () => {
       hostname: "127.0.0.1",
       port: 0,
       async fetch(request) {
+        const body: unknown = request.method === "POST" ? await request.json() : null;
         received.push({
           method: request.method,
           path: new URL(request.url).pathname,
           apikey: request.headers.get("apikey"),
-          body: await request.json(),
+          body,
         });
+        if (request.method === "DELETE") {
+          return Response.json({ deleted: true }, { status: 200 });
+        }
+        if (typeof answer.body === "string") {
+          return new Response(answer.body, {
+            status: answer.status,
+            headers: { "content-type": "text/plain" },
+          });
+        }
         return Response.json(answer.body, { status: answer.status });
       },
     });
@@ -137,6 +173,36 @@ describe("bun tooling/auth/mint-user.ts", () => {
       stderr: "mint-user: GoTrue answered 422 email_exists\n",
     });
     expect(received).toHaveLength(1);
+  });
+
+  test("exits 1 cleanly on non-JSON GoTrue proxy error without crashing", async () => {
+    arrange({ projectId: "nech-ops", env: opsEnv() });
+    answer = { status: 502, body: "<html>Bad Gateway</html>" };
+    expect(await mint(["--email", EMAIL])).toEqual({
+      exitCode: 1,
+      stdout: "",
+      stderr: "mint-user: GoTrue answered 502 with non-JSON body\n",
+    });
+  });
+
+  test("mintUser returns redacted problem on unreachable host", async () => {
+    const result = await mintUser(new URL("http://127.0.0.1:1"), SECRET, EMAIL);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.problem).toContain("GoTrue request failed");
+      expect(result.problem).not.toContain(SECRET);
+    }
+  });
+
+  test("rolls back minted Auth user when --platform-admin DB grant fails", async () => {
+    arrange({ projectId: "nech-ops", dbPort: 1, env: opsEnv() });
+    const run = await mint(["--email", EMAIL, "--platform-admin", "governance"]);
+    expect(run.exitCode).toBe(1);
+    expect(run.stderr).toContain("rolled back minted Auth user");
+    expect(received.map((r) => `${r.method} ${r.path}`)).toEqual([
+      "POST /auth/v1/admin/users",
+      `DELETE /auth/v1/admin/users/${USER_ID}`,
+    ]);
   });
 
   const refused: [string, () => Worktree, readonly string[], () => string][] = [
@@ -243,17 +309,56 @@ describe("bun tooling/auth/mint-user.ts", () => {
     );
   });
 
-  test("hostedTarget refuses local URLs, non-https URLs, and missing DB URL for --platform-admin", () => {
-    expect(
-      hostedTarget(
-        { HOSTED_SUPABASE_URL: "http://auth.nech.ai", HOSTED_SUPABASE_SECRET_KEY: "sb_secret_x" },
-        false,
-      ).ok,
-    ).toBe(false);
+  test("isLocalOrPrivateHost rejects loopback, empty, IPv4-mapped IPv6, octal/int IPv4, trailing-dot localhost, and private ranges", () => {
+    const blocked = [
+      "",
+      "localhost",
+      "localhost.",
+      "app.localhost",
+      "app.localhost.",
+      "127.0.0.1",
+      "127.0.0.2",
+      "127.1",
+      "0177.0.0.1",
+      "2130706433",
+      "0.0.0.0",
+      "10.0.0.1",
+      "172.16.0.1",
+      "192.168.1.1",
+      "169.254.169.254",
+      "::1",
+      "[::1]",
+      "::",
+      "[0:0:0:0:0:0:0:1]",
+      "[::ffff:127.0.0.1]",
+      "[::ffff:7f00:1]",
+      "[::ffff:0.0.0.0]",
+      "[fe80::1]",
+      "[fc00::1]",
+    ];
+    for (const host of blocked) {
+      expect(isLocalOrPrivateHost(host)).toBe(true);
+    }
+    expect(isLocalOrPrivateHost("auth.nech.ai")).toBe(false);
+    expect(isLocalOrPrivateHost("aws-0-eu-west-2.pooler.supabase.com")).toBe(false);
+  });
+
+  test("hostedTarget refuses embedded credentials, local/SSRF URLs, directory CA files, and never echoes secrets", () => {
+    const withCreds = hostedTarget(
+      {
+        HOSTED_SUPABASE_URL: "http://user:SUPER_SECRET_PW@auth.nech.ai",
+        HOSTED_SUPABASE_SECRET_KEY: "sb_secret_x",
+      },
+      false,
+    );
+    expect(withCreds.ok).toBe(false);
+    if (!withCreds.ok) {
+      expect(withCreds.problem).not.toContain("SUPER_SECRET_PW");
+    }
     expect(
       hostedTarget(
         {
-          HOSTED_SUPABASE_URL: "https://localhost:54821",
+          HOSTED_SUPABASE_URL: "https://user:SUPER_SECRET_PW@auth.nech.ai",
           HOSTED_SUPABASE_SECRET_KEY: "sb_secret_x",
         },
         false,
@@ -261,7 +366,20 @@ describe("bun tooling/auth/mint-user.ts", () => {
     ).toBe(false);
     expect(
       hostedTarget(
-        { HOSTED_SUPABASE_URL: "https://auth.nech.ai", HOSTED_SUPABASE_SECRET_KEY: "sb_secret_x" },
+        {
+          HOSTED_SUPABASE_URL: "https://[::ffff:127.0.0.1]:54821",
+          HOSTED_SUPABASE_SECRET_KEY: "sb_secret_x",
+        },
+        false,
+      ).ok,
+    ).toBe(false);
+    expect(
+      hostedTarget(
+        {
+          HOSTED_SUPABASE_URL: "https://auth.nech.ai",
+          HOSTED_SUPABASE_SECRET_KEY: "sb_secret_x",
+          HOSTED_SUPABASE_DB_URL: "postgresql:///postgres",
+        },
         true,
       ).ok,
     ).toBe(false);
@@ -270,7 +388,9 @@ describe("bun tooling/auth/mint-user.ts", () => {
         {
           HOSTED_SUPABASE_URL: "https://auth.nech.ai",
           HOSTED_SUPABASE_SECRET_KEY: "sb_secret_x",
-          HOSTED_SUPABASE_DB_URL: "postgresql://postgres:pw@127.0.0.1:54822/postgres",
+          HOSTED_SUPABASE_DB_URL:
+            "postgresql://postgres:pw@aws-0-eu-west-2.pooler.supabase.com:5432/postgres",
+          HOSTED_SUPABASE_CA_FILE: repo.root,
         },
         true,
       ).ok,
@@ -288,6 +408,111 @@ describe("bun tooling/auth/mint-user.ts", () => {
     if (valid.ok) {
       expect(valid.api.origin).toBe("https://auth.nech.ai");
       expect(valid.dbSsl).toBe("require");
+    }
+  });
+
+  test("redactSecrets strips URL userinfo and explicit secrets", () => {
+    const out = redactSecrets(
+      "connect postgresql://postgres:TOP_SECRET_123@db.example.com:5432/postgres failed for TOP_SECRET_123",
+      ["TOP_SECRET_123"],
+    );
+    expect(out).not.toContain("TOP_SECRET_123");
+    expect(out).toContain("postgresql://[REDACTED]@db.example.com:5432/postgres");
+  });
+
+  test("grantPlatformAdmin writes private.platform_admin and JSONB private.platform_audit on local Postgres and rolls back missing users", async () => {
+    const dbUrl = localOwnerDbUrl();
+    const sql = postgres(dbUrl, { max: 1, connect_timeout: 5, onnotice: () => {} });
+    const missingId = randomUUID();
+    const testUserId = randomUUID();
+    const testEmail = `mint-admin-test-${Date.now()}-${testUserId.slice(0, 8)}@nech.localhost`;
+    try {
+      const missingRes = await grantPlatformAdmin({
+        dbUrl,
+        ssl: false,
+        userId: missingId,
+        capabilities: ["governance"],
+      });
+      expect(missingRes.ok).toBe(false);
+      if (!missingRes.ok) {
+        expect(missingRes.problem).toContain("public.users row missing");
+      }
+      const noAdmin = await sql`
+        select user_id from private.platform_admin where user_id = ${missingId}::uuid
+      `;
+      expect(noAdmin).toHaveLength(0);
+
+      await sql`
+        insert into auth.users (
+          id, instance_id, aud, role, email, encrypted_password,
+          email_confirmed_at, raw_app_meta_data, raw_user_meta_data,
+          created_at, updated_at, is_sso_user, is_anonymous
+        ) values (
+          ${testUserId}::uuid,
+          '00000000-0000-0000-0000-000000000000'::uuid,
+          'authenticated',
+          'authenticated',
+          ${testEmail},
+          '',
+          now(),
+          '{"provider":"email","providers":["email"]}'::jsonb,
+          '{}'::jsonb,
+          now(),
+          now(),
+          false,
+          false
+        )
+      `;
+      const granted = await grantPlatformAdmin({
+        dbUrl,
+        ssl: false,
+        userId: testUserId,
+        capabilities: ["governance", "support"],
+      });
+      expect(granted.ok).toBe(true);
+      if (!granted.ok) return;
+
+      const adminRows = await sql<
+        { user_id: string; capabilities: string[]; granted_by: string | null }[]
+      >`
+        select user_id, capabilities, granted_by
+        from private.platform_admin
+        where user_id = ${testUserId}::uuid
+      `;
+      expect(adminRows).toEqual([
+        { user_id: testUserId, capabilities: ["governance", "support"], granted_by: null },
+      ]);
+
+      const auditRows = await sql<
+        {
+          admin_id: string | null;
+          capability: string | null;
+          door: string;
+          target_kind: string;
+          target_id: string;
+          after_type: string;
+          after: unknown;
+        }[]
+      >`
+        select admin_id, capability, door, target_kind, target_id,
+               jsonb_typeof(after) as after_type, after
+        from private.platform_audit
+        where id = ${granted.auditId}::uuid
+      `;
+      expect(auditRows).toEqual([
+        {
+          admin_id: null,
+          capability: null,
+          door: "bootstrap.mint_user",
+          target_kind: "platform_admin",
+          target_id: testUserId,
+          after_type: "object",
+          after: { user_id: testUserId, capabilities: ["governance", "support"] },
+        },
+      ]);
+    } finally {
+      await sql`delete from auth.users where id = ${testUserId}::uuid`.catch(() => {});
+      await sql.end({ timeout: 2 }).catch(() => {});
     }
   });
 });

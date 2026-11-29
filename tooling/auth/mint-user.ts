@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { isIP } from "node:net";
 import { join } from "node:path";
 import postgres from "postgres";
 import { type Lane, laneProjectId, parseLane } from "../stack/lanes";
@@ -10,8 +11,8 @@ export const USAGE =
   "usage: bun tooling/auth/mint-user.ts --email <email> [--platform-admin <governance,support>] [--hosted]\n";
 const NO_LANE = ".env names no lane stack this worktree rendered; run bun run stack:new <lane>";
 const ALLOWED_CAPABILITIES = ["governance", "support"] as const;
-const LOCAL_HOSTS: ReadonlySet<string> = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
 const POSTGRES_SCHEMES: ReadonlySet<string> = new Set(["postgres:", "postgresql:"]);
+const HTTP_TIMEOUT_MS = 15_000;
 
 export type PlatformCapability = (typeof ALLOWED_CAPABILITIES)[number];
 
@@ -37,11 +38,11 @@ export type Target =
     }
   | { readonly ok: false; readonly problem: string };
 
-type Minted =
+export type Minted =
   | { readonly ok: true; readonly id: string; readonly email: string }
   | { readonly ok: false; readonly problem: string };
 
-type PlatformGrantResult =
+export type PlatformGrantResult =
   | {
       readonly ok: true;
       readonly capabilities: readonly PlatformCapability[];
@@ -54,13 +55,128 @@ interface RenderedPorts {
   readonly dbPort: number | undefined;
 }
 
+class GrantRollbackError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "GrantRollbackError";
+  }
+}
+
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function isLocalHostname(hostname: string): boolean {
-  const lower = hostname.toLowerCase();
-  return LOCAL_HOSTS.has(lower) || lower.endsWith(".localhost");
+export function redactSecrets(message: string, secrets: readonly string[] = []): string {
+  let out = message.replace(/([a-z][a-z0-9+.-]*:\/\/)([^/\s@]+)@/gi, "$1[REDACTED]@");
+  for (const secret of secrets) {
+    if (secret !== "") out = out.replaceAll(secret, "[REDACTED]");
+  }
+  return out;
+}
+
+function parseIpv4Part(part: string): number | null {
+  if (part === "") return null;
+  if (/^0x[0-9a-f]+$/i.test(part)) return Number.parseInt(part.slice(2), 16);
+  if (/^0[0-7]+$/.test(part)) return Number.parseInt(part, 8);
+  if (/^\d+$/.test(part)) return Number.parseInt(part, 10);
+  return null;
+}
+
+function parseIpv4Int(host: string): number | null {
+  const parts = host.split(".");
+  if (parts.length < 1 || parts.length > 4) return null;
+  const nums: number[] = [];
+  for (const part of parts) {
+    const parsed = parseIpv4Part(part);
+    if (parsed === null || !Number.isSafeInteger(parsed) || parsed < 0) return null;
+    nums.push(parsed);
+  }
+  const last = nums[nums.length - 1];
+  if (last === undefined) return null;
+  const maxLast = 256 ** (5 - nums.length) - 1;
+  if (last > maxLast) return null;
+  for (let i = 0; i < nums.length - 1; i++) {
+    const octet = nums[i];
+    if (octet === undefined || octet > 255) return null;
+  }
+  let value = last;
+  for (let i = 0; i < nums.length - 1; i++) {
+    const octet = nums[i] ?? 0;
+    value += octet * 256 ** (3 - i);
+  }
+  return value >>> 0;
+}
+
+function isBlockedIpv4(ip: number): boolean {
+  const a = (ip >>> 24) & 0xff;
+  const b = (ip >>> 16) & 0xff;
+  if (a === 0 || a === 10 || a === 127) return true;
+  if (a === 100 && b >= 64 && b <= 127) return true;
+  if (a === 169 && b === 254) return true;
+  if (a === 172 && b >= 16 && b <= 31) return true;
+  if (a === 192 && b === 168) return true;
+  return false;
+}
+
+function parseIpv6Groups(raw: string): number[] | null {
+  const host = raw.toLowerCase();
+  if (isIP(host) !== 6) return null;
+  let normalized = host;
+  const lastColon = host.lastIndexOf(":");
+  if (lastColon >= 0 && host.slice(lastColon + 1).includes(".")) {
+    const v4 = parseIpv4Int(host.slice(lastColon + 1));
+    if (v4 === null) return null;
+    const hi = ((v4 >>> 16) & 0xffff).toString(16);
+    const lo = (v4 & 0xffff).toString(16);
+    normalized = `${host.slice(0, lastColon)}:${hi}:${lo}`;
+  }
+  const halves = normalized.split("::");
+  if (halves.length > 2) return null;
+  const left = halves[0] === "" ? [] : (halves[0]?.split(":") ?? []);
+  const right = halves.length === 2 && halves[1] !== "" ? (halves[1]?.split(":") ?? []) : [];
+  const missing = 8 - (left.length + right.length);
+  if (missing < 0 || (halves.length === 1 && missing !== 0)) return null;
+  const all = [...left, ...Array<string>(missing).fill("0"), ...right];
+  const groups: number[] = [];
+  for (const hex of all) {
+    if (!/^[0-9a-f]{1,4}$/.test(hex)) return null;
+    groups.push(Number.parseInt(hex, 16));
+  }
+  return groups.length === 8 ? groups : null;
+}
+
+function isBlockedIpv6(raw: string): boolean {
+  const g = parseIpv6Groups(raw);
+  if (g === null) return true;
+  const allZero = g.every((part) => part === 0);
+  if (allZero) return true;
+  const isLoopback = g.slice(0, 7).every((part) => part === 0) && g[7] === 1;
+  if (isLoopback) return true;
+  const first = g[0] ?? 0;
+  if ((first & 0xfe00) === 0xfc00) return true;
+  if ((first & 0xffc0) === 0xfe80) return true;
+  const isV4Mapped = g.slice(0, 5).every((part) => part === 0) && g[5] === 0xffff;
+  if (isV4Mapped) {
+    const mapped = (((g[6] ?? 0) << 16) | (g[7] ?? 0)) >>> 0;
+    return isBlockedIpv4(mapped);
+  }
+  return false;
+}
+
+export function isLocalOrPrivateHost(rawHost: string): boolean {
+  const unbracketed =
+    rawHost.startsWith("[") && rawHost.endsWith("]") ? rawHost.slice(1, -1) : rawHost;
+  const trimmed = unbracketed.trim().toLowerCase().replace(/\.+$/, "");
+  if (trimmed === "") return true;
+  if (trimmed === "localhost" || trimmed.endsWith(".localhost")) return true;
+  if (trimmed.includes(":")) return isBlockedIpv6(trimmed);
+  const v4 = parseIpv4Int(trimmed);
+  if (v4 !== null) return isBlockedIpv4(v4);
+  return false;
+}
+
+function hasControlOrWhitespace(value: string): boolean {
+  return /[\s\r\n]/.test(value);
 }
 
 export function parseCapabilities(
@@ -141,7 +257,12 @@ export function parseMintArgs(args: readonly string[]): ParsedMintArgs {
 function renderedPorts(root: string, lane: Lane): RenderedPorts | undefined {
   const path = join(stackDir(root, lane), "supabase/config.toml");
   if (!existsSync(path)) return undefined;
-  const config: unknown = Bun.TOML.parse(readFileSync(path, "utf8"));
+  let config: unknown;
+  try {
+    config = Bun.TOML.parse(readFileSync(path, "utf8"));
+  } catch {
+    return undefined;
+  }
   if (!isRecord(config) || config.project_id !== laneProjectId(lane) || !isRecord(config.api)) {
     return undefined;
   }
@@ -160,14 +281,14 @@ export function laneTarget(root: string, needsDb: boolean): Target {
   const expected = `http://127.0.0.1:${ports.apiPort}`;
   const raw = env.get("SUPABASE_URL");
   const api = URL.parse(raw ?? "");
-  if (api === null || api.origin !== expected) {
+  if (api === null || api.origin !== expected || api.username !== "" || api.password !== "") {
     return {
       ok: false,
-      problem: `SUPABASE_URL in .env is ${raw ?? "missing"}, not lane ${lane.lane}'s ${expected}`,
+      problem: `SUPABASE_URL in .env is ${raw === undefined ? "missing" : redactSecrets(raw)}, not lane ${lane.lane}'s ${expected}`,
     };
   }
-  const secretKey = env.get("SUPABASE_SECRET_KEY") ?? "";
-  if (secretKey === "") {
+  const secretKey = (env.get("SUPABASE_SECRET_KEY") ?? "").trim();
+  if (secretKey === "" || hasControlOrWhitespace(secretKey)) {
     return { ok: false, problem: `.env has no SUPABASE_SECRET_KEY for lane ${lane.lane}` };
   }
   if (!needsDb) {
@@ -194,15 +315,25 @@ export function hostedTarget(
 ): Target {
   const rawUrl = env.HOSTED_SUPABASE_URL?.trim() ?? "";
   const api = URL.parse(rawUrl);
-  if (api === null || api.protocol !== "https:" || isLocalHostname(api.hostname)) {
+  if (
+    api === null ||
+    api.protocol !== "https:" ||
+    api.username !== "" ||
+    api.password !== "" ||
+    isLocalOrPrivateHost(api.hostname)
+  ) {
     return {
       ok: false,
-      problem: `HOSTED_SUPABASE_URL must be a non-local https:// URL for --hosted (got ${rawUrl === "" ? "missing" : rawUrl})`,
+      problem:
+        "HOSTED_SUPABASE_URL must be a public https:// URL with no embedded credentials for --hosted",
     };
   }
   const secretKey = env.HOSTED_SUPABASE_SECRET_KEY?.trim() ?? "";
-  if (secretKey === "") {
-    return { ok: false, problem: "HOSTED_SUPABASE_SECRET_KEY is not set for --hosted" };
+  if (secretKey === "" || hasControlOrWhitespace(secretKey)) {
+    return {
+      ok: false,
+      problem: "HOSTED_SUPABASE_SECRET_KEY must be a non-empty key with no whitespace for --hosted",
+    };
   }
   if (!needsDb) {
     return { ok: true, api, secretKey, dbUrl: null, dbSsl: "require" };
@@ -212,7 +343,7 @@ export function hostedTarget(
   if (
     parsedDb === null ||
     !POSTGRES_SCHEMES.has(parsedDb.protocol) ||
-    isLocalHostname(parsedDb.hostname)
+    isLocalOrPrivateHost(parsedDb.hostname)
   ) {
     return {
       ok: false,
@@ -222,16 +353,21 @@ export function hostedTarget(
   }
   const caFile = env.HOSTED_SUPABASE_CA_FILE?.trim() ?? "";
   if (caFile !== "") {
-    if (!existsSync(caFile)) {
-      return { ok: false, problem: `HOSTED_SUPABASE_CA_FILE does not exist: ${caFile}` };
+    const fileStat = statSync(caFile, { throwIfNoEntry: false });
+    if (!fileStat?.isFile()) {
+      return { ok: false, problem: `HOSTED_SUPABASE_CA_FILE is not a readable file: ${caFile}` };
     }
-    return {
-      ok: true,
-      api,
-      secretKey,
-      dbUrl,
-      dbSsl: { ca: readFileSync(caFile, "utf8"), rejectUnauthorized: true },
-    };
+    try {
+      return {
+        ok: true,
+        api,
+        secretKey,
+        dbUrl,
+        dbSsl: { ca: readFileSync(caFile, "utf8"), rejectUnauthorized: true },
+      };
+    } catch {
+      return { ok: false, problem: `HOSTED_SUPABASE_CA_FILE could not be read: ${caFile}` };
+    }
   }
   return { ok: true, api, secretKey, dbUrl, dbSsl: "require" };
 }
@@ -251,14 +387,47 @@ function readAnswer(status: number, body: unknown): Minted {
   return { ok: true, id, email };
 }
 
-async function mintUser(api: URL, secretKey: string, email: string): Promise<Minted> {
-  const response = await fetch(new URL("/auth/v1/admin/users", api), {
-    method: "POST",
-    headers: { apikey: secretKey, "content-type": "application/json" },
-    body: JSON.stringify({ email, email_confirm: true }),
-  });
-  const body: unknown = await response.json();
+export async function mintUser(api: URL, secretKey: string, email: string): Promise<Minted> {
+  let response: Response;
+  try {
+    response = await fetch(new URL("/auth/v1/admin/users", api), {
+      method: "POST",
+      headers: { apikey: secretKey, "content-type": "application/json" },
+      body: JSON.stringify({ email, email_confirm: true }),
+      signal: AbortSignal.timeout(HTTP_TIMEOUT_MS),
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    return {
+      ok: false,
+      problem: `GoTrue request failed: ${redactSecrets(message, [secretKey])}`,
+    };
+  }
+  let body: unknown;
+  try {
+    body = await response.json();
+  } catch {
+    await response.body?.cancel().catch(() => {});
+    return { ok: false, problem: `GoTrue answered ${response.status} with non-JSON body` };
+  }
   return readAnswer(response.status, body);
+}
+
+async function deleteMintedUser(api: URL, secretKey: string, userId: string): Promise<boolean> {
+  try {
+    const response = await fetch(
+      new URL(`/auth/v1/admin/users/${encodeURIComponent(userId)}`, api),
+      {
+        method: "DELETE",
+        headers: { apikey: secretKey },
+        signal: AbortSignal.timeout(HTTP_TIMEOUT_MS),
+      },
+    );
+    await response.body?.cancel().catch(() => {});
+    return response.ok;
+  } catch {
+    return false;
+  }
 }
 
 export async function grantPlatformAdmin(params: {
@@ -267,23 +436,30 @@ export async function grantPlatformAdmin(params: {
   readonly userId: string;
   readonly capabilities: readonly PlatformCapability[];
 }): Promise<PlatformGrantResult> {
-  const sql = postgres(params.dbUrl, {
-    max: 1,
-    ssl: params.ssl,
-    connect_timeout: 15,
-  });
+  const parsedDb = URL.parse(params.dbUrl);
+  const secrets = [
+    params.dbUrl,
+    parsedDb?.password ?? "",
+    decodeURIComponent(parsedDb?.password ?? ""),
+  ];
+  let sql: postgres.Sql | undefined;
   try {
+    sql = postgres(params.dbUrl, {
+      max: 1,
+      ssl: params.ssl,
+      connect_timeout: 15,
+    });
+    const activeSql = sql;
     const caps = [...params.capabilities];
     const requestId = randomUUID();
-    const result = await sql.begin(async (tx) => {
+    const auditId = await activeSql.begin(async (tx) => {
       const userRows = await tx<{ id: string }[]>`
         select id from public.users where id = ${params.userId}::uuid
       `;
       if (userRows.length === 0) {
-        return {
-          ok: false as const,
-          problem: `public.users row missing for minted User ${params.userId}; run migrations first`,
-        };
+        throw new GrantRollbackError(
+          `public.users row missing for minted User ${params.userId}; run migrations first`,
+        );
       }
       const existingRows = await tx<{ user_id: string; capabilities: string[] }[]>`
         select user_id, capabilities
@@ -304,8 +480,8 @@ export async function grantPlatformAdmin(params: {
               granted_by = null
       `;
       const after = { user_id: params.userId, capabilities: caps };
-      const beforeJson = before === null ? null : sql.json(before);
-      const afterJson = sql.json(after);
+      const beforeJson = before === null ? null : activeSql.json(before);
+      const afterJson = activeSql.json(after);
       const auditRows = await tx<{ audit_id: string }[]>`
         select private.record_platform_operation(
           null::text,
@@ -318,18 +494,24 @@ export async function grantPlatformAdmin(params: {
           ${requestId}::text
         ) as audit_id
       `;
-      const auditId = auditRows[0]?.audit_id;
-      if (typeof auditId !== "string" || auditId === "") {
-        return { ok: false as const, problem: "private.record_platform_operation returned no id" };
+      const returnedAuditId = auditRows[0]?.audit_id;
+      if (typeof returnedAuditId !== "string" || returnedAuditId === "") {
+        throw new GrantRollbackError("private.record_platform_operation returned no id");
       }
-      return { ok: true as const, capabilities: params.capabilities, auditId };
+      return returnedAuditId;
     });
-    return result;
+    return { ok: true, capabilities: params.capabilities, auditId };
   } catch (error) {
+    if (error instanceof GrantRollbackError) {
+      return { ok: false, problem: error.message };
+    }
     const message = error instanceof Error ? error.message : String(error);
-    return { ok: false, problem: `platform_admin grant failed: ${message}` };
+    return {
+      ok: false,
+      problem: `platform_admin grant failed: ${redactSecrets(message, secrets)}`,
+    };
   } finally {
-    await sql.end({ timeout: 5 });
+    await sql?.end({ timeout: 5 }).catch(() => {});
   }
 }
 
@@ -367,7 +549,9 @@ if (import.meta.main) {
     capabilities: parsed.capabilities,
   });
   if (!granted.ok) {
-    process.stderr.write(`mint-user: ${granted.problem}\n`);
+    const rolledBack = await deleteMintedUser(target.api, target.secretKey, minted.id);
+    const suffix = rolledBack ? " (rolled back minted Auth user)" : " (rollback delete failed)";
+    process.stderr.write(`mint-user: ${granted.problem}${suffix}\n`);
     process.exit(1);
   }
   process.stdout.write(
