@@ -577,6 +577,223 @@ export type Database = {
           },
         ]
       }
+      transactions: {
+        Row: {
+          account_id: string
+          amount_minor: number
+          authorized_date: string | null
+          base_amount_minor: number | null
+          base_currency: string | null
+          booked_date: string | null
+          category_id: string | null
+          counterparty_name: string | null
+          country_code: string | null
+          country_confidence: number | null
+          country_source: string | null
+          currency: string
+          display_name: string | null
+          effective_date: string
+          fingerprint: string | null
+          flow_type: string
+          flow_type_override: string | null
+          fx_rate: number | null
+          fx_rate_date: string | null
+          id: string
+          import_batch_id: string | null
+          kind: string
+          lat: number | null
+          locked_fields: string[]
+          lon: number | null
+          manual: boolean
+          mcc: string | null
+          merged_into_id: string | null
+          method: string | null
+          notes: string | null
+          original_amount_minor: number | null
+          original_currency: string | null
+          payment_channel: string | null
+          pending_provider_id: string | null
+          provider_bank_ref: string | null
+          provider_category: string | null
+          provider_merchant_id: string | null
+          provider_mode: string | null
+          provider_txn_id: string | null
+          raw_description: string | null
+          reconciled_at: string | null
+          recurring_series_id: string | null
+          removed_at: string | null
+          space_id: string
+          splits_stale: boolean
+          status: string
+          superseded_by_id: string | null
+          synthetic: boolean
+        }
+        Insert: {
+          account_id: string
+          amount_minor: number
+          authorized_date?: string | null
+          base_amount_minor?: number | null
+          base_currency?: string | null
+          booked_date?: string | null
+          category_id?: string | null
+          counterparty_name?: string | null
+          country_code?: string | null
+          country_confidence?: number | null
+          country_source?: string | null
+          currency: string
+          display_name?: string | null
+          effective_date?: string
+          fingerprint?: string | null
+          flow_type?: string
+          flow_type_override?: string | null
+          fx_rate?: number | null
+          fx_rate_date?: string | null
+          id?: string
+          import_batch_id?: string | null
+          kind?: string
+          lat?: number | null
+          locked_fields?: string[]
+          lon?: number | null
+          manual?: boolean
+          mcc?: string | null
+          merged_into_id?: string | null
+          method?: string | null
+          notes?: string | null
+          original_amount_minor?: number | null
+          original_currency?: string | null
+          payment_channel?: string | null
+          pending_provider_id?: string | null
+          provider_bank_ref?: string | null
+          provider_category?: string | null
+          provider_merchant_id?: string | null
+          provider_mode?: string | null
+          provider_txn_id?: string | null
+          raw_description?: string | null
+          reconciled_at?: string | null
+          recurring_series_id?: string | null
+          removed_at?: string | null
+          space_id: string
+          splits_stale?: boolean
+          status: string
+          superseded_by_id?: string | null
+          synthetic?: boolean
+        }
+        Update: {
+          account_id?: string
+          amount_minor?: number
+          authorized_date?: string | null
+          base_amount_minor?: number | null
+          base_currency?: string | null
+          booked_date?: string | null
+          category_id?: string | null
+          counterparty_name?: string | null
+          country_code?: string | null
+          country_confidence?: number | null
+          country_source?: string | null
+          currency?: string
+          display_name?: string | null
+          effective_date?: string
+          fingerprint?: string | null
+          flow_type?: string
+          flow_type_override?: string | null
+          fx_rate?: number | null
+          fx_rate_date?: string | null
+          id?: string
+          import_batch_id?: string | null
+          kind?: string
+          lat?: number | null
+          locked_fields?: string[]
+          lon?: number | null
+          manual?: boolean
+          mcc?: string | null
+          merged_into_id?: string | null
+          method?: string | null
+          notes?: string | null
+          original_amount_minor?: number | null
+          original_currency?: string | null
+          payment_channel?: string | null
+          pending_provider_id?: string | null
+          provider_bank_ref?: string | null
+          provider_category?: string | null
+          provider_merchant_id?: string | null
+          provider_mode?: string | null
+          provider_txn_id?: string | null
+          raw_description?: string | null
+          reconciled_at?: string | null
+          recurring_series_id?: string | null
+          removed_at?: string | null
+          space_id?: string
+          splits_stale?: boolean
+          status?: string
+          superseded_by_id?: string | null
+          synthetic?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "transactions_account_currency_fkey"
+            columns: ["space_id", "account_id", "currency"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["space_id", "id", "currency"]
+          },
+          {
+            foreignKeyName: "transactions_base_currency_fkey"
+            columns: ["base_currency"]
+            isOneToOne: false
+            referencedRelation: "currencies"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "transactions_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transactions_country_code_fkey"
+            columns: ["country_code"]
+            isOneToOne: false
+            referencedRelation: "countries"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "transactions_currency_fkey"
+            columns: ["currency"]
+            isOneToOne: false
+            referencedRelation: "currencies"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "transactions_merged_into_fkey"
+            columns: ["space_id", "merged_into_id"]
+            isOneToOne: false
+            referencedRelation: "transactions"
+            referencedColumns: ["space_id", "id"]
+          },
+          {
+            foreignKeyName: "transactions_original_currency_fkey"
+            columns: ["original_currency"]
+            isOneToOne: false
+            referencedRelation: "currencies"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "transactions_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transactions_superseded_by_fkey"
+            columns: ["space_id", "superseded_by_id"]
+            isOneToOne: false
+            referencedRelation: "transactions"
+            referencedColumns: ["space_id", "id"]
+          },
+        ]
+      }
       users: {
         Row: {
           analytics_consent: string | null

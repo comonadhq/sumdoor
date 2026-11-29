@@ -65,7 +65,8 @@ select set_eq(
     'accounts.accounts_space_id_fkey → spaces:cascade',
     'private.account_identifiers.account_identifiers_space_id_fkey → spaces:cascade',
     'account_balances_daily.account_balances_daily_space_id_fkey → spaces:cascade',
-    'valuations.valuations_space_id_fkey → spaces:cascade'
+    'valuations.valuations_space_id_fkey → spaces:cascade',
+    'transactions.transactions_space_id_fkey → spaces:cascade'
   ],
   'the foreign keys to spaces and users are the ones the contracts name, each pointing at the table its contract names'
 );

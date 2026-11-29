@@ -1,99 +1,170 @@
 {
   "version": 1,
-  "change": "S0 Serialize schema:drift CLI runs and terminate timed-out or aborted child processes",
-  "base": "1db94da3a01974719277bcb635dfced71d49b48a",
+  "change": "B07/S2 Transactions schema, generated effective_date, Account currency FK, Category lineage trigger, search indexes, and pgTAP",
+  "base": "3abba26cd20ec1f6a92510daf089b004c9c436e9",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "DRIFT-TIMEOUT",
+      "obligation": "B07-S2-TXN-IDENTITY",
       "modelRefs": [
-        "BoundedConcurrency",
-        "SlotCountMatchesActive",
-        "NoOrphanAfterSettle",
-        "ScratchKeptOnSpawnedFailure",
-        "NoScratchOnPreAbort",
-        "ScratchRemovedOnSuccess"
+        "EffectiveDateSound",
+        "CurrencyAndAccountBound",
+        "ProviderIdentityUnique",
+        "CategoryLineageValid",
+        "SelfAndCrossSpaceLinksRefused",
+        "AuthRoleNeverDeletes"
       ]
     },
     {
-      "path": "formal/schema-drift-lifecycle/*",
-      "obligation": "DRIFT-TIMEOUT",
+      "path": "formal/b07-transactions-schema/*",
+      "obligation": "B07-S2-TXN-IDENTITY",
       "modelRefs": [
-        "BoundedConcurrency",
-        "SlotCountMatchesActive",
-        "NoOrphanAfterSettle",
-        "ScratchKeptOnSpawnedFailure",
-        "NoScratchOnPreAbort",
-        "ScratchRemovedOnSuccess"
+        "EffectiveDateSound",
+        "CurrencyAndAccountBound",
+        "ProviderIdentityUnique",
+        "CategoryLineageValid",
+        "SelfAndCrossSpaceLinksRefused",
+        "AuthRoleNeverDeletes"
       ]
     },
     {
-      "path": "tooling/stack/schema-drift.ts",
-      "obligation": "DRIFT-TIMEOUT",
+      "path": "packages/supabase/supabase/schemas/12_transactions.sql",
+      "obligation": "B07-S2-TXN-CURRENCY",
       "modelRefs": [
-        "NoOrphanAfterSettle",
-        "ScratchKeptOnSpawnedFailure",
-        "NoScratchOnPreAbort",
-        "ScratchRemovedOnSuccess"
+        "EffectiveDateSound",
+        "CurrencyAndAccountBound",
+        "CategoryLineageValid",
+        "SelfAndCrossSpaceLinksRefused",
+        "AuthRoleNeverDeletes"
       ]
     },
     {
-      "path": "tooling/stack/schema-drift.test.ts",
-      "obligation": "DRIFT-SERIAL",
+      "path": "packages/supabase/supabase/migrations/20261127000000_transactions.sql",
+      "obligation": "B07-S2-TXN-CURRENCY",
       "modelRefs": [
-        "BoundedConcurrency",
-        "SlotCountMatchesActive",
-        "NoOrphanAfterSettle",
-        "ScratchKeptOnSpawnedFailure",
-        "NoScratchOnPreAbort",
-        "ScratchRemovedOnSuccess"
+        "EffectiveDateSound",
+        "CurrencyAndAccountBound",
+        "CategoryLineageValid",
+        "SelfAndCrossSpaceLinksRefused",
+        "AuthRoleNeverDeletes"
       ]
+    },
+    {
+      "path": "packages/supabase/supabase/schemas/12_transactions_indexes.sql",
+      "obligation": "B07-S2-TXN-IDENTITY",
+      "modelRefs": ["ProviderIdentityUnique"]
+    },
+    {
+      "path": "packages/supabase/supabase/migrations/20261127000100_transactions_indexes.sql",
+      "obligation": "B07-S2-TXN-IDENTITY",
+      "modelRefs": ["ProviderIdentityUnique"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/*",
+      "obligation": "B07-S2-TXN-LINEAGE",
+      "modelRefs": [
+        "EffectiveDateSound",
+        "CurrencyAndAccountBound",
+        "ProviderIdentityUnique",
+        "CategoryLineageValid",
+        "SelfAndCrossSpaceLinksRefused",
+        "AuthRoleNeverDeletes"
+      ]
+    },
+    {
+      "path": "packages/supabase/src/types/db.generated.ts",
+      "obligation": "B07-S2-VOCABULARIES",
+      "modelRefs": ["EffectiveDateSound"]
+    },
+    {
+      "path": "packages/db/src/vocabularies.ts",
+      "obligation": "B07-S2-VOCABULARIES",
+      "modelRefs": ["CurrencyAndAccountBound"]
+    },
+    {
+      "path": "packages/db/src/vocabularies.test.ts",
+      "obligation": "B07-S2-VOCABULARIES",
+      "modelRefs": ["CurrencyAndAccountBound"]
+    },
+    {
+      "path": "packages/db/src/schema/*",
+      "obligation": "B07-S2-VOCABULARIES",
+      "modelRefs": ["EffectiveDateSound", "CurrencyAndAccountBound"]
+    },
+    {
+      "path": "docs/PRIVACY.md",
+      "obligation": "B07-S2-TXN-LINEAGE",
+      "modelRefs": ["AuthRoleNeverDeletes"]
+    },
+    {
+      "path": "docs/adr/0003-money-is-bigint-minor-units-with-an-fx-snapshot-and-sql-is-the-schema-source.md",
+      "obligation": "B07-S2-TXN-CURRENCY",
+      "modelRefs": ["EffectiveDateSound", "CurrencyAndAccountBound"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "DRIFT-TIMEOUT",
+      "obligation": "B07-S2-TXN-IDENTITY",
       "modelRefs": [
-        "BoundedConcurrency",
-        "SlotCountMatchesActive",
-        "NoOrphanAfterSettle",
-        "ScratchKeptOnSpawnedFailure",
-        "NoScratchOnPreAbort",
-        "ScratchRemovedOnSuccess"
+        "EffectiveDateSound",
+        "CurrencyAndAccountBound",
+        "ProviderIdentityUnique",
+        "CategoryLineageValid",
+        "SelfAndCrossSpaceLinksRefused",
+        "AuthRoleNeverDeletes"
       ]
+    },
+    {
+      "path": "docs/adr/0014-transaction-identity-relink-dedup-pending-merge.md",
+      "obligation": "B07-S2-TXN-IDENTITY",
+      "modelRefs": [
+        "ProviderIdentityUnique",
+        "SelfAndCrossSpaceLinksRefused",
+        "AuthRoleNeverDeletes"
+      ]
+    },
+    {
+      "path": "docs/product/blocks/B07.md",
+      "obligation": "B07-S2-TXN-IDENTITY",
+      "modelRefs": ["EffectiveDateSound", "ProviderIdentityUnique"]
+    },
+    {
+      "path": "docs/product/pending/alex-b07-s2-transactions-schema.md",
+      "obligation": "B07-S2-VOCABULARIES",
+      "modelRefs": ["EffectiveDateSound", "CurrencyAndAccountBound"]
     }
   ],
   "domain": {
-    "context": "Programme gates",
+    "context": "Ledger — accounts, transactions, transfers, FX",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/stack/schema-drift.ts",
-      "symbol": "declarativeCheck"
+      "path": "packages/db/src/schema/transactions.ts",
+      "symbol": "transactions"
     },
-    "terms": ["Gate run"],
+    "terms": ["Transaction", "Account", "Category", "Space", "Flow type"],
     "invariants": [
       {
-        "name": "BoundedConcurrency",
-        "modelRef": "BoundedConcurrency"
+        "name": "EffectiveDateSound",
+        "modelRef": "EffectiveDateSound"
       },
       {
-        "name": "SlotCountMatchesActive",
-        "modelRef": "SlotCountMatchesActive"
+        "name": "CurrencyAndAccountBound",
+        "modelRef": "CurrencyAndAccountBound"
       },
       {
-        "name": "NoOrphanAfterSettle",
-        "modelRef": "NoOrphanAfterSettle"
+        "name": "ProviderIdentityUnique",
+        "modelRef": "ProviderIdentityUnique"
       },
       {
-        "name": "ScratchKeptOnSpawnedFailure",
-        "modelRef": "ScratchKeptOnSpawnedFailure"
+        "name": "CategoryLineageValid",
+        "modelRef": "CategoryLineageValid"
       },
       {
-        "name": "NoScratchOnPreAbort",
-        "modelRef": "NoScratchOnPreAbort"
+        "name": "SelfAndCrossSpaceLinksRefused",
+        "modelRef": "SelfAndCrossSpaceLinksRefused"
       },
       {
-        "name": "ScratchRemovedOnSuccess",
-        "modelRef": "ScratchRemovedOnSuccess"
+        "name": "AuthRoleNeverDeletes",
+        "modelRef": "AuthRoleNeverDeletes"
       }
     ],
     "adrs": [
@@ -103,8 +174,14 @@
       }
     ],
     "controls": {
-      "matrix": "formal/schema-drift-lifecycle/spec-drift.json",
-      "criteria": ["DRIFT-TIMEOUT", "DRIFT-SIGKILL", "DRIFT-ABORT", "DRIFT-SERIAL"]
+      "matrix": "formal/b07-transactions-schema/spec-drift.json",
+      "criteria": [
+        "B07-S2-TXN-IDENTITY",
+        "B07-S2-TXN-EFFECTIVE-DATE",
+        "B07-S2-TXN-CURRENCY",
+        "B07-S2-TXN-LINEAGE",
+        "B07-S2-VOCABULARIES"
+      ]
     }
   },
   "category": {
@@ -113,204 +190,165 @@
     },
     "objects": [
       {
-        "name": "DeclarativeOptions",
+        "name": "TransactionKind",
         "link": {
-          "path": "tooling/stack/schema-drift.ts",
-          "symbol": "DeclarativeOptions"
+          "path": "packages/db/src/vocabularies.ts",
+          "symbol": "TransactionKind"
         }
       },
       {
-        "name": "DeclarativeTimings",
+        "name": "FlowType",
         "link": {
-          "path": "tooling/stack/schema-drift.ts",
-          "symbol": "DeclarativeTimings"
-        }
-      },
-      {
-        "name": "DeclarativeFailureInput",
-        "link": {
-          "path": "tooling/stack/schema-drift.ts",
-          "symbol": "DeclarativeFailureInput"
-        }
-      },
-      {
-        "name": "DeclarativeFailureMessage",
-        "link": {
-          "path": "tooling/stack/schema-drift.ts",
-          "symbol": "DeclarativeFailureMessage"
+          "path": "packages/db/src/vocabularies.ts",
+          "symbol": "FlowType"
         }
       }
     ],
     "arrows": [
       {
-        "name": "validateDeclarativeTimings",
-        "from": "DeclarativeOptions",
-        "to": "DeclarativeTimings",
+        "name": "transactions",
+        "from": "TransactionKind",
+        "to": "FlowType",
         "link": {
-          "path": "tooling/stack/schema-drift.ts",
-          "symbol": "validateDeclarativeTimings"
-        },
-        "effects": []
-      },
-      {
-        "name": "formatDeclarativeFailure",
-        "from": "DeclarativeFailureInput",
-        "to": "DeclarativeFailureMessage",
-        "link": {
-          "path": "tooling/stack/schema-drift.ts",
-          "symbol": "formatDeclarativeFailure"
+          "path": "packages/db/src/schema/transactions.ts",
+          "symbol": "transactions"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Structural equality on validated DeclarativeTimings objects and formatted failure strings.",
+    "equality": "Structural equality on derived Drizzle table definitions, vocabulary tuples, and PostgreSQL catalog CHECK/FK/index/RLS constraints.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "Pure timing validation and failure-message helpers declare no custom composition, functor, or monad."
+        "reason": "Derived Drizzle schema descriptors and vocabulary tuples declare no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "Pure timing validation and failure-message helpers declare no custom composition, functor, or monad."
+        "reason": "Derived Drizzle schema descriptors and vocabulary tuples declare no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "Pure timing validation and failure-message helpers declare no custom composition, functor, or monad."
+        "reason": "Derived Drizzle schema descriptors and vocabulary tuples declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "Pure timing validation and failure-message helpers declare no custom composition, functor, or monad."
+        "reason": "Derived Drizzle schema descriptors and vocabulary tuples declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "Pure timing validation and failure-message helpers declare no custom composition, functor, or monad."
+        "reason": "Derived Drizzle schema descriptors and vocabulary tuples declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "Pure timing validation and failure-message helpers declare no custom composition, functor, or monad."
+        "reason": "Derived Drizzle schema descriptors and vocabulary tuples declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "Pure timing validation and failure-message helpers declare no custom composition, functor, or monad."
+        "reason": "Derived Drizzle schema descriptors and vocabulary tuples declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "Pure timing validation and failure-message helpers declare no custom composition, functor, or monad."
+        "reason": "Derived Drizzle schema descriptors and vocabulary tuples declare no custom composition, functor, or monad."
       }
     ],
-    "typedWitness": "tooling/stack/schema-drift.test.ts"
+    "typedWitness": "packages/db/src/vocabularies.test.ts"
   },
   "abstraction": {
-    "hides": "Incremental child-process stdout/stderr capture, timeout timer and AbortSignal teardown, SIGTERM-to-SIGKILL escalation, scratch-directory preservation, and single-slot serialization behind declarativeCheck() and limited().",
+    "hides": "PostgreSQL generated effective_date expression, 3-column Account currency FK, same-Space merged/superseded FKs, Category lineage SECURITY DEFINER trigger, FORCE RLS policies without authenticated DELETE, Realtime broadcast trigger, and FTS/trigram GIN indexes behind the derived Drizzle transactions descriptor and Lane A vocabulary tuples.",
     "callersKnow": [
-      "declarativeCheck rejects invalid timings or pre-aborted signals before spawning a CLI process.",
-      "Every timed-out or aborted declarativeCheck terminates its child process, preserves its scratch copy, reports partial output captured before teardown, and releases its concurrency slot.",
-      "check 1 runs at most one supabase db schema declarative sync process at a time."
+      "effective_date is generated not null as coalesce(authorized_date, booked_date) and refuses explicit writes or rows missing both dates.",
+      "Every Transaction matches its Account currency (never XXX), belongs to its Account's Space, and blocks Account currency mutation while rows exist.",
+      "Provider transactions are unique per (account_id, provider_txn_id), authenticated never holds DELETE, Category links stay global or same-Space, and merged/superseded links stay same-Space and non-self."
     ],
-    "deletionTest": "Omitting child termination when a declarativeCheck run times out leaves an orphaned supabase process alive after settlement.",
+    "deletionTest": "Removing the (ad # \"none\" \\/ bd # \"none\") guard from InsertTxn permits inserting a Transaction with neither authorized_date nor booked_date.",
     "alternatives": [
       {
-        "name": "Raise test or job timeouts while keeping three concurrent declarativeCheck runs without child termination",
-        "rejectedBecause": "Raising timeouts masks stalled shadow stacks, leaks three orphaned supabase processes on timeout, pins the limiter slot permanently, and hides partial CLI stderr."
+        "name": "Enforce Category lineage, Account currency binding, and effective_date calculation only in API services without database constraints or triggers",
+        "rejectedBecause": "B07/S2 contracts, ADR 0003 D1/D4, ADR 0012 D3, and ADR 0014 D1 require database-level guarantees that hold for every role including RLS-bypassing jobs."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/stack/schema-drift.test.ts",
-          "symbol": "limited"
+          "path": "packages/db/src/schema/transactions.ts",
+          "symbol": "transactions"
         },
-        "modelAction": "AcquireAndSpawn"
+        "modelAction": "InsertTxn"
       },
       {
         "concrete": {
-          "path": "tooling/stack/schema-drift.ts",
-          "symbol": "declarativeCheck"
+          "path": "packages/db/src/schema/transactions.ts",
+          "symbol": "transactions"
         },
-        "modelAction": "FinishOk"
+        "modelAction": "LinkMerged"
       },
       {
         "concrete": {
-          "path": "tooling/stack/schema-drift.ts",
-          "symbol": "declarativeCheck"
+          "path": "packages/db/src/schema/transactions.ts",
+          "symbol": "transactions"
         },
-        "modelAction": "FinishErr"
+        "modelAction": "LinkSuperseded"
       },
       {
         "concrete": {
-          "path": "tooling/stack/schema-drift.ts",
-          "symbol": "declarativeCheck"
+          "path": "packages/db/src/schema/transactions.ts",
+          "symbol": "transactions"
         },
-        "modelAction": "AbortBeforeSpawn"
+        "modelAction": "DeleteTxn"
       },
       {
         "concrete": {
-          "path": "tooling/stack/schema-drift.ts",
-          "symbol": "waitForCli"
+          "path": "packages/db/src/schema/accounts.ts",
+          "symbol": "accounts"
         },
-        "modelAction": "BeginTerminate"
-      },
-      {
-        "concrete": {
-          "path": "tooling/stack/schema-drift.ts",
-          "symbol": "terminateCli"
-        },
-        "modelAction": "FinishTimedOut"
-      },
-      {
-        "concrete": {
-          "path": "tooling/stack/schema-drift.ts",
-          "symbol": "terminateCli"
-        },
-        "modelAction": "FinishAborted"
+        "modelAction": "ChangeAccountCurrency"
       }
     ],
     "omitted": [
-      "POSIX SIGTERM-to-SIGKILL grace timing, incremental stdout/stderr stream chunking, post-terminate EOF draining, and real Supabase CLI check 1 diffing are verified directly by tooling/stack/schema-drift.test.ts.",
-      "An exit-0 run that writes neither a migration nor \"No schema changes found\" throws after cleanup (keep = false) per the existing schema-drift.ts header contract and is verified by schema-drift.test.ts."
+      "FORCE RLS row-filtering policies, anon and nech_api refusals, Realtime broadcast isolation, Space auth-user cascade through ON DELETE NO ACTION keys, FX/original/country/coordinate/fingerprint/locked_fields CHECKs, util.generate_transactions_fts immutability and grants, FTS/trigram/keyset/FK index definitions, and word-for-word column purpose comments are verified directly by pgTAP against PostgreSQL."
     ]
   },
   "model": {
-    "module": "formal/schema-drift-lifecycle/SchemaDriftLifecycle.tla",
-    "config": "formal/schema-drift-lifecycle/SchemaDriftLifecycle.cfg",
+    "module": "formal/b07-transactions-schema/TransactionsSchema.tla",
+    "config": "formal/b07-transactions-schema/TransactionsSchema.cfg",
     "dependencies": [],
     "bounds": [
-      "Three concurrent jobs (j1, j2, j3) matching check 1 beforeAll's three declarativeCheck calls, with MaxSlots = 1."
+      "Two Spaces (s1, s2), two Accounts (a1 in s1 starting XXX, a2 in s2 starting USD), two known Currencies plus XXX, AuthDates {d1} and BookedDates {d2}, three Categories (cg global, c1 in s1, c2 in s2), one Provider id (p1), three runtime Roles (authenticated, nech_service, nech_jobs), and two Transaction slots (t1, t2)."
     ],
     "fairness": [],
     "invariants": [
       "TypeOK",
-      "BoundedConcurrency",
-      "SlotCountMatchesActive",
-      "NoOrphanAfterSettle",
-      "ScratchKeptOnSpawnedFailure",
-      "NoScratchOnPreAbort",
-      "ScratchRemovedOnSuccess"
+      "EffectiveDateSound",
+      "CurrencyAndAccountBound",
+      "ProviderIdentityUnique",
+      "CategoryLineageValid",
+      "SelfAndCrossSpaceLinksRefused",
+      "AuthRoleNeverDeletes"
     ],
     "properties": []
   },
   "negative": {
-    "file": "formal/schema-drift-lifecycle/SchemaDriftLifecycle.tla",
-    "action": "FinishTimedOut",
-    "original": "  /\\ childAlive' = [childAlive EXCEPT ![j] = FALSE]",
-    "replacement": "  /\\ UNCHANGED childAlive",
-    "defect": "Settling a timed-out declarativeCheck without killing its child process leaks an orphaned supabase process.",
+    "file": "formal/b07-transactions-schema/TransactionsSchema.tla",
+    "action": "InsertTxn",
+    "original": "  /\\ (ad # \"none\" \\/ bd # \"none\")",
+    "replacement": "  /\\ TRUE",
+    "defect": "Removing the non-empty date guard allows inserting a Transaction with neither authorized_date nor booked_date, leaving effective_date null.",
     "expect": {
       "kind": "invariant",
-      "name": "NoOrphanAfterSettle"
+      "name": "EffectiveDateSound"
     }
   },
   "limits": [
-    "Finite safety model verifies single-slot serialization across three concurrent check 1 jobs, exact slot accounting, child termination before settlement across exit/timeout/abort paths, and scratch retention rules.",
-    "Real POSIX SIGTERM/SIGKILL escalation, incremental partial stream capture, pre-spawn abort refusal, RangeError timing validation, and real Supabase CLI check 1 runs are verified by tooling/stack/schema-drift.test.ts."
+    "Finite safety model verifies generated effective_date soundness, Account currency binding and immutability while rows exist, Provider identity uniqueness, same-Space or global Category lineage, same-Space non-self merged/superseded links, and authenticated never deleting rows.",
+    "PostgreSQL RLS policies, grants matrices, Realtime broadcast triggers, Space auth-user cascades, CHECK constraints, util.generate_transactions_fts, index definitions, purpose comments, retention clauses, and schema drift parity are verified directly by pgTAP, vocabularies.test.ts, docs:check, and schema:drift."
   ]
 }

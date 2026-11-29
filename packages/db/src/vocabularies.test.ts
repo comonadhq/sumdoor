@@ -17,6 +17,7 @@ import type {
   providerCredentialsInPrivate,
   spaces,
   taxRules,
+  transactions,
   users,
   valuations,
 } from "./schema";
@@ -42,6 +43,8 @@ import {
   type CostBasisMethod,
   type CREDENTIAL_PROVIDERS,
   type CredentialProvider,
+  FLOW_TYPES,
+  type FlowType,
   type FX_RATE_PROVIDERS,
   type FxRateProvider,
   type OAUTH_CODE_CHALLENGE_METHODS,
@@ -54,6 +57,16 @@ import {
   type SpacePlan,
   type TAX_RULE_KINDS,
   type TaxRuleKind,
+  type TRANSACTION_COUNTRY_SOURCES,
+  TRANSACTION_KINDS,
+  type TRANSACTION_METHODS,
+  type TRANSACTION_PROVIDER_MODES,
+  type TRANSACTION_STATUSES,
+  type TransactionCountrySource,
+  type TransactionKind,
+  type TransactionMethod,
+  type TransactionProviderMode,
+  type TransactionStatus,
   type VALUATION_KINDS,
   type ValuationKind,
   VOCABULARY_COLUMNS,
@@ -492,6 +505,42 @@ type AccountBalanceSources =
   | "valuation"
   | "adjustment";
 type ValuationKinds = "reconciliation" | "opening_anchor" | "current_anchor";
+type TransactionStatuses = "pending" | "posted" | "excluded" | "needs_review";
+type TransactionKinds =
+  | "standard"
+  | "transfer"
+  | "cc_payment"
+  | "cash_advance"
+  | "balance_transfer"
+  | "loan_payment"
+  | "loan_interest"
+  | "refund"
+  | "adjustment"
+  | "cash_withdrawal";
+type FlowTypes =
+  | "income"
+  | "essential_regular"
+  | "discretionary_irregular"
+  | "fees_interest"
+  | "savings_investment"
+  | "loan_principal"
+  | "refund"
+  | "transfer"
+  | "uncategorised";
+type TransactionMethods =
+  | "payment"
+  | "card_purchase"
+  | "card_atm"
+  | "transfer"
+  | "ach"
+  | "wire"
+  | "deposit"
+  | "interest"
+  | "fee"
+  | "other"
+  | "unknown";
+type TransactionProviderModes = "normal" | "fee" | "transfer";
+type TransactionCountrySources = "provider_location" | "merchant" | "original_currency" | "mcc";
 type CategoryMappingProviders =
   | "plaid_pfc_v2"
   | "saltedge_v6"
@@ -551,6 +600,67 @@ type Static = [
     Equal<typeof VALUATION_KINDS, readonly ["reconciliation", "opening_anchor", "current_anchor"]>
   >,
   Held<
+    Equal<typeof TRANSACTION_STATUSES, readonly ["pending", "posted", "excluded", "needs_review"]>
+  >,
+  Held<
+    Equal<
+      typeof TRANSACTION_KINDS,
+      readonly [
+        "standard",
+        "transfer",
+        "cc_payment",
+        "cash_advance",
+        "balance_transfer",
+        "loan_payment",
+        "loan_interest",
+        "refund",
+        "adjustment",
+        "cash_withdrawal",
+      ]
+    >
+  >,
+  Held<
+    Equal<
+      typeof FLOW_TYPES,
+      readonly [
+        "income",
+        "essential_regular",
+        "discretionary_irregular",
+        "fees_interest",
+        "savings_investment",
+        "loan_principal",
+        "refund",
+        "transfer",
+        "uncategorised",
+      ]
+    >
+  >,
+  Held<
+    Equal<
+      typeof TRANSACTION_METHODS,
+      readonly [
+        "payment",
+        "card_purchase",
+        "card_atm",
+        "transfer",
+        "ach",
+        "wire",
+        "deposit",
+        "interest",
+        "fee",
+        "other",
+        "unknown",
+      ]
+    >
+  >,
+  Held<Equal<typeof TRANSACTION_PROVIDER_MODES, readonly ["normal", "fee", "transfer"]>>,
+  Held<
+    Equal<
+      typeof TRANSACTION_COUNTRY_SOURCES,
+      readonly ["provider_location", "merchant", "original_currency", "mcc"]
+    >
+  >,
+  Held<
     Equal<
       typeof CATEGORY_FLOW_TYPE_DEFAULTS,
       readonly ["essential_regular", "discretionary_irregular", "fees_interest", "loan_principal"]
@@ -593,6 +703,12 @@ type Static = [
   Held<Equal<CostBasisMethod, CostBasisMethods>>,
   Held<Equal<AccountBalanceSource, AccountBalanceSources>>,
   Held<Equal<ValuationKind, ValuationKinds>>,
+  Held<Equal<TransactionStatus, TransactionStatuses>>,
+  Held<Equal<TransactionKind, TransactionKinds>>,
+  Held<Equal<FlowType, FlowTypes>>,
+  Held<Equal<TransactionMethod, TransactionMethods>>,
+  Held<Equal<TransactionProviderMode, TransactionProviderModes>>,
+  Held<Equal<TransactionCountrySource, TransactionCountrySources>>,
   Held<Equal<CategoryFlowTypeDefault, CategoryFlowTypeDefaults>>,
   Held<Equal<CategoryColour, CategoryColours>>,
   Held<Equal<CategoryMappingProvider, CategoryMappingProviders>>,
@@ -618,6 +734,15 @@ type Static = [
   Held<Equal<(typeof accounts.$inferSelect)["costBasisMethod"], CostBasisMethods | null>>,
   Held<Equal<(typeof accountBalancesDaily.$inferSelect)["source"], AccountBalanceSources>>,
   Held<Equal<(typeof valuations.$inferSelect)["kind"], ValuationKinds>>,
+  Held<Equal<(typeof transactions.$inferSelect)["status"], TransactionStatuses>>,
+  Held<Equal<(typeof transactions.$inferSelect)["kind"], TransactionKinds>>,
+  Held<Equal<(typeof transactions.$inferSelect)["flowType"], FlowTypes>>,
+  Held<Equal<(typeof transactions.$inferSelect)["flowTypeOverride"], FlowTypes | null>>,
+  Held<Equal<(typeof transactions.$inferSelect)["method"], TransactionMethods | null>>,
+  Held<Equal<(typeof transactions.$inferSelect)["providerMode"], TransactionProviderModes | null>>,
+  Held<
+    Equal<(typeof transactions.$inferSelect)["countrySource"], TransactionCountrySources | null>
+  >,
   Held<Equal<(typeof categories.$inferSelect)["flowTypeDefault"], CategoryFlowTypeDefaults | null>>,
   Held<Equal<(typeof categories.$inferSelect)["colour"], CategoryColours | null>>,
   Held<Equal<(typeof categoryMappings.$inferSelect)["provider"], CategoryMappingProviders>>,
@@ -631,9 +756,9 @@ type Widened = [Equal<string, Plans>, Equal<readonly string[], typeof SPACE_PLAN
 describe("[control:B07-VOCABULARIES] vocabularies.ts as types", () => {
   test("the compiler holds every tuple, union and derived vocabulary column: one column line per registered column", () => {
     // Both constants are typed by the lists above, so each also fails to compile if a list changes.
-    const held: Static["length"] = 55;
+    const held: Static["length"] = 74;
     const widened: Widened = [false, false];
-    expect([held, widened]).toEqual([55, [false, false]]);
+    expect([held, widened]).toEqual([74, [false, false]]);
     expect([...VOCABULARY_COLUMNS.keys()].sort()).toEqual([
       "private.oauth_clients.registration_kind",
       "private.oauth_codes.code_challenge_method",
@@ -652,9 +777,22 @@ describe("[control:B07-VOCABULARIES] vocabularies.ts as types", () => {
       "public.fx_rates.provider",
       "public.spaces.plan",
       "public.tax_rules.kind",
+      "public.transactions.country_source",
+      "public.transactions.flow_type",
+      "public.transactions.flow_type_override",
+      "public.transactions.kind",
+      "public.transactions.method",
+      "public.transactions.provider_mode",
+      "public.transactions.status",
       "public.users.analytics_consent",
       "public.valuations.kind",
     ]);
+  });
+
+  test("[control:B07-S2-VOCABULARIES] FLOW_TYPES and TRANSACTION_KINDS share single canonical tuples on transactions", () => {
+    expect(VOCABULARY_COLUMNS.get("public.transactions.flow_type")).toBe(FLOW_TYPES);
+    expect(VOCABULARY_COLUMNS.get("public.transactions.flow_type_override")).toBe(FLOW_TYPES);
+    expect(VOCABULARY_COLUMNS.get("public.transactions.kind")).toBe(TRANSACTION_KINDS);
   });
 });
 
