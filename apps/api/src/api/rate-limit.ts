@@ -29,6 +29,7 @@ function incrementBounded(calls: Map<string, number>, key: string): number {
   const existing = calls.get(key);
   if (existing !== undefined) {
     const next = existing + 1;
+    calls.delete(key);
     calls.set(key, next);
     return next;
   }
