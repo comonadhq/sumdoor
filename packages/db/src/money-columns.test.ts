@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { getTableColumns } from "drizzle-orm";
-import { bigint, getTableConfig, pgTable, uuid } from "drizzle-orm/pg-core";
+import { bigint, getTableConfig, pgSchema, pgTable, uuid } from "drizzle-orm/pg-core";
 import {
   accountBalancesDaily,
   accountIdentifiersInPrivate,
@@ -47,6 +47,16 @@ const LISTED_AMOUNTS: Readonly<Record<keyof typeof LEDGER_PUBLIC_TABLES, readonl
   activities: [],
 };
 
+const LEDGER_PRIVATE_TABLES = {
+  account_identifiers: accountIdentifiersInPrivate,
+} as const satisfies Record<string, DerivedTable>;
+
+const LISTED_PRIVATE_AMOUNTS: Readonly<
+  Record<keyof typeof LEDGER_PRIVATE_TABLES, readonly string[]>
+> = {
+  account_identifiers: [],
+};
+
 function isMinorUnitsColumn(column: unknown): boolean {
   if (typeof column !== "object" || column === null) return false;
   if (!("getSQLType" in column) || typeof column.getSQLType !== "function") return false;
@@ -59,6 +69,7 @@ function isMinorUnitsColumn(column: unknown): boolean {
 function checkMoneyColumns(
   tables: Readonly<Record<string, DerivedTable>>,
   listedAmounts: Readonly<Record<string, readonly string[]>>,
+  expectedSchema?: string,
 ): string[] {
   const issues: string[] = [];
 
@@ -72,6 +83,11 @@ function checkMoneyColumns(
     const config = getTableConfig(table);
     if (config.name !== tableName) {
       issues.push(`${tableName}: derived SQL table name is ${config.name}`);
+    }
+    if (expectedSchema !== undefined && config.schema !== expectedSchema) {
+      issues.push(
+        `${tableName}: expected schema ${expectedSchema}, got ${config.schema ?? "public"}`,
+      );
     }
 
     const columnsBySqlName = new Map(
@@ -113,8 +129,36 @@ function checkMoneyColumns(
 describe("[control:B07-S4-MONEY-COLUMNS] B07 derived money columns (money-through-minor-units)", () => {
   test("holds all eleven B07 public tables plus private.account_identifiers and maps every listed amount through minorUnits()", () => {
     expect(Object.keys(LEDGER_PUBLIC_TABLES)).toHaveLength(11);
-    expect(getTableConfig(accountIdentifiersInPrivate).name).toBe("account_identifiers");
+    const privateConfig = getTableConfig(accountIdentifiersInPrivate);
+    expect(privateConfig.schema).toBe("private");
+    expect(privateConfig.name).toBe("account_identifiers");
     expect(checkMoneyColumns(LEDGER_PUBLIC_TABLES, LISTED_AMOUNTS)).toEqual([]);
+    expect(checkMoneyColumns(LEDGER_PRIVATE_TABLES, LISTED_PRIVATE_AMOUNTS, "private")).toEqual([]);
+  });
+
+  test("reds when private.account_identifiers has the wrong schema or an unguarded *_minor column", () => {
+    const plantedWrongSchema = pgTable("account_identifiers", {
+      accountId: uuid("account_id").primaryKey(),
+    });
+    expect(
+      checkMoneyColumns(
+        { account_identifiers: plantedWrongSchema },
+        LISTED_PRIVATE_AMOUNTS,
+        "private",
+      ),
+    ).toContain("account_identifiers: expected schema private, got public");
+
+    const plantedPrivateBigint = pgSchema("private").table("account_identifiers", {
+      accountId: uuid("account_id").primaryKey(),
+      leakedMinor: bigint("leaked_minor", { mode: "number" }),
+    });
+    expect(
+      checkMoneyColumns(
+        { account_identifiers: plantedPrivateBigint },
+        LISTED_PRIVATE_AMOUNTS,
+        "private",
+      ).some((issue) => issue.includes("account_identifiers.leaked_minor")),
+    ).toBe(true);
   });
 
   test("reds on a listed amount planted as a bigint without the _minor suffix or without minorUnits()", () => {
