@@ -4,7 +4,7 @@ WORKDIR /app
 
 FROM base AS pruner
 COPY . .
-RUN bunx turbo prune @nech/api --docker
+RUN bunx turbo@2.11.7 prune @nech/api --docker
 
 FROM base AS installer
 COPY --from=pruner /app/out/json/ .
