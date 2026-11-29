@@ -156,14 +156,35 @@ describe("[control:B07-S4-FINGERPRINT] normaliseFingerprintDescription and finge
   });
 
   test("matches node:crypto SHA-256 across padding boundaries, multi-byte UTF-8, zero, and safe-integer limits", () => {
+    const paddingBoundaries: readonly {
+      readonly description: string;
+      readonly expectedBytes: number;
+    }[] = [
+      { description: "x".repeat(9), expectedBytes: 55 },
+      { description: "x".repeat(10), expectedBytes: 56 },
+      { description: "x".repeat(17), expectedBytes: 63 },
+      { description: "x".repeat(18), expectedBytes: 64 },
+      { description: "x".repeat(73), expectedBytes: 119 },
+      { description: "x".repeat(74), expectedBytes: 120 },
+    ];
+    for (const boundary of paddingBoundaries) {
+      const payload = [ACCOUNT_A, "-999", "JPY", boundary.description].join("\u001f");
+      expect(Buffer.byteLength(payload, "utf8")).toBe(boundary.expectedBytes);
+      expect(
+        fingerprint({
+          accountId: ACCOUNT_A,
+          amountMinor: -999,
+          currency: "JPY",
+          description: boundary.description,
+        }),
+      ).toBe(referenceSha256(ACCOUNT_A, -999, "JPY", boundary.description));
+    }
+
     const cases: readonly { readonly amountMinor: number; readonly description: string }[] = [
       { amountMinor: 0, description: "a" },
       { amountMinor: -0, description: "a" },
       { amountMinor: Number.MAX_SAFE_INTEGER, description: "x".repeat(5) },
       { amountMinor: Number.MIN_SAFE_INTEGER, description: "x".repeat(64) },
-      { amountMinor: -999, description: "x".repeat(55) },
-      { amountMinor: -999, description: "x".repeat(56) },
-      { amountMinor: -999, description: "x".repeat(120) },
       { amountMinor: -550, description: "МОСКВА 東京 🍜 café" },
     ];
 
