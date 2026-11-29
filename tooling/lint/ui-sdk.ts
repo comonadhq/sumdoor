@@ -109,6 +109,10 @@ function stringValues(node: unknown): string[] {
     case "Literal":
       return typeof node.value === "string" ? [node.value] : [];
     case "JSXExpressionContainer":
+    case "ParenthesizedExpression":
+    case "TSAsExpression":
+    case "TSSatisfiesExpression":
+    case "TSTypeAssertion":
       return stringValues(node.expression);
     case "ConditionalExpression":
       return [...stringValues(node.consequent), ...stringValues(node.alternate)];
@@ -295,18 +299,20 @@ export function inspectSourceFiles(repo: UiSdkRepoRoot): UiSdkFindings {
         }
       }
 
-      if (
-        node.type === "ImportExpression" &&
-        isNode(node.source) &&
-        node.source.type === "Literal" &&
-        typeof node.source.value === "string"
-      ) {
-        const spec = node.source.value;
-        if (FORBIDDEN_UI_PACKAGES.test(spec)) {
-          issues.push(`${file}:${lineOf(starts, node.start)} forbidden import ${spec}`);
-        } else if (FORBIDDEN_UI_STYLESHEET.test(spec)) {
-          issues.push(`${file}:${lineOf(starts, node.start)} forbidden stylesheet ${spec}`);
-        } else if (UI_SDK_IMPORT.test(spec)) {
+      if (node.type === "ImportExpression") {
+        for (const spec of stringValues(node.source)) {
+          if (FORBIDDEN_UI_PACKAGES.test(spec)) {
+            issues.push(`${file}:${lineOf(starts, node.start)} forbidden import ${spec}`);
+          } else if (FORBIDDEN_UI_STYLESHEET.test(spec)) {
+            issues.push(`${file}:${lineOf(starts, node.start)} forbidden stylesheet ${spec}`);
+          }
+        }
+        const staticSpec = staticStringLiteral(node.source);
+        if (
+          staticSpec !== undefined &&
+          !FORBIDDEN_UI_STYLESHEET.test(staticSpec) &&
+          UI_SDK_IMPORT.test(staticSpec)
+        ) {
           importsUiSdk = true;
         }
       }
@@ -319,16 +325,20 @@ export function inspectSourceFiles(repo: UiSdkRepoRoot): UiSdkFindings {
         Array.isArray(node.arguments)
       ) {
         const [first] = node.arguments;
-        if (isNode(first) && first.type === "Literal" && typeof first.value === "string") {
-          if (FORBIDDEN_UI_PACKAGES.test(first.value)) {
-            issues.push(`${file}:${lineOf(starts, node.start)} forbidden require ${first.value}`);
-          } else if (FORBIDDEN_UI_STYLESHEET.test(first.value)) {
-            issues.push(
-              `${file}:${lineOf(starts, node.start)} forbidden stylesheet ${first.value}`,
-            );
-          } else if (UI_SDK_IMPORT.test(first.value)) {
-            importsUiSdk = true;
+        for (const spec of stringValues(first)) {
+          if (FORBIDDEN_UI_PACKAGES.test(spec)) {
+            issues.push(`${file}:${lineOf(starts, node.start)} forbidden require ${spec}`);
+          } else if (FORBIDDEN_UI_STYLESHEET.test(spec)) {
+            issues.push(`${file}:${lineOf(starts, node.start)} forbidden stylesheet ${spec}`);
           }
+        }
+        const staticSpec = staticStringLiteral(first);
+        if (
+          staticSpec !== undefined &&
+          !FORBIDDEN_UI_STYLESHEET.test(staticSpec) &&
+          UI_SDK_IMPORT.test(staticSpec)
+        ) {
+          importsUiSdk = true;
         }
       }
 
@@ -349,11 +359,14 @@ export function inspectSourceFiles(repo: UiSdkRepoRoot): UiSdkFindings {
           issues.push(`${file}:${lineOf(starts, node.start)} legacy asChild prop`);
         }
         if (node.name.type === "JSXIdentifier" && node.name.name === "role") {
-          for (const role of stringValues(node.value)) {
-            if (INTERACTIVE_WIDGET_ROLES.has(role)) {
-              issues.push(
-                `${file}:${lineOf(starts, node.start)} hand-rolled ARIA widget role="${role}"`,
-              );
+          for (const raw of stringValues(node.value)) {
+            for (const token of raw.trim().split(/\s+/)) {
+              const role = token.toLowerCase();
+              if (role.length > 0 && INTERACTIVE_WIDGET_ROLES.has(role)) {
+                issues.push(
+                  `${file}:${lineOf(starts, node.start)} hand-rolled ARIA widget role="${role}"`,
+                );
+              }
             }
           }
         }

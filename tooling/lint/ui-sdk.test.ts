@@ -249,6 +249,39 @@ describe("UI SDK standardization gate (DZ-101, ADR 0029)", () => {
       } finally {
         rmSync(primitiveRepo, { recursive: true, force: true });
       }
+
+      const bypassRepo = plantRepo({
+        "apps/dashboard/src/bypasses.tsx": [
+          "export async function Bypasses() {",
+          "  await import(`radix-ui`);",
+          '  await import("@ui-sdk/core/web.css" as string);',
+          "  require(`sonner`);",
+          "  return (",
+          "    <div>",
+          '      <div role="dialog presentation" />',
+          '      <div role=" tablist " />',
+          '      <div role={"menu" as const} />',
+          '      <div role={("checkbox")} />',
+          '      <div role={"tooltip" satisfies string} />',
+          "    </div>",
+          "  );",
+          "}",
+        ].join("\n"),
+      });
+      try {
+        expect(inspectSourceFiles(bypassRepo)).toEqual([
+          'apps/dashboard/src/bypasses.tsx:10 hand-rolled ARIA widget role="checkbox"',
+          'apps/dashboard/src/bypasses.tsx:11 hand-rolled ARIA widget role="tooltip"',
+          "apps/dashboard/src/bypasses.tsx:2 forbidden import radix-ui",
+          "apps/dashboard/src/bypasses.tsx:3 forbidden stylesheet @ui-sdk/core/web.css",
+          "apps/dashboard/src/bypasses.tsx:4 forbidden require sonner",
+          'apps/dashboard/src/bypasses.tsx:7 hand-rolled ARIA widget role="dialog"',
+          'apps/dashboard/src/bypasses.tsx:8 hand-rolled ARIA widget role="tablist"',
+          'apps/dashboard/src/bypasses.tsx:9 hand-rolled ARIA widget role="menu"',
+        ]);
+      } finally {
+        rmSync(bypassRepo, { recursive: true, force: true });
+      }
     } finally {
       rmSync(repo, { recursive: true, force: true });
     }
