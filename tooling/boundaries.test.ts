@@ -236,8 +236,85 @@ function propertyName(node: unknown, computed: boolean): string | null {
   return stringLiteralValue(node);
 }
 
-function numericOptionValue(node: unknown, key: string): number | null {
+const GLOBAL_CONTAINERS = new Set(["globalThis", "window", "self", "global"]);
+
+function rawMemberPath(node: unknown): string[] | null {
   const unwrapped = unwrapExpression(node);
+  const direct = identifierName(unwrapped);
+  if (direct !== null) return [direct];
+  if (isNode(unwrapped) && unwrapped.type === "MemberExpression") {
+    const base = rawMemberPath(unwrapped.object);
+    const prop = propertyName(unwrapped.property, unwrapped.computed === true);
+    if (base === null || prop === null) return null;
+    return [...base, prop];
+  }
+  return null;
+}
+
+function normalizedGlobalPath(node: unknown): string[] | null {
+  const raw = rawMemberPath(node);
+  if (raw === null) return null;
+  let start = 0;
+  while (start < raw.length && GLOBAL_CONTAINERS.has(raw[start] ?? "")) {
+    start += 1;
+  }
+  const stripped = raw.slice(start);
+  return stripped.length > 0 ? stripped : null;
+}
+
+function isGlobalContainerChain(node: unknown): boolean {
+  const raw = rawMemberPath(node);
+  return raw !== null && raw.length > 0 && raw.every((part) => GLOBAL_CONTAINERS.has(part));
+}
+
+function numericLiteralValue(node: unknown): number | null {
+  const unwrapped = unwrapExpression(node);
+  if (!isNode(unwrapped)) return null;
+  if (unwrapped.type === "Literal" && typeof unwrapped.value === "number") {
+    return unwrapped.value;
+  }
+  if (
+    unwrapped.type === "UnaryExpression" &&
+    (unwrapped.operator === "+" || unwrapped.operator === "-")
+  ) {
+    const inner = numericLiteralValue(unwrapped.argument);
+    if (inner !== null) {
+      return unwrapped.operator === "-" ? -inner : inner;
+    }
+  }
+  return null;
+}
+
+function collectConstObjectBindings(program: unknown): Map<string, AstNode> {
+  const bindings = new Map<string, AstNode>();
+  walkAst(program, (node) => {
+    if (node.type !== "VariableDeclaration" || node.kind !== "const") return;
+    if (!Array.isArray(node.declarations)) return;
+    for (const decl of node.declarations) {
+      if (!isNode(decl) || decl.type !== "VariableDeclarator") continue;
+      const name = identifierName(decl.id);
+      const init = unwrapExpression(decl.init);
+      if (name !== null && isNode(init) && init.type === "ObjectExpression") {
+        bindings.set(name, init);
+      }
+    }
+  });
+  return bindings;
+}
+
+function numericOptionValue(
+  node: unknown,
+  key: string,
+  constObjects: ReadonlyMap<string, AstNode>,
+): number | null {
+  let unwrapped = unwrapExpression(node);
+  const ident = identifierName(unwrapped);
+  if (ident !== null) {
+    const resolvedObj = constObjects.get(ident);
+    if (resolvedObj !== undefined) {
+      unwrapped = resolvedObj;
+    }
+  }
   if (
     !isNode(unwrapped) ||
     unwrapped.type !== "ObjectExpression" ||
@@ -249,10 +326,8 @@ function numericOptionValue(node: unknown, key: string): number | null {
     if (!isNode(prop) || prop.type !== "Property") continue;
     const propKey = propertyName(prop.key, prop.computed === true);
     if (propKey !== key) continue;
-    const value = unwrapExpression(prop.value);
-    if (isNode(value) && value.type === "Literal" && typeof value.value === "number") {
-      return value.value;
-    }
+    const num = numericLiteralValue(prop.value);
+    if (num !== null) return num;
   }
   return null;
 }
@@ -267,6 +342,10 @@ type ResolvedCallee = {
   readonly imported: string;
   readonly label: string;
 };
+
+function isDrizzleSource(source: string | null): boolean {
+  return source === "drizzle-orm" || (source !== null && source.startsWith("drizzle-orm/"));
+}
 
 function collectImportBindings(program: unknown): Map<string, ImportBinding> {
   const bindings = new Map<string, ImportBinding>();
@@ -299,6 +378,7 @@ function collectImportBindings(program: unknown): Map<string, ImportBinding> {
 function resolveCallee(
   callee: unknown,
   imports: ReadonlyMap<string, ImportBinding>,
+  builderParam: string | null = null,
 ): ResolvedCallee | null {
   const unwrapped = unwrapExpression(callee);
   const direct = identifierName(unwrapped);
@@ -315,14 +395,18 @@ function resolveCallee(
     if (prop === null) return null;
     const objName = identifierName(unwrapped.object);
     if (objName !== null) {
+      if (builderParam !== null && objName === builderParam) {
+        return { source: "drizzle-orm/pg-core", imported: prop, label: `${objName}.${prop}` };
+      }
       const binding = imports.get(objName);
       if (binding?.imported === "*") {
         return { source: binding.source, imported: prop, label: `${objName}.${prop}` };
       }
-      if (objName === "globalThis" || objName === "window" || objName === "self") {
-        return { source: null, imported: prop, label: `${objName}.${prop}` };
-      }
-      return { source: null, imported: `${objName}.${prop}`, label: `${objName}.${prop}` };
+    }
+    const raw = rawMemberPath(unwrapped);
+    const norm = normalizedGlobalPath(unwrapped);
+    if (raw !== null && norm !== null) {
+      return { source: null, imported: norm.join("."), label: raw.join(".") };
     }
   }
   return null;
@@ -348,9 +432,7 @@ function isDecimalBuilder(resolved: ResolvedCallee | null): boolean {
   return (
     resolved !== null &&
     (resolved.imported === "numeric" || resolved.imported === "decimal") &&
-    (resolved.source === null ||
-      resolved.source === "drizzle-orm/pg-core" ||
-      resolved.source.startsWith("drizzle-orm/"))
+    (resolved.source === null || isDrizzleSource(resolved.source))
   );
 }
 
@@ -363,7 +445,7 @@ function isTableDefinitionCall(
   if (
     resolved !== null &&
     resolved.imported === "pgTable" &&
-    (resolved.source === null || resolved.source === "drizzle-orm/pg-core")
+    (resolved.source === null || isDrizzleSource(resolved.source))
   ) {
     return true;
   }
@@ -373,13 +455,30 @@ function isTableDefinitionCall(
   return false;
 }
 
-function extractColumnsObject(arg: unknown): AstNode | null {
+function extractTableColumns(
+  arg: unknown,
+): { readonly columnsObj: AstNode; readonly builderParam: string | null } | null {
   const unwrapped = unwrapExpression(arg);
   if (!isNode(unwrapped)) return null;
-  if (unwrapped.type === "ObjectExpression") return unwrapped;
-  if (unwrapped.type === "ArrowFunctionExpression") {
+  if (unwrapped.type === "ObjectExpression") {
+    return { columnsObj: unwrapped, builderParam: null };
+  }
+  if (unwrapped.type === "ArrowFunctionExpression" || unwrapped.type === "FunctionExpression") {
+    const params = Array.isArray(unwrapped.params) ? unwrapped.params : [];
+    const builderParam = identifierName(params[0]);
     const body = unwrapExpression(unwrapped.body);
-    if (isNode(body) && body.type === "ObjectExpression") return body;
+    if (isNode(body) && body.type === "ObjectExpression") {
+      return { columnsObj: body, builderParam };
+    }
+    if (isNode(body) && body.type === "BlockStatement" && Array.isArray(body.body)) {
+      for (const stmt of body.body) {
+        if (!isNode(stmt) || stmt.type !== "ReturnStatement") continue;
+        const ret = unwrapExpression(stmt.argument);
+        if (isNode(ret) && ret.type === "ObjectExpression") {
+          return { columnsObj: ret, builderParam };
+        }
+      }
+    }
   }
   return null;
 }
@@ -435,11 +534,12 @@ function checkNumeric102Options(
   columnLabel: string,
   args: readonly unknown[],
   explicitSqlColumn: string | null,
+  constObjects: ReadonlyMap<string, AstNode>,
   violations: string[],
 ): void {
   const optionsArg = explicitSqlColumn !== null ? args[1] : args[0];
-  const precision = numericOptionValue(optionsArg, "precision");
-  const scale = numericOptionValue(optionsArg, "scale");
+  const precision = numericOptionValue(optionsArg, "precision", constObjects);
+  const scale = numericOptionValue(optionsArg, "scale", constObjects);
   if (precision === 10 && scale === 2) {
     violations.push(`${rel}: forbidden numeric(10,2) money column "${columnLabel}"`);
   }
@@ -460,6 +560,7 @@ export function checkMoneyThroughMinorUnits(schemaDir: string): string[] {
     }
 
     const imports = collectImportBindings(parsed.program);
+    const constObjects = collectConstObjectBindings(parsed.program);
     const checkedColumnCalls = new Set<AstNode>();
 
     walkAst(parsed.program, (node) => {
@@ -475,9 +576,9 @@ export function checkMoneyThroughMinorUnits(schemaDir: string): string[] {
         const args = Array.isArray(node.arguments) ? node.arguments : [];
 
         if (isTableDefinitionCall(node, imports)) {
-          const columnsObj = extractColumnsObject(args[1]);
-          if (columnsObj !== null && Array.isArray(columnsObj.properties)) {
-            for (const prop of columnsObj.properties) {
+          const extracted = extractTableColumns(args[1]);
+          if (extracted !== null && Array.isArray(extracted.columnsObj.properties)) {
+            for (const prop of extracted.columnsObj.properties) {
               if (!isNode(prop) || prop.type !== "Property") continue;
               const propKey = propertyName(prop.key, prop.computed === true);
               const rootCall = rootColumnBuilderCall(prop.value);
@@ -493,7 +594,7 @@ export function checkMoneyThroughMinorUnits(schemaDir: string): string[] {
               const callArgs = Array.isArray(rootCall.arguments) ? rootCall.arguments : [];
               const explicitSqlColumn = stringLiteralValue(callArgs[0]);
               const effectiveColumn = explicitSqlColumn ?? propKey;
-              const resolved = resolveCallee(rootCall.callee, imports);
+              const resolved = resolveCallee(rootCall.callee, imports, extracted.builderParam);
               const verifiedMinorUnits = isVerifiedMinorUnits(resolved, filePath, schemaDir);
 
               if (effectiveColumn !== null && effectiveColumn.endsWith("_minor")) {
@@ -520,6 +621,7 @@ export function checkMoneyThroughMinorUnits(schemaDir: string): string[] {
                   effectiveColumn ?? "",
                   callArgs,
                   explicitSqlColumn,
+                  constObjects,
                   violations,
                 );
               }
@@ -546,7 +648,14 @@ export function checkMoneyThroughMinorUnits(schemaDir: string): string[] {
 
         const explicitSqlColumn = stringLiteralValue(args[0]);
         if (isDecimalBuilder(resolved)) {
-          checkNumeric102Options(rel, explicitSqlColumn ?? "", args, explicitSqlColumn, violations);
+          checkNumeric102Options(
+            rel,
+            explicitSqlColumn ?? "",
+            args,
+            explicitSqlColumn,
+            constObjects,
+            violations,
+          );
         }
 
         const verifiedMinorUnits = isVerifiedMinorUnits(resolved, filePath, schemaDir);
@@ -563,7 +672,7 @@ export function checkMoneyThroughMinorUnits(schemaDir: string): string[] {
           explicitSqlColumn !== null &&
           explicitSqlColumn.endsWith("_minor") &&
           resolved !== null &&
-          (COLUMN_BUILDERS.has(resolved.imported) || resolved.source === "drizzle-orm/pg-core")
+          (COLUMN_BUILDERS.has(resolved.imported) || isDrizzleSource(resolved.source))
         ) {
           violations.push(
             `${rel}: *_minor column "${explicitSqlColumn}" must use minorUnits(), got ${resolved.label}()`,
@@ -745,8 +854,6 @@ function checkPureImportSpecifier(
   }
 }
 
-const GLOBAL_CONTAINERS = new Set(["globalThis", "window", "self", "global"]);
-
 const FORBIDDEN_VALUE_IDENTIFIERS = new Set([
   "globalThis",
   "window",
@@ -780,35 +887,6 @@ const FORBIDDEN_CONSTRUCTORS = new Set([
 ]);
 
 const FORBIDDEN_CRYPTO_MEMBERS = new Set(["randomUUID", "getRandomValues", "subtle"]);
-
-function rawMemberPath(node: unknown): string[] | null {
-  const unwrapped = unwrapExpression(node);
-  const direct = identifierName(unwrapped);
-  if (direct !== null) return [direct];
-  if (isNode(unwrapped) && unwrapped.type === "MemberExpression") {
-    const base = rawMemberPath(unwrapped.object);
-    const prop = propertyName(unwrapped.property, unwrapped.computed === true);
-    if (base === null || prop === null) return null;
-    return [...base, prop];
-  }
-  return null;
-}
-
-function normalizedGlobalPath(node: unknown): string[] | null {
-  const raw = rawMemberPath(node);
-  if (raw === null) return null;
-  let start = 0;
-  while (start < raw.length && GLOBAL_CONTAINERS.has(raw[start] ?? "")) {
-    start += 1;
-  }
-  const stripped = raw.slice(start);
-  return stripped.length > 0 ? stripped : null;
-}
-
-function isGlobalContainerChain(node: unknown): boolean {
-  const raw = rawMemberPath(node);
-  return raw !== null && raw.length > 0 && raw.every((part) => GLOBAL_CONTAINERS.has(part));
-}
 
 function markSubtreeHandled(root: unknown, handled: Set<AstNode>): void {
   walkAst(root, (node) => {
@@ -1250,6 +1328,50 @@ export const bad2 = pgTable("bad2", {
       'bad.ts: *_minor column "amount_minor" must use minorUnits(), got bigint()',
       'bad.ts: forbidden numeric(10,2) money column "legacy"',
       'bad.ts: *_minor column "amount_minor" must use minorUnits(), got bigint()',
+    ]);
+
+    const plantedCallbacksAndGlobals = plantFiles("nech-boundary-money-callbacks-", {
+      "bad.ts": `import { numeric, pgTable } from "drizzle-orm/pg-core";
+import { bigint as subBigint } from "drizzle-orm/pg-core/columns/bigint";
+const opts = { precision: +10, scale: +2 };
+export const bad1 = pgTable("bad1", (t) => ({
+  legacy: t.numeric("legacy", { ${decimalOpts} }).notNull(),
+}));
+export const bad2 = pgTable("bad2", (t) => {
+  return {
+    amountMinor: t.bigint("amount_minor", { mode: "number" }).notNull(),
+    legacy: t.numeric("legacy", { ${decimalOpts} }).notNull(),
+  };
+});
+export const bad3 = pgTable("bad3", function (t) {
+  return {
+    legacy: t.decimal("legacy", opts).notNull(),
+  };
+});
+export const standalone = subBigint("fee_minor", { mode: "number" });
+export const bad4 = pgTable("bad4", {
+  legacy: numeric("legacy", opts).notNull(),
+});
+export const floats = [
+  globalThis.Number.parseFloat("1.23"),
+  globalThis.globalThis.parseFloat("1.23"),
+  global.parseFloat("1.23"),
+  global.Number("4.56"),
+  new global.Number("7.89"),
+];`,
+    });
+    expect(checkMoneyThroughMinorUnits(plantedCallbacksAndGlobals)).toEqual([
+      'bad.ts: forbidden numeric(10,2) money column "legacy"',
+      'bad.ts: *_minor column "amount_minor" must use minorUnits(), got t.bigint()',
+      'bad.ts: forbidden numeric(10,2) money column "legacy"',
+      'bad.ts: forbidden numeric(10,2) money column "legacy"',
+      'bad.ts: *_minor column "fee_minor" must use minorUnits(), got subBigint()',
+      'bad.ts: forbidden numeric(10,2) money column "legacy"',
+      "bad.ts: forbidden parseFloat() call in schema file",
+      "bad.ts: forbidden parseFloat() call in schema file",
+      "bad.ts: forbidden parseFloat() call in schema file",
+      "bad.ts: forbidden Number() conversion in schema file",
+      "bad.ts: forbidden new Number() conversion in schema file",
     ]);
   });
 
