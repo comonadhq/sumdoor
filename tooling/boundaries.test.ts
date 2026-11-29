@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, relative, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { parseSync } from "oxc-parser";
 
 const REPO_ROOT = resolve(import.meta.dir, "..");
@@ -58,7 +58,10 @@ function plantFiles(prefix: string, files: Readonly<Record<string, string>>): st
   return root;
 }
 
-function collectTsFiles(rootDir: string, options: { readonly includeTests: boolean }): string[] {
+function collectSourceFiles(
+  rootDir: string,
+  options: { readonly includeTests: boolean },
+): string[] {
   const results: string[] = [];
   function walk(currentDir: string): void {
     for (const entry of readdirSync(currentDir, { withFileTypes: true })) {
@@ -67,8 +70,11 @@ function collectTsFiles(rootDir: string, options: { readonly includeTests: boole
         walk(fullPath);
         continue;
       }
-      if (!/\.(?:ts|tsx|mts|cts)$/.test(entry.name)) continue;
-      if (!options.includeTests && /\.(?:test|test-d|spec)\.(?:ts|tsx|mts|cts)$/.test(entry.name)) {
+      if (!/\.(?:[mc]?[jt]s|[jt]sx)$/.test(entry.name)) continue;
+      if (
+        !options.includeTests &&
+        /\.(?:test|test-d|spec)\.(?:[mc]?[jt]s|[jt]sx)$/.test(entry.name)
+      ) {
         continue;
       }
       results.push(fullPath);
@@ -78,9 +84,16 @@ function collectTsFiles(rootDir: string, options: { readonly includeTests: boole
   return results.sort();
 }
 
-function parseTs(filePath: string, content: string): ReturnType<typeof parseSync> {
+function parserLangForFile(filePath: string): "ts" | "tsx" | "js" | "jsx" {
+  if (filePath.endsWith(".tsx")) return "tsx";
+  if (filePath.endsWith(".jsx")) return "jsx";
+  if (/\.(?:js|mjs|cjs)$/.test(filePath)) return "js";
+  return "ts";
+}
+
+function parseModule(filePath: string, content: string): ReturnType<typeof parseSync> {
   return parseSync(filePath, content, {
-    lang: filePath.endsWith(".tsx") ? "tsx" : "ts",
+    lang: parserLangForFile(filePath),
     sourceType: "module",
     preserveParens: false,
   });
@@ -346,12 +359,12 @@ function checkNumeric102Options(
 /** Enforces `money-through-minor-units` over derived schema files (context-map.md §5). */
 export function checkMoneyThroughMinorUnits(schemaDir: string): string[] {
   const violations: string[] = [];
-  const files = collectTsFiles(schemaDir, { includeTests: false });
+  const files = collectSourceFiles(schemaDir, { includeTests: false });
 
   for (const filePath of files) {
     const rel = relative(schemaDir, filePath);
     const content = readFileSync(filePath, "utf8");
-    const parsed = parseTs(filePath, content);
+    const parsed = parseModule(filePath, content);
     if (parsed.errors.length > 0) {
       violations.push(`${rel}: failed to parse schema file`);
       continue;
@@ -493,34 +506,51 @@ export function checkMoneyThroughMinorUnits(schemaDir: string): string[] {
 }
 
 const BARE_NODE_IO_MODULES = new Set([
+  "async_hooks",
   "child_process",
   "cluster",
   "crypto",
   "dgram",
+  "diagnostics_channel",
   "dns",
+  "domain",
   "fs",
   "http",
   "http2",
   "https",
+  "inspector",
+  "module",
   "net",
   "os",
   "path",
   "perf_hooks",
   "process",
   "readline",
+  "repl",
+  "sqlite",
   "stream",
+  "timers",
   "tls",
+  "trace_events",
+  "tty",
   "url",
+  "v8",
+  "vm",
+  "wasi",
   "worker_threads",
+  "zlib",
 ]);
 
 const FORBIDDEN_PACKAGES = [
   "@nech/supabase",
+  "@nech/banking",
   "@nech/api",
   "@nech/dashboard",
   "@nech/website",
   "@nech/jobs",
   "@nech/jobs-worker",
+  "@supabase/",
+  "@trigger.dev/",
   "postgres",
   "pg",
   "drizzle-orm",
@@ -528,6 +558,15 @@ const FORBIDDEN_PACKAGES = [
   "@plaid/",
   "saltedge",
   "@saltedge/",
+  "undici",
+  "axios",
+  "node-fetch",
+  "got",
+  "ky",
+  "ioredis",
+  "redis",
+  "ws",
+  "resend",
 ];
 
 function isTypeOnlyImport(node: AstNode): boolean {
@@ -550,6 +589,8 @@ function isTypeOnlyExport(node: AstNode): boolean {
 
 function checkPureImportSpecifier(
   rel: string,
+  filePath: string,
+  packageSrcDir: string,
   specifier: string,
   isTypeOnly: boolean,
   violations: string[],
@@ -566,8 +607,36 @@ function checkPureImportSpecifier(
     violations.push(`${rel}: forbidden @nech/db import "${specifier}" in pure package`);
     return;
   }
-  if (specifier.startsWith("node:") || BARE_NODE_IO_MODULES.has(specifier)) {
+  if (specifier === "bun" || specifier.startsWith("bun:") || specifier.startsWith("bun/")) {
+    violations.push(`${rel}: forbidden Bun runtime import "${specifier}" in pure package`);
+    return;
+  }
+  const bareRoot = specifier.split("/")[0] ?? "";
+  if (specifier.startsWith("node:") || BARE_NODE_IO_MODULES.has(bareRoot)) {
     violations.push(`${rel}: forbidden Node runtime import "${specifier}" in pure package`);
+    return;
+  }
+  if (specifier.startsWith("/") || specifier.startsWith("file:")) {
+    violations.push(`${rel}: forbidden absolute or file URL import "${specifier}" in pure package`);
+    return;
+  }
+  if (
+    specifier === "." ||
+    specifier === ".." ||
+    specifier.startsWith("./") ||
+    specifier.startsWith("../")
+  ) {
+    const resolvedTarget = resolve(dirname(filePath), specifier);
+    const relFromPackageSrc = relative(resolve(packageSrcDir), resolvedTarget);
+    if (
+      relFromPackageSrc === ".." ||
+      relFromPackageSrc.startsWith("../") ||
+      isAbsolute(relFromPackageSrc)
+    ) {
+      violations.push(
+        `${rel}: forbidden relative import "${specifier}" escaping pure package source directory`,
+      );
+    }
     return;
   }
   if (/(?:^|\/)apps\//.test(specifier)) {
@@ -590,12 +659,12 @@ function checkPureImportSpecifier(
 /** Enforces `pure-packages-have-no-io` over a pure package's source tree (context-map.md §5). */
 export function checkPurePackageHasNoIo(packageSrcDir: string): string[] {
   const violations: string[] = [];
-  const files = collectTsFiles(packageSrcDir, { includeTests: false });
+  const files = collectSourceFiles(packageSrcDir, { includeTests: false });
 
   for (const filePath of files) {
     const rel = relative(packageSrcDir, filePath);
     const content = readFileSync(filePath, "utf8");
-    const parsed = parseTs(filePath, content);
+    const parsed = parseModule(filePath, content);
     if (parsed.errors.length > 0) {
       violations.push(`${rel}: failed to parse pure package file`);
       continue;
@@ -605,7 +674,14 @@ export function checkPurePackageHasNoIo(packageSrcDir: string): string[] {
       if (node.type === "ImportDeclaration") {
         const spec = stringLiteralValue(node.source);
         if (spec !== null) {
-          checkPureImportSpecifier(rel, spec, isTypeOnlyImport(node), violations);
+          checkPureImportSpecifier(
+            rel,
+            filePath,
+            packageSrcDir,
+            spec,
+            isTypeOnlyImport(node),
+            violations,
+          );
         }
         return;
       }
@@ -613,7 +689,14 @@ export function checkPurePackageHasNoIo(packageSrcDir: string): string[] {
       if (node.type === "ExportNamedDeclaration" || node.type === "ExportAllDeclaration") {
         const spec = stringLiteralValue(node.source);
         if (spec !== null) {
-          checkPureImportSpecifier(rel, spec, isTypeOnlyExport(node), violations);
+          checkPureImportSpecifier(
+            rel,
+            filePath,
+            packageSrcDir,
+            spec,
+            isTypeOnlyExport(node),
+            violations,
+          );
         }
         return;
       }
@@ -625,7 +708,14 @@ export function checkPurePackageHasNoIo(packageSrcDir: string): string[] {
       ) {
         const spec = stringLiteralValue(node.moduleReference.expression);
         if (spec !== null) {
-          checkPureImportSpecifier(rel, spec, node.importKind === "type", violations);
+          checkPureImportSpecifier(
+            rel,
+            filePath,
+            packageSrcDir,
+            spec,
+            node.importKind === "type",
+            violations,
+          );
         } else {
           violations.push(`${rel}: forbidden dynamic import= reference in pure package`);
         }
@@ -635,7 +725,7 @@ export function checkPurePackageHasNoIo(packageSrcDir: string): string[] {
       if (node.type === "ImportExpression") {
         const spec = stringLiteralValue(node.source);
         if (spec !== null) {
-          checkPureImportSpecifier(rel, spec, false, violations);
+          checkPureImportSpecifier(rel, filePath, packageSrcDir, spec, false, violations);
         } else {
           violations.push(`${rel}: forbidden dynamic import() in pure package`);
         }
@@ -648,7 +738,7 @@ export function checkPurePackageHasNoIo(packageSrcDir: string): string[] {
         if (direct === "require") {
           const spec = stringLiteralValue(args[0]);
           if (spec !== null) {
-            checkPureImportSpecifier(rel, spec, false, violations);
+            checkPureImportSpecifier(rel, filePath, packageSrcDir, spec, false, violations);
           } else {
             violations.push(`${rel}: forbidden dynamic require() in pure package`);
           }
@@ -830,6 +920,37 @@ export const list = FLOW_TYPES;`,
     expect(checkPurePackageHasNoIo(plantedVocabValue)).toEqual([
       'bad.ts: only type-only imports from "@nech/db/vocabularies" are permitted in pure packages',
     ]);
+
+    const plantedNodeSubpathsAndBun = plantFiles("nech-boundary-pure-subpaths-", {
+      "bad.ts": `import { readFile } from "fs/promises";
+import { lookup } from "dns/promises";
+import { setTimeout } from "timers/promises";
+import { Database } from "bun:sqlite";
+import { file } from "bun";
+export const leaks = [readFile, lookup, setTimeout, Database, file];`,
+    });
+    expect(checkPurePackageHasNoIo(plantedNodeSubpathsAndBun)).toHaveLength(5);
+
+    const plantedRelativeEscape = plantFiles("nech-boundary-pure-escape-", {
+      "nested/bad.ts": `import { db } from "../../../db/src/client";
+export const leak = db;`,
+    });
+    expect(checkPurePackageHasNoIo(plantedRelativeEscape).length).toBeGreaterThan(0);
+
+    const plantedForbiddenPkgs = plantFiles("nech-boundary-pure-pkgs-", {
+      "bad.ts": `import { createClient } from "@supabase/supabase-js";
+import { sync } from "@nech/banking";
+import { task } from "@trigger.dev/sdk";
+import { request } from "undici";
+export const leaks = [createClient, sync, task, request];`,
+    });
+    expect(checkPurePackageHasNoIo(plantedForbiddenPkgs)).toHaveLength(4);
+
+    const plantedMjs = plantFiles("nech-boundary-pure-mjs-", {
+      "helper.mjs": `import { readFile } from "fs/promises";
+export const leak = readFile;`,
+    });
+    expect(checkPurePackageHasNoIo(plantedMjs).length).toBeGreaterThan(0);
   });
 
   test("context-map.md §5 marks both B07/S4 boundary rules active and @nech/ledger/fingerprint resolves from apps/api", () => {
