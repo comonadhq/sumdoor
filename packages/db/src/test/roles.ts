@@ -176,7 +176,9 @@ export async function openRoleTestDb(databaseUrl?: string): Promise<RoleTestDb> 
   } catch (error) {
     await client.end({ timeout: 1 });
     const message = error instanceof Error ? error.message : String(error);
-    throw new Error(`role test helper: \`select 1\` failed at ${hostOf(url)} (${message})`);
+    throw new Error(
+      `role test helper: \`select 1\` failed at ${hostOf(url)} (${message}): if no local stack runs, start a lane with \`bun run stack:new <lane>\`, or the default stack in the main checkout with \`bun run dev-bootstrap\``,
+    );
   }
   const db: Db = drizzle(client, { schema });
 
