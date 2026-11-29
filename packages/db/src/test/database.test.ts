@@ -10,6 +10,7 @@ const NOWHERE = "postgresql://nech_api:nech_api@127.0.0.1:1/postgres";
 const DATABASE_BACKED = [
   "src/client.test.ts",
   "src/retry.test.ts",
+  "src/test/roles.test.ts",
   "src/vocabularies.test.ts",
   "src/types/round-trip.test.ts",
 ];
@@ -51,7 +52,7 @@ describe("a database that is not there", () => {
     for await (const file of glob.scan({ cwd: PACKAGE })) {
       if (file === "src/test/database.test.ts") continue;
       const source = await Bun.file(resolve(PACKAGE, file)).text();
-      if (/\bconnect\(\)/.test(source)) connecting.push(file);
+      if (/\b(?:connect|openRoleTestDb)\(/.test(source)) connecting.push(file);
     }
     expect(connecting.sort()).toEqual([...DATABASE_BACKED].sort());
   });

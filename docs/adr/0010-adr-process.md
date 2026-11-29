@@ -273,6 +273,14 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `formal/b07-transactions-schema/spec-drift.json` links the implementation controls.
 > They use structural equality and introduce no custom composition, functor, or monad.
 
+> **Note 2026-11-29, B07/S3 — Transaction details, import batches, activities schema, query handle, and activity event registry.**
+> Source: B07/S3, #281 and `formal/b07-details-activities/contract.md`.
+> `transactionSplits`, `tags`, `transactionTags`, `attachments`, `importBatches`, `activities`, and `apps/api/src/services/notifications/{events,registry}.ts` map SQL catalog constraints, deferred split-sum checks, append-only audit guarantees, and tuple-typed event registrations to pure Drizzle descriptors and `emit()`/`emitNotice()` handlers.
+> `packages/db/src/vocabularies.test.ts` and `apps/api/src/services/notifications/registry.test-d.ts` are their compiled typed witnesses.
+> The selected model is `formal/b07-details-activities/DetailsActivities.tla` with `formal/b07-details-activities/DetailsActivities.cfg`, checking `SplitsSumAndCurrencySound`, `ActivityBandInvariants`, `ActivityDedupSound`, `AuditImmutableWhileSpaceAlive`, and `ImportBatchesLiveUntilSpaceErased`.
+> `formal/b07-details-activities/spec-drift.json` links the implementation controls.
+> They use structural equality and introduce no custom composition, functor, or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -378,6 +386,12 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > `transactions`, `private.transactions_category_lineage()`, `12_transactions.sql`, and `12_transactions_indexes.sql` correspond to `InsertTxn`, `LinkMerged`, `LinkSuperseded`, `DeleteTxn`, and `ChangeAccountCurrency`, and preserve `EffectiveDateSound`, `CurrencyAndAccountBound`, `ProviderIdentityUnique`, `CategoryLineageValid`, `SelfAndCrossSpaceLinksRefused`, and `AuthRoleNeverDeletes`.
 > `formal/b07-transactions-schema/TransactionsSchema.tla`, `formal/b07-transactions-schema/TransactionsSchema.cfg`, and `formal/b07-transactions-schema/spec-drift.json` record the finite correspondence and controls.
 > ADR 0003 D1, ADR 0003 D4, ADR 0004 D3, ADR 0009 D1, ADR 0012 D3, and ADR 0014 D1 govern the Transactions schema, FX snapshot columns, generated effective date, Category lineage, and search indexes; §D4 above ratified those records, which stay Proposed.
+
+> **Note 2026-11-29, B07/S3 — Transaction details, import batches, activities schema, query handle, and activity event registry.**
+> Source: B07/S3, #281 and `formal/b07-details-activities/contract.md`.
+> `transactionSplits`, `importBatches`, `activities`, `private.transaction_splits_sum_guard()`, `private.activities_append_only()`, `emit()`, and `emitNotice()` correspond to `CommitSplits`, `ClearSplits`, `UpdateTxnAmount`, `CreateBatch`, `EmitNotify`, `EmitAudit`, `MarkNotifyRead`, and `EraseSpace`, and preserve `SplitsSumAndCurrencySound`, `ActivityBandInvariants`, `ActivityDedupSound`, `AuditImmutableWhileSpaceAlive`, and `ImportBatchesLiveUntilSpaceErased`.
+> `formal/b07-details-activities/DetailsActivities.tla`, `formal/b07-details-activities/DetailsActivities.cfg`, and `formal/b07-details-activities/spec-drift.json` record the finite correspondence and controls.
+> ADR 0003 D2, ADR 0004 D3, ADR 0005 D3, ADR 0006 D6, ADR 0009 D1, ADR 0014 D5, ADR 0014 D6, ADR 0019 D1, ADR 0019 D5, and ADR 0022 D1 govern these tables, grants, retention clauses, and the activity handler registry; §D4 above ratified those records, which stay Proposed.
 
 The candidate and input comparisons represent evidence drift.
 The before and after inventories represent the preservation duty of §D6.

@@ -228,6 +228,123 @@ export type Database = {
           },
         ]
       }
+      activities: {
+        Row: {
+          actor_id: string | null
+          actor_kind: string
+          band: string
+          correlation_id: string
+          created_at: string
+          dedup_key: string
+          door: string | null
+          group_id: string | null
+          id: string
+          payload: Json
+          priority: number
+          space_id: string
+          status: string | null
+          type: string
+          undo: Json | null
+          user_id: string | null
+        }
+        Insert: {
+          actor_id?: string | null
+          actor_kind: string
+          band: string
+          correlation_id: string
+          created_at?: string
+          dedup_key: string
+          door?: string | null
+          group_id?: string | null
+          id?: string
+          payload?: Json
+          priority: number
+          space_id: string
+          status?: string | null
+          type: string
+          undo?: Json | null
+          user_id?: string | null
+        }
+        Update: {
+          actor_id?: string | null
+          actor_kind?: string
+          band?: string
+          correlation_id?: string
+          created_at?: string
+          dedup_key?: string
+          door?: string | null
+          group_id?: string | null
+          id?: string
+          payload?: Json
+          priority?: number
+          space_id?: string
+          status?: string | null
+          type?: string
+          undo?: Json | null
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "activities_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "activities_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      attachments: {
+        Row: {
+          extracted: Json | null
+          id: string
+          kind: string
+          line_items: Json | null
+          path: string
+          space_id: string
+          transaction_id: string
+        }
+        Insert: {
+          extracted?: Json | null
+          id?: string
+          kind: string
+          line_items?: Json | null
+          path: string
+          space_id: string
+          transaction_id: string
+        }
+        Update: {
+          extracted?: Json | null
+          id?: string
+          kind?: string
+          line_items?: Json | null
+          path?: string
+          space_id?: string
+          transaction_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "attachments_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "attachments_transaction_fkey"
+            columns: ["space_id", "transaction_id"]
+            isOneToOne: false
+            referencedRelation: "transactions"
+            referencedColumns: ["space_id", "id"]
+          },
+        ]
+      }
       categories: {
         Row: {
           amount_agnostic: boolean
@@ -450,6 +567,72 @@ export type Database = {
           },
         ]
       }
+      import_batches: {
+        Row: {
+          account_id: string
+          created_at: string
+          file_path: string | null
+          file_sha256: string
+          id: string
+          invalid_rows: Json
+          mapping: Json
+          row_count: number
+          signage: string
+          source: string
+          space_id: string
+          status: string
+          superseded_from_date: string | null
+          undone_at: string | null
+        }
+        Insert: {
+          account_id: string
+          created_at?: string
+          file_path?: string | null
+          file_sha256: string
+          id?: string
+          invalid_rows?: Json
+          mapping?: Json
+          row_count?: number
+          signage: string
+          source: string
+          space_id: string
+          status: string
+          superseded_from_date?: string | null
+          undone_at?: string | null
+        }
+        Update: {
+          account_id?: string
+          created_at?: string
+          file_path?: string | null
+          file_sha256?: string
+          id?: string
+          invalid_rows?: Json
+          mapping?: Json
+          row_count?: number
+          signage?: string
+          source?: string
+          space_id?: string
+          status?: string
+          superseded_from_date?: string | null
+          undone_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "import_batches_account_fkey"
+            columns: ["space_id", "account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["space_id", "id"]
+          },
+          {
+            foreignKeyName: "import_batches_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       spaces: {
         Row: {
           base_currency: string | null
@@ -520,6 +703,32 @@ export type Database = {
           },
         ]
       }
+      tags: {
+        Row: {
+          id: string
+          name: string
+          space_id: string
+        }
+        Insert: {
+          id?: string
+          name: string
+          space_id: string
+        }
+        Update: {
+          id?: string
+          name?: string
+          space_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tags_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       tax_rules: {
         Row: {
           attribution: Json | null
@@ -574,6 +783,108 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "currencies"
             referencedColumns: ["code"]
+          },
+        ]
+      }
+      transaction_splits: {
+        Row: {
+          amount_minor: number
+          category_id: string | null
+          currency: string
+          flow_type: string | null
+          id: string
+          note: string | null
+          space_id: string
+          transaction_id: string
+        }
+        Insert: {
+          amount_minor: number
+          category_id?: string | null
+          currency: string
+          flow_type?: string | null
+          id?: string
+          note?: string | null
+          space_id: string
+          transaction_id: string
+        }
+        Update: {
+          amount_minor?: number
+          category_id?: string | null
+          currency?: string
+          flow_type?: string | null
+          id?: string
+          note?: string | null
+          space_id?: string
+          transaction_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "transaction_splits_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transaction_splits_currency_fkey"
+            columns: ["currency"]
+            isOneToOne: false
+            referencedRelation: "currencies"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "transaction_splits_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transaction_splits_transaction_fkey"
+            columns: ["space_id", "transaction_id"]
+            isOneToOne: false
+            referencedRelation: "transactions"
+            referencedColumns: ["space_id", "id"]
+          },
+        ]
+      }
+      transaction_tags: {
+        Row: {
+          space_id: string
+          tag_id: string
+          transaction_id: string
+        }
+        Insert: {
+          space_id: string
+          tag_id: string
+          transaction_id: string
+        }
+        Update: {
+          space_id?: string
+          tag_id?: string
+          transaction_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "transaction_tags_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transaction_tags_tag_fkey"
+            columns: ["space_id", "tag_id"]
+            isOneToOne: false
+            referencedRelation: "tags"
+            referencedColumns: ["space_id", "id"]
+          },
+          {
+            foreignKeyName: "transaction_tags_transaction_fkey"
+            columns: ["space_id", "transaction_id"]
+            isOneToOne: false
+            referencedRelation: "transactions"
+            referencedColumns: ["space_id", "id"]
           },
         ]
       }
@@ -763,6 +1074,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "currencies"
             referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "transactions_import_batch_fkey"
+            columns: ["space_id", "import_batch_id"]
+            isOneToOne: false
+            referencedRelation: "import_batches"
+            referencedColumns: ["space_id", "id"]
           },
           {
             foreignKeyName: "transactions_merged_into_fkey"

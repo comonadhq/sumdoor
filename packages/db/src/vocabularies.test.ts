@@ -7,9 +7,12 @@ import type {
   accountBalancesDaily,
   accounts,
   accountWrappers,
+  activities,
+  attachments,
   categories,
   categoryMappings,
   fxRates,
+  importBatches,
   oauthClientsInPrivate,
   oauthCodesInPrivate,
   platformAdminInPrivate,
@@ -17,6 +20,7 @@ import type {
   providerCredentialsInPrivate,
   spaces,
   taxRules,
+  transactionSplits,
   transactions,
   users,
   valuations,
@@ -26,11 +30,21 @@ import {
   type ACCOUNT_BALANCE_SOURCES,
   type ACCOUNT_CLASSIFICATIONS,
   type ACCOUNT_KINDS,
+  type ACTIVITY_ACTOR_KINDS,
+  type ACTIVITY_BANDS,
+  type ACTIVITY_DOORS,
+  type ACTIVITY_STATUSES,
   type AccountBalanceSource,
   type AccountClassification,
   type AccountKind,
+  type ActivityActorKind,
+  type ActivityBand,
+  type ActivityDoor,
+  type ActivityStatus,
   type ANALYTICS_CONSENTS,
   type AnalyticsConsent,
+  type ATTACHMENT_KINDS,
+  type AttachmentKind,
   type CATEGORY_COLOURS,
   type CATEGORY_FLOW_TYPE_DEFAULTS,
   type CATEGORY_MAPPING_MATCHES,
@@ -47,6 +61,12 @@ import {
   type FlowType,
   type FX_RATE_PROVIDERS,
   type FxRateProvider,
+  type IMPORT_BATCH_SIGNAGES,
+  type IMPORT_BATCH_SOURCES,
+  type IMPORT_BATCH_STATUSES,
+  type ImportBatchSignage,
+  type ImportBatchSource,
+  type ImportBatchStatus,
   type OAUTH_CODE_CHALLENGE_METHODS,
   type OAUTH_REGISTRATION_KINDS,
   type OAuthCodeChallengeMethod,
@@ -541,6 +561,14 @@ type TransactionMethods =
   | "unknown";
 type TransactionProviderModes = "normal" | "fee" | "transfer";
 type TransactionCountrySources = "provider_location" | "merchant" | "original_currency" | "mcc";
+type AttachmentKinds = "receipt" | "invoice" | "statement";
+type ImportBatchSources = "csv" | "ofx" | "qif" | "preset";
+type ImportBatchSignages = "outflow_negative" | "outflow_positive";
+type ImportBatchStatuses = "pending" | "running" | "completed" | "failed";
+type ActivityBands = "notify" | "audit";
+type ActivityActorKinds = "user" | "agent" | "platform" | "system";
+type ActivityDoors = "trpc" | "rest" | "mcp" | "cli" | "job" | "chat" | "email";
+type ActivityStatuses = "unread" | "read";
 type CategoryMappingProviders =
   | "plaid_pfc_v2"
   | "saltedge_v6"
@@ -660,6 +688,16 @@ type Static = [
       readonly ["provider_location", "merchant", "original_currency", "mcc"]
     >
   >,
+  Held<Equal<typeof ATTACHMENT_KINDS, readonly ["receipt", "invoice", "statement"]>>,
+  Held<Equal<typeof IMPORT_BATCH_SOURCES, readonly ["csv", "ofx", "qif", "preset"]>>,
+  Held<Equal<typeof IMPORT_BATCH_SIGNAGES, readonly ["outflow_negative", "outflow_positive"]>>,
+  Held<Equal<typeof IMPORT_BATCH_STATUSES, readonly ["pending", "running", "completed", "failed"]>>,
+  Held<Equal<typeof ACTIVITY_BANDS, readonly ["notify", "audit"]>>,
+  Held<Equal<typeof ACTIVITY_ACTOR_KINDS, readonly ["user", "agent", "platform", "system"]>>,
+  Held<
+    Equal<typeof ACTIVITY_DOORS, readonly ["trpc", "rest", "mcp", "cli", "job", "chat", "email"]>
+  >,
+  Held<Equal<typeof ACTIVITY_STATUSES, readonly ["unread", "read"]>>,
   Held<
     Equal<
       typeof CATEGORY_FLOW_TYPE_DEFAULTS,
@@ -709,6 +747,14 @@ type Static = [
   Held<Equal<TransactionMethod, TransactionMethods>>,
   Held<Equal<TransactionProviderMode, TransactionProviderModes>>,
   Held<Equal<TransactionCountrySource, TransactionCountrySources>>,
+  Held<Equal<AttachmentKind, AttachmentKinds>>,
+  Held<Equal<ImportBatchSource, ImportBatchSources>>,
+  Held<Equal<ImportBatchSignage, ImportBatchSignages>>,
+  Held<Equal<ImportBatchStatus, ImportBatchStatuses>>,
+  Held<Equal<ActivityBand, ActivityBands>>,
+  Held<Equal<ActivityActorKind, ActivityActorKinds>>,
+  Held<Equal<ActivityDoor, ActivityDoors>>,
+  Held<Equal<ActivityStatus, ActivityStatuses>>,
   Held<Equal<CategoryFlowTypeDefault, CategoryFlowTypeDefaults>>,
   Held<Equal<CategoryColour, CategoryColours>>,
   Held<Equal<CategoryMappingProvider, CategoryMappingProviders>>,
@@ -743,6 +789,15 @@ type Static = [
   Held<
     Equal<(typeof transactions.$inferSelect)["countrySource"], TransactionCountrySources | null>
   >,
+  Held<Equal<(typeof transactionSplits.$inferSelect)["flowType"], FlowTypes | null>>,
+  Held<Equal<(typeof attachments.$inferSelect)["kind"], AttachmentKinds>>,
+  Held<Equal<(typeof importBatches.$inferSelect)["source"], ImportBatchSources>>,
+  Held<Equal<(typeof importBatches.$inferSelect)["signage"], ImportBatchSignages>>,
+  Held<Equal<(typeof importBatches.$inferSelect)["status"], ImportBatchStatuses>>,
+  Held<Equal<(typeof activities.$inferSelect)["band"], ActivityBands>>,
+  Held<Equal<(typeof activities.$inferSelect)["actorKind"], ActivityActorKinds>>,
+  Held<Equal<(typeof activities.$inferSelect)["door"], ActivityDoors | null>>,
+  Held<Equal<(typeof activities.$inferSelect)["status"], ActivityStatuses | null>>,
   Held<Equal<(typeof categories.$inferSelect)["flowTypeDefault"], CategoryFlowTypeDefaults | null>>,
   Held<Equal<(typeof categories.$inferSelect)["colour"], CategoryColours | null>>,
   Held<Equal<(typeof categoryMappings.$inferSelect)["provider"], CategoryMappingProviders>>,
@@ -756,9 +811,9 @@ type Widened = [Equal<string, Plans>, Equal<readonly string[], typeof SPACE_PLAN
 describe("[control:B07-VOCABULARIES] vocabularies.ts as types", () => {
   test("the compiler holds every tuple, union and derived vocabulary column: one column line per registered column", () => {
     // Both constants are typed by the lists above, so each also fails to compile if a list changes.
-    const held: Static["length"] = 74;
+    const held: Static["length"] = 99;
     const widened: Widened = [false, false];
-    expect([held, widened]).toEqual([74, [false, false]]);
+    expect([held, widened]).toEqual([99, [false, false]]);
     expect([...VOCABULARY_COLUMNS.keys()].sort()).toEqual([
       "private.oauth_clients.registration_kind",
       "private.oauth_codes.code_challenge_method",
@@ -770,13 +825,22 @@ describe("[control:B07-VOCABULARIES] vocabularies.ts as types", () => {
       "public.accounts.classification",
       "public.accounts.cost_basis_method",
       "public.accounts.kind",
+      "public.activities.actor_kind",
+      "public.activities.band",
+      "public.activities.door",
+      "public.activities.status",
+      "public.attachments.kind",
       "public.categories.colour",
       "public.categories.flow_type_default",
       "public.category_mappings.match",
       "public.category_mappings.provider",
       "public.fx_rates.provider",
+      "public.import_batches.signage",
+      "public.import_batches.source",
+      "public.import_batches.status",
       "public.spaces.plan",
       "public.tax_rules.kind",
+      "public.transaction_splits.flow_type",
       "public.transactions.country_source",
       "public.transactions.flow_type",
       "public.transactions.flow_type_override",
@@ -793,6 +857,10 @@ describe("[control:B07-VOCABULARIES] vocabularies.ts as types", () => {
     expect(VOCABULARY_COLUMNS.get("public.transactions.flow_type")).toBe(FLOW_TYPES);
     expect(VOCABULARY_COLUMNS.get("public.transactions.flow_type_override")).toBe(FLOW_TYPES);
     expect(VOCABULARY_COLUMNS.get("public.transactions.kind")).toBe(TRANSACTION_KINDS);
+  });
+
+  test("[control:B07-S3-VOCABULARIES] transaction_splits.flow_type shares FLOW_TYPES without a second export", () => {
+    expect(VOCABULARY_COLUMNS.get("public.transaction_splits.flow_type")).toBe(FLOW_TYPES);
   });
 });
 
