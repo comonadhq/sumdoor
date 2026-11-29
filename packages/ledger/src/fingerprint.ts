@@ -31,11 +31,17 @@ export class FingerprintError extends RangeError {
   }
 }
 
+export type RawDescription = string;
+
+export type NormalisedDescription = string;
+
+export type TransactionFingerprint = string | null;
+
 export type FingerprintInput = {
   readonly accountId: string;
   readonly amountMinor: number;
   readonly currency: string;
-  readonly description: string | null | undefined;
+  readonly description: RawDescription | null | undefined;
 };
 
 function rotr(value: number, bits: number): number {
@@ -125,7 +131,9 @@ function sha256Hex(input: string): string {
 }
 
 /** Normalises a raw transaction description for tier-4 fingerprinting: NFKC, lower case, collapsed whitespace/controls, trimmed (ADR 0014 D3). */
-export function normaliseFingerprintDescription(description: string): string {
+export function normaliseFingerprintDescription(
+  description: RawDescription,
+): NormalisedDescription {
   if (typeof description !== "string") {
     throw new FingerprintError(
       "invalid_description",
@@ -136,7 +144,7 @@ export function normaliseFingerprintDescription(description: string): string {
 }
 
 /** Computes the tier-4 SHA-256 transaction fingerprint over accountId, amountMinor, currency and normalised description, or null when empty (ADR 0014 D3). */
-export function fingerprint(input: FingerprintInput): string | null {
+export function fingerprint(input: FingerprintInput): TransactionFingerprint {
   if (typeof input.accountId !== "string" || !UUID_PATTERN.test(input.accountId)) {
     throw new FingerprintError("invalid_account_id", "fingerprint: accountId must be a UUID");
   }

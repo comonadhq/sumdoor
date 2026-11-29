@@ -137,6 +137,20 @@
     },
     "objects": [
       {
+        "name": "RawDescription",
+        "link": {
+          "path": "packages/ledger/src/fingerprint.ts",
+          "symbol": "RawDescription"
+        }
+      },
+      {
+        "name": "NormalisedDescription",
+        "link": {
+          "path": "packages/ledger/src/fingerprint.ts",
+          "symbol": "NormalisedDescription"
+        }
+      },
+      {
         "name": "FingerprintInput",
         "link": {
           "path": "packages/ledger/src/fingerprint.ts",
@@ -144,18 +158,18 @@
         }
       },
       {
-        "name": "FingerprintErrorCode",
+        "name": "TransactionFingerprint",
         "link": {
           "path": "packages/ledger/src/fingerprint.ts",
-          "symbol": "FingerprintErrorCode"
+          "symbol": "TransactionFingerprint"
         }
       }
     ],
     "arrows": [
       {
         "name": "normaliseFingerprintDescription",
-        "from": "FingerprintInput",
-        "to": "FingerprintInput",
+        "from": "RawDescription",
+        "to": "NormalisedDescription",
         "link": {
           "path": "packages/ledger/src/fingerprint.ts",
           "symbol": "normaliseFingerprintDescription"
@@ -165,7 +179,7 @@
       {
         "name": "fingerprint",
         "from": "FingerprintInput",
-        "to": "FingerprintErrorCode",
+        "to": "TransactionFingerprint",
         "link": {
           "path": "packages/ledger/src/fingerprint.ts",
           "symbol": "fingerprint"
