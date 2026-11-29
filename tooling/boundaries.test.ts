@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, relative, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { parseSync } from "oxc-parser";
 
 const REPO_ROOT = resolve(import.meta.dir, "..");
@@ -82,20 +82,33 @@ function parseTs(filePath: string, content: string): ReturnType<typeof parseSync
   return parseSync(filePath, content, {
     lang: filePath.endsWith(".tsx") ? "tsx" : "ts",
     sourceType: "module",
+    preserveParens: false,
   });
 }
 
+function unwrapExpression(node: unknown): unknown {
+  let current = node;
+  while (
+    isNode(current) &&
+    (current.type === "ParenthesizedExpression" || current.type === "ChainExpression")
+  ) {
+    current = current.expression;
+  }
+  return current;
+}
+
 function stringLiteralValue(node: unknown): string | null {
-  if (!isNode(node)) return null;
-  if (node.type === "Literal" && typeof node.value === "string") {
-    return node.value;
+  const unwrapped = unwrapExpression(node);
+  if (!isNode(unwrapped)) return null;
+  if (unwrapped.type === "Literal" && typeof unwrapped.value === "string") {
+    return unwrapped.value;
   }
   if (
-    node.type === "TemplateLiteral" &&
-    Array.isArray(node.expressions) &&
-    node.expressions.length === 0
+    unwrapped.type === "TemplateLiteral" &&
+    Array.isArray(unwrapped.expressions) &&
+    unwrapped.expressions.length === 0
   ) {
-    const quasis = node.quasis;
+    const quasis = unwrapped.quasis;
     if (
       Array.isArray(quasis) &&
       quasis.length === 1 &&
@@ -110,41 +123,177 @@ function stringLiteralValue(node: unknown): string | null {
 }
 
 function identifierName(node: unknown): string | null {
-  if (isNode(node) && node.type === "Identifier" && typeof node.name === "string") {
-    return node.name;
+  const unwrapped = unwrapExpression(node);
+  if (isNode(unwrapped) && unwrapped.type === "Identifier" && typeof unwrapped.name === "string") {
+    return unwrapped.name;
   }
   return null;
 }
 
 function propertyName(node: unknown, computed: boolean): string | null {
-  if (!computed) return identifierName(node);
+  if (!computed) return identifierName(node) ?? stringLiteralValue(node);
   return stringLiteralValue(node);
 }
 
-function calleeName(node: unknown): string | null {
-  const direct = identifierName(node);
-  if (direct !== null) return direct;
-  if (isNode(node) && node.type === "MemberExpression") {
-    return propertyName(node.property, node.computed === true);
+function numericOptionValue(node: unknown, key: string): number | null {
+  const unwrapped = unwrapExpression(node);
+  if (
+    !isNode(unwrapped) ||
+    unwrapped.type !== "ObjectExpression" ||
+    !Array.isArray(unwrapped.properties)
+  ) {
+    return null;
+  }
+  for (const prop of unwrapped.properties) {
+    if (!isNode(prop) || prop.type !== "Property") continue;
+    const propKey = propertyName(prop.key, prop.computed === true);
+    if (propKey !== key) continue;
+    const value = unwrapExpression(prop.value);
+    if (isNode(value) && value.type === "Literal" && typeof value.value === "number") {
+      return value.value;
+    }
   }
   return null;
 }
 
-function numericOptionValue(node: unknown, key: string): number | null {
-  if (!isNode(node) || node.type !== "ObjectExpression" || !Array.isArray(node.properties)) {
-    return null;
-  }
-  for (const prop of node.properties) {
-    if (!isNode(prop) || prop.type !== "Property") continue;
-    const propKey = identifierName(prop.key) ?? stringLiteralValue(prop.key);
-    if (propKey !== key) continue;
-    if (
-      isNode(prop.value) &&
-      prop.value.type === "Literal" &&
-      typeof prop.value.value === "number"
-    ) {
-      return prop.value.value;
+type ImportBinding = {
+  readonly source: string;
+  readonly imported: string;
+};
+
+type ResolvedCallee = {
+  readonly source: string | null;
+  readonly imported: string;
+  readonly label: string;
+};
+
+function collectImportBindings(program: AstNode): Map<string, ImportBinding> {
+  const bindings = new Map<string, ImportBinding>();
+  const body = program.body;
+  if (!Array.isArray(body)) return bindings;
+  for (const stmt of body) {
+    if (!isNode(stmt) || stmt.type !== "ImportDeclaration" || stmt.importKind === "type") continue;
+    const source = stringLiteralValue(stmt.source);
+    if (source === null || !Array.isArray(stmt.specifiers)) continue;
+    for (const spec of stmt.specifiers) {
+      if (!isNode(spec) || spec.importKind === "type") continue;
+      const local = identifierName(spec.local);
+      if (local === null) continue;
+      if (spec.type === "ImportSpecifier") {
+        const imported = identifierName(spec.imported) ?? stringLiteralValue(spec.imported);
+        if (imported !== null) {
+          bindings.set(local, { source, imported });
+        }
+      } else if (spec.type === "ImportDefaultSpecifier") {
+        bindings.set(local, { source, imported: "default" });
+      } else if (spec.type === "ImportNamespaceSpecifier") {
+        bindings.set(local, { source, imported: "*" });
+      }
     }
+  }
+  return bindings;
+}
+
+function resolveCallee(
+  callee: unknown,
+  imports: ReadonlyMap<string, ImportBinding>,
+): ResolvedCallee | null {
+  const unwrapped = unwrapExpression(callee);
+  const direct = identifierName(unwrapped);
+  if (direct !== null) {
+    const binding = imports.get(direct);
+    return {
+      source: binding?.source ?? null,
+      imported: binding?.imported ?? direct,
+      label: direct,
+    };
+  }
+  if (isNode(unwrapped) && unwrapped.type === "MemberExpression") {
+    const prop = propertyName(unwrapped.property, unwrapped.computed === true);
+    if (prop === null) return null;
+    const objName = identifierName(unwrapped.object);
+    if (objName !== null) {
+      const binding = imports.get(objName);
+      if (binding?.imported === "*") {
+        return { source: binding.source, imported: prop, label: `${objName}.${prop}` };
+      }
+      if (objName === "globalThis" || objName === "window" || objName === "self") {
+        return { source: null, imported: prop, label: `${objName}.${prop}` };
+      }
+      return { source: null, imported: `${objName}.${prop}`, label: `${objName}.${prop}` };
+    }
+  }
+  return null;
+}
+
+function isVerifiedMinorUnits(
+  resolved: ResolvedCallee | null,
+  filePath: string,
+  schemaDir: string,
+): boolean {
+  if (resolved === null || resolved.imported !== "minorUnits" || resolved.source === null) {
+    return false;
+  }
+  if (!resolved.source.startsWith(".")) return false;
+  const target = resolve(dirname(filePath), resolved.source)
+    .replace(/\.(?:[mc]?[jt]s|[jt]sx)$/, "")
+    .replace(/\/index$/, "");
+  const typesDir = resolve(schemaDir, "../types");
+  return target === typesDir || target === join(typesDir, "minor-units");
+}
+
+function isDecimalBuilder(resolved: ResolvedCallee | null): boolean {
+  return (
+    resolved !== null &&
+    (resolved.imported === "numeric" || resolved.imported === "decimal") &&
+    (resolved.source === null ||
+      resolved.source === "drizzle-orm/pg-core" ||
+      resolved.source.startsWith("drizzle-orm/"))
+  );
+}
+
+function isTableDefinitionCall(
+  node: AstNode,
+  imports: ReadonlyMap<string, ImportBinding>,
+): boolean {
+  const callee = unwrapExpression(node.callee);
+  const resolved = resolveCallee(callee, imports);
+  if (
+    resolved !== null &&
+    resolved.imported === "pgTable" &&
+    (resolved.source === null || resolved.source === "drizzle-orm/pg-core")
+  ) {
+    return true;
+  }
+  if (isNode(callee) && callee.type === "MemberExpression") {
+    return propertyName(callee.property, callee.computed === true) === "table";
+  }
+  return false;
+}
+
+function extractColumnsObject(arg: unknown): AstNode | null {
+  const unwrapped = unwrapExpression(arg);
+  if (!isNode(unwrapped)) return null;
+  if (unwrapped.type === "ObjectExpression") return unwrapped;
+  if (unwrapped.type === "ArrowFunctionExpression") {
+    const body = unwrapExpression(unwrapped.body);
+    if (isNode(body) && body.type === "ObjectExpression") return body;
+  }
+  return null;
+}
+
+function rootColumnBuilderCall(expr: unknown): AstNode | null {
+  let current = unwrapExpression(expr);
+  while (isNode(current) && current.type === "CallExpression") {
+    const callee = unwrapExpression(current.callee);
+    if (isNode(callee) && callee.type === "MemberExpression") {
+      const obj = unwrapExpression(callee.object);
+      if (isNode(obj) && obj.type === "CallExpression") {
+        current = obj;
+        continue;
+      }
+    }
+    return current;
   }
   return null;
 }
@@ -177,12 +326,27 @@ const COLUMN_BUILDERS = new Set([
   "varchar",
 ]);
 
+const DECIMAL_10_2_LITERAL = /(?:numeric|decimal)\s*\(\s*10\s*,\s*2\s*\)/i;
+
+function checkNumeric102Options(
+  rel: string,
+  columnLabel: string,
+  args: readonly unknown[],
+  explicitSqlColumn: string | null,
+  violations: string[],
+): void {
+  const optionsArg = explicitSqlColumn !== null ? args[1] : args[0];
+  const precision = numericOptionValue(optionsArg, "precision");
+  const scale = numericOptionValue(optionsArg, "scale");
+  if (precision === 10 && scale === 2) {
+    violations.push(`${rel}: forbidden numeric(10,2) money column "${columnLabel}"`);
+  }
+}
+
 /** Enforces `money-through-minor-units` over derived schema files (context-map.md §5). */
 export function checkMoneyThroughMinorUnits(schemaDir: string): string[] {
   const violations: string[] = [];
-  const files = collectTsFiles(schemaDir, { includeTests: false }).filter(
-    (filePath) => !filePath.endsWith("/index.ts"),
-  );
+  const files = collectTsFiles(schemaDir, { includeTests: false });
 
   for (const filePath of files) {
     const rel = relative(schemaDir, filePath);
@@ -193,40 +357,123 @@ export function checkMoneyThroughMinorUnits(schemaDir: string): string[] {
       continue;
     }
 
+    const imports = collectImportBindings(parsed.program);
+    const checkedColumnCalls = new Set<AstNode>();
+
     walkAst(parsed.program, (node) => {
+      if (node.type === "NewExpression") {
+        const resolved = resolveCallee(node.callee, imports);
+        if (resolved !== null && resolved.imported === "Number" && resolved.source === null) {
+          violations.push(`${rel}: forbidden new Number() conversion in schema file`);
+        }
+        return;
+      }
+
       if (node.type === "CallExpression") {
-        const callee = calleeName(node.callee);
         const args = Array.isArray(node.arguments) ? node.arguments : [];
-        if (callee === "parseFloat") {
-          violations.push(`${rel}: forbidden parseFloat() call in schema file`);
-        } else if (callee === "Number") {
-          violations.push(`${rel}: forbidden Number() conversion in schema file`);
-        } else if (callee !== null && COLUMN_BUILDERS.has(callee)) {
-          const sqlColumn = stringLiteralValue(args[0]);
-          if (sqlColumn !== null) {
-            if (sqlColumn.endsWith("_minor") && callee !== "minorUnits") {
-              violations.push(
-                `${rel}: *_minor column "${sqlColumn}" must use minorUnits(), got ${callee}()`,
-              );
-            }
-            if (callee === "minorUnits" && !sqlColumn.endsWith("_minor")) {
-              violations.push(`${rel}: minorUnits("${sqlColumn}") must use a *_minor column name`);
-            }
-            if (callee === "numeric" || callee === "decimal") {
-              const precision = numericOptionValue(args[1], "precision");
-              const scale = numericOptionValue(args[1], "scale");
-              if (precision === 10 && scale === 2) {
-                violations.push(`${rel}: forbidden numeric(10,2) money column "${sqlColumn}"`);
+
+        if (isTableDefinitionCall(node, imports)) {
+          const columnsObj = extractColumnsObject(args[1]);
+          if (columnsObj !== null && Array.isArray(columnsObj.properties)) {
+            for (const prop of columnsObj.properties) {
+              if (!isNode(prop) || prop.type !== "Property") continue;
+              const propKey = propertyName(prop.key, prop.computed === true);
+              const rootCall = rootColumnBuilderCall(prop.value);
+              if (rootCall === null) {
+                if (propKey !== null && propKey.endsWith("_minor")) {
+                  violations.push(
+                    `${rel}: *_minor column "${propKey}" must be built directly by minorUnits()`,
+                  );
+                }
+                continue;
+              }
+              checkedColumnCalls.add(rootCall);
+              const callArgs = Array.isArray(rootCall.arguments) ? rootCall.arguments : [];
+              const explicitSqlColumn = stringLiteralValue(callArgs[0]);
+              const effectiveColumn = explicitSqlColumn ?? propKey;
+              const resolved = resolveCallee(rootCall.callee, imports);
+              const verifiedMinorUnits = isVerifiedMinorUnits(resolved, filePath, schemaDir);
+
+              if (effectiveColumn !== null && effectiveColumn.endsWith("_minor")) {
+                if (!verifiedMinorUnits) {
+                  if (resolved !== null && resolved.label === "minorUnits") {
+                    violations.push(
+                      `${rel}: *_minor column "${effectiveColumn}" must use minorUnits() from "../types", got ${resolved.imported}() from "${resolved.source ?? "local"}"`,
+                    );
+                  } else {
+                    violations.push(
+                      `${rel}: *_minor column "${effectiveColumn}" must use minorUnits(), got ${resolved?.label ?? "unknown"}()`,
+                    );
+                  }
+                }
+              } else if (verifiedMinorUnits) {
+                violations.push(
+                  `${rel}: minorUnits("${effectiveColumn ?? ""}") must use a *_minor column name`,
+                );
+              }
+
+              if (isDecimalBuilder(resolved)) {
+                checkNumeric102Options(
+                  rel,
+                  effectiveColumn ?? "",
+                  callArgs,
+                  explicitSqlColumn,
+                  violations,
+                );
               }
             }
           }
+          return;
         }
+
+        const resolved = resolveCallee(node.callee, imports);
+        if (
+          resolved !== null &&
+          resolved.source === null &&
+          (resolved.imported === "parseFloat" || resolved.imported === "Number.parseFloat")
+        ) {
+          violations.push(`${rel}: forbidden parseFloat() call in schema file`);
+          return;
+        }
+        if (resolved !== null && resolved.source === null && resolved.imported === "Number") {
+          violations.push(`${rel}: forbidden Number() conversion in schema file`);
+          return;
+        }
+
+        if (checkedColumnCalls.has(node)) return;
+
+        const explicitSqlColumn = stringLiteralValue(args[0]);
+        if (isDecimalBuilder(resolved)) {
+          checkNumeric102Options(rel, explicitSqlColumn ?? "", args, explicitSqlColumn, violations);
+        }
+
+        const verifiedMinorUnits = isVerifiedMinorUnits(resolved, filePath, schemaDir);
+        if (
+          verifiedMinorUnits &&
+          explicitSqlColumn !== null &&
+          !explicitSqlColumn.endsWith("_minor")
+        ) {
+          violations.push(
+            `${rel}: minorUnits("${explicitSqlColumn}") must use a *_minor column name`,
+          );
+        } else if (
+          !verifiedMinorUnits &&
+          explicitSqlColumn !== null &&
+          explicitSqlColumn.endsWith("_minor") &&
+          resolved !== null &&
+          (COLUMN_BUILDERS.has(resolved.imported) || resolved.source === "drizzle-orm/pg-core")
+        ) {
+          violations.push(
+            `${rel}: *_minor column "${explicitSqlColumn}" must use minorUnits(), got ${resolved.label}()`,
+          );
+        }
+        return;
       }
 
       if (
         node.type === "Literal" &&
         typeof node.value === "string" &&
-        /numeric\s*\(\s*10\s*,\s*2\s*\)/i.test(node.value)
+        DECIMAL_10_2_LITERAL.test(node.value)
       ) {
         violations.push(`${rel}: forbidden numeric(10,2) literal in schema file`);
       }
@@ -234,8 +481,8 @@ export function checkMoneyThroughMinorUnits(schemaDir: string): string[] {
       if (
         node.type === "TemplateElement" &&
         isNode(node.value) &&
-        typeof node.value.raw === "string" &&
-        /numeric\s*\(\s*10\s*,\s*2\s*\)/i.test(node.value.raw)
+        ((typeof node.value.raw === "string" && DECIMAL_10_2_LITERAL.test(node.value.raw)) ||
+          (typeof node.value.cooked === "string" && DECIMAL_10_2_LITERAL.test(node.value.cooked)))
       ) {
         violations.push(`${rel}: forbidden numeric(10,2) literal in schema file`);
       }
@@ -480,12 +727,62 @@ export const bad = pgTable("bad", { amount: numeric("amount", { ${decimalOpts} }
 
     const plantedFloat = plantFiles("nech-boundary-money-float-", {
       "bad.ts": `export const x = parseFloat("1.23");
-export const y = Number("4.56");`,
+export const y = Number("4.56");
+export const z = new Number("7.89");`,
     });
     expect(checkMoneyThroughMinorUnits(plantedFloat)).toEqual([
       "bad.ts: forbidden parseFloat() call in schema file",
       "bad.ts: forbidden Number() conversion in schema file",
+      "bad.ts: forbidden new Number() conversion in schema file",
     ]);
+
+    const plantedSpoofedMinorUnits = plantFiles("nech-boundary-money-spoof-", {
+      "bad.ts": `import { bigint as minorUnits, pgTable } from "drizzle-orm/pg-core";
+export const bad = pgTable("bad", { amountMinor: minorUnits("amount_minor", { mode: "number" }).notNull() });`,
+    });
+    expect(checkMoneyThroughMinorUnits(plantedSpoofedMinorUnits).length).toBeGreaterThan(0);
+
+    const plantedAliasedBuilders = plantFiles("nech-boundary-money-alias-", {
+      "bad.ts": `import { bigint as rawBigint, numeric as dec, pgTable } from "drizzle-orm/pg-core";
+export const bad = pgTable("bad", {
+  amountMinor: rawBigint("amount_minor", { mode: "number" }).notNull(),
+  legacy: dec("legacy", { ${decimalOpts} }).notNull(),
+});`,
+    });
+    expect(checkMoneyThroughMinorUnits(plantedAliasedBuilders)).toHaveLength(2);
+
+    const plantedCustomBuilder = plantFiles("nech-boundary-money-custom-", {
+      "bad.ts": `import { customType, pgTable } from "drizzle-orm/pg-core";
+const badMoney = customType<{ data: number }>({ dataType: () => "bigint" });
+export const bad = pgTable("bad", { amountMinor: badMoney("amount_minor").notNull() });`,
+    });
+    expect(checkMoneyThroughMinorUnits(plantedCustomBuilder).length).toBeGreaterThan(0);
+
+    const plantedOneArg = plantFiles("nech-boundary-money-one-arg-", {
+      "bad.ts": `import { bigint, numeric, pgTable } from "drizzle-orm/pg-core";
+export const bad = pgTable("bad", {
+  amount_minor: bigint({ mode: "number" }).notNull(),
+  legacy: numeric({ ${decimalOpts} }).notNull(),
+});`,
+    });
+    expect(checkMoneyThroughMinorUnits(plantedOneArg)).toHaveLength(2);
+
+    const plantedParens = plantFiles("nech-boundary-money-parens-", {
+      "bad.ts": `import { bigint, numeric, pgTable } from "drizzle-orm/pg-core";
+export const bad = pgTable("bad", {
+  amountMinor: (bigint)("amount_minor", { mode: "number" }).notNull(),
+  legacy: numeric("legacy", ({ ${decimalOpts} })).notNull(),
+});
+export const x = (parseFloat)("1.23");
+export const y = (Number)("4.56");`,
+    });
+    expect(checkMoneyThroughMinorUnits(plantedParens)).toHaveLength(4);
+
+    const decimalLiteral = ["decimal(10", "2)"].join(", ");
+    const plantedIndexLiteral = plantFiles("nech-boundary-money-index-", {
+      "index.ts": `export const sqlType = "${decimalLiteral}";`,
+    });
+    expect(checkMoneyThroughMinorUnits(plantedIndexLiteral).length).toBeGreaterThan(0);
   });
 
   test("[control:B07-S4-BOUNDARY-PURE] pure-packages-have-no-io is green on packages/ledger and reds on planted breaches", () => {
