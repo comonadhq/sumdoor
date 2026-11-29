@@ -126,14 +126,16 @@ export function HomeCountryStep({
         : countries.filter((country) => country.code !== suggestedCode),
     [countries, suggestedCode],
   );
-  const countrySelectItems = useMemo(
-    () =>
-      countries.map((country) => ({
-        value: country.code,
-        label: country.displayName,
-      })),
-    [countries],
-  );
+  const countrySelectItems = useMemo(() => {
+    const ordered =
+      suggestedCountry !== undefined
+        ? [suggestedCountry, ...remainingCountries]
+        : remainingCountries;
+    return ordered.map((country) => ({
+      value: country.code,
+      label: country.displayName,
+    }));
+  }, [remainingCountries, suggestedCountry]);
 
   const selectedOption = selectedCountry !== "" ? countryByCode.get(selectedCountry) : undefined;
 

@@ -144,6 +144,8 @@ test.describe("onboarding flow (B06/S5)", { tag: "@lane:spine" }, () => {
       await pageXk.getByTestId("home-country-select").click();
       const suggestedXk = pageXk.getByTestId("suggested-country-group").locator('[role="option"]');
       await expect(suggestedXk).toHaveAttribute("data-country-code", "XK");
+      await pageXk.keyboard.press("Home");
+      await expect(suggestedXk).toHaveAttribute("data-highlighted", "");
 
       const pageUnknown = await ctxUnknown.newPage();
       await signInWithLink(stack, pageUnknown, freshUser.email, { expectOnboarding: true });
