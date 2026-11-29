@@ -108,7 +108,7 @@ export function createWebsiteOptOutStore(getStorage: () => StorageLike | null): 
       if (unpersistedOptOut && !stored && (changedKey === undefined || changedKey === null)) {
         return true;
       }
-      if (stored) unpersistedOptOut = false;
+      unpersistedOptOut = false;
       if (optedOutInMemory !== stored) {
         optedOutInMemory = stored;
         for (const listener of listeners) listener(stored);

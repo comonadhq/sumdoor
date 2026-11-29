@@ -130,6 +130,9 @@ describe("websitePostHogConfig [control:V-website-cookieless]", () => {
     quotaStore.setOptOut(true);
     expect(quotaStore.syncFromStorage(null)).toBe(true);
     expect(quotaStore.isOptedOut()).toBe(true);
+    expect(quotaStore.syncFromStorage(OPT_OUT_STORAGE_KEY)).toBe(false);
+    expect(quotaStore.syncFromStorage(null)).toBe(false);
+    expect(quotaStore.isOptedOut()).toBe(false);
 
     const shared = memoryStorage();
     const tabStore = createWebsiteOptOutStore(() => shared);
