@@ -11,6 +11,7 @@ import {
 
 const DEFAULT_API_BASE = "https://api.supabase.com";
 const PROJECT_REF_RE = /^[a-z0-9][a-z0-9-]{2,62}[a-z0-9]$/;
+const HTTP_TIMEOUT_MS = 15_000;
 const USAGE =
   "usage: SUPABASE_ACCESS_TOKEN=... bun tooling/auth/push-hosted-auth.ts --ref <project-ref> [--apply]\n";
 
@@ -34,6 +35,10 @@ export interface PushHostedAuthOutcome {
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function redactToken(text: string, token: string): string {
+  return token === "" ? text : text.replaceAll(token, "[REDACTED]");
 }
 
 export function parsePushArgs(args: readonly string[]): ParsedPushArgs {
@@ -82,15 +87,17 @@ async function callManagementApi(params: {
         ...(params.payload !== undefined ? { "content-type": "application/json" } : {}),
       },
       body: params.payload !== undefined ? JSON.stringify(params.payload) : undefined,
+      signal: AbortSignal.timeout(HTTP_TIMEOUT_MS),
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     return {
       ok: false,
-      problem: `Management API ${params.method} ${params.path} network failure: ${message}`,
+      problem: `Management API ${params.method} ${params.path} network failure: ${redactToken(message, params.token)}`,
     };
   }
   if (!response.ok) {
+    await response.body?.cancel().catch(() => {});
     return {
       ok: false,
       problem: `Management API ${params.method} ${params.path} answered HTTP ${response.status}`,
@@ -100,6 +107,7 @@ async function callManagementApi(params: {
   try {
     parsed = await response.json();
   } catch {
+    await response.body?.cancel().catch(() => {});
     return {
       ok: false,
       problem: `Management API ${params.method} ${params.path} returned invalid JSON`,
@@ -117,11 +125,13 @@ async function callManagementApi(params: {
 export async function runPushHostedAuth(
   options: PushHostedAuthOptions,
 ): Promise<PushHostedAuthOutcome> {
-  if (options.accessToken.trim() === "") {
+  const token = options.accessToken.trim();
+  if (token === "" || /[\s\r\n]/.test(token)) {
     return {
       exitCode: 2,
       stdout: "",
-      stderr: "push-hosted-auth: SUPABASE_ACCESS_TOKEN is not set; nothing written\n",
+      stderr:
+        "push-hosted-auth: SUPABASE_ACCESS_TOKEN must be a non-empty token with no whitespace; nothing written\n",
     };
   }
   if (!PROJECT_REF_RE.test(options.ref)) {
@@ -145,8 +155,8 @@ export async function runPushHostedAuth(
   const postgrestPath = `/v1/projects/${options.ref}/postgrest`;
 
   const [authBefore, postgrestBefore] = await Promise.all([
-    callManagementApi({ baseUrl, path: authPath, method: "GET", token: options.accessToken }),
-    callManagementApi({ baseUrl, path: postgrestPath, method: "GET", token: options.accessToken }),
+    callManagementApi({ baseUrl, path: authPath, method: "GET", token }),
+    callManagementApi({ baseUrl, path: postgrestPath, method: "GET", token }),
   ]);
   if (!authBefore.ok) {
     return { exitCode: 3, stdout: "", stderr: `push-hosted-auth: ${authBefore.problem}\n` };
@@ -185,13 +195,27 @@ export async function runPushHostedAuth(
     };
   }
 
+  if (!postgrest.ok) {
+    return {
+      exitCode: 1,
+      stdout: formatDiffReport({
+        ref: options.ref,
+        mode: "apply",
+        siteUrl,
+        postgrest,
+        diffs,
+      }),
+      stderr: `push-hosted-auth: refused --apply before PATCH because postgrest.db_schema is ${JSON.stringify(postgrest.actual)}, expected ${postgrest.expected.join(",")}; nothing written\n`,
+    };
+  }
+
   const patch = buildPatchPayload(diffs);
   if (diffs.length > 0) {
     const patched = await callManagementApi({
       baseUrl,
       path: authPath,
       method: "PATCH",
-      token: options.accessToken,
+      token,
       payload: patch,
     });
     if (!patched.ok) {
@@ -200,8 +224,8 @@ export async function runPushHostedAuth(
   }
 
   const [authAfter, postgrestAfter] = await Promise.all([
-    callManagementApi({ baseUrl, path: authPath, method: "GET", token: options.accessToken }),
-    callManagementApi({ baseUrl, path: postgrestPath, method: "GET", token: options.accessToken }),
+    callManagementApi({ baseUrl, path: authPath, method: "GET", token }),
+    callManagementApi({ baseUrl, path: postgrestPath, method: "GET", token }),
   ]);
   if (!authAfter.ok) {
     return { exitCode: 3, stdout: "", stderr: `push-hosted-auth: ${authAfter.problem}\n` };
@@ -222,8 +246,11 @@ export async function runPushHostedAuth(
     diffs: remainingDiffs,
   });
 
-  if (remainingDiffs.length > 0 || !afterPostgrest.ok) {
+  if (remainingDiffs.length > 0 || !afterPostgrest.ok || !afterSiteUrl.ok) {
     const reasons: string[] = [];
+    if (!afterSiteUrl.ok) {
+      reasons.push(`site_url differs: ${JSON.stringify(afterSiteUrl.actual)}`);
+    }
     if (remainingDiffs.length > 0) {
       reasons.push(`managed keys differ: ${remainingDiffs.map((d) => d.key).join(", ")}`);
     }

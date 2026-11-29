@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { z } from "zod";
 import {
@@ -43,6 +44,7 @@ describe("tooling/auth/push-hosted-auth.ts", () => {
   let requests: RecordedRequest[];
   let tamperAfterPatch: ((state: Record<string, unknown>) => void) | null;
   let forceStatus: number | null;
+  let forceRawText: string | null;
   let server: ReturnType<typeof Bun.serve>;
   let baseUrl: string;
 
@@ -52,12 +54,13 @@ describe("tooling/auth/push-hosted-auth.ts", () => {
     requests = [];
     tamperAfterPatch = null;
     forceStatus = null;
+    forceRawText = null;
     server = Bun.serve({
       hostname: "127.0.0.1",
       port: 0,
       async fetch(request) {
         const path = new URL(request.url).pathname;
-        const body = request.method === "PATCH" ? await request.json() : null;
+        const body: unknown = request.method === "PATCH" ? await request.json() : null;
         requests.push({
           method: request.method,
           path,
@@ -66,6 +69,12 @@ describe("tooling/auth/push-hosted-auth.ts", () => {
         });
         if (forceStatus !== null) {
           return Response.json({ message: "forced failure" }, { status: forceStatus });
+        }
+        if (forceRawText !== null) {
+          return new Response(forceRawText, {
+            status: 200,
+            headers: { "content-type": "text/plain" },
+          });
         }
         if (path.endsWith("/config/auth")) {
           if (request.method === "PATCH" && typeof body === "object" && body !== null) {
@@ -103,6 +112,49 @@ describe("tooling/auth/push-hosted-auth.ts", () => {
       mailer_otp_length: 8,
     });
     expect(diffs).toEqual([{ key: "mailer_otp_length", desired: 6, remote: 8 }]);
+  });
+
+  test("loadDesiredHostedAuth safely refuses directory content_path and symlinks without throwing", () => {
+    const tempRoot = mkdtempSync(join(tmpdir(), "nech-hosted-auth-"));
+    try {
+      const supaDir = join(tempRoot, "packages/supabase/supabase");
+      const tmplDir = join(supaDir, "templates");
+      mkdirSync(tmplDir, { recursive: true });
+      const html = "<p>{{.Token}} {{.SiteURL}}/verify?token_hash={{.TokenHash}}</p>";
+      writeFileSync(join(tmplDir, "email_change.html"), html);
+      writeFileSync(join(tmplDir, "reauthentication.html"), html);
+      const writeCfg = (magicPath: string) =>
+        writeFileSync(
+          join(supaDir, "config.toml"),
+          [
+            "[auth.email]",
+            "otp_length = 6",
+            "otp_expiry = 3600",
+            "[auth.email.template.magic_link]",
+            'subject = "Your Nech sign-in code"',
+            `content_path = ${JSON.stringify(magicPath)}`,
+            "[auth.email.template.email_change]",
+            'subject = "Your code to change your Nech email address"',
+            'content_path = "./supabase/templates/email_change.html"',
+            "[auth.email.template.reauthentication]",
+            'subject = "Your Nech confirmation code"',
+            'content_path = "./supabase/templates/reauthentication.html"',
+          ].join("\n"),
+        );
+
+      // Directory path must return { ok: false } instead of throwing EISDIR
+      writeCfg("./supabase/templates");
+      expect(loadDesiredHostedAuth(tempRoot).ok).toBe(false);
+
+      // Symlink must be refused
+      const outside = join(tempRoot, "outside.html");
+      writeFileSync(outside, html);
+      symlinkSync(outside, join(tmplDir, "magic_link.html"));
+      writeCfg("./supabase/templates/magic_link.html");
+      expect(loadDesiredHostedAuth(tempRoot).ok).toBe(false);
+    } finally {
+      rmSync(tempRoot, { recursive: true, force: true });
+    }
   });
 
   test("[control:V-hosted-auth] dry run prints managed-key diff only and never leaks any secret or token", async () => {
@@ -174,7 +226,7 @@ describe("tooling/auth/push-hosted-auth.ts", () => {
     expect(requests.filter((r) => r.method === "PATCH")).toHaveLength(0);
   });
 
-  test("byte read-back exits 1 on a planted 1-byte template difference", async () => {
+  test("byte read-back exits 1 on a planted 1-byte template difference or drifted site_url", async () => {
     tamperAfterPatch = (state) => {
       const html = String(state.mailer_templates_magic_link_content ?? "");
       state.mailer_templates_magic_link_content = `${html} `;
@@ -188,6 +240,20 @@ describe("tooling/auth/push-hosted-auth.ts", () => {
     });
     expect(outcome.exitCode).toBe(1);
     expect(outcome.stderr).toContain("mailer_templates_magic_link_content");
+
+    remoteAuth = structuredClone(AUTH_FIXTURE);
+    tamperAfterPatch = (state) => {
+      state.site_url = "https://drifted.example";
+    };
+    const drifted = await runPushHostedAuth({
+      ref: "nkloldnzhxtjtptpepnu",
+      apply: true,
+      accessToken: "sbp_fixture_token_do_not_print",
+      repoRootDir: REPO_ROOT,
+      apiBaseUrl: baseUrl,
+    });
+    expect(drifted.exitCode).toBe(1);
+    expect(drifted.stderr).toContain("site_url differs");
   });
 
   test("--apply against a wrong site_url exits 2 with nothing written", async () => {
@@ -205,31 +271,78 @@ describe("tooling/auth/push-hosted-auth.ts", () => {
     expect(requests.filter((r) => r.method === "PATCH")).toHaveLength(0);
   });
 
-  test("read-back exits 1 when PostgREST exposes public instead of graphql_public only", async () => {
+  test("PostgREST exposing public exits 1 in dry-run and refuses --apply with 0 PATCHes", async () => {
     remotePostgrest.db_schema = "public, graphql_public";
-    const outcome = await runPushHostedAuth({
+    const dryRun = await runPushHostedAuth({
       ref: "nkloldnzhxtjtptpepnu",
       apply: false,
       accessToken: "sbp_fixture_token_do_not_print",
       repoRootDir: REPO_ROOT,
       apiBaseUrl: baseUrl,
     });
-    expect(outcome.exitCode).toBe(1);
-    expect(outcome.stderr).toContain("db_schema");
+    expect(dryRun.exitCode).toBe(1);
+    expect(dryRun.stderr).toContain("db_schema");
+
+    requests = [];
+    const apply = await runPushHostedAuth({
+      ref: "nkloldnzhxtjtptpepnu",
+      apply: true,
+      accessToken: "sbp_fixture_token_do_not_print",
+      repoRootDir: REPO_ROOT,
+      apiBaseUrl: baseUrl,
+    });
+    expect(apply.exitCode).toBe(1);
+    expect(apply.stderr).toContain("postgrest.db_schema");
+    expect(requests.filter((r) => r.method === "PATCH")).toHaveLength(0);
   });
 
-  test("Management API HTTP errors exit 3 without leaking the token", async () => {
-    forceStatus = 502;
+  test("token containing internal whitespace exits 2 with 0 HTTP requests", async () => {
     const outcome = await runPushHostedAuth({
+      ref: "nkloldnzhxtjtptpepnu",
+      apply: false,
+      accessToken: "sbp_bad token\n",
+      repoRootDir: REPO_ROOT,
+      apiBaseUrl: baseUrl,
+    });
+    expect(outcome.exitCode).toBe(2);
+    expect(requests).toHaveLength(0);
+  });
+
+  test("Management API HTTP errors, non-JSON 200, and network errors exit 3 without leaking token", async () => {
+    forceStatus = 502;
+    const httpErr = await runPushHostedAuth({
       ref: "nkloldnzhxtjtptpepnu",
       apply: false,
       accessToken: "sbp_fixture_token_do_not_print",
       repoRootDir: REPO_ROOT,
       apiBaseUrl: baseUrl,
     });
-    expect(outcome.exitCode).toBe(3);
-    expect(outcome.stderr).toContain("HTTP 502");
-    expect(outcome.stderr).not.toContain("sbp_fixture_token_do_not_print");
+    expect(httpErr.exitCode).toBe(3);
+    expect(httpErr.stderr).toContain("HTTP 502");
+    expect(httpErr.stderr).not.toContain("sbp_fixture_token_do_not_print");
+
+    forceStatus = null;
+    forceRawText = "not json";
+    const badJson = await runPushHostedAuth({
+      ref: "nkloldnzhxtjtptpepnu",
+      apply: false,
+      accessToken: "sbp_fixture_token_do_not_print",
+      repoRootDir: REPO_ROOT,
+      apiBaseUrl: baseUrl,
+    });
+    expect(badJson.exitCode).toBe(3);
+    expect(badJson.stderr).toContain("invalid JSON");
+
+    const netErr = await runPushHostedAuth({
+      ref: "nkloldnzhxtjtptpepnu",
+      apply: false,
+      accessToken: "sbp_fixture_token_do_not_print",
+      repoRootDir: REPO_ROOT,
+      apiBaseUrl: "http://127.0.0.1:1",
+    });
+    expect(netErr.exitCode).toBe(3);
+    expect(netErr.stderr).toContain("network failure");
+    expect(netErr.stderr).not.toContain("sbp_fixture_token_do_not_print");
   });
 
   test("parsePushArgs refuses missing ref, invalid ref, duplicate flags and unknown flags", () => {

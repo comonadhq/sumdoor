@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import { existsSync, lstatSync, readFileSync, realpathSync } from "node:fs";
-import { join, relative, resolve } from "node:path";
+import { existsSync, lstatSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { z } from "zod";
 
 export const EXPECTED_SITE_URL = "https://app.nech.ai";
@@ -85,16 +85,25 @@ function sha256Hex(value: string): string {
   return createHash("sha256").update(Buffer.from(value, "utf8")).digest("hex").slice(0, 12);
 }
 
+function isEscapingOrEmpty(rel: string): boolean {
+  return rel === "" || isAbsolute(rel) || rel === ".." || rel.startsWith(`..${sep}`);
+}
+
 function readSafeTemplate(supabasePkgDir: string, contentPath: string): string | null {
-  const candidate = resolve(supabasePkgDir, contentPath);
-  const rel = relative(supabasePkgDir, candidate);
-  if (rel.startsWith("..") || rel.includes("..") || !existsSync(candidate)) return null;
-  if (lstatSync(candidate).isSymbolicLink()) return null;
-  const realRoot = realpathSync(supabasePkgDir);
-  const realFile = realpathSync(candidate);
-  const realRel = relative(realRoot, realFile);
-  if (realRel.startsWith("..")) return null;
-  return readFileSync(realFile, "utf8");
+  try {
+    const candidate = resolve(supabasePkgDir, contentPath);
+    const rel = relative(supabasePkgDir, candidate);
+    if (isEscapingOrEmpty(rel) || !existsSync(candidate)) return null;
+    if (lstatSync(candidate).isSymbolicLink()) return null;
+    const realRoot = realpathSync(supabasePkgDir);
+    const realFile = realpathSync(candidate);
+    const realRel = relative(realRoot, realFile);
+    if (isEscapingOrEmpty(realRel)) return null;
+    if (!statSync(realFile).isFile()) return null;
+    return readFileSync(realFile, "utf8");
+  } catch {
+    return null;
+  }
 }
 
 function firstDiffOffset(a: Buffer, b: Buffer): number {
