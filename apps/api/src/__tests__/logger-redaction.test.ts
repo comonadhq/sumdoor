@@ -313,6 +313,18 @@ describe("Logger and Sentry redaction (B04/S1, DZ-81) [control:H-redaction]", ()
         expect(capturedGeneric.stack ?? "").not.toContain("Alice Smith payroll");
         expect(capturedGeneric.stack ?? "").not.toContain(PLANTED.email);
       }
+
+      const cyclicA = new Error("cycle a");
+      const cyclicB = new Error("cycle b", { cause: cyclicA });
+      Object.defineProperty(cyclicA, "cause", { value: cyclicB, configurable: true });
+      logAndRedactUnhandled(cyclicA, {
+        requestId: "req-500-cycle",
+        path: "/v1/profile",
+        type: "GET",
+        principalKind: "user",
+      });
+      expect(capture).toHaveBeenCalledTimes(3);
+      expect(capture.mock.calls[2]?.[1]).toEqual({ tags: { requestId: "req-500-cycle" } });
     } finally {
       capture.mockRestore();
       errLog.mockRestore();
