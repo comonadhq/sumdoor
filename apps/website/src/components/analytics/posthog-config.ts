@@ -50,35 +50,43 @@ export function safeAppUrl(raw: string | undefined): string {
   }
 }
 
-export function readWebsiteOptOut(storage: StorageLike | null): boolean {
-  if (storage === null) return false;
+function tryReadWebsiteOptOut(storage: StorageLike | null): boolean | undefined {
+  if (storage === null) return undefined;
   try {
     return storage.getItem(OPT_OUT_STORAGE_KEY) === "1";
   } catch {
-    return false;
+    return undefined;
   }
 }
 
-export function writeWebsiteOptOut(storage: StorageLike | null, optedOut: boolean): void {
-  if (storage === null) return;
+export function readWebsiteOptOut(storage: StorageLike | null): boolean {
+  return tryReadWebsiteOptOut(storage) ?? false;
+}
+
+export function writeWebsiteOptOut(storage: StorageLike | null, optedOut: boolean): boolean {
+  if (storage === null) return false;
   try {
     if (optedOut) {
       storage.setItem(OPT_OUT_STORAGE_KEY, "1");
     } else {
       storage.removeItem(OPT_OUT_STORAGE_KEY);
     }
-  } catch {}
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export type WebsiteOptOutStore = {
   readonly isOptedOut: () => boolean;
   readonly setOptOut: (optedOut: boolean) => void;
-  readonly syncFromStorage: () => boolean;
+  readonly syncFromStorage: (changedKey?: string | null) => boolean;
   readonly subscribe: (listener: (optedOut: boolean) => void) => () => void;
 };
 
 export function createWebsiteOptOutStore(getStorage: () => StorageLike | null): WebsiteOptOutStore {
   let optedOutInMemory: boolean | undefined;
+  let unpersistedOptOut = false;
   const listeners = new Set<(optedOut: boolean) => void>();
 
   const isOptedOut = (): boolean => {
@@ -90,11 +98,17 @@ export function createWebsiteOptOutStore(getStorage: () => StorageLike | null): 
     isOptedOut,
     setOptOut(optedOut: boolean) {
       optedOutInMemory = optedOut;
-      writeWebsiteOptOut(getStorage(), optedOut);
+      const persisted = writeWebsiteOptOut(getStorage(), optedOut);
+      unpersistedOptOut = optedOut && !persisted;
       for (const listener of listeners) listener(optedOut);
     },
-    syncFromStorage() {
-      const stored = readWebsiteOptOut(getStorage());
+    syncFromStorage(changedKey?: string | null) {
+      const stored = tryReadWebsiteOptOut(getStorage());
+      if (stored === undefined) return isOptedOut();
+      if (unpersistedOptOut && !stored && (changedKey === undefined || changedKey === null)) {
+        return true;
+      }
+      if (stored) unpersistedOptOut = false;
       if (optedOutInMemory !== stored) {
         optedOutInMemory = stored;
         for (const listener of listeners) listener(stored);

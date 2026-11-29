@@ -114,8 +114,22 @@ describe("websitePostHogConfig [control:V-website-cookieless]", () => {
     expect(blockedStore.isOptedOut()).toBe(false);
     blockedStore.setOptOut(true);
     expect(blockedStore.isOptedOut()).toBe(true);
+    expect(blockedStore.syncFromStorage(null)).toBe(true);
+    expect(blockedStore.isOptedOut()).toBe(true);
     expect(seenBlocked).toEqual([true]);
     expect(beforeSend(sample)).toBeNull();
+
+    const quotaStorage: StorageLike = {
+      getItem: () => null,
+      setItem: () => {
+        throw new Error("QuotaExceededError");
+      },
+      removeItem: () => {},
+    };
+    const quotaStore = createWebsiteOptOutStore(() => quotaStorage);
+    quotaStore.setOptOut(true);
+    expect(quotaStore.syncFromStorage(null)).toBe(true);
+    expect(quotaStore.isOptedOut()).toBe(true);
 
     const shared = memoryStorage();
     const tabStore = createWebsiteOptOutStore(() => shared);
@@ -123,7 +137,7 @@ describe("websitePostHogConfig [control:V-website-cookieless]", () => {
     tabStore.subscribe((value) => seenTab.push(value));
     expect(tabStore.isOptedOut()).toBe(false);
     shared.setItem(OPT_OUT_STORAGE_KEY, "1");
-    expect(tabStore.syncFromStorage()).toBe(true);
+    expect(tabStore.syncFromStorage(OPT_OUT_STORAGE_KEY)).toBe(true);
     expect(tabStore.isOptedOut()).toBe(true);
     expect(seenTab).toEqual([true]);
   });

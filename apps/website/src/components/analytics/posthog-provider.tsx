@@ -50,8 +50,10 @@ export function WebsitePostHogProvider() {
       if (!optedOut) maybeInitPostHog();
     });
     const onStorage = (event: StorageEvent) => {
+      const local = browserStorage();
+      if (local === null || event.storageArea !== local) return;
       if (event.key === null || event.key === OPT_OUT_STORAGE_KEY) {
-        if (!websiteOptOutStore.syncFromStorage()) maybeInitPostHog();
+        if (!websiteOptOutStore.syncFromStorage(event.key)) maybeInitPostHog();
       }
     };
     window.addEventListener("storage", onStorage);
