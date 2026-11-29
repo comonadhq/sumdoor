@@ -362,7 +362,7 @@ type ResolvedCallee = {
 };
 
 function isDrizzleSource(source: string | null): boolean {
-  return source === "drizzle-orm" || (source !== null && source.startsWith("drizzle-orm/"));
+  return source === "drizzle-orm" || (source?.startsWith("drizzle-orm/") ?? false);
 }
 
 function collectImportBindings(program: unknown): Map<string, ImportBinding> {
@@ -601,7 +601,7 @@ export function checkMoneyThroughMinorUnits(schemaDir: string): string[] {
               const propKey = propertyName(prop.key, prop.computed === true);
               const rootCall = rootColumnBuilderCall(prop.value);
               if (rootCall === null) {
-                if (propKey !== null && propKey.endsWith("_minor")) {
+                if (propKey?.endsWith("_minor")) {
                   violations.push(
                     `${rel}: *_minor column "${propKey}" must be built directly by minorUnits()`,
                   );
@@ -615,7 +615,7 @@ export function checkMoneyThroughMinorUnits(schemaDir: string): string[] {
               const resolved = resolveCallee(rootCall.callee, imports, extracted.builderParam);
               const verifiedMinorUnits = isVerifiedMinorUnits(resolved, filePath, schemaDir);
 
-              if (effectiveColumn !== null && effectiveColumn.endsWith("_minor")) {
+              if (effectiveColumn?.endsWith("_minor")) {
                 if (!verifiedMinorUnits) {
                   if (resolved !== null && resolved.label === "minorUnits") {
                     violations.push(
