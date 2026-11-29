@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B07/S3 Transaction details, import batches, activities schema, query handle, role test helper, and activity handler registry",
-  "base": "2edb0d7851455626ba224673e4531a119610638c",
+  "base": "d6b94afde5918adf1df337a57570ea35c5a75d2f",
   "scope": [
     {
       "path": ".astack/proof.json",
