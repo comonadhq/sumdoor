@@ -144,11 +144,3 @@ export function createHealthRouter(deps: {
       });
     });
 }
-
-export const health = new Hono().get("/health", (c) =>
-  c.json({
-    service: "api",
-    status: "ok",
-    sha: shaFrom({ NECH_BUILD_SHA: process.env.NECH_BUILD_SHA }),
-  }),
-);
