@@ -207,6 +207,48 @@ describe("UI SDK standardization gate (DZ-101, ADR 0029)", () => {
       } finally {
         rmSync(inputRepo, { recursive: true, force: true });
       }
+
+      const primitiveRepo = plantRepo({
+        "packages/ui/src/components/type-only.tsx": [
+          'import type { ButtonProps } from "@ui-sdk/react/button";',
+          "export const Fake = (_p: ButtonProps) => <div />;",
+        ].join("\n"),
+        "packages/ui/src/components/inline-type.tsx": [
+          'import { type ButtonProps } from "@ui-sdk/react/button";',
+          "export const Fake = (_p: ButtonProps) => <div />;",
+        ].join("\n"),
+        "packages/ui/src/components/export-type.tsx": [
+          'export { type ButtonProps } from "@ui-sdk/react/button";',
+          "export const Fake = () => <div />;",
+        ].join("\n"),
+        "packages/ui/src/components/export-all-type.tsx": [
+          'export type * from "@ui-sdk/react/button";',
+          "export const Fake = () => <div />;",
+        ].join("\n"),
+        "packages/ui/src/components/side-effect.tsx": [
+          'import "@ui-sdk/react/button";',
+          "export const Fake = () => <div />;",
+        ].join("\n"),
+        "packages/ui/src/components/unbacked.jsx": ["export const FakeJsx = () => <div />;"].join(
+          "\n",
+        ),
+        "packages/ui/src/components/valid-mixed.tsx": [
+          'import { Button, type ButtonProps } from "@ui-sdk/react/button";',
+          "export const Real = (p: ButtonProps) => <Button {...p} />;",
+        ].join("\n"),
+      });
+      try {
+        expect(inspectSourceFiles(primitiveRepo)).toEqual([
+          "packages/ui/src/components/export-all-type.tsx:1 interactive primitive must import from @ui-sdk/react or @ui-sdk/core",
+          "packages/ui/src/components/export-type.tsx:1 interactive primitive must import from @ui-sdk/react or @ui-sdk/core",
+          "packages/ui/src/components/inline-type.tsx:1 interactive primitive must import from @ui-sdk/react or @ui-sdk/core",
+          "packages/ui/src/components/side-effect.tsx:1 interactive primitive must import from @ui-sdk/react or @ui-sdk/core",
+          "packages/ui/src/components/type-only.tsx:1 interactive primitive must import from @ui-sdk/react or @ui-sdk/core",
+          "packages/ui/src/components/unbacked.jsx:1 interactive primitive must import from @ui-sdk/react or @ui-sdk/core",
+        ]);
+      } finally {
+        rmSync(primitiveRepo, { recursive: true, force: true });
+      }
     } finally {
       rmSync(repo, { recursive: true, force: true });
     }

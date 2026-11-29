@@ -174,6 +174,21 @@ function hasHiddenType(attributes: unknown[]): boolean {
   return hidden;
 }
 
+function hasValueModuleBinding(node: AstNode): boolean {
+  if (node.type === "ImportDeclaration") {
+    if (node.importKind === "type" || !Array.isArray(node.specifiers)) return false;
+    return node.specifiers.some((spec) => isNode(spec) && spec.importKind !== "type");
+  }
+  if (node.type === "ExportNamedDeclaration") {
+    if (node.exportKind === "type" || !Array.isArray(node.specifiers)) return false;
+    return node.specifiers.some((spec) => isNode(spec) && spec.exportKind !== "type");
+  }
+  if (node.type === "ExportAllDeclaration") {
+    return node.exportKind !== "type";
+  }
+  return false;
+}
+
 function langFor(file: string): "ts" | "tsx" | "js" | "jsx" {
   if (file.endsWith(".tsx")) return "tsx";
   if (file.endsWith(".jsx")) return "jsx";
@@ -275,7 +290,7 @@ export function inspectSourceFiles(repo: UiSdkRepoRoot): UiSdkFindings {
           issues.push(`${file}:${lineOf(starts, node.start)} forbidden import ${spec}`);
         } else if (FORBIDDEN_UI_STYLESHEET.test(spec)) {
           issues.push(`${file}:${lineOf(starts, node.start)} forbidden stylesheet ${spec}`);
-        } else if (UI_SDK_IMPORT.test(spec)) {
+        } else if (UI_SDK_IMPORT.test(spec) && hasValueModuleBinding(node)) {
           importsUiSdk = true;
         }
       }
@@ -347,7 +362,7 @@ export function inspectSourceFiles(repo: UiSdkRepoRoot): UiSdkFindings {
       stack.push(...childValues(node));
     }
 
-    if (file.startsWith("packages/ui/src/components/") && file.endsWith(".tsx")) {
+    if (file.startsWith("packages/ui/src/components/") && checkJsx) {
       const base = file.slice("packages/ui/src/components/".length);
       if (!NON_PRIMITIVE_COMPONENTS.has(base) && !importsUiSdk) {
         issues.push(
