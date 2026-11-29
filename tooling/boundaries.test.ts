@@ -469,9 +469,10 @@ export const bad = pgTable("bad", { amountMinor: bigint("amount_minor", { mode: 
       'bad.ts: *_minor column "amount_minor" must use minorUnits(), got bigint()',
     ]);
 
+    const decimalOpts = ["precision: 10", "scale: 2"].join(", ");
     const plantedNumeric = plantFiles("nech-boundary-money-numeric-", {
       "bad.ts": `import { numeric, pgTable } from "drizzle-orm/pg-core";
-export const bad = pgTable("bad", { amount: numeric("amount", { precision: 10, scale: 2 }).notNull() });`,
+export const bad = pgTable("bad", { amount: numeric("amount", { ${decimalOpts} }).notNull() });`,
     });
     expect(checkMoneyThroughMinorUnits(plantedNumeric)).toEqual([
       'bad.ts: forbidden numeric(10,2) money column "amount"',
