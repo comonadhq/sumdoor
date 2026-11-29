@@ -3,7 +3,7 @@
 import { CheckboxIndicator, Checkbox as UiCheckbox } from "@ui-sdk/react/checkbox";
 import type * as React from "react";
 import { cn, focusRing } from "../lib/utils";
-import { CheckIcon } from "./icons";
+import { CheckIcon, MinusIcon } from "./icons";
 
 type CheckboxProps = Omit<React.ComponentProps<typeof UiCheckbox>, "className"> & {
   className?: string;
@@ -24,7 +24,9 @@ function Checkbox({ className, ...props }: CheckboxProps) {
         data-slot="checkbox-indicator"
         className="grid place-content-center text-current"
       >
-        <CheckIcon aria-hidden="true" />
+        {(state) =>
+          state.indeterminate ? <MinusIcon aria-hidden="true" /> : <CheckIcon aria-hidden="true" />
+        }
       </CheckboxIndicator>
     </UiCheckbox>
   );
