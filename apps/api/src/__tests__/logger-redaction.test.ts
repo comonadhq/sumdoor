@@ -257,19 +257,100 @@ describe("Logger and Sentry redaction (B04/S1, DZ-81) [control:H-redaction]", ()
       });
       expect(capture).not.toHaveBeenCalled();
 
-      const boom = new Error(`DB crash for ${PLANTED.email}`);
-      logAndRedactUnhandled(boom, {
+      const pgCause = Object.assign(
+        new Error('duplicate key value violates unique constraint "api_keys_name"'),
+        {
+          name: "PostgresError",
+          code: "23505",
+          detail: "Key (name)=(Alice Smith payroll) already exists.",
+        },
+      );
+      const dbBoom = Object.assign(
+        new Error('Failed query: insert into "api_keys" values ($1) params: Alice Smith payroll', {
+          cause: pgCause,
+        }),
+        {
+          name: "DrizzleQueryError",
+          query: 'insert into "api_keys" values ($1)',
+          params: ["Alice Smith payroll"],
+        },
+      );
+      logAndRedactUnhandled(dbBoom, {
+        requestId: "req-500-db",
+        path: "/v1/api-keys",
+        type: "POST",
+        principalKind: "user",
+      });
+      expect(capture).toHaveBeenCalledTimes(1);
+      const [capturedDb, dbContext] = capture.mock.calls[0] ?? [];
+      expect(capturedDb).toBeInstanceOf(Error);
+      expect(capturedDb).not.toBe(dbBoom);
+      expect(dbContext).toEqual({ tags: { requestId: "req-500-db", sqlstate: "23505" } });
+      if (capturedDb instanceof Error) {
+        expect(capturedDb.name).toBe("DrizzleQueryError");
+        expect(capturedDb.message).toBe("Unhandled database error (23505)");
+        expect(capturedDb.cause).toBeUndefined();
+        expect(capturedDb.stack ?? "").not.toContain("Alice Smith payroll");
+        expect(capturedDb.stack ?? "").not.toContain("Failed query:");
+        expect(JSON.stringify(capturedDb)).not.toContain("Alice Smith payroll");
+      }
+
+      const genericBoom = new Error(
+        `Unexpected failure for Alice Smith payroll (${PLANTED.email})`,
+      );
+      logAndRedactUnhandled(genericBoom, {
         requestId: "req-500",
         path: "/v1/profile",
         type: "GET",
         principalKind: "user",
       });
-      expect(capture).toHaveBeenCalledTimes(1);
-      expect(capture).toHaveBeenCalledWith(boom, { tags: { requestId: "req-500" } });
+      expect(capture).toHaveBeenCalledTimes(2);
+      const [capturedGeneric, genericContext] = capture.mock.calls[1] ?? [];
+      expect(capturedGeneric).toBeInstanceOf(Error);
+      expect(capturedGeneric).not.toBe(genericBoom);
+      expect(genericContext).toEqual({ tags: { requestId: "req-500" } });
+      if (capturedGeneric instanceof Error) {
+        expect(capturedGeneric.name).toBe("Error");
+        expect(capturedGeneric.message).toBe("Unhandled internal error");
+        expect(capturedGeneric.stack ?? "").not.toContain("Alice Smith payroll");
+        expect(capturedGeneric.stack ?? "").not.toContain(PLANTED.email);
+      }
     } finally {
       capture.mockRestore();
       errLog.mockRestore();
     }
+  });
+
+  test("scrubSentryEvent strips raw Drizzle and Postgres query error values containing arbitrary user text", () => {
+    const sample: Sentry.Event = {
+      exception: {
+        values: [
+          {
+            type: "DrizzleQueryError",
+            value: 'Failed query: insert into "api_keys" values ($1) params: Alice Smith payroll',
+          },
+          {
+            type: "PostgresError",
+            value: "Key (name)=(Alice Smith payroll) already exists.",
+          },
+          {
+            type: "Error",
+            value: "Failed query: select * from transactions where note = $1 params: Rent flat 4",
+          },
+        ],
+      },
+    };
+
+    const event = scrubSentryEvent(sample);
+    const serialized = JSON.stringify(event);
+    expect(serialized).not.toContain("Alice Smith payroll");
+    expect(serialized).not.toContain("Rent flat 4");
+    expect(serialized).not.toContain("Failed query:");
+    expect(event.exception?.values?.map((entry) => entry.value)).toEqual([
+      "[REDACTED_QUERY_ERROR]",
+      "[REDACTED_QUERY_ERROR]",
+      "[REDACTED_QUERY_ERROR]",
+    ]);
   });
 
   test("scrubSentryEvent scrubs sensitive tag keys, transaction, logentry, mechanism.data, user.id, and relative URL fragments", () => {

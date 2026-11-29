@@ -18,6 +18,45 @@ const STRIPPED_HEADERS: ReadonlySet<string> = new Set([
   "x-api-key",
 ]);
 
+const QUERY_ERROR_TYPES: ReadonlySet<string> = new Set(["DrizzleQueryError", "PostgresError"]);
+const QUERY_ERROR_MESSAGE = /\bFailed query:|Key\s*\([^)]+\)\s*=\s*\(/i;
+const SAFE_ERROR_NAME = /^[A-Za-z0-9_$.]{1,64}$/;
+const STACK_FRAME_LINE = /^\s+at\s+/;
+
+function scrubSentryText(text: string): string {
+  return QUERY_ERROR_MESSAGE.test(text) ? "[REDACTED_QUERY_ERROR]" : scrubSensitiveText(text);
+}
+
+function isDatabaseError(error: unknown): boolean {
+  const seen = new Set<unknown>();
+  for (let at: unknown = error; at instanceof Error && !seen.has(at); at = at.cause) {
+    seen.add(at);
+    if (QUERY_ERROR_TYPES.has(at.name) || QUERY_ERROR_MESSAGE.test(at.message)) return true;
+    if ("query" in at || "params" in at || "parameters" in at) return true;
+  }
+  return false;
+}
+
+function sanitizeCapturedError(error: unknown, sqlstate?: string | null): Error {
+  const rawName = error instanceof Error ? error.name : "Error";
+  const name = SAFE_ERROR_NAME.test(rawName) ? rawName : "Error";
+  const hasSqlstate = sqlstate !== undefined && sqlstate !== null;
+  const message = hasSqlstate
+    ? `Unhandled database error (${sqlstate})`
+    : isDatabaseError(error)
+      ? "Unhandled database error"
+      : "Unhandled internal error";
+  const sanitized = new Error(message);
+  sanitized.name = name;
+  const frames =
+    error instanceof Error && typeof error.stack === "string"
+      ? error.stack.split("\n").filter((line) => STACK_FRAME_LINE.test(line))
+      : [];
+  sanitized.stack =
+    frames.length > 0 ? `${name}: ${message}\n${frames.join("\n")}` : `${name}: ${message}`;
+  return sanitized;
+}
+
 // Source: B04/S1 (Sentry runs only when NODE_ENV=production && SENTRY_DSN).
 export function shouldInitSentry(env: SentryEnv): boolean {
   return env.NODE_ENV === "production" && (env.SENTRY_DSN?.trim() ?? "") !== "";
@@ -89,7 +128,7 @@ function scrubMechanismData(
 export function scrubSentryEvent<T extends Sentry.Event>(event: T): T {
   const next: T = { ...event };
   if (typeof next.message === "string") {
-    next.message = scrubSensitiveText(next.message);
+    next.message = scrubSentryText(next.message);
   }
   if (typeof next.transaction === "string") {
     next.transaction = scrubSensitiveText(next.transaction);
@@ -99,7 +138,7 @@ export function scrubSentryEvent<T extends Sentry.Event>(event: T): T {
       ...next.logentry,
       message:
         typeof next.logentry.message === "string"
-          ? scrubSensitiveText(next.logentry.message)
+          ? scrubSentryText(next.logentry.message)
           : next.logentry.message,
       params: Array.isArray(next.logentry.params)
         ? next.logentry.params.map((entry) => scrubSensitiveValue(entry))
@@ -129,7 +168,12 @@ export function scrubSentryEvent<T extends Sentry.Event>(event: T): T {
       ...next.exception,
       values: next.exception.values.map((entry) => ({
         ...entry,
-        value: typeof entry.value === "string" ? scrubSensitiveText(entry.value) : entry.value,
+        value:
+          typeof entry.value === "string"
+            ? entry.type !== undefined && QUERY_ERROR_TYPES.has(entry.type)
+              ? "[REDACTED_QUERY_ERROR]"
+              : scrubSentryText(entry.value)
+            : entry.value,
         ...(entry.mechanism !== undefined
           ? {
               mechanism: {
@@ -144,8 +188,7 @@ export function scrubSentryEvent<T extends Sentry.Event>(event: T): T {
   if (next.breadcrumbs !== undefined) {
     next.breadcrumbs = next.breadcrumbs.map((crumb) => ({
       ...crumb,
-      message:
-        typeof crumb.message === "string" ? scrubSensitiveText(crumb.message) : crumb.message,
+      message: typeof crumb.message === "string" ? scrubSentryText(crumb.message) : crumb.message,
       data: scrubRecord(crumb.data),
     }));
   }
@@ -158,7 +201,7 @@ export function scrubSentryEvent<T extends Sentry.Event>(event: T): T {
       if (isSensitiveKey(key)) {
         cleanTags[key] = "[REDACTED]";
       } else if (typeof value === "string") {
-        cleanTags[key] = scrubSensitiveText(value);
+        cleanTags[key] = scrubSentryText(value);
       } else if (typeof value === "number" || typeof value === "boolean") {
         cleanTags[key] = value;
       }
@@ -176,7 +219,7 @@ export function captureUnhandledException(
   if (context.sqlstate !== undefined && context.sqlstate !== null) {
     tags.sqlstate = context.sqlstate;
   }
-  Sentry.captureException(error, { tags });
+  Sentry.captureException(sanitizeCapturedError(error, context.sqlstate), { tags });
 }
 
 export function initInstrumentation(env: SentryEnv): boolean {
