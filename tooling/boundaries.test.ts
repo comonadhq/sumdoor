@@ -265,8 +265,9 @@ type ResolvedCallee = {
   readonly label: string;
 };
 
-function collectImportBindings(program: AstNode): Map<string, ImportBinding> {
+function collectImportBindings(program: unknown): Map<string, ImportBinding> {
   const bindings = new Map<string, ImportBinding>();
+  if (!isNode(program)) return bindings;
   const body = program.body;
   if (!Array.isArray(body)) return bindings;
   for (const stmt of body) {
