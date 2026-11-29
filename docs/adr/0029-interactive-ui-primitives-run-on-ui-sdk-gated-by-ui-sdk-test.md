@@ -17,8 +17,8 @@ Verified today:
 | Fact | Where | Consequence |
 |---|---|---|
 | `@ui-sdk/core` and `@ui-sdk/react` `0.1.0-beta.20` declare `Apache-2.0` (`Copyright 2026 Vercel, Inc.`) with zero runtime dependencies and no `NOTICE` file | `packages/ui/node_modules/@ui-sdk/{core,react}/package.json`, `LICENSE` | Allowed by `tooling/licenses.ts` with no `EXCEPTIONS` row; `NOTICE.md` §2.1 and §2.2 record them |
-| ADR 0007 already carries a `Landed:` line for B06 | `docs/adr/0007-one-gated-design-system-geist-tailwind-v4-tokens-lucide-6px-screenshotted.md:11` | ADR 0010 D6 puts the amendment in this new record and adds `Amended by: 0029` to ADR 0007 |
-| UI SDK primitives inject structural CSS into `@layer ui-sdk` and own their `data-slot` attributes | `packages/ui/node_modules/@ui-sdk/core/dist/foundation/platform/style.js`, `docs/styling-and-animation.md` | `globals.css` declares `@layer ui-sdk;` before `@import "tailwindcss";`; triggers style directly with `buttonVariants` instead of nesting `<Button>`, and test hooks on UI SDK controls use `data-testid` |
+| ADR 0007 already carries a `Landed:` line for B06 | `docs/adr/0007-one-gated-design-system-geist-tailwind-v4-tokens-lucide-6px-screenshotted.md:12` | ADR 0010 D6 puts the amendment in this new record and adds `Amended by: 0029` to ADR 0007 |
+| UI SDK primitives inject structural CSS into `@layer ui-sdk` and own their `data-slot` attributes | `packages/ui/node_modules/@ui-sdk/core/dist/foundation/platform/style.js`, `packages/ui/node_modules/@ui-sdk/react/docs/styling-and-animation.md` | `globals.css` declares `@layer ui-sdk;` before `@import "tailwindcss";`; triggers style directly with `buttonVariants` instead of nesting `<Button>`, and test hooks on UI SDK controls use `data-testid` |
 | Every installed UI SDK package ships version-matched agent docs and a component skill | `packages/ui/node_modules/@ui-sdk/react/docs/llms.txt`, `packages/ui/node_modules/@ui-sdk/core/skills/ui-sdk/SKILL.md` | Agent sessions read the installed docs rather than guessing props or hand-rolling widgets |
 
 ## Decisions
