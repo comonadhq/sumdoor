@@ -17,7 +17,8 @@ const SHA256_K = new Uint32Array([
 export type FingerprintErrorCode =
   | "invalid_account_id"
   | "invalid_amount_minor"
-  | "invalid_currency";
+  | "invalid_currency"
+  | "invalid_description";
 
 export class FingerprintError extends RangeError {
   override readonly name = "FingerprintError";
@@ -125,12 +126,18 @@ function sha256Hex(input: string): string {
 
 /** Normalises a raw transaction description for tier-4 fingerprinting: NFKC, lower case, collapsed whitespace/controls, trimmed (ADR 0014 D3). */
 export function normaliseFingerprintDescription(description: string): string {
+  if (typeof description !== "string") {
+    throw new FingerprintError(
+      "invalid_description",
+      "normaliseFingerprintDescription: description must be a string",
+    );
+  }
   return description.normalize("NFKC").toLowerCase().replace(WHITESPACE_OR_CONTROL, " ").trim();
 }
 
 /** Computes the tier-4 SHA-256 transaction fingerprint over accountId, amountMinor, currency and normalised description, or null when empty (ADR 0014 D3). */
 export function fingerprint(input: FingerprintInput): string | null {
-  if (!UUID_PATTERN.test(input.accountId)) {
+  if (typeof input.accountId !== "string" || !UUID_PATTERN.test(input.accountId)) {
     throw new FingerprintError("invalid_account_id", "fingerprint: accountId must be a UUID");
   }
   if (!Number.isSafeInteger(input.amountMinor)) {
@@ -139,7 +146,7 @@ export function fingerprint(input: FingerprintInput): string | null {
       "fingerprint: amountMinor must be a safe integer",
     );
   }
-  if (!CURRENCY_PATTERN.test(input.currency)) {
+  if (typeof input.currency !== "string" || !CURRENCY_PATTERN.test(input.currency)) {
     throw new FingerprintError(
       "invalid_currency",
       "fingerprint: currency must be a 3-letter currency code",
@@ -147,6 +154,12 @@ export function fingerprint(input: FingerprintInput): string | null {
   }
   if (input.description === null || input.description === undefined) {
     return null;
+  }
+  if (typeof input.description !== "string") {
+    throw new FingerprintError(
+      "invalid_description",
+      "fingerprint: description must be a string, null, or undefined",
+    );
   }
 
   const normalisedDescription = normaliseFingerprintDescription(input.description);

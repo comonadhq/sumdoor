@@ -247,5 +247,38 @@ describe("[control:B07-S4-FINGERPRINT] normaliseFingerprintDescription and finge
         ["-100"],
       );
     }
+
+    expectFingerprintError(
+      () =>
+        Reflect.apply(fingerprint, undefined, [
+          { accountId: 12345, amountMinor: -100, currency: "GBP", description: "shop" },
+        ]),
+      "invalid_account_id",
+      ["12345", "-100"],
+    );
+
+    expectFingerprintError(
+      () =>
+        Reflect.apply(fingerprint, undefined, [
+          { accountId: ACCOUNT_A, amountMinor: -100, currency: Number.NaN, description: "shop" },
+        ]),
+      "invalid_currency",
+      ["-100", "NaN"],
+    );
+
+    expectFingerprintError(
+      () =>
+        Reflect.apply(fingerprint, undefined, [
+          { accountId: ACCOUNT_A, amountMinor: -100, currency: "GBP", description: 42 },
+        ]),
+      "invalid_description",
+      ["-100", "42"],
+    );
+
+    expectFingerprintError(
+      () => Reflect.apply(normaliseFingerprintDescription, undefined, [42]),
+      "invalid_description",
+      ["42"],
+    );
   });
 });
