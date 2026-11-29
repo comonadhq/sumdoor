@@ -188,7 +188,10 @@ function unwrapExpression(node: unknown): unknown {
   let current = node;
   while (
     isNode(current) &&
-    (current.type === "ParenthesizedExpression" || current.type === "ChainExpression")
+    typeof current.type === "string" &&
+    (current.type === "ParenthesizedExpression" ||
+      current.type === "ChainExpression" ||
+      VALUE_WRAPPING_TS_NODES.has(current.type))
   ) {
     current = current.expression;
   }
@@ -1184,6 +1187,22 @@ export const y = (Number)("4.56");`,
       "index.ts": `export const sqlType = "${decimalLiteral}";`,
     });
     expect(checkMoneyThroughMinorUnits(plantedIndexLiteral).length).toBeGreaterThan(0);
+
+    const plantedTsWrappers = plantFiles("nech-boundary-money-ts-wrappers-", {
+      "bad.ts": `import { bigint, numeric, pgTable } from "drizzle-orm/pg-core";
+export const bad1 = pgTable("bad1", {
+  amountMinor: bigint("amount_minor" as const, { mode: "number" }).notNull(),
+  legacy: numeric("legacy", { ${decimalOpts} } as const).notNull(),
+});
+export const bad2 = pgTable("bad2", {
+  amount_minor: bigint({ mode: "number" }).notNull(),
+} as const);`,
+    });
+    expect(checkMoneyThroughMinorUnits(plantedTsWrappers)).toEqual([
+      'bad.ts: *_minor column "amount_minor" must use minorUnits(), got bigint()',
+      'bad.ts: forbidden numeric(10,2) money column "legacy"',
+      'bad.ts: *_minor column "amount_minor" must use minorUnits(), got bigint()',
+    ]);
   });
 
   test("[control:B07-S4-BOUNDARY-PURE] pure-packages-have-no-io is green on packages/ledger and reds on planted breaches", () => {
@@ -1318,6 +1337,28 @@ export const leak = readFile;`,
 }`,
     });
     expect(checkPurePackageHasNoIo(plantedSafeProperties)).toEqual([]);
+
+    const plantedPureTsWrappers = plantFiles("nech-boundary-pure-ts-wrappers-", {
+      "bad.ts": `export function bad(url: string) {
+  const { fetch: gf } = globalThis!;
+  return [
+    gf(url),
+    (globalThis as typeof globalThis).fetch(url),
+    globalThis!.process.env,
+    (Math as typeof Math).random(),
+    (crypto satisfies typeof crypto).randomUUID(),
+    performance!.now(),
+  ];
+}`,
+    });
+    expect(checkPurePackageHasNoIo(plantedPureTsWrappers)).toEqual([
+      "bad.ts: forbidden globalThis.fetch destructuring in pure package",
+      "bad.ts: forbidden fetch() call in pure package",
+      "bad.ts: forbidden process.env access in pure package",
+      "bad.ts: forbidden Math.random() call in pure package",
+      "bad.ts: forbidden crypto.randomUUID() call in pure package",
+      "bad.ts: forbidden performance.now() call in pure package",
+    ]);
   });
 
   test("context-map.md §5 marks both B07/S4 boundary rules active and @nech/ledger/fingerprint resolves from apps/api", () => {
