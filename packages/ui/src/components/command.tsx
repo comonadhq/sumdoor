@@ -113,7 +113,7 @@ function CommandEmpty({ className, ...props }: CommandEmptyProps) {
   return (
     <UiCommandEmpty
       data-slot="command-empty"
-      className={cn("py-6 text-center text-muted-foreground text-sm", className)}
+      className={cn("text-center text-muted-foreground text-sm data-empty:py-6", className)}
       {...props}
     />
   );

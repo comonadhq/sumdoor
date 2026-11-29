@@ -209,7 +209,7 @@ function SelectEmpty({ className, ...props }: SelectEmptyProps) {
   return (
     <UiSelectEmpty
       data-slot="select-empty"
-      className={cn("py-4 text-center text-muted-foreground text-sm", className)}
+      className={cn("text-center text-muted-foreground text-sm data-empty:py-4", className)}
       {...props}
     />
   );
