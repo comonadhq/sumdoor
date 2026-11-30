@@ -315,6 +315,12 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `tooling/auth/push-hosted-auth.test.ts` is their compiled typed witness.
 > They use structural equality and introduce no custom composition, functor, or monad.
 
+> **Note 2026-11-30, S0 — Rollback to GitHub-hosted `ubuntu-latest` runners.**
+> Source: `formal/github-hosted-runner/contract.md` and `tooling/workflow-runners.ts`.
+> `checkHostedWorkflows` and `isGitHubHostedLinux` are pure functions without I/O effects that validate workflow runner targets against `ubuntu-latest`.
+> `tooling/toolchain.test.ts` is their compiled typed witness.
+> They use structural equality and introduce no custom composition, functor, or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -456,6 +462,12 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > `runPushHostedAuth` corresponds to `RunDryRunOk`, `RunDryRunPostgrestMismatch`, `ApplyRefusedWrongSiteUrl`, `ApplyOk`, `ApplyReadbackMismatch`, and `ApplyApiFailure`, and preserves `DryRunNeverPatches`, `WrongSiteUrlNeverPatches`, `ReadbackMismatchNeverExitsZero`, and `SecretsNeverLeak`.
 > `formal/b04-hosted-auth/HostedAuthPush.tla`, `formal/b04-hosted-auth/HostedAuthPush.cfg`, and `formal/b04-hosted-auth/spec-drift.json` record the finite correspondence and controls.
 > ADR 0009 D6 governs `private.platform_admin` and `private.record_platform_operation`; §D4 above ratified that record, which stays Proposed.
+
+> **Note 2026-11-30, S0 — Rollback to GitHub-hosted `ubuntu-latest` runners (supersedes the 2026-11-27 self-hosted runner note).**
+> Source: `formal/github-hosted-runner/contract.md` and `tooling/workflow-runners.ts`.
+> `checkHostedWorkflows` corresponds to `AdmitHosted` and `RejectOther`, preserving `AdmittedJobIsHosted` while rolling `.github/workflows/check.yml` and `.astack/actions/proof/action.yml` back to GitHub-hosted `ubuntu-latest` runners.
+> `formal/github-hosted-runner/HostedRunner.tla`, `formal/github-hosted-runner/HostedRunner.cfg`, and `formal/github-hosted-runner/spec-drift.json` record the finite correspondence and controls.
+> ADR 0010 D4 governs the gate proof record.
 
 The candidate and input comparisons represent evidence drift.
 The before and after inventories represent the preservation duty of §D6.

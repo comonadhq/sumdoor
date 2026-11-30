@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "specs": ["formal/github-hosted-runner/contract.md"],
+  "tests": ["tooling/toolchain.test.ts"],
+  "links": [{ "criterion": "CI-HOSTED-RUNNER", "controls": ["CI-HOSTED-RUNNER"] }],
+  "exemptions": []
+}

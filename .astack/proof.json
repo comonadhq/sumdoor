@@ -1,128 +1,61 @@
 {
   "version": 1,
-  "change": "B04/S2b Hosted Supabase Auth templates, push-hosted-auth.ts, mint-user.ts --platform-admin, and auth.nech.ai verification",
-  "base": "6a960b22ba7b8560521d5d8d576a3c3597389a6e",
+  "change": "S0 roll back GitHub Actions workflows to GitHub-hosted ubuntu-latest runners",
+  "base": "3d6c2c2b03a38b3029ba4830dd31c14710abff08",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "V-hosted-auth",
-      "modelRefs": [
-        "DryRunNeverPatches",
-        "WrongSiteUrlNeverPatches",
-        "ReadbackMismatchNeverExitsZero",
-        "SecretsNeverLeak"
-      ]
+      "obligation": "CI-HOSTED-RUNNER",
+      "modelRefs": ["AdmittedJobIsHosted"]
     },
     {
-      "path": "formal/b04-hosted-auth/*",
-      "obligation": "V-hosted-auth",
-      "modelRefs": [
-        "DryRunNeverPatches",
-        "WrongSiteUrlNeverPatches",
-        "ReadbackMismatchNeverExitsZero",
-        "SecretsNeverLeak"
-      ]
+      "path": ".astack/actions/proof/action.yml",
+      "obligation": "CI-HOSTED-RUNNER",
+      "modelRefs": ["AdmittedJobIsHosted"]
     },
     {
-      "path": "packages/supabase/supabase/config.toml",
-      "obligation": "V-auth-config",
-      "modelRefs": ["ReadbackMismatchNeverExitsZero"]
+      "path": ".github/workflows/check.yml",
+      "obligation": "CI-HOSTED-RUNNER",
+      "modelRefs": ["AdmittedJobIsHosted"]
     },
     {
-      "path": "packages/supabase/supabase/config.toml.template",
-      "obligation": "V-auth-config",
-      "modelRefs": ["ReadbackMismatchNeverExitsZero"]
+      "path": "formal/github-hosted-runner/*",
+      "obligation": "CI-HOSTED-RUNNER",
+      "modelRefs": ["AdmittedJobIsHosted"]
     },
     {
-      "path": "tooling/auth/hosted-auth.ts",
-      "obligation": "V-hosted-auth",
-      "modelRefs": [
-        "DryRunNeverPatches",
-        "WrongSiteUrlNeverPatches",
-        "ReadbackMismatchNeverExitsZero",
-        "SecretsNeverLeak"
-      ]
+      "path": "formal/self-hosted-runner/*",
+      "obligation": "CI-HOSTED-RUNNER",
+      "modelRefs": ["AdmittedJobIsHosted"]
     },
     {
-      "path": "tooling/auth/push-hosted-auth.ts",
-      "obligation": "V-hosted-auth",
-      "modelRefs": [
-        "DryRunNeverPatches",
-        "WrongSiteUrlNeverPatches",
-        "ReadbackMismatchNeverExitsZero",
-        "SecretsNeverLeak"
-      ]
+      "path": "tooling/workflow-runners.ts",
+      "obligation": "CI-HOSTED-RUNNER",
+      "modelRefs": ["AdmittedJobIsHosted"]
     },
     {
-      "path": "tooling/auth/push-hosted-auth.test.ts",
-      "obligation": "V-hosted-auth",
-      "modelRefs": [
-        "DryRunNeverPatches",
-        "WrongSiteUrlNeverPatches",
-        "ReadbackMismatchNeverExitsZero",
-        "SecretsNeverLeak"
-      ]
-    },
-    {
-      "path": "tooling/auth/fixtures/*",
-      "obligation": "V-hosted-auth",
-      "modelRefs": ["SecretsNeverLeak", "ReadbackMismatchNeverExitsZero"]
-    },
-    {
-      "path": "tooling/auth/mint-user.ts",
-      "obligation": "V-mint-user",
-      "modelRefs": ["WrongSiteUrlNeverPatches", "SecretsNeverLeak"]
-    },
-    {
-      "path": "tooling/auth/mint-user.test.ts",
-      "obligation": "V-mint-user",
-      "modelRefs": ["WrongSiteUrlNeverPatches", "SecretsNeverLeak"]
-    },
-    {
-      "path": "docs/RUNBOOK.md",
-      "obligation": "V-hosted-auth",
-      "modelRefs": ["WrongSiteUrlNeverPatches", "ReadbackMismatchNeverExitsZero"]
+      "path": "tooling/toolchain.test.ts",
+      "obligation": "CI-HOSTED-RUNNER",
+      "modelRefs": ["AdmittedJobIsHosted"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "V-hosted-auth",
-      "modelRefs": [
-        "DryRunNeverPatches",
-        "WrongSiteUrlNeverPatches",
-        "ReadbackMismatchNeverExitsZero",
-        "SecretsNeverLeak"
-      ]
-    },
-    {
-      "path": "docs/product/blocks/B04.md",
-      "obligation": "V-hosted-auth",
-      "modelRefs": ["WrongSiteUrlNeverPatches", "ReadbackMismatchNeverExitsZero"]
+      "obligation": "CI-HOSTED-RUNNER",
+      "modelRefs": ["AdmittedJobIsHosted"]
     }
   ],
   "domain": {
-    "context": "Access and tenancy",
+    "context": "Programme gates",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/auth/hosted-auth.ts",
-      "symbol": "diffManagedAuth"
+      "path": "tooling/workflow-runners.ts",
+      "symbol": "checkHostedWorkflows"
     },
-    "terms": ["Platform Admin", "Space", "Door"],
+    "terms": ["Gate run"],
     "invariants": [
       {
-        "name": "DryRunNeverPatches",
-        "modelRef": "DryRunNeverPatches"
-      },
-      {
-        "name": "WrongSiteUrlNeverPatches",
-        "modelRef": "WrongSiteUrlNeverPatches"
-      },
-      {
-        "name": "ReadbackMismatchNeverExitsZero",
-        "modelRef": "ReadbackMismatchNeverExitsZero"
-      },
-      {
-        "name": "SecretsNeverLeak",
-        "modelRef": "SecretsNeverLeak"
+        "name": "AdmittedJobIsHosted",
+        "modelRef": "AdmittedJobIsHosted"
       }
     ],
     "adrs": [
@@ -132,8 +65,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b04-hosted-auth/spec-drift.json",
-      "criteria": ["V-hosted-auth", "V-mint-user", "V-auth-config"]
+      "matrix": "formal/github-hosted-runner/spec-drift.json",
+      "criteria": ["CI-HOSTED-RUNNER"]
     }
   },
   "category": {
@@ -142,160 +75,124 @@
     },
     "objects": [
       {
-        "name": "ManagedAuthConfig",
+        "name": "WorkflowSource",
         "link": {
-          "path": "tooling/auth/hosted-auth.ts",
-          "symbol": "ManagedAuthConfig"
+          "path": "tooling/workflow-runners.ts",
+          "symbol": "WorkflowSource"
         }
       }
     ],
     "arrows": [
       {
-        "name": "diffManagedAuth",
-        "from": "ManagedAuthConfig",
-        "to": "ManagedAuthConfig",
+        "name": "checkHostedWorkflows",
+        "from": "WorkflowSource",
+        "to": "WorkflowSource",
         "link": {
-          "path": "tooling/auth/hosted-auth.ts",
-          "symbol": "diffManagedAuth"
+          "path": "tooling/workflow-runners.ts",
+          "symbol": "checkHostedWorkflows"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Exact numeric and UTF-8 byte equality on the ten managed Supabase Auth keys and PostgREST schema list.",
+    "equality": "Exact string equality on each workflow job runs-on target against ubuntu-latest.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "Pure diff, guard, and CLI validation functions declare no custom composition, functor, or monad."
+        "reason": "Pure YAML runner validation declares no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "Pure diff, guard, and CLI validation functions declare no custom composition, functor, or monad."
+        "reason": "Pure YAML runner validation declares no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "Pure diff, guard, and CLI validation functions declare no custom composition, functor, or monad."
+        "reason": "Pure YAML runner validation declares no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "Pure diff, guard, and CLI validation functions declare no custom composition, functor, or monad."
+        "reason": "Pure YAML runner validation declares no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "Pure diff, guard, and CLI validation functions declare no custom composition, functor, or monad."
+        "reason": "Pure YAML runner validation declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "Pure diff, guard, and CLI validation functions declare no custom composition, functor, or monad."
+        "reason": "Pure YAML runner validation declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "Pure diff, guard, and CLI validation functions declare no custom composition, functor, or monad."
+        "reason": "Pure YAML runner validation declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "Pure diff, guard, and CLI validation functions declare no custom composition, functor, or monad."
+        "reason": "Pure YAML runner validation declares no custom composition, functor, or monad."
       }
     ],
-    "typedWitness": "tooling/auth/push-hosted-auth.test.ts"
+    "typedWitness": "tooling/toolchain.test.ts"
   },
   "abstraction": {
-    "hides": "Supabase Management API JSON parsing, UTF-8 byte comparison, PostgREST schema normalization, and Postgres owner-role transaction handling.",
+    "hides": "YAML parsing and per-file iteration across .github/workflows/*.yml.",
     "callersKnow": [
-      "push-hosted-auth.ts dry-runs by default, prints only differing managed keys with no secrets, refuses --apply unless site_url is https://app.nech.ai, PATCHes only changed keys, and exits 1 on any byte or PostgREST db_schema mismatch.",
-      "mint-user.ts enforces lane isolation by default, grants private.platform_admin plus a private.platform_audit system row via private.record_platform_operation when --platform-admin is given, and requires explicit --hosted with non-local HTTPS URLs for hosted projects.",
-      "config.toml and config.toml.template match key-for-key with env-gated Google and Apple external providers disabled locally."
+      "checkHostedWorkflows admits a workflow set only when every declared job targets ubuntu-latest and fails closed on self-hosted runners, missing jobs, or invalid YAML."
     ],
-    "deletionTest": "Deleting the site_url guard, byte read-back verifier, PostgREST check, or lane isolation guard would permit accidental writes to the wrong project, silent template corruption, exposed Data API schemas, or cross-environment user minting.",
+    "deletionTest": "Deleting checkHostedWorkflows would allow a workflow edit to route CI jobs back onto an unavailable self-hosted runner.",
     "alternatives": [
       {
-        "name": "Use supabase config push for hosted Auth templates",
-        "rejectedBecause": "RUNBOOK §supabase forbids supabase config push because it overwrites hosted settings with local development values."
-      },
-      {
-        "name": "Pass JSON.stringify(...) directly into postgres.js ::jsonb parameters",
-        "rejectedBecause": "postgres.js double-encodes JSON strings when cast directly; sql.json(...) stores a native JSONB object in private.platform_audit."
+        "name": "Keep self-hosted runner Worker with no fallback",
+        "rejectedBecause": "Owner directed rollback to GitHub-hosted ubuntu-latest runners after Worker Docker unavailability blocked CI."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/auth/push-hosted-auth.ts",
-          "symbol": "runPushHostedAuth"
+          "path": "tooling/workflow-runners.ts",
+          "symbol": "checkHostedWorkflows"
         },
-        "modelAction": "RunDryRunOk"
+        "modelAction": "AdmitHosted"
       },
       {
         "concrete": {
-          "path": "tooling/auth/push-hosted-auth.ts",
-          "symbol": "runPushHostedAuth"
+          "path": "tooling/workflow-runners.ts",
+          "symbol": "checkHostedWorkflows"
         },
-        "modelAction": "ApplyRefusedWrongSiteUrl"
-      },
-      {
-        "concrete": {
-          "path": "tooling/auth/push-hosted-auth.ts",
-          "symbol": "runPushHostedAuth"
-        },
-        "modelAction": "ApplyOk"
-      },
-      {
-        "concrete": {
-          "path": "tooling/auth/push-hosted-auth.ts",
-          "symbol": "runPushHostedAuth"
-        },
-        "modelAction": "ApplyReadbackMismatch"
-      },
-      {
-        "concrete": {
-          "path": "tooling/auth/push-hosted-auth.ts",
-          "symbol": "runPushHostedAuth"
-        },
-        "modelAction": "ApplyApiFailure"
+        "modelAction": "RejectOther"
       }
     ],
     "omitted": [
-      "Live Supabase Management API apply against nkloldnzhxtjtptpepnu and gxtjwvzmlxapwkffopkl, non-TLS Postgres refusal, local lane platform_admin bootstrap, and throwaway hosted OTP sign-in on https://app.nech.ai were verified directly on 2026-11-29."
+      "Live GitHub-hosted ubuntu-latest CI execution is observed directly on the pull request check run."
     ]
   },
   "model": {
-    "module": "formal/b04-hosted-auth/HostedAuthPush.tla",
-    "config": "formal/b04-hosted-auth/HostedAuthPush.cfg",
+    "module": "formal/github-hosted-runner/HostedRunner.tla",
+    "config": "formal/github-hosted-runner/HostedRunner.cfg",
     "dependencies": [],
-    "bounds": [
-      "Two execution modes (dry_run, apply), four exit codes (0, 1, 2, 3), and boolean flags for site_url check, PostgREST schema check, byte read-back match, PATCH execution, and secret disclosure."
-    ],
+    "bounds": ["Three runner classes (ubuntu_latest, self_hosted, invalid) and admission boolean."],
     "fairness": [],
-    "invariants": [
-      "TypeOK",
-      "DryRunNeverPatches",
-      "WrongSiteUrlNeverPatches",
-      "ReadbackMismatchNeverExitsZero",
-      "SecretsNeverLeak"
-    ],
+    "invariants": ["TypeOK", "AdmittedJobIsHosted"],
     "properties": []
   },
   "negative": {
-    "file": "formal/b04-hosted-auth/HostedAuthPush.tla",
-    "action": "ApplyRefusedWrongSiteUrl",
-    "original": "patched' = FALSE",
-    "replacement": "patched' = TRUE",
-    "defect": "Applying with a wrong site_url writes to the hosted project instead of refusing.",
+    "file": "formal/github-hosted-runner/HostedRunner.tla",
+    "action": "RejectOther",
+    "original": "admitted' = FALSE",
+    "replacement": "admitted' = TRUE",
+    "defect": "A non-ubuntu-latest runner is admitted instead of rejected.",
     "expect": {
       "kind": "invariant",
-      "name": "WrongSiteUrlNeverPatches"
+      "name": "AdmittedJobIsHosted"
     }
   },
   "limits": [
-    "Finite safety model verifies dry-run read-only safety, wrong site_url refusal, non-zero exit on read-back or PostgREST mismatch, and no secret disclosure.",
-    "Live hosted Auth apply, byte read-back, non-TLS refusal, local platform_admin audit row, and hosted throwaway OTP sign-in were verified directly on 2026-11-29."
+    "Finite safety model verifies only that admitted jobs target ubuntu-latest; live CI runner availability is verified on GitHub Actions."
   ]
 }
