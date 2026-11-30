@@ -317,8 +317,8 @@ They use structural equality and introduce no custom composition, functor, or mo
 
 > **Note 2026-11-30, B04/S4 — Production release workflow, hosted migration runner, and Supabase CA TLS verification.**
 > Source: B04/S4, #193 and `formal/b04-production-workflow/contract.md`.
-> `compareMigrationVersions`, `parseMigrationList`, `buildVerifyFullDbUrl`, `redactDbSecrets`, and `resolveDatabaseSsl` are pure functions without I/O effects.
-> `tooling/scripts/production-migrate.test.ts` is the compiled typed witness for `compareMigrationVersions`.
+> `compareMigrationVersions`, `parseMigrationList`, `buildVerifyFullDbUrl`, and `redactDbSecrets` are pure functions without I/O effects, while `resolveDatabaseSsl` loads the bundled CA file from disk on `verify-full` and `verify-ca` when no `sslCa` override is passed.
+> `tooling/scripts/production-migrate.test.ts` is the compiled typed witness for the pure migration helpers, and `packages/db/src/client.test.ts` covers `resolveDatabaseSsl`.
 > They use structural equality and introduce no custom composition, functor, or monad.
 
 #### Implementation correspondence
