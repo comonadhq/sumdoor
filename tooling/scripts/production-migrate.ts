@@ -86,6 +86,10 @@ export function redactDbSecrets(text: string, secrets: readonly string[]): strin
 }
 
 export function readRepoMigrationVersions(migrationsDir: string): readonly string[] {
+  const dirStat = lstatSync(migrationsDir);
+  if (dirStat.isSymbolicLink() || !dirStat.isDirectory()) {
+    throw new Error("migrations directory must be a real directory");
+  }
   const versions: string[] = [];
   const seen = new Set<string>();
   for (const name of readdirSync(migrationsDir).sort()) {

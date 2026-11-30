@@ -182,6 +182,17 @@ describe("[control:V-production-migrate] production-migrate helpers", () => {
       } finally {
         rmSync(badDir, { recursive: true, force: true });
       }
+      const realMigDir = mkdtempSync(join(tmpdir(), "nech-mig-real-"));
+      const linkedRoot = join(dir, "migrations-symlink");
+      try {
+        writeFileSync(join(realMigDir, "20261130000000_ok.sql"), "select 1;\n");
+        symlinkSync(realMigDir, linkedRoot);
+        expect(() => readRepoMigrationVersions(linkedRoot)).toThrow(
+          "migrations directory must be a real directory",
+        );
+      } finally {
+        rmSync(realMigDir, { recursive: true, force: true });
+      }
       expect(linkPath.endsWith(".sql")).toBe(true);
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -362,5 +373,15 @@ describe("[control:V-production-workflow] .github/workflows/production.yml contr
       const toml = readFileSync(resolve(ROOT, tomlPath), "utf8");
       expect(toml).not.toContain("release_command");
     }
+
+    const migrateJob = isRecord(jobs.migrate) ? jobs.migrate : {};
+    const migrateSteps = Array.isArray(migrateJob.steps) ? migrateJob.steps.filter(isRecord) : [];
+    const overlayStep = migrateSteps.find(
+      (s) => s.name === "overlay migrations from verified PR head",
+    );
+    const overlayRun = typeof overlayStep?.run === "string" ? overlayStep.run : "";
+    expect(overlayRun).toContain(
+      "[ -L packages/supabase/supabase/migrations ] || [ ! -d packages/supabase/supabase/migrations ]",
+    );
   });
 });

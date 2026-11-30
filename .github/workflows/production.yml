@@ -404,6 +404,10 @@ jobs:
           fi
           git rm -rf --ignore-unmatch packages/supabase/supabase/migrations
           git checkout "$pr_sha" -- packages/supabase/supabase/migrations
+          if [ -L packages/supabase/supabase/migrations ] || [ ! -d packages/supabase/supabase/migrations ]; then
+            echo "::error::packages/supabase/supabase/migrations must be a real directory"
+            exit 1
+          fi
           while IFS= read -r entry; do
             if [ -L "$entry" ] || [ ! -f "$entry" ]; then
               echo "::error::non-regular file in PR migrations: $entry"
