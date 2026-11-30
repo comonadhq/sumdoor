@@ -333,6 +333,11 @@ describe("bun tooling/auth/mint-user.ts", () => {
       "[::ffff:127.0.0.1]",
       "[::ffff:7f00:1]",
       "[::ffff:0.0.0.0]",
+      "[::127.0.0.1]",
+      "[::ffff:0:127.0.0.1]",
+      "[ff02::1]",
+      "224.0.0.1",
+      "255.255.255.255",
       "[fe80::1]",
       "[fc00::1]",
     ];
@@ -411,13 +416,26 @@ describe("bun tooling/auth/mint-user.ts", () => {
     }
   });
 
-  test("redactSecrets strips URL userinfo and explicit secrets", () => {
+  test("redactSecrets strips URL userinfo including passwords containing @ and malformed percent escapes", async () => {
     const out = redactSecrets(
-      "connect postgresql://postgres:TOP_SECRET_123@db.example.com:5432/postgres failed for TOP_SECRET_123",
-      ["TOP_SECRET_123"],
+      "connect postgresql://postgres:p@ss@db.example.com:5432/postgres failed for TOP_SECRET_123",
+      ["TOP_SECRET_123", "p@ss"],
     );
     expect(out).not.toContain("TOP_SECRET_123");
+    expect(out).not.toContain("p@ss");
+    expect(out).not.toContain("ss@");
     expect(out).toContain("postgresql://[REDACTED]@db.example.com:5432/postgres");
+
+    const malformed = await grantPlatformAdmin({
+      dbUrl: "postgresql://postgres:100%ZZpass@127.0.0.1:1/postgres",
+      ssl: false,
+      userId: USER_ID,
+      capabilities: ["governance"],
+    });
+    expect(malformed.ok).toBe(false);
+    if (!malformed.ok) {
+      expect(malformed.problem).not.toContain("100%ZZpass");
+    }
   });
 
   test("grantPlatformAdmin writes private.platform_admin and JSONB private.platform_audit on local Postgres and rolls back missing users", async () => {

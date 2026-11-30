@@ -66,10 +66,19 @@ function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function safeDecodeURIComponent(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
 export function redactSecrets(message: string, secrets: readonly string[] = []): string {
-  let out = message.replace(/([a-z][a-z0-9+.-]*:\/\/)([^/\s@]+)@/gi, "$1[REDACTED]@");
-  for (const secret of secrets) {
-    if (secret !== "") out = out.replaceAll(secret, "[REDACTED]");
+  let out = message.replace(/([a-z][a-z0-9+.-]*:\/\/)([^\s/?#]+)@/gi, "$1[REDACTED]@");
+  const sorted = [...new Set(secrets.filter((s) => s !== ""))].sort((a, b) => b.length - a.length);
+  for (const secret of sorted) {
+    out = out.replaceAll(secret, "[REDACTED]");
   }
   return out;
 }
@@ -110,7 +119,7 @@ function parseIpv4Int(host: string): number | null {
 function isBlockedIpv4(ip: number): boolean {
   const a = (ip >>> 24) & 0xff;
   const b = (ip >>> 16) & 0xff;
-  if (a === 0 || a === 10 || a === 127) return true;
+  if (a === 0 || a === 10 || a === 127 || a >= 224) return true;
   if (a === 100 && b >= 64 && b <= 127) return true;
   if (a === 169 && b === 254) return true;
   if (a === 172 && b >= 16 && b <= 31) return true;
@@ -155,10 +164,13 @@ function isBlockedIpv6(raw: string): boolean {
   const first = g[0] ?? 0;
   if ((first & 0xfe00) === 0xfc00) return true;
   if ((first & 0xffc0) === 0xfe80) return true;
+  if ((first & 0xff00) === 0xff00) return true;
+  const mappedV4 = (((g[6] ?? 0) << 16) | (g[7] ?? 0)) >>> 0;
   const isV4Mapped = g.slice(0, 5).every((part) => part === 0) && g[5] === 0xffff;
-  if (isV4Mapped) {
-    const mapped = (((g[6] ?? 0) << 16) | (g[7] ?? 0)) >>> 0;
-    return isBlockedIpv4(mapped);
+  const isV4Compat = g.slice(0, 6).every((part) => part === 0);
+  const isV4Translated = g.slice(0, 4).every((part) => part === 0) && g[4] === 0xffff && g[5] === 0;
+  if (isV4Mapped || isV4Compat || isV4Translated) {
+    return isBlockedIpv4(mappedV4);
   }
   return false;
 }
@@ -437,11 +449,8 @@ export async function grantPlatformAdmin(params: {
   readonly capabilities: readonly PlatformCapability[];
 }): Promise<PlatformGrantResult> {
   const parsedDb = URL.parse(params.dbUrl);
-  const secrets = [
-    params.dbUrl,
-    parsedDb?.password ?? "",
-    decodeURIComponent(parsedDb?.password ?? ""),
-  ];
+  const rawPass = parsedDb?.password ?? "";
+  const secrets = [params.dbUrl, rawPass, safeDecodeURIComponent(rawPass)];
   let sql: postgres.Sql | undefined;
   try {
     sql = postgres(params.dbUrl, {
@@ -529,18 +538,18 @@ if (import.meta.main) {
     process.stderr.write(`mint-user: ${target.problem}\n`);
     process.exit(2);
   }
+  if (parsed.capabilities !== null && target.dbUrl === null) {
+    process.stderr.write("mint-user: missing database target for --platform-admin\n");
+    process.exit(2);
+  }
   const minted = await mintUser(target.api, target.secretKey, parsed.email);
   if (!minted.ok) {
     process.stderr.write(`mint-user: ${minted.problem}\n`);
     process.exit(1);
   }
-  if (parsed.capabilities === null) {
+  if (parsed.capabilities === null || target.dbUrl === null) {
     process.stdout.write(`${JSON.stringify({ id: minted.id, email: minted.email })}\n`);
     process.exit(0);
-  }
-  if (target.dbUrl === null) {
-    process.stderr.write("mint-user: missing database target for --platform-admin\n");
-    process.exit(2);
   }
   const granted = await grantPlatformAdmin({
     dbUrl: target.dbUrl,
