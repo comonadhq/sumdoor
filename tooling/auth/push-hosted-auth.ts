@@ -106,11 +106,18 @@ async function callManagementApi(params: {
   let parsed: unknown;
   try {
     parsed = await response.json();
-  } catch {
+  } catch (error) {
     await response.body?.cancel().catch(() => {});
+    if (error instanceof SyntaxError) {
+      return {
+        ok: false,
+        problem: `Management API ${params.method} ${params.path} returned invalid JSON`,
+      };
+    }
+    const message = error instanceof Error ? error.message : String(error);
     return {
       ok: false,
-      problem: `Management API ${params.method} ${params.path} returned invalid JSON`,
+      problem: `Management API ${params.method} ${params.path} body read failed: ${redactToken(message, params.token)}`,
     };
   }
   if (!isRecord(parsed)) {
