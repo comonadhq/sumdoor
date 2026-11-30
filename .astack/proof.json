@@ -80,13 +80,20 @@
           "path": "tooling/workflow-runners.ts",
           "symbol": "WorkflowSource"
         }
+      },
+      {
+        "name": "HostedRunnerVerdict",
+        "link": {
+          "path": "tooling/workflow-runners.ts",
+          "symbol": "HostedRunnerVerdict"
+        }
       }
     ],
     "arrows": [
       {
         "name": "checkHostedWorkflows",
         "from": "WorkflowSource",
-        "to": "WorkflowSource",
+        "to": "HostedRunnerVerdict",
         "link": {
           "path": "tooling/workflow-runners.ts",
           "symbol": "checkHostedWorkflows"

@@ -81,6 +81,17 @@ describe("the toolchain the tests run on", () => {
     expect(
       checkHostedWorkflows([
         { file: "self.yml", yamlText: "jobs:\n  check:\n    runs-on: self-hosted\n" },
+        { file: "arr.yml", yamlText: "jobs:\n  check:\n    runs-on: [ubuntu-latest]\n" },
+        { file: "missing.yml", yamlText: "jobs:\n  check:\n    steps: []\n" },
+        {
+          file: "reusable.yml",
+          yamlText: "jobs:\n  call:\n    uses: ./.github/workflows/check.yml\n",
+        },
+        {
+          file: "multi.yml",
+          yamlText:
+            "---\njobs:\n  a:\n    runs-on: ubuntu-latest\n---\njobs:\n  b:\n    runs-on: self-hosted\n",
+        },
         { file: "bad.yml", yamlText: "jobs:\n  check: [\n" },
         { file: "empty.yml", yamlText: "jobs: {}\n" },
       ]),
@@ -88,6 +99,10 @@ describe("the toolchain the tests run on", () => {
       ok: false,
       violations: [
         "self.yml:check must run on ubuntu-latest",
+        "arr.yml:check must run on ubuntu-latest",
+        "missing.yml:check must run on ubuntu-latest",
+        "reusable.yml:call must run on ubuntu-latest",
+        "multi.yml: workflow declares no jobs mapping",
         "bad.yml: invalid workflow YAML",
         "empty.yml: workflow declares no jobs mapping",
       ],
