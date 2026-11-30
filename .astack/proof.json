@@ -89,10 +89,7 @@
     {
       "path": "docs/adr/0005-trigger-jobs-over-api-services-one-migration-runner-per-runtime-secrets.md",
       "obligation": "V-production-workflow",
-      "modelRefs": [
-        "ProdNeverMigratesWithoutStagingReadback",
-        "DeployRequiresGreenGatesAndMain"
-      ]
+      "modelRefs": ["ProdNeverMigratesWithoutStagingReadback", "DeployRequiresGreenGatesAndMain"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",

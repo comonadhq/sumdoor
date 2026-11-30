@@ -315,6 +315,12 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `tooling/auth/push-hosted-auth.test.ts` is their compiled typed witness.
 > They use structural equality and introduce no custom composition, functor, or monad.
 
+> **Note 2026-11-30, B04/S4 — Production release workflow, hosted migration runner, and Supabase CA TLS verification.**
+> Source: B04/S4, #193 and `formal/b04-production-workflow/contract.md`.
+> `compareMigrationVersions`, `parseMigrationList`, `buildVerifyFullDbUrl`, `redactDbSecrets`, and `resolveDatabaseSsl` are pure functions without I/O effects.
+> `tooling/scripts/production-migrate.test.ts` is the compiled typed witness for `compareMigrationVersions`.
+> They use structural equality and introduce no custom composition, functor, or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
