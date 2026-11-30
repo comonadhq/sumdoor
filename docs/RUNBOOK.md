@@ -110,18 +110,19 @@ On the **shared default stack, never** run `supabase db reset` or the `db:reset`
 3. The code typed on `/verify` signs in and goes to the `next` of `/login`. `safeNext` keeps only a path on the dashboard's own origin, so an off-origin `next` lands on `/`. A sign-in from the link lands on `/`.
 4. `/login` shows a Google or Apple button only when `NEXT_PUBLIC_AUTH_GOOGLE` or `NEXT_PUBLIC_AUTH_APPLE` is `true` (DEPLOYMENT §5.2). Both are unset on every local stack, and the local Auth has no Google or Apple provider.
 
-The local Auth has no `[auth.email.smtp]` and sends to Mailpit, so `[auth.rate_limit] email_sent = 2` does not stop its mail (measured on lane `ops`). The rendered config sets `[auth.rate_limit]` to 30 sign-in requests and 30 code or link verifications in 5 minutes. The local Auth applies neither limit, because its container has no `GOTRUE_RATE_LIMIT_HEADER`: 33 wrong codes in a row each got `403 otp_expired`, and none got `429` (measured on lane `ops`). B04/S2b measures the hosted limits and the IP that they count.
+The local Auth has no `[auth.email.smtp]` and sends to Mailpit, so `[auth.rate_limit] email_sent = 2` does not stop its mail (measured on lane `ops`). The rendered config sets `[auth.rate_limit]` to 30 sign-in requests and 30 code or link verifications in 5 minutes. The local Auth applies neither limit, because its container has no `GOTRUE_RATE_LIMIT_HEADER`: 33 wrong codes in a row each got `403 otp_expired`, and none got `429` (measured on lane `ops`). On the hosted project (`nkloldnzhxtjtptpepnu`, measured 2026-11-29 via `/config/auth`), Supabase Auth enforces `rate_limit_email_sent = 2` per hour, `rate_limit_otp = 30` and `rate_limit_verify = 30` per 5 minutes, and `rate_limit_token_refresh = 150` per 5 minutes behind Supabase's edge proxy (`X-Forwarded-For` client IP).
 
 ```sh
 bun tooling/auth/mint-user.ts --email <email>                    # a confirmed User and its Space on your lane stack
+bun tooling/auth/mint-user.ts --email <email> --platform-admin governance,support   # also grants private.platform_admin + audit row
 (cd apps/dashboard && bunx playwright install chromium)         # once per machine: the browser of the pinned Playwright
 (cd apps/dashboard && bun run build)                             # the e2e serves this build with next start, never next dev
 (cd apps/dashboard && bunx playwright test --grep @lane:spine)   # login.spec.ts on your lane stack
 ```
 
-`mint-user.ts` works only on a lane stack that this worktree rendered, as `bun run seed` does. It reads `NECH_STACK_LANE`, `SUPABASE_URL` and `SUPABASE_SECRET_KEY` from the root `.env`. It refuses a `SUPABASE_URL` that is not `http://127.0.0.1:<[api] port>` of that render. So it never reaches the shared default stack, another lane or a hosted project.
+`mint-user.ts` works by default only on a lane stack that this worktree rendered, as `bun run seed` does. It reads `NECH_STACK_LANE`, `SUPABASE_URL` and `SUPABASE_SECRET_KEY` from the root `.env`. It refuses a `SUPABASE_URL` that is not `http://127.0.0.1:<[api] port>` of that render. So it never reaches the shared default stack, another lane or a hosted project unless `--hosted` is passed explicitly with `HOSTED_SUPABASE_URL` (`https://`, non-local, no embedded credentials) and `HOSTED_SUPABASE_SECRET_KEY` (plus `HOSTED_SUPABASE_DB_URL` and optional `HOSTED_SUPABASE_CA_FILE` when combined with `--platform-admin`).
 
-It creates the User through the Auth admin API with `email_confirm: true`, and the sign-up trigger creates the `public.users` row and the Space. Exit 0 prints `{"id":"<uuid>","email":"<email>"}`. Exit 1 names the GoTrue answer, for example `422 email_exists` for an email that has a User. Exit 2 prints the usage line or a refusal, and sends nothing. The User stays on the lane: `login.spec.ts` deletes each User that it mints, and `bun run reset` removes the others.
+It creates the User through the Auth admin API with `email_confirm: true`, and the sign-up trigger creates the `public.users` row and the Space. With `--platform-admin <capabilities>` (comma-separated subset of `governance` and `support`), it also inserts the `private.platform_admin` row as the table owner and records a system write through `private.record_platform_operation` in the same transaction. Exit 0 prints `{"id":"<uuid>","email":"<email>"}` (plus `capabilities` and `auditId` when `--platform-admin` is given). Exit 1 names the GoTrue or database answer, for example `422 email_exists` for an email that has a User. Exit 2 prints the usage line or a refusal, and sends nothing. The User stays on the lane: `login.spec.ts` deletes each User that it mints, and `bun run reset` removes the others.
 
 **LLM locally:** the `fake` extraction/enrichment provider replays goldens; set `AI_GATEWAY_API_KEY` in your `.env` only when you need a real call, and never in CI.
 
@@ -153,12 +154,13 @@ After the `migrate` job has applied the schema (DEPLOYMENT §4), configure Auth 
 
 | Fact | Value | Date |
 |---|---|---|
-| Project ref · region | — · `eu-west-2` | — |
-| `staging` branch ref | — | — |
-| Custom domain `auth.nech.ai` active | — | — |
-| JWT signing keys switched to ES256 | — | — |
+| Project ref · region | `nkloldnzhxtjtptpepnu` · `eu-west-2` | 2026-11-29 |
+| `staging` branch ref | `gxtjwvzmlxapwkffopkl` | 2026-11-29 |
+| Custom domain `auth.nech.ai` active | `https://auth.nech.ai` (`5_services_reconfigured`) | 2026-11-29 |
+| JWT signing keys switched to ES256 | ES256 `b9fde219-c0e5-42b8-b195-be2a6f43bd8c`; legacy HS256 secret revoked, legacy keys disabled | 2026-11-29 |
+| Google OAuth provider | Google Cloud `nech` (`extreme-wind-516323-i6`), Web client `117350379269-e7osqbbh0frcrmch9tvotarnqpkvr8fc.apps.googleusercontent.com` (prod + staging, `NEXT_PUBLIC_AUTH_GOOGLE=true`) | 2026-11-29 |
 | Apple client secret **expires** (= generated + 6 months) | — | — |
-| Sign-up switched on (B34) | — | — |
+| Sign-up switched on (B34) | — (`disable_signup = true`) | — |
 
 ## §stack:new — per-worktree lane stacks (D39, D63)
 

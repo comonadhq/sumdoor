@@ -1,264 +1,128 @@
 {
   "version": 1,
-  "change": "B04/S2 Vercel projects, website and Fumadocs shells, lane docs port, and privacy-preserving PostHog analytics",
-  "base": "2cf56563f62ce7e49be73d239130041f949ba01f",
+  "change": "B04/S2b Hosted Supabase Auth templates, push-hosted-auth.ts, mint-user.ts --platform-admin, and auth.nech.ai verification",
+  "base": "6a960b22ba7b8560521d5d8d576a3c3597389a6e",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "V-vercel-docs",
+      "obligation": "V-hosted-auth",
       "modelRefs": [
-        "AnonymousRelayNeverPasses",
-        "MfaPendingRelayNeverPasses",
-        "FreshDashboardWritesNoStorage",
-        "FreshWebsiteWritesNoStorage",
-        "OptedOutWebsiteNeverEmits"
+        "DryRunNeverPatches",
+        "WrongSiteUrlNeverPatches",
+        "ReadbackMismatchNeverExitsZero",
+        "SecretsNeverLeak"
       ]
     },
     {
-      "path": "formal/b04-vercel-docs/*",
-      "obligation": "V-vercel-docs",
+      "path": "formal/b04-hosted-auth/*",
+      "obligation": "V-hosted-auth",
       "modelRefs": [
-        "AnonymousRelayNeverPasses",
-        "MfaPendingRelayNeverPasses",
-        "FreshDashboardWritesNoStorage",
-        "FreshWebsiteWritesNoStorage",
-        "OptedOutWebsiteNeverEmits"
+        "DryRunNeverPatches",
+        "WrongSiteUrlNeverPatches",
+        "ReadbackMismatchNeverExitsZero",
+        "SecretsNeverLeak"
       ]
     },
     {
-      "path": ".gitignore",
-      "obligation": "V-vercel-docs",
-      "modelRefs": ["FreshWebsiteWritesNoStorage"]
+      "path": "packages/supabase/supabase/config.toml",
+      "obligation": "V-auth-config",
+      "modelRefs": ["ReadbackMismatchNeverExitsZero"]
     },
     {
-      "path": "package.json",
-      "obligation": "V-vercel-docs",
-      "modelRefs": ["FreshDashboardWritesNoStorage", "FreshWebsiteWritesNoStorage"]
+      "path": "packages/supabase/supabase/config.toml.template",
+      "obligation": "V-auth-config",
+      "modelRefs": ["ReadbackMismatchNeverExitsZero"]
     },
     {
-      "path": "bun.lock",
-      "obligation": "V-vercel-docs",
-      "modelRefs": ["FreshDashboardWritesNoStorage", "FreshWebsiteWritesNoStorage"]
+      "path": "tooling/auth/hosted-auth.ts",
+      "obligation": "V-hosted-auth",
+      "modelRefs": [
+        "DryRunNeverPatches",
+        "WrongSiteUrlNeverPatches",
+        "ReadbackMismatchNeverExitsZero",
+        "SecretsNeverLeak"
+      ]
     },
     {
-      "path": "NOTICE.md",
-      "obligation": "V-vercel-docs",
-      "modelRefs": ["FreshDashboardWritesNoStorage", "FreshWebsiteWritesNoStorage"]
+      "path": "tooling/auth/push-hosted-auth.ts",
+      "obligation": "V-hosted-auth",
+      "modelRefs": [
+        "DryRunNeverPatches",
+        "WrongSiteUrlNeverPatches",
+        "ReadbackMismatchNeverExitsZero",
+        "SecretsNeverLeak"
+      ]
     },
     {
-      "path": "docs/DEPLOYMENT.md",
-      "obligation": "V-docs-port",
-      "modelRefs": ["FreshWebsiteWritesNoStorage"]
+      "path": "tooling/auth/push-hosted-auth.test.ts",
+      "obligation": "V-hosted-auth",
+      "modelRefs": [
+        "DryRunNeverPatches",
+        "WrongSiteUrlNeverPatches",
+        "ReadbackMismatchNeverExitsZero",
+        "SecretsNeverLeak"
+      ]
+    },
+    {
+      "path": "tooling/auth/fixtures/*",
+      "obligation": "V-hosted-auth",
+      "modelRefs": ["SecretsNeverLeak", "ReadbackMismatchNeverExitsZero"]
+    },
+    {
+      "path": "tooling/auth/mint-user.ts",
+      "obligation": "V-mint-user",
+      "modelRefs": ["WrongSiteUrlNeverPatches", "SecretsNeverLeak"]
+    },
+    {
+      "path": "tooling/auth/mint-user.test.ts",
+      "obligation": "V-mint-user",
+      "modelRefs": ["WrongSiteUrlNeverPatches", "SecretsNeverLeak"]
+    },
+    {
+      "path": "docs/RUNBOOK.md",
+      "obligation": "V-hosted-auth",
+      "modelRefs": ["WrongSiteUrlNeverPatches", "ReadbackMismatchNeverExitsZero"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "V-vercel-docs",
+      "obligation": "V-hosted-auth",
       "modelRefs": [
-        "AnonymousRelayNeverPasses",
-        "MfaPendingRelayNeverPasses",
-        "FreshDashboardWritesNoStorage",
-        "FreshWebsiteWritesNoStorage",
-        "OptedOutWebsiteNeverEmits"
+        "DryRunNeverPatches",
+        "WrongSiteUrlNeverPatches",
+        "ReadbackMismatchNeverExitsZero",
+        "SecretsNeverLeak"
       ]
     },
     {
       "path": "docs/product/blocks/B04.md",
-      "obligation": "V-vercel-docs",
-      "modelRefs": [
-        "AnonymousRelayNeverPasses",
-        "FreshDashboardWritesNoStorage",
-        "FreshWebsiteWritesNoStorage"
-      ]
-    },
-    {
-      "path": "docs/product/pending/alex-b04-s2-vercel-docs.md",
-      "obligation": "V-vercel-docs",
-      "modelRefs": ["FreshWebsiteWritesNoStorage"]
-    },
-    {
-      "path": "tooling/stack/render.ts",
-      "obligation": "V-docs-port",
-      "modelRefs": ["FreshWebsiteWritesNoStorage"]
-    },
-    {
-      "path": "tooling/stack/render.test.ts",
-      "obligation": "V-docs-port",
-      "modelRefs": ["FreshWebsiteWritesNoStorage"]
-    },
-    {
-      "path": "tooling/stack/new.test.ts",
-      "obligation": "V-docs-port",
-      "modelRefs": ["FreshWebsiteWritesNoStorage"]
-    },
-    {
-      "path": "tooling/stack/app-ports.test.ts",
-      "obligation": "V-docs-port",
-      "modelRefs": ["FreshWebsiteWritesNoStorage"]
-    },
-    {
-      "path": "apps/dashboard/package.json",
-      "obligation": "V-dashboard-analytics",
-      "modelRefs": ["FreshDashboardWritesNoStorage"]
-    },
-    {
-      "path": "apps/dashboard/tsconfig.json",
-      "obligation": "V-vercel-docs",
-      "modelRefs": ["FreshDashboardWritesNoStorage"]
-    },
-    {
-      "path": "apps/dashboard/vercel.ts",
-      "obligation": "V-vercel-docs",
-      "modelRefs": ["FreshDashboardWritesNoStorage"]
-    },
-    {
-      "path": "apps/dashboard/next.config.ts",
-      "obligation": "V-relay-proxy",
-      "modelRefs": ["AnonymousRelayNeverPasses", "MfaPendingRelayNeverPasses"]
-    },
-    {
-      "path": "apps/dashboard/src/proxy.ts",
-      "obligation": "V-relay-proxy",
-      "modelRefs": ["AnonymousRelayNeverPasses", "MfaPendingRelayNeverPasses"]
-    },
-    {
-      "path": "apps/dashboard/src/proxy.test.ts",
-      "obligation": "V-relay-proxy",
-      "modelRefs": ["AnonymousRelayNeverPasses", "MfaPendingRelayNeverPasses"]
-    },
-    {
-      "path": "apps/dashboard/src/app/[locale]/layout.tsx",
-      "obligation": "V-dashboard-analytics",
-      "modelRefs": ["FreshDashboardWritesNoStorage"]
-    },
-    {
-      "path": "apps/dashboard/src/app/relay/[[...path]]/*",
-      "obligation": "V-relay-proxy",
-      "modelRefs": ["AnonymousRelayNeverPasses", "MfaPendingRelayNeverPasses"]
-    },
-    {
-      "path": "apps/dashboard/src/components/analytics/*",
-      "obligation": "V-dashboard-analytics",
-      "modelRefs": ["FreshDashboardWritesNoStorage"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/*",
-      "obligation": "V-vercel-docs",
-      "modelRefs": ["FreshWebsiteWritesNoStorage"]
-    },
-    {
-      "path": "apps/website/package.json",
-      "obligation": "V-website-cookieless",
-      "modelRefs": ["FreshWebsiteWritesNoStorage", "OptedOutWebsiteNeverEmits"]
-    },
-    {
-      "path": "apps/website/tsconfig.json",
-      "obligation": "V-vercel-docs",
-      "modelRefs": ["FreshWebsiteWritesNoStorage"]
-    },
-    {
-      "path": "apps/website/vercel.ts",
-      "obligation": "V-vercel-docs",
-      "modelRefs": ["FreshWebsiteWritesNoStorage"]
-    },
-    {
-      "path": "apps/website/next.config.ts",
-      "obligation": "V-website-cookieless",
-      "modelRefs": ["FreshWebsiteWritesNoStorage"]
-    },
-    {
-      "path": "apps/website/src/app/*",
-      "obligation": "V-website-cookieless",
-      "modelRefs": ["FreshWebsiteWritesNoStorage", "OptedOutWebsiteNeverEmits"]
-    },
-    {
-      "path": "apps/website/src/app/relay/[[...path]]/*",
-      "obligation": "V-relay-proxy",
-      "modelRefs": ["FreshWebsiteWritesNoStorage"]
-    },
-    {
-      "path": "apps/website/src/components/*",
-      "obligation": "V-website-cookieless",
-      "modelRefs": ["FreshWebsiteWritesNoStorage", "OptedOutWebsiteNeverEmits"]
-    },
-    {
-      "path": "apps/website/src/components/analytics/*",
-      "obligation": "V-website-cookieless",
-      "modelRefs": ["FreshWebsiteWritesNoStorage", "OptedOutWebsiteNeverEmits"]
-    },
-    {
-      "path": "apps/docs/*",
-      "obligation": "V-vercel-docs",
-      "modelRefs": ["FreshWebsiteWritesNoStorage"]
-    },
-    {
-      "path": "apps/docs/content/docs/*",
-      "obligation": "V-vercel-docs",
-      "modelRefs": ["FreshWebsiteWritesNoStorage"]
-    },
-    {
-      "path": "apps/docs/public/*",
-      "obligation": "V-vercel-docs",
-      "modelRefs": ["FreshWebsiteWritesNoStorage"]
-    },
-    {
-      "path": "apps/docs/src/*",
-      "obligation": "V-vercel-docs",
-      "modelRefs": ["FreshWebsiteWritesNoStorage"]
-    },
-    {
-      "path": "apps/docs/src/lib/*",
-      "obligation": "V-vercel-docs",
-      "modelRefs": ["FreshWebsiteWritesNoStorage"]
-    },
-    {
-      "path": "apps/docs/src/app/*",
-      "obligation": "V-vercel-docs",
-      "modelRefs": ["FreshWebsiteWritesNoStorage"]
-    },
-    {
-      "path": "apps/docs/src/app/(docs)/*",
-      "obligation": "V-vercel-docs",
-      "modelRefs": ["FreshWebsiteWritesNoStorage"]
-    },
-    {
-      "path": "apps/docs/src/app/(docs)/[[...slug]]/*",
-      "obligation": "V-vercel-docs",
-      "modelRefs": ["FreshWebsiteWritesNoStorage"]
-    },
-    {
-      "path": "apps/docs/src/app/api/search/*",
-      "obligation": "V-vercel-docs",
-      "modelRefs": ["FreshWebsiteWritesNoStorage"]
+      "obligation": "V-hosted-auth",
+      "modelRefs": ["WrongSiteUrlNeverPatches", "ReadbackMismatchNeverExitsZero"]
     }
   ],
   "domain": {
     "context": "Access and tenancy",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "apps/dashboard/src/proxy.ts",
-      "symbol": "proxyRoute"
+      "path": "tooling/auth/hosted-auth.ts",
+      "symbol": "diffManagedAuth"
     },
-    "terms": ["Door", "Space", "Scope"],
+    "terms": ["Platform Admin", "Space", "Door"],
     "invariants": [
       {
-        "name": "AnonymousRelayNeverPasses",
-        "modelRef": "AnonymousRelayNeverPasses"
+        "name": "DryRunNeverPatches",
+        "modelRef": "DryRunNeverPatches"
       },
       {
-        "name": "MfaPendingRelayNeverPasses",
-        "modelRef": "MfaPendingRelayNeverPasses"
+        "name": "WrongSiteUrlNeverPatches",
+        "modelRef": "WrongSiteUrlNeverPatches"
       },
       {
-        "name": "FreshDashboardWritesNoStorage",
-        "modelRef": "FreshDashboardWritesNoStorage"
+        "name": "ReadbackMismatchNeverExitsZero",
+        "modelRef": "ReadbackMismatchNeverExitsZero"
       },
       {
-        "name": "FreshWebsiteWritesNoStorage",
-        "modelRef": "FreshWebsiteWritesNoStorage"
-      },
-      {
-        "name": "OptedOutWebsiteNeverEmits",
-        "modelRef": "OptedOutWebsiteNeverEmits"
+        "name": "SecretsNeverLeak",
+        "modelRef": "SecretsNeverLeak"
       }
     ],
     "adrs": [
@@ -268,14 +132,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b04-vercel-docs/spec-drift.json",
-      "criteria": [
-        "V-vercel-docs",
-        "V-docs-port",
-        "V-relay-proxy",
-        "V-dashboard-analytics",
-        "V-website-cookieless"
-      ]
+      "matrix": "formal/b04-hosted-auth/spec-drift.json",
+      "criteria": ["V-hosted-auth", "V-mint-user", "V-auth-config"]
     }
   },
   "category": {
@@ -284,169 +142,160 @@
     },
     "objects": [
       {
-        "name": "ProxyRoute",
+        "name": "ManagedAuthConfig",
         "link": {
-          "path": "apps/dashboard/src/proxy.ts",
-          "symbol": "ProxyRoute"
+          "path": "tooling/auth/hosted-auth.ts",
+          "symbol": "ManagedAuthConfig"
         }
       }
     ],
     "arrows": [
       {
-        "name": "proxyRoute",
-        "from": "ProxyRoute",
-        "to": "ProxyRoute",
+        "name": "diffManagedAuth",
+        "from": "ManagedAuthConfig",
+        "to": "ManagedAuthConfig",
         "link": {
-          "path": "apps/dashboard/src/proxy.ts",
-          "symbol": "proxyRoute"
+          "path": "tooling/auth/hosted-auth.ts",
+          "symbol": "diffManagedAuth"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Exact structural equality on ProxyRoute decisions, PostHog configuration records, storage snapshots, and origin sanitization.",
+    "equality": "Exact numeric and UTF-8 byte equality on the ten managed Supabase Auth keys and PostgREST schema list.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "Independent pure configuration and routing helpers declare no custom composition, functor, or monad."
+        "reason": "Pure diff, guard, and CLI validation functions declare no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "Independent pure configuration and routing helpers declare no custom composition, functor, or monad."
+        "reason": "Pure diff, guard, and CLI validation functions declare no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "Independent pure configuration and routing helpers declare no custom composition, functor, or monad."
+        "reason": "Pure diff, guard, and CLI validation functions declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "Independent pure configuration and routing helpers declare no custom composition, functor, or monad."
+        "reason": "Pure diff, guard, and CLI validation functions declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "Independent pure configuration and routing helpers declare no custom composition, functor, or monad."
+        "reason": "Pure diff, guard, and CLI validation functions declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "Independent pure configuration and routing helpers declare no custom composition, functor, or monad."
+        "reason": "Pure diff, guard, and CLI validation functions declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "Independent pure configuration and routing helpers declare no custom composition, functor, or monad."
+        "reason": "Pure diff, guard, and CLI validation functions declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "Independent pure configuration and routing helpers declare no custom composition, functor, or monad."
+        "reason": "Pure diff, guard, and CLI validation functions declare no custom composition, functor, or monad."
       }
     ],
-    "typedWitness": "apps/dashboard/src/proxy.test.ts"
+    "typedWitness": "tooling/auth/push-hosted-auth.test.ts"
   },
   "abstraction": {
-    "hides": "PostHog SDK option validation, before_send opt-out filtering, localStorage error isolation, and Fumadocs MDX source compilation.",
+    "hides": "Supabase Management API JSON parsing, UTF-8 byte comparison, PostgREST schema normalization, and Postgres owner-role transaction handling.",
     "callersKnow": [
-      "Dashboard /relay/* requests require an authenticated MFA-satisfied session and pass through proxy.ts without a locale prefix.",
-      "Dashboard PostHog starts opted out with memory persistence and no autocapture; a fresh browser on /login holds no PostHog cookies or storage keys.",
-      "Website PostHog runs cookieless with person_profiles never and memory persistence, writes no cookies or storage on fresh load, shows the cookieless footer notice, and suppresses capture once opted out.",
-      "apps/docs serves the Fumadocs shell and /api/search index on NECH_DOCS_PORT (default 3503) and all three apps deploy to Vercel lhr1 with Fluid Compute and no forbidden env vars."
+      "push-hosted-auth.ts dry-runs by default, prints only differing managed keys with no secrets, refuses --apply unless site_url is https://app.nech.ai, PATCHes only changed keys, and exits 1 on any byte or PostgREST db_schema mismatch.",
+      "mint-user.ts enforces lane isolation by default, grants private.platform_admin plus a private.platform_audit system row via private.record_platform_operation when --platform-admin is given, and requires explicit --hosted with non-local HTTPS URLs for hosted projects.",
+      "config.toml and config.toml.template match key-for-key with env-gated Google and Apple external providers disabled locally."
     ],
-    "deletionTest": "Deleting the relay proxy rule, PostHog config builders, cookieless notice, or apps/docs shell would break authenticated dashboard analytics routing, leak storage or capture before consent, or remove docs.nech.ai.",
+    "deletionTest": "Deleting the site_url guard, byte read-back verifier, PostgREST check, or lane isolation guard would permit accidental writes to the wrong project, silent template corruption, exposed Data API schemas, or cross-environment user minting.",
     "alternatives": [
       {
-        "name": "Exempt /relay/ prefix in apps/dashboard/src/proxy.ts config.matcher or use external next.config.ts rewrites",
-        "rejectedBecause": "AGENTS.md section 9 forbids prefix exemptions in config.matcher, and external Next.js beforeFiles rewrites forward same-origin Auth cookies upstream and discard rotated Set-Cookie headers; routing /relay inside proxyRoute into a header-scrubbing App Router handler preserves session and MFA checks while stripping cookies and authorization."
+        "name": "Use supabase config push for hosted Auth templates",
+        "rejectedBecause": "RUNBOOK §supabase forbids supabase config push because it overwrites hosted settings with local development values."
       },
       {
-        "name": "Call posthog.opt_out_capturing() under cookieless_mode always",
-        "rejectedBecause": "posthog-js ignores opt_out_capturing() with a warning when cookieless_mode is always; gating posthog.init and returning null in before_send enforces website opt-out immediately and across reloads without writing storage on fresh load."
+        "name": "Pass JSON.stringify(...) directly into postgres.js ::jsonb parameters",
+        "rejectedBecause": "postgres.js double-encodes JSON strings when cast directly; sql.json(...) stores a native JSONB object in private.platform_audit."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "apps/dashboard/src/proxy.ts",
-          "symbol": "proxyRoute"
+          "path": "tooling/auth/push-hosted-auth.ts",
+          "symbol": "runPushHostedAuth"
         },
-        "modelAction": "RequestRelayUnauthenticated"
+        "modelAction": "RunDryRunOk"
       },
       {
         "concrete": {
-          "path": "apps/dashboard/src/proxy.ts",
-          "symbol": "proxyRoute"
+          "path": "tooling/auth/push-hosted-auth.ts",
+          "symbol": "runPushHostedAuth"
         },
-        "modelAction": "RequestRelayMfaPending"
+        "modelAction": "ApplyRefusedWrongSiteUrl"
       },
       {
         "concrete": {
-          "path": "apps/dashboard/src/proxy.ts",
-          "symbol": "proxyRoute"
+          "path": "tooling/auth/push-hosted-auth.ts",
+          "symbol": "runPushHostedAuth"
         },
-        "modelAction": "RequestRelayAuthenticated"
+        "modelAction": "ApplyOk"
       },
       {
         "concrete": {
-          "path": "apps/dashboard/src/components/analytics/posthog-config.ts",
-          "symbol": "dashboardPostHogConfig"
+          "path": "tooling/auth/push-hosted-auth.ts",
+          "symbol": "runPushHostedAuth"
         },
-        "modelAction": "LoadDashboardFresh"
+        "modelAction": "ApplyReadbackMismatch"
       },
       {
         "concrete": {
-          "path": "apps/website/src/components/analytics/posthog-config.ts",
-          "symbol": "websitePostHogConfig"
+          "path": "tooling/auth/push-hosted-auth.ts",
+          "symbol": "runPushHostedAuth"
         },
-        "modelAction": "LoadWebsiteFresh"
-      },
-      {
-        "concrete": {
-          "path": "apps/website/src/components/analytics/posthog-config.ts",
-          "symbol": "writeWebsiteOptOut"
-        },
-        "modelAction": "OptOutWebsite"
+        "modelAction": "ApplyApiFailure"
       }
     ],
     "omitted": [
-      "PostHog EU server-side daily hash rotation and Vercel App Router /relay execution are verified by live production deploys and Playwright fresh-browser checks."
+      "Live Supabase Management API apply against nkloldnzhxtjtptpepnu and gxtjwvzmlxapwkffopkl, non-TLS Postgres refusal, local lane platform_admin bootstrap, and throwaway hosted OTP sign-in on https://app.nech.ai were verified directly on 2026-11-29."
     ]
   },
   "model": {
-    "module": "formal/b04-vercel-docs/VercelDocsGuard.tla",
-    "config": "formal/b04-vercel-docs/VercelDocsGuard.cfg",
+    "module": "formal/b04-hosted-auth/HostedAuthPush.tla",
+    "config": "formal/b04-hosted-auth/HostedAuthPush.cfg",
     "dependencies": [],
     "bounds": [
-      "Three dashboard authentication states (anonymous, mfa_pending, authenticated) and boolean flags for relay passage, browser storage writes, website opt-out state, and event emission."
+      "Two execution modes (dry_run, apply), four exit codes (0, 1, 2, 3), and boolean flags for site_url check, PostgREST schema check, byte read-back match, PATCH execution, and secret disclosure."
     ],
     "fairness": [],
     "invariants": [
       "TypeOK",
-      "AnonymousRelayNeverPasses",
-      "MfaPendingRelayNeverPasses",
-      "FreshDashboardWritesNoStorage",
-      "FreshWebsiteWritesNoStorage",
-      "OptedOutWebsiteNeverEmits"
+      "DryRunNeverPatches",
+      "WrongSiteUrlNeverPatches",
+      "ReadbackMismatchNeverExitsZero",
+      "SecretsNeverLeak"
     ],
     "properties": []
   },
   "negative": {
-    "file": "formal/b04-vercel-docs/VercelDocsGuard.tla",
-    "action": "RequestRelayUnauthenticated",
-    "original": "relayPassed' = FALSE",
-    "replacement": "relayPassed' = TRUE",
-    "defect": "Unauthenticated requests to /relay bypass session gating.",
+    "file": "formal/b04-hosted-auth/HostedAuthPush.tla",
+    "action": "ApplyRefusedWrongSiteUrl",
+    "original": "patched' = FALSE",
+    "replacement": "patched' = TRUE",
+    "defect": "Applying with a wrong site_url writes to the hosted project instead of refusing.",
     "expect": {
       "kind": "invariant",
-      "name": "AnonymousRelayNeverPasses"
+      "name": "WrongSiteUrlNeverPatches"
     }
   },
   "limits": [
-    "Finite safety model verifies dashboard /relay session and MFA gating, zero fresh-load browser storage writes, and website opt-out suppression.",
-    "Fumadocs search indexing, CSS layout across light/dark 1440/390 viewports, and Vercel production deploys were verified live with Playwright and HTTP probes on 2026-11-29."
+    "Finite safety model verifies dry-run read-only safety, wrong site_url refusal, non-zero exit on read-back or PostgREST mismatch, and no secret disclosure.",
+    "Live hosted Auth apply, byte read-back, non-TLS refusal, local platform_admin audit row, and hosted throwaway OTP sign-in were verified directly on 2026-11-29."
   ]
 }

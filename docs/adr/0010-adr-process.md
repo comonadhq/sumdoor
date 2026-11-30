@@ -309,6 +309,12 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `apps/dashboard/src/proxy.test.ts` is their compiled typed witness.
 > They use structural equality and introduce no custom composition, functor, or monad.
 
+> **Note 2026-11-29, B04/S2b — Hosted Supabase Auth templates, `push-hosted-auth.ts`, `mint-user.ts --platform-admin`, and `auth.nech.ai`.**
+> Source: B04/S2b, #209 and `formal/b04-hosted-auth/contract.md`.
+> `diffManagedAuth`, `checkSiteUrl`, `checkPostgrestSchemas`, and `parseMintArgs` are pure functions without I/O effects.
+> `tooling/auth/push-hosted-auth.test.ts` is their compiled typed witness.
+> They use structural equality and introduce no custom composition, functor, or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -444,6 +450,12 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > `proxyRoute`, `dashboardPostHogConfig`, `websitePostHogConfig`, and `writeWebsiteOptOut` correspond to `RequestRelayUnauthenticated`, `RequestRelayMfaPending`, `RequestRelayAuthenticated`, `LoadDashboardFresh`, `LoadWebsiteFresh`, and `OptOutWebsite`, and preserve `AnonymousRelayNeverPasses`, `MfaPendingRelayNeverPasses`, `FreshDashboardWritesNoStorage`, `FreshWebsiteWritesNoStorage`, and `OptedOutWebsiteNeverEmits`.
 > `formal/b04-vercel-docs/VercelDocsGuard.tla`, `formal/b04-vercel-docs/VercelDocsGuard.cfg`, and `formal/b04-vercel-docs/spec-drift.json` record the finite correspondence and controls.
 > ADR 0022 D6 and ADR 0005 D6 govern browser analytics posture and Vercel per-runtime secrets; §D4 above ratified those records, which stay Proposed.
+
+> **Note 2026-11-29, B04/S2b — Hosted Supabase Auth templates, `push-hosted-auth.ts`, `mint-user.ts --platform-admin`, and `auth.nech.ai`.**
+> Source: B04/S2b, #209 and `formal/b04-hosted-auth/contract.md`.
+> `runPushHostedAuth` corresponds to `RunDryRunOk`, `RunDryRunPostgrestMismatch`, `ApplyRefusedWrongSiteUrl`, `ApplyOk`, `ApplyReadbackMismatch`, and `ApplyApiFailure`, and preserves `DryRunNeverPatches`, `WrongSiteUrlNeverPatches`, `ReadbackMismatchNeverExitsZero`, and `SecretsNeverLeak`.
+> `formal/b04-hosted-auth/HostedAuthPush.tla`, `formal/b04-hosted-auth/HostedAuthPush.cfg`, and `formal/b04-hosted-auth/spec-drift.json` record the finite correspondence and controls.
+> ADR 0009 D6 governs `private.platform_admin` and `private.record_platform_operation`; §D4 above ratified that record, which stays Proposed.
 
 The candidate and input comparisons represent evidence drift.
 The before and after inventories represent the preservation duty of §D6.
