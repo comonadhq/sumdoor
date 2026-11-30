@@ -383,5 +383,7 @@ describe("[control:V-production-workflow] .github/workflows/production.yml contr
     expect(overlayRun).toContain(
       "[ -L packages/supabase/supabase/migrations ] || [ ! -d packages/supabase/supabase/migrations ]",
     );
+    expect(overlayRun).toContain("pr_base=$(jq -r '.base.ref // \"\"'");
+    expect(overlayRun).toContain('[ "$pr_base" != "main" ]');
   });
 });

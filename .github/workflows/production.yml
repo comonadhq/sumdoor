@@ -368,10 +368,15 @@ jobs:
           pr_json=$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${MIGRATE_PR}")
           pr_state=$(jq -r '.state' <<<"$pr_json")
           pr_draft=$(jq -r '.draft' <<<"$pr_json")
+          pr_base=$(jq -r '.base.ref // ""' <<<"$pr_json")
           pr_repo=$(jq -r '.head.repo.full_name // ""' <<<"$pr_json")
           pr_sha=$(jq -r '.head.sha' <<<"$pr_json")
           if [ "$pr_state" != "open" ] || [ "$pr_draft" = "true" ]; then
             echo "::error::PR #${MIGRATE_PR} must be open and non-draft (state=${pr_state}, draft=${pr_draft})"
+            exit 1
+          fi
+          if [ "$pr_base" != "main" ]; then
+            echo "::error::PR #${MIGRATE_PR} base ref (${pr_base}) must be main"
             exit 1
           fi
           if [ "$pr_repo" != "$GITHUB_REPOSITORY" ]; then
