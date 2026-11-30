@@ -457,6 +457,12 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > `formal/b04-hosted-auth/HostedAuthPush.tla`, `formal/b04-hosted-auth/HostedAuthPush.cfg`, and `formal/b04-hosted-auth/spec-drift.json` record the finite correspondence and controls.
 > ADR 0009 D6 governs `private.platform_admin` and `private.record_platform_operation`; §D4 above ratified that record, which stays Proposed.
 
+> **Note 2026-11-30, B04/S4 — Production release workflow, hosted migration runner, and Supabase CA TLS verification.**
+> Source: B04/S4, #193 and `formal/b04-production-workflow/contract.md`.
+> `compareMigrationVersions` and `resolveDatabaseSsl` correspond to `PushMigrateStagingFails`, `PushMigrateAndDeployOk`, `DispatchMigratePrOk`, and `PushCodeNoMigrationDeployOk`, and preserve `DocsOnlyNeverDeploys`, `ProdNeverMigratesWithoutStagingReadback`, `DispatchNeverDeploys`, `DeployRequiresGreenGatesAndMain`, and `SecretsNeverLeak`.
+> `formal/b04-production-workflow/ProductionPipeline.tla`, `formal/b04-production-workflow/ProductionPipeline.cfg`, and `formal/b04-production-workflow/spec-drift.json` record the finite correspondence and controls.
+> ADR 0005 D5 and D8 govern the single CI migration runner, release order, and direct IPv6 TLS database verification; §D4 above ratified that record, which stays Proposed.
+
 The candidate and input comparisons represent evidence drift.
 The before and after inventories represent the preservation duty of §D6.
 The prerequisite flags represent independent owner, source, installation, proof, and gate results.

@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "specs": ["formal/b04-production-workflow/contract.md"],
+  "tests": [
+    "tooling/scripts/production-migrate.test.ts",
+    "packages/db/src/client.test.ts"
+  ],
+  "links": [
+    { "criterion": "V-production-workflow", "controls": ["V-production-workflow"] },
+    { "criterion": "V-production-migrate", "controls": ["V-production-migrate"] },
+    { "criterion": "V-db-ssl-ca", "controls": ["V-db-ssl-ca"] }
+  ],
+  "exemptions": []
+}
