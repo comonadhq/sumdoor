@@ -284,7 +284,7 @@ export async function createAccount(
   });
 }
 
-/** Updates mutable display and status fields of one Account under a row lock, never touching currency (I12). */
+/** Updates name, walletId, kind, classification, or enabled on one Account under a row lock, refusing currency and unknown fields (I12). */
 export async function updateAccount(
   db: Db,
   spaceId: string,

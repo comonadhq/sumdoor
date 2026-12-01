@@ -220,42 +220,42 @@
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The pure update planner and split sum validator declare no custom composition, functor, or monad."
+        "reason": "The pure update planner declares no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The pure update planner and split sum validator declare no custom composition, functor, or monad."
+        "reason": "The pure update planner declares no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The pure update planner and split sum validator declare no custom composition, functor, or monad."
+        "reason": "The pure update planner declares no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The pure update planner and split sum validator declare no custom composition, functor, or monad."
+        "reason": "The pure update planner declares no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The pure update planner and split sum validator declare no custom composition, functor, or monad."
+        "reason": "The pure update planner declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The pure update planner and split sum validator declare no custom composition, functor, or monad."
+        "reason": "The pure update planner declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The pure update planner and split sum validator declare no custom composition, functor, or monad."
+        "reason": "The pure update planner declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The pure update planner and split sum validator declare no custom composition, functor, or monad."
+        "reason": "The pure update planner declares no custom composition, functor, or monad."
       }
     ],
     "typedWitness": "packages/db/src/queries/transactions.test.ts"
@@ -264,10 +264,10 @@
     "hides": "Drizzle SQL transactions, row locks, Space-scoped predicates, minorUnits() safe-integer guards, and locked_fields column filtering behind @sumdoor/db/queries/{accounts,wallets,splits,tags,attachments,import-batches,transactions}.",
     "callersKnow": [
       "Every query takes (db, spaceId, ...) and enforces explicit space_id predicates on reads and writes even when RLS is bypassed.",
-      "updateTransactions respects locked_fields for system updates, treats all four FX snapshot columns atomically when base_amount_minor is locked, and requires an explicit fingerprint when modifying amountMinor or rawDescription.",
+      "updateTransactions respects locked_fields for system updates, treats all four FX snapshot columns atomically when any FX snapshot column (including base_amount_minor) is locked, and requires an explicit fingerprint when modifying amountMinor or rawDescription.",
       "replaceTransactionSplits verifies currency matching and exact safe-integer split sums before commit, while Account queries preserve stored liability signs and null amounts."
     ],
-    "deletionTest": "Removing the fxLocked expansion in planTransactionUpdateColumns lets a non-user FX snapshot update overwrite base_currency, fx_rate, and fx_rate_date while base_amount_minor is locked.",
+    "deletionTest": "Removing the fxSnapshotLocked expansion in planTransactionUpdateColumns lets a non-user FX snapshot update overwrite base_currency, fx_rate, and fx_rate_date while base_amount_minor is locked.",
     "alternatives": [
       {
         "name": "Rely solely on the deferred Postgres constraint trigger for Split sums",
@@ -338,7 +338,7 @@
     "config": "formal/b07-queries-part2/QueriesPart2.cfg",
     "dependencies": [],
     "bounds": [
-      "Two Spaces (s1, s2), two actors (user, system), three representative Transactions (locked, unlocked, cross-Space), four patch shapes covering FX snapshot and fingerprint inputs, and balanced vs unbalanced Split sums."
+      "Two Spaces (s1, s2), two actors (user, system), three representative Transactions (locked, unlocked, cross-Space), five patch shapes covering FX snapshot, partial lock, and fingerprint inputs, and balanced vs unbalanced Split sums."
     ],
     "fairness": [],
     "invariants": [

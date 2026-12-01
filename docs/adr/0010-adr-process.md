@@ -337,7 +337,7 @@ They use structural equality and introduce no custom composition, functor, or mo
 
 > **Note 2026-12-01, B07/S6 — Queries part 2 and `locked_fields` update path.**
 > Source: B07/S6, #284 and `formal/b07-queries-part2/contract.md`.
-> `planTransactionUpdateColumns` maps `LockableTransactionColumn` lists and actor flags to `TransactionUpdatePlan` without I/O effects.
+> `planTransactionUpdateColumns` maps `locked_fields` (`readonly string[]`), patched `LockableTransactionColumn` lists, and `TransactionUpdateActor` to `TransactionUpdatePlan` without I/O effects.
 > `packages/db/src/queries/transactions.test.ts` is the compiled typed witness.
 > The selected model is `formal/b07-queries-part2/QueriesPart2.tla` with `formal/b07-queries-part2/QueriesPart2.cfg`, checking `SpaceIsolationSound`, `LockedFieldsSurvive`, `FxSnapshotAtomicLock`, `FingerprintCoupled`, and `SplitsSumExact`.
 > `formal/b07-queries-part2/spec-drift.json` links the implementation controls.

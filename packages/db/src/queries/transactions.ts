@@ -65,7 +65,7 @@ export const LOCKABLE_TRANSACTION_COLUMNS = [
 
 export type LockableTransactionColumn = (typeof LOCKABLE_TRANSACTION_COLUMNS)[number];
 
-/** The four FX snapshot columns protected as one atomic group when `base_amount_minor` is locked (ADR 0003 D4, ADR 0012 D2; I5). */
+/** The four FX snapshot columns protected as one atomic group whenever any FX snapshot column (including `base_amount_minor`) is locked (ADR 0003 D4, ADR 0012 D2; I5). */
 export const TRANSACTION_FX_SNAPSHOT_COLUMNS = [
   "base_amount_minor",
   "base_currency",
