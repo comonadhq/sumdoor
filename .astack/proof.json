@@ -1,43 +1,39 @@
 {
   "version": 1,
-  "change": "S0 production-migrate Markdown/JSON read-back parser and initial-bootstrap cumulative diff base fallback",
-  "base": "a60a01412c7a60717fb97303f437fefb123a7fad",
+  "change": "S0 upgrade catalog next pin from 16.4.2 to 16.4.6 to apply the November 2026 Next.js security patches",
+  "base": "23a56873d1265460c1bdafbe732bddf06adc97e6",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "V-production-workflow",
+      "obligation": "V-vercel-docs",
       "modelRefs": [
-        "DocsOnlyNeverDeploys",
-        "ProdNeverMigratesWithoutStagingReadback",
-        "DispatchNeverDeploys",
-        "DeployRequiresGreenGatesAndMain",
-        "SecretsNeverLeak"
+        "AnonymousRelayNeverPasses",
+        "MfaPendingRelayNeverPasses",
+        "FreshDashboardWritesNoStorage",
+        "FreshWebsiteWritesNoStorage",
+        "OptedOutWebsiteNeverEmits"
       ]
     },
     {
-      "path": ".github/workflows/production.yml",
-      "obligation": "V-production-workflow",
+      "path": "package.json",
+      "obligation": "V-vercel-docs",
       "modelRefs": [
-        "DocsOnlyNeverDeploys",
-        "ProdNeverMigratesWithoutStagingReadback",
-        "DispatchNeverDeploys",
-        "DeployRequiresGreenGatesAndMain"
+        "AnonymousRelayNeverPasses",
+        "MfaPendingRelayNeverPasses",
+        "FreshDashboardWritesNoStorage",
+        "FreshWebsiteWritesNoStorage",
+        "OptedOutWebsiteNeverEmits"
       ]
     },
     {
-      "path": "tooling/scripts/production-migrate.ts",
-      "obligation": "V-production-migrate",
-      "modelRefs": ["ProdNeverMigratesWithoutStagingReadback", "SecretsNeverLeak"]
-    },
-    {
-      "path": "tooling/scripts/production-migrate.test.ts",
-      "obligation": "V-production-workflow",
+      "path": "bun.lock",
+      "obligation": "V-vercel-docs",
       "modelRefs": [
-        "DocsOnlyNeverDeploys",
-        "ProdNeverMigratesWithoutStagingReadback",
-        "DispatchNeverDeploys",
-        "DeployRequiresGreenGatesAndMain",
-        "SecretsNeverLeak"
+        "AnonymousRelayNeverPasses",
+        "MfaPendingRelayNeverPasses",
+        "FreshDashboardWritesNoStorage",
+        "FreshWebsiteWritesNoStorage",
+        "OptedOutWebsiteNeverEmits"
       ]
     }
   ],
@@ -45,30 +41,30 @@
     "context": "Access and tenancy",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/scripts/production-migrate.ts",
-      "symbol": "compareMigrationVersions"
+      "path": "apps/dashboard/src/proxy.ts",
+      "symbol": "proxyRoute"
     },
-    "terms": ["Space", "Door", "Platform Admin"],
+    "terms": ["Door", "Space", "Scope"],
     "invariants": [
       {
-        "name": "DocsOnlyNeverDeploys",
-        "modelRef": "DocsOnlyNeverDeploys"
+        "name": "AnonymousRelayNeverPasses",
+        "modelRef": "AnonymousRelayNeverPasses"
       },
       {
-        "name": "ProdNeverMigratesWithoutStagingReadback",
-        "modelRef": "ProdNeverMigratesWithoutStagingReadback"
+        "name": "MfaPendingRelayNeverPasses",
+        "modelRef": "MfaPendingRelayNeverPasses"
       },
       {
-        "name": "DispatchNeverDeploys",
-        "modelRef": "DispatchNeverDeploys"
+        "name": "FreshDashboardWritesNoStorage",
+        "modelRef": "FreshDashboardWritesNoStorage"
       },
       {
-        "name": "DeployRequiresGreenGatesAndMain",
-        "modelRef": "DeployRequiresGreenGatesAndMain"
+        "name": "FreshWebsiteWritesNoStorage",
+        "modelRef": "FreshWebsiteWritesNoStorage"
       },
       {
-        "name": "SecretsNeverLeak",
-        "modelRef": "SecretsNeverLeak"
+        "name": "OptedOutWebsiteNeverEmits",
+        "modelRef": "OptedOutWebsiteNeverEmits"
       }
     ],
     "adrs": [
@@ -78,8 +74,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b04-production-workflow/spec-drift.json",
-      "criteria": ["V-production-workflow", "V-production-migrate"]
+      "matrix": "formal/b04-vercel-docs/spec-drift.json",
+      "criteria": ["V-vercel-docs"]
     }
   },
   "category": {
@@ -88,161 +84,163 @@
     },
     "objects": [
       {
-        "name": "ParsedMigrationList",
+        "name": "ProxyRoute",
         "link": {
-          "path": "tooling/scripts/production-migrate.ts",
-          "symbol": "ParsedMigrationList"
-        }
-      },
-      {
-        "name": "MigrationComparison",
-        "link": {
-          "path": "tooling/scripts/production-migrate.ts",
-          "symbol": "MigrationComparison"
+          "path": "apps/dashboard/src/proxy.ts",
+          "symbol": "ProxyRoute"
         }
       }
     ],
     "arrows": [
       {
-        "name": "compareMigrationVersions",
-        "from": "ParsedMigrationList",
-        "to": "MigrationComparison",
+        "name": "proxyRoute",
+        "from": "ProxyRoute",
+        "to": "ProxyRoute",
         "link": {
-          "path": "tooling/scripts/production-migrate.ts",
-          "symbol": "compareMigrationVersions"
+          "path": "apps/dashboard/src/proxy.ts",
+          "symbol": "proxyRoute"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Exact set and sequence equality on 14-digit migration version identifiers and exact PEM byte equality on the bundled Supabase Root 2021 CA.",
+    "equality": "Exact structural equality on ProxyRoute decisions, PostHog configuration records, storage snapshots, and origin sanitization.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "Pure migration-list comparison, URL guard, and TLS resolution helpers declare no custom composition, functor, or monad."
+        "reason": "Independent pure configuration and routing helpers declare no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "Pure migration-list comparison, URL guard, and TLS resolution helpers declare no custom composition, functor, or monad."
+        "reason": "Independent pure configuration and routing helpers declare no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "Pure migration-list comparison, URL guard, and TLS resolution helpers declare no custom composition, functor, or monad."
+        "reason": "Independent pure configuration and routing helpers declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "Pure migration-list comparison, URL guard, and TLS resolution helpers declare no custom composition, functor, or monad."
+        "reason": "Independent pure configuration and routing helpers declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "Pure migration-list comparison, URL guard, and TLS resolution helpers declare no custom composition, functor, or monad."
+        "reason": "Independent pure configuration and routing helpers declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "Pure migration-list comparison, URL guard, and TLS resolution helpers declare no custom composition, functor, or monad."
+        "reason": "Independent pure configuration and routing helpers declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "Pure migration-list comparison, URL guard, and TLS resolution helpers declare no custom composition, functor, or monad."
+        "reason": "Independent pure configuration and routing helpers declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "Pure migration-list comparison, URL guard, and TLS resolution helpers declare no custom composition, functor, or monad."
+        "reason": "Independent pure configuration and routing helpers declare no custom composition, functor, or monad."
       }
     ],
-    "typedWitness": "tooling/scripts/production-migrate.test.ts"
+    "typedWitness": "apps/dashboard/src/proxy.test.ts"
   },
   "abstraction": {
-    "hides": "GitHub Actions job scheduling, Supabase CLI process invocation, ANSI/table output parsing, and TLS certificate loading paths.",
+    "hides": "Next.js compiler, router, and framework runtime internals beneath the root workspace catalog pin.",
     "callersKnow": [
-      "production.yml runs on ubuntu-latest runners, skips all work on docs-only pushes, gates on exact-tree check.yml status or parity fallback, migrates staging before production with read-back and role passwords, and deploys Trigger, Fly API, and the three Vercel apps in order before probing.",
-      "production-migrate.ts refuses identical staging/production targets, symlinks or non-SQL migration files, and any read-back mismatch while redacting URLs and passwords from all error messages.",
-      "createDatabase resolves verify-full and verify-ca to explicit ssl: { ca, rejectUnauthorized: true } using the bundled Supabase Root 2021 CA copied into the Fly API container image."
+      "All workspace Next.js consumers (apps/dashboard, apps/website, apps/docs, packages/supabase) inherit next@16.4.6 through the root catalog pin.",
+      "Dashboard /relay/* session and MFA gating, zero fresh-load browser storage writes, website opt-out suppression, and docs.nech.ai builds remain intact under next@16.4.6."
     ],
-    "deletionTest": "Deleting the staging-before-production ordering, read-back comparison, docs-only filter isolation, main-ref guard, or bundled CA ssl.ca resolution would allow unverified production migrations, accidental deploys on docs edits, PR-branch credential exposure, or unverified database TLS connections.",
+    "deletionTest": "Reverting the catalog pin back to 16.4.2 would re-expose the Next.js apps to the November 2026 security advisories patched in 16.4.5 and 16.4.6.",
     "alternatives": [
       {
-        "name": "Pass sslrootcert query parameter directly to postgres.js 3.4.9",
-        "rejectedBecause": "postgres.js 3.4.9 ignores sslrootcert for TLS and forwards unknown query parameters as Postgres startup parameters; passing ssl: { ca, rejectUnauthorized: true } enforces verified TLS chain and hostname checks."
-      },
-      {
-        "name": "Use leading negation globs in dorny/paths-filter to exclude migrations from app deploy filters",
-        "rejectedBecause": "Positive extglob packages/!(supabase)/** plus explicit packages/supabase/src/** avoids negation-glob false positives on docs-only commits."
+        "name": "Upgrade to 16.5.0-rc.1 prerelease or leave next pinned at 16.4.2",
+        "rejectedBecause": "16.4.6 is the latest stable 16.4.x patch release carrying the 16.4.5 security fixes without prerelease breaking changes."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/scripts/production-migrate.ts",
-          "symbol": "compareMigrationVersions"
+          "path": "apps/dashboard/src/proxy.ts",
+          "symbol": "proxyRoute"
         },
-        "modelAction": "PushMigrateStagingFails"
+        "modelAction": "RequestRelayUnauthenticated"
       },
       {
         "concrete": {
-          "path": "tooling/scripts/production-migrate.ts",
-          "symbol": "compareMigrationVersions"
+          "path": "apps/dashboard/src/proxy.ts",
+          "symbol": "proxyRoute"
         },
-        "modelAction": "PushMigrateAndDeployOk"
+        "modelAction": "RequestRelayMfaPending"
       },
       {
         "concrete": {
-          "path": "tooling/scripts/production-migrate.ts",
-          "symbol": "compareMigrationVersions"
+          "path": "apps/dashboard/src/proxy.ts",
+          "symbol": "proxyRoute"
         },
-        "modelAction": "DispatchMigratePrOk"
+        "modelAction": "RequestRelayAuthenticated"
       },
       {
         "concrete": {
-          "path": "tooling/scripts/production-migrate.ts",
-          "symbol": "parseMigrationList"
+          "path": "apps/dashboard/src/components/analytics/posthog-config.ts",
+          "symbol": "dashboardPostHogConfig"
         },
-        "modelAction": "PushMigrateStagingFails"
+        "modelAction": "LoadDashboardFresh"
+      },
+      {
+        "concrete": {
+          "path": "apps/website/src/components/analytics/posthog-config.ts",
+          "symbol": "websitePostHogConfig"
+        },
+        "modelAction": "LoadWebsiteFresh"
+      },
+      {
+        "concrete": {
+          "path": "apps/website/src/components/analytics/posthog-config.ts",
+          "symbol": "writeWebsiteOptOut"
+        },
+        "modelAction": "OptOutWebsite"
       }
     ],
     "omitted": [
-      "Live production.yml execution on main (staging then production migrate, Trigger/Fly/Vercel deploys, /health/ready IPv6 verify-full select 1, owner Space mint, and docs-only no-deploy proof) is observed after squash-merge and recorded on the PR."
+      "Live production.yml prebuilt Vercel builds and /health + web probes for next@16.4.6 are observed immediately after merge."
     ]
   },
   "model": {
-    "module": "formal/b04-production-workflow/ProductionPipeline.tla",
-    "config": "formal/b04-production-workflow/ProductionPipeline.cfg",
+    "module": "formal/b04-vercel-docs/VercelDocsGuard.tla",
+    "config": "formal/b04-vercel-docs/VercelDocsGuard.cfg",
     "dependencies": [],
     "bounds": [
-      "Four trigger event classes (push_docs, push_migrations, push_code, dispatch_migrate_pr) and boolean state flags for main ref, green gates, staging migration/read-back, production migration/read-back, app deploy, verified TLS, and secret disclosure."
+      "Three dashboard authentication states (anonymous, mfa_pending, authenticated) and boolean flags for relay passage, browser storage writes, website opt-out state, and event emission."
     ],
     "fairness": [],
     "invariants": [
       "TypeOK",
-      "DocsOnlyNeverDeploys",
-      "ProdNeverMigratesWithoutStagingReadback",
-      "DispatchNeverDeploys",
-      "DeployRequiresGreenGatesAndMain",
-      "SecretsNeverLeak"
+      "AnonymousRelayNeverPasses",
+      "MfaPendingRelayNeverPasses",
+      "FreshDashboardWritesNoStorage",
+      "FreshWebsiteWritesNoStorage",
+      "OptedOutWebsiteNeverEmits"
     ],
     "properties": []
   },
   "negative": {
-    "file": "formal/b04-production-workflow/ProductionPipeline.tla",
-    "action": "PushMigrateStagingFails",
-    "original": "prodMigrated' = FALSE",
-    "replacement": "prodMigrated' = TRUE",
-    "defect": "Production migrates even though staging read-back failed.",
+    "file": "formal/b04-vercel-docs/VercelDocsGuard.tla",
+    "action": "RequestRelayUnauthenticated",
+    "original": "relayPassed' = FALSE",
+    "replacement": "relayPassed' = TRUE",
+    "defect": "Unauthenticated requests to /relay bypass session gating.",
     "expect": {
       "kind": "invariant",
-      "name": "ProdNeverMigratesWithoutStagingReadback"
+      "name": "AnonymousRelayNeverPasses"
     }
   },
   "limits": [
-    "Finite safety model verifies docs-only non-deployment, staging-before-production read-back gating, dispatch-never-deploys isolation, main-ref plus green-gates plus verified-TLS deployment preconditions, and no secret disclosure.",
-    "Live GitHub Actions workflow execution, hosted Supabase migration read-back, Fly IPv6 verify-full select 1, and Vercel/Trigger deployments are verified post-merge on main."
+    "Finite safety model verifies dashboard /relay session and MFA gating, zero fresh-load browser storage writes, and website opt-out suppression.",
+    "Framework-level security patches in Next.js 16.4.5 and 16.4.6 are verified by full monorepo typecheck, lint, licenses, storybook, Next.js production builds, unit tests, and post-merge live probes."
   ]
 }
