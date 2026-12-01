@@ -263,6 +263,17 @@ export type ActivityDoor = (typeof ACTIVITY_DOORS)[number];
 export const ACTIVITY_STATUSES = vocabulary(["unread", "read"], "public.activities.status");
 export type ActivityStatus = (typeof ACTIVITY_STATUSES)[number];
 
+/** Activity types emitted by Lane A blocks (ADR 0019 D1, DS-86). */
+export const LANE_A_ACTIVITY_TYPES = [
+  "account_created",
+  "account_updated",
+  "wallet_created",
+  "wallet_updated",
+  "tag_created",
+  "transaction_updated",
+] as const;
+export type LaneAActivityType = (typeof LANE_A_ACTIVITY_TYPES)[number];
+
 /* ═══ Lane B — connections & budgets ═════════════════════════════════════════════════════════ */
 
 /** Outflow Flow type defaults a Category may carry (ADR 0013 D3). */
