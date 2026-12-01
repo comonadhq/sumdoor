@@ -917,6 +917,14 @@ describe("packages/db/src/queries/transactions.ts", () => {
         expect(unaccentHit.matchMode).toBe("fts");
         expect(unaccentHit.items).toHaveLength(1);
 
+        const accentedQueryHit = await searchTransactions(authTx, personas.owner.spaceId, {
+          query: "café",
+          filters: { accountId: seeded.accountId },
+        });
+        expect(accentedQueryHit.matchMode).toBe("fts");
+        expect(accentedQueryHit.items).toHaveLength(1);
+        expect(accentedQueryHit.items[0]?.id).toBe(unaccentHit.items[0]?.id);
+
         const omittedTenLetter = await searchTransactions(authTx, personas.owner.spaceId, {
           query: "supermrket",
           filters: { accountId: seeded.accountId, status: "posted" },
