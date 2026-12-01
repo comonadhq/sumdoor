@@ -2019,8 +2019,39 @@ describe("events-are-catalogued", () => {
     };
   }
 
-  test("the real tree has no red line", () => {
+  test("the real tree has no red line and scans real non-test sources only", () => {
+    expect(realInput.sources.has("apps/api/src/services/ledger/events.ts")).toBe(true);
+    expect(realInput.sources.has("apps/api/src/services/notifications/events.test.ts")).toBe(false);
     expect(checkEventsCatalogued(realInput)).toEqual([]);
+  });
+
+  test("valid emit(), dynamic emit(), valid emitNotice(), aliased imports, and namespace vocab imports pass", () => {
+    const problems = checkEventsCatalogued(
+      withPlanted({
+        sources: {
+          "apps/api/src/services/ledger/valid-caller.ts": [
+            'import { emit as send, emitNotice as notice, registerActivityEvents as reg } from "../notifications/events.ts";',
+            'import * as vocab from "@sumdoor/db/vocabularies";',
+            'import { LANE_A_ACTIVITY_TYPES as T } from "@sumdoor/db/vocabularies";',
+            'const EVENT_NAME = "account.created";',
+            "reg(vocab.LANE_A_ACTIVITY_TYPES, [",
+            '  { event: EVENT_NAME, activities: [{ type: "account_created", band: "audit", priority: 4 }] },',
+            "]);",
+            "reg(T, [",
+            '  { event: "wallet.created", activities: [{ type: "wallet_created", band: "audit", priority: 4 }] },',
+            "]);",
+            'send(db, env, [{ event: EVENT_NAME, keyParts: ["1"], payload: {} }]);',
+            "send(db, env, result.events);",
+            'notice(db, { ...env, type: "account_created", priority: 2, dedupKey: "k", payload: {} });',
+            'function fmt() { const type = "csv"; return type; }',
+            "function forward(db: unknown, env: Record<string, unknown>, type: string) {",
+            '  return notice(db, { ...env, type, priority: 2, dedupKey: "k", payload: {} });',
+            "}",
+          ].join("\n"),
+        },
+      }),
+    );
+    expect(problems).toEqual([]);
   });
 
   test("[control:B07-S7-UNCATALOGUED-EVENT] a planted registration of an event with no row in domain/events.md reds", () => {
@@ -2124,13 +2155,14 @@ describe("events-are-catalogued", () => {
       'apps/api/src/services/ledger/caller.ts:4: emit() event "ledger.unlisted" has no row in docs/product/domain/events.md §2',
       'apps/api/src/services/ledger/caller.ts:5: emit() event "ledger.direct_unlisted" has no row in docs/product/domain/events.md §2',
       'apps/api/src/services/ledger/caller.ts:6: emitNotice() activity type "bogus_notice" is listed in no activity-type tuple in packages/db/src/vocabularies.ts',
+      'apps/api/src/services/ledger/caller.ts:6: emitNotice() activity type "bogus_notice" is not listed in docs/product/domain/events.md §2',
       'apps/api/src/services/ledger/caller.ts:8: registered event "ledger.bypass" has no row in docs/product/domain/events.md §2',
     ]);
   });
 
-  test("context-map.md §5 leaving events-are-catalogued pending reds", () => {
+  test("context-map.md §5 leaving events-are-catalogued pending or wrong block reds", () => {
     const contextMap = realInput.docs.get("docs/product/domain/context-map.md") ?? "";
-    const problems = checkEventsCatalogued(
+    const pendingProblems = checkEventsCatalogued(
       withPlanted({
         docs: {
           "docs/product/domain/context-map.md": contextMap.replace(
@@ -2140,8 +2172,296 @@ describe("events-are-catalogued", () => {
         },
       }),
     );
-    expect(problems).toEqual([
+    expect(pendingProblems).toEqual([
       'docs/product/domain/context-map.md:113: events-are-catalogued Status is "pending → B07"; expected "active · B07"',
+    ]);
+
+    const wrongBlockProblems = checkEventsCatalogued(
+      withPlanted({
+        docs: {
+          "docs/product/domain/context-map.md": contextMap.replace(
+            "| `events-are-catalogued` | every `emit('<x>.<y>')` string has a row in [`events.md`](./events.md) and an activity type in `vocabularies.ts` | `docs:check` | active · B07 |",
+            "| `events-are-catalogued` | every `emit('<x>.<y>')` string has a row in [`events.md`](./events.md) and an activity type in `vocabularies.ts` | `docs:check` | active · B99 |",
+          ),
+        },
+      }),
+    );
+    expect(wrongBlockProblems).toEqual([
+      'docs/product/domain/context-map.md:113: events-are-catalogued Status is "active · B99"; expected "active · B07"',
+    ]);
+  });
+
+  test("catches mixed spreads, joinTransactionUpdatedEvents, conditionals, trailing spreads, and computed keys", () => {
+    const problems = checkEventsCatalogued(
+      withPlanted({
+        sources: {
+          "apps/api/src/services/ledger/spreads.ts": [
+            'import { LANE_A_ACTIVITY_TYPES } from "@sumdoor/db/vocabularies";',
+            'import { joinTransactionUpdatedEvents } from "@sumdoor/db/queries/events";',
+            'import { emit, emitNotice, registerActivityEvents } from "../notifications/events";',
+            'const override = (() => ({ event: "account.ghosted" }))();',
+            'const dynKey = (() => "event")();',
+            "registerActivityEvents(LANE_A_ACTIVITY_TYPES, [",
+            '  { event: "account.created", ...override, activities: [{ type: "account_created", band: "audit", priority: 4 }] },',
+            '  { event: "account.created", [dynKey]: "account.ghosted", activities: [{ type: "account_created", band: "audit", priority: 4 }] },',
+            "]);",
+            'emit(tx, env, [...updated.events, { event: "account.ghosted", keyParts: ["1"], payload: {} }]);',
+            'emit(tx, env, joinTransactionUpdatedEvents([...updated.events, { event: "account.joined_ghost", keyParts: ["1"], payload: {} }]));',
+            'emit(tx, env, [cond ? { event: "bad.a", keyParts: ["1"], payload: {} } : { event: "bad.b", keyParts: ["1"], payload: {} }]);',
+            'emitNotice(tx, { ...env, type: "account_created", ...override, priority: 2, dedupKey: "k", payload: {} });',
+          ].join("\n"),
+        },
+      }),
+    );
+    expect(problems).toEqual([
+      "apps/api/src/services/ledger/spreads.ts:7: registerActivityEvents() entry must declare a static string event name",
+      "apps/api/src/services/ledger/spreads.ts:8: registerActivityEvents() entry must declare a static string event name",
+      'apps/api/src/services/ledger/spreads.ts:10: emit() event "account.ghosted" has no row in docs/product/domain/events.md §2',
+      'apps/api/src/services/ledger/spreads.ts:11: emit() event "account.joined_ghost" has no row in docs/product/domain/events.md §2',
+      'apps/api/src/services/ledger/spreads.ts:12: emit() event "bad.a" has no row in docs/product/domain/events.md §2',
+      'apps/api/src/services/ledger/spreads.ts:12: emit() event "bad.b" has no row in docs/product/domain/events.md §2',
+      "apps/api/src/services/ledger/spreads.ts:13: emitNotice() type must not be shadowed by a trailing dynamic spread or computed key",
+    ]);
+  });
+
+  test("enforces lexical scope isolation, local aliases, namespace registries, barrels, TS containers, and dynamic imports", () => {
+    const problems = checkEventsCatalogued(
+      withPlanted({
+        sources: {
+          "apps/api/src/services/notifications/barrel.ts": [
+            'export { emit as publish, registerActivityEvents as registerViaBarrel } from "./events";',
+          ].join("\n"),
+          "apps/api/src/services/ledger/scoped.ts": [
+            'import { LANE_A_ACTIVITY_TYPES } from "@sumdoor/db/vocabularies";',
+            'import { registerActivityEvents } from "../notifications/events";',
+            'const VALID = [{ event: "account.created", activities: [{ type: "account_created", band: "audit", priority: 4 }] }];',
+            "export function first() {",
+            '  const REGS = [{ event: "account.ghosted", activities: [{ type: "account_created", band: "audit", priority: 4 }] }];',
+            "  registerActivityEvents(LANE_A_ACTIVITY_TYPES, REGS);",
+            "}",
+            "export function second() {",
+            '  const REGS = [{ event: "account.created", activities: [{ type: "account_created", band: "audit", priority: 4 }] }];',
+            "  return REGS;",
+            "}",
+            "export function shadowed() {",
+            '  let VALID = [{ event: "account.ghosted", activities: [{ type: "account_created", band: "audit", priority: 4 }] }];',
+            "  registerActivityEvents(LANE_A_ACTIVITY_TYPES, VALID);",
+            "}",
+          ].join("\n"),
+          "apps/api/src/services/ledger/aliases.ts": [
+            'import { LANE_A_ACTIVITY_TYPES } from "@sumdoor/db/vocabularies";',
+            'import * as regNs from "../notifications/registry";',
+            'import * as evNs from "../notifications/events";',
+            'import { publish, registerViaBarrel } from "../notifications/barrel";',
+            "const T = LANE_A_ACTIVITY_TYPES;",
+            "const { register } = regNs.defaultActivityRegistry;",
+            "const { emit: send } = evNs;",
+            "regNs.defaultActivityRegistry.register(T, [",
+            '  { event: "account.ns_ghost", activities: [{ type: "account_created", band: "audit", priority: 4 }] },',
+            "]);",
+            "register(T, [",
+            '  { event: "account.destructured_ghost", activities: [{ type: "account_created", band: "audit", priority: 4 }] },',
+            "]);",
+            'send(db, env, [{ event: "account.send_ghost", keyParts: ["1"], payload: {} }]);',
+            'publish(db, env, [{ event: "account.barrel_ghost", keyParts: ["1"], payload: {} }]);',
+            "registerViaBarrel(T, []);",
+            "namespace Hidden {",
+            '  evNs.emit(db, env, [{ event: "account.ns_block_ghost", keyParts: ["1"], payload: {} }]);',
+            "}",
+            'const dyn = import("../notifications/events");',
+          ].join("\n"),
+          "apps/api/src/services/notifications/events.ts": [
+            realInput.sources.get("apps/api/src/services/notifications/events.ts") ?? "",
+            'import { LANE_A_ACTIVITY_TYPES } from "@sumdoor/db/vocabularies";',
+            "registerActivityEvents(LANE_A_ACTIVITY_TYPES, [",
+            '  { event: "notification.ghosted", activities: [{ type: "account_created", band: "audit", priority: 4 }] },',
+            "]);",
+          ].join("\n"),
+        },
+      }),
+    );
+    expect(problems).toContain(
+      'apps/api/src/services/ledger/scoped.ts:5: registered event "account.ghosted" has no row in docs/product/domain/events.md §2',
+    );
+    expect(problems).toContain(
+      "apps/api/src/services/ledger/scoped.ts:14: registerActivityEvents() registrations must be statically inspectable",
+    );
+    expect(problems).toContain(
+      'apps/api/src/services/ledger/aliases.ts:9: registered event "account.ns_ghost" has no row in docs/product/domain/events.md §2',
+    );
+    expect(problems).toContain(
+      'apps/api/src/services/ledger/aliases.ts:12: registered event "account.destructured_ghost" has no row in docs/product/domain/events.md §2',
+    );
+    expect(problems).toContain(
+      'apps/api/src/services/ledger/aliases.ts:14: emit() event "account.send_ghost" has no row in docs/product/domain/events.md §2',
+    );
+    expect(problems).toContain(
+      'apps/api/src/services/ledger/aliases.ts:15: emit() event "account.barrel_ghost" has no row in docs/product/domain/events.md §2',
+    );
+    expect(problems).toContain(
+      "apps/api/src/services/ledger/aliases.ts:16: registerActivityEvents() registrations must be a non-empty static array",
+    );
+    expect(problems).toContain(
+      'apps/api/src/services/ledger/aliases.ts:18: emit() event "account.ns_block_ghost" has no row in docs/product/domain/events.md §2',
+    );
+    expect(problems).toContain(
+      "apps/api/src/services/ledger/aliases.ts:20: dynamic import() of notifications events/registry is not statically inspectable",
+    );
+    expect(
+      problems.some(
+        (line) =>
+          line.includes("apps/api/src/services/notifications/events.ts:") &&
+          line.includes('registered event "notification.ghosted"'),
+      ),
+    ).toBe(true);
+  });
+
+  test("catches parser column shift, malformed activity tokens, sparse holes, cycles, emitNotice events.md mismatch, no-activity events, wrong-lane tuples, and empty service events files", () => {
+    const eventsMd = realInput.docs.get("docs/product/domain/events.md") ?? "";
+    const shiftedMd = eventsMd.replace(
+      "| `account.created` | Ledger · `createAccount` / `accounts.create` · B07, B08 | `accountId`, `walletId?`, `kind`, `classification`, `currency`, `manual` | Notifications → audit; UI → broadcast | `account_created` (audit · 4; `undo` = null) | `accountId` |",
+      "| `account.created` | Ledger · `createAccount` / `accounts.create` · B07, B08 | `accountId` | `walletId?` | Notifications → audit; UI → broadcast | `account_created` (audit · 4; `undo` = null) | `accountId` |",
+    );
+    expect(
+      checkEventsCatalogued(withPlanted({ docs: { "docs/product/domain/events.md": shiftedMd } })),
+    ).toContain("docs/product/domain/events.md:77: expected 6 columns, got 7");
+
+    const badActivityMd = eventsMd.replace(
+      "`account_created` (audit · 4; `undo` = null)",
+      "`account-created` (audit · 4; `undo` = null)",
+    );
+    expect(
+      checkEventsCatalogued(
+        withPlanted({ docs: { "docs/product/domain/events.md": badActivityMd } }),
+      ),
+    ).toContain(
+      'docs/product/domain/events.md:77: "account-created" in Activity column is not a valid snake_case activity type',
+    );
+
+    const dupVocab = `${realInput.vocabulariesSource ?? ""}\nexport const LANE_B_ACTIVITY_TYPES = ["wallet_created", "orphan_only_in_vocab"] as const;\n`;
+    const edgeProblems = checkEventsCatalogued(
+      withPlanted({
+        vocabulariesSource: dupVocab,
+        sources: {
+          "apps/api/src/services/emptyctx/events.ts": "export const ready = true;\n",
+          "apps/api/src/services/ledger/edge.ts": [
+            'import { LANE_A_ACTIVITY_TYPES, LANE_B_ACTIVITY_TYPES } from "@sumdoor/db/vocabularies";',
+            'import { emitNotice, registerActivityEvents } from "../notifications/events";',
+            "const cycleA = [...cycleB];",
+            "const cycleB = [...cycleA];",
+            "registerActivityEvents(LANE_A_ACTIVITY_TYPES, cycleA);",
+            "registerActivityEvents(LANE_A_ACTIVITY_TYPES, [",
+            '  { event: "space.erased", activities: [{ type: "account_created", band: "audit", priority: 4 }] },',
+            '  { event: "account.created", activities: [,] },',
+            '  { event: "merchant.taken_down", activities: [{ type: "platform_audit", band: "audit", priority: 4 }] },',
+            "]);",
+            "registerActivityEvents(LANE_B_ACTIVITY_TYPES, [",
+            '  { event: "account.created", activities: [{ type: "account_created", band: "audit", priority: 4 }] },',
+            "]);",
+            'emitNotice(db, { ...env, type: "orphan_only_in_vocab", priority: 2, dedupKey: "k", payload: {} });',
+          ].join("\n"),
+        },
+      }),
+    );
+    expect(edgeProblems).toContain(
+      "apps/api/src/services/emptyctx/events.ts:1: service events file contains no registerActivityEvents() call",
+    );
+    expect(edgeProblems).toContain(
+      "apps/api/src/services/ledger/edge.ts:5: registerActivityEvents() registrations must be statically inspectable",
+    );
+    expect(edgeProblems).toContain(
+      'apps/api/src/services/ledger/edge.ts:7: event "space.erased" registers activity "account_created", but docs/product/domain/events.md:43 marks it as writing no Activity row',
+    );
+    expect(edgeProblems).toContain(
+      'apps/api/src/services/ledger/edge.ts:8: activity spec for "account.created" must be an object literal',
+    );
+    expect(edgeProblems).toContain(
+      'apps/api/src/services/ledger/edge.ts:9: event "merchant.taken_down" registers activity "platform_audit", but docs/product/domain/events.md:56 marks it as writing no Activity row',
+    );
+    expect(edgeProblems).toContain(
+      'apps/api/src/services/ledger/edge.ts:12: activity type "account_created" for "account.created" is not in LANE_B_ACTIVITY_TYPES of packages/db/src/vocabularies.ts',
+    );
+    expect(edgeProblems).toContain(
+      'apps/api/src/services/ledger/edge.ts:14: emitNotice() activity type "orphan_only_in_vocab" is not listed in docs/product/domain/events.md §2',
+    );
+  });
+
+  test("covers slash-separated events, duplicate or malformed catalogue and vocabulary entries, dynamic registration fields, and require()", () => {
+    const eventsMd = realInput.docs.get("docs/product/domain/events.md") ?? "";
+    const dupAndBadMd = eventsMd.replace(
+      "| `wallet.created` | Ledger · `createWallet` / `wallets.upsert` · B07, B08 | `walletId` | Notifications → audit; UI → broadcast | `wallet_created` (audit · 4; `undo` = null) | `walletId` |",
+      [
+        "| `account.created` | Ledger · `createAccount` · B07 | `accountId` | Notifications → audit | `account_created` (audit · 4) | `accountId` |",
+        "| `BadEventName` | Ledger · `createWallet` · B07 | `walletId` | Notifications → audit | `wallet_created` (audit · 4) | `walletId` |",
+      ].join("\n"),
+    );
+    const mdProblems = checkEventsCatalogued(
+      withPlanted({ docs: { "docs/product/domain/events.md": dupAndBadMd } }),
+    );
+    expect(mdProblems).toContain(
+      'docs/product/domain/events.md:79: event "account.created" duplicates line 77',
+    );
+    expect(mdProblems).toContain(
+      'docs/product/domain/events.md:80: "BadEventName" is not a valid <prefix>.<name> event id',
+    );
+
+    const badVocab = `${realInput.vocabulariesSource ?? ""}\nexport const LANE_C_ACTIVITY_TYPES = ["dup_type", "dup_type", dynamicItem] as const;\n`;
+    const vocabProblems = checkEventsCatalogued(withPlanted({ vocabulariesSource: badVocab }));
+    expect(
+      vocabProblems.some((line) =>
+        line.includes('LANE_C_ACTIVITY_TYPES lists duplicate type "dup_type"'),
+      ),
+    ).toBe(true);
+    expect(
+      vocabProblems.some((line) =>
+        line.includes("LANE_C_ACTIVITY_TYPES contains a non-literal or invalid activity type"),
+      ),
+    ).toBe(true);
+
+    const slashVocab = `${realInput.vocabulariesSource ?? ""}\nexport const LANE_B_ACTIVITY_TYPES = ["merchant_rejected", "merchant_retired", "undo"] as const;\n`;
+    const slashOk = checkEventsCatalogued(
+      withPlanted({
+        vocabulariesSource: slashVocab,
+        sources: {
+          "apps/api/src/services/platform/events.ts": [
+            'import { LANE_B_ACTIVITY_TYPES } from "@sumdoor/db/vocabularies";',
+            'import { registerActivityEvents } from "../notifications/events";',
+            "registerActivityEvents(LANE_B_ACTIVITY_TYPES, [",
+            '  { event: "merchant.rejected", activities: [{ type: "merchant_rejected", band: "notify", priority: 3 }] },',
+            '  { event: "merchant.retired", activities: [{ type: "merchant_retired", band: "audit", priority: 4 }] },',
+            "]);",
+          ].join("\n"),
+        },
+      }),
+    );
+    expect(slashOk).toEqual([]);
+
+    const dynAndParenProblems = checkEventsCatalogued(
+      withPlanted({
+        vocabulariesSource: slashVocab,
+        sources: {
+          "apps/api/src/services/ledger/dyn.ts": [
+            'import { LANE_B_ACTIVITY_TYPES } from "@sumdoor/db/vocabularies";',
+            'import { registerActivityEvents } from "../notifications/events";',
+            'const mod = require("../notifications/events");',
+            "registerActivityEvents(LANE_B_ACTIVITY_TYPES, [",
+            "  notAnObject,",
+            '  { event: dynEvent, activities: [{ type: "merchant_rejected", band: "notify", priority: 3 }] },',
+            '  { event: "merchant.rejected", activities: [] },',
+            '  { event: "merchant.rejected", activities: [{ type: dynType, band: "notify", priority: 3 }] },',
+            '  { event: "account.updated", activities: [{ type: "undo", band: "audit", priority: 4 }] },',
+            "]);",
+          ].join("\n"),
+        },
+      }),
+    );
+    expect(dynAndParenProblems).toEqual([
+      "apps/api/src/services/ledger/dyn.ts:3: dynamic require() of notifications events/registry is not statically inspectable",
+      "apps/api/src/services/ledger/dyn.ts:5: registerActivityEvents() entry must be an object literal",
+      "apps/api/src/services/ledger/dyn.ts:6: registerActivityEvents() entry must declare a static string event name",
+      'apps/api/src/services/ledger/dyn.ts:7: registered event "merchant.rejected" must declare a static non-empty activities array',
+      'apps/api/src/services/ledger/dyn.ts:8: activity spec for "merchant.rejected" must declare a static string type',
+      'apps/api/src/services/ledger/dyn.ts:9: activity type "undo" for "account.updated" is not listed in the Activity column of docs/product/domain/events.md:78',
     ]);
   });
 });
