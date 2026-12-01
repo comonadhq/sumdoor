@@ -205,11 +205,21 @@ describe("packages/db/src/queries/accounts.ts", () => {
         expect(disabled?.enabled).toBe(false);
         expect(disabled?.currency).toBe("GBP");
 
-        expect(await countAccounts(tx, personas.owner.spaceId)).toBe(startCount + 2);
+        const createdB = await createAccount(tx, personas.owner.spaceId, {
+          name: "beta Checking",
+          kind: "checking",
+          classification: "asset",
+          currency: "GBP",
+          manual: true,
+        });
+
+        expect(await countAccounts(tx, personas.owner.spaceId)).toBe(startCount + 3);
 
         const listed = await listAccounts(tx, personas.owner.spaceId);
-        const ownTwo = listed.filter((row) => row.id === createdA.id || row.id === createdZ.id);
-        expect(ownTwo.map((row) => row.id)).toEqual([createdA.id, createdZ.id]);
+        const ownThree = listed.filter(
+          (row) => row.id === createdA.id || row.id === createdB.id || row.id === createdZ.id,
+        );
+        expect(ownThree.map((row) => row.id)).toEqual([createdA.id, createdB.id, createdZ.id]);
 
         const assignedWallet = await updateAccount(tx, personas.owner.spaceId, createdA.id, {
           walletId: wallet.id,

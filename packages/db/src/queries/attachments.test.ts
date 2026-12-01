@@ -80,8 +80,11 @@ describe("packages/db/src/queries/attachments.ts", () => {
         expect(created?.id).toBe(callerId);
         expect(created?.kind).toBe("receipt");
         expect(created?.extracted).toEqual({ merchant: "Waitrose", ref: "1968" });
+        expect(created?.lineItems).toEqual([{ description: "Coffee", qty: 1 }]);
 
+        const lowerCallerId = "44444444-4444-4444-8444-444444444444";
         const second = await createAttachment(tx, personas.owner.spaceId, {
+          id: lowerCallerId,
           transactionId: txnId,
           path: `${personas.owner.spaceId}/attachments/inv.png`,
           kind: "invoice",
@@ -90,9 +93,7 @@ describe("packages/db/src/queries/attachments.ts", () => {
         expect(second?.lineItems).toBeNull();
 
         const listed = await listAttachmentsByTransaction(tx, personas.owner.spaceId, txnId);
-        expect(listed.map((row) => row.id)).toEqual(
-          [callerId, second?.id ?? ""].sort((a, b) => a.localeCompare(b)),
-        );
+        expect(listed.map((row) => row.id)).toEqual([lowerCallerId, callerId]);
         expect((await getAttachmentById(tx, personas.owner.spaceId, callerId))?.id).toBe(callerId);
 
         expect(

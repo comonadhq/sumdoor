@@ -69,27 +69,42 @@ describe("packages/db/src/queries/tags.ts", () => {
     await helper.withRolledBackRole(
       { role: "authenticated", userId: personas.owner.userId },
       async (tx) => {
-        const travel = await findOrCreateTagByName(tx, personas.owner.spaceId, "  Travel  ");
-        const travelAgain = await findOrCreateTagByName(tx, personas.owner.spaceId, "TRAVEL");
+        const suffix = crypto.randomUUID().slice(0, 8);
+        const travel = await findOrCreateTagByName(
+          tx,
+          personas.owner.spaceId,
+          `  Travel-${suffix}  `,
+        );
+        const travelAgain = await findOrCreateTagByName(
+          tx,
+          personas.owner.spaceId,
+          `TRAVEL-${suffix.toUpperCase()}`,
+        );
         expect(travelAgain.id).toBe(travel.id);
-        expect(travel.name).toBe("Travel");
+        expect(travel.name).toBe(`Travel-${suffix}`);
 
-        const cafe = await findOrCreateTagByName(tx, personas.owner.spaceId, "CAFÉ");
-        const cafeLower = await findOrCreateTagByName(tx, personas.owner.spaceId, "café");
+        const cafe = await findOrCreateTagByName(tx, personas.owner.spaceId, `CAFÉ-${suffix}`);
+        const cafeLower = await findOrCreateTagByName(
+          tx,
+          personas.owner.spaceId,
+          `café-${suffix.toUpperCase()}`,
+        );
         expect(cafeLower.id).toBe(cafe.id);
 
-        const work = await findOrCreateTagByName(tx, personas.owner.spaceId, "work");
+        const zeta = await findOrCreateTagByName(tx, personas.owner.spaceId, `Zeta-${suffix}`);
+        const work = await findOrCreateTagByName(tx, personas.owner.spaceId, `work-${suffix}`);
 
         await expect(
           findOrCreateTagByName(tx, personas.owner.spaceId, "   "),
         ).rejects.toMatchObject({ name: "TagsQueryError", code: "invalid_input" });
 
         const allTags = await listTags(tx, personas.owner.spaceId);
-        const createdIds = new Set([travel.id, cafe.id, work.id]);
+        const createdIds = new Set([travel.id, cafe.id, work.id, zeta.id]);
         expect(allTags.filter((row) => createdIds.has(row.id)).map((row) => row.id)).toEqual([
           cafe.id,
           travel.id,
           work.id,
+          zeta.id,
         ]);
 
         const [txn1, txn2] = await seedTransactions(tx, personas.owner.spaceId, 2);
@@ -142,6 +157,18 @@ describe("packages/db/src/queries/tags.ts", () => {
           removedPairs: [],
           removedCount: 0,
         });
+
+        await expect(
+          Reflect.apply(addTransactionTags, undefined, [tx, personas.owner.spaceId, [], [work.id]]),
+        ).rejects.toMatchObject({ name: "TagsQueryError", code: "invalid_input" });
+        await expect(
+          Reflect.apply(removeTransactionTags, undefined, [
+            tx,
+            personas.owner.spaceId,
+            [],
+            [work.id],
+          ]),
+        ).rejects.toMatchObject({ name: "TagsQueryError", code: "invalid_input" });
 
         const partialOverlapAdd = await addTransactionTags(
           tx,

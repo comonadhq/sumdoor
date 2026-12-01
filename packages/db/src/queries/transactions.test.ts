@@ -1628,6 +1628,86 @@ describe("I5_locked_fields_survive", () => {
         }),
       ).rejects.toMatchObject({ name: "TransactionsQueryError", code: "invalid_patch" });
       await expect(
+        callUpdateTransactionsRaw(tx, personas.owner.spaceId, {
+          ids: [],
+          actor: "user",
+          patch: { notes: "empty ids" },
+        }),
+      ).rejects.toMatchObject({ name: "TransactionsQueryError", code: "invalid_ids" });
+      await expect(
+        callUpdateTransactionsRaw(tx, personas.owner.spaceId, {
+          ids: [unlockedRowId],
+          actor: "bot",
+          patch: { notes: "bad actor" },
+        }),
+      ).rejects.toMatchObject({ name: "TransactionsQueryError", code: "invalid_actor" });
+      await expect(
+        callUpdateTransactionsRaw(tx, personas.owner.spaceId, {
+          ids: [unlockedRowId],
+          actor: "user",
+          patch: { currency: "USD" },
+        }),
+      ).rejects.toMatchObject({ name: "TransactionsQueryError", code: "invalid_patch" });
+      await expect(
+        callUpdateTransactionsRaw(tx, personas.owner.spaceId, {
+          ids: [unlockedRowId],
+          actor: "user",
+          patch: { lockedFields: [] },
+        }),
+      ).rejects.toMatchObject({ name: "TransactionsQueryError", code: "invalid_patch" });
+      await expect(
+        callUpdateTransactionsRaw(tx, personas.owner.spaceId, {
+          ids: [unlockedRowId],
+          actor: "user",
+          patch: {
+            baseAmountMinor: null,
+            baseCurrency: "GBP",
+            fxRate: "0.8400000000",
+            fxRateDate: "2026-04-04",
+          },
+        }),
+      ).rejects.toMatchObject({ name: "TransactionsQueryError", code: "invalid_patch" });
+      await expect(
+        updateTransactions(tx, personas.owner.spaceId, {
+          ids: [unlockedRowId],
+          actor: "user",
+          patch: {
+            baseAmountMinor: -100,
+            baseCurrency: "XXX",
+            fxRate: "0.8400000000",
+            fxRateDate: "2026-04-04",
+          },
+        }),
+      ).rejects.toMatchObject({ name: "TransactionsQueryError", code: "invalid_patch" });
+      await expect(
+        updateTransactions(tx, personas.owner.spaceId, {
+          ids: [unlockedRowId],
+          actor: "user",
+          patch: {
+            baseAmountMinor: -100,
+            baseCurrency: "GBP",
+            fxRate: "0",
+            fxRateDate: "2026-04-04",
+          },
+        }),
+      ).rejects.toMatchObject({ name: "TransactionsQueryError", code: "invalid_patch" });
+
+      const clearedFx = await updateTransactions(tx, personas.owner.spaceId, {
+        ids: [unlockedRowId],
+        actor: "user",
+        patch: {
+          baseAmountMinor: null,
+          baseCurrency: null,
+          fxRate: null,
+          fxRateDate: null,
+        },
+      });
+      expect(clearedFx.ok).toBe(true);
+      expect(clearedFx.items[0]?.transaction.baseAmountMinor).toBeNull();
+      expect(clearedFx.items[0]?.transaction.baseCurrency).toBeNull();
+      expect(clearedFx.items[0]?.transaction.fxRate).toBeNull();
+      expect(clearedFx.items[0]?.transaction.fxRateDate).toBeNull();
+      await expect(
         updateTransactions(tx, personas.owner.spaceId, {
           ids: [unlockedRowId],
           actor: "user",

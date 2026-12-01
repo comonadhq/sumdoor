@@ -141,7 +141,9 @@ describe("packages/db/src/queries/import-batches.ts", () => {
           }),
         ).rejects.toMatchObject({ name: "ImportBatchesQueryError", code: "invalid_patch" });
 
+        const failedId = "77777777-7777-4777-8777-777777777777";
         const failedBatch = await createImportBatch(tx, personas.owner.spaceId, {
+          id: failedId,
           accountId: account.id,
           source: "csv",
           fileSha256: SHA_B,
@@ -164,15 +166,22 @@ describe("packages/db/src/queries/import-batches.ts", () => {
         const listedAll = await listImportBatches(tx, personas.owner.spaceId, {
           accountId: account.id,
         });
-        expect(listedAll.map((row) => row.id).sort()).toEqual(
-          [callerId, failedBatch?.id ?? ""].sort(),
-        );
+        expect(listedAll.map((row) => row.id)).toEqual([failedId, callerId]);
         expect(listedAll.some((row) => row.id === otherAccountBatch?.id)).toBe(false);
         const listedFailed = await listImportBatches(tx, personas.owner.spaceId, {
           accountId: account.id,
           status: "failed",
         });
         expect(listedFailed.map((row) => row.id)).toEqual([failedBatch?.id ?? ""]);
+
+        await expect(
+          updateImportBatch(
+            tx,
+            personas.owner.spaceId,
+            callerId,
+            Object.assign({ rowCount: 1 }, { fileSha256: SHA_B }),
+          ),
+        ).rejects.toMatchObject({ name: "ImportBatchesQueryError", code: "invalid_patch" });
 
         await expect(
           createImportBatch(tx, personas.owner.spaceId, {
