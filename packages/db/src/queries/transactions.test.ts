@@ -1482,6 +1482,33 @@ describe("I5_locked_fields_survive", () => {
         1,
       );
 
+      await expect(
+        updateTransactions(tx, personas.owner.spaceId, {
+          ids: [unlockedRowId],
+          actor: "user",
+          patch: { amountMinor: -3_550 },
+          fingerprint: null,
+        }),
+      ).rejects.toMatchObject({ name: "TransactionsQueryError", code: "invalid_patch" });
+
+      await expect(
+        updateTransactions(tx, personas.owner.spaceId, {
+          ids: [unlockedRowId],
+          actor: "user",
+          patch: { rawDescription: "   \t\n" },
+          fingerprint: newFingerprint,
+        }),
+      ).rejects.toMatchObject({ name: "TransactionsQueryError", code: "invalid_patch" });
+
+      const blankDescNullFp = await updateTransactions(tx, personas.owner.spaceId, {
+        ids: [unlockedRowId],
+        actor: "user",
+        patch: { rawDescription: "   \t\n" },
+        fingerprint: null,
+      });
+      expect(blankDescNullFp.items[0]?.transaction.rawDescription).toBe("   \t\n");
+      expect(blankDescNullFp.items[0]?.transaction.fingerprint).toBeNull();
+
       const nullFpUpdated = await updateTransactions(tx, personas.owner.spaceId, {
         ids: [unlockedRowId],
         actor: "user",

@@ -35,6 +35,7 @@ const BASE64URL_PATTERN = /^[A-Za-z0-9_-]+$/;
 // Source: base64url cursor payload ceiling (valid search cursor is <= 104 chars).
 const MAX_CURSOR_LENGTH = 512;
 const LETTER_OR_DIGIT_PATTERN = /[\p{L}\p{N}]/u;
+const FINGERPRINT_WHITESPACE_OR_CONTROL = /[\s\p{Cc}]+/gu;
 
 const STATUS_SET = new Set<string>(TRANSACTION_STATUSES);
 const KIND_SET = new Set<string>(TRANSACTION_KINDS);
@@ -1208,6 +1209,15 @@ function validateFingerprintForPatch(
   return undefined;
 }
 
+function normaliseDescriptionForFingerprint(description: string | null): string {
+  if (description === null) return "";
+  return description
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(FINGERPRINT_WHITESPACE_OR_CONTROL, " ")
+    .trim();
+}
+
 function assertLockableColumn(value: unknown): LockableTransactionColumn {
   if (typeof value !== "string" || !LOCKABLE_COLUMN_SET.has(value)) {
     throw new TransactionsQueryError(
@@ -1457,13 +1467,20 @@ export async function updateTransactions(
         const nextRawDescription = writesDescription
           ? (validated.rawDescription ?? null)
           : row.rawDescription;
-        if (nextRawDescription === null && validFingerprint !== null) {
+        const normalisedDescription = normaliseDescriptionForFingerprint(nextRawDescription);
+        if (normalisedDescription === "" && validFingerprint !== null) {
           throw new TransactionsQueryError(
             "invalid_patch",
-            "transactions query: fingerprint must be null when rawDescription is null",
+            "transactions query: fingerprint must be null when normalised rawDescription is empty",
           );
         }
-        const tupleKey = `${row.accountId}\u001f${nextAmountMinor}\u001f${row.currency}\u001f${nextRawDescription === null ? "0" : `1:${nextRawDescription}`}`;
+        if (normalisedDescription !== "" && validFingerprint === null) {
+          throw new TransactionsQueryError(
+            "invalid_patch",
+            "transactions query: fingerprint must be a 64-character hex SHA-256 when normalised rawDescription is non-empty",
+          );
+        }
+        const tupleKey = `${row.accountId}\u001f${nextAmountMinor}\u001f${row.currency}\u001f${normalisedDescription === "" ? "0" : `1:${normalisedDescription}`}`;
         if (firstFingerprintTuple === null) {
           firstFingerprintTuple = tupleKey;
         } else if (tupleKey !== firstFingerprintTuple) {
