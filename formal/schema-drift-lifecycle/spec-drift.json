@@ -10,11 +10,6 @@
   ],
   "exemptions": [
     {
-      "control": "CUT-kept",
-      "kind": "shared",
-      "reason": "The test-cuts proof in formal/test-cuts links this control. This change does not touch the test-cuts policy."
-    },
-    {
       "control": "CUT-caught",
       "kind": "shared",
       "reason": "The test-cuts proof in formal/test-cuts links this control. This change does not touch the test-cuts policy."

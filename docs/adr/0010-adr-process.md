@@ -367,6 +367,14 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `formal/ci-caches/spec-drift.json` links the implementation controls.
 > It uses structural equality and introduces no custom composition, functor, or monad.
 
+> **Note 2026-12-01, S0 — Duration-balanced test sharding and slow test splitting.**
+> Source: `formal/ci-sharding/contract.md` and `tooling/ci/shard-tests.ts`.
+> `verifyShardCompleteness` maps `ShardPlan` outputs to `CompletenessVerdict` without I/O effects.
+> `tooling/ci/shard-tests.test.ts` is its compiled typed witness.
+> The selected model is `formal/ci-sharding/ShardCompleteness.tla` with `formal/ci-sharding/ShardCompleteness.cfg`, checking `AdmittedShardsAreComplete`.
+> `formal/ci-sharding/spec-drift.json` links the implementation controls.
+> It uses structural equality and introduces no custom composition, functor, or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -549,6 +557,12 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > Source: `formal/ci-caches/contract.md` and `tooling/ci/cache-config.ts`.
 > `verifyCachePolicy` corresponds to `AdmitSafeCache`, `RejectSecretCache`, and `RejectUnpinnedOrShallow`, preserving `AdmittedCacheIsSafe` across `.github/workflows/check.yml`, `.github/actions/setup/action.yml`, and `.github/actions/setup-supabase/action.yml`.
 > `formal/ci-caches/CachePolicy.tla`, `formal/ci-caches/CachePolicy.cfg`, and `formal/ci-caches/spec-drift.json` record the finite correspondence and controls.
+> ADR 0010 D4 governs the gate proof record.
+
+> **Note 2026-12-01, S0 — Duration-balanced test sharding and slow test splitting.**
+> Source: `formal/ci-sharding/contract.md` and `tooling/ci/shard-tests.ts`.
+> `verifyShardCompleteness` corresponds to `AdmitCompleteShards`, `RejectMissingFile`, and `RejectDuplicateOrExtra`, preserving `AdmittedShardsAreComplete` across `tooling/ci/shard-tests.ts`, `tooling/ci/test-timings.json`, and `.github/workflows/check.yml`.
+> `formal/ci-sharding/ShardCompleteness.tla`, `formal/ci-sharding/ShardCompleteness.cfg`, and `formal/ci-sharding/spec-drift.json` record the finite correspondence and controls.
 > ADR 0010 D4 governs the gate proof record.
 
 The candidate and input comparisons represent evidence drift.

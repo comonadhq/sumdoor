@@ -1,68 +1,75 @@
 {
   "version": 1,
-  "change": "S0 shared CI setup actions, blobless clones, and secret-free caches",
-  "base": "d679170c4ad65a2991b56d356fb3db528955474a",
+  "change": "S0 duration-balanced test sharding and slow test splitting",
+  "base": "d2c7cc49bf7c32395418d8534dbc6c2c609f37f0",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "CI-CACHE-POLICY",
-      "modelRefs": ["AdmittedCacheIsSafe"]
+      "obligation": "CI-SHARD-COMPLETE",
+      "modelRefs": ["AdmittedShardsAreComplete"]
     },
     {
       "path": ".github/workflows/check.yml",
-      "obligation": "CI-CACHE-POLICY",
-      "modelRefs": ["AdmittedCacheIsSafe"]
+      "obligation": "CI-SHARD-COMPLETE",
+      "modelRefs": ["AdmittedShardsAreComplete"]
     },
     {
-      "path": ".github/actions/setup/action.yml",
-      "obligation": "CI-CACHE-POLICY",
-      "modelRefs": ["AdmittedCacheIsSafe"]
+      "path": "formal/ci-sharding/*",
+      "obligation": "CI-SHARD-COMPLETE",
+      "modelRefs": ["AdmittedShardsAreComplete"]
     },
     {
-      "path": ".github/actions/setup-supabase/action.yml",
-      "obligation": "CI-CACHE-POLICY",
-      "modelRefs": ["AdmittedCacheIsSafe"]
+      "path": "formal/test-cuts/spec-drift.json",
+      "obligation": "CI-SHARD-COMPLETE",
+      "modelRefs": ["AdmittedShardsAreComplete"]
     },
     {
-      "path": "formal/ci-caches/*",
-      "obligation": "CI-CACHE-POLICY",
-      "modelRefs": ["AdmittedCacheIsSafe"]
+      "path": "formal/schema-drift-lifecycle/spec-drift.json",
+      "obligation": "CI-SHARD-COMPLETE",
+      "modelRefs": ["AdmittedShardsAreComplete"]
     },
     {
-      "path": "tooling/ci/cache-config.ts",
-      "obligation": "CI-CACHE-POLICY",
-      "modelRefs": ["AdmittedCacheIsSafe"]
+      "path": "tooling/ci/*",
+      "obligation": "CI-SHARD-COMPLETE",
+      "modelRefs": ["AdmittedShardsAreComplete"]
     },
     {
-      "path": "tooling/ci/cache-config.test.ts",
-      "obligation": "CI-CACHE-POLICY",
-      "modelRefs": ["AdmittedCacheIsSafe"]
+      "path": "tooling/stack/*",
+      "obligation": "CI-SHARD-COMPLETE",
+      "modelRefs": ["AdmittedShardsAreComplete"]
+    },
+    {
+      "path": "tooling/scripts/*",
+      "obligation": "CI-SHARD-COMPLETE",
+      "modelRefs": ["AdmittedShardsAreComplete"]
+    },
+    {
+      "path": "tooling/licenses*.ts",
+      "obligation": "CI-SHARD-COMPLETE",
+      "modelRefs": ["AdmittedShardsAreComplete"]
     },
     {
       "path": "tooling/toolchain.test.ts",
-      "obligation": "CI-CACHE-POLICY",
-      "modelRefs": ["AdmittedCacheIsSafe"]
-    },
-    {
-      "path": "tooling/stack/derive-schema.test.ts",
-      "obligation": "CI-CACHE-POLICY",
-      "modelRefs": ["AdmittedCacheIsSafe"]
+      "obligation": "CI-SHARD-COMPLETE",
+      "modelRefs": ["AdmittedShardsAreComplete"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "CI-CACHE-POLICY",
-      "modelRefs": ["AdmittedCacheIsSafe"]
+      "obligation": "CI-SHARD-COMPLETE",
+      "modelRefs": ["AdmittedShardsAreComplete"]
     }
   ],
   "domain": {
     "context": "Programme gates",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/ci/cache-config.ts",
-      "symbol": "verifyCachePolicy"
+      "path": "tooling/ci/shard-tests.ts",
+      "symbol": "verifyShardCompleteness"
     },
     "terms": ["Gate run"],
-    "invariants": [{ "name": "AdmittedCacheIsSafe", "modelRef": "AdmittedCacheIsSafe" }],
+    "invariants": [
+      { "name": "AdmittedShardsAreComplete", "modelRef": "AdmittedShardsAreComplete" }
+    ],
     "adrs": [
       {
         "file": "docs/adr/0010-adr-process.md",
@@ -70,8 +77,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/ci-caches/spec-drift.json",
-      "criteria": ["CI-CACHE-POLICY"]
+      "matrix": "formal/ci-sharding/spec-drift.json",
+      "criteria": ["CI-SHARD-COMPLETE"]
     }
   },
   "category": {
@@ -80,140 +87,140 @@
     },
     "objects": [
       {
-        "name": "CacheDocument",
+        "name": "ShardPlan",
         "link": {
-          "path": "tooling/ci/cache-config.ts",
-          "symbol": "CacheDocument"
+          "path": "tooling/ci/shard-tests.ts",
+          "symbol": "ShardPlan"
         }
       },
       {
-        "name": "CachePolicyVerdict",
+        "name": "CompletenessVerdict",
         "link": {
-          "path": "tooling/ci/cache-config.ts",
-          "symbol": "CachePolicyVerdict"
+          "path": "tooling/ci/shard-tests.ts",
+          "symbol": "CompletenessVerdict"
         }
       }
     ],
     "arrows": [
       {
-        "name": "verifyCachePolicy",
-        "from": "CacheDocument",
-        "to": "CachePolicyVerdict",
+        "name": "verifyShardCompleteness",
+        "from": "ShardPlan",
+        "to": "CompletenessVerdict",
         "link": {
-          "path": "tooling/ci/cache-config.ts",
-          "symbol": "verifyCachePolicy"
+          "path": "tooling/ci/shard-tests.ts",
+          "symbol": "verifyShardCompleteness"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Exact structural equality on CachePolicyVerdict and ordered diagnostic strings.",
+    "equality": "Exact structural equality on CompletenessVerdict and sorted missing, extra, and duplicate file lists.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The pure cache policy checker declares no custom composition, functor, or monad."
+        "reason": "The pure shard completeness checker declares no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The pure cache policy checker declares no custom composition, functor, or monad."
+        "reason": "The pure shard completeness checker declares no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The pure cache policy checker declares no custom composition, functor, or monad."
+        "reason": "The pure shard completeness checker declares no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The pure cache policy checker declares no custom composition, functor, or monad."
+        "reason": "The pure shard completeness checker declares no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The pure cache policy checker declares no custom composition, functor, or monad."
+        "reason": "The pure shard completeness checker declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The pure cache policy checker declares no custom composition, functor, or monad."
+        "reason": "The pure shard completeness checker declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The pure cache policy checker declares no custom composition, functor, or monad."
+        "reason": "The pure shard completeness checker declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The pure cache policy checker declares no custom composition, functor, or monad."
+        "reason": "The pure shard completeness checker declares no custom composition, functor, or monad."
       }
     ],
-    "typedWitness": "tooling/ci/cache-config.test.ts"
+    "typedWitness": "tooling/ci/shard-tests.test.ts"
   },
   "abstraction": {
-    "hides": "YAML inspection of blobless checkouts, SHA-pinned cache actions, lockfile-keyed dependency caches, and secret-free cache keys and paths behind verifyCachePolicy.",
+    "hides": "Duration-balanced longest-processing-time sharding and exact set-equality completeness checks behind assignShards and verifyShardCompleteness.",
     "callersKnow": [
-      "verifyCachePolicy admits CI workflow and action YAML only when every checkout is blobless with fetch-depth 0, every cache action pins its SHA, dependency caches include node_modules and ~/.bun/install/cache keyed on bun.lock, and no secret or .env path appears."
+      "verifyShardCompleteness admits a sharded Gate run only when the union of all shards equals the full runnable test file set with no missing, duplicate, or extra files."
     ],
-    "deletionTest": "Deleting verifyCachePolicy lets a workflow edit cache .env files, unpin actions/cache, or switch to a shallow clone that breaks merge-base diffs.",
+    "deletionTest": "Deleting verifyShardCompleteness allows a shard matrix edit or file classification mistake to silently drop test files from CI.",
     "alternatives": [
       {
-        "name": "Cache only ~/.bun/install/cache without node_modules",
-        "rejectedBecause": "Caching node_modules alongside ~/.bun/install/cache lets warm runs verify installs in under 1 s while preserving lockfile-keyed cache isolation."
+        "name": "Count-based round-robin sharding without executed-file verification",
+        "rejectedBecause": "Count-based sharding clusters heavy database and schema-drift tests onto one shard and fails to verify executed coverage across shards."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/ci/cache-config.ts",
-          "symbol": "verifyCachePolicy"
+          "path": "tooling/ci/shard-tests.ts",
+          "symbol": "verifyShardCompleteness"
         },
-        "modelAction": "AdmitSafeCache"
+        "modelAction": "AdmitCompleteShards"
       },
       {
         "concrete": {
-          "path": "tooling/ci/cache-config.ts",
-          "symbol": "verifyCachePolicy"
+          "path": "tooling/ci/shard-tests.ts",
+          "symbol": "verifyShardCompleteness"
         },
-        "modelAction": "RejectSecretCache"
+        "modelAction": "RejectMissingFile"
       },
       {
         "concrete": {
-          "path": "tooling/ci/cache-config.ts",
-          "symbol": "verifyCachePolicy"
+          "path": "tooling/ci/shard-tests.ts",
+          "symbol": "verifyShardCompleteness"
         },
-        "modelAction": "RejectUnpinnedOrShallow"
+        "modelAction": "RejectDuplicateOrExtra"
       }
     ],
     "omitted": [
-      "Live GitHub Actions cache hit rates and warm setup durations are measured across real pull request runs."
+      "Live shard execution balance and GitHub Actions artifact transfer are measured across real pull request runs."
     ]
   },
   "model": {
-    "module": "formal/ci-caches/CachePolicy.tla",
-    "config": "formal/ci-caches/CachePolicy.cfg",
+    "module": "formal/ci-sharding/ShardCompleteness.tla",
+    "config": "formal/ci-sharding/ShardCompleteness.cfg",
     "dependencies": [],
     "bounds": [
-      "Four cache safety predicates (hasSecret, pinnedSha, bloblessClone, lockfileKeyed) and admission boolean."
+      "Three shard coverage defect flags (hasMissing, hasDuplicate, hasExtra) and admission boolean."
     ],
     "fairness": [],
-    "invariants": ["TypeOK", "AdmittedCacheIsSafe"],
+    "invariants": ["TypeOK", "AdmittedShardsAreComplete"],
     "properties": []
   },
   "negative": {
-    "file": "formal/ci-caches/CachePolicy.tla",
-    "action": "RejectSecretCache",
+    "file": "formal/ci-sharding/ShardCompleteness.tla",
+    "action": "RejectMissingFile",
     "original": "  /\\ admitted' = FALSE",
     "replacement": "  /\\ admitted' = TRUE",
-    "defect": "Admitting a cache configuration that references a secret or .env file violates AdmittedCacheIsSafe.",
+    "defect": "Admitting a sharded test run that misses a runnable test file violates AdmittedShardsAreComplete.",
     "expect": {
       "kind": "invariant",
-      "name": "AdmittedCacheIsSafe"
+      "name": "AdmittedShardsAreComplete"
     }
   },
   "limits": [
-    "Finite safety model verifies only static cache safety invariants; real hit rates and timings are measured on GitHub Actions."
+    "Finite safety model verifies static shard completeness invariants; real shard balance is measured on GitHub Actions."
   ]
 }

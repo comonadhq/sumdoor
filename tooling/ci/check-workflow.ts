@@ -4,14 +4,7 @@ export type CheckWorkflowVerdict =
   | { readonly ok: true; readonly parallelJobs: readonly string[] }
   | { readonly ok: false; readonly violations: readonly string[] };
 
-const REQUIRED_PARALLEL_JOBS = ["static", "build", "unit", "db-app", "db-schema"] as const;
-const DB_EXCLUDED_PACKAGES = ["@sumdoor/api", "@sumdoor/db", "@sumdoor/jobs-worker"] as const;
-const DB_EXCLUDED_TOOLING_FILES = [
-  "tooling/stack/schema-drift.test.ts",
-  "tooling/stack/db-types.test.ts",
-  "tooling/contract/mcp-handshake.test.ts",
-  "tooling/auth/mint-user.test.ts",
-] as const;
+const REQUIRED_PARALLEL_JOBS = ["static", "build", "unit", "db-test", "db-integrity"] as const;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -112,22 +105,27 @@ export function verifyCheckWorkflow(yamlText: WorkflowYaml): CheckWorkflowVerdic
     if (!cond.includes("always()") || !cond.includes("!cancelled()")) {
       violations.push("check aggregator must use always() && !cancelled()");
     }
-  }
-
-  const dbAppRuns = isRecord(jobs["db-app"]) ? stepRuns(jobs["db-app"]).join("\n") : "";
-  const dbSchemaRuns = isRecord(jobs["db-schema"]) ? stepRuns(jobs["db-schema"]).join("\n") : "";
-  const dbCombinedRuns = `${dbAppRuns}\n${dbSchemaRuns}`;
-
-  for (const pkg of DB_EXCLUDED_PACKAGES) {
-    if (!dbAppRuns.includes(`--filter=${pkg}`)) {
-      violations.push(`db-app must execute excluded DB package ${pkg}`);
+    const checkRuns = stepRuns(aggregator).join("\n");
+    if (!checkRuns.includes("tooling/ci/shard-tests.ts --verify-executed")) {
+      violations.push("check aggregator must verify every test file ran across shards");
     }
   }
 
-  for (const file of DB_EXCLUDED_TOOLING_FILES) {
-    if (!dbCombinedRuns.includes(file)) {
-      violations.push(`DB jobs must execute excluded tooling test file ${file}`);
-    }
+  const unitRuns = isRecord(jobs.unit) ? stepRuns(jobs.unit).join("\n") : "";
+  if (!unitRuns.includes("tooling/ci/shard-tests.ts --run --pool unit")) {
+    violations.push("unit job must run sharded unit pool via tooling/ci/shard-tests.ts");
+  }
+
+  const dbTestRuns = isRecord(jobs["db-test"]) ? stepRuns(jobs["db-test"]).join("\n") : "";
+  if (!dbTestRuns.includes("tooling/ci/shard-tests.ts --run --pool db")) {
+    violations.push("db-test job must run sharded db pool via tooling/ci/shard-tests.ts");
+  }
+
+  const dbIntegrityRuns = isRecord(jobs["db-integrity"])
+    ? stepRuns(jobs["db-integrity"]).join("\n")
+    : "";
+  if (!dbIntegrityRuns.includes("bun tooling/pg-tap.ts")) {
+    violations.push("db-integrity job must run pgTAP");
   }
 
   const staticJob = isRecord(jobs.static) ? jobs.static : undefined;
@@ -138,6 +136,7 @@ export function verifyCheckWorkflow(yamlText: WorkflowYaml): CheckWorkflowVerdic
     "change-proof",
     "lint",
     "test inventory",
+    "shard completeness",
     "parity:doors",
   ]) {
     const found = staticSteps.find((step) => step.name === requiredStep);

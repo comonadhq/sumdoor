@@ -81,12 +81,15 @@ describe("the toolchain the tests run on", () => {
         (step, idx) =>
           idx > setupSupabase &&
           typeof step.run === "string" &&
-          (step.run.includes("turbo test") || step.run.includes("bun test")),
+          (step.run.includes("turbo test") ||
+            step.run.includes("bun test") ||
+            step.run.includes("shard-tests.ts") ||
+            step.run.includes("pg-tap.ts")),
       );
       expect([name, firstDbTest]).not.toEqual([name, -1]);
       expect(setupSupabase).toBeLessThan(firstDbTest);
     }
-    expect(dbJobs.sort()).toEqual(["db-app", "db-schema"]);
+    expect(dbJobs.sort()).toEqual(["db-integrity", "db-test"]);
   });
 
   test("[control:CI-HOSTED-RUNNER] every workflow job under .github/workflows runs on ubuntu-latest", () => {

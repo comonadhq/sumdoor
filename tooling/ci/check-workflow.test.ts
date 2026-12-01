@@ -6,15 +6,15 @@ import { verifyCheckWorkflow } from "./check-workflow";
 const ROOT = resolve(import.meta.dir, "../..");
 
 describe("check.yml parallel workflow contract", () => {
-  test("[control:CI-PARALLEL-CHECK] real .github/workflows/check.yml satisfies parallel, concurrency, and coverage invariants", () => {
+  test("[control:CI-PARALLEL-CHECK] real .github/workflows/check.yml satisfies parallel, concurrency, and sharded coverage invariants", () => {
     const yaml = readFileSync(resolve(ROOT, ".github/workflows/check.yml"), "utf8");
     expect(verifyCheckWorkflow(yaml)).toEqual({
       ok: true,
-      parallelJobs: ["static", "build", "unit", "db-app", "db-schema"],
+      parallelJobs: ["static", "build", "unit", "db-test", "db-integrity"],
     });
   });
 
-  test("rejects unconditional cancel-in-progress, missing merge_group, dropped aggregator need, missing DB test file, and continue-on-error", () => {
+  test("rejects unconditional cancel-in-progress, missing merge_group, dropped aggregator need, missing shard verify, and continue-on-error", () => {
     const real = readFileSync(resolve(ROOT, ".github/workflows/check.yml"), "utf8");
 
     const cancelAll = real.replace(
@@ -35,23 +35,18 @@ describe("check.yml parallel workflow contract", () => {
     });
 
     const droppedNeed = real.replace(
-      "needs: [static, build, unit, db-app, db-schema]",
-      "needs: [static, build, unit, db-app]",
+      "needs: [static, build, unit, db-test, db-integrity]",
+      "needs: [static, build, unit, db-test]",
     );
     expect(verifyCheckWorkflow(droppedNeed)).toEqual({
       ok: false,
-      violations: ["check aggregator must need db-schema"],
+      violations: ["check aggregator must need db-integrity"],
     });
 
-    const droppedDbFile = real.replace(
-      "tooling/stack/schema-drift.test.ts",
-      "tooling/stack/other.test.ts",
-    );
-    expect(verifyCheckWorkflow(droppedDbFile)).toEqual({
+    const droppedVerify = real.replace("--verify-executed", "--skip-verify");
+    expect(verifyCheckWorkflow(droppedVerify)).toEqual({
       ok: false,
-      violations: [
-        "DB jobs must execute excluded tooling test file tooling/stack/schema-drift.test.ts",
-      ],
+      violations: ["check aggregator must verify every test file ran across shards"],
     });
 
     const withContinue = real.replace(
