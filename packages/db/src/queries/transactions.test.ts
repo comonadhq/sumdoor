@@ -488,6 +488,16 @@ describe("packages/db/src/queries/transactions.ts", () => {
           filters: { dateFrom: "2026-02-29" },
         }),
       ).rejects.toThrow(TransactionsQueryError);
+      await expect(
+        listTransactions(tx, personas.owner.spaceId, {
+          filters: { dateFrom: "2026-01-20", dateTo: "2026-01-10" },
+        }),
+      ).rejects.toThrow(/dateFrom must not be after dateTo/);
+      await expect(
+        listTransactions(tx, personas.owner.spaceId, {
+          filters: { amountMinMinor: -1000, amountMaxMinor: -5000 },
+        }),
+      ).rejects.toThrow(/amountMinMinor must not exceed amountMaxMinor/);
     });
   });
 
@@ -842,6 +852,26 @@ describe("packages/db/src/queries/transactions.ts", () => {
           filters: { accountId: seeded.accountId },
         });
         expect(punctOnly).toEqual({ items: [], nextCursor: null, matchMode: null });
+
+        const punctWithCursor = await searchTransactions(authTx, personas.owner.spaceId, {
+          query: "!!!",
+          filters: { accountId: seeded.accountId },
+          cursor: ftsFirst.nextCursor ?? undefined,
+        });
+        expect(punctWithCursor).toEqual({ items: [], nextCursor: null, matchMode: "fts" });
+
+        const trailingNul = await searchTransactions(authTx, personas.owner.spaceId, {
+          query: "waitrose\0",
+          filters: { accountId: seeded.accountId },
+        });
+        expect(trailingNul.matchMode).toBe("fts");
+        expect(trailingNul.items).toHaveLength(2);
+
+        const interiorNul = await searchTransactions(authTx, personas.owner.spaceId, {
+          query: "wait\0rose",
+          filters: { accountId: seeded.accountId },
+        });
+        expect(interiorNul.items).toEqual([]);
 
         const punctWithWords = await searchTransactions(authTx, personas.owner.spaceId, {
           query: "AT&T: shop!",

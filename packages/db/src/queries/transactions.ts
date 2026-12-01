@@ -80,7 +80,11 @@ export type ListTransactionsResult = {
   readonly nextCursor: string | null;
 };
 
-export type SearchMatchMode = "fts" | "trgm";
+const SEARCH_MATCH_MODES = ["fts", "trgm"] as const;
+const SEARCH_MATCH_MODE_SET = new Set<string>(SEARCH_MATCH_MODES);
+const UTF8_DECODER = new TextDecoder("utf-8", { fatal: true });
+
+export type SearchMatchMode = (typeof SEARCH_MATCH_MODES)[number];
 
 export type SearchTransactionsOptions = {
   readonly query: string;
@@ -89,11 +93,17 @@ export type SearchTransactionsOptions = {
   readonly limit?: number;
 };
 
-export type SearchTransactionsResult = {
-  readonly items: readonly TransactionRow[];
-  readonly nextCursor: string | null;
-  readonly matchMode: SearchMatchMode | null;
-};
+export type SearchTransactionsResult =
+  | {
+      readonly items: readonly TransactionRow[];
+      readonly nextCursor: string | null;
+      readonly matchMode: SearchMatchMode;
+    }
+  | {
+      readonly items: readonly [];
+      readonly nextCursor: null;
+      readonly matchMode: null;
+    };
 
 type ListCursorPayload = {
   readonly v: 1;
@@ -172,9 +182,13 @@ function parseRawCursorObject(cursor: unknown): Record<string, unknown> {
   ) {
     throw new TransactionsQueryError("invalid_cursor", "transactions query: malformed cursor");
   }
+  const bytes = Buffer.from(cursor, "base64url");
+  if (bytes.toString("base64url") !== cursor) {
+    throw new TransactionsQueryError("invalid_cursor", "transactions query: malformed cursor");
+  }
   let parsed: unknown;
   try {
-    parsed = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"));
+    parsed = JSON.parse(UTF8_DECODER.decode(bytes));
   } catch {
     throw new TransactionsQueryError("invalid_cursor", "transactions query: malformed cursor");
   }
@@ -189,6 +203,9 @@ function decodeListCursor(cursor: string): ListCursorPayload {
   const keys = Object.keys(parsed);
   if (
     keys.length !== 3 ||
+    !Object.hasOwn(parsed, "v") ||
+    !Object.hasOwn(parsed, "d") ||
+    !Object.hasOwn(parsed, "i") ||
     parsed.v !== 1 ||
     typeof parsed.d !== "string" ||
     !isCalendarDate(parsed.d) ||
@@ -200,17 +217,25 @@ function decodeListCursor(cursor: string): ListCursorPayload {
   return { v: 1, d: parsed.d, i: parsed.i.toLowerCase() };
 }
 
+function isSearchMatchMode(value: unknown): value is SearchMatchMode {
+  return typeof value === "string" && SEARCH_MATCH_MODE_SET.has(value);
+}
+
 function decodeSearchCursor(cursor: string): SearchCursorPayload {
   const parsed = parseRawCursorObject(cursor);
   const keys = Object.keys(parsed);
   if (
     keys.length !== 4 ||
+    !Object.hasOwn(parsed, "v") ||
+    !Object.hasOwn(parsed, "d") ||
+    !Object.hasOwn(parsed, "i") ||
+    !Object.hasOwn(parsed, "m") ||
     parsed.v !== 1 ||
     typeof parsed.d !== "string" ||
     !isCalendarDate(parsed.d) ||
     typeof parsed.i !== "string" ||
     !UUID_PATTERN.test(parsed.i) ||
-    (parsed.m !== "fts" && parsed.m !== "trgm")
+    !isSearchMatchMode(parsed.m)
   ) {
     throw new TransactionsQueryError("invalid_cursor", "transactions query: invalid search cursor");
   }
@@ -230,6 +255,12 @@ function buildFilterConditions(spaceId: string, filters: TransactionFilters | un
   const conditions: SQL[] = [];
   if (filters === undefined) {
     return conditions;
+  }
+  if (!isRecord(filters)) {
+    throw new TransactionsQueryError(
+      "invalid_filter",
+      "transactions query: filters must be an object",
+    );
   }
 
   if (filters.accountId !== undefined) {
@@ -282,13 +313,21 @@ function buildFilterConditions(spaceId: string, filters: TransactionFilters | un
     const importBatchId = assertUuid(filters.importBatchId, "invalid_filter", "importBatchId");
     conditions.push(eq(transactions.importBatchId, importBatchId));
   }
+  let validDateFrom: string | undefined;
   if (filters.dateFrom !== undefined) {
-    const dateFrom = assertCalendarDate(filters.dateFrom, "dateFrom");
-    conditions.push(gte(transactions.effectiveDate, dateFrom));
+    validDateFrom = assertCalendarDate(filters.dateFrom, "dateFrom");
+    conditions.push(gte(transactions.effectiveDate, validDateFrom));
   }
+  let validDateTo: string | undefined;
   if (filters.dateTo !== undefined) {
-    const dateTo = assertCalendarDate(filters.dateTo, "dateTo");
-    conditions.push(lte(transactions.effectiveDate, dateTo));
+    validDateTo = assertCalendarDate(filters.dateTo, "dateTo");
+    conditions.push(lte(transactions.effectiveDate, validDateTo));
+  }
+  if (validDateFrom !== undefined && validDateTo !== undefined && validDateFrom > validDateTo) {
+    throw new TransactionsQueryError(
+      "invalid_filter",
+      "transactions query: dateFrom must not be after dateTo",
+    );
   }
   if (filters.amountMinMinor !== undefined) {
     minorUnitsToDriver(filters.amountMinMinor);
@@ -297,6 +336,16 @@ function buildFilterConditions(spaceId: string, filters: TransactionFilters | un
   if (filters.amountMaxMinor !== undefined) {
     minorUnitsToDriver(filters.amountMaxMinor);
     conditions.push(lte(transactions.amountMinor, filters.amountMaxMinor));
+  }
+  if (
+    filters.amountMinMinor !== undefined &&
+    filters.amountMaxMinor !== undefined &&
+    filters.amountMinMinor > filters.amountMaxMinor
+  ) {
+    throw new TransactionsQueryError(
+      "invalid_filter",
+      "transactions query: amountMinMinor must not exceed amountMaxMinor",
+    );
   }
 
   return conditions;
@@ -327,6 +376,12 @@ function assembleWhereClause(
 }
 
 function prepareListTransactionsQuery(db: Db, spaceId: string, options: ListTransactionsOptions) {
+  if (!isRecord(options)) {
+    throw new TransactionsQueryError(
+      "invalid_filter",
+      "transactions query: options must be an object",
+    );
+  }
   const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
   const limit = resolveLimit(options.limit);
   const cursor = options.cursor === undefined ? undefined : decodeListCursor(options.cursor);
@@ -530,6 +585,12 @@ export async function searchTransactions(
   spaceId: string,
   options: SearchTransactionsOptions,
 ): Promise<SearchTransactionsResult> {
+  if (!isRecord(options)) {
+    throw new TransactionsQueryError(
+      "invalid_filter",
+      "transactions query: options must be an object",
+    );
+  }
   const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
   if (typeof options.query !== "string") {
     throw new TransactionsQueryError(
@@ -541,9 +602,11 @@ export async function searchTransactions(
   const cursor = options.cursor === undefined ? undefined : decodeSearchCursor(options.cursor);
   const filterConditions = buildFilterConditions(validSpaceId, options.filters);
 
-  const sanitizedQuery = options.query.replaceAll("\0", "").trim();
+  const sanitizedQuery = options.query.replaceAll("\0", " ").trim();
   if (!LETTER_OR_DIGIT_PATTERN.test(sanitizedQuery)) {
-    return { items: [], nextCursor: null, matchMode: null };
+    return cursor === undefined
+      ? { items: [], nextCursor: null, matchMode: null }
+      : { items: [], nextCursor: null, matchMode: cursor.m };
   }
 
   if (cursor !== undefined) {
