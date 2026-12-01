@@ -30,6 +30,9 @@ jobs:
   changes:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
     outputs:
       is_migrate_pr: ${{ steps.resolve.outputs.is_migrate_pr }}
       migrations: ${{ steps.resolve.outputs.migrations }}
@@ -50,11 +53,32 @@ jobs:
         if: ${{ github.event_name == 'push' }}
         with:
           fetch-depth: 0
+      # Diff cumulatively from the last successful production.yml push run on main so a pending
+      # push replaced by GitHub concurrency (or an earlier failed run) never drops a deploy.
+      - name: resolve cumulative diff base
+        id: diff_base
+        if: ${{ github.event_name == 'push' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          runs_json=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/production.yml/runs?branch=main&event=push&status=success&per_page=100")
+          best=""
+          while IFS= read -r sha; do
+            [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || continue
+            [ "$sha" = "$GITHUB_SHA" ] && continue
+            git merge-base --is-ancestor "$sha" "$GITHUB_SHA" 2>/dev/null || continue
+            if [ -z "$best" ] || git merge-base --is-ancestor "$best" "$sha" 2>/dev/null; then
+              best="$sha"
+            fi
+          done < <(jq -r '.workflow_runs[] | select(.path == ".github/workflows/production.yml" and .status == "completed" and .conclusion == "success") | .head_sha' <<<"$runs_json")
+          echo "base_sha=${best}" >> "$GITHUB_OUTPUT"
       - name: filter changed paths
         id: filter
         if: ${{ github.event_name == 'push' }}
         uses: dorny/paths-filter@de90cc6fb38fc0963ad72b210f1f284cd68cea36 # v3.0.2
         with:
+          base: ${{ steps.diff_base.outputs.base_sha }}
           filters: |
             migrations:
               - 'packages/supabase/supabase/migrations/**'

@@ -288,11 +288,20 @@ describe("[control:V-production-workflow] .github/workflows/production.yml contr
 
   test("paths-filter lists production.yml on every target, ignores docs-only pushes, and isolates migrations from app deploys", () => {
     const changes = isRecord(jobs.changes) ? jobs.changes : {};
+    const changesPerms = isRecord(changes.permissions) ? changes.permissions : {};
+    expect(changesPerms.actions).toBe("read");
     const steps = Array.isArray(changes.steps) ? changes.steps.filter(isRecord) : [];
+    const diffBaseStep = steps.find((s) => s.id === "diff_base");
+    const diffBaseRun = typeof diffBaseStep?.run === "string" ? diffBaseStep.run : "";
+    expect(diffBaseRun).toContain(
+      "actions/workflows/production.yml/runs?branch=main&event=push&status=success",
+    );
+    expect(diffBaseRun).toContain("git merge-base --is-ancestor");
     const filterStep = steps.find(
       (s) => typeof s.uses === "string" && s.uses.startsWith("dorny/paths-filter@"),
     );
     const withBlock = filterStep && isRecord(filterStep.with) ? filterStep.with : {};
+    expect(withBlock.base).toBe(["$", "{{ steps.diff_base.outputs.base_sha }}"].join(""));
     const filtersYaml = typeof withBlock.filters === "string" ? withBlock.filters : "";
     const parsedFilters: unknown = Bun.YAML.parse(filtersYaml);
     const filters = isRecord(parsedFilters) ? parsedFilters : {};
