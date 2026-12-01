@@ -496,6 +496,145 @@ describe("packages/db/src/queries/events.ts", () => {
     expect(irreversibleFirst[0]?.payload.lockedFields).toEqual(["notes"]);
   });
 
+  test("handles matching groupId, Object.prototype extra payload keys, mixed set+delta tag chains, and lock removal", () => {
+    const txnId = "11111111-1111-4111-8111-111111111111";
+
+    const sameGroup = joinTransactionUpdatedEvents([
+      buildTransactionUpdatedEvent({
+        transactionId: txnId,
+        diff: [{ field: "notes", old: "a", new: "b" }],
+        lockedFields: [],
+        undo: {
+          transactionId: txnId,
+          columns: { before: { notes: "a" }, after: { notes: "b" } },
+        },
+        groupId: "g-same",
+      }),
+      buildTransactionUpdatedEvent({
+        transactionId: txnId,
+        diff: [{ field: "notes", old: "b", new: "c" }],
+        lockedFields: [],
+        undo: {
+          transactionId: txnId,
+          columns: { before: { notes: "b" }, after: { notes: "c" } },
+        },
+        groupId: "g-same",
+      }),
+    ]);
+    expect(sameGroup[0]?.groupId).toBe("g-same");
+
+    const nullThenGroup = joinTransactionUpdatedEvents([
+      buildTransactionUpdatedEvent({
+        transactionId: txnId,
+        diff: [{ field: "notes", old: "a", new: "b" }],
+        lockedFields: [],
+        undo: null,
+        groupId: null,
+      }),
+      buildTransactionUpdatedEvent({
+        transactionId: txnId,
+        diff: [{ field: "notes", old: "b", new: "c" }],
+        lockedFields: [],
+        undo: null,
+        groupId: "g-after-null",
+      }),
+    ]);
+    expect(nullThenGroup[0]?.groupId).toBe("g-after-null");
+
+    const groupThenNull = joinTransactionUpdatedEvents([
+      buildTransactionUpdatedEvent({
+        transactionId: txnId,
+        diff: [{ field: "notes", old: "a", new: "b" }],
+        lockedFields: [],
+        undo: null,
+        groupId: "g-before-null",
+      }),
+      buildTransactionUpdatedEvent({
+        transactionId: txnId,
+        diff: [{ field: "notes", old: "b", new: "c" }],
+        lockedFields: [],
+        undo: null,
+        groupId: null,
+      }),
+    ]);
+    expect(groupThenNull[0]?.groupId).toBe("g-before-null");
+
+    const protoExtraJoined = joinTransactionUpdatedEvents([
+      {
+        event: "transaction.updated",
+        keyParts: [txnId],
+        payload: {
+          transactionId: txnId,
+          diff: [{ field: "notes", old: "a", new: "b" }],
+          lockedFields: [],
+          chatId: "chat-shared",
+          toString: "safe-value",
+          constructor: "v1",
+        },
+        undo: null,
+      },
+      {
+        event: "transaction.updated",
+        keyParts: [txnId],
+        payload: {
+          transactionId: txnId,
+          diff: [{ field: "notes", old: "b", new: "c" }],
+          lockedFields: [],
+          chatId: "chat-shared",
+          toString: "safe-value",
+          constructor: "v1",
+        },
+        undo: null,
+      },
+    ]);
+    expect(protoExtraJoined[0]?.payload.chatId).toBe("chat-shared");
+    expect(
+      Object.getOwnPropertyDescriptor(protoExtraJoined[0]?.payload ?? {}, "toString")?.value,
+    ).toBe("safe-value");
+    expect(
+      Object.getOwnPropertyDescriptor(protoExtraJoined[0]?.payload ?? {}, "constructor")?.value,
+    ).toBe("v1");
+
+    const setThenDetach = joinTransactionUpdatedEvents([
+      buildTransactionUpdatedEvent({
+        transactionId: txnId,
+        diff: [{ field: "tags", old: ["t-1"], new: ["t-2"] }],
+        lockedFields: [],
+        undo: { transactionId: txnId, tags: { op: "set", before: ["t-1"], after: ["t-2"] } },
+      }),
+      buildTransactionUpdatedEvent({
+        transactionId: txnId,
+        diff: [{ field: "tags", old: ["t-2"], new: ["t-2", "t-3"] }],
+        lockedFields: [],
+        undo: { transactionId: txnId, tags: { op: "detach", tagIds: ["t-3"] } },
+      }),
+    ]);
+    expect(setThenDetach[0]?.undo).toEqual({
+      op: "transaction.revert",
+      transactionId: txnId,
+      tags: { op: "set", before: ["t-1"], after: ["t-2", "t-3"] },
+    });
+
+    const lockRemoved = joinTransactionUpdatedEvents([
+      buildTransactionUpdatedEvent({
+        transactionId: txnId,
+        diff: [{ field: "tags", old: [], new: ["t-1"] }],
+        lockedFields: ["notes"],
+        undo: { transactionId: txnId, tags: { op: "detach", tagIds: ["t-1"] } },
+      }),
+      buildTransactionUpdatedEvent({
+        transactionId: txnId,
+        diff: [{ field: "locked_fields", old: ["notes"], new: [] }],
+        lockedFields: [],
+        undo: {
+          transactionId: txnId,
+          columns: { before: { locked_fields: ["notes"] }, after: { locked_fields: [] } },
+        },
+      }),
+    ]);
+    expect(lockRemoved[0]?.payload.lockedFields).toEqual([]);
+  });
+
   test("refuses conflicting groupIds and malformed transaction.updated events with exact error codes", () => {
     const txnId = "11111111-1111-4111-8111-111111111111";
 
@@ -944,6 +1083,208 @@ describe("packages/db/src/queries/events.ts", () => {
             },
             undo: null,
           },
+        ]),
+      "invalid_transaction_event",
+    );
+
+    expectJoinErrorCode(
+      () => Reflect.apply(buildTransactionUpdatedEvent, undefined, [null]),
+      "invalid_input",
+    );
+
+    expectJoinErrorCode(
+      () =>
+        Reflect.apply(buildTransactionUpdatedEvent, undefined, [
+          {
+            transactionId: txnId,
+            diff: [{ field: "notes", old: null, new: "a" }],
+            lockedFields: [],
+            undo: {
+              transactionId: txnId,
+              columns: { before: { notes: null }, after: { notes: "a" } },
+              extraFacet: { foo: 1 },
+            },
+          },
+        ]),
+      "invalid_transaction_event",
+    );
+
+    expectJoinErrorCode(
+      () =>
+        joinTransactionUpdatedEvents([
+          {
+            event: "transaction.updated",
+            keyParts: [txnId],
+            payload: {
+              transactionId: txnId,
+              diff: [
+                { field: "notes", old: "v1", new: "v2" },
+                { field: "notes", old: "v99", new: "v3" },
+              ],
+              lockedFields: [],
+            },
+            undo: null,
+          },
+        ]),
+      "invalid_transaction_event",
+    );
+
+    expectJoinErrorCode(
+      () =>
+        joinTransactionUpdatedEvents([
+          buildTransactionUpdatedEvent({
+            transactionId: txnId,
+            diff: [{ field: "notes", old: "v1", new: "v2" }],
+            lockedFields: [],
+            undo: {
+              transactionId: txnId,
+              columns: { before: { notes: "v1" }, after: { notes: "v2" } },
+            },
+          }),
+          buildTransactionUpdatedEvent({
+            transactionId: txnId,
+            diff: [{ field: "notes", old: "v2", new: "v3" }],
+            lockedFields: [],
+            undo: {
+              transactionId: txnId,
+              columns: { before: { notes: "v99" }, after: { notes: "v3" } },
+            },
+          }),
+        ]),
+      "invalid_transaction_event",
+    );
+
+    const splitA = {
+      id: "aaaa1111-1111-4111-8111-111111111111",
+      amountMinor: -500,
+      currency: "GBP",
+      categoryId: null,
+      flowType: "uncategorised",
+      note: "a",
+    } as const;
+    const splitB = {
+      id: "bbbb1111-1111-4111-8111-111111111111",
+      amountMinor: -500,
+      currency: "GBP",
+      categoryId: null,
+      flowType: "essential_regular",
+      note: "b",
+    } as const;
+    expectJoinErrorCode(
+      () =>
+        joinTransactionUpdatedEvents([
+          buildTransactionUpdatedEvent({
+            transactionId: txnId,
+            diff: [{ field: "splits", old: [], new: [splitA] }],
+            lockedFields: [],
+            undo: { transactionId: txnId, splits: { before: [], after: [splitA] } },
+          }),
+          buildTransactionUpdatedEvent({
+            transactionId: txnId,
+            diff: [{ field: "splits", old: [splitA], new: [splitB] }],
+            lockedFields: [],
+            undo: { transactionId: txnId, splits: { before: [splitB], after: [] } },
+          }),
+        ]),
+      "invalid_transaction_event",
+    );
+
+    expectJoinErrorCode(
+      () =>
+        joinTransactionUpdatedEvents([
+          buildTransactionUpdatedEvent({
+            transactionId: txnId,
+            diff: [{ field: "tags", old: [], new: ["t-1"] }],
+            lockedFields: [],
+            undo: { transactionId: txnId, tags: { op: "set", before: [], after: ["t-1"] } },
+          }),
+          buildTransactionUpdatedEvent({
+            transactionId: txnId,
+            diff: [{ field: "tags", old: ["t-1"], new: ["t-1"] }],
+            lockedFields: [],
+            undo: { transactionId: txnId, tags: { op: "detach", tagIds: ["t-1"] } },
+          }),
+        ]),
+      "invalid_transaction_event",
+    );
+
+    expectJoinErrorCode(
+      () =>
+        joinTransactionUpdatedEvents([
+          buildTransactionUpdatedEvent({
+            transactionId: txnId,
+            diff: [{ field: "tags", old: [], new: ["t-1"] }],
+            lockedFields: [],
+            undo: { transactionId: txnId, tags: { op: "detach", tagIds: ["t-1"] } },
+          }),
+          buildTransactionUpdatedEvent({
+            transactionId: txnId,
+            diff: [{ field: "tags", old: ["t-1"], new: ["t-1"] }],
+            lockedFields: [],
+            undo: { transactionId: txnId, tags: { op: "detach", tagIds: ["t-1"] } },
+          }),
+          buildTransactionUpdatedEvent({
+            transactionId: txnId,
+            diff: [{ field: "tags", old: ["t-1"], new: [] }],
+            lockedFields: [],
+            undo: { transactionId: txnId, tags: { op: "attach", tagIds: ["t-1"] } },
+          }),
+        ]),
+      "invalid_transaction_event",
+    );
+
+    expectJoinErrorCode(
+      () =>
+        joinTransactionUpdatedEvents([
+          buildTransactionUpdatedEvent({
+            transactionId: txnId,
+            diff: [{ field: "notes", old: "a", new: "b" }],
+            lockedFields: [],
+            undo: { transactionId: txnId, tags: { op: "detach", tagIds: ["t-1"] } },
+          }),
+          buildTransactionUpdatedEvent({
+            transactionId: txnId,
+            diff: [{ field: "notes", old: "b", new: "c" }],
+            lockedFields: [],
+            undo: { transactionId: txnId, tags: { op: "attach", tagIds: ["t-1"] } },
+          }),
+        ]),
+      "invalid_transaction_event",
+    );
+
+    expectJoinErrorCode(
+      () =>
+        joinTransactionUpdatedEvents([
+          buildTransactionUpdatedEvent({
+            transactionId: txnId,
+            diff: [
+              {
+                field: "attachments",
+                old: null,
+                new: { id: "att-1", path: "s/a.pdf", kind: "receipt" },
+              },
+            ],
+            lockedFields: [],
+            undo: {
+              transactionId: txnId,
+              attachments: { remove: [{ id: "att-1", path: "s/a.pdf", kind: "receipt" }] },
+            },
+          }),
+          buildTransactionUpdatedEvent({
+            transactionId: txnId,
+            diff: [
+              {
+                field: "attachments",
+                old: null,
+                new: { id: "att-1", path: "s/b.pdf", kind: "invoice" },
+              },
+            ],
+            lockedFields: [],
+            undo: {
+              transactionId: txnId,
+              attachments: { remove: [{ id: "att-1", path: "s/b.pdf", kind: "invoice" }] },
+            },
+          }),
         ]),
       "invalid_transaction_event",
     );
