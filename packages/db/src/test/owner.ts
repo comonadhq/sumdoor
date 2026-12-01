@@ -4,12 +4,7 @@ import postgres from "postgres";
 import type { Db } from "../queries/db";
 import * as schema from "../schema";
 import { DATABASE_URL } from "./database";
-import {
-  PERSONA_EMAILS,
-  type PersonaName,
-  type SeededPersona,
-  type SeededPersonas,
-} from "./roles";
+import { PERSONA_EMAILS, type PersonaName, type SeededPersona, type SeededPersonas } from "./roles";
 
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1", "[::1]"]);
 

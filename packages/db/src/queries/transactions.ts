@@ -19,6 +19,7 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 const CURRENCY_PATTERN = /^[A-Za-z]{3}$/;
 const BASE64URL_PATTERN = /^[A-Za-z0-9_-]+$/;
+const MAX_CURSOR_LENGTH = 512;
 const LETTER_OR_DIGIT_PATTERN = /[\p{L}\p{N}]/u;
 
 const STATUS_SET = new Set<string>(TRANSACTION_STATUSES);
@@ -124,8 +125,9 @@ function isCalendarDate(value: string): boolean {
   const year = Number(match[1]);
   const month = Number(match[2]);
   const day = Number(match[3]);
-  if (month < 1 || month > 12 || day < 1 || day > 31) return false;
-  const probe = new Date(Date.UTC(year, month - 1, day));
+  if (year < 1 || month < 1 || month > 12 || day < 1 || day > 31) return false;
+  const probe = new Date(0);
+  probe.setUTCFullYear(year, month - 1, day);
   return (
     probe.getUTCFullYear() === year &&
     probe.getUTCMonth() === month - 1 &&
@@ -161,7 +163,13 @@ function encodeCursor(payload: ListCursorPayload | SearchCursorPayload): string 
 }
 
 function parseRawCursorObject(cursor: unknown): Record<string, unknown> {
-  if (typeof cursor !== "string" || cursor.length === 0 || !BASE64URL_PATTERN.test(cursor)) {
+  if (
+    typeof cursor !== "string" ||
+    cursor.length === 0 ||
+    cursor.length > MAX_CURSOR_LENGTH ||
+    cursor.length % 4 === 1 ||
+    !BASE64URL_PATTERN.test(cursor)
+  ) {
     throw new TransactionsQueryError("invalid_cursor", "transactions query: malformed cursor");
   }
   let parsed: unknown;
@@ -210,7 +218,7 @@ function decodeSearchCursor(cursor: string): SearchCursorPayload {
 }
 
 function combineAnd(conditions: readonly [SQL, ...SQL[]]): SQL {
-  return sql.join(conditions, sql` and `);
+  return sql.join([...conditions], sql` and `);
 }
 
 /** Single source of truth for the Ledger hiding rule: excludes merged, superseded, and removed rows while keeping excluded rows (ADR 0014 D4, D7). */
@@ -298,14 +306,12 @@ function keysetCondition(cursor: { readonly d: string; readonly i: string }): SQ
   return sql`(${transactions.effectiveDate}, ${transactions.id}) < (${cursor.d}::date, ${cursor.i}::uuid)`;
 }
 
-function buildListConditions(
-  spaceId: string,
-  filters: TransactionFilters | undefined,
+function assembleWhereClause(
+  validSpaceId: string,
+  filterConditions: readonly SQL[],
   cursor: { readonly d: string; readonly i: string } | undefined,
   extraPredicate?: SQL,
 ): SQL {
-  const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
-  const filterConditions = buildFilterConditions(validSpaceId, filters);
   const all: [SQL, ...SQL[]] = [
     eq(transactions.spaceId, validSpaceId),
     visibleTransactionsWhere(),
@@ -320,15 +326,14 @@ function buildListConditions(
   return combineAnd(all);
 }
 
-/** Builds the exact Drizzle select query used by `listTransactions` (also used by EXPLAIN plan checks). */
-export function buildListTransactionsQuery(
+function buildPreparedListQuery(
   db: Db,
-  spaceId: string,
-  options: ListTransactionsOptions = {},
+  validSpaceId: string,
+  filterConditions: readonly SQL[],
+  cursor: ListCursorPayload | undefined,
+  limit: number,
 ) {
-  const limit = resolveLimit(options.limit);
-  const cursor = options.cursor === undefined ? undefined : decodeListCursor(options.cursor);
-  const whereClause = buildListConditions(spaceId, options.filters, cursor);
+  const whereClause = assembleWhereClause(validSpaceId, filterConditions, cursor);
   return db
     .select()
     .from(transactions)
@@ -337,14 +342,30 @@ export function buildListTransactionsQuery(
     .limit(limit + 1);
 }
 
+/** Builds the exact Drizzle select query used by `listTransactions` (also used by EXPLAIN plan checks). */
+export function buildListTransactionsQuery(
+  db: Db,
+  spaceId: string,
+  options: ListTransactionsOptions = {},
+) {
+  const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
+  const limit = resolveLimit(options.limit);
+  const cursor = options.cursor === undefined ? undefined : decodeListCursor(options.cursor);
+  const filterConditions = buildFilterConditions(validSpaceId, options.filters);
+  return buildPreparedListQuery(db, validSpaceId, filterConditions, cursor, limit);
+}
+
 /** Lists visible Transactions of one Space ordered by `(effective_date, id)` descending with an opaque keyset cursor (ADR 0004 D2, ADR 0012 D3). */
 export async function listTransactions(
   db: Db,
   spaceId: string,
   options: ListTransactionsOptions = {},
 ): Promise<ListTransactionsResult> {
+  const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
   const limit = resolveLimit(options.limit);
-  const rows = await buildListTransactionsQuery(db, spaceId, options);
+  const cursor = options.cursor === undefined ? undefined : decodeListCursor(options.cursor);
+  const filterConditions = buildFilterConditions(validSpaceId, options.filters);
+  const rows = await buildPreparedListQuery(db, validSpaceId, filterConditions, cursor, limit);
   const hasMore = rows.length > limit;
   const items = hasMore ? rows.slice(0, limit) : rows;
   const last = items[items.length - 1];
@@ -355,7 +376,7 @@ export async function listTransactions(
   return { items, nextCursor };
 }
 
-/** Reads one visible Transaction of a Space together with its Splits, Tags, and Attachments via core selects (DS-107). */
+/** Reads one visible Transaction of a Space together with its Splits, Tags, and Attachments via core selects. */
 export async function getTransactionById(
   db: Db,
   spaceId: string,
@@ -439,8 +460,8 @@ function trigramFallbackPredicate(query: string): SQL {
 
 async function runSearchPage(
   db: Db,
-  spaceId: string,
-  filters: TransactionFilters | undefined,
+  validSpaceId: string,
+  filterConditions: readonly SQL[],
   cursor: SearchCursorPayload | undefined,
   limit: number,
   mode: SearchMatchMode,
@@ -448,7 +469,7 @@ async function runSearchPage(
 ): Promise<{ readonly items: readonly TransactionRow[]; readonly nextCursor: string | null }> {
   const predicate =
     mode === "fts" ? ftsSearchPredicate(trimmedQuery) : trigramFallbackPredicate(trimmedQuery);
-  const whereClause = buildListConditions(spaceId, filters, cursor, predicate);
+  const whereClause = assembleWhereClause(validSpaceId, filterConditions, cursor, predicate);
   const rows = await db
     .select()
     .from(transactions)
@@ -465,46 +486,49 @@ async function runSearchPage(
   return { items, nextCursor };
 }
 
-/** Searches visible Transactions of one Space via FTS on `util.generate_transactions_fts()` with a pg_trgm word-similarity fallback on `raw_description` (ADR 0014 D3, Open question 20). */
+/** Searches visible Transactions of one Space via FTS on `util.generate_transactions_fts()` with a pg_trgm word-similarity fallback on `raw_description` (ADR 0014 D3). */
 export async function searchTransactions(
   db: Db,
   spaceId: string,
   options: SearchTransactionsOptions,
 ): Promise<SearchTransactionsResult> {
-  assertUuid(spaceId, "invalid_space_id", "spaceId");
+  const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
   if (typeof options.query !== "string") {
-    throw new TransactionsQueryError("invalid_filter", "transactions query: query must be a string");
+    throw new TransactionsQueryError(
+      "invalid_filter",
+      "transactions query: query must be a string",
+    );
   }
   const limit = resolveLimit(options.limit);
   const cursor = options.cursor === undefined ? undefined : decodeSearchCursor(options.cursor);
-  buildFilterConditions(spaceId.toLowerCase(), options.filters);
+  const filterConditions = buildFilterConditions(validSpaceId, options.filters);
 
-  const trimmedQuery = options.query.trim();
-  if (!LETTER_OR_DIGIT_PATTERN.test(trimmedQuery)) {
+  const sanitizedQuery = options.query.replaceAll("\0", "").trim();
+  if (!LETTER_OR_DIGIT_PATTERN.test(sanitizedQuery)) {
     return { items: [], nextCursor: null, matchMode: null };
   }
 
   if (cursor !== undefined) {
     const page = await runSearchPage(
       db,
-      spaceId,
-      options.filters,
+      validSpaceId,
+      filterConditions,
       cursor,
       limit,
       cursor.m,
-      trimmedQuery,
+      sanitizedQuery,
     );
     return { items: page.items, nextCursor: page.nextCursor, matchMode: cursor.m };
   }
 
   const ftsPage = await runSearchPage(
     db,
-    spaceId,
-    options.filters,
+    validSpaceId,
+    filterConditions,
     undefined,
     limit,
     "fts",
-    trimmedQuery,
+    sanitizedQuery,
   );
   if (ftsPage.items.length > 0) {
     return { items: ftsPage.items, nextCursor: ftsPage.nextCursor, matchMode: "fts" };
@@ -512,12 +536,12 @@ export async function searchTransactions(
 
   const trgmPage = await runSearchPage(
     db,
-    spaceId,
-    options.filters,
+    validSpaceId,
+    filterConditions,
     undefined,
     limit,
     "trgm",
-    trimmedQuery,
+    sanitizedQuery,
   );
   if (trgmPage.items.length > 0) {
     return { items: trgmPage.items, nextCursor: trgmPage.nextCursor, matchMode: "trgm" };
