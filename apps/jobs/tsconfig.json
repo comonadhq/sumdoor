@@ -1,4 +1,4 @@
 {
-  "extends": "@nech/tsconfig/bun.json",
+  "extends": "@sumdoor/tsconfig/bun.json",
   "include": ["src", "trigger.config.ts"]
 }

@@ -1,11 +1,11 @@
-import type { Database } from "@nech/db";
+import type { Database } from "@sumdoor/db";
 import {
   isJsonMediaType,
   isToolDisabled,
   type McpToolCallEvent,
   principalHoldsDescriptorScope,
   validateMcpHostAndOrigin,
-} from "@nech/mcp";
+} from "@sumdoor/mcp";
 import { Hono } from "hono";
 import { type DoorError, refusal } from "../../api/errors";
 import type { Door } from "../../api/registry";
@@ -17,8 +17,8 @@ import { type AuthVariables, bearerAuth } from "../middleware/auth";
 import { bearerChallenge } from "./well-known";
 
 type McpEnv = Readonly<{
-  NECH_CORS_ORIGINS?: string | undefined;
-  NECH_ENCRYPTION_KEY?: string | undefined;
+  SUMDOOR_CORS_ORIGINS?: string | undefined;
+  SUMDOOR_ENCRYPTION_KEY?: string | undefined;
   NODE_ENV?: string | undefined;
   PORT?: string | undefined;
 }>;
@@ -149,7 +149,7 @@ export function mcpRouter(deps: {
     database: deps.database,
     router: deps.router,
     doors: deps.doors,
-    encryptionKey: deps.env.NECH_ENCRYPTION_KEY,
+    encryptionKey: deps.env.SUMDOOR_ENCRYPTION_KEY,
     onToolCalled: deps.onToolCalled,
     now: deps.now,
   });

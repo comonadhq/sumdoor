@@ -22,7 +22,7 @@ describe("portFrom", () => {
   );
 });
 
-const UNOPENED_DATABASE = "postgresql://nech_api@127.0.0.1:1/postgres";
+const UNOPENED_DATABASE = "postgresql://sumdoor_api@127.0.0.1:1/postgres";
 
 // The entry module reads PORT once, at import, so each case imports it in a fresh process
 // (AGENTS.md §9, the boot-assertion row).

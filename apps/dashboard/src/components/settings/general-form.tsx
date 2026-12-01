@@ -1,8 +1,8 @@
 "use client";
 
-import { Button } from "@nech/ui/components/button";
-import { Input } from "@nech/ui/components/input";
-import { Label } from "@nech/ui/components/label";
+import { Button } from "@sumdoor/ui/components/button";
+import { Input } from "@sumdoor/ui/components/input";
+import { Label } from "@sumdoor/ui/components/label";
 import {
   Select,
   SelectContent,
@@ -10,7 +10,7 @@ import {
   SelectLabel,
   SelectTrigger,
   SelectValue,
-} from "@nech/ui/components/select";
+} from "@sumdoor/ui/components/select";
 import { useMutation } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";

@@ -4,7 +4,7 @@ The spine removes test cases that cannot fail for a real defect.
 Source: the read-only test audit of 2026-11-13 at 71e73e7, and the review of each listed case in the PR body.
 
 [criterion:CUT-caught] Each removed case can fail for no defect, or it fails only for a defect class that a named remaining test also catches.
-[criterion:CUT-kept] A listed case stays when no other test fails for its plausible defect, or when a record of Nech names it.
+[criterion:CUT-kept] A listed case stays when no other test fails for its plausible defect, or when a record of Sumdoor names it.
 [criterion:CUT-log] DZ-98 records the owner's decision as a §1 row with the decider `owner`.
 
 The largest removed class is the shape pins of the pgTAP files: `has_table`, `columns_are`, the column types, nullability, defaults and primary keys.

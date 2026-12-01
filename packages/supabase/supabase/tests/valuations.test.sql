@@ -2,8 +2,8 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = extensions, public;
-grant usage on schema extensions to nech_api;
-grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
+grant usage on schema extensions to sumdoor_api;
+grant sumdoor_api, sumdoor_service, sumdoor_jobs to postgres with set true, inherit false;
 
 select plan(30);
 
@@ -46,8 +46,8 @@ select results_eq(
 );
 
 insert into auth.users (id, email) values
-  ('11111111-1111-4111-8111-111111111111', 'val-owner@test.nech.localhost'),
-  ('22222222-2222-4222-8222-222222222222', 'val-other@test.nech.localhost');
+  ('11111111-1111-4111-8111-111111111111', 'val-owner@test.sumdoor.localhost'),
+  ('22222222-2222-4222-8222-222222222222', 'val-other@test.sumdoor.localhost');
 
 create temporary table val_actor on commit drop as
   select case s.owner_id when '11111111-1111-4111-8111-111111111111' then 'owner' else 'other' end as who,
@@ -212,43 +212,43 @@ select lives_ok(
   'Valuation accepts reconciliation and current_anchor with or without note'
 );
 
-set local role nech_service;
+set local role sumdoor_service;
 select lives_ok(
   $$ insert into public.valuations (space_id, account_id, date, value_minor, currency, kind)
      select space_id, 'aaaaaaaa-4000-4000-8000-000000000001', date '2026-10-10', 100, 'GBP', 'reconciliation' from val_actor where who = 'owner';
      update public.valuations set value_minor = 200 where account_id = 'aaaaaaaa-4000-4000-8000-000000000001' and date = date '2026-10-10';
      delete from public.valuations where account_id = 'aaaaaaaa-4000-4000-8000-000000000001' and date = date '2026-10-10' $$,
-  'nech_service holds SELECT, INSERT, UPDATE and DELETE on valuations'
+  'sumdoor_service holds SELECT, INSERT, UPDATE and DELETE on valuations'
 );
 reset role;
 
-set local role nech_jobs;
+set local role sumdoor_jobs;
 select lives_ok(
   $$ insert into public.valuations (space_id, account_id, date, value_minor, currency, kind)
      select space_id, 'aaaaaaaa-4000-4000-8000-000000000001', date '2026-10-11', 100, 'GBP', 'reconciliation' from val_actor where who = 'owner';
      update public.valuations set value_minor = 200 where account_id = 'aaaaaaaa-4000-4000-8000-000000000001' and date = date '2026-10-11';
      delete from public.valuations where account_id = 'aaaaaaaa-4000-4000-8000-000000000001' and date = date '2026-10-11' $$,
-  'nech_jobs holds SELECT, INSERT, UPDATE and DELETE on valuations'
+  'sumdoor_jobs holds SELECT, INSERT, UPDATE and DELETE on valuations'
 );
 reset role;
 
 select is(
   (select array_agg(r || ':' || p order by r, p)
-   from unnest(array['anon','authenticated','nech_api','nech_service','nech_jobs']) r,
+   from unnest(array['anon','authenticated','sumdoor_api','sumdoor_service','sumdoor_jobs']) r,
         unnest(array['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER']) p
    where has_table_privilege(r, 'public.valuations', p)),
   (select array_agg(r || ':' || p order by r, p)
-   from unnest(array['authenticated','nech_jobs','nech_service']) r,
+   from unnest(array['authenticated','sumdoor_jobs','sumdoor_service']) r,
         unnest(array['DELETE','INSERT','SELECT','UPDATE']) p),
-  'valuations grants: DML to authenticated, nech_jobs and nech_service, nothing to anon or nech_api'
+  'valuations grants: DML to authenticated, sumdoor_jobs and sumdoor_service, nothing to anon or sumdoor_api'
 );
 
 set local role anon;
 select throws_ok('select * from public.valuations', '42501', null, 'anon is refused on valuations');
 reset role;
 
-set local role nech_api;
-select throws_ok('select * from public.valuations', '42501', null, 'nech_api without role switch is refused on valuations');
+set local role sumdoor_api;
+select throws_ok('select * from public.valuations', '42501', null, 'sumdoor_api without role switch is refused on valuations');
 reset role;
 
 select * from finish();

@@ -10,7 +10,7 @@ export default function Layout({ children }: { readonly children: ReactNode }) {
     <DocsLayout
       tree={source.getPageTree()}
       nav={{
-        title: "Nech Docs",
+        title: "Sumdoor Docs",
         url: "/",
       }}
       links={[

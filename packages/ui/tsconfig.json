@@ -1,5 +1,5 @@
 {
-  "extends": "@nech/tsconfig/bun.json",
+  "extends": "@sumdoor/tsconfig/bun.json",
   "compilerOptions": {
     "lib": ["ES2022", "DOM"],
     "jsx": "react-jsx"

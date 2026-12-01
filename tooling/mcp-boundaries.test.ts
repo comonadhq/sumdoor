@@ -88,7 +88,7 @@ export function checkMcpBoundaries(root: string = REPO_ROOT): string[] {
 }
 
 function checkPlanted(files: Record<string, string>): string[] {
-  const dir = mkdtempSync(join(tmpdir(), "nech-mcp-boundaries-"));
+  const dir = mkdtempSync(join(tmpdir(), "sumdoor-mcp-boundaries-"));
   try {
     for (const [rel, content] of Object.entries(files)) {
       const full = join(dir, rel);
@@ -119,7 +119,7 @@ describe("MCP SDK boundaries and exact version pin (ADR 0011) [control:MCP-bound
     expect(
       checkPlanted({
         "packages/mcp/package.json": JSON.stringify({
-          name: "@nech/mcp",
+          name: "@sumdoor/mcp",
           private: true,
           dependencies: {
             "@modelcontextprotocol/server": "^2.4.0",

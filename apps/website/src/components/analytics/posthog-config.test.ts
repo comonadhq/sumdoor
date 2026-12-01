@@ -151,10 +151,12 @@ describe("websitePostHogConfig [control:V-website-cookieless]", () => {
     expect(resolveWebsitePostHogHost("/\\evil.example")).toBe("/relay");
     expect(resolveWebsitePostHogHost("/relay?x=1")).toBe("/relay");
     expect(resolveWebsitePostHogHost("https://eu.i.posthog.com/")).toBe("https://eu.i.posthog.com");
-    expect(resolveWebsitePostHogHost("https://nech.ai/relay/")).toBe("https://nech.ai/relay");
-    expect(safeAppUrl(undefined)).toBe("https://app.nech.ai");
-    expect(safeAppUrl("https://app.nech.ai/login")).toBe("https://app.nech.ai");
-    expect(safeAppUrl("javascript:alert(1)")).toBe("https://app.nech.ai");
+    expect(resolveWebsitePostHogHost("https://sumdoor.com/relay/")).toBe(
+      "https://sumdoor.com/relay",
+    );
+    expect(safeAppUrl(undefined)).toBe("https://app.sumdoor.com");
+    expect(safeAppUrl("https://app.sumdoor.com/login")).toBe("https://app.sumdoor.com");
+    expect(safeAppUrl("javascript:alert(1)")).toBe("https://app.sumdoor.com");
     expect(vercelConfig).toEqual({ fluid: true, regions: ["lhr1"] });
   });
 });

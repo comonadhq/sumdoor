@@ -1,4 +1,4 @@
-import type { Scope } from "@nech/permissions/scopes";
+import type { Scope } from "@sumdoor/permissions/scopes";
 import { z } from "zod";
 import { pathParamsOf } from "./meta";
 import type { Door } from "./registry";
@@ -164,7 +164,7 @@ type Parameter = {
 type Operation = {
   readonly operationId: string;
   readonly summary: string;
-  readonly "x-nech-scope": Scope;
+  readonly "x-sumdoor-scope": Scope;
   readonly parameters: readonly Parameter[];
   readonly requestBody?: unknown;
   readonly responses: Readonly<Record<string, unknown>>;
@@ -207,7 +207,8 @@ const COMPONENTS = {
     bearer: {
       type: "http",
       scheme: "bearer",
-      description: "A Supabase session JWT, an OAuth token (nech_at_) or an API key (nech_pat_).",
+      description:
+        "A Supabase session JWT, an OAuth token (sumdoor_at_) or an API key (sumdoor_pat_).",
     },
   },
   schemas: {
@@ -281,7 +282,7 @@ function operationOf(door: Door): {
   const operation = {
     operationId: door.path,
     summary: door.rest.summary,
-    "x-nech-scope": door.scope,
+    "x-sumdoor-scope": door.scope,
     parameters,
     ...(!inQuery && fields.length > 0
       ? {
@@ -322,7 +323,7 @@ export function openApiDocument(doors: readonly Door[], serverUrl: string): Open
   }
   return {
     openapi: "3.1.0",
-    info: { title: "Nech API", version: "v1" },
+    info: { title: "Sumdoor API", version: "v1" },
     servers: [{ url: serverUrl }],
     security: [{ bearer: [] }],
     paths,

@@ -4,8 +4,8 @@ import {
   type ExplicitJobContext,
   type InternalApiCaller,
   type JobLogger,
-} from "@nech/api/jobs/context";
-import { createDatabase, type Database } from "@nech/db";
+} from "@sumdoor/api/jobs/context";
+import { createDatabase, type Database } from "@sumdoor/db";
 import {
   defaultTriggerBatchWaiter,
   defaultTriggerSender,
@@ -13,14 +13,14 @@ import {
   type TriggerSender,
   triggerChildrenAndWaitOnTrigger,
   triggerRegisteredTask,
-} from "@nech/jobs";
+} from "@sumdoor/jobs";
 import { logger } from "@trigger.dev/sdk";
 
 export type TriggerDatabase = Database;
 export type TriggerTransaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 export type FetchLike = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
 
-/** Builds a Trigger per-run Postgres pool capped at max 1 connection as nech_jobs (ADR 0005 D1, D3). */
+/** Builds a Trigger per-run Postgres pool capped at max 1 connection as sumdoor_jobs (ADR 0005 D1, D3). */
 export function createTriggerJobDatabase(databaseUrl: string | undefined): TriggerDatabase {
   return createDatabase(databaseUrl, { max: 1 });
 }
@@ -75,7 +75,7 @@ export function createTriggerInternalApiCaller(deps: {
   };
 }
 
-/** Executes an ambient job body on Trigger under a per-run nech_jobs pool (max 1) (ADR 0005 D1, D3). */
+/** Executes an ambient job body on Trigger under a per-run sumdoor_jobs pool (max 1) (ADR 0005 D1, D3). */
 export async function runTriggerAmbientBody<Output>(
   deps: {
     readonly databaseUrl: string | undefined;
@@ -114,7 +114,7 @@ export async function runTriggerAmbientBody<Output>(
   }
 }
 
-/** Creates a Trigger transactionMode: 'explicit' context over a per-run nech_jobs pool (ADR 0005 D1, T30). */
+/** Creates a Trigger transactionMode: 'explicit' context over a per-run sumdoor_jobs pool (ADR 0005 D1, T30). */
 export function createTriggerExplicitContext<Tx = TriggerTransaction>(deps: {
   readonly runTransaction: <R>(work: (db: Tx) => Promise<R>) => Promise<R>;
   readonly apiInternalUrl: string;
@@ -142,7 +142,7 @@ export function createTriggerExplicitContext<Tx = TriggerTransaction>(deps: {
   });
 }
 
-/** Executes a transactionMode: 'explicit' job body on Trigger with a managed max: 1 nech_jobs pool (ADR 0005 D1). */
+/** Executes a transactionMode: 'explicit' job body on Trigger with a managed max: 1 sumdoor_jobs pool (ADR 0005 D1). */
 export async function runTriggerExplicitBody<Output>(
   deps: {
     readonly databaseUrl: string | undefined;

@@ -3,9 +3,9 @@ import { GOTRUE } from "../../src/gotrue";
 
 export function SignInCode() {
   return (
-    <Layout preview="Your code to sign in to Nech">
+    <Layout preview="Your code to sign in to Sumdoor">
       <Code>{GOTRUE.token}</Code>
-      <p>Enter this code on the Nech sign-in page. You can use it once.</p>
+      <p>Enter this code on the Sumdoor sign-in page. You can use it once.</p>
       <p>
         <a href={`${GOTRUE.siteUrl}/verify?token_hash=${GOTRUE.tokenHash}`}>
           Or sign in with this link

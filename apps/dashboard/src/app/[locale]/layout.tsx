@@ -1,5 +1,5 @@
-import "@nech/ui/globals.css";
-import { enGB, messageStrictness, selectClientMessages } from "@nech/i18n";
+import "@sumdoor/ui/globals.css";
+import { enGB, messageStrictness, selectClientMessages } from "@sumdoor/i18n";
 import { GeistMono } from "geist/font/mono";
 import { GeistSans } from "geist/font/sans";
 import type { Metadata } from "next";

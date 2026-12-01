@@ -1,12 +1,12 @@
 // The database the packages/db tests run against: DATABASE_URL when the environment sets it, else
 // the default stack's API login (docs/DEPLOYMENT.md §5.5). Under `bun run test` the variable reaches
 // these tests because packages/db/turbo.json passes it through (tooling/toolchain.test.ts holds it).
-// The tests create only temporary tables and read the catalog, so `nech_api`, which holds no table
+// The tests create only temporary tables and read the catalog, so `sumdoor_api`, which holds no table
 // privilege, is enough.
 import postgres from "postgres";
 
 export const DATABASE_URL =
-  process.env.DATABASE_URL ?? "postgresql://nech_api:nech_api@127.0.0.1:54822/postgres";
+  process.env.DATABASE_URL ?? "postgresql://sumdoor_api:sumdoor_api@127.0.0.1:54822/postgres";
 
 /** A one-connection client (temporary tables live on one session), checked before any test runs. */
 export async function connect(): Promise<postgres.Sql> {

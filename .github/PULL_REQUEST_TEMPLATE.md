@@ -1,7 +1,7 @@
 Part of #<issue>
 
 <!--
-What: the body every Nech session PR carries. Why: a reviewer, the gates and a resuming agent read the
+What: the body every Sumdoor session PR carries. Why: a reviewer, the gates and a resuming agent read the
 same first line and four sections, so nothing about the session lives only in a transcript. How: keep the first line
 exactly as above, plain and unformatted (`Part of #<the session issue>`), fill each section, delete
 nothing; procedure in docs/product/sessions.md, review in REVIEW.md.

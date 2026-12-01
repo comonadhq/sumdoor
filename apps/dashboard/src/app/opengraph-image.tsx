@@ -1,8 +1,8 @@
-import { BRAND_RULES, MARK_SVG_PATH, WORDMARK_SVG_PATH } from "@nech/ui/brand";
-import { BRAND_SURFACE_LIGHT } from "@nech/ui/brand/palette";
+import { BRAND_RULES, MARK_SVG_PATH, WORDMARK_SVG_PATH } from "@sumdoor/ui/brand";
+import { BRAND_SURFACE_LIGHT } from "@sumdoor/ui/brand/palette";
 import { ImageResponse } from "next/og";
 
-export const alt = "Nech — Personal finance across every account, currency and country.";
+export const alt = "Sumdoor — Personal finance across every account, currency and country.";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -23,7 +23,7 @@ export default function OpenGraphImage() {
       }}
     >
       <div style={{ display: "flex", alignItems: "center", gap: "18px" }}>
-        <svg width="56" height="56" viewBox="0 0 24 24" fill="none" role="img" aria-label="Nech">
+        <svg width="56" height="56" viewBox="0 0 24 24" fill="none" role="img" aria-label="Sumdoor">
           <rect
             width="24"
             height="24"
@@ -38,8 +38,15 @@ export default function OpenGraphImage() {
             strokeLinejoin="miter"
           />
         </svg>
-        <svg width="140" height="56" viewBox="0 0 60 24" fill="none" role="img" aria-label="Nech">
-          <path d={WORDMARK_SVG_PATH} fill={tokens.foreground} />
+        <svg
+          width="191"
+          height="56"
+          viewBox="0 0 82 24"
+          fill="none"
+          role="img"
+          aria-label="Sumdoor"
+        >
+          <path d={WORDMARK_SVG_PATH} fill={tokens.foreground} fillRule="evenodd" />
         </svg>
       </div>
 
@@ -68,7 +75,7 @@ export default function OpenGraphImage() {
           color: tokens.mutedForeground,
         }}
       >
-        app.nech.ai
+        app.sumdoor.com
       </div>
     </div>,
     { ...size },

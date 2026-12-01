@@ -8,7 +8,7 @@ describe("API health routes (B04/S1) [control:H-routes]", () => {
     try {
       const router = createHealthRouter({
         database: db,
-        env: { NECH_BUILD_SHA: "abc1234" },
+        env: { SUMDOOR_BUILD_SHA: "abc1234" },
       });
       const res = await router.request("/health");
       expect(res.status).toBe(200);
@@ -27,7 +27,7 @@ describe("API health routes (B04/S1) [control:H-routes]", () => {
     try {
       const okRouter = createHealthRouter({
         database: db,
-        env: { NECH_BUILD_SHA: "abc1234", SUPABASE_URL: "https://auth.nech.ai" },
+        env: { SUMDOOR_BUILD_SHA: "abc1234", SUPABASE_URL: "https://auth.sumdoor.com" },
         fetchImpl: async () => new Response('{"keys":[]}', { status: 200 }),
       });
       const okRes = await okRouter.request("/health/ready");
@@ -41,7 +41,7 @@ describe("API health routes (B04/S1) [control:H-routes]", () => {
 
       const supabaseDownRouter = createHealthRouter({
         database: db,
-        env: { NECH_BUILD_SHA: "abc1234", SUPABASE_URL: "https://auth.nech.ai" },
+        env: { SUMDOOR_BUILD_SHA: "abc1234", SUPABASE_URL: "https://auth.sumdoor.com" },
         fetchImpl: async () => new Response("down", { status: 503 }),
       });
       const supabaseDownRes = await supabaseDownRouter.request("/health/ready");
@@ -56,11 +56,11 @@ describe("API health routes (B04/S1) [control:H-routes]", () => {
       await db.$client.end();
     }
 
-    const brokenDb = openDatabase("postgresql://nech_api:wrong@127.0.0.1:1/postgres");
+    const brokenDb = openDatabase("postgresql://sumdoor_api:wrong@127.0.0.1:1/postgres");
     try {
       const failRouter = createHealthRouter({
         database: brokenDb,
-        env: { NECH_BUILD_SHA: "abc1234" },
+        env: { SUMDOOR_BUILD_SHA: "abc1234" },
       });
       const failRes = await failRouter.request("/health/ready");
       expect(failRes.status).toBe(503);
@@ -80,7 +80,7 @@ describe("API health routes (B04/S1) [control:H-routes]", () => {
     try {
       const okRouter = createHealthRouter({
         database: db,
-        env: { NECH_BUILD_SHA: "abc1234", RESEND_API_KEY: "re_test" },
+        env: { SUMDOOR_BUILD_SHA: "abc1234", RESEND_API_KEY: "re_test" },
         fetchImpl: async () => new Response("ok", { status: 200 }),
       });
       const okRes = await okRouter.request("/health/dependencies");
@@ -95,7 +95,7 @@ describe("API health routes (B04/S1) [control:H-routes]", () => {
       const degradedRouter = createHealthRouter({
         database: db,
         env: {
-          NECH_BUILD_SHA: "abc1234",
+          SUMDOOR_BUILD_SHA: "abc1234",
           RESEND_API_KEY: "re_test",
           TRIGGER_SECRET_KEY: "tr_test",
         },
@@ -195,7 +195,7 @@ describe("API health routes (B04/S1) [control:H-routes]", () => {
     try {
       const prodRouter = createHealthRouter({
         database: db,
-        env: { NODE_ENV: "production", NECH_BUILD_SHA: "abc1234", RESEND_API_KEY: "re_test" },
+        env: { NODE_ENV: "production", SUMDOOR_BUILD_SHA: "abc1234", RESEND_API_KEY: "re_test" },
         fetchImpl: async () => new Response("ok", { status: 200 }),
       });
 

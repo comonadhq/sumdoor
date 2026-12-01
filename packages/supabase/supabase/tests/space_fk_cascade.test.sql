@@ -119,7 +119,7 @@ select set_eq(
 );
 
 -- End to end: the auth user's deletion empties every table that holds the Space.
-insert into auth.users (id, email) values ('11111111-1111-4111-8111-111111111111', 'cascade@test.nech.localhost');
+insert into auth.users (id, email) values ('11111111-1111-4111-8111-111111111111', 'cascade@test.sumdoor.localhost');
 delete from auth.users where id = '11111111-1111-4111-8111-111111111111';
 select results_eq(
   $$ select (select count(*)::int from public.users where id = '11111111-1111-4111-8111-111111111111'),

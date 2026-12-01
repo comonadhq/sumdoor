@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import type { Database } from "@nech/db";
-import type { ChildSpec, ChildWaitSummary, TriggerOptions, TriggerReceipt } from "@nech/jobs";
+import type { Database } from "@sumdoor/db";
+import type { ChildSpec, ChildWaitSummary, TriggerOptions, TriggerReceipt } from "@sumdoor/jobs";
 import { asService } from "../../api/roles";
 import type { Transaction } from "../../trpc/context";
 
@@ -133,7 +133,7 @@ export function createGuardedExplicitContext<Tx>(deps: {
   };
 }
 
-/** Runs an ambient job body inside one nech_service transaction on the API pool (ADR 0005 D1). */
+/** Runs an ambient job body inside one sumdoor_service transaction on the API pool (ADR 0005 D1). */
 export function runInlineAmbientBody<Output>(
   deps: {
     readonly database: Database;
@@ -157,7 +157,7 @@ export function runInlineAmbientBody<Output>(
   );
 }
 
-/** Creates an inline explicit-transaction context backed by the API pool under nech_service (ADR 0005 D1). */
+/** Creates an inline explicit-transaction context backed by the API pool under sumdoor_service (ADR 0005 D1). */
 export function createInlineExplicitContext(deps: {
   readonly database: Database;
   readonly callApi: InternalApiCaller;

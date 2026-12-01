@@ -758,13 +758,13 @@ const BARE_NODE_IO_MODULES = new Set([
 ]);
 
 const FORBIDDEN_PACKAGES = [
-  "@nech/supabase",
-  "@nech/banking",
-  "@nech/api",
-  "@nech/dashboard",
-  "@nech/website",
-  "@nech/jobs",
-  "@nech/jobs-worker",
+  "@sumdoor/supabase",
+  "@sumdoor/banking",
+  "@sumdoor/api",
+  "@sumdoor/dashboard",
+  "@sumdoor/website",
+  "@sumdoor/jobs",
+  "@sumdoor/jobs-worker",
   "@supabase/",
   "@trigger.dev/",
   "postgres",
@@ -811,16 +811,16 @@ function checkPureImportSpecifier(
   isTypeOnly: boolean,
   violations: string[],
 ): void {
-  if (specifier === "@nech/db/vocabularies") {
+  if (specifier === "@sumdoor/db/vocabularies") {
     if (!isTypeOnly) {
       violations.push(
-        `${rel}: only type-only imports from "@nech/db/vocabularies" are permitted in pure packages`,
+        `${rel}: only type-only imports from "@sumdoor/db/vocabularies" are permitted in pure packages`,
       );
     }
     return;
   }
-  if (specifier === "@nech/db" || specifier.startsWith("@nech/db/")) {
-    violations.push(`${rel}: forbidden @nech/db import "${specifier}" in pure package`);
+  if (specifier === "@sumdoor/db" || specifier.startsWith("@sumdoor/db/")) {
+    violations.push(`${rel}: forbidden @sumdoor/db import "${specifier}" in pure package`);
     return;
   }
   if (specifier === "bun" || specifier.startsWith("bun:") || specifier.startsWith("bun/")) {
@@ -1267,7 +1267,7 @@ describe("boundary rules (docs/product/domain/context-map.md §5)", () => {
   test("[control:B07-S4-BOUNDARY-MONEY] money-through-minor-units is green on packages/db/src/schema and reds on planted breaches", () => {
     expect(checkMoneyThroughMinorUnits(SCHEMA_DIR)).toEqual([]);
 
-    const plantedBigint = plantFiles("nech-boundary-money-bigint-", {
+    const plantedBigint = plantFiles("sumdoor-boundary-money-bigint-", {
       "bad.ts": `import { bigint, pgTable } from "drizzle-orm/pg-core";
 export const bad = pgTable("bad", { amountMinor: bigint("amount_minor", { mode: "number" }).notNull() });`,
     });
@@ -1276,7 +1276,7 @@ export const bad = pgTable("bad", { amountMinor: bigint("amount_minor", { mode: 
     ]);
 
     const decimalOpts = ["precision: 10", "scale: 2"].join(", ");
-    const plantedNumeric = plantFiles("nech-boundary-money-numeric-", {
+    const plantedNumeric = plantFiles("sumdoor-boundary-money-numeric-", {
       "bad.ts": `import { numeric, pgTable } from "drizzle-orm/pg-core";
 export const bad = pgTable("bad", { amount: numeric("amount", { ${decimalOpts} }).notNull() });`,
     });
@@ -1284,7 +1284,7 @@ export const bad = pgTable("bad", { amount: numeric("amount", { ${decimalOpts} }
       'bad.ts: forbidden numeric(10,2) money column "amount"',
     ]);
 
-    const plantedFloat = plantFiles("nech-boundary-money-float-", {
+    const plantedFloat = plantFiles("sumdoor-boundary-money-float-", {
       "bad.ts": `export const x = parseFloat("1.23");
 export const y = Number("4.56");
 export const z = new Number("7.89");`,
@@ -1295,7 +1295,7 @@ export const z = new Number("7.89");`,
       "bad.ts: forbidden new Number() conversion in schema file",
     ]);
 
-    const plantedSpoofedMinorUnits = plantFiles("nech-boundary-money-spoof-", {
+    const plantedSpoofedMinorUnits = plantFiles("sumdoor-boundary-money-spoof-", {
       "bad.ts": `import { bigint as minorUnits, pgTable } from "drizzle-orm/pg-core";
 export const bad = pgTable("bad", { amountMinor: minorUnits("amount_minor", { mode: "number" }).notNull() });`,
     });
@@ -1303,7 +1303,7 @@ export const bad = pgTable("bad", { amountMinor: minorUnits("amount_minor", { mo
       'bad.ts: *_minor column "amount_minor" must use minorUnits() from "../types", got bigint() from "drizzle-orm/pg-core"',
     ]);
 
-    const plantedAliasedBuilders = plantFiles("nech-boundary-money-alias-", {
+    const plantedAliasedBuilders = plantFiles("sumdoor-boundary-money-alias-", {
       "bad.ts": `import { bigint as rawBigint, numeric as dec, pgTable } from "drizzle-orm/pg-core";
 export const bad = pgTable("bad", {
   amountMinor: rawBigint("amount_minor", { mode: "number" }).notNull(),
@@ -1315,7 +1315,7 @@ export const bad = pgTable("bad", {
       'bad.ts: forbidden numeric(10,2) money column "legacy"',
     ]);
 
-    const plantedCustomBuilder = plantFiles("nech-boundary-money-custom-", {
+    const plantedCustomBuilder = plantFiles("sumdoor-boundary-money-custom-", {
       "bad.ts": `import { customType, pgTable } from "drizzle-orm/pg-core";
 const badMoney = customType<{ data: number }>({ dataType: () => "bigint" });
 export const bad = pgTable("bad", { amountMinor: badMoney("amount_minor").notNull() });`,
@@ -1324,7 +1324,7 @@ export const bad = pgTable("bad", { amountMinor: badMoney("amount_minor").notNul
       'bad.ts: *_minor column "amount_minor" must use minorUnits(), got badMoney()',
     ]);
 
-    const plantedPrivateSchema = plantFiles("nech-boundary-money-private-schema-", {
+    const plantedPrivateSchema = plantFiles("sumdoor-boundary-money-private-schema-", {
       "private.ts": `import { bigint, pgSchema } from "drizzle-orm/pg-core";
 const privateSchema = pgSchema("private");
 export const accountIdentifiersInPrivate = privateSchema.table("account_identifiers", {
@@ -1335,7 +1335,7 @@ export const accountIdentifiersInPrivate = privateSchema.table("account_identifi
       'private.ts: *_minor column "amount_minor" must use minorUnits(), got bigint()',
     ]);
 
-    const plantedOneArg = plantFiles("nech-boundary-money-one-arg-", {
+    const plantedOneArg = plantFiles("sumdoor-boundary-money-one-arg-", {
       "bad.ts": `import { bigint, numeric, pgTable } from "drizzle-orm/pg-core";
 export const bad = pgTable("bad", {
   amount_minor: bigint({ mode: "number" }).notNull(),
@@ -1347,7 +1347,7 @@ export const bad = pgTable("bad", {
       'bad.ts: forbidden numeric(10,2) money column "legacy"',
     ]);
 
-    const plantedParens = plantFiles("nech-boundary-money-parens-", {
+    const plantedParens = plantFiles("sumdoor-boundary-money-parens-", {
       "bad.ts": `import { bigint, numeric, pgTable } from "drizzle-orm/pg-core";
 export const bad = pgTable("bad", {
   amountMinor: (bigint)("amount_minor", { mode: "number" }).notNull(),
@@ -1364,14 +1364,14 @@ export const y = (Number)("4.56");`,
     ]);
 
     const decimalLiteral = ["decimal(10", "2)"].join(", ");
-    const plantedIndexLiteral = plantFiles("nech-boundary-money-index-", {
+    const plantedIndexLiteral = plantFiles("sumdoor-boundary-money-index-", {
       "index.ts": `export const sqlType = "${decimalLiteral}";`,
     });
     expect(checkMoneyThroughMinorUnits(plantedIndexLiteral)).toEqual([
       "index.ts: forbidden numeric(10,2) literal in schema file",
     ]);
 
-    const plantedTsWrappers = plantFiles("nech-boundary-money-ts-wrappers-", {
+    const plantedTsWrappers = plantFiles("sumdoor-boundary-money-ts-wrappers-", {
       "bad.ts": `import { bigint, numeric, pgTable } from "drizzle-orm/pg-core";
 export const bad1 = pgTable("bad1", {
   amountMinor: bigint("amount_minor" as const, { mode: "number" }).notNull(),
@@ -1387,7 +1387,7 @@ export const bad2 = pgTable("bad2", {
       'bad.ts: *_minor column "amount_minor" must use minorUnits(), got bigint()',
     ]);
 
-    const plantedCallbacksAndGlobals = plantFiles("nech-boundary-money-callbacks-", {
+    const plantedCallbacksAndGlobals = plantFiles("sumdoor-boundary-money-callbacks-", {
       "bad.ts": `import { numeric, pgTable } from "drizzle-orm/pg-core";
 import { bigint as subBigint } from "drizzle-orm/pg-core/columns/bigint";
 const opts = { precision: +10, scale: +2 };
@@ -1435,16 +1435,16 @@ export const floats = [
   test("[control:B07-S4-BOUNDARY-PURE] pure-packages-have-no-io is green on packages/ledger and reds on planted breaches", () => {
     expect(checkPurePackageHasNoIo(LEDGER_SRC_DIR)).toEqual([]);
 
-    const plantedDbClient = plantFiles("nech-boundary-pure-db-", {
-      "bad.ts": `import { db } from "@nech/db/client";
+    const plantedDbClient = plantFiles("sumdoor-boundary-pure-db-", {
+      "bad.ts": `import { db } from "@sumdoor/db/client";
 export const leak = () => db;`,
     });
     expect(checkPurePackageHasNoIo(plantedDbClient)).toEqual([
-      'bad.ts: forbidden @nech/db import "@nech/db/client" in pure package',
+      'bad.ts: forbidden @sumdoor/db import "@sumdoor/db/client" in pure package',
     ]);
 
-    const plantedIoAndGlobals = plantFiles("nech-boundary-pure-io-", {
-      "bad.ts": `import { createClient } from "@nech/supabase";
+    const plantedIoAndGlobals = plantFiles("sumdoor-boundary-pure-io-", {
+      "bad.ts": `import { createClient } from "@sumdoor/supabase";
 import { readFileSync } from "node:fs";
 export function bad() {
   void createClient;
@@ -1456,7 +1456,7 @@ export function bad() {
 }`,
     });
     expect(checkPurePackageHasNoIo(plantedIoAndGlobals)).toEqual([
-      'bad.ts: forbidden import "@nech/supabase" in pure package',
+      'bad.ts: forbidden import "@sumdoor/supabase" in pure package',
       'bad.ts: forbidden Node runtime import "node:fs" in pure package',
       "bad.ts: forbidden process.env access in pure package",
       "bad.ts: forbidden Date.now() call in pure package",
@@ -1464,21 +1464,21 @@ export function bad() {
       "bad.ts: forbidden fetch() call in pure package",
     ]);
 
-    const plantedVocabTypeOnly = plantFiles("nech-boundary-pure-vocab-", {
-      "ok.ts": `import type { FlowType } from "@nech/db/vocabularies";
+    const plantedVocabTypeOnly = plantFiles("sumdoor-boundary-pure-vocab-", {
+      "ok.ts": `import type { FlowType } from "@sumdoor/db/vocabularies";
 export const kind = (flow: FlowType): FlowType => flow;`,
     });
     expect(checkPurePackageHasNoIo(plantedVocabTypeOnly)).toEqual([]);
 
-    const plantedVocabValue = plantFiles("nech-boundary-pure-vocab-val-", {
-      "bad.ts": `import { FLOW_TYPES } from "@nech/db/vocabularies";
+    const plantedVocabValue = plantFiles("sumdoor-boundary-pure-vocab-val-", {
+      "bad.ts": `import { FLOW_TYPES } from "@sumdoor/db/vocabularies";
 export const list = FLOW_TYPES;`,
     });
     expect(checkPurePackageHasNoIo(plantedVocabValue)).toEqual([
-      'bad.ts: only type-only imports from "@nech/db/vocabularies" are permitted in pure packages',
+      'bad.ts: only type-only imports from "@sumdoor/db/vocabularies" are permitted in pure packages',
     ]);
 
-    const plantedNodeSubpathsAndBun = plantFiles("nech-boundary-pure-subpaths-", {
+    const plantedNodeSubpathsAndBun = plantFiles("sumdoor-boundary-pure-subpaths-", {
       "bad.ts": `import { readFile } from "fs/promises";
 import { lookup } from "dns/promises";
 import { setTimeout as waitTimeout } from "timers/promises";
@@ -1494,7 +1494,7 @@ export const leaks = [readFile, lookup, waitTimeout, Database, file];`,
       'bad.ts: forbidden Bun runtime import "bun" in pure package',
     ]);
 
-    const plantedRelativeEscape = plantFiles("nech-boundary-pure-escape-", {
+    const plantedRelativeEscape = plantFiles("sumdoor-boundary-pure-escape-", {
       "nested/bad.ts": `import { db } from "../../../db/src/client";
 export const leak = db;`,
     });
@@ -1502,21 +1502,21 @@ export const leak = db;`,
       'nested/bad.ts: forbidden relative import "../../../db/src/client" escaping pure package source directory',
     ]);
 
-    const plantedForbiddenPkgs = plantFiles("nech-boundary-pure-pkgs-", {
+    const plantedForbiddenPkgs = plantFiles("sumdoor-boundary-pure-pkgs-", {
       "bad.ts": `import { createClient } from "@supabase/supabase-js";
-import { sync } from "@nech/banking";
+import { sync } from "@sumdoor/banking";
 import { task } from "@trigger.dev/sdk";
 import { request } from "undici";
 export const leaks = [createClient, sync, task, request];`,
     });
     expect(checkPurePackageHasNoIo(plantedForbiddenPkgs)).toEqual([
       'bad.ts: forbidden import "@supabase/supabase-js" in pure package',
-      'bad.ts: forbidden import "@nech/banking" in pure package',
+      'bad.ts: forbidden import "@sumdoor/banking" in pure package',
       'bad.ts: forbidden import "@trigger.dev/sdk" in pure package',
       'bad.ts: forbidden import "undici" in pure package',
     ]);
 
-    const plantedMjs = plantFiles("nech-boundary-pure-mjs-", {
+    const plantedMjs = plantFiles("sumdoor-boundary-pure-mjs-", {
       "helper.mjs": `import { readFile } from "fs/promises";
 export const leak = readFile;`,
     });
@@ -1524,7 +1524,7 @@ export const leak = readFile;`,
       'helper.mjs: forbidden Node runtime import "fs/promises" in pure package',
     ]);
 
-    const plantedGlobalChains = plantFiles("nech-boundary-pure-globals-", {
+    const plantedGlobalChains = plantFiles("sumdoor-boundary-pure-globals-", {
       "bad.ts": `export function bad(url: string) {
   return [
     globalThis.Date.now(),
@@ -1551,7 +1551,7 @@ export const leak = readFile;`,
       "bad.ts: forbidden fetch() call in pure package",
     ]);
 
-    const plantedDirectIo = plantFiles("nech-boundary-pure-direct-io-", {
+    const plantedDirectIo = plantFiles("sumdoor-boundary-pure-direct-io-", {
       "bad.ts": `export function bad() {
   return [
     Date(),
@@ -1574,7 +1574,7 @@ export const leak = readFile;`,
       "bad.ts: forbidden new WebSocket() access in pure package",
     ]);
 
-    const plantedAliasesAndDestructuring = plantFiles("nech-boundary-pure-aliases-", {
+    const plantedAliasesAndDestructuring = plantFiles("sumdoor-boundary-pure-aliases-", {
       "bad.ts": `export function bad(url: string) {
   const { env } = process;
   const { now } = Date;
@@ -1598,7 +1598,7 @@ export const leak = readFile;`,
       "bad.ts: forbidden Date.now() call in pure package",
     ]);
 
-    const plantedSafeProperties = plantFiles("nech-boundary-pure-safe-props-", {
+    const plantedSafeProperties = plantFiles("sumdoor-boundary-pure-safe-props-", {
       "ok.ts": `export function ok(input: { readonly fetch: number; readonly process: number }) {
   const holder = { fetch: input.fetch, process: input.process, Date: 1 };
   return holder.fetch + holder.process + Math.ceil(1.5);
@@ -1606,7 +1606,7 @@ export const leak = readFile;`,
     });
     expect(checkPurePackageHasNoIo(plantedSafeProperties)).toEqual([]);
 
-    const plantedPureTsWrappers = plantFiles("nech-boundary-pure-ts-wrappers-", {
+    const plantedPureTsWrappers = plantFiles("sumdoor-boundary-pure-ts-wrappers-", {
       "bad.ts": `export function bad(url: string) {
   const { fetch: gf } = globalThis!;
   return [
@@ -1628,7 +1628,7 @@ export const leak = readFile;`,
       "bad.ts: forbidden performance.now() call in pure package",
     ]);
 
-    const plantedGlobalAndDynamic = plantFiles("nech-boundary-pure-global-dyn-", {
+    const plantedGlobalAndDynamic = plantFiles("sumdoor-boundary-pure-global-dyn-", {
       "bad.ts": `export function bad(url: string, key: string) {
   const { fetch: gf } = global;
   const { Math: { random: rnd } } = global;
@@ -1680,14 +1680,14 @@ export function defaults({ fetch: f } = globalThis, { random: r } = Math) {
       "bad.ts: forbidden Math.random destructuring in pure package",
     ]);
 
-    const plantedLocalGlobalParam = plantFiles("nech-boundary-pure-local-global-", {
+    const plantedLocalGlobalParam = plantFiles("sumdoor-boundary-pure-local-global-", {
       "ok.ts": `export function ok(global: boolean) {
   return global ? 1 : 0;
 }`,
     });
     expect(checkPurePackageHasNoIo(plantedLocalGlobalParam)).toEqual([]);
 
-    const plantedValidExports = plantFiles("nech-boundary-pure-valid-exports-", {
+    const plantedValidExports = plantFiles("sumdoor-boundary-pure-valid-exports-", {
       "ok.ts": `export type { Date } from "./types";
 export { type Date as IsoDate } from "./types";
 export { process } from "./pipeline";
@@ -1696,7 +1696,7 @@ export type { LocalDate as DateAlias };`,
     });
     expect(checkPurePackageHasNoIo(plantedValidExports)).toEqual([]);
 
-    const plantedExecutableTsAndDestructuring = plantFiles("nech-boundary-pure-exec-ts-", {
+    const plantedExecutableTsAndDestructuring = plantFiles("sumdoor-boundary-pure-exec-ts-", {
       "bad.ts": `export { fetch as f };
 namespace N {
   export const a = fetch;
@@ -1721,32 +1721,32 @@ export function destr(obj: Record<string, unknown>, src: { a: number }) {
       "cjs.ts: forbidden fetch reference in pure package",
     ]);
 
-    const plantedTestUrlAndImportType = plantFiles("nech-boundary-pure-url-import-type-", {
+    const plantedTestUrlAndImportType = plantFiles("sumdoor-boundary-pure-url-import-type-", {
       "bad.ts": `import { leak } from "./helper.test";
 import x from "data:text/javascript,export default 1";
 import y from "https://example.com/mod.js";
-export type DbRef = import("@nech/db/client").Db;
+export type DbRef = import("@sumdoor/db/client").Db;
 export type FsStats = import("node:fs").Stats;
 export const refs = [leak, x, y];`,
-      "ok.ts": `export type FlowRef = import("@nech/db/vocabularies").FlowType;`,
+      "ok.ts": `export type FlowRef = import("@sumdoor/db/vocabularies").FlowType;`,
     });
     expect(checkPurePackageHasNoIo(plantedTestUrlAndImportType)).toEqual([
       'bad.ts: forbidden test-file import "./helper.test" in pure package',
       'bad.ts: forbidden URL or absolute import "data:text/javascript,export default 1" in pure package',
       'bad.ts: forbidden URL or absolute import "https://example.com/mod.js" in pure package',
-      'bad.ts: forbidden @nech/db import "@nech/db/client" in pure package',
+      'bad.ts: forbidden @sumdoor/db import "@sumdoor/db/client" in pure package',
       'bad.ts: forbidden Node runtime import "node:fs" in pure package',
     ]);
   });
 
-  test("context-map.md §5 marks both B07/S4 boundary rules active and @nech/ledger/fingerprint resolves from apps/api", () => {
+  test("context-map.md §5 marks both B07/S4 boundary rules active and @sumdoor/ledger/fingerprint resolves from apps/api", () => {
     const mapText = readFileSync(CONTEXT_MAP, "utf8");
     expect(mapText).toMatch(/\| `money-through-minor-units` \|[^\n]*\| active · B07 \|/);
     expect(mapText).toMatch(
       /\| `pure-packages-have-no-io` \|[^\n]*\| active for `packages\/ledger` · B07/,
     );
 
-    const resolved = Bun.resolveSync("@nech/ledger/fingerprint", API_SRC_DIR);
+    const resolved = Bun.resolveSync("@sumdoor/ledger/fingerprint", API_SRC_DIR);
     expect(resolved).toBe(join(LEDGER_SRC_DIR, "fingerprint.ts"));
   });
 });

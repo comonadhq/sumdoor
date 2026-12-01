@@ -1,7 +1,7 @@
 "use client";
 
-import { Avatar, AvatarFallback } from "@nech/ui/components/avatar";
-import { buttonVariants } from "@nech/ui/components/button";
+import { Avatar, AvatarFallback } from "@sumdoor/ui/components/avatar";
+import { buttonVariants } from "@sumdoor/ui/components/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -10,8 +10,8 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@nech/ui/components/dropdown-menu";
-import { LogOutIcon, SettingsIcon, UserIcon } from "@nech/ui/components/icons";
+} from "@sumdoor/ui/components/dropdown-menu";
+import { LogOutIcon, SettingsIcon, UserIcon } from "@sumdoor/ui/components/icons";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useTranslations } from "next-intl";

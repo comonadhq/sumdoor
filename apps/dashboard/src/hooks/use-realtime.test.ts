@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { parseSpaceBroadcastEvent, spaceChannelTopic } from "@nech/supabase/realtime";
+import { parseSpaceBroadcastEvent, spaceChannelTopic } from "@sumdoor/supabase/realtime";
 
 describe("realtime broadcast event parsing [control:realtime-broadcast]", () => {
   test("formats the private per-Space channel topic", () => {

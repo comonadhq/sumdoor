@@ -65,7 +65,7 @@ describe("i18n missing-messages runtime contract (ADR 0023 D1) [control:i18n-run
 
   test("createServerTranslator renders known keys and throws on planted missing or unparsable keys", () => {
     const t = createServerTranslator({ locale: "en-GB", namespace: "common" });
-    expect(t("appTitle")).toBe("Nech");
+    expect(t("appTitle")).toBe("Sumdoor");
 
     const dynamicMessages: Record<string, Record<string, string>> = {
       common: {

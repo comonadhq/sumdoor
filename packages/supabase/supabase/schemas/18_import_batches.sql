@@ -81,7 +81,7 @@ create policy import_batches_update_own on public.import_batches
   with check (space_id in (select private.space_ids_for_user()));
 
 revoke all on table public.import_batches from public, anon;
-grant select, insert, update on table public.import_batches to authenticated, nech_service, nech_jobs;
+grant select, insert, update on table public.import_batches to authenticated, sumdoor_service, sumdoor_jobs;
 
 create trigger import_batches_broadcast
   after insert or update or delete on public.import_batches

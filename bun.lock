@@ -3,24 +3,24 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "nech",
+      "name": "sumdoor",
       "devDependencies": {
         "@biomejs/biome": "2.5.15",
         "turbo": "2.11.7",
       },
     },
     "apps/api": {
-      "name": "@nech/api",
+      "name": "@sumdoor/api",
       "version": "0.0.0",
       "dependencies": {
-        "@nech/cache": "workspace:*",
-        "@nech/db": "workspace:*",
-        "@nech/health": "workspace:*",
-        "@nech/jobs": "workspace:*",
-        "@nech/ledger": "workspace:*",
-        "@nech/mcp": "workspace:*",
-        "@nech/permissions": "workspace:*",
         "@sentry/bun": "catalog:",
+        "@sumdoor/cache": "workspace:*",
+        "@sumdoor/db": "workspace:*",
+        "@sumdoor/health": "workspace:*",
+        "@sumdoor/jobs": "workspace:*",
+        "@sumdoor/ledger": "workspace:*",
+        "@sumdoor/mcp": "workspace:*",
+        "@sumdoor/permissions": "workspace:*",
         "@trpc/server": "catalog:",
         "drizzle-orm": "catalog:",
         "hono": "catalog:",
@@ -30,21 +30,21 @@
         "zod": "catalog:",
       },
       "devDependencies": {
-        "@nech/tsconfig": "workspace:*",
         "@scalar/openapi-parser": "0.29.19",
+        "@sumdoor/tsconfig": "workspace:*",
         "@types/bun": "catalog:",
         "typescript": "catalog:",
       },
     },
     "apps/dashboard": {
-      "name": "@nech/dashboard",
+      "name": "@sumdoor/dashboard",
       "version": "0.0.0",
       "dependencies": {
-        "@nech/api": "workspace:*",
-        "@nech/i18n": "workspace:*",
-        "@nech/permissions": "workspace:*",
-        "@nech/supabase": "workspace:*",
-        "@nech/ui": "workspace:*",
+        "@sumdoor/api": "workspace:*",
+        "@sumdoor/i18n": "workspace:*",
+        "@sumdoor/permissions": "workspace:*",
+        "@sumdoor/supabase": "workspace:*",
+        "@sumdoor/ui": "workspace:*",
         "@tanstack/react-query": "catalog:",
         "@tanstack/react-table": "catalog:",
         "@tanstack/react-virtual": "catalog:",
@@ -64,8 +64,8 @@
       },
       "devDependencies": {
         "@axe-core/playwright": "4.14.1",
-        "@nech/tsconfig": "workspace:*",
         "@playwright/test": "1.64.0",
+        "@sumdoor/tsconfig": "workspace:*",
         "@tailwindcss/postcss": "catalog:",
         "@types/bun": "catalog:",
         "@types/node": "catalog:",
@@ -76,7 +76,7 @@
       },
     },
     "apps/docs": {
-      "name": "@nech/docs",
+      "name": "@sumdoor/docs",
       "version": "0.0.0",
       "dependencies": {
         "fumadocs-core": "catalog:",
@@ -88,7 +88,7 @@
         "react-dom": "catalog:",
       },
       "devDependencies": {
-        "@nech/tsconfig": "workspace:*",
+        "@sumdoor/tsconfig": "workspace:*",
         "@tailwindcss/postcss": "catalog:",
         "@types/bun": "catalog:",
         "@types/mdx": "catalog:",
@@ -101,26 +101,26 @@
       },
     },
     "apps/jobs": {
-      "name": "@nech/jobs-worker",
+      "name": "@sumdoor/jobs-worker",
       "version": "0.0.0",
       "dependencies": {
-        "@nech/api": "workspace:*",
-        "@nech/db": "workspace:*",
-        "@nech/jobs": "workspace:*",
+        "@sumdoor/api": "workspace:*",
+        "@sumdoor/db": "workspace:*",
+        "@sumdoor/jobs": "workspace:*",
         "@trigger.dev/sdk": "catalog:",
       },
       "devDependencies": {
-        "@nech/tsconfig": "workspace:*",
+        "@sumdoor/tsconfig": "workspace:*",
         "@types/bun": "catalog:",
         "drizzle-orm": "catalog:",
         "typescript": "catalog:",
       },
     },
     "apps/website": {
-      "name": "@nech/website",
+      "name": "@sumdoor/website",
       "version": "0.0.0",
       "dependencies": {
-        "@nech/ui": "workspace:*",
+        "@sumdoor/ui": "workspace:*",
         "geist": "catalog:",
         "next": "catalog:",
         "next-themes": "catalog:",
@@ -129,7 +129,7 @@
         "react-dom": "catalog:",
       },
       "devDependencies": {
-        "@nech/tsconfig": "workspace:*",
+        "@sumdoor/tsconfig": "workspace:*",
         "@tailwindcss/postcss": "catalog:",
         "@types/bun": "catalog:",
         "@types/node": "catalog:",
@@ -141,45 +141,45 @@
       },
     },
     "packages/cache": {
-      "name": "@nech/cache",
+      "name": "@sumdoor/cache",
       "version": "0.0.0",
       "devDependencies": {
-        "@nech/tsconfig": "workspace:*",
+        "@sumdoor/tsconfig": "workspace:*",
         "@types/bun": "catalog:",
         "typescript": "catalog:",
       },
     },
     "packages/cli": {
-      "name": "@nech/cli",
+      "name": "@sumdoor/cli",
       "version": "0.1.0",
       "bin": {
-        "nech": "./dist/bin.js",
+        "sumdoor": "./dist/bin.js",
       },
       "dependencies": {
         "commander": "15.1.0",
       },
       "devDependencies": {
-        "@nech/tsconfig": "workspace:*",
+        "@sumdoor/tsconfig": "workspace:*",
         "@types/bun": "catalog:",
         "typescript": "catalog:",
       },
     },
     "packages/db": {
-      "name": "@nech/db",
+      "name": "@sumdoor/db",
       "version": "0.0.0",
       "dependencies": {
         "drizzle-orm": "catalog:",
         "postgres": "catalog:",
       },
       "devDependencies": {
-        "@nech/tsconfig": "workspace:*",
+        "@sumdoor/tsconfig": "workspace:*",
         "@types/bun": "catalog:",
         "drizzle-kit": "catalog:",
         "typescript": "catalog:",
       },
     },
     "packages/email": {
-      "name": "@nech/email",
+      "name": "@sumdoor/email",
       "version": "0.0.0",
       "dependencies": {
         "@react-email/render": "2.1.0",
@@ -187,7 +187,7 @@
         "react-dom": "catalog:",
       },
       "devDependencies": {
-        "@nech/tsconfig": "workspace:*",
+        "@sumdoor/tsconfig": "workspace:*",
         "@types/bun": "catalog:",
         "@types/react": "catalog:",
         "@types/react-dom": "catalog:",
@@ -195,23 +195,23 @@
       },
     },
     "packages/health": {
-      "name": "@nech/health",
+      "name": "@sumdoor/health",
       "version": "0.0.0",
       "devDependencies": {
-        "@nech/tsconfig": "workspace:*",
+        "@sumdoor/tsconfig": "workspace:*",
         "@types/bun": "catalog:",
         "typescript": "catalog:",
       },
     },
     "packages/i18n": {
-      "name": "@nech/i18n",
+      "name": "@sumdoor/i18n",
       "version": "0.0.0",
       "dependencies": {
-        "@nech/permissions": "workspace:*",
+        "@sumdoor/permissions": "workspace:*",
         "use-intl": "catalog:",
       },
       "devDependencies": {
-        "@nech/tsconfig": "workspace:*",
+        "@sumdoor/tsconfig": "workspace:*",
         "@types/bun": "catalog:",
         "oxc-parser": "catalog:",
         "typescript": "catalog:",
@@ -219,51 +219,51 @@
       },
     },
     "packages/jobs": {
-      "name": "@nech/jobs",
+      "name": "@sumdoor/jobs",
       "version": "0.0.0",
       "dependencies": {
         "@trigger.dev/sdk": "catalog:",
         "zod": "catalog:",
       },
       "devDependencies": {
-        "@nech/tsconfig": "workspace:*",
+        "@sumdoor/tsconfig": "workspace:*",
         "@types/bun": "catalog:",
         "typescript": "catalog:",
       },
     },
     "packages/ledger": {
-      "name": "@nech/ledger",
+      "name": "@sumdoor/ledger",
       "version": "0.0.0",
       "devDependencies": {
-        "@nech/tsconfig": "workspace:*",
+        "@sumdoor/tsconfig": "workspace:*",
         "@types/bun": "catalog:",
         "typescript": "catalog:",
       },
     },
     "packages/mcp": {
-      "name": "@nech/mcp",
+      "name": "@sumdoor/mcp",
       "version": "0.0.0",
       "dependencies": {
         "@modelcontextprotocol/server": "2.4.0",
         "zod": "catalog:",
       },
       "devDependencies": {
-        "@nech/tsconfig": "workspace:*",
+        "@sumdoor/tsconfig": "workspace:*",
         "@types/bun": "catalog:",
         "typescript": "catalog:",
       },
     },
     "packages/permissions": {
-      "name": "@nech/permissions",
+      "name": "@sumdoor/permissions",
       "version": "0.0.0",
       "devDependencies": {
-        "@nech/tsconfig": "workspace:*",
+        "@sumdoor/tsconfig": "workspace:*",
         "@types/bun": "catalog:",
         "typescript": "catalog:",
       },
     },
     "packages/supabase": {
-      "name": "@nech/supabase",
+      "name": "@sumdoor/supabase",
       "version": "0.0.0",
       "dependencies": {
         "@supabase/ssr": "0.12.7",
@@ -272,20 +272,20 @@
         "zod": "catalog:",
       },
       "devDependencies": {
-        "@nech/tsconfig": "workspace:*",
+        "@sumdoor/tsconfig": "workspace:*",
         "@types/node": "catalog:",
         "typescript": "catalog:",
       },
     },
     "packages/tsconfig": {
-      "name": "@nech/tsconfig",
+      "name": "@sumdoor/tsconfig",
       "version": "0.0.0",
     },
     "packages/ui": {
-      "name": "@nech/ui",
+      "name": "@sumdoor/ui",
       "version": "0.0.0",
       "dependencies": {
-        "@nech/permissions": "workspace:*",
+        "@sumdoor/permissions": "workspace:*",
         "@ui-sdk/core": "catalog:",
         "@ui-sdk/react": "catalog:",
         "class-variance-authority": "catalog:",
@@ -300,8 +300,8 @@
         "tailwindcss": "catalog:",
       },
       "devDependencies": {
-        "@nech/tsconfig": "workspace:*",
         "@storybook/react-vite": "9.1.21",
+        "@sumdoor/tsconfig": "workspace:*",
         "@tailwindcss/postcss": "catalog:",
         "@types/bun": "catalog:",
         "@types/react": "catalog:",
@@ -315,14 +315,14 @@
       },
     },
     "tooling": {
-      "name": "@nech/tooling",
+      "name": "@sumdoor/tooling",
       "version": "0.0.0",
       "devDependencies": {
-        "@nech/api": "workspace:*",
-        "@nech/cli": "workspace:*",
-        "@nech/db": "workspace:*",
-        "@nech/permissions": "workspace:*",
-        "@nech/tsconfig": "workspace:*",
+        "@sumdoor/api": "workspace:*",
+        "@sumdoor/cli": "workspace:*",
+        "@sumdoor/db": "workspace:*",
+        "@sumdoor/permissions": "workspace:*",
+        "@sumdoor/tsconfig": "workspace:*",
         "@types/bun": "catalog:",
         "drizzle-kit": "catalog:",
         "drizzle-orm": "catalog:",
@@ -570,44 +570,6 @@
     "@modelcontextprotocol/core": ["@modelcontextprotocol/core@2.4.0", "", { "dependencies": { "zod": "^4.2.0" } }, "sha512-z8QBKqdfXLPzkLQuG4xp8hrVEMm1PZ1IgxMN2sMbJiFiAKOWXnAzogXn2W4aqIBlP1ea6U5yiqVquvUNM1Cj6Q=="],
 
     "@modelcontextprotocol/server": ["@modelcontextprotocol/server@2.4.0", "", { "dependencies": { "@modelcontextprotocol/core": "2.4.0", "zod": "^4.2.0" } }, "sha512-rgR9yxSaAJ+bcsi/XroT/S2AfPiIWloXAnrdfYSCms9ivVju0ishu/wW0J21Ho6+ZOR1r7RyeRbjiRuF87ix5Q=="],
-
-    "@nech/api": ["@nech/api@workspace:apps/api"],
-
-    "@nech/cache": ["@nech/cache@workspace:packages/cache"],
-
-    "@nech/cli": ["@nech/cli@workspace:packages/cli"],
-
-    "@nech/dashboard": ["@nech/dashboard@workspace:apps/dashboard"],
-
-    "@nech/db": ["@nech/db@workspace:packages/db"],
-
-    "@nech/docs": ["@nech/docs@workspace:apps/docs"],
-
-    "@nech/email": ["@nech/email@workspace:packages/email"],
-
-    "@nech/health": ["@nech/health@workspace:packages/health"],
-
-    "@nech/i18n": ["@nech/i18n@workspace:packages/i18n"],
-
-    "@nech/jobs": ["@nech/jobs@workspace:packages/jobs"],
-
-    "@nech/jobs-worker": ["@nech/jobs-worker@workspace:apps/jobs"],
-
-    "@nech/ledger": ["@nech/ledger@workspace:packages/ledger"],
-
-    "@nech/mcp": ["@nech/mcp@workspace:packages/mcp"],
-
-    "@nech/permissions": ["@nech/permissions@workspace:packages/permissions"],
-
-    "@nech/supabase": ["@nech/supabase@workspace:packages/supabase"],
-
-    "@nech/tooling": ["@nech/tooling@workspace:tooling"],
-
-    "@nech/tsconfig": ["@nech/tsconfig@workspace:packages/tsconfig"],
-
-    "@nech/ui": ["@nech/ui@workspace:packages/ui"],
-
-    "@nech/website": ["@nech/website@workspace:apps/website"],
 
     "@next/env": ["@next/env@16.4.6", "", {}, "sha512-SunBjJ6t+oBtecS3dTjdVuMhUogP5wD/vrGL5EVuQYM1iS4O5ilL51HkiJ3sPjMzRHiCChvr4dbaSJbR7F3lxA=="],
 
@@ -940,6 +902,44 @@
     "@storybook/react-dom-shim": ["@storybook/react-dom-shim@9.1.21", "", { "peerDependencies": { "react": "^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0-beta", "react-dom": "^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0-beta", "storybook": "^9.1.21" } }, "sha512-gAtaibNXeiWMujvE9cIvXkYRhGMqAvffz0ZaAbrrRhBzgY43Gg/9ueWLR+Yihv6B4YYLnhB7/LjkqEBnRbx3nQ=="],
 
     "@storybook/react-vite": ["@storybook/react-vite@9.1.21", "", { "dependencies": { "@joshwooding/vite-plugin-react-docgen-typescript": "0.6.1", "@rollup/pluginutils": "^5.0.2", "@storybook/builder-vite": "9.1.21", "@storybook/react": "9.1.21", "find-up": "^7.0.0", "magic-string": "^0.30.0", "react-docgen": "^8.0.0", "resolve": "^1.22.8", "tsconfig-paths": "^4.2.0" }, "peerDependencies": { "react": "^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0-beta", "react-dom": "^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0-beta", "storybook": "^9.1.21", "vite": "^5.0.0 || ^6.0.0 || ^7.0.0" } }, "sha512-9Vcs2IP4qItOXUJjm7e2d8YkQBJoESp/18xHv0CMUv7v/bifubWhsqve/OKhzRDUNtYf4p7GZMtae9tDyYGJaw=="],
+
+    "@sumdoor/api": ["@sumdoor/api@workspace:apps/api"],
+
+    "@sumdoor/cache": ["@sumdoor/cache@workspace:packages/cache"],
+
+    "@sumdoor/cli": ["@sumdoor/cli@workspace:packages/cli"],
+
+    "@sumdoor/dashboard": ["@sumdoor/dashboard@workspace:apps/dashboard"],
+
+    "@sumdoor/db": ["@sumdoor/db@workspace:packages/db"],
+
+    "@sumdoor/docs": ["@sumdoor/docs@workspace:apps/docs"],
+
+    "@sumdoor/email": ["@sumdoor/email@workspace:packages/email"],
+
+    "@sumdoor/health": ["@sumdoor/health@workspace:packages/health"],
+
+    "@sumdoor/i18n": ["@sumdoor/i18n@workspace:packages/i18n"],
+
+    "@sumdoor/jobs": ["@sumdoor/jobs@workspace:packages/jobs"],
+
+    "@sumdoor/jobs-worker": ["@sumdoor/jobs-worker@workspace:apps/jobs"],
+
+    "@sumdoor/ledger": ["@sumdoor/ledger@workspace:packages/ledger"],
+
+    "@sumdoor/mcp": ["@sumdoor/mcp@workspace:packages/mcp"],
+
+    "@sumdoor/permissions": ["@sumdoor/permissions@workspace:packages/permissions"],
+
+    "@sumdoor/supabase": ["@sumdoor/supabase@workspace:packages/supabase"],
+
+    "@sumdoor/tooling": ["@sumdoor/tooling@workspace:tooling"],
+
+    "@sumdoor/tsconfig": ["@sumdoor/tsconfig@workspace:packages/tsconfig"],
+
+    "@sumdoor/ui": ["@sumdoor/ui@workspace:packages/ui"],
+
+    "@sumdoor/website": ["@sumdoor/website@workspace:apps/website"],
 
     "@supabase/auth-js": ["@supabase/auth-js@2.117.3", "", { "dependencies": { "tslib": "2.8.1" } }, "sha512-XOZV+jllcU2Hzij8SwgM78zl0lOEr6BTjzi2MYkBb39nOAQzb5AelGpMUvVj7lwGSB11JmpAs/FEQroAyFzWEA=="],
 
@@ -2175,7 +2175,7 @@
 
     "next/postcss": ["postcss@8.5.23", "", { "dependencies": { "nanoid": "^3.3.16", "picocolors": "^1.1.1", "source-map-js": "^1.2.1" } }, "sha512-g50586zr4bZmwFiTlflMu8E0bDTb5I5gertgwAKmsdUlTQIhZtunzUlD1WSzwcVWPoAVpsrA6vlfCD7oXvRwgg=="],
 
-    "next/sharp": ["@nech/sharp-stub@file:tooling/stubs/sharp", {}],
+    "next/sharp": ["@sumdoor/sharp-stub@file:tooling/stubs/sharp", {}],
 
     "parse-entities/@types/unist": ["@types/unist@2.0.11", "", {}, "sha512-CmBKiL6NNo/OqgmMn95Fk9Whlp2mtvIv+KNpQKN2F4SjvrEesubTRWGYSg+BnWZOnlCaSTU1sMpsBOzgbYhnsA=="],
 

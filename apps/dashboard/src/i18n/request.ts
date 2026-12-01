@@ -1,4 +1,4 @@
-import { enGB, messageStrictness, pageMessageHandlers, SOURCE_LOCALE } from "@nech/i18n";
+import { enGB, messageStrictness, pageMessageHandlers, SOURCE_LOCALE } from "@sumdoor/i18n";
 import { getRequestConfig } from "next-intl/server";
 
 function reportServerMissingMessage(report: {

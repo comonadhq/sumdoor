@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   ExplicitTransactionCallApiError,
   ExplicitTransactionChildWaitError,
-} from "@nech/api/jobs/context";
+} from "@sumdoor/api/jobs/context";
 import { sql } from "drizzle-orm";
 import {
   createTriggerExplicitContext,
@@ -10,7 +10,7 @@ import {
   runTriggerExplicitBody,
 } from "./trigger-context";
 
-const CI_STACK_URL = "postgresql://nech_api:nech_api@127.0.0.1:54822/postgres";
+const CI_STACK_URL = "postgresql://sumdoor_api:sumdoor_api@127.0.0.1:54822/postgres";
 
 function testDatabaseUrl(): string {
   const configured = process.env.DATABASE_URL;
@@ -50,7 +50,7 @@ describe("apps/jobs Trigger explicit-transaction adapter (ADR 0005 D1, T30)", ()
           txReleased += 1;
         }
       },
-      apiInternalUrl: "https://api.nech.ai",
+      apiInternalUrl: "https://api.sumdoor.com",
       internalApiKey: "secret-internal-key",
       fetch: mockFetch,
       signal: new AbortController().signal,
@@ -62,7 +62,7 @@ describe("apps/jobs Trigger explicit-transaction adapter (ADR 0005 D1, T30)", ()
     const out = await ctx.callApi("imports.readFile", { id: "batch-1" });
     expect(out).toEqual({ ok: true });
     expect(requests).toHaveLength(1);
-    expect(requests[0]?.url).toBe("https://api.nech.ai/trpc/imports.readFile");
+    expect(requests[0]?.url).toBe("https://api.sumdoor.com/trpc/imports.readFile");
     expect(requests[0]?.key).toBe("secret-internal-key");
 
     await expect(
@@ -99,16 +99,16 @@ describe("apps/jobs Trigger explicit-transaction adapter (ADR 0005 D1, T30)", ()
     expect(txReleased).toBe(4);
   });
 
-  test("runTriggerExplicitBody manages a per-run nech_jobs max:1 pool and releases connections between callbacks", async () => {
+  test("runTriggerExplicitBody manages a per-run sumdoor_jobs max:1 pool and releases connections between callbacks", async () => {
     const url = new URL(testDatabaseUrl());
-    url.username = "nech_jobs";
-    url.password = "nech_jobs";
+    url.username = "sumdoor_jobs";
+    url.password = "sumdoor_jobs";
 
     const roles: string[] = [];
     const output = await runTriggerExplicitBody(
       {
         databaseUrl: url.toString(),
-        apiInternalUrl: "https://api.nech.ai",
+        apiInternalUrl: "https://api.sumdoor.com",
         internalApiKey: "secret-internal-key",
         signal: new AbortController().signal,
       },
@@ -124,7 +124,7 @@ describe("apps/jobs Trigger explicit-transaction adapter (ADR 0005 D1, T30)", ()
         return { phases: roles.length };
       },
     );
-    expect(roles).toEqual(["nech_jobs", "nech_jobs"]);
+    expect(roles).toEqual(["sumdoor_jobs", "sumdoor_jobs"]);
     expect(output).toEqual({ phases: 2 });
   });
 
@@ -132,7 +132,7 @@ describe("apps/jobs Trigger explicit-transaction adapter (ADR 0005 D1, T30)", ()
     let sdkCalls = 0;
     const ctx = createTriggerExplicitContext<{ readonly kind: "stub" }>({
       runTransaction: async (work) => work({ kind: "stub" }),
-      apiInternalUrl: "https://api.nech.ai",
+      apiInternalUrl: "https://api.sumdoor.com",
       internalApiKey: "secret-internal-key",
       signal: new AbortController().signal,
       triggerSender: async (id) => {

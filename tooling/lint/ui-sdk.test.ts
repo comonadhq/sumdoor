@@ -31,7 +31,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function plantRepo(files: Readonly<Record<string, string>>): string {
-  const repo = mkdtempSync(join(tmpdir(), "nech-ui-sdk-"));
+  const repo = mkdtempSync(join(tmpdir(), "sumdoor-ui-sdk-"));
   for (const [file, text] of Object.entries(files)) {
     mkdirSync(dirname(join(repo, file)), { recursive: true });
     writeFileSync(join(repo, file), text);

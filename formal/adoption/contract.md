@@ -1,4 +1,4 @@
-# Nech adoption contract
+# Sumdoor adoption contract
 
 The spine owns the `AdoptionEvidence` aggregate and the pure `adoptionDecision` arrow.
 The glossary defines its four terms under `Programme adoption`.

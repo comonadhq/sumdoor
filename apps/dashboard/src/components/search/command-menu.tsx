@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@nech/ui/components/button";
+import { Button } from "@sumdoor/ui/components/button";
 import {
   CommandDialog,
   CommandEmpty,
@@ -9,9 +9,9 @@ import {
   CommandItem,
   CommandList,
   CommandSeparator,
-} from "@nech/ui/components/command";
-import { LogOutIcon, MoonIcon, SearchIcon, SunIcon } from "@nech/ui/components/icons";
-import { Kbd } from "@nech/ui/components/kbd";
+} from "@sumdoor/ui/components/command";
+import { LogOutIcon, MoonIcon, SearchIcon, SunIcon } from "@sumdoor/ui/components/icons";
+import { Kbd } from "@sumdoor/ui/components/kbd";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useTheme } from "next-themes";

@@ -18,7 +18,7 @@ import {
 
 const MINT_USER = join(import.meta.dir, "mint-user.ts");
 const REPO_ROOT = resolve(import.meta.dir, "../..");
-const EMAIL = "minted@nech.localhost";
+const EMAIL = "minted@sumdoor.localhost";
 const SECRET = "sb_secret_fixture";
 const USER_ID = "91d7e119-7065-449b-a94c-585fa7bb1c0f";
 const NO_LANE =
@@ -110,7 +110,7 @@ describe("bun tooling/auth/mint-user.ts", () => {
   });
 
   const arrange = ({ projectId, dbPort, env }: Worktree) => {
-    const lane = env.NECH_STACK_LANE ?? "ops";
+    const lane = env.SUMDOOR_STACK_LANE ?? "ops";
     if (projectId !== undefined) {
       const dir = join(repo.root, "packages/supabase/.stack", lane, "supabase");
       mkdirSync(dir, { recursive: true });
@@ -125,7 +125,7 @@ describe("bun tooling/auth/mint-user.ts", () => {
   };
 
   const opsEnv = () => ({
-    NECH_STACK_LANE: "ops",
+    SUMDOOR_STACK_LANE: "ops",
     SUPABASE_URL: laneUrl,
     SUPABASE_SECRET_KEY: SECRET,
   });
@@ -141,7 +141,7 @@ describe("bun tooling/auth/mint-user.ts", () => {
   };
 
   test("[control:V-mint-user] creates a confirmed User on the worktree's lane stack and prints its id and email", async () => {
-    arrange({ projectId: "nech-ops", env: opsEnv() });
+    arrange({ projectId: "sumdoor-ops", env: opsEnv() });
     expect(await mint(["--email", EMAIL])).toEqual({
       exitCode: 0,
       stdout: `${JSON.stringify({ id: USER_ID, email: EMAIL })}\n`,
@@ -158,7 +158,7 @@ describe("bun tooling/auth/mint-user.ts", () => {
   });
 
   test("names GoTrue's error code and exits 1 when the email already has a User", async () => {
-    arrange({ projectId: "nech-ops", env: opsEnv() });
+    arrange({ projectId: "sumdoor-ops", env: opsEnv() });
     answer = {
       status: 422,
       body: {
@@ -176,7 +176,7 @@ describe("bun tooling/auth/mint-user.ts", () => {
   });
 
   test("exits 1 cleanly on non-JSON GoTrue proxy error without crashing", async () => {
-    arrange({ projectId: "nech-ops", env: opsEnv() });
+    arrange({ projectId: "sumdoor-ops", env: opsEnv() });
     answer = { status: 502, body: "<html>Bad Gateway</html>" };
     expect(await mint(["--email", EMAIL])).toEqual({
       exitCode: 1,
@@ -195,7 +195,7 @@ describe("bun tooling/auth/mint-user.ts", () => {
   });
 
   test("rolls back minted Auth user when --platform-admin DB grant fails", async () => {
-    arrange({ projectId: "nech-ops", dbPort: 1, env: opsEnv() });
+    arrange({ projectId: "sumdoor-ops", dbPort: 1, env: opsEnv() });
     const run = await mint(["--email", EMAIL, "--platform-admin", "governance"]);
     expect(run.exitCode).toBe(1);
     expect(run.stderr).toContain("rolled back minted Auth user");
@@ -206,36 +206,36 @@ describe("bun tooling/auth/mint-user.ts", () => {
   });
 
   const refused: [string, () => Worktree, readonly string[], () => string][] = [
-    ["no --email", () => ({ projectId: "nech-ops", env: opsEnv() }), [], () => USAGE],
+    ["no --email", () => ({ projectId: "sumdoor-ops", env: opsEnv() }), [], () => USAGE],
     [
       "an unknown flag",
-      () => ({ projectId: "nech-ops", env: opsEnv() }),
+      () => ({ projectId: "sumdoor-ops", env: opsEnv() }),
       ["--email", EMAIL, "--unknown-flag"],
       () => USAGE,
     ],
     [
       "an invalid platform capability",
-      () => ({ projectId: "nech-ops", dbPort: 57022, env: opsEnv() }),
+      () => ({ projectId: "sumdoor-ops", dbPort: 57022, env: opsEnv() }),
       ["--email", EMAIL, "--platform-admin", "superadmin"],
       () => 'mint-user: unknown platform capability "superadmin" (expected governance, support)\n',
     ],
     [
       "a duplicate platform capability",
-      () => ({ projectId: "nech-ops", dbPort: 57022, env: opsEnv() }),
+      () => ({ projectId: "sumdoor-ops", dbPort: 57022, env: opsEnv() }),
       ["--email", EMAIL, "--platform-admin", "governance,governance"],
       () => 'mint-user: duplicate platform capability "governance"\n',
     ],
     [
       "--platform-admin when rendered config.toml has no [db] port",
-      () => ({ projectId: "nech-ops", env: opsEnv() }),
+      () => ({ projectId: "sumdoor-ops", env: opsEnv() }),
       ["--email", EMAIL, "--platform-admin", "governance"],
       () => "mint-user: lane ops's rendered config.toml has no [db] port for --platform-admin\n",
     ],
     [
       "the main checkout's .env, which names no lane",
       () => {
-        const { NECH_STACK_LANE: _, ...env } = opsEnv();
-        return { projectId: "nech-ops", env };
+        const { SUMDOOR_STACK_LANE: _, ...env } = opsEnv();
+        return { projectId: "sumdoor-ops", env };
       },
       ["--email", EMAIL],
       () => NO_LANE,
@@ -248,14 +248,14 @@ describe("bun tooling/auth/mint-user.ts", () => {
     ],
     [
       "a lane config that holds the shared project",
-      () => ({ projectId: "nech", env: opsEnv() }),
+      () => ({ projectId: "sumdoor", env: opsEnv() }),
       ["--email", EMAIL],
       () => NO_LANE,
     ],
     [
       "the shared default stack's API",
       () => ({
-        projectId: "nech-ops",
+        projectId: "sumdoor-ops",
         env: { ...opsEnv(), SUPABASE_URL: "http://127.0.0.1:54821" },
       }),
       ["--email", EMAIL],
@@ -265,7 +265,7 @@ describe("bun tooling/auth/mint-user.ts", () => {
     [
       "the lane's port under another host name",
       () => ({
-        projectId: "nech-ops",
+        projectId: "sumdoor-ops",
         env: { ...opsEnv(), SUPABASE_URL: `http://localhost:${lanePort}` },
       }),
       ["--email", EMAIL],
@@ -276,7 +276,7 @@ describe("bun tooling/auth/mint-user.ts", () => {
       "no secret key",
       () => {
         const { SUPABASE_SECRET_KEY: _, ...env } = opsEnv();
-        return { projectId: "nech-ops", env };
+        return { projectId: "sumdoor-ops", env };
       },
       ["--email", EMAIL],
       () => "mint-user: .env has no SUPABASE_SECRET_KEY for lane ops\n",
@@ -344,14 +344,14 @@ describe("bun tooling/auth/mint-user.ts", () => {
     for (const host of blocked) {
       expect(isLocalOrPrivateHost(host)).toBe(true);
     }
-    expect(isLocalOrPrivateHost("auth.nech.ai")).toBe(false);
+    expect(isLocalOrPrivateHost("auth.sumdoor.com")).toBe(false);
     expect(isLocalOrPrivateHost("aws-0-eu-west-2.pooler.supabase.com")).toBe(false);
   });
 
   test("hostedTarget refuses embedded credentials, local/SSRF URLs, directory CA files, and never echoes secrets", () => {
     const withCreds = hostedTarget(
       {
-        HOSTED_SUPABASE_URL: "http://user:SUPER_SECRET_PW@auth.nech.ai",
+        HOSTED_SUPABASE_URL: "http://user:SUPER_SECRET_PW@auth.sumdoor.com",
         HOSTED_SUPABASE_SECRET_KEY: "sb_secret_x",
       },
       false,
@@ -363,7 +363,7 @@ describe("bun tooling/auth/mint-user.ts", () => {
     expect(
       hostedTarget(
         {
-          HOSTED_SUPABASE_URL: "https://user:SUPER_SECRET_PW@auth.nech.ai",
+          HOSTED_SUPABASE_URL: "https://user:SUPER_SECRET_PW@auth.sumdoor.com",
           HOSTED_SUPABASE_SECRET_KEY: "sb_secret_x",
         },
         false,
@@ -381,7 +381,7 @@ describe("bun tooling/auth/mint-user.ts", () => {
     expect(
       hostedTarget(
         {
-          HOSTED_SUPABASE_URL: "https://auth.nech.ai",
+          HOSTED_SUPABASE_URL: "https://auth.sumdoor.com",
           HOSTED_SUPABASE_SECRET_KEY: "sb_secret_x",
           HOSTED_SUPABASE_DB_URL: "postgresql:///postgres",
         },
@@ -391,7 +391,7 @@ describe("bun tooling/auth/mint-user.ts", () => {
     expect(
       hostedTarget(
         {
-          HOSTED_SUPABASE_URL: "https://auth.nech.ai",
+          HOSTED_SUPABASE_URL: "https://auth.sumdoor.com",
           HOSTED_SUPABASE_SECRET_KEY: "sb_secret_x",
           HOSTED_SUPABASE_DB_URL:
             "postgresql://postgres:pw@aws-0-eu-west-2.pooler.supabase.com:5432/postgres",
@@ -402,7 +402,7 @@ describe("bun tooling/auth/mint-user.ts", () => {
     ).toBe(false);
     const valid = hostedTarget(
       {
-        HOSTED_SUPABASE_URL: "https://auth.nech.ai",
+        HOSTED_SUPABASE_URL: "https://auth.sumdoor.com",
         HOSTED_SUPABASE_SECRET_KEY: "sb_secret_x",
         HOSTED_SUPABASE_DB_URL:
           "postgresql://postgres:pw@aws-0-eu-west-2.pooler.supabase.com:5432/postgres",
@@ -411,7 +411,7 @@ describe("bun tooling/auth/mint-user.ts", () => {
     );
     expect(valid.ok).toBe(true);
     if (valid.ok) {
-      expect(valid.api.origin).toBe("https://auth.nech.ai");
+      expect(valid.api.origin).toBe("https://auth.sumdoor.com");
       expect(valid.dbSsl).toBe("require");
     }
   });
@@ -443,7 +443,7 @@ describe("bun tooling/auth/mint-user.ts", () => {
     const sql = postgres(dbUrl, { max: 1, connect_timeout: 5, onnotice: () => {} });
     const missingId = randomUUID();
     const testUserId = randomUUID();
-    const testEmail = `mint-admin-test-${Date.now()}-${testUserId.slice(0, 8)}@nech.localhost`;
+    const testEmail = `mint-admin-test-${Date.now()}-${testUserId.slice(0, 8)}@sumdoor.localhost`;
     try {
       const missingRes = await grantPlatformAdmin({
         dbUrl,

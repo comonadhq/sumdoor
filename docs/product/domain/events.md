@@ -172,7 +172,7 @@ Columns: **Event** · **Producer** (context · command or job · block) · **Pay
 
 | Event | Producer | Payload | Consumers | Activity | Key |
 |---|---|---|---|---|---|
-| `api_key.created` / `api_key.revoked` | Agentic · settings / `nech auth` · B05, B25 | `keyId`, `prefix`, `scopes[]`, `disabledTools[]` | Notifications → owner (security email on create) | `api_key_created` (notify · 2; owner; email), `api_key_revoked` (audit) | `keyId` + event |
+| `api_key.created` / `api_key.revoked` | Agentic · settings / `sumdoor auth` · B05, B25 | `keyId`, `prefix`, `scopes[]`, `disabledTools[]` | Notifications → owner (security email on create) | `api_key_created` (notify · 2; owner; email), `api_key_revoked` (audit) | `keyId` + event |
 | `oauth.client_authorised` / `oauth.token_revoked` | Agentic · consent page (B05/S3b) / revoke (`/oauth/revoke` B05/S3, Settings › Developer B05/S6) · B05 | `clientId`, `clientName`, `scopes[]`, `resource` | Notifications → owner on first authorisation of a client | `oauth_client_authorised` (notify · 2; owner), `oauth_token_revoked` (audit) | `clientId` + event |
 | `export.completed` | Agentic · `export.space` / `export_transactions` · B09, B31 | `jobId`, `kind`, `signedUrlExpiresAt` | Notifications → owner (deep link to the export page; the signed URL never appears in email; `job_status` reads it) | `export_completed` (notify · 2; owner) | `jobId` |
 | `proposal.created` / `proposal.decided` | Agentic · detector-sourced proposals (DZ-74, B33) · B33 | `proposalId`, `tool`, `input`, `decision?` | Notifications → owner (approve / decline); the producing door runs only on `approved` | `proposal_created` (notify · 2; owner; in-app only by default), `proposal_decided` (audit) | `proposalId` + event |

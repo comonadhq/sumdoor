@@ -40,7 +40,7 @@ describe("parseArgs", () => {
       ["default"],
       {
         ok: false,
-        problem: "lane default is the shared stack (project nech); pick a, b, c or ops",
+        problem: "lane default is the shared stack (project sumdoor); pick a, b, c or ops",
       },
     ],
     ["an unknown lane", ["d"], { ok: false, problem: "unknown lane d; pick a, b, c or ops" }],
@@ -214,16 +214,16 @@ describe("refusals", () => {
     ],
     [
       "Docker volumes of the lane that this worktree did not render",
-      { volumes: { listed: true, names: ["supabase_db_nech-b", "supabase_storage_nech-b"] } },
+      { volumes: { listed: true, names: ["supabase_db_sumdoor-b", "supabase_storage_sumdoor-b"] } },
       [
-        "Docker holds volumes of project nech-b (supabase_db_nech-b, supabase_storage_nech-b) that this worktree did not render; run bun run stack:down b --purge in the worktree that owns them, or docker volume rm them",
+        "Docker holds volumes of project sumdoor-b (supabase_db_sumdoor-b, supabase_storage_sumdoor-b) that this worktree did not render; run bun run stack:down b --purge in the worktree that owns them, or docker volume rm them",
       ],
     ],
     [
       "Docker volumes of a lane this worktree rendered on the same block",
       {
         rendered: LANE_PORTS.b,
-        volumes: { listed: true, names: ["supabase_db_nech-b"] },
+        volumes: { listed: true, names: ["supabase_db_sumdoor-b"] },
       },
       [],
     ],
@@ -231,7 +231,7 @@ describe("refusals", () => {
       "a docker that cannot list volumes",
       { volumes: { listed: false, reason: "docker volume ls exited 1" } },
       [
-        "docker volume ls exited 1, so stack:new cannot see whether another worktree holds project nech-b",
+        "docker volume ls exited 1, so stack:new cannot see whether another worktree holds project sumdoor-b",
       ],
     ],
     [
@@ -276,18 +276,18 @@ function copiedTemplates(stack: string): string[] | "a link" {
 }
 
 const LANE_ENV = [
-  "NECH_STACK_LANE=c",
+  "SUMDOOR_STACK_LANE=c",
   "PORT=3592",
-  "DATABASE_URL=postgresql://nech_api:nech_api@127.0.0.1:59922/postgres",
-  "NECH_CORS_ORIGINS=http://localhost:3591",
-  "NECH_WEBSITE_PORT=3590",
-  "NECH_DASHBOARD_PORT=3591",
-  "NECH_DOCS_PORT=3593",
+  "DATABASE_URL=postgresql://sumdoor_api:sumdoor_api@127.0.0.1:59922/postgres",
+  "SUMDOOR_CORS_ORIGINS=http://localhost:3591",
+  "SUMDOOR_WEBSITE_PORT=3590",
+  "SUMDOOR_DASHBOARD_PORT=3591",
+  "SUMDOOR_DOCS_PORT=3593",
   "NEXT_PUBLIC_API_URL=http://localhost:3592",
   "",
 ].join("\n");
 const PORT_MAP = [
-  "lane c · project nech-c",
+  "lane c · project sumdoor-c",
   "  website    http://localhost:3590",
   "  dashboard  http://localhost:3591",
   "  api        http://localhost:3592",
@@ -318,7 +318,10 @@ describe("bun run stack:new", () => {
     }
     expect(copiedTemplates(stack)).toEqual(["x.sql"]);
     const config = Bun.TOML.parse(readFileSync(join(stack, "config.toml"), "utf8"));
-    expect(config).toMatchObject({ project_id: "nech-c", db: { port: 59922, shadow_port: 59920 } });
+    expect(config).toMatchObject({
+      project_id: "sumdoor-c",
+      db: { port: 59922, shadow_port: 59920 },
+    });
     expect(readFileSync(join(repo.root, ".env"), "utf8")).toBe(LANE_ENV);
     for (const dir of ["apps/api", "apps/dashboard", "packages/db"]) {
       expect(readlinkSync(join(repo.root, dir, ".env"))).toBe("../../.env");
@@ -429,12 +432,14 @@ describe("bun run stack:new", () => {
 
   test("refuses a lane whose Docker volumes another worktree left, and writes nothing", () => {
     const before = repo.tree();
-    const run = repo.bun(["--no-env-file", NEW, ...FREE], { FAKE_VOLUMES: "supabase_db_nech-c" });
+    const run = repo.bun(["--no-env-file", NEW, ...FREE], {
+      FAKE_VOLUMES: "supabase_db_sumdoor-c",
+    });
     expect(run).toEqual({
       exitCode: 2,
       stdout: "",
       stderr:
-        "stack:new refused, nothing written:\n  Docker holds volumes of project nech-c (supabase_db_nech-c) that this worktree did not render; run bun run stack:down c --purge in the worktree that owns them, or docker volume rm them\n",
+        "stack:new refused, nothing written:\n  Docker holds volumes of project sumdoor-c (supabase_db_sumdoor-c) that this worktree did not render; run bun run stack:down c --purge in the worktree that owns them, or docker volume rm them\n",
     });
     expect(repo.tree()).toEqual(before);
     expect(repo.calls()).toEqual([]);
@@ -481,13 +486,13 @@ describe("bun run seed and bun run reset", () => {
     expect(repo.calls()).toEqual([]);
   });
 
-  test("refuse a lane name that leads to a render whose project_id is not nech-<lane>", () => {
+  test("refuse a lane name that leads to a render whose project_id is not sumdoor-<lane>", () => {
     copyFileSync(
       join(import.meta.dir, "../../packages/supabase/supabase/config.toml"),
       join(repo.root, "packages/supabase/supabase/config.toml"),
     );
     mkdirSync(join(repo.root, "packages/supabase/.stack"));
-    writeFileSync(join(repo.root, ".env"), "NECH_STACK_LANE=..\n");
+    writeFileSync(join(repo.root, ".env"), "SUMDOOR_STACK_LANE=..\n");
     for (const script of ["seed", "reset"]) {
       expect(repo.bun(["run", script])).toMatchObject({
         exitCode: 1,

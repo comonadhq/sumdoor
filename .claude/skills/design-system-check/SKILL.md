@@ -1,6 +1,6 @@
 ---
 name: design-system-check
-description: Check a Nech change to packages/ui, apps/dashboard or apps/website against the design system. Runs the package gates of docs/product/design-system.md §9 and walks the diff against the rules that no gate holds yet. Use before a UI checkpoint, before you open or update a UI PR, and when you review one.
+description: Check a Sumdoor change to packages/ui, apps/dashboard or apps/website against the design system. Runs the package gates of docs/product/design-system.md §9 and walks the diff against the rules that no gate holds yet. Use before a UI checkpoint, before you open or update a UI PR, and when you review one.
 ---
 
 # Design system check
@@ -17,7 +17,7 @@ Run each command from the worktree root after `bun install`. Run every command, 
 | `bun test tooling/lint/ui-sdk.test.ts` | the UI SDK standardization gate (`tooling/lint/ui-sdk.ts`) over manifests, source roots, stories and `globals.css`, with its planted controls |
 | `bun run typecheck` | the icon map props, the `Button` variants and the `cva` maps |
 | `./node_modules/.bin/biome ci .` | the Tailwind directives in `globals.css` (`css.parser.tailwindDirectives`) |
-| `(cd apps/dashboard && bun run build)` | the dashboard builds on Tailwind v4 through `@nech/ui/postcss.config` |
+| `(cd apps/dashboard && bun run build)` | the dashboard builds on Tailwind v4 through `@sumdoor/ui/postcss.config` |
 | `bun tooling/licenses.ts --check` | the `VENDORED` row of `packages/ui/src/components/` and its `NOTICE.md` §2.1 row. After a dependency change, run `--write` first and commit `NOTICE.md` §2.2 |
 
 After each `next dev`, `next build` or turbo run, run `git status --porcelain`. If `AGENTS.md` changed or an `apps/*/AGENTS.md` file appears, delete the change and never commit it (`AGENTS.md` §9).
@@ -60,7 +60,7 @@ When you change a gate, plant the defect that it must refuse, run the gate and r
 
 ## 5. A component that resists the tokens
 
-A base component that cannot take the roles is a finding. List it in the open questions of `docs/product/blocks/B06.md`. Open a `hidden-work` issue for it. Never patch it with raw CSS. `Toaster` now runs on `@ui-sdk/react/toast` with Nech roles (DZ-101, ADR 0029).
+A base component that cannot take the roles is a finding. List it in the open questions of `docs/product/blocks/B06.md`. Open a `hidden-work` issue for it. Never patch it with raw CSS. `Toaster` now runs on `@ui-sdk/react/toast` with Sumdoor roles (DZ-101, ADR 0029).
 
 ## 6. Financial primitives
 

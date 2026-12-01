@@ -82,7 +82,7 @@ select is(
   'handle_new_user runs with an empty search_path'
 );
 select is_empty(
-  $$ select r from unnest(array['anon','authenticated','nech_api','nech_service','nech_jobs']) r
+  $$ select r from unnest(array['anon','authenticated','sumdoor_api','sumdoor_service','sumdoor_jobs']) r
      where has_function_privilege(r, 'private.handle_new_user()', 'EXECUTE') $$,
   'handle_new_user is executable by no runtime role'
 );
@@ -93,7 +93,7 @@ select ok(
   'sync_user_email is SECURITY DEFINER with an empty search_path'
 );
 select is_empty(
-  $$ select r from unnest(array['anon','authenticated','nech_api','nech_service','nech_jobs']) r
+  $$ select r from unnest(array['anon','authenticated','sumdoor_api','sumdoor_service','sumdoor_jobs']) r
      where has_function_privilege(r, 'private.sync_user_email()', 'EXECUTE') $$,
   'sync_user_email is executable by no runtime role'
 );
@@ -129,15 +129,15 @@ select results_eq(
      ('users.full_name', 'optional; the name the User typed in Settings › General, used to greet the User in the shell, emails and the Assistant; never copied from OAuth, never sent to a Provider'),
      ('users.onboarded_at', 'when the User saved home country and Base currency; until set, the dashboard redirects to /onboarding and Space mutations answer 409'),
      ('users.terms_accepted_at', 'when the User accepted that version'),
-     ('users.terms_version', 'the version of Nech''s Terms the User accepted, confirming they are 18 or over; onboarding asks again when the Terms change (DZ-77)') $$,
+     ('users.terms_version', 'the version of Sumdoor''s Terms the User accepted, confirming they are 18 or over; onboarding asks again when the Terms change (DZ-77)') $$,
   'the ten purposes the contract row states are the column comments, word for word (D68)'
 );
 
 -- Sign-up: the owner arrives with an OAuth-style name and picture, which the trigger must not read.
 insert into auth.users (id, email, raw_user_meta_data) values
-  ('11111111-1111-4111-8111-111111111111', 'spaces-owner@test.nech.localhost',
+  ('11111111-1111-4111-8111-111111111111', 'spaces-owner@test.sumdoor.localhost',
    '{"full_name":"OAuth Name","name":"OAuth Name","avatar_url":"https://example.com/a.png","picture":"https://example.com/p.png"}'),
-  ('22222222-2222-4222-8222-222222222222', 'spaces-other@test.nech.localhost', '{}');
+  ('22222222-2222-4222-8222-222222222222', 'spaces-other@test.sumdoor.localhost', '{}');
 
 select is(
   (select count(*)::int from public.users where id = '11111111-1111-4111-8111-111111111111'),
@@ -181,19 +181,19 @@ select is(
 );
 select is(
   (select email from public.users where id = '11111111-1111-4111-8111-111111111111'),
-  'spaces-owner@test.nech.localhost', 'users.email is the auth email'
+  'spaces-owner@test.sumdoor.localhost', 'users.email is the auth email'
 );
 -- An email change confirmed by Supabase Auth lands on auth.users only; users.email must follow it,
--- or Nech's service emails keep going to the old address (DS-76).
-update auth.users set email = 'spaces-owner-new@test.nech.localhost'
+-- or Sumdoor's service emails keep going to the old address (DS-76).
+update auth.users set email = 'spaces-owner-new@test.sumdoor.localhost'
 where id = '11111111-1111-4111-8111-111111111111';
 select is(
   (select email from public.users where id = '11111111-1111-4111-8111-111111111111'),
-  'spaces-owner-new@test.nech.localhost', 'an Auth email change reaches users.email'
+  'spaces-owner-new@test.sumdoor.localhost', 'an Auth email change reaches users.email'
 );
 select is(
   (select email from public.users where id = '22222222-2222-4222-8222-222222222222'),
-  'spaces-other@test.nech.localhost', 'and leaves every other User''s email alone'
+  'spaces-other@test.sumdoor.localhost', 'and leaves every other User''s email alone'
 );
 select isnt(
   (select inbox_slug from public.spaces where owner_id = '11111111-1111-4111-8111-111111111111'),
@@ -320,7 +320,7 @@ returns text language sql volatile set search_path = '' as $$
 $$;
 select lives_ok(
   $$ insert into auth.users (id, email)
-     values ('33333333-3333-4333-8333-333333333333', 'spaces-third@test.nech.localhost') $$,
+     values ('33333333-3333-4333-8333-333333333333', 'spaces-third@test.sumdoor.localhost') $$,
   'a sign-up whose first slug collides still succeeds'
 );
 select is(
@@ -342,7 +342,7 @@ returns text language sql volatile set search_path = '' as $$
 $$;
 select lives_ok(
   $$ insert into auth.users (id, email)
-     values ('55555555-5555-4555-8555-555555555555', 'spaces-fifth@test.nech.localhost') $$,
+     values ('55555555-5555-4555-8555-555555555555', 'spaces-fifth@test.sumdoor.localhost') $$,
   'a sign-up whose first two slugs collide still succeeds'
 );
 select is(
@@ -362,7 +362,7 @@ end
 $$;
 select throws_ok(
   $$ insert into auth.users (id, email)
-     values ('44444444-4444-4444-8444-444444444444', 'spaces-fourth@test.nech.localhost') $$,
+     values ('44444444-4444-4444-8444-444444444444', 'spaces-fourth@test.sumdoor.localhost') $$,
   '23505', null, 'a slug that keeps colliding fails the sign-up'
 );
 select is(
@@ -382,7 +382,7 @@ create trigger other_unique_violation before insert on public.spaces
   for each row execute function pg_temp.other_unique_violation();
 select throws_ok(
   $$ insert into auth.users (id, email)
-     values ('66666666-6666-4666-8666-666666666666', 'spaces-sixth@test.nech.localhost') $$,
+     values ('66666666-6666-4666-8666-666666666666', 'spaces-sixth@test.sumdoor.localhost') $$,
   '23505', null, 'a unique violation that is not the slug''s fails the sign-up'
 );
 select is(

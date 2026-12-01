@@ -1,4 +1,4 @@
-# Never-build list (ADR 0002). Each line refuses one spelling of a shape Nech does not build.
+# Never-build list (ADR 0002). Each line refuses one spelling of a shape Sumdoor does not build.
 #
 #   <kind> <pattern> [in <glob>[,<glob>…]] | <row> <reason>
 #   allow  <glob> <pattern>                 | <reason>
@@ -14,7 +14,7 @@
 #          or a pattern matching the hit); every allow carries a reason, and an allow that silences
 #          nothing fails the test
 #
-# <row> is the row of ADR 0002 D1 that states the shape and what Nech builds instead. A pattern
+# <row> is the row of ADR 0002 D1 that states the shape and what Sumdoor builds instead. A pattern
 # starting with / is a regex (flags i, m, s, u); a substring holds no whitespace. Scanned: apps/,
 # packages/, tooling/, .github/ and the root package.json, turbo.json, biome.json and *.config.*.
 # Skipped: node_modules, .next, .turbo, dist, bun.lock, *.generated.ts and this file; docs/ is not
@@ -39,8 +39,8 @@ dep    intuit-oauth                                     | 3 no accounting-softwa
 
 path   apps/desktop/**                                  | 4 web + PWA only, no desktop app (D11, DF-31)
 dep    @tauri-apps/*                                    | 4 web + PWA only, no desktop app (D11, DF-31)
-dep    @composio/*                                      | 4 Composio is out of scope; the Assistant acts through Nech's doors (DF-31; ADR 0011)
-dep    composio-core                                    | 4 Composio is out of scope; the Assistant acts through Nech's doors (DF-31; ADR 0011)
+dep    @composio/*                                      | 4 Composio is out of scope; the Assistant acts through Sumdoor's doors (DF-31; ADR 0011)
+dep    composio-core                                    | 4 Composio is out of scope; the Assistant acts through Sumdoor's doors (DF-31; ADR 0011)
 dep    telegraf                                         | 4 no messaging-bot channels; the Assistant lives in the dashboard and over MCP (DF-28)
 dep    grammy                                           | 4 no messaging-bot channels; the Assistant lives in the dashboard and over MCP (DF-28)
 dep    @slack/bolt                                      | 4 no messaging-bot channels; the Assistant lives in the dashboard and over MCP (DF-28)
@@ -96,6 +96,6 @@ dep    @polar-sh/nextjs                                 | 17 Stripe Billing is t
 dep    @lemonsqueezy/lemonsqueezy.js                    | 17 Stripe Billing is the only billing provider; no Merchant of Record (DZ-79; ADR 0020 D1)
 dep    chargebee                                        | 17 Stripe Billing is the only billing provider; no Merchant of Record (DZ-79; ADR 0020 D1)
 
-dep    @stripe/stripe-js                                | 18 no card entry on Nech pages: hosted Checkout and the Portal keep PCI at SAQ A (ADR 0020 D1)
-dep    @stripe/react-stripe-js                          | 18 no card entry on Nech pages: hosted Checkout and the Portal keep PCI at SAQ A (ADR 0020 D1)
+dep    @stripe/stripe-js                                | 18 no card entry on Sumdoor pages: hosted Checkout and the Portal keep PCI at SAQ A (ADR 0020 D1)
+dep    @stripe/react-stripe-js                          | 18 no card entry on Sumdoor pages: hosted Checkout and the Portal keep PCI at SAQ A (ADR 0020 D1)
 code   /stripe\.subscriptions\.create\(/                | 18 Plans are created only through hosted Checkout (ADR 0020 D1)

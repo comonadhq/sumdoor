@@ -2,19 +2,19 @@ import { describe, expect, test } from "bun:test";
 import { forwardPostHogRelay, resolvePostHogUpstreamUrl } from "./relay";
 
 describe("dashboard PostHog /relay handler [control:V-relay-headers]", () => {
-  test("strips Cookie, Authorization, x-nech-pathname, upstream Set-Cookie, and clamps cache-control", async () => {
+  test("strips Cookie, Authorization, x-sumdoor-pathname, upstream Set-Cookie, and clamps cache-control", async () => {
     let seenUrl = "";
     let seenHeaders = new Headers();
     let seenBody: ArrayBuffer | undefined;
 
     const payload = JSON.stringify({ event: "API Request" });
-    const req = new Request("https://app.nech.ai/relay/e/?ver=1.455.4", {
+    const req = new Request("https://app.sumdoor.com/relay/e/?ver=1.455.4", {
       method: "POST",
       headers: {
         "content-type": "application/json",
         cookie: "sb-auth-token=secret-jwt-and-refresh-token",
         authorization: "Bearer secret-bearer",
-        "x-nech-pathname": "/transactions",
+        "x-sumdoor-pathname": "/transactions",
         "x-forwarded-for": "203.0.113.42",
         "x-middleware-request-cookie": "sb-auth-token=rotated-refresh-token",
       },
@@ -40,7 +40,7 @@ describe("dashboard PostHog /relay handler [control:V-relay-headers]", () => {
     expect(seenHeaders.get("content-type")).toBe("application/json");
     expect(seenHeaders.get("cookie")).toBeNull();
     expect(seenHeaders.get("authorization")).toBeNull();
-    expect(seenHeaders.get("x-nech-pathname")).toBeNull();
+    expect(seenHeaders.get("x-sumdoor-pathname")).toBeNull();
     expect(seenHeaders.get("x-forwarded-for")).toBeNull();
     expect(seenHeaders.get("x-middleware-request-cookie")).toBeNull();
     expect(new TextDecoder().decode(seenBody)).toBe(payload);
@@ -56,7 +56,7 @@ describe("dashboard PostHog /relay handler [control:V-relay-headers]", () => {
   test("handles null-body statuses (204, 304) without throwing, converts non-304 3xx redirects to 502, and catches mid-body stream failures", async () => {
     for (const status of [204, 304]) {
       const res = await forwardPostHogRelay(
-        new Request("https://app.nech.ai/relay/e/", { method: "POST" }),
+        new Request("https://app.sumdoor.com/relay/e/", { method: "POST" }),
         ["e"],
         async () => new Response(null, { status }),
       );
@@ -65,7 +65,7 @@ describe("dashboard PostHog /relay handler [control:V-relay-headers]", () => {
     }
 
     const redirect = await forwardPostHogRelay(
-      new Request("https://app.nech.ai/relay/e", { method: "POST" }),
+      new Request("https://app.sumdoor.com/relay/e", { method: "POST" }),
       ["e"],
       async () =>
         new Response("moved", {
@@ -82,7 +82,7 @@ describe("dashboard PostHog /relay handler [control:V-relay-headers]", () => {
       },
     });
     const streamFail = await forwardPostHogRelay(
-      new Request("https://app.nech.ai/relay/e/", { method: "POST" }),
+      new Request("https://app.sumdoor.com/relay/e/", { method: "POST" }),
       ["e"],
       async () => new Response(brokenBody, { status: 200 }),
     );
@@ -103,11 +103,14 @@ describe("dashboard PostHog /relay handler [control:V-relay-headers]", () => {
   });
 
   test("returns 404 on invalid path and 502 on upstream failure", async () => {
-    const invalid = await forwardPostHogRelay(new Request("https://app.nech.ai/relay"), undefined);
+    const invalid = await forwardPostHogRelay(
+      new Request("https://app.sumdoor.com/relay"),
+      undefined,
+    );
     expect(invalid.status).toBe(404);
 
     const failed = await forwardPostHogRelay(
-      new Request("https://app.nech.ai/relay/e/", { method: "POST" }),
+      new Request("https://app.sumdoor.com/relay/e/", { method: "POST" }),
       ["e"],
       async () => {
         throw new Error("network down");

@@ -355,10 +355,11 @@ const PLANTS: Plant[] = [
     kind: "a table grant",
     schema: "02_currencies.sql",
     migration: CURRENCIES,
-    rewrite: swap(
-      "grant select on table public.countries to authenticated, nech_service, nech_jobs;",
-      "grant select on table public.countries to nech_service, nech_jobs;",
-    ),
+    rewrite: (sql) =>
+      sql.replace(
+        /grant select on table public\.countries to authenticated, ((?:nech|sumdoor)_service, (?:nech|sumdoor)_jobs);/,
+        "grant select on table public.countries to $1;",
+      ),
     statement:
       /^(REVOKE ALL|GRANT SELECT) ON TABLE "public"\."countries" (FROM|TO) "authenticated"$/,
   },
@@ -400,7 +401,7 @@ const PLANTS: Plant[] = [
   {
     kind: "a schema comment",
     schema: "01_schemas_roles.sql",
-    migration: "20261009100000_base_schemas.sql",
+    migration: "20261201000000_rename_to_sumdoor.sql",
     rewrite: swap("'Pure helper functions with no table access,", "'Helper functions,"),
     statement: /^COMMENT ON SCHEMA "util" IS /,
   },
@@ -419,7 +420,7 @@ const ONE_SIDE_SQL = [
   "create view public.only_one_side_view with (security_invoker = true) as select code from public.countries;",
   "create function util.only_one_side() returns integer language sql immutable set search_path = '' as $$ select 1 $$;",
   "grant usage on schema private to anon;",
-  "alter default privileges for role postgres in schema public grant select on tables to nech_jobs;",
+  "alter default privileges for role postgres in schema public grant select on tables to sumdoor_jobs;",
   "",
 ].join("\n");
 const ONE_SIDE: { kind: string; statement: RegExp }[] = [
@@ -445,7 +446,7 @@ const ONE_SIDE: { kind: string; statement: RegExp }[] = [
   {
     kind: "a default privilege in schema public made outside the prelude",
     statement:
-      /^ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" (GRANT SELECT|REVOKE ALL) ON TABLES (TO|FROM) "nech_jobs"$/,
+      /^ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" (GRANT SELECT|REVOKE ALL) ON TABLES (TO|FROM) "sumdoor_jobs"$/,
   },
 ];
 const MIGRATION_ONLY_SCHEMA = {
@@ -465,11 +466,11 @@ describe("check 1: schemas/ vs replayed migrations", () => {
   let migrationsSideSchemas: string[] = [];
 
   beforeAll(async () => {
-    const inSchemas = supabaseCopy("nech-drift-schemas-side-");
+    const inSchemas = supabaseCopy("sumdoor-drift-schemas-side-");
     for (const p of PLANTS) plant(inSchemas, `schemas/${p.schema}`, p.rewrite);
     plant(inSchemas, "schemas/09_realtime.sql", (sql) => `${sql}\n${ONE_SIDE_SQL}`);
 
-    const inMigrations = supabaseCopy("nech-drift-migrations-side-");
+    const inMigrations = supabaseCopy("sumdoor-drift-migrations-side-");
     for (const p of PLANTS) plant(inMigrations, `migrations/${p.migration}`, p.rewrite);
     plant(
       inMigrations,
@@ -535,7 +536,7 @@ describe("check 1: the CLI as a child process", () => {
   test(
     "planted: an object kind pg-delta does not manage fails the run rather than being skipped",
     async () => {
-      const copy = supabaseCopy("nech-drift-unmanaged-");
+      const copy = supabaseCopy("sumdoor-drift-unmanaged-");
       writeFileSync(
         join(copy, `migrations/${LATE}_unmanaged.sql`),
         `${LATE_HEADER}create text search configuration public.drift_probe (copy = simple);\n`,
@@ -554,7 +555,7 @@ describe("check 1: the CLI as a child process", () => {
   test(
     "planted: when the CLI fails, the report ends with its error and the debug folder is kept",
     async () => {
-      const copy = supabaseCopy("nech-drift-failure-");
+      const copy = supabaseCopy("sumdoor-drift-failure-");
       writeFileSync(join(copy, `migrations/${LATE}_fails.sql`), `${LATE_HEADER}select 1 / 0;\n`);
       // An agent's environment, which without `--agent no` puts the CLI's error on stdout as one
       // JSON line and leaves stderr ending at its advice on the debug folder.
@@ -588,7 +589,7 @@ describe("check 1: the CLI as a child process", () => {
 
   // A stand-in CLI: a shell script that is given the real one's arguments and does as its body says.
   const standIn = (body: string) => {
-    const file = join(scratch("nech-drift-cli-"), "supabase");
+    const file = join(scratch("sumdoor-drift-cli-"), "supabase");
     writeFileSync(file, `#!/bin/sh\n${body}\n`);
     chmodSync(file, 0o755);
     return file;
@@ -598,7 +599,7 @@ describe("check 1: the CLI as a child process", () => {
     'while [ "$#" -gt 0 ]; do [ "$1" = "--workdir" ] && dir="$2"; shift; done; out="$dir/supabase/migrations"';
 
   test("a CLI that is not installed is an error that says so, never zero statements", async () => {
-    const missing = join(scratch("nech-drift-cli-"), "supabase");
+    const missing = join(scratch("sumdoor-drift-cli-"), "supabase");
     const outcome = await settle(() => declarativeCheck({ cli: missing }));
     expect(outcome.value).toBeUndefined();
     expect(outcome.error).toStartWith(
@@ -658,7 +659,7 @@ describe("check 1: the CLI as a child process", () => {
   });
 
   test("the CLI is given the flags the header names, and the compared schemas", async () => {
-    const seen = join(scratch("nech-drift-cli-"), "arguments");
+    const seen = join(scratch("sumdoor-drift-cli-"), "arguments");
     await declarativeCheck({
       cli: standIn(`echo "$@" > "${seen}"; echo "No schema changes found"`),
     });
@@ -677,7 +678,7 @@ describe("check 1: the CLI as a child process", () => {
   });
 
   test("the CLI runs with SUPABASE_NO_KEYRING=1 even when unset or disabled by the caller", async () => {
-    const seen = join(scratch("nech-drift-cli-"), "env");
+    const seen = join(scratch("sumdoor-drift-cli-"), "env");
     const cli = standIn(
       `printf '%s|%s\\n' "\${NO_COLOR:-}" "\${SUPABASE_NO_KEYRING:-}" > "${seen}"; echo "No schema changes found"`,
     );
@@ -697,7 +698,7 @@ describe("check 1: the CLI as a child process", () => {
   });
 
   test("every email template that config.toml names is in the scratch copy the CLI is given", async () => {
-    const seen = join(scratch("nech-drift-cli-"), "templates");
+    const seen = join(scratch("sumdoor-drift-cli-"), "templates");
     const outcome = await settle(() =>
       declarativeCheck({
         cli: standIn(
@@ -756,7 +757,7 @@ describe("check 1: the CLI as a child process", () => {
   test(
     "[control:DRIFT-TIMEOUT] a CLI that stalls is killed on timeout, keeps its scratch copy, reports partial output, and frees its slot",
     async () => {
-      const pidFile = join(scratch("nech-drift-pid-"), "pid");
+      const pidFile = join(scratch("sumdoor-drift-pid-"), "pid");
       const stallingCli = standIn(
         `echo "Applying migration 01_probe.sql..." >&2; echo $$ > "${pidFile}.tmp" && mv "${pidFile}.tmp" "${pidFile}"; exec sleep 30`,
       );
@@ -781,7 +782,7 @@ describe("check 1: the CLI as a child process", () => {
       );
       expect(followUp).toEqual({ value: [] });
 
-      const termDiagPidFile = join(scratch("nech-drift-pid-"), "pid");
+      const termDiagPidFile = join(scratch("sumdoor-drift-pid-"), "pid");
       const termDiagAbort = new AbortController();
       const termDiagCli = standIn(
         `exec "${process.execPath}" -e 'import { renameSync, writeFileSync } from "node:fs"; process.on("SIGTERM", () => { process.stderr.write("sigterm-shutdown-diagnostic\\n"); process.exit(0); }); writeFileSync(process.argv[1] + ".tmp", String(process.pid)); renameSync(process.argv[1] + ".tmp", process.argv[1]); setInterval(() => {}, 1000);' "${termDiagPidFile}"`,
@@ -815,8 +816,8 @@ describe("check 1: the CLI as a child process", () => {
       expect(Number.isInteger(termDiagPid) && termDiagPid > 0).toBe(true);
       expect(isProcessAlive(termDiagPid)).toBe(false);
 
-      const graceWrapperPidFile = join(scratch("nech-drift-pid-"), "grace-wrapper.pid");
-      const graceChildPidFile = join(scratch("nech-drift-pid-"), "grace-child.pid");
+      const graceWrapperPidFile = join(scratch("sumdoor-drift-pid-"), "grace-wrapper.pid");
+      const graceChildPidFile = join(scratch("sumdoor-drift-pid-"), "grace-child.pid");
       const graceAbort = new AbortController();
       const graceWrapperCli = standIn(
         `echo $$ > "${graceWrapperPidFile}.tmp" && mv "${graceWrapperPidFile}.tmp" "${graceWrapperPidFile}"; "${process.execPath}" -e 'import { renameSync, writeFileSync } from "node:fs"; process.on("SIGTERM", () => { setTimeout(() => { process.stderr.write("wrapped-child-grace-diagnostic\\n"); process.exit(0); }, 80); }); writeFileSync(process.argv[1] + ".tmp", String(process.pid)); renameSync(process.argv[1] + ".tmp", process.argv[1]); setInterval(() => {}, 1000);' "${graceChildPidFile}"; :`,
@@ -860,7 +861,7 @@ describe("check 1: the CLI as a child process", () => {
         killPidFile(graceChildPidFile);
       }
 
-      const grandchildPidFile = join(scratch("nech-drift-gpid-"), "pid");
+      const grandchildPidFile = join(scratch("sumdoor-drift-gpid-"), "pid");
       const grandchildCli = standIn(
         `sleep 30 & echo $! > "${grandchildPidFile}.tmp" && mv "${grandchildPidFile}.tmp" "${grandchildPidFile}"; echo "No schema changes found"; exit 0`,
       );
@@ -890,7 +891,7 @@ describe("check 1: the CLI as a child process", () => {
   test(
     "[control:DRIFT-SIGKILL] a CLI that ignores SIGTERM is killed with SIGKILL after killGraceMs",
     async () => {
-      const timeoutPidFile = join(scratch("nech-drift-pid-"), "pid");
+      const timeoutPidFile = join(scratch("sumdoor-drift-pid-"), "pid");
       const shIgnoreTermCli = standIn(
         `trap '' TERM; echo "sh-ignoring-sigterm" >&2; echo $$ > "${timeoutPidFile}.tmp" && mv "${timeoutPidFile}.tmp" "${timeoutPidFile}"; exec sleep 30`,
       );
@@ -911,7 +912,7 @@ describe("check 1: the CLI as a child process", () => {
       expect(Number.isInteger(timeoutPid) && timeoutPid > 0).toBe(true);
       expect(isProcessAlive(timeoutPid)).toBe(false);
 
-      const pidFile = join(scratch("nech-drift-pid-"), "pid");
+      const pidFile = join(scratch("sumdoor-drift-pid-"), "pid");
       const ignoreAbort = new AbortController();
       const ignoreTermCli = standIn(
         `exec "${process.execPath}" -e 'import { renameSync, writeFileSync } from "node:fs"; process.on("SIGTERM", () => { process.stderr.write("ignored-sigterm\\n"); }); process.stderr.write("stuck on realtime\\n"); writeFileSync(process.argv[1] + ".tmp", String(process.pid)); renameSync(process.argv[1] + ".tmp", process.argv[1]); setInterval(() => {}, 1000);' "${pidFile}"`,
@@ -946,7 +947,7 @@ describe("check 1: the CLI as a child process", () => {
       expect(Number.isInteger(pid) && pid > 0).toBe(true);
       expect(isProcessAlive(pid)).toBe(false);
 
-      const immediatePidFile = join(scratch("nech-drift-pid-"), "pid");
+      const immediatePidFile = join(scratch("sumdoor-drift-pid-"), "pid");
       const immediateAbort = new AbortController();
       const immediateCli = standIn(
         `exec "${process.execPath}" -e 'import { renameSync, writeFileSync } from "node:fs"; process.on("SIGTERM", () => { process.stderr.write("unexpected-sigterm\\n"); }); process.stderr.write("immediate-sigkill\\n"); writeFileSync(process.argv[1] + ".tmp", String(process.pid)); renameSync(process.argv[1] + ".tmp", process.argv[1]); setInterval(() => {}, 1000);' "${immediatePidFile}"`,
@@ -981,8 +982,8 @@ describe("check 1: the CLI as a child process", () => {
       expect(Number.isInteger(immediatePid) && immediatePid > 0).toBe(true);
       expect(isProcessAlive(immediatePid)).toBe(false);
 
-      const wrapperPidFile = join(scratch("nech-drift-pid-"), "wrapper.pid");
-      const childPidFile = join(scratch("nech-drift-pid-"), "child.pid");
+      const wrapperPidFile = join(scratch("sumdoor-drift-pid-"), "wrapper.pid");
+      const childPidFile = join(scratch("sumdoor-drift-pid-"), "child.pid");
       const wrapperAbort = new AbortController();
       const wrapperCli = standIn(
         `trap '' TERM; echo $$ > "${wrapperPidFile}.tmp" && mv "${wrapperPidFile}.tmp" "${wrapperPidFile}"; "${process.execPath}" -e 'import { renameSync, writeFileSync } from "node:fs"; process.on("SIGTERM", () => { process.stderr.write("wrapped-child-ignored-sigterm\\n"); }); writeFileSync(process.argv[1] + ".tmp", String(process.pid)); renameSync(process.argv[1] + ".tmp", process.argv[1]); setInterval(() => {}, 1000);' "${childPidFile}"; :`,
@@ -1030,12 +1031,12 @@ describe("check 1: the CLI as a child process", () => {
   test(
     "[control:DRIFT-ABORT] AbortSignal cancels before spawn or mid-run, and invalid timings throw RangeError before spawn",
     async () => {
-      const marker = join(scratch("nech-drift-abort-"), "ran");
+      const marker = join(scratch("sumdoor-drift-abort-"), "ran");
       const markerCli = standIn(`touch "${marker}"; echo "No schema changes found"`);
-      const missingDir = join(scratch("nech-drift-missing-"), "absent");
+      const missingDir = join(scratch("sumdoor-drift-missing-"), "absent");
       const driftDirs = () =>
         readdirSync(tmpdir())
-          .filter((name) => name.startsWith("nech-schema-drift-"))
+          .filter((name) => name.startsWith("sumdoor-schema-drift-"))
           .sort();
       const driftDirsBefore = driftDirs();
       const preAborted = new AbortController();
@@ -1092,7 +1093,7 @@ describe("check 1: the CLI as a child process", () => {
         "supabase db schema declarative sync aborted; the scratch copy is kept at /tmp/x:\n(no output)",
       );
 
-      const pidFile = join(scratch("nech-drift-pid-"), "pid");
+      const pidFile = join(scratch("sumdoor-drift-pid-"), "pid");
       const liveAbort = new AbortController();
       const waitCli = standIn(
         `echo "aborting mid-run" >&2; echo $$ > "${pidFile}.tmp" && mv "${pidFile}.tmp" "${pidFile}"; exec sleep 30`,
@@ -1220,7 +1221,7 @@ describe("check 1's scope", () => {
       expect(DECLARED_SCHEMAS).not.toContain(schema);
       expect(comparedSchemas()).not.toContain(schema);
     }
-    const copy = supabaseCopy("nech-drift-scope-");
+    const copy = supabaseCopy("sumdoor-drift-scope-");
     writeFileSync(
       join(copy, `migrations/${LATE}_writes.sql`),
       `${LATE_HEADER}create table storage.t (id integer);\ncreate function extensions.f() returns integer language sql as $$ select 1 $$;\n`,
@@ -1237,7 +1238,7 @@ describe("check 1's scope", () => {
   });
 
   test("a migration's schemas are read from the statement forms planted here, and not from the comment or the string planted here", () => {
-    const copy = supabaseCopy("nech-drift-forms-");
+    const copy = supabaseCopy("sumdoor-drift-forms-");
     writeFileSync(
       join(copy, `migrations/${LATE}_forms.sql`),
       [
@@ -1277,11 +1278,11 @@ describe("check 1's scope", () => {
   });
 
   test("planted: a late default-privileges migration added to the prelude is refused", async () => {
-    const copy = supabaseCopy("nech-drift-prelude-");
+    const copy = supabaseCopy("sumdoor-drift-prelude-");
     const late = `${LATE}_late_defaults.sql`;
     writeFileSync(
       join(copy, "migrations", late),
-      "-- stack lane: ops\nalter default privileges for role postgres in schema public\n  grant select on tables to nech_jobs;\n",
+      "-- stack lane: ops\nalter default privileges for role postgres in schema public\n  grant select on tables to sumdoor_jobs;\n",
     );
     const creator = migrationFiles(copy).find((f) => f.endsWith("_currencies.sql"));
     const problems = preludeOutOfOrder(copy, [...PRELUDE_MIGRATIONS, late]);
@@ -1305,11 +1306,14 @@ describe("check 1's scope", () => {
   test("a prelude migration is out of order after a table, function, procedure, aggregate, view, sequence, type or domain, and after none of the other statements planted here", () => {
     const late = `${LATE}_late_defaults.sql`;
     const after = (statement: string) => {
-      const copy = scratch("nech-drift-creates-");
+      const copy = scratch("sumdoor-drift-creates-");
       const dir = join(copy, "migrations");
       mkdirSync(dir);
       writeFileSync(join(dir, "20261009100150_earlier.sql"), `${LATE_HEADER}${statement}\n`);
-      writeFileSync(join(dir, late), `${LATE_HEADER}grant usage on schema public to nech_jobs;\n`);
+      writeFileSync(
+        join(dir, late),
+        `${LATE_HEADER}grant usage on schema public to sumdoor_jobs;\n`,
+      );
       return preludeOutOfOrder(copy, [late]).length;
     };
     for (const creates of [
@@ -1336,7 +1340,7 @@ describe("check 1's scope", () => {
       "create trigger t before update on public.users for each row execute function util.set_updated_at();",
       "comment on schema public is 'create table public.t in a string';",
       "-- create table public.t (id integer);",
-      "grant select on table public.countries to nech_jobs;",
+      "grant select on table public.countries to sumdoor_jobs;",
     ]) {
       expect([harmless, after(harmless)]).toEqual([harmless, 0]);
     }
@@ -1655,7 +1659,7 @@ describe("the derived files against pg_attribute", () => {
 
 describe("check 2: planted controls on a scratch database", () => {
   const owner = localDbUrl();
-  const database = `nech_drift_probe_${process.pid}_${Date.now()}`;
+  const database = `sumdoor_drift_probe_${process.pid}_${Date.now()}`;
   const url = owner.replace(/\/postgres$/, `/${database}`);
   const fileFor: FileFor = () => ({
     file: "probe",
@@ -1685,7 +1689,7 @@ describe("check 2: planted controls on a scratch database", () => {
         effective_on date generated always as (coalesce(booked_on, '2026-01-01'::date)) stored
       )
     `);
-    derivedDir = scratch("nech-drift-derived-");
+    derivedDir = scratch("sumdoor-drift-derived-");
     writeDerived(
       derivedDir,
       await deriveSchema({ url, supabaseDir: null, fileFor, imports: ABSOLUTE_IMPORTS }),
@@ -1754,7 +1758,7 @@ describe("check 2: planted controls on a scratch database", () => {
    * place would be compared as bytes but read back as the model it had before.
    */
   const handEdited = async (file: string, text: string | null) => {
-    const dir = scratch("nech-drift-hand-");
+    const dir = scratch("sumdoor-drift-hand-");
     cpSync(derivedDir, dir, { recursive: true });
     if (text === null) rmSync(join(dir, file));
     else writeFileSync(join(dir, file), text);
@@ -1973,11 +1977,11 @@ describe("the stack against migrations/: an applied migration edited since", () 
   const url = localDbUrl();
 
   test("positive: the stack and an unchanged copy of migrations/ agree", async () => {
-    expect(await migrationsOutOfStep(url, supabaseCopy("nech-drift-applied-"))).toEqual([]);
+    expect(await migrationsOutOfStep(url, supabaseCopy("sumdoor-drift-applied-"))).toEqual([]);
   });
 
   test("planted: an applied migration whose statements changed is reported", async () => {
-    const copy = supabaseCopy("nech-drift-edited-");
+    const copy = supabaseCopy("sumdoor-drift-edited-");
     const file = migrationFiles(copy).find((f) => f.endsWith("_currencies.sql")) ?? "";
     const path = join(copy, "migrations", file);
     writeFileSync(
@@ -1990,7 +1994,7 @@ describe("the stack against migrations/: an applied migration edited since", () 
   });
 
   test("planted: an applied migration whose comment changed is reported", async () => {
-    const copy = supabaseCopy("nech-drift-comment-");
+    const copy = supabaseCopy("sumdoor-drift-comment-");
     const file = migrationFiles(copy).find((f) => f.endsWith("_currencies.sql")) ?? "";
     const path = join(copy, "migrations", file);
     writeFileSync(
@@ -2003,7 +2007,7 @@ describe("the stack against migrations/: an applied migration edited since", () 
   });
 
   test("an applied migration that differs only in whitespace or a final semicolon is not reported", async () => {
-    const copy = supabaseCopy("nech-drift-whitespace-");
+    const copy = supabaseCopy("sumdoor-drift-whitespace-");
     const file = migrationFiles(copy).find((f) => f.endsWith("_currencies.sql")) ?? "";
     const path = join(copy, "migrations", file);
     writeFileSync(path, `${readFileSync(path, "utf8").replace(/\n/g, "\n\n")}\n;\n`);
@@ -2011,7 +2015,7 @@ describe("the stack against migrations/: an applied migration edited since", () 
   });
 
   test("planted: an applied migration renamed under the same version is reported", async () => {
-    const copy = supabaseCopy("nech-drift-renamed-");
+    const copy = supabaseCopy("sumdoor-drift-renamed-");
     const file = migrationFiles(copy).find((f) => f.endsWith("_currencies.sql")) ?? "";
     const renamed = file.replace("_currencies.sql", "_money.sql");
     renameSync(join(copy, "migrations", file), join(copy, "migrations", renamed));
@@ -2021,7 +2025,7 @@ describe("the stack against migrations/: an applied migration edited since", () 
   });
 
   test("planted: schema:derive refuses a stale stack before it pulls", async () => {
-    const copy = supabaseCopy("nech-drift-derive-stale-");
+    const copy = supabaseCopy("sumdoor-drift-derive-stale-");
     const file = migrationFiles(copy).find((f) => f.endsWith("_currencies.sql")) ?? "";
     const path = join(copy, "migrations", file);
     writeFileSync(path, readFileSync(path, "utf8").replace(/;\s*$/, ";\nselect 1;\n"));
@@ -2045,7 +2049,7 @@ describe("the stack against migrations/: an applied migration edited since", () 
 describe("bun run schema:drift: what it prints and how it exits", () => {
   const SCRIPT = join(REPO_ROOT, "tooling/stack/schema-drift.ts");
   const withCli = (body: string | null) => {
-    const bin = scratch("nech-drift-path-");
+    const bin = scratch("sumdoor-drift-path-");
     if (body !== null) {
       writeFileSync(join(bin, "supabase"), `#!/bin/sh\n${body}\n`);
       chmodSync(join(bin, "supabase"), 0o755);
@@ -2165,7 +2169,7 @@ describe("bun run schema:drift: what it prints and how it exits", () => {
     async () => {
       // A database with an empty migration history: check 2 reports each migration as not applied.
       const owner = localDbUrl();
-      const database = `nech_drift_cli_${process.pid}_${Date.now()}`;
+      const database = `sumdoor_drift_cli_${process.pid}_${Date.now()}`;
       const url = owner.replace(/\/postgres$/, `/${database}`);
       await withSql(owner, (sql) => sql.unsafe(`create database ${database}`));
       try {
@@ -2217,7 +2221,7 @@ describe("bun run schema:drift: what it prints and how it exits", () => {
           data() {},
         },
       });
-      const pidFile = join(scratch("nech-drift-sigterm-"), "cli.pid");
+      const pidFile = join(scratch("sumdoor-drift-sigterm-"), "cli.pid");
       const bin = withCli(
         `echo $$ > "${pidFile}.tmp" && mv "${pidFile}.tmp" "${pidFile}"; exec sleep 30`,
       );

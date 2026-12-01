@@ -94,7 +94,7 @@ test.describe("Settings > Developer (B05/S6)", { tag: "@lane:spine" }, () => {
     const secretInput = page.getByTestId("created-api-key-secret");
     await expect(secretInput).toBeVisible();
     const secret = await secretInput.inputValue();
-    expect(secret.startsWith("nech_pat_")).toBe(true);
+    expect(secret.startsWith("sumdoor_pat_")).toBe(true);
     await page.getByTestId("created-api-key-done").click();
     await expect(secretInput).toHaveCount(0);
 
@@ -126,12 +126,12 @@ test.describe("Settings > Developer (B05/S6)", { tag: "@lane:spine" }, () => {
       stack.dbUrl,
       `SELECT hash || '|' || prefix || '|' || hint FROM private.api_keys WHERE user_id = '${mintedUser.id}'::uuid AND name = 'E2E Read Key'`,
     );
-    expect(dbCheck).toBe(`${expectedHash}|nech_pat_|${secret.slice(-4)}`);
+    expect(dbCheck).toBe(`${expectedHash}|sumdoor_pat_|${secret.slice(-4)}`);
 
     await page.reload();
     await expect(page.locator('[data-slot="api-key-row"]')).toHaveCount(1);
     await expect(page.locator('[data-slot="api-key-row"]')).toContainText(
-      `nech_pat_…${secret.slice(-4)}`,
+      `sumdoor_pat_…${secret.slice(-4)}`,
     );
     await expect(page.locator("body")).not.toContainText(secret);
 

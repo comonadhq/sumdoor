@@ -37,7 +37,7 @@ create policy currencies_select_authenticated on public.currencies
   for select to authenticated using (true);
 
 revoke all on table public.currencies from public, anon;
-grant select on table public.currencies to authenticated, nech_service, nech_jobs;
+grant select on table public.currencies to authenticated, sumdoor_service, sumdoor_jobs;
 
 create table public.countries (
   code char(2) not null,
@@ -48,7 +48,7 @@ create table public.countries (
 comment on table public.countries is
   'ISO 3166-1 officially assigned alpha-2 codes plus XK; global, written only by migration; names come from Intl.DisplayNames at render (DZ-77). retention: {"rules":[{"keep":"global","action":"delete"}],"export":false}';
 comment on column public.countries.code is
-  'the country codes Nech accepts';
+  'the country codes Sumdoor accepts';
 
 alter table public.countries enable row level security;
 alter table public.countries force row level security;
@@ -57,4 +57,4 @@ create policy countries_select_authenticated on public.countries
   for select to authenticated using (true);
 
 revoke all on table public.countries from public, anon;
-grant select on table public.countries to authenticated, nech_service, nech_jobs;
+grant select on table public.countries to authenticated, sumdoor_service, sumdoor_jobs;

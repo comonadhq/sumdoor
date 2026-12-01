@@ -1,5 +1,5 @@
 {
-  "name": "@nech/db",
+  "name": "@sumdoor/db",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -22,7 +22,7 @@
     "postgres": "catalog:"
   },
   "devDependencies": {
-    "@nech/tsconfig": "workspace:*",
+    "@sumdoor/tsconfig": "workspace:*",
     "@types/bun": "catalog:",
     "drizzle-kit": "catalog:",
     "typescript": "catalog:"

@@ -2,8 +2,8 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = extensions, public;
-grant usage on schema extensions to nech_api;
-grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
+grant usage on schema extensions to sumdoor_api;
+grant sumdoor_api, sumdoor_service, sumdoor_jobs to postgres with set true, inherit false;
 
 select plan(27);
 
@@ -48,9 +48,9 @@ select results_eq(
 );
 
 insert into auth.users (id, email) values
-  ('11111111-1111-4111-8111-111111111111', 'wal-owner@test.nech.localhost'),
-  ('22222222-2222-4222-8222-222222222222', 'wal-other@test.nech.localhost'),
-  ('33333333-3333-4333-8333-333333333333', 'wal-cascade@test.nech.localhost');
+  ('11111111-1111-4111-8111-111111111111', 'wal-owner@test.sumdoor.localhost'),
+  ('22222222-2222-4222-8222-222222222222', 'wal-other@test.sumdoor.localhost'),
+  ('33333333-3333-4333-8333-333333333333', 'wal-cascade@test.sumdoor.localhost');
 
 create temporary table wal_actor on commit drop as
   select case s.owner_id
@@ -175,43 +175,43 @@ select throws_ok(
   '23503', null, 'deleting a Wallet that groups an Account is refused (23503)'
 );
 
-set local role nech_service;
+set local role sumdoor_service;
 select lives_ok(
   $$ insert into public.wallets (id, space_id, name)
      select 'aaaaaaaa-1002-4000-8000-000000000002', space_id, 'Svc Wallet' from wal_actor where who = 'owner';
      update public.wallets set name = 'Svc Wallet 2' where id = 'aaaaaaaa-1002-4000-8000-000000000002';
      delete from public.wallets where id = 'aaaaaaaa-1002-4000-8000-000000000002' $$,
-  'nech_service holds SELECT, INSERT, UPDATE and DELETE on wallets'
+  'sumdoor_service holds SELECT, INSERT, UPDATE and DELETE on wallets'
 );
 reset role;
 
-set local role nech_jobs;
+set local role sumdoor_jobs;
 select lives_ok(
   $$ insert into public.wallets (id, space_id, name)
      select 'aaaaaaaa-1003-4000-8000-000000000003', space_id, 'Jobs Wallet' from wal_actor where who = 'owner';
      update public.wallets set name = 'Jobs Wallet 2' where id = 'aaaaaaaa-1003-4000-8000-000000000003';
      delete from public.wallets where id = 'aaaaaaaa-1003-4000-8000-000000000003' $$,
-  'nech_jobs holds SELECT, INSERT, UPDATE and DELETE on wallets'
+  'sumdoor_jobs holds SELECT, INSERT, UPDATE and DELETE on wallets'
 );
 reset role;
 
 select is(
   (select array_agg(r || ':' || p order by r, p)
-   from unnest(array['anon','authenticated','nech_api','nech_service','nech_jobs']) r,
+   from unnest(array['anon','authenticated','sumdoor_api','sumdoor_service','sumdoor_jobs']) r,
         unnest(array['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER']) p
    where has_table_privilege(r, 'public.wallets', p)),
   (select array_agg(r || ':' || p order by r, p)
-   from unnest(array['authenticated','nech_jobs','nech_service']) r,
+   from unnest(array['authenticated','sumdoor_jobs','sumdoor_service']) r,
         unnest(array['DELETE','INSERT','SELECT','UPDATE']) p),
-  'wallets grants: DML to authenticated, nech_jobs and nech_service, nothing to anon or nech_api'
+  'wallets grants: DML to authenticated, sumdoor_jobs and sumdoor_service, nothing to anon or sumdoor_api'
 );
 
 set local role anon;
 select throws_ok('select * from public.wallets', '42501', null, 'anon is refused on wallets');
 reset role;
 
-set local role nech_api;
-select throws_ok('select * from public.wallets', '42501', null, 'nech_api without role switch is refused on wallets');
+set local role sumdoor_api;
+select throws_ok('select * from public.wallets', '42501', null, 'sumdoor_api without role switch is refused on wallets');
 reset role;
 
 insert into public.wallets (id, space_id, name)

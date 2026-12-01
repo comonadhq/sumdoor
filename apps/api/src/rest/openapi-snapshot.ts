@@ -2,8 +2,8 @@ import { buildRegistry } from "../api/registry";
 import { openApiDocument } from "../api/translate";
 import { appRouter } from "../trpc/routers/_app";
 
-// Source: docs/DEPLOYMENT.md §5, the production NECH_API_URL.
-const SNAPSHOT_SERVER = "https://api.nech.ai";
+// Source: docs/DEPLOYMENT.md §5, the production SUMDOOR_API_URL.
+const SNAPSHOT_SERVER = "https://api.sumdoor.com";
 
 export const OPENAPI_SNAPSHOT = new URL("../__snapshots__/openapi.json", import.meta.url);
 

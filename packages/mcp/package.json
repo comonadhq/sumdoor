@@ -1,5 +1,5 @@
 {
-  "name": "@nech/mcp",
+  "name": "@sumdoor/mcp",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -16,7 +16,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@nech/tsconfig": "workspace:*",
+    "@sumdoor/tsconfig": "workspace:*",
     "@types/bun": "catalog:",
     "typescript": "catalog:"
   }

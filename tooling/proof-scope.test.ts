@@ -174,7 +174,7 @@ describe("[control:P-step] the change-proof step on a test merge commit", () => 
   const root = mkdtempSync(join(tmpdir(), "proof-scope-"));
   const output = join(mkdtempSync(join(tmpdir(), "proof-scope-output-")), "output");
   const env = { ...gitEnv(), GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
-  const identity = ["-c", "user.name=nech", "-c", "user.email=nech@example.invalid"];
+  const identity = ["-c", "user.name=sumdoor", "-c", "user.email=sumdoor@example.invalid"];
   const must = (...args: string[]) => {
     const run = spawnSync("git", ["-C", root, ...identity, ...args], { encoding: "utf8", env });
     if (run.status !== 0) throw new Error(`git ${args.join(" ")}: ${run.stderr}`);

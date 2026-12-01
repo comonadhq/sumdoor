@@ -1,4 +1,4 @@
-import type { PlatformCapability } from "@nech/db";
+import type { PlatformCapability } from "@sumdoor/db";
 import { sql } from "drizzle-orm";
 import type { Transaction } from "../../trpc/context";
 

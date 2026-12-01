@@ -5,29 +5,29 @@ import {
   GitForkIcon,
   TrendingUpIcon,
   WalletIcon,
-} from "@nech/ui/components/icons";
-import { StatusChip } from "@nech/ui/components/status-chip";
+} from "@sumdoor/ui/components/icons";
+import { StatusChip } from "@sumdoor/ui/components/status-chip";
 
 const DOORS = [
   {
     surface: "Dashboard",
-    route: "app.nech.ai",
+    route: "app.sumdoor.com",
     summary: "Chat-first home, Sankey cash flow, bills calendar, trips map and payoff planner.",
   },
   {
     surface: "MCP server",
-    route: "api.nech.ai/mcp",
+    route: "api.sumdoor.com/mcp",
     summary:
       "Stateless Model Context Protocol with scoped read and write permissions for AI agents.",
   },
   {
     surface: "REST API",
-    route: "api.nech.ai/v1",
+    route: "api.sumdoor.com/v1",
     summary: "Typed OpenAPI 3.1 contract serving the exact JSON shape every view renders.",
   },
   {
     surface: "CLI",
-    route: "nech",
+    route: "sumdoor",
     summary: "Terminal commands for scripts, CSV imports, exports and automated reconciliation.",
   },
 ] as const;
@@ -66,7 +66,7 @@ const CAPABILITIES = [
 ] as const;
 
 const CONTRACT_SAMPLE = `{
-  "system": "nech",
+  "system": "sumdoor",
   "status": "coming_soon",
   "architecture": "agent-first",
   "doors": ["dashboard", "mcp", "rest-v1", "cli"],
@@ -91,8 +91,8 @@ export default function HomePage() {
             An agent-first personal finance system.
           </h1>
           <p className="max-w-2xl text-base leading-7 text-muted-foreground">
-            Nech is a single-user, multi-currency personal finance system built from the start for
-            both people and AI agents. Every capability ships once as a typed Door across the
+            Sumdoor is a single-user, multi-currency personal finance system built from the start
+            for both people and AI agents. Every capability ships once as a typed Door across the
             dashboard, MCP server, REST API and CLI.
           </p>
         </div>
@@ -124,7 +124,7 @@ export default function HomePage() {
 
             <div className="flex min-w-0 flex-col justify-between gap-4 bg-background p-4 lg:col-span-5">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2.5">
-                <code className="font-mono text-xs text-foreground">$ nech status --json</code>
+                <code className="font-mono text-xs text-foreground">$ sumdoor status --json</code>
                 <span className="font-mono text-2xs text-muted-foreground">application/json</span>
               </div>
               <pre className="overflow-x-auto font-mono text-xs leading-6 tabular-nums text-foreground">

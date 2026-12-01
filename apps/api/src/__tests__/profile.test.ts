@@ -57,7 +57,7 @@ beforeAll(async () => {
   jwks = await serveJwks();
   restorePatRead = await keepPatReadLastUsed(database);
   owner = userPrincipal(OWNER_ID, await spaceIdOf(database, OWNER_ID));
-  fresh = await mintUser(`profile-${crypto.randomUUID()}@nech.localhost`);
+  fresh = await mintUser(`profile-${crypto.randomUUID()}@sumdoor.localhost`);
   freshPrincipal = userPrincipal(fresh.id, await spaceIdOf(database, fresh.id), "aal2");
 });
 afterAll(async () => {
@@ -105,7 +105,7 @@ describe("profile.get", () => {
       200,
       {
         id: OWNER_ID,
-        email: "owner@nech.localhost",
+        email: "owner@sumdoor.localhost",
         fullName: null,
         locale: "en-GB",
         timezone: "Europe/London",
@@ -188,7 +188,7 @@ describe("profile.update from the dashboard's superjson client", () => {
   let principal: SpacePrincipal;
 
   beforeAll(async () => {
-    user = await mintUser(`undefined-${crypto.randomUUID()}@nech.localhost`);
+    user = await mintUser(`undefined-${crypto.randomUUID()}@sumdoor.localhost`);
     principal = userPrincipal(user.id, await spaceIdOf(database, user.id));
   });
   afterAll(() => user.drop());
@@ -214,7 +214,7 @@ describe("profile.update on /v1 with the User's JWT", () => {
   let user: MintedUser;
 
   beforeAll(async () => {
-    user = await mintUser(`fields-${crypto.randomUUID()}@nech.localhost`);
+    user = await mintUser(`fields-${crypto.randomUUID()}@sumdoor.localhost`);
   });
   afterAll(() => user.drop());
 
@@ -261,7 +261,7 @@ describe("profile.update once the Space has an Account", () => {
   let principal: SpacePrincipal;
 
   beforeAll(async () => {
-    user = await mintUser(`locked-${crypto.randomUUID()}@nech.localhost`);
+    user = await mintUser(`locked-${crypto.randomUUID()}@sumdoor.localhost`);
     principal = userPrincipal(user.id, await spaceIdOf(database, user.id));
     await callApp(contextFor(database, principal)).profile.update({ baseCurrency: "EUR" });
   });
@@ -435,9 +435,9 @@ describe("the onboarding gate on the ladder", () => {
         values ('profile-client', 'Profile fixture', '{http://127.0.0.1:1/callback}',
           '{profile.read}', 'dcr')`,
     );
-    notOnboarded = await mintUser(`gate-${crypto.randomUUID()}@nech.localhost`);
+    notOnboarded = await mintUser(`gate-${crypto.randomUUID()}@sumdoor.localhost`);
     refused = userPrincipal(notOnboarded.id, await spaceIdOf(database, notOnboarded.id), "aal2");
-    onboarded = await mintUser(`admit-${crypto.randomUUID()}@nech.localhost`);
+    onboarded = await mintUser(`admit-${crypto.randomUUID()}@sumdoor.localhost`);
     admitted = userPrincipal(onboarded.id, await spaceIdOf(database, onboarded.id), "aal2");
     await callApp(contextFor(database, admitted)).profile.update({
       homeCountry: "GB",

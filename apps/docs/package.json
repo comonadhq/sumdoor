@@ -1,12 +1,12 @@
 {
-  "name": "@nech/docs",
+  "name": "@sumdoor/docs",
   "version": "0.0.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "port=$(sed -n 's/^NECH_DOCS_PORT=//p' .env 2>/dev/null); next dev -p \"${port:-3503}\"",
+    "dev": "port=$(sed -n 's/^SUMDOOR_DOCS_PORT=//p' .env 2>/dev/null); next dev -p \"${port:-3503}\"",
     "build": "fumadocs-mdx && next build",
-    "start": "port=$(sed -n 's/^NECH_DOCS_PORT=//p' .env 2>/dev/null); next start -p \"${port:-3503}\"",
+    "start": "port=$(sed -n 's/^SUMDOOR_DOCS_PORT=//p' .env 2>/dev/null); next start -p \"${port:-3503}\"",
     "typecheck": "fumadocs-mdx && next typegen && tsc --noEmit",
     "lint": "biome check .",
     "test": "bun test ./src"
@@ -21,7 +21,7 @@
     "react-dom": "catalog:"
   },
   "devDependencies": {
-    "@nech/tsconfig": "workspace:*",
+    "@sumdoor/tsconfig": "workspace:*",
     "@tailwindcss/postcss": "catalog:",
     "@types/bun": "catalog:",
     "@types/mdx": "catalog:",

@@ -1,9 +1,9 @@
 "use client";
 
-import { Button } from "@nech/ui/components/button";
-import { Checkbox } from "@nech/ui/components/checkbox";
-import { Label } from "@nech/ui/components/label";
-import { Separator } from "@nech/ui/components/separator";
+import { Button } from "@sumdoor/ui/components/button";
+import { Checkbox } from "@sumdoor/ui/components/checkbox";
+import { Label } from "@sumdoor/ui/components/label";
+import { Separator } from "@sumdoor/ui/components/separator";
 import { useTranslations } from "next-intl";
 import { useActionState, useEffect, useState } from "react";
 import {

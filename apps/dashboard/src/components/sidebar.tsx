@@ -1,8 +1,8 @@
 "use client";
 
-import { Lockup, Mark } from "@nech/ui/brand";
-import { ScrollArea } from "@nech/ui/components/scroll-area";
-import { cn, focusRingInset } from "@nech/ui/lib/utils";
+import { Lockup, Mark } from "@sumdoor/ui/brand";
+import { ScrollArea } from "@sumdoor/ui/components/scroll-area";
+import { cn, focusRingInset } from "@sumdoor/ui/lib/utils";
 import Link from "next/link";
 import { useState } from "react";
 import { MainMenu } from "./main-menu";

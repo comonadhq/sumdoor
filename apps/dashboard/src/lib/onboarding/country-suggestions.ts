@@ -1,4 +1,4 @@
-import { SOURCE_LOCALE } from "@nech/i18n";
+import { SOURCE_LOCALE } from "@sumdoor/i18n";
 
 export interface CountryOptionRow {
   readonly code: string;

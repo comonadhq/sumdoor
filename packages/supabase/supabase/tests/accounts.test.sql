@@ -2,8 +2,8 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = extensions, public;
-grant usage on schema extensions to nech_api;
-grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
+grant usage on schema extensions to sumdoor_api;
+grant sumdoor_api, sumdoor_service, sumdoor_jobs to postgres with set true, inherit false;
 
 select plan(57);
 
@@ -89,7 +89,7 @@ select results_eq(
     ('space_id', 'the Space that owns the row; the row leaves with the Space'),
     ('iban_enc', 'the IBAN of the Account as ciphertext (IV, ciphertext and tag); with the mask the second identity tier across a Relink, and a hint when Transfers are detected'),
     ('sort_code_enc', 'the sort code of the Account as ciphertext (IV, ciphertext and tag); with the mask the second identity tier across a Relink, and a hint when Transfers are detected'),
-    ('key_version', 'the version of NECH_ENCRYPTION_KEY that encrypted the values; part of the AAD, and how the yearly rotation finds the rows to re-encrypt')
+    ('key_version', 'the version of SUMDOOR_ENCRYPTION_KEY that encrypted the values; part of the AAD, and how the yearly rotation finds the rows to re-encrypt')
   $$,
   'private.account_identifiers: every column comment matches its contract purpose word for word'
 );
@@ -106,9 +106,9 @@ select results_eq(
 );
 
 insert into auth.users (id, email) values
-  ('11111111-1111-4111-8111-111111111111', 'acc-owner@test.nech.localhost'),
-  ('22222222-2222-4222-8222-222222222222', 'acc-other@test.nech.localhost'),
-  ('33333333-3333-4333-8333-333333333333', 'acc-cascade@test.nech.localhost');
+  ('11111111-1111-4111-8111-111111111111', 'acc-owner@test.sumdoor.localhost'),
+  ('22222222-2222-4222-8222-222222222222', 'acc-other@test.sumdoor.localhost'),
+  ('33333333-3333-4333-8333-333333333333', 'acc-cascade@test.sumdoor.localhost');
 
 create temporary table acc_actor on commit drop as
   select case s.owner_id
@@ -344,7 +344,7 @@ select ok(
   'I7_balance_roll_forward: neither accounts nor account_balances_daily has a flows_factor column'
 );
 
-set local role nech_service;
+set local role sumdoor_service;
 select throws_ok(
   $$ insert into private.account_identifiers (account_id, space_id, iban_enc, sort_code_enc, key_version)
      select 'aaaaaaaa-2000-4000-8000-000000000001', space_id, null, null, 1 from acc_actor where who = 'owner' $$,
@@ -363,14 +363,14 @@ select throws_ok(
 select lives_ok(
   $$ insert into private.account_identifiers (account_id, space_id, iban_enc, key_version)
      select 'aaaaaaaa-2011-4000-8000-000000000011', space_id, '\x010203', 1 from acc_actor where who = 'owner' $$,
-  'nech_service inserts private.account_identifiers row for own Space Account'
+  'sumdoor_service inserts private.account_identifiers row for own Space Account'
 );
 select lives_ok(
   $$ insert into public.accounts (id, space_id, name, kind, classification, currency)
      select 'aaaaaaaa-2020-4000-8000-000000000020', space_id, 'Svc Acc', 'cash', 'asset', 'GBP' from acc_actor where who = 'owner';
      update public.accounts set name = 'Svc Acc 2' where id = 'aaaaaaaa-2020-4000-8000-000000000020';
      delete from public.accounts where id = 'aaaaaaaa-2020-4000-8000-000000000020' $$,
-  'nech_service holds SELECT, INSERT, UPDATE and DELETE on accounts'
+  'sumdoor_service holds SELECT, INSERT, UPDATE and DELETE on accounts'
 );
 reset role;
 
@@ -379,33 +379,33 @@ select is(
   0, 'private.account_identifiers write emits zero realtime.messages rows'
 );
 
-set local role nech_jobs;
+set local role sumdoor_jobs;
 select lives_ok(
   $$ insert into public.accounts (id, space_id, name, kind, classification, currency)
      select 'aaaaaaaa-2021-4000-8000-000000000021', space_id, 'Jobs Acc', 'cash', 'asset', 'GBP' from acc_actor where who = 'owner';
      update public.accounts set name = 'Jobs Acc 2' where id = 'aaaaaaaa-2021-4000-8000-000000000021';
      delete from public.accounts where id = 'aaaaaaaa-2021-4000-8000-000000000021' $$,
-  'nech_jobs holds SELECT, INSERT, UPDATE and DELETE on accounts'
+  'sumdoor_jobs holds SELECT, INSERT, UPDATE and DELETE on accounts'
 );
 reset role;
 
 select is(
   (select array_agg(r || ':' || p order by r, p)
-   from unnest(array['anon','authenticated','nech_api','nech_service','nech_jobs']) r,
+   from unnest(array['anon','authenticated','sumdoor_api','sumdoor_service','sumdoor_jobs']) r,
         unnest(array['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER']) p
    where has_table_privilege(r, 'public.accounts', p)),
   (select array_agg(r || ':' || p order by r, p)
-   from unnest(array['authenticated','nech_jobs','nech_service']) r,
+   from unnest(array['authenticated','sumdoor_jobs','sumdoor_service']) r,
         unnest(array['DELETE','INSERT','SELECT','UPDATE']) p),
-  'accounts grants: DML to authenticated, nech_jobs and nech_service, nothing to anon or nech_api'
+  'accounts grants: DML to authenticated, sumdoor_jobs and sumdoor_service, nothing to anon or sumdoor_api'
 );
 
 set local role anon;
 select throws_ok('select * from public.accounts', '42501', null, 'anon is refused on accounts');
 reset role;
 
-set local role nech_api;
-select throws_ok('select * from public.accounts', '42501', null, 'nech_api without role switch is refused on accounts');
+set local role sumdoor_api;
+select throws_ok('select * from public.accounts', '42501', null, 'sumdoor_api without role switch is refused on accounts');
 reset role;
 
 insert into public.valuations (space_id, account_id, date, value_minor, currency, kind)

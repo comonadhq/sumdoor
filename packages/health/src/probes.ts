@@ -141,7 +141,7 @@ export function resendProbe(apiKey: string | undefined, fetchImpl: FetchLike = f
         await drainResponse(res);
         return "ok";
       }
-      // Source: docs/DEPLOYMENT.md §5.1 (RESEND_API_KEY is a sending_access key restricted to mail.nech.ai).
+      // Source: docs/DEPLOYMENT.md §5.1 (RESEND_API_KEY is a sending_access key restricted to mail.sumdoor.com).
       if (await isRestrictedSendingKey(res)) return "ok";
       return "not_available";
     },

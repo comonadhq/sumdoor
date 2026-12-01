@@ -3,10 +3,10 @@ import { existsSync, lstatSync, readFileSync, realpathSync, statSync } from "nod
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { z } from "zod";
 
-export const EXPECTED_SITE_URL = "https://app.nech.ai";
+export const EXPECTED_SITE_URL = "https://app.sumdoor.com";
 export const EXPECTED_DATA_API_SCHEMAS = ["graphql_public"] as const;
-export const SMTP_ADMIN_EMAIL = "auth@mail.nech.ai";
-export const SMTP_SENDER_NAME = "Nech";
+export const SMTP_ADMIN_EMAIL = "auth@mail.sumdoor.com";
+export const SMTP_SENDER_NAME = "Sumdoor";
 
 export const MANAGED_AUTH_KEYS = [
   "mailer_otp_length",

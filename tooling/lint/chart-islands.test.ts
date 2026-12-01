@@ -57,7 +57,7 @@ describe("chart-islands lint [control:chart-islands]", () => {
     expect(repo.files).toBeGreaterThan(0);
     expect(repo.problems).toEqual([]);
 
-    const temp = mkdtempSync(join(tmpdir(), "nech-chart-islands-"));
+    const temp = mkdtempSync(join(tmpdir(), "sumdoor-chart-islands-"));
     try {
       for (const [rel, body] of Object.entries({
         "packages/ui/src/charts/ok.tsx": `"use client";\nimport { BarChart } from "recharts";\nexport const Ok = () => <BarChart />;`,

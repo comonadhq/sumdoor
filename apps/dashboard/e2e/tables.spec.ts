@@ -138,15 +138,15 @@ test.describe("tables kit (B06/S4b)", { tag: "@lane:spine" }, () => {
     expect(orderBeforeReload.indexOf("status")).toBeLessThan(orderBeforeReload.indexOf("account"));
 
     await page.addInitScript(() => {
-      Reflect.set(window, "__nechCls", 0);
+      Reflect.set(window, "__sumdoorCls", 0);
       new PerformanceObserver((list) => {
         for (const item of list.getEntries()) {
           const hadRecentInput = Reflect.get(item, "hadRecentInput");
           const value = Reflect.get(item, "value");
           if (hadRecentInput !== true && typeof value === "number") {
-            const current = Reflect.get(window, "__nechCls");
+            const current = Reflect.get(window, "__sumdoorCls");
             const prev = typeof current === "number" ? current : 0;
-            Reflect.set(window, "__nechCls", prev + value);
+            Reflect.set(window, "__sumdoorCls", prev + value);
           }
         }
       }).observe({ type: "layout-shift", buffered: true });
@@ -170,7 +170,7 @@ test.describe("tables kit (B06/S4b)", { tag: "@lane:spine" }, () => {
     expect(orderAfterReload).toEqual(orderBeforeReload);
 
     const cls = await page.evaluate(() => {
-      const value = Reflect.get(window, "__nechCls");
+      const value = Reflect.get(window, "__sumdoorCls");
       return typeof value === "number" ? value : 0;
     });
     expect(cls).toBeLessThan(0.01);

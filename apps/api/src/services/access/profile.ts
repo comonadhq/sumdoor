@@ -1,4 +1,4 @@
-import { countries, currencies, spaces, users } from "@nech/db";
+import { countries, currencies, spaces, users } from "@sumdoor/db";
 import { asc, eq, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Transaction } from "../../trpc/context";

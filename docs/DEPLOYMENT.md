@@ -1,6 +1,6 @@
-# DEPLOYMENT — Nech
+# DEPLOYMENT — Sumdoor
 
-**What:** what runs where and at what size, the four environments, what `production.yml` does and does not do, the hosted-migrations rule, every environment variable per runtime (§5, the inventory `tooling/env-inventory.test.ts` reads), rotation, the post-deploy checklist, rollback and the cost envelope. **Why:** Nech holds bank tokens and API keys, and no identity data beyond the User's email and the Salt Edge EULA acceptance timestamp (`private.saltedge_customers.eula_accepted_at` beside its `customer_id`, DZ-68). The deployment shape *is* the control: decryption happens only inside the Fly API, Trigger connects as `nech_jobs`, Vercel has no Postgres URL, and one job applies schema (D20, D22, ADR 0005, ADR 0009). A drifted inventory is how such controls quietly stop existing. **How:** read §1–§2 to orient; §3–§4 before touching `main`; §5 whenever a variable is added (the gate refuses a read with no row and a row no runtime's code reaches); §6 on rotation; §7 after every production deploy; §8 when it goes wrong; §9 when the bill does. Every fact names the decision (`D12`), ADR (`ADR 0005 D3`) or block (`B04`) that fixes it; a row marked *planned* names its block. Values in this file are never secrets.
+**What:** what runs where and at what size, the four environments, what `production.yml` does and does not do, the hosted-migrations rule, every environment variable per runtime (§5, the inventory `tooling/env-inventory.test.ts` reads), rotation, the post-deploy checklist, rollback and the cost envelope. **Why:** Sumdoor holds bank tokens and API keys, and no identity data beyond the User's email and the Salt Edge EULA acceptance timestamp (`private.saltedge_customers.eula_accepted_at` beside its `customer_id`, DZ-68). The deployment shape *is* the control: decryption happens only inside the Fly API, Trigger connects as `sumdoor_jobs`, Vercel has no Postgres URL, and one job applies schema (D20, D22, ADR 0005, ADR 0009). A drifted inventory is how such controls quietly stop existing. **How:** read §1–§2 to orient; §3–§4 before touching `main`; §5 whenever a variable is added (the gate refuses a read with no row and a row no runtime's code reaches); §6 on rotation; §7 after every production deploy; §8 when it goes wrong; §9 when the bill does. Every fact names the decision (`D12`), ADR (`ADR 0005 D3`) or block (`B04`) that fixes it; a row marked *planned* names its block. Values in this file are never secrets.
 
 | § | Section |
 |---|---|
@@ -20,59 +20,59 @@ All London (D12). Every third-party contract is signed by Comonad Limited, UK (D
 
 | Component | Runs on | Name · config | Public origin | Deployed by | Lands |
 |---|---|---|---|---|---|
-| dashboard (`apps/dashboard`: Next 16, Cache Components, `proxy.ts`, Node runtime, Fluid) | Vercel Pro, `lhr1`, CLI prebuilt deploy | project `nech-dashboard`; `apps/dashboard/vercel.ts` = `{ fluid: true, regions: ['lhr1'] }`; no `output: "standalone"`, no image loader | `https://app.nech.ai` | `production.yml` → `deploy-dashboard` | B04 |
-| website (`apps/website`: Next + MDX) | Vercel Pro, `lhr1` | project `nech-website` | `https://nech.ai` | `deploy-website` | B04 shell · B30 content |
-| docs (`apps/docs`: Fumadocs, D41) | Vercel Pro, `lhr1` | project `nech-docs` | `https://docs.nech.ai` | `deploy-docs` | B04 shell · B30 content |
-| api (`apps/api`: Bun + Hono — `/trpc`, REST `/v1`, `/openapi.json` + Scalar, `/mcp`, `/oauth/*`, `/.well-known/*`, `POST /chat` (JWT only, streaming; B24), `/email/unsubscribe` (B16), `/webhook/{saltedge,plaid,resend-inbound,resend-events,stripe}`, `/health`, `/health/ready`, `/health/dependencies`) | Fly Machines, `lhr`, Bun image from `apps/api/Dockerfile` (`turbo prune @nech/api --docker`) | app `nech-api`; one process group `web`; `shared-cpu-1x` 1 GB; `auto_stop_machines = "suspend"`, `min_machines_running = 1`; concurrency `requests` soft 50; `internal_port = 3502` (the api's port everywhere, D63); check `GET /health` every 30 s; **no `release_command`** (§4); no worker group, no Redis (D46) | `https://api.nech.ai` | `deploy-api` | B04 |
-| Postgres · Auth · Storage · Realtime | Supabase Pro, `eu-west-2`, Micro compute | production project + one persistent branch `staging`; Auth on custom domain `auth.nech.ai` (OTP + Google + Apple + TOTP, Resend SMTP); Storage `vault` (private), `media` (public), `pr-screenshots` (public, synthetic data only, D64); Realtime Broadcast-from-DB on private per-Space topics, never Postgres Changes (D46); schemas `public`, `private`, `util`; roles `authenticated`, `nech_api` (the API's login, holding nothing itself), `nech_service` (NOLOGIN; the service rungs, entered from `nech_api`), `nech_jobs`; SSL enforced: `sslmode=require` on every connection and `verify-full` on Fly with Supabase's CA (DZ-81) | `https://<ref>.supabase.co`, then `https://auth.nech.ai` once the custom domain is active | schema by the `migrate` job only (§4); Auth settings by `tooling/auth/push-hosted-auth.ts` (RUNBOOK §supabase) | B02 · B04 |
-| jobs (`apps/jobs`: thin `schemaTask` wrappers over `apps/api/src/services/<ctx>` bodies; `packages/jobs` holds task ids and zod payloads) | Trigger.dev v4 Cloud (accepted: G10 (#161) → DZ-66), Hobby → Pro | project `nech`, environments `prod` and `staging`; project default compute region **`eu-central-1`**; `nech_jobs` database role; one shared concurrency limit `db` of 10 on DB-touching tasks (§1.1). Run data — payloads, outputs, tags, metadata and logs — is stored in AWS `us-east-1` whatever the compute region, logs are kept 1 / 7 / 30 d by plan, and run records have no published retention or delete API ([R15](https://github.com/nech-ai/nech/blob/research/trigger-dev-residency/docs/research/trigger-dev-residency.md)); so every payload, output, tag, metadata field and log line carries IDs and counts only, never personal or financial data (ADR 0005, DZ-66). Trigger.dev Cloud is the only Trigger runtime: Nech operates no Trigger instance of its own | — | `deploy-trigger` (`bunx trigger.dev@<pinned> deploy`) | B04 |
-| Email | Resend | sending domain `mail.nech.ai` (SPF, DKIM, DMARC), sending region `eu-west-1` — routing only: Resend keeps account data, metadata, message content and logs in the US, content and logs for 30 days (DZ-76, DZ-81); open and click tracking off. Notification email goes outbound only from the api, through `internalProcedure notifications.send`, as `Nech <notifications@mail.nech.ai>` (DZ-76; Trigger holds no Resend key); Supabase Auth SMTP as `Nech <auth@mail.nech.ai>`; delivery events → `POST /webhook/resend-events` (B29); receiving domain `inbox.nech.ai` (MX) → `email.received` → `POST /webhook/resend-inbound` (Svix-signed); received mail counts against the sending quota | — | — | B04 auth mail · B16 notification email · B19 inbound · B29 delivery events |
-| LLM | Anthropic **only**, through Vercel AI Gateway (D36) | `AI_GATEWAY_API_KEY`; model ids from `NECH_MODEL_FAST` (`anthropic/claude-haiku-5.5`: enrichment, CSV mapping, extraction) and `NECH_MODEL_SMART` (`anthropic/claude-sonnet-5.5`: Assistant); the `fake` provider replays goldens in CI; gateway monthly budget. The Assistant pins `providerOptions.gateway.only: ['anthropic', 'claudeaws']` (B24). The Gateway routes both globally: `anthropic` offers only a US pin, and EU pins exist only on `bedrock` and `vertexAnthropic` ([R16](https://github.com/nech-ai/nech/blob/research/anthropic-tool-search/docs/research/anthropic-tool-search.md)): global routing accepted under ZDR (the Gateway-wide ZDR setting plus per-request `zeroDataRetention: true`) and the processors' UK transfer terms, DZ-81. Every call goes through `gatewayOptions()`; no Files API, Batches, code execution or Covered Models. The defaults take the Gateway's spelling: its models API spells the 5.5 ids with a dot (`anthropic/claude-sonnet-5.5`, not `-5-5`), so `model-ids.test.ts` validates ids against that list, still rejects date-suffixed and retired literals, and B11 confirms the Haiku id there | — | — | B11 · B18 · B19 · B24 |
-| Maps | Google Maps JavaScript API in 2D with a vector Map ID, through `@vis.gl/react-google-maps` (D33); `@react-google-maps/api` is stale and is not used ([R7](https://github.com/nech-ai/nech/blob/research/google-maps-trips-and-recharts-ssr/docs/research/google-maps-trips-and-recharts-ssr.md)) | browser key restricted by HTTP referrer to `app.nech.ai`, `*.nech.localhost` and the Vercel preview domain, and to the Maps JavaScript API; a separate server key restricted to Places API (New), used only by the one-off place-ID seed (B28/S3); lowered map-load quotas (whether a per-day cap can be set is checked at T7, B28); a 2D map only, no globe (out of scope); R7 found the choropleth feasible on Google's `COUNTRY` boundaries layer, with the Data layer over Natural Earth 50m as the fallback | — | — | B28 |
+| dashboard (`apps/dashboard`: Next 16, Cache Components, `proxy.ts`, Node runtime, Fluid) | Vercel Pro, `lhr1`, CLI prebuilt deploy | project `sumdoor-dashboard`; `apps/dashboard/vercel.ts` = `{ fluid: true, regions: ['lhr1'] }`; no `output: "standalone"`, no image loader | `https://app.sumdoor.com` | `production.yml` → `deploy-dashboard` | B04 |
+| website (`apps/website`: Next + MDX) | Vercel Pro, `lhr1` | project `sumdoor-website` | `https://sumdoor.com` | `deploy-website` | B04 shell · B30 content |
+| docs (`apps/docs`: Fumadocs, D41) | Vercel Pro, `lhr1` | project `sumdoor-docs` | `https://docs.sumdoor.com` | `deploy-docs` | B04 shell · B30 content |
+| api (`apps/api`: Bun + Hono — `/trpc`, REST `/v1`, `/openapi.json` + Scalar, `/mcp`, `/oauth/*`, `/.well-known/*`, `POST /chat` (JWT only, streaming; B24), `/email/unsubscribe` (B16), `/webhook/{saltedge,plaid,resend-inbound,resend-events,stripe}`, `/health`, `/health/ready`, `/health/dependencies`) | Fly Machines, `lhr`, Bun image from `apps/api/Dockerfile` (`turbo prune @sumdoor/api --docker`) | app `sumdoor-api`; one process group `web`; `shared-cpu-1x` 1 GB; `auto_stop_machines = "suspend"`, `min_machines_running = 1`; concurrency `requests` soft 50; `internal_port = 3502` (the api's port everywhere, D63); check `GET /health` every 30 s; **no `release_command`** (§4); no worker group, no Redis (D46) | `https://api.sumdoor.com` | `deploy-api` | B04 |
+| Postgres · Auth · Storage · Realtime | Supabase Pro, `eu-west-2`, Micro compute | production project + one persistent branch `staging`; Auth on custom domain `auth.sumdoor.com` (OTP + Google + Apple + TOTP, Resend SMTP); Storage `vault` (private), `media` (public), `pr-screenshots` (public, synthetic data only, D64); Realtime Broadcast-from-DB on private per-Space topics, never Postgres Changes (D46); schemas `public`, `private`, `util`; roles `authenticated`, `sumdoor_api` (the API's login, holding nothing itself), `sumdoor_service` (NOLOGIN; the service rungs, entered from `sumdoor_api`), `sumdoor_jobs`; SSL enforced: `sslmode=require` on every connection and `verify-full` on Fly with Supabase's CA (DZ-81) | `https://<ref>.supabase.co`, then `https://auth.sumdoor.com` once the custom domain is active | schema by the `migrate` job only (§4); Auth settings by `tooling/auth/push-hosted-auth.ts` (RUNBOOK §supabase) | B02 · B04 |
+| jobs (`apps/jobs`: thin `schemaTask` wrappers over `apps/api/src/services/<ctx>` bodies; `packages/jobs` holds task ids and zod payloads) | Trigger.dev v4 Cloud (accepted: G10 (#161) → DZ-66), Hobby → Pro | project `sumdoor`, environments `prod` and `staging`; project default compute region **`eu-central-1`**; `sumdoor_jobs` database role; one shared concurrency limit `db` of 10 on DB-touching tasks (§1.1). Run data — payloads, outputs, tags, metadata and logs — is stored in AWS `us-east-1` whatever the compute region, logs are kept 1 / 7 / 30 d by plan, and run records have no published retention or delete API ([R15](https://github.com/comonadhq/sumdoor/blob/research/trigger-dev-residency/docs/research/trigger-dev-residency.md)); so every payload, output, tag, metadata field and log line carries IDs and counts only, never personal or financial data (ADR 0005, DZ-66). Trigger.dev Cloud is the only Trigger runtime: Sumdoor operates no Trigger instance of its own | — | `deploy-trigger` (`bunx trigger.dev@<pinned> deploy`) | B04 |
+| Email | Resend | sending domain `mail.sumdoor.com` (SPF, DKIM, DMARC), sending region `eu-west-1` — routing only: Resend keeps account data, metadata, message content and logs in the US, content and logs for 30 days (DZ-76, DZ-81); open and click tracking off. Notification email goes outbound only from the api, through `internalProcedure notifications.send`, as `Sumdoor <notifications@mail.sumdoor.com>` (DZ-76; Trigger holds no Resend key); Supabase Auth SMTP as `Sumdoor <auth@mail.sumdoor.com>`; delivery events → `POST /webhook/resend-events` (B29); receiving domain `inbox.sumdoor.com` (MX) → `email.received` → `POST /webhook/resend-inbound` (Svix-signed); received mail counts against the sending quota | — | — | B04 auth mail · B16 notification email · B19 inbound · B29 delivery events |
+| LLM | Anthropic **only**, through Vercel AI Gateway (D36) | `AI_GATEWAY_API_KEY`; model ids from `SUMDOOR_MODEL_FAST` (`anthropic/claude-haiku-5.5`: enrichment, CSV mapping, extraction) and `SUMDOOR_MODEL_SMART` (`anthropic/claude-sonnet-5.5`: Assistant); the `fake` provider replays goldens in CI; gateway monthly budget. The Assistant pins `providerOptions.gateway.only: ['anthropic', 'claudeaws']` (B24). The Gateway routes both globally: `anthropic` offers only a US pin, and EU pins exist only on `bedrock` and `vertexAnthropic` ([R16](https://github.com/comonadhq/sumdoor/blob/research/anthropic-tool-search/docs/research/anthropic-tool-search.md)): global routing accepted under ZDR (the Gateway-wide ZDR setting plus per-request `zeroDataRetention: true`) and the processors' UK transfer terms, DZ-81. Every call goes through `gatewayOptions()`; no Files API, Batches, code execution or Covered Models. The defaults take the Gateway's spelling: its models API spells the 5.5 ids with a dot (`anthropic/claude-sonnet-5.5`, not `-5-5`), so `model-ids.test.ts` validates ids against that list, still rejects date-suffixed and retired literals, and B11 confirms the Haiku id there | — | — | B11 · B18 · B19 · B24 |
+| Maps | Google Maps JavaScript API in 2D with a vector Map ID, through `@vis.gl/react-google-maps` (D33); `@react-google-maps/api` is stale and is not used ([R7](https://github.com/comonadhq/sumdoor/blob/research/google-maps-trips-and-recharts-ssr/docs/research/google-maps-trips-and-recharts-ssr.md)) | browser key restricted by HTTP referrer to `app.sumdoor.com`, `*.sumdoor.localhost` and the Vercel preview domain, and to the Maps JavaScript API; a separate server key restricted to Places API (New), used only by the one-off place-ID seed (B28/S3); lowered map-load quotas (whether a per-day cap can be set is checked at T7, B28); a 2D map only, no globe (out of scope); R7 found the choropleth feasible on Google's `COUNTRY` boundaries layer, with the Data layer over Natural Earth 50m as the fallback | — | — | B28 |
 | FX | Frankfurter v2 (ECB), no key | `fx.daily` at 17:30 CET; ECB `eurofxref-hist` backfill; carry-forward on weekends and holidays (I10) | — | — | B04 task · B12 snapshots |
 | Market data | the end-of-day vendor T12 picks (EODHD expected), called from the api only (`EODHD_API_TOKEN`, §5.1) | end-of-day closes and symbol lists; a weekly catalogue sync and daily closes; enabled only with a `licence_ref` on its `price_sources` row, else the vendor source is `not_enabled` and prices come from manual input and Plaid (DZ-80) | — | — | B27/S7 |
-| Billing | Stripe (Comonad Limited, UK account): Stripe Billing, hosted Checkout, the Customer Portal (its cancellation off), Stripe Tax; no Merchant of Record and no card input on Nech pages (DZ-79) | `POST /webhook/stripe` on `nech-api`; test mode for staging, previews and local; live Plans only once the `paid_plans` flag turns on at M6 | — | — | B34 |
+| Billing | Stripe (Comonad Limited, UK account): Stripe Billing, hosted Checkout, the Customer Portal (its cancellation off), Stripe Tax; no Merchant of Record and no card input on Sumdoor pages (DZ-79) | `POST /webhook/stripe` on `sumdoor-api`; test mode for staging, previews and local; live Plans only once the `paid_plans` flag turns on at M6 | — | — | B34 |
 | Observability | Sentry EU org (api, jobs, dashboard), only when `NODE_ENV=production` and a DSN is set, `sendDefaultPii: false`, no Replay; PostHog EU through `/relay` with fixed-name events (D62), two projects (dashboard, website), IP discarded, dashboard capture only after the User opts in, website cookieless (DZ-81) | `API Request`, `API Mutation`, `MCP Tool Called`, `CLI Command`, `Assistant Turn` (B24) — its properties are numeric or enumerated only: `ttfp_ms`, `duration_ms`, `steps`, `tool_calls`, `approvals`, `input_tokens`, `cache_read_tokens`, `output_tokens`, `outcome`; no text (DZ-74) | — | — | B04 · B24 |
-| DNS `nech.ai` | registrar → Vercel (`@`, `app`, `docs`), Fly (`api`), Supabase (`auth`), Resend (`inbox` MX; `mail` TXT/CNAME) | certificates issued by Vercel and Fly | — | owner (T7) | W0 |
+| DNS `sumdoor.com` | registrar → Vercel (`@`, `app`, `docs`), Fly (`api`), Supabase (`auth`), Resend (`inbox` MX; `mail` TXT/CNAME) | certificates issued by Vercel and Fly | — | owner (T7) | W0 |
 
 ### 1.1 Sizing
 
 | Resource | Setting | Why |
 |---|---|---|
-| Postgres `max_connections` | Pro Micro: 60 (and 200 pooler clients); the Supavisor pool size stays at its default (15 on Micro, a secondary source), which applies per user, database and mode ([R8](https://github.com/nech-ai/nech/blob/research/supabase-fly-platform-facts/docs/research/supabase-fly-platform-facts.md)) | the ceiling every row below adds up to |
-| api → Postgres | pool `max: 8` per Fly machine over the **direct** host as `nech_api`, reached over IPv6 from `lhr` with no IPv4 add-on; reconnect-on-error for suspend/resume (`packages/db/src/{client,retry}.ts`); B04/S1 probes `select 1` over IPv6 before anything relies on it | a pool sized for a busy multi-tenant API (≈ 40) would take two-thirds of Micro's 60 connections on its own, and its exhaustion presents as "Fly suspend" symptoms; through the session pooler, two machines × 8 would queue behind its per-user pool |
-| jobs → Postgres | one shared, named concurrency limit `db` (total 10) on every DB-touching task × per-run pool `max: 1`, session pooler (IPv4; Trigger's IPv6 egress is undocumented) as `nech_jobs` | ≤ 10 backend connections; a per-task `queue.concurrencyLimit` does not bound the environment (Hobby: 50 production runs, 2× burst) |
+| Postgres `max_connections` | Pro Micro: 60 (and 200 pooler clients); the Supavisor pool size stays at its default (15 on Micro, a secondary source), which applies per user, database and mode ([R8](https://github.com/comonadhq/sumdoor/blob/research/supabase-fly-platform-facts/docs/research/supabase-fly-platform-facts.md)) | the ceiling every row below adds up to |
+| api → Postgres | pool `max: 8` per Fly machine over the **direct** host as `sumdoor_api`, reached over IPv6 from `lhr` with no IPv4 add-on; reconnect-on-error for suspend/resume (`packages/db/src/{client,retry}.ts`); B04/S1 probes `select 1` over IPv6 before anything relies on it | a pool sized for a busy multi-tenant API (≈ 40) would take two-thirds of Micro's 60 connections on its own, and its exhaustion presents as "Fly suspend" symptoms; through the session pooler, two machines × 8 would queue behind its per-user pool |
+| jobs → Postgres | one shared, named concurrency limit `db` (total 10) on every DB-touching task × per-run pool `max: 1`, session pooler (IPv4; Trigger's IPv6 egress is undocumented) as `sumdoor_jobs` | ≤ 10 backend connections; a per-task `queue.concurrencyLimit` does not bound the environment (Hobby: 50 production runs, 2× burst) |
 | CI | `migrate`: one connection at a time; pgTAP and e2e run on a local Supabase, never on a hosted database | — |
 | Supabase's own services | Storage up to the pool size (15); Realtime up to 5 (1 Broadcast-from-DB, 2 authorisation, 2 transient for its migrations); Auth, PostgREST and the reserved connections are shown only in the dashboard | they draw on the same 60 |
 | Sum | 8 (api) + 10 (jobs) + 2 (CI, owner `psql`) + ≤ 15 (Storage) + ≤ 5 (Realtime) ≈ 40 of 60 as the known worst case, leaving ≈ 20 for reserved, Auth and PostgREST connections | before a second Fly machine: read the dashboard's connection chart, then drop `max` to 5 per machine or move to Small compute (90 connections, + $15/mo) |
-| Fly `nech-api` machine | `shared-cpu-1x` 1 GB in `lhr`: ≈ $7.60 per 30 days (`lhr` = 1.1346 × the `iad` price of $6.70) | §9's Fly line |
-| Trigger | Hobby until Realtime connections > 150 or schedules > 100 (one fan-out cron per family keeps schedules < 10); Hobby keeps logs 7 d, Pro 30 d ([R15](https://github.com/nech-ai/nech/blob/research/trigger-dev-residency/docs/research/trigger-dev-residency.md)) | Pro ($50) otherwise |
+| Fly `sumdoor-api` machine | `shared-cpu-1x` 1 GB in `lhr`: ≈ $7.60 per 30 days (`lhr` = 1.1346 × the `iad` price of $6.70) | §9's Fly line |
+| Trigger | Hobby until Realtime connections > 150 or schedules > 100 (one fan-out cron per family keeps schedules < 10); Hobby keeps logs 7 d, Pro 30 d ([R15](https://github.com/comonadhq/sumdoor/blob/research/trigger-dev-residency/docs/research/trigger-dev-residency.md)) | Pro ($50) otherwise |
 
 ### 1.2 How the pieces reach each other
 
 | From → to | Address from | Detail |
 |---|---|---|
-| Browser → dashboard | DNS | HTML/JS; the Supabase SSR session cookie lives on `app.nech.ai` |
+| Browser → dashboard | DNS | HTML/JS; the Supabase SSR session cookie lives on `app.sumdoor.com` |
 | Browser and dashboard RSC → api | `NEXT_PUBLIC_API_URL` (inlined at `vercel build`) | `/trpc` with `Authorization: Bearer <Supabase access token>` |
 | Dashboard → Supabase | `NEXT_PUBLIC_SUPABASE_URL` + `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | auth, Storage signed URLs, Realtime broadcast — with the User's JWT; with tRPC, the only two dashboard data paths (ADR 0005) |
-| api → Postgres | `DATABASE_URL` as `nech_api` (direct host, IPv6) | every Door runs in a transaction with `set_config('request.jwt.claims', …)` + `SET LOCAL ROLE authenticated` (D20); `private.*` only on the service rungs, after `SET LOCAL ROLE nech_service` (ADR 0009 D2, D4); `nech_api` alone holds no privilege |
+| api → Postgres | `DATABASE_URL` as `sumdoor_api` (direct host, IPv6) | every Door runs in a transaction with `set_config('request.jwt.claims', …)` + `SET LOCAL ROLE authenticated` (D20); `private.*` only on the service rungs, after `SET LOCAL ROLE sumdoor_service` (ADR 0009 D2, D4); `sumdoor_api` alone holds no privilege |
 | api → Supabase JWKS | `SUPABASE_JWKS_URL`, else `<SUPABASE_URL>/auth/v1/.well-known/jwks.json` | ES256 verification of Supabase JWTs on tRPC, REST and MCP |
-| api → Trigger | `TRIGGER_SECRET_KEY` + `triggerAfterCommit` | set on staging (`nech-api-staging` → Trigger `staging`, §2) and production; unset → the handler body runs inline in the api process (local, lane stacks, CI, previews); unset in production is a boot `logger.error` and a `503` on routed dispatch, never inline and never a crash (ADR 0005 D1) |
-| jobs → Postgres | `DATABASE_URL` as `nech_jobs` (session pooler) | RLS bypass on `public` Space tables only; `private.*` only through `SECURITY DEFINER` functions |
+| api → Trigger | `TRIGGER_SECRET_KEY` + `triggerAfterCommit` | set on staging (`sumdoor-api-staging` → Trigger `staging`, §2) and production; unset → the handler body runs inline in the api process (local, lane stacks, CI, previews); unset in production is a boot `logger.error` and a `503` on routed dispatch, never inline and never a crash (ADR 0005 D1) |
+| jobs → Postgres | `DATABASE_URL` as `sumdoor_jobs` (session pooler) | RLS bypass on `public` Space tables only; `private.*` only through `SECURITY DEFINER` functions |
 | jobs → api | `API_INTERNAL_URL` + `INTERNAL_API_KEY` → `internalProcedure` (`x-internal-key`) | anything needing a decrypted Provider credential or Storage: jobs pass `connection_id`, never a credential |
-| MCP / REST / CLI clients → api | `NECH_API_URL` (issuer, token URL, `resource_metadata`, OpenAPI server URL); consent and email links use `NECH_APP_URL` | unset, discovery advertises `http://localhost:3502` |
+| MCP / REST / CLI clients → api | `SUMDOOR_API_URL` (issuer, token URL, `resource_metadata`, OpenAPI server URL); consent and email links use `SUMDOOR_APP_URL` | unset, discovery advertises `http://localhost:3502` |
 | Providers → api | Salt Edge callbacks, Plaid webhooks, Resend `email.received` and delivery events, Stripe events → `/webhook/*` | verified over raw bytes, written to `provider_webhooks` first, 200 on drop; a Stripe event without a valid signature answers 400 (§7) |
 
-**CORS** (`apps/api/src/cors.ts`): `NECH_APP_URL`, the literal `https://app.nech.ai`, each origin in `NECH_CORS_ORIGINS`, and — outside production only — `http://localhost:3501` as a code floor; `credentials: true`; headers `Authorization`, `Content-Type`. The MCP route also validates `Origin` (ADR 0011).
+**CORS** (`apps/api/src/cors.ts`): `SUMDOOR_APP_URL`, the literal `https://app.sumdoor.com`, each origin in `SUMDOOR_CORS_ORIGINS`, and — outside production only — `http://localhost:3501` as a code floor; `credentials: true`; headers `Authorization`, `Content-Type`. The MCP route also validates `Origin` (ADR 0011).
 
 ## 2. Environments
 
 | Environment | Database | api | dashboard · website · docs | jobs | Providers · LLM | Who applies schema |
 |---|---|---|---|---|---|---|
-| **local** (RUNBOOK §local) | the default stack on 54820–54828 (`project_id = "nech"`) or a lane stack on 567xx–570xx | `http://localhost:3502` (lanes `3512` · `3522` · `3532` · `3542`) | portless `https://nech.localhost` · `https://app.nech.localhost` · `https://docs.nech.localhost` (lanes: raw ports) | inline fallback; `trigger dev` on the default stack only | Salt Edge Pending client (fake providers), Plaid sandbox, `fake` LLM provider, Mailpit on 54824 | you, on your own stack (`supabase db push --local`, RUNBOOK §stack:new) |
-| **preview** (label `preview`, D40) | a Supabase branch `pr-<n>` created by `preview.yml` | per-PR Fly app `nech-api-pr-<n>` from `fly.preview.toml` (`stop`, min 0) | Vercel preview deployments | inline fallback (`TRIGGER_SECRET_KEY` unset) | Salt Edge Pending client, Plaid sandbox, `fake` LLM | `preview.yml` pushes the PR's migrations to the **branch** URL only; torn down on close or unlabel; credentials in one PR comment |
-| **staging** | persistent Supabase branch `staging`, following `main` | `nech-api-staging` on Fly (`fly.preview.toml` shape) — [open: B04 confirms this against reusing a preview app; needed by B25 at the latest]; target of the connector handshake contract test (ADR 0011 D6) | Vercel preview deployment of `main` | Trigger `staging` (`NECH_CRONS_ENABLED=false`), triggered by `nech-api-staging` | Salt Edge Pending client, Plaid sandbox, `fake` LLM | the `migrate` job, **before** production (§4) |
-| **production** | Supabase production project, `eu-west-2` | Fly `nech-api`, `lhr` | the three Vercel projects, `lhr1` | Trigger `prod`, `NECH_CRONS_ENABLED=true` | Salt Edge Test client → Live/Partner (RUNBOOK §saltedge); before the Live cut-over, real-bank Connections for the owner's Space only, under Test access (DZ-84); live Connections for UK Accounts only at launch (`provider_routes`, DZ-69); later markets open per DZ-78 (RUNBOOK §markets); Plaid sandbox until the Custom contract (D47, B32); AI Gateway; Stripe live mode behind `paid_plans` (DZ-79) | the `migrate` job only (§4) |
+| **local** (RUNBOOK §local) | the default stack on 54820–54828 (`project_id = "sumdoor"`) or a lane stack on 567xx–570xx | `http://localhost:3502` (lanes `3512` · `3522` · `3532` · `3542`) | portless `https://sumdoor.localhost` · `https://app.sumdoor.localhost` · `https://docs.sumdoor.localhost` (lanes: raw ports) | inline fallback; `trigger dev` on the default stack only | Salt Edge Pending client (fake providers), Plaid sandbox, `fake` LLM provider, Mailpit on 54824 | you, on your own stack (`supabase db push --local`, RUNBOOK §stack:new) |
+| **preview** (label `preview`, D40) | a Supabase branch `pr-<n>` created by `preview.yml` | per-PR Fly app `sumdoor-api-pr-<n>` from `fly.preview.toml` (`stop`, min 0) | Vercel preview deployments | inline fallback (`TRIGGER_SECRET_KEY` unset) | Salt Edge Pending client, Plaid sandbox, `fake` LLM | `preview.yml` pushes the PR's migrations to the **branch** URL only; torn down on close or unlabel; credentials in one PR comment |
+| **staging** | persistent Supabase branch `staging`, following `main` | `sumdoor-api-staging` on Fly (`fly.preview.toml` shape) — [open: B04 confirms this against reusing a preview app; needed by B25 at the latest]; target of the connector handshake contract test (ADR 0011 D6) | Vercel preview deployment of `main` | Trigger `staging` (`SUMDOOR_CRONS_ENABLED=false`), triggered by `sumdoor-api-staging` | Salt Edge Pending client, Plaid sandbox, `fake` LLM | the `migrate` job, **before** production (§4) |
+| **production** | Supabase production project, `eu-west-2` | Fly `sumdoor-api`, `lhr` | the three Vercel projects, `lhr1` | Trigger `prod`, `SUMDOOR_CRONS_ENABLED=true` | Salt Edge Test client → Live/Partner (RUNBOOK §saltedge); before the Live cut-over, real-bank Connections for the owner's Space only, under Test access (DZ-84); live Connections for UK Accounts only at launch (`provider_routes`, DZ-69); later markets open per DZ-78 (RUNBOOK §markets); Plaid sandbox until the Custom contract (D47, B32); AI Gateway; Stripe live mode behind `paid_plans` (DZ-79) | the `migrate` job only (§4) |
 
 ## 3. Release pipeline
 
@@ -103,10 +103,10 @@ push to main ─► changes ─► gates ─► migrate (read-back; a no-op when
 |---|---|---|
 | `changes` | `dorny/paths-filter` over `packages/supabase/supabase/migrations/**`, `apps/api/**`, `apps/jobs/**`, `apps/dashboard/**`, `apps/website/**`, `apps/docs/**`, `packages/**` (fan-in), and `.github/workflows/production.yml` as an input of every deploy job, so a change to the pipeline deploys every app once; `tooling/deploy-filters.test.ts` proves each deployable's inputs are listed | — |
 | `gates` | the exact-tree rule: `check` must be green for this SHA, else the gates re-run here with the same preparation steps as `check.yml` (`workflow-parity`); between B03/S3 and B04/S4b the steps can differ, an exception that ends with B04/S4b (B04 brief) | `changes` |
-| `migrate` | §4: GitHub environment `production`; staging first, then production; `supabase migration list` read-back; idempotent `ALTER ROLE nech_api / nech_jobs PASSWORD` from CI secrets (`nech_service` is NOLOGIN and has none) | `gates` |
+| `migrate` | §4: GitHub environment `production`; staging first, then production; `supabase migration list` read-back; idempotent `ALTER ROLE sumdoor_api / sumdoor_jobs PASSWORD` from CI secrets (`sumdoor_service` is NOLOGIN and has none) | `gates` |
 | `deploy-trigger` | `bunx trigger.dev@<pinned> deploy --env staging`, then `--env prod`, from `apps/jobs`; before any api, so every task id the new api triggers exists | `migrate` |
-| `deploy-staging`, `contract` | deploy `nech-api-staging`, then run `tooling/contract/mcp-handshake.test.ts` (Claude and, from B25, ChatGPT profiles) against it; a red profile stops the run before production (ADR 0011 D6). Added by the session that stands up staging; until then `contract` runs inside `probe` against production | `deploy-trigger` |
-| `deploy-api` | `flyctl deploy --remote-only --config apps/api/fly.toml -a nech-api`; the image's git SHA is served on `/health`; machines restart and the pool reconnects | `deploy-trigger` (or `contract`) |
+| `deploy-staging`, `contract` | deploy `sumdoor-api-staging`, then run `tooling/contract/mcp-handshake.test.ts` (Claude and, from B25, ChatGPT profiles) against it; a red profile stops the run before production (ADR 0011 D6). Added by the session that stands up staging; until then `contract` runs inside `probe` against production | `deploy-trigger` |
+| `deploy-api` | `flyctl deploy --remote-only --config apps/api/fly.toml -a sumdoor-api`; the image's git SHA is served on `/health`; machines restart and the pool reconnects | `deploy-trigger` (or `contract`) |
 | `deploy-dashboard`, `deploy-website`, `deploy-docs` | `vercel pull --environment=production` → `vercel build --prod` → `vercel deploy --prebuilt --prod` (Turbo remote cache); after the api, so new Doors exist before the UI calls them and the docs render the live `/openapi.json` | `deploy-api` |
 | `probe` | `tooling/scripts/probe-prod.sh`: the §7 command block; a red probe fails the run and alerts the owner | every deploy job |
 
@@ -157,42 +157,42 @@ What is **not** automated:
 
 Names are fixed here and blocks cite them. **Browser** means the value is inlined into a bundle at build and is public by design.
 
-### 5.1 Fly app `nech-api` (and `nech-api-staging`, `nech-api-pr-<n>` with their own values)
+### 5.1 Fly app `sumdoor-api` (and `sumdoor-api-staging`, `sumdoor-api-pr-<n>` with their own values)
 
 | Variable | Required | Secret | Browser | Set where | Purpose | Lands |
 |---|---|---|---|---|---|---|
 | `NODE_ENV` | Yes (`production`) | No | No | `fly.toml [env]` | controls Sentry and the CORS floor. For authentication, see DS-3 | B04 |
 | `PORT` | Yes (`3502`) | No | No | `fly.toml [env]` | Bun `export default { port, fetch }`; the same `3502` locally (D63) and on Fly | B01 (`apps/api` reads it) · B04 (`fly.toml`) |
-| `NECH_BUILD_SHA` | No (`dev` when unset) | No | No | Docker build arg (`--build-arg NECH_BUILD_SHA=<sha>`) | git SHA returned by `GET /health` and Sentry release tag | B04 |
-| `DATABASE_URL` | Yes (DS-11). The import also throws on a value that is not a Postgres URL (`packages/db/src/client.test.ts` › `refuses a DATABASE_URL that is %s`) | Yes | No | Fly secret: the Supabase **direct** connection URL as `nech_api`, reached over IPv6; the IPv4 add-on stays off (§1.1) | the single Postgres URL; pool `max: 8` | B04 |
+| `SUMDOOR_BUILD_SHA` | No (`dev` when unset) | No | No | Docker build arg (`--build-arg SUMDOOR_BUILD_SHA=<sha>`) | git SHA returned by `GET /health` and Sentry release tag | B04 |
+| `DATABASE_URL` | Yes (DS-11). The import also throws on a value that is not a Postgres URL (`packages/db/src/client.test.ts` › `refuses a DATABASE_URL that is %s`) | Yes | No | Fly secret: the Supabase **direct** connection URL as `sumdoor_api`, reached over IPv6; the IPv4 add-on stays off (§1.1) | the single Postgres URL; pool `max: 8` | B04 |
 | `SUPABASE_URL` | Yes | No | No | Fly secret | JWKS derivation; Storage base URL for signed URLs | B04 |
 | `SUPABASE_JWKS_URL` | Cond.: when `SUPABASE_URL` is not set | No | No | Fly secret | JWKS verification (DS-3) | B04 |
 | `SUPABASE_SECRET_KEY` | Cond.: Storage service operations only (`vault` signed upload/download URLs, `vault` logo-upload validation and the override write by `merchants_override` (B18/S5), `media` writes by the superadmin door, by `merchants_update` (B18/S4) and by `merchants.sync_logo` through `internalProcedure`, and Vault prefix deletes on erasure); never for auth users, which `private.erase_auth_user` deletes (DZ-81). A Door that needs it answers 503 when it is unset; boot never throws for it | Yes | No | Fly secret, Dashboard → API keys | bypasses RLS; never on Vercel or Trigger | B04 (`vault` from B19) |
-| `NECH_ENCRYPTION_KEY` | Yes | Yes | No | Fly secret, `openssl rand -hex 32` | AES-256-GCM for Provider credentials in `private.*` (the cipher in `apps/api/src/services/connections/credentials.ts`); decryption happens only here (ADR 0009) | B13 |
-| `NECH_ENCRYPTION_KEY_NEXT` | *planned*: present only during a rotation (§6) | Yes | No | Fly secret | the re-encrypt job writes with it while reads try both keys | B31 |
+| `SUMDOOR_ENCRYPTION_KEY` | Yes | Yes | No | Fly secret, `openssl rand -hex 32` | AES-256-GCM for Provider credentials in `private.*` (the cipher in `apps/api/src/services/connections/credentials.ts`); decryption happens only here (ADR 0009) | B13 |
+| `SUMDOOR_ENCRYPTION_KEY_NEXT` | *planned*: present only during a rotation (§6) | Yes | No | Fly secret | the re-encrypt job writes with it while reads try both keys | B31 |
 | `INTERNAL_API_KEY` | Yes | Yes | No | Fly secret, `openssl rand -hex 32`; same value on Trigger | `internalProcedure` (`x-internal-key`) for jobs → api | B04 |
-| `NECH_API_URL` | Yes | No | No | `fly.toml [env]`, `https://api.nech.ai` | OAuth issuer and URLs, `.well-known/*`, MCP 401 `resource_metadata`, OpenAPI server URL | B05 |
-| `NECH_APP_URL` | Yes | No | No | `fly.toml [env]`, `https://app.nech.ai` | first CORS origin, OAuth consent redirect, email links | B04 |
-| `NECH_CORS_ORIGINS` | No | No | No | unset in production; a lane's `.env` carries its own dashboard origin | extra browser origins, comma-separated | B04 |
-| `NECH_SYNC_ENABLED`, `NECH_ENRICHMENT_ENABLED` | No (unset = on) | No | No | `fly secrets set` to `false` to stop | kill switches (module-map §7): manual refresh, webhook-triggered syncs and inline enrichment refuse with `not_enabled` | B17 · B18 |
-| `NECH_MODEL_FAST` | Yes from B11 (`anthropic/claude-haiku-5.5`) | No | No | `fly.toml [env]` | enrichment, CSV mapping, extraction (`model-ids.test.ts` rejects date-suffixed and retired literals) | B11 |
-| `NECH_MODEL_SMART` | Yes from B24 (`anthropic/claude-sonnet-5.5`) | No | No | `fly.toml [env]` | Assistant (`model-ids.test.ts` rejects date-suffixed and retired literals) | B24 |
+| `SUMDOOR_API_URL` | Yes | No | No | `fly.toml [env]`, `https://api.sumdoor.com` | OAuth issuer and URLs, `.well-known/*`, MCP 401 `resource_metadata`, OpenAPI server URL | B05 |
+| `SUMDOOR_APP_URL` | Yes | No | No | `fly.toml [env]`, `https://app.sumdoor.com` | first CORS origin, OAuth consent redirect, email links | B04 |
+| `SUMDOOR_CORS_ORIGINS` | No | No | No | unset in production; a lane's `.env` carries its own dashboard origin | extra browser origins, comma-separated | B04 |
+| `SUMDOOR_SYNC_ENABLED`, `SUMDOOR_ENRICHMENT_ENABLED` | No (unset = on) | No | No | `fly secrets set` to `false` to stop | kill switches (module-map §7): manual refresh, webhook-triggered syncs and inline enrichment refuse with `not_enabled` | B17 · B18 |
+| `SUMDOOR_MODEL_FAST` | Yes from B11 (`anthropic/claude-haiku-5.5`) | No | No | `fly.toml [env]` | enrichment, CSV mapping, extraction (`model-ids.test.ts` rejects date-suffixed and retired literals) | B11 |
+| `SUMDOOR_MODEL_SMART` | Yes from B24 (`anthropic/claude-sonnet-5.5`) | No | No | `fly.toml [env]` | Assistant (`model-ids.test.ts` rejects date-suffixed and retired literals) | B24 |
 | `AI_GATEWAY_API_KEY` | Yes from B11 | Yes | No | Fly secret, Vercel AI Gateway | the only LLM credential (D36) | B11 |
-| `RESEND_API_KEY` | Yes; checked at send time; unset locally, notification email goes to Mailpit through `SMTP_URL` (§5.5) | Yes | No | Fly secret only, never Trigger: a `sending_access` key restricted to `mail.nech.ai` | notification email (DZ-76); the Inbox read (`emails.receiving.get` + `attachments.list`) moves to its own key, named by B19 | B04 · B16 |
+| `RESEND_API_KEY` | Yes; checked at send time; unset locally, notification email goes to Mailpit through `SMTP_URL` (§5.5) | Yes | No | Fly secret only, never Trigger: a `sending_access` key restricted to `mail.sumdoor.com` | notification email (DZ-76); the Inbox read (`emails.receiving.get` + `attachments.list`) moves to its own key, named by B19 | B04 · B16 |
 | `RESEND_WEBHOOK_SECRET` | Yes from B19 | Yes | No | Fly secret, Resend → Webhooks (Svix signing secret) | verifies `email.received` over raw bytes | B19 |
 | `RESEND_EVENTS_WEBHOOK_SECRET` | Yes from B29 | Yes | No | Fly secret, Resend → Webhooks (Svix signing secret of the delivery-events webhook) | verifies `/webhook/resend-events` over raw bytes | B29 |
-| `NECH_EMAIL_LINK_SECRET` | Yes from B16; missing → `logger.error` at boot and email deliveries `failed`, never a boot throw | Yes | No | Fly secret, `openssl rand -hex 32`; versioned (§6) | HMAC for the RFC 8058 one-click unsubscribe token naming the Space and its types, and for email links (DZ-76) | B16 |
-| `NECH_VAPID_PUBLIC_KEY`, `NECH_VAPID_PRIVATE_KEY`, `NECH_VAPID_SUBJECT` | Yes from B29 | `NECH_VAPID_PRIVATE_KEY` | No | Fly secret: one VAPID key pair and its `mailto:` subject; the public key is also `NEXT_PUBLIC_VAPID_PUBLIC_KEY` (§5.2) | Web Push signing for push deliveries; only the api sends (DZ-76) | B29 |
+| `SUMDOOR_EMAIL_LINK_SECRET` | Yes from B16; missing → `logger.error` at boot and email deliveries `failed`, never a boot throw | Yes | No | Fly secret, `openssl rand -hex 32`; versioned (§6) | HMAC for the RFC 8058 one-click unsubscribe token naming the Space and its types, and for email links (DZ-76) | B16 |
+| `SUMDOOR_VAPID_PUBLIC_KEY`, `SUMDOOR_VAPID_PRIVATE_KEY`, `SUMDOOR_VAPID_SUBJECT` | Yes from B29 | `SUMDOOR_VAPID_PRIVATE_KEY` | No | Fly secret: one VAPID key pair and its `mailto:` subject; the public key is also `NEXT_PUBLIC_VAPID_PUBLIC_KEY` (§5.2) | Web Push signing for push deliveries; only the api sends (DZ-76) | B29 |
 | `STRIPE_SECRET_KEY` | Yes from B34; missing → `logger.error` at boot and billing Doors answer 503; boot never fails | Yes | No | Fly secret: a restricted key with write on `Customers`, `Checkout Sessions`, `Customer Portal`, `Subscriptions` and `Refunds`, and read on `Prices`, `Products`, `Invoices`, `Events` and `Tax`; a test-mode key on staging and previews | Stripe Billing, Checkout, Portal and Tax (DZ-79) | B34 |
-| `STRIPE_WEBHOOK_SECRET` | Yes from B34; missing → `logger.error` at boot and `/webhook/stripe` answers 503; boot never fails | Yes | No | Fly secret, Stripe → Webhooks, destination `https://api.nech.ai/webhook/stripe` | verifies Stripe event signatures over raw bytes | B34 |
+| `STRIPE_WEBHOOK_SECRET` | Yes from B34; missing → `logger.error` at boot and `/webhook/stripe` answers 503; boot never fails | Yes | No | Fly secret, Stripe → Webhooks, destination `https://api.sumdoor.com/webhook/stripe` | verifies Stripe event signatures over raw bytes | B34 |
 | `EODHD_API_TOKEN` | *planned* from B27/S7 | Yes | No | Fly secret only | end-of-day closes and symbol lists; absent → the vendor source is `not_enabled` (DZ-80); renamed to T12's vendor if it differs | B27 |
 | `SALTEDGE_APP_ID`, `SALTEDGE_SECRET` | Yes from B16 | Yes | No | Fly secret, Salt Edge dashboard (Pending client for local/preview/staging, Test → Live client for production) | `App-id` / `Secret` request headers | B16 |
 | `SALTEDGE_PRIVATE_KEY` | Yes from B16 | Yes | No | Fly secret, base64 PEM (RUNBOOK §saltedge) | RSA-SHA256 request signing (`Expires-at`, `Signature`) | B16 |
 | `SALTEDGE_CALLBACK_PUBLIC_KEY` | Yes from B16 | No | No | Fly secret, Salt Edge's published key (`Signature-key-version: 6.0`) | verifies callbacks | B16 |
 | `PLAID_CLIENT_ID`, `PLAID_SECRET`, `PLAID_ENV` | Yes from B13 (`PLAID_ENV=sandbox` until the Custom contract, then `production`, B32) | `PLAID_SECRET` | No | Fly secret, Plaid dashboard (per environment) | Link, `/transactions/sync`, webhook JWT verification | B13 |
 | `BRANDFETCH_CLIENT_ID` | No | No | No | Fly secret | builds hotlink URLs for plain `<img>`; monogram fallback when unset | B18 |
-| `LOGO_DEV_TOKEN` | *planned*, after R4 | Yes | No | Fly secret | logo mirror into Nech's `media` bucket | B32 |
-| `TRIGGER_SECRET_KEY` | Yes on `nech-api` and `nech-api-staging`; unset elsewhere, every task runs inline in the api; unset in production, boot logs an error and routed dispatch answers `503` (ADR 0005 D1, AGENTS.md §9) | Yes | No | Fly secret, Trigger → `prod` environment API key (`staging` key on `nech-api-staging`) | `triggerAfterCommit` hand-off | B04 |
+| `LOGO_DEV_TOKEN` | *planned*, after R4 | Yes | No | Fly secret | logo mirror into Sumdoor's `media` bucket | B32 |
+| `TRIGGER_SECRET_KEY` | Yes on `sumdoor-api` and `sumdoor-api-staging`; unset elsewhere, every task runs inline in the api; unset in production, boot logs an error and routed dispatch answers `503` (ADR 0005 D1, AGENTS.md §9) | Yes | No | Fly secret, Trigger → `prod` environment API key (`staging` key on `sumdoor-api-staging`) | `triggerAfterCommit` hand-off | B04 |
 | `SENTRY_DSN` | No | No | No | Fly secret | error reporting, gated on `NODE_ENV=production` | B04 |
 | `POSTHOG_KEY`, `POSTHOG_HOST` | No (`https://eu.i.posthog.com`) | No | No | Fly secret | server-side fixed-name events (D62); uuid-only, and they stop on `analytics_consent = 'denied'` (DZ-81) | B04 |
 | `POSTHOG_PERSONAL_API_KEY`, `POSTHOG_PROJECT_ID` | Yes from B31 | `POSTHOG_PERSONAL_API_KEY` | No | Fly secret | deletes the PostHog person on erasure or objection (DZ-81) | B31 |
@@ -202,43 +202,43 @@ Names are fixed here and blocks cite them. **Browser** means the value is inline
 - `NEXT_PUBLIC_*`: nothing here is a Next app.
 - `OPENAI_API_KEY`, `GOOGLE_GENERATIVE_AI_API_KEY`, `MISTRAL_API_KEY`, `ANTHROPIC_API_KEY`: Anthropic is reached only through the AI Gateway (D36).
 - `REDIS_QUEUE_URL`: there is no Redis and no worker (D46).
-- `TRIGGER_ENVIRONMENT`: crons are gated by `NECH_CRONS_ENABLED` on Trigger, never by an environment-name check.
+- `TRIGGER_ENVIRONMENT`: crons are gated by `SUMDOOR_CRONS_ENABLED` on Trigger, never by an environment-name check.
 
-### 5.2 Vercel projects `nech-dashboard` (D), `nech-website` (W), `nech-docs` (X)
+### 5.2 Vercel projects `sumdoor-dashboard` (D), `sumdoor-website` (W), `sumdoor-docs` (X)
 
 | Variable | Required | Secret | Browser | Set where | Purpose | Lands |
 |---|---|---|---|---|---|---|
-| `NEXT_PUBLIC_SUPABASE_URL` | Yes (D) | No | Yes | Vercel env, Production + Preview | browser and server Supabase clients (`https://auth.nech.ai` once the custom domain is active) | B04 |
+| `NEXT_PUBLIC_SUPABASE_URL` | Yes (D) | No | Yes | Vercel env, Production + Preview | browser and server Supabase clients (`https://auth.sumdoor.com` once the custom domain is active) | B04 |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Yes (D) | No: public by design, RLS is the protection | Yes | Vercel env | same | B04 |
-| `NEXT_PUBLIC_API_URL` | Yes (D, X) | No | Yes | Vercel env, `https://api.nech.ai` | tRPC client and server; the docs' OpenAPI render. Missing at build, the bundle ships the local default | B04 |
-| `NEXT_PUBLIC_APP_URL` | Yes (D, W, X) | No | Yes | Vercel env, `https://app.nech.ai` | portal links, OAuth callback origin, Plaid OAuth redirect | B04 |
+| `NEXT_PUBLIC_API_URL` | Yes (D, X) | No | Yes | Vercel env, `https://api.sumdoor.com` | tRPC client and server; the docs' OpenAPI render. Missing at build, the bundle ships the local default | B04 |
+| `NEXT_PUBLIC_APP_URL` | Yes (D, W, X) | No | Yes | Vercel env, `https://app.sumdoor.com` | portal links, OAuth callback origin, Plaid OAuth redirect | B04 |
 | `NEXT_PUBLIC_AUTH_GOOGLE`, `NEXT_PUBLIC_AUTH_APPLE` | No (D) | No | Yes | Vercel env, `true` only after RUNBOOK §supabase step 4 sets up that provider | `/login` shows the Google or Apple button only when its flag is `true`. The sign-in action refuses a provider whose flag is not `true` | B04 |
 | `FLAGS_SECRET` | Yes (D) | Yes | No | Vercel env, `openssl rand -base64 32` | `flags/next` override encryption and Vercel Toolbar on previews (module-map §7) | B04 |
 | `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST` | No (host `/relay`) | No | Yes | Vercel env | browser analytics through the relay (D62) | B04 |
 | `NEXT_PUBLIC_SENTRY_DSN` | No (D, W) | No | Yes | Vercel env | browser errors | B04 |
 | `SENTRY_AUTH_TOKEN` | No (D, W) | Yes | No | Vercel env, build only | source-map upload | B04 |
-| `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | Yes from B29 (D) | No | Yes | Vercel env, the same value as `NECH_VAPID_PUBLIC_KEY` | the application server key passed to `PushManager.subscribe` | B29 |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | Yes from B29 (D) | No | Yes | Vercel env, the same value as `SUMDOOR_VAPID_PUBLIC_KEY` | the application server key passed to `PushManager.subscribe` | B29 |
 | `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` | *planned* (D) | No: referrer-restricted | Yes | Vercel env | Trips map (D33); the vector Map ID and the Places API (New) server key for the one-off place-ID seed get their own rows in the B28 PR that first reads each (S3 for the server key, S6 for the Map ID), because `env-inventory` refuses a read with no row | B28 |
 | `VERCEL_ENV` | set by Vercel (`production`, `preview`, `development`) | No | No | — | gates `/design-system` in production (B06/S3) and strict missing-message handling (B06/S4) | B06 |
 
-**Forbidden on every Vercel project (gate rule, ADR 0005):** `DATABASE_*`, `POSTGRES_*`, `SUPABASE_SECRET_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_JWT_SECRET`, `NECH_ENCRYPTION_KEY`, `INTERNAL_API_KEY`, `AI_GATEWAY_API_KEY`, `NECH_EMAIL_LINK_SECRET`, `NECH_VAPID_PRIVATE_KEY`, `POSTHOG_PERSONAL_API_KEY`, `EODHD_API_TOKEN`, and any `SALTEDGE_*` / `PLAID_*` / `RESEND_*` / `STRIPE_*` / `NEXT_PUBLIC_STRIPE_*` (no card input on Nech pages, DZ-79). Do **not** connect the Supabase Vercel integration, and do not create the Supabase organization through the Vercel Marketplace (T6, T7). Whenever the integration syncs an environment it pushes a fixed set, `POSTGRES_URL`, `POSTGRES_PASSWORD`, `SUPABASE_SERVICE_ROLE_KEY` and `SUPABASE_JWT_SECRET` among them, and with Branching on it syncs every preview branch's credentials too. Only the target environments and a public prefix can be chosen, never single variables, and the Marketplace variant cannot serve the `auth.nech.ai` custom domain ([R8](https://github.com/nech-ai/nech/blob/research/supabase-fly-platform-facts/docs/research/supabase-fly-platform-facts.md)). Branching needs only the Supabase GitHub integration. `TURBO_TOKEN` / `TURBO_TEAM` live in CI (§5.4), not in a project.
+**Forbidden on every Vercel project (gate rule, ADR 0005):** `DATABASE_*`, `POSTGRES_*`, `SUPABASE_SECRET_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_JWT_SECRET`, `SUMDOOR_ENCRYPTION_KEY`, `INTERNAL_API_KEY`, `AI_GATEWAY_API_KEY`, `SUMDOOR_EMAIL_LINK_SECRET`, `SUMDOOR_VAPID_PRIVATE_KEY`, `POSTHOG_PERSONAL_API_KEY`, `EODHD_API_TOKEN`, and any `SALTEDGE_*` / `PLAID_*` / `RESEND_*` / `STRIPE_*` / `NEXT_PUBLIC_STRIPE_*` (no card input on Sumdoor pages, DZ-79). Do **not** connect the Supabase Vercel integration, and do not create the Supabase organization through the Vercel Marketplace (T6, T7). Whenever the integration syncs an environment it pushes a fixed set, `POSTGRES_URL`, `POSTGRES_PASSWORD`, `SUPABASE_SERVICE_ROLE_KEY` and `SUPABASE_JWT_SECRET` among them, and with Branching on it syncs every preview branch's credentials too. Only the target environments and a public prefix can be chosen, never single variables, and the Marketplace variant cannot serve the `auth.sumdoor.com` custom domain ([R8](https://github.com/comonadhq/sumdoor/blob/research/supabase-fly-platform-facts/docs/research/supabase-fly-platform-facts.md)). Branching needs only the Supabase GitHub integration. `TURBO_TOKEN` / `TURBO_TEAM` live in CI (§5.4), not in a project.
 
-### 5.3 Trigger.dev project `nech` (environments `prod`, `staging`)
+### 5.3 Trigger.dev project `sumdoor` (environments `prod`, `staging`)
 
 | Variable | Required | Secret | Browser | Set where | Purpose | Lands |
 |---|---|---|---|---|---|---|
-| `DATABASE_URL` | Yes | Yes | No | Trigger env: the session pooler URL (IPv4) as **`nech_jobs`** | in-run upserts through `packages/db`; per-run pool `max: 1` | B04 |
-| `API_INTERNAL_URL` | Yes (`https://api.nech.ai`) | No | No | Trigger env | `internalProcedure` calls for credential decryption and Storage | B04 |
+| `DATABASE_URL` | Yes | Yes | No | Trigger env: the session pooler URL (IPv4) as **`sumdoor_jobs`** | in-run upserts through `packages/db`; per-run pool `max: 1` | B04 |
+| `API_INTERNAL_URL` | Yes (`https://api.sumdoor.com`) | No | No | Trigger env | `internalProcedure` calls for credential decryption and Storage | B04 |
 | `INTERNAL_API_KEY` | Yes | Yes | No | Trigger env, same value as Fly | `x-internal-key` | B04 |
-| `NECH_CRONS_ENABLED` | Yes (`true` in `prod`, `false` in `staging`) | No | No | Trigger env | `gatedCron`: fan-out crons do nothing when false | B04 |
-| `NECH_SYNC_ENABLED`, `NECH_ENRICHMENT_ENABLED` | No (unset = on) | No | No | Trigger env | kill switches: `bank.*` and `ledger.enrich` runs exit early with a `skipped` `sync_runs` row | B17 · B18 |
-| `NECH_MODEL_FAST` | Yes from B11 (`anthropic/claude-haiku-5.5`, as on Fly) | No | No | Trigger env | enrichment and extraction inside tasks | B11 |
+| `SUMDOOR_CRONS_ENABLED` | Yes (`true` in `prod`, `false` in `staging`) | No | No | Trigger env | `gatedCron`: fan-out crons do nothing when false | B04 |
+| `SUMDOOR_SYNC_ENABLED`, `SUMDOOR_ENRICHMENT_ENABLED` | No (unset = on) | No | No | Trigger env | kill switches: `bank.*` and `ledger.enrich` runs exit early with a `skipped` `sync_runs` row | B17 · B18 |
+| `SUMDOOR_MODEL_FAST` | Yes from B11 (`anthropic/claude-haiku-5.5`, as on Fly) | No | No | Trigger env | enrichment and extraction inside tasks | B11 |
 | `AI_GATEWAY_API_KEY` | Yes from B11 | Yes | No | Trigger env | same | B11 |
 | `SENTRY_DSN` | No | No | No | Trigger env | task errors | B04 |
 | `NODE_ENV` | set by Trigger (`production` in deployed runs) | No | No | — | the Sentry gate | B04 |
 | `TRIGGER_PROJECT_REF` | Yes, build-time | No | No | CI variable → `trigger.config.ts`; a lane's `.env` carries an empty value, never another worktree's ref | which project `deploy-trigger` and `trigger dev` target | B04 |
 
-**Forbidden on Trigger (ADR 0005, ADR 0009):** `SUPABASE_SECRET_KEY`, `NECH_ENCRYPTION_KEY`, `SALTEDGE_*`, `PLAID_*`, `RESEND_API_KEY`, `RESEND_WEBHOOK_SECRET`, `NECH_EMAIL_LINK_SECRET`, `NECH_VAPID_PRIVATE_KEY` (only the api sends, DZ-76), `STRIPE_*` (DZ-79), `EODHD_API_TOKEN` (DZ-80) and `POSTHOG_PERSONAL_API_KEY`. Trigger holds none of the crown jewels. We never set `TRIGGER_SECRET_KEY` here: a task that triggers another uses the run's own credentials.
+**Forbidden on Trigger (ADR 0005, ADR 0009):** `SUPABASE_SECRET_KEY`, `SUMDOOR_ENCRYPTION_KEY`, `SALTEDGE_*`, `PLAID_*`, `RESEND_API_KEY`, `RESEND_WEBHOOK_SECRET`, `SUMDOOR_EMAIL_LINK_SECRET`, `SUMDOOR_VAPID_PRIVATE_KEY` (only the api sends, DZ-76), `STRIPE_*` (DZ-79), `EODHD_API_TOKEN` (DZ-80) and `POSTHOG_PERSONAL_API_KEY`. Trigger holds none of the crown jewels. We never set `TRIGGER_SECRET_KEY` here: a task that triggers another uses the run's own credentials.
 
 ### 5.4 GitHub Actions (`check.yml`, `preview.yml`, `production.yml`, `screenshots-publish`)
 
@@ -246,13 +246,13 @@ Rule: **no job that runs PR code holds a hosted credential.**
 
 - `check.yml` carries only `GITHUB_TOKEN`, `TURBO_*` and `NEXT_TELEMETRY_DISABLED`, none of them a hosted credential.
 - Production credentials live in the GitHub environments `production` and `screenshots`. Only workflow definitions from `main` use them: `production.yml`, including the `migrate` dispatch, and `screenshots-publish`.
-- `preview.yml` uses the `preview` environment, whose tokens reach branch databases and `nech-api-pr-*` apps. It writes `supabase --experimental branches get <branch> -o env` to a temporary file, never to `$GITHUB_ENV`: that output also carries `POSTGRES_URL*`, the JWT secret and every `SUPABASE_<NAME>_KEY`, secret keys included. It keeps only `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`, masks them, and exports them as `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in the step that runs `vercel build`; `--build-env` does nothing for a `--prebuilt` deploy ([R8](https://github.com/nech-ai/nech/blob/research/supabase-fly-platform-facts/docs/research/supabase-fly-platform-facts.md)).
+- `preview.yml` uses the `preview` environment, whose tokens reach branch databases and `sumdoor-api-pr-*` apps. It writes `supabase --experimental branches get <branch> -o env` to a temporary file, never to `$GITHUB_ENV`: that output also carries `POSTGRES_URL*`, the JWT secret and every `SUPABASE_<NAME>_KEY`, secret keys included. It keeps only `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`, masks them, and exports them as `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in the step that runs `vercel build`; `--build-env` does nothing for a `--prebuilt` deploy ([R8](https://github.com/comonadhq/sumdoor/blob/research/supabase-fly-platform-facts/docs/research/supabase-fly-platform-facts.md)).
 
 | Variable | Required | Secret | Browser | Set where | Purpose | Lands |
 |---|---|---|---|---|---|---|
 | `SUPABASE_DB_URL` | Yes (`migrate`) | Yes | No | environment `production`: the production session pooler URL as `postgres` | `supabase db push --db-url` + read-back | B04 |
 | `SUPABASE_STAGING_DB_URL` | Yes (`migrate`) | Yes | No | environment `production`: the `staging` branch's session pooler URL | the staging push before production (§4) | B04 |
-| `NECH_API_DB_PASSWORD`, `NECH_JOBS_DB_PASSWORD` | Yes (`migrate`) | Yes | No | environment `production` | idempotent `ALTER ROLE … PASSWORD` after the push; the same values build the Fly and Trigger `DATABASE_URL`s; `nech_service` is NOLOGIN and has no password | B04 |
+| `SUMDOOR_API_DB_PASSWORD`, `SUMDOOR_JOBS_DB_PASSWORD` | Yes (`migrate`) | Yes | No | environment `production` | idempotent `ALTER ROLE … PASSWORD` after the push; the same values build the Fly and Trigger `DATABASE_URL`s; `sumdoor_service` is NOLOGIN and has no password | B04 |
 | `SUPABASE_ACCESS_TOKEN` | Yes (`preview.yml` branching) | Yes | No | environment `preview` | Supabase Management API: branch create, wait, credentials, delete | B04 |
 | `SUPABASE_PROJECT_REF` | Yes | No | No | repo variable | which project `preview.yml` branches from and `push-hosted-auth.ts --ref` targets | B04 |
 | `FLY_API_TOKEN` | Yes (`deploy-api`, `deploy-staging`, previews) | Yes | No | environments `production` and `preview`: an org-scoped deploy token (`fly tokens create org`), because previews create apps | `flyctl deploy`, preview app create/destroy | B04 |
@@ -270,27 +270,27 @@ Rule: **no job that runs PR code holds a hosted credential.**
 
 | Variable | Local value |
 |---|---|
-| `NECH_STACK_LANE` | the lane key `a`, `b`, `c` or `ops`, on the first line of a lane's `.env`, written by `stack:new`. `bun run seed` and `bun run reset` read it. It is not set on the default stack, and `dev-bootstrap` refuses a `.env` that sets it (DS-129) |
-| `DATABASE_URL` | `postgresql://nech_api:nech_api@127.0.0.1:54822/postgres` on the default stack; a lane uses its own db port (`56722` · `56822` · `56922` · `57022`) |
+| `SUMDOOR_STACK_LANE` | the lane key `a`, `b`, `c` or `ops`, on the first line of a lane's `.env`, written by `stack:new`. `bun run seed` and `bun run reset` read it. It is not set on the default stack, and `dev-bootstrap` refuses a `.env` that sets it (DS-129) |
+| `DATABASE_URL` | `postgresql://sumdoor_api:sumdoor_api@127.0.0.1:54822/postgres` on the default stack; a lane uses its own db port (`56722` · `56822` · `56922` · `57022`) |
 | `SUPABASE_URL` | `http://127.0.0.1:54821` (lanes `+1` of their base) |
 | `NEXT_PUBLIC_SUPABASE_URL` and the publishable / secret keys | the keys the local Supabase CLI prints at start, rewritten by `stack:new` or `dev-bootstrap`; never reproduced here |
 | `PORT` | `3502`, the port `apps/api` binds; unset or blank also means `3502` (lanes: `3512` · `3522` · `3532` · `3542`) |
-| `NECH_WEBSITE_PORT`, `NECH_DASHBOARD_PORT`, `NECH_DOCS_PORT` | written by `stack:new` on a lane only: `3510`, `3511` and `3513` · `3520`, `3521` and `3523` · `3530`, `3531` and `3533` · `3540`, `3541` and `3543`. The `dev` and `start` scripts of `apps/website`, `apps/dashboard` and `apps/docs` read them from the `.env` in their own folder. They are not set on the default stack, where the three apps bind `3500`, `3501` and `3503` (DS-135, B04/S2) |
-| `NECH_API_URL` | `http://localhost:3502` (lanes: `3512` · `3522` · `3532` · `3542`) |
+| `SUMDOOR_WEBSITE_PORT`, `SUMDOOR_DASHBOARD_PORT`, `SUMDOOR_DOCS_PORT` | written by `stack:new` on a lane only: `3510`, `3511` and `3513` · `3520`, `3521` and `3523` · `3530`, `3531` and `3533` · `3540`, `3541` and `3543`. The `dev` and `start` scripts of `apps/website`, `apps/dashboard` and `apps/docs` read them from the `.env` in their own folder. They are not set on the default stack, where the three apps bind `3500`, `3501` and `3503` (DS-135, B04/S2) |
+| `SUMDOOR_API_URL` | `http://localhost:3502` (lanes: `3512` · `3522` · `3532` · `3542`) |
 | `NEXT_PUBLIC_API_URL` | unset on the default stack, where the dashboard calls `http://localhost:3502`; `stack:new` writes the lane's api origin (`3512` · `3522` · `3532` · `3542`), which `next build` inlines (B05/S2b) |
-| `NECH_APP_URL` | `https://app.nech.localhost` on the default stack; a lane uses its raw dashboard origin |
-| `NECH_CORS_ORIGINS` | the lane's dashboard origin, on lanes |
+| `SUMDOOR_APP_URL` | `https://app.sumdoor.localhost` on the default stack; a lane uses its raw dashboard origin |
+| `SUMDOOR_CORS_ORIGINS` | the lane's dashboard origin, on lanes |
 | `NEXT_PUBLIC_*` | mirrors of the above |
 | `NEXT_PUBLIC_AUTH_GOOGLE`, `NEXT_PUBLIC_AUTH_APPLE` | unset, so `/login` shows no provider button. The local Auth has no Google or Apple provider |
 | `SMTP_URL` | `smtp://127.0.0.1:54825` (Mailpit); carries notification email when `RESEND_API_KEY` is unset (DZ-76) |
-| `NECH_EMAIL_LINK_SECRET` | a per-worktree random value |
-| `NECH_ENCRYPTION_KEY` | a per-worktree random value |
+| `SUMDOOR_EMAIL_LINK_SECRET` | a per-worktree random value |
+| `SUMDOOR_ENCRYPTION_KEY` | a per-worktree random value |
 | `INTERNAL_API_KEY` | `local` |
-| `NECH_MODEL_FAST`, `NECH_MODEL_SMART` | `anthropic/claude-haiku-5.5`, `anthropic/claude-sonnet-5.5` (the production defaults) |
+| `SUMDOOR_MODEL_FAST`, `SUMDOOR_MODEL_SMART` | `anthropic/claude-haiku-5.5`, `anthropic/claude-sonnet-5.5` (the production defaults) |
 | `AI_GATEWAY_API_KEY` | **unset** (the `fake` provider) |
 | `TRIGGER_SECRET_KEY` | unset (inline) |
 | `TRIGGER_PROJECT_REF` | empty |
-| `NECH_CRONS_ENABLED` | `false` |
+| `SUMDOOR_CRONS_ENABLED` | `false` |
 | `SALTEDGE_*` | Pending-client `App-id`/`Secret` (fake providers) |
 | `PLAID_*` | sandbox keys |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Stripe test-mode keys; `stripe listen --forward-to localhost:3502/webhook/stripe` prints the local webhook secret |
@@ -298,16 +298,16 @@ Rule: **no job that runs PR code holds a hosted credential.**
 
 A lane's `.env` is **rendered**, never copied from another worktree (RUNBOOK §stack:new). `GH_TOKEN` is exported per command for the GitHub account `vahaah` (D5), by the owner's shell or `bun run session …`. It is never written to `.env`.
 
-### 5.6 Names Nech never sets
+### 5.6 Names Sumdoor never sets
 
 | Names | Why you never set them |
 |---|---|
 | `FLY_*`, `VERCEL_*`, `CI`, `GITHUB_*` | platform-provided |
-| `TRIGGER_ENVIRONMENT` | crons are gated by `NECH_CRONS_ENABLED`, never by an environment name |
+| `TRIGGER_ENVIRONMENT` | crons are gated by `SUMDOOR_CRONS_ENABLED`, never by an environment name |
 | `REDIS_QUEUE_URL` | no Redis and no worker (D46); `env-inventory` refuses a read |
 | `DATABASE_PRIMARY_URL`, `DATABASE_PRIMARY_POOLER_URL` | one `DATABASE_URL` per runtime and no read replica (§1.1); `env-inventory` refuses a read |
 | `OPENAI_API_KEY`, `GOOGLE_GENERATIVE_AI_API_KEY`, `MISTRAL_API_KEY` | Anthropic only, through the AI Gateway (D36); `env-inventory` refuses a read |
-| `GOCARDLESS_SECRET_ID`, `GOCARDLESS_SECRET_KEY` | Nech has no GoCardless adapter: Bank Account Data is closed to new sign-ups, which meets D26's condition (R1), and the never-build list names it (ADR 0002); `env-inventory` refuses a read |
+| `GOCARDLESS_SECRET_ID`, `GOCARDLESS_SECRET_KEY` | Sumdoor has no GoCardless adapter: Bank Account Data is closed to new sign-ups, which meets D26's condition (R1), and the never-build list names it (ADR 0002); `env-inventory` refuses a read |
 
 ## 6. Rotation
 
@@ -319,16 +319,16 @@ A lane's `.env` is **rendered**, never copied from another worktree (RUNBOOK §s
 | `SALTEDGE_CALLBACK_PUBLIC_KEY` | Salt Edge publishes it | when Salt Edge announces a new `Signature-key-version` | verify both versions during the overlap |
 | `SALTEDGE_APP_ID` / `SALTEDGE_SECRET` | Salt Edge dashboard | regenerate → `fly secrets set`; the old pair is invalid immediately | status (Pending / Test / Live) belongs to the client, not the key |
 | `PLAID_SECRET` | Plaid dashboard, per environment | rotate in the dashboard → `fly secrets set` | sandbox and production secrets differ; `PLAID_ENV` selects |
-| `RESEND_API_KEY` | Resend → API keys, `sending_access` restricted to `mail.nech.ai` | create new → Fly → delete old; Trigger holds none (DZ-76) | Supabase Auth's SMTP password is a separate key held in the Supabase Dashboard |
+| `RESEND_API_KEY` | Resend → API keys, `sending_access` restricted to `mail.sumdoor.com` | create new → Fly → delete old; Trigger holds none (DZ-76) | Supabase Auth's SMTP password is a separate key held in the Supabase Dashboard |
 | `RESEND_WEBHOOK_SECRET` | Resend → Webhooks | rotate → `fly secrets set`; accept both for the Svix tolerance window | re-send a test `email.received` |
 | `RESEND_EVENTS_WEBHOOK_SECRET` | Resend → Webhooks (the delivery-events webhook) | rotate → `fly secrets set`; accept both for the Svix tolerance window | re-send a test delivery event |
-| `NECH_EMAIL_LINK_SECRET` | `openssl rand -hex 32` | add a new version as current; the previous version still verifies for the dual-verify window, then is removed | unsubscribe links already sent keep working through the window |
-| `NECH_VAPID_PUBLIC_KEY` / `NECH_VAPID_PRIVATE_KEY` | a new VAPID key pair | set both on Fly and `NEXT_PUBLIC_VAPID_PUBLIC_KEY` on Vercel → rebuild | rotation invalidates every push device; devices re-register on the next visit |
+| `SUMDOOR_EMAIL_LINK_SECRET` | `openssl rand -hex 32` | add a new version as current; the previous version still verifies for the dual-verify window, then is removed | unsubscribe links already sent keep working through the window |
+| `SUMDOOR_VAPID_PUBLIC_KEY` / `SUMDOOR_VAPID_PRIVATE_KEY` | a new VAPID key pair | set both on Fly and `NEXT_PUBLIC_VAPID_PUBLIC_KEY` on Vercel → rebuild | rotation invalidates every push device; devices re-register on the next visit |
 | `STRIPE_SECRET_KEY` | Stripe Dashboard → restricted keys (§5.1 permissions) | roll the key in the Dashboard → set the Fly secret → restart → revoke the old key | the old key stays live until it is revoked, so the restart drops no call |
 | `STRIPE_WEBHOOK_SECRET` | Stripe → Webhooks → roll secret | roll in the Dashboard keeping the old secret for an overlap (Stripe signs with both) → `fly secrets set` → restart | send a test event after the restart |
-| `NECH_ENCRYPTION_KEY` | `openssl rand -hex 32` | **yearly** from B31 (DZ-81), and on suspicion; **never swap in place**: set `NECH_ENCRYPTION_KEY_NEXT`, run the re-encrypt job over `private.provider_credentials`, promote, delete the old key. The procedure lands with B31; before B31 the key is not rotated | a lost key means every Connection must be re-consented; the key's escrow is part of the backup (RUNBOOK §backup) |
+| `SUMDOOR_ENCRYPTION_KEY` | `openssl rand -hex 32` | **yearly** from B31 (DZ-81), and on suspicion; **never swap in place**: set `SUMDOOR_ENCRYPTION_KEY_NEXT`, run the re-encrypt job over `private.provider_credentials`, promote, delete the old key. The procedure lands with B31; before B31 the key is not rotated | a lost key means every Connection must be re-consented; the key's escrow is part of the backup (RUNBOOK §backup) |
 | `INTERNAL_API_KEY` | `openssl rand -hex 32` | set on Fly and Trigger in the same minute; in-flight runs retry | — |
-| Role passwords (`nech_api`, `nech_jobs`) | CI secrets `NECH_*_DB_PASSWORD` | change the CI secret → the next `migrate` applies `ALTER ROLE` → update the Fly and Trigger `DATABASE_URL`s | old connections fail at once; `nech_service` is NOLOGIN, so it has no password to rotate |
+| Role passwords (`sumdoor_api`, `sumdoor_jobs`) | CI secrets `SUMDOOR_*_DB_PASSWORD` | change the CI secret → the next `migrate` applies `ALTER ROLE` → update the Fly and Trigger `DATABASE_URL`s | old connections fail at once; `sumdoor_service` is NOLOGIN, so it has no password to rotate |
 | `SUPABASE_DB_URL`, `SUPABASE_STAGING_DB_URL` (`postgres` password) | Supabase Dashboard → Database | reset → update the `production` environment secrets | CI-only; never on a laptop |
 | `SUPABASE_SECRET_KEY` | Dashboard → API keys | create new → Fly → revoke old | never on Vercel or Trigger |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Dashboard → API keys | new key → Vercel env → rebuild → revoke old | public; RLS is the protection |
@@ -338,7 +338,7 @@ A lane's `.env` is **rendered**, never copied from another worktree (RUNBOOK §s
 | `TRIGGER_SECRET_KEY` / `TRIGGER_ACCESS_TOKEN` | Trigger Dashboard (environment key / personal token) | regenerate → Fly (secret key) / `gh secret set` (access token) | the access token is a CLI credential |
 | `FLY_API_TOKEN`, `VERCEL_TOKEN`, `SUPABASE_ACCESS_TOKEN`, `SENTRY_AUTH_TOKEN`, `FLAGS_SECRET` | the provider's token page, scoped as narrowly as offered | create new → `gh secret set` / Vercel env → revoke old | — |
 | Google Maps key | Cloud console, HTTP-referrer restricted, quota capped | new key → Vercel env → rebuild → delete old | public by design; the restriction is the control |
-| User API keys (`nech_pat_…`) | Settings → API keys (portal-only: credential management, ADR 0006) | create a new key, move the client, revoke the old key in Settings; sha256 stored in `private.api_keys`, `last_used_at` shown | read-only Scopes by default; `disabled_tools` per key |
+| User API keys (`sumdoor_pat_…`) | Settings → API keys (portal-only: credential management, ADR 0006) | create a new key, move the client, revoke the old key in Settings; sha256 stored in `private.api_keys`, `last_used_at` shown | read-only Scopes by default; `disabled_tools` per key |
 | OAuth clients | DCR, public clients with PKCE S256 | nothing to rotate; revoke refresh tokens from Settings (refresh rotation on by default) | CIMD at W5 (B33) |
 
 Every `NEXT_PUBLIC_*` value is inlined at build: changing one needs a rebuild and redeploy of the app that inlines it.
@@ -348,31 +348,31 @@ Every `NEXT_PUBLIC_*` value is inlined at build: changing one needs a rebuild an
 `probe` (`tooling/scripts/probe-prod.sh`) runs the command block after every production deploy. Rows for a Door or route not yet landed print `skipped (B<nn>)`, never green.
 
 ```sh
-curl -sS  https://api.nech.ai/health                                  # {"service":"api","status":"ok","sha":"<deployed sha>"}
-curl -sS  https://api.nech.ai/health/ready                            # db + supabase reachable
-curl -sS  https://api.nech.ai/health/dependencies                     # resend, trigger (+ saltedge from B16, plaid from B13): each ok|degraded
-curl -sS  https://api.nech.ai/.well-known/oauth-authorization-server  # issuer https://api.nech.ai; authorization_endpoint on https://app.nech.ai (B05)
-curl -sS  https://api.nech.ai/.well-known/oauth-protected-resource    # resource https://api.nech.ai/mcp; scopes listed (B05)
-curl -sS  https://api.nech.ai/openapi.json | head -c 200              # OpenAPI 3.1 from the Doors registry, the only generator (D21, B05)
-curl -sSi https://api.nech.ai/mcp | grep -i www-authenticate          # 401: Bearer resource_metadata=".../.well-known/oauth-protected-resource", scope="..." (B05)
-curl -sSi -X OPTIONS https://api.nech.ai/trpc/profile.get \
-  -H 'Origin: https://app.nech.ai' -H 'Access-Control-Request-Method: POST' \
-  -H 'Access-Control-Request-Headers: authorization,content-type'    # access-control-allow-origin: https://app.nech.ai
-curl -sS -o /dev/null -w '%{http_code}\n' -X POST https://api.nech.ai/webhook/stripe   # 400 without a Stripe signature (B34)
-MCP_CONTRACT_URL=https://api.nech.ai bun test tooling/contract/mcp-handshake.test.ts   # only until `contract` runs against staging (§3)
+curl -sS  https://api.sumdoor.com/health                                  # {"service":"api","status":"ok","sha":"<deployed sha>"}
+curl -sS  https://api.sumdoor.com/health/ready                            # db + supabase reachable
+curl -sS  https://api.sumdoor.com/health/dependencies                     # resend, trigger (+ saltedge from B16, plaid from B13): each ok|degraded
+curl -sS  https://api.sumdoor.com/.well-known/oauth-authorization-server  # issuer https://api.sumdoor.com; authorization_endpoint on https://app.sumdoor.com (B05)
+curl -sS  https://api.sumdoor.com/.well-known/oauth-protected-resource    # resource https://api.sumdoor.com/mcp; scopes listed (B05)
+curl -sS  https://api.sumdoor.com/openapi.json | head -c 200              # OpenAPI 3.1 from the Doors registry, the only generator (D21, B05)
+curl -sSi https://api.sumdoor.com/mcp | grep -i www-authenticate          # 401: Bearer resource_metadata=".../.well-known/oauth-protected-resource", scope="..." (B05)
+curl -sSi -X OPTIONS https://api.sumdoor.com/trpc/profile.get \
+  -H 'Origin: https://app.sumdoor.com' -H 'Access-Control-Request-Method: POST' \
+  -H 'Access-Control-Request-Headers: authorization,content-type'    # access-control-allow-origin: https://app.sumdoor.com
+curl -sS -o /dev/null -w '%{http_code}\n' -X POST https://api.sumdoor.com/webhook/stripe   # 400 without a Stripe signature (B34)
+MCP_CONTRACT_URL=https://api.sumdoor.com bun test tooling/contract/mcp-handshake.test.ts   # only until `contract` runs against staging (§3)
 ```
 
 The owner then checks the table below once per release that touches the surface. These rows are also the release checklist's curl list (`sessions.md` §9) and the M0 demo.
 
 | Check | Expect |
 |---|---|
-| `https://app.nech.ai/login` | 200; the OTP mail arrives from `auth@mail.nech.ai` within a minute |
-| `curl -H "Authorization: Bearer $NECH_PAT" https://api.nech.ai/v1/profile` | the owner's profile with `base_currency` |
-| `claude mcp add --transport http nech https://api.nech.ai/mcp` → `/mcp` | sign-in completes; `tools/list` includes `profile_get`; the Claude.ai connector does the same |
-| `nech auth login && nech profile get --json` | the same profile, the same integers |
+| `https://app.sumdoor.com/login` | 200; the OTP mail arrives from `auth@mail.sumdoor.com` within a minute |
+| `curl -H "Authorization: Bearer $SUMDOOR_PAT" https://api.sumdoor.com/v1/profile` | the owner's profile with `base_currency` |
+| `claude mcp add --transport http sumdoor https://api.sumdoor.com/mcp` → `/mcp` | sign-in completes; `tools/list` includes `profile_get`; the Claude.ai connector does the same |
+| `sumdoor auth login && sumdoor profile get --json` | the same profile, the same integers |
 | One Broadcast round-trip | a write in one browser tab appears in a second tab without reload |
 | Trigger `prod` | `fx.daily` ran since 17:30 CET and `max(fx_rates.date)` = the last ECB business day; no run older than its schedule |
-| Resend inbound (from B19) | a test mail to the owner's `{slug}@inbox.nech.ai` becomes an Inbox item within 2 minutes |
+| Resend inbound (from B19) | a test mail to the owner's `{slug}@inbox.sumdoor.com` becomes an Inbox item within 2 minutes |
 | Connection health (from B16) | every Connection `active`; the Salt Edge Test-status expiry and go-live gate dates shown |
 | Sentry / PostHog | one `API Request` event per probe; no new issue |
 
@@ -381,7 +381,7 @@ The owner then checks the table below once per release that touches the surface.
 | Surface | How | Caveat |
 |---|---|---|
 | Vercel | promote the previous production deployment (Dashboard or `vercel rollback`) | `NEXT_PUBLIC_*` values are inlined, so a rollback carries the values of that build; the api it talks to must still serve its Doors |
-| Fly api | `fly releases -a nech-api` → `fly deploy --image <previous>` | machines restart and the pool reconnects; Providers retry webhooks received during the restart (Salt Edge repeats 1–3 times, Plaid retries), and they are idempotent on `provider_webhooks` |
+| Fly api | `fly releases -a sumdoor-api` → `fly deploy --image <previous>` | machines restart and the pool reconnects; Providers retry webhooks received during the restart (Salt Edge repeats 1–3 times, Plaid retries), and they are idempotent on `provider_webhooks` |
 | Trigger | redeploy the previous version (`trigger.dev deploy` from the previous SHA) | runs in flight finish on the version they started; the api must not trigger a task id the old version lacks, so roll the api back first |
 | Migrations | **none**: forward-fix with a new migration | additive-only (§4) is what makes a code rollback safe, because old code tolerates the new schema. A contract step that already dropped a column cannot be undone; that is why it ships one release late |
 | Migrated, not merged | `safe-merge.sh` failed after `migrate` applied a PR's versions | while production holds a remote-only version, every later read-back is red. That PR merges next (red-`main` hold until then), or a forward migration that reverses it lands the same day |
@@ -397,7 +397,7 @@ D17 sets the ceiling at ≈ $100–300/mo while solo; the critique pass restated
 |---|---|---|
 | Vercel Pro (three projects, `lhr1`) | 20 | spend management on; Hobby is non-commercial; Observability Plus at $1.20 per million events (DZ-81) |
 | Supabase Pro (Micro) | 25 + 10 custom auth domain | spend cap **on**; no IPv4 add-on (the api reaches the direct host over IPv6); + 15 Small compute only when a second api machine needs the headroom (§1.1) |
-| Fly `nech-api` (1× `shared-cpu-1x` 1 GB in `lhr`, suspend: ≈ 7.60, R8) + `nech-api-staging` / previews (stopped when idle) | 10–15 | budget alert at $30 |
+| Fly `sumdoor-api` (1× `shared-cpu-1x` 1 GB in `lhr`, suspend: ≈ 7.60, R8) + `sumdoor-api-staging` / previews (stopped when idle) | 10–15 | budget alert at $30 |
 | Trigger.dev | 10–50 | Hobby (7-day log window) until > 150 Realtime connections or > 100 schedules; one fan-out cron per family |
 | Resend (outbound and inbound share one quota) | 0–20 | — |
 | Anthropic via AI Gateway | 5–15 | gateway monthly budget; Gateway-wide ZDR at $0.10 per 1,000 requests (DZ-81); the in-app Assistant allowance of US$2 Gateway cost per Space-month (DZ-79); global descriptor → Nice name cache; `fake` provider in CI |

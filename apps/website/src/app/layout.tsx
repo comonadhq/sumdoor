@@ -1,4 +1,4 @@
-import "@nech/ui/globals.css";
+import "@sumdoor/ui/globals.css";
 import { GeistMono } from "geist/font/mono";
 import { GeistSans } from "geist/font/sans";
 import type { Metadata } from "next";
@@ -9,21 +9,21 @@ import { SiteFooter } from "../components/footer";
 import { SiteHeader } from "../components/header";
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://nech.ai"),
-  title: "Nech — Agent-first personal finance",
+  metadataBase: new URL("https://sumdoor.com"),
+  title: "Sumdoor — Agent-first personal finance",
   description:
     "Coming soon. An agent-first, multi-currency personal finance system across dashboard, REST API, MCP and CLI.",
   openGraph: {
-    title: "Nech — Agent-first personal finance",
+    title: "Sumdoor — Agent-first personal finance",
     description:
       "Coming soon. An agent-first, multi-currency personal finance system across dashboard, REST API, MCP and CLI.",
-    url: "https://nech.ai",
-    siteName: "Nech",
+    url: "https://sumdoor.com",
+    siteName: "Sumdoor",
     type: "website",
   },
   twitter: {
     card: "summary",
-    title: "Nech — Agent-first personal finance",
+    title: "Sumdoor — Agent-first personal finance",
     description:
       "Coming soon. An agent-first, multi-currency personal finance system across dashboard, REST API, MCP and CLI.",
   },

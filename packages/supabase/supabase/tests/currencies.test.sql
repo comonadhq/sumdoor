@@ -7,7 +7,7 @@ set search_path = extensions, public;
 -- The acting roles below call pgTAP as themselves: its functions belong to supabase_admin and stay
 -- executable by PUBLIC.
 -- The owner may administer the runtime roles but not act as them (PostgreSQL 16+; AGENTS.md §9).
-grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
+grant sumdoor_api, sumdoor_service, sumdoor_jobs to postgres with set true, inherit false;
 
 select plan(32);
 
@@ -98,7 +98,7 @@ select throws_ok(
   '23514', null, 'an empty symbol is refused: a row without one stores null'
 );
 insert into auth.users (id, email) values
-  ('11111111-1111-4111-8111-111111111111', 'currencies-owner@test.nech.localhost');
+  ('11111111-1111-4111-8111-111111111111', 'currencies-owner@test.sumdoor.localhost');
 select throws_ok(
   $$ update public.spaces set base_currency = 'ZZZ'
      where owner_id = '11111111-1111-4111-8111-111111111111' $$,
@@ -115,16 +115,16 @@ select lives_ok(
   'a zero-exponent Base currency is accepted'
 );
 
--- Grants, over the five roles below: SELECT to authenticated, nech_service and nech_jobs, and
+-- Grants, over the five roles below: SELECT to authenticated, sumdoor_service and sumdoor_jobs, and
 -- nothing else to any of them. (service_role, owner-run tooling only, keeps Supabase's default
 -- grants in public, ADR 0009 D4.)
 select is(
   (select array_agg(r || ':' || p order by r, p)
-   from unnest(array['anon','authenticated','nech_api','nech_service','nech_jobs']) r,
+   from unnest(array['anon','authenticated','sumdoor_api','sumdoor_service','sumdoor_jobs']) r,
         unnest(array['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER']) p
    where has_table_privilege(r, 'public.currencies', p)),
-  array['authenticated:SELECT', 'nech_jobs:SELECT', 'nech_service:SELECT'],
-  'currencies, over the five roles: SELECT to authenticated, nech_jobs and nech_service, and nothing else'
+  array['authenticated:SELECT', 'sumdoor_jobs:SELECT', 'sumdoor_service:SELECT'],
+  'currencies, over the five roles: SELECT to authenticated, sumdoor_jobs and sumdoor_service, and nothing else'
 );
 
 select set_config('request.jwt.claims',
@@ -137,19 +137,19 @@ select throws_ok(
 );
 reset role;
 
-set local role nech_jobs;
-select is((select exponent::int from public.currencies where code = 'GBP'), 2, 'nech_jobs reads exponents');
+set local role sumdoor_jobs;
+select is((select exponent::int from public.currencies where code = 'GBP'), 2, 'sumdoor_jobs reads exponents');
 select throws_ok(
   $$ insert into public.currencies values ('QQQ', 2, false, 'Job row', 'Q') $$, '42501', null,
-  'nech_jobs cannot write currencies'
+  'sumdoor_jobs cannot write currencies'
 );
 reset role;
 
-set local role nech_service;
-select is((select count(*)::int from public.currencies), 166, 'nech_service reads every currency');
+set local role sumdoor_service;
+select is((select count(*)::int from public.currencies), 166, 'sumdoor_service reads every currency');
 select throws_ok(
   $$ delete from public.currencies where code = 'GBP' $$, '42501', null,
-  'nech_service cannot write currencies: written only by migration'
+  'sumdoor_service cannot write currencies: written only by migration'
 );
 reset role;
 

@@ -1,9 +1,9 @@
-# @nech/cli
+# @sumdoor/cli
 
-Command-line Door for Nech (`nech`).
+Command-line Door for Sumdoor (`sumdoor`).
 
 ```bash
-bunx @nech/cli --version
-nech auth login
-nech profile get --json
+bunx @sumdoor/cli --version
+sumdoor auth login
+sumdoor profile get --json
 ```

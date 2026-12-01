@@ -1,4 +1,4 @@
-name: Nech change-proof
+name: Sumdoor change-proof
 description: Run the change proof when a change needs it (DZ-95), and pass with the reason when it does not.
 runs:
   using: composite

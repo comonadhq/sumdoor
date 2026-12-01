@@ -1,5 +1,5 @@
-import { Button } from "@nech/ui/components/button";
-import { EmptyState } from "@nech/ui/components/empty-state";
+import { Button } from "@sumdoor/ui/components/button";
+import { EmptyState } from "@sumdoor/ui/components/empty-state";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 

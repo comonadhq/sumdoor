@@ -64,7 +64,7 @@ comment on column public.activities.band is
 comment on column public.activities.priority is
   'the rank of the Activity: 1 to 3 on the notify band, 4 to 10 on the audit band';
 comment on column public.activities.actor_kind is
-  'who caused it: the User, an agent, a Platform Admin shown as Nech, or the system';
+  'who caused it: the User, an agent, a Platform Admin shown as Sumdoor, or the system';
 comment on column public.activities.actor_id is
   'the User who acted, or for whom an agent acted; null for a Platform Admin action and for the system, so no employee is named on a row a User can read';
 comment on column public.activities.door is
@@ -112,7 +112,7 @@ create policy activities_update_notify_own on public.activities
 revoke all on table public.activities from public, anon;
 grant select, insert on table public.activities to authenticated;
 grant update (status) on table public.activities to authenticated;
-grant select, insert on table public.activities to nech_service, nech_jobs;
+grant select, insert on table public.activities to sumdoor_service, sumdoor_jobs;
 
 create function private.activities_append_only()
 returns trigger

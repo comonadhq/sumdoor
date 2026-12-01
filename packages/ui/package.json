@@ -1,5 +1,5 @@
 {
-  "name": "@nech/ui",
+  "name": "@sumdoor/ui",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -26,7 +26,7 @@
     "storybook:build": "STORYBOOK_DISABLE_TELEMETRY=1 storybook build --quiet"
   },
   "dependencies": {
-    "@nech/permissions": "workspace:*",
+    "@sumdoor/permissions": "workspace:*",
     "@ui-sdk/core": "catalog:",
     "@ui-sdk/react": "catalog:",
     "class-variance-authority": "catalog:",
@@ -41,7 +41,7 @@
     "tailwindcss": "catalog:"
   },
   "devDependencies": {
-    "@nech/tsconfig": "workspace:*",
+    "@sumdoor/tsconfig": "workspace:*",
     "@storybook/react-vite": "9.1.21",
     "@tailwindcss/postcss": "catalog:",
     "@types/bun": "catalog:",

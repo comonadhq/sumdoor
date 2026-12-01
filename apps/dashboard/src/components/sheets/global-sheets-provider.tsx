@@ -6,7 +6,7 @@ import {
   SheetDescription,
   SheetHeader,
   SheetTitle,
-} from "@nech/ui/components/sheet";
+} from "@sumdoor/ui/components/sheet";
 import { useTranslations } from "next-intl";
 import { useQueryState } from "nuqs";
 import { shellSheetParser } from "../../lib/search-params/shell";

@@ -193,7 +193,7 @@ async function listeningPorts(bases: StackBases): Promise<ReadonlySet<number>> {
 
 export function repoRoot(): string {
   const git = Bun.spawnSync(["git", "rev-parse", "--show-toplevel"]);
-  if (git.exitCode !== 0) throw new Error("stack: run from inside the nech repository");
+  if (git.exitCode !== 0) throw new Error("stack: run from inside the sumdoor repository");
   return git.stdout.toString().trim();
 }
 

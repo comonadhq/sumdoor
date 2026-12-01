@@ -416,7 +416,7 @@ describe("spaceProcedure", () => {
     });
   });
 
-  test("a transaction on nech_api that skips the role switch is refused 42501", async () => {
+  test("a transaction on sumdoor_api that skips the role switch is refused 42501", async () => {
     const skipped = database.transaction((tx) => tx.execute(sql`select id from public.spaces`));
     expect(await sqlstate(skipped)).toBe("42501");
   });
@@ -634,7 +634,7 @@ describe("the Scope a door declares in its meta", () => {
   );
 
   test("refuses before the rung opens a transaction", async () => {
-    const broken = openDatabase(loginAs("nech_api", "not-the-password"));
+    const broken = openDatabase(loginAs("sumdoor_api", "not-the-password"));
     try {
       const answerOf = (principal: SpacePrincipal) =>
         refusal(callerFor(contextFor(broken, principal)).readScoped());
@@ -649,9 +649,9 @@ describe("the Scope a door declares in its meta", () => {
 });
 
 describe("privilegedProcedure", () => {
-  test("runs as nech_service with the principal as the audit actor", async () => {
+  test("runs as sumdoor_service with the principal as the audit actor", async () => {
     expect(await callerFor(contextFor(database, owner)).privilegedSettings()).toEqual({
-      role: "nech_service",
+      role: "sumdoor_service",
       timeout: "25s",
       claims: { sub: OWNER_ID, role: "authenticated", aal: "aal1" },
       actor: OWNER_ID,
@@ -735,8 +735,8 @@ describe("privilegedProcedure", () => {
     expect(await keysNamed("ladder-in-query")).toBe(0);
   });
 
-  test("a ladder on the nech_jobs login cannot enter it: the role switch is refused", async () => {
-    const jobs = openDatabase(loginAs("nech_jobs", "nech_jobs"));
+  test("a ladder on the sumdoor_jobs login cannot enter it: the role switch is refused", async () => {
+    const jobs = openDatabase(loginAs("sumdoor_jobs", "sumdoor_jobs"));
     try {
       const body = await refusal(callerFor(contextFor(jobs, owner)).privilegedSettings());
       expect(body).toEqual(INTERNAL);
@@ -750,10 +750,10 @@ describe("privilegedProcedure", () => {
 });
 
 describe("internalProcedure", () => {
-  test("runs as nech_service with no actor when x-internal-key matches", async () => {
+  test("runs as sumdoor_service with no actor when x-internal-key matches", async () => {
     const internal = { internalKeyPresented: "the-key", internalApiKey: "the-key" };
     expect(await callerFor(contextFor(database, null, internal)).internalSettings()).toEqual({
-      role: "nech_service",
+      role: "sumdoor_service",
       timeout: "25s",
       claims: null,
       actor: null,
@@ -797,9 +797,9 @@ describe("superAdminProcedure", () => {
   const adminCaller = (requestId = "test-request") =>
     callerFor({ ...contextFor(database, admin), requestId });
 
-  test("admits a Platform Admin at AAL2 holding the capability, as nech_service with them as actor", async () => {
+  test("admits a Platform Admin at AAL2 holding the capability, as sumdoor_service with them as actor", async () => {
     expect(await adminCaller().governed()).toEqual({
-      role: "nech_service",
+      role: "sumdoor_service",
       timeout: "25s",
       claims: { sub: ADMIN_ID, role: "authenticated", aal: "aal2" },
       actor: ADMIN_ID,
@@ -937,7 +937,7 @@ describe("superAdminProcedure", () => {
 
   test("a mutation that writes nothing commits with no audit row", async () => {
     const requestId = crypto.randomUUID();
-    expect(await adminCaller(requestId).readInMutation()).toBe("nech_service");
+    expect(await adminCaller(requestId).readInMutation()).toBe("sumdoor_service");
     expect(await auditRowsOf(requestId)).toEqual([]);
   });
 

@@ -100,7 +100,7 @@ import {
   fileForDeclared,
   type ImportPaths,
   importTables,
-  isNechType,
+  isSumdoorType,
   localDbUrl,
   migrationsOutOfStep,
   modelOf,
@@ -155,6 +155,72 @@ export const UNSEEN_SCHEMAS: readonly string[] = ["extensions"];
  * `extensions.similarity` is owned by supabase_admin, PUBLIC keeps EXECUTE).
  */
 export const PRELUDE_MIGRATIONS: readonly string[] = ["20261009100100_roles_grants.sql"];
+
+/** Additive migration that renamed runtime roles from nech_* to sumdoor_* in place. */
+export const ROLE_RENAME_MIGRATION = "20261201000000_rename_to_sumdoor.sql";
+
+const LEGACY_ROLE_IDENT = /\bnech_(api|service|jobs)\b/g;
+const LEGACY_ROLNAME_LITERAL = /rolname\s*=\s*'nech_(api|service|jobs)'/g;
+
+function renameRoleIdentifiersOutsideLiterals(sql: string): string {
+  let out = "";
+  let i = 0;
+  while (i < sql.length) {
+    const pair = sql.slice(i, i + 2);
+    if (pair === "--") {
+      const end = sql.indexOf("\n", i);
+      const stop = end === -1 ? sql.length : end;
+      out += sql.slice(i, stop);
+      i = stop;
+      continue;
+    }
+    if (pair === "/*") {
+      const end = sql.indexOf("*/", i + 2);
+      const stop = end === -1 ? sql.length : end + 2;
+      out += sql.slice(i, stop);
+      i = stop;
+      continue;
+    }
+    if (sql.charAt(i) === "'") {
+      let j = i + 1;
+      while (j < sql.length) {
+        if (sql.charAt(j) === "'") {
+          if (sql.charAt(j + 1) === "'") {
+            j += 2;
+            continue;
+          }
+          break;
+        }
+        j += 1;
+      }
+      out += sql.slice(i, j + 1);
+      i = j + 1;
+      continue;
+    }
+    let next = i + 1;
+    while (next < sql.length) {
+      const ch = sql.charAt(next);
+      if (
+        ch === "'" ||
+        (ch === "-" && sql.charAt(next + 1) === "-") ||
+        (ch === "/" && sql.charAt(next + 1) === "*")
+      ) {
+        break;
+      }
+      next += 1;
+    }
+    out += sql.slice(i, next).replace(LEGACY_ROLE_IDENT, "sumdoor_$1");
+    i = next;
+  }
+  return out;
+}
+
+function renamePreludeRoles(sql: string): string {
+  return renameRoleIdentifiersOutsideLiterals(sql).replace(
+    LEGACY_ROLNAME_LITERAL,
+    "rolname = 'sumdoor_$1'",
+  );
+}
 
 /** The Supabase CLI refuses a config whose `content_path` names a template missing from the copy. */
 export const SCRATCH_ENTRIES: readonly string[] = [
@@ -230,7 +296,12 @@ export function formatDeclarativeFailure(
 
 /** The CLI's `roles.sql` for the scratch copy: the prelude migrations, after the schemas they grant on. */
 export function preludeSql(supabaseDir: string, prelude: readonly string[]): string {
-  const bodies = prelude.map((file) => readFileSync(join(supabaseDir, "migrations", file), "utf8"));
+  const migrations = readdirSync(join(supabaseDir, "migrations"));
+  const renamed = migrations.includes(ROLE_RENAME_MIGRATION);
+  const bodies = prelude.map((file) => {
+    const raw = readFileSync(join(supabaseDir, "migrations", file), "utf8");
+    return renamed && file < ROLE_RENAME_MIGRATION ? renamePreludeRoles(raw) : raw;
+  });
   const schemas = new Set<string>();
   for (const body of bodies) {
     for (const m of body.matchAll(/\b(?:on|in)\s+schema\s+"?([a-z_][a-z0-9_]*)"?/gi)) {
@@ -519,15 +590,28 @@ export async function declarativeCheck(options: DeclarativeOptions = {}): Promis
   if (outOfOrder.length > 0) {
     throw new Error(`schema:drift refused the prelude:\n${outOfOrder.join("\n")}`);
   }
-  const scratch = mkdtempSync(join(tmpdir(), "nech-schema-drift-"));
+  const scratch = mkdtempSync(join(tmpdir(), "sumdoor-schema-drift-"));
   let keep = false;
   try {
     const target = join(scratch, "supabase");
     for (const entry of SCRATCH_ENTRIES) {
       cpSync(join(supabaseDir, entry), join(target, entry), { recursive: true });
     }
+    const targetMigrationsDir = join(target, "migrations");
+    const targetMigrations = readdirSync(targetMigrationsDir);
+    if (targetMigrations.includes(ROLE_RENAME_MIGRATION)) {
+      for (const file of targetMigrations) {
+        if (!file.endsWith(".sql") || file >= ROLE_RENAME_MIGRATION) continue;
+        const full = join(targetMigrationsDir, file);
+        const raw = readFileSync(full, "utf8");
+        const next = prelude.includes(file)
+          ? renamePreludeRoles(raw)
+          : renameRoleIdentifiersOutsideLiterals(raw);
+        if (next !== raw) writeFileSync(full, next);
+      }
+    }
     writeFileSync(join(target, "roles.sql"), preludeSql(supabaseDir, prelude));
-    const before = new Set(readdirSync(join(target, "migrations")));
+    const before = new Set(targetMigrations);
     const cli = options.cli ?? "supabase";
     const run = spawnCli(
       [
@@ -658,7 +742,7 @@ export async function committedModel(schemaDir: string): Promise<TableModel[]> {
 }
 
 const describe = (c: Pick<ColumnModel, "builder" | "sqlType">) =>
-  isNechType(c.builder) ? `${c.builder}() (${c.sqlType})` : c.sqlType;
+  isSumdoorType(c.builder) ? `${c.builder}() (${c.sqlType})` : c.sqlType;
 const list = (values: readonly string[] | undefined) =>
   values ? `[${values.join(", ")}]` : "no vocabulary";
 const nullability = (notNull: boolean) => (notNull ? "not null" : "nullable");

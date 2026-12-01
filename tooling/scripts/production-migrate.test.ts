@@ -213,21 +213,21 @@ describe("[control:V-production-migrate] production-migrate helpers", () => {
     expect(versions.length).toBeGreaterThanOrEqual(20);
     expect(versions[0]).toBe("20261009100000");
 
-    const dir = mkdtempSync(join(tmpdir(), "nech-mig-test-"));
+    const dir = mkdtempSync(join(tmpdir(), "sumdoor-mig-test-"));
     try {
       const target = join(dir, "real.txt");
       writeFileSync(target, "select 1;\n");
       const migDir = join(dir, "migrations");
       const linkPath = join(migDir, "20261130000000_link.sql");
       writeFileSync(join(dir, "dummy"), "");
-      const subDir = mkdtempSync(join(tmpdir(), "nech-mig-sub-"));
+      const subDir = mkdtempSync(join(tmpdir(), "sumdoor-mig-sub-"));
       try {
         symlinkSync(target, join(subDir, "20261130000000_link.sql"));
         expect(() => readRepoMigrationVersions(subDir)).toThrow("must be a regular file");
       } finally {
         rmSync(subDir, { recursive: true, force: true });
       }
-      const badDir = mkdtempSync(join(tmpdir(), "nech-mig-bad-"));
+      const badDir = mkdtempSync(join(tmpdir(), "sumdoor-mig-bad-"));
       try {
         writeFileSync(join(badDir, "README.md"), "not sql");
         expect(() => readRepoMigrationVersions(badDir)).toThrow(
@@ -236,7 +236,7 @@ describe("[control:V-production-migrate] production-migrate helpers", () => {
       } finally {
         rmSync(badDir, { recursive: true, force: true });
       }
-      const realMigDir = mkdtempSync(join(tmpdir(), "nech-mig-real-"));
+      const realMigDir = mkdtempSync(join(tmpdir(), "sumdoor-mig-real-"));
       const linkedRoot = join(dir, "migrations-symlink");
       try {
         writeFileSync(join(realMigDir, "20261130000000_ok.sql"), "select 1;\n");
@@ -257,10 +257,12 @@ describe("[control:V-production-migrate] production-migrate helpers", () => {
     await expect(
       syncRuntimeRolePasswords({
         dbUrl: "postgresql://postgres:pw@127.0.0.1:5432/postgres",
-        nechApiPassword: "",
-        nechJobsPassword: "pw",
+        sumdoorApiPassword: "",
+        sumdoorJobsPassword: "pw",
       }),
-    ).rejects.toThrow("NECH_API_DB_PASSWORD and NECH_JOBS_DB_PASSWORD must both be non-empty");
+    ).rejects.toThrow(
+      "SUMDOOR_API_DB_PASSWORD and SUMDOOR_JOBS_DB_PASSWORD must both be non-empty",
+    );
   });
 });
 

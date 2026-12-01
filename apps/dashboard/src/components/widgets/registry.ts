@@ -1,4 +1,4 @@
-import type { MessageKey } from "@nech/i18n";
+import type { MessageKey } from "@sumdoor/i18n";
 import type { ReactNode } from "react";
 
 export type WidgetId = "safe_to_spend" | "upcoming_bills" | "money_flow" | "net_worth";

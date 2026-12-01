@@ -3,21 +3,21 @@
 - **Status:** Accepted · docs PR
 - **Date:** 2026-10-08
 - **Deciders:** Alex (owner)
-- **Implements:** D7 (the programme kit), D14 (full kit incl. ADRs + `docs:check`), D55 (PR conventions), D65 (everything logged, any agent can resume), D72 (records describe Nech only)
-- **Amended:** 2026-10-08 by DZ-72 — §D8 citation forms and the Context table cite only Nech's own material and external specifications; §D2 and §D6 add the `Amended:` header line for an owner decision that rewrites an unbuilt record in place
+- **Implements:** D7 (the programme kit), D14 (full kit incl. ADRs + `docs:check`), D55 (PR conventions), D65 (everything logged, any agent can resume), D72 (records describe Sumdoor only)
+- **Amended:** 2026-10-08 by DZ-72 — §D8 citation forms and the Context table cite only Sumdoor's own material and external specifications; §D2 and §D6 add the `Amended:` header line for an owner decision that rewrites an unbuilt record in place
 - **Builds on:** none — establishes the process every ADR from 0001 follows from its first version
 - **Landed:** in part · B03 — §D7's gate as `docs:check` legs in `tooling/docs-check.test.ts` (B03/S1). `adr index` examines the index against the files, both Status copies, the *Lands* column and the *Reserved numbers* sentence (§D1, §D7). `adr headers` examines §D2's fields and order, §D5's `Landed:` forms and §D6's `Amended:` line. `adr citations` examines §D8's `ADR NNNN Dn`, `§Dn` and `D<n>` forms. `adr landed` examines §D5's rule that a Proposed record whose *Lands* block merged a session has a `Landed:` clause for it, and that a `none yet` clause names a session. `forbidden-words` examines §D7's alias rule.
 - **Context:** — (programme-wide)
 
 ## Context
 
-**What:** the one format every Nech decision record uses, how a record moves from planned to built, how a built record is corrected without rewriting history, and the gate that keeps the index honest. **Why:** the programme is delivered by three concurrent agent sessions (D53) that cannot re-derive intent; a decision that is not citable by number is re-argued, and a record that cannot say which block built it is trusted when it should not be. **How:** fix the format once, before 0001 is written — in-place corrections signed by the session that made them, plan decisions and GitHub issues as the things an ADR implements — and make the `docs:check` legs that police it a B03 deliverable.
+**What:** the one format every Sumdoor decision record uses, how a record moves from planned to built, how a built record is corrected without rewriting history, and the gate that keeps the index honest. **Why:** the programme is delivered by three concurrent agent sessions (D53) that cannot re-derive intent; a decision that is not citable by number is re-argued, and a record that cannot say which block built it is trusted when it should not be. **How:** fix the format once, before 0001 is written — in-place corrections signed by the session that made them, plan decisions and GitHub issues as the things an ADR implements — and make the `docs:check` legs that police it a B03 deliverable.
 
 Verified today:
 
 | Fact | Where | Consequence |
 |---|---|---|
-| `nech-ai/nech` is a fresh orphan `main` holding `README.md` and `.gitignore`; `docs/adr/` does not exist | `ls /Users/vahaah/Projects/nech` (2026-10-08) | 0001–0016 are written by one docs PR; none predates this format |
+| `comonadhq/sumdoor` is a fresh orphan `main` holding `README.md` and `.gitignore`; `docs/adr/` does not exist | `ls /Users/vahaah/Projects/sumdoor` (2026-10-08) | 0001–0016 are written by one docs PR; none predates this format |
 | The register is GitHub issues only: map issue `wayfinder:map`, blocks = milestones, sessions = issues labelled `block:B<nn>` | D6, D55, `docs/product/programme.md` §6 | an ADR implements plan decisions (`D<n>`) and decision-log rows (`DZ-<n>`), never a ticket system of its own |
 | A Status kept in two places (the ADR header and its index row) drifts unless a gate compares them, and a Proposed record whose landing block has delivered a session reads as unbuilt unless it says what landed | `docs/adr/README.md` (preamble: both Status copies, the *Lands* column) | the `adr index` leg compares both Status copies; the `adr landed` leg reads the *Lands* column block by block against `git log` (B03; §D5, §D7) |
 | A correction that leaves a decision intact has no decision to record; signing it with a new ADR number mints records that decide nothing | §D6 below; `REVIEW.md` §2.6 | in-place corrections are signed by the block/session that made them from the first record, so no record is ever retro-fitted |
@@ -225,7 +225,7 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `formal/b04-jobs/spec-drift.json` links the implementation controls.
 > They use structural equality and introduce no custom composition, functor, or monad.
 
-> **Note 2026-11-25, B05/S5 — strict four-door parity, `@nech/cli` stub, and MCP connector contract.**
+> **Note 2026-11-25, B05/S5 — strict four-door parity, `@sumdoor/cli` stub, and MCP connector contract.**
 > Source: B05/S5, #200 and `formal/b05-cli/contract.md`.
 > `evaluateDoorParity` maps `ProcedureSummary` lists, `PORTAL_ONLY` rows, and `CLI_COMMANDS` entries to `ParityResult` verdicts, static I13 diagnostics, and Space-state opt-out sets without I/O effects.
 > `tooling/parity/doors.test.ts` is its compiled typed witness.
@@ -309,7 +309,7 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `apps/dashboard/src/proxy.test.ts` is their compiled typed witness.
 > They use structural equality and introduce no custom composition, functor, or monad.
 
-> **Note 2026-11-29, B04/S2b — Hosted Supabase Auth templates, `push-hosted-auth.ts`, `mint-user.ts --platform-admin`, and `auth.nech.ai`.**
+> **Note 2026-11-29, B04/S2b — Hosted Supabase Auth templates, `push-hosted-auth.ts`, `mint-user.ts --platform-admin`, and `auth.sumdoor.com`.**
 > Source: B04/S2b, #209 and `formal/b04-hosted-auth/contract.md`.
 > `diffManagedAuth`, `checkSiteUrl`, `checkPostgrestSchemas`, and `parseMintArgs` are pure functions without I/O effects.
 > `tooling/auth/push-hosted-auth.test.ts` is their compiled typed witness.
@@ -375,7 +375,7 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 
 > **Note 2026-11-24, B05/S4 — MCP stateless handler, visibility guard, and destructive confirm tokens.**
 > Source: B05/S4, #199 and `formal/b05-mcp/contract.md`.
-> `createNechMcpServer`, `guardToolRegistration`, `mcpRouter`, and `checkDestructiveConfirmation` correspond to `BeginRequest`, `CallVisibleRead`, `CallHiddenTool`, `CallDestructiveWithoutConfirm`, and `CallDestructiveWithConfirm`, and preserve `DisabledNeverRegistered`, `UnscopedNeverRegistered`, `HiddenNever404`, and `DestructiveRequiresConfirm`.
+> `createSumdoorMcpServer`, `guardToolRegistration`, `mcpRouter`, and `checkDestructiveConfirmation` correspond to `BeginRequest`, `CallVisibleRead`, `CallHiddenTool`, `CallDestructiveWithoutConfirm`, and `CallDestructiveWithConfirm`, and preserve `DisabledNeverRegistered`, `UnscopedNeverRegistered`, `HiddenNever404`, and `DestructiveRequiresConfirm`.
 > `formal/b05-mcp/McpGuard.tla`, `formal/b05-mcp/McpGuard.cfg`, and `formal/b05-mcp/spec-drift.json` record the finite correspondence and controls.
 > ADR 0011 D1, D2, D4, and D5 and ADR 0006 D6 govern the MCP server; §D4 above ratified ADR 0011 and ADR 0006, which stay Proposed.
 
@@ -463,7 +463,7 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > `formal/b04-vercel-docs/VercelDocsGuard.tla`, `formal/b04-vercel-docs/VercelDocsGuard.cfg`, and `formal/b04-vercel-docs/spec-drift.json` record the finite correspondence and controls.
 > ADR 0022 D6 and ADR 0005 D6 govern browser analytics posture and Vercel per-runtime secrets; §D4 above ratified those records, which stay Proposed.
 
-> **Note 2026-11-29, B04/S2b — Hosted Supabase Auth templates, `push-hosted-auth.ts`, `mint-user.ts --platform-admin`, and `auth.nech.ai`.**
+> **Note 2026-11-29, B04/S2b — Hosted Supabase Auth templates, `push-hosted-auth.ts`, `mint-user.ts --platform-admin`, and `auth.sumdoor.com`.**
 > Source: B04/S2b, #209 and `formal/b04-hosted-auth/contract.md`.
 > `runPushHostedAuth` corresponds to `RunDryRunOk`, `RunDryRunPostgrestMismatch`, `ApplyRefusedWrongSiteUrl`, `ApplyOk`, `ApplyReadbackMismatch`, and `ApplyApiFailure`, and preserves `DryRunNeverPatches`, `WrongSiteUrlNeverPatches`, `ReadbackMismatchNeverExitsZero`, and `SecretsNeverLeak`.
 > `formal/b04-hosted-auth/HostedAuthPush.tla`, `formal/b04-hosted-auth/HostedAuthPush.cfg`, and `formal/b04-hosted-auth/spec-drift.json` record the finite correspondence and controls.
@@ -580,7 +580,7 @@ History is never rewritten; the old sentence stays above its correction.
 | A block, session, issue, PR | `B<nn>`, `B<nn>/S<n>`, `#<n>` | `B14/S2`, `#57` |
 | External material (vendor documentation, an RFC, a protocol specification) | a link, or the research note `R<n>` that records it | `RFC 8707`, `R15` |
 
-Inside an ADR a bare `D<n>` is always a plan decision (`D5` is the repo reset, never the record's own fifth decision), so a record cites its own decisions as `§Dn`; the `adr citations` leg resolves `§Dn` against the `### Dn` headings of the same file and `D<n>` against `docs/product/decision-log.md` §1, and reds a `§Dn` with no heading. Bare `ADR NNNN` always resolves against this directory. A record cites only Nech's own files, decisions, tickets and research notes, and external specifications — never another codebase, a path inside one or its records (D72).
+Inside an ADR a bare `D<n>` is always a plan decision (`D5` is the repo reset, never the record's own fifth decision), so a record cites its own decisions as `§Dn`; the `adr citations` leg resolves `§Dn` against the `### Dn` headings of the same file and `D<n>` against `docs/product/decision-log.md` §1, and reds a `§Dn` with no heading. Bare `ADR NNNN` always resolves against this directory. A record cites only Sumdoor's own files, decisions, tickets and research notes, and external specifications — never another codebase, a path inside one or its records (D72).
 
 ## Consequences
 
@@ -591,7 +591,7 @@ Inside an ADR a bare `D<n>` is always a plan decision (`D5` is the repo reset, n
 
 ## Alternatives considered
 
-- **Cite an external tracker's tickets in `Implements`.** Rejected: Nech's only register is GitHub issues and the plan's decision table (D6); a second namespace would rot.
+- **Cite an external tracker's tickets in `Implements`.** Rejected: Sumdoor's only register is GitHub issues and the plan's decision table (D6); a second namespace would rot.
 - **One living architecture document.** Rejected: loses *why*, and three lanes editing one file conflict daily.
 - **Start with a minimal format and adopt this one later.** Rejected: 0001–0009 would need retro-fitting within weeks; the format is known today.
 - **Attribute in-place corrections to a new ADR number.** Rejected: a block that corrects a dozen citations would mint a dozen records that decide nothing; the block/session signature is the right agent.

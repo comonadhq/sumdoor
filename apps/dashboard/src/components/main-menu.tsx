@@ -14,8 +14,8 @@ import {
   StoreIcon,
   TrendingUpIcon,
   WalletIcon,
-} from "@nech/ui/components/icons";
-import { cn, focusRingInset } from "@nech/ui/lib/utils";
+} from "@sumdoor/ui/components/icons";
+import { cn, focusRingInset } from "@sumdoor/ui/lib/utils";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";

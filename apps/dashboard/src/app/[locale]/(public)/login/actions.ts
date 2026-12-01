@@ -1,6 +1,6 @@
 "use server";
 
-import { createServerSupabase } from "@nech/supabase/clients/server";
+import { createServerSupabase } from "@sumdoor/supabase/clients/server";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { authOutcome } from "../auth-outcome";

@@ -5,8 +5,8 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@nech/ui/components/table";
-import type { TokenGalleryRow, TokenGroup } from "@nech/ui/styles/gallery";
+} from "@sumdoor/ui/components/table";
+import type { TokenGalleryRow, TokenGroup } from "@sumdoor/ui/styles/gallery";
 
 const GROUP_ORDER: readonly TokenGroup[] = [
   "surfaces",

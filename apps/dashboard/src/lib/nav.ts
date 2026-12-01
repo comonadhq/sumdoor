@@ -1,4 +1,4 @@
-import type { MessageKey } from "@nech/i18n";
+import type { MessageKey } from "@sumdoor/i18n";
 
 export type NavIconName =
   | "home"

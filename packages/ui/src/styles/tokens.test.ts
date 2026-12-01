@@ -271,7 +271,7 @@ describe("app stylesheets", () => {
   });
 
   test("a planted app stylesheet that sets a token reds, and its own layout variable does not", () => {
-    const root = mkdtempSync(join(tmpdir(), "nech-ui-app-css-"));
+    const root = mkdtempSync(join(tmpdir(), "sumdoor-ui-app-css-"));
     try {
       const file = "apps/web/src/app/site.css";
       const css =

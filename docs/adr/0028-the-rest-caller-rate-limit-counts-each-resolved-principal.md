@@ -17,7 +17,7 @@ Verified today:
 
 | Fact | Where | Consequence |
 |---|---|---|
-| ADR 0006 D2 keys the caller layer on "sha256 of an opaque `nech_at_` / `nech_pat_` token, or the **verified** `sub` of a JWT", "with an unverifiable bearer in one `unverified` bucket per address" | `docs/adr/0006-one-annotated-procedure-four-doors-registry-is-the-only-openapi-generator.md:65` | §D1 and §D2 replace these two clauses |
+| ADR 0006 D2 keys the caller layer on "sha256 of an opaque `sumdoor_at_` / `sumdoor_pat_` token, or the **verified** `sub` of a JWT", "with an unverifiable bearer in one `unverified` bucket per address" | `docs/adr/0006-one-annotated-procedure-four-doors-registry-is-the-only-openapi-generator.md:65` | §D1 and §D2 replace these two clauses |
 | The 2026-10-08 amendment by DZ-68/DZ-70/DZ-72 stated the rate-limit keys of ADR 0006 D2, and ADR 0006 had a `Landed:` line before PR #458 | `docs/adr/0006-one-annotated-procedure-four-doors-registry-is-the-only-openapi-generator.md:7`; line 10 of that file at 94a5b53^ | ADR 0010 D6 allows no in-place change of the decision, so the change is this record |
 | The B05 brief keys the REST rate limit by principal, at 60 calls a minute | `docs/product/blocks/B05.md:54` (S2 Scope); `docs/product/blocks/B05.md:149` (open question 4) | §D1 follows the brief |
 | `callerOf` keys a User by its id, an API key by its id, and an OAuth token by its client and its User | `apps/api/src/api/rate-limit.ts:10-23` | §D1 is built |
@@ -41,7 +41,7 @@ Implements DS-19. It amends ADR 0006 D2.
 - A call with no bearer passes the caller layer uncounted, and a Door that needs a principal refuses it with 401.
 - The address layer of ADR 0006 D2, keyed on the client address alone, still refuses a flood before any credential is verified (§D3).
 
-### D3 — The address layer counts each client address at 300 calls a minute, and lands in B04/S1 before `api.nech.ai` opens
+### D3 — The address layer counts each client address at 300 calls a minute, and lands in B04/S1 before `api.sumdoor.com` opens
 
 The owner decided it on 2026-11-14 (DZ-97). It amends ADR 0006 D2, which gave the address layer no number and no Session before B31/S7.
 

@@ -5,8 +5,8 @@ import {
   type Messages,
   type MissingMessageReporter,
   pageMessageHandlers,
-} from "@nech/i18n";
-import { UiLabelsProvider } from "@nech/ui/labels";
+} from "@sumdoor/i18n";
+import { UiLabelsProvider } from "@sumdoor/ui/labels";
 import { usePathname } from "next/navigation";
 import { NextIntlClientProvider } from "next-intl";
 import { type ReactNode, useMemo } from "react";

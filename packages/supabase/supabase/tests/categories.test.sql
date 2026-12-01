@@ -2,8 +2,8 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = extensions, public;
-grant usage on schema extensions to nech_api;
-grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
+grant usage on schema extensions to sumdoor_api;
+grant sumdoor_api, sumdoor_service, sumdoor_jobs to postgres with set true, inherit false;
 
 select plan(88);
 
@@ -37,7 +37,7 @@ select results_eq(
     ('icon', 'the name of the lucide icon shown beside the Category'),
     ('colour', 'optional; the palette token chosen for the Category; when null the colour is derived from the slug, so it is the same on every surface'),
     ('flow_type_default', 'the Flow type an outflow in this Category takes when no override, Kind, fee signal or confirmed Recurring series decides first; never applied to an inflow (ADR 0013 D3, D4)'),
-    ('system', 'true on the Categories that Nech''s own rules name and seed: Cash, Uncategorised, Refund, Fees & interest, Transfer'),
+    ('system', 'true on the Categories that Sumdoor''s own rules name and seed: Cash, Uncategorised, Refund, Fees & interest, Transfer'),
     ('country_codes', 'the countries a global Category is shown in; a row that names none is shown in every country (ADR 0012 D1)'),
     ('cadence_hint', 'the instalment pattern of a country commitment (Council tax: 10 monthly from April), so Recurring detection expects it only in its instalment months (ADR 0012 D1)'),
     ('amount_agnostic', 'true where the bill''s amount varies (utilities, telecom), so Recurring detection does not hold the series to an expected amount'),
@@ -47,9 +47,9 @@ select results_eq(
 );
 
 insert into auth.users (id, email) values
-  ('11111111-1111-4111-8111-111111111111', 'cat-owner@test.nech.localhost'),
-  ('22222222-2222-4222-8222-222222222222', 'cat-other@test.nech.localhost'),
-  ('33333333-3333-4333-8333-333333333333', 'cat-cascade@test.nech.localhost');
+  ('11111111-1111-4111-8111-111111111111', 'cat-owner@test.sumdoor.localhost'),
+  ('22222222-2222-4222-8222-222222222222', 'cat-other@test.sumdoor.localhost'),
+  ('33333333-3333-4333-8333-333333333333', 'cat-cascade@test.sumdoor.localhost');
 
 create temporary table cat_actor on commit drop as
   select case s.owner_id
@@ -145,69 +145,69 @@ select is(
   'globals_write_refused: authenticated UPDATE and DELETE of a global Category change no row'
 );
 
-set local role nech_service;
+set local role sumdoor_service;
 select cmp_ok(
   (select count(*)::int from public.categories where id = 'aaaaaaaa-0001-4000-8000-000000000001'),
-  '=', 1, 'nech_service reads public.categories'
+  '=', 1, 'sumdoor_service reads public.categories'
 );
 select throws_ok(
   $$ insert into public.categories (space_id, slug, labels)
      values (null, 'zz-svc-global', '{"en-GB":"Blocked"}'::jsonb) $$,
-  '42501', null, 'globals_write_refused: nech_service INSERT of a global row gives 42501'
+  '42501', null, 'globals_write_refused: sumdoor_service INSERT of a global row gives 42501'
 );
 select throws_ok(
   $$ update public.categories set icon = 'flame' where id = 'aaaaaaaa-0001-4000-8000-000000000001' $$,
-  '42501', null, 'globals_write_refused: nech_service UPDATE of a global row gives 42501'
+  '42501', null, 'globals_write_refused: sumdoor_service UPDATE of a global row gives 42501'
 );
 select throws_ok(
   $$ delete from public.categories where id = 'aaaaaaaa-0001-4000-8000-000000000001' $$,
-  '42501', null, 'globals_write_refused: nech_service DELETE of a global row gives 42501'
+  '42501', null, 'globals_write_refused: sumdoor_service DELETE of a global row gives 42501'
 );
 select throws_ok(
   $$ insert into public.categories (space_id, name)
      select space_id, 'Svc Space Row' from cat_actor where who = 'owner' $$,
-  '42501', null, 'nech_service INSERT of a Space row gives 42501'
+  '42501', null, 'sumdoor_service INSERT of a Space row gives 42501'
 );
 select throws_ok(
   $$ update public.categories set name = 'Svc Edit' where id = 'bbbbbbbb-0001-4000-8000-000000000001' $$,
-  '42501', null, 'nech_service UPDATE of a Space row gives 42501'
+  '42501', null, 'sumdoor_service UPDATE of a Space row gives 42501'
 );
 select throws_ok(
   $$ delete from public.categories where id = 'bbbbbbbb-0001-4000-8000-000000000001' $$,
-  '42501', null, 'nech_service DELETE of a Space row gives 42501'
+  '42501', null, 'sumdoor_service DELETE of a Space row gives 42501'
 );
 reset role;
 
-set local role nech_jobs;
+set local role sumdoor_jobs;
 select cmp_ok(
   (select count(*)::int from public.categories where id = 'aaaaaaaa-0001-4000-8000-000000000001'),
-  '=', 1, 'nech_jobs reads public.categories'
+  '=', 1, 'sumdoor_jobs reads public.categories'
 );
 select throws_ok(
   $$ insert into public.categories (space_id, slug, labels)
      values (null, 'zz-jobs-global', '{"en-GB":"Blocked"}'::jsonb) $$,
-  '42501', null, 'globals_write_refused: nech_jobs INSERT of a global row gives 42501'
+  '42501', null, 'globals_write_refused: sumdoor_jobs INSERT of a global row gives 42501'
 );
 select throws_ok(
   $$ update public.categories set icon = 'flame' where id = 'aaaaaaaa-0001-4000-8000-000000000001' $$,
-  '42501', null, 'globals_write_refused: nech_jobs UPDATE of a global row gives 42501'
+  '42501', null, 'globals_write_refused: sumdoor_jobs UPDATE of a global row gives 42501'
 );
 select throws_ok(
   $$ delete from public.categories where id = 'aaaaaaaa-0001-4000-8000-000000000001' $$,
-  '42501', null, 'globals_write_refused: nech_jobs DELETE of a global row gives 42501'
+  '42501', null, 'globals_write_refused: sumdoor_jobs DELETE of a global row gives 42501'
 );
 select throws_ok(
   $$ insert into public.categories (space_id, name)
      select space_id, 'Jobs Space Row' from cat_actor where who = 'owner' $$,
-  '42501', null, 'nech_jobs INSERT of a Space row gives 42501'
+  '42501', null, 'sumdoor_jobs INSERT of a Space row gives 42501'
 );
 select throws_ok(
   $$ update public.categories set name = 'Jobs Edit' where id = 'bbbbbbbb-0001-4000-8000-000000000001' $$,
-  '42501', null, 'nech_jobs UPDATE of a Space row gives 42501'
+  '42501', null, 'sumdoor_jobs UPDATE of a Space row gives 42501'
 );
 select throws_ok(
   $$ delete from public.categories where id = 'bbbbbbbb-0001-4000-8000-000000000001' $$,
-  '42501', null, 'nech_jobs DELETE of a Space row gives 42501'
+  '42501', null, 'sumdoor_jobs DELETE of a Space row gives 42501'
 );
 reset role;
 
@@ -215,8 +215,8 @@ set local role anon;
 select throws_ok('select * from public.categories', '42501', null, 'anon is refused on public.categories');
 reset role;
 
-set local role nech_api;
-select throws_ok('select * from public.categories', '42501', null, 'nech_api without role switch is refused on public.categories');
+set local role sumdoor_api;
+select throws_ok('select * from public.categories', '42501', null, 'sumdoor_api without role switch is refused on public.categories');
 reset role;
 
 select pg_temp.as_cat_actor('owner');

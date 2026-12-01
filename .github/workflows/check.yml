@@ -119,17 +119,17 @@ jobs:
       - name: runtime roles switch as designed
         if: ${{ !cancelled() }}
         run: |
-          psql "postgresql://nech_api:nech_api@127.0.0.1:54822/postgres" -v ON_ERROR_STOP=1 \
+          psql "postgresql://sumdoor_api:sumdoor_api@127.0.0.1:54822/postgres" -v ON_ERROR_STOP=1 \
             -c 'begin; set local role authenticated; commit;' \
-            -c 'begin; set local role nech_service; commit;'
-          # nech_jobs must log in, then be refused the switch with exactly that error: any other failure
+            -c 'begin; set local role sumdoor_service; commit;'
+          # sumdoor_jobs must log in, then be refused the switch with exactly that error: any other failure
           # (a bad password, a missing role, no server) is red, not a refusal.
-          jobs="postgresql://nech_jobs:nech_jobs@127.0.0.1:54822/postgres"
+          jobs="postgresql://sumdoor_jobs:sumdoor_jobs@127.0.0.1:54822/postgres"
           psql "$jobs" -v ON_ERROR_STOP=1 -c 'select 1' >/dev/null
-          if out=$(psql "$jobs" -v ON_ERROR_STOP=1 -c 'set role nech_service' 2>&1); then
-            echo "nech_jobs must not reach nech_service"; exit 1
+          if out=$(psql "$jobs" -v ON_ERROR_STOP=1 -c 'set role sumdoor_service' 2>&1); then
+            echo "sumdoor_jobs must not reach sumdoor_service"; exit 1
           fi
-          grep -q 'permission denied to set role "nech_service"' <<<"$out" || { echo "nech_jobs: unexpected failure: $out"; exit 1; }
+          grep -q 'permission denied to set role "sumdoor_service"' <<<"$out" || { echo "sumdoor_jobs: unexpected failure: $out"; exit 1; }
       # B02/S2 Gate, "seed.sql idempotent twice": the reset above ran the seed once; a second run must
       # leave every auth user, identity, `users` row and Space as it was, `updated_at` aside, which the
       # replayed UPDATE re-stamps. seed.test.sql, in the next step, reads what the seed wrote.

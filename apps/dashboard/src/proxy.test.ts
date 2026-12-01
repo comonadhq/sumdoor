@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { BRAND_PUBLIC_FILES } from "@nech/ui/brand";
+import { BRAND_PUBLIC_FILES } from "@sumdoor/ui/brand";
 import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
 import { NextRequest, type NextResponse } from "next/server";
 import {

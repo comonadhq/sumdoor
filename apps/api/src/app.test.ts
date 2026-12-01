@@ -29,7 +29,7 @@ const app = createApp({ database, env: {}, router: appRouter });
 let restorePatRead: (() => Promise<unknown>) | undefined;
 let jwks: TestJwks | undefined;
 let ownerJwt = "";
-const profileOnlyKey = `nech_pat_t41ProfileOnlySyntheticKey${crypto.randomUUID().replaceAll("-", "")}`;
+const profileOnlyKey = `sumdoor_pat_t41ProfileOnlySyntheticKey${crypto.randomUUID().replaceAll("-", "")}`;
 const profileOnlyHash = createHash("sha256").update(profileOnlyKey).digest("hex");
 
 beforeAll(async () => {

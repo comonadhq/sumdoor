@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { loadDescriptors } from "@nech/mcp";
+import { loadDescriptors } from "@sumdoor/mcp";
 import { snapshotTools, TOOLS_SNAPSHOT } from "./tools-snapshot";
 
 describe("MCP tools snapshot (B05/S4) [control:MCP-snapshot]", () => {

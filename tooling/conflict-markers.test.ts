@@ -19,7 +19,7 @@ function check(text: string): string[] {
 }
 
 function scanPlanted(files: Record<string, string>, tracked: readonly string[]): string[] {
-  const dir = mkdtempSync(join(tmpdir(), "nech-conflict-markers-"));
+  const dir = mkdtempSync(join(tmpdir(), "sumdoor-conflict-markers-"));
   try {
     for (const [path, text] of Object.entries(files)) {
       mkdirSync(dirname(join(dir, path)), { recursive: true });

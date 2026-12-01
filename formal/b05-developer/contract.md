@@ -7,5 +7,5 @@ This contract governs B05/S6 (`apps/api/src/api/after-mutation.ts`, `apps/api/sr
 ## Criteria
 
 - [criterion:DS-8] `privilegedProcedure` mutations require an AAL2 User session and roll back every transaction whose write left no `afterMutation` audit row in `private.platform_audit`.
-- [criterion:B05-S6] `developer.apiKeys.{list,create,revoke}`, `developer.oauthClients.{list,revoke}`, and `developer.tools.list` are Portal-only, mint show-once `nech_pat_` secrets stored only as sha256 hash/prefix/hint, immediately evict revoked credential hashes, and enforce Space isolation across all personas including Platform Admin.
+- [criterion:B05-S6] `developer.apiKeys.{list,create,revoke}`, `developer.oauthClients.{list,revoke}`, and `developer.tools.list` are Portal-only, mint show-once `sumdoor_pat_` secrets stored only as sha256 hash/prefix/hint, immediately evict revoked credential hashes, and enforce Space isolation across all personas including Platform Admin.
 - [criterion:developer-presets] `GRANTABLE_GRANULAR_SCOPES`, `scopesForSelection`, `expiryIsoFromPreset`, and `classifyApiKey` exclude Platform-Admin-only scopes (`merchants.admin`, `markets.admin`) and map presets and key lifecycle states deterministically.

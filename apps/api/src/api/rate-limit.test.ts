@@ -116,7 +116,7 @@ describe("addressRateLimit, 300 a minute per Fly-Client-IP before bearer resolve
         const res = await app.request("/v1/profile", {
           headers: {
             "Fly-Client-IP": "203.0.113.10",
-            Authorization: "Bearer nech_pat_invalid",
+            Authorization: "Bearer sumdoor_pat_invalid",
           },
         });
         expect(res.status).toBe(401);
@@ -126,7 +126,7 @@ describe("addressRateLimit, 300 a minute per Fly-Client-IP before bearer resolve
       const refused = await app.request("/v1/profile", {
         headers: {
           "Fly-Client-IP": "203.0.113.10",
-          Authorization: "Bearer nech_pat_invalid",
+          Authorization: "Bearer sumdoor_pat_invalid",
           "x-request-id": "req-addr-limit",
         },
       });
@@ -142,7 +142,7 @@ describe("addressRateLimit, 300 a minute per Fly-Client-IP before bearer resolve
       const otherAddress = await app.request("/v1/profile", {
         headers: {
           "Fly-Client-IP": "203.0.113.11",
-          Authorization: "Bearer nech_pat_invalid",
+          Authorization: "Bearer sumdoor_pat_invalid",
         },
       });
       expect(otherAddress.status).toBe(401);

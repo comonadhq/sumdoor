@@ -800,13 +800,13 @@ describe("a small plan as a graph", () => {
       programme({
         ...BASE,
         rows: [
-          { ...FIRST, status: "merged — [#238](https://github.com/nech-ai/nech/pull/238)" },
+          { ...FIRST, status: "merged — [#238](https://github.com/comonadhq/sumdoor/pull/238)" },
           {
             block: "B02",
             place: "W1·A",
             estimate: "3",
             deps: "B01",
-            status: "in progress (S2) — [#41](https://github.com/nech-ai/nech/pull/41)",
+            status: "in progress (S2) — [#41](https://github.com/comonadhq/sumdoor/pull/41)",
           },
           { block: "B03", place: "W1·B", estimate: "2", deps: "B01", status: "in progress (S1b)" },
           { block: "B04", place: "W2·C", estimate: "3", deps: "B02", status: "merged" },

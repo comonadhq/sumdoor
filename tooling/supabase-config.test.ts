@@ -1,5 +1,5 @@
 // Supabase local config (B02 Contracts › Ports, D63; ADR 0009 D3): packages/supabase/supabase/config.toml
-// runs the default stack on the 54820 decade beside the owner's other projects. Project `nech`; the
+// runs the default stack on the 54820 decade beside the owner's other projects. Project `sumdoor`; the
 // pinned services on their contract ports; every port of an enabled service on 54820–54828 and every
 // port at all inside the decade 54820–54829 (a disabled service may hold 54829, never bind it); Auth's
 // site URL and redirect list on the portless dashboard alias; `private` kept out of PostgREST; the seed
@@ -28,9 +28,9 @@ export const PINNED: Readonly<Record<string, number>> = {
 export const PINNED_IF_SET: Readonly<Record<string, number>> = { "analytics.vector_port": 54828 };
 const BOUND = { min: 54820, max: 54828 };
 const DECADE = { min: 54820, max: 54829 };
-const PROJECT_ID = "nech";
-const SITE_URL = "https://app.nech.localhost";
-const REDIRECT_URLS = ["http://localhost:3501/**", "https://app.nech.localhost/**"];
+const PROJECT_ID = "sumdoor";
+const SITE_URL = "https://app.sumdoor.localhost";
+const REDIRECT_URLS = ["http://localhost:3501/**", "https://app.sumdoor.localhost/**"];
 const PORT_KEY = /(?:^|_)port$/;
 
 type Table = Record<string, unknown>;
@@ -151,7 +151,7 @@ describe("supabase config.toml", () => {
     ["db.port moved off the contract", () => planted("^port = 54822$", "port = 54322"), "db.port"],
     [
       "project_id renamed",
-      () => planted('^project_id = "nech"$', 'project_id = "other"'),
+      () => planted('^project_id = "sumdoor"$', 'project_id = "other"'),
       "project_id",
     ],
     [
@@ -172,15 +172,18 @@ describe("supabase config.toml", () => {
     [
       "site_url on a raw port",
       () =>
-        planted('^site_url = "https://app.nech.localhost"$', 'site_url = "http://localhost:3501"'),
+        planted(
+          '^site_url = "https://app.sumdoor.localhost"$',
+          'site_url = "http://localhost:3501"',
+        ),
       "auth.site_url",
     ],
     [
       "a redirect URL dropped",
       () =>
         planted(
-          '^additional_redirect_urls = \\["http://localhost:3501/\\*\\*", "https://app.nech.localhost/\\*\\*"\\]$',
-          'additional_redirect_urls = ["https://app.nech.localhost/**"]',
+          '^additional_redirect_urls = \\["http://localhost:3501/\\*\\*", "https://app.sumdoor.localhost/\\*\\*"\\]$',
+          'additional_redirect_urls = ["https://app.sumdoor.localhost/**"]',
         ),
       "auth.additional_redirect_urls",
     ],

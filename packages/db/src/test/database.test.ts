@@ -6,7 +6,7 @@ import { resolve } from "node:path";
 
 const PACKAGE = resolve(import.meta.dir, "../..");
 // A reserved port no service binds; the connection is refused at once.
-const NOWHERE = "postgresql://nech_api:nech_api@127.0.0.1:1/postgres";
+const NOWHERE = "postgresql://sumdoor_api:sumdoor_api@127.0.0.1:1/postgres";
 const DATABASE_BACKED = [
   "src/client.test.ts",
   "src/retry.test.ts",

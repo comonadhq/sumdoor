@@ -1,5 +1,5 @@
-name: Nech change proof
-description: Check the current Nech proof contract on every candidate.
+name: Sumdoor change proof
+description: Check the current Sumdoor proof contract on every candidate.
 runs:
   using: composite
   steps:
@@ -13,7 +13,7 @@ runs:
       shell: bash
       run: |
         set -eo pipefail
-        proof_bin=$(mktemp -d "$RUNNER_TEMP/nech-proof.XXXXXXXX")
+        proof_bin=$(mktemp -d "$RUNNER_TEMP/sumdoor-proof.XXXXXXXX")
         curl --fail --silent --show-error --location \
           https://raw.githubusercontent.com/vahaah/astack/0c930d74772578d7a449a35186f3309f7911a8a8/dist/cli/astack.js \
           --output "$proof_bin/astack"

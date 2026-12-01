@@ -4,7 +4,7 @@ WORKDIR /app
 
 FROM base AS pruner
 COPY . .
-RUN bunx turbo@2.11.7 prune @nech/api --docker
+RUN bunx turbo@2.11.7 prune @sumdoor/api --docker
 
 FROM base AS installer
 COPY --from=pruner /app/out/json/ .
@@ -15,8 +15,8 @@ RUN bun install --frozen-lockfile --ignore-scripts --production
 FROM base AS runner
 ENV NODE_ENV=production
 ENV PORT=3502
-ARG NECH_BUILD_SHA=dev
-ENV NECH_BUILD_SHA=${NECH_BUILD_SHA}
+ARG SUMDOOR_BUILD_SHA=dev
+ENV SUMDOOR_BUILD_SHA=${SUMDOOR_BUILD_SHA}
 
 COPY --from=installer /app/node_modules ./node_modules
 COPY --from=installer /app/packages ./packages

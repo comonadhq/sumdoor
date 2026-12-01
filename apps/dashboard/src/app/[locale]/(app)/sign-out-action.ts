@@ -1,6 +1,6 @@
 "use server";
 
-import { createServerSupabase } from "@nech/supabase/clients/server";
+import { createServerSupabase } from "@sumdoor/supabase/clients/server";
 import { redirect } from "next/navigation";
 
 export async function signOutAction(): Promise<never> {

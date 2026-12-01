@@ -2,8 +2,8 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = extensions, public;
-grant usage on schema extensions to nech_api;
-grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
+grant usage on schema extensions to sumdoor_api;
+grant sumdoor_api, sumdoor_service, sumdoor_jobs to postgres with set true, inherit false;
 
 select plan(27);
 
@@ -65,7 +65,7 @@ select ok(pg_temp.index_leads_with('public.transaction_tags', array['space_id', 
 
 create function pg_temp.holdings(tbl regclass) returns text[] language sql as $$
   select coalesce(array_agg(r || ':' || p order by r, p), '{}')
-  from unnest(array['anon','authenticated','nech_api','nech_service','nech_jobs']) r,
+  from unnest(array['anon','authenticated','sumdoor_api','sumdoor_service','sumdoor_jobs']) r,
        unnest(array['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER']) p
   where case when p in ('SELECT', 'INSERT', 'UPDATE', 'REFERENCES')
              then has_any_column_privilege(r, tbl, p)
@@ -76,15 +76,15 @@ select is(
   pg_temp.holdings('public.transaction_tags'),
   array[
     'authenticated:DELETE', 'authenticated:INSERT', 'authenticated:SELECT', 'authenticated:UPDATE',
-    'nech_jobs:DELETE', 'nech_jobs:INSERT', 'nech_jobs:SELECT', 'nech_jobs:UPDATE',
-    'nech_service:DELETE', 'nech_service:INSERT', 'nech_service:SELECT', 'nech_service:UPDATE'
+    'sumdoor_jobs:DELETE', 'sumdoor_jobs:INSERT', 'sumdoor_jobs:SELECT', 'sumdoor_jobs:UPDATE',
+    'sumdoor_service:DELETE', 'sumdoor_service:INSERT', 'sumdoor_service:SELECT', 'sumdoor_service:UPDATE'
   ],
-  'transaction_tags grants SELECT, INSERT, UPDATE and DELETE to authenticated, nech_service and nech_jobs only'
+  'transaction_tags grants SELECT, INSERT, UPDATE and DELETE to authenticated, sumdoor_service and sumdoor_jobs only'
 );
 
 insert into auth.users (id, email) values
-  ('51111111-1111-4111-8111-111111111111', 'txntags-a@test.nech.localhost'),
-  ('52222222-2222-4222-8222-222222222222', 'txntags-b@test.nech.localhost');
+  ('51111111-1111-4111-8111-111111111111', 'txntags-a@test.sumdoor.localhost'),
+  ('52222222-2222-4222-8222-222222222222', 'txntags-b@test.sumdoor.localhost');
 
 create temporary table p on commit drop as
   select case s.owner_id when '51111111-1111-4111-8111-111111111111' then 'a' else 'b' end as who,

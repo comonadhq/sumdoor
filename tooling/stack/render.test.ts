@@ -54,8 +54,8 @@ const DEFAULT_STACK = configValues(
   DEFAULT_PROJECT_ID,
   { app: DEFAULT_APP_BASE, supabase: DEFAULT_BASE },
   {
-    siteUrl: "https://app.nech.localhost",
-    redirectUrls: ["http://localhost:3501/**", "https://app.nech.localhost/**"],
+    siteUrl: "https://app.sumdoor.localhost",
+    redirectUrls: ["http://localhost:3501/**", "https://app.sumdoor.localhost/**"],
   },
   SEED_PATHS,
 );
@@ -92,7 +92,7 @@ describe("config.toml.template", () => {
       ),
     );
     expect(picked).toEqual({
-      project_id: "nech-a",
+      project_id: "sumdoor-a",
       "api.port": 56721,
       "db.port": 56722,
       "db.shadow_port": 56720,
@@ -149,22 +149,22 @@ describe("renderEnv", () => {
     const example = [
       "# local",
       "PORT=3502",
-      "DATABASE_URL=postgresql://nech_api:nech_api@127.0.0.1:54822/postgres",
+      "DATABASE_URL=postgresql://sumdoor_api:sumdoor_api@127.0.0.1:54822/postgres",
       "OTHER=kept",
       "",
     ].join("\n");
     expect(renderEnv(example, "a", LANE_PORTS.a)).toEqual({
       ok: true,
       text: [
-        "NECH_STACK_LANE=a",
+        "SUMDOOR_STACK_LANE=a",
         "# local",
         "PORT=3512",
-        "DATABASE_URL=postgresql://nech_api:nech_api@127.0.0.1:56722/postgres",
+        "DATABASE_URL=postgresql://sumdoor_api:sumdoor_api@127.0.0.1:56722/postgres",
         "OTHER=kept",
-        "NECH_CORS_ORIGINS=http://localhost:3511",
-        "NECH_WEBSITE_PORT=3510",
-        "NECH_DASHBOARD_PORT=3511",
-        "NECH_DOCS_PORT=3513",
+        "SUMDOOR_CORS_ORIGINS=http://localhost:3511",
+        "SUMDOOR_WEBSITE_PORT=3510",
+        "SUMDOOR_DASHBOARD_PORT=3511",
+        "SUMDOOR_DOCS_PORT=3513",
         "NEXT_PUBLIC_API_URL=http://localhost:3512",
         "",
       ].join("\n"),
@@ -175,12 +175,12 @@ describe("renderEnv", () => {
     const example = [
       "PORT=3502",
       "SMTP_URL=smtp://127.0.0.1:54825",
-      "NECH_API_URL=http://localhost:3502",
+      "SUMDOOR_API_URL=http://localhost:3502",
       "PGPORT=54822",
       "LANE_A_DB=postgresql://x@127.0.0.1:56722/postgres",
       "OTHER_PROJECT=http://127.0.0.1:54321",
-      "NECH_APP_URL=https://app.nech.localhost",
-      "SUPPORT_EMAIL=owner@nech.localhost",
+      "SUMDOOR_APP_URL=https://app.sumdoor.localhost",
+      "SUPPORT_EMAIL=owner@sumdoor.localhost",
       "NEXT_TO_THE_APPS=http://localhost:3504",
       "LANE_B_DOCS=http://localhost:3523",
       "",
@@ -189,11 +189,11 @@ describe("renderEnv", () => {
       ok: false,
       problems: [
         "SMTP_URL in .env.example names port 54825, in the shared default stack's 54820–54829; stack:new does not render it for a lane",
-        "NECH_API_URL in .env.example names port 3502, in the shared default stack's 3500–3503; stack:new does not render it for a lane",
+        "SUMDOOR_API_URL in .env.example names port 3502, in the shared default stack's 3500–3503; stack:new does not render it for a lane",
         "PGPORT in .env.example names port 54822, in the shared default stack's 54820–54829; stack:new does not render it for a lane",
         "LANE_A_DB in .env.example names port 56722, in lane a's 56720–56729; stack:new does not render it for a lane",
         "OTHER_PROJECT in .env.example names port 54321, in 54320–54329, a FORBIDDEN_BASES block another local project uses; stack:new does not render it for a lane",
-        "NECH_APP_URL in .env.example names the shared default stack (https://app.nech.localhost); stack:new does not render it for a lane",
+        "SUMDOOR_APP_URL in .env.example names the shared default stack (https://app.sumdoor.localhost); stack:new does not render it for a lane",
       ],
     });
   });
@@ -202,7 +202,7 @@ describe("renderEnv", () => {
 describe("the keys supabase start mints", () => {
   const status = parseEnv(
     [
-      "Stopped services: [supabase_imgproxy_nech-a]",
+      "Stopped services: [supabase_imgproxy_sumdoor-a]",
       'API_URL="http://127.0.0.1:56721"',
       'DB_URL="postgresql://postgres:postgres@127.0.0.1:56722/postgres"',
       'PUBLISHABLE_KEY="sb_publishable_x"',
@@ -214,10 +214,10 @@ describe("the keys supabase start mints", () => {
   test("are rewritten in place or appended to .env", () => {
     const minted = mintedEnv(status);
     if (!minted.ok) throw new Error(minted.missing.join(", "));
-    const env = "NECH_STACK_LANE=a\nNEXT_PUBLIC_SUPABASE_URL=stale\nPORT=3512\n";
+    const env = "SUMDOOR_STACK_LANE=a\nNEXT_PUBLIC_SUPABASE_URL=stale\nPORT=3512\n";
     expect(setEnv(env, minted.entries)).toBe(
       [
-        "NECH_STACK_LANE=a",
+        "SUMDOOR_STACK_LANE=a",
         "NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:56721",
         "PORT=3512",
         "SUPABASE_URL=http://127.0.0.1:56721",

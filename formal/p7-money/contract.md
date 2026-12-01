@@ -2,7 +2,7 @@
 
 ## Scope
 
-This contract governs the shared-kernel money module `packages/ledger/src/money/` (`@nech/ledger/money`), `packages/ledger/package.json`, `packages/ledger/tsconfig.json`, and the ADR 0003 updates for `S0 — money module (P7)` (issue #169, `docs/product/blocks/B07.md`, `docs/product/decision-log.md` DS-83 and DS-176, ADR 0003 D2 and D4, ADR 0022 D8).
+This contract governs the shared-kernel money module `packages/ledger/src/money/` (`@sumdoor/ledger/money`), `packages/ledger/package.json`, `packages/ledger/tsconfig.json`, and the ADR 0003 updates for `S0 — money module (P7)` (issue #169, `docs/product/blocks/B07.md`, `docs/product/decision-log.md` DS-83 and DS-176, ADR 0003 D2 and D4, ADR 0022 D8).
 
 ## Criteria
 

@@ -1,4 +1,4 @@
-import { type Database, withReconnect } from "@nech/db";
+import { type Database, withReconnect } from "@sumdoor/db";
 import {
   dbProbe,
   type FetchLike,
@@ -8,7 +8,7 @@ import {
   runProbes,
   supabaseProbe,
   triggerProbe,
-} from "@nech/health";
+} from "@sumdoor/health";
 import { Hono } from "hono";
 
 type CancelableQuery = PromiseLike<unknown> & { cancel(): unknown };
@@ -19,7 +19,7 @@ export type PingDatabase = {
 
 type HealthEnv = Readonly<{
   NODE_ENV?: string | undefined;
-  NECH_BUILD_SHA?: string | undefined;
+  SUMDOOR_BUILD_SHA?: string | undefined;
   SUPABASE_URL?: string | undefined;
   SUPABASE_JWKS_URL?: string | undefined;
   RESEND_API_KEY?: string | undefined;
@@ -27,7 +27,7 @@ type HealthEnv = Readonly<{
 }>;
 
 function shaFrom(env: HealthEnv): string {
-  const raw = env.NECH_BUILD_SHA?.trim() ?? "";
+  const raw = env.SUMDOOR_BUILD_SHA?.trim() ?? "";
   return raw === "" ? "dev" : raw;
 }
 

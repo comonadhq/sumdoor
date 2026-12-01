@@ -2,8 +2,8 @@
 -- `spaces`, the tenant: one per User, created with the `users` row by the sign-up trigger
 -- `private.handle_new_user()` on `auth.users` (ADR 0004 D1). `home_country`, `base_currency` and
 -- `users.onboarded_at` stay null until onboarding — no market default in SQL (ADR 0012 D1, DZ-77).
--- `plan` is written only as `nech_service` on a service transaction (DZ-79, ADR 0020 D4; DS-72): the
--- `authenticated` and `nech_jobs` UPDATE grants are column-listed and omit it, and omit the Inbox
+-- `plan` is written only as `sumdoor_service` on a service transaction (DZ-79, ADR 0020 D4; DS-72): the
+-- `authenticated` and `sumdoor_jobs` UPDATE grants are column-listed and omit it, and omit the Inbox
 -- slug too, which only a service transaction rotates (DS-74). The `updated_at` trigger is attached in
 -- 08_functions.sql and the broadcast trigger in 09_realtime.sql, each beside its function.
 
@@ -45,7 +45,7 @@ comment on column public.spaces.base_currency is
 comment on column public.spaces.home_country is
   'the country whose tax year, local Categories and connect-flow default the Space uses';
 comment on column public.spaces.inbox_slug is
-  'the random local part of the Space''s Inbox address {slug}@inbox.nech.ai, from util.generate_inbox(); rotatable (D57)';
+  'the random local part of the Space''s Inbox address {slug}@inbox.sumdoor.com, from util.generate_inbox(); rotatable (D57)';
 comment on column public.spaces.inbox_slug_rotated_at is
   'when the Inbox address was last rotated; null until the first rotation';
 comment on column public.spaces.plan is
@@ -80,21 +80,21 @@ create policy spaces_update_own on public.spaces
 --                  a slug another Space has just rotated away from and receive that Space's mail;
 --                  never flags; never last_active_at, which the principal resolver writes
 --                  (ADR 0022 D5).
---   nech_jobs      the same plus flags and last_active_at; never plan or the Inbox slug.
---   nech_service   every writable column: the service rungs set plan (billing, the superadmin door)
+--   sumdoor_jobs      the same plus flags and last_active_at; never plan or the Inbox slug.
+--   sumdoor_service   every writable column: the service rungs set plan (billing, the superadmin door)
 --                  and rotate the Inbox slug from util.generate_inbox() (B19's inbox_rotate_address).
 -- `service_role` is no runtime role: owner-run tooling only, it keeps Supabase's table-wide default
 -- grants in `public` (ADR 0009 D4).
 revoke all on table public.spaces from public, anon;
-grant select on table public.spaces to authenticated, nech_service, nech_jobs;
+grant select on table public.spaces to authenticated, sumdoor_service, sumdoor_jobs;
 grant update (name, base_currency, home_country, settings) on table public.spaces to authenticated;
 grant update (
   name, base_currency, home_country, flags, settings, last_active_at
-) on table public.spaces to nech_jobs;
+) on table public.spaces to sumdoor_jobs;
 grant update (
   name, base_currency, home_country, inbox_slug, inbox_slug_rotated_at, plan, flags, settings,
   last_active_at
-) on table public.spaces to nech_service;
+) on table public.spaces to sumdoor_service;
 
 -- The sign-up trigger: one `users` row, one `spaces` row and its Inbox slug, 1:1 with the auth user.
 -- It reads only the auth user's id and email — never an OAuth name or picture (DZ-81) — and leaves
@@ -140,7 +140,7 @@ create trigger handle_new_user
   for each row execute function private.handle_new_user();
 
 -- An email change: Supabase Auth writes the confirmed address to auth.users only, so this trigger
--- copies it to users.email, where Nech's service emails go (DS-76). SECURITY DEFINER for the same
+-- copies it to users.email, where Sumdoor's service emails go (DS-76). SECURITY DEFINER for the same
 -- reason as the sign-up trigger; EXECUTE goes to no role.
 create function private.sync_user_email()
 returns trigger

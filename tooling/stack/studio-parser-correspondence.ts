@@ -26,7 +26,7 @@ if (sha(jar) !== "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e
   throw new Error("The TLC jar does not match the pinned 1.7.4 bytes");
 }
 const root = join(import.meta.dir, "../..");
-const fixture = mkdtempSync(join(tmpdir(), "nech-studio-correspondence-"));
+const fixture = mkdtempSync(join(tmpdir(), "sumdoor-studio-correspondence-"));
 const env: Record<string, string> = {
   PATH: process.env.PATH ?? "",
   GOENV: "off",
@@ -34,7 +34,7 @@ const env: Record<string, string> = {
   GOPROXY: proxy,
   GOMODCACHE: moduleCache,
   GOCACHE: buildCache,
-  NECH_STUDIO_MODEL: join(root, "formal/studio/Studio.tla"),
+  SUMDOOR_STUDIO_MODEL: join(root, "formal/studio/Studio.tla"),
   ASTACK_TLC_JAR: jar,
 };
 if (process.env.HOME !== undefined) env.HOME = process.env.HOME;

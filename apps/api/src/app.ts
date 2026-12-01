@@ -1,6 +1,6 @@
-import type { Database } from "@nech/db";
-import type { FetchLike } from "@nech/health";
-import type { McpToolCallEvent } from "@nech/mcp";
+import type { Database } from "@sumdoor/db";
+import type { FetchLike } from "@sumdoor/health";
+import type { McpToolCallEvent } from "@sumdoor/mcp";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import { Hono } from "hono";
 import { requestId } from "hono/request-id";
@@ -24,16 +24,16 @@ type AppEnv = Parameters<typeof apiCors>[0] &
   Parameters<typeof jwksFrom>[0] &
   Readonly<{
     INTERNAL_API_KEY?: string | undefined;
-    NECH_API_URL?: string | undefined;
-    NECH_BUILD_SHA?: string | undefined;
-    NECH_ENCRYPTION_KEY?: string | undefined;
+    SUMDOOR_API_URL?: string | undefined;
+    SUMDOOR_BUILD_SHA?: string | undefined;
+    SUMDOOR_ENCRYPTION_KEY?: string | undefined;
     NODE_ENV?: string | undefined;
     PORT?: string | undefined;
     RESEND_API_KEY?: string | undefined;
     TRIGGER_SECRET_KEY?: string | undefined;
   }>;
 
-// Source: docs/DEPLOYMENT.md §5, the NECH_API_URL and NECH_APP_URL rows.
+// Source: docs/DEPLOYMENT.md §5, the SUMDOOR_API_URL and SUMDOOR_APP_URL rows.
 const DEFAULT_API_URL = "http://localhost:3502";
 const DEFAULT_APP_URL = "http://localhost:3501";
 
@@ -84,9 +84,9 @@ export function createApp(deps: {
     jwks: jwksFrom(env),
     ...(deps.cacheTtlMs !== undefined ? { cacheTtlMs: deps.cacheTtlMs } : {}),
   });
-  const apiUrl = env.NECH_API_URL?.trim();
+  const apiUrl = env.SUMDOOR_API_URL?.trim();
   const serverUrl = apiUrl === undefined || apiUrl === "" ? DEFAULT_API_URL : apiUrl;
-  const rawAppUrl = env.NECH_APP_URL?.trim();
+  const rawAppUrl = env.SUMDOOR_APP_URL?.trim();
   const appUrl = rawAppUrl === undefined || rawAppUrl === "" ? DEFAULT_APP_URL : rawAppUrl;
   return new Hono<{ Variables: AuthVariables }>()
     .onError((error, c) => {

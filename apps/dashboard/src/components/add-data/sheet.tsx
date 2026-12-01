@@ -1,6 +1,6 @@
 "use client";
 
-import { SheetDescription, SheetHeader, SheetTitle } from "@nech/ui/components/sheet";
+import { SheetDescription, SheetHeader, SheetTitle } from "@sumdoor/ui/components/sheet";
 import { useTranslations } from "next-intl";
 import { ADD_DATA_OPTIONS } from "./registry";
 

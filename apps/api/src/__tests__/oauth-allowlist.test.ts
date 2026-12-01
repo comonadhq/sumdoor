@@ -57,15 +57,15 @@ describe("OAuth redirect URI allowlist (ADR 0011 D3)", () => {
 
 describe("OAuth Origin validation", () => {
   const allowed = new Set([
-    "https://api.nech.ai",
-    "https://app.nech.ai",
+    "https://api.sumdoor.com",
+    "https://app.sumdoor.com",
     "https://claude.ai",
     "https://chatgpt.com",
   ]);
 
   test("allows missing Origin, own origins, and connector origins, and refuses foreign origins", () => {
     expect(isAllowedOAuthOrigin(undefined, allowed)).toBe(true);
-    expect(isAllowedOAuthOrigin("https://app.nech.ai", allowed)).toBe(true);
+    expect(isAllowedOAuthOrigin("https://app.sumdoor.com", allowed)).toBe(true);
     expect(isAllowedOAuthOrigin("https://claude.ai", allowed)).toBe(true);
     expect(isAllowedOAuthOrigin("https://evil.example", allowed)).toBe(false);
   });
@@ -75,7 +75,10 @@ describe("OAuth Origin validation", () => {
     try {
       const app = createApp({
         database,
-        env: { NECH_API_URL: "https://api.nech.ai", NECH_APP_URL: "https://app.nech.ai" },
+        env: {
+          SUMDOOR_API_URL: "https://api.sumdoor.com",
+          SUMDOOR_APP_URL: "https://app.sumdoor.com",
+        },
         router: appRouter,
       });
       const tokenRes = await app.request("/oauth/token", {
@@ -104,7 +107,7 @@ describe("OAuth Origin validation", () => {
           origin: "https://evil.example",
           "content-type": "application/x-www-form-urlencoded",
         },
-        body: "token=nech_at_x",
+        body: "token=sumdoor_at_x",
       });
       expect(revokeRes.status).toBe(403);
     } finally {

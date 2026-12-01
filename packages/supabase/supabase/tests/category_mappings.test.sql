@@ -2,8 +2,8 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = extensions, public;
-grant usage on schema extensions to nech_api;
-grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
+grant usage on schema extensions to sumdoor_api;
+grant sumdoor_api, sumdoor_service, sumdoor_jobs to postgres with set true, inherit false;
 
 select plan(29);
 
@@ -36,7 +36,7 @@ select results_eq(
 );
 
 insert into auth.users (id, email) values
-  ('11111111-1111-4111-8111-111111111111', 'cm-owner@test.nech.localhost');
+  ('11111111-1111-4111-8111-111111111111', 'cm-owner@test.sumdoor.localhost');
 insert into public.categories (id, space_id, slug, labels) values
   ('aaaaaaaa-0100-4000-8000-000000000100', null, 'zz-map-global', '{"en-GB":"ZZ Map Global"}'::jsonb);
 insert into public.categories (id, space_id, name) values
@@ -126,43 +126,43 @@ select throws_ok(
 );
 reset role;
 
-set local role nech_service;
+set local role sumdoor_service;
 select is(
   (select count(*)::int from public.category_mappings where provider_code = 'ZZ_CODE_1'),
-  2, 'nech_service reads category_mappings'
+  2, 'sumdoor_service reads category_mappings'
 );
 select throws_ok(
   $$ insert into public.category_mappings (provider, provider_code, country, category_id, match)
      values ('mcc', 'ZZ_SVC', null, 'aaaaaaaa-0100-4000-8000-000000000100', 'exact') $$,
-  '42501', null, 'globals_write_refused: nech_service INSERT on category_mappings gives 42501'
+  '42501', null, 'globals_write_refused: sumdoor_service INSERT on category_mappings gives 42501'
 );
 select throws_ok(
   $$ update public.category_mappings set match = 'exact' where provider_code = 'ZZ_CODE_1' $$,
-  '42501', null, 'globals_write_refused: nech_service UPDATE on category_mappings gives 42501'
+  '42501', null, 'globals_write_refused: sumdoor_service UPDATE on category_mappings gives 42501'
 );
 select throws_ok(
   $$ delete from public.category_mappings where provider_code = 'ZZ_CODE_1' $$,
-  '42501', null, 'globals_write_refused: nech_service DELETE on category_mappings gives 42501'
+  '42501', null, 'globals_write_refused: sumdoor_service DELETE on category_mappings gives 42501'
 );
 reset role;
 
-set local role nech_jobs;
+set local role sumdoor_jobs;
 select is(
   (select count(*)::int from public.category_mappings where provider_code = 'ZZ_CODE_1'),
-  2, 'nech_jobs reads category_mappings'
+  2, 'sumdoor_jobs reads category_mappings'
 );
 select throws_ok(
   $$ insert into public.category_mappings (provider, provider_code, country, category_id, match)
      values ('mcc', 'ZZ_JOBS', null, 'aaaaaaaa-0100-4000-8000-000000000100', 'exact') $$,
-  '42501', null, 'globals_write_refused: nech_jobs INSERT on category_mappings gives 42501'
+  '42501', null, 'globals_write_refused: sumdoor_jobs INSERT on category_mappings gives 42501'
 );
 select throws_ok(
   $$ update public.category_mappings set match = 'exact' where provider_code = 'ZZ_CODE_1' $$,
-  '42501', null, 'globals_write_refused: nech_jobs UPDATE on category_mappings gives 42501'
+  '42501', null, 'globals_write_refused: sumdoor_jobs UPDATE on category_mappings gives 42501'
 );
 select throws_ok(
   $$ delete from public.category_mappings where provider_code = 'ZZ_CODE_1' $$,
-  '42501', null, 'globals_write_refused: nech_jobs DELETE on category_mappings gives 42501'
+  '42501', null, 'globals_write_refused: sumdoor_jobs DELETE on category_mappings gives 42501'
 );
 reset role;
 
@@ -170,17 +170,17 @@ set local role anon;
 select throws_ok('select * from public.category_mappings', '42501', null, 'anon is refused on category_mappings');
 reset role;
 
-set local role nech_api;
-select throws_ok('select * from public.category_mappings', '42501', null, 'nech_api without role switch is refused on category_mappings');
+set local role sumdoor_api;
+select throws_ok('select * from public.category_mappings', '42501', null, 'sumdoor_api without role switch is refused on category_mappings');
 reset role;
 
 select is(
   (select array_agg(r || ':' || p order by r, p)
-   from unnest(array['anon','authenticated','nech_api','nech_service','nech_jobs']) r,
+   from unnest(array['anon','authenticated','sumdoor_api','sumdoor_service','sumdoor_jobs']) r,
         unnest(array['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER']) p
    where has_table_privilege(r, 'public.category_mappings', p)),
-  array['authenticated:SELECT', 'nech_jobs:SELECT', 'nech_service:SELECT'],
-  'category_mappings grants: SELECT only to authenticated, nech_jobs and nech_service'
+  array['authenticated:SELECT', 'sumdoor_jobs:SELECT', 'sumdoor_service:SELECT'],
+  'category_mappings grants: SELECT only to authenticated, sumdoor_jobs and sumdoor_service'
 );
 
 select * from finish();

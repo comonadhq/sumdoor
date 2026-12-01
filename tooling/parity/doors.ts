@@ -1,11 +1,11 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { isTransactionalProcedure } from "@nech/api/init";
-import { DOOR_META } from "@nech/api/meta";
-import { buildRegistry } from "@nech/api/registry";
-import { appRouter } from "@nech/api/trpc";
-import { CLI_COMMANDS, type CliCommandEntry, renderCommandsSnapshot } from "@nech/cli/commands";
-import { PORTAL_ONLY, type PortalOnlyRow } from "@nech/permissions/portal-only";
+import { isTransactionalProcedure } from "@sumdoor/api/init";
+import { DOOR_META } from "@sumdoor/api/meta";
+import { buildRegistry } from "@sumdoor/api/registry";
+import { appRouter } from "@sumdoor/api/trpc";
+import { CLI_COMMANDS, type CliCommandEntry, renderCommandsSnapshot } from "@sumdoor/cli/commands";
+import { PORTAL_ONLY, type PortalOnlyRow } from "@sumdoor/permissions/portal-only";
 
 // Source: ADR 0006 D4, D7, D8, D9; DZ-77, DZ-79, DZ-81; B05/S5 contract.
 export const REPO_ROOT = resolve(import.meta.dir, "../..");
@@ -279,7 +279,7 @@ export function evaluateDoorParity(input: {
       type: proc.type,
       rest: proc.hasRest ? `${proc.restMethod} /v1${proc.restPath}` : "—",
       mcp: proc.mcpTool ?? "—",
-      cli: cli ? `nech ${cli.command}` : "—",
+      cli: cli ? `sumdoor ${cli.command}` : "—",
       scope: proc.scope ?? "—",
       verdict,
       reason,

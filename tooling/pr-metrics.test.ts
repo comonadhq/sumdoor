@@ -29,7 +29,7 @@ function measure(text: string, file = "probe.ts") {
 
 // A throwaway git repository holding `files`, all of them added, for the command to measure.
 function plantRepository(files: Record<string, string>): string {
-  const root = mkdtempSync(join(tmpdir(), "nech-pr-metrics-"));
+  const root = mkdtempSync(join(tmpdir(), "sumdoor-pr-metrics-"));
   roots.push(root);
   for (const [file, text] of Object.entries(files)) writeFileSync(join(root, file), text);
   execFileSync("git", ["-C", root, "init", "-q"], { stdio: "ignore", env: gitEnv() });
@@ -120,7 +120,7 @@ describe("pr-metrics", () => {
   });
 
   test(".mts and .cts modules are parsed; a declaration file counts its directives, never its escape hatches", () => {
-    const root = mkdtempSync(join(tmpdir(), "nech-pr-metrics-"));
+    const root = mkdtempSync(join(tmpdir(), "sumdoor-pr-metrics-"));
     roots.push(root);
     const files = {
       "a.ts": "export const a = 1 as number;\n",

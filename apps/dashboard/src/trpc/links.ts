@@ -1,4 +1,4 @@
-import type { AppRouter } from "@nech/api/trpc";
+import type { AppRouter } from "@sumdoor/api/trpc";
 import { type HTTPHeaders, httpLink, splitLink, type TRPCLink } from "@trpc/client";
 import superjson from "superjson";
 import { z } from "zod";

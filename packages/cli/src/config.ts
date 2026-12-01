@@ -18,7 +18,7 @@ import { dirname, join } from "node:path";
 import { CliError, EXIT_CODES, type ExitCode } from "./errors";
 
 export const DEFAULT_PROFILE_NAME = "default";
-export const DEFAULT_API_URL = "https://api.nech.ai";
+export const DEFAULT_API_URL = "https://api.sumdoor.com";
 export const CONFIG_FILE_MODE = 0o600;
 const CONFIG_DIR_MODE = 0o700;
 const REFRESH_LOCK_STALE_MS = 30_000;
@@ -150,11 +150,11 @@ export function parseCliConfig(raw: unknown): CliConfig {
 export function resolveConfigPath(
   env: Readonly<Record<string, string | undefined>> = process.env,
 ): string {
-  const explicit = env.NECH_CONFIG_PATH?.trim();
+  const explicit = env.SUMDOOR_CONFIG_PATH?.trim();
   if (explicit !== undefined && explicit !== "") return explicit;
   const xdg = env.XDG_CONFIG_HOME?.trim();
   const base = xdg !== undefined && xdg !== "" ? xdg : join(homedir(), ".config");
-  return join(base, "nech", "config.json");
+  return join(base, "sumdoor", "config.json");
 }
 
 export function emptyCliConfig(): CliConfig {

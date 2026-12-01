@@ -1,11 +1,11 @@
 // Supabase layout (B02 Contracts › Layout, D22; › Bands and versions, programme §3 rules 3 and 8;
-// › Roles and grants; ADR 0003 D5): `@nech/supabase` declares the six db:* scripts; the project holds
+// › Roles and grants; ADR 0003 D5): `@sumdoor/supabase` declares the six db:* scripts; the project holds
 // config.toml, schemas/, migrations/, tests/ and seed.sql; every SQL file under schemas/, migrations/
 // and tests/ opens with a header naming its context, Block and band; schemas/ is DDL only and carries
 // no password; a schema file is `NN_<name>.sql` and a band 00–09 one is one of the ten the brief
 // names; a migration is `<14 digits>_<name>.sql`, opens with `-- stack lane: <key>` and takes that
 // lane's minute decade with seconds 00, and no two share a version; no migration mentions a password;
-// seed.sql gives a local password to the two login roles, nech_api and nech_jobs, each its own name,
+// seed.sql gives a local password to the two login roles, sumdoor_api and sumdoor_jobs, each its own name,
 // and to no other role, and never writes `currencies` or `countries`, which only a migration writes;
 // a test file is `<name>.test.sql`; pgTAP is test-only: no schema or migration creates it, and every
 // test file creates it inside its own BEGIN … ROLLBACK; every schema and extension schemas/ declares
@@ -60,8 +60,8 @@ export const SPINE_FILES: ReadonlySet<string> = new Set([
 export const LANE_MINUTES: Readonly<Record<string, number>> = { ops: 0, a: 1, b: 2, c: 3 };
 // Source: docs/product/blocks/B02.md, Contracts › Roles and grants; docs/DEPLOYMENT.md §5.5.
 export const LOCAL_PASSWORDS: Readonly<Record<string, string>> = {
-  nech_api: "nech_api",
-  nech_jobs: "nech_jobs",
+  sumdoor_api: "sumdoor_api",
+  sumdoor_jobs: "sumdoor_jobs",
 };
 // Source: docs/product/blocks/B02.md, Contracts › `currencies`, `countries` ("written only by
 // migration", "not seed"); ADR 0003 D1; ADR 0012 D1.
@@ -177,8 +177,8 @@ function checkPackage(root: string, problems: string[]): void {
     return;
   }
   const record = (manifest ?? {}) as { name?: unknown; scripts?: Record<string, unknown> };
-  if (record.name !== "@nech/supabase") {
-    problems.push(`package.json: name is ${JSON.stringify(record.name)}, not "@nech/supabase"`);
+  if (record.name !== "@sumdoor/supabase") {
+    problems.push(`package.json: name is ${JSON.stringify(record.name)}, not "@sumdoor/supabase"`);
   }
   for (const script of SCRIPTS) {
     const command = record.scripts?.[script];
@@ -325,10 +325,64 @@ function checkMirrored(root: string, problems: string[]): void {
 // declared in another order, and check 1 gives no statement for any of them.
 // Every schema file that holds a statement is claimed by such a header (B02's session log,
 // S2 → S3), so a migration that loses its header reds instead of leaving its schema file unchecked.
+const RENAME_MIGRATION = "20261201000000_rename_to_sumdoor.sql";
+const COMMENT_TARGET = /^(comment on (?:schema|table|column|function) [^\s]+)\s+is\s+/i;
+
+function renameMigrationOverlay(
+  dir: string,
+  statements: (path: string) => string[],
+): {
+  readonly comments: ReadonlyMap<string, string>;
+  readonly apiKeysPrefixDefault: string | undefined;
+} {
+  const path = join(dir, RENAME_MIGRATION);
+  const comments = new Map<string, string>();
+  let apiKeysPrefixDefault: string | undefined;
+  if (!existsSync(path)) return { comments, apiKeysPrefixDefault };
+  for (const statement of statements(path)) {
+    const commentMatch = COMMENT_TARGET.exec(statement);
+    if (commentMatch?.[1] !== undefined) {
+      comments.set(commentMatch[1].toLowerCase(), statement);
+      continue;
+    }
+    const defaultMatch =
+      /^alter table private\.api_keys alter column prefix set default ('[^']+')$/i.exec(statement);
+    if (defaultMatch?.[1] !== undefined) {
+      apiKeysPrefixDefault = defaultMatch[1];
+    }
+  }
+  return { comments, apiKeysPrefixDefault };
+}
+
+function projectPreRenameStatement(
+  statement: string,
+  overlay: ReturnType<typeof renameMigrationOverlay>,
+): string {
+  const commentMatch = COMMENT_TARGET.exec(statement);
+  if (commentMatch?.[1] !== undefined) {
+    const updated = overlay.comments.get(commentMatch[1].toLowerCase());
+    if (updated !== undefined) return updated;
+  }
+  if (/^(?:grant|revoke)\b/i.test(statement)) {
+    return statement.replace(/\bnech_(api|service|jobs)\b/g, "sumdoor_$1");
+  }
+  if (
+    overlay.apiKeysPrefixDefault !== undefined &&
+    /^create table private\.api_keys\b/i.test(statement)
+  ) {
+    return statement.replace(
+      /\bprefix text not null default 'nech_pat_'/,
+      `prefix text not null default ${overlay.apiKeysPrefixDefault}`,
+    );
+  }
+  return statement;
+}
+
 function checkHandWritten(root: string, problems: string[]): void {
   const dir = join(root, "supabase", "migrations");
   const statements = (path: string): string[] =>
     sqlStatements(readFileSync(path, "utf8")).map((statement) => statement.replace(/\s+/g, " "));
+  const overlay = renameMigrationOverlay(dir, statements);
   const claimed = new Set<string>();
   for (const name of sqlFiles(dir)) {
     const header = leadingComments(readFileSync(join(dir, name), "utf8"))
@@ -349,7 +403,11 @@ function checkHandWritten(root: string, problems: string[]): void {
       }
     }
     if (missing) continue;
-    const applied = statements(join(dir, name));
+    const rawApplied = statements(join(dir, name));
+    const applied =
+      name < RENAME_MIGRATION
+        ? rawApplied.map((stmt) => projectPreRenameStatement(stmt, overlay))
+        : rawApplied;
     const length = Math.max(applied.length, declared.length);
     for (let i = 0; i < length; i += 1) {
       if (applied[i] === declared[i]) continue;
@@ -397,7 +455,7 @@ export function checkLayout(root: string): string[] {
 // A scratch copy of packages/supabase (no node_modules) with one file rewritten; the rewrite must
 // change the file, so a planted control can never pass by matching nothing.
 function plantedCopy(path: string, rewrite: (source: string) => string): string[] {
-  const root = mkdtempSync(join(tmpdir(), "nech-supabase-layout-"));
+  const root = mkdtempSync(join(tmpdir(), "sumdoor-supabase-layout-"));
   try {
     cpSync(PACKAGE, root, {
       recursive: true,
@@ -507,7 +565,7 @@ describe("supabase layout", () => {
     [
       "a password in a migration",
       ROLES,
-      (s) => `${s}\nalter role nech_api password 'x';\n`,
+      (s) => `${s}\nalter role sumdoor_api password 'x';\n`,
       "roles_grants.sql: mentions a password",
     ],
     [
@@ -535,16 +593,16 @@ describe("supabase layout", () => {
       "creates pgtap, which is test-only",
     ],
     [
-      "nech_jobs's local password dropped from the seed",
+      "sumdoor_jobs's local password dropped from the seed",
       "supabase/seed.sql",
-      (s) => s.replace("alter role nech_jobs password 'nech_jobs';", ""),
-      "nech_jobs does not get its local password",
+      (s) => s.replace("alter role sumdoor_jobs password 'sumdoor_jobs';", ""),
+      "sumdoor_jobs does not get its local password",
     ],
     [
-      "a password for the login-less nech_service",
+      "a password for the login-less sumdoor_service",
       "supabase/seed.sql",
-      (s) => `${s}alter role nech_service password 'nech_service';\n`,
-      "nech_service gets a password",
+      (s) => `${s}alter role sumdoor_service password 'sumdoor_service';\n`,
+      "sumdoor_service gets a password",
     ],
     [
       "a schema declared in schemas/ with no migration",

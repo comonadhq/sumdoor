@@ -1,4 +1,4 @@
-app = "nech-api-pr-preview"
+app = "sumdoor-api-pr-preview"
 primary_region = "lhr"
 
 [build]

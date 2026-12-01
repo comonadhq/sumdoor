@@ -3,7 +3,7 @@ import { z } from "zod";
 
 export const SignInEmail = z.string().trim().pipe(z.email());
 
-const COOKIE = "nech-sign-in-email";
+const COOKIE = "sumdoor-sign-in-email";
 
 export async function rememberSignInEmail(email: string): Promise<void> {
   (await cookies()).set(COOKIE, email, { httpOnly: true, path: "/", sameSite: "lax" });

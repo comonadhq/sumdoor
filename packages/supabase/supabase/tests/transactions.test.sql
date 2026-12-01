@@ -2,8 +2,8 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = extensions, public;
-grant usage on schema extensions to nech_api;
-grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
+grant usage on schema extensions to sumdoor_api;
+grant sumdoor_api, sumdoor_service, sumdoor_jobs to postgres with set true, inherit false;
 
 select plan(118);
 
@@ -38,7 +38,7 @@ select results_eq(
     ('id', 'the Transaction id; the rows that hang off the Transaction reference it, and it breaks ties in the list order'),
     ('space_id', 'the Space that owns the row; the RLS key'),
     ('account_id', 'the Account the money moved on; with provider_txn_id the identity of a Provider row (I4)'),
-    ('provider_txn_id', 'the Provider id of the Transaction; null on a row the User, an import or Nech created'),
+    ('provider_txn_id', 'the Provider id of the Transaction; null on a row the User, an import or Sumdoor created'),
     ('provider_bank_ref', 'the reference the bank itself gave the Transaction, where the Institution declares it; dedup tier 1.5'),
     ('pending_provider_id', 'the Provider id of the pending Transaction this row replaces; it carries the edits of the User from the pending row to the posted one (dedup tier 2)'),
     ('fingerprint', 'a hash of Account, amount, currency and normalised description; it finds the same Transaction across an import and a sync (dedup tier 4)'),
@@ -53,7 +53,7 @@ select results_eq(
     ('fx_rate_date', 'the date of the rate the snapshot used'),
     ('original_amount_minor', 'the amount in the foreign currency the payment was made in, as the Provider reports it; kept to show the card-side amount and to compute the implied fee against the mid rate'),
     ('original_currency', 'the currency of original_amount_minor'),
-    ('status', 'where the row is in its life: pending or posted as the Provider reports; left out of every report and Envelope by the User, who still sees the row in the list, or by Nech when the window of a pending row closes with no successor, where removed_at takes the row out of the list as well; or held for review because its amount could not be reconciled to the Account currency'),
+    ('status', 'where the row is in its life: pending or posted as the Provider reports; left out of every report and Envelope by the User, who still sees the row in the list, or by Sumdoor when the window of a pending row closes with no successor, where removed_at takes the row out of the list as well; or held for review because its amount could not be reconciled to the Account currency'),
     ('kind', 'the structural nature of the row; Transfer kinds never count as spend or income (I3)'),
     ('flow_type', 'the Sankey band the Flow type precedence derived for the row'),
     ('flow_type_override', 'the Flow type the User chose for this row; it ends the precedence'),
@@ -79,7 +79,7 @@ select results_eq(
     ('removed_at', 'when the row was taken out of the ledger with no row replacing it; a row with it set is absent from every list, search and report and is never deleted, and clearing it puts the row back as it was'),
     ('locked_fields', 'the columns the User edited; sync, enrichment, Rules and merge never overwrite them (I5)'),
     ('splits_stale', 'true when the amount changed between the pending and the posted row; the row waits in the review queue and is not merged automatically (I1)'),
-    ('synthetic', 'true for a row Nech created (a one-sided Transfer mirror, a loan interest accrual); it counts in reports and never in Provider reconciliation or dedup tiers 1 to 4'),
+    ('synthetic', 'true for a row Sumdoor created (a one-sided Transfer mirror, a loan interest accrual); it counts in reports and never in Provider reconciliation or dedup tiers 1 to 4'),
     ('notes', 'the note the User wrote on the Transaction'),
     ('manual', 'true when the User added the Transaction by hand'),
     ('import_batch_id', 'the Import batch that brought the row in; undo and rollup rebuilds key on it')
@@ -173,10 +173,10 @@ select ok(
 );
 select is(
   (select coalesce(array_agg(r order by r), '{}')
-   from unnest(array['anon','authenticated','nech_api','nech_service','nech_jobs']) r
+   from unnest(array['anon','authenticated','sumdoor_api','sumdoor_service','sumdoor_jobs']) r
    where has_function_privilege(r, 'util.generate_transactions_fts(text,text,text)'::regprocedure, 'EXECUTE')),
-  array['authenticated', 'nech_jobs', 'nech_service'],
-  'util.generate_transactions_fts EXECUTE granted to authenticated, nech_jobs and nech_service, never anon or nech_api'
+  array['authenticated', 'sumdoor_jobs', 'sumdoor_service'],
+  'util.generate_transactions_fts EXECUTE granted to authenticated, sumdoor_jobs and sumdoor_service, never anon or sumdoor_api'
 );
 select is(
   util.generate_transactions_fts('RAW Café', 'The Crème', 'Counterparty Élan'),
@@ -202,21 +202,21 @@ select ok(
 
 select is(
   (select array_agg(r || ':' || p order by r, p)
-   from unnest(array['anon','authenticated','nech_api','nech_service','nech_jobs']) r,
+   from unnest(array['anon','authenticated','sumdoor_api','sumdoor_service','sumdoor_jobs']) r,
         unnest(array['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER']) p
    where has_table_privilege(r, 'public.transactions', p)),
   array[
     'authenticated:INSERT', 'authenticated:SELECT', 'authenticated:UPDATE',
-    'nech_jobs:DELETE', 'nech_jobs:INSERT', 'nech_jobs:SELECT', 'nech_jobs:UPDATE',
-    'nech_service:DELETE', 'nech_service:INSERT', 'nech_service:SELECT', 'nech_service:UPDATE'
+    'sumdoor_jobs:DELETE', 'sumdoor_jobs:INSERT', 'sumdoor_jobs:SELECT', 'sumdoor_jobs:UPDATE',
+    'sumdoor_service:DELETE', 'sumdoor_service:INSERT', 'sumdoor_service:SELECT', 'sumdoor_service:UPDATE'
   ],
-  'I4_provider_identity: authenticated holds SELECT/INSERT/UPDATE only (no DELETE); nech_service and nech_jobs hold full DML; anon and nech_api hold none'
+  'I4_provider_identity: authenticated holds SELECT/INSERT/UPDATE only (no DELETE); sumdoor_service and sumdoor_jobs hold full DML; anon and sumdoor_api hold none'
 );
 
 insert into auth.users (id, email) values
-  ('11111111-1111-4111-8111-111111111111', 'txn-owner@test.nech.localhost'),
-  ('22222222-2222-4222-8222-222222222222', 'txn-other@test.nech.localhost'),
-  ('33333333-3333-4333-8333-333333333333', 'txn-cascade@test.nech.localhost');
+  ('11111111-1111-4111-8111-111111111111', 'txn-owner@test.sumdoor.localhost'),
+  ('22222222-2222-4222-8222-222222222222', 'txn-other@test.sumdoor.localhost'),
+  ('33333333-3333-4333-8333-333333333333', 'txn-cascade@test.sumdoor.localhost');
 
 create temporary table txn_actor on commit drop as
   select case s.owner_id
@@ -378,11 +378,11 @@ select throws_ok('select * from public.transactions', '42501', null, 'anon is re
 select throws_ok($$ select util.generate_transactions_fts('a', 'b', 'c') $$, '42501', null, 'anon cannot call util.generate_transactions_fts');
 reset role;
 
-set local role nech_api;
-select throws_ok('select * from public.transactions', '42501', null, 'nech_api without role switch is refused on transactions');
+set local role sumdoor_api;
+select throws_ok('select * from public.transactions', '42501', null, 'sumdoor_api without role switch is refused on transactions');
 reset role;
 
-set local role nech_service;
+set local role sumdoor_service;
 select lives_ok(
   $$ insert into public.transactions (id, space_id, account_id, booked_date, amount_minor, currency, status, category_id)
      select 'aaaaaaaa-4010-4000-8000-000000000010', space_id, 'aaaaaaaa-2000-4000-8000-000000000001',
@@ -391,23 +391,23 @@ select lives_ok(
      update public.transactions set category_id = 'aaaaaaaa-3000-4000-8000-000000000001', notes = 'Svc'
      where id = 'aaaaaaaa-4010-4000-8000-000000000010';
      delete from public.transactions where id = 'aaaaaaaa-4010-4000-8000-000000000010' $$,
-  'nech_service holds SELECT, INSERT, UPDATE and DELETE on transactions and accepts global and own-Space Categories'
+  'sumdoor_service holds SELECT, INSERT, UPDATE and DELETE on transactions and accepts global and own-Space Categories'
 );
 select throws_ok(
   $$ insert into public.transactions (space_id, account_id, booked_date, amount_minor, currency, status, category_id)
      select space_id, 'aaaaaaaa-2000-4000-8000-000000000001', date '2026-10-05', -100, 'GBP', 'posted',
             'bbbbbbbb-3000-4000-8000-000000000001'
      from txn_actor where who = 'owner' $$,
-  '23514', null, 'Category lineage as nech_service (RLS-bypass role): another Space''s Category refused on INSERT (23514)'
+  '23514', null, 'Category lineage as sumdoor_service (RLS-bypass role): another Space''s Category refused on INSERT (23514)'
 );
 select throws_ok(
   $$ update public.transactions set category_id = 'bbbbbbbb-3000-4000-8000-000000000001'
      where id = 'aaaaaaaa-4000-4000-8000-000000000001' $$,
-  '23514', null, 'Category lineage as nech_service (RLS-bypass role): another Space''s Category refused on UPDATE (23514)'
+  '23514', null, 'Category lineage as sumdoor_service (RLS-bypass role): another Space''s Category refused on UPDATE (23514)'
 );
 reset role;
 
-set local role nech_jobs;
+set local role sumdoor_jobs;
 select lives_ok(
   $$ insert into public.transactions (id, space_id, account_id, booked_date, amount_minor, currency, status)
      select 'aaaaaaaa-4011-4000-8000-000000000011', space_id, 'aaaaaaaa-2000-4000-8000-000000000001',
@@ -415,7 +415,7 @@ select lives_ok(
      from txn_actor where who = 'owner';
      update public.transactions set notes = 'Jobs' where id = 'aaaaaaaa-4011-4000-8000-000000000011';
      delete from public.transactions where id = 'aaaaaaaa-4011-4000-8000-000000000011' $$,
-  'nech_jobs holds SELECT, INSERT, UPDATE and DELETE on transactions'
+  'sumdoor_jobs holds SELECT, INSERT, UPDATE and DELETE on transactions'
 );
 reset role;
 

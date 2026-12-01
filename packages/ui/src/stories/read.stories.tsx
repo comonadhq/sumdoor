@@ -62,7 +62,7 @@ const STATES: readonly { readonly title: string; readonly read: Read<number> }[]
     },
   },
   { title: "Empty", read: { state: "empty" } },
-  { title: "Error", read: { state: "error", requestId: "req_01JNECH99" } },
+  { title: "Error", read: { state: "error", requestId: "req_01JSUMDOOR99" } },
   { title: "Ready", read: { state: "ready", value: 245000 } },
 ];
 

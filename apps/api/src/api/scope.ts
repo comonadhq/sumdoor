@@ -1,4 +1,4 @@
-import type { Scope } from "@nech/permissions/scopes";
+import type { Scope } from "@sumdoor/permissions/scopes";
 import { doorError } from "./errors";
 import type { SpacePrincipal } from "./resolve-principal";
 

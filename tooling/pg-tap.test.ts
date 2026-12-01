@@ -41,7 +41,7 @@ type Scenario = {
 };
 
 function fixture(scenario: Scenario = {}) {
-  const root = mkdtempSync(join(tmpdir(), "nech-pgtap-target-"));
+  const root = mkdtempSync(join(tmpdir(), "sumdoor-pgtap-target-"));
   try {
     const pkg = join(root, "packages/supabase");
     const bin = join(root, "bin");
@@ -82,7 +82,7 @@ else if (process.env.PGTAP_EXIT) process.exit(Number(process.env.PGTAP_EXIT));
         ...process.env,
         PATH: `${bin}:${process.env.PATH ?? ""}`,
         CI: scenario.ci ? "true" : "false",
-        NECH_STACK_LANE: scenario.lane,
+        SUMDOOR_STACK_LANE: scenario.lane,
         PGTAP_TRACE: traceFile,
         PGTAP_SIGNAL: scenario.outcome?.kind === "signal" ? "1" : "",
         PGTAP_EXIT: scenario.outcome?.kind === "exit" ? String(scenario.outcome.code) : "",
@@ -137,14 +137,14 @@ describe("the root pgTAP leg", () => {
   test("an unconfigured local worktree refuses before calling Supabase [control:B03-refuse]", () => {
     const result = fixture();
     expect(result.exit).toBe(1);
-    expect(result.stderr).toContain("NECH_STACK_LANE");
+    expect(result.stderr).toContain("SUMDOOR_STACK_LANE");
     expect(result.trace).toBeNull();
   });
 
   test("an invalid lane refuses before choosing a project", () => {
     const result = fixture({ lane: "default" });
     expect(result.exit).toBe(1);
-    expect(result.stderr).toContain("NECH_STACK_LANE");
+    expect(result.stderr).toContain("SUMDOOR_STACK_LANE");
     expect(result.trace).toBeNull();
   });
 

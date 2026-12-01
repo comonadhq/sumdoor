@@ -42,7 +42,7 @@ BeginCreateKey(actor, aal) ==
   /\ aal = "aal2"
   /\ keyState = "none"
   /\ txOpen' = TRUE
-  /\ txRole' = "nech_service"
+  /\ txRole' = "sumdoor_service"
   /\ txAal' = aal
   /\ txHasWrite' = TRUE
   /\ txAudited' = FALSE
@@ -124,7 +124,7 @@ Spec == Init /\ [][Next]_vars
 
 TypeOK ==
   /\ txOpen \in BOOLEAN
-  /\ txRole \in {"none", "nech_service"}
+  /\ txRole \in {"none", "sumdoor_service"}
   /\ txAal \in {"aal1", "aal2"}
   /\ txHasWrite \in BOOLEAN
   /\ txAudited \in BOOLEAN

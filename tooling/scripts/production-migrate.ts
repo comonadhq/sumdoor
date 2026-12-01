@@ -1,6 +1,6 @@
 import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { loadBundledSupabaseCa, REPO_SUPABASE_CA_PATH } from "@nech/db/supabase-ca";
+import { loadBundledSupabaseCa, REPO_SUPABASE_CA_PATH } from "@sumdoor/db/supabase-ca";
 import postgres from "postgres";
 
 const MIGRATION_FILE_RE = /^(\d{14})_.*\.sql$/;
@@ -299,17 +299,17 @@ async function runSupabase(
 
 export async function syncRuntimeRolePasswords(params: {
   readonly dbUrl: string;
-  readonly nechApiPassword: string;
-  readonly nechJobsPassword: string;
+  readonly sumdoorApiPassword: string;
+  readonly sumdoorJobsPassword: string;
   readonly sslCa?: string;
 }): Promise<void> {
-  if (params.nechApiPassword === "" || params.nechJobsPassword === "") {
-    throw new Error("NECH_API_DB_PASSWORD and NECH_JOBS_DB_PASSWORD must both be non-empty");
+  if (params.sumdoorApiPassword === "" || params.sumdoorJobsPassword === "") {
+    throw new Error("SUMDOOR_API_DB_PASSWORD and SUMDOOR_JOBS_DB_PASSWORD must both be non-empty");
   }
   const clientUrl = buildVerifyFullDbUrl(params.dbUrl);
   const secrets = collectSecrets(
     [params.dbUrl, clientUrl],
-    [params.nechApiPassword, params.nechJobsPassword],
+    [params.sumdoorApiPassword, params.sumdoorJobsPassword],
   );
   const ca = params.sslCa ?? loadBundledSupabaseCa();
   let sql: postgres.Sql | undefined;
@@ -321,13 +321,13 @@ export async function syncRuntimeRolePasswords(params: {
       connect_timeout: 15,
     });
     await sql.begin(async (tx) => {
-      await tx`select set_config('app.pw_api', ${params.nechApiPassword}, true)`;
-      await tx`select set_config('app.pw_jobs', ${params.nechJobsPassword}, true)`;
+      await tx`select set_config('app.pw_api', ${params.sumdoorApiPassword}, true)`;
+      await tx`select set_config('app.pw_jobs', ${params.sumdoorJobsPassword}, true)`;
       await tx`
         do $$
         begin
-          execute format('alter role nech_api with password %L', current_setting('app.pw_api'));
-          execute format('alter role nech_jobs with password %L', current_setting('app.pw_jobs'));
+          execute format('alter role sumdoor_api with password %L', current_setting('app.pw_api'));
+          execute format('alter role sumdoor_jobs with password %L', current_setting('app.pw_jobs'));
         end
         $$
       `;
@@ -345,13 +345,13 @@ async function migrateOneTarget(params: {
   readonly dbUrl: string;
   readonly supabaseWorkdir: string;
   readonly repoVersions: readonly string[];
-  readonly nechApiPassword: string;
-  readonly nechJobsPassword: string;
+  readonly sumdoorApiPassword: string;
+  readonly sumdoorJobsPassword: string;
 }): Promise<void> {
   const cliDbUrl = buildVerifyFullDbUrl(params.dbUrl, REPO_SUPABASE_CA_PATH);
   const secrets = collectSecrets(
     [params.dbUrl, cliDbUrl],
-    [params.nechApiPassword, params.nechJobsPassword],
+    [params.sumdoorApiPassword, params.sumdoorJobsPassword],
   );
   const caPem = readFileSync(REPO_SUPABASE_CA_PATH, "utf8");
 
@@ -391,11 +391,13 @@ async function migrateOneTarget(params: {
     `migrate[${params.label}]: read-back ok (${comparison.count}/${comparison.count} versions matched, 0 remote-only)\n`,
   );
 
-  process.stdout.write(`migrate[${params.label}]: syncing nech_api and nech_jobs passwords\n`);
+  process.stdout.write(
+    `migrate[${params.label}]: syncing sumdoor_api and sumdoor_jobs passwords\n`,
+  );
   await syncRuntimeRolePasswords({
     dbUrl: params.dbUrl,
-    nechApiPassword: params.nechApiPassword,
-    nechJobsPassword: params.nechJobsPassword,
+    sumdoorApiPassword: params.sumdoorApiPassword,
+    sumdoorJobsPassword: params.sumdoorJobsPassword,
     sslCa: caPem,
   });
   process.stdout.write(`migrate[${params.label}]: done\n`);
@@ -407,11 +409,11 @@ if (import.meta.main) {
   const migrationsDir = join(supabaseWorkdir, "supabase/migrations");
   const stagingUrl = process.env.SUPABASE_STAGING_DB_URL?.trim() ?? "";
   const prodUrl = process.env.SUPABASE_DB_URL?.trim() ?? "";
-  const apiPw = process.env.NECH_API_DB_PASSWORD?.trim() ?? "";
-  const jobsPw = process.env.NECH_JOBS_DB_PASSWORD?.trim() ?? "";
+  const apiPw = process.env.SUMDOOR_API_DB_PASSWORD?.trim() ?? "";
+  const jobsPw = process.env.SUMDOOR_JOBS_DB_PASSWORD?.trim() ?? "";
   if (stagingUrl === "" || prodUrl === "" || apiPw === "" || jobsPw === "") {
     process.stderr.write(
-      "production-migrate: SUPABASE_STAGING_DB_URL, SUPABASE_DB_URL, NECH_API_DB_PASSWORD and NECH_JOBS_DB_PASSWORD are required\n",
+      "production-migrate: SUPABASE_STAGING_DB_URL, SUPABASE_DB_URL, SUMDOOR_API_DB_PASSWORD and SUMDOOR_JOBS_DB_PASSWORD are required\n",
     );
     process.exit(2);
   }
@@ -427,16 +429,16 @@ if (import.meta.main) {
       dbUrl: stagingUrl,
       supabaseWorkdir,
       repoVersions,
-      nechApiPassword: apiPw,
-      nechJobsPassword: jobsPw,
+      sumdoorApiPassword: apiPw,
+      sumdoorJobsPassword: jobsPw,
     });
     await migrateOneTarget({
       label: "production",
       dbUrl: prodUrl,
       supabaseWorkdir,
       repoVersions,
-      nechApiPassword: apiPw,
-      nechJobsPassword: jobsPw,
+      sumdoorApiPassword: apiPw,
+      sumdoorJobsPassword: jobsPw,
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);

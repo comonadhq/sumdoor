@@ -1,6 +1,6 @@
-import openapi from "@nech/api/openapi.json";
-import type { AppRouter } from "@nech/api/trpc";
-import { createServerSupabase } from "@nech/supabase/clients/server";
+import openapi from "@sumdoor/api/openapi.json";
+import type { AppRouter } from "@sumdoor/api/trpc";
+import { createServerSupabase } from "@sumdoor/supabase/clients/server";
 import {
   dehydrate,
   type FetchQueryOptions,

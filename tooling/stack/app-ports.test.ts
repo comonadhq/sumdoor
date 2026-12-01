@@ -39,7 +39,7 @@ const CASES = (["website", "dashboard", "docs"] as const).flatMap((app) =>
 describe("the dev and start scripts of the three Next apps [control:V-docs-port]", () => {
   let dir: string;
   beforeEach(() => {
-    dir = realpathSync(mkdtempSync(join(tmpdir(), "nech-app-ports-")));
+    dir = realpathSync(mkdtempSync(join(tmpdir(), "sumdoor-app-ports-")));
     mkdirSync(join(dir, "bin"));
     writeFileSync(join(dir, "bin/next"), FAKE_NEXT);
     chmodSync(join(dir, "bin/next"), 0o755);

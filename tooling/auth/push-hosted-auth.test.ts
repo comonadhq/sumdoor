@@ -115,7 +115,7 @@ describe("tooling/auth/push-hosted-auth.ts", () => {
   });
 
   test("loadDesiredHostedAuth safely refuses directory content_path and symlinks without throwing", () => {
-    const tempRoot = mkdtempSync(join(tmpdir(), "nech-hosted-auth-"));
+    const tempRoot = mkdtempSync(join(tmpdir(), "sumdoor-hosted-auth-"));
     try {
       const supaDir = join(tempRoot, "packages/supabase/supabase");
       const tmplDir = join(supaDir, "templates");
@@ -131,13 +131,13 @@ describe("tooling/auth/push-hosted-auth.ts", () => {
             "otp_length = 6",
             "otp_expiry = 3600",
             "[auth.email.template.magic_link]",
-            'subject = "Your Nech sign-in code"',
+            'subject = "Your Sumdoor sign-in code"',
             `content_path = ${JSON.stringify(magicPath)}`,
             "[auth.email.template.email_change]",
-            'subject = "Your code to change your Nech email address"',
+            'subject = "Your code to change your Sumdoor email address"',
             'content_path = "./supabase/templates/email_change.html"',
             "[auth.email.template.reauthentication]",
-            'subject = "Your Nech confirmation code"',
+            'subject = "Your Sumdoor confirmation code"',
             'content_path = "./supabase/templates/reauthentication.html"',
           ].join("\n"),
         );
@@ -257,7 +257,7 @@ describe("tooling/auth/push-hosted-auth.ts", () => {
   });
 
   test("--apply against a wrong site_url exits 2 with nothing written", async () => {
-    remoteAuth.site_url = "https://app.nech.localhost";
+    remoteAuth.site_url = "https://app.sumdoor.localhost";
     const outcome = await runPushHostedAuth({
       ref: "nkloldnzhxtjtptpepnu",
       apply: true,
@@ -266,7 +266,7 @@ describe("tooling/auth/push-hosted-auth.ts", () => {
       apiBaseUrl: baseUrl,
     });
     expect(outcome.exitCode).toBe(2);
-    expect(outcome.stderr).toContain("https://app.nech.localhost");
+    expect(outcome.stderr).toContain("https://app.sumdoor.localhost");
     expect(outcome.stderr).toContain(EXPECTED_SITE_URL);
     expect(requests.filter((r) => r.method === "PATCH")).toHaveLength(0);
   });

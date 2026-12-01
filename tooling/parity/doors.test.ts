@@ -2,8 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { CliCommandEntry } from "@nech/cli/commands";
-import type { PortalOnlyRow } from "@nech/permissions/portal-only";
+import type { CliCommandEntry } from "@sumdoor/cli/commands";
+import type { PortalOnlyRow } from "@sumdoor/permissions/portal-only";
 import {
   checkCurrentTree,
   evaluateCurrentTree,
@@ -176,7 +176,7 @@ describe("[control:B05-PARITY-DOORS] strict four-door parity gate (ADR 0006 D7, 
   });
 
   test("checkCurrentTree flags 0-byte report/opt-outs snapshots and reports missing commands.json without throwing", () => {
-    const dir = mkdtempSync(join(tmpdir(), "nech-parity-empty-"));
+    const dir = mkdtempSync(join(tmpdir(), "sumdoor-parity-empty-"));
     try {
       const emptyReport = join(dir, "report.md");
       const emptyOptOuts = join(dir, "opt-outs.snapshot.json");

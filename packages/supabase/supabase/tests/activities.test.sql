@@ -2,8 +2,8 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = extensions, public;
-grant usage on schema extensions to nech_api;
-grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
+grant usage on schema extensions to sumdoor_api;
+grant sumdoor_api, sumdoor_service, sumdoor_jobs to postgres with set true, inherit false;
 
 select plan(80);
 
@@ -33,7 +33,7 @@ select results_eq(
     ('type', 'the activity type from the registry, as the Activity column of domain/events.md gives it for the event'),
     ('band', 'notify for a notice the User sees, audit for history with undo'),
     ('priority', 'the rank of the Activity: 1 to 3 on the notify band, 4 to 10 on the audit band'),
-    ('actor_kind', 'who caused it: the User, an agent, a Platform Admin shown as Nech, or the system'),
+    ('actor_kind', 'who caused it: the User, an agent, a Platform Admin shown as Sumdoor, or the system'),
     ('actor_id', 'the User who acted, or for whom an agent acted; null for a Platform Admin action and for the system, so no employee is named on a row a User can read'),
     ('door', 'the way the change came in, as the event''s envelope gives it; null when it gives none'),
     ('payload', 'ids and the values a consumer or the notice text needs; never a provider token or personal data'),
@@ -56,7 +56,7 @@ select is(
 
 create function pg_temp.holdings(tbl regclass) returns text[] language sql as $$
   select coalesce(array_agg(r || ':' || p order by r, p), '{}')
-  from unnest(array['anon','authenticated','nech_api','nech_service','nech_jobs']) r,
+  from unnest(array['anon','authenticated','sumdoor_api','sumdoor_service','sumdoor_jobs']) r,
        unnest(array['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER']) p
   where case when p in ('SELECT', 'INSERT', 'UPDATE', 'REFERENCES')
              then has_any_column_privilege(r, tbl, p)
@@ -67,10 +67,10 @@ select is(
   pg_temp.holdings('public.activities'),
   array[
     'authenticated:INSERT', 'authenticated:SELECT', 'authenticated:UPDATE',
-    'nech_jobs:INSERT', 'nech_jobs:SELECT',
-    'nech_service:INSERT', 'nech_service:SELECT'
+    'sumdoor_jobs:INSERT', 'sumdoor_jobs:SELECT',
+    'sumdoor_service:INSERT', 'sumdoor_service:SELECT'
   ],
-  'activities grants SELECT and INSERT to authenticated, nech_service and nech_jobs, UPDATE only on authenticated (status), and DELETE to no runtime role'
+  'activities grants SELECT and INSERT to authenticated, sumdoor_service and sumdoor_jobs, UPDATE only on authenticated (status), and DELETE to no runtime role'
 );
 
 select results_eq(
@@ -90,8 +90,8 @@ select ok(
 );
 
 insert into auth.users (id, email) values
-  ('81111111-1111-4111-8111-111111111111', 'act-a@test.nech.localhost'),
-  ('82222222-2222-4222-8222-222222222222', 'act-b@test.nech.localhost');
+  ('81111111-1111-4111-8111-111111111111', 'act-a@test.sumdoor.localhost'),
+  ('82222222-2222-4222-8222-222222222222', 'act-b@test.sumdoor.localhost');
 
 create temporary table p on commit drop as
   select case s.owner_id when '81111111-1111-4111-8111-111111111111' then 'a' else 'b' end as who,
@@ -334,25 +334,25 @@ select throws_ok('select count(*) from public.activities', '42501', null,
   'space_isolation_activities: anon cannot read activities');
 reset role;
 
-set local role nech_service;
+set local role sumdoor_service;
 select throws_ok(
   $$ update public.activities set status = 'unread' where id = '83000000-0000-4000-8000-000000000002' $$,
-  '42501', null, 'nech_service cannot update audit-band row (42501)'
+  '42501', null, 'sumdoor_service cannot update audit-band row (42501)'
 );
 select throws_ok(
   $$ delete from public.activities where id = '83000000-0000-4000-8000-000000000002' $$,
-  '42501', null, 'nech_service cannot delete audit-band row (42501)'
+  '42501', null, 'sumdoor_service cannot delete audit-band row (42501)'
 );
 reset role;
 
-set local role nech_jobs;
+set local role sumdoor_jobs;
 select throws_ok(
   $$ update public.activities set status = 'unread' where id = '83000000-0000-4000-8000-000000000002' $$,
-  '42501', null, 'nech_jobs cannot update audit-band row (42501)'
+  '42501', null, 'sumdoor_jobs cannot update audit-band row (42501)'
 );
 select throws_ok(
   $$ delete from public.activities where id = '83000000-0000-4000-8000-000000000002' $$,
-  '42501', null, 'nech_jobs cannot delete audit-band row (42501)'
+  '42501', null, 'sumdoor_jobs cannot delete audit-band row (42501)'
 );
 reset role;
 
