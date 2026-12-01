@@ -321,6 +321,12 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `tooling/toolchain.test.ts` is their compiled typed witness.
 > They use structural equality and introduce no custom composition, functor, or monad.
 
+> **Note 2026-11-30, B04/S4 — Production release workflow, hosted migration runner, and Supabase CA TLS verification.**
+> Source: B04/S4, #193 and `formal/b04-production-workflow/contract.md`.
+> `compareMigrationVersions`, `parseMigrationList`, `buildVerifyFullDbUrl`, and `redactDbSecrets` are pure functions without I/O effects, while `resolveDatabaseSsl` loads the bundled CA file from disk on `verify-full` and `verify-ca` when no `sslCa` override is passed.
+> `tooling/scripts/production-migrate.test.ts` is the compiled typed witness for the pure migration helpers, and `packages/db/src/client.test.ts` covers `resolveDatabaseSsl`.
+> They use structural equality and introduce no custom composition, functor, or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -468,6 +474,12 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > `checkHostedWorkflows` corresponds to `AdmitHosted` and `RejectOther`, preserving `AdmittedJobIsHosted` while rolling `.github/workflows/check.yml` and `.astack/actions/proof/action.yml` back to GitHub-hosted `ubuntu-latest` runners.
 > `formal/github-hosted-runner/HostedRunner.tla`, `formal/github-hosted-runner/HostedRunner.cfg`, and `formal/github-hosted-runner/spec-drift.json` record the finite correspondence and controls.
 > ADR 0010 D4 governs the gate proof record.
+
+> **Note 2026-11-30, B04/S4 — Production release workflow, hosted migration runner, and Supabase CA TLS verification.**
+> Source: B04/S4, #193 and `formal/b04-production-workflow/contract.md`.
+> `compareMigrationVersions` and `resolveDatabaseSsl` correspond to `PushMigrateStagingFails`, `PushMigrateAndDeployOk`, `DispatchMigratePrOk`, and `PushCodeNoMigrationDeployOk`, and preserve `DocsOnlyNeverDeploys`, `ProdNeverMigratesWithoutStagingReadback`, `DispatchNeverDeploys`, `DeployRequiresGreenGatesAndMain`, and `SecretsNeverLeak`.
+> `formal/b04-production-workflow/ProductionPipeline.tla`, `formal/b04-production-workflow/ProductionPipeline.cfg`, and `formal/b04-production-workflow/spec-drift.json` record the finite correspondence and controls.
+> ADR 0005 D5 and D8 govern the single CI migration runner, release order, and direct IPv6 TLS database verification; §D4 above ratified that record, which stays Proposed.
 
 The candidate and input comparisons represent evidence drift.
 The before and after inventories represent the preservation duty of §D6.

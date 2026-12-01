@@ -1,0 +1,697 @@
+# Production release pipeline (B04/S4, ADR 0005 D5, docs/DEPLOYMENT.md §3–§4).
+# Runs on pushes to main and on safe-merge.sh's workflow_dispatch(migrate_pr=<pr>).
+# Concurrency queues runs and never cancels an in-flight migration or deploy.
+name: production
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      migrate_pr:
+        description: "PR number whose packages/supabase/supabase/migrations/ safe-merge.sh migrates before squash"
+        required: false
+        type: string
+        default: ""
+
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  TURBO_TELEMETRY_DISABLED: "1"
+  NEXT_TELEMETRY_DISABLED: "1"
+  STORYBOOK_DISABLE_TELEMETRY: "1"
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      is_migrate_pr: ${{ steps.resolve.outputs.is_migrate_pr }}
+      migrations: ${{ steps.resolve.outputs.migrations }}
+      trigger: ${{ steps.resolve.outputs.trigger }}
+      api: ${{ steps.resolve.outputs.api }}
+      dashboard: ${{ steps.resolve.outputs.dashboard }}
+      website: ${{ steps.resolve.outputs.website }}
+      docs: ${{ steps.resolve.outputs.docs }}
+      any_deploy: ${{ steps.resolve.outputs.any_deploy }}
+    steps:
+      - name: assert main ref
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::production.yml must run from refs/heads/main (got $GITHUB_REF)"
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: ${{ github.event_name == 'push' }}
+        with:
+          fetch-depth: 0
+      # Diff cumulatively from the last successful production.yml push run on main so a pending
+      # push replaced by GitHub concurrency (or an earlier failed run) never drops a deploy.
+      - name: resolve cumulative diff base
+        id: diff_base
+        if: ${{ github.event_name == 'push' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          runs_json=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/production.yml/runs?branch=main&event=push&status=success&per_page=100")
+          best=""
+          while IFS= read -r sha; do
+            [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || continue
+            [ "$sha" = "$GITHUB_SHA" ] && continue
+            git merge-base --is-ancestor "$sha" "$GITHUB_SHA" 2>/dev/null || continue
+            if [ -z "$best" ] || git merge-base --is-ancestor "$best" "$sha" 2>/dev/null; then
+              best="$sha"
+            fi
+          done < <(jq -r '.workflow_runs[] | select(.path == ".github/workflows/production.yml" and .status == "completed" and .conclusion == "success") | .head_sha' <<<"$runs_json")
+          echo "base_sha=${best}" >> "$GITHUB_OUTPUT"
+      - name: filter changed paths
+        id: filter
+        if: ${{ github.event_name == 'push' }}
+        uses: dorny/paths-filter@de90cc6fb38fc0963ad72b210f1f284cd68cea36 # v3.0.2
+        with:
+          base: ${{ steps.diff_base.outputs.base_sha }}
+          filters: |
+            migrations:
+              - 'packages/supabase/supabase/migrations/**'
+              - 'packages/db/certs/supabase-prod-ca-2021.crt'
+              - 'tooling/scripts/production-migrate.ts'
+              - '.github/workflows/production.yml'
+            trigger:
+              - 'apps/jobs/**'
+              - 'apps/api/src/services/**'
+              - 'packages/!(supabase)/**'
+              - 'package.json'
+              - 'bun.lock'
+              - 'turbo.json'
+              - '.github/workflows/production.yml'
+            api:
+              - 'apps/api/**'
+              - 'packages/!(supabase)/**'
+              - 'tooling/stubs/sharp/**'
+              - 'package.json'
+              - 'bun.lock'
+              - 'turbo.json'
+              - '.github/workflows/production.yml'
+            dashboard:
+              - 'apps/dashboard/**'
+              - 'packages/!(supabase)/**'
+              - 'packages/supabase/src/**'
+              - 'packages/supabase/package.json'
+              - 'packages/supabase/tsconfig.json'
+              - 'package.json'
+              - 'bun.lock'
+              - 'turbo.json'
+              - '.github/workflows/production.yml'
+            website:
+              - 'apps/website/**'
+              - 'packages/!(supabase)/**'
+              - 'package.json'
+              - 'bun.lock'
+              - 'turbo.json'
+              - '.github/workflows/production.yml'
+            docs:
+              - 'apps/docs/**'
+              - 'packages/!(supabase)/**'
+              - 'package.json'
+              - 'bun.lock'
+              - 'turbo.json'
+              - '.github/workflows/production.yml'
+      - name: resolve job outputs
+        id: resolve
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          MIGRATE_PR: ${{ inputs.migrate_pr }}
+          F_MIGRATIONS: ${{ steps.filter.outputs.migrations }}
+          F_TRIGGER: ${{ steps.filter.outputs.trigger }}
+          F_API: ${{ steps.filter.outputs.api }}
+          F_DASHBOARD: ${{ steps.filter.outputs.dashboard }}
+          F_WEBSITE: ${{ steps.filter.outputs.website }}
+          F_DOCS: ${{ steps.filter.outputs.docs }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            if ! [[ "$MIGRATE_PR" =~ ^[1-9][0-9]*$ ]]; then
+              echo "::error::workflow_dispatch requires a positive numeric migrate_pr input"
+              exit 1
+            fi
+            {
+              echo "is_migrate_pr=true"
+              echo "migrations=true"
+              echo "trigger=false"
+              echo "api=false"
+              echo "dashboard=false"
+              echo "website=false"
+              echo "docs=false"
+              echo "any_deploy=false"
+            } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          trigger_out="false"
+          if [ "${F_TRIGGER:-false}" = "true" ] && [ -d apps/jobs ]; then
+            trigger_out="true"
+          fi
+          migrations_out="${F_MIGRATIONS:-false}"
+          api_out="${F_API:-false}"
+          dashboard_out="${F_DASHBOARD:-false}"
+          website_out="${F_WEBSITE:-false}"
+          docs_out="${F_DOCS:-false}"
+
+          any_deploy="false"
+          if [ "$trigger_out" = "true" ] || [ "$api_out" = "true" ] || [ "$dashboard_out" = "true" ] || [ "$website_out" = "true" ] || [ "$docs_out" = "true" ]; then
+            any_deploy="true"
+          fi
+
+          {
+            echo "is_migrate_pr=false"
+            echo "migrations=$migrations_out"
+            echo "trigger=$trigger_out"
+            echo "api=$api_out"
+            echo "dashboard=$dashboard_out"
+            echo "website=$website_out"
+            echo "docs=$docs_out"
+            echo "any_deploy=$any_deploy"
+          } >> "$GITHUB_OUTPUT"
+
+  gates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    needs: [changes]
+    permissions:
+      contents: read
+      actions: read
+    if: >-
+      ${{
+        !failure() && !cancelled() && (
+          needs.changes.outputs.is_migrate_pr == 'true' ||
+          needs.changes.outputs.migrations == 'true' ||
+          needs.changes.outputs.any_deploy == 'true'
+        )
+      }}
+    steps:
+      - name: check exact-tree check workflow status
+        id: check_status
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          run_id=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs?head_sha=${GITHUB_SHA}&per_page=100" \
+            --jq '.workflow_runs[] | select(.path == ".github/workflows/check.yml" and .head_sha == "'"${GITHUB_SHA}"'" and .status == "completed" and .conclusion == "success") | .id' \
+            | head -n 1 || true)
+          already_green="false"
+          if [ -n "$run_id" ]; then
+            job_ok=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${run_id}/jobs?per_page=100" \
+              --jq '.jobs[] | select(.name == "check" and .status == "completed" and .conclusion == "success") | .id' \
+              | head -n 1 || true)
+            if [ -n "$job_ok" ]; then
+              already_green="true"
+              echo "check.yml run ${run_id} already passed for exact SHA ${GITHUB_SHA}"
+            fi
+          fi
+          echo "already_green=${already_green}" >> "$GITHUB_OUTPUT"
+          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ] && [ "${already_green}" != "true" ]; then
+            echo "::error::workflow_dispatch requires a green check.yml run on main (${GITHUB_SHA})"
+            exit 1
+          fi
+
+      # Exact-tree fallback: matches check.yml preparation and gates as on main when B04/S4 starts
+      # (B04/S4b moves this job onto B03/S3's shared setup action and makes workflow-parity strict).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: ${{ steps.check_status.outputs.already_green == 'false' }}
+        with:
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        if: ${{ steps.check_status.outputs.already_green == 'false' }}
+        with:
+          bun-version-file: package.json
+      - if: ${{ steps.check_status.outputs.already_green == 'false' }}
+        run: bun install --frozen-lockfile
+      - name: typecheck
+        if: ${{ !cancelled() && steps.check_status.outputs.already_green == 'false' }}
+        run: bun run typecheck
+      - name: change-proof
+        if: ${{ !cancelled() && steps.check_status.outputs.already_green == 'false' && github.event_name == 'push' }}
+        uses: ./.github/actions/change-proof
+      - name: lint
+        if: ${{ !cancelled() && steps.check_status.outputs.already_green == 'false' }}
+        run: bun run lint
+      - name: test inventory
+        if: ${{ !cancelled() && steps.check_status.outputs.already_green == 'false' }}
+        run: |
+          ./node_modules/.bin/turbo run test --dry=json > "$RUNNER_TEMP/test-tasks.json"
+          : > "$RUNNER_TEMP/test-dirs"
+          for dir in $(jq -r '.tasks[].directory' "$RUNNER_TEMP/test-tasks.json"); do
+            if [ -n "$(jq -r '.scripts.test // empty' "$dir/package.json")" ]; then
+              echo "$dir" >> "$RUNNER_TEMP/test-dirs"
+            fi
+          done
+          status=0
+          if [ ! -s "$RUNNER_TEMP/test-dirs" ]; then
+            echo "::error::turbo test runs no task: no package declares a test script"
+            status=1
+          fi
+          git ls-files -- '*.test.ts' '*.test.tsx' '*.test.mts' '*.test.cts' '*.test.js' '*.test.jsx' '*.test.mjs' '*.test.cjs' \
+            '*_test.ts' '*_test.tsx' '*_test.mts' '*_test.cts' '*_test.js' '*_test.jsx' '*_test.mjs' '*_test.cjs' \
+            > "$RUNNER_TEMP/test-files"
+          while IFS= read -r file; do
+            covered=0
+            while IFS= read -r dir; do
+              case "$file" in "$dir"/*) covered=1 ;; esac
+            done < "$RUNNER_TEMP/test-dirs"
+            if [ "$covered" -eq 0 ]; then
+              echo "::error file=$file::$file is a test file no turbo test task runs: it is in no workspace package, or its package declares no test script"
+              status=1
+            fi
+          done < "$RUNNER_TEMP/test-files"
+          exit "$status"
+      - name: build
+        if: ${{ !cancelled() && steps.check_status.outputs.already_green == 'false' }}
+        run: bun run build
+      - name: storybook
+        if: ${{ !cancelled() && steps.check_status.outputs.already_green == 'false' }}
+        run: bun run storybook:build
+      - uses: supabase/setup-cli@45a513f8c64c0bc8e0e3dfe572b5c95be85f6359 # v3.0.1
+        if: ${{ !cancelled() && steps.check_status.outputs.already_green == 'false' }}
+        with:
+          version: 2.117.0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        if: ${{ !cancelled() && steps.check_status.outputs.already_green == 'false' }}
+        with:
+          bun-version-file: package.json
+      - name: supabase db start
+        if: ${{ !cancelled() && steps.check_status.outputs.already_green == 'false' }}
+        working-directory: packages/supabase
+        run: supabase db start
+      - name: supabase db reset
+        if: ${{ !cancelled() && steps.check_status.outputs.already_green == 'false' }}
+        working-directory: packages/supabase
+        run: supabase db reset
+      - name: test
+        if: ${{ !cancelled() && steps.check_status.outputs.already_green == 'false' }}
+        run: bun run test
+      - name: parity:doors
+        if: ${{ !cancelled() && steps.check_status.outputs.already_green == 'false' }}
+        run: bun run parity:doors
+      - name: contract
+        if: ${{ !cancelled() && steps.check_status.outputs.already_green == 'false' }}
+        run: bun test tooling/contract/mcp-handshake.test.ts
+      - name: runtime roles switch as designed
+        if: ${{ !cancelled() && steps.check_status.outputs.already_green == 'false' }}
+        run: |
+          psql "postgresql://nech_api:nech_api@127.0.0.1:54822/postgres" -v ON_ERROR_STOP=1 \
+            -c 'begin; set local role authenticated; commit;' \
+            -c 'begin; set local role nech_service; commit;'
+          jobs="postgresql://nech_jobs:nech_jobs@127.0.0.1:54822/postgres"
+          psql "$jobs" -v ON_ERROR_STOP=1 -c 'select 1' >/dev/null
+          if out=$(psql "$jobs" -v ON_ERROR_STOP=1 -c 'set role nech_service' 2>&1); then
+            echo "nech_jobs must not reach nech_service"; exit 1
+          fi
+          grep -q 'permission denied to set role "nech_service"' <<<"$out" || { echo "nech_jobs: unexpected failure: $out"; exit 1; }
+      - name: seed replays unchanged
+        if: ${{ !cancelled() && steps.check_status.outputs.already_green == 'false' }}
+        working-directory: packages/supabase
+        run: |
+          db="postgresql://postgres:postgres@127.0.0.1:54822/postgres"
+          state=$(cat <<'SQL'
+          select md5(coalesce(string_agg(line, E'\n' order by line), '')) from (
+            select 'auth.users ' || id || ' ' || email from auth.users
+            union all
+            select 'auth.identities ' || user_id || ' ' || provider || ' ' || provider_id from auth.identities
+            union all
+            select 'users ' || (to_jsonb(u) - 'updated_at')::text from public.users u
+            union all
+            select 'spaces ' || (to_jsonb(s) - 'updated_at')::text from public.spaces s
+          ) seeded (line);
+          SQL
+          )
+          before=$(psql "$db" -X -At -v ON_ERROR_STOP=1 -c "$state")
+          psql "$db" -X -q -v ON_ERROR_STOP=1 -f supabase/seed.sql
+          after=$(psql "$db" -X -At -v ON_ERROR_STOP=1 -c "$state")
+          if [ -z "$before" ] || [ "$before" != "$after" ]; then
+            echo "seed.sql changed rows on its second run"; exit 1
+          fi
+      - name: supabase test db
+        if: ${{ !cancelled() && steps.check_status.outputs.already_green == 'false' }}
+        working-directory: packages/supabase
+        run: supabase test db
+
+  migrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: [changes, gates]
+    environment: Production
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    if: >-
+      ${{
+        !failure() && !cancelled() && (
+          needs.changes.outputs.is_migrate_pr == 'true' ||
+          needs.changes.outputs.migrations == 'true'
+        )
+      }}
+    steps:
+      - name: assert main ref
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::migrate must run from refs/heads/main (got $GITHUB_REF)"
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: overlay migrations from verified PR head
+        if: ${{ needs.changes.outputs.is_migrate_pr == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MIGRATE_PR: ${{ inputs.migrate_pr }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$MIGRATE_PR" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::invalid migrate_pr"
+            exit 1
+          fi
+          pr_json=$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${MIGRATE_PR}")
+          pr_state=$(jq -r '.state' <<<"$pr_json")
+          pr_draft=$(jq -r '.draft' <<<"$pr_json")
+          pr_base=$(jq -r '.base.ref // ""' <<<"$pr_json")
+          pr_repo=$(jq -r '.head.repo.full_name // ""' <<<"$pr_json")
+          pr_sha=$(jq -r '.head.sha' <<<"$pr_json")
+          if [ "$pr_state" != "open" ] || [ "$pr_draft" = "true" ]; then
+            echo "::error::PR #${MIGRATE_PR} must be open and non-draft (state=${pr_state}, draft=${pr_draft})"
+            exit 1
+          fi
+          if [ "$pr_base" != "main" ]; then
+            echo "::error::PR #${MIGRATE_PR} base ref (${pr_base}) must be main"
+            exit 1
+          fi
+          if [ "$pr_repo" != "$GITHUB_REPOSITORY" ]; then
+            echo "::error::PR #${MIGRATE_PR} head repo (${pr_repo}) does not match ${GITHUB_REPOSITORY}"
+            exit 1
+          fi
+          run_id=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs?head_sha=${pr_sha}&per_page=100" \
+            --jq '.workflow_runs[] | select(.path == ".github/workflows/check.yml" and .head_sha == "'"${pr_sha}"'" and .status == "completed" and .conclusion == "success") | .id' \
+            | head -n 1 || true)
+          if [ -z "$run_id" ]; then
+            echo "::error::PR #${MIGRATE_PR} head ${pr_sha} has no green check.yml run"
+            exit 1
+          fi
+          job_ok=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${run_id}/jobs?per_page=100" \
+            --jq '.jobs[] | select(.name == "check" and .status == "completed" and .conclusion == "success") | .id' \
+            | head -n 1 || true)
+          if [ -z "$job_ok" ]; then
+            echo "::error::PR #${MIGRATE_PR} check run ${run_id} has no green check job"
+            exit 1
+          fi
+          git fetch --no-tags origin "refs/pull/${MIGRATE_PR}/head"
+          fetched_sha=$(git rev-parse FETCH_HEAD)
+          if [ "$fetched_sha" != "$pr_sha" ]; then
+            echo "::error::PR #${MIGRATE_PR} head moved during fetch (${pr_sha} -> ${fetched_sha})"
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor HEAD "$pr_sha"; then
+            echo "::error::PR #${MIGRATE_PR} is not up to date with main"
+            exit 1
+          fi
+          git rm -rf --ignore-unmatch packages/supabase/supabase/migrations
+          git checkout "$pr_sha" -- packages/supabase/supabase/migrations
+          if [ -L packages/supabase/supabase/migrations ] || [ ! -d packages/supabase/supabase/migrations ]; then
+            echo "::error::packages/supabase/supabase/migrations must be a real directory"
+            exit 1
+          fi
+          while IFS= read -r entry; do
+            if [ -L "$entry" ] || [ ! -f "$entry" ]; then
+              echo "::error::non-regular file in PR migrations: $entry"
+              exit 1
+            fi
+            if ! [[ "$entry" =~ ^packages/supabase/supabase/migrations/[0-9]{14}_[^/]+\.sql$ ]]; then
+              echo "::error::unexpected file in PR migrations: $entry"
+              exit 1
+            fi
+          done < <(find packages/supabase/supabase/migrations -mindepth 1)
+      - uses: supabase/setup-cli@45a513f8c64c0bc8e0e3dfe572b5c95be85f6359 # v3.0.1
+        with:
+          version: 2.117.0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - name: migrate staging then production with read-back and role passwords
+        env:
+          SUPABASE_STAGING_DB_URL: ${{ secrets.SUPABASE_STAGING_DB_URL }}
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          NECH_API_DB_PASSWORD: ${{ secrets.NECH_API_DB_PASSWORD }}
+          NECH_JOBS_DB_PASSWORD: ${{ secrets.NECH_JOBS_DB_PASSWORD }}
+        run: bun --no-env-file tooling/scripts/production-migrate.ts
+
+  deploy-trigger:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: [changes, gates, migrate]
+    environment: Production
+    if: >-
+      ${{
+        !failure() && !cancelled() &&
+        github.event_name == 'push' &&
+        needs.changes.outputs.trigger == 'true'
+      }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - name: deploy Trigger.dev staging then prod
+        working-directory: apps/jobs
+        env:
+          TRIGGER_ACCESS_TOKEN: ${{ secrets.TRIGGER_ACCESS_TOKEN }}
+          TRIGGER_PROJECT_REF: ${{ secrets.TRIGGER_PROJECT_REF }}
+        run: |
+          set -euo pipefail
+          bunx trigger.dev@4.8.10 deploy --env staging --skip-update-check --skip-telemetry
+          bunx trigger.dev@4.8.10 deploy --env prod --skip-update-check --skip-telemetry
+
+  deploy-api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: [changes, gates, migrate, deploy-trigger]
+    environment: Production
+    if: >-
+      ${{
+        !failure() && !cancelled() &&
+        github.event_name == 'push' &&
+        needs.changes.outputs.api == 'true'
+      }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: superfly/flyctl-actions/setup-flyctl@fc53c09e1bc3be6f54706524e3b82c4f462f77be # 1.5
+      - name: deploy Fly nech-api
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: >-
+          flyctl deploy --remote-only --config apps/api/fly.toml -a nech-api
+          --build-arg "NECH_BUILD_SHA=${GITHUB_SHA}" --yes
+
+  deploy-dashboard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: [changes, gates, migrate, deploy-api]
+    environment: Production
+    if: >-
+      ${{
+        !failure() && !cancelled() &&
+        github.event_name == 'push' &&
+        needs.changes.outputs.dashboard == 'true'
+      }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - name: deploy Vercel nech-dashboard
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID_DASHBOARD }}
+          VERCEL_TELEMETRY_DISABLED: "1"
+        run: |
+          set -euo pipefail
+          rm -rf .vercel apps/dashboard/.vercel apps/website/.vercel apps/docs/.vercel
+          bunx vercel@54.14.2 pull --yes --environment=production --token="$VERCEL_TOKEN"
+          bunx vercel@54.14.2 build --prod --token="$VERCEL_TOKEN"
+          bunx vercel@54.14.2 deploy --prebuilt --prod --yes --token="$VERCEL_TOKEN"
+      - name: clean vercel state
+        if: always()
+        run: rm -rf .vercel apps/dashboard/.vercel apps/website/.vercel apps/docs/.vercel
+
+  deploy-website:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: [changes, gates, migrate, deploy-api]
+    environment: Production
+    if: >-
+      ${{
+        !failure() && !cancelled() &&
+        github.event_name == 'push' &&
+        needs.changes.outputs.website == 'true'
+      }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - name: deploy Vercel nech-website
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID_WEBSITE }}
+          VERCEL_TELEMETRY_DISABLED: "1"
+        run: |
+          set -euo pipefail
+          rm -rf .vercel apps/dashboard/.vercel apps/website/.vercel apps/docs/.vercel
+          bunx vercel@54.14.2 pull --yes --environment=production --token="$VERCEL_TOKEN"
+          bunx vercel@54.14.2 build --prod --token="$VERCEL_TOKEN"
+          bunx vercel@54.14.2 deploy --prebuilt --prod --yes --token="$VERCEL_TOKEN"
+      - name: clean vercel state
+        if: always()
+        run: rm -rf .vercel apps/dashboard/.vercel apps/website/.vercel apps/docs/.vercel
+
+  deploy-docs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: [changes, gates, migrate, deploy-api]
+    environment: Production
+    if: >-
+      ${{
+        !failure() && !cancelled() &&
+        github.event_name == 'push' &&
+        needs.changes.outputs.docs == 'true'
+      }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - name: deploy Vercel nech-docs
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID_DOCS }}
+          VERCEL_TELEMETRY_DISABLED: "1"
+        run: |
+          set -euo pipefail
+          rm -rf .vercel apps/dashboard/.vercel apps/website/.vercel apps/docs/.vercel
+          bunx vercel@54.14.2 pull --yes --environment=production --token="$VERCEL_TOKEN"
+          bunx vercel@54.14.2 build --prod --token="$VERCEL_TOKEN"
+          bunx vercel@54.14.2 deploy --prebuilt --prod --yes --token="$VERCEL_TOKEN"
+      - name: clean vercel state
+        if: always()
+        run: rm -rf .vercel apps/dashboard/.vercel apps/website/.vercel apps/docs/.vercel
+
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs:
+      - changes
+      - gates
+      - migrate
+      - deploy-trigger
+      - deploy-api
+      - deploy-dashboard
+      - deploy-website
+      - deploy-docs
+    if: >-
+      ${{
+        !failure() && !cancelled() &&
+        github.event_name == 'push' &&
+        (needs.changes.outputs.migrations == 'true' || needs.changes.outputs.any_deploy == 'true')
+      }}
+    steps:
+      - name: probe production endpoints
+        env:
+          API_DEPLOYED: ${{ needs.changes.outputs.api }}
+        run: |
+          set -euo pipefail
+          health_ok=0
+          for attempt in $(seq 1 12); do
+            health_body=$(curl -fsS --max-time 15 https://api.nech.ai/health || true)
+            if [ -n "$health_body" ]; then
+              service=$(jq -r '.service // ""' <<<"$health_body")
+              status=$(jq -r '.status // ""' <<<"$health_body")
+              sha=$(jq -r '.sha // ""' <<<"$health_body")
+              if [ "$service" = "api" ] && [ "$status" = "ok" ]; then
+                if [ "$API_DEPLOYED" != "true" ] || [ "$sha" = "$GITHUB_SHA" ]; then
+                  health_ok=1
+                  echo "/health ok: sha=${sha}"
+                  break
+                fi
+              fi
+            fi
+            sleep 5
+          done
+          if [ "$health_ok" -ne 1 ]; then
+            echo "::error::https://api.nech.ai/health did not match expected status/sha (last=${health_body:-empty})"
+            exit 1
+          fi
+
+          ready_ok=0
+          for attempt in $(seq 1 6); do
+            ready_raw=$(curl -sS --max-time 15 -w '\n%{http_code}' https://api.nech.ai/health/ready || true)
+            ready_code=$(tail -n 1 <<<"$ready_raw")
+            ready_body=$(sed '$d' <<<"$ready_raw")
+            if [ "$ready_code" = "200" ] && [ -n "$ready_body" ]; then
+              r_status=$(jq -r '.status // ""' <<<"$ready_body")
+              r_db=$(jq -r '.checks.db // ""' <<<"$ready_body")
+              r_supa=$(jq -r '.checks.supabase // ""' <<<"$ready_body")
+              if [ "$r_status" = "ok" ] && [ "$r_db" = "ok" ] && [ "$r_supa" = "ok" ]; then
+                ready_ok=1
+                echo "/health/ready ok: http=${ready_code} db=${r_db} supabase=${r_supa}"
+                break
+              fi
+            fi
+            sleep 5
+          done
+          if [ "$ready_ok" -ne 1 ]; then
+            echo "::error::https://api.nech.ai/health/ready failed (http=${ready_code:-none} last=${ready_body:-empty})"
+            exit 1
+          fi
+
+          deps_body=$(curl -fsS --max-time 15 https://api.nech.ai/health/dependencies)
+          jq -e '.service == "api" and (.status == "ok" or .status == "degraded")' <<<"$deps_body" >/dev/null
+          echo "/health/dependencies: $(jq -c '{status, dependencies}' <<<"$deps_body")"
+
+          curl -fsS --max-time 15 https://api.nech.ai/.well-known/oauth-authorization-server \
+            | jq -e '.issuer == "https://api.nech.ai"' >/dev/null
+          curl -fsS --max-time 15 https://api.nech.ai/.well-known/oauth-protected-resource \
+            | jq -e '.resource == "https://api.nech.ai"' >/dev/null
+          curl -fsS --max-time 15 https://api.nech.ai/openapi.json \
+            | jq -e '.openapi | startswith("3.1")' >/dev/null
+
+          mcp_headers=$(curl -sS --max-time 15 -D - -o /dev/null https://api.nech.ai/mcp)
+          grep -qi '^http/[0-9.]* 401' <<<"$mcp_headers"
+          grep -qi '^www-authenticate:.*resource_metadata=' <<<"$mcp_headers"
+
+          cors_headers=$(curl -sS --max-time 15 -D - -o /dev/null -X OPTIONS https://api.nech.ai/trpc/profile.get \
+            -H 'Origin: https://app.nech.ai' \
+            -H 'Access-Control-Request-Method: POST' \
+            -H 'Access-Control-Request-Headers: authorization,content-type')
+          grep -qi '^access-control-allow-origin:[[:space:]]*https://app\.nech\.ai' <<<"$cors_headers"
+
+          curl -fsS --max-time 15 -o /dev/null https://app.nech.ai/login
+          curl -fsS --max-time 15 -o /dev/null https://nech.ai
+          curl -fsS --max-time 15 -o /dev/null https://docs.nech.ai
+          curl -fsS --max-time 15 'https://docs.nech.ai/api/search?query=doors' >/dev/null
+          echo "All production probes passed."

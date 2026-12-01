@@ -22,6 +22,7 @@ COPY --from=installer /app/node_modules ./node_modules
 COPY --from=installer /app/packages ./packages
 COPY --from=installer /app/apps ./apps
 COPY --from=pruner /app/out/full/ .
+COPY --from=pruner /app/packages/db/certs/supabase-prod-ca-2021.crt /app/certs/supabase-prod-ca-2021.crt
 
 USER bun
 EXPOSE 3502

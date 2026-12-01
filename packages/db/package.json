@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./schema": "./src/schema/index.ts",
+    "./supabase-ca": "./src/supabase-ca.ts",
     "./types": "./src/types/index.ts",
     "./vocabularies": "./src/vocabularies.ts",
     "./queries/*": "./src/queries/*.ts",

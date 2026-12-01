@@ -1,61 +1,145 @@
 {
   "version": 1,
-  "change": "S0 roll back GitHub Actions workflows to GitHub-hosted ubuntu-latest runners",
-  "base": "3d6c2c2b03a38b3029ba4830dd31c14710abff08",
+  "change": "B04/S4 production.yml release pipeline, staging-then-production hosted migration runner, and bundled Supabase Root CA TLS verification",
+  "base": "88d720414e151a9d62ea319f6b864bdb3d4ded1a",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "CI-HOSTED-RUNNER",
-      "modelRefs": ["AdmittedJobIsHosted"]
+      "obligation": "V-production-workflow",
+      "modelRefs": [
+        "DocsOnlyNeverDeploys",
+        "ProdNeverMigratesWithoutStagingReadback",
+        "DispatchNeverDeploys",
+        "DeployRequiresGreenGatesAndMain",
+        "SecretsNeverLeak"
+      ]
     },
     {
-      "path": ".astack/actions/proof/action.yml",
-      "obligation": "CI-HOSTED-RUNNER",
-      "modelRefs": ["AdmittedJobIsHosted"]
+      "path": "formal/b04-production-workflow/*",
+      "obligation": "V-production-workflow",
+      "modelRefs": [
+        "DocsOnlyNeverDeploys",
+        "ProdNeverMigratesWithoutStagingReadback",
+        "DispatchNeverDeploys",
+        "DeployRequiresGreenGatesAndMain",
+        "SecretsNeverLeak"
+      ]
     },
     {
-      "path": ".github/workflows/check.yml",
-      "obligation": "CI-HOSTED-RUNNER",
-      "modelRefs": ["AdmittedJobIsHosted"]
+      "path": ".github/workflows/production.yml",
+      "obligation": "V-production-workflow",
+      "modelRefs": [
+        "DocsOnlyNeverDeploys",
+        "ProdNeverMigratesWithoutStagingReadback",
+        "DispatchNeverDeploys",
+        "DeployRequiresGreenGatesAndMain"
+      ]
     },
     {
-      "path": "formal/github-hosted-runner/*",
-      "obligation": "CI-HOSTED-RUNNER",
-      "modelRefs": ["AdmittedJobIsHosted"]
+      "path": "tooling/scripts/production-migrate.ts",
+      "obligation": "V-production-migrate",
+      "modelRefs": ["ProdNeverMigratesWithoutStagingReadback", "SecretsNeverLeak"]
     },
     {
-      "path": "formal/self-hosted-runner/*",
-      "obligation": "CI-HOSTED-RUNNER",
-      "modelRefs": ["AdmittedJobIsHosted"]
+      "path": "tooling/scripts/production-migrate.test.ts",
+      "obligation": "V-production-workflow",
+      "modelRefs": [
+        "DocsOnlyNeverDeploys",
+        "ProdNeverMigratesWithoutStagingReadback",
+        "DispatchNeverDeploys",
+        "DeployRequiresGreenGatesAndMain",
+        "SecretsNeverLeak"
+      ]
     },
     {
-      "path": "tooling/workflow-runners.ts",
-      "obligation": "CI-HOSTED-RUNNER",
-      "modelRefs": ["AdmittedJobIsHosted"]
+      "path": "packages/db/certs/supabase-prod-ca-2021.crt",
+      "obligation": "V-db-ssl-ca",
+      "modelRefs": ["DeployRequiresGreenGatesAndMain"]
     },
     {
-      "path": "tooling/toolchain.test.ts",
-      "obligation": "CI-HOSTED-RUNNER",
-      "modelRefs": ["AdmittedJobIsHosted"]
+      "path": "packages/db/package.json",
+      "obligation": "V-db-ssl-ca",
+      "modelRefs": ["DeployRequiresGreenGatesAndMain"]
+    },
+    {
+      "path": "packages/db/src/supabase-ca.ts",
+      "obligation": "V-db-ssl-ca",
+      "modelRefs": ["DeployRequiresGreenGatesAndMain"]
+    },
+    {
+      "path": "packages/db/src/client.ts",
+      "obligation": "V-db-ssl-ca",
+      "modelRefs": ["DeployRequiresGreenGatesAndMain"]
+    },
+    {
+      "path": "packages/db/src/client.test.ts",
+      "obligation": "V-db-ssl-ca",
+      "modelRefs": ["DeployRequiresGreenGatesAndMain"]
+    },
+    {
+      "path": "apps/api/Dockerfile",
+      "obligation": "V-db-ssl-ca",
+      "modelRefs": ["DeployRequiresGreenGatesAndMain"]
+    },
+    {
+      "path": "docs/RUNBOOK.md",
+      "obligation": "V-production-workflow",
+      "modelRefs": ["ProdNeverMigratesWithoutStagingReadback"]
+    },
+    {
+      "path": "docs/adr/0005-trigger-jobs-over-api-services-one-migration-runner-per-runtime-secrets.md",
+      "obligation": "V-production-workflow",
+      "modelRefs": ["ProdNeverMigratesWithoutStagingReadback", "DeployRequiresGreenGatesAndMain"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "CI-HOSTED-RUNNER",
-      "modelRefs": ["AdmittedJobIsHosted"]
+      "obligation": "V-production-workflow",
+      "modelRefs": [
+        "DocsOnlyNeverDeploys",
+        "ProdNeverMigratesWithoutStagingReadback",
+        "DispatchNeverDeploys",
+        "DeployRequiresGreenGatesAndMain",
+        "SecretsNeverLeak"
+      ]
+    },
+    {
+      "path": "docs/product/blocks/B04.md",
+      "obligation": "V-production-workflow",
+      "modelRefs": [
+        "DocsOnlyNeverDeploys",
+        "ProdNeverMigratesWithoutStagingReadback",
+        "DeployRequiresGreenGatesAndMain"
+      ]
     }
   ],
   "domain": {
-    "context": "Programme gates",
+    "context": "Access and tenancy",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/workflow-runners.ts",
-      "symbol": "checkHostedWorkflows"
+      "path": "tooling/scripts/production-migrate.ts",
+      "symbol": "compareMigrationVersions"
     },
-    "terms": ["Gate run"],
+    "terms": ["Space", "Door", "Platform Admin"],
     "invariants": [
       {
-        "name": "AdmittedJobIsHosted",
-        "modelRef": "AdmittedJobIsHosted"
+        "name": "DocsOnlyNeverDeploys",
+        "modelRef": "DocsOnlyNeverDeploys"
+      },
+      {
+        "name": "ProdNeverMigratesWithoutStagingReadback",
+        "modelRef": "ProdNeverMigratesWithoutStagingReadback"
+      },
+      {
+        "name": "DispatchNeverDeploys",
+        "modelRef": "DispatchNeverDeploys"
+      },
+      {
+        "name": "DeployRequiresGreenGatesAndMain",
+        "modelRef": "DeployRequiresGreenGatesAndMain"
+      },
+      {
+        "name": "SecretsNeverLeak",
+        "modelRef": "SecretsNeverLeak"
       }
     ],
     "adrs": [
@@ -65,8 +149,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/github-hosted-runner/spec-drift.json",
-      "criteria": ["CI-HOSTED-RUNNER"]
+      "matrix": "formal/b04-production-workflow/spec-drift.json",
+      "criteria": ["V-production-workflow", "V-production-migrate", "V-db-ssl-ca"]
     }
   },
   "category": {
@@ -75,131 +159,161 @@
     },
     "objects": [
       {
-        "name": "WorkflowSource",
+        "name": "ParsedMigrationList",
         "link": {
-          "path": "tooling/workflow-runners.ts",
-          "symbol": "WorkflowSource"
+          "path": "tooling/scripts/production-migrate.ts",
+          "symbol": "ParsedMigrationList"
         }
       },
       {
-        "name": "HostedRunnerVerdict",
+        "name": "MigrationComparison",
         "link": {
-          "path": "tooling/workflow-runners.ts",
-          "symbol": "HostedRunnerVerdict"
+          "path": "tooling/scripts/production-migrate.ts",
+          "symbol": "MigrationComparison"
         }
       }
     ],
     "arrows": [
       {
-        "name": "checkHostedWorkflows",
-        "from": "WorkflowSource",
-        "to": "HostedRunnerVerdict",
+        "name": "compareMigrationVersions",
+        "from": "ParsedMigrationList",
+        "to": "MigrationComparison",
         "link": {
-          "path": "tooling/workflow-runners.ts",
-          "symbol": "checkHostedWorkflows"
+          "path": "tooling/scripts/production-migrate.ts",
+          "symbol": "compareMigrationVersions"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Exact string equality on each workflow job runs-on target against ubuntu-latest.",
+    "equality": "Exact set and sequence equality on 14-digit migration version identifiers and exact PEM byte equality on the bundled Supabase Root 2021 CA.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "Pure YAML runner validation declares no custom composition, functor, or monad."
+        "reason": "Pure migration-list comparison, URL guard, and TLS resolution helpers declare no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "Pure YAML runner validation declares no custom composition, functor, or monad."
+        "reason": "Pure migration-list comparison, URL guard, and TLS resolution helpers declare no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "Pure YAML runner validation declares no custom composition, functor, or monad."
+        "reason": "Pure migration-list comparison, URL guard, and TLS resolution helpers declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "Pure YAML runner validation declares no custom composition, functor, or monad."
+        "reason": "Pure migration-list comparison, URL guard, and TLS resolution helpers declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "Pure YAML runner validation declares no custom composition, functor, or monad."
+        "reason": "Pure migration-list comparison, URL guard, and TLS resolution helpers declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "Pure YAML runner validation declares no custom composition, functor, or monad."
+        "reason": "Pure migration-list comparison, URL guard, and TLS resolution helpers declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "Pure YAML runner validation declares no custom composition, functor, or monad."
+        "reason": "Pure migration-list comparison, URL guard, and TLS resolution helpers declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "Pure YAML runner validation declares no custom composition, functor, or monad."
+        "reason": "Pure migration-list comparison, URL guard, and TLS resolution helpers declare no custom composition, functor, or monad."
       }
     ],
-    "typedWitness": "tooling/toolchain.test.ts"
+    "typedWitness": "tooling/scripts/production-migrate.test.ts"
   },
   "abstraction": {
-    "hides": "YAML parsing and per-file iteration across .github/workflows/*.yml.",
+    "hides": "GitHub Actions job scheduling, Supabase CLI process invocation, ANSI/table output parsing, and TLS certificate loading paths.",
     "callersKnow": [
-      "checkHostedWorkflows admits a workflow set only when every declared job targets ubuntu-latest and fails closed on self-hosted runners, missing jobs, or invalid YAML."
+      "production.yml runs on ubuntu-latest runners, skips all work on docs-only pushes, gates on exact-tree check.yml status or parity fallback, migrates staging before production with read-back and role passwords, and deploys Trigger, Fly API, and the three Vercel apps in order before probing.",
+      "production-migrate.ts refuses identical staging/production targets, symlinks or non-SQL migration files, and any read-back mismatch while redacting URLs and passwords from all error messages.",
+      "createDatabase resolves verify-full and verify-ca to explicit ssl: { ca, rejectUnauthorized: true } using the bundled Supabase Root 2021 CA copied into the Fly API container image."
     ],
-    "deletionTest": "Deleting checkHostedWorkflows would allow a workflow edit to route CI jobs back onto an unavailable self-hosted runner.",
+    "deletionTest": "Deleting the staging-before-production ordering, read-back comparison, docs-only filter isolation, main-ref guard, or bundled CA ssl.ca resolution would allow unverified production migrations, accidental deploys on docs edits, PR-branch credential exposure, or unverified database TLS connections.",
     "alternatives": [
       {
-        "name": "Keep self-hosted runner Worker with no fallback",
-        "rejectedBecause": "Owner directed rollback to GitHub-hosted ubuntu-latest runners after Worker Docker unavailability blocked CI."
+        "name": "Pass sslrootcert query parameter directly to postgres.js 3.4.9",
+        "rejectedBecause": "postgres.js 3.4.9 ignores sslrootcert for TLS and forwards unknown query parameters as Postgres startup parameters; passing ssl: { ca, rejectUnauthorized: true } enforces verified TLS chain and hostname checks."
+      },
+      {
+        "name": "Use leading negation globs in dorny/paths-filter to exclude migrations from app deploy filters",
+        "rejectedBecause": "Positive extglob packages/!(supabase)/** plus explicit packages/supabase/src/** avoids negation-glob false positives on docs-only commits."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/workflow-runners.ts",
-          "symbol": "checkHostedWorkflows"
+          "path": "tooling/scripts/production-migrate.ts",
+          "symbol": "compareMigrationVersions"
         },
-        "modelAction": "AdmitHosted"
+        "modelAction": "PushMigrateStagingFails"
       },
       {
         "concrete": {
-          "path": "tooling/workflow-runners.ts",
-          "symbol": "checkHostedWorkflows"
+          "path": "tooling/scripts/production-migrate.ts",
+          "symbol": "compareMigrationVersions"
         },
-        "modelAction": "RejectOther"
+        "modelAction": "PushMigrateAndDeployOk"
+      },
+      {
+        "concrete": {
+          "path": "tooling/scripts/production-migrate.ts",
+          "symbol": "compareMigrationVersions"
+        },
+        "modelAction": "DispatchMigratePrOk"
+      },
+      {
+        "concrete": {
+          "path": "packages/db/src/client.ts",
+          "symbol": "resolveDatabaseSsl"
+        },
+        "modelAction": "PushCodeNoMigrationDeployOk"
       }
     ],
     "omitted": [
-      "Live GitHub-hosted ubuntu-latest CI execution is observed directly on the pull request check run."
+      "Live production.yml execution on main (staging then production migrate, Trigger/Fly/Vercel deploys, /health/ready IPv6 verify-full select 1, owner Space mint, and docs-only no-deploy proof) is observed after squash-merge and recorded on the PR."
     ]
   },
   "model": {
-    "module": "formal/github-hosted-runner/HostedRunner.tla",
-    "config": "formal/github-hosted-runner/HostedRunner.cfg",
+    "module": "formal/b04-production-workflow/ProductionPipeline.tla",
+    "config": "formal/b04-production-workflow/ProductionPipeline.cfg",
     "dependencies": [],
-    "bounds": ["Three runner classes (ubuntu_latest, self_hosted, invalid) and admission boolean."],
+    "bounds": [
+      "Four trigger event classes (push_docs, push_migrations, push_code, dispatch_migrate_pr) and boolean state flags for main ref, green gates, staging migration/read-back, production migration/read-back, app deploy, verified TLS, and secret disclosure."
+    ],
     "fairness": [],
-    "invariants": ["TypeOK", "AdmittedJobIsHosted"],
+    "invariants": [
+      "TypeOK",
+      "DocsOnlyNeverDeploys",
+      "ProdNeverMigratesWithoutStagingReadback",
+      "DispatchNeverDeploys",
+      "DeployRequiresGreenGatesAndMain",
+      "SecretsNeverLeak"
+    ],
     "properties": []
   },
   "negative": {
-    "file": "formal/github-hosted-runner/HostedRunner.tla",
-    "action": "RejectOther",
-    "original": "admitted' = FALSE",
-    "replacement": "admitted' = TRUE",
-    "defect": "A non-ubuntu-latest runner is admitted instead of rejected.",
+    "file": "formal/b04-production-workflow/ProductionPipeline.tla",
+    "action": "PushMigrateStagingFails",
+    "original": "prodMigrated' = FALSE",
+    "replacement": "prodMigrated' = TRUE",
+    "defect": "Production migrates even though staging read-back failed.",
     "expect": {
       "kind": "invariant",
-      "name": "AdmittedJobIsHosted"
+      "name": "ProdNeverMigratesWithoutStagingReadback"
     }
   },
   "limits": [
-    "Finite safety model verifies only that admitted jobs target ubuntu-latest; live CI runner availability is verified on GitHub Actions."
+    "Finite safety model verifies docs-only non-deployment, staging-before-production read-back gating, dispatch-never-deploys isolation, main-ref plus green-gates plus verified-TLS deployment preconditions, and no secret disclosure.",
+    "Live GitHub Actions workflow execution, hosted Supabase migration read-back, Fly IPv6 verify-full select 1, and Vercel/Trigger deployments are verified post-merge on main."
   ]
 }
