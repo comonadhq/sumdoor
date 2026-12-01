@@ -118,14 +118,20 @@ describe("I1_splits_sum_to_parent", () => {
           throw new Error("expected category");
         }
 
+        const splitIdHigh = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+        const splitIdLow = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+
         const initial = await replaceTransactionSplits(tx, personas.owner.spaceId, transactionId, [
           {
+            id: splitIdHigh,
             amountMinor: -6_000,
+            currency: "gbp",
             categoryId: ownCat.id,
             flowType: "essential_regular",
             note: "Food",
           },
           {
+            id: splitIdLow,
             amountMinor: -4_000,
             categoryId: globalCat.id,
             flowType: "discretionary_irregular",
@@ -133,7 +139,7 @@ describe("I1_splits_sum_to_parent", () => {
           },
         ]);
         expect(initial).not.toBeNull();
-        expect(initial?.length).toBe(2);
+        expect(initial?.map((row) => row.id)).toEqual([splitIdLow, splitIdHigh]);
         assertNoBigInt(initial);
         for (const row of initial ?? []) {
           expect(row.currency).toBe("GBP");
@@ -145,8 +151,21 @@ describe("I1_splits_sum_to_parent", () => {
           personas.owner.spaceId,
           transactionId,
         );
-        expect(persistedInitial.map((row) => row.id)).toEqual((initial ?? []).map((row) => row.id));
+        expect(persistedInitial.map((row) => row.id)).toEqual([splitIdLow, splitIdHigh]);
         expect(persistedInitial.some((row) => row.categoryId === globalCat.id)).toBe(true);
+
+        await expect(
+          replaceTransactionSplits(tx, personas.owner.spaceId, transactionId, [
+            { id: splitIdLow, amountMinor: -5_000 },
+            { id: splitIdLow, amountMinor: -5_000 },
+          ]),
+        ).rejects.toMatchObject({ name: "SplitsQueryError", code: "invalid_split_id" });
+
+        expect(validateTransactionSplitsSum(-10_000, [-6_000, -4_000])).toBe(-10_000);
+        expect(validateTransactionSplitsSum(-10_000, [])).toBe(0);
+        expect(() => validateTransactionSplitsSum(-10_000, [-5_000, -4_000])).toThrow(
+          expect.objectContaining({ name: "SplitsQueryError", code: "splits_sum_mismatch" }),
+        );
 
         await expect(
           replaceTransactionSplits(tx, personas.owner.spaceId, transactionId, [
