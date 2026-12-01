@@ -184,7 +184,7 @@ export async function listSplitsByTransaction(
     .orderBy(asc(transactionSplits.id));
 }
 
-/** Atomically replaces a visible Transaction's Split set, refusing unbalanced sums and currency mismatches before commit (I1, I12). */
+/** Atomically replaces a visible Transaction's Split set, refusing unbalanced sums and currency mismatches before commit. */
 export async function replaceTransactionSplits(
   db: Db,
   spaceId: string,
@@ -243,8 +243,7 @@ export async function replaceTransactionSplits(
               inArray(categories.id, categoryIds),
               sql`(${or(isNull(categories.spaceId), eq(categories.spaceId, validSpaceId))})`,
             ]),
-          )
-          .for("share");
+          );
         if (accessibleCategories.length !== categoryIds.length) {
           throw new SplitsQueryError(
             "invalid_category_id",

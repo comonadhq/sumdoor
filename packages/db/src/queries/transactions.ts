@@ -1325,7 +1325,6 @@ export async function updateTransactions(
             sql`(${or(isNull(categories.spaceId), eq(categories.spaceId, validSpaceId))})`,
           ]),
         )
-        .for("share")
         .limit(1);
       if (category === undefined) {
         throw new TransactionsQueryError(
