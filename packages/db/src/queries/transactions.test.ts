@@ -119,10 +119,13 @@ describe("packages/db/src/queries/transactions.ts", () => {
       });
       await tx.insert(transactions).values(batchRows);
 
+      expect(TRANSACTIONS_LIST_DEFAULT_LIMIT).toBe(50);
+      expect(TRANSACTIONS_LIST_MAX_LIMIT).toBe(200);
+
       const defaultFirst = await listTransactions(tx, personas.owner.spaceId, {
         filters: { accountId },
       });
-      expect(defaultFirst.items).toHaveLength(TRANSACTIONS_LIST_DEFAULT_LIMIT);
+      expect(defaultFirst.items).toHaveLength(50);
       expect(defaultFirst.nextCursor).not.toBeNull();
       assertNoBigInt(defaultFirst);
       for (const item of defaultFirst.items) {
@@ -151,8 +154,9 @@ describe("packages/db/src/queries/transactions.ts", () => {
         if (prev === undefined || curr === undefined) {
           throw new Error("expected consecutive items");
         }
-        const dateCmp = prev.effectiveDate.localeCompare(curr.effectiveDate);
-        const ordered = dateCmp > 0 || (dateCmp === 0 && prev.id.localeCompare(curr.id) > 0);
+        const ordered =
+          prev.effectiveDate > curr.effectiveDate ||
+          (prev.effectiveDate === curr.effectiveDate && prev.id > curr.id);
         expect(ordered).toBe(true);
       }
 
@@ -222,7 +226,7 @@ describe("packages/db/src/queries/transactions.ts", () => {
 
       const maxAllowed = await listTransactions(tx, personas.owner.spaceId, {
         filters: { accountId },
-        limit: TRANSACTIONS_LIST_MAX_LIMIT,
+        limit: 200,
       });
       expect(maxAllowed.items).toHaveLength(55);
       expect(maxAllowed.nextCursor).toBeNull();
@@ -230,14 +234,19 @@ describe("packages/db/src/queries/transactions.ts", () => {
       for (const badLimit of [0, -1, 201, 1.5, Number.NaN]) {
         await expect(
           listTransactions(tx, personas.owner.spaceId, { limit: badLimit }),
-        ).rejects.toThrow(TransactionsQueryError);
+        ).rejects.toMatchObject({ name: "TransactionsQueryError", code: "invalid_limit" });
       }
 
+      const validCursor = defaultFirst.nextCursor;
+      if (validCursor === null) throw new Error("expected valid cursor");
+      const lastChar = validCursor[validCursor.length - 1];
+      const corruptedTrailingBits = `${validCursor.slice(0, -1)}${lastChar === "A" ? "B" : "A"}`;
       const badCursors = [
         "",
         "not!base64url",
         "a",
         "a".repeat(513),
+        corruptedTrailingBits,
         Buffer.from(JSON.stringify({ v: 1, d: "2026-02-29", i: crypto.randomUUID() })).toString(
           "base64url",
         ),
@@ -251,7 +260,7 @@ describe("packages/db/src/queries/transactions.ts", () => {
       for (const badCursor of badCursors) {
         await expect(
           listTransactions(tx, personas.owner.spaceId, { cursor: badCursor }),
-        ).rejects.toThrow(TransactionsQueryError);
+        ).rejects.toMatchObject({ name: "TransactionsQueryError", code: "invalid_cursor" });
       }
     });
   });
@@ -346,6 +355,44 @@ describe("packages/db/src/queries/transactions.ts", () => {
             rawDescription: "OUTSIDE RANGE HIGH",
             manual: true,
           },
+          {
+            spaceId: personas.owner.spaceId,
+            accountId: gbp.accountId,
+            bookedDate: "2026-01-05",
+            amountMinor: -9500,
+            currency: "GBP",
+            status: "posted",
+            kind: "standard",
+            flowType: "uncategorised",
+            rawDescription: "BEFORE DATE FROM",
+            manual: true,
+          },
+          {
+            spaceId: personas.owner.spaceId,
+            accountId: gbp.accountId,
+            bookedDate: "2026-01-02",
+            authorizedDate: "2026-01-12",
+            amountMinor: -9600,
+            currency: "GBP",
+            status: "posted",
+            kind: "standard",
+            flowType: "uncategorised",
+            rawDescription: "AUTHORIZED INSIDE BOOKED BEFORE",
+            manual: true,
+          },
+          {
+            spaceId: personas.owner.spaceId,
+            accountId: gbp.accountId,
+            bookedDate: "2026-01-14",
+            authorizedDate: "2026-01-04",
+            amountMinor: -9700,
+            currency: "GBP",
+            status: "posted",
+            kind: "standard",
+            flowType: "uncategorised",
+            rawDescription: "AUTHORIZED BEFORE BOOKED INSIDE",
+            manual: true,
+          },
         ])
         .returning({ id: transactions.id, rawDescription: transactions.rawDescription });
 
@@ -409,7 +456,7 @@ describe("packages/db/src/queries/transactions.ts", () => {
       const byAccountGbp = await listTransactions(tx, personas.owner.spaceId, {
         filters: { accountId: gbp.accountId },
       });
-      expect(byAccountGbp.items).toHaveLength(3);
+      expect(byAccountGbp.items).toHaveLength(6);
       expect(byAccountGbp.items.some((r) => r.status === "excluded")).toBe(true);
       expect((await getTransactionById(tx, personas.owner.spaceId, excludedId))?.status).toBe(
         "excluded",
@@ -459,7 +506,12 @@ describe("packages/db/src/queries/transactions.ts", () => {
       const byDateRange = await listTransactions(tx, personas.owner.spaceId, {
         filters: { dateFrom: "2026-01-10", dateTo: "2026-01-20" },
       });
-      expect(byDateRange.items).toHaveLength(3);
+      expect(byDateRange.items.map((r) => r.rawDescription)).toEqual([
+        "INFLOW UPPER BOUND",
+        "USER EXCLUDED VISIBLE",
+        "AUTHORIZED INSIDE BOOKED BEFORE",
+        "OUTFLOW LOWER BOUND",
+      ]);
 
       const bySignedAmountRange = await listTransactions(tx, personas.owner.spaceId, {
         filters: {
@@ -613,9 +665,22 @@ describe("packages/db/src/queries/transactions.ts", () => {
       expect(bareDetail?.attachments).toEqual([]);
 
       expect(await getTransactionById(tx, personas.owner.spaceId, crypto.randomUUID())).toBeNull();
-      await expect(getTransactionById(tx, personas.owner.spaceId, "not-a-uuid")).rejects.toThrow(
-        TransactionsQueryError,
+      await expect(
+        getTransactionById(tx, personas.owner.spaceId, "not-a-uuid"),
+      ).rejects.toMatchObject({
+        name: "TransactionsQueryError",
+        code: "invalid_transaction_id",
+      });
+
+      const authDetail = await inRole(
+        tx,
+        { role: "authenticated", userId: personas.owner.userId },
+        (authTx) => getTransactionById(authTx, personas.owner.spaceId, txn.id),
       );
+      expect(authDetail?.id).toBe(txn.id);
+      expect(authDetail?.splits).toHaveLength(2);
+      expect(authDetail?.tags).toHaveLength(2);
+      expect(authDetail?.attachments).toHaveLength(1);
     });
   });
 
@@ -694,15 +759,76 @@ describe("packages/db/src/queries/transactions.ts", () => {
               removedAt: "2026-05-06T00:00:00Z",
               manual: true,
             },
+            {
+              spaceId: personas.owner.spaceId,
+              accountId,
+              bookedDate: "2026-05-06",
+              amountMinor: -777,
+              currency: "GBP",
+              status: "excluded",
+              kind: "standard",
+              flowType: "uncategorised",
+              rawDescription: "WAITROSE SUPERMARKET EXCLUDED VISIBLE",
+              manual: true,
+            },
           ])
           .returning({ id: transactions.id });
-        return { accountId, rows };
+        const canonicalId = rows[0]?.id;
+        if (canonicalId === undefined) throw new Error("expected canonical search row");
+        const hiddenSearchRows = await svcTx
+          .insert(transactions)
+          .values([
+            {
+              spaceId: personas.owner.spaceId,
+              accountId,
+              bookedDate: "2026-05-07",
+              amountMinor: -888,
+              currency: "GBP",
+              status: "posted",
+              kind: "standard",
+              flowType: "uncategorised",
+              rawDescription: "WAITROSE SUPERMARKET HIDDEN MERGED",
+              mergedIntoId: canonicalId,
+              manual: true,
+            },
+            {
+              spaceId: personas.owner.spaceId,
+              accountId,
+              bookedDate: "2026-05-08",
+              amountMinor: -889,
+              currency: "GBP",
+              status: "pending",
+              kind: "standard",
+              flowType: "uncategorised",
+              rawDescription: "WAITROSE SUPERMARKET HIDDEN SUPERSEDED",
+              supersededById: canonicalId,
+              manual: true,
+            },
+          ])
+          .returning({ id: transactions.id });
+        return {
+          accountId,
+          rows,
+          excludedId: rows[5]?.id,
+          hiddenIds: [rows[4]?.id, ...hiddenSearchRows.map((r) => r.id)],
+        };
       });
 
       await inRole(tx, { role: "authenticated", userId: personas.owner.userId }, async (authTx) => {
-        const ftsFirst = await searchTransactions(authTx, personas.owner.spaceId, {
+        const ftsAll = await searchTransactions(authTx, personas.owner.spaceId, {
           query: "waitrose",
           filters: { accountId: seeded.accountId },
+        });
+        expect(ftsAll.matchMode).toBe("fts");
+        expect(ftsAll.items).toHaveLength(3);
+        expect(ftsAll.items.some((r) => r.id === seeded.excludedId)).toBe(true);
+        for (const hiddenId of seeded.hiddenIds) {
+          expect(ftsAll.items.some((r) => r.id === hiddenId)).toBe(false);
+        }
+
+        const ftsFirst = await searchTransactions(authTx, personas.owner.spaceId, {
+          query: "waitrose",
+          filters: { accountId: seeded.accountId, status: "posted" },
           limit: 1,
         });
         expect(ftsFirst.matchMode).toBe("fts");
@@ -712,7 +838,7 @@ describe("packages/db/src/queries/transactions.ts", () => {
 
         const ftsSecond = await searchTransactions(authTx, personas.owner.spaceId, {
           query: "waitrose",
-          filters: { accountId: seeded.accountId },
+          filters: { accountId: seeded.accountId, status: "posted" },
           limit: 1,
           cursor: ftsFirst.nextCursor ?? undefined,
         });
@@ -721,13 +847,24 @@ describe("packages/db/src/queries/transactions.ts", () => {
         expect(ftsSecond.items[0]?.effectiveDate).toBe("2026-05-01");
         expect(ftsSecond.nextCursor).toBeNull();
 
-        const exhaustedFtsCursor = Buffer.from(
-          JSON.stringify({ v: 1, d: "2026-04-01", i: crypto.randomUUID(), m: "fts" }),
+        const trgmPositiveControl = await searchTransactions(authTx, personas.owner.spaceId, {
+          query: "supermrket",
+          filters: { accountId: seeded.accountId },
+        });
+        expect(trgmPositiveControl.matchMode).toBe("trgm");
+        expect(trgmPositiveControl.items).toHaveLength(3);
+        expect(trgmPositiveControl.items.some((r) => r.id === seeded.excludedId)).toBe(true);
+        for (const hiddenId of seeded.hiddenIds) {
+          expect(trgmPositiveControl.items.some((r) => r.id === hiddenId)).toBe(false);
+        }
+
+        const futureFtsCursor = Buffer.from(
+          JSON.stringify({ v: 1, d: "2026-06-01", i: crypto.randomUUID(), m: "fts" }),
         ).toString("base64url");
         const ftsNoFallbackMix = await searchTransactions(authTx, personas.owner.spaceId, {
           query: "supermrket",
           filters: { accountId: seeded.accountId },
-          cursor: exhaustedFtsCursor,
+          cursor: futureFtsCursor,
         });
         expect(ftsNoFallbackMix).toEqual({ items: [], nextCursor: null, matchMode: "fts" });
 
@@ -745,6 +882,16 @@ describe("packages/db/src/queries/transactions.ts", () => {
         expect(counterpartyHit.matchMode).toBe("fts");
         expect(counterpartyHit.items).toHaveLength(1);
 
+        const futureTrgmCursor = Buffer.from(
+          JSON.stringify({ v: 1, d: "2026-06-01", i: crypto.randomUUID(), m: "trgm" }),
+        ).toString("base64url");
+        const trgmNoFtsMix = await searchTransactions(authTx, personas.owner.spaceId, {
+          query: "ocado",
+          filters: { accountId: seeded.accountId },
+          cursor: futureTrgmCursor,
+        });
+        expect(trgmNoFtsMix).toEqual({ items: [], nextCursor: null, matchMode: "trgm" });
+
         const unaccentHit = await searchTransactions(authTx, personas.owner.spaceId, {
           query: "cafe",
           filters: { accountId: seeded.accountId },
@@ -754,7 +901,7 @@ describe("packages/db/src/queries/transactions.ts", () => {
 
         const omittedTenLetter = await searchTransactions(authTx, personas.owner.spaceId, {
           query: "supermrket",
-          filters: { accountId: seeded.accountId },
+          filters: { accountId: seeded.accountId, status: "posted" },
           limit: 1,
         });
         expect(omittedTenLetter.matchMode).toBe("trgm");
@@ -764,7 +911,7 @@ describe("packages/db/src/queries/transactions.ts", () => {
 
         const omittedPageTwo = await searchTransactions(authTx, personas.owner.spaceId, {
           query: "supermrket",
-          filters: { accountId: seeded.accountId },
+          filters: { accountId: seeded.accountId, status: "posted" },
           limit: 1,
           cursor: omittedPageTwoCursor(omittedTenLetter.nextCursor),
         });
@@ -775,7 +922,7 @@ describe("packages/db/src/queries/transactions.ts", () => {
 
         const omittedShortLast = await searchTransactions(authTx, personas.owner.spaceId, {
           query: "waitros",
-          filters: { accountId: seeded.accountId },
+          filters: { accountId: seeded.accountId, status: "posted" },
         });
         expect(omittedShortLast.matchMode).toBe("trgm");
         expect(omittedShortLast.items).toHaveLength(2);
@@ -785,7 +932,7 @@ describe("packages/db/src/queries/transactions.ts", () => {
         );
         const underHighSessionGuc = await searchTransactions(authTx, personas.owner.spaceId, {
           query: "supermrket",
-          filters: { accountId: seeded.accountId },
+          filters: { accountId: seeded.accountId, status: "posted" },
         });
         expect(underHighSessionGuc.matchMode).toBe("trgm");
         expect(underHighSessionGuc.items).toHaveLength(2);
@@ -799,7 +946,7 @@ describe("packages/db/src/queries/transactions.ts", () => {
 
         const replacedTenLetter = await searchTransactions(authTx, personas.owner.spaceId, {
           query: "supermerket",
-          filters: { accountId: seeded.accountId },
+          filters: { accountId: seeded.accountId, status: "posted" },
         });
         expect(replacedTenLetter.matchMode).toBe("trgm");
         expect(replacedTenLetter.items).toHaveLength(2);
@@ -827,7 +974,7 @@ describe("packages/db/src/queries/transactions.ts", () => {
 
         const prefixFourLetters = await searchTransactions(authTx, personas.owner.spaceId, {
           query: "wait",
-          filters: { accountId: seeded.accountId },
+          filters: { accountId: seeded.accountId, status: "posted" },
         });
         expect(prefixFourLetters.matchMode).toBe("trgm");
         expect(prefixFourLetters.items).toHaveLength(2);
@@ -862,14 +1009,14 @@ describe("packages/db/src/queries/transactions.ts", () => {
 
         const trailingNul = await searchTransactions(authTx, personas.owner.spaceId, {
           query: "waitrose\0",
-          filters: { accountId: seeded.accountId },
+          filters: { accountId: seeded.accountId, status: "posted" },
         });
         expect(trailingNul.matchMode).toBe("fts");
         expect(trailingNul.items).toHaveLength(2);
 
         const interiorNul = await searchTransactions(authTx, personas.owner.spaceId, {
           query: "wait\0rose",
-          filters: { accountId: seeded.accountId },
+          filters: { accountId: seeded.accountId, status: "posted" },
         });
         expect(interiorNul.items).toEqual([]);
 
@@ -888,7 +1035,18 @@ describe("packages/db/src/queries/transactions.ts", () => {
             query: "waitrose",
             cursor: listCursor,
           }),
-        ).rejects.toThrow(TransactionsQueryError);
+        ).rejects.toMatchObject({ name: "TransactionsQueryError", code: "invalid_cursor" });
+        await expect(
+          searchTransactions(authTx, personas.owner.spaceId, {
+            query: "waitrose",
+            limit: 201,
+          }),
+        ).rejects.toMatchObject({ name: "TransactionsQueryError", code: "invalid_limit" });
+        await expect(
+          searchTransactions(authTx, "not-a-uuid", {
+            query: "waitrose",
+          }),
+        ).rejects.toMatchObject({ name: "TransactionsQueryError", code: "invalid_space_id" });
       });
     });
   });
@@ -937,6 +1095,9 @@ describe("packages/db/src/queries/transactions.ts", () => {
         filters: { accountId: ownerAcc.accountId },
       });
       expect(crossList.items).toEqual([]);
+      const otherUnfiltered = await listTransactions(tx, personas.other.spaceId, { limit: 200 });
+      expect(otherUnfiltered.items.some((r) => r.rawDescription === "OTHER SPACE ROW")).toBe(true);
+      expect(otherUnfiltered.items.some((r) => r.id === ownerTxn.id)).toBe(false);
 
       const ownerGet = await getTransactionById(tx, personas.owner.spaceId, ownerTxn.id);
       expect(ownerGet?.id).toBe(ownerTxn.id);
