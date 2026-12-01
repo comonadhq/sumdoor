@@ -40,7 +40,7 @@ export function verifyCachePolicy(documents: readonly CacheDocument[]): CachePol
   const violations: string[] = [];
   let cacheSteps = 0;
   let hasNodeModulesCache = false;
-  let hasBunStoreCache = false;
+  let hasLicensesCache = false;
   let hasLockfileKey = false;
   let hasTurboCache = false;
 
@@ -94,8 +94,8 @@ export function verifyCachePolicy(documents: readonly CacheDocument[]): CachePol
             hasLockfileKey = true;
           }
         }
-        if (path.includes("~/.bun/install/cache")) {
-          hasBunStoreCache = true;
+        if (path.includes("sumdoor-licenses")) {
+          hasLicensesCache = true;
         }
         if (path.includes(".turbo/cache")) {
           hasTurboCache = true;
@@ -107,8 +107,8 @@ export function verifyCachePolicy(documents: readonly CacheDocument[]): CachePol
   if (!hasNodeModulesCache) {
     violations.push("setup must cache node_modules");
   }
-  if (!hasBunStoreCache) {
-    violations.push("workflows must cache ~/.bun/install/cache");
+  if (!hasLicensesCache) {
+    violations.push("workflows must cache license tarball metadata");
   }
   if (!hasLockfileKey) {
     violations.push("dependency cache key must hash bun.lock");
