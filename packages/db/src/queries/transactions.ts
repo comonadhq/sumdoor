@@ -1614,9 +1614,14 @@ function buildRowUpdateEvent(
     undoAfter.locked_fields = [...after.lockedFields];
   }
 
+  const [firstDiff, ...restDiff] = diff;
+  if (firstDiff === undefined) {
+    throw new Error(`transactions query: expected at least one changed column for ${after.id}`);
+  }
+
   return buildTransactionUpdatedEvent({
     transactionId: after.id,
-    diff,
+    diff: [firstDiff, ...restDiff],
     lockedFields: after.lockedFields,
     undo: {
       transactionId: after.id,

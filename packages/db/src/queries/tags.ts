@@ -488,11 +488,13 @@ export async function addTransactionTags(
     for (const txnId of uniqueTransactionIds) {
       const addedList = addedByTxn.get(txnId);
       if (addedList === undefined || addedList.length === 0) continue;
+      const sortedAdded = [...addedList].sort();
+      const [firstAdded, ...restAdded] = sortedAdded;
+      if (firstAdded === undefined) continue;
       updatedTransactionIds.push(txnId);
-      const addedTagIds = [...addedList].sort();
       const beforeSet = beforeByTxn.get(txnId) ?? new Set<string>();
       const beforeTagIds = [...beforeSet].sort();
-      const afterTagIds = [...new Set([...beforeSet, ...addedTagIds])].sort();
+      const afterTagIds = [...new Set([...beforeSet, firstAdded, ...restAdded])].sort();
       events.push(
         buildTransactionUpdatedEvent({
           transactionId: txnId,
@@ -500,7 +502,7 @@ export async function addTransactionTags(
           lockedFields: requireLockedFields(lockedFieldsById, txnId),
           undo: {
             transactionId: txnId,
-            tags: { op: "detach", tagIds: addedTagIds },
+            tags: { op: "detach", tagIds: [firstAdded, ...restAdded] },
           },
         }),
       );
@@ -610,10 +612,12 @@ export async function removeTransactionTags(
     for (const txnId of uniqueTransactionIds) {
       const removedList = removedByTxn.get(txnId);
       if (removedList === undefined || removedList.length === 0) continue;
+      const sortedRemoved = [...removedList].sort();
+      const [firstRemoved, ...restRemoved] = sortedRemoved;
+      if (firstRemoved === undefined) continue;
       updatedTransactionIds.push(txnId);
-      const removedTagIds = [...removedList].sort();
-      const removedSet = new Set(removedTagIds);
-      const beforeSet = new Set([...(beforeByTxn.get(txnId) ?? []), ...removedTagIds]);
+      const removedSet = new Set(sortedRemoved);
+      const beforeSet = new Set([...(beforeByTxn.get(txnId) ?? []), ...sortedRemoved]);
       const beforeTagIds = [...beforeSet].sort();
       const afterTagIds = beforeTagIds.filter((id) => !removedSet.has(id));
       events.push(
@@ -623,7 +627,7 @@ export async function removeTransactionTags(
           lockedFields: requireLockedFields(lockedFieldsById, txnId),
           undo: {
             transactionId: txnId,
-            tags: { op: "attach", tagIds: removedTagIds },
+            tags: { op: "attach", tagIds: [firstRemoved, ...restRemoved] },
           },
         }),
       );

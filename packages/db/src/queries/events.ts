@@ -1,3 +1,6 @@
+import type { attachments, transactionSplits } from "../schema";
+import { ATTACHMENT_KINDS, type AttachmentKind, FLOW_TYPES, type FlowType } from "../vocabularies";
+
 /** JSON value allowed in Activity payloads and undo objects (ADR 0006 D6). */
 export type JsonPrimitive = string | number | boolean | null;
 export type JsonValue =
@@ -21,20 +24,16 @@ export type TransactionDiffEntry = {
   readonly new: JsonValue;
 };
 
-export type TransactionSplitSnapshot = {
-  readonly id: string;
-  readonly amountMinor: number;
-  readonly currency: string;
-  readonly categoryId: string | null;
-  readonly flowType: string | null;
-  readonly note: string | null;
-};
+export type TransactionSplitSnapshot = Readonly<
+  Pick<
+    typeof transactionSplits.$inferSelect,
+    "id" | "amountMinor" | "currency" | "categoryId" | "flowType" | "note"
+  >
+>;
 
-export type TransactionAttachmentSnapshot = {
-  readonly id: string;
-  readonly path: string;
-  readonly kind: string;
-};
+export type TransactionAttachmentSnapshot = Readonly<
+  Pick<typeof attachments.$inferSelect, "id" | "path" | "kind">
+>;
 
 export type TransactionUpdatedColumnsUndo = {
   readonly before: JsonObject;
@@ -54,24 +53,46 @@ export type TransactionUpdatedTagsUndo =
     }
   | {
       readonly op: "detach";
-      readonly tagIds: readonly string[];
+      readonly tagIds: readonly [string, ...string[]];
     }
   | {
       readonly op: "attach";
-      readonly tagIds: readonly string[];
+      readonly tagIds: readonly [string, ...string[]];
     };
 
 export type TransactionUpdatedAttachmentsUndo = {
-  readonly remove: readonly TransactionAttachmentSnapshot[];
+  readonly remove: readonly [TransactionAttachmentSnapshot, ...TransactionAttachmentSnapshot[]];
 };
+
+type TransactionUpdatedUndoFacets =
+  | {
+      readonly columns: TransactionUpdatedColumnsUndo;
+      readonly splits?: TransactionUpdatedSplitsUndo;
+      readonly tags?: TransactionUpdatedTagsUndo;
+      readonly attachments?: TransactionUpdatedAttachmentsUndo;
+    }
+  | {
+      readonly columns?: TransactionUpdatedColumnsUndo;
+      readonly splits: TransactionUpdatedSplitsUndo;
+      readonly tags?: TransactionUpdatedTagsUndo;
+      readonly attachments?: TransactionUpdatedAttachmentsUndo;
+    }
+  | {
+      readonly columns?: TransactionUpdatedColumnsUndo;
+      readonly splits?: TransactionUpdatedSplitsUndo;
+      readonly tags: TransactionUpdatedTagsUndo;
+      readonly attachments?: TransactionUpdatedAttachmentsUndo;
+    }
+  | {
+      readonly columns?: TransactionUpdatedColumnsUndo;
+      readonly splits?: TransactionUpdatedSplitsUndo;
+      readonly tags?: TransactionUpdatedTagsUndo;
+      readonly attachments: TransactionUpdatedAttachmentsUndo;
+    };
 
 export type TransactionUpdatedUndoInput = {
   readonly transactionId: string;
-  readonly columns?: TransactionUpdatedColumnsUndo;
-  readonly splits?: TransactionUpdatedSplitsUndo;
-  readonly tags?: TransactionUpdatedTagsUndo;
-  readonly attachments?: TransactionUpdatedAttachmentsUndo;
-};
+} & TransactionUpdatedUndoFacets;
 
 export type EventsJoinErrorCode =
   | "invalid_input"
@@ -89,42 +110,661 @@ export class EventsJoinError extends RangeError {
   }
 }
 
-function isJsonObject(value: unknown): value is JsonObject {
+const FLOW_TYPE_SET = new Set<string>(FLOW_TYPES);
+const ATTACHMENT_KIND_SET = new Set<string>(ATTACHMENT_KINDS);
+
+const CORE_PAYLOAD_KEYS = new Set<string>(["transactionId", "diff", "lockedFields"]);
+const DIFF_ENTRY_KEYS = new Set<string>(["field", "old", "new"]);
+const UNDO_ALLOWED_KEYS = new Set<string>([
+  "op",
+  "transactionId",
+  "columns",
+  "splits",
+  "tags",
+  "attachments",
+]);
+const COLUMNS_UNDO_KEYS = new Set<string>(["before", "after"]);
+const SPLITS_UNDO_KEYS = new Set<string>(["before", "after"]);
+const SPLIT_SNAPSHOT_KEYS = new Set<string>([
+  "id",
+  "amountMinor",
+  "currency",
+  "categoryId",
+  "flowType",
+  "note",
+]);
+const TAGS_SET_KEYS = new Set<string>(["op", "before", "after"]);
+const TAGS_DELTA_KEYS = new Set<string>(["op", "tagIds"]);
+const ATTACHMENTS_UNDO_KEYS = new Set<string>(["remove"]);
+const ATTACHMENT_SNAPSHOT_KEYS = new Set<string>(["id", "path", "kind"]);
+
+function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function isStringArray(value: unknown): value is readonly string[] {
+function hasUnpairedSurrogate(text: string): boolean {
+  for (let i = 0; i < text.length; i += 1) {
+    const code = text.charCodeAt(i);
+    if (code >= 0xd800 && code <= 0xdbff) {
+      const next = text.charCodeAt(i + 1);
+      if (next >= 0xdc00 && next <= 0xdfff) {
+        i += 1;
+        continue;
+      }
+      return true;
+    }
+    if (code >= 0xdc00 && code <= 0xdfff) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function assertValidJsonString(value: unknown, label: string, requireNonBlank: boolean): string {
+  if (typeof value !== "string") {
+    throw new EventsJoinError(
+      "invalid_transaction_event",
+      `events join: ${label} must be a string`,
+    );
+  }
+  if (value.includes("\u0000") || hasUnpairedSurrogate(value)) {
+    throw new EventsJoinError(
+      "invalid_transaction_event",
+      `events join: ${label} must not contain NUL characters or unpaired UTF-16 surrogates`,
+    );
+  }
+  if (requireNonBlank && value.trim() === "") {
+    throw new EventsJoinError(
+      "invalid_transaction_event",
+      `events join: ${label} must be a non-empty string`,
+    );
+  }
+  return value;
+}
+
+function assertAllowedKeys(
+  record: Readonly<Record<string, unknown>>,
+  allowed: ReadonlySet<string>,
+  label: string,
+): void {
+  for (const key of Object.keys(record)) {
+    if (!allowed.has(key)) {
+      throw new EventsJoinError(
+        "invalid_transaction_event",
+        `events join: unexpected property "${key}" in ${label}`,
+      );
+    }
+  }
+}
+
+function validateAndCloneJsonValue(value: unknown, label: string, seen: Set<object>): JsonValue {
+  if (value === null || typeof value === "boolean") {
+    return value;
+  }
+  if (typeof value === "number") {
+    if (!Number.isFinite(value)) {
+      throw new EventsJoinError(
+        "invalid_transaction_event",
+        `events join: ${label} must contain only finite JSON numbers`,
+      );
+    }
+    return Object.is(value, -0) ? 0 : value;
+  }
+  if (typeof value === "string") {
+    return assertValidJsonString(value, label, false);
+  }
+  if (Array.isArray(value)) {
+    if (
+      Object.getPrototypeOf(value) !== Array.prototype ||
+      typeof Reflect.get(value, "toJSON") === "function" ||
+      Object.getOwnPropertySymbols(value).length > 0 ||
+      Object.keys(value).length !== value.length
+    ) {
+      throw new EventsJoinError(
+        "invalid_transaction_event",
+        `events join: ${label} arrays must be plain dense JSON arrays`,
+      );
+    }
+    if (seen.has(value)) {
+      throw new EventsJoinError(
+        "invalid_transaction_event",
+        `events join: ${label} must not contain circular references`,
+      );
+    }
+    seen.add(value);
+    const cloned: JsonValue[] = [];
+    for (let i = 0; i < value.length; i += 1) {
+      if (!Object.hasOwn(value, i)) {
+        seen.delete(value);
+        throw new EventsJoinError(
+          "invalid_transaction_event",
+          `events join: ${label} must not contain sparse array holes`,
+        );
+      }
+      cloned.push(validateAndCloneJsonValue(value[i], label, seen));
+    }
+    seen.delete(value);
+    return cloned;
+  }
+  if (isRecord(value)) {
+    const proto = Object.getPrototypeOf(value);
+    if (
+      (proto !== Object.prototype && proto !== null) ||
+      typeof value.toJSON === "function" ||
+      Object.getOwnPropertySymbols(value).length > 0
+    ) {
+      throw new EventsJoinError(
+        "invalid_transaction_event",
+        `events join: ${label} must contain only plain JSON objects`,
+      );
+    }
+    if (seen.has(value)) {
+      throw new EventsJoinError(
+        "invalid_transaction_event",
+        `events join: ${label} must not contain circular references`,
+      );
+    }
+    seen.add(value);
+    const cloned: Record<string, JsonValue> = {};
+    for (const key of Object.keys(value)) {
+      if (key === "__proto__") {
+        seen.delete(value);
+        throw new EventsJoinError(
+          "invalid_transaction_event",
+          `events join: ${label} must not contain "__proto__" keys`,
+        );
+      }
+      assertValidJsonString(key, `${label} key`, false);
+      cloned[key] = validateAndCloneJsonValue(value[key], `${label}.${key}`, seen);
+    }
+    seen.delete(value);
+    return cloned;
+  }
+  throw new EventsJoinError(
+    "invalid_transaction_event",
+    `events join: ${label} must be a strict JSON value`,
+  );
+}
+
+function validateAndCloneJsonObject(value: unknown, label: string): JsonObject {
+  if (!isRecord(value)) {
+    throw new EventsJoinError(
+      "invalid_transaction_event",
+      `events join: ${label} must be an object`,
+    );
+  }
+  const cloned = validateAndCloneJsonValue(value, label, new Set<object>());
+  if (!isRecord(cloned)) {
+    throw new EventsJoinError(
+      "invalid_transaction_event",
+      `events join: ${label} must be an object`,
+    );
+  }
+  return cloned;
+}
+
+function jsonDeepEqual(a: JsonValue, b: JsonValue): boolean {
+  if (a === b) return true;
+  if (a === null || b === null || typeof a !== "object" || typeof b !== "object") {
+    return false;
+  }
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) {
+      return false;
+    }
+    for (let i = 0; i < a.length; i += 1) {
+      const av = a[i];
+      const bv = b[i];
+      if (av === undefined || bv === undefined || !jsonDeepEqual(av, bv)) {
+        return false;
+      }
+    }
+    return true;
+  }
+  if (!isRecord(a) || !isRecord(b)) {
+    return false;
+  }
+  const keysA = Object.keys(a);
+  const keysB = Object.keys(b);
+  if (keysA.length !== keysB.length) {
+    return false;
+  }
+  for (const key of keysA) {
+    if (!Object.hasOwn(b, key)) {
+      return false;
+    }
+    const av = a[key];
+    const bv = b[key];
+    if (av === undefined || bv === undefined || !jsonDeepEqual(av, bv)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function parseStringArray(value: unknown, label: string): readonly string[] {
+  if (!Array.isArray(value)) {
+    throw new EventsJoinError(
+      "invalid_transaction_event",
+      `events join: ${label} must be a string array`,
+    );
+  }
+  const out: string[] = [];
+  for (let i = 0; i < value.length; i += 1) {
+    if (!Object.hasOwn(value, i)) {
+      throw new EventsJoinError(
+        "invalid_transaction_event",
+        `events join: ${label} must not contain sparse holes`,
+      );
+    }
+    out.push(assertValidJsonString(value[i], `${label}[${i}]`, false));
+  }
+  return out;
+}
+
+function parseNonEmptyStringArray(value: unknown, label: string): readonly [string, ...string[]] {
+  const items = parseStringArray(value, label);
+  for (const item of items) {
+    if (item.trim() === "") {
+      throw new EventsJoinError(
+        "invalid_transaction_event",
+        `events join: ${label} must not contain blank strings`,
+      );
+    }
+  }
+  const [first, ...rest] = items;
+  if (first === undefined) {
+    throw new EventsJoinError(
+      "invalid_transaction_event",
+      `events join: ${label} must not be empty`,
+    );
+  }
+  return [first, ...rest];
+}
+
+function isJsonStringArray(value: JsonValue): value is readonly string[] {
   return Array.isArray(value) && value.every((entry) => typeof entry === "string");
 }
 
-function isSplitSnapshot(value: unknown): value is TransactionSplitSnapshot {
-  if (!isJsonObject(value)) return false;
-  return (
-    typeof value.id === "string" &&
-    typeof value.amountMinor === "number" &&
-    Number.isSafeInteger(value.amountMinor) &&
-    typeof value.currency === "string" &&
-    (typeof value.categoryId === "string" || value.categoryId === null) &&
-    (typeof value.flowType === "string" || value.flowType === null) &&
-    (typeof value.note === "string" || value.note === null)
+function parseFlowType(value: unknown): FlowType | null {
+  if (value === null) return null;
+  if (typeof value !== "string" || !FLOW_TYPE_SET.has(value)) {
+    throw new EventsJoinError(
+      "invalid_transaction_event",
+      "events join: split snapshot flowType must be a valid FlowType or null",
+    );
+  }
+  for (const flowType of FLOW_TYPES) {
+    if (flowType === value) return flowType;
+  }
+  throw new EventsJoinError(
+    "invalid_transaction_event",
+    "events join: split snapshot flowType must be a valid FlowType or null",
   );
 }
 
-function isSplitSnapshotArray(value: unknown): value is readonly TransactionSplitSnapshot[] {
-  return Array.isArray(value) && value.every(isSplitSnapshot);
-}
-
-function isAttachmentSnapshot(value: unknown): value is TransactionAttachmentSnapshot {
-  if (!isJsonObject(value)) return false;
-  return (
-    typeof value.id === "string" && typeof value.path === "string" && typeof value.kind === "string"
+function parseAttachmentKind(value: unknown): AttachmentKind {
+  if (typeof value !== "string" || !ATTACHMENT_KIND_SET.has(value)) {
+    throw new EventsJoinError(
+      "invalid_transaction_event",
+      "events join: attachment snapshot kind must be a valid AttachmentKind",
+    );
+  }
+  for (const kind of ATTACHMENT_KINDS) {
+    if (kind === value) return kind;
+  }
+  throw new EventsJoinError(
+    "invalid_transaction_event",
+    "events join: attachment snapshot kind must be a valid AttachmentKind",
   );
 }
 
-function isAttachmentSnapshotArray(
+function parseSplitSnapshot(value: unknown): TransactionSplitSnapshot {
+  if (!isRecord(value)) {
+    throw new EventsJoinError(
+      "invalid_transaction_event",
+      "events join: split snapshot must be an object",
+    );
+  }
+  assertAllowedKeys(value, SPLIT_SNAPSHOT_KEYS, "undo.splits snapshot");
+  const id = assertValidJsonString(value.id, "split.id", true);
+  if (typeof value.amountMinor !== "number" || !Number.isSafeInteger(value.amountMinor)) {
+    throw new EventsJoinError(
+      "invalid_transaction_event",
+      "events join: split.amountMinor must be a safe integer",
+    );
+  }
+  const currency = assertValidJsonString(value.currency, "split.currency", true);
+  const categoryId =
+    value.categoryId === null
+      ? null
+      : assertValidJsonString(value.categoryId, "split.categoryId", true);
+  const flowType = parseFlowType(value.flowType);
+  const note = value.note === null ? null : assertValidJsonString(value.note, "split.note", false);
+  return {
+    id,
+    amountMinor: Object.is(value.amountMinor, -0) ? 0 : value.amountMinor,
+    currency,
+    categoryId,
+    flowType,
+    note,
+  };
+}
+
+function parseSplitSnapshotArray(
   value: unknown,
-): value is readonly TransactionAttachmentSnapshot[] {
-  return Array.isArray(value) && value.every(isAttachmentSnapshot);
+  label: string,
+): readonly TransactionSplitSnapshot[] {
+  if (!Array.isArray(value)) {
+    throw new EventsJoinError(
+      "invalid_transaction_event",
+      `events join: ${label} must be a split snapshot array`,
+    );
+  }
+  const out: TransactionSplitSnapshot[] = [];
+  for (let i = 0; i < value.length; i += 1) {
+    if (!Object.hasOwn(value, i)) {
+      throw new EventsJoinError(
+        "invalid_transaction_event",
+        `events join: ${label} must not contain sparse holes`,
+      );
+    }
+    out.push(parseSplitSnapshot(value[i]));
+  }
+  return out;
+}
+
+function parseAttachmentSnapshot(value: unknown): TransactionAttachmentSnapshot {
+  if (!isRecord(value)) {
+    throw new EventsJoinError(
+      "invalid_transaction_event",
+      "events join: attachment snapshot must be an object",
+    );
+  }
+  assertAllowedKeys(value, ATTACHMENT_SNAPSHOT_KEYS, "undo.attachments snapshot");
+  const id = assertValidJsonString(value.id, "attachment.id", true);
+  const path = assertValidJsonString(value.path, "attachment.path", true);
+  const kind = parseAttachmentKind(value.kind);
+  return { id, path, kind };
+}
+
+function parseAttachmentSnapshotNonEmptyArray(
+  value: unknown,
+): readonly [TransactionAttachmentSnapshot, ...TransactionAttachmentSnapshot[]] {
+  if (!Array.isArray(value)) {
+    throw new EventsJoinError(
+      "invalid_transaction_event",
+      "events join: transaction.updated undo.attachments.remove must be an array",
+    );
+  }
+  const out: TransactionAttachmentSnapshot[] = [];
+  for (let i = 0; i < value.length; i += 1) {
+    if (!Object.hasOwn(value, i)) {
+      throw new EventsJoinError(
+        "invalid_transaction_event",
+        "events join: transaction.updated undo.attachments.remove must not contain sparse holes",
+      );
+    }
+    out.push(parseAttachmentSnapshot(value[i]));
+  }
+  const [first, ...rest] = out;
+  if (first === undefined) {
+    throw new EventsJoinError(
+      "invalid_transaction_event",
+      "events join: transaction.updated undo.attachments.remove must not be empty",
+    );
+  }
+  return [first, ...rest];
+}
+
+function parseColumnsUndo(raw: unknown): TransactionUpdatedColumnsUndo {
+  if (!isRecord(raw)) {
+    throw new EventsJoinError(
+      "invalid_transaction_event",
+      "events join: transaction.updated undo.columns must be an object",
+    );
+  }
+  assertAllowedKeys(raw, COLUMNS_UNDO_KEYS, "undo.columns");
+  const before = validateAndCloneJsonObject(raw.before, "undo.columns.before");
+  const after = validateAndCloneJsonObject(raw.after, "undo.columns.after");
+  const beforeKeys = Object.keys(before);
+  const afterKeys = Object.keys(after);
+  if (beforeKeys.length === 0) {
+    throw new EventsJoinError(
+      "invalid_transaction_event",
+      "events join: transaction.updated undo.columns must contain at least one column",
+    );
+  }
+  if (
+    beforeKeys.length !== afterKeys.length ||
+    !beforeKeys.every((key) => Object.hasOwn(after, key))
+  ) {
+    throw new EventsJoinError(
+      "invalid_transaction_event",
+      "events join: transaction.updated undo.columns before and after must hold the same keys",
+    );
+  }
+  return { before, after };
+}
+
+function parseSplitsUndo(raw: unknown): TransactionUpdatedSplitsUndo {
+  if (!isRecord(raw)) {
+    throw new EventsJoinError(
+      "invalid_transaction_event",
+      "events join: transaction.updated undo.splits must be an object",
+    );
+  }
+  assertAllowedKeys(raw, SPLITS_UNDO_KEYS, "undo.splits");
+  return {
+    before: parseSplitSnapshotArray(raw.before, "undo.splits.before"),
+    after: parseSplitSnapshotArray(raw.after, "undo.splits.after"),
+  };
+}
+
+function parseTagsUndo(raw: unknown): TransactionUpdatedTagsUndo {
+  if (!isRecord(raw) || typeof raw.op !== "string") {
+    throw new EventsJoinError(
+      "invalid_transaction_event",
+      "events join: transaction.updated undo.tags must be an object with op",
+    );
+  }
+  switch (raw.op) {
+    case "set":
+      assertAllowedKeys(raw, TAGS_SET_KEYS, "undo.tags");
+      return {
+        op: "set",
+        before: parseStringArray(raw.before, "undo.tags.before"),
+        after: parseStringArray(raw.after, "undo.tags.after"),
+      };
+    case "detach":
+      assertAllowedKeys(raw, TAGS_DELTA_KEYS, "undo.tags");
+      return {
+        op: "detach",
+        tagIds: parseNonEmptyStringArray(raw.tagIds, "undo.tags.tagIds"),
+      };
+    case "attach":
+      assertAllowedKeys(raw, TAGS_DELTA_KEYS, "undo.tags");
+      return {
+        op: "attach",
+        tagIds: parseNonEmptyStringArray(raw.tagIds, "undo.tags.tagIds"),
+      };
+    default:
+      throw new EventsJoinError(
+        "invalid_transaction_event",
+        `events join: unsupported transaction.updated undo.tags op "${raw.op}"`,
+      );
+  }
+}
+
+function parseAttachmentsUndo(raw: unknown): TransactionUpdatedAttachmentsUndo {
+  if (!isRecord(raw)) {
+    throw new EventsJoinError(
+      "invalid_transaction_event",
+      "events join: transaction.updated undo.attachments must be an object",
+    );
+  }
+  assertAllowedKeys(raw, ATTACHMENTS_UNDO_KEYS, "undo.attachments");
+  return { remove: parseAttachmentSnapshotNonEmptyArray(raw.remove) };
+}
+
+function buildValidatedUndoInput(
+  transactionId: string,
+  facets: {
+    readonly columns: TransactionUpdatedColumnsUndo | undefined;
+    readonly splits: TransactionUpdatedSplitsUndo | undefined;
+    readonly tags: TransactionUpdatedTagsUndo | undefined;
+    readonly attachments: TransactionUpdatedAttachmentsUndo | undefined;
+  },
+): TransactionUpdatedUndoInput {
+  if (facets.columns !== undefined) {
+    return {
+      transactionId,
+      columns: facets.columns,
+      ...(facets.splits === undefined ? {} : { splits: facets.splits }),
+      ...(facets.tags === undefined ? {} : { tags: facets.tags }),
+      ...(facets.attachments === undefined ? {} : { attachments: facets.attachments }),
+    };
+  }
+  if (facets.splits !== undefined) {
+    return {
+      transactionId,
+      splits: facets.splits,
+      ...(facets.tags === undefined ? {} : { tags: facets.tags }),
+      ...(facets.attachments === undefined ? {} : { attachments: facets.attachments }),
+    };
+  }
+  if (facets.tags !== undefined) {
+    return {
+      transactionId,
+      tags: facets.tags,
+      ...(facets.attachments === undefined ? {} : { attachments: facets.attachments }),
+    };
+  }
+  if (facets.attachments !== undefined) {
+    return {
+      transactionId,
+      attachments: facets.attachments,
+    };
+  }
+  throw new EventsJoinError(
+    "invalid_transaction_event",
+    "events join: transaction.updated undo must contain at least one undo facet",
+  );
+}
+
+function parseTransactionUpdatedUndo(
+  raw: unknown,
+  expectedTransactionId: string,
+): TransactionUpdatedUndoInput | null {
+  if (raw === null || raw === undefined) {
+    return null;
+  }
+  if (!isRecord(raw)) {
+    throw new EventsJoinError(
+      "invalid_transaction_event",
+      'events join: transaction.updated undo must be an object with op "transaction.revert"',
+    );
+  }
+  assertAllowedKeys(raw, UNDO_ALLOWED_KEYS, "undo");
+  if (raw.op !== "transaction.revert") {
+    throw new EventsJoinError(
+      "invalid_transaction_event",
+      'events join: transaction.updated undo must have op "transaction.revert"',
+    );
+  }
+  if (raw.transactionId !== expectedTransactionId) {
+    throw new EventsJoinError(
+      "invalid_transaction_event",
+      "events join: transaction.updated undo.transactionId must match payload.transactionId",
+    );
+  }
+
+  return buildValidatedUndoInput(expectedTransactionId, {
+    columns: raw.columns === undefined ? undefined : parseColumnsUndo(raw.columns),
+    splits: raw.splits === undefined ? undefined : parseSplitsUndo(raw.splits),
+    tags: raw.tags === undefined ? undefined : parseTagsUndo(raw.tags),
+    attachments: raw.attachments === undefined ? undefined : parseAttachmentsUndo(raw.attachments),
+  });
+}
+
+function parseGroupId(value: unknown): string | null | undefined {
+  if (value === undefined || value === null) {
+    return value;
+  }
+  return assertValidJsonString(value, "groupId", true);
+}
+
+function parseDiffEntries(
+  rawDiff: unknown,
+): readonly [TransactionDiffEntry, ...TransactionDiffEntry[]] {
+  if (!Array.isArray(rawDiff)) {
+    throw new EventsJoinError(
+      "invalid_transaction_event",
+      "events join: transaction.updated payload.diff must be an array",
+    );
+  }
+  const diff: TransactionDiffEntry[] = [];
+  for (let i = 0; i < rawDiff.length; i += 1) {
+    if (!Object.hasOwn(rawDiff, i)) {
+      throw new EventsJoinError(
+        "invalid_transaction_event",
+        "events join: transaction.updated payload.diff must not contain sparse holes",
+      );
+    }
+    const item = rawDiff[i];
+    if (!isRecord(item)) {
+      throw new EventsJoinError(
+        "invalid_transaction_event",
+        "events join: every transaction.updated diff entry must be an object",
+      );
+    }
+    assertAllowedKeys(item, DIFF_ENTRY_KEYS, `payload.diff[${i}]`);
+    if (!Object.hasOwn(item, "old") || !Object.hasOwn(item, "new")) {
+      throw new EventsJoinError(
+        "invalid_transaction_event",
+        "events join: every transaction.updated diff entry must carry field, old, and new",
+      );
+    }
+    const field = assertValidJsonString(item.field, `payload.diff[${i}].field`, true);
+    const oldValue = validateAndCloneJsonValue(
+      item.old,
+      `payload.diff[${i}].old`,
+      new Set<object>(),
+    );
+    const newValue = validateAndCloneJsonValue(
+      item.new,
+      `payload.diff[${i}].new`,
+      new Set<object>(),
+    );
+    diff.push({ field, old: oldValue, new: newValue });
+  }
+  const [first, ...rest] = diff;
+  if (first === undefined) {
+    throw new EventsJoinError(
+      "invalid_transaction_event",
+      "events join: transaction.updated payload.diff must not be empty",
+    );
+  }
+  return [first, ...rest];
+}
+
+function cloneSplitSnapshot(item: TransactionSplitSnapshot): JsonObject {
+  return {
+    id: item.id,
+    amountMinor: item.amountMinor,
+    currency: item.currency,
+    categoryId: item.categoryId,
+    flowType: item.flowType,
+    note: item.note,
+  };
+}
+
+function cloneAttachmentSnapshot(item: TransactionAttachmentSnapshot): JsonObject {
+  return {
+    id: item.id,
+    path: item.path,
+    kind: item.kind,
+  };
 }
 
 function serializeTransactionUpdatedUndo(input: TransactionUpdatedUndoInput): JsonObject {
@@ -134,14 +774,14 @@ function serializeTransactionUpdatedUndo(input: TransactionUpdatedUndoInput): Js
   };
   if (input.columns !== undefined) {
     result.columns = {
-      before: { ...input.columns.before },
-      after: { ...input.columns.after },
+      before: validateAndCloneJsonObject(input.columns.before, "undo.columns.before"),
+      after: validateAndCloneJsonObject(input.columns.after, "undo.columns.after"),
     };
   }
   if (input.splits !== undefined) {
     result.splits = {
-      before: input.splits.before.map((item) => ({ ...item })),
-      after: input.splits.after.map((item) => ({ ...item })),
+      before: input.splits.before.map(cloneSplitSnapshot),
+      after: input.splits.after.map(cloneSplitSnapshot),
     };
   }
   if (input.tags !== undefined) {
@@ -173,224 +813,118 @@ function serializeTransactionUpdatedUndo(input: TransactionUpdatedUndoInput): Js
   }
   if (input.attachments !== undefined) {
     result.attachments = {
-      remove: input.attachments.remove.map((item) => ({ ...item })),
+      remove: input.attachments.remove.map(cloneAttachmentSnapshot),
     };
   }
   return result;
 }
 
-/** Builds one `transaction.updated` DomainEvent with a structured diff and optional reverse-diff undo (ADR 0006 D6). */
-export function buildTransactionUpdatedEvent(params: {
+function buildNormalizedTransactionUpdatedEvent(params: {
   readonly transactionId: string;
-  readonly diff: readonly TransactionDiffEntry[];
+  readonly diff: readonly [TransactionDiffEntry, ...TransactionDiffEntry[]];
   readonly lockedFields: readonly string[];
+  readonly extraPayload: JsonObject;
   readonly undo: TransactionUpdatedUndoInput | null;
-  readonly groupId?: string | null;
+  readonly groupId: string | null | undefined;
 }): DomainEvent {
+  const payload: Record<string, JsonValue> = {
+    ...validateAndCloneJsonObject(params.extraPayload, "payload"),
+    transactionId: params.transactionId,
+    diff: params.diff.map((entry) => ({
+      field: entry.field,
+      old: validateAndCloneJsonValue(entry.old, "diff.old", new Set<object>()),
+      new: validateAndCloneJsonValue(entry.new, "diff.new", new Set<object>()),
+    })),
+    lockedFields: [...params.lockedFields],
+  };
   return {
     event: "transaction.updated",
     keyParts: [params.transactionId],
-    payload: {
-      transactionId: params.transactionId,
-      diff: params.diff.map((entry) => ({
-        field: entry.field,
-        old: entry.old,
-        new: entry.new,
-      })),
-      lockedFields: [...params.lockedFields],
-    },
+    payload,
     undo: params.undo === null ? null : serializeTransactionUpdatedUndo(params.undo),
     ...(params.groupId === undefined ? {} : { groupId: params.groupId }),
   };
 }
 
+/** Builds one `transaction.updated` DomainEvent with a structured diff and nullable reverse-diff undo (ADR 0006 D6). */
+export function buildTransactionUpdatedEvent(params: {
+  readonly transactionId: string;
+  readonly diff: readonly [TransactionDiffEntry, ...TransactionDiffEntry[]];
+  readonly lockedFields: readonly string[];
+  readonly undo: TransactionUpdatedUndoInput | null;
+  readonly groupId?: string | null;
+}): DomainEvent {
+  const transactionId = assertValidJsonString(params.transactionId, "transactionId", true);
+  const diff = parseDiffEntries(params.diff);
+  const lockedFields = parseStringArray(params.lockedFields, "lockedFields");
+  const groupId = parseGroupId(params.groupId);
+  let validatedUndo: TransactionUpdatedUndoInput | null = null;
+  if (params.undo !== null) {
+    if (!isRecord(params.undo) || params.undo.transactionId !== transactionId) {
+      throw new EventsJoinError(
+        "invalid_transaction_event",
+        "events join: transaction.updated undo.transactionId must match transactionId",
+      );
+    }
+    validatedUndo = buildValidatedUndoInput(transactionId, {
+      columns:
+        params.undo.columns === undefined ? undefined : parseColumnsUndo(params.undo.columns),
+      splits: params.undo.splits === undefined ? undefined : parseSplitsUndo(params.undo.splits),
+      tags: params.undo.tags === undefined ? undefined : parseTagsUndo(params.undo.tags),
+      attachments:
+        params.undo.attachments === undefined
+          ? undefined
+          : parseAttachmentsUndo(params.undo.attachments),
+    });
+  }
+  return buildNormalizedTransactionUpdatedEvent({
+    transactionId,
+    diff,
+    lockedFields,
+    extraPayload: {},
+    undo: validatedUndo,
+    groupId,
+  });
+}
+
 type ParsedTransactionEvent = {
   readonly transactionId: string;
-  readonly diff: readonly TransactionDiffEntry[];
+  readonly diff: readonly [TransactionDiffEntry, ...TransactionDiffEntry[]];
   readonly lockedFields: readonly string[];
+  readonly extraPayload: JsonObject;
   readonly undo: TransactionUpdatedUndoInput | null;
   readonly groupId: string | null | undefined;
 };
 
-function parseTagsUndo(raw: unknown): TransactionUpdatedTagsUndo {
-  if (!isJsonObject(raw) || typeof raw.op !== "string") {
-    throw new EventsJoinError(
-      "invalid_transaction_event",
-      "events join: transaction.updated undo.tags must be an object with op",
-    );
-  }
-  switch (raw.op) {
-    case "set":
-      if (!isStringArray(raw.before) || !isStringArray(raw.after)) {
-        throw new EventsJoinError(
-          "invalid_transaction_event",
-          "events join: transaction.updated undo.tags set requires string[] before and after",
-        );
-      }
-      return { op: "set", before: [...raw.before], after: [...raw.after] };
-    case "detach":
-      if (!isStringArray(raw.tagIds)) {
-        throw new EventsJoinError(
-          "invalid_transaction_event",
-          "events join: transaction.updated undo.tags detach requires string[] tagIds",
-        );
-      }
-      return { op: "detach", tagIds: [...raw.tagIds] };
-    case "attach":
-      if (!isStringArray(raw.tagIds)) {
-        throw new EventsJoinError(
-          "invalid_transaction_event",
-          "events join: transaction.updated undo.tags attach requires string[] tagIds",
-        );
-      }
-      return { op: "attach", tagIds: [...raw.tagIds] };
-    default:
-      throw new EventsJoinError(
-        "invalid_transaction_event",
-        `events join: unsupported transaction.updated undo.tags op "${raw.op}"`,
-      );
-  }
-}
-
-function parseTransactionUpdatedUndo(
-  raw: JsonObject | null | undefined,
-  expectedTransactionId: string,
-): TransactionUpdatedUndoInput | null {
-  if (raw === null || raw === undefined) {
-    return null;
-  }
-  if (!isJsonObject(raw) || raw.op !== "transaction.revert") {
-    throw new EventsJoinError(
-      "invalid_transaction_event",
-      'events join: transaction.updated undo must have op "transaction.revert"',
-    );
-  }
-  if (raw.transactionId !== expectedTransactionId) {
-    throw new EventsJoinError(
-      "invalid_transaction_event",
-      "events join: transaction.updated undo.transactionId must match payload.transactionId",
-    );
-  }
-
-  let columns: TransactionUpdatedColumnsUndo | undefined;
-  if (raw.columns !== undefined) {
-    if (
-      !isJsonObject(raw.columns) ||
-      !isJsonObject(raw.columns.before) ||
-      !isJsonObject(raw.columns.after)
-    ) {
-      throw new EventsJoinError(
-        "invalid_transaction_event",
-        "events join: transaction.updated undo.columns must have object before and after",
-      );
-    }
-    columns = { before: { ...raw.columns.before }, after: { ...raw.columns.after } };
-  }
-
-  let splits: TransactionUpdatedSplitsUndo | undefined;
-  if (raw.splits !== undefined) {
-    if (
-      !isJsonObject(raw.splits) ||
-      !isSplitSnapshotArray(raw.splits.before) ||
-      !isSplitSnapshotArray(raw.splits.after)
-    ) {
-      throw new EventsJoinError(
-        "invalid_transaction_event",
-        "events join: transaction.updated undo.splits must have split arrays before and after",
-      );
-    }
-    splits = {
-      before: raw.splits.before.map((item) => ({ ...item })),
-      after: raw.splits.after.map((item) => ({ ...item })),
-    };
-  }
-
-  const tags = raw.tags === undefined ? undefined : parseTagsUndo(raw.tags);
-
-  let attachments: TransactionUpdatedAttachmentsUndo | undefined;
-  if (raw.attachments !== undefined) {
-    if (!isJsonObject(raw.attachments) || !isAttachmentSnapshotArray(raw.attachments.remove)) {
-      throw new EventsJoinError(
-        "invalid_transaction_event",
-        "events join: transaction.updated undo.attachments must have snapshot array remove",
-      );
-    }
-    attachments = { remove: raw.attachments.remove.map((item) => ({ ...item })) };
-  }
-
-  return {
-    transactionId: expectedTransactionId,
-    ...(columns === undefined ? {} : { columns }),
-    ...(splits === undefined ? {} : { splits }),
-    ...(tags === undefined ? {} : { tags }),
-    ...(attachments === undefined ? {} : { attachments }),
-  };
-}
-
 function parseTransactionUpdatedEvent(event: DomainEvent): ParsedTransactionEvent {
-  if (!isJsonObject(event.payload)) {
-    throw new EventsJoinError(
-      "invalid_transaction_event",
-      "events join: transaction.updated payload must be an object",
-    );
-  }
-  const transactionId = event.payload.transactionId;
-  if (typeof transactionId !== "string" || transactionId.trim() === "") {
-    throw new EventsJoinError(
-      "invalid_transaction_event",
-      "events join: transaction.updated payload.transactionId must be a non-empty string",
-    );
-  }
-  if (event.keyParts.length !== 1 || event.keyParts[0] !== transactionId) {
+  const payload = validateAndCloneJsonObject(event.payload, "payload");
+  const transactionId = assertValidJsonString(payload.transactionId, "payload.transactionId", true);
+  if (
+    !Array.isArray(event.keyParts) ||
+    event.keyParts.length !== 1 ||
+    event.keyParts[0] !== transactionId
+  ) {
     throw new EventsJoinError(
       "invalid_transaction_event",
       "events join: transaction.updated keyParts must equal [transactionId]",
     );
   }
-  const rawDiff = event.payload.diff;
-  if (!Array.isArray(rawDiff)) {
-    throw new EventsJoinError(
-      "invalid_transaction_event",
-      "events join: transaction.updated payload.diff must be an array",
-    );
-  }
-  const diff: TransactionDiffEntry[] = [];
-  for (const item of rawDiff) {
-    if (
-      !isJsonObject(item) ||
-      typeof item.field !== "string" ||
-      item.field.trim() === "" ||
-      !Object.hasOwn(item, "old") ||
-      !Object.hasOwn(item, "new")
-    ) {
-      throw new EventsJoinError(
-        "invalid_transaction_event",
-        "events join: every transaction.updated diff entry must carry field, old, and new",
-      );
+  const diff = parseDiffEntries(payload.diff);
+  const lockedFields = parseStringArray(payload.lockedFields, "payload.lockedFields");
+  const extraPayload: Record<string, JsonValue> = {};
+  for (const [key, value] of Object.entries(payload)) {
+    if (!CORE_PAYLOAD_KEYS.has(key)) {
+      extraPayload[key] = value;
     }
-    const oldValue = item.old;
-    const newValue = item.new;
-    if (oldValue === undefined || newValue === undefined) {
-      throw new EventsJoinError(
-        "invalid_transaction_event",
-        "events join: every transaction.updated diff entry must carry field, old, and new",
-      );
-    }
-    diff.push({ field: item.field, old: oldValue, new: newValue });
-  }
-  if (!isStringArray(event.payload.lockedFields)) {
-    throw new EventsJoinError(
-      "invalid_transaction_event",
-      "events join: transaction.updated payload.lockedFields must be a string array",
-    );
   }
 
   return {
     transactionId,
     diff,
-    lockedFields: [...event.payload.lockedFields],
+    lockedFields,
+    extraPayload,
     undo: parseTransactionUpdatedUndo(event.undo, transactionId),
-    groupId: event.groupId,
+    groupId: parseGroupId(event.groupId),
   };
 }
 
@@ -413,11 +947,31 @@ function mergeGroupIds(events: readonly ParsedTransactionEvent[]): string | null
   return resolved;
 }
 
+function mergeExtraPayloads(events: readonly ParsedTransactionEvent[]): JsonObject {
+  const merged: Record<string, JsonValue> = {};
+  for (const item of events) {
+    for (const [key, value] of Object.entries(item.extraPayload)) {
+      const existing = merged[key];
+      if (existing !== undefined) {
+        if (!jsonDeepEqual(existing, value)) {
+          throw new EventsJoinError(
+            "invalid_transaction_event",
+            `events join: conflicting extra payload field "${key}" across joined events`,
+          );
+        }
+      } else {
+        merged[key] = value;
+      }
+    }
+  }
+  return merged;
+}
+
 function mergeDiffEntries(
   events: readonly ParsedTransactionEvent[],
-): readonly TransactionDiffEntry[] {
+): readonly [TransactionDiffEntry, ...TransactionDiffEntry[]] {
   const merged: TransactionDiffEntry[] = [];
-  const indexByField = new Map<string, number>();
+  const latestByField = new Map<string, TransactionDiffEntry>();
 
   for (const item of events) {
     for (const entry of item.diff) {
@@ -425,51 +979,80 @@ function mergeDiffEntries(
         merged.push(entry);
         continue;
       }
-      const existingIndex = indexByField.get(entry.field);
-      if (existingIndex === undefined) {
-        indexByField.set(entry.field, merged.length);
-        merged.push(entry);
+      const previous = latestByField.get(entry.field);
+      if (previous === undefined) {
+        const mutableEntry: TransactionDiffEntry = {
+          field: entry.field,
+          old: entry.old,
+          new: entry.new,
+        };
+        latestByField.set(entry.field, mutableEntry);
+        merged.push(mutableEntry);
       } else {
-        const previous = merged[existingIndex];
-        if (previous !== undefined) {
-          merged[existingIndex] = { field: entry.field, old: previous.old, new: entry.new };
+        if (!jsonDeepEqual(previous.new, entry.old)) {
+          throw new EventsJoinError(
+            "invalid_transaction_event",
+            `events join: discontinuous diff chain for field "${entry.field}"`,
+          );
         }
+        const updated: TransactionDiffEntry = {
+          field: entry.field,
+          old: previous.old,
+          new: entry.new,
+        };
+        latestByField.set(entry.field, updated);
+        const pos = merged.indexOf(previous);
+        if (pos !== -1) {
+          merged[pos] = updated;
+        }
+      }
+    }
+  }
+  const [first, ...rest] = merged;
+  if (first === undefined) {
+    throw new EventsJoinError(
+      "invalid_transaction_event",
+      "events join: merged transaction.updated diff must not be empty",
+    );
+  }
+  return [first, ...rest];
+}
+
+function mergeLockedFields(
+  events: readonly ParsedTransactionEvent[],
+  mergedDiff: readonly TransactionDiffEntry[],
+): readonly string[] {
+  const merged: string[] = [];
+  const seen = new Set<string>();
+  for (const item of events) {
+    for (const field of item.lockedFields) {
+      if (!seen.has(field)) {
+        seen.add(field);
+        merged.push(field);
+      }
+    }
+  }
+  const lockedDiff = mergedDiff.find((entry) => entry.field === "locked_fields");
+  if (lockedDiff !== undefined && isJsonStringArray(lockedDiff.new)) {
+    for (const field of lockedDiff.new) {
+      if (!seen.has(field)) {
+        seen.add(field);
+        merged.push(field);
       }
     }
   }
   return merged;
 }
 
-function mergeTagsUndos(
-  undos: readonly TransactionUpdatedTagsUndo[],
+function collapseTagsViaDiff(
   mergedDiff: readonly TransactionDiffEntry[],
-): TransactionUpdatedTagsUndo | undefined {
-  if (undos.length === 0) return undefined;
-  if (undos.length === 1) return undos[0];
-
-  const first = undos[0];
-  if (first !== undefined && (first.op === "detach" || first.op === "attach")) {
-    const allSameOp = undos.every((item) => item.op === first.op);
-    if (allSameOp) {
-      const seen = new Set<string>();
-      let hasOverlap = false;
-      for (const item of undos) {
-        if (item.op !== first.op) continue;
-        for (const id of item.tagIds) {
-          if (seen.has(id)) {
-            hasOverlap = true;
-          }
-          seen.add(id);
-        }
-      }
-      if (!hasOverlap) {
-        return { op: first.op, tagIds: [...seen].sort() };
-      }
-    }
-  }
-
+): TransactionUpdatedTagsUndo {
   const tagsDiff = mergedDiff.find((entry) => entry.field === "tags");
-  if (tagsDiff !== undefined && isStringArray(tagsDiff.old) && isStringArray(tagsDiff.new)) {
+  if (
+    tagsDiff !== undefined &&
+    isJsonStringArray(tagsDiff.old) &&
+    isJsonStringArray(tagsDiff.new)
+  ) {
     return { op: "set", before: [...tagsDiff.old], after: [...tagsDiff.new] };
   }
   throw new EventsJoinError(
@@ -478,20 +1061,86 @@ function mergeTagsUndos(
   );
 }
 
+function mergeTagsUndos(
+  undos: readonly TransactionUpdatedTagsUndo[],
+  mergedDiff: readonly TransactionDiffEntry[],
+): TransactionUpdatedTagsUndo | undefined {
+  const [first, ...rest] = undos;
+  if (first === undefined) return undefined;
+  if (rest.length === 0) return first;
+
+  switch (first.op) {
+    case "detach":
+    case "attach": {
+      if (rest.every((item) => item.op === first.op)) {
+        const seen = new Set<string>();
+        for (const item of undos) {
+          if (item.op !== first.op) continue;
+          for (const id of item.tagIds) {
+            if (seen.has(id)) {
+              throw new EventsJoinError(
+                "invalid_transaction_event",
+                `events join: duplicate tagId "${id}" across consecutive ${first.op} undo ops`,
+              );
+            }
+            seen.add(id);
+          }
+        }
+        const sorted = [...seen].sort();
+        const [firstTag, ...restTags] = sorted;
+        if (firstTag === undefined) {
+          throw new EventsJoinError(
+            "invalid_transaction_event",
+            `events join: merged ${first.op} undo ops must not be empty`,
+          );
+        }
+        return { op: first.op, tagIds: [firstTag, ...restTags] };
+      }
+      return collapseTagsViaDiff(mergedDiff);
+    }
+    case "set": {
+      let prevAfter: readonly string[] = first.after;
+      let allSet = true;
+      for (const item of rest) {
+        if (item.op !== "set") {
+          allSet = false;
+          break;
+        }
+        if (!jsonDeepEqual(prevAfter, item.before)) {
+          throw new EventsJoinError(
+            "invalid_transaction_event",
+            "events join: discontinuous undo.tags set chain",
+          );
+        }
+        prevAfter = item.after;
+      }
+      if (allSet) {
+        return { op: "set", before: [...first.before], after: [...prevAfter] };
+      }
+      return collapseTagsViaDiff(mergedDiff);
+    }
+    default: {
+      const exhaustive: never = first;
+      throw new Error(`unexpected transaction tags undo op: ${String(exhaustive)}`);
+    }
+  }
+}
+
 function joinParsedGroup(
   transactionId: string,
   group: readonly [ParsedTransactionEvent, ...ParsedTransactionEvent[]],
 ): DomainEvent {
   const groupId = mergeGroupIds(group);
   const diff = mergeDiffEntries(group);
-  const lastEvent = group[group.length - 1];
-  const lockedFields = lastEvent?.lockedFields ?? [];
+  const lockedFields = mergeLockedFields(group, diff);
+  const extraPayload = mergeExtraPayloads(group);
 
   if (group.some((item) => item.undo === null)) {
-    return buildTransactionUpdatedEvent({
+    return buildNormalizedTransactionUpdatedEvent({
       transactionId,
       diff,
       lockedFields,
+      extraPayload,
       undo: null,
       groupId,
     });
@@ -515,19 +1164,38 @@ function joinParsedGroup(
 
     if (undo.columns !== undefined) {
       hasColumns = true;
-      for (const [key, value] of Object.entries(undo.columns.before)) {
+      for (const [key, beforeVal] of Object.entries(undo.columns.before)) {
         if (!Object.hasOwn(beforeCols, key)) {
-          beforeCols[key] = value;
+          beforeCols[key] = beforeVal;
+        } else {
+          const prevAfter = afterCols[key];
+          if (prevAfter === undefined || !jsonDeepEqual(prevAfter, beforeVal)) {
+            throw new EventsJoinError(
+              "invalid_transaction_event",
+              `events join: discontinuous undo.columns chain for column "${key}"`,
+            );
+          }
         }
       }
-      for (const [key, value] of Object.entries(undo.columns.after)) {
-        afterCols[key] = value;
+      for (const [key, afterVal] of Object.entries(undo.columns.after)) {
+        afterCols[key] = afterVal;
       }
     }
 
     if (undo.splits !== undefined) {
       if (firstSplitsBefore === undefined) {
         firstSplitsBefore = undo.splits.before;
+      } else if (
+        lastSplitsAfter === undefined ||
+        !jsonDeepEqual(
+          lastSplitsAfter.map(cloneSplitSnapshot),
+          undo.splits.before.map(cloneSplitSnapshot),
+        )
+      ) {
+        throw new EventsJoinError(
+          "invalid_transaction_event",
+          "events join: discontinuous undo.splits chain",
+        );
       }
       lastSplitsAfter = undo.splits.after;
     }
@@ -547,20 +1215,22 @@ function joinParsedGroup(
   }
 
   const mergedTags = mergeTagsUndos(tagsUndos, diff);
-  const mergedUndo: TransactionUpdatedUndoInput = {
-    transactionId,
-    ...(hasColumns ? { columns: { before: beforeCols, after: afterCols } } : {}),
-    ...(firstSplitsBefore !== undefined && lastSplitsAfter !== undefined
-      ? { splits: { before: firstSplitsBefore, after: lastSplitsAfter } }
-      : {}),
-    ...(mergedTags === undefined ? {} : { tags: mergedTags }),
-    ...(removeAttachments.length > 0 ? { attachments: { remove: removeAttachments } } : {}),
-  };
+  const [firstAtt, ...restAtt] = removeAttachments;
+  const mergedUndo = buildValidatedUndoInput(transactionId, {
+    columns: hasColumns ? { before: beforeCols, after: afterCols } : undefined,
+    splits:
+      firstSplitsBefore !== undefined && lastSplitsAfter !== undefined
+        ? { before: firstSplitsBefore, after: lastSplitsAfter }
+        : undefined,
+    tags: mergedTags,
+    attachments: firstAtt === undefined ? undefined : { remove: [firstAtt, ...restAtt] },
+  });
 
-  return buildTransactionUpdatedEvent({
+  return buildNormalizedTransactionUpdatedEvent({
     transactionId,
     diff,
     lockedFields,
+    extraPayload,
     undo: mergedUndo,
     groupId,
   });
@@ -574,36 +1244,53 @@ export function joinTransactionUpdatedEvents(
     throw new EventsJoinError("invalid_input", "events join: events must be an array");
   }
 
-  type Slot =
-    | { readonly kind: "other"; readonly event: DomainEvent }
-    | {
-        readonly kind: "transaction";
-        readonly transactionId: string;
-        readonly items: [ParsedTransactionEvent, ...ParsedTransactionEvent[]];
-      };
+  type TransactionSlot = {
+    readonly kind: "transaction";
+    readonly transactionId: string;
+    readonly items: [ParsedTransactionEvent, ...ParsedTransactionEvent[]];
+  };
+  type Slot = { readonly kind: "other"; readonly event: DomainEvent } | TransactionSlot;
 
   const slots: Slot[] = [];
-  const transactionSlotIndex = new Map<string, number>();
+  const transactionSlots = new Map<string, TransactionSlot>();
 
-  for (const event of events) {
+  for (let i = 0; i < events.length; i += 1) {
+    if (!Object.hasOwn(events, i)) {
+      throw new EventsJoinError(
+        "invalid_input",
+        "events join: events must not contain sparse array holes",
+      );
+    }
+    const rawEvent: unknown = events[i];
+    if (!isRecord(rawEvent) || typeof rawEvent.event !== "string") {
+      throw new EventsJoinError(
+        "invalid_input",
+        "events join: every element in events must be a DomainEvent object",
+      );
+    }
+    const event = events[i];
+    if (event === undefined) {
+      throw new EventsJoinError(
+        "invalid_input",
+        "events join: every element in events must be a DomainEvent object",
+      );
+    }
     if (event.event !== "transaction.updated") {
       slots.push({ kind: "other", event });
       continue;
     }
     const parsed = parseTransactionUpdatedEvent(event);
-    const existingIdx = transactionSlotIndex.get(parsed.transactionId);
-    if (existingIdx === undefined) {
-      transactionSlotIndex.set(parsed.transactionId, slots.length);
-      slots.push({
+    const existing = transactionSlots.get(parsed.transactionId);
+    if (existing === undefined) {
+      const slot: TransactionSlot = {
         kind: "transaction",
         transactionId: parsed.transactionId,
         items: [parsed],
-      });
+      };
+      transactionSlots.set(parsed.transactionId, slot);
+      slots.push(slot);
     } else {
-      const slot = slots[existingIdx];
-      if (slot !== undefined && slot.kind === "transaction") {
-        slot.items.push(parsed);
-      }
+      existing.items.push(parsed);
     }
   }
 
@@ -611,16 +1298,19 @@ export function joinTransactionUpdatedEvents(
     switch (slot.kind) {
       case "other":
         return slot.event;
-      case "transaction":
-        return slot.items.length === 1
-          ? buildTransactionUpdatedEvent({
+      case "transaction": {
+        const [only, ...rest] = slot.items;
+        return rest.length === 0
+          ? buildNormalizedTransactionUpdatedEvent({
               transactionId: slot.transactionId,
-              diff: slot.items[0].diff,
-              lockedFields: slot.items[0].lockedFields,
-              undo: slot.items[0].undo,
-              groupId: slot.items[0].groupId,
+              diff: only.diff,
+              lockedFields: only.lockedFields,
+              extraPayload: only.extraPayload,
+              undo: only.undo,
+              groupId: only.groupId,
             })
           : joinParsedGroup(slot.transactionId, slot.items);
+      }
       default: {
         const exhaustive: never = slot;
         throw new Error(`unexpected join slot: ${String(exhaustive)}`);
