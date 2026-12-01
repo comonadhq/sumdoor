@@ -1335,6 +1335,36 @@ describe("I5_locked_fields_survive", () => {
       expect(sysUnlocked?.transaction.flowType).toBe("discretionary_irregular");
       expect(sysUnlocked?.transaction.notes).toBe("system note");
 
+      const beforeAllLockedMsgs = await inRole(
+        tx,
+        { role: "authenticated", userId: personas.owner.userId },
+        (authTx) =>
+          authTx.execute(
+            sql`select count(*)::int as cnt from realtime.messages where topic = ${`space:${personas.owner.spaceId}`} and payload ->> 'table' = 'transactions' and payload ->> 'operation' = 'UPDATE' and payload -> 'record' ->> 'id' = ${lockedRowId}`,
+          ),
+      );
+      const allLockedNoop = await updateTransactions(tx, personas.owner.spaceId, {
+        ids: [lockedRowId],
+        actor: "system",
+        patch: { categoryId: catNew.id, flowType: "discretionary_irregular" },
+      });
+      const afterAllLockedMsgs = await inRole(
+        tx,
+        { role: "authenticated", userId: personas.owner.userId },
+        (authTx) =>
+          authTx.execute(
+            sql`select count(*)::int as cnt from realtime.messages where topic = ${`space:${personas.owner.spaceId}`} and payload ->> 'table' = 'transactions' and payload ->> 'operation' = 'UPDATE' and payload -> 'record' ->> 'id' = ${lockedRowId}`,
+          ),
+      );
+      expect(allLockedNoop.ok).toBe(true);
+      expect(allLockedNoop.items[0]?.updatedFields).toEqual([]);
+      expect(allLockedNoop.items[0]?.skippedLockedFields).toEqual(["flow_type", "category_id"]);
+      expect(allLockedNoop.items[0]?.transaction.categoryId).toBe(catInitial.id);
+      expect(allLockedNoop.items[0]?.transaction.flowType).toBe("essential_regular");
+      expect(
+        Number(afterAllLockedMsgs[0]?.cnt ?? 0) - Number(beforeAllLockedMsgs[0]?.cnt ?? 0),
+      ).toBe(0);
+
       const fxResult = await updateTransactions(tx, personas.owner.spaceId, {
         ids: [lockedRowId, unlockedRowId],
         actor: "system",
@@ -1373,6 +1403,61 @@ describe("I5_locked_fields_survive", () => {
       expect(fxResult.items[1]?.transaction.fxRate).toBe("0.9166666667");
       expect(fxResult.items[1]?.transaction.fxRateDate).toBe("2026-04-10");
       expect(fxResult.items[1]?.transaction.notes).toBe("fx unlocked note");
+
+      const [fxRateLockedRow] = await tx
+        .insert(transactions)
+        .values({
+          spaceId: personas.owner.spaceId,
+          accountId: ownerAccId,
+          bookedDate: "2026-04-02",
+          amountMinor: -1_500,
+          currency: "EUR",
+          baseAmountMinor: -1_260,
+          baseCurrency: "GBP",
+          fxRate: "0.8400000000",
+          fxRateDate: "2026-04-02",
+          status: "posted",
+          lockedFields: ["fx_rate"],
+        })
+        .returning({ id: transactions.id });
+      if (fxRateLockedRow === undefined) {
+        throw new Error("expected fx_rate-locked transaction");
+      }
+      const fxRateLockedAttempt = await updateTransactions(tx, personas.owner.spaceId, {
+        ids: [fxRateLockedRow.id],
+        actor: "system",
+        patch: {
+          baseAmountMinor: -1_400,
+          baseCurrency: "USD",
+          fxRate: "0.9333333333",
+          fxRateDate: "2026-04-11",
+        },
+      });
+      expect(fxRateLockedAttempt.ok).toBe(true);
+      expect(fxRateLockedAttempt.items[0]?.updatedFields).toEqual([]);
+      expect(fxRateLockedAttempt.items[0]?.skippedLockedFields).toEqual([
+        "base_amount_minor",
+        "base_currency",
+        "fx_rate",
+        "fx_rate_date",
+      ]);
+      expect(fxRateLockedAttempt.items[0]?.transaction.baseAmountMinor).toBe(-1_260);
+      expect(fxRateLockedAttempt.items[0]?.transaction.baseCurrency).toBe("GBP");
+      expect(fxRateLockedAttempt.items[0]?.transaction.fxRate).toBe("0.8400000000");
+      expect(fxRateLockedAttempt.items[0]?.transaction.fxRateDate).toBe("2026-04-02");
+
+      for (const fxCol of ["base_currency", "fx_rate", "fx_rate_date"] as const) {
+        expect(
+          planTransactionUpdateColumns(
+            [fxCol],
+            ["base_amount_minor", "base_currency", "fx_rate", "fx_rate_date"],
+            "system",
+          ),
+        ).toEqual({
+          columnsToWrite: [],
+          skippedLockedFields: ["base_amount_minor", "base_currency", "fx_rate", "fx_rate_date"],
+        });
+      }
 
       const userResult = await updateTransactions(tx, personas.owner.spaceId, {
         ids: [lockedRowId],
