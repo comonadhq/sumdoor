@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "specs": ["formal/b07-transactions-queries/contract.md"],
+  "tests": [
+    "packages/db/src/queries/transactions.test.ts",
+    "packages/db/src/queries/transactions.timing.test.ts",
+    "packages/db/src/test/owner.test.ts"
+  ],
+  "links": [
+    {
+      "criterion": "B07-S5-TRANSACTIONS-LIST",
+      "controls": ["B07-S5-TRANSACTIONS-LIST", "B07-S5-TRANSACTIONS-FILTERS"]
+    },
+    { "criterion": "B07-S5-TRANSACTIONS-GET", "controls": ["B07-S5-TRANSACTIONS-GET"] },
+    { "criterion": "B07-S5-TRANSACTIONS-SEARCH", "controls": ["B07-S5-TRANSACTIONS-SEARCH"] },
+    { "criterion": "B07-S5-SPACE-ISOLATION", "controls": ["B07-S5-SPACE-ISOLATION"] },
+    { "criterion": "B07-S5-TIMING-50K", "controls": ["B07-S5-TIMING-50K"] },
+    { "criterion": "B07-S5-OWNER-HELPER", "controls": ["B07-S5-OWNER-HELPER"] }
+  ],
+  "exemptions": []
+}

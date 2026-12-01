@@ -1,0 +1,1167 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { sql } from "drizzle-orm";
+import * as dbRoot from "../index";
+import {
+  accounts,
+  attachments,
+  importBatches,
+  tags,
+  transactionSplits,
+  transactions,
+  transactionTags,
+  wallets,
+} from "../schema";
+import { inRole, openRoleTestDb, type RoleTestDb, type SeededPersonas } from "../test/roles";
+import { MinorUnitsError } from "../types";
+import type { Db } from "./db";
+import {
+  getTransactionById,
+  listTransactions,
+  searchTransactions,
+  TRANSACTIONS_LIST_DEFAULT_LIMIT,
+  TRANSACTIONS_LIST_MAX_LIMIT,
+  TransactionsQueryError,
+} from "./transactions";
+
+const REPO_ROOT = resolve(import.meta.dir, "../../../..");
+const API_SRC_DIR = join(REPO_ROOT, "apps/api/src");
+const TRANSACTIONS_QUERY_FILE = join(import.meta.dir, "transactions.ts");
+
+let helper: RoleTestDb;
+let personas: SeededPersonas;
+
+beforeAll(async () => {
+  helper = await openRoleTestDb();
+  personas = await helper.seededPersonas();
+});
+
+afterAll(async () => {
+  await helper?.close();
+});
+
+function assertNoBigInt(value: unknown, path = "root"): void {
+  if (typeof value === "bigint") {
+    throw new Error(`unexpected bigint at ${path}`);
+  }
+  if (Array.isArray(value)) {
+    for (let i = 0; i < value.length; i += 1) {
+      assertNoBigInt(value[i], `${path}[${i}]`);
+    }
+    return;
+  }
+  if (typeof value === "object" && value !== null) {
+    for (const [key, nested] of Object.entries(value)) {
+      assertNoBigInt(nested, `${path}.${key}`);
+    }
+  }
+}
+
+async function seedWalletAndAccount(
+  tx: Db,
+  spaceId: string,
+  name: string,
+  currency: string,
+): Promise<{ readonly walletId: string; readonly accountId: string }> {
+  const [wallet] = await tx
+    .insert(wallets)
+    .values({ spaceId, name: `${name} Wallet` })
+    .returning({ id: wallets.id });
+  if (wallet === undefined) {
+    throw new Error("expected inserted wallet");
+  }
+  const [account] = await tx
+    .insert(accounts)
+    .values({
+      spaceId,
+      walletId: wallet.id,
+      name,
+      kind: "checking",
+      classification: "asset",
+      currency,
+      manual: true,
+    })
+    .returning({ id: accounts.id });
+  if (account === undefined) {
+    throw new Error("expected inserted account");
+  }
+  return { walletId: wallet.id, accountId: account.id };
+}
+
+describe("packages/db/src/queries/transactions.ts", () => {
+  test("[control:B07-S5-TRANSACTIONS-LIST] lists in (effective_date, id) descending order with tie-breaking across pages, enforces limit bounds and cursor validation, and returns safe-integer numbers only", async () => {
+    await helper.withRolledBackRole({ role: "sumdoor_service" }, async (tx) => {
+      const { accountId } = await seedWalletAndAccount(
+        tx,
+        personas.owner.spaceId,
+        "List GBP",
+        "GBP",
+      );
+      const batchRows = Array.from({ length: 55 }, (_, idx) => {
+        const day = String((idx % 10) + 1).padStart(2, "0");
+        return {
+          spaceId: personas.owner.spaceId,
+          accountId,
+          bookedDate: `2026-03-${day}`,
+          amountMinor: idx % 2 === 0 ? -(idx + 1) * 100 : (idx + 1) * 100,
+          currency: "GBP",
+          baseAmountMinor: idx % 2 === 0 ? -(idx + 1) * 100 : (idx + 1) * 100,
+          baseCurrency: "GBP",
+          fxRate: "1.0000000000",
+          fxRateDate: `2026-03-${day}`,
+          status: "posted" as const,
+          kind: "standard" as const,
+          flowType: idx % 2 === 0 ? ("uncategorised" as const) : ("income" as const),
+          rawDescription: `LIST ROW ${idx}`,
+          manual: true,
+        };
+      });
+      await tx.insert(transactions).values(batchRows);
+
+      expect(TRANSACTIONS_LIST_DEFAULT_LIMIT).toBe(50);
+      expect(TRANSACTIONS_LIST_MAX_LIMIT).toBe(200);
+
+      const defaultFirst = await listTransactions(tx, personas.owner.spaceId, {
+        filters: { accountId },
+      });
+      expect(defaultFirst.items).toHaveLength(50);
+      expect(defaultFirst.nextCursor).not.toBeNull();
+      assertNoBigInt(defaultFirst);
+      for (const item of defaultFirst.items) {
+        expect(typeof item.amountMinor).toBe("number");
+        expect(Number.isSafeInteger(item.amountMinor)).toBe(true);
+        if (item.baseAmountMinor !== null) {
+          expect(Number.isSafeInteger(item.baseAmountMinor)).toBe(true);
+        }
+      }
+
+      const defaultSecond = await listTransactions(tx, personas.owner.spaceId, {
+        filters: { accountId },
+        cursor: defaultFirst.nextCursor ?? undefined,
+      });
+      expect(defaultSecond.items).toHaveLength(5);
+      expect(defaultSecond.nextCursor).toBeNull();
+
+      const allItems = [...defaultFirst.items, ...defaultSecond.items];
+      expect(allItems).toHaveLength(55);
+      const uniqueIds = new Set(allItems.map((row) => row.id));
+      expect(uniqueIds.size).toBe(55);
+
+      for (let i = 1; i < allItems.length; i += 1) {
+        const prev = allItems[i - 1];
+        const curr = allItems[i];
+        if (prev === undefined || curr === undefined) {
+          throw new Error("expected consecutive items");
+        }
+        const ordered =
+          prev.effectiveDate > curr.effectiveDate ||
+          (prev.effectiveDate === curr.effectiveDate && prev.id > curr.id);
+        expect(ordered).toBe(true);
+      }
+
+      const sameDayAccount = await seedWalletAndAccount(
+        tx,
+        personas.owner.spaceId,
+        "Tie GBP",
+        "GBP",
+      );
+      await tx.insert(transactions).values([
+        {
+          spaceId: personas.owner.spaceId,
+          accountId: sameDayAccount.accountId,
+          bookedDate: "2026-03-10",
+          authorizedDate: "2026-03-01",
+          amountMinor: -100,
+          currency: "GBP",
+          status: "posted",
+          kind: "standard",
+          flowType: "uncategorised",
+          rawDescription: "AUTHORIZED EARLIER",
+          manual: true,
+        },
+        ...Array.from({ length: 5 }, (_, idx) => ({
+          spaceId: personas.owner.spaceId,
+          accountId: sameDayAccount.accountId,
+          bookedDate: "2026-03-05",
+          amountMinor: -(idx + 1) * 100,
+          currency: "GBP",
+          status: "posted" as const,
+          kind: "standard" as const,
+          flowType: "uncategorised" as const,
+          rawDescription: `SAME DAY ${idx}`,
+          manual: true,
+        })),
+      ]);
+
+      const pagedTieIds: string[] = [];
+      let tieCursor: string | undefined;
+      let tiePages = 0;
+      while (true) {
+        const page = await listTransactions(tx, personas.owner.spaceId, {
+          filters: { accountId: sameDayAccount.accountId },
+          cursor: tieCursor,
+          limit: 2,
+        });
+        tiePages += 1;
+        for (const row of page.items) {
+          pagedTieIds.push(row.id);
+        }
+        if (page.nextCursor === null) break;
+        tieCursor = page.nextCursor;
+      }
+      expect(tiePages).toBe(3);
+      expect(pagedTieIds).toHaveLength(6);
+      expect(new Set(pagedTieIds).size).toBe(6);
+
+      const orderedTie = await listTransactions(tx, personas.owner.spaceId, {
+        filters: { accountId: sameDayAccount.accountId },
+        limit: 10,
+      });
+      expect(orderedTie.items.map((r) => r.id)).toEqual(pagedTieIds);
+      expect(orderedTie.items[orderedTie.items.length - 1]?.rawDescription).toBe(
+        "AUTHORIZED EARLIER",
+      );
+      expect(orderedTie.items[orderedTie.items.length - 1]?.effectiveDate).toBe("2026-03-01");
+
+      const maxAllowed = await listTransactions(tx, personas.owner.spaceId, {
+        filters: { accountId },
+        limit: 200,
+      });
+      expect(maxAllowed.items).toHaveLength(55);
+      expect(maxAllowed.nextCursor).toBeNull();
+
+      for (const badLimit of [0, -1, 201, 1.5, Number.NaN]) {
+        await expect(
+          listTransactions(tx, personas.owner.spaceId, { limit: badLimit }),
+        ).rejects.toMatchObject({ name: "TransactionsQueryError", code: "invalid_limit" });
+      }
+
+      const validCursor = defaultFirst.nextCursor;
+      if (validCursor === null) throw new Error("expected valid cursor");
+      const base64urlAlphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+      const lastChar = validCursor[validCursor.length - 1];
+      if (lastChar === undefined) throw new Error("expected non-empty cursor");
+      const lastIndex = base64urlAlphabet.indexOf(lastChar);
+      if (lastIndex < 0) throw new Error("expected base64url cursor character");
+      const flippedChar = base64urlAlphabet[lastIndex ^ 1];
+      if (flippedChar === undefined) throw new Error("expected flipped base64url character");
+      const corruptedTrailingBits = `${validCursor.slice(0, -1)}${flippedChar}`;
+      expect(corruptedTrailingBits).not.toBe(validCursor);
+      expect(
+        Buffer.from(corruptedTrailingBits, "base64url").equals(
+          Buffer.from(validCursor, "base64url"),
+        ),
+      ).toBe(true);
+      const badCursors = [
+        "",
+        "not!base64url",
+        "a",
+        "a".repeat(513),
+        corruptedTrailingBits,
+        Buffer.from(JSON.stringify({ v: 1, d: "2026-02-29", i: crypto.randomUUID() })).toString(
+          "base64url",
+        ),
+        Buffer.from(JSON.stringify({ v: 1, d: "0000-01-01", i: crypto.randomUUID() })).toString(
+          "base64url",
+        ),
+        Buffer.from(
+          JSON.stringify({ v: 1, d: "2026-03-01", i: crypto.randomUUID(), m: "fts" }),
+        ).toString("base64url"),
+      ];
+      for (const badCursor of badCursors) {
+        await expect(
+          listTransactions(tx, personas.owner.spaceId, { cursor: badCursor }),
+        ).rejects.toMatchObject({ name: "TransactionsQueryError", code: "invalid_cursor" });
+      }
+    });
+  });
+
+  test("[control:B07-S5-TRANSACTIONS-FILTERS] applies all nine filters, hides merged/superseded/removed rows while keeping excluded rows, and rejects 2^53 amount bounds", async () => {
+    await helper.withRolledBackRole({ role: "sumdoor_service" }, async (tx) => {
+      const gbp = await seedWalletAndAccount(tx, personas.owner.spaceId, "Filter GBP", "GBP");
+      const eur = await seedWalletAndAccount(tx, personas.owner.spaceId, "Filter EUR", "EUR");
+
+      const [batch] = await tx
+        .insert(importBatches)
+        .values({
+          spaceId: personas.owner.spaceId,
+          accountId: gbp.accountId,
+          source: "csv",
+          fileSha256: "a".repeat(64),
+          mapping: {},
+          signage: "outflow_negative",
+          rowCount: 1,
+          status: "completed",
+        })
+        .returning({ id: importBatches.id });
+      if (batch === undefined) throw new Error("expected import batch");
+
+      const [tag] = await tx
+        .insert(tags)
+        .values({
+          spaceId: personas.owner.spaceId,
+          name: `Holiday-${crypto.randomUUID().slice(0, 8)}`,
+        })
+        .returning({ id: tags.id });
+      if (tag === undefined) throw new Error("expected tag");
+
+      const inserted = await tx
+        .insert(transactions)
+        .values([
+          {
+            spaceId: personas.owner.spaceId,
+            accountId: gbp.accountId,
+            bookedDate: "2024-01-10",
+            amountMinor: -5000,
+            currency: "GBP",
+            status: "posted",
+            kind: "standard",
+            flowType: "discretionary_irregular",
+            rawDescription: "OUTFLOW LOWER BOUND",
+            importBatchId: batch.id,
+            manual: true,
+          },
+          {
+            spaceId: personas.owner.spaceId,
+            accountId: gbp.accountId,
+            bookedDate: "2024-01-15",
+            amountMinor: -1000,
+            currency: "GBP",
+            status: "excluded",
+            kind: "refund",
+            flowType: "refund",
+            rawDescription: "USER EXCLUDED VISIBLE",
+            manual: true,
+          },
+          {
+            spaceId: personas.owner.spaceId,
+            accountId: eur.accountId,
+            bookedDate: "2024-01-20",
+            amountMinor: 2500,
+            currency: "EUR",
+            status: "pending",
+            kind: "transfer",
+            flowType: "transfer",
+            rawDescription: "INFLOW UPPER BOUND",
+            manual: true,
+          },
+          {
+            spaceId: personas.owner.spaceId,
+            accountId: gbp.accountId,
+            bookedDate: "2024-01-25",
+            amountMinor: -9000,
+            currency: "GBP",
+            status: "posted",
+            kind: "standard",
+            flowType: "essential_regular",
+            rawDescription: "OUTSIDE RANGE LOW",
+            manual: true,
+          },
+          {
+            spaceId: personas.owner.spaceId,
+            accountId: eur.accountId,
+            bookedDate: "2024-01-26",
+            amountMinor: 9000,
+            currency: "EUR",
+            status: "posted",
+            kind: "standard",
+            flowType: "income",
+            rawDescription: "OUTSIDE RANGE HIGH",
+            manual: true,
+          },
+          {
+            spaceId: personas.owner.spaceId,
+            accountId: gbp.accountId,
+            bookedDate: "2024-01-05",
+            amountMinor: -9500,
+            currency: "GBP",
+            status: "posted",
+            kind: "standard",
+            flowType: "uncategorised",
+            rawDescription: "BEFORE DATE FROM",
+            manual: true,
+          },
+          {
+            spaceId: personas.owner.spaceId,
+            accountId: gbp.accountId,
+            bookedDate: "2024-01-02",
+            authorizedDate: "2024-01-12",
+            amountMinor: -9600,
+            currency: "GBP",
+            status: "posted",
+            kind: "standard",
+            flowType: "uncategorised",
+            rawDescription: "AUTHORIZED INSIDE BOOKED BEFORE",
+            manual: true,
+          },
+          {
+            spaceId: personas.owner.spaceId,
+            accountId: gbp.accountId,
+            bookedDate: "2024-01-14",
+            authorizedDate: "2024-01-04",
+            amountMinor: -9700,
+            currency: "GBP",
+            status: "posted",
+            kind: "standard",
+            flowType: "uncategorised",
+            rawDescription: "AUTHORIZED BEFORE BOOKED INSIDE",
+            manual: true,
+          },
+        ])
+        .returning({ id: transactions.id, rawDescription: transactions.rawDescription });
+
+      const firstId = inserted[0]?.id;
+      const excludedId = inserted[1]?.id;
+      if (firstId === undefined || excludedId === undefined) {
+        throw new Error("expected inserted transactions");
+      }
+
+      await tx.insert(transactionTags).values({
+        spaceId: personas.owner.spaceId,
+        transactionId: firstId,
+        tagId: tag.id,
+      });
+
+      const hidden = await tx
+        .insert(transactions)
+        .values([
+          {
+            spaceId: personas.owner.spaceId,
+            accountId: gbp.accountId,
+            bookedDate: "2024-01-16",
+            amountMinor: -1200,
+            currency: "GBP",
+            status: "posted",
+            kind: "standard",
+            flowType: "uncategorised",
+            rawDescription: "HIDDEN MERGED ROW",
+            mergedIntoId: firstId,
+            manual: true,
+          },
+          {
+            spaceId: personas.owner.spaceId,
+            accountId: gbp.accountId,
+            bookedDate: "2024-01-17",
+            amountMinor: -1300,
+            currency: "GBP",
+            status: "pending",
+            kind: "standard",
+            flowType: "uncategorised",
+            rawDescription: "HIDDEN SUPERSEDED ROW",
+            supersededById: firstId,
+            manual: true,
+          },
+          {
+            spaceId: personas.owner.spaceId,
+            accountId: gbp.accountId,
+            bookedDate: "2024-01-18",
+            amountMinor: -1400,
+            currency: "GBP",
+            status: "excluded",
+            kind: "standard",
+            flowType: "uncategorised",
+            rawDescription: "HIDDEN REMOVED ROW",
+            removedAt: "2024-01-19T00:00:00Z",
+            manual: true,
+          },
+        ])
+        .returning({ id: transactions.id });
+
+      const byAccountGbp = await listTransactions(tx, personas.owner.spaceId, {
+        filters: { accountId: gbp.accountId },
+      });
+      expect(byAccountGbp.items).toHaveLength(6);
+      expect(byAccountGbp.items.some((r) => r.status === "excluded")).toBe(true);
+      expect((await getTransactionById(tx, personas.owner.spaceId, excludedId))?.status).toBe(
+        "excluded",
+      );
+      for (const hiddenRow of hidden) {
+        expect(byAccountGbp.items.some((r) => r.id === hiddenRow.id)).toBe(false);
+        expect(await getTransactionById(tx, personas.owner.spaceId, hiddenRow.id)).toBeNull();
+      }
+
+      const byCurrencyEur = await listTransactions(tx, personas.owner.spaceId, {
+        filters: { currency: "eur", dateFrom: "2024-01-01", dateTo: "2024-01-31" },
+      });
+      expect(byCurrencyEur.items).toHaveLength(2);
+
+      const byStatus = await listTransactions(tx, personas.owner.spaceId, {
+        filters: { status: "excluded", dateFrom: "2024-01-01", dateTo: "2024-01-31" },
+      });
+      expect(byStatus.items).toHaveLength(1);
+      expect(byStatus.items[0]?.rawDescription).toBe("USER EXCLUDED VISIBLE");
+
+      const byKind = await listTransactions(tx, personas.owner.spaceId, {
+        filters: { kind: "transfer", dateFrom: "2024-01-01", dateTo: "2024-01-31" },
+      });
+      expect(byKind.items).toHaveLength(1);
+
+      const byFlowType = await listTransactions(tx, personas.owner.spaceId, {
+        filters: {
+          flowType: "discretionary_irregular",
+          dateFrom: "2024-01-01",
+          dateTo: "2024-01-31",
+        },
+      });
+      expect(byFlowType.items).toHaveLength(1);
+
+      const byTag = await listTransactions(tx, personas.owner.spaceId, {
+        filters: { tagId: tag.id },
+      });
+      expect(byTag.items).toHaveLength(1);
+      expect(byTag.items[0]?.id).toBe(firstId);
+
+      const byBatch = await listTransactions(tx, personas.owner.spaceId, {
+        filters: { importBatchId: batch.id },
+      });
+      expect(byBatch.items).toHaveLength(1);
+      expect(byBatch.items[0]?.id).toBe(firstId);
+
+      const byDateRange = await listTransactions(tx, personas.owner.spaceId, {
+        filters: { dateFrom: "2024-01-10", dateTo: "2024-01-20" },
+      });
+      expect(byDateRange.items.map((r) => r.rawDescription)).toEqual([
+        "INFLOW UPPER BOUND",
+        "USER EXCLUDED VISIBLE",
+        "AUTHORIZED INSIDE BOOKED BEFORE",
+        "OUTFLOW LOWER BOUND",
+      ]);
+
+      const bySignedAmountRange = await listTransactions(tx, personas.owner.spaceId, {
+        filters: {
+          dateFrom: "2024-01-01",
+          dateTo: "2024-01-31",
+          amountMinMinor: -5000,
+          amountMaxMinor: 2500,
+        },
+      });
+      expect(bySignedAmountRange.items.map((r) => r.amountMinor).sort((a, b) => a - b)).toEqual([
+        -5000, -1000, 2500,
+      ]);
+
+      await expect(
+        listTransactions(tx, personas.owner.spaceId, {
+          filters: { amountMaxMinor: 2 ** 53 },
+        }),
+      ).rejects.toThrow(MinorUnitsError);
+      await expect(
+        listTransactions(tx, personas.owner.spaceId, {
+          filters: { amountMinMinor: -(2 ** 53) },
+        }),
+      ).rejects.toThrow(MinorUnitsError);
+      await expect(
+        listTransactions(tx, personas.owner.spaceId, {
+          filters: { dateFrom: "2026-02-29" },
+        }),
+      ).rejects.toThrow(TransactionsQueryError);
+      await expect(
+        listTransactions(tx, personas.owner.spaceId, {
+          filters: { dateFrom: "2026-01-20", dateTo: "2026-01-10" },
+        }),
+      ).rejects.toThrow(/dateFrom must not be after dateTo/);
+      await expect(
+        listTransactions(tx, personas.owner.spaceId, {
+          filters: { amountMinMinor: -1000, amountMaxMinor: -5000 },
+        }),
+      ).rejects.toThrow(/amountMinMinor must not exceed amountMaxMinor/);
+    });
+  });
+
+  test("[control:B07-S5-TRANSACTIONS-GET] returns Transaction with Splits, Tags, Attachments, and decimal fxRate text", async () => {
+    await helper.withRolledBackRole({ role: "sumdoor_service" }, async (tx) => {
+      const { accountId } = await seedWalletAndAccount(
+        tx,
+        personas.owner.spaceId,
+        "Detail EUR",
+        "EUR",
+      );
+      const [txn] = await tx
+        .insert(transactions)
+        .values({
+          spaceId: personas.owner.spaceId,
+          accountId,
+          bookedDate: "2026-04-02",
+          amountMinor: -10000,
+          currency: "EUR",
+          baseAmountMinor: -8550,
+          baseCurrency: "GBP",
+          fxRate: "0.8550000000",
+          fxRateDate: "2026-04-02",
+          originalAmountMinor: -10800,
+          originalCurrency: "USD",
+          status: "posted",
+          kind: "standard",
+          flowType: "discretionary_irregular",
+          rawDescription: "HOTEL PARIS CHECKOUT",
+          manual: true,
+        })
+        .returning({ id: transactions.id });
+      if (txn === undefined) throw new Error("expected transaction");
+
+      await tx.insert(transactionSplits).values([
+        {
+          spaceId: personas.owner.spaceId,
+          transactionId: txn.id,
+          amountMinor: -7000,
+          currency: "EUR",
+          flowType: "discretionary_irregular",
+          note: "Room",
+        },
+        {
+          spaceId: personas.owner.spaceId,
+          transactionId: txn.id,
+          amountMinor: -3000,
+          currency: "EUR",
+          flowType: "discretionary_irregular",
+          note: "Breakfast",
+        },
+      ]);
+
+      const tagSuffix = crypto.randomUUID().slice(0, 8);
+      const workTagName = `Work-${tagSuffix}`;
+      const parisTagName = `Paris-${tagSuffix}`;
+      const [tagA, tagB] = await tx
+        .insert(tags)
+        .values([
+          { spaceId: personas.owner.spaceId, name: workTagName },
+          { spaceId: personas.owner.spaceId, name: parisTagName },
+        ])
+        .returning({ id: tags.id });
+      if (tagA === undefined || tagB === undefined) throw new Error("expected tags");
+
+      await tx.insert(transactionTags).values([
+        { spaceId: personas.owner.spaceId, transactionId: txn.id, tagId: tagA.id },
+        { spaceId: personas.owner.spaceId, transactionId: txn.id, tagId: tagB.id },
+      ]);
+
+      await tx.insert(attachments).values({
+        spaceId: personas.owner.spaceId,
+        transactionId: txn.id,
+        path: `${personas.owner.spaceId}/attachments/hotel-receipt.pdf`,
+        kind: "receipt",
+        extracted: "1968",
+      });
+
+      const detail = await getTransactionById(tx, personas.owner.spaceId, txn.id);
+      expect(detail).not.toBeNull();
+      if (detail === null) throw new Error("expected detail");
+
+      assertNoBigInt(detail);
+      expect(detail.amountMinor).toBe(-10000);
+      expect(detail.baseAmountMinor).toBe(-8550);
+      expect(detail.originalAmountMinor).toBe(-10800);
+      expect(detail.fxRate).toBe("0.8550000000");
+      expect(detail.splits).toHaveLength(2);
+      expect(detail.splits.map((s) => s.amountMinor).sort((a, b) => a - b)).toEqual([-7000, -3000]);
+      expect(detail.tags.map((t) => t.name)).toEqual([parisTagName, workTagName]);
+      expect(detail.attachments).toHaveLength(1);
+      expect(detail.attachments[0]?.kind).toBe("receipt");
+      expect(detail.attachments[0]?.extracted).toBe("1968");
+
+      const [bareTxn] = await tx
+        .insert(transactions)
+        .values({
+          spaceId: personas.owner.spaceId,
+          accountId,
+          bookedDate: "2026-04-03",
+          amountMinor: -500,
+          currency: "EUR",
+          status: "posted",
+          kind: "standard",
+          flowType: "uncategorised",
+          rawDescription: "BARE ROW",
+          manual: true,
+        })
+        .returning({ id: transactions.id });
+      if (bareTxn === undefined) throw new Error("expected bare transaction");
+
+      const bareDetail = await getTransactionById(tx, personas.owner.spaceId, bareTxn.id);
+      expect(bareDetail?.fxRate).toBeNull();
+      expect(bareDetail?.splits).toEqual([]);
+      expect(bareDetail?.tags).toEqual([]);
+      expect(bareDetail?.attachments).toEqual([]);
+
+      expect(await getTransactionById(tx, personas.owner.spaceId, crypto.randomUUID())).toBeNull();
+      await expect(
+        getTransactionById(tx, personas.owner.spaceId, "not-a-uuid"),
+      ).rejects.toMatchObject({
+        name: "TransactionsQueryError",
+        code: "invalid_transaction_id",
+      });
+
+      const authDetail = await inRole(
+        tx,
+        { role: "authenticated", userId: personas.owner.userId },
+        (authTx) => getTransactionById(authTx, personas.owner.spaceId, txn.id),
+      );
+      expect(authDetail?.id).toBe(txn.id);
+      expect(authDetail?.splits).toHaveLength(2);
+      expect(authDetail?.tags).toHaveLength(2);
+      expect(authDetail?.attachments).toHaveLength(1);
+    });
+  });
+
+  test("[control:B07-S5-TRANSACTIONS-SEARCH] supports FTS, trigram word-similarity fallback, filters, non-mixing cursor continuity, punctuation safety, and authenticated execution", async () => {
+    await helper.withRolledBackTransaction(async (tx) => {
+      const seeded = await inRole(tx, { role: "sumdoor_service" }, async (svcTx) => {
+        const { accountId } = await seedWalletAndAccount(
+          svcTx,
+          personas.owner.spaceId,
+          "Search GBP",
+          "GBP",
+        );
+        const rows = await svcTx
+          .insert(transactions)
+          .values([
+            {
+              spaceId: personas.owner.spaceId,
+              accountId,
+              bookedDate: "2026-05-01",
+              amountMinor: -3200,
+              currency: "GBP",
+              status: "posted",
+              kind: "standard",
+              flowType: "essential_regular",
+              rawDescription: "WAITROSE SUPERMARKET LONDON CENTRAL",
+              displayName: "Aldi NiceName",
+              counterpartyName: "Ocado Counterparty Ltd",
+              manual: true,
+            },
+            {
+              spaceId: personas.owner.spaceId,
+              accountId,
+              bookedDate: "2026-05-02",
+              amountMinor: -1800,
+              currency: "GBP",
+              status: "posted",
+              kind: "standard",
+              flowType: "essential_regular",
+              rawDescription: "WAITROSE SUPERMARKET BRISTOL NORTH",
+              manual: true,
+            },
+            {
+              spaceId: personas.owner.spaceId,
+              accountId,
+              bookedDate: "2026-05-03",
+              amountMinor: -1299,
+              currency: "GBP",
+              status: "pending",
+              kind: "standard",
+              flowType: "essential_regular",
+              rawDescription: "MONTHLY SUBSCRIPTION PLAN LONDON",
+              manual: true,
+            },
+            {
+              spaceId: personas.owner.spaceId,
+              accountId,
+              bookedDate: "2026-05-04",
+              amountMinor: -450,
+              currency: "GBP",
+              status: "posted",
+              kind: "standard",
+              flowType: "discretionary_irregular",
+              rawDescription: "CAFÉ ROASTERS AT&T: SHOP",
+              manual: true,
+            },
+            {
+              spaceId: personas.owner.spaceId,
+              accountId,
+              bookedDate: "2026-05-05",
+              amountMinor: -999,
+              currency: "GBP",
+              status: "posted",
+              kind: "standard",
+              flowType: "uncategorised",
+              rawDescription: "WAITROSE SUPERMARKET HIDDEN REMOVED",
+              removedAt: "2026-05-06T00:00:00Z",
+              manual: true,
+            },
+            {
+              spaceId: personas.owner.spaceId,
+              accountId,
+              bookedDate: "2026-05-06",
+              amountMinor: -777,
+              currency: "GBP",
+              status: "excluded",
+              kind: "standard",
+              flowType: "uncategorised",
+              rawDescription: "WAITROSE SUPERMARKET EXCLUDED VISIBLE",
+              manual: true,
+            },
+          ])
+          .returning({ id: transactions.id });
+        const canonicalId = rows[0]?.id;
+        if (canonicalId === undefined) throw new Error("expected canonical search row");
+        const hiddenSearchRows = await svcTx
+          .insert(transactions)
+          .values([
+            {
+              spaceId: personas.owner.spaceId,
+              accountId,
+              bookedDate: "2026-05-07",
+              amountMinor: -888,
+              currency: "GBP",
+              status: "posted",
+              kind: "standard",
+              flowType: "uncategorised",
+              rawDescription: "WAITROSE SUPERMARKET HIDDEN MERGED",
+              mergedIntoId: canonicalId,
+              manual: true,
+            },
+            {
+              spaceId: personas.owner.spaceId,
+              accountId,
+              bookedDate: "2026-05-08",
+              amountMinor: -889,
+              currency: "GBP",
+              status: "pending",
+              kind: "standard",
+              flowType: "uncategorised",
+              rawDescription: "WAITROSE SUPERMARKET HIDDEN SUPERSEDED",
+              supersededById: canonicalId,
+              manual: true,
+            },
+          ])
+          .returning({ id: transactions.id });
+        return {
+          accountId,
+          rows,
+          excludedId: rows[5]?.id,
+          hiddenIds: [rows[4]?.id, ...hiddenSearchRows.map((r) => r.id)],
+        };
+      });
+
+      await inRole(tx, { role: "authenticated", userId: personas.owner.userId }, async (authTx) => {
+        const ftsAll = await searchTransactions(authTx, personas.owner.spaceId, {
+          query: "waitrose",
+          filters: { accountId: seeded.accountId },
+        });
+        expect(ftsAll.matchMode).toBe("fts");
+        expect(ftsAll.items).toHaveLength(3);
+        expect(ftsAll.items.some((r) => r.id === seeded.excludedId)).toBe(true);
+        for (const hiddenId of seeded.hiddenIds) {
+          expect(ftsAll.items.some((r) => r.id === hiddenId)).toBe(false);
+        }
+
+        const ftsFirst = await searchTransactions(authTx, personas.owner.spaceId, {
+          query: "waitrose",
+          filters: { accountId: seeded.accountId, status: "posted" },
+          limit: 1,
+        });
+        expect(ftsFirst.matchMode).toBe("fts");
+        expect(ftsFirst.items).toHaveLength(1);
+        expect(ftsFirst.items[0]?.effectiveDate).toBe("2026-05-02");
+        expect(ftsFirst.nextCursor).not.toBeNull();
+
+        const ftsSecond = await searchTransactions(authTx, personas.owner.spaceId, {
+          query: "waitrose",
+          filters: { accountId: seeded.accountId, status: "posted" },
+          limit: 1,
+          cursor: ftsFirst.nextCursor ?? undefined,
+        });
+        expect(ftsSecond.matchMode).toBe("fts");
+        expect(ftsSecond.items).toHaveLength(1);
+        expect(ftsSecond.items[0]?.effectiveDate).toBe("2026-05-01");
+        expect(ftsSecond.nextCursor).toBeNull();
+
+        const trgmPositiveControl = await searchTransactions(authTx, personas.owner.spaceId, {
+          query: "supermrket",
+          filters: { accountId: seeded.accountId },
+        });
+        expect(trgmPositiveControl.matchMode).toBe("trgm");
+        expect(trgmPositiveControl.items).toHaveLength(3);
+        expect(trgmPositiveControl.items.some((r) => r.id === seeded.excludedId)).toBe(true);
+        for (const hiddenId of seeded.hiddenIds) {
+          expect(trgmPositiveControl.items.some((r) => r.id === hiddenId)).toBe(false);
+        }
+
+        const futureFtsCursor = Buffer.from(
+          JSON.stringify({ v: 1, d: "2026-06-01", i: crypto.randomUUID(), m: "fts" }),
+        ).toString("base64url");
+        const ftsNoFallbackMix = await searchTransactions(authTx, personas.owner.spaceId, {
+          query: "supermrket",
+          filters: { accountId: seeded.accountId },
+          cursor: futureFtsCursor,
+        });
+        expect(ftsNoFallbackMix).toEqual({ items: [], nextCursor: null, matchMode: "fts" });
+
+        const displayNameHit = await searchTransactions(authTx, personas.owner.spaceId, {
+          query: "nicename",
+          filters: { accountId: seeded.accountId },
+        });
+        expect(displayNameHit.matchMode).toBe("fts");
+        expect(displayNameHit.items).toHaveLength(1);
+
+        const counterpartyHit = await searchTransactions(authTx, personas.owner.spaceId, {
+          query: "ocado",
+          filters: { accountId: seeded.accountId },
+        });
+        expect(counterpartyHit.matchMode).toBe("fts");
+        expect(counterpartyHit.items).toHaveLength(1);
+
+        const futureTrgmCursor = Buffer.from(
+          JSON.stringify({ v: 1, d: "2026-06-01", i: crypto.randomUUID(), m: "trgm" }),
+        ).toString("base64url");
+        const trgmNoFtsMix = await searchTransactions(authTx, personas.owner.spaceId, {
+          query: "ocado",
+          filters: { accountId: seeded.accountId },
+          cursor: futureTrgmCursor,
+        });
+        expect(trgmNoFtsMix).toEqual({ items: [], nextCursor: null, matchMode: "trgm" });
+
+        const unaccentHit = await searchTransactions(authTx, personas.owner.spaceId, {
+          query: "cafe",
+          filters: { accountId: seeded.accountId },
+        });
+        expect(unaccentHit.matchMode).toBe("fts");
+        expect(unaccentHit.items).toHaveLength(1);
+
+        const accentedQueryHit = await searchTransactions(authTx, personas.owner.spaceId, {
+          query: "café",
+          filters: { accountId: seeded.accountId },
+        });
+        expect(accentedQueryHit.matchMode).toBe("fts");
+        expect(accentedQueryHit.items).toHaveLength(1);
+        expect(accentedQueryHit.items[0]?.id).toBe(unaccentHit.items[0]?.id);
+
+        const omittedTenLetter = await searchTransactions(authTx, personas.owner.spaceId, {
+          query: "supermrket",
+          filters: { accountId: seeded.accountId, status: "posted" },
+          limit: 1,
+        });
+        expect(omittedTenLetter.matchMode).toBe("trgm");
+        expect(omittedTenLetter.items).toHaveLength(1);
+        expect(omittedTenLetter.items[0]?.effectiveDate).toBe("2026-05-02");
+        expect(omittedTenLetter.nextCursor).not.toBeNull();
+
+        const omittedPageTwo = await searchTransactions(authTx, personas.owner.spaceId, {
+          query: "supermrket",
+          filters: { accountId: seeded.accountId, status: "posted" },
+          limit: 1,
+          cursor: omittedPageTwoCursor(omittedTenLetter.nextCursor),
+        });
+        expect(omittedPageTwo.matchMode).toBe("trgm");
+        expect(omittedPageTwo.items).toHaveLength(1);
+        expect(omittedPageTwo.items[0]?.effectiveDate).toBe("2026-05-01");
+        expect(omittedPageTwo.nextCursor).toBeNull();
+
+        const omittedShortLast = await searchTransactions(authTx, personas.owner.spaceId, {
+          query: "waitros",
+          filters: { accountId: seeded.accountId, status: "posted" },
+        });
+        expect(omittedShortLast.matchMode).toBe("trgm");
+        expect(omittedShortLast.items).toHaveLength(2);
+
+        await authTx.execute(
+          sql`select set_config('pg_trgm.word_similarity_threshold', '0.8', true)`,
+        );
+        const underHighSessionGuc = await searchTransactions(authTx, personas.owner.spaceId, {
+          query: "supermrket",
+          filters: { accountId: seeded.accountId, status: "posted" },
+        });
+        expect(underHighSessionGuc.matchMode).toBe("trgm");
+        expect(underHighSessionGuc.items).toHaveLength(2);
+        const restoredGuc = await authTx.execute(
+          sql`select current_setting('pg_trgm.word_similarity_threshold') as threshold`,
+        );
+        expect(restoredGuc[0]?.threshold).toBe("0.8");
+        await authTx.execute(
+          sql`select set_config('pg_trgm.word_similarity_threshold', '0.6', true)`,
+        );
+
+        const replacedTenLetter = await searchTransactions(authTx, personas.owner.spaceId, {
+          query: "supermerket",
+          filters: { accountId: seeded.accountId, status: "posted" },
+        });
+        expect(replacedTenLetter.matchMode).toBe("trgm");
+        expect(replacedTenLetter.items).toHaveLength(2);
+
+        const replacedEightLetter = await searchTransactions(authTx, personas.owner.spaceId, {
+          query: "waitrase",
+          filters: { accountId: seeded.accountId },
+        });
+        expect(replacedEightLetter.matchMode).toBeNull();
+        expect(replacedEightLetter.items).toEqual([]);
+
+        const swappedTenLetter = await searchTransactions(authTx, personas.owner.spaceId, {
+          query: "supermakret",
+          filters: { accountId: seeded.accountId },
+        });
+        expect(swappedTenLetter.matchMode).toBeNull();
+        expect(swappedTenLetter.items).toEqual([]);
+
+        const swappedTwelveLetter = await searchTransactions(authTx, personas.owner.spaceId, {
+          query: "subscritpion",
+          filters: { accountId: seeded.accountId },
+        });
+        expect(swappedTwelveLetter.matchMode).toBeNull();
+        expect(swappedTwelveLetter.items).toEqual([]);
+
+        const prefixFourLetters = await searchTransactions(authTx, personas.owner.spaceId, {
+          query: "wait",
+          filters: { accountId: seeded.accountId, status: "posted" },
+        });
+        expect(prefixFourLetters.matchMode).toBe("trgm");
+        expect(prefixFourLetters.items).toHaveLength(2);
+
+        const unrelated = await searchTransactions(authTx, personas.owner.spaceId, {
+          query: "plumber",
+          filters: { accountId: seeded.accountId },
+        });
+        expect(unrelated.matchMode).toBeNull();
+        expect(unrelated.items).toEqual([]);
+
+        const filteredSearch = await searchTransactions(authTx, personas.owner.spaceId, {
+          query: "london",
+          filters: { accountId: seeded.accountId, status: "pending" },
+        });
+        expect(filteredSearch.matchMode).toBe("fts");
+        expect(filteredSearch.items).toHaveLength(1);
+        expect(filteredSearch.items[0]?.rawDescription).toBe("MONTHLY SUBSCRIPTION PLAN LONDON");
+
+        const punctOnly = await searchTransactions(authTx, personas.owner.spaceId, {
+          query: "!!! & : | '\" \\ \0",
+          filters: { accountId: seeded.accountId },
+        });
+        expect(punctOnly).toEqual({ items: [], nextCursor: null, matchMode: null });
+
+        const punctWithCursor = await searchTransactions(authTx, personas.owner.spaceId, {
+          query: "!!!",
+          filters: { accountId: seeded.accountId },
+          cursor: ftsFirst.nextCursor ?? undefined,
+        });
+        expect(punctWithCursor).toEqual({ items: [], nextCursor: null, matchMode: "fts" });
+
+        const trailingNul = await searchTransactions(authTx, personas.owner.spaceId, {
+          query: "waitrose\0",
+          filters: { accountId: seeded.accountId, status: "posted" },
+        });
+        expect(trailingNul.matchMode).toBe("fts");
+        expect(trailingNul.items).toHaveLength(2);
+
+        const interiorNul = await searchTransactions(authTx, personas.owner.spaceId, {
+          query: "wait\0rose",
+          filters: { accountId: seeded.accountId, status: "posted" },
+        });
+        expect(interiorNul.items).toEqual([]);
+
+        const punctWithWords = await searchTransactions(authTx, personas.owner.spaceId, {
+          query: "AT&T: shop!",
+          filters: { accountId: seeded.accountId },
+        });
+        expect(punctWithWords.matchMode).toBe("fts");
+        expect(punctWithWords.items).toHaveLength(1);
+
+        const listCursor = Buffer.from(
+          JSON.stringify({ v: 1, d: "2026-05-02", i: crypto.randomUUID() }),
+        ).toString("base64url");
+        await expect(
+          searchTransactions(authTx, personas.owner.spaceId, {
+            query: "waitrose",
+            cursor: listCursor,
+          }),
+        ).rejects.toMatchObject({ name: "TransactionsQueryError", code: "invalid_cursor" });
+        await expect(
+          searchTransactions(authTx, personas.owner.spaceId, {
+            query: "waitrose",
+            limit: 201,
+          }),
+        ).rejects.toMatchObject({ name: "TransactionsQueryError", code: "invalid_limit" });
+        await expect(
+          searchTransactions(authTx, "not-a-uuid", {
+            query: "waitrose",
+          }),
+        ).rejects.toMatchObject({ name: "TransactionsQueryError", code: "invalid_space_id" });
+      });
+    });
+  });
+
+  test("[control:B07-S5-SPACE-ISOLATION] enforces Space isolation across list, get, and search when RLS is bypassed (sumdoor_service)", async () => {
+    await helper.withRolledBackRole({ role: "sumdoor_service" }, async (tx) => {
+      const ownerAcc = await seedWalletAndAccount(tx, personas.owner.spaceId, "Owner Iso", "GBP");
+      const otherAcc = await seedWalletAndAccount(tx, personas.other.spaceId, "Other Iso", "GBP");
+      const token = `ISOTOKEN${crypto.randomUUID().replaceAll("-", "").slice(0, 8).toUpperCase()}`;
+
+      const [ownerTxn] = await tx
+        .insert(transactions)
+        .values({
+          spaceId: personas.owner.spaceId,
+          accountId: ownerAcc.accountId,
+          bookedDate: "2026-06-01",
+          amountMinor: -2100,
+          currency: "GBP",
+          status: "posted",
+          kind: "standard",
+          flowType: "uncategorised",
+          rawDescription: `OWNER ONLY ${token}`,
+          manual: true,
+        })
+        .returning({ id: transactions.id });
+      if (ownerTxn === undefined) throw new Error("expected owner txn");
+
+      await tx.insert(transactions).values({
+        spaceId: personas.other.spaceId,
+        accountId: otherAcc.accountId,
+        bookedDate: "2026-06-01",
+        amountMinor: -3300,
+        currency: "GBP",
+        status: "posted",
+        kind: "standard",
+        flowType: "uncategorised",
+        rawDescription: "OTHER SPACE ROW",
+        manual: true,
+      });
+
+      const ownerList = await listTransactions(tx, personas.owner.spaceId, {
+        filters: { accountId: ownerAcc.accountId },
+      });
+      expect(ownerList.items.map((r) => r.id)).toEqual([ownerTxn.id]);
+      const crossList = await listTransactions(tx, personas.other.spaceId, {
+        filters: { accountId: ownerAcc.accountId },
+      });
+      expect(crossList.items).toEqual([]);
+      const otherUnfiltered = await listTransactions(tx, personas.other.spaceId, { limit: 200 });
+      expect(otherUnfiltered.items.some((r) => r.rawDescription === "OTHER SPACE ROW")).toBe(true);
+      expect(otherUnfiltered.items.some((r) => r.id === ownerTxn.id)).toBe(false);
+
+      const ownerGet = await getTransactionById(tx, personas.owner.spaceId, ownerTxn.id);
+      expect(ownerGet?.id).toBe(ownerTxn.id);
+      const crossGet = await getTransactionById(tx, personas.other.spaceId, ownerTxn.id);
+      expect(crossGet).toBeNull();
+
+      const ownerSearch = await searchTransactions(tx, personas.owner.spaceId, { query: token });
+      expect(ownerSearch.items.map((r) => r.id)).toEqual([ownerTxn.id]);
+      const crossSearch = await searchTransactions(tx, personas.other.spaceId, { query: token });
+      expect(crossSearch.items).toEqual([]);
+    });
+  });
+
+  test("resolves @sumdoor/db/queries/transactions from apps/api, exports no query or test helper from root @sumdoor/db, reads no env/client, and uses no relations() or relational with:", () => {
+    const resolved = Bun.resolveSync("@sumdoor/db/queries/transactions", API_SRC_DIR);
+    expect(resolved).toBe(TRANSACTIONS_QUERY_FILE);
+
+    expect("transactions" in dbRoot).toBe(true);
+    expect("listTransactions" in dbRoot).toBe(false);
+    expect("buildListTransactionsQuery" in dbRoot).toBe(false);
+    expect("getTransactionById" in dbRoot).toBe(false);
+    expect("searchTransactions" in dbRoot).toBe(false);
+    expect("visibleTransactionsWhere" in dbRoot).toBe(false);
+    expect("openOwnerTestDb" in dbRoot).toBe(false);
+    expect("deriveOwnerDatabaseUrl" in dbRoot).toBe(false);
+
+    const source = readFileSync(TRANSACTIONS_QUERY_FILE, "utf8");
+    expect(source).not.toMatch(/\brelations\s*\(/);
+    expect(source).not.toMatch(/\bdb\.query\./);
+    expect(source).not.toContain("../client");
+    expect(source).not.toContain("process.env");
+    expect(source).not.toContain("Bun.env");
+  });
+});
+
+function omittedPageTwoCursor(cursor: string | null): string {
+  if (cursor === null) {
+    throw new Error("expected non-null cursor for trigram page two");
+  }
+  return cursor;
+}

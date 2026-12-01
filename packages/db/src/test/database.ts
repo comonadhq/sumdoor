@@ -1,8 +1,5 @@
-// The database the packages/db tests run against: DATABASE_URL when the environment sets it, else
-// the default stack's API login (docs/DEPLOYMENT.md §5.5). Under `bun run test` the variable reaches
-// these tests because packages/db/turbo.json passes it through (tooling/toolchain.test.ts holds it).
-// The tests create only temporary tables and read the catalog, so `sumdoor_api`, which holds no table
-// privilege, is enough.
+// Default stack `sumdoor_api` fallback when `DATABASE_URL` is unset (ADR 0009 D4).
+// Role-scoped tests use `roles.ts`; local loopback `ANALYZE` tests use `owner.ts`.
 import postgres from "postgres";
 
 export const DATABASE_URL =
