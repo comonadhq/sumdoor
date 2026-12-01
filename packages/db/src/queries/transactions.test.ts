@@ -239,8 +239,20 @@ describe("packages/db/src/queries/transactions.ts", () => {
 
       const validCursor = defaultFirst.nextCursor;
       if (validCursor === null) throw new Error("expected valid cursor");
+      const base64urlAlphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
       const lastChar = validCursor[validCursor.length - 1];
-      const corruptedTrailingBits = `${validCursor.slice(0, -1)}${lastChar === "A" ? "B" : "A"}`;
+      if (lastChar === undefined) throw new Error("expected non-empty cursor");
+      const lastIndex = base64urlAlphabet.indexOf(lastChar);
+      if (lastIndex < 0) throw new Error("expected base64url cursor character");
+      const flippedChar = base64urlAlphabet[lastIndex ^ 1];
+      if (flippedChar === undefined) throw new Error("expected flipped base64url character");
+      const corruptedTrailingBits = `${validCursor.slice(0, -1)}${flippedChar}`;
+      expect(corruptedTrailingBits).not.toBe(validCursor);
+      expect(
+        Buffer.from(corruptedTrailingBits, "base64url").equals(
+          Buffer.from(validCursor, "base64url"),
+        ),
+      ).toBe(true);
       const badCursors = [
         "",
         "not!base64url",
