@@ -1670,7 +1670,28 @@ describe("I5_locked_fields_survive", () => {
         fingerprint: newFingerprint,
       });
       expect(allUpdated.items[0]?.updatedFields).toEqual([...LOCKABLE_TRANSACTION_COLUMNS]);
-      const readBackReconciledAt = allUpdated.items[0]?.transaction.reconciledAt;
+      const allTxn = allUpdated.items[0]?.transaction;
+      expect(allTxn?.bookedDate).toBe("2026-04-05");
+      expect(allTxn?.authorizedDate).toBe("2026-04-04");
+      expect(allTxn?.amountMinor).toBe(-4_200);
+      expect(allTxn?.baseAmountMinor).toBe(-3_500);
+      expect(allTxn?.baseCurrency).toBe("GBP");
+      expect(allTxn?.fxRate).toBe("0.8333333333");
+      expect(allTxn?.fxRateDate).toBe("2026-04-04");
+      expect(allTxn?.status).toBe("excluded");
+      expect(allTxn?.kind).toBe("refund");
+      expect(allTxn?.flowType).toBe("refund");
+      expect(allTxn?.flowTypeOverride).toBe("refund");
+      expect(allTxn?.categoryId).toBe(catNew.id);
+      expect(allTxn?.rawDescription).toBe("ALL 19 COLUMNS");
+      expect(allTxn?.displayName).toBe("Nice Refund");
+      expect(allTxn?.counterpartyName).toBe("Shop");
+      expect(allTxn?.removedAt).toBeNull();
+      expect(allTxn?.splitsStale).toBe(true);
+      expect(allTxn?.notes).toBe("all fields");
+      expect(allTxn?.fingerprint).toBe(newFingerprint);
+
+      const readBackReconciledAt = allTxn?.reconciledAt;
       expect(typeof readBackReconciledAt).toBe("string");
       if (typeof readBackReconciledAt !== "string") {
         throw new Error("expected persisted reconciledAt string");
@@ -1702,6 +1723,82 @@ describe("I5_locked_fields_survive", () => {
           patch: { reconciledAt: "2026-04-06T12:00:00+16:00" },
         }),
       ).rejects.toMatchObject({ name: "TransactionsQueryError", code: "invalid_patch" });
+
+      const { accountId: secondOwnerAccId } = await seedWalletAndAccount(
+        tx,
+        personas.owner.spaceId,
+        "I5 Second Owner EUR Acc",
+        "EUR",
+      );
+      const multiFpRows = await tx
+        .insert(transactions)
+        .values([
+          {
+            spaceId: personas.owner.spaceId,
+            accountId: ownerAccId,
+            bookedDate: "2026-04-07",
+            amountMinor: -5_000,
+            currency: "EUR",
+            status: "posted",
+            rawDescription: "MULTI FP ROW",
+          },
+          {
+            spaceId: personas.owner.spaceId,
+            accountId: ownerAccId,
+            bookedDate: "2026-04-08",
+            amountMinor: -5_000,
+            currency: "EUR",
+            status: "posted",
+            rawDescription: "MULTI FP ROW",
+          },
+          {
+            spaceId: personas.owner.spaceId,
+            accountId: secondOwnerAccId,
+            bookedDate: "2026-04-09",
+            amountMinor: -5_000,
+            currency: "EUR",
+            status: "posted",
+            rawDescription: "MULTI FP ROW",
+          },
+        ])
+        .returning({ id: transactions.id });
+      const sameAccA = multiFpRows[0]?.id;
+      const sameAccB = multiFpRows[1]?.id;
+      const otherAccRow = multiFpRows[2]?.id;
+      if (!sameAccA || !sameAccB || !otherAccRow) {
+        throw new Error("expected multi-row fingerprint rows");
+      }
+
+      const sharedFp = "4".repeat(64);
+      const sameTupleUpdated = await updateTransactions(tx, personas.owner.spaceId, {
+        ids: [sameAccA, sameAccB],
+        actor: "user",
+        patch: { amountMinor: -5_100, rawDescription: "MULTI FP UPDATED" },
+        fingerprint: sharedFp,
+      });
+      expect(sameTupleUpdated.ok).toBe(true);
+      expect(sameTupleUpdated.items.map((item) => item.transaction.fingerprint)).toEqual([
+        sharedFp,
+        sharedFp,
+      ]);
+
+      await expect(
+        updateTransactions(tx, personas.owner.spaceId, {
+          ids: [sameAccA, otherAccRow],
+          actor: "user",
+          patch: { amountMinor: -5_200, rawDescription: "CROSS ACC FP" },
+          fingerprint: sharedFp,
+        }),
+      ).rejects.toMatchObject({ name: "TransactionsQueryError", code: "invalid_patch" });
+
+      const softRemoved = await updateTransactions(tx, personas.owner.spaceId, {
+        ids: [otherAccRow],
+        actor: "user",
+        patch: { removedAt: "2026-04-10T09:00:00Z" },
+      });
+      expect(softRemoved.ok).toBe(true);
+      expect(typeof softRemoved.items[0]?.transaction.removedAt).toBe("string");
+      expect(await getTransactionById(tx, personas.owner.spaceId, otherAccRow)).toBeNull();
       expect(
         planTransactionUpdateColumns(
           [...LOCKABLE_TRANSACTION_COLUMNS],
