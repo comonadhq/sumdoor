@@ -1,21 +1,10 @@
 {
   "version": 1,
-  "change": "B04/S4 production.yml release pipeline, staging-then-production hosted migration runner, and bundled Supabase Root CA TLS verification",
-  "base": "88d720414e151a9d62ea319f6b864bdb3d4ded1a",
+  "change": "S0 production-migrate Markdown/JSON read-back parser and initial-bootstrap cumulative diff base fallback",
+  "base": "a60a01412c7a60717fb97303f437fefb123a7fad",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "V-production-workflow",
-      "modelRefs": [
-        "DocsOnlyNeverDeploys",
-        "ProdNeverMigratesWithoutStagingReadback",
-        "DispatchNeverDeploys",
-        "DeployRequiresGreenGatesAndMain",
-        "SecretsNeverLeak"
-      ]
-    },
-    {
-      "path": "formal/b04-production-workflow/*",
       "obligation": "V-production-workflow",
       "modelRefs": [
         "DocsOnlyNeverDeploys",
@@ -49,66 +38,6 @@
         "DispatchNeverDeploys",
         "DeployRequiresGreenGatesAndMain",
         "SecretsNeverLeak"
-      ]
-    },
-    {
-      "path": "packages/db/certs/supabase-prod-ca-2021.crt",
-      "obligation": "V-db-ssl-ca",
-      "modelRefs": ["DeployRequiresGreenGatesAndMain"]
-    },
-    {
-      "path": "packages/db/package.json",
-      "obligation": "V-db-ssl-ca",
-      "modelRefs": ["DeployRequiresGreenGatesAndMain"]
-    },
-    {
-      "path": "packages/db/src/supabase-ca.ts",
-      "obligation": "V-db-ssl-ca",
-      "modelRefs": ["DeployRequiresGreenGatesAndMain"]
-    },
-    {
-      "path": "packages/db/src/client.ts",
-      "obligation": "V-db-ssl-ca",
-      "modelRefs": ["DeployRequiresGreenGatesAndMain"]
-    },
-    {
-      "path": "packages/db/src/client.test.ts",
-      "obligation": "V-db-ssl-ca",
-      "modelRefs": ["DeployRequiresGreenGatesAndMain"]
-    },
-    {
-      "path": "apps/api/Dockerfile",
-      "obligation": "V-db-ssl-ca",
-      "modelRefs": ["DeployRequiresGreenGatesAndMain"]
-    },
-    {
-      "path": "docs/RUNBOOK.md",
-      "obligation": "V-production-workflow",
-      "modelRefs": ["ProdNeverMigratesWithoutStagingReadback"]
-    },
-    {
-      "path": "docs/adr/0005-trigger-jobs-over-api-services-one-migration-runner-per-runtime-secrets.md",
-      "obligation": "V-production-workflow",
-      "modelRefs": ["ProdNeverMigratesWithoutStagingReadback", "DeployRequiresGreenGatesAndMain"]
-    },
-    {
-      "path": "docs/adr/0010-adr-process.md",
-      "obligation": "V-production-workflow",
-      "modelRefs": [
-        "DocsOnlyNeverDeploys",
-        "ProdNeverMigratesWithoutStagingReadback",
-        "DispatchNeverDeploys",
-        "DeployRequiresGreenGatesAndMain",
-        "SecretsNeverLeak"
-      ]
-    },
-    {
-      "path": "docs/product/blocks/B04.md",
-      "obligation": "V-production-workflow",
-      "modelRefs": [
-        "DocsOnlyNeverDeploys",
-        "ProdNeverMigratesWithoutStagingReadback",
-        "DeployRequiresGreenGatesAndMain"
       ]
     }
   ],
@@ -150,7 +79,7 @@
     ],
     "controls": {
       "matrix": "formal/b04-production-workflow/spec-drift.json",
-      "criteria": ["V-production-workflow", "V-production-migrate", "V-db-ssl-ca"]
+      "criteria": ["V-production-workflow", "V-production-migrate"]
     }
   },
   "category": {
@@ -273,10 +202,10 @@
       },
       {
         "concrete": {
-          "path": "packages/db/src/client.ts",
-          "symbol": "resolveDatabaseSsl"
+          "path": "tooling/scripts/production-migrate.ts",
+          "symbol": "parseMigrationList"
         },
-        "modelAction": "PushCodeNoMigrationDeployOk"
+        "modelAction": "PushMigrateStagingFails"
       }
     ],
     "omitted": [

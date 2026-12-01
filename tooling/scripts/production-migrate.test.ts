@@ -73,6 +73,60 @@ describe("[control:V-production-migrate] production-migrate helpers", () => {
       ok: false,
       problem: "duplicate remote migration version 20261009100000",
     });
+
+    const ciMarkdown = [
+      "Local | Remote | Time (UTC)",
+      "------|--------|-----------",
+      "`20261009100000` | `20261009100000` | `2026-10-09 10:00:00`",
+      "`20261009100100` | `` | `2026-10-09 10:01:00`",
+    ].join("\n");
+    expect(parseMigrationList(ciMarkdown)).toEqual({
+      ok: true,
+      local: ["20261009100000", "20261009100100"],
+      remote: ["20261009100000"],
+    });
+
+    const pipedMarkdown = [
+      "| Local | Remote | Time (UTC) |",
+      "| :--- | :--- | :--- |",
+      "| `20261009100000` | `20261009100000` | `2026-10-09 10:00:00` |",
+      "| | `20261129174909` | `2026-11-29 17:49:09` |",
+    ].join("\n");
+    expect(parseMigrationList(pipedMarkdown)).toEqual({
+      ok: true,
+      local: ["20261009100000"],
+      remote: ["20261009100000", "20261129174909"],
+    });
+
+    const badBacktick = ["Local | Remote | Time", "`20261009100000 | `20261009100000` | t"].join(
+      "\n",
+    );
+    expect(parseMigrationList(badBacktick)).toEqual({
+      ok: false,
+      problem: 'unexpected local migration version "`20261009100000"',
+    });
+
+    const cliV3Json = JSON.stringify({
+      migrations: [
+        { local: "20261009100000", remote: "20261009100000", time: "2026-10-09 10:00:00" },
+        { local: "", remote: "20261129174909", time: "2026-11-29 17:49:09" },
+      ],
+      message: "Migrations listed",
+    });
+    expect(parseMigrationList(cliV3Json)).toEqual({
+      ok: true,
+      local: ["20261009100000"],
+      remote: ["20261009100000", "20261129174909"],
+    });
+
+    expect(parseMigrationList('{"migrations": "invalid"}')).toEqual({
+      ok: false,
+      problem: "supabase migration list JSON contained no migrations array",
+    });
+    expect(parseMigrationList('{"migrations": [{"local": "bad", "remote": ""}]}')).toEqual({
+      ok: false,
+      problem: 'unexpected local migration version "bad"',
+    });
   });
 
   test("compareMigrationVersions succeeds only on exact match and flags missing, remote-only, local mismatch, and empty repo", () => {
@@ -297,6 +351,9 @@ describe("[control:V-production-workflow] .github/workflows/production.yml contr
       "actions/workflows/production.yml/runs?branch=main&event=push&status=success",
     );
     expect(diffBaseRun).toContain("git merge-base --is-ancestor");
+    expect(diffBaseRun).toContain(
+      "git log --diff-filter=A --format='%P' -n 1 -- .github/workflows/production.yml",
+    );
     const filterStep = steps.find(
       (s) => typeof s.uses === "string" && s.uses.startsWith("dorny/paths-filter@"),
     );
