@@ -1755,7 +1755,7 @@ describe("I5_locked_fields_survive", () => {
         kind: "refund" as const,
         flowType: "refund" as const,
         flowTypeOverride: "refund" as const,
-        categoryId: catNew.id,
+        categoryId: catInitial.id,
         rawDescription: "ALL 19 COLUMNS",
         displayName: "Nice Refund",
         counterpartyName: "Shop",
@@ -1770,7 +1770,12 @@ describe("I5_locked_fields_survive", () => {
         patch: allColumnsPatch,
         fingerprint: newFingerprint,
       });
-      expect(allUpdated.items[0]?.updatedFields).toEqual([...LOCKABLE_TRANSACTION_COLUMNS]);
+      expect(allUpdated.items[0]?.updatedFields).toEqual(
+        LOCKABLE_TRANSACTION_COLUMNS.filter((col) => col !== "removed_at"),
+      );
+      expect(allUpdated.items[0]?.transaction.lockedFields).toEqual(
+        expect.arrayContaining([...LOCKABLE_TRANSACTION_COLUMNS]),
+      );
       const allTxn = allUpdated.items[0]?.transaction;
       expect(allTxn?.bookedDate).toBe("2026-04-05");
       expect(allTxn?.authorizedDate).toBe("2026-04-04");
@@ -1783,7 +1788,7 @@ describe("I5_locked_fields_survive", () => {
       expect(allTxn?.kind).toBe("refund");
       expect(allTxn?.flowType).toBe("refund");
       expect(allTxn?.flowTypeOverride).toBe("refund");
-      expect(allTxn?.categoryId).toBe(catNew.id);
+      expect(allTxn?.categoryId).toBe(catInitial.id);
       expect(allTxn?.rawDescription).toBe("ALL 19 COLUMNS");
       expect(allTxn?.displayName).toBe("Nice Refund");
       expect(allTxn?.counterpartyName).toBe("Shop");
@@ -2004,12 +2009,71 @@ describe("I5_locked_fields_survive", () => {
             columns: {
               before: {
                 display_name: null,
-                locked_fields: ["notes"],
               },
               after: {
                 display_name: "Unlocked Display",
-                locked_fields: ["notes"],
               },
+            },
+          },
+        },
+      ]);
+
+      const sysNoop = await updateTransactions(tx, personas.owner.spaceId, {
+        ids: [freshLockId],
+        actor: "system",
+        patch: { displayName: "Unlocked Display" },
+      });
+      expect(sysNoop.ok).toBe(true);
+      expect(sysNoop.items[0]?.updatedFields).toEqual([]);
+      expect(sysNoop.events).toEqual([]);
+
+      const sysPartialNoop = await updateTransactions(tx, personas.owner.spaceId, {
+        ids: [freshLockId],
+        actor: "system",
+        patch: { displayName: "Unlocked Display", counterpartyName: "Corner Shop" },
+      });
+      expect(sysPartialNoop.items[0]?.updatedFields).toEqual(["counterparty_name"]);
+      expect(sysPartialNoop.events).toEqual([
+        {
+          event: "transaction.updated",
+          keyParts: [freshLockId],
+          payload: {
+            transactionId: freshLockId,
+            diff: [{ field: "counterparty_name", old: null, new: "Corner Shop" }],
+            lockedFields: ["notes"],
+          },
+          undo: {
+            op: "transaction.revert",
+            transactionId: freshLockId,
+            columns: {
+              before: { counterparty_name: null },
+              after: { counterparty_name: "Corner Shop" },
+            },
+          },
+        },
+      ]);
+
+      const userRelockAlreadyLocked = await updateTransactions(tx, personas.owner.spaceId, {
+        ids: [freshLockId],
+        actor: "user",
+        patch: { notes: "user edited note v2" },
+      });
+      expect(userRelockAlreadyLocked.items[0]?.addedLockedFields).toEqual([]);
+      expect(userRelockAlreadyLocked.events).toEqual([
+        {
+          event: "transaction.updated",
+          keyParts: [freshLockId],
+          payload: {
+            transactionId: freshLockId,
+            diff: [{ field: "notes", old: "user edited note", new: "user edited note v2" }],
+            lockedFields: ["notes"],
+          },
+          undo: {
+            op: "transaction.revert",
+            transactionId: freshLockId,
+            columns: {
+              before: { notes: "user edited note" },
+              after: { notes: "user edited note v2" },
             },
           },
         },
