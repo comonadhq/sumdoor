@@ -113,17 +113,28 @@ describe("packages/db/src/queries/import-batches.ts", () => {
         const undone = await updateImportBatch(tx, personas.owner.spaceId, callerId, {
           undoneAt: "2026-04-15T10:30:00.123Z",
         });
-        expect(undone?.undoneAt).not.toBeNull();
+        expect(typeof undone?.undoneAt).toBe("string");
+        if (undone === null || undone.undoneAt === null) {
+          throw new Error("expected undoneAt timestamp");
+        }
         expect(
           await findCompletedImportBatchBySha256(tx, personas.owner.spaceId, account.id, SHA_A),
         ).toBeNull();
 
-        if (undone?.undoneAt) {
-          const roundTripped = await updateImportBatch(tx, personas.owner.spaceId, callerId, {
-            undoneAt: undone.undoneAt,
-          });
-          expect(roundTripped?.undoneAt).toBe(undone.undoneAt);
-        }
+        const roundTripped = await updateImportBatch(tx, personas.owner.spaceId, callerId, {
+          undoneAt: undone.undoneAt,
+        });
+        expect(roundTripped?.undoneAt).toBe(undone.undoneAt);
+
+        const maxOffsetPos = await updateImportBatch(tx, personas.owner.spaceId, callerId, {
+          undoneAt: "2026-04-15T10:30:00+15:00",
+        });
+        expect(typeof maxOffsetPos?.undoneAt).toBe("string");
+        const maxOffsetNeg = await updateImportBatch(tx, personas.owner.spaceId, callerId, {
+          undoneAt: "2026-04-15T10:30:00-15:59",
+        });
+        expect(typeof maxOffsetNeg?.undoneAt).toBe("string");
+
         await expect(
           updateImportBatch(tx, personas.owner.spaceId, callerId, {
             undoneAt: "2026-04-15T10:30:00+16:00",
