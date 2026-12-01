@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { sql } from "drizzle-orm";
+import { type SQL, sql } from "drizzle-orm";
 import { accounts, importBatches, tags, wallets } from "../schema";
 import { type OwnerTestDb, openOwnerTestDb } from "../test/owner";
 import { inRole, type SeededPersonas } from "../test/roles";
@@ -13,11 +13,13 @@ import {
 } from "./transactions";
 
 type PlanNode = {
-  readonly "Node Type"?: string;
+  readonly "Node Type": string;
   readonly "Relation Name"?: string;
   readonly "Index Name"?: string;
   readonly Plans?: readonly PlanNode[];
 };
+
+type PagePosition = "first" | "middle" | "last";
 
 type TimingStats = {
   readonly shape: string;
@@ -37,6 +39,7 @@ const MEASURED_CALLS = 20;
 const EXTRA_FILTER_CALLS = 5;
 const EXTRA_SEARCH_CALLS = 3;
 const MAX_MEDIAN_MS = 50;
+const NON_NEGATIVE_INT_PATTERN = /^\d+$/;
 
 let helper: OwnerTestDb;
 let personas: SeededPersonas;
@@ -54,22 +57,54 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function parsePlanNode(value: unknown): PlanNode {
+  if (!isRecord(value)) {
+    throw new Error("EXPLAIN plan node must be an object");
+  }
+  const nodeType = value["Node Type"];
+  if (typeof nodeType !== "string" || nodeType.length === 0) {
+    throw new Error("EXPLAIN plan node is missing Node Type");
+  }
+  const relationName = value["Relation Name"];
+  if (relationName !== undefined && typeof relationName !== "string") {
+    throw new Error("EXPLAIN plan node has non-string Relation Name");
+  }
+  const indexName = value["Index Name"];
+  if (indexName !== undefined && typeof indexName !== "string") {
+    throw new Error("EXPLAIN plan node has non-string Index Name");
+  }
+  const rawPlans = value.Plans;
+  let plans: PlanNode[] | undefined;
+  if (rawPlans !== undefined) {
+    if (!Array.isArray(rawPlans)) {
+      throw new Error("EXPLAIN plan node has non-array Plans");
+    }
+    plans = rawPlans.map(parsePlanNode);
+  }
+  return {
+    "Node Type": nodeType,
+    "Relation Name": relationName,
+    "Index Name": indexName,
+    Plans: plans,
+  };
+}
+
 function parsePlanRoot(rows: ReadonlyArray<Record<string, unknown>>): PlanNode {
   const first = rows[0];
   if (first === undefined) {
     throw new Error("EXPLAIN returned no rows");
   }
   const raw = first["QUERY PLAN"];
-  const list = typeof raw === "string" ? JSON.parse(raw) : raw;
+  const list: unknown = typeof raw === "string" ? JSON.parse(raw) : raw;
   if (!Array.isArray(list) || list.length === 0 || !isRecord(list[0]) || !isRecord(list[0].Plan)) {
     throw new Error("EXPLAIN returned unexpected JSON structure");
   }
-  return list[0].Plan;
+  return parsePlanNode(list[0].Plan);
 }
 
 function collectNodes(root: PlanNode): PlanNode[] {
   const nodes: PlanNode[] = [root];
-  if (Array.isArray(root.Plans)) {
+  if (root.Plans !== undefined) {
     for (const child of root.Plans) {
       nodes.push(...collectNodes(child));
     }
@@ -78,22 +113,46 @@ function collectNodes(root: PlanNode): PlanNode[] {
 }
 
 function medianOf(values: readonly number[]): number {
+  if (values.length === 0) {
+    throw new Error("medianOf requires at least one sample");
+  }
   const sorted = [...values].sort((a, b) => a - b);
   const mid = Math.floor(sorted.length / 2);
-  if (sorted.length % 2 === 1) {
-    return sorted[mid] ?? 0;
+  const upper = sorted[mid];
+  if (upper === undefined) {
+    throw new Error("medianOf failed to read midpoint");
   }
-  return ((sorted[mid - 1] ?? 0) + (sorted[mid] ?? 0)) / 2;
+  if (sorted.length % 2 === 1) {
+    return upper;
+  }
+  const lower = sorted[mid - 1];
+  if (lower === undefined) {
+    throw new Error("medianOf failed to read lower midpoint");
+  }
+  return (lower + upper) / 2;
 }
 
-async function countTableRows(tx: Db, query: ReturnType<typeof sql>): Promise<number> {
+async function countTableRows(tx: Db, query: SQL): Promise<number> {
   const rows = await tx.execute(query);
-  const value = rows[0]?.cnt;
-  const parsed = typeof value === "number" ? value : Number(value);
-  if (!Number.isSafeInteger(parsed)) {
-    throw new Error(`expected integer row count, got ${String(value)}`);
+  const first = rows[0];
+  if (first === undefined) {
+    throw new Error("expected count query to return a row");
   }
-  return parsed;
+  const value = first.cnt;
+  if (typeof value === "number") {
+    if (!Number.isSafeInteger(value) || value < 0) {
+      throw new Error(`expected non-negative safe integer count, got ${String(value)}`);
+    }
+    return value;
+  }
+  if (typeof value === "string" && NON_NEGATIVE_INT_PATTERN.test(value)) {
+    const parsed = Number(value);
+    if (!Number.isSafeInteger(parsed)) {
+      throw new Error(`expected safe integer count, got ${value}`);
+    }
+    return parsed;
+  }
+  throw new Error(`expected integer row count, got ${String(value)}`);
 }
 
 async function seedAccount(
@@ -166,6 +225,7 @@ async function measureListShape(
   tx: Db,
   spaceId: string,
   shape: string,
+  position: PagePosition,
   options: ListTransactionsOptions,
 ): Promise<TimingStats> {
   const explainRows = await tx.execute(
@@ -174,12 +234,22 @@ async function measureListShape(
   const root = parsePlanRoot(explainRows);
   const nodes = collectNodes(root);
 
-  const sortNodes = nodes.filter((node) => node["Node Type"] === "Sort");
+  const sortNodes = nodes.filter(
+    (node) => node["Node Type"] === "Sort" || node["Node Type"] === "Incremental Sort",
+  );
   const seqScanTxns = nodes.filter(
     (node) => node["Node Type"] === "Seq Scan" && node["Relation Name"] === "transactions",
   );
+  const indexScansOnTxns = nodes.filter(
+    (node) =>
+      (node["Node Type"] === "Index Scan" || node["Node Type"] === "Index Only Scan") &&
+      node["Relation Name"] === "transactions" &&
+      typeof node["Index Name"] === "string" &&
+      node["Index Name"].length > 0,
+  );
   expect(sortNodes).toEqual([]);
   expect(seqScanTxns).toEqual([]);
+  expect(indexScansOnTxns.length).toBeGreaterThan(0);
 
   for (let i = 0; i < WARMUP_CALLS; i += 1) {
     await listTransactions(tx, spaceId, options);
@@ -196,11 +266,20 @@ async function measureListShape(
     lastNextCursorPresent = page.nextCursor !== null;
   }
 
+  if (position === "last") {
+    expect(lastItems).toBeGreaterThan(0);
+    expect(lastItems).toBeLessThanOrEqual(200);
+    expect(lastNextCursorPresent).toBe(false);
+  } else {
+    expect(lastItems).toBe(200);
+    expect(lastNextCursorPresent).toBe(true);
+  }
+
   const medianMs = medianOf(samples);
   const maxMs = Math.max(...samples);
   expect(medianMs).toBeLessThan(MAX_MEDIAN_MS);
 
-  const indexes = nodes
+  const indexes = indexScansOnTxns
     .map((node) => node["Index Name"])
     .filter((name): name is string => typeof name === "string");
 
@@ -229,19 +308,13 @@ async function measureSampled(
     items = await work();
     samples.push(performance.now() - start);
   }
+  expect(items).toBeGreaterThan(0);
   return { medianMs: medianOf(samples), maxMs: Math.max(...samples), items };
 }
 
 describe("packages/db/src/queries/transactions.ts 50k-row timing and plan fixture", () => {
   test("[control:B07-S5-TIMING-50K] meets plan, statement-count, and <50ms median clauses across 9 pinned shapes and rolls back with zero residue", async () => {
-    const beforeTxns = await helper.withRolledBackTransaction((tx) =>
-      countTableRows(tx, sql`select count(*)::int as cnt from public.transactions`),
-    );
-    const beforeRealtime = await helper.withRolledBackTransaction((tx) =>
-      countTableRows(tx, sql`select count(*)::int as cnt from realtime.messages`),
-    );
-
-    await helper.withRolledBackTransaction(async (tx) => {
+    const createdAccountIds = await helper.withRolledBackTransaction(async (tx) => {
       const triggerRows = await tx.execute(sql`
           select tgenabled
           from pg_catalog.pg_trigger
@@ -288,11 +361,6 @@ describe("packages/db/src/queries/transactions.ts 50k-row timing and plan fixtur
         })
         .returning({ id: tags.id });
       if (tag === undefined) throw new Error("expected tag");
-
-      const realtimeBeforeOwnerInsert = await countTableRows(
-        tx,
-        sql`select count(*)::int as cnt from realtime.messages`,
-      );
 
       const loadStart = performance.now();
       await tx.execute(sql`
@@ -346,11 +414,11 @@ describe("packages/db/src/queries/transactions.ts 50k-row timing and plan fixtur
         `);
       const loadMs = performance.now() - loadStart;
 
-      const realtimeAfterOwnerInsert = await countTableRows(
+      const ownerTopic = `space:${personas.owner.spaceId}`;
+      const broadcastMessages = await countTableRows(
         tx,
-        sql`select count(*)::int as cnt from realtime.messages`,
+        sql`select count(*)::int as cnt from realtime.messages where topic = ${ownerTopic} and payload ->> 'table' = 'transactions' and payload -> 'record' ->> 'account_id' in (${accountA}, ${accountB})`,
       );
-      const broadcastMessages = realtimeAfterOwnerInsert - realtimeBeforeOwnerInsert;
       expect(broadcastMessages).toBe(OWNER_TOTAL_ROWS);
 
       await tx.execute(sql`
@@ -390,6 +458,12 @@ describe("packages/db/src/queries/transactions.ts 50k-row timing and plan fixtur
           from generate_series(1, ${OTHER_SPACE_ROWS}) as g
         `);
 
+      const insertedFixtureTxns = await countTableRows(
+        tx,
+        sql`select count(*)::int as cnt from public.transactions where account_id in (${accountA}::uuid, ${accountB}::uuid, ${otherAccount}::uuid)`,
+      );
+      expect(insertedFixtureTxns).toBe(OWNER_TOTAL_ROWS + OTHER_SPACE_ROWS);
+
       expect(ACCOUNT_A_ROWS).toBeGreaterThanOrEqual(OWNER_TOTAL_ROWS / 5);
       expect(ACCOUNT_B_ROWS).toBeGreaterThanOrEqual(OWNER_TOTAL_ROWS / 5);
 
@@ -403,14 +477,12 @@ describe("packages/db/src/queries/transactions.ts 50k-row timing and plan fixtur
           listTransactions(authTx, personas.owner.spaceId, { limit: 1 }),
         );
         const fullPage = await helper.countStatements(() =>
-          listTransactions(authTx, personas.owner.spaceId, {
-            limit: TRANSACTIONS_LIST_MAX_LIMIT,
-          }),
+          listTransactions(authTx, personas.owner.spaceId, { limit: 200 }),
         );
         expect(oneRow.statements).toBe(1);
         expect(fullPage.statements).toBe(1);
         expect(oneRow.result.items).toHaveLength(1);
-        expect(fullPage.result.items).toHaveLength(TRANSACTIONS_LIST_MAX_LIMIT);
+        expect(fullPage.result.items).toHaveLength(200);
 
         const allCursors = await findCursorsByWalking(authTx, personas.owner.spaceId, undefined);
         expect(allCursors.totalRows).toBe(beforeOwnerVisible + OWNER_TOTAL_ROWS);
@@ -421,61 +493,79 @@ describe("packages/db/src/queries/transactions.ts 50k-row timing and plan fixtur
         const dateCursors = await findCursorsByWalking(authTx, personas.owner.spaceId, dateRange);
         expect(dateCursors.totalRows).toBe(beforeOwnerDateRange + 21_400);
 
-        const pinned: Array<{ name: string; opts: ListTransactionsOptions }> = [
-          { name: "none:first", opts: { limit: TRANSACTIONS_LIST_MAX_LIMIT } },
+        const pinned: Array<{
+          name: string;
+          position: PagePosition;
+          opts: ListTransactionsOptions;
+        }> = [
+          { name: "none:first", position: "first", opts: { limit: 200 } },
           {
             name: "none:middle",
-            opts: { cursor: allCursors.middleCursor, limit: TRANSACTIONS_LIST_MAX_LIMIT },
+            position: "middle",
+            opts: { cursor: allCursors.middleCursor, limit: 200 },
           },
           {
             name: "none:last",
-            opts: { cursor: allCursors.lastPageCursor, limit: TRANSACTIONS_LIST_MAX_LIMIT },
+            position: "last",
+            opts: { cursor: allCursors.lastPageCursor, limit: 200 },
           },
           {
             name: "account:first",
-            opts: { filters: { accountId: accountA }, limit: TRANSACTIONS_LIST_MAX_LIMIT },
+            position: "first",
+            opts: { filters: { accountId: accountA }, limit: 200 },
           },
           {
             name: "account:middle",
+            position: "middle",
             opts: {
               filters: { accountId: accountA },
               cursor: acctCursors.middleCursor,
-              limit: TRANSACTIONS_LIST_MAX_LIMIT,
+              limit: 200,
             },
           },
           {
             name: "account:last",
+            position: "last",
             opts: {
               filters: { accountId: accountA },
               cursor: acctCursors.lastPageCursor,
-              limit: TRANSACTIONS_LIST_MAX_LIMIT,
+              limit: 200,
             },
           },
           {
             name: "dateRange:first",
-            opts: { filters: dateRange, limit: TRANSACTIONS_LIST_MAX_LIMIT },
+            position: "first",
+            opts: { filters: dateRange, limit: 200 },
           },
           {
             name: "dateRange:middle",
+            position: "middle",
             opts: {
               filters: dateRange,
               cursor: dateCursors.middleCursor,
-              limit: TRANSACTIONS_LIST_MAX_LIMIT,
+              limit: 200,
             },
           },
           {
             name: "dateRange:last",
+            position: "last",
             opts: {
               filters: dateRange,
               cursor: dateCursors.lastPageCursor,
-              limit: TRANSACTIONS_LIST_MAX_LIMIT,
+              limit: 200,
             },
           },
         ];
 
         for (const entry of pinned) {
           stats.push(
-            await measureListShape(authTx, personas.owner.spaceId, entry.name, entry.opts),
+            await measureListShape(
+              authTx,
+              personas.owner.spaceId,
+              entry.name,
+              entry.position,
+              entry.opts,
+            ),
           );
         }
 
@@ -569,15 +659,29 @@ describe("packages/db/src/queries/transactions.ts 50k-row timing and plan fixtur
         ),
       };
       process.stdout.write(`B07_S5_TIMING_SUMMARY ${JSON.stringify(summary)}\n`);
+      return { accountA, accountB, otherAccount };
     });
 
-    const afterTxns = await helper.withRolledBackTransaction((tx) =>
-      countTableRows(tx, sql`select count(*)::int as cnt from public.transactions`),
+    const remainingTxns = await helper.withRolledBackTransaction((tx) =>
+      countTableRows(
+        tx,
+        sql`select count(*)::int as cnt from public.transactions where account_id in (${createdAccountIds.accountA}::uuid, ${createdAccountIds.accountB}::uuid, ${createdAccountIds.otherAccount}::uuid)`,
+      ),
     );
-    const afterRealtime = await helper.withRolledBackTransaction((tx) =>
-      countTableRows(tx, sql`select count(*)::int as cnt from realtime.messages`),
+    const remainingAccounts = await helper.withRolledBackTransaction((tx) =>
+      countTableRows(
+        tx,
+        sql`select count(*)::int as cnt from public.accounts where id in (${createdAccountIds.accountA}::uuid, ${createdAccountIds.accountB}::uuid, ${createdAccountIds.otherAccount}::uuid)`,
+      ),
     );
-    expect(afterTxns).toBe(beforeTxns);
-    expect(afterRealtime).toBe(beforeRealtime);
+    const remainingBroadcasts = await helper.withRolledBackTransaction((tx) =>
+      countTableRows(
+        tx,
+        sql`select count(*)::int as cnt from realtime.messages where payload ->> 'table' = 'transactions' and payload -> 'record' ->> 'account_id' in (${createdAccountIds.accountA}, ${createdAccountIds.accountB}, ${createdAccountIds.otherAccount})`,
+      ),
+    );
+    expect(remainingTxns).toBe(0);
+    expect(remainingAccounts).toBe(0);
+    expect(remainingBroadcasts).toBe(0);
   }, 180_000);
 });
