@@ -219,6 +219,24 @@ function assertSha256(value: unknown): string {
   return value;
 }
 
+function hasUnpairedSurrogate(text: string): boolean {
+  for (let i = 0; i < text.length; i += 1) {
+    const code = text.charCodeAt(i);
+    if (code >= 0xd800 && code <= 0xdbff) {
+      const next = text.charCodeAt(i + 1);
+      if (next >= 0xdc00 && next <= 0xdfff) {
+        i += 1;
+        continue;
+      }
+      return true;
+    }
+    if (code >= 0xdc00 && code <= 0xdfff) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function assertStrictJsonValue(
   value: unknown,
   code: ImportBatchesQueryErrorCode,
@@ -236,15 +254,26 @@ function assertStrictJsonValue(
     return;
   }
   if (typeof value === "string") {
-    if (value.includes("\u0000")) {
+    if (value.includes("\u0000") || hasUnpairedSurrogate(value)) {
       throw new ImportBatchesQueryError(
         code,
-        `import batches query: ${label} must not contain NUL characters`,
+        `import batches query: ${label} must not contain NUL characters or unpaired UTF-16 surrogates`,
       );
     }
     return;
   }
   if (Array.isArray(value)) {
+    if (
+      Object.getPrototypeOf(value) !== Array.prototype ||
+      typeof Reflect.get(value, "toJSON") === "function" ||
+      Object.getOwnPropertySymbols(value).length > 0 ||
+      Object.keys(value).length !== value.length
+    ) {
+      throw new ImportBatchesQueryError(
+        code,
+        `import batches query: ${label} arrays must be plain dense JSON arrays`,
+      );
+    }
     if (seen.has(value)) {
       throw new ImportBatchesQueryError(
         code,
@@ -279,10 +308,10 @@ function assertStrictJsonValue(
     }
     seen.add(value);
     for (const key of Object.keys(value)) {
-      if (key.includes("\u0000")) {
+      if (key.includes("\u0000") || hasUnpairedSurrogate(key)) {
         throw new ImportBatchesQueryError(
           code,
-          `import batches query: ${label} keys must not contain NUL characters`,
+          `import batches query: ${label} keys must not contain NUL characters or unpaired UTF-16 surrogates`,
         );
       }
       assertStrictJsonValue(value[key], code, label, seen);

@@ -68,6 +68,24 @@ function assertAttachmentKind(value: unknown): AttachmentKind {
   throw new AttachmentsQueryError("invalid_input", "attachments query: unknown attachment kind");
 }
 
+function hasUnpairedSurrogate(text: string): boolean {
+  for (let i = 0; i < text.length; i += 1) {
+    const code = text.charCodeAt(i);
+    if (code >= 0xd800 && code <= 0xdbff) {
+      const next = text.charCodeAt(i + 1);
+      if (next >= 0xdc00 && next <= 0xdfff) {
+        i += 1;
+        continue;
+      }
+      return true;
+    }
+    if (code >= 0xdc00 && code <= 0xdfff) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function assertStrictJsonValue(value: unknown, label: string, seen: Set<object>): void {
   if (value === null || typeof value === "boolean") return;
   if (typeof value === "number") {
@@ -80,15 +98,26 @@ function assertStrictJsonValue(value: unknown, label: string, seen: Set<object>)
     return;
   }
   if (typeof value === "string") {
-    if (value.includes("\u0000")) {
+    if (value.includes("\u0000") || hasUnpairedSurrogate(value)) {
       throw new AttachmentsQueryError(
         "invalid_input",
-        `attachments query: ${label} must not contain NUL characters`,
+        `attachments query: ${label} must not contain NUL characters or unpaired UTF-16 surrogates`,
       );
     }
     return;
   }
   if (Array.isArray(value)) {
+    if (
+      Object.getPrototypeOf(value) !== Array.prototype ||
+      typeof Reflect.get(value, "toJSON") === "function" ||
+      Object.getOwnPropertySymbols(value).length > 0 ||
+      Object.keys(value).length !== value.length
+    ) {
+      throw new AttachmentsQueryError(
+        "invalid_input",
+        `attachments query: ${label} arrays must be plain dense JSON arrays`,
+      );
+    }
     if (seen.has(value)) {
       throw new AttachmentsQueryError(
         "invalid_input",
@@ -123,10 +152,10 @@ function assertStrictJsonValue(value: unknown, label: string, seen: Set<object>)
     }
     seen.add(value);
     for (const key of Object.keys(value)) {
-      if (key.includes("\u0000")) {
+      if (key.includes("\u0000") || hasUnpairedSurrogate(key)) {
         throw new AttachmentsQueryError(
           "invalid_input",
-          `attachments query: ${label} keys must not contain NUL characters`,
+          `attachments query: ${label} keys must not contain NUL characters or unpaired UTF-16 surrogates`,
         );
       }
       assertStrictJsonValue(value[key], label, seen);

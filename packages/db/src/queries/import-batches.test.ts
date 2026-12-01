@@ -210,6 +210,34 @@ describe("packages/db/src/queries/import-batches.ts", () => {
           }),
         ).rejects.toMatchObject({ name: "ImportBatchesQueryError", code: "invalid_patch" });
 
+        await expect(
+          updateImportBatch(tx, personas.owner.spaceId, callerId, {
+            invalidRows: Object.assign([], { toJSON: () => ({ notAnArray: true }) }),
+          }),
+        ).rejects.toMatchObject({ name: "ImportBatchesQueryError", code: "invalid_patch" });
+
+        await expect(
+          updateImportBatch(tx, personas.owner.spaceId, callerId, {
+            invalidRows: Object.assign([1], { extra: "bad" }),
+          }),
+        ).rejects.toMatchObject({ name: "ImportBatchesQueryError", code: "invalid_patch" });
+
+        await expect(
+          updateImportBatch(tx, personas.owner.spaceId, callerId, {
+            mapping: { note: "bad\uD800surrogate" },
+          }),
+        ).rejects.toMatchObject({ name: "ImportBatchesQueryError", code: "invalid_patch" });
+
+        await expect(
+          createImportBatch(tx, personas.owner.spaceId, {
+            accountId: account.id,
+            source: "csv",
+            fileSha256: SHA_A,
+            signage: "outflow_negative",
+            mapping: { bad: Number.NaN },
+          }),
+        ).rejects.toMatchObject({ name: "ImportBatchesQueryError", code: "invalid_input" });
+
         const exportNames = Object.keys(importBatchQueries);
         expect(exportNames.some((name) => name.toLowerCase().includes("delete"))).toBe(false);
       },

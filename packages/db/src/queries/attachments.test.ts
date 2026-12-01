@@ -164,6 +164,63 @@ describe("packages/db/src/queries/attachments.ts", () => {
             lineItems: sparse,
           }),
         ).rejects.toMatchObject({ name: "AttachmentsQueryError", code: "invalid_input" });
+
+        await expect(
+          createAttachment(tx, personas.owner.spaceId, {
+            transactionId: txnId,
+            path: `${personas.owner.spaceId}/attachments/bad-arr-tojson.pdf`,
+            kind: "receipt",
+            lineItems: Object.assign([1], { toJSON: () => Number.NaN }),
+          }),
+        ).rejects.toMatchObject({ name: "AttachmentsQueryError", code: "invalid_input" });
+
+        await expect(
+          createAttachment(tx, personas.owner.spaceId, {
+            transactionId: txnId,
+            path: `${personas.owner.spaceId}/attachments/bad-arr-extra.pdf`,
+            kind: "receipt",
+            lineItems: Object.assign([1], { extra: "nope" }),
+          }),
+        ).rejects.toMatchObject({ name: "AttachmentsQueryError", code: "invalid_input" });
+
+        await expect(
+          createAttachment(tx, personas.owner.spaceId, {
+            transactionId: txnId,
+            path: `${personas.owner.spaceId}/attachments/bad-surrogate.pdf`,
+            kind: "receipt",
+            extracted: { note: "bad\uD800surrogate" },
+          }),
+        ).rejects.toMatchObject({ name: "AttachmentsQueryError", code: "invalid_input" });
+
+        await expect(
+          createAttachment(tx, personas.owner.spaceId, {
+            transactionId: txnId,
+            path: `${personas.owner.spaceId}/attachments/bad-key-nul.pdf`,
+            kind: "receipt",
+            extracted: { "bad\u0000key": 1 },
+          }),
+        ).rejects.toMatchObject({ name: "AttachmentsQueryError", code: "invalid_input" });
+
+        await expect(
+          createAttachment(tx, personas.owner.spaceId, {
+            transactionId: txnId,
+            path: `${personas.owner.spaceId}/attachments/bad-sym.pdf`,
+            kind: "receipt",
+            extracted: { [Symbol("x")]: 1 },
+          }),
+        ).rejects.toMatchObject({ name: "AttachmentsQueryError", code: "invalid_input" });
+
+        const sharedNode = { item: "shared" };
+        const withSharedRef = await createAttachment(tx, personas.owner.spaceId, {
+          transactionId: txnId,
+          path: `${personas.owner.spaceId}/attachments/shared-ref.pdf`,
+          kind: "receipt",
+          extracted: { first: sharedNode, second: sharedNode },
+        });
+        expect(withSharedRef?.extracted).toEqual({
+          first: { item: "shared" },
+          second: { item: "shared" },
+        });
       },
     );
   });
