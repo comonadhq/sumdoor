@@ -157,10 +157,10 @@ describe("packages/db/src/queries/accounts.ts", () => {
       { role: "authenticated", userId: personas.owner.userId },
       async (tx) => {
         const startCount = await countAccounts(tx, personas.owner.spaceId);
-        const wallet = await createWallet(tx, personas.owner.spaceId, { name: "Revolut" });
+        const { wallet } = await createWallet(tx, personas.owner.spaceId, { name: "Revolut" });
 
         const callerId = "11111111-1111-4111-8111-111111111111";
-        const createdZ = await createAccount(tx, personas.owner.spaceId, {
+        const createdZRes = await createAccount(tx, personas.owner.spaceId, {
           id: callerId,
           walletId: wallet.id,
           name: "zeta Checking",
@@ -171,7 +171,23 @@ describe("packages/db/src/queries/accounts.ts", () => {
           openedAt: "2025-11-01",
           historyCompleteFrom: "2025-11-01",
         });
-        const createdA = await createAccount(tx, personas.owner.spaceId, {
+        const createdZ = createdZRes.account;
+        expect(createdZRes.events).toEqual([
+          {
+            event: "account.created",
+            keyParts: [callerId],
+            payload: {
+              accountId: callerId,
+              walletId: wallet.id,
+              kind: "checking",
+              classification: "asset",
+              currency: "GBP",
+              manual: true,
+            },
+            undo: null,
+          },
+        ]);
+        const { account: createdA } = await createAccount(tx, personas.owner.spaceId, {
           name: "Alpha Cash",
           kind: "cash",
           classification: "asset",
@@ -191,21 +207,87 @@ describe("packages/db/src/queries/accounts.ts", () => {
         expect(createdZ.connectionId).toBeNull();
         expect(createdZ.enabled).toBe(true);
 
-        const disabled = await updateAccount(tx, personas.owner.spaceId, createdZ.id, {
+        const disabledRes = await updateAccount(tx, personas.owner.spaceId, createdZ.id, {
           name: "Zeta Updated",
           walletId: null,
           kind: "savings",
           classification: "liability",
           enabled: false,
         });
+        const disabled = disabledRes?.account;
         expect(disabled?.name).toBe("Zeta Updated");
         expect(disabled?.walletId).toBeNull();
         expect(disabled?.kind).toBe("savings");
         expect(disabled?.classification).toBe("liability");
         expect(disabled?.enabled).toBe(false);
         expect(disabled?.currency).toBe("GBP");
+        expect(disabledRes?.events).toEqual([
+          {
+            event: "account.updated",
+            keyParts: [createdZ.id],
+            payload: {
+              accountId: createdZ.id,
+              fields: ["name", "wallet_id", "kind", "classification", "enabled"],
+            },
+            undo: {
+              op: "account.update",
+              accountId: createdZ.id,
+              before: {
+                name: "zeta Checking",
+                wallet_id: wallet.id,
+                kind: "checking",
+                classification: "asset",
+                enabled: true,
+              },
+              after: {
+                name: "Zeta Updated",
+                wallet_id: null,
+                kind: "savings",
+                classification: "liability",
+                enabled: false,
+              },
+            },
+          },
+        ]);
 
-        const createdB = await createAccount(tx, personas.owner.spaceId, {
+        const noopAccountRes = await updateAccount(tx, personas.owner.spaceId, createdZ.id, {
+          name: "Zeta Updated",
+          enabled: false,
+        });
+        expect(noopAccountRes?.events).toEqual([]);
+
+        const partialAccountRes = await updateAccount(tx, personas.owner.spaceId, createdZ.id, {
+          name: "Zeta Updated",
+          enabled: true,
+        });
+        expect(partialAccountRes?.events).toEqual([
+          {
+            event: "account.updated",
+            keyParts: [createdZ.id],
+            payload: { accountId: createdZ.id, fields: ["enabled"] },
+            undo: {
+              op: "account.update",
+              accountId: createdZ.id,
+              before: { enabled: false },
+              after: { enabled: true },
+            },
+          },
+        ]);
+        await updateAccount(tx, personas.owner.spaceId, createdZ.id, { enabled: false });
+
+        await expect(
+          updateAccount(tx, personas.owner.spaceId, createdZ.id, { name: "bad\uD800account" }),
+        ).rejects.toMatchObject({ name: "AccountsQueryError", code: "invalid_patch" });
+        await expect(
+          createAccount(tx, personas.owner.spaceId, {
+            name: "bad\u0000account",
+            kind: "checking",
+            classification: "asset",
+            currency: "GBP",
+          }),
+        ).rejects.toMatchObject({ name: "AccountsQueryError", code: "invalid_input" });
+
+        const { account: createdB } = await createAccount(tx, personas.owner.spaceId, {
           name: "beta Checking",
           kind: "checking",
           classification: "asset",
@@ -224,7 +306,13 @@ describe("packages/db/src/queries/accounts.ts", () => {
         const assignedWallet = await updateAccount(tx, personas.owner.spaceId, createdA.id, {
           walletId: wallet.id,
         });
-        expect(assignedWallet?.walletId).toBe(wallet.id);
+        expect(assignedWallet?.account.walletId).toBe(wallet.id);
+        expect(assignedWallet?.events[0]?.undo).toEqual({
+          op: "account.update",
+          accountId: createdA.id,
+          before: { wallet_id: null },
+          after: { wallet_id: wallet.id },
+        });
 
         const currencyAttempt = Object.assign({ name: "Try USD" }, { currency: "USD" });
         await expect(
@@ -267,7 +355,7 @@ describe("packages/db/src/queries/accounts.ts", () => {
         });
         expect(await accountHasRows(tx, personas.owner.spaceId, createdA.id)).toBe(true);
 
-        const valAcc = await createAccount(tx, personas.owner.spaceId, {
+        const { account: valAcc } = await createAccount(tx, personas.owner.spaceId, {
           name: "Valuated Account",
           kind: "savings",
           classification: "asset",
@@ -285,7 +373,7 @@ describe("packages/db/src/queries/accounts.ts", () => {
         });
         expect(await accountHasRows(tx, personas.owner.spaceId, valAcc.id)).toBe(true);
 
-        const dailyAcc = await createAccount(tx, personas.owner.spaceId, {
+        const { account: dailyAcc } = await createAccount(tx, personas.owner.spaceId, {
           name: "Daily Balance Account",
           kind: "checking",
           classification: "asset",
@@ -307,10 +395,10 @@ describe("packages/db/src/queries/accounts.ts", () => {
 
   test("[control:B07-S6-ACCOUNTS-ISOLATION] enforces Space isolation on every read and write under BYPASSRLS beside positive controls", async () => {
     await helper.withRolledBackRole({ role: "sumdoor_service" }, async (tx) => {
-      const ownerWallet = await createWallet(tx, personas.owner.spaceId, {
+      const { wallet: ownerWallet } = await createWallet(tx, personas.owner.spaceId, {
         name: "Owner Iso Wallet",
       });
-      const ownerAccount = await createAccount(tx, personas.owner.spaceId, {
+      const { account: ownerAccount } = await createAccount(tx, personas.owner.spaceId, {
         walletId: ownerWallet.id,
         name: "Owner Iso Account",
         kind: "checking",
@@ -326,7 +414,7 @@ describe("packages/db/src/queries/accounts.ts", () => {
         currency: "GBP",
         kind: "current_anchor",
       });
-      const otherAccount = await createAccount(tx, personas.other.spaceId, {
+      const { account: otherAccount } = await createAccount(tx, personas.other.spaceId, {
         name: "Other Iso Account",
         kind: "savings",
         classification: "asset",
@@ -349,7 +437,7 @@ describe("packages/db/src/queries/accounts.ts", () => {
       expect(await countAccounts(tx, personas.owner.spaceId)).toBe(ownerList.length);
       expect(await countAccounts(tx, personas.other.spaceId)).toBe(otherList.length);
 
-      const ownerTxnAcc = await createAccount(tx, personas.owner.spaceId, {
+      const { account: ownerTxnAcc } = await createAccount(tx, personas.owner.spaceId, {
         name: "Owner Iso Txn Account",
         kind: "checking",
         classification: "asset",
@@ -365,7 +453,7 @@ describe("packages/db/src/queries/accounts.ts", () => {
         status: "posted",
       });
 
-      const ownerDailyAcc = await createAccount(tx, personas.owner.spaceId, {
+      const { account: ownerDailyAcc } = await createAccount(tx, personas.owner.spaceId, {
         name: "Owner Iso Daily Account",
         kind: "checking",
         classification: "asset",

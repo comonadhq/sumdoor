@@ -1,6 +1,7 @@
 import { asc, eq, inArray, type SQL, sql } from "drizzle-orm";
 import { tags, transactions, transactionTags } from "../schema";
 import type { Db } from "./db";
+import { buildTransactionUpdatedEvent, type DomainEvent } from "./events";
 import { visibleTransactionsWhere } from "./transactions";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -25,6 +26,23 @@ export class TagsQueryError extends RangeError {
 
 export type TagRow = typeof tags.$inferSelect;
 
+export type FindOrCreateTagResult =
+  | {
+      readonly tag: TagRow;
+      readonly created: true;
+      readonly events: readonly [DomainEvent];
+    }
+  | {
+      readonly tag: TagRow;
+      readonly created: false;
+      readonly events: readonly [];
+    };
+
+export type SetTransactionTagsResult = {
+  readonly tags: readonly TagRow[];
+  readonly events: readonly [] | readonly [DomainEvent];
+};
+
 export type TransactionTagLink = {
   readonly transactionId: string;
   readonly tagId: string;
@@ -37,6 +55,7 @@ export type AddTransactionTagsResult =
       readonly missingTransactionIds: readonly [];
       readonly addedPairs: readonly TransactionTagLink[];
       readonly addedCount: number;
+      readonly events: readonly DomainEvent[];
     }
   | {
       readonly ok: false;
@@ -44,6 +63,7 @@ export type AddTransactionTagsResult =
       readonly missingTransactionIds: readonly [string, ...string[]];
       readonly addedPairs: readonly [];
       readonly addedCount: 0;
+      readonly events: readonly [];
     };
 
 export type RemoveTransactionTagsResult =
@@ -53,6 +73,7 @@ export type RemoveTransactionTagsResult =
       readonly missingTransactionIds: readonly [];
       readonly removedPairs: readonly TransactionTagLink[];
       readonly removedCount: number;
+      readonly events: readonly DomainEvent[];
     }
   | {
       readonly ok: false;
@@ -60,6 +81,7 @@ export type RemoveTransactionTagsResult =
       readonly missingTransactionIds: readonly [string, ...string[]];
       readonly removedPairs: readonly [];
       readonly removedCount: 0;
+      readonly events: readonly [];
     };
 
 function compareTagLinks(a: TransactionTagLink, b: TransactionTagLink): number {
@@ -122,9 +144,12 @@ async function lockVisibleTransactions(
   tx: Db,
   spaceId: string,
   transactionIds: readonly string[],
-): Promise<readonly string[]> {
+): Promise<{
+  readonly missingIds: readonly string[];
+  readonly lockedFieldsById: ReadonlyMap<string, readonly string[]>;
+}> {
   const locked = await tx
-    .select({ id: transactions.id })
+    .select({ id: transactions.id, lockedFields: transactions.lockedFields })
     .from(transactions)
     .where(
       combineAnd([
@@ -135,8 +160,13 @@ async function lockVisibleTransactions(
     )
     .orderBy(asc(transactions.id))
     .for("update");
-  const found = new Set(locked.map((row) => row.id));
-  return transactionIds.filter((id) => !found.has(id));
+  const lockedFieldsById = new Map<string, readonly string[]>(
+    locked.map((row) => [row.id, row.lockedFields]),
+  );
+  return {
+    missingIds: transactionIds.filter((id) => !lockedFieldsById.has(id)),
+    lockedFieldsById,
+  };
 }
 
 /** Lists all Tags of one Space ordered by name case-insensitively and then by id. */
@@ -165,15 +195,39 @@ function parseReturnedTagRow(row: unknown): TagRow {
   throw new Error("tags query: unexpected row shape returned by tag insert");
 }
 
-/** Finds an existing Tag of a Space by trimmed case-insensitive name or creates it race-safely. */
+function hasUnpairedSurrogate(text: string): boolean {
+  for (let i = 0; i < text.length; i += 1) {
+    const code = text.charCodeAt(i);
+    if (code >= 0xd800 && code <= 0xdbff) {
+      const next = text.charCodeAt(i + 1);
+      if (next >= 0xdc00 && next <= 0xdfff) {
+        i += 1;
+        continue;
+      }
+      return true;
+    }
+    if (code >= 0xdc00 && code <= 0xdfff) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** Finds an existing Tag of a Space by trimmed case-insensitive name or creates it race-safely, returning `tag.created` (undo null) when created. */
 export async function findOrCreateTagByName(
   db: Db,
   spaceId: string,
   name: string,
-): Promise<TagRow> {
+): Promise<FindOrCreateTagResult> {
   const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
   if (typeof name !== "string") {
     throw new TagsQueryError("invalid_input", "tags query: name must be a string");
+  }
+  if (name.includes("\u0000") || hasUnpairedSurrogate(name)) {
+    throw new TagsQueryError(
+      "invalid_input",
+      "tags query: name must not contain NUL characters or unpaired UTF-16 surrogates",
+    );
   }
   const trimmed = name.trim();
   if (trimmed.length === 0) {
@@ -189,7 +243,14 @@ export async function findOrCreateTagByName(
     );
     const insertedRaw = insertedRows[0];
     if (insertedRaw !== undefined) {
-      return parseReturnedTagRow(insertedRaw);
+      const created = parseReturnedTagRow(insertedRaw);
+      const event: DomainEvent = {
+        event: "tag.created",
+        keyParts: [created.id],
+        payload: { tagId: created.id },
+        undo: null,
+      };
+      return { tag: created, created: true, events: [event] };
     }
 
     const [existing] = await db
@@ -203,7 +264,7 @@ export async function findOrCreateTagByName(
       )
       .limit(1);
     if (existing !== undefined) {
-      return existing;
+      return { tag: existing, created: false, events: [] };
     }
   }
 
@@ -248,20 +309,33 @@ export async function listTagsForTransaction(
     .orderBy(sql`lower(${tags.name}) asc`, asc(tags.id));
 }
 
-/** Replaces a visible Transaction's complete Tag set atomically, returning null when the Transaction is absent, foreign, or hidden. */
+function requireLockedFields(
+  lockedFieldsById: ReadonlyMap<string, readonly string[]>,
+  transactionId: string,
+): readonly string[] {
+  const locked = lockedFieldsById.get(transactionId);
+  if (locked === undefined) {
+    throw new Error(`tags query: missing locked_fields for locked transaction ${transactionId}`);
+  }
+  return locked;
+}
+
+/** Replaces a visible Transaction's complete Tag set atomically, returning its reversible `transaction.updated` event when tags change or `events: []` on a no-op (null when hidden or absent). */
 export async function setTransactionTags(
   db: Db,
   spaceId: string,
   transactionId: string,
   tagIds: readonly string[],
-): Promise<readonly TagRow[] | null> {
+): Promise<SetTransactionTagsResult | null> {
   const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
   const validTransactionId = assertUuid(transactionId, "invalid_transaction_id", "transactionId");
   const uniqueTagIds = normalizeUniqueUuids(tagIds, "invalid_tag_id", "tagIds");
 
   return db.transaction(async (tx) => {
-    const missing = await lockVisibleTransactions(tx, validSpaceId, [validTransactionId]);
-    if (missing.length > 0) {
+    const { missingIds, lockedFieldsById } = await lockVisibleTransactions(tx, validSpaceId, [
+      validTransactionId,
+    ]);
+    if (missingIds.length > 0) {
       return null;
     }
 
@@ -282,8 +356,9 @@ export async function setTransactionTags(
     const toRemove = [...existingSet].filter((id) => !desiredSet.has(id));
     const toAdd = uniqueTagIds.filter((id) => !existingSet.has(id));
 
+    let actuallyRemoved: readonly string[] = [];
     if (toRemove.length > 0) {
-      await tx
+      const deletedRows = await tx
         .delete(transactionTags)
         .where(
           combineAnd([
@@ -291,11 +366,14 @@ export async function setTransactionTags(
             eq(transactionTags.transactionId, validTransactionId),
             inArray(transactionTags.tagId, toRemove),
           ]),
-        );
+        )
+        .returning({ tagId: transactionTags.tagId });
+      actuallyRemoved = deletedRows.map((row) => row.tagId);
     }
 
+    let actuallyAdded: readonly string[] = [];
     if (toAdd.length > 0) {
-      await tx
+      const insertedRows = await tx
         .insert(transactionTags)
         .values(
           toAdd.map((tagId) => ({
@@ -306,14 +384,37 @@ export async function setTransactionTags(
         )
         .onConflictDoNothing({
           target: [transactionTags.spaceId, transactionTags.transactionId, transactionTags.tagId],
-        });
+        })
+        .returning({ tagId: transactionTags.tagId });
+      actuallyAdded = insertedRows.map((row) => row.tagId);
     }
 
-    return listTagsForTransaction(tx, validSpaceId, validTransactionId);
+    const listed = await listTagsForTransaction(tx, validSpaceId, validTransactionId);
+    if (actuallyRemoved.length === 0 && actuallyAdded.length === 0) {
+      return { tags: listed, events: [] };
+    }
+
+    const afterTagIds = listed.map((row) => row.id).sort();
+    const addedSet = new Set(actuallyAdded);
+    const beforeSet = new Set(afterTagIds.filter((id) => !addedSet.has(id)));
+    for (const id of actuallyRemoved) {
+      beforeSet.add(id);
+    }
+    const beforeTagIds = [...beforeSet].sort();
+    const event = buildTransactionUpdatedEvent({
+      transactionId: validTransactionId,
+      diff: [{ field: "tags", old: beforeTagIds, new: afterTagIds }],
+      lockedFields: requireLockedFields(lockedFieldsById, validTransactionId),
+      undo: {
+        transactionId: validTransactionId,
+        tags: { op: "set", before: beforeTagIds, after: afterTagIds },
+      },
+    });
+    return { tags: listed, events: [event] };
   });
 }
 
-/** Attaches a set of Tags to one or more visible Transactions of a Space atomically (all-or-nothing on missing, foreign, or hidden ids). */
+/** Attaches Tags to visible Transactions atomically and returns one reversible `transaction.updated` event per modified Transaction. */
 export async function addTransactionTags(
   db: Db,
   spaceId: string,
@@ -332,11 +433,12 @@ export async function addTransactionTags(
   const uniqueTagIds = normalizeUniqueUuids(tagIds, "invalid_tag_id", "tagIds");
 
   return db.transaction(async (tx) => {
-    const [firstMissing, ...restMissing] = await lockVisibleTransactions(
+    const { missingIds, lockedFieldsById } = await lockVisibleTransactions(
       tx,
       validSpaceId,
       uniqueTransactionIds,
     );
+    const [firstMissing, ...restMissing] = missingIds;
     if (firstMissing !== undefined) {
       return {
         ok: false,
@@ -344,6 +446,7 @@ export async function addTransactionTags(
         missingTransactionIds: [firstMissing, ...restMissing],
         addedPairs: [],
         addedCount: 0,
+        events: [],
       };
     }
 
@@ -355,7 +458,27 @@ export async function addTransactionTags(
         missingTransactionIds: [],
         addedPairs: [],
         addedCount: 0,
+        events: [],
       };
+    }
+
+    const existingRows = await tx
+      .select({
+        transactionId: transactionTags.transactionId,
+        tagId: transactionTags.tagId,
+      })
+      .from(transactionTags)
+      .where(
+        combineAnd([
+          eq(transactionTags.spaceId, validSpaceId),
+          inArray(transactionTags.transactionId, [...uniqueTransactionIds]),
+        ]),
+      );
+    const beforeByTxn = new Map<string, Set<string>>();
+    for (const row of existingRows) {
+      const set = beforeByTxn.get(row.transactionId) ?? new Set<string>();
+      set.add(row.tagId);
+      beforeByTxn.set(row.transactionId, set);
     }
 
     const pairs: Array<{ spaceId: string; transactionId: string; tagId: string }> = [];
@@ -376,20 +499,51 @@ export async function addTransactionTags(
         tagId: transactionTags.tagId,
       });
 
-    const touchedIds = new Set(inserted.map((row) => row.transactionId));
+    const addedByTxn = new Map<string, string[]>();
+    for (const row of inserted) {
+      const list = addedByTxn.get(row.transactionId) ?? [];
+      list.push(row.tagId);
+      addedByTxn.set(row.transactionId, list);
+    }
+
     const addedPairs = [...inserted].sort(compareTagLinks);
+    const updatedTransactionIds: string[] = [];
+    const events: DomainEvent[] = [];
+    for (const txnId of uniqueTransactionIds) {
+      const addedList = addedByTxn.get(txnId);
+      if (addedList === undefined || addedList.length === 0) continue;
+      const sortedAdded = [...addedList].sort();
+      const [firstAdded, ...restAdded] = sortedAdded;
+      if (firstAdded === undefined) continue;
+      updatedTransactionIds.push(txnId);
+      const beforeSet = beforeByTxn.get(txnId) ?? new Set<string>();
+      const beforeTagIds = [...beforeSet].sort();
+      const afterTagIds = [...new Set([...beforeSet, firstAdded, ...restAdded])].sort();
+      events.push(
+        buildTransactionUpdatedEvent({
+          transactionId: txnId,
+          diff: [{ field: "tags", old: beforeTagIds, new: afterTagIds }],
+          lockedFields: requireLockedFields(lockedFieldsById, txnId),
+          undo: {
+            transactionId: txnId,
+            tags: { op: "detach", tagIds: [firstAdded, ...restAdded] },
+          },
+        }),
+      );
+    }
 
     return {
       ok: true,
-      updatedTransactionIds: uniqueTransactionIds.filter((id) => touchedIds.has(id)),
+      updatedTransactionIds,
       missingTransactionIds: [],
       addedPairs,
       addedCount: addedPairs.length,
+      events,
     };
   });
 }
 
-/** Detaches a set of Tags from one or more visible Transactions of a Space atomically (all-or-nothing on missing, foreign, or hidden ids). */
+/** Detaches Tags from visible Transactions atomically and returns one reversible `transaction.updated` event per modified Transaction. */
 export async function removeTransactionTags(
   db: Db,
   spaceId: string,
@@ -408,11 +562,12 @@ export async function removeTransactionTags(
   const uniqueTagIds = normalizeUniqueUuids(tagIds, "invalid_tag_id", "tagIds");
 
   return db.transaction(async (tx) => {
-    const [firstMissing, ...restMissing] = await lockVisibleTransactions(
+    const { missingIds, lockedFieldsById } = await lockVisibleTransactions(
       tx,
       validSpaceId,
       uniqueTransactionIds,
     );
+    const [firstMissing, ...restMissing] = missingIds;
     if (firstMissing !== undefined) {
       return {
         ok: false,
@@ -420,6 +575,7 @@ export async function removeTransactionTags(
         missingTransactionIds: [firstMissing, ...restMissing],
         removedPairs: [],
         removedCount: 0,
+        events: [],
       };
     }
 
@@ -430,7 +586,27 @@ export async function removeTransactionTags(
         missingTransactionIds: [],
         removedPairs: [],
         removedCount: 0,
+        events: [],
       };
+    }
+
+    const existingRows = await tx
+      .select({
+        transactionId: transactionTags.transactionId,
+        tagId: transactionTags.tagId,
+      })
+      .from(transactionTags)
+      .where(
+        combineAnd([
+          eq(transactionTags.spaceId, validSpaceId),
+          inArray(transactionTags.transactionId, [...uniqueTransactionIds]),
+        ]),
+      );
+    const beforeByTxn = new Map<string, Set<string>>();
+    for (const row of existingRows) {
+      const set = beforeByTxn.get(row.transactionId) ?? new Set<string>();
+      set.add(row.tagId);
+      beforeByTxn.set(row.transactionId, set);
     }
 
     const deleted = await tx
@@ -447,15 +623,47 @@ export async function removeTransactionTags(
         tagId: transactionTags.tagId,
       });
 
-    const touchedIds = new Set(deleted.map((row) => row.transactionId));
+    const removedByTxn = new Map<string, string[]>();
+    for (const row of deleted) {
+      const list = removedByTxn.get(row.transactionId) ?? [];
+      list.push(row.tagId);
+      removedByTxn.set(row.transactionId, list);
+    }
+
     const removedPairs = [...deleted].sort(compareTagLinks);
+    const updatedTransactionIds: string[] = [];
+    const events: DomainEvent[] = [];
+    for (const txnId of uniqueTransactionIds) {
+      const removedList = removedByTxn.get(txnId);
+      if (removedList === undefined || removedList.length === 0) continue;
+      const sortedRemoved = [...removedList].sort();
+      const [firstRemoved, ...restRemoved] = sortedRemoved;
+      if (firstRemoved === undefined) continue;
+      updatedTransactionIds.push(txnId);
+      const removedSet = new Set(sortedRemoved);
+      const beforeSet = new Set([...(beforeByTxn.get(txnId) ?? []), ...sortedRemoved]);
+      const beforeTagIds = [...beforeSet].sort();
+      const afterTagIds = beforeTagIds.filter((id) => !removedSet.has(id));
+      events.push(
+        buildTransactionUpdatedEvent({
+          transactionId: txnId,
+          diff: [{ field: "tags", old: beforeTagIds, new: afterTagIds }],
+          lockedFields: requireLockedFields(lockedFieldsById, txnId),
+          undo: {
+            transactionId: txnId,
+            tags: { op: "attach", tagIds: [firstRemoved, ...restRemoved] },
+          },
+        }),
+      );
+    }
 
     return {
       ok: true,
-      updatedTransactionIds: uniqueTransactionIds.filter((id) => touchedIds.has(id)),
+      updatedTransactionIds,
       missingTransactionIds: [],
       removedPairs,
       removedCount: removedPairs.length,
+      events,
     };
   });
 }

@@ -8,6 +8,7 @@ import {
   type AccountKind,
 } from "../vocabularies";
 import type { Db } from "./db";
+import type { DomainEvent, JsonObject, JsonValue } from "./events";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -57,17 +58,58 @@ export type UpdateAccountPatch = {
   readonly enabled?: boolean;
 };
 
-const UPDATABLE_ACCOUNT_KEY_MAP = {
-  name: true,
-  walletId: true,
-  kind: true,
-  classification: true,
-  enabled: true,
-} as const satisfies Record<keyof UpdateAccountPatch, true>;
-const UPDATABLE_ACCOUNT_KEYS = new Set<string>(Object.keys(UPDATABLE_ACCOUNT_KEY_MAP));
+export type CreateAccountResult = {
+  readonly account: AccountRow;
+  readonly events: readonly [DomainEvent];
+};
+
+export type UpdateAccountResult = {
+  readonly account: AccountRow;
+  readonly events: readonly [] | readonly [DomainEvent];
+};
+
+const PATCH_KEY_TO_COLUMN = {
+  name: "name",
+  walletId: "wallet_id",
+  kind: "kind",
+  classification: "classification",
+  enabled: "enabled",
+} as const satisfies Record<keyof UpdateAccountPatch, string>;
+const UPDATABLE_ACCOUNT_KEYS = new Set<string>(Object.keys(PATCH_KEY_TO_COLUMN));
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function hasUnpairedSurrogate(text: string): boolean {
+  for (let i = 0; i < text.length; i += 1) {
+    const code = text.charCodeAt(i);
+    if (code >= 0xd800 && code <= 0xdbff) {
+      const next = text.charCodeAt(i + 1);
+      if (next >= 0xdc00 && next <= 0xdfff) {
+        i += 1;
+        continue;
+      }
+      return true;
+    }
+    if (code >= 0xdc00 && code <= 0xdfff) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function assertNonBlankName(value: unknown, code: AccountsQueryErrorCode): string {
+  if (typeof value !== "string" || !NON_BLANK_PATTERN.test(value)) {
+    throw new AccountsQueryError(code, "accounts query: name must be a non-blank string");
+  }
+  if (value.includes("\u0000") || hasUnpairedSurrogate(value)) {
+    throw new AccountsQueryError(
+      code,
+      "accounts query: name must not contain NUL characters or unpaired UTF-16 surrogates",
+    );
+  }
+  return value;
 }
 
 function assertUuid(value: unknown, code: AccountsQueryErrorCode, label: string): string {
@@ -212,12 +254,12 @@ export async function accountHasRows(db: Db, spaceId: string, accountId: string)
   return rows[0]?.has_rows === true;
 }
 
-/** Creates an Account in one Space with null initial balances and no Provider identity fields. */
+/** Creates an Account in one Space with null initial balances and returns its `account.created` event (undo null). */
 export async function createAccount(
   db: Db,
   spaceId: string,
   input: CreateAccountInput,
-): Promise<AccountRow> {
+): Promise<CreateAccountResult> {
   const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
   if (!isRecord(input)) {
     throw new AccountsQueryError("invalid_input", "accounts query: input must be an object");
@@ -228,12 +270,7 @@ export async function createAccount(
     input.walletId === undefined || input.walletId === null
       ? null
       : assertUuid(input.walletId, "invalid_wallet_id", "walletId");
-  if (typeof input.name !== "string" || !NON_BLANK_PATTERN.test(input.name)) {
-    throw new AccountsQueryError(
-      "invalid_input",
-      "accounts query: name must be a non-blank string",
-    );
-  }
+  const validName = assertNonBlankName(input.name, "invalid_input");
   const validKind = assertAccountKind(input.kind, "invalid_input");
   const validClassification = assertAccountClassification(input.classification, "invalid_input");
   if (typeof input.currency !== "string" || !CURRENCY_PATTERN.test(input.currency)) {
@@ -267,7 +304,7 @@ export async function createAccount(
     const baseValues = {
       spaceId: validSpaceId,
       walletId: validWalletId,
-      name: input.name,
+      name: validName,
       kind: validKind,
       classification: validClassification,
       currency: validCurrency,
@@ -280,17 +317,30 @@ export async function createAccount(
     if (created === undefined) {
       throw new Error("accounts query: expected inserted account row");
     }
-    return created;
+    const event: DomainEvent = {
+      event: "account.created",
+      keyParts: [created.id],
+      payload: {
+        accountId: created.id,
+        walletId: created.walletId,
+        kind: created.kind,
+        classification: created.classification,
+        currency: created.currency,
+        manual: created.manual,
+      },
+      undo: null,
+    };
+    return { account: created, events: [event] };
   });
 }
 
-/** Updates name, walletId, kind, classification, or enabled on one Account under a row lock, refusing currency and unknown fields (I12). */
+/** Updates name, walletId, kind, classification, or enabled on one Account under a row lock and returns its reversible `account.updated` event when a value changes (I12). */
 export async function updateAccount(
   db: Db,
   spaceId: string,
   accountId: string,
   patch: UpdateAccountPatch,
-): Promise<AccountRow | null> {
+): Promise<UpdateAccountResult | null> {
   const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
   const validAccountId = assertUuid(accountId, "invalid_account_id", "accountId");
   if (!isRecord(patch)) {
@@ -312,34 +362,34 @@ export async function updateAccount(
     classification?: AccountClassification;
     enabled?: boolean;
   } = {};
+  let requestedFieldCount = 0;
 
   if (patch.name !== undefined) {
-    if (typeof patch.name !== "string" || !NON_BLANK_PATTERN.test(patch.name)) {
-      throw new AccountsQueryError(
-        "invalid_patch",
-        "accounts query: name must be a non-blank string",
-      );
-    }
-    updates.name = patch.name;
+    updates.name = assertNonBlankName(patch.name, "invalid_patch");
+    requestedFieldCount += 1;
   }
   if (patch.walletId !== undefined) {
     updates.walletId =
       patch.walletId === null ? null : assertUuid(patch.walletId, "invalid_wallet_id", "walletId");
+    requestedFieldCount += 1;
   }
   if (patch.kind !== undefined) {
     updates.kind = assertAccountKind(patch.kind, "invalid_patch");
+    requestedFieldCount += 1;
   }
   if (patch.classification !== undefined) {
     updates.classification = assertAccountClassification(patch.classification, "invalid_patch");
+    requestedFieldCount += 1;
   }
   if (patch.enabled !== undefined) {
     if (typeof patch.enabled !== "boolean") {
       throw new AccountsQueryError("invalid_patch", "accounts query: enabled must be a boolean");
     }
     updates.enabled = patch.enabled;
+    requestedFieldCount += 1;
   }
 
-  if (Object.keys(updates).length === 0) {
+  if (requestedFieldCount === 0) {
     throw new AccountsQueryError(
       "invalid_patch",
       "accounts query: patch must specify at least one updatable field",
@@ -363,10 +413,87 @@ export async function updateAccount(
     if (existing === undefined) {
       return null;
     }
-    const [updated] = await tx.update(accounts).set(updates).where(predicate).returning();
+
+    const effectiveUpdates: {
+      name?: string;
+      walletId?: string | null;
+      kind?: AccountKind;
+      classification?: AccountClassification;
+      enabled?: boolean;
+    } = {};
+    const changedFields: string[] = [];
+
+    if (updates.name !== undefined && updates.name !== existing.name) {
+      effectiveUpdates.name = updates.name;
+      changedFields.push(PATCH_KEY_TO_COLUMN.name);
+    }
+    if (updates.walletId !== undefined && updates.walletId !== existing.walletId) {
+      effectiveUpdates.walletId = updates.walletId;
+      changedFields.push(PATCH_KEY_TO_COLUMN.walletId);
+    }
+    if (updates.kind !== undefined && updates.kind !== existing.kind) {
+      effectiveUpdates.kind = updates.kind;
+      changedFields.push(PATCH_KEY_TO_COLUMN.kind);
+    }
+    if (
+      updates.classification !== undefined &&
+      updates.classification !== existing.classification
+    ) {
+      effectiveUpdates.classification = updates.classification;
+      changedFields.push(PATCH_KEY_TO_COLUMN.classification);
+    }
+    if (updates.enabled !== undefined && updates.enabled !== existing.enabled) {
+      effectiveUpdates.enabled = updates.enabled;
+      changedFields.push(PATCH_KEY_TO_COLUMN.enabled);
+    }
+
+    if (changedFields.length === 0) {
+      return { account: existing, events: [] };
+    }
+
+    const [updated] = await tx.update(accounts).set(effectiveUpdates).where(predicate).returning();
     if (updated === undefined) {
       throw new Error("accounts query: expected updated account row");
     }
-    return updated;
+
+    const before: Record<string, JsonValue> = {};
+    const after: Record<string, JsonValue> = {};
+    if (effectiveUpdates.name !== undefined) {
+      before[PATCH_KEY_TO_COLUMN.name] = existing.name;
+      after[PATCH_KEY_TO_COLUMN.name] = updated.name;
+    }
+    if (effectiveUpdates.walletId !== undefined) {
+      before[PATCH_KEY_TO_COLUMN.walletId] = existing.walletId;
+      after[PATCH_KEY_TO_COLUMN.walletId] = updated.walletId;
+    }
+    if (effectiveUpdates.kind !== undefined) {
+      before[PATCH_KEY_TO_COLUMN.kind] = existing.kind;
+      after[PATCH_KEY_TO_COLUMN.kind] = updated.kind;
+    }
+    if (effectiveUpdates.classification !== undefined) {
+      before[PATCH_KEY_TO_COLUMN.classification] = existing.classification;
+      after[PATCH_KEY_TO_COLUMN.classification] = updated.classification;
+    }
+    if (effectiveUpdates.enabled !== undefined) {
+      before[PATCH_KEY_TO_COLUMN.enabled] = existing.enabled;
+      after[PATCH_KEY_TO_COLUMN.enabled] = updated.enabled;
+    }
+    const beforeSnapshot: JsonObject = before;
+    const afterSnapshot: JsonObject = after;
+    const event: DomainEvent = {
+      event: "account.updated",
+      keyParts: [updated.id],
+      payload: {
+        accountId: updated.id,
+        fields: changedFields,
+      },
+      undo: {
+        op: "account.update",
+        accountId: updated.id,
+        before: beforeSnapshot,
+        after: afterSnapshot,
+      },
+    };
+    return { account: updated, events: [event] };
   });
 }

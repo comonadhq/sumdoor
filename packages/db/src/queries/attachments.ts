@@ -2,6 +2,11 @@ import { asc, eq, type SQL, sql } from "drizzle-orm";
 import { attachments, transactions } from "../schema";
 import { ATTACHMENT_KINDS, type AttachmentKind } from "../vocabularies";
 import type { Db } from "./db";
+import {
+  buildTransactionUpdatedEvent,
+  type DomainEvent,
+  type TransactionAttachmentSnapshot,
+} from "./events";
 import { visibleTransactionsWhere } from "./transactions";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -40,6 +45,16 @@ export type CreateAttachmentInput = {
 
 export type DeleteAttachmentOptions = {
   readonly transactionId?: string;
+};
+
+export type CreateAttachmentResult = {
+  readonly attachment: AttachmentRow;
+  readonly events: readonly [DomainEvent];
+};
+
+export type DeleteAttachmentResult = {
+  readonly attachment: AttachmentRow;
+  readonly events: readonly [DomainEvent];
 };
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
@@ -253,12 +268,16 @@ export async function getAttachmentById(
   return row ?? null;
 }
 
-/** Attaches one Vault path row to a visible Transaction of a Space, returning null when the Transaction is absent, foreign, or hidden. */
+function toAttachmentSnapshot(row: AttachmentRow): TransactionAttachmentSnapshot {
+  return { id: row.id, path: row.path, kind: row.kind };
+}
+
+/** Attaches one Vault path row to a visible Transaction of a Space, returning its reversible `transaction.updated` event. */
 export async function createAttachment(
   db: Db,
   spaceId: string,
   input: CreateAttachmentInput,
-): Promise<AttachmentRow | null> {
+): Promise<CreateAttachmentResult | null> {
   const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
   if (!isRecord(input)) {
     throw new AttachmentsQueryError("invalid_input", "attachments query: input must be an object");
@@ -276,13 +295,19 @@ export async function createAttachment(
       "attachments query: path must be a non-blank string",
     );
   }
+  if (input.path.includes("\u0000") || hasUnpairedSurrogate(input.path)) {
+    throw new AttachmentsQueryError(
+      "invalid_input",
+      "attachments query: path must not contain NUL characters or unpaired UTF-16 surrogates",
+    );
+  }
   const validKind = assertAttachmentKind(input.kind);
   assertJsonSerializable(input.extracted, "extracted");
   assertJsonSerializable(input.lineItems, "lineItems");
 
   return db.transaction(async (tx) => {
     const [parent] = await tx
-      .select({ id: transactions.id })
+      .select({ id: transactions.id, lockedFields: transactions.lockedFields })
       .from(transactions)
       .where(
         combineAnd([
@@ -311,22 +336,32 @@ export async function createAttachment(
     if (created === undefined) {
       throw new Error("attachments query: expected inserted attachment row");
     }
-    return created;
+    const snapshot = toAttachmentSnapshot(created);
+    const event = buildTransactionUpdatedEvent({
+      transactionId: validTransactionId,
+      diff: [{ field: "attachments", old: null, new: snapshot }],
+      lockedFields: parent.lockedFields,
+      undo: {
+        transactionId: validTransactionId,
+        attachments: { remove: [snapshot] },
+      },
+    });
+    return { attachment: created, events: [event] };
   });
 }
 
 type DeleteAttachmentAttemptResult =
   | { readonly outcome: "retry" }
-  | { readonly outcome: "done"; readonly row: AttachmentRow | null };
+  | { readonly outcome: "done"; readonly result: DeleteAttachmentResult | null };
 
 async function deleteScopedAttachmentInTx(
   tx: Db,
   spaceId: string,
   attachmentId: string,
   transactionId: string,
-): Promise<AttachmentRow | null> {
+): Promise<DeleteAttachmentResult | null> {
   const [parent] = await tx
-    .select({ id: transactions.id })
+    .select({ id: transactions.id, lockedFields: transactions.lockedFields })
     .from(transactions)
     .where(
       combineAnd([
@@ -355,16 +390,23 @@ async function deleteScopedAttachmentInTx(
   if (deleted === undefined) {
     throw new Error("attachments query: expected deleted attachment row");
   }
-  return deleted;
+  const snapshot = toAttachmentSnapshot(deleted);
+  const event = buildTransactionUpdatedEvent({
+    transactionId,
+    diff: [{ field: "attachments", old: snapshot, new: null }],
+    lockedFields: parent.lockedFields,
+    undo: null,
+  });
+  return { attachment: deleted, events: [event] };
 }
 
-/** Deletes one Attachment of a visible Transaction in a Space (optionally scoped to a Transaction id), returning null when no matching visible Attachment exists. */
+/** Deletes one Attachment of a visible Transaction in a Space, returning its `transaction.updated` event (undo null). */
 export async function deleteAttachment(
   db: Db,
   spaceId: string,
   attachmentId: string,
   options: DeleteAttachmentOptions = {},
-): Promise<AttachmentRow | null> {
+): Promise<DeleteAttachmentResult | null> {
   const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
   const validAttachmentId = assertUuid(attachmentId, "invalid_attachment_id", "attachmentId");
   if (!isRecord(options)) {
@@ -397,7 +439,7 @@ export async function deleteAttachment(
         )
         .limit(1);
       if (found === undefined) {
-        return { outcome: "done", row: null };
+        return { outcome: "done", result: null };
       }
 
       const deleted = await deleteScopedAttachmentInTx(
@@ -407,7 +449,7 @@ export async function deleteAttachment(
         found.transactionId,
       );
       if (deleted !== null) {
-        return { outcome: "done", row: deleted };
+        return { outcome: "done", result: deleted };
       }
 
       const [rechecked] = await tx
@@ -423,11 +465,18 @@ export async function deleteAttachment(
       if (rechecked !== undefined && rechecked.transactionId !== found.transactionId) {
         return { outcome: "retry" };
       }
-      return { outcome: "done", row: null };
+      return { outcome: "done", result: null };
     });
 
-    if (attemptResult.outcome === "done") {
-      return attemptResult.row;
+    switch (attemptResult.outcome) {
+      case "done":
+        return attemptResult.result;
+      case "retry":
+        break;
+      default: {
+        const exhaustive: never = attemptResult;
+        return exhaustive;
+      }
     }
   }
 

@@ -1,6 +1,7 @@
 import { asc, eq, type SQL, sql } from "drizzle-orm";
 import { wallets } from "../schema";
 import type { Db } from "./db";
+import type { DomainEvent } from "./events";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const NON_BLANK_PATTERN = /\S/;
@@ -33,6 +34,16 @@ export type UpdateWalletPatch = {
   readonly name: string;
 };
 
+export type CreateWalletResult = {
+  readonly wallet: WalletRow;
+  readonly events: readonly [DomainEvent];
+};
+
+export type UpdateWalletResult = {
+  readonly wallet: WalletRow;
+  readonly events: readonly [] | readonly [DomainEvent];
+};
+
 const UPDATABLE_WALLET_KEY_MAP = {
   name: true,
 } as const satisfies Record<keyof UpdateWalletPatch, true>;
@@ -49,9 +60,33 @@ function assertUuid(value: unknown, code: WalletsQueryErrorCode, label: string):
   return value.toLowerCase();
 }
 
+function hasUnpairedSurrogate(text: string): boolean {
+  for (let i = 0; i < text.length; i += 1) {
+    const code = text.charCodeAt(i);
+    if (code >= 0xd800 && code <= 0xdbff) {
+      const next = text.charCodeAt(i + 1);
+      if (next >= 0xdc00 && next <= 0xdfff) {
+        i += 1;
+        continue;
+      }
+      return true;
+    }
+    if (code >= 0xdc00 && code <= 0xdfff) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function assertNonBlankName(value: unknown, code: WalletsQueryErrorCode): string {
   if (typeof value !== "string" || !NON_BLANK_PATTERN.test(value)) {
     throw new WalletsQueryError(code, "wallets query: name must be a non-blank string");
+  }
+  if (value.includes("\u0000") || hasUnpairedSurrogate(value)) {
+    throw new WalletsQueryError(
+      code,
+      "wallets query: name must not contain NUL characters or unpaired UTF-16 surrogates",
+    );
   }
   return value;
 }
@@ -86,12 +121,12 @@ export async function getWalletById(
   return row ?? null;
 }
 
-/** Creates a Wallet in one Space with an optional caller-supplied id and a non-blank name. */
+/** Creates a Wallet in one Space and returns its `wallet.created` event (undo null). */
 export async function createWallet(
   db: Db,
   spaceId: string,
   input: CreateWalletInput,
-): Promise<WalletRow> {
+): Promise<CreateWalletResult> {
   const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
   if (!isRecord(input)) {
     throw new WalletsQueryError("invalid_input", "wallets query: input must be an object");
@@ -109,16 +144,22 @@ export async function createWallet(
   if (created === undefined) {
     throw new Error("wallets query: expected inserted wallet row");
   }
-  return created;
+  const event: DomainEvent = {
+    event: "wallet.created",
+    keyParts: [created.id],
+    payload: { walletId: created.id },
+    undo: null,
+  };
+  return { wallet: created, events: [event] };
 }
 
-/** Renames one Wallet of a Space under a row lock, returning null when absent or in another Space. */
+/** Renames one Wallet of a Space under a row lock and returns its reversible `wallet.updated` event when the name changes. */
 export async function updateWallet(
   db: Db,
   spaceId: string,
   walletId: string,
   patch: UpdateWalletPatch,
-): Promise<WalletRow | null> {
+): Promise<UpdateWalletResult | null> {
   const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
   const validWalletId = assertUuid(walletId, "invalid_wallet_id", "walletId");
   if (!isRecord(patch)) {
@@ -148,6 +189,9 @@ export async function updateWallet(
     if (existing === undefined) {
       return null;
     }
+    if (validName === existing.name) {
+      return { wallet: existing, events: [] };
+    }
     const [updated] = await tx
       .update(wallets)
       .set({ name: validName })
@@ -156,6 +200,17 @@ export async function updateWallet(
     if (updated === undefined) {
       throw new Error("wallets query: expected updated wallet row");
     }
-    return updated;
+    const event: DomainEvent = {
+      event: "wallet.updated",
+      keyParts: [updated.id],
+      payload: { walletId: updated.id, fields: ["name"] },
+      undo: {
+        op: "wallet.update",
+        walletId: updated.id,
+        before: { name: existing.name },
+        after: { name: updated.name },
+      },
+    };
+    return { wallet: updated, events: [event] };
   });
 }

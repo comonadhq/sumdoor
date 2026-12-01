@@ -1,148 +1,184 @@
 {
   "version": 1,
-  "change": "B07/S6 Queries part 2: accounts, wallets, splits, tags, attachments, import batches, and locked_fields update path",
-  "base": "71ee60c8f2ea6c19e1b6130c0d8fc03253bd228d",
+  "change": "B07/S7 Audit band: mutation events, undo payloads, locked_fields on User edits, and events-are-catalogued",
+  "base": "fe3ef176284e96b51d49147131bdb70248486f3b",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "B07-S6-LOCKED-FIELDS-I5",
+      "obligation": "B07-S7-AUDIT-BAND-ALL-MUTATIONS",
       "modelRefs": [
-        "SpaceIsolationSound",
-        "LockedFieldsSurvive",
-        "FxSnapshotAtomicLock",
-        "FingerprintCoupled",
-        "SplitsSumExact"
+        "AuditAfterCommitOnly",
+        "JoinedCommandSingleEvent",
+        "LockedFieldsFromCatalog",
+        "UndoMatchesPreState",
+        "CatalogGateSound"
       ]
     },
     {
-      "path": "formal/b07-queries-part2/*",
-      "obligation": "B07-S6-LOCKED-FIELDS-I5",
+      "path": "formal/b07-audit-band/*",
+      "obligation": "B07-S7-AUDIT-BAND-ALL-MUTATIONS",
       "modelRefs": [
-        "SpaceIsolationSound",
-        "LockedFieldsSurvive",
-        "FxSnapshotAtomicLock",
-        "FingerprintCoupled",
-        "SplitsSumExact"
+        "AuditAfterCommitOnly",
+        "JoinedCommandSingleEvent",
+        "LockedFieldsFromCatalog",
+        "UndoMatchesPreState",
+        "CatalogGateSound"
       ]
+    },
+    {
+      "path": "packages/db/src/vocabularies.ts",
+      "obligation": "B07-S7-REGISTRY-CATALOGUE",
+      "modelRefs": ["CatalogGateSound"]
+    },
+    {
+      "path": "packages/db/src/queries/events.ts",
+      "obligation": "B07-S7-JOINED-COMMAND",
+      "modelRefs": ["JoinedCommandSingleEvent", "UndoMatchesPreState"]
+    },
+    {
+      "path": "packages/db/src/queries/events.test.ts",
+      "obligation": "B07-S7-JOINED-COMMAND",
+      "modelRefs": ["JoinedCommandSingleEvent", "UndoMatchesPreState"]
     },
     {
       "path": "packages/db/src/queries/accounts.ts",
-      "obligation": "B07-S6-ACCOUNTS-CRUD",
-      "modelRefs": ["SpaceIsolationSound"]
+      "obligation": "B07-S7-AUDIT-BAND-ALL-MUTATIONS",
+      "modelRefs": ["AuditAfterCommitOnly", "UndoMatchesPreState"]
     },
     {
       "path": "packages/db/src/queries/accounts.test.ts",
-      "obligation": "B07-S6-ACCOUNTS-I7",
-      "modelRefs": ["SpaceIsolationSound"]
+      "obligation": "B07-S7-AUDIT-BAND-ALL-MUTATIONS",
+      "modelRefs": ["AuditAfterCommitOnly", "UndoMatchesPreState"]
     },
     {
       "path": "packages/db/src/queries/wallets.ts",
-      "obligation": "B07-S6-WALLETS-CRUD",
-      "modelRefs": ["SpaceIsolationSound"]
+      "obligation": "B07-S7-AUDIT-BAND-ALL-MUTATIONS",
+      "modelRefs": ["AuditAfterCommitOnly", "UndoMatchesPreState"]
     },
     {
       "path": "packages/db/src/queries/wallets.test.ts",
-      "obligation": "B07-S6-WALLETS-CRUD",
-      "modelRefs": ["SpaceIsolationSound"]
+      "obligation": "B07-S7-AUDIT-BAND-ALL-MUTATIONS",
+      "modelRefs": ["AuditAfterCommitOnly", "UndoMatchesPreState"]
     },
     {
       "path": "packages/db/src/queries/splits.ts",
-      "obligation": "B07-S6-SPLITS-I1",
-      "modelRefs": ["SplitsSumExact", "SpaceIsolationSound"]
+      "obligation": "B07-S7-AUDIT-BAND-ALL-MUTATIONS",
+      "modelRefs": ["AuditAfterCommitOnly", "UndoMatchesPreState"]
     },
     {
       "path": "packages/db/src/queries/splits.test.ts",
-      "obligation": "B07-S6-SPLITS-I1",
-      "modelRefs": ["SplitsSumExact", "SpaceIsolationSound"]
+      "obligation": "B07-S7-AUDIT-BAND-ALL-MUTATIONS",
+      "modelRefs": ["AuditAfterCommitOnly", "UndoMatchesPreState"]
     },
     {
       "path": "packages/db/src/queries/tags.ts",
-      "obligation": "B07-S6-TAGS-CRUD",
-      "modelRefs": ["SpaceIsolationSound"]
+      "obligation": "B07-S7-AUDIT-BAND-ALL-MUTATIONS",
+      "modelRefs": ["AuditAfterCommitOnly", "UndoMatchesPreState"]
     },
     {
       "path": "packages/db/src/queries/tags.test.ts",
-      "obligation": "B07-S6-TAGS-CRUD",
-      "modelRefs": ["SpaceIsolationSound"]
+      "obligation": "B07-S7-AUDIT-BAND-ALL-MUTATIONS",
+      "modelRefs": ["AuditAfterCommitOnly", "UndoMatchesPreState"]
     },
     {
       "path": "packages/db/src/queries/attachments.ts",
-      "obligation": "B07-S6-ATTACHMENTS-CRUD",
-      "modelRefs": ["SpaceIsolationSound"]
+      "obligation": "B07-S7-AUDIT-BAND-ALL-MUTATIONS",
+      "modelRefs": ["AuditAfterCommitOnly", "UndoMatchesPreState"]
     },
     {
       "path": "packages/db/src/queries/attachments.test.ts",
-      "obligation": "B07-S6-ATTACHMENTS-CRUD",
-      "modelRefs": ["SpaceIsolationSound"]
-    },
-    {
-      "path": "packages/db/src/queries/import-batches.ts",
-      "obligation": "B07-S6-IMPORT-BATCHES-CRUD",
-      "modelRefs": ["SpaceIsolationSound"]
+      "obligation": "B07-S7-AUDIT-BAND-ALL-MUTATIONS",
+      "modelRefs": ["AuditAfterCommitOnly", "UndoMatchesPreState"]
     },
     {
       "path": "packages/db/src/queries/import-batches.test.ts",
-      "obligation": "B07-S6-IMPORT-BATCHES-CRUD",
-      "modelRefs": ["SpaceIsolationSound"]
+      "obligation": "B07-S7-AUDIT-BAND-ALL-MUTATIONS",
+      "modelRefs": ["AuditAfterCommitOnly"]
     },
     {
       "path": "packages/db/src/queries/transactions.ts",
-      "obligation": "B07-S6-LOCKED-FIELDS-I5",
-      "modelRefs": [
-        "SpaceIsolationSound",
-        "LockedFieldsSurvive",
-        "FxSnapshotAtomicLock",
-        "FingerprintCoupled"
-      ]
+      "obligation": "B07-S7-LOCKED-FIELDS-AUDIT",
+      "modelRefs": ["LockedFieldsFromCatalog", "UndoMatchesPreState"]
     },
     {
       "path": "packages/db/src/queries/transactions.test.ts",
-      "obligation": "B07-S6-LOCKED-FIELDS-I5",
+      "obligation": "B07-S7-LOCKED-FIELDS-AUDIT",
+      "modelRefs": ["LockedFieldsFromCatalog", "UndoMatchesPreState"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/events.ts",
+      "obligation": "B07-S7-REGISTRY-CATALOGUE",
+      "modelRefs": ["CatalogGateSound"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/events.test.ts",
+      "obligation": "B07-S7-AUDIT-BAND-ALL-MUTATIONS",
       "modelRefs": [
-        "SpaceIsolationSound",
-        "LockedFieldsSurvive",
-        "FxSnapshotAtomicLock",
-        "FingerprintCoupled"
+        "AuditAfterCommitOnly",
+        "JoinedCommandSingleEvent",
+        "LockedFieldsFromCatalog",
+        "UndoMatchesPreState",
+        "CatalogGateSound"
       ]
     },
     {
-      "path": "packages/db/src/test/database.test.ts",
-      "obligation": "B07-S6-ACCOUNTS-CRUD",
-      "modelRefs": ["SpaceIsolationSound"]
+      "path": "tooling/docs-check/events-catalogued.ts",
+      "obligation": "B07-S7-EVENTS-CATALOGUED-GATE",
+      "modelRefs": ["CatalogGateSound"]
+    },
+    {
+      "path": "tooling/docs-check.test.ts",
+      "obligation": "B07-S7-EVENTS-CATALOGUED-GATE",
+      "modelRefs": ["CatalogGateSound"]
+    },
+    {
+      "path": "package.json",
+      "obligation": "B07-S7-EVENTS-CATALOGUED-GATE",
+      "modelRefs": ["CatalogGateSound"]
+    },
+    {
+      "path": "docs/product/domain/events.md",
+      "obligation": "B07-S7-REGISTRY-CATALOGUE",
+      "modelRefs": ["CatalogGateSound"]
+    },
+    {
+      "path": "docs/product/domain/context-map.md",
+      "obligation": "B07-S7-EVENTS-CATALOGUED-GATE",
+      "modelRefs": ["CatalogGateSound"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "B07-S6-LOCKED-FIELDS-I5",
+      "obligation": "B07-S7-AUDIT-BAND-ALL-MUTATIONS",
       "modelRefs": [
-        "SpaceIsolationSound",
-        "LockedFieldsSurvive",
-        "FxSnapshotAtomicLock",
-        "FingerprintCoupled",
-        "SplitsSumExact"
+        "AuditAfterCommitOnly",
+        "JoinedCommandSingleEvent",
+        "LockedFieldsFromCatalog",
+        "UndoMatchesPreState",
+        "CatalogGateSound"
       ]
     },
     {
       "path": "docs/adr/0014-transaction-identity-relink-dedup-pending-merge.md",
-      "obligation": "B07-S6-LOCKED-FIELDS-I5",
-      "modelRefs": ["LockedFieldsSurvive", "FxSnapshotAtomicLock", "FingerprintCoupled"]
+      "obligation": "B07-S7-LOCKED-FIELDS-AUDIT",
+      "modelRefs": ["LockedFieldsFromCatalog", "UndoMatchesPreState"]
     },
     {
       "path": "docs/product/blocks/B07.md",
-      "obligation": "B07-S6-LOCKED-FIELDS-I5",
-      "modelRefs": ["SpaceIsolationSound", "LockedFieldsSurvive", "SplitsSumExact"]
+      "obligation": "B07-S7-AUDIT-BAND-ALL-MUTATIONS",
+      "modelRefs": ["AuditAfterCommitOnly", "LockedFieldsFromCatalog", "CatalogGateSound"]
     },
     {
-      "path": "docs/product/pending/alex-b07-s6-queries-part-2.md",
-      "obligation": "B07-S6-ACCOUNTS-CRUD",
-      "modelRefs": ["SpaceIsolationSound"]
+      "path": "docs/product/pending/alex-b07-s7-audit-band.md",
+      "obligation": "B07-S7-AUDIT-BAND-ALL-MUTATIONS",
+      "modelRefs": ["AuditAfterCommitOnly"]
     }
   ],
   "domain": {
     "context": "Ledger — accounts, transactions, transfers, FX",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "packages/db/src/queries/transactions.ts",
-      "symbol": "updateTransactions"
+      "path": "packages/db/src/queries/events.ts",
+      "symbol": "joinTransactionUpdatedEvents"
     },
     "terms": [
       "Space",
@@ -153,14 +189,14 @@
       "Tag",
       "Attachment",
       "Import batch",
-      "Minor units"
+      "Activity"
     ],
     "invariants": [
-      { "name": "SpaceIsolationSound", "modelRef": "SpaceIsolationSound" },
-      { "name": "LockedFieldsSurvive", "modelRef": "LockedFieldsSurvive" },
-      { "name": "FxSnapshotAtomicLock", "modelRef": "FxSnapshotAtomicLock" },
-      { "name": "FingerprintCoupled", "modelRef": "FingerprintCoupled" },
-      { "name": "SplitsSumExact", "modelRef": "SplitsSumExact" }
+      { "name": "AuditAfterCommitOnly", "modelRef": "AuditAfterCommitOnly" },
+      { "name": "JoinedCommandSingleEvent", "modelRef": "JoinedCommandSingleEvent" },
+      { "name": "LockedFieldsFromCatalog", "modelRef": "LockedFieldsFromCatalog" },
+      { "name": "UndoMatchesPreState", "modelRef": "UndoMatchesPreState" },
+      { "name": "CatalogGateSound", "modelRef": "CatalogGateSound" }
     ],
     "adrs": [
       {
@@ -169,16 +205,15 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b07-queries-part2/spec-drift.json",
+      "matrix": "formal/b07-audit-band/spec-drift.json",
       "criteria": [
-        "B07-S6-ACCOUNTS-I7",
-        "B07-S6-ACCOUNTS-CRUD",
-        "B07-S6-WALLETS-CRUD",
-        "B07-S6-SPLITS-I1",
-        "B07-S6-TAGS-CRUD",
-        "B07-S6-ATTACHMENTS-CRUD",
-        "B07-S6-IMPORT-BATCHES-CRUD",
-        "B07-S6-LOCKED-FIELDS-I5"
+        "B07-S7-REGISTRY-CATALOGUE",
+        "B07-S7-AUDIT-BAND-ALL-MUTATIONS",
+        "B07-S7-ROLLBACK-ZERO-AUDIT",
+        "B07-S7-JOINED-COMMAND",
+        "B07-S7-DEDUP-CORRELATION",
+        "B07-S7-LOCKED-FIELDS-AUDIT",
+        "B07-S7-EVENTS-CATALOGUED-GATE"
       ]
     }
   },
@@ -188,94 +223,87 @@
     },
     "objects": [
       {
-        "name": "LockableTransactionColumn",
+        "name": "DomainEvent",
         "link": {
-          "path": "packages/db/src/queries/transactions.ts",
-          "symbol": "LockableTransactionColumn"
-        }
-      },
-      {
-        "name": "TransactionUpdatePlan",
-        "link": {
-          "path": "packages/db/src/queries/transactions.ts",
-          "symbol": "TransactionUpdatePlan"
+          "path": "packages/db/src/queries/events.ts",
+          "symbol": "DomainEvent"
         }
       }
     ],
     "arrows": [
       {
-        "name": "planTransactionUpdateColumns",
-        "from": "LockableTransactionColumn",
-        "to": "TransactionUpdatePlan",
+        "name": "joinTransactionUpdatedEvents",
+        "from": "DomainEvent",
+        "to": "DomainEvent",
         "link": {
-          "path": "packages/db/src/queries/transactions.ts",
-          "symbol": "planTransactionUpdateColumns"
+          "path": "packages/db/src/queries/events.ts",
+          "symbol": "joinTransactionUpdatedEvents"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Exact equality on Space IDs, lockable column names, safe-integer minor-unit sums, and 64-character hexadecimal SHA-256 fingerprints.",
+    "equality": "Exact structural equality on DomainEvent arrays, JSON undo snapshots, locked_fields lists, and ordered diagnostic strings.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The pure update planner declares no custom composition, functor, or monad."
+        "reason": "The pure event joiner and catalogue checker declare no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The pure update planner declares no custom composition, functor, or monad."
+        "reason": "The pure event joiner and catalogue checker declare no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The pure update planner declares no custom composition, functor, or monad."
+        "reason": "The pure event joiner and catalogue checker declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The pure update planner declares no custom composition, functor, or monad."
+        "reason": "The pure event joiner and catalogue checker declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The pure update planner declares no custom composition, functor, or monad."
+        "reason": "The pure event joiner and catalogue checker declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The pure update planner declares no custom composition, functor, or monad."
+        "reason": "The pure event joiner and catalogue checker declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The pure update planner declares no custom composition, functor, or monad."
+        "reason": "The pure event joiner and catalogue checker declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The pure update planner declares no custom composition, functor, or monad."
+        "reason": "The pure event joiner and catalogue checker declare no custom composition, functor, or monad."
       }
     ],
-    "typedWitness": "packages/db/src/queries/transactions.test.ts"
+    "typedWitness": "packages/db/src/queries/events.test.ts"
   },
   "abstraction": {
-    "hides": "Drizzle SQL transactions, row locks, Space-scoped predicates, minorUnits() safe-integer guards, and locked_fields column filtering behind @sumdoor/db/queries/{accounts,wallets,splits,tags,attachments,import-batches,transactions}.",
+    "hides": "Structured DomainEvent construction, reverse-diff undo merging, locked_fields accumulation on User edits, Lane A registry bindings, and oxc-parser AST catalogue checks behind @sumdoor/db/queries/*, apps/api/src/services/ledger/events.ts, and tooling/docs-check/events-catalogued.ts.",
     "callersKnow": [
-      "Every query takes (db, spaceId, ...) and enforces explicit space_id predicates on reads and writes even when RLS is bypassed.",
-      "updateTransactions respects locked_fields for system updates, treats all four FX snapshot columns atomically when any FX snapshot column (including base_amount_minor) is locked, and requires an explicit fingerprint when modifying amountMinor or rawDescription.",
-      "replaceTransactionSplits verifies currency matching and exact safe-integer split sums before commit, while Account queries preserve stored liability signs and null amounts."
+      "Every non-exempt mutation query returns DomainEvent[] with reversible undo or null and writes zero activities rows itself; the transaction owner calls emit() after commit.",
+      "joinTransactionUpdatedEvents() collapses multiple transaction.updated events on one Transaction in one command into a single event whose undo holds all facets or null when any part is irreversible.",
+      "events-are-catalogued holds every registered event and emit() literal to docs/product/domain/events.md §2 and every activity type to a *_ACTIVITY_TYPES tuple in packages/db/src/vocabularies.ts."
     ],
-    "deletionTest": "Removing the fxSnapshotLocked expansion in planTransactionUpdateColumns lets a non-user FX snapshot update overwrite base_currency, fx_rate, and fx_rate_date while base_amount_minor is locked.",
+    "deletionTest": "Removing the committed guard before incrementing audit rows lets a rolled-back transaction write an audit-band Activity row.",
     "alternatives": [
       {
-        "name": "Rely solely on the deferred Postgres constraint trigger for Split sums",
-        "rejectedBecause": "B07/S6 Gate requires replaceTransactionSplits to refuse unbalanced Splits before commit so Doors answer structured 400 errors rather than deferred commit 23514 failures."
+        "name": "Insert activities rows directly inside mutation queries",
+        "rejectedBecause": "B07 Contracts › Audit band and undo and ADR 0006 D6 require mutation queries to return DomainEvent[] and write zero activities rows so audit emission runs only after commit."
       },
       {
-        "name": "Mutate locked_fields on User edits inside B07/S6",
-        "rejectedBecause": "B07/S6 Hand-off and B07/S7 Scope assign setting locked_fields on User edits together with audit-band event emission and undo snapshots to B07/S7."
+        "name": "Add a separate test file to docs:check instead of a describe leg in docs-check.test.ts",
+        "rejectedBecause": "tooling/gates.test.ts pins the exact set of docs:check test files and requires every top-level describe of tooling/docs-check.test.ts to run as its named leg."
       }
     ],
     "relation": [
@@ -284,86 +312,58 @@
           "path": "packages/db/src/queries/transactions.ts",
           "symbol": "updateTransactions"
         },
-        "modelAction": "UpdateTransaction"
+        "modelAction": "RunTransactionCommand"
       },
       {
         "concrete": {
-          "path": "packages/db/src/queries/splits.ts",
-          "symbol": "replaceTransactionSplits"
+          "path": "packages/db/src/queries/events.ts",
+          "symbol": "joinTransactionUpdatedEvents"
         },
-        "modelAction": "ReplaceSplits"
+        "modelAction": "RunTransactionCommand"
       },
       {
         "concrete": {
-          "path": "packages/db/src/queries/accounts.ts",
-          "symbol": "updateAccount"
+          "path": "tooling/docs-check/events-catalogued.ts",
+          "symbol": "checkEventsCatalogued"
         },
-        "modelAction": "MutateEntity"
-      },
-      {
-        "concrete": {
-          "path": "packages/db/src/queries/wallets.ts",
-          "symbol": "updateWallet"
-        },
-        "modelAction": "MutateEntity"
-      },
-      {
-        "concrete": {
-          "path": "packages/db/src/queries/tags.ts",
-          "symbol": "setTransactionTags"
-        },
-        "modelAction": "MutateEntity"
-      },
-      {
-        "concrete": {
-          "path": "packages/db/src/queries/attachments.ts",
-          "symbol": "deleteAttachment"
-        },
-        "modelAction": "MutateEntity"
-      },
-      {
-        "concrete": {
-          "path": "packages/db/src/queries/import-batches.ts",
-          "symbol": "updateImportBatch"
-        },
-        "modelAction": "MutateEntity"
+        "modelAction": "CheckCatalogGate"
       }
     ],
     "omitted": [
-      "Live PostgreSQL 17 RLS policy checks, case-insensitive UTF-8 Tag collation, non-destructive import_batches grants, safe-integer overflow over 9007199254740991 + 2, and database.test.ts unreachable-stack failure checks are verified directly by bun test."
+      "Live PostgreSQL 17 savepoint commit/rollback behaviour, RLS enforcement, dedup partial unique indexes across correlationIds, and oxc-parser AST traversal are verified directly by bun test."
     ]
   },
   "model": {
-    "module": "formal/b07-queries-part2/QueriesPart2.tla",
-    "config": "formal/b07-queries-part2/QueriesPart2.cfg",
+    "module": "formal/b07-audit-band/AuditBand.tla",
+    "config": "formal/b07-audit-band/AuditBand.cfg",
     "dependencies": [],
     "bounds": [
-      "Two Spaces (s1, s2), two actors (user, system), three representative Transactions (locked, unlocked, cross-Space), five patch shapes covering FX snapshot, partial lock, and fingerprint inputs, and balanced vs unbalanced Split sums."
+      "Two actors (user, system), three lockable columns plus one non-lockable column, optional tag edits, reversible vs irreversible commands, commit vs rollback outcomes, and valid vs uncatalogued event/activity-type registrations."
     ],
     "fairness": [],
     "invariants": [
       "TypeOK",
-      "SpaceIsolationSound",
-      "LockedFieldsSurvive",
-      "FxSnapshotAtomicLock",
-      "FingerprintCoupled",
-      "SplitsSumExact"
+      "AuditAfterCommitOnly",
+      "JoinedCommandSingleEvent",
+      "LockedFieldsFromCatalog",
+      "UndoMatchesPreState",
+      "CatalogGateSound"
     ],
     "properties": []
   },
   "negative": {
-    "file": "formal/b07-queries-part2/QueriesPart2.tla",
-    "action": "UpdateTransaction",
-    "original": "                    effectiveLocked == IF fxLocked THEN locked \\cup FxCols ELSE locked",
-    "replacement": "                    effectiveLocked == locked",
-    "defect": "Dropping the atomic FX snapshot lock expansion lets system updates overwrite base_currency, fx_rate, and fx_rate_date when base_amount_minor is locked.",
+    "file": "formal/b07-audit-band/AuditBand.tla",
+    "action": "RunTransactionCommand",
+    "original": "        /\\ auditRolledBackCount' = IF ~committed THEN auditRolledBackCount ELSE auditRolledBackCount",
+    "replacement": "        /\\ auditRolledBackCount' = IF ~committed /\\ auditRolledBackCount < 2 THEN auditRolledBackCount + 1 ELSE auditRolledBackCount",
+    "defect": "Emitting an audit-band row when the producing transaction rolls back violates AuditAfterCommitOnly.",
     "expect": {
       "kind": "invariant",
-      "name": "FxSnapshotAtomicLock"
+      "name": "AuditAfterCommitOnly"
     }
   },
   "limits": [
-    "Finite safety model verifies Space isolation, locked_fields protection, atomic four-column FX snapshot locking, fingerprint coupling, and pre-commit Split sum/currency checks.",
-    "Live PostgreSQL 17 query execution under authenticated and sumdoor_service roles, safe-integer aggregate overflow (9007199254740991 + 2), and package export hygiene are verified directly by bun test."
+    "Finite safety model verifies commit-only audit emission, single joined event per Transaction per command, lockable-column catalogue membership, pre-state undo accuracy, and event/activity-type catalogue gate soundness.",
+    "Live PostgreSQL 17 transaction rollback, activities RLS and dedup constraints, and full oxc-parser AST scanning of apps/ and packages/ are verified directly by bun test."
   ]
 }

@@ -17,6 +17,12 @@ import {
   type TransactionStatus,
 } from "../vocabularies";
 import type { Db } from "./db";
+import {
+  buildTransactionUpdatedEvent,
+  type DomainEvent,
+  type JsonValue,
+  type TransactionDiffEntry,
+} from "./events";
 
 // Source: docs/product/blocks/B07.md Open question 39.
 export const TRANSACTIONS_LIST_DEFAULT_LIMIT = 50;
@@ -822,12 +828,15 @@ export type UpdateTransactionsInput =
 export type TransactionUpdatePlan = {
   readonly columnsToWrite: readonly LockableTransactionColumn[];
   readonly skippedLockedFields: readonly LockableTransactionColumn[];
+  readonly addedLockedFields: readonly LockableTransactionColumn[];
+  readonly nextLockedFields: readonly string[];
 };
 
 export type UpdatedTransactionItem = {
   readonly transaction: TransactionRow;
   readonly updatedFields: readonly LockableTransactionColumn[];
   readonly skippedLockedFields: readonly LockableTransactionColumn[];
+  readonly addedLockedFields: readonly LockableTransactionColumn[];
 };
 
 export type UpdateTransactionsResult =
@@ -835,11 +844,13 @@ export type UpdateTransactionsResult =
       readonly ok: true;
       readonly items: readonly [UpdatedTransactionItem, ...UpdatedTransactionItem[]];
       readonly missingIds: readonly [];
+      readonly events: readonly DomainEvent[];
     }
   | {
       readonly ok: false;
       readonly items: readonly [];
       readonly missingIds: readonly [string, ...string[]];
+      readonly events: readonly [];
     };
 
 type ValidatedTransactionPatch = {
@@ -920,12 +931,36 @@ function assertNullableTimestampForPatch(value: unknown, label: string): string 
   return value;
 }
 
+function hasUnpairedSurrogate(text: string): boolean {
+  for (let i = 0; i < text.length; i += 1) {
+    const code = text.charCodeAt(i);
+    if (code >= 0xd800 && code <= 0xdbff) {
+      const next = text.charCodeAt(i + 1);
+      if (next >= 0xdc00 && next <= 0xdfff) {
+        i += 1;
+        continue;
+      }
+      return true;
+    }
+    if (code >= 0xdc00 && code <= 0xdfff) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function assertNullableStringForPatch(value: unknown, label: string): string | null {
   if (value === null) return null;
   if (typeof value !== "string") {
     throw new TransactionsQueryError(
       "invalid_patch",
       `transactions query: ${label} must be a string or null`,
+    );
+  }
+  if (value.includes("\u0000") || hasUnpairedSurrogate(value)) {
+    throw new TransactionsQueryError(
+      "invalid_patch",
+      `transactions query: ${label} must not contain NUL characters or unpaired UTF-16 surrogates`,
     );
   }
   return value;
@@ -1234,7 +1269,7 @@ function assertLockableColumn(value: unknown): LockableTransactionColumn {
   );
 }
 
-/** Resolves which patched columns write and which are skipped under `locked_fields` for a given actor (I5). */
+/** Resolves which patched columns write, which are skipped, and which join `locked_fields` for an actor (I5). */
 export function planTransactionUpdateColumns(
   lockedFields: readonly string[],
   patchColumns: readonly LockableTransactionColumn[],
@@ -1248,6 +1283,21 @@ export function planTransactionUpdateColumns(
     );
   }
 
+  const normalizedLocked: string[] = [];
+  const lockedSet = new Set<string>();
+  for (const field of lockedFields) {
+    if (typeof field !== "string") {
+      throw new TransactionsQueryError(
+        "invalid_patch",
+        "transactions query: lockedFields must contain only strings",
+      );
+    }
+    if (!lockedSet.has(field)) {
+      lockedSet.add(field);
+      normalizedLocked.push(field);
+    }
+  }
+
   const dedupedPatch: LockableTransactionColumn[] = [];
   const seenPatch = new Set<string>();
   for (const col of patchColumns) {
@@ -1259,10 +1309,21 @@ export function planTransactionUpdateColumns(
   }
 
   switch (validActor) {
-    case "user":
-      return { columnsToWrite: dedupedPatch, skippedLockedFields: [] };
+    case "user": {
+      const addedLockedFields: LockableTransactionColumn[] = [];
+      for (const col of dedupedPatch) {
+        if (!lockedSet.has(col)) {
+          addedLockedFields.push(col);
+        }
+      }
+      return {
+        columnsToWrite: dedupedPatch,
+        skippedLockedFields: [],
+        addedLockedFields,
+        nextLockedFields: [...normalizedLocked, ...addedLockedFields],
+      };
+    }
     case "system": {
-      const lockedSet = new Set<string>(lockedFields);
       const fxSnapshotLocked = TRANSACTION_FX_SNAPSHOT_COLUMNS.some((col) => lockedSet.has(col));
       const columnsToWrite: LockableTransactionColumn[] = [];
       const skippedLockedFields: LockableTransactionColumn[] = [];
@@ -1275,7 +1336,12 @@ export function planTransactionUpdateColumns(
           columnsToWrite.push(col);
         }
       }
-      return { columnsToWrite, skippedLockedFields };
+      return {
+        columnsToWrite,
+        skippedLockedFields,
+        addedLockedFields: [],
+        nextLockedFields: normalizedLocked,
+      };
     }
     default: {
       const exhaustive: never = validActor;
@@ -1284,74 +1350,210 @@ export function planTransactionUpdateColumns(
   }
 }
 
-function buildRowUpdateValues(
-  validated: ValidatedTransactionPatch,
-  columnsToWrite: readonly LockableTransactionColumn[],
-  fingerprint: string | null | undefined,
-): Partial<typeof transactions.$inferInsert> {
-  const values: Partial<typeof transactions.$inferInsert> = {};
-  let writesFingerprintInput = false;
+const MICROSECOND_TIMESTAMP_PATTERN =
+  /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?(Z|[+-]\d{2}(?::?\d{2})?)$/i;
 
-  for (const column of columnsToWrite) {
+function parseTimestampToUtcMicros(value: string): bigint | null {
+  const match = MICROSECOND_TIMESTAMP_PATTERN.exec(value.trim());
+  if (match === null) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const hour = Number(match[4]);
+  const minute = Number(match[5]);
+  const second = Number(match[6]);
+  const fracRaw = match[7] ?? "";
+  let fracMicros = 0n;
+  if (fracRaw.length > 0 && fracRaw.length <= 6) {
+    fracMicros = BigInt(fracRaw.padEnd(6, "0"));
+  } else if (fracRaw.length > 6) {
+    const scaled = Number(`0.${fracRaw}`) * 1_000_000;
+    const floor = Math.floor(scaled);
+    const rem = scaled - floor;
+    fracMicros = BigInt(rem > 0.5 || (rem === 0.5 && floor % 2 !== 0) ? floor + 1 : floor);
+  }
+  const tz = match[8] ?? "Z";
+  let offsetMinutes = 0;
+  if (tz.toUpperCase() !== "Z") {
+    const sign = tz.startsWith("-") ? -1 : 1;
+    const digits = tz.slice(1).replace(":", "");
+    const tzHours = Number(digits.slice(0, 2));
+    const tzMins = digits.length >= 4 ? Number(digits.slice(2, 4)) : 0;
+    offsetMinutes = sign * (tzHours * 60 + tzMins);
+  }
+  const probe = new Date(0);
+  probe.setUTCFullYear(year, month - 1, day);
+  probe.setUTCHours(hour, minute, second, 0);
+  const baseMs = probe.getTime();
+  if (!Number.isFinite(baseMs)) return null;
+  return BigInt(baseMs - offsetMinutes * 60_000) * 1_000n + fracMicros;
+}
+
+function sameOptionalTimestamp(a: string | null, b: string | null): boolean {
+  if (a === b) return true;
+  if (a === null || b === null) return false;
+  const aMicros = parseTimestampToUtcMicros(a);
+  const bMicros = parseTimestampToUtcMicros(b);
+  return aMicros !== null && bMicros !== null && aMicros === bMicros;
+}
+
+function normalizeDecimalForCompare(value: string): string {
+  const trimmed = value.trim();
+  const [rawInt = "", rawFrac = ""] = trimmed.split(".");
+  const intPart = rawInt.replace(/^0+(?=\d)/, "");
+  const fracPart = rawFrac.replace(/0+$/, "");
+  return fracPart === "" ? intPart : `${intPart}.${fracPart}`;
+}
+
+function sameOptionalDecimal(a: string | null, b: string | null): boolean {
+  if (a === b) return true;
+  if (a === null || b === null) return false;
+  return normalizeDecimalForCompare(a) === normalizeDecimalForCompare(b);
+}
+
+function requireValidatedField<T>(value: T | undefined, column: LockableTransactionColumn): T {
+  if (value === undefined) {
+    throw new Error(`transactions query: missing validated patch value for column "${column}"`);
+  }
+  return value;
+}
+
+function isColumnValueEqual(
+  row: TransactionRow,
+  column: LockableTransactionColumn,
+  validated: ValidatedTransactionPatch,
+): boolean {
+  switch (column) {
+    case "booked_date":
+      return row.bookedDate === requireValidatedField(validated.bookedDate, column);
+    case "authorized_date":
+      return row.authorizedDate === requireValidatedField(validated.authorizedDate, column);
+    case "amount_minor":
+      return row.amountMinor === requireValidatedField(validated.amountMinor, column);
+    case "base_amount_minor":
+      return row.baseAmountMinor === requireValidatedField(validated.baseAmountMinor, column);
+    case "base_currency":
+      return row.baseCurrency === requireValidatedField(validated.baseCurrency, column);
+    case "fx_rate":
+      return sameOptionalDecimal(row.fxRate, requireValidatedField(validated.fxRate, column));
+    case "fx_rate_date":
+      return row.fxRateDate === requireValidatedField(validated.fxRateDate, column);
+    case "status":
+      return row.status === requireValidatedField(validated.status, column);
+    case "kind":
+      return row.kind === requireValidatedField(validated.kind, column);
+    case "flow_type":
+      return row.flowType === requireValidatedField(validated.flowType, column);
+    case "flow_type_override":
+      return row.flowTypeOverride === requireValidatedField(validated.flowTypeOverride, column);
+    case "category_id":
+      return row.categoryId === requireValidatedField(validated.categoryId, column);
+    case "raw_description":
+      return row.rawDescription === requireValidatedField(validated.rawDescription, column);
+    case "display_name":
+      return row.displayName === requireValidatedField(validated.displayName, column);
+    case "counterparty_name":
+      return row.counterpartyName === requireValidatedField(validated.counterpartyName, column);
+    case "reconciled_at":
+      return sameOptionalTimestamp(
+        row.reconciledAt,
+        requireValidatedField(validated.reconciledAt, column),
+      );
+    case "removed_at":
+      return sameOptionalTimestamp(
+        row.removedAt,
+        requireValidatedField(validated.removedAt, column),
+      );
+    case "splits_stale":
+      return row.splitsStale === requireValidatedField(validated.splitsStale, column);
+    case "notes":
+      return row.notes === requireValidatedField(validated.notes, column);
+    default: {
+      const exhaustive: never = column;
+      throw new Error(`unexpected lockable transaction column: ${String(exhaustive)}`);
+    }
+  }
+}
+
+function buildRowUpdateValues(
+  row: TransactionRow,
+  validated: ValidatedTransactionPatch,
+  plan: TransactionUpdatePlan,
+  fingerprint: string | null | undefined,
+): {
+  readonly values: Partial<typeof transactions.$inferInsert>;
+  readonly changedColumns: readonly LockableTransactionColumn[];
+  readonly wroteFingerprint: boolean;
+} {
+  const values: Partial<typeof transactions.$inferInsert> = {};
+  const changedColumns: LockableTransactionColumn[] = [];
+  let touchesFingerprintInput = false;
+
+  for (const column of plan.columnsToWrite) {
+    if (column === "amount_minor" || column === "raw_description") {
+      touchesFingerprintInput = true;
+    }
+    if (isColumnValueEqual(row, column, validated)) {
+      continue;
+    }
+    changedColumns.push(column);
     switch (column) {
       case "booked_date":
-        values.bookedDate = validated.bookedDate;
+        values.bookedDate = requireValidatedField(validated.bookedDate, column);
         break;
       case "authorized_date":
-        values.authorizedDate = validated.authorizedDate;
+        values.authorizedDate = requireValidatedField(validated.authorizedDate, column);
         break;
       case "amount_minor":
-        values.amountMinor = validated.amountMinor;
-        writesFingerprintInput = true;
+        values.amountMinor = requireValidatedField(validated.amountMinor, column);
         break;
       case "base_amount_minor":
-        values.baseAmountMinor = validated.baseAmountMinor;
+        values.baseAmountMinor = requireValidatedField(validated.baseAmountMinor, column);
         break;
       case "base_currency":
-        values.baseCurrency = validated.baseCurrency;
+        values.baseCurrency = requireValidatedField(validated.baseCurrency, column);
         break;
       case "fx_rate":
-        values.fxRate = validated.fxRate;
+        values.fxRate = requireValidatedField(validated.fxRate, column);
         break;
       case "fx_rate_date":
-        values.fxRateDate = validated.fxRateDate;
+        values.fxRateDate = requireValidatedField(validated.fxRateDate, column);
         break;
       case "status":
-        values.status = validated.status;
+        values.status = requireValidatedField(validated.status, column);
         break;
       case "kind":
-        values.kind = validated.kind;
+        values.kind = requireValidatedField(validated.kind, column);
         break;
       case "flow_type":
-        values.flowType = validated.flowType;
+        values.flowType = requireValidatedField(validated.flowType, column);
         break;
       case "flow_type_override":
-        values.flowTypeOverride = validated.flowTypeOverride;
+        values.flowTypeOverride = requireValidatedField(validated.flowTypeOverride, column);
         break;
       case "category_id":
-        values.categoryId = validated.categoryId;
+        values.categoryId = requireValidatedField(validated.categoryId, column);
         break;
       case "raw_description":
-        values.rawDescription = validated.rawDescription;
-        writesFingerprintInput = true;
+        values.rawDescription = requireValidatedField(validated.rawDescription, column);
         break;
       case "display_name":
-        values.displayName = validated.displayName;
+        values.displayName = requireValidatedField(validated.displayName, column);
         break;
       case "counterparty_name":
-        values.counterpartyName = validated.counterpartyName;
+        values.counterpartyName = requireValidatedField(validated.counterpartyName, column);
         break;
       case "reconciled_at":
-        values.reconciledAt = validated.reconciledAt;
+        values.reconciledAt = requireValidatedField(validated.reconciledAt, column);
         break;
       case "removed_at":
-        values.removedAt = validated.removedAt;
+        values.removedAt = requireValidatedField(validated.removedAt, column);
         break;
       case "splits_stale":
-        values.splitsStale = validated.splitsStale;
+        values.splitsStale = requireValidatedField(validated.splitsStale, column);
         break;
       case "notes":
-        values.notes = validated.notes;
+        values.notes = requireValidatedField(validated.notes, column);
         break;
       default: {
         const exhaustive: never = column;
@@ -1360,14 +1562,120 @@ function buildRowUpdateValues(
     }
   }
 
-  if (writesFingerprintInput && fingerprint !== undefined) {
+  let wroteFingerprint = false;
+  if (touchesFingerprintInput && fingerprint !== undefined && fingerprint !== row.fingerprint) {
     values.fingerprint = fingerprint;
+    wroteFingerprint = true;
+  }
+  if (plan.addedLockedFields.length > 0) {
+    values.lockedFields = [...plan.nextLockedFields];
   }
 
-  return values;
+  return { values, changedColumns, wroteFingerprint };
 }
 
-/** Updates named columns on one or several visible Transactions of a Space, honouring `locked_fields` for non-user actors and fingerprint coupling (ADR 0014 D3, D7; I5). */
+function readLockableColumnValue(
+  row: TransactionRow,
+  column: LockableTransactionColumn,
+): JsonValue {
+  switch (column) {
+    case "booked_date":
+      return row.bookedDate;
+    case "authorized_date":
+      return row.authorizedDate;
+    case "amount_minor":
+      return row.amountMinor;
+    case "base_amount_minor":
+      return row.baseAmountMinor;
+    case "base_currency":
+      return row.baseCurrency;
+    case "fx_rate":
+      return row.fxRate;
+    case "fx_rate_date":
+      return row.fxRateDate;
+    case "status":
+      return row.status;
+    case "kind":
+      return row.kind;
+    case "flow_type":
+      return row.flowType;
+    case "flow_type_override":
+      return row.flowTypeOverride;
+    case "category_id":
+      return row.categoryId;
+    case "raw_description":
+      return row.rawDescription;
+    case "display_name":
+      return row.displayName;
+    case "counterparty_name":
+      return row.counterpartyName;
+    case "reconciled_at":
+      return row.reconciledAt;
+    case "removed_at":
+      return row.removedAt;
+    case "splits_stale":
+      return row.splitsStale;
+    case "notes":
+      return row.notes;
+    default: {
+      const exhaustive: never = column;
+      throw new Error(`unexpected lockable transaction column: ${String(exhaustive)}`);
+    }
+  }
+}
+
+function buildRowUpdateEvent(
+  before: TransactionRow,
+  after: TransactionRow,
+  changedColumns: readonly LockableTransactionColumn[],
+  plan: TransactionUpdatePlan,
+  wroteFingerprint: boolean,
+): DomainEvent {
+  const diff: TransactionDiffEntry[] = [];
+  const undoBefore: Record<string, JsonValue> = {};
+  const undoAfter: Record<string, JsonValue> = {};
+
+  for (const column of changedColumns) {
+    const oldValue = readLockableColumnValue(before, column);
+    const newValue = readLockableColumnValue(after, column);
+    diff.push({ field: column, old: oldValue, new: newValue });
+    undoBefore[column] = oldValue;
+    undoAfter[column] = newValue;
+  }
+
+  if (wroteFingerprint) {
+    diff.push({ field: "fingerprint", old: before.fingerprint, new: after.fingerprint });
+    undoBefore.fingerprint = before.fingerprint;
+    undoAfter.fingerprint = after.fingerprint;
+  }
+
+  if (plan.addedLockedFields.length > 0) {
+    diff.push({
+      field: "locked_fields",
+      old: [...before.lockedFields],
+      new: [...after.lockedFields],
+    });
+    undoBefore.locked_fields = [...before.lockedFields];
+    undoAfter.locked_fields = [...after.lockedFields];
+  }
+
+  const [firstDiff, ...restDiff] = diff;
+  if (firstDiff === undefined) {
+    throw new Error(`transactions query: expected at least one changed column for ${after.id}`);
+  }
+
+  return buildTransactionUpdatedEvent({
+    transactionId: after.id,
+    diff: [firstDiff, ...restDiff],
+    lockedFields: after.lockedFields,
+    undo: {
+      transactionId: after.id,
+      columns: { before: undoBefore, after: undoAfter },
+    },
+  });
+}
+
+/** Updates named columns on visible Transactions of a Space, appending User-edited columns to `locked_fields`, honouring existing locks and fingerprint coupling, and returning reversible `transaction.updated` events only for rows that change (ADR 0014 D3, D7; I5). */
 export async function updateTransactions(
   db: Db,
   spaceId: string,
@@ -1402,7 +1710,7 @@ export async function updateTransactions(
     const rowById = new Map(lockedRows.map((row) => [row.id, row]));
     const [firstMissing, ...restMissing] = uniqueIds.filter((id) => !rowById.has(id));
     if (firstMissing !== undefined) {
-      return { ok: false, items: [], missingIds: [firstMissing, ...restMissing] };
+      return { ok: false, items: [], missingIds: [firstMissing, ...restMissing], events: [] };
     }
 
     if (validated.categoryId !== undefined && validated.categoryId !== null) {
@@ -1495,17 +1803,34 @@ export async function updateTransactions(
     }
 
     const items: UpdatedTransactionItem[] = [];
+    const events: DomainEvent[] = [];
     for (const { row, plan } of rowPlans) {
       if (plan.columnsToWrite.length === 0) {
         items.push({
           transaction: row,
           updatedFields: [],
           skippedLockedFields: plan.skippedLockedFields,
+          addedLockedFields: [],
         });
         continue;
       }
 
-      const values = buildRowUpdateValues(validated, plan.columnsToWrite, validFingerprint);
+      const { values, changedColumns, wroteFingerprint } = buildRowUpdateValues(
+        row,
+        validated,
+        plan,
+        validFingerprint,
+      );
+      if (changedColumns.length === 0 && !wroteFingerprint && plan.addedLockedFields.length === 0) {
+        items.push({
+          transaction: row,
+          updatedFields: [],
+          skippedLockedFields: plan.skippedLockedFields,
+          addedLockedFields: [],
+        });
+        continue;
+      }
+
       const [updated] = await tx
         .update(transactions)
         .set(values)
@@ -1516,15 +1841,17 @@ export async function updateTransactions(
       }
       items.push({
         transaction: updated,
-        updatedFields: plan.columnsToWrite,
+        updatedFields: changedColumns,
         skippedLockedFields: plan.skippedLockedFields,
+        addedLockedFields: plan.addedLockedFields,
       });
+      events.push(buildRowUpdateEvent(row, updated, changedColumns, plan, wroteFingerprint));
     }
 
     const [firstItem, ...restItems] = items;
     if (firstItem === undefined) {
       throw new Error("transactions query: expected at least one updated transaction item");
     }
-    return { ok: true, items: [firstItem, ...restItems], missingIds: [] };
+    return { ok: true, items: [firstItem, ...restItems], missingIds: [], events };
   });
 }

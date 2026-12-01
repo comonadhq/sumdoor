@@ -38,7 +38,7 @@ async function seedTransactions(
   count: number,
   extra: Partial<typeof transactions.$inferInsert> = {},
 ): Promise<readonly string[]> {
-  const account = await createAccount(tx, spaceId, {
+  const { account } = await createAccount(tx, spaceId, {
     name: `Tag Acc ${count}`,
     kind: "checking",
     classification: "asset",
@@ -70,29 +70,53 @@ describe("packages/db/src/queries/tags.ts", () => {
       { role: "authenticated", userId: personas.owner.userId },
       async (tx) => {
         const suffix = crypto.randomUUID().slice(0, 8);
-        const travel = await findOrCreateTagByName(
+        const travelRes = await findOrCreateTagByName(
           tx,
           personas.owner.spaceId,
           `  Travel-${suffix}  `,
         );
-        const travelAgain = await findOrCreateTagByName(
+        const travel = travelRes.tag;
+        expect(travelRes.created).toBe(true);
+        expect(travelRes.events).toEqual([
+          {
+            event: "tag.created",
+            keyParts: [travel.id],
+            payload: { tagId: travel.id },
+            undo: null,
+          },
+        ]);
+        const travelAgainRes = await findOrCreateTagByName(
           tx,
           personas.owner.spaceId,
           `TRAVEL-${suffix.toUpperCase()}`,
         );
-        expect(travelAgain.id).toBe(travel.id);
+        expect(travelAgainRes.tag.id).toBe(travel.id);
+        expect(travelAgainRes.created).toBe(false);
+        expect(travelAgainRes.events).toEqual([]);
         expect(travel.name).toBe(`Travel-${suffix}`);
 
-        const cafe = await findOrCreateTagByName(tx, personas.owner.spaceId, `CAFÉ-${suffix}`);
-        const cafeLower = await findOrCreateTagByName(
+        const { tag: cafe } = await findOrCreateTagByName(
+          tx,
+          personas.owner.spaceId,
+          `CAFÉ-${suffix}`,
+        );
+        const { tag: cafeLower } = await findOrCreateTagByName(
           tx,
           personas.owner.spaceId,
           `café-${suffix.toUpperCase()}`,
         );
         expect(cafeLower.id).toBe(cafe.id);
 
-        const zeta = await findOrCreateTagByName(tx, personas.owner.spaceId, `Zeta-${suffix}`);
-        const work = await findOrCreateTagByName(tx, personas.owner.spaceId, `work-${suffix}`);
+        const { tag: zeta } = await findOrCreateTagByName(
+          tx,
+          personas.owner.spaceId,
+          `Zeta-${suffix}`,
+        );
+        const { tag: work } = await findOrCreateTagByName(
+          tx,
+          personas.owner.spaceId,
+          `work-${suffix}`,
+        );
 
         await expect(
           findOrCreateTagByName(tx, personas.owner.spaceId, "   "),
@@ -115,10 +139,97 @@ describe("packages/db/src/queries/tags.ts", () => {
           cafe.id,
           work.id,
         ]);
-        expect(replaced?.map((row) => row.id)).toEqual([cafe.id, work.id]);
+        expect(replaced?.tags.map((row) => row.id)).toEqual([cafe.id, work.id]);
+        const sortedCafeWork = [cafe.id, work.id].sort();
+        expect(replaced?.events).toEqual([
+          {
+            event: "transaction.updated",
+            keyParts: [txn1],
+            payload: {
+              transactionId: txn1,
+              diff: [{ field: "tags", old: [], new: sortedCafeWork }],
+              lockedFields: [],
+            },
+            undo: {
+              op: "transaction.revert",
+              transactionId: txn1,
+              tags: { op: "set", before: [], after: sortedCafeWork },
+            },
+          },
+        ]);
 
         const updatedSet = await setTransactionTags(tx, personas.owner.spaceId, txn1, [travel.id]);
-        expect(updatedSet?.map((row) => row.id)).toEqual([travel.id]);
+        expect(updatedSet?.tags.map((row) => row.id)).toEqual([travel.id]);
+        expect(updatedSet?.events[0]?.undo).toEqual({
+          op: "transaction.revert",
+          transactionId: txn1,
+          tags: { op: "set", before: sortedCafeWork, after: [travel.id] },
+        });
+        const unchangedSet = await setTransactionTags(tx, personas.owner.spaceId, txn1, [
+          travel.id,
+        ]);
+        expect(unchangedSet?.events).toEqual([]);
+
+        const seededOverlap = await setTransactionTags(tx, personas.owner.spaceId, txn1, [
+          travel.id,
+          work.id,
+        ]);
+        const overlapTravelWork = [travel.id, work.id].sort();
+        expect(seededOverlap?.events[0]?.undo).toEqual({
+          op: "transaction.revert",
+          transactionId: txn1,
+          tags: { op: "set", before: [travel.id], after: overlapTravelWork },
+        });
+        const partialOverlapSet = await setTransactionTags(tx, personas.owner.spaceId, txn1, [
+          work.id,
+          cafe.id,
+        ]);
+        expect(partialOverlapSet?.events).toEqual([
+          {
+            event: "transaction.updated",
+            keyParts: [txn1],
+            payload: {
+              transactionId: txn1,
+              diff: [{ field: "tags", old: overlapTravelWork, new: sortedCafeWork }],
+              lockedFields: [],
+            },
+            undo: {
+              op: "transaction.revert",
+              transactionId: txn1,
+              tags: { op: "set", before: overlapTravelWork, after: sortedCafeWork },
+            },
+          },
+        ]);
+        const partialRemoveWithUnattached = await removeTransactionTags(
+          tx,
+          personas.owner.spaceId,
+          [txn1],
+          [cafe.id, travel.id],
+        );
+        expect(partialRemoveWithUnattached.events).toEqual([
+          {
+            event: "transaction.updated",
+            keyParts: [txn1],
+            payload: {
+              transactionId: txn1,
+              diff: [{ field: "tags", old: sortedCafeWork, new: [work.id] }],
+              lockedFields: [],
+            },
+            undo: {
+              op: "transaction.revert",
+              transactionId: txn1,
+              tags: { op: "attach", tagIds: [cafe.id] },
+            },
+          },
+        ]);
+        await setTransactionTags(tx, personas.owner.spaceId, txn1, [travel.id]);
+
+        await expect(
+          findOrCreateTagByName(tx, personas.owner.spaceId, "bad\uD800tag"),
+        ).rejects.toMatchObject({ name: "TagsQueryError", code: "invalid_input" });
+        await expect(
+          findOrCreateTagByName(tx, personas.owner.spaceId, "bad\u0000tag"),
+        ).rejects.toMatchObject({ name: "TagsQueryError", code: "invalid_input" });
 
         const sortPairs = (
           pairs: ReadonlyArray<{ readonly transactionId: string; readonly tagId: string }>,
@@ -142,6 +253,7 @@ describe("packages/db/src/queries/tags.ts", () => {
           missingTransactionIds: [],
           addedPairs: [],
           addedCount: 0,
+          events: [],
         });
 
         const emptyRemove = await removeTransactionTags(
@@ -156,6 +268,7 @@ describe("packages/db/src/queries/tags.ts", () => {
           missingTransactionIds: [],
           removedPairs: [],
           removedCount: 0,
+          events: [],
         });
 
         await expect(
@@ -182,6 +295,22 @@ describe("packages/db/src/queries/tags.ts", () => {
           missingTransactionIds: [],
           addedPairs: [{ transactionId: txn2, tagId: travel.id }],
           addedCount: 1,
+          events: [
+            {
+              event: "transaction.updated",
+              keyParts: [txn2],
+              payload: {
+                transactionId: txn2,
+                diff: [{ field: "tags", old: [], new: [travel.id] }],
+                lockedFields: [],
+              },
+              undo: {
+                op: "transaction.revert",
+                transactionId: txn2,
+                tags: { op: "detach", tagIds: [travel.id] },
+              },
+            },
+          ],
         });
 
         const bulkAdd = await addTransactionTags(
@@ -190,6 +319,7 @@ describe("packages/db/src/queries/tags.ts", () => {
           [txn1, txn2],
           [travel.id, work.id],
         );
+        const sortedTravelWork = [travel.id, work.id].sort();
         expect(bulkAdd).toEqual({
           ok: true,
           updatedTransactionIds: [txn1, txn2],
@@ -199,6 +329,36 @@ describe("packages/db/src/queries/tags.ts", () => {
             { transactionId: txn2, tagId: work.id },
           ]),
           addedCount: 2,
+          events: [
+            {
+              event: "transaction.updated",
+              keyParts: [txn1],
+              payload: {
+                transactionId: txn1,
+                diff: [{ field: "tags", old: [travel.id], new: sortedTravelWork }],
+                lockedFields: [],
+              },
+              undo: {
+                op: "transaction.revert",
+                transactionId: txn1,
+                tags: { op: "detach", tagIds: [work.id] },
+              },
+            },
+            {
+              event: "transaction.updated",
+              keyParts: [txn2],
+              payload: {
+                transactionId: txn2,
+                diff: [{ field: "tags", old: [travel.id], new: sortedTravelWork }],
+                lockedFields: [],
+              },
+              undo: {
+                op: "transaction.revert",
+                transactionId: txn2,
+                tags: { op: "detach", tagIds: [work.id] },
+              },
+            },
+          ],
         });
         expect(
           (await listTagsForTransaction(tx, personas.owner.spaceId, txn2)).map((r) => r.id),
@@ -219,12 +379,44 @@ describe("packages/db/src/queries/tags.ts", () => {
             { transactionId: txn2, tagId: work.id },
           ]),
           removedCount: 2,
+          events: [
+            {
+              event: "transaction.updated",
+              keyParts: [txn1],
+              payload: {
+                transactionId: txn1,
+                diff: [{ field: "tags", old: sortedTravelWork, new: [travel.id] }],
+                lockedFields: [],
+              },
+              undo: {
+                op: "transaction.revert",
+                transactionId: txn1,
+                tags: { op: "attach", tagIds: [work.id] },
+              },
+            },
+            {
+              event: "transaction.updated",
+              keyParts: [txn2],
+              payload: {
+                transactionId: txn2,
+                diff: [{ field: "tags", old: sortedTravelWork, new: [travel.id] }],
+                lockedFields: [],
+              },
+              undo: {
+                op: "transaction.revert",
+                transactionId: txn2,
+                tags: { op: "attach", tagIds: [work.id] },
+              },
+            },
+          ],
         });
         expect(
           (await listTagsForTransaction(tx, personas.owner.spaceId, txn1)).map((r) => r.id),
         ).toEqual([travel.id]);
 
-        expect(await setTransactionTags(tx, personas.owner.spaceId, txn1, [])).toEqual([]);
+        const clearedTags = await setTransactionTags(tx, personas.owner.spaceId, txn1, []);
+        expect(clearedTags?.tags).toEqual([]);
+        expect(clearedTags?.events).toHaveLength(1);
 
         const partialOverlapRemove = await removeTransactionTags(
           tx,
@@ -238,6 +430,22 @@ describe("packages/db/src/queries/tags.ts", () => {
           missingTransactionIds: [],
           removedPairs: [{ transactionId: txn2, tagId: travel.id }],
           removedCount: 1,
+          events: [
+            {
+              event: "transaction.updated",
+              keyParts: [txn2],
+              payload: {
+                transactionId: txn2,
+                diff: [{ field: "tags", old: [travel.id], new: [] }],
+                lockedFields: [],
+              },
+              undo: {
+                op: "transaction.revert",
+                transactionId: txn2,
+                tags: { op: "attach", tagIds: [travel.id] },
+              },
+            },
+          ],
         });
       },
     );
@@ -245,20 +453,32 @@ describe("packages/db/src/queries/tags.ts", () => {
 
   test("[control:B07-S6-TAGS-ISOLATION] enforces Space isolation and all-or-nothing bulk tag mutations under BYPASSRLS beside positive controls", async () => {
     await helper.withRolledBackRole({ role: "sumdoor_service" }, async (tx) => {
-      const ownerTag = await findOrCreateTagByName(tx, personas.owner.spaceId, "OwnerTag");
-      const otherTag = await findOrCreateTagByName(tx, personas.other.spaceId, "OtherTag");
-      const otherTagTwo = await findOrCreateTagByName(tx, personas.other.spaceId, "OtherTagTwo");
-      const ownerShared = await findOrCreateTagByName(tx, personas.owner.spaceId, "SharedTag");
-      const otherShared = await findOrCreateTagByName(tx, personas.other.spaceId, "SharedTag");
+      const { tag: ownerTag } = await findOrCreateTagByName(tx, personas.owner.spaceId, "OwnerTag");
+      const { tag: otherTag } = await findOrCreateTagByName(tx, personas.other.spaceId, "OtherTag");
+      const { tag: otherTagTwo } = await findOrCreateTagByName(
+        tx,
+        personas.other.spaceId,
+        "OtherTagTwo",
+      );
+      const { tag: ownerShared } = await findOrCreateTagByName(
+        tx,
+        personas.owner.spaceId,
+        "SharedTag",
+      );
+      const { tag: otherShared } = await findOrCreateTagByName(
+        tx,
+        personas.other.spaceId,
+        "SharedTag",
+      );
       expect(ownerShared.id).not.toBe(otherShared.id);
       expect(ownerShared.spaceId).toBe(personas.owner.spaceId);
       expect(otherShared.spaceId).toBe(personas.other.spaceId);
-      expect((await findOrCreateTagByName(tx, personas.owner.spaceId, "  sharedtag  ")).id).toBe(
-        ownerShared.id,
-      );
-      expect((await findOrCreateTagByName(tx, personas.other.spaceId, "  SHAREDTAG  ")).id).toBe(
-        otherShared.id,
-      );
+      expect(
+        (await findOrCreateTagByName(tx, personas.owner.spaceId, "  sharedtag  ")).tag.id,
+      ).toBe(ownerShared.id);
+      expect(
+        (await findOrCreateTagByName(tx, personas.other.spaceId, "  SHAREDTAG  ")).tag.id,
+      ).toBe(otherShared.id);
       const [ownerTxn] = await seedTransactions(tx, personas.owner.spaceId, 1);
       const [otherTxn] = await seedTransactions(tx, personas.other.spaceId, 1);
       const [hiddenTxn] = await seedTransactions(tx, personas.owner.spaceId, 1, {
@@ -302,6 +522,7 @@ describe("packages/db/src/queries/tags.ts", () => {
         missingTransactionIds: [ownerTxn],
         addedPairs: [],
         addedCount: 0,
+        events: [],
       });
       expect(
         (await listTagsForTransaction(tx, personas.other.spaceId, otherTxn)).map((r) => r.id),
@@ -319,6 +540,7 @@ describe("packages/db/src/queries/tags.ts", () => {
         missingTransactionIds: [ownerTxn],
         removedPairs: [],
         removedCount: 0,
+        events: [],
       });
       expect(
         (await listTagsForTransaction(tx, personas.other.spaceId, otherTxn)).map((r) => r.id),

@@ -1,0 +1,82 @@
+{
+  "version": 1,
+  "specs": ["formal/b07-audit-band/contract.md"],
+  "tests": ["apps/api/src/services/ledger/events.test.ts", "tooling/docs-check.test.ts"],
+  "links": [
+    {
+      "criterion": "B07-S7-REGISTRY-CATALOGUE",
+      "controls": ["B07-S7-REGISTRY-CATALOGUE"]
+    },
+    {
+      "criterion": "B07-S7-AUDIT-BAND-ALL-MUTATIONS",
+      "controls": ["B07-S7-AUDIT-BAND-ALL-MUTATIONS"]
+    },
+    {
+      "criterion": "B07-S7-ROLLBACK-ZERO-AUDIT",
+      "controls": ["B07-S7-ROLLBACK-ZERO-AUDIT"]
+    },
+    {
+      "criterion": "B07-S7-JOINED-COMMAND",
+      "controls": ["B07-S7-JOINED-COMMAND"]
+    },
+    {
+      "criterion": "B07-S7-DEDUP-CORRELATION",
+      "controls": ["B07-S7-DEDUP-CORRELATION"]
+    },
+    {
+      "criterion": "B07-S7-LOCKED-FIELDS-AUDIT",
+      "controls": ["B07-S7-LOCKED-FIELDS-AUDIT"]
+    },
+    {
+      "criterion": "B07-S7-EVENTS-CATALOGUED-GATE",
+      "controls": ["B07-S7-UNCATALOGUED-EVENT", "B07-S7-UNLISTED-ACTIVITY-TYPE"]
+    }
+  ],
+  "exemptions": [
+    {
+      "control": "B03-clause",
+      "kind": "shared",
+      "reason": "The B03 proof in formal/b03 links this control. B07/S7 does not touch the ADR clause rule."
+    },
+    {
+      "control": "B03-inverse",
+      "kind": "shared",
+      "reason": "The B03 proof in formal/b03 links this control. B07/S7 does not touch the Depends-on inverse rule."
+    },
+    {
+      "control": "C-log",
+      "kind": "shared",
+      "reason": "The B04 chain proof links this decision-log control. B07/S7 does not touch the decision-log gate."
+    },
+    {
+      "control": "C-mirror",
+      "kind": "shared",
+      "reason": "The B04 chain proof links this brief-programme mirror control. B07/S7 does not touch brief mirroring."
+    },
+    {
+      "control": "C-shape",
+      "kind": "shared",
+      "reason": "The B04 chain proof links this brief-shape control. B07/S7 does not touch brief-shape checks."
+    },
+    {
+      "control": "C-inverse",
+      "kind": "shared",
+      "reason": "The B04 chain proof links this Depends-on inverse control. B07/S7 does not touch Depends-on symmetry."
+    },
+    {
+      "control": "W-live",
+      "kind": "shared",
+      "reason": "The wave-windows proof in formal/wave-windows links this control. B07/S7 does not touch wave windows."
+    },
+    {
+      "control": "W-ahead",
+      "kind": "shared",
+      "reason": "The wave-windows proof in formal/wave-windows links this control. B07/S7 does not touch wave windows."
+    },
+    {
+      "control": "W-boundary",
+      "kind": "shared",
+      "reason": "The wave-windows proof in formal/wave-windows links this control. B07/S7 does not touch wave windows."
+    }
+  ]
+}

@@ -27,13 +27,22 @@ describe("packages/db/src/queries/wallets.ts", () => {
       { role: "authenticated", userId: personas.owner.userId },
       async (tx) => {
         const callerId = "33333333-3333-4333-8333-333333333333";
-        const wZ = await createWallet(tx, personas.owner.spaceId, {
+        const wZRes = await createWallet(tx, personas.owner.spaceId, {
           id: callerId,
           name: "Zeta",
         });
-        const wBeta = await createWallet(tx, personas.owner.spaceId, { name: "beta" });
-        const wA = await createWallet(tx, personas.owner.spaceId, { name: "Amex" });
-        const wDup = await createWallet(tx, personas.owner.spaceId, { name: "amex" });
+        const wZ = wZRes.wallet;
+        expect(wZRes.events).toEqual([
+          {
+            event: "wallet.created",
+            keyParts: [callerId],
+            payload: { walletId: callerId },
+            undo: null,
+          },
+        ]);
+        const { wallet: wBeta } = await createWallet(tx, personas.owner.spaceId, { name: "beta" });
+        const { wallet: wA } = await createWallet(tx, personas.owner.spaceId, { name: "Amex" });
+        const { wallet: wDup } = await createWallet(tx, personas.owner.spaceId, { name: "amex" });
 
         expect(wZ.id).toBe(callerId);
         expect(wZ.institutionId).toBeNull();
@@ -51,7 +60,30 @@ describe("packages/db/src/queries/wallets.ts", () => {
         const renamed = await updateWallet(tx, personas.owner.spaceId, wZ.id, {
           name: "Wise Multi-Currency",
         });
-        expect(renamed?.name).toBe("Wise Multi-Currency");
+        expect(renamed?.wallet.name).toBe("Wise Multi-Currency");
+        expect(renamed?.events).toEqual([
+          {
+            event: "wallet.updated",
+            keyParts: [wZ.id],
+            payload: { walletId: wZ.id, fields: ["name"] },
+            undo: {
+              op: "wallet.update",
+              walletId: wZ.id,
+              before: { name: "Zeta" },
+              after: { name: "Wise Multi-Currency" },
+            },
+          },
+        ]);
+        const walletNoop = await updateWallet(tx, personas.owner.spaceId, wZ.id, {
+          name: "Wise Multi-Currency",
+        });
+        expect(walletNoop?.events).toEqual([]);
+        await expect(
+          updateWallet(tx, personas.owner.spaceId, wZ.id, { name: "bad\uD800wallet" }),
+        ).rejects.toMatchObject({ name: "WalletsQueryError", code: "invalid_patch" });
+        await expect(
+          createWallet(tx, personas.owner.spaceId, { name: "bad\u0000wallet" }),
+        ).rejects.toMatchObject({ name: "WalletsQueryError", code: "invalid_input" });
         expect(
           await updateWallet(tx, personas.owner.spaceId, "44444444-4444-4444-8444-444444444444", {
             name: "Missing",
@@ -78,8 +110,12 @@ describe("packages/db/src/queries/wallets.ts", () => {
 
   test("[control:B07-S6-WALLETS-ISOLATION] enforces Space isolation on every read and write under BYPASSRLS beside positive controls", async () => {
     await helper.withRolledBackRole({ role: "sumdoor_service" }, async (tx) => {
-      const ownerWallet = await createWallet(tx, personas.owner.spaceId, { name: "Owner Vault" });
-      const otherWallet = await createWallet(tx, personas.other.spaceId, { name: "Other Vault" });
+      const { wallet: ownerWallet } = await createWallet(tx, personas.owner.spaceId, {
+        name: "Owner Vault",
+      });
+      const { wallet: otherWallet } = await createWallet(tx, personas.other.spaceId, {
+        name: "Other Vault",
+      });
 
       const ownerList = await listWallets(tx, personas.owner.spaceId);
       const otherList = await listWallets(tx, personas.other.spaceId);

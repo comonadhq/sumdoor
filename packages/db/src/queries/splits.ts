@@ -3,6 +3,11 @@ import { categories, transactionSplits, transactions } from "../schema";
 import { minorUnitsFromDriver, minorUnitsToDriver } from "../types";
 import { FLOW_TYPES, type FlowType } from "../vocabularies";
 import type { Db } from "./db";
+import {
+  buildTransactionUpdatedEvent,
+  type DomainEvent,
+  type TransactionSplitSnapshot,
+} from "./events";
 import { visibleTransactionsWhere } from "./transactions";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -40,6 +45,11 @@ export type ReplaceTransactionSplitInput = {
   readonly note?: string | null;
 };
 
+export type ReplaceTransactionSplitsResult = {
+  readonly splits: readonly TransactionSplitRow[];
+  readonly events: readonly [] | readonly [DomainEvent];
+};
+
 type ValidatedSplitItem = {
   readonly id?: string;
   readonly amountMinor: number;
@@ -58,6 +68,24 @@ function assertUuid(value: unknown, code: SplitsQueryErrorCode, label: string): 
     throw new SplitsQueryError(code, `splits query: ${label} must be a UUID`);
   }
   return value.toLowerCase();
+}
+
+function hasUnpairedSurrogate(text: string): boolean {
+  for (let i = 0; i < text.length; i += 1) {
+    const code = text.charCodeAt(i);
+    if (code >= 0xd800 && code <= 0xdbff) {
+      const next = text.charCodeAt(i + 1);
+      if (next >= 0xdc00 && next <= 0xdfff) {
+        i += 1;
+        continue;
+      }
+      return true;
+    }
+    if (code >= 0xdc00 && code <= 0xdfff) {
+      return true;
+    }
+  }
+  return false;
 }
 
 function assertFlowType(value: unknown): FlowType {
@@ -143,8 +171,16 @@ function validateSplitInputs(
         : assertUuid(item.categoryId, "invalid_category_id", "categoryId");
     const validFlowType =
       item.flowType === undefined || item.flowType === null ? null : assertFlowType(item.flowType);
-    if (item.note !== undefined && item.note !== null && typeof item.note !== "string") {
-      throw new SplitsQueryError("invalid_input", "splits query: note must be a string or null");
+    if (item.note !== undefined && item.note !== null) {
+      if (typeof item.note !== "string") {
+        throw new SplitsQueryError("invalid_input", "splits query: note must be a string or null");
+      }
+      if (item.note.includes("\u0000") || hasUnpairedSurrogate(item.note)) {
+        throw new SplitsQueryError(
+          "invalid_input",
+          "splits query: note must not contain NUL characters or unpaired UTF-16 surrogates",
+        );
+      }
     }
 
     validated.push({
@@ -201,13 +237,64 @@ export async function listSplitsByTransaction(
     .orderBy(asc(transactionSplits.id));
 }
 
-/** Atomically replaces a visible Transaction's Split set, refusing unbalanced sums and currency mismatches before commit. */
+function toSplitSnapshot(row: TransactionSplitRow): TransactionSplitSnapshot {
+  return {
+    id: row.id,
+    amountMinor: row.amountMinor,
+    currency: row.currency,
+    categoryId: row.categoryId,
+    flowType: row.flowType,
+    note: row.note,
+  };
+}
+
+function compareSplitId(a: { readonly id: string }, b: { readonly id: string }): number {
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+}
+
+function isUnchangedSplitSet(
+  existing: readonly TransactionSplitRow[],
+  validated: readonly ValidatedSplitItem[],
+  parentCurrency: string,
+): boolean {
+  if (existing.length !== validated.length) {
+    return false;
+  }
+  const withIds: Array<ValidatedSplitItem & { readonly id: string }> = [];
+  for (const item of validated) {
+    if (item.id === undefined) {
+      return false;
+    }
+    withIds.push({ ...item, id: item.id });
+  }
+  withIds.sort(compareSplitId);
+  for (let i = 0; i < existing.length; i += 1) {
+    const prev = existing[i];
+    const next = withIds[i];
+    if (prev === undefined || next === undefined) {
+      return false;
+    }
+    if (
+      prev.id !== next.id ||
+      prev.amountMinor !== next.amountMinor ||
+      prev.currency !== parentCurrency ||
+      prev.categoryId !== next.categoryId ||
+      prev.flowType !== next.flowType ||
+      prev.note !== next.note
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/** Atomically replaces a visible Transaction's Split set, returning its reversible `transaction.updated` event when splits change or `events: []` on a no-op (null when hidden or absent). */
 export async function replaceTransactionSplits(
   db: Db,
   spaceId: string,
   transactionId: string,
   splits: readonly ReplaceTransactionSplitInput[],
-): Promise<readonly TransactionSplitRow[] | null> {
+): Promise<ReplaceTransactionSplitsResult | null> {
   const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
   const validTransactionId = assertUuid(transactionId, "invalid_transaction_id", "transactionId");
   const validated = validateSplitInputs(splits);
@@ -218,6 +305,7 @@ export async function replaceTransactionSplits(
         id: transactions.id,
         amountMinor: transactions.amountMinor,
         currency: transactions.currency,
+        lockedFields: transactions.lockedFields,
       })
       .from(transactions)
       .where(
@@ -270,17 +358,40 @@ export async function replaceTransactionSplits(
       }
     }
 
-    await tx
-      .delete(transactionSplits)
-      .where(
-        combineAnd([
-          eq(transactionSplits.spaceId, validSpaceId),
-          eq(transactionSplits.transactionId, validTransactionId),
-        ]),
-      );
+    const splitsPredicate = combineAnd([
+      eq(transactionSplits.spaceId, validSpaceId),
+      eq(transactionSplits.transactionId, validTransactionId),
+    ]);
+    const existingSplits = await tx
+      .select()
+      .from(transactionSplits)
+      .where(splitsPredicate)
+      .orderBy(asc(transactionSplits.id));
+
+    if (validated.length === 0 && existingSplits.length === 0) {
+      return { splits: [], events: [] };
+    }
+    if (validated.length > 0 && isUnchangedSplitSet(existingSplits, validated, parent.currency)) {
+      return { splits: existingSplits, events: [] };
+    }
+
+    const deletedSplits = await tx.delete(transactionSplits).where(splitsPredicate).returning();
+    const beforeSnapshots = [...deletedSplits].sort(compareSplitId).map(toSplitSnapshot);
 
     if (validated.length === 0) {
-      return [];
+      if (beforeSnapshots.length === 0) {
+        return { splits: [], events: [] };
+      }
+      const event = buildTransactionUpdatedEvent({
+        transactionId: validTransactionId,
+        diff: [{ field: "splits", old: beforeSnapshots, new: [] }],
+        lockedFields: parent.lockedFields,
+        undo: {
+          transactionId: validTransactionId,
+          splits: { before: beforeSnapshots, after: [] },
+        },
+      });
+      return { splits: [], events: [event] };
     }
 
     const inserted = await tx
@@ -299,6 +410,17 @@ export async function replaceTransactionSplits(
       )
       .returning();
 
-    return [...inserted].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    const sorted = [...inserted].sort(compareSplitId);
+    const afterSnapshots = sorted.map(toSplitSnapshot);
+    const event = buildTransactionUpdatedEvent({
+      transactionId: validTransactionId,
+      diff: [{ field: "splits", old: beforeSnapshots, new: afterSnapshots }],
+      lockedFields: parent.lockedFields,
+      undo: {
+        transactionId: validTransactionId,
+        splits: { before: beforeSnapshots, after: afterSnapshots },
+      },
+    });
+    return { splits: sorted, events: [event] };
   });
 }
