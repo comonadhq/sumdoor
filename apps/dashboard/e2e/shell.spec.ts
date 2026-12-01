@@ -50,7 +50,7 @@ test.describe("dashboard shell", { tag: "@lane:spine" }, () => {
     await cmdDialog.getByRole("option", { name: "Transactions" }).click();
     await page.waitForURL("/transactions");
 
-    await page.locator('[data-slot="theme-switch"]').click();
+    await page.getByTestId("theme-switch").click();
     await page.getByRole("menuitemradio", { name: "Dark" }).click();
     await expect(page.locator("html")).toHaveClass(/\bdark\b/);
     await page.reload();
@@ -80,7 +80,7 @@ test.describe("dashboard shell", { tag: "@lane:spine" }, () => {
     const darkAxe = await new AxeBuilder({ page }).analyze();
     expect(darkAxe.violations).toEqual([]);
 
-    await page.locator('[data-slot="theme-switch"]').click();
+    await page.getByTestId("theme-switch").click();
     await page.getByRole("menuitemradio", { name: "Light" }).click();
     await expect(page.getByRole("menu")).toHaveCount(0);
     await expect(page.locator("html")).not.toHaveClass(/\bdark\b/);
@@ -88,9 +88,11 @@ test.describe("dashboard shell", { tag: "@lane:spine" }, () => {
     expect(lightAxe.violations).toEqual([]);
 
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.locator('[data-slot="mobile-menu-trigger"]').click();
+    await page.getByTestId("mobile-menu-trigger").click();
     const navSheet = page.getByRole("dialog");
     await expect(navSheet).toBeVisible();
+    const navBox = await navSheet.boundingBox();
+    expect(navBox?.width).toBeCloseTo(288, 0);
     await navSheet.getByRole("link", { name: "Settings" }).click();
     await page.waitForURL(/\/settings/);
 
@@ -109,14 +111,14 @@ test.describe("dashboard shell", { tag: "@lane:spine" }, () => {
       const pageA = await ctxA.newPage();
       const pageB = await ctxB.newPage();
       await signInWithLink(stack, pageA, mintedUser.email);
-      await signInWithLink(stack, pageB, "other@nech.localhost");
+      await signInWithLink(stack, pageB, "other@sumdoor.localhost");
 
-      await pageA.locator('[data-slot="user-menu-trigger"]').click();
+      await pageA.getByTestId("user-menu-trigger").click();
       await expect(pageA.getByRole("menu").getByText(mintedUser.email)).toBeVisible();
-      await expect(pageA.getByText("other@nech.localhost")).toHaveCount(0);
+      await expect(pageA.getByText("other@sumdoor.localhost")).toHaveCount(0);
 
-      await pageB.locator('[data-slot="user-menu-trigger"]').click();
-      await expect(pageB.getByRole("menu").getByText("other@nech.localhost")).toBeVisible();
+      await pageB.getByTestId("user-menu-trigger").click();
+      await expect(pageB.getByRole("menu").getByText("other@sumdoor.localhost")).toBeVisible();
       await expect(pageB.getByText(mintedUser.email)).toHaveCount(0);
     } finally {
       await ctxA.close();

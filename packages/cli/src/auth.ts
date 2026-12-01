@@ -326,7 +326,7 @@ export async function runLoopbackLogin(
       method: "POST",
       headers: { "content-type": "application/json", accept: "application/json" },
       body: JSON.stringify({
-        client_name: "Nech CLI",
+        client_name: "Sumdoor CLI",
         redirect_uris: [redirectUri],
         token_endpoint_auth_method: "none",
         grant_types: ["authorization_code", "refresh_token"],
@@ -439,7 +439,12 @@ export async function runLoopbackLogin(
       tokenEndpoint: metadata.tokenEndpoint,
     };
     await updateCliConfigProfile(options.configPath, options.profileName, profile, true);
-    sendHtml(res, 200, "Signed in to Nech", "You can close this tab and return to your terminal.");
+    sendHtml(
+      res,
+      200,
+      "Signed in to Sumdoor",
+      "You can close this tab and return to your terminal.",
+    );
     await openerPromise;
     return {
       profile: options.profileName,
@@ -504,13 +509,13 @@ export async function ensureValidBearerToken(deps: {
     } catch {
       throw new CliError(
         EXIT_CODES.AUTH,
-        "Failed to refresh OAuth session; run `nech auth login` to sign in again",
+        "Failed to refresh OAuth session; run `sumdoor auth login` to sign in again",
       );
     }
     if (!res.ok) {
       throw new CliError(
         EXIT_CODES.AUTH,
-        "OAuth session expired and refresh failed; run `nech auth login` to sign in again",
+        "OAuth session expired and refresh failed; run `sumdoor auth login` to sign in again",
       );
     }
     const tokens = parseTokenResponse(

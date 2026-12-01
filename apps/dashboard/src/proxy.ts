@@ -1,5 +1,5 @@
-import { createServerTranslator } from "@nech/i18n";
-import { refreshSession } from "@nech/supabase/clients/proxy";
+import { createServerTranslator } from "@sumdoor/i18n";
+import { refreshSession } from "@sumdoor/supabase/clients/proxy";
 import { type NextRequest, NextResponse } from "next/server";
 import { authOutcome } from "./app/[locale]/(public)/auth-outcome";
 import { LOCALE } from "./locale";
@@ -26,6 +26,7 @@ export function proxyRoute(url: RequestPath, isSignedIn: boolean, needsMfa = fal
   if (isSignedIn && needsMfa && !PUBLIC_PAGES.has(page)) {
     return { kind: "mfa", next: `${url.pathname}${url.search}` };
   }
+  if (first === "relay") return { kind: "pass" };
   if (isPrefixed) return { kind: "pass" };
   return {
     kind: "rewrite",
@@ -42,7 +43,7 @@ function forwardedPathHeaders(request: NextRequest): Headers {
       : rawPathname.startsWith(`/${LOCALE}/`)
         ? rawPathname.slice(LOCALE.length + 1)
         : rawPathname;
-  headers.set("x-nech-pathname", `${strippedPathname}${request.nextUrl.search}`);
+  headers.set("x-sumdoor-pathname", `${strippedPathname}${request.nextUrl.search}`);
   return headers;
 }
 

@@ -16,16 +16,16 @@ type RunnableSchedule<Id extends string, Payload, Context, Output> = {
   readonly run: (payload: Payload, params: Context) => Promise<Output>;
 };
 
-/** Returns true only when NECH_CRONS_ENABLED is literally "true" (ADR 0005 D4). */
+/** Returns true only when SUMDOOR_CRONS_ENABLED is literally "true" (ADR 0005 D4). */
 export function isCronEnabled(env: CronEnv = process.env): boolean {
-  return env.NECH_CRONS_ENABLED === "true";
+  return env.SUMDOOR_CRONS_ENABLED === "true";
 }
 
 function defaultLogSkip(message: string, data: Readonly<Record<string, string>>): void {
   logger.info(message, data);
 }
 
-/** Wraps a scheduled task config so runs skip unless NECH_CRONS_ENABLED === "true" per run (ADR 0005 D4). */
+/** Wraps a scheduled task config so runs skip unless SUMDOOR_CRONS_ENABLED === "true" per run (ADR 0005 D4). */
 export function gatedCron<
   Id extends string,
   Payload,

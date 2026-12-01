@@ -1,6 +1,6 @@
 // licenses gate (ADR 0001 D3–D4): every package resolved in bun.lock — shipped or not, direct
 // or transitive, for every platform — is judged by the licence its installed package.json
-// declares, Nech's own code aside (its workspaces and the file: sources under tooling/stubs/,
+// declares, Sumdoor's own code aside (its workspaces and the file: sources under tooling/stubs/,
 // matched by resolution: B01 open question 5), and NOTICE.md §2.2 is rendered from the packages
 // the apps ship. Standalone in B01/S2; B03/S1 folds it into docs:check as the licenses leg,
 // behaviour unchanged.
@@ -16,7 +16,7 @@
 // binary is judged on every machine and §2.2 renders the same on macOS and linux. An entry that
 // no platform Bun runs on installs (bun.lock records its os or cpu as "none") is read from its
 // lock-pinned registry tarball, integrity-checked, and what the judge reads of it is cached under
-// that integrity in node_modules/.cache/nech-licenses, so a warm run makes no request; a platform
+// that integrity in node_modules/.cache/sumdoor-licenses, so a warm run makes no request; a platform
 // package still absent fails. No URL's credentials reach the output.
 // `--local` is fast and offline but not authoritative: a platform package this machine did not
 // install is listed as not judged.
@@ -314,7 +314,7 @@ export function inRepoSourcePath(entry: LockEntry): string | null {
   return outside || normal.split("/").includes("node_modules") ? null : normal;
 }
 
-// Nech's own code is not a dependency (NOTICE.md §1; B01 open question 5): a workspace, or a
+// Sumdoor's own code is not a dependency (NOTICE.md §1; B01 open question 5): a workspace, or a
 // `file:` source under tooling/stubs/ (the sharp stub), matched by its bun.lock resolution and
 // never by name. It is walked through to its dependencies, never judged and never counted in
 // §2.2. A registry `sharp`, and every other in-repo file:/link: source, is judged and counted
@@ -326,7 +326,7 @@ export const isOwnStub = (entry: LockEntry): boolean =>
 // The lock keys reachable from the `dependencies` (and optional ones) of apps/*, through
 // production edges only: a registry package's required peers are followed, its `optionalPeers`
 // are not (an optional peer that ships is reached through a dependency edge of its own). A
-// Nech package on the way — a workspace or a file: source under tooling/stubs/ — is walked
+// Sumdoor package on the way — a workspace or a file: source under tooling/stubs/ — is walked
 // through, never counted.
 export function shippedKeys(
   lock: Lockfile,
@@ -777,7 +777,7 @@ export function renderSection(rows: readonly ShippedRow[]): string {
     ).values(),
   ].sort((a, b) => compare(a.name, b.name) || compare(a.licence, b.licence));
   const lines = [
-    `_Rendered by \`bun tooling/licenses.ts --write\` from \`bun.lock\` and an all-platform install of it; never edited by hand. Counted: the ${plural(counted.length, "package")} reachable from the \`dependencies\` of \`apps/*\`, production dependencies only, transitively; Nech's own packages — its workspaces and the \`file:\` sources under \`tooling/stubs/\` — are walked through and never counted._`,
+    `_Rendered by \`bun tooling/licenses.ts --write\` from \`bun.lock\` and an all-platform install of it; never edited by hand. Counted: the ${plural(counted.length, "package")} reachable from the \`dependencies\` of \`apps/*\`, production dependencies only, transitively; Sumdoor's own packages — its workspaces and the \`file:\` sources under \`tooling/stubs/\` — are walked through and never counted._`,
     "",
     "| Licence | Packages |",
     "|---|---|",
@@ -926,7 +926,7 @@ export async function fetchManifest(
 // Where `installAllPlatforms` keeps what it read of lock-pinned tarballs: inside the checkout's
 // node_modules, so a fresh install starts cold and nothing is committed.
 export const tarballCacheDir = (root: string): string =>
-  join(root, "node_modules", ".cache", "nech-licenses");
+  join(root, "node_modules", ".cache", "sumdoor-licenses");
 
 const JUDGED_FIELDS = ["name", "version", "license", "licenses"];
 const judgedFields = (manifest: Json): Json =>
@@ -1230,7 +1230,7 @@ export async function installAllPlatforms(
   root: string,
   options: { fetcher?: Fetcher } = {},
 ): Promise<InstalledTree> {
-  const dir = mkdtempSync(join(tmpdir(), "nech-licences-all-"));
+  const dir = mkdtempSync(join(tmpdir(), "sumdoor-licences-all-"));
   const dispose = () => rmSync(dir, { recursive: true, force: true });
   try {
     stageInstall(root, dir);
@@ -1285,7 +1285,7 @@ export async function installAllPlatforms(
 
 export type Audit = {
   packages: PackageReport[];
-  own: number; // Nech's own packages skipped: workspaces and file: sources under tooling/stubs/
+  own: number; // Sumdoor's own packages skipped: workspaces and file: sources under tooling/stubs/
   authoritative: boolean;
   section: string;
   notice: string | null;
@@ -1413,7 +1413,7 @@ export function formatTable(result: Audit): string {
     : `on this machine's node_modules (--local, not authoritative: ${unjudged} platform packages not installed here are not judged; run without --local)`;
   lines.push(
     "",
-    `${judged} judged ${scope} · ${failed} failed · ${result.own} of Nech's own packages skipped`,
+    `${judged} judged ${scope} · ${failed} failed · ${result.own} of Sumdoor's own packages skipped`,
   );
   return lines.join("\n");
 }

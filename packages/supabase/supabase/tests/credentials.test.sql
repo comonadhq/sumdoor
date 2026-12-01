@@ -9,13 +9,13 @@ set search_path = extensions, public;
 -- The acting roles below call pgTAP as themselves: its functions belong to supabase_admin and stay
 -- executable by PUBLIC.
 -- The owner may administer the runtime roles but not act as them (PostgreSQL 16+; AGENTS.md §9).
-grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
+grant sumdoor_api, sumdoor_service, sumdoor_jobs to postgres with set true, inherit false;
 
 select plan(81);
 
 insert into auth.users (id, email) values
-  ('11111111-1111-4111-8111-111111111111', 'credentials-owner@test.nech.localhost'),
-  ('22222222-2222-4222-8222-222222222222', 'credentials-other@test.nech.localhost');
+  ('11111111-1111-4111-8111-111111111111', 'credentials-owner@test.sumdoor.localhost'),
+  ('22222222-2222-4222-8222-222222222222', 'credentials-other@test.sumdoor.localhost');
 create temporary table persona on commit drop as
   select s.owner_id as user_id, s.id as space_id,
          case s.owner_id when '11111111-1111-4111-8111-111111111111' then 'owner' else 'other' end as who
@@ -149,27 +149,27 @@ select is(
 );
 revoke select on private.api_keys from authenticated;
 select is_empty(
-  $$ select r || ' ' || t from unnest(array['anon', 'authenticated', 'nech_api', 'nech_jobs']) r,
+  $$ select r || ' ' || t from unnest(array['anon', 'authenticated', 'sumdoor_api', 'sumdoor_jobs']) r,
        unnest(array['api_keys', 'oauth_clients', 'oauth_codes', 'oauth_tokens', 'provider_credentials',
                      'saltedge_customers']) t
      where has_table_privilege(r, 'private.' || t, 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
         or has_any_column_privilege(r, 'private.' || t, 'SELECT,INSERT,UPDATE,REFERENCES') $$,
-  'anon, authenticated, nech_api and nech_jobs hold nothing on any credential table'
+  'anon, authenticated, sumdoor_api and sumdoor_jobs hold nothing on any credential table'
 );
 -- Each privilege on its own: has_table_privilege() with a list answers true when any one is held.
 select ok(
-  (select bool_and(has_table_privilege('nech_service', 'private.' || t, p))
+  (select bool_and(has_table_privilege('sumdoor_service', 'private.' || t, p))
    from unnest(array['api_keys', 'oauth_clients', 'oauth_codes', 'oauth_tokens', 'provider_credentials',
                      'saltedge_customers']) t,
         unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE']) p)
-  and not (select bool_or(has_table_privilege('nech_service', 'private.' || t, 'TRUNCATE'))
+  and not (select bool_or(has_table_privilege('sumdoor_service', 'private.' || t, 'TRUNCATE'))
            from unnest(array['api_keys', 'oauth_clients', 'oauth_codes', 'oauth_tokens', 'provider_credentials',
                              'saltedge_customers']) t),
-  'nech_service holds DML, never TRUNCATE, on every credential table'
+  'sumdoor_service holds DML, never TRUNCATE, on every credential table'
 );
 
-set local role nech_jobs;
-select throws_ok(format('select * from private.%I', t), '42501', null, 'nech_jobs is refused on private.' || t)
+set local role sumdoor_jobs;
+select throws_ok(format('select * from private.%I', t), '42501', null, 'sumdoor_jobs is refused on private.' || t)
 from unnest(array['api_keys', 'oauth_clients', 'oauth_codes', 'oauth_tokens', 'provider_credentials',
                   'saltedge_customers']) t;
 reset role;
@@ -182,43 +182,43 @@ from unnest(array['api_keys', 'oauth_clients', 'oauth_codes', 'oauth_tokens', 'p
                   'saltedge_customers']) t;
 reset role;
 
--- ── privilegedProcedure-shaped writes, as nech_service ───────────────────────────────────────────
-set local role nech_service;
+-- ── privilegedProcedure-shaped writes, as sumdoor_service ───────────────────────────────────────────
+set local role sumdoor_service;
 select lives_ok(
   $$ insert into private.oauth_clients (client_id, name, redirect_uris, scopes, registration_kind)
      values ('client-claude', 'Claude', array['https://claude.ai/api/mcp/auth_callback'], array['read'], 'dcr') $$,
-  'nech_service registers an OAuth client'
+  'sumdoor_service registers an OAuth client'
 );
 select lives_ok(
   $$ insert into private.api_keys (space_id, user_id, name, hash, hint, scopes)
      select space_id, user_id, 'CLI', 'hash-' || who, who, array['read'] from persona $$,
-  'nech_service mints an API key for each Space'
+  'sumdoor_service mints an API key for each Space'
 );
 select lives_ok(
   $$ insert into private.oauth_codes (code_hash, client_id, user_id, space_id, scopes, code_challenge,
                                       code_challenge_method, redirect_uri, resource, expires_at)
      select 'code-' || who, 'client-claude', user_id, space_id, array['read'], 'challenge', 'S256',
-            'https://claude.ai/api/mcp/auth_callback', 'https://api.nech.ai', now() + interval '10 minutes'
+            'https://claude.ai/api/mcp/auth_callback', 'https://api.sumdoor.com', now() + interval '10 minutes'
      from persona $$,
-  'nech_service stores an authorisation code with its resource'
+  'sumdoor_service stores an authorisation code with its resource'
 );
 select lives_ok(
   $$ insert into private.oauth_tokens (token_hash, refresh_token_hash, client_id, user_id, space_id, scopes,
                                        resource, expires_at, refresh_expires_at)
      select 'token-' || who, 'refresh-' || who, 'client-claude', user_id, space_id, array['read'],
-            'https://api.nech.ai', now() + interval '1 hour', now() + interval '30 days'
+            'https://api.sumdoor.com', now() + interval '1 hour', now() + interval '30 days'
      from persona $$,
-  'nech_service issues tokens with their resource'
+  'sumdoor_service issues tokens with their resource'
 );
 select lives_ok(
   $$ insert into private.saltedge_customers (space_id, customer_id, eula_accepted_at)
      select space_id, 'se-' || who, now() from persona $$,
-  'nech_service records a Salt Edge customer with its EULA time'
+  'sumdoor_service records a Salt Edge customer with its EULA time'
 );
 select lives_ok(
   $$ insert into private.provider_credentials (connection_id, provider, access_token_enc, key_version)
      values ('77777777-7777-4777-8777-777777777777', 'plaid', '\x00112233', 1) $$,
-  'nech_service stores encrypted Provider tokens'
+  'sumdoor_service stores encrypted Provider tokens'
 );
 select results_eq(
   $$ select (select count(*)::int from private.api_keys k join persona p using (space_id)),
@@ -226,7 +226,7 @@ select results_eq(
             (select count(*)::int from private.oauth_tokens t join persona p using (space_id)),
             (select count(*)::int from private.saltedge_customers s join persona p using (space_id)) $$,
   $$ values (2, 2, 2, 2) $$,
-  'read-back as nech_service: every write landed, across both Spaces (BYPASSRLS)'
+  'read-back as sumdoor_service: every write landed, across both Spaces (BYPASSRLS)'
 );
 
 -- Constraints.
@@ -405,7 +405,7 @@ select ok(
   'space_has_active_client is STABLE, SECURITY DEFINER, with an empty search_path'
 );
 select is(
-  (select array_agg(r order by r) from unnest(array['anon','authenticated','nech_api','nech_service','nech_jobs']) r
+  (select array_agg(r order by r) from unnest(array['anon','authenticated','sumdoor_api','sumdoor_service','sumdoor_jobs']) r
    where has_function_privilege(r, 'private.space_has_active_client(uuid)', 'EXECUTE')),
   array['authenticated'], 'space_has_active_client: of the runtime roles, only authenticated executes it'
 );
@@ -450,9 +450,9 @@ select is(private.space_has_active_client((select space_id from persona where wh
   'control: the other User''s own Space answers true for them');
 select is(private.space_has_active_client(null), false, 'false for a null Space');
 reset role;
-set local role nech_jobs;
+set local role sumdoor_jobs;
 select throws_ok($$ select private.space_has_active_client(gen_random_uuid()) $$, '42501', null,
-  'nech_jobs cannot call space_has_active_client');
+  'sumdoor_jobs cannot call space_has_active_client');
 reset role;
 set local role anon;
 select throws_ok($$ select private.space_has_active_client(gen_random_uuid()) $$, '42501', null,

@@ -64,7 +64,7 @@ create policy transaction_splits_delete_own on public.transaction_splits
   using (space_id in (select private.space_ids_for_user()));
 
 revoke all on table public.transaction_splits from public, anon;
-grant select, insert, update, delete on table public.transaction_splits to authenticated, nech_service, nech_jobs;
+grant select, insert, update, delete on table public.transaction_splits to authenticated, sumdoor_service, sumdoor_jobs;
 
 create function private.transaction_splits_sum_guard()
 returns trigger
@@ -248,7 +248,7 @@ create policy tags_delete_own on public.tags
   using (space_id in (select private.space_ids_for_user()));
 
 revoke all on table public.tags from public, anon;
-grant select, insert, update, delete on table public.tags to authenticated, nech_service, nech_jobs;
+grant select, insert, update, delete on table public.tags to authenticated, sumdoor_service, sumdoor_jobs;
 
 create trigger tags_broadcast
   after insert or update or delete on public.tags
@@ -293,7 +293,7 @@ create policy transaction_tags_delete_own on public.transaction_tags
   using (space_id in (select private.space_ids_for_user()));
 
 revoke all on table public.transaction_tags from public, anon;
-grant select, insert, update, delete on table public.transaction_tags to authenticated, nech_service, nech_jobs;
+grant select, insert, update, delete on table public.transaction_tags to authenticated, sumdoor_service, sumdoor_jobs;
 
 create trigger transaction_tags_broadcast
   after insert or update or delete on public.transaction_tags
@@ -352,7 +352,7 @@ create policy attachments_delete_own on public.attachments
   using (space_id in (select private.space_ids_for_user()));
 
 revoke all on table public.attachments from public, anon;
-grant select, insert, update, delete on table public.attachments to authenticated, nech_service, nech_jobs;
+grant select, insert, update, delete on table public.attachments to authenticated, sumdoor_service, sumdoor_jobs;
 
 create trigger attachments_broadcast
   after insert or update or delete on public.attachments

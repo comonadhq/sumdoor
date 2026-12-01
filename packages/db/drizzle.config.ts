@@ -22,8 +22,8 @@ function required(name: string): string {
 
 export default defineConfig({
   dialect: "postgresql",
-  dbCredentials: { url: required("NECH_DRIZZLE_URL") },
-  out: required("NECH_DRIZZLE_OUT"),
+  dbCredentials: { url: required("SUMDOOR_DRIZZLE_URL") },
+  out: required("SUMDOOR_DRIZZLE_OUT"),
   // The schemas the derived files cover; `util` holds functions only, and Supabase's own schemas are
   // never derived.
   schemaFilter: ["public", "private"],

@@ -1,8 +1,8 @@
 "use client";
 
-import { Button } from "@nech/ui/components/button";
-import { Input } from "@nech/ui/components/input";
-import { Label } from "@nech/ui/components/label";
+import { Button } from "@sumdoor/ui/components/button";
+import { Input } from "@sumdoor/ui/components/input";
+import { Label } from "@sumdoor/ui/components/label";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useActionState } from "react";
@@ -49,8 +49,8 @@ export function CodeForm({ email, next }: { readonly email: string; readonly nex
       <Button type="submit" aria-disabled={isPending} className="w-full">
         {t("signIn")}
       </Button>
-      <Button asChild variant="link">
-        <Link href={`/login?${new URLSearchParams({ next })}`}>{t("askForNewCode")}</Link>
+      <Button variant="link" render={<Link href={`/login?${new URLSearchParams({ next })}`} />}>
+        {t("askForNewCode")}
       </Button>
     </form>
   );
@@ -84,8 +84,8 @@ export function MfaForm({ next }: { readonly next: string }) {
       <Button type="submit" aria-disabled={isPending} className="w-full">
         {t("mfaVerify")}
       </Button>
-      <Button asChild variant="link">
-        <Link href={`/login?${new URLSearchParams({ next })}`}>{t("askForNewCode")}</Link>
+      <Button variant="link" render={<Link href={`/login?${new URLSearchParams({ next })}`} />}>
+        {t("askForNewCode")}
       </Button>
     </form>
   );
@@ -109,8 +109,8 @@ export function LinkForm({ tokenHash }: { readonly tokenHash: string }) {
         {t("signIn")}
       </Button>
       {state.problem === null ? null : (
-        <Button asChild variant="link">
-          <Link href="/login">{t("askForNewCode")}</Link>
+        <Button variant="link" render={<Link href="/login" />}>
+          {t("askForNewCode")}
         </Button>
       )}
     </form>

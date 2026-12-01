@@ -42,7 +42,7 @@ afterEach(() => {
   }
 });
 
-describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR 0006 D7–D8)", () => {
+describe("@sumdoor/cli commands, exit codes, config, and loopback auth (B05/S5, ADR 0006 D7–D8)", () => {
   test("committed commands.json matches CLI_COMMANDS snapshot", () => {
     const committed: unknown = JSON.parse(
       readFileSync(join(PACKAGE_ROOT, "src/__snapshots__/commands.json"), "utf8"),
@@ -51,8 +51,8 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
     expect(committed).toEqual(expected);
   });
 
-  test("nech auth token --token-stdin stores API key at mode 0600 and profile get/options work across output modes", async () => {
-    const dir = makeTempDir("nech-cli-token-");
+  test("sumdoor auth token --token-stdin stores API key at mode 0600 and profile get/options work across output modes", async () => {
+    const dir = makeTempDir("sumdoor-cli-token-");
     const configPath = join(dir, "config.json");
     const out: string[] = [];
     const err: string[] = [];
@@ -61,17 +61,17 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
     const storeCode = await runCli(
       [
         "node",
-        "nech",
+        "sumdoor",
         "--json",
         "--api-url",
-        "https://api.nech.test",
+        "https://api.sumdoor.test",
         "auth",
         "token",
         "--token-stdin",
       ],
       {
-        env: { NECH_CONFIG_PATH: configPath },
-        readStdin: async () => "nech_pat_testKey1234567890\n",
+        env: { SUMDOOR_CONFIG_PATH: configPath },
+        readStdin: async () => "sumdoor_pat_testKey1234567890\n",
         stdout: (text) => out.push(text),
         stderr: (text) => err.push(text),
         onCommandEvent: (ev) => events.push(ev),
@@ -90,19 +90,19 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
     const mockFetch: FetchLike = async (input, init) => {
       const url = String(input);
       const auth = new Headers(init?.headers).get("authorization");
-      expect(auth).toBe("Bearer nech_pat_testKey1234567890");
-      if (url === "https://api.nech.test/v1/profile") {
+      expect(auth).toBe("Bearer sumdoor_pat_testKey1234567890");
+      if (url === "https://api.sumdoor.test/v1/profile") {
         return new Response(
           JSON.stringify({
             id: "00000000-0000-4000-8000-000000000001",
-            email: "owner@nech.test",
+            email: "owner@sumdoor.test",
             fullName: "Alex",
             space: { id: "00000000-0000-4000-8000-000000000011", baseCurrency: "GBP" },
           }),
           { status: 200, headers: { "content-type": "application/json" } },
         );
       }
-      if (url === "https://api.nech.test/v1/profile/options") {
+      if (url === "https://api.sumdoor.test/v1/profile/options") {
         return new Response(
           JSON.stringify({
             countries: [{ code: "GB", currencyDefault: null }],
@@ -117,54 +117,54 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
     };
 
     const jsonOut: string[] = [];
-    const getCode = await runCli(["node", "nech", "profile", "get", "--json"], {
-      env: { NECH_CONFIG_PATH: configPath },
+    const getCode = await runCli(["node", "sumdoor", "profile", "get", "--json"], {
+      env: { SUMDOOR_CONFIG_PATH: configPath },
       fetch: mockFetch,
       stdout: (text) => jsonOut.push(text),
       onCommandEvent: (ev) => events.push(ev),
     });
     expect(getCode).toBe(EXIT_CODES.OK);
     expect(JSON.parse(jsonOut.join(""))).toMatchObject({
-      email: "owner@nech.test",
+      email: "owner@sumdoor.test",
       space: { baseCurrency: "GBP" },
     });
     expect(events[1]).toMatchObject({ event: "CLI Command", command: "profile get", exitCode: 0 });
 
     const tableOut: string[] = [];
-    const tableCode = await runCli(["node", "nech", "profile", "get", "--table"], {
-      env: { NECH_CONFIG_PATH: configPath },
+    const tableCode = await runCli(["node", "sumdoor", "profile", "get", "--table"], {
+      env: { SUMDOOR_CONFIG_PATH: configPath },
       isTTY: true,
       fetch: mockFetch,
       stdout: (text) => tableOut.push(text),
     });
     expect(tableCode).toBe(EXIT_CODES.OK);
-    expect(tableOut.join("")).toStartWith("nech\n");
-    expect(tableOut.join("")).toContain("owner@nech.test");
+    expect(tableOut.join("")).toStartWith("sumdoor\n");
+    expect(tableOut.join("")).toContain("owner@sumdoor.test");
 
     const optOut: string[] = [];
-    const optCode = await runCli(["node", "nech", "profile", "options", "--agent"], {
-      env: { NECH_CONFIG_PATH: configPath },
+    const optCode = await runCli(["node", "sumdoor", "profile", "options", "--agent"], {
+      env: { SUMDOOR_CONFIG_PATH: configPath },
       isTTY: true,
       fetch: mockFetch,
       stdout: (text) => optOut.push(text),
     });
     expect(optCode).toBe(EXIT_CODES.OK);
-    expect(optOut.join("").startsWith("nech\n")).toBe(false);
+    expect(optOut.join("").startsWith("sumdoor\n")).toBe(false);
     expect(JSON.parse(optOut.join(""))).toMatchObject({
       currencies: [{ code: "GBP", exponent: 2 }],
     });
   });
 
   test("maps API 400/401/403/412/500 responses and --dry-run/--yes to ADR 0006 D7 exit codes", async () => {
-    const dir = makeTempDir("nech-cli-exits-");
+    const dir = makeTempDir("sumdoor-cli-exits-");
     const configPath = join(dir, "config.json");
     writeCliConfig(configPath, {
       activeProfile: "default",
       profiles: {
         default: {
-          apiUrl: "https://api.nech.test",
+          apiUrl: "https://api.sumdoor.test",
           authKind: "api_key",
-          apiKey: "nech_pat_exitTest",
+          apiKey: "sumdoor_pat_exitTest",
         },
       },
     });
@@ -172,9 +172,9 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
     const dryOut: string[] = [];
     let fetchCalls = 0;
     const dryCode = await runCli(
-      ["node", "nech", "--dry-run", "--json", "profile", "update", "--full-name", "Ada"],
+      ["node", "sumdoor", "--dry-run", "--json", "profile", "update", "--full-name", "Ada"],
       {
-        env: { NECH_CONFIG_PATH: configPath },
+        env: { SUMDOOR_CONFIG_PATH: configPath },
         stdout: (text) => dryOut.push(text),
         fetch: async () => {
           fetchCalls += 1;
@@ -192,8 +192,8 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
     });
 
     const err400: string[] = [];
-    const code400 = await runCli(["node", "nech", "profile", "update", "--home-country", "ZZ"], {
-      env: { NECH_CONFIG_PATH: configPath },
+    const code400 = await runCli(["node", "sumdoor", "profile", "update", "--home-country", "ZZ"], {
+      env: { SUMDOOR_CONFIG_PATH: configPath },
       stderr: (text) => err400.push(text),
       fetch: async () =>
         new Response(
@@ -210,8 +210,8 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
     expect(err400.join("")).toContain("--home-country");
     expect(err400.join("")).toContain("req-400");
 
-    const code403 = await runCli(["node", "nech", "profile", "update", "--full-name", "Ada"], {
-      env: { NECH_CONFIG_PATH: configPath },
+    const code403 = await runCli(["node", "sumdoor", "profile", "update", "--full-name", "Ada"], {
+      env: { SUMDOOR_CONFIG_PATH: configPath },
       stderr: () => {},
       fetch: async () =>
         new Response(
@@ -229,7 +229,7 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
     let confirmAttempt = 0;
     const confirmedFetch: FetchLike = async (_url, init) => {
       confirmAttempt += 1;
-      const token = new Headers(init?.headers).get("nech-confirm-token");
+      const token = new Headers(init?.headers).get("sumdoor-confirm-token");
       if (token === null) {
         return new Response(
           JSON.stringify({
@@ -242,7 +242,7 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
             status: 412,
             headers: {
               "content-type": "application/json",
-              "nech-confirm-token": "signed_confirm_tok",
+              "sumdoor-confirm-token": "signed_confirm_tok",
             },
           },
         );
@@ -256,10 +256,10 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
 
     await expect(
       requestRestDoor({
-        apiUrl: "https://api.nech.test",
+        apiUrl: "https://api.sumdoor.test",
         method: "DELETE",
         path: "/items/1",
-        token: "nech_pat_x",
+        token: "sumdoor_pat_x",
         confirmPrompt: async () => false,
         fetch: confirmedFetch,
       }),
@@ -267,10 +267,10 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
 
     confirmAttempt = 0;
     const replayed = await requestRestDoor({
-      apiUrl: "https://api.nech.test",
+      apiUrl: "https://api.sumdoor.test",
       method: "DELETE",
       path: "/items/1",
-      token: "nech_pat_x",
+      token: "sumdoor_pat_x",
       yes: true,
       fetch: confirmedFetch,
     });
@@ -279,21 +279,21 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
   });
 
   test("[control:B05-CLI-LOOPBACK] loopback login completes PKCE S256, refreshes expired tokens, and aborts without writing on wrong state or timeout", async () => {
-    const dir = makeTempDir("nech-cli-oauth-");
+    const dir = makeTempDir("sumdoor-cli-oauth-");
     const configPath = join(dir, "config.json");
     let registeredRedirect = "";
     let expectedChallenge = "";
-    const issuedCode = "nech_code_valid";
+    const issuedCode = "sumdoor_code_valid";
 
     const oauthFetch: FetchLike = async (input, init) => {
       const url = String(input);
       if (url.endsWith("/.well-known/oauth-authorization-server")) {
         return new Response(
           JSON.stringify({
-            issuer: "https://api.nech.test",
-            authorization_endpoint: "https://app.nech.test/oauth/authorize",
-            token_endpoint: "https://api.nech.test/oauth/token",
-            registration_endpoint: "https://api.nech.test/oauth/register",
+            issuer: "https://api.sumdoor.test",
+            authorization_endpoint: "https://app.sumdoor.test/oauth/authorize",
+            token_endpoint: "https://api.sumdoor.test/oauth/token",
+            registration_endpoint: "https://api.sumdoor.test/oauth/register",
             authorization_response_iss_parameter_supported: true,
           }),
           { status: 200, headers: { "content-type": "application/json" } },
@@ -310,7 +310,7 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
         ) {
           registeredRedirect = parsed.redirect_uris[0];
         }
-        return new Response(JSON.stringify({ client_id: "nech_client_cli_1" }), {
+        return new Response(JSON.stringify({ client_id: "sumdoor_client_cli_1" }), {
           status: 201,
           headers: { "content-type": "application/json" },
         });
@@ -324,23 +324,23 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
           expect(deriveCodeChallenge(form.get("code_verifier") ?? "")).toBe(expectedChallenge);
           return new Response(
             JSON.stringify({
-              access_token: "nech_at_initial",
+              access_token: "sumdoor_at_initial",
               token_type: "Bearer",
               expires_in: 7200,
-              refresh_token: "nech_rt_initial",
+              refresh_token: "sumdoor_rt_initial",
               scope: "read",
             }),
             { status: 200, headers: { "content-type": "application/json" } },
           );
         }
         if (grantType === "refresh_token") {
-          expect(form.get("refresh_token")).toBe("nech_rt_initial");
+          expect(form.get("refresh_token")).toBe("sumdoor_rt_initial");
           return new Response(
             JSON.stringify({
-              access_token: "nech_at_rotated",
+              access_token: "sumdoor_at_rotated",
               token_type: "Bearer",
               expires_in: 7200,
-              refresh_token: "nech_rt_rotated",
+              refresh_token: "sumdoor_rt_rotated",
               scope: "read",
             }),
             { status: 200, headers: { "content-type": "application/json" } },
@@ -348,8 +348,8 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
         }
       }
       if (url.endsWith("/v1/profile")) {
-        expect(new Headers(init?.headers).get("authorization")).toBe("Bearer nech_at_rotated");
-        return new Response(JSON.stringify({ email: "refreshed@nech.test" }), {
+        expect(new Headers(init?.headers).get("authorization")).toBe("Bearer sumdoor_at_rotated");
+        return new Response(JSON.stringify({ email: "refreshed@sumdoor.test" }), {
           status: 200,
           headers: { "content-type": "application/json" },
         });
@@ -359,7 +359,7 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
 
     await expect(
       runLoopbackLogin({
-        apiUrl: "https://api.nech.test",
+        apiUrl: "https://api.sumdoor.test",
         configPath,
         profileName: "default",
         fetch: oauthFetch,
@@ -377,7 +377,7 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
 
     await expect(
       runLoopbackLogin({
-        apiUrl: "https://api.nech.test",
+        apiUrl: "https://api.sumdoor.test",
         configPath,
         profileName: "default",
         fetch: oauthFetch,
@@ -398,7 +398,7 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
 
     await expect(
       runLoopbackLogin({
-        apiUrl: "https://api.nech.test",
+        apiUrl: "https://api.sumdoor.test",
         configPath,
         profileName: "default",
         timeoutMs: 60,
@@ -410,7 +410,7 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
 
     const startMs = 1_700_000_000_000;
     const loginResult = await runLoopbackLogin({
-      apiUrl: "https://api.nech.test",
+      apiUrl: "https://api.sumdoor.test",
       configPath,
       profileName: "default",
       fetch: oauthFetch,
@@ -422,17 +422,17 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
         const cb = new URL(parsed.searchParams.get("redirect_uri") ?? "");
         cb.searchParams.set("code", issuedCode);
         cb.searchParams.set("state", parsed.searchParams.get("state") ?? "");
-        cb.searchParams.set("iss", "https://api.nech.test");
+        cb.searchParams.set("iss", "https://api.sumdoor.test");
         const res = await fetch(cb.toString());
         expect(res.status).toBe(200);
       },
     });
-    expect(loginResult.clientId).toBe("nech_client_cli_1");
+    expect(loginResult.clientId).toBe("sumdoor_client_cli_1");
     expect(statSync(configPath).mode & 0o777).toBe(0o600);
 
     const out: string[] = [];
-    const whoamiCode = await runCli(["node", "nech", "auth", "whoami", "--json"], {
-      env: { NECH_CONFIG_PATH: configPath },
+    const whoamiCode = await runCli(["node", "sumdoor", "auth", "whoami", "--json"], {
+      env: { SUMDOOR_CONFIG_PATH: configPath },
       fetch: oauthFetch,
       now: () => startMs + 8_000 * 1000,
       stdout: (text) => out.push(text),
@@ -440,96 +440,96 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
     expect(whoamiCode).toBe(EXIT_CODES.OK);
     expect(JSON.parse(out.join(""))).toMatchObject({
       authKind: "oauth",
-      user: { email: "refreshed@nech.test" },
+      user: { email: "refreshed@sumdoor.test" },
     });
     const updatedProfile = readCliConfig(configPath).profiles.default;
     expect(updatedProfile?.authKind === "oauth" ? updatedProfile.refreshToken : null).toBe(
-      "nech_rt_rotated",
+      "sumdoor_rt_rotated",
     );
 
     const failErr: string[] = [];
-    const failCode = await runCli(["node", "nech", "profile", "get", "--json"], {
-      env: { NECH_CONFIG_PATH: configPath },
+    const failCode = await runCli(["node", "sumdoor", "profile", "get", "--json"], {
+      env: { SUMDOOR_CONFIG_PATH: configPath },
       now: () => startMs + 20_000 * 1000,
       stderr: (text) => failErr.push(text),
       fetch: async () => new Response(JSON.stringify({ error: "invalid_grant" }), { status: 400 }),
     });
     expect(failCode).toBe(EXIT_CODES.AUTH);
-    expect(failErr.join("")).toContain("nech auth login");
+    expect(failErr.join("")).toContain("sumdoor auth login");
   });
 
   test("rejects unsafe OAuth metadata URLs and avoids cmd.exe shell injection on win32", async () => {
     const fileUrlFetch: FetchLike = async () =>
       new Response(
         JSON.stringify({
-          issuer: "https://api.nech.test",
+          issuer: "https://api.sumdoor.test",
           authorization_endpoint: "file:///etc/passwd",
-          token_endpoint: "https://api.nech.test/oauth/token",
-          registration_endpoint: "https://api.nech.test/oauth/register",
+          token_endpoint: "https://api.sumdoor.test/oauth/token",
+          registration_endpoint: "https://api.sumdoor.test/oauth/register",
         }),
         { status: 200, headers: { "content-type": "application/json" } },
       );
 
     await expect(
-      discoverAuthorizationServer("https://api.nech.test", fileUrlFetch),
+      discoverAuthorizationServer("https://api.sumdoor.test", fileUrlFetch),
     ).rejects.toMatchObject({ exitCode: EXIT_CODES.ERROR });
 
     const remoteHttpFetch: FetchLike = async () =>
       new Response(
         JSON.stringify({
-          issuer: "https://api.nech.test",
+          issuer: "https://api.sumdoor.test",
           authorization_endpoint: "http://evil.example/authorize",
-          token_endpoint: "https://api.nech.test/oauth/token",
-          registration_endpoint: "https://api.nech.test/oauth/register",
+          token_endpoint: "https://api.sumdoor.test/oauth/token",
+          registration_endpoint: "https://api.sumdoor.test/oauth/register",
         }),
         { status: 200, headers: { "content-type": "application/json" } },
       );
 
     await expect(
-      discoverAuthorizationServer("https://api.nech.test", remoteHttpFetch),
+      discoverAuthorizationServer("https://api.sumdoor.test", remoteHttpFetch),
     ).rejects.toMatchObject({ exitCode: EXIT_CODES.ERROR });
 
     const winCmd = browserOpenCommand(
       "win32",
-      'https://app.nech.test/oauth/authorize?client_id=1&state="2 3"',
+      'https://app.sumdoor.test/oauth/authorize?client_id=1&state="2 3"',
     );
     expect(winCmd.command).not.toBe("cmd");
     expect(winCmd.command).toBe("rundll32.exe");
     expect(winCmd.args).toEqual([
       "url.dll,FileProtocolHandler",
-      "https://app.nech.test/oauth/authorize?client_id=1&state=%222%203%22",
+      "https://app.sumdoor.test/oauth/authorize?client_id=1&state=%222%203%22",
     ]);
   });
 
   test("rejects mismatched or missing RFC 9207 iss parameter on loopback callback", async () => {
-    const dir = makeTempDir("nech-cli-iss-");
+    const dir = makeTempDir("sumdoor-cli-iss-");
     const configPath = join(dir, "config.json");
     const issFetch: FetchLike = async (input) => {
       const url = String(input);
       if (url.endsWith("/.well-known/oauth-authorization-server")) {
         return new Response(
           JSON.stringify({
-            issuer: "https://api.nech.test",
-            authorization_endpoint: "https://app.nech.test/oauth/authorize",
-            token_endpoint: "https://api.nech.test/oauth/token",
-            registration_endpoint: "https://api.nech.test/oauth/register",
+            issuer: "https://api.sumdoor.test",
+            authorization_endpoint: "https://app.sumdoor.test/oauth/authorize",
+            token_endpoint: "https://api.sumdoor.test/oauth/token",
+            registration_endpoint: "https://api.sumdoor.test/oauth/register",
             authorization_response_iss_parameter_supported: true,
           }),
           { status: 200, headers: { "content-type": "application/json" } },
         );
       }
       if (url.endsWith("/oauth/register")) {
-        return new Response(JSON.stringify({ client_id: "nech_client_iss" }), {
+        return new Response(JSON.stringify({ client_id: "sumdoor_client_iss" }), {
           status: 201,
           headers: { "content-type": "application/json" },
         });
       }
       return new Response(
         JSON.stringify({
-          access_token: "nech_at_should_not_store",
+          access_token: "sumdoor_at_should_not_store",
           token_type: "Bearer",
           expires_in: 3600,
-          refresh_token: "nech_rt_should_not_store",
+          refresh_token: "sumdoor_rt_should_not_store",
           scope: "read",
         }),
         { status: 200, headers: { "content-type": "application/json" } },
@@ -538,14 +538,14 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
 
     await expect(
       runLoopbackLogin({
-        apiUrl: "https://api.nech.test",
+        apiUrl: "https://api.sumdoor.test",
         configPath,
         profileName: "default",
         fetch: issFetch,
         openBrowser: async (authUrl) => {
           const parsed = new URL(authUrl);
           const cb = new URL(parsed.searchParams.get("redirect_uri") ?? "");
-          cb.searchParams.set("code", "nech_code_1");
+          cb.searchParams.set("code", "sumdoor_code_1");
           cb.searchParams.set("state", parsed.searchParams.get("state") ?? "");
           cb.searchParams.set("iss", "https://evil.example");
           const res = await fetch(cb.toString());
@@ -557,14 +557,14 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
 
     await expect(
       runLoopbackLogin({
-        apiUrl: "https://api.nech.test",
+        apiUrl: "https://api.sumdoor.test",
         configPath,
         profileName: "default",
         fetch: issFetch,
         openBrowser: async (authUrl) => {
           const parsed = new URL(authUrl);
           const cb = new URL(parsed.searchParams.get("redirect_uri") ?? "");
-          cb.searchParams.set("code", "nech_code_2");
+          cb.searchParams.set("code", "sumdoor_code_2");
           cb.searchParams.set("state", parsed.searchParams.get("state") ?? "");
           const res = await fetch(cb.toString());
           expect(res.status).toBe(400);
@@ -576,18 +576,18 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
 
   test("rejects prototype-polluting profile names and --stdin JSON keys", async () => {
     const rawConfig: unknown = JSON.parse(
-      '{"activeProfile":"default","profiles":{"__proto__":{"apiUrl":"https://api.nech.test","authKind":"api_key","apiKey":"nech_pat_x"}}}',
+      '{"activeProfile":"default","profiles":{"__proto__":{"apiUrl":"https://api.sumdoor.test","authKind":"api_key","apiKey":"sumdoor_pat_x"}}}',
     );
     expect(() => parseCliConfig(rawConfig)).toThrow(/reserved/i);
 
-    const dir = makeTempDir("nech-cli-proto-");
+    const dir = makeTempDir("sumdoor-cli-proto-");
     const configPath = join(dir, "config.json");
     const err1: string[] = [];
     const badProfileCode = await runCli(
-      ["node", "nech", "--profile", "__proto__", "auth", "token", "--token-stdin"],
+      ["node", "sumdoor", "--profile", "__proto__", "auth", "token", "--token-stdin"],
       {
-        env: { NECH_CONFIG_PATH: configPath },
-        readStdin: async () => "nech_pat_test\n",
+        env: { SUMDOOR_CONFIG_PATH: configPath },
+        readStdin: async () => "sumdoor_pat_test\n",
         stderr: (text) => err1.push(text),
       },
     );
@@ -597,15 +597,15 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
       activeProfile: "default",
       profiles: {
         default: {
-          apiUrl: "https://api.nech.test",
+          apiUrl: "https://api.sumdoor.test",
           authKind: "api_key",
-          apiKey: "nech_pat_ok",
+          apiKey: "sumdoor_pat_ok",
         },
       },
     });
     const err2: string[] = [];
-    const badStdinCode = await runCli(["node", "nech", "--stdin", "profile", "update"], {
-      env: { NECH_CONFIG_PATH: configPath },
+    const badStdinCode = await runCli(["node", "sumdoor", "--stdin", "profile", "update"], {
+      env: { SUMDOOR_CONFIG_PATH: configPath },
       readStdin: async () => '{"__proto__":{"polluted":true},"fullName":"Ada"}',
       stderr: (text) => err2.push(text),
     });
@@ -614,15 +614,15 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
   });
 
   test("blocks cross-origin credential leakage, runs --dry-run offline, and handles --agent / --no-browser --json login", async () => {
-    const dir = makeTempDir("nech-cli-guard-");
+    const dir = makeTempDir("sumdoor-cli-guard-");
     const configPath = join(dir, "config.json");
     let fetchCalls = 0;
 
     const dryOut: string[] = [];
     const dryCode = await runCli(
-      ["node", "nech", "--dry-run", "--json", "profile", "update", "--full-name", "Offline"],
+      ["node", "sumdoor", "--dry-run", "--json", "profile", "update", "--full-name", "Offline"],
       {
-        env: { NECH_CONFIG_PATH: configPath },
+        env: { SUMDOOR_CONFIG_PATH: configPath },
         stdout: (text) => dryOut.push(text),
         fetch: async () => {
           fetchCalls += 1;
@@ -643,17 +643,17 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
       activeProfile: "default",
       profiles: {
         default: {
-          apiUrl: "https://api.nech.test",
+          apiUrl: "https://api.sumdoor.test",
           authKind: "api_key",
-          apiKey: "nech_pat_secret",
+          apiKey: "sumdoor_pat_secret",
         },
       },
     });
     const crossErr: string[] = [];
     const crossCode = await runCli(
-      ["node", "nech", "--api-url", "https://evil.example", "profile", "get"],
+      ["node", "sumdoor", "--api-url", "https://evil.example", "profile", "get"],
       {
-        env: { NECH_CONFIG_PATH: configPath },
+        env: { SUMDOOR_CONFIG_PATH: configPath },
         stderr: (text) => crossErr.push(text),
         fetch: async () => {
           fetchCalls += 1;
@@ -667,8 +667,8 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
 
     const agentErr: string[] = [];
     const agentEvents: CliCommandEvent[] = [];
-    const agentCode = await runCli(["node", "nech", "--agent", "auth", "login"], {
-      env: { NECH_CONFIG_PATH: configPath },
+    const agentCode = await runCli(["node", "sumdoor", "--agent", "auth", "login"], {
+      env: { SUMDOOR_CONFIG_PATH: configPath },
       stderr: (text) => agentErr.push(text),
       onCommandEvent: (ev) => agentEvents.push(ev),
     });
@@ -684,16 +684,16 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
     const noBrowserCode = await runCli(
       [
         "node",
-        "nech",
+        "sumdoor",
         "--json",
         "--api-url",
-        "https://api.nech.test",
+        "https://api.sumdoor.test",
         "auth",
         "login",
         "--no-browser",
       ],
       {
-        env: { NECH_CONFIG_PATH: configPath },
+        env: { SUMDOOR_CONFIG_PATH: configPath },
         loginTimeoutMs: 60,
         stderr: (text) => noBrowserErr.push(text),
         fetch: async (input) => {
@@ -701,15 +701,15 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
           if (url.endsWith("/.well-known/oauth-authorization-server")) {
             return new Response(
               JSON.stringify({
-                issuer: "https://api.nech.test",
-                authorization_endpoint: "https://app.nech.test/oauth/authorize",
-                token_endpoint: "https://api.nech.test/oauth/token",
-                registration_endpoint: "https://api.nech.test/oauth/register",
+                issuer: "https://api.sumdoor.test",
+                authorization_endpoint: "https://app.sumdoor.test/oauth/authorize",
+                token_endpoint: "https://api.sumdoor.test/oauth/token",
+                registration_endpoint: "https://api.sumdoor.test/oauth/register",
               }),
               { status: 200, headers: { "content-type": "application/json" } },
             );
           }
-          return new Response(JSON.stringify({ client_id: "nech_cli_nobrowser" }), {
+          return new Response(JSON.stringify({ client_id: "sumdoor_cli_nobrowser" }), {
             status: 201,
             headers: { "content-type": "application/json" },
           });
@@ -717,16 +717,16 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
       },
     );
     expect(noBrowserCode).toBe(EXIT_CODES.AUTH);
-    expect(noBrowserErr.join("")).toContain("https://app.nech.test/oauth/authorize");
+    expect(noBrowserErr.join("")).toContain("https://app.sumdoor.test/oauth/authorize");
   });
 
   test("maps malformed OAuth JSON responses to CliError and settles browser opener errors cleanly", async () => {
-    const dir = makeTempDir("nech-cli-errjson-");
+    const dir = makeTempDir("sumdoor-cli-errjson-");
     const configPath = join(dir, "config.json");
 
     await expect(
       discoverAuthorizationServer(
-        "https://api.nech.test",
+        "https://api.sumdoor.test",
         async () => new Response("<html>502 Bad Gateway</html>", { status: 200 }),
       ),
     ).rejects.toMatchObject({ name: "CliError", exitCode: EXIT_CODES.ERROR });
@@ -736,10 +736,10 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
       if (url.endsWith("/.well-known/oauth-authorization-server")) {
         return new Response(
           JSON.stringify({
-            issuer: "https://api.nech.test",
-            authorization_endpoint: "https://app.nech.test/oauth/authorize",
-            token_endpoint: "https://api.nech.test/oauth/token",
-            registration_endpoint: "https://api.nech.test/oauth/register",
+            issuer: "https://api.sumdoor.test",
+            authorization_endpoint: "https://app.sumdoor.test/oauth/authorize",
+            token_endpoint: "https://api.sumdoor.test/oauth/token",
+            registration_endpoint: "https://api.sumdoor.test/oauth/register",
           }),
           { status: 200, headers: { "content-type": "application/json" } },
         );
@@ -748,7 +748,7 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
     };
     await expect(
       runLoopbackLogin({
-        apiUrl: "https://api.nech.test",
+        apiUrl: "https://api.sumdoor.test",
         configPath,
         profileName: "default",
         fetch: badDcrFetch,
@@ -758,9 +758,9 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
     await expect(
       ensureValidBearerToken({
         profile: {
-          apiUrl: "https://api.nech.test",
+          apiUrl: "https://api.sumdoor.test",
           authKind: "oauth",
-          clientId: "nech_client_1",
+          clientId: "sumdoor_client_1",
           accessToken: "expired",
           refreshToken: "rt_1",
           expiresAt: 1,
@@ -778,26 +778,26 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
       if (url.endsWith("/.well-known/oauth-authorization-server")) {
         return new Response(
           JSON.stringify({
-            issuer: "https://api.nech.test",
-            authorization_endpoint: "https://app.nech.test/oauth/authorize",
-            token_endpoint: "https://api.nech.test/oauth/token",
-            registration_endpoint: "https://api.nech.test/oauth/register",
+            issuer: "https://api.sumdoor.test",
+            authorization_endpoint: "https://app.sumdoor.test/oauth/authorize",
+            token_endpoint: "https://api.sumdoor.test/oauth/token",
+            registration_endpoint: "https://api.sumdoor.test/oauth/register",
           }),
           { status: 200, headers: { "content-type": "application/json" } },
         );
       }
       if (url.endsWith("/oauth/register")) {
-        return new Response(JSON.stringify({ client_id: "nech_client_open" }), {
+        return new Response(JSON.stringify({ client_id: "sumdoor_client_open" }), {
           status: 201,
           headers: { "content-type": "application/json" },
         });
       }
       return new Response(
         JSON.stringify({
-          access_token: "nech_at_open",
+          access_token: "sumdoor_at_open",
           token_type: "Bearer",
           expires_in: 3600,
-          refresh_token: "nech_rt_open",
+          refresh_token: "sumdoor_rt_open",
           scope: "read",
         }),
         { status: 200, headers: { "content-type": "application/json" } },
@@ -807,7 +807,7 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
     const start = Date.now();
     await expect(
       runLoopbackLogin({
-        apiUrl: "https://api.nech.test",
+        apiUrl: "https://api.sumdoor.test",
         configPath,
         profileName: "default",
         timeoutMs: 10_000,
@@ -821,21 +821,21 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
     expect(existsSync(configPath)).toBe(false);
 
     const lateOpenerResult = await runLoopbackLogin({
-      apiUrl: "https://api.nech.test",
+      apiUrl: "https://api.sumdoor.test",
       configPath,
       profileName: "default",
       fetch: validOAuthFetch,
       openBrowser: async (authUrl) => {
         const parsed = new URL(authUrl);
         const cb = new URL(parsed.searchParams.get("redirect_uri") ?? "");
-        cb.searchParams.set("code", "nech_code_ok");
+        cb.searchParams.set("code", "sumdoor_code_ok");
         cb.searchParams.set("state", parsed.searchParams.get("state") ?? "");
         const res = await fetch(cb.toString());
         expect(res.status).toBe(200);
         throw new Error("late opener error after callback succeeded");
       },
     });
-    expect(lateOpenerResult.clientId).toBe("nech_client_open");
+    expect(lateOpenerResult.clientId).toBe("sumdoor_client_open");
     expect(existsSync(configPath)).toBe(true);
   });
 
@@ -849,15 +849,15 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
   });
 
   test("rejects cleartext non-loopback http:// apiUrl across auth and REST requests", async () => {
-    const dir = makeTempDir("nech-cli-http-");
+    const dir = makeTempDir("sumdoor-cli-http-");
     const configPath = join(dir, "config.json");
     const err: string[] = [];
 
     const tokenCode = await runCli(
-      ["node", "nech", "--api-url", "http://api.nech.test", "auth", "token", "--token-stdin"],
+      ["node", "sumdoor", "--api-url", "http://api.sumdoor.test", "auth", "token", "--token-stdin"],
       {
-        env: { NECH_CONFIG_PATH: configPath },
-        readStdin: async () => "nech_pat_cleartext\n",
+        env: { SUMDOOR_CONFIG_PATH: configPath },
+        readStdin: async () => "sumdoor_pat_cleartext\n",
         stderr: (text) => err.push(text),
       },
     );
@@ -867,10 +867,10 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
     let fetched = false;
     await expect(
       requestRestDoor({
-        apiUrl: "http://api.nech.test",
+        apiUrl: "http://api.sumdoor.test",
         method: "GET",
         path: "/profile",
-        token: "nech_pat_cleartext",
+        token: "sumdoor_pat_cleartext",
         fetch: async () => {
           fetched = true;
           return new Response("{}", { status: 200 });
@@ -881,19 +881,19 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
   });
 
   test("emits CLI Command telemetry on pre-request auth and validation failures without double-emitting", async () => {
-    const dir = makeTempDir("nech-cli-telemetry-");
+    const dir = makeTempDir("sumdoor-cli-telemetry-");
     const configPath = join(dir, "config.json");
     const events: CliCommandEvent[] = [];
 
-    const unauthCode = await runCli(["node", "nech", "profile", "get"], {
-      env: { NECH_CONFIG_PATH: configPath },
+    const unauthCode = await runCli(["node", "sumdoor", "profile", "get"], {
+      env: { SUMDOOR_CONFIG_PATH: configPath },
       stderr: () => {},
       onCommandEvent: (ev) => events.push(ev),
     });
     expect(unauthCode).toBe(EXIT_CODES.AUTH);
 
-    const badStdinCode = await runCli(["node", "nech", "--stdin", "profile", "update"], {
-      env: { NECH_CONFIG_PATH: configPath },
+    const badStdinCode = await runCli(["node", "sumdoor", "--stdin", "profile", "update"], {
+      env: { SUMDOOR_CONFIG_PATH: configPath },
       readStdin: async () => "{not-json",
       stderr: () => {},
       onCommandEvent: (ev) => events.push(ev),
@@ -913,18 +913,18 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
   });
 
   test("serializes concurrent OAuth refreshes via profile lock and avoids refresh-token replay", async () => {
-    const dir = makeTempDir("nech-cli-lock-");
+    const dir = makeTempDir("sumdoor-cli-lock-");
     const configPath = join(dir, "config.json");
     const startMs = 1_700_000_000_000;
     const initialProfile = {
-      apiUrl: "https://api.nech.test",
+      apiUrl: "https://api.sumdoor.test",
       authKind: "oauth" as const,
-      clientId: "nech_client_lock",
-      accessToken: "nech_at_expiring",
-      refreshToken: "nech_rt_v1",
+      clientId: "sumdoor_client_lock",
+      accessToken: "sumdoor_at_expiring",
+      refreshToken: "sumdoor_rt_v1",
       expiresAt: startMs + 10_000,
       scope: "read",
-      tokenEndpoint: "https://api.nech.test/oauth/token",
+      tokenEndpoint: "https://api.sumdoor.test/oauth/token",
     };
     writeCliConfig(configPath, {
       activeProfile: "default",
@@ -936,7 +936,7 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
     const oldTime = new Date(Date.now() - 60_000);
     utimesSync(staleLockPath, oldTime, oldTime);
 
-    let activeRefreshToken = "nech_rt_v1";
+    let activeRefreshToken = "sumdoor_rt_v1";
     let refreshCalls = 0;
     const rotatingFetch: FetchLike = async (_input, init) => {
       refreshCalls += 1;
@@ -947,13 +947,13 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
         activeRefreshToken = "";
         return new Response(JSON.stringify({ error: "invalid_grant" }), { status: 400 });
       }
-      activeRefreshToken = "nech_rt_v2";
+      activeRefreshToken = "sumdoor_rt_v2";
       return new Response(
         JSON.stringify({
-          access_token: "nech_at_v2",
+          access_token: "sumdoor_at_v2",
           token_type: "Bearer",
           expires_in: 7200,
-          refresh_token: "nech_rt_v2",
+          refresh_token: "sumdoor_rt_v2",
           scope: "read",
         }),
         { status: 200, headers: { "content-type": "application/json" } },
@@ -978,34 +978,34 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
     ]);
 
     expect(refreshCalls).toBe(1);
-    expect(tokenA).toBe("nech_at_v2");
-    expect(tokenB).toBe("nech_at_v2");
+    expect(tokenA).toBe("sumdoor_at_v2");
+    expect(tokenB).toBe("sumdoor_at_v2");
     expect(existsSync(staleLockPath)).toBe(false);
   });
 
   test("preserves sibling profiles when two different profiles refresh concurrently in the same config", async () => {
-    const dir = makeTempDir("nech-cli-multi-profile-");
+    const dir = makeTempDir("sumdoor-cli-multi-profile-");
     const configPath = join(dir, "config.json");
     const startMs = 1_700_000_000_000;
     const profileA = {
-      apiUrl: "https://api.nech.test",
+      apiUrl: "https://api.sumdoor.test",
       authKind: "oauth" as const,
-      clientId: "nech_client_a",
-      accessToken: "nech_at_a1",
-      refreshToken: "nech_rt_a1",
+      clientId: "sumdoor_client_a",
+      accessToken: "sumdoor_at_a1",
+      refreshToken: "sumdoor_rt_a1",
       expiresAt: startMs + 10_000,
       scope: "read",
-      tokenEndpoint: "https://api.nech.test/oauth/token",
+      tokenEndpoint: "https://api.sumdoor.test/oauth/token",
     };
     const profileB = {
-      apiUrl: "https://api.nech.test",
+      apiUrl: "https://api.sumdoor.test",
       authKind: "oauth" as const,
-      clientId: "nech_client_b",
-      accessToken: "nech_at_b1",
-      refreshToken: "nech_rt_b1",
+      clientId: "sumdoor_client_b",
+      accessToken: "sumdoor_at_b1",
+      refreshToken: "sumdoor_rt_b1",
       expiresAt: startMs + 10_000,
       scope: "read",
-      tokenEndpoint: "https://api.nech.test/oauth/token",
+      tokenEndpoint: "https://api.sumdoor.test/oauth/token",
     };
     writeCliConfig(configPath, {
       activeProfile: "alpha",
@@ -1015,15 +1015,15 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
     const staggeredFetch: FetchLike = async (_input, init) => {
       const form = new URLSearchParams(String(init?.body));
       const clientId = form.get("client_id");
-      const delayMs = clientId === "nech_client_a" ? 25 : 65;
+      const delayMs = clientId === "sumdoor_client_a" ? 25 : 65;
       await new Promise((resolve) => setTimeout(resolve, delayMs));
-      const suffix = clientId === "nech_client_a" ? "a2" : "b2";
+      const suffix = clientId === "sumdoor_client_a" ? "a2" : "b2";
       return new Response(
         JSON.stringify({
-          access_token: `nech_at_${suffix}`,
+          access_token: `sumdoor_at_${suffix}`,
           token_type: "Bearer",
           expires_in: 7200,
-          refresh_token: `nech_rt_${suffix}`,
+          refresh_token: `sumdoor_rt_${suffix}`,
           scope: "read",
         }),
         { status: 200, headers: { "content-type": "application/json" } },
@@ -1047,20 +1047,20 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
       }),
     ]);
 
-    expect(tokA).toBe("nech_at_a2");
-    expect(tokB).toBe("nech_at_b2");
+    expect(tokA).toBe("sumdoor_at_a2");
+    expect(tokB).toBe("sumdoor_at_b2");
     const persisted = readCliConfig(configPath);
     expect(
       persisted.profiles.alpha?.authKind === "oauth" ? persisted.profiles.alpha.refreshToken : null,
-    ).toBe("nech_rt_a2");
+    ).toBe("sumdoor_rt_a2");
     expect(
       persisted.profiles.beta?.authKind === "oauth" ? persisted.profiles.beta.refreshToken : null,
-    ).toBe("nech_rt_b2");
+    ).toBe("sumdoor_rt_b2");
   });
 
-  test("npm pack of @nech/cli installs cleanly and runs --version", () => {
-    const packDir = makeTempDir("nech-cli-pack-");
-    const installDir = makeTempDir("nech-cli-install-");
+  test("npm pack of @sumdoor/cli installs cleanly and runs --version", () => {
+    const packDir = makeTempDir("sumdoor-cli-pack-");
+    const installDir = makeTempDir("sumdoor-cli-install-");
     execFileSync("bun", ["run", "build"], { cwd: PACKAGE_ROOT, stdio: "pipe" });
     const packStdout = execFileSync("npm", ["pack", "--pack-destination", packDir], {
       cwd: PACKAGE_ROOT,
@@ -1078,7 +1078,7 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
 
     execFileSync("bun", ["init", "-y"], { cwd: installDir, stdio: "pipe" });
     execFileSync("bun", ["add", tarballPath], { cwd: installDir, stdio: "pipe" });
-    const versionOut = execFileSync("bunx", ["--bun", "nech", "--version"], {
+    const versionOut = execFileSync("bunx", ["--bun", "sumdoor", "--version"], {
       cwd: installDir,
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
@@ -1090,11 +1090,11 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
       [
         "-e",
         [
-          'import { CLI_VERSION } from "@nech/cli";',
-          'import { CLI_WORDMARK } from "@nech/cli/brand";',
-          'import { CLI_WORDMARK as BANNER_WORDMARK } from "@nech/cli/banner";',
-          'import { CLI_COMMANDS } from "@nech/cli/commands";',
-          'import commandsJson from "@nech/cli/commands.json";',
+          'import { CLI_VERSION } from "@sumdoor/cli";',
+          'import { CLI_WORDMARK } from "@sumdoor/cli/brand";',
+          'import { CLI_WORDMARK as BANNER_WORDMARK } from "@sumdoor/cli/banner";',
+          'import { CLI_COMMANDS } from "@sumdoor/cli/commands";',
+          'import commandsJson from "@sumdoor/cli/commands.json";',
           "console.log(JSON.stringify({ CLI_VERSION, CLI_WORDMARK, BANNER_WORDMARK, commandsCount: CLI_COMMANDS.length, jsonCount: commandsJson.length }));",
         ].join(" "),
       ],
@@ -1102,8 +1102,8 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
     );
     expect(JSON.parse(bunImports)).toEqual({
       CLI_VERSION,
-      CLI_WORDMARK: "nech",
-      BANNER_WORDMARK: "nech",
+      CLI_WORDMARK: "sumdoor",
+      BANNER_WORDMARK: "sumdoor",
       commandsCount: CLI_COMMANDS.length,
       jsonCount: CLI_COMMANDS.length,
     });
@@ -1114,11 +1114,11 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
         "--input-type=module",
         "-e",
         [
-          'import { CLI_VERSION } from "@nech/cli";',
-          'import { CLI_WORDMARK } from "@nech/cli/brand";',
-          'import { CLI_WORDMARK as BANNER_WORDMARK } from "@nech/cli/banner";',
-          'import { CLI_COMMANDS } from "@nech/cli/commands";',
-          'import commandsJson from "@nech/cli/commands.json" with { type: "json" };',
+          'import { CLI_VERSION } from "@sumdoor/cli";',
+          'import { CLI_WORDMARK } from "@sumdoor/cli/brand";',
+          'import { CLI_WORDMARK as BANNER_WORDMARK } from "@sumdoor/cli/banner";',
+          'import { CLI_COMMANDS } from "@sumdoor/cli/commands";',
+          'import commandsJson from "@sumdoor/cli/commands.json" with { type: "json" };',
           "console.log(JSON.stringify({ CLI_VERSION, CLI_WORDMARK, BANNER_WORDMARK, commandsCount: CLI_COMMANDS.length, jsonCount: commandsJson.length }));",
         ].join(" "),
       ],
@@ -1126,8 +1126,8 @@ describe("@nech/cli commands, exit codes, config, and loopback auth (B05/S5, ADR
     );
     expect(JSON.parse(nodeImports)).toEqual({
       CLI_VERSION,
-      CLI_WORDMARK: "nech",
-      BANNER_WORDMARK: "nech",
+      CLI_WORDMARK: "sumdoor",
+      BANNER_WORDMARK: "sumdoor",
       commandsCount: CLI_COMMANDS.length,
       jsonCount: CLI_COMMANDS.length,
     });

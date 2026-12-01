@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { TOKEN_GALLERY_ROWS } from "@nech/ui/gallery/tokens";
-import { buildTokenGallery, themeTokenNames } from "@nech/ui/styles/gallery";
-import { GLOBALS_CSS, loadTokens } from "@nech/ui/styles/tokens";
+import { TOKEN_GALLERY_ROWS } from "@sumdoor/ui/gallery/tokens";
+import { buildTokenGallery, themeTokenNames } from "@sumdoor/ui/styles/gallery";
+import { GLOBALS_CSS, loadTokens } from "@sumdoor/ui/styles/tokens";
 import { renderToStaticMarkup } from "react-dom/server";
 import { diffTokenSets, TokenTable, tokenNamesInGallery } from "./token-table";
 

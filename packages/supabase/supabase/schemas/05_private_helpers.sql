@@ -4,9 +4,9 @@
 -- its owner whatever the caller holds, and `(select auth.uid())` keeps Postgres' initPlan cache.
 -- Every function starts executable by no runtime role (DS-73); each states its grant:
 --   authenticated  every helper: the policies of later files run as this role
---   nech_service   is_platform_admin, has_platform_capability, is_aal2: `superAdminProcedure` checks
+--   sumdoor_service   is_platform_admin, has_platform_capability, is_aal2: `superAdminProcedure` checks
 --                  them inside its service transaction (ADR 0009 D6); BYPASSRLS needs no policy helper
---   nech_jobs      none: it bypasses RLS and reaches `private.*` only through named functions
+--   sumdoor_jobs      none: it bypasses RLS and reaches `private.*` only through named functions
 -- `private.platform_admin` lands in 06_private_platform.sql (B02/S3), after this file, so the two
 -- helpers that read it are PL/pgSQL, whose bodies resolve their tables at the first call.
 
@@ -62,7 +62,7 @@ comment on function private.is_platform_admin() is
   'Whether the calling User has a private.platform_admin row; for read policies and superAdminProcedure, never a write policy (ADR 0009 D6).';
 
 revoke all on function private.is_platform_admin() from public;
-grant execute on function private.is_platform_admin() to authenticated, nech_service;
+grant execute on function private.is_platform_admin() to authenticated, sumdoor_service;
 
 create function private.has_platform_capability(capability text)
 returns boolean
@@ -87,7 +87,7 @@ comment on function private.has_platform_capability(text) is
   'Whether the calling Platform Admin holds the capability (governance or support); any other value raises 22023 (ADR 0009 D6).';
 
 revoke all on function private.has_platform_capability(text) from public;
-grant execute on function private.has_platform_capability(text) to authenticated, nech_service;
+grant execute on function private.has_platform_capability(text) to authenticated, sumdoor_service;
 
 create function private.is_aal2()
 returns boolean
@@ -103,4 +103,4 @@ comment on function private.is_aal2() is
   'Whether the caller''s JWT claims carry aal = aal2 (TOTP); the restrictive credential policies and superAdminProcedure require it (ADR 0009 D3, D6).';
 
 revoke all on function private.is_aal2() from public;
-grant execute on function private.is_aal2() to authenticated, nech_service;
+grant execute on function private.is_aal2() to authenticated, sumdoor_service;

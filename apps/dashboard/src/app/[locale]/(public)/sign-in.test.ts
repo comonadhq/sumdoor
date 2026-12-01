@@ -12,7 +12,7 @@ import {
 
 type Cookie = { readonly value: string; readonly options: unknown };
 
-const SIGN_IN_COOKIE = "nech-sign-in-email";
+const SIGN_IN_COOKIE = "sumdoor-sign-in-email";
 const CODE = "123456";
 const TOKEN_HASH = "pkce_hash";
 const PUBLISHABLE_KEY = "sb_publishable_test";
@@ -42,7 +42,7 @@ mock.module("next/headers", () => ({
 const { continueWithProvider, requestCode } = await import("./login/actions");
 const { verifyCode, verifyLink, verifyMfa } = await import("./verify/actions");
 const { GET } = await import("./oauth-callback/route");
-const { createServerSupabase } = await import("@nech/supabase/clients/server");
+const { createServerSupabase } = await import("@sumdoor/supabase/clients/server");
 
 function refusal(status: number, errorCode: string): Response {
   return Response.json({ code: status, error_code: errorCode, msg: errorCode }, { status });
@@ -136,7 +136,7 @@ function redirectTo(target: string) {
 describe("requestCode", () => {
   test.each([
     ["an email with a User", USER.email],
-    ["an email with no User", "nobody@nech.localhost"],
+    ["an email with no User", "nobody@sumdoor.localhost"],
   ])(
     "%s asks for a code with no sign-up, keeps the email in an httpOnly cookie and goes to /verify",
     async (_case, email) => {

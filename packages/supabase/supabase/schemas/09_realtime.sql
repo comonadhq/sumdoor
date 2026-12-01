@@ -12,10 +12,10 @@
 -- which nobody may receive the Space's rows and realtime.messages must not hold them (I27). A
 -- trigger argument naming a column the row lacks is a wiring error and raises. SECURITY DEFINER,
 -- because none of the three runtime roles that hold a write privilege on `spaces` — authenticated,
--- nech_jobs and nech_service — can broadcast in its own name (measured with the function as
+-- sumdoor_jobs and sumdoor_service — can broadcast in its own name (measured with the function as
 -- SECURITY INVOKER, each role in a fresh session): authenticated holds INSERT on realtime.messages
 -- but no policy admits the row, so realtime.send() drops the message with only a warning, and
--- nech_jobs and nech_service hold no USAGE on schema realtime, so their write itself fails with
+-- sumdoor_jobs and sumdoor_service hold no USAGE on schema realtime, so their write itself fails with
 -- 42501. service_role and the owner postgres hold UPDATE on `spaces` too, and as the invoker their
 -- broadcast lands (measured). EXECUTE is granted to no runtime role, because a trigger fires
 -- without it.

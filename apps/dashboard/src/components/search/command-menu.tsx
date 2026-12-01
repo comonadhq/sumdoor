@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@nech/ui/components/button";
+import { Button } from "@sumdoor/ui/components/button";
 import {
   CommandDialog,
   CommandEmpty,
@@ -9,9 +9,9 @@ import {
   CommandItem,
   CommandList,
   CommandSeparator,
-} from "@nech/ui/components/command";
-import { LogOutIcon, MoonIcon, SearchIcon, SunIcon } from "@nech/ui/components/icons";
-import { Kbd } from "@nech/ui/components/kbd";
+} from "@sumdoor/ui/components/command";
+import { LogOutIcon, MoonIcon, SearchIcon, SunIcon } from "@sumdoor/ui/components/icons";
+import { Kbd } from "@sumdoor/ui/components/kbd";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useTheme } from "next-themes";
@@ -48,7 +48,7 @@ export function CommandMenu() {
         type="button"
         variant="outline"
         onClick={() => setOpen(true)}
-        data-slot="command-trigger"
+        data-testid="command-trigger"
         className="w-44 justify-between text-muted-foreground sm:w-64"
       >
         <span className="inline-flex items-center gap-2">
@@ -60,11 +60,11 @@ export function CommandMenu() {
 
       <CommandDialog open={open} onOpenChange={setOpen}>
         <CommandInput placeholder={t("shell.command.placeholder")} />
+        <CommandEmpty>{t("shell.command.empty")}</CommandEmpty>
         <CommandList>
-          <CommandEmpty>{t("shell.command.empty")}</CommandEmpty>
           <CommandGroup heading={t("shell.command.groupNavigate")}>
             {NAV_MANIFEST.map((item) => (
-              <CommandItem key={item.href} onSelect={() => navigate(item.href)}>
+              <CommandItem key={item.href} value={item.href} onSelect={() => navigate(item.href)}>
                 {t(item.key)}
               </CommandItem>
             ))}
@@ -72,6 +72,7 @@ export function CommandMenu() {
           <CommandSeparator />
           <CommandGroup heading={t("shell.command.groupTheme")}>
             <CommandItem
+              value="theme-light"
               onSelect={() => {
                 setTheme("light");
                 setOpen(false);
@@ -81,6 +82,7 @@ export function CommandMenu() {
               {t("common.theme.light")}
             </CommandItem>
             <CommandItem
+              value="theme-dark"
               onSelect={() => {
                 setTheme("dark");
                 setOpen(false);
@@ -93,6 +95,7 @@ export function CommandMenu() {
           <CommandSeparator />
           <CommandGroup heading={t("shell.command.groupAccount")}>
             <CommandItem
+              value="sign-out"
               onSelect={() => {
                 setOpen(false);
                 startTransition(async () => {

@@ -52,21 +52,21 @@ test.describe("Settings > Developer (B05/S6)", { tag: "@lane:spine" }, () => {
     await page.goto("/settings/developer");
     await expect(page.locator('[data-slot="settings-developer"]')).toBeVisible();
     await expect(page.locator('[data-slot="developer-aal2-notice"]')).toBeVisible();
-    await expect(page.locator('[data-slot="create-api-key-trigger"]')).toBeDisabled();
+    await expect(page.getByTestId("create-api-key-trigger")).toBeDisabled();
 
-    await page.locator('[data-slot="developer-aal2-setup-trigger"]').click();
-    const totpSecretInput = page.locator('[data-slot="mfa-totp-secret"]');
+    await page.getByTestId("developer-aal2-setup-trigger").click();
+    const totpSecretInput = page.getByTestId("mfa-totp-secret");
     await expect(totpSecretInput).toBeVisible();
     const mfaDialogAxe = await new AxeBuilder({ page }).analyze();
     expect(mfaDialogAxe.violations).toEqual([]);
 
     const totpSecret = await totpSecretInput.inputValue();
     await page.locator("#developer-mfa-code").fill(generateTotpCode(totpSecret));
-    await page.locator('[data-slot="mfa-verify-submit"]').click();
+    await page.getByTestId("mfa-verify-submit").click();
 
     await expect(page.locator('[data-slot="dialog-content"]')).toHaveCount(0);
     await expect(page.locator('[data-slot="developer-aal2-notice"]')).toHaveCount(0);
-    await expect(page.locator('[data-slot="create-api-key-trigger"]')).toBeEnabled();
+    await expect(page.getByTestId("create-api-key-trigger")).toBeEnabled();
 
     const lightAxe = await new AxeBuilder({ page }).analyze();
     expect(lightAxe.violations).toEqual([]);
@@ -84,18 +84,18 @@ test.describe("Settings > Developer (B05/S6)", { tag: "@lane:spine" }, () => {
       document.documentElement.style.colorScheme = "light";
     });
 
-    await page.locator('[data-slot="create-api-key-trigger"]').click();
+    await page.getByTestId("create-api-key-trigger").click();
     await expect(page.locator('[data-slot="create-api-key-form"]')).toBeVisible();
     const createDialogAxe = await new AxeBuilder({ page }).analyze();
     expect(createDialogAxe.violations).toEqual([]);
     await page.locator("#api-key-name").fill("E2E Read Key");
-    await page.locator('[data-slot="create-api-key-submit"]').click();
+    await page.getByTestId("create-api-key-submit").click();
 
-    const secretInput = page.locator('[data-slot="created-api-key-secret"]');
+    const secretInput = page.getByTestId("created-api-key-secret");
     await expect(secretInput).toBeVisible();
     const secret = await secretInput.inputValue();
-    expect(secret.startsWith("nech_pat_")).toBe(true);
-    await page.locator('[data-slot="created-api-key-done"]').click();
+    expect(secret.startsWith("sumdoor_pat_")).toBe(true);
+    await page.getByTestId("created-api-key-done").click();
     await expect(secretInput).toHaveCount(0);
 
     const profileRes = await page.request.get(new URL("/v1/profile", stack.api).href, {
@@ -126,17 +126,17 @@ test.describe("Settings > Developer (B05/S6)", { tag: "@lane:spine" }, () => {
       stack.dbUrl,
       `SELECT hash || '|' || prefix || '|' || hint FROM private.api_keys WHERE user_id = '${mintedUser.id}'::uuid AND name = 'E2E Read Key'`,
     );
-    expect(dbCheck).toBe(`${expectedHash}|nech_pat_|${secret.slice(-4)}`);
+    expect(dbCheck).toBe(`${expectedHash}|sumdoor_pat_|${secret.slice(-4)}`);
 
     await page.reload();
     await expect(page.locator('[data-slot="api-key-row"]')).toHaveCount(1);
     await expect(page.locator('[data-slot="api-key-row"]')).toContainText(
-      `nech_pat_…${secret.slice(-4)}`,
+      `sumdoor_pat_…${secret.slice(-4)}`,
     );
     await expect(page.locator("body")).not.toContainText(secret);
 
-    await page.locator('[data-slot="revoke-api-key-trigger"]').click();
-    await page.locator('[data-slot="confirm-revoke-api-key"]').click();
+    await page.getByTestId("revoke-api-key-trigger").click();
+    await page.getByTestId("confirm-revoke-api-key").click();
     await expect(page.locator('[data-slot="api-key-row"]')).toContainText("Revoked");
 
     const revokedRes = await page.request.get(new URL("/v1/profile", stack.api).href, {

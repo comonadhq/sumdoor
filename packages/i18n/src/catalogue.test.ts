@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { READ_REASONS } from "@nech/permissions/read";
+import { READ_REASONS } from "@sumdoor/permissions/read";
 import { parseSync } from "oxc-parser";
 import { createTranslator } from "use-intl/core";
 import manifestJson from "../locales.json";
@@ -227,7 +227,7 @@ describe("i18n catalogue gate (ADR 0023 D2, D5, D8) [control:i18n-catalogue]", (
       locales: [
         { tag: "en-GB", status: "released" },
         { tag: "fr-FR", status: "draft" },
-        { tag: "fr-CA", parent: "fr-FR", status: "released", review_ref: "nech-ai/nech#999" },
+        { tag: "fr-CA", parent: "fr-FR", status: "released", review_ref: "comonadhq/sumdoor#999" },
       ],
     });
     expect(releasedOverDraft.success).toBe(false);
@@ -383,7 +383,7 @@ describe("i18n catalogue gate (ADR 0023 D2, D5, D8) [control:i18n-catalogue]", (
   });
 
   test("planted unknown keys and missing StatusWord entries fail tsc --noEmit in an isolated temp dir", () => {
-    const tempDir = mkdtempSync(join(tmpdir(), "nech-i18n-tsc-"));
+    const tempDir = mkdtempSync(join(tmpdir(), "sumdoor-i18n-tsc-"));
     try {
       const probePath = join(tempDir, "probe.ts");
       const tsconfigPath = join(tempDir, "tsconfig.json");

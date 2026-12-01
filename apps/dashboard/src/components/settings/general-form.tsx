@@ -1,12 +1,19 @@
 "use client";
 
-import { Button } from "@nech/ui/components/button";
-import { Input } from "@nech/ui/components/input";
-import { Label } from "@nech/ui/components/label";
-import { cn, focusRing } from "@nech/ui/lib/utils";
+import { Button } from "@sumdoor/ui/components/button";
+import { Input } from "@sumdoor/ui/components/input";
+import { Label } from "@sumdoor/ui/components/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from "@sumdoor/ui/components/select";
 import { useMutation } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type {
   FormattedCountryOption,
   FormattedCurrencyOption,
@@ -40,6 +47,19 @@ export function SettingsGeneralForm({
   const [timezone, setTimezone] = useState(initialTimezone ?? "");
   const [baseCurrency, setBaseCurrency] = useState(initialBaseCurrency ?? "");
   const [feedback, setFeedback] = useState<"saved" | "error" | null>(null);
+
+  const countryItems = useMemo(
+    () => countries.map((country) => ({ value: country.code, label: country.displayName })),
+    [countries],
+  );
+  const currencyItems = useMemo(
+    () =>
+      currencies.map((currency) => ({
+        value: currency.code,
+        label: `${currency.displayName} (${currency.code})`,
+      })),
+    [currencies],
+  );
 
   const updateProfile = useMutation(trpc.profile.update.mutationOptions());
 
@@ -82,27 +102,26 @@ export function SettingsGeneralForm({
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="settings-home-country">{t("homeCountryLabel")}</Label>
-          <select
-            id="settings-home-country"
-            value={homeCountry}
-            onChange={(event) => setHomeCountry(event.target.value)}
-            className={cn(
-              "h-9 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground",
-              focusRing,
-            )}
+          <Select
+            items={countryItems}
+            value={homeCountry === "" ? null : homeCountry}
+            onValueChange={(next) => {
+              if (next !== null) setHomeCountry(next);
+            }}
+            placeholder={tOnboarding("homeCountry.countryPlaceholder")}
           >
-            {homeCountry === "" ? (
-              <option value="" disabled>
-                {tOnboarding("homeCountry.countryPlaceholder")}
-              </option>
-            ) : null}
-            {countries.map((country) => (
-              <option key={country.code} value={country.code}>
-                {country.displayName}
-              </option>
-            ))}
-          </select>
+            <SelectLabel>{t("homeCountryLabel")}</SelectLabel>
+            <SelectTrigger id="settings-home-country" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {countries.map((country) => (
+                <SelectItem key={country.code} value={country.code}>
+                  {country.displayName}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
@@ -125,27 +144,26 @@ export function SettingsGeneralForm({
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="settings-base-currency">{t("baseCurrencyLabel")}</Label>
-          <select
-            id="settings-base-currency"
-            value={baseCurrency}
-            onChange={(event) => setBaseCurrency(event.target.value)}
-            className={cn(
-              "h-9 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground",
-              focusRing,
-            )}
+          <Select
+            items={currencyItems}
+            value={baseCurrency === "" ? null : baseCurrency}
+            onValueChange={(next) => {
+              if (next !== null) setBaseCurrency(next);
+            }}
+            placeholder={tOnboarding("baseCurrency.currencyPlaceholder")}
           >
-            {baseCurrency === "" ? (
-              <option value="" disabled>
-                {tOnboarding("baseCurrency.currencyPlaceholder")}
-              </option>
-            ) : null}
-            {currencies.map((currency) => (
-              <option key={currency.code} value={currency.code}>
-                {currency.displayName} ({currency.code})
-              </option>
-            ))}
-          </select>
+            <SelectLabel>{t("baseCurrencyLabel")}</SelectLabel>
+            <SelectTrigger id="settings-base-currency" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {currencies.map((currency) => (
+                <SelectItem key={currency.code} value={currency.code}>
+                  {currency.displayName} ({currency.code})
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <p className="text-xs text-muted-foreground">{t("baseCurrencyLocked")}</p>
         </div>
       </div>

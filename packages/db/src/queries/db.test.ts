@@ -17,7 +17,7 @@ describe("packages/db query handle and root export boundary", () => {
     expect([databaseSatisfiesDb, transactionSatisfiesDb]).toEqual([true, true]);
   });
 
-  test("root export of @nech/db holds no query or test helper", () => {
+  test("root export of @sumdoor/db holds no query or test helper", () => {
     const keys = Object.keys(rootExports);
     expect(keys).toContain("createDatabase");
     expect(keys).toContain("activities");

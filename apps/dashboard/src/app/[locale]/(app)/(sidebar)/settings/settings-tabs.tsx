@@ -1,7 +1,7 @@
 "use client";
 
-import type { MessageKey } from "@nech/i18n";
-import { cn, focusRing } from "@nech/ui/lib/utils";
+import type { MessageKey } from "@sumdoor/i18n";
+import { cn, focusRing } from "@sumdoor/ui/lib/utils";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";

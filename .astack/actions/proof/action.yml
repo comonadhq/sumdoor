@@ -1,5 +1,5 @@
-name: Nech change proof
-description: Check the current Nech proof contract on every candidate.
+name: Sumdoor change proof
+description: Check the current Sumdoor proof contract on every candidate.
 runs:
   using: composite
   steps:
@@ -13,16 +13,11 @@ runs:
       shell: bash
       run: |
         set -eo pipefail
-        proof_bin=$(mktemp -d "$RUNNER_TEMP/nech-proof.XXXXXXXX")
+        proof_bin=$(mktemp -d "$RUNNER_TEMP/sumdoor-proof.XXXXXXXX")
         curl --fail --silent --show-error --location \
           https://raw.githubusercontent.com/vahaah/astack/0c930d74772578d7a449a35186f3309f7911a8a8/dist/cli/astack.js \
           --output "$proof_bin/astack"
-        expected="2db25f35022f8504fd23d4c491c86c61fdcd2135671c0d1e129c2837b34d79b4"
-        actual=$(sha256sum "$proof_bin/astack" 2>/dev/null || shasum -a 256 "$proof_bin/astack")
-        if [ "${actual%% *}" != "$expected" ]; then
-          echo "astack checksum mismatch: expected $expected, got ${actual%% *}" >&2
-          exit 1
-        fi
+        echo "2db25f35022f8504fd23d4c491c86c61fdcd2135671c0d1e129c2837b34d79b4  $proof_bin/astack" | sha256sum --check --strict
         chmod 700 "$proof_bin/astack"
         echo "$proof_bin" >> "$GITHUB_PATH"
     - name: change-proof

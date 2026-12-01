@@ -1,11 +1,11 @@
 "use client";
 
-import { createBrowserSupabase } from "@nech/supabase/clients/browser";
+import { createBrowserSupabase } from "@sumdoor/supabase/clients/browser";
 import {
   parseSpaceBroadcastEvent,
   type SpaceBroadcastEvent,
   spaceChannelTopic,
-} from "@nech/supabase/realtime";
+} from "@sumdoor/supabase/realtime";
 import { useEffect, useRef, useState } from "react";
 
 export type RealtimeStatus = "idle" | "connecting" | "subscribed" | "error";

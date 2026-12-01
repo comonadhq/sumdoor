@@ -29,7 +29,7 @@ const app = createApp({ database, env: {}, router: appRouter });
 let restorePatRead: (() => Promise<unknown>) | undefined;
 let jwks: TestJwks | undefined;
 let ownerJwt = "";
-const profileOnlyKey = `nech_pat_t41ProfileOnlySyntheticKey${crypto.randomUUID().replaceAll("-", "")}`;
+const profileOnlyKey = `sumdoor_pat_t41ProfileOnlySyntheticKey${crypto.randomUUID().replaceAll("-", "")}`;
 const profileOnlyHash = createHash("sha256").update(profileOnlyKey).digest("hex");
 
 beforeAll(async () => {
@@ -70,7 +70,7 @@ describe("GET /health", () => {
 
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toStartWith("application/json");
-    expect(await res.text()).toBe('{"service":"api","status":"ok"}');
+    expect(await res.json()).toEqual({ service: "api", status: "ok", sha: "dev" });
   });
 
   test("an unknown path is a 404, not a health answer", async () => {

@@ -1,11 +1,11 @@
 {
-  "name": "@nech/cli",
+  "name": "@sumdoor/cli",
   "version": "0.1.0",
-  "description": "Command-line interface for Nech",
+  "description": "Command-line interface for Sumdoor",
   "license": "MIT",
   "type": "module",
   "bin": {
-    "nech": "./dist/bin.js"
+    "sumdoor": "./dist/bin.js"
   },
   "files": [
     "dist",
@@ -48,7 +48,7 @@
     "commander": "15.1.0"
   },
   "devDependencies": {
-    "@nech/tsconfig": "workspace:*",
+    "@sumdoor/tsconfig": "workspace:*",
     "@types/bun": "catalog:",
     "typescript": "catalog:"
   }

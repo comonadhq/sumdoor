@@ -1,7 +1,7 @@
 "use client";
 
-import { createBrowserSupabase } from "@nech/supabase/clients/browser";
-import { Button } from "@nech/ui/components/button";
+import { createBrowserSupabase } from "@sumdoor/supabase/clients/browser";
+import { Button } from "@sumdoor/ui/components/button";
 import {
   Dialog,
   DialogContent,
@@ -9,9 +9,9 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@nech/ui/components/dialog";
-import { Input } from "@nech/ui/components/input";
-import { Label } from "@nech/ui/components/label";
+} from "@sumdoor/ui/components/dialog";
+import { Input } from "@sumdoor/ui/components/input";
+import { Label } from "@sumdoor/ui/components/label";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
@@ -66,7 +66,7 @@ export function Aal2VerifyDialog({
         if (cancelled) return;
         const { data: enrolled, error: enrollError } = await supabase.auth.mfa.enroll({
           factorType: "totp",
-          friendlyName: "Nech authenticator",
+          friendlyName: "Sumdoor authenticator",
         });
         if (cancelled) return;
         if (enrollError !== null || enrolled.type !== "totp") {
@@ -142,7 +142,7 @@ export function Aal2VerifyDialog({
                 <Label htmlFor="mfa-totp-secret">{t("secretLabel")}</Label>
                 <Input
                   id="mfa-totp-secret"
-                  data-slot="mfa-totp-secret"
+                  data-testid="mfa-totp-secret"
                   readOnly
                   value={step.secret}
                   className="font-mono text-xs"
@@ -181,7 +181,7 @@ export function Aal2VerifyDialog({
               <Button
                 type="submit"
                 disabled={submitting || code.trim() === ""}
-                data-slot="mfa-verify-submit"
+                data-testid="mfa-verify-submit"
               >
                 {submitting ? t("verifyVerifying") : t("verifyConfirm")}
               </Button>

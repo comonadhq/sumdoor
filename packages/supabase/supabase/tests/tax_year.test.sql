@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = extensions, public;
-grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
+grant sumdoor_api, sumdoor_service, sumdoor_jobs to postgres with set true, inherit false;
 
 select plan(20);
 
@@ -43,16 +43,16 @@ select results_eq(
 );
 
 select ok(has_function_privilege('authenticated', 'util.tax_year(char(2), date)', 'EXECUTE'), 'authenticated holds EXECUTE on util.tax_year');
-select ok(has_function_privilege('nech_service', 'util.tax_year(char(2), date)', 'EXECUTE'), 'nech_service holds EXECUTE on util.tax_year');
-select ok(has_function_privilege('nech_jobs', 'util.tax_year(char(2), date)', 'EXECUTE'), 'nech_jobs holds EXECUTE on util.tax_year');
+select ok(has_function_privilege('sumdoor_service', 'util.tax_year(char(2), date)', 'EXECUTE'), 'sumdoor_service holds EXECUTE on util.tax_year');
+select ok(has_function_privilege('sumdoor_jobs', 'util.tax_year(char(2), date)', 'EXECUTE'), 'sumdoor_jobs holds EXECUTE on util.tax_year');
 select ok(not has_function_privilege('anon', 'util.tax_year(char(2), date)', 'EXECUTE'), 'anon does not hold EXECUTE on util.tax_year');
 
 set local role authenticated;
 select is(util.tax_year('GB', date '2026-04-06'), '2026-27', 'authenticated executes util.tax_year');
 reset role;
 
-set local role nech_jobs;
-select is(util.tax_year('AU', date '2026-07-01'), '2026-27', 'nech_jobs executes util.tax_year');
+set local role sumdoor_jobs;
+select is(util.tax_year('AU', date '2026-07-01'), '2026-27', 'sumdoor_jobs executes util.tax_year');
 reset role;
 
 set local role anon;

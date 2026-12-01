@@ -1,8 +1,8 @@
 {
-  "git log origin/main --format=%s": "S0 — Board 2026-10-11: fold B01 and B02 (DS-61…DS-80, DS-101…DS-112) (#246)\nB02/S4 — minorUnits(), vocabularies.ts, derived Drizzle schema, schema:drift (#243)\nB02/S3 — The private plane, 09_realtime.sql, buckets (#241)\nB02/S2 — currencies, countries, users, spaces, sign-up trigger, RLS helpers, 08_functions.sql (#240)\nB02/S1 — Supabase project skeleton, ports, extensions, schemas, roles, grants harness (#239)\nS0 — Board 2026-10-09: DZ-85, DZ-86 (localisation, ADR 0023), DZ-87 (PR hardening), DS block (#245)\nB01/S2 — Never-build list, never-name list, licence allowlist, NOTICE.md §2.2, package-name and tenant-alias tests (#238)\nB01/S1 — Monorepo root, @nech/tsconfig, apps/api with /health, one-page dashboard and website, bootstrap check.yml (#236)\ndocs: use they/them for the owner and the director in ADRs 0008, 0017, 0019, 0021 and DZ-84\ndocs: decide G1–G9, G11, G15, G16 under owner delegation (DZ-73…DZ-84)\ndocs: apply DZ-66…DZ-72 — Trigger Cloud, MCP SDK v2, data minimisation, UK-first global-ready, Nech-only docs\ndocs: spec of record for Nech (programme, ADRs 0001–0016, block briefs B01–B34)\nchore: reset repository for Nech\n",
-  "gh pr view 236 -R nech-ai/nech --json number,title,body,headRefName,mergedAt,comments,commits": {
+  "git log origin/main --format=%s": "S0 — Board 2026-10-11: fold B01 and B02 (DS-61…DS-80, DS-101…DS-112) (#246)\nB02/S4 — minorUnits(), vocabularies.ts, derived Drizzle schema, schema:drift (#243)\nB02/S3 — The private plane, 09_realtime.sql, buckets (#241)\nB02/S2 — currencies, countries, users, spaces, sign-up trigger, RLS helpers, 08_functions.sql (#240)\nB02/S1 — Supabase project skeleton, ports, extensions, schemas, roles, grants harness (#239)\nS0 — Board 2026-10-09: DZ-85, DZ-86 (localisation, ADR 0023), DZ-87 (PR hardening), DS block (#245)\nB01/S2 — Never-build list, never-name list, licence allowlist, NOTICE.md §2.2, package-name and tenant-alias tests (#238)\nB01/S1 — Monorepo root, @sumdoor/tsconfig, apps/api with /health, one-page dashboard and website, bootstrap check.yml (#236)\ndocs: use they/them for the owner and the director in ADRs 0008, 0017, 0019, 0021 and DZ-84\ndocs: decide G1–G9, G11, G15, G16 under owner delegation (DZ-73…DZ-84)\ndocs: apply DZ-66…DZ-72 — Trigger Cloud, MCP SDK v2, data minimisation, UK-first global-ready, Sumdoor-only docs\ndocs: spec of record for Sumdoor (programme, ADRs 0001–0016, block briefs B01–B34)\nchore: reset repository for Sumdoor\n",
+  "gh pr view 236 -R comonadhq/sumdoor --json number,title,body,headRefName,mergedAt,comments,commits": {
     "number": 236,
-    "title": "B01/S1 — Monorepo root, @nech/tsconfig, apps/api with /health, one-page dashboard and website, bootstrap check.yml",
+    "title": "B01/S1 — Monorepo root, @sumdoor/tsconfig, apps/api with /health, one-page dashboard and website, bootstrap check.yml",
     "body": "Part of #178\n\nThe rest of the body.",
     "headRefName": "alex/b01-s1-monorepo-root",
     "mergedAt": "2026-10-09T21:21:06Z",
@@ -21,7 +21,7 @@
       }
     ]
   },
-  "gh pr view 238 -R nech-ai/nech --json number,title,body,headRefName,mergedAt,comments,commits": {
+  "gh pr view 238 -R comonadhq/sumdoor --json number,title,body,headRefName,mergedAt,comments,commits": {
     "number": 238,
     "title": "B01/S2 — Never-build list, never-name list, licence allowlist, NOTICE.md §2.2, package-name and tenant-alias tests",
     "body": "Part of #179\n\nThe rest of the body.",
@@ -78,7 +78,7 @@
       }
     ]
   },
-  "gh pr view 239 -R nech-ai/nech --json number,title,body,headRefName,mergedAt,comments,commits": {
+  "gh pr view 239 -R comonadhq/sumdoor --json number,title,body,headRefName,mergedAt,comments,commits": {
     "number": 239,
     "title": "B02/S1 — Supabase project skeleton, ports, extensions, schemas, roles, grants harness",
     "body": "Part of #181\n\nThe rest of the body.",
@@ -119,7 +119,7 @@
       }
     ]
   },
-  "gh pr view 240 -R nech-ai/nech --json number,title,body,headRefName,mergedAt,comments,commits": {
+  "gh pr view 240 -R comonadhq/sumdoor --json number,title,body,headRefName,mergedAt,comments,commits": {
     "number": 240,
     "title": "B02/S2 — currencies, countries, users, spaces, sign-up trigger, RLS helpers, 08_functions.sql",
     "body": "Part of #182\n\nThe rest of the body.",
@@ -152,7 +152,7 @@
       }
     ]
   },
-  "gh pr view 241 -R nech-ai/nech --json number,title,body,headRefName,mergedAt,comments,commits": {
+  "gh pr view 241 -R comonadhq/sumdoor --json number,title,body,headRefName,mergedAt,comments,commits": {
     "number": 241,
     "title": "B02/S3 — The private plane, 09_realtime.sql, buckets",
     "body": "Part of #183\n\nThe rest of the body.",
@@ -189,7 +189,7 @@
       }
     ]
   },
-  "gh pr view 243 -R nech-ai/nech --json number,title,body,headRefName,mergedAt,comments,commits": {
+  "gh pr view 243 -R comonadhq/sumdoor --json number,title,body,headRefName,mergedAt,comments,commits": {
     "number": 243,
     "title": "B02/S4 — minorUnits(), vocabularies.ts, derived Drizzle schema, schema:drift",
     "body": "Part of #184\n\nThe rest of the body.",
@@ -246,7 +246,7 @@
       }
     ]
   },
-  "gh pr view 245 -R nech-ai/nech --json number,title,body,headRefName,mergedAt,comments,commits": {
+  "gh pr view 245 -R comonadhq/sumdoor --json number,title,body,headRefName,mergedAt,comments,commits": {
     "number": 245,
     "title": "S0 — Board 2026-10-09: DZ-85, DZ-86 (localisation, ADR 0023), DZ-87 (PR hardening), DS block",
     "body": "Part of #124\n\nThe rest of the body.",
@@ -311,7 +311,7 @@
       }
     ]
   },
-  "gh pr view 246 -R nech-ai/nech --json number,title,body,headRefName,mergedAt,comments,commits": {
+  "gh pr view 246 -R comonadhq/sumdoor --json number,title,body,headRefName,mergedAt,comments,commits": {
     "number": 246,
     "title": "S0 — Board 2026-10-11: fold B01 and B02 (DS-61…DS-80, DS-101…DS-112)",
     "body": "Part of #124\n\nThe rest of the body.",
@@ -336,7 +336,7 @@
       }
     ]
   },
-  "gh issue view 178 -R nech-ai/nech --json number,comments": {
+  "gh issue view 178 -R comonadhq/sumdoor --json number,comments": {
     "number": 178,
     "comments": [
       {
@@ -353,7 +353,7 @@
       }
     ]
   },
-  "gh issue view 179 -R nech-ai/nech --json number,comments": {
+  "gh issue view 179 -R comonadhq/sumdoor --json number,comments": {
     "number": 179,
     "comments": [
       {
@@ -370,7 +370,7 @@
       }
     ]
   },
-  "gh issue view 181 -R nech-ai/nech --json number,comments": {
+  "gh issue view 181 -R comonadhq/sumdoor --json number,comments": {
     "number": 181,
     "comments": [
       {
@@ -387,7 +387,7 @@
       }
     ]
   },
-  "gh issue view 182 -R nech-ai/nech --json number,comments": {
+  "gh issue view 182 -R comonadhq/sumdoor --json number,comments": {
     "number": 182,
     "comments": [
       {
@@ -404,7 +404,7 @@
       }
     ]
   },
-  "gh issue view 183 -R nech-ai/nech --json number,comments": {
+  "gh issue view 183 -R comonadhq/sumdoor --json number,comments": {
     "number": 183,
     "comments": [
       {
@@ -421,7 +421,7 @@
       }
     ]
   },
-  "gh issue view 184 -R nech-ai/nech --json number,comments": {
+  "gh issue view 184 -R comonadhq/sumdoor --json number,comments": {
     "number": 184,
     "comments": [
       {
@@ -438,11 +438,11 @@
       }
     ]
   },
-  "gh issue view 124 -R nech-ai/nech --json number,comments": {
+  "gh issue view 124 -R comonadhq/sumdoor --json number,comments": {
     "number": 124,
     "comments": []
   },
-  "gh issue list -R nech-ai/nech --label wayfinder:task --state all --limit 1000 --json number,title,state": [
+  "gh issue list -R comonadhq/sumdoor --label wayfinder:task --state all --limit 1000 --json number,title,state": [
     {
       "number": 125,
       "title": "T1 — a closed task",
@@ -464,7 +464,7 @@
       "state": "OPEN"
     }
   ],
-  "gh issue list -R nech-ai/nech --label wayfinder:research --state all --limit 1000 --json number,title,state": [
+  "gh issue list -R comonadhq/sumdoor --label wayfinder:research --state all --limit 1000 --json number,title,state": [
     {
       "number": 147,
       "title": "R13 — a closed research ticket",
@@ -476,14 +476,14 @@
       "state": "OPEN"
     }
   ],
-  "gh issue list -R nech-ai/nech --label wayfinder:grilling --state all --limit 1000 --json number,title,state": [
+  "gh issue list -R comonadhq/sumdoor --label wayfinder:grilling --state all --limit 1000 --json number,title,state": [
     {
       "number": 161,
       "title": "G10 — a closed decision",
       "state": "CLOSED"
     }
   ],
-  "gh issue list -R nech-ai/nech --label wayfinder:prototype --state all --limit 1000 --json number,title,state": [
+  "gh issue list -R comonadhq/sumdoor --label wayfinder:prototype --state all --limit 1000 --json number,title,state": [
     {
       "number": 166,
       "title": "P4 — an open prototype",

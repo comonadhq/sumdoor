@@ -1,5 +1,5 @@
-import { Button } from "@nech/ui/components/button";
-import { EmptyState } from "@nech/ui/components/empty-state";
+import { Button } from "@sumdoor/ui/components/button";
+import { EmptyState } from "@sumdoor/ui/components/empty-state";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 
@@ -12,8 +12,8 @@ export default async function SettingsSecurityPage() {
       title={t("settings.security.heading")}
       body={t("settings.security.body")}
       action={
-        <Button asChild variant="outline">
-          <Link href="/">{t("common.backToHome")}</Link>
+        <Button variant="outline" render={<Link href="/" />}>
+          {t("common.backToHome")}
         </Button>
       }
     />

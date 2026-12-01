@@ -11,8 +11,8 @@ Dates == AuthDates \cup BookedDates
 Categories == {"cg", "c1", "c2"}
 ProvIds == {"p1"}
 Txns == {"t1", "t2"}
-Roles == {"authenticated", "nech_service", "nech_jobs"}
-DeleteRoles == {"nech_service", "nech_jobs"}
+Roles == {"authenticated", "sumdoor_service", "sumdoor_jobs"}
+DeleteRoles == {"sumdoor_service", "sumdoor_jobs"}
 
 AccSpace(a) == IF a = "a1" THEN "s1" ELSE "s2"
 CatSpace(c) == IF c = "cg" THEN "global" ELSE IF c = "c1" THEN "s1" ELSE "s2"

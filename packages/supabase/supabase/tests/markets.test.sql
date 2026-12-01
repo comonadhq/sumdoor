@@ -2,8 +2,8 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = extensions, public;
-grant usage on schema extensions to nech_api;
-grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
+grant usage on schema extensions to sumdoor_api;
+grant sumdoor_api, sumdoor_service, sumdoor_jobs to postgres with set true, inherit false;
 
 select plan(107);
 
@@ -83,7 +83,7 @@ select results_eq(
     ('net_worth_group', 'the group net worth files the Account under, ahead of its kind'),
     ('liquidity', 'whether the money is accessible at once, on notice or locked; net worth splits accessible from locked by it'),
     ('tax', 'how tax treats money going in, growing and coming out; growth (exempt, deferred or taxable) decides whether Disposals in the Account are reported (ADR 0021 D2)'),
-    ('allowance_group', 'the allowance group the contributions to this wrapper count toward (gb.isa), as tax_rules.group names it; null where Nech tracks no allowance for the wrapper'),
+    ('allowance_group', 'the allowance group the contributions to this wrapper count toward (gb.isa), as tax_rules.group names it; null where Sumdoor tracks no allowance for the wrapper'),
     ('available_from', 'the first date the wrapper can be opened on, where it has one (the DE Altersvorsorgedepot from 1 January 2027)'),
     ('available_to', 'the date from which a wrapper closed to new contracts is no longer offered; its row stays (ADR 0012 D7)'),
     ('provider_subtypes', 'the Provider account subtypes that suggest this wrapper ({plaid: ["cash isa"]}); a suggestion only, set when the User confirms'),
@@ -128,7 +128,7 @@ select results_eq(
 );
 
 insert into auth.users (id, email) values
-  ('11111111-1111-4111-8111-111111111111', 'markets-owner@test.nech.localhost');
+  ('11111111-1111-4111-8111-111111111111', 'markets-owner@test.sumdoor.localhost');
 
 insert into public.country_profiles (code, currency_default, locale_default, timezone_default, tax_year_start)
 values ('GB', 'GBP', 'en-GB', 'Europe/London', '{"month": 4, "day": 6}'::jsonb)
@@ -312,17 +312,17 @@ select throws_ok($$ insert into public.country_profiles (code, currency_default,
 select throws_ok($$ update public.country_profiles set locale_default = 'en-US' where code = 'GB' $$, '42501', null, 'globals_write_refused: authenticated UPDATE on country_profiles');
 select throws_ok($$ delete from public.country_profiles where code = 'GB' $$, '42501', null, 'globals_write_refused: authenticated DELETE on country_profiles');
 reset role;
-set local role nech_service;
-select is((select currency_default::text from public.country_profiles where code = 'GB'), 'GBP', 'nech_service reads country_profiles');
-select throws_ok($$ insert into public.country_profiles (code, currency_default, locale_default, timezone_default, tax_year_start) values ('JP', 'JPY', 'ja-JP', 'Asia/Tokyo', '{"month":1,"day":1}'::jsonb) $$, '42501', null, 'globals_write_refused: nech_service INSERT on country_profiles');
-select throws_ok($$ update public.country_profiles set locale_default = 'en-US' where code = 'GB' $$, '42501', null, 'globals_write_refused: nech_service UPDATE on country_profiles');
-select throws_ok($$ delete from public.country_profiles where code = 'GB' $$, '42501', null, 'globals_write_refused: nech_service DELETE on country_profiles');
+set local role sumdoor_service;
+select is((select currency_default::text from public.country_profiles where code = 'GB'), 'GBP', 'sumdoor_service reads country_profiles');
+select throws_ok($$ insert into public.country_profiles (code, currency_default, locale_default, timezone_default, tax_year_start) values ('JP', 'JPY', 'ja-JP', 'Asia/Tokyo', '{"month":1,"day":1}'::jsonb) $$, '42501', null, 'globals_write_refused: sumdoor_service INSERT on country_profiles');
+select throws_ok($$ update public.country_profiles set locale_default = 'en-US' where code = 'GB' $$, '42501', null, 'globals_write_refused: sumdoor_service UPDATE on country_profiles');
+select throws_ok($$ delete from public.country_profiles where code = 'GB' $$, '42501', null, 'globals_write_refused: sumdoor_service DELETE on country_profiles');
 reset role;
-set local role nech_jobs;
-select is((select currency_default::text from public.country_profiles where code = 'GB'), 'GBP', 'nech_jobs reads country_profiles');
-select throws_ok($$ insert into public.country_profiles (code, currency_default, locale_default, timezone_default, tax_year_start) values ('JP', 'JPY', 'ja-JP', 'Asia/Tokyo', '{"month":1,"day":1}'::jsonb) $$, '42501', null, 'globals_write_refused: nech_jobs INSERT on country_profiles');
-select throws_ok($$ update public.country_profiles set locale_default = 'en-US' where code = 'GB' $$, '42501', null, 'globals_write_refused: nech_jobs UPDATE on country_profiles');
-select throws_ok($$ delete from public.country_profiles where code = 'GB' $$, '42501', null, 'globals_write_refused: nech_jobs DELETE on country_profiles');
+set local role sumdoor_jobs;
+select is((select currency_default::text from public.country_profiles where code = 'GB'), 'GBP', 'sumdoor_jobs reads country_profiles');
+select throws_ok($$ insert into public.country_profiles (code, currency_default, locale_default, timezone_default, tax_year_start) values ('JP', 'JPY', 'ja-JP', 'Asia/Tokyo', '{"month":1,"day":1}'::jsonb) $$, '42501', null, 'globals_write_refused: sumdoor_jobs INSERT on country_profiles');
+select throws_ok($$ update public.country_profiles set locale_default = 'en-US' where code = 'GB' $$, '42501', null, 'globals_write_refused: sumdoor_jobs UPDATE on country_profiles');
+select throws_ok($$ delete from public.country_profiles where code = 'GB' $$, '42501', null, 'globals_write_refused: sumdoor_jobs DELETE on country_profiles');
 reset role;
 
 set local role authenticated;
@@ -331,17 +331,17 @@ select throws_ok($$ insert into public.account_kind_labels (country_code, kind, 
 select throws_ok($$ update public.account_kind_labels set labels = '{}'::jsonb where country_code = 'GB' and kind = 'zz_checking' $$, '42501', null, 'globals_write_refused: authenticated UPDATE on account_kind_labels');
 select throws_ok($$ delete from public.account_kind_labels where country_code = 'GB' and kind = 'zz_checking' $$, '42501', null, 'globals_write_refused: authenticated DELETE on account_kind_labels');
 reset role;
-set local role nech_service;
-select is((select labels ->> 'en-GB' from public.account_kind_labels where country_code = 'GB' and kind = 'zz_checking'), 'ZZ Current account', 'nech_service reads account_kind_labels');
-select throws_ok($$ insert into public.account_kind_labels (country_code, kind, labels) values ('US', 'zz_checking', '{"en-GB":"X"}'::jsonb) $$, '42501', null, 'globals_write_refused: nech_service INSERT on account_kind_labels');
-select throws_ok($$ update public.account_kind_labels set labels = '{}'::jsonb where country_code = 'GB' and kind = 'zz_checking' $$, '42501', null, 'globals_write_refused: nech_service UPDATE on account_kind_labels');
-select throws_ok($$ delete from public.account_kind_labels where country_code = 'GB' and kind = 'zz_checking' $$, '42501', null, 'globals_write_refused: nech_service DELETE on account_kind_labels');
+set local role sumdoor_service;
+select is((select labels ->> 'en-GB' from public.account_kind_labels where country_code = 'GB' and kind = 'zz_checking'), 'ZZ Current account', 'sumdoor_service reads account_kind_labels');
+select throws_ok($$ insert into public.account_kind_labels (country_code, kind, labels) values ('US', 'zz_checking', '{"en-GB":"X"}'::jsonb) $$, '42501', null, 'globals_write_refused: sumdoor_service INSERT on account_kind_labels');
+select throws_ok($$ update public.account_kind_labels set labels = '{}'::jsonb where country_code = 'GB' and kind = 'zz_checking' $$, '42501', null, 'globals_write_refused: sumdoor_service UPDATE on account_kind_labels');
+select throws_ok($$ delete from public.account_kind_labels where country_code = 'GB' and kind = 'zz_checking' $$, '42501', null, 'globals_write_refused: sumdoor_service DELETE on account_kind_labels');
 reset role;
-set local role nech_jobs;
-select is((select labels ->> 'en-GB' from public.account_kind_labels where country_code = 'GB' and kind = 'zz_checking'), 'ZZ Current account', 'nech_jobs reads account_kind_labels');
-select throws_ok($$ insert into public.account_kind_labels (country_code, kind, labels) values ('US', 'zz_checking', '{"en-GB":"X"}'::jsonb) $$, '42501', null, 'globals_write_refused: nech_jobs INSERT on account_kind_labels');
-select throws_ok($$ update public.account_kind_labels set labels = '{}'::jsonb where country_code = 'GB' and kind = 'zz_checking' $$, '42501', null, 'globals_write_refused: nech_jobs UPDATE on account_kind_labels');
-select throws_ok($$ delete from public.account_kind_labels where country_code = 'GB' and kind = 'zz_checking' $$, '42501', null, 'globals_write_refused: nech_jobs DELETE on account_kind_labels');
+set local role sumdoor_jobs;
+select is((select labels ->> 'en-GB' from public.account_kind_labels where country_code = 'GB' and kind = 'zz_checking'), 'ZZ Current account', 'sumdoor_jobs reads account_kind_labels');
+select throws_ok($$ insert into public.account_kind_labels (country_code, kind, labels) values ('US', 'zz_checking', '{"en-GB":"X"}'::jsonb) $$, '42501', null, 'globals_write_refused: sumdoor_jobs INSERT on account_kind_labels');
+select throws_ok($$ update public.account_kind_labels set labels = '{}'::jsonb where country_code = 'GB' and kind = 'zz_checking' $$, '42501', null, 'globals_write_refused: sumdoor_jobs UPDATE on account_kind_labels');
+select throws_ok($$ delete from public.account_kind_labels where country_code = 'GB' and kind = 'zz_checking' $$, '42501', null, 'globals_write_refused: sumdoor_jobs DELETE on account_kind_labels');
 reset role;
 
 set local role authenticated;
@@ -350,17 +350,17 @@ select throws_ok($$ insert into public.account_wrappers (code, country_code, kin
 select throws_ok($$ update public.account_wrappers set liquidity = 'locked' where code = 'zz.isa.instant' $$, '42501', null, 'globals_write_refused: authenticated UPDATE on account_wrappers');
 select throws_ok($$ delete from public.account_wrappers where code = 'zz.isa.instant' $$, '42501', null, 'globals_write_refused: authenticated DELETE on account_wrappers');
 reset role;
-set local role nech_service;
-select is((select liquidity from public.account_wrappers where code = 'zz.isa.instant'), 'instant', 'nech_service reads account_wrappers');
-select throws_ok($$ insert into public.account_wrappers (code, country_code, kind, net_worth_group, liquidity, tax, labels) values ('zz.w.svc', 'GB', 'savings', 'savings', 'instant', '{}'::jsonb, '{"en-GB":"X"}'::jsonb) $$, '42501', null, 'globals_write_refused: nech_service INSERT on account_wrappers');
-select throws_ok($$ update public.account_wrappers set liquidity = 'locked' where code = 'zz.isa.instant' $$, '42501', null, 'globals_write_refused: nech_service UPDATE on account_wrappers');
-select throws_ok($$ delete from public.account_wrappers where code = 'zz.isa.instant' $$, '42501', null, 'globals_write_refused: nech_service DELETE on account_wrappers');
+set local role sumdoor_service;
+select is((select liquidity from public.account_wrappers where code = 'zz.isa.instant'), 'instant', 'sumdoor_service reads account_wrappers');
+select throws_ok($$ insert into public.account_wrappers (code, country_code, kind, net_worth_group, liquidity, tax, labels) values ('zz.w.svc', 'GB', 'savings', 'savings', 'instant', '{}'::jsonb, '{"en-GB":"X"}'::jsonb) $$, '42501', null, 'globals_write_refused: sumdoor_service INSERT on account_wrappers');
+select throws_ok($$ update public.account_wrappers set liquidity = 'locked' where code = 'zz.isa.instant' $$, '42501', null, 'globals_write_refused: sumdoor_service UPDATE on account_wrappers');
+select throws_ok($$ delete from public.account_wrappers where code = 'zz.isa.instant' $$, '42501', null, 'globals_write_refused: sumdoor_service DELETE on account_wrappers');
 reset role;
-set local role nech_jobs;
-select is((select liquidity from public.account_wrappers where code = 'zz.isa.instant'), 'instant', 'nech_jobs reads account_wrappers');
-select throws_ok($$ insert into public.account_wrappers (code, country_code, kind, net_worth_group, liquidity, tax, labels) values ('zz.w.jobs', 'GB', 'savings', 'savings', 'instant', '{}'::jsonb, '{"en-GB":"X"}'::jsonb) $$, '42501', null, 'globals_write_refused: nech_jobs INSERT on account_wrappers');
-select throws_ok($$ update public.account_wrappers set liquidity = 'locked' where code = 'zz.isa.instant' $$, '42501', null, 'globals_write_refused: nech_jobs UPDATE on account_wrappers');
-select throws_ok($$ delete from public.account_wrappers where code = 'zz.isa.instant' $$, '42501', null, 'globals_write_refused: nech_jobs DELETE on account_wrappers');
+set local role sumdoor_jobs;
+select is((select liquidity from public.account_wrappers where code = 'zz.isa.instant'), 'instant', 'sumdoor_jobs reads account_wrappers');
+select throws_ok($$ insert into public.account_wrappers (code, country_code, kind, net_worth_group, liquidity, tax, labels) values ('zz.w.jobs', 'GB', 'savings', 'savings', 'instant', '{}'::jsonb, '{"en-GB":"X"}'::jsonb) $$, '42501', null, 'globals_write_refused: sumdoor_jobs INSERT on account_wrappers');
+select throws_ok($$ update public.account_wrappers set liquidity = 'locked' where code = 'zz.isa.instant' $$, '42501', null, 'globals_write_refused: sumdoor_jobs UPDATE on account_wrappers');
+select throws_ok($$ delete from public.account_wrappers where code = 'zz.isa.instant' $$, '42501', null, 'globals_write_refused: sumdoor_jobs DELETE on account_wrappers');
 reset role;
 
 set local role authenticated;
@@ -369,17 +369,17 @@ select throws_ok($$ insert into public.tax_rules (code, country_code, kind, "gro
 select throws_ok($$ update public.tax_rules set limit_minor = 100 where code = 'zz.isa.main' $$, '42501', null, 'globals_write_refused: authenticated UPDATE on tax_rules');
 select throws_ok($$ delete from public.tax_rules where code = 'zz.isa.main' $$, '42501', null, 'globals_write_refused: authenticated DELETE on tax_rules');
 reset role;
-set local role nech_service;
-select is((select limit_minor from public.tax_rules where code = 'zz.isa.main' and effective_from = '2026-04-06'), 2000000::bigint, 'nech_service reads tax_rules');
-select throws_ok($$ insert into public.tax_rules (code, country_code, kind, "group", limit_minor, currency, effective_from, source_url) values ('zz.r.svc', 'GB', 'allowance', 'zz.isa', 100, 'GBP', '2026-04-06', 'https://example.org') $$, '42501', null, 'globals_write_refused: nech_service INSERT on tax_rules');
-select throws_ok($$ update public.tax_rules set limit_minor = 100 where code = 'zz.isa.main' $$, '42501', null, 'globals_write_refused: nech_service UPDATE on tax_rules');
-select throws_ok($$ delete from public.tax_rules where code = 'zz.isa.main' $$, '42501', null, 'globals_write_refused: nech_service DELETE on tax_rules');
+set local role sumdoor_service;
+select is((select limit_minor from public.tax_rules where code = 'zz.isa.main' and effective_from = '2026-04-06'), 2000000::bigint, 'sumdoor_service reads tax_rules');
+select throws_ok($$ insert into public.tax_rules (code, country_code, kind, "group", limit_minor, currency, effective_from, source_url) values ('zz.r.svc', 'GB', 'allowance', 'zz.isa', 100, 'GBP', '2026-04-06', 'https://example.org') $$, '42501', null, 'globals_write_refused: sumdoor_service INSERT on tax_rules');
+select throws_ok($$ update public.tax_rules set limit_minor = 100 where code = 'zz.isa.main' $$, '42501', null, 'globals_write_refused: sumdoor_service UPDATE on tax_rules');
+select throws_ok($$ delete from public.tax_rules where code = 'zz.isa.main' $$, '42501', null, 'globals_write_refused: sumdoor_service DELETE on tax_rules');
 reset role;
-set local role nech_jobs;
-select is((select limit_minor from public.tax_rules where code = 'zz.isa.main' and effective_from = '2026-04-06'), 2000000::bigint, 'nech_jobs reads tax_rules');
-select throws_ok($$ insert into public.tax_rules (code, country_code, kind, "group", limit_minor, currency, effective_from, source_url) values ('zz.r.jobs', 'GB', 'allowance', 'zz.isa', 100, 'GBP', '2026-04-06', 'https://example.org') $$, '42501', null, 'globals_write_refused: nech_jobs INSERT on tax_rules');
-select throws_ok($$ update public.tax_rules set limit_minor = 100 where code = 'zz.isa.main' $$, '42501', null, 'globals_write_refused: nech_jobs UPDATE on tax_rules');
-select throws_ok($$ delete from public.tax_rules where code = 'zz.isa.main' $$, '42501', null, 'globals_write_refused: nech_jobs DELETE on tax_rules');
+set local role sumdoor_jobs;
+select is((select limit_minor from public.tax_rules where code = 'zz.isa.main' and effective_from = '2026-04-06'), 2000000::bigint, 'sumdoor_jobs reads tax_rules');
+select throws_ok($$ insert into public.tax_rules (code, country_code, kind, "group", limit_minor, currency, effective_from, source_url) values ('zz.r.jobs', 'GB', 'allowance', 'zz.isa', 100, 'GBP', '2026-04-06', 'https://example.org') $$, '42501', null, 'globals_write_refused: sumdoor_jobs INSERT on tax_rules');
+select throws_ok($$ update public.tax_rules set limit_minor = 100 where code = 'zz.isa.main' $$, '42501', null, 'globals_write_refused: sumdoor_jobs UPDATE on tax_rules');
+select throws_ok($$ delete from public.tax_rules where code = 'zz.isa.main' $$, '42501', null, 'globals_write_refused: sumdoor_jobs DELETE on tax_rules');
 reset role;
 
 set local role anon;
@@ -389,11 +389,11 @@ select throws_ok('select * from public.account_wrappers', '42501', null, 'anon r
 select throws_ok('select * from public.tax_rules', '42501', null, 'anon refused on tax_rules');
 reset role;
 
-set local role nech_api;
-select throws_ok('select * from public.country_profiles', '42501', null, 'nech_api without role switch refused on country_profiles');
-select throws_ok('select * from public.account_kind_labels', '42501', null, 'nech_api without role switch refused on account_kind_labels');
-select throws_ok('select * from public.account_wrappers', '42501', null, 'nech_api without role switch refused on account_wrappers');
-select throws_ok('select * from public.tax_rules', '42501', null, 'nech_api without role switch refused on tax_rules');
+set local role sumdoor_api;
+select throws_ok('select * from public.country_profiles', '42501', null, 'sumdoor_api without role switch refused on country_profiles');
+select throws_ok('select * from public.account_kind_labels', '42501', null, 'sumdoor_api without role switch refused on account_kind_labels');
+select throws_ok('select * from public.account_wrappers', '42501', null, 'sumdoor_api without role switch refused on account_wrappers');
+select throws_ok('select * from public.tax_rules', '42501', null, 'sumdoor_api without role switch refused on tax_rules');
 reset role;
 
 select * from finish();

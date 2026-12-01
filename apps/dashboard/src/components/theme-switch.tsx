@@ -1,14 +1,14 @@
 "use client";
 
-import { Button } from "@nech/ui/components/button";
+import { buttonVariants } from "@sumdoor/ui/components/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
-} from "@nech/ui/components/dropdown-menu";
-import { MonitorIcon, MoonIcon, SunIcon } from "@nech/ui/components/icons";
+} from "@sumdoor/ui/components/dropdown-menu";
+import { MonitorIcon, MoonIcon, SunIcon } from "@sumdoor/ui/components/icons";
 import { useTranslations } from "next-intl";
 import { useTheme } from "next-themes";
 import { useEffect, useState } from "react";
@@ -32,16 +32,12 @@ export function ThemeSwitch() {
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          aria-label={t("switchAria")}
-          data-slot="theme-switch"
-        >
-          {currentIcon}
-        </Button>
+      <DropdownMenuTrigger
+        aria-label={t("switchAria")}
+        data-testid="theme-switch"
+        className={buttonVariants({ variant: "ghost", size: "icon" })}
+      >
+        {currentIcon}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuRadioGroup

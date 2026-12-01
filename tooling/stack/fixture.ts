@@ -76,7 +76,7 @@ function snapshot(root: string, dir: string, into: Record<string, string>): void
 }
 
 export function stackRepo(): StackRepo {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), "nech-stack-")));
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "sumdoor-stack-")));
   copyFileSync(join(REPO, "package.json"), join(root, "package.json"));
   copyFileSync(join(REPO, ".env.example"), join(root, ".env.example"));
   for (const file of ["tooling/stack/render.ts", "tooling/stack/lanes.ts"]) {

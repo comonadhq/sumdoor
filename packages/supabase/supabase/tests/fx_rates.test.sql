@@ -3,8 +3,8 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = extensions, public;
-grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
-grant usage on schema extensions to nech_api;
+grant sumdoor_api, sumdoor_service, sumdoor_jobs to postgres with set true, inherit false;
+grant usage on schema extensions to sumdoor_api;
 delete from public.fx_rates where date in ('2026-10-08', '2026-10-09', '2026-10-10');
 
 select plan(32);
@@ -61,45 +61,45 @@ select throws_ok(
   '23514', null, 'unknown provider is refused'
 );
 
-set local role nech_jobs;
+set local role sumdoor_jobs;
 select lives_ok(
   $$ insert into public.fx_rates (date, base, quote, rate, provider)
      values ('2026-10-08', 'EUR', 'GBP', 0.8512345678, 'ecb') $$,
-  'nech_jobs writes published ecb row'
+  'sumdoor_jobs writes published ecb row'
 );
 select lives_ok(
   $$ insert into public.fx_rates (date, base, quote, rate, provider)
      values ('2026-10-10', 'EUR', 'GBP', 0.8512345678, 'ecb-carry') $$,
-  'nech_jobs writes carried ecb-carry row'
+  'sumdoor_jobs writes carried ecb-carry row'
 );
 select is(
   (select count(*)::int from public.fx_rates where base = 'EUR' and quote = 'GBP' and date in ('2026-10-08', '2026-10-10')),
   2,
-  'nech_jobs reads written fx_rates'
+  'sumdoor_jobs reads written fx_rates'
 );
 select throws_ok(
   $$ delete from public.fx_rates where date = '2026-10-08' $$,
-  '42501', null, 'nech_jobs cannot delete fx_rates'
+  '42501', null, 'sumdoor_jobs cannot delete fx_rates'
 );
-select throws_ok('select * from private.api_keys', '42501', null, 'nech_jobs refused on private.api_keys');
-select throws_ok('select * from private.provider_credentials', '42501', null, 'nech_jobs refused on private.provider_credentials');
-select throws_ok('select * from private.platform_admin', '42501', null, 'nech_jobs refused on private.platform_admin');
+select throws_ok('select * from private.api_keys', '42501', null, 'sumdoor_jobs refused on private.api_keys');
+select throws_ok('select * from private.provider_credentials', '42501', null, 'sumdoor_jobs refused on private.provider_credentials');
+select throws_ok('select * from private.platform_admin', '42501', null, 'sumdoor_jobs refused on private.platform_admin');
 reset role;
 
-set local role nech_service;
+set local role sumdoor_service;
 select lives_ok(
   $$ insert into public.fx_rates (date, base, quote, rate, provider)
      values ('2026-10-08', 'EUR', 'USD', 1.1025000000, 'ecb') $$,
-  'nech_service writes fx_rates for inline execution'
+  'sumdoor_service writes fx_rates for inline execution'
 );
 select is(
   (select count(*)::int from public.fx_rates where date in ('2026-10-08', '2026-10-10')),
   3,
-  'nech_service reads fx_rates'
+  'sumdoor_service reads fx_rates'
 );
 select throws_ok(
   $$ delete from public.fx_rates where date = '2026-10-08' $$,
-  '42501', null, 'nech_service cannot delete fx_rates'
+  '42501', null, 'sumdoor_service cannot delete fx_rates'
 );
 reset role;
 
@@ -128,8 +128,8 @@ set local role anon;
 select throws_ok('select * from public.fx_rates', '42501', null, 'anon cannot read fx_rates');
 reset role;
 
-set local role nech_api;
-select throws_ok('select * from public.fx_rates', '42501', null, 'nech_api cannot read fx_rates directly');
+set local role sumdoor_api;
+select throws_ok('select * from public.fx_rates', '42501', null, 'sumdoor_api cannot read fx_rates directly');
 reset role;
 
 select * from finish();

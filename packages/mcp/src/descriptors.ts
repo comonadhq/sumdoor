@@ -56,7 +56,7 @@ export function descriptorInputSchema(schema: JsonSchema): DescriptorInputSchema
   return {
     "~standard": {
       version: 1,
-      vendor: "nech-descriptor",
+      vendor: "sumdoor-descriptor",
       validate: (value) => {
         if (value === undefined) return { value: {} };
         if (!isPlainObject(value)) {

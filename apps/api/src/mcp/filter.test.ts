@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test";
 import { createHash } from "node:crypto";
-import type { McpToolCallEvent } from "@nech/mcp";
+import type { McpToolCallEvent } from "@sumdoor/mcp";
 import { sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { requestId } from "hono/request-id";
@@ -49,10 +49,10 @@ const DISCOVER = z.object({
 });
 
 function mcpPost(body: unknown, headers: Record<string, string>) {
-  return new Request("https://api.nech.ai/mcp", {
+  return new Request("https://api.sumdoor.com/mcp", {
     method: "POST",
     headers: {
-      host: "api.nech.ai",
+      host: "api.sumdoor.com",
       origin: "https://claude.ai",
       "content-type": "application/json",
       accept: "application/json, text/event-stream",
@@ -72,7 +72,7 @@ async function insertKey(
   },
 ) {
   const id = crypto.randomUUID();
-  const token = `nech_pat_mcp_${createHash("sha256").update(id).digest("hex").slice(0, 28)}`;
+  const token = `sumdoor_pat_mcp_${createHash("sha256").update(id).digest("hex").slice(0, 28)}`;
   const hash = createHash("sha256").update(token).digest("hex");
   const scopesSql = sql`array[${sql.join(
     params.scopes.map((s) => sql`${s}`),
@@ -90,7 +90,7 @@ async function insertKey(
     database,
     sql`insert into private.api_keys (id, user_id, space_id, name, hash, prefix, hint, scopes, disabled_tools)
       values (${id}, ${params.userId}, ${params.spaceId}, ${`mcp-test-${id.slice(0, 8)}`}, ${hash},
-        'nech_pat_', '0000', ${scopesSql}, ${disabledSql})`,
+        'sumdoor_pat_', '0000', ${scopesSql}, ${disabledSql})`,
   );
   return { id, token };
 }
@@ -123,9 +123,9 @@ describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B
         router: appRouter,
         doors,
         resolve,
-        serverUrl: "https://api.nech.ai",
-        appUrl: "https://app.nech.ai",
-        env: { NECH_ENCRYPTION_KEY: "test-encryption-key-for-mcp-filter-suite" },
+        serverUrl: "https://api.sumdoor.com",
+        appUrl: "https://app.sumdoor.com",
+        env: { SUMDOOR_ENCRYPTION_KEY: "test-encryption-key-for-mcp-filter-suite" },
         onToolCalled: (event) => telemetry.push(event),
         now: () => new Date("2026-11-24T12:00:00Z"),
       }),
@@ -184,7 +184,7 @@ describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B
     );
     expect(res.status).toBe(401);
     expect(res.headers.get("www-authenticate")).toBe(
-      'Bearer resource_metadata="https://api.nech.ai/.well-known/oauth-protected-resource", scope="read"',
+      'Bearer resource_metadata="https://api.sumdoor.com/.well-known/oauth-protected-resource", scope="read"',
     );
   });
 
@@ -369,14 +369,14 @@ describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B
 
   test("handles malformed JSON (400), empty body (400), non-JSON Content-Type (415), oversized payload (413), GET (405), Mcp-Name mismatch (400), and legacy/batch hidden tools (403)", async () => {
     const authHeaders = {
-      host: "api.nech.ai",
+      host: "api.sumdoor.com",
       origin: "https://claude.ai",
       authorization: `Bearer ${readOnlyKey}`,
       accept: "application/json, text/event-stream",
     };
 
     const badJson = await app.fetch(
-      new Request("https://api.nech.ai/mcp", {
+      new Request("https://api.sumdoor.com/mcp", {
         method: "POST",
         headers: { ...authHeaders, "content-type": "application/json" },
         body: "{not-json",
@@ -385,7 +385,7 @@ describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B
     expect(badJson.status).toBe(400);
 
     const emptyPost = await app.fetch(
-      new Request("https://api.nech.ai/mcp", {
+      new Request("https://api.sumdoor.com/mcp", {
         method: "POST",
         headers: { ...authHeaders, "content-type": "application/json" },
         body: "",
@@ -394,7 +394,7 @@ describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B
     expect(emptyPost.status).toBe(400);
 
     const spoofedMediaType = await app.fetch(
-      new Request("https://api.nech.ai/mcp", {
+      new Request("https://api.sumdoor.com/mcp", {
         method: "POST",
         headers: { ...authHeaders, "content-type": "text/plain; x=application/json" },
         body: JSON.stringify({
@@ -408,7 +408,7 @@ describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B
     expect(spoofedMediaType.status).toBe(415);
 
     const tooLarge = await app.fetch(
-      new Request("https://api.nech.ai/mcp", {
+      new Request("https://api.sumdoor.com/mcp", {
         method: "POST",
         headers: {
           ...authHeaders,
@@ -433,7 +433,7 @@ describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B
       },
     });
     const streamedTooLarge = await app.fetch(
-      new Request("https://api.nech.ai/mcp", {
+      new Request("https://api.sumdoor.com/mcp", {
         method: "POST",
         headers: { ...authHeaders, "content-type": "application/json" },
         body: oversizedStream,
@@ -443,7 +443,7 @@ describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B
     expect(chunksSent).toBeLessThan(10);
 
     const getRes = await app.fetch(
-      new Request("https://api.nech.ai/mcp", { method: "GET", headers: authHeaders }),
+      new Request("https://api.sumdoor.com/mcp", { method: "GET", headers: authHeaders }),
     );
     expect(getRes.status).toBe(405);
 
@@ -540,8 +540,8 @@ describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B
       env: {
         INTERNAL_API_KEY: "test-internal-key",
         SUPABASE_JWKS_URL: jwksServer.jwksUrl,
-        NECH_API_URL: "https://api.nech.ai",
-        NECH_APP_URL: "https://app.nech.ai",
+        SUMDOOR_API_URL: "https://api.sumdoor.com",
+        SUMDOOR_APP_URL: "https://app.sumdoor.com",
       },
       router: appRouter,
     });

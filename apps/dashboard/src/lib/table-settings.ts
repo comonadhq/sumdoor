@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const TABLE_SETTINGS_COOKIE = "nech_table_settings";
+export const TABLE_SETTINGS_COOKIE = "sumdoor_table_settings";
 export const AMOUNT_COLUMN_MIN_WIDTH_PX = 168;
 export const DEFAULT_COLUMN_MIN_WIDTH_PX = 64;
 export const MAX_COLUMN_WIDTH_PX = 720;

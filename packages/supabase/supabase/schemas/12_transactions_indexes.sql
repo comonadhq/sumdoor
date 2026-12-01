@@ -55,7 +55,7 @@ comment on function util.generate_transactions_fts(text, text, text) is
   'Search vector over a Transaction''s display_name (A), counterparty_name (B) and raw_description (C), unaccented, simple configuration (B07/S2).';
 
 revoke all on function util.generate_transactions_fts(text, text, text) from public, anon;
-grant execute on function util.generate_transactions_fts(text, text, text) to authenticated, nech_service, nech_jobs;
+grant execute on function util.generate_transactions_fts(text, text, text) to authenticated, sumdoor_service, sumdoor_jobs;
 
 create index transactions_fts_idx
   on public.transactions using gin (

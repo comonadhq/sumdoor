@@ -101,7 +101,7 @@ describe("gates.ts", () => {
   });
 
   test("a signalled executable skips later work when sh would convert its signal to an exit", () => {
-    const bin = mkdtempSync(join(tmpdir(), "nech-forking-shell-"));
+    const bin = mkdtempSync(join(tmpdir(), "sumdoor-forking-shell-"));
     try {
       const sh = join(bin, "sh");
       writeFileSync(sh, '#!/bin/sh\n/bin/sh "$@"\nfixture_exit=$?\nexit "$fixture_exit"\n');
@@ -142,8 +142,8 @@ describe("gates.ts", () => {
     { legs: ["=true"], error: 'argument 1 "=true" has an empty name' },
     { legs: ["x= "], error: 'argument 1 "x= " has an empty command' },
     {
-      legs: ["x=true", "--filter=@nech/api"],
-      error: 'argument 2 "--filter=@nech/api" is a flag, not a leg',
+      legs: ["x=true", "--filter=@sumdoor/api"],
+      error: 'argument 2 "--filter=@sumdoor/api" is a flag, not a leg',
     },
     { legs: ["x=true", "x=false"], error: 'argument 2 "x=false" repeats the name "x"' },
   ])("a malformed argument list exits 2 and runs no leg: $error", ({ legs, error }) => {

@@ -105,7 +105,7 @@ function findings(repo: string): string[] {
 }
 
 function plantRepo(files: Readonly<Record<string, string>>): string {
-  const repo = mkdtempSync(join(tmpdir(), "nech-raw-palette-"));
+  const repo = mkdtempSync(join(tmpdir(), "sumdoor-raw-palette-"));
   for (const [file, text] of Object.entries(files)) {
     mkdirSync(dirname(join(repo, file)), { recursive: true });
     writeFileSync(join(repo, file), text);

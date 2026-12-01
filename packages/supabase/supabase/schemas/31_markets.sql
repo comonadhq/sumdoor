@@ -43,7 +43,7 @@ create policy country_profiles_select_authenticated on public.country_profiles
   for select to authenticated using (true);
 
 revoke all on table public.country_profiles from public, anon;
-grant select on table public.country_profiles to authenticated, nech_service, nech_jobs;
+grant select on table public.country_profiles to authenticated, sumdoor_service, sumdoor_jobs;
 
 create function util.tax_year(country char(2), on_date date)
 returns text
@@ -90,7 +90,7 @@ $$;
 comment on function util.tax_year(char(2), date) is
   'Tax-year key for a country and date from public.country_profiles.tax_year_start: YYYY for a 1 January start, else YYYY-YY; null when the country has no profile (ADR 0012 D8).';
 
-grant execute on function util.tax_year(char(2), date) to authenticated, nech_service, nech_jobs;
+grant execute on function util.tax_year(char(2), date) to authenticated, sumdoor_service, sumdoor_jobs;
 
 create table public.account_kind_labels (
   country_code char(2) not null,
@@ -118,7 +118,7 @@ create policy account_kind_labels_select_authenticated on public.account_kind_la
   for select to authenticated using (true);
 
 revoke all on table public.account_kind_labels from public, anon;
-grant select on table public.account_kind_labels to authenticated, nech_service, nech_jobs;
+grant select on table public.account_kind_labels to authenticated, sumdoor_service, sumdoor_jobs;
 
 create table public.account_wrappers (
   code text not null,
@@ -162,7 +162,7 @@ comment on column public.account_wrappers.liquidity is
 comment on column public.account_wrappers.tax is
   'how tax treats money going in, growing and coming out; growth (exempt, deferred or taxable) decides whether Disposals in the Account are reported (ADR 0021 D2)';
 comment on column public.account_wrappers.allowance_group is
-  'the allowance group the contributions to this wrapper count toward (gb.isa), as tax_rules.group names it; null where Nech tracks no allowance for the wrapper';
+  'the allowance group the contributions to this wrapper count toward (gb.isa), as tax_rules.group names it; null where Sumdoor tracks no allowance for the wrapper';
 comment on column public.account_wrappers.available_from is
   'the first date the wrapper can be opened on, where it has one (the DE Altersvorsorgedepot from 1 January 2027)';
 comment on column public.account_wrappers.available_to is
@@ -179,7 +179,7 @@ create policy account_wrappers_select_authenticated on public.account_wrappers
   for select to authenticated using (true);
 
 revoke all on table public.account_wrappers from public, anon;
-grant select on table public.account_wrappers to authenticated, nech_service, nech_jobs;
+grant select on table public.account_wrappers to authenticated, sumdoor_service, sumdoor_jobs;
 
 create table public.tax_rules (
   code text not null,
@@ -252,4 +252,4 @@ create policy tax_rules_select_authenticated on public.tax_rules
   for select to authenticated using (true);
 
 revoke all on table public.tax_rules from public, anon;
-grant select on table public.tax_rules to authenticated, nech_service, nech_jobs;
+grant select on table public.tax_rules to authenticated, sumdoor_service, sumdoor_jobs;

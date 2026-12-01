@@ -1,7 +1,7 @@
 "use server";
 
-import { createServerTranslator } from "@nech/i18n";
-import { createServerSupabase } from "@nech/supabase/clients/server";
+import { createServerTranslator } from "@sumdoor/i18n";
+import { createServerSupabase } from "@sumdoor/supabase/clients/server";
 import { z } from "zod";
 import { apiUrl } from "../../../../../components/oauth/api-url";
 import {

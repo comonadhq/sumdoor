@@ -1,5 +1,5 @@
-// Source: docs/product/design-system.md §6 (DZ-90: plain word "nech" in terminal default colour; no banner when --json or no TTY).
-export const CLI_WORDMARK = "nech";
+// Source: docs/product/design-system.md §6 (DZ-90: plain word "sumdoor" in terminal default colour; no banner when --json or no TTY).
+export const CLI_WORDMARK = "sumdoor";
 
 export type BannerOptions = Readonly<{
   readonly json?: boolean;

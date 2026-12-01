@@ -4,7 +4,7 @@ import {
   READ_REASONS,
   type Reason,
   type Read as ServerRead,
-} from "@nech/permissions/read";
+} from "@sumdoor/permissions/read";
 
 export { NOT_ENABLED_REASONS, type NotEnabledReason, READ_REASONS, type Reason, type ServerRead };
 

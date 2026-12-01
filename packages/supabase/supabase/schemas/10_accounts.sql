@@ -40,7 +40,7 @@ create policy wallets_delete_own on public.wallets
   using (space_id in (select private.space_ids_for_user()));
 
 revoke all on table public.wallets from public, anon;
-grant select, insert, update, delete on table public.wallets to authenticated, nech_service, nech_jobs;
+grant select, insert, update, delete on table public.wallets to authenticated, sumdoor_service, sumdoor_jobs;
 
 create trigger wallets_broadcast
   after insert or update or delete on public.wallets
@@ -149,7 +149,7 @@ create policy accounts_delete_own on public.accounts
   using (space_id in (select private.space_ids_for_user()));
 
 revoke all on table public.accounts from public, anon;
-grant select, insert, update, delete on table public.accounts to authenticated, nech_service, nech_jobs;
+grant select, insert, update, delete on table public.accounts to authenticated, sumdoor_service, sumdoor_jobs;
 
 create function private.accounts_currency_fixed()
 returns trigger
@@ -194,7 +194,7 @@ create table private.account_identifiers (
 create index account_identifiers_space_id_idx on private.account_identifiers (space_id);
 
 comment on table private.account_identifiers is
-  'Encrypted Account IBAN and sort code under AES-256-GCM with NECH_ENCRYPTION_KEY (ADR 0022 D9); decrypted only in the Fly API on a service rung. retention: {"rules":[{"keep":"space_life","action":"delete"}],"export":true}';
+  'Encrypted Account IBAN and sort code under AES-256-GCM with SUMDOOR_ENCRYPTION_KEY (ADR 0022 D9); decrypted only in the Fly API on a service rung. retention: {"rules":[{"keep":"space_life","action":"delete"}],"export":true}';
 comment on column private.account_identifiers.account_id is
   'the Account the identifiers belong to; the key of the row and part of the AAD of each value';
 comment on column private.account_identifiers.space_id is
@@ -204,7 +204,7 @@ comment on column private.account_identifiers.iban_enc is
 comment on column private.account_identifiers.sort_code_enc is
   'the sort code of the Account as ciphertext (IV, ciphertext and tag); with the mask the second identity tier across a Relink, and a hint when Transfers are detected';
 comment on column private.account_identifiers.key_version is
-  'the version of NECH_ENCRYPTION_KEY that encrypted the values; part of the AAD, and how the yearly rotation finds the rows to re-encrypt';
+  'the version of SUMDOOR_ENCRYPTION_KEY that encrypted the values; part of the AAD, and how the yearly rotation finds the rows to re-encrypt';
 
 alter table private.account_identifiers enable row level security;
 alter table private.account_identifiers force row level security;
@@ -214,5 +214,5 @@ create policy account_identifiers_require_aal2 on private.account_identifiers
   using (private.is_aal2())
   with check (private.is_aal2());
 
-revoke all on table private.account_identifiers from public, anon, authenticated, nech_jobs;
-grant select, insert, update, delete on table private.account_identifiers to nech_service;
+revoke all on table private.account_identifiers from public, anon, authenticated, sumdoor_jobs;
+grant select, insert, update, delete on table private.account_identifiers to sumdoor_service;

@@ -27,7 +27,7 @@ export interface SupabasePorts {
 // Source: docs/product/blocks/B04.md, Contracts › Ports and lanes (D63).
 export const DEFAULT_BASE = 54820;
 export const DEFAULT_APP_BASE = 3500;
-export const DEFAULT_PROJECT_ID = "nech";
+export const DEFAULT_PROJECT_ID = "sumdoor";
 
 export const LANE_PORTS: Readonly<Record<Lane, StackBases>> = {
   a: { app: 3510, supabase: 56720 },

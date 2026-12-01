@@ -7,7 +7,7 @@ export const USER = {
   id: "4f0b9c2e-1d7a-4e1b-9c3a-2b8d6e5f7a10",
   aud: "authenticated",
   role: "authenticated",
-  email: "owner@nech.localhost",
+  email: "owner@sumdoor.localhost",
 };
 
 const StoredSession = z.object({ refresh_token: z.string() });

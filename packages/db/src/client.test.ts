@@ -1,7 +1,15 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { sql } from "drizzle-orm";
 import type postgres from "postgres";
-import { createDatabase } from "./client";
+import { createDatabase, resolveDatabaseSsl } from "./client";
+import {
+  DOCKER_SUPABASE_CA_PATH,
+  loadBundledSupabaseCa,
+  REPO_SUPABASE_CA_PATH,
+  SUPABASE_ROOT_CA_PEM,
+} from "./supabase-ca";
 import { connect, DATABASE_URL } from "./test/database";
 
 let observer: postgres.Sql;
@@ -30,7 +38,7 @@ describe("createDatabase", () => {
     ["not a URL", "127.0.0.1:56722", "DATABASE_URL is not a postgresql:// or postgres:// URL"],
     [
       "another scheme, its password kept out of the message",
-      "mysql://nech_api:hunter2@127.0.0.1:3306/postgres",
+      "mysql://sumdoor_api:hunter2@127.0.0.1:3306/postgres",
       "DATABASE_URL is not a postgresql:// or postgres:// URL",
     ],
   ])("refuses a DATABASE_URL that is %s", (_case, raw, message) => {
@@ -80,5 +88,96 @@ describe("createDatabase", () => {
     } finally {
       await db.$client.end({ timeout: 0.1 });
     }
+  });
+
+  test("[control:V-db-ssl-ca] verify-full passes the bundled Supabase Root 2021 CA via ssl.ca and Dockerfile bundles the same cert", () => {
+    const certOnDisk = readFileSync(REPO_SUPABASE_CA_PATH, "utf8");
+    expect(SUPABASE_ROOT_CA_PEM).toBe(certOnDisk);
+    expect(loadBundledSupabaseCa()).toBe(certOnDisk);
+
+    const verifyFull = resolveDatabaseSsl(
+      "postgresql://sumdoor_api:pw@db.example.supabase.co:5432/postgres?sslmode=verify-full",
+    );
+    expect(verifyFull).toEqual({ ca: certOnDisk, rejectUnauthorized: true });
+
+    const verifyCa = resolveDatabaseSsl(
+      "postgresql://sumdoor_api:pw@db.example.supabase.co:5432/postgres?sslmode=verify-ca",
+    );
+    expect(verifyCa).toEqual({ ca: certOnDisk, rejectUnauthorized: true });
+
+    expect(
+      resolveDatabaseSsl(
+        "postgresql://sumdoor_api:pw@db.example.supabase.co:5432/postgres?sslmode=require",
+      ),
+    ).toBe("require");
+    expect(
+      resolveDatabaseSsl("postgresql://sumdoor_api:sumdoor_api@127.0.0.1:54822/postgres"),
+    ).toBeUndefined();
+
+    const custom = resolveDatabaseSsl(
+      "postgresql://sumdoor_api:pw@db.example.supabase.co:5432/postgres?sslmode=verify-full",
+      "-----BEGIN CERTIFICATE-----\nTEST\n-----END CERTIFICATE-----\n",
+    );
+    expect(custom).toEqual({
+      ca: "-----BEGIN CERTIFICATE-----\nTEST\n-----END CERTIFICATE-----\n",
+      rejectUnauthorized: true,
+    });
+
+    expect(
+      thrownMessage(() =>
+        resolveDatabaseSsl(
+          "postgresql://sumdoor_api:pw@db.example.supabase.co:5432/postgres?sslmode=verify-full",
+          "   ",
+        ),
+      ),
+    ).toBe("createDatabase: sslCa must not be empty");
+    expect(
+      thrownMessage(() =>
+        resolveDatabaseSsl(
+          "postgresql://sumdoor_api:pw@db.example.supabase.co:5432/postgres?sslmode=disable",
+          certOnDisk,
+        ),
+      ),
+    ).toBe("createDatabase: sslmode=disable conflicts with sslCa");
+    expect(
+      thrownMessage(() =>
+        resolveDatabaseSsl(
+          "postgresql://sumdoor_api:pw@db.example.supabase.co:5432/postgres?sslmode=bogus",
+        ),
+      ),
+    ).toBe('createDatabase: unsupported sslmode "bogus"');
+    expect(
+      thrownMessage(() =>
+        resolveDatabaseSsl(
+          "postgresql://sumdoor_api:pw@db.example.supabase.co:5432/postgres?sslmode=verify-full&sslrootcert=/etc/ca.pem",
+        ),
+      ),
+    ).toBe(
+      "createDatabase: sslrootcert is not supported by postgres.js; use sslmode=verify-full or pass options.sslCa",
+    );
+    expect(
+      thrownMessage(() =>
+        resolveDatabaseSsl(
+          "postgresql://sumdoor_api:pw@db.example.supabase.co:5432/postgres?sslmode=verify-full&ssl=require",
+        ),
+      ),
+    ).toBe("createDatabase: conflicting ssl and sslmode query parameters");
+    expect(
+      resolveDatabaseSsl(
+        "postgresql://sumdoor_api:pw@db.example.supabase.co:5432/postgres?ssl=verify-full",
+      ),
+    ).toEqual({ ca: certOnDisk, rejectUnauthorized: true });
+
+    const caModuleSource = readFileSync(resolve(import.meta.dir, "./supabase-ca.ts"), "utf8");
+    expect(caModuleSource).not.toContain("import.meta.dir");
+    expect(caModuleSource).toContain("fileURLToPath(import.meta.url)");
+
+    const dockerfile = readFileSync(
+      resolve(import.meta.dir, "../../../apps/api/Dockerfile"),
+      "utf8",
+    );
+    expect(dockerfile).toContain(
+      `COPY --from=pruner /app/packages/db/certs/supabase-prod-ca-2021.crt ${DOCKER_SUPABASE_CA_PATH}`,
+    );
   });
 });

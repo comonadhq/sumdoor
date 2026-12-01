@@ -1,12 +1,12 @@
 import { createHash, randomBytes } from "node:crypto";
-import type { Database } from "@nech/db";
+import type { Database } from "@sumdoor/db";
 import {
   expandScopes,
   SCOPE_ALIASES,
   SCOPES,
   type Scope,
   type ScopeAlias,
-} from "@nech/permissions/scopes";
+} from "@sumdoor/permissions/scopes";
 import { type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { UserPrincipal } from "../../api/resolve-principal";
@@ -36,14 +36,14 @@ const CODE_TTL_MINUTES = 5;
 const REFRESH_TOKEN_TTL_DAYS = 30;
 const MAX_REDIRECT_URIS = 10;
 
-const CLIENT_PREFIX = "nech_client_";
-const CODE_PREFIX = "nech_code_";
-const ACCESS_TOKEN_PREFIX = "nech_at_";
-const REFRESH_TOKEN_PREFIX = "nech_rt_";
+const CLIENT_PREFIX = "sumdoor_client_";
+const CODE_PREFIX = "sumdoor_code_";
+const ACCESS_TOKEN_PREFIX = "sumdoor_at_";
+const REFRESH_TOKEN_PREFIX = "sumdoor_rt_";
 
 const CONNECTOR_ORIGINS = ["https://claude.ai", "https://chatgpt.com"] as const;
-const PRODUCTION_DASHBOARD_ORIGIN = "https://app.nech.ai";
-const LOCAL_DASHBOARD_ORIGINS = ["http://localhost:3501", "https://app.nech.localhost"] as const;
+const PRODUCTION_DASHBOARD_ORIGIN = "https://app.sumdoor.com";
+const LOCAL_DASHBOARD_ORIGINS = ["http://localhost:3501", "https://app.sumdoor.localhost"] as const;
 
 const CLAUDE_CALLBACK_PATH = "/api/mcp/auth_callback";
 const CHATGPT_PLATFORM_PATH = "/connector_platform_oauth_redirect";
@@ -162,7 +162,7 @@ export type EvictCredential = (credentialHash: string) => void;
 
 type OriginEnv = Readonly<{
   NODE_ENV?: string | undefined;
-  NECH_CORS_ORIGINS?: string | undefined;
+  SUMDOOR_CORS_ORIGINS?: string | undefined;
 }>;
 
 function sha256(value: string): string {
@@ -248,7 +248,7 @@ export function allowedOAuthOrigins(
     originOf(appUrl) ?? "",
     PRODUCTION_DASHBOARD_ORIGIN,
     ...CONNECTOR_ORIGINS,
-    ...(env.NECH_CORS_ORIGINS ?? "").split(","),
+    ...(env.SUMDOOR_CORS_ORIGINS ?? "").split(","),
     ...(env.NODE_ENV === "production" ? [] : LOCAL_DASHBOARD_ORIGINS),
   ];
   return new Set(raw.map((entry) => entry.trim()).filter((entry) => entry !== ""));

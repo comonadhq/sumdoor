@@ -1,5 +1,5 @@
 {
-  "extends": "@nech/tsconfig/bun.json",
+  "extends": "@sumdoor/tsconfig/bun.json",
   "include": ["**/*.ts"],
   "exclude": ["node_modules"]
 }

@@ -6,7 +6,7 @@ import {
   SheetDescription,
   SheetHeader,
   SheetTitle,
-} from "@nech/ui/components/sheet";
+} from "@sumdoor/ui/components/sheet";
 import { useTranslations } from "next-intl";
 import { useQueryState } from "nuqs";
 import { shellSheetParser } from "../../lib/search-params/shell";
@@ -18,12 +18,13 @@ export function GlobalSheetsProvider() {
 
   return (
     <Sheet
+      side="right"
       open={sheet !== null}
       onOpenChange={(open) => {
         if (!open) void setSheet(null);
       }}
     >
-      <SheetContent side="right">
+      <SheetContent>
         {sheet === "add-data" ? (
           <AddDataSheetContent />
         ) : (

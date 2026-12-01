@@ -1,8 +1,14 @@
 "use client";
 
-import { Button } from "@nech/ui/components/button";
-import { Label } from "@nech/ui/components/label";
-import { cn, focusRing } from "@nech/ui/lib/utils";
+import { Button } from "@sumdoor/ui/components/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from "@sumdoor/ui/components/select";
 import { useMutation } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
@@ -25,6 +31,14 @@ export function BaseCurrencyStep({
 
   const availableCodes = useMemo(
     () => new Set(currencies.map((currency) => currency.code)),
+    [currencies],
+  );
+  const currencySelectItems = useMemo(
+    () =>
+      currencies.map((currency) => ({
+        value: currency.code,
+        label: `${currency.displayName} (${currency.code})`,
+      })),
     [currencies],
   );
   const prefilled =
@@ -55,30 +69,38 @@ export function BaseCurrencyStep({
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="onboarding-base-currency">{t("baseCurrency.currencyLabel")}</Label>
-        <select
-          id="onboarding-base-currency"
+        <Select
           name="baseCurrency"
-          value={selectedCurrency}
-          onChange={(event) => {
-            setSelectedCurrency(event.target.value);
-            setErrorMessage(null);
+          items={currencySelectItems}
+          value={selectedCurrency === "" ? null : selectedCurrency}
+          onValueChange={(next) => {
+            if (next !== null) {
+              setSelectedCurrency(next);
+              setErrorMessage(null);
+            }
           }}
-          data-slot="base-currency-select"
-          className={cn(
-            "h-9 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground",
-            focusRing,
-          )}
+          placeholder={t("baseCurrency.currencyPlaceholder")}
         >
-          <option value="" disabled>
-            {t("baseCurrency.currencyPlaceholder")}
-          </option>
-          {currencies.map((currency) => (
-            <option key={currency.code} value={currency.code}>
-              {currency.displayName} ({currency.code})
-            </option>
-          ))}
-        </select>
+          <SelectLabel>{t("baseCurrency.currencyLabel")}</SelectLabel>
+          <SelectTrigger
+            id="onboarding-base-currency"
+            data-testid="base-currency-select"
+            className="w-full"
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {currencies.map((currency) => (
+              <SelectItem
+                key={currency.code}
+                value={currency.code}
+                data-currency-code={currency.code}
+              >
+                {currency.displayName} ({currency.code})
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         <p className="text-xs text-muted-foreground">{t("baseCurrency.lockNotice")}</p>
       </div>
 
@@ -95,7 +117,7 @@ export function BaseCurrencyStep({
         <Button
           type="submit"
           disabled={selectedCurrency === "" || updateProfile.isPending}
-          data-slot="onboarding-finish"
+          data-testid="onboarding-finish"
         >
           {updateProfile.isPending ? t("baseCurrency.saving") : t("baseCurrency.continue")}
         </Button>

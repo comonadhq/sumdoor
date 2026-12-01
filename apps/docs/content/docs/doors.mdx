@@ -1,0 +1,21 @@
+---
+title: Doors and API reference
+description: One capability definition served across Dashboard tRPC, REST /v1, MCP and CLI.
+---
+
+Every Sumdoor capability is declared once with its input schema, output schema, required Scope and surface metadata.
+
+## OpenAPI specification
+
+The live OpenAPI 3.1 document is served by the API at `/openapi.json`.
+
+## Model Context Protocol
+
+Connect MCP clients to `https://api.sumdoor.com/mcp`. Discovery metadata is exposed at `/.well-known/oauth-protected-resource` and `/.well-known/oauth-authorization-server`.
+
+## Command-line interface
+
+```bash
+sumdoor auth login
+sumdoor profile get --json
+```

@@ -1,7 +1,7 @@
 "use client";
 
-import type { AppRouter } from "@nech/api/trpc";
-import { createBrowserSupabase } from "@nech/supabase/clients/browser";
+import type { AppRouter } from "@sumdoor/api/trpc";
+import { createBrowserSupabase } from "@sumdoor/supabase/clients/browser";
 import { MutationCache, type QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createTRPCClient, type HTTPHeaders } from "@trpc/client";
 import { createTRPCContext } from "@trpc/tanstack-react-query";

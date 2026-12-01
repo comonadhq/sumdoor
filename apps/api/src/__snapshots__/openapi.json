@@ -1,12 +1,12 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "Nech API",
+    "title": "Sumdoor API",
     "version": "v1"
   },
   "servers": [
     {
-      "url": "https://api.nech.ai"
+      "url": "https://api.sumdoor.com"
     }
   ],
   "security": [
@@ -19,7 +19,7 @@
       "get": {
         "operationId": "profile.get",
         "summary": "Read the profile",
-        "x-nech-scope": "profile.read",
+        "x-sumdoor-scope": "profile.read",
         "parameters": [],
         "responses": {
           "200": {
@@ -122,7 +122,7 @@
       "patch": {
         "operationId": "profile.update",
         "summary": "Update the profile",
-        "x-nech-scope": "profile.write",
+        "x-sumdoor-scope": "profile.write",
         "parameters": [],
         "requestBody": {
           "required": false,
@@ -270,7 +270,7 @@
       "get": {
         "operationId": "profile.options",
         "summary": "List the profile options",
-        "x-nech-scope": "profile.read",
+        "x-sumdoor-scope": "profile.read",
         "parameters": [],
         "responses": {
           "200": {
@@ -354,7 +354,7 @@
       "bearer": {
         "type": "http",
         "scheme": "bearer",
-        "description": "A Supabase session JWT, an OAuth token (nech_at_) or an API key (nech_pat_)."
+        "description": "A Supabase session JWT, an OAuth token (sumdoor_at_) or an API key (sumdoor_pat_)."
       }
     },
     "schemas": {

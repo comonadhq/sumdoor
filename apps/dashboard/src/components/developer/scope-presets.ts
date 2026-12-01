@@ -1,4 +1,4 @@
-import { GRANTABLE_GRANULAR_SCOPES, type Scope } from "@nech/permissions/scopes";
+import { GRANTABLE_GRANULAR_SCOPES, type Scope } from "@sumdoor/permissions/scopes";
 
 export { GRANTABLE_GRANULAR_SCOPES };
 

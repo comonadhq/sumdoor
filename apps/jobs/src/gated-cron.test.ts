@@ -26,9 +26,9 @@ describe("[control:B04-JOBS-CRON] gatedCron (ADR 0005 D4)", () => {
     ["numeric 1", "1"],
     ["yes", "yes"],
     ["padded true", " true "],
-  ])("skips when NECH_CRONS_ENABLED is %s", async (_label, value) => {
+  ])("skips when SUMDOOR_CRONS_ENABLED is %s", async (_label, value) => {
     const env: Record<string, string | undefined> =
-      value === undefined ? {} : { NECH_CRONS_ENABLED: value };
+      value === undefined ? {} : { SUMDOOR_CRONS_ENABLED: value };
     expect(isCronEnabled(env)).toBe(false);
     let ran = 0;
     const logged: Array<{ message: string; data?: Record<string, unknown> }> = [];
@@ -60,7 +60,7 @@ describe("[control:B04-JOBS-CRON] gatedCron (ADR 0005 D4)", () => {
     expect(logged).toEqual([{ message: "fx.daily.skipped", data: { event: "fx.daily.skipped" } }]);
   });
 
-  test("runs when NECH_CRONS_ENABLED is exactly 'true' and reads the flag per run", async () => {
+  test("runs when SUMDOOR_CRONS_ENABLED is exactly 'true' and reads the flag per run", async () => {
     let flag: string | undefined = "false";
     let ran = 0;
     const wrapped = gatedCron(
@@ -73,7 +73,7 @@ describe("[control:B04-JOBS-CRON] gatedCron (ADR 0005 D4)", () => {
         },
       },
       {
-        readEnv: () => ({ NECH_CRONS_ENABLED: flag }),
+        readEnv: () => ({ SUMDOOR_CRONS_ENABLED: flag }),
         logSkip: () => {},
       },
     );

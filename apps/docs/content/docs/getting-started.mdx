@@ -1,0 +1,16 @@
+---
+title: Getting started
+description: Authentication, Spaces, and working with Sumdoor locally or in private beta.
+---
+
+## Authentication
+
+Private beta Users sign in with email one-time passcodes delivered from `auth@mail.sumdoor.com`.
+
+- **Dashboard sessions:** authenticated with Supabase Auth cookies on `app.sumdoor.com`.
+- **API keys:** personal access tokens (`sumdoor_pat_...`) are read-only by default and carry explicit scopes.
+- **OAuth 2.1 with PKCE:** MCP clients authenticate through dynamic client registration and scoped user consent.
+
+## Data boundaries
+
+All financial data stays isolated to your Space. Missing FX rates or unavailable connections surface explicit status states rather than silent fallback figures.

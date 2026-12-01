@@ -1,5 +1,5 @@
-import { currencies, type FxRateProvider, fxRates, fxRateToDriver } from "@nech/db";
-import { isValidIsoCalendarDate, type TaskPayload } from "@nech/jobs";
+import { currencies, type FxRateProvider, fxRates, fxRateToDriver } from "@sumdoor/db";
+import { isValidIsoCalendarDate, type TaskPayload } from "@sumdoor/jobs";
 import { z } from "zod";
 import type { AmbientJobContext } from "../../jobs/context";
 

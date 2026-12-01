@@ -34,4 +34,4 @@ create policy fx_rates_select_authenticated on public.fx_rates
 
 revoke all on table public.fx_rates from public, anon;
 grant select on table public.fx_rates to authenticated;
-grant select, insert, update on table public.fx_rates to nech_jobs, nech_service;
+grant select, insert, update on table public.fx_rates to sumdoor_jobs, sumdoor_service;

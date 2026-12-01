@@ -1,36 +1,36 @@
 -- Context: Access · Block: B02/S2 · Band: 00–09
 -- spaces.plan is the Space's entitlement set, written only by the billing service and the superadmin
--- door as nech_service on a service transaction (DZ-79, ADR 0020 D4, ADR 0009 D4; DS-72): the owner
--- and nech_jobs get 42501, a value outside the vocabulary gets 23514, nech_service succeeds.
+-- door as sumdoor_service on a service transaction (DZ-79, ADR 0020 D4, ADR 0009 D4; DS-72): the owner
+-- and sumdoor_jobs get 42501, a value outside the vocabulary gets 23514, sumdoor_service succeeds.
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = extensions, public;
 -- The acting roles below call pgTAP as themselves: its functions belong to supabase_admin and stay
 -- executable by PUBLIC.
 -- The owner may administer the runtime roles but not act as them (PostgreSQL 16+; AGENTS.md §9).
-grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
+grant sumdoor_api, sumdoor_service, sumdoor_jobs to postgres with set true, inherit false;
 
 select plan(15);
 
 insert into auth.users (id, email) values
-  ('11111111-1111-4111-8111-111111111111', 'plan-owner@test.nech.localhost');
+  ('11111111-1111-4111-8111-111111111111', 'plan-owner@test.sumdoor.localhost');
 
 select col_default_is('public', 'spaces', 'plan', 'beta'::text, 'plan defaults to beta');
 select col_not_null('public', 'spaces', 'plan', 'plan is not null');
 
--- Column privileges: plan is in nech_service's UPDATE list and in neither authenticated's nor
--- nech_jobs'. (service_role, owner-run tooling only, keeps Supabase's default grants in public.)
+-- Column privileges: plan is in sumdoor_service's UPDATE list and in neither authenticated's nor
+-- sumdoor_jobs'. (service_role, owner-run tooling only, keeps Supabase's default grants in public.)
 select ok(
   not has_column_privilege('authenticated', 'public.spaces', 'plan', 'UPDATE'),
   'authenticated holds no UPDATE on spaces.plan'
 );
 select ok(
-  not has_column_privilege('nech_jobs', 'public.spaces', 'plan', 'UPDATE'),
-  'nech_jobs holds no UPDATE on spaces.plan'
+  not has_column_privilege('sumdoor_jobs', 'public.spaces', 'plan', 'UPDATE'),
+  'sumdoor_jobs holds no UPDATE on spaces.plan'
 );
 select ok(
-  has_column_privilege('nech_service', 'public.spaces', 'plan', 'UPDATE'),
-  'nech_service holds UPDATE on spaces.plan'
+  has_column_privilege('sumdoor_service', 'public.spaces', 'plan', 'UPDATE'),
+  'sumdoor_service holds UPDATE on spaces.plan'
 );
 
 -- 1. The owner, through RLS: 42501.
@@ -53,18 +53,18 @@ select is(
   'accrual', 'control: the owner''s settings update landed'
 );
 
--- 2. nech_jobs: 42501.
-set local role nech_jobs;
+-- 2. sumdoor_jobs: 42501.
+set local role sumdoor_jobs;
 select throws_ok(
   $$ update public.spaces set plan = 'connected'
      where owner_id = '11111111-1111-4111-8111-111111111111' $$,
-  '42501', null, 'the same update as nech_jobs answers 42501'
+  '42501', null, 'the same update as sumdoor_jobs answers 42501'
 );
 reset role;
 
--- 3 and 4. A service transaction: nech_api switches to nech_service (SET LOCAL ROLE; here the test
+-- 3 and 4. A service transaction: sumdoor_api switches to sumdoor_service (SET LOCAL ROLE; here the test
 -- switches directly, since the owner holds SET on both for this transaction only).
-set local role nech_service;
+set local role sumdoor_service;
 select throws_ok(
   $$ update public.spaces set plan = 'gold'
      where owner_id = '11111111-1111-4111-8111-111111111111' $$,
@@ -73,7 +73,7 @@ select throws_ok(
 select lives_ok(
   $$ update public.spaces set plan = 'connected'
      where owner_id = '11111111-1111-4111-8111-111111111111' $$,
-  'nech_service on a service transaction sets plan = connected'
+  'sumdoor_service on a service transaction sets plan = connected'
 );
 reset role;
 select is(
@@ -81,7 +81,7 @@ select is(
   'connected', 'and the plan reads back as connected'
 );
 
-set local role nech_service;
+set local role sumdoor_service;
 select lives_ok(
   $$ do $d$
      declare
@@ -101,13 +101,13 @@ select throws_ok(
 );
 reset role;
 
--- nech_api on its own holds nothing: the same update without the role switch is refused.
-grant usage on schema extensions to nech_api;
-set local role nech_api;
+-- sumdoor_api on its own holds nothing: the same update without the role switch is refused.
+grant usage on schema extensions to sumdoor_api;
+set local role sumdoor_api;
 select throws_ok(
   $$ update public.spaces set plan = 'connected'
      where owner_id = '11111111-1111-4111-8111-111111111111' $$,
-  '42501', null, 'nech_api without SET LOCAL ROLE answers 42501'
+  '42501', null, 'sumdoor_api without SET LOCAL ROLE answers 42501'
 );
 reset role;
 

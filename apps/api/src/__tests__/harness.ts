@@ -1,4 +1,4 @@
-import { createDatabase, type Database, users } from "@nech/db";
+import { createDatabase, type Database, users } from "@sumdoor/db";
 import { getTableColumns, sql } from "drizzle-orm";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { z } from "zod";
@@ -6,7 +6,7 @@ import type { Aal, SpacePrincipal } from "../api/resolve-principal";
 import type { Context, Transaction } from "../trpc/context";
 
 // Source: docs/DEPLOYMENT.md §5.5.
-const CI_STACK_URL = "postgresql://nech_api:nech_api@127.0.0.1:54822/postgres";
+const CI_STACK_URL = "postgresql://sumdoor_api:sumdoor_api@127.0.0.1:54822/postgres";
 
 export function databaseUrlFrom(env: Readonly<Record<string, string | undefined>>): string {
   const value = env.DATABASE_URL;
@@ -23,7 +23,7 @@ export const DATABASE_URL = databaseUrlFrom(process.env);
 export const OWNER_ID = "00000000-0000-4000-8000-000000000001";
 export const OTHER_ID = "00000000-0000-4000-8000-000000000002";
 export const ADMIN_ID = "00000000-0000-4000-8000-000000000003";
-export const SEED_PAT_READ = "nech_pat_seedPatReadLocalStacksOnlySyntheticKey00000";
+export const SEED_PAT_READ = "sumdoor_pat_seedPatReadLocalStacksOnlySyntheticKey00000";
 
 export function openDatabase(url = DATABASE_URL): Database {
   return createDatabase(url);
@@ -38,7 +38,7 @@ export function loginAs(user: string, password: string): string {
 
 export async function asServiceRole(database: Database, statement: ReturnType<typeof sql>) {
   return database.transaction(async (tx) => {
-    await tx.execute(sql`set local role nech_service`);
+    await tx.execute(sql`set local role sumdoor_service`);
     return tx.execute(statement);
   });
 }

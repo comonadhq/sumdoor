@@ -9,7 +9,7 @@ import { gitEnv } from "../never-name";
 import { CALENDAR, type Calendar, londonDate, workingTime } from "./calendar";
 import type { Basis } from "./schedule";
 
-export const REPOSITORY = "nech-ai/nech";
+export const REPOSITORY = "comonadhq/sumdoor";
 // Source: programme.md §1 ("once six sessions have merged, `bun run forecast` replaces the prior
 // with measured samples").
 export const MEASURED_FROM = 6;

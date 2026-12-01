@@ -25,7 +25,7 @@ export function Mark({
       viewBox="0 0 24 24"
       fill="none"
       role={decorative ? undefined : "img"}
-      aria-label={decorative ? undefined : "Nech"}
+      aria-label={decorative ? undefined : "Sumdoor"}
       aria-hidden={decorative ? true : undefined}
       data-slot="brand-mark"
       className={cn("inline-block shrink-0", className)}

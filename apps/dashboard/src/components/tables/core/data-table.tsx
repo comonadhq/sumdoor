@@ -1,18 +1,19 @@
 "use client";
 
-import { Button } from "@nech/ui/components/button";
-import { Checkbox } from "@nech/ui/components/checkbox";
-import { EmptyState } from "@nech/ui/components/empty-state";
+import { Button, buttonVariants } from "@sumdoor/ui/components/button";
+import { Checkbox } from "@sumdoor/ui/components/checkbox";
+import { EmptyState } from "@sumdoor/ui/components/empty-state";
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
   Columns3Icon,
   GripVerticalIcon,
   XIcon,
-} from "@nech/ui/components/icons";
-import { Popover, PopoverContent, PopoverTrigger } from "@nech/ui/components/popover";
-import { Skeleton } from "@nech/ui/components/skeleton";
-import { cn, focusRing, focusRingInset } from "@nech/ui/lib/utils";
+} from "@sumdoor/ui/components/icons";
+import { Label } from "@sumdoor/ui/components/label";
+import { Popover, PopoverContent, PopoverTrigger } from "@sumdoor/ui/components/popover";
+import { Skeleton } from "@sumdoor/ui/components/skeleton";
+import { cn, focusRing, focusRingInset } from "@sumdoor/ui/lib/utils";
 import {
   type ColumnDef,
   flexRender,
@@ -349,7 +350,7 @@ export function DataTable<TData>({
             onClick={horizontalScroll.scrollLeft}
             disabled={!horizontalScroll.canScrollLeft}
             aria-label={t("table.scrollLeftAria")}
-            data-slot="table-scroll-left"
+            data-testid="table-scroll-left"
           >
             <ChevronLeftIcon aria-hidden="true" />
           </Button>
@@ -360,24 +361,20 @@ export function DataTable<TData>({
             onClick={horizontalScroll.scrollRight}
             disabled={!horizontalScroll.canScrollRight}
             aria-label={t("table.scrollRightAria")}
-            data-slot="table-scroll-right"
+            data-testid="table-scroll-right"
           >
             <ChevronRightIcon aria-hidden="true" />
           </Button>
         </div>
 
         <Popover>
-          <PopoverTrigger asChild>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              data-slot="table-columns-trigger"
-              aria-label={t("table.columnsAria")}
-            >
-              <Columns3Icon aria-hidden="true" />
-              <span>{t("table.columns")}</span>
-            </Button>
+          <PopoverTrigger
+            data-testid="table-columns-trigger"
+            aria-label={t("table.columnsAria")}
+            className={buttonVariants({ variant: "outline", size: "sm" })}
+          >
+            <Columns3Icon aria-hidden="true" />
+            <span>{t("table.columns")}</span>
           </PopoverTrigger>
           <PopoverContent align="end" className="w-56 space-y-3 p-3">
             <div className="space-y-2">
@@ -386,10 +383,10 @@ export function DataTable<TData>({
                 const label = meta.label ?? col.id;
                 const checkboxId = `${tableId}-col-${col.id}`;
                 return (
-                  <label
+                  <Label
                     key={col.id}
                     htmlFor={checkboxId}
-                    className="flex cursor-pointer items-center gap-2 text-sm text-foreground"
+                    className="flex cursor-pointer items-center gap-2 font-normal text-sm text-foreground"
                   >
                     <Checkbox
                       id={checkboxId}
@@ -397,7 +394,7 @@ export function DataTable<TData>({
                       onCheckedChange={(checked) => col.toggleVisibility(checked === true)}
                     />
                     <span>{label}</span>
-                  </label>
+                  </Label>
                 );
               })}
             </div>
@@ -408,7 +405,7 @@ export function DataTable<TData>({
                 size="sm"
                 className="w-full justify-start"
                 onClick={resetSettings}
-                data-slot="table-reset-columns"
+                data-testid="table-reset-columns"
               >
                 {t("table.resetColumns")}
               </Button>
@@ -497,10 +494,11 @@ export function DataTable<TData>({
                           )}
                         >
                           {isMovable ? (
-                            <button
+                            <Button
                               type="button"
+                              unstyled
                               aria-label={t("table.reorderColumnAria", { column: colLabel })}
-                              data-slot="column-drag-handle"
+                              data-testid="column-drag-handle"
                               data-column-drag={colId}
                               onPointerDown={(event) => dnd.startDrag(colId, event)}
                               onKeyDown={(event) => dnd.onHeaderKeyDown(colId, event)}
@@ -510,7 +508,7 @@ export function DataTable<TData>({
                               )}
                             >
                               <GripVerticalIcon aria-hidden="true" />
-                            </button>
+                            </Button>
                           ) : null}
                           <span className={cn("truncate", meta.interactive && "w-full")}>
                             {header.isPlaceholder
@@ -519,10 +517,11 @@ export function DataTable<TData>({
                           </span>
 
                           {isResizable ? (
-                            <button
+                            <Button
                               type="button"
+                              unstyled
                               aria-label={t("table.resizeColumnAria", { column: colLabel })}
-                              data-slot="column-resize-handle"
+                              data-testid="column-resize-handle"
                               data-column-resize={colId}
                               onPointerDown={(event) => startResize(colId, width, minWidth, event)}
                               onKeyDown={(event) => {
@@ -668,9 +667,10 @@ export function DataTable<TData>({
                               )}
                             >
                               {isRowTrigger ? (
-                                <button
+                                <Button
                                   type="button"
-                                  data-slot="table-row-open"
+                                  unstyled
+                                  data-testid="table-row-open"
                                   onClick={(event) => {
                                     event.stopPropagation();
                                     if (dnd.wasRecentDrag() || resizingRef.current) return;
@@ -683,7 +683,7 @@ export function DataTable<TData>({
                                   )}
                                 >
                                   {cellContent}
-                                </button>
+                                </Button>
                               ) : (
                                 cellContent
                               )}
@@ -733,7 +733,7 @@ export function DataTable<TData>({
             variant="ghost"
             size="sm"
             onClick={() => table.resetRowSelection()}
-            data-slot="table-bulk-clear"
+            data-testid="table-bulk-clear"
           >
             <XIcon aria-hidden="true" />
             <span>{t("table.clearSelection")}</span>

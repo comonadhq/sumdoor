@@ -1,0 +1,20 @@
+{
+  "extends": "@sumdoor/tsconfig/nextjs.json",
+  "compilerOptions": {
+    "types": ["bun"],
+    "paths": {
+      "fumadocs-mdx:collections/*": ["./.source/*"]
+    }
+  },
+  "include": [
+    "next-env.d.ts",
+    "next.config.ts",
+    "source.config.ts",
+    "vercel.ts",
+    "src/**/*.ts",
+    "src/**/*.tsx",
+    ".source/**/*.ts",
+    ".next/types/**/*.ts"
+  ],
+  "exclude": ["node_modules"]
+}

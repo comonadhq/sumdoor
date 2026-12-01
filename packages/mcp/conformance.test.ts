@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { z } from "zod";
 import {
   createMcpHttpHandler,
-  createNechMcpServer,
+  createSumdoorMcpServer,
   loadDescriptors,
   type McpPrincipal,
   validateMcpHostAndOrigin,
@@ -25,13 +25,13 @@ const PRINCIPAL: McpPrincipal = {
   kind: "oauth",
   userId: "00000000-0000-4000-8000-000000000001",
   spaceId: "00000000-0000-4000-8000-000000000011",
-  clientId: "nech_client_conformance",
+  clientId: "sumdoor_client_conformance",
   scopes: ["profile.read"],
 };
 
 const POLICY = {
-  allowedHosts: new Set(["api.nech.ai", "localhost:3502"]),
-  allowedOrigins: new Set(["https://api.nech.ai", "https://claude.ai", "https://chatgpt.com"]),
+  allowedHosts: new Set(["api.sumdoor.com", "localhost:3502"]),
+  allowedOrigins: new Set(["https://api.sumdoor.com", "https://claude.ai", "https://chatgpt.com"]),
 };
 
 const JSONRPC_TOOLS_LIST = z.object({
@@ -78,7 +78,7 @@ async function parseJsonOrSse(response: Response): Promise<unknown> {
 
 describe("packages/mcp Bun conformance suite (ADR 0011 D2) [control:MCP-conformance]", () => {
   const handler = createMcpHttpHandler(() =>
-    createNechMcpServer({
+    createSumdoorMcpServer({
       descriptors: DESCRIPTORS,
       principal: PRINCIPAL,
       instructions: "Today is 2026-11-24. Base currency: GBP.",
@@ -95,10 +95,10 @@ describe("packages/mcp Bun conformance suite (ADR 0011 D2) [control:MCP-conforma
 
   test("2026-07-28 client completes server/discover and tools/list on Bun", async () => {
     const discoverRes = await handler.fetch(
-      new Request("https://api.nech.ai/mcp", {
+      new Request("https://api.sumdoor.com/mcp", {
         method: "POST",
         headers: {
-          host: "api.nech.ai",
+          host: "api.sumdoor.com",
           origin: "https://claude.ai",
           "content-type": "application/json",
           accept: "application/json, text/event-stream",
@@ -115,14 +115,14 @@ describe("packages/mcp Bun conformance suite (ADR 0011 D2) [control:MCP-conforma
     );
     expect(discoverRes.status).toBe(200);
     const discover = JSONRPC_DISCOVER.parse(await parseJsonOrSse(discoverRes));
-    expect(discover.result._meta["io.modelcontextprotocol/serverInfo"].name).toBe("nech");
+    expect(discover.result._meta["io.modelcontextprotocol/serverInfo"].name).toBe("sumdoor");
     expect(discover.result.supportedVersions).toContain("2026-07-28");
 
     const listRes = await handler.fetch(
-      new Request("https://api.nech.ai/mcp", {
+      new Request("https://api.sumdoor.com/mcp", {
         method: "POST",
         headers: {
-          host: "api.nech.ai",
+          host: "api.sumdoor.com",
           origin: "https://claude.ai",
           "content-type": "application/json",
           accept: "application/json, text/event-stream",
@@ -144,10 +144,10 @@ describe("packages/mcp Bun conformance suite (ADR 0011 D2) [control:MCP-conforma
 
   test("2025-11-25 client completes initialize and tools/list on the same stateless handler", async () => {
     const initRes = await handler.fetch(
-      new Request("https://api.nech.ai/mcp", {
+      new Request("https://api.sumdoor.com/mcp", {
         method: "POST",
         headers: {
-          host: "api.nech.ai",
+          host: "api.sumdoor.com",
           origin: "https://claude.ai",
           "content-type": "application/json",
           accept: "application/json, text/event-stream",
@@ -168,13 +168,13 @@ describe("packages/mcp Bun conformance suite (ADR 0011 D2) [control:MCP-conforma
     expect(initRes.headers.get("mcp-session-id")).toBeNull();
     const init = JSONRPC_INIT.parse(await parseJsonOrSse(initRes));
     expect(init.result.protocolVersion).toBe("2025-11-25");
-    expect(init.result.serverInfo.name).toBe("nech");
+    expect(init.result.serverInfo.name).toBe("sumdoor");
 
     const listRes = await handler.fetch(
-      new Request("https://api.nech.ai/mcp", {
+      new Request("https://api.sumdoor.com/mcp", {
         method: "POST",
         headers: {
-          host: "api.nech.ai",
+          host: "api.sumdoor.com",
           origin: "https://claude.ai",
           "content-type": "application/json",
           accept: "application/json, text/event-stream",
@@ -195,10 +195,10 @@ describe("packages/mcp Bun conformance suite (ADR 0011 D2) [control:MCP-conforma
 
   test("modern POST without Mcp-Method header is refused with HTTP 400", async () => {
     const res = await handler.fetch(
-      new Request("https://api.nech.ai/mcp", {
+      new Request("https://api.sumdoor.com/mcp", {
         method: "POST",
         headers: {
-          host: "api.nech.ai",
+          host: "api.sumdoor.com",
           "content-type": "application/json",
           accept: "application/json, text/event-stream",
           "mcp-protocol-version": "2026-07-28",
@@ -215,44 +215,44 @@ describe("packages/mcp Bun conformance suite (ADR 0011 D2) [control:MCP-conforma
   });
 
   test("foreign Host or Origin is refused by Host/Origin policy", () => {
-    const good = new Request("https://api.nech.ai/mcp", {
+    const good = new Request("https://api.sumdoor.com/mcp", {
       method: "POST",
-      headers: { host: "api.nech.ai", origin: "https://claude.ai" },
+      headers: { host: "api.sumdoor.com", origin: "https://claude.ai" },
     });
     expect(validateMcpHostAndOrigin(good, POLICY)).toEqual({ ok: true });
 
-    const foreignHost = new Request("https://api.nech.ai/mcp", {
+    const foreignHost = new Request("https://api.sumdoor.com/mcp", {
       method: "POST",
       headers: { host: "evil.example", origin: "https://claude.ai" },
     });
     expect(validateMcpHostAndOrigin(foreignHost, POLICY)).toEqual({ ok: false, reason: "host" });
 
-    const foreignOrigin = new Request("https://api.nech.ai/mcp", {
+    const foreignOrigin = new Request("https://api.sumdoor.com/mcp", {
       method: "POST",
-      headers: { host: "api.nech.ai", origin: "https://evil.example" },
+      headers: { host: "api.sumdoor.com", origin: "https://evil.example" },
     });
     expect(validateMcpHostAndOrigin(foreignOrigin, POLICY)).toEqual({
       ok: false,
       reason: "origin",
     });
 
-    const nullOrigin = new Request("https://api.nech.ai/mcp", {
+    const nullOrigin = new Request("https://api.sumdoor.com/mcp", {
       method: "POST",
-      headers: { host: "api.nech.ai", origin: "null" },
+      headers: { host: "api.sumdoor.com", origin: "null" },
     });
     expect(validateMcpHostAndOrigin(nullOrigin, POLICY)).toEqual({
       ok: false,
       reason: "origin",
     });
 
-    const missingHostStrict = new Request("https://api.nech.ai/mcp", { method: "POST" });
+    const missingHostStrict = new Request("https://api.sumdoor.com/mcp", { method: "POST" });
     expect(
       validateMcpHostAndOrigin(missingHostStrict, { ...POLICY, requireHostHeader: true }),
     ).toEqual({ ok: false, reason: "host" });
 
     const mismatchedHost = new Request("https://evil.example/mcp", {
       method: "POST",
-      headers: { host: "api.nech.ai" },
+      headers: { host: "api.sumdoor.com" },
     });
     expect(validateMcpHostAndOrigin(mismatchedHost, POLICY)).toEqual({
       ok: false,
@@ -263,7 +263,7 @@ describe("packages/mcp Bun conformance suite (ADR 0011 D2) [control:MCP-conforma
   test("door: chat suppresses MCP Tool Called telemetry events (ADR 0011 D5)", async () => {
     const events: unknown[] = [];
     const chatHandler = createMcpHttpHandler(() =>
-      createNechMcpServer({
+      createSumdoorMcpServer({
         descriptors: DESCRIPTORS,
         principal: PRINCIPAL,
         door: "chat",
@@ -280,10 +280,10 @@ describe("packages/mcp Bun conformance suite (ADR 0011 D2) [control:MCP-conforma
     );
 
     const res = await chatHandler.fetch(
-      new Request("https://api.nech.ai/mcp", {
+      new Request("https://api.sumdoor.com/mcp", {
         method: "POST",
         headers: {
-          host: "api.nech.ai",
+          host: "api.sumdoor.com",
           "content-type": "application/json",
           accept: "application/json, text/event-stream",
           "mcp-protocol-version": "2026-07-28",

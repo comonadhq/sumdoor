@@ -1,13 +1,20 @@
+"use client";
+
+import { InputClear, InputGroup, Input as UiInput } from "@ui-sdk/react/input";
 import type * as React from "react";
 import { cn, focusRing } from "../lib/utils";
 
-function Input({ className, type, ...props }: React.ComponentProps<"input">) {
+type InputProps = Omit<React.ComponentProps<typeof UiInput>, "className"> & {
+  className?: string;
+};
+
+function Input({ className, type, ...props }: InputProps) {
   return (
-    <input
+    <UiInput
       type={type}
       data-slot="input"
       className={cn(
-        "h-9 w-full min-w-0 rounded-md border border-input bg-transparent px-3 py-1 text-base selection:bg-primary selection:text-primary-foreground file:inline-flex file:h-7 file:border-0 file:bg-transparent file:font-medium file:text-foreground file:text-sm placeholder:text-muted-foreground disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive md:text-sm",
+        "h-9 w-full min-w-0 rounded-md border border-input bg-transparent px-3 py-1 text-base selection:bg-primary selection:text-primary-foreground file:inline-flex file:h-7 file:border-0 file:bg-transparent file:font-medium file:text-foreground file:text-sm placeholder:text-muted-foreground disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 data-disabled:pointer-events-none data-disabled:cursor-not-allowed data-disabled:opacity-50 aria-invalid:border-destructive data-invalid:border-destructive md:text-sm",
         focusRing,
         className,
       )}
@@ -16,4 +23,4 @@ function Input({ className, type, ...props }: React.ComponentProps<"input">) {
   );
 }
 
-export { Input };
+export { Input, InputClear, InputGroup };

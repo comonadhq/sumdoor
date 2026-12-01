@@ -1,5 +1,5 @@
 {
-  "name": "@nech/i18n",
+  "name": "@sumdoor/i18n",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -17,11 +17,11 @@
     "test": "bun test"
   },
   "dependencies": {
-    "@nech/permissions": "workspace:*",
+    "@sumdoor/permissions": "workspace:*",
     "use-intl": "catalog:"
   },
   "devDependencies": {
-    "@nech/tsconfig": "workspace:*",
+    "@sumdoor/tsconfig": "workspace:*",
     "@types/bun": "catalog:",
     "oxc-parser": "catalog:",
     "typescript": "catalog:",

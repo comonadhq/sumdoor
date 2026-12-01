@@ -10,7 +10,7 @@ type SpaceOwner = { spaceId: string; userId: string };
 
 async function seededSpace(): Promise<SpaceOwner> {
   return admin.begin(async (tx) => {
-    await tx`set local role nech_service`;
+    await tx`set local role sumdoor_service`;
     const rows = await tx<{ id: string; owner_id: string }[]>`
       select id, owner_id from public.spaces order by created_at asc limit 1
     `;

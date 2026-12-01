@@ -1,15 +1,29 @@
 "use client";
 
-import { Command as CommandPrimitive } from "cmdk";
+import {
+  Command as UiCommand,
+  CommandEmpty as UiCommandEmpty,
+  CommandGroup as UiCommandGroup,
+  CommandGroupLabel as UiCommandGroupLabel,
+  CommandInput as UiCommandInput,
+  CommandItem as UiCommandItem,
+  CommandList as UiCommandList,
+  CommandSeparator as UiCommandSeparator,
+  CommandShortcut as UiCommandShortcut,
+} from "@ui-sdk/react/command";
 import type * as React from "react";
 import { useUiLabels } from "../labels";
 import { cn } from "../lib/utils";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "./dialog";
 import { SearchIcon } from "./icons";
 
-function Command({ className, ...props }: React.ComponentProps<typeof CommandPrimitive>) {
+type CommandProps = Omit<React.ComponentProps<typeof UiCommand>, "className"> & {
+  className?: string;
+};
+
+function Command({ className, ...props }: CommandProps) {
   return (
-    <CommandPrimitive
+    <UiCommand
       data-slot="command"
       className={cn(
         "flex h-full w-full flex-col overflow-hidden rounded-md bg-popover text-popover-foreground",
@@ -36,15 +50,15 @@ function CommandDialog({
   const labels = useUiLabels();
   return (
     <Dialog {...props}>
-      <DialogHeader className="sr-only">
-        <DialogTitle>{title ?? labels.commandTitle}</DialogTitle>
-        <DialogDescription>{description ?? labels.commandDescription}</DialogDescription>
-      </DialogHeader>
       <DialogContent
-        className={cn("overflow-hidden p-0", className)}
+        className={cn("gap-0 overflow-hidden p-0", className)}
         showCloseButton={showCloseButton}
       >
-        <Command className="**:data-[slot=command-input-wrapper]:h-12 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground [&_[cmdk-group]]:px-2 [&_[cmdk-group]:not([hidden])_~[cmdk-group]]:pt-0 [&_[cmdk-input]]:h-12 [&_[cmdk-item]]:px-2 [&_[cmdk-item]]:py-3">
+        <DialogHeader className="sr-only">
+          <DialogTitle>{title ?? labels.commandTitle}</DialogTitle>
+          <DialogDescription>{description ?? labels.commandDescription}</DialogDescription>
+        </DialogHeader>
+        <Command className="**:data-[slot=command-input-wrapper]:h-12 **:data-[slot=command-input]:h-12 **:data-[slot=command-item]:px-2 **:data-[slot=command-item]:py-3">
           {children}
         </Command>
       </DialogContent>
@@ -52,18 +66,21 @@ function CommandDialog({
   );
 }
 
-function CommandInput({
-  className,
-  ...props
-}: React.ComponentProps<typeof CommandPrimitive.Input>) {
+type CommandInputProps = Omit<React.ComponentProps<typeof UiCommandInput>, "className"> & {
+  className?: string;
+};
+
+function CommandInput({ className, ...props }: CommandInputProps) {
+  const labels = useUiLabels();
   return (
     <div
       data-slot="command-input-wrapper"
       className="flex h-9 items-center gap-2 border-border border-b px-3"
     >
-      <SearchIcon className="shrink-0 text-muted-foreground" />
-      <CommandPrimitive.Input
+      <SearchIcon aria-hidden="true" className="shrink-0 text-muted-foreground" />
+      <UiCommandInput
         data-slot="command-input"
+        aria-label={labels.commandTitle}
         className={cn(
           "flex h-10 w-full rounded-md bg-transparent py-3 text-sm outline-hidden placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50",
           className,
@@ -74,9 +91,13 @@ function CommandInput({
   );
 }
 
-function CommandList({ className, ...props }: React.ComponentProps<typeof CommandPrimitive.List>) {
+type CommandListProps = Omit<React.ComponentProps<typeof UiCommandList>, "className"> & {
+  className?: string;
+};
+
+function CommandList({ className, ...props }: CommandListProps) {
   return (
-    <CommandPrimitive.List
+    <UiCommandList
       data-slot="command-list"
       className={cn("max-h-[300px] scroll-py-1 overflow-x-hidden overflow-y-auto", className)}
       {...props}
@@ -84,38 +105,56 @@ function CommandList({ className, ...props }: React.ComponentProps<typeof Comman
   );
 }
 
-function CommandEmpty({ ...props }: React.ComponentProps<typeof CommandPrimitive.Empty>) {
+type CommandEmptyProps = Omit<React.ComponentProps<typeof UiCommandEmpty>, "className"> & {
+  className?: string;
+};
+
+function CommandEmpty({ className, ...props }: CommandEmptyProps) {
   return (
-    <CommandPrimitive.Empty
+    <UiCommandEmpty
       data-slot="command-empty"
-      className="py-6 text-center text-sm"
+      className={cn("text-center text-muted-foreground text-sm data-empty:py-6", className)}
       {...props}
     />
   );
 }
 
-function CommandGroup({
-  className,
-  ...props
-}: React.ComponentProps<typeof CommandPrimitive.Group>) {
+type CommandGroupProps = Omit<
+  React.ComponentProps<typeof UiCommandGroup>,
+  "className" | "children"
+> & {
+  className?: string;
+  heading?: React.ReactNode;
+  children?: React.ReactNode;
+};
+
+function CommandGroup({ className, heading, children, ...props }: CommandGroupProps) {
   return (
-    <CommandPrimitive.Group
+    <UiCommandGroup
       data-slot="command-group"
-      className={cn(
-        "overflow-hidden p-1 text-foreground [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground [&_[cmdk-group-heading]]:text-xs",
-        className,
-      )}
+      className={cn("overflow-hidden p-1 text-foreground", className)}
       {...props}
-    />
+    >
+      {heading !== undefined ? (
+        <UiCommandGroupLabel
+          data-slot="command-group-label"
+          className="px-2 py-1.5 font-medium text-muted-foreground text-xs"
+        >
+          {heading}
+        </UiCommandGroupLabel>
+      ) : null}
+      {children}
+    </UiCommandGroup>
   );
 }
 
-function CommandSeparator({
-  className,
-  ...props
-}: React.ComponentProps<typeof CommandPrimitive.Separator>) {
+type CommandSeparatorProps = Omit<React.ComponentProps<typeof UiCommandSeparator>, "className"> & {
+  className?: string;
+};
+
+function CommandSeparator({ className, ...props }: CommandSeparatorProps) {
   return (
-    <CommandPrimitive.Separator
+    <UiCommandSeparator
       data-slot="command-separator"
       className={cn("-mx-1 h-px bg-border", className)}
       {...props}
@@ -123,12 +162,16 @@ function CommandSeparator({
   );
 }
 
-function CommandItem({ className, ...props }: React.ComponentProps<typeof CommandPrimitive.Item>) {
+type CommandItemProps = Omit<React.ComponentProps<typeof UiCommandItem>, "className"> & {
+  className?: string;
+};
+
+function CommandItem({ className, ...props }: CommandItemProps) {
   return (
-    <CommandPrimitive.Item
+    <UiCommandItem
       data-slot="command-item"
       className={cn(
-        "relative flex cursor-default items-center gap-2 rounded-md px-2 py-1.5 text-sm select-none data-[disabled=true]:pointer-events-none data-[selected=true]:bg-accent data-[selected=true]:outline-2 data-[selected=true]:-outline-offset-2 data-[selected=true]:outline-ring data-[disabled=true]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground",
+        "relative flex cursor-default items-center gap-2 rounded-md px-2 py-1.5 text-sm select-none data-disabled:pointer-events-none data-disabled:opacity-50 data-highlighted:bg-accent data-highlighted:outline-2 data-highlighted:-outline-offset-2 data-highlighted:outline-ring [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground",
         className,
       )}
       {...props}
@@ -136,9 +179,13 @@ function CommandItem({ className, ...props }: React.ComponentProps<typeof Comman
   );
 }
 
-function CommandShortcut({ className, ...props }: React.ComponentProps<"span">) {
+type CommandShortcutProps = Omit<React.ComponentProps<typeof UiCommandShortcut>, "className"> & {
+  className?: string;
+};
+
+function CommandShortcut({ className, ...props }: CommandShortcutProps) {
   return (
-    <span
+    <UiCommandShortcut
       data-slot="command-shortcut"
       className={cn("ml-auto text-muted-foreground text-xs tracking-widest", className)}
       {...props}

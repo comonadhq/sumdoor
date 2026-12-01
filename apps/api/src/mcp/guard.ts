@@ -1,13 +1,13 @@
 import { createHash, createHmac, hkdfSync, timingSafeEqual } from "node:crypto";
-import type { McpDescriptor, McpToolResult } from "@nech/mcp";
+import type { McpDescriptor, McpToolResult } from "@sumdoor/mcp";
 import { z } from "zod";
 import { doorError } from "../api/errors";
 import type { SpacePrincipal } from "../api/resolve-principal";
 
 // Source: ADR 0006 D6 and ADR 0011 D5.
 export const CONFIRM_TOKEN_TTL_MS = 10 * 60 * 1000;
-const CONFIRM_PREFIX = "nech_cfm_";
-const HKDF_INFO = Buffer.from("nech/confirm", "utf8");
+const CONFIRM_PREFIX = "sumdoor_cfm_";
+const HKDF_INFO = Buffer.from("sumdoor/confirm", "utf8");
 const HKDF_SALT = Buffer.alloc(32);
 
 const CONFIRM_PAYLOAD = z.strictObject({

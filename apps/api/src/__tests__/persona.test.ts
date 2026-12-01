@@ -85,7 +85,7 @@ const PERSONAS = {
   "pat-read": async () => bearer(SEED_PAT_READ),
   "admin@ at AAL2": async () => bearer(await jwks.sign(ADMIN_ID, "aal2")),
   "admin@ at AAL1": async () => bearer(await jwks.sign(ADMIN_ID)),
-  nech_jobs: async () => ({ "x-internal-key": INTERNAL_KEY }),
+  sumdoor_jobs: async () => ({ "x-internal-key": INTERNAL_KEY }),
 } satisfies Record<string, () => Promise<Record<string, string>>>;
 
 type Persona = keyof typeof PERSONAS;
@@ -228,8 +228,8 @@ const READS: [string, Persona, Door, (s: Seeded) => Answer][] = [
     (s) => ok({ spaces: [s.adminSpace], users: [ADMIN_ID] }),
   ],
   [
-    "DENY nech_jobs · an x-internal-key is no principal on spaceProcedure",
-    "nech_jobs",
+    "DENY sumdoor_jobs · an x-internal-key is no principal on spaceProcedure",
+    "sumdoor_jobs",
     "read",
     () => UNAUTHORIZED,
   ],
@@ -240,8 +240,8 @@ const READS: [string, Persona, Door, (s: Seeded) => Answer][] = [
     (s) => ok([s.ownerSpace]),
   ],
   [
-    "DENY nech_jobs · an x-internal-key is no principal on privilegedProcedure",
-    "nech_jobs",
+    "DENY sumdoor_jobs · an x-internal-key is no principal on privilegedProcedure",
+    "sumdoor_jobs",
     "ownSpace",
     () => UNAUTHORIZED,
   ],
@@ -270,8 +270,8 @@ const READS: [string, Persona, Door, (s: Seeded) => Answer][] = [
     () => SCOPE_UNDECLARED,
   ],
   [
-    "ALLOW nech_jobs · internalProcedure counts the three persona Spaces as nech_service",
-    "nech_jobs",
+    "ALLOW sumdoor_jobs · internalProcedure counts the three persona Spaces as sumdoor_service",
+    "sumdoor_jobs",
     "jobSpaces",
     () => ok(3),
   ],

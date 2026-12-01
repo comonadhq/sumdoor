@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { z } from "zod";
 import {
   createMcpHttpHandler,
-  createNechMcpServer,
+  createSumdoorMcpServer,
   type McpDescriptor,
   type McpPrincipal,
 } from "./src/index";
@@ -49,7 +49,7 @@ describe("packages/mcp stateless per-request isolation [control:MCP-stateless]",
           kind: "oauth",
           userId: "00000000-0000-4000-8000-000000000001",
           spaceId: "00000000-0000-4000-8000-000000000011",
-          clientId: "nech_client_1",
+          clientId: "sumdoor_client_1",
           scopes: ["profile.read"],
         },
       ],
@@ -59,7 +59,7 @@ describe("packages/mcp stateless per-request isolation [control:MCP-stateless]",
           kind: "oauth",
           userId: "00000000-0000-4000-8000-000000000002",
           spaceId: "00000000-0000-4000-8000-000000000022",
-          clientId: "nech_client_2",
+          clientId: "sumdoor_client_2",
           scopes: ["profile.read", "profile.write"],
         },
       ],
@@ -69,7 +69,7 @@ describe("packages/mcp stateless per-request isolation [control:MCP-stateless]",
       const key = ctx.requestInfo?.headers.get("x-test-principal") ?? "read-only";
       const principal = principalsByHeader.get(key);
       if (principal === undefined) throw new Error("missing test principal");
-      const server = createNechMcpServer({
+      const server = createSumdoorMcpServer({
         descriptors: DESCRIPTORS,
         principal,
         execute: async (descriptor) => ({
@@ -91,7 +91,7 @@ describe("packages/mcp stateless per-request isolation [control:MCP-stateless]",
     });
 
     const makeListRequest = (principalKey: string) =>
-      new Request("https://api.nech.ai/mcp", {
+      new Request("https://api.sumdoor.com/mcp", {
         method: "POST",
         headers: {
           "content-type": "application/json",

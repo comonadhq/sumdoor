@@ -1,5 +1,5 @@
 {
-  "name": "@nech/tooling",
+  "name": "@sumdoor/tooling",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -9,11 +9,11 @@
     "test": "bun test --path-ignore-patterns='ledger.test.ts'"
   },
   "devDependencies": {
-    "@nech/api": "workspace:*",
-    "@nech/cli": "workspace:*",
-    "@nech/db": "workspace:*",
-    "@nech/permissions": "workspace:*",
-    "@nech/tsconfig": "workspace:*",
+    "@sumdoor/api": "workspace:*",
+    "@sumdoor/cli": "workspace:*",
+    "@sumdoor/db": "workspace:*",
+    "@sumdoor/permissions": "workspace:*",
+    "@sumdoor/tsconfig": "workspace:*",
     "@types/bun": "catalog:",
     "drizzle-kit": "catalog:",
     "drizzle-orm": "catalog:",

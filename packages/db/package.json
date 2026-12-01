@@ -1,11 +1,12 @@
 {
-  "name": "@nech/db",
+  "name": "@sumdoor/db",
   "version": "0.0.0",
   "private": true,
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
     "./schema": "./src/schema/index.ts",
+    "./supabase-ca": "./src/supabase-ca.ts",
     "./types": "./src/types/index.ts",
     "./vocabularies": "./src/vocabularies.ts",
     "./queries/*": "./src/queries/*.ts",
@@ -21,7 +22,7 @@
     "postgres": "catalog:"
   },
   "devDependencies": {
-    "@nech/tsconfig": "workspace:*",
+    "@sumdoor/tsconfig": "workspace:*",
     "@types/bun": "catalog:",
     "drizzle-kit": "catalog:",
     "typescript": "catalog:"

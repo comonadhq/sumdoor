@@ -1,11 +1,11 @@
 ---
 name: add-capability-all-doors
-description: Add a Nech capability across tRPC, REST /v1, MCP, and the nech CLI from one annotated procedure, updating every snapshot and verifying strict four-door parity. Use whenever you add or change a Door in apps/api/src/trpc/routers/.
+description: Add a Sumdoor capability across tRPC, REST /v1, MCP, and the sumdoor CLI from one annotated procedure, updating every snapshot and verifying strict four-door parity. Use whenever you add or change a Door in apps/api/src/trpc/routers/.
 ---
 
 # Add a capability on all four Doors
 
-Every capability in Nech has one source of truth: a single annotated tRPC procedure on the procedure ladder (`ADR 0006`, `ADR 0009`, `ADR 0011`). REST `/v1`, OpenAPI 3.1, MCP tool descriptors, and the `nech` CLI derive from that definition.
+Every capability in Sumdoor has one source of truth: a single annotated tRPC procedure on the procedure ladder (`ADR 0006`, `ADR 0009`, `ADR 0011`). REST `/v1`, OpenAPI 3.1, MCP tool descriptors, and the `sumdoor` CLI derive from that definition.
 
 ## 1. Put the business rules in the context service
 
@@ -44,8 +44,8 @@ Until B25 replaces the hand-written table with the OpenAPI generator:
 Run every command from the worktree root:
 
 ```bash
-bun --filter @nech/api openapi:snapshot
-bun --filter @nech/api tools:snapshot
+bun --filter @sumdoor/api openapi:snapshot
+bun --filter @sumdoor/api tools:snapshot
 bun tooling/parity/doors.ts --write
 bun run permissions:verify
 bun run parity:doors
@@ -59,6 +59,6 @@ bun run docs:check
 Before opening a PR, verify the same write or read across all four Doors (`REVIEW.md` §4.3):
 
 1. tRPC (`createCaller` / dashboard).
-2. REST `/v1` (with `nech_pat_` bearer, testing query-array round trips if applicable).
+2. REST `/v1` (with `sumdoor_pat_` bearer, testing query-array round trips if applicable).
 3. MCP (`tools/list` scope filter, `disabled_tools` hiding, and `tools/call` output shape).
-4. CLI (`nech <group> <verb> --json` and exit codes for missing scope or invalid flags).
+4. CLI (`sumdoor <group> <verb> --json` and exit codes for missing scope or invalid flags).

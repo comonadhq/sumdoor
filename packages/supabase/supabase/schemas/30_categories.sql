@@ -77,7 +77,7 @@ comment on column public.categories.colour is
 comment on column public.categories.flow_type_default is
   'the Flow type an outflow in this Category takes when no override, Kind, fee signal or confirmed Recurring series decides first; never applied to an inflow (ADR 0013 D3, D4)';
 comment on column public.categories.system is
-  'true on the Categories that Nech''s own rules name and seed: Cash, Uncategorised, Refund, Fees & interest, Transfer';
+  'true on the Categories that Sumdoor''s own rules name and seed: Cash, Uncategorised, Refund, Fees & interest, Transfer';
 comment on column public.categories.country_codes is
   'the countries a global Category is shown in; a row that names none is shown in every country (ADR 0012 D1)';
 comment on column public.categories.cadence_hint is
@@ -107,7 +107,7 @@ create policy categories_delete_own on public.categories
 revoke all on table public.categories from public, anon;
 grant select, insert, delete on table public.categories to authenticated;
 grant update (name, parent_id, icon, colour, flow_type_default) on table public.categories to authenticated;
-grant select on table public.categories to nech_service, nech_jobs;
+grant select on table public.categories to sumdoor_service, sumdoor_jobs;
 
 create table public.category_mappings (
   id uuid not null default gen_random_uuid(),
@@ -152,7 +152,7 @@ create policy category_mappings_select_authenticated on public.category_mappings
   for select to authenticated using (true);
 
 revoke all on table public.category_mappings from public, anon;
-grant select on table public.category_mappings to authenticated, nech_service, nech_jobs;
+grant select on table public.category_mappings to authenticated, sumdoor_service, sumdoor_jobs;
 
 create function private.categories_slug()
 returns trigger

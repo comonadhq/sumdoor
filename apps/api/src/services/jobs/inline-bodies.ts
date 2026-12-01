@@ -1,4 +1,4 @@
-import { TASK_PAYLOADS, type TaskId, type TaskTransactionMode } from "@nech/jobs";
+import { TASK_PAYLOADS, type TaskId, type TaskTransactionMode } from "@sumdoor/jobs";
 import { runFxDaily } from "../fx/jobs/daily";
 import type { AmbientJobContext, ExplicitJobContext } from "./context";
 

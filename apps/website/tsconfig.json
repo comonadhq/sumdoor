@@ -1,8 +1,12 @@
 {
-  "extends": "@nech/tsconfig/nextjs.json",
+  "extends": "@sumdoor/tsconfig/nextjs.json",
+  "compilerOptions": {
+    "types": ["bun"]
+  },
   "include": [
     "next-env.d.ts",
     "next.config.ts",
+    "vercel.ts",
     "src/**/*.ts",
     "src/**/*.tsx",
     ".next/types/**/*.ts"

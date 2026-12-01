@@ -1,4 +1,4 @@
-import type { Database } from "@nech/db";
+import type { Database } from "@sumdoor/db";
 import { type Context, Hono } from "hono";
 import { createMiddleware } from "hono/factory";
 import { refusal } from "../../api/errors";
@@ -22,7 +22,7 @@ const DCR_CALLS_PER_WINDOW = 10;
 
 type OAuthEnv = Readonly<{
   NODE_ENV?: string | undefined;
-  NECH_CORS_ORIGINS?: string | undefined;
+  SUMDOOR_CORS_ORIGINS?: string | undefined;
 }>;
 
 function dcrRateLimit(now: () => number) {

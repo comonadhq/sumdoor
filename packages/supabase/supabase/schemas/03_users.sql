@@ -31,7 +31,7 @@ comment on table public.users is
 comment on column public.users.id is
   'the Supabase Auth user id; the row is deleted with the auth user';
 comment on column public.users.email is
-  'the sign-in email Supabase Auth holds for the User, copied at sign-up and kept equal to it by private.sync_user_email(); where Nech''s service emails go';
+  'the sign-in email Supabase Auth holds for the User, copied at sign-up and kept equal to it by private.sync_user_email(); where Sumdoor''s service emails go';
 comment on column public.users.full_name is
   'optional; the name the User typed in Settings › General, used to greet the User in the shell, emails and the Assistant; never copied from OAuth, never sent to a Provider';
 comment on column public.users.locale is
@@ -51,7 +51,7 @@ comment on column public.users.analytics_consent is
 comment on column public.users.analytics_consent_at is
   'when the User gave that answer';
 comment on column public.users.terms_version is
-  'the version of Nech''s Terms the User accepted, confirming they are 18 or over; onboarding asks again when the Terms change (DZ-77)';
+  'the version of Sumdoor''s Terms the User accepted, confirming they are 18 or over; onboarding asks again when the Terms change (DZ-77)';
 comment on column public.users.terms_accepted_at is
   'when the User accepted that version';
 comment on column public.users.created_at is
@@ -72,9 +72,9 @@ create policy users_update_own on public.users
 
 -- Grants. No INSERT or DELETE for any runtime role: the sign-up trigger writes the row and the auth
 -- user's deletion removes it. `authenticated` updates only the columns the User owns — never id,
--- email, created_at or updated_at; `nech_jobs` and `nech_service` read only.
+-- email, created_at or updated_at; `sumdoor_jobs` and `sumdoor_service` read only.
 revoke all on table public.users from public, anon;
-grant select on table public.users to authenticated, nech_service, nech_jobs;
+grant select on table public.users to authenticated, sumdoor_service, sumdoor_jobs;
 grant update (
   full_name, locale, timezone, date_format, number_format, onboarded_at, checklist_dismissed_at,
   analytics_consent, analytics_consent_at, terms_version, terms_accepted_at

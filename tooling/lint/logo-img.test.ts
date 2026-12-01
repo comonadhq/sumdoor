@@ -10,19 +10,19 @@ test("[control:ui-logo-lint] refuse optimised images and logos on authentication
   expect(
     checkLogos(
       "apps/dashboard/src/app/(public)/login/page.tsx",
-      'import {LogoImg} from "@nech/ui/components/logo-img"; export const X = () => <LogoImg name="A" size={32}/>;',
+      'import {LogoImg} from "@sumdoor/ui/components/logo-img"; export const X = () => <LogoImg name="A" size={32}/>;',
     ),
   ).toEqual(["logos are forbidden on authentication routes"]);
   expect(
     checkLogos(
       "apps/dashboard/src/app/[locale]/(app)/oauth/authorize/page.tsx",
-      'import {LogoImg} from "@nech/ui/components/logo-img"; export const X = () => <LogoImg name="A" size={32}/>;',
+      'import {LogoImg} from "@sumdoor/ui/components/logo-img"; export const X = () => <LogoImg name="A" size={32}/>;',
     ),
   ).toEqual(["logos are forbidden on authentication routes"]);
   expect(
     checkLogos(
       "apps/dashboard/src/app/[locale]/(public)/verify/page.tsx",
-      'export const X = () => <img src="/brand/mark.svg" alt="Nech" />;',
+      'export const X = () => <img src="/brand/mark.svg" alt="Sumdoor" />;',
     ),
   ).toEqual(["logos are forbidden on authentication routes"]);
   expect(
@@ -55,7 +55,7 @@ test("[control:ui-logo-lint] refuse optimised images and logos on authentication
   expect(
     checkLogos(
       "apps/dashboard/src/components/account.tsx",
-      'import {LogoImg} from "@nech/ui/components/logo-img"; export const X = () => <LogoImg name="A" size={32}/>;',
+      'import {LogoImg} from "@sumdoor/ui/components/logo-img"; export const X = () => <LogoImg name="A" size={32}/>;',
     ),
   ).toEqual([]);
 });
@@ -65,7 +65,7 @@ test("live repository scan passes on packages/ui and apps/dashboard and catches 
   expect(real.files).toBeGreaterThan(0);
   expect(real.problems).toEqual([]);
 
-  const fixture = mkdtempSync(join(tmpdir(), "nech-logo-scan-"));
+  const fixture = mkdtempSync(join(tmpdir(), "sumdoor-logo-scan-"));
   try {
     mkdirSync(join(fixture, "packages/ui/src/components"), { recursive: true });
     mkdirSync(join(fixture, "apps/dashboard/src/app/[locale]/(app)/oauth/authorize"), {
@@ -77,7 +77,7 @@ test("live repository scan passes on packages/ui and apps/dashboard and catches 
     );
     writeFileSync(
       join(fixture, "apps/dashboard/src/app/[locale]/(app)/oauth/authorize/page.tsx"),
-      'import { LogoImg } from "@nech/ui/components/logo-img"; export const Page = () => <LogoImg name="A" size={32} />;',
+      'import { LogoImg } from "@sumdoor/ui/components/logo-img"; export const Page = () => <LogoImg name="A" size={32} />;',
     );
     const planted = scanRepository(fixture);
     expect(planted.files).toBe(2);

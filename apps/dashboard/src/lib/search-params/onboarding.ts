@@ -1,4 +1,4 @@
-import { RELEASED_LOCALES } from "@nech/i18n";
+import { RELEASED_LOCALES } from "@sumdoor/i18n";
 import { parseAsString, parseAsStringLiteral } from "nuqs/server";
 
 export const ONBOARDING_STEPS = ["home_country", "base_currency"] as const;
@@ -7,7 +7,7 @@ export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
 export const onboardingStepParser = parseAsStringLiteral(ONBOARDING_STEPS);
 export const onboardingNextParser = parseAsString;
 
-const FALLBACK_ORIGIN = "https://app.nech.invalid";
+const FALLBACK_ORIGIN = "https://app.sumdoor.invalid";
 
 function hasControlChar(value: string): boolean {
   for (let i = 0; i < value.length; i += 1) {

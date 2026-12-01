@@ -100,15 +100,15 @@ otp_length = 6
 otp_expiry = 3600
 
 [auth.email.template.magic_link]
-subject = "Your Nech sign-in code"
+subject = "Your Sumdoor sign-in code"
 content_path = "./supabase/templates/magic_link.html"
 
 [auth.email.template.email_change]
-subject = "Your code to change your Nech email address"
+subject = "Your code to change your Sumdoor email address"
 content_path = "./supabase/templates/email_change.html"
 
 [auth.email.template.reauthentication]
-subject = "Your Nech confirmation code"
+subject = "Your Sumdoor confirmation code"
 content_path = "./supabase/templates/reauthentication.html"
 
 [auth.sms]
@@ -136,6 +136,15 @@ verify_enabled = false
 otp_length = 6
 template = "Your code is {{ .Code }}"
 max_frequency = "5s"
+
+[auth.external.google]
+enabled = false
+client_id = ""
+secret = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)"
+redirect_uri = ""
+url = ""
+skip_nonce_check = false
+email_optional = false
 
 [auth.external.apple]
 enabled = false

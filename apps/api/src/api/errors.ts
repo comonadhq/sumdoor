@@ -1,5 +1,6 @@
 import { TRPCError } from "@trpc/server";
 import { type TRPC_ERROR_CODE_KEY, TRPC_ERROR_CODES_BY_KEY } from "@trpc/server/rpc";
+import { captureUnhandledException } from "../instrument";
 import type { Principal } from "./resolve-principal";
 
 export type DoorError =
@@ -101,7 +102,9 @@ function asDoorError(error: TRPCError): DoorError | undefined {
 }
 
 function sqlstateOf(error: unknown): string | null {
-  for (let at: unknown = error; at instanceof Error; at = at.cause) {
+  const seen = new Set<unknown>();
+  for (let at: unknown = error; at instanceof Error && !seen.has(at); at = at.cause) {
+    seen.add(at);
     if (at.name === "PostgresError" && "code" in at && typeof at.code === "string") return at.code;
   }
   return null;
@@ -127,6 +130,7 @@ export function logAndRedactUnhandled(error: unknown, at: UnhandledAt): TRPCErro
     sqlstate: sqlstateOf(error),
   };
   console.error(JSON.stringify(line));
+  captureUnhandledException(error, { requestId: at.requestId, sqlstate: line.sqlstate });
   return doorError({ code: "INTERNAL" });
 }
 

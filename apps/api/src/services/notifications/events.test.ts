@@ -1,9 +1,14 @@
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
-import * as dbRoot from "@nech/db";
-import type { Db } from "@nech/db/queries/db";
-import type { DomainEvent } from "@nech/db/queries/events";
-import { activities, tags } from "@nech/db/schema";
-import { inRole, openRoleTestDb, type RoleTestDb, type SeededPersonas } from "@nech/db/test/roles";
+import * as dbRoot from "@sumdoor/db";
+import type { Db } from "@sumdoor/db/queries/db";
+import type { DomainEvent } from "@sumdoor/db/queries/events";
+import { activities, tags } from "@sumdoor/db/schema";
+import {
+  inRole,
+  openRoleTestDb,
+  type RoleTestDb,
+  type SeededPersonas,
+} from "@sumdoor/db/test/roles";
 import { eq } from "drizzle-orm";
 import {
   ActivityValidationError,
@@ -72,8 +77,8 @@ afterAll(async () => {
   await helper?.close();
 });
 
-describe("notifications events surface and @nech/db export boundaries", () => {
-  test("@nech/db/queries/db and @nech/db/test/roles resolve from apps/api while root holds no query", () => {
+describe("notifications events surface and @sumdoor/db export boundaries", () => {
+  test("@sumdoor/db/queries/db and @sumdoor/db/test/roles resolve from apps/api while root holds no query", () => {
     const dbCheck: Db = helper.db;
     expect(typeof dbCheck.select).toBe("function");
     expect(Object.keys(dbRoot)).not.toContain("openRoleTestDb");
@@ -140,7 +145,7 @@ describe("[control:B07-S3-ACTIVITIES-EMIT] emitNotice() and emit() on the databa
       },
     );
 
-    const leaked = await helper.withRolledBackRole({ role: "nech_service" }, (tx) =>
+    const leaked = await helper.withRolledBackRole({ role: "sumdoor_service" }, (tx) =>
       tx.select({ id: activities.id }).from(activities).where(eq(activities.dedupKey, uniqueKey)),
     );
     expect(leaked).toEqual([]);
@@ -235,7 +240,7 @@ describe("[control:B07-S3-ACTIVITIES-EMIT] emitNotice() and emit() on the databa
       ]);
     });
 
-    const leaked = await helper.withRolledBackRole({ role: "nech_service" }, (tx) =>
+    const leaked = await helper.withRolledBackRole({ role: "sumdoor_service" }, (tx) =>
       tx.select({ id: activities.id }).from(activities).where(eq(activities.dedupKey, keyBase)),
     );
     expect(leaked).toEqual([]);
@@ -314,17 +319,17 @@ describe("[control:B07-S3-ACTIVITIES-EMIT] emitNotice() and emit() on the databa
       },
     );
 
-    const leaked = await helper.withRolledBackRole({ role: "nech_service" }, (tx) =>
+    const leaked = await helper.withRolledBackRole({ role: "sumdoor_service" }, (tx) =>
       tx.select({ id: activities.id }).from(activities).where(eq(activities.dedupKey, keyBase)),
     );
     expect(leaked).toEqual([]);
   });
 
-  test("emit() admits platform and system actors under nech_service", async () => {
+  test("emit() admits platform and system actors under sumdoor_service", async () => {
     const systemKey = `svc-system-${crypto.randomUUID()}`;
     const platformKey = `svc-platform-${crypto.randomUUID()}`;
 
-    await helper.withRolledBackRole({ role: "nech_service" }, async (tx) => {
+    await helper.withRolledBackRole({ role: "sumdoor_service" }, async (tx) => {
       const systemResults = await emit(
         tx,
         {

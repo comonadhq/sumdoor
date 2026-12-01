@@ -1,22 +1,22 @@
 {
-  "name": "@nech/dashboard",
+  "name": "@sumdoor/dashboard",
   "version": "0.0.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "port=$(sed -n 's/^NECH_DASHBOARD_PORT=//p' .env 2>/dev/null); next dev -p \"${port:-3501}\"",
+    "dev": "port=$(sed -n 's/^SUMDOOR_DASHBOARD_PORT=//p' .env 2>/dev/null); next dev -p \"${port:-3501}\"",
     "build": "next build",
-    "start": "port=$(sed -n 's/^NECH_DASHBOARD_PORT=//p' .env 2>/dev/null); next start -p \"${port:-3501}\"",
+    "start": "port=$(sed -n 's/^SUMDOOR_DASHBOARD_PORT=//p' .env 2>/dev/null); next start -p \"${port:-3501}\"",
     "typecheck": "next typegen && tsc --noEmit",
     "lint": "biome check .",
     "test": "bun test ./src"
   },
   "dependencies": {
-    "@nech/api": "workspace:*",
-    "@nech/i18n": "workspace:*",
-    "@nech/permissions": "workspace:*",
-    "@nech/supabase": "workspace:*",
-    "@nech/ui": "workspace:*",
+    "@sumdoor/api": "workspace:*",
+    "@sumdoor/i18n": "workspace:*",
+    "@sumdoor/permissions": "workspace:*",
+    "@sumdoor/supabase": "workspace:*",
+    "@sumdoor/ui": "workspace:*",
     "@tanstack/react-query": "catalog:",
     "@tanstack/react-table": "catalog:",
     "@tanstack/react-virtual": "catalog:",
@@ -28,6 +28,7 @@
     "next-intl": "4.14.10",
     "next-themes": "catalog:",
     "nuqs": "catalog:",
+    "posthog-js": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
     "superjson": "catalog:",
@@ -35,13 +36,14 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
-    "@nech/tsconfig": "workspace:*",
+    "@sumdoor/tsconfig": "workspace:*",
     "@playwright/test": "1.64.0",
     "@tailwindcss/postcss": "catalog:",
     "@types/bun": "catalog:",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
+    "@vercel/config": "catalog:",
     "typescript": "catalog:"
   }
 }

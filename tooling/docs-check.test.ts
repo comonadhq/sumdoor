@@ -147,7 +147,7 @@ describe("agents-md", () => {
   });
 
   test("a link is read as a symlink with its target, a plain file or nothing", () => {
-    const dir = mkdtempSync(join(tmpdir(), "nech-agents-md-"));
+    const dir = mkdtempSync(join(tmpdir(), "sumdoor-agents-md-"));
     try {
       writeFileSync(join(dir, "AGENTS.md"), "x\n");
       symlinkSync("AGENTS.md", join(dir, "CLAUDE.md"));
@@ -1750,7 +1750,7 @@ describe("forbidden-words", () => {
     files: Record<string, string | Uint8Array> = {},
     links: Record<string, string> = {},
   ): string[] {
-    const dir = mkdtempSync(join(tmpdir(), "nech-tenant-alias-"));
+    const dir = mkdtempSync(join(tmpdir(), "sumdoor-tenant-alias-"));
     try {
       for (const [path, content] of Object.entries({ ...CLEAN_TREE, ...files })) {
         const file = join(dir, path);
@@ -1876,7 +1876,7 @@ describe("forbidden-words", () => {
     });
 
     test("a symlink that dangles, leaves the repository or names a directory fails, naming it", () => {
-      const outside = mkdtempSync(join(tmpdir(), "nech-tenant-alias-outside-"));
+      const outside = mkdtempSync(join(tmpdir(), "sumdoor-tenant-alias-outside-"));
       try {
         writeFileSync(join(outside, "shared.ts"), "export {};\n");
         for (const target of [join(outside, "shared.ts"), "../missing.ts", "../../../lib"]) {

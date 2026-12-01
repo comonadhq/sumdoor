@@ -5,7 +5,7 @@
 - **Deciders:** Alex (owner)
 - **Implements:** D4, D23, D20 (the RLS transaction every door runs in), D34 (no act-as), D57 (`inbox_slug`); DZ-77, DZ-79, DZ-81
 - **Amends:** none
-- **Amended:** 2026-10-08 by DZ-70/DZ-72 — D2 states the tenant vocabulary Nech holds from its first commit; the Context evidence and D3/D5 are restated as Nech's own requirements; 2026-10-08 by DZ-68 — the GDPR delete order removes the Salt Edge customer (`DELETE /customers`, then the `private.saltedge_customers` row) and no identity record; 2026-10-08 by DZ-77 — home country stored once, on the Space; base_currency nullable until onboarding; §D4 lists `countries` among the globals; 2026-10-08 by DZ-79 — §D1's `plan` becomes the Space's entitlement set and §D2 admits no billing column on `spaces` beyond it; 2026-10-08 by DZ-81 — the GDPR delete order (Open questions) is settled as `access.erase_space`
+- **Amended:** 2026-10-08 by DZ-70/DZ-72 — D2 states the tenant vocabulary Sumdoor holds from its first commit; the Context evidence and D3/D5 are restated as Sumdoor's own requirements; 2026-10-08 by DZ-68 — the GDPR delete order removes the Salt Edge customer (`DELETE /customers`, then the `private.saltedge_customers` row) and no identity record; 2026-10-08 by DZ-77 — home country stored once, on the Space; base_currency nullable until onboarding; §D4 lists `countries` among the globals; 2026-10-08 by DZ-79 — §D1's `plan` becomes the Space's entitlement set and §D2 admits no billing column on `spaces` beyond it; 2026-10-08 by DZ-81 — the GDPR delete order (Open questions) is settled as `access.erase_space`
 - **Amended by:** 0020 (DZ-79), 0022 (DZ-81)
 - **Builds on:** 0002 (multi-user membership, invites and act-as are on the never-build list), 0003 D5 (where the SQL lives)
 - **Landed:** in part · B01 — §D2 (`tooling/package-names.test.ts` and `tooling/tenant-alias.test.ts` with planted controls, B01/S2); B03 — §D2's tenant-alias check, allow-list and planted controls moved into the `forbidden-words` leg of `docs:check` (B03/S1); B02 — §D1 and §D3's helper (B02/S2: `spaces` with `owner_id` unique, the sign-up trigger creating one `users` and one `spaces` row, `private.space_ids_for_user()`/`owns_space()` with the `(select auth.uid())` shape, owner-only RLS proven by `spaces.test.sql` and `personas.test.sql`); §D4 and §D5 in part (B02/S2: the globals `currencies` and `countries` carry no `space_id` and are written only by migration; `inbox_slug` is drawn at random by `util.generate_inbox()`, and the column `inbox_slug_rotated_at` is there for the rotation time); §D4's staff table and §D5's keys (B02/S3: `private.platform_admin`; `private.api_keys` and `private.oauth_tokens`, each row referencing its Space and deleted with it); B05 — §D3's door transaction and §D4's `superAdminProcedure` rung (B05/S1, DS-1, DS-7 and DS-9); still to land: §D5's `inbox_rotate_address` door (B19) and Connections (B13)
@@ -13,7 +13,7 @@
 
 ## Context
 
-**What:** what a tenant row is, what it is called, how a policy finds it, and what is deliberately absent. **Why:** a finance product is easily built multi-user — a membership table, invites, roles, plan columns — with every query taking a tenant id; Nech is one person per Space, so membership machinery would be dead weight and a privacy surface, yet the owner wants the tenant boundary kept so a shared Space later is a membership row, not a migration of every table. **How:** one tenant table named `spaces` from the first commit, a `(db, spaceId, …)` query shape, one RLS helper, a trigger that creates the Space at sign-up, and a glossary that forbids the alternative words.
+**What:** what a tenant row is, what it is called, how a policy finds it, and what is deliberately absent. **Why:** a finance product is easily built multi-user — a membership table, invites, roles, plan columns — with every query taking a tenant id; Sumdoor is one person per Space, so membership machinery would be dead weight and a privacy surface, yet the owner wants the tenant boundary kept so a shared Space later is a membership row, not a migration of every table. **How:** one tenant table named `spaces` from the first commit, a `(db, spaceId, …)` query shape, one RLS helper, a trigger that creates the Space at sign-up, and a glossary that forbids the alternative words.
 
 Requirements this ADR answers:
 
@@ -65,7 +65,7 @@ No invites, members, roles, sharing or act-as (D34: `superAdminProcedure` is cap
 
 ### D5 — Space-scoped identifiers
 
-`inbox_slug` is random and rotatable (`inbox_rotate_address` door; `inbox_slug_rotated_at`), giving `{slug}@inbox.nech.ai` (D57). API keys and OAuth tokens live in `private` and reference the Space (ADR 0009). A Connection is not unique per Institution: there is no unique constraint on `(space_id, institution_id)` (several Connections at one bank, and a relink that supersedes an older Connection — ADR 0014).
+`inbox_slug` is random and rotatable (`inbox_rotate_address` door; `inbox_slug_rotated_at`), giving `{slug}@inbox.sumdoor.com` (D57). API keys and OAuth tokens live in `private` and reference the Space (ADR 0009). A Connection is not unique per Institution: there is no unique constraint on `(space_id, institution_id)` (several Connections at one bank, and a relink that supersedes an older Connection — ADR 0014).
 
 ## Consequences
 
@@ -73,7 +73,7 @@ No invites, members, roles, sharing or act-as (D34: `superAdminProcedure` is cap
 - Harder: every query function carries `spaceId` explicitly, even where RLS would already filter; a feature that needs a second principal (sharing, an accountant view) waits for the shared-Space decision instead of shipping behind a flag.
 - Forbidden: a tenant table without `space_id`; a policy keyed on `auth.uid()` directly; a second Space for a User; `team` anywhere; an act-as session; a membership table before the shared-Space decision.
 - Migrations: B02 — `countries` (ISO 3166-1 assigned codes plus `XK`, global, DZ-77), `users`, `spaces` (with the `plan` CHECK, DZ-79), the sign-up trigger, `private.space_ids_for_user()`, the policy template every later `NN_*.sql` copies.
-- Tests that prove it: pgTAP per tenant table — owner reads own rows, a second user reads none, `anon` reads none (D20's "pgTAP per table"); `forbidden-words`; a trigger test (sign-up → exactly one Space); persona review (owner / other user / scoped token / Platform Admin / `nech_jobs`) in B31.
+- Tests that prove it: pgTAP per tenant table — owner reads own rows, a second user reads none, `anon` reads none (D20's "pgTAP per table"); `forbidden-words`; a trigger test (sign-up → exactly one Space); persona review (owner / other user / scoped token / Platform Admin / `sumdoor_jobs`) in B31.
 - Landed by: B01/S2 (forbidden-alias grep seeded with `team`), B02/S1 (schema + helper + pgTAP template).
 
 ## Alternatives considered

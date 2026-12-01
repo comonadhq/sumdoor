@@ -1,6 +1,6 @@
 "use client";
 
-import { Lockup } from "@nech/ui/brand";
+import { Lockup } from "@sumdoor/ui/brand";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";

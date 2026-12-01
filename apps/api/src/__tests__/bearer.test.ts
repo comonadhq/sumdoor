@@ -9,7 +9,7 @@ import {
   spyOn,
   test,
 } from "bun:test";
-import type { Scope } from "@nech/permissions/scopes";
+import type { Scope } from "@sumdoor/permissions/scopes";
 import { Hono } from "hono";
 import { requestId } from "hono/request-id";
 import { createPrincipalResolver, jwksFrom } from "../api/resolve-principal";
@@ -97,7 +97,7 @@ describe("the bearer middleware on /trpc", () => {
   );
 
   test.each([
-    ["an unknown API key", "Bearer nech_pat_neverMintedAnywhere0000000000000000000000"],
+    ["an unknown API key", "Bearer sumdoor_pat_neverMintedAnywhere0000000000000000000000"],
     ["another scheme", `Basic ${SEED_PAT_READ}`],
     ["a scheme with no token", "Bearer "],
   ])("%s answers 401 with the error body, even on a public procedure", async (_case, header) => {
@@ -167,7 +167,7 @@ describe("the bearer middleware on /trpc", () => {
   });
 
   test("a lookup that fails on the database answers the fixed 500 body and logs only allowlisted fields", async () => {
-    const broken = openDatabase(loginAs("nech_api", "not-the-password"));
+    const broken = openDatabase(loginAs("sumdoor_api", "not-the-password"));
     try {
       const env = { SUPABASE_URL: "http://127.0.0.1:1", INTERNAL_API_KEY: "the-key" };
       const brokenApp = createApp({ database: broken, env, router: fixture });

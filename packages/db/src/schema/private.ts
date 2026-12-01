@@ -57,7 +57,7 @@ export const apiKeysInPrivate = privateSchema.table("api_keys", {
   userId: uuid("user_id").notNull(),
   name: text("name").notNull(),
   hash: text("hash").notNull(),
-  prefix: text("prefix").notNull().default(sql`'nech_pat_'::text`),
+  prefix: text("prefix").notNull().default(sql`'sumdoor_pat_'::text`),
   hint: text("hint").notNull(),
   scopes: text("scopes").array().notNull(),
   disabledTools: text("disabled_tools").array().notNull().default(sql`'{}'::text[]`),

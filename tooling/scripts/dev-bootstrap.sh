@@ -6,7 +6,7 @@ root=$(pwd -P)
 logs=.cache/dev-bootstrap
 api=http://localhost:3502
 dashboard=http://localhost:3501
-owner=owner@nech.localhost
+owner=owner@sumdoor.localhost
 
 refuse() {
   printf 'dev-bootstrap refused, nothing started: %s\n' "$1" >&2
@@ -38,9 +38,9 @@ start() {
   (cd "apps/$app" && nohup bun run dev </dev/null >"$root/$logs/$app.log" 2>&1 &)
 }
 
-lane=$(sed -n 's/^NECH_STACK_LANE=//p' .env 2>/dev/null || true)
+lane=$(sed -n 's/^SUMDOOR_STACK_LANE=//p' .env 2>/dev/null || true)
 [ -z "$lane" ] ||
-  refuse ".env belongs to lane $lane (NECH_STACK_LANE=$lane), and dev-bootstrap runs only the shared default stack; move .env aside first"
+  refuse ".env belongs to lane $lane (SUMDOOR_STACK_LANE=$lane), and dev-bootstrap runs only the shared default stack; move .env aside first"
 for tool in git supabase bun curl; do
   command -v "$tool" >/dev/null 2>&1 || refuse "$tool is not installed"
 done
@@ -91,7 +91,7 @@ sign_in=$(SUPABASE_URL=$(value API_URL) SUPABASE_SECRET_KEY=$(value SECRET_KEY) 
 db=$(value DB_URL)
 db=${db#*@}
 cat <<EOF
-default stack · project nech
+default stack · project sumdoor
   dashboard  $dashboard
   sign-in    $sign_in
   api        $api

@@ -1,7 +1,7 @@
-import type { Db } from "@nech/db/queries/db";
-import type { DomainEvent, JsonObject } from "@nech/db/queries/events";
-import { activities, spaces } from "@nech/db/schema";
-import type { ActivityBand, ActivityDoor } from "@nech/db/vocabularies";
+import type { Db } from "@sumdoor/db/queries/db";
+import type { DomainEvent, JsonObject } from "@sumdoor/db/queries/events";
+import { activities, spaces } from "@sumdoor/db/schema";
+import type { ActivityBand, ActivityDoor } from "@sumdoor/db/vocabularies";
 import { eq, sql } from "drizzle-orm";
 import {
   type ActivitySpec,

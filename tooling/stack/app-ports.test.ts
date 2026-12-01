@@ -30,16 +30,16 @@ const ENVS = [
   { name: "lane a's .env", text: laneEnvText(), ports: LANE },
   { name: "the default stack's .env", text: EXAMPLE, ports: SHARED },
 ] as const;
-const CASES = (["website", "dashboard"] as const).flatMap((app) =>
+const CASES = (["website", "dashboard", "docs"] as const).flatMap((app) =>
   (["dev", "start"] as const).flatMap((script) =>
     ENVS.map((env) => ({ app, script, env: env.name, text: env.text, port: env.ports[app] })),
   ),
 );
 
-describe("the dev and start scripts of the two Next apps", () => {
+describe("the dev and start scripts of the three Next apps [control:V-docs-port]", () => {
   let dir: string;
   beforeEach(() => {
-    dir = realpathSync(mkdtempSync(join(tmpdir(), "nech-app-ports-")));
+    dir = realpathSync(mkdtempSync(join(tmpdir(), "sumdoor-app-ports-")));
     mkdirSync(join(dir, "bin"));
     writeFileSync(join(dir, "bin/next"), FAKE_NEXT);
     chmodSync(join(dir, "bin/next"), 0o755);

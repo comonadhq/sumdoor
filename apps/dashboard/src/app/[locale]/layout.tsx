@@ -1,11 +1,12 @@
-import "@nech/ui/globals.css";
-import { enGB, messageStrictness, selectClientMessages } from "@nech/i18n";
+import "@sumdoor/ui/globals.css";
+import { enGB, messageStrictness, selectClientMessages } from "@sumdoor/i18n";
 import { GeistMono } from "geist/font/mono";
 import { GeistSans } from "geist/font/sans";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ThemeProvider } from "next-themes";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
+import { DashboardPostHogProvider } from "../../components/analytics/posthog-provider";
 import { I18nClientProvider } from "../../i18n/client-provider";
 import { LOCALE } from "../../locale";
 
@@ -60,6 +61,7 @@ export default async function LocaleLayout({ children, params }: LayoutProps<"/[
         >
           <NuqsAdapter>
             <I18nClientProvider locale={locale} messages={clientMessages} strict={strict}>
+              <DashboardPostHogProvider />
               {children}
             </I18nClientProvider>
           </NuqsAdapter>

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test";
-import { LOOKUP_TTL_MS } from "@nech/cache";
+import { LOOKUP_TTL_MS } from "@sumdoor/cache";
 import { type SQL, sql } from "drizzle-orm";
 import {
   CompactSign,
@@ -89,7 +89,7 @@ async function removeFixtures() {
 type FixtureTimes = { readonly revokedAt?: SQL; readonly expiresAt?: SQL };
 
 async function mintKey(label: string, times: FixtureTimes): Promise<string> {
-  const token = `nech_pat_resolve${label}${crypto.randomUUID().replaceAll("-", "")}`;
+  const token = `sumdoor_pat_resolve${label}${crypto.randomUUID().replaceAll("-", "")}`;
   await asServiceRole(
     database,
     sql`insert into private.api_keys (space_id, user_id, name, hash, hint, scopes, revoked_at, expires_at)
@@ -101,7 +101,7 @@ async function mintKey(label: string, times: FixtureTimes): Promise<string> {
 }
 
 async function mintToken(label: string, times: FixtureTimes): Promise<string> {
-  const token = `nech_at_resolve${label}${crypto.randomUUID().replaceAll("-", "")}`;
+  const token = `sumdoor_at_resolve${label}${crypto.randomUUID().replaceAll("-", "")}`;
   await asServiceRole(
     database,
     sql`insert into private.oauth_tokens (token_hash, refresh_token_hash, client_id, user_id,
@@ -274,7 +274,7 @@ describe("a Supabase JWT (eyJ…)", () => {
   });
 });
 
-describe("an API key (nech_pat_…)", () => {
+describe("an API key (sumdoor_pat_…)", () => {
   test("the seeded pat-read key resolves to its owner, Space and stored scopes", async () => {
     const { resolve } = createPrincipalResolver({ database, jwks: null });
     const row = await keyRow("pat-read");
@@ -378,7 +378,7 @@ describe("an API key (nech_pat_…)", () => {
   });
 });
 
-describe("an OAuth token (nech_at_…)", () => {
+describe("an OAuth token (sumdoor_at_…)", () => {
   test("an unrevoked, unexpired token resolves to its User, Space, client, scopes and resource", async () => {
     const { resolve } = createPrincipalResolver({ database, jwks: null });
 
@@ -407,13 +407,13 @@ describe("an OAuth token (nech_at_…)", () => {
 
 describe("an opaque bearer that does not resolve", () => {
   test.each<[string, () => string]>([
-    ["an unknown API key", () => "nech_pat_neverMintedAnywhere0000000000000000000000"],
+    ["an unknown API key", () => "sumdoor_pat_neverMintedAnywhere0000000000000000000000"],
     ["a revoked API key", () => fixtures.revokedKey],
     ["an expired API key", () => fixtures.expiredKey],
-    ["an unknown OAuth token", () => "nech_at_neverIssuedAnywhere00000000000000000000000"],
+    ["an unknown OAuth token", () => "sumdoor_at_neverIssuedAnywhere00000000000000000000000"],
     ["an expired OAuth token", () => fixtures.expiredToken],
     ["a revoked OAuth token", () => fixtures.revokedToken],
-    ["a bearer with no known prefix", () => SEED_PAT_READ.replace("nech_pat_", "nech_key_")],
+    ["a bearer with no known prefix", () => SEED_PAT_READ.replace("sumdoor_pat_", "sumdoor_key_")],
   ])("%s resolves to no principal", async (_case, token) => {
     const { resolve } = createPrincipalResolver({ database, jwks: null });
 

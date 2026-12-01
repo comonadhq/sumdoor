@@ -7,7 +7,7 @@ import { computeS256Challenge } from "../utils/pkce";
 import { asServiceRole, OWNER_ID, openDatabase, serveJwks, type TestJwks } from "./harness";
 
 const database = openDatabase();
-const CLIENT_ID = `nech_client_rot_${crypto.randomUUID().slice(0, 8)}`;
+const CLIENT_ID = `sumdoor_client_rot_${crypto.randomUUID().slice(0, 8)}`;
 const REDIRECT_URI = "https://claude.ai/api/mcp/auth_callback";
 const VERIFIER = "rotation_verifier_abcdefghijklmnopqrstuvwxyz_0123456789";
 const CHALLENGE = computeS256Challenge(VERIFIER);

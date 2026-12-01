@@ -6,14 +6,14 @@ function fail(message: string): never {
   process.exit(1);
 }
 
-const raw = process.env.NECH_STACK_LANE;
+const raw = process.env.SUMDOOR_STACK_LANE;
 let lane: Lane | undefined;
 if (raw !== undefined) {
   const parsed = parseLane(raw);
-  if (!parsed.ok) fail(`NECH_STACK_LANE must be one of ${LANES.join(", ")}.`);
+  if (!parsed.ok) fail(`SUMDOOR_STACK_LANE must be one of ${LANES.join(", ")}.`);
   lane = parsed.lane;
 } else if (process.env.CI !== "true") {
-  fail("NECH_STACK_LANE is missing outside CI. Run bun run stack:new <lane>.");
+  fail("SUMDOOR_STACK_LANE is missing outside CI. Run bun run stack:new <lane>.");
 }
 
 const cwd = join(process.cwd(), "packages/supabase");

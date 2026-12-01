@@ -4,7 +4,7 @@
 - **Date:** 2026-10-08
 - **Deciders:** Alex (owner)
 - **Implements:** D29 (pending shown, edits migrate to posted), D43/D45 (CSV first, then banks over the same months), D65 (replayable runtime: two-step cursors, `import_batches.undone_at`); binding corrections — identity, I4b, I18, I19, I20, dedup tiers, pending carry-over
-- **Amended:** 2026-10-08 by DZ-72 — Context evidence restated as Provider contracts and Nech's own constraints; no decision changed; 2026-10-08 by DZ-81 — the erasure of a whole Space is the one exception to "never deleted" (§D7, Consequences)
+- **Amended:** 2026-10-08 by DZ-72 — Context evidence restated as Provider contracts and Sumdoor's own constraints; no decision changed; 2026-10-08 by DZ-81 — the erasure of a whole Space is the one exception to "never deleted" (§D7, Consequences)
 - **Amended:** 2026-11-01 by DZ-91 — same-id Provider modifications preserve I1 and I5 through the compatibility prerequisite T40 before B09/S3 and S5.
 - **Amended by:** 0022 (DZ-81) — the erasure exception to "never deleted" (§D7)
 - **Builds on:** 0003 (minor units), 0004 D5 (several Connections per Institution), 0008 (providers), 0012 (`effective_date`, FX re-snapshot)

@@ -53,7 +53,7 @@ create policy account_balances_daily_delete_own on public.account_balances_daily
   using (space_id in (select private.space_ids_for_user()));
 
 revoke all on table public.account_balances_daily from public, anon;
-grant select, insert, update, delete on table public.account_balances_daily to authenticated, nech_service, nech_jobs;
+grant select, insert, update, delete on table public.account_balances_daily to authenticated, sumdoor_service, sumdoor_jobs;
 
 create trigger account_balances_daily_broadcast
   after insert or update or delete on public.account_balances_daily
@@ -110,7 +110,7 @@ create policy valuations_delete_own on public.valuations
   using (space_id in (select private.space_ids_for_user()));
 
 revoke all on table public.valuations from public, anon;
-grant select, insert, update, delete on table public.valuations to authenticated, nech_service, nech_jobs;
+grant select, insert, update, delete on table public.valuations to authenticated, sumdoor_service, sumdoor_jobs;
 
 create trigger valuations_broadcast
   after insert or update or delete on public.valuations

@@ -234,13 +234,13 @@ describe("/openapi.json and the reference", () => {
 
   test.each([
     [
-      "names NECH_API_URL as its server, trimmed",
+      "names SUMDOOR_API_URL as its server, trimmed",
       " https://api.example.test ",
       "https://api.example.test",
     ],
-    ["names the local API when NECH_API_URL is blank", " ", "http://localhost:3502"],
+    ["names the local API when SUMDOOR_API_URL is blank", " ", "http://localhost:3502"],
   ])("/openapi.json %s", async (_case, url, server) => {
-    const served = createApp({ database, env: { NECH_API_URL: url }, router: fixtureRouter });
+    const served = createApp({ database, env: { SUMDOOR_API_URL: url }, router: fixtureRouter });
     const { servers } = SERVERS.parse(await (await served.request("/openapi.json")).json());
 
     expect(servers).toEqual([{ url: server }]);

@@ -67,15 +67,15 @@ const CODE: CSSProperties = {
 
 const THEME_CSS = `
 :root { color-scheme: light dark; supported-color-schemes: light dark; }
-.nech-body { background-color: ${EMAIL_BRAND.light.background}; color: ${EMAIL_BRAND.light.foreground}; }
-.nech-header { border-bottom-color: ${EMAIL_BRAND.light.border}; }
-.nech-wordmark { color: ${EMAIL_BRAND.light.foreground}; }
-.nech-mark { border-color: ${EMAIL_BRAND.light.border}; background-color: ${EMAIL_BRAND.light.background}; }
+.sumdoor-body { background-color: ${EMAIL_BRAND.light.background}; color: ${EMAIL_BRAND.light.foreground}; }
+.sumdoor-header { border-bottom-color: ${EMAIL_BRAND.light.border}; }
+.sumdoor-wordmark { color: ${EMAIL_BRAND.light.foreground}; }
+.sumdoor-mark { border-color: ${EMAIL_BRAND.light.border}; background-color: ${EMAIL_BRAND.light.background}; }
 @media (prefers-color-scheme: dark) {
-  .nech-body { background-color: ${EMAIL_BRAND.dark.background}; color: ${EMAIL_BRAND.dark.foreground}; }
-  .nech-header { border-bottom-color: ${EMAIL_BRAND.dark.border}; }
-  .nech-wordmark { color: ${EMAIL_BRAND.dark.foreground}; }
-  .nech-mark { border-color: ${EMAIL_BRAND.dark.border}; background-color: ${EMAIL_BRAND.light.background}; }
+  .sumdoor-body { background-color: ${EMAIL_BRAND.dark.background}; color: ${EMAIL_BRAND.dark.foreground}; }
+  .sumdoor-header { border-bottom-color: ${EMAIL_BRAND.dark.border}; }
+  .sumdoor-wordmark { color: ${EMAIL_BRAND.dark.foreground}; }
+  .sumdoor-mark { border-color: ${EMAIL_BRAND.dark.border}; background-color: ${EMAIL_BRAND.light.background}; }
 }
 `.trim();
 
@@ -94,21 +94,21 @@ export function Layout({
         <meta name="supported-color-schemes" content="light dark" />
         <style>{THEME_CSS}</style>
       </head>
-      <body className="nech-body" style={BODY}>
+      <body className="sumdoor-body" style={BODY}>
         <div data-skip-in-text="true" style={HIDDEN}>{`${preview}${PREVIEW_PADDING}`}</div>
         <div style={CONTAINER}>
-          <div data-skip-in-text="true" className="nech-header" style={HEADER}>
+          <div data-skip-in-text="true" className="sumdoor-header" style={HEADER}>
             <img
               src={EMAIL_MARK_1X_DATA_URI}
               srcSet={`${EMAIL_MARK_1X_DATA_URI} 1x, ${EMAIL_MARK_2X_DATA_URI} 2x`}
               alt={EMAIL_MARK_ALT}
               width={EMAIL_MARK_WIDTH}
               height={EMAIL_MARK_HEIGHT}
-              className="nech-mark"
+              className="sumdoor-mark"
               style={MARK_IMG}
             />
-            <span className="nech-wordmark" style={WORDMARK}>
-              nech
+            <span className="sumdoor-wordmark" style={WORDMARK}>
+              sumdoor
             </span>
           </div>
           {children}

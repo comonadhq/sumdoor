@@ -1,9 +1,9 @@
-// Test database entry point (`DATABASE_URL`, else default stack `nech_api`).
-// Role-scoped query tests use `roles.ts`; loopback owner-login tests (`ANALYZE`) use `owner.ts`.
+// Default stack `sumdoor_api` fallback when `DATABASE_URL` is unset (ADR 0009 D4).
+// Role-scoped tests use `roles.ts`; local loopback `ANALYZE` tests use `owner.ts`.
 import postgres from "postgres";
 
 export const DATABASE_URL =
-  process.env.DATABASE_URL ?? "postgresql://nech_api:nech_api@127.0.0.1:54822/postgres";
+  process.env.DATABASE_URL ?? "postgresql://sumdoor_api:sumdoor_api@127.0.0.1:54822/postgres";
 
 /** A one-connection client (temporary tables live on one session), checked before any test runs. */
 export async function connect(): Promise<postgres.Sql> {

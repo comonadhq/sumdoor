@@ -16,8 +16,8 @@ Verified today:
 
 | Fact | Where | Consequence |
 |---|---|---|
-| ADR 0001 D4 passes an unlisted licence only with an `EXCEPTIONS` row "approved by the owner in review" | `docs/adr/0001-nech-is-original-code-with-no-upstream.md:62` | the approver is what this record changes |
-| ADR 0001 carries `Landed: in part · B01 — §D1` from B01/S1 | `docs/adr/0001-nech-is-original-code-with-no-upstream.md:11` | ADR 0010 D6 allows an in-place rewrite only for a record no session has built, so the change is this record |
+| ADR 0001 D4 passes an unlisted licence only with an `EXCEPTIONS` row "approved by the owner in review" | `docs/adr/0001-sumdoor-is-original-code-with-no-upstream.md:62` | the approver is what this record changes |
+| ADR 0001 carries `Landed: in part · B01 — §D1` from B01/S1 | `docs/adr/0001-sumdoor-is-original-code-with-no-upstream.md:11` | ADR 0010 D6 allows an in-place rewrite only for a record no session has built, so the change is this record |
 | DZ-87: the owner does not review PRs; every PR runs `pr-review-hardening` and posts a `## Hardening <n>` comment per iteration | `docs/product/decision-log.md:99` | an owner read would never come |
 | B01/S2 (PR #238) landed the `caniuse-lite` (`CC-BY-4.0`) `EXCEPTIONS` row before this record: that PR's review under owner delegation accepted it under ADR 0001 D4 as it then read, and none of that PR's `## Hardening <n>` comments names it | `EXCEPTIONS` in `tooling/licenses.ts`, `docs/product/blocks/B01.md:98` and PR #238's comments, read 2026-10-10 | the row predates this record and stands as accepted there (§D1); the first row approved under this record is the next one a PR adds |
 

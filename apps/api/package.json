@@ -1,5 +1,5 @@
 {
-  "name": "@nech/api",
+  "name": "@sumdoor/api",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -24,21 +24,24 @@
     "tools:snapshot": "bun src/mcp/tools-snapshot.ts"
   },
   "dependencies": {
-    "@nech/cache": "workspace:*",
-    "@nech/db": "workspace:*",
-    "@nech/jobs": "workspace:*",
-    "@nech/ledger": "workspace:*",
-    "@nech/mcp": "workspace:*",
-    "@nech/permissions": "workspace:*",
+    "@sumdoor/cache": "workspace:*",
+    "@sumdoor/db": "workspace:*",
+    "@sumdoor/health": "workspace:*",
+    "@sumdoor/jobs": "workspace:*",
+    "@sumdoor/ledger": "workspace:*",
+    "@sumdoor/mcp": "workspace:*",
+    "@sumdoor/permissions": "workspace:*",
+    "@sentry/bun": "catalog:",
     "@trpc/server": "catalog:",
     "drizzle-orm": "catalog:",
     "hono": "catalog:",
     "jose": "catalog:",
+    "pino": "catalog:",
     "superjson": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@nech/tsconfig": "workspace:*",
+    "@sumdoor/tsconfig": "workspace:*",
     "@scalar/openapi-parser": "0.29.19",
     "@types/bun": "catalog:",
     "typescript": "catalog:"

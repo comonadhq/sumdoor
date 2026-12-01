@@ -20,6 +20,7 @@ import {
   Loader2Icon as LucideLoader2,
   LogOutIcon as LucideLogOut,
   MenuIcon as LucideMenu,
+  MinusIcon as LucideMinus,
   MonitorIcon as LucideMonitor,
   MoonIcon as LucideMoon,
   OctagonXIcon as LucideOctagonX,
@@ -72,6 +73,7 @@ export const LandmarkIcon = icon(LucideLandmark);
 export const Loader2Icon = icon(LucideLoader2);
 export const LogOutIcon = icon(LucideLogOut);
 export const MenuIcon = icon(LucideMenu);
+export const MinusIcon = icon(LucideMinus);
 export const MonitorIcon = icon(LucideMonitor);
 export const MoonIcon = icon(LucideMoon);
 export const OctagonXIcon = icon(LucideOctagonX);

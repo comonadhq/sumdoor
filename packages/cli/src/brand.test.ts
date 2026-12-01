@@ -3,10 +3,10 @@ import { CLI_WORDMARK, formatBanner } from "./brand";
 import { formatBanner as formatBannerFromUi } from "./ui/banner";
 
 describe("CLI brand banner (DZ-90) [control:brand-cli]", () => {
-  test("prints plain lowercase nech with no ANSI escapes on an interactive TTY", () => {
+  test("prints plain lowercase sumdoor with no ANSI escapes on an interactive TTY", () => {
     const out = formatBanner({ json: false, isTTY: true });
     expect(out).toBe(`${CLI_WORDMARK}\n`);
-    expect(out).toBe("nech\n");
+    expect(out).toBe("sumdoor\n");
     expect(out.includes("\u001b")).toBe(false);
     expect(formatBannerFromUi({ json: false, isTTY: true })).toBe(out);
   });

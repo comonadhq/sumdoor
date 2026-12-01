@@ -1,8 +1,8 @@
 "use client";
 
-import type { Scope } from "@nech/permissions/scopes";
-import { Button } from "@nech/ui/components/button";
-import { Checkbox } from "@nech/ui/components/checkbox";
+import type { Scope } from "@sumdoor/permissions/scopes";
+import { Button } from "@sumdoor/ui/components/button";
+import { Checkbox } from "@sumdoor/ui/components/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -10,14 +10,21 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@nech/ui/components/dialog";
-import { EmptyState } from "@nech/ui/components/empty-state";
-import { Input } from "@nech/ui/components/input";
-import { Label } from "@nech/ui/components/label";
-import { RadioGroup, RadioGroupItem } from "@nech/ui/components/radio-group";
-import { Separator } from "@nech/ui/components/separator";
-import { StatusChip } from "@nech/ui/components/status-chip";
-import { cn, focusRing } from "@nech/ui/lib/utils";
+} from "@sumdoor/ui/components/dialog";
+import { EmptyState } from "@sumdoor/ui/components/empty-state";
+import { Input } from "@sumdoor/ui/components/input";
+import { Label } from "@sumdoor/ui/components/label";
+import { RadioGroup, RadioGroupItem } from "@sumdoor/ui/components/radio-group";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from "@sumdoor/ui/components/select";
+import { Separator } from "@sumdoor/ui/components/separator";
+import { StatusChip } from "@sumdoor/ui/components/status-chip";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
@@ -109,6 +116,15 @@ export function DeveloperSettings({ sessionAal }: { readonly sessionAal: "aal1" 
   const selectedScopes = useMemo(
     () => scopesForSelection(scopePreset, customScopes),
     [customScopes, scopePreset],
+  );
+  const expiryItems = useMemo(
+    () => [
+      { value: "never", label: t("apiKeys.expiryNever") },
+      { value: "30d", label: t("apiKeys.expiry30d") },
+      { value: "90d", label: t("apiKeys.expiry90d") },
+      { value: "365d", label: t("apiKeys.expiry365d") },
+    ],
+    [t],
   );
 
   function resetCreateForm() {
@@ -236,7 +252,7 @@ export function DeveloperSettings({ sessionAal }: { readonly sessionAal: "aal1" 
             type="button"
             variant="outline"
             size="sm"
-            data-slot="developer-aal2-setup-trigger"
+            data-testid="developer-aal2-setup-trigger"
             onClick={() => setMfaOpen(true)}
           >
             {t("mfa.setupAction")}
@@ -273,7 +289,7 @@ export function DeveloperSettings({ sessionAal }: { readonly sessionAal: "aal1" 
             type="button"
             size="sm"
             disabled={!isAal2}
-            data-slot="create-api-key-trigger"
+            data-testid="create-api-key-trigger"
             onClick={() => {
               resetCreateForm();
               setCreateOpen(true);
@@ -370,7 +386,7 @@ export function DeveloperSettings({ sessionAal }: { readonly sessionAal: "aal1" 
                             variant="outline"
                             size="sm"
                             disabled={!isAal2}
-                            data-slot="revoke-api-key-trigger"
+                            data-testid="revoke-api-key-trigger"
                             onClick={() => setPendingKeyRevoke({ id: key.id, name: key.name })}
                           >
                             {t("apiKeys.revokeAction")}
@@ -437,7 +453,7 @@ export function DeveloperSettings({ sessionAal }: { readonly sessionAal: "aal1" 
                         variant="outline"
                         size="sm"
                         disabled={!isAal2}
-                        data-slot="revoke-oauth-client-trigger"
+                        data-testid="revoke-oauth-client-trigger"
                         onClick={() =>
                           setPendingClientRevoke({
                             clientId: client.clientId,
@@ -578,26 +594,27 @@ export function DeveloperSettings({ sessionAal }: { readonly sessionAal: "aal1" 
             ) : null}
 
             <div className="space-y-1.5">
-              <Label htmlFor="api-key-expiry">{t("apiKeys.expiryLabel")}</Label>
-              <select
-                id="api-key-expiry"
+              <Select
+                items={expiryItems}
                 value={expiryPreset}
-                onChange={(event) => {
-                  const val = event.target.value;
+                onValueChange={(val) => {
                   if (val === "never" || val === "30d" || val === "90d" || val === "365d") {
                     setExpiryPreset(val);
                   }
                 }}
-                className={cn(
-                  "h-9 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground",
-                  focusRing,
-                )}
               >
-                <option value="never">{t("apiKeys.expiryNever")}</option>
-                <option value="30d">{t("apiKeys.expiry30d")}</option>
-                <option value="90d">{t("apiKeys.expiry90d")}</option>
-                <option value="365d">{t("apiKeys.expiry365d")}</option>
-              </select>
+                <SelectLabel>{t("apiKeys.expiryLabel")}</SelectLabel>
+                <SelectTrigger id="api-key-expiry" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {expiryItems.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                      {item.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
 
             {createError !== null ? (
@@ -617,7 +634,7 @@ export function DeveloperSettings({ sessionAal }: { readonly sessionAal: "aal1" 
                   selectedScopes.length === 0 ||
                   createKeyMutation.isPending
                 }
-                data-slot="create-api-key-submit"
+                data-testid="create-api-key-submit"
               >
                 {createKeyMutation.isPending
                   ? t("apiKeys.createCreating")
@@ -649,7 +666,7 @@ export function DeveloperSettings({ sessionAal }: { readonly sessionAal: "aal1" 
               <Input
                 ref={secretInputRef}
                 id="created-api-key-secret"
-                data-slot="created-api-key-secret"
+                data-testid="created-api-key-secret"
                 readOnly
                 value={createdSecret ?? ""}
                 className="font-mono text-xs"
@@ -670,7 +687,7 @@ export function DeveloperSettings({ sessionAal }: { readonly sessionAal: "aal1" 
           <DialogFooter>
             <Button
               type="button"
-              data-slot="created-api-key-done"
+              data-testid="created-api-key-done"
               onClick={() => {
                 setCreatedSecret(null);
                 setCopyState("idle");
@@ -709,7 +726,7 @@ export function DeveloperSettings({ sessionAal }: { readonly sessionAal: "aal1" 
               type="button"
               variant="destructive"
               disabled={revokeKeyMutation.isPending}
-              data-slot="confirm-revoke-api-key"
+              data-testid="confirm-revoke-api-key"
               onClick={handleConfirmRevokeKey}
             >
               {revokeKeyMutation.isPending
@@ -747,7 +764,7 @@ export function DeveloperSettings({ sessionAal }: { readonly sessionAal: "aal1" 
               type="button"
               variant="destructive"
               disabled={revokeClientMutation.isPending}
-              data-slot="confirm-revoke-oauth-client"
+              data-testid="confirm-revoke-oauth-client"
               onClick={handleConfirmRevokeClient}
             >
               {revokeClientMutation.isPending

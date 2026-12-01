@@ -1,7 +1,8 @@
 "use client";
 
-import { Button } from "@nech/ui/components/button";
-import { Input } from "@nech/ui/components/input";
+import { Button } from "@sumdoor/ui/components/button";
+import { Input } from "@sumdoor/ui/components/input";
+import { Label } from "@sumdoor/ui/components/label";
 import { useTranslations } from "next-intl";
 
 export function AssistantInput() {
@@ -17,9 +18,9 @@ export function AssistantInput() {
         onSubmit={(event) => event.preventDefault()}
         className="mx-auto flex w-full max-w-6xl items-center gap-2 rounded-md border border-border bg-card p-2"
       >
-        <label htmlFor="assistant-home-input" className="sr-only">
+        <Label htmlFor="assistant-home-input" className="sr-only">
           {t("assistantHeading")}
-        </label>
+        </Label>
         <Input
           id="assistant-home-input"
           type="text"

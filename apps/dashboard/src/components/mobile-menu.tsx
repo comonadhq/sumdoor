@@ -1,9 +1,9 @@
 "use client";
 
-import { Lockup } from "@nech/ui/brand";
-import { Button } from "@nech/ui/components/button";
-import { MenuIcon } from "@nech/ui/components/icons";
-import { ScrollArea } from "@nech/ui/components/scroll-area";
+import { Lockup } from "@sumdoor/ui/brand";
+import { buttonVariants } from "@sumdoor/ui/components/button";
+import { MenuIcon } from "@sumdoor/ui/components/icons";
+import { ScrollArea } from "@sumdoor/ui/components/scroll-area";
 import {
   Sheet,
   SheetContent,
@@ -11,7 +11,7 @@ import {
   SheetHeader,
   SheetTitle,
   SheetTrigger,
-} from "@nech/ui/components/sheet";
+} from "@sumdoor/ui/components/sheet";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { MainMenu } from "./main-menu";
@@ -22,19 +22,15 @@ export function MobileMenu() {
 
   return (
     <div className="md:hidden">
-      <Sheet open={open} onOpenChange={setOpen}>
-        <SheetTrigger asChild>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label={t("ui.openNavigation")}
-            data-slot="mobile-menu-trigger"
-          >
-            <MenuIcon size="nav" aria-hidden="true" />
-          </Button>
+      <Sheet side="left" open={open} onOpenChange={setOpen}>
+        <SheetTrigger
+          aria-label={t("ui.openNavigation")}
+          data-testid="mobile-menu-trigger"
+          className={buttonVariants({ variant: "ghost", size: "icon" })}
+        >
+          <MenuIcon size="nav" aria-hidden="true" />
         </SheetTrigger>
-        <SheetContent side="left" className="w-72 p-0">
+        <SheetContent className="w-72 p-0">
           <SheetHeader className="flex h-header justify-center border-b border-border px-4">
             <SheetTitle className="flex items-center">
               <Lockup />

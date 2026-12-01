@@ -1,6 +1,12 @@
-import type { Database } from "@nech/db";
+import type { Database } from "@sumdoor/db";
 import { Hono } from "hono";
-import { RATE_WINDOW_MS, REST_CALLS_PER_WINDOW, rateLimit } from "../api/rate-limit";
+import {
+  ADDRESS_CALLS_PER_WINDOW,
+  addressRateLimit,
+  RATE_WINDOW_MS,
+  REST_CALLS_PER_WINDOW,
+  rateLimit,
+} from "../api/rate-limit";
 import type { Door } from "../api/registry";
 import type { PrincipalResolver } from "../api/resolve-principal";
 import { openApiDocument } from "../api/translate";
@@ -18,7 +24,7 @@ const REFERENCE_PAGE = `<!doctype html>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Nech API</title>
+    <title>Sumdoor API</title>
   </head>
   <body>
     <div id="app"></div>
@@ -34,15 +40,18 @@ export function restRouter(deps: {
   readonly doors: readonly Door[];
   readonly resolve: PrincipalResolver;
   readonly serverUrl: string;
+  readonly now?: () => number;
 }) {
   const document = openApiDocument(deps.doors, deps.serverUrl);
+  const clock = deps.now ?? Date.now;
   return new Hono<{ Variables: AuthVariables }>()
     .get("/", (c) => c.html(REFERENCE_PAGE))
     .get("/openapi.json", (c) => c.json(document))
-    .use("/v1/*", bearerAuth(deps.resolve, { serverUrl: deps.serverUrl }))
     .use(
       "/v1/*",
-      rateLimit({ limit: REST_CALLS_PER_WINDOW, windowMs: RATE_WINDOW_MS, now: Date.now }),
+      addressRateLimit({ limit: ADDRESS_CALLS_PER_WINDOW, windowMs: RATE_WINDOW_MS, now: clock }),
     )
+    .use("/v1/*", bearerAuth(deps.resolve, { serverUrl: deps.serverUrl }))
+    .use("/v1/*", rateLimit({ limit: REST_CALLS_PER_WINDOW, windowMs: RATE_WINDOW_MS, now: clock }))
     .route("/v1", v1Routes(deps));
 }

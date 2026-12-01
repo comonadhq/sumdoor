@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { createDatabase, type Database, fxRates } from "@nech/db";
-import { jobIsoDate, jobUuid, type TaskDescriptor } from "@nech/jobs";
+import { createDatabase, type Database, fxRates } from "@sumdoor/db";
+import { jobIsoDate, jobUuid, type TaskDescriptor } from "@sumdoor/jobs";
 import { TRPCError } from "@trpc/server";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
@@ -31,7 +31,7 @@ import {
 } from "./dispatch";
 import type { InlineBodyEntry } from "./inline-bodies";
 
-const JOBS_DATABASE_URL = loginAs("nech_jobs", "nech_jobs");
+const JOBS_DATABASE_URL = loginAs("sumdoor_jobs", "sumdoor_jobs");
 
 const datePayload = z.object({ date: jobIsoDate() });
 const entityPayload = z.object({ entityId: jobUuid() });
@@ -402,7 +402,7 @@ describe("[control:B04-JOBS-DISPATCH] job dispatcher routing, commit windows, id
         env: {
           NODE_ENV: "production",
           INTERNAL_API_KEY: "   ",
-          SUPABASE_URL: "https://auth.nech.ai",
+          SUPABASE_URL: "https://auth.sumdoor.com",
         },
         router: router({}),
       });
@@ -653,7 +653,7 @@ describe("[control:B04-JOBS-DISPATCH] job dispatcher routing, commit windows, id
 });
 
 describe("[control:T30-EXPLICIT-TX] transactionMode: 'explicit' producer controls (ADR 0005 D1 amendment, T30 #301)", () => {
-  test("starts without ambient tx, runs callback as nech_service, rolls back cleanly, and rejects planted ctx.callApi before API starts", async () => {
+  test("starts without ambient tx, runs callback as sumdoor_service, rolls back cleanly, and rejects planted ctx.callApi before API starts", async () => {
     let apiInvocations = 0;
     const observedRoles: string[] = [];
     const customDescriptors = {
@@ -746,7 +746,7 @@ describe("[control:T30-EXPLICIT-TX] transactionMode: 'explicit' producer control
       batchId: "11111111-1111-4111-8111-111111111111",
     });
     expect(apiInvocations).toBe(1);
-    expect(observedRoles).toEqual(["nech_service"]);
+    expect(observedRoles).toEqual(["sumdoor_service"]);
   });
 
   test("8 concurrent inline explicit bodies complete at configured API pool max=8 while making nested DB-backed callApi reads", async () => {
@@ -892,7 +892,7 @@ describe("[control:T30-EXPLICIT-TX] transactionMode: 'explicit' producer control
       const jobPromise = (async () => {
         await ctx.withTransaction(async (tx) => {
           const [row] = await tx.execute(sql`select current_user as role`);
-          expect(row?.role).toBe("nech_jobs");
+          expect(row?.role).toBe("sumdoor_jobs");
         });
         let privateErr: unknown;
         try {

@@ -4,7 +4,7 @@ Source: B05/S3, issue #198, ADR 0011 D3 and D4, ADR 0009 D2, DZ-77, DZ-78, DZ-81
 Authority: ADR 0010 D4 permits building integrated Proposed decisions.
 
 The Agentic and Access contexts own OAuth 2.1 client registration, authorization code issuance, PKCE S256 token exchange, refresh rotation, revocation, discovery metadata, and bearer 401 challenges.
-All credential reads and writes run inside `nech_service` transactions against `private.oauth_*` with no schema migration in B05.
+All credential reads and writes run inside `sumdoor_service` transactions against `private.oauth_*` with no schema migration in B05.
 
 Objects: RedirectUri, Origin, PkcePair, OAuthCode, OAuthTokenPair, ChallengeHeader.
 Arrows: `isAllowedRedirectUri` classifies redirect URIs against the allowlist; `verifyPkceS256` verifies PKCE S256 verifiers against S256 challenges; `bearerChallenge` formats the 401 `WWW-Authenticate` header.
@@ -19,7 +19,7 @@ A per-grant `family_id` column was not added because ADR 0011 fixes zero schema 
 [criterion:OA-dcr] Register public DCR clients with allowlisted redirect URIs, grantable scopes, and 10/min per-IP rate limiting.
 [criterion:OA-allowlist] Refuse non-allowlisted redirect URIs and foreign or null Origins across `/oauth/*`.
 [criterion:OA-onboard] Refuse Allow on `POST /oauth/authorize` with 409 `onboarding_incomplete` until `users.onboarded_at` is set.
-[criterion:OA-pkce] Enforce PKCE S256 only, mint scoped `nech_at_` and `nech_rt_` tokens, and isolate Spaces across Users.
+[criterion:OA-pkce] Enforce PKCE S256 only, mint scoped `sumdoor_at_` and `sumdoor_rt_` tokens, and isolate Spaces across Users.
 [criterion:OA-preset] Expand preset scopes (`read`, `all`) to concrete grantable scopes and exclude non-grantable admin and deletion scopes.
 [criterion:OA-replay] Revoke active grant tokens and evict the principal cache immediately on authorization-code replay.
 [criterion:OA-rotate] Rotate refresh tokens on use, evict the superseded token, and revoke all active grant tokens on rotated refresh-token reuse.

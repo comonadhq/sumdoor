@@ -1,15 +1,15 @@
 # NOTICE.md — ownership and third-party notices
 
-**What:** who owns Nech, the notices its dependencies, data sources and suppliers require, the logo and trademark non-affiliation notice, and the licence policy that keeps copyleft out. **Why:** Nech is a closed, commercial, hosted product (D9) written to its own specifications with no upstream (ADR 0001 D1); the only third-party terms it carries are those of what it declares, and a session adding a dependency, a data source or a supplier must know what that costs before it ships. **How:** read §1 once; when you add a dependency, run `bun tooling/licenses.ts --write` (from B01/S2) and, if its licence asks for a notice, add a row to §2.1, as you do for any source a tool generates into the tree (ADR 0001 D2); when you add a data source or a supplier, add a row to §2.3; logos and names follow §3; §4 is the rule the `licenses` leg enforces. Every release checklist (`docs/product/sessions.md` §9) re-reads §2. ADR 0001 D3–D4 record this file's shape.
+**What:** who owns Sumdoor, the notices its dependencies, data sources and suppliers require, the logo and trademark non-affiliation notice, and the licence policy that keeps copyleft out. **Why:** Sumdoor is a closed, commercial, hosted product (D9) written to its own specifications with no upstream (ADR 0001 D1); the only third-party terms it carries are those of what it declares, and a session adding a dependency, a data source or a supplier must know what that costs before it ships. **How:** read §1 once; when you add a dependency, run `bun tooling/licenses.ts --write` (from B01/S2) and, if its licence asks for a notice, add a row to §2.1, as you do for any source a tool generates into the tree (ADR 0001 D2); when you add a data source or a supplier, add a row to §2.3; logos and names follow §3; §4 is the rule the `licenses` leg enforces. Every release checklist (`docs/product/sessions.md` §9) re-reads §2. ADR 0001 D3–D4 record this file's shape.
 
 ## 1. Ownership
 
 | Fact | Value |
 |---|---|
-| Owner | Comonad Limited (UK), operator of nech.ai — data controller and the contracting party for every Provider and supplier agreement (D47) |
+| Owner | Comonad Limited (UK), operator of sumdoor.com — data controller and the contracting party for every Provider and supplier agreement (D47) |
 | Copyright | © 2026 Comonad Limited. All rights reserved. |
-| Licence | none granted: the repository is private and no public licence applies (D9); hosted-only, all rights reserved, no self-hosted or source-available edition (DZ-79, ADR 0020 D9); the published `@nech/cli` npm package alone carries the MIT licence, in its own LICENSE file |
-| Code | written to Nech's own specifications; no source outside the dependencies declared in its `package.json` files, save the tool-generated shadcn/ui components (MIT) vendored into `packages/ui` and listed in §2.1 (ADR 0001 D1–D2); the files published in `@nech/cli` are MIT (ADR 0020 D9) |
+| Licence | none granted: the repository is private and no public licence applies (D9); hosted-only, all rights reserved, no self-hosted or source-available edition (DZ-79, ADR 0020 D9); the published `@sumdoor/cli` npm package alone carries the MIT licence, in its own LICENSE file |
+| Code | written to Sumdoor's own specifications; no source outside the dependencies declared in its `package.json` files, save the tool-generated shadcn/ui components (MIT) vendored into `packages/ui` and listed in §2.1 (ADR 0001 D1–D2); the files published in `@sumdoor/cli` are MIT (ADR 0020 D9) |
 
 ## 2. Third-party notices
 
@@ -20,16 +20,17 @@ The licence is confirmed from the installed package by the block named in the la
 | Component | Licence | Used for | Notice to keep | Confirmed at |
 |---|---|---|---|---|
 | `@modelcontextprotocol/server` 2.x | Apache-2.0 (confirmed from the installed `@modelcontextprotocol/server` 2.4.0 and its transitive `@modelcontextprotocol/core` 2.4.0: both `package.json` manifests declare `Apache-2.0`, `LICENSE` holds the Apache-2.0 text and MIT relicensing transition notice, and neither package ships a NOTICE file) | the MCP server in `packages/mcp`, mounted in Hono on Bun (ADR 0011, B05) | the licence text and any NOTICE file the package ships, kept with the shipped third-party licences | B05/S4 |
-| `@modelcontextprotocol/ext-apps` 2.x | MIT per package metadata (npm registry, 2026-10-08, [R6](https://github.com/nech-ai/nech/blob/research/hono-mcp-sdk-v2/docs/research/hono-mcp-sdk-v2.md)) | MCP Apps views `ui://nech/*` (B33) | copyright and licence notice | B33/S3 |
+| `@modelcontextprotocol/ext-apps` 2.x | MIT per package metadata (npm registry, 2026-10-08, [R6](https://github.com/comonadhq/sumdoor/blob/research/hono-mcp-sdk-v2/docs/research/hono-mcp-sdk-v2.md)) | MCP Apps views `ui://sumdoor/*` (B33) | copyright and licence notice | B33/S3 |
 | Geist, Geist Mono (`geist` 1.7.x) | SIL OFL 1.1 (confirmed from the installed `geist` 1.7.2: its `package.json` declares `SIL OPEN FONT LICENSE`, and its `LICENSE.txt` is the OFL 1.1 text under `Copyright (c) 2023 Vercel, in collaboration with basement.studio`, with no Reserved Font Name; the `EXCEPTIONS` row in `tooling/licenses.ts` reads it as `OFL-1.1`) | type for the dashboard, website, emails and CLI banner (D24, D61) | the copyright line and the OFL 1.1 text, kept with the shipped third-party licences, because `next build` ships the font files in `.next/static/media` | B06/S1 |
 | lucide (`lucide-react` 1.x) | ISC, and MIT for the icons that lucide derives from Feather (confirmed from the installed `lucide-react` 1.55.0: its `package.json` declares `ISC`, and its `LICENSE` holds the ISC notice `Copyright (c) 2026 Lucide Icons and Contributors` and the MIT notice `Copyright (c) 2013-present Cole Bemis` for the Feather icons, of which the map `packages/ui/src/components/icons.tsx` uses `check`, `search`, `x` and more) | icons (D24) | both copyright and licence notices of that `LICENSE` | B06/S1 |
 | d3-sankey | ISC | the Sankey allocation view behind `SankeyProps` (D41, ADR 0013) | copyright and licence notice | B15/S3 |
-| `@vis.gl/react-google-maps` | MIT per package metadata (npm registry, 2026-10-08) | React wrapper for the trips map (B28, [R7](https://github.com/nech-ai/nech/blob/research/google-maps-trips-and-recharts-ssr/docs/research/google-maps-trips-and-recharts-ssr.md)) | copyright and licence notice | B28/S6 |
+| `@vis.gl/react-google-maps` | MIT per package metadata (npm registry, 2026-10-08) | React wrapper for the trips map (B28, [R7](https://github.com/comonadhq/sumdoor/blob/research/google-maps-trips-and-recharts-ssr/docs/research/google-maps-trips-and-recharts-ssr.md)) | copyright and licence notice | B28/S6 |
 | `@googlemaps/markerclusterer` | Apache-2.0 per package metadata (npm registry, 2026-10-08) | clustering of Merchant `AdvancedMarker`s on the trips map (B28) | the licence text and any NOTICE file the package ships | B28/S6 |
 | `web-push` | MPL-2.0 per package metadata (npm registry 3.6.7, 2026-10-08), used unmodified only (§4) | the push channel (B29, ADR 0019 D10) | the licence text, kept with the shipped third-party licences | B29/S8 |
 | `big.js` | MIT per package metadata | decimal strings for quantities and prices (B27, DZ-80) | copyright and licence notice | B27/S2 |
-| shadcn/ui components (vendored: generated by the `shadcn` CLI into `packages/ui/src/components/`, ADR 0001 D2) | MIT (confirmed from the registry's licence: the `LICENSE.md` of the shadcn/ui registry source, `Copyright (c) 2023 shadcn`, read on 2026-10-25, and the same licence in the `package.json` of the `shadcn` CLI 4.21.4 that generated the files and of its `@shadcn/registry` 0.1.3) | the base components on Nech's tokens (B06, ADR 0007) | the shadcn/ui copyright and MIT licence notice, kept with the shipped third-party licences — never a header on a file; the path is a `VENDORED` row in `tooling/licenses.ts` | B06/S1 |
+| shadcn/ui components (vendored: generated by the `shadcn` CLI into `packages/ui/src/components/`, ADR 0001 D2) | MIT (confirmed from the registry's licence: the `LICENSE.md` of the shadcn/ui registry source, `Copyright (c) 2023 shadcn`, read on 2026-10-25, and the same licence in the `package.json` of the `shadcn` CLI 4.21.4 that generated the files and of its `@shadcn/registry` 0.1.3) | the base components on Sumdoor's tokens (B06, ADR 0007) | the shadcn/ui copyright and MIT licence notice, kept with the shipped third-party licences — never a header on a file; the path is a `VENDORED` row in `tooling/licenses.ts` | B06/S1 |
 | `class-variance-authority` 0.7.x | Apache-2.0 (confirmed from the installed package's `package.json` and `LICENSE`, `Copyright 2022 Joe Bell`; the package ships no NOTICE file) | the variant class maps of the base components in `packages/ui` (B06) | the Apache-2.0 licence text, kept with the shipped third-party licences | B06/S1 |
+| `@ui-sdk/core` and `@ui-sdk/react` 0.1.0-beta.20 | Apache-2.0 (confirmed from the installed `package.json` manifests and `LICENSE` files, `Copyright 2026 Vercel, Inc.`; neither package ships a NOTICE file) | every interactive UI primitive in `packages/ui` (DZ-101, ADR 0029) | the Apache-2.0 licence text, kept with the shipped third-party licences | W0 spine (DZ-101) |
 | `caniuse-lite` | CC-BY-4.0 (confirmed from the installed package's `package.json` and `LICENSE`) | browser-support data bundled by `next` for both Next apps | attribution to its authors and the licence reference, kept with the shipped third-party licences; its §2.2 row and the `EXCEPTIONS` row in `tooling/licenses.ts` | B01/S2 |
 | `@swc/helpers` | Apache-2.0 (confirmed from the installed package) | runtime helpers compiled into both Next apps by `next` | the licence text and any NOTICE file the package ships | B01/S2 |
 | `baseline-browser-mapping` | Apache-2.0 (confirmed from the installed package) | browser baseline data used by `next` at build time and shipped with it | the licence text and any NOTICE file the package ships | B01/S2 |
@@ -38,17 +39,20 @@ The licence is confirmed from the installed package by the block named in the la
 ### 2.2 Dependency licences (generated)
 
 <!-- licenses:begin -->
-_Rendered by `bun tooling/licenses.ts --write` from `bun.lock` and an all-platform install of it; never edited by hand. Counted: the 246 packages reachable from the `dependencies` of `apps/*`, production dependencies only, transitively; Nech's own packages — its workspaces and the `file:` sources under `tooling/stubs/` — are walked through and never counted._
+_Rendered by `bun tooling/licenses.ts --write` from `bun.lock` and an all-platform install of it; never edited by hand. Counted: the 446 packages reachable from the `dependencies` of `apps/*`, production dependencies only, transitively; Sumdoor's own packages — its workspaces and the `file:` sources under `tooling/stubs/` — are walked through and never counted._
 
 | Licence | Packages |
 |---|---|
-| MIT | 191 |
-| Apache-2.0 | 32 |
-| ISC | 13 |
-| BSD-3-Clause | 3 |
+| MIT | 366 |
+| Apache-2.0 | 44 |
+| ISC | 20 |
+| BSD-3-Clause | 6 |
 | Unlicense | 2 |
 | (Apache-2.0 AND BSD-3-Clause) | 1 |
+| (Apache-2.0 AND MIT) | 1 |
+| (MPL-2.0 OR Apache-2.0) | 1 |
 | 0BSD | 1 |
+| BSD-2-Clause | 1 |
 | CC-BY-4.0 | 1 |
 | MIT AND ISC AND BSD-3-Clause | 1 |
 | OFL-1.1 | 1 |
@@ -57,6 +61,7 @@ Shipped packages outside MIT, ISC, BSD-2-Clause, BSD-3-Clause, 0BSD, CC0-1.0 and
 
 | Package | Licence |
 |---|---|
+| `@apm-js-collab/code-transformer` | Apache-2.0 |
 | `@electric-sql/client` | Apache-2.0 |
 | `@google-cloud/precise-date` | Apache-2.0 |
 | `@modelcontextprotocol/core` | Apache-2.0 |
@@ -75,6 +80,7 @@ Shipped packages outside MIT, ISC, BSD-2-Clause, BSD-3-Clause, 0BSD, CC0-1.0 and
 | `@opentelemetry/resources` | Apache-2.0 |
 | `@opentelemetry/sdk-logs` | Apache-2.0 |
 | `@opentelemetry/sdk-metrics` | Apache-2.0 |
+| `@opentelemetry/sdk-trace` | Apache-2.0 |
 | `@opentelemetry/sdk-trace-base` | Apache-2.0 |
 | `@opentelemetry/sdk-trace-node` | Apache-2.0 |
 | `@opentelemetry/semantic-conventions` | Apache-2.0 |
@@ -83,18 +89,25 @@ Shipped packages outside MIT, ISC, BSD-2-Clause, BSD-3-Clause, 0BSD, CC0-1.0 and
 | `@swc/counter` | Apache-2.0 |
 | `@swc/helpers` | Apache-2.0 |
 | `@swc/types` | Apache-2.0 |
+| `@ui-sdk/core` | Apache-2.0 |
+| `@ui-sdk/react` | Apache-2.0 |
 | `baseline-browser-mapping` | Apache-2.0 |
 | `caniuse-lite` | CC-BY-4.0 |
 | `class-variance-authority` | Apache-2.0 |
 | `detect-libc` | Apache-2.0 |
+| `dompurify` | (MPL-2.0 OR Apache-2.0) |
 | `drizzle-orm` | Apache-2.0 |
 | `geist` | OFL-1.1 |
 | `import-in-the-middle` | Apache-2.0 |
+| `posthog-js` | (Apache-2.0 AND MIT) |
 | `prom-client` | Apache-2.0 |
+| `semifies` | Apache-2.0 |
 | `typescript` | Apache-2.0 |
 | `victory-vendor` | MIT AND ISC AND BSD-3-Clause |
+| `web-vitals` | Apache-2.0 |
+| `zbsearch` | Apache-2.0 |
 
-Not counted: 54 platform-specific binary packages (`os`/`cpu`-restricted in `bun.lock`); a deployment installs only its own platform's, and the check judges every one of them.
+Not counted: 92 platform-specific binary packages (`os`/`cpu`-restricted in `bun.lock`); a deployment installs only its own platform's, and the check judges every one of them.
 <!-- licenses:end -->
 
 ### 2.3 Data sources and services
@@ -105,19 +118,19 @@ Not counted: 54 platform-specific binary packages (`os`/`cpu`-restricted in `bun
 | OSM Name Suggestion Index | BSD-3-Clause | Merchant directory seed (W5) | attribution | B32 |
 | Wikidata | CC0 | Merchant domains seed (W5) | — | B32 |
 | Natural Earth | public domain | 50m country boundaries for the trips map's Data-layer fallback, if the B28/S5 spike does not pick Google's `COUNTRY` boundaries layer | — | B28 |
-| Google Maps Platform | supplier terms ([R7](https://github.com/nech-ai/nech/blob/research/google-maps-trips-and-recharts-ssr/docs/research/google-maps-trips-and-recharts-ssr.md)) | trips map (D33): Maps JavaScript API in 2D with a Map ID; a one-off place-ID seed through Places API (New) | browser key restricted to HTTP referrers and the Maps JavaScript API, a separate server key restricted to Places API (New) (T7); Google's attribution stays on the map; quotas, not budgets, cap spend | B28 |
+| Google Maps Platform | supplier terms ([R7](https://github.com/comonadhq/sumdoor/blob/research/google-maps-trips-and-recharts-ssr/docs/research/google-maps-trips-and-recharts-ssr.md)) | trips map (D33): Maps JavaScript API in 2D with a Map ID; a one-off place-ID seed through Places API (New) | browser key restricted to HTTP referrers and the Maps JavaScript API, a separate server key restricted to Places API (New) (T7); Google's attribution stays on the map; quotas, not budgets, cap spend | B28 |
 | Brandfetch, Plaid `logo_url` | supplier terms (R3, R4) | Merchant and Institution logos | Brandfetch hotlinked in the browser through plain `<img>` only, never probed or stored; Plaid `logo_url` hotlinked only on the rows Plaid delivered (D46, ADR 0007 D5, DZ-75) | B18 |
 | Logo.dev | supplier terms (R4) | logo mirror (W5) | mirror only after written confirmation | B32 |
 | Trigger.dev Cloud | supplier agreement signed by Comonad Limited | jobs (D8); compute in `eu-central-1`, run data stored in AWS `us-east-1` (DZ-66, R15) | payloads, outputs, tags, metadata and logs carry IDs only, never personal or financial data (ADR 0005 D2) | B04, B17 |
-| Resend | supplier agreement signed by Comonad Limited | sending mail from `mail.nech.ai` (region `eu-west-1`) and inbound mail on `inbox.nech.ai` (D44, D57, DZ-76); message content and logs stored in the US for 30 days; open and click tracking off | DZ-76's content rules: no amount, name or identifier in a subject, preheader or push text, no signed URL, no promotional content (ADR 0019 D7) | B16, B19 |
+| Resend | supplier agreement signed by Comonad Limited | sending mail from `mail.sumdoor.com` (region `eu-west-1`) and inbound mail on `inbox.sumdoor.com` (D44, D57, DZ-76); message content and logs stored in the US for 30 days; open and click tracking off | DZ-76's content rules: no amount, name or identifier in a subject, preheader or push text, no signed URL, no promotional content (ADR 0019 D7) | B16, B19 |
 | Browser push services (Apple, Google, Mozilla) | each push service's terms | delivering Web Push notifications (B29) | receive payloads encrypted end to end (RFC 8291) that carry ids and the type's fixed copy only (ADR 0019 D10) | B29 |
-| Stripe (Stripe Payments UK Ltd) | Stripe Services Agreement, with Comonad Limited as the seller | payments, Billing, hosted Checkout, the Customer Portal and Tax (DZ-79, ADR 0020) | card data never reaches Nech; Stripe holds the address, payment method and invoices | B34 |
+| Stripe (Stripe Payments UK Ltd) | Stripe Services Agreement, with Comonad Limited as the seller | payments, Billing, hosted Checkout, the Customer Portal and Tax (DZ-79, ADR 0020) | card data never reaches Sumdoor; Stripe holds the address, payment method and invoices | B34 |
 | Market-data price vendor (T12; EODHD expected) | the vendor's licence, recorded as `price_sources.licence_ref` | Security prices and the weekly catalogue sync (B27, DZ-80) | the source serves only with a `licence_ref`; an attribution line appears in the `/investments` footer (`price_sources.attribution`) only if T12's licence requires one — EODHD's terms read on 2026-10-08 state none, while CoinGecko's commercial plans require "Data provided by CoinGecko" | B27/S7 |
 | Salt Edge, Plaid, Supabase, Fly, Vercel, Anthropic through Vercel AI Gateway | supplier agreements signed by Comonad Limited | Providers, hosting, LLM | each account and its region in `docs/DEPLOYMENT.md` §5 | the block that opens the account |
 
 ## 3. Logos and trademarks — non-affiliation
 
-Merchant, Institution and Provider names and logos, and the names of import formats Nech reads (for example YNAB, Monarch and Lunch Money exports), belong to their owners. Nech shows a logo only to identify a Merchant or Institution on the User's own ledger, at identification size (≤ 128 px), never on auth or marketing screens and never inside a chart (ADR 0007 D5); it names another product only where it interoperates with it (ADR 0001 D5). Neither implies affiliation with, endorsement by or sponsorship from the rights holder. A rights holder may ask for a logo's removal: the Merchant's `takedown` flag removes every logo Nech shows for it within 5 working days; its name stays, because it describes the User's own payment. A natural person's listing is erased within one month (B18, DZ-75). The public notice and contact are published on `/security` in B25 (T8).
+Merchant, Institution and Provider names and logos, and the names of import formats Sumdoor reads (for example YNAB, Monarch and Lunch Money exports), belong to their owners. Sumdoor shows a logo only to identify a Merchant or Institution on the User's own ledger, at identification size (≤ 128 px), never on auth or marketing screens and never inside a chart (ADR 0007 D5); it names another product only where it interoperates with it (ADR 0001 D5). Neither implies affiliation with, endorsement by or sponsorship from the rights holder. A rights holder may ask for a logo's removal: the Merchant's `takedown` flag removes every logo Sumdoor shows for it within 5 working days; its name stays, because it describes the User's own payment. A natural person's listing is erased within one month (B18, DZ-75). The public notice and contact are published on `/security` in B25 (T8).
 
 ## 4. Licence policy — how copyleft stays out
 

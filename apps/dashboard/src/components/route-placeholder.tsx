@@ -1,6 +1,6 @@
-import type { MessageKey } from "@nech/i18n";
-import { Button } from "@nech/ui/components/button";
-import { EmptyState } from "@nech/ui/components/empty-state";
+import type { MessageKey } from "@sumdoor/i18n";
+import { Button } from "@sumdoor/ui/components/button";
+import { EmptyState } from "@sumdoor/ui/components/empty-state";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 
@@ -21,8 +21,8 @@ export async function RoutePlaceholder({
         title={t(titleKey)}
         body={t("shell.placeholder.landsIn", { block })}
         action={
-          <Button asChild variant="outline">
-            <Link href="/">{t("common.backToHome")}</Link>
+          <Button variant="outline" render={<Link href="/" />}>
+            {t("common.backToHome")}
           </Button>
         }
       />

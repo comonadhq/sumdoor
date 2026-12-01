@@ -1,0 +1,35 @@
+{
+  "name": "@sumdoor/docs",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "port=$(sed -n 's/^SUMDOOR_DOCS_PORT=//p' .env 2>/dev/null); next dev -p \"${port:-3503}\"",
+    "build": "fumadocs-mdx && next build",
+    "start": "port=$(sed -n 's/^SUMDOOR_DOCS_PORT=//p' .env 2>/dev/null); next start -p \"${port:-3503}\"",
+    "typecheck": "fumadocs-mdx && next typegen && tsc --noEmit",
+    "lint": "biome check .",
+    "test": "bun test ./src"
+  },
+  "dependencies": {
+    "fumadocs-core": "catalog:",
+    "fumadocs-mdx": "catalog:",
+    "fumadocs-ui": "catalog:",
+    "geist": "catalog:",
+    "next": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  },
+  "devDependencies": {
+    "@sumdoor/tsconfig": "workspace:*",
+    "@tailwindcss/postcss": "catalog:",
+    "@types/bun": "catalog:",
+    "@types/mdx": "catalog:",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@vercel/config": "catalog:",
+    "tailwindcss": "catalog:",
+    "typescript": "catalog:"
+  }
+}

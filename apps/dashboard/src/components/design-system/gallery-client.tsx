@@ -1,19 +1,19 @@
 "use client";
 
-import { READ_REASON_MESSAGE_KEYS } from "@nech/i18n";
-import { BandBarChart } from "@nech/ui/charts/chart-shell";
-import type { ChartDatum } from "@nech/ui/charts/data-table-twin";
-import { Amount } from "@nech/ui/components/amount";
-import { Button } from "@nech/ui/components/button";
-import { Checkbox } from "@nech/ui/components/checkbox";
-import { EmptyState } from "@nech/ui/components/empty-state";
-import { Input } from "@nech/ui/components/input";
-import { Label } from "@nech/ui/components/label";
-import { RadioGroup, RadioGroupItem } from "@nech/ui/components/radio-group";
-import { ReadValue } from "@nech/ui/components/read";
-import { Switch } from "@nech/ui/components/switch";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@nech/ui/components/tabs";
-import type { Read, Reason } from "@nech/ui/read";
+import { READ_REASON_MESSAGE_KEYS } from "@sumdoor/i18n";
+import { BandBarChart } from "@sumdoor/ui/charts/chart-shell";
+import type { ChartDatum } from "@sumdoor/ui/charts/data-table-twin";
+import { Amount } from "@sumdoor/ui/components/amount";
+import { Button } from "@sumdoor/ui/components/button";
+import { Checkbox } from "@sumdoor/ui/components/checkbox";
+import { EmptyState } from "@sumdoor/ui/components/empty-state";
+import { Input } from "@sumdoor/ui/components/input";
+import { Label } from "@sumdoor/ui/components/label";
+import { RadioGroup, RadioGroupItem } from "@sumdoor/ui/components/radio-group";
+import { ReadValue } from "@sumdoor/ui/components/read";
+import { Switch } from "@sumdoor/ui/components/switch";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@sumdoor/ui/components/tabs";
+import type { Read, Reason } from "@sumdoor/ui/read";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
@@ -50,7 +50,7 @@ const READ_STATES: readonly { readonly title: string; readonly read: Read<number
     },
   },
   { title: "Empty", read: { state: "empty" } },
-  { title: "Error", read: { state: "error", requestId: "req_01JNECH42" } },
+  { title: "Error", read: { state: "error", requestId: "req_01JSUMDOOR42" } },
   { title: "Ready", read: { state: "ready", value: 245000 } },
 ];
 
@@ -213,7 +213,9 @@ export function GalleryInteractiveSections() {
 
             <RadioGroup
               value={basis}
-              onValueChange={setBasis}
+              onValueChange={(value) => {
+                if (value !== null) setBasis(value);
+              }}
               aria-label="Accounting basis"
               className="flex flex-wrap items-center gap-6"
             >

@@ -178,8 +178,8 @@ describe("RUNBOOK §local port tables equal lanes.ts", () => {
       "one lane cell changed names the lane and the column",
       () =>
         planted(
-          "| a | `nech-a` | 3510 | 3511 | 3512 | 3513 | 56720 | 56721 | 56722 |",
-          "| a | `nech-a` | 3510 | 3511 | 3512 | 3513 | 56720 | 56721 | 56723 |",
+          "| a | `sumdoor-a` | 3510 | 3511 | 3512 | 3513 | 56720 | 56721 | 56722 |",
+          "| a | `sumdoor-a` | 3510 | 3511 | 3512 | 3513 | 56720 | 56721 | 56723 |",
         ),
       ["lane a: supabase db is 56723 in RUNBOOK, 56722 in lanes.ts"],
     ],
@@ -187,7 +187,7 @@ describe("RUNBOOK §local port tables equal lanes.ts", () => {
       "a lane row dropped",
       () =>
         planted(
-          "| c | `nech-c` | 3530 | 3531 | 3532 | 3533 | 56920 | 56921 | 56922 | 56923 | 56924 | 56925 | 56927 | 56928 |\n",
+          "| c | `sumdoor-c` | 3530 | 3531 | 3532 | 3533 | 56920 | 56921 | 56922 | 56923 | 56924 | 56925 | 56927 | 56928 |\n",
           "",
         ),
       ["lane c is missing from the §local lane table"],
@@ -196,8 +196,8 @@ describe("RUNBOOK §local port tables equal lanes.ts", () => {
       "a lane row lanes.ts does not have",
       () =>
         planted(
-          "| ops | `nech-ops` |",
-          "| d | `nech-d` | 3550 | 3551 | 3552 | 3553 | 57120 | 57121 | 57122 | 57123 | 57124 | 57125 | 57127 | 57128 |\n| ops | `nech-ops` |",
+          "| ops | `sumdoor-ops` |",
+          "| d | `sumdoor-d` | 3550 | 3551 | 3552 | 3553 | 57120 | 57121 | 57122 | 57123 | 57124 | 57125 | 57127 | 57128 |\n| ops | `sumdoor-ops` |",
         ),
       ["lane d is in the §local lane table but not in lanes.ts"],
     ],
@@ -218,8 +218,8 @@ describe("RUNBOOK §local port tables equal lanes.ts", () => {
       "a default stack port changed",
       () =>
         planted(
-          "| dashboard | https://app.nech.localhost | 3501 |",
-          "| dashboard | https://app.nech.localhost | 3504 |",
+          "| dashboard | https://app.sumdoor.localhost | 3501 |",
+          "| dashboard | https://app.sumdoor.localhost | 3504 |",
         ),
       ["default stack table: dashboard 3504 in RUNBOOK, app dashboard 3501 in lanes.ts"],
     ],

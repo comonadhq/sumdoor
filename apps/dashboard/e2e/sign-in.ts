@@ -71,7 +71,7 @@ type MintedUser = z.infer<typeof MintedUser>;
 export const test = base.extend<{ mintedUser: MintedUser; freshUser: MintedUser }>({
   mintedUser: async ({ request }, use) => {
     const stack = lane();
-    const email = `e2e-${randomUUID()}@nech.localhost`;
+    const email = `e2e-${randomUUID()}@sumdoor.localhost`;
     const raw: unknown = JSON.parse(bun(["tooling/auth/mint-user.ts", "--email", email]));
     const user = MintedUser.parse(raw);
     markUserOnboarded(stack.dbUrl, user.id);
@@ -84,7 +84,7 @@ export const test = base.extend<{ mintedUser: MintedUser; freshUser: MintedUser 
   },
   freshUser: async ({ request }, use) => {
     const stack = lane();
-    const email = `e2e-fresh-${randomUUID()}@nech.localhost`;
+    const email = `e2e-fresh-${randomUUID()}@sumdoor.localhost`;
     const raw: unknown = JSON.parse(bun(["tooling/auth/mint-user.ts", "--email", email]));
     const user = MintedUser.parse(raw);
     await use(user);

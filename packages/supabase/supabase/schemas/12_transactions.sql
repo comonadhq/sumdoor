@@ -129,7 +129,7 @@ comment on column public.transactions.space_id is
 comment on column public.transactions.account_id is
   'the Account the money moved on; with provider_txn_id the identity of a Provider row (I4)';
 comment on column public.transactions.provider_txn_id is
-  'the Provider id of the Transaction; null on a row the User, an import or Nech created';
+  'the Provider id of the Transaction; null on a row the User, an import or Sumdoor created';
 comment on column public.transactions.provider_bank_ref is
   'the reference the bank itself gave the Transaction, where the Institution declares it; dedup tier 1.5';
 comment on column public.transactions.pending_provider_id is
@@ -159,7 +159,7 @@ comment on column public.transactions.original_amount_minor is
 comment on column public.transactions.original_currency is
   'the currency of original_amount_minor';
 comment on column public.transactions.status is
-  'where the row is in its life: pending or posted as the Provider reports; left out of every report and Envelope by the User, who still sees the row in the list, or by Nech when the window of a pending row closes with no successor, where removed_at takes the row out of the list as well; or held for review because its amount could not be reconciled to the Account currency';
+  'where the row is in its life: pending or posted as the Provider reports; left out of every report and Envelope by the User, who still sees the row in the list, or by Sumdoor when the window of a pending row closes with no successor, where removed_at takes the row out of the list as well; or held for review because its amount could not be reconciled to the Account currency';
 comment on column public.transactions.kind is
   'the structural nature of the row; Transfer kinds never count as spend or income (I3)';
 comment on column public.transactions.flow_type is
@@ -211,7 +211,7 @@ comment on column public.transactions.locked_fields is
 comment on column public.transactions.splits_stale is
   'true when the amount changed between the pending and the posted row; the row waits in the review queue and is not merged automatically (I1)';
 comment on column public.transactions.synthetic is
-  'true for a row Nech created (a one-sided Transfer mirror, a loan interest accrual); it counts in reports and never in Provider reconciliation or dedup tiers 1 to 4';
+  'true for a row Sumdoor created (a one-sided Transfer mirror, a loan interest accrual); it counts in reports and never in Provider reconciliation or dedup tiers 1 to 4';
 comment on column public.transactions.notes is
   'the note the User wrote on the Transaction';
 comment on column public.transactions.manual is
@@ -235,7 +235,7 @@ create policy transactions_update_own on public.transactions
 
 revoke all on table public.transactions from public, anon;
 grant select, insert, update on table public.transactions to authenticated;
-grant select, insert, update, delete on table public.transactions to nech_service, nech_jobs;
+grant select, insert, update, delete on table public.transactions to sumdoor_service, sumdoor_jobs;
 
 create function private.transactions_category_lineage()
 returns trigger

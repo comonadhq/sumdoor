@@ -1,40 +1,120 @@
 "use client";
 
-import { useTheme } from "next-themes";
+import {
+  createToaster,
+  Toast,
+  ToastAction,
+  ToastClose,
+  ToastDescription,
+  ToastRegion,
+  ToastTitle,
+  toast,
+} from "@ui-sdk/react/toast";
 import type * as React from "react";
-import { Toaster as Sonner, type ToasterProps } from "sonner";
-import { CircleCheckIcon, InfoIcon, Loader2Icon, OctagonXIcon, TriangleAlertIcon } from "./icons";
+import { useUiLabels } from "../labels";
+import { cn, focusRing } from "../lib/utils";
+import {
+  CircleCheckIcon,
+  InfoIcon,
+  Loader2Icon,
+  OctagonXIcon,
+  TriangleAlertIcon,
+  XIcon,
+} from "./icons";
 
-type ToasterTheme = NonNullable<ToasterProps["theme"]>;
-
-function toasterTheme(theme: string | undefined): ToasterTheme {
-  return theme === "light" || theme === "dark" ? theme : "system";
-}
-
-const style: React.CSSProperties & Record<`--${string}`, string> = {
-  "--normal-bg": "var(--popover)",
-  "--normal-text": "var(--popover-foreground)",
-  "--normal-border": "var(--border)",
-  "--border-radius": "var(--radius)",
+type ToasterProps = Omit<React.ComponentProps<typeof ToastRegion>, "children" | "className"> & {
+  className?: string;
 };
 
-function Toaster({ ...props }: ToasterProps) {
-  const { theme } = useTheme();
+function ToastTypeIcon({ type }: { readonly type: string | undefined }) {
+  switch (type) {
+    case "success":
+      return <CircleCheckIcon aria-hidden="true" className="shrink-0 text-positive-ink" />;
+    case "info":
+      return <InfoIcon aria-hidden="true" className="shrink-0 text-info-ink" />;
+    case "warning":
+      return <TriangleAlertIcon aria-hidden="true" className="shrink-0 text-warning-ink" />;
+    case "error":
+      return <OctagonXIcon aria-hidden="true" className="shrink-0 text-danger-ink" />;
+    case "loading":
+      return (
+        <Loader2Icon
+          aria-hidden="true"
+          className="shrink-0 text-muted-foreground motion-safe:animate-spin"
+        />
+      );
+    default:
+      return null;
+  }
+}
+
+function Toaster({ side = "bottom", align = "end", className, ...props }: ToasterProps) {
+  const labels = useUiLabels();
 
   return (
-    <Sonner
-      theme={toasterTheme(theme)}
-      icons={{
-        success: <CircleCheckIcon />,
-        info: <InfoIcon />,
-        warning: <TriangleAlertIcon />,
-        error: <OctagonXIcon />,
-        loading: <Loader2Icon className="motion-safe:animate-spin" />,
-      }}
-      style={style}
+    <ToastRegion
+      data-slot="toast-region"
+      side={side}
+      align={align}
+      className={cn(
+        "fixed inset-auto z-50 m-4 w-88 max-w-[calc(100vw-2rem)] border-0 bg-transparent p-0 data-[align=center]:left-1/2 data-[align=center]:mx-0 data-[align=center]:-translate-x-1/2 data-[align=end]:right-0 data-[align=start]:left-0 data-[side=bottom]:bottom-0 data-[side=top]:top-0 [&_[data-slot=toast-list]]:flex [&_[data-slot=toast-list]]:flex-col [&_[data-slot=toast-list]]:gap-2 data-[side=bottom]:[&_[data-slot=toast-list]]:flex-col-reverse",
+        className,
+      )}
       {...props}
-    />
+    >
+      {(item) => (
+        <Toast
+          data-slot="toast"
+          className={cn(
+            "flex select-none items-start gap-3 rounded-md border border-border bg-popover p-4 text-popover-foreground text-sm shadow-sheet translate-x-(--toast-swipe-x,0px) translate-y-(--toast-swipe-y,0px) motion-safe:transition-[opacity,translate] motion-safe:duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0 data-swiping:transition-none data-[type=error]:border-destructive",
+            focusRing,
+          )}
+        >
+          <ToastTypeIcon type={item.type} />
+          <div className="min-w-0 flex-1 space-y-1">
+            <ToastTitle data-slot="toast-title" className="font-medium text-sm leading-snug" />
+            <ToastDescription
+              data-slot="toast-description"
+              className="text-muted-foreground text-xs leading-snug"
+            />
+          </div>
+          {item.action ? (
+            <ToastAction
+              data-slot="toast-action"
+              className={cn(
+                "inline-flex h-7 shrink-0 items-center justify-center rounded-md bg-primary px-2.5 font-medium text-primary-foreground text-xs hover:bg-primary/90",
+                focusRing,
+              )}
+            />
+          ) : null}
+          {item.cancel ? (
+            <ToastClose
+              data-slot="toast-close"
+              action={item.cancel.onCancel}
+              className={cn(
+                "inline-flex h-7 shrink-0 items-center justify-center rounded-md border border-border bg-background px-2.5 font-medium text-foreground text-xs hover:bg-accent",
+                focusRing,
+              )}
+            >
+              {item.cancel.label}
+            </ToastClose>
+          ) : null}
+          {item.dismissible !== false ? (
+            <ToastClose
+              data-slot="toast-close"
+              aria-label={labels.close}
+              className={cn(
+                "inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground",
+                focusRing,
+              )}
+            >
+              <XIcon aria-hidden="true" />
+            </ToastClose>
+          ) : null}
+        </Toast>
+      )}
+    </ToastRegion>
   );
 }
 
-export { Toaster };
+export { createToaster, Toaster, toast };

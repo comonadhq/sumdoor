@@ -26,7 +26,7 @@ export function Wordmark({ decorative = false, className, ...props }: WordmarkPr
   return (
     <span
       role="img"
-      aria-label="Nech"
+      aria-label="Sumdoor"
       data-slot="brand-wordmark"
       className={cn(
         "inline-block font-sans text-[22px] leading-6 font-semibold tracking-[-0.04em] text-foreground select-none",

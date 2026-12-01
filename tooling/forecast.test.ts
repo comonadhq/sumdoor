@@ -142,7 +142,7 @@ describe("bun run forecast: its arguments", () => {
   }, 60_000);
 
   test("--graph prints the graph of the live documents and exits 0 without git or gh", () => {
-    const empty = mkdtempSync(join(tmpdir(), "nech-forecast-path-"));
+    const empty = mkdtempSync(join(tmpdir(), "sumdoor-forecast-path-"));
     temporary.push(empty);
     const run = forecastCommand(["--graph"], { ...process.env, PATH: empty });
     expect([run.status, run.stderr]).toEqual([0, ""]);
@@ -151,7 +151,7 @@ describe("bun run forecast: its arguments", () => {
   }, 60_000);
 
   test("a git or gh call that fails ends the run with exit 1: no forecast is printed from the prior instead", () => {
-    const empty = mkdtempSync(join(tmpdir(), "nech-forecast-path-"));
+    const empty = mkdtempSync(join(tmpdir(), "sumdoor-forecast-path-"));
     temporary.push(empty);
     const run = forecastCommand(["--as-of", "2026-10-12"], { ...process.env, PATH: empty });
     expect([run.status, run.stdout]).toEqual([1, ""]);
