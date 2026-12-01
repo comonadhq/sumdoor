@@ -11,14 +11,17 @@ import {
 } from "../vocabularies";
 import type { Db } from "./db";
 
+// Source: docs/product/blocks/B07.md Open question 39.
 export const TRANSACTIONS_LIST_DEFAULT_LIMIT = 50;
 export const TRANSACTIONS_LIST_MAX_LIMIT = 200;
+// Source: ADR 0014 D3, D4; docs/product/blocks/B07.md Open question 20.
 export const TRANSACTIONS_SEARCH_TRGM_THRESHOLD = 0.6;
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 const CURRENCY_PATTERN = /^[A-Za-z]{3}$/;
 const BASE64URL_PATTERN = /^[A-Za-z0-9_-]+$/;
+// Source: base64url cursor payload ceiling (valid search cursor is <= 104 chars).
 const MAX_CURSOR_LENGTH = 512;
 const LETTER_OR_DIGIT_PATTERN = /[\p{L}\p{N}]/u;
 
@@ -579,7 +582,7 @@ async function runSearchPage(
   return { items, nextCursor };
 }
 
-/** Searches visible Transactions of one Space via FTS on `util.generate_transactions_fts()` with a pg_trgm word-similarity fallback on `raw_description` (ADR 0014 D3). */
+/** Searches visible Transactions of one Space via FTS on `util.generate_transactions_fts()` with a pg_trgm word-similarity fallback on `raw_description`. */
 export async function searchTransactions(
   db: Db,
   spaceId: string,
