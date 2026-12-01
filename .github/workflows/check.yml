@@ -146,8 +146,6 @@ jobs:
           filter: blob:none
       - uses: ./.github/actions/setup
       - uses: ./.github/actions/setup-supabase
-        with:
-          save-image-cache: "true"
       - name: db package tests
         if: ${{ !cancelled() }}
         run: >-

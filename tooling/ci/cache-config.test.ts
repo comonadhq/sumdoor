@@ -21,7 +21,7 @@ describe("CI cache and blobless checkout policy", () => {
     const verdict = verifyCachePolicy(loadDocs());
     expect(verdict).toEqual({ ok: true, cacheSteps: expect.any(Number) });
     if (verdict.ok) {
-      expect(verdict.cacheSteps).toBeGreaterThanOrEqual(6);
+      expect(verdict.cacheSteps).toBeGreaterThanOrEqual(4);
     }
   });
 

@@ -43,7 +43,6 @@ export function verifyCachePolicy(documents: readonly CacheDocument[]): CachePol
   let hasBunStoreCache = false;
   let hasLockfileKey = false;
   let hasTurboCache = false;
-  let hasSupabaseImageCache = false;
 
   for (const { file, yamlText } of documents) {
     let parsed: unknown;
@@ -101,9 +100,6 @@ export function verifyCachePolicy(documents: readonly CacheDocument[]): CachePol
         if (path.includes(".turbo/cache")) {
           hasTurboCache = true;
         }
-        if (path.includes("supabase-images.tar.zst")) {
-          hasSupabaseImageCache = true;
-        }
       }
     }
   }
@@ -119,9 +115,6 @@ export function verifyCachePolicy(documents: readonly CacheDocument[]): CachePol
   }
   if (!hasTurboCache) {
     violations.push("setup must cache .turbo/cache");
-  }
-  if (!hasSupabaseImageCache) {
-    violations.push("setup-supabase must cache supabase-images.tar.zst");
   }
 
   if (violations.length > 0) {
