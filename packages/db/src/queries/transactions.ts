@@ -1,6 +1,13 @@
-import { asc, desc, eq, gte, lte, type SQL, sql } from "drizzle-orm";
-import { attachments, tags, transactionSplits, transactions, transactionTags } from "../schema";
-import { minorUnitsToDriver } from "../types";
+import { asc, desc, eq, gte, inArray, isNull, lte, or, type SQL, sql } from "drizzle-orm";
+import {
+  attachments,
+  categories,
+  tags,
+  transactionSplits,
+  transactions,
+  transactionTags,
+} from "../schema";
+import { fxRateToDriver, minorUnitsFromDriver, minorUnitsToDriver } from "../types";
 import {
   FLOW_TYPES,
   type FlowType,
@@ -19,7 +26,11 @@ export const TRANSACTIONS_SEARCH_TRGM_THRESHOLD = 0.6;
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
+const ISO_TIMESTAMP_PATTERN =
+  /^(\d{4})-(\d{2})-(\d{2})T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/;
+const SHA256_PATTERN = /^[0-9a-f]{64}$/;
 const CURRENCY_PATTERN = /^[A-Za-z]{3}$/;
+const POSITIVE_DIGIT_PATTERN = /[1-9]/;
 const BASE64URL_PATTERN = /^[A-Za-z0-9_-]+$/;
 // Source: base64url cursor payload ceiling (valid search cursor is <= 104 chars).
 const MAX_CURSOR_LENGTH = 512;
@@ -29,12 +40,76 @@ const STATUS_SET = new Set<string>(TRANSACTION_STATUSES);
 const KIND_SET = new Set<string>(TRANSACTION_KINDS);
 const FLOW_TYPE_SET = new Set<string>(FLOW_TYPES);
 
+/** Typed list of `transactions` columns that `updateTransactions` can modify and `locked_fields` may lock (ADR 0014 D7; I5). */
+export const LOCKABLE_TRANSACTION_COLUMNS = [
+  "booked_date",
+  "authorized_date",
+  "amount_minor",
+  "base_amount_minor",
+  "base_currency",
+  "fx_rate",
+  "fx_rate_date",
+  "status",
+  "kind",
+  "flow_type",
+  "flow_type_override",
+  "category_id",
+  "raw_description",
+  "display_name",
+  "counterparty_name",
+  "reconciled_at",
+  "removed_at",
+  "splits_stale",
+  "notes",
+] as const;
+
+export type LockableTransactionColumn = (typeof LOCKABLE_TRANSACTION_COLUMNS)[number];
+
+/** The four FX snapshot columns protected as one atomic group when `base_amount_minor` is locked (ADR 0003 D4, ADR 0012 D2; I5). */
+export const TRANSACTION_FX_SNAPSHOT_COLUMNS = [
+  "base_amount_minor",
+  "base_currency",
+  "fx_rate",
+  "fx_rate_date",
+] as const satisfies readonly LockableTransactionColumn[];
+
+const LOCKABLE_COLUMN_SET = new Set<string>(LOCKABLE_TRANSACTION_COLUMNS);
+const FX_SNAPSHOT_COLUMN_SET = new Set<string>(TRANSACTION_FX_SNAPSHOT_COLUMNS);
+
+const PATCH_KEY_TO_COLUMN = {
+  bookedDate: "booked_date",
+  authorizedDate: "authorized_date",
+  amountMinor: "amount_minor",
+  baseAmountMinor: "base_amount_minor",
+  baseCurrency: "base_currency",
+  fxRate: "fx_rate",
+  fxRateDate: "fx_rate_date",
+  status: "status",
+  kind: "kind",
+  flowType: "flow_type",
+  flowTypeOverride: "flow_type_override",
+  categoryId: "category_id",
+  rawDescription: "raw_description",
+  displayName: "display_name",
+  counterpartyName: "counterparty_name",
+  reconciledAt: "reconciled_at",
+  removedAt: "removed_at",
+  splitsStale: "splits_stale",
+  notes: "notes",
+} as const satisfies Record<string, LockableTransactionColumn>;
+
+const UPDATABLE_PATCH_KEY_SET = new Set<string>(Object.keys(PATCH_KEY_TO_COLUMN));
+
 export type TransactionsQueryErrorCode =
   | "invalid_space_id"
   | "invalid_transaction_id"
   | "invalid_limit"
   | "invalid_cursor"
-  | "invalid_filter";
+  | "invalid_filter"
+  | "invalid_ids"
+  | "invalid_actor"
+  | "invalid_patch"
+  | "missing_fingerprint";
 
 export class TransactionsQueryError extends RangeError {
   override readonly name = "TransactionsQueryError";
@@ -660,4 +735,659 @@ export async function searchTransactions(
   }
 
   return { items: [], nextCursor: null, matchMode: null };
+}
+
+export type TransactionUpdateActor = "user" | "system";
+
+export type UpdateTransactionPatch = {
+  readonly bookedDate?: string | null;
+  readonly authorizedDate?: string | null;
+  readonly amountMinor?: number;
+  readonly baseAmountMinor?: number | null;
+  readonly baseCurrency?: string | null;
+  readonly fxRate?: string | null;
+  readonly fxRateDate?: string | null;
+  readonly status?: TransactionStatus;
+  readonly kind?: TransactionKind;
+  readonly flowType?: FlowType;
+  readonly flowTypeOverride?: FlowType | null;
+  readonly categoryId?: string | null;
+  readonly rawDescription?: string | null;
+  readonly displayName?: string | null;
+  readonly counterpartyName?: string | null;
+  readonly reconciledAt?: string | null;
+  readonly removedAt?: string | null;
+  readonly splitsStale?: boolean;
+  readonly notes?: string | null;
+};
+
+export type UpdateTransactionsInput = {
+  readonly ids: readonly string[];
+  readonly patch: UpdateTransactionPatch;
+  readonly actor: TransactionUpdateActor;
+  readonly fingerprint?: string | null;
+};
+
+export type TransactionUpdatePlan = {
+  readonly columnsToWrite: readonly LockableTransactionColumn[];
+  readonly skippedLockedFields: readonly LockableTransactionColumn[];
+};
+
+export type UpdatedTransactionItem = {
+  readonly transaction: TransactionRow;
+  readonly updatedFields: readonly LockableTransactionColumn[];
+  readonly skippedLockedFields: readonly LockableTransactionColumn[];
+};
+
+export type UpdateTransactionsResult = {
+  readonly items: readonly UpdatedTransactionItem[];
+  readonly missingIds: readonly string[];
+};
+
+type ValidatedTransactionPatch = {
+  bookedDate?: string | null;
+  authorizedDate?: string | null;
+  amountMinor?: number;
+  baseAmountMinor?: number | null;
+  baseCurrency?: string | null;
+  fxRate?: string | null;
+  fxRateDate?: string | null;
+  status?: TransactionStatus;
+  kind?: TransactionKind;
+  flowType?: FlowType;
+  flowTypeOverride?: FlowType | null;
+  categoryId?: string | null;
+  rawDescription?: string | null;
+  displayName?: string | null;
+  counterpartyName?: string | null;
+  reconciledAt?: string | null;
+  removedAt?: string | null;
+  splitsStale?: boolean;
+  notes?: string | null;
+};
+
+function assertNullableCalendarDateForPatch(value: unknown, label: string): string | null {
+  if (value === null) return null;
+  if (typeof value !== "string" || !isCalendarDate(value)) {
+    throw new TransactionsQueryError(
+      "invalid_patch",
+      `transactions query: ${label} must be a valid YYYY-MM-DD calendar date or null`,
+    );
+  }
+  return value;
+}
+
+function assertNullableTimestampForPatch(value: unknown, label: string): string | null {
+  if (value === null) return null;
+  if (typeof value !== "string") {
+    throw new TransactionsQueryError(
+      "invalid_patch",
+      `transactions query: ${label} must be an ISO 8601 timestamp or null`,
+    );
+  }
+  const match = ISO_TIMESTAMP_PATTERN.exec(value);
+  if (
+    match === null ||
+    !isCalendarDate(`${match[1]}-${match[2]}-${match[3]}`) ||
+    Number.isNaN(Date.parse(value))
+  ) {
+    throw new TransactionsQueryError(
+      "invalid_patch",
+      `transactions query: ${label} must be an ISO 8601 timestamp or null`,
+    );
+  }
+  return value;
+}
+
+function assertNullableStringForPatch(value: unknown, label: string): string | null {
+  if (value === null) return null;
+  if (typeof value !== "string") {
+    throw new TransactionsQueryError(
+      "invalid_patch",
+      `transactions query: ${label} must be a string or null`,
+    );
+  }
+  return value;
+}
+
+function assertTransactionStatus(value: unknown): TransactionStatus {
+  if (typeof value !== "string" || !STATUS_SET.has(value)) {
+    throw new TransactionsQueryError("invalid_patch", "transactions query: unknown status");
+  }
+  for (const status of TRANSACTION_STATUSES) {
+    if (status === value) return status;
+  }
+  throw new TransactionsQueryError("invalid_patch", "transactions query: unknown status");
+}
+
+function assertTransactionKind(value: unknown): TransactionKind {
+  if (typeof value !== "string" || !KIND_SET.has(value)) {
+    throw new TransactionsQueryError("invalid_patch", "transactions query: unknown kind");
+  }
+  for (const kind of TRANSACTION_KINDS) {
+    if (kind === value) return kind;
+  }
+  throw new TransactionsQueryError("invalid_patch", "transactions query: unknown kind");
+}
+
+function assertFlowTypeValue(value: unknown, label: string): FlowType {
+  if (typeof value !== "string" || !FLOW_TYPE_SET.has(value)) {
+    throw new TransactionsQueryError("invalid_patch", `transactions query: unknown ${label}`);
+  }
+  for (const flowType of FLOW_TYPES) {
+    if (flowType === value) return flowType;
+  }
+  throw new TransactionsQueryError("invalid_patch", `transactions query: unknown ${label}`);
+}
+
+function assertActor(value: unknown): TransactionUpdateActor {
+  if (value === "user" || value === "system") {
+    return value;
+  }
+  throw new TransactionsQueryError(
+    "invalid_actor",
+    "transactions query: actor must be 'user' or 'system'",
+  );
+}
+
+function normalizeUniqueTransactionIds(ids: unknown): readonly string[] {
+  if (!Array.isArray(ids) || ids.length === 0) {
+    throw new TransactionsQueryError(
+      "invalid_ids",
+      "transactions query: ids must be a non-empty array of UUIDs",
+    );
+  }
+  const seen = new Set<string>();
+  const normalized: string[] = [];
+  for (const id of ids) {
+    const valid = assertUuid(id, "invalid_transaction_id", "ids[]");
+    if (!seen.has(valid)) {
+      seen.add(valid);
+      normalized.push(valid);
+    }
+  }
+  return normalized;
+}
+
+function validateUpdatePatch(patch: unknown): {
+  readonly validated: ValidatedTransactionPatch;
+  readonly patchColumns: readonly LockableTransactionColumn[];
+} {
+  if (!isRecord(patch)) {
+    throw new TransactionsQueryError(
+      "invalid_patch",
+      "transactions query: patch must be an object",
+    );
+  }
+  for (const key of Object.keys(patch)) {
+    if (!UPDATABLE_PATCH_KEY_SET.has(key)) {
+      throw new TransactionsQueryError(
+        "invalid_patch",
+        `transactions query: field "${key}" cannot be updated`,
+      );
+    }
+  }
+
+  const validated: ValidatedTransactionPatch = {};
+  const patchColumns: LockableTransactionColumn[] = [];
+
+  if (patch.bookedDate !== undefined) {
+    validated.bookedDate = assertNullableCalendarDateForPatch(patch.bookedDate, "bookedDate");
+    patchColumns.push("booked_date");
+  }
+  if (patch.authorizedDate !== undefined) {
+    validated.authorizedDate = assertNullableCalendarDateForPatch(
+      patch.authorizedDate,
+      "authorizedDate",
+    );
+    patchColumns.push("authorized_date");
+  }
+  if (validated.bookedDate === null && validated.authorizedDate === null) {
+    throw new TransactionsQueryError(
+      "invalid_patch",
+      "transactions query: bookedDate and authorizedDate cannot both be null",
+    );
+  }
+
+  if (patch.amountMinor !== undefined) {
+    validated.amountMinor = minorUnitsFromDriver(minorUnitsToDriver(patch.amountMinor));
+    patchColumns.push("amount_minor");
+  }
+
+  const fxPresentCount = [
+    patch.baseAmountMinor !== undefined,
+    patch.baseCurrency !== undefined,
+    patch.fxRate !== undefined,
+    patch.fxRateDate !== undefined,
+  ].filter(Boolean).length;
+
+  if (fxPresentCount > 0 && fxPresentCount < 4) {
+    throw new TransactionsQueryError(
+      "invalid_patch",
+      "transactions query: all four FX snapshot fields (baseAmountMinor, baseCurrency, fxRate, fxRateDate) must be provided together",
+    );
+  }
+  if (fxPresentCount === 4) {
+    const allNull =
+      patch.baseAmountMinor === null &&
+      patch.baseCurrency === null &&
+      patch.fxRate === null &&
+      patch.fxRateDate === null;
+    const anyNull =
+      patch.baseAmountMinor === null ||
+      patch.baseCurrency === null ||
+      patch.fxRate === null ||
+      patch.fxRateDate === null;
+    if (anyNull && !allNull) {
+      throw new TransactionsQueryError(
+        "invalid_patch",
+        "transactions query: FX snapshot fields must be all null or all set",
+      );
+    }
+    if (allNull) {
+      validated.baseAmountMinor = null;
+      validated.baseCurrency = null;
+      validated.fxRate = null;
+      validated.fxRateDate = null;
+    } else {
+      validated.baseAmountMinor = minorUnitsFromDriver(minorUnitsToDriver(patch.baseAmountMinor));
+      if (typeof patch.baseCurrency !== "string" || !CURRENCY_PATTERN.test(patch.baseCurrency)) {
+        throw new TransactionsQueryError(
+          "invalid_patch",
+          "transactions query: baseCurrency must be a 3-letter ISO code",
+        );
+      }
+      const upperBaseCurrency = patch.baseCurrency.toUpperCase();
+      if (upperBaseCurrency === "XXX") {
+        throw new TransactionsQueryError(
+          "invalid_patch",
+          "transactions query: baseCurrency cannot be XXX",
+        );
+      }
+      validated.baseCurrency = upperBaseCurrency;
+      const validRate = fxRateToDriver(patch.fxRate);
+      if (!POSITIVE_DIGIT_PATTERN.test(validRate)) {
+        throw new TransactionsQueryError(
+          "invalid_patch",
+          "transactions query: fxRate must be greater than zero",
+        );
+      }
+      validated.fxRate = validRate;
+      validated.fxRateDate = assertNullableCalendarDateForPatch(patch.fxRateDate, "fxRateDate");
+    }
+    patchColumns.push("base_amount_minor", "base_currency", "fx_rate", "fx_rate_date");
+  }
+
+  if (patch.status !== undefined) {
+    validated.status = assertTransactionStatus(patch.status);
+    patchColumns.push("status");
+  }
+  if (patch.kind !== undefined) {
+    validated.kind = assertTransactionKind(patch.kind);
+    patchColumns.push("kind");
+  }
+  if (patch.flowType !== undefined) {
+    validated.flowType = assertFlowTypeValue(patch.flowType, "flowType");
+    patchColumns.push("flow_type");
+  }
+  if (patch.flowTypeOverride !== undefined) {
+    validated.flowTypeOverride =
+      patch.flowTypeOverride === null
+        ? null
+        : assertFlowTypeValue(patch.flowTypeOverride, "flowTypeOverride");
+    patchColumns.push("flow_type_override");
+  }
+  if (patch.categoryId !== undefined) {
+    validated.categoryId =
+      patch.categoryId === null
+        ? null
+        : assertUuid(patch.categoryId, "invalid_patch", "categoryId");
+    patchColumns.push("category_id");
+  }
+  if (patch.rawDescription !== undefined) {
+    validated.rawDescription = assertNullableStringForPatch(patch.rawDescription, "rawDescription");
+    patchColumns.push("raw_description");
+  }
+  if (patch.displayName !== undefined) {
+    validated.displayName = assertNullableStringForPatch(patch.displayName, "displayName");
+    patchColumns.push("display_name");
+  }
+  if (patch.counterpartyName !== undefined) {
+    validated.counterpartyName = assertNullableStringForPatch(
+      patch.counterpartyName,
+      "counterpartyName",
+    );
+    patchColumns.push("counterparty_name");
+  }
+  if (patch.reconciledAt !== undefined) {
+    validated.reconciledAt = assertNullableTimestampForPatch(patch.reconciledAt, "reconciledAt");
+    patchColumns.push("reconciled_at");
+  }
+  if (patch.removedAt !== undefined) {
+    validated.removedAt = assertNullableTimestampForPatch(patch.removedAt, "removedAt");
+    patchColumns.push("removed_at");
+  }
+  if (patch.splitsStale !== undefined) {
+    if (typeof patch.splitsStale !== "boolean") {
+      throw new TransactionsQueryError(
+        "invalid_patch",
+        "transactions query: splitsStale must be a boolean",
+      );
+    }
+    validated.splitsStale = patch.splitsStale;
+    patchColumns.push("splits_stale");
+  }
+  if (patch.notes !== undefined) {
+    validated.notes = assertNullableStringForPatch(patch.notes, "notes");
+    patchColumns.push("notes");
+  }
+
+  if (patchColumns.length === 0) {
+    throw new TransactionsQueryError(
+      "invalid_patch",
+      "transactions query: patch must specify at least one updatable field",
+    );
+  }
+
+  return { validated, patchColumns };
+}
+
+function validateFingerprintForPatch(
+  input: Record<string, unknown>,
+  patchColumns: readonly LockableTransactionColumn[],
+): string | null | undefined {
+  const requiresFingerprint =
+    patchColumns.includes("amount_minor") || patchColumns.includes("raw_description");
+  const supplied = input.fingerprint;
+
+  if (requiresFingerprint) {
+    if (supplied === undefined) {
+      throw new TransactionsQueryError(
+        "missing_fingerprint",
+        "transactions query: changing amountMinor or rawDescription requires an explicit fingerprint",
+      );
+    }
+    if (supplied === null) {
+      return null;
+    }
+    if (typeof supplied !== "string" || !SHA256_PATTERN.test(supplied)) {
+      throw new TransactionsQueryError(
+        "invalid_patch",
+        "transactions query: fingerprint must be 64 lowercase hexadecimal characters or null",
+      );
+    }
+    return supplied;
+  }
+
+  if (supplied !== undefined) {
+    throw new TransactionsQueryError(
+      "invalid_patch",
+      "transactions query: fingerprint may only be provided when changing amountMinor or rawDescription",
+    );
+  }
+  return undefined;
+}
+
+function assertLockableColumn(value: unknown): LockableTransactionColumn {
+  if (typeof value !== "string" || !LOCKABLE_COLUMN_SET.has(value)) {
+    throw new TransactionsQueryError(
+      "invalid_patch",
+      `transactions query: "${String(value)}" is not a lockable transaction column`,
+    );
+  }
+  for (const column of LOCKABLE_TRANSACTION_COLUMNS) {
+    if (column === value) return column;
+  }
+  throw new TransactionsQueryError(
+    "invalid_patch",
+    `transactions query: "${String(value)}" is not a lockable transaction column`,
+  );
+}
+
+/** Resolves which patched columns write and which are skipped under `locked_fields` for a given actor (I5). */
+export function planTransactionUpdateColumns(
+  lockedFields: readonly string[],
+  patchColumns: readonly LockableTransactionColumn[],
+  actor: TransactionUpdateActor,
+): TransactionUpdatePlan {
+  const validActor = assertActor(actor);
+  if (!Array.isArray(lockedFields) || !Array.isArray(patchColumns)) {
+    throw new TransactionsQueryError(
+      "invalid_patch",
+      "transactions query: lockedFields and patchColumns must be arrays",
+    );
+  }
+
+  const dedupedPatch: LockableTransactionColumn[] = [];
+  const seenPatch = new Set<string>();
+  for (const col of patchColumns) {
+    const validColumn = assertLockableColumn(col);
+    if (!seenPatch.has(validColumn)) {
+      seenPatch.add(validColumn);
+      dedupedPatch.push(validColumn);
+    }
+  }
+
+  switch (validActor) {
+    case "user":
+      return { columnsToWrite: dedupedPatch, skippedLockedFields: [] };
+    case "system": {
+      const lockedSet = new Set<string>(lockedFields);
+      const fxSnapshotLocked = TRANSACTION_FX_SNAPSHOT_COLUMNS.some((col) => lockedSet.has(col));
+      const columnsToWrite: LockableTransactionColumn[] = [];
+      const skippedLockedFields: LockableTransactionColumn[] = [];
+
+      for (const col of dedupedPatch) {
+        const isLocked = FX_SNAPSHOT_COLUMN_SET.has(col) ? fxSnapshotLocked : lockedSet.has(col);
+        if (isLocked) {
+          skippedLockedFields.push(col);
+        } else {
+          columnsToWrite.push(col);
+        }
+      }
+      return { columnsToWrite, skippedLockedFields };
+    }
+    default: {
+      const exhaustive: never = validActor;
+      throw new Error(`unexpected transaction update actor: ${String(exhaustive)}`);
+    }
+  }
+}
+
+function buildRowUpdateValues(
+  validated: ValidatedTransactionPatch,
+  columnsToWrite: readonly LockableTransactionColumn[],
+  fingerprint: string | null | undefined,
+): Partial<typeof transactions.$inferInsert> {
+  const values: Partial<typeof transactions.$inferInsert> = {};
+  let writesFingerprintInput = false;
+
+  for (const column of columnsToWrite) {
+    switch (column) {
+      case "booked_date":
+        values.bookedDate = validated.bookedDate;
+        break;
+      case "authorized_date":
+        values.authorizedDate = validated.authorizedDate;
+        break;
+      case "amount_minor":
+        values.amountMinor = validated.amountMinor;
+        writesFingerprintInput = true;
+        break;
+      case "base_amount_minor":
+        values.baseAmountMinor = validated.baseAmountMinor;
+        break;
+      case "base_currency":
+        values.baseCurrency = validated.baseCurrency;
+        break;
+      case "fx_rate":
+        values.fxRate = validated.fxRate;
+        break;
+      case "fx_rate_date":
+        values.fxRateDate = validated.fxRateDate;
+        break;
+      case "status":
+        values.status = validated.status;
+        break;
+      case "kind":
+        values.kind = validated.kind;
+        break;
+      case "flow_type":
+        values.flowType = validated.flowType;
+        break;
+      case "flow_type_override":
+        values.flowTypeOverride = validated.flowTypeOverride;
+        break;
+      case "category_id":
+        values.categoryId = validated.categoryId;
+        break;
+      case "raw_description":
+        values.rawDescription = validated.rawDescription;
+        writesFingerprintInput = true;
+        break;
+      case "display_name":
+        values.displayName = validated.displayName;
+        break;
+      case "counterparty_name":
+        values.counterpartyName = validated.counterpartyName;
+        break;
+      case "reconciled_at":
+        values.reconciledAt = validated.reconciledAt;
+        break;
+      case "removed_at":
+        values.removedAt = validated.removedAt;
+        break;
+      case "splits_stale":
+        values.splitsStale = validated.splitsStale;
+        break;
+      case "notes":
+        values.notes = validated.notes;
+        break;
+      default: {
+        const exhaustive: never = column;
+        throw new Error(`unexpected lockable transaction column: ${String(exhaustive)}`);
+      }
+    }
+  }
+
+  if (writesFingerprintInput && fingerprint !== undefined) {
+    values.fingerprint = fingerprint;
+  }
+
+  return values;
+}
+
+/** Updates named columns on one or several visible Transactions of a Space, honouring `locked_fields` for non-user actors and fingerprint coupling (ADR 0014 D3, D7; I5). */
+export async function updateTransactions(
+  db: Db,
+  spaceId: string,
+  input: UpdateTransactionsInput,
+): Promise<UpdateTransactionsResult> {
+  const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
+  if (!isRecord(input)) {
+    throw new TransactionsQueryError(
+      "invalid_patch",
+      "transactions query: update input must be an object",
+    );
+  }
+  const uniqueIds = normalizeUniqueTransactionIds(input.ids);
+  const validActor = assertActor(input.actor);
+  const { validated, patchColumns } = validateUpdatePatch(input.patch);
+  const validFingerprint = validateFingerprintForPatch(input, patchColumns);
+
+  return db.transaction(async (tx) => {
+    const lockedRows = await tx
+      .select()
+      .from(transactions)
+      .where(
+        combineAnd([
+          eq(transactions.spaceId, validSpaceId),
+          inArray(transactions.id, [...uniqueIds]),
+          visibleTransactionsWhere(),
+        ]),
+      )
+      .orderBy(asc(transactions.id))
+      .for("update");
+
+    const rowById = new Map(lockedRows.map((row) => [row.id, row]));
+    const missingIds = uniqueIds.filter((id) => !rowById.has(id));
+    if (missingIds.length > 0) {
+      return { items: [], missingIds };
+    }
+
+    if (validated.categoryId !== undefined && validated.categoryId !== null) {
+      const [category] = await tx
+        .select({ id: categories.id })
+        .from(categories)
+        .where(
+          combineAnd([
+            eq(categories.id, validated.categoryId),
+            sql`(${or(isNull(categories.spaceId), eq(categories.spaceId, validSpaceId))})`,
+          ]),
+        )
+        .for("share")
+        .limit(1);
+      if (category === undefined) {
+        throw new TransactionsQueryError(
+          "invalid_patch",
+          "transactions query: categoryId must reference a global Category or one of this Space",
+        );
+      }
+    }
+
+    const rowPlans: Array<{
+      readonly row: TransactionRow;
+      readonly plan: TransactionUpdatePlan;
+    }> = [];
+
+    for (const id of uniqueIds) {
+      const row = rowById.get(id);
+      if (row === undefined) {
+        throw new Error("transactions query: expected locked transaction row");
+      }
+      const plan = planTransactionUpdateColumns(row.lockedFields, patchColumns, validActor);
+      const writesBooked = plan.columnsToWrite.includes("booked_date");
+      const writesAuthorized = plan.columnsToWrite.includes("authorized_date");
+      const nextBooked = writesBooked ? (validated.bookedDate ?? null) : row.bookedDate;
+      const nextAuthorized = writesAuthorized
+        ? (validated.authorizedDate ?? null)
+        : row.authorizedDate;
+      if (nextBooked === null && nextAuthorized === null) {
+        throw new TransactionsQueryError(
+          "invalid_patch",
+          "transactions query: at least one of bookedDate or authorizedDate must remain set",
+        );
+      }
+      rowPlans.push({ row, plan });
+    }
+
+    const items: UpdatedTransactionItem[] = [];
+    for (const { row, plan } of rowPlans) {
+      if (plan.columnsToWrite.length === 0) {
+        items.push({
+          transaction: row,
+          updatedFields: [],
+          skippedLockedFields: plan.skippedLockedFields,
+        });
+        continue;
+      }
+
+      const values = buildRowUpdateValues(validated, plan.columnsToWrite, validFingerprint);
+      const [updated] = await tx
+        .update(transactions)
+        .set(values)
+        .where(combineAnd([eq(transactions.spaceId, validSpaceId), eq(transactions.id, row.id)]))
+        .returning();
+      if (updated === undefined) {
+        throw new Error("transactions query: expected updated transaction row");
+      }
+      items.push({
+        transaction: updated,
+        updatedFields: plan.columnsToWrite,
+        skippedLockedFields: plan.skippedLockedFields,
+      });
+    }
+
+    return { items, missingIds: [] };
+  });
 }
