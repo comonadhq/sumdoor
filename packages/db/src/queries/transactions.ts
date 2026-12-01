@@ -326,33 +326,28 @@ function assembleWhereClause(
   return combineAnd(all);
 }
 
-function buildPreparedListQuery(
-  db: Db,
-  validSpaceId: string,
-  filterConditions: readonly SQL[],
-  cursor: ListCursorPayload | undefined,
-  limit: number,
-) {
+function prepareListTransactionsQuery(db: Db, spaceId: string, options: ListTransactionsOptions) {
+  const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
+  const limit = resolveLimit(options.limit);
+  const cursor = options.cursor === undefined ? undefined : decodeListCursor(options.cursor);
+  const filterConditions = buildFilterConditions(validSpaceId, options.filters);
   const whereClause = assembleWhereClause(validSpaceId, filterConditions, cursor);
-  return db
+  const query = db
     .select()
     .from(transactions)
     .where(whereClause)
     .orderBy(desc(transactions.effectiveDate), desc(transactions.id))
     .limit(limit + 1);
+  return { limit, query };
 }
 
-/** Builds the exact Drizzle select query used by `listTransactions` (also used by EXPLAIN plan checks). */
+/** Builds the exact SQL statement that `listTransactions` executes, for EXPLAIN plan checks. */
 export function buildListTransactionsQuery(
   db: Db,
   spaceId: string,
   options: ListTransactionsOptions = {},
-) {
-  const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
-  const limit = resolveLimit(options.limit);
-  const cursor = options.cursor === undefined ? undefined : decodeListCursor(options.cursor);
-  const filterConditions = buildFilterConditions(validSpaceId, options.filters);
-  return buildPreparedListQuery(db, validSpaceId, filterConditions, cursor, limit);
+): SQL {
+  return prepareListTransactionsQuery(db, spaceId, options).query.getSQL();
 }
 
 /** Lists visible Transactions of one Space ordered by `(effective_date, id)` descending with an opaque keyset cursor (ADR 0004 D2, ADR 0012 D3). */
@@ -361,11 +356,8 @@ export async function listTransactions(
   spaceId: string,
   options: ListTransactionsOptions = {},
 ): Promise<ListTransactionsResult> {
-  const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
-  const limit = resolveLimit(options.limit);
-  const cursor = options.cursor === undefined ? undefined : decodeListCursor(options.cursor);
-  const filterConditions = buildFilterConditions(validSpaceId, options.filters);
-  const rows = await buildPreparedListQuery(db, validSpaceId, filterConditions, cursor, limit);
+  const { limit, query } = prepareListTransactionsQuery(db, spaceId, options);
+  const rows = await query;
   const hasMore = rows.length > limit;
   const items = hasMore ? rows.slice(0, limit) : rows;
   const last = items[items.length - 1];

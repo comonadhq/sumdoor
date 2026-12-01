@@ -924,7 +924,9 @@ describe("packages/db/src/queries/transactions.ts", () => {
     const resolved = Bun.resolveSync("@sumdoor/db/queries/transactions", API_SRC_DIR);
     expect(resolved).toBe(TRANSACTIONS_QUERY_FILE);
 
+    expect("transactions" in dbRoot).toBe(true);
     expect("listTransactions" in dbRoot).toBe(false);
+    expect("buildListTransactionsQuery" in dbRoot).toBe(false);
     expect("getTransactionById" in dbRoot).toBe(false);
     expect("searchTransactions" in dbRoot).toBe(false);
     expect("visibleTransactionsWhere" in dbRoot).toBe(false);
