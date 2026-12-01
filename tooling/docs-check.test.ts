@@ -7,6 +7,11 @@ import { checkAgentsMd, type Link } from "./docs-check/agents-md";
 import { checkBriefShape, checkBriefsProgramme, checkDepsSymmetry } from "./docs-check/briefs";
 import { checkDecisionLog } from "./docs-check/decision-log";
 import {
+  checkEventsCatalogued,
+  type EventsCataloguedInput,
+  readEventsCataloguedInput,
+} from "./docs-check/events-catalogued";
+import {
   checkForbiddenWords,
   FIXTURES,
   findAliases,
@@ -1988,5 +1993,155 @@ describe("forbidden-words", () => {
         }),
       ).toEqual([]);
     });
+  });
+});
+
+describe("events-are-catalogued", () => {
+  const realInput = readEventsCataloguedInput(REPO_ROOT, tree);
+
+  function withPlanted(overrides: {
+    readonly docs?: Readonly<Record<string, string>>;
+    readonly vocabulariesSource?: string;
+    readonly sources?: Readonly<Record<string, string>>;
+  }): EventsCataloguedInput {
+    const docs = new Map(realInput.docs);
+    for (const [path, text] of Object.entries(overrides.docs ?? {})) {
+      docs.set(path, text);
+    }
+    const sources = new Map(realInput.sources);
+    for (const [path, text] of Object.entries(overrides.sources ?? {})) {
+      sources.set(path, text);
+    }
+    return {
+      docs,
+      vocabulariesSource: overrides.vocabulariesSource ?? realInput.vocabulariesSource,
+      sources,
+    };
+  }
+
+  test("the real tree has no red line", () => {
+    expect(checkEventsCatalogued(realInput)).toEqual([]);
+  });
+
+  test("[control:B07-S7-UNCATALOGUED-EVENT] a planted registration of an event with no row in domain/events.md reds", () => {
+    const problems = checkEventsCatalogued(
+      withPlanted({
+        sources: {
+          "apps/api/src/services/ledger/events.ts": [
+            'import { LANE_A_ACTIVITY_TYPES } from "@sumdoor/db/vocabularies";',
+            'import { registerActivityEvents } from "../notifications/events";',
+            "registerActivityEvents(LANE_A_ACTIVITY_TYPES, [",
+            '  { event: "account.ghosted", activities: [{ type: "account_created", band: "audit", priority: 4 }] },',
+            "]);",
+          ].join("\n"),
+        },
+      }),
+    );
+    expect(problems).toEqual([
+      'apps/api/src/services/ledger/events.ts:4: registered event "account.ghosted" has no row in docs/product/domain/events.md §2',
+    ]);
+  });
+
+  test("[control:B07-S7-UNLISTED-ACTIVITY-TYPE] a planted registration whose activity type no tuple lists reds", () => {
+    const problems = checkEventsCatalogued(
+      withPlanted({
+        sources: {
+          "apps/api/src/services/ledger/events.ts": [
+            'import { LANE_A_ACTIVITY_TYPES } from "@sumdoor/db/vocabularies";',
+            'import { registerActivityEvents } from "../notifications/events";',
+            "registerActivityEvents(LANE_A_ACTIVITY_TYPES, [",
+            '  { event: "account.created", activities: [{ type: "unlisted_activity", band: "audit", priority: 4 }] },',
+            "]);",
+          ].join("\n"),
+        },
+      }),
+    );
+    expect(problems).toEqual([
+      'apps/api/src/services/ledger/events.ts:4: activity type "unlisted_activity" for "account.created" is listed in no activity-type tuple in packages/db/src/vocabularies.ts',
+      'apps/api/src/services/ledger/events.ts:4: activity type "unlisted_activity" for "account.created" is not listed in the Activity column of docs/product/domain/events.md:77',
+    ]);
+  });
+
+  test("a planted registration using a local tuple array or mismatched Activity column reds", () => {
+    const localTuple = checkEventsCatalogued(
+      withPlanted({
+        sources: {
+          "apps/api/src/services/ledger/events.ts": [
+            'import { registerActivityEvents } from "../notifications/events";',
+            'const LOCAL = ["account_created"] as const;',
+            "registerActivityEvents(LOCAL, [",
+            '  { event: "account.created", activities: [{ type: "account_created", band: "audit", priority: 4 }] },',
+            "]);",
+          ].join("\n"),
+        },
+      }),
+    );
+    expect(localTuple).toEqual([
+      "apps/api/src/services/ledger/events.ts:3: registerActivityEvents() must pass an exported *_ACTIVITY_TYPES tuple from packages/db/src/vocabularies.ts",
+    ]);
+
+    const mismatched = checkEventsCatalogued(
+      withPlanted({
+        sources: {
+          "apps/api/src/services/ledger/events.ts": [
+            'import { LANE_A_ACTIVITY_TYPES } from "@sumdoor/db/vocabularies";',
+            'import { registerActivityEvents } from "../notifications/events";',
+            "registerActivityEvents(LANE_A_ACTIVITY_TYPES, [",
+            '  { event: "account.created", activities: [{ type: "wallet_created", band: "audit", priority: 4 }] },',
+            "]);",
+          ].join("\n"),
+        },
+      }),
+    );
+    expect(mismatched).toEqual([
+      'apps/api/src/services/ledger/events.ts:4: activity type "wallet_created" for "account.created" is not listed in the Activity column of docs/product/domain/events.md:77',
+    ]);
+  });
+
+  test("planted emit(), emitNotice(), and defaultActivityRegistry.register() breaches red while unrelated local emit() passes", () => {
+    const problems = checkEventsCatalogued(
+      withPlanted({
+        sources: {
+          "apps/api/src/services/ledger/caller.ts": [
+            'import * as notif from "../notifications/events";',
+            'import { defaultActivityRegistry } from "../notifications/registry";',
+            'import { LANE_A_ACTIVITY_TYPES } from "@sumdoor/db/vocabularies";',
+            'notif.emit(db, env, [{ event: "ledger.unlisted", keyParts: ["1"], payload: {} }]);',
+            'notif.emit("ledger.direct_unlisted");',
+            'notif.emitNotice(db, { ...env, type: "bogus_notice", priority: 2, dedupKey: "k", payload: {} });',
+            "defaultActivityRegistry.register(LANE_A_ACTIVITY_TYPES, [",
+            '  { event: "ledger.bypass", activities: [{ type: "account_created", band: "audit", priority: 4 }] },',
+            "]);",
+          ].join("\n"),
+          "packages/cli/src/local-helper.ts": [
+            "function emit(code: string) { return code; }",
+            'emit("not.an.event");',
+          ].join("\n"),
+        },
+      }),
+    );
+    expect(problems).toEqual([
+      'apps/api/src/services/ledger/caller.ts:4: emit() event "ledger.unlisted" has no row in docs/product/domain/events.md §2',
+      'apps/api/src/services/ledger/caller.ts:5: emit() event "ledger.direct_unlisted" has no row in docs/product/domain/events.md §2',
+      'apps/api/src/services/ledger/caller.ts:6: emitNotice() activity type "bogus_notice" is listed in no activity-type tuple in packages/db/src/vocabularies.ts',
+      'apps/api/src/services/ledger/caller.ts:8: registered event "ledger.bypass" has no row in docs/product/domain/events.md §2',
+    ]);
+  });
+
+  test("context-map.md §5 leaving events-are-catalogued pending reds", () => {
+    const contextMap = realInput.docs.get("docs/product/domain/context-map.md") ?? "";
+    const problems = checkEventsCatalogued(
+      withPlanted({
+        docs: {
+          "docs/product/domain/context-map.md": contextMap.replace(
+            "| `events-are-catalogued` | every `emit('<x>.<y>')` string has a row in [`events.md`](./events.md) and an activity type in `vocabularies.ts` | `docs:check` | active · B07 |",
+            "| `events-are-catalogued` | every `emit('<x>.<y>')` string has a row in [`events.md`](./events.md) and an activity type in `vocabularies.ts` | `docs:check` | pending → B07 |",
+          ),
+        },
+      }),
+    );
+    expect(problems).toEqual([
+      'docs/product/domain/context-map.md:113: events-are-catalogued Status is "pending → B07"; expected "active · B07"',
+    ]);
   });
 });
