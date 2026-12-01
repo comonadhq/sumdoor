@@ -93,7 +93,7 @@ describe("I1_splits_sum_to_parent", () => {
         .values({
           spaceId: null,
           slug: "b07-s6-splits-global-cat",
-          name: "Global Groceries",
+          name: null,
           labels: { "en-GB": "Global Groceries" },
           flowTypeDefault: "essential_regular",
         })
