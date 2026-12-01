@@ -1,0 +1,222 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import * as dbRoot from "../index";
+import { transactions } from "../schema";
+import { openRoleTestDb, type RoleTestDb, type SeededPersonas } from "../test/roles";
+import { createAccount } from "./accounts";
+import type { Db } from "./db";
+import {
+  addTransactionTags,
+  findOrCreateTagByName,
+  listTags,
+  listTagsForTransaction,
+  removeTransactionTags,
+  setTransactionTags,
+  TagsQueryError,
+} from "./tags";
+
+const REPO_ROOT = resolve(import.meta.dir, "../../../..");
+const API_SRC_DIR = join(REPO_ROOT, "apps/api/src");
+const TAGS_QUERY_FILE = join(import.meta.dir, "tags.ts");
+
+let helper: RoleTestDb;
+let personas: SeededPersonas;
+
+beforeAll(async () => {
+  helper = await openRoleTestDb();
+  personas = await helper.seededPersonas();
+});
+
+afterAll(async () => {
+  await helper?.close();
+});
+
+async function seedTransactions(
+  tx: Db,
+  spaceId: string,
+  count: number,
+  extra: Partial<typeof transactions.$inferInsert> = {},
+): Promise<readonly string[]> {
+  const account = await createAccount(tx, spaceId, {
+    name: `Tag Acc ${count}`,
+    kind: "checking",
+    classification: "asset",
+    currency: "GBP",
+    manual: true,
+  });
+  const rows = await tx
+    .insert(transactions)
+    .values(
+      Array.from({ length: count }, (_, idx) => ({
+        spaceId,
+        accountId: account.id,
+        bookedDate: "2026-04-12",
+        amountMinor: -(idx + 1) * 100,
+        currency: "GBP",
+        status: "posted" as const,
+        rawDescription: `TAG TXN ${idx}`,
+        manual: true,
+        ...extra,
+      })),
+    )
+    .returning({ id: transactions.id });
+  return rows.map((row) => row.id);
+}
+
+describe("packages/db/src/queries/tags.ts", () => {
+  test("[control:B07-S6-TAGS-CRUD] deduplicates tag names trimmed/case-insensitively and sets, adds, and removes transaction tags under authenticated role", async () => {
+    await helper.withRolledBackRole(
+      { role: "authenticated", userId: personas.owner.userId },
+      async (tx) => {
+        const travel = await findOrCreateTagByName(tx, personas.owner.spaceId, "  Travel  ");
+        const travelAgain = await findOrCreateTagByName(tx, personas.owner.spaceId, "TRAVEL");
+        expect(travelAgain.id).toBe(travel.id);
+        expect(travel.name).toBe("Travel");
+
+        const cafe = await findOrCreateTagByName(tx, personas.owner.spaceId, "CAFÉ");
+        const cafeLower = await findOrCreateTagByName(tx, personas.owner.spaceId, "café");
+        expect(cafeLower.id).toBe(cafe.id);
+
+        const work = await findOrCreateTagByName(tx, personas.owner.spaceId, "work");
+
+        await expect(findOrCreateTagByName(tx, personas.owner.spaceId, "   ")).rejects.toThrow(
+          TagsQueryError,
+        );
+
+        const allTags = await listTags(tx, personas.owner.spaceId);
+        const createdIds = new Set([travel.id, cafe.id, work.id]);
+        expect(allTags.filter((row) => createdIds.has(row.id)).map((row) => row.id)).toEqual([
+          cafe.id,
+          travel.id,
+          work.id,
+        ]);
+
+        const [txn1, txn2] = await seedTransactions(tx, personas.owner.spaceId, 2);
+        if (!txn1 || !txn2) throw new Error("expected 2 seeded transactions");
+
+        const replaced = await setTransactionTags(tx, personas.owner.spaceId, txn1, [
+          work.id,
+          cafe.id,
+          work.id,
+        ]);
+        expect(replaced?.map((row) => row.id)).toEqual([cafe.id, work.id]);
+
+        const updatedSet = await setTransactionTags(tx, personas.owner.spaceId, txn1, [travel.id]);
+        expect(updatedSet?.map((row) => row.id)).toEqual([travel.id]);
+
+        const bulkAdd = await addTransactionTags(
+          tx,
+          personas.owner.spaceId,
+          [txn1, txn2],
+          [travel.id, work.id],
+        );
+        expect(bulkAdd).toEqual({
+          updatedTransactionIds: [txn1, txn2],
+          missingTransactionIds: [],
+          addedCount: 3,
+        });
+        expect(
+          (await listTagsForTransaction(tx, personas.owner.spaceId, txn2)).map((r) => r.id),
+        ).toEqual([travel.id, work.id]);
+
+        const bulkRemove = await removeTransactionTags(
+          tx,
+          personas.owner.spaceId,
+          [txn1, txn2],
+          [work.id],
+        );
+        expect(bulkRemove).toEqual({
+          updatedTransactionIds: [txn1, txn2],
+          missingTransactionIds: [],
+          removedCount: 2,
+        });
+        expect(
+          (await listTagsForTransaction(tx, personas.owner.spaceId, txn1)).map((r) => r.id),
+        ).toEqual([travel.id]);
+
+        expect(await setTransactionTags(tx, personas.owner.spaceId, txn1, [])).toEqual([]);
+      },
+    );
+  });
+
+  test("[control:B07-S6-TAGS-ISOLATION] enforces Space isolation and all-or-nothing bulk tag mutations under BYPASSRLS beside positive controls", async () => {
+    await helper.withRolledBackRole({ role: "sumdoor_service" }, async (tx) => {
+      const ownerTag = await findOrCreateTagByName(tx, personas.owner.spaceId, "OwnerTag");
+      const otherTag = await findOrCreateTagByName(tx, personas.other.spaceId, "OtherTag");
+      const [ownerTxn] = await seedTransactions(tx, personas.owner.spaceId, 1);
+      const [otherTxn] = await seedTransactions(tx, personas.other.spaceId, 1);
+      const [hiddenTxn] = await seedTransactions(tx, personas.owner.spaceId, 1, {
+        removedAt: "2026-04-13T00:00:00Z",
+      });
+      if (!ownerTxn || !otherTxn || !hiddenTxn) throw new Error("expected transactions");
+
+      await setTransactionTags(tx, personas.owner.spaceId, ownerTxn, [ownerTag.id]);
+      await setTransactionTags(tx, personas.other.spaceId, otherTxn, [otherTag.id]);
+
+      const ownerTags = await listTags(tx, personas.owner.spaceId);
+      const otherTags = await listTags(tx, personas.other.spaceId);
+      expect(ownerTags.some((row) => row.id === ownerTag.id)).toBe(true);
+      expect(ownerTags.some((row) => row.id === otherTag.id)).toBe(false);
+      expect(otherTags.some((row) => row.id === otherTag.id)).toBe(true);
+      expect(otherTags.some((row) => row.id === ownerTag.id)).toBe(false);
+
+      expect(await listTagsForTransaction(tx, personas.other.spaceId, ownerTxn)).toEqual([]);
+
+      expect(await setTransactionTags(tx, personas.other.spaceId, ownerTxn, [])).toBeNull();
+      expect(
+        (await listTagsForTransaction(tx, personas.owner.spaceId, ownerTxn)).map((r) => r.id),
+      ).toEqual([ownerTag.id]);
+
+      await expect(
+        setTransactionTags(tx, personas.owner.spaceId, ownerTxn, [otherTag.id]),
+      ).rejects.toThrow(TagsQueryError);
+      await expect(
+        addTransactionTags(tx, personas.owner.spaceId, [ownerTxn], [otherTag.id]),
+      ).rejects.toThrow(TagsQueryError);
+
+      const mixedAdd = await addTransactionTags(
+        tx,
+        personas.other.spaceId,
+        [otherTxn, ownerTxn],
+        [otherTag.id],
+      );
+      expect(mixedAdd).toEqual({
+        updatedTransactionIds: [],
+        missingTransactionIds: [ownerTxn],
+        addedCount: 0,
+      });
+
+      const mixedRemove = await removeTransactionTags(
+        tx,
+        personas.other.spaceId,
+        [otherTxn, ownerTxn],
+        [otherTag.id],
+      );
+      expect(mixedRemove).toEqual({
+        updatedTransactionIds: [],
+        missingTransactionIds: [ownerTxn],
+        removedCount: 0,
+      });
+      expect(
+        (await listTagsForTransaction(tx, personas.other.spaceId, otherTxn)).map((r) => r.id),
+      ).toEqual([otherTag.id]);
+
+      expect(
+        await setTransactionTags(tx, personas.owner.spaceId, hiddenTxn, [ownerTag.id]),
+      ).toBeNull();
+    });
+  });
+
+  test("resolves via @sumdoor/db/queries/tags from apps/api with no root export, client import, or relations()", () => {
+    const resolved = Bun.resolveSync("@sumdoor/db/queries/tags", API_SRC_DIR);
+    expect(resolved).toBe(TAGS_QUERY_FILE);
+    expect("listTags" in dbRoot).toBe(false);
+
+    const source = readFileSync(TAGS_QUERY_FILE, "utf8");
+    expect(source).not.toContain("../client");
+    expect(source).not.toContain("process.env");
+    expect(source).not.toContain("relations(");
+    expect(source).not.toContain("with:");
+  });
+});

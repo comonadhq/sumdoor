@@ -9,8 +9,14 @@ const PACKAGE = resolve(import.meta.dir, "../..");
 const NOWHERE = "postgresql://sumdoor_api:sumdoor_api@127.0.0.1:1/postgres";
 const DATABASE_BACKED = [
   "src/client.test.ts",
+  "src/queries/accounts.test.ts",
+  "src/queries/attachments.test.ts",
+  "src/queries/import-batches.test.ts",
+  "src/queries/splits.test.ts",
+  "src/queries/tags.test.ts",
   "src/queries/transactions.test.ts",
   "src/queries/transactions.timing.test.ts",
+  "src/queries/wallets.test.ts",
   "src/retry.test.ts",
   "src/test/owner.test.ts",
   "src/test/roles.test.ts",

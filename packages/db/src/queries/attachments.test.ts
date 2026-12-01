@@ -1,0 +1,188 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import * as dbRoot from "../index";
+import { transactions } from "../schema";
+import { openRoleTestDb, type RoleTestDb, type SeededPersonas } from "../test/roles";
+import { createAccount } from "./accounts";
+import {
+  AttachmentsQueryError,
+  createAttachment,
+  deleteAttachment,
+  getAttachmentById,
+  listAttachmentsByTransaction,
+} from "./attachments";
+import type { Db } from "./db";
+
+const REPO_ROOT = resolve(import.meta.dir, "../../../..");
+const API_SRC_DIR = join(REPO_ROOT, "apps/api/src");
+const ATTACHMENTS_QUERY_FILE = join(import.meta.dir, "attachments.ts");
+
+let helper: RoleTestDb;
+let personas: SeededPersonas;
+
+beforeAll(async () => {
+  helper = await openRoleTestDb();
+  personas = await helper.seededPersonas();
+});
+
+afterAll(async () => {
+  await helper?.close();
+});
+
+async function seedTransaction(
+  tx: Db,
+  spaceId: string,
+  extra: Partial<typeof transactions.$inferInsert> = {},
+): Promise<string> {
+  const account = await createAccount(tx, spaceId, {
+    name: "Attachment Acc",
+    kind: "checking",
+    classification: "asset",
+    currency: "GBP",
+    manual: true,
+  });
+  const [txn] = await tx
+    .insert(transactions)
+    .values({
+      spaceId,
+      accountId: account.id,
+      bookedDate: "2026-04-14",
+      amountMinor: -1_999,
+      currency: "GBP",
+      status: "posted",
+      rawDescription: "ATTACH TXN",
+      manual: true,
+      ...extra,
+    })
+    .returning({ id: transactions.id });
+  if (txn === undefined) throw new Error("expected seeded transaction");
+  return txn.id;
+}
+
+describe("packages/db/src/queries/attachments.ts", () => {
+  test("[control:B07-S6-ATTACHMENTS-CRUD] creates, lists, gets, and deletes Attachments under authenticated role", async () => {
+    await helper.withRolledBackRole(
+      { role: "authenticated", userId: personas.owner.userId },
+      async (tx) => {
+        const txnId = await seedTransaction(tx, personas.owner.spaceId);
+        const otherTxnId = await seedTransaction(tx, personas.owner.spaceId);
+        const callerId = "55555555-5555-4555-8555-555555555555";
+
+        const created = await createAttachment(tx, personas.owner.spaceId, {
+          id: callerId,
+          transactionId: txnId,
+          path: `${personas.owner.spaceId}/attachments/${callerId}.pdf`,
+          kind: "receipt",
+          extracted: { merchant: "Waitrose", ref: "1968" },
+          lineItems: [{ description: "Coffee", qty: 1 }],
+        });
+        expect(created?.id).toBe(callerId);
+        expect(created?.kind).toBe("receipt");
+        expect(created?.extracted).toEqual({ merchant: "Waitrose", ref: "1968" });
+
+        const second = await createAttachment(tx, personas.owner.spaceId, {
+          transactionId: txnId,
+          path: `${personas.owner.spaceId}/attachments/inv.png`,
+          kind: "invoice",
+        });
+        expect(second?.extracted).toBeNull();
+        expect(second?.lineItems).toBeNull();
+
+        const listed = await listAttachmentsByTransaction(tx, personas.owner.spaceId, txnId);
+        expect(listed.map((row) => row.id)).toEqual(
+          [callerId, second?.id ?? ""].sort((a, b) => a.localeCompare(b)),
+        );
+        expect((await getAttachmentById(tx, personas.owner.spaceId, callerId))?.id).toBe(callerId);
+
+        expect(
+          await deleteAttachment(tx, personas.owner.spaceId, callerId, {
+            transactionId: otherTxnId,
+          }),
+        ).toBeNull();
+        expect(await getAttachmentById(tx, personas.owner.spaceId, callerId)).not.toBeNull();
+
+        const deleted = await deleteAttachment(tx, personas.owner.spaceId, callerId, {
+          transactionId: txnId,
+        });
+        expect(deleted?.id).toBe(callerId);
+        expect(await getAttachmentById(tx, personas.owner.spaceId, callerId)).toBeNull();
+
+        await expect(
+          createAttachment(tx, personas.owner.spaceId, {
+            transactionId: txnId,
+            path: "   ",
+            kind: "receipt",
+          }),
+        ).rejects.toThrow(AttachmentsQueryError);
+      },
+    );
+  });
+
+  test("[control:B07-S6-ATTACHMENTS-ISOLATION] enforces Space isolation and hiding rule under BYPASSRLS beside positive controls", async () => {
+    await helper.withRolledBackRole({ role: "sumdoor_service" }, async (tx) => {
+      const ownerTxnId = await seedTransaction(tx, personas.owner.spaceId);
+      const otherTxnId = await seedTransaction(tx, personas.other.spaceId);
+      const hiddenTxnId = await seedTransaction(tx, personas.owner.spaceId, {
+        removedAt: "2026-04-15T00:00:00Z",
+      });
+
+      const ownerAtt = await createAttachment(tx, personas.owner.spaceId, {
+        transactionId: ownerTxnId,
+        path: `${personas.owner.spaceId}/attachments/a.pdf`,
+        kind: "statement",
+      });
+      const otherAtt = await createAttachment(tx, personas.other.spaceId, {
+        transactionId: otherTxnId,
+        path: `${personas.other.spaceId}/attachments/b.pdf`,
+        kind: "receipt",
+      });
+      if (!ownerAtt || !otherAtt) throw new Error("expected attachments");
+
+      expect(
+        (await listAttachmentsByTransaction(tx, personas.owner.spaceId, ownerTxnId)).map(
+          (r) => r.id,
+        ),
+      ).toEqual([ownerAtt.id]);
+      expect(await listAttachmentsByTransaction(tx, personas.other.spaceId, ownerTxnId)).toEqual(
+        [],
+      );
+      expect(await getAttachmentById(tx, personas.other.spaceId, ownerAtt.id)).toBeNull();
+      expect((await getAttachmentById(tx, personas.other.spaceId, otherAtt.id))?.id).toBe(
+        otherAtt.id,
+      );
+
+      expect(
+        await createAttachment(tx, personas.other.spaceId, {
+          transactionId: ownerTxnId,
+          path: `${personas.other.spaceId}/attachments/cross.pdf`,
+          kind: "receipt",
+        }),
+      ).toBeNull();
+      expect(await deleteAttachment(tx, personas.other.spaceId, ownerAtt.id)).toBeNull();
+      expect((await getAttachmentById(tx, personas.owner.spaceId, ownerAtt.id))?.id).toBe(
+        ownerAtt.id,
+      );
+
+      expect(
+        await createAttachment(tx, personas.owner.spaceId, {
+          transactionId: hiddenTxnId,
+          path: `${personas.owner.spaceId}/attachments/hidden.pdf`,
+          kind: "receipt",
+        }),
+      ).toBeNull();
+    });
+  });
+
+  test("resolves via @sumdoor/db/queries/attachments from apps/api with no root export, client import, or relations()", () => {
+    const resolved = Bun.resolveSync("@sumdoor/db/queries/attachments", API_SRC_DIR);
+    expect(resolved).toBe(ATTACHMENTS_QUERY_FILE);
+    expect("createAttachment" in dbRoot).toBe(false);
+
+    const source = readFileSync(ATTACHMENTS_QUERY_FILE, "utf8");
+    expect(source).not.toContain("../client");
+    expect(source).not.toContain("process.env");
+    expect(source).not.toContain("relations(");
+    expect(source).not.toContain("with:");
+  });
+});
