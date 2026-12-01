@@ -345,11 +345,11 @@ They use structural equality and introduce no custom composition, functor, or mo
 
 > **Note 2026-12-01, B07/S7 — Audit band, undo payloads, User-edit `locked_fields`, and `events-are-catalogued`.**
 > Source: B07/S7, #285 and `formal/b07-audit-band/contract.md`.
-> `joinTransactionUpdatedEvents` maps `readonly DomainEvent[]` to merged `readonly DomainEvent[]` without I/O effects, and `checkEventsCatalogued` maps `EventsCataloguedInput` to ordered diagnostic strings without I/O effects.
-> `packages/db/src/queries/events.test.ts` and `tooling/docs-check.test.ts` are their compiled typed witnesses.
+> `joinTransactionUpdatedEvents` maps `readonly DomainEvent[]` to merged `readonly DomainEvent[]` without I/O effects.
+> `packages/db/src/queries/events.test.ts` is its compiled typed witness.
 > The selected model is `formal/b07-audit-band/AuditBand.tla` with `formal/b07-audit-band/AuditBand.cfg`, checking `AuditAfterCommitOnly`, `JoinedCommandSingleEvent`, `LockedFieldsFromCatalog`, `UndoMatchesPreState`, and `CatalogGateSound`.
 > `formal/b07-audit-band/spec-drift.json` links the implementation controls.
-> They use structural equality and introduce no custom composition, functor, or monad.
+> It uses structural equality and introduces no custom composition, functor, or monad.
 
 #### Implementation correspondence
 
@@ -521,7 +521,7 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > Source: B07/S7, #285 and `formal/b07-audit-band/contract.md`.
 > `updateTransactions`, `joinTransactionUpdatedEvents`, and `checkEventsCatalogued` correspond to `RunTransactionCommand` and `CheckCatalogGate`, and preserve `AuditAfterCommitOnly`, `JoinedCommandSingleEvent`, `LockedFieldsFromCatalog`, `UndoMatchesPreState`, and `CatalogGateSound`.
 > `formal/b07-audit-band/AuditBand.tla`, `formal/b07-audit-band/AuditBand.cfg`, and `formal/b07-audit-band/spec-drift.json` record the finite correspondence and controls.
-> ADR 0006 D6, ADR 0014 D7, and ADR 0019 D1 govern post-commit audit-band emission, reversible `undo` payloads, User-edit `locked_fields`, and event cataloguing; §D4 above ratified those records, which stay Proposed.
+> ADR 0006 D6, ADR 0014 D7, ADR 0019 D1, and `docs/product/domain/context-map.md` §5 govern post-commit audit-band emission, reversible `undo` payloads, User-edit `locked_fields`, activity-type separation, and the `events-are-catalogued` gate; §D4 above ratified those ADR records, which stay Proposed.
 
 The candidate and input comparisons represent evidence drift.
 The before and after inventories represent the preservation duty of §D6.

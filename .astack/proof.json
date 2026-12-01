@@ -330,7 +330,7 @@
       }
     ],
     "omitted": [
-      "Live PostgreSQL 17 savepoint commit/rollback behavior, RLS enforcement, dedup partial unique indexes across correlationIds, and oxc-parser AST traversal are verified directly by bun test."
+      "Live PostgreSQL 17 savepoint commit/rollback behaviour, RLS enforcement, dedup partial unique indexes across correlationIds, and oxc-parser AST traversal are verified directly by bun test."
     ]
   },
   "model": {
@@ -363,7 +363,7 @@
     }
   },
   "limits": [
-    "Finite safety model verifies commit-only audit emission, single joined event per Transaction per command, lockable-column catalog membership, pre-state undo accuracy, and event/activity-type catalog gate soundness.",
+    "Finite safety model verifies commit-only audit emission, single joined event per Transaction per command, lockable-column catalogue membership, pre-state undo accuracy, and event/activity-type catalogue gate soundness.",
     "Live PostgreSQL 17 transaction rollback, activities RLS and dedup constraints, and full oxc-parser AST scanning of apps/ and packages/ are verified directly by bun test."
   ]
 }

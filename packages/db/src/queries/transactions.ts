@@ -1630,7 +1630,7 @@ function buildRowUpdateEvent(
   });
 }
 
-/** Updates named columns on one or several visible Transactions of a Space, honouring `locked_fields`, fingerprint coupling, and returning reversible `transaction.updated` events (ADR 0014 D3, D7; I5). */
+/** Updates named columns on visible Transactions of a Space, appending User-edited columns to `locked_fields`, honouring existing locks and fingerprint coupling, and returning reversible `transaction.updated` events only for rows that change (ADR 0014 D3, D7; I5). */
 export async function updateTransactions(
   db: Db,
   spaceId: string,
