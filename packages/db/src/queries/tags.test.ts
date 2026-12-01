@@ -1,0 +1,356 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { eq } from "drizzle-orm";
+import * as dbRoot from "../index";
+import { transactions } from "../schema";
+import { openRoleTestDb, type RoleTestDb, type SeededPersonas } from "../test/roles";
+import { createAccount } from "./accounts";
+import type { Db } from "./db";
+import {
+  addTransactionTags,
+  findOrCreateTagByName,
+  listTags,
+  listTagsForTransaction,
+  removeTransactionTags,
+  setTransactionTags,
+} from "./tags";
+
+const REPO_ROOT = resolve(import.meta.dir, "../../../..");
+const API_SRC_DIR = join(REPO_ROOT, "apps/api/src");
+const TAGS_QUERY_FILE = join(import.meta.dir, "tags.ts");
+
+let helper: RoleTestDb;
+let personas: SeededPersonas;
+
+beforeAll(async () => {
+  helper = await openRoleTestDb();
+  personas = await helper.seededPersonas();
+});
+
+afterAll(async () => {
+  await helper?.close();
+});
+
+async function seedTransactions(
+  tx: Db,
+  spaceId: string,
+  count: number,
+  extra: Partial<typeof transactions.$inferInsert> = {},
+): Promise<readonly string[]> {
+  const account = await createAccount(tx, spaceId, {
+    name: `Tag Acc ${count}`,
+    kind: "checking",
+    classification: "asset",
+    currency: "GBP",
+    manual: true,
+  });
+  const rows = await tx
+    .insert(transactions)
+    .values(
+      Array.from({ length: count }, (_, idx) => ({
+        spaceId,
+        accountId: account.id,
+        bookedDate: "2026-04-12",
+        amountMinor: -(idx + 1) * 100,
+        currency: "GBP",
+        status: "posted" as const,
+        rawDescription: `TAG TXN ${idx}`,
+        manual: true,
+        ...extra,
+      })),
+    )
+    .returning({ id: transactions.id });
+  return rows.map((row) => row.id);
+}
+
+describe("packages/db/src/queries/tags.ts", () => {
+  test("[control:B07-S6-TAGS-CRUD] deduplicates tag names trimmed/case-insensitively and sets, adds, and removes transaction tags under authenticated role", async () => {
+    await helper.withRolledBackRole(
+      { role: "authenticated", userId: personas.owner.userId },
+      async (tx) => {
+        const suffix = crypto.randomUUID().slice(0, 8);
+        const travel = await findOrCreateTagByName(
+          tx,
+          personas.owner.spaceId,
+          `  Travel-${suffix}  `,
+        );
+        const travelAgain = await findOrCreateTagByName(
+          tx,
+          personas.owner.spaceId,
+          `TRAVEL-${suffix.toUpperCase()}`,
+        );
+        expect(travelAgain.id).toBe(travel.id);
+        expect(travel.name).toBe(`Travel-${suffix}`);
+
+        const cafe = await findOrCreateTagByName(tx, personas.owner.spaceId, `CAFÉ-${suffix}`);
+        const cafeLower = await findOrCreateTagByName(
+          tx,
+          personas.owner.spaceId,
+          `café-${suffix.toUpperCase()}`,
+        );
+        expect(cafeLower.id).toBe(cafe.id);
+
+        const zeta = await findOrCreateTagByName(tx, personas.owner.spaceId, `Zeta-${suffix}`);
+        const work = await findOrCreateTagByName(tx, personas.owner.spaceId, `work-${suffix}`);
+
+        await expect(
+          findOrCreateTagByName(tx, personas.owner.spaceId, "   "),
+        ).rejects.toMatchObject({ name: "TagsQueryError", code: "invalid_input" });
+
+        const allTags = await listTags(tx, personas.owner.spaceId);
+        const createdIds = new Set([travel.id, cafe.id, work.id, zeta.id]);
+        expect(allTags.filter((row) => createdIds.has(row.id)).map((row) => row.id)).toEqual([
+          cafe.id,
+          travel.id,
+          work.id,
+          zeta.id,
+        ]);
+
+        const [txn1, txn2] = await seedTransactions(tx, personas.owner.spaceId, 2);
+        if (!txn1 || !txn2) throw new Error("expected 2 seeded transactions");
+
+        const replaced = await setTransactionTags(tx, personas.owner.spaceId, txn1, [
+          work.id,
+          cafe.id,
+          work.id,
+        ]);
+        expect(replaced?.map((row) => row.id)).toEqual([cafe.id, work.id]);
+
+        const updatedSet = await setTransactionTags(tx, personas.owner.spaceId, txn1, [travel.id]);
+        expect(updatedSet?.map((row) => row.id)).toEqual([travel.id]);
+
+        const sortPairs = (
+          pairs: ReadonlyArray<{ readonly transactionId: string; readonly tagId: string }>,
+        ) =>
+          [...pairs].sort((a, b) =>
+            a.transactionId < b.transactionId
+              ? -1
+              : a.transactionId > b.transactionId
+                ? 1
+                : a.tagId < b.tagId
+                  ? -1
+                  : a.tagId > b.tagId
+                    ? 1
+                    : 0,
+          );
+
+        const emptyAdd = await addTransactionTags(tx, personas.owner.spaceId, [txn1, txn2], []);
+        expect(emptyAdd).toEqual({
+          ok: true,
+          updatedTransactionIds: [],
+          missingTransactionIds: [],
+          addedPairs: [],
+          addedCount: 0,
+        });
+
+        const emptyRemove = await removeTransactionTags(
+          tx,
+          personas.owner.spaceId,
+          [txn1, txn2],
+          [],
+        );
+        expect(emptyRemove).toEqual({
+          ok: true,
+          updatedTransactionIds: [],
+          missingTransactionIds: [],
+          removedPairs: [],
+          removedCount: 0,
+        });
+
+        await expect(
+          Reflect.apply(addTransactionTags, undefined, [tx, personas.owner.spaceId, [], [work.id]]),
+        ).rejects.toMatchObject({ name: "TagsQueryError", code: "invalid_input" });
+        await expect(
+          Reflect.apply(removeTransactionTags, undefined, [
+            tx,
+            personas.owner.spaceId,
+            [],
+            [work.id],
+          ]),
+        ).rejects.toMatchObject({ name: "TagsQueryError", code: "invalid_input" });
+
+        const partialOverlapAdd = await addTransactionTags(
+          tx,
+          personas.owner.spaceId,
+          [txn1, txn2],
+          [travel.id],
+        );
+        expect(partialOverlapAdd).toEqual({
+          ok: true,
+          updatedTransactionIds: [txn2],
+          missingTransactionIds: [],
+          addedPairs: [{ transactionId: txn2, tagId: travel.id }],
+          addedCount: 1,
+        });
+
+        const bulkAdd = await addTransactionTags(
+          tx,
+          personas.owner.spaceId,
+          [txn1, txn2],
+          [travel.id, work.id],
+        );
+        expect(bulkAdd).toEqual({
+          ok: true,
+          updatedTransactionIds: [txn1, txn2],
+          missingTransactionIds: [],
+          addedPairs: sortPairs([
+            { transactionId: txn1, tagId: work.id },
+            { transactionId: txn2, tagId: work.id },
+          ]),
+          addedCount: 2,
+        });
+        expect(
+          (await listTagsForTransaction(tx, personas.owner.spaceId, txn2)).map((r) => r.id),
+        ).toEqual([travel.id, work.id]);
+
+        const bulkRemove = await removeTransactionTags(
+          tx,
+          personas.owner.spaceId,
+          [txn1, txn2],
+          [work.id],
+        );
+        expect(bulkRemove).toEqual({
+          ok: true,
+          updatedTransactionIds: [txn1, txn2],
+          missingTransactionIds: [],
+          removedPairs: sortPairs([
+            { transactionId: txn1, tagId: work.id },
+            { transactionId: txn2, tagId: work.id },
+          ]),
+          removedCount: 2,
+        });
+        expect(
+          (await listTagsForTransaction(tx, personas.owner.spaceId, txn1)).map((r) => r.id),
+        ).toEqual([travel.id]);
+
+        expect(await setTransactionTags(tx, personas.owner.spaceId, txn1, [])).toEqual([]);
+
+        const partialOverlapRemove = await removeTransactionTags(
+          tx,
+          personas.owner.spaceId,
+          [txn1, txn2],
+          [travel.id],
+        );
+        expect(partialOverlapRemove).toEqual({
+          ok: true,
+          updatedTransactionIds: [txn2],
+          missingTransactionIds: [],
+          removedPairs: [{ transactionId: txn2, tagId: travel.id }],
+          removedCount: 1,
+        });
+      },
+    );
+  });
+
+  test("[control:B07-S6-TAGS-ISOLATION] enforces Space isolation and all-or-nothing bulk tag mutations under BYPASSRLS beside positive controls", async () => {
+    await helper.withRolledBackRole({ role: "sumdoor_service" }, async (tx) => {
+      const ownerTag = await findOrCreateTagByName(tx, personas.owner.spaceId, "OwnerTag");
+      const otherTag = await findOrCreateTagByName(tx, personas.other.spaceId, "OtherTag");
+      const otherTagTwo = await findOrCreateTagByName(tx, personas.other.spaceId, "OtherTagTwo");
+      const ownerShared = await findOrCreateTagByName(tx, personas.owner.spaceId, "SharedTag");
+      const otherShared = await findOrCreateTagByName(tx, personas.other.spaceId, "SharedTag");
+      expect(ownerShared.id).not.toBe(otherShared.id);
+      expect(ownerShared.spaceId).toBe(personas.owner.spaceId);
+      expect(otherShared.spaceId).toBe(personas.other.spaceId);
+      expect((await findOrCreateTagByName(tx, personas.owner.spaceId, "  sharedtag  ")).id).toBe(
+        ownerShared.id,
+      );
+      expect((await findOrCreateTagByName(tx, personas.other.spaceId, "  SHAREDTAG  ")).id).toBe(
+        otherShared.id,
+      );
+      const [ownerTxn] = await seedTransactions(tx, personas.owner.spaceId, 1);
+      const [otherTxn] = await seedTransactions(tx, personas.other.spaceId, 1);
+      const [hiddenTxn] = await seedTransactions(tx, personas.owner.spaceId, 1, {
+        removedAt: "2026-04-13T00:00:00Z",
+      });
+      if (!ownerTxn || !otherTxn || !hiddenTxn) throw new Error("expected transactions");
+
+      await setTransactionTags(tx, personas.owner.spaceId, ownerTxn, [ownerTag.id]);
+      await setTransactionTags(tx, personas.other.spaceId, otherTxn, [otherTag.id]);
+
+      const ownerTags = await listTags(tx, personas.owner.spaceId);
+      const otherTags = await listTags(tx, personas.other.spaceId);
+      expect(ownerTags.some((row) => row.id === ownerTag.id)).toBe(true);
+      expect(ownerTags.some((row) => row.id === otherTag.id)).toBe(false);
+      expect(otherTags.some((row) => row.id === otherTag.id)).toBe(true);
+      expect(otherTags.some((row) => row.id === ownerTag.id)).toBe(false);
+
+      expect(await listTagsForTransaction(tx, personas.other.spaceId, ownerTxn)).toEqual([]);
+
+      expect(await setTransactionTags(tx, personas.other.spaceId, ownerTxn, [])).toBeNull();
+      expect(
+        (await listTagsForTransaction(tx, personas.owner.spaceId, ownerTxn)).map((r) => r.id),
+      ).toEqual([ownerTag.id]);
+
+      await expect(
+        setTransactionTags(tx, personas.owner.spaceId, ownerTxn, [otherTag.id]),
+      ).rejects.toMatchObject({ name: "TagsQueryError", code: "invalid_tag_id" });
+      await expect(
+        addTransactionTags(tx, personas.owner.spaceId, [ownerTxn], [otherTag.id]),
+      ).rejects.toMatchObject({ name: "TagsQueryError", code: "invalid_tag_id" });
+
+      const mixedAdd = await addTransactionTags(
+        tx,
+        personas.other.spaceId,
+        [otherTxn, ownerTxn],
+        [otherTagTwo.id],
+      );
+      expect(mixedAdd).toEqual({
+        ok: false,
+        updatedTransactionIds: [],
+        missingTransactionIds: [ownerTxn],
+        addedPairs: [],
+        addedCount: 0,
+      });
+      expect(
+        (await listTagsForTransaction(tx, personas.other.spaceId, otherTxn)).map((r) => r.id),
+      ).toEqual([otherTag.id]);
+
+      const mixedRemove = await removeTransactionTags(
+        tx,
+        personas.other.spaceId,
+        [otherTxn, ownerTxn],
+        [otherTag.id],
+      );
+      expect(mixedRemove).toEqual({
+        ok: false,
+        updatedTransactionIds: [],
+        missingTransactionIds: [ownerTxn],
+        removedPairs: [],
+        removedCount: 0,
+      });
+      expect(
+        (await listTagsForTransaction(tx, personas.other.spaceId, otherTxn)).map((r) => r.id),
+      ).toEqual([otherTag.id]);
+
+      expect(
+        await setTransactionTags(tx, personas.owner.spaceId, hiddenTxn, [ownerTag.id]),
+      ).toBeNull();
+
+      await tx
+        .update(transactions)
+        .set({ removedAt: "2026-04-14T00:00:00Z" })
+        .where(eq(transactions.id, ownerTxn));
+      expect(await listTagsForTransaction(tx, personas.owner.spaceId, ownerTxn)).toEqual([]);
+    });
+  });
+
+  test("resolves via @sumdoor/db/queries/tags from apps/api with no root export, client import, or relations()", () => {
+    const resolved = Bun.resolveSync("@sumdoor/db/queries/tags", API_SRC_DIR);
+    expect(resolved).toBe(TAGS_QUERY_FILE);
+    expect("listTags" in dbRoot).toBe(false);
+
+    const source = readFileSync(TAGS_QUERY_FILE, "utf8");
+    expect(source).not.toContain("../client");
+    expect(source).not.toContain("process.env");
+    expect(source).not.toContain("relations(");
+    expect(source).not.toContain("with:");
+    expect(source).toContain("on conflict (space_id, lower(btrim(name))) do nothing");
+    const assertTagsBody = source.slice(
+      source.indexOf("async function assertTagsInSpace"),
+      source.indexOf("async function lockVisibleTransactions"),
+    );
+    expect(assertTagsBody).toContain(".orderBy(asc(tags.id))");
+  });
+});

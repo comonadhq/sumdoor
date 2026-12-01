@@ -1,0 +1,372 @@
+import { asc, eq, type SQL, sql } from "drizzle-orm";
+import { accountBalancesDaily, accounts, transactions, valuations, wallets } from "../schema";
+import { safeIntegerFromDriver } from "../types";
+import {
+  ACCOUNT_CLASSIFICATIONS,
+  ACCOUNT_KINDS,
+  type AccountClassification,
+  type AccountKind,
+} from "../vocabularies";
+import type { Db } from "./db";
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
+const CURRENCY_PATTERN = /^[A-Za-z]{3}$/;
+const NON_BLANK_PATTERN = /\S/;
+
+const ACCOUNT_KIND_SET = new Set<string>(ACCOUNT_KINDS);
+const ACCOUNT_CLASSIFICATION_SET = new Set<string>(ACCOUNT_CLASSIFICATIONS);
+
+export type AccountsQueryErrorCode =
+  | "invalid_space_id"
+  | "invalid_account_id"
+  | "invalid_wallet_id"
+  | "invalid_input"
+  | "invalid_patch";
+
+export class AccountsQueryError extends RangeError {
+  override readonly name = "AccountsQueryError";
+
+  constructor(
+    readonly code: AccountsQueryErrorCode,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+export type AccountRow = typeof accounts.$inferSelect;
+
+export type CreateAccountInput = {
+  readonly id?: string;
+  readonly walletId?: string | null;
+  readonly name: string;
+  readonly kind: AccountKind;
+  readonly classification: AccountClassification;
+  readonly currency: string;
+  readonly manual?: boolean;
+  readonly openedAt?: string | null;
+  readonly historyCompleteFrom?: string | null;
+};
+
+export type UpdateAccountPatch = {
+  readonly name?: string;
+  readonly walletId?: string | null;
+  readonly kind?: AccountKind;
+  readonly classification?: AccountClassification;
+  readonly enabled?: boolean;
+};
+
+const UPDATABLE_ACCOUNT_KEY_MAP = {
+  name: true,
+  walletId: true,
+  kind: true,
+  classification: true,
+  enabled: true,
+} as const satisfies Record<keyof UpdateAccountPatch, true>;
+const UPDATABLE_ACCOUNT_KEYS = new Set<string>(Object.keys(UPDATABLE_ACCOUNT_KEY_MAP));
+
+function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function assertUuid(value: unknown, code: AccountsQueryErrorCode, label: string): string {
+  if (typeof value !== "string" || !UUID_PATTERN.test(value)) {
+    throw new AccountsQueryError(code, `accounts query: ${label} must be a UUID`);
+  }
+  return value.toLowerCase();
+}
+
+function isCalendarDate(value: string): boolean {
+  const match = DATE_PATTERN.exec(value);
+  if (match === null) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (year < 1 || month < 1 || month > 12 || day < 1 || day > 31) return false;
+  const probe = new Date(0);
+  probe.setUTCFullYear(year, month - 1, day);
+  return (
+    probe.getUTCFullYear() === year &&
+    probe.getUTCMonth() === month - 1 &&
+    probe.getUTCDate() === day
+  );
+}
+
+function assertNullableCalendarDate(
+  value: unknown,
+  code: AccountsQueryErrorCode,
+  label: string,
+): string | null {
+  if (value === null) return null;
+  if (typeof value !== "string" || !isCalendarDate(value)) {
+    throw new AccountsQueryError(
+      code,
+      `accounts query: ${label} must be a valid YYYY-MM-DD calendar date or null`,
+    );
+  }
+  return value;
+}
+
+function assertAccountKind(value: unknown, code: AccountsQueryErrorCode): AccountKind {
+  if (typeof value !== "string" || !ACCOUNT_KIND_SET.has(value)) {
+    throw new AccountsQueryError(code, "accounts query: unknown account kind");
+  }
+  for (const kind of ACCOUNT_KINDS) {
+    if (kind === value) return kind;
+  }
+  throw new AccountsQueryError(code, "accounts query: unknown account kind");
+}
+
+function assertAccountClassification(
+  value: unknown,
+  code: AccountsQueryErrorCode,
+): AccountClassification {
+  if (typeof value !== "string" || !ACCOUNT_CLASSIFICATION_SET.has(value)) {
+    throw new AccountsQueryError(code, "accounts query: unknown account classification");
+  }
+  for (const classification of ACCOUNT_CLASSIFICATIONS) {
+    if (classification === value) return classification;
+  }
+  throw new AccountsQueryError(code, "accounts query: unknown account classification");
+}
+
+function combineAnd(conditions: readonly [SQL, ...SQL[]]): SQL {
+  return sql.join([...conditions], sql` and `);
+}
+
+async function assertWalletInSpace(tx: Db, spaceId: string, walletId: string): Promise<void> {
+  const [wallet] = await tx
+    .select({ id: wallets.id })
+    .from(wallets)
+    .where(combineAnd([eq(wallets.spaceId, spaceId), eq(wallets.id, walletId)]))
+    .for("share")
+    .limit(1);
+  if (wallet === undefined) {
+    throw new AccountsQueryError(
+      "invalid_wallet_id",
+      "accounts query: walletId does not belong to this Space",
+    );
+  }
+}
+
+/** Lists every Account of one Space (enabled and disabled) ordered by name case-insensitively and then by id. */
+export async function listAccounts(db: Db, spaceId: string): Promise<readonly AccountRow[]> {
+  const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
+  return db
+    .select()
+    .from(accounts)
+    .where(eq(accounts.spaceId, validSpaceId))
+    .orderBy(sql`lower(${accounts.name}) asc`, asc(accounts.id));
+}
+
+/** Reads one Account of a Space by id, preserving stored balance sign and null amounts (I7). */
+export async function getAccountById(
+  db: Db,
+  spaceId: string,
+  accountId: string,
+): Promise<AccountRow | null> {
+  const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
+  const validAccountId = assertUuid(accountId, "invalid_account_id", "accountId");
+  const [row] = await db
+    .select()
+    .from(accounts)
+    .where(combineAnd([eq(accounts.spaceId, validSpaceId), eq(accounts.id, validAccountId)]))
+    .limit(1);
+  return row ?? null;
+}
+
+/** Counts every Account of one Space (enabled and disabled) inside the safe-integer guard. */
+export async function countAccounts(db: Db, spaceId: string): Promise<number> {
+  const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
+  const [row] = await db
+    .select({
+      total: sql<number>`count(*)`.mapWith(safeIntegerFromDriver),
+    })
+    .from(accounts)
+    .where(eq(accounts.spaceId, validSpaceId));
+  return row?.total ?? 0;
+}
+
+/** Reports whether an Account in a Space has any Transaction (hidden included), Valuation, or Daily balance row. */
+export async function accountHasRows(db: Db, spaceId: string, accountId: string): Promise<boolean> {
+  const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
+  const validAccountId = assertUuid(accountId, "invalid_account_id", "accountId");
+  const rows = await db.execute(sql`select (
+    exists (
+      select 1 from ${transactions}
+      where ${transactions.spaceId} = ${validSpaceId}
+        and ${transactions.accountId} = ${validAccountId}
+    )
+    or exists (
+      select 1 from ${valuations}
+      where ${valuations.spaceId} = ${validSpaceId}
+        and ${valuations.accountId} = ${validAccountId}
+    )
+    or exists (
+      select 1 from ${accountBalancesDaily}
+      where ${accountBalancesDaily.spaceId} = ${validSpaceId}
+        and ${accountBalancesDaily.accountId} = ${validAccountId}
+    )
+  ) as has_rows`);
+  return rows[0]?.has_rows === true;
+}
+
+/** Creates an Account in one Space with null initial balances and no Provider identity fields. */
+export async function createAccount(
+  db: Db,
+  spaceId: string,
+  input: CreateAccountInput,
+): Promise<AccountRow> {
+  const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
+  if (!isRecord(input)) {
+    throw new AccountsQueryError("invalid_input", "accounts query: input must be an object");
+  }
+  const validId =
+    input.id === undefined ? undefined : assertUuid(input.id, "invalid_account_id", "id");
+  const validWalletId =
+    input.walletId === undefined || input.walletId === null
+      ? null
+      : assertUuid(input.walletId, "invalid_wallet_id", "walletId");
+  if (typeof input.name !== "string" || !NON_BLANK_PATTERN.test(input.name)) {
+    throw new AccountsQueryError(
+      "invalid_input",
+      "accounts query: name must be a non-blank string",
+    );
+  }
+  const validKind = assertAccountKind(input.kind, "invalid_input");
+  const validClassification = assertAccountClassification(input.classification, "invalid_input");
+  if (typeof input.currency !== "string" || !CURRENCY_PATTERN.test(input.currency)) {
+    throw new AccountsQueryError(
+      "invalid_input",
+      "accounts query: currency must be a 3-letter ISO code",
+    );
+  }
+  const validCurrency = input.currency.toUpperCase();
+  if (input.manual !== undefined && typeof input.manual !== "boolean") {
+    throw new AccountsQueryError("invalid_input", "accounts query: manual must be a boolean");
+  }
+  const validManual = input.manual ?? false;
+  const validOpenedAt =
+    input.openedAt === undefined
+      ? null
+      : assertNullableCalendarDate(input.openedAt, "invalid_input", "openedAt");
+  const validHistoryCompleteFrom =
+    input.historyCompleteFrom === undefined
+      ? null
+      : assertNullableCalendarDate(
+          input.historyCompleteFrom,
+          "invalid_input",
+          "historyCompleteFrom",
+        );
+
+  return db.transaction(async (tx) => {
+    if (validWalletId !== null) {
+      await assertWalletInSpace(tx, validSpaceId, validWalletId);
+    }
+    const baseValues = {
+      spaceId: validSpaceId,
+      walletId: validWalletId,
+      name: input.name,
+      kind: validKind,
+      classification: validClassification,
+      currency: validCurrency,
+      manual: validManual,
+      openedAt: validOpenedAt,
+      historyCompleteFrom: validHistoryCompleteFrom,
+    };
+    const values = validId === undefined ? baseValues : { id: validId, ...baseValues };
+    const [created] = await tx.insert(accounts).values(values).returning();
+    if (created === undefined) {
+      throw new Error("accounts query: expected inserted account row");
+    }
+    return created;
+  });
+}
+
+/** Updates name, walletId, kind, classification, or enabled on one Account under a row lock, refusing currency and unknown fields (I12). */
+export async function updateAccount(
+  db: Db,
+  spaceId: string,
+  accountId: string,
+  patch: UpdateAccountPatch,
+): Promise<AccountRow | null> {
+  const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
+  const validAccountId = assertUuid(accountId, "invalid_account_id", "accountId");
+  if (!isRecord(patch)) {
+    throw new AccountsQueryError("invalid_patch", "accounts query: patch must be an object");
+  }
+  for (const key of Object.keys(patch)) {
+    if (!UPDATABLE_ACCOUNT_KEYS.has(key)) {
+      throw new AccountsQueryError(
+        "invalid_patch",
+        `accounts query: field "${key}" cannot be updated`,
+      );
+    }
+  }
+
+  const updates: {
+    name?: string;
+    walletId?: string | null;
+    kind?: AccountKind;
+    classification?: AccountClassification;
+    enabled?: boolean;
+  } = {};
+
+  if (patch.name !== undefined) {
+    if (typeof patch.name !== "string" || !NON_BLANK_PATTERN.test(patch.name)) {
+      throw new AccountsQueryError(
+        "invalid_patch",
+        "accounts query: name must be a non-blank string",
+      );
+    }
+    updates.name = patch.name;
+  }
+  if (patch.walletId !== undefined) {
+    updates.walletId =
+      patch.walletId === null ? null : assertUuid(patch.walletId, "invalid_wallet_id", "walletId");
+  }
+  if (patch.kind !== undefined) {
+    updates.kind = assertAccountKind(patch.kind, "invalid_patch");
+  }
+  if (patch.classification !== undefined) {
+    updates.classification = assertAccountClassification(patch.classification, "invalid_patch");
+  }
+  if (patch.enabled !== undefined) {
+    if (typeof patch.enabled !== "boolean") {
+      throw new AccountsQueryError("invalid_patch", "accounts query: enabled must be a boolean");
+    }
+    updates.enabled = patch.enabled;
+  }
+
+  if (Object.keys(updates).length === 0) {
+    throw new AccountsQueryError(
+      "invalid_patch",
+      "accounts query: patch must specify at least one updatable field",
+    );
+  }
+
+  return db.transaction(async (tx) => {
+    if (updates.walletId !== undefined && updates.walletId !== null) {
+      await assertWalletInSpace(tx, validSpaceId, updates.walletId);
+    }
+    const predicate = combineAnd([
+      eq(accounts.spaceId, validSpaceId),
+      eq(accounts.id, validAccountId),
+    ]);
+    const [existing] = await tx
+      .select()
+      .from(accounts)
+      .where(predicate)
+      .for("no key update")
+      .limit(1);
+    if (existing === undefined) {
+      return null;
+    }
+    const [updated] = await tx.update(accounts).set(updates).where(predicate).returning();
+    if (updated === undefined) {
+      throw new Error("accounts query: expected updated account row");
+    }
+    return updated;
+  });
+}

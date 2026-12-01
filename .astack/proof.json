@@ -1,99 +1,139 @@
 {
   "version": 1,
-  "change": "B07/S5 Queries part 1: transactions list, get, search, owner test helper, and 50k timing fixture",
-  "base": "229d6717357dd319892afa77ec15564019c6c65d",
+  "change": "B07/S6 Queries part 2: accounts, wallets, splits, tags, attachments, import batches, and locked_fields update path",
+  "base": "71ee60c8f2ea6c19e1b6130c0d8fc03253bd228d",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "B07-S5-SPACE-ISOLATION",
+      "obligation": "B07-S6-LOCKED-FIELDS-I5",
       "modelRefs": [
         "SpaceIsolationSound",
-        "HidingRuleSound",
-        "SearchModeNeverMixes",
-        "KeysetStrictOrder",
-        "OwnerHelperLoopbackOnly"
+        "LockedFieldsSurvive",
+        "FxSnapshotAtomicLock",
+        "FingerprintCoupled",
+        "SplitsSumExact"
       ]
     },
     {
-      "path": "formal/b07-transactions-queries/*",
-      "obligation": "B07-S5-SPACE-ISOLATION",
+      "path": "formal/b07-queries-part2/*",
+      "obligation": "B07-S6-LOCKED-FIELDS-I5",
       "modelRefs": [
         "SpaceIsolationSound",
-        "HidingRuleSound",
-        "SearchModeNeverMixes",
-        "KeysetStrictOrder",
-        "OwnerHelperLoopbackOnly"
+        "LockedFieldsSurvive",
+        "FxSnapshotAtomicLock",
+        "FingerprintCoupled",
+        "SplitsSumExact"
       ]
+    },
+    {
+      "path": "packages/db/src/queries/accounts.ts",
+      "obligation": "B07-S6-ACCOUNTS-CRUD",
+      "modelRefs": ["SpaceIsolationSound"]
+    },
+    {
+      "path": "packages/db/src/queries/accounts.test.ts",
+      "obligation": "B07-S6-ACCOUNTS-I7",
+      "modelRefs": ["SpaceIsolationSound"]
+    },
+    {
+      "path": "packages/db/src/queries/wallets.ts",
+      "obligation": "B07-S6-WALLETS-CRUD",
+      "modelRefs": ["SpaceIsolationSound"]
+    },
+    {
+      "path": "packages/db/src/queries/wallets.test.ts",
+      "obligation": "B07-S6-WALLETS-CRUD",
+      "modelRefs": ["SpaceIsolationSound"]
+    },
+    {
+      "path": "packages/db/src/queries/splits.ts",
+      "obligation": "B07-S6-SPLITS-I1",
+      "modelRefs": ["SplitsSumExact", "SpaceIsolationSound"]
+    },
+    {
+      "path": "packages/db/src/queries/splits.test.ts",
+      "obligation": "B07-S6-SPLITS-I1",
+      "modelRefs": ["SplitsSumExact", "SpaceIsolationSound"]
+    },
+    {
+      "path": "packages/db/src/queries/tags.ts",
+      "obligation": "B07-S6-TAGS-CRUD",
+      "modelRefs": ["SpaceIsolationSound"]
+    },
+    {
+      "path": "packages/db/src/queries/tags.test.ts",
+      "obligation": "B07-S6-TAGS-CRUD",
+      "modelRefs": ["SpaceIsolationSound"]
+    },
+    {
+      "path": "packages/db/src/queries/attachments.ts",
+      "obligation": "B07-S6-ATTACHMENTS-CRUD",
+      "modelRefs": ["SpaceIsolationSound"]
+    },
+    {
+      "path": "packages/db/src/queries/attachments.test.ts",
+      "obligation": "B07-S6-ATTACHMENTS-CRUD",
+      "modelRefs": ["SpaceIsolationSound"]
+    },
+    {
+      "path": "packages/db/src/queries/import-batches.ts",
+      "obligation": "B07-S6-IMPORT-BATCHES-CRUD",
+      "modelRefs": ["SpaceIsolationSound"]
+    },
+    {
+      "path": "packages/db/src/queries/import-batches.test.ts",
+      "obligation": "B07-S6-IMPORT-BATCHES-CRUD",
+      "modelRefs": ["SpaceIsolationSound"]
     },
     {
       "path": "packages/db/src/queries/transactions.ts",
-      "obligation": "B07-S5-TRANSACTIONS-LIST",
+      "obligation": "B07-S6-LOCKED-FIELDS-I5",
       "modelRefs": [
         "SpaceIsolationSound",
-        "HidingRuleSound",
-        "SearchModeNeverMixes",
-        "KeysetStrictOrder"
+        "LockedFieldsSurvive",
+        "FxSnapshotAtomicLock",
+        "FingerprintCoupled"
       ]
     },
     {
       "path": "packages/db/src/queries/transactions.test.ts",
-      "obligation": "B07-S5-TRANSACTIONS-SEARCH",
+      "obligation": "B07-S6-LOCKED-FIELDS-I5",
       "modelRefs": [
         "SpaceIsolationSound",
-        "HidingRuleSound",
-        "SearchModeNeverMixes",
-        "KeysetStrictOrder"
+        "LockedFieldsSurvive",
+        "FxSnapshotAtomicLock",
+        "FingerprintCoupled"
       ]
     },
     {
-      "path": "packages/db/src/queries/transactions.timing.test.ts",
-      "obligation": "B07-S5-TIMING-50K",
-      "modelRefs": ["KeysetStrictOrder", "OwnerHelperLoopbackOnly"]
-    },
-    {
-      "path": "packages/db/src/test/owner.ts",
-      "obligation": "B07-S5-OWNER-HELPER",
-      "modelRefs": ["OwnerHelperLoopbackOnly"]
-    },
-    {
-      "path": "packages/db/src/test/owner.test.ts",
-      "obligation": "B07-S5-OWNER-HELPER",
-      "modelRefs": ["OwnerHelperLoopbackOnly"]
-    },
-    {
-      "path": "packages/db/src/test/database.ts",
-      "obligation": "B07-S5-OWNER-HELPER",
-      "modelRefs": ["OwnerHelperLoopbackOnly"]
-    },
-    {
       "path": "packages/db/src/test/database.test.ts",
-      "obligation": "B07-S5-OWNER-HELPER",
-      "modelRefs": ["OwnerHelperLoopbackOnly"]
+      "obligation": "B07-S6-ACCOUNTS-CRUD",
+      "modelRefs": ["SpaceIsolationSound"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "B07-S5-TRANSACTIONS-LIST",
+      "obligation": "B07-S6-LOCKED-FIELDS-I5",
       "modelRefs": [
         "SpaceIsolationSound",
-        "HidingRuleSound",
-        "SearchModeNeverMixes",
-        "KeysetStrictOrder",
-        "OwnerHelperLoopbackOnly"
+        "LockedFieldsSurvive",
+        "FxSnapshotAtomicLock",
+        "FingerprintCoupled",
+        "SplitsSumExact"
       ]
     },
     {
       "path": "docs/adr/0014-transaction-identity-relink-dedup-pending-merge.md",
-      "obligation": "B07-S5-TRANSACTIONS-LIST",
-      "modelRefs": ["HidingRuleSound", "SearchModeNeverMixes"]
+      "obligation": "B07-S6-LOCKED-FIELDS-I5",
+      "modelRefs": ["LockedFieldsSurvive", "FxSnapshotAtomicLock", "FingerprintCoupled"]
     },
     {
       "path": "docs/product/blocks/B07.md",
-      "obligation": "B07-S5-TIMING-50K",
-      "modelRefs": ["SpaceIsolationSound", "HidingRuleSound", "KeysetStrictOrder"]
+      "obligation": "B07-S6-LOCKED-FIELDS-I5",
+      "modelRefs": ["SpaceIsolationSound", "LockedFieldsSurvive", "SplitsSumExact"]
     },
     {
-      "path": "docs/product/pending/alex-b07-s5-transactions-queries.md",
-      "obligation": "B07-S5-TRANSACTIONS-LIST",
+      "path": "docs/product/pending/alex-b07-s6-queries-part-2.md",
+      "obligation": "B07-S6-ACCOUNTS-CRUD",
       "modelRefs": ["SpaceIsolationSound"]
     }
   ],
@@ -102,38 +142,25 @@
     "glossary": "docs/product/glossary.md",
     "aggregate": {
       "path": "packages/db/src/queries/transactions.ts",
-      "symbol": "listTransactions"
+      "symbol": "updateTransactions"
     },
     "terms": [
       "Space",
+      "Account",
+      "Wallet",
       "Transaction",
-      "Minor units",
-      "Effective date",
       "Split",
       "Tag",
-      "Attachment"
+      "Attachment",
+      "Import batch",
+      "Minor units"
     ],
     "invariants": [
-      {
-        "name": "SpaceIsolationSound",
-        "modelRef": "SpaceIsolationSound"
-      },
-      {
-        "name": "HidingRuleSound",
-        "modelRef": "HidingRuleSound"
-      },
-      {
-        "name": "SearchModeNeverMixes",
-        "modelRef": "SearchModeNeverMixes"
-      },
-      {
-        "name": "KeysetStrictOrder",
-        "modelRef": "KeysetStrictOrder"
-      },
-      {
-        "name": "OwnerHelperLoopbackOnly",
-        "modelRef": "OwnerHelperLoopbackOnly"
-      }
+      { "name": "SpaceIsolationSound", "modelRef": "SpaceIsolationSound" },
+      { "name": "LockedFieldsSurvive", "modelRef": "LockedFieldsSurvive" },
+      { "name": "FxSnapshotAtomicLock", "modelRef": "FxSnapshotAtomicLock" },
+      { "name": "FingerprintCoupled", "modelRef": "FingerprintCoupled" },
+      { "name": "SplitsSumExact", "modelRef": "SplitsSumExact" }
     ],
     "adrs": [
       {
@@ -142,14 +169,16 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b07-transactions-queries/spec-drift.json",
+      "matrix": "formal/b07-queries-part2/spec-drift.json",
       "criteria": [
-        "B07-S5-TRANSACTIONS-LIST",
-        "B07-S5-TRANSACTIONS-GET",
-        "B07-S5-TRANSACTIONS-SEARCH",
-        "B07-S5-SPACE-ISOLATION",
-        "B07-S5-TIMING-50K",
-        "B07-S5-OWNER-HELPER"
+        "B07-S6-ACCOUNTS-I7",
+        "B07-S6-ACCOUNTS-CRUD",
+        "B07-S6-WALLETS-CRUD",
+        "B07-S6-SPLITS-I1",
+        "B07-S6-TAGS-CRUD",
+        "B07-S6-ATTACHMENTS-CRUD",
+        "B07-S6-IMPORT-BATCHES-CRUD",
+        "B07-S6-LOCKED-FIELDS-I5"
       ]
     }
   },
@@ -159,161 +188,182 @@
     },
     "objects": [
       {
-        "name": "ListTransactionsOptions",
+        "name": "LockableTransactionColumn",
         "link": {
           "path": "packages/db/src/queries/transactions.ts",
-          "symbol": "ListTransactionsOptions"
+          "symbol": "LockableTransactionColumn"
         }
       },
       {
-        "name": "SQL",
+        "name": "TransactionUpdatePlan",
         "link": {
           "path": "packages/db/src/queries/transactions.ts",
-          "symbol": "SQL"
+          "symbol": "TransactionUpdatePlan"
         }
       }
     ],
     "arrows": [
       {
-        "name": "buildListTransactionsQuery",
-        "from": "ListTransactionsOptions",
-        "to": "SQL",
+        "name": "planTransactionUpdateColumns",
+        "from": "LockableTransactionColumn",
+        "to": "TransactionUpdatePlan",
         "link": {
           "path": "packages/db/src/queries/transactions.ts",
-          "symbol": "buildListTransactionsQuery"
+          "symbol": "planTransactionUpdateColumns"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Exact equality on Space IDs, safe-integer minor-unit amounts, decimal fxRate strings, (effective_date, id) ordering, and opaque cursor payloads.",
+    "equality": "Exact equality on Space IDs, lockable column names, safe-integer minor-unit sums, and 64-character hexadecimal SHA-256 fingerprints.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The pure SQL query builder declares no custom composition, functor, or monad."
+        "reason": "The pure update planner declares no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The pure SQL query builder declares no custom composition, functor, or monad."
+        "reason": "The pure update planner declares no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The pure SQL query builder declares no custom composition, functor, or monad."
+        "reason": "The pure update planner declares no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The pure SQL query builder declares no custom composition, functor, or monad."
+        "reason": "The pure update planner declares no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The pure SQL query builder declares no custom composition, functor, or monad."
+        "reason": "The pure update planner declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The pure SQL query builder declares no custom composition, functor, or monad."
+        "reason": "The pure update planner declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The pure SQL query builder declares no custom composition, functor, or monad."
+        "reason": "The pure update planner declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The pure SQL query builder declares no custom composition, functor, or monad."
+        "reason": "The pure update planner declares no custom composition, functor, or monad."
       }
     ],
-    "typedWitness": "packages/db/src/queries/transactions.timing.test.ts"
+    "typedWitness": "packages/db/src/queries/transactions.test.ts"
   },
   "abstraction": {
-    "hides": "Drizzle SQL assembly, base64url keyset cursor encoding/validation, Postgres FTS and pg_trgm operator invocation, and loopback postgres owner URL derivation behind @sumdoor/db/queries/transactions and packages/db/src/test/owner.ts.",
+    "hides": "Drizzle SQL transactions, row locks, Space-scoped predicates, minorUnits() safe-integer guards, and locked_fields column filtering behind @sumdoor/db/queries/{accounts,wallets,splits,tags,attachments,import-batches,transactions}.",
     "callersKnow": [
-      "Every query takes (db, spaceId, ...) and restricts reads to that Space and visible rows (merged_into_id, superseded_by_id, and removed_at null; status = excluded kept).",
-      "listTransactions and searchTransactions return (effective_date, id) descending pages with default limit 50, max limit 200, safe-integer minor-unit numbers, and opaque cursors that never mix FTS and trigram search modes.",
-      "openOwnerTestDb derives the postgres login from DATABASE_URL only on loopback hosts so rolled-back timing fixtures can run ANALYZE without reading any new env variable."
+      "Every query takes (db, spaceId, ...) and enforces explicit space_id predicates on reads and writes even when RLS is bypassed.",
+      "updateTransactions respects locked_fields for system updates, treats all four FX snapshot columns atomically when any FX snapshot column (including base_amount_minor) is locked, and requires an explicit fingerprint when modifying amountMinor or rawDescription.",
+      "replaceTransactionSplits verifies currency matching and exact safe-integer split sums before commit, while Account queries preserve stored liability signs and null amounts."
     ],
-    "deletionTest": "Removing the explicit space_id predicate in listTransactions, getTransactionById, or searchTransactions leaks cross-Space rows under sumdoor_service when RLS is bypassed.",
+    "deletionTest": "Removing the fxSnapshotLocked expansion in planTransactionUpdateColumns lets a non-user FX snapshot update overwrite base_currency, fx_rate, and fx_rate_date while base_amount_minor is locked.",
     "alternatives": [
       {
-        "name": "Use Drizzle relational query with: for getTransactionById",
-        "rejectedBecause": "B07 contracts prohibit relations() and relational with: because nested reads alter numeric/timestamp text formatting (DS-107); four core selects preserve exact fxRate text and safe-integer minorUnits()."
+        "name": "Rely solely on the deferred Postgres constraint trigger for Split sums",
+        "rejectedBecause": "B07/S6 Gate requires replaceTransactionSplits to refuse unbalanced Splits before commit so Doors answer structured 400 errors rather than deferred commit 23514 failures."
       },
       {
-        "name": "Accept a separate OWNER_DATABASE_URL env variable for the timing fixture",
-        "rejectedBecause": "B07 contracts forbid adding a new env var and require deriving the loopback postgres login from DATABASE_URL while refusing non-loopback hosts."
+        "name": "Mutate locked_fields on User edits inside B07/S6",
+        "rejectedBecause": "B07/S6 Hand-off and B07/S7 Scope assign setting locked_fields on User edits together with audit-band event emission and undo snapshots to B07/S7."
       }
     ],
     "relation": [
       {
         "concrete": {
           "path": "packages/db/src/queries/transactions.ts",
-          "symbol": "listTransactions"
+          "symbol": "updateTransactions"
         },
-        "modelAction": "ListPage"
+        "modelAction": "UpdateTransaction"
       },
       {
         "concrete": {
-          "path": "packages/db/src/queries/transactions.ts",
-          "symbol": "getTransactionById"
+          "path": "packages/db/src/queries/splits.ts",
+          "symbol": "replaceTransactionSplits"
         },
-        "modelAction": "GetById"
+        "modelAction": "ReplaceSplits"
       },
       {
         "concrete": {
-          "path": "packages/db/src/queries/transactions.ts",
-          "symbol": "searchTransactions"
+          "path": "packages/db/src/queries/accounts.ts",
+          "symbol": "updateAccount"
         },
-        "modelAction": "SearchPage"
+        "modelAction": "MutateEntity"
       },
       {
         "concrete": {
-          "path": "packages/db/src/test/owner.ts",
-          "symbol": "deriveOwnerDatabaseUrl"
+          "path": "packages/db/src/queries/wallets.ts",
+          "symbol": "updateWallet"
         },
-        "modelAction": "OpenOwnerHelper"
+        "modelAction": "MutateEntity"
+      },
+      {
+        "concrete": {
+          "path": "packages/db/src/queries/tags.ts",
+          "symbol": "setTransactionTags"
+        },
+        "modelAction": "MutateEntity"
+      },
+      {
+        "concrete": {
+          "path": "packages/db/src/queries/attachments.ts",
+          "symbol": "deleteAttachment"
+        },
+        "modelAction": "MutateEntity"
+      },
+      {
+        "concrete": {
+          "path": "packages/db/src/queries/import-batches.ts",
+          "symbol": "updateImportBatch"
+        },
+        "modelAction": "MutateEntity"
       }
     ],
     "omitted": [
-      "Live PostgreSQL 17 EXPLAIN (FORMAT JSON) plan verification, 50,000-row wall-clock median latency (<50ms), pg_trgm word_similarity scoring on 4-word descriptors, and 9-filter SQL semantics are verified directly by transactions.test.ts, transactions.timing.test.ts, and owner.test.ts."
+      "Live PostgreSQL 17 RLS policy checks, case-insensitive UTF-8 Tag collation, non-destructive import_batches grants, safe-integer overflow over 9007199254740991 + 2, and database.test.ts unreachable-stack failure checks are verified directly by bun test."
     ]
   },
   "model": {
-    "module": "formal/b07-transactions-queries/TransactionsQueries.tla",
-    "config": "formal/b07-transactions-queries/TransactionsQueries.cfg",
+    "module": "formal/b07-queries-part2/QueriesPart2.tla",
+    "config": "formal/b07-queries-part2/QueriesPart2.cfg",
     "dependencies": [],
     "bounds": [
-      "Two Spaces (s1, s2), six rows spanning visible, excluded, merged/superseded/removed, and cross-Space cases, three limits (1, 50, 200), FTS/trigram search modes with cursor continuation, and five loopback vs remote hosts."
+      "Two Spaces (s1, s2), two actors (user, system), three representative Transactions (locked, unlocked, cross-Space), five patch shapes covering FX snapshot, partial lock, and fingerprint inputs, and balanced vs unbalanced Split sums."
     ],
     "fairness": [],
     "invariants": [
       "TypeOK",
       "SpaceIsolationSound",
-      "HidingRuleSound",
-      "SearchModeNeverMixes",
-      "KeysetStrictOrder",
-      "OwnerHelperLoopbackOnly"
+      "LockedFieldsSurvive",
+      "FxSnapshotAtomicLock",
+      "FingerprintCoupled",
+      "SplitsSumExact"
     ],
     "properties": []
   },
   "negative": {
-    "file": "formal/b07-transactions-queries/TransactionsQueries.tla",
-    "action": "ListPage",
-    "original": "               /\\ RowSpace(r) = space",
-    "replacement": "               /\\ TRUE",
-    "defect": "Removing the explicit RowSpace(r) = space guard in ListPage leaks rows from s2 when querying s1 under BYPASSRLS.",
+    "file": "formal/b07-queries-part2/QueriesPart2.tla",
+    "action": "UpdateTransaction",
+    "original": "                    effectiveLocked == IF fxLocked THEN locked \\cup FxCols ELSE locked",
+    "replacement": "                    effectiveLocked == locked",
+    "defect": "Dropping the atomic FX snapshot lock expansion lets system updates overwrite base_currency, fx_rate, and fx_rate_date when base_amount_minor is locked.",
     "expect": {
       "kind": "invariant",
-      "name": "SpaceIsolationSound"
+      "name": "FxSnapshotAtomicLock"
     }
   },
   "limits": [
-    "Finite safety model verifies Space isolation across list, get, and search, visibility hiding while admitting excluded rows, non-mixing search cursor mode, cursor boundary filtering on list pages, and loopback-only owner URL derivation.",
-    "Live PostgreSQL 17 index plans, 50,000-row latency medians, statement counts, broadcast counts, safe-integer decoding, and pg_trgm word_similarity scores are verified directly by bun test."
+    "Finite safety model verifies Space isolation, locked_fields protection, atomic four-column FX snapshot locking, fingerprint coupling, and pre-commit Split sum/currency checks.",
+    "Live PostgreSQL 17 query execution under authenticated and sumdoor_service roles, safe-integer aggregate overflow (9007199254740991 + 2), and package export hygiene are verified directly by bun test."
   ]
 }

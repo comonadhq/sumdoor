@@ -1,11 +1,12 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import * as dbRoot from "../index";
 import {
   accounts,
   attachments,
+  categories,
   importBatches,
   tags,
   transactionSplits,
@@ -13,16 +14,21 @@ import {
   transactionTags,
   wallets,
 } from "../schema";
+import { type OwnerTestDb, openOwnerTestDb } from "../test/owner";
 import { inRole, openRoleTestDb, type RoleTestDb, type SeededPersonas } from "../test/roles";
 import { MinorUnitsError } from "../types";
 import type { Db } from "./db";
 import {
   getTransactionById,
+  LOCKABLE_TRANSACTION_COLUMNS,
   listTransactions,
+  planTransactionUpdateColumns,
   searchTransactions,
   TRANSACTIONS_LIST_DEFAULT_LIMIT,
   TRANSACTIONS_LIST_MAX_LIMIT,
   TransactionsQueryError,
+  updateTransactions,
+  visibleTransactionsWhere,
 } from "./transactions";
 
 const REPO_ROOT = resolve(import.meta.dir, "../../../..");
@@ -30,14 +36,17 @@ const API_SRC_DIR = join(REPO_ROOT, "apps/api/src");
 const TRANSACTIONS_QUERY_FILE = join(import.meta.dir, "transactions.ts");
 
 let helper: RoleTestDb;
+let ownerHelper: OwnerTestDb;
 let personas: SeededPersonas;
 
 beforeAll(async () => {
   helper = await openRoleTestDb();
+  ownerHelper = await openOwnerTestDb();
   personas = await helper.seededPersonas();
 });
 
 afterAll(async () => {
+  await ownerHelper?.close();
   await helper?.close();
 });
 
@@ -1156,6 +1165,924 @@ describe("packages/db/src/queries/transactions.ts", () => {
     expect(source).not.toContain("../client");
     expect(source).not.toContain("process.env");
     expect(source).not.toContain("Bun.env");
+    expect("updateTransactions" in dbRoot).toBe(false);
+    expect("LOCKABLE_TRANSACTION_COLUMNS" in dbRoot).toBe(false);
+  });
+});
+
+describe("I5_locked_fields_survive", () => {
+  test("[control:B07-S6-LOCKED-FIELDS-I5] honours locked_fields and atomic FX snapshot locks for non-user updates, writes locked columns for user updates, enforces fingerprint coupling, and isolates Spaces under BYPASSRLS", async () => {
+    await helper.withRolledBackRole({ role: "sumdoor_service" }, async (tx) => {
+      const { accountId: ownerAccId } = await seedWalletAndAccount(
+        tx,
+        personas.owner.spaceId,
+        "I5 Owner Acc",
+        "EUR",
+      );
+      const { accountId: otherAccId } = await seedWalletAndAccount(
+        tx,
+        personas.other.spaceId,
+        "I5 Other Acc",
+        "EUR",
+      );
+
+      const { catInitial, catNew } = await inRole(
+        tx,
+        { role: "authenticated", userId: personas.owner.userId },
+        async (ownerTx) => {
+          const [initialCat] = await ownerTx
+            .insert(categories)
+            .values({
+              spaceId: personas.owner.spaceId,
+              slug: "i5-initial-cat",
+              name: "Initial Cat",
+              flowTypeDefault: "essential_regular",
+            })
+            .returning({ id: categories.id });
+          const [nextCat] = await ownerTx
+            .insert(categories)
+            .values({
+              spaceId: personas.owner.spaceId,
+              slug: "i5-new-cat",
+              name: "New Cat",
+              flowTypeDefault: "discretionary_irregular",
+            })
+            .returning({ id: categories.id });
+          if (!initialCat || !nextCat) {
+            throw new Error("expected seeded owner categories");
+          }
+          return { catInitial: initialCat, catNew: nextCat };
+        },
+      );
+      const otherSpaceCat = await inRole(
+        tx,
+        { role: "authenticated", userId: personas.other.userId },
+        async (otherTx) => {
+          const [cat] = await otherTx
+            .insert(categories)
+            .values({
+              spaceId: personas.other.spaceId,
+              slug: "i5-other-space-cat",
+              name: "Other Space Cat",
+              flowTypeDefault: "discretionary_irregular",
+            })
+            .returning({ id: categories.id });
+          if (!cat) {
+            throw new Error("expected seeded other category");
+          }
+          return cat;
+        },
+      );
+
+      const oldFingerprint = "1".repeat(64);
+      const newFingerprint = "2".repeat(64);
+
+      const inserted = await tx
+        .insert(transactions)
+        .values([
+          {
+            spaceId: personas.owner.spaceId,
+            accountId: ownerAccId,
+            bookedDate: "2026-04-01",
+            amountMinor: -2_500,
+            currency: "EUR",
+            baseAmountMinor: -2_100,
+            baseCurrency: "GBP",
+            fxRate: "0.8400000000",
+            fxRateDate: "2026-04-01",
+            status: "posted",
+            flowType: "essential_regular",
+            categoryId: catInitial.id,
+            rawDescription: "ORIGINAL LOCKED DESC",
+            fingerprint: oldFingerprint,
+            notes: "initial note",
+            lockedFields: ["category_id", "flow_type", "base_amount_minor", "raw_description"],
+          },
+          {
+            spaceId: personas.owner.spaceId,
+            accountId: ownerAccId,
+            bookedDate: "2026-04-02",
+            amountMinor: -3_000,
+            currency: "EUR",
+            baseAmountMinor: -2_520,
+            baseCurrency: "GBP",
+            fxRate: "0.8400000000",
+            fxRateDate: "2026-04-02",
+            status: "posted",
+            flowType: "uncategorised",
+            categoryId: catInitial.id,
+            rawDescription: "ORIGINAL UNLOCKED DESC",
+            fingerprint: oldFingerprint,
+            notes: "unlocked note",
+            lockedFields: [],
+          },
+          {
+            spaceId: personas.owner.spaceId,
+            accountId: ownerAccId,
+            bookedDate: "2026-04-03",
+            amountMinor: -900,
+            currency: "EUR",
+            status: "posted",
+            rawDescription: "REMOVED ROW",
+            removedAt: "2026-04-04T00:00:00Z",
+          },
+          {
+            spaceId: personas.other.spaceId,
+            accountId: otherAccId,
+            bookedDate: "2026-04-01",
+            amountMinor: -1_000,
+            currency: "EUR",
+            status: "posted",
+            rawDescription: "OTHER SPACE ROW",
+            notes: "other space original",
+          },
+        ])
+        .returning({ id: transactions.id });
+
+      const lockedRowId = inserted[0]?.id;
+      const unlockedRowId = inserted[1]?.id;
+      const hiddenRowId = inserted[2]?.id;
+      const otherRowId = inserted[3]?.id;
+      if (!lockedRowId || !unlockedRowId || !hiddenRowId || !otherRowId) {
+        throw new Error("expected 4 seeded transactions");
+      }
+
+      const sysResult = await updateTransactions(tx, personas.owner.spaceId, {
+        ids: [lockedRowId, unlockedRowId],
+        actor: "system",
+        patch: {
+          categoryId: catNew.id,
+          flowType: "discretionary_irregular",
+          notes: "system note",
+        },
+      });
+      expect(sysResult.ok).toBe(true);
+      expect(sysResult.missingIds).toEqual([]);
+      expect(sysResult.items.length).toBe(2);
+      assertNoBigInt(sysResult);
+
+      const sysLocked = sysResult.items[0];
+      const sysUnlocked = sysResult.items[1];
+      expect(sysLocked?.skippedLockedFields).toEqual(["flow_type", "category_id"]);
+      expect(sysLocked?.updatedFields).toEqual(["notes"]);
+      expect(sysLocked?.transaction.categoryId).toBe(catInitial.id);
+      expect(sysLocked?.transaction.flowType).toBe("essential_regular");
+      expect(sysLocked?.transaction.notes).toBe("system note");
+
+      expect(sysUnlocked?.skippedLockedFields).toEqual([]);
+      expect(sysUnlocked?.updatedFields).toEqual(["flow_type", "category_id", "notes"]);
+      expect(sysUnlocked?.transaction.categoryId).toBe(catNew.id);
+      expect(sysUnlocked?.transaction.flowType).toBe("discretionary_irregular");
+      expect(sysUnlocked?.transaction.notes).toBe("system note");
+
+      const beforeAllLockedMsgs = await inRole(
+        tx,
+        { role: "authenticated", userId: personas.owner.userId },
+        (authTx) =>
+          authTx.execute(
+            sql`select count(*)::int as cnt from realtime.messages where topic = ${`space:${personas.owner.spaceId}`} and payload ->> 'table' = 'transactions' and payload ->> 'operation' = 'UPDATE' and payload -> 'record' ->> 'id' = ${lockedRowId}`,
+          ),
+      );
+      const allLockedNoop = await updateTransactions(tx, personas.owner.spaceId, {
+        ids: [lockedRowId],
+        actor: "system",
+        patch: { categoryId: catNew.id, flowType: "discretionary_irregular" },
+      });
+      const afterAllLockedMsgs = await inRole(
+        tx,
+        { role: "authenticated", userId: personas.owner.userId },
+        (authTx) =>
+          authTx.execute(
+            sql`select count(*)::int as cnt from realtime.messages where topic = ${`space:${personas.owner.spaceId}`} and payload ->> 'table' = 'transactions' and payload ->> 'operation' = 'UPDATE' and payload -> 'record' ->> 'id' = ${lockedRowId}`,
+          ),
+      );
+      expect(allLockedNoop.ok).toBe(true);
+      expect(allLockedNoop.items[0]?.updatedFields).toEqual([]);
+      expect(allLockedNoop.items[0]?.skippedLockedFields).toEqual(["flow_type", "category_id"]);
+      expect(allLockedNoop.items[0]?.transaction.categoryId).toBe(catInitial.id);
+      expect(allLockedNoop.items[0]?.transaction.flowType).toBe("essential_regular");
+      expect(
+        Number(afterAllLockedMsgs[0]?.cnt ?? 0) - Number(beforeAllLockedMsgs[0]?.cnt ?? 0),
+      ).toBe(0);
+
+      const fxResult = await updateTransactions(tx, personas.owner.spaceId, {
+        ids: [lockedRowId, unlockedRowId],
+        actor: "system",
+        patch: {
+          baseAmountMinor: -2_750,
+          baseCurrency: "USD",
+          fxRate: "0.9166666667",
+          fxRateDate: "2026-04-10",
+          notes: "fx unlocked note",
+        },
+      });
+      expect(fxResult.ok).toBe(true);
+      expect(fxResult.items[0]?.updatedFields).toEqual(["notes"]);
+      expect(fxResult.items[0]?.skippedLockedFields).toEqual([
+        "base_amount_minor",
+        "base_currency",
+        "fx_rate",
+        "fx_rate_date",
+      ]);
+      expect(fxResult.items[0]?.transaction.baseAmountMinor).toBe(-2_100);
+      expect(fxResult.items[0]?.transaction.baseCurrency).toBe("GBP");
+      expect(fxResult.items[0]?.transaction.fxRate).toBe("0.8400000000");
+      expect(fxResult.items[0]?.transaction.fxRateDate).toBe("2026-04-01");
+      expect(fxResult.items[0]?.transaction.notes).toBe("fx unlocked note");
+
+      expect(fxResult.items[1]?.updatedFields).toEqual([
+        "base_amount_minor",
+        "base_currency",
+        "fx_rate",
+        "fx_rate_date",
+        "notes",
+      ]);
+      expect(fxResult.items[1]?.skippedLockedFields).toEqual([]);
+      expect(fxResult.items[1]?.transaction.baseAmountMinor).toBe(-2_750);
+      expect(fxResult.items[1]?.transaction.baseCurrency).toBe("USD");
+      expect(fxResult.items[1]?.transaction.fxRate).toBe("0.9166666667");
+      expect(fxResult.items[1]?.transaction.fxRateDate).toBe("2026-04-10");
+      expect(fxResult.items[1]?.transaction.notes).toBe("fx unlocked note");
+
+      const [fxRateLockedRow] = await tx
+        .insert(transactions)
+        .values({
+          spaceId: personas.owner.spaceId,
+          accountId: ownerAccId,
+          bookedDate: "2026-04-02",
+          amountMinor: -1_500,
+          currency: "EUR",
+          baseAmountMinor: -1_260,
+          baseCurrency: "GBP",
+          fxRate: "0.8400000000",
+          fxRateDate: "2026-04-02",
+          status: "posted",
+          lockedFields: ["fx_rate"],
+        })
+        .returning({ id: transactions.id });
+      if (fxRateLockedRow === undefined) {
+        throw new Error("expected fx_rate-locked transaction");
+      }
+      const fxRateLockedAttempt = await updateTransactions(tx, personas.owner.spaceId, {
+        ids: [fxRateLockedRow.id],
+        actor: "system",
+        patch: {
+          baseAmountMinor: -1_400,
+          baseCurrency: "USD",
+          fxRate: "0.9333333333",
+          fxRateDate: "2026-04-11",
+        },
+      });
+      expect(fxRateLockedAttempt.ok).toBe(true);
+      expect(fxRateLockedAttempt.items[0]?.updatedFields).toEqual([]);
+      expect(fxRateLockedAttempt.items[0]?.skippedLockedFields).toEqual([
+        "base_amount_minor",
+        "base_currency",
+        "fx_rate",
+        "fx_rate_date",
+      ]);
+      expect(fxRateLockedAttempt.items[0]?.transaction.baseAmountMinor).toBe(-1_260);
+      expect(fxRateLockedAttempt.items[0]?.transaction.baseCurrency).toBe("GBP");
+      expect(fxRateLockedAttempt.items[0]?.transaction.fxRate).toBe("0.8400000000");
+      expect(fxRateLockedAttempt.items[0]?.transaction.fxRateDate).toBe("2026-04-02");
+
+      for (const fxCol of ["base_currency", "fx_rate", "fx_rate_date"] as const) {
+        expect(
+          planTransactionUpdateColumns(
+            [fxCol],
+            ["base_amount_minor", "base_currency", "fx_rate", "fx_rate_date"],
+            "system",
+          ),
+        ).toEqual({
+          columnsToWrite: [],
+          skippedLockedFields: ["base_amount_minor", "base_currency", "fx_rate", "fx_rate_date"],
+        });
+      }
+
+      const userResult = await updateTransactions(tx, personas.owner.spaceId, {
+        ids: [lockedRowId],
+        actor: "user",
+        patch: {
+          categoryId: catNew.id,
+          flowType: "discretionary_irregular",
+          baseAmountMinor: -2_200,
+          baseCurrency: "GBP",
+          fxRate: "0.8800000000",
+          fxRateDate: "2026-04-12",
+        },
+      });
+      expect(userResult.items[0]?.skippedLockedFields).toEqual([]);
+      expect(userResult.items[0]?.transaction.categoryId).toBe(catNew.id);
+      expect(userResult.items[0]?.transaction.flowType).toBe("discretionary_irregular");
+      expect(userResult.items[0]?.transaction.baseAmountMinor).toBe(-2_200);
+      expect(userResult.items[0]?.transaction.fxRate).toBe("0.8800000000");
+
+      await expect(
+        callUpdateTransactionsRaw(tx, personas.owner.spaceId, {
+          ids: [unlockedRowId],
+          actor: "user",
+          patch: { amountMinor: -3_100 },
+        }),
+      ).rejects.toMatchObject({ name: "TransactionsQueryError", code: "missing_fingerprint" });
+      await expect(
+        callUpdateTransactionsRaw(tx, personas.owner.spaceId, {
+          ids: [unlockedRowId],
+          actor: "user",
+          patch: { rawDescription: "MISSING FP DESC" },
+        }),
+      ).rejects.toMatchObject({ name: "TransactionsQueryError", code: "missing_fingerprint" });
+      await expect(
+        callUpdateTransactionsRaw(tx, personas.owner.spaceId, null),
+      ).rejects.toMatchObject({ name: "TransactionsQueryError", code: "invalid_input" });
+      expect(
+        (await getTransactionById(tx, personas.owner.spaceId, unlockedRowId))?.amountMinor,
+      ).toBe(-3_000);
+
+      const lockedDescAttempt = await updateTransactions(tx, personas.owner.spaceId, {
+        ids: [lockedRowId],
+        actor: "system",
+        patch: { rawDescription: "SHOULD NOT WRITE", notes: "unlocked beside locked desc" },
+        fingerprint: newFingerprint,
+      });
+      expect(lockedDescAttempt.items[0]?.skippedLockedFields).toEqual(["raw_description"]);
+      expect(lockedDescAttempt.items[0]?.updatedFields).toEqual(["notes"]);
+      expect(lockedDescAttempt.items[0]?.transaction.rawDescription).toBe("ORIGINAL LOCKED DESC");
+      expect(lockedDescAttempt.items[0]?.transaction.fingerprint).toBe(oldFingerprint);
+      expect(lockedDescAttempt.items[0]?.transaction.notes).toBe("unlocked beside locked desc");
+
+      await expect(
+        updateTransactions(tx, personas.owner.spaceId, {
+          ids: [lockedRowId],
+          actor: "system",
+          patch: { amountMinor: -2_900, rawDescription: "PARTIAL LOCK DESC" },
+          fingerprint: newFingerprint,
+        }),
+      ).rejects.toMatchObject({ name: "TransactionsQueryError", code: "invalid_patch" });
+
+      await expect(
+        updateTransactions(tx, personas.owner.spaceId, {
+          ids: [lockedRowId, unlockedRowId],
+          actor: "user",
+          patch: { amountMinor: -3_200 },
+          fingerprint: newFingerprint,
+        }),
+      ).rejects.toMatchObject({ name: "TransactionsQueryError", code: "invalid_patch" });
+
+      const amountOnlyFingerprint = "3".repeat(64);
+      const amountOnlyUpdated = await updateTransactions(tx, personas.owner.spaceId, {
+        ids: [unlockedRowId],
+        actor: "user",
+        patch: { amountMinor: -3_250 },
+        fingerprint: amountOnlyFingerprint,
+      });
+      expect(amountOnlyUpdated.items[0]?.transaction.amountMinor).toBe(-3_250);
+      expect(amountOnlyUpdated.items[0]?.transaction.fingerprint).toBe(amountOnlyFingerprint);
+
+      const beforeMessagesRows = await inRole(
+        tx,
+        { role: "authenticated", userId: personas.owner.userId },
+        (authTx) =>
+          authTx.execute(
+            sql`select count(*)::int as cnt from realtime.messages where topic = ${`space:${personas.owner.spaceId}`} and payload ->> 'table' = 'transactions' and payload ->> 'operation' = 'UPDATE' and payload -> 'record' ->> 'id' = ${unlockedRowId}`,
+          ),
+      );
+      const fpUpdated = await updateTransactions(tx, personas.owner.spaceId, {
+        ids: [unlockedRowId],
+        actor: "user",
+        patch: { amountMinor: -3_500, rawDescription: "UPDATED DESC" },
+        fingerprint: newFingerprint,
+      });
+      const afterMessagesRows = await inRole(
+        tx,
+        { role: "authenticated", userId: personas.owner.userId },
+        (authTx) =>
+          authTx.execute(
+            sql`select count(*)::int as cnt from realtime.messages where topic = ${`space:${personas.owner.spaceId}`} and payload ->> 'table' = 'transactions' and payload ->> 'operation' = 'UPDATE' and payload -> 'record' ->> 'id' = ${unlockedRowId}`,
+          ),
+      );
+      expect(fpUpdated.items[0]?.transaction.amountMinor).toBe(-3_500);
+      expect(fpUpdated.items[0]?.transaction.rawDescription).toBe("UPDATED DESC");
+      expect(fpUpdated.items[0]?.transaction.fingerprint).toBe(newFingerprint);
+      expect(Number(afterMessagesRows[0]?.cnt ?? 0) - Number(beforeMessagesRows[0]?.cnt ?? 0)).toBe(
+        1,
+      );
+
+      await expect(
+        updateTransactions(tx, personas.owner.spaceId, {
+          ids: [unlockedRowId],
+          actor: "user",
+          patch: { amountMinor: -3_550 },
+          fingerprint: null,
+        }),
+      ).rejects.toMatchObject({ name: "TransactionsQueryError", code: "invalid_patch" });
+
+      await expect(
+        updateTransactions(tx, personas.owner.spaceId, {
+          ids: [unlockedRowId],
+          actor: "user",
+          patch: { rawDescription: "   \t\n" },
+          fingerprint: newFingerprint,
+        }),
+      ).rejects.toMatchObject({ name: "TransactionsQueryError", code: "invalid_patch" });
+
+      const blankDescNullFp = await updateTransactions(tx, personas.owner.spaceId, {
+        ids: [unlockedRowId],
+        actor: "user",
+        patch: { rawDescription: "   \t\n" },
+        fingerprint: null,
+      });
+      expect(blankDescNullFp.items[0]?.transaction.rawDescription).toBe("   \t\n");
+      expect(blankDescNullFp.items[0]?.transaction.fingerprint).toBeNull();
+
+      const nullFpUpdated = await updateTransactions(tx, personas.owner.spaceId, {
+        ids: [unlockedRowId],
+        actor: "user",
+        patch: { rawDescription: null },
+        fingerprint: null,
+      });
+      expect(nullFpUpdated.items[0]?.transaction.rawDescription).toBeNull();
+      expect(nullFpUpdated.items[0]?.transaction.fingerprint).toBeNull();
+
+      await expect(
+        updateTransactions(tx, personas.owner.spaceId, {
+          ids: [unlockedRowId],
+          actor: "user",
+          patch: { amountMinor: -3_600 },
+          fingerprint: newFingerprint,
+        }),
+      ).rejects.toMatchObject({ name: "TransactionsQueryError", code: "invalid_patch" });
+
+      await expect(
+        callUpdateTransactionsRaw(tx, personas.owner.spaceId, {
+          ids: [unlockedRowId],
+          actor: "user",
+          patch: { notes: "no fp allowed" },
+          fingerprint: newFingerprint,
+        }),
+      ).rejects.toMatchObject({ name: "TransactionsQueryError", code: "invalid_patch" });
+      await expect(
+        callUpdateTransactionsRaw(tx, personas.owner.spaceId, {
+          ids: [unlockedRowId],
+          actor: "user",
+          patch: { baseAmountMinor: -100 },
+        }),
+      ).rejects.toMatchObject({ name: "TransactionsQueryError", code: "invalid_patch" });
+      await expect(
+        callUpdateTransactionsRaw(tx, personas.owner.spaceId, {
+          ids: [],
+          actor: "user",
+          patch: { notes: "empty ids" },
+        }),
+      ).rejects.toMatchObject({ name: "TransactionsQueryError", code: "invalid_ids" });
+      await expect(
+        callUpdateTransactionsRaw(tx, personas.owner.spaceId, {
+          ids: [unlockedRowId],
+          actor: "bot",
+          patch: { notes: "bad actor" },
+        }),
+      ).rejects.toMatchObject({ name: "TransactionsQueryError", code: "invalid_actor" });
+      await expect(
+        callUpdateTransactionsRaw(tx, personas.owner.spaceId, {
+          ids: [unlockedRowId],
+          actor: "user",
+          patch: { currency: "USD" },
+        }),
+      ).rejects.toMatchObject({ name: "TransactionsQueryError", code: "invalid_patch" });
+      await expect(
+        callUpdateTransactionsRaw(tx, personas.owner.spaceId, {
+          ids: [unlockedRowId],
+          actor: "user",
+          patch: { lockedFields: [] },
+        }),
+      ).rejects.toMatchObject({ name: "TransactionsQueryError", code: "invalid_patch" });
+      await expect(
+        callUpdateTransactionsRaw(tx, personas.owner.spaceId, {
+          ids: [unlockedRowId],
+          actor: "user",
+          patch: {
+            baseAmountMinor: null,
+            baseCurrency: "GBP",
+            fxRate: "0.8400000000",
+            fxRateDate: "2026-04-04",
+          },
+        }),
+      ).rejects.toMatchObject({ name: "TransactionsQueryError", code: "invalid_patch" });
+      await expect(
+        updateTransactions(tx, personas.owner.spaceId, {
+          ids: [unlockedRowId],
+          actor: "user",
+          patch: {
+            baseAmountMinor: -100,
+            baseCurrency: "XXX",
+            fxRate: "0.8400000000",
+            fxRateDate: "2026-04-04",
+          },
+        }),
+      ).rejects.toMatchObject({ name: "TransactionsQueryError", code: "invalid_patch" });
+      await expect(
+        updateTransactions(tx, personas.owner.spaceId, {
+          ids: [unlockedRowId],
+          actor: "user",
+          patch: {
+            baseAmountMinor: -100,
+            baseCurrency: "GBP",
+            fxRate: "0",
+            fxRateDate: "2026-04-04",
+          },
+        }),
+      ).rejects.toMatchObject({ name: "TransactionsQueryError", code: "invalid_patch" });
+
+      const clearedFx = await updateTransactions(tx, personas.owner.spaceId, {
+        ids: [unlockedRowId],
+        actor: "user",
+        patch: {
+          baseAmountMinor: null,
+          baseCurrency: null,
+          fxRate: null,
+          fxRateDate: null,
+        },
+      });
+      expect(clearedFx.ok).toBe(true);
+      expect(clearedFx.items[0]?.transaction.baseAmountMinor).toBeNull();
+      expect(clearedFx.items[0]?.transaction.baseCurrency).toBeNull();
+      expect(clearedFx.items[0]?.transaction.fxRate).toBeNull();
+      expect(clearedFx.items[0]?.transaction.fxRateDate).toBeNull();
+      await expect(
+        updateTransactions(tx, personas.owner.spaceId, {
+          ids: [unlockedRowId],
+          actor: "user",
+          patch: { categoryId: otherSpaceCat.id },
+        }),
+      ).rejects.toMatchObject({ name: "TransactionsQueryError", code: "invalid_category_id" });
+      await expect(
+        updateTransactions(tx, personas.owner.spaceId, {
+          ids: [unlockedRowId],
+          actor: "user",
+          patch: { bookedDate: null },
+        }),
+      ).rejects.toMatchObject({ name: "TransactionsQueryError", code: "invalid_patch" });
+
+      const allColumnsPatch = {
+        bookedDate: "2026-04-05",
+        authorizedDate: "2026-04-04",
+        amountMinor: -4_200,
+        baseAmountMinor: -3_500,
+        baseCurrency: "GBP",
+        fxRate: "0.8333333333",
+        fxRateDate: "2026-04-04",
+        status: "excluded" as const,
+        kind: "refund" as const,
+        flowType: "refund" as const,
+        flowTypeOverride: "refund" as const,
+        categoryId: catNew.id,
+        rawDescription: "ALL 19 COLUMNS",
+        displayName: "Nice Refund",
+        counterpartyName: "Shop",
+        reconciledAt: "2026-04-06T12:00:00Z",
+        removedAt: null,
+        splitsStale: true,
+        notes: "all fields",
+      };
+      const allUpdated = await updateTransactions(tx, personas.owner.spaceId, {
+        ids: [unlockedRowId],
+        actor: "user",
+        patch: allColumnsPatch,
+        fingerprint: newFingerprint,
+      });
+      expect(allUpdated.items[0]?.updatedFields).toEqual([...LOCKABLE_TRANSACTION_COLUMNS]);
+      const allTxn = allUpdated.items[0]?.transaction;
+      expect(allTxn?.bookedDate).toBe("2026-04-05");
+      expect(allTxn?.authorizedDate).toBe("2026-04-04");
+      expect(allTxn?.amountMinor).toBe(-4_200);
+      expect(allTxn?.baseAmountMinor).toBe(-3_500);
+      expect(allTxn?.baseCurrency).toBe("GBP");
+      expect(allTxn?.fxRate).toBe("0.8333333333");
+      expect(allTxn?.fxRateDate).toBe("2026-04-04");
+      expect(allTxn?.status).toBe("excluded");
+      expect(allTxn?.kind).toBe("refund");
+      expect(allTxn?.flowType).toBe("refund");
+      expect(allTxn?.flowTypeOverride).toBe("refund");
+      expect(allTxn?.categoryId).toBe(catNew.id);
+      expect(allTxn?.rawDescription).toBe("ALL 19 COLUMNS");
+      expect(allTxn?.displayName).toBe("Nice Refund");
+      expect(allTxn?.counterpartyName).toBe("Shop");
+      expect(allTxn?.removedAt).toBeNull();
+      expect(allTxn?.splitsStale).toBe(true);
+      expect(allTxn?.notes).toBe("all fields");
+      expect(allTxn?.fingerprint).toBe(newFingerprint);
+
+      const readBackReconciledAt = allTxn?.reconciledAt;
+      expect(typeof readBackReconciledAt).toBe("string");
+      if (typeof readBackReconciledAt !== "string") {
+        throw new Error("expected persisted reconciledAt string");
+      }
+      const tsRoundTrip = await updateTransactions(tx, personas.owner.spaceId, {
+        ids: [unlockedRowId],
+        actor: "user",
+        patch: { reconciledAt: readBackReconciledAt },
+      });
+      expect(tsRoundTrip.items[0]?.transaction.reconciledAt).toBe(readBackReconciledAt);
+
+      const offsetBoundaryPos = await updateTransactions(tx, personas.owner.spaceId, {
+        ids: [unlockedRowId],
+        actor: "user",
+        patch: { reconciledAt: "2026-04-06T12:00:00+15:00" },
+      });
+      expect(typeof offsetBoundaryPos.items[0]?.transaction.reconciledAt).toBe("string");
+      const offsetBoundaryNeg = await updateTransactions(tx, personas.owner.spaceId, {
+        ids: [unlockedRowId],
+        actor: "user",
+        patch: { reconciledAt: "2026-04-06T12:00:00-15:59" },
+      });
+      expect(typeof offsetBoundaryNeg.items[0]?.transaction.reconciledAt).toBe("string");
+
+      await expect(
+        updateTransactions(tx, personas.owner.spaceId, {
+          ids: [unlockedRowId],
+          actor: "user",
+          patch: { reconciledAt: "2026-04-06T12:00:00+16:00" },
+        }),
+      ).rejects.toMatchObject({ name: "TransactionsQueryError", code: "invalid_patch" });
+
+      const { accountId: secondOwnerAccId } = await seedWalletAndAccount(
+        tx,
+        personas.owner.spaceId,
+        "I5 Second Owner EUR Acc",
+        "EUR",
+      );
+      const multiFpRows = await tx
+        .insert(transactions)
+        .values([
+          {
+            spaceId: personas.owner.spaceId,
+            accountId: ownerAccId,
+            bookedDate: "2026-04-07",
+            amountMinor: -5_000,
+            currency: "EUR",
+            status: "posted",
+            rawDescription: "MULTI FP ROW",
+          },
+          {
+            spaceId: personas.owner.spaceId,
+            accountId: ownerAccId,
+            bookedDate: "2026-04-08",
+            amountMinor: -5_000,
+            currency: "EUR",
+            status: "posted",
+            rawDescription: "MULTI FP ROW",
+          },
+          {
+            spaceId: personas.owner.spaceId,
+            accountId: secondOwnerAccId,
+            bookedDate: "2026-04-09",
+            amountMinor: -5_000,
+            currency: "EUR",
+            status: "posted",
+            rawDescription: "MULTI FP ROW",
+          },
+        ])
+        .returning({ id: transactions.id });
+      const sameAccA = multiFpRows[0]?.id;
+      const sameAccB = multiFpRows[1]?.id;
+      const otherAccRow = multiFpRows[2]?.id;
+      if (!sameAccA || !sameAccB || !otherAccRow) {
+        throw new Error("expected multi-row fingerprint rows");
+      }
+
+      const sharedFp = "4".repeat(64);
+      const sameTupleUpdated = await updateTransactions(tx, personas.owner.spaceId, {
+        ids: [sameAccA, sameAccB],
+        actor: "user",
+        patch: { amountMinor: -5_100, rawDescription: "MULTI FP UPDATED" },
+        fingerprint: sharedFp,
+      });
+      expect(sameTupleUpdated.ok).toBe(true);
+      expect(sameTupleUpdated.items.map((item) => item.transaction.fingerprint)).toEqual([
+        sharedFp,
+        sharedFp,
+      ]);
+
+      await expect(
+        updateTransactions(tx, personas.owner.spaceId, {
+          ids: [sameAccA, otherAccRow],
+          actor: "user",
+          patch: { amountMinor: -5_200, rawDescription: "CROSS ACC FP" },
+          fingerprint: sharedFp,
+        }),
+      ).rejects.toMatchObject({ name: "TransactionsQueryError", code: "invalid_patch" });
+
+      const softRemoved = await updateTransactions(tx, personas.owner.spaceId, {
+        ids: [otherAccRow],
+        actor: "user",
+        patch: { removedAt: "2026-04-10T09:00:00Z" },
+      });
+      expect(softRemoved.ok).toBe(true);
+      expect(typeof softRemoved.items[0]?.transaction.removedAt).toBe("string");
+      expect(await getTransactionById(tx, personas.owner.spaceId, otherAccRow)).toBeNull();
+      expect(
+        planTransactionUpdateColumns(
+          [...LOCKABLE_TRANSACTION_COLUMNS],
+          [...LOCKABLE_TRANSACTION_COLUMNS],
+          "system",
+        ),
+      ).toEqual({
+        columnsToWrite: [],
+        skippedLockedFields: [...LOCKABLE_TRANSACTION_COLUMNS],
+      });
+
+      const hiddenRes = await updateTransactions(tx, personas.owner.spaceId, {
+        ids: [hiddenRowId],
+        actor: "user",
+        patch: { notes: "should not write hidden" },
+      });
+      expect(hiddenRes).toEqual({ ok: false, items: [], missingIds: [hiddenRowId] });
+
+      const crossRes = await updateTransactions(tx, personas.other.spaceId, {
+        ids: [otherRowId, lockedRowId],
+        actor: "user",
+        patch: { notes: "cross-space attempt" },
+      });
+      expect(crossRes).toEqual({ ok: false, items: [], missingIds: [lockedRowId] });
+      expect((await getTransactionById(tx, personas.other.spaceId, otherRowId))?.notes).toBe(
+        "other space original",
+      );
+      expect((await getTransactionById(tx, personas.owner.spaceId, lockedRowId))?.notes).toBe(
+        "unlocked beside locked desc",
+      );
+
+      const authResult = await inRole(
+        tx,
+        { role: "authenticated", userId: personas.owner.userId },
+        (authTx) =>
+          updateTransactions(authTx, personas.owner.spaceId, {
+            ids: [lockedRowId],
+            actor: "user",
+            patch: { notes: "auth user edit" },
+          }),
+      );
+      expect(authResult.items[0]?.transaction.notes).toBe("auth user edit");
+    });
+
+    await ownerHelper.withRolledBackTransaction(async (rootTx) => {
+      const [globalCat] = await rootTx
+        .insert(categories)
+        .values({
+          spaceId: null,
+          slug: "b07-s6-i5-global-cat",
+          name: null,
+          labels: { "en-GB": "Global Dining" },
+          flowTypeDefault: "discretionary_irregular",
+        })
+        .returning({ id: categories.id });
+      if (globalCat === undefined) {
+        throw new Error("expected seeded global category");
+      }
+
+      await inRole(
+        rootTx,
+        { role: "authenticated", userId: personas.owner.userId },
+        async (authTx) => {
+          const { accountId } = await seedWalletAndAccount(
+            authTx,
+            personas.owner.spaceId,
+            "I5 Global Cat Acc",
+            "GBP",
+          );
+          const [txn] = await authTx
+            .insert(transactions)
+            .values({
+              spaceId: personas.owner.spaceId,
+              accountId,
+              bookedDate: "2026-04-01",
+              amountMinor: -1_000,
+              currency: "GBP",
+              status: "posted",
+              manual: true,
+            })
+            .returning({ id: transactions.id });
+          if (txn === undefined) {
+            throw new Error("expected seeded global category transaction");
+          }
+
+          const updated = await updateTransactions(authTx, personas.owner.spaceId, {
+            ids: [txn.id],
+            actor: "user",
+            patch: { categoryId: globalCat.id },
+          });
+          expect(updated.ok).toBe(true);
+          expect(updated.items[0]?.transaction.categoryId).toBe(globalCat.id);
+        },
+      );
+    });
+  });
+
+  test("[control:B07-S6-TRANSACTIONS-AGGREGATE-GUARD] SQL aggregate over transactions.amount_minor inside minorUnits guard throws MinorUnitsError on 9007199254740991 + 2 and excludes merged, superseded, and removed rows via visibleTransactionsWhere()", async () => {
+    await helper.withRolledBackRole({ role: "sumdoor_service" }, async (tx) => {
+      const { accountId } = await seedWalletAndAccount(
+        tx,
+        personas.owner.spaceId,
+        "Agg Guard Acc",
+        "GBP",
+      );
+      const [canonical] = await tx
+        .insert(transactions)
+        .values({
+          spaceId: personas.owner.spaceId,
+          accountId,
+          bookedDate: "2026-04-01",
+          amountMinor: 1_000,
+          currency: "GBP",
+          status: "posted",
+        })
+        .returning({ id: transactions.id });
+      if (canonical === undefined) throw new Error("expected canonical txn");
+
+      await tx.insert(transactions).values([
+        {
+          spaceId: personas.owner.spaceId,
+          accountId,
+          bookedDate: "2026-04-02",
+          amountMinor: 250,
+          currency: "GBP",
+          status: "excluded",
+        },
+        {
+          spaceId: personas.owner.spaceId,
+          accountId,
+          bookedDate: "2026-04-03",
+          amountMinor: 5_000,
+          currency: "GBP",
+          status: "posted",
+          mergedIntoId: canonical.id,
+        },
+        {
+          spaceId: personas.owner.spaceId,
+          accountId,
+          bookedDate: "2026-04-04",
+          amountMinor: 6_000,
+          currency: "GBP",
+          status: "pending",
+          supersededById: canonical.id,
+        },
+        {
+          spaceId: personas.owner.spaceId,
+          accountId,
+          bookedDate: "2026-04-05",
+          amountMinor: 7_000,
+          currency: "GBP",
+          status: "posted",
+          removedAt: "2026-04-06T00:00:00Z",
+        },
+      ]);
+
+      const [visibleAgg] = await tx
+        .select({
+          total: sql<number>`sum(${transactions.amountMinor})`.mapWith(transactions.amountMinor),
+        })
+        .from(transactions)
+        .where(
+          sql`${eq(transactions.spaceId, personas.owner.spaceId)} and ${eq(transactions.accountId, accountId)} and ${visibleTransactionsWhere()}`,
+        );
+      expect(visibleAgg?.total).toBe(1_250);
+      expect(Number.isSafeInteger(visibleAgg?.total)).toBe(true);
+
+      const { accountId: overflowAccId } = await seedWalletAndAccount(
+        tx,
+        personas.owner.spaceId,
+        "Agg Overflow Acc",
+        "GBP",
+      );
+      await tx.insert(transactions).values([
+        {
+          spaceId: personas.owner.spaceId,
+          accountId: overflowAccId,
+          bookedDate: "2026-04-01",
+          amountMinor: 9_007_199_254_740_991,
+          currency: "GBP",
+          status: "posted",
+        },
+        {
+          spaceId: personas.owner.spaceId,
+          accountId: overflowAccId,
+          bookedDate: "2026-04-02",
+          amountMinor: 2,
+          currency: "GBP",
+          status: "posted",
+        },
+      ]);
+
+      await expect(
+        tx
+          .select({
+            total: sql<number>`sum(${transactions.amountMinor})`.mapWith(transactions.amountMinor),
+          })
+          .from(transactions)
+          .where(
+            sql`${eq(transactions.spaceId, personas.owner.spaceId)} and ${eq(transactions.accountId, overflowAccId)} and ${visibleTransactionsWhere()}`,
+          )
+          .execute(),
+      ).rejects.toThrow(MinorUnitsError);
+    });
   });
 });
 
@@ -1164,4 +2091,12 @@ function omittedPageTwoCursor(cursor: string | null): string {
     throw new Error("expected non-null cursor for trigram page two");
   }
   return cursor;
+}
+
+async function callUpdateTransactionsRaw(
+  tx: Db,
+  spaceId: string,
+  rawInput: unknown,
+): Promise<unknown> {
+  return Reflect.apply(updateTransactions, undefined, [tx, spaceId, rawInput]);
 }

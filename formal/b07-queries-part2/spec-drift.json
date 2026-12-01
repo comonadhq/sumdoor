@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "specs": ["formal/b07-queries-part2/contract.md"],
+  "tests": [
+    "packages/db/src/queries/accounts.test.ts",
+    "packages/db/src/queries/wallets.test.ts",
+    "packages/db/src/queries/splits.test.ts",
+    "packages/db/src/queries/tags.test.ts",
+    "packages/db/src/queries/attachments.test.ts",
+    "packages/db/src/queries/import-batches.test.ts",
+    "packages/db/src/queries/transactions.test.ts"
+  ],
+  "links": [
+    { "criterion": "B07-S6-ACCOUNTS-I7", "controls": ["B07-S6-ACCOUNTS-I7"] },
+    {
+      "criterion": "B07-S6-ACCOUNTS-CRUD",
+      "controls": ["B07-S6-ACCOUNTS-CRUD", "B07-S6-ACCOUNTS-ISOLATION"]
+    },
+    {
+      "criterion": "B07-S6-WALLETS-CRUD",
+      "controls": ["B07-S6-WALLETS-CRUD", "B07-S6-WALLETS-ISOLATION"]
+    },
+    {
+      "criterion": "B07-S6-SPLITS-I1",
+      "controls": ["B07-S6-SPLITS-I1", "B07-S6-SPLITS-AGGREGATE-GUARD", "B07-S6-SPLITS-ISOLATION"]
+    },
+    {
+      "criterion": "B07-S6-TAGS-CRUD",
+      "controls": ["B07-S6-TAGS-CRUD", "B07-S6-TAGS-ISOLATION"]
+    },
+    {
+      "criterion": "B07-S6-ATTACHMENTS-CRUD",
+      "controls": ["B07-S6-ATTACHMENTS-CRUD", "B07-S6-ATTACHMENTS-ISOLATION"]
+    },
+    {
+      "criterion": "B07-S6-IMPORT-BATCHES-CRUD",
+      "controls": ["B07-S6-IMPORT-BATCHES-CRUD", "B07-S6-IMPORT-BATCHES-ISOLATION"]
+    },
+    {
+      "criterion": "B07-S6-LOCKED-FIELDS-I5",
+      "controls": ["B07-S6-LOCKED-FIELDS-I5", "B07-S6-TRANSACTIONS-AGGREGATE-GUARD"]
+    }
+  ],
+  "exemptions": [
+    {
+      "control": "B07-S5-TRANSACTIONS-LIST",
+      "kind": "shared",
+      "reason": "The B07/S5 proof in formal/b07-transactions-queries links this control. This change adds B07/S6 update path and aggregate guard controls."
+    },
+    {
+      "control": "B07-S5-TRANSACTIONS-FILTERS",
+      "kind": "shared",
+      "reason": "The B07/S5 proof in formal/b07-transactions-queries links this control. This change adds B07/S6 update path and aggregate guard controls."
+    },
+    {
+      "control": "B07-S5-TRANSACTIONS-GET",
+      "kind": "shared",
+      "reason": "The B07/S5 proof in formal/b07-transactions-queries links this control. This change adds B07/S6 update path and aggregate guard controls."
+    },
+    {
+      "control": "B07-S5-TRANSACTIONS-SEARCH",
+      "kind": "shared",
+      "reason": "The B07/S5 proof in formal/b07-transactions-queries links this control. This change adds B07/S6 update path and aggregate guard controls."
+    },
+    {
+      "control": "B07-S5-SPACE-ISOLATION",
+      "kind": "shared",
+      "reason": "The B07/S5 proof in formal/b07-transactions-queries links this control. This change adds B07/S6 update path and aggregate guard controls."
+    }
+  ]
+}

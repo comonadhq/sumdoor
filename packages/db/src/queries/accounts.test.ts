@@ -1,0 +1,437 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import * as dbRoot from "../index";
+import { accountBalancesDaily, accounts, transactions, valuations } from "../schema";
+import { openRoleTestDb, type RoleTestDb, type SeededPersonas } from "../test/roles";
+import {
+  accountHasRows,
+  countAccounts,
+  createAccount,
+  getAccountById,
+  listAccounts,
+  updateAccount,
+} from "./accounts";
+import { createWallet } from "./wallets";
+
+const REPO_ROOT = resolve(import.meta.dir, "../../../..");
+const API_SRC_DIR = join(REPO_ROOT, "apps/api/src");
+const ACCOUNTS_QUERY_FILE = join(import.meta.dir, "accounts.ts");
+
+let helper: RoleTestDb;
+let personas: SeededPersonas;
+
+beforeAll(async () => {
+  helper = await openRoleTestDb();
+  personas = await helper.seededPersonas();
+});
+
+afterAll(async () => {
+  await helper?.close();
+});
+
+function assertNoBigInt(value: unknown, path = "root"): void {
+  if (typeof value === "bigint") {
+    throw new Error(`unexpected bigint at ${path}`);
+  }
+  if (Array.isArray(value)) {
+    for (let i = 0; i < value.length; i += 1) {
+      assertNoBigInt(value[i], `${path}[${i}]`);
+    }
+    return;
+  }
+  if (typeof value === "object" && value !== null) {
+    for (const [key, nested] of Object.entries(value)) {
+      assertNoBigInt(nested, `${path}.${key}`);
+    }
+  }
+}
+
+describe("I7_balance_roll_forward", () => {
+  test("[control:B07-S6-ACCOUNTS-I7] preserves stored balance signs (including liabilities owed and in credit), keeps null amounts null never 0, and returns safe integers only", async () => {
+    await helper.withRolledBackRole({ role: "sumdoor_service" }, async (tx) => {
+      const inserted = await tx
+        .insert(accounts)
+        .values([
+          {
+            spaceId: personas.owner.spaceId,
+            name: "I7 Asset Checking",
+            kind: "checking",
+            classification: "asset",
+            currency: "GBP",
+            currentMinor: 125_050,
+            availableMinor: 120_000,
+            creditLimitMinor: null,
+            manual: false,
+          },
+          {
+            spaceId: personas.owner.spaceId,
+            name: "I7 Card Owed",
+            kind: "credit_card",
+            classification: "liability",
+            currency: "GBP",
+            currentMinor: 42_500,
+            availableMinor: 57_500,
+            creditLimitMinor: 100_000,
+            manual: false,
+          },
+          {
+            spaceId: personas.owner.spaceId,
+            name: "I7 Card In Credit",
+            kind: "credit_card",
+            classification: "liability",
+            currency: "GBP",
+            currentMinor: -1_500,
+            availableMinor: null,
+            creditLimitMinor: 50_000,
+            manual: false,
+          },
+          {
+            spaceId: personas.owner.spaceId,
+            name: "I7 Unknown Balance",
+            kind: "savings",
+            classification: "asset",
+            currency: "EUR",
+            currentMinor: null,
+            availableMinor: null,
+            creditLimitMinor: null,
+            manual: true,
+          },
+        ])
+        .returning();
+
+      const listed = await listAccounts(tx, personas.owner.spaceId);
+      assertNoBigInt(listed);
+      const byId = new Map(listed.map((row) => [row.id, row]));
+
+      const assetId = inserted[0]?.id;
+      const owedId = inserted[1]?.id;
+      const creditId = inserted[2]?.id;
+      const unknownId = inserted[3]?.id;
+      if (!assetId || !owedId || !creditId || !unknownId) {
+        throw new Error("expected 4 seeded accounts");
+      }
+
+      const asset = await getAccountById(tx, personas.owner.spaceId, assetId);
+      const owed = await getAccountById(tx, personas.owner.spaceId, owedId);
+      const inCredit = await getAccountById(tx, personas.owner.spaceId, creditId);
+      const unknown = await getAccountById(tx, personas.owner.spaceId, unknownId);
+
+      assertNoBigInt([asset, owed, inCredit, unknown]);
+
+      expect(asset?.currentMinor).toBe(125_050);
+      expect(Number.isSafeInteger(asset?.currentMinor)).toBe(true);
+      expect(asset?.creditLimitMinor).toBeNull();
+
+      expect(owed?.classification).toBe("liability");
+      expect(owed?.currentMinor).toBe(42_500);
+      expect(owed?.availableMinor).toBe(57_500);
+      expect(owed?.creditLimitMinor).toBe(100_000);
+      expect(Number.isSafeInteger(owed?.currentMinor)).toBe(true);
+
+      expect(inCredit?.classification).toBe("liability");
+      expect(inCredit?.currentMinor).toBe(-1_500);
+      expect(inCredit?.availableMinor).toBeNull();
+      expect(Number.isSafeInteger(inCredit?.currentMinor)).toBe(true);
+
+      expect(unknown?.currentMinor).toBeNull();
+      expect(unknown?.availableMinor).toBeNull();
+      expect(unknown?.creditLimitMinor).toBeNull();
+
+      expect(byId.get(assetId)?.currentMinor).toBe(125_050);
+      expect(byId.get(assetId)?.availableMinor).toBe(120_000);
+      expect(byId.get(assetId)?.creditLimitMinor).toBeNull();
+      expect(byId.get(owedId)?.currentMinor).toBe(42_500);
+      expect(byId.get(owedId)?.availableMinor).toBe(57_500);
+      expect(byId.get(owedId)?.creditLimitMinor).toBe(100_000);
+      expect(byId.get(creditId)?.currentMinor).toBe(-1_500);
+      expect(byId.get(creditId)?.availableMinor).toBeNull();
+      expect(byId.get(unknownId)?.currentMinor).toBeNull();
+    });
+  });
+});
+
+describe("packages/db/src/queries/accounts.ts", () => {
+  test("[control:B07-S6-ACCOUNTS-CRUD] creates, lists, counts, inspects rows, and updates Accounts while refusing currency edits and invalid wallets", async () => {
+    await helper.withRolledBackRole(
+      { role: "authenticated", userId: personas.owner.userId },
+      async (tx) => {
+        const startCount = await countAccounts(tx, personas.owner.spaceId);
+        const wallet = await createWallet(tx, personas.owner.spaceId, { name: "Revolut" });
+
+        const callerId = "11111111-1111-4111-8111-111111111111";
+        const createdZ = await createAccount(tx, personas.owner.spaceId, {
+          id: callerId,
+          walletId: wallet.id,
+          name: "zeta Checking",
+          kind: "checking",
+          classification: "asset",
+          currency: "gbp",
+          manual: true,
+          openedAt: "2025-11-01",
+          historyCompleteFrom: "2025-11-01",
+        });
+        const createdA = await createAccount(tx, personas.owner.spaceId, {
+          name: "Alpha Cash",
+          kind: "cash",
+          classification: "asset",
+          currency: "EUR",
+          manual: true,
+        });
+
+        expect(createdZ.id).toBe(callerId);
+        expect(createdZ.currency).toBe("GBP");
+        expect(createdZ.walletId).toBe(wallet.id);
+        expect(createdZ.currentMinor).toBeNull();
+        expect(createdZ.availableMinor).toBeNull();
+        expect(createdZ.creditLimitMinor).toBeNull();
+        expect(createdZ.providerAccountId).toBeNull();
+        expect(createdZ.persistentAccountId).toBeNull();
+        expect(createdZ.mask).toBeNull();
+        expect(createdZ.connectionId).toBeNull();
+        expect(createdZ.enabled).toBe(true);
+
+        const disabled = await updateAccount(tx, personas.owner.spaceId, createdZ.id, {
+          name: "Zeta Updated",
+          walletId: null,
+          kind: "savings",
+          classification: "liability",
+          enabled: false,
+        });
+        expect(disabled?.name).toBe("Zeta Updated");
+        expect(disabled?.walletId).toBeNull();
+        expect(disabled?.kind).toBe("savings");
+        expect(disabled?.classification).toBe("liability");
+        expect(disabled?.enabled).toBe(false);
+        expect(disabled?.currency).toBe("GBP");
+
+        const createdB = await createAccount(tx, personas.owner.spaceId, {
+          name: "beta Checking",
+          kind: "checking",
+          classification: "asset",
+          currency: "GBP",
+          manual: true,
+        });
+
+        expect(await countAccounts(tx, personas.owner.spaceId)).toBe(startCount + 3);
+
+        const listed = await listAccounts(tx, personas.owner.spaceId);
+        const ownThree = listed.filter(
+          (row) => row.id === createdA.id || row.id === createdB.id || row.id === createdZ.id,
+        );
+        expect(ownThree.map((row) => row.id)).toEqual([createdA.id, createdB.id, createdZ.id]);
+
+        const assignedWallet = await updateAccount(tx, personas.owner.spaceId, createdA.id, {
+          walletId: wallet.id,
+        });
+        expect(assignedWallet?.walletId).toBe(wallet.id);
+
+        const currencyAttempt = Object.assign({ name: "Try USD" }, { currency: "USD" });
+        await expect(
+          updateAccount(tx, personas.owner.spaceId, createdA.id, currencyAttempt),
+        ).rejects.toMatchObject({ name: "AccountsQueryError", code: "invalid_patch" });
+        expect((await getAccountById(tx, personas.owner.spaceId, createdA.id))?.currency).toBe(
+          "EUR",
+        );
+
+        await expect(
+          updateAccount(tx, personas.owner.spaceId, createdA.id, {}),
+        ).rejects.toMatchObject({ name: "AccountsQueryError", code: "invalid_patch" });
+        await expect(
+          createAccount(tx, personas.owner.spaceId, {
+            name: "   ",
+            kind: "cash",
+            classification: "asset",
+            currency: "GBP",
+          }),
+        ).rejects.toMatchObject({ name: "AccountsQueryError", code: "invalid_input" });
+        await expect(
+          createAccount(tx, personas.owner.spaceId, {
+            walletId: "22222222-2222-4222-8222-222222222222",
+            name: "Bad Wallet",
+            kind: "cash",
+            classification: "asset",
+            currency: "GBP",
+          }),
+        ).rejects.toMatchObject({ name: "AccountsQueryError", code: "invalid_wallet_id" });
+
+        expect(await accountHasRows(tx, personas.owner.spaceId, createdA.id)).toBe(false);
+        await tx.insert(transactions).values({
+          spaceId: personas.owner.spaceId,
+          accountId: createdA.id,
+          bookedDate: "2026-04-01",
+          amountMinor: -500,
+          currency: "EUR",
+          status: "posted",
+          removedAt: "2026-04-02T00:00:00Z",
+        });
+        expect(await accountHasRows(tx, personas.owner.spaceId, createdA.id)).toBe(true);
+
+        const valAcc = await createAccount(tx, personas.owner.spaceId, {
+          name: "Valuated Account",
+          kind: "savings",
+          classification: "asset",
+          currency: "USD",
+          manual: true,
+        });
+        expect(await accountHasRows(tx, personas.owner.spaceId, valAcc.id)).toBe(false);
+        await tx.insert(valuations).values({
+          spaceId: personas.owner.spaceId,
+          accountId: valAcc.id,
+          date: "2026-04-01",
+          valueMinor: 10_000,
+          currency: "USD",
+          kind: "opening_anchor",
+        });
+        expect(await accountHasRows(tx, personas.owner.spaceId, valAcc.id)).toBe(true);
+
+        const dailyAcc = await createAccount(tx, personas.owner.spaceId, {
+          name: "Daily Balance Account",
+          kind: "checking",
+          classification: "asset",
+          currency: "GBP",
+        });
+        expect(await accountHasRows(tx, personas.owner.spaceId, dailyAcc.id)).toBe(false);
+        await tx.insert(accountBalancesDaily).values({
+          spaceId: personas.owner.spaceId,
+          accountId: dailyAcc.id,
+          date: "2026-04-01",
+          balanceMinor: 20_000,
+          currency: "GBP",
+          source: "derived",
+        });
+        expect(await accountHasRows(tx, personas.owner.spaceId, dailyAcc.id)).toBe(true);
+      },
+    );
+  });
+
+  test("[control:B07-S6-ACCOUNTS-ISOLATION] enforces Space isolation on every read and write under BYPASSRLS beside positive controls", async () => {
+    await helper.withRolledBackRole({ role: "sumdoor_service" }, async (tx) => {
+      const ownerWallet = await createWallet(tx, personas.owner.spaceId, {
+        name: "Owner Iso Wallet",
+      });
+      const ownerAccount = await createAccount(tx, personas.owner.spaceId, {
+        walletId: ownerWallet.id,
+        name: "Owner Iso Account",
+        kind: "checking",
+        classification: "asset",
+        currency: "GBP",
+        manual: true,
+      });
+      await tx.insert(valuations).values({
+        spaceId: personas.owner.spaceId,
+        accountId: ownerAccount.id,
+        date: "2026-04-05",
+        valueMinor: 1000,
+        currency: "GBP",
+        kind: "current_anchor",
+      });
+      const otherAccount = await createAccount(tx, personas.other.spaceId, {
+        name: "Other Iso Account",
+        kind: "savings",
+        classification: "asset",
+        currency: "EUR",
+        manual: true,
+      });
+
+      const ownerList = await listAccounts(tx, personas.owner.spaceId);
+      const otherList = await listAccounts(tx, personas.other.spaceId);
+      expect(ownerList.some((row) => row.id === ownerAccount.id)).toBe(true);
+      expect(ownerList.some((row) => row.id === otherAccount.id)).toBe(false);
+      expect(otherList.some((row) => row.id === otherAccount.id)).toBe(true);
+      expect(otherList.some((row) => row.id === ownerAccount.id)).toBe(false);
+
+      expect((await getAccountById(tx, personas.owner.spaceId, ownerAccount.id))?.id).toBe(
+        ownerAccount.id,
+      );
+      expect(await getAccountById(tx, personas.other.spaceId, ownerAccount.id)).toBeNull();
+
+      expect(await countAccounts(tx, personas.owner.spaceId)).toBe(ownerList.length);
+      expect(await countAccounts(tx, personas.other.spaceId)).toBe(otherList.length);
+
+      const ownerTxnAcc = await createAccount(tx, personas.owner.spaceId, {
+        name: "Owner Iso Txn Account",
+        kind: "checking",
+        classification: "asset",
+        currency: "GBP",
+        manual: true,
+      });
+      await tx.insert(transactions).values({
+        spaceId: personas.owner.spaceId,
+        accountId: ownerTxnAcc.id,
+        bookedDate: "2026-04-05",
+        amountMinor: -500,
+        currency: "GBP",
+        status: "posted",
+      });
+
+      const ownerDailyAcc = await createAccount(tx, personas.owner.spaceId, {
+        name: "Owner Iso Daily Account",
+        kind: "checking",
+        classification: "asset",
+        currency: "GBP",
+        manual: true,
+      });
+      await tx.insert(accountBalancesDaily).values({
+        spaceId: personas.owner.spaceId,
+        accountId: ownerDailyAcc.id,
+        date: "2026-04-05",
+        balanceMinor: 5000,
+        currency: "GBP",
+        source: "derived",
+      });
+
+      expect(await accountHasRows(tx, personas.owner.spaceId, ownerAccount.id)).toBe(true);
+      expect(await accountHasRows(tx, personas.other.spaceId, ownerAccount.id)).toBe(false);
+      expect(await accountHasRows(tx, personas.owner.spaceId, ownerTxnAcc.id)).toBe(true);
+      expect(await accountHasRows(tx, personas.other.spaceId, ownerTxnAcc.id)).toBe(false);
+      expect(await accountHasRows(tx, personas.owner.spaceId, ownerDailyAcc.id)).toBe(true);
+      expect(await accountHasRows(tx, personas.other.spaceId, ownerDailyAcc.id)).toBe(false);
+
+      await expect(
+        createAccount(tx, personas.other.spaceId, {
+          walletId: ownerWallet.id,
+          name: "Cross Space Wallet Ref",
+          kind: "cash",
+          classification: "asset",
+          currency: "GBP",
+        }),
+      ).rejects.toMatchObject({ name: "AccountsQueryError", code: "invalid_wallet_id" });
+
+      await expect(
+        updateAccount(tx, personas.other.spaceId, otherAccount.id, {
+          walletId: ownerWallet.id,
+        }),
+      ).rejects.toMatchObject({ name: "AccountsQueryError", code: "invalid_wallet_id" });
+
+      const hijacked = await updateAccount(tx, personas.other.spaceId, ownerAccount.id, {
+        name: "Hijacked",
+        enabled: false,
+      });
+      expect(hijacked).toBeNull();
+
+      const ownerAfter = await getAccountById(tx, personas.owner.spaceId, ownerAccount.id);
+      expect(ownerAfter?.name).toBe("Owner Iso Account");
+      expect(ownerAfter?.enabled).toBe(true);
+    });
+  });
+
+  test("resolves via @sumdoor/db/queries/accounts from apps/api with no root export, client import, or relations()", () => {
+    const resolved = Bun.resolveSync("@sumdoor/db/queries/accounts", API_SRC_DIR);
+    expect(resolved).toBe(ACCOUNTS_QUERY_FILE);
+    expect("listAccounts" in dbRoot).toBe(false);
+    expect("countAccounts" in dbRoot).toBe(false);
+
+    const source = readFileSync(ACCOUNTS_QUERY_FILE, "utf8");
+    expect(source).not.toContain("../client");
+    expect(source).not.toContain("process.env");
+    expect(source).not.toContain("relations(");
+    expect(source).not.toContain("with:");
+    const updateBody = source.slice(source.indexOf("export async function updateAccount"));
+    const walletCheckIdx = updateBody.indexOf("assertWalletInSpace");
+    const lockIdx = updateBody.indexOf('.for("no key update")');
+    expect(walletCheckIdx).toBeGreaterThan(-1);
+    expect(lockIdx).toBeGreaterThan(-1);
+    expect(walletCheckIdx).toBeLessThan(lockIdx);
+  });
+});
