@@ -12,6 +12,7 @@ import {
   parseJunitFileTimings,
   parseTimingsFile,
   ROOT,
+  toBunExactPath,
   verifyShardCompleteness,
 } from "./shard-tests";
 
@@ -130,5 +131,11 @@ describe("duration-balanced test sharding", () => {
       ["packages/db", ["packages/db/src/client.test.ts"]],
       ["tooling", ["tooling/ci/shard-tests.test.ts"]],
     ]);
+  });
+
+  test("prefixes relative test paths with ./ so bun test matches exact files instead of substrings", () => {
+    expect(toBunExactPath("boundaries.test.ts")).toBe("./boundaries.test.ts");
+    expect(toBunExactPath("ci/shard-tests.test.ts")).toBe("./ci/shard-tests.test.ts");
+    expect(toBunExactPath("./boundaries.test.ts")).toBe("./boundaries.test.ts");
   });
 });

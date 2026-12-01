@@ -243,6 +243,12 @@ export function parseJunitFileTimings(xml: string, packageDir: string): Record<s
   return result;
 }
 
+export function toBunExactPath(relPath: string): string {
+  return relPath.startsWith("./") || relPath.startsWith("../") || relPath.startsWith("/")
+    ? relPath
+    : `./${relPath}`;
+}
+
 export function groupFilesByWorkspace(
   files: readonly string[],
   workspaceDirs: readonly string[],
@@ -385,7 +391,7 @@ function runShard(
     for (const [workspaceDir, files] of grouped) {
       groupIdx += 1;
       const cwd = workspaceDir === "." ? ROOT : resolve(ROOT, workspaceDir);
-      const relFiles = files.map((file) => relative(cwd, resolve(ROOT, file)));
+      const relFiles = files.map((file) => toBunExactPath(relative(cwd, resolve(ROOT, file))));
       const junitPath = join(tmpDir, `group-${groupIdx}.xml`);
       const groupStart = performance.now();
       const proc = Bun.spawnSync(
@@ -446,7 +452,7 @@ function runShard(
   const completeness = verifyShardCompleteness(assigned, [report.executedFiles]);
   if (!completeness.ok) {
     console.error(
-      `shard ${pool} ${shardIndex}/${shardTotal} missed files: ${completeness.missing.join(", ")}`,
+      `shard ${pool} ${shardIndex}/${shardTotal} coverage mismatch: missing=[${completeness.missing.join(", ")}] extra=[${completeness.extra.join(", ")}] duplicates=[${completeness.duplicates.join(", ")}]`,
     );
     return 1;
   }
