@@ -1,0 +1,143 @@
+import { asc, eq, type SQL, sql } from "drizzle-orm";
+import { wallets } from "../schema";
+import type { Db } from "./db";
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const NON_BLANK_PATTERN = /\S/;
+
+export type WalletsQueryErrorCode =
+  | "invalid_space_id"
+  | "invalid_wallet_id"
+  | "invalid_input"
+  | "invalid_patch";
+
+export class WalletsQueryError extends RangeError {
+  override readonly name = "WalletsQueryError";
+
+  constructor(
+    readonly code: WalletsQueryErrorCode,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+export type WalletRow = typeof wallets.$inferSelect;
+
+export type CreateWalletInput = {
+  readonly id?: string;
+  readonly name: string;
+};
+
+export type UpdateWalletPatch = {
+  readonly name: string;
+};
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function assertUuid(value: unknown, code: WalletsQueryErrorCode, label: string): string {
+  if (typeof value !== "string" || !UUID_PATTERN.test(value)) {
+    throw new WalletsQueryError(code, `wallets query: ${label} must be a UUID`);
+  }
+  return value.toLowerCase();
+}
+
+function assertNonBlankName(value: unknown, code: WalletsQueryErrorCode): string {
+  if (typeof value !== "string" || !NON_BLANK_PATTERN.test(value)) {
+    throw new WalletsQueryError(code, "wallets query: name must be a non-blank string");
+  }
+  return value;
+}
+
+function combineAnd(conditions: readonly [SQL, ...SQL[]]): SQL {
+  return sql.join([...conditions], sql` and `);
+}
+
+/** Lists all Wallets of one Space ordered by name case-insensitively and then by id. */
+export async function listWallets(db: Db, spaceId: string): Promise<readonly WalletRow[]> {
+  const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
+  return db
+    .select()
+    .from(wallets)
+    .where(eq(wallets.spaceId, validSpaceId))
+    .orderBy(sql`lower(${wallets.name}) asc`, asc(wallets.id));
+}
+
+/** Reads one Wallet of a Space by id, or returns null when absent or in another Space. */
+export async function getWalletById(
+  db: Db,
+  spaceId: string,
+  walletId: string,
+): Promise<WalletRow | null> {
+  const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
+  const validWalletId = assertUuid(walletId, "invalid_wallet_id", "walletId");
+  const [row] = await db
+    .select()
+    .from(wallets)
+    .where(combineAnd([eq(wallets.spaceId, validSpaceId), eq(wallets.id, validWalletId)]))
+    .limit(1);
+  return row ?? null;
+}
+
+/** Creates a Wallet in one Space with an optional caller-supplied id and a non-blank name. */
+export async function createWallet(
+  db: Db,
+  spaceId: string,
+  input: CreateWalletInput,
+): Promise<WalletRow> {
+  const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
+  if (!isRecord(input)) {
+    throw new WalletsQueryError("invalid_input", "wallets query: input must be an object");
+  }
+  const validId =
+    input.id === undefined ? undefined : assertUuid(input.id, "invalid_wallet_id", "id");
+  const validName = assertNonBlankName(input.name, "invalid_input");
+
+  const values =
+    validId === undefined
+      ? { spaceId: validSpaceId, name: validName }
+      : { id: validId, spaceId: validSpaceId, name: validName };
+
+  const [created] = await db.insert(wallets).values(values).returning();
+  if (created === undefined) {
+    throw new Error("wallets query: expected inserted wallet row");
+  }
+  return created;
+}
+
+/** Renames one Wallet of a Space under a row lock, returning null when absent or in another Space. */
+export async function updateWallet(
+  db: Db,
+  spaceId: string,
+  walletId: string,
+  patch: UpdateWalletPatch,
+): Promise<WalletRow | null> {
+  const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
+  const validWalletId = assertUuid(walletId, "invalid_wallet_id", "walletId");
+  if (!isRecord(patch)) {
+    throw new WalletsQueryError("invalid_patch", "wallets query: patch must be an object");
+  }
+  const validName = assertNonBlankName(patch.name, "invalid_patch");
+
+  return db.transaction(async (tx) => {
+    const predicate = combineAnd([
+      eq(wallets.spaceId, validSpaceId),
+      eq(wallets.id, validWalletId),
+    ]);
+    const [existing] = await tx.select().from(wallets).where(predicate).for("update").limit(1);
+    if (existing === undefined) {
+      return null;
+    }
+    const [updated] = await tx
+      .update(wallets)
+      .set({ name: validName })
+      .where(predicate)
+      .returning();
+    if (updated === undefined) {
+      throw new Error("wallets query: expected updated wallet row");
+    }
+    return updated;
+  });
+}
