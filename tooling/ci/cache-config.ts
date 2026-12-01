@@ -39,7 +39,8 @@ export function verifyCachePolicy(documents: readonly CacheDocument[]): CachePol
 
   const violations: string[] = [];
   let cacheSteps = 0;
-  let hasDepsTreeCache = false;
+  let hasNodeModulesCache = false;
+  let hasBunStoreCache = false;
   let hasLockfileKey = false;
   let hasTurboCache = false;
   let hasSupabaseImageCache = false;
@@ -88,11 +89,14 @@ export function verifyCachePolicy(documents: readonly CacheDocument[]): CachePol
         ) {
           violations.push(`${file}: cache key or path must never reference secrets or .env files`);
         }
-        if (path.includes("node_modules") && path.includes("~/.bun/install/cache")) {
-          hasDepsTreeCache = true;
+        if (path.includes("node_modules")) {
+          hasNodeModulesCache = true;
           if (key.includes("hashFiles('bun.lock'")) {
             hasLockfileKey = true;
           }
+        }
+        if (path.includes("~/.bun/install/cache")) {
+          hasBunStoreCache = true;
         }
         if (path.includes(".turbo/cache")) {
           hasTurboCache = true;
@@ -104,8 +108,11 @@ export function verifyCachePolicy(documents: readonly CacheDocument[]): CachePol
     }
   }
 
-  if (!hasDepsTreeCache) {
-    violations.push("setup must cache both ~/.bun/install/cache and node_modules");
+  if (!hasNodeModulesCache) {
+    violations.push("setup must cache node_modules");
+  }
+  if (!hasBunStoreCache) {
+    violations.push("workflows must cache ~/.bun/install/cache");
   }
   if (!hasLockfileKey) {
     violations.push("dependency cache key must hash bun.lock");

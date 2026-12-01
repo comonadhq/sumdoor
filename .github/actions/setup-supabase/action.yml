@@ -5,6 +5,10 @@ inputs:
     description: Save the Supabase Docker image archive on a cache miss
     required: false
     default: "false"
+  run-reset:
+    description: Run supabase db reset after supabase db start to prove migration and seed replay
+    required: false
+    default: "true"
 runs:
   using: composite
   steps:
@@ -52,7 +56,7 @@ runs:
       shell: bash
       run: rm -f "$RUNNER_TEMP/supabase-images.tar.zst"
     - name: supabase db reset
-      if: ${{ !cancelled() }}
+      if: ${{ !cancelled() && inputs.run-reset == 'true' }}
       shell: bash
       working-directory: packages/supabase
       run: supabase db reset

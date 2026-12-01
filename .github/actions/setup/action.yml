@@ -1,5 +1,5 @@
 name: Sumdoor CI setup
-description: Install pinned Bun, restore lockfile-keyed dependency cache, and optionally restore Turborepo and Next.js build caches.
+description: Install pinned Bun, restore lockfile-keyed node_modules cache, and optionally restore Turborepo and Next.js build caches.
 inputs:
   save-deps:
     description: Save the dependency cache on a cache miss
@@ -28,27 +28,30 @@ runs:
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
-          ~/.bun/install/cache
           node_modules
           apps/*/node_modules
           packages/*/node_modules
           tooling/node_modules
-        key: deps-v1-${{ runner.os }}-bun-${{ steps.bun.outputs.bun-version }}-${{ hashFiles('bun.lock', 'package.json', 'apps/*/package.json', 'packages/*/package.json', 'tooling/package.json') }}
+        key: deps-v2-${{ runner.os }}-bun-${{ steps.bun.outputs.bun-version }}-${{ hashFiles('bun.lock', 'package.json', 'apps/*/package.json', 'packages/*/package.json', 'tooling/package.json') }}
         restore-keys: |
-          deps-v1-${{ runner.os }}-bun-${{ steps.bun.outputs.bun-version }}-
+          deps-v2-${{ runner.os }}-bun-${{ steps.bun.outputs.bun-version }}-
     - name: install dependencies
+      if: ${{ steps.deps-cache.outputs.cache-hit != 'true' }}
       shell: bash
       run: bun install --frozen-lockfile
+    - name: verify cached dependencies
+      if: ${{ steps.deps-cache.outputs.cache-hit == 'true' }}
+      shell: bash
+      run: bun install --frozen-lockfile --offline
     - if: ${{ inputs.save-deps == 'true' && steps.deps-cache.outputs.cache-hit != 'true' }}
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
-          ~/.bun/install/cache
           node_modules
           apps/*/node_modules
           packages/*/node_modules
           tooling/node_modules
-        key: deps-v1-${{ runner.os }}-bun-${{ steps.bun.outputs.bun-version }}-${{ hashFiles('bun.lock', 'package.json', 'apps/*/package.json', 'packages/*/package.json', 'tooling/package.json') }}
+        key: deps-v2-${{ runner.os }}-bun-${{ steps.bun.outputs.bun-version }}-${{ hashFiles('bun.lock', 'package.json', 'apps/*/package.json', 'packages/*/package.json', 'tooling/package.json') }}
     - id: turbo-cache
       if: ${{ inputs.cache-turbo == 'true' && inputs.cache-next != 'true' }}
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

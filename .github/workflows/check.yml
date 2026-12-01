@@ -109,13 +109,15 @@ jobs:
         with:
           cache-turbo: "true"
           turbo-scope: "unit"
-      - name: cache licenses tarballs
+      - name: cache licenses all-platform store
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: node_modules/.cache/sumdoor-licenses
-          key: licenses-tarballs-v1-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          path: |
+            ~/.bun/install/cache
+            node_modules/.cache/sumdoor-licenses
+          key: licenses-all-platforms-v1-${{ runner.os }}-${{ hashFiles('bun.lock') }}
           restore-keys: |
-            licenses-tarballs-v1-${{ runner.os }}-
+            licenses-all-platforms-v1-${{ runner.os }}-
       - name: unit package tests
         if: ${{ !cancelled() }}
         run: >-
@@ -208,6 +210,8 @@ jobs:
           filter: blob:none
       - uses: ./.github/actions/setup
       - uses: ./.github/actions/setup-supabase
+        with:
+          run-reset: "false"
       - name: schema-drift tests
         if: ${{ !cancelled() }}
         run: bun test tooling/stack/schema-drift.test.ts
