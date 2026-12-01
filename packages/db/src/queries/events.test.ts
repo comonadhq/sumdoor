@@ -341,6 +341,159 @@ describe("packages/db/src/queries/events.ts", () => {
       },
       tags: { op: "detach", tagIds: ["tag-1"] },
     });
+    expect(result[2]).toEqual({
+      event: "transaction.updated",
+      keyParts: [txnB],
+      payload: {
+        transactionId: txnB,
+        diff: [{ field: "notes", old: null, new: "B" }],
+        lockedFields: ["notes"],
+      },
+      undo: {
+        op: "transaction.revert",
+        transactionId: txnB,
+        columns: {
+          before: { notes: null, locked_fields: [] },
+          after: { notes: "B", locked_fields: ["notes"] },
+        },
+      },
+    });
+  });
+
+  test("joins chained splits, chained set tags, disjoint attach tags, duplicate attachments, and irreversible-first order", () => {
+    const txnId = "11111111-1111-4111-8111-111111111111";
+    const splitV1 = {
+      id: "aaaa1111-1111-4111-8111-111111111111",
+      amountMinor: -500,
+      currency: "GBP",
+      categoryId: null,
+      flowType: "uncategorised",
+      note: "v1",
+    } as const;
+    const splitV2 = {
+      id: "bbbb1111-1111-4111-8111-111111111111",
+      amountMinor: -500,
+      currency: "GBP",
+      categoryId: null,
+      flowType: "essential_regular",
+      note: "v2",
+    } as const;
+    const splitV3 = {
+      id: "cccc1111-1111-4111-8111-111111111111",
+      amountMinor: -500,
+      currency: "GBP",
+      categoryId: null,
+      flowType: "discretionary_irregular",
+      note: "v3",
+    } as const;
+    const attSame = {
+      id: "dddd1111-1111-4111-8111-111111111111",
+      path: "space/attachments/same.pdf",
+      kind: "receipt",
+    } as const;
+
+    const chainedSplits = joinTransactionUpdatedEvents([
+      buildTransactionUpdatedEvent({
+        transactionId: txnId,
+        diff: [{ field: "splits", old: [splitV1], new: [splitV2] }],
+        lockedFields: [],
+        undo: { transactionId: txnId, splits: { before: [splitV1], after: [splitV2] } },
+      }),
+      buildTransactionUpdatedEvent({
+        transactionId: txnId,
+        diff: [{ field: "splits", old: [splitV2], new: [splitV3] }],
+        lockedFields: [],
+        undo: { transactionId: txnId, splits: { before: [splitV2], after: [splitV3] } },
+      }),
+    ]);
+    expect(chainedSplits[0]?.undo).toEqual({
+      op: "transaction.revert",
+      transactionId: txnId,
+      splits: { before: [splitV1], after: [splitV3] },
+    });
+
+    const chainedSetTags = joinTransactionUpdatedEvents([
+      buildTransactionUpdatedEvent({
+        transactionId: txnId,
+        diff: [{ field: "tags", old: ["t-1"], new: ["t-2"] }],
+        lockedFields: [],
+        undo: { transactionId: txnId, tags: { op: "set", before: ["t-1"], after: ["t-2"] } },
+      }),
+      buildTransactionUpdatedEvent({
+        transactionId: txnId,
+        diff: [{ field: "tags", old: ["t-2"], new: ["t-3"] }],
+        lockedFields: [],
+        undo: { transactionId: txnId, tags: { op: "set", before: ["t-2"], after: ["t-3"] } },
+      }),
+    ]);
+    expect(chainedSetTags[0]?.undo).toEqual({
+      op: "transaction.revert",
+      transactionId: txnId,
+      tags: { op: "set", before: ["t-1"], after: ["t-3"] },
+    });
+
+    const disjointAttach = joinTransactionUpdatedEvents([
+      buildTransactionUpdatedEvent({
+        transactionId: txnId,
+        diff: [{ field: "tags", old: ["t-a", "t-b"], new: ["t-a"] }],
+        lockedFields: [],
+        undo: { transactionId: txnId, tags: { op: "attach", tagIds: ["t-b"] } },
+      }),
+      buildTransactionUpdatedEvent({
+        transactionId: txnId,
+        diff: [{ field: "tags", old: ["t-a"], new: [] }],
+        lockedFields: [],
+        undo: { transactionId: txnId, tags: { op: "attach", tagIds: ["t-a"] } },
+      }),
+    ]);
+    expect(disjointAttach[0]?.undo).toEqual({
+      op: "transaction.revert",
+      transactionId: txnId,
+      tags: { op: "attach", tagIds: ["t-a", "t-b"] },
+    });
+
+    const dupAtt = joinTransactionUpdatedEvents([
+      buildTransactionUpdatedEvent({
+        transactionId: txnId,
+        diff: [{ field: "attachments", old: null, new: attSame }],
+        lockedFields: [],
+        undo: { transactionId: txnId, attachments: { remove: [attSame] } },
+      }),
+      buildTransactionUpdatedEvent({
+        transactionId: txnId,
+        diff: [{ field: "attachments", old: null, new: attSame }],
+        lockedFields: [],
+        undo: { transactionId: txnId, attachments: { remove: [attSame] } },
+      }),
+    ]);
+    expect(dupAtt[0]?.undo).toEqual({
+      op: "transaction.revert",
+      transactionId: txnId,
+      attachments: { remove: [attSame] },
+    });
+
+    const irreversibleFirst = joinTransactionUpdatedEvents([
+      buildTransactionUpdatedEvent({
+        transactionId: txnId,
+        diff: [{ field: "attachments", old: attSame, new: null }],
+        lockedFields: [],
+        undo: null,
+      }),
+      buildTransactionUpdatedEvent({
+        transactionId: txnId,
+        diff: [{ field: "notes", old: null, new: "after" }],
+        lockedFields: ["notes"],
+        undo: {
+          transactionId: txnId,
+          columns: {
+            before: { notes: null, locked_fields: [] },
+            after: { notes: "after", locked_fields: ["notes"] },
+          },
+        },
+      }),
+    ]);
+    expect(irreversibleFirst[0]?.undo).toBeNull();
+    expect(irreversibleFirst[0]?.payload.lockedFields).toEqual(["notes"]);
   });
 
   test("refuses conflicting groupIds and malformed transaction.updated events with exact error codes", () => {

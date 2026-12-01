@@ -1366,6 +1366,24 @@ describe("I5_locked_fields_survive", () => {
         Number(afterAllLockedMsgs[0]?.cnt ?? 0) - Number(beforeAllLockedMsgs[0]?.cnt ?? 0),
       ).toBe(0);
 
+      const mixedAllLocked = await updateTransactions(tx, personas.owner.spaceId, {
+        ids: [lockedRowId, unlockedRowId],
+        actor: "system",
+        patch: { categoryId: catInitial.id, flowType: "essential_regular" },
+      });
+      expect(mixedAllLocked.ok).toBe(true);
+      expect(mixedAllLocked.items).toHaveLength(2);
+      expect(mixedAllLocked.items[0]?.updatedFields).toEqual([]);
+      expect(mixedAllLocked.items[0]?.skippedLockedFields).toEqual(["flow_type", "category_id"]);
+      expect(mixedAllLocked.items[1]?.updatedFields).toEqual(["flow_type", "category_id"]);
+      expect(mixedAllLocked.events).toHaveLength(1);
+      expect(mixedAllLocked.events[0]?.keyParts).toEqual([unlockedRowId]);
+      await updateTransactions(tx, personas.owner.spaceId, {
+        ids: [unlockedRowId],
+        actor: "system",
+        patch: { categoryId: catNew.id, flowType: "discretionary_irregular" },
+      });
+
       const fxResult = await updateTransactions(tx, personas.owner.spaceId, {
         ids: [lockedRowId, unlockedRowId],
         actor: "system",
@@ -1530,6 +1548,33 @@ describe("I5_locked_fields_survive", () => {
       expect(lockedDescAttempt.items[0]?.transaction.rawDescription).toBe("ORIGINAL LOCKED DESC");
       expect(lockedDescAttempt.items[0]?.transaction.fingerprint).toBe(oldFingerprint);
       expect(lockedDescAttempt.items[0]?.transaction.notes).toBe("unlocked beside locked desc");
+      expect(lockedDescAttempt.events).toEqual([
+        {
+          event: "transaction.updated",
+          keyParts: [lockedRowId],
+          payload: {
+            transactionId: lockedRowId,
+            diff: [{ field: "notes", old: "fx unlocked note", new: "unlocked beside locked desc" }],
+            lockedFields: [
+              "category_id",
+              "flow_type",
+              "base_amount_minor",
+              "raw_description",
+              "base_currency",
+              "fx_rate",
+              "fx_rate_date",
+            ],
+          },
+          undo: {
+            op: "transaction.revert",
+            transactionId: lockedRowId,
+            columns: {
+              before: { notes: "fx unlocked note" },
+              after: { notes: "unlocked beside locked desc" },
+            },
+          },
+        },
+      ]);
 
       await expect(
         updateTransactions(tx, personas.owner.spaceId, {
@@ -1558,6 +1603,37 @@ describe("I5_locked_fields_survive", () => {
       });
       expect(amountOnlyUpdated.items[0]?.transaction.amountMinor).toBe(-3_250);
       expect(amountOnlyUpdated.items[0]?.transaction.fingerprint).toBe(amountOnlyFingerprint);
+      expect(amountOnlyUpdated.events).toEqual([
+        {
+          event: "transaction.updated",
+          keyParts: [unlockedRowId],
+          payload: {
+            transactionId: unlockedRowId,
+            diff: [
+              { field: "amount_minor", old: -3_000, new: -3_250 },
+              { field: "fingerprint", old: oldFingerprint, new: amountOnlyFingerprint },
+              { field: "locked_fields", old: [], new: ["amount_minor"] },
+            ],
+            lockedFields: ["amount_minor"],
+          },
+          undo: {
+            op: "transaction.revert",
+            transactionId: unlockedRowId,
+            columns: {
+              before: {
+                amount_minor: -3_000,
+                fingerprint: oldFingerprint,
+                locked_fields: [],
+              },
+              after: {
+                amount_minor: -3_250,
+                fingerprint: amountOnlyFingerprint,
+                locked_fields: ["amount_minor"],
+              },
+            },
+          },
+        },
+      ]);
 
       const beforeMessagesRows = await inRole(
         tx,
@@ -1584,6 +1660,44 @@ describe("I5_locked_fields_survive", () => {
       expect(fpUpdated.items[0]?.transaction.amountMinor).toBe(-3_500);
       expect(fpUpdated.items[0]?.transaction.rawDescription).toBe("UPDATED DESC");
       expect(fpUpdated.items[0]?.transaction.fingerprint).toBe(newFingerprint);
+      expect(fpUpdated.events).toEqual([
+        {
+          event: "transaction.updated",
+          keyParts: [unlockedRowId],
+          payload: {
+            transactionId: unlockedRowId,
+            diff: [
+              { field: "amount_minor", old: -3_250, new: -3_500 },
+              { field: "raw_description", old: "ORIGINAL UNLOCKED DESC", new: "UPDATED DESC" },
+              { field: "fingerprint", old: amountOnlyFingerprint, new: newFingerprint },
+              {
+                field: "locked_fields",
+                old: ["amount_minor"],
+                new: ["amount_minor", "raw_description"],
+              },
+            ],
+            lockedFields: ["amount_minor", "raw_description"],
+          },
+          undo: {
+            op: "transaction.revert",
+            transactionId: unlockedRowId,
+            columns: {
+              before: {
+                amount_minor: -3_250,
+                raw_description: "ORIGINAL UNLOCKED DESC",
+                fingerprint: amountOnlyFingerprint,
+                locked_fields: ["amount_minor"],
+              },
+              after: {
+                amount_minor: -3_500,
+                raw_description: "UPDATED DESC",
+                fingerprint: newFingerprint,
+                locked_fields: ["amount_minor", "raw_description"],
+              },
+            },
+          },
+        },
+      ]);
       expect(Number(afterMessagesRows[0]?.cnt ?? 0) - Number(beforeMessagesRows[0]?.cnt ?? 0)).toBe(
         1,
       );
@@ -1614,6 +1728,33 @@ describe("I5_locked_fields_survive", () => {
       });
       expect(blankDescNullFp.items[0]?.transaction.rawDescription).toBe("   \t\n");
       expect(blankDescNullFp.items[0]?.transaction.fingerprint).toBeNull();
+      expect(blankDescNullFp.items[0]?.addedLockedFields).toEqual([]);
+      expect(blankDescNullFp.items[0]?.transaction.lockedFields).toEqual([
+        "amount_minor",
+        "raw_description",
+      ]);
+      expect(blankDescNullFp.events).toEqual([
+        {
+          event: "transaction.updated",
+          keyParts: [unlockedRowId],
+          payload: {
+            transactionId: unlockedRowId,
+            diff: [
+              { field: "raw_description", old: "UPDATED DESC", new: "   \t\n" },
+              { field: "fingerprint", old: newFingerprint, new: null },
+            ],
+            lockedFields: ["amount_minor", "raw_description"],
+          },
+          undo: {
+            op: "transaction.revert",
+            transactionId: unlockedRowId,
+            columns: {
+              before: { raw_description: "UPDATED DESC", fingerprint: newFingerprint },
+              after: { raw_description: "   \t\n", fingerprint: null },
+            },
+          },
+        },
+      ]);
 
       const nullFpUpdated = await updateTransactions(tx, personas.owner.spaceId, {
         ids: [unlockedRowId],

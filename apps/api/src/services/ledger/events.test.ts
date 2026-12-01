@@ -63,24 +63,53 @@ describe("apps/api/src/services/ledger/events.ts", () => {
     const eventsMarkdown = readFileSync(EVENTS_DOC, "utf8");
     const laneATypes = new Set<string>(LANE_A_ACTIVITY_TYPES);
 
-    expect(LEDGER_LANE_A_EVENT_REGISTRATIONS.map((entry) => entry.event)).toEqual([
-      "account.created",
-      "account.updated",
-      "wallet.created",
-      "wallet.updated",
-      "tag.created",
-      "transaction.updated",
-    ]);
+    const expectedRegistry = [
+      {
+        event: "account.created",
+        type: "account_created",
+        includeCorrelationIdInKey: false,
+      },
+      {
+        event: "account.updated",
+        type: "account_updated",
+        includeCorrelationIdInKey: true,
+      },
+      {
+        event: "wallet.created",
+        type: "wallet_created",
+        includeCorrelationIdInKey: false,
+      },
+      {
+        event: "wallet.updated",
+        type: "wallet_updated",
+        includeCorrelationIdInKey: true,
+      },
+      {
+        event: "tag.created",
+        type: "tag_created",
+        includeCorrelationIdInKey: false,
+      },
+      {
+        event: "transaction.updated",
+        type: "transaction_updated",
+        includeCorrelationIdInKey: true,
+      },
+    ] as const;
 
-    for (const registration of LEDGER_LANE_A_EVENT_REGISTRATIONS) {
-      expect(defaultActivityRegistry.has(registration.event)).toBe(true);
-      expect(eventsMarkdown).toContain(`\`${registration.event}\``);
-      for (const spec of registration.activities) {
-        expect(spec.band).toBe("audit");
-        expect(spec.priority).toBe(4);
-        expect(laneATypes.has(spec.type)).toBe(true);
-        expect(eventsMarkdown).toContain(`\`${spec.type}\``);
-      }
+    expect(LEDGER_LANE_A_EVENT_REGISTRATIONS.map((entry) => entry.event)).toEqual(
+      expectedRegistry.map((entry) => entry.event),
+    );
+
+    for (const expected of expectedRegistry) {
+      const registered = defaultActivityRegistry.get(expected.event);
+      expect(registered).toEqual({
+        event: expected.event,
+        includeCorrelationIdInKey: expected.includeCorrelationIdInKey,
+        activities: [{ type: expected.type, band: "audit", priority: 4 }],
+      });
+      expect(eventsMarkdown).toContain(`\`${expected.event}\``);
+      expect(laneATypes.has(expected.type)).toBe(true);
+      expect(eventsMarkdown).toContain(`\`${expected.type}\``);
     }
   });
 
@@ -91,10 +120,12 @@ describe("apps/api/src/services/ledger/events.ts", () => {
     await helper.withRolledBackTransaction(async (outer) => {
       const ownerRole = { role: "authenticated" as const, userId: personas.owner.userId };
       const allReturnedEventNames = new Set<string>();
-      const baselineActivities = await inRole(outer, ownerRole, (tx) =>
-        tx.select({ id: activities.id }).from(activities),
-      );
-      const baselineCount = baselineActivities.length;
+      const countOwnerActivities = async (): Promise<number> =>
+        (await inRole(outer, ownerRole, (tx) => tx.select({ id: activities.id }).from(activities)))
+          .length;
+
+      const baselineCount = await countOwnerActivities();
+      let expectedCount = baselineCount;
 
       const makeEnvelope = (suffix: string) => {
         const correlationId = `${correlationPrefix}-${suffix}`;
@@ -111,36 +142,38 @@ describe("apps/api/src/services/ledger/events.ts", () => {
       const walletCreated = await inRole(outer, ownerRole, (tx) =>
         createWallet(tx, personas.owner.spaceId, { name: "Audit Wallet" }),
       );
-      expect(walletCreated.events.length).toBeGreaterThanOrEqual(1);
+      expect(walletCreated.events.length).toBe(1);
       expect(walletCreated.events[0]?.undo).toBeNull();
-      expect(
-        (await inRole(outer, ownerRole, (tx) => tx.select({ id: activities.id }).from(activities)))
-          .length,
-      ).toBe(baselineCount);
+      expect(await countOwnerActivities()).toBe(expectedCount);
 
       const walletCreateEnv = makeEnvelope("wallet-create");
       await inRole(outer, ownerRole, (tx) => emit(tx, walletCreateEnv, walletCreated.events));
+      expectedCount += 1;
 
       const walletBeforeUpdate = await inRole(outer, ownerRole, (tx) =>
         getWalletById(tx, personas.owner.spaceId, walletCreated.wallet.id),
       );
+      if (walletBeforeUpdate === null) throw new Error("expected wallet before update");
+      expect(walletBeforeUpdate.name).toBe("Audit Wallet");
+
       const walletUpdated = await inRole(outer, ownerRole, (tx) =>
         updateWallet(tx, personas.owner.spaceId, walletCreated.wallet.id, {
           name: "Audit Wallet Renamed",
         }),
       );
-      expect(walletUpdated?.events.length).toBe(1);
-      expect(walletUpdated?.events[0]?.undo).toEqual({
+      if (walletUpdated === null) throw new Error("expected updated wallet");
+      expect(walletUpdated.events.length).toBe(1);
+      expect(walletUpdated.events[0]?.undo).toEqual({
         op: "wallet.update",
         walletId: walletCreated.wallet.id,
-        before: { name: walletBeforeUpdate?.name ?? null },
+        before: { name: walletBeforeUpdate.name },
         after: { name: "Audit Wallet Renamed" },
       });
+      expect(await countOwnerActivities()).toBe(expectedCount);
 
       const walletUpdateEnv = makeEnvelope("wallet-update");
-      await inRole(outer, ownerRole, (tx) =>
-        emit(tx, walletUpdateEnv, walletUpdated?.events ?? []),
-      );
+      await inRole(outer, ownerRole, (tx) => emit(tx, walletUpdateEnv, walletUpdated.events));
+      expectedCount += 1;
 
       const accountCreated = await inRole(outer, ownerRole, (tx) =>
         createAccount(tx, personas.owner.spaceId, {
@@ -154,13 +187,20 @@ describe("apps/api/src/services/ledger/events.ts", () => {
       );
       expect(accountCreated.events.length).toBe(1);
       expect(accountCreated.events[0]?.undo).toBeNull();
+      expect(await countOwnerActivities()).toBe(expectedCount);
 
       const accountCreateEnv = makeEnvelope("account-create");
       await inRole(outer, ownerRole, (tx) => emit(tx, accountCreateEnv, accountCreated.events));
+      expectedCount += 1;
 
       const accountBeforeUpdate = await inRole(outer, ownerRole, (tx) =>
         getAccountById(tx, personas.owner.spaceId, accountCreated.account.id),
       );
+      if (accountBeforeUpdate === null) throw new Error("expected account before update");
+      expect(accountBeforeUpdate.name).toBe("Audit Account");
+      expect(accountBeforeUpdate.kind).toBe("checking");
+      expect(accountBeforeUpdate.enabled).toBe(true);
+
       const accountUpdated = await inRole(outer, ownerRole, (tx) =>
         updateAccount(tx, personas.owner.spaceId, accountCreated.account.id, {
           name: "Audit Account v2",
@@ -168,14 +208,15 @@ describe("apps/api/src/services/ledger/events.ts", () => {
           enabled: false,
         }),
       );
-      expect(accountUpdated?.events.length).toBe(1);
-      expect(accountUpdated?.events[0]?.undo).toEqual({
+      if (accountUpdated === null) throw new Error("expected updated account");
+      expect(accountUpdated.events.length).toBe(1);
+      expect(accountUpdated.events[0]?.undo).toEqual({
         op: "account.update",
         accountId: accountCreated.account.id,
         before: {
-          name: accountBeforeUpdate?.name ?? null,
-          kind: accountBeforeUpdate?.kind ?? null,
-          enabled: accountBeforeUpdate?.enabled ?? null,
+          name: accountBeforeUpdate.name,
+          kind: accountBeforeUpdate.kind,
+          enabled: accountBeforeUpdate.enabled,
         },
         after: {
           name: "Audit Account v2",
@@ -183,11 +224,11 @@ describe("apps/api/src/services/ledger/events.ts", () => {
           enabled: false,
         },
       });
+      expect(await countOwnerActivities()).toBe(expectedCount);
 
       const accountUpdateEnv = makeEnvelope("account-update");
-      await inRole(outer, ownerRole, (tx) =>
-        emit(tx, accountUpdateEnv, accountUpdated?.events ?? []),
-      );
+      await inRole(outer, ownerRole, (tx) => emit(tx, accountUpdateEnv, accountUpdated.events));
+      expectedCount += 1;
 
       const seededTxnId = await inRole(outer, ownerRole, async (tx) => {
         const [row] = await tx
@@ -231,15 +272,25 @@ describe("apps/api/src/services/ledger/events.ts", () => {
           `AuditTagB-${crypto.randomUUID().slice(0, 6)}`,
         ),
       );
+      expect(tagB.created).toBe(true);
+      expect(tagB.events.length).toBe(1);
+      expect(tagB.events[0]?.undo).toBeNull();
+      expect(await countOwnerActivities()).toBe(expectedCount);
 
       const tagCreateEnv = makeEnvelope("tag-create");
       await inRole(outer, ownerRole, (tx) =>
         emit(tx, tagCreateEnv, [...tagA.events, ...tagB.events]),
       );
+      expectedCount += 2;
 
       const txnBeforeUpdate = await inRole(outer, ownerRole, (tx) =>
         getTransactionById(tx, personas.owner.spaceId, seededTxnId),
       );
+      if (txnBeforeUpdate === null) throw new Error("expected transaction before update");
+      expect(txnBeforeUpdate.displayName).toBeNull();
+      expect(txnBeforeUpdate.notes).toBe("initial note");
+      expect(txnBeforeUpdate.lockedFields).toEqual([]);
+
       const txnUpdated = await inRole(outer, ownerRole, (tx) =>
         updateTransactions(tx, personas.owner.spaceId, {
           ids: [seededTxnId],
@@ -253,9 +304,9 @@ describe("apps/api/src/services/ledger/events.ts", () => {
         transactionId: seededTxnId,
         columns: {
           before: {
-            display_name: txnBeforeUpdate?.displayName ?? null,
-            notes: txnBeforeUpdate?.notes ?? null,
-            locked_fields: txnBeforeUpdate?.lockedFields ?? [],
+            display_name: txnBeforeUpdate.displayName,
+            notes: txnBeforeUpdate.notes,
+            locked_fields: txnBeforeUpdate.lockedFields,
           },
           after: {
             display_name: "Audit Display",
@@ -264,8 +315,11 @@ describe("apps/api/src/services/ledger/events.ts", () => {
           },
         },
       });
+      expect(await countOwnerActivities()).toBe(expectedCount);
+
       const txnUpdateEnv = makeEnvelope("txn-update");
       await inRole(outer, ownerRole, (tx) => emit(tx, txnUpdateEnv, txnUpdated.events));
+      expectedCount += 1;
 
       const splitsBefore = await inRole(outer, ownerRole, (tx) =>
         listSplitsByTransaction(tx, personas.owner.spaceId, seededTxnId),
@@ -288,6 +342,7 @@ describe("apps/api/src/services/ledger/events.ts", () => {
       );
       if (splitsReplaced === null) throw new Error("expected replaced splits");
       expect(splitsReplaced.events.length).toBe(1);
+      expect(splitsReplaced.events[0]?.payload.lockedFields).toEqual(["display_name", "notes"]);
       expect(splitsReplaced.events[0]?.undo).toEqual({
         op: "transaction.revert",
         transactionId: seededTxnId,
@@ -310,8 +365,11 @@ describe("apps/api/src/services/ledger/events.ts", () => {
           })),
         },
       });
+      expect(await countOwnerActivities()).toBe(expectedCount);
+
       const splitsEnv = makeEnvelope("splits-replace");
       await inRole(outer, ownerRole, (tx) => emit(tx, splitsEnv, splitsReplaced.events));
+      expectedCount += 1;
 
       const tagsBeforeSet = await inRole(outer, ownerRole, (tx) =>
         listTagsForTransaction(tx, personas.owner.spaceId, seededTxnId),
@@ -321,6 +379,7 @@ describe("apps/api/src/services/ledger/events.ts", () => {
       );
       if (tagsSet === null) throw new Error("expected set tags");
       expect(tagsSet.events.length).toBe(1);
+      expect(tagsSet.events[0]?.payload.lockedFields).toEqual(["display_name", "notes"]);
       expect(tagsSet.events[0]?.undo).toEqual({
         op: "transaction.revert",
         transactionId: seededTxnId,
@@ -330,32 +389,43 @@ describe("apps/api/src/services/ledger/events.ts", () => {
           after: [tagA.tag.id],
         },
       });
+      expect(await countOwnerActivities()).toBe(expectedCount);
+
       const tagsSetEnv = makeEnvelope("tags-set");
       await inRole(outer, ownerRole, (tx) => emit(tx, tagsSetEnv, tagsSet.events));
+      expectedCount += 1;
 
       const tagsAdded = await inRole(outer, ownerRole, (tx) =>
         addTransactionTags(tx, personas.owner.spaceId, [seededTxnId], [tagB.tag.id]),
       );
       expect(tagsAdded.events.length).toBe(1);
+      expect(tagsAdded.events[0]?.payload.lockedFields).toEqual(["display_name", "notes"]);
       expect(tagsAdded.events[0]?.undo).toEqual({
         op: "transaction.revert",
         transactionId: seededTxnId,
         tags: { op: "detach", tagIds: [tagB.tag.id] },
       });
+      expect(await countOwnerActivities()).toBe(expectedCount);
+
       const tagsAddEnv = makeEnvelope("tags-add");
       await inRole(outer, ownerRole, (tx) => emit(tx, tagsAddEnv, tagsAdded.events));
+      expectedCount += 1;
 
       const tagsRemoved = await inRole(outer, ownerRole, (tx) =>
         removeTransactionTags(tx, personas.owner.spaceId, [seededTxnId], [tagA.tag.id]),
       );
       expect(tagsRemoved.events.length).toBe(1);
+      expect(tagsRemoved.events[0]?.payload.lockedFields).toEqual(["display_name", "notes"]);
       expect(tagsRemoved.events[0]?.undo).toEqual({
         op: "transaction.revert",
         transactionId: seededTxnId,
         tags: { op: "attach", tagIds: [tagA.tag.id] },
       });
+      expect(await countOwnerActivities()).toBe(expectedCount);
+
       const tagsRemoveEnv = makeEnvelope("tags-remove");
       await inRole(outer, ownerRole, (tx) => emit(tx, tagsRemoveEnv, tagsRemoved.events));
+      expectedCount += 1;
 
       const attCreated = await inRole(outer, ownerRole, (tx) =>
         createAttachment(tx, personas.owner.spaceId, {
@@ -366,6 +436,7 @@ describe("apps/api/src/services/ledger/events.ts", () => {
       );
       if (attCreated === null) throw new Error("expected created attachment");
       expect(attCreated.events.length).toBe(1);
+      expect(attCreated.events[0]?.payload.lockedFields).toEqual(["display_name", "notes"]);
       expect(attCreated.events[0]?.undo).toEqual({
         op: "transaction.revert",
         transactionId: seededTxnId,
@@ -379,8 +450,11 @@ describe("apps/api/src/services/ledger/events.ts", () => {
           ],
         },
       });
+      expect(await countOwnerActivities()).toBe(expectedCount);
+
       const attCreateEnv = makeEnvelope("att-create");
       await inRole(outer, ownerRole, (tx) => emit(tx, attCreateEnv, attCreated.events));
+      expectedCount += 1;
 
       const attDeleted = await inRole(outer, ownerRole, (tx) =>
         deleteAttachment(tx, personas.owner.spaceId, attCreated.attachment.id, {
@@ -389,13 +463,14 @@ describe("apps/api/src/services/ledger/events.ts", () => {
       );
       if (attDeleted === null) throw new Error("expected deleted attachment");
       expect(attDeleted.events.length).toBe(1);
+      expect(attDeleted.events[0]?.payload.lockedFields).toEqual(["display_name", "notes"]);
       expect(attDeleted.events[0]?.undo).toBeNull();
+      expect(await countOwnerActivities()).toBe(expectedCount);
+
       const attDeleteEnv = makeEnvelope("att-delete");
       await inRole(outer, ownerRole, (tx) => emit(tx, attDeleteEnv, attDeleted.events));
+      expectedCount += 1;
 
-      const activitiesBeforeImportBatch = await inRole(outer, ownerRole, (tx) =>
-        tx.select({ id: activities.id }).from(activities),
-      );
       const createdBatch = await inRole(outer, ownerRole, (tx) =>
         createImportBatch(tx, personas.owner.spaceId, {
           accountId: accountCreated.account.id,
@@ -415,16 +490,13 @@ describe("apps/api/src/services/ledger/events.ts", () => {
       );
       if (updatedBatch === null) throw new Error("expected updated import batch");
       expect("events" in updatedBatch).toBe(false);
-      const activitiesAfterImportBatch = await inRole(outer, ownerRole, (tx) =>
-        tx.select({ id: activities.id }).from(activities),
-      );
-      expect(activitiesAfterImportBatch.length).toBe(activitiesBeforeImportBatch.length);
+      expect(await countOwnerActivities()).toBe(baselineCount + 13);
 
       const everyEventGroup: readonly (readonly DomainEvent[])[] = [
         walletCreated.events,
-        walletUpdated?.events ?? [],
+        walletUpdated.events,
         accountCreated.events,
-        accountUpdated?.events ?? [],
+        accountUpdated.events,
         tagA.events,
         tagB.events,
         txnUpdated.events,
@@ -465,30 +537,104 @@ describe("apps/api/src/services/ledger/events.ts", () => {
         expect(emittedCorrelations).toContain(row.correlationId);
       }
 
-      const byCorr = new Map(persistedRows.map((row) => [row.correlationId, row]));
-      expect(byCorr.get(walletCreateEnv.correlationId)?.undo).toBeNull();
-      expect(byCorr.get(walletUpdateEnv.correlationId)?.undo).toEqual(
-        walletUpdated?.events[0]?.undo ?? null,
+      const byCorrAndDedup = new Map(
+        persistedRows.map((row) => [`${row.correlationId}\u001f${row.dedupKey}`, row]),
       );
-      expect(byCorr.get(accountCreateEnv.correlationId)?.undo).toBeNull();
-      expect(byCorr.get(accountUpdateEnv.correlationId)?.undo).toEqual(
-        accountUpdated?.events[0]?.undo ?? null,
-      );
-      expect(byCorr.get(txnUpdateEnv.correlationId)?.undo).toEqual(
-        txnUpdated.events[0]?.undo ?? null,
-      );
-      expect(byCorr.get(splitsEnv.correlationId)?.undo).toEqual(
-        splitsReplaced.events[0]?.undo ?? null,
-      );
-      expect(byCorr.get(tagsSetEnv.correlationId)?.undo).toEqual(tagsSet.events[0]?.undo ?? null);
-      expect(byCorr.get(tagsAddEnv.correlationId)?.undo).toEqual(tagsAdded.events[0]?.undo ?? null);
-      expect(byCorr.get(tagsRemoveEnv.correlationId)?.undo).toEqual(
-        tagsRemoved.events[0]?.undo ?? null,
-      );
-      expect(byCorr.get(attCreateEnv.correlationId)?.undo).toEqual(
-        attCreated.events[0]?.undo ?? null,
-      );
-      expect(byCorr.get(attDeleteEnv.correlationId)?.undo).toBeNull();
+
+      const expectedPersisted: ReadonlyArray<{
+        readonly correlationId: string;
+        readonly type: string;
+        readonly dedupKey: string;
+        readonly event: DomainEvent | undefined;
+      }> = [
+        {
+          correlationId: walletCreateEnv.correlationId,
+          type: "wallet_created",
+          dedupKey: walletCreated.wallet.id,
+          event: walletCreated.events[0],
+        },
+        {
+          correlationId: walletUpdateEnv.correlationId,
+          type: "wallet_updated",
+          dedupKey: `${walletCreated.wallet.id}:${walletUpdateEnv.correlationId}`,
+          event: walletUpdated.events[0],
+        },
+        {
+          correlationId: accountCreateEnv.correlationId,
+          type: "account_created",
+          dedupKey: accountCreated.account.id,
+          event: accountCreated.events[0],
+        },
+        {
+          correlationId: accountUpdateEnv.correlationId,
+          type: "account_updated",
+          dedupKey: `${accountCreated.account.id}:${accountUpdateEnv.correlationId}`,
+          event: accountUpdated.events[0],
+        },
+        {
+          correlationId: tagCreateEnv.correlationId,
+          type: "tag_created",
+          dedupKey: tagA.tag.id,
+          event: tagA.events[0],
+        },
+        {
+          correlationId: tagCreateEnv.correlationId,
+          type: "tag_created",
+          dedupKey: tagB.tag.id,
+          event: tagB.events[0],
+        },
+        {
+          correlationId: txnUpdateEnv.correlationId,
+          type: "transaction_updated",
+          dedupKey: `${seededTxnId}:${txnUpdateEnv.correlationId}`,
+          event: txnUpdated.events[0],
+        },
+        {
+          correlationId: splitsEnv.correlationId,
+          type: "transaction_updated",
+          dedupKey: `${seededTxnId}:${splitsEnv.correlationId}`,
+          event: splitsReplaced.events[0],
+        },
+        {
+          correlationId: tagsSetEnv.correlationId,
+          type: "transaction_updated",
+          dedupKey: `${seededTxnId}:${tagsSetEnv.correlationId}`,
+          event: tagsSet.events[0],
+        },
+        {
+          correlationId: tagsAddEnv.correlationId,
+          type: "transaction_updated",
+          dedupKey: `${seededTxnId}:${tagsAddEnv.correlationId}`,
+          event: tagsAdded.events[0],
+        },
+        {
+          correlationId: tagsRemoveEnv.correlationId,
+          type: "transaction_updated",
+          dedupKey: `${seededTxnId}:${tagsRemoveEnv.correlationId}`,
+          event: tagsRemoved.events[0],
+        },
+        {
+          correlationId: attCreateEnv.correlationId,
+          type: "transaction_updated",
+          dedupKey: `${seededTxnId}:${attCreateEnv.correlationId}`,
+          event: attCreated.events[0],
+        },
+        {
+          correlationId: attDeleteEnv.correlationId,
+          type: "transaction_updated",
+          dedupKey: `${seededTxnId}:${attDeleteEnv.correlationId}`,
+          event: attDeleted.events[0],
+        },
+      ];
+
+      for (const spec of expectedPersisted) {
+        const row = byCorrAndDedup.get(`${spec.correlationId}\u001f${spec.dedupKey}`);
+        expect(row).toBeDefined();
+        expect(row?.type).toBe(spec.type);
+        expect(row?.dedupKey).toBe(spec.dedupKey);
+        expect(row?.payload).toEqual(spec.event?.payload);
+        expect(row?.undo).toEqual(spec.event?.undo ?? null);
+      }
     });
 
     const leaked = await helper.withRolledBackRole({ role: "sumdoor_service" }, (tx) =>
@@ -500,11 +646,16 @@ describe("apps/api/src/services/ledger/events.ts", () => {
     expect(leaked).toEqual([]);
   });
 
-  test("[control:B07-S7-ROLLBACK-ZERO-AUDIT] rolled-back producing transaction leaves zero audit rows because events are never emitted", async () => {
-    const corrId = `b07-s7-rollback-${crypto.randomUUID()}`;
+  test("[control:B07-S7-ROLLBACK-ZERO-AUDIT] rolled-back producing transaction leaves zero audit rows while committing command writes one", async () => {
+    const abortCorrId = `b07-s7-rollback-abort-${crypto.randomUUID()}`;
+    const commitCorrId = `b07-s7-rollback-commit-${crypto.randomUUID()}`;
 
     await helper.withRolledBackTransaction(async (outer) => {
       const ownerRole = { role: "authenticated" as const, userId: personas.owner.userId };
+      const countOwnerActivities = async (): Promise<number> =>
+        (await inRole(outer, ownerRole, (tx) => tx.select({ id: activities.id }).from(activities)))
+          .length;
+
       const { account } = await inRole(outer, ownerRole, (tx) =>
         createAccount(tx, personas.owner.spaceId, {
           name: "Before Rollback Name",
@@ -515,28 +666,85 @@ describe("apps/api/src/services/ledger/events.ts", () => {
         }),
       );
 
-      let collected: readonly DomainEvent[] | null = null;
-      await expect(
-        inRole(outer, ownerRole, async (tx) => {
-          const updated = await updateAccount(tx, personas.owner.spaceId, account.id, {
-            name: "Aborted Name",
-          });
-          collected = updated?.events ?? [];
-          throw new Error("simulated producing transaction failure");
-        }),
-      ).rejects.toThrow("simulated producing transaction failure");
+      const beforeCount = await countOwnerActivities();
+      let collectedOnAbort: readonly DomainEvent[] = [];
 
-      expect(collected).not.toBeNull();
+      const runRenameCommand = async (
+        correlationId: string,
+        nextName: string,
+        shouldFail: boolean,
+      ) => {
+        const producedEvents = await inRole(outer, ownerRole, async (tx) => {
+          const updated = await updateAccount(tx, personas.owner.spaceId, account.id, {
+            name: nextName,
+          });
+          if (updated === null) throw new Error("expected updated account");
+          if (shouldFail) {
+            collectedOnAbort = updated.events;
+            throw new Error("simulated producing transaction failure");
+          }
+          return updated.events;
+        });
+
+        await inRole(outer, ownerRole, (tx) =>
+          emit(
+            tx,
+            {
+              spaceId: personas.owner.spaceId,
+              actorKind: "user",
+              actorId: personas.owner.userId,
+              door: "trpc",
+              correlationId,
+            },
+            producedEvents,
+          ),
+        );
+      };
+
+      await expect(runRenameCommand(abortCorrId, "Aborted Name", true)).rejects.toThrow(
+        "simulated producing transaction failure",
+      );
+
+      expect(collectedOnAbort).toEqual([
+        {
+          event: "account.updated",
+          keyParts: [account.id],
+          payload: { accountId: account.id, fields: ["name"] },
+          undo: {
+            op: "account.update",
+            accountId: account.id,
+            before: { name: "Before Rollback Name" },
+            after: { name: "Aborted Name" },
+          },
+        },
+      ]);
       const afterAbort = await inRole(outer, ownerRole, (tx) =>
         getAccountById(tx, personas.owner.spaceId, account.id),
       );
       expect(afterAbort?.name).toBe("Before Rollback Name");
+      expect(await countOwnerActivities()).toBe(beforeCount);
+      expect(
+        await inRole(outer, ownerRole, (tx) => countActivitiesForCorrelation(tx, abortCorrId)),
+      ).toBe(0);
 
-      const rowCount = await inRole(outer, ownerRole, (tx) =>
-        countActivitiesForCorrelation(tx, corrId),
+      await runRenameCommand(commitCorrId, "Committed Name", false);
+      const afterCommit = await inRole(outer, ownerRole, (tx) =>
+        getAccountById(tx, personas.owner.spaceId, account.id),
       );
-      expect(rowCount).toBe(0);
+      expect(afterCommit?.name).toBe("Committed Name");
+      expect(await countOwnerActivities()).toBe(beforeCount + 1);
+      expect(
+        await inRole(outer, ownerRole, (tx) => countActivitiesForCorrelation(tx, commitCorrId)),
+      ).toBe(1);
     });
+
+    const leaked = await helper.withRolledBackRole({ role: "sumdoor_service" }, (tx) =>
+      tx
+        .select({ id: activities.id })
+        .from(activities)
+        .where(inArray(activities.correlationId, [abortCorrId, commitCorrId])),
+    );
+    expect(leaked).toEqual([]);
   });
 
   test("[control:B07-S7-JOINED-COMMAND] command editing a Transaction column and a Tag joins into one audit row whose undo holds both", async () => {
@@ -605,6 +813,7 @@ describe("apps/api/src/services/ledger/events.ts", () => {
       );
       expect(emitted).toHaveLength(1);
       expect(emitted[0]?.written).toBe(true);
+      expect(emitted[0]?.dedupKey).toBe(`${txnId}:${corrId}`);
 
       const stored = await inRole(outer, ownerRole, (tx) =>
         tx.select().from(activities).where(eq(activities.correlationId, corrId)),
@@ -612,6 +821,16 @@ describe("apps/api/src/services/ledger/events.ts", () => {
       expect(stored).toHaveLength(1);
       expect(stored[0]?.type).toBe("transaction_updated");
       expect(stored[0]?.band).toBe("audit");
+      expect(stored[0]?.dedupKey).toBe(`${txnId}:${corrId}`);
+      expect(stored[0]?.payload).toEqual({
+        transactionId: txnId,
+        diff: [
+          { field: "notes", old: "before joined edit", new: "after joined edit" },
+          { field: "locked_fields", old: [], new: ["notes"] },
+          { field: "tags", old: [], new: [tag.id] },
+        ],
+        lockedFields: ["notes"],
+      });
       expect(stored[0]?.undo).toEqual({
         op: "transaction.revert",
         transactionId: txnId,
@@ -629,12 +848,23 @@ describe("apps/api/src/services/ledger/events.ts", () => {
     expect(leaked).toEqual([]);
   });
 
-  test("[control:B07-S7-DEDUP-CORRELATION] same event emitted twice with one correlation id leaves one row, and with a second correlation id leaves two", async () => {
+  test("[control:B07-S7-DEDUP-CORRELATION] same event emitted twice with one correlation id leaves one row, two correlation ids leave two, dedupKey matches events.md, and agent actor is persisted", async () => {
     const corr1 = `b07-s7-dedup-1-${crypto.randomUUID()}`;
     const corr2 = `b07-s7-dedup-2-${crypto.randomUUID()}`;
+    const agentCorr = `b07-s7-agent-${crypto.randomUUID()}`;
 
     await helper.withRolledBackTransaction(async (outer) => {
       const ownerRole = { role: "authenticated" as const, userId: personas.owner.userId };
+      const walletCreated = await inRole(outer, ownerRole, (tx) =>
+        createWallet(tx, personas.owner.spaceId, { name: "Dedup Wallet" }),
+      );
+      const walletUpdated = await inRole(outer, ownerRole, (tx) =>
+        updateWallet(tx, personas.owner.spaceId, walletCreated.wallet.id, {
+          name: "Dedup Wallet v2",
+        }),
+      );
+      if (walletUpdated === null) throw new Error("expected updated wallet");
+
       const created = await inRole(outer, ownerRole, (tx) =>
         createAccount(tx, personas.owner.spaceId, {
           name: "Dedup Account",
@@ -647,7 +877,32 @@ describe("apps/api/src/services/ledger/events.ts", () => {
       const updated = await inRole(outer, ownerRole, (tx) =>
         updateAccount(tx, personas.owner.spaceId, created.account.id, { name: "Dedup Account v2" }),
       );
-      const updateEvents = updated?.events ?? [];
+      if (updated === null) throw new Error("expected updated account");
+
+      const txnId = await inRole(outer, ownerRole, async (tx) => {
+        const [row] = await tx
+          .insert(transactions)
+          .values({
+            spaceId: personas.owner.spaceId,
+            accountId: created.account.id,
+            bookedDate: "2026-05-04",
+            amountMinor: -950,
+            currency: "GBP",
+            status: "posted",
+            rawDescription: "DEDUP TXN",
+            manual: true,
+          })
+          .returning({ id: transactions.id });
+        if (row === undefined) throw new Error("expected transaction");
+        return row.id;
+      });
+      const txnUpdated = await inRole(outer, ownerRole, (tx) =>
+        updateTransactions(tx, personas.owner.spaceId, {
+          ids: [txnId],
+          actor: "user",
+          patch: { notes: "dedup note" },
+        }),
+      );
 
       const env1 = {
         spaceId: personas.owner.spaceId,
@@ -661,16 +916,19 @@ describe("apps/api/src/services/ledger/events.ts", () => {
       const firstCreate = await inRole(outer, ownerRole, (tx) => emit(tx, env1, created.events));
       const repeatCreate = await inRole(outer, ownerRole, (tx) => emit(tx, env1, created.events));
       expect(firstCreate[0]?.written).toBe(true);
+      expect(firstCreate[0]?.dedupKey).toBe(created.account.id);
       expect(repeatCreate[0]?.written).toBe(false);
+      expect(repeatCreate[0]?.dedupKey).toBe(created.account.id);
 
       const secondCorrCreate = await inRole(outer, ownerRole, (tx) =>
         emit(tx, env2, created.events),
       );
       expect(secondCorrCreate[0]?.written).toBe(true);
+      expect(secondCorrCreate[0]?.dedupKey).toBe(created.account.id);
 
       const createRows = await inRole(outer, ownerRole, (tx) =>
         tx
-          .select({ id: activities.id, correlationId: activities.correlationId })
+          .select({ dedupKey: activities.dedupKey, correlationId: activities.correlationId })
           .from(activities)
           .where(
             and(
@@ -680,18 +938,24 @@ describe("apps/api/src/services/ledger/events.ts", () => {
           ),
       );
       expect(createRows).toHaveLength(2);
+      expect(createRows.map((r) => r.dedupKey)).toEqual([created.account.id, created.account.id]);
 
-      const firstUpdate = await inRole(outer, ownerRole, (tx) => emit(tx, env1, updateEvents));
-      const repeatUpdate = await inRole(outer, ownerRole, (tx) => emit(tx, env1, updateEvents));
+      const firstUpdate = await inRole(outer, ownerRole, (tx) => emit(tx, env1, updated.events));
+      const repeatUpdate = await inRole(outer, ownerRole, (tx) => emit(tx, env1, updated.events));
       expect(firstUpdate[0]?.written).toBe(true);
+      expect(firstUpdate[0]?.dedupKey).toBe(`${created.account.id}:${corr1}`);
       expect(repeatUpdate[0]?.written).toBe(false);
+      expect(repeatUpdate[0]?.dedupKey).toBe(`${created.account.id}:${corr1}`);
 
-      const secondCorrUpdate = await inRole(outer, ownerRole, (tx) => emit(tx, env2, updateEvents));
+      const secondCorrUpdate = await inRole(outer, ownerRole, (tx) =>
+        emit(tx, env2, updated.events),
+      );
       expect(secondCorrUpdate[0]?.written).toBe(true);
+      expect(secondCorrUpdate[0]?.dedupKey).toBe(`${created.account.id}:${corr2}`);
 
       const updateRows = await inRole(outer, ownerRole, (tx) =>
         tx
-          .select({ id: activities.id, correlationId: activities.correlationId })
+          .select({ dedupKey: activities.dedupKey, correlationId: activities.correlationId })
           .from(activities)
           .where(
             and(
@@ -701,13 +965,55 @@ describe("apps/api/src/services/ledger/events.ts", () => {
           ),
       );
       expect(updateRows).toHaveLength(2);
+      expect(updateRows.map((r) => r.dedupKey).sort()).toEqual(
+        [`${created.account.id}:${corr1}`, `${created.account.id}:${corr2}`].sort(),
+      );
+
+      const walletUpd1 = await inRole(outer, ownerRole, (tx) =>
+        emit(tx, env1, walletUpdated.events),
+      );
+      const walletUpd2 = await inRole(outer, ownerRole, (tx) =>
+        emit(tx, env2, walletUpdated.events),
+      );
+      expect(walletUpd1[0]?.dedupKey).toBe(`${walletCreated.wallet.id}:${corr1}`);
+      expect(walletUpd2[0]?.dedupKey).toBe(`${walletCreated.wallet.id}:${corr2}`);
+
+      const txnUpd1 = await inRole(outer, ownerRole, (tx) => emit(tx, env1, txnUpdated.events));
+      const txnUpd2 = await inRole(outer, ownerRole, (tx) => emit(tx, env2, txnUpdated.events));
+      expect(txnUpd1[0]?.dedupKey).toBe(`${txnId}:${corr1}`);
+      expect(txnUpd2[0]?.dedupKey).toBe(`${txnId}:${corr2}`);
+
+      const agentEmit = await inRole(outer, ownerRole, (tx) =>
+        emit(
+          tx,
+          {
+            spaceId: personas.owner.spaceId,
+            actorKind: "agent",
+            actorId: personas.owner.userId,
+            door: "mcp",
+            correlationId: agentCorr,
+          },
+          walletCreated.events,
+        ),
+      );
+      expect(agentEmit[0]?.written).toBe(true);
+      expect(agentEmit[0]?.dedupKey).toBe(walletCreated.wallet.id);
+      const agentRows = await inRole(outer, ownerRole, (tx) =>
+        tx.select().from(activities).where(eq(activities.correlationId, agentCorr)),
+      );
+      expect(agentRows).toHaveLength(1);
+      expect(agentRows[0]?.actorKind).toBe("agent");
+      expect(agentRows[0]?.actorId).toBe(personas.owner.userId);
+      expect(agentRows[0]?.door).toBe("mcp");
+      expect(agentRows[0]?.type).toBe("wallet_created");
+      expect(agentRows[0]?.dedupKey).toBe(walletCreated.wallet.id);
     });
 
     const leaked = await helper.withRolledBackRole({ role: "sumdoor_service" }, (tx) =>
       tx
         .select({ id: activities.id })
         .from(activities)
-        .where(inArray(activities.correlationId, [corr1, corr2])),
+        .where(inArray(activities.correlationId, [corr1, corr2, agentCorr])),
     );
     expect(leaked).toEqual([]);
   });
@@ -716,6 +1022,7 @@ describe("apps/api/src/services/ledger/events.ts", () => {
 describe("I5_locked_fields_survive", () => {
   test("[control:B07-S7-LOCKED-FIELDS-AUDIT] User edit locks edited columns from LOCKABLE_TRANSACTION_COLUMNS, records pre-edit locked_fields in audit undo, and stops later system overwrites", async () => {
     const corrId = `b07-s7-i5-${crypto.randomUUID()}`;
+    const sysCorrId = `b07-s7-i5-sys-${crypto.randomUUID()}`;
 
     await helper.withRolledBackTransaction(async (outer) => {
       const ownerRole = { role: "authenticated" as const, userId: personas.owner.userId };
@@ -753,6 +1060,11 @@ describe("I5_locked_fields_survive", () => {
       const beforeRow = await inRole(outer, ownerRole, (tx) =>
         getTransactionById(tx, personas.owner.spaceId, txnId),
       );
+      if (beforeRow === null) throw new Error("expected transaction before user edit");
+      expect(beforeRow.flowType).toBe("uncategorised");
+      expect(beforeRow.notes).toBe("original");
+      expect(beforeRow.lockedFields).toEqual([]);
+
       const userEdit = await inRole(outer, ownerRole, (tx) =>
         updateTransactions(tx, personas.owner.spaceId, {
           ids: [txnId],
@@ -790,9 +1102,9 @@ describe("I5_locked_fields_survive", () => {
         transactionId: txnId,
         columns: {
           before: {
-            flow_type: beforeRow?.flowType ?? null,
-            notes: beforeRow?.notes ?? null,
-            locked_fields: beforeRow?.lockedFields ?? [],
+            flow_type: beforeRow.flowType,
+            notes: beforeRow.notes,
+            locked_fields: beforeRow.lockedFields,
           },
           after: {
             flow_type: "essential_regular",
@@ -820,10 +1132,59 @@ describe("I5_locked_fields_survive", () => {
       expect(systemEdit.items[0]?.transaction.notes).toBe("user locked");
       expect(systemEdit.items[0]?.transaction.displayName).toBe("System Display");
       expect(systemEdit.items[0]?.transaction.lockedFields).toEqual(["flow_type", "notes"]);
+      expect(systemEdit.events).toEqual([
+        {
+          event: "transaction.updated",
+          keyParts: [txnId],
+          payload: {
+            transactionId: txnId,
+            diff: [{ field: "display_name", old: null, new: "System Display" }],
+            lockedFields: ["flow_type", "notes"],
+          },
+          undo: {
+            op: "transaction.revert",
+            transactionId: txnId,
+            columns: {
+              before: { display_name: null },
+              after: { display_name: "System Display" },
+            },
+          },
+        },
+      ]);
+
+      await inRole(outer, { role: "sumdoor_service" }, (tx) =>
+        emit(
+          tx,
+          {
+            spaceId: personas.owner.spaceId,
+            actorKind: "system",
+            actorId: null,
+            door: "job",
+            correlationId: sysCorrId,
+          },
+          systemEdit.events,
+        ),
+      );
+      const sysAuditRows = await inRole(outer, { role: "sumdoor_service" }, (tx) =>
+        tx.select().from(activities).where(eq(activities.correlationId, sysCorrId)),
+      );
+      expect(sysAuditRows).toHaveLength(1);
+      expect(sysAuditRows[0]?.actorKind).toBe("system");
+      expect(sysAuditRows[0]?.actorId).toBeNull();
+      expect(sysAuditRows[0]?.door).toBe("job");
+      expect(sysAuditRows[0]?.band).toBe("audit");
+      expect(sysAuditRows[0]?.priority).toBe(4);
+      expect(sysAuditRows[0]?.type).toBe("transaction_updated");
+      expect(sysAuditRows[0]?.dedupKey).toBe(`${txnId}:${sysCorrId}`);
+      expect(sysAuditRows[0]?.payload).toEqual(systemEdit.events[0]?.payload);
+      expect(sysAuditRows[0]?.undo).toEqual(systemEdit.events[0]?.undo);
     });
 
     const leaked = await helper.withRolledBackRole({ role: "sumdoor_service" }, (tx) =>
-      tx.select({ id: activities.id }).from(activities).where(eq(activities.correlationId, corrId)),
+      tx
+        .select({ id: activities.id })
+        .from(activities)
+        .where(inArray(activities.correlationId, [corrId, sysCorrId])),
     );
     expect(leaked).toEqual([]);
   });

@@ -2,7 +2,7 @@ import { LANE_A_ACTIVITY_TYPES, type LaneAActivityType } from "@sumdoor/db/vocab
 import { type EventRegistration, registerActivityEvents } from "../notifications/events";
 
 /** Lane A Ledger domain events registered in the in-process activity handler registry (ADR 0019 D1). */
-export const LEDGER_LANE_A_EVENT_REGISTRATIONS: readonly EventRegistration<LaneAActivityType>[] = [
+export const LEDGER_LANE_A_EVENT_REGISTRATIONS = [
   {
     event: "account.created",
     activities: [{ type: "account_created", band: "audit", priority: 4 }],
@@ -30,6 +30,6 @@ export const LEDGER_LANE_A_EVENT_REGISTRATIONS: readonly EventRegistration<LaneA
     includeCorrelationIdInKey: true,
     activities: [{ type: "transaction_updated", band: "audit", priority: 4 }],
   },
-];
+] as const satisfies readonly EventRegistration<LaneAActivityType>[];
 
 registerActivityEvents(LANE_A_ACTIVITY_TYPES, LEDGER_LANE_A_EVENT_REGISTRATIONS);

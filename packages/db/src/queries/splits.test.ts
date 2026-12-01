@@ -147,32 +147,43 @@ describe("I1_splits_sum_to_parent", () => {
         expect(initialRes).not.toBeNull();
         expect(initial?.map((row) => row.id)).toEqual([splitIdLow, splitIdHigh]);
         expect(initialRes?.events).toHaveLength(1);
-        expect(initialRes?.events[0]?.event).toBe("transaction.updated");
-        expect(initialRes?.events[0]?.undo).toEqual({
-          op: "transaction.revert",
-          transactionId,
-          splits: {
-            before: [],
-            after: [
-              {
-                id: splitIdLow,
-                amountMinor: -4_000,
-                currency: "GBP",
-                categoryId: globalCat.id,
-                flowType: "discretionary_irregular",
-                note: "Household",
-              },
-              {
-                id: splitIdHigh,
-                amountMinor: -6_000,
-                currency: "GBP",
-                categoryId: ownCat.id,
-                flowType: "essential_regular",
-                note: "Food",
-              },
-            ],
+        const expectedSplitsSnapshots = [
+          {
+            id: splitIdLow,
+            amountMinor: -4_000,
+            currency: "GBP",
+            categoryId: globalCat.id,
+            flowType: "discretionary_irregular",
+            note: "Household",
           },
-        });
+          {
+            id: splitIdHigh,
+            amountMinor: -6_000,
+            currency: "GBP",
+            categoryId: ownCat.id,
+            flowType: "essential_regular",
+            note: "Food",
+          },
+        ];
+        expect(initialRes?.events).toEqual([
+          {
+            event: "transaction.updated",
+            keyParts: [transactionId],
+            payload: {
+              transactionId,
+              diff: [{ field: "splits", old: [], new: expectedSplitsSnapshots }],
+              lockedFields: [],
+            },
+            undo: {
+              op: "transaction.revert",
+              transactionId,
+              splits: {
+                before: [],
+                after: expectedSplitsSnapshots,
+              },
+            },
+          },
+        ]);
         assertNoBigInt(initialRes);
         for (const row of initial ?? []) {
           expect(row.currency).toBe("GBP");

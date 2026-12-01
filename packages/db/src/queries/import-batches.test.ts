@@ -77,6 +77,8 @@ describe("packages/db/src/queries/import-batches.ts", () => {
           signage: "outflow_positive",
         });
         expect(running?.status).toBe("running");
+        if (running === null) throw new Error("expected running import batch");
+        expect("events" in running).toBe(false);
         expect(
           await findCompletedImportBatchBySha256(tx, personas.owner.spaceId, account.id, SHA_A),
         ).toBeNull();
