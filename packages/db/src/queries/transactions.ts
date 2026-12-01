@@ -779,10 +779,17 @@ export type UpdatedTransactionItem = {
   readonly skippedLockedFields: readonly LockableTransactionColumn[];
 };
 
-export type UpdateTransactionsResult = {
-  readonly items: readonly UpdatedTransactionItem[];
-  readonly missingIds: readonly string[];
-};
+export type UpdateTransactionsResult =
+  | {
+      readonly ok: true;
+      readonly items: readonly [UpdatedTransactionItem, ...UpdatedTransactionItem[]];
+      readonly missingIds: readonly [];
+    }
+  | {
+      readonly ok: false;
+      readonly items: readonly [];
+      readonly missingIds: readonly [string, ...string[]];
+    };
 
 type ValidatedTransactionPatch = {
   bookedDate?: string | null;
@@ -1333,9 +1340,9 @@ export async function updateTransactions(
       .for("update");
 
     const rowById = new Map(lockedRows.map((row) => [row.id, row]));
-    const missingIds = uniqueIds.filter((id) => !rowById.has(id));
-    if (missingIds.length > 0) {
-      return { items: [], missingIds };
+    const [firstMissing, ...restMissing] = uniqueIds.filter((id) => !rowById.has(id));
+    if (firstMissing !== undefined) {
+      return { ok: false, items: [], missingIds: [firstMissing, ...restMissing] };
     }
 
     if (validated.categoryId !== undefined && validated.categoryId !== null) {
@@ -1447,6 +1454,10 @@ export async function updateTransactions(
       });
     }
 
-    return { items, missingIds: [] };
+    const [firstItem, ...restItems] = items;
+    if (firstItem === undefined) {
+      throw new Error("transactions query: expected at least one updated transaction item");
+    }
+    return { ok: true, items: [firstItem, ...restItems], missingIds: [] };
   });
 }

@@ -106,6 +106,58 @@ describe("packages/db/src/queries/tags.ts", () => {
         const updatedSet = await setTransactionTags(tx, personas.owner.spaceId, txn1, [travel.id]);
         expect(updatedSet?.map((row) => row.id)).toEqual([travel.id]);
 
+        const sortPairs = (
+          pairs: ReadonlyArray<{ readonly transactionId: string; readonly tagId: string }>,
+        ) =>
+          [...pairs].sort((a, b) =>
+            a.transactionId < b.transactionId
+              ? -1
+              : a.transactionId > b.transactionId
+                ? 1
+                : a.tagId < b.tagId
+                  ? -1
+                  : a.tagId > b.tagId
+                    ? 1
+                    : 0,
+          );
+
+        const emptyAdd = await addTransactionTags(tx, personas.owner.spaceId, [txn1, txn2], []);
+        expect(emptyAdd).toEqual({
+          ok: true,
+          updatedTransactionIds: [],
+          missingTransactionIds: [],
+          addedPairs: [],
+          addedCount: 0,
+        });
+
+        const emptyRemove = await removeTransactionTags(
+          tx,
+          personas.owner.spaceId,
+          [txn1, txn2],
+          [],
+        );
+        expect(emptyRemove).toEqual({
+          ok: true,
+          updatedTransactionIds: [],
+          missingTransactionIds: [],
+          removedPairs: [],
+          removedCount: 0,
+        });
+
+        const partialOverlapAdd = await addTransactionTags(
+          tx,
+          personas.owner.spaceId,
+          [txn1, txn2],
+          [travel.id],
+        );
+        expect(partialOverlapAdd).toEqual({
+          ok: true,
+          updatedTransactionIds: [txn2],
+          missingTransactionIds: [],
+          addedPairs: [{ transactionId: txn2, tagId: travel.id }],
+          addedCount: 1,
+        });
+
         const bulkAdd = await addTransactionTags(
           tx,
           personas.owner.spaceId,
@@ -113,9 +165,14 @@ describe("packages/db/src/queries/tags.ts", () => {
           [travel.id, work.id],
         );
         expect(bulkAdd).toEqual({
+          ok: true,
           updatedTransactionIds: [txn1, txn2],
           missingTransactionIds: [],
-          addedCount: 3,
+          addedPairs: sortPairs([
+            { transactionId: txn1, tagId: work.id },
+            { transactionId: txn2, tagId: work.id },
+          ]),
+          addedCount: 2,
         });
         expect(
           (await listTagsForTransaction(tx, personas.owner.spaceId, txn2)).map((r) => r.id),
@@ -128,8 +185,13 @@ describe("packages/db/src/queries/tags.ts", () => {
           [work.id],
         );
         expect(bulkRemove).toEqual({
+          ok: true,
           updatedTransactionIds: [txn1, txn2],
           missingTransactionIds: [],
+          removedPairs: sortPairs([
+            { transactionId: txn1, tagId: work.id },
+            { transactionId: txn2, tagId: work.id },
+          ]),
           removedCount: 2,
         });
         expect(
@@ -137,6 +199,20 @@ describe("packages/db/src/queries/tags.ts", () => {
         ).toEqual([travel.id]);
 
         expect(await setTransactionTags(tx, personas.owner.spaceId, txn1, [])).toEqual([]);
+
+        const partialOverlapRemove = await removeTransactionTags(
+          tx,
+          personas.owner.spaceId,
+          [txn1, txn2],
+          [travel.id],
+        );
+        expect(partialOverlapRemove).toEqual({
+          ok: true,
+          updatedTransactionIds: [txn2],
+          missingTransactionIds: [],
+          removedPairs: [{ transactionId: txn2, tagId: travel.id }],
+          removedCount: 1,
+        });
       },
     );
   });
@@ -145,6 +221,7 @@ describe("packages/db/src/queries/tags.ts", () => {
     await helper.withRolledBackRole({ role: "sumdoor_service" }, async (tx) => {
       const ownerTag = await findOrCreateTagByName(tx, personas.owner.spaceId, "OwnerTag");
       const otherTag = await findOrCreateTagByName(tx, personas.other.spaceId, "OtherTag");
+      const otherTagTwo = await findOrCreateTagByName(tx, personas.other.spaceId, "OtherTagTwo");
       const [ownerTxn] = await seedTransactions(tx, personas.owner.spaceId, 1);
       const [otherTxn] = await seedTransactions(tx, personas.other.spaceId, 1);
       const [hiddenTxn] = await seedTransactions(tx, personas.owner.spaceId, 1, {
@@ -180,13 +257,18 @@ describe("packages/db/src/queries/tags.ts", () => {
         tx,
         personas.other.spaceId,
         [otherTxn, ownerTxn],
-        [otherTag.id],
+        [otherTagTwo.id],
       );
       expect(mixedAdd).toEqual({
+        ok: false,
         updatedTransactionIds: [],
         missingTransactionIds: [ownerTxn],
+        addedPairs: [],
         addedCount: 0,
       });
+      expect(
+        (await listTagsForTransaction(tx, personas.other.spaceId, otherTxn)).map((r) => r.id),
+      ).toEqual([otherTag.id]);
 
       const mixedRemove = await removeTransactionTags(
         tx,
@@ -195,8 +277,10 @@ describe("packages/db/src/queries/tags.ts", () => {
         [otherTag.id],
       );
       expect(mixedRemove).toEqual({
+        ok: false,
         updatedTransactionIds: [],
         missingTransactionIds: [ownerTxn],
+        removedPairs: [],
         removedCount: 0,
       });
       expect(

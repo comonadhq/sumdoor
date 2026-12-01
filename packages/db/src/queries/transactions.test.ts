@@ -1313,6 +1313,7 @@ describe("I5_locked_fields_survive", () => {
           notes: "system note",
         },
       });
+      expect(sysResult.ok).toBe(true);
       expect(sysResult.missingIds).toEqual([]);
       expect(sysResult.items.length).toBe(2);
       assertNoBigInt(sysResult);
@@ -1569,14 +1570,14 @@ describe("I5_locked_fields_survive", () => {
         actor: "user",
         patch: { notes: "should not write hidden" },
       });
-      expect(hiddenRes).toEqual({ items: [], missingIds: [hiddenRowId] });
+      expect(hiddenRes).toEqual({ ok: false, items: [], missingIds: [hiddenRowId] });
 
       const crossRes = await updateTransactions(tx, personas.other.spaceId, {
         ids: [otherRowId, lockedRowId],
         actor: "user",
         patch: { notes: "cross-space attempt" },
       });
-      expect(crossRes).toEqual({ items: [], missingIds: [lockedRowId] });
+      expect(crossRes).toEqual({ ok: false, items: [], missingIds: [lockedRowId] });
       expect((await getTransactionById(tx, personas.other.spaceId, otherRowId))?.notes).toBe(
         "other space original",
       );

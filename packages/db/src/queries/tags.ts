@@ -24,17 +24,50 @@ export class TagsQueryError extends RangeError {
 
 export type TagRow = typeof tags.$inferSelect;
 
-export type AddTransactionTagsResult = {
-  readonly updatedTransactionIds: readonly string[];
-  readonly missingTransactionIds: readonly string[];
-  readonly addedCount: number;
+export type TransactionTagLink = {
+  readonly transactionId: string;
+  readonly tagId: string;
 };
 
-export type RemoveTransactionTagsResult = {
-  readonly updatedTransactionIds: readonly string[];
-  readonly missingTransactionIds: readonly string[];
-  readonly removedCount: number;
-};
+export type AddTransactionTagsResult =
+  | {
+      readonly ok: true;
+      readonly updatedTransactionIds: readonly string[];
+      readonly missingTransactionIds: readonly [];
+      readonly addedPairs: readonly TransactionTagLink[];
+      readonly addedCount: number;
+    }
+  | {
+      readonly ok: false;
+      readonly updatedTransactionIds: readonly [];
+      readonly missingTransactionIds: readonly [string, ...string[]];
+      readonly addedPairs: readonly [];
+      readonly addedCount: 0;
+    };
+
+export type RemoveTransactionTagsResult =
+  | {
+      readonly ok: true;
+      readonly updatedTransactionIds: readonly string[];
+      readonly missingTransactionIds: readonly [];
+      readonly removedPairs: readonly TransactionTagLink[];
+      readonly removedCount: number;
+    }
+  | {
+      readonly ok: false;
+      readonly updatedTransactionIds: readonly [];
+      readonly missingTransactionIds: readonly [string, ...string[]];
+      readonly removedPairs: readonly [];
+      readonly removedCount: 0;
+    };
+
+function compareTagLinks(a: TransactionTagLink, b: TransactionTagLink): number {
+  if (a.transactionId < b.transactionId) return -1;
+  if (a.transactionId > b.transactionId) return 1;
+  if (a.tagId < b.tagId) return -1;
+  if (a.tagId > b.tagId) return 1;
+  return 0;
+}
 
 function assertUuid(value: unknown, code: TagsQueryErrorCode, label: string): string {
   if (typeof value !== "string" || !UUID_PATTERN.test(value)) {
@@ -272,20 +305,28 @@ export async function addTransactionTags(
   const uniqueTagIds = normalizeUniqueUuids(tagIds, "invalid_tag_id", "tagIds");
 
   return db.transaction(async (tx) => {
-    const missingTransactionIds = await lockVisibleTransactions(
+    const [firstMissing, ...restMissing] = await lockVisibleTransactions(
       tx,
       validSpaceId,
       uniqueTransactionIds,
     );
-    if (missingTransactionIds.length > 0) {
-      return { updatedTransactionIds: [], missingTransactionIds, addedCount: 0 };
+    if (firstMissing !== undefined) {
+      return {
+        ok: false,
+        updatedTransactionIds: [],
+        missingTransactionIds: [firstMissing, ...restMissing],
+        addedPairs: [],
+        addedCount: 0,
+      };
     }
 
     await assertTagsInSpace(tx, validSpaceId, uniqueTagIds);
     if (uniqueTagIds.length === 0) {
       return {
-        updatedTransactionIds: uniqueTransactionIds,
+        ok: true,
+        updatedTransactionIds: [],
         missingTransactionIds: [],
+        addedPairs: [],
         addedCount: 0,
       };
     }
@@ -301,12 +342,20 @@ export async function addTransactionTags(
       .insert(transactionTags)
       .values(pairs)
       .onConflictDoNothing()
-      .returning({ tagId: transactionTags.tagId });
+      .returning({
+        transactionId: transactionTags.transactionId,
+        tagId: transactionTags.tagId,
+      });
+
+    const touchedIds = new Set(inserted.map((row) => row.transactionId));
+    const addedPairs = [...inserted].sort(compareTagLinks);
 
     return {
-      updatedTransactionIds: uniqueTransactionIds,
+      ok: true,
+      updatedTransactionIds: uniqueTransactionIds.filter((id) => touchedIds.has(id)),
       missingTransactionIds: [],
-      addedCount: inserted.length,
+      addedPairs,
+      addedCount: addedPairs.length,
     };
   });
 }
@@ -330,19 +379,27 @@ export async function removeTransactionTags(
   const uniqueTagIds = normalizeUniqueUuids(tagIds, "invalid_tag_id", "tagIds");
 
   return db.transaction(async (tx) => {
-    const missingTransactionIds = await lockVisibleTransactions(
+    const [firstMissing, ...restMissing] = await lockVisibleTransactions(
       tx,
       validSpaceId,
       uniqueTransactionIds,
     );
-    if (missingTransactionIds.length > 0) {
-      return { updatedTransactionIds: [], missingTransactionIds, removedCount: 0 };
+    if (firstMissing !== undefined) {
+      return {
+        ok: false,
+        updatedTransactionIds: [],
+        missingTransactionIds: [firstMissing, ...restMissing],
+        removedPairs: [],
+        removedCount: 0,
+      };
     }
 
     if (uniqueTagIds.length === 0) {
       return {
-        updatedTransactionIds: uniqueTransactionIds,
+        ok: true,
+        updatedTransactionIds: [],
         missingTransactionIds: [],
+        removedPairs: [],
         removedCount: 0,
       };
     }
@@ -356,12 +413,20 @@ export async function removeTransactionTags(
           inArray(transactionTags.tagId, [...uniqueTagIds]),
         ]),
       )
-      .returning({ tagId: transactionTags.tagId });
+      .returning({
+        transactionId: transactionTags.transactionId,
+        tagId: transactionTags.tagId,
+      });
+
+    const touchedIds = new Set(deleted.map((row) => row.transactionId));
+    const removedPairs = [...deleted].sort(compareTagLinks);
 
     return {
-      updatedTransactionIds: uniqueTransactionIds,
+      ok: true,
+      updatedTransactionIds: uniqueTransactionIds.filter((id) => touchedIds.has(id)),
       missingTransactionIds: [],
-      removedCount: deleted.length,
+      removedPairs,
+      removedCount: removedPairs.length,
     };
   });
 }
