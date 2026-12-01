@@ -4,6 +4,7 @@ import type { Db } from "./db";
 import { visibleTransactionsWhere } from "./transactions";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MAX_TAG_FIND_OR_CREATE_ATTEMPTS = 3;
 
 export type TagsQueryErrorCode =
   | "invalid_space_id"
@@ -147,6 +148,22 @@ export async function listTags(db: Db, spaceId: string): Promise<readonly TagRow
     .orderBy(sql`lower(${tags.name}) asc`, asc(tags.id));
 }
 
+function parseReturnedTagRow(row: unknown): TagRow {
+  if (
+    typeof row === "object" &&
+    row !== null &&
+    "id" in row &&
+    "space_id" in row &&
+    "name" in row &&
+    typeof row.id === "string" &&
+    typeof row.space_id === "string" &&
+    typeof row.name === "string"
+  ) {
+    return { id: row.id, spaceId: row.space_id, name: row.name };
+  }
+  throw new Error("tags query: unexpected row shape returned by tag insert");
+}
+
 /** Finds an existing Tag of a Space by trimmed case-insensitive name or creates it race-safely. */
 export async function findOrCreateTagByName(
   db: Db,
@@ -162,29 +179,36 @@ export async function findOrCreateTagByName(
     throw new TagsQueryError("invalid_input", "tags query: name must be a non-blank string");
   }
 
-  const [inserted] = await db
-    .insert(tags)
-    .values({ spaceId: validSpaceId, name: trimmed })
-    .onConflictDoNothing()
-    .returning();
-  if (inserted !== undefined) {
-    return inserted;
+  for (let attempt = 0; attempt < MAX_TAG_FIND_OR_CREATE_ATTEMPTS; attempt += 1) {
+    const insertedRows = await db.execute(
+      sql`insert into ${tags} (space_id, name)
+          values (${validSpaceId}, ${trimmed})
+          on conflict (space_id, lower(btrim(name))) do nothing
+          returning id, space_id, name`,
+    );
+    const insertedRaw = insertedRows[0];
+    if (insertedRaw !== undefined) {
+      return parseReturnedTagRow(insertedRaw);
+    }
+
+    const [existing] = await db
+      .select()
+      .from(tags)
+      .where(
+        combineAnd([
+          eq(tags.spaceId, validSpaceId),
+          sql`lower(btrim(${tags.name})) = lower(btrim(${trimmed}))`,
+        ]),
+      )
+      .limit(1);
+    if (existing !== undefined) {
+      return existing;
+    }
   }
 
-  const [existing] = await db
-    .select()
-    .from(tags)
-    .where(
-      combineAnd([
-        eq(tags.spaceId, validSpaceId),
-        sql`lower(btrim(${tags.name})) = lower(btrim(${trimmed}))`,
-      ]),
-    )
-    .limit(1);
-  if (existing === undefined) {
-    throw new Error("tags query: expected existing tag after unique-name conflict");
-  }
-  return existing;
+  throw new Error(
+    "tags query: tag could not be found or created after unique-name conflict retries",
+  );
 }
 
 /** Lists the Tags attached to one visible Transaction within a Space ordered by name case-insensitively and then by id. */
@@ -279,7 +303,9 @@ export async function setTransactionTags(
             tagId,
           })),
         )
-        .onConflictDoNothing();
+        .onConflictDoNothing({
+          target: [transactionTags.spaceId, transactionTags.transactionId, transactionTags.tagId],
+        });
     }
 
     return listTagsForTransaction(tx, validSpaceId, validTransactionId);
@@ -341,7 +367,9 @@ export async function addTransactionTags(
     const inserted = await tx
       .insert(transactionTags)
       .values(pairs)
-      .onConflictDoNothing()
+      .onConflictDoNothing({
+        target: [transactionTags.spaceId, transactionTags.transactionId, transactionTags.tagId],
+      })
       .returning({
         transactionId: transactionTags.transactionId,
         tagId: transactionTags.tagId,

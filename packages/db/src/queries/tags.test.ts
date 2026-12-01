@@ -222,6 +222,17 @@ describe("packages/db/src/queries/tags.ts", () => {
       const ownerTag = await findOrCreateTagByName(tx, personas.owner.spaceId, "OwnerTag");
       const otherTag = await findOrCreateTagByName(tx, personas.other.spaceId, "OtherTag");
       const otherTagTwo = await findOrCreateTagByName(tx, personas.other.spaceId, "OtherTagTwo");
+      const ownerShared = await findOrCreateTagByName(tx, personas.owner.spaceId, "SharedTag");
+      const otherShared = await findOrCreateTagByName(tx, personas.other.spaceId, "SharedTag");
+      expect(ownerShared.id).not.toBe(otherShared.id);
+      expect(ownerShared.spaceId).toBe(personas.owner.spaceId);
+      expect(otherShared.spaceId).toBe(personas.other.spaceId);
+      expect((await findOrCreateTagByName(tx, personas.owner.spaceId, "  sharedtag  ")).id).toBe(
+        ownerShared.id,
+      );
+      expect((await findOrCreateTagByName(tx, personas.other.spaceId, "  SHAREDTAG  ")).id).toBe(
+        otherShared.id,
+      );
       const [ownerTxn] = await seedTransactions(tx, personas.owner.spaceId, 1);
       const [otherTxn] = await seedTransactions(tx, personas.other.spaceId, 1);
       const [hiddenTxn] = await seedTransactions(tx, personas.owner.spaceId, 1, {
@@ -309,5 +320,6 @@ describe("packages/db/src/queries/tags.ts", () => {
     expect(source).not.toContain("process.env");
     expect(source).not.toContain("relations(");
     expect(source).not.toContain("with:");
+    expect(source).toContain("on conflict (space_id, lower(btrim(name))) do nothing");
   });
 });
