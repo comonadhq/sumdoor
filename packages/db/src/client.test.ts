@@ -168,6 +168,10 @@ describe("createDatabase", () => {
       ),
     ).toEqual({ ca: certOnDisk, rejectUnauthorized: true });
 
+    const caModuleSource = readFileSync(resolve(import.meta.dir, "./supabase-ca.ts"), "utf8");
+    expect(caModuleSource).not.toContain("import.meta.dir");
+    expect(caModuleSource).toContain("fileURLToPath(import.meta.url)");
+
     const dockerfile = readFileSync(
       resolve(import.meta.dir, "../../../apps/api/Dockerfile"),
       "utf8",

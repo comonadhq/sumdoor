@@ -1,8 +1,12 @@
 import { readFileSync, statSync } from "node:fs";
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 export const DOCKER_SUPABASE_CA_PATH = "/app/certs/supabase-prod-ca-2021.crt";
-export const REPO_SUPABASE_CA_PATH = resolve(import.meta.dir, "../certs/supabase-prod-ca-2021.crt");
+export const REPO_SUPABASE_CA_PATH =
+  typeof import.meta.url === "string" && import.meta.url.startsWith("file:")
+    ? resolve(dirname(fileURLToPath(import.meta.url)), "../certs/supabase-prod-ca-2021.crt")
+    : "";
 
 /**
  * Public Supabase Root 2021 CA certificate (SHA-256 fingerprint
@@ -35,6 +39,7 @@ o/bKiIz+Fq8=
 `;
 
 function tryReadPemFile(path: string): string | null {
+  if (path === "") return null;
   try {
     if (!statSync(path, { throwIfNoEntry: false })?.isFile()) return null;
     const text = readFileSync(path, "utf8");
