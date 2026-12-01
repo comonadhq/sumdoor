@@ -12,7 +12,7 @@ RowIds == {1, 2, 3}
 RowSpace(r) == IF r = 3 THEN "s2" ELSE "s1"
 RowVisible(r) == TRUE
 RowLocked(r) ==
-  IF r = 1 THEN {"category_id", "flow_type", "base_amount_minor"}
+  IF r = 1 THEN {"category_id", "flow_type", "base_amount_minor", "raw_description"}
   ELSE {}
 
 ParentAmount == 100
@@ -22,7 +22,8 @@ PatchSets == {
   {"category_id", "notes"},
   FxCols,
   {"amount_minor", "notes"},
-  {"raw_description"}
+  {"raw_description"},
+  {"amount_minor", "raw_description"}
 }
 
 VARIABLES
@@ -76,8 +77,13 @@ UpdateTransaction(space, rowId, actor, patchCols, hasFingerprint) ==
                     effectiveLocked == IF fxLocked THEN locked \cup FxCols ELSE locked
                     skipped == IF actor = "system" THEN patchCols \cap effectiveLocked ELSE {}
                     written == patchCols \ skipped
-                    writesFpInput == ("amount_minor" \in written) \/ ("raw_description" \in written)
-                IN /\ lastKind' = "txn_update"
+                    patchesBothFp == ("amount_minor" \in patchCols) /\ ("raw_description" \in patchCols)
+                    writesAmount == "amount_minor" \in written
+                    writesDesc == "raw_description" \in written
+                    writesFpInput == writesAmount \/ writesDesc
+                    partialFpLock == patchesBothFp /\ writesFpInput /\ ~(writesAmount /\ writesDesc)
+                IN /\ ~partialFpLock
+                   /\ lastKind' = "txn_update"
                    /\ lastCallerSpace' = space
                    /\ lastTarget' = rowId
                    /\ lastActor' = actor

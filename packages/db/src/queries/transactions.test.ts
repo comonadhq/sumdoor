@@ -1394,15 +1394,50 @@ describe("I5_locked_fields_survive", () => {
       const lockedDescAttempt = await updateTransactions(tx, personas.owner.spaceId, {
         ids: [lockedRowId],
         actor: "system",
-        patch: { rawDescription: "SHOULD NOT WRITE" },
+        patch: { rawDescription: "SHOULD NOT WRITE", notes: "unlocked beside locked desc" },
         fingerprint: newFingerprint,
       });
       expect(lockedDescAttempt.items[0]?.skippedLockedFields).toEqual(["raw_description"]);
+      expect(lockedDescAttempt.items[0]?.updatedFields).toEqual(["notes"]);
       expect(lockedDescAttempt.items[0]?.transaction.rawDescription).toBe("ORIGINAL LOCKED DESC");
       expect(lockedDescAttempt.items[0]?.transaction.fingerprint).toBe(oldFingerprint);
+      expect(lockedDescAttempt.items[0]?.transaction.notes).toBe("unlocked beside locked desc");
 
-      const beforeCtidRows = await tx.execute(
-        sql`select ctid::text as ctid from ${transactions} where ${transactions.id} = ${unlockedRowId}`,
+      await expect(
+        updateTransactions(tx, personas.owner.spaceId, {
+          ids: [lockedRowId],
+          actor: "system",
+          patch: { amountMinor: -2_900, rawDescription: "PARTIAL LOCK DESC" },
+          fingerprint: newFingerprint,
+        }),
+      ).rejects.toMatchObject({ name: "TransactionsQueryError", code: "invalid_patch" });
+
+      await expect(
+        updateTransactions(tx, personas.owner.spaceId, {
+          ids: [lockedRowId, unlockedRowId],
+          actor: "user",
+          patch: { amountMinor: -3_200 },
+          fingerprint: newFingerprint,
+        }),
+      ).rejects.toMatchObject({ name: "TransactionsQueryError", code: "invalid_patch" });
+
+      const amountOnlyFingerprint = "3".repeat(64);
+      const amountOnlyUpdated = await updateTransactions(tx, personas.owner.spaceId, {
+        ids: [unlockedRowId],
+        actor: "user",
+        patch: { amountMinor: -3_250 },
+        fingerprint: amountOnlyFingerprint,
+      });
+      expect(amountOnlyUpdated.items[0]?.transaction.amountMinor).toBe(-3_250);
+      expect(amountOnlyUpdated.items[0]?.transaction.fingerprint).toBe(amountOnlyFingerprint);
+
+      const beforeMessagesRows = await inRole(
+        tx,
+        { role: "authenticated", userId: personas.owner.userId },
+        (authTx) =>
+          authTx.execute(
+            sql`select count(*)::int as cnt from realtime.messages where topic = ${`space:${personas.owner.spaceId}`} and payload ->> 'table' = 'transactions' and payload ->> 'operation' = 'UPDATE' and payload -> 'record' ->> 'id' = ${unlockedRowId}`,
+          ),
       );
       const fpUpdated = await updateTransactions(tx, personas.owner.spaceId, {
         ids: [unlockedRowId],
@@ -1410,13 +1445,20 @@ describe("I5_locked_fields_survive", () => {
         patch: { amountMinor: -3_500, rawDescription: "UPDATED DESC" },
         fingerprint: newFingerprint,
       });
-      const afterCtidRows = await tx.execute(
-        sql`select ctid::text as ctid from ${transactions} where ${transactions.id} = ${unlockedRowId}`,
+      const afterMessagesRows = await inRole(
+        tx,
+        { role: "authenticated", userId: personas.owner.userId },
+        (authTx) =>
+          authTx.execute(
+            sql`select count(*)::int as cnt from realtime.messages where topic = ${`space:${personas.owner.spaceId}`} and payload ->> 'table' = 'transactions' and payload ->> 'operation' = 'UPDATE' and payload -> 'record' ->> 'id' = ${unlockedRowId}`,
+          ),
       );
       expect(fpUpdated.items[0]?.transaction.amountMinor).toBe(-3_500);
       expect(fpUpdated.items[0]?.transaction.rawDescription).toBe("UPDATED DESC");
       expect(fpUpdated.items[0]?.transaction.fingerprint).toBe(newFingerprint);
-      expect(beforeCtidRows[0]?.ctid).not.toBe(afterCtidRows[0]?.ctid);
+      expect(Number(afterMessagesRows[0]?.cnt ?? 0) - Number(beforeMessagesRows[0]?.cnt ?? 0)).toBe(
+        1,
+      );
 
       const nullFpUpdated = await updateTransactions(tx, personas.owner.spaceId, {
         ids: [unlockedRowId],
@@ -1426,6 +1468,15 @@ describe("I5_locked_fields_survive", () => {
       });
       expect(nullFpUpdated.items[0]?.transaction.rawDescription).toBeNull();
       expect(nullFpUpdated.items[0]?.transaction.fingerprint).toBeNull();
+
+      await expect(
+        updateTransactions(tx, personas.owner.spaceId, {
+          ids: [unlockedRowId],
+          actor: "user",
+          patch: { amountMinor: -3_600 },
+          fingerprint: newFingerprint,
+        }),
+      ).rejects.toMatchObject({ name: "TransactionsQueryError", code: "invalid_patch" });
 
       await expect(
         updateTransactions(tx, personas.owner.spaceId, {
@@ -1513,7 +1564,7 @@ describe("I5_locked_fields_survive", () => {
         "other space original",
       );
       expect((await getTransactionById(tx, personas.owner.spaceId, lockedRowId))?.notes).toBe(
-        "system note",
+        "unlocked beside locked desc",
       );
 
       const authResult = await inRole(

@@ -1338,6 +1338,9 @@ export async function updateTransactions(
       readonly row: TransactionRow;
       readonly plan: TransactionUpdatePlan;
     }> = [];
+    const patchesAmount = patchColumns.includes("amount_minor");
+    const patchesDescription = patchColumns.includes("raw_description");
+    let firstFingerprintTuple: string | null = null;
 
     for (const id of uniqueIds) {
       const row = rowById.get(id);
@@ -1357,6 +1360,40 @@ export async function updateTransactions(
           "transactions query: at least one of bookedDate or authorizedDate must remain set",
         );
       }
+
+      const writesAmount = plan.columnsToWrite.includes("amount_minor");
+      const writesDescription = plan.columnsToWrite.includes("raw_description");
+      if (writesAmount || writesDescription) {
+        if (patchesAmount && patchesDescription && (!writesAmount || !writesDescription)) {
+          throw new TransactionsQueryError(
+            "invalid_patch",
+            "transactions query: cannot apply a scalar fingerprint when locked_fields skips only one of amountMinor or rawDescription",
+          );
+        }
+        const nextAmountMinor =
+          writesAmount && validated.amountMinor !== undefined
+            ? validated.amountMinor
+            : row.amountMinor;
+        const nextRawDescription = writesDescription
+          ? (validated.rawDescription ?? null)
+          : row.rawDescription;
+        if (nextRawDescription === null && validFingerprint !== null) {
+          throw new TransactionsQueryError(
+            "invalid_patch",
+            "transactions query: fingerprint must be null when rawDescription is null",
+          );
+        }
+        const tupleKey = `${row.accountId}\u001f${nextAmountMinor}\u001f${row.currency}\u001f${nextRawDescription === null ? "0" : `1:${nextRawDescription}`}`;
+        if (firstFingerprintTuple === null) {
+          firstFingerprintTuple = tupleKey;
+        } else if (tupleKey !== firstFingerprintTuple) {
+          throw new TransactionsQueryError(
+            "invalid_patch",
+            "transactions query: scalar fingerprint cannot apply to multiple rows with differing account, amount, currency, or description",
+          );
+        }
+      }
+
       rowPlans.push({ row, plan });
     }
 
