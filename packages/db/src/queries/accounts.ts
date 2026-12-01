@@ -16,13 +16,6 @@ const NON_BLANK_PATTERN = /\S/;
 
 const ACCOUNT_KIND_SET = new Set<string>(ACCOUNT_KINDS);
 const ACCOUNT_CLASSIFICATION_SET = new Set<string>(ACCOUNT_CLASSIFICATIONS);
-const UPDATABLE_ACCOUNT_KEYS = new Set<string>([
-  "name",
-  "walletId",
-  "kind",
-  "classification",
-  "enabled",
-]);
 
 export type AccountsQueryErrorCode =
   | "invalid_space_id"
@@ -64,7 +57,16 @@ export type UpdateAccountPatch = {
   readonly enabled?: boolean;
 };
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+const UPDATABLE_ACCOUNT_KEY_MAP = {
+  name: true,
+  walletId: true,
+  kind: true,
+  classification: true,
+  enabled: true,
+} as const satisfies Record<keyof UpdateAccountPatch, true>;
+const UPDATABLE_ACCOUNT_KEYS = new Set<string>(Object.keys(UPDATABLE_ACCOUNT_KEY_MAP));
+
+function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 

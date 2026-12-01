@@ -69,6 +69,14 @@ describe("packages/db/src/queries/wallets.ts", () => {
         await expect(updateWallet(tx, personas.owner.spaceId, wZ.id, { name: "" })).rejects.toThrow(
           WalletsQueryError,
         );
+        await expect(
+          updateWallet(
+            tx,
+            personas.owner.spaceId,
+            wZ.id,
+            Object.assign({ name: "Valid Name" }, { institutionId: null }),
+          ),
+        ).rejects.toMatchObject({ name: "WalletsQueryError", code: "invalid_patch" });
       },
     );
   });

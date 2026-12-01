@@ -1375,19 +1375,22 @@ describe("I5_locked_fields_survive", () => {
       expect(userResult.items[0]?.transaction.fxRate).toBe("0.8800000000");
 
       await expect(
-        updateTransactions(tx, personas.owner.spaceId, {
+        callUpdateTransactionsRaw(tx, personas.owner.spaceId, {
           ids: [unlockedRowId],
           actor: "user",
           patch: { amountMinor: -3_100 },
         }),
-      ).rejects.toThrow(TransactionsQueryError);
+      ).rejects.toMatchObject({ name: "TransactionsQueryError", code: "missing_fingerprint" });
       await expect(
-        updateTransactions(tx, personas.owner.spaceId, {
+        callUpdateTransactionsRaw(tx, personas.owner.spaceId, {
           ids: [unlockedRowId],
           actor: "user",
           patch: { rawDescription: "MISSING FP DESC" },
         }),
-      ).rejects.toThrow(TransactionsQueryError);
+      ).rejects.toMatchObject({ name: "TransactionsQueryError", code: "missing_fingerprint" });
+      await expect(
+        callUpdateTransactionsRaw(tx, personas.owner.spaceId, null),
+      ).rejects.toMatchObject({ name: "TransactionsQueryError", code: "invalid_input" });
       expect(
         (await getTransactionById(tx, personas.owner.spaceId, unlockedRowId))?.amountMinor,
       ).toBe(-3_000);
@@ -1480,27 +1483,27 @@ describe("I5_locked_fields_survive", () => {
       ).rejects.toMatchObject({ name: "TransactionsQueryError", code: "invalid_patch" });
 
       await expect(
-        updateTransactions(tx, personas.owner.spaceId, {
+        callUpdateTransactionsRaw(tx, personas.owner.spaceId, {
           ids: [unlockedRowId],
           actor: "user",
           patch: { notes: "no fp allowed" },
           fingerprint: newFingerprint,
         }),
-      ).rejects.toThrow(TransactionsQueryError);
+      ).rejects.toMatchObject({ name: "TransactionsQueryError", code: "invalid_patch" });
       await expect(
-        updateTransactions(tx, personas.owner.spaceId, {
+        callUpdateTransactionsRaw(tx, personas.owner.spaceId, {
           ids: [unlockedRowId],
           actor: "user",
           patch: { baseAmountMinor: -100 },
         }),
-      ).rejects.toThrow(TransactionsQueryError);
+      ).rejects.toMatchObject({ name: "TransactionsQueryError", code: "invalid_patch" });
       await expect(
         updateTransactions(tx, personas.owner.spaceId, {
           ids: [unlockedRowId],
           actor: "user",
           patch: { categoryId: otherSpaceCat.id },
         }),
-      ).rejects.toThrow(TransactionsQueryError);
+      ).rejects.toMatchObject({ name: "TransactionsQueryError", code: "invalid_category_id" });
       await expect(
         updateTransactions(tx, personas.owner.spaceId, {
           ids: [unlockedRowId],
@@ -1714,4 +1717,12 @@ function omittedPageTwoCursor(cursor: string | null): string {
     throw new Error("expected non-null cursor for trigram page two");
   }
   return cursor;
+}
+
+async function callUpdateTransactionsRaw(
+  tx: Db,
+  spaceId: string,
+  rawInput: unknown,
+): Promise<unknown> {
+  return Reflect.apply(updateTransactions, undefined, [tx, spaceId, rawInput]);
 }

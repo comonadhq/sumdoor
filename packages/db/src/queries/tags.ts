@@ -316,7 +316,7 @@ export async function setTransactionTags(
 export async function addTransactionTags(
   db: Db,
   spaceId: string,
-  transactionIds: readonly string[],
+  transactionIds: readonly [string, ...string[]],
   tagIds: readonly string[],
 ): Promise<AddTransactionTagsResult> {
   const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
@@ -392,7 +392,7 @@ export async function addTransactionTags(
 export async function removeTransactionTags(
   db: Db,
   spaceId: string,
-  transactionIds: readonly string[],
+  transactionIds: readonly [string, ...string[]],
   tagIds: readonly string[],
 ): Promise<RemoveTransactionTagsResult> {
   const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");

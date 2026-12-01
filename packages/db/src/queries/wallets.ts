@@ -33,7 +33,12 @@ export type UpdateWalletPatch = {
   readonly name: string;
 };
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+const UPDATABLE_WALLET_KEY_MAP = {
+  name: true,
+} as const satisfies Record<keyof UpdateWalletPatch, true>;
+const UPDATABLE_WALLET_KEYS = new Set<string>(Object.keys(UPDATABLE_WALLET_KEY_MAP));
+
+function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
@@ -118,6 +123,14 @@ export async function updateWallet(
   const validWalletId = assertUuid(walletId, "invalid_wallet_id", "walletId");
   if (!isRecord(patch)) {
     throw new WalletsQueryError("invalid_patch", "wallets query: patch must be an object");
+  }
+  for (const key of Object.keys(patch)) {
+    if (!UPDATABLE_WALLET_KEYS.has(key)) {
+      throw new WalletsQueryError(
+        "invalid_patch",
+        `wallets query: field "${key}" cannot be updated`,
+      );
+    }
   }
   const validName = assertNonBlankName(patch.name, "invalid_patch");
 

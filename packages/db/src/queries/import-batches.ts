@@ -21,16 +21,6 @@ const MAX_INT4 = 2_147_483_647;
 const SOURCE_SET = new Set<string>(IMPORT_BATCH_SOURCES);
 const SIGNAGE_SET = new Set<string>(IMPORT_BATCH_SIGNAGES);
 const STATUS_SET = new Set<string>(IMPORT_BATCH_STATUSES);
-const UPDATABLE_BATCH_KEYS = new Set<string>([
-  "filePath",
-  "mapping",
-  "signage",
-  "rowCount",
-  "invalidRows",
-  "status",
-  "undoneAt",
-  "supersededFromDate",
-]);
 
 export type ImportBatchesQueryErrorCode =
   | "invalid_space_id"
@@ -78,6 +68,18 @@ export type UpdateImportBatchPatch = {
   readonly undoneAt?: string | null;
   readonly supersededFromDate?: string | null;
 };
+
+const UPDATABLE_BATCH_KEY_MAP = {
+  filePath: true,
+  mapping: true,
+  signage: true,
+  rowCount: true,
+  invalidRows: true,
+  status: true,
+  undoneAt: true,
+  supersededFromDate: true,
+} as const satisfies Record<keyof UpdateImportBatchPatch, true>;
+const UPDATABLE_BATCH_KEYS = new Set<string>(Object.keys(UPDATABLE_BATCH_KEY_MAP));
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === "object" && value !== null && !Array.isArray(value);

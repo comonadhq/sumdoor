@@ -76,6 +76,8 @@ export const TRANSACTION_FX_SNAPSHOT_COLUMNS = [
 const LOCKABLE_COLUMN_SET = new Set<string>(LOCKABLE_TRANSACTION_COLUMNS);
 const FX_SNAPSHOT_COLUMN_SET = new Set<string>(TRANSACTION_FX_SNAPSHOT_COLUMNS);
 
+type KeysOfUnion<T> = T extends T ? keyof T : never;
+
 const PATCH_KEY_TO_COLUMN = {
   bookedDate: "booked_date",
   authorizedDate: "authorized_date",
@@ -96,18 +98,20 @@ const PATCH_KEY_TO_COLUMN = {
   removedAt: "removed_at",
   splitsStale: "splits_stale",
   notes: "notes",
-} as const satisfies Record<string, LockableTransactionColumn>;
+} as const satisfies Record<KeysOfUnion<UpdateTransactionPatch>, LockableTransactionColumn>;
 
 const UPDATABLE_PATCH_KEY_SET = new Set<string>(Object.keys(PATCH_KEY_TO_COLUMN));
 
 export type TransactionsQueryErrorCode =
   | "invalid_space_id"
   | "invalid_transaction_id"
+  | "invalid_category_id"
   | "invalid_limit"
   | "invalid_cursor"
   | "invalid_filter"
   | "invalid_ids"
   | "invalid_actor"
+  | "invalid_input"
   | "invalid_patch"
   | "missing_fingerprint";
 
@@ -196,7 +200,7 @@ type SearchCursorPayload = {
   readonly m: SearchMatchMode;
 };
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
@@ -250,7 +254,7 @@ function encodeCursor(payload: ListCursorPayload | SearchCursorPayload): string 
   return Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
 }
 
-function parseRawCursorObject(cursor: unknown): Record<string, unknown> {
+function parseRawCursorObject(cursor: unknown): Readonly<Record<string, unknown>> {
   if (
     typeof cursor !== "string" ||
     cursor.length === 0 ||
@@ -737,22 +741,38 @@ export async function searchTransactions(
   return { items: [], nextCursor: null, matchMode: null };
 }
 
-export type TransactionUpdateActor = "user" | "system";
+export const TRANSACTION_UPDATE_ACTORS = ["user", "system"] as const;
 
-export type UpdateTransactionPatch = {
+export type TransactionUpdateActor = (typeof TRANSACTION_UPDATE_ACTORS)[number];
+
+export type TransactionFxSnapshotPatch =
+  | {
+      readonly baseAmountMinor?: undefined;
+      readonly baseCurrency?: undefined;
+      readonly fxRate?: undefined;
+      readonly fxRateDate?: undefined;
+    }
+  | {
+      readonly baseAmountMinor: number;
+      readonly baseCurrency: string;
+      readonly fxRate: string;
+      readonly fxRateDate: string;
+    }
+  | {
+      readonly baseAmountMinor: null;
+      readonly baseCurrency: null;
+      readonly fxRate: null;
+      readonly fxRateDate: null;
+    };
+
+type UpdateTransactionCommonPatch = {
   readonly bookedDate?: string | null;
   readonly authorizedDate?: string | null;
-  readonly amountMinor?: number;
-  readonly baseAmountMinor?: number | null;
-  readonly baseCurrency?: string | null;
-  readonly fxRate?: string | null;
-  readonly fxRateDate?: string | null;
   readonly status?: TransactionStatus;
   readonly kind?: TransactionKind;
   readonly flowType?: FlowType;
   readonly flowTypeOverride?: FlowType | null;
   readonly categoryId?: string | null;
-  readonly rawDescription?: string | null;
   readonly displayName?: string | null;
   readonly counterpartyName?: string | null;
   readonly reconciledAt?: string | null;
@@ -761,12 +781,42 @@ export type UpdateTransactionPatch = {
   readonly notes?: string | null;
 };
 
-export type UpdateTransactionsInput = {
-  readonly ids: readonly string[];
-  readonly patch: UpdateTransactionPatch;
-  readonly actor: TransactionUpdateActor;
-  readonly fingerprint?: string | null;
-};
+export type UpdateTransactionNonFingerprintPatch = UpdateTransactionCommonPatch &
+  TransactionFxSnapshotPatch & {
+    readonly amountMinor?: undefined;
+    readonly rawDescription?: undefined;
+  };
+
+export type UpdateTransactionFingerprintPatch = UpdateTransactionCommonPatch &
+  TransactionFxSnapshotPatch &
+  (
+    | {
+        readonly amountMinor: number;
+        readonly rawDescription?: string | null;
+      }
+    | {
+        readonly amountMinor?: number;
+        readonly rawDescription: string | null;
+      }
+  );
+
+export type UpdateTransactionPatch =
+  | UpdateTransactionNonFingerprintPatch
+  | UpdateTransactionFingerprintPatch;
+
+export type UpdateTransactionsInput =
+  | {
+      readonly ids: readonly [string, ...string[]];
+      readonly patch: UpdateTransactionNonFingerprintPatch;
+      readonly actor: TransactionUpdateActor;
+      readonly fingerprint?: undefined;
+    }
+  | {
+      readonly ids: readonly [string, ...string[]];
+      readonly patch: UpdateTransactionFingerprintPatch;
+      readonly actor: TransactionUpdateActor;
+      readonly fingerprint: string | null;
+    };
 
 export type TransactionUpdatePlan = {
   readonly columnsToWrite: readonly LockableTransactionColumn[];
@@ -1071,7 +1121,7 @@ function validateUpdatePatch(patch: unknown): {
     validated.categoryId =
       patch.categoryId === null
         ? null
-        : assertUuid(patch.categoryId, "invalid_patch", "categoryId");
+        : assertUuid(patch.categoryId, "invalid_category_id", "categoryId");
     patchColumns.push("category_id");
   }
   if (patch.rawDescription !== undefined) {
@@ -1123,7 +1173,7 @@ function validateUpdatePatch(patch: unknown): {
 }
 
 function validateFingerprintForPatch(
-  input: Record<string, unknown>,
+  input: Readonly<Record<string, unknown>>,
   patchColumns: readonly LockableTransactionColumn[],
 ): string | null | undefined {
   const requiresFingerprint =
@@ -1316,7 +1366,7 @@ export async function updateTransactions(
   const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
   if (!isRecord(input)) {
     throw new TransactionsQueryError(
-      "invalid_patch",
+      "invalid_input",
       "transactions query: update input must be an object",
     );
   }
@@ -1358,7 +1408,7 @@ export async function updateTransactions(
         .limit(1);
       if (category === undefined) {
         throw new TransactionsQueryError(
-          "invalid_patch",
+          "invalid_category_id",
           "transactions query: categoryId must reference a global Category or one of this Space",
         );
       }
