@@ -747,8 +747,9 @@ describe("apps/api/src/services/ledger/events.ts", () => {
     expect(leaked).toEqual([]);
   });
 
-  test("[control:B07-S7-JOINED-COMMAND] command editing a Transaction column and a Tag joins into one audit row whose undo holds both", async () => {
+  test("[control:B07-S7-JOINED-COMMAND] command editing a Transaction column and a Tag joins into one audit row whose undo holds both, and joining with an irreversible delete persists undo null", async () => {
     const corrId = `b07-s7-joined-${crypto.randomUUID()}`;
+    const irrevCorrId = `b07-s7-joined-irrev-${crypto.randomUUID()}`;
 
     await helper.withRolledBackTransaction(async (outer) => {
       const ownerRole = { role: "authenticated" as const, userId: personas.owner.userId };
@@ -840,10 +841,81 @@ describe("apps/api/src/services/ledger/events.ts", () => {
         },
         tags: { op: "detach", tagIds: [tag.id] },
       });
+
+      const attCreated = await inRole(outer, ownerRole, (tx) =>
+        createAttachment(tx, personas.owner.spaceId, {
+          transactionId: txnId,
+          path: `${personas.owner.spaceId}/attachments/joined-irrev.pdf`,
+          kind: "receipt",
+        }),
+      );
+      if (attCreated === null) throw new Error("expected created attachment");
+
+      const irrevJoinedEvents = await inRole(outer, ownerRole, async (tx) => {
+        const colUpdated = await updateTransactions(tx, personas.owner.spaceId, {
+          ids: [txnId],
+          actor: "user",
+          patch: { notes: "after irreversible join" },
+        });
+        const attDeleted = await deleteAttachment(
+          tx,
+          personas.owner.spaceId,
+          attCreated.attachment.id,
+          { transactionId: txnId },
+        );
+        if (attDeleted === null) throw new Error("expected deleted attachment");
+        return joinTransactionUpdatedEvents([...colUpdated.events, ...attDeleted.events]);
+      });
+
+      expect(irrevJoinedEvents).toHaveLength(1);
+      const irrevEmitted = await inRole(outer, ownerRole, (tx) =>
+        emit(
+          tx,
+          {
+            spaceId: personas.owner.spaceId,
+            actorKind: "user",
+            actorId: personas.owner.userId,
+            door: "trpc",
+            correlationId: irrevCorrId,
+          },
+          irrevJoinedEvents,
+        ),
+      );
+      expect(irrevEmitted).toHaveLength(1);
+      expect(irrevEmitted[0]?.written).toBe(true);
+      expect(irrevEmitted[0]?.dedupKey).toBe(`${txnId}:${irrevCorrId}`);
+
+      const storedIrrev = await inRole(outer, ownerRole, (tx) =>
+        tx.select().from(activities).where(eq(activities.correlationId, irrevCorrId)),
+      );
+      expect(storedIrrev).toHaveLength(1);
+      expect(storedIrrev[0]?.type).toBe("transaction_updated");
+      expect(storedIrrev[0]?.band).toBe("audit");
+      expect(storedIrrev[0]?.dedupKey).toBe(`${txnId}:${irrevCorrId}`);
+      expect(storedIrrev[0]?.payload).toEqual({
+        transactionId: txnId,
+        diff: [
+          { field: "notes", old: "after joined edit", new: "after irreversible join" },
+          {
+            field: "attachments",
+            old: {
+              id: attCreated.attachment.id,
+              path: attCreated.attachment.path,
+              kind: attCreated.attachment.kind,
+            },
+            new: null,
+          },
+        ],
+        lockedFields: ["notes"],
+      });
+      expect(storedIrrev[0]?.undo).toBeNull();
     });
 
     const leaked = await helper.withRolledBackRole({ role: "sumdoor_service" }, (tx) =>
-      tx.select({ id: activities.id }).from(activities).where(eq(activities.correlationId, corrId)),
+      tx
+        .select({ id: activities.id })
+        .from(activities)
+        .where(inArray(activities.correlationId, [corrId, irrevCorrId])),
     );
     expect(leaked).toEqual([]);
   });

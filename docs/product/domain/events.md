@@ -74,7 +74,7 @@ Columns: **Event** · **Producer** (context · command or job · block) · **Pay
 
 | Event | Producer | Payload | Consumers | Activity | Key |
 |---|---|---|---|---|---|
-| `account.created` | Ledger · `createAccount` / `accounts.create` · B07, B08 | `accountId`, `walletId?`, `kind`, `classification`, `currency`, `manual` | Notifications → audit; UI → broadcast | `account_created` (audit · 4; `undo` = null) | `accountId` |
+| `account.created` | Ledger · `createAccount` / `accounts.createManual` · B07, B08 | `accountId`, `walletId?`, `kind`, `classification`, `currency`, `manual` | Notifications → audit; UI → broadcast | `account_created` (audit · 4; `undo` = null) | `accountId` |
 | `account.updated` | Ledger · `updateAccount` / `accounts.update` · B07, B08 | `accountId`, `fields[]` | Notifications → audit; UI → broadcast | `account_updated` (audit · 4; `undo` = `{op, accountId, before, after}`) | `accountId` + `correlationId` |
 | `wallet.created` | Ledger · `createWallet` / `wallets.upsert` · B07, B08 | `walletId` | Notifications → audit; UI → broadcast | `wallet_created` (audit · 4; `undo` = null) | `walletId` |
 | `wallet.updated` | Ledger · `updateWallet` / `wallets.upsert` · B07, B08 | `walletId`, `fields[]` | Notifications → audit; UI → broadcast | `wallet_updated` (audit · 4; `undo` = `{op, walletId, before, after}`) | `walletId` + `correlationId` |

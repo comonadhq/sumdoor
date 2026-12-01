@@ -2413,8 +2413,8 @@ describe("events-are-catalogued", () => {
   test("catches parser column shift, malformed activity tokens, sparse holes, cycles, emitNotice events.md mismatch, no-activity events, wrong-lane tuples, and empty service events files", () => {
     const eventsMd = realInput.docs.get("docs/product/domain/events.md") ?? "";
     const shiftedMd = eventsMd.replace(
-      "| `account.created` | Ledger · `createAccount` / `accounts.create` · B07, B08 | `accountId`, `walletId?`, `kind`, `classification`, `currency`, `manual` | Notifications → audit; UI → broadcast | `account_created` (audit · 4; `undo` = null) | `accountId` |",
-      "| `account.created` | Ledger · `createAccount` / `accounts.create` · B07, B08 | `accountId` | `walletId?` | Notifications → audit; UI → broadcast | `account_created` (audit · 4; `undo` = null) | `accountId` |",
+      "| `account.created` | Ledger · `createAccount` / `accounts.createManual` · B07, B08 | `accountId`, `walletId?`, `kind`, `classification`, `currency`, `manual` | Notifications → audit; UI → broadcast | `account_created` (audit · 4; `undo` = null) | `accountId` |",
+      "| `account.created` | Ledger · `createAccount` / `accounts.createManual` · B07, B08 | `accountId` | `walletId?` | Notifications → audit; UI → broadcast | `account_created` (audit · 4; `undo` = null) | `accountId` |",
     );
     expect(
       checkEventsCatalogued(withPlanted({ docs: { "docs/product/domain/events.md": shiftedMd } })),
