@@ -92,6 +92,7 @@ export async function openOwnerTestDb(databaseUrl?: string): Promise<OwnerTestDb
     );
   }
   let statementCount = 0;
+  let countingStatements = false;
   const client = postgres({
     host: connection.host,
     port: connection.port,
@@ -101,8 +102,10 @@ export async function openOwnerTestDb(databaseUrl?: string): Promise<OwnerTestDb
     max: 1,
     onnotice: () => {},
     connect_timeout: 5,
-    debug: () => {
-      statementCount += 1;
+    debug: (_connection, query) => {
+      if (!query.includes("pg_catalog.pg_type")) {
+        statementCount += 1;
+      }
     },
   });
   try {
@@ -139,9 +142,19 @@ export async function openOwnerTestDb(databaseUrl?: string): Promise<OwnerTestDb
   async function countStatements<T>(
     work: () => Promise<T>,
   ): Promise<{ readonly result: T; readonly statements: number }> {
-    const before = statementCount;
-    const result = await work();
-    return { result, statements: statementCount - before };
+    if (countingStatements) {
+      throw new Error(
+        "owner test helper: countStatements does not support concurrent or nested calls",
+      );
+    }
+    countingStatements = true;
+    try {
+      const before = statementCount;
+      const result = await work();
+      return { result, statements: statementCount - before };
+    } finally {
+      countingStatements = false;
+    }
   }
 
   async function seededPersonas(): Promise<SeededPersonas> {

@@ -68,6 +68,10 @@ describe("packages/db owner test helper", () => {
         await tx.execute(sql`select 2 as b`);
       });
       expect(two.statements).toBe(2);
+
+      await expect(
+        helper.countStatements(() => helper.countStatements(() => tx.execute(sql`select 1 as c`))),
+      ).rejects.toThrow(/concurrent or nested/);
     });
   });
 
