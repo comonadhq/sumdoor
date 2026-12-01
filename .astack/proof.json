@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B04/S4 production.yml release pipeline, staging-then-production hosted migration runner, and bundled Supabase Root CA TLS verification",
-  "base": "3d6c2c2b03a38b3029ba4830dd31c14710abff08",
+  "base": "3ed7578589a5a4ca6afcfac11c6220c464d077c2",
   "scope": [
     {
       "path": ".astack/proof.json",
@@ -164,13 +164,20 @@
           "path": "tooling/scripts/production-migrate.ts",
           "symbol": "ParsedMigrationList"
         }
+      },
+      {
+        "name": "MigrationComparison",
+        "link": {
+          "path": "tooling/scripts/production-migrate.ts",
+          "symbol": "MigrationComparison"
+        }
       }
     ],
     "arrows": [
       {
         "name": "compareMigrationVersions",
         "from": "ParsedMigrationList",
-        "to": "ParsedMigrationList",
+        "to": "MigrationComparison",
         "link": {
           "path": "tooling/scripts/production-migrate.ts",
           "symbol": "compareMigrationVersions"
@@ -227,7 +234,7 @@
   "abstraction": {
     "hides": "GitHub Actions job scheduling, Supabase CLI process invocation, ANSI/table output parsing, and TLS certificate loading paths.",
     "callersKnow": [
-      "production.yml runs on self-hosted runners, skips all work on docs-only pushes, gates on exact-tree check.yml status or parity fallback, migrates staging before production with read-back and role passwords, and deploys Trigger, Fly API, and the three Vercel apps in order before probing.",
+      "production.yml runs on ubuntu-latest runners, skips all work on docs-only pushes, gates on exact-tree check.yml status or parity fallback, migrates staging before production with read-back and role passwords, and deploys Trigger, Fly API, and the three Vercel apps in order before probing.",
       "production-migrate.ts refuses identical staging/production targets, symlinks or non-SQL migration files, and any read-back mismatch while redacting URLs and passwords from all error messages.",
       "createDatabase resolves verify-full and verify-ca to explicit ssl: { ca, rejectUnauthorized: true } using the bundled Supabase Root 2021 CA copied into the Fly API container image."
     ],

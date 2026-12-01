@@ -216,7 +216,7 @@ describe("[control:V-production-workflow] .github/workflows/production.yml contr
   const workflow = isRecord(parsed) ? parsed : {};
   const jobs = isRecord(workflow.jobs) ? workflow.jobs : {};
 
-  test("declares main push, migrate_pr dispatch, non-cancelling production concurrency, and self-hosted jobs", () => {
+  test("declares main push, migrate_pr dispatch, non-cancelling production concurrency, and ubuntu-latest jobs", () => {
     const on = isRecord(workflow.on) ? workflow.on : {};
     const push = isRecord(on.push) ? on.push : {};
     expect(push.branches).toEqual(["main"]);
@@ -242,7 +242,7 @@ describe("[control:V-production-workflow] .github/workflows/production.yml contr
     ]);
     for (const name of jobNames) {
       const job = jobs[name];
-      expect(isRecord(job) ? job["runs-on"] : undefined).toBe("self-hosted");
+      expect(isRecord(job) ? job["runs-on"] : undefined).toBe("ubuntu-latest");
     }
   });
 
@@ -336,7 +336,7 @@ describe("[control:V-production-workflow] .github/workflows/production.yml contr
     expect(matchKey("trigger", "apps/api/src/services/fx/jobs/daily.ts")).toBe(true);
   });
 
-  test("gates and migrate re-pin bun after supabase/setup-cli, gates stops supabase always(), Vercel jobs clean .vercel always(), and fly tomls have no release_command", () => {
+  test("gates and migrate re-pin bun after supabase/setup-cli, gates runs supabase test db, Vercel jobs clean .vercel always(), and fly tomls have no release_command", () => {
     for (const jobName of ["gates", "migrate"]) {
       const job = isRecord(jobs[jobName]) ? jobs[jobName] : {};
       const steps = Array.isArray(job.steps) ? job.steps.filter(isRecord) : [];
@@ -355,8 +355,7 @@ describe("[control:V-production-workflow] .github/workflows/production.yml contr
       expect(setupBunAfter).toBeGreaterThan(setupCli);
       if (jobName === "gates") {
         const last = steps[steps.length - 1];
-        expect(last?.name).toBe("supabase stop");
-        expect(String(last?.if ?? "")).toContain("always()");
+        expect(last?.name).toBe("supabase test db");
       }
     }
 

@@ -28,7 +28,7 @@ env:
 
 jobs:
   changes:
-    runs-on: self-hosted
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       is_migrate_pr: ${{ steps.resolve.outputs.is_migrate_pr }}
@@ -159,7 +159,7 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
   gates:
-    runs-on: self-hosted
+    runs-on: ubuntu-latest
     timeout-minutes: 25
     needs: [changes]
     permissions:
@@ -266,9 +266,7 @@ jobs:
       - name: supabase db start
         if: ${{ !cancelled() && steps.check_status.outputs.already_green == 'false' }}
         working-directory: packages/supabase
-        run: |
-          supabase stop --no-backup
-          supabase db start
+        run: supabase db start
       - name: supabase db reset
         if: ${{ !cancelled() && steps.check_status.outputs.already_green == 'false' }}
         working-directory: packages/supabase
@@ -321,15 +319,9 @@ jobs:
         if: ${{ !cancelled() && steps.check_status.outputs.already_green == 'false' }}
         working-directory: packages/supabase
         run: supabase test db
-      - name: supabase stop
-        if: ${{ always() && steps.check_status.outputs.already_green == 'false' }}
-        run: |
-          if [ -f packages/supabase/supabase/config.toml ] && command -v supabase >/dev/null; then
-            supabase stop --no-backup --workdir packages/supabase
-          fi
 
   migrate:
-    runs-on: self-hosted
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     needs: [changes, gates]
     environment: Production
@@ -439,7 +431,7 @@ jobs:
         run: bun --no-env-file tooling/scripts/production-migrate.ts
 
   deploy-trigger:
-    runs-on: self-hosted
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     needs: [changes, gates, migrate]
     environment: Production
@@ -466,7 +458,7 @@ jobs:
           bunx trigger.dev@4.8.10 deploy --env prod --skip-update-check --skip-telemetry
 
   deploy-api:
-    runs-on: self-hosted
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     needs: [changes, gates, migrate, deploy-trigger]
     environment: Production
@@ -487,7 +479,7 @@ jobs:
           --build-arg "NECH_BUILD_SHA=${GITHUB_SHA}" --yes
 
   deploy-dashboard:
-    runs-on: self-hosted
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     needs: [changes, gates, migrate, deploy-api]
     environment: Production
@@ -520,7 +512,7 @@ jobs:
         run: rm -rf .vercel apps/dashboard/.vercel apps/website/.vercel apps/docs/.vercel
 
   deploy-website:
-    runs-on: self-hosted
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     needs: [changes, gates, migrate, deploy-api]
     environment: Production
@@ -553,7 +545,7 @@ jobs:
         run: rm -rf .vercel apps/dashboard/.vercel apps/website/.vercel apps/docs/.vercel
 
   deploy-docs:
-    runs-on: self-hosted
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     needs: [changes, gates, migrate, deploy-api]
     environment: Production
@@ -586,7 +578,7 @@ jobs:
         run: rm -rf .vercel apps/dashboard/.vercel apps/website/.vercel apps/docs/.vercel
 
   probe:
-    runs-on: self-hosted
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     needs:
       - changes
