@@ -255,7 +255,7 @@ describe("packages/db/src/queries/transactions.ts", () => {
     });
   });
 
-  test("[control:B07-S5-TRANSACTIONS-LIST] applies all nine filters, hides merged/superseded/removed rows while keeping excluded rows, and rejects 2^53 amount bounds", async () => {
+  test("[control:B07-S5-TRANSACTIONS-FILTERS] applies all nine filters, hides merged/superseded/removed rows while keeping excluded rows, and rejects 2^53 amount bounds", async () => {
     await helper.withRolledBackRole({ role: "sumdoor_service" }, async (tx) => {
       const gbp = await seedWalletAndAccount(tx, personas.owner.spaceId, "Filter GBP", "GBP");
       const eur = await seedWalletAndAccount(tx, personas.owner.spaceId, "Filter EUR", "EUR");

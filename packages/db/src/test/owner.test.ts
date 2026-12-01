@@ -17,7 +17,7 @@ afterAll(async () => {
 });
 
 describe("packages/db owner test helper", () => {
-  test("rewrites loopback DATABASE_URL to postgres owner login and refuses non-loopback hosts", () => {
+  test("[control:B07-S5-OWNER-HELPER] rewrites loopback DATABASE_URL to postgres owner login and refuses non-loopback hosts", () => {
     expect(
       deriveOwnerDatabaseUrl("postgresql://sumdoor_api:sumdoor_api@127.0.0.1:57022/postgres"),
     ).toBe("postgresql://postgres:postgres@127.0.0.1:57022/postgres");
