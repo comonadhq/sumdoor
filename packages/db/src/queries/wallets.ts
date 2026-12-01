@@ -41,7 +41,7 @@ export type CreateWalletResult = {
 
 export type UpdateWalletResult = {
   readonly wallet: WalletRow;
-  readonly events: readonly [DomainEvent];
+  readonly events: readonly [] | readonly [DomainEvent];
 };
 
 const UPDATABLE_WALLET_KEY_MAP = {
@@ -129,7 +129,7 @@ export async function createWallet(
   return { wallet: created, events: [event] };
 }
 
-/** Renames one Wallet of a Space under a row lock and returns its reversible `wallet.updated` event. */
+/** Renames one Wallet of a Space under a row lock and returns its reversible `wallet.updated` event when the name changes. */
 export async function updateWallet(
   db: Db,
   spaceId: string,
@@ -164,6 +164,9 @@ export async function updateWallet(
       .limit(1);
     if (existing === undefined) {
       return null;
+    }
+    if (validName === existing.name) {
+      return { wallet: existing, events: [] };
     }
     const [updated] = await tx
       .update(wallets)

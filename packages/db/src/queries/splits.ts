@@ -47,7 +47,7 @@ export type ReplaceTransactionSplitInput = {
 
 export type ReplaceTransactionSplitsResult = {
   readonly splits: readonly TransactionSplitRow[];
-  readonly events: readonly DomainEvent[];
+  readonly events: readonly [] | readonly [DomainEvent];
 };
 
 type ValidatedSplitItem = {
@@ -222,7 +222,47 @@ function toSplitSnapshot(row: TransactionSplitRow): TransactionSplitSnapshot {
   };
 }
 
-/** Atomically replaces a visible Transaction's Split set, returning its reversible `transaction.updated` event. */
+function compareSplitId(a: { readonly id: string }, b: { readonly id: string }): number {
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+}
+
+function isUnchangedSplitSet(
+  existing: readonly TransactionSplitRow[],
+  validated: readonly ValidatedSplitItem[],
+  parentCurrency: string,
+): boolean {
+  if (existing.length !== validated.length) {
+    return false;
+  }
+  const withIds: Array<ValidatedSplitItem & { readonly id: string }> = [];
+  for (const item of validated) {
+    if (item.id === undefined) {
+      return false;
+    }
+    withIds.push({ ...item, id: item.id });
+  }
+  withIds.sort(compareSplitId);
+  for (let i = 0; i < existing.length; i += 1) {
+    const prev = existing[i];
+    const next = withIds[i];
+    if (prev === undefined || next === undefined) {
+      return false;
+    }
+    if (
+      prev.id !== next.id ||
+      prev.amountMinor !== next.amountMinor ||
+      prev.currency !== parentCurrency ||
+      prev.categoryId !== next.categoryId ||
+      prev.flowType !== next.flowType ||
+      prev.note !== next.note
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/** Atomically replaces a visible Transaction's Split set, returning its reversible `transaction.updated` event when splits change or `events: []` on a no-op (null when hidden or absent). */
 export async function replaceTransactionSplits(
   db: Db,
   spaceId: string,
@@ -292,27 +332,25 @@ export async function replaceTransactionSplits(
       }
     }
 
+    const splitsPredicate = combineAnd([
+      eq(transactionSplits.spaceId, validSpaceId),
+      eq(transactionSplits.transactionId, validTransactionId),
+    ]);
     const existingSplits = await tx
       .select()
       .from(transactionSplits)
-      .where(
-        combineAnd([
-          eq(transactionSplits.spaceId, validSpaceId),
-          eq(transactionSplits.transactionId, validTransactionId),
-        ]),
-      )
+      .where(splitsPredicate)
       .orderBy(asc(transactionSplits.id));
 
-    await tx
-      .delete(transactionSplits)
-      .where(
-        combineAnd([
-          eq(transactionSplits.spaceId, validSpaceId),
-          eq(transactionSplits.transactionId, validTransactionId),
-        ]),
-      );
+    if (validated.length === 0 && existingSplits.length === 0) {
+      return { splits: [], events: [] };
+    }
+    if (validated.length > 0 && isUnchangedSplitSet(existingSplits, validated, parent.currency)) {
+      return { splits: existingSplits, events: [] };
+    }
 
-    const beforeSnapshots = existingSplits.map(toSplitSnapshot);
+    const deletedSplits = await tx.delete(transactionSplits).where(splitsPredicate).returning();
+    const beforeSnapshots = [...deletedSplits].sort(compareSplitId).map(toSplitSnapshot);
 
     if (validated.length === 0) {
       if (beforeSnapshots.length === 0) {
@@ -346,7 +384,7 @@ export async function replaceTransactionSplits(
       )
       .returning();
 
-    const sorted = [...inserted].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    const sorted = [...inserted].sort(compareSplitId);
     const afterSnapshots = sorted.map(toSplitSnapshot);
     const event = buildTransactionUpdatedEvent({
       transactionId: validTransactionId,

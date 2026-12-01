@@ -187,6 +187,32 @@ describe("I1_splits_sum_to_parent", () => {
         expect(persistedInitial.map((row) => row.id)).toEqual([splitIdLow, splitIdHigh]);
         expect(persistedInitial.some((row) => row.categoryId === globalCat.id)).toBe(true);
 
+        const identicalSplitsRes = await replaceTransactionSplits(
+          tx,
+          personas.owner.spaceId,
+          transactionId,
+          [
+            {
+              id: splitIdLow,
+              amountMinor: -4_000,
+              currency: "GBP",
+              categoryId: globalCat.id,
+              flowType: "discretionary_irregular",
+              note: "Household",
+            },
+            {
+              id: splitIdHigh,
+              amountMinor: -6_000,
+              currency: "GBP",
+              categoryId: ownCat.id,
+              flowType: "essential_regular",
+              note: "Food",
+            },
+          ],
+        );
+        expect(identicalSplitsRes?.events).toEqual([]);
+        expect(identicalSplitsRes?.splits.map((row) => row.id)).toEqual([splitIdLow, splitIdHigh]);
+
         await expect(
           replaceTransactionSplits(tx, personas.owner.spaceId, transactionId, [
             { id: splitIdLow, amountMinor: -5_000 },

@@ -74,6 +74,10 @@ describe("packages/db/src/queries/wallets.ts", () => {
             },
           },
         ]);
+        const walletNoop = await updateWallet(tx, personas.owner.spaceId, wZ.id, {
+          name: "Wise Multi-Currency",
+        });
+        expect(walletNoop?.events).toEqual([]);
         expect(
           await updateWallet(tx, personas.owner.spaceId, "44444444-4444-4444-8444-444444444444", {
             name: "Missing",

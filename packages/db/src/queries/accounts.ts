@@ -65,17 +65,17 @@ export type CreateAccountResult = {
 
 export type UpdateAccountResult = {
   readonly account: AccountRow;
-  readonly events: readonly [DomainEvent];
+  readonly events: readonly [] | readonly [DomainEvent];
 };
 
-const UPDATABLE_ACCOUNT_KEY_MAP = {
-  name: true,
-  walletId: true,
-  kind: true,
-  classification: true,
-  enabled: true,
-} as const satisfies Record<keyof UpdateAccountPatch, true>;
-const UPDATABLE_ACCOUNT_KEYS = new Set<string>(Object.keys(UPDATABLE_ACCOUNT_KEY_MAP));
+const PATCH_KEY_TO_COLUMN = {
+  name: "name",
+  walletId: "wallet_id",
+  kind: "kind",
+  classification: "classification",
+  enabled: "enabled",
+} as const satisfies Record<keyof UpdateAccountPatch, string>;
+const UPDATABLE_ACCOUNT_KEYS = new Set<string>(Object.keys(PATCH_KEY_TO_COLUMN));
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -308,7 +308,7 @@ export async function createAccount(
   });
 }
 
-/** Updates name, walletId, kind, classification, or enabled on one Account under a row lock and returns its reversible `account.updated` event (I12). */
+/** Updates name, walletId, kind, classification, or enabled on one Account under a row lock and returns its reversible `account.updated` event when a value changes (I12). */
 export async function updateAccount(
   db: Db,
   spaceId: string,
@@ -336,7 +336,7 @@ export async function updateAccount(
     classification?: AccountClassification;
     enabled?: boolean;
   } = {};
-  const changedFields: string[] = [];
+  let requestedFieldCount = 0;
 
   if (patch.name !== undefined) {
     if (typeof patch.name !== "string" || !NON_BLANK_PATTERN.test(patch.name)) {
@@ -346,30 +346,30 @@ export async function updateAccount(
       );
     }
     updates.name = patch.name;
-    changedFields.push("name");
+    requestedFieldCount += 1;
   }
   if (patch.walletId !== undefined) {
     updates.walletId =
       patch.walletId === null ? null : assertUuid(patch.walletId, "invalid_wallet_id", "walletId");
-    changedFields.push("wallet_id");
+    requestedFieldCount += 1;
   }
   if (patch.kind !== undefined) {
     updates.kind = assertAccountKind(patch.kind, "invalid_patch");
-    changedFields.push("kind");
+    requestedFieldCount += 1;
   }
   if (patch.classification !== undefined) {
     updates.classification = assertAccountClassification(patch.classification, "invalid_patch");
-    changedFields.push("classification");
+    requestedFieldCount += 1;
   }
   if (patch.enabled !== undefined) {
     if (typeof patch.enabled !== "boolean") {
       throw new AccountsQueryError("invalid_patch", "accounts query: enabled must be a boolean");
     }
     updates.enabled = patch.enabled;
-    changedFields.push("enabled");
+    requestedFieldCount += 1;
   }
 
-  if (changedFields.length === 0) {
+  if (requestedFieldCount === 0) {
     throw new AccountsQueryError(
       "invalid_patch",
       "accounts query: patch must specify at least one updatable field",
@@ -393,32 +393,70 @@ export async function updateAccount(
     if (existing === undefined) {
       return null;
     }
-    const [updated] = await tx.update(accounts).set(updates).where(predicate).returning();
+
+    const effectiveUpdates: {
+      name?: string;
+      walletId?: string | null;
+      kind?: AccountKind;
+      classification?: AccountClassification;
+      enabled?: boolean;
+    } = {};
+    const changedFields: string[] = [];
+
+    if (updates.name !== undefined && updates.name !== existing.name) {
+      effectiveUpdates.name = updates.name;
+      changedFields.push(PATCH_KEY_TO_COLUMN.name);
+    }
+    if (updates.walletId !== undefined && updates.walletId !== existing.walletId) {
+      effectiveUpdates.walletId = updates.walletId;
+      changedFields.push(PATCH_KEY_TO_COLUMN.walletId);
+    }
+    if (updates.kind !== undefined && updates.kind !== existing.kind) {
+      effectiveUpdates.kind = updates.kind;
+      changedFields.push(PATCH_KEY_TO_COLUMN.kind);
+    }
+    if (
+      updates.classification !== undefined &&
+      updates.classification !== existing.classification
+    ) {
+      effectiveUpdates.classification = updates.classification;
+      changedFields.push(PATCH_KEY_TO_COLUMN.classification);
+    }
+    if (updates.enabled !== undefined && updates.enabled !== existing.enabled) {
+      effectiveUpdates.enabled = updates.enabled;
+      changedFields.push(PATCH_KEY_TO_COLUMN.enabled);
+    }
+
+    if (changedFields.length === 0) {
+      return { account: existing, events: [] };
+    }
+
+    const [updated] = await tx.update(accounts).set(effectiveUpdates).where(predicate).returning();
     if (updated === undefined) {
       throw new Error("accounts query: expected updated account row");
     }
 
     const before: Record<string, JsonValue> = {};
     const after: Record<string, JsonValue> = {};
-    if (updates.name !== undefined) {
-      before.name = existing.name;
-      after.name = updated.name;
+    if (effectiveUpdates.name !== undefined) {
+      before[PATCH_KEY_TO_COLUMN.name] = existing.name;
+      after[PATCH_KEY_TO_COLUMN.name] = updated.name;
     }
-    if (updates.walletId !== undefined) {
-      before.wallet_id = existing.walletId;
-      after.wallet_id = updated.walletId;
+    if (effectiveUpdates.walletId !== undefined) {
+      before[PATCH_KEY_TO_COLUMN.walletId] = existing.walletId;
+      after[PATCH_KEY_TO_COLUMN.walletId] = updated.walletId;
     }
-    if (updates.kind !== undefined) {
-      before.kind = existing.kind;
-      after.kind = updated.kind;
+    if (effectiveUpdates.kind !== undefined) {
+      before[PATCH_KEY_TO_COLUMN.kind] = existing.kind;
+      after[PATCH_KEY_TO_COLUMN.kind] = updated.kind;
     }
-    if (updates.classification !== undefined) {
-      before.classification = existing.classification;
-      after.classification = updated.classification;
+    if (effectiveUpdates.classification !== undefined) {
+      before[PATCH_KEY_TO_COLUMN.classification] = existing.classification;
+      after[PATCH_KEY_TO_COLUMN.classification] = updated.classification;
     }
-    if (updates.enabled !== undefined) {
-      before.enabled = existing.enabled;
-      after.enabled = updated.enabled;
+    if (effectiveUpdates.enabled !== undefined) {
+      before[PATCH_KEY_TO_COLUMN.enabled] = existing.enabled;
+      after[PATCH_KEY_TO_COLUMN.enabled] = updated.enabled;
     }
     const beforeSnapshot: JsonObject = before;
     const afterSnapshot: JsonObject = after;

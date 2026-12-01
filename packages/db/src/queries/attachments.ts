@@ -462,8 +462,15 @@ export async function deleteAttachment(
       return { outcome: "done", result: null };
     });
 
-    if (attemptResult.outcome === "done") {
-      return attemptResult.result;
+    switch (attemptResult.outcome) {
+      case "done":
+        return attemptResult.result;
+      case "retry":
+        break;
+      default: {
+        const exhaustive: never = attemptResult;
+        return exhaustive;
+      }
     }
   }
 

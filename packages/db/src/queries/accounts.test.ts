@@ -250,6 +250,31 @@ describe("packages/db/src/queries/accounts.ts", () => {
           },
         ]);
 
+        const noopAccountRes = await updateAccount(tx, personas.owner.spaceId, createdZ.id, {
+          name: "Zeta Updated",
+          enabled: false,
+        });
+        expect(noopAccountRes?.events).toEqual([]);
+
+        const partialAccountRes = await updateAccount(tx, personas.owner.spaceId, createdZ.id, {
+          name: "Zeta Updated",
+          enabled: true,
+        });
+        expect(partialAccountRes?.events).toEqual([
+          {
+            event: "account.updated",
+            keyParts: [createdZ.id],
+            payload: { accountId: createdZ.id, fields: ["enabled"] },
+            undo: {
+              op: "account.update",
+              accountId: createdZ.id,
+              before: { enabled: false },
+              after: { enabled: true },
+            },
+          },
+        ]);
+        await updateAccount(tx, personas.owner.spaceId, createdZ.id, { enabled: false });
+
         const { account: createdB } = await createAccount(tx, personas.owner.spaceId, {
           name: "beta Checking",
           kind: "checking",

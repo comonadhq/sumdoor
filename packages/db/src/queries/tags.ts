@@ -26,15 +26,21 @@ export class TagsQueryError extends RangeError {
 
 export type TagRow = typeof tags.$inferSelect;
 
-export type FindOrCreateTagResult = {
-  readonly tag: TagRow;
-  readonly created: boolean;
-  readonly events: readonly DomainEvent[];
-};
+export type FindOrCreateTagResult =
+  | {
+      readonly tag: TagRow;
+      readonly created: true;
+      readonly events: readonly [DomainEvent];
+    }
+  | {
+      readonly tag: TagRow;
+      readonly created: false;
+      readonly events: readonly [];
+    };
 
 export type SetTransactionTagsResult = {
   readonly tags: readonly TagRow[];
-  readonly events: readonly DomainEvent[];
+  readonly events: readonly [] | readonly [DomainEvent];
 };
 
 export type TransactionTagLink = {
@@ -279,7 +285,18 @@ export async function listTagsForTransaction(
     .orderBy(sql`lower(${tags.name}) asc`, asc(tags.id));
 }
 
-/** Replaces a visible Transaction's complete Tag set atomically and returns its reversible `transaction.updated` event. */
+function requireLockedFields(
+  lockedFieldsById: ReadonlyMap<string, readonly string[]>,
+  transactionId: string,
+): readonly string[] {
+  const locked = lockedFieldsById.get(transactionId);
+  if (locked === undefined) {
+    throw new Error(`tags query: missing locked_fields for locked transaction ${transactionId}`);
+  }
+  return locked;
+}
+
+/** Replaces a visible Transaction's complete Tag set atomically, returning its reversible `transaction.updated` event when tags change or `events: []` on a no-op (null when hidden or absent). */
 export async function setTransactionTags(
   db: Db,
   spaceId: string,
@@ -315,8 +332,9 @@ export async function setTransactionTags(
     const toRemove = [...existingSet].filter((id) => !desiredSet.has(id));
     const toAdd = uniqueTagIds.filter((id) => !existingSet.has(id));
 
+    let actuallyRemoved: readonly string[] = [];
     if (toRemove.length > 0) {
-      await tx
+      const deletedRows = await tx
         .delete(transactionTags)
         .where(
           combineAnd([
@@ -324,11 +342,14 @@ export async function setTransactionTags(
             eq(transactionTags.transactionId, validTransactionId),
             inArray(transactionTags.tagId, toRemove),
           ]),
-        );
+        )
+        .returning({ tagId: transactionTags.tagId });
+      actuallyRemoved = deletedRows.map((row) => row.tagId);
     }
 
+    let actuallyAdded: readonly string[] = [];
     if (toAdd.length > 0) {
-      await tx
+      const insertedRows = await tx
         .insert(transactionTags)
         .values(
           toAdd.map((tagId) => ({
@@ -339,20 +360,27 @@ export async function setTransactionTags(
         )
         .onConflictDoNothing({
           target: [transactionTags.spaceId, transactionTags.transactionId, transactionTags.tagId],
-        });
+        })
+        .returning({ tagId: transactionTags.tagId });
+      actuallyAdded = insertedRows.map((row) => row.tagId);
     }
 
     const listed = await listTagsForTransaction(tx, validSpaceId, validTransactionId);
-    if (toRemove.length === 0 && toAdd.length === 0) {
+    if (actuallyRemoved.length === 0 && actuallyAdded.length === 0) {
       return { tags: listed, events: [] };
     }
 
-    const beforeTagIds = [...existingSet].sort();
-    const afterTagIds = [...uniqueTagIds].sort();
+    const afterTagIds = listed.map((row) => row.id).sort();
+    const addedSet = new Set(actuallyAdded);
+    const beforeSet = new Set(afterTagIds.filter((id) => !addedSet.has(id)));
+    for (const id of actuallyRemoved) {
+      beforeSet.add(id);
+    }
+    const beforeTagIds = [...beforeSet].sort();
     const event = buildTransactionUpdatedEvent({
       transactionId: validTransactionId,
       diff: [{ field: "tags", old: beforeTagIds, new: afterTagIds }],
-      lockedFields: lockedFieldsById.get(validTransactionId) ?? [],
+      lockedFields: requireLockedFields(lockedFieldsById, validTransactionId),
       undo: {
         transactionId: validTransactionId,
         tags: { op: "set", before: beforeTagIds, after: afterTagIds },
@@ -455,10 +483,13 @@ export async function addTransactionTags(
     }
 
     const addedPairs = [...inserted].sort(compareTagLinks);
-    const updatedTransactionIds = uniqueTransactionIds.filter((id) => addedByTxn.has(id));
+    const updatedTransactionIds: string[] = [];
     const events: DomainEvent[] = [];
-    for (const txnId of updatedTransactionIds) {
-      const addedTagIds = [...(addedByTxn.get(txnId) ?? [])].sort();
+    for (const txnId of uniqueTransactionIds) {
+      const addedList = addedByTxn.get(txnId);
+      if (addedList === undefined || addedList.length === 0) continue;
+      updatedTransactionIds.push(txnId);
+      const addedTagIds = [...addedList].sort();
       const beforeSet = beforeByTxn.get(txnId) ?? new Set<string>();
       const beforeTagIds = [...beforeSet].sort();
       const afterTagIds = [...new Set([...beforeSet, ...addedTagIds])].sort();
@@ -466,7 +497,7 @@ export async function addTransactionTags(
         buildTransactionUpdatedEvent({
           transactionId: txnId,
           diff: [{ field: "tags", old: beforeTagIds, new: afterTagIds }],
-          lockedFields: lockedFieldsById.get(txnId) ?? [],
+          lockedFields: requireLockedFields(lockedFieldsById, txnId),
           undo: {
             transactionId: txnId,
             tags: { op: "detach", tagIds: addedTagIds },
@@ -574,18 +605,22 @@ export async function removeTransactionTags(
     }
 
     const removedPairs = [...deleted].sort(compareTagLinks);
-    const updatedTransactionIds = uniqueTransactionIds.filter((id) => removedByTxn.has(id));
+    const updatedTransactionIds: string[] = [];
     const events: DomainEvent[] = [];
-    for (const txnId of updatedTransactionIds) {
-      const removedTagIds = [...(removedByTxn.get(txnId) ?? [])].sort();
+    for (const txnId of uniqueTransactionIds) {
+      const removedList = removedByTxn.get(txnId);
+      if (removedList === undefined || removedList.length === 0) continue;
+      updatedTransactionIds.push(txnId);
+      const removedTagIds = [...removedList].sort();
       const removedSet = new Set(removedTagIds);
-      const beforeTagIds = [...(beforeByTxn.get(txnId) ?? new Set<string>())].sort();
+      const beforeSet = new Set([...(beforeByTxn.get(txnId) ?? []), ...removedTagIds]);
+      const beforeTagIds = [...beforeSet].sort();
       const afterTagIds = beforeTagIds.filter((id) => !removedSet.has(id));
       events.push(
         buildTransactionUpdatedEvent({
           transactionId: txnId,
           diff: [{ field: "tags", old: beforeTagIds, new: afterTagIds }],
-          lockedFields: lockedFieldsById.get(txnId) ?? [],
+          lockedFields: requireLockedFields(lockedFieldsById, txnId),
           undo: {
             transactionId: txnId,
             tags: { op: "attach", tagIds: removedTagIds },
