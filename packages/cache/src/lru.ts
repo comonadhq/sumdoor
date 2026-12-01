@@ -33,3 +33,5 @@ export function createLruCache<K, V>(options: LruOptions): Cache<K, V> {
     },
   };
 }
+
+export const LRU_PROBE_VERSION = 1;
