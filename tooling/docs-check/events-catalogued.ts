@@ -10,9 +10,14 @@ const EVENTS_DOC = "docs/product/domain/events.md";
 const CONTEXT_MAP = "docs/product/domain/context-map.md";
 const VOCABULARIES_FILE = "packages/db/src/vocabularies.ts";
 const VOCABULARIES_MODULE = "packages/db/src/vocabularies";
+const DB_ROOT_MODULE = "packages/db/src";
 const DB_EVENTS_MODULE = "packages/db/src/queries/events";
 const NOTIFICATIONS_EVENTS_MODULE = "apps/api/src/services/notifications/events";
 const NOTIFICATIONS_REGISTRY_MODULE = "apps/api/src/services/notifications/registry";
+
+const NOTIFICATIONS_CALLEES = ["registerActivityEvents", "emit", "emitNotice"] as const;
+type NotificationsCalleeKind = (typeof NOTIFICATIONS_CALLEES)[number];
+const NOTIFICATIONS_CALLEE_SET = new Set<string>(NOTIFICATIONS_CALLEES);
 
 const ACTIVITY_TUPLE_NAME = /^(?:LANE_[A-Z]|SPINE)_ACTIVITY_TYPES$/;
 const EVENT_NAME_PATTERN = /^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$/;
@@ -44,8 +49,6 @@ type ImportBinding =
   | { readonly kind: "namespace"; readonly source: string }
   | { readonly kind: "default"; readonly source: string };
 
-type NotificationsCalleeKind = "registerActivityEvents" | "emit" | "emitNotice";
-
 type VocabularyTupleRef = {
   readonly name: string;
   readonly values: ReadonlySet<string>;
@@ -58,7 +61,7 @@ type ScopeBinding =
   | {
       readonly kind: "destructured";
       readonly sourceExpr: unknown;
-      readonly prop: string;
+      readonly path: readonly [string, ...string[]];
       readonly scope: ScopeFrame;
     }
   | { readonly kind: "mutable"; readonly initExpr: unknown; readonly scope: ScopeFrame }
@@ -70,19 +73,23 @@ type ScopeFrame = {
   readonly bindings: Map<string, ScopeBinding>;
 };
 
+type ExportTarget =
+  | { readonly kind: "symbol"; readonly target: string; readonly imported: string }
+  | { readonly kind: "namespace"; readonly target: string };
+
 type ModuleExports = {
-  readonly namedReexports: Map<string, { readonly target: string; readonly imported: string }>;
+  readonly namedReexports: Map<string, ExportTarget>;
   readonly starReexports: string[];
 };
 
-type CanonicalRef = {
-  readonly module: string;
-  readonly exported: string;
-};
+type CanonicalRef =
+  | { readonly kind: "symbol"; readonly module: string; readonly exported: string }
+  | { readonly kind: "namespace"; readonly module: string };
 
 type ObjectPropertyLookup =
   | { readonly kind: "static"; readonly value: unknown; readonly scope: ScopeFrame }
   | { readonly kind: "dynamic" }
+  | { readonly kind: "opaque_absent" }
   | { readonly kind: "absent" };
 
 type ScopedValue = {
@@ -124,6 +131,13 @@ function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
 
 function isAstNode(value: unknown): value is AstNode {
   return isRecord(value) && typeof value.type === "string";
+}
+
+function asNotificationsCallee(name: string): NotificationsCalleeKind | null {
+  for (const callee of NOTIFICATIONS_CALLEES) {
+    if (callee === name) return callee;
+  }
+  return null;
 }
 
 function unwrapExpression(node: unknown): unknown {
@@ -214,10 +228,14 @@ function parseSource(file: string, content: string): ReturnType<typeof parseSync
 }
 
 function stripTsExtension(modulePath: string): string {
-  return modulePath.replace(/\.(?:[mc]?[jt]s|[jt]sx)$/, "").replace(/\/index$/, "");
+  return modulePath
+    .replace(/\/+$/, "")
+    .replace(/\.(?:[mc]?[jt]s|[jt]sx)$/, "")
+    .replace(/\/index$/, "");
 }
 
 function resolveImportTarget(fromFile: string, specifier: string): string {
+  if (specifier === "@sumdoor/db") return DB_ROOT_MODULE;
   if (specifier === "@sumdoor/db/vocabularies") return VOCABULARIES_MODULE;
   if (specifier === "@sumdoor/db/queries/events") return DB_EVENTS_MODULE;
   if (!specifier.startsWith(".")) return specifier;
@@ -232,6 +250,25 @@ function isCanonicalModule(modulePath: string): boolean {
     modulePath === VOCABULARIES_MODULE ||
     modulePath === DB_EVENTS_MODULE
   );
+}
+
+function isCanonicalExport(
+  modulePath: string,
+  exportName: string,
+  vocabTuples: ReadonlyMap<string, ReadonlySet<string>>,
+): boolean {
+  switch (modulePath) {
+    case NOTIFICATIONS_EVENTS_MODULE:
+      return NOTIFICATIONS_CALLEE_SET.has(exportName);
+    case NOTIFICATIONS_REGISTRY_MODULE:
+      return exportName === "defaultActivityRegistry";
+    case VOCABULARIES_MODULE:
+      return vocabTuples.has(exportName);
+    case DB_EVENTS_MODULE:
+      return exportName === "joinTransactionUpdatedEvents";
+    default:
+      return false;
+  }
 }
 
 function parseEventsCatalogue(text: string): {
@@ -428,32 +465,128 @@ function collectModuleImports(
   return bindings;
 }
 
+function importBindingToExportTarget(imp: ImportBinding): ExportTarget {
+  switch (imp.kind) {
+    case "named":
+      return { kind: "symbol", target: imp.source, imported: imp.imported };
+    case "namespace":
+      return { kind: "namespace", target: imp.source };
+    case "default":
+      return { kind: "symbol", target: imp.source, imported: "default" };
+    default: {
+      const exhaustive: never = imp;
+      throw new Error(`unexpected import binding: ${String(exhaustive)}`);
+    }
+  }
+}
+
+function resolveLocalExportTarget(
+  expr: unknown,
+  localTargets: ReadonlyMap<string, ExportTarget>,
+): ExportTarget | null {
+  const unwrapped = unwrapExpression(expr);
+  const ident = identifierName(unwrapped);
+  if (ident !== null) {
+    return localTargets.get(ident) ?? null;
+  }
+  if (isAstNode(unwrapped) && unwrapped.type === "MemberExpression") {
+    const prop = propertyName(unwrapped.property, unwrapped.computed === true);
+    if (prop === null) return null;
+    const base = resolveLocalExportTarget(unwrapped.object, localTargets);
+    if (base !== null && base.kind === "namespace") {
+      return { kind: "symbol", target: base.target, imported: prop };
+    }
+  }
+  return null;
+}
+
 function collectModuleExports(
   fromFile: string,
   program: unknown,
   imports: ReadonlyMap<string, ImportBinding>,
 ): ModuleExports {
-  const namedReexports = new Map<string, { readonly target: string; readonly imported: string }>();
+  const namedReexports = new Map<string, ExportTarget>();
   const starReexports: string[] = [];
   if (!isAstNode(program) || !Array.isArray(program.body)) {
     return { namedReexports, starReexports };
   }
 
+  const localTargets = new Map<string, ExportTarget>();
+  for (const [localName, imp] of imports) {
+    localTargets.set(localName, importBindingToExportTarget(imp));
+  }
+
+  const recordVarDeclarators = (decl: AstNode, isExported: boolean): void => {
+    if (!Array.isArray(decl.declarations)) return;
+    for (const item of decl.declarations) {
+      if (!isAstNode(item) || item.type !== "VariableDeclarator") continue;
+      const target = resolveLocalExportTarget(item.init, localTargets);
+      if (target === null) continue;
+      const name = identifierName(item.id);
+      if (name !== null) {
+        localTargets.set(name, target);
+        if (isExported) {
+          namedReexports.set(name, target);
+        }
+      } else if (
+        target.kind === "namespace" &&
+        isAstNode(item.id) &&
+        item.id.type === "ObjectPattern" &&
+        Array.isArray(item.id.properties)
+      ) {
+        for (const prop of item.id.properties) {
+          if (!isAstNode(prop) || prop.type !== "Property") continue;
+          const propKey = propertyName(prop.key, prop.computed === true);
+          const localVal =
+            isAstNode(prop.value) && prop.value.type === "AssignmentPattern"
+              ? identifierName(prop.value.left)
+              : identifierName(prop.value);
+          if (propKey !== null && localVal !== null) {
+            const memberTarget: ExportTarget = {
+              kind: "symbol",
+              target: target.target,
+              imported: propKey,
+            };
+            localTargets.set(localVal, memberTarget);
+            if (isExported) {
+              namedReexports.set(localVal, memberTarget);
+            }
+          }
+        }
+      }
+    }
+  };
+
   for (const stmt of program.body) {
     if (!isAstNode(stmt)) continue;
+    if (stmt.type === "VariableDeclaration") {
+      recordVarDeclarators(stmt, false);
+      continue;
+    }
     if (stmt.type === "ExportAllDeclaration" && stmt.exportKind !== "type") {
       const rawSource = stringLiteralValue(stmt.source);
       if (rawSource === null) continue;
       const target = resolveImportTarget(fromFile, rawSource);
       const exported = identifierName(stmt.exported) ?? stringLiteralValue(stmt.exported);
       if (exported !== null) {
-        namedReexports.set(exported, { target, imported: "*" });
+        namedReexports.set(exported, { kind: "namespace", target });
       } else {
         starReexports.push(target);
       }
       continue;
     }
+    if (stmt.type === "ExportDefaultDeclaration") {
+      const target = resolveLocalExportTarget(stmt.declaration, localTargets);
+      if (target !== null) {
+        namedReexports.set("default", target);
+      }
+      continue;
+    }
     if (stmt.type === "ExportNamedDeclaration" && stmt.exportKind !== "type") {
+      if (isAstNode(stmt.declaration) && stmt.declaration.type === "VariableDeclaration") {
+        recordVarDeclarators(stmt.declaration, true);
+        continue;
+      }
       const rawSource = stringLiteralValue(stmt.source);
       if (rawSource !== null && Array.isArray(stmt.specifiers)) {
         const target = resolveImportTarget(fromFile, rawSource);
@@ -462,7 +595,7 @@ function collectModuleExports(
           const local = identifierName(spec.local) ?? stringLiteralValue(spec.local);
           const exported = identifierName(spec.exported) ?? stringLiteralValue(spec.exported);
           if (local !== null && exported !== null) {
-            namedReexports.set(exported, { target, imported: local });
+            namedReexports.set(exported, { kind: "symbol", target, imported: local });
           }
         }
       } else if (rawSource === null && Array.isArray(stmt.specifiers)) {
@@ -471,22 +604,9 @@ function collectModuleExports(
           const local = identifierName(spec.local);
           const exported = identifierName(spec.exported) ?? stringLiteralValue(spec.exported);
           if (local === null || exported === null) continue;
-          const imp = imports.get(local);
-          if (imp === undefined) continue;
-          switch (imp.kind) {
-            case "named":
-              namedReexports.set(exported, { target: imp.source, imported: imp.imported });
-              break;
-            case "namespace":
-              namedReexports.set(exported, { target: imp.source, imported: "*" });
-              break;
-            case "default":
-              namedReexports.set(exported, { target: imp.source, imported: "default" });
-              break;
-            default: {
-              const exhaustive: never = imp;
-              throw new Error(`unexpected import binding: ${String(exhaustive)}`);
-            }
+          const target = localTargets.get(local);
+          if (target !== undefined) {
+            namedReexports.set(exported, target);
           }
         }
       }
@@ -499,10 +619,13 @@ function resolveCanonicalSymbol(
   modulePath: string,
   exportName: string,
   exportGraph: ReadonlyMap<string, ModuleExports>,
+  vocabTuples: ReadonlyMap<string, ReadonlySet<string>>,
   visited = new Set<string>(),
 ): CanonicalRef | null {
   if (isCanonicalModule(modulePath)) {
-    return { module: modulePath, exported: exportName };
+    return isCanonicalExport(modulePath, exportName, vocabTuples)
+      ? { kind: "symbol", module: modulePath, exported: exportName }
+      : null;
   }
   const visitKey = `${modulePath}\u001f${exportName}`;
   if (visited.has(visitKey)) return null;
@@ -514,13 +637,31 @@ function resolveCanonicalSymbol(
 
   const direct = info.namedReexports.get(exportName);
   if (direct !== undefined) {
-    if (direct.imported === "*") {
-      return { module: direct.target, exported: "*" };
+    switch (direct.kind) {
+      case "namespace":
+        return { kind: "namespace", module: direct.target };
+      case "symbol":
+        return resolveCanonicalSymbol(
+          direct.target,
+          direct.imported,
+          exportGraph,
+          vocabTuples,
+          nextVisited,
+        );
+      default: {
+        const exhaustive: never = direct;
+        throw new Error(`unexpected export target: ${String(exhaustive)}`);
+      }
     }
-    return resolveCanonicalSymbol(direct.target, direct.imported, exportGraph, nextVisited);
   }
   for (const starTarget of info.starReexports) {
-    const resolved = resolveCanonicalSymbol(starTarget, exportName, exportGraph, nextVisited);
+    const resolved = resolveCanonicalSymbol(
+      starTarget,
+      exportName,
+      exportGraph,
+      vocabTuples,
+      nextVisited,
+    );
     if (resolved !== null) return resolved;
   }
   return null;
@@ -620,6 +761,60 @@ function bindPatternOpaque(pattern: unknown, scope: ScopeFrame): void {
   }
 }
 
+function bindDestructuredPattern(
+  pattern: unknown,
+  sourceExpr: unknown,
+  path: readonly string[],
+  targetScope: ScopeFrame,
+  evalScope: ScopeFrame,
+): void {
+  if (!isAstNode(pattern)) return;
+  if (pattern.type === "AssignmentPattern") {
+    bindDestructuredPattern(pattern.left, sourceExpr, path, targetScope, evalScope);
+    return;
+  }
+  if (pattern.type === "Identifier" && typeof pattern.name === "string") {
+    const [first, ...rest] = path;
+    if (first !== undefined) {
+      targetScope.bindings.set(pattern.name, {
+        kind: "destructured",
+        sourceExpr,
+        path: [first, ...rest],
+        scope: evalScope,
+      });
+    } else {
+      targetScope.bindings.set(pattern.name, { kind: "opaque" });
+    }
+    return;
+  }
+  if (pattern.type === "ObjectPattern" && Array.isArray(pattern.properties)) {
+    for (const prop of pattern.properties) {
+      if (!isAstNode(prop)) continue;
+      if (prop.type === "Property") {
+        const propKey =
+          prop.computed === true
+            ? resolveStaticString(prop.key, evalScope)
+            : propertyName(prop.key, false);
+        if (propKey !== null) {
+          bindDestructuredPattern(
+            prop.value,
+            sourceExpr,
+            [...path, propKey],
+            targetScope,
+            evalScope,
+          );
+        } else {
+          bindPatternOpaque(prop.value, targetScope);
+        }
+      } else {
+        bindPatternOpaque(prop, targetScope);
+      }
+    }
+    return;
+  }
+  bindPatternOpaque(pattern, targetScope);
+}
+
 function bindVariableDeclaration(decl: AstNode, scope: ScopeFrame): void {
   if (!Array.isArray(decl.declarations)) return;
   const kind = decl.kind;
@@ -635,30 +830,8 @@ function bindVariableDeclaration(decl: AstNode, scope: ScopeFrame): void {
         targetScope.bindings.set(idName, { kind: "const", expr: init, scope });
         continue;
       }
-      if (
-        isAstNode(item.id) &&
-        item.id.type === "ObjectPattern" &&
-        Array.isArray(item.id.properties)
-      ) {
-        for (const prop of item.id.properties) {
-          if (!isAstNode(prop)) continue;
-          if (prop.type === "Property") {
-            const propKey = propertyName(prop.key, prop.computed === true);
-            const localName = identifierName(prop.value);
-            if (propKey !== null && localName !== null) {
-              targetScope.bindings.set(localName, {
-                kind: "destructured",
-                sourceExpr: init,
-                prop: propKey,
-                scope,
-              });
-            } else {
-              bindPatternOpaque(prop.value, targetScope);
-            }
-          } else {
-            bindPatternOpaque(prop, targetScope);
-          }
-        }
+      if (isAstNode(item.id) && item.id.type === "ObjectPattern") {
+        bindDestructuredPattern(item.id, init, [], targetScope, scope);
         continue;
       }
       bindPatternOpaque(item.id, targetScope);
@@ -668,8 +841,38 @@ function bindVariableDeclaration(decl: AstNode, scope: ScopeFrame): void {
     const idName = identifierName(item.id);
     if (idName !== null) {
       targetScope.bindings.set(idName, { kind: "mutable", initExpr: init, scope });
+    } else if (init !== undefined && isAstNode(item.id) && item.id.type === "ObjectPattern") {
+      bindDestructuredPattern(item.id, init, [], targetScope, scope);
     } else {
       bindPatternOpaque(item.id, targetScope);
+    }
+  }
+}
+
+function hoistVarDeclarations(node: unknown, fnScope: ScopeFrame): void {
+  if (Array.isArray(node)) {
+    for (const item of node) {
+      hoistVarDeclarations(item, fnScope);
+    }
+    return;
+  }
+  if (!isAstNode(node)) return;
+  if (
+    node.type === "FunctionDeclaration" ||
+    node.type === "FunctionExpression" ||
+    node.type === "ArrowFunctionExpression" ||
+    node.type === "StaticBlock"
+  ) {
+    return;
+  }
+  if (node.type === "VariableDeclaration" && node.kind === "var") {
+    bindVariableDeclaration(node, fnScope);
+    return;
+  }
+  for (const [key, child] of Object.entries(node)) {
+    if (key === "type" || TYPE_CHILD_KEYS.has(key)) continue;
+    if (typeof child === "object" && child !== null) {
+      hoistVarDeclarations(child, fnScope);
     }
   }
 }
@@ -698,7 +901,7 @@ function populateStatementListScope(
         if (
           isProgramRoot &&
           fileModule === NOTIFICATIONS_EVENTS_MODULE &&
-          (name === "registerActivityEvents" || name === "emit" || name === "emitNotice")
+          NOTIFICATIONS_CALLEE_SET.has(name)
         ) {
           scope.bindings.set(name, {
             kind: "selfExport",
@@ -753,33 +956,30 @@ function resolveExpression(
       if (!allowMutableInit || binding.initExpr === undefined) return null;
       return resolveExpression(binding.initExpr, binding.scope, allowMutableInit, nextVisited);
     case "destructured": {
-      const resolvedSrc = resolveExpression(
+      let current = resolveExpression(
         binding.sourceExpr,
         binding.scope,
         allowMutableInit,
         nextVisited,
       );
-      if (
-        resolvedSrc !== null &&
-        isAstNode(resolvedSrc.node) &&
-        resolvedSrc.node.type === "ObjectExpression"
-      ) {
-        const propLookup = objectPropertyLookup(
-          resolvedSrc.node,
-          binding.prop,
-          resolvedSrc.scope,
+      for (const seg of binding.path) {
+        if (
+          current === null ||
+          !isAstNode(current.node) ||
+          current.node.type !== "ObjectExpression"
+        ) {
+          return null;
+        }
+        const propLookup = objectPropertyLookup(current.node, seg, current.scope, nextVisited);
+        if (propLookup.kind !== "static") return null;
+        current = resolveExpression(
+          propLookup.value,
+          propLookup.scope,
+          allowMutableInit,
           nextVisited,
         );
-        if (propLookup.kind === "static") {
-          return resolveExpression(
-            propLookup.value,
-            propLookup.scope,
-            allowMutableInit,
-            nextVisited,
-          );
-        }
       }
-      return null;
+      return current;
     }
     case "import":
     case "selfExport":
@@ -803,28 +1003,69 @@ function resolveStaticString(
   return stringLiteralValue(resolved.node);
 }
 
+function collectStaticStrings(
+  node: unknown,
+  scope: ScopeFrame,
+  visited = new Set<object>(),
+): readonly string[] {
+  const resolved = resolveExpression(node, scope, false, visited);
+  if (resolved === null || !isAstNode(resolved.node)) return [];
+  if (visited.has(resolved.node)) return [];
+  const nextVisited = new Set(visited);
+  nextVisited.add(resolved.node);
+
+  const direct = stringLiteralValue(resolved.node);
+  if (direct !== null) return [direct];
+
+  if (resolved.node.type === "ConditionalExpression") {
+    return [
+      ...collectStaticStrings(resolved.node.consequent, resolved.scope, nextVisited),
+      ...collectStaticStrings(resolved.node.alternate, resolved.scope, nextVisited),
+    ];
+  }
+  if (resolved.node.type === "LogicalExpression") {
+    return [
+      ...collectStaticStrings(resolved.node.left, resolved.scope, nextVisited),
+      ...collectStaticStrings(resolved.node.right, resolved.scope, nextVisited),
+    ];
+  }
+  return [];
+}
+
 function resolveCanonicalMember(
   base: CanonicalRef,
   prop: string,
   exportGraph: ReadonlyMap<string, ModuleExports>,
+  vocabTuples: ReadonlyMap<string, ReadonlySet<string>>,
 ): CanonicalRef | null {
-  if (base.exported === "*") {
-    return resolveCanonicalSymbol(base.module, prop, exportGraph);
+  switch (base.kind) {
+    case "namespace":
+      return resolveCanonicalSymbol(base.module, prop, exportGraph, vocabTuples);
+    case "symbol":
+      if (
+        base.module === NOTIFICATIONS_REGISTRY_MODULE &&
+        base.exported === "defaultActivityRegistry" &&
+        prop === "register"
+      ) {
+        return {
+          kind: "symbol",
+          module: NOTIFICATIONS_EVENTS_MODULE,
+          exported: "registerActivityEvents",
+        };
+      }
+      return null;
+    default: {
+      const exhaustive: never = base;
+      throw new Error(`unexpected canonical ref: ${String(exhaustive)}`);
+    }
   }
-  if (
-    base.module === NOTIFICATIONS_REGISTRY_MODULE &&
-    base.exported === "defaultActivityRegistry" &&
-    prop === "register"
-  ) {
-    return { module: NOTIFICATIONS_EVENTS_MODULE, exported: "registerActivityEvents" };
-  }
-  return null;
 }
 
 function resolveCanonicalRef(
   node: unknown,
   scope: ScopeFrame,
   exportGraph: ReadonlyMap<string, ModuleExports>,
+  vocabTuples: ReadonlyMap<string, ReadonlySet<string>>,
   visited = new Set<object>(),
 ): CanonicalRef | null {
   const unwrapped = unwrapExpression(node);
@@ -843,31 +1084,92 @@ function resolveCanonicalRef(
               binding.binding.source,
               binding.binding.imported,
               exportGraph,
+              vocabTuples,
             );
           case "namespace":
-            return { module: binding.binding.source, exported: "*" };
+            return { kind: "namespace", module: binding.binding.source };
           case "default":
-            return resolveCanonicalSymbol(binding.binding.source, "default", exportGraph);
+            return resolveCanonicalSymbol(
+              binding.binding.source,
+              "default",
+              exportGraph,
+              vocabTuples,
+            );
           default: {
             const exhaustive: never = binding.binding;
             throw new Error(`unexpected import binding: ${String(exhaustive)}`);
           }
         }
       case "selfExport":
-        return { module: binding.module, exported: binding.exported };
+        return { kind: "symbol", module: binding.module, exported: binding.exported };
       case "const":
-        return resolveCanonicalRef(binding.expr, binding.scope, exportGraph, nextVisited);
+        return resolveCanonicalRef(
+          binding.expr,
+          binding.scope,
+          exportGraph,
+          vocabTuples,
+          nextVisited,
+        );
+      case "mutable":
+        if (binding.initExpr === undefined) return null;
+        return resolveCanonicalRef(
+          binding.initExpr,
+          binding.scope,
+          exportGraph,
+          vocabTuples,
+          nextVisited,
+        );
       case "destructured": {
-        const base = resolveCanonicalRef(
+        let currentRef = resolveCanonicalRef(
           binding.sourceExpr,
           binding.scope,
           exportGraph,
+          vocabTuples,
           nextVisited,
         );
-        if (base === null) return null;
-        return resolveCanonicalMember(base, binding.prop, exportGraph);
+        if (currentRef !== null) {
+          for (const seg of binding.path) {
+            currentRef = resolveCanonicalMember(currentRef, seg, exportGraph, vocabTuples);
+            if (currentRef === null) return null;
+          }
+          return currentRef;
+        }
+        const resolvedObj = resolveExpression(binding.sourceExpr, binding.scope, true, nextVisited);
+        if (
+          resolvedObj !== null &&
+          isAstNode(resolvedObj.node) &&
+          resolvedObj.node.type === "ObjectExpression"
+        ) {
+          let currentObj: ScopedValue | null = resolvedObj;
+          for (const seg of binding.path) {
+            if (
+              currentObj === null ||
+              !isAstNode(currentObj.node) ||
+              currentObj.node.type !== "ObjectExpression"
+            ) {
+              return null;
+            }
+            const lookup = objectPropertyLookup(
+              currentObj.node,
+              seg,
+              currentObj.scope,
+              nextVisited,
+            );
+            if (lookup.kind !== "static") return null;
+            currentObj = { node: lookup.value, scope: lookup.scope };
+          }
+          if (currentObj !== null) {
+            return resolveCanonicalRef(
+              currentObj.node,
+              currentObj.scope,
+              exportGraph,
+              vocabTuples,
+              nextVisited,
+            );
+          }
+        }
+        return null;
       }
-      case "mutable":
       case "opaque":
         return null;
       default: {
@@ -883,9 +1185,21 @@ function resolveCanonicalRef(
         ? resolveStaticString(unwrapped.property, scope, visited)
         : propertyName(unwrapped.property, false);
     if (prop === null) return null;
-    const base = resolveCanonicalRef(unwrapped.object, scope, exportGraph, visited);
-    if (base === null) return null;
-    return resolveCanonicalMember(base, prop, exportGraph);
+    const base = resolveCanonicalRef(unwrapped.object, scope, exportGraph, vocabTuples, visited);
+    if (base !== null) {
+      return resolveCanonicalMember(base, prop, exportGraph, vocabTuples);
+    }
+    const objResolved = resolveExpression(unwrapped.object, scope, true, visited);
+    if (
+      objResolved !== null &&
+      isAstNode(objResolved.node) &&
+      objResolved.node.type === "ObjectExpression"
+    ) {
+      const lookup = objectPropertyLookup(objResolved.node, prop, objResolved.scope, visited);
+      if (lookup.kind === "static") {
+        return resolveCanonicalRef(lookup.value, lookup.scope, exportGraph, vocabTuples, visited);
+      }
+    }
   }
 
   return null;
@@ -895,17 +1209,13 @@ function resolveNotificationsCallee(
   callee: unknown,
   scope: ScopeFrame,
   exportGraph: ReadonlyMap<string, ModuleExports>,
+  vocabTuples: ReadonlyMap<string, ReadonlySet<string>>,
 ): NotificationsCalleeKind | null {
-  const ref = resolveCanonicalRef(callee, scope, exportGraph);
-  if (ref === null || ref.module !== NOTIFICATIONS_EVENTS_MODULE) return null;
-  if (
-    ref.exported === "registerActivityEvents" ||
-    ref.exported === "emit" ||
-    ref.exported === "emitNotice"
-  ) {
-    return ref.exported;
+  const ref = resolveCanonicalRef(callee, scope, exportGraph, vocabTuples);
+  if (ref === null || ref.kind !== "symbol" || ref.module !== NOTIFICATIONS_EVENTS_MODULE) {
+    return null;
   }
-  return null;
+  return asNotificationsCallee(ref.exported);
 }
 
 function resolveVocabularyTuple(
@@ -914,8 +1224,8 @@ function resolveVocabularyTuple(
   exportGraph: ReadonlyMap<string, ModuleExports>,
   tuples: ReadonlyMap<string, ReadonlySet<string>>,
 ): VocabularyTupleRef | null {
-  const ref = resolveCanonicalRef(arg, scope, exportGraph);
-  if (ref === null || ref.module !== VOCABULARIES_MODULE) return null;
+  const ref = resolveCanonicalRef(arg, scope, exportGraph, tuples);
+  if (ref === null || ref.kind !== "symbol" || ref.module !== VOCABULARIES_MODULE) return null;
   const values = tuples.get(ref.exported);
   if (values === undefined) return null;
   return { name: ref.exported, values };
@@ -952,10 +1262,32 @@ function resolveStrictArrayElements(
   return elements;
 }
 
+function expandCallArguments(
+  args: readonly unknown[],
+  scope: ScopeFrame,
+): { readonly expanded: readonly ScopedValue[]; readonly hasOpaqueSpread: boolean } {
+  const expanded: ScopedValue[] = [];
+  let hasOpaqueSpread = false;
+  for (const arg of args) {
+    if (isAstNode(arg) && arg.type === "SpreadElement") {
+      const nested = resolveStrictArrayElements(arg.argument, scope);
+      if (nested !== null) {
+        expanded.push(...nested);
+      } else {
+        hasOpaqueSpread = true;
+      }
+      continue;
+    }
+    expanded.push({ node: arg, scope });
+  }
+  return { expanded, hasOpaqueSpread };
+}
+
 function collectEmitObjectCandidates(
   node: unknown,
   scope: ScopeFrame,
   exportGraph: ReadonlyMap<string, ModuleExports>,
+  vocabTuples: ReadonlyMap<string, ReadonlySet<string>>,
   visited = new Set<object>(),
 ): readonly { readonly node: AstNode; readonly scope: ScopeFrame }[] {
   const resolved = resolveExpression(node, scope, true, visited);
@@ -973,11 +1305,19 @@ function collectEmitObjectCandidates(
       for (const el of resolved.node.elements) {
         if (isAstNode(el) && el.type === "SpreadElement") {
           out.push(
-            ...collectEmitObjectCandidates(el.argument, resolved.scope, exportGraph, nextVisited),
+            ...collectEmitObjectCandidates(
+              el.argument,
+              resolved.scope,
+              exportGraph,
+              vocabTuples,
+              nextVisited,
+            ),
           );
           continue;
         }
-        out.push(...collectEmitObjectCandidates(el, resolved.scope, exportGraph, nextVisited));
+        out.push(
+          ...collectEmitObjectCandidates(el, resolved.scope, exportGraph, vocabTuples, nextVisited),
+        );
       }
       return out;
     }
@@ -987,12 +1327,14 @@ function collectEmitObjectCandidates(
           resolved.node.consequent,
           resolved.scope,
           exportGraph,
+          vocabTuples,
           nextVisited,
         ),
         ...collectEmitObjectCandidates(
           resolved.node.alternate,
           resolved.scope,
           exportGraph,
+          vocabTuples,
           nextVisited,
         ),
       ];
@@ -1002,19 +1344,27 @@ function collectEmitObjectCandidates(
           resolved.node.left,
           resolved.scope,
           exportGraph,
+          vocabTuples,
           nextVisited,
         ),
         ...collectEmitObjectCandidates(
           resolved.node.right,
           resolved.scope,
           exportGraph,
+          vocabTuples,
           nextVisited,
         ),
       ];
     case "CallExpression": {
-      const ref = resolveCanonicalRef(resolved.node.callee, resolved.scope, exportGraph);
+      const ref = resolveCanonicalRef(
+        resolved.node.callee,
+        resolved.scope,
+        exportGraph,
+        vocabTuples,
+      );
       if (
         ref !== null &&
+        ref.kind === "symbol" &&
         ref.module === DB_EVENTS_MODULE &&
         ref.exported === "joinTransactionUpdatedEvents" &&
         Array.isArray(resolved.node.arguments)
@@ -1023,6 +1373,7 @@ function collectEmitObjectCandidates(
           resolved.node.arguments[0],
           resolved.scope,
           exportGraph,
+          vocabTuples,
           nextVisited,
         );
       }
@@ -1061,15 +1412,27 @@ function objectPropertyLookup(
           spreadResolved.scope,
           nextVisited,
         );
-        if (nested.kind === "static") {
-          sawTargetKey = true;
-          state = nested;
-        } else if (nested.kind === "dynamic") {
-          sawTargetKey = true;
-          state = { kind: "dynamic" };
+        switch (nested.kind) {
+          case "static":
+            sawTargetKey = true;
+            state = nested;
+            break;
+          case "dynamic":
+            sawTargetKey = true;
+            state = { kind: "dynamic" };
+            break;
+          case "opaque_absent":
+            state = sawTargetKey ? { kind: "dynamic" } : { kind: "opaque_absent" };
+            break;
+          case "absent":
+            break;
+          default: {
+            const exhaustive: never = nested;
+            throw new Error(`unexpected object property lookup: ${String(exhaustive)}`);
+          }
         }
-      } else if (sawTargetKey) {
-        state = { kind: "dynamic" };
+      } else {
+        state = sawTargetKey ? { kind: "dynamic" } : { kind: "opaque_absent" };
       }
       continue;
     }
@@ -1079,9 +1442,7 @@ function objectPropertyLookup(
         ? resolveStaticString(prop.key, scope, nextVisited)
         : propertyName(prop.key, false);
     if (propKey === null) {
-      if (sawTargetKey) {
-        state = { kind: "dynamic" };
-      }
+      state = { kind: "dynamic" };
       continue;
     }
     if (propKey === key) {
@@ -1097,11 +1458,12 @@ function walkNodeWithScope(
   scope: ScopeFrame,
   fileModule: string,
   insideOwnRegisterWrapper: boolean,
+  isTopLevelProgramChild: boolean,
   onVisit: (astNode: AstNode, nodeScope: ScopeFrame, inOwnRegisterWrapper: boolean) => void,
 ): void {
   if (Array.isArray(node)) {
     for (const item of node) {
-      walkNodeWithScope(item, scope, fileModule, insideOwnRegisterWrapper, onVisit);
+      walkNodeWithScope(item, scope, fileModule, insideOwnRegisterWrapper, false, onVisit);
     }
     return;
   }
@@ -1124,9 +1486,10 @@ function walkNodeWithScope(
   onVisit(node, scope, insideOwnRegisterWrapper);
 
   if (node.type === "Program" && Array.isArray(node.body)) {
+    hoistVarDeclarations(node.body, scope);
     populateStatementListScope(node.body, scope, fileModule, true);
     for (const stmt of node.body) {
-      walkNodeWithScope(stmt, scope, fileModule, insideOwnRegisterWrapper, onVisit);
+      walkNodeWithScope(stmt, scope, fileModule, insideOwnRegisterWrapper, true, onVisit);
     }
     return;
   }
@@ -1138,8 +1501,27 @@ function walkNodeWithScope(
     const childScope = createChildScope(scope, false);
     populateStatementListScope(node.body, childScope, fileModule, false);
     for (const stmt of node.body) {
-      walkNodeWithScope(stmt, childScope, fileModule, insideOwnRegisterWrapper, onVisit);
+      walkNodeWithScope(stmt, childScope, fileModule, insideOwnRegisterWrapper, false, onVisit);
     }
+    return;
+  }
+
+  if (node.type === "StaticBlock" && Array.isArray(node.body)) {
+    const staticScope = createChildScope(scope, true);
+    hoistVarDeclarations(node.body, staticScope);
+    populateStatementListScope(node.body, staticScope, fileModule, false);
+    for (const stmt of node.body) {
+      walkNodeWithScope(stmt, staticScope, fileModule, insideOwnRegisterWrapper, false, onVisit);
+    }
+    return;
+  }
+
+  if (
+    node.type === "ExportNamedDeclaration" &&
+    isTopLevelProgramChild &&
+    isAstNode(node.declaration)
+  ) {
+    walkNodeWithScope(node.declaration, scope, fileModule, insideOwnRegisterWrapper, true, onVisit);
     return;
   }
 
@@ -1160,22 +1542,24 @@ function walkNodeWithScope(
         bindPatternOpaque(param, fnScope);
       }
     }
+    hoistVarDeclarations(node.body, fnScope);
     const nextInWrapper =
       insideOwnRegisterWrapper ||
-      (fileModule === NOTIFICATIONS_EVENTS_MODULE &&
+      (isTopLevelProgramChild &&
+        fileModule === NOTIFICATIONS_EVENTS_MODULE &&
         node.type === "FunctionDeclaration" &&
         identifierName(node.id) === "registerActivityEvents");
     if (Array.isArray(node.params)) {
-      walkNodeWithScope(node.params, fnScope, fileModule, nextInWrapper, onVisit);
+      walkNodeWithScope(node.params, fnScope, fileModule, nextInWrapper, false, onVisit);
     }
-    walkNodeWithScope(node.body, fnScope, fileModule, nextInWrapper, onVisit);
+    walkNodeWithScope(node.body, fnScope, fileModule, nextInWrapper, false, onVisit);
     return;
   }
 
   if (node.type === "CatchClause") {
     const catchScope = createChildScope(scope, false);
     bindPatternOpaque(node.param, catchScope);
-    walkNodeWithScope(node.body, catchScope, fileModule, insideOwnRegisterWrapper, onVisit);
+    walkNodeWithScope(node.body, catchScope, fileModule, insideOwnRegisterWrapper, false, onVisit);
     return;
   }
 
@@ -1191,13 +1575,20 @@ function walkNodeWithScope(
     }
     for (const [key, child] of Object.entries(node)) {
       if (key === "type" || TYPE_CHILD_KEYS.has(key)) continue;
-      walkNodeWithScope(child, loopScope, fileModule, insideOwnRegisterWrapper, onVisit);
+      walkNodeWithScope(child, loopScope, fileModule, insideOwnRegisterWrapper, false, onVisit);
     }
     return;
   }
 
   if (node.type === "SwitchStatement") {
-    walkNodeWithScope(node.discriminant, scope, fileModule, insideOwnRegisterWrapper, onVisit);
+    walkNodeWithScope(
+      node.discriminant,
+      scope,
+      fileModule,
+      insideOwnRegisterWrapper,
+      false,
+      onVisit,
+    );
     if (Array.isArray(node.cases)) {
       const switchScope = createChildScope(scope, false);
       for (const switchCase of node.cases) {
@@ -1205,7 +1596,14 @@ function walkNodeWithScope(
           populateStatementListScope(switchCase.consequent, switchScope, fileModule, false);
         }
       }
-      walkNodeWithScope(node.cases, switchScope, fileModule, insideOwnRegisterWrapper, onVisit);
+      walkNodeWithScope(
+        node.cases,
+        switchScope,
+        fileModule,
+        insideOwnRegisterWrapper,
+        false,
+        onVisit,
+      );
     }
     return;
   }
@@ -1213,7 +1611,7 @@ function walkNodeWithScope(
   for (const [key, child] of Object.entries(node)) {
     if (key === "type" || TYPE_CHILD_KEYS.has(key)) continue;
     if (typeof child === "object" && child !== null) {
-      walkNodeWithScope(child, scope, fileModule, insideOwnRegisterWrapper, onVisit);
+      walkNodeWithScope(child, scope, fileModule, insideOwnRegisterWrapper, false, onVisit);
     }
   }
 }
@@ -1261,7 +1659,9 @@ export function checkEventsCatalogued(input: EventsCataloguedInput): string[] {
   const vocab = parseVocabularyActivityTuples(input.vocabulariesSource);
   problems.push(...vocab.problems);
 
-  const sortedSources = [...input.sources.entries()].sort(([a], [b]) => a.localeCompare(b));
+  const sortedSources = [...input.sources.entries()].sort(([a], [b]) =>
+    a < b ? -1 : a > b ? 1 : 0,
+  );
   type ParsedFile = {
     readonly file: string;
     readonly fileModule: string;
@@ -1297,7 +1697,7 @@ export function checkEventsCatalogued(input: EventsCataloguedInput): string[] {
 
     let registerCallsInFile = 0;
 
-    walkNodeWithScope(program, rootScope, fileModule, false, (node, scope, inOwnWrapper) => {
+    walkNodeWithScope(program, rootScope, fileModule, false, false, (node, scope, inOwnWrapper) => {
       if (node.type === "ImportExpression") {
         const dynSource = resolveStaticString(node.source, scope);
         if (dynSource !== null) {
@@ -1331,12 +1731,12 @@ export function checkEventsCatalogued(input: EventsCataloguedInput): string[] {
 
       if (node.type !== "CallExpression") return;
 
-      const args = Array.isArray(node.arguments) ? node.arguments : [];
+      const rawArgs = Array.isArray(node.arguments) ? node.arguments : [];
       const callLine = nodeLine(content, node, 1);
 
       const directCalleeIdent = identifierName(node.callee);
       if (directCalleeIdent === "require" && lookupScope(scope, "require") === undefined) {
-        const reqSpec = resolveStaticString(args[0], scope);
+        const reqSpec = resolveStaticString(rawArgs[0], scope);
         if (reqSpec !== null) {
           const target = resolveImportTarget(file, reqSpec);
           if (targetTouchesNotifications(target, exportGraph)) {
@@ -1348,24 +1748,38 @@ export function checkEventsCatalogued(input: EventsCataloguedInput): string[] {
         return;
       }
 
-      if (inOwnWrapper) {
+      const calleeKind = resolveNotificationsCallee(node.callee, scope, exportGraph, vocab.tuples);
+      if (calleeKind === null) return;
+
+      if (inOwnWrapper && calleeKind === "registerActivityEvents") {
         return;
       }
 
-      const calleeKind = resolveNotificationsCallee(node.callee, scope, exportGraph);
-      if (calleeKind === null) return;
+      const { expanded: args, hasOpaqueSpread } = expandCallArguments(rawArgs, scope);
 
       switch (calleeKind) {
         case "registerActivityEvents": {
           registerCallsInFile += 1;
-          const tupleRef = resolveVocabularyTuple(args[0], scope, exportGraph, vocab.tuples);
+          if (hasOpaqueSpread) {
+            problems.push(
+              `${file}:${callLine}: registerActivityEvents() registrations must be statically inspectable`,
+            );
+            return;
+          }
+          const tupleArg = args[0];
+          const tupleRef =
+            tupleArg === undefined
+              ? null
+              : resolveVocabularyTuple(tupleArg.node, tupleArg.scope, exportGraph, vocab.tuples);
           if (tupleRef === null) {
             problems.push(
               `${file}:${callLine}: registerActivityEvents() must pass an exported *_ACTIVITY_TYPES tuple from ${VOCABULARIES_FILE}`,
             );
           }
 
-          const registrationNodes = resolveStrictArrayElements(args[1], scope);
+          const regsArg = args[1];
+          const registrationNodes =
+            regsArg === undefined ? null : resolveStrictArrayElements(regsArg.node, regsArg.scope);
           if (registrationNodes === null) {
             problems.push(
               `${file}:${callLine}: registerActivityEvents() registrations must be statically inspectable`,
@@ -1481,85 +1895,106 @@ export function checkEventsCatalogued(input: EventsCataloguedInput): string[] {
           return;
         }
         case "emit": {
-          const firstArgStr = resolveStaticString(args[0], scope);
+          const firstArg = args[0];
+          const firstArgStr =
+            firstArg === undefined ? null : resolveStaticString(firstArg.node, firstArg.scope);
           if (firstArgStr !== null && !catalogue.entries.has(firstArgStr)) {
             problems.push(
               `${file}:${callLine}: emit() event "${firstArgStr}" has no row in ${EVENTS_DOC} §2`,
             );
           }
 
-          const candidates = collectEmitObjectCandidates(args[2], scope, exportGraph);
-          for (const candidate of candidates) {
-            const itemLine = nodeLine(content, candidate.node, callLine);
-            const eventLookup = objectPropertyLookup(candidate.node, "event", candidate.scope);
-            switch (eventLookup.kind) {
-              case "absent":
-                break;
-              case "dynamic":
-                problems.push(
-                  `${file}:${itemLine}: emit() event literal must declare a static string event name`,
-                );
-                break;
-              case "static": {
-                const eventName = resolveStaticString(eventLookup.value, eventLookup.scope);
-                if (eventName === null) {
+          const eventArgSources: readonly ScopedValue[] = hasOpaqueSpread
+            ? args
+            : args[2] === undefined
+              ? []
+              : [args[2]];
+          for (const eventArg of eventArgSources) {
+            const candidates = collectEmitObjectCandidates(
+              eventArg.node,
+              eventArg.scope,
+              exportGraph,
+              vocab.tuples,
+            );
+            for (const candidate of candidates) {
+              const itemLine = nodeLine(content, candidate.node, callLine);
+              const eventLookup = objectPropertyLookup(candidate.node, "event", candidate.scope);
+              switch (eventLookup.kind) {
+                case "absent":
+                case "opaque_absent":
+                  break;
+                case "dynamic":
                   problems.push(
                     `${file}:${itemLine}: emit() event literal must declare a static string event name`,
                   );
-                } else if (!catalogue.entries.has(eventName)) {
-                  problems.push(
-                    `${file}:${itemLine}: emit() event "${eventName}" has no row in ${EVENTS_DOC} §2`,
-                  );
+                  break;
+                case "static": {
+                  const eventName = resolveStaticString(eventLookup.value, eventLookup.scope);
+                  if (eventName === null) {
+                    problems.push(
+                      `${file}:${itemLine}: emit() event literal must declare a static string event name`,
+                    );
+                  } else if (!catalogue.entries.has(eventName)) {
+                    problems.push(
+                      `${file}:${itemLine}: emit() event "${eventName}" has no row in ${EVENTS_DOC} §2`,
+                    );
+                  }
+                  break;
                 }
-                break;
-              }
-              default: {
-                const exhaustive: never = eventLookup;
-                throw new Error(`unexpected object property lookup: ${String(exhaustive)}`);
+                default: {
+                  const exhaustive: never = eventLookup;
+                  throw new Error(`unexpected object property lookup: ${String(exhaustive)}`);
+                }
               }
             }
           }
           return;
         }
         case "emitNotice": {
-          const resolvedInput = resolveExpression(args[1], scope, true);
-          if (
-            resolvedInput !== null &&
-            isAstNode(resolvedInput.node) &&
-            resolvedInput.node.type === "ObjectExpression"
-          ) {
-            const typeLookup = objectPropertyLookup(
-              resolvedInput.node,
-              "type",
-              resolvedInput.scope,
+          const noticeArgSources: readonly ScopedValue[] = hasOpaqueSpread
+            ? args
+            : args[1] === undefined
+              ? []
+              : [args[1]];
+          for (const noticeArg of noticeArgSources) {
+            const candidates = collectEmitObjectCandidates(
+              noticeArg.node,
+              noticeArg.scope,
+              exportGraph,
+              vocab.tuples,
             );
-            switch (typeLookup.kind) {
-              case "absent":
-                break;
-              case "dynamic":
-                problems.push(
-                  `${file}:${callLine}: emitNotice() type must not be shadowed by a trailing dynamic spread or computed key`,
-                );
-                break;
-              case "static": {
-                const typeName = resolveStaticString(typeLookup.value, typeLookup.scope);
-                if (typeName !== null) {
-                  if (!vocab.allTypes.has(typeName)) {
-                    problems.push(
-                      `${file}:${callLine}: emitNotice() activity type "${typeName}" is listed in no activity-type tuple in ${VOCABULARIES_FILE}`,
-                    );
+            for (const candidate of candidates) {
+              const itemLine = nodeLine(content, candidate.node, callLine);
+              const typeLookup = objectPropertyLookup(candidate.node, "type", candidate.scope);
+              switch (typeLookup.kind) {
+                case "absent":
+                case "opaque_absent":
+                  break;
+                case "dynamic":
+                  problems.push(
+                    `${file}:${itemLine}: emitNotice() type must not be shadowed by a trailing dynamic spread or computed key`,
+                  );
+                  break;
+                case "static": {
+                  const typeNames = collectStaticStrings(typeLookup.value, typeLookup.scope);
+                  for (const typeName of typeNames) {
+                    if (!vocab.allTypes.has(typeName)) {
+                      problems.push(
+                        `${file}:${itemLine}: emitNotice() activity type "${typeName}" is listed in no activity-type tuple in ${VOCABULARIES_FILE}`,
+                      );
+                    }
+                    if (!catalogue.allActivityTypes.has(typeName)) {
+                      problems.push(
+                        `${file}:${itemLine}: emitNotice() activity type "${typeName}" is not listed in ${EVENTS_DOC} §2`,
+                      );
+                    }
                   }
-                  if (!catalogue.allActivityTypes.has(typeName)) {
-                    problems.push(
-                      `${file}:${callLine}: emitNotice() activity type "${typeName}" is not listed in ${EVENTS_DOC} §2`,
-                    );
-                  }
+                  break;
                 }
-                break;
-              }
-              default: {
-                const exhaustive: never = typeLookup;
-                throw new Error(`unexpected object property lookup: ${String(exhaustive)}`);
+                default: {
+                  const exhaustive: never = typeLookup;
+                  throw new Error(`unexpected object property lookup: ${String(exhaustive)}`);
+                }
               }
             }
           }
