@@ -120,8 +120,8 @@ function validateSplitInputs(
       }
       seenIds.add(validId);
     }
-    minorUnitsToDriver(item.amountMinor);
-    runningTotal += BigInt(item.amountMinor);
+    const validAmountMinor = minorUnitsFromDriver(minorUnitsToDriver(item.amountMinor));
+    runningTotal += BigInt(validAmountMinor);
 
     let validCurrency: string | undefined;
     if (item.currency !== undefined) {
@@ -149,7 +149,7 @@ function validateSplitInputs(
 
     validated.push({
       ...(validId === undefined ? {} : { id: validId }),
-      amountMinor: item.amountMinor,
+      amountMinor: validAmountMinor,
       ...(validCurrency === undefined ? {} : { currency: validCurrency }),
       categoryId: validCategoryId,
       flowType: validFlowType,
