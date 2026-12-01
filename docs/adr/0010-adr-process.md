@@ -493,7 +493,7 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > Source: B07/S5, #283 and `formal/b07-transactions-queries/contract.md`.
 > `listTransactions`, `getTransactionById`, `searchTransactions`, and `deriveOwnerDatabaseUrl` correspond to `ListPage`, `GetById`, `SearchPage`, and `OpenOwnerHelper`, and preserve `SpaceIsolationSound`, `HidingRuleSound`, `SearchModeNeverMixes`, `KeysetStrictOrder`, and `OwnerHelperLoopbackOnly`.
 > `formal/b07-transactions-queries/TransactionsQueries.tla`, `formal/b07-transactions-queries/TransactionsQueries.cfg`, and `formal/b07-transactions-queries/spec-drift.json` record the finite correspondence and controls.
-> ADR 0003 D1, ADR 0004 D2, ADR 0009 D1, ADR 0012 D3, ADR 0014 D4, and ADR 0014 D7 govern minor-unit decoding, Space isolation, keyset ordering, hiding visibility, and search fallback; §D4 above ratified those records, which stay Proposed.
+> ADR 0003 D2, ADR 0004 D2, ADR 0009 D1, ADR 0012 D3, ADR 0014 D3, ADR 0014 D4, and ADR 0014 D7 govern minor-unit decoding, Space isolation, keyset ordering, hiding visibility, and search fallback; §D4 above ratified those records, which stay Proposed.
 
 The candidate and input comparisons represent evidence drift.
 The before and after inventories represent the preservation duty of §D6.
