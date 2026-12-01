@@ -41,6 +41,14 @@ export function baseRef(event: string, before: string, parents: number): BaseRef
           reason: `a pull_request run checks out the merge commit of the PR, and HEAD has ${parents} parents`,
         };
   }
+  if (event === "merge_group") {
+    return /^[0-9a-f]{40}$/.test(before) && !/^0+$/.test(before)
+      ? { kind: "base", ref: before }
+      : {
+          kind: "refused",
+          reason: `a merge_group run needs the base_sha, not "${before}"`,
+        };
+  }
   if (event === "push") {
     return /^[0-9a-f]{40}$/.test(before) && !/^0+$/.test(before)
       ? { kind: "base", ref: before }

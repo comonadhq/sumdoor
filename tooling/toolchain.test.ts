@@ -40,28 +40,46 @@ describe("the toolchain the tests run on", () => {
     expect(`bun ${Bun.version}`).toBe(`bun ${pinned}`);
   });
 
-  test("check.yml sets the pinned bun up again after supabase/setup-cli, before `bun run test`", () => {
-    const steps = readFileSync(resolve(ROOT, ".github/workflows/check.yml"), "utf8")
-      .split(/\n {6}- /)
-      .slice(1);
-    const at = (pattern: RegExp, from = 0) => {
-      const i = steps.findIndex((step, n) => n >= from && pattern.test(step));
-      return i < 0 ? Number.NaN : i;
-    };
-    const setupCli = at(/^uses: supabase\/setup-cli@/);
-    const setupBunAgain = at(
-      /^uses: oven-sh\/setup-bun@[\s\S]*bun-version-file: package\.json/,
-      setupCli,
+  test("every Supabase job in check.yml sets the pinned bun up again after supabase/setup-cli, before DB tests", () => {
+    const parsed: unknown = Bun.YAML.parse(
+      readFileSync(resolve(ROOT, ".github/workflows/check.yml"), "utf8"),
     );
-    const dbStart = at(/^name: supabase db start\n/);
-    const dbReset = at(/^name: supabase db reset\n/);
-    const run = at(/^name: test\n[\s\S]*run: bun run test$/);
-    expect([setupCli, setupBunAgain, dbStart, dbReset, run].every(Number.isInteger)).toBe(true);
-    expect(setupCli).toBeLessThan(setupBunAgain);
-    expect(setupBunAgain).toBeLessThan(dbStart);
-    expect(dbStart).toBeLessThan(dbReset);
-    // The database-backed tests of packages/db and tooling/stack need the replayed database.
-    expect(dbReset).toBeLessThan(run);
+    const jobs = isRecord(parsed) && isRecord(parsed.jobs) ? parsed.jobs : {};
+    const dbJobs: string[] = [];
+    for (const [name, rawJob] of Object.entries(jobs)) {
+      if (!isRecord(rawJob) || !Array.isArray(rawJob.steps)) continue;
+      const steps = rawJob.steps.filter(isRecord);
+      const setupCli = steps.findIndex(
+        (step) => typeof step.uses === "string" && step.uses.startsWith("supabase/setup-cli@"),
+      );
+      if (setupCli === -1) continue;
+      dbJobs.push(name);
+      const setupBunAgain = steps.findIndex(
+        (step, idx) =>
+          idx > setupCli &&
+          typeof step.uses === "string" &&
+          step.uses.startsWith("oven-sh/setup-bun@") &&
+          isRecord(step.with) &&
+          step.with["bun-version-file"] === "package.json",
+      );
+      const dbStart = steps.findIndex((step) => step.name === "supabase db start");
+      const dbReset = steps.findIndex((step) => step.name === "supabase db reset");
+      const firstDbTest = steps.findIndex(
+        (step, idx) =>
+          idx > dbReset &&
+          typeof step.run === "string" &&
+          (step.run.includes("turbo test") || step.run.includes("bun test")),
+      );
+      expect([name, setupBunAgain]).not.toEqual([name, -1]);
+      expect([name, dbStart]).not.toEqual([name, -1]);
+      expect([name, dbReset]).not.toEqual([name, -1]);
+      expect([name, firstDbTest]).not.toEqual([name, -1]);
+      expect(setupCli).toBeLessThan(setupBunAgain);
+      expect(setupBunAgain).toBeLessThan(dbStart);
+      expect(dbStart).toBeLessThan(dbReset);
+      expect(dbReset).toBeLessThan(firstDbTest);
+    }
+    expect(dbJobs.sort()).toEqual(["db-app", "db-schema"]);
   });
 
   test("[control:CI-HOSTED-RUNNER] every workflow job under .github/workflows runs on ubuntu-latest", () => {

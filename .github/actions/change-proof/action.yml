@@ -8,7 +8,7 @@ runs:
       shell: bash
       env:
         EVENT: ${{ github.event_name }}
-        BEFORE: ${{ github.event.before }}
+        BEFORE: ${{ github.event.before || github.event.merge_group.base_sha }}
       run: bun tooling/proof-scope.ts "$EVENT" "$BEFORE"
     - if: ${{ !cancelled() && steps.scope.outputs.required == 'true' }}
       uses: ./.astack/actions/proof

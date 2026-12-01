@@ -351,6 +351,14 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `formal/b07-audit-band/spec-drift.json` links the implementation controls.
 > It uses structural equality and introduces no custom composition, functor, or monad.
 
+> **Note 2026-12-01, S0 — Parallel `check.yml` jobs and protected-branch concurrency.**
+> Source: `formal/ci-parallel-check/contract.md` and `tooling/ci/check-workflow.ts`.
+> `verifyCheckWorkflow` maps workflow YAML text to `CheckWorkflowVerdict` without I/O effects.
+> `tooling/ci/check-workflow.test.ts` is its compiled typed witness.
+> The selected model is `formal/ci-parallel-check/CheckWorkflow.tla` with `formal/ci-parallel-check/CheckWorkflow.cfg`, checking `ProtectedEventsNeverCancel` and `AggregatorRequiresAllSuccess`.
+> `formal/ci-parallel-check/spec-drift.json` links the implementation controls.
+> It uses structural equality and introduces no custom composition, functor, or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -522,6 +530,12 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > `updateTransactions`, `joinTransactionUpdatedEvents`, and `checkEventsCatalogued` correspond to `RunTransactionCommand` and `CheckCatalogGate`, and preserve `AuditAfterCommitOnly`, `JoinedCommandSingleEvent`, `LockedFieldsFromCatalog`, `UndoMatchesPreState`, and `CatalogGateSound`.
 > `formal/b07-audit-band/AuditBand.tla`, `formal/b07-audit-band/AuditBand.cfg`, and `formal/b07-audit-band/spec-drift.json` record the finite correspondence and controls.
 > ADR 0006 D6, ADR 0014 D7, ADR 0019 D1, and `docs/product/domain/context-map.md` §5 govern post-commit audit-band emission, reversible `undo` payloads, User-edit `locked_fields`, activity-type separation, and the `events-are-catalogued` gate; §D4 above ratified those ADR records, which stay Proposed.
+
+> **Note 2026-12-01, S0 — Parallel `check.yml` jobs and protected-branch concurrency.**
+> Source: `formal/ci-parallel-check/contract.md` and `tooling/ci/check-workflow.ts`.
+> `verifyCheckWorkflow` corresponds to `CompleteAllPass`, `CompleteWithFailure`, and `CancelSupersededPr`, preserving `ProtectedEventsNeverCancel` and `AggregatorRequiresAllSuccess` across the five parallel jobs and aggregating `check` job of `.github/workflows/check.yml`.
+> `formal/ci-parallel-check/CheckWorkflow.tla`, `formal/ci-parallel-check/CheckWorkflow.cfg`, and `formal/ci-parallel-check/spec-drift.json` record the finite correspondence and controls.
+> ADR 0010 D4 governs the gate proof record.
 
 The candidate and input comparisons represent evidence drift.
 The before and after inventories represent the preservation duty of §D6.

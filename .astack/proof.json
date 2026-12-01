@@ -1,202 +1,70 @@
 {
   "version": 1,
-  "change": "B07/S7 Audit band: mutation events, undo payloads, locked_fields on User edits, and events-are-catalogued",
-  "base": "fe3ef176284e96b51d49147131bdb70248486f3b",
+  "change": "S0 parallelize check.yml jobs and protect default-branch and merge-queue runs",
+  "base": "15f5861a7058002e861618c040f6134a07899954",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "B07-S7-AUDIT-BAND-ALL-MUTATIONS",
-      "modelRefs": [
-        "AuditAfterCommitOnly",
-        "JoinedCommandSingleEvent",
-        "LockedFieldsFromCatalog",
-        "UndoMatchesPreState",
-        "CatalogGateSound"
-      ]
+      "obligation": "CI-PARALLEL-CHECK",
+      "modelRefs": ["ProtectedEventsNeverCancel", "AggregatorRequiresAllSuccess"]
     },
     {
-      "path": "formal/b07-audit-band/*",
-      "obligation": "B07-S7-AUDIT-BAND-ALL-MUTATIONS",
-      "modelRefs": [
-        "AuditAfterCommitOnly",
-        "JoinedCommandSingleEvent",
-        "LockedFieldsFromCatalog",
-        "UndoMatchesPreState",
-        "CatalogGateSound"
-      ]
+      "path": ".github/workflows/check.yml",
+      "obligation": "CI-PARALLEL-CHECK",
+      "modelRefs": ["ProtectedEventsNeverCancel", "AggregatorRequiresAllSuccess"]
     },
     {
-      "path": "packages/db/src/vocabularies.ts",
-      "obligation": "B07-S7-REGISTRY-CATALOGUE",
-      "modelRefs": ["CatalogGateSound"]
+      "path": ".github/actions/change-proof/action.yml",
+      "obligation": "CI-PARALLEL-CHECK",
+      "modelRefs": ["ProtectedEventsNeverCancel"]
     },
     {
-      "path": "packages/db/src/queries/events.ts",
-      "obligation": "B07-S7-JOINED-COMMAND",
-      "modelRefs": ["JoinedCommandSingleEvent", "UndoMatchesPreState"]
+      "path": "formal/ci-parallel-check/*",
+      "obligation": "CI-PARALLEL-CHECK",
+      "modelRefs": ["ProtectedEventsNeverCancel", "AggregatorRequiresAllSuccess"]
     },
     {
-      "path": "packages/db/src/queries/events.test.ts",
-      "obligation": "B07-S7-JOINED-COMMAND",
-      "modelRefs": ["JoinedCommandSingleEvent", "UndoMatchesPreState"]
+      "path": "tooling/ci/check-workflow.ts",
+      "obligation": "CI-PARALLEL-CHECK",
+      "modelRefs": ["ProtectedEventsNeverCancel", "AggregatorRequiresAllSuccess"]
     },
     {
-      "path": "packages/db/src/queries/accounts.ts",
-      "obligation": "B07-S7-AUDIT-BAND-ALL-MUTATIONS",
-      "modelRefs": ["AuditAfterCommitOnly", "UndoMatchesPreState"]
+      "path": "tooling/ci/check-workflow.test.ts",
+      "obligation": "CI-PARALLEL-CHECK",
+      "modelRefs": ["ProtectedEventsNeverCancel", "AggregatorRequiresAllSuccess"]
     },
     {
-      "path": "packages/db/src/queries/accounts.test.ts",
-      "obligation": "B07-S7-AUDIT-BAND-ALL-MUTATIONS",
-      "modelRefs": ["AuditAfterCommitOnly", "UndoMatchesPreState"]
+      "path": "tooling/proof-scope.ts",
+      "obligation": "CI-PARALLEL-CHECK",
+      "modelRefs": ["ProtectedEventsNeverCancel"]
     },
     {
-      "path": "packages/db/src/queries/wallets.ts",
-      "obligation": "B07-S7-AUDIT-BAND-ALL-MUTATIONS",
-      "modelRefs": ["AuditAfterCommitOnly", "UndoMatchesPreState"]
+      "path": "tooling/proof-scope.test.ts",
+      "obligation": "CI-PARALLEL-CHECK",
+      "modelRefs": ["ProtectedEventsNeverCancel"]
     },
     {
-      "path": "packages/db/src/queries/wallets.test.ts",
-      "obligation": "B07-S7-AUDIT-BAND-ALL-MUTATIONS",
-      "modelRefs": ["AuditAfterCommitOnly", "UndoMatchesPreState"]
-    },
-    {
-      "path": "packages/db/src/queries/splits.ts",
-      "obligation": "B07-S7-AUDIT-BAND-ALL-MUTATIONS",
-      "modelRefs": ["AuditAfterCommitOnly", "UndoMatchesPreState"]
-    },
-    {
-      "path": "packages/db/src/queries/splits.test.ts",
-      "obligation": "B07-S7-AUDIT-BAND-ALL-MUTATIONS",
-      "modelRefs": ["AuditAfterCommitOnly", "UndoMatchesPreState"]
-    },
-    {
-      "path": "packages/db/src/queries/tags.ts",
-      "obligation": "B07-S7-AUDIT-BAND-ALL-MUTATIONS",
-      "modelRefs": ["AuditAfterCommitOnly", "UndoMatchesPreState"]
-    },
-    {
-      "path": "packages/db/src/queries/tags.test.ts",
-      "obligation": "B07-S7-AUDIT-BAND-ALL-MUTATIONS",
-      "modelRefs": ["AuditAfterCommitOnly", "UndoMatchesPreState"]
-    },
-    {
-      "path": "packages/db/src/queries/attachments.ts",
-      "obligation": "B07-S7-AUDIT-BAND-ALL-MUTATIONS",
-      "modelRefs": ["AuditAfterCommitOnly", "UndoMatchesPreState"]
-    },
-    {
-      "path": "packages/db/src/queries/attachments.test.ts",
-      "obligation": "B07-S7-AUDIT-BAND-ALL-MUTATIONS",
-      "modelRefs": ["AuditAfterCommitOnly", "UndoMatchesPreState"]
-    },
-    {
-      "path": "packages/db/src/queries/import-batches.test.ts",
-      "obligation": "B07-S7-AUDIT-BAND-ALL-MUTATIONS",
-      "modelRefs": ["AuditAfterCommitOnly"]
-    },
-    {
-      "path": "packages/db/src/queries/transactions.ts",
-      "obligation": "B07-S7-LOCKED-FIELDS-AUDIT",
-      "modelRefs": ["LockedFieldsFromCatalog", "UndoMatchesPreState"]
-    },
-    {
-      "path": "packages/db/src/queries/transactions.test.ts",
-      "obligation": "B07-S7-LOCKED-FIELDS-AUDIT",
-      "modelRefs": ["LockedFieldsFromCatalog", "UndoMatchesPreState"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/events.ts",
-      "obligation": "B07-S7-REGISTRY-CATALOGUE",
-      "modelRefs": ["CatalogGateSound"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/events.test.ts",
-      "obligation": "B07-S7-AUDIT-BAND-ALL-MUTATIONS",
-      "modelRefs": [
-        "AuditAfterCommitOnly",
-        "JoinedCommandSingleEvent",
-        "LockedFieldsFromCatalog",
-        "UndoMatchesPreState",
-        "CatalogGateSound"
-      ]
-    },
-    {
-      "path": "tooling/docs-check/events-catalogued.ts",
-      "obligation": "B07-S7-EVENTS-CATALOGUED-GATE",
-      "modelRefs": ["CatalogGateSound"]
-    },
-    {
-      "path": "tooling/docs-check.test.ts",
-      "obligation": "B07-S7-EVENTS-CATALOGUED-GATE",
-      "modelRefs": ["CatalogGateSound"]
-    },
-    {
-      "path": "package.json",
-      "obligation": "B07-S7-EVENTS-CATALOGUED-GATE",
-      "modelRefs": ["CatalogGateSound"]
-    },
-    {
-      "path": "docs/product/domain/events.md",
-      "obligation": "B07-S7-REGISTRY-CATALOGUE",
-      "modelRefs": ["CatalogGateSound"]
-    },
-    {
-      "path": "docs/product/domain/context-map.md",
-      "obligation": "B07-S7-EVENTS-CATALOGUED-GATE",
-      "modelRefs": ["CatalogGateSound"]
+      "path": "tooling/toolchain.test.ts",
+      "obligation": "CI-PARALLEL-CHECK",
+      "modelRefs": ["AggregatorRequiresAllSuccess"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "B07-S7-AUDIT-BAND-ALL-MUTATIONS",
-      "modelRefs": [
-        "AuditAfterCommitOnly",
-        "JoinedCommandSingleEvent",
-        "LockedFieldsFromCatalog",
-        "UndoMatchesPreState",
-        "CatalogGateSound"
-      ]
-    },
-    {
-      "path": "docs/adr/0014-transaction-identity-relink-dedup-pending-merge.md",
-      "obligation": "B07-S7-LOCKED-FIELDS-AUDIT",
-      "modelRefs": ["LockedFieldsFromCatalog", "UndoMatchesPreState"]
-    },
-    {
-      "path": "docs/product/blocks/B07.md",
-      "obligation": "B07-S7-AUDIT-BAND-ALL-MUTATIONS",
-      "modelRefs": ["AuditAfterCommitOnly", "LockedFieldsFromCatalog", "CatalogGateSound"]
-    },
-    {
-      "path": "docs/product/pending/alex-b07-s7-audit-band.md",
-      "obligation": "B07-S7-AUDIT-BAND-ALL-MUTATIONS",
-      "modelRefs": ["AuditAfterCommitOnly"]
+      "obligation": "CI-PARALLEL-CHECK",
+      "modelRefs": ["ProtectedEventsNeverCancel", "AggregatorRequiresAllSuccess"]
     }
   ],
   "domain": {
-    "context": "Ledger — accounts, transactions, transfers, FX",
+    "context": "Programme gates",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "packages/db/src/queries/events.ts",
-      "symbol": "joinTransactionUpdatedEvents"
+      "path": "tooling/ci/check-workflow.ts",
+      "symbol": "verifyCheckWorkflow"
     },
-    "terms": [
-      "Space",
-      "Account",
-      "Wallet",
-      "Transaction",
-      "Split",
-      "Tag",
-      "Attachment",
-      "Import batch",
-      "Activity"
-    ],
+    "terms": ["Gate run"],
     "invariants": [
-      { "name": "AuditAfterCommitOnly", "modelRef": "AuditAfterCommitOnly" },
-      { "name": "JoinedCommandSingleEvent", "modelRef": "JoinedCommandSingleEvent" },
-      { "name": "LockedFieldsFromCatalog", "modelRef": "LockedFieldsFromCatalog" },
-      { "name": "UndoMatchesPreState", "modelRef": "UndoMatchesPreState" },
-      { "name": "CatalogGateSound", "modelRef": "CatalogGateSound" }
+      { "name": "ProtectedEventsNeverCancel", "modelRef": "ProtectedEventsNeverCancel" },
+      { "name": "AggregatorRequiresAllSuccess", "modelRef": "AggregatorRequiresAllSuccess" }
     ],
     "adrs": [
       {
@@ -205,16 +73,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b07-audit-band/spec-drift.json",
-      "criteria": [
-        "B07-S7-REGISTRY-CATALOGUE",
-        "B07-S7-AUDIT-BAND-ALL-MUTATIONS",
-        "B07-S7-ROLLBACK-ZERO-AUDIT",
-        "B07-S7-JOINED-COMMAND",
-        "B07-S7-DEDUP-CORRELATION",
-        "B07-S7-LOCKED-FIELDS-AUDIT",
-        "B07-S7-EVENTS-CATALOGUED-GATE"
-      ]
+      "matrix": "formal/ci-parallel-check/spec-drift.json",
+      "criteria": ["CI-PARALLEL-CHECK"]
     }
   },
   "category": {
@@ -223,147 +83,140 @@
     },
     "objects": [
       {
-        "name": "DomainEvent",
+        "name": "WorkflowYaml",
         "link": {
-          "path": "packages/db/src/queries/events.ts",
-          "symbol": "DomainEvent"
+          "path": "tooling/ci/check-workflow.ts",
+          "symbol": "WorkflowYaml"
+        }
+      },
+      {
+        "name": "CheckWorkflowVerdict",
+        "link": {
+          "path": "tooling/ci/check-workflow.ts",
+          "symbol": "CheckWorkflowVerdict"
         }
       }
     ],
     "arrows": [
       {
-        "name": "joinTransactionUpdatedEvents",
-        "from": "DomainEvent",
-        "to": "DomainEvent",
+        "name": "verifyCheckWorkflow",
+        "from": "WorkflowYaml",
+        "to": "CheckWorkflowVerdict",
         "link": {
-          "path": "packages/db/src/queries/events.ts",
-          "symbol": "joinTransactionUpdatedEvents"
+          "path": "tooling/ci/check-workflow.ts",
+          "symbol": "verifyCheckWorkflow"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Exact structural equality on DomainEvent arrays, JSON undo snapshots, locked_fields lists, and ordered diagnostic strings.",
+    "equality": "Exact structural equality on CheckWorkflowVerdict and ordered diagnostic strings.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The pure event joiner and catalogue checker declare no custom composition, functor, or monad."
+        "reason": "The pure workflow verifier declares no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The pure event joiner and catalogue checker declare no custom composition, functor, or monad."
+        "reason": "The pure workflow verifier declares no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The pure event joiner and catalogue checker declare no custom composition, functor, or monad."
+        "reason": "The pure workflow verifier declares no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The pure event joiner and catalogue checker declare no custom composition, functor, or monad."
+        "reason": "The pure workflow verifier declares no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The pure event joiner and catalogue checker declare no custom composition, functor, or monad."
+        "reason": "The pure workflow verifier declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The pure event joiner and catalogue checker declare no custom composition, functor, or monad."
+        "reason": "The pure workflow verifier declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The pure event joiner and catalogue checker declare no custom composition, functor, or monad."
+        "reason": "The pure workflow verifier declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The pure event joiner and catalogue checker declare no custom composition, functor, or monad."
+        "reason": "The pure workflow verifier declares no custom composition, functor, or monad."
       }
     ],
-    "typedWitness": "packages/db/src/queries/events.test.ts"
+    "typedWitness": "tooling/ci/check-workflow.test.ts"
   },
   "abstraction": {
-    "hides": "Structured DomainEvent construction, reverse-diff undo merging, locked_fields accumulation on User edits, Lane A registry bindings, and oxc-parser AST catalogue checks behind @sumdoor/db/queries/*, apps/api/src/services/ledger/events.ts, and tooling/docs-check/events-catalogued.ts.",
+    "hides": "YAML structure validation of check.yml triggers, PR-only cancellation, parallel job independence, aggregator needs closure, and DB test partition completeness behind verifyCheckWorkflow.",
     "callersKnow": [
-      "Every non-exempt mutation query returns DomainEvent[] with reversible undo or null and writes zero activities rows itself; the transaction owner calls emit() after commit.",
-      "joinTransactionUpdatedEvents() collapses multiple transaction.updated events on one Transaction in one command into a single event whose undo holds all facets or null when any part is irreversible.",
-      "events-are-catalogued holds every registered event and emit() literal to docs/product/domain/events.md §2 and every activity type to a *_ACTIVITY_TYPES tuple in packages/db/src/vocabularies.ts."
+      "verifyCheckWorkflow accepts a workflow only when pull_request, merge_group, and main triggers exist, cancel-in-progress applies only to pull_request, all five parallel jobs run without continue-on-error, DB jobs cover every excluded package and tooling test file, and check requires all five."
     ],
-    "deletionTest": "Removing the committed guard before incrementing audit rows lets a rolled-back transaction write an audit-band Activity row.",
+    "deletionTest": "Deleting verifyCheckWorkflow lets a workflow edit drop a required job from check.needs, cancel main runs, or drop an excluded DB test file without failing CI.",
     "alternatives": [
       {
-        "name": "Insert activities rows directly inside mutation queries",
-        "rejectedBecause": "B07 Contracts › Audit band and undo and ADR 0006 D6 require mutation queries to return DomainEvent[] and write zero activities rows so audit emission runs only after commit."
-      },
-      {
-        "name": "Add a separate test file to docs:check instead of a describe leg in docs-check.test.ts",
-        "rejectedBecause": "tooling/gates.test.ts pins the exact set of docs:check test files and requires every top-level describe of tooling/docs-check.test.ts to run as its named leg."
+        "name": "Keep all checks in one sequential job",
+        "rejectedBecause": "The 2026-12-01 baseline measured 462 s p50 on pull requests because static, build, unit, and database checks ran serially on one runner."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "packages/db/src/queries/transactions.ts",
-          "symbol": "updateTransactions"
+          "path": "tooling/ci/check-workflow.ts",
+          "symbol": "verifyCheckWorkflow"
         },
-        "modelAction": "RunTransactionCommand"
+        "modelAction": "CompleteAllPass"
       },
       {
         "concrete": {
-          "path": "packages/db/src/queries/events.ts",
-          "symbol": "joinTransactionUpdatedEvents"
+          "path": "tooling/ci/check-workflow.ts",
+          "symbol": "verifyCheckWorkflow"
         },
-        "modelAction": "RunTransactionCommand"
+        "modelAction": "CompleteWithFailure"
       },
       {
         "concrete": {
-          "path": "tooling/docs-check/events-catalogued.ts",
-          "symbol": "checkEventsCatalogued"
+          "path": "tooling/ci/check-workflow.ts",
+          "symbol": "verifyCheckWorkflow"
         },
-        "modelAction": "CheckCatalogGate"
+        "modelAction": "CancelSupersededPr"
       }
     ],
     "omitted": [
-      "Live PostgreSQL 17 savepoint commit/rollback behaviour, RLS enforcement, dedup partial unique indexes across correlationIds, and oxc-parser AST traversal are verified directly by bun test."
+      "Live parallel GitHub Actions execution on ubuntu-latest is observed directly across pull request runs."
     ]
   },
   "model": {
-    "module": "formal/b07-audit-band/AuditBand.tla",
-    "config": "formal/b07-audit-band/AuditBand.cfg",
+    "module": "formal/ci-parallel-check/CheckWorkflow.tla",
+    "config": "formal/ci-parallel-check/CheckWorkflow.cfg",
     "dependencies": [],
     "bounds": [
-      "Two actors (user, system), three lockable columns plus one non-lockable column, optional tag edits, reversible vs irreversible commands, commit vs rollback outcomes, and valid vs uncatalogued event/activity-type registrations."
+      "Three workflow events (pull_request, merge_group, push_main), five parallel jobs, and the check aggregator."
     ],
     "fairness": [],
-    "invariants": [
-      "TypeOK",
-      "AuditAfterCommitOnly",
-      "JoinedCommandSingleEvent",
-      "LockedFieldsFromCatalog",
-      "UndoMatchesPreState",
-      "CatalogGateSound"
-    ],
+    "invariants": ["TypeOK", "ProtectedEventsNeverCancel", "AggregatorRequiresAllSuccess"],
     "properties": []
   },
   "negative": {
-    "file": "formal/b07-audit-band/AuditBand.tla",
-    "action": "RunTransactionCommand",
-    "original": "        /\\ auditRolledBackCount' = IF ~committed THEN auditRolledBackCount ELSE auditRolledBackCount",
-    "replacement": "        /\\ auditRolledBackCount' = IF ~committed /\\ auditRolledBackCount < 2 THEN auditRolledBackCount + 1 ELSE auditRolledBackCount",
-    "defect": "Emitting an audit-band row when the producing transaction rolls back violates AuditAfterCommitOnly.",
+    "file": "formal/ci-parallel-check/CheckWorkflow.tla",
+    "action": "CompleteWithFailure",
+    "original": "  /\\ checkRes' = \"failure\"",
+    "replacement": "  /\\ checkRes' = \"success\"",
+    "defect": "Reporting check success when dbAppRes failed violates AggregatorRequiresAllSuccess.",
     "expect": {
       "kind": "invariant",
-      "name": "AuditAfterCommitOnly"
+      "name": "AggregatorRequiresAllSuccess"
     }
   },
   "limits": [
-    "Finite safety model verifies commit-only audit emission, single joined event per Transaction per command, lockable-column catalogue membership, pre-state undo accuracy, and event/activity-type catalogue gate soundness.",
-    "Live PostgreSQL 17 transaction rollback, activities RLS and dedup constraints, and full oxc-parser AST scanning of apps/ and packages/ are verified directly by bun test."
+    "Finite safety model verifies PR-only cancellation and all-success aggregation across the five parallel check jobs; real runner execution and durations are measured on GitHub Actions."
   ]
 }
