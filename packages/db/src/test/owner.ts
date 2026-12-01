@@ -20,8 +20,14 @@ function hostOf(url: string): string {
   }
 }
 
-/** Derives the loopback `postgres` owner URL from `DATABASE_URL` without reading any new env var. */
-export function deriveOwnerDatabaseUrl(databaseUrl?: string): string {
+type OwnerConnection = {
+  readonly url: string;
+  readonly host: string;
+  readonly port: number;
+  readonly database: string;
+};
+
+function parseOwnerConnection(databaseUrl?: string): OwnerConnection {
   const raw = (databaseUrl ?? process.env.DATABASE_URL ?? DATABASE_URL).trim();
   if (raw === "") {
     throw new Error("owner test helper: DATABASE_URL is empty");
@@ -35,15 +41,36 @@ export function deriveOwnerDatabaseUrl(databaseUrl?: string): string {
   if (parsed.protocol !== "postgres:" && parsed.protocol !== "postgresql:") {
     throw new Error(`owner test helper: unsupported protocol ${parsed.protocol}`);
   }
+  if (parsed.hash !== "" || parsed.search !== "") {
+    throw new Error("owner test helper: refuses URL query parameters or fragments");
+  }
   const hostname = parsed.hostname.toLowerCase();
   if (!LOOPBACK_HOSTS.has(hostname)) {
-    throw new Error(
-      `owner test helper: refuses non-loopback host "${parsed.hostname}"; owner login is local-only`,
-    );
+    throw new Error("owner test helper: refuses non-loopback host; owner login is local-only");
   }
-  parsed.username = "postgres";
-  parsed.password = "postgres";
-  return parsed.toString();
+  const portText = parsed.port === "" ? "5432" : parsed.port;
+  const port = Number(portText);
+  if (!Number.isSafeInteger(port) || port < 1 || port > 65535) {
+    throw new Error("owner test helper: invalid port");
+  }
+  const unbracketedHost =
+    hostname.startsWith("[") && hostname.endsWith("]") ? hostname.slice(1, -1) : hostname;
+  const database = decodeURIComponent(parsed.pathname.replace(/^\//, "")) || "postgres";
+
+  const clean = new URL(
+    `${parsed.protocol}//postgres:postgres@${hostname}:${port}/${encodeURIComponent(database)}`,
+  );
+  return {
+    url: clean.toString(),
+    host: unbracketedHost,
+    port,
+    database,
+  };
+}
+
+/** Derives the loopback `postgres` owner URL from `DATABASE_URL` without reading any new env var. */
+export function deriveOwnerDatabaseUrl(databaseUrl?: string): string {
+  return parseOwnerConnection(databaseUrl).url;
 }
 
 export type OwnerTestDb = {
@@ -58,9 +85,19 @@ export type OwnerTestDb = {
 
 /** Opens a single-connection Drizzle client as the local stack owner (`postgres`) for rolled-back tests that need ANALYZE. */
 export async function openOwnerTestDb(databaseUrl?: string): Promise<OwnerTestDb> {
-  const url = deriveOwnerDatabaseUrl(databaseUrl);
+  const connection = parseOwnerConnection(databaseUrl);
+  if (connection.host.includes(":")) {
+    throw new Error(
+      "owner test helper: postgres.js 3.4.9 cannot dial literal IPv6 hosts; use 127.0.0.1 or localhost",
+    );
+  }
   let statementCount = 0;
-  const client = postgres(url, {
+  const client = postgres({
+    host: connection.host,
+    port: connection.port,
+    database: connection.database,
+    user: "postgres",
+    password: "postgres",
     max: 1,
     onnotice: () => {},
     connect_timeout: 5,
@@ -71,10 +108,11 @@ export async function openOwnerTestDb(databaseUrl?: string): Promise<OwnerTestDb
   try {
     await client`select 1`;
   } catch (error) {
-    await client.end({ timeout: 1 });
+    await client.end({ timeout: 1 }).catch(() => {});
     const message = error instanceof Error ? error.message : String(error);
     throw new Error(
-      `owner test helper: \`select 1\` failed at ${hostOf(url)} (${message}): if no local stack runs, start a lane with \`bun run stack:new <lane>\`, or the default stack in the main checkout with \`bun run dev-bootstrap\``,
+      `owner test helper: \`select 1\` failed at ${hostOf(connection.url)} (${message}): if no local stack runs, start a lane with \`bun run stack:new <lane>\`, or the default stack in the main checkout with \`bun run dev-bootstrap\``,
+      { cause: error },
     );
   }
   const db: Db = drizzle(client, { schema });

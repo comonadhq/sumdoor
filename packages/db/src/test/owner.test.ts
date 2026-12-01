@@ -38,9 +38,24 @@ describe("packages/db owner test helper", () => {
       expect(() => deriveOwnerDatabaseUrl(remote)).toThrow(/non-loopback/);
     }
 
+    for (const bypass of [
+      "postgresql://sumdoor_api:secret@127.0.0.1:1#,db.prod.example.com:5432",
+      "postgresql://sumdoor_api:secret@127.0.0.1:1#%2Cdb.prod.example.com:5432",
+      "postgresql://sumdoor_api:secret@127.0.0.1:1#%2Ftmp",
+      "postgresql://sumdoor_api:secret@127.0.0.1:54822/postgres?host=db.example.com",
+    ]) {
+      expect(() => deriveOwnerDatabaseUrl(bypass)).toThrow(/query parameters or fragments/);
+    }
+
     expect(() => deriveOwnerDatabaseUrl("https://127.0.0.1:5432/postgres")).toThrow(
       /unsupported protocol/,
     );
+  });
+
+  test("openOwnerTestDb refuses literal IPv6 [::1] cleanly instead of failing with ENOTFOUND [", async () => {
+    await expect(
+      openOwnerTestDb("postgresql://sumdoor_api:secret@[::1]:1/postgres"),
+    ).rejects.toThrow(/literal IPv6/);
   });
 
   test("countStatements records the exact number of SQL statements executed", async () => {
