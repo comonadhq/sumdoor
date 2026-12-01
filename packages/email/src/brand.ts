@@ -58,3 +58,5 @@ export const EMAIL_MARK_2X_BASE64 =
 
 export const EMAIL_MARK_1X_DATA_URI = `data:image/png;base64,${EMAIL_MARK_1X_BASE64}`;
 export const EMAIL_MARK_2X_DATA_URI = `data:image/png;base64,${EMAIL_MARK_2X_BASE64}`;
+
+export const EMAIL_PROBE_VERSION = 1;
