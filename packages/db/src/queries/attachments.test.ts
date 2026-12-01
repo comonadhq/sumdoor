@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { eq } from "drizzle-orm";
 import * as dbRoot from "../index";
-import { transactions } from "../schema";
+import { attachments, transactions } from "../schema";
 import { openRoleTestDb, type RoleTestDb, type SeededPersonas } from "../test/roles";
 import { createAccount } from "./accounts";
 import {
@@ -295,6 +295,85 @@ describe("packages/db/src/queries/attachments.ts", () => {
         ownerAtt.id,
       );
       expect(await getAttachmentById(tx, personas.owner.spaceId, ownerAtt.id)).toBeNull();
+
+      const dupTxnId = await seedTransaction(tx, personas.owner.spaceId);
+      const canonTxnId = await seedTransaction(tx, personas.owner.spaceId);
+      const movedAtt = await createAttachment(tx, personas.owner.spaceId, {
+        transactionId: dupTxnId,
+        path: `${personas.owner.spaceId}/attachments/race-move.pdf`,
+        kind: "receipt",
+      });
+      if (!movedAtt) throw new Error("expected moved attachment");
+
+      let mergeTriggered = false;
+      const wrapFirstSelect = <T extends object>(node: T, realInner: Db): T =>
+        new Proxy(node, {
+          get(bTarget, bProp, bReceiver) {
+            if (bProp === "then" && !mergeTriggered) {
+              const origThen = Reflect.get(bTarget, "then", bTarget);
+              if (typeof origThen === "function") {
+                return (
+                  onFulfilled: (v: unknown) => unknown,
+                  onRejected?: (e: unknown) => unknown,
+                ) =>
+                  Reflect.apply(origThen, bTarget, [
+                    async (rows: unknown) => {
+                      if (!mergeTriggered) {
+                        mergeTriggered = true;
+                        await realInner
+                          .update(attachments)
+                          .set({ transactionId: canonTxnId })
+                          .where(eq(attachments.id, movedAtt.id));
+                        await realInner
+                          .update(transactions)
+                          .set({ mergedIntoId: canonTxnId })
+                          .where(eq(transactions.id, dupTxnId));
+                      }
+                      return onFulfilled(rows);
+                    },
+                    onRejected,
+                  ]);
+              }
+            }
+            const value = Reflect.get(bTarget, bProp, bReceiver);
+            if (typeof value === "function" && !mergeTriggered) {
+              return (...args: unknown[]) => {
+                const next: unknown = Reflect.apply(value, bTarget, args);
+                return typeof next === "object" && next !== null
+                  ? wrapFirstSelect(next, realInner)
+                  : next;
+              };
+            }
+            return value;
+          },
+        });
+
+      const raceDb = new Proxy(tx, {
+        get(target, prop, receiver) {
+          if (prop === "transaction") {
+            return async (cb: (innerTx: Db) => Promise<unknown>) =>
+              target.transaction(async (realInner) => {
+                const wrappedInner = new Proxy(realInner, {
+                  get(innerTarget, innerProp, innerReceiver) {
+                    if (innerProp === "select" && !mergeTriggered) {
+                      return (...args: Parameters<Db["select"]>) =>
+                        wrapFirstSelect(innerTarget.select(...args), realInner);
+                    }
+                    return Reflect.get(innerTarget, innerProp, innerReceiver);
+                  },
+                });
+                return cb(wrappedInner);
+              });
+          }
+          return Reflect.get(target, prop, receiver);
+        },
+      });
+
+      const deletedAfterMove = await deleteAttachment(raceDb, personas.owner.spaceId, movedAtt.id);
+      expect(mergeTriggered).toBe(true);
+      expect(deletedAfterMove?.id).toBe(movedAtt.id);
+      expect(deletedAfterMove?.transactionId).toBe(canonTxnId);
+      expect(await getAttachmentById(tx, personas.owner.spaceId, movedAtt.id)).toBeNull();
     });
   });
 

@@ -7,6 +7,8 @@ import { visibleTransactionsWhere } from "./transactions";
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const NON_BLANK_PATTERN = /\S/;
 const ATTACHMENT_KIND_SET = new Set<string>(ATTACHMENT_KINDS);
+// Source: bounded retry ceiling for concurrent merge re-pointing (ADR 0014 D7).
+const MAX_DELETE_ATTACHMENT_ATTEMPTS = 3;
 
 export type AttachmentsQueryErrorCode =
   | "invalid_space_id"
@@ -313,6 +315,49 @@ export async function createAttachment(
   });
 }
 
+type DeleteAttachmentAttemptResult =
+  | { readonly outcome: "retry" }
+  | { readonly outcome: "done"; readonly row: AttachmentRow | null };
+
+async function deleteScopedAttachmentInTx(
+  tx: Db,
+  spaceId: string,
+  attachmentId: string,
+  transactionId: string,
+): Promise<AttachmentRow | null> {
+  const [parent] = await tx
+    .select({ id: transactions.id })
+    .from(transactions)
+    .where(
+      combineAnd([
+        eq(transactions.spaceId, spaceId),
+        eq(transactions.id, transactionId),
+        visibleTransactionsWhere(),
+      ]),
+    )
+    .for("share")
+    .limit(1);
+  if (parent === undefined) {
+    return null;
+  }
+
+  const predicate = combineAnd([
+    eq(attachments.spaceId, spaceId),
+    eq(attachments.id, attachmentId),
+    eq(attachments.transactionId, transactionId),
+  ]);
+  const [existing] = await tx.select().from(attachments).where(predicate).for("update").limit(1);
+  if (existing === undefined) {
+    return null;
+  }
+
+  const [deleted] = await tx.delete(attachments).where(predicate).returning();
+  if (deleted === undefined) {
+    throw new Error("attachments query: expected deleted attachment row");
+  }
+  return deleted;
+}
+
 /** Deletes one Attachment of a visible Transaction in a Space (optionally scoped to a Transaction id), returning null when no matching visible Attachment exists. */
 export async function deleteAttachment(
   db: Db,
@@ -333,9 +378,14 @@ export async function deleteAttachment(
       ? undefined
       : assertUuid(options.transactionId, "invalid_transaction_id", "transactionId");
 
-  return db.transaction(async (tx) => {
-    let targetTransactionId = validTransactionId;
-    if (targetTransactionId === undefined) {
+  if (validTransactionId !== undefined) {
+    return db.transaction((tx) =>
+      deleteScopedAttachmentInTx(tx, validSpaceId, validAttachmentId, validTransactionId),
+    );
+  }
+
+  for (let attempt = 0; attempt < MAX_DELETE_ATTACHMENT_ATTEMPTS; attempt += 1) {
+    const attemptResult: DeleteAttachmentAttemptResult = await db.transaction(async (tx) => {
       const [found] = await tx
         .select({ transactionId: attachments.transactionId })
         .from(attachments)
@@ -347,41 +397,41 @@ export async function deleteAttachment(
         )
         .limit(1);
       if (found === undefined) {
-        return null;
+        return { outcome: "done", row: null };
       }
-      targetTransactionId = found.transactionId;
-    }
 
-    const [parent] = await tx
-      .select({ id: transactions.id })
-      .from(transactions)
-      .where(
-        combineAnd([
-          eq(transactions.spaceId, validSpaceId),
-          eq(transactions.id, targetTransactionId),
-          visibleTransactionsWhere(),
-        ]),
-      )
-      .for("share")
-      .limit(1);
-    if (parent === undefined) {
-      return null;
-    }
+      const deleted = await deleteScopedAttachmentInTx(
+        tx,
+        validSpaceId,
+        validAttachmentId,
+        found.transactionId,
+      );
+      if (deleted !== null) {
+        return { outcome: "done", row: deleted };
+      }
 
-    const predicate = combineAnd([
-      eq(attachments.spaceId, validSpaceId),
-      eq(attachments.id, validAttachmentId),
-      eq(attachments.transactionId, targetTransactionId),
-    ]);
-    const [existing] = await tx.select().from(attachments).where(predicate).for("update").limit(1);
-    if (existing === undefined) {
-      return null;
-    }
+      const [rechecked] = await tx
+        .select({ transactionId: attachments.transactionId })
+        .from(attachments)
+        .where(
+          combineAnd([
+            eq(attachments.spaceId, validSpaceId),
+            eq(attachments.id, validAttachmentId),
+          ]),
+        )
+        .limit(1);
+      if (rechecked !== undefined && rechecked.transactionId !== found.transactionId) {
+        return { outcome: "retry" };
+      }
+      return { outcome: "done", row: null };
+    });
 
-    const [deleted] = await tx.delete(attachments).where(predicate).returning();
-    if (deleted === undefined) {
-      throw new Error("attachments query: expected deleted attachment row");
+    if (attemptResult.outcome === "done") {
+      return attemptResult.row;
     }
-    return deleted;
-  });
+  }
+
+  throw new Error(
+    "attachments query: attachment moved across concurrent merges on every delete retry",
+  );
 }
