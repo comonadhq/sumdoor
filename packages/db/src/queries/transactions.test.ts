@@ -287,7 +287,10 @@ describe("packages/db/src/queries/transactions.ts", () => {
 
       const [tag] = await tx
         .insert(tags)
-        .values({ spaceId: personas.owner.spaceId, name: "Holiday" })
+        .values({
+          spaceId: personas.owner.spaceId,
+          name: `Holiday-${crypto.randomUUID().slice(0, 8)}`,
+        })
         .returning({ id: tags.id });
       if (tag === undefined) throw new Error("expected tag");
 
@@ -297,7 +300,7 @@ describe("packages/db/src/queries/transactions.ts", () => {
           {
             spaceId: personas.owner.spaceId,
             accountId: gbp.accountId,
-            bookedDate: "2026-01-10",
+            bookedDate: "2024-01-10",
             amountMinor: -5000,
             currency: "GBP",
             status: "posted",
@@ -310,7 +313,7 @@ describe("packages/db/src/queries/transactions.ts", () => {
           {
             spaceId: personas.owner.spaceId,
             accountId: gbp.accountId,
-            bookedDate: "2026-01-15",
+            bookedDate: "2024-01-15",
             amountMinor: -1000,
             currency: "GBP",
             status: "excluded",
@@ -322,7 +325,7 @@ describe("packages/db/src/queries/transactions.ts", () => {
           {
             spaceId: personas.owner.spaceId,
             accountId: eur.accountId,
-            bookedDate: "2026-01-20",
+            bookedDate: "2024-01-20",
             amountMinor: 2500,
             currency: "EUR",
             status: "pending",
@@ -334,7 +337,7 @@ describe("packages/db/src/queries/transactions.ts", () => {
           {
             spaceId: personas.owner.spaceId,
             accountId: gbp.accountId,
-            bookedDate: "2026-01-25",
+            bookedDate: "2024-01-25",
             amountMinor: -9000,
             currency: "GBP",
             status: "posted",
@@ -346,7 +349,7 @@ describe("packages/db/src/queries/transactions.ts", () => {
           {
             spaceId: personas.owner.spaceId,
             accountId: eur.accountId,
-            bookedDate: "2026-01-26",
+            bookedDate: "2024-01-26",
             amountMinor: 9000,
             currency: "EUR",
             status: "posted",
@@ -358,7 +361,7 @@ describe("packages/db/src/queries/transactions.ts", () => {
           {
             spaceId: personas.owner.spaceId,
             accountId: gbp.accountId,
-            bookedDate: "2026-01-05",
+            bookedDate: "2024-01-05",
             amountMinor: -9500,
             currency: "GBP",
             status: "posted",
@@ -370,8 +373,8 @@ describe("packages/db/src/queries/transactions.ts", () => {
           {
             spaceId: personas.owner.spaceId,
             accountId: gbp.accountId,
-            bookedDate: "2026-01-02",
-            authorizedDate: "2026-01-12",
+            bookedDate: "2024-01-02",
+            authorizedDate: "2024-01-12",
             amountMinor: -9600,
             currency: "GBP",
             status: "posted",
@@ -383,8 +386,8 @@ describe("packages/db/src/queries/transactions.ts", () => {
           {
             spaceId: personas.owner.spaceId,
             accountId: gbp.accountId,
-            bookedDate: "2026-01-14",
-            authorizedDate: "2026-01-04",
+            bookedDate: "2024-01-14",
+            authorizedDate: "2024-01-04",
             amountMinor: -9700,
             currency: "GBP",
             status: "posted",
@@ -414,7 +417,7 @@ describe("packages/db/src/queries/transactions.ts", () => {
           {
             spaceId: personas.owner.spaceId,
             accountId: gbp.accountId,
-            bookedDate: "2026-01-16",
+            bookedDate: "2024-01-16",
             amountMinor: -1200,
             currency: "GBP",
             status: "posted",
@@ -427,7 +430,7 @@ describe("packages/db/src/queries/transactions.ts", () => {
           {
             spaceId: personas.owner.spaceId,
             accountId: gbp.accountId,
-            bookedDate: "2026-01-17",
+            bookedDate: "2024-01-17",
             amountMinor: -1300,
             currency: "GBP",
             status: "pending",
@@ -440,14 +443,14 @@ describe("packages/db/src/queries/transactions.ts", () => {
           {
             spaceId: personas.owner.spaceId,
             accountId: gbp.accountId,
-            bookedDate: "2026-01-18",
+            bookedDate: "2024-01-18",
             amountMinor: -1400,
             currency: "GBP",
             status: "excluded",
             kind: "standard",
             flowType: "uncategorised",
             rawDescription: "HIDDEN REMOVED ROW",
-            removedAt: "2026-01-19T00:00:00Z",
+            removedAt: "2024-01-19T00:00:00Z",
             manual: true,
           },
         ])
@@ -467,26 +470,26 @@ describe("packages/db/src/queries/transactions.ts", () => {
       }
 
       const byCurrencyEur = await listTransactions(tx, personas.owner.spaceId, {
-        filters: { currency: "eur", dateFrom: "2026-01-01", dateTo: "2026-01-31" },
+        filters: { currency: "eur", dateFrom: "2024-01-01", dateTo: "2024-01-31" },
       });
       expect(byCurrencyEur.items).toHaveLength(2);
 
       const byStatus = await listTransactions(tx, personas.owner.spaceId, {
-        filters: { status: "excluded", dateFrom: "2026-01-01", dateTo: "2026-01-31" },
+        filters: { status: "excluded", dateFrom: "2024-01-01", dateTo: "2024-01-31" },
       });
       expect(byStatus.items).toHaveLength(1);
       expect(byStatus.items[0]?.rawDescription).toBe("USER EXCLUDED VISIBLE");
 
       const byKind = await listTransactions(tx, personas.owner.spaceId, {
-        filters: { kind: "transfer", dateFrom: "2026-01-01", dateTo: "2026-01-31" },
+        filters: { kind: "transfer", dateFrom: "2024-01-01", dateTo: "2024-01-31" },
       });
       expect(byKind.items).toHaveLength(1);
 
       const byFlowType = await listTransactions(tx, personas.owner.spaceId, {
         filters: {
           flowType: "discretionary_irregular",
-          dateFrom: "2026-01-01",
-          dateTo: "2026-01-31",
+          dateFrom: "2024-01-01",
+          dateTo: "2024-01-31",
         },
       });
       expect(byFlowType.items).toHaveLength(1);
@@ -504,7 +507,7 @@ describe("packages/db/src/queries/transactions.ts", () => {
       expect(byBatch.items[0]?.id).toBe(firstId);
 
       const byDateRange = await listTransactions(tx, personas.owner.spaceId, {
-        filters: { dateFrom: "2026-01-10", dateTo: "2026-01-20" },
+        filters: { dateFrom: "2024-01-10", dateTo: "2024-01-20" },
       });
       expect(byDateRange.items.map((r) => r.rawDescription)).toEqual([
         "INFLOW UPPER BOUND",
@@ -515,8 +518,8 @@ describe("packages/db/src/queries/transactions.ts", () => {
 
       const bySignedAmountRange = await listTransactions(tx, personas.owner.spaceId, {
         filters: {
-          dateFrom: "2026-01-01",
-          dateTo: "2026-01-31",
+          dateFrom: "2024-01-01",
+          dateTo: "2024-01-31",
           amountMinMinor: -5000,
           amountMaxMinor: 2500,
         },
@@ -603,11 +606,14 @@ describe("packages/db/src/queries/transactions.ts", () => {
         },
       ]);
 
+      const tagSuffix = crypto.randomUUID().slice(0, 8);
+      const workTagName = `Work-${tagSuffix}`;
+      const parisTagName = `Paris-${tagSuffix}`;
       const [tagA, tagB] = await tx
         .insert(tags)
         .values([
-          { spaceId: personas.owner.spaceId, name: "Work" },
-          { spaceId: personas.owner.spaceId, name: "Paris" },
+          { spaceId: personas.owner.spaceId, name: workTagName },
+          { spaceId: personas.owner.spaceId, name: parisTagName },
         ])
         .returning({ id: tags.id });
       if (tagA === undefined || tagB === undefined) throw new Error("expected tags");
@@ -636,7 +642,7 @@ describe("packages/db/src/queries/transactions.ts", () => {
       expect(detail.fxRate).toBe("0.8550000000");
       expect(detail.splits).toHaveLength(2);
       expect(detail.splits.map((s) => s.amountMinor).sort((a, b) => a - b)).toEqual([-7000, -3000]);
-      expect(detail.tags.map((t) => t.name)).toEqual(["Paris", "Work"]);
+      expect(detail.tags.map((t) => t.name)).toEqual([parisTagName, workTagName]);
       expect(detail.attachments).toHaveLength(1);
       expect(detail.attachments[0]?.kind).toBe("receipt");
       expect(detail.attachments[0]?.extracted).toBe("1968");

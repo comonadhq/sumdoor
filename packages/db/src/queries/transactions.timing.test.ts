@@ -270,9 +270,22 @@ describe("packages/db/src/queries/transactions.ts 50k-row timing and plan fixtur
         .returning({ id: importBatches.id });
       if (batch === undefined) throw new Error("expected import batch");
 
+      const dateRange = { dateFrom: "2025-06-01", dateTo: "2025-12-31" };
+      const beforeOwnerVisible = await countTableRows(
+        tx,
+        sql`select count(*)::int as cnt from public.transactions where space_id = ${personas.owner.spaceId}::uuid and merged_into_id is null and superseded_by_id is null and removed_at is null`,
+      );
+      const beforeOwnerDateRange = await countTableRows(
+        tx,
+        sql`select count(*)::int as cnt from public.transactions where space_id = ${personas.owner.spaceId}::uuid and merged_into_id is null and superseded_by_id is null and removed_at is null and effective_date >= ${dateRange.dateFrom}::date and effective_date <= ${dateRange.dateTo}::date`,
+      );
+
       const [tag] = await tx
         .insert(tags)
-        .values({ spaceId: personas.owner.spaceId, name: "TimingTag" })
+        .values({
+          spaceId: personas.owner.spaceId,
+          name: `TimingTag-${crypto.randomUUID().slice(0, 8)}`,
+        })
         .returning({ id: tags.id });
       if (tag === undefined) throw new Error("expected tag");
 
@@ -399,15 +412,14 @@ describe("packages/db/src/queries/transactions.ts 50k-row timing and plan fixtur
         expect(oneRow.result.items).toHaveLength(1);
         expect(fullPage.result.items).toHaveLength(TRANSACTIONS_LIST_MAX_LIMIT);
 
-        const dateRange = { dateFrom: "2025-06-01", dateTo: "2025-12-31" };
         const allCursors = await findCursorsByWalking(authTx, personas.owner.spaceId, undefined);
-        expect(allCursors.totalRows).toBe(OWNER_TOTAL_ROWS);
+        expect(allCursors.totalRows).toBe(beforeOwnerVisible + OWNER_TOTAL_ROWS);
         const acctCursors = await findCursorsByWalking(authTx, personas.owner.spaceId, {
           accountId: accountA,
         });
         expect(acctCursors.totalRows).toBe(ACCOUNT_A_ROWS);
         const dateCursors = await findCursorsByWalking(authTx, personas.owner.spaceId, dateRange);
-        expect(dateCursors.totalRows).toBeGreaterThan(10_000);
+        expect(dateCursors.totalRows).toBe(beforeOwnerDateRange + 21_400);
 
         const pinned: Array<{ name: string; opts: ListTransactionsOptions }> = [
           { name: "none:first", opts: { limit: TRANSACTIONS_LIST_MAX_LIMIT } },
