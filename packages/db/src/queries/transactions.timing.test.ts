@@ -155,12 +155,28 @@ async function countTableRows(tx: Db, query: SQL): Promise<number> {
   throw new Error(`expected integer row count, got ${String(value)}`);
 }
 
+type FixtureBroadcastIds = {
+  readonly ownerTopic: string;
+  readonly otherTopic: string;
+  readonly walletA: string;
+  readonly walletB: string;
+  readonly walletOther: string;
+  readonly accountA: string;
+  readonly accountB: string;
+  readonly otherAccount: string;
+  readonly batchId: string;
+  readonly tagId: string;
+  readonly sampleTxnA: string;
+  readonly sampleTxnB: string;
+  readonly sampleTxnOther: string;
+};
+
 async function seedAccount(
   tx: Db,
   spaceId: string,
   name: string,
   currency: string,
-): Promise<string> {
+): Promise<{ readonly walletId: string; readonly accountId: string }> {
   const [wallet] = await tx
     .insert(wallets)
     .values({ spaceId, name: `${name} Wallet` })
@@ -180,7 +196,37 @@ async function seedAccount(
     })
     .returning({ id: accounts.id });
   if (account === undefined) throw new Error("expected account");
-  return account.id;
+  return { walletId: wallet.id, accountId: account.id };
+}
+
+async function readSampleTransactionId(tx: Db, accountId: string): Promise<string> {
+  const rows = await tx.execute(
+    sql`select id::text as id from public.transactions where account_id = ${accountId}::uuid order by id asc limit 1`,
+  );
+  const id = rows[0]?.id;
+  if (typeof id !== "string" || id.length === 0) {
+    throw new Error("expected sample transaction id");
+  }
+  return id;
+}
+
+async function countFixtureBroadcasts(tx: Db, ids: FixtureBroadcastIds): Promise<number> {
+  return countTableRows(
+    tx,
+    sql`
+      select count(*)::int as cnt
+      from realtime.messages m
+      where m.topic in (${ids.ownerTopic}, ${ids.otherTopic})
+        and (
+          (m.payload ->> 'table' = 'wallets' and m.payload -> 'record' ->> 'id' in (${ids.walletA}, ${ids.walletB}, ${ids.walletOther}))
+          or (m.payload ->> 'table' = 'accounts' and m.payload -> 'record' ->> 'id' in (${ids.accountA}, ${ids.accountB}, ${ids.otherAccount}))
+          or (m.payload ->> 'table' = 'import_batches' and m.payload -> 'record' ->> 'id' = ${ids.batchId})
+          or (m.payload ->> 'table' = 'tags' and m.payload -> 'record' ->> 'id' = ${ids.tagId})
+          or (m.payload ->> 'table' = 'transaction_tags' and m.payload -> 'record' ->> 'tag_id' = ${ids.tagId})
+          or (m.payload ->> 'table' = 'transactions' and m.payload -> 'record' ->> 'id' in (${ids.sampleTxnA}, ${ids.sampleTxnB}, ${ids.sampleTxnOther}))
+        )
+    `,
+  );
 }
 
 async function findCursorsByWalking(
@@ -314,7 +360,7 @@ async function measureSampled(
 
 describe("packages/db/src/queries/transactions.ts 50k-row timing and plan fixture", () => {
   test("[control:B07-S5-TIMING-50K] meets plan, statement-count, and <50ms median clauses across 9 pinned shapes and rolls back with zero residue", async () => {
-    const createdAccountIds = await helper.withRolledBackTransaction(async (tx) => {
+    const fixtureIds = await helper.withRolledBackTransaction(async (tx) => {
       const triggerRows = await tx.execute(sql`
           select tgenabled
           from pg_catalog.pg_trigger
@@ -324,9 +370,12 @@ describe("packages/db/src/queries/transactions.ts 50k-row timing and plan fixtur
         `);
       expect(triggerRows[0]?.tgenabled).toBe("O");
 
-      const accountA = await seedAccount(tx, personas.owner.spaceId, "Timing GBP", "GBP");
-      const accountB = await seedAccount(tx, personas.owner.spaceId, "Timing EUR", "EUR");
-      const otherAccount = await seedAccount(tx, personas.other.spaceId, "Other GBP", "GBP");
+      const seededA = await seedAccount(tx, personas.owner.spaceId, "Timing GBP", "GBP");
+      const seededB = await seedAccount(tx, personas.owner.spaceId, "Timing EUR", "EUR");
+      const seededOther = await seedAccount(tx, personas.other.spaceId, "Other GBP", "GBP");
+      const accountA = seededA.accountId;
+      const accountB = seededB.accountId;
+      const otherAccount = seededOther.accountId;
 
       const [batch] = await tx
         .insert(importBatches)
@@ -415,9 +464,19 @@ describe("packages/db/src/queries/transactions.ts 50k-row timing and plan fixtur
       const loadMs = performance.now() - loadStart;
 
       const ownerTopic = `space:${personas.owner.spaceId}`;
+      const otherTopic = `space:${personas.other.spaceId}`;
       const broadcastMessages = await countTableRows(
         tx,
-        sql`select count(*)::int as cnt from realtime.messages where topic = ${ownerTopic} and payload ->> 'table' = 'transactions' and payload -> 'record' ->> 'account_id' in (${accountA}, ${accountB})`,
+        sql`
+          select count(*)::int as cnt
+          from realtime.messages m
+          join public.transactions t
+            on t.id = (m.payload -> 'record' ->> 'id')::uuid
+           and t.account_id in (${accountA}::uuid, ${accountB}::uuid)
+          where m.topic = ${ownerTopic}
+            and m.payload ->> 'table' = 'transactions'
+            and m.payload -> 'record' ? 'id'
+        `,
       );
       expect(broadcastMessages).toBe(OWNER_TOTAL_ROWS);
 
@@ -463,6 +522,26 @@ describe("packages/db/src/queries/transactions.ts 50k-row timing and plan fixtur
         sql`select count(*)::int as cnt from public.transactions where account_id in (${accountA}::uuid, ${accountB}::uuid, ${otherAccount}::uuid)`,
       );
       expect(insertedFixtureTxns).toBe(OWNER_TOTAL_ROWS + OTHER_SPACE_ROWS);
+
+      const sampleTxnA = await readSampleTransactionId(tx, accountA);
+      const sampleTxnB = await readSampleTransactionId(tx, accountB);
+      const sampleTxnOther = await readSampleTransactionId(tx, otherAccount);
+      const trackedBroadcastIds: FixtureBroadcastIds = {
+        ownerTopic,
+        otherTopic,
+        walletA: seededA.walletId,
+        walletB: seededB.walletId,
+        walletOther: seededOther.walletId,
+        accountA,
+        accountB,
+        otherAccount,
+        batchId: batch.id,
+        tagId: tag.id,
+        sampleTxnA,
+        sampleTxnB,
+        sampleTxnOther,
+      };
+      expect(await countFixtureBroadcasts(tx, trackedBroadcastIds)).toBe(211);
 
       expect(ACCOUNT_A_ROWS).toBeGreaterThanOrEqual(OWNER_TOTAL_ROWS / 5);
       expect(ACCOUNT_B_ROWS).toBeGreaterThanOrEqual(OWNER_TOTAL_ROWS / 5);
@@ -659,26 +738,23 @@ describe("packages/db/src/queries/transactions.ts 50k-row timing and plan fixtur
         ),
       };
       process.stdout.write(`B07_S5_TIMING_SUMMARY ${JSON.stringify(summary)}\n`);
-      return { accountA, accountB, otherAccount };
+      return trackedBroadcastIds;
     });
 
     const remainingTxns = await helper.withRolledBackTransaction((tx) =>
       countTableRows(
         tx,
-        sql`select count(*)::int as cnt from public.transactions where account_id in (${createdAccountIds.accountA}::uuid, ${createdAccountIds.accountB}::uuid, ${createdAccountIds.otherAccount}::uuid)`,
+        sql`select count(*)::int as cnt from public.transactions where account_id in (${fixtureIds.accountA}::uuid, ${fixtureIds.accountB}::uuid, ${fixtureIds.otherAccount}::uuid)`,
       ),
     );
     const remainingAccounts = await helper.withRolledBackTransaction((tx) =>
       countTableRows(
         tx,
-        sql`select count(*)::int as cnt from public.accounts where id in (${createdAccountIds.accountA}::uuid, ${createdAccountIds.accountB}::uuid, ${createdAccountIds.otherAccount}::uuid)`,
+        sql`select count(*)::int as cnt from public.accounts where id in (${fixtureIds.accountA}::uuid, ${fixtureIds.accountB}::uuid, ${fixtureIds.otherAccount}::uuid)`,
       ),
     );
     const remainingBroadcasts = await helper.withRolledBackTransaction((tx) =>
-      countTableRows(
-        tx,
-        sql`select count(*)::int as cnt from realtime.messages where payload ->> 'table' = 'transactions' and payload -> 'record' ->> 'account_id' in (${createdAccountIds.accountA}, ${createdAccountIds.accountB}, ${createdAccountIds.otherAccount})`,
-      ),
+      countFixtureBroadcasts(tx, fixtureIds),
     );
     expect(remainingTxns).toBe(0);
     expect(remainingAccounts).toBe(0);
