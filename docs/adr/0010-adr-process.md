@@ -335,6 +335,14 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `formal/b07-transactions-queries/spec-drift.json` links the implementation controls.
 > They use structural equality and introduce no custom composition, functor, or monad.
 
+> **Note 2026-12-01, B07/S6 — Queries part 2 and `locked_fields` update path.**
+> Source: B07/S6, #284 and `formal/b07-queries-part2/contract.md`.
+> `planTransactionUpdateColumns` maps `LockableTransactionColumn` lists and actor flags to `TransactionUpdatePlan` without I/O effects.
+> `packages/db/src/queries/transactions.test.ts` is the compiled typed witness.
+> The selected model is `formal/b07-queries-part2/QueriesPart2.tla` with `formal/b07-queries-part2/QueriesPart2.cfg`, checking `SpaceIsolationSound`, `LockedFieldsSurvive`, `FxSnapshotAtomicLock`, `FingerprintCoupled`, and `SplitsSumExact`.
+> `formal/b07-queries-part2/spec-drift.json` links the implementation controls.
+> It uses structural equality and introduces no custom composition, functor, or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -494,6 +502,12 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > `listTransactions`, `getTransactionById`, `searchTransactions`, and `deriveOwnerDatabaseUrl` correspond to `ListPage`, `GetById`, `SearchPage`, and `OpenOwnerHelper`, and preserve `SpaceIsolationSound`, `HidingRuleSound`, `SearchModeNeverMixes`, `KeysetStrictOrder`, and `OwnerHelperLoopbackOnly`.
 > `formal/b07-transactions-queries/TransactionsQueries.tla`, `formal/b07-transactions-queries/TransactionsQueries.cfg`, and `formal/b07-transactions-queries/spec-drift.json` record the finite correspondence and controls.
 > ADR 0003 D2, ADR 0004 D2, ADR 0009 D1, ADR 0012 D3, ADR 0014 D3, ADR 0014 D4, and ADR 0014 D7 govern minor-unit decoding, Space isolation, keyset ordering, hiding visibility, and search fallback; §D4 above ratified those records, which stay Proposed.
+
+> **Note 2026-12-01, B07/S6 — Queries part 2 and `locked_fields` update path.**
+> Source: B07/S6, #284 and `formal/b07-queries-part2/contract.md`.
+> `updateTransactions`, `replaceTransactionSplits`, `updateAccount`, `updateWallet`, `setTransactionTags`, `deleteAttachment`, and `updateImportBatch` correspond to `UpdateTransaction`, `ReplaceSplits`, and `MutateEntity`, and preserve `SpaceIsolationSound`, `LockedFieldsSurvive`, `FxSnapshotAtomicLock`, `FingerprintCoupled`, and `SplitsSumExact`.
+> `formal/b07-queries-part2/QueriesPart2.tla`, `formal/b07-queries-part2/QueriesPart2.cfg`, and `formal/b07-queries-part2/spec-drift.json` record the finite correspondence and controls.
+> ADR 0003 D1, ADR 0003 D2, ADR 0003 D4, ADR 0004 D2, ADR 0009 D1, ADR 0012 D2, ADR 0014 D3, ADR 0014 D6, and ADR 0014 D7 govern minor-unit safe integers, liability sign preservation, Space isolation, pre-commit Split sums, atomic FX snapshot locking, and `locked_fields` preservation; §D4 above ratified those records, which stay Proposed.
 
 The candidate and input comparisons represent evidence drift.
 The before and after inventories represent the preservation duty of §D6.
