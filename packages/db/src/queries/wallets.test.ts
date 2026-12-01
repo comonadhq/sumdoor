@@ -3,13 +3,7 @@ import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import * as dbRoot from "../index";
 import { openRoleTestDb, type RoleTestDb, type SeededPersonas } from "../test/roles";
-import {
-  createWallet,
-  getWalletById,
-  listWallets,
-  updateWallet,
-  WalletsQueryError,
-} from "./wallets";
+import { createWallet, getWalletById, listWallets, updateWallet } from "./wallets";
 
 const REPO_ROOT = resolve(import.meta.dir, "../../../..");
 const API_SRC_DIR = join(REPO_ROOT, "apps/api/src");
@@ -35,23 +29,24 @@ describe("packages/db/src/queries/wallets.ts", () => {
         const callerId = "33333333-3333-4333-8333-333333333333";
         const wZ = await createWallet(tx, personas.owner.spaceId, {
           id: callerId,
-          name: "wise",
+          name: "Zeta",
         });
+        const wBeta = await createWallet(tx, personas.owner.spaceId, { name: "beta" });
         const wA = await createWallet(tx, personas.owner.spaceId, { name: "Amex" });
-        const wDup = await createWallet(tx, personas.owner.spaceId, { name: "Amex" });
+        const wDup = await createWallet(tx, personas.owner.spaceId, { name: "amex" });
 
         expect(wZ.id).toBe(callerId);
         expect(wZ.institutionId).toBeNull();
         expect(wDup.id).not.toBe(wA.id);
 
         const listed = await listWallets(tx, personas.owner.spaceId);
-        const createdIds = new Set([wZ.id, wA.id, wDup.id]);
+        const createdIds = new Set([wZ.id, wBeta.id, wA.id, wDup.id]);
         const subset = listed.filter((row) => createdIds.has(row.id));
-        const expectedAmexOrder = [wA.id, wDup.id].sort();
-        expect(subset.map((row) => row.id)).toEqual([...expectedAmexOrder, wZ.id]);
+        const expectedAmexOrder = [wA.id, wDup.id].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+        expect(subset.map((row) => row.id)).toEqual([...expectedAmexOrder, wBeta.id, wZ.id]);
 
         const fetched = await getWalletById(tx, personas.owner.spaceId, wZ.id);
-        expect(fetched?.name).toBe("wise");
+        expect(fetched?.name).toBe("Zeta");
 
         const renamed = await updateWallet(tx, personas.owner.spaceId, wZ.id, {
           name: "Wise Multi-Currency",
@@ -63,12 +58,12 @@ describe("packages/db/src/queries/wallets.ts", () => {
           }),
         ).toBeNull();
 
-        await expect(createWallet(tx, personas.owner.spaceId, { name: "  " })).rejects.toThrow(
-          WalletsQueryError,
-        );
-        await expect(updateWallet(tx, personas.owner.spaceId, wZ.id, { name: "" })).rejects.toThrow(
-          WalletsQueryError,
-        );
+        await expect(
+          createWallet(tx, personas.owner.spaceId, { name: "  " }),
+        ).rejects.toMatchObject({ name: "WalletsQueryError", code: "invalid_input" });
+        await expect(
+          updateWallet(tx, personas.owner.spaceId, wZ.id, { name: "" }),
+        ).rejects.toMatchObject({ name: "WalletsQueryError", code: "invalid_patch" });
         await expect(
           updateWallet(
             tx,

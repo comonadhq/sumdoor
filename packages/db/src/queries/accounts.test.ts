@@ -5,7 +5,6 @@ import * as dbRoot from "../index";
 import { accountBalancesDaily, accounts, transactions, valuations } from "../schema";
 import { openRoleTestDb, type RoleTestDb, type SeededPersonas } from "../test/roles";
 import {
-  AccountsQueryError,
   accountHasRows,
   countAccounts,
   createAccount,
@@ -138,6 +137,15 @@ describe("I7_balance_roll_forward", () => {
       expect(unknown?.currentMinor).toBeNull();
       expect(unknown?.availableMinor).toBeNull();
       expect(unknown?.creditLimitMinor).toBeNull();
+
+      expect(byId.get(assetId)?.currentMinor).toBe(125_050);
+      expect(byId.get(assetId)?.availableMinor).toBe(120_000);
+      expect(byId.get(assetId)?.creditLimitMinor).toBeNull();
+      expect(byId.get(owedId)?.currentMinor).toBe(42_500);
+      expect(byId.get(owedId)?.availableMinor).toBe(57_500);
+      expect(byId.get(owedId)?.creditLimitMinor).toBe(100_000);
+      expect(byId.get(creditId)?.currentMinor).toBe(-1_500);
+      expect(byId.get(creditId)?.availableMinor).toBeNull();
       expect(byId.get(unknownId)?.currentMinor).toBeNull();
     });
   });
@@ -203,17 +211,22 @@ describe("packages/db/src/queries/accounts.ts", () => {
         const ownTwo = listed.filter((row) => row.id === createdA.id || row.id === createdZ.id);
         expect(ownTwo.map((row) => row.id)).toEqual([createdA.id, createdZ.id]);
 
+        const assignedWallet = await updateAccount(tx, personas.owner.spaceId, createdA.id, {
+          walletId: wallet.id,
+        });
+        expect(assignedWallet?.walletId).toBe(wallet.id);
+
         const currencyAttempt = Object.assign({ name: "Try USD" }, { currency: "USD" });
         await expect(
           updateAccount(tx, personas.owner.spaceId, createdA.id, currencyAttempt),
-        ).rejects.toThrow(AccountsQueryError);
+        ).rejects.toMatchObject({ name: "AccountsQueryError", code: "invalid_patch" });
         expect((await getAccountById(tx, personas.owner.spaceId, createdA.id))?.currency).toBe(
           "EUR",
         );
 
-        await expect(updateAccount(tx, personas.owner.spaceId, createdA.id, {})).rejects.toThrow(
-          AccountsQueryError,
-        );
+        await expect(
+          updateAccount(tx, personas.owner.spaceId, createdA.id, {}),
+        ).rejects.toMatchObject({ name: "AccountsQueryError", code: "invalid_patch" });
         await expect(
           createAccount(tx, personas.owner.spaceId, {
             name: "   ",
@@ -221,7 +234,7 @@ describe("packages/db/src/queries/accounts.ts", () => {
             classification: "asset",
             currency: "GBP",
           }),
-        ).rejects.toThrow(AccountsQueryError);
+        ).rejects.toMatchObject({ name: "AccountsQueryError", code: "invalid_input" });
         await expect(
           createAccount(tx, personas.owner.spaceId, {
             walletId: "22222222-2222-4222-8222-222222222222",
@@ -230,7 +243,7 @@ describe("packages/db/src/queries/accounts.ts", () => {
             classification: "asset",
             currency: "GBP",
           }),
-        ).rejects.toThrow(AccountsQueryError);
+        ).rejects.toMatchObject({ name: "AccountsQueryError", code: "invalid_wallet_id" });
 
         expect(await accountHasRows(tx, personas.owner.spaceId, createdA.id)).toBe(false);
         await tx.insert(transactions).values({
@@ -326,8 +339,44 @@ describe("packages/db/src/queries/accounts.ts", () => {
       expect(await countAccounts(tx, personas.owner.spaceId)).toBe(ownerList.length);
       expect(await countAccounts(tx, personas.other.spaceId)).toBe(otherList.length);
 
+      const ownerTxnAcc = await createAccount(tx, personas.owner.spaceId, {
+        name: "Owner Iso Txn Account",
+        kind: "checking",
+        classification: "asset",
+        currency: "GBP",
+        manual: true,
+      });
+      await tx.insert(transactions).values({
+        spaceId: personas.owner.spaceId,
+        accountId: ownerTxnAcc.id,
+        bookedDate: "2026-04-05",
+        amountMinor: -500,
+        currency: "GBP",
+        status: "posted",
+      });
+
+      const ownerDailyAcc = await createAccount(tx, personas.owner.spaceId, {
+        name: "Owner Iso Daily Account",
+        kind: "checking",
+        classification: "asset",
+        currency: "GBP",
+        manual: true,
+      });
+      await tx.insert(accountBalancesDaily).values({
+        spaceId: personas.owner.spaceId,
+        accountId: ownerDailyAcc.id,
+        date: "2026-04-05",
+        balanceMinor: 5000,
+        currency: "GBP",
+        source: "derived",
+      });
+
       expect(await accountHasRows(tx, personas.owner.spaceId, ownerAccount.id)).toBe(true);
       expect(await accountHasRows(tx, personas.other.spaceId, ownerAccount.id)).toBe(false);
+      expect(await accountHasRows(tx, personas.owner.spaceId, ownerTxnAcc.id)).toBe(true);
+      expect(await accountHasRows(tx, personas.other.spaceId, ownerTxnAcc.id)).toBe(false);
+      expect(await accountHasRows(tx, personas.owner.spaceId, ownerDailyAcc.id)).toBe(true);
+      expect(await accountHasRows(tx, personas.other.spaceId, ownerDailyAcc.id)).toBe(false);
 
       await expect(
         createAccount(tx, personas.other.spaceId, {
@@ -337,13 +386,13 @@ describe("packages/db/src/queries/accounts.ts", () => {
           classification: "asset",
           currency: "GBP",
         }),
-      ).rejects.toThrow(AccountsQueryError);
+      ).rejects.toMatchObject({ name: "AccountsQueryError", code: "invalid_wallet_id" });
 
       await expect(
         updateAccount(tx, personas.other.spaceId, otherAccount.id, {
           walletId: ownerWallet.id,
         }),
-      ).rejects.toThrow(AccountsQueryError);
+      ).rejects.toMatchObject({ name: "AccountsQueryError", code: "invalid_wallet_id" });
 
       const hijacked = await updateAccount(tx, personas.other.spaceId, ownerAccount.id, {
         name: "Hijacked",

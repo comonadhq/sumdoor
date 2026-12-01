@@ -234,6 +234,10 @@ describe("packages/db/src/queries/attachments.ts", () => {
       expect((await getAttachmentById(tx, personas.owner.spaceId, ownerAtt.id))?.id).toBe(
         ownerAtt.id,
       );
+      expect((await deleteAttachment(tx, personas.owner.spaceId, ownerAtt.id))?.id).toBe(
+        ownerAtt.id,
+      );
+      expect(await getAttachmentById(tx, personas.owner.spaceId, ownerAtt.id)).toBeNull();
     });
   });
 

@@ -4,6 +4,7 @@ import { join, resolve } from "node:path";
 import { eq, sql } from "drizzle-orm";
 import * as dbRoot from "../index";
 import { categories, transactionSplits, transactions } from "../schema";
+import { type OwnerTestDb, openOwnerTestDb } from "../test/owner";
 import { inRole, openRoleTestDb, type RoleTestDb, type SeededPersonas } from "../test/roles";
 import { MinorUnitsError } from "../types";
 import { createAccount } from "./accounts";
@@ -11,7 +12,6 @@ import type { Db } from "./db";
 import {
   listSplitsByTransaction,
   replaceTransactionSplits,
-  SplitsQueryError,
   validateTransactionSplitsSum,
 } from "./splits";
 
@@ -20,14 +20,17 @@ const API_SRC_DIR = join(REPO_ROOT, "apps/api/src");
 const SPLITS_QUERY_FILE = join(import.meta.dir, "splits.ts");
 
 let helper: RoleTestDb;
+let ownerHelper: OwnerTestDb;
 let personas: SeededPersonas;
 
 beforeAll(async () => {
   helper = await openRoleTestDb();
+  ownerHelper = await openOwnerTestDb();
   personas = await helper.seededPersonas();
 });
 
 afterAll(async () => {
+  await ownerHelper?.close();
   await helper?.close();
 });
 
@@ -84,9 +87,22 @@ async function seedTransaction(
 
 describe("I1_splits_sum_to_parent", () => {
   test("[control:B07-S6-SPLITS-I1] refuses unbalanced splits before commit, enforces currency and safe-integer sum guard, and replaces/clears balanced splits cleanly", async () => {
-    await helper.withRolledBackRole(
-      { role: "authenticated", userId: personas.owner.userId },
-      async (tx) => {
+    await ownerHelper.withRolledBackTransaction(async (rootTx) => {
+      const [globalCat] = await rootTx
+        .insert(categories)
+        .values({
+          spaceId: null,
+          slug: "b07-s6-splits-global-cat",
+          name: "Global Groceries",
+          labels: { "en-GB": "Global Groceries" },
+          flowTypeDefault: "essential_regular",
+        })
+        .returning({ id: categories.id });
+      if (globalCat === undefined) {
+        throw new Error("expected seeded global category");
+      }
+
+      await inRole(rootTx, { role: "authenticated", userId: personas.owner.userId }, async (tx) => {
         const { transactionId } = await seedTransaction(tx, personas.owner.spaceId, -10_000, "GBP");
 
         const [ownCat] = await tx
@@ -109,7 +125,12 @@ describe("I1_splits_sum_to_parent", () => {
             flowType: "essential_regular",
             note: "Food",
           },
-          { amountMinor: -4_000, flowType: "discretionary_irregular", note: "Household" },
+          {
+            amountMinor: -4_000,
+            categoryId: globalCat.id,
+            flowType: "discretionary_irregular",
+            note: "Household",
+          },
         ]);
         expect(initial).not.toBeNull();
         expect(initial?.length).toBe(2);
@@ -118,13 +139,21 @@ describe("I1_splits_sum_to_parent", () => {
           expect(row.currency).toBe("GBP");
           expect(Number.isSafeInteger(row.amountMinor)).toBe(true);
         }
+        await tx.execute(sql`set constraints all immediate`);
+        const persistedInitial = await listSplitsByTransaction(
+          tx,
+          personas.owner.spaceId,
+          transactionId,
+        );
+        expect(persistedInitial.map((row) => row.id)).toEqual((initial ?? []).map((row) => row.id));
+        expect(persistedInitial.some((row) => row.categoryId === globalCat.id)).toBe(true);
 
         await expect(
           replaceTransactionSplits(tx, personas.owner.spaceId, transactionId, [
             { amountMinor: -5_000 },
             { amountMinor: -4_000 },
           ]),
-        ).rejects.toThrow(SplitsQueryError);
+        ).rejects.toMatchObject({ name: "SplitsQueryError", code: "splits_sum_mismatch" });
 
         const afterRefusal = await listSplitsByTransaction(
           tx,
@@ -142,12 +171,22 @@ describe("I1_splits_sum_to_parent", () => {
         expect(mixed?.map((row) => row.amountMinor).sort((a, b) => a - b)).toEqual([
           -12_000, 2_000,
         ]);
+        await tx.execute(sql`set constraints all immediate`);
+        const persistedMixed = await listSplitsByTransaction(
+          tx,
+          personas.owner.spaceId,
+          transactionId,
+        );
+        expect(persistedMixed.map((row) => row.id)).toEqual((mixed ?? []).map((row) => row.id));
+        expect(persistedMixed.map((row) => row.amountMinor).sort((a, b) => a - b)).toEqual([
+          -12_000, 2_000,
+        ]);
 
         await expect(
           replaceTransactionSplits(tx, personas.owner.spaceId, transactionId, [
             { amountMinor: -10_000, currency: "EUR" },
           ]),
-        ).rejects.toThrow(SplitsQueryError);
+        ).rejects.toMatchObject({ name: "SplitsQueryError", code: "currency_mismatch" });
 
         expect(() => validateTransactionSplitsSum(100, [9_007_199_254_740_991, 2])).toThrow(
           MinorUnitsError,
@@ -166,11 +205,12 @@ describe("I1_splits_sum_to_parent", () => {
           [],
         );
         expect(cleared).toEqual([]);
+        await tx.execute(sql`set constraints all immediate`);
         expect(await listSplitsByTransaction(tx, personas.owner.spaceId, transactionId)).toEqual(
           [],
         );
-      },
-    );
+      });
+    });
   });
 
   test("[control:B07-S6-SPLITS-AGGREGATE-GUARD] SQL sum over transaction_splits.amount_minor inside minorUnits guard throws MinorUnitsError on 9007199254740991 + 2 and returns safe integer otherwise", async () => {
@@ -272,7 +312,7 @@ describe("packages/db/src/queries/splits.ts", () => {
         replaceTransactionSplits(tx, personas.owner.spaceId, ownerTxn.transactionId, [
           { amountMinor: -5_000, categoryId: otherCat.id },
         ]),
-      ).rejects.toThrow(SplitsQueryError);
+      ).rejects.toMatchObject({ name: "SplitsQueryError", code: "invalid_category_id" });
       expect(
         (await listSplitsByTransaction(tx, personas.owner.spaceId, ownerTxn.transactionId)).length,
       ).toBe(2);

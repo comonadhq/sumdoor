@@ -14,7 +14,6 @@ import {
   listTagsForTransaction,
   removeTransactionTags,
   setTransactionTags,
-  TagsQueryError,
 } from "./tags";
 
 const REPO_ROOT = resolve(import.meta.dir, "../../../..");
@@ -81,9 +80,9 @@ describe("packages/db/src/queries/tags.ts", () => {
 
         const work = await findOrCreateTagByName(tx, personas.owner.spaceId, "work");
 
-        await expect(findOrCreateTagByName(tx, personas.owner.spaceId, "   ")).rejects.toThrow(
-          TagsQueryError,
-        );
+        await expect(
+          findOrCreateTagByName(tx, personas.owner.spaceId, "   "),
+        ).rejects.toMatchObject({ name: "TagsQueryError", code: "invalid_input" });
 
         const allTags = await listTags(tx, personas.owner.spaceId);
         const createdIds = new Set([travel.id, cafe.id, work.id]);
@@ -259,10 +258,10 @@ describe("packages/db/src/queries/tags.ts", () => {
 
       await expect(
         setTransactionTags(tx, personas.owner.spaceId, ownerTxn, [otherTag.id]),
-      ).rejects.toThrow(TagsQueryError);
+      ).rejects.toMatchObject({ name: "TagsQueryError", code: "invalid_tag_id" });
       await expect(
         addTransactionTags(tx, personas.owner.spaceId, [ownerTxn], [otherTag.id]),
-      ).rejects.toThrow(TagsQueryError);
+      ).rejects.toMatchObject({ name: "TagsQueryError", code: "invalid_tag_id" });
 
       const mixedAdd = await addTransactionTags(
         tx,

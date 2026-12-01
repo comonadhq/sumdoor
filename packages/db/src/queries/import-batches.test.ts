@@ -9,7 +9,6 @@ import {
   createImportBatch,
   findCompletedImportBatchBySha256,
   getImportBatchById,
-  ImportBatchesQueryError,
   listImportBatches,
   updateImportBatch,
 } from "./import-batches";
@@ -100,6 +99,9 @@ describe("packages/db/src/queries/import-batches.ts", () => {
             ?.id,
         ).toBe(callerId);
         expect(
+          await findCompletedImportBatchBySha256(tx, personas.owner.spaceId, account.id, SHA_B),
+        ).toBeNull();
+        expect(
           await findCompletedImportBatchBySha256(
             tx,
             personas.owner.spaceId,
@@ -139,12 +141,22 @@ describe("packages/db/src/queries/import-batches.ts", () => {
           await findCompletedImportBatchBySha256(tx, personas.owner.spaceId, account.id, SHA_B),
         ).toBeNull();
 
+        const otherAccountBatch = await createImportBatch(tx, personas.owner.spaceId, {
+          accountId: otherAccount.id,
+          source: "csv",
+          fileSha256: SHA_B,
+          signage: "outflow_negative",
+          status: "failed",
+        });
+        expect(otherAccountBatch).not.toBeNull();
+
         const listedAll = await listImportBatches(tx, personas.owner.spaceId, {
           accountId: account.id,
         });
         expect(listedAll.map((row) => row.id).sort()).toEqual(
           [callerId, failedBatch?.id ?? ""].sort(),
         );
+        expect(listedAll.some((row) => row.id === otherAccountBatch?.id)).toBe(false);
         const listedFailed = await listImportBatches(tx, personas.owner.spaceId, {
           accountId: account.id,
           status: "failed",
@@ -158,11 +170,11 @@ describe("packages/db/src/queries/import-batches.ts", () => {
             fileSha256: "not-sha256",
             signage: "outflow_negative",
           }),
-        ).rejects.toThrow(ImportBatchesQueryError);
+        ).rejects.toMatchObject({ name: "ImportBatchesQueryError", code: "invalid_input" });
 
         await expect(
           updateImportBatch(tx, personas.owner.spaceId, callerId, { rowCount: -1 }),
-        ).rejects.toThrow(ImportBatchesQueryError);
+        ).rejects.toMatchObject({ name: "ImportBatchesQueryError", code: "invalid_patch" });
 
         await expect(
           updateImportBatch(tx, personas.owner.spaceId, callerId, {}),
