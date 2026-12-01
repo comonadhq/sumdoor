@@ -1,0 +1,228 @@
+import { asc, eq, type SQL, sql } from "drizzle-orm";
+import { attachments, transactions } from "../schema";
+import { ATTACHMENT_KINDS, type AttachmentKind } from "../vocabularies";
+import type { Db } from "./db";
+import { visibleTransactionsWhere } from "./transactions";
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const NON_BLANK_PATTERN = /\S/;
+const ATTACHMENT_KIND_SET = new Set<string>(ATTACHMENT_KINDS);
+
+export type AttachmentsQueryErrorCode =
+  | "invalid_space_id"
+  | "invalid_transaction_id"
+  | "invalid_attachment_id"
+  | "invalid_input";
+
+export class AttachmentsQueryError extends RangeError {
+  override readonly name = "AttachmentsQueryError";
+
+  constructor(
+    readonly code: AttachmentsQueryErrorCode,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+export type AttachmentRow = typeof attachments.$inferSelect;
+
+export type CreateAttachmentInput = {
+  readonly id?: string;
+  readonly transactionId: string;
+  readonly path: string;
+  readonly kind: AttachmentKind;
+  readonly extracted?: unknown;
+  readonly lineItems?: unknown;
+};
+
+export type DeleteAttachmentOptions = {
+  readonly transactionId?: string;
+};
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function assertUuid(value: unknown, code: AttachmentsQueryErrorCode, label: string): string {
+  if (typeof value !== "string" || !UUID_PATTERN.test(value)) {
+    throw new AttachmentsQueryError(code, `attachments query: ${label} must be a UUID`);
+  }
+  return value.toLowerCase();
+}
+
+function assertAttachmentKind(value: unknown): AttachmentKind {
+  if (typeof value !== "string" || !ATTACHMENT_KIND_SET.has(value)) {
+    throw new AttachmentsQueryError("invalid_input", "attachments query: unknown attachment kind");
+  }
+  for (const kind of ATTACHMENT_KINDS) {
+    if (kind === value) return kind;
+  }
+  throw new AttachmentsQueryError("invalid_input", "attachments query: unknown attachment kind");
+}
+
+function assertJsonSerializable(value: unknown, label: string): void {
+  if (value === undefined) return;
+  try {
+    const serialized = JSON.stringify(value);
+    if (serialized === undefined) {
+      throw new AttachmentsQueryError(
+        "invalid_input",
+        `attachments query: ${label} must be JSON-serializable`,
+      );
+    }
+  } catch (error) {
+    if (error instanceof AttachmentsQueryError) throw error;
+    throw new AttachmentsQueryError(
+      "invalid_input",
+      `attachments query: ${label} must be JSON-serializable`,
+    );
+  }
+}
+
+function combineAnd(conditions: readonly [SQL, ...SQL[]]): SQL {
+  return sql.join([...conditions], sql` and `);
+}
+
+/** Lists all Attachments of one Transaction within a Space ordered by id ascending. */
+export async function listAttachmentsByTransaction(
+  db: Db,
+  spaceId: string,
+  transactionId: string,
+): Promise<readonly AttachmentRow[]> {
+  const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
+  const validTransactionId = assertUuid(transactionId, "invalid_transaction_id", "transactionId");
+  return db
+    .select()
+    .from(attachments)
+    .where(
+      combineAnd([
+        eq(attachments.spaceId, validSpaceId),
+        eq(attachments.transactionId, validTransactionId),
+      ]),
+    )
+    .orderBy(asc(attachments.id));
+}
+
+/** Reads one Attachment of a Space by id, or returns null when absent or in another Space. */
+export async function getAttachmentById(
+  db: Db,
+  spaceId: string,
+  attachmentId: string,
+): Promise<AttachmentRow | null> {
+  const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
+  const validAttachmentId = assertUuid(attachmentId, "invalid_attachment_id", "attachmentId");
+  const [row] = await db
+    .select()
+    .from(attachments)
+    .where(
+      combineAnd([eq(attachments.spaceId, validSpaceId), eq(attachments.id, validAttachmentId)]),
+    )
+    .limit(1);
+  return row ?? null;
+}
+
+/** Attaches one Vault path row to a visible Transaction of a Space, returning null when the Transaction is absent, foreign, or hidden. */
+export async function createAttachment(
+  db: Db,
+  spaceId: string,
+  input: CreateAttachmentInput,
+): Promise<AttachmentRow | null> {
+  const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
+  if (!isRecord(input)) {
+    throw new AttachmentsQueryError("invalid_input", "attachments query: input must be an object");
+  }
+  const validId =
+    input.id === undefined ? undefined : assertUuid(input.id, "invalid_attachment_id", "id");
+  const validTransactionId = assertUuid(
+    input.transactionId,
+    "invalid_transaction_id",
+    "transactionId",
+  );
+  if (typeof input.path !== "string" || !NON_BLANK_PATTERN.test(input.path)) {
+    throw new AttachmentsQueryError(
+      "invalid_input",
+      "attachments query: path must be a non-blank string",
+    );
+  }
+  const validKind = assertAttachmentKind(input.kind);
+  assertJsonSerializable(input.extracted, "extracted");
+  assertJsonSerializable(input.lineItems, "lineItems");
+
+  return db.transaction(async (tx) => {
+    const [parent] = await tx
+      .select({ id: transactions.id })
+      .from(transactions)
+      .where(
+        combineAnd([
+          eq(transactions.spaceId, validSpaceId),
+          eq(transactions.id, validTransactionId),
+          visibleTransactionsWhere(),
+        ]),
+      )
+      .for("share")
+      .limit(1);
+
+    if (parent === undefined) {
+      return null;
+    }
+
+    const baseValues = {
+      spaceId: validSpaceId,
+      transactionId: validTransactionId,
+      path: input.path,
+      kind: validKind,
+      extracted: input.extracted === undefined ? null : input.extracted,
+      lineItems: input.lineItems === undefined ? null : input.lineItems,
+    };
+    const values = validId === undefined ? baseValues : { id: validId, ...baseValues };
+    const [created] = await tx.insert(attachments).values(values).returning();
+    if (created === undefined) {
+      throw new Error("attachments query: expected inserted attachment row");
+    }
+    return created;
+  });
+}
+
+/** Deletes one Attachment of a Space (optionally scoped to a Transaction id), returning null when absent or in another Space. */
+export async function deleteAttachment(
+  db: Db,
+  spaceId: string,
+  attachmentId: string,
+  options: DeleteAttachmentOptions = {},
+): Promise<AttachmentRow | null> {
+  const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
+  const validAttachmentId = assertUuid(attachmentId, "invalid_attachment_id", "attachmentId");
+  if (!isRecord(options)) {
+    throw new AttachmentsQueryError(
+      "invalid_input",
+      "attachments query: options must be an object",
+    );
+  }
+  const validTransactionId =
+    options.transactionId === undefined
+      ? undefined
+      : assertUuid(options.transactionId, "invalid_transaction_id", "transactionId");
+
+  return db.transaction(async (tx) => {
+    const conditions: [SQL, ...SQL[]] = [
+      eq(attachments.spaceId, validSpaceId),
+      eq(attachments.id, validAttachmentId),
+    ];
+    if (validTransactionId !== undefined) {
+      conditions.push(eq(attachments.transactionId, validTransactionId));
+    }
+    const predicate = combineAnd(conditions);
+
+    const [existing] = await tx.select().from(attachments).where(predicate).for("update").limit(1);
+    if (existing === undefined) {
+      return null;
+    }
+
+    const [deleted] = await tx.delete(attachments).where(predicate).returning();
+    if (deleted === undefined) {
+      throw new Error("attachments query: expected deleted attachment row");
+    }
+    return deleted;
+  });
+}

@@ -1,0 +1,288 @@
+import { asc, eq, inArray, isNull, or, type SQL, sql } from "drizzle-orm";
+import { categories, transactionSplits, transactions } from "../schema";
+import { minorUnitsFromDriver, minorUnitsToDriver } from "../types";
+import { FLOW_TYPES, type FlowType } from "../vocabularies";
+import type { Db } from "./db";
+import { visibleTransactionsWhere } from "./transactions";
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const CURRENCY_PATTERN = /^[A-Za-z]{3}$/;
+const FLOW_TYPE_SET = new Set<string>(FLOW_TYPES);
+
+export type SplitsQueryErrorCode =
+  | "invalid_space_id"
+  | "invalid_transaction_id"
+  | "invalid_split_id"
+  | "invalid_category_id"
+  | "invalid_input"
+  | "currency_mismatch"
+  | "splits_sum_mismatch";
+
+export class SplitsQueryError extends RangeError {
+  override readonly name = "SplitsQueryError";
+
+  constructor(
+    readonly code: SplitsQueryErrorCode,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+export type TransactionSplitRow = typeof transactionSplits.$inferSelect;
+
+export type ReplaceTransactionSplitInput = {
+  readonly id?: string;
+  readonly amountMinor: number;
+  readonly currency?: string;
+  readonly categoryId?: string | null;
+  readonly flowType?: FlowType | null;
+  readonly note?: string | null;
+};
+
+type ValidatedSplitItem = {
+  readonly id?: string;
+  readonly amountMinor: number;
+  readonly currency?: string;
+  readonly categoryId: string | null;
+  readonly flowType: FlowType | null;
+  readonly note: string | null;
+};
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function assertUuid(value: unknown, code: SplitsQueryErrorCode, label: string): string {
+  if (typeof value !== "string" || !UUID_PATTERN.test(value)) {
+    throw new SplitsQueryError(code, `splits query: ${label} must be a UUID`);
+  }
+  return value.toLowerCase();
+}
+
+function assertFlowType(value: unknown): FlowType {
+  if (typeof value !== "string" || !FLOW_TYPE_SET.has(value)) {
+    throw new SplitsQueryError("invalid_input", "splits query: unknown flowType");
+  }
+  for (const flowType of FLOW_TYPES) {
+    if (flowType === value) return flowType;
+  }
+  throw new SplitsQueryError("invalid_input", "splits query: unknown flowType");
+}
+
+function combineAnd(conditions: readonly [SQL, ...SQL[]]): SQL {
+  return sql.join([...conditions], sql` and `);
+}
+
+/** Validates that a Split set's exact minor-unit sum stays within the safe-integer money guard and equals the parent Transaction amount (I1). */
+export function validateTransactionSplitsSum(
+  parentAmountMinor: number,
+  splitAmountsMinor: readonly number[],
+): number {
+  minorUnitsToDriver(parentAmountMinor);
+  if (splitAmountsMinor.length === 0) {
+    return 0;
+  }
+  let total = 0n;
+  for (const amount of splitAmountsMinor) {
+    minorUnitsToDriver(amount);
+    total += BigInt(amount);
+  }
+  const safeTotal = minorUnitsFromDriver(total.toString());
+  if (safeTotal !== parentAmountMinor) {
+    throw new SplitsQueryError(
+      "splits_sum_mismatch",
+      "splits query: splits must sum exactly to the parent Transaction amountMinor (I1)",
+    );
+  }
+  return safeTotal;
+}
+
+function validateSplitInputs(
+  splits: readonly ReplaceTransactionSplitInput[],
+): readonly ValidatedSplitItem[] {
+  if (!Array.isArray(splits)) {
+    throw new SplitsQueryError("invalid_input", "splits query: splits must be an array");
+  }
+  const seenIds = new Set<string>();
+  const validated: ValidatedSplitItem[] = [];
+  let runningTotal = 0n;
+
+  for (const item of splits) {
+    if (!isRecord(item)) {
+      throw new SplitsQueryError("invalid_input", "splits query: each split must be an object");
+    }
+    const validId =
+      item.id === undefined ? undefined : assertUuid(item.id, "invalid_split_id", "split.id");
+    if (validId !== undefined) {
+      if (seenIds.has(validId)) {
+        throw new SplitsQueryError("invalid_split_id", "splits query: duplicate split id");
+      }
+      seenIds.add(validId);
+    }
+    minorUnitsToDriver(item.amountMinor);
+    runningTotal += BigInt(item.amountMinor);
+
+    let validCurrency: string | undefined;
+    if (item.currency !== undefined) {
+      if (typeof item.currency !== "string" || !CURRENCY_PATTERN.test(item.currency)) {
+        throw new SplitsQueryError(
+          "invalid_input",
+          "splits query: currency must be a 3-letter ISO code",
+        );
+      }
+      validCurrency = item.currency.toUpperCase();
+      if (validCurrency === "XXX") {
+        throw new SplitsQueryError("invalid_input", "splits query: currency cannot be XXX");
+      }
+    }
+
+    const validCategoryId =
+      item.categoryId === undefined || item.categoryId === null
+        ? null
+        : assertUuid(item.categoryId, "invalid_category_id", "categoryId");
+    const validFlowType =
+      item.flowType === undefined || item.flowType === null ? null : assertFlowType(item.flowType);
+    if (item.note !== undefined && item.note !== null && typeof item.note !== "string") {
+      throw new SplitsQueryError("invalid_input", "splits query: note must be a string or null");
+    }
+
+    validated.push({
+      ...(validId === undefined ? {} : { id: validId }),
+      amountMinor: item.amountMinor,
+      ...(validCurrency === undefined ? {} : { currency: validCurrency }),
+      categoryId: validCategoryId,
+      flowType: validFlowType,
+      note: item.note ?? null,
+    });
+  }
+
+  if (validated.length > 0) {
+    minorUnitsFromDriver(runningTotal.toString());
+  }
+
+  return validated;
+}
+
+/** Lists all Splits of one Transaction within a Space ordered by id ascending. */
+export async function listSplitsByTransaction(
+  db: Db,
+  spaceId: string,
+  transactionId: string,
+): Promise<readonly TransactionSplitRow[]> {
+  const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
+  const validTransactionId = assertUuid(transactionId, "invalid_transaction_id", "transactionId");
+  return db
+    .select()
+    .from(transactionSplits)
+    .where(
+      combineAnd([
+        eq(transactionSplits.spaceId, validSpaceId),
+        eq(transactionSplits.transactionId, validTransactionId),
+      ]),
+    )
+    .orderBy(asc(transactionSplits.id));
+}
+
+/** Atomically replaces a visible Transaction's Split set, refusing unbalanced sums and currency mismatches before commit (I1, I12). */
+export async function replaceTransactionSplits(
+  db: Db,
+  spaceId: string,
+  transactionId: string,
+  splits: readonly ReplaceTransactionSplitInput[],
+): Promise<readonly TransactionSplitRow[] | null> {
+  const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
+  const validTransactionId = assertUuid(transactionId, "invalid_transaction_id", "transactionId");
+  const validated = validateSplitInputs(splits);
+
+  return db.transaction(async (tx) => {
+    const [parent] = await tx
+      .select({
+        id: transactions.id,
+        amountMinor: transactions.amountMinor,
+        currency: transactions.currency,
+      })
+      .from(transactions)
+      .where(
+        combineAnd([
+          eq(transactions.spaceId, validSpaceId),
+          eq(transactions.id, validTransactionId),
+          visibleTransactionsWhere(),
+        ]),
+      )
+      .for("update")
+      .limit(1);
+
+    if (parent === undefined) {
+      return null;
+    }
+
+    if (validated.length > 0) {
+      for (const item of validated) {
+        if (item.currency !== undefined && item.currency !== parent.currency) {
+          throw new SplitsQueryError(
+            "currency_mismatch",
+            "splits query: split currency must match its parent Transaction currency (I12)",
+          );
+        }
+      }
+      validateTransactionSplitsSum(
+        parent.amountMinor,
+        validated.map((item) => item.amountMinor),
+      );
+
+      const categoryIds = Array.from(
+        new Set(validated.flatMap((item) => (item.categoryId === null ? [] : [item.categoryId]))),
+      );
+      if (categoryIds.length > 0) {
+        const accessibleCategories = await tx
+          .select({ id: categories.id })
+          .from(categories)
+          .where(
+            combineAnd([
+              inArray(categories.id, categoryIds),
+              sql`(${or(isNull(categories.spaceId), eq(categories.spaceId, validSpaceId))})`,
+            ]),
+          )
+          .for("share");
+        if (accessibleCategories.length !== categoryIds.length) {
+          throw new SplitsQueryError(
+            "invalid_category_id",
+            "splits query: categoryId must reference a global Category or one of this Space",
+          );
+        }
+      }
+    }
+
+    await tx
+      .delete(transactionSplits)
+      .where(
+        combineAnd([
+          eq(transactionSplits.spaceId, validSpaceId),
+          eq(transactionSplits.transactionId, validTransactionId),
+        ]),
+      );
+
+    if (validated.length === 0) {
+      return [];
+    }
+
+    const inserted = await tx
+      .insert(transactionSplits)
+      .values(
+        validated.map((item) => ({
+          ...(item.id === undefined ? {} : { id: item.id }),
+          spaceId: validSpaceId,
+          transactionId: validTransactionId,
+          amountMinor: item.amountMinor,
+          currency: parent.currency,
+          categoryId: item.categoryId,
+          flowType: item.flowType,
+          note: item.note,
+        })),
+      )
+      .returning();
+
+    return [...inserted].sort((a, b) => a.id.localeCompare(b.id));
+  });
+}

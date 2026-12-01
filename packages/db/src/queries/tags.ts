@@ -1,0 +1,359 @@
+import { asc, eq, inArray, type SQL, sql } from "drizzle-orm";
+import { tags, transactions, transactionTags } from "../schema";
+import type { Db } from "./db";
+import { visibleTransactionsWhere } from "./transactions";
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export type TagsQueryErrorCode =
+  | "invalid_space_id"
+  | "invalid_transaction_id"
+  | "invalid_tag_id"
+  | "invalid_input";
+
+export class TagsQueryError extends RangeError {
+  override readonly name = "TagsQueryError";
+
+  constructor(
+    readonly code: TagsQueryErrorCode,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+export type TagRow = typeof tags.$inferSelect;
+
+export type AddTransactionTagsResult = {
+  readonly updatedTransactionIds: readonly string[];
+  readonly missingTransactionIds: readonly string[];
+  readonly addedCount: number;
+};
+
+export type RemoveTransactionTagsResult = {
+  readonly updatedTransactionIds: readonly string[];
+  readonly missingTransactionIds: readonly string[];
+  readonly removedCount: number;
+};
+
+function assertUuid(value: unknown, code: TagsQueryErrorCode, label: string): string {
+  if (typeof value !== "string" || !UUID_PATTERN.test(value)) {
+    throw new TagsQueryError(code, `tags query: ${label} must be a UUID`);
+  }
+  return value.toLowerCase();
+}
+
+function normalizeUniqueUuids(
+  values: readonly string[],
+  code: TagsQueryErrorCode,
+  label: string,
+): readonly string[] {
+  if (!Array.isArray(values)) {
+    throw new TagsQueryError("invalid_input", `tags query: ${label} must be an array`);
+  }
+  const seen = new Set<string>();
+  const normalized: string[] = [];
+  for (const item of values) {
+    const valid = assertUuid(item, code, label);
+    if (!seen.has(valid)) {
+      seen.add(valid);
+      normalized.push(valid);
+    }
+  }
+  return normalized;
+}
+
+function combineAnd(conditions: readonly [SQL, ...SQL[]]): SQL {
+  return sql.join([...conditions], sql` and `);
+}
+
+async function assertTagsInSpace(
+  tx: Db,
+  spaceId: string,
+  tagIds: readonly string[],
+): Promise<void> {
+  if (tagIds.length === 0) return;
+  const rows = await tx
+    .select({ id: tags.id })
+    .from(tags)
+    .where(combineAnd([eq(tags.spaceId, spaceId), inArray(tags.id, [...tagIds])]))
+    .for("share");
+  if (rows.length !== tagIds.length) {
+    throw new TagsQueryError("invalid_tag_id", "tags query: every tagId must belong to this Space");
+  }
+}
+
+async function lockVisibleTransactions(
+  tx: Db,
+  spaceId: string,
+  transactionIds: readonly string[],
+): Promise<readonly string[]> {
+  const locked = await tx
+    .select({ id: transactions.id })
+    .from(transactions)
+    .where(
+      combineAnd([
+        eq(transactions.spaceId, spaceId),
+        inArray(transactions.id, [...transactionIds]),
+        visibleTransactionsWhere(),
+      ]),
+    )
+    .orderBy(asc(transactions.id))
+    .for("update");
+  const found = new Set(locked.map((row) => row.id));
+  return transactionIds.filter((id) => !found.has(id));
+}
+
+/** Lists all Tags of one Space ordered by name case-insensitively and then by id. */
+export async function listTags(db: Db, spaceId: string): Promise<readonly TagRow[]> {
+  const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
+  return db
+    .select()
+    .from(tags)
+    .where(eq(tags.spaceId, validSpaceId))
+    .orderBy(sql`lower(${tags.name}) asc`, asc(tags.id));
+}
+
+/** Finds an existing Tag of a Space by trimmed case-insensitive name or creates it race-safely. */
+export async function findOrCreateTagByName(
+  db: Db,
+  spaceId: string,
+  name: string,
+): Promise<TagRow> {
+  const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
+  if (typeof name !== "string") {
+    throw new TagsQueryError("invalid_input", "tags query: name must be a string");
+  }
+  const trimmed = name.trim();
+  if (trimmed.length === 0) {
+    throw new TagsQueryError("invalid_input", "tags query: name must be a non-blank string");
+  }
+
+  const [inserted] = await db
+    .insert(tags)
+    .values({ spaceId: validSpaceId, name: trimmed })
+    .onConflictDoNothing()
+    .returning();
+  if (inserted !== undefined) {
+    return inserted;
+  }
+
+  const [existing] = await db
+    .select()
+    .from(tags)
+    .where(
+      combineAnd([
+        eq(tags.spaceId, validSpaceId),
+        sql`lower(btrim(${tags.name})) = lower(btrim(${trimmed}))`,
+      ]),
+    )
+    .limit(1);
+  if (existing === undefined) {
+    throw new Error("tags query: expected existing tag after unique-name conflict");
+  }
+  return existing;
+}
+
+/** Lists the Tags attached to one Transaction within a Space ordered by name case-insensitively and then by id. */
+export async function listTagsForTransaction(
+  db: Db,
+  spaceId: string,
+  transactionId: string,
+): Promise<readonly TagRow[]> {
+  const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
+  const validTransactionId = assertUuid(transactionId, "invalid_transaction_id", "transactionId");
+  return db
+    .select({
+      id: tags.id,
+      spaceId: tags.spaceId,
+      name: tags.name,
+    })
+    .from(transactionTags)
+    .innerJoin(
+      tags,
+      combineAnd([eq(tags.id, transactionTags.tagId), eq(tags.spaceId, transactionTags.spaceId)]),
+    )
+    .where(
+      combineAnd([
+        eq(transactionTags.spaceId, validSpaceId),
+        eq(transactionTags.transactionId, validTransactionId),
+      ]),
+    )
+    .orderBy(sql`lower(${tags.name}) asc`, asc(tags.id));
+}
+
+/** Replaces a visible Transaction's complete Tag set atomically, returning null when the Transaction is absent, foreign, or hidden. */
+export async function setTransactionTags(
+  db: Db,
+  spaceId: string,
+  transactionId: string,
+  tagIds: readonly string[],
+): Promise<readonly TagRow[] | null> {
+  const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
+  const validTransactionId = assertUuid(transactionId, "invalid_transaction_id", "transactionId");
+  const uniqueTagIds = normalizeUniqueUuids(tagIds, "invalid_tag_id", "tagIds");
+
+  return db.transaction(async (tx) => {
+    const missing = await lockVisibleTransactions(tx, validSpaceId, [validTransactionId]);
+    if (missing.length > 0) {
+      return null;
+    }
+
+    await assertTagsInSpace(tx, validSpaceId, uniqueTagIds);
+
+    const existingLinks = await tx
+      .select({ tagId: transactionTags.tagId })
+      .from(transactionTags)
+      .where(
+        combineAnd([
+          eq(transactionTags.spaceId, validSpaceId),
+          eq(transactionTags.transactionId, validTransactionId),
+        ]),
+      );
+    const existingSet = new Set(existingLinks.map((row) => row.tagId));
+    const desiredSet = new Set(uniqueTagIds);
+
+    const toRemove = [...existingSet].filter((id) => !desiredSet.has(id));
+    const toAdd = uniqueTagIds.filter((id) => !existingSet.has(id));
+
+    if (toRemove.length > 0) {
+      await tx
+        .delete(transactionTags)
+        .where(
+          combineAnd([
+            eq(transactionTags.spaceId, validSpaceId),
+            eq(transactionTags.transactionId, validTransactionId),
+            inArray(transactionTags.tagId, toRemove),
+          ]),
+        );
+    }
+
+    if (toAdd.length > 0) {
+      await tx
+        .insert(transactionTags)
+        .values(
+          toAdd.map((tagId) => ({
+            spaceId: validSpaceId,
+            transactionId: validTransactionId,
+            tagId,
+          })),
+        )
+        .onConflictDoNothing();
+    }
+
+    return listTagsForTransaction(tx, validSpaceId, validTransactionId);
+  });
+}
+
+/** Attaches a set of Tags to one or more visible Transactions of a Space atomically (all-or-nothing on missing, foreign, or hidden ids). */
+export async function addTransactionTags(
+  db: Db,
+  spaceId: string,
+  transactionIds: readonly string[],
+  tagIds: readonly string[],
+): Promise<AddTransactionTagsResult> {
+  const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
+  const uniqueTransactionIds = normalizeUniqueUuids(
+    transactionIds,
+    "invalid_transaction_id",
+    "transactionIds",
+  );
+  if (uniqueTransactionIds.length === 0) {
+    throw new TagsQueryError("invalid_input", "tags query: transactionIds must not be empty");
+  }
+  const uniqueTagIds = normalizeUniqueUuids(tagIds, "invalid_tag_id", "tagIds");
+
+  return db.transaction(async (tx) => {
+    const missingTransactionIds = await lockVisibleTransactions(
+      tx,
+      validSpaceId,
+      uniqueTransactionIds,
+    );
+    if (missingTransactionIds.length > 0) {
+      return { updatedTransactionIds: [], missingTransactionIds, addedCount: 0 };
+    }
+
+    await assertTagsInSpace(tx, validSpaceId, uniqueTagIds);
+    if (uniqueTagIds.length === 0) {
+      return {
+        updatedTransactionIds: uniqueTransactionIds,
+        missingTransactionIds: [],
+        addedCount: 0,
+      };
+    }
+
+    const pairs: Array<{ spaceId: string; transactionId: string; tagId: string }> = [];
+    for (const transactionId of uniqueTransactionIds) {
+      for (const tagId of uniqueTagIds) {
+        pairs.push({ spaceId: validSpaceId, transactionId, tagId });
+      }
+    }
+
+    const inserted = await tx
+      .insert(transactionTags)
+      .values(pairs)
+      .onConflictDoNothing()
+      .returning({ tagId: transactionTags.tagId });
+
+    return {
+      updatedTransactionIds: uniqueTransactionIds,
+      missingTransactionIds: [],
+      addedCount: inserted.length,
+    };
+  });
+}
+
+/** Detaches a set of Tags from one or more visible Transactions of a Space atomically (all-or-nothing on missing, foreign, or hidden ids). */
+export async function removeTransactionTags(
+  db: Db,
+  spaceId: string,
+  transactionIds: readonly string[],
+  tagIds: readonly string[],
+): Promise<RemoveTransactionTagsResult> {
+  const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
+  const uniqueTransactionIds = normalizeUniqueUuids(
+    transactionIds,
+    "invalid_transaction_id",
+    "transactionIds",
+  );
+  if (uniqueTransactionIds.length === 0) {
+    throw new TagsQueryError("invalid_input", "tags query: transactionIds must not be empty");
+  }
+  const uniqueTagIds = normalizeUniqueUuids(tagIds, "invalid_tag_id", "tagIds");
+
+  return db.transaction(async (tx) => {
+    const missingTransactionIds = await lockVisibleTransactions(
+      tx,
+      validSpaceId,
+      uniqueTransactionIds,
+    );
+    if (missingTransactionIds.length > 0) {
+      return { updatedTransactionIds: [], missingTransactionIds, removedCount: 0 };
+    }
+
+    if (uniqueTagIds.length === 0) {
+      return {
+        updatedTransactionIds: uniqueTransactionIds,
+        missingTransactionIds: [],
+        removedCount: 0,
+      };
+    }
+
+    const deleted = await tx
+      .delete(transactionTags)
+      .where(
+        combineAnd([
+          eq(transactionTags.spaceId, validSpaceId),
+          inArray(transactionTags.transactionId, [...uniqueTransactionIds]),
+          inArray(transactionTags.tagId, [...uniqueTagIds]),
+        ]),
+      )
+      .returning({ tagId: transactionTags.tagId });
+
+    return {
+      updatedTransactionIds: uniqueTransactionIds,
+      missingTransactionIds: [],
+      removedCount: deleted.length,
+    };
+  });
+}
