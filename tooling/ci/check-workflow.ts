@@ -4,7 +4,9 @@ export type CheckWorkflowVerdict =
   | { readonly ok: true; readonly parallelJobs: readonly string[] }
   | { readonly ok: false; readonly violations: readonly string[] };
 
-const REQUIRED_PARALLEL_JOBS = ["static", "build", "unit", "db-test", "db-integrity"] as const;
+const ROOT_PARALLEL_JOBS = ["plan", "static", "build"] as const;
+const PLANNED_PARALLEL_JOBS = ["unit", "db-test", "db-integrity"] as const;
+const REQUIRED_PARALLEL_JOBS = [...ROOT_PARALLEL_JOBS, ...PLANNED_PARALLEL_JOBS] as const;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -80,7 +82,7 @@ export function verifyCheckWorkflow(yamlText: WorkflowYaml): CheckWorkflowVerdic
     }
   }
 
-  for (const jobName of REQUIRED_PARALLEL_JOBS) {
+  for (const jobName of ROOT_PARALLEL_JOBS) {
     const job = jobs[jobName];
     if (!isRecord(job)) {
       violations.push(`missing required parallel job ${jobName}`);
@@ -88,6 +90,18 @@ export function verifyCheckWorkflow(yamlText: WorkflowYaml): CheckWorkflowVerdic
     }
     if (stringList(job.needs).length > 0) {
       violations.push(`parallel job ${jobName} must not wait on another job`);
+    }
+  }
+
+  for (const jobName of PLANNED_PARALLEL_JOBS) {
+    const job = jobs[jobName];
+    if (!isRecord(job)) {
+      violations.push(`missing required parallel job ${jobName}`);
+      continue;
+    }
+    const needs = stringList(job.needs);
+    if (needs.length !== 1 || needs[0] !== "plan") {
+      violations.push(`planned job ${jobName} must depend only on plan`);
     }
   }
 
@@ -106,9 +120,23 @@ export function verifyCheckWorkflow(yamlText: WorkflowYaml): CheckWorkflowVerdic
       violations.push("check aggregator must use always() && !cancelled()");
     }
     const checkRuns = stepRuns(aggregator).join("\n");
-    if (!checkRuns.includes("tooling/ci/shard-tests.ts --verify-executed")) {
+    if (
+      !checkRuns.includes("tooling/ci/shard-tests.ts") ||
+      !checkRuns.includes("--verify-executed")
+    ) {
       violations.push("check aggregator must verify every test file ran across shards");
     }
+    if (
+      !checkRuns.includes('"$EVENT_NAME" != "pull_request"') ||
+      !checkRuns.includes('"$PLAN_MODE" != "full"')
+    ) {
+      violations.push("check aggregator must enforce full mode on non-pull_request events");
+    }
+  }
+
+  const planRuns = isRecord(jobs.plan) ? stepRuns(jobs.plan).join("\n") : "";
+  if (!planRuns.includes("tooling/ci/select-affected.ts")) {
+    violations.push("plan job must invoke tooling/ci/select-affected.ts");
   }
 
   const unitRuns = isRecord(jobs.unit) ? stepRuns(jobs.unit).join("\n") : "";

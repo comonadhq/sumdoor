@@ -22,6 +22,43 @@ env:
   STORYBOOK_DISABLE_TELEMETRY: "1"
 
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      mode: ${{ steps.select.outputs.mode }}
+      run_unit: ${{ steps.select.outputs.run_unit }}
+      run_db: ${{ steps.select.outputs.run_db }}
+      run_db_integrity: ${{ steps.select.outputs.run_db_integrity }}
+      unit_shard_count: ${{ steps.select.outputs.unit_shard_count }}
+      db_shard_count: ${{ steps.select.outputs.db_shard_count }}
+      unit_shards: ${{ steps.select.outputs.unit_shards }}
+      db_shards: ${{ steps.select.outputs.db_shards }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - name: select affected tests
+        id: select
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_BEFORE: ${{ github.event.merge_group.base_sha || github.event.before || '' }}
+        run: >-
+          bun tooling/ci/select-affected.ts
+          --event "$EVENT_NAME"
+          --before "$EVENT_BEFORE"
+          --output "$RUNNER_TEMP/plan.json"
+      - name: upload test plan
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-plan
+          path: ${{ runner.temp }}/plan.json
+          retention-days: 1
+
   static:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -103,16 +140,23 @@ jobs:
   unit:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    needs: [plan]
+    if: ${{ !cancelled() && needs.plan.outputs.run_unit == 'true' }}
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: ${{ fromJson(needs.plan.outputs.unit_shards) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           filter: blob:none
       - uses: ./.github/actions/setup
+      - name: download test plan
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: test-plan
+          path: ${{ runner.temp }}/test-plan
       - name: cache licenses tarball metadata
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -124,7 +168,8 @@ jobs:
         if: ${{ !cancelled() }}
         run: >-
           bun tooling/ci/shard-tests.ts --run --pool unit
-          --shard "${{ matrix.shard }}/3"
+          --shard "${{ matrix.shard }}/${{ needs.plan.outputs.unit_shard_count }}"
+          --plan "$RUNNER_TEMP/test-plan/plan.json"
           --report-out "$RUNNER_TEMP/shard-unit-${{ matrix.shard }}.json"
       - name: upload shard report
         if: ${{ !cancelled() }}
@@ -137,16 +182,23 @@ jobs:
   db-test:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    needs: [plan]
+    if: ${{ !cancelled() && needs.plan.outputs.run_db == 'true' }}
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: ${{ fromJson(needs.plan.outputs.db_shards) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           filter: blob:none
       - uses: ./.github/actions/setup
+      - name: download test plan
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: test-plan
+          path: ${{ runner.temp }}/test-plan
       - uses: ./.github/actions/setup-supabase
         with:
           run-reset: "false"
@@ -154,7 +206,8 @@ jobs:
         if: ${{ !cancelled() }}
         run: >-
           bun tooling/ci/shard-tests.ts --run --pool db
-          --shard "${{ matrix.shard }}/4"
+          --shard "${{ matrix.shard }}/${{ needs.plan.outputs.db_shard_count }}"
+          --plan "$RUNNER_TEMP/test-plan/plan.json"
           --report-out "$RUNNER_TEMP/shard-db-${{ matrix.shard }}.json"
       - name: upload shard report
         if: ${{ !cancelled() }}
@@ -167,6 +220,8 @@ jobs:
   db-integrity:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    needs: [plan]
+    if: ${{ !cancelled() && needs.plan.outputs.run_db_integrity == 'true' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -216,20 +271,55 @@ jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    needs: [static, build, unit, db-test, db-integrity]
+    needs: [plan, static, build, unit, db-test, db-integrity]
     if: ${{ always() && !cancelled() }}
     steps:
       - name: verify required jobs
         env:
+          EVENT_NAME: ${{ github.event_name }}
           NEEDS_JSON: ${{ toJSON(needs) }}
+          PLAN_MODE: ${{ needs.plan.outputs.mode }}
+          RUN_UNIT: ${{ needs.plan.outputs.run_unit }}
+          RUN_DB: ${{ needs.plan.outputs.run_db }}
+          RUN_DB_INTEGRITY: ${{ needs.plan.outputs.run_db_integrity }}
         run: |
           set -euo pipefail
-          failed=$(jq -r 'to_entries[] | select(.value.result != "success") | "\(.key)=\(.value.result)"' <<<"$NEEDS_JSON")
-          if [ -n "$failed" ]; then
-            echo "::error::Required jobs did not succeed: $failed"
+          if [ "$EVENT_NAME" != "pull_request" ] && [ "$PLAN_MODE" != "full" ]; then
+            echo "::error::non-pull_request event $EVENT_NAME requires full mode (got ${PLAN_MODE:-empty})"
             exit 1
           fi
-          echo "All required jobs passed."
+          check_job() {
+            local name="$1"
+            local required="$2"
+            local res
+            res=$(jq -r --arg n "$name" '.[$n].result // "missing"' <<<"$NEEDS_JSON")
+            if [ "$required" = "true" ]; then
+              if [ "$res" != "success" ]; then
+                echo "::error::Required job $name did not succeed: $res"
+                return 1
+              fi
+            else
+              if [ "$EVENT_NAME" != "pull_request" ] || [ "$PLAN_MODE" != "affected" ]; then
+                echo "::error::Job $name cannot be skipped outside affected pull_request mode"
+                return 1
+              fi
+              if [ "$res" != "skipped" ] && [ "$res" != "success" ]; then
+                echo "::error::Job $name failed unexpectedly: $res"
+                return 1
+              fi
+            fi
+          }
+          failed=0
+          check_job plan true || failed=1
+          check_job static true || failed=1
+          check_job build true || failed=1
+          check_job unit "${RUN_UNIT:-true}" || failed=1
+          check_job db-test "${RUN_DB:-true}" || failed=1
+          check_job db-integrity "${RUN_DB_INTEGRITY:-true}" || failed=1
+          if [ "$failed" -ne 0 ]; then
+            exit 1
+          fi
+          echo "All required jobs passed (mode=$PLAN_MODE)."
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
@@ -237,13 +327,21 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
+      - name: download test plan
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: test-plan
+          path: ${{ runner.temp }}/test-plan
       - name: download shard reports
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: shard-report-*
           path: ${{ runner.temp }}/shard-reports
-      - name: verify every test file ran
-        run: bun tooling/ci/shard-tests.ts --verify-executed "$RUNNER_TEMP/shard-reports"
+      - name: verify every planned test file ran
+        run: >-
+          bun tooling/ci/shard-tests.ts
+          --verify-executed "$RUNNER_TEMP/shard-reports"
+          --plan "$RUNNER_TEMP/test-plan/plan.json"
 
   update-timings:
     runs-on: ubuntu-latest

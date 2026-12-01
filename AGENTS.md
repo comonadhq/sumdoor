@@ -48,6 +48,7 @@ bun dev                                       # website + dashboard + api on the
 bun run typecheck
 biome format . ; bunx turbo lint --force      # format first; turbo's cache hides a red lint gate
 bun run test                                  # turbo test + pgTAP + tooling/boundaries + purity + page-header, composed by tooling/gates.ts (never &&)
+bun tooling/ci/select-affected.ts --run-local # local agent loop: run affected tests after each edit, then run full `bun run test` once before finishing (never replaces merge_group)
 bun run docs:check                            # ADR index/headers/citations · briefs ↔ programme · forbidden words · never-build · never-name · licenses · retention · decision-log owner/status · lane ranges · ledger (git log) · adr landed · door parity · env inventory · workspace deps · deploy filters · migration versions · workflow parity · register rows · conflict markers · schema-drift · model-ids
 bun run parity:doors                          # every capability on tRPC + REST + MCP + CLI, or recorded portal-only with a reason (B05)
 bun run forecast                              # P50 · P85 per milestone (DZ-83); board PRs write it to programme §4

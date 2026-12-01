@@ -1,0 +1,158 @@
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import {
+  buildReverseImportGraph,
+  buildTestPlan,
+  DEFAULT_FULL_RUN_INPUTS_PATH,
+  parseFullRunInputs,
+  selectAffectedTests,
+} from "./select-affected";
+import { ROOT } from "./shard-tests";
+
+const WORKSPACES = [
+  { name: "@sumdoor/cache", dir: "packages/cache" },
+  { name: "@sumdoor/api", dir: "apps/api" },
+  { name: "@sumdoor/health", dir: "packages/health" },
+  { name: "@sumdoor/tooling", dir: "tooling" },
+] as const;
+
+const FILES: Record<string, string> = {
+  "packages/cache/src/lru.ts": "export const lru = () => 1;\n",
+  "packages/cache/src/index.ts": 'export * from "./lru";\n',
+  "packages/cache/src/lru.test.ts": 'import { lru } from "./lru";\n',
+  "packages/health/src/probes.ts": "export const probe = () => true;\n",
+  "packages/health/src/index.ts": 'export * from "./probes";\n',
+  "packages/health/src/probes.test.ts": 'import { probe } from "./probes";\n',
+  "packages/health/src/untested.ts": "export const orphan = () => 42;\n",
+  "apps/api/src/routes/health.ts": 'import { probe } from "@sumdoor/health";\n',
+  "apps/api/src/routes/health.test.ts": 'import "./health";\n',
+  "tooling/docs-check.test.ts": "export {};\n",
+  "tooling/never-name.test.ts": "export {};\n",
+  "tooling/never-build.test.ts": "export {};\n",
+  "tooling/conflict-markers.test.ts": "export {};\n",
+};
+
+const ALL_TESTS = Object.keys(FILES).filter((f) => f.endsWith(".test.ts"));
+const FULL_GLOBS = parseFullRunInputs(
+  readFileSync(resolve(ROOT, DEFAULT_FULL_RUN_INPUTS_PATH), "utf8"),
+).globs;
+
+const GRAPH = buildReverseImportGraph(Object.keys(FILES), (file) => FILES[file] ?? "", WORKSPACES);
+
+describe("affected test selection", () => {
+  test("[control:CI-AFFECTED-FULL] merge_group, push to main, and full-run-inputs always select the full suite", () => {
+    for (const event of ["merge_group", "push"]) {
+      const verdict = selectAffectedTests({
+        event,
+        changedFiles: ["packages/cache/src/lru.ts"],
+        allTestFiles: ALL_TESTS,
+        fullRunGlobs: FULL_GLOBS,
+        reverseGraph: GRAPH,
+        workspacePackages: WORKSPACES,
+      });
+      expect(verdict.mode).toBe("full");
+      if (verdict.mode === "full") {
+        expect(verdict.runDbIntegrity).toBe(true);
+        expect(verdict.unitFiles.length + verdict.dbFiles.length).toBe(ALL_TESTS.length);
+      }
+    }
+
+    for (const fullFile of [
+      "bun.lock",
+      "package.json",
+      "packages/supabase/supabase/migrations/20261201_x.sql",
+      ".github/workflows/check.yml",
+      "tooling/ci/select-affected.ts",
+    ]) {
+      const verdict = selectAffectedTests({
+        event: "pull_request",
+        changedFiles: [fullFile],
+        allTestFiles: ALL_TESTS,
+        fullRunGlobs: FULL_GLOBS,
+        reverseGraph: GRAPH,
+        workspacePackages: WORKSPACES,
+      });
+      expect(verdict.mode).toBe("full");
+    }
+  });
+
+  test("[control:CI-AFFECTED-GRAPH] selects direct and transitive workspace importers on pull_request and skips DB when unaffected", () => {
+    const unitOnly = selectAffectedTests({
+      event: "pull_request",
+      changedFiles: ["packages/cache/src/lru.ts"],
+      allTestFiles: ALL_TESTS,
+      fullRunGlobs: FULL_GLOBS,
+      reverseGraph: GRAPH,
+      workspacePackages: WORKSPACES,
+    });
+    expect(unitOnly).toEqual({
+      mode: "affected",
+      reason: expect.any(String),
+      unitFiles: ["packages/cache/src/lru.test.ts"],
+      dbFiles: [],
+      runDbIntegrity: false,
+    });
+    if (unitOnly.mode === "affected") {
+      const plan = buildTestPlan(unitOnly);
+      expect(plan.unitShardCount).toBe(1);
+      expect(plan.dbShardCount).toBe(0);
+    }
+
+    const crossPkg = selectAffectedTests({
+      event: "pull_request",
+      changedFiles: ["packages/health/src/probes.ts"],
+      allTestFiles: ALL_TESTS,
+      fullRunGlobs: FULL_GLOBS,
+      reverseGraph: GRAPH,
+      workspacePackages: WORKSPACES,
+    });
+    expect(crossPkg).toEqual({
+      mode: "affected",
+      reason: expect.any(String),
+      unitFiles: ["packages/health/src/probes.test.ts"],
+      dbFiles: ["apps/api/src/routes/health.test.ts"],
+      runDbIntegrity: true,
+    });
+  });
+
+  test("[control:CI-AFFECTED-GUARD] fails closed when a changed source file selects zero tests (deliberate-miss proof)", () => {
+    const missed = selectAffectedTests({
+      event: "pull_request",
+      changedFiles: ["packages/health/src/untested.ts"],
+      allTestFiles: ALL_TESTS,
+      fullRunGlobs: FULL_GLOBS,
+      reverseGraph: GRAPH,
+      workspacePackages: WORKSPACES,
+    });
+    expect(missed).toEqual({
+      mode: "error",
+      reason:
+        "no-test-selected guard: changed source files selected 0 tests: packages/health/src/untested.ts",
+      uncoveredFiles: ["packages/health/src/untested.ts"],
+    });
+  });
+
+  test("maps docs changes to doc invariant tests without running DB shards", () => {
+    const docsOnly = selectAffectedTests({
+      event: "pull_request",
+      changedFiles: ["docs/RUNBOOK.md"],
+      allTestFiles: ALL_TESTS,
+      fullRunGlobs: FULL_GLOBS,
+      reverseGraph: GRAPH,
+      workspacePackages: WORKSPACES,
+    });
+    expect(docsOnly).toEqual({
+      mode: "affected",
+      reason: expect.any(String),
+      unitFiles: [
+        "tooling/conflict-markers.test.ts",
+        "tooling/docs-check.test.ts",
+        "tooling/never-build.test.ts",
+        "tooling/never-name.test.ts",
+      ],
+      dbFiles: [],
+      runDbIntegrity: false,
+    });
+  });
+});

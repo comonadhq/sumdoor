@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "specs": ["formal/ci-affected/contract.md"],
+  "tests": ["tooling/ci/select-affected.test.ts"],
+  "links": [
+    {
+      "criterion": "CI-AFFECTED-FULL",
+      "controls": ["CI-AFFECTED-FULL"]
+    },
+    {
+      "criterion": "CI-AFFECTED-GRAPH",
+      "controls": ["CI-AFFECTED-GRAPH"]
+    },
+    {
+      "criterion": "CI-AFFECTED-GUARD",
+      "controls": ["CI-AFFECTED-GUARD"]
+    }
+  ],
+  "exemptions": []
+}

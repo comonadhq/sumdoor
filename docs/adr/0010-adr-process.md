@@ -375,6 +375,14 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `formal/ci-sharding/spec-drift.json` links the implementation controls.
 > It uses structural equality and introduces no custom composition, functor, or monad.
 
+> **Note 2026-12-01, S0 — Affected-only pull request test selection with fail-safe guards.**
+> Source: `formal/ci-affected/contract.md` and `tooling/ci/select-affected.ts`.
+> `selectAffectedTests` maps `SelectionInput` to `SelectionVerdict` without I/O effects.
+> `tooling/ci/select-affected.test.ts` is its compiled typed witness.
+> The selected model is `formal/ci-affected/AffectedSelection.tla` with `formal/ci-affected/AffectedSelection.cfg`, checking `ProtectedEventsRunFull` and `UncoveredSourceNeverPasses`.
+> `formal/ci-affected/spec-drift.json` links the implementation controls.
+> It uses structural equality and introduces no custom composition, functor, or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -563,6 +571,12 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > Source: `formal/ci-sharding/contract.md` and `tooling/ci/shard-tests.ts`.
 > `verifyShardCompleteness` corresponds to `AdmitCompleteShards`, `RejectMissingFile`, and `RejectDuplicateOrExtra`, preserving `AdmittedShardsAreComplete` across `tooling/ci/shard-tests.ts`, `tooling/ci/test-timings.json`, and `.github/workflows/check.yml`.
 > `formal/ci-sharding/ShardCompleteness.tla`, `formal/ci-sharding/ShardCompleteness.cfg`, and `formal/ci-sharding/spec-drift.json` record the finite correspondence and controls.
+> ADR 0010 D4 governs the gate proof record.
+
+> **Note 2026-12-01, S0 — Affected-only pull request test selection with fail-safe guards.**
+> Source: `formal/ci-affected/contract.md` and `tooling/ci/select-affected.ts`.
+> `selectAffectedTests` corresponds to `RunProtectedEvent`, `RunFullInputPr`, `RunAffectedPr`, and `RejectUncoveredSourcePr`, preserving `ProtectedEventsRunFull` and `UncoveredSourceNeverPasses` across `tooling/ci/select-affected.ts`, `tooling/ci/full-run-inputs.json`, and `.github/workflows/check.yml`.
+> `formal/ci-affected/AffectedSelection.tla`, `formal/ci-affected/AffectedSelection.cfg`, and `formal/ci-affected/spec-drift.json` record the finite correspondence and controls.
 > ADR 0010 D4 governs the gate proof record.
 
 The candidate and input comparisons represent evidence drift.

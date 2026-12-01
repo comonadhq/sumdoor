@@ -6,11 +6,11 @@ import { verifyCheckWorkflow } from "./check-workflow";
 const ROOT = resolve(import.meta.dir, "../..");
 
 describe("check.yml parallel workflow contract", () => {
-  test("[control:CI-PARALLEL-CHECK] real .github/workflows/check.yml satisfies parallel, concurrency, and sharded coverage invariants", () => {
+  test("[control:CI-PARALLEL-CHECK] real .github/workflows/check.yml satisfies parallel, concurrency, affected planning, and sharded coverage invariants", () => {
     const yaml = readFileSync(resolve(ROOT, ".github/workflows/check.yml"), "utf8");
     expect(verifyCheckWorkflow(yaml)).toEqual({
       ok: true,
-      parallelJobs: ["static", "build", "unit", "db-test", "db-integrity"],
+      parallelJobs: ["plan", "static", "build", "unit", "db-test", "db-integrity"],
     });
   });
 
@@ -35,8 +35,8 @@ describe("check.yml parallel workflow contract", () => {
     });
 
     const droppedNeed = real.replace(
-      "needs: [static, build, unit, db-test, db-integrity]",
-      "needs: [static, build, unit, db-test]",
+      "needs: [plan, static, build, unit, db-test, db-integrity]",
+      "needs: [plan, static, build, unit, db-test]",
     );
     expect(verifyCheckWorkflow(droppedNeed)).toEqual({
       ok: false,

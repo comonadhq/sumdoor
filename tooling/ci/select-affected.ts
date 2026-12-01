@@ -1,0 +1,591 @@
+import { execFileSync } from "node:child_process";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, extname, join, posix, resolve } from "node:path";
+import { gitEnv } from "../never-name";
+import { baseRef } from "../proof-scope";
+import { classifyPool, discoverRunnableTestFiles, ROOT, toBunExactPath } from "./shard-tests";
+
+export interface FullRunInputsConfig {
+  readonly version: 1;
+  readonly description: string;
+  readonly globs: readonly string[];
+}
+
+export interface WorkspacePackageInfo {
+  readonly name: string;
+  readonly dir: string;
+  readonly exports?: Readonly<Record<string, string>>;
+}
+
+export interface SelectionInput {
+  readonly event: string;
+  readonly changedFiles: readonly string[];
+  readonly allTestFiles: readonly string[];
+  readonly fullRunGlobs: readonly string[];
+  readonly reverseGraph: ReadonlyMap<string, ReadonlySet<string>>;
+  readonly workspacePackages: readonly WorkspacePackageInfo[];
+}
+
+export type SelectionVerdict =
+  | {
+      readonly mode: "full";
+      readonly reason: string;
+      readonly unitFiles: readonly string[];
+      readonly dbFiles: readonly string[];
+      readonly runDbIntegrity: true;
+    }
+  | {
+      readonly mode: "affected";
+      readonly reason: string;
+      readonly unitFiles: readonly string[];
+      readonly dbFiles: readonly string[];
+      readonly runDbIntegrity: boolean;
+    }
+  | {
+      readonly mode: "error";
+      readonly reason: string;
+      readonly uncoveredFiles: readonly string[];
+    };
+
+export interface TestPlanFile {
+  readonly version: 1;
+  readonly mode: "full" | "affected";
+  readonly reason: string;
+  readonly unitFiles: readonly string[];
+  readonly dbFiles: readonly string[];
+  readonly runDbIntegrity: boolean;
+  readonly unitShardCount: number;
+  readonly dbShardCount: number;
+}
+
+export const DEFAULT_FULL_RUN_INPUTS_PATH = "tooling/ci/full-run-inputs.json";
+const SOURCE_EXTENSIONS = new Set([
+  ".ts",
+  ".tsx",
+  ".mts",
+  ".cts",
+  ".js",
+  ".jsx",
+  ".mjs",
+  ".cjs",
+  ".sql",
+  ".css",
+  ".mdx",
+  ".sh",
+]);
+const CODE_ROOTS = ["apps/", "packages/", "tooling/"] as const;
+const DOC_TESTS = [
+  "tooling/docs-check.test.ts",
+  "tooling/never-name.test.ts",
+  "tooling/never-build.test.ts",
+  "tooling/conflict-markers.test.ts",
+] as const;
+
+const IMPORT_PATTERNS = [
+  /\b(?:import|export)\s+(?:type\s+)?(?:[\s\S]*?\s+from\s+)?["']([^"']+)["']/g,
+  /\bimport\s*\(\s*["']([^"']+)["']\s*\)/g,
+  /\brequire\s*\(\s*["']([^"']+)["']\s*\)/g,
+] as const;
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+export function parseFullRunInputs(raw: string): FullRunInputsConfig {
+  const parsed: unknown = JSON.parse(raw);
+  if (
+    !isRecord(parsed) ||
+    parsed.version !== 1 ||
+    typeof parsed.description !== "string" ||
+    !Array.isArray(parsed.globs)
+  ) {
+    throw new Error("invalid full-run-inputs.json: expected { version: 1, description, globs }");
+  }
+  const globs = parsed.globs.filter((g): g is string => typeof g === "string" && g.length > 0);
+  if (globs.length === 0) {
+    throw new Error("invalid full-run-inputs.json: globs must be non-empty");
+  }
+  return { version: 1, description: parsed.description, globs };
+}
+
+export function isSourceFile(file: string): boolean {
+  if (!CODE_ROOTS.some((root) => file.startsWith(root))) return false;
+  return SOURCE_EXTENSIONS.has(extname(file));
+}
+
+export function extractImportSpecifiers(sourceText: string): string[] {
+  const specs = new Set<string>();
+  for (const pattern of IMPORT_PATTERNS) {
+    for (const match of sourceText.matchAll(pattern)) {
+      const spec = match[1];
+      if (spec !== undefined && spec.length > 0) specs.add(spec);
+    }
+  }
+  return [...specs];
+}
+
+function resolveRelativeTarget(
+  importerFile: string,
+  spec: string,
+  trackedSet: ReadonlySet<string>,
+): string | undefined {
+  const baseDir = posix.dirname(importerFile);
+  const raw = posix.normalize(posix.join(baseDir, spec));
+  const candidates = [
+    raw,
+    `${raw}.ts`,
+    `${raw}.tsx`,
+    `${raw}.mts`,
+    `${raw}.cts`,
+    `${raw}.js`,
+    `${raw}.jsx`,
+    `${raw}.json`,
+    `${raw}/index.ts`,
+    `${raw}/index.tsx`,
+    `${raw}/index.js`,
+  ];
+  if (raw.endsWith(".js") || raw.endsWith(".mjs")) {
+    const stem = raw.slice(0, raw.lastIndexOf("."));
+    candidates.push(`${stem}.ts`, `${stem}.tsx`, `${stem}.mts`);
+  }
+  return candidates.find((candidate) => trackedSet.has(candidate));
+}
+
+function resolveWorkspaceTarget(
+  pkg: WorkspacePackageInfo,
+  subpath: string | undefined,
+  trackedSet: ReadonlySet<string>,
+): string | undefined {
+  const exportKey = subpath ? `./${subpath}` : ".";
+  const exportsMap = pkg.exports ?? {};
+  const direct = exportsMap[exportKey];
+  if (direct !== undefined) {
+    const resolved = resolveRelativeTarget(`${pkg.dir}/package.json`, direct, trackedSet);
+    if (resolved !== undefined) return resolved;
+  }
+  if (subpath !== undefined) {
+    for (const [pattern, target] of Object.entries(exportsMap)) {
+      const starIdx = pattern.indexOf("*");
+      if (starIdx === -1) continue;
+      const prefix = pattern.slice(0, starIdx);
+      const suffix = pattern.slice(starIdx + 1);
+      if (exportKey.startsWith(prefix) && exportKey.endsWith(suffix)) {
+        const matched = exportKey.slice(prefix.length, exportKey.length - suffix.length);
+        const expanded = target.replace("*", matched);
+        const resolved = resolveRelativeTarget(`${pkg.dir}/package.json`, expanded, trackedSet);
+        if (resolved !== undefined) return resolved;
+      }
+    }
+    const bySrc = resolveRelativeTarget(`${pkg.dir}/src/__anchor__.ts`, `./${subpath}`, trackedSet);
+    if (bySrc !== undefined) return bySrc;
+    return resolveRelativeTarget(`${pkg.dir}/package.json`, `./${subpath}`, trackedSet);
+  }
+  return (
+    resolveRelativeTarget(`${pkg.dir}/package.json`, "./src/index.ts", trackedSet) ??
+    resolveRelativeTarget(`${pkg.dir}/package.json`, "./index.ts", trackedSet)
+  );
+}
+
+export function buildReverseImportGraph(
+  trackedFiles: readonly string[],
+  readFile: (file: string) => string,
+  workspacePackages: readonly WorkspacePackageInfo[],
+): Map<string, Set<string>> {
+  const trackedSet = new Set(trackedFiles);
+  const pkgByName = new Map(workspacePackages.map((pkg) => [pkg.name, pkg]));
+
+  const reverse = new Map<string, Set<string>>();
+  const addEdge = (target: string, importer: string) => {
+    let set = reverse.get(target);
+    if (set === undefined) {
+      set = new Set<string>();
+      reverse.set(target, set);
+    }
+    set.add(importer);
+  };
+
+  for (const file of trackedFiles) {
+    if (!isSourceFile(file)) continue;
+    const text = readFile(file);
+    for (const spec of extractImportSpecifiers(text)) {
+      if (spec.startsWith("./") || spec.startsWith("../")) {
+        const resolved = resolveRelativeTarget(file, spec, trackedSet);
+        if (resolved !== undefined) addEdge(resolved, file);
+        continue;
+      }
+      if (spec.startsWith("@/")) {
+        const pkg = workspacePackages.find((p) => file.startsWith(`${p.dir}/`));
+        if (pkg !== undefined) {
+          const resolved = resolveRelativeTarget(
+            `${pkg.dir}/src/__anchor__.ts`,
+            `./${spec.slice(2)}`,
+            trackedSet,
+          );
+          if (resolved !== undefined) addEdge(resolved, file);
+        }
+        continue;
+      }
+      if (spec.startsWith("@sumdoor/")) {
+        const parts = spec.split("/");
+        const pkgName = `${parts[0]}/${parts[1]}`;
+        const subpath = parts.length > 2 ? parts.slice(2).join("/") : undefined;
+        const pkg = pkgByName.get(pkgName);
+        if (pkg !== undefined) {
+          const resolved = resolveWorkspaceTarget(pkg, subpath, trackedSet);
+          if (resolved !== undefined) addEdge(resolved, file);
+        }
+      }
+    }
+  }
+
+  return reverse;
+}
+
+function addNonImportAffectedTests(
+  changedFile: string,
+  allTestSet: ReadonlySet<string>,
+  selected: Set<string>,
+): void {
+  if (
+    changedFile.startsWith("docs/") ||
+    changedFile === "AGENTS.md" ||
+    changedFile === "REVIEW.md" ||
+    changedFile === "README.md" ||
+    changedFile === "CLAUDE.md"
+  ) {
+    for (const docTest of DOC_TESTS) {
+      if (allTestSet.has(docTest)) selected.add(docTest);
+    }
+    return;
+  }
+  if (changedFile.startsWith("packages/i18n/messages/")) {
+    for (const t of [
+      "packages/i18n/src/catalogue.test.ts",
+      "packages/i18n/src/runtime.test.ts",
+      "tooling/lint/copy-literals.test.ts",
+    ]) {
+      if (allTestSet.has(t)) selected.add(t);
+    }
+    return;
+  }
+  if (changedFile.startsWith("packages/ui/src/styles/")) {
+    for (const t of allTestSet) {
+      if (t.startsWith("packages/ui/src/styles/")) selected.add(t);
+    }
+    return;
+  }
+  if (changedFile.endsWith("/next.config.ts") || changedFile.endsWith("/vercel.ts")) {
+    const dir = posix.dirname(changedFile);
+    for (const t of allTestSet) {
+      if (t.startsWith(`${dir}/`)) selected.add(t);
+    }
+  }
+}
+
+export function selectAffectedTests(input: SelectionInput): SelectionVerdict {
+  const allUnit = input.allTestFiles.filter((file) => classifyPool(file) === "unit").sort();
+  const allDb = input.allTestFiles.filter((file) => classifyPool(file) === "db").sort();
+
+  if (input.event !== "pull_request") {
+    return {
+      mode: "full",
+      reason: `event ${input.event} always runs full suite`,
+      unitFiles: allUnit,
+      dbFiles: allDb,
+      runDbIntegrity: true,
+    };
+  }
+
+  if (input.changedFiles.length === 0) {
+    return {
+      mode: "full",
+      reason: "no changed files reported; failing safe to full suite",
+      unitFiles: allUnit,
+      dbFiles: allDb,
+      runDbIntegrity: true,
+    };
+  }
+
+  const compiledGlobs = input.fullRunGlobs.map((pattern) => ({
+    pattern,
+    glob: new Bun.Glob(pattern),
+  }));
+  for (const file of input.changedFiles) {
+    const hit = compiledGlobs.find((entry) => entry.glob.match(file));
+    if (hit !== undefined) {
+      return {
+        mode: "full",
+        reason: `full-run input matched (${hit.pattern}): ${file}`,
+        unitFiles: allUnit,
+        dbFiles: allDb,
+        runDbIntegrity: true,
+      };
+    }
+  }
+
+  const allTestSet = new Set(input.allTestFiles);
+  const selected = new Set<string>();
+  const uncoveredSources: string[] = [];
+
+  for (const changed of input.changedFiles) {
+    const reachedForFile = new Set<string>();
+    const visited = new Set<string>([changed]);
+    const queue: string[] = [changed];
+
+    while (queue.length > 0) {
+      const current = queue.shift();
+      if (current === undefined) break;
+      if (allTestSet.has(current)) reachedForFile.add(current);
+      const importers = input.reverseGraph.get(current);
+      if (importers !== undefined) {
+        for (const next of importers) {
+          if (!visited.has(next)) {
+            visited.add(next);
+            queue.push(next);
+          }
+        }
+      }
+    }
+
+    addNonImportAffectedTests(changed, allTestSet, reachedForFile);
+
+    if (reachedForFile.size === 0 && isSourceFile(changed)) {
+      uncoveredSources.push(changed);
+    }
+    for (const testFile of reachedForFile) selected.add(testFile);
+  }
+
+  if (uncoveredSources.length > 0) {
+    return {
+      mode: "error",
+      reason: `no-test-selected guard: changed source files selected 0 tests: ${uncoveredSources.sort().join(", ")}`,
+      uncoveredFiles: uncoveredSources.sort(),
+    };
+  }
+
+  // Always run lightweight repository hygiene tests on non-source changes when nothing else matched.
+  if (selected.size === 0) {
+    for (const fallback of ["tooling/conflict-markers.test.ts", "tooling/never-name.test.ts"]) {
+      if (allTestSet.has(fallback)) selected.add(fallback);
+    }
+  }
+
+  const unitFiles = [...selected].filter((file) => classifyPool(file) === "unit").sort();
+  const dbFiles = [...selected].filter((file) => classifyPool(file) === "db").sort();
+  const runDbIntegrity = dbFiles.length > 0;
+
+  return {
+    mode: "affected",
+    reason: `selected ${unitFiles.length} unit and ${dbFiles.length} db tests for ${input.changedFiles.length} changed files`,
+    unitFiles,
+    dbFiles,
+    runDbIntegrity,
+  };
+}
+
+export function shardCountFor(files: readonly string[], maxShards: number): number {
+  if (files.length === 0) return 0;
+  if (files.length <= 4) return 1;
+  return Math.min(maxShards, files.length);
+}
+
+export function buildTestPlan(
+  verdict: Exclude<SelectionVerdict, { readonly mode: "error" }>,
+): TestPlanFile {
+  const unitShardCount = verdict.mode === "full" ? 3 : shardCountFor(verdict.unitFiles, 3);
+  const dbShardCount = verdict.mode === "full" ? 4 : shardCountFor(verdict.dbFiles, 4);
+  return {
+    version: 1,
+    mode: verdict.mode,
+    reason: verdict.reason,
+    unitFiles: verdict.unitFiles,
+    dbFiles: verdict.dbFiles,
+    runDbIntegrity: verdict.runDbIntegrity,
+    unitShardCount,
+    dbShardCount,
+  };
+}
+
+function flattenExports(rawExports: unknown): Record<string, string> {
+  if (!isRecord(rawExports)) return {};
+  const out: Record<string, string> = {};
+  for (const [key, value] of Object.entries(rawExports)) {
+    if (typeof value === "string") {
+      out[key] = value;
+    } else if (isRecord(value)) {
+      const target = value.bun ?? value.types ?? value.default;
+      if (typeof target === "string") out[key] = target;
+    }
+  }
+  return out;
+}
+
+function discoverWorkspacePackages(root: string): WorkspacePackageInfo[] {
+  const raw = execFileSync(
+    "git",
+    ["ls-files", "--", "apps/*/package.json", "packages/*/package.json", "tooling/package.json"],
+    {
+      cwd: root,
+      encoding: "utf8",
+      env: gitEnv(),
+    },
+  );
+  const packages: WorkspacePackageInfo[] = [];
+  for (const rel of raw
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean)) {
+    const parsed: unknown = JSON.parse(readFileSync(join(root, rel), "utf8"));
+    if (isRecord(parsed) && typeof parsed.name === "string") {
+      packages.push({
+        name: parsed.name,
+        dir: posix.dirname(rel),
+        exports: flattenExports(parsed.exports),
+      });
+    }
+  }
+  return packages;
+}
+
+function discoverTrackedFiles(root: string): string[] {
+  return execFileSync("git", ["ls-files"], {
+    cwd: root,
+    encoding: "utf8",
+    env: gitEnv(),
+  })
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean);
+}
+
+function gitChangedFiles(root: string, ref: string): string[] {
+  return execFileSync("git", ["diff", "--name-only", "--no-renames", "-z", `${ref}...HEAD`], {
+    cwd: root,
+    encoding: "utf8",
+    env: gitEnv(),
+  })
+    .split("\0")
+    .filter((p) => p.length > 0);
+}
+
+function parseFlag(args: readonly string[], name: string): string | undefined {
+  const idx = args.indexOf(name);
+  return idx === -1 ? undefined : args[idx + 1];
+}
+
+function writeGitHubOutputs(plan: TestPlanFile): void {
+  const outputPath = process.env.GITHUB_OUTPUT;
+  if (outputPath === undefined || outputPath === "") return;
+  const range = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
+  const lines = [
+    `mode=${plan.mode}`,
+    `run_unit=${plan.unitFiles.length > 0 ? "true" : "false"}`,
+    `run_db=${plan.dbFiles.length > 0 ? "true" : "false"}`,
+    `run_db_integrity=${plan.runDbIntegrity ? "true" : "false"}`,
+    `unit_shard_count=${plan.unitShardCount}`,
+    `db_shard_count=${plan.dbShardCount}`,
+    `unit_shards=${JSON.stringify(range(plan.unitShardCount))}`,
+    `db_shards=${JSON.stringify(range(plan.dbShardCount))}`,
+  ];
+  appendFileSync(outputPath, `${lines.join("\n")}\n`);
+}
+
+if (import.meta.main) {
+  const args = process.argv.slice(2);
+  const event = parseFlag(args, "--event") ?? "pull_request";
+  const before = parseFlag(args, "--before") ?? "";
+  const outputFile = parseFlag(args, "--output");
+  const localBase = parseFlag(args, "--local-base");
+  const runLocal = args.includes("--run-local");
+
+  const fullRunConfig = parseFullRunInputs(
+    readFileSync(resolve(ROOT, DEFAULT_FULL_RUN_INPUTS_PATH), "utf8"),
+  );
+  const allTestFiles = discoverRunnableTestFiles(ROOT);
+  const trackedFiles = discoverTrackedFiles(ROOT);
+  const workspacePackages = discoverWorkspacePackages(ROOT);
+
+  let changedFiles: string[] = [];
+  if (localBase !== undefined || runLocal) {
+    const base = localBase ?? "origin/main";
+    const committed = execFileSync(
+      "git",
+      ["diff", "--name-only", "--no-renames", `${base}...HEAD`],
+      {
+        cwd: ROOT,
+        encoding: "utf8",
+        env: gitEnv(),
+      },
+    )
+      .split("\n")
+      .map((l) => l.trim())
+      .filter(Boolean);
+    const working = execFileSync("git", ["status", "--porcelain"], {
+      cwd: ROOT,
+      encoding: "utf8",
+      env: gitEnv(),
+    })
+      .split("\n")
+      .map((l) => l.slice(3).trim())
+      .filter(Boolean);
+    changedFiles = [...new Set([...committed, ...working])].sort();
+  } else if (event === "pull_request") {
+    const parents =
+      execFileSync("git", ["rev-list", "--parents", "-n", "1", "HEAD"], {
+        cwd: ROOT,
+        encoding: "utf8",
+        env: gitEnv(),
+      })
+        .trim()
+        .split(" ").length - 1;
+    const ref = baseRef(event, before, parents);
+    if (ref.kind === "refused") {
+      console.error(`select-affected: ${ref.reason}`);
+      process.exit(1);
+    }
+    changedFiles = gitChangedFiles(ROOT, ref.ref);
+  }
+
+  const reverseGraph =
+    event === "pull_request"
+      ? buildReverseImportGraph(
+          trackedFiles,
+          (file) => (existsSync(join(ROOT, file)) ? readFileSync(join(ROOT, file), "utf8") : ""),
+          workspacePackages,
+        )
+      : new Map<string, Set<string>>();
+
+  const verdict = selectAffectedTests({
+    event,
+    changedFiles,
+    allTestFiles,
+    fullRunGlobs: fullRunConfig.globs,
+    reverseGraph,
+    workspacePackages,
+  });
+
+  if (verdict.mode === "error") {
+    console.error(`select-affected: ${verdict.reason}`);
+    process.exit(1);
+  }
+
+  const plan = buildTestPlan(verdict);
+  console.log(
+    `select-affected: mode=${plan.mode} unit=${plan.unitFiles.length} (${plan.unitShardCount} shards) db=${plan.dbFiles.length} (${plan.dbShardCount} shards) dbIntegrity=${plan.runDbIntegrity} (${plan.reason})`,
+  );
+
+  if (outputFile !== undefined) {
+    mkdirSync(dirname(resolve(ROOT, outputFile)), { recursive: true });
+    writeFileSync(resolve(ROOT, outputFile), `${JSON.stringify(plan, null, 2)}\n`);
+  }
+  writeGitHubOutputs(plan);
+
+  if (runLocal) {
+    const selected = [...plan.unitFiles, ...plan.dbFiles];
+    if (selected.length === 0) process.exit(0);
+    const proc = Bun.spawnSync(
+      [process.execPath, "test", ...selected.map((file) => toBunExactPath(file))],
+      { cwd: ROOT, stdout: "inherit", stderr: "inherit" },
+    );
+    process.exit(proc.exitCode || 0);
+  }
+}

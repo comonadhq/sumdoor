@@ -1,74 +1,50 @@
 {
   "version": 1,
-  "change": "S0 duration-balanced test sharding and slow test splitting",
-  "base": "d2c7cc49bf7c32395418d8534dbc6c2c609f37f0",
+  "change": "S0 affected-only pull request test selection with fail-safe guards",
+  "base": "f894748acf3d706864e5b7d02334c26cecc700a0",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "CI-SHARD-COMPLETE",
-      "modelRefs": ["AdmittedShardsAreComplete"]
+      "obligation": "CI-AFFECTED-GUARD",
+      "modelRefs": ["ProtectedEventsRunFull", "UncoveredSourceNeverPasses"]
     },
     {
       "path": ".github/workflows/check.yml",
-      "obligation": "CI-SHARD-COMPLETE",
-      "modelRefs": ["AdmittedShardsAreComplete"]
+      "obligation": "CI-AFFECTED-FULL",
+      "modelRefs": ["ProtectedEventsRunFull", "UncoveredSourceNeverPasses"]
     },
     {
-      "path": "formal/ci-sharding/*",
-      "obligation": "CI-SHARD-COMPLETE",
-      "modelRefs": ["AdmittedShardsAreComplete"]
-    },
-    {
-      "path": "formal/test-cuts/spec-drift.json",
-      "obligation": "CI-SHARD-COMPLETE",
-      "modelRefs": ["AdmittedShardsAreComplete"]
-    },
-    {
-      "path": "formal/schema-drift-lifecycle/spec-drift.json",
-      "obligation": "CI-SHARD-COMPLETE",
-      "modelRefs": ["AdmittedShardsAreComplete"]
+      "path": "formal/ci-affected/*",
+      "obligation": "CI-AFFECTED-GUARD",
+      "modelRefs": ["ProtectedEventsRunFull", "UncoveredSourceNeverPasses"]
     },
     {
       "path": "tooling/ci/*",
-      "obligation": "CI-SHARD-COMPLETE",
-      "modelRefs": ["AdmittedShardsAreComplete"]
+      "obligation": "CI-AFFECTED-GRAPH",
+      "modelRefs": ["ProtectedEventsRunFull", "UncoveredSourceNeverPasses"]
     },
     {
-      "path": "tooling/stack/*",
-      "obligation": "CI-SHARD-COMPLETE",
-      "modelRefs": ["AdmittedShardsAreComplete"]
-    },
-    {
-      "path": "tooling/scripts/*",
-      "obligation": "CI-SHARD-COMPLETE",
-      "modelRefs": ["AdmittedShardsAreComplete"]
-    },
-    {
-      "path": "tooling/licenses*.ts",
-      "obligation": "CI-SHARD-COMPLETE",
-      "modelRefs": ["AdmittedShardsAreComplete"]
-    },
-    {
-      "path": "tooling/toolchain.test.ts",
-      "obligation": "CI-SHARD-COMPLETE",
-      "modelRefs": ["AdmittedShardsAreComplete"]
+      "path": "AGENTS.md",
+      "obligation": "CI-AFFECTED-GRAPH",
+      "modelRefs": ["ProtectedEventsRunFull", "UncoveredSourceNeverPasses"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "CI-SHARD-COMPLETE",
-      "modelRefs": ["AdmittedShardsAreComplete"]
+      "obligation": "CI-AFFECTED-GUARD",
+      "modelRefs": ["ProtectedEventsRunFull", "UncoveredSourceNeverPasses"]
     }
   ],
   "domain": {
     "context": "Programme gates",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/ci/shard-tests.ts",
-      "symbol": "verifyShardCompleteness"
+      "path": "tooling/ci/select-affected.ts",
+      "symbol": "selectAffectedTests"
     },
     "terms": ["Gate run"],
     "invariants": [
-      { "name": "AdmittedShardsAreComplete", "modelRef": "AdmittedShardsAreComplete" }
+      { "name": "ProtectedEventsRunFull", "modelRef": "ProtectedEventsRunFull" },
+      { "name": "UncoveredSourceNeverPasses", "modelRef": "UncoveredSourceNeverPasses" }
     ],
     "adrs": [
       {
@@ -77,8 +53,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/ci-sharding/spec-drift.json",
-      "criteria": ["CI-SHARD-COMPLETE"]
+      "matrix": "formal/ci-affected/spec-drift.json",
+      "criteria": ["CI-AFFECTED-FULL", "CI-AFFECTED-GRAPH", "CI-AFFECTED-GUARD"]
     }
   },
   "category": {
@@ -87,140 +63,145 @@
     },
     "objects": [
       {
-        "name": "ShardPlan",
+        "name": "SelectionInput",
         "link": {
-          "path": "tooling/ci/shard-tests.ts",
-          "symbol": "ShardPlan"
+          "path": "tooling/ci/select-affected.ts",
+          "symbol": "SelectionInput"
         }
       },
       {
-        "name": "CompletenessVerdict",
+        "name": "SelectionVerdict",
         "link": {
-          "path": "tooling/ci/shard-tests.ts",
-          "symbol": "CompletenessVerdict"
+          "path": "tooling/ci/select-affected.ts",
+          "symbol": "SelectionVerdict"
         }
       }
     ],
     "arrows": [
       {
-        "name": "verifyShardCompleteness",
-        "from": "ShardPlan",
-        "to": "CompletenessVerdict",
+        "name": "selectAffectedTests",
+        "from": "SelectionInput",
+        "to": "SelectionVerdict",
         "link": {
-          "path": "tooling/ci/shard-tests.ts",
-          "symbol": "verifyShardCompleteness"
+          "path": "tooling/ci/select-affected.ts",
+          "symbol": "selectAffectedTests"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Exact structural equality on CompletenessVerdict and sorted missing, extra, and duplicate file lists.",
+    "equality": "Exact structural equality on SelectionVerdict and sorted selected or uncovered file paths.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The pure shard completeness checker declares no custom composition, functor, or monad."
+        "reason": "The pure affected test selector declares no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The pure shard completeness checker declares no custom composition, functor, or monad."
+        "reason": "The pure affected test selector declares no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The pure shard completeness checker declares no custom composition, functor, or monad."
+        "reason": "The pure affected test selector declares no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The pure shard completeness checker declares no custom composition, functor, or monad."
+        "reason": "The pure affected test selector declares no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The pure shard completeness checker declares no custom composition, functor, or monad."
+        "reason": "The pure affected test selector declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The pure shard completeness checker declares no custom composition, functor, or monad."
+        "reason": "The pure affected test selector declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The pure shard completeness checker declares no custom composition, functor, or monad."
+        "reason": "The pure affected test selector declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The pure shard completeness checker declares no custom composition, functor, or monad."
+        "reason": "The pure affected test selector declares no custom composition, functor, or monad."
       }
     ],
-    "typedWitness": "tooling/ci/shard-tests.test.ts"
+    "typedWitness": "tooling/ci/select-affected.test.ts"
   },
   "abstraction": {
-    "hides": "Duration-balanced longest-processing-time sharding and exact set-equality completeness checks behind assignShards and verifyShardCompleteness.",
+    "hides": "Import graph traversal, full-run input matching, and fail-closed zero-test detection behind selectAffectedTests.",
     "callersKnow": [
-      "verifyShardCompleteness admits a sharded Gate run only when the union of all shards equals the full runnable test file set with no missing, duplicate, or extra files."
+      "selectAffectedTests always returns full mode for merge_group, push, and full-run-inputs changes, and returns error mode whenever a changed source file selects zero tests."
     ],
-    "deletionTest": "Deleting verifyShardCompleteness allows a shard matrix edit or file classification mistake to silently drop test files from CI.",
+    "deletionTest": "Deleting selectAffectedTests or its uncovered-source guard lets an untested source change pass pull request checks with zero tests executed.",
     "alternatives": [
       {
-        "name": "Count-based round-robin sharding without executed-file verification",
-        "rejectedBecause": "Count-based sharding clusters heavy database and schema-drift tests onto one shard and fails to verify executed coverage across shards."
+        "name": "Package-level turbo --affected only without zero-test source guard",
+        "rejectedBecause": "Package-level selection misses fine-grained import paths and silently passes when a new source file is added without any test."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/ci/shard-tests.ts",
-          "symbol": "verifyShardCompleteness"
+          "path": "tooling/ci/select-affected.ts",
+          "symbol": "selectAffectedTests"
         },
-        "modelAction": "AdmitCompleteShards"
+        "modelAction": "RunProtectedEvent"
       },
       {
         "concrete": {
-          "path": "tooling/ci/shard-tests.ts",
-          "symbol": "verifyShardCompleteness"
+          "path": "tooling/ci/select-affected.ts",
+          "symbol": "selectAffectedTests"
         },
-        "modelAction": "RejectMissingFile"
+        "modelAction": "RunFullInputPr"
       },
       {
         "concrete": {
-          "path": "tooling/ci/shard-tests.ts",
-          "symbol": "verifyShardCompleteness"
+          "path": "tooling/ci/select-affected.ts",
+          "symbol": "selectAffectedTests"
         },
-        "modelAction": "RejectDuplicateOrExtra"
+        "modelAction": "RunAffectedPr"
+      },
+      {
+        "concrete": {
+          "path": "tooling/ci/select-affected.ts",
+          "symbol": "selectAffectedTests"
+        },
+        "modelAction": "RejectUncoveredSourcePr"
       }
     ],
     "omitted": [
-      "Live shard execution balance and GitHub Actions artifact transfer are measured across real pull request runs."
+      "Live pull request savings and deliberate-miss red CI runs are verified on GitHub Actions."
     ]
   },
   "model": {
-    "module": "formal/ci-sharding/ShardCompleteness.tla",
-    "config": "formal/ci-sharding/ShardCompleteness.cfg",
+    "module": "formal/ci-affected/AffectedSelection.tla",
+    "config": "formal/ci-affected/AffectedSelection.cfg",
     "dependencies": [],
-    "bounds": [
-      "Three shard coverage defect flags (hasMissing, hasDuplicate, hasExtra) and admission boolean."
-    ],
+    "bounds": ["Three workflow events, two input/coverage booleans, and three selection modes."],
     "fairness": [],
-    "invariants": ["TypeOK", "AdmittedShardsAreComplete"],
+    "invariants": ["TypeOK", "ProtectedEventsRunFull", "UncoveredSourceNeverPasses"],
     "properties": []
   },
   "negative": {
-    "file": "formal/ci-sharding/ShardCompleteness.tla",
-    "action": "RejectMissingFile",
-    "original": "  /\\ admitted' = FALSE",
-    "replacement": "  /\\ admitted' = TRUE",
-    "defect": "Admitting a sharded test run that misses a runnable test file violates AdmittedShardsAreComplete.",
+    "file": "formal/ci-affected/AffectedSelection.tla",
+    "action": "RejectUncoveredSourcePr",
+    "original": "  /\\ mode' = \"error\"",
+    "replacement": "  /\\ mode' = \"affected\"",
+    "defect": "Allowing an uncovered source change to succeed in affected mode violates UncoveredSourceNeverPasses.",
     "expect": {
       "kind": "invariant",
-      "name": "AdmittedShardsAreComplete"
+      "name": "UncoveredSourceNeverPasses"
     }
   },
   "limits": [
-    "Finite safety model verifies static shard completeness invariants; real shard balance is measured on GitHub Actions."
+    "Finite model checks event and guard invariants; live import graph resolution and CI execution are verified by unit tests and GitHub Actions runs."
   ]
 }

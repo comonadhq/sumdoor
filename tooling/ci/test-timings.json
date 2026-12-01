@@ -131,6 +131,7 @@
     "tooling/boundaries.test.ts": 64,
     "tooling/ci/cache-config.test.ts": 10,
     "tooling/ci/check-workflow.test.ts": 10,
+    "tooling/ci/select-affected.test.ts": 100,
     "tooling/ci/shard-tests.test.ts": 14,
     "tooling/conflict-markers.test.ts": 108,
     "tooling/contract/mcp-handshake.test.ts": 732,

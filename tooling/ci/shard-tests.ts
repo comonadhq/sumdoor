@@ -356,15 +356,39 @@ function parseFlag(args: readonly string[], name: string): string | undefined {
   return args[idx + 1];
 }
 
+function loadPlanFiles(
+  planPath: string | undefined,
+): { readonly unitFiles: readonly string[]; readonly dbFiles: readonly string[] } | undefined {
+  if (planPath === undefined) return undefined;
+  const parsed: unknown = JSON.parse(readFileSync(resolve(ROOT, planPath), "utf8"));
+  if (
+    !isRecord(parsed) ||
+    parsed.version !== 1 ||
+    !Array.isArray(parsed.unitFiles) ||
+    !Array.isArray(parsed.dbFiles)
+  ) {
+    throw new Error(`invalid test plan file: ${planPath}`);
+  }
+  return {
+    unitFiles: parsed.unitFiles.filter((x): x is string => typeof x === "string"),
+    dbFiles: parsed.dbFiles.filter((x): x is string => typeof x === "string"),
+  };
+}
+
 function runShard(
   pool: TestPool,
   shardIndex: number,
   shardTotal: number,
   timingsPath: string,
   reportOut: string | undefined,
+  planPath: string | undefined,
 ): number {
+  const planFiles = loadPlanFiles(planPath);
   const allFiles = discoverRunnableTestFiles(ROOT);
-  const poolFiles = allFiles.filter((file) => classifyPool(file) === pool);
+  const poolFiles =
+    planFiles !== undefined
+      ? [...(pool === "unit" ? planFiles.unitFiles : planFiles.dbFiles)]
+      : allFiles.filter((file) => classifyPool(file) === pool);
   const timings = loadTimings(ROOT, timingsPath);
   const sizes = readFileSizes(ROOT, poolFiles);
   const plan = assignShards(pool, poolFiles, shardTotal, timings.timingsMs, sizes);
@@ -488,15 +512,23 @@ function checkCompleteness(unitShards: number, dbShards: number, timingsPath: st
   return 0;
 }
 
-function verifyExecuted(reportsDir: string): number {
-  const allFiles = discoverRunnableTestFiles(ROOT);
+function verifyExecuted(reportsDir: string, planPath: string | undefined): number {
+  const planFiles = loadPlanFiles(planPath);
+  const expectedFiles =
+    planFiles !== undefined
+      ? [...planFiles.unitFiles, ...planFiles.dbFiles].sort((a, b) => a.localeCompare(b))
+      : discoverRunnableTestFiles(ROOT);
   const reports = collectJsonReports(resolve(ROOT, reportsDir));
+  if (expectedFiles.length === 0) {
+    console.error("expected test file list is empty; refusing zero-test verification");
+    return 1;
+  }
   if (reports.length === 0) {
     console.error(`no shard reports found under ${reportsDir}`);
     return 1;
   }
   const verdict = verifyShardCompleteness(
-    allFiles,
+    expectedFiles,
     reports.map((report) => report.executedFiles),
   );
   if (!verdict.ok) {
@@ -515,7 +547,7 @@ function verifyExecuted(reportsDir: string): number {
     );
   }
   console.log(
-    `verified every runnable test file executed (${verdict.totalFiles}/${allFiles.length})`,
+    `verified every planned test file executed (${verdict.totalFiles}/${expectedFiles.length})`,
   );
   return 0;
 }
@@ -560,6 +592,7 @@ if (import.meta.main) {
     const pool = parseFlag(args, "--pool");
     const shardSpec = parseFlag(args, "--shard");
     const reportOut = parseFlag(args, "--report-out");
+    const planPath = parseFlag(args, "--plan");
     if (pool !== "unit" && pool !== "db") {
       console.error("--pool must be unit or db");
       process.exit(2);
@@ -569,12 +602,15 @@ if (import.meta.main) {
       console.error("--shard must be <index>/<total>");
       process.exit(2);
     }
-    process.exit(runShard(pool, Number(match[1]), Number(match[2]), timingsPath, reportOut));
+    process.exit(
+      runShard(pool, Number(match[1]), Number(match[2]), timingsPath, reportOut, planPath),
+    );
   }
 
   const verifyDir = parseFlag(args, "--verify-executed");
   if (verifyDir !== undefined) {
-    process.exit(verifyExecuted(verifyDir));
+    const planPath = parseFlag(args, "--plan");
+    process.exit(verifyExecuted(verifyDir, planPath));
   }
 
   const mergeDir = parseFlag(args, "--merge-reports");
