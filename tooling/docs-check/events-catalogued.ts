@@ -63,6 +63,7 @@ type ScopeBinding =
       readonly sourceExpr: unknown;
       readonly path: readonly [string, ...string[]];
       readonly scope: ScopeFrame;
+      readonly mutable: boolean;
     }
   | { readonly kind: "mutable"; readonly initExpr: unknown; readonly scope: ScopeFrame }
   | { readonly kind: "opaque" };
@@ -767,10 +768,11 @@ function bindDestructuredPattern(
   path: readonly string[],
   targetScope: ScopeFrame,
   evalScope: ScopeFrame,
+  mutable: boolean,
 ): void {
   if (!isAstNode(pattern)) return;
   if (pattern.type === "AssignmentPattern") {
-    bindDestructuredPattern(pattern.left, sourceExpr, path, targetScope, evalScope);
+    bindDestructuredPattern(pattern.left, sourceExpr, path, targetScope, evalScope, mutable);
     return;
   }
   if (pattern.type === "Identifier" && typeof pattern.name === "string") {
@@ -781,6 +783,7 @@ function bindDestructuredPattern(
         sourceExpr,
         path: [first, ...rest],
         scope: evalScope,
+        mutable,
       });
     } else {
       targetScope.bindings.set(pattern.name, { kind: "opaque" });
@@ -802,6 +805,7 @@ function bindDestructuredPattern(
             [...path, propKey],
             targetScope,
             evalScope,
+            mutable,
           );
         } else {
           bindPatternOpaque(prop.value, targetScope);
@@ -831,7 +835,7 @@ function bindVariableDeclaration(decl: AstNode, scope: ScopeFrame): void {
         continue;
       }
       if (isAstNode(item.id) && item.id.type === "ObjectPattern") {
-        bindDestructuredPattern(item.id, init, [], targetScope, scope);
+        bindDestructuredPattern(item.id, init, [], targetScope, scope, false);
         continue;
       }
       bindPatternOpaque(item.id, targetScope);
@@ -842,7 +846,7 @@ function bindVariableDeclaration(decl: AstNode, scope: ScopeFrame): void {
     if (idName !== null) {
       targetScope.bindings.set(idName, { kind: "mutable", initExpr: init, scope });
     } else if (init !== undefined && isAstNode(item.id) && item.id.type === "ObjectPattern") {
-      bindDestructuredPattern(item.id, init, [], targetScope, scope);
+      bindDestructuredPattern(item.id, init, [], targetScope, scope, true);
     } else {
       bindPatternOpaque(item.id, targetScope);
     }
@@ -956,6 +960,7 @@ function resolveExpression(
       if (!allowMutableInit || binding.initExpr === undefined) return null;
       return resolveExpression(binding.initExpr, binding.scope, allowMutableInit, nextVisited);
     case "destructured": {
+      if (binding.mutable && !allowMutableInit) return null;
       let current = resolveExpression(
         binding.sourceExpr,
         binding.scope,
@@ -1180,24 +1185,39 @@ function resolveCanonicalRef(
   }
 
   if (isAstNode(unwrapped) && unwrapped.type === "MemberExpression") {
+    if (visited.has(unwrapped)) return null;
+    const nextVisited = new Set(visited);
+    nextVisited.add(unwrapped);
     const prop =
       unwrapped.computed === true
-        ? resolveStaticString(unwrapped.property, scope, visited)
+        ? resolveStaticString(unwrapped.property, scope, nextVisited)
         : propertyName(unwrapped.property, false);
     if (prop === null) return null;
-    const base = resolveCanonicalRef(unwrapped.object, scope, exportGraph, vocabTuples, visited);
+    const base = resolveCanonicalRef(
+      unwrapped.object,
+      scope,
+      exportGraph,
+      vocabTuples,
+      nextVisited,
+    );
     if (base !== null) {
       return resolveCanonicalMember(base, prop, exportGraph, vocabTuples);
     }
-    const objResolved = resolveExpression(unwrapped.object, scope, true, visited);
+    const objResolved = resolveExpression(unwrapped.object, scope, true, nextVisited);
     if (
       objResolved !== null &&
       isAstNode(objResolved.node) &&
       objResolved.node.type === "ObjectExpression"
     ) {
-      const lookup = objectPropertyLookup(objResolved.node, prop, objResolved.scope, visited);
+      const lookup = objectPropertyLookup(objResolved.node, prop, objResolved.scope, nextVisited);
       if (lookup.kind === "static") {
-        return resolveCanonicalRef(lookup.value, lookup.scope, exportGraph, vocabTuples, visited);
+        return resolveCanonicalRef(
+          lookup.value,
+          lookup.scope,
+          exportGraph,
+          vocabTuples,
+          nextVisited,
+        );
       }
     }
   }
@@ -1442,6 +1462,7 @@ function objectPropertyLookup(
         ? resolveStaticString(prop.key, scope, nextVisited)
         : propertyName(prop.key, false);
     if (propKey === null) {
+      sawTargetKey = true;
       state = { kind: "dynamic" };
       continue;
     }

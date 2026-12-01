@@ -2410,6 +2410,46 @@ describe("events-are-catalogued", () => {
     ]);
   });
 
+  test("rejects mutable destructured data, computed keys followed by opaque spreads, and survives cyclic member expressions", () => {
+    const problems = checkEventsCatalogued(
+      withPlanted({
+        sources: {
+          "apps/api/src/services/ledger/r3-edge.ts": [
+            'import { LANE_A_ACTIVITY_TYPES } from "@sumdoor/db/vocabularies";',
+            'import * as evNs from "../notifications/events";',
+            'import { emit, emitNotice, registerActivityEvents } from "../notifications/events";',
+            "let { regs } = {",
+            '  regs: [{ event: "account.created", activities: [{ type: "account_created", band: "audit", priority: 4 }] }],',
+            "};",
+            'regs = [{ event: "account.ghosted", activities: [{ type: "account_created", band: "audit", priority: 4 }] }];',
+            "registerActivityEvents(LANE_A_ACTIVITY_TYPES, regs);",
+            'var { ev } = { ev: "account.created" };',
+            'ev = "account.ghosted";',
+            'emit(tx, env, [{ event: ev, keyParts: ["1"], payload: {} }]);',
+            "let { emit: mutDestrEmit } = evNs;",
+            'mutDestrEmit(tx, env, [{ event: "account.mut_destr_ghost", keyParts: ["1"], payload: {} }]);',
+            'const dynKey = (() => "event")();',
+            'const dynNoticeKey = (() => "type")();',
+            'emit(tx, env, [{ [dynKey]: "account.ghosted", ...extra, keyParts: ["1"], payload: {} }]);',
+            'emitNotice(tx, { [dynNoticeKey]: "bogus_notice", ...env, priority: 2, dedupKey: "k", payload: {} });',
+            "const a = { fn: b.fn };",
+            "const b = { fn: a.fn };",
+            "a.fn();",
+            "const selfObj = { fn: selfObj.fn };",
+            "selfObj.fn();",
+          ].join("\n"),
+        },
+      }),
+    );
+    expect(problems).toEqual([
+      "apps/api/src/services/ledger/r3-edge.ts:8: registerActivityEvents() registrations must be statically inspectable",
+      "apps/api/src/services/ledger/r3-edge.ts:11: emit() event literal must declare a static string event name",
+      'apps/api/src/services/ledger/r3-edge.ts:13: emit() event "account.mut_destr_ghost" has no row in docs/product/domain/events.md §2',
+      "apps/api/src/services/ledger/r3-edge.ts:16: emit() event literal must declare a static string event name",
+      "apps/api/src/services/ledger/r3-edge.ts:17: emitNotice() type must not be shadowed by a trailing dynamic spread or computed key",
+    ]);
+  });
+
   test("catches parser column shift, malformed activity tokens, sparse holes, cycles, emitNotice events.md mismatch, no-activity events, wrong-lane tuples, and empty service events files", () => {
     const eventsMd = realInput.docs.get("docs/product/domain/events.md") ?? "";
     const shiftedMd = eventsMd.replace(
