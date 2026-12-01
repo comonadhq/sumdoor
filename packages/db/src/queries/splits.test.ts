@@ -282,6 +282,14 @@ describe("packages/db/src/queries/splits.ts", () => {
           { amountMinor: -2_000 },
         ]),
       ).toBeNull();
+
+      await tx
+        .update(transactions)
+        .set({ removedAt: "2026-04-12T00:00:00Z" })
+        .where(eq(transactions.id, ownerTxn.transactionId));
+      expect(
+        await listSplitsByTransaction(tx, personas.owner.spaceId, ownerTxn.transactionId),
+      ).toEqual([]);
     });
   });
 

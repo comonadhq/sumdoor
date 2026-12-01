@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { eq } from "drizzle-orm";
 import * as dbRoot from "../index";
 import { transactions } from "../schema";
 import { openRoleTestDb, type RoleTestDb, type SeededPersonas } from "../test/roles";
@@ -205,6 +206,12 @@ describe("packages/db/src/queries/tags.ts", () => {
       expect(
         await setTransactionTags(tx, personas.owner.spaceId, hiddenTxn, [ownerTag.id]),
       ).toBeNull();
+
+      await tx
+        .update(transactions)
+        .set({ removedAt: "2026-04-14T00:00:00Z" })
+        .where(eq(transactions.id, ownerTxn));
+      expect(await listTagsForTransaction(tx, personas.owner.spaceId, ownerTxn)).toEqual([]);
     });
   });
 

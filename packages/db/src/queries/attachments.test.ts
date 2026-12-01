@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { eq } from "drizzle-orm";
 import * as dbRoot from "../index";
 import { transactions } from "../schema";
 import { openRoleTestDb, type RoleTestDb, type SeededPersonas } from "../test/roles";
@@ -171,6 +172,20 @@ describe("packages/db/src/queries/attachments.ts", () => {
           kind: "receipt",
         }),
       ).toBeNull();
+
+      await tx
+        .update(transactions)
+        .set({ removedAt: "2026-04-16T00:00:00Z" })
+        .where(eq(transactions.id, ownerTxnId));
+      expect(await listAttachmentsByTransaction(tx, personas.owner.spaceId, ownerTxnId)).toEqual(
+        [],
+      );
+      expect(await getAttachmentById(tx, personas.owner.spaceId, ownerAtt.id)).toBeNull();
+      expect(await deleteAttachment(tx, personas.owner.spaceId, ownerAtt.id)).toBeNull();
+      await tx.update(transactions).set({ removedAt: null }).where(eq(transactions.id, ownerTxnId));
+      expect((await getAttachmentById(tx, personas.owner.spaceId, ownerAtt.id))?.id).toBe(
+        ownerAtt.id,
+      );
     });
   });
 

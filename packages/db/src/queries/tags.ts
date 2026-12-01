@@ -154,7 +154,7 @@ export async function findOrCreateTagByName(
   return existing;
 }
 
-/** Lists the Tags attached to one Transaction within a Space ordered by name case-insensitively and then by id. */
+/** Lists the Tags attached to one visible Transaction within a Space ordered by name case-insensitively and then by id. */
 export async function listTagsForTransaction(
   db: Db,
   spaceId: string,
@@ -170,6 +170,13 @@ export async function listTagsForTransaction(
     })
     .from(transactionTags)
     .innerJoin(
+      transactions,
+      combineAnd([
+        eq(transactions.spaceId, transactionTags.spaceId),
+        eq(transactions.id, transactionTags.transactionId),
+      ]),
+    )
+    .innerJoin(
       tags,
       combineAnd([eq(tags.id, transactionTags.tagId), eq(tags.spaceId, transactionTags.spaceId)]),
     )
@@ -177,6 +184,7 @@ export async function listTagsForTransaction(
       combineAnd([
         eq(transactionTags.spaceId, validSpaceId),
         eq(transactionTags.transactionId, validTransactionId),
+        visibleTransactionsWhere(),
       ]),
     )
     .orderBy(sql`lower(${tags.name}) asc`, asc(tags.id));

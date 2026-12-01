@@ -84,7 +84,7 @@ function combineAnd(conditions: readonly [SQL, ...SQL[]]): SQL {
   return sql.join([...conditions], sql` and `);
 }
 
-/** Lists all Attachments of one Transaction within a Space ordered by id ascending. */
+/** Lists all Attachments of one visible Transaction within a Space ordered by id ascending. */
 export async function listAttachmentsByTransaction(
   db: Db,
   spaceId: string,
@@ -93,18 +93,34 @@ export async function listAttachmentsByTransaction(
   const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
   const validTransactionId = assertUuid(transactionId, "invalid_transaction_id", "transactionId");
   return db
-    .select()
+    .select({
+      id: attachments.id,
+      spaceId: attachments.spaceId,
+      transactionId: attachments.transactionId,
+      path: attachments.path,
+      kind: attachments.kind,
+      extracted: attachments.extracted,
+      lineItems: attachments.lineItems,
+    })
     .from(attachments)
+    .innerJoin(
+      transactions,
+      combineAnd([
+        eq(transactions.spaceId, attachments.spaceId),
+        eq(transactions.id, attachments.transactionId),
+      ]),
+    )
     .where(
       combineAnd([
         eq(attachments.spaceId, validSpaceId),
         eq(attachments.transactionId, validTransactionId),
+        visibleTransactionsWhere(),
       ]),
     )
     .orderBy(asc(attachments.id));
 }
 
-/** Reads one Attachment of a Space by id, or returns null when absent or in another Space. */
+/** Reads one Attachment of a visible Transaction in a Space by id, or returns null when absent, hidden, or in another Space. */
 export async function getAttachmentById(
   db: Db,
   spaceId: string,
@@ -113,10 +129,29 @@ export async function getAttachmentById(
   const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
   const validAttachmentId = assertUuid(attachmentId, "invalid_attachment_id", "attachmentId");
   const [row] = await db
-    .select()
+    .select({
+      id: attachments.id,
+      spaceId: attachments.spaceId,
+      transactionId: attachments.transactionId,
+      path: attachments.path,
+      kind: attachments.kind,
+      extracted: attachments.extracted,
+      lineItems: attachments.lineItems,
+    })
     .from(attachments)
+    .innerJoin(
+      transactions,
+      combineAnd([
+        eq(transactions.spaceId, attachments.spaceId),
+        eq(transactions.id, attachments.transactionId),
+      ]),
+    )
     .where(
-      combineAnd([eq(attachments.spaceId, validSpaceId), eq(attachments.id, validAttachmentId)]),
+      combineAnd([
+        eq(attachments.spaceId, validSpaceId),
+        eq(attachments.id, validAttachmentId),
+        visibleTransactionsWhere(),
+      ]),
     )
     .limit(1);
   return row ?? null;
@@ -184,7 +219,7 @@ export async function createAttachment(
   });
 }
 
-/** Deletes one Attachment of a Space (optionally scoped to a Transaction id), returning null when absent or in another Space. */
+/** Deletes one Attachment of a visible Transaction in a Space (optionally scoped to a Transaction id), returning null when no matching visible Attachment exists. */
 export async function deleteAttachment(
   db: Db,
   spaceId: string,
@@ -205,15 +240,45 @@ export async function deleteAttachment(
       : assertUuid(options.transactionId, "invalid_transaction_id", "transactionId");
 
   return db.transaction(async (tx) => {
-    const conditions: [SQL, ...SQL[]] = [
+    let targetTransactionId = validTransactionId;
+    if (targetTransactionId === undefined) {
+      const [found] = await tx
+        .select({ transactionId: attachments.transactionId })
+        .from(attachments)
+        .where(
+          combineAnd([
+            eq(attachments.spaceId, validSpaceId),
+            eq(attachments.id, validAttachmentId),
+          ]),
+        )
+        .limit(1);
+      if (found === undefined) {
+        return null;
+      }
+      targetTransactionId = found.transactionId;
+    }
+
+    const [parent] = await tx
+      .select({ id: transactions.id })
+      .from(transactions)
+      .where(
+        combineAnd([
+          eq(transactions.spaceId, validSpaceId),
+          eq(transactions.id, targetTransactionId),
+          visibleTransactionsWhere(),
+        ]),
+      )
+      .for("share")
+      .limit(1);
+    if (parent === undefined) {
+      return null;
+    }
+
+    const predicate = combineAnd([
       eq(attachments.spaceId, validSpaceId),
       eq(attachments.id, validAttachmentId),
-    ];
-    if (validTransactionId !== undefined) {
-      conditions.push(eq(attachments.transactionId, validTransactionId));
-    }
-    const predicate = combineAnd(conditions);
-
+      eq(attachments.transactionId, targetTransactionId),
+    ]);
     const [existing] = await tx.select().from(attachments).where(predicate).for("update").limit(1);
     if (existing === undefined) {
       return null;

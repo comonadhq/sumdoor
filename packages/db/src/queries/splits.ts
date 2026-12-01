@@ -164,7 +164,7 @@ function validateSplitInputs(
   return validated;
 }
 
-/** Lists all Splits of one Transaction within a Space ordered by id ascending. */
+/** Lists all Splits of one visible Transaction within a Space ordered by id ascending. */
 export async function listSplitsByTransaction(
   db: Db,
   spaceId: string,
@@ -173,12 +173,29 @@ export async function listSplitsByTransaction(
   const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
   const validTransactionId = assertUuid(transactionId, "invalid_transaction_id", "transactionId");
   return db
-    .select()
+    .select({
+      id: transactionSplits.id,
+      spaceId: transactionSplits.spaceId,
+      transactionId: transactionSplits.transactionId,
+      amountMinor: transactionSplits.amountMinor,
+      currency: transactionSplits.currency,
+      categoryId: transactionSplits.categoryId,
+      flowType: transactionSplits.flowType,
+      note: transactionSplits.note,
+    })
     .from(transactionSplits)
+    .innerJoin(
+      transactions,
+      combineAnd([
+        eq(transactions.spaceId, transactionSplits.spaceId),
+        eq(transactions.id, transactionSplits.transactionId),
+      ]),
+    )
     .where(
       combineAnd([
         eq(transactionSplits.spaceId, validSpaceId),
         eq(transactionSplits.transactionId, validTransactionId),
+        visibleTransactionsWhere(),
       ]),
     )
     .orderBy(asc(transactionSplits.id));
