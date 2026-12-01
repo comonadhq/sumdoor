@@ -15,6 +15,9 @@ permissions:
 
 env:
   TURBO_TELEMETRY_DISABLED: "1"
+  TURBO_CACHE_DIR: ".turbo/cache"
+  TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
+  TURBO_TEAM: ${{ secrets.TURBO_TEAM }}
   NEXT_TELEMETRY_DISABLED: "1"
   STORYBOOK_DISABLE_TELEMETRY: "1"
 
@@ -26,10 +29,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+          filter: blob:none
+      - uses: ./.github/actions/setup
         with:
-          bun-version-file: package.json
-      - run: bun install --frozen-lockfile
+          save-deps: "true"
+          cache-turbo: "true"
+          turbo-scope: "static"
       - name: typecheck
         if: ${{ !cancelled() }}
         run: bun run typecheck
@@ -79,10 +84,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+          filter: blob:none
+      - uses: ./.github/actions/setup
         with:
-          bun-version-file: package.json
-      - run: bun install --frozen-lockfile
+          cache-turbo: "true"
+          cache-next: "true"
+          turbo-scope: "build"
       - name: build
         if: ${{ !cancelled() }}
         run: bun run build
@@ -97,10 +104,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+          filter: blob:none
+      - uses: ./.github/actions/setup
         with:
-          bun-version-file: package.json
-      - run: bun install --frozen-lockfile
+          cache-turbo: "true"
+          turbo-scope: "unit"
+      - name: cache licenses tarballs
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules/.cache/sumdoor-licenses
+          key: licenses-tarballs-v1-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            licenses-tarballs-v1-${{ runner.os }}-
       - name: unit package tests
         if: ${{ !cancelled() }}
         run: >-
@@ -126,26 +141,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+          filter: blob:none
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/setup-supabase
         with:
-          bun-version-file: package.json
-      - run: bun install --frozen-lockfile
-      - uses: supabase/setup-cli@45a513f8c64c0bc8e0e3dfe572b5c95be85f6359 # v3.0.1
-        if: ${{ !cancelled() }}
-        with:
-          version: 2.117.0
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        if: ${{ !cancelled() }}
-        with:
-          bun-version-file: package.json
-      - name: supabase db start
-        if: ${{ !cancelled() }}
-        working-directory: packages/supabase
-        run: supabase db start
-      - name: supabase db reset
-        if: ${{ !cancelled() }}
-        working-directory: packages/supabase
-        run: supabase db reset
+          save-image-cache: "true"
       - name: db package tests
         if: ${{ !cancelled() }}
         run: >-
@@ -205,26 +205,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version-file: package.json
-      - run: bun install --frozen-lockfile
-      - uses: supabase/setup-cli@45a513f8c64c0bc8e0e3dfe572b5c95be85f6359 # v3.0.1
-        if: ${{ !cancelled() }}
-        with:
-          version: 2.117.0
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        if: ${{ !cancelled() }}
-        with:
-          bun-version-file: package.json
-      - name: supabase db start
-        if: ${{ !cancelled() }}
-        working-directory: packages/supabase
-        run: supabase db start
-      - name: supabase db reset
-        if: ${{ !cancelled() }}
-        working-directory: packages/supabase
-        run: supabase db reset
+          filter: blob:none
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/setup-supabase
       - name: schema-drift tests
         if: ${{ !cancelled() }}
         run: bun test tooling/stack/schema-drift.test.ts

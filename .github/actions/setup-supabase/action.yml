@@ -1,0 +1,58 @@
+name: Sumdoor Supabase setup
+description: Install pinned Supabase CLI, re-pin Bun, restore cached Supabase Docker images, and start and reset the local database.
+inputs:
+  save-image-cache:
+    description: Save the Supabase Docker image archive on a cache miss
+    required: false
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - uses: supabase/setup-cli@45a513f8c64c0bc8e0e3dfe572b5c95be85f6359 # v3.0.1
+      if: ${{ !cancelled() }}
+      with:
+        version: 2.117.0
+    - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      if: ${{ !cancelled() }}
+      with:
+        bun-version-file: package.json
+    - id: supabase-images
+      if: ${{ !cancelled() }}
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.temp }}/supabase-images.tar.zst
+        key: supabase-images-v1-2.117.0-${{ runner.os }}-${{ hashFiles('packages/supabase/supabase/config.toml') }}
+    - name: load cached supabase images
+      if: ${{ !cancelled() && steps.supabase-images.outputs.cache-hit == 'true' }}
+      shell: bash
+      run: |
+        set -euo pipefail
+        zstd -d -c "$RUNNER_TEMP/supabase-images.tar.zst" | docker load
+        rm -f "$RUNNER_TEMP/supabase-images.tar.zst"
+    - name: supabase db start
+      if: ${{ !cancelled() }}
+      shell: bash
+      working-directory: packages/supabase
+      run: supabase db start
+    - name: archive supabase images for cache
+      if: ${{ !cancelled() && inputs.save-image-cache == 'true' && steps.supabase-images.outputs.cache-hit != 'true' }}
+      shell: bash
+      run: |
+        set -euo pipefail
+        docker pull -q public.ecr.aws/supabase/pg_prove:3.36
+        images=$(docker images --format '{{.Repository}}:{{.Tag}}' | grep '^public\.ecr\.aws/supabase/' | sort -u)
+        docker save $images | zstd -T0 -1 -o "$RUNNER_TEMP/supabase-images.tar.zst"
+    - if: ${{ !cancelled() && inputs.save-image-cache == 'true' && steps.supabase-images.outputs.cache-hit != 'true' }}
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.temp }}/supabase-images.tar.zst
+        key: supabase-images-v1-2.117.0-${{ runner.os }}-${{ hashFiles('packages/supabase/supabase/config.toml') }}
+    - name: clean supabase image archive
+      if: ${{ !cancelled() }}
+      shell: bash
+      run: rm -f "$RUNNER_TEMP/supabase-images.tar.zst"
+    - name: supabase db reset
+      if: ${{ !cancelled() }}
+      shell: bash
+      working-directory: packages/supabase
+      run: supabase db reset

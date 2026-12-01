@@ -40,7 +40,30 @@ describe("the toolchain the tests run on", () => {
     expect(`bun ${Bun.version}`).toBe(`bun ${pinned}`);
   });
 
-  test("every Supabase job in check.yml sets the pinned bun up again after supabase/setup-cli, before DB tests", () => {
+  test("setup-supabase sets the pinned bun up again after supabase/setup-cli, before db start/reset, and every DB job in check.yml invokes it before DB tests", () => {
+    const actionParsed: unknown = Bun.YAML.parse(
+      readFileSync(resolve(ROOT, ".github/actions/setup-supabase/action.yml"), "utf8"),
+    );
+    const runs = isRecord(actionParsed) && isRecord(actionParsed.runs) ? actionParsed.runs : {};
+    const actionSteps = Array.isArray(runs.steps) ? runs.steps.filter(isRecord) : [];
+    const setupCli = actionSteps.findIndex(
+      (step) => typeof step.uses === "string" && step.uses.startsWith("supabase/setup-cli@"),
+    );
+    const setupBunAgain = actionSteps.findIndex(
+      (step, idx) =>
+        idx > setupCli &&
+        typeof step.uses === "string" &&
+        step.uses.startsWith("oven-sh/setup-bun@") &&
+        isRecord(step.with) &&
+        step.with["bun-version-file"] === "package.json",
+    );
+    const dbStart = actionSteps.findIndex((step) => step.name === "supabase db start");
+    const dbReset = actionSteps.findIndex((step) => step.name === "supabase db reset");
+    expect(setupCli).toBeGreaterThan(-1);
+    expect(setupBunAgain).toBeGreaterThan(setupCli);
+    expect(dbStart).toBeGreaterThan(setupBunAgain);
+    expect(dbReset).toBeGreaterThan(dbStart);
+
     const parsed: unknown = Bun.YAML.parse(
       readFileSync(resolve(ROOT, ".github/workflows/check.yml"), "utf8"),
     );
@@ -49,35 +72,19 @@ describe("the toolchain the tests run on", () => {
     for (const [name, rawJob] of Object.entries(jobs)) {
       if (!isRecord(rawJob) || !Array.isArray(rawJob.steps)) continue;
       const steps = rawJob.steps.filter(isRecord);
-      const setupCli = steps.findIndex(
-        (step) => typeof step.uses === "string" && step.uses.startsWith("supabase/setup-cli@"),
+      const setupSupabase = steps.findIndex(
+        (step) => step.uses === "./.github/actions/setup-supabase",
       );
-      if (setupCli === -1) continue;
+      if (setupSupabase === -1) continue;
       dbJobs.push(name);
-      const setupBunAgain = steps.findIndex(
-        (step, idx) =>
-          idx > setupCli &&
-          typeof step.uses === "string" &&
-          step.uses.startsWith("oven-sh/setup-bun@") &&
-          isRecord(step.with) &&
-          step.with["bun-version-file"] === "package.json",
-      );
-      const dbStart = steps.findIndex((step) => step.name === "supabase db start");
-      const dbReset = steps.findIndex((step) => step.name === "supabase db reset");
       const firstDbTest = steps.findIndex(
         (step, idx) =>
-          idx > dbReset &&
+          idx > setupSupabase &&
           typeof step.run === "string" &&
           (step.run.includes("turbo test") || step.run.includes("bun test")),
       );
-      expect([name, setupBunAgain]).not.toEqual([name, -1]);
-      expect([name, dbStart]).not.toEqual([name, -1]);
-      expect([name, dbReset]).not.toEqual([name, -1]);
       expect([name, firstDbTest]).not.toEqual([name, -1]);
-      expect(setupCli).toBeLessThan(setupBunAgain);
-      expect(setupBunAgain).toBeLessThan(dbStart);
-      expect(dbStart).toBeLessThan(dbReset);
-      expect(dbReset).toBeLessThan(firstDbTest);
+      expect(setupSupabase).toBeLessThan(firstDbTest);
     }
     expect(dbJobs.sort()).toEqual(["db-app", "db-schema"]);
   });

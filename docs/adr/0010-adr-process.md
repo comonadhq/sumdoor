@@ -359,6 +359,14 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `formal/ci-parallel-check/spec-drift.json` links the implementation controls.
 > It uses structural equality and introduces no custom composition, functor, or monad.
 
+> **Note 2026-12-01, S0 — Shared CI setup actions, blobless clones, and secret-free caches.**
+> Source: `formal/ci-caches/contract.md` and `tooling/ci/cache-config.ts`.
+> `verifyCachePolicy` maps `readonly CacheDocument[]` to `CachePolicyVerdict` without I/O effects.
+> `tooling/ci/cache-config.test.ts` is its compiled typed witness.
+> The selected model is `formal/ci-caches/CachePolicy.tla` with `formal/ci-caches/CachePolicy.cfg`, checking `AdmittedCacheIsSafe`.
+> `formal/ci-caches/spec-drift.json` links the implementation controls.
+> It uses structural equality and introduces no custom composition, functor, or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -535,6 +543,12 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > Source: `formal/ci-parallel-check/contract.md` and `tooling/ci/check-workflow.ts`.
 > `verifyCheckWorkflow` corresponds to `CompleteAllPass`, `CompleteWithFailure`, and `CancelSupersededPr`, preserving `ProtectedEventsNeverCancel` and `AggregatorRequiresAllSuccess` across the five parallel jobs and aggregating `check` job of `.github/workflows/check.yml`.
 > `formal/ci-parallel-check/CheckWorkflow.tla`, `formal/ci-parallel-check/CheckWorkflow.cfg`, and `formal/ci-parallel-check/spec-drift.json` record the finite correspondence and controls.
+> ADR 0010 D4 governs the gate proof record.
+
+> **Note 2026-12-01, S0 — Shared CI setup actions, blobless clones, and secret-free caches.**
+> Source: `formal/ci-caches/contract.md` and `tooling/ci/cache-config.ts`.
+> `verifyCachePolicy` corresponds to `AdmitSafeCache`, `RejectSecretCache`, and `RejectUnpinnedOrShallow`, preserving `AdmittedCacheIsSafe` across `.github/workflows/check.yml`, `.github/actions/setup/action.yml`, and `.github/actions/setup-supabase/action.yml`.
+> `formal/ci-caches/CachePolicy.tla`, `formal/ci-caches/CachePolicy.cfg`, and `formal/ci-caches/spec-drift.json` record the finite correspondence and controls.
 > ADR 0010 D4 governs the gate proof record.
 
 The candidate and input comparisons represent evidence drift.

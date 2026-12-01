@@ -1,71 +1,68 @@
 {
   "version": 1,
-  "change": "S0 parallelize check.yml jobs and protect default-branch and merge-queue runs",
-  "base": "15f5861a7058002e861618c040f6134a07899954",
+  "change": "S0 shared CI setup actions, blobless clones, and secret-free caches",
+  "base": "d679170c4ad65a2991b56d356fb3db528955474a",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "CI-PARALLEL-CHECK",
-      "modelRefs": ["ProtectedEventsNeverCancel", "AggregatorRequiresAllSuccess"]
+      "obligation": "CI-CACHE-POLICY",
+      "modelRefs": ["AdmittedCacheIsSafe"]
     },
     {
       "path": ".github/workflows/check.yml",
-      "obligation": "CI-PARALLEL-CHECK",
-      "modelRefs": ["ProtectedEventsNeverCancel", "AggregatorRequiresAllSuccess"]
+      "obligation": "CI-CACHE-POLICY",
+      "modelRefs": ["AdmittedCacheIsSafe"]
     },
     {
-      "path": ".github/actions/change-proof/action.yml",
-      "obligation": "CI-PARALLEL-CHECK",
-      "modelRefs": ["ProtectedEventsNeverCancel"]
+      "path": ".github/actions/setup/action.yml",
+      "obligation": "CI-CACHE-POLICY",
+      "modelRefs": ["AdmittedCacheIsSafe"]
     },
     {
-      "path": "formal/ci-parallel-check/*",
-      "obligation": "CI-PARALLEL-CHECK",
-      "modelRefs": ["ProtectedEventsNeverCancel", "AggregatorRequiresAllSuccess"]
+      "path": ".github/actions/setup-supabase/action.yml",
+      "obligation": "CI-CACHE-POLICY",
+      "modelRefs": ["AdmittedCacheIsSafe"]
     },
     {
-      "path": "tooling/ci/check-workflow.ts",
-      "obligation": "CI-PARALLEL-CHECK",
-      "modelRefs": ["ProtectedEventsNeverCancel", "AggregatorRequiresAllSuccess"]
+      "path": "formal/ci-caches/*",
+      "obligation": "CI-CACHE-POLICY",
+      "modelRefs": ["AdmittedCacheIsSafe"]
     },
     {
-      "path": "tooling/ci/check-workflow.test.ts",
-      "obligation": "CI-PARALLEL-CHECK",
-      "modelRefs": ["ProtectedEventsNeverCancel", "AggregatorRequiresAllSuccess"]
+      "path": "tooling/ci/cache-config.ts",
+      "obligation": "CI-CACHE-POLICY",
+      "modelRefs": ["AdmittedCacheIsSafe"]
     },
     {
-      "path": "tooling/proof-scope.ts",
-      "obligation": "CI-PARALLEL-CHECK",
-      "modelRefs": ["ProtectedEventsNeverCancel"]
-    },
-    {
-      "path": "tooling/proof-scope.test.ts",
-      "obligation": "CI-PARALLEL-CHECK",
-      "modelRefs": ["ProtectedEventsNeverCancel"]
+      "path": "tooling/ci/cache-config.test.ts",
+      "obligation": "CI-CACHE-POLICY",
+      "modelRefs": ["AdmittedCacheIsSafe"]
     },
     {
       "path": "tooling/toolchain.test.ts",
-      "obligation": "CI-PARALLEL-CHECK",
-      "modelRefs": ["AggregatorRequiresAllSuccess"]
+      "obligation": "CI-CACHE-POLICY",
+      "modelRefs": ["AdmittedCacheIsSafe"]
+    },
+    {
+      "path": "tooling/stack/derive-schema.test.ts",
+      "obligation": "CI-CACHE-POLICY",
+      "modelRefs": ["AdmittedCacheIsSafe"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "CI-PARALLEL-CHECK",
-      "modelRefs": ["ProtectedEventsNeverCancel", "AggregatorRequiresAllSuccess"]
+      "obligation": "CI-CACHE-POLICY",
+      "modelRefs": ["AdmittedCacheIsSafe"]
     }
   ],
   "domain": {
     "context": "Programme gates",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/ci/check-workflow.ts",
-      "symbol": "verifyCheckWorkflow"
+      "path": "tooling/ci/cache-config.ts",
+      "symbol": "verifyCachePolicy"
     },
     "terms": ["Gate run"],
-    "invariants": [
-      { "name": "ProtectedEventsNeverCancel", "modelRef": "ProtectedEventsNeverCancel" },
-      { "name": "AggregatorRequiresAllSuccess", "modelRef": "AggregatorRequiresAllSuccess" }
-    ],
+    "invariants": [{ "name": "AdmittedCacheIsSafe", "modelRef": "AdmittedCacheIsSafe" }],
     "adrs": [
       {
         "file": "docs/adr/0010-adr-process.md",
@@ -73,8 +70,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/ci-parallel-check/spec-drift.json",
-      "criteria": ["CI-PARALLEL-CHECK"]
+      "matrix": "formal/ci-caches/spec-drift.json",
+      "criteria": ["CI-CACHE-POLICY"]
     }
   },
   "category": {
@@ -83,140 +80,140 @@
     },
     "objects": [
       {
-        "name": "WorkflowYaml",
+        "name": "CacheDocument",
         "link": {
-          "path": "tooling/ci/check-workflow.ts",
-          "symbol": "WorkflowYaml"
+          "path": "tooling/ci/cache-config.ts",
+          "symbol": "CacheDocument"
         }
       },
       {
-        "name": "CheckWorkflowVerdict",
+        "name": "CachePolicyVerdict",
         "link": {
-          "path": "tooling/ci/check-workflow.ts",
-          "symbol": "CheckWorkflowVerdict"
+          "path": "tooling/ci/cache-config.ts",
+          "symbol": "CachePolicyVerdict"
         }
       }
     ],
     "arrows": [
       {
-        "name": "verifyCheckWorkflow",
-        "from": "WorkflowYaml",
-        "to": "CheckWorkflowVerdict",
+        "name": "verifyCachePolicy",
+        "from": "CacheDocument",
+        "to": "CachePolicyVerdict",
         "link": {
-          "path": "tooling/ci/check-workflow.ts",
-          "symbol": "verifyCheckWorkflow"
+          "path": "tooling/ci/cache-config.ts",
+          "symbol": "verifyCachePolicy"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Exact structural equality on CheckWorkflowVerdict and ordered diagnostic strings.",
+    "equality": "Exact structural equality on CachePolicyVerdict and ordered diagnostic strings.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The pure workflow verifier declares no custom composition, functor, or monad."
+        "reason": "The pure cache policy checker declares no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The pure workflow verifier declares no custom composition, functor, or monad."
+        "reason": "The pure cache policy checker declares no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The pure workflow verifier declares no custom composition, functor, or monad."
+        "reason": "The pure cache policy checker declares no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The pure workflow verifier declares no custom composition, functor, or monad."
+        "reason": "The pure cache policy checker declares no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The pure workflow verifier declares no custom composition, functor, or monad."
+        "reason": "The pure cache policy checker declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The pure workflow verifier declares no custom composition, functor, or monad."
+        "reason": "The pure cache policy checker declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The pure workflow verifier declares no custom composition, functor, or monad."
+        "reason": "The pure cache policy checker declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The pure workflow verifier declares no custom composition, functor, or monad."
+        "reason": "The pure cache policy checker declares no custom composition, functor, or monad."
       }
     ],
-    "typedWitness": "tooling/ci/check-workflow.test.ts"
+    "typedWitness": "tooling/ci/cache-config.test.ts"
   },
   "abstraction": {
-    "hides": "YAML structure validation of check.yml triggers, PR-only cancellation, parallel job independence, aggregator needs closure, and DB test partition completeness behind verifyCheckWorkflow.",
+    "hides": "YAML inspection of blobless checkouts, SHA-pinned cache actions, lockfile-keyed dependency caches, and secret-free cache keys and paths behind verifyCachePolicy.",
     "callersKnow": [
-      "verifyCheckWorkflow accepts a workflow only when pull_request, merge_group, and main triggers exist, cancel-in-progress applies only to pull_request, all five parallel jobs run without continue-on-error, DB jobs cover every excluded package and tooling test file, and check requires all five."
+      "verifyCachePolicy admits CI workflow and action YAML only when every checkout is blobless with fetch-depth 0, every cache action pins its SHA, dependency caches include node_modules and ~/.bun/install/cache keyed on bun.lock, and no secret or .env path appears."
     ],
-    "deletionTest": "Deleting verifyCheckWorkflow lets a workflow edit drop a required job from check.needs, cancel main runs, or drop an excluded DB test file without failing CI.",
+    "deletionTest": "Deleting verifyCachePolicy lets a workflow edit cache .env files, unpin actions/cache, or switch to a shallow clone that breaks merge-base diffs.",
     "alternatives": [
       {
-        "name": "Keep all checks in one sequential job",
-        "rejectedBecause": "The 2026-12-01 baseline measured 462 s p50 on pull requests because static, build, unit, and database checks ran serially on one runner."
+        "name": "Cache only ~/.bun/install/cache without node_modules",
+        "rejectedBecause": "Caching node_modules alongside ~/.bun/install/cache lets warm runs verify installs in under 1 s while preserving lockfile-keyed cache isolation."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/ci/check-workflow.ts",
-          "symbol": "verifyCheckWorkflow"
+          "path": "tooling/ci/cache-config.ts",
+          "symbol": "verifyCachePolicy"
         },
-        "modelAction": "CompleteAllPass"
+        "modelAction": "AdmitSafeCache"
       },
       {
         "concrete": {
-          "path": "tooling/ci/check-workflow.ts",
-          "symbol": "verifyCheckWorkflow"
+          "path": "tooling/ci/cache-config.ts",
+          "symbol": "verifyCachePolicy"
         },
-        "modelAction": "CompleteWithFailure"
+        "modelAction": "RejectSecretCache"
       },
       {
         "concrete": {
-          "path": "tooling/ci/check-workflow.ts",
-          "symbol": "verifyCheckWorkflow"
+          "path": "tooling/ci/cache-config.ts",
+          "symbol": "verifyCachePolicy"
         },
-        "modelAction": "CancelSupersededPr"
+        "modelAction": "RejectUnpinnedOrShallow"
       }
     ],
     "omitted": [
-      "Live parallel GitHub Actions execution on ubuntu-latest is observed directly across pull request runs."
+      "Live GitHub Actions cache hit rates and warm setup durations are measured across real pull request runs."
     ]
   },
   "model": {
-    "module": "formal/ci-parallel-check/CheckWorkflow.tla",
-    "config": "formal/ci-parallel-check/CheckWorkflow.cfg",
+    "module": "formal/ci-caches/CachePolicy.tla",
+    "config": "formal/ci-caches/CachePolicy.cfg",
     "dependencies": [],
     "bounds": [
-      "Three workflow events (pull_request, merge_group, push_main), five parallel jobs, and the check aggregator."
+      "Four cache safety predicates (hasSecret, pinnedSha, bloblessClone, lockfileKeyed) and admission boolean."
     ],
     "fairness": [],
-    "invariants": ["TypeOK", "ProtectedEventsNeverCancel", "AggregatorRequiresAllSuccess"],
+    "invariants": ["TypeOK", "AdmittedCacheIsSafe"],
     "properties": []
   },
   "negative": {
-    "file": "formal/ci-parallel-check/CheckWorkflow.tla",
-    "action": "CompleteWithFailure",
-    "original": "  /\\ checkRes' = \"failure\"",
-    "replacement": "  /\\ checkRes' = \"success\"",
-    "defect": "Reporting check success when dbAppRes failed violates AggregatorRequiresAllSuccess.",
+    "file": "formal/ci-caches/CachePolicy.tla",
+    "action": "RejectSecretCache",
+    "original": "  /\\ admitted' = FALSE",
+    "replacement": "  /\\ admitted' = TRUE",
+    "defect": "Admitting a cache configuration that references a secret or .env file violates AdmittedCacheIsSafe.",
     "expect": {
       "kind": "invariant",
-      "name": "AggregatorRequiresAllSuccess"
+      "name": "AdmittedCacheIsSafe"
     }
   },
   "limits": [
-    "Finite safety model verifies PR-only cancellation and all-success aggregation across the five parallel check jobs; real runner execution and durations are measured on GitHub Actions."
+    "Finite safety model verifies only static cache safety invariants; real hit rates and timings are measured on GitHub Actions."
   ]
 }

@@ -821,10 +821,15 @@ describe("the pins the measurements were made on", () => {
   });
 
   test("the Supabase CLI the drift check was measured on is the one CI installs", () => {
+    const setupAction = readFileSync(
+      join(REPO_ROOT, ".github/actions/setup-supabase/action.yml"),
+      "utf8",
+    );
     const workflow = readFileSync(join(REPO_ROOT, ".github/workflows/check.yml"), "utf8");
+    expect(workflow).toContain("./.github/actions/setup-supabase");
     const pinned =
       /supabase\/setup-cli@[0-9a-f]{40}[^\n]*\n(?:[^\n]*\n){0,3}?\s+version: (\S+)/.exec(
-        workflow,
+        setupAction,
       )?.[1];
     expect(pinned).toBe("2.117.0");
     expect(existsSync(join(SUPABASE_DIR, "config.toml"))).toBe(true);
