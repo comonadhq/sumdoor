@@ -111,6 +111,7 @@ async function assertTagsInSpace(
     .select({ id: tags.id })
     .from(tags)
     .where(combineAnd([eq(tags.spaceId, spaceId), inArray(tags.id, [...tagIds])]))
+    .orderBy(asc(tags.id))
     .for("share");
   if (rows.length !== tagIds.length) {
     throw new TagsQueryError("invalid_tag_id", "tags query: every tagId must belong to this Space");

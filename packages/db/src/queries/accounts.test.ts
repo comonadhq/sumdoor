@@ -368,5 +368,10 @@ describe("packages/db/src/queries/accounts.ts", () => {
     expect(source).not.toContain("process.env");
     expect(source).not.toContain("relations(");
     expect(source).not.toContain("with:");
+    const updateBody = source.slice(source.indexOf("export async function updateAccount"));
+    expect(updateBody).toContain('.for("no key update")');
+    expect(updateBody.indexOf("assertWalletInSpace")).toBeLessThan(
+      updateBody.indexOf('.for("no key update")'),
+    );
   });
 });

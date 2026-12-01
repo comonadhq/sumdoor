@@ -139,7 +139,12 @@ export async function updateWallet(
       eq(wallets.spaceId, validSpaceId),
       eq(wallets.id, validWalletId),
     ]);
-    const [existing] = await tx.select().from(wallets).where(predicate).for("update").limit(1);
+    const [existing] = await tx
+      .select()
+      .from(wallets)
+      .where(predicate)
+      .for("no key update")
+      .limit(1);
     if (existing === undefined) {
       return null;
     }

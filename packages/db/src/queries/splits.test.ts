@@ -303,5 +303,6 @@ describe("packages/db/src/queries/splits.ts", () => {
     expect(source).not.toContain("process.env");
     expect(source).not.toContain("relations(");
     expect(source).not.toContain("with:");
+    expect(source).not.toContain("localeCompare");
   });
 });

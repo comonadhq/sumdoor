@@ -347,16 +347,21 @@ export async function updateAccount(
   }
 
   return db.transaction(async (tx) => {
+    if (updates.walletId !== undefined && updates.walletId !== null) {
+      await assertWalletInSpace(tx, validSpaceId, updates.walletId);
+    }
     const predicate = combineAnd([
       eq(accounts.spaceId, validSpaceId),
       eq(accounts.id, validAccountId),
     ]);
-    const [existing] = await tx.select().from(accounts).where(predicate).for("update").limit(1);
+    const [existing] = await tx
+      .select()
+      .from(accounts)
+      .where(predicate)
+      .for("no key update")
+      .limit(1);
     if (existing === undefined) {
       return null;
-    }
-    if (updates.walletId !== undefined && updates.walletId !== null) {
-      await assertWalletInSpace(tx, validSpaceId, updates.walletId);
     }
     const [updated] = await tx.update(accounts).set(updates).where(predicate).returning();
     if (updated === undefined) {

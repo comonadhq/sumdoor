@@ -321,5 +321,10 @@ describe("packages/db/src/queries/tags.ts", () => {
     expect(source).not.toContain("relations(");
     expect(source).not.toContain("with:");
     expect(source).toContain("on conflict (space_id, lower(btrim(name))) do nothing");
+    const assertTagsBody = source.slice(
+      source.indexOf("async function assertTagsInSpace"),
+      source.indexOf("async function lockVisibleTransactions"),
+    );
+    expect(assertTagsBody).toContain(".orderBy(asc(tags.id))");
   });
 });
