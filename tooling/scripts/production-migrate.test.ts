@@ -351,6 +351,9 @@ describe("[control:V-production-workflow] .github/workflows/production.yml contr
       "actions/workflows/production.yml/runs?branch=main&event=push&status=success",
     );
     expect(diffBaseRun).toContain("git merge-base --is-ancestor");
+    expect(diffBaseRun).toContain(
+      "git log --diff-filter=A --format='%P' -n 1 -- .github/workflows/production.yml",
+    );
     const filterStep = steps.find(
       (s) => typeof s.uses === "string" && s.uses.startsWith("dorny/paths-filter@"),
     );

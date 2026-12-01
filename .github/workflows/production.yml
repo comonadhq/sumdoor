@@ -72,6 +72,12 @@ jobs:
               best="$sha"
             fi
           done < <(jq -r '.workflow_runs[] | select(.path == ".github/workflows/production.yml" and .status == "completed" and .conclusion == "success") | .head_sha' <<<"$runs_json")
+          if [ -z "$best" ]; then
+            first_parent=$(git log --diff-filter=A --format='%P' -n 1 -- .github/workflows/production.yml | awk '{print $1}')
+            if [[ "$first_parent" =~ ^[0-9a-f]{40}$ ]] && [ "$first_parent" != "$GITHUB_SHA" ] && git merge-base --is-ancestor "$first_parent" "$GITHUB_SHA" 2>/dev/null; then
+              best="$first_parent"
+            fi
+          fi
           echo "base_sha=${best}" >> "$GITHUB_OUTPUT"
       - name: filter changed paths
         id: filter
