@@ -822,12 +822,15 @@ export type UpdateTransactionsInput =
 export type TransactionUpdatePlan = {
   readonly columnsToWrite: readonly LockableTransactionColumn[];
   readonly skippedLockedFields: readonly LockableTransactionColumn[];
+  readonly addedLockedFields: readonly LockableTransactionColumn[];
+  readonly nextLockedFields: readonly string[];
 };
 
 export type UpdatedTransactionItem = {
   readonly transaction: TransactionRow;
   readonly updatedFields: readonly LockableTransactionColumn[];
   readonly skippedLockedFields: readonly LockableTransactionColumn[];
+  readonly addedLockedFields: readonly LockableTransactionColumn[];
 };
 
 export type UpdateTransactionsResult =
@@ -1234,7 +1237,7 @@ function assertLockableColumn(value: unknown): LockableTransactionColumn {
   );
 }
 
-/** Resolves which patched columns write and which are skipped under `locked_fields` for a given actor (I5). */
+/** Resolves which patched columns write, which are skipped, and which join `locked_fields` for an actor (I5). */
 export function planTransactionUpdateColumns(
   lockedFields: readonly string[],
   patchColumns: readonly LockableTransactionColumn[],
@@ -1248,6 +1251,21 @@ export function planTransactionUpdateColumns(
     );
   }
 
+  const normalizedLocked: string[] = [];
+  const lockedSet = new Set<string>();
+  for (const field of lockedFields) {
+    if (typeof field !== "string") {
+      throw new TransactionsQueryError(
+        "invalid_patch",
+        "transactions query: lockedFields must contain only strings",
+      );
+    }
+    if (!lockedSet.has(field)) {
+      lockedSet.add(field);
+      normalizedLocked.push(field);
+    }
+  }
+
   const dedupedPatch: LockableTransactionColumn[] = [];
   const seenPatch = new Set<string>();
   for (const col of patchColumns) {
@@ -1259,10 +1277,21 @@ export function planTransactionUpdateColumns(
   }
 
   switch (validActor) {
-    case "user":
-      return { columnsToWrite: dedupedPatch, skippedLockedFields: [] };
+    case "user": {
+      const addedLockedFields: LockableTransactionColumn[] = [];
+      for (const col of dedupedPatch) {
+        if (!lockedSet.has(col)) {
+          addedLockedFields.push(col);
+        }
+      }
+      return {
+        columnsToWrite: dedupedPatch,
+        skippedLockedFields: [],
+        addedLockedFields,
+        nextLockedFields: [...normalizedLocked, ...addedLockedFields],
+      };
+    }
     case "system": {
-      const lockedSet = new Set<string>(lockedFields);
       const fxSnapshotLocked = TRANSACTION_FX_SNAPSHOT_COLUMNS.some((col) => lockedSet.has(col));
       const columnsToWrite: LockableTransactionColumn[] = [];
       const skippedLockedFields: LockableTransactionColumn[] = [];
@@ -1275,7 +1304,12 @@ export function planTransactionUpdateColumns(
           columnsToWrite.push(col);
         }
       }
-      return { columnsToWrite, skippedLockedFields };
+      return {
+        columnsToWrite,
+        skippedLockedFields,
+        addedLockedFields: [],
+        nextLockedFields: normalizedLocked,
+      };
     }
     default: {
       const exhaustive: never = validActor;
@@ -1286,13 +1320,13 @@ export function planTransactionUpdateColumns(
 
 function buildRowUpdateValues(
   validated: ValidatedTransactionPatch,
-  columnsToWrite: readonly LockableTransactionColumn[],
+  plan: TransactionUpdatePlan,
   fingerprint: string | null | undefined,
 ): Partial<typeof transactions.$inferInsert> {
   const values: Partial<typeof transactions.$inferInsert> = {};
   let writesFingerprintInput = false;
 
-  for (const column of columnsToWrite) {
+  for (const column of plan.columnsToWrite) {
     switch (column) {
       case "booked_date":
         values.bookedDate = validated.bookedDate;
@@ -1362,6 +1396,9 @@ function buildRowUpdateValues(
 
   if (writesFingerprintInput && fingerprint !== undefined) {
     values.fingerprint = fingerprint;
+  }
+  if (plan.addedLockedFields.length > 0) {
+    values.lockedFields = [...plan.nextLockedFields];
   }
 
   return values;
@@ -1501,11 +1538,12 @@ export async function updateTransactions(
           transaction: row,
           updatedFields: [],
           skippedLockedFields: plan.skippedLockedFields,
+          addedLockedFields: [],
         });
         continue;
       }
 
-      const values = buildRowUpdateValues(validated, plan.columnsToWrite, validFingerprint);
+      const values = buildRowUpdateValues(validated, plan, validFingerprint);
       const [updated] = await tx
         .update(transactions)
         .set(values)
@@ -1518,6 +1556,7 @@ export async function updateTransactions(
         transaction: updated,
         updatedFields: plan.columnsToWrite,
         skippedLockedFields: plan.skippedLockedFields,
+        addedLockedFields: plan.addedLockedFields,
       });
     }
 

@@ -1456,6 +1456,8 @@ describe("I5_locked_fields_survive", () => {
         ).toEqual({
           columnsToWrite: [],
           skippedLockedFields: ["base_amount_minor", "base_currency", "fx_rate", "fx_rate_date"],
+          addedLockedFields: [],
+          nextLockedFields: [fxCol],
         });
       }
 
@@ -1472,6 +1474,23 @@ describe("I5_locked_fields_survive", () => {
         },
       });
       expect(userResult.items[0]?.skippedLockedFields).toEqual([]);
+      expect(userResult.items[0]?.addedLockedFields).toEqual([
+        "base_currency",
+        "fx_rate",
+        "fx_rate_date",
+      ]);
+      expect(userResult.items[0]?.transaction.lockedFields).toEqual([
+        "category_id",
+        "flow_type",
+        "base_amount_minor",
+        "raw_description",
+        "base_currency",
+        "fx_rate",
+        "fx_rate_date",
+      ]);
+      for (const lockedName of userResult.items[0]?.addedLockedFields ?? []) {
+        expect(LOCKABLE_TRANSACTION_COLUMNS).toContain(lockedName);
+      }
       expect(userResult.items[0]?.transaction.categoryId).toBe(catNew.id);
       expect(userResult.items[0]?.transaction.flowType).toBe("discretionary_irregular");
       expect(userResult.items[0]?.transaction.baseAmountMinor).toBe(-2_200);
@@ -1888,7 +1907,58 @@ describe("I5_locked_fields_survive", () => {
       ).toEqual({
         columnsToWrite: [],
         skippedLockedFields: [...LOCKABLE_TRANSACTION_COLUMNS],
+        addedLockedFields: [],
+        nextLockedFields: [...LOCKABLE_TRANSACTION_COLUMNS],
       });
+      expect(planTransactionUpdateColumns(["notes"], ["category_id", "notes"], "user")).toEqual({
+        columnsToWrite: ["category_id", "notes"],
+        skippedLockedFields: [],
+        addedLockedFields: ["category_id"],
+        nextLockedFields: ["notes", "category_id"],
+      });
+
+      const freshLockRow = await tx
+        .insert(transactions)
+        .values({
+          spaceId: personas.owner.spaceId,
+          accountId: ownerAccId,
+          bookedDate: "2026-04-11",
+          amountMinor: -1_750,
+          currency: "EUR",
+          status: "posted",
+          notes: "initial note",
+          lockedFields: [],
+        })
+        .returning({ id: transactions.id });
+      const freshLockId = freshLockRow[0]?.id;
+      if (freshLockId === undefined) throw new Error("expected fresh lock transaction");
+
+      const sysBeforeUser = await updateTransactions(tx, personas.owner.spaceId, {
+        ids: [freshLockId],
+        actor: "system",
+        patch: { notes: "system note before user" },
+      });
+      expect(sysBeforeUser.items[0]?.addedLockedFields).toEqual([]);
+      expect(sysBeforeUser.items[0]?.transaction.lockedFields).toEqual([]);
+
+      const userLocksNotes = await updateTransactions(tx, personas.owner.spaceId, {
+        ids: [freshLockId],
+        actor: "user",
+        patch: { notes: "user edited note" },
+      });
+      expect(userLocksNotes.items[0]?.addedLockedFields).toEqual(["notes"]);
+      expect(userLocksNotes.items[0]?.transaction.lockedFields).toEqual(["notes"]);
+
+      const sysAfterUser = await updateTransactions(tx, personas.owner.spaceId, {
+        ids: [freshLockId],
+        actor: "system",
+        patch: { notes: "system overwrite blocked", displayName: "Unlocked Display" },
+      });
+      expect(sysAfterUser.items[0]?.skippedLockedFields).toEqual(["notes"]);
+      expect(sysAfterUser.items[0]?.updatedFields).toEqual(["display_name"]);
+      expect(sysAfterUser.items[0]?.transaction.notes).toBe("user edited note");
+      expect(sysAfterUser.items[0]?.transaction.displayName).toBe("Unlocked Display");
+      expect(sysAfterUser.items[0]?.transaction.lockedFields).toEqual(["notes"]);
 
       const hiddenRes = await updateTransactions(tx, personas.owner.spaceId, {
         ids: [hiddenRowId],
