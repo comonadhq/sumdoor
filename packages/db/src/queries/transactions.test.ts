@@ -2088,6 +2088,68 @@ describe("I5_locked_fields_survive", () => {
       expect(tsOneMicroDiff.items[0]?.updatedFields).toEqual(["reconciled_at"]);
       expect(tsOneMicroDiff.events).toHaveLength(1);
 
+      const tsHalfEvenDown = await updateTransactions(tx, personas.owner.spaceId, {
+        ids: [unlockedRowId],
+        actor: "user",
+        patch: { reconciledAt: "2026-04-06T12:00:00.0000005Z" },
+      });
+      expect(tsHalfEvenDown.items[0]?.updatedFields).toEqual(["reconciled_at"]);
+      expect(tsHalfEvenDown.items[0]?.transaction.reconciledAt).toBe(readBackReconciledAt);
+      expect(tsHalfEvenDown.events).toHaveLength(1);
+
+      const tsHalfEvenDownNoop = await updateTransactions(tx, personas.owner.spaceId, {
+        ids: [unlockedRowId],
+        actor: "user",
+        patch: { reconciledAt: "2026-04-06T12:00:00.0000005Z" },
+      });
+      expect(tsHalfEvenDownNoop.items[0]?.updatedFields).toEqual([]);
+      expect(tsHalfEvenDownNoop.events).toEqual([]);
+
+      const tsHalfEvenUp = await updateTransactions(tx, personas.owner.spaceId, {
+        ids: [unlockedRowId],
+        actor: "user",
+        patch: { reconciledAt: "2026-04-06T12:00:00.0000015Z" },
+      });
+      expect(tsHalfEvenUp.items[0]?.updatedFields).toEqual(["reconciled_at"]);
+      expect(tsHalfEvenUp.events).toHaveLength(1);
+      const tsHalfEvenUpNoop = await updateTransactions(tx, personas.owner.spaceId, {
+        ids: [unlockedRowId],
+        actor: "user",
+        patch: { reconciledAt: "2026-04-06T12:00:00.000002Z" },
+      });
+      expect(tsHalfEvenUpNoop.items[0]?.updatedFields).toEqual([]);
+      expect(tsHalfEvenUpNoop.events).toEqual([]);
+
+      const tsFloatTieDown = await updateTransactions(tx, personas.owner.spaceId, {
+        ids: [unlockedRowId],
+        actor: "user",
+        patch: { reconciledAt: "2026-04-06T12:00:00.0001255Z" },
+      });
+      expect(tsFloatTieDown.items[0]?.updatedFields).toEqual(["reconciled_at"]);
+      expect(tsFloatTieDown.events).toHaveLength(1);
+      const tsFloatTieDownNoop = await updateTransactions(tx, personas.owner.spaceId, {
+        ids: [unlockedRowId],
+        actor: "user",
+        patch: { reconciledAt: "2026-04-06T12:00:00.0001255Z" },
+      });
+      expect(tsFloatTieDownNoop.items[0]?.updatedFields).toEqual([]);
+      expect(tsFloatTieDownNoop.events).toEqual([]);
+
+      const tsFloatTieUp = await updateTransactions(tx, personas.owner.spaceId, {
+        ids: [unlockedRowId],
+        actor: "user",
+        patch: { reconciledAt: "2026-04-06T12:00:00.0001265Z" },
+      });
+      expect(tsFloatTieUp.items[0]?.updatedFields).toEqual(["reconciled_at"]);
+      expect(tsFloatTieUp.events).toHaveLength(1);
+      const tsFloatTieUpNoop = await updateTransactions(tx, personas.owner.spaceId, {
+        ids: [unlockedRowId],
+        actor: "user",
+        patch: { reconciledAt: "2026-04-06T12:00:00.0001265Z" },
+      });
+      expect(tsFloatTieUpNoop.items[0]?.updatedFields).toEqual([]);
+      expect(tsFloatTieUpNoop.events).toEqual([]);
+
       const fxRateSetShort = await updateTransactions(tx, personas.owner.spaceId, {
         ids: [unlockedRowId],
         actor: "user",

@@ -1351,7 +1351,7 @@ export function planTransactionUpdateColumns(
 }
 
 const MICROSECOND_TIMESTAMP_PATTERN =
-  /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,9}))?(Z|[+-]\d{2}(?::?\d{2})?)$/i;
+  /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?(Z|[+-]\d{2}(?::?\d{2})?)$/i;
 
 function parseTimestampToUtcMicros(value: string): bigint | null {
   const match = MICROSECOND_TIMESTAMP_PATTERN.exec(value.trim());
@@ -1362,10 +1362,16 @@ function parseTimestampToUtcMicros(value: string): bigint | null {
   const hour = Number(match[4]);
   const minute = Number(match[5]);
   const second = Number(match[6]);
-  const fracNanos = (match[7] ?? "").padEnd(9, "0");
-  const baseMicros = BigInt(fracNanos.slice(0, 6));
-  const subMicros = Number(fracNanos.slice(6, 9));
-  const fracMicros = subMicros >= 500 ? baseMicros + 1n : baseMicros;
+  const fracRaw = match[7] ?? "";
+  let fracMicros = 0n;
+  if (fracRaw.length > 0 && fracRaw.length <= 6) {
+    fracMicros = BigInt(fracRaw.padEnd(6, "0"));
+  } else if (fracRaw.length > 6) {
+    const scaled = Number(`0.${fracRaw}`) * 1_000_000;
+    const floor = Math.floor(scaled);
+    const rem = scaled - floor;
+    fracMicros = BigInt(rem > 0.5 || (rem === 0.5 && floor % 2 !== 0) ? floor + 1 : floor);
+  }
   const tz = match[8] ?? "Z";
   let offsetMinutes = 0;
   if (tz.toUpperCase() !== "Z") {
