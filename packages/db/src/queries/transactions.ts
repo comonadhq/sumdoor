@@ -458,6 +458,46 @@ function trigramFallbackPredicate(query: string): SQL {
   return sql`(${transactions.rawDescription} operator(extensions.%>) ${query} and extensions.word_similarity(${query}, ${transactions.rawDescription}) >= ${TRANSACTIONS_SEARCH_TRGM_THRESHOLD}::real)`;
 }
 
+async function executeSearchSelect(
+  db: Db,
+  whereClause: SQL,
+  limit: number,
+  mode: SearchMatchMode,
+): Promise<readonly TransactionRow[]> {
+  const runSelect = (handle: Db) =>
+    handle
+      .select()
+      .from(transactions)
+      .where(whereClause)
+      .orderBy(desc(transactions.effectiveDate), desc(transactions.id))
+      .limit(limit + 1);
+
+  if (mode === "fts") {
+    return runSelect(db);
+  }
+
+  return db.transaction(async (tx) => {
+    const prevRows = await tx.execute(
+      sql`select current_setting('pg_trgm.word_similarity_threshold', true) as prev`,
+    );
+    const prev = prevRows[0]?.prev;
+    const prevText = typeof prev === "string" && prev !== "" ? prev : null;
+    const target = String(TRANSACTIONS_SEARCH_TRGM_THRESHOLD);
+    if (prevText !== target) {
+      await tx.execute(
+        sql`select set_config('pg_trgm.word_similarity_threshold', ${target}, true)`,
+      );
+    }
+    const rows = await runSelect(tx);
+    if (prevText !== null && prevText !== target) {
+      await tx.execute(
+        sql`select set_config('pg_trgm.word_similarity_threshold', ${prevText}, true)`,
+      );
+    }
+    return rows;
+  });
+}
+
 async function runSearchPage(
   db: Db,
   validSpaceId: string,
@@ -467,15 +507,21 @@ async function runSearchPage(
   mode: SearchMatchMode,
   trimmedQuery: string,
 ): Promise<{ readonly items: readonly TransactionRow[]; readonly nextCursor: string | null }> {
-  const predicate =
-    mode === "fts" ? ftsSearchPredicate(trimmedQuery) : trigramFallbackPredicate(trimmedQuery);
+  let predicate: SQL;
+  switch (mode) {
+    case "fts":
+      predicate = ftsSearchPredicate(trimmedQuery);
+      break;
+    case "trgm":
+      predicate = trigramFallbackPredicate(trimmedQuery);
+      break;
+    default: {
+      const exhaustive: never = mode;
+      throw new Error(`unexpected search mode: ${String(exhaustive)}`);
+    }
+  }
   const whereClause = assembleWhereClause(validSpaceId, filterConditions, cursor, predicate);
-  const rows = await db
-    .select()
-    .from(transactions)
-    .where(whereClause)
-    .orderBy(desc(transactions.effectiveDate), desc(transactions.id))
-    .limit(limit + 1);
+  const rows = await executeSearchSelect(db, whereClause, limit, mode);
   const hasMore = rows.length > limit;
   const items = hasMore ? rows.slice(0, limit) : rows;
   const last = items[items.length - 1];

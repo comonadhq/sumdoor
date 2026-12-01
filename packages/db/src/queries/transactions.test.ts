@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { sql } from "drizzle-orm";
 import * as dbRoot from "../index";
 import {
   accounts,
@@ -768,6 +769,23 @@ describe("packages/db/src/queries/transactions.ts", () => {
         });
         expect(omittedShortLast.matchMode).toBe("trgm");
         expect(omittedShortLast.items).toHaveLength(2);
+
+        await authTx.execute(
+          sql`select set_config('pg_trgm.word_similarity_threshold', '0.8', true)`,
+        );
+        const underHighSessionGuc = await searchTransactions(authTx, personas.owner.spaceId, {
+          query: "supermrket",
+          filters: { accountId: seeded.accountId },
+        });
+        expect(underHighSessionGuc.matchMode).toBe("trgm");
+        expect(underHighSessionGuc.items).toHaveLength(2);
+        const restoredGuc = await authTx.execute(
+          sql`select current_setting('pg_trgm.word_similarity_threshold') as threshold`,
+        );
+        expect(restoredGuc[0]?.threshold).toBe("0.8");
+        await authTx.execute(
+          sql`select set_config('pg_trgm.word_similarity_threshold', '0.6', true)`,
+        );
 
         const replacedTenLetter = await searchTransactions(authTx, personas.owner.spaceId, {
           query: "supermerket",
