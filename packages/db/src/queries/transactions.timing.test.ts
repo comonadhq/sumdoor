@@ -1,0 +1,571 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { sql } from "drizzle-orm";
+import { accounts, importBatches, tags, wallets } from "../schema";
+import { type OwnerTestDb, openOwnerTestDb } from "../test/owner";
+import { inRole, type SeededPersonas } from "../test/roles";
+import type { Db } from "./db";
+import {
+  buildListTransactionsQuery,
+  type ListTransactionsOptions,
+  listTransactions,
+  searchTransactions,
+  TRANSACTIONS_LIST_MAX_LIMIT,
+} from "./transactions";
+
+type PlanNode = {
+  readonly "Node Type"?: string;
+  readonly "Relation Name"?: string;
+  readonly "Index Name"?: string;
+  readonly Plans?: readonly PlanNode[];
+};
+
+type TimingStats = {
+  readonly shape: string;
+  readonly medianMs: number;
+  readonly maxMs: number;
+  readonly items: number;
+  readonly nextCursorPresent: boolean;
+  readonly indexes: readonly string[];
+};
+
+const OWNER_TOTAL_ROWS = 50_000;
+const ACCOUNT_A_ROWS = 25_000;
+const ACCOUNT_B_ROWS = 25_000;
+const OTHER_SPACE_ROWS = 500;
+const WARMUP_CALLS = 3;
+const MEASURED_CALLS = 20;
+const EXTRA_FILTER_CALLS = 5;
+const EXTRA_SEARCH_CALLS = 3;
+const MAX_MEDIAN_MS = 50;
+
+let helper: OwnerTestDb;
+let personas: SeededPersonas;
+
+beforeAll(async () => {
+  helper = await openOwnerTestDb();
+  personas = await helper.seededPersonas();
+});
+
+afterAll(async () => {
+  await helper?.close();
+});
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function parsePlanRoot(rows: ReadonlyArray<Record<string, unknown>>): PlanNode {
+  const first = rows[0];
+  if (first === undefined) {
+    throw new Error("EXPLAIN returned no rows");
+  }
+  const raw = first["QUERY PLAN"];
+  const list = typeof raw === "string" ? JSON.parse(raw) : raw;
+  if (!Array.isArray(list) || list.length === 0 || !isRecord(list[0]) || !isRecord(list[0].Plan)) {
+    throw new Error("EXPLAIN returned unexpected JSON structure");
+  }
+  return list[0].Plan;
+}
+
+function collectNodes(root: PlanNode): PlanNode[] {
+  const nodes: PlanNode[] = [root];
+  if (Array.isArray(root.Plans)) {
+    for (const child of root.Plans) {
+      nodes.push(...collectNodes(child));
+    }
+  }
+  return nodes;
+}
+
+function medianOf(values: readonly number[]): number {
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  if (sorted.length % 2 === 1) {
+    return sorted[mid] ?? 0;
+  }
+  return ((sorted[mid - 1] ?? 0) + (sorted[mid] ?? 0)) / 2;
+}
+
+async function countTableRows(tx: Db, query: ReturnType<typeof sql>): Promise<number> {
+  const rows = await tx.execute(query);
+  const value = rows[0]?.cnt;
+  const parsed = typeof value === "number" ? value : Number(value);
+  if (!Number.isSafeInteger(parsed)) {
+    throw new Error(`expected integer row count, got ${String(value)}`);
+  }
+  return parsed;
+}
+
+async function seedAccount(
+  tx: Db,
+  spaceId: string,
+  name: string,
+  currency: string,
+): Promise<string> {
+  const [wallet] = await tx
+    .insert(wallets)
+    .values({ spaceId, name: `${name} Wallet` })
+    .returning({ id: wallets.id });
+  if (wallet === undefined) throw new Error("expected wallet");
+
+  const [account] = await tx
+    .insert(accounts)
+    .values({
+      spaceId,
+      walletId: wallet.id,
+      name,
+      kind: "checking",
+      classification: "asset",
+      currency,
+      manual: true,
+    })
+    .returning({ id: accounts.id });
+  if (account === undefined) throw new Error("expected account");
+  return account.id;
+}
+
+async function findCursorsByWalking(
+  tx: Db,
+  spaceId: string,
+  filters: ListTransactionsOptions["filters"],
+): Promise<{
+  readonly middleCursor: string;
+  readonly lastPageCursor: string;
+  readonly totalRows: number;
+}> {
+  const cursors: string[] = [];
+  let cursor: string | undefined;
+  let totalRows = 0;
+
+  while (true) {
+    const page = await listTransactions(tx, spaceId, {
+      filters,
+      cursor,
+      limit: TRANSACTIONS_LIST_MAX_LIMIT,
+    });
+    totalRows += page.items.length;
+    if (page.nextCursor === null) {
+      break;
+    }
+    cursors.push(page.nextCursor);
+    cursor = page.nextCursor;
+  }
+
+  if (cursors.length < 2) {
+    throw new Error(`expected at least 3 pages for timing fixture, got ${cursors.length + 1}`);
+  }
+  const middleCursor = cursors[Math.floor(cursors.length / 2)];
+  const lastPageCursor = cursors[cursors.length - 1];
+  if (middleCursor === undefined || lastPageCursor === undefined) {
+    throw new Error("expected middle and last page cursors");
+  }
+  return { middleCursor, lastPageCursor, totalRows };
+}
+
+async function measureListShape(
+  tx: Db,
+  spaceId: string,
+  shape: string,
+  options: ListTransactionsOptions,
+): Promise<TimingStats> {
+  const explainRows = await tx.execute(
+    sql`explain (format json) ${buildListTransactionsQuery(tx, spaceId, options)}`,
+  );
+  const root = parsePlanRoot(explainRows);
+  const nodes = collectNodes(root);
+
+  const sortNodes = nodes.filter((node) => node["Node Type"] === "Sort");
+  const seqScanTxns = nodes.filter(
+    (node) => node["Node Type"] === "Seq Scan" && node["Relation Name"] === "transactions",
+  );
+  expect(sortNodes).toEqual([]);
+  expect(seqScanTxns).toEqual([]);
+
+  for (let i = 0; i < WARMUP_CALLS; i += 1) {
+    await listTransactions(tx, spaceId, options);
+  }
+
+  const samples: number[] = [];
+  let lastItems = 0;
+  let lastNextCursorPresent = false;
+  for (let i = 0; i < MEASURED_CALLS; i += 1) {
+    const start = performance.now();
+    const page = await listTransactions(tx, spaceId, options);
+    samples.push(performance.now() - start);
+    lastItems = page.items.length;
+    lastNextCursorPresent = page.nextCursor !== null;
+  }
+
+  const medianMs = medianOf(samples);
+  const maxMs = Math.max(...samples);
+  expect(medianMs).toBeLessThan(MAX_MEDIAN_MS);
+
+  const indexes = nodes
+    .map((node) => node["Index Name"])
+    .filter((name): name is string => typeof name === "string");
+
+  return {
+    shape,
+    medianMs,
+    maxMs,
+    items: lastItems,
+    nextCursorPresent: lastNextCursorPresent,
+    indexes,
+  };
+}
+
+async function measureSampled(
+  warmups: number,
+  calls: number,
+  work: () => Promise<number>,
+): Promise<{ readonly medianMs: number; readonly maxMs: number; readonly items: number }> {
+  for (let i = 0; i < warmups; i += 1) {
+    await work();
+  }
+  const samples: number[] = [];
+  let items = 0;
+  for (let i = 0; i < calls; i += 1) {
+    const start = performance.now();
+    items = await work();
+    samples.push(performance.now() - start);
+  }
+  return { medianMs: medianOf(samples), maxMs: Math.max(...samples), items };
+}
+
+describe("packages/db/src/queries/transactions.ts 50k-row timing and plan fixture", () => {
+  test("[control:B07-S5-TIMING-50K] meets plan, statement-count, and <50ms median clauses across 9 pinned shapes and rolls back with zero residue", async () => {
+    const beforeTxns = await helper.withRolledBackTransaction((tx) =>
+      countTableRows(tx, sql`select count(*)::int as cnt from public.transactions`),
+    );
+    const beforeRealtime = await helper.withRolledBackTransaction((tx) =>
+      countTableRows(tx, sql`select count(*)::int as cnt from realtime.messages`),
+    );
+
+    await helper.withRolledBackTransaction(async (tx) => {
+      const triggerRows = await tx.execute(sql`
+          select tgenabled
+          from pg_catalog.pg_trigger
+          where tgrelid = 'public.transactions'::regclass
+            and tgname = 'transactions_broadcast'
+            and not tgisinternal
+        `);
+      expect(triggerRows[0]?.tgenabled).toBe("O");
+
+      const accountA = await seedAccount(tx, personas.owner.spaceId, "Timing GBP", "GBP");
+      const accountB = await seedAccount(tx, personas.owner.spaceId, "Timing EUR", "EUR");
+      const otherAccount = await seedAccount(tx, personas.other.spaceId, "Other GBP", "GBP");
+
+      const [batch] = await tx
+        .insert(importBatches)
+        .values({
+          spaceId: personas.owner.spaceId,
+          accountId: accountA,
+          source: "csv",
+          fileSha256: "b".repeat(64),
+          mapping: {},
+          signage: "outflow_negative",
+          rowCount: 500,
+          status: "completed",
+        })
+        .returning({ id: importBatches.id });
+      if (batch === undefined) throw new Error("expected import batch");
+
+      const [tag] = await tx
+        .insert(tags)
+        .values({ spaceId: personas.owner.spaceId, name: "TimingTag" })
+        .returning({ id: tags.id });
+      if (tag === undefined) throw new Error("expected tag");
+
+      const realtimeBeforeOwnerInsert = await countTableRows(
+        tx,
+        sql`select count(*)::int as cnt from realtime.messages`,
+      );
+
+      const loadStart = performance.now();
+      await tx.execute(sql`
+          insert into public.transactions (
+            space_id,
+            account_id,
+            booked_date,
+            amount_minor,
+            currency,
+            status,
+            kind,
+            flow_type,
+            raw_description,
+            manual,
+            import_batch_id
+          )
+          select
+            ${personas.owner.spaceId}::uuid,
+            case when g <= ${ACCOUNT_A_ROWS} then ${accountA}::uuid else ${accountB}::uuid end,
+            date '2025-01-01' + ((g - 1) % 500),
+            (((g % 200) - 100) * 100)::bigint,
+            case when g <= ${ACCOUNT_A_ROWS} then 'GBP' else 'EUR' end,
+            case
+              when g % 25 = 0 then 'pending'
+              when g % 50 = 1 then 'excluded'
+              else 'posted'
+            end,
+            case
+              when g % 40 = 0 then 'transfer'
+              when g % 40 = 1 then 'refund'
+              else 'standard'
+            end,
+            case
+              when g % 40 = 0 then 'transfer'
+              when g % 40 = 1 then 'refund'
+              when ((g % 200) - 100) > 0 then 'income'
+              when g % 3 = 0 then 'essential_regular'
+              else 'discretionary_irregular'
+            end,
+            case
+              when g = 1 then 'WAITROSE SUPERMARKET LONDON CENTRAL'
+              when g = 2 then 'MONTHLY SUBSCRIPTION PLAN BRISTOL'
+              when g % 4 = 0 then 'TESCO EXPRESS MANCHESTER NORTH'
+              when g % 4 = 1 then 'SAINSBURYS LOCAL EDINBURGH SOUTH'
+              when g % 4 = 2 then 'COOP FOOD OXFORD STREET'
+              else 'PRET A MANGER CANARY WHARF'
+            end,
+            true,
+            case when g <= 500 then ${batch.id}::uuid else null end
+          from generate_series(1, ${OWNER_TOTAL_ROWS}) as g
+        `);
+      const loadMs = performance.now() - loadStart;
+
+      const realtimeAfterOwnerInsert = await countTableRows(
+        tx,
+        sql`select count(*)::int as cnt from realtime.messages`,
+      );
+      const broadcastMessages = realtimeAfterOwnerInsert - realtimeBeforeOwnerInsert;
+      expect(broadcastMessages).toBe(OWNER_TOTAL_ROWS);
+
+      await tx.execute(sql`
+          insert into public.transaction_tags (space_id, transaction_id, tag_id)
+          select ${personas.owner.spaceId}::uuid, t.id, ${tag.id}::uuid
+          from public.transactions t
+          where t.space_id = ${personas.owner.spaceId}::uuid
+            and t.account_id = ${accountA}::uuid
+          order by t.effective_date desc, t.id desc
+          limit 200
+        `);
+
+      await tx.execute(sql`
+          insert into public.transactions (
+            space_id,
+            account_id,
+            booked_date,
+            amount_minor,
+            currency,
+            status,
+            kind,
+            flow_type,
+            raw_description,
+            manual
+          )
+          select
+            ${personas.other.spaceId}::uuid,
+            ${otherAccount}::uuid,
+            date '2025-01-01' + ((g - 1) % 250),
+            (-g * 100)::bigint,
+            'GBP',
+            'posted',
+            'standard',
+            'discretionary_irregular',
+            'OTHER PERSONA MERCHANT LONDON',
+            true
+          from generate_series(1, ${OTHER_SPACE_ROWS}) as g
+        `);
+
+      expect(ACCOUNT_A_ROWS).toBeGreaterThanOrEqual(OWNER_TOTAL_ROWS / 5);
+      expect(ACCOUNT_B_ROWS).toBeGreaterThanOrEqual(OWNER_TOTAL_ROWS / 5);
+
+      await tx.execute(sql`analyze public.transactions`);
+
+      const stats: TimingStats[] = [];
+      const extraTimings: Record<string, { medianMs: number; maxMs: number; items: number }> = {};
+
+      await inRole(tx, { role: "authenticated", userId: personas.owner.userId }, async (authTx) => {
+        const oneRow = await helper.countStatements(() =>
+          listTransactions(authTx, personas.owner.spaceId, { limit: 1 }),
+        );
+        const fullPage = await helper.countStatements(() =>
+          listTransactions(authTx, personas.owner.spaceId, {
+            limit: TRANSACTIONS_LIST_MAX_LIMIT,
+          }),
+        );
+        expect(oneRow.statements).toBe(1);
+        expect(fullPage.statements).toBe(1);
+        expect(oneRow.result.items).toHaveLength(1);
+        expect(fullPage.result.items).toHaveLength(TRANSACTIONS_LIST_MAX_LIMIT);
+
+        const dateRange = { dateFrom: "2025-06-01", dateTo: "2025-12-31" };
+        const allCursors = await findCursorsByWalking(authTx, personas.owner.spaceId, undefined);
+        expect(allCursors.totalRows).toBe(OWNER_TOTAL_ROWS);
+        const acctCursors = await findCursorsByWalking(authTx, personas.owner.spaceId, {
+          accountId: accountA,
+        });
+        expect(acctCursors.totalRows).toBe(ACCOUNT_A_ROWS);
+        const dateCursors = await findCursorsByWalking(authTx, personas.owner.spaceId, dateRange);
+        expect(dateCursors.totalRows).toBeGreaterThan(10_000);
+
+        const pinned: Array<{ name: string; opts: ListTransactionsOptions }> = [
+          { name: "none:first", opts: { limit: TRANSACTIONS_LIST_MAX_LIMIT } },
+          {
+            name: "none:middle",
+            opts: { cursor: allCursors.middleCursor, limit: TRANSACTIONS_LIST_MAX_LIMIT },
+          },
+          {
+            name: "none:last",
+            opts: { cursor: allCursors.lastPageCursor, limit: TRANSACTIONS_LIST_MAX_LIMIT },
+          },
+          {
+            name: "account:first",
+            opts: { filters: { accountId: accountA }, limit: TRANSACTIONS_LIST_MAX_LIMIT },
+          },
+          {
+            name: "account:middle",
+            opts: {
+              filters: { accountId: accountA },
+              cursor: acctCursors.middleCursor,
+              limit: TRANSACTIONS_LIST_MAX_LIMIT,
+            },
+          },
+          {
+            name: "account:last",
+            opts: {
+              filters: { accountId: accountA },
+              cursor: acctCursors.lastPageCursor,
+              limit: TRANSACTIONS_LIST_MAX_LIMIT,
+            },
+          },
+          {
+            name: "dateRange:first",
+            opts: { filters: dateRange, limit: TRANSACTIONS_LIST_MAX_LIMIT },
+          },
+          {
+            name: "dateRange:middle",
+            opts: {
+              filters: dateRange,
+              cursor: dateCursors.middleCursor,
+              limit: TRANSACTIONS_LIST_MAX_LIMIT,
+            },
+          },
+          {
+            name: "dateRange:last",
+            opts: {
+              filters: dateRange,
+              cursor: dateCursors.lastPageCursor,
+              limit: TRANSACTIONS_LIST_MAX_LIMIT,
+            },
+          },
+        ];
+
+        for (const entry of pinned) {
+          stats.push(
+            await measureListShape(authTx, personas.owner.spaceId, entry.name, entry.opts),
+          );
+        }
+
+        extraTimings.currency = await measureSampled(1, EXTRA_FILTER_CALLS, async () => {
+          const r = await listTransactions(authTx, personas.owner.spaceId, {
+            filters: { currency: "EUR" },
+            limit: TRANSACTIONS_LIST_MAX_LIMIT,
+          });
+          return r.items.length;
+        });
+        extraTimings.status = await measureSampled(1, EXTRA_FILTER_CALLS, async () => {
+          const r = await listTransactions(authTx, personas.owner.spaceId, {
+            filters: { status: "pending" },
+            limit: TRANSACTIONS_LIST_MAX_LIMIT,
+          });
+          return r.items.length;
+        });
+        extraTimings.kind = await measureSampled(1, EXTRA_FILTER_CALLS, async () => {
+          const r = await listTransactions(authTx, personas.owner.spaceId, {
+            filters: { kind: "transfer" },
+            limit: TRANSACTIONS_LIST_MAX_LIMIT,
+          });
+          return r.items.length;
+        });
+        extraTimings.flowType = await measureSampled(1, EXTRA_FILTER_CALLS, async () => {
+          const r = await listTransactions(authTx, personas.owner.spaceId, {
+            filters: { flowType: "essential_regular" },
+            limit: TRANSACTIONS_LIST_MAX_LIMIT,
+          });
+          return r.items.length;
+        });
+        extraTimings.tag = await measureSampled(1, EXTRA_FILTER_CALLS, async () => {
+          const r = await listTransactions(authTx, personas.owner.spaceId, {
+            filters: { tagId: tag.id },
+            limit: TRANSACTIONS_LIST_MAX_LIMIT,
+          });
+          return r.items.length;
+        });
+        extraTimings.importBatch = await measureSampled(1, EXTRA_FILTER_CALLS, async () => {
+          const r = await listTransactions(authTx, personas.owner.spaceId, {
+            filters: { importBatchId: batch.id },
+            limit: TRANSACTIONS_LIST_MAX_LIMIT,
+          });
+          return r.items.length;
+        });
+        extraTimings.amountRange = await measureSampled(1, EXTRA_FILTER_CALLS, async () => {
+          const r = await listTransactions(authTx, personas.owner.spaceId, {
+            filters: { amountMinMinor: -2000, amountMaxMinor: 2000 },
+            limit: TRANSACTIONS_LIST_MAX_LIMIT,
+          });
+          return r.items.length;
+        });
+        extraTimings.searchFts = await measureSampled(1, EXTRA_SEARCH_CALLS, async () => {
+          const r = await searchTransactions(authTx, personas.owner.spaceId, {
+            query: "waitrose",
+            limit: TRANSACTIONS_LIST_MAX_LIMIT,
+          });
+          expect(r.matchMode).toBe("fts");
+          return r.items.length;
+        });
+        extraTimings.searchTrgm = await measureSampled(1, EXTRA_SEARCH_CALLS, async () => {
+          const r = await searchTransactions(authTx, personas.owner.spaceId, {
+            query: "supermrket",
+            limit: TRANSACTIONS_LIST_MAX_LIMIT,
+          });
+          expect(r.matchMode).toBe("trgm");
+          return r.items.length;
+        });
+      });
+
+      const summary = {
+        loadMs: Number(loadMs.toFixed(1)),
+        broadcastMessages,
+        pinned: stats.map((s) => ({
+          shape: s.shape,
+          medianMs: Number(s.medianMs.toFixed(2)),
+          maxMs: Number(s.maxMs.toFixed(2)),
+          items: s.items,
+          next: s.nextCursorPresent,
+          indexes: s.indexes,
+        })),
+        extra: Object.fromEntries(
+          Object.entries(extraTimings).map(([k, v]) => [
+            k,
+            {
+              medianMs: Number(v.medianMs.toFixed(2)),
+              maxMs: Number(v.maxMs.toFixed(2)),
+              items: v.items,
+            },
+          ]),
+        ),
+      };
+      process.stdout.write(`B07_S5_TIMING_SUMMARY ${JSON.stringify(summary)}\n`);
+    });
+
+    const afterTxns = await helper.withRolledBackTransaction((tx) =>
+      countTableRows(tx, sql`select count(*)::int as cnt from public.transactions`),
+    );
+    const afterRealtime = await helper.withRolledBackTransaction((tx) =>
+      countTableRows(tx, sql`select count(*)::int as cnt from realtime.messages`),
+    );
+    expect(afterTxns).toBe(beforeTxns);
+    expect(afterRealtime).toBe(beforeRealtime);
+  }, 180_000);
+});

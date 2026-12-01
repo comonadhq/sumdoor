@@ -2,7 +2,6 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import * as dbRoot from "../index";
-import type { Db } from "./db";
 import {
   accounts,
   attachments,
@@ -15,6 +14,7 @@ import {
 } from "../schema";
 import { inRole, openRoleTestDb, type RoleTestDb, type SeededPersonas } from "../test/roles";
 import { MinorUnitsError } from "../types";
+import type { Db } from "./db";
 import {
   getTransactionById,
   listTransactions,
@@ -89,9 +89,14 @@ async function seedWalletAndAccount(
 }
 
 describe("packages/db/src/queries/transactions.ts", () => {
-  test("[control:B07-S5-TRANSACTIONS-LIST] lists in (effective_date, id) descending order, paginates without skips or duplicates, enforces limit bounds, and returns safe-integer numbers only", async () => {
-    await helper.withRolledBackRole({ role: "nech_service" }, async (tx) => {
-      const { accountId } = await seedWalletAndAccount(tx, personas.owner.spaceId, "List GBP", "GBP");
+  test("[control:B07-S5-TRANSACTIONS-LIST] lists in (effective_date, id) descending order with tie-breaking across pages, enforces limit bounds and cursor validation, and returns safe-integer numbers only", async () => {
+    await helper.withRolledBackRole({ role: "sumdoor_service" }, async (tx) => {
+      const { accountId } = await seedWalletAndAccount(
+        tx,
+        personas.owner.spaceId,
+        "List GBP",
+        "GBP",
+      );
       const batchRows = Array.from({ length: 55 }, (_, idx) => {
         const day = String((idx % 10) + 1).padStart(2, "0");
         return {
@@ -150,6 +155,70 @@ describe("packages/db/src/queries/transactions.ts", () => {
         expect(ordered).toBe(true);
       }
 
+      const sameDayAccount = await seedWalletAndAccount(
+        tx,
+        personas.owner.spaceId,
+        "Tie GBP",
+        "GBP",
+      );
+      await tx.insert(transactions).values([
+        {
+          spaceId: personas.owner.spaceId,
+          accountId: sameDayAccount.accountId,
+          bookedDate: "2026-03-10",
+          authorizedDate: "2026-03-01",
+          amountMinor: -100,
+          currency: "GBP",
+          status: "posted",
+          kind: "standard",
+          flowType: "uncategorised",
+          rawDescription: "AUTHORIZED EARLIER",
+          manual: true,
+        },
+        ...Array.from({ length: 5 }, (_, idx) => ({
+          spaceId: personas.owner.spaceId,
+          accountId: sameDayAccount.accountId,
+          bookedDate: "2026-03-05",
+          amountMinor: -(idx + 1) * 100,
+          currency: "GBP",
+          status: "posted" as const,
+          kind: "standard" as const,
+          flowType: "uncategorised" as const,
+          rawDescription: `SAME DAY ${idx}`,
+          manual: true,
+        })),
+      ]);
+
+      const pagedTieIds: string[] = [];
+      let tieCursor: string | undefined;
+      let tiePages = 0;
+      while (true) {
+        const page = await listTransactions(tx, personas.owner.spaceId, {
+          filters: { accountId: sameDayAccount.accountId },
+          cursor: tieCursor,
+          limit: 2,
+        });
+        tiePages += 1;
+        for (const row of page.items) {
+          pagedTieIds.push(row.id);
+        }
+        if (page.nextCursor === null) break;
+        tieCursor = page.nextCursor;
+      }
+      expect(tiePages).toBe(3);
+      expect(pagedTieIds).toHaveLength(6);
+      expect(new Set(pagedTieIds).size).toBe(6);
+
+      const orderedTie = await listTransactions(tx, personas.owner.spaceId, {
+        filters: { accountId: sameDayAccount.accountId },
+        limit: 10,
+      });
+      expect(orderedTie.items.map((r) => r.id)).toEqual(pagedTieIds);
+      expect(orderedTie.items[orderedTie.items.length - 1]?.rawDescription).toBe(
+        "AUTHORIZED EARLIER",
+      );
+      expect(orderedTie.items[orderedTie.items.length - 1]?.effectiveDate).toBe("2026-03-01");
+
       const maxAllowed = await listTransactions(tx, personas.owner.spaceId, {
         filters: { accountId },
         limit: TRANSACTIONS_LIST_MAX_LIMIT,
@@ -162,11 +231,32 @@ describe("packages/db/src/queries/transactions.ts", () => {
           listTransactions(tx, personas.owner.spaceId, { limit: badLimit }),
         ).rejects.toThrow(TransactionsQueryError);
       }
+
+      const badCursors = [
+        "",
+        "not!base64url",
+        "a",
+        "a".repeat(513),
+        Buffer.from(JSON.stringify({ v: 1, d: "2026-02-29", i: crypto.randomUUID() })).toString(
+          "base64url",
+        ),
+        Buffer.from(JSON.stringify({ v: 1, d: "0000-01-01", i: crypto.randomUUID() })).toString(
+          "base64url",
+        ),
+        Buffer.from(
+          JSON.stringify({ v: 1, d: "2026-03-01", i: crypto.randomUUID(), m: "fts" }),
+        ).toString("base64url"),
+      ];
+      for (const badCursor of badCursors) {
+        await expect(
+          listTransactions(tx, personas.owner.spaceId, { cursor: badCursor }),
+        ).rejects.toThrow(TransactionsQueryError);
+      }
     });
   });
 
   test("[control:B07-S5-TRANSACTIONS-LIST] applies all nine filters, hides merged/superseded/removed rows while keeping excluded rows, and rejects 2^53 amount bounds", async () => {
-    await helper.withRolledBackRole({ role: "nech_service" }, async (tx) => {
+    await helper.withRolledBackRole({ role: "sumdoor_service" }, async (tx) => {
       const gbp = await seedWalletAndAccount(tx, personas.owner.spaceId, "Filter GBP", "GBP");
       const eur = await seedWalletAndAccount(tx, personas.owner.spaceId, "Filter EUR", "EUR");
 
@@ -259,7 +349,10 @@ describe("packages/db/src/queries/transactions.ts", () => {
         .returning({ id: transactions.id, rawDescription: transactions.rawDescription });
 
       const firstId = inserted[0]?.id;
-      if (firstId === undefined) throw new Error("expected inserted transaction");
+      const excludedId = inserted[1]?.id;
+      if (firstId === undefined || excludedId === undefined) {
+        throw new Error("expected inserted transactions");
+      }
 
       await tx.insert(transactionTags).values({
         spaceId: personas.owner.spaceId,
@@ -317,6 +410,9 @@ describe("packages/db/src/queries/transactions.ts", () => {
       });
       expect(byAccountGbp.items).toHaveLength(3);
       expect(byAccountGbp.items.some((r) => r.status === "excluded")).toBe(true);
+      expect((await getTransactionById(tx, personas.owner.spaceId, excludedId))?.status).toBe(
+        "excluded",
+      );
       for (const hiddenRow of hidden) {
         expect(byAccountGbp.items.some((r) => r.id === hiddenRow.id)).toBe(false);
         expect(await getTransactionById(tx, personas.owner.spaceId, hiddenRow.id)).toBeNull();
@@ -339,7 +435,11 @@ describe("packages/db/src/queries/transactions.ts", () => {
       expect(byKind.items).toHaveLength(1);
 
       const byFlowType = await listTransactions(tx, personas.owner.spaceId, {
-        filters: { flowType: "discretionary_irregular", dateFrom: "2026-01-01", dateTo: "2026-01-31" },
+        filters: {
+          flowType: "discretionary_irregular",
+          dateFrom: "2026-01-01",
+          dateTo: "2026-01-31",
+        },
       });
       expect(byFlowType.items).toHaveLength(1);
 
@@ -382,12 +482,22 @@ describe("packages/db/src/queries/transactions.ts", () => {
           filters: { amountMinMinor: -(2 ** 53) },
         }),
       ).rejects.toThrow(MinorUnitsError);
+      await expect(
+        listTransactions(tx, personas.owner.spaceId, {
+          filters: { dateFrom: "2026-02-29" },
+        }),
+      ).rejects.toThrow(TransactionsQueryError);
     });
   });
 
   test("[control:B07-S5-TRANSACTIONS-GET] returns Transaction with Splits, Tags, Attachments, and decimal fxRate text", async () => {
-    await helper.withRolledBackRole({ role: "nech_service" }, async (tx) => {
-      const { accountId } = await seedWalletAndAccount(tx, personas.owner.spaceId, "Detail EUR", "EUR");
+    await helper.withRolledBackRole({ role: "sumdoor_service" }, async (tx) => {
+      const { accountId } = await seedWalletAndAccount(
+        tx,
+        personas.owner.spaceId,
+        "Detail EUR",
+        "EUR",
+      );
       const [txn] = await tx
         .insert(transactions)
         .values({
@@ -449,6 +559,7 @@ describe("packages/db/src/queries/transactions.ts", () => {
         transactionId: txn.id,
         path: `${personas.owner.spaceId}/attachments/hotel-receipt.pdf`,
         kind: "receipt",
+        extracted: "1968",
       });
 
       const detail = await getTransactionById(tx, personas.owner.spaceId, txn.id);
@@ -465,14 +576,41 @@ describe("packages/db/src/queries/transactions.ts", () => {
       expect(detail.tags.map((t) => t.name)).toEqual(["Paris", "Work"]);
       expect(detail.attachments).toHaveLength(1);
       expect(detail.attachments[0]?.kind).toBe("receipt");
+      expect(detail.attachments[0]?.extracted).toBe("1968");
+
+      const [bareTxn] = await tx
+        .insert(transactions)
+        .values({
+          spaceId: personas.owner.spaceId,
+          accountId,
+          bookedDate: "2026-04-03",
+          amountMinor: -500,
+          currency: "EUR",
+          status: "posted",
+          kind: "standard",
+          flowType: "uncategorised",
+          rawDescription: "BARE ROW",
+          manual: true,
+        })
+        .returning({ id: transactions.id });
+      if (bareTxn === undefined) throw new Error("expected bare transaction");
+
+      const bareDetail = await getTransactionById(tx, personas.owner.spaceId, bareTxn.id);
+      expect(bareDetail?.fxRate).toBeNull();
+      expect(bareDetail?.splits).toEqual([]);
+      expect(bareDetail?.tags).toEqual([]);
+      expect(bareDetail?.attachments).toEqual([]);
 
       expect(await getTransactionById(tx, personas.owner.spaceId, crypto.randomUUID())).toBeNull();
+      await expect(getTransactionById(tx, personas.owner.spaceId, "not-a-uuid")).rejects.toThrow(
+        TransactionsQueryError,
+      );
     });
   });
 
-  test("[control:B07-S5-TRANSACTIONS-SEARCH] supports FTS, trigram word-similarity fallback, filters, cursor continuity, punctuation safety, and authenticated execution", async () => {
+  test("[control:B07-S5-TRANSACTIONS-SEARCH] supports FTS, trigram word-similarity fallback, filters, non-mixing cursor continuity, punctuation safety, and authenticated execution", async () => {
     await helper.withRolledBackTransaction(async (tx) => {
-      const seeded = await inRole(tx, { role: "nech_service" }, async (svcTx) => {
+      const seeded = await inRole(tx, { role: "sumdoor_service" }, async (svcTx) => {
         const { accountId } = await seedWalletAndAccount(
           svcTx,
           personas.owner.spaceId,
@@ -492,8 +630,8 @@ describe("packages/db/src/queries/transactions.ts", () => {
               kind: "standard",
               flowType: "essential_regular",
               rawDescription: "WAITROSE SUPERMARKET LONDON CENTRAL",
-              displayName: "Waitrose",
-              counterpartyName: "Waitrose Ltd",
+              displayName: "Aldi NiceName",
+              counterpartyName: "Ocado Counterparty Ltd",
               manual: true,
             },
             {
@@ -550,122 +688,165 @@ describe("packages/db/src/queries/transactions.ts", () => {
         return { accountId, rows };
       });
 
-      await inRole(
-        tx,
-        { role: "authenticated", userId: personas.owner.userId },
-        async (authTx) => {
-          const ftsFirst = await searchTransactions(authTx, personas.owner.spaceId, {
+      await inRole(tx, { role: "authenticated", userId: personas.owner.userId }, async (authTx) => {
+        const ftsFirst = await searchTransactions(authTx, personas.owner.spaceId, {
+          query: "waitrose",
+          filters: { accountId: seeded.accountId },
+          limit: 1,
+        });
+        expect(ftsFirst.matchMode).toBe("fts");
+        expect(ftsFirst.items).toHaveLength(1);
+        expect(ftsFirst.items[0]?.effectiveDate).toBe("2026-05-02");
+        expect(ftsFirst.nextCursor).not.toBeNull();
+
+        const ftsSecond = await searchTransactions(authTx, personas.owner.spaceId, {
+          query: "waitrose",
+          filters: { accountId: seeded.accountId },
+          limit: 1,
+          cursor: ftsFirst.nextCursor ?? undefined,
+        });
+        expect(ftsSecond.matchMode).toBe("fts");
+        expect(ftsSecond.items).toHaveLength(1);
+        expect(ftsSecond.items[0]?.effectiveDate).toBe("2026-05-01");
+        expect(ftsSecond.nextCursor).toBeNull();
+
+        const exhaustedFtsCursor = Buffer.from(
+          JSON.stringify({ v: 1, d: "2026-04-01", i: crypto.randomUUID(), m: "fts" }),
+        ).toString("base64url");
+        const ftsNoFallbackMix = await searchTransactions(authTx, personas.owner.spaceId, {
+          query: "supermrket",
+          filters: { accountId: seeded.accountId },
+          cursor: exhaustedFtsCursor,
+        });
+        expect(ftsNoFallbackMix).toEqual({ items: [], nextCursor: null, matchMode: "fts" });
+
+        const displayNameHit = await searchTransactions(authTx, personas.owner.spaceId, {
+          query: "nicename",
+          filters: { accountId: seeded.accountId },
+        });
+        expect(displayNameHit.matchMode).toBe("fts");
+        expect(displayNameHit.items).toHaveLength(1);
+
+        const counterpartyHit = await searchTransactions(authTx, personas.owner.spaceId, {
+          query: "ocado",
+          filters: { accountId: seeded.accountId },
+        });
+        expect(counterpartyHit.matchMode).toBe("fts");
+        expect(counterpartyHit.items).toHaveLength(1);
+
+        const unaccentHit = await searchTransactions(authTx, personas.owner.spaceId, {
+          query: "cafe",
+          filters: { accountId: seeded.accountId },
+        });
+        expect(unaccentHit.matchMode).toBe("fts");
+        expect(unaccentHit.items).toHaveLength(1);
+
+        const omittedTenLetter = await searchTransactions(authTx, personas.owner.spaceId, {
+          query: "supermrket",
+          filters: { accountId: seeded.accountId },
+          limit: 1,
+        });
+        expect(omittedTenLetter.matchMode).toBe("trgm");
+        expect(omittedTenLetter.items).toHaveLength(1);
+        expect(omittedTenLetter.items[0]?.effectiveDate).toBe("2026-05-02");
+        expect(omittedTenLetter.nextCursor).not.toBeNull();
+
+        const omittedPageTwo = await searchTransactions(authTx, personas.owner.spaceId, {
+          query: "supermrket",
+          filters: { accountId: seeded.accountId },
+          limit: 1,
+          cursor: omittedPageTwoCursor(omittedTenLetter.nextCursor),
+        });
+        expect(omittedPageTwo.matchMode).toBe("trgm");
+        expect(omittedPageTwo.items).toHaveLength(1);
+        expect(omittedPageTwo.items[0]?.effectiveDate).toBe("2026-05-01");
+        expect(omittedPageTwo.nextCursor).toBeNull();
+
+        const omittedShortLast = await searchTransactions(authTx, personas.owner.spaceId, {
+          query: "waitros",
+          filters: { accountId: seeded.accountId },
+        });
+        expect(omittedShortLast.matchMode).toBe("trgm");
+        expect(omittedShortLast.items).toHaveLength(2);
+
+        const replacedTenLetter = await searchTransactions(authTx, personas.owner.spaceId, {
+          query: "supermerket",
+          filters: { accountId: seeded.accountId },
+        });
+        expect(replacedTenLetter.matchMode).toBe("trgm");
+        expect(replacedTenLetter.items).toHaveLength(2);
+
+        const replacedEightLetter = await searchTransactions(authTx, personas.owner.spaceId, {
+          query: "waitrase",
+          filters: { accountId: seeded.accountId },
+        });
+        expect(replacedEightLetter.matchMode).toBeNull();
+        expect(replacedEightLetter.items).toEqual([]);
+
+        const swappedTenLetter = await searchTransactions(authTx, personas.owner.spaceId, {
+          query: "supermakret",
+          filters: { accountId: seeded.accountId },
+        });
+        expect(swappedTenLetter.matchMode).toBeNull();
+        expect(swappedTenLetter.items).toEqual([]);
+
+        const swappedTwelveLetter = await searchTransactions(authTx, personas.owner.spaceId, {
+          query: "subscritpion",
+          filters: { accountId: seeded.accountId },
+        });
+        expect(swappedTwelveLetter.matchMode).toBeNull();
+        expect(swappedTwelveLetter.items).toEqual([]);
+
+        const prefixFourLetters = await searchTransactions(authTx, personas.owner.spaceId, {
+          query: "wait",
+          filters: { accountId: seeded.accountId },
+        });
+        expect(prefixFourLetters.matchMode).toBe("trgm");
+        expect(prefixFourLetters.items).toHaveLength(2);
+
+        const unrelated = await searchTransactions(authTx, personas.owner.spaceId, {
+          query: "plumber",
+          filters: { accountId: seeded.accountId },
+        });
+        expect(unrelated.matchMode).toBeNull();
+        expect(unrelated.items).toEqual([]);
+
+        const filteredSearch = await searchTransactions(authTx, personas.owner.spaceId, {
+          query: "london",
+          filters: { accountId: seeded.accountId, status: "pending" },
+        });
+        expect(filteredSearch.matchMode).toBe("fts");
+        expect(filteredSearch.items).toHaveLength(1);
+        expect(filteredSearch.items[0]?.rawDescription).toBe("MONTHLY SUBSCRIPTION PLAN LONDON");
+
+        const punctOnly = await searchTransactions(authTx, personas.owner.spaceId, {
+          query: "!!! & : | '\" \\ \0",
+          filters: { accountId: seeded.accountId },
+        });
+        expect(punctOnly).toEqual({ items: [], nextCursor: null, matchMode: null });
+
+        const punctWithWords = await searchTransactions(authTx, personas.owner.spaceId, {
+          query: "AT&T: shop!",
+          filters: { accountId: seeded.accountId },
+        });
+        expect(punctWithWords.matchMode).toBe("fts");
+        expect(punctWithWords.items).toHaveLength(1);
+
+        const listCursor = Buffer.from(
+          JSON.stringify({ v: 1, d: "2026-05-02", i: crypto.randomUUID() }),
+        ).toString("base64url");
+        await expect(
+          searchTransactions(authTx, personas.owner.spaceId, {
             query: "waitrose",
-            filters: { accountId: seeded.accountId },
-            limit: 1,
-          });
-          expect(ftsFirst.matchMode).toBe("fts");
-          expect(ftsFirst.items).toHaveLength(1);
-          expect(ftsFirst.items[0]?.effectiveDate).toBe("2026-05-02");
-          expect(ftsFirst.nextCursor).not.toBeNull();
-
-          const ftsSecond = await searchTransactions(authTx, personas.owner.spaceId, {
-            query: "waitrose",
-            filters: { accountId: seeded.accountId },
-            limit: 1,
-            cursor: ftsFirst.nextCursor ?? undefined,
-          });
-          expect(ftsSecond.matchMode).toBe("fts");
-          expect(ftsSecond.items).toHaveLength(1);
-          expect(ftsSecond.items[0]?.effectiveDate).toBe("2026-05-01");
-          expect(ftsSecond.nextCursor).toBeNull();
-
-          const unaccentHit = await searchTransactions(authTx, personas.owner.spaceId, {
-            query: "cafe",
-            filters: { accountId: seeded.accountId },
-          });
-          expect(unaccentHit.matchMode).toBe("fts");
-          expect(unaccentHit.items).toHaveLength(1);
-
-          // Open question 20 cases against four-word descriptors.
-          const omittedTenLetter = await searchTransactions(authTx, personas.owner.spaceId, {
-            query: "supermrket",
-            filters: { accountId: seeded.accountId },
-            limit: 1,
-          });
-          expect(omittedTenLetter.matchMode).toBe("trgm");
-          expect(omittedTenLetter.items).toHaveLength(1);
-          expect(omittedTenLetter.items[0]?.effectiveDate).toBe("2026-05-02");
-          expect(omittedTenLetter.nextCursor).not.toBeNull();
-
-          const omittedPageTwo = await searchTransactions(authTx, personas.owner.spaceId, {
-            query: "supermrket",
-            filters: { accountId: seeded.accountId },
-            limit: 1,
-            cursor: omittedPageTwoCursor(omittedTenLetter.nextCursor),
-          });
-          expect(omittedPageTwo.matchMode).toBe("trgm");
-          expect(omittedPageTwo.items).toHaveLength(1);
-          expect(omittedPageTwo.items[0]?.effectiveDate).toBe("2026-05-01");
-          expect(omittedPageTwo.nextCursor).toBeNull();
-
-          const omittedShortLast = await searchTransactions(authTx, personas.owner.spaceId, {
-            query: "waitros",
-            filters: { accountId: seeded.accountId },
-          });
-          expect(omittedShortLast.matchMode).toBe("trgm");
-          expect(omittedShortLast.items).toHaveLength(2);
-
-          const replacedTenLetter = await searchTransactions(authTx, personas.owner.spaceId, {
-            query: "supermerket",
-            filters: { accountId: seeded.accountId },
-          });
-          expect(replacedTenLetter.matchMode).toBe("trgm");
-          expect(replacedTenLetter.items).toHaveLength(2);
-
-          const swappedTenLetter = await searchTransactions(authTx, personas.owner.spaceId, {
-            query: "supermakret",
-            filters: { accountId: seeded.accountId },
-          });
-          expect(swappedTenLetter.matchMode).toBeNull();
-          expect(swappedTenLetter.items).toEqual([]);
-
-          const swappedTwelveLetter = await searchTransactions(authTx, personas.owner.spaceId, {
-            query: "subscritpion",
-            filters: { accountId: seeded.accountId },
-          });
-          expect(swappedTwelveLetter.matchMode).toBeNull();
-          expect(swappedTwelveLetter.items).toEqual([]);
-
-          const unrelated = await searchTransactions(authTx, personas.owner.spaceId, {
-            query: "plumber",
-            filters: { accountId: seeded.accountId },
-          });
-          expect(unrelated.matchMode).toBeNull();
-          expect(unrelated.items).toEqual([]);
-
-          const filteredSearch = await searchTransactions(authTx, personas.owner.spaceId, {
-            query: "london",
-            filters: { accountId: seeded.accountId, status: "pending" },
-          });
-          expect(filteredSearch.matchMode).toBe("fts");
-          expect(filteredSearch.items).toHaveLength(1);
-          expect(filteredSearch.items[0]?.rawDescription).toBe("MONTHLY SUBSCRIPTION PLAN LONDON");
-
-          const punctOnly = await searchTransactions(authTx, personas.owner.spaceId, {
-            query: "!!! & : | '\"",
-            filters: { accountId: seeded.accountId },
-          });
-          expect(punctOnly).toEqual({ items: [], nextCursor: null, matchMode: null });
-
-          const punctWithWords = await searchTransactions(authTx, personas.owner.spaceId, {
-            query: "AT&T: shop!",
-            filters: { accountId: seeded.accountId },
-          });
-          expect(punctWithWords.matchMode).toBe("fts");
-          expect(punctWithWords.items).toHaveLength(1);
-        },
-      );
+            cursor: listCursor,
+          }),
+        ).rejects.toThrow(TransactionsQueryError);
+      });
     });
   });
 
-  test("[control:B07-S5-SPACE-ISOLATION] enforces Space isolation across list, get, and search when RLS is bypassed (nech_service)", async () => {
-    await helper.withRolledBackRole({ role: "nech_service" }, async (tx) => {
+  test("[control:B07-S5-SPACE-ISOLATION] enforces Space isolation across list, get, and search when RLS is bypassed (sumdoor_service)", async () => {
+    await helper.withRolledBackRole({ role: "sumdoor_service" }, async (tx) => {
       const ownerAcc = await seedWalletAndAccount(tx, personas.owner.spaceId, "Owner Iso", "GBP");
       const otherAcc = await seedWalletAndAccount(tx, personas.other.spaceId, "Other Iso", "GBP");
       const token = `ISOTOKEN${crypto.randomUUID().replaceAll("-", "").slice(0, 8).toUpperCase()}`;
@@ -721,18 +902,23 @@ describe("packages/db/src/queries/transactions.ts", () => {
     });
   });
 
-  test("resolves @nech/db/queries/transactions from apps/api, exports no query from root @nech/db, and uses no relations() or relational with:", () => {
-    const resolved = Bun.resolveSync("@nech/db/queries/transactions", API_SRC_DIR);
+  test("resolves @sumdoor/db/queries/transactions from apps/api, exports no query or test helper from root @sumdoor/db, reads no env/client, and uses no relations() or relational with:", () => {
+    const resolved = Bun.resolveSync("@sumdoor/db/queries/transactions", API_SRC_DIR);
     expect(resolved).toBe(TRANSACTIONS_QUERY_FILE);
 
     expect("listTransactions" in dbRoot).toBe(false);
     expect("getTransactionById" in dbRoot).toBe(false);
     expect("searchTransactions" in dbRoot).toBe(false);
     expect("visibleTransactionsWhere" in dbRoot).toBe(false);
+    expect("openOwnerTestDb" in dbRoot).toBe(false);
+    expect("deriveOwnerDatabaseUrl" in dbRoot).toBe(false);
 
     const source = readFileSync(TRANSACTIONS_QUERY_FILE, "utf8");
     expect(source).not.toMatch(/\brelations\s*\(/);
     expect(source).not.toMatch(/\bdb\.query\./);
+    expect(source).not.toContain("../client");
+    expect(source).not.toContain("process.env");
+    expect(source).not.toContain("Bun.env");
   });
 });
 

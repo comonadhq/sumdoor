@@ -18,20 +18,22 @@ afterAll(async () => {
 
 describe("packages/db owner test helper", () => {
   test("rewrites loopback DATABASE_URL to postgres owner login and refuses non-loopback hosts", () => {
-    expect(deriveOwnerDatabaseUrl("postgresql://nech_api:nech_api@127.0.0.1:57022/postgres")).toBe(
-      "postgresql://postgres:postgres@127.0.0.1:57022/postgres",
-    );
-    expect(deriveOwnerDatabaseUrl("postgres://nech_api:secret@localhost:54822/postgres")).toBe(
+    expect(
+      deriveOwnerDatabaseUrl("postgresql://sumdoor_api:sumdoor_api@127.0.0.1:57022/postgres"),
+    ).toBe("postgresql://postgres:postgres@127.0.0.1:57022/postgres");
+    expect(deriveOwnerDatabaseUrl("postgres://sumdoor_api:secret@localhost:54822/postgres")).toBe(
       "postgres://postgres:postgres@localhost:54822/postgres",
     );
-    expect(deriveOwnerDatabaseUrl("postgresql://nech_api:secret@[::1]:54822/postgres")).toBe(
+    expect(deriveOwnerDatabaseUrl("postgresql://sumdoor_api:secret@[::1]:54822/postgres")).toBe(
       "postgresql://postgres:postgres@[::1]:54822/postgres",
     );
 
     for (const remote of [
-      "postgresql://nech_api:secret@db.example.com:5432/postgres",
-      "postgresql://nech_api:secret@10.0.0.5:5432/postgres",
-      "postgresql://nech_api:secret@192.168.1.10:5432/postgres",
+      "postgresql://sumdoor_api:secret@db.example.com:5432/postgres",
+      "postgresql://sumdoor_api:secret@10.0.0.5:5432/postgres",
+      "postgresql://sumdoor_api:secret@192.168.1.10:5432/postgres",
+      "postgresql://sumdoor_api:secret@0.0.0.0:5432/postgres",
+      "postgresql://sumdoor_api:secret@localhost.evil.com:5432/postgres",
     ]) {
       expect(() => deriveOwnerDatabaseUrl(remote)).toThrow(/non-loopback/);
     }
@@ -39,6 +41,19 @@ describe("packages/db owner test helper", () => {
     expect(() => deriveOwnerDatabaseUrl("https://127.0.0.1:5432/postgres")).toThrow(
       /unsupported protocol/,
     );
+  });
+
+  test("countStatements records the exact number of SQL statements executed", async () => {
+    await helper.withRolledBackTransaction(async (tx) => {
+      const one = await helper.countStatements(() => tx.execute(sql`select 1 as n`));
+      expect(one.statements).toBe(1);
+
+      const two = await helper.countStatements(async () => {
+        await tx.execute(sql`select 1 as a`);
+        await tx.execute(sql`select 2 as b`);
+      });
+      expect(two.statements).toBe(2);
+    });
   });
 
   test("runs ANALYZE inside a rolled-back transaction, switches to authenticated, and leaves no rows", async () => {
