@@ -931,12 +931,36 @@ function assertNullableTimestampForPatch(value: unknown, label: string): string 
   return value;
 }
 
+function hasUnpairedSurrogate(text: string): boolean {
+  for (let i = 0; i < text.length; i += 1) {
+    const code = text.charCodeAt(i);
+    if (code >= 0xd800 && code <= 0xdbff) {
+      const next = text.charCodeAt(i + 1);
+      if (next >= 0xdc00 && next <= 0xdfff) {
+        i += 1;
+        continue;
+      }
+      return true;
+    }
+    if (code >= 0xdc00 && code <= 0xdfff) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function assertNullableStringForPatch(value: unknown, label: string): string | null {
   if (value === null) return null;
   if (typeof value !== "string") {
     throw new TransactionsQueryError(
       "invalid_patch",
       `transactions query: ${label} must be a string or null`,
+    );
+  }
+  if (value.includes("\u0000") || hasUnpairedSurrogate(value)) {
+    throw new TransactionsQueryError(
+      "invalid_patch",
+      `transactions query: ${label} must not contain NUL characters or unpaired UTF-16 surrogates`,
     );
   }
   return value;
@@ -1327,7 +1351,7 @@ export function planTransactionUpdateColumns(
 }
 
 const MICROSECOND_TIMESTAMP_PATTERN =
-  /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,6}))?(Z|[+-]\d{2}(?::?\d{2})?)$/i;
+  /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,9}))?(Z|[+-]\d{2}(?::?\d{2})?)$/i;
 
 function parseTimestampToUtcMicros(value: string): bigint | null {
   const match = MICROSECOND_TIMESTAMP_PATTERN.exec(value.trim());
@@ -1338,8 +1362,10 @@ function parseTimestampToUtcMicros(value: string): bigint | null {
   const hour = Number(match[4]);
   const minute = Number(match[5]);
   const second = Number(match[6]);
-  const fracRaw = match[7] ?? "";
-  const fracMicros = BigInt(fracRaw.padEnd(6, "0"));
+  const fracNanos = (match[7] ?? "").padEnd(9, "0");
+  const baseMicros = BigInt(fracNanos.slice(0, 6));
+  const subMicros = Number(fracNanos.slice(6, 9));
+  const fracMicros = subMicros >= 500 ? baseMicros + 1n : baseMicros;
   const tz = match[8] ?? "Z";
   let offsetMinutes = 0;
   if (tz.toUpperCase() !== "Z") {
@@ -1379,6 +1405,13 @@ function sameOptionalDecimal(a: string | null, b: string | null): boolean {
   return normalizeDecimalForCompare(a) === normalizeDecimalForCompare(b);
 }
 
+function requireValidatedField<T>(value: T | undefined, column: LockableTransactionColumn): T {
+  if (value === undefined) {
+    throw new Error(`transactions query: missing validated patch value for column "${column}"`);
+  }
+  return value;
+}
+
 function isColumnValueEqual(
   row: TransactionRow,
   column: LockableTransactionColumn,
@@ -1386,43 +1419,49 @@ function isColumnValueEqual(
 ): boolean {
   switch (column) {
     case "booked_date":
-      return row.bookedDate === validated.bookedDate;
+      return row.bookedDate === requireValidatedField(validated.bookedDate, column);
     case "authorized_date":
-      return row.authorizedDate === validated.authorizedDate;
+      return row.authorizedDate === requireValidatedField(validated.authorizedDate, column);
     case "amount_minor":
-      return row.amountMinor === validated.amountMinor;
+      return row.amountMinor === requireValidatedField(validated.amountMinor, column);
     case "base_amount_minor":
-      return row.baseAmountMinor === validated.baseAmountMinor;
+      return row.baseAmountMinor === requireValidatedField(validated.baseAmountMinor, column);
     case "base_currency":
-      return row.baseCurrency === validated.baseCurrency;
+      return row.baseCurrency === requireValidatedField(validated.baseCurrency, column);
     case "fx_rate":
-      return sameOptionalDecimal(row.fxRate, validated.fxRate ?? null);
+      return sameOptionalDecimal(row.fxRate, requireValidatedField(validated.fxRate, column));
     case "fx_rate_date":
-      return row.fxRateDate === validated.fxRateDate;
+      return row.fxRateDate === requireValidatedField(validated.fxRateDate, column);
     case "status":
-      return row.status === validated.status;
+      return row.status === requireValidatedField(validated.status, column);
     case "kind":
-      return row.kind === validated.kind;
+      return row.kind === requireValidatedField(validated.kind, column);
     case "flow_type":
-      return row.flowType === validated.flowType;
+      return row.flowType === requireValidatedField(validated.flowType, column);
     case "flow_type_override":
-      return row.flowTypeOverride === validated.flowTypeOverride;
+      return row.flowTypeOverride === requireValidatedField(validated.flowTypeOverride, column);
     case "category_id":
-      return row.categoryId === validated.categoryId;
+      return row.categoryId === requireValidatedField(validated.categoryId, column);
     case "raw_description":
-      return row.rawDescription === validated.rawDescription;
+      return row.rawDescription === requireValidatedField(validated.rawDescription, column);
     case "display_name":
-      return row.displayName === validated.displayName;
+      return row.displayName === requireValidatedField(validated.displayName, column);
     case "counterparty_name":
-      return row.counterpartyName === validated.counterpartyName;
+      return row.counterpartyName === requireValidatedField(validated.counterpartyName, column);
     case "reconciled_at":
-      return sameOptionalTimestamp(row.reconciledAt, validated.reconciledAt ?? null);
+      return sameOptionalTimestamp(
+        row.reconciledAt,
+        requireValidatedField(validated.reconciledAt, column),
+      );
     case "removed_at":
-      return sameOptionalTimestamp(row.removedAt, validated.removedAt ?? null);
+      return sameOptionalTimestamp(
+        row.removedAt,
+        requireValidatedField(validated.removedAt, column),
+      );
     case "splits_stale":
-      return row.splitsStale === validated.splitsStale;
+      return row.splitsStale === requireValidatedField(validated.splitsStale, column);
     case "notes":
-      return row.notes === validated.notes;
+      return row.notes === requireValidatedField(validated.notes, column);
     default: {
       const exhaustive: never = column;
       throw new Error(`unexpected lockable transaction column: ${String(exhaustive)}`);
@@ -1454,61 +1493,61 @@ function buildRowUpdateValues(
     changedColumns.push(column);
     switch (column) {
       case "booked_date":
-        values.bookedDate = validated.bookedDate;
+        values.bookedDate = requireValidatedField(validated.bookedDate, column);
         break;
       case "authorized_date":
-        values.authorizedDate = validated.authorizedDate;
+        values.authorizedDate = requireValidatedField(validated.authorizedDate, column);
         break;
       case "amount_minor":
-        values.amountMinor = validated.amountMinor;
+        values.amountMinor = requireValidatedField(validated.amountMinor, column);
         break;
       case "base_amount_minor":
-        values.baseAmountMinor = validated.baseAmountMinor;
+        values.baseAmountMinor = requireValidatedField(validated.baseAmountMinor, column);
         break;
       case "base_currency":
-        values.baseCurrency = validated.baseCurrency;
+        values.baseCurrency = requireValidatedField(validated.baseCurrency, column);
         break;
       case "fx_rate":
-        values.fxRate = validated.fxRate;
+        values.fxRate = requireValidatedField(validated.fxRate, column);
         break;
       case "fx_rate_date":
-        values.fxRateDate = validated.fxRateDate;
+        values.fxRateDate = requireValidatedField(validated.fxRateDate, column);
         break;
       case "status":
-        values.status = validated.status;
+        values.status = requireValidatedField(validated.status, column);
         break;
       case "kind":
-        values.kind = validated.kind;
+        values.kind = requireValidatedField(validated.kind, column);
         break;
       case "flow_type":
-        values.flowType = validated.flowType;
+        values.flowType = requireValidatedField(validated.flowType, column);
         break;
       case "flow_type_override":
-        values.flowTypeOverride = validated.flowTypeOverride;
+        values.flowTypeOverride = requireValidatedField(validated.flowTypeOverride, column);
         break;
       case "category_id":
-        values.categoryId = validated.categoryId;
+        values.categoryId = requireValidatedField(validated.categoryId, column);
         break;
       case "raw_description":
-        values.rawDescription = validated.rawDescription;
+        values.rawDescription = requireValidatedField(validated.rawDescription, column);
         break;
       case "display_name":
-        values.displayName = validated.displayName;
+        values.displayName = requireValidatedField(validated.displayName, column);
         break;
       case "counterparty_name":
-        values.counterpartyName = validated.counterpartyName;
+        values.counterpartyName = requireValidatedField(validated.counterpartyName, column);
         break;
       case "reconciled_at":
-        values.reconciledAt = validated.reconciledAt;
+        values.reconciledAt = requireValidatedField(validated.reconciledAt, column);
         break;
       case "removed_at":
-        values.removedAt = validated.removedAt;
+        values.removedAt = requireValidatedField(validated.removedAt, column);
         break;
       case "splits_stale":
-        values.splitsStale = validated.splitsStale;
+        values.splitsStale = requireValidatedField(validated.splitsStale, column);
         break;
       case "notes":
-        values.notes = validated.notes;
+        values.notes = requireValidatedField(validated.notes, column);
         break;
       default: {
         const exhaustive: never = column;

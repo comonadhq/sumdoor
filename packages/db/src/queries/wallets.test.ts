@@ -78,6 +78,12 @@ describe("packages/db/src/queries/wallets.ts", () => {
           name: "Wise Multi-Currency",
         });
         expect(walletNoop?.events).toEqual([]);
+        await expect(
+          updateWallet(tx, personas.owner.spaceId, wZ.id, { name: "bad\uD800wallet" }),
+        ).rejects.toMatchObject({ name: "WalletsQueryError", code: "invalid_patch" });
+        await expect(
+          createWallet(tx, personas.owner.spaceId, { name: "bad\u0000wallet" }),
+        ).rejects.toMatchObject({ name: "WalletsQueryError", code: "invalid_input" });
         expect(
           await updateWallet(tx, personas.owner.spaceId, "44444444-4444-4444-8444-444444444444", {
             name: "Missing",

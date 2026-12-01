@@ -81,6 +81,37 @@ function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function hasUnpairedSurrogate(text: string): boolean {
+  for (let i = 0; i < text.length; i += 1) {
+    const code = text.charCodeAt(i);
+    if (code >= 0xd800 && code <= 0xdbff) {
+      const next = text.charCodeAt(i + 1);
+      if (next >= 0xdc00 && next <= 0xdfff) {
+        i += 1;
+        continue;
+      }
+      return true;
+    }
+    if (code >= 0xdc00 && code <= 0xdfff) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function assertNonBlankName(value: unknown, code: AccountsQueryErrorCode): string {
+  if (typeof value !== "string" || !NON_BLANK_PATTERN.test(value)) {
+    throw new AccountsQueryError(code, "accounts query: name must be a non-blank string");
+  }
+  if (value.includes("\u0000") || hasUnpairedSurrogate(value)) {
+    throw new AccountsQueryError(
+      code,
+      "accounts query: name must not contain NUL characters or unpaired UTF-16 surrogates",
+    );
+  }
+  return value;
+}
+
 function assertUuid(value: unknown, code: AccountsQueryErrorCode, label: string): string {
   if (typeof value !== "string" || !UUID_PATTERN.test(value)) {
     throw new AccountsQueryError(code, `accounts query: ${label} must be a UUID`);
@@ -239,12 +270,7 @@ export async function createAccount(
     input.walletId === undefined || input.walletId === null
       ? null
       : assertUuid(input.walletId, "invalid_wallet_id", "walletId");
-  if (typeof input.name !== "string" || !NON_BLANK_PATTERN.test(input.name)) {
-    throw new AccountsQueryError(
-      "invalid_input",
-      "accounts query: name must be a non-blank string",
-    );
-  }
+  const validName = assertNonBlankName(input.name, "invalid_input");
   const validKind = assertAccountKind(input.kind, "invalid_input");
   const validClassification = assertAccountClassification(input.classification, "invalid_input");
   if (typeof input.currency !== "string" || !CURRENCY_PATTERN.test(input.currency)) {
@@ -278,7 +304,7 @@ export async function createAccount(
     const baseValues = {
       spaceId: validSpaceId,
       walletId: validWalletId,
-      name: input.name,
+      name: validName,
       kind: validKind,
       classification: validClassification,
       currency: validCurrency,
@@ -339,13 +365,7 @@ export async function updateAccount(
   let requestedFieldCount = 0;
 
   if (patch.name !== undefined) {
-    if (typeof patch.name !== "string" || !NON_BLANK_PATTERN.test(patch.name)) {
-      throw new AccountsQueryError(
-        "invalid_patch",
-        "accounts query: name must be a non-blank string",
-      );
-    }
-    updates.name = patch.name;
+    updates.name = assertNonBlankName(patch.name, "invalid_patch");
     requestedFieldCount += 1;
   }
   if (patch.walletId !== undefined) {

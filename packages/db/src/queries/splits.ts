@@ -70,6 +70,24 @@ function assertUuid(value: unknown, code: SplitsQueryErrorCode, label: string): 
   return value.toLowerCase();
 }
 
+function hasUnpairedSurrogate(text: string): boolean {
+  for (let i = 0; i < text.length; i += 1) {
+    const code = text.charCodeAt(i);
+    if (code >= 0xd800 && code <= 0xdbff) {
+      const next = text.charCodeAt(i + 1);
+      if (next >= 0xdc00 && next <= 0xdfff) {
+        i += 1;
+        continue;
+      }
+      return true;
+    }
+    if (code >= 0xdc00 && code <= 0xdfff) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function assertFlowType(value: unknown): FlowType {
   if (typeof value !== "string" || !FLOW_TYPE_SET.has(value)) {
     throw new SplitsQueryError("invalid_input", "splits query: unknown flowType");
@@ -153,8 +171,16 @@ function validateSplitInputs(
         : assertUuid(item.categoryId, "invalid_category_id", "categoryId");
     const validFlowType =
       item.flowType === undefined || item.flowType === null ? null : assertFlowType(item.flowType);
-    if (item.note !== undefined && item.note !== null && typeof item.note !== "string") {
-      throw new SplitsQueryError("invalid_input", "splits query: note must be a string or null");
+    if (item.note !== undefined && item.note !== null) {
+      if (typeof item.note !== "string") {
+        throw new SplitsQueryError("invalid_input", "splits query: note must be a string or null");
+      }
+      if (item.note.includes("\u0000") || hasUnpairedSurrogate(item.note)) {
+        throw new SplitsQueryError(
+          "invalid_input",
+          "splits query: note must not contain NUL characters or unpaired UTF-16 surrogates",
+        );
+      }
     }
 
     validated.push({

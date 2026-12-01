@@ -195,6 +195,24 @@ function parseReturnedTagRow(row: unknown): TagRow {
   throw new Error("tags query: unexpected row shape returned by tag insert");
 }
 
+function hasUnpairedSurrogate(text: string): boolean {
+  for (let i = 0; i < text.length; i += 1) {
+    const code = text.charCodeAt(i);
+    if (code >= 0xd800 && code <= 0xdbff) {
+      const next = text.charCodeAt(i + 1);
+      if (next >= 0xdc00 && next <= 0xdfff) {
+        i += 1;
+        continue;
+      }
+      return true;
+    }
+    if (code >= 0xdc00 && code <= 0xdfff) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /** Finds an existing Tag of a Space by trimmed case-insensitive name or creates it race-safely, returning `tag.created` (undo null) when created. */
 export async function findOrCreateTagByName(
   db: Db,
@@ -204,6 +222,12 @@ export async function findOrCreateTagByName(
   const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
   if (typeof name !== "string") {
     throw new TagsQueryError("invalid_input", "tags query: name must be a string");
+  }
+  if (name.includes("\u0000") || hasUnpairedSurrogate(name)) {
+    throw new TagsQueryError(
+      "invalid_input",
+      "tags query: name must not contain NUL characters or unpaired UTF-16 surrogates",
+    );
   }
   const trimmed = name.trim();
   if (trimmed.length === 0) {

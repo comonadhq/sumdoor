@@ -170,6 +170,67 @@ describe("packages/db/src/queries/tags.ts", () => {
         ]);
         expect(unchangedSet?.events).toEqual([]);
 
+        const seededOverlap = await setTransactionTags(tx, personas.owner.spaceId, txn1, [
+          travel.id,
+          work.id,
+        ]);
+        const overlapTravelWork = [travel.id, work.id].sort();
+        expect(seededOverlap?.events[0]?.undo).toEqual({
+          op: "transaction.revert",
+          transactionId: txn1,
+          tags: { op: "set", before: [travel.id], after: overlapTravelWork },
+        });
+        const partialOverlapSet = await setTransactionTags(tx, personas.owner.spaceId, txn1, [
+          work.id,
+          cafe.id,
+        ]);
+        expect(partialOverlapSet?.events).toEqual([
+          {
+            event: "transaction.updated",
+            keyParts: [txn1],
+            payload: {
+              transactionId: txn1,
+              diff: [{ field: "tags", old: overlapTravelWork, new: sortedCafeWork }],
+              lockedFields: [],
+            },
+            undo: {
+              op: "transaction.revert",
+              transactionId: txn1,
+              tags: { op: "set", before: overlapTravelWork, after: sortedCafeWork },
+            },
+          },
+        ]);
+        const partialRemoveWithUnattached = await removeTransactionTags(
+          tx,
+          personas.owner.spaceId,
+          [txn1],
+          [cafe.id, travel.id],
+        );
+        expect(partialRemoveWithUnattached.events).toEqual([
+          {
+            event: "transaction.updated",
+            keyParts: [txn1],
+            payload: {
+              transactionId: txn1,
+              diff: [{ field: "tags", old: sortedCafeWork, new: [work.id] }],
+              lockedFields: [],
+            },
+            undo: {
+              op: "transaction.revert",
+              transactionId: txn1,
+              tags: { op: "attach", tagIds: [cafe.id] },
+            },
+          },
+        ]);
+        await setTransactionTags(tx, personas.owner.spaceId, txn1, [travel.id]);
+
+        await expect(
+          findOrCreateTagByName(tx, personas.owner.spaceId, "bad\uD800tag"),
+        ).rejects.toMatchObject({ name: "TagsQueryError", code: "invalid_input" });
+        await expect(
+          findOrCreateTagByName(tx, personas.owner.spaceId, "bad\u0000tag"),
+        ).rejects.toMatchObject({ name: "TagsQueryError", code: "invalid_input" });
+
         const sortPairs = (
           pairs: ReadonlyArray<{ readonly transactionId: string; readonly tagId: string }>,
         ) =>

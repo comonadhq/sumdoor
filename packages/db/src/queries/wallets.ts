@@ -60,9 +60,33 @@ function assertUuid(value: unknown, code: WalletsQueryErrorCode, label: string):
   return value.toLowerCase();
 }
 
+function hasUnpairedSurrogate(text: string): boolean {
+  for (let i = 0; i < text.length; i += 1) {
+    const code = text.charCodeAt(i);
+    if (code >= 0xd800 && code <= 0xdbff) {
+      const next = text.charCodeAt(i + 1);
+      if (next >= 0xdc00 && next <= 0xdfff) {
+        i += 1;
+        continue;
+      }
+      return true;
+    }
+    if (code >= 0xdc00 && code <= 0xdfff) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function assertNonBlankName(value: unknown, code: WalletsQueryErrorCode): string {
   if (typeof value !== "string" || !NON_BLANK_PATTERN.test(value)) {
     throw new WalletsQueryError(code, "wallets query: name must be a non-blank string");
+  }
+  if (value.includes("\u0000") || hasUnpairedSurrogate(value)) {
+    throw new WalletsQueryError(
+      code,
+      "wallets query: name must not contain NUL characters or unpaired UTF-16 surrogates",
+    );
   }
   return value;
 }

@@ -1764,6 +1764,25 @@ describe("I5_locked_fields_survive", () => {
       });
       expect(nullFpUpdated.items[0]?.transaction.rawDescription).toBeNull();
       expect(nullFpUpdated.items[0]?.transaction.fingerprint).toBeNull();
+      expect(nullFpUpdated.events).toEqual([
+        {
+          event: "transaction.updated",
+          keyParts: [unlockedRowId],
+          payload: {
+            transactionId: unlockedRowId,
+            diff: [{ field: "raw_description", old: "   \t\n", new: null }],
+            lockedFields: ["amount_minor", "raw_description"],
+          },
+          undo: {
+            op: "transaction.revert",
+            transactionId: unlockedRowId,
+            columns: {
+              before: { raw_description: "   \t\n" },
+              after: { raw_description: null },
+            },
+          },
+        },
+      ]);
 
       await expect(
         updateTransactions(tx, personas.owner.spaceId, {
@@ -1937,6 +1956,106 @@ describe("I5_locked_fields_survive", () => {
       expect(allTxn?.splitsStale).toBe(true);
       expect(allTxn?.notes).toBe("all fields");
       expect(allTxn?.fingerprint).toBe(newFingerprint);
+      expect(allUpdated.events).toEqual([
+        {
+          event: "transaction.updated",
+          keyParts: [unlockedRowId],
+          payload: {
+            transactionId: unlockedRowId,
+            diff: [
+              { field: "booked_date", old: "2026-04-02", new: "2026-04-05" },
+              { field: "authorized_date", old: null, new: "2026-04-04" },
+              { field: "amount_minor", old: -3_500, new: -4_200 },
+              { field: "base_amount_minor", old: null, new: -3_500 },
+              { field: "base_currency", old: null, new: "GBP" },
+              { field: "fx_rate", old: null, new: "0.8333333333" },
+              { field: "fx_rate_date", old: null, new: "2026-04-04" },
+              { field: "status", old: "posted", new: "excluded" },
+              { field: "kind", old: "standard", new: "refund" },
+              { field: "flow_type", old: "discretionary_irregular", new: "refund" },
+              { field: "flow_type_override", old: null, new: "refund" },
+              { field: "category_id", old: catNew.id, new: catInitial.id },
+              { field: "raw_description", old: null, new: "ALL 19 COLUMNS" },
+              { field: "display_name", old: null, new: "Nice Refund" },
+              { field: "counterparty_name", old: null, new: "Shop" },
+              { field: "reconciled_at", old: null, new: allTxn?.reconciledAt ?? null },
+              { field: "splits_stale", old: false, new: true },
+              { field: "notes", old: "fx unlocked note", new: "all fields" },
+              { field: "fingerprint", old: null, new: newFingerprint },
+              {
+                field: "locked_fields",
+                old: [
+                  "amount_minor",
+                  "raw_description",
+                  "base_amount_minor",
+                  "base_currency",
+                  "fx_rate",
+                  "fx_rate_date",
+                ],
+                new: allTxn?.lockedFields ?? [],
+              },
+            ],
+            lockedFields: allTxn?.lockedFields ?? [],
+          },
+          undo: {
+            op: "transaction.revert",
+            transactionId: unlockedRowId,
+            columns: {
+              before: {
+                booked_date: "2026-04-02",
+                authorized_date: null,
+                amount_minor: -3_500,
+                base_amount_minor: null,
+                base_currency: null,
+                fx_rate: null,
+                fx_rate_date: null,
+                status: "posted",
+                kind: "standard",
+                flow_type: "discretionary_irregular",
+                flow_type_override: null,
+                category_id: catNew.id,
+                raw_description: null,
+                display_name: null,
+                counterparty_name: null,
+                reconciled_at: null,
+                splits_stale: false,
+                notes: "fx unlocked note",
+                fingerprint: null,
+                locked_fields: [
+                  "amount_minor",
+                  "raw_description",
+                  "base_amount_minor",
+                  "base_currency",
+                  "fx_rate",
+                  "fx_rate_date",
+                ],
+              },
+              after: {
+                booked_date: "2026-04-05",
+                authorized_date: "2026-04-04",
+                amount_minor: -4_200,
+                base_amount_minor: -3_500,
+                base_currency: "GBP",
+                fx_rate: "0.8333333333",
+                fx_rate_date: "2026-04-04",
+                status: "excluded",
+                kind: "refund",
+                flow_type: "refund",
+                flow_type_override: "refund",
+                category_id: catInitial.id,
+                raw_description: "ALL 19 COLUMNS",
+                display_name: "Nice Refund",
+                counterparty_name: "Shop",
+                reconciled_at: allTxn?.reconciledAt ?? null,
+                splits_stale: true,
+                notes: "all fields",
+                fingerprint: newFingerprint,
+                locked_fields: allTxn?.lockedFields ?? [],
+              },
+            },
+          },
+        },
+      ]);
 
       const readBackReconciledAt = allTxn?.reconciledAt;
       expect(typeof readBackReconciledAt).toBe("string");
@@ -1949,6 +2068,67 @@ describe("I5_locked_fields_survive", () => {
         patch: { reconciledAt: readBackReconciledAt },
       });
       expect(tsRoundTrip.items[0]?.transaction.reconciledAt).toBe(readBackReconciledAt);
+      expect(tsRoundTrip.items[0]?.updatedFields).toEqual([]);
+      expect(tsRoundTrip.items[0]?.addedLockedFields).toEqual([]);
+      expect(tsRoundTrip.events).toEqual([]);
+
+      const tsEquivalentOffset = await updateTransactions(tx, personas.owner.spaceId, {
+        ids: [unlockedRowId],
+        actor: "user",
+        patch: { reconciledAt: "2026-04-06T14:00:00.000000000+02:00" },
+      });
+      expect(tsEquivalentOffset.items[0]?.updatedFields).toEqual([]);
+      expect(tsEquivalentOffset.events).toEqual([]);
+
+      const tsOneMicroDiff = await updateTransactions(tx, personas.owner.spaceId, {
+        ids: [unlockedRowId],
+        actor: "user",
+        patch: { reconciledAt: "2026-04-06T12:00:00.000001Z" },
+      });
+      expect(tsOneMicroDiff.items[0]?.updatedFields).toEqual(["reconciled_at"]);
+      expect(tsOneMicroDiff.events).toHaveLength(1);
+
+      const fxRateSetShort = await updateTransactions(tx, personas.owner.spaceId, {
+        ids: [unlockedRowId],
+        actor: "user",
+        patch: {
+          baseAmountMinor: -3_500,
+          baseCurrency: "GBP",
+          fxRate: "0.84",
+          fxRateDate: "2026-04-04",
+        },
+      });
+      expect(fxRateSetShort.items[0]?.transaction.fxRate).toBe("0.8400000000");
+      expect(fxRateSetShort.items[0]?.updatedFields).toEqual(["fx_rate"]);
+      expect(fxRateSetShort.events).toHaveLength(1);
+
+      const fxRatePaddedNoop = await updateTransactions(tx, personas.owner.spaceId, {
+        ids: [unlockedRowId],
+        actor: "user",
+        patch: {
+          baseAmountMinor: -3_500,
+          baseCurrency: "GBP",
+          fxRate: "0.84",
+          fxRateDate: "2026-04-04",
+        },
+      });
+      expect(fxRatePaddedNoop.items[0]?.updatedFields).toEqual([]);
+      expect(fxRatePaddedNoop.events).toEqual([]);
+
+      await expect(
+        updateTransactions(tx, personas.owner.spaceId, {
+          ids: [unlockedRowId],
+          actor: "user",
+          patch: { notes: "bad\uD800surrogate" },
+        }),
+      ).rejects.toMatchObject({ name: "TransactionsQueryError", code: "invalid_patch" });
+      await expect(
+        updateTransactions(tx, personas.owner.spaceId, {
+          ids: [unlockedRowId],
+          actor: "user",
+          patch: { displayName: "bad\u0000nul" },
+        }),
+      ).rejects.toMatchObject({ name: "TransactionsQueryError", code: "invalid_patch" });
 
       const offsetBoundaryPos = await updateTransactions(tx, personas.owner.spaceId, {
         ids: [unlockedRowId],
@@ -2044,7 +2224,30 @@ describe("I5_locked_fields_survive", () => {
         patch: { removedAt: "2026-04-10T09:00:00Z" },
       });
       expect(softRemoved.ok).toBe(true);
-      expect(typeof softRemoved.items[0]?.transaction.removedAt).toBe("string");
+      const removedAtValue = softRemoved.items[0]?.transaction.removedAt;
+      expect(typeof removedAtValue).toBe("string");
+      expect(softRemoved.events).toEqual([
+        {
+          event: "transaction.updated",
+          keyParts: [otherAccRow],
+          payload: {
+            transactionId: otherAccRow,
+            diff: [
+              { field: "removed_at", old: null, new: removedAtValue ?? null },
+              { field: "locked_fields", old: [], new: ["removed_at"] },
+            ],
+            lockedFields: ["removed_at"],
+          },
+          undo: {
+            op: "transaction.revert",
+            transactionId: otherAccRow,
+            columns: {
+              before: { removed_at: null, locked_fields: [] },
+              after: { removed_at: removedAtValue ?? null, locked_fields: ["removed_at"] },
+            },
+          },
+        },
+      ]);
       expect(await getTransactionById(tx, personas.owner.spaceId, otherAccRow)).toBeNull();
       expect(
         planTransactionUpdateColumns(

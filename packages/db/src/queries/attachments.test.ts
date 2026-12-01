@@ -175,6 +175,20 @@ describe("packages/db/src/queries/attachments.ts", () => {
             kind: "receipt",
           }),
         ).rejects.toMatchObject({ name: "AttachmentsQueryError", code: "invalid_input" });
+        await expect(
+          createAttachment(tx, personas.owner.spaceId, {
+            transactionId: txnId,
+            path: "vault/bad\uD800path.pdf",
+            kind: "receipt",
+          }),
+        ).rejects.toMatchObject({ name: "AttachmentsQueryError", code: "invalid_input" });
+        await expect(
+          createAttachment(tx, personas.owner.spaceId, {
+            transactionId: txnId,
+            path: "vault/bad\u0000path.pdf",
+            kind: "receipt",
+          }),
+        ).rejects.toMatchObject({ name: "AttachmentsQueryError", code: "invalid_input" });
 
         await expect(
           createAttachment(tx, personas.owner.spaceId, {

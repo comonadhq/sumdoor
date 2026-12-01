@@ -295,6 +295,12 @@ export async function createAttachment(
       "attachments query: path must be a non-blank string",
     );
   }
+  if (input.path.includes("\u0000") || hasUnpairedSurrogate(input.path)) {
+    throw new AttachmentsQueryError(
+      "invalid_input",
+      "attachments query: path must not contain NUL characters or unpaired UTF-16 surrogates",
+    );
+  }
   const validKind = assertAttachmentKind(input.kind);
   assertJsonSerializable(input.extracted, "extracted");
   assertJsonSerializable(input.lineItems, "lineItems");

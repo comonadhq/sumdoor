@@ -275,6 +275,18 @@ describe("packages/db/src/queries/accounts.ts", () => {
         ]);
         await updateAccount(tx, personas.owner.spaceId, createdZ.id, { enabled: false });
 
+        await expect(
+          updateAccount(tx, personas.owner.spaceId, createdZ.id, { name: "bad\uD800account" }),
+        ).rejects.toMatchObject({ name: "AccountsQueryError", code: "invalid_patch" });
+        await expect(
+          createAccount(tx, personas.owner.spaceId, {
+            name: "bad\u0000account",
+            kind: "checking",
+            classification: "asset",
+            currency: "GBP",
+          }),
+        ).rejects.toMatchObject({ name: "AccountsQueryError", code: "invalid_input" });
+
         const { account: createdB } = await createAccount(tx, personas.owner.spaceId, {
           name: "beta Checking",
           kind: "checking",

@@ -164,7 +164,7 @@ describe("I1_splits_sum_to_parent", () => {
             flowType: "essential_regular",
             note: "Food",
           },
-        ];
+        ] as const;
         expect(initialRes?.events).toEqual([
           {
             event: "transaction.updated",
@@ -204,14 +204,6 @@ describe("I1_splits_sum_to_parent", () => {
           transactionId,
           [
             {
-              id: splitIdLow,
-              amountMinor: -4_000,
-              currency: "GBP",
-              categoryId: globalCat.id,
-              flowType: "discretionary_irregular",
-              note: "Household",
-            },
-            {
               id: splitIdHigh,
               amountMinor: -6_000,
               currency: "GBP",
@@ -219,10 +211,80 @@ describe("I1_splits_sum_to_parent", () => {
               flowType: "essential_regular",
               note: "Food",
             },
+            {
+              id: splitIdLow,
+              amountMinor: -4_000,
+              currency: "GBP",
+              categoryId: globalCat.id,
+              flowType: "discretionary_irregular",
+              note: "Household",
+            },
           ],
         );
         expect(identicalSplitsRes?.events).toEqual([]);
         expect(identicalSplitsRes?.splits.map((row) => row.id)).toEqual([splitIdLow, splitIdHigh]);
+
+        const sameIdFieldEdits = await replaceTransactionSplits(
+          tx,
+          personas.owner.spaceId,
+          transactionId,
+          [
+            {
+              id: splitIdLow,
+              amountMinor: -4_500,
+              currency: "GBP",
+              categoryId: ownCat.id,
+              flowType: "essential_regular",
+              note: "Household updated",
+            },
+            {
+              id: splitIdHigh,
+              amountMinor: -5_500,
+              currency: "GBP",
+              categoryId: globalCat.id,
+              flowType: "discretionary_irregular",
+              note: "Food updated",
+            },
+          ],
+        );
+        expect(sameIdFieldEdits?.events).toHaveLength(1);
+        expect(sameIdFieldEdits?.events[0]?.undo).toEqual({
+          op: "transaction.revert",
+          transactionId,
+          splits: {
+            before: expectedSplitsSnapshots,
+            after: [
+              {
+                id: splitIdLow,
+                amountMinor: -4_500,
+                currency: "GBP",
+                categoryId: ownCat.id,
+                flowType: "essential_regular",
+                note: "Household updated",
+              },
+              {
+                id: splitIdHigh,
+                amountMinor: -5_500,
+                currency: "GBP",
+                categoryId: globalCat.id,
+                flowType: "discretionary_irregular",
+                note: "Food updated",
+              },
+            ],
+          },
+        });
+        await replaceTransactionSplits(
+          tx,
+          personas.owner.spaceId,
+          transactionId,
+          expectedSplitsSnapshots,
+        );
+
+        await expect(
+          replaceTransactionSplits(tx, personas.owner.spaceId, transactionId, [
+            { id: splitIdLow, amountMinor: -10_000, note: "bad\uD800note" },
+          ]),
+        ).rejects.toMatchObject({ name: "SplitsQueryError", code: "invalid_input" });
 
         await expect(
           replaceTransactionSplits(tx, personas.owner.spaceId, transactionId, [
