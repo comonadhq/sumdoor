@@ -1,8 +1,6 @@
 import { LANE_A_ACTIVITY_TYPES, type LaneAActivityType } from "@sumdoor/db/vocabularies";
 import { type EventRegistration, registerActivityEvents } from "../notifications/events";
 
-/* ═══ Lane A — ledger & rhythm ═══════════════════════════════════════════════════════════════ */
-
 /** Lane A Ledger domain events registered in the in-process activity handler registry (ADR 0019 D1). */
 export const LEDGER_LANE_A_EVENT_REGISTRATIONS: readonly EventRegistration<LaneAActivityType>[] = [
   {
@@ -35,7 +33,3 @@ export const LEDGER_LANE_A_EVENT_REGISTRATIONS: readonly EventRegistration<LaneA
 ];
 
 registerActivityEvents(LANE_A_ACTIVITY_TYPES, LEDGER_LANE_A_EVENT_REGISTRATIONS);
-
-/* ═══ Lane B — connections & budgets ═════════════════════════════════════════════════════════ */
-
-/* ═══ Lane C — FX, merchants, inbox & agentic ═══════════════════════════════════════════════ */
