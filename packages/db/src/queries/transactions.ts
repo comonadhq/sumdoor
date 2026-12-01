@@ -17,6 +17,12 @@ import {
   type TransactionStatus,
 } from "../vocabularies";
 import type { Db } from "./db";
+import {
+  buildTransactionUpdatedEvent,
+  type DomainEvent,
+  type JsonValue,
+  type TransactionDiffEntry,
+} from "./events";
 
 // Source: docs/product/blocks/B07.md Open question 39.
 export const TRANSACTIONS_LIST_DEFAULT_LIMIT = 50;
@@ -838,11 +844,13 @@ export type UpdateTransactionsResult =
       readonly ok: true;
       readonly items: readonly [UpdatedTransactionItem, ...UpdatedTransactionItem[]];
       readonly missingIds: readonly [];
+      readonly events: readonly DomainEvent[];
     }
   | {
       readonly ok: false;
       readonly items: readonly [];
       readonly missingIds: readonly [string, ...string[]];
+      readonly events: readonly [];
     };
 
 type ValidatedTransactionPatch = {
@@ -1404,7 +1412,102 @@ function buildRowUpdateValues(
   return values;
 }
 
-/** Updates named columns on one or several visible Transactions of a Space, honouring `locked_fields` for non-user actors and fingerprint coupling (ADR 0014 D3, D7; I5). */
+function readLockableColumnValue(
+  row: TransactionRow,
+  column: LockableTransactionColumn,
+): JsonValue {
+  switch (column) {
+    case "booked_date":
+      return row.bookedDate;
+    case "authorized_date":
+      return row.authorizedDate;
+    case "amount_minor":
+      return row.amountMinor;
+    case "base_amount_minor":
+      return row.baseAmountMinor;
+    case "base_currency":
+      return row.baseCurrency;
+    case "fx_rate":
+      return row.fxRate;
+    case "fx_rate_date":
+      return row.fxRateDate;
+    case "status":
+      return row.status;
+    case "kind":
+      return row.kind;
+    case "flow_type":
+      return row.flowType;
+    case "flow_type_override":
+      return row.flowTypeOverride;
+    case "category_id":
+      return row.categoryId;
+    case "raw_description":
+      return row.rawDescription;
+    case "display_name":
+      return row.displayName;
+    case "counterparty_name":
+      return row.counterpartyName;
+    case "reconciled_at":
+      return row.reconciledAt;
+    case "removed_at":
+      return row.removedAt;
+    case "splits_stale":
+      return row.splitsStale;
+    case "notes":
+      return row.notes;
+    default: {
+      const exhaustive: never = column;
+      throw new Error(`unexpected lockable transaction column: ${String(exhaustive)}`);
+    }
+  }
+}
+
+function buildRowUpdateEvent(
+  before: TransactionRow,
+  after: TransactionRow,
+  plan: TransactionUpdatePlan,
+  wroteFingerprint: boolean,
+): DomainEvent {
+  const diff: TransactionDiffEntry[] = [];
+  const undoBefore: Record<string, JsonValue> = {};
+  const undoAfter: Record<string, JsonValue> = {};
+
+  for (const column of plan.columnsToWrite) {
+    const oldValue = readLockableColumnValue(before, column);
+    const newValue = readLockableColumnValue(after, column);
+    diff.push({ field: column, old: oldValue, new: newValue });
+    undoBefore[column] = oldValue;
+    undoAfter[column] = newValue;
+  }
+
+  if (wroteFingerprint) {
+    diff.push({ field: "fingerprint", old: before.fingerprint, new: after.fingerprint });
+    undoBefore.fingerprint = before.fingerprint;
+    undoAfter.fingerprint = after.fingerprint;
+  }
+
+  if (plan.addedLockedFields.length > 0) {
+    diff.push({
+      field: "locked_fields",
+      old: [...before.lockedFields],
+      new: [...after.lockedFields],
+    });
+  }
+  undoBefore.locked_fields = [...before.lockedFields];
+  undoAfter.locked_fields = [...after.lockedFields];
+
+  return buildTransactionUpdatedEvent({
+    transactionId: after.id,
+    diff,
+    lockedFields: after.lockedFields,
+    undo: {
+      transactionId: after.id,
+      columns: { before: undoBefore, after: undoAfter },
+    },
+  });
+}
+
+/** Updates named columns on one or several visible Transactions of a Space, honouring `locked_fields`, fingerprint coupling, and returning reversible `transaction.updated` events (ADR 0014 D3, D7; I5). */
 export async function updateTransactions(
   db: Db,
   spaceId: string,
@@ -1439,7 +1542,7 @@ export async function updateTransactions(
     const rowById = new Map(lockedRows.map((row) => [row.id, row]));
     const [firstMissing, ...restMissing] = uniqueIds.filter((id) => !rowById.has(id));
     if (firstMissing !== undefined) {
-      return { ok: false, items: [], missingIds: [firstMissing, ...restMissing] };
+      return { ok: false, items: [], missingIds: [firstMissing, ...restMissing], events: [] };
     }
 
     if (validated.categoryId !== undefined && validated.categoryId !== null) {
@@ -1532,6 +1635,7 @@ export async function updateTransactions(
     }
 
     const items: UpdatedTransactionItem[] = [];
+    const events: DomainEvent[] = [];
     for (const { row, plan } of rowPlans) {
       if (plan.columnsToWrite.length === 0) {
         items.push({
@@ -1544,6 +1648,7 @@ export async function updateTransactions(
       }
 
       const values = buildRowUpdateValues(validated, plan, validFingerprint);
+      const wroteFingerprint = Object.hasOwn(values, "fingerprint");
       const [updated] = await tx
         .update(transactions)
         .set(values)
@@ -1558,12 +1663,13 @@ export async function updateTransactions(
         skippedLockedFields: plan.skippedLockedFields,
         addedLockedFields: plan.addedLockedFields,
       });
+      events.push(buildRowUpdateEvent(row, updated, plan, wroteFingerprint));
     }
 
     const [firstItem, ...restItems] = items;
     if (firstItem === undefined) {
       throw new Error("transactions query: expected at least one updated transaction item");
     }
-    return { ok: true, items: [firstItem, ...restItems], missingIds: [] };
+    return { ok: true, items: [firstItem, ...restItems], missingIds: [], events };
   });
 }

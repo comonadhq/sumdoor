@@ -58,7 +58,7 @@ async function seedTransaction(
   currency = "GBP",
   extra: Partial<typeof transactions.$inferInsert> = {},
 ): Promise<{ readonly accountId: string; readonly transactionId: string }> {
-  const account = await createAccount(tx, spaceId, {
+  const { account } = await createAccount(tx, spaceId, {
     name: `Split Acc ${currency}`,
     kind: "checking",
     classification: "asset",
@@ -121,26 +121,59 @@ describe("I1_splits_sum_to_parent", () => {
         const splitIdHigh = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
         const splitIdLow = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 
-        const initial = await replaceTransactionSplits(tx, personas.owner.spaceId, transactionId, [
-          {
-            id: splitIdHigh,
-            amountMinor: -6_000,
-            currency: "gbp",
-            categoryId: ownCat.id,
-            flowType: "essential_regular",
-            note: "Food",
-          },
-          {
-            id: splitIdLow,
-            amountMinor: -4_000,
-            categoryId: globalCat.id,
-            flowType: "discretionary_irregular",
-            note: "Household",
-          },
-        ]);
-        expect(initial).not.toBeNull();
+        const initialRes = await replaceTransactionSplits(
+          tx,
+          personas.owner.spaceId,
+          transactionId,
+          [
+            {
+              id: splitIdHigh,
+              amountMinor: -6_000,
+              currency: "gbp",
+              categoryId: ownCat.id,
+              flowType: "essential_regular",
+              note: "Food",
+            },
+            {
+              id: splitIdLow,
+              amountMinor: -4_000,
+              categoryId: globalCat.id,
+              flowType: "discretionary_irregular",
+              note: "Household",
+            },
+          ],
+        );
+        const initial = initialRes?.splits;
+        expect(initialRes).not.toBeNull();
         expect(initial?.map((row) => row.id)).toEqual([splitIdLow, splitIdHigh]);
-        assertNoBigInt(initial);
+        expect(initialRes?.events).toHaveLength(1);
+        expect(initialRes?.events[0]?.event).toBe("transaction.updated");
+        expect(initialRes?.events[0]?.undo).toEqual({
+          op: "transaction.revert",
+          transactionId,
+          splits: {
+            before: [],
+            after: [
+              {
+                id: splitIdLow,
+                amountMinor: -4_000,
+                currency: "GBP",
+                categoryId: globalCat.id,
+                flowType: "discretionary_irregular",
+                note: "Household",
+              },
+              {
+                id: splitIdHigh,
+                amountMinor: -6_000,
+                currency: "GBP",
+                categoryId: ownCat.id,
+                flowType: "essential_regular",
+                note: "Food",
+              },
+            ],
+          },
+        });
+        assertNoBigInt(initialRes);
         for (const row of initial ?? []) {
           expect(row.currency).toBe("GBP");
           expect(Number.isSafeInteger(row.amountMinor)).toBe(true);
@@ -183,13 +216,46 @@ describe("I1_splits_sum_to_parent", () => {
           -6_000, -4_000,
         ]);
 
-        const mixed = await replaceTransactionSplits(tx, personas.owner.spaceId, transactionId, [
+        const mixedRes = await replaceTransactionSplits(tx, personas.owner.spaceId, transactionId, [
           { amountMinor: -12_000, note: "Gross" },
           { amountMinor: 2_000, note: "Rebate" },
         ]);
+        const mixed = mixedRes?.splits;
         expect(mixed?.map((row) => row.amountMinor).sort((a, b) => a - b)).toEqual([
           -12_000, 2_000,
         ]);
+        expect(mixedRes?.events[0]?.undo).toEqual({
+          op: "transaction.revert",
+          transactionId,
+          splits: {
+            before: [
+              {
+                id: splitIdLow,
+                amountMinor: -4_000,
+                currency: "GBP",
+                categoryId: globalCat.id,
+                flowType: "discretionary_irregular",
+                note: "Household",
+              },
+              {
+                id: splitIdHigh,
+                amountMinor: -6_000,
+                currency: "GBP",
+                categoryId: ownCat.id,
+                flowType: "essential_regular",
+                note: "Food",
+              },
+            ],
+            after: (mixed ?? []).map((row) => ({
+              id: row.id,
+              amountMinor: row.amountMinor,
+              currency: row.currency,
+              categoryId: row.categoryId,
+              flowType: row.flowType,
+              note: row.note,
+            })),
+          },
+        });
         await tx.execute(sql`set constraints all immediate`);
         const persistedMixed = await listSplitsByTransaction(
           tx,
@@ -223,7 +289,30 @@ describe("I1_splits_sum_to_parent", () => {
           transactionId,
           [],
         );
-        expect(cleared).toEqual([]);
+        expect(cleared?.splits).toEqual([]);
+        expect(cleared?.events).toHaveLength(1);
+        expect(cleared?.events[0]?.undo).toEqual({
+          op: "transaction.revert",
+          transactionId,
+          splits: {
+            before: (mixed ?? []).map((row) => ({
+              id: row.id,
+              amountMinor: row.amountMinor,
+              currency: row.currency,
+              categoryId: row.categoryId,
+              flowType: row.flowType,
+              note: row.note,
+            })),
+            after: [],
+          },
+        });
+        const clearedAgain = await replaceTransactionSplits(
+          tx,
+          personas.owner.spaceId,
+          transactionId,
+          [],
+        );
+        expect(clearedAgain).toEqual({ splits: [], events: [] });
         await tx.execute(sql`set constraints all immediate`);
         expect(await listSplitsByTransaction(tx, personas.owner.spaceId, transactionId)).toEqual(
           [],

@@ -37,14 +37,14 @@ describe("packages/db/src/queries/import-batches.ts", () => {
     await helper.withRolledBackRole(
       { role: "authenticated", userId: personas.owner.userId },
       async (tx) => {
-        const account = await createAccount(tx, personas.owner.spaceId, {
+        const { account } = await createAccount(tx, personas.owner.spaceId, {
           name: "CSV Account",
           kind: "checking",
           classification: "asset",
           currency: "GBP",
           manual: false,
         });
-        const otherAccount = await createAccount(tx, personas.owner.spaceId, {
+        const { account: otherAccount } = await createAccount(tx, personas.owner.spaceId, {
           name: "Second CSV Account",
           kind: "savings",
           classification: "asset",
@@ -266,13 +266,13 @@ describe("packages/db/src/queries/import-batches.ts", () => {
 
   test("[control:B07-S6-IMPORT-BATCHES-ISOLATION] enforces Space isolation on every read and write under BYPASSRLS beside positive controls", async () => {
     await helper.withRolledBackRole({ role: "sumdoor_service" }, async (tx) => {
-      const ownerAcc = await createAccount(tx, personas.owner.spaceId, {
+      const { account: ownerAcc } = await createAccount(tx, personas.owner.spaceId, {
         name: "Owner Batch Acc",
         kind: "checking",
         classification: "asset",
         currency: "GBP",
       });
-      const otherAcc = await createAccount(tx, personas.other.spaceId, {
+      const { account: otherAcc } = await createAccount(tx, personas.other.spaceId, {
         name: "Other Batch Acc",
         kind: "checking",
         classification: "asset",
@@ -294,6 +294,7 @@ describe("packages/db/src/queries/import-batches.ts", () => {
         status: "completed",
       });
       if (!ownerBatch || !otherBatch) throw new Error("expected batches");
+      expect("events" in ownerBatch).toBe(false);
 
       const ownerList = await listImportBatches(tx, personas.owner.spaceId);
       const otherList = await listImportBatches(tx, personas.other.spaceId);

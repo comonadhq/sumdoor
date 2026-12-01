@@ -1359,6 +1359,7 @@ describe("I5_locked_fields_survive", () => {
       expect(allLockedNoop.ok).toBe(true);
       expect(allLockedNoop.items[0]?.updatedFields).toEqual([]);
       expect(allLockedNoop.items[0]?.skippedLockedFields).toEqual(["flow_type", "category_id"]);
+      expect(allLockedNoop.events).toEqual([]);
       expect(allLockedNoop.items[0]?.transaction.categoryId).toBe(catInitial.id);
       expect(allLockedNoop.items[0]?.transaction.flowType).toBe("essential_regular");
       expect(
@@ -1435,6 +1436,7 @@ describe("I5_locked_fields_survive", () => {
       });
       expect(fxRateLockedAttempt.ok).toBe(true);
       expect(fxRateLockedAttempt.items[0]?.updatedFields).toEqual([]);
+      expect(fxRateLockedAttempt.events).toEqual([]);
       expect(fxRateLockedAttempt.items[0]?.skippedLockedFields).toEqual([
         "base_amount_minor",
         "base_currency",
@@ -1948,6 +1950,34 @@ describe("I5_locked_fields_survive", () => {
       });
       expect(userLocksNotes.items[0]?.addedLockedFields).toEqual(["notes"]);
       expect(userLocksNotes.items[0]?.transaction.lockedFields).toEqual(["notes"]);
+      expect(userLocksNotes.events).toEqual([
+        {
+          event: "transaction.updated",
+          keyParts: [freshLockId],
+          payload: {
+            transactionId: freshLockId,
+            diff: [
+              { field: "notes", old: "system note before user", new: "user edited note" },
+              { field: "locked_fields", old: [], new: ["notes"] },
+            ],
+            lockedFields: ["notes"],
+          },
+          undo: {
+            op: "transaction.revert",
+            transactionId: freshLockId,
+            columns: {
+              before: {
+                notes: "system note before user",
+                locked_fields: [],
+              },
+              after: {
+                notes: "user edited note",
+                locked_fields: ["notes"],
+              },
+            },
+          },
+        },
+      ]);
 
       const sysAfterUser = await updateTransactions(tx, personas.owner.spaceId, {
         ids: [freshLockId],
@@ -1959,20 +1989,55 @@ describe("I5_locked_fields_survive", () => {
       expect(sysAfterUser.items[0]?.transaction.notes).toBe("user edited note");
       expect(sysAfterUser.items[0]?.transaction.displayName).toBe("Unlocked Display");
       expect(sysAfterUser.items[0]?.transaction.lockedFields).toEqual(["notes"]);
+      expect(sysAfterUser.events).toEqual([
+        {
+          event: "transaction.updated",
+          keyParts: [freshLockId],
+          payload: {
+            transactionId: freshLockId,
+            diff: [{ field: "display_name", old: null, new: "Unlocked Display" }],
+            lockedFields: ["notes"],
+          },
+          undo: {
+            op: "transaction.revert",
+            transactionId: freshLockId,
+            columns: {
+              before: {
+                display_name: null,
+                locked_fields: ["notes"],
+              },
+              after: {
+                display_name: "Unlocked Display",
+                locked_fields: ["notes"],
+              },
+            },
+          },
+        },
+      ]);
 
       const hiddenRes = await updateTransactions(tx, personas.owner.spaceId, {
         ids: [hiddenRowId],
         actor: "user",
         patch: { notes: "should not write hidden" },
       });
-      expect(hiddenRes).toEqual({ ok: false, items: [], missingIds: [hiddenRowId] });
+      expect(hiddenRes).toEqual({
+        ok: false,
+        items: [],
+        missingIds: [hiddenRowId],
+        events: [],
+      });
 
       const crossRes = await updateTransactions(tx, personas.other.spaceId, {
         ids: [otherRowId, lockedRowId],
         actor: "user",
         patch: { notes: "cross-space attempt" },
       });
-      expect(crossRes).toEqual({ ok: false, items: [], missingIds: [lockedRowId] });
+      expect(crossRes).toEqual({
+        ok: false,
+        items: [],
+        missingIds: [lockedRowId],
+        events: [],
+      });
       expect((await getTransactionById(tx, personas.other.spaceId, otherRowId))?.notes).toBe(
         "other space original",
       );

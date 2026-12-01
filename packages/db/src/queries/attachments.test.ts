@@ -35,7 +35,7 @@ async function seedTransaction(
   spaceId: string,
   extra: Partial<typeof transactions.$inferInsert> = {},
 ): Promise<string> {
-  const account = await createAccount(tx, spaceId, {
+  const { account } = await createAccount(tx, spaceId, {
     name: "Attachment Acc",
     kind: "checking",
     classification: "asset",
@@ -69,7 +69,7 @@ describe("packages/db/src/queries/attachments.ts", () => {
         const otherTxnId = await seedTransaction(tx, personas.owner.spaceId);
         const callerId = "55555555-5555-4555-8555-555555555555";
 
-        const created = await createAttachment(tx, personas.owner.spaceId, {
+        const createdRes = await createAttachment(tx, personas.owner.spaceId, {
           id: callerId,
           transactionId: txnId,
           path: `${personas.owner.spaceId}/attachments/${callerId}.pdf`,
@@ -77,20 +77,57 @@ describe("packages/db/src/queries/attachments.ts", () => {
           extracted: { merchant: "Waitrose", ref: "1968" },
           lineItems: [{ description: "Coffee", qty: 1 }],
         });
+        const created = createdRes?.attachment;
         expect(created?.id).toBe(callerId);
         expect(created?.kind).toBe("receipt");
         expect(created?.extracted).toEqual({ merchant: "Waitrose", ref: "1968" });
         expect(created?.lineItems).toEqual([{ description: "Coffee", qty: 1 }]);
+        expect(createdRes?.events).toEqual([
+          {
+            event: "transaction.updated",
+            keyParts: [txnId],
+            payload: {
+              transactionId: txnId,
+              diff: [
+                {
+                  field: "attachments",
+                  old: null,
+                  new: {
+                    id: callerId,
+                    path: `${personas.owner.spaceId}/attachments/${callerId}.pdf`,
+                    kind: "receipt",
+                  },
+                },
+              ],
+              lockedFields: [],
+            },
+            undo: {
+              op: "transaction.revert",
+              transactionId: txnId,
+              attachments: {
+                remove: [
+                  {
+                    id: callerId,
+                    path: `${personas.owner.spaceId}/attachments/${callerId}.pdf`,
+                    kind: "receipt",
+                  },
+                ],
+              },
+            },
+          },
+        ]);
 
         const lowerCallerId = "44444444-4444-4444-8444-444444444444";
-        const second = await createAttachment(tx, personas.owner.spaceId, {
+        const secondRes = await createAttachment(tx, personas.owner.spaceId, {
           id: lowerCallerId,
           transactionId: txnId,
           path: `${personas.owner.spaceId}/attachments/inv.png`,
           kind: "invoice",
         });
+        const second = secondRes?.attachment;
         expect(second?.extracted).toBeNull();
         expect(second?.lineItems).toBeNull();
+        expect(secondRes?.events).toHaveLength(1);
 
         const listed = await listAttachmentsByTransaction(tx, personas.owner.spaceId, txnId);
         expect(listed.map((row) => row.id)).toEqual([lowerCallerId, callerId]);
@@ -103,10 +140,32 @@ describe("packages/db/src/queries/attachments.ts", () => {
         ).toBeNull();
         expect(await getAttachmentById(tx, personas.owner.spaceId, callerId)).not.toBeNull();
 
-        const deleted = await deleteAttachment(tx, personas.owner.spaceId, callerId, {
+        const deletedRes = await deleteAttachment(tx, personas.owner.spaceId, callerId, {
           transactionId: txnId,
         });
-        expect(deleted?.id).toBe(callerId);
+        expect(deletedRes?.attachment.id).toBe(callerId);
+        expect(deletedRes?.events).toEqual([
+          {
+            event: "transaction.updated",
+            keyParts: [txnId],
+            payload: {
+              transactionId: txnId,
+              diff: [
+                {
+                  field: "attachments",
+                  old: {
+                    id: callerId,
+                    path: `${personas.owner.spaceId}/attachments/${callerId}.pdf`,
+                    kind: "receipt",
+                  },
+                  new: null,
+                },
+              ],
+              lockedFields: [],
+            },
+            undo: null,
+          },
+        ]);
         expect(await getAttachmentById(tx, personas.owner.spaceId, callerId)).toBeNull();
 
         await expect(
@@ -218,7 +277,7 @@ describe("packages/db/src/queries/attachments.ts", () => {
           kind: "receipt",
           extracted: { first: sharedNode, second: sharedNode },
         });
-        expect(withSharedRef?.extracted).toEqual({
+        expect(withSharedRef?.attachment.extracted).toEqual({
           first: { item: "shared" },
           second: { item: "shared" },
         });
@@ -234,17 +293,19 @@ describe("packages/db/src/queries/attachments.ts", () => {
         removedAt: "2026-04-15T00:00:00Z",
       });
 
-      const ownerAtt = await createAttachment(tx, personas.owner.spaceId, {
+      const ownerAttRes = await createAttachment(tx, personas.owner.spaceId, {
         transactionId: ownerTxnId,
         path: `${personas.owner.spaceId}/attachments/a.pdf`,
         kind: "statement",
       });
-      const otherAtt = await createAttachment(tx, personas.other.spaceId, {
+      const otherAttRes = await createAttachment(tx, personas.other.spaceId, {
         transactionId: otherTxnId,
         path: `${personas.other.spaceId}/attachments/b.pdf`,
         kind: "receipt",
       });
-      if (!ownerAtt || !otherAtt) throw new Error("expected attachments");
+      if (!ownerAttRes || !otherAttRes) throw new Error("expected attachments");
+      const ownerAtt = ownerAttRes.attachment;
+      const otherAtt = otherAttRes.attachment;
 
       expect(
         (await listAttachmentsByTransaction(tx, personas.owner.spaceId, ownerTxnId)).map(
@@ -292,19 +353,20 @@ describe("packages/db/src/queries/attachments.ts", () => {
       expect((await getAttachmentById(tx, personas.owner.spaceId, ownerAtt.id))?.id).toBe(
         ownerAtt.id,
       );
-      expect((await deleteAttachment(tx, personas.owner.spaceId, ownerAtt.id))?.id).toBe(
+      expect((await deleteAttachment(tx, personas.owner.spaceId, ownerAtt.id))?.attachment.id).toBe(
         ownerAtt.id,
       );
       expect(await getAttachmentById(tx, personas.owner.spaceId, ownerAtt.id)).toBeNull();
 
       const dupTxnId = await seedTransaction(tx, personas.owner.spaceId);
       const canonTxnId = await seedTransaction(tx, personas.owner.spaceId);
-      const movedAtt = await createAttachment(tx, personas.owner.spaceId, {
+      const movedAttRes = await createAttachment(tx, personas.owner.spaceId, {
         transactionId: dupTxnId,
         path: `${personas.owner.spaceId}/attachments/race-move.pdf`,
         kind: "receipt",
       });
-      if (!movedAtt) throw new Error("expected moved attachment");
+      if (!movedAttRes) throw new Error("expected moved attachment");
+      const movedAtt = movedAttRes.attachment;
 
       let mergeTriggered = false;
       const wrapFirstSelect = <T extends object>(node: T, realInner: Db): T =>
@@ -372,8 +434,30 @@ describe("packages/db/src/queries/attachments.ts", () => {
 
       const deletedAfterMove = await deleteAttachment(raceDb, personas.owner.spaceId, movedAtt.id);
       expect(mergeTriggered).toBe(true);
-      expect(deletedAfterMove?.id).toBe(movedAtt.id);
-      expect(deletedAfterMove?.transactionId).toBe(canonTxnId);
+      expect(deletedAfterMove?.attachment.id).toBe(movedAtt.id);
+      expect(deletedAfterMove?.attachment.transactionId).toBe(canonTxnId);
+      expect(deletedAfterMove?.events).toEqual([
+        {
+          event: "transaction.updated",
+          keyParts: [canonTxnId],
+          payload: {
+            transactionId: canonTxnId,
+            diff: [
+              {
+                field: "attachments",
+                old: {
+                  id: movedAtt.id,
+                  path: `${personas.owner.spaceId}/attachments/race-move.pdf`,
+                  kind: "receipt",
+                },
+                new: null,
+              },
+            ],
+            lockedFields: [],
+          },
+          undo: null,
+        },
+      ]);
       expect(await getAttachmentById(tx, personas.owner.spaceId, movedAtt.id)).toBeNull();
     });
   });

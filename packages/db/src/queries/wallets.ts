@@ -1,6 +1,7 @@
 import { asc, eq, type SQL, sql } from "drizzle-orm";
 import { wallets } from "../schema";
 import type { Db } from "./db";
+import type { DomainEvent } from "./events";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const NON_BLANK_PATTERN = /\S/;
@@ -31,6 +32,16 @@ export type CreateWalletInput = {
 
 export type UpdateWalletPatch = {
   readonly name: string;
+};
+
+export type CreateWalletResult = {
+  readonly wallet: WalletRow;
+  readonly events: readonly [DomainEvent];
+};
+
+export type UpdateWalletResult = {
+  readonly wallet: WalletRow;
+  readonly events: readonly [DomainEvent];
 };
 
 const UPDATABLE_WALLET_KEY_MAP = {
@@ -86,12 +97,12 @@ export async function getWalletById(
   return row ?? null;
 }
 
-/** Creates a Wallet in one Space with an optional caller-supplied id and a non-blank name. */
+/** Creates a Wallet in one Space and returns its `wallet.created` event (undo null). */
 export async function createWallet(
   db: Db,
   spaceId: string,
   input: CreateWalletInput,
-): Promise<WalletRow> {
+): Promise<CreateWalletResult> {
   const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
   if (!isRecord(input)) {
     throw new WalletsQueryError("invalid_input", "wallets query: input must be an object");
@@ -109,16 +120,22 @@ export async function createWallet(
   if (created === undefined) {
     throw new Error("wallets query: expected inserted wallet row");
   }
-  return created;
+  const event: DomainEvent = {
+    event: "wallet.created",
+    keyParts: [created.id],
+    payload: { walletId: created.id },
+    undo: null,
+  };
+  return { wallet: created, events: [event] };
 }
 
-/** Renames one Wallet of a Space under a row lock, returning null when absent or in another Space. */
+/** Renames one Wallet of a Space under a row lock and returns its reversible `wallet.updated` event. */
 export async function updateWallet(
   db: Db,
   spaceId: string,
   walletId: string,
   patch: UpdateWalletPatch,
-): Promise<WalletRow | null> {
+): Promise<UpdateWalletResult | null> {
   const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
   const validWalletId = assertUuid(walletId, "invalid_wallet_id", "walletId");
   if (!isRecord(patch)) {
@@ -156,6 +173,17 @@ export async function updateWallet(
     if (updated === undefined) {
       throw new Error("wallets query: expected updated wallet row");
     }
-    return updated;
+    const event: DomainEvent = {
+      event: "wallet.updated",
+      keyParts: [updated.id],
+      payload: { walletId: updated.id, fields: ["name"] },
+      undo: {
+        op: "wallet.update",
+        walletId: updated.id,
+        before: { name: existing.name },
+        after: { name: updated.name },
+      },
+    };
+    return { wallet: updated, events: [event] };
   });
 }

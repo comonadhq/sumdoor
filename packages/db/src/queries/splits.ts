@@ -3,6 +3,11 @@ import { categories, transactionSplits, transactions } from "../schema";
 import { minorUnitsFromDriver, minorUnitsToDriver } from "../types";
 import { FLOW_TYPES, type FlowType } from "../vocabularies";
 import type { Db } from "./db";
+import {
+  buildTransactionUpdatedEvent,
+  type DomainEvent,
+  type TransactionSplitSnapshot,
+} from "./events";
 import { visibleTransactionsWhere } from "./transactions";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -38,6 +43,11 @@ export type ReplaceTransactionSplitInput = {
   readonly categoryId?: string | null;
   readonly flowType?: FlowType | null;
   readonly note?: string | null;
+};
+
+export type ReplaceTransactionSplitsResult = {
+  readonly splits: readonly TransactionSplitRow[];
+  readonly events: readonly DomainEvent[];
 };
 
 type ValidatedSplitItem = {
@@ -201,13 +211,24 @@ export async function listSplitsByTransaction(
     .orderBy(asc(transactionSplits.id));
 }
 
-/** Atomically replaces a visible Transaction's Split set, refusing unbalanced sums and currency mismatches before commit. */
+function toSplitSnapshot(row: TransactionSplitRow): TransactionSplitSnapshot {
+  return {
+    id: row.id,
+    amountMinor: row.amountMinor,
+    currency: row.currency,
+    categoryId: row.categoryId,
+    flowType: row.flowType,
+    note: row.note,
+  };
+}
+
+/** Atomically replaces a visible Transaction's Split set, returning its reversible `transaction.updated` event. */
 export async function replaceTransactionSplits(
   db: Db,
   spaceId: string,
   transactionId: string,
   splits: readonly ReplaceTransactionSplitInput[],
-): Promise<readonly TransactionSplitRow[] | null> {
+): Promise<ReplaceTransactionSplitsResult | null> {
   const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
   const validTransactionId = assertUuid(transactionId, "invalid_transaction_id", "transactionId");
   const validated = validateSplitInputs(splits);
@@ -218,6 +239,7 @@ export async function replaceTransactionSplits(
         id: transactions.id,
         amountMinor: transactions.amountMinor,
         currency: transactions.currency,
+        lockedFields: transactions.lockedFields,
       })
       .from(transactions)
       .where(
@@ -270,6 +292,17 @@ export async function replaceTransactionSplits(
       }
     }
 
+    const existingSplits = await tx
+      .select()
+      .from(transactionSplits)
+      .where(
+        combineAnd([
+          eq(transactionSplits.spaceId, validSpaceId),
+          eq(transactionSplits.transactionId, validTransactionId),
+        ]),
+      )
+      .orderBy(asc(transactionSplits.id));
+
     await tx
       .delete(transactionSplits)
       .where(
@@ -279,8 +312,22 @@ export async function replaceTransactionSplits(
         ]),
       );
 
+    const beforeSnapshots = existingSplits.map(toSplitSnapshot);
+
     if (validated.length === 0) {
-      return [];
+      if (beforeSnapshots.length === 0) {
+        return { splits: [], events: [] };
+      }
+      const event = buildTransactionUpdatedEvent({
+        transactionId: validTransactionId,
+        diff: [{ field: "splits", old: beforeSnapshots, new: [] }],
+        lockedFields: parent.lockedFields,
+        undo: {
+          transactionId: validTransactionId,
+          splits: { before: beforeSnapshots, after: [] },
+        },
+      });
+      return { splits: [], events: [event] };
     }
 
     const inserted = await tx
@@ -299,6 +346,17 @@ export async function replaceTransactionSplits(
       )
       .returning();
 
-    return [...inserted].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    const sorted = [...inserted].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    const afterSnapshots = sorted.map(toSplitSnapshot);
+    const event = buildTransactionUpdatedEvent({
+      transactionId: validTransactionId,
+      diff: [{ field: "splits", old: beforeSnapshots, new: afterSnapshots }],
+      lockedFields: parent.lockedFields,
+      undo: {
+        transactionId: validTransactionId,
+        splits: { before: beforeSnapshots, after: afterSnapshots },
+      },
+    });
+    return { splits: sorted, events: [event] };
   });
 }
