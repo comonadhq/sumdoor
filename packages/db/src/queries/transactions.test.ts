@@ -1536,6 +1536,23 @@ describe("I5_locked_fields_survive", () => {
         fingerprint: newFingerprint,
       });
       expect(allUpdated.items[0]?.updatedFields).toEqual([...LOCKABLE_TRANSACTION_COLUMNS]);
+      const readBackReconciledAt = allUpdated.items[0]?.transaction.reconciledAt ?? null;
+      expect(readBackReconciledAt).not.toBeNull();
+      if (readBackReconciledAt !== null) {
+        const tsRoundTrip = await updateTransactions(tx, personas.owner.spaceId, {
+          ids: [unlockedRowId],
+          actor: "user",
+          patch: { reconciledAt: readBackReconciledAt },
+        });
+        expect(tsRoundTrip.items[0]?.transaction.reconciledAt).toBe(readBackReconciledAt);
+      }
+      await expect(
+        updateTransactions(tx, personas.owner.spaceId, {
+          ids: [unlockedRowId],
+          actor: "user",
+          patch: { reconciledAt: "2026-04-06T12:00:00+16:00" },
+        }),
+      ).rejects.toMatchObject({ name: "TransactionsQueryError", code: "invalid_patch" });
       expect(
         planTransactionUpdateColumns(
           [...LOCKABLE_TRANSACTION_COLUMNS],

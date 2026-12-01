@@ -27,7 +27,7 @@ export const TRANSACTIONS_SEARCH_TRGM_THRESHOLD = 0.6;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 const ISO_TIMESTAMP_PATTERN =
-  /^(\d{4})-(\d{2})-(\d{2})T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/;
+  /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,9}))?(Z|([+-])(\d{2})(?::?(\d{2}))?)$/;
 const SHA256_PATTERN = /^[0-9a-f]{64}$/;
 const CURRENCY_PATTERN = /^[A-Za-z]{3}$/;
 const POSITIVE_DIGIT_PATTERN = /[1-9]/;
@@ -822,18 +822,41 @@ function assertNullableTimestampForPatch(value: unknown, label: string): string 
   if (typeof value !== "string") {
     throw new TransactionsQueryError(
       "invalid_patch",
-      `transactions query: ${label} must be an ISO 8601 timestamp or null`,
+      `transactions query: ${label} must be a valid timestamp with timezone or null`,
     );
   }
   const match = ISO_TIMESTAMP_PATTERN.exec(value);
+  if (match === null) {
+    throw new TransactionsQueryError(
+      "invalid_patch",
+      `transactions query: ${label} must be a valid timestamp with timezone or null`,
+    );
+  }
+  const datePart = `${match[1]}-${match[2]}-${match[3]}`;
+  const hour = Number(match[4]);
+  const minute = Number(match[5]);
+  const second = Number(match[6]);
+  const frac = match[7];
+  const tzRaw = match[8];
+  const tzSign = match[9];
+  const tzHourRaw = match[10];
+  const tzMinRaw = match[11] ?? "00";
+  const tzHour = tzHourRaw === undefined ? 0 : Number(tzHourRaw);
+  const tzMin = Number(tzMinRaw);
+  const normalizedTz = tzRaw === "Z" ? "Z" : `${tzSign}${tzHourRaw}:${tzMinRaw}`;
+  const normalizedIso = `${datePart}T${match[4]}:${match[5]}:${match[6]}${frac === undefined ? "" : `.${frac.slice(0, 3)}`}${normalizedTz}`;
   if (
-    match === null ||
-    !isCalendarDate(`${match[1]}-${match[2]}-${match[3]}`) ||
-    Number.isNaN(Date.parse(value))
+    !isCalendarDate(datePart) ||
+    hour > 23 ||
+    minute > 59 ||
+    second > 59 ||
+    tzHour > 15 ||
+    tzMin > 59 ||
+    Number.isNaN(Date.parse(normalizedIso))
   ) {
     throw new TransactionsQueryError(
       "invalid_patch",
-      `transactions query: ${label} must be an ISO 8601 timestamp or null`,
+      `transactions query: ${label} must be a valid timestamp with timezone or null`,
     );
   }
   return value;

@@ -116,6 +116,18 @@ describe("packages/db/src/queries/import-batches.ts", () => {
           await findCompletedImportBatchBySha256(tx, personas.owner.spaceId, account.id, SHA_A),
         ).toBeNull();
 
+        if (undone?.undoneAt) {
+          const roundTripped = await updateImportBatch(tx, personas.owner.spaceId, callerId, {
+            undoneAt: undone.undoneAt,
+          });
+          expect(roundTripped?.undoneAt).toBe(undone.undoneAt);
+        }
+        await expect(
+          updateImportBatch(tx, personas.owner.spaceId, callerId, {
+            undoneAt: "2026-04-15T10:30:00+16:00",
+          }),
+        ).rejects.toMatchObject({ name: "ImportBatchesQueryError", code: "invalid_patch" });
+
         const failedBatch = await createImportBatch(tx, personas.owner.spaceId, {
           accountId: account.id,
           source: "csv",

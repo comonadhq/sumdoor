@@ -14,7 +14,7 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 const SHA256_PATTERN = /^[0-9a-f]{64}$/;
 const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 const ISO_TIMESTAMP_PATTERN =
-  /^(\d{4})-(\d{2})-(\d{2})T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/;
+  /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,9}))?(Z|([+-])(\d{2})(?::?(\d{2}))?)$/;
 const NON_BLANK_PATTERN = /\S/;
 const MAX_INT4 = 2_147_483_647;
 
@@ -130,18 +130,41 @@ function assertNullableTimestamp(
   if (typeof value !== "string") {
     throw new ImportBatchesQueryError(
       code,
-      `import batches query: ${label} must be an ISO 8601 timestamp or null`,
+      `import batches query: ${label} must be a valid timestamp with timezone or null`,
     );
   }
   const match = ISO_TIMESTAMP_PATTERN.exec(value);
+  if (match === null) {
+    throw new ImportBatchesQueryError(
+      code,
+      `import batches query: ${label} must be a valid timestamp with timezone or null`,
+    );
+  }
+  const datePart = `${match[1]}-${match[2]}-${match[3]}`;
+  const hour = Number(match[4]);
+  const minute = Number(match[5]);
+  const second = Number(match[6]);
+  const frac = match[7];
+  const tzRaw = match[8];
+  const tzSign = match[9];
+  const tzHourRaw = match[10];
+  const tzMinRaw = match[11] ?? "00";
+  const tzHour = tzHourRaw === undefined ? 0 : Number(tzHourRaw);
+  const tzMin = Number(tzMinRaw);
+  const normalizedTz = tzRaw === "Z" ? "Z" : `${tzSign}${tzHourRaw}:${tzMinRaw}`;
+  const normalizedIso = `${datePart}T${match[4]}:${match[5]}:${match[6]}${frac === undefined ? "" : `.${frac.slice(0, 3)}`}${normalizedTz}`;
   if (
-    match === null ||
-    !isCalendarDate(`${match[1]}-${match[2]}-${match[3]}`) ||
-    Number.isNaN(Date.parse(value))
+    !isCalendarDate(datePart) ||
+    hour > 23 ||
+    minute > 59 ||
+    second > 59 ||
+    tzHour > 15 ||
+    tzMin > 59 ||
+    Number.isNaN(Date.parse(normalizedIso))
   ) {
     throw new ImportBatchesQueryError(
       code,
-      `import batches query: ${label} must be an ISO 8601 timestamp or null`,
+      `import batches query: ${label} must be a valid timestamp with timezone or null`,
     );
   }
   return value;
