@@ -7,7 +7,6 @@ import { transactions } from "../schema";
 import { openRoleTestDb, type RoleTestDb, type SeededPersonas } from "../test/roles";
 import { createAccount } from "./accounts";
 import {
-  AttachmentsQueryError,
   createAttachment,
   deleteAttachment,
   getAttachmentById,
@@ -115,7 +114,56 @@ describe("packages/db/src/queries/attachments.ts", () => {
             path: "   ",
             kind: "receipt",
           }),
-        ).rejects.toThrow(AttachmentsQueryError);
+        ).rejects.toMatchObject({ name: "AttachmentsQueryError", code: "invalid_input" });
+
+        await expect(
+          createAttachment(tx, personas.owner.spaceId, {
+            transactionId: txnId,
+            path: `${personas.owner.spaceId}/attachments/bad-nan.pdf`,
+            kind: "receipt",
+            extracted: { total: Number.NaN },
+          }),
+        ).rejects.toMatchObject({ name: "AttachmentsQueryError", code: "invalid_input" });
+
+        await expect(
+          createAttachment(tx, personas.owner.spaceId, {
+            transactionId: txnId,
+            path: `${personas.owner.spaceId}/attachments/bad-nul.pdf`,
+            kind: "receipt",
+            lineItems: [{ note: "bad\u0000nul" }],
+          }),
+        ).rejects.toMatchObject({ name: "AttachmentsQueryError", code: "invalid_input" });
+
+        await expect(
+          createAttachment(tx, personas.owner.spaceId, {
+            transactionId: txnId,
+            path: `${personas.owner.spaceId}/attachments/bad-date.pdf`,
+            kind: "receipt",
+            extracted: new Date(),
+          }),
+        ).rejects.toMatchObject({ name: "AttachmentsQueryError", code: "invalid_input" });
+
+        const circular: Record<string, unknown> = {};
+        circular.self = circular;
+        await expect(
+          createAttachment(tx, personas.owner.spaceId, {
+            transactionId: txnId,
+            path: `${personas.owner.spaceId}/attachments/bad-cycle.pdf`,
+            kind: "receipt",
+            extracted: circular,
+          }),
+        ).rejects.toMatchObject({ name: "AttachmentsQueryError", code: "invalid_input" });
+
+        const sparse = new Array<unknown>(2);
+        sparse[0] = "ok";
+        await expect(
+          createAttachment(tx, personas.owner.spaceId, {
+            transactionId: txnId,
+            path: `${personas.owner.spaceId}/attachments/bad-sparse.pdf`,
+            kind: "receipt",
+            lineItems: sparse,
+          }),
+        ).rejects.toMatchObject({ name: "AttachmentsQueryError", code: "invalid_input" });
       },
     );
   });

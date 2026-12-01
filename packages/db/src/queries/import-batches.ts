@@ -63,14 +63,14 @@ export type CreateImportBatchInput = {
   readonly source: ImportBatchSource;
   readonly filePath?: string | null;
   readonly fileSha256: string;
-  readonly mapping?: Record<string, unknown>;
+  readonly mapping?: Readonly<Record<string, unknown>>;
   readonly signage: ImportBatchSignage;
   readonly status?: ImportBatchStatus;
 };
 
 export type UpdateImportBatchPatch = {
   readonly filePath?: string | null;
-  readonly mapping?: Record<string, unknown>;
+  readonly mapping?: Readonly<Record<string, unknown>>;
   readonly signage?: ImportBatchSignage;
   readonly rowCount?: number;
   readonly invalidRows?: readonly unknown[];
@@ -79,8 +79,15 @@ export type UpdateImportBatchPatch = {
   readonly supersededFromDate?: string | null;
 };
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isPlainJsonObject(value: unknown): value is Readonly<Record<string, unknown>> {
+  if (!isRecord(value)) return false;
+  const proto = Object.getPrototypeOf(value);
+  if (proto !== Object.prototype && proto !== null) return false;
+  return typeof value.toJSON !== "function";
 }
 
 function assertUuid(value: unknown, code: ImportBatchesQueryErrorCode, label: string): string {
@@ -210,28 +217,95 @@ function assertSha256(value: unknown): string {
   return value;
 }
 
+function assertStrictJsonValue(
+  value: unknown,
+  code: ImportBatchesQueryErrorCode,
+  label: string,
+  seen: Set<object>,
+): void {
+  if (value === null || typeof value === "boolean") return;
+  if (typeof value === "number") {
+    if (!Number.isFinite(value)) {
+      throw new ImportBatchesQueryError(
+        code,
+        `import batches query: ${label} must contain only finite JSON numbers`,
+      );
+    }
+    return;
+  }
+  if (typeof value === "string") {
+    if (value.includes("\u0000")) {
+      throw new ImportBatchesQueryError(
+        code,
+        `import batches query: ${label} must not contain NUL characters`,
+      );
+    }
+    return;
+  }
+  if (Array.isArray(value)) {
+    if (seen.has(value)) {
+      throw new ImportBatchesQueryError(
+        code,
+        `import batches query: ${label} must not contain circular references`,
+      );
+    }
+    seen.add(value);
+    for (let i = 0; i < value.length; i += 1) {
+      if (!Object.hasOwn(value, i)) {
+        throw new ImportBatchesQueryError(
+          code,
+          `import batches query: ${label} must not contain sparse array holes`,
+        );
+      }
+      assertStrictJsonValue(value[i], code, label, seen);
+    }
+    seen.delete(value);
+    return;
+  }
+  if (isPlainJsonObject(value)) {
+    if (seen.has(value)) {
+      throw new ImportBatchesQueryError(
+        code,
+        `import batches query: ${label} must not contain circular references`,
+      );
+    }
+    if (Object.getOwnPropertySymbols(value).length > 0) {
+      throw new ImportBatchesQueryError(
+        code,
+        `import batches query: ${label} must not contain symbol properties`,
+      );
+    }
+    seen.add(value);
+    for (const key of Object.keys(value)) {
+      if (key.includes("\u0000")) {
+        throw new ImportBatchesQueryError(
+          code,
+          `import batches query: ${label} keys must not contain NUL characters`,
+        );
+      }
+      assertStrictJsonValue(value[key], code, label, seen);
+    }
+    seen.delete(value);
+    return;
+  }
+  throw new ImportBatchesQueryError(
+    code,
+    `import batches query: ${label} must be a strict JSON value`,
+  );
+}
+
 function assertJsonObject(
   value: unknown,
   code: ImportBatchesQueryErrorCode,
   label: string,
-): Record<string, unknown> {
-  if (!isRecord(value)) {
-    throw new ImportBatchesQueryError(code, `import batches query: ${label} must be a JSON object`);
-  }
-  try {
-    if (JSON.stringify(value) === undefined) {
-      throw new ImportBatchesQueryError(
-        code,
-        `import batches query: ${label} must be JSON-serializable`,
-      );
-    }
-  } catch (error) {
-    if (error instanceof ImportBatchesQueryError) throw error;
+): Readonly<Record<string, unknown>> {
+  if (!isPlainJsonObject(value)) {
     throw new ImportBatchesQueryError(
       code,
-      `import batches query: ${label} must be JSON-serializable`,
+      `import batches query: ${label} must be a plain JSON object`,
     );
   }
+  assertStrictJsonValue(value, code, label, new Set<object>());
   return value;
 }
 
@@ -243,20 +317,7 @@ function assertJsonArray(
   if (!Array.isArray(value)) {
     throw new ImportBatchesQueryError(code, `import batches query: ${label} must be a JSON array`);
   }
-  try {
-    if (JSON.stringify(value) === undefined) {
-      throw new ImportBatchesQueryError(
-        code,
-        `import batches query: ${label} must be JSON-serializable`,
-      );
-    }
-  } catch (error) {
-    if (error instanceof ImportBatchesQueryError) throw error;
-    throw new ImportBatchesQueryError(
-      code,
-      `import batches query: ${label} must be JSON-serializable`,
-    );
-  }
+  assertStrictJsonValue(value, code, label, new Set<object>());
   return value;
 }
 
@@ -431,7 +492,7 @@ export async function updateImportBatch(
 
   const updates: {
     filePath?: string | null;
-    mapping?: Record<string, unknown>;
+    mapping?: Readonly<Record<string, unknown>>;
     signage?: ImportBatchSignage;
     rowCount?: number;
     invalidRows?: readonly unknown[];

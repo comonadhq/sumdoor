@@ -40,8 +40,15 @@ export type DeleteAttachmentOptions = {
   readonly transactionId?: string;
 };
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isPlainJsonObject(value: unknown): value is Readonly<Record<string, unknown>> {
+  if (!isRecord(value)) return false;
+  const proto = Object.getPrototypeOf(value);
+  if (proto !== Object.prototype && proto !== null) return false;
+  return typeof value.toJSON !== "function";
 }
 
 function assertUuid(value: unknown, code: AttachmentsQueryErrorCode, label: string): string {
@@ -61,23 +68,81 @@ function assertAttachmentKind(value: unknown): AttachmentKind {
   throw new AttachmentsQueryError("invalid_input", "attachments query: unknown attachment kind");
 }
 
-function assertJsonSerializable(value: unknown, label: string): void {
-  if (value === undefined) return;
-  try {
-    const serialized = JSON.stringify(value);
-    if (serialized === undefined) {
+function assertStrictJsonValue(value: unknown, label: string, seen: Set<object>): void {
+  if (value === null || typeof value === "boolean") return;
+  if (typeof value === "number") {
+    if (!Number.isFinite(value)) {
       throw new AttachmentsQueryError(
         "invalid_input",
-        `attachments query: ${label} must be JSON-serializable`,
+        `attachments query: ${label} must contain only finite JSON numbers`,
       );
     }
-  } catch (error) {
-    if (error instanceof AttachmentsQueryError) throw error;
-    throw new AttachmentsQueryError(
-      "invalid_input",
-      `attachments query: ${label} must be JSON-serializable`,
-    );
+    return;
   }
+  if (typeof value === "string") {
+    if (value.includes("\u0000")) {
+      throw new AttachmentsQueryError(
+        "invalid_input",
+        `attachments query: ${label} must not contain NUL characters`,
+      );
+    }
+    return;
+  }
+  if (Array.isArray(value)) {
+    if (seen.has(value)) {
+      throw new AttachmentsQueryError(
+        "invalid_input",
+        `attachments query: ${label} must not contain circular references`,
+      );
+    }
+    seen.add(value);
+    for (let i = 0; i < value.length; i += 1) {
+      if (!Object.hasOwn(value, i)) {
+        throw new AttachmentsQueryError(
+          "invalid_input",
+          `attachments query: ${label} must not contain sparse array holes`,
+        );
+      }
+      assertStrictJsonValue(value[i], label, seen);
+    }
+    seen.delete(value);
+    return;
+  }
+  if (isPlainJsonObject(value)) {
+    if (seen.has(value)) {
+      throw new AttachmentsQueryError(
+        "invalid_input",
+        `attachments query: ${label} must not contain circular references`,
+      );
+    }
+    if (Object.getOwnPropertySymbols(value).length > 0) {
+      throw new AttachmentsQueryError(
+        "invalid_input",
+        `attachments query: ${label} must not contain symbol properties`,
+      );
+    }
+    seen.add(value);
+    for (const key of Object.keys(value)) {
+      if (key.includes("\u0000")) {
+        throw new AttachmentsQueryError(
+          "invalid_input",
+          `attachments query: ${label} keys must not contain NUL characters`,
+        );
+      }
+      assertStrictJsonValue(value[key], label, seen);
+    }
+    seen.delete(value);
+    return;
+  }
+  throw new AttachmentsQueryError(
+    "invalid_input",
+    `attachments query: ${label} must be a strict JSON value`,
+  );
+}
+
+function assertJsonSerializable(value: unknown, label: string): void {
+  if (value === undefined) return;
+  assertStrictJsonValue(value, label, new Set<object>());
 }
 
 function combineAnd(conditions: readonly [SQL, ...SQL[]]): SQL {

@@ -164,9 +164,39 @@ describe("packages/db/src/queries/import-batches.ts", () => {
           updateImportBatch(tx, personas.owner.spaceId, callerId, { rowCount: -1 }),
         ).rejects.toThrow(ImportBatchesQueryError);
 
-        await expect(updateImportBatch(tx, personas.owner.spaceId, callerId, {})).rejects.toThrow(
-          ImportBatchesQueryError,
-        );
+        await expect(
+          updateImportBatch(tx, personas.owner.spaceId, callerId, {}),
+        ).rejects.toMatchObject({ name: "ImportBatchesQueryError", code: "invalid_patch" });
+
+        await expect(
+          updateImportBatch(tx, personas.owner.spaceId, callerId, {
+            mapping: { a: Number.NaN },
+          }),
+        ).rejects.toMatchObject({ name: "ImportBatchesQueryError", code: "invalid_patch" });
+
+        await expect(
+          updateImportBatch(tx, personas.owner.spaceId, callerId, {
+            mapping: { a: "bad\u0000nul" },
+          }),
+        ).rejects.toMatchObject({ name: "ImportBatchesQueryError", code: "invalid_patch" });
+
+        await expect(
+          updateImportBatch(tx, personas.owner.spaceId, callerId, {
+            mapping: { nested: new Date() },
+          }),
+        ).rejects.toMatchObject({ name: "ImportBatchesQueryError", code: "invalid_patch" });
+
+        await expect(
+          updateImportBatch(tx, personas.owner.spaceId, callerId, {
+            mapping: { toJSON: () => "custom" },
+          }),
+        ).rejects.toMatchObject({ name: "ImportBatchesQueryError", code: "invalid_patch" });
+
+        await expect(
+          updateImportBatch(tx, personas.owner.spaceId, callerId, {
+            invalidRows: [{ line: Number.POSITIVE_INFINITY, reason: "bad" }],
+          }),
+        ).rejects.toMatchObject({ name: "ImportBatchesQueryError", code: "invalid_patch" });
 
         const exportNames = Object.keys(importBatchQueries);
         expect(exportNames.some((name) => name.toLowerCase().includes("delete"))).toBe(false);
