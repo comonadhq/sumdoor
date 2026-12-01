@@ -146,6 +146,8 @@ Spec == Init /\ [][Next]_vars
 TypeOK ==
   /\ lastKind \in {"init", "list", "get", "search", "owner"}
   /\ lastSpace \in Spaces
+  /\ lastCurDate \in {0, 2, 4}
+  /\ lastCurId \in {0, 2, 7}
   /\ lastLimit \in Limits
   /\ lastCursorMode \in (SearchModes \cup {"none"})
   /\ lastMode \in (SearchModes \cup {"none"})
@@ -157,8 +159,12 @@ SpaceIsolationSound ==
     \A r \in lastRows : RowSpace(r) = lastSpace
 
 HidingRuleSound ==
-  lastKind \in {"list", "get", "search"} =>
-    \A r \in lastRows : Visible(r)
+  /\ (lastKind \in {"list", "get", "search"} =>
+        \A r \in lastRows : Visible(r))
+  /\ ((lastKind = "list" /\ lastSpace = "s1" /\ lastCurDate = 0) =>
+        \A r \in RowIds :
+          (RowSpace(r) = "s1" /\ RowStatus(r) = "excluded" /\ ~RowHidden(r)) =>
+            r \in lastRows)
 
 SearchModeNeverMixes ==
   (lastKind = "search" /\ lastCursorMode # "none") =>

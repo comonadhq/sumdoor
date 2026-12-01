@@ -71,6 +71,17 @@
       "modelRefs": ["OwnerHelperLoopbackOnly"]
     },
     {
+      "path": "docs/adr/0010-adr-process.md",
+      "obligation": "B07-S5-TRANSACTIONS-LIST",
+      "modelRefs": [
+        "SpaceIsolationSound",
+        "HidingRuleSound",
+        "SearchModeNeverMixes",
+        "KeysetStrictOrder",
+        "OwnerHelperLoopbackOnly"
+      ]
+    },
+    {
       "path": "docs/adr/0014-transaction-identity-relink-dedup-pending-merge.md",
       "obligation": "B07-S5-TRANSACTIONS-LIST",
       "modelRefs": ["HidingRuleSound", "SearchModeNeverMixes"]
@@ -155,62 +166,21 @@
         }
       },
       {
-        "name": "ListTransactionsResult",
+        "name": "SQL",
         "link": {
           "path": "packages/db/src/queries/transactions.ts",
-          "symbol": "ListTransactionsResult"
-        }
-      },
-      {
-        "name": "TransactionDetail",
-        "link": {
-          "path": "packages/db/src/queries/transactions.ts",
-          "symbol": "TransactionDetail"
-        }
-      },
-      {
-        "name": "SearchTransactionsOptions",
-        "link": {
-          "path": "packages/db/src/queries/transactions.ts",
-          "symbol": "SearchTransactionsOptions"
-        }
-      },
-      {
-        "name": "SearchTransactionsResult",
-        "link": {
-          "path": "packages/db/src/queries/transactions.ts",
-          "symbol": "SearchTransactionsResult"
+          "symbol": "SQL"
         }
       }
     ],
     "arrows": [
       {
-        "name": "listTransactions",
+        "name": "buildListTransactionsQuery",
         "from": "ListTransactionsOptions",
-        "to": "ListTransactionsResult",
+        "to": "SQL",
         "link": {
           "path": "packages/db/src/queries/transactions.ts",
-          "symbol": "listTransactions"
-        },
-        "effects": []
-      },
-      {
-        "name": "getTransactionById",
-        "from": "ListTransactionsOptions",
-        "to": "TransactionDetail",
-        "link": {
-          "path": "packages/db/src/queries/transactions.ts",
-          "symbol": "getTransactionById"
-        },
-        "effects": []
-      },
-      {
-        "name": "searchTransactions",
-        "from": "SearchTransactionsOptions",
-        "to": "SearchTransactionsResult",
-        "link": {
-          "path": "packages/db/src/queries/transactions.ts",
-          "symbol": "searchTransactions"
+          "symbol": "buildListTransactionsQuery"
         },
         "effects": []
       }
@@ -221,45 +191,45 @@
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "Query functions and the owner test helper declare no custom composition, functor, or monad."
+        "reason": "The pure SQL query builder declares no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "Query functions and the owner test helper declare no custom composition, functor, or monad."
+        "reason": "The pure SQL query builder declares no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "Query functions and the owner test helper declare no custom composition, functor, or monad."
+        "reason": "The pure SQL query builder declares no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "Query functions and the owner test helper declare no custom composition, functor, or monad."
+        "reason": "The pure SQL query builder declares no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "Query functions and the owner test helper declare no custom composition, functor, or monad."
+        "reason": "The pure SQL query builder declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "Query functions and the owner test helper declare no custom composition, functor, or monad."
+        "reason": "The pure SQL query builder declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "Query functions and the owner test helper declare no custom composition, functor, or monad."
+        "reason": "The pure SQL query builder declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "Query functions and the owner test helper declare no custom composition, functor, or monad."
+        "reason": "The pure SQL query builder declares no custom composition, functor, or monad."
       }
     ],
-    "typedWitness": "packages/db/src/queries/transactions.test.ts"
+    "typedWitness": "packages/db/src/queries/transactions.timing.test.ts"
   },
   "abstraction": {
     "hides": "Drizzle SQL assembly, base64url keyset cursor encoding/validation, Postgres FTS and pg_trgm operator invocation, and loopback postgres owner URL derivation behind @sumdoor/db/queries/transactions and packages/db/src/test/owner.ts.",
@@ -343,7 +313,7 @@
     }
   },
   "limits": [
-    "Finite safety model verifies Space isolation across list, get, and search, visibility hiding while admitting excluded rows, non-mixing search cursor mode, strict descending keyset ordering, and loopback-only owner URL derivation.",
+    "Finite safety model verifies Space isolation across list, get, and search, visibility hiding while admitting excluded rows, non-mixing search cursor mode, cursor boundary filtering on list pages, and loopback-only owner URL derivation.",
     "Live PostgreSQL 17 index plans, 50,000-row latency medians, statement counts, broadcast counts, safe-integer decoding, and pg_trgm word_similarity scores are verified directly by bun test."
   ]
 }

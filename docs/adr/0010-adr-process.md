@@ -327,6 +327,14 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `tooling/scripts/production-migrate.test.ts` is the compiled typed witness for the pure migration helpers, and `packages/db/src/client.test.ts` covers `resolveDatabaseSsl`.
 > They use structural equality and introduce no custom composition, functor, or monad.
 
+> **Note 2026-12-01, B07/S5 — Transactions list, get, search queries, owner test helper, and 50k timing fixture.**
+> Source: B07/S5, #283 and `formal/b07-transactions-queries/contract.md`.
+> `buildListTransactionsQuery` maps `ListTransactionsOptions` to `SQL` without I/O effects, reusing `visibleTransactionsWhere` so list, get, and search share one hiding predicate.
+> `packages/db/src/queries/transactions.timing.test.ts` is the compiled typed witness.
+> The selected model is `formal/b07-transactions-queries/TransactionsQueries.tla` with `formal/b07-transactions-queries/TransactionsQueries.cfg`, checking `SpaceIsolationSound`, `HidingRuleSound`, `SearchModeNeverMixes`, `KeysetStrictOrder`, and `OwnerHelperLoopbackOnly`.
+> `formal/b07-transactions-queries/spec-drift.json` links the implementation controls.
+> They use structural equality and introduce no custom composition, functor, or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -480,6 +488,12 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > `compareMigrationVersions` and `resolveDatabaseSsl` correspond to `PushMigrateStagingFails`, `PushMigrateAndDeployOk`, `DispatchMigratePrOk`, and `PushCodeNoMigrationDeployOk`, and preserve `DocsOnlyNeverDeploys`, `ProdNeverMigratesWithoutStagingReadback`, `DispatchNeverDeploys`, `DeployRequiresGreenGatesAndMain`, and `SecretsNeverLeak`.
 > `formal/b04-production-workflow/ProductionPipeline.tla`, `formal/b04-production-workflow/ProductionPipeline.cfg`, and `formal/b04-production-workflow/spec-drift.json` record the finite correspondence and controls.
 > ADR 0005 D5 and D8 govern the single CI migration runner, release order, and direct IPv6 TLS database verification; §D4 above ratified that record, which stays Proposed.
+
+> **Note 2026-12-01, B07/S5 — Transactions list, get, search queries, owner test helper, and 50k timing fixture.**
+> Source: B07/S5, #283 and `formal/b07-transactions-queries/contract.md`.
+> `listTransactions`, `getTransactionById`, `searchTransactions`, and `deriveOwnerDatabaseUrl` correspond to `ListPage`, `GetById`, `SearchPage`, and `OpenOwnerHelper`, and preserve `SpaceIsolationSound`, `HidingRuleSound`, `SearchModeNeverMixes`, `KeysetStrictOrder`, and `OwnerHelperLoopbackOnly`.
+> `formal/b07-transactions-queries/TransactionsQueries.tla`, `formal/b07-transactions-queries/TransactionsQueries.cfg`, and `formal/b07-transactions-queries/spec-drift.json` record the finite correspondence and controls.
+> ADR 0003 D1, ADR 0004 D2, ADR 0009 D1, ADR 0012 D3, ADR 0014 D4, and ADR 0014 D7 govern minor-unit decoding, Space isolation, keyset ordering, hiding visibility, and search fallback; §D4 above ratified those records, which stay Proposed.
 
 The candidate and input comparisons represent evidence drift.
 The before and after inventories represent the preservation duty of §D6.
