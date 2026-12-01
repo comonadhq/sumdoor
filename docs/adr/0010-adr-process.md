@@ -343,6 +343,14 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `formal/b07-queries-part2/spec-drift.json` links the implementation controls.
 > It uses structural equality and introduces no custom composition, functor, or monad.
 
+> **Note 2026-12-01, B07/S7 — Audit band, undo payloads, User-edit `locked_fields`, and `events-are-catalogued`.**
+> Source: B07/S7, #285 and `formal/b07-audit-band/contract.md`.
+> `joinTransactionUpdatedEvents` maps `readonly DomainEvent[]` to merged `readonly DomainEvent[]` without I/O effects, and `checkEventsCatalogued` maps `EventsCataloguedInput` to ordered diagnostic strings without I/O effects.
+> `packages/db/src/queries/events.test.ts` and `tooling/docs-check.test.ts` are their compiled typed witnesses.
+> The selected model is `formal/b07-audit-band/AuditBand.tla` with `formal/b07-audit-band/AuditBand.cfg`, checking `AuditAfterCommitOnly`, `JoinedCommandSingleEvent`, `LockedFieldsFromCatalog`, `UndoMatchesPreState`, and `CatalogGateSound`.
+> `formal/b07-audit-band/spec-drift.json` links the implementation controls.
+> They use structural equality and introduce no custom composition, functor, or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -508,6 +516,12 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > `updateTransactions`, `replaceTransactionSplits`, `updateAccount`, `updateWallet`, `setTransactionTags`, `deleteAttachment`, and `updateImportBatch` correspond to `UpdateTransaction`, `ReplaceSplits`, and `MutateEntity`, and preserve `SpaceIsolationSound`, `LockedFieldsSurvive`, `FxSnapshotAtomicLock`, `FingerprintCoupled`, and `SplitsSumExact`.
 > `formal/b07-queries-part2/QueriesPart2.tla`, `formal/b07-queries-part2/QueriesPart2.cfg`, and `formal/b07-queries-part2/spec-drift.json` record the finite correspondence and controls.
 > ADR 0003 D1, ADR 0003 D2, ADR 0003 D4, ADR 0004 D2, ADR 0009 D1, ADR 0012 D2, ADR 0014 D3, ADR 0014 D6, and ADR 0014 D7 govern minor-unit safe integers, liability sign preservation, Space isolation, pre-commit Split sums, atomic FX snapshot locking, and `locked_fields` preservation; §D4 above ratified those records, which stay Proposed.
+
+> **Note 2026-12-01, B07/S7 — Audit band, undo payloads, User-edit `locked_fields`, and `events-are-catalogued`.**
+> Source: B07/S7, #285 and `formal/b07-audit-band/contract.md`.
+> `updateTransactions`, `joinTransactionUpdatedEvents`, and `checkEventsCatalogued` correspond to `RunTransactionCommand` and `CheckCatalogGate`, and preserve `AuditAfterCommitOnly`, `JoinedCommandSingleEvent`, `LockedFieldsFromCatalog`, `UndoMatchesPreState`, and `CatalogGateSound`.
+> `formal/b07-audit-band/AuditBand.tla`, `formal/b07-audit-band/AuditBand.cfg`, and `formal/b07-audit-band/spec-drift.json` record the finite correspondence and controls.
+> ADR 0006 D6, ADR 0014 D7, and ADR 0019 D1 govern post-commit audit-band emission, reversible `undo` payloads, User-edit `locked_fields`, and event cataloguing; §D4 above ratified those records, which stay Proposed.
 
 The candidate and input comparisons represent evidence drift.
 The before and after inventories represent the preservation duty of §D6.
