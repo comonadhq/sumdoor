@@ -71,6 +71,15 @@ describe("packages/db owner test helper", () => {
     });
   });
 
+  test("withRolledBackTransaction surfaces aborted transactions from unawaited or caught failing SQL", async () => {
+    await expect(
+      helper.withRolledBackTransaction(async (tx) => {
+        await tx.execute(sql`select 1 / 0`).catch(() => undefined);
+        return "should-not-return";
+      }),
+    ).rejects.toThrow(/Failed query: select 1/);
+  });
+
   test("runs ANALYZE inside a rolled-back transaction, switches to authenticated, and leaves no rows", async () => {
     const tagName = `owner-helper-probe-${crypto.randomUUID()}`;
     const insertedId = await helper.withRolledBackTransaction(async (tx) => {

@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import type { Db } from "../queries/db";
@@ -8,9 +8,9 @@ import { PERSONA_EMAILS, type PersonaName, type SeededPersona, type SeededPerson
 
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1", "[::1]"]);
 
-class OwnerRollbackWithResult<T> {
-  constructor(readonly value: T) {}
-}
+class OwnerRollbackSentinel {}
+
+type RollbackOutcome<T> = { readonly done: false } | { readonly done: true; readonly value: T };
 
 function hostOf(url: string): string {
   try {
@@ -118,14 +118,18 @@ export async function openOwnerTestDb(databaseUrl?: string): Promise<OwnerTestDb
   const db: Db = drizzle(client, { schema });
 
   async function withRolledBackTransaction<T>(work: (tx: Db) => Promise<T>): Promise<T> {
+    const sentinel = new OwnerRollbackSentinel();
+    const box: { outcome: RollbackOutcome<T> } = { outcome: { done: false } };
     try {
       await db.transaction(async (tx) => {
         const result = await work(tx);
-        throw new OwnerRollbackWithResult(result);
+        await tx.execute(sql`select 1`);
+        box.outcome = { done: true, value: result };
+        throw sentinel;
       });
     } catch (caught) {
-      if (caught instanceof OwnerRollbackWithResult) {
-        return caught.value;
+      if (caught === sentinel && box.outcome.done) {
+        return box.outcome.value;
       }
       throw caught;
     }
