@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B04/S4 production.yml release pipeline, staging-then-production hosted migration runner, and bundled Supabase Root CA TLS verification",
-  "base": "3ed7578589a5a4ca6afcfac11c6220c464d077c2",
+  "base": "88d720414e151a9d62ea319f6b864bdb3d4ded1a",
   "scope": [
     {
       "path": ".astack/proof.json",
