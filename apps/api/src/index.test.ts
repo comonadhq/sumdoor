@@ -47,13 +47,17 @@ function importEntry(port: string | undefined, databaseUrl: string | null = UNOP
 }
 
 describe("the entry module", () => {
-  test("exports port 3502 and a fetch that answers /health when PORT is unset or blank", () => {
-    for (const value of [undefined, ""]) {
+  test.each([
+    ["unset", undefined],
+    ["blank", ""],
+  ] as const)(
+    "exports port 3502 and a fetch that answers /health when PORT is %s",
+    (_label, value) => {
       const run = importEntry(value);
       expect(run.exitCode).toBe(0);
       expect(run.stdout.trim().split("\n").at(-1)).toBe("3502 200");
-    }
-  });
+    },
+  );
 
   test("exports PORT as the port when it is set", () => {
     const run = importEntry("3512");
