@@ -1,5 +1,5 @@
 import { createHash, timingSafeEqual } from "node:crypto";
-import type { PlatformCapability } from "@nech/db";
+import type { PlatformCapability } from "@sumdoor/db";
 import { initTRPC, type TRPCError } from "@trpc/server";
 import { type SQL, sql } from "drizzle-orm";
 import superjson from "superjson";

@@ -100,15 +100,15 @@ otp_length = 6
 otp_expiry = 3600
 
 [auth.email.template.magic_link]
-subject = "Your Nech sign-in code"
+subject = "Your Sumdoor sign-in code"
 content_path = "./supabase/templates/magic_link.html"
 
 [auth.email.template.email_change]
-subject = "Your code to change your Nech email address"
+subject = "Your code to change your Sumdoor email address"
 content_path = "./supabase/templates/email_change.html"
 
 [auth.email.template.reauthentication]
-subject = "Your Nech confirmation code"
+subject = "Your Sumdoor confirmation code"
 content_path = "./supabase/templates/reauthentication.html"
 
 [auth.sms]

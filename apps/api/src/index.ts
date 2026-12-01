@@ -1,4 +1,4 @@
-import { createDatabase } from "@nech/db";
+import { createDatabase } from "@sumdoor/db";
 import { createApp } from "./app";
 import { initInstrumentation } from "./instrument";
 import { createApiLogger } from "./logger";

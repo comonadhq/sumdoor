@@ -249,7 +249,7 @@ const b = <span className="group/row sr-only" />;`;
   });
 
   test("each class in packages/ui/src/components and the focus rings builds CSS", async () => {
-    const base = mkdtempSync(join(tmpdir(), "nech-ui-classes-"));
+    const base = mkdtempSync(join(tmpdir(), "sumdoor-ui-classes-"));
     try {
       const css = await build(base);
       const rings: [string, string][] = [
@@ -263,7 +263,7 @@ const b = <span className="group/row sr-only" />;`;
   });
 
   test("a planted stock radius, a raw colour and a role a theme lacks are reported by name", async () => {
-    const base = mkdtempSync(join(tmpdir(), "nech-ui-classes-"));
+    const base = mkdtempSync(join(tmpdir(), "sumdoor-ui-classes-"));
     try {
       const planted = `export const P = () => <div className={cn("bg-card rounded-lg bg-black/50 text-accent-foreground")} />;`;
       writeFileSync(join(base, "planted.tsx"), planted);

@@ -27,7 +27,7 @@
       "customScopesLabel": "Custom scopes",
       "disabledToolsDescription": "Checked tools are hidden from MCP tools/list for this key.",
       "disabledToolsLabel": "Disabled MCP tools",
-      "emptyBody": "Mint a personal API key to reach Nech over REST, MCP, or the CLI.",
+      "emptyBody": "Mint a personal API key to reach Sumdoor over REST, MCP, or the CLI.",
       "emptyTitle": "No API keys yet",
       "expiry30d": "30 days",
       "expiry365d": "1 year",

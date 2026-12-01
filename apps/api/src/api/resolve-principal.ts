@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import { type Cache, createLruCache, LOOKUP_MAX_ENTRIES, LOOKUP_TTL_MS } from "@nech/cache";
-import type { Database } from "@nech/db";
+import { type Cache, createLruCache, LOOKUP_MAX_ENTRIES, LOOKUP_TTL_MS } from "@sumdoor/cache";
+import type { Database } from "@sumdoor/db";
 import { sql } from "drizzle-orm";
 import { createRemoteJWKSet, errors, type JWTVerifyGetKey, jwtVerify } from "jose";
 import { z } from "zod";
@@ -51,8 +51,8 @@ type UserCache = Cache<string, string>;
 
 // Source: B05 Contracts › Principal + bearer dispatch; ADR 0006 D5; ADR 0011 D4; DS-3.
 const JWT_PREFIX = "eyJ";
-const OAUTH_TOKEN_PREFIX = "nech_at_";
-const API_KEY_PREFIX = "nech_pat_";
+const OAUTH_TOKEN_PREFIX = "sumdoor_at_";
+const API_KEY_PREFIX = "sumdoor_pat_";
 const SUPABASE_AUDIENCE = "authenticated";
 const LAST_USED_EVERY_MS = 60_000;
 

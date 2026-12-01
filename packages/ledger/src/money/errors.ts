@@ -13,7 +13,7 @@ export type MoneyErrorCode =
   | "excess_precision"
   | "out_of_range";
 
-/** Refusal thrown by `@nech/ledger/money` without leaking input or output amounts (ADR 0022 D8). */
+/** Refusal thrown by `@sumdoor/ledger/money` without leaking input or output amounts (ADR 0022 D8). */
 export class MoneyError extends RangeError {
   override readonly name = "MoneyError";
   readonly code: MoneyErrorCode;

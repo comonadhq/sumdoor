@@ -1,4 +1,4 @@
-# Nech proof-pin transition contract
+# Sumdoor proof-pin transition contract
 
 ADR 0010 D4 ratifies engineering proposals when their documentation reaches main.
 ADR 0026 D2 reached the fixed base and governs this candidate evidence and generated settings.

@@ -201,15 +201,15 @@ gates:
   - name: runtime-roles
     command: |
       set -eo pipefail
-      psql "postgresql://nech_api:nech_api@127.0.0.1:54822/postgres" -v ON_ERROR_STOP=1 \
+      psql "postgresql://sumdoor_api:sumdoor_api@127.0.0.1:54822/postgres" -v ON_ERROR_STOP=1 \
         -c 'begin; set local role authenticated; commit;' \
-        -c 'begin; set local role nech_service; commit;'
-      jobs="postgresql://nech_jobs:nech_jobs@127.0.0.1:54822/postgres"
+        -c 'begin; set local role sumdoor_service; commit;'
+      jobs="postgresql://sumdoor_jobs:sumdoor_jobs@127.0.0.1:54822/postgres"
       psql "$jobs" -v ON_ERROR_STOP=1 -c 'select 1' >/dev/null
-      if out=$(psql "$jobs" -v ON_ERROR_STOP=1 -c 'set role nech_service' 2>&1); then
-        echo "nech_jobs must not reach nech_service"; exit 1
+      if out=$(psql "$jobs" -v ON_ERROR_STOP=1 -c 'set role sumdoor_service' 2>&1); then
+        echo "sumdoor_jobs must not reach sumdoor_service"; exit 1
       fi
-      grep -q 'permission denied to set role "nech_service"' <<<"$out" || { echo "nech_jobs: unexpected failure: $out"; exit 1; }
+      grep -q 'permission denied to set role "sumdoor_service"' <<<"$out" || { echo "sumdoor_jobs: unexpected failure: $out"; exit 1; }
     tools: *check-tools
     rewrites: []
     env: []
@@ -362,13 +362,13 @@ merge:
   command: gh pr merge <pr> --squash --match-head-commit <head-sha> --subject "<pr-title> (#<pr>)" --body-file <squash-body>
   conditions:
     - Every merge condition in REVIEW.md section 6, checked against GitHub and git with the evidence printed. That includes the clean stop, and the exact-tree rule, which needs the check job of CI green on the exact head SHA.
-    - 'The squash commit names only Nech. `<pr-title>` is the title of the PR. `<squash-body>` is a new file outside the clone. It holds the line "Hardened with pr-review-hardening (DZ-87): clean final gate after <n> iterations. Part of #<issue>.", an empty line, and the trailers of the session. The subject and the file name no other codebase.'
-    - 'The commit messages of the branch, the PR title and the PR body name no agent tooling (ADR 0025). Print `git log --format=%B origin/<base>..<head-sha>`, with the base branch of the PR as `<base>`. Also print the PR title and the PR body that the check of REVIEW.md section 6 reads. Stop when one of them holds, in any case, a substring that `neutral.deny` of `.astack/profile.json` lists. A plain Nech word, such as a cash flow or a list cursor, is not a name of the agent tooling.'
+    - 'The squash commit names only Sumdoor. `<pr-title>` is the title of the PR. `<squash-body>` is a new file outside the clone. It holds the line "Hardened with pr-review-hardening (DZ-87): clean final gate after <n> iterations. Part of #<issue>.", an empty line, and the trailers of the session. The subject and the file name no other codebase.'
+    - 'The commit messages of the branch, the PR title and the PR body name no agent tooling (ADR 0025). Print `git log --format=%B origin/<base>..<head-sha>`, with the base branch of the PR as `<base>`. Also print the PR title and the PR body that the check of REVIEW.md section 6 reads. Stop when one of them holds, in any case, a substring that `neutral.deny` of `.astack/profile.json` lists. A plain Sumdoor word, such as a cash flow or a list cursor, is not a name of the agent tooling.'
 ```
 
 ## Where the values come from
 
-- The previous `.claude/skills/pr-review-hardening/SKILL.md` and its Nech rules (DZ-87) set these values:
+- The previous `.claude/skills/pr-review-hardening/SKILL.md` and its Sumdoor rules (DZ-87) set these values:
   - the stacked-PR base from `gh pr view --json baseRefName`, and at least two iterations;
   - the five review agents in parallel over the diff from the base, with `code-simplifier` left out;
   - `REVIEW.md` and `AGENTS.md` section 6 as blocking checklists, and the rule for what blocks;
@@ -387,7 +387,7 @@ merge:
 - The previous copy's gates stay too: the pinned Biome binary (`AGENTS.md` section 9) and the never-build, never-name and licenses legs. Each of these scripts is on `main` since PR #238, and the run merges the base into the branch. So no gate is optional.
 - The metrics command is `tooling/pr-metrics.ts`, which counts through `oxc-parser` and exits 2 when a file does not parse.
 - The merge command is the W0 merge of `docs/product/sessions.md` section 0. It sets the subject and the body of the squash commit, because the repo default copies the commit messages of the branch.
-- A merge condition reads each commit message of the branch, the PR title and the PR body for denied substrings. Apply writes them into `neutral.deny` of `.astack/profile.json`. ADR 0025 keeps each of them Nech-only, and no hook of the plugin reads them.
+- A merge condition reads each commit message of the branch, the PR title and the PR body for denied substrings. Apply writes them into `neutral.deny` of `.astack/profile.json`. ADR 0025 keeps each of them Sumdoor-only, and no hook of the plugin reads them.
 - The `## Hardening <n>` comment, the unclean-stop handling and the licence approval line come from `REVIEW.md` sections 0 and 6. The merge conditions stay in `REVIEW.md` section 6, the one place they are written.
 - The branch, title and body conventions come from `REVIEW.md` section 0 (D55).
 

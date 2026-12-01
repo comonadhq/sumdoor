@@ -1,4 +1,4 @@
-import type { MessageKey } from "@nech/i18n";
+import type { MessageKey } from "@sumdoor/i18n";
 import { useTranslations } from "next-intl";
 
 export type SignInProblem =

@@ -6,7 +6,7 @@ Stack lane: `ops`
 
 | Block | Status |
 |---|---|
-| B10 | in progress (S1) — [#496](https://github.com/nech-ai/nech/pull/496) |
+| B10 | in progress (S1) — [#496](https://github.com/comonadhq/sumdoor/pull/496) |
 
 ## decision-log.md
 

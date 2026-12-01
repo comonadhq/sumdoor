@@ -6,9 +6,9 @@ import * as schema from "../schema";
 import { DATABASE_URL } from "./database";
 
 export const PERSONA_EMAILS = {
-  owner: "owner@nech.localhost",
-  other: "other@nech.localhost",
-  admin: "admin@nech.localhost",
+  owner: "owner@sumdoor.localhost",
+  other: "other@sumdoor.localhost",
+  admin: "admin@sumdoor.localhost",
 } as const;
 
 export type PersonaName = keyof typeof PERSONA_EMAILS;
@@ -29,7 +29,7 @@ export type TestRole =
       readonly aal?: "aal1" | "aal2";
     }
   | {
-      readonly role: "nech_service";
+      readonly role: "sumdoor_service";
       readonly actorUserId?: string;
     };
 
@@ -116,12 +116,12 @@ export async function setLocalRole(db: Db, target: TestRole): Promise<void> {
         set_config('role', 'authenticated', true)`);
       return;
     }
-    case "nech_service": {
+    case "sumdoor_service": {
       await db.execute(sql`select
         set_config('request.jwt.claims', '', true),
         set_config('request.jwt.claim.sub', '', true),
         set_config('app.audit_actor_id', ${target.actorUserId ?? ""}, true),
-        set_config('role', 'nech_service', true)`);
+        set_config('role', 'sumdoor_service', true)`);
       return;
     }
     default: {
@@ -146,7 +146,7 @@ export async function inRole<T>(
   });
 }
 
-/** Verifies that either authenticated or nech_service holds INSERT on a table, refusing by table name otherwise. */
+/** Verifies that either authenticated or sumdoor_service holds INSERT on a table, refusing by table name otherwise. */
 export async function assertRoleCanInsert(db: Db, qualifiedTable: string): Promise<void> {
   const parts = qualifiedTable.split(".");
   const [schemaName, tableName] = parts;
@@ -157,7 +157,7 @@ export async function assertRoleCanInsert(db: Db, qualifiedTable: string): Promi
   }
   const rows = await db.execute(sql`select
     has_table_privilege('authenticated', c.oid, 'INSERT') as auth_insert,
-    has_table_privilege('nech_service', c.oid, 'INSERT') as service_insert
+    has_table_privilege('sumdoor_service', c.oid, 'INSERT') as service_insert
   from pg_catalog.pg_class c
   join pg_catalog.pg_namespace n on (n.oid = c.relnamespace)
   where n.nspname = ${schemaName}
@@ -169,7 +169,7 @@ export async function assertRoleCanInsert(db: Db, qualifiedTable: string): Promi
   }
   if (!readBooleanField(row, "auth_insert") && !readBooleanField(row, "service_insert")) {
     throw new Error(
-      `role test helper: neither authenticated nor nech_service holds INSERT on ${qualifiedTable}`,
+      `role test helper: neither authenticated nor sumdoor_service holds INSERT on ${qualifiedTable}`,
     );
   }
 }
@@ -220,7 +220,7 @@ export async function openRoleTestDb(databaseUrl?: string): Promise<RoleTestDb> 
   }
 
   async function seededPersonas(): Promise<SeededPersonas> {
-    return withRolledBackRole({ role: "nech_service" }, async (tx) => {
+    return withRolledBackRole({ role: "sumdoor_service" }, async (tx) => {
       const rows = await tx
         .select({
           email: schema.users.email,

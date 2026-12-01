@@ -196,8 +196,8 @@ function rasterizeMark(options: {
 
 function renderMarkSvg(fgHex: string, bgHex: string): string {
   return [
-    '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" role="img" aria-label="Nech">',
-    "  <title>Nech</title>",
+    '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" role="img" aria-label="Sumdoor">',
+    "  <title>Sumdoor</title>",
     `  <rect width="24" height="24" rx="${BRAND_RULES.cornerRadiusUnits}" fill="${fgHex}" />`,
     `  <path d="${MARK_SVG_PATH}" stroke="${bgHex}" stroke-width="${BRAND_RULES.archStrokeWidth}" stroke-linecap="square" stroke-linejoin="miter" />`,
     "</svg>",
@@ -207,9 +207,9 @@ function renderMarkSvg(fgHex: string, bgHex: string): string {
 
 function renderWordmarkSvg(fgHex: string): string {
   return [
-    '<svg xmlns="http://www.w3.org/2000/svg" width="60" height="24" viewBox="0 0 60 24" fill="none" role="img" aria-label="Nech">',
-    "  <title>Nech</title>",
-    `  <path d="${WORDMARK_SVG_PATH}" fill="${fgHex}" />`,
+    '<svg xmlns="http://www.w3.org/2000/svg" width="82" height="24" viewBox="0 0 82 24" fill="none" role="img" aria-label="Sumdoor">',
+    "  <title>Sumdoor</title>",
+    `  <path d="${WORDMARK_SVG_PATH}" fill="${fgHex}" fill-rule="evenodd" />`,
     "</svg>",
     "",
   ].join("\n");

@@ -1,5 +1,5 @@
 {
-  "name": "@nech/health",
+  "name": "@sumdoor/health",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -12,7 +12,7 @@
     "test": "bun test"
   },
   "devDependencies": {
-    "@nech/tsconfig": "workspace:*",
+    "@sumdoor/tsconfig": "workspace:*",
     "@types/bun": "catalog:",
     "typescript": "catalog:"
   }

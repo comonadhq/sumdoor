@@ -1,4 +1,4 @@
-import type { Database } from "@nech/db";
+import type { Database } from "@sumdoor/db";
 import { Hono } from "hono";
 import {
   ADDRESS_CALLS_PER_WINDOW,
@@ -24,7 +24,7 @@ const REFERENCE_PAGE = `<!doctype html>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Nech API</title>
+    <title>Sumdoor API</title>
   </head>
   <body>
     <div id="app"></div>

@@ -1,4 +1,4 @@
-import { runFxDaily } from "@nech/api/jobs/fx-daily";
+import { runFxDaily } from "@sumdoor/api/jobs/fx-daily";
 import { schedules } from "@trigger.dev/sdk";
 import { gatedCron } from "../../gated-cron";
 import { dbConcurrencyLimit } from "../../queues";

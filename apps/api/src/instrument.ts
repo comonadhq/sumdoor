@@ -4,7 +4,7 @@ import { isSensitiveKey, scrubSensitiveText } from "./logger";
 type SentryEnv = Readonly<{
   NODE_ENV?: string | undefined;
   SENTRY_DSN?: string | undefined;
-  NECH_BUILD_SHA?: string | undefined;
+  SUMDOOR_BUILD_SHA?: string | undefined;
 }>;
 
 const STRIPPED_HEADERS: ReadonlySet<string> = new Set([
@@ -294,7 +294,7 @@ export function initInstrumentation(env: SentryEnv): boolean {
   if (!shouldInitSentry(env)) return false;
   Sentry.init({
     dsn: env.SENTRY_DSN?.trim(),
-    release: env.NECH_BUILD_SHA?.trim() || undefined,
+    release: env.SUMDOOR_BUILD_SHA?.trim() || undefined,
     sendDefaultPii: false,
     beforeSend: (event) => scrubSentryEvent(event),
     integrations: (defaults) =>

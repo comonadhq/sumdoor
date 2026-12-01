@@ -51,8 +51,12 @@ describe("dashboardPostHogConfig [control:V-dashboard-analytics]", () => {
     expect(resolvePostHogHost("/relay")).toBe("/relay");
     expect(resolvePostHogHost("/relay/")).toBe("/relay");
     expect(resolvePostHogHost("https://eu.i.posthog.com/")).toBe("https://eu.i.posthog.com");
-    expect(resolvePostHogHost("https://app.nech.ai/relay/")).toBe("https://app.nech.ai/relay");
-    expect(resolvePostHogHost("https://app.nech.ai/relay?x=1#y")).toBe("https://app.nech.ai/relay");
+    expect(resolvePostHogHost("https://app.sumdoor.com/relay/")).toBe(
+      "https://app.sumdoor.com/relay",
+    );
+    expect(resolvePostHogHost("https://app.sumdoor.com/relay?x=1#y")).toBe(
+      "https://app.sumdoor.com/relay",
+    );
     expect(resolvePostHogHost("//evil.example")).toBe("/relay");
     expect(resolvePostHogHost("/\\evil.example")).toBe("/relay");
     expect(resolvePostHogHost("/relay?x=1")).toBe("/relay");

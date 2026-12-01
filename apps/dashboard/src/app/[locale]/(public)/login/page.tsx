@@ -1,5 +1,5 @@
-import type { MessageKey } from "@nech/i18n";
-import { Button } from "@nech/ui/components/button";
+import type { MessageKey } from "@sumdoor/i18n";
+import { Button } from "@sumdoor/ui/components/button";
 import { getTranslations } from "next-intl/server";
 import { Problem } from "../problem";
 import { enabledProviders, type Provider } from "../providers";

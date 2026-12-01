@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@nech/ui/components/button";
+import { Button } from "@sumdoor/ui/components/button";
 import { useTheme } from "next-themes";
 import { useEffect, useState } from "react";
 

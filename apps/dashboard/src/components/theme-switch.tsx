@@ -1,14 +1,14 @@
 "use client";
 
-import { buttonVariants } from "@nech/ui/components/button";
+import { buttonVariants } from "@sumdoor/ui/components/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
-} from "@nech/ui/components/dropdown-menu";
-import { MonitorIcon, MoonIcon, SunIcon } from "@nech/ui/components/icons";
+} from "@sumdoor/ui/components/dropdown-menu";
+import { MonitorIcon, MoonIcon, SunIcon } from "@sumdoor/ui/components/icons";
 import { useTranslations } from "next-intl";
 import { useTheme } from "next-themes";
 import { useEffect, useState } from "react";

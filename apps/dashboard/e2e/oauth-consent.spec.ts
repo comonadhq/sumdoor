@@ -112,7 +112,7 @@ test.describe("OAuth consent page (B05/S3b)", { tag: "@lane:spine" }, () => {
     request,
   }) => {
     const clientId = await registerClient(request, "E2E Claude Client");
-    await signInWithLink(stack, page, "owner@nech.localhost");
+    await signInWithLink(stack, page, "owner@sumdoor.localhost");
 
     const landed: string[] = [];
     await page.route(`${CALLBACK_URI}**`, async (route) => {
@@ -134,7 +134,7 @@ test.describe("OAuth consent page (B05/S3b)", { tag: "@lane:spine" }, () => {
     const expectedIssuer = await issuerOf(request);
     const callbackUrl = new URL(landed[0] ?? "");
     const code = callbackUrl.searchParams.get("code") ?? "";
-    expect(code.startsWith("nech_code_")).toBe(true);
+    expect(code.startsWith("sumdoor_code_")).toBe(true);
     expect(callbackUrl.searchParams.get("state")).toBe(state);
     expect(callbackUrl.searchParams.get("iss")).toBe(expectedIssuer);
 
@@ -156,7 +156,7 @@ test.describe("OAuth consent page (B05/S3b)", { tag: "@lane:spine" }, () => {
       headers: { authorization: `Bearer ${accessToken}` },
     });
     expect(profileRes.status()).toBe(200);
-    expect(await profileRes.json()).toMatchObject({ email: "owner@nech.localhost" });
+    expect(await profileRes.json()).toMatchObject({ email: "owner@sumdoor.localhost" });
 
     const writeRes = await request.patch(new URL("/v1/profile", stack.api).href, {
       headers: { authorization: `Bearer ${accessToken}` },
@@ -167,7 +167,7 @@ test.describe("OAuth consent page (B05/S3b)", { tag: "@lane:spine" }, () => {
 
   test("Deny redirects with error=access_denied, state and iss", async ({ page, request }) => {
     const clientId = await registerClient(request, "E2E Deny Client");
-    await signInWithLink(stack, page, "other@nech.localhost");
+    await signInWithLink(stack, page, "other@sumdoor.localhost");
 
     const landed: string[] = [];
     await page.route(`${CALLBACK_URI}**`, async (route) => {
@@ -192,9 +192,9 @@ test.describe("OAuth consent page (B05/S3b)", { tag: "@lane:spine" }, () => {
     request,
   }) => {
     const clientId = await registerClient(request, "E2E Bad Redirect Client");
-    await signInWithLink(stack, page, "owner@nech.localhost");
+    await signInWithLink(stack, page, "owner@sumdoor.localhost");
 
-    await page.goto(authorizePath("nech_client_does_not_exist"));
+    await page.goto(authorizePath("sumdoor_client_does_not_exist"));
     await expect(
       page.getByRole("heading", { name: "Invalid authorization request" }),
     ).toBeVisible();

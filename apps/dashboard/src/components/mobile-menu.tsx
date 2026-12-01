@@ -1,9 +1,9 @@
 "use client";
 
-import { Lockup } from "@nech/ui/brand";
-import { buttonVariants } from "@nech/ui/components/button";
-import { MenuIcon } from "@nech/ui/components/icons";
-import { ScrollArea } from "@nech/ui/components/scroll-area";
+import { Lockup } from "@sumdoor/ui/brand";
+import { buttonVariants } from "@sumdoor/ui/components/button";
+import { MenuIcon } from "@sumdoor/ui/components/icons";
+import { ScrollArea } from "@sumdoor/ui/components/scroll-area";
 import {
   Sheet,
   SheetContent,
@@ -11,7 +11,7 @@ import {
   SheetHeader,
   SheetTitle,
   SheetTrigger,
-} from "@nech/ui/components/sheet";
+} from "@sumdoor/ui/components/sheet";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { MainMenu } from "./main-menu";

@@ -7,7 +7,7 @@ set search_path = extensions, public;
 -- The acting roles below call pgTAP as themselves: its functions belong to supabase_admin and stay
 -- executable by PUBLIC.
 -- The owner may administer the runtime roles but not act as them (PostgreSQL 16+; AGENTS.md §9).
-grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
+grant sumdoor_api, sumdoor_service, sumdoor_jobs to postgres with set true, inherit false;
 
 select plan(20);
 
@@ -39,7 +39,7 @@ select is_empty(
 
 -- Constraints.
 insert into auth.users (id, email) values
-  ('11111111-1111-4111-8111-111111111111', 'countries-owner@test.nech.localhost');
+  ('11111111-1111-4111-8111-111111111111', 'countries-owner@test.sumdoor.localhost');
 select throws_ok(
   $$ update public.spaces set home_country = 'XX'
      where owner_id = '11111111-1111-4111-8111-111111111111' $$,
@@ -55,16 +55,16 @@ select throws_ok(
   '23514', null, 'a lower-case code is refused'
 );
 
--- Grants, over the five roles below: SELECT to authenticated, nech_service and nech_jobs, and
+-- Grants, over the five roles below: SELECT to authenticated, sumdoor_service and sumdoor_jobs, and
 -- nothing else to any of them. (service_role, owner-run tooling only, keeps Supabase's default
 -- grants in public, ADR 0009 D4.)
 select is(
   (select array_agg(r || ':' || p order by r, p)
-   from unnest(array['anon','authenticated','nech_api','nech_service','nech_jobs']) r,
+   from unnest(array['anon','authenticated','sumdoor_api','sumdoor_service','sumdoor_jobs']) r,
         unnest(array['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER']) p
    where has_table_privilege(r, 'public.countries', p)),
-  array['authenticated:SELECT', 'nech_jobs:SELECT', 'nech_service:SELECT'],
-  'countries, over the five roles: SELECT to authenticated, nech_jobs and nech_service, and nothing else'
+  array['authenticated:SELECT', 'sumdoor_jobs:SELECT', 'sumdoor_service:SELECT'],
+  'countries, over the five roles: SELECT to authenticated, sumdoor_jobs and sumdoor_service, and nothing else'
 );
 
 select set_config('request.jwt.claims',
@@ -77,18 +77,18 @@ select throws_ok(
 );
 reset role;
 
-set local role nech_jobs;
-select is((select count(*)::int from public.countries), 250, 'nech_jobs reads all 250 codes');
+set local role sumdoor_jobs;
+select is((select count(*)::int from public.countries), 250, 'sumdoor_jobs reads all 250 codes');
 select throws_ok(
-  $$ delete from public.countries where code = 'GB' $$, '42501', null, 'nech_jobs cannot write countries'
+  $$ delete from public.countries where code = 'GB' $$, '42501', null, 'sumdoor_jobs cannot write countries'
 );
 reset role;
 
-set local role nech_service;
-select is((select count(*)::int from public.countries), 250, 'nech_service reads all 250 codes');
+set local role sumdoor_service;
+select is((select count(*)::int from public.countries), 250, 'sumdoor_service reads all 250 codes');
 select throws_ok(
   $$ insert into public.countries (code) values ('QZ') $$, '42501', null,
-  'nech_service cannot write countries: written only by migration'
+  'sumdoor_service cannot write countries: written only by migration'
 );
 reset role;
 
@@ -98,15 +98,15 @@ select throws_ok(
 );
 reset role;
 
-grant usage on schema extensions to nech_api;
-set local role nech_api;
+grant usage on schema extensions to sumdoor_api;
+set local role sumdoor_api;
 select throws_ok(
-  $$ select count(*) from public.countries $$, '42501', null, 'nech_api on its own is refused'
+  $$ select count(*) from public.countries $$, '42501', null, 'sumdoor_api on its own is refused'
 );
 reset role;
 
 select is(
-  col_description('public.countries'::regclass, 1), 'the country codes Nech accepts',
+  col_description('public.countries'::regclass, 1), 'the country codes Sumdoor accepts',
   'countries.code states its purpose'
 );
 

@@ -1,1 +1,1 @@
-export { default } from "@nech/ui/postcss.config";
+export { default } from "@sumdoor/ui/postcss.config";

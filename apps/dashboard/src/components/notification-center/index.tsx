@@ -1,9 +1,9 @@
 "use client";
 
-import { Button, buttonVariants } from "@nech/ui/components/button";
-import { EmptyState } from "@nech/ui/components/empty-state";
-import { BellIcon } from "@nech/ui/components/icons";
-import { Popover, PopoverContent, PopoverTrigger } from "@nech/ui/components/popover";
+import { Button, buttonVariants } from "@sumdoor/ui/components/button";
+import { EmptyState } from "@sumdoor/ui/components/empty-state";
+import { BellIcon } from "@sumdoor/ui/components/icons";
+import { Popover, PopoverContent, PopoverTrigger } from "@sumdoor/ui/components/popover";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 

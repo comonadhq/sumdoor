@@ -23,7 +23,7 @@ import {
   errorText,
   fileForDeclared,
   importTables,
-  isNechType,
+  isSumdoorType,
   localDbUrl,
   modelOf,
   REPO_ROOT,
@@ -40,7 +40,7 @@ afterAll(() => {
   for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
 });
 const scratch = () => {
-  const dir = mkdtempSync(join(tmpdir(), "nech-derive-test-"));
+  const dir = mkdtempSync(join(tmpdir(), "sumdoor-derive-test-"));
   dirs.push(dir);
   return dir;
 };
@@ -378,7 +378,7 @@ describe("every SQL type the derivation has a builder for", () => {
   })).filter(({ sqlType }) => !sqlType.endsWith("[]"));
 
   test("an array of a type that derives as one of Drizzle's builders is that builder with .array()", async () => {
-    const own = scalars.filter(({ builder }) => !isNechType(builder));
+    const own = scalars.filter(({ builder }) => !isSumdoorType(builder));
     expect(own.length).toBe(14);
     const model: TableModel = {
       ...ledger,
@@ -391,14 +391,16 @@ describe("every SQL type the derivation has a builder for", () => {
     );
   });
 
-  test("an array of a type a Nech column type declares is refused by name, never derived as Drizzle's own", () => {
-    const nech = scalars.filter(({ builder }) => isNechType(builder)).map(({ sqlType }) => sqlType);
-    expect(nech).toEqual(["bigint", "numeric(20, 10)", "jsonb", "bytea"]);
+  test("an array of a type a Sumdoor column type declares is refused by name, never derived as Drizzle's own", () => {
+    const sumdoor = scalars
+      .filter(({ builder }) => isSumdoorType(builder))
+      .map(({ sqlType }) => sqlType);
+    expect(sumdoor).toEqual(["bigint", "numeric(20, 10)", "jsonb", "bytea"]);
     // In one dimension and in two, by derivedBuilder and by the render, so `schema:derive` writes
     // no file for it; no tuple is registered on the column.
-    for (const sqlType of nech) {
+    for (const sqlType of sumdoor) {
       for (const array of [`${sqlType}[]`, `${sqlType}[][]`]) {
-        const refused = `public.ledger_probe.c is ${array}, and tooling/stack/derive-schema.ts derives no array of ${sqlType}: the Nech column type for it is built and tested for a single value`;
+        const refused = `public.ledger_probe.c is ${array}, and tooling/stack/derive-schema.ts derives no array of ${sqlType}: the Sumdoor column type for it is built and tested for a single value`;
         expect(derivedBuilder("public.ledger_probe", column("c", array))).toEqual({ refused });
         expect(() =>
           renderDerived([{ ...ledger, columns: [column("c", array)] }], new Map(), {
@@ -441,7 +443,7 @@ describe("vocabulary typing", () => {
   });
 
   test("a registered column that is not text is refused: a tuple of text values cannot type it", () => {
-    // Every type the derivation has a builder for that is not text, the four the Nech types take
+    // Every type the derivation has a builder for that is not text, the four the Sumdoor types take
     // among them (bigint, numeric(20, 10), jsonb, bytea), then arrays and a two-dimensional text array.
     const TEXT = ["text", "varchar(12)", "text[]", "varchar(8)[]"];
     const others = [
@@ -603,7 +605,7 @@ describe("defaults, identity, generated columns and keys, from the catalog", () 
     expect(Object.keys(getTableColumns(table))).toEqual(["rowId"]);
     // Why it is refused rather than rendered: the call the integer builders have is not on a custom
     // type, so the file would throw when imported. A drizzle-orm that adds it turns this red.
-    const { safeInteger, minorUnits } = await import("@nech/db/types");
+    const { safeInteger, minorUnits } = await import("@sumdoor/db/types");
     for (const builder of [safeInteger("x"), minorUnits("x")]) {
       expect("generatedAlwaysAsIdentity" in builder).toBe(false);
       expect("generatedByDefaultAsIdentity" in builder).toBe(false);
@@ -783,7 +785,7 @@ describe("the stack's address and a pull that fails", () => {
       return file;
     };
     const writes =
-      'require("node:fs").writeFileSync(require("node:path").join(process.env.NECH_DRIZZLE_OUT, "schema.ts"), "export const partial = 1;\\n");';
+      'require("node:fs").writeFileSync(require("node:path").join(process.env.SUMDOOR_DRIZZLE_OUT, "schema.ts"), "export const partial = 1;\\n");';
     expect(() => drizzlePull("postgresql://unused", standIn(`${writes} process.exit(2);`))).toThrow(
       /^drizzle-kit pull failed \(exit 2\):/,
     );
@@ -831,8 +833,8 @@ describe("the pins the measurements were made on", () => {
 
 describe("packages/db/drizzle.config.ts", () => {
   test("pulls exactly the derived schemas", async () => {
-    process.env.NECH_DRIZZLE_URL ??= "postgresql://unused";
-    process.env.NECH_DRIZZLE_OUT ??= "/unused";
+    process.env.SUMDOOR_DRIZZLE_URL ??= "postgresql://unused";
+    process.env.SUMDOOR_DRIZZLE_OUT ??= "/unused";
     const config = (await import(join(DB_PACKAGE, "drizzle.config.ts"))).default as {
       schemaFilter: string[];
     };
@@ -849,8 +851,8 @@ describe("packages/db/drizzle.config.ts", () => {
         // A port nothing listens on: a command that got as far as connecting would fail otherwise.
         env: {
           ...process.env,
-          NECH_DRIZZLE_URL: "postgresql://postgres:postgres@127.0.0.1:1/postgres",
-          NECH_DRIZZLE_OUT: out,
+          SUMDOOR_DRIZZLE_URL: "postgresql://postgres:postgres@127.0.0.1:1/postgres",
+          SUMDOOR_DRIZZLE_OUT: out,
         },
         stdout: "pipe",
         stderr: "pipe",
@@ -865,11 +867,11 @@ describe("packages/db/drizzle.config.ts", () => {
 
   test("a run with no URL or no output directory is refused, naming the variable", () => {
     const bin = join(DB_PACKAGE, "node_modules/drizzle-kit/bin.cjs");
-    for (const missing of ["NECH_DRIZZLE_URL", "NECH_DRIZZLE_OUT"]) {
+    for (const missing of ["SUMDOOR_DRIZZLE_URL", "SUMDOOR_DRIZZLE_OUT"]) {
       const env: Record<string, string | undefined> = {
         ...process.env,
-        NECH_DRIZZLE_URL: "postgresql://postgres:postgres@127.0.0.1:1/postgres",
-        NECH_DRIZZLE_OUT: scratch(),
+        SUMDOOR_DRIZZLE_URL: "postgresql://postgres:postgres@127.0.0.1:1/postgres",
+        SUMDOOR_DRIZZLE_OUT: scratch(),
       };
       delete env[missing];
       const run = Bun.spawnSync([process.execPath, bin, "pull", "--config", "drizzle.config.ts"], {

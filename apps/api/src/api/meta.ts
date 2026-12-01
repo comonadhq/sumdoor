@@ -1,4 +1,4 @@
-import { SCOPES } from "@nech/permissions/scopes";
+import { SCOPES } from "@sumdoor/permissions/scopes";
 import { z } from "zod";
 
 // Source: B05 Contracts › Registry; ADR 0006 D1 and D2.

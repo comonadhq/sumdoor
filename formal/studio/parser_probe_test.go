@@ -56,7 +56,7 @@ func TestStudioModelObservations(t *testing.T) {
 	if len(observations) != 6 {
 		t.Fatal("The parser did not complete all six observations")
 	}
-	model, err := os.ReadFile(os.Getenv("NECH_STUDIO_MODEL"))
+	model, err := os.ReadFile(os.Getenv("SUMDOOR_STUDIO_MODEL"))
 	if err != nil {
 		t.Fatal(err)
 	}

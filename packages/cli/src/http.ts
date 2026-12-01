@@ -38,7 +38,7 @@ async function parseJsonSafe(res: Response): Promise<unknown> {
   }
 }
 
-/** Calls a Nech REST `/v1` Door with bearer auth, confirm-token replay, and typed error mapping. */
+/** Calls a Sumdoor REST `/v1` Door with bearer auth, confirm-token replay, and typed error mapping. */
 export async function requestRestDoor(options: RestRequestOptions): Promise<unknown> {
   const requestId = randomUUID();
   const fetchFn = options.fetch ?? fetch;
@@ -78,7 +78,7 @@ export async function requestRestDoor(options: RestRequestOptions): Promise<unkn
       accept: "application/json",
       "x-request-id": requestId,
       ...(options.body !== undefined ? { "content-type": "application/json" } : {}),
-      ...(confirmToken !== undefined ? { "nech-confirm-token": confirmToken } : {}),
+      ...(confirmToken !== undefined ? { "sumdoor-confirm-token": confirmToken } : {}),
     };
     return fetchFn(url, {
       method: options.method,
@@ -91,7 +91,7 @@ export async function requestRestDoor(options: RestRequestOptions): Promise<unkn
     let res = await send();
     if (res.status === 412) {
       const payload = await parseJsonSafe(res);
-      const token = res.headers.get("nech-confirm-token");
+      const token = res.headers.get("sumdoor-confirm-token");
       const effect =
         isRecord(payload) && typeof payload.reason === "string"
           ? payload.reason

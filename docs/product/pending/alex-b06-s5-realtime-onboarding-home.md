@@ -6,4 +6,4 @@ Stack lane: `ops`
 
 | Block | Status |
 |---|---|
-| B06 | in progress (S5) — [#482](https://github.com/nech-ai/nech/pull/482) |
+| B06 | in progress (S5) — [#482](https://github.com/comonadhq/sumdoor/pull/482) |

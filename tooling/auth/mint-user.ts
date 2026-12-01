@@ -287,7 +287,7 @@ function renderedPorts(root: string, lane: Lane): RenderedPorts | undefined {
 export function laneTarget(root: string, needsDb: boolean): Target {
   const envPath = join(root, ".env");
   const env = parseEnv(existsSync(envPath) ? readFileSync(envPath, "utf8") : "");
-  const lane = parseLane(env.get("NECH_STACK_LANE") ?? "");
+  const lane = parseLane(env.get("SUMDOOR_STACK_LANE") ?? "");
   const ports = lane.ok ? renderedPorts(root, lane.lane) : undefined;
   if (!lane.ok || ports === undefined) return { ok: false, problem: NO_LANE };
   const expected = `http://127.0.0.1:${ports.apiPort}`;

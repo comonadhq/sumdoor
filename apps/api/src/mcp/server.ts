@@ -1,12 +1,12 @@
-import type { Database } from "@nech/db";
+import type { Database } from "@sumdoor/db";
 import {
   createMcpHttpHandler,
-  createNechMcpServer,
+  createSumdoorMcpServer,
   type McpDescriptor,
   type McpDoor,
   type McpToolCallEvent,
-  type NechMcpHttpHandler,
-} from "@nech/mcp";
+  type SumdoorMcpHttpHandler,
+} from "@sumdoor/mcp";
 import { callTRPCProcedure } from "@trpc/server";
 import type { Door } from "../api/registry";
 import type { SpacePrincipal } from "../api/resolve-principal";
@@ -45,7 +45,7 @@ export function formatDateInTimezone(date: Date, timezone: string): string {
 export function buildMcpInstructions(context: McpInstructionsContext): string {
   const currency = context.baseCurrency ?? "unset (onboarding incomplete)";
   return [
-    "Nech personal finance MCP server.",
+    "Sumdoor personal finance MCP server.",
     `Today is ${context.today}.`,
     `User locale: ${context.locale}.`,
     `User timezone: ${context.timezone}.`,
@@ -93,11 +93,11 @@ export type ApiMcpRuntime = {
     binding: McpRequestBinding,
     parsedBody?: unknown,
   ) => Promise<Response>;
-  readonly handler: NechMcpHttpHandler;
+  readonly handler: SumdoorMcpHttpHandler;
   readonly createServerFor: (
     binding: McpRequestBinding,
     request?: Request,
-  ) => Promise<ReturnType<typeof createNechMcpServer>>;
+  ) => Promise<ReturnType<typeof createSumdoorMcpServer>>;
 };
 
 export function createApiMcpRuntime(deps: {
@@ -118,7 +118,7 @@ export function createApiMcpRuntime(deps: {
 
   async function createServerFor(binding: McpRequestBinding, request?: Request) {
     const instructions = await loadInstructions(deps.database, binding.principal, now);
-    return createNechMcpServer({
+    return createSumdoorMcpServer({
       descriptors,
       principal: binding.principal,
       instructions,
@@ -154,7 +154,7 @@ export function createApiMcpRuntime(deps: {
             database: deps.database,
             requestId: binding.requestId,
             principal: binding.principal,
-            request: request ?? new Request("https://api.nech.ai/mcp", { method: "POST" }),
+            request: request ?? new Request("https://api.sumdoor.com/mcp", { method: "POST" }),
             internalApiKey: undefined,
           }),
           getRawInput: async () => rawInput,

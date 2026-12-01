@@ -16,7 +16,7 @@ import {
 } from "./harness";
 
 const database = openDatabase();
-const CLIENT_ID = `nech_client_evt_${crypto.randomUUID().slice(0, 8)}`;
+const CLIENT_ID = `sumdoor_client_evt_${crypto.randomUUID().slice(0, 8)}`;
 const REDIRECT_URI = "https://claude.ai/api/mcp/auth_callback";
 const VERIFIER = "consent_event_verifier_abcdefghijklmnopqrstuvwxyz_0123456";
 const CHALLENGE = computeS256Challenge(VERIFIER);
@@ -46,7 +46,7 @@ beforeAll(async () => {
   jwks = await serveJwks();
   ownerJwt = await jwks.sign(OWNER_ID);
   otherJwt = await jwks.sign(OTHER_ID);
-  freshUser = await mintUser(`oauth-evt-fresh-${crypto.randomUUID()}@nech.localhost`);
+  freshUser = await mintUser(`oauth-evt-fresh-${crypto.randomUUID()}@sumdoor.localhost`);
   freshJwt = await jwks.sign(freshUser.id);
   await asServiceRole(
     database,
@@ -80,7 +80,7 @@ describe("oauth.client_authorised post-commit audit emit (B05/S3b)", () => {
   test("first Allow emits one oauth.client_authorised row, repeat Allow emits none, Deny and 409 emit none, and other Space is independent [control:OC-event]", async () => {
     const app = createApp({
       database,
-      env: { SUPABASE_URL: jwks.supabaseUrl, NECH_API_URL: "https://api.nech.ai" },
+      env: { SUPABASE_URL: jwks.supabaseUrl, SUMDOOR_API_URL: "https://api.sumdoor.com" },
       router: appRouter,
     });
 
@@ -206,7 +206,7 @@ describe("oauth.client_authorised post-commit audit emit (B05/S3b)", () => {
   });
 
   test("concurrent first-time Allows emit strictly one audit row and empty requestId falls back to unknown", async () => {
-    const concurrentClientId = `nech_client_conc_${crypto.randomUUID().slice(0, 8)}`;
+    const concurrentClientId = `sumdoor_client_conc_${crypto.randomUUID().slice(0, 8)}`;
     await asServiceRole(
       database,
       sql`insert into private.oauth_clients (client_id, name, redirect_uris, scopes, registration_kind)
@@ -215,7 +215,7 @@ describe("oauth.client_authorised post-commit audit emit (B05/S3b)", () => {
     try {
       const app = createApp({
         database,
-        env: { SUPABASE_URL: jwks.supabaseUrl, NECH_API_URL: "https://api.nech.ai" },
+        env: { SUPABASE_URL: jwks.supabaseUrl, SUMDOOR_API_URL: "https://api.sumdoor.com" },
         router: appRouter,
       });
       const responses = await Promise.all(

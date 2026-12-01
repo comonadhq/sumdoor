@@ -26,7 +26,7 @@ async function buildSources(files: Readonly<Record<string, string>>): Promise<st
 }
 
 async function build(classes: readonly string[]): Promise<string> {
-  const base = mkdtempSync(join(tmpdir(), "nech-ui-globals-"));
+  const base = mkdtempSync(join(tmpdir(), "sumdoor-ui-globals-"));
   try {
     writeFileSync(join(base, "page.html"), `<div class="${classes.join(" ")}"></div>`);
     const { css } = await postcss([tailwindcss({ base, optimize: false })]).process(

@@ -49,7 +49,7 @@ describe("OAuth consent model (B05/S3b)", () => {
     );
     expect(
       isValidRedirectTarget(
-        "https://claude.ai/api/mcp/auth_callback?code=nech_code_1&state=opaque..state&iss=https%3A%2F%2Fapi.nech.ai",
+        "https://claude.ai/api/mcp/auth_callback?code=sumdoor_code_1&state=opaque..state&iss=https%3A%2F%2Fapi.sumdoor.com",
       ),
     ).toBe(true);
     expect(
@@ -94,7 +94,7 @@ describe("OAuth consent model (B05/S3b)", () => {
 
   test("forwards only single-string known OAuth authorize query parameters", () => {
     const query = parseAuthorizeSearchParams({
-      client_id: "nech_client_1",
+      client_id: "sumdoor_client_1",
       redirect_uri: "https://claude.ai/api/mcp/auth_callback",
       response_type: "code",
       scope: "read",
@@ -103,7 +103,7 @@ describe("OAuth consent model (B05/S3b)", () => {
       code_challenge_method: "S256",
       ignored: "noise",
     });
-    expect(query.get("client_id")).toBe("nech_client_1");
+    expect(query.get("client_id")).toBe("sumdoor_client_1");
     expect(query.get("code_challenge_method")).toBe("S256");
     expect(query.get("state")).toBeNull();
     expect(query.get("ignored")).toBeNull();

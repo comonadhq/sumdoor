@@ -2,8 +2,8 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = extensions, public;
-grant usage on schema extensions to nech_api;
-grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
+grant usage on schema extensions to sumdoor_api;
+grant sumdoor_api, sumdoor_service, sumdoor_jobs to postgres with set true, inherit false;
 
 select plan(41);
 
@@ -77,7 +77,7 @@ select ok(pg_temp.index_leads_with('public.transactions', array['space_id', 'imp
 
 create function pg_temp.holdings(tbl regclass) returns text[] language sql as $$
   select coalesce(array_agg(r || ':' || p order by r, p), '{}')
-  from unnest(array['anon','authenticated','nech_api','nech_service','nech_jobs']) r,
+  from unnest(array['anon','authenticated','sumdoor_api','sumdoor_service','sumdoor_jobs']) r,
        unnest(array['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER']) p
   where case when p in ('SELECT', 'INSERT', 'UPDATE', 'REFERENCES')
              then has_any_column_privilege(r, tbl, p)
@@ -88,15 +88,15 @@ select is(
   pg_temp.holdings('public.import_batches'),
   array[
     'authenticated:INSERT', 'authenticated:SELECT', 'authenticated:UPDATE',
-    'nech_jobs:INSERT', 'nech_jobs:SELECT', 'nech_jobs:UPDATE',
-    'nech_service:INSERT', 'nech_service:SELECT', 'nech_service:UPDATE'
+    'sumdoor_jobs:INSERT', 'sumdoor_jobs:SELECT', 'sumdoor_jobs:UPDATE',
+    'sumdoor_service:INSERT', 'sumdoor_service:SELECT', 'sumdoor_service:UPDATE'
   ],
-  '[control:B07-S3-IMPORT-BATCHES] import_batches grants SELECT, INSERT and UPDATE to authenticated, nech_service and nech_jobs, and DELETE to no runtime role'
+  '[control:B07-S3-IMPORT-BATCHES] import_batches grants SELECT, INSERT and UPDATE to authenticated, sumdoor_service and sumdoor_jobs, and DELETE to no runtime role'
 );
 
 insert into auth.users (id, email) values
-  ('71111111-1111-4111-8111-111111111111', 'imports-a@test.nech.localhost'),
-  ('72222222-2222-4222-8222-222222222222', 'imports-b@test.nech.localhost');
+  ('71111111-1111-4111-8111-111111111111', 'imports-a@test.sumdoor.localhost'),
+  ('72222222-2222-4222-8222-222222222222', 'imports-b@test.sumdoor.localhost');
 
 create temporary table p on commit drop as
   select case s.owner_id when '71111111-1111-4111-8111-111111111111' then 'a' else 'b' end as who,
@@ -226,19 +226,19 @@ select is(
 );
 reset role;
 
-set local role nech_service;
+set local role sumdoor_service;
 select throws_ok(
   $$ delete from public.import_batches where id = '73000000-0000-4000-8000-000000000001' $$,
   '42501', null,
-  'nech_service holds no DELETE on import_batches (42501)'
+  'sumdoor_service holds no DELETE on import_batches (42501)'
 );
 reset role;
 
-set local role nech_jobs;
+set local role sumdoor_jobs;
 select throws_ok(
   $$ delete from public.import_batches where id = '73000000-0000-4000-8000-000000000001' $$,
   '42501', null,
-  'nech_jobs holds no DELETE on import_batches (42501)'
+  'sumdoor_jobs holds no DELETE on import_batches (42501)'
 );
 reset role;
 

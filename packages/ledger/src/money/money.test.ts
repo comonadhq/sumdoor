@@ -246,8 +246,8 @@ describe("packages/ledger/src/money purity", () => {
     );
     expect(sources.length).toBeGreaterThan(0);
     const forbidden = [
-      /@nech\/db/,
-      /@nech\/supabase/,
+      /@sumdoor\/db/,
+      /@sumdoor\/supabase/,
       /\bnode:/,
       /\bfetch\s*\(/,
       /\bparseFloat\b/,

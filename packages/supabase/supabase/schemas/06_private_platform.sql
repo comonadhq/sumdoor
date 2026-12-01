@@ -2,9 +2,9 @@
 -- The staff plane (ADR 0009 D3, D6; D18, D34): who may use the superadmin door, the append-only
 -- trail of every write it makes, and the keyed platform facts it and the erasure saga write. Each
 -- table is ENABLE + FORCE RLS with no policy, so no role that honours RLS reaches a row, and the
--- grants decide the rest: `private`'s default privileges give `nech_service` DML on every table
--- (DS-72), narrowed below where a table must be narrower; `anon`, `authenticated`, `nech_api` and
--- `nech_jobs` hold nothing (the missing grant is the control). The `updated_at` trigger of
+-- grants decide the rest: `private`'s default privileges give `sumdoor_service` DML on every table
+-- (DS-72), narrowed below where a table must be narrower; `anon`, `authenticated`, `sumdoor_api` and
+-- `sumdoor_jobs` hold nothing (the missing grant is the control). The `updated_at` trigger of
 -- `platform_settings` is attached in 09_realtime.sql: `util.set_updated_at()` is declared in
 -- 08_functions.sql, after this file, and 08's migration runs before this file's. The file ends with
 -- the TRUNCATE guard that 20261009110000_storage.sql attaches to storage.objects.
@@ -38,13 +38,13 @@ comment on column private.platform_admin.granted_by is
 alter table private.platform_admin enable row level security;
 alter table private.platform_admin force row level security;
 
--- Grants. Of the runtime roles only nech_service holds anything: the superadmin door
+-- Grants. Of the runtime roles only sumdoor_service holds anything: the superadmin door
 -- (`superadmin.admins.*`, B31) writes the table on a service transaction, and anon, authenticated,
--- nech_api and nech_jobs hold nothing. The only other grantee in the table's ACL is its owner,
+-- sumdoor_api and sumdoor_jobs hold nothing. The only other grantee in the table's ACL is its owner,
 -- postgres, which is how the owner-run bootstrap writes the first row; service_role holds no USAGE on
--- `private`. Default privileges already give nech_service this DML; the block states it.
-revoke all on table private.platform_admin from public, anon, authenticated, nech_jobs;
-grant select, insert, update, delete on table private.platform_admin to nech_service;
+-- `private`. Default privileges already give sumdoor_service this DML; the block states it.
+revoke all on table private.platform_admin from public, anon, authenticated, sumdoor_jobs;
+grant select, insert, update, delete on table private.platform_admin to sumdoor_service;
 
 -- Never self-granted. When the transaction names an acting User — `app.audit_actor_id`, which
 -- superAdminProcedure sets, or else the JWT subject — that User must already hold governance and may
@@ -52,16 +52,16 @@ grant select, insert, update, delete on table private.platform_admin to nech_ser
 -- no acting User is the bootstrap of the first Platform Admin and passes as written, `granted_by`
 -- null or a check-guarded other User, only when the session's role is the table's owner or a member
 -- of it, as a role with the SUPERUSER attribute is (seed locally; tooling/auth/mint-user.ts on an
--- owner connection on hosted, B04/S2b). nech_service, the only runtime role that holds INSERT or
+-- owner connection on hosted, B04/S2b). sumdoor_service, the only runtime role that holds INSERT or
 -- UPDATE here, is neither, so a service transaction that sets neither `app.audit_actor_id` nor a
 -- JWT subject is refused: it cannot mint or widen a Platform Admin (DS-110).
 -- The guard fires on INSERT and UPDATE only. A DELETE revokes and grants nothing, and it is not
--- guarded here: nech_service holds DELETE, and the row also goes by cascade when its User is erased,
+-- guarded here: sumdoor_service holds DELETE, and the row also goes by cascade when its User is erased,
 -- where a row trigger would fire as well. Who may revoke is for `superadmin.admins.*` (B31).
 -- The function is SECURITY DEFINER, so `current_user` is its owner whoever writes; the caller is the
 -- role the session took with SET [LOCAL] ROLE, which the `role` setting keeps inside the function,
 -- or `session_user` when that setting is `none`.
--- SECURITY DEFINER because nech_service has no USAGE on schema auth; EXECUTE is granted to no runtime
+-- SECURITY DEFINER because sumdoor_service has no USAGE on schema auth; EXECUTE is granted to no runtime
 -- role, because a trigger fires without it.
 create function private.guard_platform_admin()
 returns trigger
@@ -100,7 +100,7 @@ end;
 $$;
 
 comment on function private.guard_platform_admin() is
-  'BEFORE INSERT OR UPDATE on private.platform_admin: when the transaction names an acting User, refuses a self-grant and a grant by anyone but a governance Platform Admin, and stamps granted_by and granted_at with the acting admin; an INSERT or UPDATE that names no acting User passes as written only when the session''s role is the table''s owner or a member of it, the bootstrap of the first Platform Admin, and is refused for nech_service; a DELETE is not guarded (ADR 0009 D6; DS-110).';
+  'BEFORE INSERT OR UPDATE on private.platform_admin: when the transaction names an acting User, refuses a self-grant and a grant by anyone but a governance Platform Admin, and stamps granted_by and granted_at with the acting admin; an INSERT or UPDATE that names no acting User passes as written only when the session''s role is the table''s owner or a member of it, the bootstrap of the first Platform Admin, and is refused for sumdoor_service; a DELETE is not guarded (ADR 0009 D6; DS-110).';
 
 revoke all on function private.guard_platform_admin() from public;
 
@@ -164,11 +164,11 @@ comment on column private.platform_audit.at is
 alter table private.platform_audit enable row level security;
 alter table private.platform_audit force row level security;
 
--- Grants. nech_service reads the trail (the superadmin audit page) and writes it only through
+-- Grants. sumdoor_service reads the trail (the superadmin audit page) and writes it only through
 -- private.record_platform_operation(), so the default DML is narrowed to SELECT: no runtime role can
 -- INSERT, UPDATE, DELETE or TRUNCATE a row in its own name.
-revoke all on table private.platform_audit from public, anon, authenticated, nech_jobs, nech_service;
-grant select on table private.platform_audit to nech_service;
+revoke all on table private.platform_audit from public, anon, authenticated, sumdoor_jobs, sumdoor_service;
+grant select on table private.platform_audit to sumdoor_service;
 
 -- Append-only. No runtime role holds UPDATE, DELETE or TRUNCATE, so only a function owned by the
 -- table's owner can change a row, and this trigger admits exactly two such writers, each named by
@@ -223,7 +223,7 @@ create trigger platform_audit_no_truncate
 -- the transaction's `app.audit_actor_id`, never from an argument, and must hold the capability the
 -- door names; a write with no capability is a system write (the erasure saga, the owner-run
 -- bootstrap) and must carry no actor. The row's id is generated here and the insert returns nothing
--- (AGENTS.md §9). Of the runtime roles only nech_service executes it: every caller is a service rung
+-- (AGENTS.md §9). Of the runtime roles only sumdoor_service executes it: every caller is a service rung
 -- (DS-72).
 create function private.record_platform_operation(
   capability text,
@@ -277,7 +277,7 @@ comment on function private.record_platform_operation(text, text, text, text, uu
   'The single writer of private.platform_audit: records one superadmin write by the transaction''s app.audit_actor_id under a capability it holds, or one system write with no actor; returns the audit row id (ADR 0009 D6).';
 
 revoke all on function private.record_platform_operation(text, text, text, text, uuid, jsonb, jsonb, text) from public;
-grant execute on function private.record_platform_operation(text, text, text, text, uuid, jsonb, jsonb, text) to nech_service;
+grant execute on function private.record_platform_operation(text, text, text, text, uuid, jsonb, jsonb, text) to sumdoor_service;
 
 -- ── private.platform_settings ──────────────────────────────────────────────────────────────────────
 
@@ -292,7 +292,7 @@ create table private.platform_settings (
 );
 
 comment on table private.platform_settings is
-  'Keyed, non-secret platform facts: the Salt Edge Test-clock dates, the written Test extension (DZ-82), the Test-access record <provider>.test_access (DZ-84) and the Test Connection counter (ADR 0008 D3). Written only through superAdminProcedure and the erasure saga''s system write; authenticated and nech_jobs hold no grant and read it only through private.provider_access(provider) (B13/S2). retention: {"rules":[{"keep":"global","action":"delete"}],"export":false}';
+  'Keyed, non-secret platform facts: the Salt Edge Test-clock dates, the written Test extension (DZ-82), the Test-access record <provider>.test_access (DZ-84) and the Test Connection counter (ADR 0008 D3). Written only through superAdminProcedure and the erasure saga''s system write; authenticated and sumdoor_jobs hold no grant and read it only through private.provider_access(provider) (B13/S2). retention: {"rules":[{"keep":"global","action":"delete"}],"export":false}';
 comment on column private.platform_settings.key is
   'the fact''s name, <namespace>.<name>, such as saltedge.test_granted_at or <provider>.test_access';
 comment on column private.platform_settings.value is
@@ -305,12 +305,12 @@ comment on column private.platform_settings.updated_at is
 alter table private.platform_settings enable row level security;
 alter table private.platform_settings force row level security;
 
--- Grants. Of the runtime roles only nech_service holds anything: superAdminProcedure
+-- Grants. Of the runtime roles only sumdoor_service holds anything: superAdminProcedure
 -- (superadmin.settings.*, B16) and the erasure saga read and write the table on a service
--- transaction; authenticated and nech_jobs read it only through private.provider_access (B13/S2).
--- Default privileges already give nech_service this DML; the block states it.
-revoke all on table private.platform_settings from public, anon, authenticated, nech_jobs;
-grant select, insert, update, delete on table private.platform_settings to nech_service;
+-- transaction; authenticated and sumdoor_jobs read it only through private.provider_access (B13/S2).
+-- Default privileges already give sumdoor_service this DML; the block states it.
+revoke all on table private.platform_settings from public, anon, authenticated, sumdoor_jobs;
+grant select, insert, update, delete on table private.platform_settings to sumdoor_service;
 
 -- ── private.storage_no_truncate() ──────────────────────────────────────────────────────────────────
 

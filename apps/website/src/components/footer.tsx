@@ -1,4 +1,4 @@
-import { Wordmark } from "@nech/ui/brand";
+import { Wordmark } from "@sumdoor/ui/brand";
 import { CookielessNotice } from "./analytics/cookieless-notice";
 import { safeAppUrl } from "./analytics/posthog-config";
 
@@ -10,7 +10,7 @@ export function SiteFooter() {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-4">
             <Wordmark />
-            <span className="font-mono text-xs text-muted-foreground">nech.ai</span>
+            <span className="font-mono text-xs text-muted-foreground">sumdoor.com</span>
             <a
               href={appUrl}
               className="text-xs text-muted-foreground underline decoration-1 decoration-input underline-offset-3 hover:text-foreground hover:decoration-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"

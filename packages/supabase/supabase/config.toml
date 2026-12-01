@@ -2,14 +2,14 @@
 # https://supabase.com/docs/guides/local-development/cli/config
 # A string used to distinguish different Supabase projects on the same host. Defaults to the
 # working directory name when running `supabase init`.
-project_id = "nech"
+project_id = "sumdoor"
 
 [api]
 enabled = true
 # Port to use for the API URL.
 port = 54821
 # Schemas to expose in your API. Tables, views and stored procedures in this schema will get API
-# endpoints. Nech exposes no table schema (DS-75): the dashboard reaches data only through the doors
+# endpoints. Sumdoor exposes no table schema (DS-75): the dashboard reaches data only through the doors
 # (tRPC to the API) and uses supabase-js for Auth, signed URLs and Realtime only (AGENTS.md §6), so a
 # User cannot write `public` columns past a door's checks. `private` is never exposed (ADR 0009).
 # The hosted project's Data API setting matches it, with pg_graphql left off (B04).
@@ -165,11 +165,11 @@ max_indexes = 5
 enabled = true
 # The base URL of your website. Used as an allow-list for redirects and for constructing URLs used
 # in emails.
-site_url = "https://app.nech.localhost"
+site_url = "https://app.sumdoor.localhost"
 # The public URL that Auth serves on. Defaults to the API external URL with `/auth/v1` appended.
 # external_url = ""
 # A list of *exact* URLs that auth providers are permitted to redirect to post authentication.
-additional_redirect_urls = ["http://localhost:3501/**", "https://app.nech.localhost/**"]
+additional_redirect_urls = ["http://localhost:3501/**", "https://app.sumdoor.localhost/**"]
 # How long tokens are valid for, in seconds. Defaults to 3600 (1 hour), maximum 604,800 (1 week).
 jwt_expiry = 3600
 # JWT issuer URL. If not set, defaults to auth.external_url.
@@ -258,15 +258,15 @@ otp_expiry = 3600
 # content_path = "./supabase/templates/invite.html"
 
 [auth.email.template.magic_link]
-subject = "Your Nech sign-in code"
+subject = "Your Sumdoor sign-in code"
 content_path = "./supabase/templates/magic_link.html"
 
 [auth.email.template.email_change]
-subject = "Your code to change your Nech email address"
+subject = "Your code to change your Sumdoor email address"
 content_path = "./supabase/templates/email_change.html"
 
 [auth.email.template.reauthentication]
-subject = "Your Nech confirmation code"
+subject = "Your Sumdoor confirmation code"
 content_path = "./supabase/templates/reauthentication.html"
 
 # Uncomment to customize notification email template

@@ -111,14 +111,14 @@ test.describe("dashboard shell", { tag: "@lane:spine" }, () => {
       const pageA = await ctxA.newPage();
       const pageB = await ctxB.newPage();
       await signInWithLink(stack, pageA, mintedUser.email);
-      await signInWithLink(stack, pageB, "other@nech.localhost");
+      await signInWithLink(stack, pageB, "other@sumdoor.localhost");
 
       await pageA.getByTestId("user-menu-trigger").click();
       await expect(pageA.getByRole("menu").getByText(mintedUser.email)).toBeVisible();
-      await expect(pageA.getByText("other@nech.localhost")).toHaveCount(0);
+      await expect(pageA.getByText("other@sumdoor.localhost")).toHaveCount(0);
 
       await pageB.getByTestId("user-menu-trigger").click();
-      await expect(pageB.getByRole("menu").getByText("other@nech.localhost")).toBeVisible();
+      await expect(pageB.getByRole("menu").getByText("other@sumdoor.localhost")).toBeVisible();
       await expect(pageB.getByText(mintedUser.email)).toHaveCount(0);
     } finally {
       await ctxA.close();

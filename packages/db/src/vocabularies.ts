@@ -66,14 +66,14 @@ export const OAUTH_REGISTRATION_KINDS = vocabulary(
 );
 export type OAuthRegistrationKind = (typeof OAUTH_REGISTRATION_KINDS)[number];
 
-/** PKCE challenge methods Nech accepts: S256 only (ADR 0011). */
+/** PKCE challenge methods Sumdoor accepts: S256 only (ADR 0011). */
 export const OAUTH_CODE_CHALLENGE_METHODS = vocabulary(
   ["S256"],
   "private.oauth_codes.code_challenge_method",
 );
 export type OAuthCodeChallengeMethod = (typeof OAUTH_CODE_CHALLENGE_METHODS)[number];
 
-/** The Providers whose tokens Nech stores: a subset of the Provider vocabulary (B13; D26). */
+/** The Providers whose tokens Sumdoor stores: a subset of the Provider vocabulary (B13; D26). */
 export const CREDENTIAL_PROVIDERS = vocabulary(
   ["saltedge", "plaid"],
   "private.provider_credentials.provider",

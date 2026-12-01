@@ -10,4 +10,4 @@ comment on schema private is
 
 create schema if not exists util;
 comment on schema util is
-  'Pure helper functions with no table access, executable by authenticated, nech_service and nech_jobs, never anon (ADR 0009 D4; DS-72, DS-73).';
+  'Pure helper functions with no table access, executable by authenticated, sumdoor_service and sumdoor_jobs, never anon (ADR 0009 D4; DS-72, DS-73).';

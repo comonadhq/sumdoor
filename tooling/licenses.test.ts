@@ -114,7 +114,7 @@ const installedDir = (pkg: Pkg) => {
 };
 
 function makeTree(tree: Tree): string {
-  const root = tempDir("nech-licences-");
+  const root = tempDir("sumdoor-licences-");
   const put = putIn(root);
   const edges = (keep: (pkg: Pkg) => boolean) =>
     Object.fromEntries(
@@ -125,14 +125,14 @@ function makeTree(tree: Tree): string {
     workspaces: {
       "": { name: "fixture-root" },
       "apps/web": {
-        name: "@nech/web",
+        name: "@sumdoor/web",
         dependencies: edges((pkg) => (pkg.dep ?? "prod") === "prod" && !pkg.os),
         devDependencies: edges((pkg) => pkg.dep === "dev"),
         optionalDependencies: edges((pkg) => pkg.os !== undefined && pkg.dep !== "none"),
       },
     },
     packages: {
-      "@nech/web": ["@nech/web@workspace:apps/web"],
+      "@sumdoor/web": ["@sumdoor/web@workspace:apps/web"],
       ...Object.fromEntries(
         tree.packages.map((pkg) => {
           const ident = `${pkg.name}@${pkg.spec ?? versionOf(pkg)}`;
@@ -270,7 +270,7 @@ describe("the real tree", () => {
   // well under a second, plus the few lock-pinned tarballs no Bun platform installs.
   test("`bun tooling/licenses.ts --check` is clean, judging every bun.lock entry on an all-platform install", () => {
     expect(entries.some((entry) => isPlatformSpecific(entry.meta))).toBe(true);
-    // Nech's own packages (workspaces, the sharp stub under tooling/stubs/) are not judged.
+    // Sumdoor's own packages (workspaces, the sharp stub under tooling/stubs/) are not judged.
     expect(entries.some(isOwnStub)).toBe(true);
     const ids = new Set(
       entries
@@ -302,7 +302,7 @@ describe("the real tree", () => {
   }, 300_000);
 
   // The lock-pinned tarballs no Bun platform installs are read once, then from
-  // node_modules/.cache/nech-licenses: the second install below makes no request at all.
+  // node_modules/.cache/sumdoor-licenses: the second install below makes no request at all.
   test("a second all-platform install, its tarball cache warm, makes no request", async () => {
     let requests = 0;
     const fetcher: Fetcher = (url, init) => {
@@ -328,7 +328,7 @@ describe("the real tree", () => {
   }, 300_000);
 
   test("the all-platform install stages bun.lock, every workspace manifest and the in-repo sources", () => {
-    const staged = stageInstall(REPO_ROOT, tempDir("nech-licences-stage-"));
+    const staged = stageInstall(REPO_ROOT, tempDir("sumdoor-licences-stage-"));
     expect(staged).toContain("bun.lock");
     expect(staged).toContain("package.json");
     for (const path of lock.workspaces.keys()) {
@@ -687,17 +687,17 @@ describe("bun.lock", () => {
     expect(keySegments("a/@s/b/c")).toEqual(["a", "@s/b", "c"]);
   });
 
-  test("shipped keys follow production edges with nested resolution, through Nech packages", () => {
+  test("shipped keys follow production edges with nested resolution, through Sumdoor packages", () => {
     const lock = parseLockfile(`{
       "lockfileVersion": 1,
       "workspaces": {
-        "": { "name": "nech", "devDependencies": { "tool": "1" } },
-        "apps/web": { "name": "@nech/web", "dependencies": { "@nech/ui": "workspace:*", "a": "1" }, "devDependencies": { "tool": "1" } },
-        "packages/ui": { "name": "@nech/ui", "dependencies": { "b": "1" } },
+        "": { "name": "sumdoor", "devDependencies": { "tool": "1" } },
+        "apps/web": { "name": "@sumdoor/web", "dependencies": { "@sumdoor/ui": "workspace:*", "a": "1" }, "devDependencies": { "tool": "1" } },
+        "packages/ui": { "name": "@sumdoor/ui", "dependencies": { "b": "1" } },
       },
       "packages": {
-        "@nech/ui": ["@nech/ui@workspace:packages/ui"],
-        "@nech/web": ["@nech/web@workspace:apps/web"],
+        "@sumdoor/ui": ["@sumdoor/ui@workspace:packages/ui"],
+        "@sumdoor/web": ["@sumdoor/web@workspace:apps/web"],
         "a": ["a@1.0.0", "", { "dependencies": { "c": "2" }, "optionalDependencies": { "bin": "1" } }, "sha"],
         "a/c": ["c@2.0.0", "", {}, "sha"],
         "b": ["b@1.0.0", "", { "peerDependencies": { "absent": "1" } }, "sha"],
@@ -714,15 +714,15 @@ describe("bun.lock", () => {
   test("only apps/* workspaces root the walk, and a production edge that resolves to nothing is reported", () => {
     const lock = parseLockfile(`{
       "workspaces": {
-        "": { "name": "nech", "dependencies": { "root-dep": "1" } },
-        "apps/web": { "name": "@nech/web", "dependencies": { "a": "1", "missing": "1" } },
-        "packages/x": { "name": "@nech/x", "dependencies": { "p": "1" } },
-        "tooling": { "name": "@nech/tooling", "dependencies": { "t": "1" } },
+        "": { "name": "sumdoor", "dependencies": { "root-dep": "1" } },
+        "apps/web": { "name": "@sumdoor/web", "dependencies": { "a": "1", "missing": "1" } },
+        "packages/x": { "name": "@sumdoor/x", "dependencies": { "p": "1" } },
+        "tooling": { "name": "@sumdoor/tooling", "dependencies": { "t": "1" } },
       },
       "packages": {
-        "@nech/tooling": ["@nech/tooling@workspace:tooling"],
-        "@nech/web": ["@nech/web@workspace:apps/web"],
-        "@nech/x": ["@nech/x@workspace:packages/x"],
+        "@sumdoor/tooling": ["@sumdoor/tooling@workspace:tooling"],
+        "@sumdoor/web": ["@sumdoor/web@workspace:apps/web"],
+        "@sumdoor/x": ["@sumdoor/x@workspace:packages/x"],
         "a": ["a@1.0.0", "", {}, "sha"],
         "p": ["p@1.0.0", "", {}, "sha"],
         "root-dep": ["root-dep@1.0.0", "", {}, "sha"],
@@ -796,7 +796,7 @@ describe("bun.lock", () => {
   });
 
   // B01 open question 5: matched by resolution, never by name.
-  test("Nech's own stub is a file: source under tooling/stubs/, whatever its name", () => {
+  test("Sumdoor's own stub is a file: source under tooling/stubs/, whatever its name", () => {
     const entry = (name: string, version: string): LockEntry => ({
       key: name,
       name,
@@ -1029,7 +1029,8 @@ describe("planted controls", () => {
   });
 
   test("a source URL's credentials reach neither a FAIL line nor the table", async () => {
-    const spec = "https://nech-user:s3cret@example.invalid/fixture-url-1.0.0.tgz?_authToken=s3cret";
+    const spec =
+      "https://sumdoor-user:s3cret@example.invalid/fixture-url-1.0.0.tgz?_authToken=s3cret";
     const url: Pkg = { name: "fixture-url", spec, installed: false };
     const { root, code, output } = await check({ packages: [...base, url] });
     expect(output).toContain(
@@ -1040,7 +1041,7 @@ describe("planted controls", () => {
     expect(table).toMatch(/fixture-url\s+https:\/\/\*\*\*@example\.invalid\/\S+\s+unknown/);
     for (const text of [output, table]) {
       expect(text).not.toContain("s3cret");
-      expect(text).not.toContain("nech-user");
+      expect(text).not.toContain("sumdoor-user");
     }
   });
 
@@ -1209,7 +1210,7 @@ describe("the shipped walk (NOTICE.md §2.2)", () => {
     {
       name: "fixture-image",
       spec,
-      manifestName: "@nech/fixture-image-stub",
+      manifestName: "@sumdoor/fixture-image-stub",
       license,
       meta: { dependencies: { "fixture-stub-dep": "1.0.0" } },
     },
@@ -1218,7 +1219,7 @@ describe("the shipped walk (NOTICE.md §2.2)", () => {
   const STUB = "file:./tooling/stubs/fixture-image";
   const VENDOR = "file:./vendor/fixture-image";
 
-  test("a file: source under tooling/stubs/ is Nech's own: walked through, never judged or counted", async () => {
+  test("a file: source under tooling/stubs/ is Sumdoor's own: walked through, never judged or counted", async () => {
     const own = await check({ packages: stub(STUB, "UNLICENSED") });
     expect(own.output).toContain("licenses: clean — 2 packages judged");
     expect(own.code).toBe(0);
@@ -1229,7 +1230,7 @@ describe("the shipped walk (NOTICE.md §2.2)", () => {
     expect(section).not.toContain("UNLICENSED");
     const table = (await run(own.root, [])).output;
     expect(table).not.toContain("fixture-image");
-    expect(table).toContain("2 of Nech's own packages skipped");
+    expect(table).toContain("2 of Sumdoor's own packages skipped");
   });
 
   test("a file: source outside tooling/stubs/ is judged and counted like any dependency", async () => {
@@ -1252,7 +1253,7 @@ describe("the shipped walk (NOTICE.md §2.2)", () => {
     expect(mpl.code).toBe(1);
   });
 
-  test("a registry package named like the stub is judged: the name never makes it Nech's", async () => {
+  test("a registry package named like the stub is judged: the name never makes it Sumdoor's", async () => {
     const registry = await check({
       packages: [{ name: "sharp", license: "UNLICENSED" }, ...base],
     });
@@ -1269,7 +1270,7 @@ describe("git, tarball and in-repo sources (real Bun installs, offline)", () => 
   // store directory name, one from a tarball inside the repository and one from an in-repo
   // directory; each declares `licence`.
   function sources(licence: string, linker: "isolated" | "hoisted"): string {
-    const root = tempDir("nech-licences-src-");
+    const root = tempDir("sumdoor-licences-src-");
     const put = putIn(root);
     const manifest = (name: string, version: string) =>
       JSON.stringify({ name, version, license: licence });
@@ -1292,7 +1293,7 @@ describe("git, tarball and in-repo sources (real Bun installs, offline)", () => 
     put(
       "apps/web/package.json",
       JSON.stringify({
-        name: "@nech/web",
+        name: "@sumdoor/web",
         dependencies: {
           "fixture-git": `git+file://${repo}`,
           "fixture-tarball": "../../vendor/fixture-tarball-1.2.3.tgz",
@@ -1329,7 +1330,7 @@ describe("git, tarball and in-repo sources (real Bun installs, offline)", () => 
 
   test("the all-platform install stages the in-repo sources and judges every entry", async () => {
     const root = sources("MIT", "isolated");
-    expect(stageInstall(root, tempDir("nech-licences-stage-"))).toEqual([
+    expect(stageInstall(root, tempDir("sumdoor-licences-stage-"))).toEqual([
       "apps/web/package.json",
       "bun.lock",
       "package.json",
@@ -1351,7 +1352,7 @@ describe("the all-platform install's flags (real Bun installs, offline)", () => 
   // One in-repo source, installed once so bun.lock exists; each test then changes what the
   // all-platform install stages from it.
   function fixture() {
-    const root = tempDir("nech-licences-flags-");
+    const root = tempDir("sumdoor-licences-flags-");
     const put = putIn(root);
     const manifest = (name: string) => JSON.stringify({ name, version: "0.1.0", license: "MIT" });
     put("vendor/fixture-local/package.json", manifest("fixture-local"));
@@ -1361,7 +1362,7 @@ describe("the all-platform install's flags (real Bun installs, offline)", () => 
       JSON.stringify({ name: "fixture-root", private: true, workspaces: ["apps/*"] }),
     );
     const web = (deps: Record<string, string>) =>
-      put("apps/web/package.json", JSON.stringify({ name: "@nech/web", dependencies: deps }));
+      put("apps/web/package.json", JSON.stringify({ name: "@sumdoor/web", dependencies: deps }));
     web({ "fixture-local": "file:../../vendor/fixture-local" });
     put("NOTICE.md", `### 2.2 Dependency licences (generated)\n\n${BEGIN_MARKER}\n${END_MARKER}\n`);
     bun(root, ["install", "--ignore-scripts"]);
@@ -1370,7 +1371,7 @@ describe("the all-platform install's flags (real Bun installs, offline)", () => 
 
   test("--ignore-scripts: a lifecycle script in the staged manifests never runs", async () => {
     const { root, put } = fixture();
-    const marker = join(tempDir("nech-licences-marker-"), "ran");
+    const marker = join(tempDir("sumdoor-licences-marker-"), "ran");
     const scripts = { postinstall: `touch ${marker}` };
     put(
       "package.json",
@@ -1486,7 +1487,7 @@ describe("one git source at two commits (real Bun installs, offline)", () => {
   // both store names to the same prefix, so only its hash of the whole version part, or the
   // `.bun-tag` it writes, tells the two directories apart.
   function twoCommits(licences: [string, string], linker: "isolated" | "hoisted") {
-    const root = tempDir("nech-licences-commits-");
+    const root = tempDir("sumdoor-licences-commits-");
     const put = putIn(root);
     const { repo, commits } = gitSource(root, licences);
     const [first = "", second = ""] = commits;
@@ -1499,7 +1500,7 @@ describe("one git source at two commits (real Bun installs, offline)", () => {
       ["api", second],
     ]) {
       const dependencies = { "fixture-git": `git+file://${repo}#${at}` };
-      put(`apps/${app}/package.json`, JSON.stringify({ name: `@nech/${app}`, dependencies }));
+      put(`apps/${app}/package.json`, JSON.stringify({ name: `@sumdoor/${app}`, dependencies }));
     }
     put("NOTICE.md", `### 2.2 Dependency licences (generated)\n\n${BEGIN_MARKER}\n${END_MARKER}\n`);
     bun(root, ["install", `--linker=${linker}`, "--ignore-scripts"]);
@@ -1533,7 +1534,7 @@ describe("one git source at two commits (real Bun installs, offline)", () => {
   }
 
   test("a hook's GIT_DIR, GIT_WORK_TREE and GIT_INDEX_FILE reach neither the fixtures' git nor the all-platform install", async () => {
-    const decoy = tempDir("nech-licences-decoy-");
+    const decoy = tempDir("sumdoor-licences-decoy-");
     const hook: Record<string, string> = {
       GIT_DIR: join(decoy, "repo.git"),
       GIT_WORK_TREE: join(decoy, "tree"),
@@ -1545,7 +1546,7 @@ describe("one git source at two commits (real Bun installs, offline)", () => {
     try {
       const { root, second } = twoCommits(["MIT", "GPL-3.0-only"], "isolated");
       // A cold Bun cache, so the all-platform install clones the source with git itself.
-      process.env.BUN_INSTALL_CACHE_DIR = tempDir("nech-licences-bun-cache-");
+      process.env.BUN_INSTALL_CACHE_DIR = tempDir("sumdoor-licences-bun-cache-");
       const all = await run(root, ["--check"], policy(), installAllPlatforms);
       expect(all.output).toContain(`#${second}: GPL-3.0-only`);
       expect(readdirSync(decoy)).toEqual([]);
@@ -1560,7 +1561,7 @@ describe("one git source at two commits (real Bun installs, offline)", () => {
 
 describe("staging the all-platform install", () => {
   test("only what bun install reads is copied; a source outside the repository throws", () => {
-    const root = tempDir("nech-licences-stage-src-");
+    const root = tempDir("sumdoor-licences-stage-src-");
     const put = putIn(root);
     put(
       "package.json",
@@ -1585,7 +1586,7 @@ describe("staging the all-platform install", () => {
     put("vendor/v/package.json", "{}");
     put("patches/z@1.0.0.patch", "");
     put("README.md", "not staged\n");
-    const dest = tempDir("nech-licences-stage-dest-");
+    const dest = tempDir("sumdoor-licences-stage-dest-");
     expect(stageInstall(root, dest)).toEqual([
       "apps/web/package.json",
       "bun.lock",
@@ -1602,7 +1603,7 @@ describe("staging the all-platform install", () => {
     ).toThrow();
     expect(() => readFileSync(join(dest, "apps/web/src/index.ts"))).toThrow();
     put("apps/web/package.json", JSON.stringify({ dependencies: { v: "file:../../../outside" } }));
-    expect(() => stageInstall(root, tempDir("nech-licences-stage-dest-"))).toThrow(
+    expect(() => stageInstall(root, tempDir("sumdoor-licences-stage-dest-"))).toThrow(
       "installs from outside the repository",
     );
   });
@@ -1724,7 +1725,7 @@ describe("lock-pinned tarballs", () => {
       },
     });
     try {
-      const cacheDir = tarballCacheDir(tempDir("nech-licences-cache-"));
+      const cacheDir = tarballCacheDir(tempDir("sumdoor-licences-cache-"));
       const integrity = `sha512-${createHash("sha512").update(gz).digest("base64")}`;
       const cacheFile = `${createHash("sha512").update(gz).digest("hex")}.json`;
       const entry: LockEntry = {
@@ -1770,7 +1771,7 @@ describe("lock-pinned tarballs", () => {
     });
     const gone = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response() });
     gone.stop(true);
-    const withSecret = (url: URL) => url.href.replace("://", "://nech-user:s3cret-token@");
+    const withSecret = (url: URL) => url.href.replace("://", "://sumdoor-user:s3cret-token@");
     try {
       const env = { NPM_CONFIG_REGISTRY: withSecret(server.url) };
       const refused = { NPM_CONFIG_REGISTRY: withSecret(gone.url) };
@@ -1798,7 +1799,7 @@ describe("lock-pinned tarballs", () => {
         expect(failure).toContain(reason);
         expect(failure).toContain("://***@127.0.0.1:");
         expect(failure).not.toContain("s3cret");
-        expect(failure).not.toContain("nech-user");
+        expect(failure).not.toContain("sumdoor-user");
       }
     } finally {
       server.stop(true);
@@ -1806,7 +1807,7 @@ describe("lock-pinned tarballs", () => {
   });
 
   test("credentials are redacted from every URL form a message can carry; nothing else changes", () => {
-    expect(redactUrls("GET https://nech-user:s3cret@r.invalid/x/-/x-1.0.0.tgz: HTTP 401")).toBe(
+    expect(redactUrls("GET https://sumdoor-user:s3cret@r.invalid/x/-/x-1.0.0.tgz: HTTP 401")).toBe(
       "GET https://***@r.invalid/x/-/x-1.0.0.tgz: HTTP 401",
     );
     expect(redactUrls("x@git+https://s3cret@github.com/o/r.git#0123")).toBe(

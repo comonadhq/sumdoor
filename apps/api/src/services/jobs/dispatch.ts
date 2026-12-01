@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
-import type { Database } from "@nech/db";
+import type { Database } from "@sumdoor/db";
 import {
   assertAllChildrenSucceeded,
   type BackendRunPoller,
@@ -17,7 +17,7 @@ import {
   type TriggerReceipt,
   type TriggerSender,
   triggerChildrenAndWaitOnTrigger,
-} from "@nech/jobs";
+} from "@sumdoor/jobs";
 import { doorError } from "../../api/errors";
 import type { OnAfterCommit } from "../../trpc/init";
 import {

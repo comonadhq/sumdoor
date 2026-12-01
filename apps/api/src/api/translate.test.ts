@@ -162,7 +162,7 @@ describe("openApiDocument", () => {
         get: {
           operationId: "things.get",
           summary: "Get a thing",
-          "x-nech-scope": "profile.read",
+          "x-sumdoor-scope": "profile.read",
           parameters: byId,
           responses: {
             "200": {
@@ -184,7 +184,7 @@ describe("openApiDocument", () => {
         patch: {
           operationId: "things.rename",
           summary: "Rename a thing",
-          "x-nech-scope": "profile.write",
+          "x-sumdoor-scope": "profile.write",
           parameters: byId,
           requestBody: {
             required: true,

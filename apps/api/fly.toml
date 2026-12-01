@@ -1,4 +1,4 @@
-app = "nech-api"
+app = "sumdoor-api"
 primary_region = "lhr"
 
 [build]
@@ -7,8 +7,8 @@ primary_region = "lhr"
 [env]
   NODE_ENV = "production"
   PORT = "3502"
-  NECH_API_URL = "https://api.nech.ai"
-  NECH_APP_URL = "https://app.nech.ai"
+  SUMDOOR_API_URL = "https://api.sumdoor.com"
+  SUMDOOR_APP_URL = "https://app.sumdoor.com"
 
 [processes]
   web = "bun apps/api/src/index.ts"

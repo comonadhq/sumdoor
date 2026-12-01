@@ -8,7 +8,7 @@ set search_path = extensions, public;
 -- The acting roles below call pgTAP as themselves: its functions belong to supabase_admin and stay
 -- executable by PUBLIC.
 -- The owner may administer the runtime roles but not act as them (PostgreSQL 16+; AGENTS.md §9).
-grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
+grant sumdoor_api, sumdoor_service, sumdoor_jobs to postgres with set true, inherit false;
 
 select plan(39);
 
@@ -43,23 +43,23 @@ select is_empty(
 -- EXECUTE: exactly the roles that need each helper (DS-73).
 create function pg_temp.executors(fn regprocedure) returns text[] language sql as $$
   select coalesce(array_agg(r order by r), '{}')
-  from unnest(array['anon','authenticated','nech_api','nech_service','nech_jobs']) r
+  from unnest(array['anon','authenticated','sumdoor_api','sumdoor_service','sumdoor_jobs']) r
   where has_function_privilege(r, fn, 'EXECUTE')
 $$;
 select is(pg_temp.executors('private.space_ids_for_user()'), array['authenticated'],
   'space_ids_for_user: EXECUTE to authenticated only');
 select is(pg_temp.executors('private.owns_space(uuid)'), array['authenticated'],
   'owns_space: EXECUTE to authenticated only');
-select is(pg_temp.executors('private.is_platform_admin()'), array['authenticated', 'nech_service'],
-  'is_platform_admin: EXECUTE to authenticated and nech_service');
-select is(pg_temp.executors('private.has_platform_capability(text)'), array['authenticated', 'nech_service'],
-  'has_platform_capability: EXECUTE to authenticated and nech_service');
-select is(pg_temp.executors('private.is_aal2()'), array['authenticated', 'nech_service'],
-  'is_aal2: EXECUTE to authenticated and nech_service');
+select is(pg_temp.executors('private.is_platform_admin()'), array['authenticated', 'sumdoor_service'],
+  'is_platform_admin: EXECUTE to authenticated and sumdoor_service');
+select is(pg_temp.executors('private.has_platform_capability(text)'), array['authenticated', 'sumdoor_service'],
+  'has_platform_capability: EXECUTE to authenticated and sumdoor_service');
+select is(pg_temp.executors('private.is_aal2()'), array['authenticated', 'sumdoor_service'],
+  'is_aal2: EXECUTE to authenticated and sumdoor_service');
 
 insert into auth.users (id, email) values
-  ('11111111-1111-4111-8111-111111111111', 'helpers-owner@test.nech.localhost'),
-  ('22222222-2222-4222-8222-222222222222', 'helpers-other@test.nech.localhost');
+  ('11111111-1111-4111-8111-111111111111', 'helpers-owner@test.sumdoor.localhost'),
+  ('22222222-2222-4222-8222-222222222222', 'helpers-other@test.sumdoor.localhost');
 
 -- The policy template every later Space table copies (ADR 0004 D3), on a probe table.
 create table public.helpers_probe (space_id uuid not null references public.spaces (id), note text);
@@ -139,9 +139,9 @@ set local role anon;
 select throws_ok('select private.space_ids_for_user()', '42501', null,
   'anon cannot call space_ids_for_user');
 reset role;
-set local role nech_jobs;
+set local role sumdoor_jobs;
 select throws_ok($$ select private.owns_space('00000000-0000-4000-8000-0000000000ff') $$, '42501', null,
-  'nech_jobs cannot call owns_space');
+  'sumdoor_jobs cannot call owns_space');
 reset role;
 
 -- The Platform Admin helpers, over private.platform_admin (06_private_platform.sql). The claims name
@@ -161,11 +161,11 @@ select throws_ok($$ select private.has_platform_capability(null) $$, '22023', nu
   'a null capability raises 22023 too');
 reset role;
 
--- superAdminProcedure checks the same helpers inside its service transaction, as nech_service, which
+-- superAdminProcedure checks the same helpers inside its service transaction, as sumdoor_service, which
 -- has no USAGE on schema auth: the SECURITY DEFINER bodies still resolve auth.uid() and auth.jwt().
-set local role nech_service;
+set local role sumdoor_service;
 select ok(private.is_platform_admin() and private.is_aal2(),
-  'nech_service on a service transaction reads is_platform_admin and is_aal2');
+  'sumdoor_service on a service transaction reads is_platform_admin and is_aal2');
 reset role;
 
 select set_config('request.jwt.claims',

@@ -18,7 +18,7 @@ import { appPorts, DEFAULT_APP_BASE, DEFAULT_PROJECT_ID } from "../stack/lanes";
 const REPO = resolve(import.meta.dir, "../..");
 const SCRIPT = "tooling/scripts/dev-bootstrap.sh";
 const SIGN_IN_LINK = "tooling/auth/sign-in-link.ts";
-const OWNER = "owner@nech.localhost";
+const OWNER = "owner@sumdoor.localhost";
 const SYSTEM_TOOLS = [
   "bash",
   "sh",
@@ -37,7 +37,7 @@ const PORTS = appPorts(DEFAULT_APP_BASE);
 
 const status = (supabase: string) =>
   [
-    "Stopped services: [supabase_imgproxy_nech supabase_pooler_nech]",
+    "Stopped services: [supabase_imgproxy_sumdoor supabase_pooler_sumdoor]",
     `API_URL="${supabase}"`,
     'DB_URL="postgresql://postgres:postgres@127.0.0.1:59922/postgres"',
     'STUDIO_URL="http://127.0.0.1:59923"',
@@ -105,8 +105,8 @@ const urlMap = (supabase: string, tokenHash: string) =>
 const bootstrapEnv = (supabase: string) =>
   [
     "PORT=3502",
-    "DATABASE_URL=postgresql://nech_api:nech_api@127.0.0.1:54822/postgres",
-    "NECH_CORS_ORIGINS=",
+    "DATABASE_URL=postgresql://sumdoor_api:sumdoor_api@127.0.0.1:54822/postgres",
+    "SUMDOOR_CORS_ORIGINS=",
     `SUPABASE_URL=${supabase}`,
     `NEXT_PUBLIC_SUPABASE_URL=${supabase}`,
     "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_fixture",
@@ -406,9 +406,9 @@ describe("bun run dev-bootstrap", () => {
     ],
     [
       "a .env that a lane stack rendered",
-      ({ repo }) => writeFileSync(join(repo.root, ".env"), "NECH_STACK_LANE=a\nPORT=3512\n"),
+      ({ repo }) => writeFileSync(join(repo.root, ".env"), "SUMDOOR_STACK_LANE=a\nPORT=3512\n"),
       ({ repo }) => rmSync(join(repo.root, ".env")),
-      ".env belongs to lane a (NECH_STACK_LANE=a), and dev-bootstrap runs only the shared default stack; move .env aside first",
+      ".env belongs to lane a (SUMDOOR_STACK_LANE=a), and dev-bootstrap runs only the shared default stack; move .env aside first",
     ],
     [
       "a linked git worktree",

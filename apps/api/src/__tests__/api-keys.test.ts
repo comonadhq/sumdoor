@@ -133,8 +133,8 @@ describe("developer.* Doors, API keys, OAuth client revocation, and persona isol
 
     createdKeyIds.push(parsed.key.id);
 
-    expect(parsed.secret.startsWith("nech_pat_")).toBe(true);
-    expect(parsed.key.prefix).toBe("nech_pat_");
+    expect(parsed.secret.startsWith("sumdoor_pat_")).toBe(true);
+    expect(parsed.key.prefix).toBe("sumdoor_pat_");
     expect(parsed.key.hint).toBe(parsed.secret.slice(-4));
     expect(parsed.key.scopes).toContain("profile.read");
     expect(parsed.key.scopes).not.toContain("profile.write");
@@ -148,7 +148,7 @@ describe("developer.* Doors, API keys, OAuth client revocation, and persona isol
     );
     expect(dbRow).toEqual({
       hash: expectedHash,
-      prefix: "nech_pat_",
+      prefix: "sumdoor_pat_",
       hint: parsed.secret.slice(-4),
       name: "B05/S6 read key",
       disabled_tools: ["profile_options"],
@@ -352,10 +352,10 @@ describe("developer.* Doors, API keys, OAuth client revocation, and persona isol
     const ownerAal2Jwt = await jwks.sign(OWNER_ID, "aal2");
     const adminAal2Jwt = await jwks.sign(ADMIN_ID, "aal2");
 
-    const clientId = `nech_client_s6_${crypto.randomUUID().slice(0, 8)}`;
+    const clientId = `sumdoor_client_s6_${crypto.randomUUID().slice(0, 8)}`;
     createdClientIds.push(clientId);
-    const rawAccess = `nech_at_s6_${crypto.randomUUID().replace(/-/g, "")}`;
-    const rawRefresh = `nech_rt_s6_${crypto.randomUUID().replace(/-/g, "")}`;
+    const rawAccess = `sumdoor_at_s6_${crypto.randomUUID().replace(/-/g, "")}`;
+    const rawRefresh = `sumdoor_rt_s6_${crypto.randomUUID().replace(/-/g, "")}`;
     const tokenHash = createHash("sha256").update(rawAccess).digest("hex");
     const refreshHash = createHash("sha256").update(rawRefresh).digest("hex");
 

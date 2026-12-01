@@ -38,7 +38,7 @@ describe("createDatabase", () => {
     ["not a URL", "127.0.0.1:56722", "DATABASE_URL is not a postgresql:// or postgres:// URL"],
     [
       "another scheme, its password kept out of the message",
-      "mysql://nech_api:hunter2@127.0.0.1:3306/postgres",
+      "mysql://sumdoor_api:hunter2@127.0.0.1:3306/postgres",
       "DATABASE_URL is not a postgresql:// or postgres:// URL",
     ],
   ])("refuses a DATABASE_URL that is %s", (_case, raw, message) => {
@@ -96,26 +96,26 @@ describe("createDatabase", () => {
     expect(loadBundledSupabaseCa()).toBe(certOnDisk);
 
     const verifyFull = resolveDatabaseSsl(
-      "postgresql://nech_api:pw@db.example.supabase.co:5432/postgres?sslmode=verify-full",
+      "postgresql://sumdoor_api:pw@db.example.supabase.co:5432/postgres?sslmode=verify-full",
     );
     expect(verifyFull).toEqual({ ca: certOnDisk, rejectUnauthorized: true });
 
     const verifyCa = resolveDatabaseSsl(
-      "postgresql://nech_api:pw@db.example.supabase.co:5432/postgres?sslmode=verify-ca",
+      "postgresql://sumdoor_api:pw@db.example.supabase.co:5432/postgres?sslmode=verify-ca",
     );
     expect(verifyCa).toEqual({ ca: certOnDisk, rejectUnauthorized: true });
 
     expect(
       resolveDatabaseSsl(
-        "postgresql://nech_api:pw@db.example.supabase.co:5432/postgres?sslmode=require",
+        "postgresql://sumdoor_api:pw@db.example.supabase.co:5432/postgres?sslmode=require",
       ),
     ).toBe("require");
     expect(
-      resolveDatabaseSsl("postgresql://nech_api:nech_api@127.0.0.1:54822/postgres"),
+      resolveDatabaseSsl("postgresql://sumdoor_api:sumdoor_api@127.0.0.1:54822/postgres"),
     ).toBeUndefined();
 
     const custom = resolveDatabaseSsl(
-      "postgresql://nech_api:pw@db.example.supabase.co:5432/postgres?sslmode=verify-full",
+      "postgresql://sumdoor_api:pw@db.example.supabase.co:5432/postgres?sslmode=verify-full",
       "-----BEGIN CERTIFICATE-----\nTEST\n-----END CERTIFICATE-----\n",
     );
     expect(custom).toEqual({
@@ -126,7 +126,7 @@ describe("createDatabase", () => {
     expect(
       thrownMessage(() =>
         resolveDatabaseSsl(
-          "postgresql://nech_api:pw@db.example.supabase.co:5432/postgres?sslmode=verify-full",
+          "postgresql://sumdoor_api:pw@db.example.supabase.co:5432/postgres?sslmode=verify-full",
           "   ",
         ),
       ),
@@ -134,7 +134,7 @@ describe("createDatabase", () => {
     expect(
       thrownMessage(() =>
         resolveDatabaseSsl(
-          "postgresql://nech_api:pw@db.example.supabase.co:5432/postgres?sslmode=disable",
+          "postgresql://sumdoor_api:pw@db.example.supabase.co:5432/postgres?sslmode=disable",
           certOnDisk,
         ),
       ),
@@ -142,14 +142,14 @@ describe("createDatabase", () => {
     expect(
       thrownMessage(() =>
         resolveDatabaseSsl(
-          "postgresql://nech_api:pw@db.example.supabase.co:5432/postgres?sslmode=bogus",
+          "postgresql://sumdoor_api:pw@db.example.supabase.co:5432/postgres?sslmode=bogus",
         ),
       ),
     ).toBe('createDatabase: unsupported sslmode "bogus"');
     expect(
       thrownMessage(() =>
         resolveDatabaseSsl(
-          "postgresql://nech_api:pw@db.example.supabase.co:5432/postgres?sslmode=verify-full&sslrootcert=/etc/ca.pem",
+          "postgresql://sumdoor_api:pw@db.example.supabase.co:5432/postgres?sslmode=verify-full&sslrootcert=/etc/ca.pem",
         ),
       ),
     ).toBe(
@@ -158,13 +158,13 @@ describe("createDatabase", () => {
     expect(
       thrownMessage(() =>
         resolveDatabaseSsl(
-          "postgresql://nech_api:pw@db.example.supabase.co:5432/postgres?sslmode=verify-full&ssl=require",
+          "postgresql://sumdoor_api:pw@db.example.supabase.co:5432/postgres?sslmode=verify-full&ssl=require",
         ),
       ),
     ).toBe("createDatabase: conflicting ssl and sslmode query parameters");
     expect(
       resolveDatabaseSsl(
-        "postgresql://nech_api:pw@db.example.supabase.co:5432/postgres?ssl=verify-full",
+        "postgresql://sumdoor_api:pw@db.example.supabase.co:5432/postgres?ssl=verify-full",
       ),
     ).toEqual({ ca: certOnDisk, rejectUnauthorized: true });
 

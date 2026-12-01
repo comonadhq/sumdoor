@@ -9,7 +9,7 @@ assignees: ''
 <!--
 What: the review that clears one `(country, provider)` route for new bank Connections. Why: a `provider_routes`
 row is enabled only when this issue records gates a–h (DZ-78); the row's `legal_review_ref` names this issue as
-`nech-ai/nech#<n>` (CHECK `^nech-ai/nech#[1-9][0-9]*$`), and only one route per country is enabled. How: fill the
+`comonadhq/sumdoor#<n>` (CHECK `^comonadhq/sumdoor#[1-9][0-9]*$`), and only one route per country is enabled. How: fill the
 fields, tick each gate with a link to its evidence, then close the issue; the PR that flips the row runs
 `provider_routes_set` (superadmin, scope `markets.admin`, confirm token, B32/S1b) and cites this issue (REVIEW.md §2.1).
 

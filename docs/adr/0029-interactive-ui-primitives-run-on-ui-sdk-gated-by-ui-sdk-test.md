@@ -1,16 +1,16 @@
-# 0029 — Every interactive UI primitive runs on UI SDK (`@ui-sdk/react` and `@ui-sdk/core`), styled on Nech's tokens and gated by `ui-sdk.test.ts`
+# 0029 — Every interactive UI primitive runs on UI SDK (`@ui-sdk/react` and `@ui-sdk/core`), styled on Sumdoor's tokens and gated by `ui-sdk.test.ts`
 
 - **Status:** Proposed · lands W0 spine
 - **Date:** 2026-11-29
 - **Deciders:** Alex (owner, DZ-101, 2026-11-29)
 - **Implements:** DZ-101 (standardize interactive UI primitives on UI SDK and verify by AST gate)
-- **Amends:** 0007 — ADR 0007 D1 (drops `tw-animate-css` and declares `@layer ui-sdk;` before `@import "tailwindcss";`), ADR 0007 D3 (every interactive base primitive wraps `@ui-sdk/react/*` on Nech's roles, including `Select`, `Command`, `Sheet` on `Drawer`, and `Toaster` on `Toast`), and ADR 0007 D7 (adds `tooling/lint/ui-sdk.test.ts` to the gates). All token values, contrast floors, radii, density, brand, logo and screenshot rules of ADR 0007 stay in force.
+- **Amends:** 0007 — ADR 0007 D1 (drops `tw-animate-css` and declares `@layer ui-sdk;` before `@import "tailwindcss";`), ADR 0007 D3 (every interactive base primitive wraps `@ui-sdk/react/*` on Sumdoor's roles, including `Select`, `Command`, `Sheet` on `Drawer`, and `Toaster` on `Toast`), and ADR 0007 D7 (adds `tooling/lint/ui-sdk.test.ts` to the gates). All token values, contrast floors, radii, density, brand, logo and screenshot rules of ADR 0007 stay in force.
 - **Builds on:** 0001 (D4 Apache-2.0 is in the licence allowlist; `NOTICE.md` records third-party notices), 0007 (D1–D7 the gated design system), 0010 (D6 changing a decision)
 - **Context:** — (design system; every UI-bearing context)
 
 ## Context
 
-**What:** the headless primitive layer under `packages/ui/src/components/` and the automated gate that keeps every interactive control in `packages/ui`, `apps/dashboard` and `apps/website` on it. **Why:** before this decision, `packages/ui` mixed four separate widget libraries (`radix-ui`, `cmdk`, `sonner` and `tw-animate-css`), carried root overrides for `@radix-ui/react-dialog` and `@radix-ui/react-primitive`, left `Toaster` outside Nech's token stylesheet (#375), and left ten bare native controls (`<select>`, `<button>`, `<label>`) in `apps/dashboard`. On 2026-11-29 the owner instructed that Nech adopt UI SDK (`@ui-sdk/core` and `@ui-sdk/react`, Apache-2.0) for everything and verify every interactive surface uses it (DZ-101). **How:** pin `@ui-sdk/core` and `@ui-sdk/react` in the root catalog and `packages/ui`, remove the four legacy UI packages (§D1); migrate all 19 interactive primitives and their callers onto `@ui-sdk/react/*` while preserving Nech's token stylesheet and cascade order (§D2); enforce zero legacy UI packages, zero unbacked primitives, zero bare native interactive controls, zero `asChild` and zero hand-rolled ARIA widget roles in `tooling/lint/ui-sdk.test.ts` (§D3).
+**What:** the headless primitive layer under `packages/ui/src/components/` and the automated gate that keeps every interactive control in `packages/ui`, `apps/dashboard` and `apps/website` on it. **Why:** before this decision, `packages/ui` mixed four separate widget libraries (`radix-ui`, `cmdk`, `sonner` and `tw-animate-css`), carried root overrides for `@radix-ui/react-dialog` and `@radix-ui/react-primitive`, left `Toaster` outside Sumdoor's token stylesheet (#375), and left ten bare native controls (`<select>`, `<button>`, `<label>`) in `apps/dashboard`. On 2026-11-29 the owner instructed that Sumdoor adopt UI SDK (`@ui-sdk/core` and `@ui-sdk/react`, Apache-2.0) for everything and verify every interactive surface uses it (DZ-101). **How:** pin `@ui-sdk/core` and `@ui-sdk/react` in the root catalog and `packages/ui`, remove the four legacy UI packages (§D1); migrate all 19 interactive primitives and their callers onto `@ui-sdk/react/*` while preserving Sumdoor's token stylesheet and cascade order (§D2); enforce zero legacy UI packages, zero unbacked primitives, zero bare native interactive controls, zero `asChild` and zero hand-rolled ARIA widget roles in `tooling/lint/ui-sdk.test.ts` (§D3).
 
 Verified today:
 
@@ -29,15 +29,15 @@ Implements DZ-101. It amends ADR 0007 D1 and D3.
 
 - `@ui-sdk/core` and `@ui-sdk/react` are pinned to exact versions in the root Bun catalog and declared in `packages/ui/package.json`.
 - `radix-ui`, `@radix-ui/*`, `cmdk`, `sonner` and `tw-animate-css` never appear in any manifest or source import.
-- `packages/ui/src/styles/globals.css` declares `@layer ui-sdk;` before `@import "tailwindcss";` so UI SDK's structural styles stay beneath Tailwind utilities, and never imports `@ui-sdk/core/web.css`, keeping Nech's WCAG-gated token file as the sole colour source.
+- `packages/ui/src/styles/globals.css` declares `@layer ui-sdk;` before `@import "tailwindcss";` so UI SDK's structural styles stay beneath Tailwind utilities, and never imports `@ui-sdk/core/web.css`, keeping Sumdoor's WCAG-gated token file as the sole colour source.
 
 ### D2 — All interactive primitives and callers compose `@ui-sdk/react/*` without `asChild` or double-primitive nesting
 
 Implements DZ-101. It amends ADR 0007 D3.
 
-- Every interactive primitive in `packages/ui/src/components/` (`avatar`, `button`, `checkbox`, `command`, `dialog`, `dropdown-menu`, `input`, `label`, `popover`, `radio-group`, `scroll-area`, `select`, `separator`, `sheet` over `Drawer`, `switch`, `tabs`, `textarea`, `toaster` over `Toast`, `tooltip`) wraps `@ui-sdk/react/*` and paints strictly on Nech's semantic roles.
+- Every interactive primitive in `packages/ui/src/components/` (`avatar`, `button`, `checkbox`, `command`, `dialog`, `dropdown-menu`, `input`, `label`, `popover`, `radio-group`, `scroll-area`, `select`, `separator`, `sheet` over `Drawer`, `switch`, `tabs`, `textarea`, `toaster` over `Toast`, `tooltip`) wraps `@ui-sdk/react/*` and paints strictly on Sumdoor's semantic roles.
 - Link buttons and menu links compose via UI SDK's `render` prop (`render={<Link href="..." />}`). Trigger and close parts (`PopoverTrigger`, `DropdownMenuTrigger`, `SheetTrigger`, `DialogClose`, `SheetClose`) style directly with `buttonVariants` rather than wrapping a second `<Button>` primitive.
-- Application forms and tables use `@nech/ui` `Select`, `Button` (including `unstyled` for structural table handles) and `Label` instead of bare `<select>`, `<button>`, `<textarea>`, `<dialog>`, `<label>` or visible `<input>` elements. Hidden `<input type="hidden">` fields for Next.js Server Action forms remain allowed.
+- Application forms and tables use `@sumdoor/ui` `Select`, `Button` (including `unstyled` for structural table handles) and `Label` instead of bare `<select>`, `<button>`, `<textarea>`, `<dialog>`, `<label>` or visible `<input>` elements. Hidden `<input type="hidden">` fields for Next.js Server Action forms remain allowed.
 - Custom test selectors on UI SDK primitives use `data-testid`, leaving UI SDK's managed `data-slot` attributes untouched.
 
 ### D3 — `tooling/lint/ui-sdk.ts` and `tooling/lint/ui-sdk.test.ts` enforce UI SDK compliance across manifests, source roots, stories and CSS
@@ -50,7 +50,7 @@ Implements DZ-101. It amends ADR 0007 D7.
 
 ## Consequences
 
-- Easier: one consistent focus, keyboard, popup top-layer and agent-bridge model across every interactive component; `Toaster` now paints on Nech's tokens with zero foreign stylesheet overrides (#375); agents can read version-matched docs inside `node_modules/@ui-sdk/`.
+- Easier: one consistent focus, keyboard, popup top-layer and agent-bridge model across every interactive component; `Toaster` now paints on Sumdoor's tokens with zero foreign stylesheet overrides (#375); agents can read version-matched docs inside `node_modules/@ui-sdk/`.
 - Harder: callers cannot use `asChild` or override `data-slot` on UI SDK primitives; new interactive components in `packages/ui/src/components/` must compose `@ui-sdk/react/*` or `@ui-sdk/core/*` behaviors.
 - Forbidden: re-introducing `radix-ui`, `@radix-ui/*`, `cmdk`, `sonner` or `tw-animate-css`; bare `<button>`, `<select>`, `<textarea>`, `<dialog>`, `<label>` or visible `<input>` elements in product source; hand-rolled ARIA widget roles outside UI SDK; importing `@ui-sdk/core/web.css`.
 - Migrations: none.

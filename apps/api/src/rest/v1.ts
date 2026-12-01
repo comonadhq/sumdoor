@@ -1,4 +1,4 @@
-import type { Database } from "@nech/db";
+import type { Database } from "@sumdoor/db";
 import { callTRPCProcedure } from "@trpc/server";
 import { Hono } from "hono";
 import { refusal } from "../api/errors";

@@ -2,8 +2,8 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createApp } from "@nech/api/app";
-import { appRouter } from "@nech/api/trpc";
+import { createApp } from "@sumdoor/api/app";
+import { appRouter } from "@sumdoor/api/trpc";
 import {
   deriveCodeChallenge,
   discoverAuthorizationServer,
@@ -13,14 +13,14 @@ import {
   readCliConfig,
   runCli,
   runLoopbackLogin,
-} from "@nech/cli";
-import { createDatabase, type Database } from "@nech/db";
+} from "@sumdoor/cli";
+import { createDatabase, type Database } from "@sumdoor/db";
 import { sql } from "drizzle-orm";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { z } from "zod";
 
 // Source: ADR 0011 D6, B05/S5 contract, B05 Open question 2 (Claude Code + Claude.ai + CLI loopback).
-const CI_STACK_URL = "postgresql://nech_api:nech_api@127.0.0.1:54822/postgres";
+const CI_STACK_URL = "postgresql://sumdoor_api:sumdoor_api@127.0.0.1:54822/postgres";
 const OWNER_ID = "00000000-0000-4000-8000-000000000001";
 
 const PROTECTED_RESOURCE = z.object({
@@ -137,7 +137,7 @@ function assertProfileMatchesMode(profileJson: unknown): void {
 async function cleanupOAuthClients(db: Database, clientIds: readonly string[]): Promise<void> {
   if (clientIds.length === 0) return;
   await db.transaction(async (tx) => {
-    await tx.execute(sql`set local role nech_service`);
+    await tx.execute(sql`set local role sumdoor_service`);
     for (const clientId of clientIds) {
       await tx.execute(sql`delete from private.oauth_tokens where client_id = ${clientId}`);
       await tx.execute(sql`delete from private.oauth_codes where client_id = ${clientId}`);
@@ -192,8 +192,8 @@ beforeAll(async () => {
     env: {
       NODE_ENV: "test",
       PORT: String(apiServer.port),
-      NECH_API_URL: baseUrl,
-      NECH_APP_URL: "https://app.nech.localhost",
+      SUMDOOR_API_URL: baseUrl,
+      SUMDOOR_APP_URL: "https://app.sumdoor.localhost",
       SUPABASE_JWKS_URL: `http://127.0.0.1:${jwksServer.port}/keys.json`,
       INTERNAL_API_KEY: "contract-test-internal-key",
     },
@@ -347,7 +347,7 @@ async function runOAuthDcrPkceHandshake(options: {
   });
   expect(tokenRes.status).toBe(200);
   const tokens = TOKEN_RESPONSE.parse(await tokenRes.json());
-  expect(tokens.access_token.startsWith("nech_at_")).toBe(true);
+  expect(tokens.access_token.startsWith("sumdoor_at_")).toBe(true);
   const revocationEndpoint = authServer.revocation_endpoint ?? `${authServerBase}/oauth/revoke`;
   createdTokens.push(
     { revocationEndpoint, token: tokens.access_token, clientId: registered.client_id },
@@ -512,8 +512,8 @@ describe("[control:B05-MCP-CONTRACT] connector handshakes (Claude Code, Claude.a
     expect(toolNames).not.toContain("profile_update");
   });
 
-  test("CLI loopback profile runs nech auth login end-to-end against live API and reads profile.get --json", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "nech-contract-cli-"));
+  test("CLI loopback profile runs sumdoor auth login end-to-end against live API and reads profile.get --json", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "sumdoor-contract-cli-"));
     tempDirs.push(dir);
     const configPath = join(dir, "config.json");
     const authServer = await discoverAuthorizationServer(baseUrl);
@@ -564,8 +564,8 @@ describe("[control:B05-MCP-CONTRACT] connector handshakes (Claude Code, Claude.a
     expect(statSync(configPath).mode & 0o777).toBe(0o600);
 
     const out: string[] = [];
-    const exitCode = await runCli(["node", "nech", "profile", "get", "--json"], {
-      env: { NECH_CONFIG_PATH: configPath },
+    const exitCode = await runCli(["node", "sumdoor", "profile", "get", "--json"], {
+      env: { SUMDOOR_CONFIG_PATH: configPath },
       stdout: (text) => out.push(text),
     });
     expect(exitCode).toBe(EXIT_CODES.OK);

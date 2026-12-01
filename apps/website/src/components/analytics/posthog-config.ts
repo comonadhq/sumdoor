@@ -1,8 +1,8 @@
 import type { PostHogConfig } from "posthog-js";
 
-export const OPT_OUT_STORAGE_KEY = "nech_web_analytics_opt_out";
+export const OPT_OUT_STORAGE_KEY = "sumdoor_web_analytics_opt_out";
 const DEFAULT_RELAY_HOST = "/relay";
-const DEFAULT_APP_URL = "https://app.nech.ai";
+const DEFAULT_APP_URL = "https://app.sumdoor.com";
 const EU_UI_HOST = "https://eu.posthog.com";
 const SAFE_RELATIVE_HOST_PATH = /^\/[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*$/;
 

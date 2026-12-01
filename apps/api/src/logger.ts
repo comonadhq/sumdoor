@@ -76,7 +76,7 @@ export const LOG_REDACT_PATHS: readonly string[] = [
 
 const EMAIL_PATTERN = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi;
 const BEARER_PATTERN = /\bBearer\s+\S+/gi;
-const NECH_TOKEN_PATTERN = /\bnech_(?:pat|at|rt|code)_[A-Za-z0-9_-]+\b/g;
+const SUMDOOR_TOKEN_PATTERN = /\bsumdoor_(?:pat|at|rt|code)_[A-Za-z0-9_-]+\b/g;
 const JWT_PATTERN = /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g;
 const CURRENCY_AMOUNT_PATTERN =
   /(?:[£$€]\s*[+-]?\d[\d,]*(?:\.\d+)?|\b(?:GBP|USD|EUR|CAD)\s+[+-]?\d[\d,]*(?:\.\d+)?\b|[+-]?\b\d[\d,]*(?:\.\d+)?\s+(?:GBP|USD|EUR|CAD)\b)/g;
@@ -97,7 +97,7 @@ export function isSensitiveKey(key: string): boolean {
 export function scrubSensitiveText(input: string): string {
   return input
     .replace(BEARER_PATTERN, `Bearer ${REDACTED}`)
-    .replace(NECH_TOKEN_PATTERN, REDACTED)
+    .replace(SUMDOOR_TOKEN_PATTERN, REDACTED)
     .replace(JWT_PATTERN, REDACTED)
     .replace(EMAIL_PATTERN, REDACTED)
     .replace(CURRENCY_AMOUNT_PATTERN, REDACTED)

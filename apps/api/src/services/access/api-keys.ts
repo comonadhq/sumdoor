@@ -5,7 +5,7 @@ import {
   SCOPE_ALIASES,
   type Scope,
   type ScopeAlias,
-} from "@nech/permissions/scopes";
+} from "@sumdoor/permissions/scopes";
 import { type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
 import { afterMutation, type PrivilegedAuditContext } from "../../api/after-mutation";
@@ -14,7 +14,7 @@ import type { Transaction } from "../../trpc/context";
 import { lockClientGrant } from "./oauth";
 
 // Source: ADR 0006 D5; ADR 0011 D4; B05 Contracts › API keys.
-const API_KEY_PREFIX = "nech_pat_";
+const API_KEY_PREFIX = "sumdoor_pat_";
 const KEY_RANDOM_BYTES = 32;
 const HINT_LENGTH = 4;
 const MAX_KEY_NAME_LENGTH = 100;

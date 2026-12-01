@@ -33,7 +33,7 @@
 // refused by name: minorUnits() and safeInteger() are custom types, which Drizzle 0.45.3 gives no
 // identity builder, so a file that called one would throw on import. An array of a type that
 // derives as one of Drizzle's own builders derives as that builder with `.array()`. An array of
-// `bigint`, `numeric(20,10)`, `jsonb` or `bytea` is refused by name: the Nech column type for each
+// `bigint`, `numeric(20,10)`, `jsonb` or `bytea` is refused by name: the Sumdoor column type for each
 // is built and tested for a single value, and Drizzle's own `numeric(…).array()`, which a
 // `numeric(20,10)[]` would otherwise derive as, hands Postgres a rate's 11th decimal to round where
 // fxRate() throws (measured on drizzle-orm 0.45.3). A file that holds an array column says in its
@@ -63,8 +63,8 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
-import { minorUnitsFromDriver, safeIntegerFromDriver } from "@nech/db/types";
-import * as vocabularies from "@nech/db/vocabularies";
+import { minorUnitsFromDriver, safeIntegerFromDriver } from "@sumdoor/db/types";
+import * as vocabularies from "@sumdoor/db/vocabularies";
 import { getTableColumns, is } from "drizzle-orm";
 import { getTableConfig, PgTable } from "drizzle-orm/pg-core";
 import postgres from "postgres";
@@ -81,7 +81,7 @@ export const DERIVED_SCHEMAS: readonly string[] = ["public", "private"];
 const DRIZZLE_KIT_BIN = join(dirname(Bun.resolveSync("drizzle-kit", DB_PACKAGE)), "bin.cjs");
 const BIOME_BIN = join(REPO_ROOT, "node_modules/@biomejs/biome/bin/biome");
 
-/** Where the rendered files import Drizzle, Nech's column types and the vocabularies from. */
+/** Where the rendered files import Drizzle, Sumdoor's column types and the vocabularies from. */
 export type ImportPaths = { pgCore: string; orm: string; types: string; vocabularies: string };
 export const PACKAGE_IMPORTS: ImportPaths = {
   pgCore: "drizzle-orm/pg-core",
@@ -138,11 +138,11 @@ export async function withSql<T>(url: string, fn: (sql: postgres.Sql) => Promise
  * drizzle-kit's entry script, which a test replaces with a stand-in.
  */
 export function drizzlePull(url: string, bin = DRIZZLE_KIT_BIN): string {
-  const out = mkdtempSync(join(tmpdir(), "nech-drizzle-pull-"));
+  const out = mkdtempSync(join(tmpdir(), "sumdoor-drizzle-pull-"));
   try {
     const run = Bun.spawnSync([process.execPath, bin, "pull", "--config", "drizzle.config.ts"], {
       cwd: DB_PACKAGE,
-      env: { ...process.env, NECH_DRIZZLE_URL: url, NECH_DRIZZLE_OUT: out },
+      env: { ...process.env, SUMDOOR_DRIZZLE_URL: url, SUMDOOR_DRIZZLE_OUT: out },
       stdout: "pipe",
       stderr: "pipe",
     });
@@ -214,7 +214,7 @@ export async function importTables(file: string): Promise<Map<string, PgTable>> 
 
 /** Repairs and imports a pulled schema.ts. */
 export async function loadPulled(text: string): Promise<Map<string, PgTable>> {
-  const dir = mkdtempSync(join(tmpdir(), "nech-drizzle-pulled-"));
+  const dir = mkdtempSync(join(tmpdir(), "sumdoor-drizzle-pulled-"));
   try {
     const file = join(dir, "pulled.ts");
     writeFileSync(file, repairPulled(text));
@@ -231,7 +231,7 @@ export interface ColumnModel {
   name: string;
   /** Drizzle's SQL spelling: `bigint`, `numeric(20, 10)`, `timestamp with time zone`, `text[]`. */
   sqlType: string;
-  /** The builder a derived file uses: a Nech type (`minorUnits`), or the SQL type for Drizzle's own. */
+  /** The builder a derived file uses: a Sumdoor type (`minorUnits`), or the SQL type for Drizzle's own. */
   builder: string;
   notNull: boolean;
   primary: boolean;
@@ -248,8 +248,8 @@ export interface TableModel {
   primaryKeys: { name: string | undefined; columns: string[] }[];
 }
 
-/** Nech's column types (packages/db/src/types): builder → the SQL type it declares. */
-export const NECH_TYPES: Readonly<Record<string, string>> = {
+/** Sumdoor's column types (packages/db/src/types): builder → the SQL type it declares. */
+export const SUMDOOR_TYPES: Readonly<Record<string, string>> = {
   minorUnits: "bigint",
   safeInteger: "bigint",
   fxRate: "numeric(20, 10)",
@@ -257,30 +257,30 @@ export const NECH_TYPES: Readonly<Record<string, string>> = {
   bytea: "bytea",
 };
 
-export const isNechType = (builder: string) => Object.hasOwn(NECH_TYPES, builder);
+export const isSumdoorType = (builder: string) => Object.hasOwn(SUMDOOR_TYPES, builder);
 
 /**
- * The Nech type for an SQL type only one of them declares. The two `bigint` types are told apart by
- * column name in SQL (`derivedBuilder`) and by driver function in a derived file (`nechTypeOf`).
+ * The Sumdoor type for an SQL type only one of them declares. The two `bigint` types are told apart by
+ * column name in SQL (`derivedBuilder`) and by driver function in a derived file (`sumdoorTypeOf`).
  */
-const NECH_TYPE_FOR_SQL = new Map(
-  Object.entries(NECH_TYPES)
+const SUMDOOR_TYPE_FOR_SQL = new Map(
+  Object.entries(SUMDOOR_TYPES)
     .filter(([, sqlType]) => sqlType !== "bigint")
     .map(([builder, sqlType]) => [sqlType, builder]),
 );
 
-/** The SQL types the Nech column types declare: an array of one is refused (`derivedBuilder`). */
-const NECH_SQL_TYPES: ReadonlySet<string> = new Set(Object.values(NECH_TYPES));
+/** The SQL types the Sumdoor column types declare: an array of one is refused (`derivedBuilder`). */
+const SUMDOOR_SQL_TYPES: ReadonlySet<string> = new Set(Object.values(SUMDOOR_TYPES));
 
 /**
- * The Nech type a custom column was built with. minorUnits() and safeInteger() both declare `bigint`,
+ * The Sumdoor type a custom column was built with. minorUnits() and safeInteger() both declare `bigint`,
  * so they are told apart by the driver function each passes to Drizzle, unwrapped for this purpose.
  */
-function nechTypeOf(column: { getSQLType(): string; mapFrom?: unknown }): string {
+function sumdoorTypeOf(column: { getSQLType(): string; mapFrom?: unknown }): string {
   if (column.mapFrom === minorUnitsFromDriver) return "minorUnits";
   if (column.mapFrom === safeIntegerFromDriver) return "safeInteger";
   const sqlType = column.getSQLType();
-  return NECH_TYPE_FOR_SQL.get(sqlType) ?? `custom ${sqlType}`;
+  return SUMDOOR_TYPE_FOR_SQL.get(sqlType) ?? `custom ${sqlType}`;
 }
 
 export const tableKey = (t: { schema: string; name: string }) => `${t.schema}.${t.name}`;
@@ -314,7 +314,7 @@ export function modelOf(tables: Map<string, PgTable>): TableModel[] {
         key,
         name: column.name,
         sqlType,
-        builder: custom ? nechTypeOf(column as typeof column & { mapFrom?: unknown }) : sqlType,
+        builder: custom ? sumdoorTypeOf(column as typeof column & { mapFrom?: unknown }) : sqlType,
         notNull: column.notNull,
         primary: column.primary,
         hasDefault: column.hasDefault,
@@ -346,27 +346,27 @@ export function derivedBuilder(
       refused: `${at} is ${column.sqlType}, but a *_minor column is money and money is <name>_minor bigint (ADR 0003 D1)`,
     };
   }
-  // Ahead of the Nech types: a tuple registered on a bigint, numeric(20,10), jsonb or bytea column is
+  // Ahead of the Sumdoor types: a tuple registered on a bigint, numeric(20,10), jsonb or bytea column is
   // refused like one on any other type TEXT_TYPE does not match.
   if (vocabularyFor(at) && !TEXT_TYPE.test(column.sqlType)) {
     return {
       refused: `${at} is ${column.sqlType}, but vocabularies.ts types it with text values`,
     };
   }
-  // An array, of any number of dimensions, of a type a Nech column type declares. Left to
+  // An array, of any number of dimensions, of a type a Sumdoor column type declares. Left to
   // `builderCall`, three of the four would be refused as having no builder and `numeric(20, 10)[]`
   // would derive as Drizzle's own `numeric(…).array()`, past the guard fxRate() is there for.
   const element = column.sqlType.replace(/(\[\])+$/, "");
-  if (element !== column.sqlType && NECH_SQL_TYPES.has(element)) {
+  if (element !== column.sqlType && SUMDOOR_SQL_TYPES.has(element)) {
     return {
-      refused: `${at} is ${column.sqlType}, and tooling/stack/derive-schema.ts derives no array of ${element}: the Nech column type for it is built and tested for a single value`,
+      refused: `${at} is ${column.sqlType}, and tooling/stack/derive-schema.ts derives no array of ${element}: the Sumdoor column type for it is built and tested for a single value`,
     };
   }
   if (column.sqlType === "bigint") {
     return { builder: column.name.endsWith("_minor") ? "minorUnits" : "safeInteger" };
   }
-  const nech = NECH_TYPE_FOR_SQL.get(column.sqlType);
-  if (nech) return { builder: nech };
+  const sumdoor = SUMDOOR_TYPE_FOR_SQL.get(column.sqlType);
+  if (sumdoor) return { builder: sumdoor };
   if (builderCall(column.sqlType, column.name) === null) {
     return {
       refused: `${at} is ${column.sqlType}, which tooling/stack/derive-schema.ts has no builder for`,
@@ -552,7 +552,7 @@ function renderTable(t: TableModel, catalog: Map<string, ColumnCatalog>, problem
     }
     const facts = catalog.get(`${tableKey(t)}.${column.name}`);
     let code: string;
-    if (isNechType(derived.builder)) {
+    if (isSumdoorType(derived.builder)) {
       if (facts?.identity) {
         // Only a bigint can be both: Postgres admits an identity on smallint, integer and bigint.
         problems.push(

@@ -310,7 +310,7 @@ describe("one session's sample", () => {
     expect(claimedAt("started by a runtime, branch alex/b09-s1-work.2")).toBe(fallback);
     expect(claimedAt("started by a runtime, branch alex/b09-s1-work/again")).toBe(fallback);
     // git itself refuses a branch name that ends in a full stop, and takes one with a dot inside.
-    const directory = mkdtempSync(join(tmpdir(), "nech-forecast-"));
+    const directory = mkdtempSync(join(tmpdir(), "sumdoor-forecast-"));
     temporary.push(directory);
     const git = commandIn(directory);
     expect(() => git("git", ["check-ref-format", "--branch", "alex/b09-s1-work."])).toThrow(
@@ -574,14 +574,14 @@ describe("ticket states", () => {
 
 describe("the readers", () => {
   test("a command that exits non-zero is an error with its stderr, and one that cannot start an error naming it", () => {
-    const directory = mkdtempSync(join(tmpdir(), "nech-forecast-"));
+    const directory = mkdtempSync(join(tmpdir(), "sumdoor-forecast-"));
     temporary.push(directory);
     const run = commandIn(directory);
     expect(run("git", ["--version"])).toStartWith("git version");
     expect(() => run("git", ["log", "origin/main", "--format=%s"])).toThrow(
       /^git log origin\/main --format=%s exited 128: fatal: not a git repository/,
     );
-    expect(() => run("nech-no-such-command", ["x"])).toThrow(/^nech-no-such-command x: /);
+    expect(() => run("sumdoor-no-such-command", ["x"])).toThrow(/^sumdoor-no-such-command x: /);
   });
 
   test("a failed git or gh call fails the read, whichever call it is", () => {
@@ -595,10 +595,10 @@ describe("the readers", () => {
   test("output that is not JSON, an unmerged PR, a missing field, and a list or an object of the wrong kind are errors naming the command", () => {
     const answers = recorded();
     const pull =
-      "gh pr view 236 -R nech-ai/nech --json number,title,body,headRefName,mergedAt,comments,commits";
-    const issue = "gh issue view 178 -R nech-ai/nech --json number,comments";
+      "gh pr view 236 -R comonadhq/sumdoor --json number,title,body,headRefName,mergedAt,comments,commits";
+    const issue = "gh issue view 178 -R comonadhq/sumdoor --json number,comments";
     const tickets =
-      "gh issue list -R nech-ai/nech --label wayfinder:task --state all --limit 1000 --json number,title,state";
+      "gh issue list -R comonadhq/sumdoor --label wayfinder:task --state all --limit 1000 --json number,title,state";
     const withAnswer = (line: string, answer: unknown) => () =>
       readRecords(replay({ ...answers, [line]: answer }));
     expect(withAnswer(pull, "<html>")).toThrow(`${pull} did not print JSON: `);
@@ -635,7 +635,7 @@ describe("the readers", () => {
   test("a PR with no commit listed has no first commit time", () => {
     const answers = recorded();
     const pull =
-      "gh pr view 245 -R nech-ai/nech --json number,title,body,headRefName,mergedAt,comments,commits";
+      "gh pr view 245 -R comonadhq/sumdoor --json number,title,body,headRefName,mergedAt,comments,commits";
     const recordedPull = answers[pull];
     if (typeof recordedPull !== "object" || recordedPull === null)
       throw new Error("no recorded PR #245");

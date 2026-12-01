@@ -1,4 +1,4 @@
-import type { Database } from "@nech/db";
+import type { Database } from "@sumdoor/db";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import type { SpacePrincipal } from "../../api/resolve-principal";

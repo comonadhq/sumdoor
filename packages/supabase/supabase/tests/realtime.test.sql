@@ -1,23 +1,23 @@
 -- Context: Platform · Block: B02/S3 · Band: 00–09
 -- Broadcast-from-DB on private per-Space topics (D46, ADR 0005 D1; 09_realtime.sql): a `spaces`
 -- update lands in realtime.messages on `space:<id>`, whoever wrote it, and of the Users only the
--- owner of that Space reads it; another User reads nothing of it, and anon, nech_jobs and
--- nech_service read no broadcast. No table is published for Postgres Changes. The trigger function
+-- owner of that Space reads it; another User reads nothing of it, and anon, sumdoor_jobs and
+-- sumdoor_service read no broadcast. No table is published for Postgres Changes. The trigger function
 -- also skips global rows and rows whose Space is gone (the erasure cascade).
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = extensions, public;
 -- The acting roles below call pgTAP as themselves: its functions belong to supabase_admin and stay
--- executable by PUBLIC; nech_api needs only USAGE on extensions, for this transaction only.
-grant usage on schema extensions to nech_api;
+-- executable by PUBLIC; sumdoor_api needs only USAGE on extensions, for this transaction only.
+grant usage on schema extensions to sumdoor_api;
 -- The owner may administer the runtime roles but not act as them (PostgreSQL 16+; AGENTS.md §9).
-grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
+grant sumdoor_api, sumdoor_service, sumdoor_jobs to postgres with set true, inherit false;
 
 select plan(28);
 
 insert into auth.users (id, email) values
-  ('11111111-1111-4111-8111-111111111111', 'realtime-owner@test.nech.localhost'),
-  ('22222222-2222-4222-8222-222222222222', 'realtime-other@test.nech.localhost');
+  ('11111111-1111-4111-8111-111111111111', 'realtime-owner@test.sumdoor.localhost'),
+  ('22222222-2222-4222-8222-222222222222', 'realtime-other@test.sumdoor.localhost');
 create temporary table topic on commit drop as
   select case s.owner_id when '11111111-1111-4111-8111-111111111111' then 'owner' else 'other' end as who,
          s.id as space_id, 'space:' || s.id::text as name
@@ -32,7 +32,7 @@ select ok(
   'broadcast_space_change is SECURITY DEFINER with an empty search_path'
 );
 select is_empty(
-  $$ select r from unnest(array['anon','authenticated','nech_api','nech_service','nech_jobs']) r
+  $$ select r from unnest(array['anon','authenticated','sumdoor_api','sumdoor_service','sumdoor_jobs']) r
      where has_function_privilege(r, 'private.broadcast_space_change()', 'EXECUTE') $$,
   'broadcast_space_change is executable by no runtime role (a trigger)'
 );
@@ -93,14 +93,14 @@ select is(
 reset role;
 
 -- A job's write broadcasts too: the trigger, not the writer, holds the realtime grant.
-set local role nech_jobs;
+set local role sumdoor_jobs;
 select lives_ok(
   $$ update public.spaces set settings = '{"sankey":{"basis":"posted"}}'
      where id = (select space_id from topic where who = 'owner') $$,
-  'nech_jobs updates the owner''s Space'
+  'sumdoor_jobs updates the owner''s Space'
 );
 reset role;
-set local role nech_service;
+set local role sumdoor_service;
 select lives_ok(
   $$ update public.spaces set plan = 'comp' where id = (select space_id from topic where who = 'owner') $$,
   'a service transaction updates the owner''s Space'
@@ -141,12 +141,12 @@ reset role;
 set local role anon;
 select is((select count(*)::int from realtime.messages), 0, 'anon reads no broadcast');
 reset role;
-set local role nech_jobs;
-select throws_ok('select count(*) from realtime.messages', '42501', null, 'nech_jobs is refused on realtime.messages');
+set local role sumdoor_jobs;
+select throws_ok('select count(*) from realtime.messages', '42501', null, 'sumdoor_jobs is refused on realtime.messages');
 reset role;
-set local role nech_service;
+set local role sumdoor_service;
 select throws_ok('select count(*) from realtime.messages', '42501', null,
-  'nech_service is refused on realtime.messages');
+  'sumdoor_service is refused on realtime.messages');
 reset role;
 
 -- ── The trigger on a later Space table ────────────────────────────────────────────────────────────

@@ -21,13 +21,13 @@ export {
   principalHoldsDescriptorScope,
 } from "./guard";
 export {
-  type CreateNechMcpServerParams,
+  type CreateSumdoorMcpServerParams,
   createMcpHttpHandler,
-  createNechMcpServer,
+  createSumdoorMcpServer,
   type HostOriginCheck,
   type HostOriginPolicy,
   isJsonMediaType,
-  type NechMcpFactory,
-  type NechMcpHttpHandler,
+  type SumdoorMcpFactory,
+  type SumdoorMcpHttpHandler,
   validateMcpHostAndOrigin,
 } from "./server";

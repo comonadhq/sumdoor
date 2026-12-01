@@ -1,4 +1,4 @@
-import { createServerSupabase } from "@nech/supabase/clients/server";
+import { createServerSupabase } from "@sumdoor/supabase/clients/server";
 import { redirect } from "next/navigation";
 import type { NextRequest } from "next/server";
 import { providerFailedPath } from "../providers";

@@ -12,9 +12,9 @@
   },
   "iconLibrary": "lucide",
   "aliases": {
-    "components": "@nech/ui/components",
-    "utils": "@nech/ui/lib/utils",
-    "lib": "@nech/ui/lib",
-    "ui": "@nech/ui/components"
+    "components": "@sumdoor/ui/components",
+    "utils": "@sumdoor/ui/lib/utils",
+    "lib": "@sumdoor/ui/lib",
+    "ui": "@sumdoor/ui/components"
   }
 }

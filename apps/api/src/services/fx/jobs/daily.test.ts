@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { createDatabase, type Database, fxRates } from "@nech/db";
-import { TASK_PAYLOADS } from "@nech/jobs";
+import { createDatabase, type Database, fxRates } from "@sumdoor/db";
+import { TASK_PAYLOADS } from "@sumdoor/jobs";
 import { and, eq, inArray } from "drizzle-orm";
 import { DATABASE_URL, loginAs } from "../../../__tests__/harness";
 import { asService } from "../../../api/roles";

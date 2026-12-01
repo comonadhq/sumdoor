@@ -21,8 +21,8 @@
       "relation": "Preserve named domain identifiers and recorded decisions while validating the changed docs/RUNBOOK.md document."
     },
     {
-      "path": "docs/adr/0001-nech-is-original-code-with-no-upstream.md",
-      "relation": "Preserve decision identity and status; validate citation, header, or landing corrections for 0001-nech-is-original-code-with-no-upstream."
+      "path": "docs/adr/0001-sumdoor-is-original-code-with-no-upstream.md",
+      "relation": "Preserve decision identity and status; validate citation, header, or landing corrections for 0001-sumdoor-is-original-code-with-no-upstream."
     },
     {
       "path": "docs/adr/0002-never-build-list-enforced-by-docs-check.md",

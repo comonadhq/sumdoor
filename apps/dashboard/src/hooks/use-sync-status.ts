@@ -1,6 +1,6 @@
 "use client";
 
-import type { SpaceBroadcastEvent } from "@nech/supabase/realtime";
+import type { SpaceBroadcastEvent } from "@sumdoor/supabase/realtime";
 import { useCallback, useEffect, useState } from "react";
 import { useRealtime } from "./use-realtime";
 

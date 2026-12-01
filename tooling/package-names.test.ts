@@ -1,6 +1,6 @@
-// Package names (ADR 0004 D2): the root manifest is `nech` and private; every other package.json
-// Nech owns is `@nech/<kebab-case>` and private unless it is in PUBLISHED; every dependency on an
-// @nech/* package is spelled `workspace:*` — under its own name, never through an `npm:` alias or a
+// Package names (ADR 0004 D2): the root manifest is `sumdoor` and private; every other package.json
+// Sumdoor owns is `@sumdoor/<kebab-case>` and private unless it is in PUBLISHED; every dependency on an
+// @sumdoor/* package is spelled `workspace:*` — under its own name, never through an `npm:` alias or a
 // `file:`/`link:` path into the repository, which install and run but drop out of the declared
 // graph `turbo prune` walks (AGENTS.md §9). Root `overrides` are not dependencies and stay out of
 // scope. Workspace manifests come from the root's `workspaces` globs; nested manifests
@@ -22,14 +22,14 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 const REPO_ROOT = resolve(import.meta.dir, "..");
 
-// The only packages that may drop `"private": true`; B05/S5 adds `@nech/cli`.
-export const PUBLISHED: ReadonlySet<string> = new Set<string>(["@nech/cli"]);
+// The only packages that may drop `"private": true`; B05/S5 adds `@sumdoor/cli`.
+export const PUBLISHED: ReadonlySet<string> = new Set<string>(["@sumdoor/cli"]);
 
-const ROOT_NAME = "nech";
-const PACKAGE_NAME = /^@nech\/[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
-const SCOPE = "@nech/";
+const ROOT_NAME = "sumdoor";
+const PACKAGE_NAME = /^@sumdoor\/[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
+const SCOPE = "@sumdoor/";
 const WORKSPACE_SPEC = "workspace:*";
-const NECH_ALIAS = /^npm:(@nech\/[^@\s]+)/;
+const SUMDOOR_ALIAS = /^npm:(@sumdoor\/[^@\s]+)/;
 // `file:` and `link:` specs, and the bare local paths a package manager also reads as one.
 const PATH_SPEC = /^(?:file:|link:|\.{1,2}\/|\/|~\/)/;
 const PATH_PROTOCOL = /^(?:file:|link:)/;
@@ -131,7 +131,7 @@ function pathIntoRepo(root: string, manifestPath: string, spec: string): string 
   return inside ? target : null;
 }
 
-// The @nech/* name the target directory declares, or a placeholder when it declares none.
+// The @sumdoor/* name the target directory declares, or a placeholder when it declares none.
 function packageNameAt(dir: string): string {
   const manifest = readManifest(dir, "package.json");
   const name = typeof manifest === "string" ? undefined : manifest.name;
@@ -161,10 +161,10 @@ function checkDependencies(root: string, path: string, manifest: Manifest): stri
         continue;
       }
       const use = (name: string) => `depend on it as "${name}": "${WORKSPACE_SPEC}"`;
-      const alias = NECH_ALIAS.exec(spec)?.[1];
+      const alias = SUMDOOR_ALIAS.exec(spec)?.[1];
       if (alias !== undefined) {
         problems.push(
-          `${at} is ${JSON.stringify(spec)}, an alias of a Nech package; ${use(alias)}`,
+          `${at} is ${JSON.stringify(spec)}, an alias of a Sumdoor package; ${use(alias)}`,
         );
         continue;
       }
@@ -181,7 +181,9 @@ function checkDependencies(root: string, path: string, manifest: Manifest): stri
 function checkRoot(root: string, manifest: Manifest): string[] {
   const problems: string[] = [];
   if (manifest.name !== ROOT_NAME) {
-    problems.push(`package.json: root name is ${JSON.stringify(manifest.name)}, expected "nech"`);
+    problems.push(
+      `package.json: root name is ${JSON.stringify(manifest.name)}, expected "sumdoor"`,
+    );
   }
   if (manifest.private !== true) problems.push(`package.json: root must be "private": true`);
   return [
@@ -192,7 +194,7 @@ function checkRoot(root: string, manifest: Manifest): string[] {
 }
 
 // A `catalog:` dependency takes its spec from the root catalogs, so an alias or a path hidden there
-// reaches a Nech package as surely as one written in the dependency itself.
+// reaches a Sumdoor package as surely as one written in the dependency itself.
 function checkCatalogs(root: string, manifest: Manifest): string[] {
   const problems: string[] = [];
   const workspaces = isRecord(manifest.workspaces) ? manifest.workspaces : {};
@@ -209,10 +211,10 @@ function checkCatalogs(root: string, manifest: Manifest): string[] {
     for (const [dep, spec] of Object.entries(entries)) {
       if (typeof spec !== "string") continue;
       const at = `package.json: ${label}["${dep}"]`;
-      const alias = NECH_ALIAS.exec(spec)?.[1];
+      const alias = SUMDOOR_ALIAS.exec(spec)?.[1];
       if (alias !== undefined || dep.startsWith(SCOPE)) {
         problems.push(
-          `${at} is ${JSON.stringify(spec)}; a catalog never holds a Nech package — depend on it as "${alias ?? dep}": "${WORKSPACE_SPEC}"`,
+          `${at} is ${JSON.stringify(spec)}; a catalog never holds a Sumdoor package — depend on it as "${alias ?? dep}": "${WORKSPACE_SPEC}"`,
         );
         continue;
       }
@@ -237,7 +239,7 @@ function checkPackage(
   if (typeof name !== "string") {
     problems.push(`${path}: "name" is missing`);
   } else if (!PACKAGE_NAME.test(name)) {
-    problems.push(`${path}: name "${name}" is not @nech/<kebab-case>`);
+    problems.push(`${path}: name "${name}" is not @sumdoor/<kebab-case>`);
   }
   if (manifest.private !== true && !(typeof name === "string" && published.has(name))) {
     problems.push(`${path}: "private": true is required for a package outside PUBLISHED`);
@@ -270,29 +272,29 @@ type Tree = Record<string, Manifest | string | null>;
 
 const CLEAN_TREE: Record<string, Manifest> = {
   "package.json": {
-    name: "nech",
+    name: "sumdoor",
     private: true,
     workspaces: { packages: ["apps/*", "packages/*", "tooling"], catalog: { hono: "4.13.13" } },
     overrides: { sharp: "file:./tooling/stubs/sharp" },
   },
   "apps/api/package.json": {
-    name: "@nech/api",
+    name: "@sumdoor/api",
     private: true,
-    dependencies: { "@nech/db": "workspace:*", hono: "catalog:" },
-    devDependencies: { "@nech/tsconfig": "workspace:*" },
+    dependencies: { "@sumdoor/db": "workspace:*", hono: "catalog:" },
+    devDependencies: { "@sumdoor/tsconfig": "workspace:*" },
   },
-  "packages/db/package.json": { name: "@nech/db", private: true },
-  "packages/tsconfig/package.json": { name: "@nech/tsconfig", private: true },
+  "packages/db/package.json": { name: "@sumdoor/db", private: true },
+  "packages/tsconfig/package.json": { name: "@sumdoor/tsconfig", private: true },
   "tooling/package.json": {
-    name: "@nech/tooling",
+    name: "@sumdoor/tooling",
     private: true,
-    devDependencies: { "@nech/tsconfig": "workspace:*" },
+    devDependencies: { "@sumdoor/tsconfig": "workspace:*" },
   },
-  "tooling/stubs/sharp/package.json": { name: "@nech/sharp-stub", private: true },
+  "tooling/stubs/sharp/package.json": { name: "@sumdoor/sharp-stub", private: true },
 };
 
 function plant(overrides: Tree): string {
-  const dir = mkdtempSync(join(tmpdir(), "nech-package-names-"));
+  const dir = mkdtempSync(join(tmpdir(), "sumdoor-package-names-"));
   for (const [path, content] of Object.entries({ ...CLEAN_TREE, ...overrides })) {
     if (content === null) continue;
     const file = join(dir, path);
@@ -328,7 +330,7 @@ function withPlanted<T>(overrides: Tree, read: (dir: string) => T): T {
 }
 
 describe("package names on the real tree", () => {
-  test("the root is nech, every other manifest is a private @nech/* package", () => {
+  test("the root is sumdoor, every other manifest is a private @sumdoor/* package", () => {
     expect(checkPackageNames(REPO_ROOT)).toEqual([]);
   });
 
@@ -342,13 +344,13 @@ describe("package names on the real tree", () => {
     expect([...workspaces, ...nested].filter(skipped)).toEqual([]);
   });
 
-  test("PUBLISHED holds only @nech/<kebab-case> names", () => {
+  test("PUBLISHED holds only @sumdoor/<kebab-case> names", () => {
     expect([...PUBLISHED].filter((name) => !PACKAGE_NAME.test(name))).toEqual([]);
   });
 
-  // ADR 0006 D8: @nech/cli is the only package Nech ever publishes (B05/S5 adds it).
-  test("PUBLISHED holds nothing but @nech/cli", () => {
-    expect([...PUBLISHED].filter((name) => name !== "@nech/cli")).toEqual([]);
+  // ADR 0006 D8: @sumdoor/cli is the only package Sumdoor ever publishes (B05/S5 adds it).
+  test("PUBLISHED holds nothing but @sumdoor/cli", () => {
+    expect([...PUBLISHED].filter((name) => name !== "@sumdoor/cli")).toEqual([]);
   });
 });
 
@@ -358,9 +360,9 @@ describe("package names on the real tree", () => {
 describe("tooling as a package", () => {
   const read = (path: string) => JSON.parse(readFileSync(join(REPO_ROOT, path), "utf8"));
 
-  test("tooling/package.json is @nech/tooling, private, testing with bun test but for the ledger leg", () => {
+  test("tooling/package.json is @sumdoor/tooling, private, testing with bun test but for the ledger leg", () => {
     expect(read("tooling/package.json")).toMatchObject({
-      name: "@nech/tooling",
+      name: "@sumdoor/tooling",
       private: true,
       scripts: { test: "bun test --path-ignore-patterns='ledger.test.ts'" },
     });
@@ -382,48 +384,51 @@ describe("package names, planted controls", () => {
     expect(checkPlanted()).toEqual([]);
   });
 
-  test('"name": "nech-api" fails', () => {
-    expect(checkPlanted({ "apps/api/package.json": { name: "nech-api", private: true } })).toEqual([
-      'apps/api/package.json: name "nech-api" is not @nech/<kebab-case>',
-    ]);
+  test('"name": "sumdoor-api" fails', () => {
+    expect(
+      checkPlanted({ "apps/api/package.json": { name: "sumdoor-api", private: true } }),
+    ).toEqual(['apps/api/package.json: name "sumdoor-api" is not @sumdoor/<kebab-case>']);
   });
 
   // Kebab case is lower-case words joined by single hyphens, the whole name and nothing around it.
   test.each([
-    ["@nech/Api"],
-    ["@nech/financeMath"],
-    ["@nech/api-V2"],
-    ["@nech/api_v2"],
-    ["@nech/api-v_2"],
-    ["@nech/api.v2"],
-    ["@nech/ui/icons"],
-    ["@nech/-api"],
-    ["@nech/api-"],
-    ["@nech/api--v2"],
-    ["x@nech/api"],
+    ["@sumdoor/Api"],
+    ["@sumdoor/financeMath"],
+    ["@sumdoor/api-V2"],
+    ["@sumdoor/api_v2"],
+    ["@sumdoor/api-v_2"],
+    ["@sumdoor/api.v2"],
+    ["@sumdoor/ui/icons"],
+    ["@sumdoor/-api"],
+    ["@sumdoor/api-"],
+    ["@sumdoor/api--v2"],
+    ["x@sumdoor/api"],
     ["@other/api"],
     ["api"],
   ])("name %p fails", (name) => {
     expect(checkPlanted({ "packages/db/package.json": { name, private: true } })).toEqual([
-      `packages/db/package.json: name "${name}" is not @nech/<kebab-case>`,
+      `packages/db/package.json: name "${name}" is not @sumdoor/<kebab-case>`,
     ]);
   });
 
-  test.each([["@nech/finance-math"], ["@nech/s3"], ["@nech/api-v2"]])("name %p passes", (name) => {
-    expect(checkPlanted({ "packages/db/package.json": { name, private: true } })).toEqual([]);
-  });
+  test.each([["@sumdoor/finance-math"], ["@sumdoor/s3"], ["@sumdoor/api-v2"]])(
+    "name %p passes",
+    (name) => {
+      expect(checkPlanted({ "packages/db/package.json": { name, private: true } })).toEqual([]);
+    },
+  );
 
-  test('an @nech dependency spelled "^0.0.0" fails', () => {
+  test('an @sumdoor dependency spelled "^0.0.0" fails', () => {
     expect(
       checkPlanted({
         "apps/api/package.json": {
-          name: "@nech/api",
+          name: "@sumdoor/api",
           private: true,
-          dependencies: { "@nech/db": "^0.0.0" },
+          dependencies: { "@sumdoor/db": "^0.0.0" },
         },
       }),
     ).toEqual([
-      'apps/api/package.json: dependencies["@nech/db"] is "^0.0.0", expected "workspace:*"',
+      'apps/api/package.json: dependencies["@sumdoor/db"] is "^0.0.0", expected "workspace:*"',
     ]);
   });
 
@@ -437,52 +442,56 @@ describe("package names, planted controls", () => {
     expect(
       checkPlanted({
         "tooling/package.json": {
-          name: "@nech/tooling",
+          name: "@sumdoor/tooling",
           private: true,
-          [field]: { "@nech/tsconfig": "workspace:^" },
+          [field]: { "@sumdoor/tsconfig": "workspace:^" },
         },
       }),
     ).toEqual([
-      `tooling/package.json: ${field}["@nech/tsconfig"] is "workspace:^", expected "workspace:*"`,
+      `tooling/package.json: ${field}["@sumdoor/tsconfig"] is "workspace:^", expected "workspace:*"`,
     ]);
   });
 
-  test("the workspace protocol under a name outside @nech/* fails", () => {
+  test("the workspace protocol under a name outside @sumdoor/* fails", () => {
     expect(
       checkPlanted({
         "apps/api/package.json": {
-          name: "@nech/api",
+          name: "@sumdoor/api",
           private: true,
           dependencies: { db: "workspace:*" },
         },
       }),
     ).toEqual([
-      'apps/api/package.json: dependencies["db"] takes the workspace protocol outside @nech/*',
+      'apps/api/package.json: dependencies["db"] takes the workspace protocol outside @sumdoor/*',
     ]);
   });
 
-  test("an @nech/* package reached through an npm: alias fails", () => {
+  test("an @sumdoor/* package reached through an npm: alias fails", () => {
     expect(
       checkPlanted({
         "apps/api/package.json": {
-          name: "@nech/api",
+          name: "@sumdoor/api",
           private: true,
-          dependencies: { db: "npm:@nech/db@*" },
+          dependencies: { db: "npm:@sumdoor/db@*" },
         },
       }),
     ).toEqual([
-      'apps/api/package.json: dependencies["db"] is "npm:@nech/db@*", an alias of a Nech package; depend on it as "@nech/db": "workspace:*"',
+      'apps/api/package.json: dependencies["db"] is "npm:@sumdoor/db@*", an alias of a Sumdoor package; depend on it as "@sumdoor/db": "workspace:*"',
     ]);
   });
 
   test.each([
-    ["file:../../packages/db", "@nech/db"],
-    ["link:../../packages/db", "@nech/db"],
-    ["file:./vendor/db.tgz", "@nech/<name>"],
+    ["file:../../packages/db", "@sumdoor/db"],
+    ["link:../../packages/db", "@sumdoor/db"],
+    ["file:./vendor/db.tgz", "@sumdoor/<name>"],
   ])("a dependency spelled %p, a path into the repository, fails", (spec, name) => {
     expect(
       checkPlanted({
-        "apps/api/package.json": { name: "@nech/api", private: true, dependencies: { db: spec } },
+        "apps/api/package.json": {
+          name: "@sumdoor/api",
+          private: true,
+          dependencies: { db: spec },
+        },
       }),
     ).toEqual([
       `apps/api/package.json: dependencies["db"] is "${spec}", a path into the repository; depend on it as "${name}": "workspace:*"`,
@@ -495,14 +504,18 @@ describe("package names, planted controls", () => {
       const real = `file:${realpathSync(dir)}/packages/tsconfig`;
       writeFileSync(
         join(dir, "apps/api/package.json"),
-        JSON.stringify({ name: "@nech/api", private: true, dependencies: { db: url, ts: real } }),
+        JSON.stringify({
+          name: "@sumdoor/api",
+          private: true,
+          dependencies: { db: url, ts: real },
+        }),
       );
       return { problems: checkPackageNames(dir), url, real };
     });
 
     expect(problems).toEqual([
-      `apps/api/package.json: dependencies["db"] is "${url}", a path into the repository; depend on it as "@nech/db": "workspace:*"`,
-      `apps/api/package.json: dependencies["ts"] is "${real}", a path into the repository; depend on it as "@nech/tsconfig": "workspace:*"`,
+      `apps/api/package.json: dependencies["db"] is "${url}", a path into the repository; depend on it as "@sumdoor/db": "workspace:*"`,
+      `apps/api/package.json: dependencies["ts"] is "${real}", a path into the repository; depend on it as "@sumdoor/tsconfig": "workspace:*"`,
     ]);
   });
 
@@ -510,7 +523,7 @@ describe("package names, planted controls", () => {
     expect(
       checkPlanted({
         "apps/api/package.json": {
-          name: "@nech/api",
+          name: "@sumdoor/api",
           private: true,
           dependencies: {
             pad: "npm:left-pad@1.3.0",
@@ -534,15 +547,15 @@ describe("package names, planted controls", () => {
         "package.json": { ...root, devDependencies: { sharp: "file:./tooling/stubs/sharp" } },
       }),
     ).toEqual([
-      'package.json: devDependencies["sharp"] is "file:./tooling/stubs/sharp", a path into the repository; depend on it as "@nech/sharp-stub": "workspace:*"',
+      'package.json: devDependencies["sharp"] is "file:./tooling/stubs/sharp", a path into the repository; depend on it as "@sumdoor/sharp-stub": "workspace:*"',
     ]);
   });
 
   test("a non-private package fails, whether private is false or missing", () => {
     expect(
       checkPlanted({
-        "apps/api/package.json": { name: "@nech/api", private: false },
-        "packages/db/package.json": { name: "@nech/db" },
+        "apps/api/package.json": { name: "@sumdoor/api", private: false },
+        "packages/db/package.json": { name: "@sumdoor/db" },
       }),
     ).toEqual([
       'apps/api/package.json: "private": true is required for a package outside PUBLISHED',
@@ -551,18 +564,18 @@ describe("package names, planted controls", () => {
   });
 
   test("a package in PUBLISHED may be public", () => {
-    const tree = { "packages/cli/package.json": { name: "@nech/cli", version: "0.1.0" } };
+    const tree = { "packages/cli/package.json": { name: "@sumdoor/cli", version: "0.1.0" } };
 
     expect(checkPlanted(tree, new Set())).toEqual([
       'packages/cli/package.json: "private": true is required for a package outside PUBLISHED',
     ]);
-    expect(checkPlanted(tree, new Set(["@nech/cli"]))).toEqual([]);
+    expect(checkPlanted(tree, new Set(["@sumdoor/cli"]))).toEqual([]);
   });
 
-  test("the root must be named nech and be private", () => {
+  test("the root must be named sumdoor and be private", () => {
     expect(
-      checkPlanted({ "package.json": { ...CLEAN_TREE["package.json"], name: "nech-monorepo" } }),
-    ).toEqual(['package.json: root name is "nech-monorepo", expected "nech"']);
+      checkPlanted({ "package.json": { ...CLEAN_TREE["package.json"], name: "sumdoor-monorepo" } }),
+    ).toEqual(['package.json: root name is "sumdoor-monorepo", expected "sumdoor"']);
     expect(
       checkPlanted({ "package.json": { ...CLEAN_TREE["package.json"], private: false } }),
     ).toEqual(['package.json: root must be "private": true']);
@@ -572,21 +585,21 @@ describe("package names, planted controls", () => {
     expect(
       checkPlanted({
         "tooling/stubs/sharp/package.json": { name: "sharp", version: "0.0.0" },
-        "scripts/probe/package.json": { name: "@nech/probe", private: true },
+        "scripts/probe/package.json": { name: "@sumdoor/probe", private: true },
       }),
     ).toEqual([
-      'tooling/stubs/sharp/package.json: name "sharp" is not @nech/<kebab-case>',
+      'tooling/stubs/sharp/package.json: name "sharp" is not @sumdoor/<kebab-case>',
       'tooling/stubs/sharp/package.json: "private": true is required for a package outside PUBLISHED',
     ]);
   });
 
   test("a manifest that is not JSON fails", () => {
-    expect(checkPlanted({ "packages/db/package.json": "{ name: @nech/db" })).toEqual([
+    expect(checkPlanted({ "packages/db/package.json": "{ name: @sumdoor/db" })).toEqual([
       "packages/db/package.json: not readable as JSON",
     ]);
   });
 
-  test("installed, built and ignored manifests are not Nech's", () => {
+  test("installed, built and ignored manifests are not Sumdoor's", () => {
     const tree: Tree = {
       ".gitignore": "*.local/\n",
       "apps/api/node_modules/left-pad/package.json": { name: "left-pad" },
@@ -603,7 +616,7 @@ describe("package names, planted controls", () => {
     expect(
       checkPlanted({ "tooling/__fixtures__/licenses/gpl/package.json": { name: "gpl-fixture" } }),
     ).toEqual([
-      'tooling/__fixtures__/licenses/gpl/package.json: name "gpl-fixture" is not @nech/<kebab-case>',
+      'tooling/__fixtures__/licenses/gpl/package.json: name "gpl-fixture" is not @sumdoor/<kebab-case>',
       'tooling/__fixtures__/licenses/gpl/package.json: "private": true is required for a package outside PUBLISHED',
     ]);
   });
@@ -611,8 +624,8 @@ describe("package names, planted controls", () => {
   test("workspace packages come from the root's globs, not a recursive search", () => {
     const resolved = withPlanted(
       {
-        "package.json": { name: "nech", private: true, workspaces: ["apps/*", "!apps/legacy"] },
-        "apps/legacy/package.json": { name: "@nech/legacy", private: true },
+        "package.json": { name: "sumdoor", private: true, workspaces: ["apps/*", "!apps/legacy"] },
+        "apps/legacy/package.json": { name: "@sumdoor/legacy", private: true },
       },
       (dir) => listManifests(dir),
     );
@@ -635,7 +648,7 @@ describe("bare paths and catalogs", () => {
       writeFileSync(
         join(dir, "apps/api/package.json"),
         JSON.stringify({
-          name: "@nech/api",
+          name: "@sumdoor/api",
           private: true,
           dependencies: { db: "../../packages/db", ts: abs },
         }),
@@ -643,19 +656,19 @@ describe("bare paths and catalogs", () => {
       return { problems: checkPackageNames(dir), abs };
     });
     expect(problems).toEqual([
-      `apps/api/package.json: dependencies["db"] is "../../packages/db", a path into the repository; depend on it as "@nech/db": "workspace:*"`,
-      `apps/api/package.json: dependencies["ts"] is "${abs}", a path into the repository; depend on it as "@nech/tsconfig": "workspace:*"`,
+      `apps/api/package.json: dependencies["db"] is "../../packages/db", a path into the repository; depend on it as "@sumdoor/db": "workspace:*"`,
+      `apps/api/package.json: dependencies["ts"] is "${abs}", a path into the repository; depend on it as "@sumdoor/tsconfig": "workspace:*"`,
     ]);
   });
 
-  test("a catalog entry aliasing a Nech package or a path into the repository fails", () => {
+  test("a catalog entry aliasing a Sumdoor package or a path into the repository fails", () => {
     const problems = checkPlanted({
       "package.json": {
-        name: "nech",
+        name: "sumdoor",
         private: true,
         workspaces: {
           packages: ["apps/*", "packages/*", "tooling"],
-          catalog: { db: "npm:@nech/db@*", local: "file:./packages/db", hono: "4.13.13" },
+          catalog: { db: "npm:@sumdoor/db@*", local: "file:./packages/db", hono: "4.13.13" },
         },
       },
     });
@@ -670,11 +683,11 @@ describe("bare paths and catalogs", () => {
     ["catalog", { workspaces: ["apps/*"], catalog: { db: "x" } }],
     ["catalogs.web", { workspaces: { packages: ["apps/*"], catalogs: { web: { db: "x" } } } }],
     ["catalogs.web", { workspaces: ["apps/*"], catalogs: { web: { db: "x" } } }],
-  ])("an alias of a Nech package in %s fails", (label, shape) => {
-    const spec = "npm:@nech/db@*";
+  ])("an alias of a Sumdoor package in %s fails", (label, shape) => {
+    const spec = "npm:@sumdoor/db@*";
     const root = JSON.parse(JSON.stringify(shape).replace('"x"', JSON.stringify(spec)));
-    expect(checkPlanted({ "package.json": { name: "nech", private: true, ...root } })).toEqual([
-      `package.json: ${label}["db"] is "${spec}"; a catalog never holds a Nech package — depend on it as "@nech/db": "workspace:*"`,
+    expect(checkPlanted({ "package.json": { name: "sumdoor", private: true, ...root } })).toEqual([
+      `package.json: ${label}["db"] is "${spec}"; a catalog never holds a Sumdoor package — depend on it as "@sumdoor/db": "workspace:*"`,
     ]);
   });
 });

@@ -7,7 +7,7 @@ import { computeS256Challenge } from "../utils/pkce";
 import { asServiceRole, OWNER_ID, openDatabase, serveJwks, type TestJwks } from "./harness";
 
 const database = openDatabase();
-const CLIENT_ID = `nech_client_rev_${crypto.randomUUID().slice(0, 8)}`;
+const CLIENT_ID = `sumdoor_client_rev_${crypto.randomUUID().slice(0, 8)}`;
 const REDIRECT_URI = "https://claude.ai/api/mcp/auth_callback";
 const VERIFIER = "revoke_verifier_abcdefghijklmnopqrstuvwxyz_0123456789abc";
 const CHALLENGE = computeS256Challenge(VERIFIER);
@@ -143,7 +143,9 @@ describe("POST /oauth/revoke (RFC 7009)", () => {
     const revokeUnknown = await app.request("/oauth/revoke", {
       method: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({ token: "nech_at_doesNotExist00000000000000000000" }).toString(),
+      body: new URLSearchParams({
+        token: "sumdoor_at_doesNotExist00000000000000000000",
+      }).toString(),
     });
     expect(revokeUnknown.status).toBe(200);
 
@@ -153,7 +155,7 @@ describe("POST /oauth/revoke (RFC 7009)", () => {
       headers: { "content-type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
         token: otherTokens.access_token,
-        client_id: "nech_client_foreign",
+        client_id: "sumdoor_client_foreign",
       }).toString(),
     });
     expect(wrongClientRevoke.status).toBe(200);

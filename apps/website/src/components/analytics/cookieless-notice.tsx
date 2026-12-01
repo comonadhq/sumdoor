@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@nech/ui/components/button";
+import { Button } from "@sumdoor/ui/components/button";
 import { useEffect, useState } from "react";
 import {
   isWebsiteAnalyticsOptedOut,

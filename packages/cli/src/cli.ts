@@ -102,7 +102,7 @@ export function createCliProgram(io: CliRuntimeIo = {}): Command {
 
   const resolveApiUrl = (globals: GlobalOptions, fallback?: string): string => {
     const chosen =
-      globals.apiUrl?.trim() || env.NECH_API_URL?.trim() || fallback || DEFAULT_API_URL;
+      globals.apiUrl?.trim() || env.SUMDOOR_API_URL?.trim() || fallback || DEFAULT_API_URL;
     return normalizeBaseUrl(chosen);
   };
 
@@ -113,7 +113,7 @@ export function createCliProgram(io: CliRuntimeIo = {}): Command {
     if (profile === undefined) {
       throw new CliError(
         EXIT_CODES.AUTH,
-        `Profile "${profileName}" is not signed in. Run \`nech auth login\` or \`nech auth token --token-stdin\`.`,
+        `Profile "${profileName}" is not signed in. Run \`sumdoor auth login\` or \`sumdoor auth token --token-stdin\`.`,
       );
     }
     const apiUrl = resolveApiUrl(globals, profile.apiUrl);
@@ -138,17 +138,17 @@ export function createCliProgram(io: CliRuntimeIo = {}): Command {
 
   const program = new Command();
   program
-    .name("nech")
-    .description("Command-line interface for Nech")
+    .name("sumdoor")
+    .description("Command-line interface for Sumdoor")
     .version(CLI_VERSION)
     .option("--json", "Output JSON (default when stdout is piped)")
     .option("--table", "Output formatted table")
     .option("--agent", "Agent mode (JSON output, no prompts, no spinners)")
-    .option("--profile <name>", "Named profile from ~/.config/nech/config.json")
+    .option("--profile <name>", "Named profile from ~/.config/sumdoor/config.json")
     .option("--yes", "Automatically confirm destructive operations")
     .option("--dry-run", "Preview mutations without applying changes")
     .option("--stdin", "Read structured command input JSON from stdin")
-    .option("--api-url <url>", "Override Nech API base URL")
+    .option("--api-url <url>", "Override Sumdoor API base URL")
     .exitOverride()
     .configureOutput({
       writeOut: stdout,
@@ -185,7 +185,7 @@ export function createCliProgram(io: CliRuntimeIo = {}): Command {
     }
   };
 
-  const auth = program.command("auth").description("Authenticate the CLI against Nech");
+  const auth = program.command("auth").description("Authenticate the CLI against Sumdoor");
 
   auth
     .command("login")
@@ -198,7 +198,7 @@ export function createCliProgram(io: CliRuntimeIo = {}): Command {
         if (globals.agent === true) {
           throw new CliError(
             EXIT_CODES.USAGE,
-            "Interactive OAuth login cannot run in --agent mode. Use `nech auth token --token-stdin` instead.",
+            "Interactive OAuth login cannot run in --agent mode. Use `sumdoor auth token --token-stdin` instead.",
           );
         }
         const config = readCliConfig(configPath);
@@ -237,8 +237,8 @@ export function createCliProgram(io: CliRuntimeIo = {}): Command {
         if (rawToken === "") {
           throw new CliError(EXIT_CODES.USAGE, "No API key provided on stdin");
         }
-        if (!rawToken.startsWith("nech_pat_")) {
-          throw new CliError(EXIT_CODES.USAGE, "API key must begin with nech_pat_");
+        if (!rawToken.startsWith("sumdoor_pat_")) {
+          throw new CliError(EXIT_CODES.USAGE, "API key must begin with sumdoor_pat_");
         }
         const config = readCliConfig(configPath);
         const profileName = resolveProfileName(config, globals.profile);
@@ -255,7 +255,7 @@ export function createCliProgram(io: CliRuntimeIo = {}): Command {
 
   auth
     .command("whoami")
-    .description("Show the authenticated Nech profile")
+    .description("Show the authenticated Sumdoor profile")
     .action(async (_localOpts: Record<string, unknown>, cmd: Command) => {
       await trackCommand("auth whoami", async (onCommandEvent) => {
         const globals = readGlobalOptions(cmd);
@@ -273,7 +273,7 @@ export function createCliProgram(io: CliRuntimeIo = {}): Command {
       });
     });
 
-  const profileCmd = program.command("profile").description("Read and update your Nech profile");
+  const profileCmd = program.command("profile").description("Read and update your Sumdoor profile");
 
   profileCmd
     .command("get")

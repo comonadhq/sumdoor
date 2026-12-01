@@ -4,7 +4,7 @@ import { forwardPostHogRelay } from "./relay";
 describe("website PostHog /relay handler [control:V-website-relay-headers]", () => {
   test("strips cookies and authorization outbound and suppresses upstream Set-Cookie", async () => {
     let seenHeaders = new Headers();
-    const req = new Request("https://nech.ai/relay/e/", {
+    const req = new Request("https://sumdoor.com/relay/e/", {
       method: "POST",
       headers: {
         "content-type": "application/json",
@@ -34,7 +34,7 @@ describe("website PostHog /relay handler [control:V-website-relay-headers]", () 
   test("handles 204/304 null-body statuses, turns non-304 3xx redirects into 502, and catches mid-body stream errors", async () => {
     for (const status of [204, 304]) {
       const res = await forwardPostHogRelay(
-        new Request("https://nech.ai/relay/e/", { method: "POST" }),
+        new Request("https://sumdoor.com/relay/e/", { method: "POST" }),
         ["e"],
         async () => new Response(null, { status }),
       );
@@ -43,7 +43,7 @@ describe("website PostHog /relay handler [control:V-website-relay-headers]", () 
     }
 
     const redirect = await forwardPostHogRelay(
-      new Request("https://nech.ai/relay/e", { method: "POST" }),
+      new Request("https://sumdoor.com/relay/e", { method: "POST" }),
       ["e"],
       async () => new Response("moved", { status: 301 }),
     );
@@ -55,7 +55,7 @@ describe("website PostHog /relay handler [control:V-website-relay-headers]", () 
       },
     });
     const streamFail = await forwardPostHogRelay(
-      new Request("https://nech.ai/relay/e/", { method: "POST" }),
+      new Request("https://sumdoor.com/relay/e/", { method: "POST" }),
       ["e"],
       async () => new Response(brokenBody, { status: 200 }),
     );

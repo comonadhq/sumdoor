@@ -32,7 +32,7 @@ const RFC_9728 = z.strictObject({
 describe(".well-known OAuth metadata (RFC 8414 and RFC 9728)", () => {
   const app = createApp({
     database,
-    env: { NECH_API_URL: "https://api.nech.ai", NECH_APP_URL: "https://app.nech.ai" },
+    env: { SUMDOOR_API_URL: "https://api.sumdoor.com", SUMDOOR_APP_URL: "https://app.sumdoor.com" },
     router: appRouter,
   });
 
@@ -40,11 +40,11 @@ describe(".well-known OAuth metadata (RFC 8414 and RFC 9728)", () => {
     const res = await app.request("/.well-known/oauth-authorization-server");
     expect(res.status).toBe(200);
     const doc = RFC_8414.parse(await res.json());
-    expect(doc.issuer).toBe("https://api.nech.ai");
-    expect(doc.authorization_endpoint).toBe("https://app.nech.ai/oauth/authorize");
-    expect(doc.token_endpoint).toBe("https://api.nech.ai/oauth/token");
-    expect(doc.registration_endpoint).toBe("https://api.nech.ai/oauth/register");
-    expect(doc.revocation_endpoint).toBe("https://api.nech.ai/oauth/revoke");
+    expect(doc.issuer).toBe("https://api.sumdoor.com");
+    expect(doc.authorization_endpoint).toBe("https://app.sumdoor.com/oauth/authorize");
+    expect(doc.token_endpoint).toBe("https://api.sumdoor.com/oauth/token");
+    expect(doc.registration_endpoint).toBe("https://api.sumdoor.com/oauth/register");
+    expect(doc.revocation_endpoint).toBe("https://api.sumdoor.com/oauth/revoke");
     expect(doc.response_types_supported).toEqual(["code"]);
     expect(doc.grant_types_supported).toEqual(["authorization_code", "refresh_token"]);
     expect(doc.token_endpoint_auth_methods_supported).toEqual(["none"]);
@@ -60,8 +60,8 @@ describe(".well-known OAuth metadata (RFC 8414 and RFC 9728)", () => {
     const res = await app.request("/.well-known/oauth-protected-resource");
     expect(res.status).toBe(200);
     const doc = RFC_9728.parse(await res.json());
-    expect(doc.resource).toBe("https://api.nech.ai");
-    expect(doc.authorization_servers).toEqual(["https://api.nech.ai"]);
+    expect(doc.resource).toBe("https://api.sumdoor.com");
+    expect(doc.authorization_servers).toEqual(["https://api.sumdoor.com"]);
     expect(doc.bearer_methods_supported).toEqual(["header"]);
     expect(doc.scopes_supported).not.toContain("merchants.admin");
   });
@@ -70,7 +70,7 @@ describe(".well-known OAuth metadata (RFC 8414 and RFC 9728)", () => {
 describe("401 WWW-Authenticate challenge on /mcp and /v1", () => {
   const app = createApp({
     database,
-    env: { NECH_API_URL: "https://api.nech.ai" },
+    env: { SUMDOOR_API_URL: "https://api.sumdoor.com" },
     router: appRouter,
   });
 
@@ -81,7 +81,7 @@ describe("401 WWW-Authenticate challenge on /mcp and /v1", () => {
     });
     expect(res.status).toBe(401);
     expect(res.headers.get("www-authenticate")).toBe(
-      'Bearer resource_metadata="https://api.nech.ai/.well-known/oauth-protected-resource", scope="read"',
+      'Bearer resource_metadata="https://api.sumdoor.com/.well-known/oauth-protected-resource", scope="read"',
     );
     expect(await res.json()).toEqual({
       error: "Authentication required",
@@ -96,17 +96,17 @@ describe("401 WWW-Authenticate challenge on /mcp and /v1", () => {
     });
     expect(res.status).toBe(401);
     expect(res.headers.get("www-authenticate")).toBe(
-      'Bearer resource_metadata="https://api.nech.ai/.well-known/oauth-protected-resource", scope="profile.read"',
+      'Bearer resource_metadata="https://api.sumdoor.com/.well-known/oauth-protected-resource", scope="profile.read"',
     );
   });
 
   test("/v1/profile with an invalid bearer answers 401 with WWW-Authenticate resource_metadata", async () => {
     const res = await app.request("/v1/profile", {
-      headers: { authorization: "Bearer nech_at_invalid00000000000000000000" },
+      headers: { authorization: "Bearer sumdoor_at_invalid00000000000000000000" },
     });
     expect(res.status).toBe(401);
     expect(res.headers.get("www-authenticate")).toBe(
-      'Bearer resource_metadata="https://api.nech.ai/.well-known/oauth-protected-resource", scope="read"',
+      'Bearer resource_metadata="https://api.sumdoor.com/.well-known/oauth-protected-resource", scope="read"',
     );
   });
 });

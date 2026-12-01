@@ -7,20 +7,20 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = extensions, public;
 -- The acting roles below call pgTAP as themselves: its functions belong to supabase_admin and stay
--- executable by PUBLIC; nech_api needs only USAGE on extensions, for this transaction only.
-grant usage on schema extensions to nech_api;
+-- executable by PUBLIC; sumdoor_api needs only USAGE on extensions, for this transaction only.
+grant usage on schema extensions to sumdoor_api;
 -- The owner may administer the runtime roles but not act as them (PostgreSQL 16+; AGENTS.md §9).
-grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
+grant sumdoor_api, sumdoor_service, sumdoor_jobs to postgres with set true, inherit false;
 
 select plan(88);
 
 -- Admin A (governance), admin B (support only, granted below), a plain User C, and D, whose
 -- deletion shows platform_settings.updated_by going null.
 insert into auth.users (id, email) values
-  ('11111111-1111-4111-8111-111111111111', 'platform-a@test.nech.localhost'),
-  ('22222222-2222-4222-8222-222222222222', 'platform-b@test.nech.localhost'),
-  ('33333333-3333-4333-8333-333333333333', 'platform-c@test.nech.localhost'),
-  ('44444444-4444-4444-8444-444444444444', 'platform-d@test.nech.localhost');
+  ('11111111-1111-4111-8111-111111111111', 'platform-a@test.sumdoor.localhost'),
+  ('22222222-2222-4222-8222-222222222222', 'platform-b@test.sumdoor.localhost'),
+  ('33333333-3333-4333-8333-333333333333', 'platform-c@test.sumdoor.localhost'),
+  ('44444444-4444-4444-8444-444444444444', 'platform-d@test.sumdoor.localhost');
 
 -- ── Shape ─────────────────────────────────────────────────────────────────────────────────────────
 select is_empty(
@@ -73,7 +73,7 @@ select is_empty(
 );
 -- Every trigger on the three tables, with its timing, events and level. guard_platform_admin is on
 -- INSERT and UPDATE only: a DELETE is not guarded (the contract row; DS-110). Measured with DELETE
--- added to its events: every other assertion of the suite still passed, a nech_service DELETE that
+-- added to its events: every other assertion of the suite still passed, a sumdoor_service DELETE that
 -- names no acting User was refused, and an owner session's DELETE that names none, the cascade from
 -- the deletion of the row's User included, left the row in place.
 select results_eq(
@@ -97,28 +97,28 @@ select results_eq(
 -- ── Grants ────────────────────────────────────────────────────────────────────────────────────────
 create function pg_temp.holdings(tbl regclass) returns text[] language sql as $$
   select coalesce(array_agg(r || ':' || p order by r, p), '{}')
-  from unnest(array['anon','authenticated','nech_api','nech_service','nech_jobs']) r,
+  from unnest(array['anon','authenticated','sumdoor_api','sumdoor_service','sumdoor_jobs']) r,
        unnest(array['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER']) p
   where case when p in ('SELECT', 'INSERT', 'UPDATE', 'REFERENCES')
              then has_any_column_privilege(r, tbl, p)
              else has_table_privilege(r, tbl, p) end
 $$;
 select is(pg_temp.holdings('private.platform_admin'),
-  array['nech_service:DELETE', 'nech_service:INSERT', 'nech_service:SELECT', 'nech_service:UPDATE'],
-  'platform_admin: of the runtime roles, only nech_service holds DML');
-select is(pg_temp.holdings('private.platform_audit'), array['nech_service:SELECT'],
-  'platform_audit: of the runtime roles, only nech_service holds SELECT, and none writes it in its own name');
+  array['sumdoor_service:DELETE', 'sumdoor_service:INSERT', 'sumdoor_service:SELECT', 'sumdoor_service:UPDATE'],
+  'platform_admin: of the runtime roles, only sumdoor_service holds DML');
+select is(pg_temp.holdings('private.platform_audit'), array['sumdoor_service:SELECT'],
+  'platform_audit: of the runtime roles, only sumdoor_service holds SELECT, and none writes it in its own name');
 select is(pg_temp.holdings('private.platform_settings'),
-  array['nech_service:DELETE', 'nech_service:INSERT', 'nech_service:SELECT', 'nech_service:UPDATE'],
-  'platform_settings: of the runtime roles, only nech_service holds DML; nothing to authenticated or nech_jobs');
+  array['sumdoor_service:DELETE', 'sumdoor_service:INSERT', 'sumdoor_service:SELECT', 'sumdoor_service:UPDATE'],
+  'platform_settings: of the runtime roles, only sumdoor_service holds DML; nothing to authenticated or sumdoor_jobs');
 
 create function pg_temp.executors(fn regprocedure) returns text[] language sql as $$
   select coalesce(array_agg(r order by r), '{}')
-  from unnest(array['anon','authenticated','nech_api','nech_service','nech_jobs']) r
+  from unnest(array['anon','authenticated','sumdoor_api','sumdoor_service','sumdoor_jobs']) r
   where has_function_privilege(r, fn, 'EXECUTE')
 $$;
 select is(pg_temp.executors('private.record_platform_operation(text,text,text,text,uuid,jsonb,jsonb,text)'),
-  array['nech_service'], 'record_platform_operation: of the runtime roles, only nech_service executes it');
+  array['sumdoor_service'], 'record_platform_operation: of the runtime roles, only sumdoor_service executes it');
 select is(pg_temp.executors('private.guard_platform_admin()'), '{}'::text[],
   'guard_platform_admin: executable by no runtime role (a trigger)');
 select is(pg_temp.executors('private.platform_audit_append_only()'), '{}'::text[],
@@ -177,8 +177,8 @@ select throws_ok(
   '23514', null, 'granted_by may never be the row''s own User'
 );
 
--- The superadmin door: nech_service on a service transaction with app.audit_actor_id.
-set local role nech_service;
+-- The superadmin door: sumdoor_service on a service transaction with app.audit_actor_id.
+set local role sumdoor_service;
 select set_config('app.audit_actor_id', '11111111-1111-4111-8111-111111111111', true);
 select throws_ok(
   $$ update private.platform_admin set capabilities = array['governance', 'support']
@@ -206,7 +206,7 @@ select is(
   (select granted_at from private.platform_admin where user_id = '22222222-2222-4222-8222-222222222222'),
   now(), 'the grant is stamped with the time of the grant, whatever time the statement wrote'
 );
-set local role nech_service;
+set local role sumdoor_service;
 select set_config('app.audit_actor_id', '22222222-2222-4222-8222-222222222222', true);
 select throws_ok(
   $$ insert into private.platform_admin (user_id, capabilities)
@@ -237,28 +237,28 @@ select set_config('request.jwt.claims', '', true);
 -- With neither app.audit_actor_id nor a JWT subject, an INSERT or UPDATE is the owner's bootstrap
 -- alone (the first insert of this section). A service transaction that names no acting User is
 -- refused: it can neither mint a Platform Admin nor widen one (DS-110). A DELETE is not guarded.
-set local role nech_service;
+set local role sumdoor_service;
 select throws_ok(
   $$ insert into private.platform_admin (user_id, capabilities)
      values ('33333333-3333-4333-8333-333333333333', array['governance']) $$,
   '42501', 'private.platform_admin: a write that names no acting User is refused outside the owner''s bootstrap',
-  'nech_service with no acting User cannot mint a Platform Admin'
+  'sumdoor_service with no acting User cannot mint a Platform Admin'
 );
 select throws_ok(
   $$ update private.platform_admin set capabilities = array['governance', 'support']
      where user_id = '22222222-2222-4222-8222-222222222222' $$,
   '42501', 'private.platform_admin: a write that names no acting User is refused outside the owner''s bootstrap',
-  'nech_service with no acting User cannot widen a Platform Admin'
+  'sumdoor_service with no acting User cannot widen a Platform Admin'
 );
 reset role;
 
 -- ── platform_audit: the single writer ─────────────────────────────────────────────────────────────
-set local role nech_service;
+set local role sumdoor_service;
 select set_config('app.audit_actor_id', '11111111-1111-4111-8111-111111111111', true);
 select lives_ok(
   $$ select private.record_platform_operation('governance', 'merchants_approve', 'merchants', 'm-1', null,
        '{"status":"pending"}', '{"status":"approved"}', 'req-1') $$,
-  'nech_service records a governance write by the acting admin'
+  'sumdoor_service records a governance write by the acting admin'
 );
 select throws_ok(
   $$ select private.record_platform_operation('support', 'support_lookup', 'spaces', 's-1', null, null, null,
@@ -275,7 +275,7 @@ select set_config('app.audit_actor_id', '22222222-2222-4222-8222-222222222222', 
 select lives_ok(
   $$ select private.record_platform_operation('support', 'support_lookup', 'spaces', 's-1', null, null, null,
        'req-support') $$,
-  'nech_service records a support write by an admin who holds support'
+  'sumdoor_service records a support write by an admin who holds support'
 );
 select set_config('app.audit_actor_id', '11111111-1111-4111-8111-111111111111', true);
 select throws_ok(
@@ -306,16 +306,16 @@ select lives_ok(
 select throws_ok(
   $$ insert into private.platform_audit (door, target_kind, target_id, request_id)
      values ('x', 'y', 'z', 'req-7') $$,
-  '42501', 'permission denied for table platform_audit', 'nech_service cannot INSERT past the writer'
+  '42501', 'permission denied for table platform_audit', 'sumdoor_service cannot INSERT past the writer'
 );
 -- The message is matched on these three as well: the append-only triggers raise the same SQLSTATE,
--- and it is the missing privilege, checked before a trigger fires, that refuses nech_service.
+-- and it is the missing privilege, checked before a trigger fires, that refuses sumdoor_service.
 select throws_ok($$ update private.platform_audit set door = 'x' $$,
-  '42501', 'permission denied for table platform_audit', 'nech_service cannot UPDATE the trail');
+  '42501', 'permission denied for table platform_audit', 'sumdoor_service cannot UPDATE the trail');
 select throws_ok($$ delete from private.platform_audit $$,
-  '42501', 'permission denied for table platform_audit', 'nech_service cannot DELETE the trail');
+  '42501', 'permission denied for table platform_audit', 'sumdoor_service cannot DELETE the trail');
 select throws_ok($$ truncate private.platform_audit $$,
-  '42501', 'permission denied for table platform_audit', 'nech_service cannot TRUNCATE the trail');
+  '42501', 'permission denied for table platform_audit', 'sumdoor_service cannot TRUNCATE the trail');
 reset role;
 -- The writer is the only path by which a column of the trail is filled, so the read-backs name
 -- every column: a writer that swapped two arguments, or dropped one, would otherwise go unseen.
@@ -350,10 +350,10 @@ select throws_ok(
   'authenticated cannot call the writer, even as an AAL2 Platform Admin: the missing EXECUTE refuses, before the function runs'
 );
 reset role;
-set local role nech_jobs;
+set local role sumdoor_jobs;
 select throws_ok(
   $$ select private.record_platform_operation(null, 'x', 'y', 'z', null, null, null, 'r') $$,
-  '42501', 'permission denied for function record_platform_operation', 'nech_jobs cannot call the writer'
+  '42501', 'permission denied for function record_platform_operation', 'sumdoor_jobs cannot call the writer'
 );
 reset role;
 select set_config('request.jwt.claims', '', true);
@@ -532,17 +532,17 @@ select throws_ok(
   '42501', null, 'authenticated cannot write platform_settings'
 );
 reset role;
-set local role nech_jobs;
-select throws_ok('select * from private.platform_settings', '42501', null, 'nech_jobs is refused on platform_settings');
+set local role sumdoor_jobs;
+select throws_ok('select * from private.platform_settings', '42501', null, 'sumdoor_jobs is refused on platform_settings');
 select throws_ok(
   $$ insert into private.platform_settings (key, value) values ('probe.platform_test_granted_at', '"2026-10-09"') $$,
-  '42501', null, 'nech_jobs cannot write platform_settings'
+  '42501', null, 'sumdoor_jobs cannot write platform_settings'
 );
 reset role;
 
 -- A superAdminProcedure-shaped write: one service transaction with the admin's claims and
 -- app.audit_actor_id, the checks it makes, the write and its tee.
-set local role nech_service;
+set local role sumdoor_service;
 select set_config('request.jwt.claims',
   '{"sub":"11111111-1111-4111-8111-111111111111","role":"authenticated","aal":"aal2"}', true);
 select set_config('app.audit_actor_id', '11111111-1111-4111-8111-111111111111', true);
@@ -555,7 +555,7 @@ select lives_ok(
      values ('probe.platform_test_granted_at', '"2026-10-09"', '11111111-1111-4111-8111-111111111111');
      select private.record_platform_operation('governance', 'superadmin_settings_set', 'platform_settings',
        'probe.platform_test_granted_at', null, null, '{"value":"2026-10-09"}', 'req-settings') $$,
-  'superAdminProcedure-shaped: the write and its tee succeed as nech_service'
+  'superAdminProcedure-shaped: the write and its tee succeed as sumdoor_service'
 );
 select throws_ok(
   $$ insert into private.platform_settings (key, value) values ('Not A Key', '1') $$,

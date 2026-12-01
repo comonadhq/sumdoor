@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { NOT_ENABLED_REASONS, READ_REASONS } from "@nech/permissions/read";
+import { NOT_ENABLED_REASONS, READ_REASONS } from "@sumdoor/permissions/read";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
   type Read,

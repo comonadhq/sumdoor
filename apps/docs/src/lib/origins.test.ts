@@ -8,7 +8,7 @@ const CONTENT_DIR = resolve(import.meta.dir, "../../content/docs");
 
 describe("safeOrigin", () => {
   test("returns the origin for valid http and https URLs", () => {
-    expect(safeOrigin("https://api.nech.ai/", DEFAULT_API_URL)).toBe("https://api.nech.ai");
+    expect(safeOrigin("https://api.sumdoor.com/", DEFAULT_API_URL)).toBe("https://api.sumdoor.com");
     expect(safeOrigin("http://localhost:3542/extra", DEFAULT_API_URL)).toBe(
       "http://localhost:3542",
     );

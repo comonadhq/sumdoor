@@ -15,7 +15,7 @@ test.describe("realtime broadcast (B06/S5)", { tag: "@lane:spine" }, () => {
       const otherPage = await ctxOther.newPage();
 
       await signInWithLink(stack, ownerPage, mintedUser.email);
-      await signInWithLink(stack, otherPage, "other@nech.localhost");
+      await signInWithLink(stack, otherPage, "other@sumdoor.localhost");
 
       const ownerBridge = ownerPage.locator('[data-slot="realtime-bridge"]');
       const otherBridge = otherPage.locator('[data-slot="realtime-bridge"]');

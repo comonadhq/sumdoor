@@ -4,7 +4,7 @@
 - **Date:** 2026-10-08
 - **Deciders:** Alex (owner)
 - **Implements:** D3 (one Account per currency; Wallets; FX at transaction date), D28 (card payment = transfer `cc_payment`), D42 (only same-class moves and card payments hidden), D45 (Revolut/Wise pockets in fixtures); binding corrections — derived `fx_spread_minor`, kinds, typed windows, rejected-pair memory, cash withdrawal, synthetic mirrors
-- **Amended:** 2026-10-08 by DZ-72 — Context evidence restated without reference to another codebase; the `method` values are listed as Nech's own; no decision changed
+- **Amended:** 2026-10-08 by DZ-72 — Context evidence restated without reference to another codebase; the `method` values are listed as Sumdoor's own; no decision changed
 - **Amended by:** 0017 — budget effect of Transfers (D1; DZ-73)
 - **Builds on:** 0003 (minor units), 0012 (`effective_date`, FX rates), 0014 (identity, supersession)
 - **Context:** Ledger
@@ -13,7 +13,7 @@
 
 ## Context
 
-**What:** the owner's rule "if we move money between accounts it's not an expense" made precise for same-currency moves, Revolut/Wise conversions, card payments, cash advances, balance transfers, loan payments and ATM withdrawals — and what Nech says about the money that disappears in a conversion. **Why:** a boolean flag or a hidden category cannot pair two legs, name a kind or explain a conversion; the first plan booked the conversion residual as a synthetic fee transaction, which breaks balance roll-forward, reconciliation and budgets by the spread every time, and measured the residual across two rate dates; a single ±4-day window and "exact amount" miss SEPA fees and SWIFT intermediary-bank fees. **How:** one pair table with a kind and a status, type-specific windows and tolerances, a spread that is a number on the pair computed at one rate date, a memory of rejected pairs that follows supersession, and a synthetic mirror for the one-sided case.
+**What:** the owner's rule "if we move money between accounts it's not an expense" made precise for same-currency moves, Revolut/Wise conversions, card payments, cash advances, balance transfers, loan payments and ATM withdrawals — and what Sumdoor says about the money that disappears in a conversion. **Why:** a boolean flag or a hidden category cannot pair two legs, name a kind or explain a conversion; the first plan booked the conversion residual as a synthetic fee transaction, which breaks balance roll-forward, reconciliation and budgets by the spread every time, and measured the residual across two rate dates; a single ±4-day window and "exact amount" miss SEPA fees and SWIFT intermediary-bank fees. **How:** one pair table with a kind and a status, type-specific windows and tolerances, a spread that is a number on the pair computed at one rate date, a memory of rejected pairs that follows supersession, and a synthetic mirror for the one-sided case.
 
 Evidence:
 
@@ -62,7 +62,7 @@ Implements I5. "Not a transfer" writes `rejected_transfers(a_id, b_id)`; the sco
 
 ### D6 — A one-sided transfer gets a synthetic mirror
 
-Implements the corrections and the Synthetic glossary term. A move whose other side is an unsynced or manual Account (a cash Account, a pension, an account the Provider does not cover) may be linked from one real leg: Nech inserts the mirror leg on the other Account with `synthetic = true`, the opposite sign, the same `effective_date`, `provider_txn_id NULL` and `transfer_id` set. A synthetic row participates in that Account's balance and in reports, never in provider balance reconciliation and never in dedup tiers 1–4 (ADR 0014 D3); when the Account later syncs and a real row matches (tier 4 within ±3 days), the real row replaces the mirror and takes its links (ADR 0014 D7).
+Implements the corrections and the Synthetic glossary term. A move whose other side is an unsynced or manual Account (a cash Account, a pension, an account the Provider does not cover) may be linked from one real leg: Sumdoor inserts the mirror leg on the other Account with `synthetic = true`, the opposite sign, the same `effective_date`, `provider_txn_id NULL` and `transfer_id` set. A synthetic row participates in that Account's balance and in reports, never in provider balance reconciliation and never in dedup tiers 1–4 (ADR 0014 D3); when the Account later syncs and a real row matches (tier 4 within ±3 days), the real row replaces the mirror and takes its links (ADR 0014 D7).
 
 ### D7 — The pair is a door family
 

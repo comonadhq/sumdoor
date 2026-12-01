@@ -313,15 +313,15 @@ jobs:
       - name: runtime roles switch as designed
         if: ${{ !cancelled() && steps.check_status.outputs.already_green == 'false' }}
         run: |
-          psql "postgresql://nech_api:nech_api@127.0.0.1:54822/postgres" -v ON_ERROR_STOP=1 \
+          psql "postgresql://sumdoor_api:sumdoor_api@127.0.0.1:54822/postgres" -v ON_ERROR_STOP=1 \
             -c 'begin; set local role authenticated; commit;' \
-            -c 'begin; set local role nech_service; commit;'
-          jobs="postgresql://nech_jobs:nech_jobs@127.0.0.1:54822/postgres"
+            -c 'begin; set local role sumdoor_service; commit;'
+          jobs="postgresql://sumdoor_jobs:sumdoor_jobs@127.0.0.1:54822/postgres"
           psql "$jobs" -v ON_ERROR_STOP=1 -c 'select 1' >/dev/null
-          if out=$(psql "$jobs" -v ON_ERROR_STOP=1 -c 'set role nech_service' 2>&1); then
-            echo "nech_jobs must not reach nech_service"; exit 1
+          if out=$(psql "$jobs" -v ON_ERROR_STOP=1 -c 'set role sumdoor_service' 2>&1); then
+            echo "sumdoor_jobs must not reach sumdoor_service"; exit 1
           fi
-          grep -q 'permission denied to set role "nech_service"' <<<"$out" || { echo "nech_jobs: unexpected failure: $out"; exit 1; }
+          grep -q 'permission denied to set role "sumdoor_service"' <<<"$out" || { echo "sumdoor_jobs: unexpected failure: $out"; exit 1; }
       - name: seed replays unchanged
         if: ${{ !cancelled() && steps.check_status.outputs.already_green == 'false' }}
         working-directory: packages/supabase
@@ -456,8 +456,8 @@ jobs:
         env:
           SUPABASE_STAGING_DB_URL: ${{ secrets.SUPABASE_STAGING_DB_URL }}
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-          NECH_API_DB_PASSWORD: ${{ secrets.NECH_API_DB_PASSWORD }}
-          NECH_JOBS_DB_PASSWORD: ${{ secrets.NECH_JOBS_DB_PASSWORD }}
+          SUMDOOR_API_DB_PASSWORD: ${{ secrets.SUMDOOR_API_DB_PASSWORD }}
+          SUMDOOR_JOBS_DB_PASSWORD: ${{ secrets.SUMDOOR_JOBS_DB_PASSWORD }}
         run: bun --no-env-file tooling/scripts/production-migrate.ts
 
   deploy-trigger:
@@ -501,12 +501,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: superfly/flyctl-actions/setup-flyctl@fc53c09e1bc3be6f54706524e3b82c4f462f77be # 1.5
-      - name: deploy Fly nech-api
+      - name: deploy Fly sumdoor-api
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
         run: >-
-          flyctl deploy --remote-only --config apps/api/fly.toml -a nech-api
-          --build-arg "NECH_BUILD_SHA=${GITHUB_SHA}" --yes
+          flyctl deploy --remote-only --config apps/api/fly.toml -a sumdoor-api
+          --build-arg "SUMDOOR_BUILD_SHA=${GITHUB_SHA}" --yes
 
   deploy-dashboard:
     runs-on: ubuntu-latest
@@ -525,7 +525,7 @@ jobs:
         with:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
-      - name: deploy Vercel nech-dashboard
+      - name: deploy Vercel sumdoor-dashboard
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
@@ -558,7 +558,7 @@ jobs:
         with:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
-      - name: deploy Vercel nech-website
+      - name: deploy Vercel sumdoor-website
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
@@ -591,7 +591,7 @@ jobs:
         with:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
-      - name: deploy Vercel nech-docs
+      - name: deploy Vercel sumdoor-docs
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
@@ -633,7 +633,7 @@ jobs:
           set -euo pipefail
           health_ok=0
           for attempt in $(seq 1 12); do
-            health_body=$(curl -fsS --max-time 15 https://api.nech.ai/health || true)
+            health_body=$(curl -fsS --max-time 15 https://api.sumdoor.com/health || true)
             if [ -n "$health_body" ]; then
               service=$(jq -r '.service // ""' <<<"$health_body")
               status=$(jq -r '.status // ""' <<<"$health_body")
@@ -649,13 +649,13 @@ jobs:
             sleep 5
           done
           if [ "$health_ok" -ne 1 ]; then
-            echo "::error::https://api.nech.ai/health did not match expected status/sha (last=${health_body:-empty})"
+            echo "::error::https://api.sumdoor.com/health did not match expected status/sha (last=${health_body:-empty})"
             exit 1
           fi
 
           ready_ok=0
           for attempt in $(seq 1 6); do
-            ready_raw=$(curl -sS --max-time 15 -w '\n%{http_code}' https://api.nech.ai/health/ready || true)
+            ready_raw=$(curl -sS --max-time 15 -w '\n%{http_code}' https://api.sumdoor.com/health/ready || true)
             ready_code=$(tail -n 1 <<<"$ready_raw")
             ready_body=$(sed '$d' <<<"$ready_raw")
             if [ "$ready_code" = "200" ] && [ -n "$ready_body" ]; then
@@ -671,33 +671,33 @@ jobs:
             sleep 5
           done
           if [ "$ready_ok" -ne 1 ]; then
-            echo "::error::https://api.nech.ai/health/ready failed (http=${ready_code:-none} last=${ready_body:-empty})"
+            echo "::error::https://api.sumdoor.com/health/ready failed (http=${ready_code:-none} last=${ready_body:-empty})"
             exit 1
           fi
 
-          deps_body=$(curl -fsS --max-time 15 https://api.nech.ai/health/dependencies)
+          deps_body=$(curl -fsS --max-time 15 https://api.sumdoor.com/health/dependencies)
           jq -e '.service == "api" and (.status == "ok" or .status == "degraded")' <<<"$deps_body" >/dev/null
           echo "/health/dependencies: $(jq -c '{status, dependencies}' <<<"$deps_body")"
 
-          curl -fsS --max-time 15 https://api.nech.ai/.well-known/oauth-authorization-server \
-            | jq -e '.issuer == "https://api.nech.ai"' >/dev/null
-          curl -fsS --max-time 15 https://api.nech.ai/.well-known/oauth-protected-resource \
-            | jq -e '.resource == "https://api.nech.ai"' >/dev/null
-          curl -fsS --max-time 15 https://api.nech.ai/openapi.json \
+          curl -fsS --max-time 15 https://api.sumdoor.com/.well-known/oauth-authorization-server \
+            | jq -e '.issuer == "https://api.sumdoor.com"' >/dev/null
+          curl -fsS --max-time 15 https://api.sumdoor.com/.well-known/oauth-protected-resource \
+            | jq -e '.resource == "https://api.sumdoor.com"' >/dev/null
+          curl -fsS --max-time 15 https://api.sumdoor.com/openapi.json \
             | jq -e '.openapi | startswith("3.1")' >/dev/null
 
-          mcp_headers=$(curl -sS --max-time 15 -D - -o /dev/null https://api.nech.ai/mcp)
+          mcp_headers=$(curl -sS --max-time 15 -D - -o /dev/null https://api.sumdoor.com/mcp)
           grep -qi '^http/[0-9.]* 401' <<<"$mcp_headers"
           grep -qi '^www-authenticate:.*resource_metadata=' <<<"$mcp_headers"
 
-          cors_headers=$(curl -sS --max-time 15 -D - -o /dev/null -X OPTIONS https://api.nech.ai/trpc/profile.get \
-            -H 'Origin: https://app.nech.ai' \
+          cors_headers=$(curl -sS --max-time 15 -D - -o /dev/null -X OPTIONS https://api.sumdoor.com/trpc/profile.get \
+            -H 'Origin: https://app.sumdoor.com' \
             -H 'Access-Control-Request-Method: POST' \
             -H 'Access-Control-Request-Headers: authorization,content-type')
-          grep -qi '^access-control-allow-origin:[[:space:]]*https://app\.nech\.ai' <<<"$cors_headers"
+          grep -qi '^access-control-allow-origin:[[:space:]]*https://app\.sumdoor\.com' <<<"$cors_headers"
 
-          curl -fsS --max-time 15 -o /dev/null https://app.nech.ai/login
-          curl -fsS --max-time 15 -o /dev/null https://nech.ai
-          curl -fsS --max-time 15 -o /dev/null https://docs.nech.ai
-          curl -fsS --max-time 15 'https://docs.nech.ai/api/search?query=doors' >/dev/null
+          curl -fsS --max-time 15 -o /dev/null https://app.sumdoor.com/login
+          curl -fsS --max-time 15 -o /dev/null https://sumdoor.com
+          curl -fsS --max-time 15 -o /dev/null https://docs.sumdoor.com
+          curl -fsS --max-time 15 'https://docs.sumdoor.com/api/search?query=doors' >/dev/null
           echo "All production probes passed."

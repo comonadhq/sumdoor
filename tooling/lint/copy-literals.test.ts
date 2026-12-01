@@ -62,7 +62,7 @@ describe("copy-literals lint (ADR 0023 D8) [control:copy-literals]", () => {
     const baseline = loadBaseline(join(REPO_ROOT, "tooling/lint/copy-literals.baseline.txt"));
     expect([...baseline]).toEqual([]);
 
-    const temp = mkdtempSync(join(tmpdir(), "nech-copy-literals-"));
+    const temp = mkdtempSync(join(tmpdir(), "sumdoor-copy-literals-"));
     try {
       for (const [rel, body] of Object.entries({
         "apps/dashboard/src/locales/en-GB.ts": `export default { hello: "Hello" };`,

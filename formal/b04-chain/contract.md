@@ -14,7 +14,7 @@ Source: DZ-94, `docs/product/programme.md` §2, §5 and §6, and `docs/product/b
 
 The change splits B04/S4 into S4 and a new S4b, and runs S3 after S4.
 S1, S2, S2b and S4 are the first test deployment of DZ-94.
-The owner signs in on `https://app.nech.ai`, `https://api.nech.ai/health` answers, and `profile.get` works.
+The owner signs in on `https://app.sumdoor.com`, `https://api.sumdoor.com/health` answers, and `profile.get` works.
 B05/S2 and S2b supply `profile.get` on lane `a`. Their edges do not change.
 
 `parseGraph` is the existing pure arrow from the programme, the briefs and `RULES` to a `Graph`.

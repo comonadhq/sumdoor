@@ -868,7 +868,7 @@ describe("vocabularies.ts as a file", () => {
   const source = readFileSync(join(import.meta.dir, "vocabularies.ts"), "utf8");
 
   test("planted: a column registered by two tuples is refused when the module loads", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "nech-vocabularies-"));
+    const dir = mkdtempSync(join(tmpdir(), "sumdoor-vocabularies-"));
     try {
       // Both copies are written before either is imported: on macOS bun 1.4.2 does not resolve a
       // module written into a directory after another was imported from it (on Linux it does).

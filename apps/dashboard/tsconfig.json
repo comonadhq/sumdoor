@@ -1,5 +1,5 @@
 {
-  "extends": "@nech/tsconfig/nextjs.json",
+  "extends": "@sumdoor/tsconfig/nextjs.json",
   "compilerOptions": {
     "types": ["bun"]
   },

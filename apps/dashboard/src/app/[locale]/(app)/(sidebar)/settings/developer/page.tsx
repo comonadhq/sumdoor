@@ -1,4 +1,4 @@
-import { createServerSupabase } from "@nech/supabase/clients/server";
+import { createServerSupabase } from "@sumdoor/supabase/clients/server";
 import { DeveloperSettings } from "../../../../../../components/developer/developer-settings";
 import { HydrateClient, prefetch, trpc } from "../../../../../../trpc/server";
 

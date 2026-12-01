@@ -119,8 +119,8 @@ describe("the toolchain the tests run on", () => {
 // changed in SQL only (AGENTS.md §9, "turbo replays a whole-repository gate from cache"). Each
 // package whose tests read the database turns caching off for `test` in its own turbo.json.
 describe("the database-backed tests under `bun run test`", () => {
-  test("turbo never replays @nech/api's, @nech/db's or tooling's tests from cache", () => {
-    for (const name of ["@nech/api", "@nech/db", "@nech/tooling"]) {
+  test("turbo never replays @sumdoor/api's, @sumdoor/db's or tooling's tests from cache", () => {
+    for (const name of ["@sumdoor/api", "@sumdoor/db", "@sumdoor/tooling"]) {
       expect([name, resolvedTestTask(name).cache]).toEqual([name, false]);
     }
   });
@@ -130,8 +130,8 @@ describe("the database-backed tests under `bun run test`", () => {
     // Without this the tests of a shell that names another database ran, green, against the default
     // stack.
     const passed = [
-      ["@nech/api", ["CI", "DATABASE_URL"]],
-      ["@nech/db", ["DATABASE_URL"]],
+      ["@sumdoor/api", ["CI", "DATABASE_URL"]],
+      ["@sumdoor/db", ["DATABASE_URL"]],
     ] as const;
     for (const [name, variables] of passed) {
       const { envMode, passThroughEnv } = resolvedTestTask(name);

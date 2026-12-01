@@ -8,7 +8,7 @@ set search_path = extensions, public;
 -- The acting roles below call pgTAP as themselves: its functions belong to supabase_admin and stay
 -- executable by PUBLIC.
 -- The owner may administer the runtime roles but not act as them (PostgreSQL 16+; AGENTS.md §9).
-grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
+grant sumdoor_api, sumdoor_service, sumdoor_jobs to postgres with set true, inherit false;
 
 select plan(33);
 
@@ -30,19 +30,19 @@ select is_empty(
   'every util function is SECURITY INVOKER with an empty search_path'
 );
 
--- EXECUTE: util's callable helpers to authenticated, nech_service and nech_jobs; never anon or
--- nech_api; the trigger function to no one.
+-- EXECUTE: util's callable helpers to authenticated, sumdoor_service and sumdoor_jobs; never anon or
+-- sumdoor_api; the trigger function to no one.
 create function pg_temp.executors(fn regprocedure) returns text[] language sql as $$
   select coalesce(array_agg(r order by r), '{}')
-  from unnest(array['anon','authenticated','nech_api','nech_service','nech_jobs']) r
+  from unnest(array['anon','authenticated','sumdoor_api','sumdoor_service','sumdoor_jobs']) r
   where has_function_privilege(r, fn, 'EXECUTE')
 $$;
 select is_empty(
   $$ select fn::text from unnest(array[
        'util.immutable_unaccent(text)', 'util.slugify(text)', 'util.generate_inbox(integer)',
        'util.generate_inbox_fts(text,text)']::regprocedure[]) fn
-     where pg_temp.executors(fn) <> array['authenticated', 'nech_jobs', 'nech_service'] $$,
-  'slugify, immutable_unaccent, generate_inbox and generate_inbox_fts: EXECUTE to authenticated, nech_jobs, nech_service'
+     where pg_temp.executors(fn) <> array['authenticated', 'sumdoor_jobs', 'sumdoor_service'] $$,
+  'slugify, immutable_unaccent, generate_inbox and generate_inbox_fts: EXECUTE to authenticated, sumdoor_jobs, sumdoor_service'
 );
 select is(pg_temp.executors('util.set_updated_at()'), '{}'::text[],
   'set_updated_at, a trigger function, is executable by no runtime role');
@@ -109,7 +109,7 @@ select is(util.generate_inbox_fts(null, null), ''::tsvector, 'null fields give a
 -- set_updated_at: stamps updated_at whatever the caller sends, and fires for a role that holds no
 -- EXECUTE on it.
 insert into auth.users (id, email) values
-  ('11111111-1111-4111-8111-111111111111', 'functions-owner@test.nech.localhost');
+  ('11111111-1111-4111-8111-111111111111', 'functions-owner@test.sumdoor.localhost');
 update public.users set updated_at = '2000-01-01' where id = '11111111-1111-4111-8111-111111111111';
 select is(
   (select updated_at from public.users where id = '11111111-1111-4111-8111-111111111111'), now(),
@@ -142,11 +142,11 @@ select is(
 );
 
 -- The callable helpers work for each role that holds them, and anon is refused.
-set local role nech_jobs;
-select is(util.slugify('Côte d''Or'), 'cote-d-or', 'nech_jobs may call slugify');
+set local role sumdoor_jobs;
+select is(util.slugify('Côte d''Or'), 'cote-d-or', 'sumdoor_jobs may call slugify');
 reset role;
-set local role nech_service;
-select matches(util.generate_inbox(), '^[0-9a-hjkmnp-tv-z]{10}$', 'nech_service may call generate_inbox');
+set local role sumdoor_service;
+select matches(util.generate_inbox(), '^[0-9a-hjkmnp-tv-z]{10}$', 'sumdoor_service may call generate_inbox');
 reset role;
 set local role anon;
 select throws_ok($$ select util.slugify('x') $$, '42501', null, 'anon cannot call util functions');

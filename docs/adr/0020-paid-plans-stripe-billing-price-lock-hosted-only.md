@@ -1,4 +1,4 @@
-# 0020 — Comonad sells Nech's Plans itself through Stripe Billing with hosted Checkout, the Customer Portal and Stripe Tax; `spaces.plan` is an entitlement set written only by the billing service and the superadmin door; a started price never rises; Nech is hosted-only with an MIT-licensed CLI
+# 0020 — Comonad sells Sumdoor's Plans itself through Stripe Billing with hosted Checkout, the Customer Portal and Stripe Tax; `spaces.plan` is an entitlement set written only by the billing service and the superadmin door; a started price never rises; Sumdoor is hosted-only with an MIT-licensed CLI
 
 - **Status:** Proposed · lands B34 (B02: the `spaces.plan` CHECK and column grants; B24: `messages.gateway_cost_micro_usd`)
 - **Date:** 2026-10-08
@@ -12,7 +12,7 @@
 
 ## Context
 
-**What:** who sells Nech, on which payment stack, which Plans exist and what each one allows, how the price a User started on is kept, how UK consumer law's renewal, reminder and cooling-off duties are met, what the in-app Assistant may cost per Space, and what Nech publishes under an open licence. **Why:** `spaces.plan` was reserved with no values (`docs/product/decision-log.md:96`), B34 cannot build billing without them, and a billing design that lets a webhook, a job or the User's own token write the Plan, or that edits a live price, breaks the promise Nech makes on its pricing page. **How:** one seller and one hosted stack so no card number touches Nech; the Plan is a short entitlement set written by two code paths only; Prices are immutable versions created from a catalogue in code; the statutory mechanics are a job and a Door with tests on a Stripe test clock; the posture on source is stated once.
+**What:** who sells Sumdoor, on which payment stack, which Plans exist and what each one allows, how the price a User started on is kept, how UK consumer law's renewal, reminder and cooling-off duties are met, what the in-app Assistant may cost per Space, and what Sumdoor publishes under an open licence. **Why:** `spaces.plan` was reserved with no values (`docs/product/decision-log.md:96`), B34 cannot build billing without them, and a billing design that lets a webhook, a job or the User's own token write the Plan, or that edits a live price, breaks the promise Sumdoor makes on its pricing page. **How:** one seller and one hosted stack so no card number touches Sumdoor; the Plan is a short entitlement set written by two code paths only; Prices are immutable versions created from a catalogue in code; the statutory mechanics are a job and a Door with tests on a Stripe test clock; the posture on source is stated once.
 
 Writing rule in this record: Stripe objects and the statutory term are code spans (`Customer`, `Subscription`, `Price`, `subscription contract`); a Plaid or Salt Edge link is a Connection.
 
@@ -28,13 +28,13 @@ Verified today:
 | UK VAT's standard rate is 20 %, and a consumer price is shown VAT-inclusive | HMRC VAT rates; Price Marking Order 2004 | §D3's prices are VAT-inclusive; §D10's margin is net of 20 % |
 | A connect flow starts only through a route usable by the Space (I21); routes are per-country data, enabled by a legal review | ADR 0008 D8; DZ-78, DZ-84 | Connected is offered only where `home_country` has an enabled route (§D2); a route turned off downgrades at renewal (§D7) |
 
-Decision sentences (DZ-79): "Comonad Limited sells Nech's Plans itself on a Stripe UK account: Stripe Billing, hosted Checkout, the Customer Portal (its cancellation off) and Stripe Tax. No Merchant of Record; no card form on Nech pages. The private beta stays free until the `paid_plans` flag turns on at M6. `spaces.plan` is `beta|trial|core|connected|comp|lapsed`, written only by `services/access/billing` and `superadmin.spaces.setPlan`. Core £4/month or £40/year; Connected £8/£80 adds up to 20 Connections. Trial: 30 days, no card. Assistant allowance: US$2 Gateway cost per Space-month on in-app turns. Price lock: an active Plan's price never rises. DMCCA standard. Hosted-only, all rights reserved; `@nech/cli` under MIT; export on every Plan; at least 90 days' shutdown notice with pro-rata refunds."
+Decision sentences (DZ-79): "Comonad Limited sells Sumdoor's Plans itself on a Stripe UK account: Stripe Billing, hosted Checkout, the Customer Portal (its cancellation off) and Stripe Tax. No Merchant of Record; no card form on Sumdoor pages. The private beta stays free until the `paid_plans` flag turns on at M6. `spaces.plan` is `beta|trial|core|connected|comp|lapsed`, written only by `services/access/billing` and `superadmin.spaces.setPlan`. Core £4/month or £40/year; Connected £8/£80 adds up to 20 Connections. Trial: 30 days, no card. Assistant allowance: US$2 Gateway cost per Space-month on in-app turns. Price lock: an active Plan's price never rises. DMCCA standard. Hosted-only, all rights reserved; `@sumdoor/cli` under MIT; export on every Plan; at least 90 days' shutdown notice with pro-rata refunds."
 
 ## Decisions
 
 ### D1 — Comonad is the seller on one hosted Stripe stack
 
-Implements DZ-79. Comonad Limited is the seller on a Stripe UK account. The stack is Stripe Billing + hosted Checkout (`mode: subscription`, `automatic_tax.enabled: true`, `billing_address_collection: auto`) + the Customer Portal + Stripe Tax, with threshold monitoring on and collection enabled per registration. Plans are created only by Checkout Sessions: no Elements, no `@stripe/stripe-js`, no `stripe.subscriptions.create`. One product `nech_plan` with tax code `txcd_10103000` carries four `Price`s with `tax_behavior: inclusive`. Checkout sets `consent_collection.terms_of_service: required`, and `custom_text.submit` states the obligation to pay in wording from counsel. The Stripe API version is pinned in `apps/api/src/services/access/billing/stripe.ts` and on the webhook destination. Stripe sends only receipts and the 3-D Secure payment-confirmation link. Smart Retries: 4 attempts over 14 days, then cancel. The Portal offers the payment method, invoice history and switching between the four `Price`s: upgrades, monthly → annual included, apply at once with proration; downgrades are scheduled at period end; Portal cancellation, retention coupons and promotion codes are off.
+Implements DZ-79. Comonad Limited is the seller on a Stripe UK account. The stack is Stripe Billing + hosted Checkout (`mode: subscription`, `automatic_tax.enabled: true`, `billing_address_collection: auto`) + the Customer Portal + Stripe Tax, with threshold monitoring on and collection enabled per registration. Plans are created only by Checkout Sessions: no Elements, no `@stripe/stripe-js`, no `stripe.subscriptions.create`. One product `sumdoor_plan` with tax code `txcd_10103000` carries four `Price`s with `tax_behavior: inclusive`. Checkout sets `consent_collection.terms_of_service: required`, and `custom_text.submit` states the obligation to pay in wording from counsel. The Stripe API version is pinned in `apps/api/src/services/access/billing/stripe.ts` and on the webhook destination. Stripe sends only receipts and the 3-D Secure payment-confirmation link. Smart Retries: 4 attempts over 14 days, then cancel. The Portal offers the payment method, invoice history and switching between the four `Price`s: upgrades, monthly → annual included, apply at once with proration; downgrades are scheduled at period end; Portal cancellation, retention coupons and promotion codes are off.
 
 ### D2 — A Plan is an entitlement set; the guard reads it
 
@@ -52,7 +52,7 @@ Implements DZ-79. `packages/permissions/src/plans.ts` holds `PLAN_CATALOGUE` —
 
 Implements DZ-79, ADR 0009 D3, D5. Every column carries a purpose comment (DZ-68).
 
-`spaces.plan` (B02): `text not null default 'beta'` with a CHECK on the six values, which are appended to `packages/db/src/vocabularies.ts`; the `authenticated` and `nech_jobs` UPDATE grants on `spaces` are column-listed and omit `plan`.
+`spaces.plan` (B02): `text not null default 'beta'` with a CHECK on the six values, which are appended to `packages/db/src/vocabularies.ts`; the `authenticated` and `sumdoor_jobs` UPDATE grants on `spaces` are column-listed and omit `plan`.
 
 `schemas/90_billing.sql` creates `space_billing`:
 
@@ -72,7 +72,7 @@ Implements DZ-79, ADR 0009 D3, D5. Every column carries a purpose comment (DZ-68
 | `founding_until` | `timestamptz` | the founding-offer deadline |
 | `updated_at` | `timestamptz not null` | change tracking |
 
-`space_billing` has ENABLE + FORCE RLS, owner SELECT, no INSERT, UPDATE or DELETE for `authenticated` or `nech_jobs` (an explicit exception to `nech_jobs`' default DML on Space tables), `anon` revoked, and a Broadcast trigger. Its row is created at trial start or the first Checkout and is absent for `beta` and `comp`. `private.billing_customers(space_id uuid pk → spaces on delete cascade, stripe_customer_id text unique not null, stripe_subscription_id text unique, created_at)` and `private.billing_events(stripe_event_id text pk, type text not null, received_at, processed_at)` — no payload, kept 30 days — have no grant to `authenticated` or `nech_jobs`. The Stripe `Customer` is created at the first Checkout with only the verified email and `metadata.space_id`, and its email follows the User's verified email.
+`space_billing` has ENABLE + FORCE RLS, owner SELECT, no INSERT, UPDATE or DELETE for `authenticated` or `sumdoor_jobs` (an explicit exception to `sumdoor_jobs`' default DML on Space tables), `anon` revoked, and a Broadcast trigger. Its row is created at trial start or the first Checkout and is absent for `beta` and `comp`. `private.billing_customers(space_id uuid pk → spaces on delete cascade, stripe_customer_id text unique not null, stripe_subscription_id text unique, created_at)` and `private.billing_events(stripe_event_id text pk, type text not null, received_at, processed_at)` — no payload, kept 30 days — have no grant to `authenticated` or `sumdoor_jobs`. The Stripe `Customer` is created at the first Checkout with only the verified email and `metadata.space_id`, and its email follows the User's verified email.
 
 ### D5 — Doors, webhook and jobs
 
@@ -105,7 +105,7 @@ Implements DZ-79. The only `items[].price` call is §D7's downgrade, and `price-
 
 ### D9 — Hosted-only, with an MIT-licensed CLI
 
-Implements D9, DZ-79. Nech is hosted-only, all rights reserved, with no self-hosted or source-available edition. `packages/cli` publishes `license: MIT` with its own LICENSE file; its bundle is `packages/cli` plus the client generated from `/openapi.json`, enforced by `packages/cli/src/__tests__/pack.test.ts` (`npm pack --dry-run --json`). Export works on every Plan, `lapsed` included. Shutdown: at least 90 days' notice, export working throughout, and a pro-rata refund of unused paid time.
+Implements D9, DZ-79. Sumdoor is hosted-only, all rights reserved, with no self-hosted or source-available edition. `packages/cli` publishes `license: MIT` with its own LICENSE file; its bundle is `packages/cli` plus the client generated from `/openapi.json`, enforced by `packages/cli/src/__tests__/pack.test.ts` (`npm pack --dry-run --json`). Export works on every Plan, `lapsed` included. Shutdown: at least 90 days' notice, export working throughout, and a pro-rata refund of unused paid time.
 
 ### D10 — A launch margin gate per Plan (B34/S8)
 
@@ -113,9 +113,9 @@ Implements D17, DZ-79. For each Plan, the annual price ÷ 12, less 20 % VAT and 
 
 ## Consequences
 
-- Easier: no card data touches Nech; the Plan is one column two code paths write; a price change is a new version that cannot reach an active Plan; the beta and the owner's own use never meet a paywall.
+- Easier: no card data touches Sumdoor; the Plan is one column two code paths write; a price change is a new version that cannot reach an active Plan; the beta and the owner's own use never meet a paywall.
 - Harder: every procedure needs a `plan` meta or the default; the statutory notices need a test clock to prove; Connected depends on a route the market review controls.
-- Forbidden: `spaces.plan` written by `authenticated`, `nech_jobs`, a webhook bypassing the service, or any code outside `services/access/billing` and `superadmin.spaces.setPlan`; Elements, `@stripe/stripe-js` or `stripe.subscriptions.create`; editing, archiving-and-migrating or deleting a `Price` in use; a retention offer or Portal cancellation; a Stripe key in Trigger; storing an Event payload; metering MCP, REST or CLI; a permanent free Plan.
+- Forbidden: `spaces.plan` written by `authenticated`, `sumdoor_jobs`, a webhook bypassing the service, or any code outside `services/access/billing` and `superadmin.spaces.setPlan`; Elements, `@stripe/stripe-js` or `stripe.subscriptions.create`; editing, archiving-and-migrating or deleting a `Price` in use; a retention offer or Portal cancellation; a Stripe key in Trigger; storing an Event payload; metering MCP, REST or CLI; a permanent free Plan.
 - Migrations: B02 — `spaces.plan` CHECK and column-listed UPDATE grants; B24 — `messages.gateway_cost_micro_usd`; B34/S8 — `90_billing.sql` (`space_billing`, `private.billing_customers`, `private.billing_events`, each with its retention clause).
 - Rewording owed by the fold: ADR 0006 D7's error table gains the plan-gated row (403 `NOT_ENABLED`, `reason`, `requiredFeature`); module-map §6 and `docs/DEPLOYMENT.md` gain `STRIPE_*` rows and the §D10 margin.
 - Tests that prove it: `plan-transitions.test.ts`; `stripe-webhook.idempotency.test.ts`; `price-lock.test.ts`; `require-plan.parity.test.ts` (four Doors + `chat.*`); `never-gated.test.ts`; `cooling-off-refund.test.ts`; `pack.test.ts`; the `plan-writers` leg of `docs:check`; pgTAP `space_billing.test.sql` and `spaces_plan.test.sql`; a Stripe test-clock e2e — trial → `lapsed`; Checkout → reminder → cooling-off refund; a second cooling-off cancel within 12 months refunds proportionately; route turn-off → Core at renewal.
@@ -129,7 +129,7 @@ Implements D17, DZ-79. For each Plan, the annual price ÷ 12, less 20 % VAT and 
 - **Usage pricing.** Rejected: an unpredictable bill for a budgeting product.
 - **Lifetime purchases.** Rejected: running costs recur; a one-off price cannot pay for them.
 - **Source-available or self-hosted.** Rejected: bank Connections run under Comonad's agent listing and Provider contracts, which a copy cannot use.
-- **Stripe Elements on Nech pages.** Rejected: puts the card form on Nech's own pages and inside its compliance scope.
+- **Stripe Elements on Sumdoor pages.** Rejected: puts the card form on Sumdoor's own pages and inside its compliance scope.
 - **An unconditional full refund on every cooling-off cancel.** Rejected: a full refund once per 12 months meets the standard; after that the proportionate charge the regulations allow applies.
 - **Keying the entitlement to `home_country`.** Rejected: the Plan decides features; I21 decides routes.
 - **A SQL default of `trial`.** Rejected: every pre-launch Space would start a trial clock nobody asked for.

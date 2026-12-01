@@ -21,7 +21,7 @@ import {
 } from "./harness";
 
 const database = openDatabase();
-const CLIENT_ID = `nech_client_pkce_${crypto.randomUUID().slice(0, 8)}`;
+const CLIENT_ID = `sumdoor_client_pkce_${crypto.randomUUID().slice(0, 8)}`;
 const REDIRECT_URI = "https://claude.ai/api/mcp/auth_callback";
 const VERIFIER = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk_extra_chars";
 const CHALLENGE = computeS256Challenge(VERIFIER);
@@ -46,7 +46,7 @@ beforeAll(async () => {
   jwks = await serveJwks();
   ownerJwt = await jwks.sign(OWNER_ID);
   otherJwt = await jwks.sign(OTHER_ID);
-  freshUser = await mintUser(`oauth-fresh-${crypto.randomUUID()}@nech.localhost`);
+  freshUser = await mintUser(`oauth-fresh-${crypto.randomUUID()}@sumdoor.localhost`);
   freshJwt = await jwks.sign(freshUser.id);
   await asServiceRole(
     database,
@@ -80,7 +80,7 @@ describe("OAuth authorize and PKCE token exchange", () => {
   const app = () =>
     createApp({
       database,
-      env: { SUPABASE_URL: jwks.supabaseUrl, NECH_API_URL: "https://api.nech.ai" },
+      env: { SUPABASE_URL: jwks.supabaseUrl, SUMDOOR_API_URL: "https://api.sumdoor.com" },
       router: appRouter,
     });
 
@@ -169,7 +169,7 @@ describe("OAuth authorize and PKCE token exchange", () => {
     expect(parsed.origin + parsed.pathname).toBe(REDIRECT_URI);
     expect(parsed.searchParams.get("error")).toBe("access_denied");
     expect(parsed.searchParams.get("state")).toBe("st-deny");
-    expect(parsed.searchParams.get("iss")).toBe("https://api.nech.ai");
+    expect(parsed.searchParams.get("iss")).toBe("https://api.sumdoor.com");
   });
 
   test("POST /oauth/authorize Allow answers 409 onboarding_incomplete for a User not yet onboarded [control:OA-onboard]", async () => {
@@ -206,7 +206,7 @@ describe("OAuth authorize and PKCE token exchange", () => {
     expect(rows).toHaveLength(0);
   });
 
-  test("full PKCE flow mints a scoped nech_at_ token, enforces scopes on /v1/profile, and isolates Users [control:OA-pkce]", async () => {
+  test("full PKCE flow mints a scoped sumdoor_at_ token, enforces scopes on /v1/profile, and isolates Users [control:OA-pkce]", async () => {
     const served = app();
     const allowRes = await served.request("/oauth/authorize", {
       method: "POST",
@@ -230,9 +230,9 @@ describe("OAuth authorize and PKCE token exchange", () => {
     const { redirectUrl } = REDIRECT_RESPONSE.parse(await allowRes.json());
     const redirect = new URL(redirectUrl);
     const code = redirect.searchParams.get("code") ?? "";
-    expect(code.startsWith("nech_code_")).toBe(true);
+    expect(code.startsWith("sumdoor_code_")).toBe(true);
     expect(redirect.searchParams.get("state")).toBe("st-ok");
-    expect(redirect.searchParams.get("iss")).toBe("https://api.nech.ai");
+    expect(redirect.searchParams.get("iss")).toBe("https://api.sumdoor.com");
 
     const badVerifier = await served.request("/oauth/token", {
       method: "POST",
@@ -262,8 +262,8 @@ describe("OAuth authorize and PKCE token exchange", () => {
     expect(tokenRes.status).toBe(200);
     expect(tokenRes.headers.get("cache-control")).toBe("no-store");
     const tokens = TOKEN_RESPONSE.parse(await tokenRes.json());
-    expect(tokens.access_token.startsWith("nech_at_")).toBe(true);
-    expect(tokens.refresh_token.startsWith("nech_rt_")).toBe(true);
+    expect(tokens.access_token.startsWith("sumdoor_at_")).toBe(true);
+    expect(tokens.refresh_token.startsWith("sumdoor_rt_")).toBe(true);
     expect(tokens.expires_in).toBe(7200);
     expect(tokens.scope).toBe("profile.read");
 
@@ -271,7 +271,10 @@ describe("OAuth authorize and PKCE token exchange", () => {
       headers: { authorization: `Bearer ${tokens.access_token}` },
     });
     expect(profileRead.status).toBe(200);
-    expect(await profileRead.json()).toMatchObject({ id: OWNER_ID, email: "owner@nech.localhost" });
+    expect(await profileRead.json()).toMatchObject({
+      id: OWNER_ID,
+      email: "owner@sumdoor.localhost",
+    });
 
     const profileWrite = await served.request("/v1/profile", {
       method: "PATCH",
@@ -323,7 +326,7 @@ describe("OAuth authorize and PKCE token exchange", () => {
     expect(otherProfile.status).toBe(200);
     expect(await otherProfile.json()).toMatchObject({
       id: OTHER_ID,
-      email: "other@nech.localhost",
+      email: "other@sumdoor.localhost",
     });
 
     const tokenConsent = await served.request("/oauth/authorize", {

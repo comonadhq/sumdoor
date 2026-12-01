@@ -1,9 +1,9 @@
 "use client";
 
-import { Amount } from "@nech/ui/components/amount";
-import { Button } from "@nech/ui/components/button";
-import { Input } from "@nech/ui/components/input";
-import { StatusChip } from "@nech/ui/components/status-chip";
+import { Amount } from "@sumdoor/ui/components/amount";
+import { Button } from "@sumdoor/ui/components/button";
+import { Input } from "@sumdoor/ui/components/input";
+import { StatusChip } from "@sumdoor/ui/components/status-chip";
 import type { ColumnDef } from "@tanstack/react-table";
 import { useMemo, useState } from "react";
 import { AMOUNT_COLUMN_MIN_WIDTH_PX, type TableColumnSettings } from "../../lib/table-settings";

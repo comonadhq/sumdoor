@@ -1,19 +1,19 @@
 "use client";
 
-import { Button, buttonVariants } from "@nech/ui/components/button";
-import { Checkbox } from "@nech/ui/components/checkbox";
-import { EmptyState } from "@nech/ui/components/empty-state";
+import { Button, buttonVariants } from "@sumdoor/ui/components/button";
+import { Checkbox } from "@sumdoor/ui/components/checkbox";
+import { EmptyState } from "@sumdoor/ui/components/empty-state";
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
   Columns3Icon,
   GripVerticalIcon,
   XIcon,
-} from "@nech/ui/components/icons";
-import { Label } from "@nech/ui/components/label";
-import { Popover, PopoverContent, PopoverTrigger } from "@nech/ui/components/popover";
-import { Skeleton } from "@nech/ui/components/skeleton";
-import { cn, focusRing, focusRingInset } from "@nech/ui/lib/utils";
+} from "@sumdoor/ui/components/icons";
+import { Label } from "@sumdoor/ui/components/label";
+import { Popover, PopoverContent, PopoverTrigger } from "@sumdoor/ui/components/popover";
+import { Skeleton } from "@sumdoor/ui/components/skeleton";
+import { cn, focusRing, focusRingInset } from "@sumdoor/ui/lib/utils";
 import {
   type ColumnDef,
   flexRender,

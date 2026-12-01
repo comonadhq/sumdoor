@@ -57,14 +57,14 @@ describe("packages/health probes [control:H-probes]", () => {
           requested.push(url);
           return new Response("{}", { status: 200 });
         },
-        "https://auth.nech.ai/auth/v1/.well-known/jwks.json",
+        "https://auth.sumdoor.com/auth/v1/.well-known/jwks.json",
       ),
       supabaseProbe(undefined, async () => new Response("ok", { status: 200 })),
     ]);
 
     expect(explicitResult?.status).toBe("ok");
     expect(missingResult?.status).toBe("not_configured");
-    expect(requested).toEqual(["https://auth.nech.ai/auth/v1/.well-known/jwks.json"]);
+    expect(requested).toEqual(["https://auth.sumdoor.com/auth/v1/.well-known/jwks.json"]);
   });
 
   test("resendProbe rejects invalid 401/404 keys and dbProbe propagates abort signals without leaking errors", async () => {
@@ -73,7 +73,7 @@ describe("packages/health probes [control:H-probes]", () => {
       [
         resendProbe("re_invalid", async () => new Response("{}", { status: 401 })),
         dbProbe(async () => {
-          throw new Error("password authentication failed for nech_api");
+          throw new Error("password authentication failed for sumdoor_api");
         }),
         dbProbe(
           (signal) =>

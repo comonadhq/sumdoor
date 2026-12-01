@@ -46,7 +46,7 @@ export const EMAIL_TOKEN_MAP = {
   dangerInk: "--danger-ink",
 } as const satisfies Record<keyof typeof EMAIL_BRAND.light, string>;
 
-export const EMAIL_MARK_ALT = "Nech";
+export const EMAIL_MARK_ALT = "Sumdoor";
 export const EMAIL_MARK_WIDTH = 24;
 export const EMAIL_MARK_HEIGHT = 24;
 

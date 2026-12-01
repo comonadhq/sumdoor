@@ -8,7 +8,7 @@ import { HydrateClient } from "../../../../trpc/server";
 
 export default async function SidebarLayout({ children }: LayoutProps<"/[locale]">) {
   const headerStore = await headers();
-  const currentPath = headerStore.get("x-nech-pathname");
+  const currentPath = headerStore.get("x-sumdoor-pathname");
   await requireOnboarded(currentPath);
 
   return (

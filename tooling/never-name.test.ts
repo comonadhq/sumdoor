@@ -326,7 +326,7 @@ describe("path position control", () => {
 
   // Setup runs without the machine's git config, so no hook, signing or merge default interferes.
   const setupEnv = { ...gitEnv(), GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
-  const identity = ["-c", "user.name=nech", "-c", "user.email=nech@example.invalid"];
+  const identity = ["-c", "user.name=sumdoor", "-c", "user.email=sumdoor@example.invalid"];
   const git = (...args: string[]) =>
     spawnSync("git", ["-C", root, ...identity, ...args], { encoding: "utf8", env: setupEnv });
   const must = (...args: string[]) => {

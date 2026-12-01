@@ -25,7 +25,9 @@ describe("packages/db role test helper", () => {
   test("fails naming host when DATABASE_URL points where no stack listens", async () => {
     let message = "";
     try {
-      const dead = await openRoleTestDb("postgresql://nech_api:nech_api@127.0.0.1:1/postgres");
+      const dead = await openRoleTestDb(
+        "postgresql://sumdoor_api:sumdoor_api@127.0.0.1:1/postgres",
+      );
       await dead.close();
     } catch (error) {
       message = error instanceof Error ? error.message : String(error);
@@ -49,7 +51,7 @@ describe("packages/db role test helper", () => {
       },
     );
 
-    const remaining = await helper.withRolledBackRole({ role: "nech_service" }, (tx) =>
+    const remaining = await helper.withRolledBackRole({ role: "sumdoor_service" }, (tx) =>
       tx.select({ id: tags.id }).from(tags).where(eq(tags.id, insertedId)),
     );
     expect(remaining).toEqual([]);
@@ -78,7 +80,7 @@ describe("packages/db role test helper", () => {
       );
       expect(seenByOther).toEqual([]);
 
-      const seenByService = await inRole(tx, { role: "nech_service" }, (svcTx) =>
+      const seenByService = await inRole(tx, { role: "sumdoor_service" }, (svcTx) =>
         svcTx.select({ id: tags.id }).from(tags).where(eq(tags.id, ownerTagId)),
       );
       expect(seenByService).toEqual([{ id: ownerTagId }]);
@@ -89,7 +91,7 @@ describe("packages/db role test helper", () => {
   });
 
   test("assertRoleCanInsert accepts writable tables and refuses unwritable ones naming the table", async () => {
-    await helper.withRolledBackRole({ role: "nech_service" }, async (tx) => {
+    await helper.withRolledBackRole({ role: "sumdoor_service" }, async (tx) => {
       await assertRoleCanInsert(tx, "public.activities");
 
       let message = "";

@@ -67,7 +67,7 @@ function utf16(text: string, order: "le" | "be"): Uint8Array {
 }
 
 function plantTree(files: Record<string, string | Uint8Array>): string {
-  const root = mkdtempSync(join(tmpdir(), "nech-never-build-"));
+  const root = mkdtempSync(join(tmpdir(), "sumdoor-never-build-"));
   tmpRoots.push(root);
   for (const [path, content] of Object.entries(files)) {
     mkdirSync(dirname(join(root, path)), { recursive: true });
@@ -184,20 +184,20 @@ describe("never-build.txt", () => {
 describe("planted controls", () => {
   const files: Record<string, string | Uint8Array> = {
     [RAILWAY]: "{}\n",
-    "apps/api/package.json": manifest("@nech/api", { dependencies: { [QUEUE_DEP]: "5.0.0" } }),
-    "apps/jobs/package.json": manifest("@nech/jobs", {
+    "apps/api/package.json": manifest("@sumdoor/api", { dependencies: { [QUEUE_DEP]: "5.0.0" } }),
+    "apps/jobs/package.json": manifest("@sumdoor/jobs", {
       devDependencies: { queue: `npm:${QUEUE_DEP}@5.0.0` },
     }),
-    "packages/shell/package.json": manifest("@nech/shell", {
+    "packages/shell/package.json": manifest("@sumdoor/shell", {
       optionalDependencies: { "@tauri-apps/api": "2.0.0" },
     }),
-    "packages/ui/package.json": manifest("@nech/ui", {
+    "packages/ui/package.json": manifest("@sumdoor/ui", {
       peerDependencies: { [QUEUE_DEP]: "5.0.0" },
     }),
-    "packages/ai/package.json": manifest("@nech/ai", {
+    "packages/ai/package.json": manifest("@sumdoor/ai", {
       dependencies: { llm: "npm:@ai-sdk/openai@1.0.0" },
     }),
-    "package.json": manifest("nech", {
+    "package.json": manifest("sumdoor", {
       devDependencies: { [QUEUE_DEP]: "5.0.0" },
       overrides: { [QUEUE_DEP]: "5.0.0" },
     }),
@@ -211,7 +211,7 @@ describe("planted controls", () => {
     "packages/db/migrations/0001_money.sql": `create table t (\n  amount ${DECIMAL} not null\n);\n`,
     "packages/db/src/money.ts": `export const legacy = "${DECIMAL}";\n`,
     "apps/worker/src/index.ts": "export {};\n",
-    "docs/realtime.md": `Nech never uses ${PG_CHANGES}.\n`,
+    "docs/realtime.md": `Sumdoor never uses ${PG_CHANGES}.\n`,
     "apps/api/src/client.generated.ts": `"${PG_CHANGES}"\n`,
     ".gitignore": "out/\n",
     // Ignored output inside a scanned directory: only git's --exclude-standard keeps it out.
@@ -334,7 +334,7 @@ describe("scoped rules, DS-67 spellings and the scanned set (planted)", () => {
     "packages/db/migrations/0002_scope.sql": `create table if not exists "public"."${INVOICES}" (id int);\n`,
     "tooling/gates.ts": `channel.on("${PG_CHANGES}");\n`,
     ".github/workflows/x.yml": `# ${PG_CHANGES}\n`,
-    "package.json": manifest("nech", { scripts: { realtime: `echo ${PG_CHANGES}` } }),
+    "package.json": manifest("sumdoor", { scripts: { realtime: `echo ${PG_CHANGES}` } }),
     "turbo.json": `{\n  "globalEnv": ["${POSTMARK}API_TOKEN"]\n}\n`,
     "biome.json": `{\n  "files": { "includes": ["**/${PG_CHANGES}.ts"] }\n}\n`,
     "vitest.config.ts": `// ${PG_CHANGES}\n`,
@@ -419,7 +419,7 @@ describe("kinds and the skipped set, clause by clause (planted)", () => {
     const root = plantTree({
       "apps/worker/src/a.ts": "export {};\n",
       "apps/worker/src/b.ts": "export {};\n",
-      "apps/worker/package.json": manifest("@nech/worker", {}),
+      "apps/worker/package.json": manifest("@sumdoor/worker", {}),
     });
     const r = rule(list, "path", (x) => x.pattern === "apps/worker/**");
     expect(report(scanNeverBuild(root, list).hits)).toEqual([
@@ -518,7 +518,7 @@ describe("allow", () => {
   test("an allow naming a path or @scope/* rule's own spelling silences its hit", () => {
     const planted = plantTree({
       "apps/worker/src/index.ts": "export {};\n",
-      "packages/shell/package.json": manifest("@nech/shell", {
+      "packages/shell/package.json": manifest("@sumdoor/shell", {
         optionalDependencies: { "@tauri-apps/api": "2.0.0" },
       }),
     });
@@ -770,7 +770,7 @@ describe("report", () => {
     );
     const root = plantTree({
       "apps/worker/src/index.ts": "export {};\n",
-      "packages/ai/package.json": manifest("@nech/ai", {
+      "packages/ai/package.json": manifest("@sumdoor/ai", {
         dependencies: { openai: "npm:@ai-sdk/openai@1.0.0" },
       }),
     });

@@ -1,7 +1,7 @@
 -- Context: Access · Platform · Agentic · Connections · Block: B02/S3 · Band: 00–09 · step 11 (persona review)
 -- The persona matrix on private.* and realtime.messages (ADR 0009 D8; REVIEW.md persona pairs): the
--- owner, another User, a Platform Admin (an AAL2 User with a platform_admin row), nech_jobs and
--- nech_service (a service transaction), plus anon and nech_api before its role switch. A DENY by
+-- owner, another User, a Platform Admin (an AAL2 User with a platform_admin row), sumdoor_jobs and
+-- sumdoor_service (a service transaction), plus anon and sumdoor_api before its role switch. A DENY by
 -- grant reads as 42501; a DENY under RLS reads as absence. Every ALLOW write is read back as the
 -- table owner. A Platform Admin is still only a User outside superAdminProcedure: never inside
 -- another User's Space, and no private.* through a JWT.
@@ -9,17 +9,17 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = extensions, public;
 -- The acting roles below call pgTAP as themselves: its functions belong to supabase_admin and stay
--- executable by PUBLIC; nech_api needs only USAGE on extensions, for this transaction only.
-grant usage on schema extensions to nech_api;
+-- executable by PUBLIC; sumdoor_api needs only USAGE on extensions, for this transaction only.
+grant usage on schema extensions to sumdoor_api;
 -- The owner may administer the runtime roles but not act as them (PostgreSQL 16+; AGENTS.md §9).
-grant nech_api, nech_service, nech_jobs to postgres with set true, inherit false;
+grant sumdoor_api, sumdoor_service, sumdoor_jobs to postgres with set true, inherit false;
 
 select plan(102);
 
 insert into auth.users (id, email) values
-  ('11111111-1111-4111-8111-111111111111', 'pp-owner@test.nech.localhost'),
-  ('22222222-2222-4222-8222-222222222222', 'pp-other@test.nech.localhost'),
-  ('33333333-3333-4333-8333-333333333333', 'pp-admin@test.nech.localhost');
+  ('11111111-1111-4111-8111-111111111111', 'pp-owner@test.sumdoor.localhost'),
+  ('22222222-2222-4222-8222-222222222222', 'pp-other@test.sumdoor.localhost'),
+  ('33333333-3333-4333-8333-333333333333', 'pp-admin@test.sumdoor.localhost');
 create temporary table persona on commit drop as
   select case s.owner_id when '11111111-1111-4111-8111-111111111111' then 'owner'
                          when '22222222-2222-4222-8222-222222222222' then 'other'
@@ -45,7 +45,7 @@ select set_eq(
 -- Fixture, as the bootstrap and the service rungs write it.
 insert into private.platform_admin (user_id, capabilities)
 values ('33333333-3333-4333-8333-333333333333', array['governance', 'support']);
-set local role nech_service;
+set local role sumdoor_service;
 insert into private.oauth_clients (client_id, name, redirect_uris, scopes, registration_kind)
 values ('pp-client', 'Client', array['https://claude.ai/api/mcp/auth_callback'], array['read'], 'dcr');
 insert into private.api_keys (space_id, user_id, name, hash, hint, scopes)
@@ -67,7 +67,7 @@ from persona where who = 'owner';
 insert into private.platform_settings (key, value) values ('probe.personas_requested_at', '"2026-10-09"');
 reset role;
 
--- ── SELECT on every private table: refused to everyone but nech_service ─────────────────────────
+-- ── SELECT on every private table: refused to everyone but sumdoor_service ─────────────────────────
 create function pg_temp.as_user(who text) returns void language plpgsql as $$
 begin
   perform set_config('request.jwt.claims', (select claims from persona p where p.who = as_user.who), true);
@@ -94,30 +94,30 @@ select throws_ok(format('select * from private.%I', name), '42501', null,
   'DENY Platform Admin (AAL2 JWT) · private.' || name || ' SELECT')
 from private_table order by name;
 reset role;
-set local role nech_jobs;
+set local role sumdoor_jobs;
 select throws_ok(format('select * from private.%I', name), '42501', null,
-  'DENY nech_jobs · private.' || name || ' SELECT')
+  'DENY sumdoor_jobs · private.' || name || ' SELECT')
 from private_table order by name;
 reset role;
 set local role anon;
 select throws_ok(format('select * from private.%I', name), '42501', null, 'DENY anon · private.' || name || ' SELECT')
 from private_table order by name;
 reset role;
-set local role nech_api;
+set local role sumdoor_api;
 select throws_ok(format('select * from private.%I', name), '42501', null,
-  'DENY nech_api without its role switch · private.' || name || ' SELECT')
+  'DENY sumdoor_api without its role switch · private.' || name || ' SELECT')
 from private_table order by name;
 reset role;
-set local role nech_service;
-select lives_ok(format('select * from private.%I', name), 'ALLOW nech_service · private.' || name || ' SELECT')
+set local role sumdoor_service;
+select lives_ok(format('select * from private.%I', name), 'ALLOW sumdoor_service · private.' || name || ' SELECT')
 from private_table order by name;
 select is(
   (select count(*)::int from private.api_keys where hash like 'pp-hash-%'), 2,
-  'ALLOW nech_service · reads both Spaces'' keys past FORCE RLS'
+  'ALLOW sumdoor_service · reads both Spaces'' keys past FORCE RLS'
 );
 select is(
   (select count(*)::int from private.account_identifiers where account_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1'), 1,
-  'ALLOW nech_service · reads the account_identifiers row it wrote'
+  'ALLOW sumdoor_service · reads the account_identifiers row it wrote'
 );
 reset role;
 
@@ -154,33 +154,33 @@ select throws_ok(
   'DENY Platform Admin (AAL2 JWT) · call the audit writer'
 );
 reset role;
-set local role nech_jobs;
+set local role sumdoor_jobs;
 select throws_ok(
   $$ insert into private.saltedge_customers (space_id, customer_id, eula_accepted_at)
      select space_id, 'pp-se-job', now() from persona where who = 'admin' $$,
-  '42501', null, 'DENY nech_jobs · write saltedge_customers'
+  '42501', null, 'DENY sumdoor_jobs · write saltedge_customers'
 );
 select throws_ok($$ update private.provider_credentials set key_version = 2 $$, '42501', null,
-  'DENY nech_jobs · rewrite provider_credentials');
+  'DENY sumdoor_jobs · rewrite provider_credentials');
 select throws_ok(
   $$ select private.record_platform_operation(null, 'x', 'y', 'z', null, null, null, 'r') $$,
-  '42501', 'permission denied for function record_platform_operation', 'DENY nech_jobs · call the audit writer'
+  '42501', 'permission denied for function record_platform_operation', 'DENY sumdoor_jobs · call the audit writer'
 );
 select throws_ok(
   $$ select private.space_has_active_client((select space_id from persona where who = 'owner')) $$,
-  '42501', null, 'DENY nech_jobs · space_has_active_client'
+  '42501', null, 'DENY sumdoor_jobs · space_has_active_client'
 );
 reset role;
 
--- nech_service: a privilegedProcedure write and a superAdminProcedure write with its tee.
-set local role nech_service;
+-- sumdoor_service: a privilegedProcedure write and a superAdminProcedure write with its tee.
+set local role sumdoor_service;
 select lives_ok(
   $$ update private.api_keys set last_used_at = now() where hash = 'pp-hash-owner' $$,
-  'ALLOW nech_service · stamp a key''s last use'
+  'ALLOW sumdoor_service · stamp a key''s last use'
 );
 select throws_ok(
   $$ insert into private.platform_audit (door, target_kind, target_id, request_id) values ('x', 'y', 'z', 'r') $$,
-  '42501', null, 'DENY nech_service · write platform_audit past its writer'
+  '42501', null, 'DENY sumdoor_service · write platform_audit past its writer'
 );
 select pg_temp.as_user('admin');
 select set_config('app.audit_actor_id', '33333333-3333-4333-8333-333333333333', true);
@@ -189,7 +189,7 @@ select lives_ok(
      where key = 'probe.personas_requested_at';
      select private.record_platform_operation('governance', 'superadmin_settings_set', 'platform_settings',
        'probe.personas_requested_at', null, '{"value":"2026-10-09"}', '{"value":"2026-10-10"}', 'pp-req') $$,
-  'ALLOW nech_service · a superAdminProcedure write and its audit tee'
+  'ALLOW sumdoor_service · a superAdminProcedure write and its audit tee'
 );
 select set_config('app.audit_actor_id', '', true);
 reset role;
@@ -220,7 +220,7 @@ select is(pg_temp.active_for('admin', 'owner'), false,
   'DENY Platform Admin · answers false for the owner''s Space: an admin never reads another Space');
 
 -- ── realtime.messages ─────────────────────────────────────────────────────────────────────────────
-set local role nech_service;
+set local role sumdoor_service;
 update public.spaces set name = 'Renamed' where id in (select space_id from persona);
 reset role;
 create function pg_temp.topics_seen_by(who text) returns text[] language plpgsql as $$
@@ -241,42 +241,42 @@ select is(pg_temp.topics_seen_by('other'), (select array_agg(topic) from persona
   'ALLOW other User · realtime.messages: their own Space topic only');
 select is(pg_temp.topics_seen_by('admin'), (select array_agg(topic) from persona where who = 'admin'),
   'DENY Platform Admin · realtime.messages: their own topic, never the owner''s or the other User''s');
-set local role nech_jobs;
-select throws_ok('select count(*) from realtime.messages', '42501', null, 'DENY nech_jobs · realtime.messages');
+set local role sumdoor_jobs;
+select throws_ok('select count(*) from realtime.messages', '42501', null, 'DENY sumdoor_jobs · realtime.messages');
 reset role;
-set local role nech_service;
-select throws_ok('select count(*) from realtime.messages', '42501', null, 'DENY nech_service · realtime.messages');
+set local role sumdoor_service;
+select throws_ok('select count(*) from realtime.messages', '42501', null, 'DENY sumdoor_service · realtime.messages');
 reset role;
-set local role nech_api;
+set local role sumdoor_api;
 select throws_ok('select count(*) from realtime.messages', '42501', null,
-  'DENY nech_api without its role switch · realtime.messages');
+  'DENY sumdoor_api without its role switch · realtime.messages');
 reset role;
 set local role anon;
 select is((select count(*)::int from realtime.messages), 0, 'DENY anon · realtime.messages: nothing visible');
 reset role;
 
 -- The grants matrix behind the rows above, so a widened grant reds even where no row exercises it,
--- and a lost one reds too: the expected array names every privilege nech_service holds.
+-- and a lost one reds too: the expected array names every privilege sumdoor_service holds.
 select is(
   (select array_agg(g order by g) from (
      select r || ':' || t.name || ':' || p as g
      from private_table t,
-          unnest(array['anon','authenticated','nech_api','nech_service','nech_jobs']) r,
+          unnest(array['anon','authenticated','sumdoor_api','sumdoor_service','sumdoor_jobs']) r,
           unnest(array['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER']) p
      where case when p in ('SELECT', 'INSERT', 'UPDATE', 'REFERENCES')
                 then has_any_column_privilege(r, ('private.' || t.name)::regclass, p)
                 else has_table_privilege(r, ('private.' || t.name)::regclass, p) end) held),
   (select array_agg(g order by g) from (
-     select 'nech_service:' || t || ':' || p as g
+     select 'sumdoor_service:' || t || ':' || p as g
      from unnest(array['platform_admin', 'platform_settings', 'api_keys', 'oauth_clients', 'oauth_codes',
                        'oauth_tokens', 'provider_credentials', 'saltedge_customers', 'account_identifiers']) t,
           unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE']) p
-     union all select 'nech_service:platform_audit:SELECT') expected),
-  'private grants: of the five runtime roles, nech_service holds SELECT, INSERT, UPDATE and DELETE on every table but platform_audit (SELECT only), and the other four hold nothing'
+     union all select 'sumdoor_service:platform_audit:SELECT') expected),
+  'private grants: of the five runtime roles, sumdoor_service holds SELECT, INSERT, UPDATE and DELETE on every table but platform_audit (SELECT only), and the other four hold nothing'
 );
 -- The same grants read from the catalog's ACLs, which name every grantee and not only the five roles
 -- walked above: each private table is owned by postgres and names no grantee but its owner and
--- nech_service, and each private function names, beside its owner, the roles its migration grants.
+-- sumdoor_service, and each private function names, beside its owner, the roles its migration grants.
 -- service_role is in neither list (it holds no USAGE on `private` either, roles.test.sql).
 select is_empty(
   $$ select c.relname::text || ': ' || case when a.grantee = 0 then 'PUBLIC' else a.grantee::regrole::text end
@@ -284,8 +284,8 @@ select is_empty(
      left join lateral aclexplode(c.relacl) a on true
      where c.relnamespace = 'private'::regnamespace and c.relkind in ('r', 'p')
        and (c.relowner::regrole::text <> 'postgres' or a.grantee is null or a.grantee = 0
-            or a.grantee::regrole::text not in ('postgres', 'nech_service')) $$,
-  'relacl: every private table is owned by postgres and names no grantee but its owner and nech_service'
+            or a.grantee::regrole::text not in ('postgres', 'sumdoor_service')) $$,
+  'relacl: every private table is owned by postgres and names no grantee but its owner and sumdoor_service'
 );
 select results_eq(
   $$ select p.oid::regprocedure::text collate "default",
@@ -305,12 +305,12 @@ select results_eq(
             ('private.category_mappings_lineage()', ''),
             ('private.guard_platform_admin()', ''),
             ('private.handle_new_user()', ''),
-            ('private.has_platform_capability(text)', 'authenticated,nech_service'),
-            ('private.is_aal2()', 'authenticated,nech_service'),
-            ('private.is_platform_admin()', 'authenticated,nech_service'),
+            ('private.has_platform_capability(text)', 'authenticated,sumdoor_service'),
+            ('private.is_aal2()', 'authenticated,sumdoor_service'),
+            ('private.is_platform_admin()', 'authenticated,sumdoor_service'),
             ('private.owns_space(uuid)', 'authenticated'),
             ('private.platform_audit_append_only()', ''),
-            ('private.record_platform_operation(text,text,text,text,uuid,jsonb,jsonb,text)', 'nech_service'),
+            ('private.record_platform_operation(text,text,text,text,uuid,jsonb,jsonb,text)', 'sumdoor_service'),
             ('private.space_has_active_client(uuid)', 'authenticated'),
             ('private.space_ids_for_user()', 'authenticated'),
             ('private.storage_no_truncate()', ''),

@@ -5,7 +5,7 @@
 -- ciphertext of a secret are stored. Each table is ENABLE + FORCE RLS; no role that honours
 -- RLS holds a grant (the missing grant is the control), and each carries a restrictive
 -- `private.is_aal2()` policy, so any permissive policy a later Block adds for a credential view
--- answers only an AAL2 session. The service rungs run as nech_service, which bypasses RLS: AAL2 for
+-- answers only an AAL2 session. The service rungs run as sumdoor_service, which bypasses RLS: AAL2 for
 -- a service write is checked by privilegedProcedure in the API (B05), not by these policies. Every
 -- Space-owned row is deleted with its Space or its User (ADR 0022 D3).
 
@@ -17,7 +17,7 @@ create table private.api_keys (
   user_id uuid not null,
   name text not null,
   hash text not null,
-  prefix text not null default 'nech_pat_',
+  prefix text not null default 'sumdoor_pat_',
   hint text not null,
   scopes text[] not null,
   disabled_tools text[] not null default '{}',
@@ -39,7 +39,7 @@ create index api_keys_space_id_idx on private.api_keys (space_id);
 create index api_keys_user_id_idx on private.api_keys (user_id);
 
 comment on table private.api_keys is
-  'API keys (nech_pat_…) a User mints for agents and the CLI; only a hash of each key is stored, and a request carries the key''s scopes (ADR 0011 D4). Written by privilegedProcedure (B05). retention: {"rules":[{"keep":"P90D","from":"revoked_at","where":{"revoked_at":"not_null"},"action":"delete"},{"keep":"P90D","from":"expires_at","where":{"revoked_at":"null","expires_at":"not_null"},"action":"delete"},{"keep":"space_life","where":{"revoked_at":"null","expires_at":"null"},"action":"delete"}],"export":false}';
+  'API keys (sumdoor_pat_…) a User mints for agents and the CLI; only a hash of each key is stored, and a request carries the key''s scopes (ADR 0011 D4). Written by privilegedProcedure (B05). retention: {"rules":[{"keep":"P90D","from":"revoked_at","where":{"revoked_at":"not_null"},"action":"delete"},{"keep":"P90D","from":"expires_at","where":{"revoked_at":"null","expires_at":"not_null"},"action":"delete"},{"keep":"space_life","where":{"revoked_at":"null","expires_at":"null"},"action":"delete"}],"export":false}';
 comment on column private.api_keys.id is
   'the key''s id, used by the doors that list and revoke keys';
 comment on column private.api_keys.space_id is
@@ -51,7 +51,7 @@ comment on column private.api_keys.name is
 comment on column private.api_keys.hash is
   'a one-way hash of the whole key, looked up on every request; the key itself is shown once and never stored';
 comment on column private.api_keys.prefix is
-  'the key''s visible type prefix, nech_pat_, by which a bearer token reaches the API-key resolver (ADR 0011 D4)';
+  'the key''s visible type prefix, sumdoor_pat_, by which a bearer token reaches the API-key resolver (ADR 0011 D4)';
 comment on column private.api_keys.hint is
   'the last characters of the key, shown so the User can tell keys apart';
 comment on column private.api_keys.scopes is
@@ -75,12 +75,12 @@ create policy api_keys_require_aal2 on private.api_keys
   using (private.is_aal2())
   with check (private.is_aal2());
 
--- Grants. Of the runtime roles only nech_service holds anything: privilegedProcedure mints and
+-- Grants. Of the runtime roles only sumdoor_service holds anything: privilegedProcedure mints and
 -- revokes keys, and the principal resolver reads them and stamps last_used_at; anon, authenticated,
--- nech_api and nech_jobs hold nothing. Default privileges already give nech_service this DML; the
+-- sumdoor_api and sumdoor_jobs hold nothing. Default privileges already give sumdoor_service this DML; the
 -- block states it, here and on every table below.
-revoke all on table private.api_keys from public, anon, authenticated, nech_jobs;
-grant select, insert, update, delete on table private.api_keys to nech_service;
+revoke all on table private.api_keys from public, anon, authenticated, sumdoor_jobs;
+grant select, insert, update, delete on table private.api_keys to sumdoor_service;
 
 -- ── private.oauth_clients ──────────────────────────────────────────────────────────────────────────
 
@@ -134,8 +134,8 @@ create policy oauth_clients_require_aal2 on private.oauth_clients
   using (private.is_aal2())
   with check (private.is_aal2());
 
-revoke all on table private.oauth_clients from public, anon, authenticated, nech_jobs;
-grant select, insert, update, delete on table private.oauth_clients to nech_service;
+revoke all on table private.oauth_clients from public, anon, authenticated, sumdoor_jobs;
+grant select, insert, update, delete on table private.oauth_clients to sumdoor_service;
 
 -- ── private.oauth_codes ────────────────────────────────────────────────────────────────────────────
 
@@ -197,8 +197,8 @@ create policy oauth_codes_require_aal2 on private.oauth_codes
   using (private.is_aal2())
   with check (private.is_aal2());
 
-revoke all on table private.oauth_codes from public, anon, authenticated, nech_jobs;
-grant select, insert, update, delete on table private.oauth_codes to nech_service;
+revoke all on table private.oauth_codes from public, anon, authenticated, sumdoor_jobs;
+grant select, insert, update, delete on table private.oauth_codes to sumdoor_service;
 
 -- ── private.oauth_tokens ───────────────────────────────────────────────────────────────────────────
 
@@ -228,7 +228,7 @@ create index oauth_tokens_user_id_idx on private.oauth_tokens (user_id);
 create index oauth_tokens_space_id_idx on private.oauth_tokens (space_id);
 
 comment on table private.oauth_tokens is
-  'OAuth access and refresh tokens (nech_at_…) issued to a client for a User''s Space; only hashes are stored, and reusing a rotated refresh token revokes the grant (ADR 0011 D3). retention: {"rules":[{"keep":"P30D","from":"revoked_at","where":{"revoked_at":"not_null"},"action":"delete"},{"keep":"P30D","from":"refresh_expires_at","where":{"revoked_at":"null"},"action":"delete"}],"export":false}';
+  'OAuth access and refresh tokens (sumdoor_at_…) issued to a client for a User''s Space; only hashes are stored, and reusing a rotated refresh token revokes the grant (ADR 0011 D3). retention: {"rules":[{"keep":"P30D","from":"revoked_at","where":{"revoked_at":"not_null"},"action":"delete"},{"keep":"P30D","from":"refresh_expires_at","where":{"revoked_at":"null"},"action":"delete"}],"export":false}';
 comment on column private.oauth_tokens.token_hash is
   'a one-way hash of the access token, looked up on every request';
 comment on column private.oauth_tokens.refresh_token_hash is
@@ -260,8 +260,8 @@ create policy oauth_tokens_require_aal2 on private.oauth_tokens
   using (private.is_aal2())
   with check (private.is_aal2());
 
-revoke all on table private.oauth_tokens from public, anon, authenticated, nech_jobs;
-grant select, insert, update, delete on table private.oauth_tokens to nech_service;
+revoke all on table private.oauth_tokens from public, anon, authenticated, sumdoor_jobs;
+grant select, insert, update, delete on table private.oauth_tokens to sumdoor_service;
 
 -- ── private.provider_credentials ───────────────────────────────────────────────────────────────────
 
@@ -280,7 +280,7 @@ create table private.provider_credentials (
 );
 
 comment on table private.provider_credentials is
-  'A Connection''s Provider tokens under AES-256-GCM with NECH_ENCRYPTION_KEY: a fresh 12-byte IV per value and AAD bound to the primary key, the column and key_version (ADR 0022 D9); decrypted only in the Fly API behind internalProcedure, never on Trigger (ADR 0009 D3). retention: {"rules":[{"keep":"space_life","action":"delete"}],"export":false}';
+  'A Connection''s Provider tokens under AES-256-GCM with SUMDOOR_ENCRYPTION_KEY: a fresh 12-byte IV per value and AAD bound to the primary key, the column and key_version (ADR 0022 D9); decrypted only in the Fly API behind internalProcedure, never on Trigger (ADR 0009 D3). retention: {"rules":[{"keep":"space_life","action":"delete"}],"export":false}';
 comment on column private.provider_credentials.connection_id is
   'the Connection the tokens belong to (foreign key from B13); part of each value''s AAD';
 comment on column private.provider_credentials.provider is
@@ -290,7 +290,7 @@ comment on column private.provider_credentials.access_token_enc is
 comment on column private.provider_credentials.refresh_token_enc is
   'the encrypted refresh token, when the Provider issues one; null otherwise';
 comment on column private.provider_credentials.key_version is
-  'the version of NECH_ENCRYPTION_KEY that encrypted the values; part of the AAD, so the yearly rotation finds the rows to re-encrypt';
+  'the version of SUMDOOR_ENCRYPTION_KEY that encrypted the values; part of the AAD, so the yearly rotation finds the rows to re-encrypt';
 comment on column private.provider_credentials.rotated_at is
   'when the values were last written or re-encrypted';
 
@@ -302,8 +302,8 @@ create policy provider_credentials_require_aal2 on private.provider_credentials
   using (private.is_aal2())
   with check (private.is_aal2());
 
-revoke all on table private.provider_credentials from public, anon, authenticated, nech_jobs;
-grant select, insert, update, delete on table private.provider_credentials to nech_service;
+revoke all on table private.provider_credentials from public, anon, authenticated, sumdoor_jobs;
+grant select, insert, update, delete on table private.provider_credentials to sumdoor_service;
 
 -- ── private.saltedge_customers ─────────────────────────────────────────────────────────────────────
 
@@ -340,8 +340,8 @@ create policy saltedge_customers_require_aal2 on private.saltedge_customers
   using (private.is_aal2())
   with check (private.is_aal2());
 
-revoke all on table private.saltedge_customers from public, anon, authenticated, nech_jobs;
-grant select, insert, update, delete on table private.saltedge_customers to nech_service;
+revoke all on table private.saltedge_customers from public, anon, authenticated, sumdoor_jobs;
+grant select, insert, update, delete on table private.saltedge_customers to sumdoor_service;
 
 -- ── private.space_has_active_client(space) ─────────────────────────────────────────────────────────
 

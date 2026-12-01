@@ -24,7 +24,7 @@ Stack lane: `a`
 
 | Block | Status |
 |---|---|
-| B07 | in progress (S2) — [#41](https://github.com/nech-ai/nech/pull/41) |
+| B07 | in progress (S2) — [#41](https://github.com/comonadhq/sumdoor/pull/41) |
 
 ## decision-log.md
 

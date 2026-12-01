@@ -5,16 +5,16 @@ import { GeistSans } from "geist/font/sans";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
-const DOCS_ORIGIN = "https://docs.nech.ai";
+const DOCS_ORIGIN = "https://docs.sumdoor.com";
 
 export const metadata: Metadata = {
   metadataBase: new URL(DOCS_ORIGIN),
   title: {
-    default: "Nech Docs",
-    template: "%s — Nech Docs",
+    default: "Sumdoor Docs",
+    template: "%s — Sumdoor Docs",
   },
   description:
-    "Documentation for Nech: agent-first personal finance across Dashboard, REST API, MCP and CLI.",
+    "Documentation for Sumdoor: agent-first personal finance across Dashboard, REST API, MCP and CLI.",
   icons: {
     icon: [
       { url: "/icon.svg", type: "image/svg+xml", media: "(prefers-color-scheme: light)" },

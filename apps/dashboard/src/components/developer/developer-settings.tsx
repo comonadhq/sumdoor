@@ -1,8 +1,8 @@
 "use client";
 
-import type { Scope } from "@nech/permissions/scopes";
-import { Button } from "@nech/ui/components/button";
-import { Checkbox } from "@nech/ui/components/checkbox";
+import type { Scope } from "@sumdoor/permissions/scopes";
+import { Button } from "@sumdoor/ui/components/button";
+import { Checkbox } from "@sumdoor/ui/components/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -10,11 +10,11 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@nech/ui/components/dialog";
-import { EmptyState } from "@nech/ui/components/empty-state";
-import { Input } from "@nech/ui/components/input";
-import { Label } from "@nech/ui/components/label";
-import { RadioGroup, RadioGroupItem } from "@nech/ui/components/radio-group";
+} from "@sumdoor/ui/components/dialog";
+import { EmptyState } from "@sumdoor/ui/components/empty-state";
+import { Input } from "@sumdoor/ui/components/input";
+import { Label } from "@sumdoor/ui/components/label";
+import { RadioGroup, RadioGroupItem } from "@sumdoor/ui/components/radio-group";
 import {
   Select,
   SelectContent,
@@ -22,9 +22,9 @@ import {
   SelectLabel,
   SelectTrigger,
   SelectValue,
-} from "@nech/ui/components/select";
-import { Separator } from "@nech/ui/components/separator";
-import { StatusChip } from "@nech/ui/components/status-chip";
+} from "@sumdoor/ui/components/select";
+import { Separator } from "@sumdoor/ui/components/separator";
+import { StatusChip } from "@sumdoor/ui/components/status-chip";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";

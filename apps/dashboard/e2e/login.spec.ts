@@ -8,11 +8,11 @@ import { HOME_TEXT, signInWithLink, test } from "./sign-in";
 
 const stack = lane();
 const PERSONAS = [
-  "owner@nech.localhost",
-  "other@nech.localhost",
-  "admin@nech.localhost",
-  "fresh@nech.localhost",
-  "empty@nech.localhost",
+  "owner@sumdoor.localhost",
+  "other@sumdoor.localhost",
+  "admin@sumdoor.localhost",
+  "fresh@sumdoor.localhost",
+  "empty@sumdoor.localhost",
 ];
 const GOTRUE_VALUES: Readonly<Record<string, string>> = {
   "{{.Token}}": "(?<code>\\d+)",
@@ -81,7 +81,7 @@ async function usersWithEmail(request: APIRequestContext, email: string) {
 
 test.describe("sign-in", { tag: "@lane:spine" }, () => {
   for (const email of PERSONAS) {
-    const isFresh = email === "fresh@nech.localhost";
+    const isFresh = email === "fresh@sumdoor.localhost";
     test(`${email} signs in with a one-time link and ${isFresh ? "lands on /onboarding" : "reads the home with no redirect"}`, async ({
       page,
     }) => {
@@ -130,7 +130,7 @@ test.describe("sign-in", { tag: "@lane:spine" }, () => {
     page,
     request,
   }) => {
-    const email = `e2e-unknown-${randomUUID()}@nech.localhost`;
+    const email = `e2e-unknown-${randomUUID()}@sumdoor.localhost`;
     await page.goto("/login");
     await page.getByLabel("Email address").fill(email);
     const sentAfter = new Date();
@@ -198,7 +198,7 @@ test.describe("sign-in", { tag: "@lane:spine" }, () => {
     {
       page: "/verify",
       fill: async (page: Page) => {
-        await page.getByLabel("Email address").fill(`e2e-${randomUUID()}@nech.localhost`);
+        await page.getByLabel("Email address").fill(`e2e-${randomUUID()}@sumdoor.localhost`);
         await page.getByLabel("Code", { exact: true }).fill("000000");
       },
       field: "Code",

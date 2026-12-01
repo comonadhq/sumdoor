@@ -1,7 +1,7 @@
 "use client";
 
-import { StatusChip } from "@nech/ui/components/status-chip";
-import { cn } from "@nech/ui/lib/utils";
+import { StatusChip } from "@sumdoor/ui/components/status-chip";
+import { cn } from "@sumdoor/ui/lib/utils";
 import { useTranslations } from "next-intl";
 import type { WidgetDefinition, WidgetSpan } from "./registry";
 

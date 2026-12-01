@@ -15,7 +15,7 @@ import {
   type McpToolExecutor,
 } from "./guard";
 
-export type CreateNechMcpServerParams = {
+export type CreateSumdoorMcpServerParams = {
   readonly descriptors: readonly McpDescriptor[];
   readonly principal: McpPrincipal;
   readonly instructions?: string;
@@ -26,9 +26,9 @@ export type CreateNechMcpServerParams = {
   readonly serverInfo?: { readonly name: string; readonly version: string };
 };
 
-const DEFAULT_SERVER_INFO = { name: "nech", version: "0.1.0" } as const;
+const DEFAULT_SERVER_INFO = { name: "sumdoor", version: "0.1.0" } as const;
 
-export function createNechMcpServer(params: CreateNechMcpServerParams): McpServer {
+export function createSumdoorMcpServer(params: CreateSumdoorMcpServerParams): McpServer {
   const server = new McpServer(
     params.serverInfo ?? DEFAULT_SERVER_INFO,
     params.instructions === undefined ? undefined : { instructions: params.instructions },
@@ -47,18 +47,18 @@ export function createNechMcpServer(params: CreateNechMcpServerParams): McpServe
   return server;
 }
 
-export type NechMcpHttpHandler = {
+export type SumdoorMcpHttpHandler = {
   readonly fetch: (request: Request, options?: McpHandlerRequestOptions) => Promise<Response>;
   readonly close: () => Promise<void>;
 };
 
-export type NechMcpFactory = (ctx: McpRequestContext) => McpServer | Promise<McpServer>;
+export type SumdoorMcpFactory = (ctx: McpRequestContext) => McpServer | Promise<McpServer>;
 
 // Source: ADR 0011 D2 (stateless per-request handler serving 2026-07-28 and 2025-11-25 via legacy: "stateless").
 export function createMcpHttpHandler(
-  factory: NechMcpFactory,
+  factory: SumdoorMcpFactory,
   options?: Omit<CreateMcpHandlerOptions, "legacy">,
-): NechMcpHttpHandler {
+): SumdoorMcpHttpHandler {
   const handler = createMcpHandler(factory, {
     ...options,
     legacy: "stateless",

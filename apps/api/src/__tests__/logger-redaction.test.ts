@@ -27,7 +27,7 @@ const PLANTED = {
   accountNumber: "87654321",
   ipv4: "203.0.113.42",
   ipv6: "2001:db8::42",
-  nechToken: "nech_pat_secret_value_1234",
+  sumdoorToken: "sumdoor_pat_secret_value_1234",
   internalKey: "internal_secret_key_9999",
 } as const;
 
@@ -44,7 +44,7 @@ describe("Logger and Sentry redaction (B04/S1, DZ-81) [control:H-redaction]", ()
     });
     const logger = createApiLogger(sink);
 
-    const cause = new Error(`Cause with ${PLANTED.nechToken} and ${PLANTED.email}`);
+    const cause = new Error(`Cause with ${PLANTED.sumdoorToken} and ${PLANTED.email}`);
     logger.info(
       {
         email: PLANTED.email,
@@ -60,11 +60,11 @@ describe("Logger and Sentry redaction (B04/S1, DZ-81) [control:H-redaction]", ()
           "x-forwarded-for": PLANTED.ipv6,
           "x-real-ip": PLANTED.ipv4,
           "x-internal-key": PLANTED.internalKey,
-          authorization: `Bearer ${PLANTED.nechToken}`,
+          authorization: `Bearer ${PLANTED.sumdoorToken}`,
           cookie: "sb-access-token=secret",
         },
         nested: {
-          note: `User ${PLANTED.email} paid ${PLANTED.currencyAmount} from ${PLANTED.iban} (${PLANTED.sortCode} ${PLANTED.accountNumber}) via ${PLANTED.ipv4} / ${PLANTED.ipv6} token=${PLANTED.nechToken}`,
+          note: `User ${PLANTED.email} paid ${PLANTED.currencyAmount} from ${PLANTED.iban} (${PLANTED.sortCode} ${PLANTED.accountNumber}) via ${PLANTED.ipv4} / ${PLANTED.ipv6} token=${PLANTED.sumdoorToken}`,
         },
         err: new Error(`Failure for ${PLANTED.email} ${PLANTED.currencyAmount} ${PLANTED.ipv4}`, {
           cause,
@@ -152,7 +152,7 @@ describe("Logger and Sentry redaction (B04/S1, DZ-81) [control:H-redaction]", ()
         username: "alice",
       },
       request: {
-        url: `https://api.nech.ai/v1/accounts?email=${PLANTED.email}&ip=${PLANTED.ipv4}`,
+        url: `https://api.sumdoor.com/v1/accounts?email=${PLANTED.email}&ip=${PLANTED.ipv4}`,
         cookies: { session: "secret" },
         env: { REMOTE_ADDR: PLANTED.ipv4 },
         query_string: `email=${PLANTED.email}`,
@@ -160,8 +160,8 @@ describe("Logger and Sentry redaction (B04/S1, DZ-81) [control:H-redaction]", ()
           "Fly-Client-IP": PLANTED.ipv4,
           "X-Forwarded-For": PLANTED.ipv6,
           "X-Internal-Key": PLANTED.internalKey,
-          Authorization: `Bearer ${PLANTED.nechToken}`,
-          "User-Agent": `nech-cli (${PLANTED.email})`,
+          Authorization: `Bearer ${PLANTED.sumdoorToken}`,
+          "User-Agent": `sumdoor-cli (${PLANTED.email})`,
         },
         data: {
           amount_minor: Number(PLANTED.minorAmount),
@@ -172,7 +172,7 @@ describe("Logger and Sentry redaction (B04/S1, DZ-81) [control:H-redaction]", ()
       contexts: {
         runtime: {
           client_ip: PLANTED.ipv6,
-          note: `Token ${PLANTED.nechToken}`,
+          note: `Token ${PLANTED.sumdoorToken}`,
         },
       },
       exception: {
@@ -204,7 +204,7 @@ describe("Logger and Sentry redaction (B04/S1, DZ-81) [control:H-redaction]", ()
       expect(serialized).not.toContain(secret);
     }
     expect(event.user).toEqual({ id: "user-123" });
-    expect(event.request?.url).toBe("https://api.nech.ai/v1/accounts");
+    expect(event.request?.url).toBe("https://api.sumdoor.com/v1/accounts");
     expect(event.request?.cookies).toBeUndefined();
     expect(event.request?.env).toBeUndefined();
     expect(event.request?.query_string).toBeUndefined();
@@ -410,7 +410,7 @@ describe("Logger and Sentry redaction (B04/S1, DZ-81) [control:H-redaction]", ()
       transaction: `GET /v1/accounts/${PLANTED.email}`,
       user: { id: PLANTED.email },
       request: {
-        url: `/v1/accounts/${PLANTED.iban}#token=${PLANTED.nechToken}`,
+        url: `/v1/accounts/${PLANTED.iban}#token=${PLANTED.sumdoorToken}`,
       },
       logentry: {
         message: `Paid ${PLANTED.currencyAmount} by ${PLANTED.email}`,

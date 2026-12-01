@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { McpDescriptor } from "@nech/mcp";
+import type { McpDescriptor } from "@sumdoor/mcp";
 import { z } from "zod";
 import type { SpacePrincipal } from "../api/resolve-principal";
 import {
@@ -24,7 +24,7 @@ const DESTRUCTIVE: McpDescriptor = {
 
 const OWNER: SpacePrincipal = {
   kind: "oauth",
-  clientId: "nech_client_1",
+  clientId: "sumdoor_client_1",
   userId: "00000000-0000-4000-8000-000000000001",
   spaceId: "00000000-0000-4000-8000-000000000011",
   scopes: ["transactions.write"],
@@ -41,7 +41,7 @@ const CONFIRM_RESPONSE = z.object({
   confirmationRequired: z.literal(true),
   code: z.literal("CONFIRM_REQUIRED"),
   effect: z.string().min(1),
-  confirmToken: z.string().startsWith("nech_cfm_"),
+  confirmToken: z.string().startsWith("sumdoor_cfm_"),
   expiresAt: z.iso.datetime(),
 });
 

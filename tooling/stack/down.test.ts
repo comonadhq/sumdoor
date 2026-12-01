@@ -64,16 +64,16 @@ describe("bun run stack:down", () => {
         render();
         const config = join(stack, "supabase/config.toml");
         const text = readFileSync(config, "utf8");
-        writeFileSync(config, text.replace('project_id = "nech-c"', 'project_id = "nech"'));
+        writeFileSync(config, text.replace('project_id = "sumdoor-c"', 'project_id = "sumdoor"'));
       },
       ["c"],
-      'stack:down refused: packages/supabase/.stack/c/supabase/config.toml names project "nech", not "nech-c"\n',
+      'stack:down refused: packages/supabase/.stack/c/supabase/config.toml names project "sumdoor", not "sumdoor-c"\n',
     ],
     [
       "the shared stack by name",
       () => {},
       ["default", "--purge"],
-      "stack:down refused: lane default is the shared stack (project nech); pick a, b, c or ops\n",
+      "stack:down refused: lane default is the shared stack (project sumdoor); pick a, b, c or ops\n",
     ],
     [
       "a flag it does not have",

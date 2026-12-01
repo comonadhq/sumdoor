@@ -23,10 +23,10 @@ export interface AuthOrigins {
 
 const PLACEHOLDER = /\{\{([a-z_]+)\}\}/g;
 const ENV_LINE = /^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/;
-const LANE_KEY = "NECH_STACK_LANE";
+const LANE_KEY = "SUMDOOR_STACK_LANE";
 const DASHBOARD_OFFSET = appPorts(0).dashboard;
 const RAW_LOCALHOST = /^http:\/\/localhost:(\d+)$/;
-const SHARED_STACK_ALIAS = /\/\/(?:[a-z]+\.)?nech\.localhost\b/;
+const SHARED_STACK_ALIAS = /\/\/(?:[a-z]+\.)?sumdoor\.localhost\b/;
 const PORT_NUMBER = /(?<![\w.])\d{4,5}(?![\w.])/g;
 
 export function configValues(
@@ -149,11 +149,11 @@ export function laneEnv(bases: StackBases): ReadonlyMap<string, string> {
   const db = supabasePorts(bases.supabase).db;
   return new Map([
     ["PORT", String(app.api)],
-    ["DATABASE_URL", `postgresql://nech_api:nech_api@127.0.0.1:${db}/postgres`],
-    ["NECH_CORS_ORIGINS", laneOrigin(bases)],
-    ["NECH_WEBSITE_PORT", String(app.website)],
-    ["NECH_DASHBOARD_PORT", String(app.dashboard)],
-    ["NECH_DOCS_PORT", String(app.docs)],
+    ["DATABASE_URL", `postgresql://sumdoor_api:sumdoor_api@127.0.0.1:${db}/postgres`],
+    ["SUMDOOR_CORS_ORIGINS", laneOrigin(bases)],
+    ["SUMDOOR_WEBSITE_PORT", String(app.website)],
+    ["SUMDOOR_DASHBOARD_PORT", String(app.dashboard)],
+    ["SUMDOOR_DOCS_PORT", String(app.docs)],
     ["NEXT_PUBLIC_API_URL", `http://localhost:${app.api}`],
   ]);
 }

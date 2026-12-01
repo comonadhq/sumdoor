@@ -1,5 +1,5 @@
 {
-  "name": "@nech/jobs-worker",
+  "name": "@sumdoor/jobs-worker",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -9,13 +9,13 @@
     "test": "bun test"
   },
   "dependencies": {
-    "@nech/api": "workspace:*",
-    "@nech/db": "workspace:*",
-    "@nech/jobs": "workspace:*",
+    "@sumdoor/api": "workspace:*",
+    "@sumdoor/db": "workspace:*",
+    "@sumdoor/jobs": "workspace:*",
     "@trigger.dev/sdk": "catalog:"
   },
   "devDependencies": {
-    "@nech/tsconfig": "workspace:*",
+    "@sumdoor/tsconfig": "workspace:*",
     "@types/bun": "catalog:",
     "drizzle-orm": "catalog:",
     "typescript": "catalog:"

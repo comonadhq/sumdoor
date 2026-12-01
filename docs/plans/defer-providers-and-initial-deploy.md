@@ -11,7 +11,7 @@ execute: S1
 reviewed: 2026-11-24
 ---
 
-# Owner can deploy Nech live and build all core functionality before bank providers
+# Owner can deploy Sumdoor live and build all core functionality before bank providers
 
 The owner decided to integrate Salt Edge, Plaid and other bank providers only after all core functionality is complete.
 This plan re-sequences the programme so initial deployment lands in a few days through the relaxed B04 chain.
@@ -20,7 +20,7 @@ Unblocked W0 Sessions run now while the owner completes the updated setup guide.
 
 ## Goal
 
-Goal. The owner deploys Nech live, builds all CSV and manual functionality across W1 to W4, and integrates bank providers last.
+Goal. The owner deploys Sumdoor live, builds all CSV and manual functionality across W1 to W4, and integrates bank providers last.
 Decision. How should the programme decouple notifications, provider interfaces and the B06/S1b hold so core work never blocks on providers?
 Done when. `bun run docs:check` reports 16 PASS and 0 FAIL after re-sequencing, and 0 blocks in W1 to W4 depend on provider blocks.
 
