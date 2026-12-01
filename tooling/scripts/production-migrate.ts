@@ -111,53 +111,108 @@ export function readRepoMigrationVersions(migrationsDir: string): readonly strin
   return versions;
 }
 
-export function parseMigrationList(output: string): ParseMigrationListResult {
-  const cleaned = stripAnsi(output);
-  const lines = cleaned.split(/\r?\n/);
-  const headerIdx = lines.findIndex((line) => /^\s*Local\s*\|\s*Remote\s*\|/i.test(line));
-  if (headerIdx < 0) {
+function unwrapTableCell(raw: string): string {
+  const trimmed = raw.trim();
+  return trimmed.length >= 2 && trimmed.startsWith("`") && trimmed.endsWith("`")
+    ? trimmed.slice(1, -1).trim()
+    : trimmed;
+}
+
+function recordVersion(
+  value: string,
+  kind: "local" | "remote",
+  seen: Set<string>,
+  target: string[],
+): string | null {
+  if (value === "") return null;
+  if (!VERSION_RE.test(value)) {
+    return `unexpected ${kind} migration version ${JSON.stringify(value)}`;
+  }
+  if (seen.has(value)) {
+    return `duplicate ${kind} migration version ${value}`;
+  }
+  seen.add(value);
+  target.push(value);
+  return null;
+}
+
+function parseMigrationListJson(trimmed: string): ParseMigrationListResult {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(trimmed);
+  } catch {
+    return { ok: false, problem: "supabase migration list output was invalid JSON" };
+  }
+  if (
+    typeof parsed !== "object" ||
+    parsed === null ||
+    !("migrations" in parsed) ||
+    !Array.isArray(parsed.migrations)
+  ) {
     return {
       ok: false,
-      problem: "supabase migration list output contained no Local | Remote table",
+      problem: "supabase migration list JSON contained no migrations array",
     };
   }
   const local: string[] = [];
   const remote: string[] = [];
   const seenLocal = new Set<string>();
   const seenRemote = new Set<string>();
+  for (const row of parsed.migrations) {
+    if (typeof row !== "object" || row === null || Array.isArray(row)) {
+      return { ok: false, problem: "supabase migration list JSON contained a non-object entry" };
+    }
+    const rawLocal = "local" in row ? (row.local ?? "") : "";
+    const rawRemote = "remote" in row ? (row.remote ?? "") : "";
+    if (typeof rawLocal !== "string") {
+      return {
+        ok: false,
+        problem: `unexpected local migration version ${JSON.stringify(rawLocal)}`,
+      };
+    }
+    if (typeof rawRemote !== "string") {
+      return {
+        ok: false,
+        problem: `unexpected remote migration version ${JSON.stringify(rawRemote)}`,
+      };
+    }
+    const localErr = recordVersion(rawLocal.trim(), "local", seenLocal, local);
+    if (localErr !== null) return { ok: false, problem: localErr };
+    const remoteErr = recordVersion(rawRemote.trim(), "remote", seenRemote, remote);
+    if (remoteErr !== null) return { ok: false, problem: remoteErr };
+  }
+  return { ok: true, local: [...local].sort(), remote: [...remote].sort() };
+}
+
+export function parseMigrationList(output: string): ParseMigrationListResult {
+  const cleaned = stripAnsi(output);
+  const trimmedAll = cleaned.trim();
+  if (trimmedAll.startsWith("{")) {
+    return parseMigrationListJson(trimmedAll);
+  }
+  const lines = cleaned.split(/\r?\n/);
+  const headerIdx = lines.findIndex((line) => /^\s*\|?\s*Local\s*\|\s*Remote\s*\|/i.test(line));
+  if (headerIdx < 0) {
+    return {
+      ok: false,
+      problem: "supabase migration list output contained no Local | Remote table",
+    };
+  }
+  const hasOuterPipes = (lines[headerIdx] ?? "").trimStart().startsWith("|");
+  const local: string[] = [];
+  const remote: string[] = [];
+  const seenLocal = new Set<string>();
+  const seenRemote = new Set<string>();
   for (const line of lines.slice(headerIdx + 1)) {
     const trimmed = line.trim();
-    if (trimmed === "" || /^[-+| ]+$/.test(trimmed)) continue;
+    if (trimmed === "" || /^[-+|: ]+$/.test(trimmed)) continue;
     if (!line.includes("|")) break;
-    const cols = line.split("|").map((c) => c.trim());
-    const localCol = cols[0] ?? "";
-    const remoteCol = cols[1] ?? "";
-    if (localCol !== "") {
-      if (!VERSION_RE.test(localCol)) {
-        return {
-          ok: false,
-          problem: `unexpected local migration version ${JSON.stringify(localCol)}`,
-        };
-      }
-      if (seenLocal.has(localCol)) {
-        return { ok: false, problem: `duplicate local migration version ${localCol}` };
-      }
-      seenLocal.add(localCol);
-      local.push(localCol);
-    }
-    if (remoteCol !== "") {
-      if (!VERSION_RE.test(remoteCol)) {
-        return {
-          ok: false,
-          problem: `unexpected remote migration version ${JSON.stringify(remoteCol)}`,
-        };
-      }
-      if (seenRemote.has(remoteCol)) {
-        return { ok: false, problem: `duplicate remote migration version ${remoteCol}` };
-      }
-      seenRemote.add(remoteCol);
-      remote.push(remoteCol);
-    }
+    const rawRow = hasOuterPipes ? trimmed.replace(/^\|/, "").replace(/\|$/, "") : line;
+    const cols = rawRow.split("|").map((c) => unwrapTableCell(c));
+    const localErr = recordVersion(cols[0] ?? "", "local", seenLocal, local);
+    if (localErr !== null) return { ok: false, problem: localErr };
+    const remoteErr = recordVersion(cols[1] ?? "", "remote", seenRemote, remote);
+    if (remoteErr !== null) return { ok: false, problem: remoteErr };
   }
   return { ok: true, local: [...local].sort(), remote: [...remote].sort() };
 }
