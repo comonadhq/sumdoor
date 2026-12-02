@@ -5,6 +5,7 @@
 - **Deciders:** Alex (owner; decided by delegation 2026-10-08)
 - **Implements:** DZ-79 (G7, #158)
 - **Amends:** 0001 — the open-source posture (§D9 here); 0002 — never-build rows 17–18; 0004 — §D1's `plan` becomes the Space's entitlement set and §D2 admits no billing column on `spaces` beyond it; 0006 — §D1's `.meta.plan` and `requirePlan`, and §D7's Plan gate; 0009 — §D3 adds `private.billing_customers` and `private.billing_events`; 0012 — §D6 opens paid Plans per country through `SALES_MARKETS` (each rewritten in place under ADR 0010 D6)
+- **Amended by:** 0030 (DZ-102) — §D9's source licence posture: the repository is licensed under `AGPL-3.0` with optional commercial licensing from Comonad Limited; `@sumdoor/cli` stays MIT and hosted Plans, export on every Plan and the 90-day shutdown notice stay unchanged
 - **Builds on:** 0001, 0002, 0004, 0005, 0006, 0008, 0009, 0012, 0014
 - **Context:** Access (owner) · Platform · Connections (consumer) · Agentic (allowance)
 

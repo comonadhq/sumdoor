@@ -17,7 +17,7 @@ Verified today:
 
 | Fact | Where | Consequence |
 |---|---|---|
-| `comonadhq/sumdoor` is a fresh orphan `main` holding `README.md` and `.gitignore`; `docs/adr/` does not exist | `ls /Users/vahaah/Projects/sumdoor` (2026-10-08) | 0001–0016 are written by one docs PR; none predates this format |
+| `comonadhq/sumdoor` is a fresh orphan `main` holding `README.md` and `.gitignore`; `docs/adr/` does not exist | `ls <repo-root>` (2026-10-08) | 0001–0016 are written by one docs PR; none predates this format |
 | The register is GitHub issues only: map issue `wayfinder:map`, blocks = milestones, sessions = issues labelled `block:B<nn>` | D6, D55, `docs/product/programme.md` §6 | an ADR implements plan decisions (`D<n>`) and decision-log rows (`DZ-<n>`), never a ticket system of its own |
 | A Status kept in two places (the ADR header and its index row) drifts unless a gate compares them, and a Proposed record whose landing block has delivered a session reads as unbuilt unless it says what landed | `docs/adr/README.md` (preamble: both Status copies, the *Lands* column) | the `adr index` leg compares both Status copies; the `adr landed` leg reads the *Lands* column block by block against `git log` (B03; §D5, §D7) |
 | A correction that leaves a decision intact has no decision to record; signing it with a new ADR number mints records that decide nothing | §D6 below; `REVIEW.md` §2.6 | in-place corrections are signed by the block/session that made them from the first record, so no record is ever retro-fitted |

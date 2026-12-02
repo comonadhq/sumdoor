@@ -12,6 +12,11 @@
 | Architecture decisions | [`docs/adr/README.md`](./docs/adr/README.md) |
 | How PRs are reviewed | [`REVIEW.md`](./REVIEW.md) |
 | Deploy and operate | [`docs/DEPLOYMENT.md`](./docs/DEPLOYMENT.md) · [`docs/RUNBOOK.md`](./docs/RUNBOOK.md) |
+| Licence | [`LICENSE`](./LICENSE) (`AGPL-3.0`) · [`packages/cli/LICENSE`](./packages/cli/LICENSE) (`MIT`) |
 | Ownership, third-party notices, licence policy | [`NOTICE.md`](./NOTICE.md) |
+
+## Licence
+
+Sumdoor is licensed under the **GNU Affero General Public License v3.0 (`AGPL-3.0`)** — see [`LICENSE`](./LICENSE). Separate commercial licences for commercial deployments are available from Comonad Limited (ADR 0030, DZ-102). `@sumdoor/cli` (`packages/cli`) is licensed under the **MIT License** — see [`packages/cli/LICENSE`](./packages/cli/LICENSE). Third-party notices and the permissive dependency licence policy live in [`NOTICE.md`](./NOTICE.md).
 
 GitHub issues on `comonadhq/sumdoor` are the only register: the wayfinder map is the issue labelled `wayfinder:map`, blocks are milestones, sessions are issues labelled `block:B<nn>`. The repository was reset on 2026-10-08; its earlier contents are unrelated to this product.
