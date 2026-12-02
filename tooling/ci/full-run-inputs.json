@@ -16,6 +16,7 @@
     "packages/supabase/**",
     "packages/db/drizzle.config.ts",
     ".github/**",
+    ".githooks/**",
     ".astack/**",
     "formal/**",
     "tooling/ci/**",

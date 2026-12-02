@@ -1,55 +1,50 @@
 {
   "version": 1,
-  "change": "S0 production deploy pipeline dependency filtering, check reuse, and caching",
-  "base": "0d5cd4f0b63e0aa13157926c2159d990bdaba551",
+  "change": "S0 local git hooks for staged Biome checks and affected pre-push verification",
+  "base": "a6e8f05ba04ba3c651144cb96a6c072d000234a8",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "CI-DEPLOY-GRAPH",
-      "modelRefs": ["AdmittedPipelineCoversDeps", "AdmittedPipelineSafeDeploy"]
+      "obligation": "CI-HOOKS-CONFIG",
+      "modelRefs": ["AdmittedHooksAreSafe", "AdmittedHooksMatchCi"]
     },
     {
-      "path": ".github/workflows/production.yml",
-      "obligation": "CI-DEPLOY-WAIT",
-      "modelRefs": ["AdmittedPipelineCoversDeps", "AdmittedPipelineSafeDeploy"]
+      "path": ".githooks/*",
+      "obligation": "CI-HOOKS-RUNTIME",
+      "modelRefs": ["AdmittedHooksAreSafe", "AdmittedHooksMatchCi"]
     },
     {
-      "path": "apps/api/Dockerfile",
-      "obligation": "CI-DEPLOY-DOCKER",
-      "modelRefs": ["AdmittedPipelineCoversDeps", "AdmittedPipelineSafeDeploy"]
+      "path": "package.json",
+      "obligation": "CI-HOOKS-CONFIG",
+      "modelRefs": ["AdmittedHooksAreSafe", "AdmittedHooksMatchCi"]
     },
     {
-      "path": "formal/ci-deploy/*",
-      "obligation": "CI-DEPLOY-GRAPH",
-      "modelRefs": ["AdmittedPipelineCoversDeps", "AdmittedPipelineSafeDeploy"]
+      "path": "formal/ci-hooks/*",
+      "obligation": "CI-HOOKS-CONFIG",
+      "modelRefs": ["AdmittedHooksAreSafe", "AdmittedHooksMatchCi"]
     },
     {
       "path": "tooling/ci/*",
-      "obligation": "CI-DEPLOY-GRAPH",
-      "modelRefs": ["AdmittedPipelineCoversDeps", "AdmittedPipelineSafeDeploy"]
-    },
-    {
-      "path": "tooling/scripts/production-migrate.test.ts",
-      "obligation": "CI-DEPLOY-WAIT",
-      "modelRefs": ["AdmittedPipelineCoversDeps", "AdmittedPipelineSafeDeploy"]
+      "obligation": "CI-HOOKS-PARITY",
+      "modelRefs": ["AdmittedHooksAreSafe", "AdmittedHooksMatchCi"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "CI-DEPLOY-GRAPH",
-      "modelRefs": ["AdmittedPipelineCoversDeps", "AdmittedPipelineSafeDeploy"]
+      "obligation": "CI-HOOKS-CONFIG",
+      "modelRefs": ["AdmittedHooksAreSafe", "AdmittedHooksMatchCi"]
     }
   ],
   "domain": {
     "context": "Programme gates",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/ci/deploy-filters.ts",
-      "symbol": "verifyDeployPipeline"
+      "path": "tooling/ci/hooks-config.ts",
+      "symbol": "verifyHooksConfig"
     },
     "terms": ["Gate run"],
     "invariants": [
-      { "name": "AdmittedPipelineCoversDeps", "modelRef": "AdmittedPipelineCoversDeps" },
-      { "name": "AdmittedPipelineSafeDeploy", "modelRef": "AdmittedPipelineSafeDeploy" }
+      { "name": "AdmittedHooksAreSafe", "modelRef": "AdmittedHooksAreSafe" },
+      { "name": "AdmittedHooksMatchCi", "modelRef": "AdmittedHooksMatchCi" }
     ],
     "adrs": [
       {
@@ -58,8 +53,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/ci-deploy/spec-drift.json",
-      "criteria": ["CI-DEPLOY-GRAPH", "CI-DEPLOY-WAIT", "CI-DEPLOY-DOCKER"]
+      "matrix": "formal/ci-hooks/spec-drift.json",
+      "criteria": ["CI-HOOKS-CONFIG", "CI-HOOKS-PARITY", "CI-HOOKS-RUNTIME"]
     }
   },
   "category": {
@@ -68,131 +63,131 @@
     },
     "objects": [
       {
-        "name": "DeployPipelineInput",
+        "name": "HooksConfigInput",
         "link": {
-          "path": "tooling/ci/deploy-filters.ts",
-          "symbol": "DeployPipelineInput"
+          "path": "tooling/ci/hooks-config.ts",
+          "symbol": "HooksConfigInput"
         }
       },
       {
-        "name": "DeployPipelineVerdict",
+        "name": "HooksConfigVerdict",
         "link": {
-          "path": "tooling/ci/deploy-filters.ts",
-          "symbol": "DeployPipelineVerdict"
+          "path": "tooling/ci/hooks-config.ts",
+          "symbol": "HooksConfigVerdict"
         }
       }
     ],
     "arrows": [
       {
-        "name": "verifyDeployPipeline",
-        "from": "DeployPipelineInput",
-        "to": "DeployPipelineVerdict",
+        "name": "verifyHooksConfig",
+        "from": "HooksConfigInput",
+        "to": "HooksConfigVerdict",
         "link": {
-          "path": "tooling/ci/deploy-filters.ts",
-          "symbol": "verifyDeployPipeline"
+          "path": "tooling/ci/hooks-config.ts",
+          "symbol": "verifyHooksConfig"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Exact structural equality on DeployPipelineVerdict and ordered violation strings.",
+    "equality": "Exact structural equality on HooksConfigVerdict and ordered violation strings.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The pure deploy pipeline validator declares no custom composition, functor, or monad."
+        "reason": "The pure hooks configuration validator declares no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The pure deploy pipeline validator declares no custom composition, functor, or monad."
+        "reason": "The pure hooks configuration validator declares no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The pure deploy pipeline validator declares no custom composition, functor, or monad."
+        "reason": "The pure hooks configuration validator declares no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The pure deploy pipeline validator declares no custom composition, functor, or monad."
+        "reason": "The pure hooks configuration validator declares no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The pure deploy pipeline validator declares no custom composition, functor, or monad."
+        "reason": "The pure hooks configuration validator declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The pure deploy pipeline validator declares no custom composition, functor, or monad."
+        "reason": "The pure hooks configuration validator declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The pure deploy pipeline validator declares no custom composition, functor, or monad."
+        "reason": "The pure hooks configuration validator declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The pure deploy pipeline validator declares no custom composition, functor, or monad."
+        "reason": "The pure hooks configuration validator declares no custom composition, functor, or monad."
       }
     ],
-    "typedWitness": "tooling/ci/deploy-filters.test.ts"
+    "typedWitness": "tooling/ci/hooks-config.test.ts"
   },
   "abstraction": {
-    "hides": "Transitive package filter coverage checks, in-flight check reuse checks, job DAG independence, and Dockerfile BuildKit cache validation behind verifyDeployPipeline.",
+    "hides": "Native git hooksPath setup validation, staged-only Biome safety checks, and CI gate parity checks behind verifyHooksConfig.",
     "callersKnow": [
-      "verifyDeployPipeline admits production.yml and apps/api/Dockerfile only when every transitive package dependency is covered, static sites stay decoupled from API deploys, check reuse waits for in-flight runs, concurrency never cancels, and BuildKit cache is mounted."
+      "verifyHooksConfig admits local git hooks only when prepare skips CI and non-git environments, pre-commit inspects staged files without clobbering partial staging, and every local check is enforced in check.yml."
     ],
-    "deletionTest": "Deleting verifyDeployPipeline lets a new transitive package dependency silently skip production deploy or lets static site deploys regress onto broad wildcards.",
+    "deletionTest": "Deleting verifyHooksConfig lets local hooks drift from CI gates, clobber unstaged edits, or fail Docker installs that lack git.",
     "alternatives": [
       {
-        "name": "Keep packages/!(supabase)/** on every app filter",
-        "rejectedBecause": "Editing any backend package unnecessarily rebuilt and redeployed website and docs on Vercel while duplicating monolithic gates."
+        "name": "Install husky and lint-staged npm packages",
+        "rejectedBecause": "Native git core.hooksPath with two short bash scripts adds zero packages, zero lockfile churn, and runs in under one second."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/ci/deploy-filters.ts",
-          "symbol": "verifyDeployPipeline"
+          "path": "tooling/ci/hooks-config.ts",
+          "symbol": "verifyHooksConfig"
         },
-        "modelAction": "AdmitSafePipeline"
+        "modelAction": "AdmitSafeHooks"
       },
       {
         "concrete": {
-          "path": "tooling/ci/deploy-filters.ts",
-          "symbol": "verifyDeployPipeline"
+          "path": "tooling/ci/hooks-config.ts",
+          "symbol": "verifyHooksConfig"
         },
-        "modelAction": "RejectUnsafePipeline"
+        "modelAction": "RejectUnsafeHooks"
       }
     ],
     "omitted": [
-      "Live production deploy runs execute only on push to main and are not triggered from pull request branches."
+      "Developer machines that pass --no-verify bypass git hooks by git design; CI still enforces lint and typecheck on every pull request."
     ]
   },
   "model": {
-    "module": "formal/ci-deploy/DeployPipeline.tla",
-    "config": "formal/ci-deploy/DeployPipeline.cfg",
+    "module": "formal/ci-hooks/LocalHooks.tla",
+    "config": "formal/ci-hooks/LocalHooks.cfg",
     "dependencies": [],
-    "bounds": ["Four boolean deploy-safety predicates and one admission boolean."],
+    "bounds": ["Four boolean hook-safety predicates and one admission boolean."],
     "fairness": [],
-    "invariants": ["TypeOK", "AdmittedPipelineCoversDeps", "AdmittedPipelineSafeDeploy"],
+    "invariants": ["TypeOK", "AdmittedHooksAreSafe", "AdmittedHooksMatchCi"],
     "properties": []
   },
   "negative": {
-    "file": "formal/ci-deploy/DeployPipeline.tla",
-    "action": "RejectUnsafePipeline",
+    "file": "formal/ci-hooks/LocalHooks.tla",
+    "action": "RejectUnsafeHooks",
     "original": "  /\\ admitted' = FALSE",
     "replacement": "  /\\ admitted' = TRUE",
-    "defect": "Admitting a deploy pipeline with missing dependency filters or unsafe concurrency violates AdmittedPipelineCoversDeps and AdmittedPipelineSafeDeploy.",
+    "defect": "Admitting hooks that lack CI parity or safe staged checks violates AdmittedHooksAreSafe and AdmittedHooksMatchCi.",
     "expect": {
       "kind": "invariant",
-      "name": "AdmittedPipelineCoversDeps"
+      "name": "AdmittedHooksAreSafe"
     }
   },
   "limits": [
-    "Finite model checks deploy filter and safety admission invariants; live Fly, Vercel, and Trigger.dev deploys run only on main pushes."
+    "Finite model checks hook safety and CI parity invariants; runtime timing under 9 seconds is verified on host execution in hooks-config.test.ts."
   ]
 }

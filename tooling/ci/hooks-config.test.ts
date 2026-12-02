@@ -1,0 +1,181 @@
+import { describe, expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
+import {
+  chmodSync,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { gitEnv, REPO_ROOT } from "../never-name";
+import { type HooksConfigInput, verifyHooksConfig } from "./hooks-config";
+
+function readRepoHooksConfig(): HooksConfigInput {
+  const pkg: unknown = JSON.parse(readFileSync(join(REPO_ROOT, "package.json"), "utf8"));
+  const scripts =
+    typeof pkg === "object" && pkg !== null && "scripts" in pkg
+      ? Reflect.get(pkg, "scripts")
+      : undefined;
+  const prepareScript =
+    typeof scripts === "object" &&
+    scripts !== null &&
+    typeof Reflect.get(scripts, "prepare") === "string"
+      ? String(Reflect.get(scripts, "prepare"))
+      : undefined;
+
+  const preCommitPath = join(REPO_ROOT, ".githooks/pre-commit");
+  const prePushPath = join(REPO_ROOT, ".githooks/pre-push");
+  const preCommitExists = existsSync(preCommitPath);
+  const prePushExists = existsSync(prePushPath);
+
+  const fullRunRaw: unknown = JSON.parse(
+    readFileSync(join(REPO_ROOT, "tooling/ci/full-run-inputs.json"), "utf8"),
+  );
+  const globsRaw =
+    typeof fullRunRaw === "object" && fullRunRaw !== null && "globs" in fullRunRaw
+      ? Reflect.get(fullRunRaw, "globs")
+      : [];
+  const fullRunGlobs = Array.isArray(globsRaw)
+    ? globsRaw.filter((value): value is string => typeof value === "string")
+    : [];
+
+  return {
+    prepareScript,
+    preCommitScript: preCommitExists ? readFileSync(preCommitPath, "utf8") : undefined,
+    preCommitExecutable: preCommitExists ? (statSync(preCommitPath).mode & 0o111) !== 0 : false,
+    prePushScript: prePushExists ? readFileSync(prePushPath, "utf8") : undefined,
+    prePushExecutable: prePushExists ? (statSync(prePushPath).mode & 0o111) !== 0 : false,
+    checkWorkflowYaml: readFileSync(join(REPO_ROOT, ".github/workflows/check.yml"), "utf8"),
+    fullRunGlobs,
+  };
+}
+
+describe("verifyHooksConfig", () => {
+  test("[control:CI-HOOKS-CONFIG] admits the repository git hooks configuration", () => {
+    expect(verifyHooksConfig(readRepoHooksConfig())).toEqual({ kind: "valid" });
+  });
+
+  test("rejects missing prepare, non-executable hooks, or missing staged guard", () => {
+    const base = readRepoHooksConfig();
+
+    const missingPrepare = verifyHooksConfig({ ...base, prepareScript: undefined });
+    expect(missingPrepare.kind).toBe("invalid");
+
+    const nonExecutable = verifyHooksConfig({ ...base, preCommitExecutable: false });
+    expect(nonExecutable.kind).toBe("invalid");
+
+    const relaxedPreCommit = verifyHooksConfig({
+      ...base,
+      preCommitScript: "#!/usr/bin/env bash\nbiome check .\n",
+    });
+    expect(relaxedPreCommit.kind).toBe("invalid");
+    if (relaxedPreCommit.kind === "invalid") {
+      expect(relaxedPreCommit.violations).toContain(
+        ".githooks/pre-commit must inspect staged files only",
+      );
+      expect(relaxedPreCommit.violations).toContain(
+        ".githooks/pre-commit must run Biome with --error-on-warnings",
+      );
+    }
+  });
+
+  test("[control:CI-HOOKS-PARITY] rejects hooks that run checks not enforced in CI", () => {
+    const base = readRepoHooksConfig();
+    const withoutCiLint = verifyHooksConfig({
+      ...base,
+      checkWorkflowYaml: base.checkWorkflowYaml.replaceAll("bun run lint", "echo skipped"),
+    });
+    expect(withoutCiLint.kind).toBe("invalid");
+    if (withoutCiLint.kind === "invalid") {
+      expect(withoutCiLint.violations).toContain(
+        "CI check.yml must enforce lint to match local hooks",
+      );
+    }
+  });
+});
+
+describe("[control:CI-HOOKS-RUNTIME] live git hook execution", () => {
+  test("pre-commit formats clean staged files, rejects warnings, and preserves unstaged partial edits", () => {
+    const sandbox = mkdtempSync(join(tmpdir(), "sumdoor-hooks-"));
+    const env = { ...gitEnv(), GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
+    const git = (...args: string[]) =>
+      spawnSync(
+        "git",
+        ["-C", sandbox, "-c", "user.name=sumdoor", "-c", "user.email=s@example.invalid", ...args],
+        {
+          encoding: "utf8",
+          env,
+        },
+      );
+
+    try {
+      expect(git("init", "-q", "-b", "main").status).toBe(0);
+      mkdirSync(join(sandbox, ".githooks"), { recursive: true });
+      copyFileSync(join(REPO_ROOT, ".githooks/pre-commit"), join(sandbox, ".githooks/pre-commit"));
+      chmodSync(join(sandbox, ".githooks/pre-commit"), 0o755);
+      copyFileSync(join(REPO_ROOT, "biome.json"), join(sandbox, "biome.json"));
+      symlinkSync(join(REPO_ROOT, "node_modules"), join(sandbox, "node_modules"));
+      expect(git("config", "core.hooksPath", ".githooks").status).toBe(0);
+
+      writeFileSync(join(sandbox, "clean.ts"), "export const   answer=42\n");
+      expect(git("add", "clean.ts").status).toBe(0);
+      const t0 = performance.now();
+      const cleanCommit = git("commit", "-m", "format clean file");
+      const elapsedMs = performance.now() - t0;
+      expect(cleanCommit.status).toBe(0);
+      expect(elapsedMs).toBeLessThan(9000);
+      expect(readFileSync(join(sandbox, "clean.ts"), "utf8")).toBe("export const answer = 42;\n");
+
+      writeFileSync(
+        join(sandbox, "bad.ts"),
+        "export function f(unused: number): number { return 1; }\n",
+      );
+      expect(git("add", "bad.ts").status).toBe(0);
+      const badCommit = git("commit", "-m", "should fail on unused param");
+      expect(badCommit.status).not.toBe(0);
+      expect(git("reset", "HEAD", "bad.ts").status).toBe(0);
+      rmSync(join(sandbox, "bad.ts"));
+
+      writeFileSync(join(sandbox, "partial.ts"), "export const a = 1;\n");
+      expect(git("add", "partial.ts").status).toBe(0);
+      writeFileSync(join(sandbox, "partial.ts"), "export const a = 1;\nexport const b = 2;\n");
+      const partialCommit = git("commit", "-m", "preserve unstaged edit");
+      expect(partialCommit.status).toBe(0);
+      const committedContent = git("show", "HEAD:partial.ts").stdout;
+      expect(committedContent).toBe("export const a = 1;\n");
+      expect(readFileSync(join(sandbox, "partial.ts"), "utf8")).toBe(
+        "export const a = 1;\nexport const b = 2;\n",
+      );
+    } finally {
+      rmSync(sandbox, { recursive: true, force: true });
+    }
+  });
+
+  test("pre-push exits immediately on delete-only push and runs under 9 seconds on repository", () => {
+    const deleteRun = spawnSync(join(REPO_ROOT, ".githooks/pre-push"), [], {
+      cwd: REPO_ROOT,
+      encoding: "utf8",
+      input:
+        "(delete) 0000000000000000000000000000000000000000 refs/heads/old 1111111111111111111111111111111111111111\n",
+    });
+    expect(deleteRun.status).toBe(0);
+
+    const t0 = performance.now();
+    const pushRun = spawnSync(join(REPO_ROOT, ".githooks/pre-push"), [], {
+      cwd: REPO_ROOT,
+      encoding: "utf8",
+      input:
+        "refs/heads/alex/s0-ci-hooks 1111111111111111111111111111111111111111 refs/heads/alex/s0-ci-hooks 0000000000000000000000000000000000000000\n",
+    });
+    const elapsedMs = performance.now() - t0;
+    expect(pushRun.status).toBe(0);
+    expect(elapsedMs).toBeLessThan(9000);
+  });
+});

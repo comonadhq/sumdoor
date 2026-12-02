@@ -399,6 +399,14 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `formal/ci-deploy/spec-drift.json` links the implementation controls.
 > It uses structural equality and introduces no custom composition, functor, or monad.
 
+> **Note 2026-12-02, S0 — Local git hooks for staged formatting and pre-push checks (Change 7).**
+> Source: `formal/ci-hooks/contract.md` and `tooling/ci/hooks-config.ts`.
+> `verifyHooksConfig` maps `HooksConfigInput` to `HooksConfigVerdict` without I/O effects.
+> `tooling/ci/hooks-config.test.ts` is its compiled typed witness.
+> The selected model is `formal/ci-hooks/LocalHooks.tla` with `formal/ci-hooks/LocalHooks.cfg`, checking `AdmittedHooksAreSafe` and `AdmittedHooksMatchCi`.
+> `formal/ci-hooks/spec-drift.json` links the implementation controls.
+> It uses structural equality and introduces no custom composition, functor, or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -605,6 +613,12 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > Source: `formal/ci-deploy/contract.md` and `tooling/ci/deploy-filters.ts`.
 > `verifyDeployPipeline` corresponds to `AdmitSafePipeline` and `RejectUnsafePipeline`, preserving `AdmittedPipelineCoversDeps` and `AdmittedPipelineSafeDeploy` across `.github/workflows/production.yml`, `apps/api/Dockerfile`, and `tooling/ci/deploy-filters.ts`.
 > `formal/ci-deploy/DeployPipeline.tla`, `formal/ci-deploy/DeployPipeline.cfg`, and `formal/ci-deploy/spec-drift.json` record the finite correspondence and controls.
+> ADR 0010 D4 governs the gate proof record.
+
+> **Note 2026-12-02, S0 — Local git hooks for staged formatting and pre-push checks (Change 7).**
+> Source: `formal/ci-hooks/contract.md` and `tooling/ci/hooks-config.ts`.
+> `verifyHooksConfig` corresponds to `AdmitSafeHooks` and `RejectUnsafeHooks`, preserving `AdmittedHooksAreSafe` and `AdmittedHooksMatchCi` across `package.json`, `.githooks/pre-commit`, `.githooks/pre-push`, `.github/workflows/check.yml`, and `tooling/ci/hooks-config.ts`.
+> `formal/ci-hooks/LocalHooks.tla`, `formal/ci-hooks/LocalHooks.cfg`, and `formal/ci-hooks/spec-drift.json` record the finite correspondence and controls.
 > ADR 0010 D4 governs the gate proof record.
 
 The candidate and input comparisons represent evidence drift.
