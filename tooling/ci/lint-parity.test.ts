@@ -181,8 +181,8 @@ describe("Bun + Oxlint single-pass lint parity", () => {
       );
 
       const result = Bun.spawnSync(
-        [join(ROOT, "node_modules/.bin/oxlint"), "--deny-warnings", "."],
-        { cwd: sandbox, stdout: "pipe", stderr: "pipe" },
+        [process.execPath, join(ROOT, "node_modules/.bin/oxlint"), "--deny-warnings", "."],
+        { cwd: sandbox, stdin: "ignore", stdout: "pipe", stderr: "pipe" },
       );
       const output = `${result.stdout.toString()}\n${result.stderr.toString()}`;
       expect(result.exitCode).toBe(1);

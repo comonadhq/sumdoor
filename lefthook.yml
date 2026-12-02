@@ -7,7 +7,7 @@ pre-commit:
       stage_fixed: true
     - name: oxlint
       glob: "*.{ts,tsx,js,jsx,mjs,cjs}"
-      run: ./node_modules/.bin/oxlint --deny-warnings --no-error-on-unmatched-pattern {staged_files}
+      run: bun ./node_modules/.bin/oxlint --deny-warnings --no-error-on-unmatched-pattern {staged_files}
     - name: react doctor (dashboard)
       glob: "apps/dashboard/src/**/*.{ts,tsx}"
       run: ./node_modules/.bin/react-doctor apps/dashboard --staged --scope lines --blocking error --no-score --no-supply-chain --yes

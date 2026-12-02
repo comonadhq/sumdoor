@@ -52,5 +52,5 @@ fi
 
 exec bun tooling/gates.ts \
   "format=bun fmt --check" \
-  "lint=$oxlint --deny-warnings ." \
+  "lint=bun $oxlint --deny-warnings ." \
   "typecheck=$typecheck_cmd"
