@@ -1,11 +1,14 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 
 import {
   buildReverseImportGraph,
   buildTestPlan,
   DEFAULT_FULL_RUN_INPUTS_PATH,
+  discoverTrackedFiles,
+  discoverWorkspacePackages,
+  isSourceFile,
   parseFullRunInputs,
   parseNameStatusZ,
   parsePorcelainStatusZ,
@@ -220,5 +223,47 @@ describe("affected test selection", () => {
       dbFiles: [],
       runDbIntegrity: false,
     });
+  });
+
+  test("maps Fumadocs MDX and every tracked source file in the repository without failing the coverage guard", () => {
+    const tracked = discoverTrackedFiles(ROOT);
+    const workspacePackages = discoverWorkspacePackages(ROOT);
+    const allTestFiles = discoverRunnableTestFiles(ROOT);
+    const reverseGraph = buildReverseImportGraph(
+      tracked,
+      (file) => (existsSync(join(ROOT, file)) ? readFileSync(join(ROOT, file), "utf8") : ""),
+      workspacePackages,
+    );
+
+    const mdxVerdict = selectAffectedTests({
+      event: "pull_request",
+      changedFiles: ["apps/docs/content/docs/getting-started.mdx"],
+      allTestFiles,
+      fullRunGlobs: FULL_GLOBS,
+      reverseGraph,
+      workspacePackages,
+    });
+    expect(mdxVerdict.mode).toBe("affected");
+    if (mdxVerdict.mode === "affected") {
+      expect(mdxVerdict.unitFiles).toContain("apps/docs/src/lib/origins.test.ts");
+      expect(mdxVerdict.unitFiles).toContain("tooling/docs-check.test.ts");
+      expect(mdxVerdict.dbFiles).toEqual([]);
+      expect(mdxVerdict.runDbIntegrity).toBe(false);
+    }
+
+    const uncovered: string[] = [];
+    for (const file of tracked) {
+      if (!isSourceFile(file)) continue;
+      const verdict = selectAffectedTests({
+        event: "pull_request",
+        changedFiles: [file],
+        allTestFiles,
+        fullRunGlobs: FULL_GLOBS,
+        reverseGraph,
+        workspacePackages,
+      });
+      if (verdict.mode === "error") uncovered.push(file);
+    }
+    expect(uncovered).toEqual([]);
   });
 });

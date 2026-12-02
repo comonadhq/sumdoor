@@ -254,11 +254,52 @@ export function buildReverseImportGraph(
   return reverse;
 }
 
+const SUBPROCESS_TEST_MAP: Readonly<Record<string, readonly string[]>> = {
+  "packages/cli/src/bin.ts": ["packages/cli/src/cli.test.ts"],
+  "tooling/pg-tap.ts": ["tooling/pg-tap.test.ts"],
+  "tooling/auth/sign-in-link.ts": [
+    "tooling/scripts/dev-bootstrap.test.ts",
+    "tooling/scripts/dev-bootstrap-errors.test.ts",
+  ],
+  "tooling/scripts/dev-bootstrap.sh": [
+    "tooling/scripts/dev-bootstrap.test.ts",
+    "tooling/scripts/dev-bootstrap-errors.test.ts",
+  ],
+  "tooling/ledger.ts": ["tooling/docs-check.test.ts"],
+  "tooling/ledger.test.ts": ["tooling/docs-check.test.ts"],
+  "tooling/stack/studio-parser-correspondence.ts": ["tooling/proof-scope.test.ts"],
+};
+
+function addTestsUnderPrefix(
+  prefix: string,
+  allTestSet: ReadonlySet<string>,
+  selected: Set<string>,
+): void {
+  for (const t of allTestSet) {
+    if (t.startsWith(prefix)) selected.add(t);
+  }
+}
+
+function appRootOf(file: string): string | undefined {
+  const parts = file.split("/");
+  if ((parts[0] === "apps" || parts[0] === "packages") && parts[1] !== undefined) {
+    return `${parts[0]}/${parts[1]}/`;
+  }
+  return undefined;
+}
+
 function addNonImportAffectedTests(
   changedFile: string,
   allTestSet: ReadonlySet<string>,
   selected: Set<string>,
 ): void {
+  const mapped = SUBPROCESS_TEST_MAP[changedFile];
+  if (mapped !== undefined) {
+    for (const t of mapped) {
+      if (allTestSet.has(t)) selected.add(t);
+    }
+    return;
+  }
   if (changedFile.startsWith("packages/i18n/messages/")) {
     for (const t of [
       "packages/i18n/src/catalogue.test.ts",
@@ -269,10 +310,11 @@ function addNonImportAffectedTests(
     }
     return;
   }
-  if (changedFile.startsWith("packages/ui/src/styles/")) {
-    for (const t of allTestSet) {
-      if (t.startsWith("packages/ui/src/styles/")) selected.add(t);
-    }
+  if (
+    changedFile.startsWith("packages/ui/src/styles/") ||
+    changedFile === "packages/ui/postcss.config.mjs"
+  ) {
+    addTestsUnderPrefix("packages/ui/src/styles/", allTestSet, selected);
     return;
   }
   if (
@@ -284,10 +326,55 @@ function addNonImportAffectedTests(
     }
     return;
   }
-  if (changedFile.endsWith("/next.config.ts") || changedFile.endsWith("/vercel.ts")) {
-    const dir = posix.dirname(changedFile);
-    for (const t of allTestSet) {
-      if (t.startsWith(`${dir}/`)) selected.add(t);
+  if (
+    changedFile.endsWith("/next.config.ts") ||
+    changedFile.endsWith("/vercel.ts") ||
+    changedFile.endsWith("/postcss.config.mjs") ||
+    changedFile === "apps/jobs/trigger.config.ts" ||
+    changedFile.startsWith("apps/dashboard/src/test/")
+  ) {
+    const root = appRootOf(changedFile);
+    if (root !== undefined) addTestsUnderPrefix(root, allTestSet, selected);
+    return;
+  }
+  if (changedFile.startsWith("apps/docs/")) {
+    addTestsUnderPrefix("apps/docs/", allTestSet, selected);
+    if (allTestSet.has("tooling/docs-check.test.ts")) selected.add("tooling/docs-check.test.ts");
+    return;
+  }
+  if (changedFile.endsWith(".test-d.ts")) {
+    const sibling = changedFile.replace(/\.test-d\.ts$/, ".test.ts");
+    if (allTestSet.has(sibling)) {
+      selected.add(sibling);
+    } else {
+      const root = appRootOf(changedFile);
+      if (root !== undefined) addTestsUnderPrefix(root, allTestSet, selected);
+    }
+    return;
+  }
+  if (selected.size > 0) return;
+
+  if (changedFile.startsWith("apps/website/")) {
+    addTestsUnderPrefix("apps/website/", allTestSet, selected);
+    if (allTestSet.has("packages/ui/src/lib/raw-palette.test.ts")) {
+      selected.add("packages/ui/src/lib/raw-palette.test.ts");
+    }
+    return;
+  }
+  if (changedFile.startsWith("apps/dashboard/")) {
+    addTestsUnderPrefix("apps/dashboard/", allTestSet, selected);
+    if (allTestSet.has("packages/ui/src/lib/raw-palette.test.ts")) {
+      selected.add("packages/ui/src/lib/raw-palette.test.ts");
+    }
+    return;
+  }
+  if (changedFile.startsWith("packages/ui/")) {
+    for (const t of [
+      "packages/ui/src/styles/classes.test.ts",
+      "packages/ui/src/lib/raw-palette.test.ts",
+      "tooling/lint/ui-sdk.test.ts",
+    ]) {
+      if (allTestSet.has(t)) selected.add(t);
     }
   }
 }
@@ -464,7 +551,7 @@ function flattenExports(rawExports: unknown): Record<string, string> {
   return out;
 }
 
-function discoverWorkspacePackages(root: string): WorkspacePackageInfo[] {
+export function discoverWorkspacePackages(root: string): WorkspacePackageInfo[] {
   const raw = execFileSync(
     "git",
     ["ls-files", "--", "apps/*/package.json", "packages/*/package.json", "tooling/package.json"],
@@ -491,7 +578,7 @@ function discoverWorkspacePackages(root: string): WorkspacePackageInfo[] {
   return packages;
 }
 
-function discoverTrackedFiles(root: string): string[] {
+export function discoverTrackedFiles(root: string): string[] {
   return execFileSync("git", ["ls-files"], {
     cwd: root,
     encoding: "utf8",
