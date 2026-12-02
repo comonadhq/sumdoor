@@ -7,9 +7,10 @@ import {
   buildTestPlan,
   DEFAULT_FULL_RUN_INPUTS_PATH,
   parseFullRunInputs,
+  REPO_INVARIANT_TESTS,
   selectAffectedTests,
 } from "./select-affected";
-import { ROOT } from "./shard-tests";
+import { classifyPool, discoverRunnableTestFiles, ROOT } from "./shard-tests";
 
 const WORKSPACES = [
   { name: "@sumdoor/cache", dir: "packages/cache" },
@@ -28,11 +29,22 @@ const FILES: Record<string, string> = {
   "packages/health/src/untested.ts": "export const orphan = () => 42;\n",
   "apps/api/src/routes/health.ts": 'import { probe } from "@sumdoor/health";\n',
   "apps/api/src/routes/health.test.ts": 'import "./health";\n',
+  "tooling/boundaries.test.ts": "export {};\n",
+  "tooling/lint/copy-literals.test.ts": "export {};\n",
   "tooling/docs-check.test.ts": "export {};\n",
   "tooling/never-name.test.ts": "export {};\n",
   "tooling/never-build.test.ts": "export {};\n",
   "tooling/conflict-markers.test.ts": "export {};\n",
 };
+
+const FIXTURE_INVARIANTS = [
+  "tooling/boundaries.test.ts",
+  "tooling/conflict-markers.test.ts",
+  "tooling/docs-check.test.ts",
+  "tooling/lint/copy-literals.test.ts",
+  "tooling/never-build.test.ts",
+  "tooling/never-name.test.ts",
+];
 
 const ALL_TESTS = Object.keys(FILES).filter((f) => f.endsWith(".test.ts"));
 const FULL_GLOBS = parseFullRunInputs(
@@ -90,13 +102,13 @@ describe("affected test selection", () => {
     expect(unitOnly).toEqual({
       mode: "affected",
       reason: expect.any(String),
-      unitFiles: ["packages/cache/src/lru.test.ts"],
+      unitFiles: ["packages/cache/src/lru.test.ts", ...FIXTURE_INVARIANTS].sort(),
       dbFiles: [],
       runDbIntegrity: false,
     });
     if (unitOnly.mode === "affected") {
       const plan = buildTestPlan(unitOnly);
-      expect(plan.unitShardCount).toBe(1);
+      expect(plan.unitShardCount).toBe(3);
       expect(plan.dbShardCount).toBe(0);
     }
 
@@ -111,10 +123,16 @@ describe("affected test selection", () => {
     expect(crossPkg).toEqual({
       mode: "affected",
       reason: expect.any(String),
-      unitFiles: ["packages/health/src/probes.test.ts"],
+      unitFiles: ["packages/health/src/probes.test.ts", ...FIXTURE_INVARIANTS].sort(),
       dbFiles: ["apps/api/src/routes/health.test.ts"],
       runDbIntegrity: true,
     });
+
+    const realTests = new Set(discoverRunnableTestFiles(ROOT));
+    for (const inv of REPO_INVARIANT_TESTS) {
+      expect(realTests.has(inv), `${inv} exists in repo test inventory`).toBe(true);
+      expect(classifyPool(inv), `${inv} runs in unit pool`).toBe("unit");
+    }
   });
 
   test("[control:CI-AFFECTED-GUARD] fails closed when a changed source file selects zero tests (deliberate-miss proof)", () => {
@@ -146,12 +164,7 @@ describe("affected test selection", () => {
     expect(docsOnly).toEqual({
       mode: "affected",
       reason: expect.any(String),
-      unitFiles: [
-        "tooling/conflict-markers.test.ts",
-        "tooling/docs-check.test.ts",
-        "tooling/never-build.test.ts",
-        "tooling/never-name.test.ts",
-      ],
+      unitFiles: [...FIXTURE_INVARIANTS].sort(),
       dbFiles: [],
       runDbIntegrity: false,
     });

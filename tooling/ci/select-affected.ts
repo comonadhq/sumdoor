@@ -75,11 +75,23 @@ const SOURCE_EXTENSIONS = new Set([
   ".sh",
 ]);
 const CODE_ROOTS = ["apps/", "packages/", "tooling/"] as const;
-const DOC_TESTS = [
-  "tooling/docs-check.test.ts",
-  "tooling/never-name.test.ts",
-  "tooling/never-build.test.ts",
+export const REPO_INVARIANT_TESTS = [
+  "packages/ui/src/lib/raw-palette.test.ts",
+  "tooling/b03-preservation.test.ts",
+  "tooling/boundaries.test.ts",
   "tooling/conflict-markers.test.ts",
+  "tooling/docs-check.test.ts",
+  "tooling/lint/chart-islands.test.ts",
+  "tooling/lint/copy-literals.test.ts",
+  "tooling/lint/logo-img.test.ts",
+  "tooling/lint/ui-sdk.test.ts",
+  "tooling/mcp-boundaries.test.ts",
+  "tooling/never-build.test.ts",
+  "tooling/never-name.test.ts",
+  "tooling/package-names.test.ts",
+  "tooling/parity/doors.test.ts",
+  "tooling/proof-scope.test.ts",
+  "tooling/toolchain.test.ts",
 ] as const;
 
 const IMPORT_PATTERNS = [
@@ -246,18 +258,6 @@ function addNonImportAffectedTests(
   allTestSet: ReadonlySet<string>,
   selected: Set<string>,
 ): void {
-  if (
-    changedFile.startsWith("docs/") ||
-    changedFile === "AGENTS.md" ||
-    changedFile === "REVIEW.md" ||
-    changedFile === "README.md" ||
-    changedFile === "CLAUDE.md"
-  ) {
-    for (const docTest of DOC_TESTS) {
-      if (allTestSet.has(docTest)) selected.add(docTest);
-    }
-    return;
-  }
   if (changedFile.startsWith("packages/i18n/messages/")) {
     for (const t of [
       "packages/i18n/src/catalogue.test.ts",
@@ -274,10 +274,39 @@ function addNonImportAffectedTests(
     }
     return;
   }
+  if (
+    changedFile.startsWith("apps/dashboard/public/") ||
+    changedFile.startsWith("apps/website/public/")
+  ) {
+    if (allTestSet.has("packages/ui/src/brand/brand.test.ts")) {
+      selected.add("packages/ui/src/brand/brand.test.ts");
+    }
+    return;
+  }
   if (changedFile.endsWith("/next.config.ts") || changedFile.endsWith("/vercel.ts")) {
     const dir = posix.dirname(changedFile);
     for (const t of allTestSet) {
       if (t.startsWith(`${dir}/`)) selected.add(t);
+    }
+  }
+}
+
+function addInvariantTests(
+  changedFiles: readonly string[],
+  allTestSet: ReadonlySet<string>,
+  selected: Set<string>,
+): void {
+  for (const invariantTest of REPO_INVARIANT_TESTS) {
+    if (allTestSet.has(invariantTest)) selected.add(invariantTest);
+  }
+  if (changedFiles.some((file) => file.startsWith("packages/ui/src/"))) {
+    if (allTestSet.has("packages/ui/src/styles/classes.test.ts")) {
+      selected.add("packages/ui/src/styles/classes.test.ts");
+    }
+  }
+  if (changedFiles.some((file) => file.startsWith("apps/jobs/src/tasks/"))) {
+    for (const t of ["apps/jobs/src/gated-cron.test.ts", "apps/jobs/src/queues.test.ts"]) {
+      if (allTestSet.has(t)) selected.add(t);
     }
   }
 }
@@ -363,12 +392,7 @@ export function selectAffectedTests(input: SelectionInput): SelectionVerdict {
     };
   }
 
-  // Always run lightweight repository hygiene tests on non-source changes when nothing else matched.
-  if (selected.size === 0) {
-    for (const fallback of ["tooling/conflict-markers.test.ts", "tooling/never-name.test.ts"]) {
-      if (allTestSet.has(fallback)) selected.add(fallback);
-    }
-  }
+  addInvariantTests(input.changedFiles, allTestSet, selected);
 
   const unitFiles = [...selected].filter((file) => classifyPool(file) === "unit").sort();
   const dbFiles = [...selected].filter((file) => classifyPool(file) === "db").sort();
