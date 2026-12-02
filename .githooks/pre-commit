@@ -22,11 +22,38 @@ while IFS= read -r -d '' file; do
   fi
 done < <(git diff --cached --name-only --diff-filter=ACMR -z)
 
+status=0
+
 if [ "${#clean_files[@]}" -gt 0 ]; then
-  "$biome" check --write --error-on-warnings --no-errors-on-unmatched "${clean_files[@]}"
-  git add -- "${clean_files[@]}"
+  if "$biome" check --write --error-on-warnings --no-errors-on-unmatched "${clean_files[@]}"; then
+    git add -- "${clean_files[@]}"
+  else
+    status=1
+  fi
 fi
 
 if [ "${#partial_files[@]}" -gt 0 ]; then
-  "$biome" check --error-on-warnings --no-errors-on-unmatched "${partial_files[@]}"
+  tmp_dir=$(mktemp -d)
+  trap 'rm -rf "$tmp_dir"' EXIT
+
+  if [ -f "$repo_root/biome.json" ]; then
+    cp "$repo_root/biome.json" "$tmp_dir/biome.json"
+  fi
+  while IFS= read -r cfg; do
+    [ -n "$cfg" ] || continue
+    [ -f "$repo_root/$cfg" ] || continue
+    mkdir -p "$tmp_dir/$(dirname "$cfg")"
+    cp "$repo_root/$cfg" "$tmp_dir/$cfg"
+  done < <(git ls-files 'biome.json' '*/biome.json')
+
+  for file in "${partial_files[@]}"; do
+    mkdir -p "$tmp_dir/$(dirname "$file")"
+    git show ":$file" > "$tmp_dir/$file"
+  done
+
+  if ! (cd "$tmp_dir" && "$biome" check --vcs-enabled=false --error-on-warnings --no-errors-on-unmatched "${partial_files[@]}"); then
+    status=1
+  fi
 fi
+
+exit "$status"

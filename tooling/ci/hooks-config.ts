@@ -51,9 +51,12 @@ export function verifyHooksConfig(input: HooksConfigInput): HooksConfigVerdict {
         ".githooks/pre-commit must pass --no-errors-on-unmatched for non-JS staged files",
       );
     }
-    if (!input.preCommitScript.includes("git diff --quiet")) {
+    if (
+      !input.preCommitScript.includes("git diff --quiet") ||
+      !input.preCommitScript.includes('git show ":$file"')
+    ) {
       violations.push(
-        ".githooks/pre-commit must protect partially staged files from unstaged clobbering",
+        ".githooks/pre-commit must check staged index snapshots for partially staged files",
       );
     }
   }
@@ -72,6 +75,9 @@ export function verifyHooksConfig(input: HooksConfigInput): HooksConfigVerdict {
     }
     if (!input.prePushScript.includes("turbo") || !input.prePushScript.includes("typecheck")) {
       violations.push(".githooks/pre-push must run affected Turborepo typecheck");
+    }
+    if (!input.prePushScript.includes("tooling/gates.ts")) {
+      violations.push(".githooks/pre-push must compose lint and typecheck via tooling/gates.ts");
     }
     if (!input.prePushScript.includes(ZERO_SHA)) {
       violations.push(".githooks/pre-push must skip delete-only branch pushes");

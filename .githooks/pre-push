@@ -20,14 +20,12 @@ fi
 repo_root=$(git rev-parse --show-toplevel)
 cd "$repo_root"
 
-biome="$repo_root/node_modules/.bin/biome"
-turbo="$repo_root/node_modules/.bin/turbo"
+biome="./node_modules/.bin/biome"
+turbo="./node_modules/.bin/turbo"
 if [ ! -x "$biome" ] || [ ! -x "$turbo" ]; then
   printf 'pre-push: local tools are missing; run bun install first\n' >&2
   exit 1
 fi
-
-"$biome" check --error-on-warnings .
 
 base_ref=""
 if git rev-parse --verify origin/main >/dev/null 2>&1; then
@@ -47,7 +45,11 @@ else
 fi
 
 if [ "$run_full_typecheck" = true ]; then
-  "$turbo" typecheck --continue=dependencies-successful
+  typecheck_cmd="$turbo typecheck --continue=dependencies-successful"
 else
-  "$turbo" typecheck --continue=dependencies-successful --filter="...[$base_ref]"
+  typecheck_cmd="$turbo typecheck --continue=dependencies-successful --filter=...[$base_ref]"
 fi
+
+exec bun tooling/gates.ts \
+  "lint=$biome check --error-on-warnings ." \
+  "typecheck=$typecheck_cmd"
