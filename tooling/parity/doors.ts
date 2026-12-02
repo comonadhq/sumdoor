@@ -14,12 +14,7 @@ export const OPTOUTS_SNAPSHOT_PATH = join(REPO_ROOT, "tooling/parity/opt-outs.sn
 export const CLI_SNAPSHOT_PATH = join(REPO_ROOT, "packages/cli/src/__snapshots__/commands.json");
 
 export type ParityVerdict =
-  | "all doors"
-  | "recorded"
-  | "rest only"
-  | "no cli"
-  | "forbidden door"
-  | "gap";
+  "all doors" | "recorded" | "rest only" | "no cli" | "forbidden door" | "gap";
 
 export const FATAL_VERDICTS: ReadonlySet<ParityVerdict> = new Set([
   "rest only",

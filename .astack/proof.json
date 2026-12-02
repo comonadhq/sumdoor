@@ -1,45 +1,86 @@
 {
   "version": 1,
-  "change": "S0 CI duration budget enforcement job and committed budgets.json",
-  "base": "116fe08182a94aa338bab6f787e173497d399c9c",
+  "change": "S0 Bun 1.4.5 upgrade with native bun check and bun fmt replacement",
+  "base": "6050e99b53d3731a67507943ee6edfcb91e6ecaf",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "CI-BUDGET-CONFIG",
-      "modelRefs": ["AdmittedRunWithinBudgets", "AdmittedRunNonEmpty"]
+      "obligation": "CI-TOOL-SINGLE-PASS",
+      "modelRefs": ["AdmittedToolchainSingleFormatter", "AdmittedToolchainStrictChecks"]
     },
     {
-      "path": ".github/workflows/check.yml",
-      "obligation": "CI-BUDGET-WORKFLOW",
-      "modelRefs": ["AdmittedRunWithinBudgets", "AdmittedRunNonEmpty"]
+      "path": ".githooks/*",
+      "obligation": "CI-TOOL-SINGLE-PASS",
+      "modelRefs": ["AdmittedToolchainSingleFormatter", "AdmittedToolchainStrictChecks"]
     },
     {
-      "path": "formal/ci-budgets/*",
-      "obligation": "CI-BUDGET-CONFIG",
-      "modelRefs": ["AdmittedRunWithinBudgets", "AdmittedRunNonEmpty"]
+      "path": ".prettierignore",
+      "obligation": "CI-TOOL-SINGLE-PASS",
+      "modelRefs": ["AdmittedToolchainSingleFormatter", "AdmittedToolchainStrictChecks"]
     },
     {
-      "path": "tooling/ci/*",
-      "obligation": "CI-BUDGET-EVAL",
-      "modelRefs": ["AdmittedRunWithinBudgets", "AdmittedRunNonEmpty"]
+      "path": "apps/**",
+      "obligation": "CI-TOOL-SINGLE-PASS",
+      "modelRefs": ["AdmittedToolchainSingleFormatter", "AdmittedToolchainStrictChecks"]
     },
     {
-      "path": "docs/adr/0010-adr-process.md",
-      "obligation": "CI-BUDGET-CONFIG",
-      "modelRefs": ["AdmittedRunWithinBudgets", "AdmittedRunNonEmpty"]
+      "path": "biome.json",
+      "obligation": "CI-TOOL-STRICT-WARNINGS",
+      "modelRefs": ["AdmittedToolchainSingleFormatter", "AdmittedToolchainStrictChecks"]
+    },
+    {
+      "path": "bun.lock",
+      "obligation": "CI-TOOL-SINGLE-PASS",
+      "modelRefs": ["AdmittedToolchainSingleFormatter", "AdmittedToolchainStrictChecks"]
+    },
+    {
+      "path": "bunfig.toml",
+      "obligation": "CI-TOOL-SINGLE-PASS",
+      "modelRefs": ["AdmittedToolchainSingleFormatter", "AdmittedToolchainStrictChecks"]
+    },
+    {
+      "path": "docs/**",
+      "obligation": "CI-TOOL-PARITY",
+      "modelRefs": ["AdmittedToolchainSingleFormatter", "AdmittedToolchainStrictChecks"]
+    },
+    {
+      "path": "formal/ci-bun-upgrade/*",
+      "obligation": "CI-TOOL-SINGLE-PASS",
+      "modelRefs": ["AdmittedToolchainSingleFormatter", "AdmittedToolchainStrictChecks"]
+    },
+    {
+      "path": "package.json",
+      "obligation": "CI-TOOL-SINGLE-PASS",
+      "modelRefs": ["AdmittedToolchainSingleFormatter", "AdmittedToolchainStrictChecks"]
+    },
+    {
+      "path": "packages/**",
+      "obligation": "CI-TOOL-PARITY",
+      "modelRefs": ["AdmittedToolchainSingleFormatter", "AdmittedToolchainStrictChecks"]
+    },
+    {
+      "path": "tooling/**",
+      "obligation": "CI-TOOL-STRICT-WARNINGS",
+      "modelRefs": ["AdmittedToolchainSingleFormatter", "AdmittedToolchainStrictChecks"]
     }
   ],
   "domain": {
     "context": "Programme gates",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/ci/check-budgets.ts",
-      "symbol": "evaluateRunBudgets"
+      "path": "tooling/ci/lint-parity.ts",
+      "symbol": "checkLintConfig"
     },
     "terms": ["Gate run"],
     "invariants": [
-      { "name": "AdmittedRunWithinBudgets", "modelRef": "AdmittedRunWithinBudgets" },
-      { "name": "AdmittedRunNonEmpty", "modelRef": "AdmittedRunNonEmpty" }
+      {
+        "name": "AdmittedToolchainSingleFormatter",
+        "modelRef": "AdmittedToolchainSingleFormatter"
+      },
+      {
+        "name": "AdmittedToolchainStrictChecks",
+        "modelRef": "AdmittedToolchainStrictChecks"
+      }
     ],
     "adrs": [
       {
@@ -48,8 +89,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/ci-budgets/spec-drift.json",
-      "criteria": ["CI-BUDGET-CONFIG", "CI-BUDGET-EVAL", "CI-BUDGET-WORKFLOW"]
+      "matrix": "formal/ci-bun-upgrade/spec-drift.json",
+      "criteria": ["CI-TOOL-SINGLE-PASS", "CI-TOOL-STRICT-WARNINGS", "CI-TOOL-PARITY"]
     }
   },
   "category": {
@@ -58,131 +99,131 @@
     },
     "objects": [
       {
-        "name": "BudgetEvaluationInput",
+        "name": "LintConfigInput",
         "link": {
-          "path": "tooling/ci/check-budgets.ts",
-          "symbol": "BudgetEvaluationInput"
+          "path": "tooling/ci/lint-parity.ts",
+          "symbol": "LintConfigInput"
         }
       },
       {
-        "name": "BudgetEvaluationVerdict",
+        "name": "LintConfigVerdict",
         "link": {
-          "path": "tooling/ci/check-budgets.ts",
-          "symbol": "BudgetEvaluationVerdict"
+          "path": "tooling/ci/lint-parity.ts",
+          "symbol": "LintConfigVerdict"
         }
       }
     ],
     "arrows": [
       {
-        "name": "evaluateRunBudgets",
-        "from": "BudgetEvaluationInput",
-        "to": "BudgetEvaluationVerdict",
+        "name": "checkLintConfig",
+        "from": "LintConfigInput",
+        "to": "LintConfigVerdict",
         "link": {
-          "path": "tooling/ci/check-budgets.ts",
-          "symbol": "evaluateRunBudgets"
+          "path": "tooling/ci/lint-parity.ts",
+          "symbol": "checkLintConfig"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Exact structural equality on BudgetEvaluationVerdict and ordered violation strings.",
+    "equality": "Exact structural equality on LintConfigVerdict and ordered violation strings.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The pure budget evaluator declares no custom composition, functor, or monad."
+        "reason": "The pure toolchain validator declares no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The pure budget evaluator declares no custom composition, functor, or monad."
+        "reason": "The pure toolchain validator declares no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The pure budget evaluator declares no custom composition, functor, or monad."
+        "reason": "The pure toolchain validator declares no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The pure budget evaluator declares no custom composition, functor, or monad."
+        "reason": "The pure toolchain validator declares no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The pure budget evaluator declares no custom composition, functor, or monad."
+        "reason": "The pure toolchain validator declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The pure budget evaluator declares no custom composition, functor, or monad."
+        "reason": "The pure toolchain validator declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The pure budget evaluator declares no custom composition, functor, or monad."
+        "reason": "The pure toolchain validator declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The pure budget evaluator declares no custom composition, functor, or monad."
+        "reason": "The pure toolchain validator declares no custom composition, functor, or monad."
       }
     ],
-    "typedWitness": "tooling/ci/check-budgets.test.ts"
+    "typedWitness": "tooling/ci/lint-parity.test.ts"
   },
   "abstraction": {
-    "hides": "Matrix job normalization, critical-path wall calculation, and per-job and per-step budget threshold checks behind evaluateRunBudgets.",
+    "hides": "Single-formatter ownership checks, bun check adoption checks across all 18 packages, and strict Biome lint parity checks behind checkLintConfig.",
     "callersKnow": [
-      "evaluateRunBudgets returns pass only when observed completed jobs are non-empty and every budgeted job, step, and effective critical-path wall time stays within tooling/ci/budgets.json."
+      "checkLintConfig admits the repository only when bun fmt owns formatting, Biome disables formatting while enforcing lint rules and organizeImports, and every package typecheck runs bun check."
     ],
-    "deletionTest": "Deleting evaluateRunBudgets lets CI regressions in lint, typecheck, build, or test shards accumulate silently without failing check.",
+    "deletionTest": "Deleting checkLintConfig lets Biome formatting collide with bun fmt or lets packages regress back onto tsc --noEmit or multi-process turbo lint.",
     "alternatives": [
       {
-        "name": "Rely only on GitHub job timeout-minutes",
-        "rejectedBecause": "Job timeouts sit at 15 to 20 minutes and allow 5x performance regressions to merge silently."
+        "name": "Upgrade Biome to 2.6.9",
+        "rejectedBecause": "Biome 2.6.9 emits a false-positive noMissingVarFunction error on Tailwind v4 @theme --radius-*: initial; resets in packages/ui/src/styles/globals.css."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/ci/check-budgets.ts",
-          "symbol": "evaluateRunBudgets"
+          "path": "tooling/ci/lint-parity.ts",
+          "symbol": "checkLintConfig"
         },
-        "modelAction": "AdmitWithinBudget"
+        "modelAction": "AdmitBunToolchain"
       },
       {
         "concrete": {
-          "path": "tooling/ci/check-budgets.ts",
-          "symbol": "evaluateRunBudgets"
+          "path": "tooling/ci/lint-parity.ts",
+          "symbol": "checkLintConfig"
         },
-        "modelAction": "RejectBudgetViolation"
+        "modelAction": "RejectSplitOrWeakToolchain"
       }
     ],
     "omitted": [
-      "GitHub Actions org-wide runner queue wait time before job started_at is excluded from per-job duration checks so concurrent pull requests do not cause false failures."
+      "Next.js apps and Storybook keep typescript@7.0.2 in devDependencies because next build invokes the typescript package during framework compilation."
     ]
   },
   "model": {
-    "module": "formal/ci-budgets/CiBudgets.tla",
-    "config": "formal/ci-budgets/CiBudgets.cfg",
+    "module": "formal/ci-bun-upgrade/BunToolchain.tla",
+    "config": "formal/ci-bun-upgrade/BunToolchain.cfg",
     "dependencies": [],
-    "bounds": ["Four boolean budget predicates and one admission boolean."],
+    "bounds": ["Four boolean toolchain predicates and one admission boolean."],
     "fairness": [],
-    "invariants": ["TypeOK", "AdmittedRunWithinBudgets", "AdmittedRunNonEmpty"],
+    "invariants": ["TypeOK", "AdmittedToolchainSingleFormatter", "AdmittedToolchainStrictChecks"],
     "properties": []
   },
   "negative": {
-    "file": "formal/ci-budgets/CiBudgets.tla",
-    "action": "RejectBudgetViolation",
+    "file": "formal/ci-bun-upgrade/BunToolchain.tla",
+    "action": "RejectSplitOrWeakToolchain",
     "original": "  /\\ admitted' = FALSE",
     "replacement": "  /\\ admitted' = TRUE",
-    "defect": "Admitting a run that exceeds a job, step, or wall budget or has zero observed jobs violates AdmittedRunWithinBudgets and AdmittedRunNonEmpty.",
+    "defect": "Admitting dual formatters or weakened typecheck/lint checks violates AdmittedToolchainSingleFormatter and AdmittedToolchainStrictChecks.",
     "expect": {
       "kind": "invariant",
-      "name": "AdmittedRunWithinBudgets"
+      "name": "AdmittedToolchainSingleFormatter"
     }
   },
   "limits": [
-    "Finite model checks budget admission invariants; live GitHub API job fetch runs inside budget-check on every check.yml workflow run."
+    "Finite model checks toolchain configuration invariants; runtime typecheck and format checks run on every check.yml workflow run."
   ]
 }

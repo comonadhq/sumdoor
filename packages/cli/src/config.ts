@@ -277,8 +277,7 @@ async function withFileLock<T>(
   }
 
   let outcome:
-    | { readonly ok: true; readonly value: T }
-    | { readonly ok: false; readonly error: unknown };
+    { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: unknown };
   try {
     outcome = { ok: true, value: await fn() };
   } catch (error) {

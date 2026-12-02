@@ -51,5 +51,6 @@ else
 fi
 
 exec bun tooling/gates.ts \
+  "format=bun fmt --check" \
   "lint=$biome check --error-on-warnings ." \
   "typecheck=$typecheck_cmd"

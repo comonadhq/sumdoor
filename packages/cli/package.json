@@ -40,7 +40,7 @@
   "scripts": {
     "build": "bun build src/bin.ts src/index.ts src/brand.ts src/ui/banner.ts src/commands.ts --target=node --packages=external --outdir=dist",
     "prepack": "bun run build",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "bun check",
     "lint": "biome check .",
     "test": "bun test"
   },
@@ -49,7 +49,6 @@
   },
   "devDependencies": {
     "@sumdoor/tsconfig": "workspace:*",
-    "@types/bun": "catalog:",
-    "typescript": "catalog:"
+    "@types/bun": "catalog:"
   }
 }

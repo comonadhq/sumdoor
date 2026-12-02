@@ -7,7 +7,7 @@
     "dev": "port=$(sed -n 's/^SUMDOOR_WEBSITE_PORT=//p' .env 2>/dev/null); next dev -p \"${port:-3500}\"",
     "build": "next build",
     "start": "port=$(sed -n 's/^SUMDOOR_WEBSITE_PORT=//p' .env 2>/dev/null); next start -p \"${port:-3500}\"",
-    "typecheck": "next typegen && tsc --noEmit",
+    "typecheck": "next typegen && bun check",
     "lint": "biome check .",
     "test": "bun test ./src"
   },

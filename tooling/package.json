@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "bun check",
     "lint": "biome check .",
     "test": "bun test --path-ignore-patterns='ledger.test.ts'"
   },
@@ -20,7 +20,6 @@
     "jose": "catalog:",
     "oxc-parser": "catalog:",
     "postgres": "catalog:",
-    "typescript": "catalog:",
     "zod": "catalog:"
   }
 }

@@ -490,19 +490,9 @@ type Held<T extends true> = T;
 type Plans = "beta" | "trial" | "core" | "connected" | "comp" | "lapsed";
 type Capabilities = "governance" | "support";
 type CategoryFlowTypeDefaults =
-  | "essential_regular"
-  | "discretionary_irregular"
-  | "fees_interest"
-  | "loan_principal";
+  "essential_regular" | "discretionary_irregular" | "fees_interest" | "loan_principal";
 type CategoryColours =
-  | "chart-1"
-  | "chart-2"
-  | "chart-3"
-  | "chart-4"
-  | "chart-5"
-  | "chart-6"
-  | "chart-7"
-  | "chart-8";
+  "chart-1" | "chart-2" | "chart-3" | "chart-4" | "chart-5" | "chart-6" | "chart-7" | "chart-8";
 type AccountKinds =
   | "checking"
   | "savings"
@@ -519,11 +509,7 @@ type AccountKinds =
   | "other";
 type CostBasisMethods = "section_104" | "fifo" | "average" | "specific_id";
 type AccountBalanceSources =
-  | "provider"
-  | "derived"
-  | "reverse_derived"
-  | "valuation"
-  | "adjustment";
+  "provider" | "derived" | "reverse_derived" | "valuation" | "adjustment";
 type ValuationKinds = "reconciliation" | "opening_anchor" | "current_anchor";
 type TransactionStatuses = "pending" | "posted" | "excluded" | "needs_review";
 type TransactionKinds =
@@ -570,13 +556,7 @@ type ActivityActorKinds = "user" | "agent" | "platform" | "system";
 type ActivityDoors = "trpc" | "rest" | "mcp" | "cli" | "job" | "chat" | "email";
 type ActivityStatuses = "unread" | "read";
 type CategoryMappingProviders =
-  | "plaid_pfc_v2"
-  | "saltedge_v6"
-  | "mcc"
-  | "ofx"
-  | "monarch"
-  | "lunchmoney"
-  | "ynab";
+  "plaid_pfc_v2" | "saltedge_v6" | "mcc" | "ofx" | "monarch" | "lunchmoney" | "ynab";
 
 /**
  * The types, checked when this file is compiled (`bun run typecheck`) and not when it runs. A tuple,

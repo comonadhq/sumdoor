@@ -29,12 +29,16 @@ interface Row {
 function stackColumns(projectId: string, appBase: number, supabaseBase: number): Column[] {
   return [
     { group: "project", name: "project_id", value: projectId },
-    ...Object.entries(appPorts(appBase)).map(
-      ([name, port]): Column => ({ group: "app", name, value: String(port) }),
-    ),
-    ...Object.entries(supabasePorts(supabaseBase)).map(
-      ([name, port]): Column => ({ group: "supabase", name, value: String(port) }),
-    ),
+    ...Object.entries(appPorts(appBase)).map(([name, port]): Column => ({
+      group: "app",
+      name,
+      value: String(port),
+    })),
+    ...Object.entries(supabasePorts(supabaseBase)).map(([name, port]): Column => ({
+      group: "supabase",
+      name,
+      value: String(port),
+    })),
   ];
 }
 
@@ -45,12 +49,10 @@ const DEFAULT_ROW: Row = {
 
 const EXPECTED_ROWS: readonly Row[] = [
   DEFAULT_ROW,
-  ...LANES.map(
-    (lane): Row => ({
-      label: lane,
-      columns: stackColumns(laneProjectId(lane), LANE_PORTS[lane].app, LANE_PORTS[lane].supabase),
-    }),
-  ),
+  ...LANES.map((lane): Row => ({
+    label: lane,
+    columns: stackColumns(laneProjectId(lane), LANE_PORTS[lane].app, LANE_PORTS[lane].supabase),
+  })),
 ];
 
 function localSection(text: string): string {

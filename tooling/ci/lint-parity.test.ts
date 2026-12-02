@@ -2,7 +2,12 @@ import { describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { checkLintConfig, type LintConfigInput, type PackageLintScript } from "./lint-parity";
+import {
+  checkLintConfig,
+  type LintConfigInput,
+  type PackageLintScript,
+  type PackageTypecheckScript,
+} from "./lint-parity";
 
 const ROOT = resolve(import.meta.dir, "../..");
 
@@ -19,7 +24,10 @@ function readJson(path: string): Record<string, unknown> {
 function readCurrentLintConfig(): LintConfigInput {
   const rootPkg = readJson(join(ROOT, "package.json"));
   const scripts = isRecord(rootPkg.scripts) ? rootPkg.scripts : {};
+  const bunfig: unknown = Bun.TOML.parse(readFileSync(join(ROOT, "bunfig.toml"), "utf8"));
+  const fmt = isRecord(bunfig) && isRecord(bunfig.fmt) ? bunfig.fmt : {};
   const biome = readJson(join(ROOT, "biome.json"));
+  const formatter = isRecord(biome.formatter) ? biome.formatter : {};
   const linter = isRecord(biome.linter) ? biome.linter : {};
   const rules = isRecord(linter.rules) ? linter.rules : {};
   const style = isRecord(rules.style) ? rules.style : {};
@@ -36,6 +44,7 @@ function readCurrentLintConfig(): LintConfigInput {
   const jobsSuspicious = isRecord(jobsRules.suspicious) ? jobsRules.suspicious : {};
 
   const packageLintScripts: PackageLintScript[] = [];
+  const packageTypecheckScripts: PackageTypecheckScript[] = [];
   for (const pattern of [
     "apps/*/package.json",
     "packages/*/package.json",
@@ -47,14 +56,24 @@ function readCurrentLintConfig(): LintConfigInput {
       if (typeof pkgScripts.lint === "string") {
         packageLintScripts.push({ packagePath: manifest, lintScript: pkgScripts.lint });
       }
+      if (typeof pkgScripts.typecheck === "string") {
+        packageTypecheckScripts.push({
+          packagePath: manifest,
+          typecheckScript: pkgScripts.typecheck,
+        });
+      }
     }
   }
   packageLintScripts.sort((a, b) => a.packagePath.localeCompare(b.packagePath));
+  packageTypecheckScripts.sort((a, b) => a.packagePath.localeCompare(b.packagePath));
 
   return {
     rootLintScript: typeof scripts.lint === "string" ? scripts.lint : "",
     rootLintRootScript: typeof scripts["lint:root"] === "string" ? scripts["lint:root"] : "",
+    rootFormatScript: typeof scripts.format === "string" ? scripts.format : "",
+    bunfigPrintWidth: typeof fmt.printWidth === "number" ? fmt.printWidth : undefined,
     rootBiomeRules: {
+      formatterEnabled: typeof formatter.enabled === "boolean" ? formatter.enabled : undefined,
       noNonNullAssertion:
         typeof style.noNonNullAssertion === "string" ? style.noNonNullAssertion : undefined,
       noExplicitAny:
@@ -72,20 +91,22 @@ function readCurrentLintConfig(): LintConfigInput {
         typeof jobsSuspicious.noConsole === "string" ? jobsSuspicious.noConsole : undefined,
     },
     packageLintScripts,
+    packageTypecheckScripts,
   };
 }
 
-describe("single-pass Biome lint parity", () => {
-  test("[control:CI-TOOL-SINGLE-PASS] real repository runs single-pass Biome with zero missing package rules", () => {
+describe("Bun toolchain and single-pass Biome lint parity", () => {
+  test("[control:CI-TOOL-SINGLE-PASS] real repository runs bun fmt, bun check, and single-pass Biome with zero missing package rules", () => {
     const config = readCurrentLintConfig();
     expect(config.packageLintScripts.length).toBeGreaterThanOrEqual(15);
+    expect(config.packageTypecheckScripts.length).toBe(18);
     expect(checkLintConfig(config)).toEqual({
       ok: true,
       checkedPackages: config.packageLintScripts.length,
     });
   });
 
-  test("[control:CI-TOOL-STRICT-WARNINGS] rejects multi-process turbo lint, relaxed warnings, and dropped rules", () => {
+  test("[control:CI-TOOL-STRICT-WARNINGS] rejects multi-process turbo lint, relaxed warnings, dual formatters, tsc fallback, and dropped rules", () => {
     const base = readCurrentLintConfig();
 
     const turboRevert = checkLintConfig({
@@ -94,14 +115,23 @@ describe("single-pass Biome lint parity", () => {
     });
     expect(turboRevert.ok).toBe(false);
     if (!turboRevert.ok) {
-      expect(turboRevert.violations[0]).toContain("biome check --error-on-warnings .");
+      expect(turboRevert.violations[0]).toContain("bun fmt --check");
     }
 
-    const relaxedWarnings = checkLintConfig({
+    const dualFormatters = checkLintConfig({
       ...base,
-      rootLintScript: "biome check .",
+      rootBiomeRules: { ...base.rootBiomeRules, formatterEnabled: true },
     });
-    expect(relaxedWarnings.ok).toBe(false);
+    expect(dualFormatters.ok).toBe(false);
+
+    const tscFallback = checkLintConfig({
+      ...base,
+      packageTypecheckScripts: [
+        ...base.packageTypecheckScripts,
+        { packagePath: "packages/extra/package.json", typecheckScript: "tsc --noEmit" },
+      ],
+    });
+    expect(tscFallback.ok).toBe(false);
 
     const droppedJobsRule = checkLintConfig({
       ...base,

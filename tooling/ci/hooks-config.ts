@@ -9,8 +9,7 @@ export interface HooksConfigInput {
 }
 
 export type HooksConfigVerdict =
-  | { readonly kind: "valid" }
-  | { readonly kind: "invalid"; readonly violations: readonly string[] };
+  { readonly kind: "valid" } | { readonly kind: "invalid"; readonly violations: readonly string[] };
 
 const ZERO_SHA = "0000000000000000000000000000000000000000";
 
@@ -40,6 +39,9 @@ export function verifyHooksConfig(input: HooksConfigInput): HooksConfigVerdict {
     if (!input.preCommitScript.includes("git diff --cached")) {
       violations.push(".githooks/pre-commit must inspect staged files only");
     }
+    if (!input.preCommitScript.includes("bun fmt")) {
+      violations.push(".githooks/pre-commit must format staged files with bun fmt");
+    }
     if (
       !input.preCommitScript.includes("biome") ||
       !input.preCommitScript.includes("--error-on-warnings")
@@ -67,6 +69,9 @@ export function verifyHooksConfig(input: HooksConfigInput): HooksConfigVerdict {
     if (!input.prePushExecutable) {
       violations.push(".githooks/pre-push must have the executable bit set");
     }
+    if (!input.prePushScript.includes("bun fmt --check")) {
+      violations.push(".githooks/pre-push must check formatting with bun fmt --check");
+    }
     if (
       !input.prePushScript.includes("biome") ||
       !input.prePushScript.includes("--error-on-warnings")
@@ -77,7 +82,9 @@ export function verifyHooksConfig(input: HooksConfigInput): HooksConfigVerdict {
       violations.push(".githooks/pre-push must run affected Turborepo typecheck");
     }
     if (!input.prePushScript.includes("tooling/gates.ts")) {
-      violations.push(".githooks/pre-push must compose lint and typecheck via tooling/gates.ts");
+      violations.push(
+        ".githooks/pre-push must compose format, lint, and typecheck via tooling/gates.ts",
+      );
     }
     if (!input.prePushScript.includes(ZERO_SHA)) {
       violations.push(".githooks/pre-push must skip delete-only branch pushes");

@@ -7,7 +7,7 @@
     "dev": "port=$(sed -n 's/^SUMDOOR_DOCS_PORT=//p' .env 2>/dev/null); next dev -p \"${port:-3503}\"",
     "build": "fumadocs-mdx && next build",
     "start": "port=$(sed -n 's/^SUMDOOR_DOCS_PORT=//p' .env 2>/dev/null); next start -p \"${port:-3503}\"",
-    "typecheck": "fumadocs-mdx && next typegen && tsc --noEmit",
+    "typecheck": "fumadocs-mdx && next typegen && bun check",
     "lint": "biome check .",
     "test": "bun test ./src"
   },

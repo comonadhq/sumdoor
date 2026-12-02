@@ -36,8 +36,7 @@ export interface ParsedMigrationList {
 }
 
 export type ParseMigrationListResult =
-  | ParsedMigrationList
-  | { readonly ok: false; readonly problem: string };
+  ParsedMigrationList | { readonly ok: false; readonly problem: string };
 
 export type MigrationComparison =
   | { readonly ok: true; readonly count: number }

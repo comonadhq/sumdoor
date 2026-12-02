@@ -29,11 +29,21 @@ export const categories = pgTable("categories", {
   icon: text("icon"),
   colour: text("colour", { enum: CATEGORY_COLOURS }),
   flowTypeDefault: text("flow_type_default", { enum: CATEGORY_FLOW_TYPE_DEFAULTS }),
-  system: boolean("system").notNull().default(sql`false`),
-  countryCodes: text("country_codes").array().notNull().default(sql`'{}'::text[]`),
+  system: boolean("system")
+    .notNull()
+    .default(sql`false`),
+  countryCodes: text("country_codes")
+    .array()
+    .notNull()
+    .default(sql`'{}'::text[]`),
   cadenceHint: jsonbValue("cadence_hint"),
-  amountAgnostic: boolean("amount_agnostic").notNull().default(sql`false`),
-  payeeHints: text("payee_hints").array().notNull().default(sql`'{}'::text[]`),
+  amountAgnostic: boolean("amount_agnostic")
+    .notNull()
+    .default(sql`false`),
+  payeeHints: text("payee_hints")
+    .array()
+    .notNull()
+    .default(sql`'{}'::text[]`),
 });
 
 export const categoryMappings = pgTable("category_mappings", {

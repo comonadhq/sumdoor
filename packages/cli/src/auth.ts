@@ -229,8 +229,7 @@ export async function runLoopbackLogin(
   const expectedState = generateState();
 
   let resolveCallback:
-    | ((result: { readonly code: string; readonly res: ServerResponse }) => void)
-    | undefined;
+    ((result: { readonly code: string; readonly res: ServerResponse }) => void) | undefined;
   let rejectCallback: ((error: Error) => void) | undefined;
   let settled = false;
 

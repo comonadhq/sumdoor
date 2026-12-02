@@ -10,6 +10,7 @@
     "turbo.json",
     "**/turbo.json",
     "biome.json",
+    ".prettierignore",
     "**/tsconfig.json",
     "**/tsconfig.*.json",
     "packages/tsconfig/**",

@@ -25,10 +25,17 @@ done < <(git diff --cached --name-only --diff-filter=ACMR -z)
 status=0
 
 if [ "${#clean_files[@]}" -gt 0 ]; then
-  if "$biome" check --write --error-on-warnings --no-errors-on-unmatched "${clean_files[@]}"; then
-    git add -- "${clean_files[@]}"
-  else
+  clean_ok=true
+  if ! "$biome" check --write --error-on-warnings --no-errors-on-unmatched "${clean_files[@]}"; then
+    clean_ok=false
     status=1
+  fi
+  if ! bun fmt --no-error-on-unmatched-pattern --ignore-unknown "${clean_files[@]}"; then
+    clean_ok=false
+    status=1
+  fi
+  if [ "$clean_ok" = true ]; then
+    git add -- "${clean_files[@]}"
   fi
 fi
 
@@ -36,9 +43,11 @@ if [ "${#partial_files[@]}" -gt 0 ]; then
   tmp_dir=$(mktemp -d)
   trap 'rm -rf "$tmp_dir"' EXIT
 
-  if [ -f "$repo_root/biome.json" ]; then
-    cp "$repo_root/biome.json" "$tmp_dir/biome.json"
-  fi
+  for cfg in bunfig.toml .prettierignore biome.json; do
+    if [ -f "$repo_root/$cfg" ]; then
+      cp "$repo_root/$cfg" "$tmp_dir/$cfg"
+    fi
+  done
   while IFS= read -r cfg; do
     [ -n "$cfg" ] || continue
     [ -f "$repo_root/$cfg" ] || continue
@@ -51,6 +60,9 @@ if [ "${#partial_files[@]}" -gt 0 ]; then
     git show ":$file" > "$tmp_dir/$file"
   done
 
+  if ! (cd "$tmp_dir" && bun fmt --check --no-error-on-unmatched-pattern --ignore-unknown "${partial_files[@]}"); then
+    status=1
+  fi
   if ! (cd "$tmp_dir" && "$biome" check --vcs-enabled=false --error-on-warnings --no-errors-on-unmatched "${partial_files[@]}"); then
     status=1
   fi

@@ -47,8 +47,7 @@ export interface Flags {
 }
 
 export type ParsedArgs =
-  | { readonly ok: true; readonly flags: Flags }
-  | { readonly ok: false; readonly problem: string };
+  { readonly ok: true; readonly flags: Flags } | { readonly ok: false; readonly problem: string };
 
 export interface Situation {
   readonly lane: Lane;

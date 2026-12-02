@@ -16,12 +16,10 @@ const AUTH_TEMPLATES = [
 
 export async function renderAuthTemplates(): Promise<ReadonlyMap<string, string>> {
   const files = await Promise.all(
-    AUTH_TEMPLATES.map(
-      async ({ name, Email }): Promise<[string, string]> => [
-        `${name}.html`,
-        await render(createElement(Email), { pretty: true }),
-      ],
-    ),
+    AUTH_TEMPLATES.map(async ({ name, Email }): Promise<[string, string]> => [
+      `${name}.html`,
+      await render(createElement(Email), { pretty: true }),
+    ]),
   );
   return new Map(files);
 }

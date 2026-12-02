@@ -125,8 +125,7 @@ export function reservedBlocks(lane: Lane): Reserved[] {
 }
 
 export type LaneArg =
-  | { readonly ok: true; readonly lane: Lane }
-  | { readonly ok: false; readonly problem: string };
+  { readonly ok: true; readonly lane: Lane } | { readonly ok: false; readonly problem: string };
 
 export function parseLane(raw: string): LaneArg {
   const lane = LANES.find((known) => known === raw);

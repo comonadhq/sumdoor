@@ -827,7 +827,7 @@ export function tarManifest(tar: Uint8Array): Json | null {
   const decoder = new TextDecoder();
   const field = (from: number, length: number): string =>
     decoder.decode(tar.subarray(from, from + length)).replace(/\0[\s\S]*$/, "");
-  for (let at = 0; at + 512 <= tar.length; ) {
+  for (let at = 0; at + 512 <= tar.length;) {
     const name = field(at, 100);
     if (name === "") return null;
     const size = Number.parseInt(field(at + 124, 12).trim() || "0", 8);

@@ -78,6 +78,9 @@ describe("verifyHooksConfig", () => {
         ".githooks/pre-commit must inspect staged files only",
       );
       expect(relaxedPreCommit.violations).toContain(
+        ".githooks/pre-commit must format staged files with bun fmt",
+      );
+      expect(relaxedPreCommit.violations).toContain(
         ".githooks/pre-commit must check staged index snapshots for partially staged files",
       );
     }
@@ -85,12 +88,12 @@ describe("verifyHooksConfig", () => {
     const chainedPrePush = verifyHooksConfig({
       ...base,
       prePushScript:
-        "#!/usr/bin/env bash\nbiome check --error-on-warnings .\nturbo typecheck\n# 0000000000000000000000000000000000000000\n",
+        "#!/usr/bin/env bash\nbun fmt --check\nbiome check --error-on-warnings .\nturbo typecheck\n# 0000000000000000000000000000000000000000\n",
     });
     expect(chainedPrePush.kind).toBe("invalid");
     if (chainedPrePush.kind === "invalid") {
       expect(chainedPrePush.violations).toContain(
-        ".githooks/pre-push must compose lint and typecheck via tooling/gates.ts",
+        ".githooks/pre-push must compose format, lint, and typecheck via tooling/gates.ts",
       );
     }
   });
@@ -111,7 +114,7 @@ describe("verifyHooksConfig", () => {
 });
 
 describe("[control:CI-HOOKS-RUNTIME] live git hook execution", () => {
-  test("pre-commit formats clean files, checks index snapshots for partial staging, and rejects staged warnings", () => {
+  test("pre-commit formats clean files with bun fmt, checks index snapshots for partial staging, and rejects staged warnings", () => {
     const sandbox = mkdtempSync(join(tmpdir(), "sumdoor-hooks-commit-"));
     const env = { ...gitEnv(), GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
     const git = (...args: string[]) =>
@@ -126,6 +129,8 @@ describe("[control:CI-HOOKS-RUNTIME] live git hook execution", () => {
       mkdirSync(join(sandbox, ".githooks"), { recursive: true });
       copyFileSync(join(REPO_ROOT, ".githooks/pre-commit"), join(sandbox, ".githooks/pre-commit"));
       chmodSync(join(sandbox, ".githooks/pre-commit"), 0o755);
+      copyFileSync(join(REPO_ROOT, "bunfig.toml"), join(sandbox, "bunfig.toml"));
+      copyFileSync(join(REPO_ROOT, ".prettierignore"), join(sandbox, ".prettierignore"));
       copyFileSync(join(REPO_ROOT, "biome.json"), join(sandbox, "biome.json"));
       symlinkSync(join(REPO_ROOT, "node_modules"), join(sandbox, "node_modules"));
       expect(git("config", "core.hooksPath", ".githooks").status).toBe(0);
@@ -162,7 +167,7 @@ describe("[control:CI-HOOKS-RUNTIME] live git hook execution", () => {
     }
   });
 
-  test("pre-push skips delete-only pushes and composes lint and typecheck without short-circuiting", () => {
+  test("pre-push skips delete-only pushes and composes format, lint, and typecheck without short-circuiting", () => {
     const sandbox = mkdtempSync(join(tmpdir(), "sumdoor-hooks-push-"));
     const env = { ...gitEnv(), GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
     const git = (...args: string[]) =>
@@ -179,6 +184,8 @@ describe("[control:CI-HOOKS-RUNTIME] live git hook execution", () => {
       mkdirSync(join(sandbox, "packages/sample"), { recursive: true });
       copyFileSync(join(REPO_ROOT, ".githooks/pre-push"), join(sandbox, ".githooks/pre-push"));
       chmodSync(join(sandbox, ".githooks/pre-push"), 0o755);
+      copyFileSync(join(REPO_ROOT, "bunfig.toml"), join(sandbox, "bunfig.toml"));
+      copyFileSync(join(REPO_ROOT, ".prettierignore"), join(sandbox, ".prettierignore"));
       copyFileSync(join(REPO_ROOT, "biome.json"), join(sandbox, "biome.json"));
       copyFileSync(join(REPO_ROOT, "tooling/gates.ts"), join(sandbox, "tooling/gates.ts"));
       symlinkSync(join(REPO_ROOT, "node_modules"), join(sandbox, "node_modules"));
@@ -188,7 +195,7 @@ describe("[control:CI-HOOKS-RUNTIME] live git hook execution", () => {
           {
             name: "sandbox",
             private: true,
-            packageManager: "bun@1.4.2",
+            packageManager: "bun@1.4.5",
             workspaces: ["packages/*"],
           },
           null,
@@ -226,11 +233,11 @@ describe("[control:CI-HOOKS-RUNTIME] live git hook execution", () => {
       });
       expect(passRun.status).toBe(0);
       expect(performance.now() - t0).toBeLessThan(9000);
-      expect(passRun.stdout).toContain("=== gates: 2 PASS, 0 FAIL, 0 SKIP");
+      expect(passRun.stdout).toContain("=== gates: 3 PASS, 0 FAIL, 0 SKIP");
 
       writeFileSync(
         join(sandbox, "packages/sample/index.ts"),
-        "export function bad(unused: number): number { return 1; }\n",
+        "export function bad(unused: number): number {\n  return 1;\n}\n",
       );
       const composedFailRun = spawnSync(join(sandbox, ".githooks/pre-push"), [], {
         cwd: sandbox,
@@ -240,6 +247,7 @@ describe("[control:CI-HOOKS-RUNTIME] live git hook execution", () => {
           "refs/heads/main 1111111111111111111111111111111111111111 refs/heads/main 0000000000000000000000000000000000000000\n",
       });
       expect(composedFailRun.status).not.toBe(0);
+      expect(composedFailRun.stdout).toContain("PASS format");
       expect(composedFailRun.stdout).toContain("FAIL lint");
       expect(composedFailRun.stdout).toContain("PASS typecheck");
     } finally {

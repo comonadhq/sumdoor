@@ -138,8 +138,7 @@ export type AuthorizationPreview = {
 };
 
 export type AuthorizationPreviewResult =
-  | { readonly ok: true; readonly preview: AuthorizationPreview }
-  | OAuthFailure;
+  { readonly ok: true; readonly preview: AuthorizationPreview } | OAuthFailure;
 
 export type AuthorizationDecisionResult =
   | { readonly ok: true; readonly redirectUrl: string }
@@ -155,8 +154,7 @@ export type TokenPayload = {
 };
 
 export type TokenExchangeResult =
-  | { readonly ok: true; readonly token: TokenPayload }
-  | OAuthFailure;
+  { readonly ok: true; readonly token: TokenPayload } | OAuthFailure;
 
 export type EvictCredential = (credentialHash: string) => void;
 

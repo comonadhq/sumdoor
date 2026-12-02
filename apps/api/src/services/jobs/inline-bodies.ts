@@ -13,8 +13,7 @@ export type ExplicitInlineBody<Output = unknown> = {
 };
 
 export type InlineBodyEntry<Output = unknown> =
-  | AmbientInlineBody<Output>
-  | ExplicitInlineBody<Output>;
+  AmbientInlineBody<Output> | ExplicitInlineBody<Output>;
 
 type TypedInlineBody<Id extends TaskId> =
   TaskTransactionMode<Id> extends "explicit" ? ExplicitInlineBody : AmbientInlineBody;

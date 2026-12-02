@@ -18,8 +18,7 @@ export const PROOF_PATHS = [
 export type ChangedPaths = readonly string[];
 
 export type ProofScope =
-  | { readonly kind: "required"; readonly paths: ChangedPaths }
-  | { readonly kind: "not_required" };
+  { readonly kind: "required"; readonly paths: ChangedPaths } | { readonly kind: "not_required" };
 
 export type BaseRef =
   | { readonly kind: "base"; readonly ref: string }

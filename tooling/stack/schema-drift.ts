@@ -418,8 +418,7 @@ interface StreamCapture {
   readonly done: Promise<void>;
   readonly cancel: () => Promise<void>;
   readonly error: () =>
-    | { readonly failed: true; readonly value: unknown }
-    | { readonly failed: false };
+    { readonly failed: true; readonly value: unknown } | { readonly failed: false };
 }
 
 function captureStream(stream: ReadableStream<Uint8Array>): StreamCapture {

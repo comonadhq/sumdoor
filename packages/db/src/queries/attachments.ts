@@ -16,10 +16,7 @@ const ATTACHMENT_KIND_SET = new Set<string>(ATTACHMENT_KINDS);
 const MAX_DELETE_ATTACHMENT_ATTEMPTS = 3;
 
 export type AttachmentsQueryErrorCode =
-  | "invalid_space_id"
-  | "invalid_transaction_id"
-  | "invalid_attachment_id"
-  | "invalid_input";
+  "invalid_space_id" | "invalid_transaction_id" | "invalid_attachment_id" | "invalid_input";
 
 export class AttachmentsQueryError extends RangeError {
   override readonly name = "AttachmentsQueryError";

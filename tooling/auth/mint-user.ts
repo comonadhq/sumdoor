@@ -32,9 +32,7 @@ export type Target =
       readonly secretKey: string;
       readonly dbUrl: string | null;
       readonly dbSsl:
-        | false
-        | "require"
-        | { readonly ca: string; readonly rejectUnauthorized: true };
+        false | "require" | { readonly ca: string; readonly rejectUnauthorized: true };
     }
   | { readonly ok: false; readonly problem: string };
 

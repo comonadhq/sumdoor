@@ -9,13 +9,12 @@
     "./read": "./src/read.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "bun check",
     "lint": "biome check .",
     "test": "bun test"
   },
   "devDependencies": {
     "@sumdoor/tsconfig": "workspace:*",
-    "@types/bun": "catalog:",
-    "typescript": "catalog:"
+    "@types/bun": "catalog:"
   }
 }

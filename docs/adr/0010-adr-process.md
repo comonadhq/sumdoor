@@ -415,6 +415,14 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `formal/ci-budgets/spec-drift.json` links the implementation controls.
 > It uses structural equality and introduces no custom composition, functor, or monad.
 
+> **Note 2026-12-02, S0 — Bun 1.4.5 upgrade and native `bun check` / `bun fmt` adoption.**
+> Source: `formal/ci-bun-upgrade/contract.md` and `tooling/ci/lint-parity.ts`.
+> `checkLintConfig` maps `LintConfigInput` to `LintConfigVerdict` without I/O effects.
+> `tooling/ci/lint-parity.test.ts` is its compiled typed witness.
+> The selected model is `formal/ci-bun-upgrade/BunToolchain.tla` with `formal/ci-bun-upgrade/BunToolchain.cfg`, checking `AdmittedToolchainSingleFormatter` and `AdmittedToolchainStrictChecks`.
+> `formal/ci-bun-upgrade/spec-drift.json` links the implementation controls.
+> It uses structural equality and introduces no custom composition, functor, or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -633,6 +641,12 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > Source: `formal/ci-budgets/contract.md` and `tooling/ci/check-budgets.ts`.
 > `evaluateRunBudgets` corresponds to `AdmitWithinBudget` and `RejectBudgetViolation`, preserving `AdmittedRunWithinBudgets` and `AdmittedRunNonEmpty` across `.github/workflows/check.yml`, `tooling/ci/budgets.json`, and `tooling/ci/check-budgets.ts`.
 > `formal/ci-budgets/CiBudgets.tla`, `formal/ci-budgets/CiBudgets.cfg`, and `formal/ci-budgets/spec-drift.json` record the finite correspondence and controls.
+> ADR 0010 D4 governs the gate proof record.
+
+> **Note 2026-12-02, S0 — Bun 1.4.5 upgrade and native `bun check` / `bun fmt` adoption.**
+> Source: `formal/ci-bun-upgrade/contract.md` and `tooling/ci/lint-parity.ts`.
+> `checkLintConfig` corresponds to `AdmitBunToolchain` and `RejectSplitOrWeakToolchain`, preserving `AdmittedToolchainSingleFormatter` and `AdmittedToolchainStrictChecks` across `package.json`, `bunfig.toml`, `biome.json`, `.githooks/*`, and package manifests.
+> `formal/ci-bun-upgrade/BunToolchain.tla`, `formal/ci-bun-upgrade/BunToolchain.cfg`, and `formal/ci-bun-upgrade/spec-drift.json` record the finite correspondence and controls.
 > ADR 0010 D4 governs the gate proof record.
 
 The candidate and input comparisons represent evidence drift.

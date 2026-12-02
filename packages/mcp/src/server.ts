@@ -76,8 +76,7 @@ export type HostOriginPolicy = {
 };
 
 export type HostOriginCheck =
-  | { readonly ok: true }
-  | { readonly ok: false; readonly reason: "host" | "origin" };
+  { readonly ok: true } | { readonly ok: false; readonly reason: "host" | "origin" };
 
 export function isJsonMediaType(contentType: string | null): boolean {
   if (contentType === null) return false;

@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "bun check",
     "lint": "biome check .",
     "test": "bun test"
   },
@@ -17,7 +17,6 @@
   "devDependencies": {
     "@sumdoor/tsconfig": "workspace:*",
     "@types/bun": "catalog:",
-    "drizzle-orm": "catalog:",
-    "typescript": "catalog:"
+    "drizzle-orm": "catalog:"
   }
 }

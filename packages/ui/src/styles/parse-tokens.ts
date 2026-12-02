@@ -53,8 +53,7 @@ function problemAt(file: string, node: ChildNode, message: string): Problem {
 }
 
 type Tree =
-  | { readonly ok: true; readonly root: Root }
-  | { readonly ok: false; readonly problem: Problem };
+  { readonly ok: true; readonly root: Root } | { readonly ok: false; readonly problem: Problem };
 
 // Source: https://www.w3.org/TR/css-syntax-3/#consume-escaped-code-point
 function decodeCssIdentifier(value: string): string {

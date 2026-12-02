@@ -808,8 +808,7 @@ export type UpdateTransactionFingerprintPatch = UpdateTransactionCommonPatch &
   );
 
 export type UpdateTransactionPatch =
-  | UpdateTransactionNonFingerprintPatch
-  | UpdateTransactionFingerprintPatch;
+  UpdateTransactionNonFingerprintPatch | UpdateTransactionFingerprintPatch;
 
 export type UpdateTransactionsInput =
   | {

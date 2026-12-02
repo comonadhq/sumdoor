@@ -12,7 +12,7 @@
     "./runtime": "./src/runtime.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "bun check",
     "lint": "biome check .",
     "test": "bun test"
   },
@@ -24,7 +24,6 @@
     "@sumdoor/tsconfig": "workspace:*",
     "@types/bun": "catalog:",
     "oxc-parser": "catalog:",
-    "typescript": "catalog:",
     "zod": "catalog:"
   }
 }
