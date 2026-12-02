@@ -1,15 +1,13 @@
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
+
 import * as schema from "./schema";
 import { loadBundledSupabaseCa } from "./supabase-ca";
 
 const DATABASE_URL_SCHEMES: ReadonlySet<string> = new Set(["postgresql:", "postgres:"]);
 
 export type DatabaseSslOption =
-  | undefined
-  | "require"
-  | "prefer"
-  | { readonly ca: string; readonly rejectUnauthorized: true };
+  undefined | "require" | "prefer" | { readonly ca: string; readonly rejectUnauthorized: true };
 
 export interface CreateDatabaseOptions {
   readonly max?: number;

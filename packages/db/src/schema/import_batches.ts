@@ -5,6 +5,7 @@
 
 import { sql } from "drizzle-orm";
 import { date, integer, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+
 import { jsonbValue } from "../types";
 import {
   IMPORT_BATCH_SIGNAGES,
@@ -19,10 +20,16 @@ export const importBatches = pgTable("import_batches", {
   source: text("source", { enum: IMPORT_BATCH_SOURCES }).notNull(),
   filePath: text("file_path"),
   fileSha256: text("file_sha256").notNull(),
-  mapping: jsonbValue("mapping").notNull().default(sql`'{}'::jsonb`),
+  mapping: jsonbValue("mapping")
+    .notNull()
+    .default(sql`'{}'::jsonb`),
   signage: text("signage", { enum: IMPORT_BATCH_SIGNAGES }).notNull(),
-  rowCount: integer("row_count").notNull().default(sql`0`),
-  invalidRows: jsonbValue("invalid_rows").notNull().default(sql`'[]'::jsonb`),
+  rowCount: integer("row_count")
+    .notNull()
+    .default(sql`0`),
+  invalidRows: jsonbValue("invalid_rows")
+    .notNull()
+    .default(sql`'[]'::jsonb`),
   status: text("status", { enum: IMPORT_BATCH_STATUSES }).notNull(),
   undoneAt: timestamp("undone_at", { withTimezone: true, mode: "string" }),
   supersededFromDate: date("superseded_from_date"),

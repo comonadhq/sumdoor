@@ -1,13 +1,9 @@
 import { z } from "zod";
+
 import type { TaskId } from "./ids";
 
 export type ClosedLeafKind =
-  | "uuid"
-  | "cursor"
-  | "iso_date"
-  | "currency_code"
-  | "enum"
-  | "small_int";
+  "uuid" | "cursor" | "iso_date" | "currency_code" | "enum" | "small_int";
 
 const CLOSED_LEAVES = new WeakMap<object, ClosedLeafKind>();
 

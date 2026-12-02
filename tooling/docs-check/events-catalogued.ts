@@ -1,6 +1,8 @@
 import { lstatSync, readFileSync } from "node:fs";
 import { join, posix } from "node:path";
+
 import { parseSync } from "oxc-parser";
+
 import { cell, findTable, rowCells, sectionAt } from "../markdown";
 import { REPO_ROOT } from "../never-name";
 import { dropParentheses } from "./briefs";

@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+
 import { GRANTABLE_OAUTH_SCOPES } from "../../services/access/oauth";
 
 // Source: ADR 0011 D3; RFC 8414; RFC 9728; B05 Open question 2 (no CIMD key until B33).

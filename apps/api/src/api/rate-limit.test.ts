@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
+
 import { Hono } from "hono";
 import { requestId } from "hono/request-id";
+
 import { openDatabase } from "../__tests__/harness";
 import type { AuthVariables } from "../rest/middleware/auth";
 import { restRouter } from "../rest/router";

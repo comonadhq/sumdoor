@@ -187,28 +187,47 @@ export function useRealtime(
   spaceId: string | null | undefined,
   onEvent?: (event: SpaceBroadcastEvent) => void,
 ): UseRealtimeResult {
-  const [status, setStatus] = useState<RealtimeStatus>("idle");
-  const [lastEvent, setLastEvent] = useState<SpaceBroadcastEvent | null>(null);
+  const activeSpaceId =
+    spaceId !== null && spaceId !== undefined && spaceId !== "" ? spaceId : null;
+  const [state, setState] = useState<{
+    readonly spaceId: string | null;
+    readonly status: RealtimeStatus;
+    readonly lastEvent: SpaceBroadcastEvent | null;
+  }>({ spaceId: activeSpaceId, status: "idle", lastEvent: null });
   const onEventRef = useRef(onEvent);
-  onEventRef.current = onEvent;
 
   useEffect(() => {
-    setLastEvent(null);
-    if (spaceId === null || spaceId === undefined || spaceId === "") {
-      setStatus("idle");
+    onEventRef.current = onEvent;
+  }, [onEvent]);
+
+  useEffect(() => {
+    if (activeSpaceId === null) {
       return;
     }
 
     const supabase = createBrowserSupabase();
-    const topic = spaceChannelTopic(spaceId);
+    const topic = spaceChannelTopic(activeSpaceId);
     return acquireTopicSubscription(supabase, topic, {
-      onStatus: setStatus,
+      onStatus: (nextStatus) => {
+        setState((current) => ({
+          spaceId: activeSpaceId,
+          status: nextStatus,
+          lastEvent: current.spaceId === activeSpaceId ? current.lastEvent : null,
+        }));
+      },
       onEvent: (event) => {
-        setLastEvent(event);
+        setState((current) => ({
+          spaceId: activeSpaceId,
+          status: current.spaceId === activeSpaceId ? current.status : "idle",
+          lastEvent: event,
+        }));
         onEventRef.current?.(event);
       },
     });
-  }, [spaceId]);
+  }, [activeSpaceId]);
 
-  return { status, lastEvent };
+  if (activeSpaceId === null || state.spaceId !== activeSpaceId) {
+    return { status: "idle", lastEvent: null };
+  }
+  return { status: state.status, lastEvent: state.lastEvent };
 }

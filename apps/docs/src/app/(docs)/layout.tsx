@@ -1,5 +1,6 @@
 import { DocsLayout } from "fumadocs-ui/layouts/docs";
 import type { ReactNode } from "react";
+
 import { DEFAULT_API_URL, DEFAULT_APP_URL, safeOrigin } from "../../lib/origins";
 import { source } from "../../lib/source";
 

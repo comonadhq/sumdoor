@@ -5,6 +5,7 @@
 
 import { sql } from "drizzle-orm";
 import { boolean, char, date, pgTable, text, uuid } from "drizzle-orm/pg-core";
+
 import { minorUnits } from "../types";
 import { ACCOUNT_CLASSIFICATIONS, ACCOUNT_KINDS, COST_BASIS_METHODS } from "../vocabularies";
 
@@ -31,8 +32,12 @@ export const accounts = pgTable("accounts", {
   availableMinor: minorUnits("available_minor"),
   creditLimitMinor: minorUnits("credit_limit_minor"),
   costBasisMethod: text("cost_basis_method", { enum: COST_BASIS_METHODS }),
-  enabled: boolean("enabled").notNull().default(sql`true`),
-  manual: boolean("manual").notNull().default(sql`false`),
+  enabled: boolean("enabled")
+    .notNull()
+    .default(sql`true`),
+  manual: boolean("manual")
+    .notNull()
+    .default(sql`false`),
   openedAt: date("opened_at"),
   syncFromDate: date("sync_from_date"),
   historyCompleteFrom: date("history_complete_from"),

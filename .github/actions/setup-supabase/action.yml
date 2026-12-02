@@ -1,0 +1,28 @@
+name: Sumdoor Supabase setup
+description: Install pinned Supabase CLI, re-pin Bun, and start and optionally reset the local database.
+inputs:
+  run-reset:
+    description: Run supabase db reset after supabase db start to prove migration and seed replay
+    required: false
+    default: "true"
+runs:
+  using: composite
+  steps:
+    - uses: supabase/setup-cli@45a513f8c64c0bc8e0e3dfe572b5c95be85f6359 # v3.0.1
+      if: ${{ !cancelled() }}
+      with:
+        version: 2.117.0
+    - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      if: ${{ !cancelled() }}
+      with:
+        bun-version-file: package.json
+    - name: supabase db start
+      if: ${{ !cancelled() }}
+      shell: bash
+      working-directory: packages/supabase
+      run: supabase db start
+    - name: supabase db reset
+      if: ${{ !cancelled() && inputs.run-reset == 'true' }}
+      shell: bash
+      working-directory: packages/supabase
+      run: supabase db reset

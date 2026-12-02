@@ -4,6 +4,7 @@
 // Source: packages/supabase/supabase/schemas/25_fx_rates.sql
 
 import { char, date, pgTable, primaryKey, text } from "drizzle-orm/pg-core";
+
 import { fxRate } from "../types";
 import { FX_RATE_PROVIDERS } from "../vocabularies";
 

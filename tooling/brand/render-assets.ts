@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { deflateSync } from "node:zlib";
+
 import { BRAND_RULES, MARK_SVG_PATH, WORDMARK_SVG_PATH } from "../../packages/ui/src/brand/spec";
 import { loadTokens, REPO_ROOT, resolveTheme } from "../../packages/ui/src/styles/tokens";
 

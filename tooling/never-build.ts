@@ -70,7 +70,13 @@ export const DEP_FIELDS = [
   "optionalDependencies",
 ] as const;
 
-const ROOT_CONFIG_FILES = new Set(["package.json", "turbo.json", "biome.json"]);
+const ROOT_CONFIG_FILES = new Set([
+  "package.json",
+  "turbo.json",
+  "biome.json",
+  ".oxlintrc.json",
+  "lefthook.yml",
+]);
 // A hook or wrapper may export these; they would point git at another repository's index.
 const GIT_LOCATION_VARS = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"];
 const SCANNED_DIRS = ["apps/", "packages/", "tooling/", ".github/"];

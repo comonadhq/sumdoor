@@ -1,6 +1,7 @@
 import { type CookieOptions, createServerClient } from "@supabase/ssr";
 import type { AuthError } from "@supabase/supabase-js";
 import type { NextRequest, NextResponse } from "next/server";
+
 import type { Database } from "../types/db.generated";
 import { supabaseEnv } from "./env";
 

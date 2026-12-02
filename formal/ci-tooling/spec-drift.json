@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "specs": ["formal/ci-tooling/contract.md"],
+  "tests": ["tooling/ci/lint-parity.test.ts"],
+  "links": [
+    {
+      "criterion": "CI-TOOL-SINGLE-PASS",
+      "controls": ["CI-TOOL-SINGLE-PASS"]
+    },
+    {
+      "criterion": "CI-TOOL-STRICT-WARNINGS",
+      "controls": ["CI-TOOL-STRICT-WARNINGS"]
+    },
+    {
+      "criterion": "CI-TOOL-PARITY",
+      "controls": ["CI-TOOL-PARITY"]
+    }
+  ],
+  "exemptions": []
+}

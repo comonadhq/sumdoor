@@ -1,4 +1,5 @@
 import type { Database } from "@sumdoor/db";
+
 import type { SpacePrincipal } from "../api/resolve-principal";
 
 export type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];

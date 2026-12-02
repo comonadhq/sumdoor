@@ -1,10 +1,11 @@
 import { asc, desc, eq, gte, inArray, isNull, lte, or, type SQL, sql } from "drizzle-orm";
+
 import {
   attachments,
   categories,
   tags,
-  transactionSplits,
   transactions,
+  transactionSplits,
   transactionTags,
 } from "../schema";
 import { fxRateToDriver, minorUnitsFromDriver, minorUnitsToDriver } from "../types";
@@ -808,8 +809,7 @@ export type UpdateTransactionFingerprintPatch = UpdateTransactionCommonPatch &
   );
 
 export type UpdateTransactionPatch =
-  | UpdateTransactionNonFingerprintPatch
-  | UpdateTransactionFingerprintPatch;
+  UpdateTransactionNonFingerprintPatch | UpdateTransactionFingerprintPatch;
 
 export type UpdateTransactionsInput =
   | {

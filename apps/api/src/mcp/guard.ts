@@ -1,6 +1,8 @@
 import { createHash, createHmac, hkdfSync, timingSafeEqual } from "node:crypto";
+
 import type { McpDescriptor, McpToolResult } from "@sumdoor/mcp";
 import { z } from "zod";
+
 import { doorError } from "../api/errors";
 import type { SpacePrincipal } from "../api/resolve-principal";
 

@@ -4,6 +4,7 @@
 // Source: packages/supabase/supabase/schemas/11_balances.sql
 
 import { char, date, pgTable, primaryKey, text, uuid } from "drizzle-orm/pg-core";
+
 import { minorUnits } from "../types";
 import { ACCOUNT_BALANCE_SOURCES, VALUATION_KINDS } from "../vocabularies";
 

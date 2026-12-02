@@ -1,7 +1,9 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
+
 import { render } from "@react-email/render";
 import { createElement } from "react";
+
 import { EmailChange } from "../emails/auth/email-change";
 import { Reauthentication } from "../emails/auth/reauthentication";
 import { SignInCode } from "../emails/auth/sign-in-code";
@@ -16,12 +18,10 @@ const AUTH_TEMPLATES = [
 
 export async function renderAuthTemplates(): Promise<ReadonlyMap<string, string>> {
   const files = await Promise.all(
-    AUTH_TEMPLATES.map(
-      async ({ name, Email }): Promise<[string, string]> => [
-        `${name}.html`,
-        await render(createElement(Email), { pretty: true }),
-      ],
-    ),
+    AUTH_TEMPLATES.map(async ({ name, Email }): Promise<[string, string]> => [
+      `${name}.html`,
+      await render(createElement(Email), { pretty: true }),
+    ]),
   );
   return new Map(files);
 }

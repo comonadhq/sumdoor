@@ -2,20 +2,21 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
 import {
   basisOf,
   commandIn,
   type Issue,
   LATEST,
-  MEASURED_FROM,
   measure,
+  MEASURED_FROM,
   mergedBy,
   mergedSubjects,
   overheadFactor,
-  type Pull,
   partOf,
-  type Run,
+  type Pull,
   readRecords,
+  type Run,
   type Sample,
   samplesInUse,
   sessionSample,

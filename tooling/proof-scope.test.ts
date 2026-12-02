@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, normalize } from "node:path";
+
 import { gitEnv, REPO_ROOT } from "./never-name";
 import { baseRef, proofScope } from "./proof-scope";
 
@@ -59,6 +60,10 @@ describe("proofScope", () => {
       "turbo.json",
       "packages/db/turbo.json",
       "biome.json",
+      ".oxlintrc.json",
+      "apps/jobs/.oxlintrc.json",
+      "bunfig.toml",
+      "lefthook.yml",
       "apps/api/tsconfig.json",
       "packages/tsconfig/base.json",
     ]) {
@@ -158,6 +163,11 @@ describe("baseRef", () => {
       kind: "refused",
       reason: "a pull_request run checks out the merge commit of the PR, and HEAD has 1 parents",
     });
+    expect(baseRef("merge_group", before, 1)).toEqual({ kind: "base", ref: before });
+    expect(baseRef("merge_group", "0".repeat(40), 1)).toEqual({
+      kind: "refused",
+      reason: `a merge_group run needs the base_sha, not "${"0".repeat(40)}"`,
+    });
     expect(baseRef("push", before, 1)).toEqual({ kind: "base", ref: before });
     expect(baseRef("push", "0".repeat(40), 1)).toEqual({
       kind: "refused",
@@ -220,13 +230,15 @@ describe("[control:P-step] the change-proof step on a test merge commit", () => 
     rmSync(dirname(output), { recursive: true, force: true });
   });
 
-  test("the change-proof step of check.yml runs the scope script, then the proof only when the script writes required=true", () => {
-    const check = yamlList(".github/workflows/check.yml", ["jobs", "check", "steps"]);
+  test("the change-proof step of check.yml runs in static, is required by check, and runs proof only when required=true", () => {
+    const staticSteps = yamlList(".github/workflows/check.yml", ["jobs", "static", "steps"]);
     expect(
-      check
+      staticSteps
         .filter((step) => field(step, "name") === "change-proof")
         .map((step) => field(step, "uses")),
     ).toEqual(["./.github/actions/change-proof"]);
+    const checkNeeds = yamlList(".github/workflows/check.yml", ["jobs", "check", "needs"]);
+    expect(checkNeeds).toContain("static");
     const action = yamlList(".github/actions/change-proof/action.yml", ["runs", "steps"]);
     const expression = (body: string) => `\${{ ${body} }}`;
     expect(
@@ -241,7 +253,10 @@ describe("[control:P-step] the change-proof step on a test merge commit", () => 
       [
         "scope",
         expression("!cancelled()"),
-        { EVENT: expression("github.event_name"), BEFORE: expression("github.event.before") },
+        {
+          EVENT: expression("github.event_name"),
+          BEFORE: expression("github.event.before || github.event.merge_group.base_sha"),
+        },
         'bun tooling/proof-scope.ts "$EVENT" "$BEFORE"',
         undefined,
       ],

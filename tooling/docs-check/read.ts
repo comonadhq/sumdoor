@@ -1,5 +1,6 @@
 import { lstatSync, readFileSync, readlinkSync } from "node:fs";
 import { join } from "node:path";
+
 import { listFiles, REPO_ROOT } from "../never-name";
 import type { Link } from "./agents-md";
 

@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+
 import { Amount } from "../components/amount";
 import { Button } from "../components/button";
 import { EmptyState } from "../components/empty-state";

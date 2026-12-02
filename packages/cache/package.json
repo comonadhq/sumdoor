@@ -7,13 +7,12 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
-    "lint": "biome check .",
+    "typecheck": "bun check",
+    "lint": "oxlint --deny-warnings .",
     "test": "bun test"
   },
   "devDependencies": {
     "@sumdoor/tsconfig": "workspace:*",
-    "@types/bun": "catalog:",
-    "typescript": "catalog:"
+    "@types/bun": "catalog:"
   }
 }

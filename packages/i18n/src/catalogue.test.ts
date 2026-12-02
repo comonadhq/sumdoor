@@ -4,9 +4,11 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+
 import { READ_REASONS } from "@sumdoor/permissions/read";
 import { parseSync } from "oxc-parser";
 import { createTranslator } from "use-intl/core";
+
 import manifestJson from "../locales.json";
 import { LOCALES_MANIFEST_SCHEMA } from "./manifest-schema";
 import {
@@ -382,8 +384,8 @@ describe("i18n catalogue gate (ADR 0023 D2, D5, D8) [control:i18n-catalogue]", (
     }
   });
 
-  test("planted unknown keys and missing StatusWord entries fail tsc --noEmit in an isolated temp dir", () => {
-    const tempDir = mkdtempSync(join(tmpdir(), "sumdoor-i18n-tsc-"));
+  test("planted unknown keys and missing StatusWord entries fail bun check in an isolated temp dir", () => {
+    const tempDir = mkdtempSync(join(tmpdir(), "sumdoor-i18n-check-"));
     try {
       const probePath = join(tempDir, "probe.ts");
       const tsconfigPath = join(tempDir, "tsconfig.json");
@@ -411,7 +413,7 @@ describe("i18n catalogue gate (ADR 0023 D2, D5, D8) [control:i18n-catalogue]", (
         }),
       );
 
-      const result = spawnSync("bunx", ["tsc", "--noEmit", "--project", tsconfigPath], {
+      const result = spawnSync(process.execPath, ["check", "--project", tsconfigPath], {
         cwd: PKG_ROOT,
         encoding: "utf8",
       });

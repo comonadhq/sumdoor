@@ -1,4 +1,5 @@
 import { getTranslations } from "next-intl/server";
+
 import { AssistantInput } from "../../../../components/assistant-input";
 import { RealtimeBridge } from "../../../../components/realtime-bridge";
 import { WIDGET_REGISTRY } from "../../../../components/widgets/registry";

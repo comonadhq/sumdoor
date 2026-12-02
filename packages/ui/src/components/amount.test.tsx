@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
+
 import { renderToStaticMarkup } from "react-dom/server";
+
 import { Amount, formatAmount } from "./amount";
 
 const signedLabel = ({ amount, sign }: { amount: string; sign: "minus" | "plus" | "unsigned" }) =>

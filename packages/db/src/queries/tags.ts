@@ -1,4 +1,5 @@
 import { asc, eq, inArray, type SQL, sql } from "drizzle-orm";
+
 import { tags, transactions, transactionTags } from "../schema";
 import type { Db } from "./db";
 import { buildTransactionUpdatedEvent, type DomainEvent } from "./events";
@@ -8,10 +9,7 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 const MAX_TAG_FIND_OR_CREATE_ATTEMPTS = 3;
 
 export type TagsQueryErrorCode =
-  | "invalid_space_id"
-  | "invalid_transaction_id"
-  | "invalid_tag_id"
-  | "invalid_input";
+  "invalid_space_id" | "invalid_transaction_id" | "invalid_tag_id" | "invalid_input";
 
 export class TagsQueryError extends RangeError {
   override readonly name = "TagsQueryError";

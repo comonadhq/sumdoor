@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test";
+
 import { enGB, type MissingMessageReport, selectClientMessages } from "@sumdoor/i18n";
 import { useTranslations } from "next-intl";
 import { renderToStaticMarkup } from "react-dom/server";
+
 import { I18nClientProvider } from "./client-provider";
 
 function MissingKeyProbe({ rawKey }: { readonly rawKey: string }) {

@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+
 import { fetchProfile } from "../../trpc/server";
 import { sanitizeOnboardingNext } from "../search-params/onboarding";
 

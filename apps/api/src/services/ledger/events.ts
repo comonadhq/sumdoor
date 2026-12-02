@@ -1,4 +1,5 @@
 import { LANE_A_ACTIVITY_TYPES, type LaneAActivityType } from "@sumdoor/db/vocabularies";
+
 import { type EventRegistration, registerActivityEvents } from "../notifications/events";
 
 /** Lane A Ledger domain events registered in the in-process activity handler registry (ADR 0019 D1). */

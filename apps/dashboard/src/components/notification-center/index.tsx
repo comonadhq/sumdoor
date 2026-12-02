@@ -4,8 +4,8 @@ import { Button, buttonVariants } from "@sumdoor/ui/components/button";
 import { EmptyState } from "@sumdoor/ui/components/empty-state";
 import { BellIcon } from "@sumdoor/ui/components/icons";
 import { Popover, PopoverContent, PopoverTrigger } from "@sumdoor/ui/components/popover";
-import Link from "next/link";
 import { useTranslations } from "next-intl";
+import Link from "next/link";
 
 export function NotificationCenter() {
   const t = useTranslations();

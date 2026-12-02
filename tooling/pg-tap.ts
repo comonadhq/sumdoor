@@ -1,5 +1,6 @@
 import { join } from "node:path";
-import { DEFAULT_PROJECT_ID, LANES, type Lane, laneProjectId, parseLane } from "./stack/lanes";
+
+import { DEFAULT_PROJECT_ID, type Lane, laneProjectId, LANES, parseLane } from "./stack/lanes";
 
 function fail(message: string): never {
   console.error(`pgTAP: ${message}`);

@@ -16,9 +16,10 @@ import {
   WalletIcon,
 } from "@sumdoor/ui/components/icons";
 import { cn, focusRingInset } from "@sumdoor/ui/lib/utils";
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useTranslations } from "next-intl";
+
 import { isNavItemActive, NAV_MANIFEST, type NavIconName } from "../lib/nav";
 import { LOCALE } from "../locale";
 

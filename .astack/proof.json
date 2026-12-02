@@ -1,202 +1,101 @@
 {
   "version": 1,
-  "change": "B07/S7 Audit band: mutation events, undo payloads, locked_fields on User edits, and events-are-catalogued",
-  "base": "fe3ef176284e96b51d49147131bdb70248486f3b",
+  "change": "S0 CI/CD performance stack, Bun 1.4.5, Oxlint 1.96.0, Lefthook 2.2.4, and React Doctor 0.9.23",
+  "base": "38efb4d23c163b9e8a620da22193fa3f59389b4b",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "B07-S7-AUDIT-BAND-ALL-MUTATIONS",
-      "modelRefs": [
-        "AuditAfterCommitOnly",
-        "JoinedCommandSingleEvent",
-        "LockedFieldsFromCatalog",
-        "UndoMatchesPreState",
-        "CatalogGateSound"
-      ]
+      "obligation": "CI-TOOL-SINGLE-PASS",
+      "modelRefs": ["AdmittedSingleLinterAndFormatter", "AdmittedNestedAndHooksParity"]
     },
     {
-      "path": "formal/b07-audit-band/*",
-      "obligation": "B07-S7-AUDIT-BAND-ALL-MUTATIONS",
-      "modelRefs": [
-        "AuditAfterCommitOnly",
-        "JoinedCommandSingleEvent",
-        "LockedFieldsFromCatalog",
-        "UndoMatchesPreState",
-        "CatalogGateSound"
-      ]
+      "path": ".github/**",
+      "obligation": "CI-HOOKS-PARITY",
+      "modelRefs": ["AdmittedSingleLinterAndFormatter", "AdmittedNestedAndHooksParity"]
     },
     {
-      "path": "packages/db/src/vocabularies.ts",
-      "obligation": "B07-S7-REGISTRY-CATALOGUE",
-      "modelRefs": ["CatalogGateSound"]
+      "path": ".oxlintrc.json",
+      "obligation": "CI-TOOL-STRICT-WARNINGS",
+      "modelRefs": ["AdmittedSingleLinterAndFormatter", "AdmittedNestedAndHooksParity"]
     },
     {
-      "path": "packages/db/src/queries/events.ts",
-      "obligation": "B07-S7-JOINED-COMMAND",
-      "modelRefs": ["JoinedCommandSingleEvent", "UndoMatchesPreState"]
+      "path": ".prettierignore",
+      "obligation": "CI-TOOL-SINGLE-PASS",
+      "modelRefs": ["AdmittedSingleLinterAndFormatter", "AdmittedNestedAndHooksParity"]
     },
     {
-      "path": "packages/db/src/queries/events.test.ts",
-      "obligation": "B07-S7-JOINED-COMMAND",
-      "modelRefs": ["JoinedCommandSingleEvent", "UndoMatchesPreState"]
+      "path": "AGENTS.md",
+      "obligation": "CI-TOOL-PARITY",
+      "modelRefs": ["AdmittedSingleLinterAndFormatter", "AdmittedNestedAndHooksParity"]
     },
     {
-      "path": "packages/db/src/queries/accounts.ts",
-      "obligation": "B07-S7-AUDIT-BAND-ALL-MUTATIONS",
-      "modelRefs": ["AuditAfterCommitOnly", "UndoMatchesPreState"]
+      "path": "apps/**",
+      "obligation": "CI-TOOL-PARITY",
+      "modelRefs": ["AdmittedSingleLinterAndFormatter", "AdmittedNestedAndHooksParity"]
     },
     {
-      "path": "packages/db/src/queries/accounts.test.ts",
-      "obligation": "B07-S7-AUDIT-BAND-ALL-MUTATIONS",
-      "modelRefs": ["AuditAfterCommitOnly", "UndoMatchesPreState"]
+      "path": "biome.json",
+      "obligation": "CI-TOOL-SINGLE-PASS",
+      "modelRefs": ["AdmittedSingleLinterAndFormatter", "AdmittedNestedAndHooksParity"]
     },
     {
-      "path": "packages/db/src/queries/wallets.ts",
-      "obligation": "B07-S7-AUDIT-BAND-ALL-MUTATIONS",
-      "modelRefs": ["AuditAfterCommitOnly", "UndoMatchesPreState"]
+      "path": "bun.lock",
+      "obligation": "CI-TOOL-SINGLE-PASS",
+      "modelRefs": ["AdmittedSingleLinterAndFormatter", "AdmittedNestedAndHooksParity"]
     },
     {
-      "path": "packages/db/src/queries/wallets.test.ts",
-      "obligation": "B07-S7-AUDIT-BAND-ALL-MUTATIONS",
-      "modelRefs": ["AuditAfterCommitOnly", "UndoMatchesPreState"]
+      "path": "bunfig.toml",
+      "obligation": "CI-TOOL-SINGLE-PASS",
+      "modelRefs": ["AdmittedSingleLinterAndFormatter", "AdmittedNestedAndHooksParity"]
     },
     {
-      "path": "packages/db/src/queries/splits.ts",
-      "obligation": "B07-S7-AUDIT-BAND-ALL-MUTATIONS",
-      "modelRefs": ["AuditAfterCommitOnly", "UndoMatchesPreState"]
+      "path": "docs/**",
+      "obligation": "CI-TOOL-PARITY",
+      "modelRefs": ["AdmittedSingleLinterAndFormatter", "AdmittedNestedAndHooksParity"]
     },
     {
-      "path": "packages/db/src/queries/splits.test.ts",
-      "obligation": "B07-S7-AUDIT-BAND-ALL-MUTATIONS",
-      "modelRefs": ["AuditAfterCommitOnly", "UndoMatchesPreState"]
+      "path": "formal/**",
+      "obligation": "CI-TOOL-SINGLE-PASS",
+      "modelRefs": ["AdmittedSingleLinterAndFormatter", "AdmittedNestedAndHooksParity"]
     },
     {
-      "path": "packages/db/src/queries/tags.ts",
-      "obligation": "B07-S7-AUDIT-BAND-ALL-MUTATIONS",
-      "modelRefs": ["AuditAfterCommitOnly", "UndoMatchesPreState"]
-    },
-    {
-      "path": "packages/db/src/queries/tags.test.ts",
-      "obligation": "B07-S7-AUDIT-BAND-ALL-MUTATIONS",
-      "modelRefs": ["AuditAfterCommitOnly", "UndoMatchesPreState"]
-    },
-    {
-      "path": "packages/db/src/queries/attachments.ts",
-      "obligation": "B07-S7-AUDIT-BAND-ALL-MUTATIONS",
-      "modelRefs": ["AuditAfterCommitOnly", "UndoMatchesPreState"]
-    },
-    {
-      "path": "packages/db/src/queries/attachments.test.ts",
-      "obligation": "B07-S7-AUDIT-BAND-ALL-MUTATIONS",
-      "modelRefs": ["AuditAfterCommitOnly", "UndoMatchesPreState"]
-    },
-    {
-      "path": "packages/db/src/queries/import-batches.test.ts",
-      "obligation": "B07-S7-AUDIT-BAND-ALL-MUTATIONS",
-      "modelRefs": ["AuditAfterCommitOnly"]
-    },
-    {
-      "path": "packages/db/src/queries/transactions.ts",
-      "obligation": "B07-S7-LOCKED-FIELDS-AUDIT",
-      "modelRefs": ["LockedFieldsFromCatalog", "UndoMatchesPreState"]
-    },
-    {
-      "path": "packages/db/src/queries/transactions.test.ts",
-      "obligation": "B07-S7-LOCKED-FIELDS-AUDIT",
-      "modelRefs": ["LockedFieldsFromCatalog", "UndoMatchesPreState"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/events.ts",
-      "obligation": "B07-S7-REGISTRY-CATALOGUE",
-      "modelRefs": ["CatalogGateSound"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/events.test.ts",
-      "obligation": "B07-S7-AUDIT-BAND-ALL-MUTATIONS",
-      "modelRefs": [
-        "AuditAfterCommitOnly",
-        "JoinedCommandSingleEvent",
-        "LockedFieldsFromCatalog",
-        "UndoMatchesPreState",
-        "CatalogGateSound"
-      ]
-    },
-    {
-      "path": "tooling/docs-check/events-catalogued.ts",
-      "obligation": "B07-S7-EVENTS-CATALOGUED-GATE",
-      "modelRefs": ["CatalogGateSound"]
-    },
-    {
-      "path": "tooling/docs-check.test.ts",
-      "obligation": "B07-S7-EVENTS-CATALOGUED-GATE",
-      "modelRefs": ["CatalogGateSound"]
+      "path": "lefthook.yml",
+      "obligation": "CI-HOOKS-CONFIG",
+      "modelRefs": ["AdmittedSingleLinterAndFormatter", "AdmittedNestedAndHooksParity"]
     },
     {
       "path": "package.json",
-      "obligation": "B07-S7-EVENTS-CATALOGUED-GATE",
-      "modelRefs": ["CatalogGateSound"]
+      "obligation": "CI-TOOL-SINGLE-PASS",
+      "modelRefs": ["AdmittedSingleLinterAndFormatter", "AdmittedNestedAndHooksParity"]
     },
     {
-      "path": "docs/product/domain/events.md",
-      "obligation": "B07-S7-REGISTRY-CATALOGUE",
-      "modelRefs": ["CatalogGateSound"]
+      "path": "packages/**",
+      "obligation": "CI-TOOL-PARITY",
+      "modelRefs": ["AdmittedSingleLinterAndFormatter", "AdmittedNestedAndHooksParity"]
     },
     {
-      "path": "docs/product/domain/context-map.md",
-      "obligation": "B07-S7-EVENTS-CATALOGUED-GATE",
-      "modelRefs": ["CatalogGateSound"]
-    },
-    {
-      "path": "docs/adr/0010-adr-process.md",
-      "obligation": "B07-S7-AUDIT-BAND-ALL-MUTATIONS",
-      "modelRefs": [
-        "AuditAfterCommitOnly",
-        "JoinedCommandSingleEvent",
-        "LockedFieldsFromCatalog",
-        "UndoMatchesPreState",
-        "CatalogGateSound"
-      ]
-    },
-    {
-      "path": "docs/adr/0014-transaction-identity-relink-dedup-pending-merge.md",
-      "obligation": "B07-S7-LOCKED-FIELDS-AUDIT",
-      "modelRefs": ["LockedFieldsFromCatalog", "UndoMatchesPreState"]
-    },
-    {
-      "path": "docs/product/blocks/B07.md",
-      "obligation": "B07-S7-AUDIT-BAND-ALL-MUTATIONS",
-      "modelRefs": ["AuditAfterCommitOnly", "LockedFieldsFromCatalog", "CatalogGateSound"]
-    },
-    {
-      "path": "docs/product/pending/alex-b07-s7-audit-band.md",
-      "obligation": "B07-S7-AUDIT-BAND-ALL-MUTATIONS",
-      "modelRefs": ["AuditAfterCommitOnly"]
+      "path": "tooling/**",
+      "obligation": "CI-HOOKS-RUNTIME",
+      "modelRefs": ["AdmittedSingleLinterAndFormatter", "AdmittedNestedAndHooksParity"]
     }
   ],
   "domain": {
-    "context": "Ledger — accounts, transactions, transfers, FX",
+    "context": "Programme gates",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "packages/db/src/queries/events.ts",
-      "symbol": "joinTransactionUpdatedEvents"
+      "path": "tooling/ci/lint-parity.ts",
+      "symbol": "checkLintConfig"
     },
-    "terms": [
-      "Space",
-      "Account",
-      "Wallet",
-      "Transaction",
-      "Split",
-      "Tag",
-      "Attachment",
-      "Import batch",
-      "Activity"
-    ],
+    "terms": ["Gate run"],
     "invariants": [
-      { "name": "AuditAfterCommitOnly", "modelRef": "AuditAfterCommitOnly" },
-      { "name": "JoinedCommandSingleEvent", "modelRef": "JoinedCommandSingleEvent" },
-      { "name": "LockedFieldsFromCatalog", "modelRef": "LockedFieldsFromCatalog" },
-      { "name": "UndoMatchesPreState", "modelRef": "UndoMatchesPreState" },
-      { "name": "CatalogGateSound", "modelRef": "CatalogGateSound" }
+      {
+        "name": "AdmittedSingleLinterAndFormatter",
+        "modelRef": "AdmittedSingleLinterAndFormatter"
+      },
+      {
+        "name": "AdmittedNestedAndHooksParity",
+        "modelRef": "AdmittedNestedAndHooksParity"
+      }
     ],
     "adrs": [
       {
@@ -205,15 +104,14 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b07-audit-band/spec-drift.json",
+      "matrix": "formal/ci-oxlint-hooks/spec-drift.json",
       "criteria": [
-        "B07-S7-REGISTRY-CATALOGUE",
-        "B07-S7-AUDIT-BAND-ALL-MUTATIONS",
-        "B07-S7-ROLLBACK-ZERO-AUDIT",
-        "B07-S7-JOINED-COMMAND",
-        "B07-S7-DEDUP-CORRELATION",
-        "B07-S7-LOCKED-FIELDS-AUDIT",
-        "B07-S7-EVENTS-CATALOGUED-GATE"
+        "CI-TOOL-SINGLE-PASS",
+        "CI-TOOL-STRICT-WARNINGS",
+        "CI-TOOL-PARITY",
+        "CI-HOOKS-CONFIG",
+        "CI-HOOKS-PARITY",
+        "CI-HOOKS-RUNTIME"
       ]
     }
   },
@@ -223,147 +121,136 @@
     },
     "objects": [
       {
-        "name": "DomainEvent",
+        "name": "LintConfigInput",
         "link": {
-          "path": "packages/db/src/queries/events.ts",
-          "symbol": "DomainEvent"
+          "path": "tooling/ci/lint-parity.ts",
+          "symbol": "LintConfigInput"
+        }
+      },
+      {
+        "name": "LintConfigVerdict",
+        "link": {
+          "path": "tooling/ci/lint-parity.ts",
+          "symbol": "LintConfigVerdict"
         }
       }
     ],
     "arrows": [
       {
-        "name": "joinTransactionUpdatedEvents",
-        "from": "DomainEvent",
-        "to": "DomainEvent",
+        "name": "checkLintConfig",
+        "from": "LintConfigInput",
+        "to": "LintConfigVerdict",
         "link": {
-          "path": "packages/db/src/queries/events.ts",
-          "symbol": "joinTransactionUpdatedEvents"
+          "path": "tooling/ci/lint-parity.ts",
+          "symbol": "checkLintConfig"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Exact structural equality on DomainEvent arrays, JSON undo snapshots, locked_fields lists, and ordered diagnostic strings.",
+    "equality": "Exact structural equality on LintConfigVerdict, HooksConfigVerdict, and ordered violation arrays.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The pure event joiner and catalogue checker declare no custom composition, functor, or monad."
+        "reason": "The pure lint and hooks validators declare no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The pure event joiner and catalogue checker declare no custom composition, functor, or monad."
+        "reason": "The pure lint and hooks validators declare no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The pure event joiner and catalogue checker declare no custom composition, functor, or monad."
+        "reason": "The pure lint and hooks validators declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The pure event joiner and catalogue checker declare no custom composition, functor, or monad."
+        "reason": "The pure lint and hooks validators declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The pure event joiner and catalogue checker declare no custom composition, functor, or monad."
+        "reason": "The pure lint and hooks validators declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The pure event joiner and catalogue checker declare no custom composition, functor, or monad."
+        "reason": "The pure lint and hooks validators declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The pure event joiner and catalogue checker declare no custom composition, functor, or monad."
+        "reason": "The pure lint and hooks validators declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The pure event joiner and catalogue checker declare no custom composition, functor, or monad."
+        "reason": "The pure lint and hooks validators declare no custom composition, functor, or monad."
       }
     ],
-    "typedWitness": "packages/db/src/queries/events.test.ts"
+    "typedWitness": "tooling/ci/lint-parity.test.ts"
   },
   "abstraction": {
-    "hides": "Structured DomainEvent construction, reverse-diff undo merging, locked_fields accumulation on User edits, Lane A registry bindings, and oxc-parser AST catalogue checks behind @sumdoor/db/queries/*, apps/api/src/services/ledger/events.ts, and tooling/docs-check/events-catalogued.ts.",
+    "hides": "Oxlint rule parity, Bun fmt import sorting ownership, Lefthook piped pre-commit checks, and React Doctor workspace scoping behind checkLintConfig and verifyHooksConfig.",
     "callersKnow": [
-      "Every non-exempt mutation query returns DomainEvent[] with reversible undo or null and writes zero activities rows itself; the transaction owner calls emit() after commit.",
-      "joinTransactionUpdatedEvents() collapses multiple transaction.updated events on one Transaction in one command into a single event whose undo holds all facets or null when any part is irreversible.",
-      "events-are-catalogued holds every registered event and emit() literal to docs/product/domain/events.md §2 and every activity type to a *_ACTIVITY_TYPES tuple in packages/db/src/vocabularies.ts."
+      "checkLintConfig admits the repo only when bun fmt owns formatting and import sorting, Oxlint owns single-pass linting with nested apps/jobs no-console, and Biome is fully removed.",
+      "verifyHooksConfig admits lefthook.yml only when pre-commit runs piped bun fmt, oxlint, and react-doctor across all four React workspaces and pre-push composes format, lint, and typecheck."
     ],
-    "deletionTest": "Removing the committed guard before incrementing audit rows lets a rolled-back transaction write an audit-band Activity row.",
+    "deletionTest": "Deleting checkLintConfig or verifyHooksConfig lets Biome leftovers return, lets apps/jobs drop no-console, or lets Lefthook pre-commit skip React Doctor or oxlint.",
     "alternatives": [
       {
-        "name": "Insert activities rows directly inside mutation queries",
-        "rejectedBecause": "B07 Contracts › Audit band and undo and ADR 0006 D6 require mutation queries to return DomainEvent[] and write zero activities rows so audit emission runs only after commit."
+        "name": "Invoke react-doctor through bunx outside bun.lock",
+        "rejectedBecause": "Running an unlocked tool through bunx bypasses ADR 0001 D4's automated licence audit; declaring react-doctor@0.9.23 in root devDependencies with owner-approved dev-only EXCEPTIONS rows in tooling/licenses.ts keeps every hook dependency lockfile-pinned and audited."
       },
       {
-        "name": "Add a separate test file to docs:check instead of a describe leg in docs-check.test.ts",
-        "rejectedBecause": "tooling/gates.test.ts pins the exact set of docs:check test files and requires every top-level describe of tooling/docs-check.test.ts to run as its named leg."
+        "name": "Keep Biome 2.5.15 alongside bun fmt",
+        "rejectedBecause": "Biome 2.6.9 fails on Tailwind v4 @theme resets while Oxlint 1.96.0 (MIT) runs faster, requires no pin-back, and catches additional React and accessibility defects."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "packages/db/src/queries/transactions.ts",
-          "symbol": "updateTransactions"
+          "path": "tooling/ci/lint-parity.ts",
+          "symbol": "checkLintConfig"
         },
-        "modelAction": "RunTransactionCommand"
+        "modelAction": "AdmitOxlintToolchain"
       },
       {
         "concrete": {
-          "path": "packages/db/src/queries/events.ts",
-          "symbol": "joinTransactionUpdatedEvents"
+          "path": "tooling/ci/hooks-config.ts",
+          "symbol": "verifyHooksConfig"
         },
-        "modelAction": "RunTransactionCommand"
-      },
-      {
-        "concrete": {
-          "path": "tooling/docs-check/events-catalogued.ts",
-          "symbol": "checkEventsCatalogued"
-        },
-        "modelAction": "CheckCatalogGate"
+        "modelAction": "RejectIncompleteToolchain"
       }
     ],
     "omitted": [
-      "Live PostgreSQL 17 savepoint commit/rollback behaviour, RLS enforcement, dedup partial unique indexes across correlationIds, and oxc-parser AST traversal are verified directly by bun test."
+      "react-doctor@0.9.23 uses --scope lines instead of --scope changed alongside --staged because react-doctor refuses --staged --scope changed."
     ]
   },
   "model": {
-    "module": "formal/b07-audit-band/AuditBand.tla",
-    "config": "formal/b07-audit-band/AuditBand.cfg",
+    "module": "formal/ci-oxlint-hooks/OxlintHooks.tla",
+    "config": "formal/ci-oxlint-hooks/OxlintHooks.cfg",
     "dependencies": [],
-    "bounds": [
-      "Two actors (user, system), three lockable columns plus one non-lockable column, optional tag edits, reversible vs irreversible commands, commit vs rollback outcomes, and valid vs uncatalogued event/activity-type registrations."
-    ],
+    "bounds": ["Five boolean toolchain predicates and one admission boolean."],
     "fairness": [],
-    "invariants": [
-      "TypeOK",
-      "AuditAfterCommitOnly",
-      "JoinedCommandSingleEvent",
-      "LockedFieldsFromCatalog",
-      "UndoMatchesPreState",
-      "CatalogGateSound"
-    ],
+    "invariants": ["TypeOK", "AdmittedSingleLinterAndFormatter", "AdmittedNestedAndHooksParity"],
     "properties": []
   },
   "negative": {
-    "file": "formal/b07-audit-band/AuditBand.tla",
-    "action": "RunTransactionCommand",
-    "original": "        /\\ auditRolledBackCount' = IF ~committed THEN auditRolledBackCount ELSE auditRolledBackCount",
-    "replacement": "        /\\ auditRolledBackCount' = IF ~committed /\\ auditRolledBackCount < 2 THEN auditRolledBackCount + 1 ELSE auditRolledBackCount",
-    "defect": "Emitting an audit-band row when the producing transaction rolls back violates AuditAfterCommitOnly.",
+    "file": "formal/ci-oxlint-hooks/OxlintHooks.tla",
+    "action": "RejectIncompleteToolchain",
+    "original": "  /\\ admitted' = FALSE",
+    "replacement": "  /\\ admitted' = TRUE",
+    "defect": "Admitting an incomplete Oxlint or Lefthook configuration violates AdmittedSingleLinterAndFormatter and AdmittedNestedAndHooksParity.",
     "expect": {
       "kind": "invariant",
-      "name": "AuditAfterCommitOnly"
+      "name": "AdmittedSingleLinterAndFormatter"
     }
   },
   "limits": [
-    "Finite safety model verifies commit-only audit emission, single joined event per Transaction per command, lockable-column catalogue membership, pre-state undo accuracy, and event/activity-type catalogue gate soundness.",
-    "Live PostgreSQL 17 transaction rollback, activities RLS and dedup constraints, and full oxc-parser AST scanning of apps/ and packages/ are verified directly by bun test."
+    "Finite model verifies toolchain and hook configuration invariants; runtime Oxlint, Bun fmt, and Lefthook checks execute on every commit and CI run."
   ]
 }

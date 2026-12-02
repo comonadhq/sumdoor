@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+
 import { checkCitations, checkHeaders, checkIndex, checkLanded } from "./docs-check/adr";
 import { checkAgentsMd, type Link } from "./docs-check/agents-md";
 import { checkBriefShape, checkBriefsProgramme, checkDepsSymmetry } from "./docs-check/briefs";
@@ -13,16 +14,16 @@ import {
 } from "./docs-check/events-catalogued";
 import {
   checkForbiddenWords,
-  FIXTURES,
   findAliases,
-  GLOSSARY,
+  FIXTURES,
   git,
+  GLOSSARY,
   isCopy,
   listScannedFiles,
   parseRules,
   type Rule,
-  SELF,
   scanTenantAlias,
+  SELF,
   skipped,
 } from "./docs-check/forbidden-words";
 import { checkLaneRanges } from "./docs-check/lane-ranges";

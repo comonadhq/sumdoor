@@ -1,4 +1,5 @@
 import type {} from "use-intl/core";
+
 import type { Messages } from "./namespaces";
 
 declare module "use-intl/core" {

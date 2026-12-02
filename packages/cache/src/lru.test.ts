@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import { createLruCache } from "./lru";
 
 function clock(start = 1_000) {

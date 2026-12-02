@@ -1,9 +1,11 @@
 import { createHash } from "node:crypto";
+
 import { type Cache, createLruCache, LOOKUP_MAX_ENTRIES, LOOKUP_TTL_MS } from "@sumdoor/cache";
 import type { Database } from "@sumdoor/db";
 import { sql } from "drizzle-orm";
-import { createRemoteJWKSet, errors, type JWTVerifyGetKey, jwtVerify } from "jose";
+import { createRemoteJWKSet, errors, jwtVerify, type JWTVerifyGetKey } from "jose";
 import { z } from "zod";
+
 import { asService } from "./roles";
 
 type SpaceScoped = { readonly userId: string; readonly spaceId: string };

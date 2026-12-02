@@ -1,40 +1,90 @@
-# Bootstrap gate (B01/S1). B03/S3 rewrites it into plan → static → test → check.
-# TODO(B03/S3): keep the `test inventory` and `build` steps, which B03's contract row does not list (#242).
-# A rewritten `test inventory` is accepted on three planted controls: green on the real tree; red, naming
-# the file, on a tracked `x.test.ts` at the repository root; red when `apps/api` has no `test` script.
-# The job name `check` is what branch protection reads, and from B03/S5 safe-merge.sh.
 name: check
 
 on:
   pull_request:
+  merge_group:
   push:
     branches: [main]
 
 concurrency:
-  group: check-${{ github.ref }}
-  cancel-in-progress: true
+  group: check-${{ github.event_name == 'merge_group' && github.event.merge_group.head_ref || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
 env:
   TURBO_TELEMETRY_DISABLED: "1"
+  TURBO_CACHE_DIR: ".turbo/cache"
+  TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
+  TURBO_TEAM: ${{ secrets.TURBO_TEAM }}
   NEXT_TELEMETRY_DISABLED: "1"
   STORYBOOK_DISABLE_TELEMETRY: "1"
 
 jobs:
-  check:
+  plan:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 5
+    outputs:
+      mode: ${{ steps.select.outputs.mode }}
+      run_unit: ${{ steps.select.outputs.run_unit }}
+      run_db: ${{ steps.select.outputs.run_db }}
+      run_db_integrity: ${{ steps.select.outputs.run_db_integrity }}
+      unit_shard_count: ${{ steps.select.outputs.unit_shard_count }}
+      db_shard_count: ${{ steps.select.outputs.db_shard_count }}
+      unit_shards: ${{ steps.select.outputs.unit_shards }}
+      db_shards: ${{ steps.select.outputs.db_shards }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          filter: blob:none
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
-      - run: bun install --frozen-lockfile
-      # Each gate runs even when an earlier one failed: a skipped gate is not a green one (AGENTS.md §9).
+      - name: restore test timings cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/ci/test-timings.json
+          key: test-timings-v1-${{ github.sha }}
+          restore-keys: |
+            test-timings-v1-
+      - name: select affected tests
+        id: select
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_BEFORE: ${{ github.event.merge_group.base_sha || github.event.before || '' }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/test-plan"
+          if [ -f .cache/ci/test-timings.json ]; then
+            cp .cache/ci/test-timings.json "$RUNNER_TEMP/test-plan/test-timings.json"
+          else
+            cp tooling/ci/test-timings.json "$RUNNER_TEMP/test-plan/test-timings.json"
+          fi
+          bun tooling/ci/select-affected.ts \
+            --event "$EVENT_NAME" \
+            --before "$EVENT_BEFORE" \
+            --output "$RUNNER_TEMP/test-plan/plan.json"
+      - name: upload test plan
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-plan
+          path: ${{ runner.temp }}/test-plan
+          retention-days: 1
+
+  static:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - uses: ./.github/actions/setup
+        with:
+          save-deps: "true"
+          cache-turbo: "true"
+          turbo-scope: "static"
       - name: typecheck
         if: ${{ !cancelled() }}
         run: bun run typecheck
@@ -44,10 +94,6 @@ jobs:
       - name: lint
         if: ${{ !cancelled() }}
         run: bun run lint
-      # `turbo test` exits 0 having run no task when no package declares a `test` script, and it never
-      # runs a test file outside a package that does, so a run of nothing, or a tracked test file no task
-      # runs, fails here instead of reading green. Each package's own `test` script is read, not turbo's
-      # placeholder for a missing one. `*.spec.*` is left to the e2e shards (B04/S4b), `*.test.sql` to pgTAP.
       - name: test inventory
         if: ${{ !cancelled() }}
         run: |
@@ -77,62 +123,139 @@ jobs:
             fi
           done < "$RUNNER_TEMP/test-files"
           exit "$status"
-      # A Server Component importing a client-only API, or a chart in a server file, fails only here.
+      - name: shard completeness
+        if: ${{ !cancelled() }}
+        run: bun tooling/ci/shard-tests.ts --check-completeness --unit-shards 3 --db-shards 4
+      - name: parity:doors
+        if: ${{ !cancelled() }}
+        run: bun run parity:doors
+
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - uses: ./.github/actions/setup
+        with:
+          cache-turbo: "true"
+          cache-next: "true"
+          turbo-scope: "build"
       - name: build
         if: ${{ !cancelled() }}
         run: bun run build
       - name: storybook
         if: ${{ !cancelled() }}
         run: bun run storybook:build
-      # Database gates (B02/S1): Postgres only, from the migrations and seed; B03/S3 moves this into
-      # the `test` job of the rewritten workflow. The database comes up before `bun run test`, whose
-      # packages/db round-trips and schema:drift legs (B02/S4) run against it.
-      - uses: supabase/setup-cli@45a513f8c64c0bc8e0e3dfe572b5c95be85f6359 # v3.0.1
-        if: ${{ !cancelled() }}
+
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: [plan]
+    if: ${{ !cancelled() && needs.plan.outputs.run_unit == 'true' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJson(needs.plan.outputs.unit_shards) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          version: 2.117.0
-      # supabase/setup-cli runs its own setup-bun from its `.bun-version` (1.3.10 at this pin) over the
-      # runner's bun, and that bun cannot read this repository's bun.lock (`Unknown lockfile version`).
-      # `bun run test` now follows it, so the bun package.json pins is set up again first.
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        if: ${{ !cancelled() }}
+          fetch-depth: 0
+          filter: blob:none
+      - uses: ./.github/actions/setup
+      - name: download test plan
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          bun-version-file: package.json
-      - name: supabase db start
+          name: test-plan
+          path: ${{ runner.temp }}/test-plan
+      - name: cache licenses tarball metadata
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules/.cache/sumdoor-licenses
+          key: licenses-tarballs-v1-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            licenses-tarballs-v1-${{ runner.os }}-
+      - name: unit test shard
         if: ${{ !cancelled() }}
-        working-directory: packages/supabase
-        run: supabase db start
-      # A fresh runner initialises from the migrations; the reset proves they also replay with the seed.
-      - name: supabase db reset
+        run: >-
+          bun tooling/ci/shard-tests.ts --run --pool unit
+          --shard "${{ matrix.shard }}/${{ needs.plan.outputs.unit_shard_count }}"
+          --plan "$RUNNER_TEMP/test-plan/plan.json"
+          --timings "$RUNNER_TEMP/test-plan/test-timings.json"
+          --report-out "$RUNNER_TEMP/shard-unit-${{ matrix.shard }}.json"
+      - name: upload shard report
         if: ${{ !cancelled() }}
-        working-directory: packages/supabase
-        run: supabase db reset
-      - name: test
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: shard-report-unit-${{ matrix.shard }}
+          path: ${{ runner.temp }}/shard-unit-${{ matrix.shard }}.json
+          retention-days: 1
+
+  db-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: [plan]
+    if: ${{ !cancelled() && needs.plan.outputs.run_db == 'true' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJson(needs.plan.outputs.db_shards) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - uses: ./.github/actions/setup
+      - name: download test plan
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: test-plan
+          path: ${{ runner.temp }}/test-plan
+      - uses: ./.github/actions/setup-supabase
+        with:
+          run-reset: "false"
+      - name: db test shard
         if: ${{ !cancelled() }}
-        run: bun run test
-      - name: parity:doors
+        run: >-
+          bun tooling/ci/shard-tests.ts --run --pool db
+          --shard "${{ matrix.shard }}/${{ needs.plan.outputs.db_shard_count }}"
+          --plan "$RUNNER_TEMP/test-plan/plan.json"
+          --timings "$RUNNER_TEMP/test-plan/test-timings.json"
+          --report-out "$RUNNER_TEMP/shard-db-${{ matrix.shard }}.json"
+      - name: upload shard report
         if: ${{ !cancelled() }}
-        run: bun run parity:doors
-      - name: contract
-        if: ${{ !cancelled() }}
-        run: bun test tooling/contract/mcp-handshake.test.ts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: shard-report-db-${{ matrix.shard }}
+          path: ${{ runner.temp }}/shard-db-${{ matrix.shard }}.json
+          retention-days: 1
+
+  db-integrity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: [plan]
+    if: ${{ !cancelled() && needs.plan.outputs.run_db_integrity == 'true' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/setup-supabase
       - name: runtime roles switch as designed
         if: ${{ !cancelled() }}
         run: |
           psql "postgresql://sumdoor_api:sumdoor_api@127.0.0.1:54822/postgres" -v ON_ERROR_STOP=1 \
             -c 'begin; set local role authenticated; commit;' \
             -c 'begin; set local role sumdoor_service; commit;'
-          # sumdoor_jobs must log in, then be refused the switch with exactly that error: any other failure
-          # (a bad password, a missing role, no server) is red, not a refusal.
           jobs="postgresql://sumdoor_jobs:sumdoor_jobs@127.0.0.1:54822/postgres"
           psql "$jobs" -v ON_ERROR_STOP=1 -c 'select 1' >/dev/null
           if out=$(psql "$jobs" -v ON_ERROR_STOP=1 -c 'set role sumdoor_service' 2>&1); then
             echo "sumdoor_jobs must not reach sumdoor_service"; exit 1
           fi
           grep -q 'permission denied to set role "sumdoor_service"' <<<"$out" || { echo "sumdoor_jobs: unexpected failure: $out"; exit 1; }
-      # B02/S2 Gate, "seed.sql idempotent twice": the reset above ran the seed once; a second run must
-      # leave every auth user, identity, `users` row and Space as it was, `updated_at` aside, which the
-      # replayed UPDATE re-stamps. seed.test.sql, in the next step, reads what the seed wrote.
       - name: seed replays unchanged
         if: ${{ !cancelled() }}
         working-directory: packages/supabase
@@ -156,7 +279,148 @@ jobs:
           if [ -z "$before" ] || [ "$before" != "$after" ]; then
             echo "seed.sql changed rows on its second run"; exit 1
           fi
-      - name: supabase test db
+      - name: pgTAP
         if: ${{ !cancelled() }}
-        working-directory: packages/supabase
-        run: supabase test db
+        run: bun tooling/pg-tap.ts
+
+  budget-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: [plan, static, build, unit, db-test, db-integrity]
+    if: ${{ !failure() && !cancelled() }}
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - name: enforce CI duration budgets
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          PLAN_MODE: ${{ needs.plan.outputs.mode }}
+        run: >-
+          bun tooling/ci/check-budgets.ts
+          --repo "$REPO"
+          --run-id "$RUN_ID"
+          --attempt "$RUN_ATTEMPT"
+          --mode "$PLAN_MODE"
+
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: [plan, static, build, unit, db-test, db-integrity, budget-check]
+    if: ${{ always() && !cancelled() }}
+    steps:
+      - name: verify required jobs
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          NEEDS_JSON: ${{ toJSON(needs) }}
+          PLAN_MODE: ${{ needs.plan.outputs.mode }}
+          RUN_UNIT: ${{ needs.plan.outputs.run_unit }}
+          RUN_DB: ${{ needs.plan.outputs.run_db }}
+          RUN_DB_INTEGRITY: ${{ needs.plan.outputs.run_db_integrity }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" != "pull_request" ] && [ "$PLAN_MODE" != "full" ]; then
+            echo "::error::non-pull_request event $EVENT_NAME requires full mode (got ${PLAN_MODE:-empty})"
+            exit 1
+          fi
+          check_job() {
+            local name="$1"
+            local required="$2"
+            local res
+            res=$(jq -r --arg n "$name" '.[$n].result // "missing"' <<<"$NEEDS_JSON")
+            if [ "$required" = "true" ]; then
+              if [ "$res" != "success" ]; then
+                echo "::error::Required job $name did not succeed: $res"
+                return 1
+              fi
+            else
+              if [ "$EVENT_NAME" != "pull_request" ] || [ "$PLAN_MODE" != "affected" ]; then
+                echo "::error::Job $name cannot be skipped outside affected pull_request mode"
+                return 1
+              fi
+              if [ "$res" != "skipped" ] && [ "$res" != "success" ]; then
+                echo "::error::Job $name failed unexpectedly: $res"
+                return 1
+              fi
+            fi
+          }
+          failed=0
+          check_job plan true || failed=1
+          check_job static true || failed=1
+          check_job build true || failed=1
+          check_job unit "${RUN_UNIT:-true}" || failed=1
+          check_job db-test "${RUN_DB:-true}" || failed=1
+          check_job db-integrity "${RUN_DB_INTEGRITY:-true}" || failed=1
+          if [ "$failed" -eq 0 ]; then
+            check_job budget-check true || failed=1
+          fi
+          if [ "$failed" -ne 0 ]; then
+            exit 1
+          fi
+          echo "All required jobs passed (mode=$PLAN_MODE)."
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - name: download test plan
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: test-plan
+          path: ${{ runner.temp }}/test-plan
+      - name: download shard reports
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: shard-report-*
+          path: ${{ runner.temp }}/shard-reports
+      - name: verify every planned test file ran
+        run: >-
+          bun tooling/ci/shard-tests.ts
+          --verify-executed "$RUNNER_TEMP/shard-reports"
+          --plan "$RUNNER_TEMP/test-plan/plan.json"
+
+  update-timings:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: [check]
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - name: download test plan
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: test-plan
+          path: ${{ runner.temp }}/test-plan
+      - name: download shard reports
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: shard-report-*
+          path: ${{ runner.temp }}/shard-reports
+      - name: merge running average timings
+        run: |
+          mkdir -p .cache/ci
+          cp "$RUNNER_TEMP/test-plan/test-timings.json" .cache/ci/test-timings.json
+          bun tooling/ci/shard-tests.ts --merge-reports "$RUNNER_TEMP/shard-reports" --timings .cache/ci/test-timings.json --write
+      - name: save updated timings cache
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/ci/test-timings.json
+          key: test-timings-v1-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}

@@ -1,4 +1,5 @@
 import type { McpServer } from "@modelcontextprotocol/server";
+
 import { descriptorInputSchema, type McpDescriptor } from "./descriptors";
 
 export type McpPrincipal =

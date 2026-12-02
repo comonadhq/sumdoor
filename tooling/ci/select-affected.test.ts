@@ -1,0 +1,364 @@
+import { describe, expect, test } from "bun:test";
+import { existsSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+
+import {
+  buildLocalRunCommands,
+  buildReverseImportGraph,
+  buildTestPlan,
+  DEFAULT_FULL_RUN_INPUTS_PATH,
+  discoverTrackedFiles,
+  discoverWorkspacePackages,
+  isSourceFile,
+  parseFullRunInputs,
+  parseNameStatusZ,
+  parsePorcelainStatusZ,
+  REPO_INVARIANT_TESTS,
+  runLocalAffectedTests,
+  selectAffectedTests,
+} from "./select-affected";
+import { classifyPool, discoverRunnableTestFiles, ROOT } from "./shard-tests";
+
+const WORKSPACES = [
+  { name: "@sumdoor/cache", dir: "packages/cache" },
+  { name: "@sumdoor/api", dir: "apps/api" },
+  { name: "@sumdoor/health", dir: "packages/health" },
+  { name: "@sumdoor/tooling", dir: "tooling" },
+] as const;
+
+const FILES: Record<string, string> = {
+  "packages/cache/src/lru.ts": "export const lru = () => 1;\n",
+  "packages/cache/src/index.ts": 'export * from "./lru";\n',
+  "packages/cache/src/lru.test.ts": 'import { lru } from "./lru";\n',
+  "packages/health/src/probes.ts": "export const probe = () => true;\n",
+  "packages/health/src/index.ts": 'export * from "./probes";\n',
+  "packages/health/src/probes.test.ts": 'import { probe } from "./probes";\n',
+  "packages/health/src/untested.ts": "export const orphan = () => 42;\n",
+  "apps/api/src/routes/health.ts": 'import { probe } from "@sumdoor/health";\n',
+  "apps/api/src/routes/health.test.ts": 'import "./health";\n',
+  "tooling/boundaries.test.ts": "export {};\n",
+  "tooling/lint/copy-literals.test.ts": "export {};\n",
+  "tooling/docs-check.test.ts": "export {};\n",
+  "tooling/never-name.test.ts": "export {};\n",
+  "tooling/never-build.test.ts": "export {};\n",
+  "tooling/conflict-markers.test.ts": "export {};\n",
+};
+
+const FIXTURE_INVARIANTS = [
+  "tooling/boundaries.test.ts",
+  "tooling/conflict-markers.test.ts",
+  "tooling/docs-check.test.ts",
+  "tooling/lint/copy-literals.test.ts",
+  "tooling/never-build.test.ts",
+  "tooling/never-name.test.ts",
+];
+
+const ALL_TESTS = Object.keys(FILES).filter((f) => f.endsWith(".test.ts"));
+const FULL_GLOBS = parseFullRunInputs(
+  readFileSync(resolve(ROOT, DEFAULT_FULL_RUN_INPUTS_PATH), "utf8"),
+).globs;
+
+const GRAPH = buildReverseImportGraph(Object.keys(FILES), (file) => FILES[file] ?? "", WORKSPACES);
+
+describe("affected test selection", () => {
+  test("[control:CI-AFFECTED-FULL] merge_group, push to main, and full-run-inputs always select the full suite", () => {
+    for (const event of ["merge_group", "push"]) {
+      const verdict = selectAffectedTests({
+        event,
+        changedFiles: ["packages/cache/src/lru.ts"],
+        allTestFiles: ALL_TESTS,
+        fullRunGlobs: FULL_GLOBS,
+        reverseGraph: GRAPH,
+        workspacePackages: WORKSPACES,
+      });
+      expect(verdict.mode).toBe("full");
+      if (verdict.mode === "full") {
+        expect(verdict.runDbIntegrity).toBe(true);
+        expect(verdict.unitFiles.length + verdict.dbFiles.length).toBe(ALL_TESTS.length);
+      }
+    }
+
+    for (const fullFile of [
+      "bun.lock",
+      "package.json",
+      "packages/supabase/supabase/migrations/20261201_x.sql",
+      "packages/db/src/schema/accounts.ts",
+      ".github/workflows/check.yml",
+      "tooling/ci/select-affected.ts",
+    ]) {
+      const verdict = selectAffectedTests({
+        event: "pull_request",
+        changedFiles: [fullFile],
+        allTestFiles: ALL_TESTS,
+        fullRunGlobs: FULL_GLOBS,
+        reverseGraph: GRAPH,
+        workspacePackages: WORKSPACES,
+      });
+      expect(verdict.mode).toBe("full");
+    }
+  });
+
+  test("[control:CI-AFFECTED-GRAPH] selects direct and transitive workspace importers on pull_request and skips DB when unaffected", () => {
+    const unitOnly = selectAffectedTests({
+      event: "pull_request",
+      changedFiles: ["packages/cache/src/lru.ts"],
+      allTestFiles: ALL_TESTS,
+      fullRunGlobs: FULL_GLOBS,
+      reverseGraph: GRAPH,
+      workspacePackages: WORKSPACES,
+    });
+    expect(unitOnly).toEqual({
+      mode: "affected",
+      reason: expect.any(String),
+      unitFiles: ["packages/cache/src/lru.test.ts", ...FIXTURE_INVARIANTS].sort(),
+      dbFiles: [],
+      runDbIntegrity: false,
+    });
+    if (unitOnly.mode === "affected") {
+      const plan = buildTestPlan(unitOnly);
+      expect(plan.unitShardCount).toBe(3);
+      expect(plan.dbShardCount).toBe(0);
+    }
+
+    const crossPkg = selectAffectedTests({
+      event: "pull_request",
+      changedFiles: ["packages/health/src/probes.ts"],
+      allTestFiles: ALL_TESTS,
+      fullRunGlobs: FULL_GLOBS,
+      reverseGraph: GRAPH,
+      workspacePackages: WORKSPACES,
+    });
+    expect(crossPkg).toEqual({
+      mode: "affected",
+      reason: expect.any(String),
+      unitFiles: ["packages/health/src/probes.test.ts", ...FIXTURE_INVARIANTS].sort(),
+      dbFiles: ["apps/api/src/routes/health.test.ts"],
+      runDbIntegrity: true,
+    });
+
+    const realTests = new Set(discoverRunnableTestFiles(ROOT));
+    for (const inv of REPO_INVARIANT_TESTS) {
+      expect(realTests.has(inv), `${inv} exists in repo test inventory`).toBe(true);
+      expect(classifyPool(inv), `${inv} runs in unit pool`).toBe("unit");
+    }
+  });
+
+  test("[control:CI-AFFECTED-GUARD] fails closed when a changed source file selects zero tests (deliberate-miss proof)", () => {
+    const missed = selectAffectedTests({
+      event: "pull_request",
+      changedFiles: ["packages/health/src/untested.ts"],
+      allTestFiles: ALL_TESTS,
+      fullRunGlobs: FULL_GLOBS,
+      reverseGraph: GRAPH,
+      workspacePackages: WORKSPACES,
+    });
+    expect(missed).toEqual({
+      mode: "error",
+      reason:
+        "no-test-selected guard: changed source files selected 0 tests: packages/health/src/untested.ts",
+      uncoveredFiles: ["packages/health/src/untested.ts"],
+    });
+  });
+
+  test("maps docs changes to doc invariant tests without running DB shards", () => {
+    const docsOnly = selectAffectedTests({
+      event: "pull_request",
+      changedFiles: ["docs/RUNBOOK.md"],
+      allTestFiles: ALL_TESTS,
+      fullRunGlobs: FULL_GLOBS,
+      reverseGraph: GRAPH,
+      workspacePackages: WORKSPACES,
+    });
+    expect(docsOnly).toEqual({
+      mode: "affected",
+      reason: expect.any(String),
+      unitFiles: [...FIXTURE_INVARIANTS].sort(),
+      dbFiles: [],
+      runDbIntegrity: false,
+    });
+  });
+
+  test("falls back to full suite when source or test files are deleted, and keeps affected mode for deleted docs", () => {
+    const parsedDiff = parseNameStatusZ(
+      "D\0packages/health/src/deleted.ts\0M\0packages/cache/src/lru.ts\0",
+    );
+    expect(parsedDiff).toEqual({
+      changedFiles: ["packages/cache/src/lru.ts"],
+      deletedFiles: ["packages/health/src/deleted.ts"],
+    });
+
+    const parsedStatus = parsePorcelainStatusZ(
+      "R  packages/health/src/new.ts\0packages/health/src/old.ts\0 D docs/old.md\0",
+    );
+    expect(parsedStatus).toEqual({
+      changedFiles: ["packages/health/src/new.ts"],
+      deletedFiles: ["packages/health/src/old.ts", "docs/old.md"],
+    });
+
+    const deletedSource = selectAffectedTests({
+      event: "pull_request",
+      changedFiles: parsedDiff.changedFiles,
+      deletedFiles: parsedDiff.deletedFiles,
+      allTestFiles: ALL_TESTS,
+      fullRunGlobs: FULL_GLOBS,
+      reverseGraph: GRAPH,
+      workspacePackages: WORKSPACES,
+    });
+    expect(deletedSource.mode).toBe("full");
+    if (deletedSource.mode === "full") {
+      expect(deletedSource.runDbIntegrity).toBe(true);
+      expect(deletedSource.reason).toContain("packages/health/src/deleted.ts");
+    }
+
+    const deletedDoc = selectAffectedTests({
+      event: "pull_request",
+      changedFiles: [],
+      deletedFiles: ["docs/old.md"],
+      allTestFiles: ALL_TESTS,
+      fullRunGlobs: FULL_GLOBS,
+      reverseGraph: GRAPH,
+      workspacePackages: WORKSPACES,
+    });
+    expect(deletedDoc).toEqual({
+      mode: "affected",
+      reason: expect.any(String),
+      unitFiles: [...FIXTURE_INVARIANTS].sort(),
+      dbFiles: [],
+      runDbIntegrity: false,
+    });
+  });
+
+  test("maps Fumadocs MDX and every tracked source file in the repository without failing the coverage guard", () => {
+    const tracked = discoverTrackedFiles(ROOT);
+    const workspacePackages = discoverWorkspacePackages(ROOT);
+    const allTestFiles = discoverRunnableTestFiles(ROOT);
+    const reverseGraph = buildReverseImportGraph(
+      tracked,
+      (file) => (existsSync(join(ROOT, file)) ? readFileSync(join(ROOT, file), "utf8") : ""),
+      workspacePackages,
+    );
+
+    const mdxVerdict = selectAffectedTests({
+      event: "pull_request",
+      changedFiles: ["apps/docs/content/docs/getting-started.mdx"],
+      allTestFiles,
+      fullRunGlobs: FULL_GLOBS,
+      reverseGraph,
+      workspacePackages,
+    });
+    expect(mdxVerdict.mode).toBe("affected");
+    if (mdxVerdict.mode === "affected") {
+      expect(mdxVerdict.unitFiles).toContain("apps/docs/src/lib/origins.test.ts");
+      expect(mdxVerdict.unitFiles).toContain("tooling/docs-check.test.ts");
+      expect(mdxVerdict.dbFiles).toEqual([]);
+      expect(mdxVerdict.runDbIntegrity).toBe(false);
+    }
+
+    const uncovered: string[] = [];
+    for (const file of tracked) {
+      if (!isSourceFile(file)) continue;
+      const verdict = selectAffectedTests({
+        event: "pull_request",
+        changedFiles: [file],
+        allTestFiles,
+        fullRunGlobs: FULL_GLOBS,
+        reverseGraph,
+        workspacePackages,
+      });
+      if (verdict.mode === "error") uncovered.push(file);
+    }
+    expect(uncovered).toEqual([]);
+  });
+
+  test("groups --run-local test execution into each owning workspace so package bunfig preloads apply", () => {
+    const workspaceDirs = discoverWorkspacePackages(ROOT).map((pkg) => pkg.dir);
+    const dashboardTest = "apps/dashboard/src/app/[locale]/layout.test.ts";
+    const commands = buildLocalRunCommands(
+      ROOT,
+      [dashboardTest, "tooling/boundaries.test.ts"],
+      workspaceDirs,
+    );
+    expect(commands).toEqual([
+      {
+        cwd: resolve(ROOT, "apps/dashboard"),
+        workspaceDir: "apps/dashboard",
+        args: ["test", "./src/app/[locale]/layout.test.ts"],
+      },
+      {
+        cwd: resolve(ROOT, "tooling"),
+        workspaceDir: "tooling",
+        args: ["test", "./boundaries.test.ts"],
+      },
+    ]);
+    expect(runLocalAffectedTests(ROOT, [dashboardTest], workspaceDirs)).toBe(0);
+  });
+
+  test("maps Fly manifests and filesystem-read snapshots/configs to their owning tests", () => {
+    const tracked = discoverTrackedFiles(ROOT);
+    const workspacePackages = discoverWorkspacePackages(ROOT);
+    const allTestFiles = discoverRunnableTestFiles(ROOT);
+    const reverseGraph = buildReverseImportGraph(
+      tracked,
+      (file) => (existsSync(join(ROOT, file)) ? readFileSync(join(ROOT, file), "utf8") : ""),
+      workspacePackages,
+    );
+
+    for (const flyManifest of ["apps/api/fly.toml", "apps/api/fly.preview.toml"]) {
+      const verdict = selectAffectedTests({
+        event: "pull_request",
+        changedFiles: [flyManifest],
+        allTestFiles,
+        fullRunGlobs: FULL_GLOBS,
+        reverseGraph,
+        workspacePackages,
+      });
+      expect(verdict.mode).toBe("affected");
+      if (verdict.mode === "affected") {
+        expect(verdict.dbFiles).toContain("apps/api/src/__tests__/logger-redaction.test.ts");
+        expect(verdict.unitFiles).toContain("tooling/scripts/production-migrate.test.ts");
+      }
+    }
+
+    const dockerVerdict = selectAffectedTests({
+      event: "pull_request",
+      changedFiles: ["apps/api/Dockerfile"],
+      allTestFiles,
+      fullRunGlobs: FULL_GLOBS,
+      reverseGraph,
+      workspacePackages,
+    });
+    expect(dockerVerdict.mode).toBe("affected");
+    if (dockerVerdict.mode === "affected") {
+      expect(dockerVerdict.unitFiles).toContain("tooling/ci/deploy-filters.test.ts");
+    }
+
+    const certVerdict = selectAffectedTests({
+      event: "pull_request",
+      changedFiles: ["packages/db/certs/supabase-prod-ca-2021.crt"],
+      allTestFiles,
+      fullRunGlobs: FULL_GLOBS,
+      reverseGraph,
+      workspacePackages,
+    });
+    expect(certVerdict.mode).toBe("affected");
+    if (certVerdict.mode === "affected") {
+      expect(certVerdict.dbFiles).toContain("packages/db/src/client.test.ts");
+    }
+
+    const wildcardFiles: Record<string, string> = {
+      "packages/widgets/src/chart/chart.ts": "export const c = 1;\n",
+      "apps/api/src/use.test.ts": 'import "@sumdoor/widgets/chart";\n',
+    };
+    const wildcardGraph = buildReverseImportGraph(
+      Object.keys(wildcardFiles),
+      (file) => wildcardFiles[file] ?? "",
+      [
+        { name: "@sumdoor/widgets", dir: "packages/widgets", exports: { "./*": "./src/*/*.ts" } },
+        { name: "@sumdoor/api", dir: "apps/api" },
+      ],
+    );
+    expect(wildcardGraph.get("packages/widgets/src/chart/chart.ts")).toEqual(
+      new Set(["apps/api/src/use.test.ts"]),
+    );
+  });
+});

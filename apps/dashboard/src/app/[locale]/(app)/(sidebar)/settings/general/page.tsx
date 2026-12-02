@@ -1,4 +1,5 @@
 import { getLocale } from "next-intl/server";
+
 import { SettingsGeneralForm } from "../../../../../../components/settings/general-form";
 import {
   formatCountryOptions,

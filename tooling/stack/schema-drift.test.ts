@@ -1,12 +1,11 @@
-// schema:drift (ADR 0003 D5; B02/S4 gate): both checks are zero on the real tree, and each turns red
-// on planted controls built at runtime.
+// schema:drift (ADR 0003 D5; B02/S4 gate): check 1 CLI lifecycle and scope controls plus check 2
+// pull and planted controls. Check 1 shadow-DB declarative runs live in schema-drift-declarative-*.test.ts.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import {
   chmodSync,
   cpSync,
   existsSync,
   mkdirSync,
-  mkdtempSync,
   readdirSync,
   readFileSync,
   renameSync,
@@ -15,6 +14,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
+
 import {
   ABSOLUTE_IMPORTS,
   type ColumnModel,
@@ -23,8 +23,8 @@ import {
   type FileFor,
   localDbUrl,
   migrationsOutOfStep,
-  REPO_ROOT,
   recordOf,
+  REPO_ROOT,
   SCHEMA_DIR,
   SUPABASE_DIR,
   type TableModel,
@@ -34,10 +34,10 @@ import {
 import {
   committedModel,
   comparedSchemas,
+  declarativeCheck,
   DECLARED_SCHEMAS,
   DEFAULT_DECLARATIVE_KILL_GRACE_MS,
   DEFAULT_DECLARATIVE_TIMEOUT_MS,
-  declarativeCheck,
   diffModels,
   formatDeclarativeFailure,
   MAX_DECLARATIVE_TIMER_MS,
@@ -46,547 +46,31 @@ import {
   PRELUDE_MIGRATIONS,
   preludeOutOfOrder,
   pullCheck,
-  SCRATCH_ENTRIES,
   splitStatements,
   UNSEEN_SCHEMAS,
   validateDeclarativeTimings,
 } from "./schema-drift";
+import {
+  createScratchTracker,
+  DECLARATIVE_TEST_TIMEOUT_MS,
+  LATE,
+  LATE_HEADER,
+  MAX_CONCURRENT_CLI,
+  settle,
+  SLOW,
+} from "./schema-drift.fixture";
 
-// The Gate's planted type, as the `alter table` that plants it spells it. Drizzle's getSQLType()
-// prints it back as `numeric(10, 2)`, the spelling the expected messages below carry.
 const DECIMAL_MONEY = "numeric(10,2)";
-const SLOW = 300_000;
-// Source: formal/schema-drift-lifecycle/contract.md
-const DECLARATIVE_TEST_TIMEOUT_MS = 90_000;
-const MAX_CONCURRENT_CLI = 1;
+const tracker = createScratchTracker();
+const { dirs, scratch, supabaseCopy } = tracker;
+afterAll(() => tracker.cleanup());
 
-const dirs: string[] = [];
-const scratch = (prefix: string) => {
-  const dir = mkdtempSync(join(tmpdir(), prefix));
-  dirs.push(dir);
-  return dir;
-};
-afterAll(() => {
-  for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
-});
-
-const supabaseCopy = (prefix: string) => {
-  const copy = scratch(prefix);
-  for (const entry of SCRATCH_ENTRIES) {
-    cpSync(join(SUPABASE_DIR, entry), join(copy, entry), { recursive: true });
-  }
-  return copy;
-};
 const migrationFiles = (dir = SUPABASE_DIR) =>
   readdirSync(join(dir, "migrations"))
     .filter((f) => f.endsWith(".sql"))
     .sort();
-const LATE = "20261009120000";
-const LATE_HEADER = "-- stack lane: ops\n-- Context: Platform · Block: B02/S4 · Band: 00–09\n";
-
-/** Rewrites one file of a copy; the rewrite must change it, so a planted control never matches nothing. */
-function plant(copy: string, file: string, rewrite: (sql: string) => string): void {
-  const path = join(copy, file);
-  const before = existsSync(path) ? readFileSync(path, "utf8") : "";
-  const after = rewrite(before);
-  if (after === before) throw new Error(`planted: ${file} unchanged`);
-  writeFileSync(path, after);
-}
-const swap = (from: string, to: string) => (sql: string) => sql.replace(from, to);
-const drop = (from: string) => swap(from, "");
-
-// Serialize CLI runs so concurrent shadow stacks do not contend on one Docker host.
-let running = 0;
-const waiting: (() => void)[] = [];
-async function limited<T>(run: () => Promise<T>): Promise<T> {
-  if (running >= MAX_CONCURRENT_CLI) {
-    await new Promise<void>((resolve) => waiting.push(resolve));
-  } else {
-    running += 1;
-  }
-  try {
-    return await run();
-  } finally {
-    const next = waiting.shift();
-    if (next !== undefined) next();
-    else running -= 1;
-  }
-}
-const settle = async <T>(run: () => Promise<T>): Promise<{ value?: T; error?: string }> => {
-  try {
-    return { value: await limited(run) };
-  } catch (e) {
-    return { error: e instanceof Error ? e.message : String(e) };
-  }
-};
-
-// ── Check 1: what it sees ──────────────────────────────────────────────────────────────────────────
-// One difference per kind, written once and planted on either side: each migration holds its schema
-// file's statements one for one (tooling/supabase-layout.test.ts), so the same text is in both. The
-// `statement` pattern names the object the difference is on and matches the statement whichever way
-// it points (schemas/ ahead of the migrations, or behind).
-
-type Plant = {
-  kind: string;
-  schema: string;
-  migration: string;
-  rewrite: (sql: string) => string;
-  statement: RegExp;
-};
-
-const USERS_SPACES = "20261009100400_users_spaces.sql";
-const PLATFORM = "20261009100700_private_platform.sql";
-const HELPERS = "20261009100500_private_helpers.sql";
-const REALTIME = "20261009100900_realtime.sql";
-const CURRENCIES = "20261009100200_currencies.sql";
-
-const PLANTS: Plant[] = [
-  {
-    kind: "a column",
-    schema: "03_users.sql",
-    migration: USERS_SPACES,
-    rewrite: swap("  email text,\n", "  email text,\n  drift_planted text,\n"),
-    statement: /^ALTER TABLE "public"\."users"\s+(ADD|DROP) COLUMN "drift_planted"/,
-  },
-  {
-    kind: "a column's type",
-    schema: "04_spaces.sql",
-    migration: USERS_SPACES,
-    rewrite: swap("last_active_at date", "last_active_at timestamptz"),
-    statement:
-      /^ALTER TABLE "public"\."spaces"\s+ALTER COLUMN "last_active_at" (TYPE|DROP DEFAULT)/,
-  },
-  {
-    kind: "a column's nullability",
-    schema: "04_spaces.sql",
-    migration: USERS_SPACES,
-    rewrite: swap("  name text,\n  base_currency", "  name text not null,\n  base_currency"),
-    statement: /^ALTER TABLE "public"\."spaces"\s+ALTER COLUMN "name" (SET|DROP) NOT NULL$/,
-  },
-  {
-    kind: "a column default",
-    schema: "04_spaces.sql",
-    migration: USERS_SPACES,
-    rewrite: swap("plan text not null default 'beta'", "plan text not null default 'trial'"),
-    statement: /^ALTER TABLE "public"\."spaces"\s+ALTER COLUMN "plan" SET DEFAULT '(beta|trial)'/,
-  },
-  {
-    kind: "a CHECK's values",
-    schema: "04_spaces.sql",
-    migration: USERS_SPACES,
-    rewrite: swap("'comp', 'lapsed'))", "'comp', 'lapsed', 'gold'))"),
-    statement: /^ALTER TABLE "public"\."spaces"\s+(DROP|ADD) CONSTRAINT "spaces_plan_check"/,
-  },
-  {
-    kind: "a foreign key's delete rule",
-    schema: "04_spaces.sql",
-    migration: USERS_SPACES,
-    rewrite: swap(
-      "foreign key (owner_id) references public.users (id) on delete cascade",
-      "foreign key (owner_id) references public.users (id)",
-    ),
-    statement: /^ALTER TABLE "public"\."spaces"\s+(DROP|ADD) CONSTRAINT "spaces_owner_id_fkey"/,
-  },
-  {
-    kind: "a foreign key's target",
-    schema: "06_private_platform.sql",
-    migration: PLATFORM,
-    rewrite: swap(
-      "foreign key (updated_by) references public.users (id) on delete set null",
-      "foreign key (updated_by) references auth.users (id) on delete set null",
-    ),
-    statement:
-      /^ALTER TABLE "private"\."platform_settings"\s+(DROP|ADD) CONSTRAINT "platform_settings_updated_by_fkey"/,
-  },
-  {
-    kind: "a primary key",
-    schema: "06_private_platform.sql",
-    migration: PLATFORM,
-    rewrite: drop("  constraint platform_settings_pkey primary key (key),\n"),
-    statement:
-      /^ALTER TABLE "private"\."platform_settings"\s+(DROP|ADD) CONSTRAINT "platform_settings_pkey"/,
-  },
-  {
-    kind: "a unique constraint",
-    schema: "04_spaces.sql",
-    migration: USERS_SPACES,
-    rewrite: drop("  constraint spaces_inbox_slug_key unique (inbox_slug),\n"),
-    statement: /^ALTER TABLE "public"\."spaces"\s+(DROP|ADD) CONSTRAINT "spaces_inbox_slug_key"/,
-  },
-  {
-    kind: "an index",
-    schema: "07_private_credentials.sql",
-    migration: "20261009100800_private_credentials.sql",
-    rewrite: drop("create index api_keys_space_id_idx on private.api_keys (space_id);\n"),
-    statement:
-      /^(DROP INDEX "private"\."api_keys_space_id_idx"$|CREATE INDEX api_keys_space_id_idx )/,
-  },
-  {
-    kind: "ENABLE ROW LEVEL SECURITY",
-    schema: "02_currencies.sql",
-    migration: CURRENCIES,
-    rewrite: drop("alter table public.countries enable row level security;\n"),
-    statement: /^ALTER TABLE "public"\."countries"\s+(ENABLE|DISABLE) ROW LEVEL SECURITY$/,
-  },
-  {
-    kind: "FORCE ROW LEVEL SECURITY",
-    schema: "02_currencies.sql",
-    migration: CURRENCIES,
-    rewrite: drop("alter table public.currencies force row level security;\n"),
-    statement: /^ALTER TABLE "public"\."currencies"\s+(NO )?FORCE ROW LEVEL SECURITY$/,
-  },
-  {
-    kind: "a policy's USING",
-    schema: "03_users.sql",
-    migration: USERS_SPACES,
-    rewrite: (sql) =>
-      sql.replace(
-        /(create policy users_select_own on public\.users\n {2}for select to authenticated\n {2}using \()[^\n]*(\);)/,
-        "$1true$2",
-      ),
-    statement: /^(DROP|CREATE) POLICY "users_select_own" ON "public"\."users"/,
-  },
-  {
-    kind: "the policy on realtime.messages",
-    schema: "09_realtime.sql",
-    migration: REALTIME,
-    rewrite: swap("extension = 'broadcast'\n    and topic in", "topic in"),
-    statement: /^(DROP|CREATE) POLICY "space_topics_receive_own" ON "realtime"\."messages"/,
-  },
-  {
-    kind: "the events of the guard trigger of 06",
-    schema: "06_private_platform.sql",
-    migration: PLATFORM,
-    rewrite: swap(
-      "  before insert or update on private.platform_admin\n",
-      "  before insert or update or delete on private.platform_admin\n",
-    ),
-    statement:
-      /^(DROP TRIGGER "guard_platform_admin" ON "private"\."platform_admin"$|CREATE TRIGGER guard_platform_admin\s)/,
-  },
-  {
-    kind: "the append-only row trigger of 06",
-    schema: "06_private_platform.sql",
-    migration: PLATFORM,
-    rewrite: drop(
-      "create trigger platform_audit_append_only\n  before update or delete on private.platform_audit\n  for each row execute function private.platform_audit_append_only();\n",
-    ),
-    statement:
-      /^(DROP TRIGGER "platform_audit_append_only" ON "private"\."platform_audit"$|CREATE TRIGGER platform_audit_append_only\s)/,
-  },
-  {
-    kind: "the append-only TRUNCATE trigger of 06",
-    schema: "06_private_platform.sql",
-    migration: PLATFORM,
-    rewrite: drop(
-      "create trigger platform_audit_no_truncate\n  before truncate on private.platform_audit\n  for each statement execute function private.platform_audit_append_only();\n",
-    ),
-    statement:
-      /^(DROP TRIGGER "platform_audit_no_truncate" ON "private"\."platform_audit"$|CREATE TRIGGER platform_audit_no_truncate\s)/,
-  },
-  {
-    kind: "the spaces_broadcast trigger",
-    schema: "09_realtime.sql",
-    migration: REALTIME,
-    rewrite: drop(
-      "create trigger spaces_broadcast\n  after update on public.spaces\n  for each row execute function private.broadcast_space_change('id');\n",
-    ),
-    statement:
-      /^(DROP TRIGGER "spaces_broadcast" ON "public"\."spaces"$|CREATE TRIGGER spaces_broadcast\s)/,
-  },
-  {
-    kind: "the updated_at trigger of platform_settings",
-    schema: "09_realtime.sql",
-    migration: REALTIME,
-    rewrite: drop(
-      "create trigger platform_settings_set_updated_at\n  before update on private.platform_settings\n  for each row execute function util.set_updated_at();\n",
-    ),
-    statement:
-      /^(DROP TRIGGER "platform_settings_set_updated_at" ON "private"\."platform_settings"$|CREATE TRIGGER platform_settings_set_updated_at\s)/,
-  },
-  {
-    kind: "the sign-up trigger on auth.users",
-    schema: "04_spaces.sql",
-    migration: USERS_SPACES,
-    rewrite: drop(
-      "create trigger handle_new_user\n  after insert on auth.users\n  for each row execute function private.handle_new_user();\n",
-    ),
-    statement:
-      /^(DROP TRIGGER "handle_new_user" ON "auth"\."users"$|CREATE TRIGGER handle_new_user\s+AFTER INSERT ON auth\.users\s)/,
-  },
-  {
-    kind: "a function's body",
-    schema: "04_spaces.sql",
-    migration: USERS_SPACES,
-    rewrite: swap("or attempt >= 3 then", "or attempt >= 2 then"),
-    statement: /^CREATE OR REPLACE FUNCTION private\.handle_new_user\(\)/,
-  },
-  {
-    kind: "a function's SECURITY DEFINER",
-    schema: "05_private_helpers.sql",
-    migration: HELPERS,
-    rewrite: swap(
-      "create function private.is_aal2()\nreturns boolean\nlanguage sql\nstable\nsecurity definer\n",
-      "create function private.is_aal2()\nreturns boolean\nlanguage sql\nstable\n",
-    ),
-    statement: /^CREATE OR REPLACE FUNCTION private\.is_aal2\(\)/,
-  },
-  {
-    kind: "a function's search_path",
-    schema: "06_private_platform.sql",
-    migration: PLATFORM,
-    rewrite: swap(
-      "create function private.storage_no_truncate()\nreturns trigger\nlanguage plpgsql\nset search_path = ''\n",
-      "create function private.storage_no_truncate()\nreturns trigger\nlanguage plpgsql\n",
-    ),
-    statement: /^CREATE OR REPLACE FUNCTION private\.storage_no_truncate\(\)/,
-  },
-  {
-    kind: "a function's volatility",
-    schema: "05_private_helpers.sql",
-    migration: HELPERS,
-    rewrite: swap(
-      "create function private.owns_space(space uuid)\nreturns boolean\nlanguage sql\nstable\n",
-      "create function private.owns_space(space uuid)\nreturns boolean\nlanguage sql\nvolatile\n",
-    ),
-    statement: /^CREATE OR REPLACE FUNCTION private\.owns_space\s*\(/,
-  },
-  {
-    kind: "a table grant",
-    schema: "02_currencies.sql",
-    migration: CURRENCIES,
-    rewrite: (sql) =>
-      sql.replace(
-        /grant select on table public\.countries to authenticated, ((?:nech|sumdoor)_service, (?:nech|sumdoor)_jobs);/,
-        "grant select on table public.countries to $1;",
-      ),
-    statement:
-      /^(REVOKE ALL|GRANT SELECT) ON TABLE "public"\."countries" (FROM|TO) "authenticated"$/,
-  },
-  {
-    kind: "a table grant, by column",
-    schema: "04_spaces.sql",
-    migration: USERS_SPACES,
-    rewrite: drop(
-      "grant update (name, base_currency, home_country, settings) on table public.spaces to authenticated;\n",
-    ),
-    statement:
-      /^(REVOKE ALL|GRANT UPDATE) \("(name|base_currency|home_country|settings)"\) ON TABLE "public"\."spaces" (FROM|TO) "authenticated"$/,
-  },
-  {
-    kind: "a function's EXECUTE grant",
-    schema: "05_private_helpers.sql",
-    migration: HELPERS,
-    rewrite: drop("grant execute on function private.owns_space(uuid) to authenticated;\n"),
-    statement:
-      /^(REVOKE ALL|GRANT EXECUTE) ON FUNCTION "private"\."owns_space"\(uuid\) (FROM|TO) "authenticated"$/,
-  },
-  {
-    kind: "a column comment, by one space inside its text",
-    schema: "04_spaces.sql",
-    migration: USERS_SPACES,
-    rewrite: swap("'per-Space feature switches (ADR", "'per-Space feature  switches (ADR"),
-    statement: /^COMMENT ON COLUMN "public"\."spaces"\."flags" IS /,
-  },
-  {
-    kind: "a table comment",
-    schema: "02_currencies.sql",
-    migration: CURRENCIES,
-    rewrite: swap(
-      "comment on table public.countries is\n  '",
-      "comment on table public.countries is\n  'Changed. ",
-    ),
-    statement: /^COMMENT ON TABLE "public"\."countries" IS /,
-  },
-  {
-    kind: "a schema comment",
-    schema: "01_schemas_roles.sql",
-    migration: "20261201000000_rename_to_sumdoor.sql",
-    rewrite: swap("'Pure helper functions with no table access,", "'Helper functions,"),
-    statement: /^COMMENT ON SCHEMA "util" IS /,
-  },
-  {
-    kind: "a function comment",
-    schema: "09_realtime.sql",
-    migration: REALTIME,
-    rewrite: swap("Never Postgres Changes (D46).'", "Changed.'"),
-    statement: /^COMMENT ON FUNCTION "private"\."broadcast_space_change"\(\) IS /,
-  },
-];
-
-// Objects on one side only, and the two kinds of grant schemas/ leaves to the prelude, made outside it.
-const ONE_SIDE_SQL = [
-  "create table public.only_one_side (id integer primary key);",
-  "create view public.only_one_side_view with (security_invoker = true) as select code from public.countries;",
-  "create function util.only_one_side() returns integer language sql immutable set search_path = '' as $$ select 1 $$;",
-  "grant usage on schema private to anon;",
-  "alter default privileges for role postgres in schema public grant select on tables to sumdoor_jobs;",
-  "",
-].join("\n");
-const ONE_SIDE: { kind: string; statement: RegExp }[] = [
-  {
-    kind: "a table on one side only",
-    statement:
-      /^((CREATE|DROP) TABLE "public"\."only_one_side"|GRANT [A-Z, ]+ ON TABLE "public"\."only_one_side" TO )/,
-  },
-  {
-    kind: "a view on one side only",
-    statement:
-      /^((CREATE|DROP) VIEW "public"\."only_one_side_view"|GRANT [A-Z, ]+ ON TABLE "public"\."only_one_side_view" TO )/,
-  },
-  {
-    kind: "a function on one side only",
-    statement:
-      /^(CREATE OR REPLACE FUNCTION util\.only_one_side\(\)|DROP FUNCTION "util"\."only_one_side"\(\)|(REVOKE ALL|GRANT EXECUTE) ON FUNCTION "util"\."only_one_side"\(\) )/,
-  },
-  {
-    kind: "a grant on schema private made outside the prelude",
-    statement: /^(REVOKE ALL|GRANT USAGE) ON SCHEMA "private" (FROM|TO) "anon"$/,
-  },
-  {
-    kind: "a default privilege in schema public made outside the prelude",
-    statement:
-      /^ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" (GRANT SELECT|REVOKE ALL) ON TABLES (TO|FROM) "sumdoor_jobs"$/,
-  },
-];
-const MIGRATION_ONLY_SCHEMA = {
-  kind: "a table in a schema only a migration creates",
-  statement: /^(DROP TABLE "reporting"\."t"|DROP SCHEMA "reporting")$/,
-};
-
-/** Every statement matches exactly one kind's pattern, so a kind's own test fails without its plant. */
-function unclaimed(statements: string[], kinds: { statement: RegExp }[]): string[] {
-  return statements.filter((s) => kinds.filter((k) => k.statement.test(s)).length !== 1);
-}
-
-describe("check 1: schemas/ vs replayed migrations", () => {
-  let real: { value?: string[]; error?: string };
-  let schemasSide: { value?: string[]; error?: string };
-  let migrationsSide: { value?: string[]; error?: string };
-  let migrationsSideSchemas: string[] = [];
-
-  beforeAll(async () => {
-    const inSchemas = supabaseCopy("sumdoor-drift-schemas-side-");
-    for (const p of PLANTS) plant(inSchemas, `schemas/${p.schema}`, p.rewrite);
-    plant(inSchemas, "schemas/09_realtime.sql", (sql) => `${sql}\n${ONE_SIDE_SQL}`);
-
-    const inMigrations = supabaseCopy("sumdoor-drift-migrations-side-");
-    for (const p of PLANTS) plant(inMigrations, `migrations/${p.migration}`, p.rewrite);
-    plant(
-      inMigrations,
-      `migrations/${LATE}_one_side.sql`,
-      () =>
-        `${LATE_HEADER}${ONE_SIDE_SQL}create schema reporting;\ncreate table reporting.t (id integer primary key);\n`,
-    );
-    migrationsSideSchemas = comparedSchemas(inMigrations);
-
-    [real, schemasSide, migrationsSide] = await Promise.all([
-      settle(() => declarativeCheck({ timeoutMs: DECLARATIVE_TEST_TIMEOUT_MS })),
-      settle(() =>
-        declarativeCheck({ supabaseDir: inSchemas, timeoutMs: DECLARATIVE_TEST_TIMEOUT_MS }),
-      ),
-      settle(() =>
-        declarativeCheck({ supabaseDir: inMigrations, timeoutMs: DECLARATIVE_TEST_TIMEOUT_MS }),
-      ),
-    ]);
-  }, SLOW);
-
-  test("the real tree: zero statements", () => {
-    expect(real).toEqual({ value: [] });
-  });
-
-  describe("planted in schemas/ only", () => {
-    for (const p of [...PLANTS, ...ONE_SIDE]) {
-      test(`${p.kind} is red`, () => {
-        expect(schemasSide.error).toBeUndefined();
-        expect((schemasSide.value ?? []).filter((s) => p.statement.test(s))).not.toEqual([]);
-      });
-    }
-
-    test("the column added to schemas/ only comes back as the statement that adds it", () => {
-      expect(
-        (schemasSide.value ?? []).filter((s) =>
-          /^ALTER TABLE "public"\."users"\s+ADD COLUMN "drift_planted" text$/.test(s),
-        ),
-      ).toHaveLength(1);
-    });
-
-    test("every statement belongs to exactly one planted kind [control:CUT-kept]", () => {
-      expect(unclaimed(schemasSide.value ?? [], [...PLANTS, ...ONE_SIDE])).toEqual([]);
-    });
-  });
-
-  describe("planted in a migration only", () => {
-    for (const p of [...PLANTS, ...ONE_SIDE, MIGRATION_ONLY_SCHEMA]) {
-      test(`${p.kind} is red`, () => {
-        expect(migrationsSide.error).toBeUndefined();
-        expect((migrationsSide.value ?? []).filter((s) => p.statement.test(s))).not.toEqual([]);
-      });
-    }
-
-    test("the schema only a migration creates is compared, and comes back as two drops", () => {
-      expect(migrationsSideSchemas).toContain("reporting");
-      expect(migrationsSide.value).toContain('DROP TABLE "reporting"."t"');
-      expect(migrationsSide.value).toContain('DROP SCHEMA "reporting"');
-    });
-  });
-});
 
 describe("check 1: the CLI as a child process", () => {
-  test(
-    "planted: an object kind pg-delta does not manage fails the run rather than being skipped",
-    async () => {
-      const copy = supabaseCopy("sumdoor-drift-unmanaged-");
-      writeFileSync(
-        join(copy, `migrations/${LATE}_unmanaged.sql`),
-        `${LATE_HEADER}create text search configuration public.drift_probe (copy = simple);\n`,
-      );
-      const outcome = await settle(() => declarativeCheck({ supabaseDir: copy }));
-      const kept = /the scratch copy is kept at (\S+):/.exec(outcome.error ?? "")?.[1] ?? "";
-      if (kept) dirs.push(kept);
-      expect(outcome.value).toBeUndefined();
-      expect(outcome.error).toContain("supabase db schema declarative sync failed (exit 1)");
-      expect(outcome.error).toContain("strict coverage rejected unmanaged schema objects");
-      expect(outcome.error).toContain("text search configuration");
-    },
-    SLOW,
-  );
-
-  test(
-    "planted: when the CLI fails, the report ends with its error and the debug folder is kept",
-    async () => {
-      const copy = supabaseCopy("sumdoor-drift-failure-");
-      writeFileSync(join(copy, `migrations/${LATE}_fails.sql`), `${LATE_HEADER}select 1 / 0;\n`);
-      // An agent's environment, which without `--agent no` puts the CLI's error on stdout as one
-      // JSON line and leaves stderr ending at its advice on the debug folder.
-      const saved = { AI_AGENT: process.env.AI_AGENT, CLAUDECODE: process.env.CLAUDECODE };
-      process.env.AI_AGENT = "1";
-      process.env.CLAUDECODE = "1";
-      let outcome: { value?: string[]; error?: string };
-      try {
-        outcome = await settle(() => declarativeCheck({ supabaseDir: copy }));
-      } finally {
-        for (const [key, value] of Object.entries(saved)) {
-          if (value === undefined) delete process.env[key];
-          else process.env[key] = value;
-        }
-      }
-      const message = outcome.error ?? "";
-      const kept = /the scratch copy is kept at (\S+):/.exec(message)?.[1] ?? "";
-      if (kept) dirs.push(kept);
-      expect(outcome.value).toBeUndefined();
-      expect(message).toStartWith("supabase db schema declarative sync failed (exit 1)");
-      expect(message).toContain("division by zero (SQLSTATE 22012)");
-      expect(message).not.toContain('"_tag":"Error"');
-      expect(message.indexOf("division by zero")).toBeGreaterThan(
-        message.indexOf("Debug information saved"),
-      );
-      expect(kept).not.toBe("");
-      expect(existsSync(join(kept, "supabase/.temp/pgdelta/debug"))).toBe(true);
-    },
-    SLOW,
-  );
-
   // A stand-in CLI: a shell script that is given the real one's arguments and does as its body says.
   const standIn = (body: string) => {
     const file = join(scratch("sumdoor-drift-cli-"), "supabase");

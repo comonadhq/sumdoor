@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import { type AuthAnswer, type AuthOutcome, authOutcome } from "./auth-outcome";
 
 describe("authOutcome", () => {

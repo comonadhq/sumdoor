@@ -21,6 +21,7 @@ import {
   timestamp,
   uuid,
 } from "drizzle-orm/pg-core";
+
 import { fxRate, minorUnits } from "../types";
 import {
   FLOW_TYPES,
@@ -53,8 +54,12 @@ export const transactions = pgTable("transactions", {
   originalAmountMinor: minorUnits("original_amount_minor"),
   originalCurrency: char("original_currency", { length: 3 }),
   status: text("status", { enum: TRANSACTION_STATUSES }).notNull(),
-  kind: text("kind", { enum: TRANSACTION_KINDS }).notNull().default(sql`'standard'::text`),
-  flowType: text("flow_type", { enum: FLOW_TYPES }).notNull().default(sql`'uncategorised'::text`),
+  kind: text("kind", { enum: TRANSACTION_KINDS })
+    .notNull()
+    .default(sql`'standard'::text`),
+  flowType: text("flow_type", { enum: FLOW_TYPES })
+    .notNull()
+    .default(sql`'uncategorised'::text`),
   flowTypeOverride: text("flow_type_override", { enum: FLOW_TYPES }),
   categoryId: uuid("category_id"),
   rawDescription: text("raw_description"),
@@ -76,10 +81,19 @@ export const transactions = pgTable("transactions", {
   mergedIntoId: uuid("merged_into_id"),
   supersededById: uuid("superseded_by_id"),
   removedAt: timestamp("removed_at", { withTimezone: true, mode: "string" }),
-  lockedFields: text("locked_fields").array().notNull().default(sql`'{}'::text[]`),
-  splitsStale: boolean("splits_stale").notNull().default(sql`false`),
-  synthetic: boolean("synthetic").notNull().default(sql`false`),
+  lockedFields: text("locked_fields")
+    .array()
+    .notNull()
+    .default(sql`'{}'::text[]`),
+  splitsStale: boolean("splits_stale")
+    .notNull()
+    .default(sql`false`),
+  synthetic: boolean("synthetic")
+    .notNull()
+    .default(sql`false`),
   notes: text("notes"),
-  manual: boolean("manual").notNull().default(sql`false`),
+  manual: boolean("manual")
+    .notNull()
+    .default(sql`false`),
   importBatchId: uuid("import_batch_id"),
 });

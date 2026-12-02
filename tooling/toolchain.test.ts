@@ -6,6 +6,7 @@
 import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
+
 import { checkHostedWorkflows, type WorkflowSource } from "./workflow-runners";
 
 const ROOT = resolve(import.meta.dir, "..");
@@ -40,28 +41,56 @@ describe("the toolchain the tests run on", () => {
     expect(`bun ${Bun.version}`).toBe(`bun ${pinned}`);
   });
 
-  test("check.yml sets the pinned bun up again after supabase/setup-cli, before `bun run test`", () => {
-    const steps = readFileSync(resolve(ROOT, ".github/workflows/check.yml"), "utf8")
-      .split(/\n {6}- /)
-      .slice(1);
-    const at = (pattern: RegExp, from = 0) => {
-      const i = steps.findIndex((step, n) => n >= from && pattern.test(step));
-      return i < 0 ? Number.NaN : i;
-    };
-    const setupCli = at(/^uses: supabase\/setup-cli@/);
-    const setupBunAgain = at(
-      /^uses: oven-sh\/setup-bun@[\s\S]*bun-version-file: package\.json/,
-      setupCli,
+  test("setup-supabase sets the pinned bun up again after supabase/setup-cli, before db start/reset, and every DB job in check.yml invokes it before DB tests", () => {
+    const actionParsed: unknown = Bun.YAML.parse(
+      readFileSync(resolve(ROOT, ".github/actions/setup-supabase/action.yml"), "utf8"),
     );
-    const dbStart = at(/^name: supabase db start\n/);
-    const dbReset = at(/^name: supabase db reset\n/);
-    const run = at(/^name: test\n[\s\S]*run: bun run test$/);
-    expect([setupCli, setupBunAgain, dbStart, dbReset, run].every(Number.isInteger)).toBe(true);
-    expect(setupCli).toBeLessThan(setupBunAgain);
-    expect(setupBunAgain).toBeLessThan(dbStart);
-    expect(dbStart).toBeLessThan(dbReset);
-    // The database-backed tests of packages/db and tooling/stack need the replayed database.
-    expect(dbReset).toBeLessThan(run);
+    const runs = isRecord(actionParsed) && isRecord(actionParsed.runs) ? actionParsed.runs : {};
+    const actionSteps = Array.isArray(runs.steps) ? runs.steps.filter(isRecord) : [];
+    const setupCli = actionSteps.findIndex(
+      (step) => typeof step.uses === "string" && step.uses.startsWith("supabase/setup-cli@"),
+    );
+    const setupBunAgain = actionSteps.findIndex(
+      (step, idx) =>
+        idx > setupCli &&
+        typeof step.uses === "string" &&
+        step.uses.startsWith("oven-sh/setup-bun@") &&
+        isRecord(step.with) &&
+        step.with["bun-version-file"] === "package.json",
+    );
+    const dbStart = actionSteps.findIndex((step) => step.name === "supabase db start");
+    const dbReset = actionSteps.findIndex((step) => step.name === "supabase db reset");
+    expect(setupCli).toBeGreaterThan(-1);
+    expect(setupBunAgain).toBeGreaterThan(setupCli);
+    expect(dbStart).toBeGreaterThan(setupBunAgain);
+    expect(dbReset).toBeGreaterThan(dbStart);
+
+    const parsed: unknown = Bun.YAML.parse(
+      readFileSync(resolve(ROOT, ".github/workflows/check.yml"), "utf8"),
+    );
+    const jobs = isRecord(parsed) && isRecord(parsed.jobs) ? parsed.jobs : {};
+    const dbJobs: string[] = [];
+    for (const [name, rawJob] of Object.entries(jobs)) {
+      if (!isRecord(rawJob) || !Array.isArray(rawJob.steps)) continue;
+      const steps = rawJob.steps.filter(isRecord);
+      const setupSupabase = steps.findIndex(
+        (step) => step.uses === "./.github/actions/setup-supabase",
+      );
+      if (setupSupabase === -1) continue;
+      dbJobs.push(name);
+      const firstDbTest = steps.findIndex(
+        (step, idx) =>
+          idx > setupSupabase &&
+          typeof step.run === "string" &&
+          (step.run.includes("turbo test") ||
+            step.run.includes("bun test") ||
+            step.run.includes("shard-tests.ts") ||
+            step.run.includes("pg-tap.ts")),
+      );
+      expect([name, firstDbTest]).not.toEqual([name, -1]);
+      expect(setupSupabase).toBeLessThan(firstDbTest);
+    }
+    expect(dbJobs.sort()).toEqual(["db-integrity", "db-test"]);
   });
 
   test("[control:CI-HOSTED-RUNNER] every workflow job under .github/workflows runs on ubuntu-latest", () => {

@@ -13,8 +13,8 @@
     "./test/*": "./src/test/*.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
-    "lint": "biome check .",
+    "typecheck": "bun check",
+    "lint": "oxlint --deny-warnings .",
     "test": "bun test"
   },
   "dependencies": {
@@ -24,7 +24,6 @@
   "devDependencies": {
     "@sumdoor/tsconfig": "workspace:*",
     "@types/bun": "catalog:",
-    "drizzle-kit": "catalog:",
-    "typescript": "catalog:"
+    "drizzle-kit": "catalog:"
   }
 }

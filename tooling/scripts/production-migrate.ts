@@ -1,5 +1,6 @@
 import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+
 import { loadBundledSupabaseCa, REPO_SUPABASE_CA_PATH } from "@sumdoor/db/supabase-ca";
 import postgres from "postgres";
 
@@ -36,8 +37,7 @@ export interface ParsedMigrationList {
 }
 
 export type ParseMigrationListResult =
-  | ParsedMigrationList
-  | { readonly ok: false; readonly problem: string };
+  ParsedMigrationList | { readonly ok: false; readonly problem: string };
 
 export type MigrationComparison =
   | { readonly ok: true; readonly count: number }

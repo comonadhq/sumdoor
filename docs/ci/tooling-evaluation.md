@@ -1,0 +1,22 @@
+# CI Tooling Evaluation (Bun 1.4.5, Oxlint 1.96.0, Lefthook 2.2.4, React Doctor 0.9.23)
+
+**What:** side-by-side measurements of Sumdoor's typecheck, lint, format, pre-commit hook, test, and package-manager tools against faster native alternatives, updated after replacing Biome `2.5.15` with `oxlint@1.96.0`, adopting `bun fmt` `sortImports`, and moving git hooks to `lefthook@2.2.4` with `react-doctor@0.9.23`. **Why:** switching tools without measuring both runtime and rule parity either hides defects or adds complexity for no gain. **How:** benchmark each candidate on the same tree with identical inputs, document every rule difference, and switch only when zero required checks are lost.
+
+## Summary Matrix
+
+| Category | Previous tool | Current tool | Old timing (median) | New timing (median) | Missed checks | Decision |
+|---|---|---|---|---|---|---|
+| **Runtime and package manager** | `bun@1.4.2` (`@types/bun@1.4.2`) | `bun@1.4.5` (`@types/bun@1.4.5`, `oven/bun:1.4.5-slim`) | n/a | Unlocks native `bun check` and `bun fmt` | None | **Upgraded to `1.4.5`** |
+| **Typecheck** | `tsc --noEmit` (`typescript@7.0.2`) across 18 packages | `bun check` (`bun@1.4.5`) across all 18 packages and `packages/i18n/src/catalogue.test.ts` | `1.844 s` cold monorepo / `28.0 s` cold CI | `0.878 s` to `2.899 s` cold local / `6.0 s` cold CI (`-78.6%`); `next typegen` and `fumadocs-mdx` retained for Next apps | None (planted strict + `noUncheckedIndexedAccess` + `i18n` errors caught) | **Switched to `bun check`** (`typescript@7.0.2` kept only in Next/UI packages) |
+| **Format + Import Order** | Biome `2.5.15` (`biome format .` + `organizeImports`) | `bun fmt` (`bunfig.toml` `[fmt] printWidth = 100`, `sortImports = true`, `.prettierignore`) and `derive-schema.ts` via `bun fmt --stdin-filepath` | `0.096 s` local | `0.026 s` to `0.06 s` local (`682` files) | None; `bun fmt` owns both formatting and import sorting across JS/TS, JSON, CSS, and YAML | **Switched to `bun fmt`** |
+| **Lint** | Biome `2.5.15` (`biome check --error-on-warnings .`) | Single-pass `oxlint@1.96.0` (`.oxlintrc.json` + nested `apps/jobs/.oxlintrc.json`, MIT) composed with `bun fmt --check` via `tooling/gates.ts` | `112 ms` to `147 ms` (`0.18 s` to `0.28 s` wall, `741` files) | `52 ms` to `67 ms` (`0.18 s` wall, `597` JS/TS files) | CSS lint rules not in Oxlint (`bun fmt --check` still validates CSS and JSON syntax); gained `react`, `jsx-a11y`, `nextjs`, and `unicorn` rules (`32` surfaced findings fixed; `nextjs/no-img-element` off per ADR 0007 D5) | **Switched to `oxlint@1.96.0`** (drops `@biomejs/biome`) |
+| **Git hooks + React health** | Custom bash scripts in `.githooks/` | `lefthook@2.2.4` (MIT, `lefthook.yml`, `piped: true`) running `bun fmt --no-script` (`stage_fixed: true`), `oxlint --deny-warnings`, and `./node_modules/.bin/react-doctor` (`0.9.23`, `--staged --scope lines --blocking error --no-score --no-supply-chain --yes`) on React packages + `tooling/ci/pre-push.sh` (`use_stdin: true`) | `0.132 s` pre-commit (format + Biome only) | `0.11 s` to `0.28 s` non-React pre-commit; `0.5 s` to `0.8 s` React staged check | `react-doctor@0.9.23` is pinned in root `devDependencies` with four owner-approved dev-only `EXCEPTIONS` rows in `tooling/licenses.ts`; `--scope lines` replaces `--scope changed` which `react-doctor` rejects alongside `--staged` | **Switched to Lefthook + React Doctor** |
+| **Build orchestrator** | `turbo@2.11.7` | `turbo@2.11.13` (Dockerfile + root `devDependencies`) | n/a | n/a | None | **Upgraded to `2.11.13`** |
+| **Tests** | `bun test` | `bun test` (`bun@1.4.5`) | n/a | n/a | None | **Keep `bun test`** |
+
+## Measured Benchmarks
+
+- `bun run lint` (composed `bun fmt --check` + `oxlint --deny-warnings .`): `0.06 s` format (`682` files) + `0.18 s` lint (`67 ms` Oxlint time across `597` files, `0` warnings, `0` errors).
+- `lefthook run pre-commit` on a nested TS file: `0.11 s` (`bun fmt` `0.03 s` + `oxlint` `0.08 s`, React Doctor jobs skipped when no React package file is staged).
+- `./node_modules/.bin/react-doctor apps/dashboard --staged --scope lines --blocking error --no-score --no-supply-chain --yes`: `485 ms` negative control (rejects staged render-time ref mutation), `761 ms` positive control (clean staged component).
+- `react-doctor` full scan on `apps/dashboard` dropped from `35` issues (`8` errors, `27` warnings) to `19` issues (`2` errors, `17` warnings) after fixing all `6` render-time ref mutations and `10` effect-state synchronizations surfaced by `oxlint`.

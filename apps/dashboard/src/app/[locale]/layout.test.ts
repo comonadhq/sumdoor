@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
+
 import { renderToStaticMarkup } from "react-dom/server";
+
 import LocaleLayout from "./layout";
 
 async function firstPaintClasses(systemIsDark: boolean): Promise<string[]> {

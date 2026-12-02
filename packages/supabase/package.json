@@ -16,7 +16,7 @@
     "db:seed": "url=$(supabase status -o env 2>/dev/null | sed -n 's/^DB_URL=\"\\(.*\\)\"$/\\1/p'); [ -n \"$url\" ] || { echo 'db:seed: no running local stack (supabase status)' >&2; exit 1; }; psql \"$url\" -X -q -v ON_ERROR_STOP=1 -f supabase/seed.sql",
     "db:types": "mkdir -p src/types && supabase gen types typescript --local --schema public > src/types/db.generated.ts",
     "db:test": "supabase test db",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "bun check"
   },
   "dependencies": {
     "@supabase/ssr": "0.12.7",
@@ -26,7 +26,6 @@
   },
   "devDependencies": {
     "@sumdoor/tsconfig": "workspace:*",
-    "@types/node": "catalog:",
-    "typescript": "catalog:"
+    "@types/node": "catalog:"
   }
 }

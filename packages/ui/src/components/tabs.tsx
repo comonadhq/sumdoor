@@ -1,7 +1,8 @@
 "use client";
 
-import { TabsPanel, TabsTab, Tabs as UiTabs, TabsList as UiTabsList } from "@ui-sdk/react/tabs";
+import { Tabs as UiTabs, TabsList as UiTabsList, TabsPanel, TabsTab } from "@ui-sdk/react/tabs";
 import type * as React from "react";
+
 import { cn, focusRing } from "../lib/utils";
 
 type TabsProps = Omit<React.ComponentProps<typeof UiTabs>, "className"> & {

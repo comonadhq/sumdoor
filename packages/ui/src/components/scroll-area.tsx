@@ -1,14 +1,15 @@
 "use client";
 
 import {
+  ScrollArea as UiScrollArea,
   ScrollAreaContent,
   ScrollAreaCorner,
   ScrollAreaScrollbar,
   ScrollAreaThumb,
   ScrollAreaViewport,
-  ScrollArea as UiScrollArea,
 } from "@ui-sdk/react/scroll-area";
 import type * as React from "react";
+
 import { cn, focusRingInset } from "../lib/utils";
 
 type ScrollAreaProps = Omit<React.ComponentProps<typeof UiScrollArea>, "className"> & {

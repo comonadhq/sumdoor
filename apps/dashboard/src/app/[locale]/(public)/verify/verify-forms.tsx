@@ -3,10 +3,11 @@
 import { Button } from "@sumdoor/ui/components/button";
 import { Input } from "@sumdoor/ui/components/input";
 import { Label } from "@sumdoor/ui/components/label";
-import Link from "next/link";
 import { useTranslations } from "next-intl";
+import Link from "next/link";
 import { useActionState } from "react";
-import { FORM_PROBLEM_ID, fieldProblem, Problem } from "../problem";
+
+import { fieldProblem, FORM_PROBLEM_ID, Problem } from "../problem";
 import { verifyCode, verifyLink, verifyMfa } from "./actions";
 
 export function CodeForm({ email, next }: { readonly email: string; readonly next: string }) {

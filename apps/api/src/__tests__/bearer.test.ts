@@ -9,9 +9,11 @@ import {
   spyOn,
   test,
 } from "bun:test";
+
 import type { Scope } from "@sumdoor/permissions/scopes";
 import { Hono } from "hono";
 import { requestId } from "hono/request-id";
+
 import { createPrincipalResolver, jwksFrom } from "../api/resolve-principal";
 import { createApp } from "../app";
 import { bearerAuth } from "../rest/middleware/auth";
@@ -20,8 +22,8 @@ import { privateProcedure, publicProcedure, router } from "../trpc/init";
 import {
   keepPatReadLastUsed,
   loginAs,
-  OWNER_ID,
   openDatabase,
+  OWNER_ID,
   SEED_PAT_READ,
   serveJwks,
   spaceIdOf,

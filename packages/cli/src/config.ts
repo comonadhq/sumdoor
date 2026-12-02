@@ -15,6 +15,7 @@ import {
 } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
+
 import { CliError, EXIT_CODES, type ExitCode } from "./errors";
 
 export const DEFAULT_PROFILE_NAME = "default";
@@ -277,8 +278,7 @@ async function withFileLock<T>(
   }
 
   let outcome:
-    | { readonly ok: true; readonly value: T }
-    | { readonly ok: false; readonly error: unknown };
+    { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: unknown };
   try {
     outcome = { ok: true, value: await fn() };
   } catch (error) {

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+
 import { composite, contrastRatio, oklabDistance, parseColour, type Rgba } from "./colour";
 import { FLOOR, PAIRS, SEPARATION_FLOOR, SEPARATION_PAIRS } from "./pairs";
 import {
@@ -8,8 +9,8 @@ import {
   GLOBALS_REPO_PATH,
   parseTokens,
   resolveTheme,
-  THEMES,
   type Theme,
+  THEMES,
 } from "./tokens";
 
 const LANDED = readFileSync(GLOBALS_CSS, "utf8");

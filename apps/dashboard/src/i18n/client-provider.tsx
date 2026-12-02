@@ -7,8 +7,8 @@ import {
   pageMessageHandlers,
 } from "@sumdoor/i18n";
 import { UiLabelsProvider } from "@sumdoor/ui/labels";
-import { usePathname } from "next/navigation";
 import { NextIntlClientProvider } from "next-intl";
+import { usePathname } from "next/navigation";
 import { type ReactNode, useMemo } from "react";
 
 export type ClientMessages = Pick<Messages, ClientNamespace>;

@@ -6,6 +6,7 @@ import { Input } from "@sumdoor/ui/components/input";
 import { StatusChip } from "@sumdoor/ui/components/status-chip";
 import type { ColumnDef } from "@tanstack/react-table";
 import { useMemo, useState } from "react";
+
 import { AMOUNT_COLUMN_MIN_WIDTH_PX, type TableColumnSettings } from "../../lib/table-settings";
 import { DataTable } from "../tables/core";
 import { DEMO_ROW_COUNT, DEMO_TABLE_DEFAULTS, DESIGN_SYSTEM_TABLE_ID } from "./table-demo-config";

@@ -6,6 +6,7 @@
 // any other → safeInteger() (tooling/stack/derive-schema.ts). Not a `bigint` identity column: Drizzle
 // 0.45.3 gives a custom type no identity builder, so the derivation refuses one by name.
 import { customType } from "drizzle-orm/pg-core";
+
 import { exactIntegerGuards } from "./exact-integer";
 
 export class SafeIntegerError extends RangeError {

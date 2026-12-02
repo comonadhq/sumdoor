@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
+
 import { renderToStaticMarkup } from "react-dom/server";
+
 import { BandBarChart } from "./chart-shell";
 import type { ChartDatum } from "./data-table-twin";
 

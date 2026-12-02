@@ -2,8 +2,10 @@ import { describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
 import type { CliCommandEntry } from "@sumdoor/cli/commands";
 import type { PortalOnlyRow } from "@sumdoor/permissions/portal-only";
+
 import {
   checkCurrentTree,
   evaluateCurrentTree,

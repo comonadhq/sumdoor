@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import { safeNext } from "./safe-next";
 
 describe("safeNext", () => {

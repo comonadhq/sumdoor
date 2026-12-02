@@ -3,6 +3,7 @@ import type { DomainEvent, JsonObject } from "@sumdoor/db/queries/events";
 import { activities, spaces } from "@sumdoor/db/schema";
 import type { ActivityBand, ActivityDoor } from "@sumdoor/db/vocabularies";
 import { eq, sql } from "drizzle-orm";
+
 import {
   type ActivitySpec,
   type AuditPriority,

@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+
 import { Lockup, Mark, Wordmark } from "../brand";
 
 const meta: Meta = {

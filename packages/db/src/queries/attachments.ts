@@ -1,4 +1,5 @@
 import { asc, eq, type SQL, sql } from "drizzle-orm";
+
 import { attachments, transactions } from "../schema";
 import { ATTACHMENT_KINDS, type AttachmentKind } from "../vocabularies";
 import type { Db } from "./db";
@@ -16,10 +17,7 @@ const ATTACHMENT_KIND_SET = new Set<string>(ATTACHMENT_KINDS);
 const MAX_DELETE_ATTACHMENT_ATTEMPTS = 3;
 
 export type AttachmentsQueryErrorCode =
-  | "invalid_space_id"
-  | "invalid_transaction_id"
-  | "invalid_attachment_id"
-  | "invalid_input";
+  "invalid_space_id" | "invalid_transaction_id" | "invalid_attachment_id" | "invalid_input";
 
 export class AttachmentsQueryError extends RangeError {
   override readonly name = "AttachmentsQueryError";

@@ -4,7 +4,7 @@
 // since 00:00 on the start date. Pure: it takes the graph, the merged sessions and the samples.
 //   bun test tooling/forecast/schedule.test.ts
 import { dateOfWorkingTime } from "./calendar";
-import { expand, type Graph, type Milestone, QUEUES, type Queue, type Ticket } from "./graph";
+import { expand, type Graph, type Milestone, type Queue, QUEUES, type Ticket } from "./graph";
 
 export const RUNS = 2000;
 export const SEED = 20261008;
@@ -287,7 +287,7 @@ function run(plan: Plan): void {
     return null;
   };
   while (left > 0) {
-    for (let moved = true; moved; ) {
+    for (let moved = true; moved;) {
       moved = false;
       for (const node of running) {
         if (node.handoff > now) continue;
@@ -415,7 +415,7 @@ function fixedBy(plan: Plan, node: Node, seen: ReadonlySet<Node>): Node | null {
 /** `B04/S1–S5 → B05 → B07/S1`: a whole block by its id, a run of a block's sessions as a range. */
 export function compressChain(graph: Graph, chain: readonly string[]): string {
   const parts: string[] = [];
-  for (let at = 0; at < chain.length; ) {
+  for (let at = 0; at < chain.length;) {
     const block = chain[at]?.split("/")[0] ?? "";
     const order = graph.sessions.filter((one) => one.block === block).map((one) => one.id);
     let end = at;

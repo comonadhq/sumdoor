@@ -1,8 +1,8 @@
 "use client";
 
 import {
-  DialogBackdrop,
   Dialog as UiDialog,
+  DialogBackdrop,
   DialogClose as UiDialogClose,
   DialogContent as UiDialogContent,
   DialogDescription as UiDialogDescription,
@@ -10,6 +10,7 @@ import {
   DialogTrigger as UiDialogTrigger,
 } from "@ui-sdk/react/dialog";
 import type * as React from "react";
+
 import { useUiLabels } from "../labels";
 import { cn } from "../lib/utils";
 import { buttonVariants } from "./button";

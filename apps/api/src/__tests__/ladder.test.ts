@@ -9,9 +9,11 @@ import {
   spyOn,
   test,
 } from "bun:test";
+
 import { TRPCError } from "@trpc/server";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
+
 import { afterMutation } from "../api/after-mutation";
 import { type ErrorBody, errorBody } from "../api/errors";
 import type { ApiKeyPrincipal, OAuthPrincipal, SpacePrincipal } from "../api/resolve-principal";
@@ -38,8 +40,8 @@ import {
   fullNameOf,
   keepUserRow,
   loginAs,
-  OWNER_ID,
   openDatabase,
+  OWNER_ID,
   SPACE_ROW_INPUT,
   spaceIdOf,
   spaceOfSpaceRow,

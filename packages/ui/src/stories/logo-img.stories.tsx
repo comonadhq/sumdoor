@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+
 import { LogoImg } from "../components/logo-img";
 
 const meta: Meta<typeof LogoImg> = {

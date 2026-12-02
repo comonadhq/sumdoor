@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { expandScopes, SCOPES, type Scope, type ScopeAlias } from "./scopes";
+
+import { expandScopes, type Scope, type ScopeAlias, SCOPES } from "./scopes";
 
 const readScopes = SCOPES.filter((scope) => scope.endsWith(".read"));
 const contextScopes = SCOPES.filter((scope) => scope !== "merchants.admin");

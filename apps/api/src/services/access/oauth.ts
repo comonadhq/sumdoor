@@ -1,14 +1,16 @@
 import { createHash, randomBytes } from "node:crypto";
+
 import type { Database } from "@sumdoor/db";
 import {
   expandScopes,
-  SCOPE_ALIASES,
-  SCOPES,
   type Scope,
+  SCOPE_ALIASES,
   type ScopeAlias,
+  SCOPES,
 } from "@sumdoor/permissions/scopes";
 import { type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
+
 import type { UserPrincipal } from "../../api/resolve-principal";
 import { asService } from "../../api/roles";
 import { isValidCodeChallenge, verifyPkceS256 } from "../../utils/pkce";
@@ -138,8 +140,7 @@ export type AuthorizationPreview = {
 };
 
 export type AuthorizationPreviewResult =
-  | { readonly ok: true; readonly preview: AuthorizationPreview }
-  | OAuthFailure;
+  { readonly ok: true; readonly preview: AuthorizationPreview } | OAuthFailure;
 
 export type AuthorizationDecisionResult =
   | { readonly ok: true; readonly redirectUrl: string }
@@ -155,8 +156,7 @@ export type TokenPayload = {
 };
 
 export type TokenExchangeResult =
-  | { readonly ok: true; readonly token: TokenPayload }
-  | OAuthFailure;
+  { readonly ok: true; readonly token: TokenPayload } | OAuthFailure;
 
 export type EvictCredential = (credentialHash: string) => void;
 

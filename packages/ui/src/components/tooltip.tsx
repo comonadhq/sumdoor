@@ -1,12 +1,13 @@
 "use client";
 
 import {
-  TooltipArrow,
   Tooltip as UiTooltip,
+  TooltipArrow,
   TooltipContent as UiTooltipContent,
   TooltipTrigger as UiTooltipTrigger,
 } from "@ui-sdk/react/tooltip";
 import type * as React from "react";
+
 import { cn } from "../lib/utils";
 
 function Tooltip({ ...props }: React.ComponentProps<typeof UiTooltip>) {

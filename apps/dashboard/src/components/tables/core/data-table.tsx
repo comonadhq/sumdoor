@@ -25,6 +25,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { useTranslations } from "next-intl";
 import type * as React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+
 import { useStickyColumns } from "../../../hooks/use-sticky-columns";
 import { useTableDnd } from "../../../hooks/use-table-dnd";
 import { useTableScroll } from "../../../hooks/use-table-scroll";
@@ -426,7 +427,6 @@ export function DataTable<TData>({
         <section
           ref={setScrollContainer}
           aria-label={ariaLabel}
-          onKeyDown={horizontalScroll.onContainerKeyDown}
           style={{ height: viewportHeightPx }}
           data-slot="data-table-scroll"
           className={cn(
@@ -592,8 +592,9 @@ export function DataTable<TData>({
               ) : (
                 <>
                   {topPad > 0 ? (
-                    <tr data-slot="data-table-spacer">
+                    <tr data-slot="data-table-spacer" aria-hidden="true">
                       <td
+                        aria-hidden="true"
                         colSpan={visibleColumns.length}
                         style={{ height: topPad, padding: 0, border: 0 }}
                       />
@@ -694,8 +695,9 @@ export function DataTable<TData>({
                     );
                   })}
                   {bottomPad > 0 ? (
-                    <tr data-slot="data-table-spacer">
+                    <tr data-slot="data-table-spacer" aria-hidden="true">
                       <td
+                        aria-hidden="true"
                         colSpan={visibleColumns.length}
                         style={{ height: bottomPad, padding: 0, border: 0 }}
                       />

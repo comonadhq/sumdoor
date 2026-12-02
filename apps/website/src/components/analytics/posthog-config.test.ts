@@ -1,13 +1,15 @@
 import { describe, expect, test } from "bun:test";
+
 import type { CaptureResult } from "posthog-js";
+
 import { config as vercelConfig } from "../../../vercel";
 import {
   createWebsiteOptOutStore,
   OPT_OUT_STORAGE_KEY,
   readWebsiteOptOut,
   resolveWebsitePostHogHost,
-  type StorageLike,
   safeAppUrl,
+  type StorageLike,
   websitePostHogConfig,
   writeWebsiteOptOut,
 } from "./posthog-config";

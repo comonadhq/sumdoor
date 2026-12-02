@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+
 import { parseBriefSessions, parseDependsOn, parseLedger } from "./forecast/graph";
 import { REPO_ROOT } from "./never-name";
 

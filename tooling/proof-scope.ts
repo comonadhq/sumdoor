@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
+
 import { gitEnv } from "./never-name";
 
 // Source: DZ-95 and ADR 0027 D3.
@@ -11,6 +12,9 @@ export const PROOF_PATHS = [
   "**/package.json",
   "**/turbo.json",
   "**/biome.{json,jsonc}",
+  "**/.oxlintrc.json",
+  "bunfig.toml",
+  "lefthook.yml",
   "**/tsconfig*.json",
   "packages/tsconfig/**",
 ] as const;
@@ -18,8 +22,7 @@ export const PROOF_PATHS = [
 export type ChangedPaths = readonly string[];
 
 export type ProofScope =
-  | { readonly kind: "required"; readonly paths: ChangedPaths }
-  | { readonly kind: "not_required" };
+  { readonly kind: "required"; readonly paths: ChangedPaths } | { readonly kind: "not_required" };
 
 export type BaseRef =
   | { readonly kind: "base"; readonly ref: string }
@@ -39,6 +42,14 @@ export function baseRef(event: string, before: string, parents: number): BaseRef
       : {
           kind: "refused",
           reason: `a pull_request run checks out the merge commit of the PR, and HEAD has ${parents} parents`,
+        };
+  }
+  if (event === "merge_group") {
+    return /^[0-9a-f]{40}$/.test(before) && !/^0+$/.test(before)
+      ? { kind: "base", ref: before }
+      : {
+          kind: "refused",
+          reason: `a merge_group run needs the base_sha, not "${before}"`,
         };
   }
   if (event === "push") {

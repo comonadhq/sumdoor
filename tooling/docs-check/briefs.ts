@@ -37,7 +37,7 @@ function message(error: unknown): string {
 
 export function dropParentheses(text: string): string {
   let out = text;
-  for (let next = out.replace(/\s*\([^()]*\)/g, ""); next !== out; ) {
+  for (let next = out.replace(/\s*\([^()]*\)/g, ""); next !== out;) {
     out = next;
     next = out.replace(/\s*\([^()]*\)/g, "");
   }

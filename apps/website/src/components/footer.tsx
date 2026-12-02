@@ -1,4 +1,5 @@
 import { Wordmark } from "@sumdoor/ui/brand";
+
 import { CookielessNotice } from "./analytics/cookieless-notice";
 import { safeAppUrl } from "./analytics/posthog-config";
 

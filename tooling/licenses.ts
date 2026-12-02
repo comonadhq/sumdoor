@@ -37,6 +37,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, posix, relative, resolve, sep } from "node:path";
+
 import { gitEnv } from "./never-name";
 
 export const REPO_ROOT = resolve(import.meta.dir, "..");
@@ -130,6 +131,30 @@ export const EXCEPTIONS: readonly LicenceException[] = [
     licence: "BlueOak-1.0.0",
     reason:
       "transitive devDependency of storybook@9.1.21 in packages/ui (never shipped in any app bundle); LICENSE.md is the Blue Oak Model License 1.0.0 text, a permissive copyright and patent licence with a notice obligation (https://blueoakcouncil.org/license/1.0.0)",
+  },
+  {
+    package: "@isaacs/nonrecursive-glob-match@1.1.0",
+    licence: "BlueOak-1.0.0",
+    reason:
+      "transitive devDependency of react-doctor@0.9.23 at the root (never shipped in any app bundle); LICENSE.md is the Blue Oak Model License 1.0.0 text, a permissive copyright and patent licence with a notice obligation (https://blueoakcouncil.org/license/1.0.0)",
+  },
+  {
+    package: "minimatch@11.0.10",
+    licence: "BlueOak-1.0.0",
+    reason:
+      "transitive devDependency of react-doctor@0.9.23 at the root (never shipped in any app bundle); LICENSE is the Blue Oak Model License 1.0.0 text, a permissive copyright and patent licence with a notice obligation (https://blueoakcouncil.org/license/1.0.0)",
+  },
+  {
+    package: "oxlint-plugin-react-doctor@0.9.23",
+    licence: "Modified-MIT",
+    reason:
+      "transitive devDependency of react-doctor@0.9.23 at the root (dev-only pre-commit linter, never shipped in any app bundle); package.json declares `SEE LICENSE IN LICENSE` and LICENSE is Million Software, Inc. Modified MIT restricting ML training and paid SaaS resale of React Doctor itself, owner-approved on 2026-12-02",
+  },
+  {
+    package: "react-doctor@0.9.23",
+    licence: "Modified-MIT",
+    reason:
+      "root devDependency invoked by lefthook.yml pre-commit (dev-only linter, never shipped in any app bundle); package.json declares `SEE LICENSE IN LICENSE` and LICENSE is Million Software, Inc. Modified MIT restricting ML training and paid SaaS resale of React Doctor itself, owner-approved on 2026-12-02",
   },
 ];
 
@@ -404,6 +429,50 @@ export function shippedKeys(
     }
   }
   return { keys, unresolved };
+}
+
+// Lock keys reachable only through uninstallable platform (`os`/`cpu: "none"`) or bundled entries
+// that Bun skips installing even with `--os=* --cpu=* --libc=*`.
+export function platformOnlyKeys(lock: Lockfile): Set<string> {
+  const isSkippedByInstall = (meta: Json): boolean =>
+    meta.os === "none" || meta.cpu === "none" || isBundled(meta);
+  const fields = ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"];
+  const normal = new Set<string>();
+  const normalQueue: Array<{ scope: string[]; manifest: Json }> = [];
+  for (const [, manifest] of lock.workspaces) {
+    const scope = typeof manifest.name === "string" ? [manifest.name] : [];
+    normalQueue.push({ scope, manifest });
+  }
+  for (let item = normalQueue.pop(); item; item = normalQueue.pop()) {
+    for (const field of fields) {
+      for (const name of names(item.manifest, field)) {
+        const hit = resolveDependency(lock, item.scope, name);
+        if (!hit || isWorkspace(hit) || normal.has(hit.key)) continue;
+        if (isSkippedByInstall(hit.meta)) continue;
+        normal.add(hit.key);
+        normalQueue.push({ scope: keySegments(hit.key), manifest: hit.meta });
+      }
+    }
+  }
+  const behind = new Set<string>();
+  const behindQueue: LockEntry[] = [];
+  for (const entry of lock.entries.values()) {
+    if (!isWorkspace(entry) && isSkippedByInstall(entry.meta)) {
+      behindQueue.push(entry);
+    }
+  }
+  for (let entry = behindQueue.pop(); entry; entry = behindQueue.pop()) {
+    const scope = keySegments(entry.key);
+    for (const field of fields) {
+      for (const name of names(entry.meta, field)) {
+        const hit = resolveDependency(lock, scope, name);
+        if (!hit || isWorkspace(hit) || normal.has(hit.key) || behind.has(hit.key)) continue;
+        behind.add(hit.key);
+        behindQueue.push(hit);
+      }
+    }
+  }
+  return behind;
 }
 
 // --- SPDX ----------------------------------------------------------------------------------
@@ -827,7 +896,7 @@ export function tarManifest(tar: Uint8Array): Json | null {
   const decoder = new TextDecoder();
   const field = (from: number, length: number): string =>
     decoder.decode(tar.subarray(from, from + length)).replace(/\0[\s\S]*$/, "");
-  for (let at = 0; at + 512 <= tar.length; ) {
+  for (let at = 0; at + 512 <= tar.length;) {
     const name = field(at, 100);
     if (name === "") return null;
     const size = Number.parseInt(field(at + 124, 12).trim() || "0", 8);
@@ -1237,7 +1306,14 @@ export async function installAllPlatforms(
     // NODE_ENV=production would make Bun skip devDependencies, which are judged too; a hook's
     // GIT_DIR or GIT_WORK_TREE would point the git Bun runs for a git source at another repository.
     const env = { ...gitEnv(), NODE_ENV: "development", NO_COLOR: "1" };
-    const args = ["install", "--frozen-lockfile", "--os=*", "--cpu=*", "--ignore-scripts"];
+    const args = [
+      "install",
+      "--frozen-lockfile",
+      "--os=*",
+      "--cpu=*",
+      "--libc=*",
+      "--ignore-scripts",
+    ];
     const proc = Bun.spawnSync([process.execPath, ...args], {
       cwd: dir,
       env,
@@ -1252,11 +1328,15 @@ export async function installAllPlatforms(
       );
     }
     const lock = parseLockfile(readFileSync(join(dir, "bun.lock"), "utf8"));
+    const behindPlatform = platformOnlyKeys(lock);
     const storeDirs = storeDirsOf(dir);
     const located = new Set<string>();
     const missing = new Map<string, LockEntry>();
     for (const entry of lock.entries.values()) {
-      if (isWorkspace(entry) || !(isPlatformSpecific(entry.meta) || isBundled(entry.meta))) {
+      if (
+        isWorkspace(entry) ||
+        !(isPlatformSpecific(entry.meta) || isBundled(entry.meta) || behindPlatform.has(entry.key))
+      ) {
         continue;
       }
       const id = `${entry.name}@${entry.version}`;
@@ -1303,6 +1383,7 @@ export function audit(root: string, policy: Policy, tree: InstalledTree = localT
   };
   const isOwn = (entry: LockEntry): boolean => isOwnStub(entry) && inRepo(entry);
   const shipped = shippedKeys(lock, isOwn);
+  const behindPlatform = platformOnlyKeys(lock);
   const problems = shipped.unresolved.map((edge) => `bun.lock: ${edge} does not resolve`);
   const storeDirs = storeDirsOf(tree.dir);
 
@@ -1333,6 +1414,7 @@ export function audit(root: string, policy: Policy, tree: InstalledTree = localT
       platform: entries.some((entry) => isPlatformSpecific(entry.meta)),
     };
     const bundled = entries.some((entry) => isBundled(entry.meta));
+    const platformDep = entries.some((entry) => behindPlatform.has(entry.key));
     if (manifest) {
       const declared = declaredLicence(manifest);
       const report: PackageReport = {
@@ -1354,14 +1436,14 @@ export function audit(root: string, policy: Policy, tree: InstalledTree = localT
       };
       packages.push({ ...base, declared: null, source: "absent", verdict });
       problems.push(`${id}: ${ambiguous}`);
-    } else if ((base.platform || bundled) && !tree.authoritative) {
+    } else if ((base.platform || bundled || platformDep) && !tree.authoritative) {
       packages.push({ ...base, declared: null, source: "absent", verdict: null });
     } else {
       const unread = tree.unfetched.get(id);
       const tarball = unread ? ` and its lock-pinned tarball could not be read (${unread})` : "";
       const reason = !tree.authoritative
         ? "not installed: run `bun install`"
-        : base.platform
+        : base.platform || platformDep
           ? `platform package not installed by \`bun install --os='*' --cpu='*'\`${tarball}: its licence cannot be judged, so it fails`
           : bundled
             ? `bundled package not placed by \`bun install --os='*' --cpu='*'\`${tarball}: its licence cannot be judged, so it fails`

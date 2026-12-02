@@ -1,4 +1,5 @@
 import { createTranslator, type IntlError, IntlErrorCode } from "use-intl/core";
+
 import { enGB, type Messages, type Namespace } from "./namespaces";
 
 export interface MissingMessageReport {

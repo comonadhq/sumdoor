@@ -63,6 +63,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
+
 import { minorUnitsFromDriver, safeIntegerFromDriver } from "@sumdoor/db/types";
 import * as vocabularies from "@sumdoor/db/vocabularies";
 import { getTableColumns, is } from "drizzle-orm";
@@ -79,7 +80,6 @@ export const SUPABASE_DIR = join(REPO_ROOT, "packages/supabase/supabase");
 export const DERIVED_SCHEMAS: readonly string[] = ["public", "private"];
 
 const DRIZZLE_KIT_BIN = join(dirname(Bun.resolveSync("drizzle-kit", DB_PACKAGE)), "bin.cjs");
-const BIOME_BIN = join(REPO_ROOT, "node_modules/@biomejs/biome/bin/biome");
 
 /** Where the rendered files import Drizzle, Sumdoor's column types and the vocabularies from. */
 export type ImportPaths = { pgCore: string; orm: string; types: string; vocabularies: string };
@@ -172,7 +172,7 @@ export function repairPulled(text: string, imports: ImportPaths = ABSOLUTE_IMPOR
   let out = text
     .replace(/from "drizzle-orm\/pg-core"/g, `from ${JSON.stringify(imports.pgCore)}`)
     .replace(/from "drizzle-orm"/g, `from ${JSON.stringify(imports.orm)}`);
-  for (const [line, ident, schema] of [...out.matchAll(SCHEMA_CONST)]) {
+  for (const [line, ident, schema] of out.matchAll(SCHEMA_CONST)) {
     const alias = `__schema_${ident}`;
     out = out
       .replace(line, `export const ${alias} = pgSchema(${JSON.stringify(schema)});`)
@@ -624,14 +624,16 @@ const HEADER = (sources: string[], arrays: boolean) =>
     ...sources.map((source) => `// Source: ${source}`),
   ].join("\n");
 
-/** Biome-formats `text` as the file at `virtualPath` would be. */
+/** Formats `text` with `bun fmt` as the file at `virtualPath` would be. */
 export function biomeFormat(text: string, virtualPath: string): string {
-  const run = Bun.spawnSync(
-    [process.execPath, BIOME_BIN, "format", `--stdin-file-path=${virtualPath}`],
-    { cwd: REPO_ROOT, stdin: new TextEncoder().encode(text), stdout: "pipe", stderr: "pipe" },
-  );
+  const run = Bun.spawnSync([process.execPath, "fmt", `--stdin-filepath=${virtualPath}`], {
+    cwd: REPO_ROOT,
+    stdin: new TextEncoder().encode(text),
+    stdout: "pipe",
+    stderr: "pipe",
+  });
   if (run.exitCode !== 0) {
-    throw new Error(`biome format ${virtualPath} failed:\n${run.stderr.toString()}`);
+    throw new Error(`bun fmt ${virtualPath} failed:\n${run.stderr.toString()}`);
   }
   return run.stdout.toString();
 }

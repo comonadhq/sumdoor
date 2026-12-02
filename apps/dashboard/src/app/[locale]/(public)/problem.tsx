@@ -2,11 +2,7 @@ import type { MessageKey } from "@sumdoor/i18n";
 import { useTranslations } from "next-intl";
 
 export type SignInProblem =
-  | "invalid_email"
-  | "invalid_code"
-  | "invalid_link"
-  | "provider_failed"
-  | "unavailable";
+  "invalid_email" | "invalid_code" | "invalid_link" | "provider_failed" | "unavailable";
 
 export const PROBLEM_KEYS = {
   invalid_email: "auth.problems.invalidEmail",

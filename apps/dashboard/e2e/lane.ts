@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseEnv } from "node:util";
+
 import { z } from "zod";
 
 export const REPO_ROOT = join(import.meta.dirname, "../../..");

@@ -1,7 +1,8 @@
 "use client";
 
-import { SwitchThumb, Switch as UiSwitch } from "@ui-sdk/react/switch";
+import { Switch as UiSwitch, SwitchThumb } from "@ui-sdk/react/switch";
 import type * as React from "react";
+
 import { cn, focusRing } from "../lib/utils";
 
 type SwitchProps = Omit<React.ComponentProps<typeof UiSwitch>, "className"> & {

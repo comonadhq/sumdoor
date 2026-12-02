@@ -1,4 +1,5 @@
 import { asc, eq, type SQL, sql } from "drizzle-orm";
+
 import { wallets } from "../schema";
 import type { Db } from "./db";
 import type { DomainEvent } from "./events";
@@ -7,10 +8,7 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 const NON_BLANK_PATTERN = /\S/;
 
 export type WalletsQueryErrorCode =
-  | "invalid_space_id"
-  | "invalid_wallet_id"
-  | "invalid_input"
-  | "invalid_patch";
+  "invalid_space_id" | "invalid_wallet_id" | "invalid_input" | "invalid_patch";
 
 export class WalletsQueryError extends RangeError {
   override readonly name = "WalletsQueryError";

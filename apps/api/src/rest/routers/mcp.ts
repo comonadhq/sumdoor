@@ -7,6 +7,7 @@ import {
   validateMcpHostAndOrigin,
 } from "@sumdoor/mcp";
 import { Hono } from "hono";
+
 import { type DoorError, refusal } from "../../api/errors";
 import type { Door } from "../../api/registry";
 import type { PrincipalResolver, SpacePrincipal } from "../../api/resolve-principal";

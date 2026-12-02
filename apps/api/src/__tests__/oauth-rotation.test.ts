@@ -1,10 +1,12 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+
 import { sql } from "drizzle-orm";
 import { z } from "zod";
+
 import { createApp } from "../app";
 import { appRouter } from "../trpc/routers/_app";
 import { computeS256Challenge } from "../utils/pkce";
-import { asServiceRole, OWNER_ID, openDatabase, serveJwks, type TestJwks } from "./harness";
+import { asServiceRole, openDatabase, OWNER_ID, serveJwks, type TestJwks } from "./harness";
 
 const database = openDatabase();
 const CLIENT_ID = `sumdoor_client_rot_${crypto.randomUUID().slice(0, 8)}`;

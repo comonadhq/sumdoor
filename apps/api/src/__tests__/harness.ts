@@ -2,6 +2,7 @@ import { createDatabase, type Database, users } from "@sumdoor/db";
 import { getTableColumns, sql } from "drizzle-orm";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { z } from "zod";
+
 import type { Aal, SpacePrincipal } from "../api/resolve-principal";
 import type { Context, Transaction } from "../trpc/context";
 

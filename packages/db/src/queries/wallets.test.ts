@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+
 import * as dbRoot from "../index";
 import { openRoleTestDb, type RoleTestDb, type SeededPersonas } from "../test/roles";
 import { createWallet, getWalletById, listWallets, updateWallet } from "./wallets";

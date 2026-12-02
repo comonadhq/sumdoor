@@ -8,6 +8,7 @@ import {
   type SumdoorMcpHttpHandler,
 } from "@sumdoor/mcp";
 import { callTRPCProcedure } from "@trpc/server";
+
 import type { Door } from "../api/registry";
 import type { SpacePrincipal } from "../api/resolve-principal";
 import { mcpDescriptors } from "../api/translate";

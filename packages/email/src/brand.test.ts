@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+
 import { loadTokens, resolveTheme } from "../../ui/src/styles/tokens";
 import { EMAIL_BRAND, EMAIL_MARK_1X_BASE64, EMAIL_MARK_2X_BASE64, EMAIL_TOKEN_MAP } from "./brand";
 

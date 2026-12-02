@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
+
 import { initTRPC } from "@trpc/server";
 import { z } from "zod";
+
 import { buildRegistry } from "./registry";
 
 const t = initTRPC.meta<Record<string, unknown>>().create();

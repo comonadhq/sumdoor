@@ -17,8 +17,8 @@
   "scripts": {
     "dev": "bun --watch src/index.ts",
     "start": "bun src/index.ts",
-    "typecheck": "tsc --noEmit",
-    "lint": "biome check .",
+    "typecheck": "bun check",
+    "lint": "oxlint --deny-warnings .",
     "test": "bun test",
     "openapi:snapshot": "bun src/rest/openapi-snapshot.ts",
     "tools:snapshot": "bun src/mcp/tools-snapshot.ts"
@@ -43,7 +43,6 @@
   "devDependencies": {
     "@sumdoor/tsconfig": "workspace:*",
     "@scalar/openapi-parser": "0.29.19",
-    "@types/bun": "catalog:",
-    "typescript": "catalog:"
+    "@types/bun": "catalog:"
   }
 }

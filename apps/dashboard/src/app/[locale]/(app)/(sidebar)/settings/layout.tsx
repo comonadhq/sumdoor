@@ -1,4 +1,5 @@
 import { getTranslations } from "next-intl/server";
+
 import { SettingsTabs } from "./settings-tabs";
 
 export default async function SettingsLayout({ children }: LayoutProps<"/[locale]/settings">) {

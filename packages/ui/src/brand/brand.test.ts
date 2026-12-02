@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+
 import { buildBrandAssets } from "../../../../tooling/brand/render-assets";
 import { BRAND_SURFACE_LIGHT } from "../../brand/palette";
 import { loadTokens, REPO_ROOT, resolveTheme } from "../styles/tokens";

@@ -1,4 +1,5 @@
 import type { Reason } from "@sumdoor/permissions/read";
+
 import auth from "../messages/en-GB/auth.json";
 import commonSpine from "../messages/en-GB/common/spine.json";
 import onboarding from "../messages/en-GB/onboarding.json";
@@ -129,13 +130,7 @@ export function selectClientMessages(messages: Messages): Pick<Messages, ClientN
 }
 
 export type StatusWord =
-  | "synced"
-  | "updating"
-  | "partial"
-  | "needs_review"
-  | "error"
-  | "not_available"
-  | "archived";
+  "synced" | "updating" | "partial" | "needs_review" | "error" | "not_available" | "archived";
 
 export const STATUS_MESSAGE_KEYS = {
   synced: "status.synced",

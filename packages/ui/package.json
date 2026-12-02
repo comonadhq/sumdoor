@@ -20,8 +20,8 @@
     "./lib/*": "./src/lib/*.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
-    "lint": "biome check .",
+    "typecheck": "bun check",
+    "lint": "oxlint --deny-warnings .",
     "test": "bun test",
     "storybook:build": "STORYBOOK_DISABLE_TELEMETRY=1 storybook build --quiet"
   },

@@ -1,7 +1,8 @@
 "use client";
 
-import { Radio, RadioIndicator, RadioGroup as UiRadioGroup } from "@ui-sdk/react/radio";
+import { Radio, RadioGroup as UiRadioGroup, RadioIndicator } from "@ui-sdk/react/radio";
 import type * as React from "react";
+
 import { cn, focusRing } from "../lib/utils";
 
 type RadioGroupProps = Omit<React.ComponentProps<typeof UiRadioGroup>, "className"> & {

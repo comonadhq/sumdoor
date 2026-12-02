@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import { computeColumnScrollTarget } from "./use-table-scroll";
 
 describe("computeColumnScrollTarget [control:table-scroll]", () => {

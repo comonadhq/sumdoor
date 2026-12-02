@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+
 import { dateOfWorkingTime, workingDaysBetween } from "./calendar";
 import { expand, type Graph, type Lane, type Queue, readGraph } from "./graph";
 import {
@@ -13,8 +14,8 @@ import {
   lognormalFactor,
   mulberry32,
   type Pair,
-  PRIOR,
   percentile,
+  PRIOR,
   RUNS,
   SEED,
   simulate,

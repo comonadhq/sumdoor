@@ -4,8 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "typecheck": "tsc --noEmit",
-    "lint": "biome check .",
+    "typecheck": "bun check",
+    "lint": "oxlint --deny-warnings .",
     "test": "bun test"
   },
   "dependencies": {
@@ -17,7 +17,6 @@
     "@sumdoor/tsconfig": "workspace:*",
     "@types/bun": "catalog:",
     "@types/react": "catalog:",
-    "@types/react-dom": "catalog:",
-    "typescript": "catalog:"
+    "@types/react-dom": "catalog:"
   }
 }

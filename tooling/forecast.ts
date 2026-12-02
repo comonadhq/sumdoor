@@ -5,6 +5,7 @@
 //   bun run forecast --graph                                     the parsed graph as JSON, no GitHub
 import { readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+
 import { CALENDAR, isCalendarDate, londonDate, workingDaysBetween } from "./forecast/calendar";
 import { type Graph, ledgerBlocks, parseGraph } from "./forecast/graph";
 import {
@@ -12,12 +13,12 @@ import {
   commandIn,
   measure,
   mergedBy,
+  readRecords,
   type Records,
   type Run,
-  readRecords,
   type Sample,
-  type SpineSample,
   samplesInUse,
+  type SpineSample,
   ticketStates,
   type Unsampled,
 } from "./forecast/samples";
@@ -222,7 +223,7 @@ export function rewriteForecastColumn(
       `programme.md: expected one "## 4. Milestones" heading, found ${heading.length}`,
     );
   }
-  const next = lines.findIndex((line, index) => index > from && /^## /.test(line));
+  const next = lines.findIndex((line, index) => index > from && line.startsWith("## "));
   const to = next === -1 ? lines.length : next;
   const inSection = (index: number) => index > from && index < to;
   const split = (line: string) => line.split(/(?<!\\)\|/);

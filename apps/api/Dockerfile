@@ -1,16 +1,16 @@
 # syntax=docker/dockerfile:1.7
-FROM oven/bun:1.4.2-slim AS base
+FROM oven/bun:1.4.5-slim AS base
 WORKDIR /app
 
 FROM base AS pruner
 COPY . .
-RUN bunx turbo@2.11.7 prune @sumdoor/api --docker
+RUN bunx turbo@2.11.13 prune @sumdoor/api --docker
 
 FROM base AS installer
 COPY --from=pruner /app/out/json/ .
 COPY --from=pruner /app/out/bun.lock ./bun.lock
 COPY tooling/stubs/sharp ./tooling/stubs/sharp
-RUN bun install --frozen-lockfile --ignore-scripts --production
+RUN --mount=type=cache,target=/root/.bun/install/cache bun install --frozen-lockfile --ignore-scripts --production
 
 FROM base AS runner
 ENV NODE_ENV=production

@@ -9,6 +9,7 @@ import { TOKEN_GALLERY_ROWS } from "@sumdoor/ui/gallery/tokens";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
+
 import { canAccessDesignSystem } from "../../../../components/design-system/access";
 import { GalleryInteractiveSections } from "../../../../components/design-system/gallery-client";
 import { TableDemo } from "../../../../components/design-system/table-demo";

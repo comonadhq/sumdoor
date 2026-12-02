@@ -1,23 +1,25 @@
 import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test";
+
 import { LOOKUP_TTL_MS } from "@sumdoor/cache";
 import { type SQL, sql } from "drizzle-orm";
 import {
   CompactSign,
-  type CryptoKey,
   createLocalJWKSet,
   createRemoteJWKSet,
+  type CryptoKey,
   exportJWK,
   generateKeyPair,
   type JWTVerifyGetKey,
   SignJWT,
 } from "jose";
+
 import { createPrincipalResolver } from "../api/resolve-principal";
 import {
   asServiceRole,
   keepPatReadLastUsed,
+  openDatabase,
   OTHER_ID,
   OWNER_ID,
-  openDatabase,
   SEED_PAT_READ,
   spaceIdOf,
 } from "./harness";

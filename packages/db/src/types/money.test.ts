@@ -1,6 +1,7 @@
 // The money types without a database (ADR 0003 D2–D3): the conversions every read and write goes
 // through. round-trip.test.ts proves the same through Postgres.
 import { describe, expect, test } from "bun:test";
+
 import { FxRateError, fxRateFromDriver, fxRateToDriver } from "./fx-rate";
 import { MinorUnitsError, minorUnitsFromDriver, minorUnitsToDriver } from "./minor-units";
 import { SafeIntegerError, safeIntegerFromDriver, safeIntegerToDriver } from "./safe-integer";

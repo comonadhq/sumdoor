@@ -4,9 +4,7 @@ import { ATTACHMENT_KINDS, type AttachmentKind, FLOW_TYPES, type FlowType } from
 /** JSON value allowed in Activity payloads and undo objects (ADR 0006 D6). */
 export type JsonPrimitive = string | number | boolean | null;
 export type JsonValue =
-  | JsonPrimitive
-  | readonly JsonValue[]
-  | { readonly [key: string]: JsonValue };
+  JsonPrimitive | readonly JsonValue[] | { readonly [key: string]: JsonValue };
 export type JsonObject = { readonly [key: string]: JsonValue };
 
 /** Domain event returned by a mutation query for post-commit Activity emission (ADR 0006 D6). */
@@ -95,9 +93,7 @@ export type TransactionUpdatedUndoInput = {
 } & TransactionUpdatedUndoFacets;
 
 export type EventsJoinErrorCode =
-  | "invalid_input"
-  | "invalid_transaction_event"
-  | "conflicting_group_id";
+  "invalid_input" | "invalid_transaction_event" | "conflicting_group_id";
 
 export class EventsJoinError extends RangeError {
   override readonly name = "EventsJoinError";

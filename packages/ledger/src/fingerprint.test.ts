@@ -1,9 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
+
 import {
+  fingerprint,
   FingerprintError,
   type FingerprintErrorCode,
-  fingerprint,
   normaliseFingerprintDescription,
 } from "./fingerprint";
 

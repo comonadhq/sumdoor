@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "description": "Repository paths that force a full CI test run on pull requests because tests depend on them without static imports.",
+  "globs": [
+    "bun.lock",
+    "bunfig.toml",
+    "**/bunfig.toml",
+    "package.json",
+    "**/package.json",
+    "turbo.json",
+    "**/turbo.json",
+    ".oxlintrc.json",
+    "**/.oxlintrc.json",
+    ".prettierignore",
+    "lefthook.yml",
+    "**/tsconfig.json",
+    "**/tsconfig.*.json",
+    "packages/tsconfig/**",
+    "packages/supabase/**",
+    "packages/db/drizzle.config.ts",
+    "packages/db/src/schema/**",
+    ".github/**",
+    ".astack/**",
+    "formal/**",
+    "tooling/ci/**",
+    "tooling/gates.ts",
+    "tooling/stubs/**",
+    "tooling/__fixtures__/**",
+    "tooling/never-build.txt",
+    "tooling/never-name.sha256",
+    "NOTICE.md"
+  ]
+}

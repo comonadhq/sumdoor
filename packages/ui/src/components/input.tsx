@@ -1,7 +1,8 @@
 "use client";
 
-import { InputClear, InputGroup, Input as UiInput } from "@ui-sdk/react/input";
+import { Input as UiInput, InputClear, InputGroup } from "@ui-sdk/react/input";
 import type * as React from "react";
+
 import { cn, focusRing } from "../lib/utils";
 
 type InputProps = Omit<React.ComponentProps<typeof UiInput>, "className"> & {

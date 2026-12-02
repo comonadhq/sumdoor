@@ -9,9 +9,10 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
+
 import { parseDownArgs } from "./down";
 import { type StackRepo, stackRepo } from "./fixture";
-import { LANE_PORTS, type Lane, type StackBases } from "./lanes";
+import { type Lane, LANE_PORTS, type StackBases } from "./lanes";
 import { parseArgs, refusals, resolveBases, type Situation } from "./new";
 
 const NEW = join(import.meta.dir, "new.ts");

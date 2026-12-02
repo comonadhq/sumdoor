@@ -3,23 +3,24 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+
 import {
   basisText,
   buildReport,
   type Edges,
   edgesOf,
-  type MilestoneLine,
   main,
+  type MilestoneLine,
   parseArguments,
-  type Report,
   readGraphOf,
   renderReport,
+  type Report,
   rewriteForecastColumn,
   TOLERANCE,
 } from "./forecast";
 import { addDays, isWorkingDay, workingDaysBetween } from "./forecast/calendar";
 import { type Graph, parseMilestones, readGraph } from "./forecast/graph";
-import { type Records, type Run, readRecords } from "./forecast/samples";
+import { readRecords, type Records, type Run } from "./forecast/samples";
 import { RUNS, SEED } from "./forecast/schedule";
 
 const ROOT = resolve(import.meta.dir, "..");

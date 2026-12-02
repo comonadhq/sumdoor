@@ -2,7 +2,9 @@ import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { isIP } from "node:net";
 import { join } from "node:path";
+
 import postgres from "postgres";
+
 import { type Lane, laneProjectId, parseLane } from "../stack/lanes";
 import { repoRoot, stackDir } from "../stack/new";
 import { parseEnv } from "../stack/render";
@@ -32,9 +34,7 @@ export type Target =
       readonly secretKey: string;
       readonly dbUrl: string | null;
       readonly dbSsl:
-        | false
-        | "require"
-        | { readonly ca: string; readonly rejectUnauthorized: true };
+        false | "require" | { readonly ca: string; readonly rejectUnauthorized: true };
     }
   | { readonly ok: false; readonly problem: string };
 

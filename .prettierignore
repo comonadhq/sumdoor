@@ -1,0 +1,7 @@
+*.md
+*.mdx
+*.toml
+*.generated.ts
+next-env.d.ts
+packages/supabase/supabase/templates/
+formal/

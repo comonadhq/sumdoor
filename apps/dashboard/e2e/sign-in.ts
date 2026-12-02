@@ -1,7 +1,9 @@
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { test as base, expect, type Page } from "@playwright/test";
+
+import { expect, type Page, test as base } from "@playwright/test";
 import { z } from "zod";
+
 import { type Lane, lane, REPO_ROOT } from "./lane";
 
 export const HOME_TEXT = "Safe to spend";

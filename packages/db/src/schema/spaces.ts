@@ -11,6 +11,7 @@
 
 import { sql } from "drizzle-orm";
 import { char, date, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+
 import { jsonbValue } from "../types";
 import { SPACE_PLANS } from "../vocabularies";
 
@@ -22,9 +23,16 @@ export const spaces = pgTable("spaces", {
   homeCountry: char("home_country", { length: 2 }),
   inboxSlug: text("inbox_slug").notNull(),
   inboxSlugRotatedAt: timestamp("inbox_slug_rotated_at", { withTimezone: true, mode: "string" }),
-  plan: text("plan", { enum: SPACE_PLANS }).notNull().default(sql`'beta'::text`),
-  flags: text("flags").array().notNull().default(sql`'{}'::text[]`),
-  settings: jsonbValue("settings").notNull().default(sql`'{}'::jsonb`),
+  plan: text("plan", { enum: SPACE_PLANS })
+    .notNull()
+    .default(sql`'beta'::text`),
+  flags: text("flags")
+    .array()
+    .notNull()
+    .default(sql`'{}'::text[]`),
+  settings: jsonbValue("settings")
+    .notNull()
+    .default(sql`'{}'::jsonb`),
   lastActiveAt: date("last_active_at"),
   createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" }).notNull().defaultNow(),

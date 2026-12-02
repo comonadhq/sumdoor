@@ -1,6 +1,7 @@
 import { createServerTranslator } from "@sumdoor/i18n";
 import { refreshSession } from "@sumdoor/supabase/clients/proxy";
 import { type NextRequest, NextResponse } from "next/server";
+
 import { authOutcome } from "./app/[locale]/(public)/auth-outcome";
 import { LOCALE } from "./locale";
 

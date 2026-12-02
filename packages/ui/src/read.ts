@@ -1,9 +1,9 @@
 import {
   NOT_ENABLED_REASONS,
   type NotEnabledReason,
+  type Read as ServerRead,
   READ_REASONS,
   type Reason,
-  type Read as ServerRead,
 } from "@sumdoor/permissions/read";
 
 export { NOT_ENABLED_REASONS, type NotEnabledReason, READ_REASONS, type Reason, type ServerRead };

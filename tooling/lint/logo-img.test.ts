@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
 import { checkLogos, scanRepository } from "./logo-img";
 
 const REPO_ROOT = join(import.meta.dir, "..", "..");

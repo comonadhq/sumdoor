@@ -1,6 +1,7 @@
 // The column types through Postgres on the local stack (ADR 0003 D2–D3; B02/S4 gate): Drizzle →
 // postgres.js → a temporary table → back. A value written by SQL past the JS limit must throw on read.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+
 import { eq, getTableColumns, inArray, relations, sql } from "drizzle-orm";
 import {
   boolean,
@@ -21,12 +22,13 @@ import {
 } from "drizzle-orm/pg-core";
 import { drizzle } from "drizzle-orm/postgres-js";
 import type postgres from "postgres";
+
 import { connect } from "../test/database";
-import { ByteaError, bytea, byteaFromDriver } from "./bytea";
-import { FxRateError, fxRate } from "./fx-rate";
+import { bytea, ByteaError, byteaFromDriver } from "./bytea";
+import { fxRate, FxRateError } from "./fx-rate";
 import { jsonbValue } from "./jsonb";
-import { MinorUnitsError, minorUnits } from "./minor-units";
-import { SafeIntegerError, safeInteger } from "./safe-integer";
+import { minorUnits, MinorUnitsError } from "./minor-units";
+import { safeInteger, SafeIntegerError } from "./safe-integer";
 
 const probe = pgTable("money_probe", {
   id: integer("id").primaryKey(),

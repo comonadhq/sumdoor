@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { EventEmitter } from "node:events";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+
 import {
   getProfile,
   type OAuthProfileConfig,
@@ -229,8 +230,7 @@ export async function runLoopbackLogin(
   const expectedState = generateState();
 
   let resolveCallback:
-    | ((result: { readonly code: string; readonly res: ServerResponse }) => void)
-    | undefined;
+    ((result: { readonly code: string; readonly res: ServerResponse }) => void) | undefined;
   let rejectCallback: ((error: Error) => void) | undefined;
   let settled = false;
 

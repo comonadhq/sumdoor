@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+
 import { sql } from "drizzle-orm";
 import { z } from "zod";
+
 import { createApp } from "../app";
 import { appRouter } from "../trpc/routers/_app";
 import { computeS256Challenge } from "../utils/pkce";
@@ -8,9 +10,9 @@ import {
   asServiceRole,
   type MintedUser,
   mintUser,
+  openDatabase,
   OTHER_ID,
   OWNER_ID,
-  openDatabase,
   serveJwks,
   type TestJwks,
 } from "./harness";

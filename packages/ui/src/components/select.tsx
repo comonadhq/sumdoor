@@ -2,7 +2,6 @@
 
 import {
   Select,
-  SelectItemIndicator,
   SelectClear as UiSelectClear,
   SelectContent as UiSelectContent,
   SelectEmpty as UiSelectEmpty,
@@ -10,6 +9,7 @@ import {
   SelectGroupLabel as UiSelectGroupLabel,
   SelectInput as UiSelectInput,
   SelectItem as UiSelectItem,
+  SelectItemIndicator,
   SelectLabel as UiSelectLabel,
   SelectList as UiSelectList,
   SelectSeparator as UiSelectSeparator,
@@ -17,6 +17,7 @@ import {
   SelectValue as UiSelectValue,
 } from "@ui-sdk/react/select";
 import type * as React from "react";
+
 import { cn, focusRing, focusRingInset } from "../lib/utils";
 import { CheckIcon, ChevronDownIcon } from "./icons";
 

@@ -5,6 +5,7 @@
 
 import { sql } from "drizzle-orm";
 import { pgTable, smallint, text, timestamp, uuid } from "drizzle-orm/pg-core";
+
 import { jsonbValue } from "../types";
 import {
   ACTIVITY_ACTOR_KINDS,
@@ -22,7 +23,9 @@ export const activities = pgTable("activities", {
   actorKind: text("actor_kind", { enum: ACTIVITY_ACTOR_KINDS }).notNull(),
   actorId: uuid("actor_id"),
   door: text("door", { enum: ACTIVITY_DOORS }),
-  payload: jsonbValue("payload").notNull().default(sql`'{}'::jsonb`),
+  payload: jsonbValue("payload")
+    .notNull()
+    .default(sql`'{}'::jsonb`),
   undo: jsonbValue("undo"),
   status: text("status", { enum: ACTIVITY_STATUSES }),
   groupId: text("group_id"),

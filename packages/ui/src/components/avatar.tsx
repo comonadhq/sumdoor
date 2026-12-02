@@ -6,6 +6,7 @@ import {
   AvatarImage as UiAvatarImage,
 } from "@ui-sdk/react/avatar";
 import type * as React from "react";
+
 import { cn } from "../lib/utils";
 
 type AvatarProps = Omit<React.ComponentProps<typeof UiAvatar>, "className"> & {

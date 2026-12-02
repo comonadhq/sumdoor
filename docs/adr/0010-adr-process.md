@@ -351,6 +351,78 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `formal/b07-audit-band/spec-drift.json` links the implementation controls.
 > It uses structural equality and introduces no custom composition, functor, or monad.
 
+> **Note 2026-12-01, S0 — Parallel `check.yml` jobs and protected-branch concurrency.**
+> Source: `formal/ci-parallel-check/contract.md` and `tooling/ci/check-workflow.ts`.
+> `verifyCheckWorkflow` maps workflow YAML text to `CheckWorkflowVerdict` without I/O effects.
+> `tooling/ci/check-workflow.test.ts` is its compiled typed witness.
+> The selected model is `formal/ci-parallel-check/CheckWorkflow.tla` with `formal/ci-parallel-check/CheckWorkflow.cfg`, checking `ProtectedEventsNeverCancel` and `AggregatorRequiresAllSuccess`.
+> `formal/ci-parallel-check/spec-drift.json` links the implementation controls.
+> It uses structural equality and introduces no custom composition, functor, or monad.
+
+> **Note 2026-12-01, S0 — Shared CI setup actions, blobless clones, and secret-free caches.**
+> Source: `formal/ci-caches/contract.md` and `tooling/ci/cache-config.ts`.
+> `verifyCachePolicy` maps `readonly CacheDocument[]` to `CachePolicyVerdict` without I/O effects.
+> `tooling/ci/cache-config.test.ts` is its compiled typed witness.
+> The selected model is `formal/ci-caches/CachePolicy.tla` with `formal/ci-caches/CachePolicy.cfg`, checking `AdmittedCacheIsSafe`.
+> `formal/ci-caches/spec-drift.json` links the implementation controls.
+> It uses structural equality and introduces no custom composition, functor, or monad.
+
+> **Note 2026-12-01, S0 — Duration-balanced test sharding and slow test splitting.**
+> Source: `formal/ci-sharding/contract.md` and `tooling/ci/shard-tests.ts`.
+> `verifyShardCompleteness` maps `ShardPlan` outputs to `CompletenessVerdict` without I/O effects.
+> `tooling/ci/shard-tests.test.ts` is its compiled typed witness.
+> The selected model is `formal/ci-sharding/ShardCompleteness.tla` with `formal/ci-sharding/ShardCompleteness.cfg`, checking `AdmittedShardsAreComplete`.
+> `formal/ci-sharding/spec-drift.json` links the implementation controls.
+> It uses structural equality and introduces no custom composition, functor, or monad.
+
+> **Note 2026-12-01, S0 — Affected-only pull request test selection with fail-safe guards.**
+> Source: `formal/ci-affected/contract.md` and `tooling/ci/select-affected.ts`.
+> `selectAffectedTests` maps `SelectionInput` to `SelectionVerdict` without I/O effects.
+> `tooling/ci/select-affected.test.ts` is its compiled typed witness.
+> The selected model is `formal/ci-affected/AffectedSelection.tla` with `formal/ci-affected/AffectedSelection.cfg`, checking `ProtectedEventsRunFull` and `UncoveredSourceNeverPasses`.
+> `formal/ci-affected/spec-drift.json` links the implementation controls.
+> It uses structural equality and introduces no custom composition, functor, or monad.
+
+> **Note 2026-12-02, S0 — Single-pass Biome lint parity (Change 5).**
+> Source: `formal/ci-tooling/contract.md` and `tooling/ci/lint-parity.ts`.
+> `checkLintConfig` maps `LintConfigInput` to `LintConfigVerdict` without I/O effects.
+> `tooling/ci/lint-parity.test.ts` is its compiled typed witness.
+> The selected model is `formal/ci-tooling/ToolingParity.tla` with `formal/ci-tooling/ToolingParity.cfg`, checking `SinglePassPreservesRules` and `WarningsDenied`.
+> `formal/ci-tooling/spec-drift.json` links the implementation controls.
+> It uses structural equality and introduces no custom composition, functor, or monad.
+
+> **Note 2026-12-02, S0 — Production deploy pipeline graph filtering and caching (Change 6).**
+> Source: `formal/ci-deploy/contract.md` and `tooling/ci/deploy-filters.ts`.
+> `verifyDeployPipeline` maps `DeployPipelineInput` to `DeployPipelineVerdict` without I/O effects.
+> `tooling/ci/deploy-filters.test.ts` is its compiled typed witness.
+> The selected model is `formal/ci-deploy/DeployPipeline.tla` with `formal/ci-deploy/DeployPipeline.cfg`, checking `AdmittedPipelineCoversDeps` and `AdmittedPipelineSafeDeploy`.
+> `formal/ci-deploy/spec-drift.json` links the implementation controls.
+> It uses structural equality and introduces no custom composition, functor, or monad.
+
+> **Note 2026-12-02, S0 — Local git hooks for staged formatting and pre-push checks (Change 7).**
+> Source: `formal/ci-hooks/contract.md` and `tooling/ci/hooks-config.ts`.
+> `verifyHooksConfig` maps `HooksConfigInput` to `HooksConfigVerdict` without I/O effects.
+> `tooling/ci/hooks-config.test.ts` is its compiled typed witness.
+> The selected model is `formal/ci-hooks/LocalHooks.tla` with `formal/ci-hooks/LocalHooks.cfg`, checking `AdmittedHooksAreSafe` and `AdmittedHooksMatchCi`.
+> `formal/ci-hooks/spec-drift.json` links the implementation controls.
+> It uses structural equality and introduces no custom composition, functor, or monad.
+
+> **Note 2026-12-02, S0 — CI duration budget enforcement (Change 9).**
+> Source: `formal/ci-budgets/contract.md` and `tooling/ci/check-budgets.ts`.
+> `evaluateRunBudgets` maps `BudgetEvaluationInput` to `BudgetEvaluationVerdict` without I/O effects.
+> `tooling/ci/check-budgets.test.ts` is its compiled typed witness.
+> The selected model is `formal/ci-budgets/CiBudgets.tla` with `formal/ci-budgets/CiBudgets.cfg`, checking `AdmittedRunWithinBudgets` and `AdmittedRunNonEmpty`.
+> `formal/ci-budgets/spec-drift.json` links the implementation controls.
+> It uses structural equality and introduces no custom composition, functor, or monad.
+
+> **Note 2026-12-02, S0 — Bun 1.4.5 upgrade and native `bun check` / `bun fmt` adoption.**
+> Source: `formal/ci-bun-upgrade/contract.md` and `tooling/ci/lint-parity.ts`.
+> `checkLintConfig` maps `LintConfigInput` to `LintConfigVerdict` without I/O effects.
+> `tooling/ci/lint-parity.test.ts` is its compiled typed witness.
+> The selected model is `formal/ci-bun-upgrade/BunToolchain.tla` with `formal/ci-bun-upgrade/BunToolchain.cfg`, checking `AdmittedToolchainSingleFormatter` and `AdmittedToolchainStrictChecks`.
+> `formal/ci-bun-upgrade/spec-drift.json` links the implementation controls.
+> It uses structural equality and introduces no custom composition, functor, or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -522,6 +594,66 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > `updateTransactions`, `joinTransactionUpdatedEvents`, and `checkEventsCatalogued` correspond to `RunTransactionCommand` and `CheckCatalogGate`, and preserve `AuditAfterCommitOnly`, `JoinedCommandSingleEvent`, `LockedFieldsFromCatalog`, `UndoMatchesPreState`, and `CatalogGateSound`.
 > `formal/b07-audit-band/AuditBand.tla`, `formal/b07-audit-band/AuditBand.cfg`, and `formal/b07-audit-band/spec-drift.json` record the finite correspondence and controls.
 > ADR 0006 D6, ADR 0014 D7, ADR 0019 D1, and `docs/product/domain/context-map.md` §5 govern post-commit audit-band emission, reversible `undo` payloads, User-edit `locked_fields`, activity-type separation, and the `events-are-catalogued` gate; §D4 above ratified those ADR records, which stay Proposed.
+
+> **Note 2026-12-01, S0 — Parallel `check.yml` jobs and protected-branch concurrency.**
+> Source: `formal/ci-parallel-check/contract.md` and `tooling/ci/check-workflow.ts`.
+> `verifyCheckWorkflow` corresponds to `CompleteAllPass`, `CompleteWithFailure`, and `CancelSupersededPr`, preserving `ProtectedEventsNeverCancel` and `AggregatorRequiresAllSuccess` across the five parallel jobs and aggregating `check` job of `.github/workflows/check.yml`.
+> `formal/ci-parallel-check/CheckWorkflow.tla`, `formal/ci-parallel-check/CheckWorkflow.cfg`, and `formal/ci-parallel-check/spec-drift.json` record the finite correspondence and controls.
+> ADR 0010 D4 governs the gate proof record.
+
+> **Note 2026-12-01, S0 — Shared CI setup actions, blobless clones, and secret-free caches.**
+> Source: `formal/ci-caches/contract.md` and `tooling/ci/cache-config.ts`.
+> `verifyCachePolicy` corresponds to `AdmitSafeCache`, `RejectSecretCache`, and `RejectUnpinnedOrShallow`, preserving `AdmittedCacheIsSafe` across `.github/workflows/check.yml`, `.github/actions/setup/action.yml`, and `.github/actions/setup-supabase/action.yml`.
+> `formal/ci-caches/CachePolicy.tla`, `formal/ci-caches/CachePolicy.cfg`, and `formal/ci-caches/spec-drift.json` record the finite correspondence and controls.
+> ADR 0010 D4 governs the gate proof record.
+
+> **Note 2026-12-01, S0 — Duration-balanced test sharding and slow test splitting.**
+> Source: `formal/ci-sharding/contract.md` and `tooling/ci/shard-tests.ts`.
+> `verifyShardCompleteness` corresponds to `AdmitCompleteShards`, `RejectMissingFile`, and `RejectDuplicateOrExtra`, preserving `AdmittedShardsAreComplete` across `tooling/ci/shard-tests.ts`, `tooling/ci/test-timings.json`, and `.github/workflows/check.yml`.
+> `formal/ci-sharding/ShardCompleteness.tla`, `formal/ci-sharding/ShardCompleteness.cfg`, and `formal/ci-sharding/spec-drift.json` record the finite correspondence and controls.
+> ADR 0010 D4 governs the gate proof record.
+
+> **Note 2026-12-01, S0 — Affected-only pull request test selection with fail-safe guards.**
+> Source: `formal/ci-affected/contract.md` and `tooling/ci/select-affected.ts`.
+> `selectAffectedTests` corresponds to `RunProtectedEvent`, `RunFullInputPr`, `RunAffectedPr`, and `RejectUncoveredSourcePr`, preserving `ProtectedEventsRunFull` and `UncoveredSourceNeverPasses` across `tooling/ci/select-affected.ts`, `tooling/ci/full-run-inputs.json`, and `.github/workflows/check.yml`.
+> `formal/ci-affected/AffectedSelection.tla`, `formal/ci-affected/AffectedSelection.cfg`, and `formal/ci-affected/spec-drift.json` record the finite correspondence and controls.
+> ADR 0010 D4 governs the gate proof record.
+
+> **Note 2026-12-02, S0 — Single-pass Biome lint parity (Change 5).**
+> Source: `formal/ci-tooling/contract.md` and `tooling/ci/lint-parity.ts`.
+> `checkLintConfig` corresponds to `AdmitValidConfig` and `RejectRelaxedOrNonBiome`, preserving `SinglePassPreservesRules` and `WarningsDenied` across `package.json`, `biome.json`, `apps/jobs/biome.json`, and `tooling/ci/lint-parity.ts`.
+> `formal/ci-tooling/ToolingParity.tla`, `formal/ci-tooling/ToolingParity.cfg`, and `formal/ci-tooling/spec-drift.json` record the finite correspondence and controls.
+> ADR 0010 D4 governs the gate proof record.
+
+> **Note 2026-12-02, S0 — Production deploy pipeline graph filtering and caching (Change 6).**
+> Source: `formal/ci-deploy/contract.md` and `tooling/ci/deploy-filters.ts`.
+> `verifyDeployPipeline` corresponds to `AdmitSafePipeline` and `RejectUnsafePipeline`, preserving `AdmittedPipelineCoversDeps` and `AdmittedPipelineSafeDeploy` across `.github/workflows/production.yml`, `apps/api/Dockerfile`, and `tooling/ci/deploy-filters.ts`.
+> `formal/ci-deploy/DeployPipeline.tla`, `formal/ci-deploy/DeployPipeline.cfg`, and `formal/ci-deploy/spec-drift.json` record the finite correspondence and controls.
+> ADR 0010 D4 governs the gate proof record.
+
+> **Note 2026-12-02, S0 — Local git hooks for staged formatting and pre-push checks (Change 7).**
+> Source: `formal/ci-hooks/contract.md` and `tooling/ci/hooks-config.ts`.
+> `verifyHooksConfig` corresponds to `AdmitSafeHooks` and `RejectUnsafeHooks`, preserving `AdmittedHooksAreSafe` and `AdmittedHooksMatchCi` across `package.json`, `.githooks/pre-commit`, `.githooks/pre-push`, `.github/workflows/check.yml`, and `tooling/ci/hooks-config.ts`.
+> `formal/ci-hooks/LocalHooks.tla`, `formal/ci-hooks/LocalHooks.cfg`, and `formal/ci-hooks/spec-drift.json` record the finite correspondence and controls.
+> ADR 0010 D4 governs the gate proof record.
+
+> **Note 2026-12-02, S0 — CI duration budget enforcement (Change 9).**
+> Source: `formal/ci-budgets/contract.md` and `tooling/ci/check-budgets.ts`.
+> `evaluateRunBudgets` corresponds to `AdmitWithinBudget` and `RejectBudgetViolation`, preserving `AdmittedRunWithinBudgets` and `AdmittedRunNonEmpty` across `.github/workflows/check.yml`, `tooling/ci/budgets.json`, and `tooling/ci/check-budgets.ts`.
+> `formal/ci-budgets/CiBudgets.tla`, `formal/ci-budgets/CiBudgets.cfg`, and `formal/ci-budgets/spec-drift.json` record the finite correspondence and controls.
+> ADR 0010 D4 governs the gate proof record.
+
+> **Note 2026-12-02, S0 — Bun 1.4.5 upgrade and native `bun check` / `bun fmt` adoption.**
+> Source: `formal/ci-bun-upgrade/contract.md` and `tooling/ci/lint-parity.ts`.
+> `checkLintConfig` corresponds to `AdmitBunToolchain` and `RejectSplitOrWeakToolchain`, preserving `AdmittedToolchainSingleFormatter` and `AdmittedToolchainStrictChecks` across `package.json`, `bunfig.toml`, `biome.json`, `.githooks/*`, and package manifests.
+> `formal/ci-bun-upgrade/BunToolchain.tla`, `formal/ci-bun-upgrade/BunToolchain.cfg`, and `formal/ci-bun-upgrade/spec-drift.json` record the finite correspondence and controls.
+> ADR 0010 D4 governs the gate proof record.
+
+> **Note 2026-12-02, S0 — Oxlint 1.96.0, Bun fmt `sortImports`, Lefthook 2.2.4, and React Doctor 0.9.23 adoption.**
+> Source: `formal/ci-oxlint-hooks/contract.md`, `tooling/ci/lint-parity.ts`, and `tooling/ci/hooks-config.ts`.
+> `checkLintConfig` and `verifyHooksConfig` correspond to `AdmitOxlintToolchain` and `RejectIncompleteToolchain`, preserving `AdmittedSingleLinterAndFormatter` and `AdmittedNestedAndHooksParity` across `package.json`, `bunfig.toml`, `.oxlintrc.json`, `apps/jobs/.oxlintrc.json`, `lefthook.yml`, and `tooling/ci/pre-push.sh`.
+> `formal/ci-oxlint-hooks/OxlintHooks.tla`, `formal/ci-oxlint-hooks/OxlintHooks.cfg`, and `formal/ci-oxlint-hooks/spec-drift.json` record the finite correspondence and controls.
+> ADR 0010 D4 governs the gate proof record.
 
 The candidate and input comparisons represent evidence drift.
 The before and after inventories represent the preservation duty of §D6.

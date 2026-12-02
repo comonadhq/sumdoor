@@ -1,9 +1,10 @@
 "use client";
 
 import { Lockup } from "@sumdoor/ui/brand";
-import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
+
 import { useOnboardingStep } from "../../hooks/use-onboarding-step";
 import type {
   FormattedCountryOption,

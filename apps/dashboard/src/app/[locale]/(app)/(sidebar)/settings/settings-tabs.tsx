@@ -2,9 +2,10 @@
 
 import type { MessageKey } from "@sumdoor/i18n";
 import { cn, focusRing } from "@sumdoor/ui/lib/utils";
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useTranslations } from "next-intl";
+
 import { isNavItemActive } from "../../../../../lib/nav";
 import { LOCALE } from "../../../../../locale";
 

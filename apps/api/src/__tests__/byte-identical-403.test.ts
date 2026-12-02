@@ -1,18 +1,20 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+
 import { TRPCError } from "@trpc/server";
 import { sql } from "drizzle-orm";
+
 import { errorBody } from "../api/errors";
 import { createApp } from "../app";
 import { createCallerFactory, router, rowScoped } from "../trpc/init";
 import {
   contextFor,
   keepPatReadLastUsed,
+  openDatabase,
   OTHER_ID,
   OWNER_ID,
-  openDatabase,
   SEED_PAT_READ,
-  SPACE_ROW_INPUT,
   serveJwks,
+  SPACE_ROW_INPUT,
   spaceIdOf,
   spaceOfSpaceRow,
   type TestJwks,

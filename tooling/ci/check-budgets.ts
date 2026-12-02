@@ -1,0 +1,397 @@
+import { appendFileSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
+export interface BudgetConfig {
+  readonly version: 1;
+  readonly runner: string;
+  readonly jobs: Readonly<Record<string, number>>;
+  readonly steps: Readonly<Record<string, number>>;
+  readonly effectiveWallSeconds: {
+    readonly full: number;
+    readonly affectedWithDb: number;
+    readonly affectedNoDb: number;
+  };
+}
+
+export interface ObservedStep {
+  readonly name: string;
+  readonly conclusion: string | null;
+  readonly durationSeconds: number;
+}
+
+export interface ObservedJob {
+  readonly name: string;
+  readonly status: string;
+  readonly conclusion: string | null;
+  readonly durationSeconds: number;
+  readonly steps: readonly ObservedStep[];
+}
+
+export interface BudgetEvaluationInput {
+  readonly config: BudgetConfig;
+  readonly mode: "full" | "affected";
+  readonly jobs: readonly ObservedJob[];
+}
+
+export interface JobMeasurement {
+  readonly name: string;
+  readonly budgetKey: string;
+  readonly durationSeconds: number;
+  readonly budgetSeconds: number;
+}
+
+export interface StepMeasurement {
+  readonly jobName: string;
+  readonly stepKey: string;
+  readonly durationSeconds: number;
+  readonly budgetSeconds: number;
+}
+
+export type BudgetEvaluationVerdict =
+  | {
+      readonly kind: "pass";
+      readonly effectiveWallSeconds: number;
+      readonly wallBudgetSeconds: number;
+      readonly checkedJobs: readonly JobMeasurement[];
+      readonly checkedSteps: readonly StepMeasurement[];
+    }
+  | {
+      readonly kind: "fail";
+      readonly effectiveWallSeconds: number;
+      readonly wallBudgetSeconds: number;
+      readonly violations: readonly string[];
+      readonly checkedJobs: readonly JobMeasurement[];
+      readonly checkedSteps: readonly StepMeasurement[];
+    };
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+function parsePositiveNumberMap(raw: unknown, label: string): Record<string, number> {
+  if (!isRecord(raw)) {
+    throw new Error(`${label} must be an object`);
+  }
+  const result: Record<string, number> = {};
+  for (const [key, value] of Object.entries(raw)) {
+    if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
+      throw new Error(`${label}.${key} must be a positive finite number`);
+    }
+    result[key] = value;
+  }
+  return result;
+}
+
+export function parseBudgetConfig(raw: unknown): BudgetConfig {
+  if (!isRecord(raw)) {
+    throw new Error("budget config must be an object");
+  }
+  if (raw.version !== 1) {
+    throw new Error("budget config version must be 1");
+  }
+  if (typeof raw.runner !== "string" || raw.runner.length === 0) {
+    throw new Error("budget config runner must be a non-empty string");
+  }
+  const jobs = parsePositiveNumberMap(raw.jobs, "jobs");
+  const steps = parsePositiveNumberMap(raw.steps, "steps");
+  const wall = parsePositiveNumberMap(raw.effectiveWallSeconds, "effectiveWallSeconds");
+  const full = wall.full;
+  const affectedWithDb = wall.affectedWithDb;
+  const affectedNoDb = wall.affectedNoDb;
+  if (full === undefined || affectedWithDb === undefined || affectedNoDb === undefined) {
+    throw new Error("effectiveWallSeconds must define full, affectedWithDb, and affectedNoDb");
+  }
+  return {
+    version: 1,
+    runner: raw.runner,
+    jobs,
+    steps,
+    effectiveWallSeconds: { full, affectedWithDb, affectedNoDb },
+  };
+}
+
+export function normalizeJobKey(jobName: string): string {
+  return jobName.replace(/\s+\(\d+\)$/, "");
+}
+
+function durationBetween(startIso: unknown, endIso: unknown): number {
+  if (typeof startIso !== "string" || typeof endIso !== "string") return 0;
+  const startMs = Date.parse(startIso);
+  const endMs = Date.parse(endIso);
+  if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs < startMs) return 0;
+  return (endMs - startMs) / 1000;
+}
+
+export function parseGitHubJobsPayload(raw: unknown): readonly ObservedJob[] {
+  if (!isRecord(raw) || !Array.isArray(raw.jobs)) {
+    throw new Error("GitHub jobs payload must contain a jobs array");
+  }
+  const observed: ObservedJob[] = [];
+  for (const item of raw.jobs) {
+    if (!isRecord(item) || typeof item.name !== "string" || typeof item.status !== "string") {
+      continue;
+    }
+    const conclusion = typeof item.conclusion === "string" ? item.conclusion : null;
+    const rawSteps = Array.isArray(item.steps) ? item.steps : [];
+    const steps: ObservedStep[] = [];
+    for (const rawStep of rawSteps) {
+      if (!isRecord(rawStep) || typeof rawStep.name !== "string") continue;
+      steps.push({
+        name: rawStep.name,
+        conclusion: typeof rawStep.conclusion === "string" ? rawStep.conclusion : null,
+        durationSeconds: durationBetween(rawStep.started_at, rawStep.completed_at),
+      });
+    }
+    observed.push({
+      name: item.name,
+      status: item.status,
+      conclusion,
+      durationSeconds: durationBetween(item.started_at, item.completed_at),
+      steps,
+    });
+  }
+  return observed;
+}
+
+export function evaluateRunBudgets(input: BudgetEvaluationInput): BudgetEvaluationVerdict {
+  const violations: string[] = [];
+  const checkedJobs: JobMeasurement[] = [];
+  const checkedSteps: StepMeasurement[] = [];
+
+  let planMax = 0;
+  let staticMax = 0;
+  let buildMax = 0;
+  let unitMax = 0;
+  let dbTestMax = 0;
+  let dbIntegrityMax = 0;
+  let ranDbJob = false;
+
+  for (const job of input.jobs) {
+    if (job.conclusion === "skipped" || job.status !== "completed") continue;
+    const budgetKey = normalizeJobKey(job.name);
+    const jobBudget = input.config.jobs[budgetKey];
+    if (jobBudget === undefined) continue;
+
+    checkedJobs.push({
+      name: job.name,
+      budgetKey,
+      durationSeconds: job.durationSeconds,
+      budgetSeconds: jobBudget,
+    });
+
+    if (job.durationSeconds > jobBudget) {
+      violations.push(
+        `job ${job.name} took ${job.durationSeconds.toFixed(1)}s, exceeding ${jobBudget}s budget`,
+      );
+    }
+
+    if (budgetKey === "plan") planMax = Math.max(planMax, job.durationSeconds);
+    if (budgetKey === "static") staticMax = Math.max(staticMax, job.durationSeconds);
+    if (budgetKey === "build") buildMax = Math.max(buildMax, job.durationSeconds);
+    if (budgetKey === "unit") unitMax = Math.max(unitMax, job.durationSeconds);
+    if (budgetKey === "db-test") {
+      ranDbJob = true;
+      dbTestMax = Math.max(dbTestMax, job.durationSeconds);
+    }
+    if (budgetKey === "db-integrity") {
+      ranDbJob = true;
+      dbIntegrityMax = Math.max(dbIntegrityMax, job.durationSeconds);
+    }
+
+    for (const step of job.steps) {
+      if (step.conclusion === "skipped") continue;
+      const stepKey = `${budgetKey}/${step.name}`;
+      const stepBudget = input.config.steps[stepKey];
+      if (stepBudget === undefined) continue;
+      checkedSteps.push({
+        jobName: job.name,
+        stepKey,
+        durationSeconds: step.durationSeconds,
+        budgetSeconds: stepBudget,
+      });
+      if (step.durationSeconds > stepBudget) {
+        violations.push(
+          `step ${job.name}/${step.name} took ${step.durationSeconds.toFixed(1)}s, exceeding ${stepBudget}s budget`,
+        );
+      }
+    }
+  }
+
+  const wallBudgetSeconds =
+    input.mode === "full"
+      ? input.config.effectiveWallSeconds.full
+      : ranDbJob
+        ? input.config.effectiveWallSeconds.affectedWithDb
+        : input.config.effectiveWallSeconds.affectedNoDb;
+
+  const effectiveWallSeconds = Math.max(
+    staticMax,
+    buildMax,
+    planMax + Math.max(unitMax, dbTestMax, dbIntegrityMax),
+  );
+
+  if (checkedJobs.length === 0) {
+    violations.push("no completed budgeted jobs were observed for this run");
+  }
+
+  if (effectiveWallSeconds > wallBudgetSeconds) {
+    violations.push(
+      `effective critical-path wall time ${effectiveWallSeconds.toFixed(1)}s exceeded ${wallBudgetSeconds}s (${input.mode}) budget`,
+    );
+  }
+
+  if (violations.length === 0) {
+    return {
+      kind: "pass",
+      effectiveWallSeconds,
+      wallBudgetSeconds,
+      checkedJobs,
+      checkedSteps,
+    };
+  }
+  return {
+    kind: "fail",
+    effectiveWallSeconds,
+    wallBudgetSeconds,
+    violations,
+    checkedJobs,
+    checkedSteps,
+  };
+}
+
+function parseArg(args: readonly string[], flag: string): string | undefined {
+  const index = args.indexOf(flag);
+  if (index === -1 || index + 1 >= args.length) return undefined;
+  return args[index + 1];
+}
+
+export function mergeAttemptJobs(
+  attempts: readonly (readonly ObservedJob[])[],
+): readonly ObservedJob[] {
+  const latestByName = new Map<string, ObservedJob>();
+  for (const jobs of attempts) {
+    for (const job of jobs) {
+      latestByName.set(job.name, job);
+    }
+  }
+  return [...latestByName.values()];
+}
+
+async function fetchAttemptJobs(
+  repo: string,
+  runId: string,
+  attempt: number,
+  token: string,
+): Promise<readonly ObservedJob[]> {
+  const allJobs: ObservedJob[] = [];
+  for (let page = 1; page <= 10; page += 1) {
+    const url = `https://api.github.com/repos/${repo}/actions/runs/${runId}/attempts/${attempt}/jobs?per_page=100&page=${page}`;
+    const response = await fetch(url, {
+      headers: {
+        Accept: "application/vnd.github+json",
+        Authorization: `Bearer ${token}`,
+        "X-GitHub-Api-Version": "2022-11-28",
+      },
+    });
+    if (!response.ok) {
+      throw new Error(`GitHub jobs API returned HTTP ${response.status}`);
+    }
+    const payload: unknown = await response.json();
+    const pageJobs = parseGitHubJobsPayload(payload);
+    allJobs.push(...pageJobs);
+    if (pageJobs.length < 100) break;
+  }
+  return allJobs;
+}
+
+async function fetchRunJobs(
+  repo: string,
+  runId: string,
+  attempt: string,
+  token: string,
+): Promise<readonly ObservedJob[]> {
+  const maxAttempt = Number.parseInt(attempt, 10);
+  if (!Number.isInteger(maxAttempt) || maxAttempt < 1) {
+    throw new Error(`Invalid attempt number: ${attempt}`);
+  }
+  const attempts: (readonly ObservedJob[])[] = [];
+  for (let current = 1; current <= maxAttempt; current += 1) {
+    attempts.push(await fetchAttemptJobs(repo, runId, current, token));
+  }
+  return mergeAttemptJobs(attempts);
+}
+
+function formatSummaryMarkdown(verdict: BudgetEvaluationVerdict, mode: string): string {
+  const lines = [
+    `## CI Duration Budgets (${mode} mode)`,
+    "",
+    `Effective critical path: **${verdict.effectiveWallSeconds.toFixed(1)} s** / ${verdict.wallBudgetSeconds} s budget`,
+    "",
+    "| Job | Duration | Budget | Status |",
+    "|---|---:|---:|---|",
+  ];
+  for (const job of verdict.checkedJobs) {
+    const status = job.durationSeconds <= job.budgetSeconds ? "pass" : "FAIL";
+    lines.push(
+      `| \`${job.name}\` | ${job.durationSeconds.toFixed(1)} s | ${job.budgetSeconds} s | ${status} |`,
+    );
+  }
+  if (verdict.checkedSteps.length > 0) {
+    lines.push("", "| Step | Duration | Budget | Status |", "|---|---:|---:|---|");
+    for (const step of verdict.checkedSteps) {
+      const status = step.durationSeconds <= step.budgetSeconds ? "pass" : "FAIL";
+      lines.push(
+        `| \`${step.jobName}/${step.stepKey.split("/")[1]}\` | ${step.durationSeconds.toFixed(1)} s | ${step.budgetSeconds} s | ${status} |`,
+      );
+    }
+  }
+  lines.push("");
+  return lines.join("\n");
+}
+
+async function main(): Promise<void> {
+  const args = process.argv.slice(2);
+  const repo = parseArg(args, "--repo");
+  const runId = parseArg(args, "--run-id");
+  const attempt = parseArg(args, "--attempt") ?? "1";
+  const modeArg = parseArg(args, "--mode") ?? "full";
+  const configPath = parseArg(args, "--config") ?? resolve(import.meta.dir, "budgets.json");
+
+  if (!repo || !runId) {
+    console.error(
+      "Usage: bun tooling/ci/check-budgets.ts --repo owner/name --run-id <id> --attempt <n> --mode <full|affected>",
+    );
+    process.exit(1);
+  }
+  if (modeArg !== "full" && modeArg !== "affected") {
+    console.error(`Invalid --mode value: ${modeArg}`);
+    process.exit(1);
+  }
+  const token = process.env.GITHUB_TOKEN;
+  if (!token) {
+    console.error("GITHUB_TOKEN is required to read workflow job durations");
+    process.exit(1);
+  }
+
+  const config = parseBudgetConfig(JSON.parse(readFileSync(configPath, "utf8")));
+  const jobs = await fetchRunJobs(repo, runId, attempt, token);
+  const verdict = evaluateRunBudgets({ config, mode: modeArg, jobs });
+
+  const markdown = formatSummaryMarkdown(verdict, modeArg);
+  console.log(markdown);
+
+  const summaryFile = process.env.GITHUB_STEP_SUMMARY;
+  if (summaryFile) {
+    appendFileSync(summaryFile, `${markdown}\n`);
+  }
+
+  if (verdict.kind === "fail") {
+    for (const violation of verdict.violations) {
+      console.error(`::error::CI budget violation: ${violation}`);
+    }
+    process.exit(1);
+  }
+}
+
+if (import.meta.main) {
+  await main();
+}

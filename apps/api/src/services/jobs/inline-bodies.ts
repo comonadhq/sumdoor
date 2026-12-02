@@ -1,4 +1,5 @@
 import { TASK_PAYLOADS, type TaskId, type TaskTransactionMode } from "@sumdoor/jobs";
+
 import { runFxDaily } from "../fx/jobs/daily";
 import type { AmbientJobContext, ExplicitJobContext } from "./context";
 
@@ -13,8 +14,7 @@ export type ExplicitInlineBody<Output = unknown> = {
 };
 
 export type InlineBodyEntry<Output = unknown> =
-  | AmbientInlineBody<Output>
-  | ExplicitInlineBody<Output>;
+  AmbientInlineBody<Output> | ExplicitInlineBody<Output>;
 
 type TypedInlineBody<Id extends TaskId> =
   TaskTransactionMode<Id> extends "explicit" ? ExplicitInlineBody : AmbientInlineBody;

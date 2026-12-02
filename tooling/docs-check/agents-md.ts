@@ -1,9 +1,7 @@
 import { normalize } from "node:path";
 
 export type Link =
-  | { kind: "symlink"; target: string }
-  | { kind: "not a symlink" }
-  | { kind: "missing" };
+  { kind: "symlink"; target: string } | { kind: "not a symlink" } | { kind: "missing" };
 
 const AGENTS = "AGENTS.md";
 const CLAUDE = "CLAUDE.md";

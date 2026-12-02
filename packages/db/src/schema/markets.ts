@@ -5,6 +5,7 @@
 
 import { sql } from "drizzle-orm";
 import { char, date, pgTable, primaryKey, text } from "drizzle-orm/pg-core";
+
 import { jsonbValue, minorUnits } from "../types";
 import { TAX_RULE_KINDS, WRAPPER_LIQUIDITIES } from "../vocabularies";
 
@@ -38,7 +39,9 @@ export const accountWrappers = pgTable("account_wrappers", {
   allowanceGroup: text("allowance_group"),
   availableFrom: date("available_from"),
   availableTo: date("available_to"),
-  providerSubtypes: jsonbValue("provider_subtypes").notNull().default(sql`'{}'::jsonb`),
+  providerSubtypes: jsonbValue("provider_subtypes")
+    .notNull()
+    .default(sql`'{}'::jsonb`),
   labels: jsonbValue("labels").notNull(),
 });
 
@@ -51,7 +54,9 @@ export const taxRules = pgTable(
     group: text("group").notNull(),
     limitMinor: minorUnits("limit_minor"),
     currency: char("currency", { length: 3 }),
-    condition: jsonbValue("condition").notNull().default(sql`'{}'::jsonb`),
+    condition: jsonbValue("condition")
+      .notNull()
+      .default(sql`'{}'::jsonb`),
     attribution: jsonbValue("attribution"),
     effectiveFrom: date("effective_from").notNull(),
     effectiveTo: date("effective_to"),

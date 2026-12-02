@@ -1,10 +1,12 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+
 import { eq, sql } from "drizzle-orm";
+
 import * as dbRoot from "../index";
-import { categories, transactionSplits, transactions } from "../schema";
-import { type OwnerTestDb, openOwnerTestDb } from "../test/owner";
+import { categories, transactions, transactionSplits } from "../schema";
+import { openOwnerTestDb, type OwnerTestDb } from "../test/owner";
 import { inRole, openRoleTestDb, type RoleTestDb, type SeededPersonas } from "../test/roles";
 import { MinorUnitsError } from "../types";
 import { createAccount } from "./accounts";

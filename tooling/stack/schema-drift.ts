@@ -89,12 +89,14 @@
 import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
+
 import type { PgTable } from "drizzle-orm/pg-core";
+
 import {
   type ColumnModel,
-  DeriveError,
   dbUrlArgument,
   derivedBuilder,
+  DeriveError,
   errorText,
   type FileFor,
   fileForDeclared,
@@ -105,13 +107,13 @@ import {
   migrationsOutOfStep,
   modelOf,
   pullModel,
-  REPO_ROOT,
   readColumnCatalog,
   renderDerived,
+  REPO_ROOT,
   SCHEMA_DIR,
   SUPABASE_DIR,
-  type TableModel,
   tableKey,
+  type TableModel,
   vocabularyFor,
 } from "./derive-schema";
 
@@ -418,8 +420,7 @@ interface StreamCapture {
   readonly done: Promise<void>;
   readonly cancel: () => Promise<void>;
   readonly error: () =>
-    | { readonly failed: true; readonly value: unknown }
-    | { readonly failed: false };
+    { readonly failed: true; readonly value: unknown } | { readonly failed: false };
 }
 
 function captureStream(stream: ReadableStream<Uint8Array>): StreamCapture {

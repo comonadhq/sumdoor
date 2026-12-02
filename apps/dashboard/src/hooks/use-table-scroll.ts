@@ -1,6 +1,5 @@
 "use client";
 
-import type * as React from "react";
 import { useCallback, useEffect, useState } from "react";
 
 export function computeColumnScrollTarget(
@@ -56,23 +55,6 @@ export function useTableScroll({
     setCanScrollRight(containerEl.scrollLeft < maxScroll - 1);
   }, [containerEl]);
 
-  useEffect(() => {
-    if (containerEl === null) {
-      setCanScrollLeft(false);
-      setCanScrollRight(false);
-      return;
-    }
-    void contentWidth;
-    sync();
-    containerEl.addEventListener("scroll", sync, { passive: true });
-    const observer = new ResizeObserver(sync);
-    observer.observe(containerEl);
-    return () => {
-      containerEl.removeEventListener("scroll", sync);
-      observer.disconnect();
-    };
-  }, [containerEl, contentWidth, sync]);
-
   const scrollByColumn = useCallback(
     (direction: "left" | "right") => {
       if (containerEl === null) return;
@@ -92,8 +74,11 @@ export function useTableScroll({
     [containerEl, scrollableColumnWidths],
   );
 
-  const onContainerKeyDown = useCallback(
-    (event: React.KeyboardEvent<HTMLElement>) => {
+  useEffect(() => {
+    if (containerEl === null) return;
+    void contentWidth;
+    const frame = window.requestAnimationFrame(sync);
+    const onKeyDown = (event: KeyboardEvent) => {
       if (
         event.defaultPrevented ||
         event.altKey ||
@@ -125,15 +110,23 @@ export function useTableScroll({
         event.preventDefault();
         scrollByColumn("right");
       }
-    },
-    [scrollByColumn],
-  );
+    };
+    containerEl.addEventListener("scroll", sync, { passive: true });
+    containerEl.addEventListener("keydown", onKeyDown);
+    const observer = new ResizeObserver(sync);
+    observer.observe(containerEl);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      containerEl.removeEventListener("scroll", sync);
+      containerEl.removeEventListener("keydown", onKeyDown);
+      observer.disconnect();
+    };
+  }, [containerEl, contentWidth, scrollByColumn, sync]);
 
   return {
-    canScrollLeft,
-    canScrollRight,
+    canScrollLeft: containerEl !== null && canScrollLeft,
+    canScrollRight: containerEl !== null && canScrollRight,
     scrollLeft: () => scrollByColumn("left"),
     scrollRight: () => scrollByColumn("right"),
-    onContainerKeyDown,
   };
 }

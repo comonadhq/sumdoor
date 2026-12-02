@@ -1,5 +1,6 @@
 import { headers } from "next/headers";
 import { Suspense } from "react";
+
 import { Header } from "../../../../components/header";
 import { GlobalSheetsProvider } from "../../../../components/sheets/global-sheets-provider";
 import { Sidebar } from "../../../../components/sidebar";

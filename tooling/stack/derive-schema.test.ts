@@ -7,18 +7,20 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
 import { getTableColumns, is, SQL } from "drizzle-orm";
 import { PgDialect, type PgTable } from "drizzle-orm/pg-core";
+
 import {
   ABSOLUTE_IMPORTS,
   ARRAY_NOTE,
   type ColumnCatalog,
   DB_PACKAGE,
-  DERIVED_SCHEMAS,
-  DeriveError,
   dbUrlArgument,
   declaredTables,
+  DERIVED_SCHEMAS,
   derivedBuilder,
+  DeriveError,
   drizzlePull,
   errorText,
   fileForDeclared,
@@ -26,10 +28,10 @@ import {
   isSumdoorType,
   localDbUrl,
   modelOf,
-  REPO_ROOT,
   recordOf,
   renderDerived,
   repairPulled,
+  REPO_ROOT,
   SUPABASE_DIR,
   type TableModel,
   writeDerived,
@@ -222,8 +224,12 @@ describe("renderDerived", () => {
     expect(text).toContain('id: uuid("id").primaryKey().defaultRandom(),');
     expect(text).toContain('amountMinor: minorUnits("amount_minor").notNull(),');
     expect(text).toContain('fxRate: fxRate("fx_rate"),');
-    expect(text).toContain("meta: jsonbValue(\"meta\").notNull().default(sql`'{}'::jsonb`),");
-    expect(text).toContain("tags: text(\"tags\").array().notNull().default(sql`'{}'::text[]`),");
+    expect(text).toContain(
+      "meta: jsonbValue(\"meta\")\n    .notNull()\n    .default(sql`'{}'::jsonb`),",
+    );
+    expect(text).toContain(
+      "tags: text(\"tags\")\n    .array()\n    .notNull()\n    .default(sql`'{}'::text[]`),",
+    );
     expect(text).toContain('import { fxRate, jsonbValue, minorUnits } from "../types";');
     expect(text).not.toContain("pgPolicy");
   });
@@ -448,7 +454,11 @@ describe("vocabulary typing", () => {
     const TEXT = ["text", "varchar(12)", "text[]", "varchar(8)[]"];
     const others = [
       ...TYPES.map(([sqlType]) => sqlType).filter((sqlType) => !TEXT.includes(sqlType)),
-      ...["integer[]", "char(3)[]", "bigint[]", "jsonb[]", "text[][]"],
+      "integer[]",
+      "char(3)[]",
+      "bigint[]",
+      "jsonb[]",
+      "text[][]",
     ];
     expect(others).toEqual(expect.arrayContaining(["bigint", "numeric(20, 10)", "jsonb", "bytea"]));
     for (const sqlType of others) {
@@ -554,12 +564,14 @@ describe("defaults, identity, generated columns and keys, from the catalog", () 
     expect(calls(now.text)).toEqual(
       TYPES.map(([sqlType]) => [sqlType, NOW.includes(sqlType) ? "defaultNow" : "default"]),
     );
-    expect(now.text).toContain('c1: text("c1").notNull().default(sql`now()`),');
+    expect(now.text).toContain('c1: text("c1")\n    .notNull()\n    .default(sql`now()`),');
     const random = await withFact({ default: "gen_random_uuid()" });
     expect(calls(random.text)).toEqual(
       TYPES.map(([sqlType]) => [sqlType, sqlType === "uuid" ? "defaultRandom" : "default"]),
     );
-    expect(random.text).toContain('c1: text("c1").notNull().default(sql`gen_random_uuid()`),');
+    expect(random.text).toContain(
+      'c1: text("c1")\n    .notNull()\n    .default(sql`gen_random_uuid()`),',
+    );
     for (const { model } of [now, random]) {
       expect(model.columns.map((c) => c.hasDefault)).toEqual(TYPES.map(() => true));
     }
@@ -821,10 +833,15 @@ describe("the pins the measurements were made on", () => {
   });
 
   test("the Supabase CLI the drift check was measured on is the one CI installs", () => {
+    const setupAction = readFileSync(
+      join(REPO_ROOT, ".github/actions/setup-supabase/action.yml"),
+      "utf8",
+    );
     const workflow = readFileSync(join(REPO_ROOT, ".github/workflows/check.yml"), "utf8");
+    expect(workflow).toContain("./.github/actions/setup-supabase");
     const pinned =
       /supabase\/setup-cli@[0-9a-f]{40}[^\n]*\n(?:[^\n]*\n){0,3}?\s+version: (\S+)/.exec(
-        workflow,
+        setupAction,
       )?.[1];
     expect(pinned).toBe("2.117.0");
     expect(existsSync(join(SUPABASE_DIR, "config.toml"))).toBe(true);

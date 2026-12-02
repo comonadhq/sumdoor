@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+
 import postcss from "postcss";
+
 import { cn } from "./utils";
 
 const GLOBALS = join(import.meta.dir, "..", "styles", "globals.css");

@@ -1,7 +1,11 @@
 {
   "version": 1,
   "specs": ["formal/test-cuts/contract.md"],
-  "tests": ["tooling/stack/schema-drift.test.ts", "tooling/docs-check.test.ts"],
+  "tests": [
+    "tooling/stack/schema-drift.test.ts",
+    "tooling/stack/schema-drift-declarative-schemas.test.ts",
+    "tooling/docs-check.test.ts"
+  ],
   "links": [
     {
       "criterion": "CUT-caught",

@@ -1,5 +1,6 @@
 import type { PlatformCapability } from "@sumdoor/db";
 import { sql } from "drizzle-orm";
+
 import type { Transaction } from "../../trpc/context";
 
 export type SuperAdminContext = {
@@ -10,12 +11,7 @@ export type SuperAdminContext = {
 };
 
 export type JsonValue =
-  | string
-  | number
-  | boolean
-  | null
-  | readonly JsonValue[]
-  | { readonly [field: string]: JsonValue };
+  string | number | boolean | null | readonly JsonValue[] | { readonly [field: string]: JsonValue };
 
 export type WrittenFields = { readonly [field: string]: JsonValue };
 

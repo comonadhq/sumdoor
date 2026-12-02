@@ -4,6 +4,7 @@
 // Source: packages/supabase/supabase/schemas/03_users.sql
 
 import { pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+
 import { ANALYTICS_CONSENTS } from "../vocabularies";
 
 export const users = pgTable("users", {

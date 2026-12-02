@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+
 import { StatusChip } from "../components/status-chip";
 
 const meta: Meta<typeof StatusChip> = {

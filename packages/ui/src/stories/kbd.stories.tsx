@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+
 import { Kbd } from "../components/kbd";
 
 const meta: Meta<typeof Kbd> = {

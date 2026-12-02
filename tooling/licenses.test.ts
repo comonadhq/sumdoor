@@ -4,34 +4,19 @@
 // Bun installs of git (one source at two commits included), tarball and in-repo sources, and a
 // local registry serving a tarball.
 import { afterAll, describe, expect, test } from "bun:test";
-import { createHash } from "node:crypto";
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
 import {
   ALLOWED,
-  BEGIN_MARKER,
   type Candidate,
-  COUNTED_ONLY,
   checkExceptions,
   checkVendored,
+  COUNTED_ONLY,
   declaredLicence,
-  END_MARKER,
   EXCEPTIONS,
-  type Fetcher,
-  fetchManifest,
-  type InstalledTree,
-  type Installer,
   inRepoSourcePath,
-  installAllPlatforms,
+  type Installer,
   isBundled,
   isOwnStub,
   isPatched,
@@ -39,228 +24,35 @@ import {
   isWorkspace,
   judgeLicence,
   keySegments,
-  type LockEntry,
   localSpecPath,
-  localTree,
-  main,
+  type LockEntry,
   type PackageReport,
-  POLICY,
-  type Policy,
   parseJsonc,
   parseLockfile,
   parseSpdx,
-  REPO_ROOT,
-  readSection,
-  redactUrls,
+  platformOnlyKeys,
+  POLICY,
+  type Policy,
   refusedMarker,
   renderSection,
+  REPO_ROOT,
   shippedKeys,
   stageInstall,
-  tarballCacheDir,
-  tarballManifest,
-  tarballUrl,
-  tarManifest,
 } from "./licenses";
-import { gitEnv } from "./never-name";
+import {
+  base,
+  createTreeTracker,
+  installedDir,
+  type Pkg,
+  planted,
+  policy,
+  run,
+  sectionOf,
+} from "./licenses.fixture";
 
-const trees: string[] = [];
-afterAll(() => {
-  for (const root of trees) rmSync(root, { recursive: true, force: true });
-});
-
-const tempDir = (prefix: string) => {
-  const root = mkdtempSync(join(tmpdir(), prefix));
-  trees.push(root);
-  return root;
-};
-
-const putIn = (root: string) => (path: string, text: string) => {
-  mkdirSync(dirname(join(root, path)), { recursive: true });
-  writeFileSync(join(root, path), text);
-};
-
-const policy = (over: Partial<Policy> = {}): Policy => ({
-  fontPackages: [],
-  exceptions: [],
-  vendored: [],
-  ...over,
-});
-
-type Json = Record<string, unknown>;
-type Pkg = {
-  name: string;
-  version?: string;
-  license?: unknown; // the field is left out when undefined
-  dep?: "prod" | "dev" | "none"; // how apps/web reaches it; "none": only through another package
-  os?: string; // an os-restricted binary, an optional dependency of apps/web
-  spec?: string; // the lock's version when it is a source, e.g. file:./tooling/stubs/x
-  resolved?: string; // a git source's commit, the lock tuple's field after its metadata
-  manifestName?: string; // the installed package.json's name, when it differs
-  meta?: Json; // more lock metadata (dependencies, peerDependencies, optionalPeers)
-  installed?: boolean;
-  layout?: "store" | "hoisted";
-  lockKey?: string;
-};
-type Tree = { packages: Pkg[]; patched?: string[]; noticeRows?: string[]; dirs?: string[] };
-
-const versionOf = (pkg: Pkg) => pkg.version ?? "1.0.0";
-const withTrailingCommas = (json: string) => json.replace(/([^,{[\s])(?=\n\s*[}\]])/g, "$1,");
-const installedDir = (pkg: Pkg) => {
-  const local = pkg.spec?.startsWith("file:") ? pkg.spec.slice("file:".length) : undefined;
-  if (local !== undefined) return local.replace(/^\.\//, "");
-  return pkg.layout === "hoisted"
-    ? `node_modules/${pkg.name}`
-    : `node_modules/.bun/${pkg.name.replace("/", "+")}@${versionOf(pkg)}/node_modules/${pkg.name}`;
-};
-
-function makeTree(tree: Tree): string {
-  const root = tempDir("sumdoor-licences-");
-  const put = putIn(root);
-  const edges = (keep: (pkg: Pkg) => boolean) =>
-    Object.fromEntries(
-      tree.packages.filter(keep).map((pkg) => [pkg.name, pkg.spec ?? versionOf(pkg)]),
-    );
-  const lock = {
-    lockfileVersion: 1,
-    workspaces: {
-      "": { name: "fixture-root" },
-      "apps/web": {
-        name: "@sumdoor/web",
-        dependencies: edges((pkg) => (pkg.dep ?? "prod") === "prod" && !pkg.os),
-        devDependencies: edges((pkg) => pkg.dep === "dev"),
-        optionalDependencies: edges((pkg) => pkg.os !== undefined && pkg.dep !== "none"),
-      },
-    },
-    packages: {
-      "@sumdoor/web": ["@sumdoor/web@workspace:apps/web"],
-      ...Object.fromEntries(
-        tree.packages.map((pkg) => {
-          const ident = `${pkg.name}@${pkg.spec ?? versionOf(pkg)}`;
-          const meta = { ...(pkg.os ? { os: pkg.os, cpu: "arm64" } : {}), ...pkg.meta };
-          const resolved = pkg.resolved === undefined ? [] : [pkg.resolved];
-          return [
-            pkg.lockKey ?? pkg.name,
-            pkg.spec ? [ident, meta, ...resolved] : [ident, "", meta, "sha512-fixture"],
-          ];
-        }),
-      ),
-    },
-  };
-  put("bun.lock", `// fixture lockfile\n${withTrailingCommas(JSON.stringify(lock, null, 2))}\n`);
-  const patched = Object.fromEntries((tree.patched ?? []).map((key) => [key, `patches/${key}`]));
-  put(
-    "package.json",
-    JSON.stringify({ name: "fixture-root", private: true, patchedDependencies: patched }),
-  );
-  for (const pkg of tree.packages) {
-    if (pkg.installed === false) continue;
-    const licence = pkg.license === undefined ? {} : { license: pkg.license };
-    put(
-      `${installedDir(pkg)}/package.json`,
-      JSON.stringify({ name: pkg.manifestName ?? pkg.name, version: versionOf(pkg), ...licence }),
-    );
-  }
-  put(
-    "NOTICE.md",
-    [
-      "# NOTICE.md",
-      "",
-      "### 2.1 Dependencies whose licence asks for a notice",
-      "",
-      "| Component | Licence | Used for | Notice to keep | Confirmed at |",
-      "|---|---|---|---|---|",
-      ...(tree.noticeRows ?? []),
-      "",
-      "### 2.2 Dependency licences (generated)",
-      "",
-      BEGIN_MARKER,
-      END_MARKER,
-      "",
-      "### 2.3 Data sources and services",
-      "",
-    ].join("\n"),
-  );
-  for (const dir of tree.dirs ?? []) mkdirSync(join(root, dir), { recursive: true });
-  return root;
-}
-
-// The fixture tree stands in for the all-platform install: authoritative, so a platform binary
-// it lacks fails; `fetched` / `unfetched` plant what reading a lock-pinned tarball returned.
-const planted =
-  (over: Partial<InstalledTree> = {}): Installer =>
-  async (root) => ({ ...localTree(root), authoritative: true, ...over });
-
-async function run(
-  root: string,
-  args: string[],
-  with_: Policy = policy(),
-  install: Installer = planted(),
-) {
-  const lines: string[] = [];
-  const code = await main(args, { root, policy: with_, install, print: (l) => lines.push(l) });
-  return { code, output: lines.join("\n") };
-}
-
-// Render §2.2 first, so a red `--check` names the planted package and not a stale section.
-async function check(tree: Tree, with_: Policy = policy(), install: Installer = planted()) {
-  const root = makeTree(tree);
-  await run(root, ["--write"], with_, install);
-  return { root, ...(await run(root, ["--check"], with_, install)) };
-}
-
-const sectionOf = (root: string) => readSection(readFileSync(join(root, "NOTICE.md"), "utf8"));
-
-const base: Pkg[] = [
-  { name: "fixture-mit", license: "MIT" },
-  { name: "fixture-tool", license: "ISC", dep: "dev" },
-];
-
-// The fixtures' git, and the git `bun install` runs for a git source, never act on the caller's
-// repository: a hook's GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE or GIT_COMMON_DIR is dropped.
-const bun = (cwd: string, args: string[]) => {
-  const proc = Bun.spawnSync([process.execPath, ...args], {
-    cwd,
-    env: { ...gitEnv(), NO_COLOR: "1" },
-    stdout: "pipe",
-    stderr: "pipe",
-  });
-  if (proc.exitCode !== 0) {
-    throw new Error(`bun ${args.join(" ")}: ${proc.stderr.toString()}${proc.stdout.toString()}`);
-  }
-};
-
-const git = (cwd: string, ...args: string[]): string => {
-  const identity = ["user.name=fixture", "user.email=fixture@example.invalid"];
-  const config = [...identity, "commit.gpgsign=false"].flatMap((pair) => ["-c", pair]);
-  const proc = Bun.spawnSync(["git", ...config, ...args], {
-    cwd,
-    env: gitEnv(),
-    stdout: "pipe",
-    stderr: "pipe",
-  });
-  if (proc.exitCode !== 0) throw new Error(`git ${args.join(" ")}: ${proc.stderr.toString()}`);
-  return proc.stdout.toString().trim();
-};
-
-// A git repository at a path long enough for Bun to cut its store name: one commit of
-// `fixture-git@1.0.0` per licence, oldest first; returns the repository and each commit.
-function gitSource(root: string, licences: readonly string[]) {
-  const repo = join(
-    root,
-    "sources",
-    "a-git-source-at-a-path-long-enough-for-bun-to-cut-its-store-name",
-  );
-  mkdirSync(repo, { recursive: true });
-  git(repo, "init", "-q");
-  const commits = licences.map((licence) => {
-    const manifest = { name: "fixture-git", version: "1.0.0", license: licence };
-    writeFileSync(join(repo, "package.json"), JSON.stringify(manifest));
-    git(repo, "add", ".");
-    git(repo, "commit", "-q", "--allow-empty", "-m", licence);
-    return git(repo, "rev-parse", "HEAD");
-  });
-  return { repo, commits };
-}
+const tracker = createTreeTracker();
+const { tempDir, makeTree, check } = tracker;
+afterAll(() => tracker.cleanup());
 
 describe("the real tree", () => {
   const lock = parseLockfile(readFileSync(join(REPO_ROOT, "bun.lock"), "utf8"));
@@ -278,16 +70,15 @@ describe("the real tree", () => {
         .map((e) => `${e.name}@${e.version}`),
     );
     const id = (entry: LockEntry) => `${entry.name}@${entry.version}`;
-    const installsOnNoPlatform = (entry: LockEntry) =>
-      entry.meta.os === "none" || entry.meta.cpu === "none";
-    const unbundled = new Set(entries.filter((entry) => !isBundled(entry.meta)).map(id));
+    const behindPlatform = platformOnlyKeys(lock);
+    const notInstalled = (entry: LockEntry) =>
+      entry.meta.os === "none" ||
+      entry.meta.cpu === "none" ||
+      isBundled(entry.meta) ||
+      behindPlatform.has(entry.key);
+    const installedOnDisk = new Set(entries.filter((entry) => !notInstalled(entry)).map(id));
     const fromTarballs = new Set(
-      entries
-        .filter(
-          (entry) =>
-            installsOnNoPlatform(entry) || (isBundled(entry.meta) && !unbundled.has(id(entry))),
-        )
-        .map(id),
+      entries.filter((entry) => notInstalled(entry) && !installedOnDisk.has(id(entry))).map(id),
     );
     expect(fromTarballs.size).toBeGreaterThan(0);
     const proc = Bun.spawnSync(
@@ -299,32 +90,6 @@ describe("the real tree", () => {
       `licenses: clean — ${ids.size} packages judged on an all-platform install (${fromTarballs.size} from lock-pinned tarballs)`,
     );
     expect(proc.exitCode).toBe(0);
-  }, 300_000);
-
-  // The lock-pinned tarballs no Bun platform installs are read once, then from
-  // node_modules/.cache/sumdoor-licenses: the second install below makes no request at all.
-  test("a second all-platform install, its tarball cache warm, makes no request", async () => {
-    let requests = 0;
-    const fetcher: Fetcher = (url, init) => {
-      requests++;
-      return fetch(url, init);
-    };
-    const first = await installAllPlatforms(REPO_ROOT, { fetcher });
-    first.dispose();
-    expect(first.unfetched).toEqual(new Map());
-    expect(first.fetched.size).toBeGreaterThan(0);
-    requests = 0;
-    const second = await installAllPlatforms(REPO_ROOT, { fetcher });
-    second.dispose();
-    expect(requests).toBe(0);
-    expect(second.fetched).toEqual(first.fetched);
-    const cacheDir = tarballCacheDir(REPO_ROOT);
-    for (const file of readdirSync(cacheDir)) {
-      const cached = JSON.parse(readFileSync(join(cacheDir, file), "utf8"));
-      for (const key of Object.keys(cached)) {
-        expect(["integrity", "name", "version", "license", "licenses"]).toContain(key);
-      }
-    }
   }, 300_000);
 
   test("the all-platform install stages bun.lock, every workspace manifest and the in-repo sources", () => {
@@ -478,7 +243,14 @@ describe("SPDX expressions", () => {
     "Eclipse Public License 2.0",
     "Python Software Foundation License",
     "BlueOak-1.0.0",
-    ...["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "0BSD", "CC0-1.0", "Unlicense"],
+    "MIT",
+    "Apache-2.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "0BSD",
+    "CC0-1.0",
+    "Unlicense",
   ])("negative control: %p is not refused", (text) => {
     expect(refusedMarker(text)).toBeNull();
   });
@@ -1263,569 +1035,35 @@ describe("the shipped walk (NOTICE.md §2.2)", () => {
     expect(lgpl.output).toContain("FAIL sharp@1.0.0: LGPL-3.0-only");
     expect(lgpl.code).toBe(1);
   });
-});
 
-describe("git, tarball and in-repo sources (real Bun installs, offline)", () => {
-  // apps/web installs one package from a git repository at a path long enough for Bun to cut its
-  // store directory name, one from a tarball inside the repository and one from an in-repo
-  // directory; each declares `licence`.
-  function sources(licence: string, linker: "isolated" | "hoisted"): string {
-    const root = tempDir("sumdoor-licences-src-");
-    const put = putIn(root);
-    const manifest = (name: string, version: string) =>
-      JSON.stringify({ name, version, license: licence });
-    const { repo } = gitSource(root, [licence]);
-    put("pack/package.json", manifest("fixture-tarball", "1.2.3"));
-    bun(join(root, "pack"), [
-      "pm",
-      "pack",
-      "--destination",
-      join(root, "vendor"),
-      "--ignore-scripts",
-      "--quiet",
-    ]);
-    rmSync(join(root, "pack"), { recursive: true });
-    put("vendor/fixture-local/package.json", manifest("fixture-local", "0.1.0"));
-    put(
-      "package.json",
-      JSON.stringify({ name: "fixture-root", private: true, workspaces: ["apps/*"] }),
-    );
-    put(
-      "apps/web/package.json",
+  test("platformOnlyKeys identifies dependencies reachable only behind cpu:none entries and leaves normal dependencies out", () => {
+    const sample = parseLockfile(
       JSON.stringify({
-        name: "@sumdoor/web",
-        dependencies: {
-          "fixture-git": `git+file://${repo}`,
-          "fixture-tarball": "../../vendor/fixture-tarball-1.2.3.tgz",
-          "fixture-local": "file:../../vendor/fixture-local",
-        },
-      }),
-    );
-    put("NOTICE.md", `### 2.2 Dependency licences (generated)\n\n${BEGIN_MARKER}\n${END_MARKER}\n`);
-    bun(root, ["install", `--linker=${linker}`, "--ignore-scripts"]);
-    return root;
-  }
-
-  for (const linker of ["isolated", "hoisted"] as const) {
-    test(`each is located and judged by its installed package.json (${linker} layout)`, async () => {
-      const mit = sources("MIT", linker);
-      const lock = readFileSync(join(mit, "bun.lock"), "utf8");
-      expect(lock).toContain("fixture-git@git+file://");
-      expect(lock).toContain("fixture-tarball@../../vendor/fixture-tarball-1.2.3.tgz");
-      const table = await run(mit, ["--local"]);
-      expect(table.output).toMatch(/fixture-git\s+git\+file:\S+\s+MIT\s+yes\s+ok/);
-      expect(table.output).toMatch(/fixture-tarball\s+\.\.\/\.\.\/vendor\/\S+\s+MIT\s+yes\s+ok/);
-      expect(table.output).toMatch(/fixture-local\s+file:vendor\/fixture-local\s+MIT\s+yes\s+ok/);
-      expect(table.output).not.toContain("FAIL");
-      expect(table.code).toBe(0);
-      const gpl = await run(sources("GPL-3.0-only", linker), ["--local"]);
-      expect(gpl.output).toContain("FAIL fixture-git@git+file://");
-      expect(gpl.output).toContain(
-        "FAIL fixture-tarball@../../vendor/fixture-tarball-1.2.3.tgz: GPL-3.0-only",
-      );
-      expect(gpl.output).toContain("FAIL fixture-local@file:vendor/fixture-local: GPL-3.0-only");
-      expect(gpl.code).toBe(1);
-    }, 60_000);
-  }
-
-  test("the all-platform install stages the in-repo sources and judges every entry", async () => {
-    const root = sources("MIT", "isolated");
-    expect(stageInstall(root, tempDir("sumdoor-licences-stage-"))).toEqual([
-      "apps/web/package.json",
-      "bun.lock",
-      "package.json",
-      "vendor/fixture-local",
-      "vendor/fixture-tarball-1.2.3.tgz",
-    ]);
-    expect((await run(root, ["--write"], policy(), installAllPlatforms)).code).toBe(0);
-    const result = await run(root, ["--check"], policy(), installAllPlatforms);
-    expect(result.output).toContain(
-      "licenses: clean — 3 packages judged on an all-platform install",
-    );
-    expect(result.code).toBe(0);
-    // fixture-local, an in-repo source outside tooling/stubs/, is counted like any dependency.
-    expect(sectionOf(root)).toContain("the 3 packages reachable");
-  }, 60_000);
-});
-
-describe("the all-platform install's flags (real Bun installs, offline)", () => {
-  // One in-repo source, installed once so bun.lock exists; each test then changes what the
-  // all-platform install stages from it.
-  function fixture() {
-    const root = tempDir("sumdoor-licences-flags-");
-    const put = putIn(root);
-    const manifest = (name: string) => JSON.stringify({ name, version: "0.1.0", license: "MIT" });
-    put("vendor/fixture-local/package.json", manifest("fixture-local"));
-    put("vendor/fixture-extra/package.json", manifest("fixture-extra"));
-    put(
-      "package.json",
-      JSON.stringify({ name: "fixture-root", private: true, workspaces: ["apps/*"] }),
-    );
-    const web = (deps: Record<string, string>) =>
-      put("apps/web/package.json", JSON.stringify({ name: "@sumdoor/web", dependencies: deps }));
-    web({ "fixture-local": "file:../../vendor/fixture-local" });
-    put("NOTICE.md", `### 2.2 Dependency licences (generated)\n\n${BEGIN_MARKER}\n${END_MARKER}\n`);
-    bun(root, ["install", "--ignore-scripts"]);
-    return { root, put, web };
-  }
-
-  test("--ignore-scripts: a lifecycle script in the staged manifests never runs", async () => {
-    const { root, put } = fixture();
-    const marker = join(tempDir("sumdoor-licences-marker-"), "ran");
-    const scripts = { postinstall: `touch ${marker}` };
-    put(
-      "package.json",
-      JSON.stringify({ name: "fixture-root", private: true, workspaces: ["apps/*"], scripts }),
-    );
-    expect((await run(root, ["--write"], policy(), installAllPlatforms)).code).toBe(0);
-    expect(existsSync(marker)).toBe(false);
-    // The control is live: the same frozen install without --ignore-scripts runs the script.
-    bun(root, ["install", "--frozen-lockfile"]);
-    expect(existsSync(marker)).toBe(true);
-  }, 60_000);
-
-  test("--frozen-lockfile: a bun.lock behind its manifests fails the check, never re-resolved", async () => {
-    const { root, web } = fixture();
-    expect((await run(root, ["--write"], policy(), installAllPlatforms)).code).toBe(0);
-    web({
-      "fixture-local": "file:../../vendor/fixture-local",
-      "fixture-extra": "file:../../vendor/fixture-extra",
-    });
-    const result = await run(root, ["--check"], policy(), installAllPlatforms);
-    expect(result.output).toContain(
-      "licenses: the all-platform install failed (`bun install --frozen-lockfile",
-    );
-    expect(result.code).toBe(1);
-  }, 60_000);
-});
-
-describe("a git source's store directory (planted)", () => {
-  // bun.lock pins fixture-git at one commit of a repository whose path Bun cuts to 63
-  // characters; each case plants Bun store directories under that cut name.
-  const commit = "0123456789abcdef0123456789abcdef01234567";
-  const other = "fedcba9876543210fedcba9876543210fedcba98";
-  const spec = `git+file:///${"a-long-path/".repeat(8)}fixture-git#${commit}`;
-  const whole = spec.replace(/[^A-Za-z0-9@._-]/g, "+");
-  const bunHash = Bun.hash.wyhash(whole).toString(16).padStart(16, "0");
-  const dir = (hash: string) => `fixture-git@${whole.slice(0, 63)}+${hash}`;
-  const pkg: Pkg = { name: "fixture-git", spec, resolved: commit, installed: false };
-
-  async function judge(dirs: Record<string, { license: string; tag?: string }>) {
-    const root = makeTree({ packages: [pkg] });
-    const put = putIn(root);
-    for (const [name, { license, tag }] of Object.entries(dirs)) {
-      const at = `node_modules/.bun/${name}/node_modules/fixture-git`;
-      put(`${at}/package.json`, JSON.stringify({ name: "fixture-git", version: "1.0.0", license }));
-      if (tag !== undefined) put(`${at}/.bun-tag`, tag);
-    }
-    await run(root, ["--write"]);
-    return run(root, ["--check"]);
-  }
-
-  test("Bun's hash of the whole version part picks the directory, not the first cut name", async () => {
-    const gpl = await judge({
-      [dir("0000000000000000")]: { license: "MIT" },
-      [dir(bunHash)]: { license: "GPL-3.0-only" },
-    });
-    expect(gpl.output).toContain(`FAIL fixture-git@${spec}: GPL-3.0-only`);
-    expect(gpl.code).toBe(1);
-    const mit = await judge({
-      [dir("0000000000000000")]: { license: "GPL-3.0-only" },
-      [dir(bunHash)]: { license: "MIT" },
-    });
-    expect(mit.output).not.toContain("FAIL");
-    expect(mit.code).toBe(0);
-  });
-
-  // Even a directory Bun's hash confirms is another commit's install when its .bun-tag says so:
-  // with nothing else to read, the licence cannot be judged and the entry fails.
-  test("a .bun-tag naming another commit rules out a directory Bun's hash confirms", async () => {
-    const { code, output } = await judge({ [dir(bunHash)]: { license: "MIT", tag: other } });
-    expect(output).toContain(
-      `FAIL fixture-git@${spec}: not installed by the all-platform install: its licence cannot be judged, so it fails`,
-    );
-    expect(code).toBe(1);
-  });
-
-  test("a .bun-tag holding the resolved commit picks the directory; one naming another commit rules it out", async () => {
-    const { code, output } = await judge({
-      [dir("0000000000000000")]: { license: "MIT", tag: other },
-      [dir("1111111111111111")]: { license: "GPL-3.0-only", tag: commit },
-    });
-    expect(output).toContain(`FAIL fixture-git@${spec}: GPL-3.0-only`);
-    expect(code).toBe(1);
-  });
-
-  test("directories matching by the cut name alone, or confirmed ones that disagree, fail closed", async () => {
-    const cut = await judge({
-      [dir("0000000000000000")]: { license: "MIT" },
-      [dir("1111111111111111")]: { license: "GPL-3.0-only" },
-    });
-    expect(cut.output).toContain(
-      `FAIL fixture-git@${spec}: ambiguous source install for fixture-git: 2 store dirs match by Bun's cut name alone`,
-    );
-    expect(cut.output).toContain("cannot judge");
-    expect(cut.code).toBe(1);
-    const peers = (license: string) =>
-      judge({
-        [dir(bunHash)]: { license: "MIT" },
-        [dir(`${bunHash}+0123456789abcdef`)]: { license },
-      });
-    const disagree = await peers("GPL-3.0-only");
-    expect(disagree.output).toContain(
-      `FAIL fixture-git@${spec}: ambiguous source install for fixture-git: 2 store dirs match; cannot judge`,
-    );
-    expect(disagree.code).toBe(1);
-    const agree = await peers("MIT");
-    expect(agree.output).not.toContain("FAIL");
-    expect(agree.code).toBe(0);
-  });
-});
-
-describe("one git source at two commits (real Bun installs, offline)", () => {
-  // apps/web installs the repository at its first commit and apps/api at its second; Bun cuts
-  // both store names to the same prefix, so only its hash of the whole version part, or the
-  // `.bun-tag` it writes, tells the two directories apart.
-  function twoCommits(licences: [string, string], linker: "isolated" | "hoisted") {
-    const root = tempDir("sumdoor-licences-commits-");
-    const put = putIn(root);
-    const { repo, commits } = gitSource(root, licences);
-    const [first = "", second = ""] = commits;
-    put(
-      "package.json",
-      JSON.stringify({ name: "fixture-root", private: true, workspaces: ["apps/*"] }),
-    );
-    for (const [app, at] of [
-      ["web", first],
-      ["api", second],
-    ]) {
-      const dependencies = { "fixture-git": `git+file://${repo}#${at}` };
-      put(`apps/${app}/package.json`, JSON.stringify({ name: `@sumdoor/${app}`, dependencies }));
-    }
-    put("NOTICE.md", `### 2.2 Dependency licences (generated)\n\n${BEGIN_MARKER}\n${END_MARKER}\n`);
-    bun(root, ["install", `--linker=${linker}`, "--ignore-scripts"]);
-    return { root, first, second };
-  }
-
-  for (const linker of ["isolated", "hoisted"] as const) {
-    test(`each commit is judged by its own package.json (${linker} layout)`, async () => {
-      const { root, first, second } = twoCommits(["MIT", "GPL-3.0-only"], linker);
-      if (linker === "isolated") {
-        const store = readdirSync(join(root, "node_modules", ".bun"));
-        const dirs = store.filter((name) => name.startsWith("fixture-git@"));
-        expect(dirs).toHaveLength(2);
-        expect(new Set(dirs.map((name) => name.replace(/\+[0-9a-f]{16}$/, ""))).size).toBe(1);
-      }
-      const local = await run(root, ["--local"]);
-      expect(local.output).toMatch(
-        new RegExp(`fixture-git\\s+git\\+file:\\S+#${first}\\s+MIT\\s+yes\\s+ok`),
-      );
-      expect(local.output).toContain(`#${second}: GPL-3.0-only`);
-      expect(local.code).toBe(1);
-      const all = await run(root, ["--check"], policy(), installAllPlatforms);
-      expect(all.output).toContain(`#${second}: GPL-3.0-only`);
-      expect(all.output).not.toContain(`#${first}: `);
-      expect(all.code).toBe(1);
-      const clean = twoCommits(["MIT", "Apache-2.0"], linker);
-      const both = await run(clean.root, ["--local"]);
-      expect(both.output).not.toContain("FAIL");
-      expect(both.code).toBe(0);
-    }, 60_000);
-  }
-
-  test("a hook's GIT_DIR, GIT_WORK_TREE and GIT_INDEX_FILE reach neither the fixtures' git nor the all-platform install", async () => {
-    const decoy = tempDir("sumdoor-licences-decoy-");
-    const hook: Record<string, string> = {
-      GIT_DIR: join(decoy, "repo.git"),
-      GIT_WORK_TREE: join(decoy, "tree"),
-      GIT_INDEX_FILE: join(decoy, "index"),
-    };
-    const touched = [...Object.keys(hook), "BUN_INSTALL_CACHE_DIR"];
-    const saved = touched.map((name) => [name, process.env[name]] as const);
-    Object.assign(process.env, hook);
-    try {
-      const { root, second } = twoCommits(["MIT", "GPL-3.0-only"], "isolated");
-      // A cold Bun cache, so the all-platform install clones the source with git itself.
-      process.env.BUN_INSTALL_CACHE_DIR = tempDir("sumdoor-licences-bun-cache-");
-      const all = await run(root, ["--check"], policy(), installAllPlatforms);
-      expect(all.output).toContain(`#${second}: GPL-3.0-only`);
-      expect(readdirSync(decoy)).toEqual([]);
-    } finally {
-      for (const [name, value] of saved) {
-        if (value === undefined) delete process.env[name];
-        else process.env[name] = value;
-      }
-    }
-  }, 60_000);
-});
-
-describe("staging the all-platform install", () => {
-  test("only what bun install reads is copied; a source outside the repository throws", () => {
-    const root = tempDir("sumdoor-licences-stage-src-");
-    const put = putIn(root);
-    put(
-      "package.json",
-      JSON.stringify({
-        name: "fixture-root",
+        lockfileVersion: 1,
         workspaces: {
-          packages: ["apps/*", "!apps/skipped"],
-          catalog: { y: "file:./tooling/stubs/y" },
+          "": {
+            name: "fixture-root",
+            devDependencies: { "shared-dep": "1.0.0", "wasm-binding": "1.0.0" },
+          },
         },
-        overrides: { x: "file:./tooling/stubs/x" },
-        patchedDependencies: { "z@1.0.0": "patches/z@1.0.0.patch" },
+        packages: {
+          "shared-dep": ["shared-dep@1.0.0", "", {}, "sha512-aaa"],
+          "wasm-binding": [
+            "wasm-binding@1.0.0",
+            "",
+            { cpu: "none", dependencies: { "wasm-only": "1.0.0", "shared-dep": "1.0.0" } },
+            "sha512-bbb",
+          ],
+          "wasm-only": [
+            "wasm-only@1.0.0",
+            "",
+            { dependencies: { "wasm-deep": "1.0.0" } },
+            "sha512-ccc",
+          ],
+          "wasm-deep": ["wasm-deep@1.0.0", "", {}, "sha512-ddd"],
+        },
       }),
     );
-    put("bun.lock", "{}");
-    put("bunfig.toml", "[install]\n");
-    put("apps/web/package.json", JSON.stringify({ dependencies: { v: "file:../../vendor/v" } }));
-    put("apps/web/src/index.ts", "export {};\n");
-    put("apps/skipped/package.json", "{}");
-    put("tooling/stubs/x/package.json", "{}");
-    put("tooling/stubs/x/node_modules/junk/package.json", "{}");
-    put("tooling/stubs/y/package.json", "{}");
-    put("vendor/v/package.json", "{}");
-    put("patches/z@1.0.0.patch", "");
-    put("README.md", "not staged\n");
-    const dest = tempDir("sumdoor-licences-stage-dest-");
-    expect(stageInstall(root, dest)).toEqual([
-      "apps/web/package.json",
-      "bun.lock",
-      "bunfig.toml",
-      "package.json",
-      "patches/z@1.0.0.patch",
-      "tooling/stubs/x",
-      "tooling/stubs/y",
-      "vendor/v",
-    ]);
-    expect(readFileSync(join(dest, "tooling/stubs/x/package.json"), "utf8")).toBe("{}");
-    expect(() =>
-      readFileSync(join(dest, "tooling/stubs/x/node_modules/junk/package.json")),
-    ).toThrow();
-    expect(() => readFileSync(join(dest, "apps/web/src/index.ts"))).toThrow();
-    put("apps/web/package.json", JSON.stringify({ dependencies: { v: "file:../../../outside" } }));
-    expect(() => stageInstall(root, tempDir("sumdoor-licences-stage-dest-"))).toThrow(
-      "installs from outside the repository",
-    );
-  });
-});
-
-describe("lock-pinned tarballs", () => {
-  // A minimal ustar archive, assembled here so no fixture tarball is committed.
-  function tar(files: Record<string, string>): Uint8Array<ArrayBuffer> {
-    const encoder = new TextEncoder();
-    const blocks: Uint8Array[] = [];
-    for (const [path, text] of Object.entries(files)) {
-      const body = encoder.encode(text);
-      const header = new Uint8Array(512);
-      const field = (at: number, value: string) => header.set(encoder.encode(value), at);
-      field(0, path);
-      field(100, "0000644\0");
-      field(124, `${body.length.toString(8).padStart(11, "0")}\0`);
-      field(136, "00000000000\0");
-      field(156, "0");
-      field(257, "ustar\0");
-      field(263, "00");
-      header.fill(0x20, 148, 156);
-      const sum = header.reduce((total, byte) => total + byte, 0);
-      field(148, `${sum.toString(8).padStart(6, "0")}\0 `);
-      blocks.push(header, body, new Uint8Array((512 - (body.length % 512)) % 512));
-    }
-    blocks.push(new Uint8Array(1024));
-    return Uint8Array.from(Buffer.concat(blocks));
-  }
-  const pkg = (name: string, version: string) =>
-    JSON.stringify({ name, version, license: "Apache-2.0" });
-
-  test("the top-level package.json is read; a nested one is not", () => {
-    const archive = tar({
-      "package/LICENSE": "x".repeat(700),
-      "package/lib/package.json": pkg("fixture-nested", "9.9.9"),
-      "package/package.json": pkg("fixture-bin", "1.0.0"),
-    });
-    expect(tarManifest(archive)).toMatchObject({ name: "fixture-bin", license: "Apache-2.0" });
-    expect(tarManifest(tar({ "package/README.md": "no manifest" }))).toBeNull();
-  });
-
-  test("the tarball URL: the lock's own URL, else the registry's npm layout", () => {
-    const entry = (name: string, version: string, registry = ""): LockEntry => ({
-      key: name,
-      name,
-      version,
-      meta: {},
-      registry,
-      integrity: "sha512-x",
-      resolution: null,
-    });
-    expect(tarballUrl(entry("@scope/bin-netbsd-x64", "7.0.2"))).toBe(
-      "https://registry.npmjs.org/@scope/bin-netbsd-x64/-/bin-netbsd-x64-7.0.2.tgz",
-    );
-    expect(
-      tarballUrl(entry("bin", "1.0.0"), { NPM_CONFIG_REGISTRY: "http://mirror.invalid/npm" }),
-    ).toBe("http://mirror.invalid/npm/bin/-/bin-1.0.0.tgz");
-    expect(tarballUrl(entry("bin", "1.0.0", "https://r.invalid/bin/-/bin-1.0.0.tgz"))).toBe(
-      "https://r.invalid/bin/-/bin-1.0.0.tgz",
-    );
-    expect(tarballUrl(entry("bin", "file:./x"))).toBeNull();
-  });
-
-  test("a tarball is read only when it matches the integrity bun.lock pins", async () => {
-    const gz = Bun.gzipSync(tar({ "package/package.json": pkg("fixture-bin", "1.0.0") }));
-    const server = Bun.serve({
-      hostname: "127.0.0.1",
-      port: 0,
-      fetch: (request) =>
-        new URL(request.url).pathname === "/fixture-bin/-/fixture-bin-1.0.0.tgz"
-          ? new Response(gz)
-          : new Response("not found", { status: 404 }),
-    });
-    try {
-      const env = { NPM_CONFIG_REGISTRY: server.url.href };
-      const pinned = `sha512-${createHash("sha512").update(gz).digest("base64")}`;
-      const entry = (version: string, integrity: string): LockEntry => ({
-        key: "fixture-bin",
-        name: "fixture-bin",
-        version,
-        meta: { os: "none" },
-        registry: "",
-        integrity,
-        resolution: null,
-      });
-      expect(await fetchManifest(entry("1.0.0", pinned), env)).toMatchObject({
-        name: "fixture-bin",
-        license: "Apache-2.0",
-      });
-      const tampered = `sha512-${createHash("sha512").update("other").digest("base64")}`;
-      await expect(fetchManifest(entry("1.0.0", tampered), env)).rejects.toThrow(
-        "does not match the integrity bun.lock pins",
-      );
-      await expect(fetchManifest(entry("2.0.0", pinned), env)).rejects.toThrow("HTTP 404");
-    } finally {
-      server.stop(true);
-    }
-  });
-
-  test("a warm cache answers with no request, and only for the integrity it was written under", async () => {
-    const gz = Bun.gzipSync(
-      tar({
-        "package/package.json": JSON.stringify({
-          name: "fixture-bin",
-          version: "1.0.0",
-          license: "Apache-2.0",
-          scripts: { postinstall: "node install.js" },
-        }),
-      }),
-    );
-    let requests = 0;
-    const server = Bun.serve({
-      hostname: "127.0.0.1",
-      port: 0,
-      fetch: () => {
-        requests++;
-        return new Response(gz);
-      },
-    });
-    try {
-      const cacheDir = tarballCacheDir(tempDir("sumdoor-licences-cache-"));
-      const integrity = `sha512-${createHash("sha512").update(gz).digest("base64")}`;
-      const cacheFile = `${createHash("sha512").update(gz).digest("hex")}.json`;
-      const entry: LockEntry = {
-        key: "fixture-bin",
-        name: "fixture-bin",
-        version: "1.0.0",
-        meta: { os: "none" },
-        registry: "",
-        integrity,
-        resolution: null,
-      };
-      const options = { cacheDir, env: { NPM_CONFIG_REGISTRY: server.url.href } };
-      const judged = { name: "fixture-bin", version: "1.0.0", license: "Apache-2.0" };
-      expect(await tarballManifest(entry, options)).toEqual(judged);
-      expect(requests).toBe(1);
-      const written = JSON.parse(readFileSync(join(cacheDir, cacheFile), "utf8"));
-      expect(written).toEqual({ integrity, ...judged });
-      expect(await tarballManifest(entry, options)).toEqual(judged);
-      expect(requests).toBe(1);
-      const forged = { integrity: `${integrity}x`, name: "fixture-bin", version: "1.0.0" };
-      writeFileSync(join(cacheDir, cacheFile), JSON.stringify({ ...forged, license: "MIT" }));
-      expect(await tarballManifest(entry, options)).toEqual(judged);
-      expect(requests).toBe(2);
-      const tampered = `sha512-${createHash("sha512").update("other").digest("base64")}`;
-      await expect(tarballManifest({ ...entry, integrity: tampered }, options)).rejects.toThrow(
-        "does not match the integrity bun.lock pins",
-      );
-      expect(readdirSync(cacheDir)).toEqual([cacheFile]);
-    } finally {
-      server.stop(true);
-    }
-  });
-
-  test("no failure names a registry URL's credentials", async () => {
-    const gz = Bun.gzipSync(tar({ "package/package.json": pkg("fixture-other", "1.0.0") }));
-    const server = Bun.serve({
-      hostname: "127.0.0.1",
-      port: 0,
-      fetch: (request) =>
-        new URL(request.url).pathname === "/fixture-bin/-/fixture-bin-1.0.0.tgz"
-          ? new Response(gz)
-          : new Response("unauthorised", { status: 401 }),
-    });
-    const gone = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response() });
-    gone.stop(true);
-    const withSecret = (url: URL) => url.href.replace("://", "://sumdoor-user:s3cret-token@");
-    try {
-      const env = { NPM_CONFIG_REGISTRY: withSecret(server.url) };
-      const refused = { NPM_CONFIG_REGISTRY: withSecret(gone.url) };
-      const pinned = `sha512-${createHash("sha512").update(gz).digest("base64")}`;
-      const entry = (version: string, integrity = pinned): LockEntry => ({
-        key: "fixture-bin",
-        name: "fixture-bin",
-        version,
-        meta: { os: "none" },
-        registry: "",
-        integrity,
-        resolution: null,
-      });
-      const failures: Array<[() => Promise<unknown>, string]> = [
-        [() => fetchManifest(entry("2.0.0"), env), "HTTP 401"],
-        [() => fetchManifest(entry("1.0.0", `sha512-${"A".repeat(86)}==`), env), "integrity"],
-        [() => fetchManifest(entry("1.0.0"), env), "holds no package.json for fixture-bin@1.0.0"],
-        [() => fetchManifest(entry("1.0.0"), refused), `GET http://***@127.0.0.1:${gone.port}/`],
-      ];
-      for (const [attempt, reason] of failures) {
-        const failure = await attempt().then(
-          () => "resolved",
-          (error: unknown) => String(error),
-        );
-        expect(failure).toContain(reason);
-        expect(failure).toContain("://***@127.0.0.1:");
-        expect(failure).not.toContain("s3cret");
-        expect(failure).not.toContain("sumdoor-user");
-      }
-    } finally {
-      server.stop(true);
-    }
-  });
-
-  test("credentials are redacted from every URL form a message can carry; nothing else changes", () => {
-    expect(redactUrls("GET https://sumdoor-user:s3cret@r.invalid/x/-/x-1.0.0.tgz: HTTP 401")).toBe(
-      "GET https://***@r.invalid/x/-/x-1.0.0.tgz: HTTP 401",
-    );
-    expect(redactUrls("x@git+https://s3cret@github.com/o/r.git#0123")).toBe(
-      "x@git+https://***@github.com/o/r.git#0123",
-    );
-    expect(redactUrls("https://r.invalid/x.tgz?_authToken=s3cret&v=1&sig=s3cret")).toBe(
-      "https://r.invalid/x.tgz?_authToken=***&v=1&sig=***",
-    );
-    expect(redactUrls("//r.invalid/:_authToken=s3cret and _password=s3cret")).toBe(
-      "//r.invalid/:_authToken=*** and _password=***",
-    );
-    const plain = "x@git+file:///tmp/x#0123 from https://registry.npmjs.org/x/-/x-1.0.0.tgz";
-    expect(redactUrls(plain)).toBe(plain);
-    expect(redactUrls(redactUrls("https://u:p@r.invalid/?token=t"))).toBe(
-      "https://***@r.invalid/?token=***",
-    );
-    expect(redactUrls("(GET https://u:p@r.invalid/x.tgz?token=t: HTTP 401).")).toBe(
-      "(GET https://***@r.invalid/x.tgz?token=***: HTTP 401).",
-    );
+    expect([...platformOnlyKeys(sample)].sort()).toEqual(["wasm-deep", "wasm-only"]);
   });
 });

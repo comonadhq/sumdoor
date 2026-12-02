@@ -1,5 +1,6 @@
 import type { Scope } from "@sumdoor/permissions/scopes";
 import { createMiddleware } from "hono/factory";
+
 import { type DoorError, refusal } from "../../api/errors";
 import type { SpacePrincipal } from "../../api/resolve-principal";
 import { holdsScope } from "../../api/scope";

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import { CLI_WORDMARK, formatBanner } from "./brand";
 import { formatBanner as formatBannerFromUi } from "./ui/banner";
 

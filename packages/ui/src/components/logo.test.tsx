@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
+
 import { renderToStaticMarkup } from "react-dom/server";
-import { BRAND_RULES, Lockup, MARK_SVG_PATH, Mark, Wordmark } from "../brand";
+
+import { BRAND_RULES, Lockup, Mark, MARK_SVG_PATH, Wordmark } from "../brand";
 
 describe("Brand components Mark, Wordmark, Lockup (DZ-90) [control:brand-components]", () => {
   test("Mark renders exact DZ-90 geometry with token classes, accessible role, and 16px floor", () => {

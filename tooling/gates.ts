@@ -2,9 +2,7 @@ import { writeSync } from "node:fs";
 
 type Leg = { name: string; command: string };
 type Outcome =
-  | { kind: "pass" }
-  | { kind: "exit"; code: number }
-  | { kind: "signal"; signal: string };
+  { kind: "pass" } | { kind: "exit"; code: number } | { kind: "signal"; signal: string };
 type Result = { leg: Leg; outcome: Outcome | { kind: "skip" }; seconds: number };
 
 const USAGE = 'usage: bun tooling/gates.ts "<name>=<command>" …';
@@ -53,7 +51,7 @@ function line({ leg, outcome, seconds }: Result): string {
 async function run(command: string): Promise<Outcome> {
   const child = Bun.spawn(["bash", "-c", command], { stdio: ["inherit", "inherit", "inherit"] });
   const code = await child.exited;
-  if (child.signalCode !== null) return { kind: "signal", signal: child.signalCode };
+  if (child.signalCode !== null) return { kind: "signal", signal: String(child.signalCode) };
   return code === 0 ? { kind: "pass" } : { kind: "exit", code };
 }
 

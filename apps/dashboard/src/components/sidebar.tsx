@@ -4,18 +4,32 @@ import { Lockup, Mark } from "@sumdoor/ui/brand";
 import { ScrollArea } from "@sumdoor/ui/components/scroll-area";
 import { cn, focusRingInset } from "@sumdoor/ui/lib/utils";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+
 import { MainMenu } from "./main-menu";
 
 export function Sidebar() {
   const [expanded, setExpanded] = useState(false);
+  const asideRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    const node = asideRef.current;
+    if (node === null) return;
+    const expand = () => setExpanded(true);
+    const collapse = () => setExpanded(false);
+    node.addEventListener("mouseenter", expand);
+    node.addEventListener("mouseleave", collapse);
+    return () => {
+      node.removeEventListener("mouseenter", expand);
+      node.removeEventListener("mouseleave", collapse);
+    };
+  }, []);
 
   return (
     <aside
+      ref={asideRef}
       data-slot="sidebar"
       data-expanded={expanded ? "true" : "false"}
-      onMouseEnter={() => setExpanded(true)}
-      onMouseLeave={() => setExpanded(false)}
       onFocusCapture={() => setExpanded(true)}
       onBlurCapture={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) {

@@ -1,4 +1,5 @@
 import * as Sentry from "@sentry/bun";
+
 import { isSensitiveKey, scrubSensitiveText } from "./logger";
 
 type SentryEnv = Readonly<{

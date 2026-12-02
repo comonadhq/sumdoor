@@ -2,6 +2,7 @@
 
 import type { ColumnOrderState, ColumnSizingState, VisibilityState } from "@tanstack/react-table";
 import { useCallback, useEffect, useRef, useState } from "react";
+
 import {
   formatTableSettingsCookieHeader,
   parseTableSettingsCookie,
@@ -45,7 +46,10 @@ export function useTableSettings({
   const latestRef = useRef<TableColumnSettings>(initialSettings);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const defaultsRef = useRef(defaults);
-  defaultsRef.current = defaults;
+
+  useEffect(() => {
+    defaultsRef.current = defaults;
+  }, [defaults]);
 
   const flush = useCallback(() => {
     if (timerRef.current !== null) {

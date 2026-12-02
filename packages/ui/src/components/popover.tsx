@@ -1,8 +1,8 @@
 "use client";
 
 import {
-  PopoverArrow,
   Popover as UiPopover,
+  PopoverArrow,
   PopoverClose as UiPopoverClose,
   PopoverContent as UiPopoverContent,
   PopoverDescription as UiPopoverDescription,
@@ -10,6 +10,7 @@ import {
   PopoverTrigger as UiPopoverTrigger,
 } from "@ui-sdk/react/popover";
 import type * as React from "react";
+
 import { cn } from "../lib/utils";
 
 function Popover({ ...props }: React.ComponentProps<typeof UiPopover>) {
