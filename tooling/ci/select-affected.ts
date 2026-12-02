@@ -190,7 +190,7 @@ function resolveWorkspaceTarget(
       const suffix = pattern.slice(starIdx + 1);
       if (exportKey.startsWith(prefix) && exportKey.endsWith(suffix)) {
         const matched = exportKey.slice(prefix.length, exportKey.length - suffix.length);
-        const expanded = target.replace("*", matched);
+        const expanded = target.replaceAll("*", () => matched);
         const resolved = resolveRelativeTarget(`${pkg.dir}/package.json`, expanded, trackedSet);
         if (resolved !== undefined) return resolved;
       }

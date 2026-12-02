@@ -344,5 +344,21 @@ describe("affected test selection", () => {
     if (certVerdict.mode === "affected") {
       expect(certVerdict.dbFiles).toContain("packages/db/src/client.test.ts");
     }
+
+    const wildcardFiles: Record<string, string> = {
+      "packages/widgets/src/chart/chart.ts": "export const c = 1;\n",
+      "apps/api/src/use.test.ts": 'import "@sumdoor/widgets/chart";\n',
+    };
+    const wildcardGraph = buildReverseImportGraph(
+      Object.keys(wildcardFiles),
+      (file) => wildcardFiles[file] ?? "",
+      [
+        { name: "@sumdoor/widgets", dir: "packages/widgets", exports: { "./*": "./src/*/*.ts" } },
+        { name: "@sumdoor/api", dir: "apps/api" },
+      ],
+    );
+    expect(wildcardGraph.get("packages/widgets/src/chart/chart.ts")).toEqual(
+      new Set(["apps/api/src/use.test.ts"]),
+    );
   });
 });
