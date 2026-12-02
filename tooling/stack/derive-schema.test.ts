@@ -222,8 +222,12 @@ describe("renderDerived", () => {
     expect(text).toContain('id: uuid("id").primaryKey().defaultRandom(),');
     expect(text).toContain('amountMinor: minorUnits("amount_minor").notNull(),');
     expect(text).toContain('fxRate: fxRate("fx_rate"),');
-    expect(text).toContain("meta: jsonbValue(\"meta\").notNull().default(sql`'{}'::jsonb`),");
-    expect(text).toContain("tags: text(\"tags\").array().notNull().default(sql`'{}'::text[]`),");
+    expect(text).toContain(
+      "meta: jsonbValue(\"meta\")\n    .notNull()\n    .default(sql`'{}'::jsonb`),",
+    );
+    expect(text).toContain(
+      "tags: text(\"tags\")\n    .array()\n    .notNull()\n    .default(sql`'{}'::text[]`),",
+    );
     expect(text).toContain('import { fxRate, jsonbValue, minorUnits } from "../types";');
     expect(text).not.toContain("pgPolicy");
   });
@@ -554,12 +558,14 @@ describe("defaults, identity, generated columns and keys, from the catalog", () 
     expect(calls(now.text)).toEqual(
       TYPES.map(([sqlType]) => [sqlType, NOW.includes(sqlType) ? "defaultNow" : "default"]),
     );
-    expect(now.text).toContain('c1: text("c1").notNull().default(sql`now()`),');
+    expect(now.text).toContain('c1: text("c1")\n    .notNull()\n    .default(sql`now()`),');
     const random = await withFact({ default: "gen_random_uuid()" });
     expect(calls(random.text)).toEqual(
       TYPES.map(([sqlType]) => [sqlType, sqlType === "uuid" ? "defaultRandom" : "default"]),
     );
-    expect(random.text).toContain('c1: text("c1").notNull().default(sql`gen_random_uuid()`),');
+    expect(random.text).toContain(
+      'c1: text("c1")\n    .notNull()\n    .default(sql`gen_random_uuid()`),',
+    );
     for (const { model } of [now, random]) {
       expect(model.columns.map((c) => c.hasDefault)).toEqual(TYPES.map(() => true));
     }

@@ -1237,7 +1237,14 @@ export async function installAllPlatforms(
     // NODE_ENV=production would make Bun skip devDependencies, which are judged too; a hook's
     // GIT_DIR or GIT_WORK_TREE would point the git Bun runs for a git source at another repository.
     const env = { ...gitEnv(), NODE_ENV: "development", NO_COLOR: "1" };
-    const args = ["install", "--frozen-lockfile", "--os=*", "--cpu=*", "--ignore-scripts"];
+    const args = [
+      "install",
+      "--frozen-lockfile",
+      "--os=*",
+      "--cpu=*",
+      "--libc=*",
+      "--ignore-scripts",
+    ];
     const proc = Bun.spawnSync([process.execPath, ...args], {
       cwd: dir,
       env,
