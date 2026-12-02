@@ -291,4 +291,57 @@ describe("affected test selection", () => {
     ]);
     expect(runLocalAffectedTests(ROOT, [dashboardTest], workspaceDirs)).toBe(0);
   });
+
+  test("maps Fly manifests and filesystem-read snapshots/configs to their owning tests", () => {
+    const tracked = discoverTrackedFiles(ROOT);
+    const workspacePackages = discoverWorkspacePackages(ROOT);
+    const allTestFiles = discoverRunnableTestFiles(ROOT);
+    const reverseGraph = buildReverseImportGraph(
+      tracked,
+      (file) => (existsSync(join(ROOT, file)) ? readFileSync(join(ROOT, file), "utf8") : ""),
+      workspacePackages,
+    );
+
+    for (const flyManifest of ["apps/api/fly.toml", "apps/api/fly.preview.toml"]) {
+      const verdict = selectAffectedTests({
+        event: "pull_request",
+        changedFiles: [flyManifest],
+        allTestFiles,
+        fullRunGlobs: FULL_GLOBS,
+        reverseGraph,
+        workspacePackages,
+      });
+      expect(verdict.mode).toBe("affected");
+      if (verdict.mode === "affected") {
+        expect(verdict.dbFiles).toContain("apps/api/src/__tests__/logger-redaction.test.ts");
+        expect(verdict.unitFiles).toContain("tooling/scripts/production-migrate.test.ts");
+      }
+    }
+
+    const dockerVerdict = selectAffectedTests({
+      event: "pull_request",
+      changedFiles: ["apps/api/Dockerfile"],
+      allTestFiles,
+      fullRunGlobs: FULL_GLOBS,
+      reverseGraph,
+      workspacePackages,
+    });
+    expect(dockerVerdict.mode).toBe("affected");
+    if (dockerVerdict.mode === "affected") {
+      expect(dockerVerdict.unitFiles).toContain("tooling/ci/deploy-filters.test.ts");
+    }
+
+    const certVerdict = selectAffectedTests({
+      event: "pull_request",
+      changedFiles: ["packages/db/certs/supabase-prod-ca-2021.crt"],
+      allTestFiles,
+      fullRunGlobs: FULL_GLOBS,
+      reverseGraph,
+      workspacePackages,
+    });
+    expect(certVerdict.mode).toBe("affected");
+    if (certVerdict.mode === "affected") {
+      expect(certVerdict.dbFiles).toContain("packages/db/src/client.test.ts");
+    }
+  });
 });

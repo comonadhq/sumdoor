@@ -260,8 +260,30 @@ export function buildReverseImportGraph(
   return reverse;
 }
 
-const SUBPROCESS_TEST_MAP: Readonly<Record<string, readonly string[]>> = {
+const EXPLICIT_FILE_TEST_MAP: Readonly<Record<string, readonly string[]>> = {
+  ".env.example": ["tooling/stack/app-ports.test.ts"],
+  "apps/api/Dockerfile": ["tooling/ci/deploy-filters.test.ts"],
+  "apps/api/fly.toml": [
+    "apps/api/src/__tests__/logger-redaction.test.ts",
+    "tooling/scripts/production-migrate.test.ts",
+  ],
+  "apps/api/fly.preview.toml": [
+    "apps/api/src/__tests__/logger-redaction.test.ts",
+    "tooling/scripts/production-migrate.test.ts",
+  ],
+  "apps/api/src/__snapshots__/openapi.json": ["apps/api/src/__tests__/openapi.snapshot.test.ts"],
+  "apps/api/src/mcp/tools.snapshot.json": ["apps/api/src/mcp/tools.snapshot.test.ts"],
   "packages/cli/src/bin.ts": ["packages/cli/src/cli.test.ts"],
+  "packages/cli/src/__snapshots__/commands.json": [
+    "packages/cli/src/cli.test.ts",
+    "tooling/parity/doors.test.ts",
+  ],
+  "packages/db/certs/supabase-prod-ca-2021.crt": ["packages/db/src/client.test.ts"],
+  "packages/i18n/locales.json": [
+    "packages/i18n/src/catalogue.test.ts",
+    "packages/i18n/src/runtime.test.ts",
+    "tooling/lint/copy-literals.test.ts",
+  ],
   "tooling/pg-tap.ts": ["tooling/pg-tap.test.ts"],
   "tooling/auth/sign-in-link.ts": [
     "tooling/scripts/dev-bootstrap.test.ts",
@@ -299,9 +321,25 @@ function addNonImportAffectedTests(
   allTestSet: ReadonlySet<string>,
   selected: Set<string>,
 ): void {
-  const mapped = SUBPROCESS_TEST_MAP[changedFile];
+  const mapped = EXPLICIT_FILE_TEST_MAP[changedFile];
   if (mapped !== undefined) {
     for (const t of mapped) {
+      if (allTestSet.has(t)) selected.add(t);
+    }
+    return;
+  }
+  if (changedFile.startsWith("tooling/auth/fixtures/")) {
+    if (allTestSet.has("tooling/auth/push-hosted-auth.test.ts")) {
+      selected.add("tooling/auth/push-hosted-auth.test.ts");
+    }
+    return;
+  }
+  if (changedFile.startsWith("tooling/forecast/fixtures/")) {
+    for (const t of [
+      "tooling/forecast.test.ts",
+      "tooling/forecast/samples.test.ts",
+      "tooling/forecast/schedule.test.ts",
+    ]) {
       if (allTestSet.has(t)) selected.add(t);
     }
     return;
