@@ -3,6 +3,7 @@ export interface LefthookJob {
   readonly glob?: string;
   readonly run: string;
   readonly stageFixed: boolean;
+  readonly useStdin: boolean;
 }
 
 export interface HooksConfigInput {
@@ -98,6 +99,8 @@ export function verifyHooksConfig(input: HooksConfigInput): HooksConfigVerdict {
     const prePushGate = input.prePushJobs.find((job) => job.run.includes("tooling/ci/pre-push.sh"));
     if (prePushGate === undefined) {
       violations.push("lefthook.yml pre-push must invoke tooling/ci/pre-push.sh");
+    } else if (!prePushGate.useStdin) {
+      violations.push("lefthook.yml pre-push gate job must set use_stdin: true");
     }
   }
 

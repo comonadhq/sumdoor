@@ -24,4 +24,5 @@ pre-commit:
 pre-push:
   jobs:
     - name: gates
+      use_stdin: true
       run: bash tooling/ci/pre-push.sh

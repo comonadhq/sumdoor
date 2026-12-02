@@ -31,7 +31,8 @@ function parseJobs(value: unknown): LefthookJob[] {
     const run = typeof item.run === "string" ? item.run : "";
     const glob = typeof item.glob === "string" ? item.glob : undefined;
     const stageFixed = item.stage_fixed === true;
-    jobs.push({ name, glob, run, stageFixed });
+    const useStdin = item.use_stdin === true;
+    jobs.push({ name, glob, run, stageFixed, useStdin });
   }
   return jobs;
 }
@@ -98,6 +99,17 @@ describe("verifyHooksConfig", () => {
       );
     }
 
+    const withoutStdin = verifyHooksConfig({
+      ...base,
+      prePushJobs: base.prePushJobs.map((job) => ({ ...job, useStdin: false })),
+    });
+    expect(withoutStdin.kind).toBe("invalid");
+    if (withoutStdin.kind === "invalid") {
+      expect(withoutStdin.violations).toContain(
+        "lefthook.yml pre-push gate job must set use_stdin: true",
+      );
+    }
+
     const chainedPrePush = verifyHooksConfig({
       ...base,
       prePushScript:
@@ -139,6 +151,7 @@ describe("[control:CI-HOOKS-RUNTIME] live lefthook and pre-push execution", () =
 
     try {
       expect(git("init", "-q", "-b", "main").status).toBe(0);
+      writeFileSync(join(sandbox, ".gitignore"), "node_modules/\n");
       copyFileSync(join(REPO_ROOT, "bunfig.toml"), join(sandbox, "bunfig.toml"));
       copyFileSync(join(REPO_ROOT, ".prettierignore"), join(sandbox, ".prettierignore"));
       copyFileSync(join(REPO_ROOT, ".oxlintrc.json"), join(sandbox, ".oxlintrc.json"));
@@ -190,6 +203,7 @@ describe("[control:CI-HOOKS-RUNTIME] live lefthook and pre-push execution", () =
 
     try {
       expect(git("init", "-q", "-b", "main").status).toBe(0);
+      writeFileSync(join(sandbox, ".gitignore"), "node_modules/\n");
       mkdirSync(join(sandbox, "tooling/ci"), { recursive: true });
       mkdirSync(join(sandbox, "packages/sample"), { recursive: true });
       copyFileSync(
@@ -200,8 +214,15 @@ describe("[control:CI-HOOKS-RUNTIME] live lefthook and pre-push execution", () =
       copyFileSync(join(REPO_ROOT, "bunfig.toml"), join(sandbox, "bunfig.toml"));
       copyFileSync(join(REPO_ROOT, ".prettierignore"), join(sandbox, ".prettierignore"));
       copyFileSync(join(REPO_ROOT, ".oxlintrc.json"), join(sandbox, ".oxlintrc.json"));
+      copyFileSync(join(REPO_ROOT, "lefthook.yml"), join(sandbox, "lefthook.yml"));
       copyFileSync(join(REPO_ROOT, "tooling/gates.ts"), join(sandbox, "tooling/gates.ts"));
       symlinkSync(join(REPO_ROOT, "node_modules"), join(sandbox, "node_modules"));
+      const install = spawnSync(
+        join(sandbox, "node_modules/.bin/lefthook"),
+        ["install", "--reset-hooks-path"],
+        { cwd: sandbox, encoding: "utf8", env },
+      );
+      expect(install.status).toBe(0);
       writeFileSync(
         join(sandbox, "package.json"),
         `${JSON.stringify(
@@ -224,38 +245,52 @@ describe("[control:CI-HOOKS-RUNTIME] live lefthook and pre-push execution", () =
         `${JSON.stringify({ name: "@sandbox/sample", scripts: { typecheck: "echo typecheck-ok" } }, null, 2)}\n`,
       );
       writeFileSync(join(sandbox, "packages/sample/index.ts"), "export const ok = 1;\n");
+      expect(spawnSync("bun", ["fmt"], { cwd: sandbox, encoding: "utf8", env }).status).toBe(0);
       expect(git("add", "-A").status).toBe(0);
-      expect(git("commit", "-q", "-m", "init").status).toBe(0);
-
-      const deleteRun = spawnSync(join(sandbox, "tooling/ci/pre-push.sh"), [], {
-        cwd: sandbox,
-        encoding: "utf8",
-        env,
-        input:
-          "(delete) 0000000000000000000000000000000000000000 refs/heads/old 1111111111111111111111111111111111111111\n",
-      });
-      expect(deleteRun.status).toBe(0);
+      expect(git("commit", "-q", "--no-verify", "-m", "init").status).toBe(0);
 
       const t0 = performance.now();
-      const passRun = spawnSync(join(sandbox, "tooling/ci/pre-push.sh"), [], {
-        cwd: sandbox,
-        encoding: "utf8",
-        env,
-        input:
-          "refs/heads/main 1111111111111111111111111111111111111111 refs/heads/main 0000000000000000000000000000000000000000\n",
-      });
+      const passRun = spawnSync(
+        join(sandbox, ".git/hooks/pre-push"),
+        ["origin", "https://example.invalid/repo.git"],
+        {
+          cwd: sandbox,
+          encoding: "utf8",
+          env,
+          input:
+            "refs/heads/main 1111111111111111111111111111111111111111 refs/heads/main 0000000000000000000000000000000000000000\n",
+        },
+      );
       expect(passRun.status).toBe(0);
       expect(performance.now() - t0).toBeLessThan(9000);
       expect(passRun.stdout).toContain("=== gates: 3 PASS, 0 FAIL, 0 SKIP");
 
       writeFileSync(join(sandbox, "packages/sample/index.ts"), "export const bad: any = 1;\n");
-      const composedFailRun = spawnSync(join(sandbox, "tooling/ci/pre-push.sh"), [], {
-        cwd: sandbox,
-        encoding: "utf8",
-        env,
-        input:
-          "refs/heads/main 1111111111111111111111111111111111111111 refs/heads/main 0000000000000000000000000000000000000000\n",
-      });
+
+      const deleteRun = spawnSync(
+        join(sandbox, ".git/hooks/pre-push"),
+        ["origin", "https://example.invalid/repo.git"],
+        {
+          cwd: sandbox,
+          encoding: "utf8",
+          env,
+          input:
+            "(delete) 0000000000000000000000000000000000000000 refs/heads/old 1111111111111111111111111111111111111111\n",
+        },
+      );
+      expect(deleteRun.status).toBe(0);
+
+      const composedFailRun = spawnSync(
+        join(sandbox, ".git/hooks/pre-push"),
+        ["origin", "https://example.invalid/repo.git"],
+        {
+          cwd: sandbox,
+          encoding: "utf8",
+          env,
+          input:
+            "refs/heads/main 1111111111111111111111111111111111111111 refs/heads/main 0000000000000000000000000000000000000000\n",
+        },
+      );
       expect(composedFailRun.status).not.toBe(0);
       expect(composedFailRun.stdout).toContain("PASS format");
       expect(composedFailRun.stdout).toContain("FAIL lint");
