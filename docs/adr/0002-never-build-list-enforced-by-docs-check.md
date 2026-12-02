@@ -35,7 +35,7 @@ Verified today:
 | The doors registry is the only OpenAPI generator; scheduled work is one gated fan-out cron per family; a Provider upsert applies modified rows; the trips map uses `@vis.gl/react-google-maps` | D21, D33; ADR 0006 D1; ADR 0005 D4; ADR 0014 D1–D4; [R7](https://github.com/comonadhq/sumdoor/blob/research/google-maps-trips-and-recharts-ssr/docs/research/google-maps-trips-and-recharts-ssr.md) | rows 13–15 |
 | MCP is served by `@modelcontextprotocol/server` v2 mounted in plain Hono on Bun; `packages/mcp` is its only importer | D67 (amends D37); ADR 0011 D1; [R6](https://github.com/comonadhq/sumdoor/blob/research/hono-mcp-sdk-v2/docs/research/hono-mcp-sdk-v2.md) | row 16 |
 | Comonad Limited sells Sumdoor's Plans itself on a Stripe UK account — Stripe Billing, hosted Checkout, the Customer Portal and Stripe Tax; no Merchant of Record; no card entry on Sumdoor pages | DZ-79; ADR 0020 D1 | rows 17–18 |
-| `main` holds the docs of record and no application code, so every row is absent today | `ls /Users/vahaah/Projects/sumdoor` (2026-10-08) | B01/S2's test starts green and proves itself with planted controls (§D3) |
+| `main` holds the docs of record and no application code, so every row is absent today | `ls <repo-root>` (2026-10-08) | B01/S2's test starts green and proves itself with planted controls (§D3) |
 
 ## Decisions
 

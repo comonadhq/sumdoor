@@ -1,15 +1,15 @@
 # NOTICE.md — ownership and third-party notices
 
-**What:** who owns Sumdoor, the notices its dependencies, data sources and suppliers require, the logo and trademark non-affiliation notice, and the licence policy that keeps copyleft out. **Why:** Sumdoor is a closed, commercial, hosted product (D9) written to its own specifications with no upstream (ADR 0001 D1); the only third-party terms it carries are those of what it declares, and a session adding a dependency, a data source or a supplier must know what that costs before it ships. **How:** read §1 once; when you add a dependency, run `bun tooling/licenses.ts --write` (from B01/S2) and, if its licence asks for a notice, add a row to §2.1, as you do for any source a tool generates into the tree (ADR 0001 D2); when you add a data source or a supplier, add a row to §2.3; logos and names follow §3; §4 is the rule the `licenses` leg enforces. Every release checklist (`docs/product/sessions.md` §9) re-reads §2. ADR 0001 D3–D4 record this file's shape.
+**What:** who owns Sumdoor, the notices its dependencies, data sources and suppliers require, the logo and trademark non-affiliation notice, and the licence policy that keeps copyleft out of third-party dependencies. **Why:** Sumdoor is licensed under GNU Affero General Public License v3.0 (`AGPL-3.0`) with optional commercial licensing from Comonad Limited (DZ-102, ADR 0030), written to its own specifications with no upstream (ADR 0001 D1); keeping third-party dependencies strictly permissive preserves Comonad Limited's commercial licensing rights, and a session adding a dependency, a data source or a supplier must know what that costs before it ships. **How:** read §1 once; when you add a dependency, run `bun tooling/licenses.ts --write` (from B01/S2) and, if its licence asks for a notice, add a row to §2.1, as you do for any source a tool generates into the tree (ADR 0001 D2); when you add a data source or a supplier, add a row to §2.3; logos and names follow §3; §4 is the rule the `licenses` leg enforces. Every release checklist (`docs/product/sessions.md` §9) re-reads §2. ADR 0001 D3–D4 and ADR 0030 record this file's shape.
 
 ## 1. Ownership
 
 | Fact | Value |
 |---|---|
 | Owner | Comonad Limited (UK), operator of sumdoor.com — data controller and the contracting party for every Provider and supplier agreement (D47) |
-| Copyright | © 2026 Comonad Limited. All rights reserved. |
-| Licence | none granted: the repository is private and no public licence applies (D9); hosted-only, all rights reserved, no self-hosted or source-available edition (DZ-79, ADR 0020 D9); the published `@sumdoor/cli` npm package alone carries the MIT licence, in its own LICENSE file |
-| Code | written to Sumdoor's own specifications; no source outside the dependencies declared in its `package.json` files, save the tool-generated shadcn/ui components (MIT) vendored into `packages/ui` and listed in §2.1 (ADR 0001 D1–D2); the files published in `@sumdoor/cli` are MIT (ADR 0020 D9) |
+| Copyright | © 2026 Comonad Limited. |
+| Licence | GNU Affero General Public License v3.0 (`AGPL-3.0`) — see root [`LICENSE`](./LICENSE); separate commercial licences are available from Comonad Limited (DZ-102, ADR 0030, amending D9 and ADR 0020 D9); the published `@sumdoor/cli` npm package carries the MIT licence in [`packages/cli/LICENSE`](./packages/cli/LICENSE) |
+| Code | written to Sumdoor's own specifications; no source outside the dependencies declared in its `package.json` files, save the tool-generated shadcn/ui components (MIT) vendored into `packages/ui` and listed in §2.1 (ADR 0001 D1–D2); the files published in `@sumdoor/cli` are MIT (ADR 0020 D9, ADR 0030 D2) |
 
 ## 2. Third-party notices
 
