@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 import {
+  buildLocalRunCommands,
   buildReverseImportGraph,
   buildTestPlan,
   DEFAULT_FULL_RUN_INPUTS_PATH,
@@ -13,6 +14,7 @@ import {
   parseNameStatusZ,
   parsePorcelainStatusZ,
   REPO_INVARIANT_TESTS,
+  runLocalAffectedTests,
   selectAffectedTests,
 } from "./select-affected";
 import { classifyPool, discoverRunnableTestFiles, ROOT } from "./shard-tests";
@@ -265,5 +267,28 @@ describe("affected test selection", () => {
       if (verdict.mode === "error") uncovered.push(file);
     }
     expect(uncovered).toEqual([]);
+  });
+
+  test("groups --run-local test execution into each owning workspace so package bunfig preloads apply", () => {
+    const workspaceDirs = discoverWorkspacePackages(ROOT).map((pkg) => pkg.dir);
+    const dashboardTest = "apps/dashboard/src/app/[locale]/layout.test.ts";
+    const commands = buildLocalRunCommands(
+      ROOT,
+      [dashboardTest, "tooling/boundaries.test.ts"],
+      workspaceDirs,
+    );
+    expect(commands).toEqual([
+      {
+        cwd: resolve(ROOT, "apps/dashboard"),
+        workspaceDir: "apps/dashboard",
+        args: ["test", "./src/app/[locale]/layout.test.ts"],
+      },
+      {
+        cwd: resolve(ROOT, "tooling"),
+        workspaceDir: "tooling",
+        args: ["test", "./boundaries.test.ts"],
+      },
+    ]);
+    expect(runLocalAffectedTests(ROOT, [dashboardTest], workspaceDirs)).toBe(0);
   });
 });

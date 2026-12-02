@@ -1,10 +1,16 @@
 import { execFileSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, extname, join, posix, resolve } from "node:path";
+import { dirname, extname, join, posix, relative, resolve } from "node:path";
 
 import { gitEnv } from "../never-name";
 import { baseRef } from "../proof-scope";
-import { classifyPool, discoverRunnableTestFiles, ROOT, toBunExactPath } from "./shard-tests";
+import {
+  classifyPool,
+  discoverRunnableTestFiles,
+  groupFilesByWorkspace,
+  ROOT,
+  toBunExactPath,
+} from "./shard-tests";
 
 export interface FullRunInputsConfig {
   readonly version: 1;
@@ -672,6 +678,47 @@ function writeGitHubOutputs(plan: TestPlanFile): void {
   appendFileSync(outputPath, `${lines.join("\n")}\n`);
 }
 
+export interface LocalRunCommand {
+  readonly cwd: string;
+  readonly workspaceDir: string;
+  readonly args: readonly string[];
+}
+
+export function buildLocalRunCommands(
+  root: string,
+  selectedFiles: readonly string[],
+  workspaceDirs: readonly string[],
+): LocalRunCommand[] {
+  const grouped = groupFilesByWorkspace(selectedFiles, workspaceDirs);
+  const commands: LocalRunCommand[] = [];
+  for (const [workspaceDir, files] of grouped) {
+    const cwd = workspaceDir === "." ? root : resolve(root, workspaceDir);
+    const relFiles = files.map((file) => toBunExactPath(relative(cwd, resolve(root, file))));
+    commands.push({ cwd, workspaceDir, args: ["test", ...relFiles] });
+  }
+  return commands;
+}
+
+export function runLocalAffectedTests(
+  root: string,
+  selectedFiles: readonly string[],
+  workspaceDirs: readonly string[],
+): number {
+  const commands = buildLocalRunCommands(root, selectedFiles, workspaceDirs);
+  let exitCode = 0;
+  for (const cmd of commands) {
+    const proc = Bun.spawnSync([process.execPath, ...cmd.args], {
+      cwd: cmd.cwd,
+      stdout: "inherit",
+      stderr: "inherit",
+    });
+    if (proc.exitCode !== 0) {
+      exitCode = proc.exitCode || 1;
+    }
+  }
+  return exitCode;
+}
+
 if (import.meta.main) {
   const args = process.argv.slice(2);
   const event = parseFlag(args, "--event") ?? "pull_request";
@@ -768,10 +815,7 @@ if (import.meta.main) {
   if (runLocal) {
     const selected = [...plan.unitFiles, ...plan.dbFiles];
     if (selected.length === 0) process.exit(0);
-    const proc = Bun.spawnSync(
-      [process.execPath, "test", ...selected.map((file) => toBunExactPath(file))],
-      { cwd: ROOT, stdout: "inherit", stderr: "inherit" },
-    );
-    process.exit(proc.exitCode || 0);
+    const workspaceDirs = workspacePackages.map((pkg) => pkg.dir);
+    process.exit(runLocalAffectedTests(ROOT, selected, workspaceDirs));
   }
 }
