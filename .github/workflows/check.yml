@@ -268,10 +268,40 @@ jobs:
         if: ${{ !cancelled() }}
         run: bun tooling/pg-tap.ts
 
-  check:
+  budget-check:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     needs: [plan, static, build, unit, db-test, db-integrity]
+    if: ${{ !failure() && !cancelled() }}
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - name: enforce CI duration budgets
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          PLAN_MODE: ${{ needs.plan.outputs.mode }}
+        run: >-
+          bun tooling/ci/check-budgets.ts
+          --repo "$REPO"
+          --run-id "$RUN_ID"
+          --attempt "$RUN_ATTEMPT"
+          --mode "$PLAN_MODE"
+
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: [plan, static, build, unit, db-test, db-integrity, budget-check]
     if: ${{ always() && !cancelled() }}
     steps:
       - name: verify required jobs
@@ -316,6 +346,9 @@ jobs:
           check_job unit "${RUN_UNIT:-true}" || failed=1
           check_job db-test "${RUN_DB:-true}" || failed=1
           check_job db-integrity "${RUN_DB_INTEGRITY:-true}" || failed=1
+          if [ "$failed" -eq 0 ]; then
+            check_job budget-check true || failed=1
+          fi
           if [ "$failed" -ne 0 ]; then
             exit 1
           fi

@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "runner": "ubuntu-latest",
+  "notes": "Measured p95 + margin budgets for check.yml jobs and critical steps on 4-vCPU GitHub-hosted ubuntu-latest runners. Database jobs have a measured 63-84 s Supabase Docker container boot floor; affected non-DB pull requests finish in 63-75 s.",
+  "measuredFloors": {
+    "supabaseDockerBootSeconds": 84,
+    "fullWallSeconds": 188,
+    "affectedNonDbWallSeconds": 75
+  },
+  "jobs": {
+    "plan": 45,
+    "static": 120,
+    "build": 180,
+    "unit": 120,
+    "db-test": 240,
+    "db-integrity": 220
+  },
+  "steps": {
+    "static/lint": 10,
+    "static/typecheck": 60,
+    "unit/unit test shard": 60,
+    "db-test/db test shard": 90,
+    "db-integrity/pgTAP": 30
+  },
+  "effectiveWallSeconds": {
+    "full": 260,
+    "affectedWithDb": 260,
+    "affectedNoDb": 180
+  }
+}

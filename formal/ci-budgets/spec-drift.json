@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "specs": ["formal/ci-budgets/contract.md"],
+  "tests": ["tooling/ci/check-budgets.test.ts"],
+  "links": [
+    {
+      "criterion": "CI-BUDGET-CONFIG",
+      "controls": ["CI-BUDGET-CONFIG"]
+    },
+    {
+      "criterion": "CI-BUDGET-EVAL",
+      "controls": ["CI-BUDGET-EVAL"]
+    },
+    {
+      "criterion": "CI-BUDGET-WORKFLOW",
+      "controls": ["CI-BUDGET-WORKFLOW"]
+    }
+  ],
+  "exemptions": []
+}

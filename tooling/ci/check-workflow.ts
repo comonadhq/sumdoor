@@ -115,6 +115,9 @@ export function verifyCheckWorkflow(yamlText: WorkflowYaml): CheckWorkflowVerdic
         violations.push(`check aggregator must need ${jobName}`);
       }
     }
+    if (!needs.has("budget-check")) {
+      violations.push("check aggregator must need budget-check");
+    }
     const cond = typeof aggregator.if === "string" ? aggregator.if : "";
     if (!cond.includes("always()") || !cond.includes("!cancelled()")) {
       violations.push("check aggregator must use always() && !cancelled()");

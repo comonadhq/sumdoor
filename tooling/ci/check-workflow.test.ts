@@ -35,8 +35,8 @@ describe("check.yml parallel workflow contract", () => {
     });
 
     const droppedNeed = real.replace(
-      "needs: [plan, static, build, unit, db-test, db-integrity]",
-      "needs: [plan, static, build, unit, db-test]",
+      "needs: [plan, static, build, unit, db-test, db-integrity, budget-check]",
+      "needs: [plan, static, build, unit, db-test, budget-check]",
     );
     expect(verifyCheckWorkflow(droppedNeed)).toEqual({
       ok: false,

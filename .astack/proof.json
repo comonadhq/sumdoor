@@ -1,50 +1,45 @@
 {
   "version": 1,
-  "change": "S0 local git hooks for staged Biome checks and affected pre-push verification",
-  "base": "a6e8f05ba04ba3c651144cb96a6c072d000234a8",
+  "change": "S0 CI duration budget enforcement job and committed budgets.json",
+  "base": "116fe08182a94aa338bab6f787e173497d399c9c",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "CI-HOOKS-CONFIG",
-      "modelRefs": ["AdmittedHooksAreSafe", "AdmittedHooksMatchCi"]
+      "obligation": "CI-BUDGET-CONFIG",
+      "modelRefs": ["AdmittedRunWithinBudgets", "AdmittedRunNonEmpty"]
     },
     {
-      "path": ".githooks/*",
-      "obligation": "CI-HOOKS-RUNTIME",
-      "modelRefs": ["AdmittedHooksAreSafe", "AdmittedHooksMatchCi"]
+      "path": ".github/workflows/check.yml",
+      "obligation": "CI-BUDGET-WORKFLOW",
+      "modelRefs": ["AdmittedRunWithinBudgets", "AdmittedRunNonEmpty"]
     },
     {
-      "path": "package.json",
-      "obligation": "CI-HOOKS-CONFIG",
-      "modelRefs": ["AdmittedHooksAreSafe", "AdmittedHooksMatchCi"]
-    },
-    {
-      "path": "formal/ci-hooks/*",
-      "obligation": "CI-HOOKS-CONFIG",
-      "modelRefs": ["AdmittedHooksAreSafe", "AdmittedHooksMatchCi"]
+      "path": "formal/ci-budgets/*",
+      "obligation": "CI-BUDGET-CONFIG",
+      "modelRefs": ["AdmittedRunWithinBudgets", "AdmittedRunNonEmpty"]
     },
     {
       "path": "tooling/ci/*",
-      "obligation": "CI-HOOKS-PARITY",
-      "modelRefs": ["AdmittedHooksAreSafe", "AdmittedHooksMatchCi"]
+      "obligation": "CI-BUDGET-EVAL",
+      "modelRefs": ["AdmittedRunWithinBudgets", "AdmittedRunNonEmpty"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "CI-HOOKS-CONFIG",
-      "modelRefs": ["AdmittedHooksAreSafe", "AdmittedHooksMatchCi"]
+      "obligation": "CI-BUDGET-CONFIG",
+      "modelRefs": ["AdmittedRunWithinBudgets", "AdmittedRunNonEmpty"]
     }
   ],
   "domain": {
     "context": "Programme gates",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/ci/hooks-config.ts",
-      "symbol": "verifyHooksConfig"
+      "path": "tooling/ci/check-budgets.ts",
+      "symbol": "evaluateRunBudgets"
     },
     "terms": ["Gate run"],
     "invariants": [
-      { "name": "AdmittedHooksAreSafe", "modelRef": "AdmittedHooksAreSafe" },
-      { "name": "AdmittedHooksMatchCi", "modelRef": "AdmittedHooksMatchCi" }
+      { "name": "AdmittedRunWithinBudgets", "modelRef": "AdmittedRunWithinBudgets" },
+      { "name": "AdmittedRunNonEmpty", "modelRef": "AdmittedRunNonEmpty" }
     ],
     "adrs": [
       {
@@ -53,8 +48,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/ci-hooks/spec-drift.json",
-      "criteria": ["CI-HOOKS-CONFIG", "CI-HOOKS-PARITY", "CI-HOOKS-RUNTIME"]
+      "matrix": "formal/ci-budgets/spec-drift.json",
+      "criteria": ["CI-BUDGET-CONFIG", "CI-BUDGET-EVAL", "CI-BUDGET-WORKFLOW"]
     }
   },
   "category": {
@@ -63,131 +58,131 @@
     },
     "objects": [
       {
-        "name": "HooksConfigInput",
+        "name": "BudgetEvaluationInput",
         "link": {
-          "path": "tooling/ci/hooks-config.ts",
-          "symbol": "HooksConfigInput"
+          "path": "tooling/ci/check-budgets.ts",
+          "symbol": "BudgetEvaluationInput"
         }
       },
       {
-        "name": "HooksConfigVerdict",
+        "name": "BudgetEvaluationVerdict",
         "link": {
-          "path": "tooling/ci/hooks-config.ts",
-          "symbol": "HooksConfigVerdict"
+          "path": "tooling/ci/check-budgets.ts",
+          "symbol": "BudgetEvaluationVerdict"
         }
       }
     ],
     "arrows": [
       {
-        "name": "verifyHooksConfig",
-        "from": "HooksConfigInput",
-        "to": "HooksConfigVerdict",
+        "name": "evaluateRunBudgets",
+        "from": "BudgetEvaluationInput",
+        "to": "BudgetEvaluationVerdict",
         "link": {
-          "path": "tooling/ci/hooks-config.ts",
-          "symbol": "verifyHooksConfig"
+          "path": "tooling/ci/check-budgets.ts",
+          "symbol": "evaluateRunBudgets"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Exact structural equality on HooksConfigVerdict and ordered violation strings.",
+    "equality": "Exact structural equality on BudgetEvaluationVerdict and ordered violation strings.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The pure hooks configuration validator declares no custom composition, functor, or monad."
+        "reason": "The pure budget evaluator declares no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The pure hooks configuration validator declares no custom composition, functor, or monad."
+        "reason": "The pure budget evaluator declares no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The pure hooks configuration validator declares no custom composition, functor, or monad."
+        "reason": "The pure budget evaluator declares no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The pure hooks configuration validator declares no custom composition, functor, or monad."
+        "reason": "The pure budget evaluator declares no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The pure hooks configuration validator declares no custom composition, functor, or monad."
+        "reason": "The pure budget evaluator declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The pure hooks configuration validator declares no custom composition, functor, or monad."
+        "reason": "The pure budget evaluator declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The pure hooks configuration validator declares no custom composition, functor, or monad."
+        "reason": "The pure budget evaluator declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The pure hooks configuration validator declares no custom composition, functor, or monad."
+        "reason": "The pure budget evaluator declares no custom composition, functor, or monad."
       }
     ],
-    "typedWitness": "tooling/ci/hooks-config.test.ts"
+    "typedWitness": "tooling/ci/check-budgets.test.ts"
   },
   "abstraction": {
-    "hides": "Native git hooksPath setup validation, staged-only Biome safety checks, and CI gate parity checks behind verifyHooksConfig.",
+    "hides": "Matrix job normalization, critical-path wall calculation, and per-job and per-step budget threshold checks behind evaluateRunBudgets.",
     "callersKnow": [
-      "verifyHooksConfig admits local git hooks only when prepare skips CI and non-git environments, pre-commit inspects staged files without clobbering partial staging, and every local check is enforced in check.yml."
+      "evaluateRunBudgets returns pass only when observed completed jobs are non-empty and every budgeted job, step, and effective critical-path wall time stays within tooling/ci/budgets.json."
     ],
-    "deletionTest": "Deleting verifyHooksConfig lets local hooks drift from CI gates, clobber unstaged edits, or fail Docker installs that lack git.",
+    "deletionTest": "Deleting evaluateRunBudgets lets CI regressions in lint, typecheck, build, or test shards accumulate silently without failing check.",
     "alternatives": [
       {
-        "name": "Install husky and lint-staged npm packages",
-        "rejectedBecause": "Native git core.hooksPath with two short bash scripts adds zero packages, zero lockfile churn, and runs in under one second."
+        "name": "Rely only on GitHub job timeout-minutes",
+        "rejectedBecause": "Job timeouts sit at 15 to 20 minutes and allow 5x performance regressions to merge silently."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/ci/hooks-config.ts",
-          "symbol": "verifyHooksConfig"
+          "path": "tooling/ci/check-budgets.ts",
+          "symbol": "evaluateRunBudgets"
         },
-        "modelAction": "AdmitSafeHooks"
+        "modelAction": "AdmitWithinBudget"
       },
       {
         "concrete": {
-          "path": "tooling/ci/hooks-config.ts",
-          "symbol": "verifyHooksConfig"
+          "path": "tooling/ci/check-budgets.ts",
+          "symbol": "evaluateRunBudgets"
         },
-        "modelAction": "RejectUnsafeHooks"
+        "modelAction": "RejectBudgetViolation"
       }
     ],
     "omitted": [
-      "Developer machines that pass --no-verify bypass git hooks by git design; CI still enforces lint and typecheck on every pull request."
+      "GitHub Actions org-wide runner queue wait time before job started_at is excluded from per-job duration checks so concurrent pull requests do not cause false failures."
     ]
   },
   "model": {
-    "module": "formal/ci-hooks/LocalHooks.tla",
-    "config": "formal/ci-hooks/LocalHooks.cfg",
+    "module": "formal/ci-budgets/CiBudgets.tla",
+    "config": "formal/ci-budgets/CiBudgets.cfg",
     "dependencies": [],
-    "bounds": ["Four boolean hook-safety predicates and one admission boolean."],
+    "bounds": ["Four boolean budget predicates and one admission boolean."],
     "fairness": [],
-    "invariants": ["TypeOK", "AdmittedHooksAreSafe", "AdmittedHooksMatchCi"],
+    "invariants": ["TypeOK", "AdmittedRunWithinBudgets", "AdmittedRunNonEmpty"],
     "properties": []
   },
   "negative": {
-    "file": "formal/ci-hooks/LocalHooks.tla",
-    "action": "RejectUnsafeHooks",
+    "file": "formal/ci-budgets/CiBudgets.tla",
+    "action": "RejectBudgetViolation",
     "original": "  /\\ admitted' = FALSE",
     "replacement": "  /\\ admitted' = TRUE",
-    "defect": "Admitting hooks that lack CI parity or safe staged checks violates AdmittedHooksAreSafe and AdmittedHooksMatchCi.",
+    "defect": "Admitting a run that exceeds a job, step, or wall budget or has zero observed jobs violates AdmittedRunWithinBudgets and AdmittedRunNonEmpty.",
     "expect": {
       "kind": "invariant",
-      "name": "AdmittedHooksAreSafe"
+      "name": "AdmittedRunWithinBudgets"
     }
   },
   "limits": [
-    "Finite model checks hook safety and CI parity invariants; runtime timing under 9 seconds is verified on host execution in hooks-config.test.ts."
+    "Finite model checks budget admission invariants; live GitHub API job fetch runs inside budget-check on every check.yml workflow run."
   ]
 }
