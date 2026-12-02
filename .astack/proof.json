@@ -1,50 +1,55 @@
 {
   "version": 1,
-  "change": "S0 single-pass Biome lint switch with full rule and nested-config parity",
-  "base": "f439de9a8bb62500aa63128338ef7339e9820dbb",
+  "change": "S0 production deploy pipeline dependency filtering, check reuse, and caching",
+  "base": "0d5cd4f0b63e0aa13157926c2159d990bdaba551",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "CI-TOOL-SINGLE-PASS",
-      "modelRefs": ["SinglePassPreservesRules", "WarningsDenied"]
+      "obligation": "CI-DEPLOY-GRAPH",
+      "modelRefs": ["AdmittedPipelineCoversDeps", "AdmittedPipelineSafeDeploy"]
     },
     {
-      "path": "package.json",
-      "obligation": "CI-TOOL-SINGLE-PASS",
-      "modelRefs": ["SinglePassPreservesRules", "WarningsDenied"]
+      "path": ".github/workflows/production.yml",
+      "obligation": "CI-DEPLOY-WAIT",
+      "modelRefs": ["AdmittedPipelineCoversDeps", "AdmittedPipelineSafeDeploy"]
     },
     {
-      "path": "formal/ci-tooling/*",
-      "obligation": "CI-TOOL-PARITY",
-      "modelRefs": ["SinglePassPreservesRules", "WarningsDenied"]
+      "path": "apps/api/Dockerfile",
+      "obligation": "CI-DEPLOY-DOCKER",
+      "modelRefs": ["AdmittedPipelineCoversDeps", "AdmittedPipelineSafeDeploy"]
+    },
+    {
+      "path": "formal/ci-deploy/*",
+      "obligation": "CI-DEPLOY-GRAPH",
+      "modelRefs": ["AdmittedPipelineCoversDeps", "AdmittedPipelineSafeDeploy"]
     },
     {
       "path": "tooling/ci/*",
-      "obligation": "CI-TOOL-PARITY",
-      "modelRefs": ["SinglePassPreservesRules", "WarningsDenied"]
+      "obligation": "CI-DEPLOY-GRAPH",
+      "modelRefs": ["AdmittedPipelineCoversDeps", "AdmittedPipelineSafeDeploy"]
     },
     {
-      "path": "docs/ci/tooling-evaluation.md",
-      "obligation": "CI-TOOL-SINGLE-PASS",
-      "modelRefs": ["SinglePassPreservesRules", "WarningsDenied"]
+      "path": "tooling/scripts/production-migrate.test.ts",
+      "obligation": "CI-DEPLOY-WAIT",
+      "modelRefs": ["AdmittedPipelineCoversDeps", "AdmittedPipelineSafeDeploy"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "CI-TOOL-PARITY",
-      "modelRefs": ["SinglePassPreservesRules", "WarningsDenied"]
+      "obligation": "CI-DEPLOY-GRAPH",
+      "modelRefs": ["AdmittedPipelineCoversDeps", "AdmittedPipelineSafeDeploy"]
     }
   ],
   "domain": {
     "context": "Programme gates",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/ci/lint-parity.ts",
-      "symbol": "checkLintConfig"
+      "path": "tooling/ci/deploy-filters.ts",
+      "symbol": "verifyDeployPipeline"
     },
     "terms": ["Gate run"],
     "invariants": [
-      { "name": "SinglePassPreservesRules", "modelRef": "SinglePassPreservesRules" },
-      { "name": "WarningsDenied", "modelRef": "WarningsDenied" }
+      { "name": "AdmittedPipelineCoversDeps", "modelRef": "AdmittedPipelineCoversDeps" },
+      { "name": "AdmittedPipelineSafeDeploy", "modelRef": "AdmittedPipelineSafeDeploy" }
     ],
     "adrs": [
       {
@@ -53,8 +58,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/ci-tooling/spec-drift.json",
-      "criteria": ["CI-TOOL-SINGLE-PASS", "CI-TOOL-STRICT-WARNINGS", "CI-TOOL-PARITY"]
+      "matrix": "formal/ci-deploy/spec-drift.json",
+      "criteria": ["CI-DEPLOY-GRAPH", "CI-DEPLOY-WAIT", "CI-DEPLOY-DOCKER"]
     }
   },
   "category": {
@@ -63,131 +68,131 @@
     },
     "objects": [
       {
-        "name": "LintConfigInput",
+        "name": "DeployPipelineInput",
         "link": {
-          "path": "tooling/ci/lint-parity.ts",
-          "symbol": "LintConfigInput"
+          "path": "tooling/ci/deploy-filters.ts",
+          "symbol": "DeployPipelineInput"
         }
       },
       {
-        "name": "LintConfigVerdict",
+        "name": "DeployPipelineVerdict",
         "link": {
-          "path": "tooling/ci/lint-parity.ts",
-          "symbol": "LintConfigVerdict"
+          "path": "tooling/ci/deploy-filters.ts",
+          "symbol": "DeployPipelineVerdict"
         }
       }
     ],
     "arrows": [
       {
-        "name": "checkLintConfig",
-        "from": "LintConfigInput",
-        "to": "LintConfigVerdict",
+        "name": "verifyDeployPipeline",
+        "from": "DeployPipelineInput",
+        "to": "DeployPipelineVerdict",
         "link": {
-          "path": "tooling/ci/lint-parity.ts",
-          "symbol": "checkLintConfig"
+          "path": "tooling/ci/deploy-filters.ts",
+          "symbol": "verifyDeployPipeline"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Exact structural equality on LintConfigVerdict and ordered violation strings.",
+    "equality": "Exact structural equality on DeployPipelineVerdict and ordered violation strings.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The pure lint config checker declares no custom composition, functor, or monad."
+        "reason": "The pure deploy pipeline validator declares no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The pure lint config checker declares no custom composition, functor, or monad."
+        "reason": "The pure deploy pipeline validator declares no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The pure lint config checker declares no custom composition, functor, or monad."
+        "reason": "The pure deploy pipeline validator declares no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The pure lint config checker declares no custom composition, functor, or monad."
+        "reason": "The pure deploy pipeline validator declares no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The pure lint config checker declares no custom composition, functor, or monad."
+        "reason": "The pure deploy pipeline validator declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The pure lint config checker declares no custom composition, functor, or monad."
+        "reason": "The pure deploy pipeline validator declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The pure lint config checker declares no custom composition, functor, or monad."
+        "reason": "The pure deploy pipeline validator declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The pure lint config checker declares no custom composition, functor, or monad."
+        "reason": "The pure deploy pipeline validator declares no custom composition, functor, or monad."
       }
     ],
-    "typedWitness": "tooling/ci/lint-parity.test.ts"
+    "typedWitness": "tooling/ci/deploy-filters.test.ts"
   },
   "abstraction": {
-    "hides": "Root lint command validation, nested Biome config verification, and per-package linter parity checks behind checkLintConfig.",
+    "hides": "Transitive package filter coverage checks, in-flight check reuse checks, job DAG independence, and Dockerfile BuildKit cache validation behind verifyDeployPipeline.",
     "callersKnow": [
-      "checkLintConfig admits only a single-pass root Biome command with warnings denied, nested apps/jobs noConsole active, and no non-Biome package lint script."
+      "verifyDeployPipeline admits production.yml and apps/api/Dockerfile only when every transitive package dependency is covered, static sites stay decoupled from API deploys, check reuse waits for in-flight runs, concurrency never cancels, and BuildKit cache is mounted."
     ],
-    "deletionTest": "Deleting checkLintConfig allows reverting to multi-process turbo lint or dropping --error-on-warnings or nested apps/jobs rules unnoticed.",
+    "deletionTest": "Deleting verifyDeployPipeline lets a new transitive package dependency silently skip production deploy or lets static site deploys regress onto broad wildcards.",
     "alternatives": [
       {
-        "name": "Keep turbo lint --force running Biome 19 times per check",
-        "rejectedBecause": "Running 18 redundant package Biome processes after //#lint:root wastes 3-4 seconds on every CI static run without checking any extra rule."
+        "name": "Keep packages/!(supabase)/** on every app filter",
+        "rejectedBecause": "Editing any backend package unnecessarily rebuilt and redeployed website and docs on Vercel while duplicating monolithic gates."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/ci/lint-parity.ts",
-          "symbol": "checkLintConfig"
+          "path": "tooling/ci/deploy-filters.ts",
+          "symbol": "verifyDeployPipeline"
         },
-        "modelAction": "AdmitValidConfig"
+        "modelAction": "AdmitSafePipeline"
       },
       {
         "concrete": {
-          "path": "tooling/ci/lint-parity.ts",
-          "symbol": "checkLintConfig"
+          "path": "tooling/ci/deploy-filters.ts",
+          "symbol": "verifyDeployPipeline"
         },
-        "modelAction": "RejectRelaxedOrNonBiome"
+        "modelAction": "RejectUnsafePipeline"
       }
     ],
     "omitted": [
-      "Live Biome binary execution across nested configs and CI step timings are verified by tooling/ci/lint-parity.test.ts and GitHub Actions runs."
+      "Live production deploy runs execute only on push to main and are not triggered from pull request branches."
     ]
   },
   "model": {
-    "module": "formal/ci-tooling/ToolingParity.tla",
-    "config": "formal/ci-tooling/ToolingParity.cfg",
+    "module": "formal/ci-deploy/DeployPipeline.tla",
+    "config": "formal/ci-deploy/DeployPipeline.cfg",
     "dependencies": [],
-    "bounds": ["Four boolean lint-parity predicates and one admission boolean."],
+    "bounds": ["Four boolean deploy-safety predicates and one admission boolean."],
     "fairness": [],
-    "invariants": ["TypeOK", "SinglePassPreservesRules", "WarningsDenied"],
+    "invariants": ["TypeOK", "AdmittedPipelineCoversDeps", "AdmittedPipelineSafeDeploy"],
     "properties": []
   },
   "negative": {
-    "file": "formal/ci-tooling/ToolingParity.tla",
-    "action": "RejectRelaxedOrNonBiome",
+    "file": "formal/ci-deploy/DeployPipeline.tla",
+    "action": "RejectUnsafePipeline",
     "original": "  /\\ admitted' = FALSE",
     "replacement": "  /\\ admitted' = TRUE",
-    "defect": "Admitting a relaxed or non-Biome lint configuration violates SinglePassPreservesRules and WarningsDenied.",
+    "defect": "Admitting a deploy pipeline with missing dependency filters or unsafe concurrency violates AdmittedPipelineCoversDeps and AdmittedPipelineSafeDeploy.",
     "expect": {
       "kind": "invariant",
-      "name": "SinglePassPreservesRules"
+      "name": "AdmittedPipelineCoversDeps"
     }
   },
   "limits": [
-    "Finite model checks config parity admission invariants; live Biome CLI rule enforcement and CI step latency are verified by tests and GitHub Actions."
+    "Finite model checks deploy filter and safety admission invariants; live Fly, Vercel, and Trigger.dev deploys run only on main pushes."
   ]
 }

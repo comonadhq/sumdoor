@@ -313,8 +313,14 @@ describe("[control:V-production-workflow] .github/workflows/production.yml contr
       "migrate",
       "deploy-trigger",
     ]);
-    for (const webJob of ["deploy-dashboard", "deploy-website", "deploy-docs"]) {
-      expect(asNeeds(jobOf(webJob).needs)).toEqual(["changes", "gates", "migrate", "deploy-api"]);
+    expect(asNeeds(jobOf("deploy-dashboard").needs)).toEqual([
+      "changes",
+      "gates",
+      "migrate",
+      "deploy-api",
+    ]);
+    for (const staticWebJob of ["deploy-website", "deploy-docs"]) {
+      expect(asNeeds(jobOf(staticWebJob).needs)).toEqual(["changes", "gates"]);
     }
     expect(asNeeds(jobOf("probe").needs)).toEqual([
       "changes",

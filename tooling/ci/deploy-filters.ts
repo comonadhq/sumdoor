@@ -1,0 +1,86 @@
+export type DeployTarget = "trigger" | "api" | "dashboard" | "website" | "docs";
+
+export type DeployPipelineInput = {
+  readonly filters: Readonly<Record<DeployTarget, readonly string[]>>;
+  readonly transitivePackageDirs: Readonly<Record<DeployTarget, readonly string[]>>;
+  readonly gatesWaitsForCheck: boolean;
+  readonly websiteNeeds: readonly string[];
+  readonly docsNeeds: readonly string[];
+  readonly dashboardNeeds: readonly string[];
+  readonly cancelInProgress: boolean;
+  readonly dockerfileText: string;
+};
+
+export type DeployPipelineVerdict =
+  | { readonly ok: true; readonly checkedTargets: number }
+  | { readonly ok: false; readonly violations: readonly string[] };
+
+const TARGETS: readonly DeployTarget[] = ["trigger", "api", "dashboard", "website", "docs"];
+
+function coversDir(patterns: readonly string[], dir: string): boolean {
+  return patterns.some((pattern) => {
+    if (pattern === `${dir}/**`) return true;
+    if (dir === "packages/supabase" && pattern === "packages/supabase/src/**") return true;
+    return false;
+  });
+}
+
+export function verifyDeployPipeline(input: DeployPipelineInput): DeployPipelineVerdict {
+  const violations: string[] = [];
+
+  if (input.cancelInProgress !== false) {
+    violations.push("production.yml must set concurrency.cancel-in-progress to false");
+  }
+  if (!input.gatesWaitsForCheck) {
+    violations.push(
+      "production.yml gates must wait for an in-flight check.yml run on GITHUB_SHA before falling back",
+    );
+  }
+  if (input.websiteNeeds.includes("deploy-api") || input.websiteNeeds.includes("migrate")) {
+    violations.push("deploy-website must not wait on migrate or deploy-api");
+  }
+  if (input.docsNeeds.includes("deploy-api") || input.docsNeeds.includes("migrate")) {
+    violations.push("deploy-docs must not wait on migrate or deploy-api");
+  }
+  if (!input.dashboardNeeds.includes("deploy-api") || !input.dashboardNeeds.includes("migrate")) {
+    violations.push("deploy-dashboard must wait on migrate and deploy-api");
+  }
+
+  for (const target of TARGETS) {
+    const patterns = input.filters[target];
+    if (patterns.includes("packages/!(supabase)/**")) {
+      violations.push(
+        `${target} filter uses broad packages/!(supabase)/** instead of explicit transitive package dependencies`,
+      );
+    }
+    for (const pkgDir of input.transitivePackageDirs[target]) {
+      if (!pkgDir.startsWith("packages/")) continue;
+      if (!coversDir(patterns, pkgDir)) {
+        violations.push(`${target} filter misses transitive dependency ${pkgDir}`);
+      }
+    }
+  }
+
+  for (const staticTarget of ["website", "docs"] as const) {
+    const patterns = input.filters[staticTarget];
+    for (const backendPkg of ["packages/ledger", "packages/db", "packages/mcp"]) {
+      if (coversDir(patterns, backendPkg)) {
+        violations.push(`${staticTarget} filter over-triggers on backend package ${backendPkg}`);
+      }
+    }
+  }
+
+  if (
+    !input.dockerfileText.includes("turbo") ||
+    !input.dockerfileText.includes("prune @sumdoor/api --docker")
+  ) {
+    violations.push("apps/api/Dockerfile must prune @sumdoor/api with turbo prune --docker");
+  }
+  if (!input.dockerfileText.includes("--mount=type=cache,target=/root/.bun/install/cache")) {
+    violations.push("apps/api/Dockerfile must mount BuildKit cache for /root/.bun/install/cache");
+  }
+
+  return violations.length === 0
+    ? { ok: true, checkedTargets: TARGETS.length }
+    : { ok: false, violations };
+}

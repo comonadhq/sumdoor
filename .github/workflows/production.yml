@@ -23,6 +23,7 @@ permissions:
 
 env:
   TURBO_TELEMETRY_DISABLED: "1"
+  TURBO_CACHE_DIR: ".turbo/cache"
   NEXT_TELEMETRY_DISABLED: "1"
   STORYBOOK_DISABLE_TELEMETRY: "1"
 
@@ -53,6 +54,7 @@ jobs:
         if: ${{ github.event_name == 'push' }}
         with:
           fetch-depth: 0
+          filter: blob:none
       # Diff cumulatively from the last successful production.yml push run on main so a pending
       # push replaced by GitHub concurrency (or an earlier failed run) never drops a deploy.
       - name: resolve cumulative diff base
@@ -94,14 +96,28 @@ jobs:
             trigger:
               - 'apps/jobs/**'
               - 'apps/api/src/services/**'
-              - 'packages/!(supabase)/**'
+              - 'packages/cache/**'
+              - 'packages/db/**'
+              - 'packages/health/**'
+              - 'packages/jobs/**'
+              - 'packages/ledger/**'
+              - 'packages/mcp/**'
+              - 'packages/permissions/**'
+              - 'packages/tsconfig/**'
               - 'package.json'
               - 'bun.lock'
               - 'turbo.json'
               - '.github/workflows/production.yml'
             api:
               - 'apps/api/**'
-              - 'packages/!(supabase)/**'
+              - 'packages/cache/**'
+              - 'packages/db/**'
+              - 'packages/health/**'
+              - 'packages/jobs/**'
+              - 'packages/ledger/**'
+              - 'packages/mcp/**'
+              - 'packages/permissions/**'
+              - 'packages/tsconfig/**'
               - 'tooling/stubs/sharp/**'
               - 'package.json'
               - 'bun.lock'
@@ -109,7 +125,16 @@ jobs:
               - '.github/workflows/production.yml'
             dashboard:
               - 'apps/dashboard/**'
-              - 'packages/!(supabase)/**'
+              - 'packages/cache/**'
+              - 'packages/db/**'
+              - 'packages/health/**'
+              - 'packages/i18n/**'
+              - 'packages/jobs/**'
+              - 'packages/ledger/**'
+              - 'packages/mcp/**'
+              - 'packages/permissions/**'
+              - 'packages/tsconfig/**'
+              - 'packages/ui/**'
               - 'packages/supabase/src/**'
               - 'packages/supabase/package.json'
               - 'packages/supabase/tsconfig.json'
@@ -119,14 +144,16 @@ jobs:
               - '.github/workflows/production.yml'
             website:
               - 'apps/website/**'
-              - 'packages/!(supabase)/**'
+              - 'packages/permissions/**'
+              - 'packages/tsconfig/**'
+              - 'packages/ui/**'
               - 'package.json'
               - 'bun.lock'
               - 'turbo.json'
               - '.github/workflows/production.yml'
             docs:
               - 'apps/docs/**'
-              - 'packages/!(supabase)/**'
+              - 'packages/tsconfig/**'
               - 'package.json'
               - 'bun.lock'
               - 'turbo.json'
@@ -210,18 +237,53 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          run_id=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs?head_sha=${GITHUB_SHA}&per_page=100" \
-            --jq '.workflow_runs[] | select(.path == ".github/workflows/check.yml" and .head_sha == "'"${GITHUB_SHA}"'" and .status == "completed" and .conclusion == "success") | .id' \
-            | head -n 1 || true)
-          already_green="false"
-          if [ -n "$run_id" ]; then
-            job_ok=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${run_id}/jobs?per_page=100" \
-              --jq '.jobs[] | select(.name == "check" and .status == "completed" and .conclusion == "success") | .id' \
+          check_exact_tree_green() {
+            local run_id
+            run_id=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs?head_sha=${GITHUB_SHA}&per_page=100" \
+              --jq '.workflow_runs[] | select(.path == ".github/workflows/check.yml" and .head_sha == "'"${GITHUB_SHA}"'" and .status == "completed" and .conclusion == "success") | .id' \
               | head -n 1 || true)
-            if [ -n "$job_ok" ]; then
-              already_green="true"
-              echo "check.yml run ${run_id} already passed for exact SHA ${GITHUB_SHA}"
+            if [ -n "$run_id" ]; then
+              local job_ok
+              job_ok=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${run_id}/jobs?per_page=100" \
+                --jq '.jobs[] | select(.name == "check" and .status == "completed" and .conclusion == "success") | .id' \
+                | head -n 1 || true)
+              if [ -n "$job_ok" ]; then
+                echo "check.yml run ${run_id} already passed for exact SHA ${GITHUB_SHA}"
+                return 0
+              fi
             fi
+            return 1
+          }
+
+          already_green="false"
+          if check_exact_tree_green; then
+            already_green="true"
+          elif [ "${GITHUB_EVENT_NAME}" = "push" ]; then
+            # On push to main, check.yml and production.yml start together. Wait for the
+            # in-flight check.yml run on this exact SHA instead of duplicating all gates.
+            for attempt in $(seq 1 90); do
+              runs_json=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs?head_sha=${GITHUB_SHA}&per_page=100")
+              active_id=$(jq -r --arg sha "$GITHUB_SHA" \
+                '.workflow_runs[] | select(.path == ".github/workflows/check.yml" and .head_sha == $sha and (.status == "queued" or .status == "in_progress" or .status == "waiting" or .status == "pending")) | .id' \
+                <<<"$runs_json" | head -n 1 || true)
+              if [ -n "$active_id" ]; then
+                echo "Waiting for in-flight check.yml run ${active_id} on ${GITHUB_SHA} (${attempt}/90)..."
+                sleep 10
+                continue
+              fi
+              if check_exact_tree_green; then
+                already_green="true"
+                break
+              fi
+              failed_conclusion=$(jq -r --arg sha "$GITHUB_SHA" \
+                '.workflow_runs[] | select(.path == ".github/workflows/check.yml" and .head_sha == $sha and .status == "completed" and .conclusion != "success") | .conclusion' \
+                <<<"$runs_json" | head -n 1 || true)
+              if [ -n "$failed_conclusion" ]; then
+                echo "::error::check.yml for exact SHA ${GITHUB_SHA} completed with conclusion=${failed_conclusion}"
+                exit 1
+              fi
+              break
+            done
           fi
           echo "already_green=${already_green}" >> "$GITHUB_OUTPUT"
           if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ] && [ "${already_green}" != "true" ]; then
@@ -229,18 +291,17 @@ jobs:
             exit 1
           fi
 
-      # Exact-tree fallback: matches check.yml preparation and gates as on main when B04/S4 starts
-      # (B04/S4b moves this job onto B03/S3's shared setup action and makes workflow-parity strict).
+      # Exact-tree fallback when no check.yml run exists for GITHUB_SHA.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: ${{ steps.check_status.outputs.already_green == 'false' }}
         with:
           fetch-depth: 0
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+          filter: blob:none
+      - uses: ./.github/actions/setup
         if: ${{ steps.check_status.outputs.already_green == 'false' }}
         with:
-          bun-version-file: package.json
-      - if: ${{ steps.check_status.outputs.already_green == 'false' }}
-        run: bun install --frozen-lockfile
+          cache-turbo: "true"
+          turbo-scope: "production-gates"
       - name: typecheck
         if: ${{ !cancelled() && steps.check_status.outputs.already_green == 'false' }}
         run: bun run typecheck
@@ -376,6 +437,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          filter: blob:none
       - name: overlay migrations from verified PR head
         if: ${{ needs.changes.outputs.is_migrate_pr == 'true' }}
         env:
@@ -448,10 +510,25 @@ jobs:
       - uses: supabase/setup-cli@45a513f8c64c0bc8e0e3dfe572b5c95be85f6359 # v3.0.1
         with:
           version: 2.117.0
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - id: bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
-      - run: bun install --frozen-lockfile
+      - id: deps-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            node_modules
+            apps/*/node_modules
+            packages/*/node_modules
+            tooling/node_modules
+          key: deps-v2-${{ runner.os }}-bun-${{ steps.bun.outputs.bun-version }}-${{ hashFiles('bun.lock', 'package.json', 'apps/*/package.json', 'packages/*/package.json', 'tooling/package.json') }}
+          restore-keys: |
+            deps-v2-${{ runner.os }}-bun-${{ steps.bun.outputs.bun-version }}-
+      - if: ${{ steps.deps-cache.outputs.cache-hit != 'true' }}
+        run: bun install --frozen-lockfile
+      - if: ${{ steps.deps-cache.outputs.cache-hit == 'true' }}
+        run: bun install --frozen-lockfile --offline
       - name: migrate staging then production with read-back and role passwords
         env:
           SUPABASE_STAGING_DB_URL: ${{ secrets.SUPABASE_STAGING_DB_URL }}
@@ -473,10 +550,9 @@ jobs:
       }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version-file: package.json
-      - run: bun install --frozen-lockfile
+          filter: blob:none
+      - uses: ./.github/actions/setup
       - name: deploy Trigger.dev staging then prod
         working-directory: apps/jobs
         env:
@@ -521,10 +597,13 @@ jobs:
       }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version-file: package.json
-      - run: bun install --frozen-lockfile
+          filter: blob:none
+      - uses: ./.github/actions/setup
+        with:
+          cache-turbo: "true"
+          cache-next: "true"
+          turbo-scope: "build"
       - name: deploy Vercel sumdoor-dashboard
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
@@ -544,7 +623,7 @@ jobs:
   deploy-website:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    needs: [changes, gates, migrate, deploy-api]
+    needs: [changes, gates]
     environment: Production
     if: >-
       ${{
@@ -554,10 +633,13 @@ jobs:
       }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version-file: package.json
-      - run: bun install --frozen-lockfile
+          filter: blob:none
+      - uses: ./.github/actions/setup
+        with:
+          cache-turbo: "true"
+          cache-next: "true"
+          turbo-scope: "build"
       - name: deploy Vercel sumdoor-website
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
@@ -577,7 +659,7 @@ jobs:
   deploy-docs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    needs: [changes, gates, migrate, deploy-api]
+    needs: [changes, gates]
     environment: Production
     if: >-
       ${{
@@ -587,10 +669,13 @@ jobs:
       }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version-file: package.json
-      - run: bun install --frozen-lockfile
+          filter: blob:none
+      - uses: ./.github/actions/setup
+        with:
+          cache-turbo: "true"
+          cache-next: "true"
+          turbo-scope: "build"
       - name: deploy Vercel sumdoor-docs
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}

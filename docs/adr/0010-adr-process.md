@@ -391,6 +391,14 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `formal/ci-tooling/spec-drift.json` links the implementation controls.
 > It uses structural equality and introduces no custom composition, functor, or monad.
 
+> **Note 2026-12-02, S0 — Production deploy pipeline graph filtering and caching (Change 6).**
+> Source: `formal/ci-deploy/contract.md` and `tooling/ci/deploy-filters.ts`.
+> `verifyDeployPipeline` maps `DeployPipelineInput` to `DeployPipelineVerdict` without I/O effects.
+> `tooling/ci/deploy-filters.test.ts` is its compiled typed witness.
+> The selected model is `formal/ci-deploy/DeployPipeline.tla` with `formal/ci-deploy/DeployPipeline.cfg`, checking `AdmittedPipelineCoversDeps` and `AdmittedPipelineSafeDeploy`.
+> `formal/ci-deploy/spec-drift.json` links the implementation controls.
+> It uses structural equality and introduces no custom composition, functor, or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -591,6 +599,12 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > Source: `formal/ci-tooling/contract.md` and `tooling/ci/lint-parity.ts`.
 > `checkLintConfig` corresponds to `AdmitValidConfig` and `RejectRelaxedOrNonBiome`, preserving `SinglePassPreservesRules` and `WarningsDenied` across `package.json`, `biome.json`, `apps/jobs/biome.json`, and `tooling/ci/lint-parity.ts`.
 > `formal/ci-tooling/ToolingParity.tla`, `formal/ci-tooling/ToolingParity.cfg`, and `formal/ci-tooling/spec-drift.json` record the finite correspondence and controls.
+> ADR 0010 D4 governs the gate proof record.
+
+> **Note 2026-12-02, S0 — Production deploy pipeline graph filtering and caching (Change 6).**
+> Source: `formal/ci-deploy/contract.md` and `tooling/ci/deploy-filters.ts`.
+> `verifyDeployPipeline` corresponds to `AdmitSafePipeline` and `RejectUnsafePipeline`, preserving `AdmittedPipelineCoversDeps` and `AdmittedPipelineSafeDeploy` across `.github/workflows/production.yml`, `apps/api/Dockerfile`, and `tooling/ci/deploy-filters.ts`.
+> `formal/ci-deploy/DeployPipeline.tla`, `formal/ci-deploy/DeployPipeline.cfg`, and `formal/ci-deploy/spec-drift.json` record the finite correspondence and controls.
 > ADR 0010 D4 governs the gate proof record.
 
 The candidate and input comparisons represent evidence drift.

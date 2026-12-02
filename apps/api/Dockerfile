@@ -10,7 +10,7 @@ FROM base AS installer
 COPY --from=pruner /app/out/json/ .
 COPY --from=pruner /app/out/bun.lock ./bun.lock
 COPY tooling/stubs/sharp ./tooling/stubs/sharp
-RUN bun install --frozen-lockfile --ignore-scripts --production
+RUN --mount=type=cache,target=/root/.bun/install/cache bun install --frozen-lockfile --ignore-scripts --production
 
 FROM base AS runner
 ENV NODE_ENV=production
