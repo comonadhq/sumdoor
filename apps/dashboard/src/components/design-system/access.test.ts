@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import { canAccessDesignSystem } from "./access";
 
 describe("canAccessDesignSystem [control:gallery-access]", () => {

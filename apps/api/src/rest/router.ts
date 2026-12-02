@@ -1,11 +1,12 @@
 import type { Database } from "@sumdoor/db";
 import { Hono } from "hono";
+
 import {
   ADDRESS_CALLS_PER_WINDOW,
   addressRateLimit,
   RATE_WINDOW_MS,
-  REST_CALLS_PER_WINDOW,
   rateLimit,
+  REST_CALLS_PER_WINDOW,
 } from "../api/rate-limit";
 import type { Door } from "../api/registry";
 import type { PrincipalResolver } from "../api/resolve-principal";

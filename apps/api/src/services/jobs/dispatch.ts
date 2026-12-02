@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
+
 import type { Database } from "@sumdoor/db";
 import {
   assertAllChildrenSucceeded,
@@ -13,11 +14,12 @@ import {
   TASK_DESCRIPTORS,
   type TaskDescriptor,
   type TriggerBatchWaiter,
+  triggerChildrenAndWaitOnTrigger,
   type TriggerOptions,
   type TriggerReceipt,
   type TriggerSender,
-  triggerChildrenAndWaitOnTrigger,
 } from "@sumdoor/jobs";
+
 import { doorError } from "../../api/errors";
 import type { OnAfterCommit } from "../../trpc/init";
 import {

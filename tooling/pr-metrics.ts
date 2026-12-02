@@ -7,7 +7,9 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+
 import { parseSync } from "oxc-parser";
+
 import { gitEnv } from "./never-name";
 
 export type Metrics = {
@@ -130,9 +132,24 @@ export function measureText(text: string, metrics: Metrics): void {
 // text. This is a fixed list, not a mirror of Biome's own: a kind added to the repository that can
 // hold a directive joins it in the PR that adds the kind.
 const MEASURED = [
-  ...["*.ts", "*.tsx", "*.mts", "*.cts", "*.js", "*.jsx", "*.mjs", "*.cjs"],
-  ...["*.json", "*.jsonc", "*.css", "*.graphql", "*.gql", "*.html", "*.vue", "*.svelte"],
-  ...["*.astro", "*.grit"],
+  "*.ts",
+  "*.tsx",
+  "*.mts",
+  "*.cts",
+  "*.js",
+  "*.jsx",
+  "*.mjs",
+  "*.cjs",
+  "*.json",
+  "*.jsonc",
+  "*.css",
+  "*.graphql",
+  "*.gql",
+  "*.html",
+  "*.vue",
+  "*.svelte",
+  "*.astro",
+  "*.grit",
 ];
 const PARSED = /\.(?:[mc]?ts|tsx|[mc]?js|jsx)$/;
 const DECLARATION = /\.d\.[mc]?ts$/;

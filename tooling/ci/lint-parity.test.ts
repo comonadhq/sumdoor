@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+
 import {
   checkLintConfig,
   type LintConfigInput,
@@ -21,27 +22,30 @@ function readJson(path: string): Record<string, unknown> {
   return parsed;
 }
 
+function stringArray(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === "string")
+    : [];
+}
+
 function readCurrentLintConfig(): LintConfigInput {
   const rootPkg = readJson(join(ROOT, "package.json"));
   const scripts = isRecord(rootPkg.scripts) ? rootPkg.scripts : {};
+  const devDeps = isRecord(rootPkg.devDependencies) ? rootPkg.devDependencies : {};
   const bunfig: unknown = Bun.TOML.parse(readFileSync(join(ROOT, "bunfig.toml"), "utf8"));
   const fmt = isRecord(bunfig) && isRecord(bunfig.fmt) ? bunfig.fmt : {};
-  const biome = readJson(join(ROOT, "biome.json"));
-  const formatter = isRecord(biome.formatter) ? biome.formatter : {};
-  const linter = isRecord(biome.linter) ? biome.linter : {};
-  const rules = isRecord(linter.rules) ? linter.rules : {};
-  const style = isRecord(rules.style) ? rules.style : {};
-  const suspicious = isRecord(rules.suspicious) ? rules.suspicious : {};
-  const assist = isRecord(biome.assist) ? biome.assist : {};
-  const actions = isRecord(assist.actions) ? assist.actions : {};
-  const source = isRecord(actions.source) ? actions.source : {};
-  const css = isRecord(biome.css) ? biome.css : {};
-  const parser = isRecord(css.parser) ? css.parser : {};
 
-  const jobsBiome = readJson(join(ROOT, "apps/jobs/biome.json"));
-  const jobsLinter = isRecord(jobsBiome.linter) ? jobsBiome.linter : {};
-  const jobsRules = isRecord(jobsLinter.rules) ? jobsLinter.rules : {};
-  const jobsSuspicious = isRecord(jobsRules.suspicious) ? jobsRules.suspicious : {};
+  const rootOxlint = readJson(join(ROOT, ".oxlintrc.json"));
+  const categories = isRecord(rootOxlint.categories) ? rootOxlint.categories : {};
+  const rules = isRecord(rootOxlint.rules) ? rootOxlint.rules : {};
+  const overrides = Array.isArray(rootOxlint.overrides) ? rootOxlint.overrides : [];
+  const nextOverride = overrides.find(
+    (entry) => isRecord(entry) && stringArray(entry.plugins).includes("nextjs"),
+  );
+  const nextOverrideFiles = isRecord(nextOverride) ? stringArray(nextOverride.files) : [];
+
+  const jobsOxlint = readJson(join(ROOT, "apps/jobs/.oxlintrc.json"));
+  const jobsRules = isRecord(jobsOxlint.rules) ? jobsOxlint.rules : {};
 
   const packageLintScripts: PackageLintScript[] = [];
   const packageTypecheckScripts: PackageTypecheckScript[] = [];
@@ -72,31 +76,40 @@ function readCurrentLintConfig(): LintConfigInput {
     rootLintRootScript: typeof scripts["lint:root"] === "string" ? scripts["lint:root"] : "",
     rootFormatScript: typeof scripts.format === "string" ? scripts.format : "",
     bunfigPrintWidth: typeof fmt.printWidth === "number" ? fmt.printWidth : undefined,
-    rootBiomeRules: {
-      formatterEnabled: typeof formatter.enabled === "boolean" ? formatter.enabled : undefined,
-      noNonNullAssertion:
-        typeof style.noNonNullAssertion === "string" ? style.noNonNullAssertion : undefined,
+    bunfigSortImports: typeof fmt.sortImports === "boolean" ? fmt.sortImports : undefined,
+    hasBiomeConfig:
+      existsSync(join(ROOT, "biome.json")) || existsSync(join(ROOT, "apps/jobs/biome.json")),
+    hasBiomeDep: "@biomejs/biome" in devDeps,
+    rootOxlint: {
+      plugins: stringArray(rootOxlint.plugins),
+      correctnessCategory:
+        typeof categories.correctness === "string" ? categories.correctness : undefined,
       noExplicitAny:
-        typeof suspicious.noExplicitAny === "string" ? suspicious.noExplicitAny : undefined,
-      noTsIgnore: typeof suspicious.noTsIgnore === "string" ? suspicious.noTsIgnore : undefined,
-      organizeImports:
-        typeof source.organizeImports === "string" ? source.organizeImports : undefined,
-      tailwindDirectives:
-        typeof parser.tailwindDirectives === "boolean" ? parser.tailwindDirectives : undefined,
+        typeof rules["typescript/no-explicit-any"] === "string"
+          ? rules["typescript/no-explicit-any"]
+          : undefined,
+      noNonNullAssertion:
+        typeof rules["typescript/no-non-null-assertion"] === "string"
+          ? rules["typescript/no-non-null-assertion"]
+          : undefined,
+      banTsComment:
+        typeof rules["typescript/ban-ts-comment"] === "string"
+          ? rules["typescript/ban-ts-comment"]
+          : undefined,
+      nextOverrideFiles,
+      nextOverrideHasPlugin: nextOverride !== undefined,
     },
-    jobsBiome: {
-      root: typeof jobsBiome.root === "boolean" ? jobsBiome.root : undefined,
-      extendsValue: typeof jobsBiome.extends === "string" ? jobsBiome.extends : undefined,
-      noConsole:
-        typeof jobsSuspicious.noConsole === "string" ? jobsSuspicious.noConsole : undefined,
+    jobsOxlint: {
+      extendsList: stringArray(jobsOxlint.extends),
+      noConsole: typeof jobsRules["no-console"] === "string" ? jobsRules["no-console"] : undefined,
     },
     packageLintScripts,
     packageTypecheckScripts,
   };
 }
 
-describe("Bun toolchain and single-pass Biome lint parity", () => {
-  test("[control:CI-TOOL-SINGLE-PASS] real repository runs bun fmt, bun check, and single-pass Biome with zero missing package rules", () => {
+describe("Bun + Oxlint single-pass lint parity", () => {
+  test("[control:CI-TOOL-SINGLE-PASS] real repository runs bun fmt (with sortImports), bun check, and single-pass Oxlint with zero Biome leftovers", () => {
     const config = readCurrentLintConfig();
     expect(config.packageLintScripts.length).toBeGreaterThanOrEqual(15);
     expect(config.packageTypecheckScripts.length).toBe(18);
@@ -106,7 +119,7 @@ describe("Bun toolchain and single-pass Biome lint parity", () => {
     });
   });
 
-  test("[control:CI-TOOL-STRICT-WARNINGS] rejects multi-process turbo lint, relaxed warnings, dual formatters, tsc fallback, and dropped rules", () => {
+  test("[control:CI-TOOL-STRICT-WARNINGS] rejects multi-process turbo lint, Biome leftovers, disabled sortImports, tsc fallback, and dropped rules", () => {
     const base = readCurrentLintConfig();
 
     const turboRevert = checkLintConfig({
@@ -115,14 +128,12 @@ describe("Bun toolchain and single-pass Biome lint parity", () => {
     });
     expect(turboRevert.ok).toBe(false);
     if (!turboRevert.ok) {
-      expect(turboRevert.violations[0]).toContain("bun fmt --check");
+      expect(turboRevert.violations[0]).toContain("oxlint --deny-warnings .");
     }
 
-    const dualFormatters = checkLintConfig({
-      ...base,
-      rootBiomeRules: { ...base.rootBiomeRules, formatterEnabled: true },
-    });
-    expect(dualFormatters.ok).toBe(false);
+    expect(checkLintConfig({ ...base, bunfigSortImports: false }).ok).toBe(false);
+    expect(checkLintConfig({ ...base, hasBiomeConfig: true }).ok).toBe(false);
+    expect(checkLintConfig({ ...base, hasBiomeDep: true }).ok).toBe(false);
 
     const tscFallback = checkLintConfig({
       ...base,
@@ -135,46 +146,48 @@ describe("Bun toolchain and single-pass Biome lint parity", () => {
 
     const droppedJobsRule = checkLintConfig({
       ...base,
-      jobsBiome: { ...base.jobsBiome, noConsole: "warn" },
+      jobsOxlint: { ...base.jobsOxlint, noConsole: "warn" },
     });
     expect(droppedJobsRule.ok).toBe(false);
 
-    const nonBiomePkg = checkLintConfig({
+    const nonOxlintPkg = checkLintConfig({
       ...base,
       packageLintScripts: [
         ...base.packageLintScripts,
-        { packagePath: "apps/extra/package.json", lintScript: "eslint ." },
+        { packagePath: "apps/extra/package.json", lintScript: "biome check ." },
       ],
     });
-    expect(nonBiomePkg.ok).toBe(false);
-    if (!nonBiomePkg.ok) {
-      expect(nonBiomePkg.violations[0]).toContain("non-Biome lint script");
+    expect(nonOxlintPkg.ok).toBe(false);
+    if (!nonOxlintPkg.ok) {
+      expect(nonOxlintPkg.violations[0]).toContain("non-Oxlint lint script");
     }
   });
 
-  test("[control:CI-TOOL-PARITY] live single-pass root Biome enforces nested apps/jobs/biome.json noConsole rule", () => {
-    const sandbox = mkdtempSync(join(tmpdir(), "sumdoor-biome-parity-"));
+  test("[control:CI-TOOL-PARITY] live single-pass root Oxlint enforces nested apps/jobs/.oxlintrc.json no-console and inherited strict TypeScript rules", () => {
+    const sandbox = mkdtempSync(join(tmpdir(), "sumdoor-oxlint-parity-"));
     try {
-      const rootBiome = readJson(join(ROOT, "biome.json"));
-      const sandboxBiome = { ...rootBiome, vcs: { enabled: false } };
-      writeFileSync(join(sandbox, "biome.json"), JSON.stringify(sandboxBiome, null, 2));
+      writeFileSync(
+        join(sandbox, ".oxlintrc.json"),
+        readFileSync(join(ROOT, ".oxlintrc.json"), "utf8"),
+      );
       mkdirSync(join(sandbox, "apps/jobs/src"), { recursive: true });
       writeFileSync(
-        join(sandbox, "apps/jobs/biome.json"),
-        readFileSync(join(ROOT, "apps/jobs/biome.json"), "utf8"),
+        join(sandbox, "apps/jobs/.oxlintrc.json"),
+        readFileSync(join(ROOT, "apps/jobs/.oxlintrc.json"), "utf8"),
       );
       writeFileSync(
         join(sandbox, "apps/jobs/src/probe.ts"),
-        'export function probe(): void {\n  console.log("blocked");\n}\n',
+        "export function probe(value: any): void {\n  console.log(value);\n}\n",
       );
 
       const result = Bun.spawnSync(
-        [join(ROOT, "node_modules/.bin/biome"), "check", "--error-on-warnings", "."],
+        [join(ROOT, "node_modules/.bin/oxlint"), "--deny-warnings", "."],
         { cwd: sandbox, stdout: "pipe", stderr: "pipe" },
       );
       const output = `${result.stdout.toString()}\n${result.stderr.toString()}`;
       expect(result.exitCode).toBe(1);
-      expect(output).toContain("lint/suspicious/noConsole");
+      expect(output).toContain("eslint(no-console)");
+      expect(output).toContain("typescript(no-explicit-any)");
     } finally {
       rmSync(sandbox, { recursive: true, force: true });
     }

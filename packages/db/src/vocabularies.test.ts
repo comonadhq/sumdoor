@@ -2,7 +2,9 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
 import type postgres from "postgres";
+
 import type {
   accountBalancesDaily,
   accounts,
@@ -20,8 +22,8 @@ import type {
   providerCredentialsInPrivate,
   spaces,
   taxRules,
-  transactionSplits,
   transactions,
+  transactionSplits,
   users,
   valuations,
 } from "./schema";
@@ -30,13 +32,13 @@ import {
   type ACCOUNT_BALANCE_SOURCES,
   type ACCOUNT_CLASSIFICATIONS,
   type ACCOUNT_KINDS,
+  type AccountBalanceSource,
+  type AccountClassification,
+  type AccountKind,
   type ACTIVITY_ACTOR_KINDS,
   type ACTIVITY_BANDS,
   type ACTIVITY_DOORS,
   type ACTIVITY_STATUSES,
-  type AccountBalanceSource,
-  type AccountClassification,
-  type AccountKind,
   type ActivityActorKind,
   type ActivityBand,
   type ActivityDoor,

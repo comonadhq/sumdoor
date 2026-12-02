@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+
 import { isTransactionalProcedure } from "@sumdoor/api/init";
 import { DOOR_META } from "@sumdoor/api/meta";
 import { buildRegistry } from "@sumdoor/api/registry";

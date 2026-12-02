@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { type AdoptionEvidence, adoptionDecision } from "./proof-adoption";
+
+import { adoptionDecision, type AdoptionEvidence } from "./proof-adoption";
 
 const evidence = (): AdoptionEvidence => ({
   candidate: "1".repeat(40),

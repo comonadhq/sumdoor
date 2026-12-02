@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+
 import { type FetchLike, normalizeBaseUrl } from "./auth";
 import { CliError, cliErrorFromApiFailure, EXIT_CODES } from "./errors";
 

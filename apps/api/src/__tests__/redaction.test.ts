@@ -9,16 +9,18 @@ import {
   spyOn,
   test,
 } from "bun:test";
+
 import { initTRPC, TRPCError } from "@trpc/server";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import { sql } from "drizzle-orm";
 import superjson from "superjson";
 import { z } from "zod";
+
 import { errorBody } from "../api/errors";
 import type { SpacePrincipal } from "../api/resolve-principal";
 import { createApp } from "../app";
 import { createCallerFactory, internalProcedure, router, spaceProcedure } from "../trpc/init";
-import { contextFor, OWNER_ID, openDatabase, spaceIdOf, userPrincipal } from "./harness";
+import { contextFor, openDatabase, OWNER_ID, spaceIdOf, userPrincipal } from "./harness";
 
 const database = openDatabase();
 const KEY = "redaction-key";

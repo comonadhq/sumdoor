@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+
 import { sql } from "drizzle-orm";
 import { z } from "zod";
+
 import { createApp } from "../app";
 import type { Transaction } from "../trpc/context";
 import {
@@ -16,9 +18,9 @@ import {
   fullNameOf,
   keepPatReadLastUsed,
   keepUserRow,
+  openDatabase,
   OTHER_ID,
   OWNER_ID,
-  openDatabase,
   SEED_PAT_READ,
   serveJwks,
   spaceIdOf,

@@ -21,12 +21,10 @@ type MfaStepState =
   | { readonly kind: "verify"; readonly factorId: string }
   | { readonly kind: "error"; readonly message: string };
 
-export function Aal2VerifyDialog({
-  open,
+function Aal2VerifyDialogOpen({
   onOpenChange,
   onVerified,
 }: {
-  readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
   readonly onVerified: () => void;
 }) {
@@ -37,11 +35,7 @@ export function Aal2VerifyDialog({
   const [verifyError, setVerifyError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!open) return;
     let cancelled = false;
-    setStep({ kind: "loading" });
-    setCode("");
-    setVerifyError(null);
 
     const prepare = async () => {
       try {
@@ -85,7 +79,7 @@ export function Aal2VerifyDialog({
     return () => {
       cancelled = true;
     };
-  }, [open, t]);
+  }, [t]);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -115,7 +109,7 @@ export function Aal2VerifyDialog({
 
   return (
     <Dialog
-      open={open}
+      open={true}
       onOpenChange={(nextOpen) => {
         if (!nextOpen && submitting) return;
         onOpenChange(nextOpen);
@@ -191,4 +185,19 @@ export function Aal2VerifyDialog({
       </DialogContent>
     </Dialog>
   );
+}
+
+export function Aal2VerifyDialog({
+  open,
+  onOpenChange,
+  onVerified,
+}: {
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+  readonly onVerified: () => void;
+}) {
+  if (!open) {
+    return <Dialog open={false} onOpenChange={onOpenChange} />;
+  }
+  return <Aal2VerifyDialogOpen onOpenChange={onOpenChange} onVerified={onVerified} />;
 }

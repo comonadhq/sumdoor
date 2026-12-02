@@ -18,7 +18,7 @@
     "dev": "bun --watch src/index.ts",
     "start": "bun src/index.ts",
     "typecheck": "bun check",
-    "lint": "biome check .",
+    "lint": "oxlint --deny-warnings .",
     "test": "bun test",
     "openapi:snapshot": "bun src/rest/openapi-snapshot.ts",
     "tools:snapshot": "bun src/mcp/tools-snapshot.ts"

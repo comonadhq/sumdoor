@@ -1,0 +1,27 @@
+pre-commit:
+  piped: true
+  jobs:
+    - name: bun fmt
+      glob: "*.{ts,tsx,js,jsx,mjs,cjs,json,css,yml,yaml}"
+      run: bun fmt --no-script --no-error-on-unmatched-pattern {staged_files}
+      stage_fixed: true
+    - name: oxlint
+      glob: "*.{ts,tsx,js,jsx,mjs,cjs}"
+      run: ./node_modules/.bin/oxlint --deny-warnings --no-error-on-unmatched-pattern {staged_files}
+    - name: react doctor (dashboard)
+      glob: "apps/dashboard/src/**/*.{ts,tsx}"
+      run: bunx react-doctor@0.9.23 apps/dashboard --staged --scope lines --blocking error --no-score --no-supply-chain --yes
+    - name: react doctor (website)
+      glob: "apps/website/src/**/*.{ts,tsx}"
+      run: bunx react-doctor@0.9.23 apps/website --staged --scope lines --blocking error --no-score --no-supply-chain --yes
+    - name: react doctor (docs)
+      glob: "apps/docs/src/**/*.{ts,tsx}"
+      run: bunx react-doctor@0.9.23 apps/docs --staged --scope lines --blocking error --no-score --no-supply-chain --yes
+    - name: react doctor (ui)
+      glob: "packages/ui/src/**/*.{ts,tsx}"
+      run: bunx react-doctor@0.9.23 packages/ui --staged --scope lines --blocking error --no-score --no-supply-chain --yes
+
+pre-push:
+  jobs:
+    - name: gates
+      run: bash tooling/ci/pre-push.sh

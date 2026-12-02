@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "typecheck": "bun check",
-    "lint": "biome check .",
+    "lint": "oxlint --deny-warnings .",
     "test": "bun test --path-ignore-patterns='ledger.test.ts'"
   },
   "devDependencies": {

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+
 import * as dbRoot from "../index";
 import {
   buildTransactionUpdatedEvent,

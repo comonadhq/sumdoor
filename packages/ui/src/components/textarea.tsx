@@ -2,6 +2,7 @@
 
 import { Textarea as UiTextarea } from "@ui-sdk/react/textarea";
 import type * as React from "react";
+
 import { cn, focusRing } from "../lib/utils";
 
 type TextareaProps = Omit<React.ComponentProps<typeof UiTextarea>, "className"> & {

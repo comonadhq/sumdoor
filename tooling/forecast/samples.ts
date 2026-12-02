@@ -5,6 +5,7 @@
 // the bottom shell out to `git` and `gh` (GH_TOKEN from the environment) and fail on any failed call.
 //   bun test tooling/forecast/samples.test.ts
 import { spawnSync } from "node:child_process";
+
 import { gitEnv } from "../never-name";
 import { CALENDAR, type Calendar, londonDate, workingTime } from "./calendar";
 import type { Basis } from "./schedule";
@@ -375,8 +376,18 @@ function readIssue(run: Run, number: number): Issue {
 
 function readTickets(run: Run, label: string): TicketIssue[] {
   const { value, line } = json(run, [
-    ...["issue", "list", "-R", REPOSITORY, "--label", label, "--state", "all"],
-    ...["--limit", "1000", "--json", "number,title,state"],
+    "issue",
+    "list",
+    "-R",
+    REPOSITORY,
+    "--label",
+    label,
+    "--state",
+    "all",
+    "--limit",
+    "1000",
+    "--json",
+    "number,title,state",
   ]);
   if (!Array.isArray(value)) throw new Error(`${line}: not a list`);
   return value.map((one: unknown, index) => {

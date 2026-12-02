@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+
 import { Glob } from "bun";
 import { parseSync } from "oxc-parser";
 

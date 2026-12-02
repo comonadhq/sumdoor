@@ -1,10 +1,12 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+
 import { BRAND_PUBLIC_FILES } from "@sumdoor/ui/brand";
 import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
 import { NextRequest, type NextResponse } from "next/server";
+
 import {
-  AUTH_COOKIE,
   accessToken,
+  AUTH_COOKIE,
   ISSUED_SIGNATURE,
   NOW,
   refreshTokenIn,
@@ -12,7 +14,7 @@ import {
   sessionCookieValue,
   USER,
 } from "./fake-gotrue";
-import { config, type ProxyRoute, proxy, proxyRoute } from "./proxy";
+import { config, proxy, type ProxyRoute, proxyRoute } from "./proxy";
 
 const ORIGIN = "http://localhost:3541";
 const NEXT_REFRESH = "refresh-next";

@@ -4,9 +4,11 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+
 import { READ_REASONS } from "@sumdoor/permissions/read";
 import { parseSync } from "oxc-parser";
 import { createTranslator } from "use-intl/core";
+
 import manifestJson from "../locales.json";
 import { LOCALES_MANIFEST_SCHEMA } from "./manifest-schema";
 import {

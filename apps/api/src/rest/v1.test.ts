@@ -9,12 +9,14 @@ import {
   spyOn,
   test,
 } from "bun:test";
+
 import { z } from "zod";
+
 import { fixtureRouter } from "../__tests__/fixtures/router";
 import {
   keepPatReadLastUsed,
-  OWNER_ID,
   openDatabase,
+  OWNER_ID,
   SEED_PAT_READ,
   serveJwks,
   type TestJwks,

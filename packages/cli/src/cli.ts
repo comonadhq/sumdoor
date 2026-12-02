@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { createInterface } from "node:readline/promises";
+
 import { Command, CommanderError } from "commander";
+
 import { ensureValidBearerToken, type FetchLike, normalizeBaseUrl, runLoopbackLogin } from "./auth";
 import {
   DEFAULT_API_URL,

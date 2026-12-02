@@ -1,5 +1,5 @@
 import { composite, contrastRatio, parseColour } from "./colour";
-import { FLOOR, PAIRS, type PairKind } from "./pairs";
+import { FLOOR, type PairKind, PAIRS } from "./pairs";
 import {
   formatProblem,
   GLOBALS_REPO_PATH,

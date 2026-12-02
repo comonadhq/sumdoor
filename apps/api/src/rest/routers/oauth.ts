@@ -1,6 +1,7 @@
 import type { Database } from "@sumdoor/db";
 import { type Context, Hono } from "hono";
 import { createMiddleware } from "hono/factory";
+
 import { refusal } from "../../api/errors";
 import { RATE_WINDOW_MS } from "../../api/rate-limit";
 import type { PrincipalResolver } from "../../api/resolve-principal";

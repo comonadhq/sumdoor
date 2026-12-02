@@ -20,9 +20,9 @@ fi
 repo_root=$(git rev-parse --show-toplevel)
 cd "$repo_root"
 
-biome="./node_modules/.bin/biome"
+oxlint="./node_modules/.bin/oxlint"
 turbo="./node_modules/.bin/turbo"
-if [ ! -x "$biome" ] || [ ! -x "$turbo" ]; then
+if [ ! -x "$oxlint" ] || [ ! -x "$turbo" ]; then
   printf 'pre-push: local tools are missing; run bun install first\n' >&2
   exit 1
 fi
@@ -52,5 +52,5 @@ fi
 
 exec bun tooling/gates.ts \
   "format=bun fmt --check" \
-  "lint=$biome check --error-on-warnings ." \
+  "lint=$oxlint --deny-warnings ." \
   "typecheck=$typecheck_cmd"

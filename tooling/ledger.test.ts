@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
+
 import { readTree } from "./docs-check/read";
-import { type Commit, checkSessionLog, checkTotals, readLog } from "./ledger";
+import { checkSessionLog, checkTotals, type Commit, readLog } from "./ledger";
 import { REPO_ROOT } from "./never-name";
 
 const BRIEF = "docs/product/blocks/B01.md";

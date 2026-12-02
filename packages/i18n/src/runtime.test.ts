@@ -1,9 +1,11 @@
 import { describe, expect, test } from "bun:test";
+
 import { createTranslator, IntlError, IntlErrorCode } from "use-intl/core";
+
 import {
   createServerTranslator,
-  type MissingMessageReport,
   messageStrictness,
+  type MissingMessageReport,
   pageMessageHandlers,
 } from "./runtime";
 

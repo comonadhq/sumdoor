@@ -1,7 +1,9 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+
 import { eq } from "drizzle-orm";
+
 import * as dbRoot from "../index";
 import { attachments, transactions } from "../schema";
 import { openRoleTestDb, type RoleTestDb, type SeededPersonas } from "../test/roles";
@@ -228,8 +230,8 @@ describe("packages/db/src/queries/attachments.ts", () => {
           }),
         ).rejects.toMatchObject({ name: "AttachmentsQueryError", code: "invalid_input" });
 
-        const sparse = new Array<unknown>(2);
-        sparse[0] = "ok";
+        const sparse: unknown[] = ["ok"];
+        sparse.length = 2;
         await expect(
           createAttachment(tx, personas.owner.spaceId, {
             transactionId: txnId,

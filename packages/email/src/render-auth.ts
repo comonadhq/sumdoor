@@ -1,7 +1,9 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
+
 import { render } from "@react-email/render";
 import { createElement } from "react";
+
 import { EmailChange } from "../emails/auth/email-change";
 import { Reauthentication } from "../emails/auth/reauthentication";
 import { SignInCode } from "../emails/auth/sign-in-code";

@@ -10,9 +10,9 @@ import {
   defaultTriggerBatchWaiter,
   defaultTriggerSender,
   type TriggerBatchWaiter,
-  type TriggerSender,
   triggerChildrenAndWaitOnTrigger,
   triggerRegisteredTask,
+  type TriggerSender,
 } from "@sumdoor/jobs";
 import { logger } from "@trigger.dev/sdk";
 

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import { computeStickyOffsets } from "./use-sticky-columns";
 
 describe("computeStickyOffsets [control:table-sticky]", () => {

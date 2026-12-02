@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+
 import { forwardPostHogRelay } from "./relay";
 
 export const dynamic = "force-dynamic";

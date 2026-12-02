@@ -5,6 +5,7 @@
 
 import { sql } from "drizzle-orm";
 import { pgTable, smallint, text, timestamp, uuid } from "drizzle-orm/pg-core";
+
 import { jsonbValue } from "../types";
 import {
   ACTIVITY_ACTOR_KINDS,

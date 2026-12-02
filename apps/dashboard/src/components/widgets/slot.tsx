@@ -3,6 +3,7 @@
 import { StatusChip } from "@sumdoor/ui/components/status-chip";
 import { cn } from "@sumdoor/ui/lib/utils";
 import { useTranslations } from "next-intl";
+
 import type { WidgetDefinition, WidgetSpan } from "./registry";
 
 const SPAN_CLASS: Readonly<Record<WidgetSpan, string>> = {

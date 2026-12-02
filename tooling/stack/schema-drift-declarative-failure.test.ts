@@ -1,8 +1,9 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+
 import { declarativeCheck } from "./schema-drift";
-import { createScratchTracker, LATE, LATE_HEADER, SLOW, settle } from "./schema-drift.fixture";
+import { createScratchTracker, LATE, LATE_HEADER, settle, SLOW } from "./schema-drift.fixture";
 
 const tracker = createScratchTracker();
 afterAll(() => tracker.cleanup());

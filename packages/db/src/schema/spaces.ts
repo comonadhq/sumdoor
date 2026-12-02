@@ -11,6 +11,7 @@
 
 import { sql } from "drizzle-orm";
 import { char, date, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+
 import { jsonbValue } from "../types";
 import { SPACE_PLANS } from "../vocabularies";
 

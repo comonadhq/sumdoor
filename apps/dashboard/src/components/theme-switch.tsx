@@ -11,16 +11,18 @@ import {
 import { MonitorIcon, MoonIcon, SunIcon } from "@sumdoor/ui/components/icons";
 import { useTranslations } from "next-intl";
 import { useTheme } from "next-themes";
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
+
+const emptySubscribe = () => () => {};
 
 export function ThemeSwitch() {
   const t = useTranslations("common.theme");
   const { theme, resolvedTheme, setTheme } = useTheme();
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  const mounted = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false,
+  );
 
   const currentIcon = !mounted ? (
     <MonitorIcon aria-hidden="true" />

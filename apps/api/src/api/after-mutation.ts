@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+
 import { markAuditRecorded, type WrittenFields } from "../services/platform/audit";
 import type { Transaction } from "../trpc/context";
 import type { SpacePrincipal } from "./resolve-principal";
@@ -26,7 +27,7 @@ export async function afterMutation(
   entry: MutationAuditEntry,
 ): Promise<void> {
   const afterPayload: WrittenFields = {
-    ...(entry.after ?? {}),
+    ...entry.after,
     actorUserId: ctx.principal.userId,
   };
   await ctx.db.execute(sql`select set_config('app.audit_actor_id', '', true)`);

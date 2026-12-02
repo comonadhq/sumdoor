@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+
 import {
   type Edge,
   type Graph,
@@ -13,9 +14,9 @@ import {
   parseMilestones,
   parseSpans,
   QUEUES,
+  readGraph,
   RULES,
   type Rules,
-  readGraph,
 } from "./graph";
 import { simulate } from "./schedule";
 

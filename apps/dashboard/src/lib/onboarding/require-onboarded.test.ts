@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import { resolveOnboardingRedirect } from "./require-onboarded";
 
 describe("requireOnboarded redirect resolution [control:onboarding-gate]", () => {

@@ -13,9 +13,10 @@ import {
 } from "@sumdoor/ui/components/dropdown-menu";
 import { LogOutIcon, SettingsIcon, UserIcon } from "@sumdoor/ui/components/icons";
 import { useQuery } from "@tanstack/react-query";
-import Link from "next/link";
 import { useTranslations } from "next-intl";
+import Link from "next/link";
 import { useTransition } from "react";
+
 import { signOutAction } from "../app/[locale]/(app)/sign-out-action";
 import { useTRPC } from "../trpc/client";
 

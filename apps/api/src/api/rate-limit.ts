@@ -1,4 +1,5 @@
 import { createMiddleware } from "hono/factory";
+
 import type { AuthVariables } from "../rest/middleware/auth";
 import { refusal } from "./errors";
 import type { SpacePrincipal } from "./resolve-principal";

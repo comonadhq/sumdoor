@@ -1,67 +1,72 @@
 {
   "version": 1,
-  "change": "S0 Bun 1.4.5 upgrade with native bun check and bun fmt replacement",
-  "base": "6050e99b53d3731a67507943ee6edfcb91e6ecaf",
+  "change": "S0 Oxlint 1.96.0, Bun fmt sortImports, Lefthook 2.2.4, and React Doctor 0.9.23 adoption",
+  "base": "25e36a7c33fc0314b0b0620fcd9630da749fb9a9",
   "scope": [
     {
       "path": ".astack/proof.json",
       "obligation": "CI-TOOL-SINGLE-PASS",
-      "modelRefs": ["AdmittedToolchainSingleFormatter", "AdmittedToolchainStrictChecks"]
+      "modelRefs": ["AdmittedSingleLinterAndFormatter", "AdmittedNestedAndHooksParity"]
     },
     {
       "path": ".githooks/*",
-      "obligation": "CI-TOOL-SINGLE-PASS",
-      "modelRefs": ["AdmittedToolchainSingleFormatter", "AdmittedToolchainStrictChecks"]
+      "obligation": "CI-HOOKS-CONFIG",
+      "modelRefs": ["AdmittedSingleLinterAndFormatter", "AdmittedNestedAndHooksParity"]
     },
     {
-      "path": ".prettierignore",
-      "obligation": "CI-TOOL-SINGLE-PASS",
-      "modelRefs": ["AdmittedToolchainSingleFormatter", "AdmittedToolchainStrictChecks"]
+      "path": ".oxlintrc.json",
+      "obligation": "CI-TOOL-STRICT-WARNINGS",
+      "modelRefs": ["AdmittedSingleLinterAndFormatter", "AdmittedNestedAndHooksParity"]
     },
     {
       "path": "apps/**",
-      "obligation": "CI-TOOL-SINGLE-PASS",
-      "modelRefs": ["AdmittedToolchainSingleFormatter", "AdmittedToolchainStrictChecks"]
+      "obligation": "CI-TOOL-PARITY",
+      "modelRefs": ["AdmittedSingleLinterAndFormatter", "AdmittedNestedAndHooksParity"]
     },
     {
       "path": "biome.json",
-      "obligation": "CI-TOOL-STRICT-WARNINGS",
-      "modelRefs": ["AdmittedToolchainSingleFormatter", "AdmittedToolchainStrictChecks"]
+      "obligation": "CI-TOOL-SINGLE-PASS",
+      "modelRefs": ["AdmittedSingleLinterAndFormatter", "AdmittedNestedAndHooksParity"]
     },
     {
       "path": "bun.lock",
       "obligation": "CI-TOOL-SINGLE-PASS",
-      "modelRefs": ["AdmittedToolchainSingleFormatter", "AdmittedToolchainStrictChecks"]
+      "modelRefs": ["AdmittedSingleLinterAndFormatter", "AdmittedNestedAndHooksParity"]
     },
     {
       "path": "bunfig.toml",
       "obligation": "CI-TOOL-SINGLE-PASS",
-      "modelRefs": ["AdmittedToolchainSingleFormatter", "AdmittedToolchainStrictChecks"]
+      "modelRefs": ["AdmittedSingleLinterAndFormatter", "AdmittedNestedAndHooksParity"]
     },
     {
       "path": "docs/**",
       "obligation": "CI-TOOL-PARITY",
-      "modelRefs": ["AdmittedToolchainSingleFormatter", "AdmittedToolchainStrictChecks"]
+      "modelRefs": ["AdmittedSingleLinterAndFormatter", "AdmittedNestedAndHooksParity"]
     },
     {
-      "path": "formal/ci-bun-upgrade/*",
+      "path": "formal/ci-oxlint-hooks/*",
       "obligation": "CI-TOOL-SINGLE-PASS",
-      "modelRefs": ["AdmittedToolchainSingleFormatter", "AdmittedToolchainStrictChecks"]
+      "modelRefs": ["AdmittedSingleLinterAndFormatter", "AdmittedNestedAndHooksParity"]
+    },
+    {
+      "path": "lefthook.yml",
+      "obligation": "CI-HOOKS-CONFIG",
+      "modelRefs": ["AdmittedSingleLinterAndFormatter", "AdmittedNestedAndHooksParity"]
     },
     {
       "path": "package.json",
       "obligation": "CI-TOOL-SINGLE-PASS",
-      "modelRefs": ["AdmittedToolchainSingleFormatter", "AdmittedToolchainStrictChecks"]
+      "modelRefs": ["AdmittedSingleLinterAndFormatter", "AdmittedNestedAndHooksParity"]
     },
     {
       "path": "packages/**",
       "obligation": "CI-TOOL-PARITY",
-      "modelRefs": ["AdmittedToolchainSingleFormatter", "AdmittedToolchainStrictChecks"]
+      "modelRefs": ["AdmittedSingleLinterAndFormatter", "AdmittedNestedAndHooksParity"]
     },
     {
       "path": "tooling/**",
-      "obligation": "CI-TOOL-STRICT-WARNINGS",
-      "modelRefs": ["AdmittedToolchainSingleFormatter", "AdmittedToolchainStrictChecks"]
+      "obligation": "CI-HOOKS-RUNTIME",
+      "modelRefs": ["AdmittedSingleLinterAndFormatter", "AdmittedNestedAndHooksParity"]
     }
   ],
   "domain": {
@@ -74,12 +79,12 @@
     "terms": ["Gate run"],
     "invariants": [
       {
-        "name": "AdmittedToolchainSingleFormatter",
-        "modelRef": "AdmittedToolchainSingleFormatter"
+        "name": "AdmittedSingleLinterAndFormatter",
+        "modelRef": "AdmittedSingleLinterAndFormatter"
       },
       {
-        "name": "AdmittedToolchainStrictChecks",
-        "modelRef": "AdmittedToolchainStrictChecks"
+        "name": "AdmittedNestedAndHooksParity",
+        "modelRef": "AdmittedNestedAndHooksParity"
       }
     ],
     "adrs": [
@@ -89,8 +94,15 @@
       }
     ],
     "controls": {
-      "matrix": "formal/ci-bun-upgrade/spec-drift.json",
-      "criteria": ["CI-TOOL-SINGLE-PASS", "CI-TOOL-STRICT-WARNINGS", "CI-TOOL-PARITY"]
+      "matrix": "formal/ci-oxlint-hooks/spec-drift.json",
+      "criteria": [
+        "CI-TOOL-SINGLE-PASS",
+        "CI-TOOL-STRICT-WARNINGS",
+        "CI-TOOL-PARITY",
+        "CI-HOOKS-CONFIG",
+        "CI-HOOKS-PARITY",
+        "CI-HOOKS-RUNTIME"
+      ]
     }
   },
   "category": {
@@ -126,61 +138,66 @@
       }
     ],
     "composites": [],
-    "equality": "Exact structural equality on LintConfigVerdict and ordered violation strings.",
+    "equality": "Exact structural equality on LintConfigVerdict, HooksConfigVerdict, and ordered violation arrays.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The pure toolchain validator declares no custom composition, functor, or monad."
+        "reason": "The pure lint and hooks validators declare no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The pure toolchain validator declares no custom composition, functor, or monad."
+        "reason": "The pure lint and hooks validators declare no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The pure toolchain validator declares no custom composition, functor, or monad."
+        "reason": "The pure lint and hooks validators declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The pure toolchain validator declares no custom composition, functor, or monad."
+        "reason": "The pure lint and hooks validators declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The pure toolchain validator declares no custom composition, functor, or monad."
+        "reason": "The pure lint and hooks validators declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The pure toolchain validator declares no custom composition, functor, or monad."
+        "reason": "The pure lint and hooks validators declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The pure toolchain validator declares no custom composition, functor, or monad."
+        "reason": "The pure lint and hooks validators declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The pure toolchain validator declares no custom composition, functor, or monad."
+        "reason": "The pure lint and hooks validators declare no custom composition, functor, or monad."
       }
     ],
     "typedWitness": "tooling/ci/lint-parity.test.ts"
   },
   "abstraction": {
-    "hides": "Single-formatter ownership checks, bun check adoption checks across all 18 packages, and strict Biome lint parity checks behind checkLintConfig.",
+    "hides": "Oxlint rule parity, Bun fmt import sorting ownership, Lefthook piped pre-commit checks, and React Doctor workspace scoping behind checkLintConfig and verifyHooksConfig.",
     "callersKnow": [
-      "checkLintConfig admits the repository only when bun fmt owns formatting, Biome disables formatting while enforcing lint rules and organizeImports, and every package typecheck runs bun check."
+      "checkLintConfig admits the repo only when bun fmt owns formatting and import sorting, Oxlint owns single-pass linting with nested apps/jobs no-console, and Biome is fully removed.",
+      "verifyHooksConfig admits lefthook.yml only when pre-commit runs piped bun fmt, oxlint, and react-doctor across all four React workspaces and pre-push composes format, lint, and typecheck."
     ],
-    "deletionTest": "Deleting checkLintConfig lets Biome formatting collide with bun fmt or lets packages regress back onto tsc --noEmit or multi-process turbo lint.",
+    "deletionTest": "Deleting checkLintConfig or verifyHooksConfig lets Biome leftovers return, lets apps/jobs drop no-console, or lets Lefthook pre-commit skip React Doctor or oxlint.",
     "alternatives": [
       {
-        "name": "Upgrade Biome to 2.6.9",
-        "rejectedBecause": "Biome 2.6.9 emits a false-positive noMissingVarFunction error on Tailwind v4 @theme --radius-*: initial; resets in packages/ui/src/styles/globals.css."
+        "name": "Install react-doctor in package.json devDependencies",
+        "rejectedBecause": "react-doctor@0.9.23 uses a Modified MIT licence with SaaS and AI-training clauses outside ADR 0001 D4's bun.lock allowlist; invoking it pinned via bunx in lefthook.yml keeps bun.lock compliant."
+      },
+      {
+        "name": "Keep Biome 2.5.15 alongside bun fmt",
+        "rejectedBecause": "Biome 2.6.9 fails on Tailwind v4 @theme resets while Oxlint 1.96.0 (MIT) runs faster, requires no pin-back, and catches additional React and accessibility defects."
       }
     ],
     "relation": [
@@ -189,41 +206,41 @@
           "path": "tooling/ci/lint-parity.ts",
           "symbol": "checkLintConfig"
         },
-        "modelAction": "AdmitBunToolchain"
+        "modelAction": "AdmitOxlintToolchain"
       },
       {
         "concrete": {
-          "path": "tooling/ci/lint-parity.ts",
-          "symbol": "checkLintConfig"
+          "path": "tooling/ci/hooks-config.ts",
+          "symbol": "verifyHooksConfig"
         },
-        "modelAction": "RejectSplitOrWeakToolchain"
+        "modelAction": "RejectIncompleteToolchain"
       }
     ],
     "omitted": [
-      "Next.js apps and Storybook keep typescript@7.0.2 in devDependencies because next build invokes the typescript package during framework compilation."
+      "react-doctor@0.9.23 uses --scope lines instead of --scope changed alongside --staged because react-doctor refuses --staged --scope changed."
     ]
   },
   "model": {
-    "module": "formal/ci-bun-upgrade/BunToolchain.tla",
-    "config": "formal/ci-bun-upgrade/BunToolchain.cfg",
+    "module": "formal/ci-oxlint-hooks/OxlintHooks.tla",
+    "config": "formal/ci-oxlint-hooks/OxlintHooks.cfg",
     "dependencies": [],
-    "bounds": ["Four boolean toolchain predicates and one admission boolean."],
+    "bounds": ["Five boolean toolchain predicates and one admission boolean."],
     "fairness": [],
-    "invariants": ["TypeOK", "AdmittedToolchainSingleFormatter", "AdmittedToolchainStrictChecks"],
+    "invariants": ["TypeOK", "AdmittedSingleLinterAndFormatter", "AdmittedNestedAndHooksParity"],
     "properties": []
   },
   "negative": {
-    "file": "formal/ci-bun-upgrade/BunToolchain.tla",
-    "action": "RejectSplitOrWeakToolchain",
+    "file": "formal/ci-oxlint-hooks/OxlintHooks.tla",
+    "action": "RejectIncompleteToolchain",
     "original": "  /\\ admitted' = FALSE",
     "replacement": "  /\\ admitted' = TRUE",
-    "defect": "Admitting dual formatters or weakened typecheck/lint checks violates AdmittedToolchainSingleFormatter and AdmittedToolchainStrictChecks.",
+    "defect": "Admitting an incomplete Oxlint or Lefthook configuration violates AdmittedSingleLinterAndFormatter and AdmittedNestedAndHooksParity.",
     "expect": {
       "kind": "invariant",
-      "name": "AdmittedToolchainSingleFormatter"
+      "name": "AdmittedSingleLinterAndFormatter"
     }
   },
   "limits": [
-    "Finite model checks toolchain configuration invariants; runtime typecheck and format checks run on every check.yml workflow run."
+    "Finite model verifies toolchain and hook configuration invariants; runtime Oxlint, Bun fmt, and Lefthook checks execute on every commit and CI run."
   ]
 }

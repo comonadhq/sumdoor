@@ -1,10 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+
 import { TOKEN_GALLERY_ROWS } from "@sumdoor/ui/gallery/tokens";
 import { buildTokenGallery, themeTokenNames } from "@sumdoor/ui/styles/gallery";
 import { GLOBALS_CSS, loadTokens } from "@sumdoor/ui/styles/tokens";
 import { renderToStaticMarkup } from "react-dom/server";
-import { diffTokenSets, TokenTable, tokenNamesInGallery } from "./token-table";
+
+import { diffTokenSets, tokenNamesInGallery, TokenTable } from "./token-table";
 
 describe("design-system token set-diff [control:gallery-gates]", () => {
   test("bundled gallery token table matches live globals.css values, contrast, and exact token set", () => {

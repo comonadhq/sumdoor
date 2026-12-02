@@ -2,6 +2,7 @@
 
 import posthog from "posthog-js";
 import { useEffect } from "react";
+
 import {
   createWebsiteOptOutStore,
   OPT_OUT_STORAGE_KEY,

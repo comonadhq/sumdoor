@@ -1,6 +1,7 @@
 import { createServerSupabase } from "@sumdoor/supabase/clients/server";
-import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
+import { redirect } from "next/navigation";
+
 import { safeNext } from "../safe-next";
 import { signInEmail } from "../sign-in-email";
 import { CodeForm, LinkForm, MfaForm } from "./verify-forms";

@@ -1,15 +1,17 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
+
 import { sql } from "drizzle-orm";
 import { z } from "zod";
+
 import { createApp } from "../app";
 import { appRouter } from "../trpc/routers/_app";
 import {
   ADMIN_ID,
   asServiceRole,
+  openDatabase,
   OTHER_ID,
   OWNER_ID,
-  openDatabase,
   serveJwks,
   spaceIdOf,
   type TestJwks,

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
+
 import { enabledProviders, type Provider, providerChoice } from "./providers";
 
 const FLAGS = ["NEXT_PUBLIC_AUTH_GOOGLE", "NEXT_PUBLIC_AUTH_APPLE"] as const;

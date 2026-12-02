@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
+
 import { renderToStaticMarkup } from "react-dom/server";
+
 import { StatusChip } from "./status-chip";
 
 test("[control:ui-words] blank words are refused and warning remains washed in quiet rows", () => {

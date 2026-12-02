@@ -11,6 +11,7 @@
 
 import { sql } from "drizzle-orm";
 import { boolean, char, pgTable, text, uuid } from "drizzle-orm/pg-core";
+
 import { jsonbValue } from "../types";
 import {
   CATEGORY_COLOURS,

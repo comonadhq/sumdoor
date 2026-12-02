@@ -1,7 +1,8 @@
 import { createServerSupabase } from "@sumdoor/supabase/clients/server";
-import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
+import { redirect } from "next/navigation";
 import { z } from "zod";
+
 import { apiUrl } from "../../../../../components/oauth/api-url";
 import { ConsentError } from "../../../../../components/oauth/consent-error";
 import { ConsentForm } from "../../../../../components/oauth/consent-form";

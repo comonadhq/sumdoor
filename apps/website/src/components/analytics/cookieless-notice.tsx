@@ -1,20 +1,21 @@
 "use client";
 
 import { Button } from "@sumdoor/ui/components/button";
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
+
 import {
   isWebsiteAnalyticsOptedOut,
   setWebsiteAnalyticsOptOut,
   websiteOptOutStore,
 } from "./posthog-provider";
 
-export function CookielessNotice() {
-  const [optedOut, setOptedOut] = useState(false);
+const subscribeOptOut = (onStoreChange: () => void) =>
+  websiteOptOutStore.subscribe(() => {
+    onStoreChange();
+  });
 
-  useEffect(() => {
-    setOptedOut(isWebsiteAnalyticsOptedOut());
-    return websiteOptOutStore.subscribe(setOptedOut);
-  }, []);
+export function CookielessNotice() {
+  const optedOut = useSyncExternalStore(subscribeOptOut, isWebsiteAnalyticsOptedOut, () => false);
 
   if (optedOut) {
     return (

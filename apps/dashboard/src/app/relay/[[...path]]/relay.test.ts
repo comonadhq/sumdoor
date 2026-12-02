@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import { forwardPostHogRelay, resolvePostHogUpstreamUrl } from "./relay";
 
 describe("dashboard PostHog /relay handler [control:V-relay-headers]", () => {

@@ -14,6 +14,7 @@ import {
 } from "@sumdoor/ui/components/sheet";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
+
 import { MainMenu } from "./main-menu";
 
 export function MobileMenu() {

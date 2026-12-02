@@ -6,6 +6,7 @@ import { Label } from "@sumdoor/ui/components/label";
 import { Separator } from "@sumdoor/ui/components/separator";
 import { useTranslations } from "next-intl";
 import { useActionState, useEffect, useState } from "react";
+
 import {
   type ConsentActionState,
   submitConsentDecision,

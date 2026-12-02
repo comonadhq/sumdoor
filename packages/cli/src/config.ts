@@ -15,6 +15,7 @@ import {
 } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
+
 import { CliError, EXIT_CODES, type ExitCode } from "./errors";
 
 export const DEFAULT_PROFILE_NAME = "default";

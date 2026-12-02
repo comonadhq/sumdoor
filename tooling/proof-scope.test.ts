@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, normalize } from "node:path";
+
 import { gitEnv, REPO_ROOT } from "./never-name";
 import { baseRef, proofScope } from "./proof-scope";
 
@@ -59,6 +60,10 @@ describe("proofScope", () => {
       "turbo.json",
       "packages/db/turbo.json",
       "biome.json",
+      ".oxlintrc.json",
+      "apps/jobs/.oxlintrc.json",
+      "bunfig.toml",
+      "lefthook.yml",
       "apps/api/tsconfig.json",
       "packages/tsconfig/base.json",
     ]) {

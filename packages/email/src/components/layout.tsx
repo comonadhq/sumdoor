@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
+
 import {
   EMAIL_BRAND,
   EMAIL_MARK_1X_DATA_URI,

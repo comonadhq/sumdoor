@@ -8,7 +8,7 @@
   },
   "scripts": {
     "typecheck": "bun check",
-    "lint": "biome check .",
+    "lint": "oxlint --deny-warnings .",
     "test": "bun test"
   },
   "dependencies": {

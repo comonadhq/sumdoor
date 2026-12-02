@@ -1,4 +1,5 @@
 import type { SVGProps } from "react";
+
 import { cn } from "../lib/utils";
 import { BRAND_RULES, MARK_SVG_PATH } from "./spec";
 

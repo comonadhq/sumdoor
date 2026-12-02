@@ -1,7 +1,8 @@
 "use client";
 
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, Tooltip, XAxis, YAxis } from "recharts";
+
 import { type AmountProps, formatAmount } from "../components/amount";
 import { Skeleton } from "../components/skeleton";
 import { cn } from "../lib/utils";
@@ -20,18 +21,23 @@ export function shouldAnimateChart({
   return !isFirstPaint && !prefersReducedMotion;
 }
 
+const emptySubscribe = () => () => {};
+
 function useChartClientState(): {
   readonly hydrated: boolean;
   readonly isAnimationActive: boolean;
 } {
-  const [hydrated, setHydrated] = useState(false);
+  const hydrated = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false,
+  );
   const [state, setState] = useState<ChartMotionState>({
     isFirstPaint: true,
     prefersReducedMotion: true,
   });
 
   useEffect(() => {
-    setHydrated(true);
     const query =
       typeof window !== "undefined" && typeof window.matchMedia === "function"
         ? window.matchMedia("(prefers-reduced-motion: reduce)")

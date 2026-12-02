@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import { createActivityRegistry } from "./registry";
 
 const FIXTURE_TYPES = ["fixture_created", "fixture_deleted", "fixture_warned"] as const;

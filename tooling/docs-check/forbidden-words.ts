@@ -1,7 +1,9 @@
 import { execFileSync } from "node:child_process";
 import { lstatSync, readFileSync, readlinkSync, realpathSync, type Stats, statSync } from "node:fs";
 import { basename, extname, join, sep } from "node:path";
+
 import { parseSync } from "oxc-parser";
+
 import { cell, findTable, prose, rowCells, sectionAt } from "../markdown";
 import { decodeSource } from "../never-build";
 import { gitEnv, REPO_ROOT } from "../never-name";
@@ -174,7 +176,7 @@ function glossaryProse(text: string): string {
   return text
     .split("\n")
     .map((line) => {
-      if (/^## /.test(line)) inSection = SECTION.test(line);
+      if (line.startsWith("## ")) inSection = SECTION.test(line);
       if (inSection) return blank(line);
       const cells = rowCells(line);
       if (cells === null) {

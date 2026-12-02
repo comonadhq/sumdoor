@@ -7,18 +7,20 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
 import { getTableColumns, is, SQL } from "drizzle-orm";
 import { PgDialect, type PgTable } from "drizzle-orm/pg-core";
+
 import {
   ABSOLUTE_IMPORTS,
   ARRAY_NOTE,
   type ColumnCatalog,
   DB_PACKAGE,
-  DERIVED_SCHEMAS,
-  DeriveError,
   dbUrlArgument,
   declaredTables,
+  DERIVED_SCHEMAS,
   derivedBuilder,
+  DeriveError,
   drizzlePull,
   errorText,
   fileForDeclared,
@@ -26,10 +28,10 @@ import {
   isSumdoorType,
   localDbUrl,
   modelOf,
-  REPO_ROOT,
   recordOf,
   renderDerived,
   repairPulled,
+  REPO_ROOT,
   SUPABASE_DIR,
   type TableModel,
   writeDerived,
@@ -452,7 +454,11 @@ describe("vocabulary typing", () => {
     const TEXT = ["text", "varchar(12)", "text[]", "varchar(8)[]"];
     const others = [
       ...TYPES.map(([sqlType]) => sqlType).filter((sqlType) => !TEXT.includes(sqlType)),
-      ...["integer[]", "char(3)[]", "bigint[]", "jsonb[]", "text[][]"],
+      "integer[]",
+      "char(3)[]",
+      "bigint[]",
+      "jsonb[]",
+      "text[][]",
     ];
     expect(others).toEqual(expect.arrayContaining(["bigint", "numeric(20, 10)", "jsonb", "bytea"]));
     for (const sqlType of others) {

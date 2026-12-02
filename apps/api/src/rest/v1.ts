@@ -1,10 +1,11 @@
 import type { Database } from "@sumdoor/db";
 import { callTRPCProcedure } from "@trpc/server";
 import { Hono } from "hono";
+
 import { refusal } from "../api/errors";
 import { PATH_PARAM } from "../api/meta";
 import type { Door } from "../api/registry";
-import { type RestInput, type RestParts, restInput } from "../api/translate";
+import { type RestInput, restInput, type RestParts } from "../api/translate";
 import { createContext } from "../trpc/context";
 import type { LadderRouter } from "../trpc/init";
 import type { AuthVariables } from "./middleware/auth";

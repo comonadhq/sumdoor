@@ -1,10 +1,11 @@
 import {
-  type CreateMcpHandlerOptions,
   createMcpHandler,
+  type CreateMcpHandlerOptions,
   type McpHandlerRequestOptions,
   type McpRequestContext,
   McpServer,
 } from "@modelcontextprotocol/server";
+
 import type { McpDescriptor } from "./descriptors";
 import {
   guardToolRegistration,

@@ -14,6 +14,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
+
 import {
   ABSOLUTE_IMPORTS,
   type ColumnModel,
@@ -22,8 +23,8 @@ import {
   type FileFor,
   localDbUrl,
   migrationsOutOfStep,
-  REPO_ROOT,
   recordOf,
+  REPO_ROOT,
   SCHEMA_DIR,
   SUPABASE_DIR,
   type TableModel,
@@ -33,10 +34,10 @@ import {
 import {
   committedModel,
   comparedSchemas,
+  declarativeCheck,
   DECLARED_SCHEMAS,
   DEFAULT_DECLARATIVE_KILL_GRACE_MS,
   DEFAULT_DECLARATIVE_TIMEOUT_MS,
-  declarativeCheck,
   diffModels,
   formatDeclarativeFailure,
   MAX_DECLARATIVE_TIMER_MS,
@@ -55,8 +56,8 @@ import {
   LATE,
   LATE_HEADER,
   MAX_CONCURRENT_CLI,
-  SLOW,
   settle,
+  SLOW,
 } from "./schema-drift.fixture";
 
 const DECIMAL_MONEY = "numeric(10,2)";

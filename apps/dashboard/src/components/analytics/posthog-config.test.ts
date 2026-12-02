@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import { config as vercelConfig } from "../../../vercel";
 import {
   dashboardPostHogConfig,

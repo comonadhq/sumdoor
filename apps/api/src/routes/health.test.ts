@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import { openDatabase } from "../__tests__/harness";
 import { createHealthRouter, pingDatabase } from "./health";
 

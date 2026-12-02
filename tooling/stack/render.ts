@@ -1,11 +1,12 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+
 import {
   appPorts,
   configOnlyPorts,
-  LANES,
   type Lane,
   laneProjectId,
+  LANES,
   overlaps,
   reservedBlocks,
   type StackBases,

@@ -1,5 +1,6 @@
 import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+
 import { loadBundledSupabaseCa, REPO_SUPABASE_CA_PATH } from "@sumdoor/db/supabase-ca";
 import postgres from "postgres";
 

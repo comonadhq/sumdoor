@@ -11,20 +11,21 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
+
 import {
   APP_BLOCK_SIZE,
   appBlock,
   blockPorts,
-  LANE_PORTS,
-  LAST_PORT,
   type Lane,
+  LANE_PORTS,
   laneProjectId,
+  LAST_PORT,
   overlaps,
   parseLane,
   reservedBlocks,
+  span,
   type StackBases,
   SUPABASE_BLOCK_SIZE,
-  span,
   supabaseBlock,
 } from "./lanes";
 import {
@@ -33,8 +34,8 @@ import {
   parseEnv,
   portMap,
   renderConfig,
-  renderEnv,
   renderedBases,
+  renderEnv,
   setEnv,
 } from "./render";
 

@@ -1,6 +1,8 @@
 import { expect, spyOn, test } from "bun:test";
+
 import { createTRPCUntypedClient } from "@trpc/client";
 import superjson from "superjson";
+
 import { apiLinks, postQueryPaths } from "./links";
 
 const DOCUMENT = {

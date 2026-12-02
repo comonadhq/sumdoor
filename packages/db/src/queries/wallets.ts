@@ -1,4 +1,5 @@
 import { asc, eq, type SQL, sql } from "drizzle-orm";
+
 import { wallets } from "../schema";
 import type { Db } from "./db";
 import type { DomainEvent } from "./events";

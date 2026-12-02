@@ -1,5 +1,6 @@
 import type { Scope } from "@sumdoor/permissions/scopes";
 import { z } from "zod";
+
 import { pathParamsOf } from "./meta";
 import type { Door } from "./registry";
 

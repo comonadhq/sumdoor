@@ -1,15 +1,17 @@
 import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test";
 import { createHash } from "node:crypto";
+
 import type { McpToolCallEvent } from "@sumdoor/mcp";
 import { sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { requestId } from "hono/request-id";
 import { z } from "zod";
+
 import {
   asServiceRole,
+  openDatabase,
   OTHER_ID,
   OWNER_ID,
-  openDatabase,
   serveJwks,
   spaceIdOf,
   type TestJwks,

@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
+
 import { renderToStaticMarkup } from "react-dom/server";
+
 import { Command, CommandEmpty, CommandItem, CommandList } from "./command";
 import {
   Select,

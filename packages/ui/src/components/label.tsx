@@ -2,6 +2,7 @@
 
 import { Label as UiLabel } from "@ui-sdk/react/label";
 import type * as React from "react";
+
 import { cn } from "../lib/utils";
 
 type LabelProps = Omit<React.ComponentProps<typeof UiLabel>, "className"> & {

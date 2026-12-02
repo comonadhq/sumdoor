@@ -1,13 +1,15 @@
 import { createHash, randomBytes } from "node:crypto";
+
 import {
   expandScopes,
   GRANTABLE_GRANULAR_SCOPES,
-  SCOPE_ALIASES,
   type Scope,
+  SCOPE_ALIASES,
   type ScopeAlias,
 } from "@sumdoor/permissions/scopes";
 import { type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
+
 import { afterMutation, type PrivilegedAuditContext } from "../../api/after-mutation";
 import type { SpacePrincipal } from "../../api/resolve-principal";
 import type { Transaction } from "../../trpc/context";

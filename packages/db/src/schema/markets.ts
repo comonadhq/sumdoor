@@ -5,6 +5,7 @@
 
 import { sql } from "drizzle-orm";
 import { char, date, pgTable, primaryKey, text } from "drizzle-orm/pg-core";
+
 import { jsonbValue, minorUnits } from "../types";
 import { TAX_RULE_KINDS, WRAPPER_LIQUIDITIES } from "../vocabularies";
 

@@ -1,7 +1,9 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+
 import { eq, sql } from "drizzle-orm";
+
 import * as dbRoot from "../index";
 import {
   accounts,
@@ -9,19 +11,19 @@ import {
   categories,
   importBatches,
   tags,
-  transactionSplits,
   transactions,
+  transactionSplits,
   transactionTags,
   wallets,
 } from "../schema";
-import { type OwnerTestDb, openOwnerTestDb } from "../test/owner";
+import { openOwnerTestDb, type OwnerTestDb } from "../test/owner";
 import { inRole, openRoleTestDb, type RoleTestDb, type SeededPersonas } from "../test/roles";
 import { MinorUnitsError } from "../types";
 import type { Db } from "./db";
 import {
   getTransactionById,
-  LOCKABLE_TRANSACTION_COLUMNS,
   listTransactions,
+  LOCKABLE_TRANSACTION_COLUMNS,
   planTransactionUpdateColumns,
   searchTransactions,
   TRANSACTIONS_LIST_DEFAULT_LIMIT,

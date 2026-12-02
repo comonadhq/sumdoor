@@ -1,7 +1,7 @@
 import { Button } from "@sumdoor/ui/components/button";
 import { EmptyState } from "@sumdoor/ui/components/empty-state";
-import Link from "next/link";
 import { getTranslations } from "next-intl/server";
+import Link from "next/link";
 
 export default async function SettingsSecurityPage() {
   const t = await getTranslations();

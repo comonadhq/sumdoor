@@ -1,4 +1,5 @@
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
+
 import * as dbRoot from "@sumdoor/db";
 import type { Db } from "@sumdoor/db/queries/db";
 import type { DomainEvent } from "@sumdoor/db/queries/events";
@@ -10,6 +11,7 @@ import {
   type SeededPersonas,
 } from "@sumdoor/db/test/roles";
 import { eq } from "drizzle-orm";
+
 import {
   ActivityValidationError,
   DuplicateActivityEventError,

@@ -4,7 +4,7 @@
 // since 00:00 on the start date. Pure: it takes the graph, the merged sessions and the samples.
 //   bun test tooling/forecast/schedule.test.ts
 import { dateOfWorkingTime } from "./calendar";
-import { expand, type Graph, type Milestone, QUEUES, type Queue, type Ticket } from "./graph";
+import { expand, type Graph, type Milestone, type Queue, QUEUES, type Ticket } from "./graph";
 
 export const RUNS = 2000;
 export const SEED = 20261008;

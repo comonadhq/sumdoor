@@ -14,42 +14,60 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
 import { gitEnv, REPO_ROOT } from "../never-name";
-import { type HooksConfigInput, verifyHooksConfig } from "./hooks-config";
+import { type HooksConfigInput, type LefthookJob, verifyHooksConfig } from "./hooks-config";
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function parseJobs(value: unknown): LefthookJob[] {
+  if (!Array.isArray(value)) return [];
+  const jobs: LefthookJob[] = [];
+  for (const item of value) {
+    if (!isRecord(item)) continue;
+    const name = typeof item.name === "string" ? item.name : "";
+    const run = typeof item.run === "string" ? item.run : "";
+    const glob = typeof item.glob === "string" ? item.glob : undefined;
+    const stageFixed = item.stage_fixed === true;
+    jobs.push({ name, glob, run, stageFixed });
+  }
+  return jobs;
+}
 
 function readRepoHooksConfig(): HooksConfigInput {
   const pkg: unknown = JSON.parse(readFileSync(join(REPO_ROOT, "package.json"), "utf8"));
-  const scripts =
-    typeof pkg === "object" && pkg !== null && "scripts" in pkg
-      ? Reflect.get(pkg, "scripts")
-      : undefined;
-  const prepareScript =
-    typeof scripts === "object" &&
-    scripts !== null &&
-    typeof Reflect.get(scripts, "prepare") === "string"
-      ? String(Reflect.get(scripts, "prepare"))
-      : undefined;
+  const scripts = isRecord(pkg) && isRecord(pkg.scripts) ? pkg.scripts : {};
+  const prepareScript = typeof scripts.prepare === "string" ? scripts.prepare : undefined;
 
-  const preCommitPath = join(REPO_ROOT, ".githooks/pre-commit");
-  const prePushPath = join(REPO_ROOT, ".githooks/pre-push");
-  const preCommitExists = existsSync(preCommitPath);
+  const lefthookPath = join(REPO_ROOT, "lefthook.yml");
+  const lefthookExists = existsSync(lefthookPath);
+  const lefthookRaw: unknown = lefthookExists
+    ? Bun.YAML.parse(readFileSync(lefthookPath, "utf8"))
+    : {};
+  const preCommit =
+    isRecord(lefthookRaw) && isRecord(lefthookRaw["pre-commit"]) ? lefthookRaw["pre-commit"] : {};
+  const prePush =
+    isRecord(lefthookRaw) && isRecord(lefthookRaw["pre-push"]) ? lefthookRaw["pre-push"] : {};
+
+  const prePushPath = join(REPO_ROOT, "tooling/ci/pre-push.sh");
   const prePushExists = existsSync(prePushPath);
 
   const fullRunRaw: unknown = JSON.parse(
     readFileSync(join(REPO_ROOT, "tooling/ci/full-run-inputs.json"), "utf8"),
   );
-  const globsRaw =
-    typeof fullRunRaw === "object" && fullRunRaw !== null && "globs" in fullRunRaw
-      ? Reflect.get(fullRunRaw, "globs")
-      : [];
+  const globsRaw = isRecord(fullRunRaw) ? fullRunRaw.globs : [];
   const fullRunGlobs = Array.isArray(globsRaw)
     ? globsRaw.filter((value): value is string => typeof value === "string")
     : [];
 
   return {
     prepareScript,
-    preCommitScript: preCommitExists ? readFileSync(preCommitPath, "utf8") : undefined,
-    preCommitExecutable: preCommitExists ? (statSync(preCommitPath).mode & 0o111) !== 0 : false,
+    lefthookExists,
+    preCommitPiped: preCommit.piped === true,
+    preCommitJobs: parseJobs(preCommit.jobs),
+    prePushJobs: parseJobs(prePush.jobs),
     prePushScript: prePushExists ? readFileSync(prePushPath, "utf8") : undefined,
     prePushExecutable: prePushExists ? (statSync(prePushPath).mode & 0o111) !== 0 : false,
     checkWorkflowYaml: readFileSync(join(REPO_ROOT, ".github/workflows/check.yml"), "utf8"),
@@ -58,42 +76,37 @@ function readRepoHooksConfig(): HooksConfigInput {
 }
 
 describe("verifyHooksConfig", () => {
-  test("[control:CI-HOOKS-CONFIG] admits the repository git hooks configuration", () => {
+  test("[control:CI-HOOKS-CONFIG] admits the repository lefthook and pre-push configuration", () => {
     expect(verifyHooksConfig(readRepoHooksConfig())).toEqual({ kind: "valid" });
   });
 
-  test("rejects missing prepare, non-executable hooks, uncomposed pre-push, or missing index snapshot guard", () => {
+  test("rejects missing prepare, non-piped pre-commit, missing react-doctor workspaces, or uncomposed pre-push", () => {
     const base = readRepoHooksConfig();
 
     expect(verifyHooksConfig({ ...base, prepareScript: undefined }).kind).toBe("invalid");
-    expect(verifyHooksConfig({ ...base, preCommitExecutable: false }).kind).toBe("invalid");
+    expect(verifyHooksConfig({ ...base, preCommitPiped: false }).kind).toBe("invalid");
+    expect(verifyHooksConfig({ ...base, prePushExecutable: false }).kind).toBe("invalid");
 
-    const relaxedPreCommit = verifyHooksConfig({
+    const withoutDoctor = verifyHooksConfig({
       ...base,
-      preCommitScript: "#!/usr/bin/env bash\nbiome check .\n",
+      preCommitJobs: base.preCommitJobs.filter((job) => !job.run.includes("react-doctor")),
     });
-    expect(relaxedPreCommit.kind).toBe("invalid");
-    if (relaxedPreCommit.kind === "invalid") {
-      expect(relaxedPreCommit.violations).toContain(
-        ".githooks/pre-commit must inspect staged files only",
-      );
-      expect(relaxedPreCommit.violations).toContain(
-        ".githooks/pre-commit must format staged files with bun fmt",
-      );
-      expect(relaxedPreCommit.violations).toContain(
-        ".githooks/pre-commit must check staged index snapshots for partially staged files",
+    expect(withoutDoctor.kind).toBe("invalid");
+    if (withoutDoctor.kind === "invalid") {
+      expect(withoutDoctor.violations).toContain(
+        "lefthook.yml pre-commit must include a react-doctor job for apps/dashboard",
       );
     }
 
     const chainedPrePush = verifyHooksConfig({
       ...base,
       prePushScript:
-        "#!/usr/bin/env bash\nbun fmt --check\nbiome check --error-on-warnings .\nturbo typecheck\n# 0000000000000000000000000000000000000000\n",
+        "#!/usr/bin/env bash\nbun fmt --check\noxlint --deny-warnings .\nturbo typecheck\n# 0000000000000000000000000000000000000000\n",
     });
     expect(chainedPrePush.kind).toBe("invalid");
     if (chainedPrePush.kind === "invalid") {
       expect(chainedPrePush.violations).toContain(
-        ".githooks/pre-push must compose format, lint, and typecheck via tooling/gates.ts",
+        "tooling/ci/pre-push.sh must compose format, lint, and typecheck via tooling/gates.ts",
       );
     }
   });
@@ -113,8 +126,8 @@ describe("verifyHooksConfig", () => {
   });
 });
 
-describe("[control:CI-HOOKS-RUNTIME] live git hook execution", () => {
-  test("pre-commit formats clean files with bun fmt, checks index snapshots for partial staging, and rejects staged warnings", () => {
+describe("[control:CI-HOOKS-RUNTIME] live lefthook and pre-push execution", () => {
+  test("lefthook pre-commit formats and stages clean files with bun fmt, preserves partial staging, and rejects staged oxlint errors", () => {
     const sandbox = mkdtempSync(join(tmpdir(), "sumdoor-hooks-commit-"));
     const env = { ...gitEnv(), GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
     const git = (...args: string[]) =>
@@ -126,14 +139,18 @@ describe("[control:CI-HOOKS-RUNTIME] live git hook execution", () => {
 
     try {
       expect(git("init", "-q", "-b", "main").status).toBe(0);
-      mkdirSync(join(sandbox, ".githooks"), { recursive: true });
-      copyFileSync(join(REPO_ROOT, ".githooks/pre-commit"), join(sandbox, ".githooks/pre-commit"));
-      chmodSync(join(sandbox, ".githooks/pre-commit"), 0o755);
       copyFileSync(join(REPO_ROOT, "bunfig.toml"), join(sandbox, "bunfig.toml"));
       copyFileSync(join(REPO_ROOT, ".prettierignore"), join(sandbox, ".prettierignore"));
-      copyFileSync(join(REPO_ROOT, "biome.json"), join(sandbox, "biome.json"));
+      copyFileSync(join(REPO_ROOT, ".oxlintrc.json"), join(sandbox, ".oxlintrc.json"));
+      copyFileSync(join(REPO_ROOT, "lefthook.yml"), join(sandbox, "lefthook.yml"));
       symlinkSync(join(REPO_ROOT, "node_modules"), join(sandbox, "node_modules"));
-      expect(git("config", "core.hooksPath", ".githooks").status).toBe(0);
+
+      const install = spawnSync(
+        join(sandbox, "node_modules/.bin/lefthook"),
+        ["install", "--reset-hooks-path"],
+        { cwd: sandbox, encoding: "utf8", env },
+      );
+      expect(install.status).toBe(0);
 
       writeFileSync(join(sandbox, "clean.ts"), "export const   answer=42\n");
       expect(git("add", "clean.ts").status).toBe(0);
@@ -145,19 +162,13 @@ describe("[control:CI-HOOKS-RUNTIME] live git hook execution", () => {
 
       writeFileSync(join(sandbox, "partial-ok.ts"), "export const validStaged = 1;\n");
       expect(git("add", "partial-ok.ts").status).toBe(0);
-      writeFileSync(
-        join(sandbox, "partial-ok.ts"),
-        "export function brokenUnstaged(unused: number): number { return 1; }\n",
-      );
+      writeFileSync(join(sandbox, "partial-ok.ts"), "export const badUnstaged: any = 1;\n");
       const validIndexCommit = git("commit", "-m", "valid index ignores broken unstaged edit");
       expect(validIndexCommit.status).toBe(0);
       expect(git("show", "HEAD:partial-ok.ts").stdout).toBe("export const validStaged = 1;\n");
-      expect(readFileSync(join(sandbox, "partial-ok.ts"), "utf8")).toContain("brokenUnstaged");
+      expect(readFileSync(join(sandbox, "partial-ok.ts"), "utf8")).toContain("badUnstaged");
 
-      writeFileSync(
-        join(sandbox, "partial-bad.ts"),
-        "export function badStaged(unused: number): number { return 1; }\n",
-      );
+      writeFileSync(join(sandbox, "partial-bad.ts"), "export const badStaged: any = 1;\n");
       expect(git("add", "partial-bad.ts").status).toBe(0);
       writeFileSync(join(sandbox, "partial-bad.ts"), "export const fixedUnstaged = 2;\n");
       const badIndexCommit = git("commit", "-m", "broken index fails even if working tree fixed");
@@ -167,7 +178,7 @@ describe("[control:CI-HOOKS-RUNTIME] live git hook execution", () => {
     }
   });
 
-  test("pre-push skips delete-only pushes and composes format, lint, and typecheck without short-circuiting", () => {
+  test("pre-push skips delete-only pushes and composes format, oxlint, and typecheck without short-circuiting", () => {
     const sandbox = mkdtempSync(join(tmpdir(), "sumdoor-hooks-push-"));
     const env = { ...gitEnv(), GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
     const git = (...args: string[]) =>
@@ -179,14 +190,16 @@ describe("[control:CI-HOOKS-RUNTIME] live git hook execution", () => {
 
     try {
       expect(git("init", "-q", "-b", "main").status).toBe(0);
-      mkdirSync(join(sandbox, ".githooks"), { recursive: true });
-      mkdirSync(join(sandbox, "tooling"), { recursive: true });
+      mkdirSync(join(sandbox, "tooling/ci"), { recursive: true });
       mkdirSync(join(sandbox, "packages/sample"), { recursive: true });
-      copyFileSync(join(REPO_ROOT, ".githooks/pre-push"), join(sandbox, ".githooks/pre-push"));
-      chmodSync(join(sandbox, ".githooks/pre-push"), 0o755);
+      copyFileSync(
+        join(REPO_ROOT, "tooling/ci/pre-push.sh"),
+        join(sandbox, "tooling/ci/pre-push.sh"),
+      );
+      chmodSync(join(sandbox, "tooling/ci/pre-push.sh"), 0o755);
       copyFileSync(join(REPO_ROOT, "bunfig.toml"), join(sandbox, "bunfig.toml"));
       copyFileSync(join(REPO_ROOT, ".prettierignore"), join(sandbox, ".prettierignore"));
-      copyFileSync(join(REPO_ROOT, "biome.json"), join(sandbox, "biome.json"));
+      copyFileSync(join(REPO_ROOT, ".oxlintrc.json"), join(sandbox, ".oxlintrc.json"));
       copyFileSync(join(REPO_ROOT, "tooling/gates.ts"), join(sandbox, "tooling/gates.ts"));
       symlinkSync(join(REPO_ROOT, "node_modules"), join(sandbox, "node_modules"));
       writeFileSync(
@@ -214,7 +227,7 @@ describe("[control:CI-HOOKS-RUNTIME] live git hook execution", () => {
       expect(git("add", "-A").status).toBe(0);
       expect(git("commit", "-q", "-m", "init").status).toBe(0);
 
-      const deleteRun = spawnSync(join(sandbox, ".githooks/pre-push"), [], {
+      const deleteRun = spawnSync(join(sandbox, "tooling/ci/pre-push.sh"), [], {
         cwd: sandbox,
         encoding: "utf8",
         env,
@@ -224,7 +237,7 @@ describe("[control:CI-HOOKS-RUNTIME] live git hook execution", () => {
       expect(deleteRun.status).toBe(0);
 
       const t0 = performance.now();
-      const passRun = spawnSync(join(sandbox, ".githooks/pre-push"), [], {
+      const passRun = spawnSync(join(sandbox, "tooling/ci/pre-push.sh"), [], {
         cwd: sandbox,
         encoding: "utf8",
         env,
@@ -235,11 +248,8 @@ describe("[control:CI-HOOKS-RUNTIME] live git hook execution", () => {
       expect(performance.now() - t0).toBeLessThan(9000);
       expect(passRun.stdout).toContain("=== gates: 3 PASS, 0 FAIL, 0 SKIP");
 
-      writeFileSync(
-        join(sandbox, "packages/sample/index.ts"),
-        "export function bad(unused: number): number {\n  return 1;\n}\n",
-      );
-      const composedFailRun = spawnSync(join(sandbox, ".githooks/pre-push"), [], {
+      writeFileSync(join(sandbox, "packages/sample/index.ts"), "export const bad: any = 1;\n");
+      const composedFailRun = spawnSync(join(sandbox, "tooling/ci/pre-push.sh"), [], {
         cwd: sandbox,
         encoding: "utf8",
         env,

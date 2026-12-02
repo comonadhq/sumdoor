@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import { sanitizeOnboardingNext } from "./onboarding";
 
 describe("onboarding next parameter sanitization [control:onboarding-next]", () => {

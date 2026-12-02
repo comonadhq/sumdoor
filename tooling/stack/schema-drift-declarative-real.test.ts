@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, test } from "bun:test";
+
 import { declarativeCheck } from "./schema-drift";
-import { DECLARATIVE_TEST_TIMEOUT_MS, SLOW, settle } from "./schema-drift.fixture";
+import { DECLARATIVE_TEST_TIMEOUT_MS, settle, SLOW } from "./schema-drift.fixture";
 
 describe("check 1: schemas/ vs replayed migrations (real tree)", () => {
   let real: { value?: string[]; error?: string };

@@ -47,13 +47,16 @@ export function useTableDnd({
   const recentTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activeCleanupRef = useRef<(() => void) | null>(null);
   const orderRef = useRef(columnOrder);
-  orderRef.current = columnOrder;
   const visibleOrderRef = useRef(visibleColumnIds ?? columnOrder);
-  visibleOrderRef.current = visibleColumnIds ?? columnOrder;
   const lockedRef = useRef(lockedIds);
-  lockedRef.current = lockedIds;
   const onOrderChangeRef = useRef(onOrderChange);
-  onOrderChangeRef.current = onOrderChange;
+
+  useEffect(() => {
+    orderRef.current = columnOrder;
+    visibleOrderRef.current = visibleColumnIds ?? columnOrder;
+    lockedRef.current = lockedIds;
+    onOrderChangeRef.current = onOrderChange;
+  }, [columnOrder, visibleColumnIds, lockedIds, onOrderChange]);
 
   useEffect(() => {
     return () => {

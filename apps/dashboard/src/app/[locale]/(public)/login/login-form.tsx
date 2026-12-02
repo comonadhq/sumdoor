@@ -5,7 +5,8 @@ import { Input } from "@sumdoor/ui/components/input";
 import { Label } from "@sumdoor/ui/components/label";
 import { useTranslations } from "next-intl";
 import { useActionState } from "react";
-import { FORM_PROBLEM_ID, fieldProblem, Problem } from "../problem";
+
+import { fieldProblem, FORM_PROBLEM_ID, Problem } from "../problem";
 import { type LoginState, requestCode } from "./actions";
 
 const START: LoginState = { email: "", problem: null };

@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
+
 import { getTableColumns } from "drizzle-orm";
 import { bigint, getTableConfig, pgSchema, pgTable, uuid } from "drizzle-orm/pg-core";
+
 import {
   accountBalancesDaily,
   accountIdentifiersInPrivate,
@@ -9,8 +11,8 @@ import {
   attachments,
   importBatches,
   tags,
-  transactionSplits,
   transactions,
+  transactionSplits,
   transactionTags,
   valuations,
   wallets,

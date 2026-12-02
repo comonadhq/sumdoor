@@ -63,6 +63,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
+
 import { minorUnitsFromDriver, safeIntegerFromDriver } from "@sumdoor/db/types";
 import * as vocabularies from "@sumdoor/db/vocabularies";
 import { getTableColumns, is } from "drizzle-orm";
@@ -171,7 +172,7 @@ export function repairPulled(text: string, imports: ImportPaths = ABSOLUTE_IMPOR
   let out = text
     .replace(/from "drizzle-orm\/pg-core"/g, `from ${JSON.stringify(imports.pgCore)}`)
     .replace(/from "drizzle-orm"/g, `from ${JSON.stringify(imports.orm)}`);
-  for (const [line, ident, schema] of [...out.matchAll(SCHEMA_CONST)]) {
+  for (const [line, ident, schema] of out.matchAll(SCHEMA_CONST)) {
     const alias = `__schema_${ident}`;
     out = out
       .replace(line, `export const ${alias} = pgSchema(${JSON.stringify(schema)});`)

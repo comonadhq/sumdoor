@@ -3,14 +3,15 @@
 import {
   createToaster,
   Toast,
+  toast,
   ToastAction,
   ToastClose,
   ToastDescription,
   ToastRegion,
   ToastTitle,
-  toast,
 } from "@ui-sdk/react/toast";
 import type * as React from "react";
+
 import { useUiLabels } from "../labels";
 import { cn, focusRing } from "../lib/utils";
 import {

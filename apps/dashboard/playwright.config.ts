@@ -1,5 +1,7 @@
 import { join } from "node:path";
+
 import { defineConfig, devices } from "@playwright/test";
+
 import { lane, REPO_ROOT } from "./e2e/lane";
 
 const { dashboard, api } = lane();

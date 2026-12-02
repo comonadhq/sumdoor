@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
+
 import { BEGIN_MARKER, END_MARKER, installAllPlatforms, stageInstall } from "./licenses";
 import {
   bun,

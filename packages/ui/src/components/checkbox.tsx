@@ -1,7 +1,8 @@
 "use client";
 
-import { CheckboxIndicator, Checkbox as UiCheckbox } from "@ui-sdk/react/checkbox";
+import { Checkbox as UiCheckbox, CheckboxIndicator } from "@ui-sdk/react/checkbox";
 import type * as React from "react";
+
 import { cn, focusRing } from "../lib/utils";
 import { CheckIcon, MinusIcon } from "./icons";
 

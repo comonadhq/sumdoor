@@ -16,12 +16,13 @@ import {
 } from "@sumdoor/ui/components/select";
 import { useMutation } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
+
 import {
   deriveLocaleAndTimezone,
+  formatSampleNumber,
   type FormattedCountryOption,
   type FormattedCurrencyOption,
-  formatSampleNumber,
   pickSuggestedCountry,
   resolvePreviewLocale,
 } from "../../../lib/onboarding/country-suggestions";
@@ -30,6 +31,37 @@ import { useTRPC } from "../../../trpc/client";
 const SAMPLE_DATE = new Date("2026-10-15T12:00:00.000Z");
 const SAMPLE_AMOUNT_MINOR = 123_450;
 const SAMPLE_DECIMAL_NUMBER = 1_234.5;
+
+type BrowserEnvSnapshot = {
+  readonly locales: readonly string[];
+  readonly timezone: string | null;
+};
+
+const EMPTY_BROWSER_ENV: BrowserEnvSnapshot = { locales: [], timezone: null };
+let cachedBrowserEnv: BrowserEnvSnapshot | null = null;
+
+const emptySubscribe = () => () => {};
+
+function getBrowserEnvSnapshot(): BrowserEnvSnapshot {
+  if (cachedBrowserEnv !== null) return cachedBrowserEnv;
+  const locales =
+    typeof navigator !== "undefined" && Array.isArray(navigator.languages)
+      ? [...navigator.languages]
+      : typeof navigator !== "undefined" && navigator.language
+        ? [navigator.language]
+        : [];
+  let timezone: string | null = null;
+  try {
+    const resolved = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (typeof resolved === "string" && resolved.length > 0) {
+      timezone = resolved;
+    }
+  } catch {
+    timezone = null;
+  }
+  cachedBrowserEnv = { locales, timezone };
+  return cachedBrowserEnv;
+}
 
 function formatSampleDate(locale: string, timezone: string): string {
   try {
@@ -69,31 +101,16 @@ export function HomeCountryStep({
   const copyLocale = useLocale();
   const trpc = useTRPC();
 
-  const [browserLocales, setBrowserLocales] = useState<readonly string[]>([]);
-  const [browserTimezone, setBrowserTimezone] = useState<string | null>(null);
+  const { locales: browserLocales, timezone: browserTimezone } = useSyncExternalStore(
+    emptySubscribe,
+    getBrowserEnvSnapshot,
+    () => EMPTY_BROWSER_ENV,
+  );
   const [selectedCountry, setSelectedCountry] = useState<string>(initialCountry ?? "");
   const [locale, setLocale] = useState<string>(initialLocale ?? "");
   const [timezone, setTimezone] = useState<string>(initialTimezone ?? "");
   const [editingFormats, setEditingFormats] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-
-  useEffect(() => {
-    const langs =
-      typeof navigator !== "undefined" && Array.isArray(navigator.languages)
-        ? [...navigator.languages]
-        : typeof navigator !== "undefined" && navigator.language
-          ? [navigator.language]
-          : [];
-    setBrowserLocales(langs);
-    try {
-      const resolved = Intl.DateTimeFormat().resolvedOptions().timeZone;
-      if (typeof resolved === "string" && resolved.length > 0) {
-        setBrowserTimezone(resolved);
-      }
-    } catch {
-      setBrowserTimezone(null);
-    }
-  }, []);
 
   const availableCodes = useMemo(
     () => new Set(countries.map((country) => country.code)),

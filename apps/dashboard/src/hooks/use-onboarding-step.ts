@@ -1,9 +1,10 @@
 "use client";
 
 import { useQueryState } from "nuqs";
+
 import {
-  type OnboardingStep,
   onboardingNextParser,
+  type OnboardingStep,
   onboardingStepParser,
   sanitizeOnboardingNext,
 } from "../lib/search-params/onboarding";

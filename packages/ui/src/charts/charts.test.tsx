@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+
 import { renderToStaticMarkup } from "react-dom/server";
+
 import { BandBarChart, ChartShell, shouldAnimateChart } from "./chart-shell";
 import type { ChartDatum } from "./data-table-twin";
 import {

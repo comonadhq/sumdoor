@@ -1,6 +1,7 @@
 import type { Scope } from "@sumdoor/permissions/scopes";
 import type { AnyProcedure, AnyRouter } from "@trpc/server";
 import { z } from "zod";
+
 import { DOOR_META, type McpMeta, PATH_PARAM, pathParamsOf, type RestMeta } from "./meta";
 import { objectShapeOf } from "./translate";
 

@@ -11,6 +11,7 @@ import type { HTTPHeaders } from "@trpc/client";
 import { createTRPCClient } from "@trpc/client";
 import { createTRPCOptionsProxy } from "@trpc/tanstack-react-query";
 import { cache, type ReactNode } from "react";
+
 import { apiLinks, postQueryPaths } from "./links";
 import { makeQueryClient } from "./query-client";
 

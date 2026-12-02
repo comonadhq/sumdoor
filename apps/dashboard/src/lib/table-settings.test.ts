@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import {
   AMOUNT_COLUMN_MIN_WIDTH_PX,
   clampColumnWidth,

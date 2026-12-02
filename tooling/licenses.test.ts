@@ -6,16 +6,17 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+
 import {
   ALLOWED,
   type Candidate,
-  COUNTED_ONLY,
   checkExceptions,
   checkVendored,
+  COUNTED_ONLY,
   declaredLicence,
   EXCEPTIONS,
-  type Installer,
   inRepoSourcePath,
+  type Installer,
   isBundled,
   isOwnStub,
   isPatched,
@@ -23,17 +24,17 @@ import {
   isWorkspace,
   judgeLicence,
   keySegments,
-  type LockEntry,
   localSpecPath,
+  type LockEntry,
   type PackageReport,
-  POLICY,
-  type Policy,
   parseJsonc,
   parseLockfile,
   parseSpdx,
-  REPO_ROOT,
+  POLICY,
+  type Policy,
   refusedMarker,
   renderSection,
+  REPO_ROOT,
   shippedKeys,
   stageInstall,
 } from "./licenses";
@@ -242,7 +243,14 @@ describe("SPDX expressions", () => {
     "Eclipse Public License 2.0",
     "Python Software Foundation License",
     "BlueOak-1.0.0",
-    ...["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "0BSD", "CC0-1.0", "Unlicense"],
+    "MIT",
+    "Apache-2.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "0BSD",
+    "CC0-1.0",
+    "Unlicense",
   ])("negative control: %p is not refused", (text) => {
     expect(refusedMarker(text)).toBeNull();
   });

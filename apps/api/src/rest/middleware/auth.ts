@@ -1,5 +1,6 @@
 import { createMiddleware } from "hono/factory";
 import type { RequestIdVariables } from "hono/request-id";
+
 import { refusal } from "../../api/errors";
 import type { PrincipalResolver, SpacePrincipal } from "../../api/resolve-principal";
 import { bearerChallenge } from "../routers/well-known";

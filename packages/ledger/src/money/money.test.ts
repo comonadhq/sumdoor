@@ -1,13 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+
 import {
   allocate,
   convert,
   decimalToMinor,
+  minorToDecimal,
   MoneyError,
   type MoneyErrorCode,
-  minorToDecimal,
   roundHalfEven,
 } from "./index";
 

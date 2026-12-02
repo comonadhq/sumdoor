@@ -13,17 +13,20 @@ export type LintConfigInput = {
   readonly rootLintRootScript: string;
   readonly rootFormatScript: string;
   readonly bunfigPrintWidth: number | undefined;
-  readonly rootBiomeRules: {
-    readonly formatterEnabled: boolean | undefined;
-    readonly noNonNullAssertion: string | undefined;
+  readonly bunfigSortImports: boolean | undefined;
+  readonly hasBiomeConfig: boolean;
+  readonly hasBiomeDep: boolean;
+  readonly rootOxlint: {
+    readonly plugins: readonly string[];
+    readonly correctnessCategory: string | undefined;
     readonly noExplicitAny: string | undefined;
-    readonly noTsIgnore: string | undefined;
-    readonly organizeImports: string | undefined;
-    readonly tailwindDirectives: boolean | undefined;
+    readonly noNonNullAssertion: string | undefined;
+    readonly banTsComment: string | undefined;
+    readonly nextOverrideFiles: readonly string[];
+    readonly nextOverrideHasPlugin: boolean;
   };
-  readonly jobsBiome: {
-    readonly root: boolean | undefined;
-    readonly extendsValue: string | undefined;
+  readonly jobsOxlint: {
+    readonly extendsList: readonly string[];
     readonly noConsole: string | undefined;
   };
   readonly packageLintScripts: readonly PackageLintScript[];
@@ -35,8 +38,10 @@ export type LintConfigVerdict =
   | { readonly ok: false; readonly violations: readonly string[] };
 
 const ROOT_LINT_CMD =
-  'bun tooling/gates.ts "format=bun fmt --check" "lint=biome check --error-on-warnings ."';
-const SINGLE_PASS_BIOME_CMD = "biome check --error-on-warnings .";
+  'bun tooling/gates.ts "format=bun fmt --check" "lint=oxlint --deny-warnings ."';
+const SINGLE_PASS_OXLINT_CMD = "oxlint --deny-warnings .";
+const REQUIRED_PLUGINS = ["typescript", "unicorn", "oxc", "react", "jsx-a11y"] as const;
+const REQUIRED_NEXT_APPS = ["apps/dashboard/**", "apps/website/**", "apps/docs/**"] as const;
 
 export function checkLintConfig(input: LintConfigInput): LintConfigVerdict {
   const violations: string[] = [];
@@ -46,9 +51,9 @@ export function checkLintConfig(input: LintConfigInput): LintConfigVerdict {
       `root package.json lint must be "${ROOT_LINT_CMD}" (got "${input.rootLintScript}")`,
     );
   }
-  if (input.rootLintRootScript.trim() !== SINGLE_PASS_BIOME_CMD) {
+  if (input.rootLintRootScript.trim() !== SINGLE_PASS_OXLINT_CMD) {
     violations.push(
-      `root package.json lint:root must be "${SINGLE_PASS_BIOME_CMD}" (got "${input.rootLintRootScript}")`,
+      `root package.json lint:root must be "${SINGLE_PASS_OXLINT_CMD}" (got "${input.rootLintRootScript}")`,
     );
   }
   if (input.rootFormatScript.trim() !== "bun fmt") {
@@ -57,37 +62,53 @@ export function checkLintConfig(input: LintConfigInput): LintConfigVerdict {
   if (input.bunfigPrintWidth !== 100) {
     violations.push("bunfig.toml [fmt] must set printWidth = 100");
   }
-  if (input.rootBiomeRules.formatterEnabled !== false) {
-    violations.push("biome.json must disable formatter so bun fmt is the single formatter");
+  if (input.bunfigSortImports !== true) {
+    violations.push("bunfig.toml [fmt] must set sortImports = true");
   }
-  if (input.rootBiomeRules.noNonNullAssertion !== "error") {
-    violations.push("biome.json must set style.noNonNullAssertion to error");
+  if (input.hasBiomeConfig) {
+    violations.push("biome.json must be removed once Oxlint owns linting");
   }
-  if (input.rootBiomeRules.noExplicitAny !== "error") {
-    violations.push("biome.json must set suspicious.noExplicitAny to error");
+  if (input.hasBiomeDep) {
+    violations.push("@biomejs/biome must be removed from root devDependencies");
   }
-  if (input.rootBiomeRules.noTsIgnore !== "error") {
-    violations.push("biome.json must set suspicious.noTsIgnore to error");
+
+  for (const plugin of REQUIRED_PLUGINS) {
+    if (!input.rootOxlint.plugins.includes(plugin)) {
+      violations.push(`.oxlintrc.json must enable plugin "${plugin}"`);
+    }
   }
-  if (input.rootBiomeRules.organizeImports !== "on") {
-    violations.push("biome.json must keep assist.actions.source.organizeImports on");
+  if (input.rootOxlint.correctnessCategory !== "error") {
+    violations.push('.oxlintrc.json must set categories.correctness to "error"');
   }
-  if (input.rootBiomeRules.tailwindDirectives !== true) {
-    violations.push("biome.json must keep css.parser.tailwindDirectives enabled");
+  if (input.rootOxlint.noExplicitAny !== "error") {
+    violations.push('.oxlintrc.json must set typescript/no-explicit-any to "error"');
   }
-  if (input.jobsBiome.root !== false) {
-    violations.push("apps/jobs/biome.json must set root to false for nested root discovery");
+  if (input.rootOxlint.noNonNullAssertion !== "error") {
+    violations.push('.oxlintrc.json must set typescript/no-non-null-assertion to "error"');
   }
-  if (input.jobsBiome.extendsValue !== "//") {
-    violations.push('apps/jobs/biome.json must extend "//"');
+  if (input.rootOxlint.banTsComment !== "error") {
+    violations.push('.oxlintrc.json must set typescript/ban-ts-comment to "error"');
   }
-  if (input.jobsBiome.noConsole !== "error") {
-    violations.push("apps/jobs/biome.json must enforce suspicious.noConsole as error");
+  if (!input.rootOxlint.nextOverrideHasPlugin) {
+    violations.push(".oxlintrc.json must enable the nextjs plugin in Next.js overrides");
   }
+  for (const appGlob of REQUIRED_NEXT_APPS) {
+    if (!input.rootOxlint.nextOverrideFiles.includes(appGlob)) {
+      violations.push(`.oxlintrc.json nextjs override must cover "${appGlob}"`);
+    }
+  }
+
+  if (!input.jobsOxlint.extendsList.includes("../../.oxlintrc.json")) {
+    violations.push('apps/jobs/.oxlintrc.json must extend "../../.oxlintrc.json"');
+  }
+  if (input.jobsOxlint.noConsole !== "error") {
+    violations.push('apps/jobs/.oxlintrc.json must enforce no-console as "error"');
+  }
+
   for (const pkg of input.packageLintScripts) {
-    if (!pkg.lintScript.trim().startsWith("biome check")) {
+    if (pkg.lintScript.trim() !== SINGLE_PASS_OXLINT_CMD) {
       violations.push(
-        `${pkg.packagePath} declares non-Biome lint script "${pkg.lintScript}" that single-pass root Biome would skip`,
+        `${pkg.packagePath} declares non-Oxlint lint script "${pkg.lintScript}" instead of "${SINGLE_PASS_OXLINT_CMD}"`,
       );
     }
   }

@@ -649,6 +649,12 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > `formal/ci-bun-upgrade/BunToolchain.tla`, `formal/ci-bun-upgrade/BunToolchain.cfg`, and `formal/ci-bun-upgrade/spec-drift.json` record the finite correspondence and controls.
 > ADR 0010 D4 governs the gate proof record.
 
+> **Note 2026-12-02, S0 — Oxlint 1.96.0, Bun fmt `sortImports`, Lefthook 2.2.4, and React Doctor 0.9.23 adoption.**
+> Source: `formal/ci-oxlint-hooks/contract.md`, `tooling/ci/lint-parity.ts`, and `tooling/ci/hooks-config.ts`.
+> `checkLintConfig` and `verifyHooksConfig` correspond to `AdmitOxlintToolchain` and `RejectIncompleteToolchain`, preserving `AdmittedSingleLinterAndFormatter` and `AdmittedNestedAndHooksParity` across `package.json`, `bunfig.toml`, `.oxlintrc.json`, `apps/jobs/.oxlintrc.json`, `lefthook.yml`, and `tooling/ci/pre-push.sh`.
+> `formal/ci-oxlint-hooks/OxlintHooks.tla`, `formal/ci-oxlint-hooks/OxlintHooks.cfg`, and `formal/ci-oxlint-hooks/spec-drift.json` record the finite correspondence and controls.
+> ADR 0010 D4 governs the gate proof record.
+
 The candidate and input comparisons represent evidence drift.
 The before and after inventories represent the preservation duty of §D6.
 The prerequisite flags represent independent owner, source, installation, proof, and gate results.

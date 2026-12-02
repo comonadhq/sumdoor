@@ -4,6 +4,7 @@
 // Source: packages/supabase/supabase/schemas/13_transaction_details.sql
 
 import { char, pgTable, primaryKey, text, uuid } from "drizzle-orm/pg-core";
+
 import { jsonbValue, minorUnits } from "../types";
 import { ATTACHMENT_KINDS, FLOW_TYPES } from "../vocabularies";
 

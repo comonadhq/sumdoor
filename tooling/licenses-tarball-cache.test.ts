@@ -3,13 +3,14 @@ import { createHash } from "node:crypto";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
 import {
   type Fetcher,
   fetchManifest,
   installAllPlatforms,
   type LockEntry,
-  REPO_ROOT,
   redactUrls,
+  REPO_ROOT,
   tarballCacheDir,
   tarballManifest,
   tarballUrl,

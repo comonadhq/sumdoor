@@ -2,6 +2,7 @@
 
 import posthog from "posthog-js";
 import { useEffect } from "react";
+
 import { shouldInitDashboardPostHog } from "./posthog-config";
 
 let initialized = false;

@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+
 import { comparedSchemas, declarativeCheck } from "./schema-drift";
 import {
   createScratchTracker,
@@ -8,10 +9,10 @@ import {
   MIGRATION_ONLY_SCHEMA,
   ONE_SIDE,
   ONE_SIDE_SQL,
-  PLANTS,
   plant,
-  SLOW,
+  PLANTS,
   settle,
+  SLOW,
 } from "./schema-drift.fixture";
 
 const tracker = createScratchTracker();

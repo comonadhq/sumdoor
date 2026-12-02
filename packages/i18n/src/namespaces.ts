@@ -1,4 +1,5 @@
 import type { Reason } from "@sumdoor/permissions/read";
+
 import auth from "../messages/en-GB/auth.json";
 import commonSpine from "../messages/en-GB/common/spine.json";
 import onboarding from "../messages/en-GB/onboarding.json";

@@ -8,9 +8,11 @@ import {
   spyOn,
   test,
 } from "bun:test";
+
 import { TRPCError } from "@trpc/server";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
+
 import { afterMutation } from "../api/after-mutation";
 import { type ErrorBody, errorBody } from "../api/errors";
 import type { SpacePrincipal } from "../api/resolve-principal";
@@ -31,11 +33,11 @@ import {
   keepPatReadLastUsed,
   type MintedUser,
   mintUser,
-  OWNER_ID,
   openDatabase,
+  OWNER_ID,
   SEED_PAT_READ,
-  SPACE_ROW_INPUT,
   serveJwks,
+  SPACE_ROW_INPUT,
   spaceIdOf,
   spaceOfSpaceRow,
   type TestJwks,

@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+
 import { toPlainText } from "@react-email/render";
+
 import { renderAuthTemplates, TEMPLATES_DIR } from "./render-auth";
 
 const rendered = await renderAuthTemplates();

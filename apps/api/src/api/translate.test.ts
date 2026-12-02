@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
+
 import { validate } from "@scalar/openapi-parser";
 import { z } from "zod";
+
 import { fixtureRouter } from "../__tests__/fixtures/router";
 import { privateProcedure, router } from "../trpc/init";
 import { buildRegistry, type Door } from "./registry";

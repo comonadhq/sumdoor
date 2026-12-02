@@ -26,15 +26,16 @@ import {
 import { Separator } from "@sumdoor/ui/components/separator";
 import { StatusChip } from "@sumdoor/ui/components/status-chip";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useMemo, useRef, useState } from "react";
+
 import { useTRPC } from "../../trpc/client";
 import { Aal2VerifyDialog } from "./aal2-verify-dialog";
 import {
   classifyApiKey,
-  type ExpiryPreset,
   expiryIsoFromPreset,
+  type ExpiryPreset,
   GRANTABLE_GRANULAR_SCOPES,
   type ScopePreset,
   scopesForSelection,
@@ -70,11 +71,9 @@ export function DeveloperSettings({ sessionAal }: { readonly sessionAal: "aal1" 
   const trpc = useTRPC();
   const queryClient = useQueryClient();
 
-  const [currentAal, setCurrentAal] = useState<"aal1" | "aal2">(sessionAal);
+  const [upgradedFromAal, setUpgradedFromAal] = useState<"aal1" | "aal2" | null>(null);
+  const currentAal = upgradedFromAal === sessionAal ? "aal2" : sessionAal;
   const [mfaOpen, setMfaOpen] = useState(false);
-  useEffect(() => {
-    setCurrentAal(sessionAal);
-  }, [sessionAal]);
 
   const keysQuery = useQuery(trpc.developer.apiKeys.list.queryOptions());
   const clientsQuery = useQuery(trpc.developer.oauthClients.list.queryOptions());
@@ -264,7 +263,7 @@ export function DeveloperSettings({ sessionAal }: { readonly sessionAal: "aal1" 
         open={mfaOpen}
         onOpenChange={setMfaOpen}
         onVerified={() => {
-          setCurrentAal("aal2");
+          setUpgradedFromAal(sessionAal);
           setActionError(null);
           router.refresh();
         }}

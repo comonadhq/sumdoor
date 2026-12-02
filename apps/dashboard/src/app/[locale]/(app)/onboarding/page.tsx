@@ -1,7 +1,8 @@
+import { getLocale } from "next-intl/server";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { getLocale } from "next-intl/server";
 import { Suspense } from "react";
+
 import { OnboardingFlow } from "../../../../components/onboarding/onboarding-flow";
 import {
   formatCountryOptions,

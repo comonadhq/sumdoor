@@ -1,14 +1,15 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+
 import { declarativeCheck } from "./schema-drift";
 import {
   createScratchTracker,
   DECLARATIVE_TEST_TIMEOUT_MS,
   ONE_SIDE,
   ONE_SIDE_SQL,
-  PLANTS,
   plant,
-  SLOW,
+  PLANTS,
   settle,
+  SLOW,
   unclaimed,
 } from "./schema-drift.fixture";
 

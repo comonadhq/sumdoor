@@ -1,10 +1,12 @@
 import { describe, expect, test } from "bun:test";
+
 import type { McpDescriptor } from "@sumdoor/mcp";
 import { z } from "zod";
+
 import type { SpacePrincipal } from "../api/resolve-principal";
 import {
-  CONFIRM_TOKEN_TTL_MS,
   checkDestructiveConfirmation,
+  CONFIRM_TOKEN_TTL_MS,
   mintConfirmToken,
   verifyConfirmToken,
 } from "./guard";

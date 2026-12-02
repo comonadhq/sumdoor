@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
+
 import { gitEnv } from "./never-name";
 
 // Source: DZ-95 and ADR 0027 D3.
@@ -11,6 +12,9 @@ export const PROOF_PATHS = [
   "**/package.json",
   "**/turbo.json",
   "**/biome.{json,jsonc}",
+  "**/.oxlintrc.json",
+  "bunfig.toml",
+  "lefthook.yml",
   "**/tsconfig*.json",
   "packages/tsconfig/**",
 ] as const;

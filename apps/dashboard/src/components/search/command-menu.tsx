@@ -12,10 +12,11 @@ import {
 } from "@sumdoor/ui/components/command";
 import { LogOutIcon, MoonIcon, SearchIcon, SunIcon } from "@sumdoor/ui/components/icons";
 import { Kbd } from "@sumdoor/ui/components/kbd";
-import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useTheme } from "next-themes";
+import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
+
 import { signOutAction } from "../../app/[locale]/(app)/sign-out-action";
 import { NAV_MANIFEST } from "../../lib/nav";
 

@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+
 import { createAccount, getAccountById, updateAccount } from "@sumdoor/db/queries/accounts";
 import { createAttachment, deleteAttachment } from "@sumdoor/db/queries/attachments";
 import { type DomainEvent, joinTransactionUpdatedEvents } from "@sumdoor/db/queries/events";
@@ -28,6 +29,7 @@ import {
 } from "@sumdoor/db/test/roles";
 import { LANE_A_ACTIVITY_TYPES } from "@sumdoor/db/vocabularies";
 import { and, eq, inArray } from "drizzle-orm";
+
 import { emit } from "../notifications/events";
 import { defaultActivityRegistry } from "../notifications/registry";
 import { LEDGER_LANE_A_EVENT_REGISTRATIONS } from "./events";

@@ -1,4 +1,5 @@
 import { getTranslations } from "next-intl/server";
+
 import { ThemeSwitch } from "../../../../../../components/theme-switch";
 
 export default async function SettingsAppearancePage() {

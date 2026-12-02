@@ -1,14 +1,16 @@
 import { createHash, randomBytes } from "node:crypto";
+
 import type { Database } from "@sumdoor/db";
 import {
   expandScopes,
-  SCOPE_ALIASES,
-  SCOPES,
   type Scope,
+  SCOPE_ALIASES,
   type ScopeAlias,
+  SCOPES,
 } from "@sumdoor/permissions/scopes";
 import { type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
+
 import type { UserPrincipal } from "../../api/resolve-principal";
 import { asService } from "../../api/roles";
 import { isValidCodeChallenge, verifyPkceS256 } from "../../utils/pkce";

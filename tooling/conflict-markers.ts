@@ -1,5 +1,6 @@
 import { lstatSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+
 import { listFiles } from "./never-name";
 
 const OPEN = /^<{7}(?: |$)/;

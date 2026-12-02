@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+
 import {
   appPorts,
   DEFAULT_APP_BASE,
@@ -8,8 +9,8 @@ import {
   DEFAULT_PROJECT_ID,
   FORBIDDEN_BASES,
   LANE_PORTS,
-  LANES,
   laneProjectId,
+  LANES,
   supabasePorts,
 } from "./lanes";
 

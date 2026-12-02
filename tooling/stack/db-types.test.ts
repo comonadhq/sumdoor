@@ -6,7 +6,8 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { localDbUrl, migrationsOutOfStep, REPO_ROOT, recordOf } from "./derive-schema";
+
+import { localDbUrl, migrationsOutOfStep, recordOf, REPO_ROOT } from "./derive-schema";
 
 const PACKAGE = join(REPO_ROOT, "packages/supabase");
 const FILE = "src/types/db.generated.ts";
