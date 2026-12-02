@@ -571,7 +571,9 @@ function mergeReportsCli(reportsDir: string, timingsPath: string, write: boolean
   const nextDoc: TimingsFile = { version: 1, timingsMs: merged };
   const output = `${JSON.stringify(nextDoc, null, 2)}\n`;
   if (write) {
-    writeFileSync(resolve(ROOT, timingsPath), output);
+    const outPath = resolve(ROOT, timingsPath);
+    mkdirSync(dirname(outPath), { recursive: true });
+    writeFileSync(outPath, output);
     console.log(`updated ${timingsPath} with ${Object.keys(merged).length} file timings`);
   } else {
     process.stdout.write(output);

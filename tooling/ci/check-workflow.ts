@@ -22,6 +22,17 @@ function stepRuns(job: Record<string, unknown>): string[] {
   return steps.map((step) => (typeof step.run === "string" ? step.run : ""));
 }
 
+function stepUses(job: Record<string, unknown>): string[] {
+  const steps = Array.isArray(job.steps) ? job.steps.filter(isRecord) : [];
+  return steps.map((step) => (typeof step.uses === "string" ? step.uses : ""));
+}
+
+function hasContentsWrite(node: Record<string, unknown>): boolean {
+  const perms = node.permissions;
+  if (perms === "write-all") return true;
+  return isRecord(perms) && perms.contents === "write";
+}
+
 function hasContinueOnError(node: Record<string, unknown>): boolean {
   if (node["continue-on-error"] === true) return true;
   const steps = Array.isArray(node.steps) ? node.steps.filter(isRecord) : [];
@@ -72,6 +83,10 @@ export function verifyCheckWorkflow(yamlText: WorkflowYaml): CheckWorkflowVerdic
     return { ok: false, violations: [...violations, "workflow declares no jobs mapping"] };
   }
 
+  if (hasContentsWrite(parsed)) {
+    violations.push("workflow must not request contents: write");
+  }
+
   for (const [jobName, rawJob] of Object.entries(jobs)) {
     if (!isRecord(rawJob)) {
       violations.push(`job ${jobName} is not a mapping`);
@@ -79,6 +94,13 @@ export function verifyCheckWorkflow(yamlText: WorkflowYaml): CheckWorkflowVerdic
     }
     if (hasContinueOnError(rawJob)) {
       violations.push(`job ${jobName} must not set continue-on-error`);
+    }
+    if (hasContentsWrite(rawJob)) {
+      violations.push(`job ${jobName} must not request contents: write`);
+    }
+    const runs = stepRuns(rawJob).join("\n");
+    if (/\[\s*(?:skip ci|ci skip)\s*\]/i.test(runs) || /\bgit\s+push\b/.test(runs)) {
+      violations.push(`job ${jobName} must not push commits or use [skip ci]`);
     }
   }
 
@@ -142,14 +164,29 @@ export function verifyCheckWorkflow(yamlText: WorkflowYaml): CheckWorkflowVerdic
     violations.push("plan job must invoke tooling/ci/select-affected.ts");
   }
 
+  const planUses = isRecord(jobs.plan) ? stepUses(jobs.plan) : [];
+  if (!planUses.some((u) => u.startsWith("actions/cache/restore@"))) {
+    violations.push("plan job must restore test timings via actions/cache/restore");
+  }
+
   const unitRuns = isRecord(jobs.unit) ? stepRuns(jobs.unit).join("\n") : "";
-  if (!unitRuns.includes("tooling/ci/shard-tests.ts --run --pool unit")) {
-    violations.push("unit job must run sharded unit pool via tooling/ci/shard-tests.ts");
+  if (
+    !unitRuns.includes("tooling/ci/shard-tests.ts --run --pool unit") ||
+    !unitRuns.includes('--timings "$RUNNER_TEMP/test-plan/test-timings.json"')
+  ) {
+    violations.push(
+      "unit job must run sharded unit pool via tooling/ci/shard-tests.ts with plan timings",
+    );
   }
 
   const dbTestRuns = isRecord(jobs["db-test"]) ? stepRuns(jobs["db-test"]).join("\n") : "";
-  if (!dbTestRuns.includes("tooling/ci/shard-tests.ts --run --pool db")) {
-    violations.push("db-test job must run sharded db pool via tooling/ci/shard-tests.ts");
+  if (
+    !dbTestRuns.includes("tooling/ci/shard-tests.ts --run --pool db") ||
+    !dbTestRuns.includes('--timings "$RUNNER_TEMP/test-plan/test-timings.json"')
+  ) {
+    violations.push(
+      "db-test job must run sharded db pool via tooling/ci/shard-tests.ts with plan timings",
+    );
   }
 
   const dbIntegrityRuns = isRecord(jobs["db-integrity"])
@@ -157,6 +194,16 @@ export function verifyCheckWorkflow(yamlText: WorkflowYaml): CheckWorkflowVerdic
     : "";
   if (!dbIntegrityRuns.includes("bun tooling/pg-tap.ts")) {
     violations.push("db-integrity job must run pgTAP");
+  }
+
+  const updateTimings = isRecord(jobs["update-timings"]) ? jobs["update-timings"] : undefined;
+  if (!updateTimings) {
+    violations.push("missing required update-timings job");
+  } else {
+    const uses = stepUses(updateTimings);
+    if (!uses.some((u) => u.startsWith("actions/cache/save@"))) {
+      violations.push("update-timings job must store timings via actions/cache/save");
+    }
   }
 
   const staticJob = isRecord(jobs.static) ? jobs.static : undefined;

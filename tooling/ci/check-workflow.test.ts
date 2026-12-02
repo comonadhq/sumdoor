@@ -58,5 +58,14 @@ describe("check.yml parallel workflow contract", () => {
       ok: false,
       violations: ["job static must not set continue-on-error"],
     });
+
+    const withSkipCiPush = real.replace(
+      '          bun tooling/ci/shard-tests.ts --merge-reports "$RUNNER_TEMP/shard-reports" --timings .cache/ci/test-timings.json --write',
+      '          git commit -m "ci(timings): update [skip ci]"\n          git push origin HEAD:main',
+    );
+    expect(verifyCheckWorkflow(withSkipCiPush)).toEqual({
+      ok: false,
+      violations: ["job update-timings must not push commits or use [skip ci]"],
+    });
   });
 });
