@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import {
   type BudgetConfig,
   evaluateRunBudgets,
+  mergeAttemptJobs,
   normalizeJobKey,
   type ObservedJob,
   parseBudgetConfig,
@@ -176,6 +177,32 @@ describe("CI duration budgets", () => {
 
     const emptyRun = evaluateRunBudgets({ config, mode: "full", jobs: [] });
     expect(emptyRun.kind).toBe("fail");
+
+    const merged = mergeAttemptJobs([
+      measuredFullRunJobs(),
+      [
+        {
+          name: "unit (1)",
+          status: "completed",
+          conclusion: "success",
+          durationSeconds: 130,
+          steps: [{ name: "unit test shard", conclusion: "success", durationSeconds: 25 }],
+        },
+        {
+          name: "budget-check",
+          status: "in_progress",
+          conclusion: null,
+          durationSeconds: 0,
+          steps: [],
+        },
+      ],
+    ]);
+    const partialRerun = evaluateRunBudgets({ config, mode: "full", jobs: merged });
+    expect(partialRerun.kind).toBe("fail");
+    if (partialRerun.kind === "fail") {
+      expect(partialRerun.checkedJobs.some((job) => job.name === "static")).toBe(true);
+      expect(partialRerun.violations).toContain("job unit (1) took 130.0s, exceeding 120s budget");
+    }
   });
 
   test("[control:CI-BUDGET-WORKFLOW] parses GitHub jobs API timestamps and verifies check.yml wires budget-check into check", () => {

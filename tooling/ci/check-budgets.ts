@@ -264,10 +264,22 @@ function parseArg(args: readonly string[], flag: string): string | undefined {
   return args[index + 1];
 }
 
-async function fetchRunJobs(
+export function mergeAttemptJobs(
+  attempts: readonly (readonly ObservedJob[])[],
+): readonly ObservedJob[] {
+  const latestByName = new Map<string, ObservedJob>();
+  for (const jobs of attempts) {
+    for (const job of jobs) {
+      latestByName.set(job.name, job);
+    }
+  }
+  return [...latestByName.values()];
+}
+
+async function fetchAttemptJobs(
   repo: string,
   runId: string,
-  attempt: string,
+  attempt: number,
   token: string,
 ): Promise<readonly ObservedJob[]> {
   const allJobs: ObservedJob[] = [];
@@ -289,6 +301,23 @@ async function fetchRunJobs(
     if (pageJobs.length < 100) break;
   }
   return allJobs;
+}
+
+async function fetchRunJobs(
+  repo: string,
+  runId: string,
+  attempt: string,
+  token: string,
+): Promise<readonly ObservedJob[]> {
+  const maxAttempt = Number.parseInt(attempt, 10);
+  if (!Number.isInteger(maxAttempt) || maxAttempt < 1) {
+    throw new Error(`Invalid attempt number: ${attempt}`);
+  }
+  const attempts: (readonly ObservedJob[])[] = [];
+  for (let current = 1; current <= maxAttempt; current += 1) {
+    attempts.push(await fetchAttemptJobs(repo, runId, current, token));
+  }
+  return mergeAttemptJobs(attempts);
 }
 
 function formatSummaryMarkdown(verdict: BudgetEvaluationVerdict, mode: string): string {
