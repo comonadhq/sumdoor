@@ -18,6 +18,7 @@
     "packages/tsconfig/**",
     "packages/supabase/**",
     "packages/db/drizzle.config.ts",
+    "packages/db/src/schema/**",
     ".github/**",
     ".astack/**",
     "formal/**",

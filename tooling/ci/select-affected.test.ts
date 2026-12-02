@@ -82,6 +82,7 @@ describe("affected test selection", () => {
       "bun.lock",
       "package.json",
       "packages/supabase/supabase/migrations/20261201_x.sql",
+      "packages/db/src/schema/accounts.ts",
       ".github/workflows/check.yml",
       "tooling/ci/select-affected.ts",
     ]) {
