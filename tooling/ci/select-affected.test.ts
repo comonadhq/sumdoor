@@ -7,6 +7,8 @@ import {
   buildTestPlan,
   DEFAULT_FULL_RUN_INPUTS_PATH,
   parseFullRunInputs,
+  parseNameStatusZ,
+  parsePorcelainStatusZ,
   REPO_INVARIANT_TESTS,
   selectAffectedTests,
 } from "./select-affected";
@@ -162,6 +164,56 @@ describe("affected test selection", () => {
       workspacePackages: WORKSPACES,
     });
     expect(docsOnly).toEqual({
+      mode: "affected",
+      reason: expect.any(String),
+      unitFiles: [...FIXTURE_INVARIANTS].sort(),
+      dbFiles: [],
+      runDbIntegrity: false,
+    });
+  });
+
+  test("falls back to full suite when source or test files are deleted, and keeps affected mode for deleted docs", () => {
+    const parsedDiff = parseNameStatusZ(
+      "D\0packages/health/src/deleted.ts\0M\0packages/cache/src/lru.ts\0",
+    );
+    expect(parsedDiff).toEqual({
+      changedFiles: ["packages/cache/src/lru.ts"],
+      deletedFiles: ["packages/health/src/deleted.ts"],
+    });
+
+    const parsedStatus = parsePorcelainStatusZ(
+      "R  packages/health/src/new.ts\0packages/health/src/old.ts\0 D docs/old.md\0",
+    );
+    expect(parsedStatus).toEqual({
+      changedFiles: ["packages/health/src/new.ts"],
+      deletedFiles: ["packages/health/src/old.ts", "docs/old.md"],
+    });
+
+    const deletedSource = selectAffectedTests({
+      event: "pull_request",
+      changedFiles: parsedDiff.changedFiles,
+      deletedFiles: parsedDiff.deletedFiles,
+      allTestFiles: ALL_TESTS,
+      fullRunGlobs: FULL_GLOBS,
+      reverseGraph: GRAPH,
+      workspacePackages: WORKSPACES,
+    });
+    expect(deletedSource.mode).toBe("full");
+    if (deletedSource.mode === "full") {
+      expect(deletedSource.runDbIntegrity).toBe(true);
+      expect(deletedSource.reason).toContain("packages/health/src/deleted.ts");
+    }
+
+    const deletedDoc = selectAffectedTests({
+      event: "pull_request",
+      changedFiles: [],
+      deletedFiles: ["docs/old.md"],
+      allTestFiles: ALL_TESTS,
+      fullRunGlobs: FULL_GLOBS,
+      reverseGraph: GRAPH,
+      workspacePackages: WORKSPACES,
+    });
+    expect(deletedDoc).toEqual({
       mode: "affected",
       reason: expect.any(String),
       unitFiles: [...FIXTURE_INVARIANTS].sort(),

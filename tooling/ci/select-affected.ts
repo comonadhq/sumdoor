@@ -21,6 +21,7 @@ export interface WorkspacePackageInfo {
 export interface SelectionInput {
   readonly event: string;
   readonly changedFiles: readonly string[];
+  readonly deletedFiles?: readonly string[];
   readonly allTestFiles: readonly string[];
   readonly fullRunGlobs: readonly string[];
   readonly reverseGraph: ReadonlyMap<string, ReadonlySet<string>>;
@@ -325,7 +326,10 @@ export function selectAffectedTests(input: SelectionInput): SelectionVerdict {
     };
   }
 
-  if (input.changedFiles.length === 0) {
+  const deletedSet = new Set(input.deletedFiles ?? []);
+  const allTouched = [...new Set([...input.changedFiles, ...deletedSet])];
+
+  if (allTouched.length === 0) {
     return {
       mode: "full",
       reason: "no changed files reported; failing safe to full suite",
@@ -339,7 +343,7 @@ export function selectAffectedTests(input: SelectionInput): SelectionVerdict {
     pattern,
     glob: new Bun.Glob(pattern),
   }));
-  for (const file of input.changedFiles) {
+  for (const file of allTouched) {
     const hit = compiledGlobs.find((entry) => entry.glob.match(file));
     if (hit !== undefined) {
       return {
@@ -352,11 +356,27 @@ export function selectAffectedTests(input: SelectionInput): SelectionVerdict {
     }
   }
 
+  const deletedSources = [...deletedSet].filter(isSourceFile).sort();
+  if (deletedSources.length > 0) {
+    return {
+      mode: "full",
+      reason: `deleted source files cannot be resolved in reverse graph; failing safe to full suite: ${deletedSources.join(", ")}`,
+      unitFiles: allUnit,
+      dbFiles: allDb,
+      runDbIntegrity: true,
+    };
+  }
+
   const allTestSet = new Set(input.allTestFiles);
   const selected = new Set<string>();
   const uncoveredSources: string[] = [];
+  const activeChanged = input.changedFiles.filter((file) => !deletedSet.has(file));
 
-  for (const changed of input.changedFiles) {
+  for (const deleted of deletedSet) {
+    addNonImportAffectedTests(deleted, allTestSet, selected);
+  }
+
+  for (const changed of activeChanged) {
     const reachedForFile = new Set<string>();
     const visited = new Set<string>([changed]);
     const queue: string[] = [changed];
@@ -392,7 +412,7 @@ export function selectAffectedTests(input: SelectionInput): SelectionVerdict {
     };
   }
 
-  addInvariantTests(input.changedFiles, allTestSet, selected);
+  addInvariantTests(allTouched, allTestSet, selected);
 
   const unitFiles = [...selected].filter((file) => classifyPool(file) === "unit").sort();
   const dbFiles = [...selected].filter((file) => classifyPool(file) === "db").sort();
@@ -400,7 +420,7 @@ export function selectAffectedTests(input: SelectionInput): SelectionVerdict {
 
   return {
     mode: "affected",
-    reason: `selected ${unitFiles.length} unit and ${dbFiles.length} db tests for ${input.changedFiles.length} changed files`,
+    reason: `selected ${unitFiles.length} unit and ${dbFiles.length} db tests for ${allTouched.length} changed files`,
     unitFiles,
     dbFiles,
     runDbIntegrity,
@@ -482,14 +502,65 @@ function discoverTrackedFiles(root: string): string[] {
     .filter(Boolean);
 }
 
-function gitChangedFiles(root: string, ref: string): string[] {
-  return execFileSync("git", ["diff", "--name-only", "--no-renames", "-z", `${ref}...HEAD`], {
-    cwd: root,
-    encoding: "utf8",
-    env: gitEnv(),
-  })
-    .split("\0")
-    .filter((p) => p.length > 0);
+export interface DiffChanges {
+  readonly changedFiles: readonly string[];
+  readonly deletedFiles: readonly string[];
+}
+
+export function parseNameStatusZ(raw: string): DiffChanges {
+  const tokens = raw.split("\0");
+  const changedFiles: string[] = [];
+  const deletedFiles: string[] = [];
+  for (let i = 0; i + 1 < tokens.length; i += 2) {
+    const status = tokens[i] ?? "";
+    const path = tokens[i + 1] ?? "";
+    if (status.length === 0 || path.length === 0) continue;
+    if (status.startsWith("D")) {
+      deletedFiles.push(path);
+    } else {
+      changedFiles.push(path);
+    }
+  }
+  return { changedFiles, deletedFiles };
+}
+
+export function parsePorcelainStatusZ(raw: string): DiffChanges {
+  const tokens = raw.split("\0");
+  const changedFiles: string[] = [];
+  const deletedFiles: string[] = [];
+  for (let i = 0; i < tokens.length; i += 1) {
+    const entry = tokens[i] ?? "";
+    if (entry.length < 4) continue;
+    const x = entry[0] ?? " ";
+    const y = entry[1] ?? " ";
+    const path = entry.slice(3);
+    if (x === "R" || x === "C") {
+      const oldPath = tokens[i + 1] ?? "";
+      i += 1;
+      if (x === "R" && oldPath.length > 0) deletedFiles.push(oldPath);
+      if (path.length > 0) changedFiles.push(path);
+      continue;
+    }
+    if (x === "D" || y === "D") {
+      deletedFiles.push(path);
+    } else {
+      changedFiles.push(path);
+    }
+  }
+  return { changedFiles, deletedFiles };
+}
+
+function gitChangedFiles(root: string, ref: string): DiffChanges {
+  const raw = execFileSync(
+    "git",
+    ["diff", "--name-status", "--no-renames", "-z", `${ref}...HEAD`],
+    {
+      cwd: root,
+      encoding: "utf8",
+      env: gitEnv(),
+    },
+  );
+  return parseNameStatusZ(raw);
 }
 
 function parseFlag(args: readonly string[], name: string): string | undefined {
@@ -530,29 +601,29 @@ if (import.meta.main) {
   const workspacePackages = discoverWorkspacePackages(ROOT);
 
   let changedFiles: string[] = [];
+  let deletedFiles: string[] = [];
   if (localBase !== undefined || runLocal) {
     const base = localBase ?? "origin/main";
-    const committed = execFileSync(
-      "git",
-      ["diff", "--name-only", "--no-renames", `${base}...HEAD`],
-      {
+    const committed = gitChangedFiles(ROOT, base);
+    const working = parsePorcelainStatusZ(
+      execFileSync("git", ["status", "--porcelain=v1", "-z"], {
         cwd: ROOT,
         encoding: "utf8",
         env: gitEnv(),
-      },
-    )
-      .split("\n")
-      .map((l) => l.trim())
-      .filter(Boolean);
-    const working = execFileSync("git", ["status", "--porcelain"], {
-      cwd: ROOT,
-      encoding: "utf8",
-      env: gitEnv(),
-    })
-      .split("\n")
-      .map((l) => l.slice(3).trim())
-      .filter(Boolean);
-    changedFiles = [...new Set([...committed, ...working])].sort();
+      }),
+    );
+    const changedSet = new Set(committed.changedFiles);
+    const deletedSet = new Set(committed.deletedFiles);
+    for (const file of working.changedFiles) {
+      deletedSet.delete(file);
+      changedSet.add(file);
+    }
+    for (const file of working.deletedFiles) {
+      changedSet.delete(file);
+      deletedSet.add(file);
+    }
+    changedFiles = [...changedSet].sort();
+    deletedFiles = [...deletedSet].sort();
   } else if (event === "pull_request") {
     const parents =
       execFileSync("git", ["rev-list", "--parents", "-n", "1", "HEAD"], {
@@ -567,7 +638,9 @@ if (import.meta.main) {
       console.error(`select-affected: ${ref.reason}`);
       process.exit(1);
     }
-    changedFiles = gitChangedFiles(ROOT, ref.ref);
+    const diff = gitChangedFiles(ROOT, ref.ref);
+    changedFiles = [...diff.changedFiles];
+    deletedFiles = [...diff.deletedFiles];
   }
 
   const reverseGraph =
@@ -582,6 +655,7 @@ if (import.meta.main) {
   const verdict = selectAffectedTests({
     event,
     changedFiles,
+    deletedFiles,
     allTestFiles,
     fullRunGlobs: fullRunConfig.globs,
     reverseGraph,
