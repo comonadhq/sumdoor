@@ -30,6 +30,7 @@ import {
   parseJsonc,
   parseLockfile,
   parseSpdx,
+  platformOnlyKeys,
   POLICY,
   type Policy,
   refusedMarker,
@@ -69,16 +70,15 @@ describe("the real tree", () => {
         .map((e) => `${e.name}@${e.version}`),
     );
     const id = (entry: LockEntry) => `${entry.name}@${entry.version}`;
-    const installsOnNoPlatform = (entry: LockEntry) =>
-      entry.meta.os === "none" || entry.meta.cpu === "none";
-    const unbundled = new Set(entries.filter((entry) => !isBundled(entry.meta)).map(id));
+    const behindPlatform = platformOnlyKeys(lock);
+    const notInstalled = (entry: LockEntry) =>
+      entry.meta.os === "none" ||
+      entry.meta.cpu === "none" ||
+      isBundled(entry.meta) ||
+      behindPlatform.has(entry.key);
+    const installedOnDisk = new Set(entries.filter((entry) => !notInstalled(entry)).map(id));
     const fromTarballs = new Set(
-      entries
-        .filter(
-          (entry) =>
-            installsOnNoPlatform(entry) || (isBundled(entry.meta) && !unbundled.has(id(entry))),
-        )
-        .map(id),
+      entries.filter((entry) => notInstalled(entry) && !installedOnDisk.has(id(entry))).map(id),
     );
     expect(fromTarballs.size).toBeGreaterThan(0);
     const proc = Bun.spawnSync(
@@ -1034,5 +1034,36 @@ describe("the shipped walk (NOTICE.md §2.2)", () => {
     const lgpl = await check({ packages: [{ name: "sharp", license: "LGPL-3.0-only" }] });
     expect(lgpl.output).toContain("FAIL sharp@1.0.0: LGPL-3.0-only");
     expect(lgpl.code).toBe(1);
+  });
+
+  test("platformOnlyKeys identifies dependencies reachable only behind cpu:none entries and leaves normal dependencies out", () => {
+    const sample = parseLockfile(
+      JSON.stringify({
+        lockfileVersion: 1,
+        workspaces: {
+          "": {
+            name: "fixture-root",
+            devDependencies: { "shared-dep": "1.0.0", "wasm-binding": "1.0.0" },
+          },
+        },
+        packages: {
+          "shared-dep": ["shared-dep@1.0.0", "", {}, "sha512-aaa"],
+          "wasm-binding": [
+            "wasm-binding@1.0.0",
+            "",
+            { cpu: "none", dependencies: { "wasm-only": "1.0.0", "shared-dep": "1.0.0" } },
+            "sha512-bbb",
+          ],
+          "wasm-only": [
+            "wasm-only@1.0.0",
+            "",
+            { dependencies: { "wasm-deep": "1.0.0" } },
+            "sha512-ccc",
+          ],
+          "wasm-deep": ["wasm-deep@1.0.0", "", {}, "sha512-ddd"],
+        },
+      }),
+    );
+    expect([...platformOnlyKeys(sample)].sort()).toEqual(["wasm-deep", "wasm-only"]);
   });
 });

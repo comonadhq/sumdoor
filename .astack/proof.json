@@ -192,8 +192,8 @@
     "deletionTest": "Deleting checkLintConfig or verifyHooksConfig lets Biome leftovers return, lets apps/jobs drop no-console, or lets Lefthook pre-commit skip React Doctor or oxlint.",
     "alternatives": [
       {
-        "name": "Install react-doctor in package.json devDependencies",
-        "rejectedBecause": "react-doctor@0.9.23 uses a Modified MIT licence with SaaS and AI-training clauses outside ADR 0001 D4's bun.lock allowlist; invoking it pinned via bunx in lefthook.yml keeps bun.lock compliant."
+        "name": "Invoke react-doctor through bunx outside bun.lock",
+        "rejectedBecause": "Running an unlocked tool through bunx bypasses ADR 0001 D4's automated licence audit; declaring react-doctor@0.9.23 in root devDependencies with owner-approved dev-only EXCEPTIONS rows in tooling/licenses.ts keeps every hook dependency lockfile-pinned and audited."
       },
       {
         "name": "Keep Biome 2.5.15 alongside bun fmt",

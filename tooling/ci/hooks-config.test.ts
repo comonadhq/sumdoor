@@ -40,6 +40,7 @@ function parseJobs(value: unknown): LefthookJob[] {
 function readRepoHooksConfig(): HooksConfigInput {
   const pkg: unknown = JSON.parse(readFileSync(join(REPO_ROOT, "package.json"), "utf8"));
   const scripts = isRecord(pkg) && isRecord(pkg.scripts) ? pkg.scripts : {};
+  const devDeps = isRecord(pkg) && isRecord(pkg.devDependencies) ? pkg.devDependencies : {};
   const prepareScript = typeof scripts.prepare === "string" ? scripts.prepare : undefined;
 
   const lefthookPath = join(REPO_ROOT, "lefthook.yml");
@@ -65,6 +66,7 @@ function readRepoHooksConfig(): HooksConfigInput {
 
   return {
     prepareScript,
+    hasReactDoctorDep: typeof devDeps["react-doctor"] === "string",
     lefthookExists,
     preCommitPiped: preCommit.piped === true,
     preCommitJobs: parseJobs(preCommit.jobs),
@@ -88,6 +90,8 @@ describe("verifyHooksConfig", () => {
     expect(verifyHooksConfig({ ...base, preCommitPiped: false }).kind).toBe("invalid");
     expect(verifyHooksConfig({ ...base, prePushExecutable: false }).kind).toBe("invalid");
 
+    expect(verifyHooksConfig({ ...base, hasReactDoctorDep: false }).kind).toBe("invalid");
+
     const withoutDoctor = verifyHooksConfig({
       ...base,
       preCommitJobs: base.preCommitJobs.filter((job) => !job.run.includes("react-doctor")),
@@ -95,9 +99,22 @@ describe("verifyHooksConfig", () => {
     expect(withoutDoctor.kind).toBe("invalid");
     if (withoutDoctor.kind === "invalid") {
       expect(withoutDoctor.violations).toContain(
-        "lefthook.yml pre-commit must include a react-doctor job for apps/dashboard",
+        "lefthook.yml pre-commit must include a local react-doctor job for apps/dashboard",
       );
     }
+
+    const unpinnedBunxDoctor = verifyHooksConfig({
+      ...base,
+      preCommitJobs: base.preCommitJobs.map((job) =>
+        job.run.includes("react-doctor")
+          ? {
+              ...job,
+              run: job.run.replace("./node_modules/.bin/react-doctor", "bunx react-doctor@0.9.23"),
+            }
+          : job,
+      ),
+    });
+    expect(unpinnedBunxDoctor.kind).toBe("invalid");
 
     const withoutStdin = verifyHooksConfig({
       ...base,

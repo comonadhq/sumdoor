@@ -8,6 +8,7 @@ export interface LefthookJob {
 
 export interface HooksConfigInput {
   readonly prepareScript: string | undefined;
+  readonly hasReactDoctorDep: boolean;
   readonly lefthookExists: boolean;
   readonly preCommitPiped: boolean;
   readonly preCommitJobs: readonly LefthookJob[];
@@ -71,15 +72,25 @@ export function verifyHooksConfig(input: HooksConfigInput): HooksConfigVerdict {
       violations.push("oxlint pre-commit job must run oxlint --deny-warnings on {staged_files}");
     }
 
+    if (!input.hasReactDoctorDep) {
+      violations.push(
+        "root package.json devDependencies must declare react-doctor so bun.lock and licenses.ts audit it",
+      );
+    }
+
     for (const workspace of REACT_WORKSPACES) {
       const doctorJob = input.preCommitJobs.find(
         (job) =>
-          job.run.includes("react-doctor@") &&
+          job.run.includes("./node_modules/.bin/react-doctor") &&
+          !job.run.includes("bunx") &&
+          !job.run.includes("npx") &&
           job.run.includes(workspace) &&
           job.glob === `${workspace}/src/**/*.{ts,tsx}`,
       );
       if (doctorJob === undefined) {
-        violations.push(`lefthook.yml pre-commit must include a react-doctor job for ${workspace}`);
+        violations.push(
+          `lefthook.yml pre-commit must include a local react-doctor job for ${workspace}`,
+        );
       } else {
         for (const flag of [
           "--staged",
