@@ -1,50 +1,50 @@
 {
   "version": 1,
-  "change": "S0 affected-only pull request test selection with fail-safe guards",
-  "base": "f894748acf3d706864e5b7d02334c26cecc700a0",
+  "change": "S0 single-pass Biome lint switch with full rule and nested-config parity",
+  "base": "f439de9a8bb62500aa63128338ef7339e9820dbb",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "CI-AFFECTED-GUARD",
-      "modelRefs": ["ProtectedEventsRunFull", "UncoveredSourceNeverPasses"]
+      "obligation": "CI-TOOL-SINGLE-PASS",
+      "modelRefs": ["SinglePassPreservesRules", "WarningsDenied"]
     },
     {
-      "path": ".github/workflows/check.yml",
-      "obligation": "CI-AFFECTED-FULL",
-      "modelRefs": ["ProtectedEventsRunFull", "UncoveredSourceNeverPasses"]
+      "path": "package.json",
+      "obligation": "CI-TOOL-SINGLE-PASS",
+      "modelRefs": ["SinglePassPreservesRules", "WarningsDenied"]
     },
     {
-      "path": "formal/ci-affected/*",
-      "obligation": "CI-AFFECTED-GUARD",
-      "modelRefs": ["ProtectedEventsRunFull", "UncoveredSourceNeverPasses"]
+      "path": "formal/ci-tooling/*",
+      "obligation": "CI-TOOL-PARITY",
+      "modelRefs": ["SinglePassPreservesRules", "WarningsDenied"]
     },
     {
       "path": "tooling/ci/*",
-      "obligation": "CI-AFFECTED-GRAPH",
-      "modelRefs": ["ProtectedEventsRunFull", "UncoveredSourceNeverPasses"]
+      "obligation": "CI-TOOL-PARITY",
+      "modelRefs": ["SinglePassPreservesRules", "WarningsDenied"]
     },
     {
-      "path": "AGENTS.md",
-      "obligation": "CI-AFFECTED-GRAPH",
-      "modelRefs": ["ProtectedEventsRunFull", "UncoveredSourceNeverPasses"]
+      "path": "docs/ci/tooling-evaluation.md",
+      "obligation": "CI-TOOL-SINGLE-PASS",
+      "modelRefs": ["SinglePassPreservesRules", "WarningsDenied"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "CI-AFFECTED-GUARD",
-      "modelRefs": ["ProtectedEventsRunFull", "UncoveredSourceNeverPasses"]
+      "obligation": "CI-TOOL-PARITY",
+      "modelRefs": ["SinglePassPreservesRules", "WarningsDenied"]
     }
   ],
   "domain": {
     "context": "Programme gates",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/ci/select-affected.ts",
-      "symbol": "selectAffectedTests"
+      "path": "tooling/ci/lint-parity.ts",
+      "symbol": "checkLintConfig"
     },
     "terms": ["Gate run"],
     "invariants": [
-      { "name": "ProtectedEventsRunFull", "modelRef": "ProtectedEventsRunFull" },
-      { "name": "UncoveredSourceNeverPasses", "modelRef": "UncoveredSourceNeverPasses" }
+      { "name": "SinglePassPreservesRules", "modelRef": "SinglePassPreservesRules" },
+      { "name": "WarningsDenied", "modelRef": "WarningsDenied" }
     ],
     "adrs": [
       {
@@ -53,8 +53,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/ci-affected/spec-drift.json",
-      "criteria": ["CI-AFFECTED-FULL", "CI-AFFECTED-GRAPH", "CI-AFFECTED-GUARD"]
+      "matrix": "formal/ci-tooling/spec-drift.json",
+      "criteria": ["CI-TOOL-SINGLE-PASS", "CI-TOOL-STRICT-WARNINGS", "CI-TOOL-PARITY"]
     }
   },
   "category": {
@@ -63,145 +63,131 @@
     },
     "objects": [
       {
-        "name": "SelectionInput",
+        "name": "LintConfigInput",
         "link": {
-          "path": "tooling/ci/select-affected.ts",
-          "symbol": "SelectionInput"
+          "path": "tooling/ci/lint-parity.ts",
+          "symbol": "LintConfigInput"
         }
       },
       {
-        "name": "SelectionVerdict",
+        "name": "LintConfigVerdict",
         "link": {
-          "path": "tooling/ci/select-affected.ts",
-          "symbol": "SelectionVerdict"
+          "path": "tooling/ci/lint-parity.ts",
+          "symbol": "LintConfigVerdict"
         }
       }
     ],
     "arrows": [
       {
-        "name": "selectAffectedTests",
-        "from": "SelectionInput",
-        "to": "SelectionVerdict",
+        "name": "checkLintConfig",
+        "from": "LintConfigInput",
+        "to": "LintConfigVerdict",
         "link": {
-          "path": "tooling/ci/select-affected.ts",
-          "symbol": "selectAffectedTests"
+          "path": "tooling/ci/lint-parity.ts",
+          "symbol": "checkLintConfig"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Exact structural equality on SelectionVerdict and sorted selected or uncovered file paths.",
+    "equality": "Exact structural equality on LintConfigVerdict and ordered violation strings.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The pure affected test selector declares no custom composition, functor, or monad."
+        "reason": "The pure lint config checker declares no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The pure affected test selector declares no custom composition, functor, or monad."
+        "reason": "The pure lint config checker declares no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The pure affected test selector declares no custom composition, functor, or monad."
+        "reason": "The pure lint config checker declares no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The pure affected test selector declares no custom composition, functor, or monad."
+        "reason": "The pure lint config checker declares no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The pure affected test selector declares no custom composition, functor, or monad."
+        "reason": "The pure lint config checker declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The pure affected test selector declares no custom composition, functor, or monad."
+        "reason": "The pure lint config checker declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The pure affected test selector declares no custom composition, functor, or monad."
+        "reason": "The pure lint config checker declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The pure affected test selector declares no custom composition, functor, or monad."
+        "reason": "The pure lint config checker declares no custom composition, functor, or monad."
       }
     ],
-    "typedWitness": "tooling/ci/select-affected.test.ts"
+    "typedWitness": "tooling/ci/lint-parity.test.ts"
   },
   "abstraction": {
-    "hides": "Import graph traversal, full-run input matching, and fail-closed zero-test detection behind selectAffectedTests.",
+    "hides": "Root lint command validation, nested Biome config verification, and per-package linter parity checks behind checkLintConfig.",
     "callersKnow": [
-      "selectAffectedTests always returns full mode for merge_group, push, and full-run-inputs changes, and returns error mode whenever a changed source file selects zero tests."
+      "checkLintConfig admits only a single-pass root Biome command with warnings denied, nested apps/jobs noConsole active, and no non-Biome package lint script."
     ],
-    "deletionTest": "Deleting selectAffectedTests or its uncovered-source guard lets an untested source change pass pull request checks with zero tests executed.",
+    "deletionTest": "Deleting checkLintConfig allows reverting to multi-process turbo lint or dropping --error-on-warnings or nested apps/jobs rules unnoticed.",
     "alternatives": [
       {
-        "name": "Package-level turbo --affected only without zero-test source guard",
-        "rejectedBecause": "Package-level selection misses fine-grained import paths and silently passes when a new source file is added without any test."
+        "name": "Keep turbo lint --force running Biome 19 times per check",
+        "rejectedBecause": "Running 18 redundant package Biome processes after //#lint:root wastes 3-4 seconds on every CI static run without checking any extra rule."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/ci/select-affected.ts",
-          "symbol": "selectAffectedTests"
+          "path": "tooling/ci/lint-parity.ts",
+          "symbol": "checkLintConfig"
         },
-        "modelAction": "RunProtectedEvent"
+        "modelAction": "AdmitValidConfig"
       },
       {
         "concrete": {
-          "path": "tooling/ci/select-affected.ts",
-          "symbol": "selectAffectedTests"
+          "path": "tooling/ci/lint-parity.ts",
+          "symbol": "checkLintConfig"
         },
-        "modelAction": "RunFullInputPr"
-      },
-      {
-        "concrete": {
-          "path": "tooling/ci/select-affected.ts",
-          "symbol": "selectAffectedTests"
-        },
-        "modelAction": "RunAffectedPr"
-      },
-      {
-        "concrete": {
-          "path": "tooling/ci/select-affected.ts",
-          "symbol": "selectAffectedTests"
-        },
-        "modelAction": "RejectUncoveredSourcePr"
+        "modelAction": "RejectRelaxedOrNonBiome"
       }
     ],
     "omitted": [
-      "Live pull request savings and deliberate-miss red CI runs are verified on GitHub Actions."
+      "Live Biome binary execution across nested configs and CI step timings are verified by tooling/ci/lint-parity.test.ts and GitHub Actions runs."
     ]
   },
   "model": {
-    "module": "formal/ci-affected/AffectedSelection.tla",
-    "config": "formal/ci-affected/AffectedSelection.cfg",
+    "module": "formal/ci-tooling/ToolingParity.tla",
+    "config": "formal/ci-tooling/ToolingParity.cfg",
     "dependencies": [],
-    "bounds": ["Three workflow events, two input/coverage booleans, and three selection modes."],
+    "bounds": ["Four boolean lint-parity predicates and one admission boolean."],
     "fairness": [],
-    "invariants": ["TypeOK", "ProtectedEventsRunFull", "UncoveredSourceNeverPasses"],
+    "invariants": ["TypeOK", "SinglePassPreservesRules", "WarningsDenied"],
     "properties": []
   },
   "negative": {
-    "file": "formal/ci-affected/AffectedSelection.tla",
-    "action": "RejectUncoveredSourcePr",
-    "original": "  /\\ mode' = \"error\"",
-    "replacement": "  /\\ mode' = \"affected\"",
-    "defect": "Allowing an uncovered source change to succeed in affected mode violates UncoveredSourceNeverPasses.",
+    "file": "formal/ci-tooling/ToolingParity.tla",
+    "action": "RejectRelaxedOrNonBiome",
+    "original": "  /\\ admitted' = FALSE",
+    "replacement": "  /\\ admitted' = TRUE",
+    "defect": "Admitting a relaxed or non-Biome lint configuration violates SinglePassPreservesRules and WarningsDenied.",
     "expect": {
       "kind": "invariant",
-      "name": "UncoveredSourceNeverPasses"
+      "name": "SinglePassPreservesRules"
     }
   },
   "limits": [
-    "Finite model checks event and guard invariants; live import graph resolution and CI execution are verified by unit tests and GitHub Actions runs."
+    "Finite model checks config parity admission invariants; live Biome CLI rule enforcement and CI step latency are verified by tests and GitHub Actions."
   ]
 }

@@ -64,7 +64,7 @@
     "build": "turbo build --continue=dependencies-successful",
     "storybook:build": "bun --filter @sumdoor/ui storybook:build",
     "typecheck": "turbo typecheck --continue=dependencies-successful",
-    "lint": "turbo lint --force --continue=dependencies-successful",
+    "lint": "biome check --error-on-warnings .",
     "lint:root": "biome check --error-on-warnings .",
     "format": "biome format --write .",
     "test": "bun tooling/gates.ts \"turbo test=turbo test --continue=dependencies-successful\" \"pgTAP=bun tooling/pg-tap.ts\"",
