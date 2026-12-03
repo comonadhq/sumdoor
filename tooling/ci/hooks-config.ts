@@ -141,6 +141,11 @@ export function verifyHooksConfig(input: HooksConfigInput): HooksConfigVerdict {
     if (!input.prePushScript.includes(ZERO_SHA)) {
       violations.push("tooling/ci/pre-push.sh must skip delete-only branch pushes");
     }
+    if (!input.prePushScript.includes("tooling/ci/check-commit-messages.ts")) {
+      violations.push(
+        "tooling/ci/pre-push.sh must check pushed commits via tooling/ci/check-commit-messages.ts",
+      );
+    }
   }
 
   if (!input.checkWorkflowYaml.includes("bun run lint")) {

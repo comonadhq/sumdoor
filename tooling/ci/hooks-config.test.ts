@@ -168,7 +168,7 @@ describe("[control:CI-HOOKS-RUNTIME] live lefthook and pre-push execution", () =
 
     try {
       expect(git("init", "-q", "-b", "main").status).toBe(0);
-      writeFileSync(join(sandbox, ".gitignore"), "node_modules/\n");
+      writeFileSync(join(sandbox, ".gitignore"), "node_modules/\n.turbo/\n");
       copyFileSync(join(REPO_ROOT, "bunfig.toml"), join(sandbox, "bunfig.toml"));
       copyFileSync(join(REPO_ROOT, ".prettierignore"), join(sandbox, ".prettierignore"));
       copyFileSync(join(REPO_ROOT, ".oxlintrc.json"), join(sandbox, ".oxlintrc.json"));
@@ -220,12 +220,16 @@ describe("[control:CI-HOOKS-RUNTIME] live lefthook and pre-push execution", () =
 
     try {
       expect(git("init", "-q", "-b", "main").status).toBe(0);
-      writeFileSync(join(sandbox, ".gitignore"), "node_modules/\n");
+      writeFileSync(join(sandbox, ".gitignore"), "node_modules/\n.turbo/\n");
       mkdirSync(join(sandbox, "tooling/ci"), { recursive: true });
       mkdirSync(join(sandbox, "packages/sample"), { recursive: true });
       copyFileSync(
         join(REPO_ROOT, "tooling/ci/pre-push.sh"),
         join(sandbox, "tooling/ci/pre-push.sh"),
+      );
+      copyFileSync(
+        join(REPO_ROOT, "tooling/ci/check-commit-messages.ts"),
+        join(sandbox, "tooling/ci/check-commit-messages.ts"),
       );
       chmodSync(join(sandbox, "tooling/ci/pre-push.sh"), 0o755);
       copyFileSync(join(REPO_ROOT, "bunfig.toml"), join(sandbox, "bunfig.toml"));
@@ -280,7 +284,32 @@ describe("[control:CI-HOOKS-RUNTIME] live lefthook and pre-push execution", () =
       );
       expect(passRun.status).toBe(0);
       expect(performance.now() - t0).toBeLessThan(9000);
-      expect(passRun.stdout).toContain("=== gates: 3 PASS, 0 FAIL, 0 SKIP");
+      expect(passRun.stdout).toContain("=== gates: 4 PASS, 0 FAIL, 0 SKIP");
+
+      expect(git("checkout", "-q", "-b", "feature-skip-ci").status).toBe(0);
+      writeFileSync(join(sandbox, "packages/sample/note.ts"), "export const note = 2;\n");
+      expect(git("add", "packages/sample/note.ts").status).toBe(0);
+      const skipToken = `[${"skip ci"}]`;
+      expect(
+        git("commit", "-q", "--no-verify", "-m", `chore: accidental ${skipToken} in body`).status,
+      ).toBe(0);
+      const badCommitSha = git("rev-parse", "HEAD").stdout.trim();
+
+      const skipCiFailRun = spawnSync(
+        join(sandbox, ".git/hooks/pre-push"),
+        ["origin", "https://example.invalid/repo.git"],
+        {
+          cwd: sandbox,
+          encoding: "utf8",
+          env,
+          input: `refs/heads/feature-skip-ci ${badCommitSha} refs/heads/feature-skip-ci 0000000000000000000000000000000000000000\n`,
+        },
+      );
+      expect(skipCiFailRun.status).not.toBe(0);
+      expect(skipCiFailRun.stdout).toContain("FAIL commit-messages");
+      expect(skipCiFailRun.stdout).toContain("PASS format");
+      expect(skipCiFailRun.stdout).toContain("PASS lint");
+      expect(skipCiFailRun.stdout).toContain("PASS typecheck");
 
       writeFileSync(join(sandbox, "packages/sample/index.ts"), "export const bad: any = 1;\n");
 
