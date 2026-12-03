@@ -1,80 +1,15 @@
 {
   "version": 1,
-  "change": "S0 CI/CD performance stack, Bun 1.4.5, Oxlint 1.96.0, Lefthook 2.2.4, and React Doctor 0.9.23",
-  "base": "38efb4d23c163b9e8a620da22193fa3f59389b4b",
+  "change": "S0 pre-push guard against skip-CI directives in branch commit messages",
+  "base": "9ba0f545d912bab565056bd8bb9953da440f3cf1",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "CI-TOOL-SINGLE-PASS",
-      "modelRefs": ["AdmittedSingleLinterAndFormatter", "AdmittedNestedAndHooksParity"]
-    },
-    {
-      "path": ".github/**",
-      "obligation": "CI-HOOKS-PARITY",
-      "modelRefs": ["AdmittedSingleLinterAndFormatter", "AdmittedNestedAndHooksParity"]
-    },
-    {
-      "path": ".oxlintrc.json",
-      "obligation": "CI-TOOL-STRICT-WARNINGS",
-      "modelRefs": ["AdmittedSingleLinterAndFormatter", "AdmittedNestedAndHooksParity"]
-    },
-    {
-      "path": ".prettierignore",
-      "obligation": "CI-TOOL-SINGLE-PASS",
-      "modelRefs": ["AdmittedSingleLinterAndFormatter", "AdmittedNestedAndHooksParity"]
-    },
-    {
-      "path": "AGENTS.md",
-      "obligation": "CI-TOOL-PARITY",
-      "modelRefs": ["AdmittedSingleLinterAndFormatter", "AdmittedNestedAndHooksParity"]
-    },
-    {
-      "path": "apps/**",
-      "obligation": "CI-TOOL-PARITY",
-      "modelRefs": ["AdmittedSingleLinterAndFormatter", "AdmittedNestedAndHooksParity"]
-    },
-    {
-      "path": "biome.json",
-      "obligation": "CI-TOOL-SINGLE-PASS",
-      "modelRefs": ["AdmittedSingleLinterAndFormatter", "AdmittedNestedAndHooksParity"]
-    },
-    {
-      "path": "bun.lock",
-      "obligation": "CI-TOOL-SINGLE-PASS",
-      "modelRefs": ["AdmittedSingleLinterAndFormatter", "AdmittedNestedAndHooksParity"]
-    },
-    {
-      "path": "bunfig.toml",
-      "obligation": "CI-TOOL-SINGLE-PASS",
-      "modelRefs": ["AdmittedSingleLinterAndFormatter", "AdmittedNestedAndHooksParity"]
-    },
-    {
-      "path": "docs/**",
-      "obligation": "CI-TOOL-PARITY",
-      "modelRefs": ["AdmittedSingleLinterAndFormatter", "AdmittedNestedAndHooksParity"]
-    },
-    {
-      "path": "formal/**",
-      "obligation": "CI-TOOL-SINGLE-PASS",
-      "modelRefs": ["AdmittedSingleLinterAndFormatter", "AdmittedNestedAndHooksParity"]
-    },
-    {
-      "path": "lefthook.yml",
       "obligation": "CI-HOOKS-CONFIG",
       "modelRefs": ["AdmittedSingleLinterAndFormatter", "AdmittedNestedAndHooksParity"]
     },
     {
-      "path": "package.json",
-      "obligation": "CI-TOOL-SINGLE-PASS",
-      "modelRefs": ["AdmittedSingleLinterAndFormatter", "AdmittedNestedAndHooksParity"]
-    },
-    {
-      "path": "packages/**",
-      "obligation": "CI-TOOL-PARITY",
-      "modelRefs": ["AdmittedSingleLinterAndFormatter", "AdmittedNestedAndHooksParity"]
-    },
-    {
-      "path": "tooling/**",
+      "path": "tooling/ci/**",
       "obligation": "CI-HOOKS-RUNTIME",
       "modelRefs": ["AdmittedSingleLinterAndFormatter", "AdmittedNestedAndHooksParity"]
     }

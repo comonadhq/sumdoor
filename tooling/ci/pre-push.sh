@@ -4,12 +4,16 @@ set -euo pipefail
 zero_sha="0000000000000000000000000000000000000000"
 saw_ref=false
 has_non_delete=false
+pair_args=""
 if [ ! -t 0 ]; then
-  while read -r _local_ref local_sha _remote_ref _remote_sha; do
+  while read -r _local_ref local_sha _remote_ref remote_sha; do
     [ -n "${local_sha:-}" ] || continue
     saw_ref=true
     if [ "$local_sha" != "$zero_sha" ]; then
       has_non_delete=true
+      if [[ "$local_sha" =~ ^[0-9a-fA-F]{40}$ ]] && [[ "${remote_sha:-$zero_sha}" =~ ^[0-9a-fA-F]{40}$ ]]; then
+        pair_args="${pair_args} --pair ${remote_sha:-$zero_sha}:${local_sha}"
+      fi
     fi
   done
   if [ "$saw_ref" = true ] && [ "$has_non_delete" = false ]; then
@@ -51,6 +55,7 @@ else
 fi
 
 exec bun tooling/gates.ts \
+  "commit-messages=bun tooling/ci/check-commit-messages.ts${pair_args}" \
   "format=bun fmt --check" \
   "lint=bun $oxlint --deny-warnings ." \
   "typecheck=$typecheck_cmd"
