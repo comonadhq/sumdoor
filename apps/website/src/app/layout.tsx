@@ -65,14 +65,14 @@ export default function RootLayout({ children }: { readonly children: ReactNode 
               <Script id="plausible-exclude" strategy="beforeInteractive">
                 {plausibleExcludeBootstrap(OPT_OUT_STORAGE_KEY)}
               </Script>
+              <WebsitePlausibleExclude />
               <Script
                 id="plausible"
                 src={plausible.src}
-                strategy="beforeInteractive"
+                strategy={plausible.strategy}
                 data-domain={plausible.domain}
                 data-api={plausible.api}
               />
-              <WebsitePlausibleExclude />
             </>
           ) : null}
           <WebsitePostHogProvider />
