@@ -3,8 +3,15 @@ import { GeistMono } from "geist/font/mono";
 import { GeistSans } from "geist/font/sans";
 import type { Metadata } from "next";
 import { ThemeProvider } from "next-themes";
+import Script from "next/script";
 import type { ReactNode } from "react";
 
+import {
+  plausibleExcludeBootstrap,
+  websitePlausibleScript,
+} from "../components/analytics/plausible-config";
+import { WebsitePlausibleExclude } from "../components/analytics/plausible-exclude";
+import { OPT_OUT_STORAGE_KEY } from "../components/analytics/posthog-config";
 import { WebsitePostHogProvider } from "../components/analytics/posthog-provider";
 import { SiteFooter } from "../components/footer";
 import { SiteHeader } from "../components/header";
@@ -39,6 +46,7 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: { readonly children: ReactNode }) {
+  const plausible = websitePlausibleScript({ VERCEL_ENV: process.env.VERCEL_ENV });
   return (
     <html
       lang="en-GB"
@@ -52,6 +60,21 @@ export default function RootLayout({ children }: { readonly children: ReactNode 
           enableSystem
           disableTransitionOnChange
         >
+          {plausible ? (
+            <>
+              <Script id="plausible-exclude" strategy="beforeInteractive">
+                {plausibleExcludeBootstrap(OPT_OUT_STORAGE_KEY)}
+              </Script>
+              <Script
+                id="plausible"
+                src={plausible.src}
+                strategy="beforeInteractive"
+                data-domain={plausible.domain}
+                data-api={plausible.api}
+              />
+              <WebsitePlausibleExclude />
+            </>
+          ) : null}
           <WebsitePostHogProvider />
           <SiteHeader />
           <div className="flex-1">{children}</div>
