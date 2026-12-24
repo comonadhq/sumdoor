@@ -89,6 +89,7 @@ export const SPINE_ACTIVITY_TYPES = [
   "space_created",
   "space_onboarded",
   "home_country_changed",
+  "profile_updated",
   "api_key_created",
   "api_key_revoked",
   "oauth_client_authorised",

@@ -20,6 +20,11 @@ const EXPECTED: readonly RegisteredEvent[] = [
     activities: [{ type: "home_country_changed", band: "audit", priority: 4 }],
   },
   {
+    event: "profile.updated",
+    includeCorrelationIdInKey: true,
+    activities: [{ type: "profile_updated", band: "audit", priority: 4 }],
+  },
+  {
     event: "api_key.created",
     includeCorrelationIdInKey: false,
     activities: [

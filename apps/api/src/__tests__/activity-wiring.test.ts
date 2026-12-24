@@ -180,6 +180,23 @@ const countryChanged = (
   userId: null,
 });
 
+const profileUpdated = (
+  who: Person,
+  fields: readonly string[],
+  requestId: string,
+): z.output<typeof ACTIVITY> => ({
+  type: "profile_updated",
+  band: "audit",
+  priority: 4,
+  actorKind: "user",
+  actorId: who.user.id,
+  door: "trpc",
+  payload: { fields },
+  undo: null,
+  dedupKey: `${who.spaceId}:${requestId}`,
+  userId: null,
+});
+
 async function mintKey(who: Person, scopes: readonly string[], requestId: string) {
   const res = await trpc(
     who.jwt,
@@ -309,7 +326,7 @@ describe("a mutation Door's events reach emit() after commit with the envelope (
     expect(await activitiesOf(owner.spaceId, "wiring-same-country")).toEqual([]);
   });
 
-  test("a country set before onboarding writes no home_country_changed row", async () => {
+  test("a country set before onboarding writes profile_updated and no home_country_changed row", async () => {
     const fresh = await person("wiring-fresh");
     try {
       await trpc(fresh.jwt, "profile.update", { homeCountry: "DE" }, "wiring-pre-1");
@@ -317,7 +334,10 @@ describe("a mutation Door's events reach emit() after commit with the envelope (
       expect([
         await activitiesOf(fresh.spaceId, "wiring-pre-1"),
         await activitiesOf(fresh.spaceId, "wiring-pre-2"),
-      ]).toEqual([[], []]);
+      ]).toEqual([
+        [profileUpdated(fresh, ["homeCountry"], "wiring-pre-1")],
+        [profileUpdated(fresh, ["homeCountry"], "wiring-pre-2")],
+      ]);
     } finally {
       await fresh.user.drop();
     }
@@ -435,6 +455,105 @@ describe("a mutation Door's events reach emit() after commit with the envelope (
       });
     expect((await readAs(owner.principal)).length).toBeGreaterThan(0);
     expect(await readAs(other.principal)).toHaveLength(0);
+  });
+});
+
+describe("profile.update leaves an audit row for each committed change (I13)", () => {
+  let who: Person;
+
+  beforeAll(async () => {
+    who = await person("wiring-profile");
+    await onboard(who, "wiring-profile-onboard");
+  });
+  afterAll(() => who.user.drop());
+
+  const lastWrites = async () => {
+    const [row] = await asServiceRole(
+      database,
+      sql`select u.updated_at::text as "user", s.updated_at::text as "space"
+        from public.users u join public.spaces s on s.owner_id = u.id where u.id = ${who.user.id}`,
+    );
+    return row;
+  };
+
+  test.each([
+    ["fullName", "Ada Lovelace"],
+    ["locale", "fr-FR"],
+    ["timezone", "Europe/Paris"],
+    ["dateFormat", "dd/MM/yyyy"],
+    ["numberFormat", "1 234,5"],
+    ["baseCurrency", "EUR"],
+  ])(
+    "a new %s writes one row with its name only, and a repeat writes nothing",
+    async (field, value) => {
+      const changed = `wiring-field-${field}`;
+      await trpc(who.jwt, "profile.update", { [field]: value }, changed);
+      expect(await activitiesOf(who.spaceId, changed)).toEqual([
+        profileUpdated(who, [field], changed),
+      ]);
+
+      const before = await lastWrites();
+      const repeat = await trpc(who.jwt, "profile.update", { [field]: value }, `${changed}-repeat`);
+      expect(repeat.status).toBe(200);
+      expect(await activitiesOf(who.spaceId, `${changed}-repeat`)).toEqual([]);
+      expect(await lastWrites()).toEqual(before);
+    },
+  );
+
+  test("a write that also moves the home country names only the fields that home_country_changed leaves out", async () => {
+    const input = { homeCountry: "FR", fullName: "Grace Hopper", locale: "fr-FR" };
+    await trpc(who.jwt, "profile.update", input, "wiring-mixed");
+    expect(await activitiesOf(who.spaceId, "wiring-mixed")).toEqual([
+      countryChanged(who, "GB", "FR", "trpc", "wiring-mixed"),
+      profileUpdated(who, ["fullName"], "wiring-mixed"),
+    ]);
+  });
+
+  test("the write that completes onboarding names only the fields that space_onboarded leaves out", async () => {
+    const fresh = await person("wiring-onboard-named");
+    try {
+      const input = { fullName: "Ada", homeCountry: "GB", baseCurrency: "GBP" };
+      await trpc(fresh.jwt, "profile.update", input, "wiring-onboard-named");
+      const rows = await activitiesOf(fresh.spaceId, "wiring-onboard-named");
+      expect(rows.map(({ type, payload }) => [type, payload])).toEqual([
+        ["profile_updated", { fields: ["fullName"] }],
+        ["space_onboarded", { homeCountry: "GB", baseCurrency: "GBP" }],
+      ]);
+    } finally {
+      await fresh.user.drop();
+    }
+  });
+
+  test("a save that waits for another writer compares with the value that writer committed", async () => {
+    await trpc(who.jwt, "profile.update", { fullName: "first" }, "wiring-race-first");
+    const maintenance = openDatabase(loginAs("postgres", "postgres"));
+    const waiters = async () => {
+      const [row] = await maintenance.execute(sql`select count(*)::int as n from pg_stat_activity
+        where wait_event_type = 'Lock' and usename = 'sumdoor_api'`);
+      return row?.n;
+    };
+    try {
+      let saving: Promise<unknown> = Promise.resolve();
+      await maintenance.transaction(async (db) => {
+        await db.execute(
+          sql`update public.users set full_name = 'second' where id = ${who.user.id}`,
+        );
+        saving = Promise.resolve(
+          trpc(who.jwt, "profile.update", { fullName: "first" }, "wiring-race"),
+        );
+        for (let tries = 0; (await waiters()) === 0 && tries < 100; tries += 1) {
+          await Bun.sleep(20);
+        }
+        expect(await waiters()).toBe(1);
+      });
+      await saving;
+      expect(await fullNameOf(database, who.user.id)).toBe("first");
+      expect(await activitiesOf(who.spaceId, "wiring-race")).toEqual([
+        profileUpdated(who, ["fullName"], "wiring-race"),
+      ]);
+    } finally {
+      await maintenance.$client.end();
+    }
   });
 });
 

@@ -16,6 +16,11 @@ export const ACCESS_SPINE_EVENT_REGISTRATIONS = [
     activities: [{ type: "home_country_changed", band: "audit", priority: 4 }],
   },
   {
+    event: "profile.updated",
+    includeCorrelationIdInKey: true,
+    activities: [{ type: "profile_updated", band: "audit", priority: 4 }],
+  },
+  {
     event: "api_key.created",
     activities: [
       { type: "api_key_created", band: "notify", priority: 2 },
