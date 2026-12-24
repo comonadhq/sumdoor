@@ -124,8 +124,9 @@ function flagValue({ flag, takes }: DoorFlag, value: unknown): unknown {
 function flagInput(
   flags: readonly DoorFlag[],
   opts: Record<string, unknown>,
+  fromStdin: Readonly<Record<string, unknown>>,
 ): Record<string, unknown> {
-  const input: Record<string, unknown> = {};
+  const input: Record<string, unknown> = { ...fromStdin };
   for (const flag of flags) {
     const value = opts[flag.field];
     if (value === undefined) continue;
@@ -492,7 +493,7 @@ export function createCliProgram(io: CliRuntimeIo = {}): Command {
       await trackCommand(door.command, async (onCommandEvent) => {
         const globals = readGlobalOptions(cmd);
         const fromStdin = globals.stdin === true ? await readStdinObject() : {};
-        const request = doorRequest(door, { ...fromStdin, ...flagInput(usage.flags, localOpts) });
+        const request = doorRequest(door, flagInput(usage.flags, localOpts, fromStdin));
         const isPreview = globals.dryRun === true && door.method !== "GET";
         const { token, apiUrl } = isPreview
           ? { token: "", apiUrl: resolveApiUrl(globals) }

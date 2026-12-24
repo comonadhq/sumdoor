@@ -615,6 +615,39 @@ describe("@sumdoor/cli commands, exit codes, config, and loopback auth (B05/S5, 
     expect("polluted" in {}).toBe(false);
   });
 
+  test("a flag inside value changes its own field of the --stdin JSON and leaves the other fields", async () => {
+    const set =
+      "node sumdoor --stdin --dry-run --json accounts set-valuation --id a1 --date 2026-10-31".split(
+        " ",
+      );
+    const bodyOf = async (stdin: unknown, flags: readonly string[]) => {
+      const out: string[] = [];
+      const code = await runCli([...set, ...flags], {
+        env: { SUMDOOR_CONFIG_PATH: join(makeTempDir("sumdoor-cli-nested-"), "config.json") },
+        readStdin: async () => JSON.stringify(stdin),
+        stdout: (text) => out.push(text),
+        stderr: (text) => out.push(text),
+      });
+      return [code, JSON.parse(out.join("")).body];
+    };
+    const value = { amountMinor: 100, currency: "GBP" };
+    const input = { value, kind: "reconciliation" };
+
+    expect(await bodyOf(input, ["--amount-minor", "250"])).toEqual([
+      EXIT_CODES.OK,
+      { value: { amountMinor: 250, currency: "GBP" }, kind: "reconciliation" },
+    ]);
+    expect(await bodyOf(input, ["--amount-minor", "250", "--currency", "EUR"])).toEqual([
+      EXIT_CODES.OK,
+      { value: { amountMinor: 250, currency: "EUR" }, kind: "reconciliation" },
+    ]);
+    expect(await bodyOf(input, [])).toEqual([EXIT_CODES.OK, input]);
+    expect(await bodyOf({ value: "text" }, ["--currency", "EUR"])).toEqual([
+      EXIT_CODES.OK,
+      { value: { currency: "EUR" } },
+    ]);
+  });
+
   test("blocks cross-origin credential leakage, runs --dry-run offline, and handles --agent / --no-browser --json login", async () => {
     const dir = makeTempDir("sumdoor-cli-guard-");
     const configPath = join(dir, "config.json");
