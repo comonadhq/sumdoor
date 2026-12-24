@@ -874,7 +874,18 @@ describe("@sumdoor/cli commands, exit codes, config, and loopback auth (B05/S5, 
     expect(JSON.parse(formatOutput(rows, "json", false))).toEqual(rows);
   });
 
-  test("an API refusal reaches stderr on its own lines with no control character", async () => {
+  test.each([
+    [
+      "keeps its fields on their own lines with no control character",
+      { error: "Conflict\u001b[2J", reason: "a\u0007b" },
+      "Conflict\ufffd[2J\nReason: a\ufffdb\nRequest ID: r-1\n",
+    ],
+    [
+      "indents each line after the first, so a value cannot forge a Request ID line",
+      { error: "One\nTwo", reason: "a\r\nRequest ID: forged\rb\u001b[2J\n\nc" },
+      "One\n  Two\nReason: a\n  Request ID: forged\n  b\ufffd[2J\n  \n  c\nRequest ID: r-1\n",
+    ],
+  ])("an API refusal on stderr %s", async (_case, refusal, printed) => {
     const configPath = join(makeTempDir("sumdoor-cli-stderr-"), "config.json");
     writeCliConfig(configPath, {
       activeProfile: "default",
@@ -891,14 +902,20 @@ describe("@sumdoor/cli commands, exit codes, config, and loopback auth (B05/S5, 
       env: { SUMDOOR_CONFIG_PATH: configPath },
       stderr: (text) => err.push(text),
       fetch: async () =>
-        Response.json(
-          { error: "Conflict\u001b[2J", code: "CONFLICT", reason: "a\u0007b", requestId: "r-1" },
-          { status: 409 },
-        ),
+        Response.json({ ...refusal, code: "CONFLICT", requestId: "r-1" }, { status: 409 }),
+    });
+    expect([code, err.join("")]).toEqual([EXIT_CODES.ERROR, printed]);
+  });
+
+  test("an unexpected error keeps its line breaks, and each later line is indented", async () => {
+    const err: string[] = [];
+    const code = await runCli(["node", "sumdoor", "auth", "token", "--token-stdin"], {
+      stderr: (text) => err.push(text),
+      readStdin: () => Promise.reject(new Error("First\u001b[2J\nRequest ID: forged")),
     });
     expect([code, err.join("")]).toEqual([
       EXIT_CODES.ERROR,
-      "Conflict\ufffd[2J\nReason: a\ufffdb\nRequest ID: r-1\n",
+      "First\ufffd[2J\n  Request ID: forged\n",
     ]);
   });
 

@@ -33,6 +33,11 @@ const TERMINAL_CONTROL = /[\p{Cc}\u202a-\u202e\u2066-\u2069]/gu;
 /** Replaces each control and bidirectional override character, so that no text can steer the terminal. */
 export const printable = (text: string) => text.replace(TERMINAL_CONTROL, "\ufffd");
 
+const LINE_BREAK = /\r\n|\r|\n/;
+
+export const printableIndentedLines = (text: string) =>
+  text.split(LINE_BREAK).map(printable).join("\n  ");
+
 function stringifyCell(cell: unknown): string {
   const value = shownValue(cell);
   if (value === null || value === undefined) return "—";
