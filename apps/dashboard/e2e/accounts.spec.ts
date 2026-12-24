@@ -290,6 +290,34 @@ test.describe("accounts", { tag: "@lane:a" }, () => {
     expect(scripts()).toBeGreaterThan(beforeOpening);
   });
 
+  test("Escape closes the Account sheet and gives the focus back to the row that opened it", async ({
+    page,
+    mintedUser,
+  }) => {
+    addAccount(mintedUser.id, { name: "Everyday", currentMinor: 100 });
+    addAccount(mintedUser.id, { name: "Savings", currentMinor: 200 });
+    await signInWithLink(stack, page, mintedUser.email);
+    await page.goto("/accounts");
+    const opener = rowOf(page, "Savings").getByTestId("account-open");
+    await opener.focus();
+    await page.keyboard.press("Enter");
+    const sheet = sheetOf(page);
+    await expect(sheet.locator('[data-slot="valuation-form"]')).toBeVisible();
+    await expect(opener).not.toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(sheet).toHaveCount(0);
+    await expect(opener).toBeFocused();
+
+    await page.keyboard.press("Enter");
+    await sheet.getByRole("switch", { name: "In use" }).click();
+    await expect(sheet.getByRole("switch", { name: "In use" })).not.toBeChecked();
+    await expect(sheet.getByRole("switch", { name: "In use" })).toBeEnabled();
+    await page.keyboard.press("Escape");
+    await expect(sheet).toHaveCount(0);
+    await expect(rowOf(page, "Savings")).toContainText("Not in use");
+    await expect(opener).toBeFocused();
+  });
+
   for (const theme of ["light", "dark"] as const) {
     test(`axe finds nothing on the page and on each sheet in ${theme}`, async ({
       page,

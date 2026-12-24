@@ -5,6 +5,7 @@ import { EmptyState } from "@sumdoor/ui/components/empty-state";
 import { Skeleton } from "@sumdoor/ui/components/skeleton";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
+import { useCallback } from "react";
 
 import { useSheet } from "../../hooks/use-sheet";
 import type { TableColumnSettings } from "../../lib/table-settings";
@@ -22,6 +23,7 @@ export function AccountsView({
   const t = useTranslations();
   const trpc = useTRPC();
   const { openAddData, openAccount } = useSheet();
+  const onOpenAccount = useCallback((id: string) => void openAccount(id), [openAccount]);
   const accounts = useQuery(trpc.accounts.list.queryOptions());
   const wallets = useQuery(trpc.wallets.list.queryOptions());
   const kinds = useQuery(trpc.accounts.kinds.queryOptions());
@@ -83,7 +85,7 @@ export function AccountsView({
         places={ACCOUNT_PLACES}
         initialSettings={initialSettings}
         empty={empty}
-        onOpenAccount={(id) => void openAccount(id)}
+        onOpenAccount={onOpenAccount}
       />
     </div>
   );

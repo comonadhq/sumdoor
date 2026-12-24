@@ -1,6 +1,7 @@
 "use client";
 
 import { useQueryStates } from "nuqs";
+import { useCallback } from "react";
 
 import {
   ACCOUNT_CREATE_SHEET,
@@ -17,13 +18,17 @@ const SHEET_STATE = {
 
 export function useSheet() {
   const [{ sheet, id }, setState] = useQueryStates(SHEET_STATE);
+  const openAccount = useCallback(
+    (accountId: string) => setState({ sheet: ACCOUNT_SHEET, id: accountId }),
+    [setState],
+  );
 
   return {
     sheet,
     id,
     close: () => setState({ sheet: null, id: null }),
     openAddData: () => setState({ sheet: "add-data", id: null }),
-    openAccount: (accountId: string) => setState({ sheet: ACCOUNT_SHEET, id: accountId }),
+    openAccount,
     openCreateAccount: () =>
       setState({ sheet: ACCOUNT_CREATE_SHEET, id: null, createdAccount: null }),
     closeWithCreated: (accountId: string) =>
