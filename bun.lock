@@ -311,6 +311,7 @@
         "@sumdoor/cli": "workspace:*",
         "@sumdoor/db": "workspace:*",
         "@sumdoor/permissions": "workspace:*",
+        "@sumdoor/supabase": "workspace:*",
         "@sumdoor/tsconfig": "workspace:*",
         "@types/bun": "catalog:",
         "drizzle-kit": "catalog:",
