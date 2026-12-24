@@ -93,6 +93,7 @@ export const REPO_INVARIANT_TESTS = [
   "tooling/lint/logo-img.test.ts",
   "tooling/lint/ui-sdk.test.ts",
   "tooling/mcp-boundaries.test.ts",
+  "tooling/model-ids.test.ts",
   "tooling/never-build.test.ts",
   "tooling/never-name.test.ts",
   "tooling/package-names.test.ts",
