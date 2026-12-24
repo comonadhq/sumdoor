@@ -3,6 +3,7 @@ import type { TaskPayload } from "@sumdoor/jobs";
 import { nextDay, type Publication, type RateDay, rateDaysToWrite } from "@sumdoor/ledger/fx";
 import { eq, max, min, sql } from "drizzle-orm";
 
+import { sqlstateOf } from "../../../api/sqlstate";
 import { today } from "../../../api/today";
 import type { Transaction } from "../../../trpc/context";
 import type { ExplicitJobContext } from "../../jobs/context";
@@ -258,6 +259,18 @@ export async function runFxDaily(
   const ids = { ...counted, ...(publishedDate === null ? {} : { publishedDate }) };
   const [first, ...rest] = failures;
   if (first !== undefined) {
+    for (const { failed, error } of failures) {
+      const sqlstate = sqlstateOf(error);
+      ctx.log.error({
+        event: "fx.daily.step_failed",
+        ids: {
+          date: runDate,
+          failed,
+          errorName: error instanceof Error ? error.name : "UnknownError",
+          ...(sqlstate === null ? {} : { sqlstate }),
+        },
+      });
+    }
     ctx.log.error({
       event: "fx.daily.failed",
       ids: { ...ids, failed: failures.map(({ failed }) => failed) },

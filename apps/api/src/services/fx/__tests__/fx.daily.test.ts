@@ -5,6 +5,7 @@ import { TASK_PAYLOADS } from "@sumdoor/jobs";
 import { eq, sql } from "drizzle-orm";
 
 import { DATABASE_URL, loginAs, withPinnedDay } from "../../../__tests__/harness";
+import { sqlstateOf } from "../../../api/sqlstate";
 import { createJobDispatcher } from "../../jobs/dispatch";
 import { FxDailyError, runFxDaily } from "../jobs/daily";
 import { fakeEcb, type PublishedRates } from "./fake-ecb";
@@ -372,6 +373,34 @@ describe("fx.daily: the backfill (ADR 0003 D3, ADR 0012 D4)", () => {
       });
       expect(recovery.backfilled).toEqual(["JPY"]);
       expect(await store.rows()).toEqual(wholeStore);
+    });
+  });
+
+  test("logs each failed currency and step on its own line, and keeps the first error as the cause", async () => {
+    await stores.withEmptyStore("sumdoor_jobs", async (store) => {
+      await refuseInserts(store, "JPY");
+      const { fetch } = fakeEcb({ history: THREE, frankfurter: THREE });
+      const error = await failureOf(
+        runFxDaily({ date: "2026-10-30" }, store.ctx, {
+          fetch: async (input, init) =>
+            String(input).endsWith(".zip")
+              ? fetch(input, init)
+              : Promise.reject(new TypeError("fetch failed")),
+        }),
+      );
+      expect(store.logs.slice(0, -1)).toEqual([
+        {
+          event: "fx.daily.step_failed",
+          ids: { date: "2026-10-30", failed: "JPY", errorName: "Error", sqlstate: "P0001" },
+        },
+        {
+          event: "fx.daily.step_failed",
+          ids: { date: "2026-10-30", failed: "the daily load", errorName: "TypeError" },
+        },
+      ]);
+      expect(store.logs.at(-1)?.event).toBe("fx.daily.failed");
+      expect(error).toBeInstanceOf(FxDailyError);
+      expect(sqlstateOf(error)).toBe("P0001");
     });
   });
 

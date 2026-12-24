@@ -84,6 +84,21 @@
       "modelRefs": ["LoadReachesEachCurrency"]
     },
     {
+      "path": "apps/api/src/api/sqlstate.ts",
+      "obligation": "B12-S1-CURRENCY-ISOLATION",
+      "modelRefs": ["WholeHistoryHasNoGap"]
+    },
+    {
+      "path": "apps/api/src/api/errors.ts",
+      "obligation": "B12-S1-CURRENCY-ISOLATION",
+      "modelRefs": ["WholeHistoryHasNoGap"]
+    },
+    {
+      "path": "apps/api/src/services/jobs/dispatch.ts",
+      "obligation": "B12-S1-CURRENCY-ISOLATION",
+      "modelRefs": ["WholeHistoryHasNoGap"]
+    },
+    {
       "path": "apps/api/src/services/jobs/inline-bodies.ts",
       "obligation": "B12-S1-CURRENCY-ISOLATION",
       "modelRefs": ["WholeHistoryHasNoGap"]
