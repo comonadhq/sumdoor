@@ -10,7 +10,6 @@ import { runFxDailyTask } from "./tasks/fx/daily";
 import {
   createTriggerExplicitContext,
   type FetchLike,
-  runTriggerAmbientBody,
   runTriggerExplicitBody,
 } from "./trigger-context";
 
@@ -142,7 +141,8 @@ describe("apps/jobs Trigger explicit-transaction adapter (ADR 0005 D1, T30)", ()
     const before = process.env.SUMDOOR_TODAY;
     process.env.SUMDOOR_TODAY = "2026-10-31";
     try {
-      const output = await runTriggerAmbientBody(
+      const requestedDates: Array<string | null> = [];
+      const run = runTriggerExplicitBody(
         {
           databaseUrl: url.toString(),
           apiInternalUrl: "https://api.sumdoor.com",
@@ -151,10 +151,14 @@ describe("apps/jobs Trigger explicit-transaction adapter (ADR 0005 D1, T30)", ()
         },
         (ctx) =>
           runFxDailyTask({ timestamp: new Date("2026-11-24T16:30:00Z"), ...manual }, ctx, {
-            fetch: async () => Response.json({ date: "2026-10-08", base: "EUR", rates: {} }),
+            fetch: async (input) => {
+              requestedDates.push(new URL(String(input)).searchParams.get("date"));
+              return new Response("gone", { status: 503 });
+            },
           }),
       );
-      expect(output.date).toBe(day);
+      await expect(run).rejects.toThrow("fx.daily failed for the ECB history, the daily load");
+      expect(requestedDates).toEqual([null, day]);
     } finally {
       if (before === undefined) delete process.env.SUMDOOR_TODAY;
       else process.env.SUMDOOR_TODAY = before;
