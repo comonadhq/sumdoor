@@ -153,11 +153,14 @@ describe("gatewayProvider", () => {
     },
   );
 
-  test("throws on a schema that JSON Schema cannot express, since no answer can meet it", async () => {
+  test.each([
+    ["a date", z.date()],
+    ["a coerced date", z.coerce.date()],
+  ])("throws on a schema with %s, which JSON Schema cannot express", async (_, date) => {
     const { sent, fetch } = stubFetch(() => answered("{}"));
     const call = gatewayProvider({ apiKey: "key", models: { fast: MODEL_ID }, fetch }).extract({
       role: "fast",
-      schema: z.strictObject({ date: z.date() }),
+      schema: z.strictObject({ date }),
       request: REQUEST,
     });
     await expect(call).rejects.toThrow("Date cannot be represented in JSON Schema");

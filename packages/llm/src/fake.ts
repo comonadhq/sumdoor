@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import type { ExtractionProvider } from "./provider";
+import type { AnswerSchema, ExtractionProvider } from "./provider";
 import { type ExtractionPart, type ExtractionRequest, extractionRequestSchema } from "./request";
 
 export const goldenSchema = z.strictObject({
@@ -27,6 +27,10 @@ function requestKey(request: ExtractionRequest): string {
   return JSON.stringify([request.instructions, request.parts.map(partKey)]);
 }
 
+function throwUnlessJsonSchemaExpresses(schema: AnswerSchema): void {
+  z.toJSONSchema(schema, { target: "draft-7", io: "input", reused: "inline" });
+}
+
 export function fakeProvider(goldens: readonly Golden[]): ExtractionProvider {
   const answers = new Map(goldens.map(({ request, answer }) => [requestKey(request), answer]));
   if (answers.size !== goldens.length) {
@@ -34,6 +38,7 @@ export function fakeProvider(goldens: readonly Golden[]): ExtractionProvider {
   }
   return {
     extract: async ({ schema, request }) => {
+      throwUnlessJsonSchemaExpresses(schema);
       const key = requestKey(request);
       if (!answers.has(key)) return { ok: false, refusal: "no_golden" };
       const parsed = await schema.safeParseAsync(answers.get(key));

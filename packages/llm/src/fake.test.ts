@@ -65,6 +65,18 @@ describe("fakeProvider", () => {
     expect(await extract(REQUEST, [golden])).toEqual({ ok: false, refusal: "invalid_answer" });
   });
 
+  test.each([
+    ["a date", z.date()],
+    ["a coerced date", z.coerce.date()],
+  ])("throws on a schema with %s, as the Gateway provider does", async (_, amount) => {
+    const call = fakeProvider([GOLDEN]).extract({
+      role: "fast",
+      schema: z.object({ amount }),
+      request: REQUEST,
+    });
+    await expect(call).rejects.toThrow("Date cannot be represented in JSON Schema");
+  });
+
   test("refuses two goldens for one request, so neither answer hides the other", () => {
     expect(() => fakeProvider([GOLDEN, { ...GOLDEN, answer: null }])).toThrow(
       "fakeProvider: two goldens hold the same request",
