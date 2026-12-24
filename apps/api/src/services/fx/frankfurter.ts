@@ -68,7 +68,13 @@ export function createFrankfurterClient(deps: {
       }
       return newest;
     },
-    between: ({ from, to, quotes }) =>
-      read({ from, to, ...(quotes === undefined ? {} : { quotes: quotes.join(",") }) }),
+    between: async ({ from, to, quotes }) => {
+      const publications = await read({
+        from,
+        to,
+        ...(quotes === undefined ? {} : { quotes: quotes.join(",") }),
+      });
+      return publications.filter((publication) => publication.date >= from);
+    },
   };
 }

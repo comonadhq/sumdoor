@@ -217,6 +217,27 @@ describe("fx.daily: the days it writes (ADR 0012 D4)", () => {
     });
   });
 
+  test("I10_missing_rate_blocks: a stopped currency gets no carried row from the rate that Frankfurter puts before a range", async () => {
+    await stores.withEmptyStore("sumdoor_jobs", async (store) => {
+      const published: PublishedRates = {
+        "2022-03-01": { GBP: "0.83", RUB: "117.201" },
+        "2022-03-02": { GBP: "0.8317" },
+        "2022-03-03": { GBP: "0.8286" },
+        "2022-03-04": { GBP: "0.8257" },
+      };
+      for (const date of ["2022-03-01", "2022-03-03", "2022-03-04"]) {
+        await runOn(store, date, upTo(published, date));
+      }
+      expect(await store.rows()).toEqual([
+        "2022-03-01 EUR GBP 0.83 ecb",
+        "2022-03-01 EUR RUB 117.201 ecb",
+        "2022-03-02 EUR GBP 0.8317 ecb",
+        "2022-03-03 EUR GBP 0.8286 ecb",
+        "2022-03-04 EUR GBP 0.8257 ecb",
+      ]);
+    });
+  });
+
   test("a stopped series costs one request for that series alone", async () => {
     await stores.withEmptyStore("sumdoor_jobs", async (store) => {
       const history = { "2022-03-01": { GBP: "0.83", RUB: "117.201" }, ...AUTUMN };

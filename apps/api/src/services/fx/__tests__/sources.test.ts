@@ -45,6 +45,19 @@ describe("the Frankfurter v2 client (ADR 0003 D3)", () => {
     });
   });
 
+  test("leaves out of a range the publications before its first date", async () => {
+    const body = [
+      entry("2026-10-28", "IDR", "19000.5"),
+      entry("2026-10-29", "GBP", "0.83578"),
+      entry("2026-10-30", "GBP", "0.8338"),
+    ].join(",");
+    const range = { from: "2026-10-29", to: "2026-10-30" };
+    expect(await clientOver(`[${body}]`).between(range)).toEqual([
+      { date: "2026-10-29", rates: new Map([["GBP", "0.83578"]]) },
+      { date: "2026-10-30", rates: new Map([["GBP", "0.8338"]]) },
+    ]);
+  });
+
   test.each([
     ["no publication", "[]", /no EUR rates/],
     [

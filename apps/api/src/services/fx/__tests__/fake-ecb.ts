@@ -57,14 +57,13 @@ function frankfurterJson(published: PublishedRates, query: URLSearchParams): str
   const to = date ?? query.get("to") ?? "";
   const from = query.get("from") ?? to;
   const quotes = query.get("quotes")?.split(",");
-  const lastRates = lastRatesOn(published, to);
-  const dates = Object.keys(published).sort();
-  const first = dates.filter((day) => day <= from).at(-1) ?? from;
-  const entries = dates
+  const lastRates = lastRatesOn(published, date ?? from);
+  const entries = Object.keys(published)
+    .sort()
     .filter((day) => day <= to && from <= to)
     .flatMap((day) =>
       Object.entries(published[day] ?? {})
-        .filter(([quote]) => (date === null ? day >= first : lastRates.get(quote) === day))
+        .filter(([quote]) => (date === null && day > from) || lastRates.get(quote) === day)
         .filter(([quote]) => quotes === undefined || quotes.includes(quote))
         .map(([quote, rate]) => `{"date":"${day}","base":"EUR","quote":"${quote}","rate":${rate}}`),
     );
