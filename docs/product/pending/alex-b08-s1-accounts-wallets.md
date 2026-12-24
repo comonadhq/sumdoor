@@ -6,7 +6,7 @@ Stack lane: `a`
 
 | Block | Status |
 |---|---|
-| B08 | in progress (S1) — [#PRNUM](https://github.com/comonadhq/sumdoor/pull/PRNUM) |
+| B08 | in progress (S1) — [#560](https://github.com/comonadhq/sumdoor/pull/560) |
 
 ## decision-log.md
 
