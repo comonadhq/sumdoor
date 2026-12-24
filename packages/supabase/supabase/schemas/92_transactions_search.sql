@@ -13,8 +13,8 @@ set enable_seqscan = off
 set jit = off
 as $$
 declare
-  caller name := coalesce(nullif(current_setting('role', true), 'none'), session_user);
-  session_threshold text := coalesce(
+  caller pg_catalog.name := coalesce(nullif(current_setting('role', true), 'none'), session_user);
+  session_threshold pg_catalog.text := coalesce(
     nullif(current_setting('pg_trgm.word_similarity_threshold', true), ''), '0.6'
   );
 begin
@@ -34,7 +34,7 @@ begin
       where t.space_id = search_transaction_ids.space
         and util.generate_transactions_fts(t.raw_description, t.display_name, t.counterparty_name)
           @@ plainto_tsquery(
-            'pg_catalog.simple'::regconfig,
+            'pg_catalog.simple'::pg_catalog.regconfig,
             util.immutable_unaccent(search_transaction_ids.query)
           );
   else

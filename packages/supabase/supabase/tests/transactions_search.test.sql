@@ -5,7 +5,7 @@ set search_path = extensions, public;
 grant usage on schema extensions to sumdoor_api;
 grant sumdoor_api, sumdoor_service, sumdoor_jobs to postgres with set true, inherit false;
 
-select plan(37);
+select plan(39);
 
 select ok(
   (select prosecdef and provolatile = 's' and proowner = 'postgres'::regrole
@@ -70,6 +70,16 @@ create function pg_temp.found_in(who text, match_mode text, query text) returns 
     (select a.space_id from search_actor a where a.who = found_in.who), match_mode, query) as m(id)
 $$;
 grant execute on function pg_temp.found_in(text, text, text) to public;
+
+create domain pg_temp.name as pg_catalog.name check (value <> 'sumdoor_service');
+create domain pg_temp.text as pg_catalog.text check (value <> '0.6');
+set local role sumdoor_service;
+select lives_ok($$ select pg_temp.found_in('owner', 'fts', 'quillfeather') $$,
+  'fts declares no variable with a pg_temp type that shadows name or text');
+select lives_ok($$ select pg_temp.found_in('owner', 'trgm', 'quillfether') $$,
+  'trgm declares no variable with a pg_temp type that shadows name or text');
+reset role;
+drop domain pg_temp.name, pg_temp.text;
 
 select pg_temp.as_search_actor('owner');
 set local role authenticated;
