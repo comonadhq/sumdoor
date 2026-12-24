@@ -415,6 +415,11 @@
       "modelRefs": ["DeleteNeedsToken", "NoTokenForRefusedDelete"]
     },
     {
+      "path": "formal/b07-derived-fingerprint/spec-drift.json",
+      "obligation": "B10-S5-GLOBALS",
+      "modelRefs": ["GlobalsKeepTheirWriters"]
+    },
+    {
       "path": "packages/categories/map-coverage.test.ts",
       "obligation": "B10-S5-MAP-COVERAGE",
       "modelRefs": ["TypeOK"]
