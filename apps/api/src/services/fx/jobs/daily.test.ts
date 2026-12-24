@@ -24,6 +24,10 @@ afterAll(async () => {
   await adminDb.$client.end({ timeout: 1 });
 });
 
+const refuseEvents = () => {
+  throw new Error("fx.daily belongs to no Space and records no event (DS-100)");
+};
+
 describe("fx.daily job body (B04/S3, ADR 0003 D3, ADR 0005 D1–D2)", () => {
   test("buildFxDailyRows emits published ecb rows and weekend carry-forward rows, ignoring EUR, XXX and unknown codes", () => {
     const rows = buildFxDailyRows({
@@ -129,6 +133,7 @@ describe("fx.daily job body (B04/S3, ADR 0003 D3, ADR 0005 D1–D2)", () => {
           { date: "2026-10-11" },
           {
             db,
+            recordEvents: refuseEvents,
             callApi: async () => {
               throw new Error("fx.daily does not callApi");
             },
@@ -170,6 +175,7 @@ describe("fx.daily job body (B04/S3, ADR 0003 D3, ADR 0005 D1–D2)", () => {
           { date: "2026-10-09" },
           {
             db,
+            recordEvents: refuseEvents,
             callApi: async () => {
               throw new Error("unused");
             },
@@ -196,6 +202,7 @@ describe("fx.daily job body (B04/S3, ADR 0003 D3, ADR 0005 D1–D2)", () => {
           { date: exactDate },
           {
             db,
+            recordEvents: refuseEvents,
             callApi: async () => {
               throw new Error("unused");
             },
@@ -233,6 +240,7 @@ describe("fx.daily job body (B04/S3, ADR 0003 D3, ADR 0005 D1–D2)", () => {
           { date: sciDate },
           {
             db,
+            recordEvents: refuseEvents,
             callApi: async () => {
               throw new Error("unused");
             },

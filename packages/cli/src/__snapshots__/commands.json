@@ -1,5 +1,33 @@
 [
   {
+    "operationId": "accounts.createManual",
+    "command": "accounts create-manual",
+    "method": "POST",
+    "path": "/accounts",
+    "scope": "accounts.write"
+  },
+  {
+    "operationId": "accounts.get",
+    "command": "accounts get",
+    "method": "GET",
+    "path": "/accounts/{id}",
+    "scope": "accounts.read"
+  },
+  {
+    "operationId": "accounts.list",
+    "command": "accounts list",
+    "method": "GET",
+    "path": "/accounts",
+    "scope": "accounts.read"
+  },
+  {
+    "operationId": "accounts.update",
+    "command": "accounts update",
+    "method": "PATCH",
+    "path": "/accounts/{id}",
+    "scope": "accounts.write"
+  },
+  {
     "operationId": "profile.get",
     "command": "profile get",
     "method": "GET",
@@ -19,5 +47,19 @@
     "method": "PATCH",
     "path": "/profile",
     "scope": "profile.write"
+  },
+  {
+    "operationId": "wallets.list",
+    "command": "wallets list",
+    "method": "GET",
+    "path": "/wallets",
+    "scope": "accounts.read"
+  },
+  {
+    "operationId": "wallets.upsert",
+    "command": "wallets upsert",
+    "method": "POST",
+    "path": "/wallets",
+    "scope": "accounts.write"
   }
 ]

@@ -1,0 +1,70 @@
+{
+  "version": 1,
+  "specs": [
+    "formal/b08-account-doors/contract.md"
+  ],
+  "tests": [
+    "apps/api/src/__tests__/account-doors.test.ts",
+    "apps/api/src/__tests__/account-personas.test.ts",
+    "apps/api/src/services/ledger/__tests__/contracts.test.ts",
+    "tooling/boundaries.test.ts"
+  ],
+  "links": [
+    {
+      "criterion": "B08-S1-ACCOUNT-DOORS",
+      "controls": [
+        "B08-S1-READ-BACK",
+        "B08-S1-ROW-LOCK",
+        "B08-S1-ONE-403",
+        "B08-S1-UNDO",
+        "B08-S1-UNDO-STALE",
+        "B08-S1-UNDO-STALE-WALLET"
+      ]
+    },
+    {
+      "criterion": "B08-S1-AUDIT",
+      "controls": [
+        "B08-S1-AUDIT-ROW",
+        "B08-S1-ROLL-BACK"
+      ]
+    },
+    {
+      "criterion": "B08-S1-EMISSION-MODULE",
+      "controls": [
+        "B08-S1-EMISSION-MODULE"
+      ]
+    }
+  ],
+  "exemptions": [
+    {
+      "control": "B07-S8-CROSS-CONTEXT-TREE",
+      "kind": "shared",
+      "reason": "The B07/S8 proof in formal/b07-invariants-seed links this control. This change keeps its result."
+    },
+    {
+      "control": "B07-S8-CROSS-CONTEXT-PLANTED",
+      "kind": "shared",
+      "reason": "The B07/S8 proof in formal/b07-invariants-seed links this control. This change keeps its result."
+    },
+    {
+      "control": "B07-S8-CROSS-CONTEXT-FORMS",
+      "kind": "shared",
+      "reason": "The B07/S8 proof in formal/b07-invariants-seed links this control. This change keeps its result."
+    },
+    {
+      "control": "B07-S8-CROSS-CONTEXT-MAP",
+      "kind": "shared",
+      "reason": "The B07/S8 proof in formal/b07-invariants-seed links this control. This change keeps its result."
+    },
+    {
+      "control": "B07-S4-BOUNDARY-MONEY",
+      "kind": "shared",
+      "reason": "The B07/S4 proof in formal/b07-derived-fingerprint links this control. This change does not touch its rule."
+    },
+    {
+      "control": "B07-S4-BOUNDARY-PURE",
+      "kind": "shared",
+      "reason": "The B07/S4 proof in formal/b07-derived-fingerprint links this control. This change does not touch its rule."
+    }
+  ]
+}

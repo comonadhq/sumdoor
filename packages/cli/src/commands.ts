@@ -32,6 +32,48 @@ export const CLI_COMMANDS = [
   },
 
   /* ═══ Lane A — ledger & rhythm (ADR 0006 D8) ════════════════════════════════════════════════ */
+  {
+    operationId: "accounts.list",
+    command: "accounts list",
+    method: "GET",
+    path: "/accounts",
+    scope: "accounts.read",
+  },
+  {
+    operationId: "accounts.get",
+    command: "accounts get",
+    method: "GET",
+    path: "/accounts/{id}",
+    scope: "accounts.read",
+  },
+  {
+    operationId: "accounts.createManual",
+    command: "accounts create-manual",
+    method: "POST",
+    path: "/accounts",
+    scope: "accounts.write",
+  },
+  {
+    operationId: "accounts.update",
+    command: "accounts update",
+    method: "PATCH",
+    path: "/accounts/{id}",
+    scope: "accounts.write",
+  },
+  {
+    operationId: "wallets.list",
+    command: "wallets list",
+    method: "GET",
+    path: "/wallets",
+    scope: "accounts.read",
+  },
+  {
+    operationId: "wallets.upsert",
+    command: "wallets upsert",
+    method: "POST",
+    path: "/wallets",
+    scope: "accounts.write",
+  },
 
   /* ═══ Lane B — connections & budgets (ADR 0006 D8) ══════════════════════════════════════════ */
 

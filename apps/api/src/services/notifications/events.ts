@@ -228,12 +228,10 @@ type PlannedActivity = {
   readonly groupId: string | null;
 };
 
-/** Writes all registered Activity rows for committed domain events into the caller's post-commit transaction (ADR 0006 D6, ADR 0019 D1). */
-export async function emit(
-  db: Db,
+function planActivities(
   envelope: ActivityEnvelope,
   events: readonly DomainEvent[],
-): Promise<readonly EmittedActivity[]> {
+): { readonly actorId: string | null; readonly planned: readonly PlannedActivity[] } {
   const actorId = validateEnvelope(envelope);
   const planned: PlannedActivity[] = [];
   const seenKeys = new Set<string>();
@@ -265,7 +263,21 @@ export async function emit(
       });
     }
   }
+  return { actorId, planned };
+}
 
+/** Throws what `emit()` would refuse before it writes, so a producer fails inside its own transaction (ADR 0006 D6). */
+export function assertEmittable(envelope: ActivityEnvelope, events: readonly DomainEvent[]): void {
+  planActivities(envelope, events);
+}
+
+/** Writes all registered Activity rows for committed domain events into the caller's post-commit transaction (ADR 0006 D6, ADR 0019 D1). */
+export async function emit(
+  db: Db,
+  envelope: ActivityEnvelope,
+  events: readonly DomainEvent[],
+): Promise<readonly EmittedActivity[]> {
+  const { actorId, planned } = planActivities(envelope, events);
   const results: EmittedActivity[] = [];
   for (const item of planned) {
     switch (item.spec.band) {

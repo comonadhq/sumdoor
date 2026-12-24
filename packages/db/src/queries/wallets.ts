@@ -119,6 +119,23 @@ export async function getWalletById(
   return row ?? null;
 }
 
+/** Reads one Wallet of a Space under the row lock of a rename, or returns null when absent or in another Space. */
+export async function lockWallet(
+  tx: Db,
+  spaceId: string,
+  walletId: string,
+): Promise<WalletRow | null> {
+  const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
+  const validWalletId = assertUuid(walletId, "invalid_wallet_id", "walletId");
+  const [row] = await tx
+    .select()
+    .from(wallets)
+    .where(combineAnd([eq(wallets.spaceId, validSpaceId), eq(wallets.id, validWalletId)]))
+    .for("no key update")
+    .limit(1);
+  return row ?? null;
+}
+
 /** Creates a Wallet in one Space and returns its `wallet.created` event (undo null). */
 export async function createWallet(
   db: Db,
