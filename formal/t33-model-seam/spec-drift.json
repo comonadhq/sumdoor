@@ -36,6 +36,7 @@
       "controls": [
         "T33-INVALID-ANSWER",
         "T33-UNAVAILABLE",
+        "T33-MALFORMED-REPLY",
         "T33-NO-SEND"
       ]
     },

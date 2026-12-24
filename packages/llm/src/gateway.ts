@@ -34,8 +34,23 @@ const SDK_REJECTED_KEY_ERROR_NAMES: ReadonlySet<string> = new Set([
 
 const TIME_LIMIT_ERROR_NAMES: ReadonlySet<string> = new Set(["AbortError", "TimeoutError"]);
 
+const PARTS_NO_EXTRACTION_ASKS_FOR: ReadonlySet<string> = new Set([
+  "file",
+  "reasoning-file",
+  "tool-approval-request",
+  "tool-result",
+]);
+
+const replyPart = z.union([
+  z.looseObject({ type: z.literal("text"), text: z.string() }),
+  z.looseObject({
+    type: z.string().refine((type) => type !== "text" && !PARTS_NO_EXTRACTION_ASKS_FOR.has(type)),
+  }),
+]);
+
 const gatewayReply = z.object({
-  content: z.array(z.looseObject({ type: z.string() })),
+  content: z.array(replyPart),
+  finishReason: z.looseObject({ unified: z.string() }),
   usage: z.looseObject({ inputTokens: z.looseObject({}), outputTokens: z.looseObject({}) }),
 });
 

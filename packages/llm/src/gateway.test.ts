@@ -28,13 +28,15 @@ function stubFetch(respond: (init: RequestInit) => Response | Promise<Response>)
   return { sent, fetch: Object.assign(stub, { preconnect: () => undefined }) };
 }
 
-const answered = (text: string) =>
-  Response.json({
-    content: [{ type: "text", text }],
-    finishReason: { unified: "stop", raw: "stop" },
-    usage: { inputTokens: { total: 1 }, outputTokens: { total: 1 } },
-    warnings: [],
-  });
+const reply = (text: string) => ({
+  content: [{ type: "text", text }],
+  finishReason: { unified: "stop", raw: "stop" },
+  usage: { inputTokens: { total: 1 }, outputTokens: { total: 1 } },
+  warnings: [],
+});
+const ANSWER_PART = { type: "text", text: '{"date":"Booked"}' };
+
+const answered = (text: string) => Response.json(reply(text));
 
 const failed = (status: number, type: string) =>
   Response.json({ error: { message: "refused", type } }, { status, headers: NO_RETRY_WAIT });
@@ -131,13 +133,25 @@ describe("gatewayProvider", () => {
   });
 
   test.each([
-    ["an empty object", {}],
-    ["no usage", { content: [{ type: "text", text: '{"date":"Booked"}' }] }],
-    ["no content", { usage: { inputTokens: { total: 1 }, outputTokens: { total: 1 } } }],
-  ])("refuses a 200 reply with %s with unavailable", async (_, body) => {
-    const { fetch } = stubFetch(() => Response.json(body));
-    expect(await extract({ fetch })).toEqual({ ok: false, refusal: "unavailable" });
-  });
+    ["an empty body", { content: undefined, finishReason: undefined, usage: undefined }],
+    ["no usage", { usage: undefined }],
+    ["no content", { content: undefined }],
+    ["no finish reason", { finishReason: undefined }],
+    ["a finish reason with no unified value", { finishReason: { raw: "stop" } }],
+    ["a text part with no text", { content: [{ type: "text" }] }],
+    ["a text part whose text is no string", { content: [{ type: "text", text: 5 }] }],
+    ["a file part", { content: [ANSWER_PART, { type: "file", mediaType: "image/png" }] }],
+    ["a reasoning file part", { content: [ANSWER_PART, { type: "reasoning-file" }] }],
+    ["a tool result", { content: [ANSWER_PART, { type: "tool-result", toolCallId: "t1" }] }],
+    ["a tool approval request", { content: [ANSWER_PART, { type: "tool-approval-request" }] }],
+  ])(
+    "[control:T33-MALFORMED-REPLY] refuses a 200 reply with %s with unavailable",
+    async (_, part) => {
+      const body = { ...reply('{"date":"Booked"}'), ...part };
+      const { fetch } = stubFetch(() => Response.json(body));
+      expect(await extract({ fetch })).toEqual({ ok: false, refusal: "unavailable" });
+    },
+  );
 
   test("throws on a schema that JSON Schema cannot express, since no answer can meet it", async () => {
     const { sent, fetch } = stubFetch(() => answered("{}"));
