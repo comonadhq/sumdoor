@@ -148,6 +148,14 @@
         "@types/bun": "catalog:",
       },
     },
+    "packages/categories": {
+      "name": "@sumdoor/categories",
+      "version": "0.0.0",
+      "devDependencies": {
+        "@sumdoor/tsconfig": "workspace:*",
+        "@types/bun": "catalog:",
+      },
+    },
     "packages/cli": {
       "name": "@sumdoor/cli",
       "version": "0.1.0",
@@ -308,6 +316,7 @@
       "version": "0.0.0",
       "devDependencies": {
         "@sumdoor/api": "workspace:*",
+        "@sumdoor/categories": "workspace:*",
         "@sumdoor/cli": "workspace:*",
         "@sumdoor/db": "workspace:*",
         "@sumdoor/permissions": "workspace:*",
@@ -1000,6 +1009,8 @@
     "@sumdoor/api": ["@sumdoor/api@workspace:apps/api"],
 
     "@sumdoor/cache": ["@sumdoor/cache@workspace:packages/cache"],
+
+    "@sumdoor/categories": ["@sumdoor/categories@workspace:packages/categories"],
 
     "@sumdoor/cli": ["@sumdoor/cli@workspace:packages/cli"],
 
