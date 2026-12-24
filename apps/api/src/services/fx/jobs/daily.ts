@@ -112,7 +112,7 @@ async function backfillHistory(
   const backfilled: string[] = [];
   const counts: WriteCounts[] = [];
   const failures: Failure[] = [];
-  const lastDate = history.publications.findLast(({ date }) => date <= runDate)?.date;
+  const lastDate = history.publications.filter(({ date }) => date <= runDate).at(-1)?.date;
   for (const [quote, firstDate] of [...history.firstDates].sort(([a], [b]) => (a < b ? -1 : 1))) {
     const span = stored.get(quote);
     if (firstDate > runDate || (span !== undefined && span.earliest <= firstDate)) continue;
