@@ -219,6 +219,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     needs: [changes]
+    env:
+      SUMDOOR_TODAY: "2026-10-31"
     permissions:
       contents: read
       actions: read

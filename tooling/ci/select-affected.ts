@@ -261,7 +261,12 @@ export function buildReverseImportGraph(
 }
 
 const EXPLICIT_FILE_TEST_MAP: Readonly<Record<string, readonly string[]>> = {
-  ".env.example": ["tooling/stack/app-ports.test.ts"],
+  ".env.example": [
+    "tooling/ci/pinned-day.test.ts",
+    "tooling/scripts/dev-bootstrap.test.ts",
+    "tooling/stack/app-ports.test.ts",
+    "tooling/stack/new.test.ts",
+  ],
   "apps/api/Dockerfile": ["tooling/ci/deploy-filters.test.ts"],
   "apps/api/fly.toml": [
     "apps/api/src/__tests__/logger-redaction.test.ts",
