@@ -3,9 +3,14 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import type { Db } from "@sumdoor/db/queries/db";
 import type { DomainEvent } from "@sumdoor/db/queries/events";
 import { accounts, activities, transactions, valuations } from "@sumdoor/db/schema";
-import { openRoleTestDb, type RoleTestDb, type SeededPersonas } from "@sumdoor/db/test/roles";
+import {
+  inRole,
+  openRoleTestDb,
+  type RoleTestDb,
+  type SeededPersonas,
+} from "@sumdoor/db/test/roles";
 import type { VALUATION_KINDS } from "@sumdoor/db/vocabularies";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 
 import { withPinnedDay } from "../../../__tests__/harness";
 import { emit } from "../../emission";
@@ -171,6 +176,16 @@ describe("the current balance a Valuation gives", () => {
       500,
     ],
     [
+      "an excluded Transaction after it",
+      { bookedDate: "2026-06-02", status: "excluded" as const },
+      500,
+    ],
+    [
+      "a Transaction that needs review after it",
+      { bookedDate: "2026-06-02", status: "needs_review" as const },
+      500,
+    ],
+    [
       "a removed Transaction after it",
       { bookedDate: "2026-06-02", removedAt: "2026-06-03T00:00:00Z" },
       500,
@@ -284,6 +299,43 @@ describe("the inverse of a Valuation", () => {
     });
   });
 
+  test("leaves the balance of the later one where a flow follows the one that now stands", async () => {
+    await onAccount({}, async ({ addFlow, write, revert, state }) => {
+      await write("2026-05-01", 300);
+      await addFlow({ bookedDate: "2026-05-15" });
+      const event = await write("2026-06-01", 500);
+      expect(await revert(event)).toMatchObject({ ok: true });
+      expect(await state()).toMatchObject({
+        current: 500,
+        held: [["2026-05-01", 300, "current_anchor", null]],
+      });
+    });
+  });
+
+  test("gives back the earlier balance after the last one, also where a later flow exists", async () => {
+    await onAccount({}, async ({ tx, accountId, addFlow, write, revert, state }) => {
+      await tx.update(accounts).set({ currentMinor: 42 }).where(eq(accounts.id, accountId));
+      const event = await write("2026-06-01", 500);
+      await addFlow({ bookedDate: "2026-06-02" });
+      expect(await revert(event)).toEqual({ ok: true, events: [] });
+      expect(await state()).toMatchObject({ current: 42, held: [] });
+    });
+  });
+
+  test("removes the Valuation and leaves the balance of an Account that a Connection feeds by then", async () => {
+    await onAccount({ manual: false }, async ({ tx, accountId, write, revert, state }) => {
+      const event = await write("2026-06-01", 500);
+      await inRole(tx, { role: "sumdoor_service" }, async (service) => {
+        await service
+          .update(accounts)
+          .set({ connectionId: crypto.randomUUID(), currentMinor: 900 })
+          .where(eq(accounts.id, accountId));
+      });
+      expect(await revert(event)).toEqual({ ok: true, events: [] });
+      expect(await state()).toMatchObject({ current: 900, held: [] });
+    });
+  });
+
   test("gives FORBIDDEN and changes nothing in the Space of another User", async () => {
     await onAccount({}, async ({ tx, write, state }) => {
       const event = await write("2026-06-01", 500);
@@ -294,6 +346,71 @@ describe("the inverse of a Valuation", () => {
       });
       expect(await state()).toEqual(before);
     });
+  });
+});
+
+describe("a flow cannot land on the Account", () => {
+  const SEEDED_ACCOUNT = "00000000-0000-4000-8002-000000000006";
+  const SEEDED_DAY = "2025-11-01";
+  let second: RoleTestDb;
+  beforeAll(async () => {
+    second = await openRoleTestDb();
+  });
+  afterAll(() => second.close());
+
+  const addFlow = () =>
+    second.withRolledBackRole({ role: "sumdoor_service" }, async (tx) => {
+      await tx.execute(sql`select set_config('lock_timeout', '100ms', true)`);
+      await tx.insert(transactions).values({
+        spaceId: personas.owner.spaceId,
+        accountId: SEEDED_ACCOUNT,
+        bookedDate: "2026-06-02",
+        amountMinor: -100,
+        currency: "EUR",
+        status: "posted",
+      });
+    });
+
+  const undo = {
+    op: "valuation.remove",
+    accountId: SEEDED_ACCOUNT,
+    date: SEEDED_DAY,
+    before: null,
+    after: { valueMinor: -1, kind: "reconciliation", note: null },
+    currentMinor: null,
+    otherDays: false,
+  };
+
+  test.each([
+    [
+      "setValuation judged it",
+      { ok: true },
+      (tx: Db, spaceId: string) =>
+        setValuation(
+          tx,
+          spaceId,
+          VALUATION_SET.parse({
+            id: SEEDED_ACCOUNT,
+            date: SEEDED_DAY,
+            value: { amountMinor: 1, currency: "EUR" },
+            kind: "opening_anchor",
+          }),
+        ),
+    ],
+    [
+      "revertValuation judged it",
+      UNDO_STALE,
+      (tx: Db, spaceId: string) => revertValuation(tx, spaceId, undo),
+    ],
+  ])("after %s and before the transaction ends", async (_case, answer, act) => {
+    const { userId, spaceId } = personas.owner;
+    await addFlow();
+    await withPinnedDay(TODAY, () =>
+      helper.withRolledBackRole({ role: "authenticated", userId }, async (tx) => {
+        expect(await act(tx, spaceId)).toMatchObject(answer);
+        await expect(addFlow()).rejects.toMatchObject({ cause: { code: "55P03" } });
+      }),
+    );
   });
 });
 
