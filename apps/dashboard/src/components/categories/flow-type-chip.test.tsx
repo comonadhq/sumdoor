@@ -5,7 +5,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { FlowTypeChip } from "./flow-type-chip";
-import { FLOW_TYPES } from "./messages";
+import { FLOW_TYPE_MESSAGE_KEYS, FLOW_TYPES } from "./messages";
 
 const chipOf = (flowType: (typeof FLOW_TYPES)[number]) =>
   renderToStaticMarkup(
@@ -13,6 +13,10 @@ const chipOf = (flowType: (typeof FLOW_TYPES)[number]) =>
       <FlowTypeChip flowType={flowType} />
     </NextIntlClientProvider>,
   );
+
+test("the list of Flow types holds each Flow type that has a word, once", () => {
+  expect(Object.keys(FLOW_TYPE_MESSAGE_KEYS).sort()).toEqual([...FLOW_TYPES].sort());
+});
 
 test("[control:B10-S5-CHIP] each Flow type shows its own word and its own tone", () => {
   const shown = FLOW_TYPES.map((flowType) => {
