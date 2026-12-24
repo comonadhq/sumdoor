@@ -68,18 +68,27 @@ describe("bun run dev-bootstrap", () => {
   });
 
   test.each([
-    ["no encryption key", (env: string) => env.replace(/^SUMDOOR_ENCRYPTION_KEY=.*\n/m, "")],
+    ["no encryption key", ""],
+    ["a blank encryption key", "SUMDOOR_ENCRYPTION_KEY=\n"],
     [
-      "a blank encryption key",
-      (env: string) => env.replace(/^(SUMDOOR_ENCRYPTION_KEY=).*$/m, "$1"),
+      "a blank encryption key and then a blank export of it",
+      "SUMDOOR_ENCRYPTION_KEY=\nexport SUMDOOR_ENCRYPTION_KEY=\n",
+    ],
+    [
+      "an encryption key that a later blank line clears",
+      "SUMDOOR_ENCRYPTION_KEY=mine\nSUMDOOR_ENCRYPTION_KEY=\n",
     ],
   ])(
-    "[control:DEV-BOOTSTRAP-FILL] writes a key into an .env with %s and moves no file aside",
-    (_, without) => {
+    "[control:DEV-BOOTSTRAP-FILL] appends a key that Bun loads to an .env with %s, keeps each line and moves no file aside",
+    (_, keyLines) => {
       const env = join(box.repo.root, ".env");
-      writeFileSync(env, without(bootstrapEnv(box.supabase)));
+      const generated = "SUMDOOR_ENCRYPTION_KEY=<64 hex>\n";
+      const held = bootstrapEnv(box.supabase).replace(generated, keyLines);
+      writeFileSync(env, held);
       expect(box.run().exitCode).toBe(0);
-      expect(maskedEnv(env)).toBe(bootstrapEnv(box.supabase));
+      expect(maskedEnv(env)).toBe(`${held}${generated}`);
+      const loaded = box.repo.bun(["-p", "process.env.SUMDOOR_ENCRYPTION_KEY"]);
+      expect([loaded.stdout.trim()]).toEqual(encryptionKeys(env));
       expect(readdirSync(box.repo.root).filter((name) => name.startsWith(".env.bak-"))).toEqual([]);
     },
   );

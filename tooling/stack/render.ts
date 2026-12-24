@@ -269,10 +269,10 @@ async function bootstrapEnv(): Promise<number> {
   if (hasEnv && [...minted.entries].some(([key, value]) => old.get(key) !== value)) {
     renameSync(".env", `.env.bak-${new Date().toISOString()}`);
   }
-  writeFileSync(
-    ".env",
-    setEnv(current, bootstrapEntries(current, minted.entries, generateEncryptionKey)),
-  );
+  const appended = [...bootstrapEntries(current, minted.entries, generateEncryptionKey)]
+    .filter(([key]) => !minted.entries.has(key))
+    .map(([key, value]) => `${key}=${value}\n`);
+  writeFileSync(".env", [setEnv(current, minted.entries), ...appended].join(""));
   return 0;
 }
 
