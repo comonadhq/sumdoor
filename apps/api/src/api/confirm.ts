@@ -40,7 +40,7 @@ function canonicalValue(value: unknown): unknown {
 }
 
 function hashConfirmInput(input: unknown): string {
-  const canonical = JSON.stringify(canonicalValue(input)) ?? "";
+  const canonical = JSON.stringify(canonicalValue(input ?? {}));
   return createHash("sha256").update(canonical).digest("hex");
 }
 
@@ -123,6 +123,11 @@ export function verifyConfirmToken(params: {
 
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
+
+export const joinConfirmToken = (input: unknown, confirmToken: unknown): unknown => ({
+  ...(isRecord(input) ? input : {}),
+  confirmToken,
+});
 
 export function splitConfirmToken(rawInput: unknown): {
   readonly token: string | null;

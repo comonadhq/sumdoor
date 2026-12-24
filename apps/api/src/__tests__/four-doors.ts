@@ -10,6 +10,7 @@ import { z } from "zod";
 import { CONFIRM_TOKEN_HEADER } from "../api/confirm";
 import { buildRegistry, type Door, toolNameOf } from "../api/registry";
 import { createApp } from "../app";
+import type { LadderRouter } from "../trpc/init";
 import { appRouter } from "../trpc/routers/_app";
 import {
   asServiceRole,
@@ -118,7 +119,10 @@ export function refusalOf(answer: Answer): Refusal {
   return answer.refusal;
 }
 
-export async function openFourDoors(database: Database): Promise<FourDoors> {
+export async function openFourDoors(
+  database: Database,
+  router: LadderRouter = appRouter,
+): Promise<FourDoors> {
   const jwks: TestJwks = await serveJwks();
   const app = createApp({
     database,
@@ -127,10 +131,10 @@ export async function openFourDoors(database: Database): Promise<FourDoors> {
       SUMDOOR_API_URL: API_URL,
       SUMDOOR_ENCRYPTION_KEY: ENCRYPTION_KEY,
     },
-    router: appRouter,
+    router,
     onToolCalled: () => {},
   });
-  const doors = new Map(buildRegistry(appRouter).map((door) => [door.path, door]));
+  const doors = new Map(buildRegistry(router).map((door) => [door.path, door]));
   const configDir = mkdtempSync(join(tmpdir(), "sumdoor-four-doors-"));
 
   function doorOf(procedure: string): Door {

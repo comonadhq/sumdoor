@@ -9,6 +9,7 @@ import {
 } from "@sumdoor/mcp";
 import { callTRPCProcedure } from "@trpc/server";
 
+import { joinConfirmToken, splitConfirmToken } from "../api/confirm";
 import { confirmRequiredOf } from "../api/errors";
 import type { Door } from "../api/registry";
 import type { SpacePrincipal } from "../api/resolve-principal";
@@ -101,6 +102,13 @@ export type ApiMcpRuntime = {
   ) => Promise<ReturnType<typeof createSumdoorMcpServer>>;
 };
 
+function rawInputOf(door: Door, args: unknown): unknown {
+  if (door.input !== null) return args;
+  return door.mcp?.confirm === true
+    ? joinConfirmToken(undefined, splitConfirmToken(args).token)
+    : undefined;
+}
+
 export function createApiMcpRuntime(deps: {
   readonly database: Database;
   readonly router: LadderRouter;
@@ -150,7 +158,7 @@ export function createApiMcpRuntime(deps: {
             internalApiKey: undefined,
             encryptionKey: deps.encryptionKey,
           }),
-          getRawInput: async () => (door.input === null ? undefined : args),
+          getRawInput: async () => rawInputOf(door, args),
           signal: request?.signal,
           batchIndex: 0,
         });

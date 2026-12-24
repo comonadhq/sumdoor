@@ -4,6 +4,7 @@ import { TRPCError } from "@trpc/server";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 
+import { dataOf, openFourDoors, refusalOf } from "../__tests__/four-doors";
 import {
   ADMIN_ID,
   contextFor,
@@ -228,6 +229,10 @@ describe("a confirm Door on the ladder", () => {
     scope: "profile.write",
     preOnboarding: true,
   });
+  const NO_INPUT_META: DoorMeta = {
+    ...confirmMeta("things_clear"),
+    rest: { method: "DELETE", path: "/things", summary: "Delete each thing" },
+  };
   const STRICT_INPUT = z.strictObject({ id: z.guid() });
   const renameTo = (fullName: string, userId: string) =>
     sql`update public.users set full_name = ${fullName} where id = ${userId}`;
@@ -304,6 +309,36 @@ describe("a confirm Door on the ladder", () => {
     ]).toEqual(["INTERNAL", "INTERNAL", "INTERNAL", "INTERNAL", "INTERNAL"]);
     expect(await fullNameOf(database, user.id)).toBe(before);
   });
+
+  test.each(["trpc", "rest", "mcp"] as const)(
+    "a Door with no input takes its token over %s, and the replay writes",
+    async (door) => {
+      const doors = await openFourDoors(
+        database,
+        router({
+          things: router({
+            clear: spaceProcedure.meta(NO_INPUT_META).mutation(async ({ ctx }) => {
+              await ctx.db.execute(renameTo(`cleared over ${door}`, ctx.principal.userId));
+              ctx.confirmation.confirm(EFFECT);
+              return { cleared: true };
+            }),
+          }),
+        }),
+      );
+      const person = await doors.mintPerson("confirm-no-input", null);
+      try {
+        const call = { bearer: person.jwt, procedure: "things.clear" };
+        const first = await doors.call(door, call);
+        expect(refusalOf(first)).toEqual({ code: "CONFIRM_REQUIRED", reason: EFFECT });
+        expect(await fullNameOf(database, person.user.id)).toBeNull();
+        expect(dataOf(await doors.confirmed(door, call))).toEqual({ cleared: true });
+        expect(await fullNameOf(database, person.user.id)).toBe(`cleared over ${door}`);
+      } finally {
+        await person.user.drop();
+        await doors.close();
+      }
+    },
+  );
 
   test.each([undefined, "", "   "])(
     "with the encryption key %p the Door answers 503 and keeps no write",

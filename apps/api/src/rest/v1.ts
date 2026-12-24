@@ -2,7 +2,7 @@ import type { Database } from "@sumdoor/db";
 import { callTRPCProcedure } from "@trpc/server";
 import { Hono } from "hono";
 
-import { CONFIRM_TOKEN_HEADER } from "../api/confirm";
+import { CONFIRM_TOKEN_HEADER, joinConfirmToken } from "../api/confirm";
 import { refusal } from "../api/errors";
 import { PATH_PARAM } from "../api/meta";
 import type { Door } from "../api/registry";
@@ -43,9 +43,6 @@ function inputOf(door: Door, text: string, parts: Omit<RestParts, "body">): Rest
   return restInput(door, { ...parts, body });
 }
 
-const confirmedBy = (door: Door, input: unknown, confirmToken: string | undefined): unknown =>
-  door.mcp?.confirm === true && typeof input === "object" ? { ...input, confirmToken } : input;
-
 export function v1Routes(deps: {
   readonly database: Database;
   readonly router: LadderRouter;
@@ -72,7 +69,10 @@ export function v1Routes(deps: {
           );
           return c.json(body, status);
         }
-        const input = confirmedBy(door, parsed.input, c.req.header(CONFIRM_TOKEN_HEADER));
+        const input =
+          door.mcp?.confirm === true
+            ? joinConfirmToken(parsed.input, c.req.header(CONFIRM_TOKEN_HEADER))
+            : parsed.input;
         const output = await callTRPCProcedure({
           router: deps.router,
           path: door.path,
