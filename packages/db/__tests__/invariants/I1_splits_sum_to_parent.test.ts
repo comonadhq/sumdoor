@@ -52,6 +52,7 @@ function asOwner<T>(work: (tx: Db, spaceId: string, transactionId: string) => Pr
 }
 
 const checkAtCommit = sql`set constraints all immediate`;
+const deferToCommit = sql`set constraints all deferred`;
 
 describe("I1_splits_sum_to_parent", () => {
   test("a Transaction with no Split passes the commit check and reads back with none", async () => {
@@ -111,6 +112,8 @@ describe("I1_splits_sum_to_parent", () => {
           patch: { amountMinor: -12_000 },
           fingerprint: FINGERPRINT,
         });
+      await tx.execute(checkAtCommit);
+      await tx.execute(deferToCommit);
 
       await expect(
         tx.transaction(async (savepoint) => {
