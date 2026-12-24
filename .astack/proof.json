@@ -1,219 +1,90 @@
 {
   "version": 1,
-  "change": "S0 T31 today() clock, SEEDED_TODAY pin, and Access timeZone read contract",
-  "base": "4696a659b372bb21d625f5d8288e5e9b432a3a39",
+  "change": "S0 T39 Storage API in the CI jobs that run database tests",
+  "base": "f90e73396e83b399b867d576cb813aaca7d27e5b",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "T31-TODAY-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+      "obligation": "T39-STORAGE-STARTS",
+      "modelRefs": ["GreenJobHadStorage", "FailedSetupNeverGreen"]
     },
     {
-      "path": "formal/t31-today-clock/*",
-      "obligation": "T31-TODAY-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+      "path": "formal/t39-storage-ci/*",
+      "obligation": "T39-STORAGE-STARTS",
+      "modelRefs": ["GreenJobHadStorage", "FailedSetupNeverGreen"]
     },
     {
-      "path": "apps/api/src/api/today.ts",
-      "obligation": "T31-TODAY-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "apps/api/src/api/today.test.ts",
-      "obligation": "T31-TODAY-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "apps/api/src/services/access/read-contracts.ts",
-      "obligation": "T31-TIME-ZONE",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "apps/api/src/services/access/read-contracts.test.ts",
-      "obligation": "T31-TIME-ZONE",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "apps/api/turbo.json",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": ".env.example",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": ".github/workflows/check.yml",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+      "path": ".github/actions/setup-supabase/action.yml",
+      "obligation": "T39-STORAGE-STARTS",
+      "modelRefs": ["GreenJobHadStorage", "FailedSetupNeverGreen"]
     },
     {
       "path": ".github/workflows/production.yml",
-      "obligation": "T31-HOSTED-UNPINNED",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+      "obligation": "T39-STORAGE-STARTS",
+      "modelRefs": ["GreenJobHadStorage", "FailedSetupNeverGreen"]
     },
     {
-      "path": "packages/supabase/package.json",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+      "path": "tooling/ci/storage-api.ts",
+      "obligation": "T39-STORAGE-STARTS",
+      "modelRefs": ["GreenJobHadStorage", "FailedSetupNeverGreen"]
     },
     {
-      "path": "packages/supabase/src/index.ts",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "bun.lock",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "tooling/package.json",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+      "path": "tooling/ci/storage-api.test.ts",
+      "obligation": "T39-STORAGE-STARTS",
+      "modelRefs": ["GreenJobHadStorage", "FailedSetupNeverGreen"]
     },
     {
       "path": "tooling/toolchain.test.ts",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+      "obligation": "T39-STORAGE-STARTS",
+      "modelRefs": ["GreenJobHadStorage", "FailedSetupNeverGreen"]
     },
     {
-      "path": "tooling/stack/new.test.ts",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+      "path": "tooling/scripts/production-migrate.test.ts",
+      "obligation": "T39-STORAGE-STARTS",
+      "modelRefs": ["GreenJobHadStorage", "FailedSetupNeverGreen"]
     },
     {
-      "path": "tooling/scripts/dev-bootstrap.fixture.ts",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+      "path": "apps/api/turbo.json",
+      "obligation": "T39-STORAGE-SERVES",
+      "modelRefs": ["GreenJobHadStorage", "FailedSetupNeverGreen"]
     },
     {
-      "path": "tooling/ci/select-affected.ts",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "tooling/ci/pinned-day.ts",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "tooling/ci/pinned-day.test.ts",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "apps/dashboard/e2e/lane.ts",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "apps/dashboard/playwright.config.ts",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+      "path": "apps/api/src/__tests__/storage-api.test.ts",
+      "obligation": "T39-STORAGE-SERVES",
+      "modelRefs": ["GreenJobHadStorage", "FailedSetupNeverGreen"]
     },
     {
       "path": "docs/DEPLOYMENT.md",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "docs/RUNBOOK.md",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+      "obligation": "T39-STORAGE-SERVES",
+      "modelRefs": ["GreenJobHadStorage", "FailedSetupNeverGreen"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "T31-TODAY-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+      "obligation": "T39-STORAGE-STARTS",
+      "modelRefs": ["GreenJobHadStorage", "FailedSetupNeverGreen"]
     },
     {
-      "path": "docs/product/pending/alex-s0-t31-today-clock.md",
-      "obligation": "T31-TODAY-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "apps/api/src/services/fx/jobs/daily.ts",
-      "obligation": "T31-ONE-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "apps/api/src/services/fx/jobs/daily.test.ts",
-      "obligation": "T31-ONE-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "apps/api/src/__tests__/harness.ts",
-      "obligation": "T31-ONE-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "apps/api/src/mcp/server.ts",
-      "obligation": "T31-ONE-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "apps/api/src/mcp/filter.test.ts",
-      "obligation": "T31-ONE-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "apps/jobs/src/tasks/fx/daily.ts",
-      "obligation": "T31-ONE-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "apps/jobs/src/trigger-context.test.ts",
-      "obligation": "T31-ONE-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "apps/jobs/src/gated-cron.test.ts",
-      "obligation": "T31-ONE-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "formal/b05-mcp/spec-drift.json",
-      "obligation": "T31-ONE-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "docs/product/blocks/B06.md",
-      "obligation": "T31-TODAY-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "docs/product/blocks/B08.md",
-      "obligation": "T31-TODAY-CLOCK",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
-    },
-    {
-      "path": "apps/dashboard/src/test/pinned-day.test.ts",
-      "obligation": "T31-PINNED-DAY",
-      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+      "path": "docs/product/pending/alex-s0-t39-storage-api-ci.md",
+      "obligation": "T39-STORAGE-STARTS",
+      "modelRefs": ["GreenJobHadStorage", "FailedSetupNeverGreen"]
     }
   ],
   "domain": {
     "context": "Programme gates",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "apps/api/src/api/today.ts",
-      "symbol": "createToday"
+      "path": "tooling/ci/storage-api.ts",
+      "symbol": "verifyStorageApi"
     },
-    "terms": ["Gate run", "Space", "User"],
+    "terms": ["Gate run", "Space"],
     "invariants": [
       {
-        "name": "ProductionReadsClock",
-        "modelRef": "ProductionReadsClock"
+        "name": "GreenJobHadStorage",
+        "modelRef": "GreenJobHadStorage"
       },
       {
-        "name": "MalformedPinNeverAnswers",
-        "modelRef": "MalformedPinNeverAnswers"
-      },
-      {
-        "name": "IgnoredPinReportedOnce",
-        "modelRef": "IgnoredPinReportedOnce"
+        "name": "FailedSetupNeverGreen",
+        "modelRef": "FailedSetupNeverGreen"
       }
     ],
     "adrs": [
@@ -223,14 +94,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/t31-today-clock/spec-drift.json",
-      "criteria": [
-        "T31-TODAY-CLOCK",
-        "T31-TIME-ZONE",
-        "T31-PINNED-DAY",
-        "T31-HOSTED-UNPINNED",
-        "T31-ONE-CLOCK"
-      ]
+      "matrix": "formal/t39-storage-ci/spec-drift.json",
+      "criteria": ["T39-STORAGE-STARTS", "T39-STORAGE-SERVES"]
     }
   },
   "category": {
@@ -239,162 +104,170 @@
     },
     "objects": [
       {
-        "name": "PinnedDaySources",
+        "name": "StorageApiSources",
         "link": {
-          "path": "tooling/ci/pinned-day.ts",
-          "symbol": "PinnedDaySources"
+          "path": "tooling/ci/storage-api.ts",
+          "symbol": "StorageApiSources"
         }
       },
       {
-        "name": "PinnedDayVerdict",
+        "name": "StorageApiVerdict",
         "link": {
-          "path": "tooling/ci/pinned-day.ts",
-          "symbol": "PinnedDayVerdict"
+          "path": "tooling/ci/storage-api.ts",
+          "symbol": "StorageApiVerdict"
         }
       }
     ],
     "arrows": [
       {
-        "name": "verifyPinnedDay",
-        "from": "PinnedDaySources",
-        "to": "PinnedDayVerdict",
+        "name": "verifyStorageApi",
+        "from": "StorageApiSources",
+        "to": "StorageApiVerdict",
         "link": {
-          "path": "tooling/ci/pinned-day.ts",
-          "symbol": "verifyPinnedDay"
+          "path": "tooling/ci/storage-api.ts",
+          "symbol": "verifyStorageApi"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Exact structural equality on PinnedDayVerdict, on ordered violation arrays, and on the YYYY-MM-DD strings that today() gives.",
+    "equality": "Exact structural equality on StorageApiVerdict and on its ordered job and violation arrays.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "verifyPinnedDay and createToday declare no custom composition, functor, or monad."
+        "reason": "verifyStorageApi declares no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "verifyPinnedDay and createToday declare no custom composition, functor, or monad."
+        "reason": "verifyStorageApi declares no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "verifyPinnedDay and createToday declare no custom composition, functor, or monad."
+        "reason": "verifyStorageApi declares no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "verifyPinnedDay and createToday declare no custom composition, functor, or monad."
+        "reason": "verifyStorageApi declares no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "verifyPinnedDay and createToday declare no custom composition, functor, or monad."
+        "reason": "verifyStorageApi declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "verifyPinnedDay and createToday declare no custom composition, functor, or monad."
+        "reason": "verifyStorageApi declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "verifyPinnedDay and createToday declare no custom composition, functor, or monad."
+        "reason": "verifyStorageApi declares no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "verifyPinnedDay and createToday declare no custom composition, functor, or monad."
+        "reason": "verifyStorageApi declares no custom composition, functor, or monad."
       }
     ],
-    "typedWitness": "tooling/ci/pinned-day.test.ts"
+    "typedWitness": "tooling/ci/storage-api.test.ts"
   },
   "abstraction": {
-    "hides": "The time-zone arithmetic, the precedence of the pin over the clock and the once-only error behind today(), and the reading of three pin sources behind verifyPinnedDay.",
+    "hides": "The YAML of the setup action and of two workflows, the exclusion names of the Supabase CLI and the commands that count as database tests.",
     "callersKnow": [
-      "today(timeZone) gives YYYY-MM-DD, and takes Etc/UTC for a null zone.",
-      "Outside production SUMDOOR_TODAY is the day for every zone. In production it has no effect on the answer.",
-      "timeZone(db, spaceId) gives null for a User with no time zone and for a Space that the caller cannot see."
+      "The verdict names each job that runs database tests on a stack that serves Storage.",
+      "A violation names the action or the job that breaks the rule."
     ],
-    "deletionTest": "Without createToday each service computes a day from the clock, so a test against the seeded months changes its result each day. Without verifyPinnedDay the seeded day can move while CI keeps the old pin.",
+    "deletionTest": "Without verifyStorageApi an exclusion of storage-api, or a new e2e job with no stack, stays unseen until a Session calls the Storage API.",
     "alternatives": [
       {
-        "name": "Fall back to the clock on a malformed pin",
-        "rejectedBecause": "A typing error in .env would then give results that change each day, with no message."
+        "name": "Start Storage only in db-test",
+        "rejectedBecause": "The gates job of production.yml resets a stack that serves Storage. db-integrity is the only job of check.yml that proves this order before a merge."
       },
       {
-        "name": "Refuse the pin at import in production",
-        "rejectedBecause": "A throw at import stops the API before it binds its port, and Fly reports only a health-check timeout (AGENTS.md §9)."
+        "name": "Keep the start steps inline in production.yml",
+        "rejectedBecause": "Two copies of the service list and of the probe can differ, which is the trap that AGENTS.md §9 records."
       },
       {
-        "name": "Set the pin for the whole production workflow",
-        "rejectedBecause": "The deploy jobs would then hold a pin that belongs to the gate jobs only."
+        "name": "Exclude gotrue also",
+        "rejectedBecause": "supabase status prints SECRET_KEY only while Auth runs."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "apps/api/src/api/today.ts",
-          "symbol": "createToday"
+          "path": "tooling/ci/storage-api.ts",
+          "symbol": "verifyStorageApi"
         },
-        "modelAction": "AnswerPinned"
+        "modelAction": "StartStack"
       },
       {
         "concrete": {
-          "path": "apps/api/src/api/today.ts",
-          "symbol": "createToday"
+          "path": "tooling/ci/storage-api.ts",
+          "symbol": "verifyStorageApi"
         },
-        "modelAction": "RefuseMalformedPin"
+        "modelAction": "ResetDatabase"
       },
       {
         "concrete": {
-          "path": "apps/api/src/api/today.ts",
-          "symbol": "createToday"
+          "path": "tooling/ci/storage-api.ts",
+          "symbol": "verifyStorageApi"
         },
-        "modelAction": "IgnorePin"
+        "modelAction": "ConfirmStorage"
       },
       {
         "concrete": {
-          "path": "apps/api/src/api/today.ts",
-          "symbol": "createToday"
+          "path": "tooling/ci/storage-api.ts",
+          "symbol": "verifyStorageApi"
         },
-        "modelAction": "AnswerFromClock"
+        "modelAction": "RefuseStorage"
+      },
+      {
+        "concrete": {
+          "path": "tooling/ci/storage-api.ts",
+          "symbol": "verifyStorageApi"
+        },
+        "modelAction": "RunTests"
+      },
+      {
+        "concrete": {
+          "path": "tooling/ci/storage-api.ts",
+          "symbol": "verifyStorageApi"
+        },
+        "modelAction": "FinishJob"
       }
     ],
     "omitted": [
-      "The model holds no time zone. today.test.ts proves the date at fixed instants in five zones.",
-      "read-contracts.test.ts proves the row-level isolation of timeZone on Postgres. The model does not restate it."
+      "The model holds no HTTP call. storage-api.test.ts of apps/api proves the object operations against the live Storage API in CI.",
+      "The model holds no Playwright job, because no workflow has one. storage-api.test.ts of tooling refuses one with no stack."
     ]
   },
   "model": {
-    "module": "formal/t31-today-clock/PinnedDay.tla",
-    "config": "formal/t31-today-clock/PinnedDay.cfg",
+    "module": "formal/t39-storage-ci/StorageCi.tla",
+    "config": "formal/t39-storage-ci/StorageCi.cfg",
     "dependencies": [],
-    "bounds": ["Two runtimes, three pin states and at most three calls of today() in one process."],
+    "bounds": ["One job, with or without a reset, one start, one probe and one test step."],
     "fairness": [],
-    "invariants": [
-      "TypeOK",
-      "ProductionReadsClock",
-      "MalformedPinNeverAnswers",
-      "IgnoredPinReportedOnce"
-    ],
+    "invariants": ["TypeOK", "GreenJobHadStorage", "FailedSetupNeverGreen"],
     "properties": []
   },
   "negative": {
-    "file": "formal/t31-today-clock/PinnedDay.tla",
-    "action": "AnswerPinned",
-    "original": "  /\\ ~production\n",
+    "file": "formal/t39-storage-ci/StorageCi.tla",
+    "action": "ConfirmStorage",
+    "original": "  /\\ resetDone = resets\n",
     "replacement": "",
-    "defect": "A clock that does not test the runtime answers the pinned day in production.",
+    "defect": "A probe before the reset passes, and then the reset restarts Storage.",
     "expect": {
       "kind": "invariant",
-      "name": "ProductionReadsClock"
+      "name": "GreenJobHadStorage"
     }
   },
   "limits": [
-    "The finite model checks the choice between the pin and the clock and the count of reports. It does not run TypeScript, SQL or GitHub Actions.",
-    "today.test.ts, read-contracts.test.ts and pinned-day.test.ts give the implementation evidence."
+    "The finite model checks the order of start, reset, probe and tests. It does not run GitHub Actions, Docker or the Supabase CLI.",
+    "The two storage-api.test.ts files give the implementation evidence. The one in apps/api runs against the live Storage API in CI only."
   ]
 }

@@ -80,7 +80,7 @@ All London (D12). Every third-party contract is signed by Comonad Limited, UK (D
 
 - `plan`: paths filter, lane grep, docs-only decision.
 - `static`: biome, `typecheck`, `docs:check` (env-inventory, boundaries, model-ids, migration-versions, deploy-filters, workflow-parity, forbidden words, `never-build`, `never-name`, `licenses`) and `parity:doors`. Each step runs under `if: ${{ !cancelled() }}`.
-- `test`, on a local Supabase: pgTAP from scratch, package tests and goldens, `schema-drift`, OpenAPI and MCP inventory snapshots, evalite with the `fake` provider, and `tooling/contract/mcp-handshake.test.ts` against the local stack (ADR 0011 D6).
+- `test`, on a local Supabase that serves the Storage API (`.github/actions/setup-supabase`, T39): pgTAP from scratch, package tests and goldens, `schema-drift`, OpenAPI and MCP inventory snapshots, evalite with the `fake` provider, and `tooling/contract/mcp-handshake.test.ts` against the local stack (ADR 0011 D6).
 - `e2e` shards: the built artefact, lane-tagged; a draft PR runs the narrowed `check-draft` set.
 - `screenshots`: renders the PR's PNGs and uploads them as a workflow artefact (D64). It holds no credential.
 - For non-draft PRs only, two more legs: `pr-screenshots` (≥ 1 changed PNG or the `no-ui-change` label; `safe-merge.sh` also requires the `## Screenshots` comment) and `session-log` (≥ 1 checkpoint comment and the log row, D65).
@@ -245,7 +245,7 @@ Names are fixed here and blocks cite them. **Browser** means the value is inline
 
 Rule: **no job that runs PR code holds a hosted credential.**
 
-- `check.yml` carries only `GITHUB_TOKEN`, `TURBO_*`, `NEXT_TELEMETRY_DISABLED` and `SUMDOOR_TODAY`, none of them a hosted credential.
+- `check.yml` carries only `GITHUB_TOKEN`, `TURBO_*`, `NEXT_TELEMETRY_DISABLED`, `SUMDOOR_TODAY`, and the `SUPABASE_URL` and `SUPABASE_SECRET_KEY` of the stack that the job starts, none of them a hosted credential.
 - Production credentials live in the GitHub environments `production` and `screenshots`. Only workflow definitions from `main` use them: `production.yml`, including the `migrate` dispatch, and `screenshots-publish`.
 - `preview.yml` uses the `preview` environment, whose tokens reach branch databases and `sumdoor-api-pr-*` apps. It writes `supabase --experimental branches get <branch> -o env` to a temporary file, never to `$GITHUB_ENV`: that output also carries `POSTGRES_URL*`, the JWT secret and every `SUPABASE_<NAME>_KEY`, secret keys included. It keeps only `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`, masks them, and exports them as `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in the step that runs `vercel build`; `--build-env` does nothing for a `--prebuilt` deploy ([R8](https://github.com/comonadhq/sumdoor/blob/research/supabase-fly-platform-facts/docs/research/supabase-fly-platform-facts.md)).
 
@@ -262,6 +262,7 @@ Rule: **no job that runs PR code holds a hosted credential.**
 | `TURBO_TOKEN`, `TURBO_TEAM` | No | token only | No | repo secrets | remote cache | B04 |
 | `TURBO_TELEMETRY_DISABLED`, `NEXT_TELEMETRY_DISABLED`, `STORYBOOK_DISABLE_TELEMETRY` | No (`"1"` in `check.yml` / `storybook:build`) | No | No | `check.yml` workflow `env:` / `packages/ui/package.json` | turn off turbo's, Next's and Storybook's anonymous usage telemetry on CI runs | B01 · B06 |
 | `SUMDOOR_TODAY` | Yes (`2026-10-31`, the last seeded day) | No | No | `check.yml` workflow `env:` and the `gates` job of `production.yml`, never a `migrate` or `deploy-*` job | the day `today()` answers in the gate jobs (DS-162). `tooling/ci/pinned-day.test.ts` holds it equal to `SEEDED_TODAY` of `@sumdoor/supabase` | T31 |
+| `SUPABASE_URL`, `SUPABASE_SECRET_KEY` | Yes (the values that `supabase status` prints for the local stack) | No: a local key that reaches no hosted project | No | `$GITHUB_ENV`, written by `.github/actions/setup-supabase` in the database jobs of `check.yml` and in the `gates` job of `production.yml`, never in a `migrate` or `deploy-*` job | the Storage API that the service tests call. `tooling/ci/storage-api.test.ts` refuses a database or Playwright job that does not start it (DS-295) | T39 |
 | `PR_SCREENSHOTS_S3_KEY`, `PR_SCREENSHOTS_S3_SECRET`, `PR_SCREENSHOTS_S3_ENDPOINT` | Yes (`screenshots-publish`, D64) | Yes | No | environment `screenshots`: Supabase Storage S3 access keys | copies the PR artefact to `pr-screenshots/<pr>/<sha>/…`. These keys bypass RLS on **every** bucket, `vault` included, which is why only `main`-defined code holds them | B04 |
 | `MCP_CONTRACT_URL` | Yes (`contract`) | No | No | repo variable: the staging api origin | the Claude and ChatGPT connector handshake (discovery → DCR → PKCE → `tools/list`) | B05 (Claude) · B25 (ChatGPT) |
 | `GITHUB_TOKEN` | provided | — | No | — | `## Screenshots` / `## Hand-off` comments, labels, milestones | B03 |

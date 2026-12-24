@@ -41,7 +41,7 @@ describe("the toolchain the tests run on", () => {
     expect(`bun ${Bun.version}`).toBe(`bun ${pinned}`);
   });
 
-  test("setup-supabase sets the pinned bun up again after supabase/setup-cli, before db start/reset, and every DB job in check.yml invokes it before DB tests", () => {
+  test("setup-supabase sets the pinned bun up again after supabase/setup-cli, before the stack starts and resets, and every DB job in check.yml invokes it before DB tests", () => {
     const actionParsed: unknown = Bun.YAML.parse(
       readFileSync(resolve(ROOT, ".github/actions/setup-supabase/action.yml"), "utf8"),
     );
@@ -58,12 +58,14 @@ describe("the toolchain the tests run on", () => {
         isRecord(step.with) &&
         step.with["bun-version-file"] === "package.json",
     );
-    const dbStart = actionSteps.findIndex((step) => step.name === "supabase db start");
+    const stackStart = actionSteps.findIndex(
+      (step) => typeof step.run === "string" && step.run.startsWith("supabase start"),
+    );
     const dbReset = actionSteps.findIndex((step) => step.name === "supabase db reset");
     expect(setupCli).toBeGreaterThan(-1);
     expect(setupBunAgain).toBeGreaterThan(setupCli);
-    expect(dbStart).toBeGreaterThan(setupBunAgain);
-    expect(dbReset).toBeGreaterThan(dbStart);
+    expect(stackStart).toBeGreaterThan(setupBunAgain);
+    expect(dbReset).toBeGreaterThan(stackStart);
 
     const parsed: unknown = Bun.YAML.parse(
       readFileSync(resolve(ROOT, ".github/workflows/check.yml"), "utf8"),
@@ -154,12 +156,15 @@ describe("the database-backed tests under `bun run test`", () => {
     }
   });
 
-  test("the db and api tests are given DATABASE_URL, and the api tests CI and SUMDOOR_TODAY, which turbo's strict mode otherwise withholds", () => {
+  test("the db and api tests are given DATABASE_URL, and the api tests CI, SUMDOOR_TODAY and the address and key of the Storage API, which turbo's strict mode otherwise withholds", () => {
     // packages/db/src/test/database.ts reads DATABASE_URL and falls back to the default stack.
     // Without this the tests of a shell that names another database ran, green, against the default
     // stack.
     const passed = [
-      ["@sumdoor/api", ["CI", "DATABASE_URL", "SUMDOOR_TODAY"]],
+      [
+        "@sumdoor/api",
+        ["CI", "DATABASE_URL", "SUMDOOR_TODAY", "SUPABASE_SECRET_KEY", "SUPABASE_URL"],
+      ],
       ["@sumdoor/db", ["DATABASE_URL"]],
     ] as const;
     for (const [name, variables] of passed) {
