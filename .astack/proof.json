@@ -109,6 +109,11 @@
       "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
     },
     {
+      "path": "docs/adr/0010-adr-process.md",
+      "obligation": "T33-GATE",
+      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
+    },
+    {
       "path": "docs/product/domain/context-map.md",
       "obligation": "T33-ROOT-PURE",
       "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
