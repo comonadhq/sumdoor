@@ -30,6 +30,12 @@
       ]
     },
     {
+      "criterion": "B12-S2-HIDDEN-ROWS",
+      "controls": [
+        "B12-S2-HIDDEN-ROWS"
+      ]
+    },
+    {
       "criterion": "B12-S2-SPACE-ISOLATION",
       "controls": [
         "B12-S2-SPACE-ISOLATION"

@@ -1,7 +1,7 @@
 import type { Db } from "@sumdoor/db/queries/db";
 import type { DomainEvent } from "@sumdoor/db/queries/events";
 import { currencyExponents, lockSnapshotInputs } from "@sumdoor/db/queries/fx_snapshots";
-import { updateTransactions } from "@sumdoor/db/queries/transactions";
+import { updateTransactionSnapshot } from "@sumdoor/db/queries/transactions";
 import {
   type DatedRate,
   effectiveDateOf,
@@ -105,11 +105,7 @@ async function writeSnapshots(
     const snapshot = snapshots[index];
     if (snapshot === undefined) throw new Error("each row has one snapshot");
     if (row.baseAmountMinor === null && snapshot.baseAmountMinor === null) continue;
-    const update = await updateTransactions(db, spaceId, {
-      ids: [row.id],
-      actor: "system",
-      patch: snapshot,
-    });
+    const update = await updateTransactionSnapshot(db, spaceId, row.id, snapshot);
     if (!update.ok) throw new Error(`Transaction ${row.id} left the Space under its row lock`);
     events.push(...update.events);
   }
@@ -129,14 +125,14 @@ export async function resnapshotTransactions(
   const found = new Set(locked.map((row) => row.id));
   const missing = ids.filter((id) => !found.has(id));
   if (missing.length > 0) {
-    throw new RangeError(`the Space has no visible Transaction ${missing.join(", ")}`);
+    throw new RangeError(`the Space has no Transaction ${missing.join(", ")}`);
   }
   return writeSnapshots(db, spaceId, locked);
 }
 
 /**
  * Gives an FX snapshot to those of the Transactions that still lack one under their row lock (I10).
- * A row that another writer completed, hid or locked since the caller read its id stays as it is.
+ * A row that another writer completed or locked since the caller read its id stays as it is.
  */
 export async function fillAbsentSnapshots(
   db: Db,

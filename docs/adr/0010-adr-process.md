@@ -711,6 +711,7 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > **Note 2026-12-24, B12/S2 — The FX snapshot of a Transaction.**
 > Source: B12/S2, #341 and `formal/b12-fx-snapshot/contract.md`.
 > `absentSnapshotIds` corresponds to `ListAbsentRow`, `lockSnapshotInputs` to `LockRowAndRead`, `fillAbsentSnapshots` to `FillRow`, and `resnapshotTransactions` to `ChangeAndResnapshot`.
+> The last two write through `updateTransactionSnapshot`, which holds the lock rule of `LockKeepsSnapshot` for a hidden row too.
 > They preserve `SnapshotMatchesRow`, `NoSnapshotWithoutRate`, and `LockKeepsSnapshot`.
 > `formal/b12-fx-snapshot/FxSnapshot.tla`, `formal/b12-fx-snapshot/FxSnapshot.cfg`, and `formal/b12-fx-snapshot/spec-drift.json` record the finite correspondence and controls.
 > ADR 0012 D3 and D4 govern the rule, and ADR 0010 D4 governs the gate proof record.

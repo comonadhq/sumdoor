@@ -2,15 +2,13 @@ import { and, asc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 
 import { currencies, transactions } from "../schema";
 import type { Db } from "./db";
-import { visibleTransactionsWhere } from "./transactions";
 
 const lacksSnapshot = and(
   isNull(transactions.baseAmountMinor),
   isNotNull(transactions.amountMinor),
-  visibleTransactionsWhere(),
 );
 
-/** Lists each Space that holds a visible Transaction with no FX snapshot (I10). Its caller reads all Spaces. */
+/** Lists each Space that holds a Transaction, hidden or not, with no FX snapshot (I10). Its caller reads all Spaces. */
 export async function spacesWithAbsentSnapshots(db: Db): Promise<readonly string[]> {
   const rows = await db
     .selectDistinct({ spaceId: transactions.spaceId })
@@ -20,7 +18,7 @@ export async function spacesWithAbsentSnapshots(db: Db): Promise<readonly string
   return rows.map((row) => row.spaceId);
 }
 
-/** Lists, in id order and with no lock, the visible Transactions of a Space that have no FX snapshot (I10). */
+/** Lists, in id order and with no lock, the Transactions of a Space, hidden or not, that have no FX snapshot (I10). */
 export async function absentSnapshotIds(db: Db, spaceId: string): Promise<readonly string[]> {
   const rows = await db
     .select({ id: transactions.id })
@@ -30,7 +28,7 @@ export async function absentSnapshotIds(db: Db, spaceId: string): Promise<readon
   return rows.map((row) => row.id);
 }
 
-/** Locks visible Transactions of a Space in id order, then reads the inputs of their FX snapshot (I10). */
+/** Locks Transactions of a Space, hidden or not, in id order, then reads the inputs of their FX snapshot (I10). */
 export async function lockSnapshotInputs(db: Db, spaceId: string, ids: readonly string[]) {
   return db
     .select({
@@ -42,13 +40,7 @@ export async function lockSnapshotInputs(db: Db, spaceId: string, ids: readonly 
       baseAmountMinor: transactions.baseAmountMinor,
     })
     .from(transactions)
-    .where(
-      and(
-        eq(transactions.spaceId, spaceId),
-        inArray(transactions.id, [...ids]),
-        visibleTransactionsWhere(),
-      ),
-    )
+    .where(and(eq(transactions.spaceId, spaceId), inArray(transactions.id, [...ids])))
     .orderBy(asc(transactions.id))
     .for("update");
 }

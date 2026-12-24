@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
-import { isNull } from "drizzle-orm";
+import { eq, isNull } from "drizzle-orm";
 
 import { transactions } from "../schema";
 import { inRole, openRoleTestDb, type RoleTestDb, type SeededPersonas } from "../test/roles";
@@ -62,7 +62,7 @@ async function onlyTheseRows(
 }
 
 describe("packages/db/src/queries/fx_snapshots.ts", () => {
-  test("lists the visible rows with no snapshot whatever their status, and only the Spaces that hold one", async () => {
+  test("lists the rows with no snapshot whatever their status or hidden state, and only the Spaces that hold one", async () => {
     await helper.withRolledBackRole({ role: "sumdoor_service" }, async (tx) => {
       const { spaceId } = personas.owner;
       const ids = await onlyTheseRows(tx, spaceId, [
@@ -71,15 +71,31 @@ describe("packages/db/src/queries/fx_snapshots.ts", () => {
         { status: "excluded" },
         { synthetic: true },
         { removedAt: "2026-04-02T00:00:00Z" },
+        {},
+        {},
         SNAPSHOT,
       ]);
-      expect(await absentSnapshotIds(tx, spaceId)).toEqual(ids.slice(0, 4).sort());
+      const [kept = "", , , , , merged = "", superseded = ""] = ids;
+      await tx.update(transactions).set({ mergedIntoId: kept }).where(eq(transactions.id, merged));
+      await tx
+        .update(transactions)
+        .set({ supersededById: kept })
+        .where(eq(transactions.id, superseded));
+      expect(await absentSnapshotIds(tx, spaceId)).toEqual(ids.slice(0, 7).sort());
       expect(await absentSnapshotIds(tx, personas.other.spaceId)).toEqual([]);
       expect(await spacesWithAbsentSnapshots(tx)).toEqual([spaceId]);
     });
   });
 
-  test("reads the inputs of the visible rows of one Space, in id order", async () => {
+  test("lists a Space whose only row with no snapshot is hidden", async () => {
+    await helper.withRolledBackRole({ role: "sumdoor_service" }, async (tx) => {
+      const { spaceId } = personas.owner;
+      await onlyTheseRows(tx, spaceId, [{ removedAt: "2026-04-02T00:00:00Z" }, SNAPSHOT]);
+      expect(await spacesWithAbsentSnapshots(tx)).toEqual([spaceId]);
+    });
+  });
+
+  test("reads the inputs of the rows of one Space, hidden or not, in id order", async () => {
     await helper.withRolledBackRole({ role: "sumdoor_service" }, async (tx) => {
       const { spaceId } = personas.owner;
       const [first = "", second = "", hidden = ""] = await onlyTheseRows(tx, spaceId, [
@@ -101,6 +117,7 @@ describe("packages/db/src/queries/fx_snapshots.ts", () => {
           baseAmountMinor: null,
         },
         { ...inputs, id: second, baseAmountMinor: -420 },
+        { ...inputs, id: hidden, baseAmountMinor: null },
       ].sort((a, b) => (a.id < b.id ? -1 : 1));
       expect(await lockSnapshotInputs(tx, spaceId, [second, hidden, first])).toEqual(expected);
       expect(await lockSnapshotInputs(tx, personas.other.spaceId, [first, second])).toEqual([]);

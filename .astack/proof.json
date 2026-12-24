@@ -334,6 +334,16 @@
       "modelRefs": ["SnapshotMatchesRow", "LockKeepsSnapshot", "NoSnapshotWithoutRate"]
     },
     {
+      "path": "packages/db/src/queries/transactions.test.ts",
+      "obligation": "B12-S2-HIDDEN-ROWS",
+      "modelRefs": ["LockKeepsSnapshot"]
+    },
+    {
+      "path": "packages/db/src/queries/transactions.ts",
+      "obligation": "B12-S2-HIDDEN-ROWS",
+      "modelRefs": ["LockKeepsSnapshot"]
+    },
+    {
       "path": "packages/db/src/test/database.test.ts",
       "obligation": "B12-S2-STALE-READ",
       "modelRefs": ["SnapshotMatchesRow", "LockKeepsSnapshot", "NoSnapshotWithoutRate"]
@@ -443,6 +453,7 @@
         "B12-S2-RATE-OR-NONE",
         "B12-S2-STALE-READ",
         "B12-S2-LOCKED-SNAPSHOT",
+        "B12-S2-HIDDEN-ROWS",
         "B12-S2-SPACE-ISOLATION",
         "B12-S2-RETRY-TRIGGER",
         "B12-S2-JOB-EVENTS",
@@ -582,7 +593,6 @@
     ],
     "omitted": [
       "The model holds one row and one retry. retry-snapshots.test.ts proves the Spaces and the chunks.",
-      "The model holds no hidden row. updateTransactions refuses one, and DS-47 records that limit.",
       "The T27 paths come from the merge of b4d05ca4. Their own tests hold their rules, and this change adds the correlation id of the job context."
     ]
   },

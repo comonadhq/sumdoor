@@ -200,7 +200,7 @@ describe("resnapshotTransactions (ADR 0012 D3)", () => {
     });
   });
 
-  test("a hidden row has a snapshot to insert, and the service refuses to update it", async () => {
+  test("a hidden row has a snapshot to insert, and takes it again after a change of its amount", async () => {
     await withRates(async (tx) => {
       const { spaceId } = await mintSpace(tx, "GBP");
       const accountId = await mintAccount(tx, spaceId, "EUR");
@@ -214,8 +214,18 @@ describe("resnapshotTransactions (ADR 0012 D3)", () => {
         ...snapshot,
       });
       expect(await storedSnapshot(tx, id)).toEqual(inGbp(-800, "0.8000000000", "2026-10-30"));
+      await tx.update(transactions).set({ amountMinor: -2000 }).where(eq(transactions.id, id));
+      expect(await resnapshotTransactions(tx, spaceId, [id])).toHaveLength(1);
+      expect(await storedSnapshot(tx, id)).toEqual(inGbp(-1600, "0.8000000000", "2026-10-30"));
+    });
+  });
+
+  test("refuses an id that the Space does not hold", async () => {
+    await withRates(async (tx) => {
+      const { spaceId } = await mintSpace(tx, "GBP");
+      const id = crypto.randomUUID();
       await expect(resnapshotTransactions(tx, spaceId, [id])).rejects.toThrow(
-        `the Space has no visible Transaction ${id}`,
+        `the Space has no Transaction ${id}`,
       );
     });
   });
@@ -333,7 +343,7 @@ describe("the snapshot columns per persona (ADR 0009 D1)", () => {
       expect(await fillAbsentSnapshots(tx, mine.spaceId, [id])).toEqual([]);
       expect(await snapshotBase(tx, mine.spaceId, row)).toEqual(NO_SNAPSHOT);
       await expect(resnapshotTransactions(tx, mine.spaceId, [id])).rejects.toThrow(
-        "no visible Transaction",
+        `the Space has no Transaction ${id}`,
       );
       await tx.execute(sql`reset role`);
       expect(await storedSnapshot(tx, id)).toEqual(NO_SNAPSHOT);

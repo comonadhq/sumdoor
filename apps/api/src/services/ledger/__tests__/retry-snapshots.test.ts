@@ -1,7 +1,10 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { createDatabase, type Database, transactions } from "@sumdoor/db";
-import { updateTransactions } from "@sumdoor/db/queries/transactions";
+import {
+  TRANSACTION_FX_SNAPSHOT_COLUMNS,
+  updateTransactions,
+} from "@sumdoor/db/queries/transactions";
 import { ChildWaitFailureError, TASK_PAYLOADS } from "@sumdoor/jobs";
 import { and, eq, isNull, sql } from "drizzle-orm";
 
@@ -110,6 +113,52 @@ describe("ledger.retry_snapshots in one transaction that rolls back (I10)", () =
         fxRateDate: "2026-10-30",
       });
     });
+  });
+
+  describe("[control:B12-S2-HIDDEN-ROWS] a Space whose only blocked row is hidden", () => {
+    const hiddenBy: ReadonlyArray<
+      readonly [string, (keptId: string) => Partial<typeof transactions.$inferInsert>]
+    > = [
+      ["removed", () => ({ removedAt: "2026-10-31T00:00:00Z" })],
+      ["merged into another row", (keptId) => ({ mergedIntoId: keptId })],
+      ["superseded by another row", (keptId) => ({ supersededById: keptId })],
+    ];
+
+    test.each(hiddenBy)("a row that is %s takes its snapshot", async (_state, hide) => {
+      await stores.withRolledBack(async (tx) => {
+        const space = await minted(tx, "GBP");
+        const kept = await insertRow(tx, { ...space, ...inGbp(-834, "2026-10-30") });
+        const hidden = await insertRow(tx, { ...space, ...hide(kept) });
+        const retry = retryRunIn(tx, "sumdoor_jobs", { healthy: [space.spaceId] });
+        await runRetry({ date: "2026-10-31" }, retry.ctx);
+        expect(retry.childKeys).toContain(
+          `ledger.retry_snapshots_space:${space.spaceId}:run_retry`,
+        );
+        expect(await storedSnapshot(tx, hidden)).toEqual(inGbp(-834, "2026-10-30"));
+        expect(retry.events.map(([, { payload }]) => payload.transactionId)).toEqual([hidden]);
+      });
+    });
+
+    test.each([...TRANSACTION_FX_SNAPSHOT_COLUMNS])(
+      "I5_locked_fields_survive: a lock on %s keeps all four columns of a hidden row",
+      async (column) => {
+        await stores.withRolledBack(async (tx) => {
+          const space = await minted(tx, "GBP");
+          const hidden = await insertRow(tx, {
+            ...space,
+            removedAt: "2026-10-31T00:00:00Z",
+            lockedFields: [column],
+          });
+          const { ctx, events } = retryRunIn(tx, "sumdoor_jobs", { healthy: [] });
+          expect(await runRetrySpace({ spaceId: space.spaceId }, ctx)).toEqual({
+            spaceId: space.spaceId,
+            filled: 0,
+          });
+          expect(await storedSnapshot(tx, hidden)).toEqual(NO_SNAPSHOT);
+          expect(events).toEqual([]);
+        });
+      },
+    );
   });
 
   test("[control:B12-S2-SPACE-ISOLATION] a Space that fails stops no other Space, and the run names it at the end", async () => {
