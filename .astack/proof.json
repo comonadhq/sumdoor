@@ -94,6 +94,11 @@
       "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
     },
     {
+      "path": "tooling/ci/select-affected.test.ts",
+      "obligation": "T33-ROOT-PURE",
+      "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]
+    },
+    {
       "path": "package.json",
       "obligation": "T33-GATE",
       "modelRefs": ["SentWithZeroRetention", "UnconfiguredSendsNothing", "AnswerMeetsSchema"]

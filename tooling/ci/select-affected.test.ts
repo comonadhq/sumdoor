@@ -293,6 +293,36 @@ describe("affected test selection", () => {
     expect(runLocalAffectedTests(ROOT, [dashboardTest], workspaceDirs)).toBe(0);
   });
 
+  test("selects the purity test of @sumdoor/llm for each change under its src, since it bundles the files and imports none", () => {
+    const tracked = discoverTrackedFiles(ROOT);
+    const workspacePackages = discoverWorkspacePackages(ROOT);
+    const reverseGraph = buildReverseImportGraph(
+      tracked,
+      (file) => (existsSync(join(ROOT, file)) ? readFileSync(join(ROOT, file), "utf8") : ""),
+      workspacePackages,
+    );
+    const purityIsSelectedFor = (changedFile: string) => {
+      const verdict = selectAffectedTests({
+        event: "pull_request",
+        changedFiles: [changedFile],
+        allTestFiles: discoverRunnableTestFiles(ROOT),
+        fullRunGlobs: FULL_GLOBS,
+        reverseGraph,
+        workspacePackages,
+      });
+      return (
+        verdict.mode === "affected" && verdict.unitFiles.includes("packages/llm/src/purity.test.ts")
+      );
+    };
+    expect(
+      [
+        "packages/llm/src/request.ts",
+        "packages/llm/src/gateway.ts",
+        "packages/cache/src/index.ts",
+      ].filter(purityIsSelectedFor),
+    ).toEqual(["packages/llm/src/request.ts", "packages/llm/src/gateway.ts"]);
+  });
+
   test("maps Fly manifests and filesystem-read snapshots/configs to their owning tests", () => {
     const tracked = discoverTrackedFiles(ROOT);
     const workspacePackages = discoverWorkspacePackages(ROOT);
