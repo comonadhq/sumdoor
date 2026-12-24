@@ -360,6 +360,15 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `formal/b10-market-seeds/spec-drift.json` links the implementation controls.
 > It uses structural equality and introduces no custom composition, functor or monad.
 
+> **Note 2026-12-24, B10/S3: the Flow type precedence and the refund hook.**
+> Source: B10/S3, #289 and `formal/b10-flow-type/contract.md`.
+> `deriveFlowType` maps `FlowTypeInput` to `FlowType` without I/O effects.
+> `packages/categories/src/flow-type.test.ts` is its compiled typed witness.
+> The selected model is `formal/b10-flow-type/FlowType.tla` with `formal/b10-flow-type/FlowType.cfg`.
+> It checks `OverrideTerminal`, `TransferHidden`, `OnlyInstitutionFeeIsFee`, `RefundNeverIncome`, `DefaultOnOutflowOnly` and `HookOnInflowOnly`.
+> `formal/b10-flow-type/spec-drift.json` links the implementation controls.
+> It uses structural equality and introduces no custom composition, functor or monad.
+
 > **Note 2026-12-01, S0 — Parallel `check.yml` jobs and protected-branch concurrency.**
 > Source: `formal/ci-parallel-check/contract.md` and `tooling/ci/check-workflow.ts`.
 > `verifyCheckWorkflow` maps workflow YAML text to `CheckWorkflowVerdict` without I/O effects.
@@ -609,6 +618,12 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > `writeSeed` corresponds to `WriteSeed`, `seedDrift` to `CheckDrift`, and `statement` to `ApplyMigration`.
 > `formal/b10-market-seeds/MarketSeeds.tla`, `formal/b10-market-seeds/MarketSeeds.cfg` and `formal/b10-market-seeds/spec-drift.json` record the finite correspondence and controls.
 > ADR 0012 D1, ADR 0012 D7 and ADR 0012 D8 govern the reference files and their rows. §D4 above ratified that record, which stays Proposed.
+
+> **Note 2026-12-24, B10/S3: the Flow type precedence and the refund hook.**
+> Source: B10/S3, #289 and `formal/b10-flow-type/contract.md`.
+> `deriveFlowType` corresponds to `Derive`, and `isRefund` to `AssignRefund`.
+> `formal/b10-flow-type/FlowType.tla`, `formal/b10-flow-type/FlowType.cfg` and `formal/b10-flow-type/spec-drift.json` record the finite correspondence and controls.
+> ADR 0013 D3, ADR 0013 D4 and ADR 0013 D5 govern the precedence and the refund rule. §D4 above ratified that record, which stays Proposed.
 
 > **Note 2026-12-01, S0 — Parallel `check.yml` jobs and protected-branch concurrency.**
 > Source: `formal/ci-parallel-check/contract.md` and `tooling/ci/check-workflow.ts`.

@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "specs": ["formal/b10-flow-type/contract.md"],
+  "tests": [
+    "packages/categories/src/flow-type.test.ts",
+    "packages/categories/src/colour.test.ts",
+    "packages/categories/src/purity.test.ts"
+  ],
+  "links": [
+    { "criterion": "B10-S3-PRECEDENCE", "controls": ["B10-S3-PRECEDENCE"] },
+    { "criterion": "B10-S3-SERIES", "controls": ["B10-S3-SERIES"] },
+    { "criterion": "B10-S3-SIGN", "controls": ["B10-S3-SIGN"] },
+    { "criterion": "B10-S3-FEE-SIGNAL", "controls": ["B10-S3-FEE-SIGNAL"] },
+    { "criterion": "B10-S3-REFUND", "controls": ["B10-S3-REFUND"] },
+    { "criterion": "B10-S3-COLOUR", "controls": ["B10-S3-COLOUR"] },
+    { "criterion": "B10-S3-PURITY", "controls": ["B10-S3-PURITY"] }
+  ],
+  "exemptions": []
+}

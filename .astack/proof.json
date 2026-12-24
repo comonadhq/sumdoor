@@ -1,182 +1,163 @@
 {
   "version": 1,
-  "change": "B10/S2 Market reference files, generated seeds, their drift and replay gates, and the market literal gate",
-  "base": "0cf22a6a935f2aad4c62654f571b03403256afa6",
+  "change": "B10/S3 deriveFlowType, the refund hook, the Category colour and the purity test of packages/categories",
+  "base": "b33b8fe468a12291d3ac27f62984a84f53e0ec23",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "B10-S2-SEED-DRIFT",
+      "obligation": "B10-S3-PRECEDENCE",
       "modelRefs": [
-        "AdmittedOutputsEqualReference",
-        "DeployedRowsEqualReference",
-        "ReloadChangesNoRow",
-        "UnverifiedNeverSeeded",
-        "SpaceRowUntouched"
+        "OverrideTerminal",
+        "TransferHidden",
+        "OnlyInstitutionFeeIsFee",
+        "RefundNeverIncome",
+        "DefaultOnOutflowOnly",
+        "HookOnInflowOnly"
       ]
     },
     {
-      "path": "formal/b10-market-seeds/*",
-      "obligation": "B10-S2-SEED-DRIFT",
+      "path": "formal/b10-flow-type/*",
+      "obligation": "B10-S3-PRECEDENCE",
       "modelRefs": [
-        "AdmittedOutputsEqualReference",
-        "DeployedRowsEqualReference",
-        "ReloadChangesNoRow",
-        "UnverifiedNeverSeeded",
-        "SpaceRowUntouched"
+        "OverrideTerminal",
+        "TransferHidden",
+        "OnlyInstitutionFeeIsFee",
+        "RefundNeverIncome",
+        "DefaultOnOutflowOnly",
+        "HookOnInflowOnly"
       ]
     },
     {
-      "path": "tooling/seed-reference.ts",
-      "obligation": "B10-S2-SEED-DRIFT",
+      "path": "packages/categories/src/flow-type*",
+      "obligation": "B10-S3-PRECEDENCE",
       "modelRefs": [
-        "AdmittedOutputsEqualReference",
-        "DeployedRowsEqualReference",
-        "ReloadChangesNoRow",
-        "UnverifiedNeverSeeded",
-        "SpaceRowUntouched"
+        "OverrideTerminal",
+        "TransferHidden",
+        "OnlyInstitutionFeeIsFee",
+        "RefundNeverIncome",
+        "DefaultOnOutflowOnly",
+        "HookOnInflowOnly"
       ]
     },
     {
-      "path": "tooling/seed-reference.test.ts",
-      "obligation": "B10-S2-SEED-REPLAY",
+      "path": "packages/categories/src/refund-hook.ts",
+      "obligation": "B10-S3-REFUND",
+      "modelRefs": ["HookOnInflowOnly", "RefundNeverIncome"]
+    },
+    {
+      "path": "packages/categories/src/colour*",
+      "obligation": "B10-S3-COLOUR",
+      "modelRefs": ["OverrideTerminal"]
+    },
+    {
+      "path": "packages/categories/src/purity.test.ts",
+      "obligation": "B10-S3-PURITY",
+      "modelRefs": ["OverrideTerminal"]
+    },
+    {
+      "path": "tooling/ci/select-affected.ts",
+      "obligation": "B10-S3-PURITY",
+      "modelRefs": ["OverrideTerminal"]
+    },
+    {
+      "path": "tooling/ci/select-affected.test.ts",
+      "obligation": "B10-S3-PURITY",
+      "modelRefs": ["OverrideTerminal"]
+    },
+    {
+      "path": "packages/categories/src/index.ts",
+      "obligation": "B10-S3-PRECEDENCE",
       "modelRefs": [
-        "AdmittedOutputsEqualReference",
-        "DeployedRowsEqualReference",
-        "ReloadChangesNoRow",
-        "UnverifiedNeverSeeded",
-        "SpaceRowUntouched"
+        "OverrideTerminal",
+        "TransferHidden",
+        "OnlyInstitutionFeeIsFee",
+        "RefundNeverIncome",
+        "DefaultOnOutflowOnly",
+        "HookOnInflowOnly"
       ]
     },
     {
-      "path": "tooling/market-defaults.test.ts",
-      "obligation": "B10-S2-MARKET-LITERALS",
-      "modelRefs": ["AdmittedOutputsEqualReference"]
-    },
-    {
-      "path": "tooling/market-defaults.baseline.txt",
-      "obligation": "B10-S2-MARKET-LITERALS",
-      "modelRefs": ["AdmittedOutputsEqualReference"]
-    },
-    {
-      "path": "tooling/supabase-layout.test.ts",
-      "obligation": "B10-S2-SEED-REPLAY",
-      "modelRefs": ["DeployedRowsEqualReference"]
-    },
-    {
-      "path": "tooling/toolchain.test.ts",
-      "obligation": "B10-S2-SEED-REPLAY",
-      "modelRefs": ["DeployedRowsEqualReference"]
-    },
-    {
-      "path": "tooling/ci/*",
-      "obligation": "B10-S2-SEED-REPLAY",
-      "modelRefs": ["DeployedRowsEqualReference"]
-    },
-    {
-      "path": "tooling/package.json",
-      "obligation": "B10-S2-SEED-DRIFT",
-      "modelRefs": ["AdmittedOutputsEqualReference"]
-    },
-    {
-      "path": "package.json",
-      "obligation": "B10-S2-SEED-DRIFT",
-      "modelRefs": ["AdmittedOutputsEqualReference"]
+      "path": "packages/categories/package.json",
+      "obligation": "B10-S3-PURITY",
+      "modelRefs": ["OverrideTerminal"]
     },
     {
       "path": "bun.lock",
-      "obligation": "B10-S2-SEED-DRIFT",
-      "modelRefs": ["AdmittedOutputsEqualReference"]
-    },
-    {
-      "path": "packages/categories/**",
-      "obligation": "B10-S2-REFERENCE-REFUSED",
-      "modelRefs": ["AdmittedOutputsEqualReference"]
-    },
-    {
-      "path": "packages/supabase/supabase/seed/reference/*",
-      "obligation": "B10-S2-REFERENCE-REFUSED",
-      "modelRefs": ["AdmittedOutputsEqualReference", "UnverifiedNeverSeeded"]
-    },
-    {
-      "path": "packages/supabase/supabase/seed/markets/*",
-      "obligation": "B10-S2-SEED-DRIFT",
-      "modelRefs": ["AdmittedOutputsEqualReference", "DeployedRowsEqualReference"]
-    },
-    {
-      "path": "packages/supabase/supabase/migrations/*_seed_markets.sql",
-      "obligation": "B10-S2-SEED-DRIFT",
-      "modelRefs": ["AdmittedOutputsEqualReference", "DeployedRowsEqualReference"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/market_seeds.test.sql",
-      "obligation": "B10-S2-SEED-REPLAY",
-      "modelRefs": ["DeployedRowsEqualReference"]
-    },
-    {
-      "path": "apps/api/src/services/platform/*",
-      "obligation": "B10-S2-SEED-REPLAY",
-      "modelRefs": ["DeployedRowsEqualReference"]
+      "obligation": "B10-S3-PURITY",
+      "modelRefs": ["OverrideTerminal"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "B10-S2-SEED-DRIFT",
+      "obligation": "B10-S3-PRECEDENCE",
       "modelRefs": [
-        "AdmittedOutputsEqualReference",
-        "DeployedRowsEqualReference",
-        "ReloadChangesNoRow",
-        "UnverifiedNeverSeeded",
-        "SpaceRowUntouched"
+        "OverrideTerminal",
+        "TransferHidden",
+        "OnlyInstitutionFeeIsFee",
+        "RefundNeverIncome",
+        "DefaultOnOutflowOnly",
+        "HookOnInflowOnly"
       ]
     },
     {
-      "path": "docs/RUNBOOK.md",
-      "obligation": "B10-S2-SEED-DRIFT",
-      "modelRefs": ["AdmittedOutputsEqualReference"]
+      "path": "docs/adr/0013-sankey-allocation-balancing-flow-type-precedence.md",
+      "obligation": "B10-S3-FEE-SIGNAL",
+      "modelRefs": ["OnlyInstitutionFeeIsFee", "HookOnInflowOnly"]
     },
     {
-      "path": "NOTICE.md",
-      "obligation": "B10-S2-REFERENCE-REFUSED",
-      "modelRefs": ["AdmittedOutputsEqualReference"]
+      "path": "docs/product/domain/model.md",
+      "obligation": "B10-S3-FEE-SIGNAL",
+      "modelRefs": ["OnlyInstitutionFeeIsFee"]
     },
     {
       "path": "docs/product/blocks/B10.md",
-      "obligation": "B10-S2-SEED-DRIFT",
-      "modelRefs": ["AdmittedOutputsEqualReference"]
+      "obligation": "B10-S3-PRECEDENCE",
+      "modelRefs": [
+        "OverrideTerminal",
+        "TransferHidden",
+        "OnlyInstitutionFeeIsFee",
+        "RefundNeverIncome",
+        "DefaultOnOutflowOnly",
+        "HookOnInflowOnly"
+      ]
     },
     {
-      "path": "docs/product/pending/alex-b10-s2-categories-seeds.md",
-      "obligation": "B10-S2-SEED-DRIFT",
-      "modelRefs": ["AdmittedOutputsEqualReference"]
+      "path": "docs/product/pending/alex-b10-s3-derive-flow-type.md",
+      "obligation": "B10-S3-FEE-SIGNAL",
+      "modelRefs": ["OnlyInstitutionFeeIsFee"]
     }
   ],
   "domain": {
     "context": "Enrichment — merchants, names, categories, rules",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/seed-reference.ts",
-      "symbol": "generate"
+      "path": "packages/categories/src/flow-type.ts",
+      "symbol": "deriveFlowType"
     },
-    "terms": ["Category", "Category mapping", "Wrapper", "Tax year"],
+    "terms": ["Flow type", "Kind", "Category", "Recurring series", "Importance"],
     "invariants": [
       {
-        "name": "AdmittedOutputsEqualReference",
-        "modelRef": "AdmittedOutputsEqualReference"
+        "name": "OverrideTerminal",
+        "modelRef": "OverrideTerminal"
       },
       {
-        "name": "DeployedRowsEqualReference",
-        "modelRef": "DeployedRowsEqualReference"
+        "name": "TransferHidden",
+        "modelRef": "TransferHidden"
       },
       {
-        "name": "ReloadChangesNoRow",
-        "modelRef": "ReloadChangesNoRow"
+        "name": "OnlyInstitutionFeeIsFee",
+        "modelRef": "OnlyInstitutionFeeIsFee"
       },
       {
-        "name": "UnverifiedNeverSeeded",
-        "modelRef": "UnverifiedNeverSeeded"
+        "name": "RefundNeverIncome",
+        "modelRef": "RefundNeverIncome"
       },
       {
-        "name": "SpaceRowUntouched",
-        "modelRef": "SpaceRowUntouched"
+        "name": "DefaultOnOutflowOnly",
+        "modelRef": "DefaultOnOutflowOnly"
+      },
+      {
+        "name": "HookOnInflowOnly",
+        "modelRef": "HookOnInflowOnly"
       }
     ],
     "adrs": [
@@ -186,13 +167,15 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b10-market-seeds/spec-drift.json",
+      "matrix": "formal/b10-flow-type/spec-drift.json",
       "criteria": [
-        "B10-S2-SEED-DRIFT",
-        "B10-S2-SEED-REPLAY",
-        "B10-S2-VERIFIED-ONLY",
-        "B10-S2-REFERENCE-REFUSED",
-        "B10-S2-MARKET-LITERALS"
+        "B10-S3-PRECEDENCE",
+        "B10-S3-SERIES",
+        "B10-S3-SIGN",
+        "B10-S3-FEE-SIGNAL",
+        "B10-S3-REFUND",
+        "B10-S3-COLOUR",
+        "B10-S3-PURITY"
       ]
     }
   },
@@ -202,154 +185,148 @@
     },
     "objects": [
       {
-        "name": "ReferenceInput",
+        "name": "FlowTypeInput",
         "link": {
-          "path": "tooling/seed-reference.ts",
-          "symbol": "ReferenceInput"
+          "path": "packages/categories/src/flow-type.ts",
+          "symbol": "FlowTypeInput"
         }
       },
       {
-        "name": "Generated",
+        "name": "FlowType",
         "link": {
-          "path": "tooling/seed-reference.ts",
-          "symbol": "Generated"
+          "path": "packages/db/src/vocabularies.ts",
+          "symbol": "FlowType"
         }
       }
     ],
     "arrows": [
       {
-        "name": "generate",
-        "from": "ReferenceInput",
-        "to": "Generated",
+        "name": "deriveFlowType",
+        "from": "FlowTypeInput",
+        "to": "FlowType",
         "link": {
-          "path": "tooling/seed-reference.ts",
-          "symbol": "generate"
+          "path": "packages/categories/src/flow-type.ts",
+          "symbol": "deriveFlowType"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Structural equality on Generated: the ordered statements of each seed file, the parts and the problems.",
+    "equality": "Equality of the Flow type value.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The generator is one pure function with structural results. It declares no custom composition, functor or monad."
+        "reason": "The derivation and the hook are pure functions with structural results. They declare no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The generator is one pure function with structural results. It declares no custom composition, functor or monad."
+        "reason": "The derivation and the hook are pure functions with structural results. They declare no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The generator is one pure function with structural results. It declares no custom composition, functor or monad."
+        "reason": "The derivation and the hook are pure functions with structural results. They declare no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The generator is one pure function with structural results. It declares no custom composition, functor or monad."
+        "reason": "The derivation and the hook are pure functions with structural results. They declare no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The generator is one pure function with structural results. It declares no custom composition, functor or monad."
+        "reason": "The derivation and the hook are pure functions with structural results. They declare no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The generator is one pure function with structural results. It declares no custom composition, functor or monad."
+        "reason": "The derivation and the hook are pure functions with structural results. They declare no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The generator is one pure function with structural results. It declares no custom composition, functor or monad."
+        "reason": "The derivation and the hook are pure functions with structural results. They declare no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The generator is one pure function with structural results. It declares no custom composition, functor or monad."
+        "reason": "The derivation and the hook are pure functions with structural results. They declare no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "tooling/seed-reference.test.ts"
+    "typedWitness": "packages/categories/src/flow-type.test.ts"
   },
   "abstraction": {
-    "hides": "File formats, the checks across the reference files, SQL literals, the parent order and the upsert of each seeded table, behind generate.",
+    "hides": "The order of the eight rows, the Provider fee codes, the tax codes, the map from importance to a Flow type and the refund window.",
     "callersKnow": [
-      "generate returns every statement, or every problem and no statement.",
-      "A record keeps its key for life. A changed record changes its row in place through one new seed migration.",
-      "A record marked verified: false generates no row, and the generator names it."
+      "deriveFlowType always gives a Flow type and reads nothing.",
+      "The caller skips a row whose locked_fields names flow_type.",
+      "isRefund takes the days since the latest earlier outflow at the Merchant. The caller runs that lookup."
     ],
-    "deletionTest": "Without seedDrift, a changed reference file or a missing seed migration merges, and the databases keep the earlier facts.",
+    "deletionTest": "Without deriveFlowType, each writer of a Transaction repeats the eight rows, and two writers can store different Flow types for one row.",
     "alternatives": [
       {
-        "name": "Load the seed files from config.toml or the seed script",
-        "rejectedBecause": "Hosted databases receive migrations only, so the market rows would never reach staging or production (DS-91)."
+        "name": "Keep service_fee and loans in the fee signal",
+        "rejectedBecause": "The Provider describes them as laundry and repairs, and as money lending. A laundry purchase would then be an institution fee, and a User could not move a loan repayment to loan principal by its Category."
       },
       {
-        "name": "Write literal ids for global rows",
-        "rejectedBecause": "Each database gives its own ids, and every reader recognises a global row by its key (B10 Open question 52)."
+        "name": "Derive the Flow type in SQL",
+        "rejectedBecause": "B10 puts the precedence in the pure package, and each writer calls it from a service (DS-93)."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/seed-reference.ts",
-          "symbol": "writeSeed"
+          "path": "packages/categories/src/flow-type.ts",
+          "symbol": "deriveFlowType"
         },
-        "modelAction": "WriteSeed"
+        "modelAction": "Derive"
       },
       {
         "concrete": {
-          "path": "tooling/seed-reference.ts",
-          "symbol": "seedDrift"
+          "path": "packages/categories/src/refund-hook.ts",
+          "symbol": "isRefund"
         },
-        "modelAction": "CheckDrift"
-      },
-      {
-        "concrete": {
-          "path": "tooling/seed-reference.ts",
-          "symbol": "statement"
-        },
-        "modelAction": "ApplyMigration"
+        "modelAction": "AssignRefund"
       }
     ],
     "omitted": [
-      "Row content, the bands, the hints and the sourced amounts. market_seeds.test.sql and the generator tests examine them directly."
+      "The colour of a Category and the purity of the package. colour.test.ts and purity.test.ts examine them directly."
     ]
   },
   "model": {
-    "module": "formal/b10-market-seeds/MarketSeeds.tla",
-    "config": "formal/b10-market-seeds/MarketSeeds.cfg",
+    "module": "formal/b10-flow-type/FlowType.tla",
+    "config": "formal/b10-flow-type/FlowType.cfg",
     "dependencies": [],
     "bounds": [
-      "Two Category keys, two facts for each key, one record that starts unverified, and a global and a Space scope. The Space holds a Category with the slug of a seeded one."
+      "One Transaction. Two override values, four Kinds, four Provider codes, two modes, five series states, three Category defaults and two signs."
     ],
     "fairness": [],
     "invariants": [
       "TypeOK",
-      "AdmittedOutputsEqualReference",
-      "DeployedRowsEqualReference",
-      "ReloadChangesNoRow",
-      "UnverifiedNeverSeeded",
-      "SpaceRowUntouched"
+      "OverrideTerminal",
+      "TransferHidden",
+      "OnlyInstitutionFeeIsFee",
+      "RefundNeverIncome",
+      "DefaultOnOutflowOnly",
+      "HookOnInflowOnly"
     ],
     "properties": []
   },
   "negative": {
-    "file": "formal/b10-market-seeds/MarketSeeds.tla",
-    "action": "CheckDrift",
-    "original": "  /\\ admitted' = (seedFiles = Generated /\\ newestMigration = Generated)",
-    "replacement": "  /\\ admitted' = (seedFiles = Generated)",
-    "defect": "A drift gate that reads the seed files only admits regenerated files with no new seed migration.",
+    "file": "formal/b10-flow-type/FlowType.tla",
+    "action": "Derive",
+    "original": "       ELSE IF sign = \"out\" /\\ default # \"none\" THEN default",
+    "replacement": "       ELSE IF default # \"none\" THEN default",
+    "defect": "A derivation that ignores the sign gives an inflow the default of its Category, so interest earned becomes a fee.",
     "expect": {
       "kind": "invariant",
-      "name": "AdmittedOutputsEqualReference"
+      "name": "DefaultOnOutflowOnly"
     }
   },
   "limits": [
-    "The finite model covers the order of edit, generation, drift check and migration, over a global and a Space scope. It does not read SQL. The single negative control breaks the drift gate, and the database control B10-S2-SEED-REPLAY examines the Space scope.",
-    "PostgreSQL conflict handling, key resolution and the row content are verified by seed-reference.test.ts and market_seeds.test.sql on a local stack and in CI."
+    "The finite model covers one Transaction and one value for each class of signal. The tests examine each Kind, each importance and each Provider code.",
+    "The lookup of earlier outflows, the match of a refund to its purchase and the stored flow_type belong to B14/S4."
   ]
 }
