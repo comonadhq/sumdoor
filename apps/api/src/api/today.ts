@@ -7,7 +7,7 @@ export type TodayEnv = Readonly<{
   SUMDOOR_TODAY?: string | undefined;
 }>;
 
-export type Today = (timeZone?: string | null) => string;
+export type Today = (timeZone: string | null) => string;
 
 type Pin =
   | { readonly kind: "unset" }
