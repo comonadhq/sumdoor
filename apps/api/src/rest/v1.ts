@@ -6,10 +6,15 @@ import { refusal } from "../api/errors";
 import { PATH_PARAM } from "../api/meta";
 import type { Door } from "../api/registry";
 import { type RestInput, restInput, type RestParts } from "../api/translate";
-import { createContext } from "../trpc/context";
+import { createContext, type EntryDoor } from "../trpc/context";
 import type { LadderRouter } from "../trpc/init";
 import type { AuthVariables } from "./middleware/auth";
 import { scopeRequired } from "./middleware/scope";
+
+const CLI_DOOR = "cli";
+
+const entryDoorOf = (header: string | undefined): EntryDoor =>
+  header === CLI_DOOR ? CLI_DOOR : "rest";
 
 const honoPathOf = (path: string) => path.replace(PATH_PARAM, ":$1");
 
@@ -69,6 +74,7 @@ export function v1Routes(deps: {
           ctx: createContext({
             database: deps.database,
             requestId,
+            entryDoor: entryDoorOf(c.req.header("sumdoor-door")),
             principal: c.get("principal"),
             request: c.req.raw,
             internalApiKey: undefined,

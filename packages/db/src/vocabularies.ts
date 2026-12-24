@@ -84,6 +84,18 @@ export type CredentialProvider = (typeof CREDENTIAL_PROVIDERS)[number];
 export const FX_RATE_PROVIDERS = vocabulary(["ecb", "ecb-carry"], "public.fx_rates.provider");
 export type FxRateProvider = (typeof FX_RATE_PROVIDERS)[number];
 
+/** Activity types emitted by Access, Agentic and the spine PRs (ADR 0019 D1, DS-86). */
+export const SPINE_ACTIVITY_TYPES = [
+  "space_created",
+  "space_onboarded",
+  "home_country_changed",
+  "api_key_created",
+  "api_key_revoked",
+  "oauth_client_authorised",
+  "oauth_token_revoked",
+] as const;
+export type SpineActivityType = (typeof SPINE_ACTIVITY_TYPES)[number];
+
 /* ═══ Lane A — ledger & rhythm ═══════════════════════════════════════════════════════════════ */
 
 /** Financial account kinds (ADR 0012 D7, ADR 0014 D1). */

@@ -14,11 +14,12 @@ import { TRPCError } from "@trpc/server";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 
-import { afterMutation } from "../api/after-mutation";
+import { afterPrivilegedMutation } from "../api/after-mutation";
 import { type ErrorBody, errorBody } from "../api/errors";
 import type { ApiKeyPrincipal, OAuthPrincipal, SpacePrincipal } from "../api/resolve-principal";
 import { rlsContextStatement } from "../api/roles";
 import { createApp } from "../app";
+import type { DomainEvent } from "../services/emission";
 import { auditedWrite } from "../services/platform/audit";
 import type { Transaction } from "../trpc/context";
 import {
@@ -146,6 +147,19 @@ const factEntry = (fact: z.infer<typeof FACT>) => ({
   after: { value: fact.value },
 });
 
+const keyEntry = (name: string) => ({
+  targetKind: "api_key",
+  targetId: name,
+  before: null,
+  after: { name },
+});
+
+const keyMinted = (name: string): DomainEvent => ({
+  event: "api_key.created",
+  keyParts: [name, "api_key.created"],
+  payload: { keyId: name },
+});
+
 const fixture = router({
   principal: privateProcedure.query(({ ctx }) => ctx.principal.userId),
   settings: spaceProcedure.query(({ ctx }) => settingsOf(ctx.db)),
@@ -190,12 +204,7 @@ const fixture = router({
     .input(KEY_NAME)
     .mutation(async ({ ctx, input }) => {
       await mintKey(ctx.db, ctx.principal, input.name);
-      await afterMutation(ctx, {
-        targetKind: "api_key",
-        targetId: input.name,
-        before: null,
-        after: { name: input.name },
-      });
+      await afterPrivilegedMutation(ctx, keyEntry(input.name), [keyMinted(input.name)]);
     }),
   unauditedMint: privilegedProcedure
     .meta({ scope: WRITE })
@@ -208,12 +217,7 @@ const fixture = router({
     .input(KEY_NAME)
     .mutation(async ({ ctx, input }) => {
       await mintKey(ctx.db, ctx.principal, input.name);
-      await afterMutation(ctx, {
-        targetKind: "api_key",
-        targetId: input.name,
-        before: null,
-        after: { name: input.name },
-      });
+      await afterPrivilegedMutation(ctx, keyEntry(input.name), [keyMinted(input.name)]);
       ctx.onAfterCommit(() => ctx.evictCredential(`evict:${input.name}`));
       await mintKey(ctx.db, ctx.principal, `${input.name}-second`);
     }),
@@ -222,12 +226,7 @@ const fixture = router({
   }),
   mintThenFail: privilegedProcedure.input(KEY_NAME).mutation(async ({ ctx, input }) => {
     await mintKey(ctx.db, ctx.principal, input.name);
-    await afterMutation(ctx, {
-      targetKind: "api_key",
-      targetId: input.name,
-      before: null,
-      after: { name: input.name },
-    });
+    await afterPrivilegedMutation(ctx, keyEntry(input.name), [keyMinted(input.name)]);
     throw new Error("after the write");
   }),
   internalSettings: internalProcedure.query(({ ctx }) => settingsOf(ctx.db)),

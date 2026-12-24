@@ -3,6 +3,7 @@ import { asc, eq, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import type { Transaction } from "../../trpc/context";
+import type { DomainEvent } from "../emission";
 
 // Source: B05 Contracts › `profile.get` / `profile.update` and › `profile.options`; DZ-77.
 const NO_CURRENCY = "XXX";
@@ -83,7 +84,7 @@ export type ProfileOptions = z.output<typeof PROFILE_OPTIONS>;
 export type ProfileRefusal = "unknown_country" | "unknown_currency" | "base_currency_locked";
 
 export type ProfileUpdated =
-  | { readonly ok: true; readonly profile: Profile }
+  | { readonly ok: true; readonly profile: Profile; readonly events: readonly DomainEvent[] }
   | { readonly ok: false; readonly refusal: ProfileRefusal };
 
 export type LedgerReads = {
@@ -151,11 +152,46 @@ async function baseCurrencyRefusal(
   return null;
 }
 
-function stampOnboarded(db: Transaction, owner: Owner) {
-  return db.execute(sql`update public.users u set onboarded_at = now()
+async function lockHomeCountry(db: Transaction, spaceId: string): Promise<string | null> {
+  const [space] = await db
+    .select({ homeCountry: spaces.homeCountry })
+    .from(spaces)
+    .where(eq(spaces.id, spaceId))
+    .for("update");
+  return space?.homeCountry ?? null;
+}
+
+async function isOnboarded(db: Transaction, userId: string): Promise<boolean> {
+  const [user] = await db
+    .select({ onboardedAt: users.onboardedAt })
+    .from(users)
+    .where(eq(users.id, userId));
+  return user !== undefined && user.onboardedAt !== null;
+}
+
+async function stampOnboarded(db: Transaction, owner: Owner): Promise<boolean> {
+  const stamped = await db.execute(sql`update public.users u set onboarded_at = now()
     where u.id = ${owner.userId} and u.onboarded_at is null
       and exists (select 1 from public.spaces s where s.id = ${owner.spaceId}
-        and s.home_country is not null and s.base_currency is not null)`);
+        and s.home_country is not null and s.base_currency is not null)
+    returning u.id`);
+  return stamped.length > 0;
+}
+
+function spaceOnboarded({ space }: Profile): DomainEvent {
+  return {
+    event: "space.onboarded",
+    keyParts: [space.id],
+    payload: { homeCountry: space.homeCountry, baseCurrency: space.baseCurrency },
+  };
+}
+
+function homeCountryChanged(spaceId: string, from: string | null, to: string): DomainEvent {
+  return {
+    event: "profile.home_country_changed",
+    keyParts: [spaceId, to],
+    payload: { from, to },
+  };
 }
 
 export async function updateProfile(
@@ -172,14 +208,25 @@ export async function updateProfile(
     const refusal = await baseCurrencyRefusal(db, owner, baseCurrency, ledger);
     if (refusal !== null) return { ok: false, refusal };
   }
+  const writesSpace = homeCountry !== undefined || baseCurrency !== undefined;
+  const previousCountry = writesSpace ? await lockHomeCountry(db, owner.spaceId) : null;
+  const wasOnboarded = writesSpace && (await isOnboarded(db, owner.userId));
   if (Object.values(userFields).some((value) => value !== undefined)) {
     await db.update(users).set(userFields).where(eq(users.id, owner.userId));
   }
-  if (homeCountry !== undefined || baseCurrency !== undefined) {
+  if (writesSpace) {
     await db.update(spaces).set({ homeCountry, baseCurrency }).where(eq(spaces.id, owner.spaceId));
   }
-  await stampOnboarded(db, owner);
-  return { ok: true, profile: await readProfile(db, owner.userId) };
+  const onboardedNow = await stampOnboarded(db, owner);
+  const profile = await readProfile(db, owner.userId);
+  const countryMoved = homeCountry !== undefined && homeCountry !== previousCountry;
+  const events = [
+    ...(onboardedNow ? [spaceOnboarded(profile)] : []),
+    ...(wasOnboarded && countryMoved
+      ? [homeCountryChanged(owner.spaceId, previousCountry, homeCountry)]
+      : []),
+  ];
+  return { ok: true, profile, events };
 }
 
 export async function readProfileOptions(db: Transaction): Promise<ProfileOptions> {
