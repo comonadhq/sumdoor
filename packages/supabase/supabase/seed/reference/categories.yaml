@@ -1,0 +1,687 @@
+- key: income
+  labels: { en-GB: "Income" }
+  icon: banknote
+  flow_type_default: none
+
+- key: salary
+  parent: income
+  labels: { en-GB: "Salary" }
+  icon: briefcase
+  flow_type_default: none
+
+- key: freelance-income
+  parent: income
+  labels: { en-GB: "Freelance income" }
+  icon: laptop
+  flow_type_default: none
+
+- key: pension-income
+  parent: income
+  labels: { en-GB: "Pension income" }
+  icon: landmark
+  flow_type_default: none
+
+- key: benefits
+  parent: income
+  labels: { en-GB: "Benefits" }
+  icon: hand-coins
+  flow_type_default: none
+
+- key: interest-earned
+  parent: income
+  labels: { en-GB: "Interest earned" }
+  icon: percent
+  flow_type_default: none
+
+- key: dividends
+  parent: income
+  labels: { en-GB: "Dividends" }
+  icon: chart-line
+  flow_type_default: none
+
+- key: rental-income
+  parent: income
+  labels: { en-GB: "Rental income" }
+  icon: key-round
+  flow_type_default: none
+
+- key: tax-refund
+  parent: income
+  labels: { en-GB: "Tax refund" }
+  icon: receipt
+  flow_type_default: none
+
+- key: housing
+  labels: { en-GB: "Housing" }
+  icon: house
+  flow_type_default: essential_regular
+
+- key: rent
+  parent: housing
+  labels: { en-GB: "Rent" }
+  icon: key-round
+  flow_type_default: essential_regular
+
+- key: mortgage
+  parent: housing
+  labels: { en-GB: "Mortgage" }
+  icon: landmark
+  flow_type_default: essential_regular
+
+- key: hausgeld
+  parent: housing
+  labels: { en-GB: "Hausgeld (owners' association fee)" }
+  flow_type_default: essential_regular
+  country_codes: [DE]
+  payee_hints: ["hausgeld"]
+
+- key: comunidad
+  parent: housing
+  labels: { en-GB: "Comunidad (owners' association fee)" }
+  flow_type_default: essential_regular
+  country_codes: [ES]
+  payee_hints: ["comunidad de propietarios"]
+  verified: false
+  note: "The charge and how it is paid are not checked against a primary source."
+
+- key: hoa-dues
+  parent: housing
+  labels: { en-GB: "HOA dues" }
+  flow_type_default: essential_regular
+  country_codes: [US, CA]
+  payee_hints: ["hoa dues", "hoa fee", "homeowners association"]
+
+- key: utilities
+  labels: { en-GB: "Utilities" }
+  icon: plug
+  flow_type_default: essential_regular
+  amount_agnostic: true
+
+- key: electricity-gas
+  parent: utilities
+  labels: { en-GB: "Electricity & gas" }
+  icon: zap
+  flow_type_default: essential_regular
+  amount_agnostic: true
+
+- key: water
+  parent: utilities
+  labels: { en-GB: "Water" }
+  icon: droplets
+  flow_type_default: essential_regular
+  amount_agnostic: true
+
+- key: sewerage-waste
+  parent: utilities
+  labels: { en-GB: "Sewerage & waste" }
+  icon: trash-2
+  flow_type_default: essential_regular
+  amount_agnostic: true
+
+- key: telecom
+  labels: { en-GB: "Phone, internet & TV" }
+  icon: router
+  flow_type_default: essential_regular
+  amount_agnostic: true
+
+- key: phone
+  parent: telecom
+  labels: { en-GB: "Phone" }
+  icon: smartphone
+  flow_type_default: essential_regular
+  amount_agnostic: true
+
+- key: internet
+  parent: telecom
+  labels: { en-GB: "Internet" }
+  icon: wifi
+  flow_type_default: essential_regular
+  amount_agnostic: true
+
+- key: insurance
+  labels: { en-GB: "Insurance" }
+  icon: shield
+  flow_type_default: essential_regular
+
+- key: home-insurance
+  parent: insurance
+  labels: { en-GB: "Home insurance" }
+  icon: house
+  flow_type_default: essential_regular
+
+- key: car-insurance
+  parent: insurance
+  labels: { en-GB: "Car insurance" }
+  icon: car
+  flow_type_default: essential_regular
+
+- key: health-insurance
+  parent: insurance
+  labels: { en-GB: "Health insurance" }
+  icon: heart-pulse
+  flow_type_default: essential_regular
+
+- key: life-insurance
+  parent: insurance
+  labels: { en-GB: "Life insurance" }
+  icon: umbrella
+  flow_type_default: essential_regular
+
+- key: zorgverzekering
+  parent: insurance
+  labels: { en-GB: "Zorgverzekering (basic health insurance)" }
+  flow_type_default: essential_regular
+  country_codes: [NL]
+  payee_hints: ["zorgverzekering", "zorgpremie", "premie zorg"]
+
+- key: taxes
+  labels: { en-GB: "Taxes" }
+  icon: landmark
+  flow_type_default: essential_regular
+
+- key: council-tax
+  parent: taxes
+  labels: { en-GB: "Council tax" }
+  flow_type_default: essential_regular
+  country_codes: [GB]
+  cadence_hint: { every: month, count: 10, starts: "04" }
+  payee_hints: ["council"]
+
+- key: domestic-rates
+  parent: taxes
+  labels: { en-GB: "Domestic rates" }
+  flow_type_default: essential_regular
+  country_codes: [GB]
+  payee_hints: ["domestic rates", "rates bill", "rate bill"]
+
+- key: tv-licence
+  parent: taxes
+  labels: { en-GB: "TV licence" }
+  flow_type_default: essential_regular
+  country_codes: [GB]
+  payee_hints: ["tv licence", "tv licensing"]
+
+- key: vehicle-tax
+  parent: taxes
+  labels: { en-GB: "Vehicle tax" }
+  flow_type_default: essential_regular
+  country_codes: [GB]
+  payee_hints: ["vehicle tax", "car tax", "road tax"]
+
+- key: self-assessment
+  parent: taxes
+  labels: { en-GB: "Self Assessment payments on account" }
+  flow_type_default: essential_regular
+  country_codes: [GB]
+  cadence_hint: { months: ["01", "07"] }
+  payee_hints: ["self assessment", "payment on account"]
+
+- key: rundfunkbeitrag
+  parent: taxes
+  labels: { en-GB: "Rundfunkbeitrag (broadcasting fee)" }
+  flow_type_default: essential_regular
+  country_codes: [DE]
+  payee_hints: ["rundfunkbeitrag", "beitragsservice"]
+
+- key: grundsteuer
+  parent: taxes
+  labels: { en-GB: "Grundsteuer (property tax)" }
+  flow_type_default: essential_regular
+  country_codes: [DE]
+  cadence_hint: { months: ["02", "05", "08", "11"] }
+  payee_hints: ["grundsteuer"]
+
+- key: taxe-fonciere
+  parent: taxes
+  labels: { en-GB: "Taxe foncière (property tax)" }
+  flow_type_default: essential_regular
+  country_codes: [FR]
+  cadence_hint: { every: month, count: 10, starts: "01" }
+  payee_hints: ["taxe fonciere", "taxe foncière", "taxes foncieres", "taxes foncières"]
+
+- key: gemeentelijke-belastingen
+  parent: taxes
+  labels: { en-GB: "Gemeentelijke belastingen (municipal taxes)" }
+  flow_type_default: essential_regular
+  country_codes: [NL]
+  payee_hints: ["gemeentelijke belastingen", "gemeentebelasting"]
+
+- key: waterschapsbelasting
+  parent: taxes
+  labels: { en-GB: "Waterschapsbelasting (water board tax)" }
+  flow_type_default: essential_regular
+  country_codes: [NL]
+  payee_hints: ["waterschap", "hoogheemraadschap"]
+
+- key: ibi
+  parent: taxes
+  labels: { en-GB: "IBI (property tax)" }
+  flow_type_default: essential_regular
+  country_codes: [ES]
+  payee_hints: ["recibo ibi", "ibi urbana", "impuesto bienes inmuebles"]
+
+- key: ivtm
+  parent: taxes
+  labels: { en-GB: "IVTM (vehicle tax)" }
+  flow_type_default: essential_regular
+  country_codes: [ES]
+  payee_hints: ["ivtm", "impuesto circulacion", "impuesto circulación"]
+
+- key: imu
+  parent: taxes
+  labels: { en-GB: "IMU (property tax)" }
+  flow_type_default: essential_regular
+  country_codes: [IT]
+  cadence_hint: { months: ["06", "12"] }
+  payee_hints: ["acconto imu", "saldo imu", "imposta municipale propria"]
+
+- key: canone-tv
+  parent: taxes
+  labels: { en-GB: "Canone TV (TV licence)" }
+  flow_type_default: essential_regular
+  country_codes: [IT]
+
+- key: property-tax
+  parent: taxes
+  labels: { en-GB: "Property tax" }
+  flow_type_default: essential_regular
+  country_codes: [US, CA]
+  payee_hints: ["property tax", "county tax"]
+
+- key: estimated-tax
+  parent: taxes
+  labels: { en-GB: "Estimated tax" }
+  flow_type_default: essential_regular
+  country_codes: [US]
+  cadence_hint: { months: ["01", "04", "06", "09"] }
+  payee_hints: ["estimated tax", "1040-es", "1040es"]
+
+- key: tax-instalments
+  parent: taxes
+  labels: { en-GB: "Income tax instalments" }
+  flow_type_default: essential_regular
+  country_codes: [CA]
+  cadence_hint: { months: ["03", "06", "09", "12"] }
+  payee_hints: ["tax instalment", "tax installment"]
+
+- key: childcare-education
+  labels: { en-GB: "Childcare & education" }
+  icon: graduation-cap
+  flow_type_default: essential_regular
+
+- key: childcare
+  parent: childcare-education
+  labels: { en-GB: "Childcare" }
+  icon: baby
+  flow_type_default: essential_regular
+
+- key: school-fees
+  parent: childcare-education
+  labels: { en-GB: "School & tuition fees" }
+  icon: school
+  flow_type_default: essential_regular
+
+- key: loan-repayments
+  labels: { en-GB: "Loan repayments" }
+  icon: hand-coins
+  flow_type_default: loan_principal
+
+- key: car-loan
+  parent: loan-repayments
+  labels: { en-GB: "Car loan" }
+  icon: car
+  flow_type_default: loan_principal
+
+- key: student-loan
+  parent: loan-repayments
+  labels: { en-GB: "Student loan" }
+  icon: graduation-cap
+  flow_type_default: loan_principal
+
+- key: personal-loan
+  parent: loan-repayments
+  labels: { en-GB: "Personal loan" }
+  icon: user
+  flow_type_default: loan_principal
+
+- key: fees-interest
+  labels: { en-GB: "Fees & interest" }
+  icon: percent
+  flow_type_default: fees_interest
+  system: true
+
+- key: bank-fees
+  parent: fees-interest
+  labels: { en-GB: "Bank fees" }
+  icon: landmark
+  flow_type_default: fees_interest
+
+- key: card-interest
+  parent: fees-interest
+  labels: { en-GB: "Card interest" }
+  icon: credit-card
+  flow_type_default: fees_interest
+
+- key: loan-interest
+  parent: fees-interest
+  labels: { en-GB: "Loan interest" }
+  icon: percent
+  flow_type_default: fees_interest
+
+- key: fx-fees
+  parent: fees-interest
+  labels: { en-GB: "Foreign exchange fees" }
+  icon: arrow-left-right
+  flow_type_default: fees_interest
+
+- key: atm-fees
+  parent: fees-interest
+  labels: { en-GB: "ATM fees" }
+  icon: banknote
+  flow_type_default: fees_interest
+
+- key: food-drink
+  labels: { en-GB: "Food & drink" }
+  icon: utensils
+  flow_type_default: discretionary_irregular
+
+- key: groceries
+  parent: food-drink
+  labels: { en-GB: "Groceries" }
+  icon: shopping-basket
+  flow_type_default: discretionary_irregular
+
+- key: eating-out
+  parent: food-drink
+  labels: { en-GB: "Eating out" }
+  icon: utensils
+  flow_type_default: discretionary_irregular
+
+- key: alcohol-bars
+  parent: food-drink
+  labels: { en-GB: "Alcohol & bars" }
+  icon: wine
+  flow_type_default: discretionary_irregular
+
+- key: transport
+  labels: { en-GB: "Transport" }
+  icon: bus
+  flow_type_default: discretionary_irregular
+
+- key: fuel
+  parent: transport
+  labels: { en-GB: "Fuel" }
+  icon: fuel
+  flow_type_default: discretionary_irregular
+
+- key: public-transport
+  parent: transport
+  labels: { en-GB: "Public transport" }
+  icon: train-front
+  flow_type_default: discretionary_irregular
+
+- key: taxis
+  parent: transport
+  labels: { en-GB: "Taxis" }
+  icon: car-taxi-front
+  flow_type_default: discretionary_irregular
+
+- key: parking-tolls
+  parent: transport
+  labels: { en-GB: "Parking & tolls" }
+  icon: circle-parking
+  flow_type_default: discretionary_irregular
+
+- key: car-maintenance
+  parent: transport
+  labels: { en-GB: "Car maintenance" }
+  icon: wrench
+  flow_type_default: discretionary_irregular
+
+- key: shopping
+  labels: { en-GB: "Shopping" }
+  icon: shopping-bag
+  flow_type_default: discretionary_irregular
+
+- key: clothing
+  parent: shopping
+  labels: { en-GB: "Clothing" }
+  icon: shirt
+  flow_type_default: discretionary_irregular
+
+- key: electronics
+  parent: shopping
+  labels: { en-GB: "Electronics" }
+  icon: monitor
+  flow_type_default: discretionary_irregular
+
+- key: sports-equipment
+  parent: shopping
+  labels: { en-GB: "Sports equipment" }
+  icon: dumbbell
+  flow_type_default: discretionary_irregular
+
+- key: books-news
+  parent: shopping
+  labels: { en-GB: "Books & news" }
+  icon: book-open
+  flow_type_default: discretionary_irregular
+
+- key: home-garden
+  labels: { en-GB: "Home & garden" }
+  icon: sofa
+  flow_type_default: discretionary_irregular
+
+- key: furniture
+  parent: home-garden
+  labels: { en-GB: "Furniture" }
+  icon: armchair
+  flow_type_default: discretionary_irregular
+
+- key: home-maintenance
+  parent: home-garden
+  labels: { en-GB: "Repairs & maintenance" }
+  icon: hammer
+  flow_type_default: discretionary_irregular
+
+- key: health-wellbeing
+  labels: { en-GB: "Health & wellbeing" }
+  icon: heart-pulse
+  flow_type_default: discretionary_irregular
+
+- key: medical-care
+  parent: health-wellbeing
+  labels: { en-GB: "Medical care" }
+  icon: stethoscope
+  flow_type_default: discretionary_irregular
+
+- key: dental-care
+  parent: health-wellbeing
+  labels: { en-GB: "Dental care" }
+  icon: smile
+  flow_type_default: discretionary_irregular
+
+- key: eye-care
+  parent: health-wellbeing
+  labels: { en-GB: "Eye care" }
+  icon: glasses
+  flow_type_default: discretionary_irregular
+
+- key: pharmacy
+  parent: health-wellbeing
+  labels: { en-GB: "Pharmacy" }
+  icon: pill
+  flow_type_default: discretionary_irregular
+
+- key: fitness
+  parent: health-wellbeing
+  labels: { en-GB: "Fitness" }
+  icon: dumbbell
+  flow_type_default: discretionary_irregular
+
+- key: personal-care
+  parent: health-wellbeing
+  labels: { en-GB: "Personal care" }
+  icon: scissors
+  flow_type_default: discretionary_irregular
+
+- key: children
+  labels: { en-GB: "Children" }
+  icon: baby
+  flow_type_default: discretionary_irregular
+
+- key: pets
+  labels: { en-GB: "Pets" }
+  icon: paw-print
+  flow_type_default: discretionary_irregular
+
+- key: entertainment
+  labels: { en-GB: "Entertainment" }
+  icon: ticket
+  flow_type_default: discretionary_irregular
+
+- key: streaming-music-film
+  parent: entertainment
+  labels: { en-GB: "Streaming, music & film" }
+  icon: clapperboard
+  flow_type_default: discretionary_irregular
+
+- key: games
+  parent: entertainment
+  labels: { en-GB: "Games" }
+  icon: gamepad-2
+  flow_type_default: discretionary_irregular
+
+- key: days-out
+  parent: entertainment
+  labels: { en-GB: "Events & days out" }
+  icon: ferris-wheel
+  flow_type_default: discretionary_irregular
+
+- key: gambling
+  parent: entertainment
+  labels: { en-GB: "Gambling" }
+  icon: dices
+  flow_type_default: discretionary_irregular
+
+- key: travel
+  labels: { en-GB: "Travel" }
+  icon: plane
+  flow_type_default: discretionary_irregular
+
+- key: flights
+  parent: travel
+  labels: { en-GB: "Flights" }
+  icon: plane
+  flow_type_default: discretionary_irregular
+
+- key: accommodation
+  parent: travel
+  labels: { en-GB: "Accommodation" }
+  icon: bed-double
+  flow_type_default: discretionary_irregular
+
+- key: car-hire
+  parent: travel
+  labels: { en-GB: "Car hire" }
+  icon: car
+  flow_type_default: discretionary_irregular
+
+- key: gifts-donations
+  labels: { en-GB: "Gifts & donations" }
+  icon: gift
+  flow_type_default: discretionary_irregular
+
+- key: gifts
+  parent: gifts-donations
+  labels: { en-GB: "Gifts" }
+  icon: gift
+  flow_type_default: discretionary_irregular
+
+- key: donations
+  parent: gifts-donations
+  labels: { en-GB: "Donations" }
+  icon: heart-handshake
+  flow_type_default: discretionary_irregular
+
+- key: services
+  labels: { en-GB: "Services" }
+  icon: handshake
+  flow_type_default: discretionary_irregular
+
+- key: professional-services
+  parent: services
+  labels: { en-GB: "Professional services" }
+  icon: scale
+  flow_type_default: discretionary_irregular
+
+- key: postage-delivery
+  parent: services
+  labels: { en-GB: "Postage & delivery" }
+  icon: package
+  flow_type_default: discretionary_irregular
+
+- key: storage
+  parent: services
+  labels: { en-GB: "Storage" }
+  icon: warehouse
+  flow_type_default: discretionary_irregular
+
+- key: laundry-repairs
+  parent: services
+  labels: { en-GB: "Laundry & repairs" }
+  icon: washing-machine
+  flow_type_default: discretionary_irregular
+
+- key: government-services
+  parent: services
+  labels: { en-GB: "Government services" }
+  icon: file-text
+  flow_type_default: discretionary_irregular
+
+- key: savings-investing
+  labels: { en-GB: "Savings & investing" }
+  icon: piggy-bank
+  flow_type_default: none
+
+- key: savings
+  parent: savings-investing
+  labels: { en-GB: "Savings" }
+  icon: piggy-bank
+  flow_type_default: none
+
+- key: investing
+  parent: savings-investing
+  labels: { en-GB: "Investing" }
+  icon: chart-line
+  flow_type_default: none
+
+- key: pension-contributions
+  parent: savings-investing
+  labels: { en-GB: "Pension contributions" }
+  icon: landmark
+  flow_type_default: none
+
+- key: cash
+  labels: { en-GB: "Cash" }
+  icon: banknote
+  flow_type_default: discretionary_irregular
+  system: true
+
+- key: refund
+  labels: { en-GB: "Refund" }
+  icon: undo-2
+  flow_type_default: none
+  system: true
+
+- key: transfer
+  labels: { en-GB: "Transfer" }
+  icon: arrow-left-right
+  flow_type_default: none
+  system: true
+
+- key: uncategorised
+  labels: { en-GB: "Uncategorised" }
+  icon: circle-help
+  flow_type_default: none
+  system: true
