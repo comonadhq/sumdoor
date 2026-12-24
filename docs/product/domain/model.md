@@ -243,7 +243,7 @@ Evaluated top-down, first match wins; the result is stored as `transactions.flow
 |---|---|---|
 | 1 | `flow_type_override` set by the user | that value (terminal) |
 | 2 | `kind ∈ {transfer, cc_payment, cash_advance, balance_transfer, loan_payment, cash_withdrawal}` | `transfer` — hidden; the Savings & investing and Debt principal bands come from the pair's net allocation per destination class (I3b), never from a row |
-| 3 | `kind = loan_interest`, or a provider institution-fee signal: Plaid PFC `BANK_FEES_*`, Salt Edge `mode = fee` or `fees_and_charges.{provider_fee, service_fee, loans}` — **never `taxes`** | `fees_interest` |
+| 3 | `kind = loan_interest`, or a provider institution-fee signal: Plaid PFC `BANK_FEES_*`, Salt Edge `mode = fee` or `fees_and_charges.provider_fee` (DS-246) — **never `taxes`** | `fees_interest` |
 | 4 | `kind = refund` (MVP refund rule, I6) | `refund` — nets against the matched purchase's Category, never income |
 | 5 | `recurring_series.importance` when `user_confirmed` | `essential` → `essential_regular` · `subscription` → `essential_regular` (D27 lists confirmed subscriptions as fixed commitments) · `income` → `income` · `transfer` → hidden from committed spend |
 | 6 | outflow with `categories.flow_type_default` | that default (outflows only, R4) |
