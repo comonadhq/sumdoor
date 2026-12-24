@@ -12,7 +12,7 @@ Status: spec of record from 2026-10-08; B31/S8b completes it and drafts the DPIA
 | Comonad Limited with Salt Edge Limited (FRN 822499) | joint controllers (UK GDPR Art 26) | connection identifiers, the account data Salt Edge passes to Sumdoor, and the User's enquiries about them, under Salt Edge's Delegated AIS (UK) terms; the essence of the arrangement is published in the privacy policy, and Sumdoor is the Users' single contact point for Arts 15–22 and 34 ([R9](https://github.com/comonadhq/sumdoor/blob/research/fca-aisp-agent-disclosure/docs/research/fca-aisp-agent-disclosure.md)) |
 | Plaid | independent controller | its own end-user data, under its end-user privacy policy (R18 confirms) |
 | Stripe Payments UK Ltd | processor for Billing data; controller for payment processing and fraud prevention, per Stripe's privacy terms (verify at T23) | Plans, invoices and payment methods (DZ-79) |
-| Supabase, Fly.io, Vercel (including the AI Gateway), Trigger.dev, Resend, Sentry, PostHog, Anthropic, Logo.dev (from B32/S8) and the market-data vendor T12 picks | processors | §4 |
+| Supabase, Fly.io, Vercel (including the AI Gateway), Trigger.dev, Resend, Sentry, PostHog, Plausible, Anthropic, Logo.dev (from B32/S8) and the market-data vendor T12 picks | processors | §4 |
 
 Contacts: `privacy@sumdoor.com` for rights requests and `security@sumdoor.com` for vulnerability reports (`/.well-known/security.txt`, B25). ICO registration number of Comonad Limited: `ZB690438` (T23). EU representative under GDPR Art 27: to be named by T18 before any EEA market opens (`module-map.md` §4, gate d).
 
@@ -34,7 +34,7 @@ Lawful bases: contract for the service; legitimate interests, each with a legiti
 | Security logs: request logs (ids only), errors, auth audit | detect and fix faults and abuse | legitimate interests | Sumdoor | Fly, Vercel, Sentry, Supabase | logs ≤ 30 d; Sentry per §4; auth audit 90 d | §4 (Sentry) |
 | Server analytics: uuid-keyed events on allow-lists | understand which Doors are used | legitimate interests | Sumdoor | PostHog | §4 (PostHog); stops and the person is deleted on `denied` | EEA |
 | Dashboard browser analytics | understand how the dashboard is used | consent (`users.analytics_consent = 'granted'`) | the browser | PostHog | §4 (PostHog) | EEA |
-| Website statistics (sumdoor.com, cookieless) | count visits to the public site | legitimate interests (PECR Sch A1 ¶5) | the browser | PostHog | §4 (PostHog) | EEA |
+| Website statistics (sumdoor.com, cookieless) | count visits to the public site | legitimate interests (PECR Sch A1 ¶5) | the browser | PostHog, Plausible | §4 (PostHog, Plausible) | EEA |
 | Billing records | sell and account for Plans | contract; legal obligation for billing records | the User through Checkout; Stripe | Stripe | `space_billing` the Space's life; `private.billing_events` 30 d; Stripe keeps its own tax records | §4 (Stripe) |
 | Exports and CSV source files | give the User their data; import their history | contract | Sumdoor; the User | Supabase Storage | export zips 7 d; CSV files 90 d | none (UK) |
 | Waitlist and support mail | answer the person who wrote | consent (waitlist); legitimate interests (support) | the person | Resend | waitlist until removed, its Resend contact deleted with it; support mail 24 months | §4 (Resend) |
@@ -102,6 +102,7 @@ Stores that are not tables:
 | Anthropic, through the AI Gateway | prompts and documents in transit | global routing | ZDR; no training; Covered Models never used | per the DPA (T23) · pending |
 | Sentry | errors, scrubbed (ADR 0022 D8) | EU, Frankfurt; account metadata in the US | 30 d on the `Developer` plan, 90 d on the `Team` plan | EEA; US metadata per the DPA (T23) · pending |
 | PostHog | events, projects `sumdoor-app` and `sumdoor-web`; client IP discarded; uuid-only | EU | 1 y on Free, 7 y on paid plans; cannot be shortened | EEA · not needed |
+| Plausible | pageviews for sumdoor.com; no cookies; raw IP address and User-Agent are not stored | EU (Estonia) | kept until the site's data is deleted | EEA · not needed |
 | Stripe Payments UK Ltd | Billing data; payment methods held by Stripe | Stripe's processing locations | Stripe keeps its tax records; the Customer is deleted at erasure (DZ-79) | per Stripe's terms (T23) · pending |
 | Google Maps | browser loads reveal the IP address and the map viewport | Google | Google's terms | per Google's terms · pending |
 | Brandfetch and Plaid logo CDNs | hotlinks reveal the Merchant's domain and the viewer's IP address, until B32's mirror | the vendor's CDN | the vendor's terms | per the vendor's terms · pending |
@@ -122,7 +123,7 @@ The EEA rows rely on the UK's adequacy regulations for the EEA. A "pending" tran
 ## 6. Analytics and PECR
 
 - Sentry's browser capture runs under PECR Sch A1 ¶4(2)(d).
-- sumdoor.com's statistics run under Sch A1 ¶5: PostHog project `sumdoor-web` with `cookieless_mode: 'always'`, `person_profiles: 'never'` and a footer notice with an opt-out.
+- sumdoor.com's statistics run under Sch A1 ¶5: PostHog project `sumdoor-web` with `cookieless_mode: 'always'`, `person_profiles: 'never'`, and Plausible on the same site with no cookies and no stored IP address. A footer notice offers an opt-out that stops both.
 - The dashboard needs consent: posthog-js captures nothing until `users.analytics_consent = 'granted'`; server events are uuid-only and stop on `denied` (ADR 0022 D6; `module-map.md` §10).
 - Display-preference cookies (`sumdoor_home_layout`, the table-settings cookie, theme) rely on PECR's appearance exception, which applies to storage that adapts how a service appears or functions in line with the user's preference. The exception requires clear information and a simple, free means to object; browser settings alone are not enough. Settings › Privacy (B31/S8b) offers "Stop remembering display preferences on this device", which clears these cookies and stops writing them. Source: ICO, storage and access technologies guidance, ['What are the exceptions?'](https://cy.ico.org.uk/for-organisations/direct-marketing-and-privacy-and-electronic-communications/guidance-on-the-use-of-storage-and-access-technologies/what-are-the-exceptions/).
 
