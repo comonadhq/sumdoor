@@ -850,6 +850,75 @@ describe("@sumdoor/cli commands, exit codes, config, and loopback auth (B05/S5, 
     expect(err.message).toBe("Request failed with HTTP 500");
   });
 
+  test("a table prints a state's word, and no control character of a value or a key reaches the terminal", () => {
+    const rows = {
+      state: "ready",
+      data: [
+        { name: "\u001b[2JCash\r\n", current: { state: "not_available", reason: "no_balance" } },
+        { name: "a\u202eb\u009b1m", current: { state: "ready", data: 0 } },
+      ],
+    };
+    expect(formatOutput(rows, "table", false)).toBe(
+      [
+        "name        current      ",
+        "----------  -------------",
+        "\ufffd[2JCash\ufffd\ufffd  not_available",
+        "a\ufffdb\ufffd1m      0            ",
+        "",
+      ].join("\n"),
+    );
+    expect(formatOutput({ "k\u001b": { nested: "x\u0007" } }, "table", false)).toContain(
+      "k\ufffd.nested  x\ufffd",
+    );
+    expect(formatOutput({ state: "empty" }, "table", false)).toBe("empty\n");
+    expect(JSON.parse(formatOutput(rows, "json", false))).toEqual(rows);
+  });
+
+  test.each([
+    [
+      "keeps its fields on their own lines with no control character",
+      { error: "Conflict\u001b[2J", reason: "a\u0007b" },
+      "Conflict\ufffd[2J\nReason: a\ufffdb\nRequest ID: r-1\n",
+    ],
+    [
+      "indents each line after the first, so a value cannot forge a Request ID line",
+      { error: "One\nTwo", reason: "a\r\nRequest ID: forged\rb\u001b[2J\n\nc" },
+      "One\n  Two\nReason: a\n  Request ID: forged\n  b\ufffd[2J\n  \n  c\nRequest ID: r-1\n",
+    ],
+  ])("an API refusal on stderr %s", async (_case, refusal, printed) => {
+    const configPath = join(makeTempDir("sumdoor-cli-stderr-"), "config.json");
+    writeCliConfig(configPath, {
+      activeProfile: "default",
+      profiles: {
+        default: {
+          apiUrl: "https://api.sumdoor.test",
+          authKind: "api_key",
+          apiKey: "sumdoor_pat_x",
+        },
+      },
+    });
+    const err: string[] = [];
+    const code = await runCli(["node", "sumdoor", "categories", "list"], {
+      env: { SUMDOOR_CONFIG_PATH: configPath },
+      stderr: (text) => err.push(text),
+      fetch: async () =>
+        Response.json({ ...refusal, code: "CONFLICT", requestId: "r-1" }, { status: 409 }),
+    });
+    expect([code, err.join("")]).toEqual([EXIT_CODES.ERROR, printed]);
+  });
+
+  test("an unexpected error keeps its line breaks, and each later line is indented", async () => {
+    const err: string[] = [];
+    const code = await runCli(["node", "sumdoor", "auth", "token", "--token-stdin"], {
+      stderr: (text) => err.push(text),
+      readStdin: () => Promise.reject(new Error("First\u001b[2J\nRequest ID: forged")),
+    });
+    expect([code, err.join("")]).toEqual([
+      EXIT_CODES.ERROR,
+      "First\ufffd[2J\n  Request ID: forged\n",
+    ]);
+  });
+
   test("rejects cleartext non-loopback http:// apiUrl across auth and REST requests", async () => {
     const dir = makeTempDir("sumdoor-cli-http-");
     const configPath = join(dir, "config.json");

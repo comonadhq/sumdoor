@@ -239,7 +239,15 @@ describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B
     expect(await listFor(readOnlyKey)).toEqual(["profile_get", "profile_options"]);
     expect(await listFor(allKey)).toEqual(["profile_get", "profile_options", "profile_update"]);
     expect(await listFor(disabledUpdateKey)).toEqual(["profile_get", "profile_options"]);
-    expect(await listFor(ownerJwt)).toEqual(["profile_get", "profile_options", "profile_update"]);
+    expect(await listFor(ownerJwt)).toEqual([
+      "categories_create",
+      "categories_delete",
+      "categories_list",
+      "categories_update",
+      "profile_get",
+      "profile_options",
+      "profile_update",
+    ]);
   });
 
   test("calling a scope-hidden, disabled, or unknown tool answers HTTP 403 and never 404", async () => {

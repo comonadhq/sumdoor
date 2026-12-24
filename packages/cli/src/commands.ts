@@ -34,6 +34,34 @@ export const CLI_COMMANDS = [
   /* ═══ Lane A — ledger & rhythm (ADR 0006 D8) ════════════════════════════════════════════════ */
 
   /* ═══ Lane B — connections & budgets (ADR 0006 D8) ══════════════════════════════════════════ */
+  {
+    operationId: "categories.list",
+    command: "categories list",
+    method: "GET",
+    path: "/categories",
+    scope: "categories.read",
+  },
+  {
+    operationId: "categories.create",
+    command: "categories create",
+    method: "POST",
+    path: "/categories",
+    scope: "categories.write",
+  },
+  {
+    operationId: "categories.update",
+    command: "categories update",
+    method: "PATCH",
+    path: "/categories/{id}",
+    scope: "categories.write",
+  },
+  {
+    operationId: "categories.delete",
+    command: "categories delete",
+    method: "DELETE",
+    path: "/categories/{id}",
+    scope: "categories.write",
+  },
 
   /* ═══ Lane C — FX, merchants, inbox & agentic (ADR 0006 D8) ═════════════════════════════════ */
 ] as const satisfies readonly CliCommandEntry[];
