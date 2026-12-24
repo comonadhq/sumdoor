@@ -79,5 +79,229 @@
     "confirm": false,
     "scope": "profile.read",
     "operationId": "profile.options"
+  },
+  {
+    "name": "accounts_list",
+    "title": "List the Accounts",
+    "description": "Lists every Account of the Space by name, disabled ones included. Amounts are integers in minor units beside their currency, and the balance of a liability is positive when it is owed. A figure that is not known reads not_available, never 0.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    },
+    "confirm": false,
+    "scope": "accounts.read",
+    "operationId": "accounts.list"
+  },
+  {
+    "name": "accounts_get",
+    "title": "Read an Account",
+    "description": "Reads one Account by its id or its name. A figure that is not known reads not_available, never 0.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The Account id. An MCP tool also takes the name of the Account."
+        }
+      },
+      "required": ["id"]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    },
+    "confirm": false,
+    "scope": "accounts.read",
+    "operationId": "accounts.get"
+  },
+  {
+    "name": "accounts_create_manual",
+    "title": "Create an Account by hand",
+    "description": "Creates an Account that no Connection feeds. The currency never changes afterwards. The new Account has no balance. Set manual to true for an Account that the User keeps by hand; an Account of kind cash always is one.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "checking",
+            "savings",
+            "credit_card",
+            "loan",
+            "mortgage",
+            "investment",
+            "crypto",
+            "ewallet",
+            "cash",
+            "property",
+            "vehicle",
+            "pension",
+            "other"
+          ]
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "classification": {
+          "type": "string",
+          "enum": ["asset", "liability"]
+        },
+        "walletId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "openedAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "manual": {
+          "type": "boolean"
+        }
+      },
+      "required": ["name", "kind", "currency"],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false
+    },
+    "confirm": false,
+    "scope": "accounts.write",
+    "operationId": "accounts.createManual"
+  },
+  {
+    "name": "accounts_update",
+    "title": "Update an Account",
+    "description": "Changes the name, Wallet, kind or classification of an Account, or enables or disables it. Only the fields given change, and a null walletId takes the Account out of its Wallet. The classification is fixed once the Account holds Transactions or balances.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The Account id. An MCP tool also takes the name of the Account."
+        },
+        "name": {
+          "type": "string"
+        },
+        "walletId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "checking",
+            "savings",
+            "credit_card",
+            "loan",
+            "mortgage",
+            "investment",
+            "crypto",
+            "ewallet",
+            "cash",
+            "property",
+            "vehicle",
+            "pension",
+            "other"
+          ]
+        },
+        "classification": {
+          "type": "string",
+          "enum": ["asset", "liability"]
+        },
+        "enabled": {
+          "type": "boolean"
+        }
+      },
+      "required": ["id"]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true
+    },
+    "confirm": false,
+    "scope": "accounts.write",
+    "operationId": "accounts.update"
+  },
+  {
+    "name": "wallets_list",
+    "title": "List the Wallets",
+    "description": "Lists the Wallets of the Space by name. A Wallet groups Accounts for display and holds no balance.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    },
+    "confirm": false,
+    "scope": "accounts.read",
+    "operationId": "wallets.list"
+  },
+  {
+    "name": "wallets_upsert",
+    "title": "Create or rename a Wallet",
+    "description": "Creates a Wallet, or renames the Wallet whose id is given. To put an Account in a Wallet, update the Account.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": ["name"],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false
+    },
+    "confirm": false,
+    "scope": "accounts.write",
+    "operationId": "wallets.upsert"
   }
 ]

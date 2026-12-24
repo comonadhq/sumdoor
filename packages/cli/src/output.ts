@@ -20,7 +20,16 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function stringifyCell(value: unknown): string {
+const STATE_WITHOUT_DATA: ReadonlySet<unknown> = new Set(["not_available", "not_enabled", "empty"]);
+
+function shownValue(value: unknown): unknown {
+  if (!isRecord(value)) return value;
+  if (value.state === "ready" && Object.hasOwn(value, "data")) return shownValue(value.data);
+  return STATE_WITHOUT_DATA.has(value.state) ? value.state : value;
+}
+
+function stringifyCell(cell: unknown): string {
+  const value = shownValue(cell);
   if (value === null || value === undefined) return "—";
   if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
     return String(value);
@@ -30,7 +39,8 @@ function stringifyCell(value: unknown): string {
 
 function flattenEntries(record: Record<string, unknown>, prefix = ""): Array<[string, string]> {
   const rows: Array<[string, string]> = [];
-  for (const [key, value] of Object.entries(record)) {
+  for (const [key, field] of Object.entries(record)) {
+    const value = shownValue(field);
     const label = prefix === "" ? key : `${prefix}.${key}`;
     if (isRecord(value)) {
       rows.push(...flattenEntries(value, label));
@@ -84,7 +94,7 @@ export function formatOutput(data: unknown, mode: OutputMode, isTTY: boolean | u
       return `${JSON.stringify(data, null, 2)}\n`;
     case "table": {
       const banner = formatBanner({ json: false, isTTY });
-      return `${banner}${renderAsTable(data)}`;
+      return `${banner}${renderAsTable(shownValue(data))}`;
     }
     default: {
       const exhaustive: never = mode;

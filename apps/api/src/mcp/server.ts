@@ -21,6 +21,7 @@ import type { LadderRouter } from "../trpc/init";
 import { translateMcpError } from "./error-translation";
 import { checkDestructiveConfirmation } from "./guard";
 import { sanitizeOutput, truncateListResponse } from "./limits";
+import { withResolvedAccount } from "./resolvers";
 
 export type McpInstructionsContext = {
   readonly today: string;
@@ -146,7 +147,13 @@ export function createApiMcpRuntime(deps: {
         });
         if (!confirmed.proceed) return confirmed.result;
 
-        const rawInput = door.input === null ? undefined : confirmed.args;
+        const call = {
+          database: deps.database,
+          principal: binding.principal,
+          tool: descriptor.name,
+        };
+        const rawInput =
+          door.input === null ? undefined : await withResolvedAccount(call, confirmed.args);
         const output = await callTRPCProcedure({
           router: deps.router,
           path: door.path,
