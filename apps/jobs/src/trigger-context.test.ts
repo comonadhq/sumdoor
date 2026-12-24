@@ -49,6 +49,7 @@ describe("apps/jobs Trigger explicit-transaction adapter (ADR 0005 D1, T30)", ()
     let txStarts = 0;
     let txReleased = 0;
     const ctx = createTriggerExplicitContext<StubTx>({
+      correlationId: "run_stub",
       runTransaction: async (work) => {
         txStarts += 1;
         try {
@@ -237,6 +238,7 @@ describe("apps/jobs Trigger explicit-transaction adapter (ADR 0005 D1, T30)", ()
   test("Trigger follow-on triggerTask and triggerChildrenAndWait reject unknown task ids and invalid payloads before SDK dispatch", async () => {
     let sdkCalls = 0;
     const ctx = createTriggerExplicitContext<{ readonly kind: "stub" }>({
+      correlationId: "run_stub",
       runTransaction: async (work) => work({ kind: "stub" }, () => {}),
       apiInternalUrl: "https://api.sumdoor.com",
       internalApiKey: "secret-internal-key",

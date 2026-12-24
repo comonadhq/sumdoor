@@ -53,6 +53,7 @@ export type AmbientJobContext<Tx = Transaction> = {
 };
 
 export type ExplicitJobContext<Tx = Transaction> = {
+  readonly correlationId: string;
   readonly withTransaction: RecordedTransaction<Tx>;
   readonly callApi: InternalApiCaller;
   readonly log: JobLogger;
@@ -141,6 +142,7 @@ export function createRecordedTransaction<Tx extends Db>(run: {
 
 /** Builds a transactionMode: 'explicit' context rejecting ctx.callApi and child waits inside callbacks (ADR 0005 D1). */
 export function createGuardedExplicitContext<Tx>(deps: {
+  readonly correlationId: string;
   readonly runTransaction: RecordedTransaction<Tx>;
   readonly callApi: InternalApiCaller;
   readonly log: JobLogger;
@@ -149,6 +151,7 @@ export function createGuardedExplicitContext<Tx>(deps: {
   readonly triggerChildrenAndWait: JobChildWaiter;
 }): ExplicitJobContext<Tx> {
   return {
+    correlationId: deps.correlationId,
     withTransaction: async (work) => {
       const depth = explicitTransactionDepth.getStore() ?? 0;
       if (depth > 0) {
@@ -228,6 +231,7 @@ export function createInlineExplicitContext(deps: {
   readonly triggerChildrenAndWait: JobChildWaiter;
 }): ExplicitJobContext {
   return createGuardedExplicitContext<Transaction>({
+    correlationId: deps.correlationId,
     runTransaction: inlineTransaction(deps),
     callApi: deps.callApi,
     log: deps.log,

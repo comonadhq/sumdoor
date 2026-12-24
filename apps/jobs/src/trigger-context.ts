@@ -133,6 +133,7 @@ export async function runTriggerAmbientBody<Output>(
 
 /** Creates a Trigger transactionMode: 'explicit' context over a per-run sumdoor_jobs pool (ADR 0005 D1, T30). */
 export function createTriggerExplicitContext<Tx = TriggerTransaction>(deps: {
+  readonly correlationId: string;
   readonly runTransaction: RecordedTransaction<Tx>;
   readonly apiInternalUrl: string;
   readonly internalApiKey: string;
@@ -150,6 +151,7 @@ export function createTriggerExplicitContext<Tx = TriggerTransaction>(deps: {
   const sender = deps.triggerSender ?? defaultTriggerSender;
   const waiter = deps.batchWaiter ?? defaultTriggerBatchWaiter;
   return createGuardedExplicitContext<Tx>({
+    correlationId: deps.correlationId,
     runTransaction: deps.runTransaction,
     callApi,
     log: createTriggerJobLogger(),
@@ -173,6 +175,7 @@ export async function runTriggerExplicitBody<Output>(
 ): Promise<Output> {
   const database = createTriggerJobDatabase(deps.databaseUrl);
   const ctx = createTriggerExplicitContext<TriggerTransaction>({
+    correlationId: deps.correlationId,
     runTransaction: jobTransaction(database, deps.correlationId),
     apiInternalUrl: deps.apiInternalUrl,
     internalApiKey: deps.internalApiKey,

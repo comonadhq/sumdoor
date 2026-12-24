@@ -8,6 +8,7 @@ import type { ExplicitJobContext, JobLogEntry } from "../../jobs/context";
 export type FxStore = {
   readonly ctx: ExplicitJobContext;
   readonly logs: JobLogEntry[];
+  readonly triggered: unknown[][];
   readonly rows: () => Promise<readonly string[]>;
   readonly asOwner: (statement: SQL) => Promise<void>;
 };
@@ -45,15 +46,18 @@ export function openFxStores(): FxStores {
       withRolledBack(async (tx) => {
         await tx.execute(sql`delete from public.fx_rates`);
         const logs: JobLogEntry[] = [];
+        const triggered: unknown[][] = [];
         const refuse = async () => {
-          throw new Error("fx.daily calls no internal procedure and starts no task");
+          throw new Error("fx.daily calls no internal procedure and waits for no child");
         };
         const refuseEvents = () => {
           throw new Error("fx.daily belongs to no Space and records no event (DS-100)");
         };
         await run({
           logs,
+          triggered,
           ctx: {
+            correlationId: "run_fx_daily",
             withTransaction: (work) =>
               tx.transaction(async (nested) => {
                 await nested.execute(sql`select set_config('role', ${role}, true)`);
@@ -62,7 +66,10 @@ export function openFxStores(): FxStores {
                 return result;
               }),
             callApi: refuse,
-            triggerTask: refuse,
+            triggerTask: async (taskId, payload, options) => {
+              triggered.push([taskId, payload, options?.idempotencyKey]);
+              return { mode: "trigger", runId: "run_retry", taskId };
+            },
             triggerChildrenAndWait: refuse,
             log: { info: (entry) => logs.push(entry), error: (entry) => logs.push(entry) },
             signal: new AbortController().signal,

@@ -881,6 +881,7 @@ describe("[control:T30-EXPLICIT-TX] transactionMode: 'explicit' producer control
       });
 
       const ctx = createGuardedExplicitContext<Transaction>({
+        correlationId: "t30-trigger-lock-control",
         runTransaction: createRecordedTransaction({
           correlationId: "t30-trigger-lock-control",
           transact: (work) => jobsPool.transaction(work),
