@@ -14,6 +14,13 @@
     "scope": "accounts.read"
   },
   {
+    "operationId": "accounts.kinds",
+    "command": "accounts kinds",
+    "method": "GET",
+    "path": "/accounts/kinds",
+    "scope": "accounts.read"
+  },
+  {
     "operationId": "accounts.list",
     "command": "accounts list",
     "method": "GET",
@@ -21,11 +28,25 @@
     "scope": "accounts.read"
   },
   {
+    "operationId": "accounts.setValuation",
+    "command": "accounts set-valuation",
+    "method": "PUT",
+    "path": "/accounts/{id}/valuations/{date}",
+    "scope": "accounts.write"
+  },
+  {
     "operationId": "accounts.update",
     "command": "accounts update",
     "method": "PATCH",
     "path": "/accounts/{id}",
     "scope": "accounts.write"
+  },
+  {
+    "operationId": "accounts.valuations",
+    "command": "accounts valuations",
+    "method": "GET",
+    "path": "/accounts/{id}/valuations",
+    "scope": "accounts.read"
   },
   {
     "operationId": "profile.get",

@@ -52,3 +52,12 @@ export async function timeZone(db: Db, spaceId: string): Promise<string | null> 
     .where(eq(spaces.id, spaceId));
   return row?.timezone ?? null;
 }
+
+/** The home country of the Space: null before onboarding, or when the caller cannot see the Space. */
+export async function homeCountry(db: Db, spaceId: string): Promise<string | null> {
+  const [row] = await db
+    .select({ homeCountry: spaces.homeCountry })
+    .from(spaces)
+    .where(eq(spaces.id, spaceId));
+  return row?.homeCountry ?? null;
+}

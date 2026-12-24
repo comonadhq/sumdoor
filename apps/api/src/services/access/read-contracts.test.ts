@@ -14,7 +14,7 @@ import {
 } from "../../__tests__/harness";
 import type { SpacePrincipal } from "../../api/resolve-principal";
 import { asService, rlsContextStatement } from "../../api/roles";
-import { timeZone } from "./read-contracts";
+import { homeCountry, timeZone } from "./read-contracts";
 
 const database = openDatabase();
 let travellerUser: MintedUser;
@@ -76,5 +76,16 @@ describe("timeZone", () => {
       (error: unknown) => (error instanceof Error ? error.cause : error),
     );
     expect(refusal).toMatchObject({ code: "42501" });
+  });
+});
+
+describe("homeCountry", () => {
+  test("answers the home country of the Space, null before onboarding, and null for another User's Space", async () => {
+    expect([
+      await asUser(owner, (db) => homeCountry(db, owner.spaceId)),
+      await asService(database, "read only", (db) => homeCountry(db, owner.spaceId)),
+      await asUser(newcomer, (db) => homeCountry(db, newcomer.spaceId)),
+      await asUser(newcomer, (db) => homeCountry(db, owner.spaceId)),
+    ]).toEqual(["GB", "GB", null, null]);
   });
 });

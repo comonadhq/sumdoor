@@ -1,7 +1,9 @@
 import type { Reason } from "@sumdoor/permissions/read";
 
 import auth from "../messages/en-GB/auth.json";
+import commonA from "../messages/en-GB/common/a.json";
 import commonSpine from "../messages/en-GB/common/spine.json";
+import ledger from "../messages/en-GB/ledger.json";
 import onboarding from "../messages/en-GB/onboarding.json";
 import pushSpine from "../messages/en-GB/push/spine.json";
 import settings from "../messages/en-GB/settings.json";
@@ -70,6 +72,7 @@ const statusMessages = {
 } as const;
 
 const commonMessages = {
+  ...commonA,
   ...commonSpine,
 } as const;
 
@@ -79,7 +82,13 @@ const pushMessages = {
 
 deepMergeUnique([{ lane: "spine", tree: uiSpine }], "ui");
 deepMergeUnique([{ lane: "spine", tree: statusSpine }], "status");
-deepMergeUnique([{ lane: "spine", tree: commonSpine }], "common");
+deepMergeUnique(
+  [
+    { lane: "a", tree: commonA },
+    { lane: "spine", tree: commonSpine },
+  ],
+  "common",
+);
 deepMergeUnique([{ lane: "spine", tree: pushSpine }], "push");
 
 export const enGB = {
@@ -91,6 +100,7 @@ export const enGB = {
   onboarding,
   shell,
   settings,
+  ledger,
 } as const;
 
 export type Messages = typeof enGB;
@@ -114,6 +124,7 @@ export const CLIENT_NAMESPACES = [
   "onboarding",
   "shell",
   "settings",
+  "ledger",
 ] as const satisfies readonly Namespace[];
 export type ClientNamespace = (typeof CLIENT_NAMESPACES)[number];
 
@@ -126,6 +137,7 @@ export function selectClientMessages(messages: Messages): Pick<Messages, ClientN
     onboarding: messages.onboarding,
     shell: messages.shell,
     settings: messages.settings,
+    ledger: messages.ledger,
   };
 }
 

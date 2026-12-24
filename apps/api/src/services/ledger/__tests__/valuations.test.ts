@@ -1,0 +1,278 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+
+import type { Db } from "@sumdoor/db/queries/db";
+import type { DomainEvent } from "@sumdoor/db/queries/events";
+import { accounts, activities, transactions, valuations } from "@sumdoor/db/schema";
+import { openRoleTestDb, type RoleTestDb, type SeededPersonas } from "@sumdoor/db/test/roles";
+import { eq } from "drizzle-orm";
+
+import { withPinnedDay } from "../../../__tests__/harness";
+import { emit } from "../../emission";
+import { ACCOUNT_CREATE, createManualAccount } from "../accounts";
+import { readValuations, revertValuation, setValuation, VALUATION_SET } from "../valuations";
+
+const TODAY = "2026-06-15";
+const UNDO_STALE = { ok: false, refusal: { code: "CONFLICT", reason: "undo_stale" } } as const;
+
+let helper: RoleTestDb;
+let personas: SeededPersonas;
+
+beforeAll(async () => {
+  helper = await openRoleTestDb();
+  personas = await helper.seededPersonas();
+});
+afterAll(() => helper.close());
+
+type Bench = {
+  readonly tx: Db;
+  readonly spaceId: string;
+  readonly accountId: string;
+  readonly write: (date: string, amountMinor: number, note?: string) => Promise<DomainEvent>;
+  readonly revert: (event: DomainEvent) => ReturnType<typeof revertValuation>;
+  readonly addFlow: (row: Partial<typeof transactions.$inferInsert>) => Promise<void>;
+  readonly state: () => Promise<unknown>;
+};
+
+function onAccount(
+  input: Readonly<Record<string, unknown>>,
+  work: (bench: Bench) => Promise<void>,
+): Promise<void> {
+  const { userId, spaceId } = personas.owner;
+  return withPinnedDay(TODAY, () =>
+    helper.withRolledBackRole({ role: "authenticated", userId }, async (tx) => {
+      const made = await createManualAccount(
+        tx,
+        spaceId,
+        ACCOUNT_CREATE.parse({
+          name: "Bench",
+          kind: "savings",
+          currency: "GBP",
+          manual: true,
+          ...input,
+        }),
+      );
+      if (!made.ok) throw new Error("the fixture was refused");
+      const accountId = made.account.id;
+      await work({
+        tx,
+        spaceId,
+        accountId,
+        write: async (date, amountMinor, note) => {
+          const value = { amountMinor, currency: "GBP" };
+          const set = { id: accountId, date, value, kind: "current_anchor", note };
+          const written = await setValuation(tx, spaceId, VALUATION_SET.parse(set));
+          if (!written.ok) throw new Error(`refused: ${JSON.stringify(written.refusal)}`);
+          const [event] = written.events;
+          if (event === undefined) throw new Error("the write gave no event");
+          return event;
+        },
+        revert: (event) => revertValuation(tx, spaceId, event.undo),
+        addFlow: async (row) => {
+          await tx.insert(transactions).values({
+            id: crypto.randomUUID(),
+            spaceId,
+            accountId,
+            bookedDate: "2026-05-01",
+            amountMinor: -100,
+            currency: "GBP",
+            status: "posted",
+            ...row,
+          });
+        },
+        state: async () => {
+          const [account] = await tx
+            .select({ current: accounts.currentMinor, start: accounts.historyCompleteFrom })
+            .from(accounts)
+            .where(eq(accounts.id, accountId));
+          const { data } = await readValuations(tx, spaceId, accountId);
+          const held = data.valuations.map(({ date, value, note }) => [
+            date,
+            value.amountMinor,
+            note,
+          ]);
+          return { ...account, held };
+        },
+      });
+    }),
+  );
+}
+
+describe("the current balance a Valuation gives", () => {
+  test("[control:B08-S2-CURRENT] follows the latest Valuation, and an earlier one leaves it", async () => {
+    await onAccount({}, async ({ write, state }) => {
+      await write("2026-06-01", 500);
+      expect(await state()).toMatchObject({ current: 500 });
+      await write("2026-05-01", 300);
+      expect(await state()).toMatchObject({ current: 500 });
+      await write("2026-06-02", 0);
+      expect(await state()).toMatchObject({ current: 0 });
+      await write("2026-06-02", -7);
+      expect(await state()).toMatchObject({ current: -7 });
+    });
+  });
+
+  test.each([
+    ["a posted flow on the next day", { bookedDate: "2026-06-02" }, null],
+    ["a flow booked before and authorised after", { authorizedDate: "2026-06-02" }, null],
+    ["a flow on the same day", { bookedDate: "2026-06-01" }, 500],
+    [
+      "a pending Transaction after it",
+      { bookedDate: "2026-06-02", status: "pending" as const },
+      500,
+    ],
+    [
+      "a removed Transaction after it",
+      { bookedDate: "2026-06-02", removedAt: "2026-06-03T00:00:00Z" },
+      500,
+    ],
+  ])("with %s reads %p as %p", async (_case, flow, current) => {
+    await onAccount({}, async ({ addFlow, write, state }) => {
+      await addFlow(flow);
+      await write("2026-06-01", 500);
+      expect(await state()).toMatchObject({ current });
+    });
+  });
+});
+
+describe("the start of complete history", () => {
+  test("[control:B08-S2-HISTORY] moves only earlier on an Account kept by hand", async () => {
+    await onAccount({}, async ({ write, state }) => {
+      const starts = [];
+      for (const date of ["2026-05-01", "2026-06-01", "2026-04-01"]) {
+        await write(date, 1);
+        starts.push(await state());
+      }
+      expect(starts).toMatchObject([
+        { start: "2026-05-01" },
+        { start: "2026-05-01" },
+        { start: "2026-04-01" },
+      ]);
+    });
+  });
+
+  test("stays empty on an Account that is not kept by hand", async () => {
+    await onAccount({ manual: false }, async ({ write, state }) => {
+      await write("2026-05-01", 1);
+      expect(await state()).toMatchObject({ start: null, current: 1 });
+    });
+  });
+});
+
+describe("the inverse of a Valuation", () => {
+  test("[control:B08-S2-UNDO] removes the only one, gives back the earlier balance and leaves the history start", async () => {
+    await onAccount({}, async ({ tx, accountId, write, revert, state }) => {
+      await tx.update(accounts).set({ currentMinor: 42 }).where(eq(accounts.id, accountId));
+      const event = await write("2026-06-01", 500);
+      expect(await revert(event)).toEqual({ ok: true, events: [] });
+      expect(await state()).toEqual({ current: 42, start: "2026-06-01", held: [] });
+    });
+  });
+
+  test("restores the value, kind and note it replaced", async () => {
+    await onAccount({}, async ({ write, revert, state }) => {
+      await write("2026-06-01", 500, "first");
+      const before = await state();
+      const event = await write("2026-06-01", 700);
+      const reverted = await revert(event);
+      expect(reverted).toMatchObject({
+        ok: true,
+        events: [
+          { event: "valuation.anchored", payload: { value: { amountMinor: 500 } }, undo: null },
+        ],
+      });
+      expect(await state()).toEqual(before);
+    });
+  });
+
+  test("removes the latest one and gives the balance of the one before it", async () => {
+    await onAccount({}, async ({ write, revert, state }) => {
+      await write("2026-05-01", 300);
+      const before = await state();
+      const event = await write("2026-06-01", 500);
+      expect(await revert(event)).toMatchObject({ ok: true });
+      expect(await state()).toEqual(before);
+    });
+  });
+
+  test("[control:B08-S2-UNDO-STALE] changes nothing after a later write to that day", async () => {
+    await onAccount({}, async ({ write, revert, state }) => {
+      const first = await write("2026-06-01", 500);
+      const second = await write("2026-06-01", 500, "a note");
+      const third = await write("2026-06-01", 700);
+      const before = await state();
+      expect(await revert(first)).toEqual(UNDO_STALE);
+      expect(await revert(second)).toEqual(UNDO_STALE);
+      expect(await state()).toEqual(before);
+      expect(await revert(third)).toMatchObject({ ok: true });
+      expect(await revert(third)).toEqual(UNDO_STALE);
+    });
+  });
+
+  test("[control:B08-S2-UNDO-LAST] refuses to remove the last one when the undo records another day", async () => {
+    await onAccount({}, async ({ write, revert, state }) => {
+      const older = await write("2026-05-01", 300);
+      const newer = await write("2026-06-01", 500);
+      expect(await revert(older)).toMatchObject({ ok: true });
+      const before = await state();
+      expect(await revert(newer)).toEqual(UNDO_STALE);
+      expect(await state()).toEqual(before);
+    });
+  });
+
+  test("gives FORBIDDEN and changes nothing in the Space of another User", async () => {
+    await onAccount({}, async ({ tx, write, state }) => {
+      const event = await write("2026-06-01", 500);
+      const before = await state();
+      expect(await revertValuation(tx, personas.other.spaceId, event.undo)).toEqual({
+        ok: false,
+        refusal: { code: "FORBIDDEN" },
+      });
+      expect(await state()).toEqual(before);
+    });
+  });
+});
+
+test("one event passed twice with one correlation id leaves one Activity, and a second Valuation a second", async () => {
+  await onAccount({}, async ({ tx, spaceId, write }) => {
+    const send = (event: DomainEvent, correlationId: string) =>
+      emit(
+        tx,
+        { spaceId, actorKind: "user", actorId: personas.owner.userId, door: "trpc", correlationId },
+        [event],
+      );
+    const written = async () =>
+      (
+        await tx
+          .select({ id: activities.id })
+          .from(activities)
+          .where(eq(activities.type, "valuation_anchored"))
+      ).length;
+    const before = await written();
+    const event = await write("2026-06-01", 500);
+    await send(event, "one");
+    await send(event, "one");
+    expect(await written()).toBe(before + 1);
+    await send(await write("2026-06-01", 500), "two");
+    expect(await written()).toBe(before + 2);
+  });
+});
+
+test("[control:B08-S2-RLS] a User writes, replaces and deletes a Valuation of their own Space and none of another's", async () => {
+  await onAccount({}, async ({ tx, accountId, write, state }) => {
+    await write("2026-06-01", 500);
+    await tx.delete(valuations).where(eq(valuations.accountId, accountId));
+    expect(await state()).toMatchObject({ held: [] });
+    await expect(
+      tx.transaction((nested) =>
+        nested.insert(valuations).values({
+          spaceId: personas.other.spaceId,
+          accountId,
+          date: "2026-06-01",
+          valueMinor: 1,
+          currency: "GBP",
+          kind: "current_anchor",
+        }),
+      ),
+    ).rejects.toMatchObject({ cause: { code: "42501" } });
+  });
+});

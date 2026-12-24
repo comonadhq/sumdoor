@@ -1984,6 +1984,25 @@ export type Written = { readonly events: readonly DomainEvent[] };`,
     });
   });
 
+  test("[control:B08-S2-KIND-CONTRACTS] services/ledger/accounts.ts reads Access and Platform through their read contracts only", () => {
+    expect(crossContextReport(SERVICES_DIR).crossings).toEqual(
+      expect.arrayContaining([
+        "ledger/accounts.ts -> access/read-contracts",
+        "ledger/accounts.ts -> platform/read-contracts",
+      ]),
+    );
+    const source = readFileSync(join(SERVICES_DIR, "ledger/accounts.ts"), "utf8");
+    const planted = plantFiles("sumdoor-boundary-kinds-", {
+      "ledger/accounts.ts": source
+        .replace("../platform/read-contracts", "../platform/audit")
+        .replace("../access/read-contracts", "../access/profile"),
+    });
+    expect(crossContextReport(planted).breaches).toEqual([
+      'ledger/accounts.ts: Ledger imports "../access/profile" of Access, not its read-contracts.ts or events.ts',
+      'ledger/accounts.ts: Ledger imports "../platform/audit" of Platform, not its read-contracts.ts or events.ts',
+    ]);
+  });
+
   test("[control:B07-S8-CROSS-CONTEXT-MAP] every mapped service directory exists and names a context of context-map.md §1, and §5 marks the rule active", () => {
     const mapText = readFileSync(CONTEXT_MAP, "utf8");
     const directories = readdirSync(SERVICES_DIR, { withFileTypes: true })

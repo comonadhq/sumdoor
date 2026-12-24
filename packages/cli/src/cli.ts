@@ -92,6 +92,7 @@ function readStringOpt(opts: Record<string, unknown>, key: string): string | und
 function optionsOf({ flag, description, takes }: DoorFlag): readonly Option[] {
   switch (takes) {
     case "text":
+    case "integer":
       return [new Option(`--${flag} <value>`, description)];
     case "boolean":
       return [new Option(`--${flag} <value>`, description).choices(["true", "false"])];
@@ -107,15 +108,36 @@ function optionsOf({ flag, description, takes }: DoorFlag): readonly Option[] {
   }
 }
 
+const INTEGER = /^-?\d+$/;
+
+function flagValue({ flag, takes }: DoorFlag, value: unknown): unknown {
+  if (value === false) return null;
+  if (takes === "boolean") return value === "true";
+  if (takes !== "integer") return value;
+  const integer = Number(value);
+  if (!INTEGER.test(String(value)) || !Number.isSafeInteger(integer)) {
+    throw new CliError(EXIT_CODES.USAGE, `--${flag} takes a whole number`);
+  }
+  return integer;
+}
+
 function flagInput(
   flags: readonly DoorFlag[],
   opts: Record<string, unknown>,
 ): Record<string, unknown> {
   const input: Record<string, unknown> = {};
-  for (const { field, takes } of flags) {
-    const value = opts[field];
+  for (const flag of flags) {
+    const value = opts[flag.field];
     if (value === undefined) continue;
-    input[field] = value === false ? null : takes === "boolean" ? value === "true" : value;
+    if (flag.within === undefined) {
+      input[flag.field] = flagValue(flag, value);
+      continue;
+    }
+    const group = input[flag.within];
+    input[flag.within] = {
+      ...(isRecord(group) ? group : {}),
+      [flag.field]: flagValue(flag, value),
+    };
   }
   return input;
 }

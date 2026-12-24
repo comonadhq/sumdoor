@@ -27,6 +27,7 @@
     "@sumdoor/cache": "workspace:*",
     "@sumdoor/db": "workspace:*",
     "@sumdoor/health": "workspace:*",
+    "@sumdoor/i18n": "workspace:*",
     "@sumdoor/jobs": "workspace:*",
     "@sumdoor/ledger": "workspace:*",
     "@sumdoor/mcp": "workspace:*",
