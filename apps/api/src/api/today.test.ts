@@ -1,6 +1,6 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, expectTypeOf, test } from "bun:test";
 
-import { createToday, type TodayEnv } from "./today";
+import { createToday, type Today, type TodayEnv } from "./today";
 
 const LATE_ON_OCTOBER_31_UTC = new Date("2026-10-31T23:30:00Z");
 const EARLY_ON_OCTOBER_31_UTC = new Date("2026-10-31T00:30:00Z");
@@ -34,13 +34,10 @@ describe("today without a pin", () => {
     expect(clock({}, new Date("2026-01-01T23:30:00Z")).today("Europe/London")).toBe("2026-01-01");
   });
 
-  test("takes Etc/UTC for a null zone and for an absent one", () => {
+  test("takes Etc/UTC for a null zone, and a caller must name a zone or null", () => {
     const { today } = clock({}, EARLY_ON_OCTOBER_31_UTC);
-    expect([today(null), today(), today("Etc/UTC")]).toEqual([
-      "2026-10-31",
-      "2026-10-31",
-      "2026-10-31",
-    ]);
+    expect([today(null), today("Etc/UTC")]).toEqual(["2026-10-31", "2026-10-31"]);
+    expectTypeOf<Parameters<Today>>().toEqualTypeOf<[timeZone: string | null]>();
   });
 
   test("reads the clock at each call", () => {
@@ -50,7 +47,7 @@ describe("today without a pin", () => {
       now: () => instants.shift() ?? LATE_ON_OCTOBER_31_UTC,
       onIgnoredPin: () => {},
     });
-    expect([today(), today()]).toEqual(["2026-10-31", "2026-11-01"]);
+    expect([today(null), today(null)]).toEqual(["2026-10-31", "2026-11-01"]);
   });
 
   test("refuses a zone that is not an IANA name", () => {
@@ -91,7 +88,7 @@ describe("today in production", () => {
     "ignores SUMDOOR_TODAY=%p, reads the clock and reports the pin once",
     (SUMDOOR_TODAY) => {
       const { today, ignoredPins } = clock({ NODE_ENV: "production", SUMDOOR_TODAY });
-      expect([today("Europe/Berlin"), today("Etc/UTC"), today()]).toEqual([
+      expect([today("Europe/Berlin"), today("Etc/UTC"), today(null)]).toEqual([
         "2026-11-01",
         "2026-10-31",
         "2026-10-31",
@@ -102,7 +99,7 @@ describe("today in production", () => {
 
   test.each([[undefined], [""], ["  "]])("reports nothing when the pin is %p", (SUMDOOR_TODAY) => {
     const { today, ignoredPins } = clock({ NODE_ENV: "production", SUMDOOR_TODAY });
-    expect(today()).toBe("2026-10-31");
+    expect(today(null)).toBe("2026-10-31");
     expect(ignoredPins()).toBe(0);
   });
 });
