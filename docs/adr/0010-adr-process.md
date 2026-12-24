@@ -423,6 +423,14 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `formal/ci-bun-upgrade/spec-drift.json` links the implementation controls.
 > It uses structural equality and introduces no custom composition, functor, or monad.
 
+> **Note 2026-12-24, S0 (T33) — Model seam and the `model-ids` gate.**
+> Source: `formal/t33-model-seam/contract.md` and `tooling/model-ids.ts`.
+> `checkModelIds` maps `readonly Source[]` to `ModelIdsReport` without I/O effects.
+> `tooling/model-ids.test.ts` is its compiled typed witness.
+> The selected model is `formal/t33-model-seam/ModelSeam.tla` with `formal/t33-model-seam/ModelSeam.cfg`, checking `SentWithZeroRetention`, `UnconfiguredSendsNothing`, and `AnswerMeetsSchema`.
+> `formal/t33-model-seam/spec-drift.json` links the implementation controls.
+> It uses structural equality and introduces no custom composition, functor, or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.

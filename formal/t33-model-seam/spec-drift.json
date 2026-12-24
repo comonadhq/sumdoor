@@ -1,0 +1,72 @@
+{
+  "version": 1,
+  "specs": [
+    "formal/t33-model-seam/contract.md"
+  ],
+  "tests": [
+    "packages/llm/src/fake.test.ts",
+    "packages/llm/src/gateway-options.test.ts",
+    "packages/llm/src/gateway.test.ts",
+    "packages/llm/src/purity.test.ts",
+    "tooling/model-ids.test.ts"
+  ],
+  "links": [
+    {
+      "criterion": "T33-FAKE-REPLAY",
+      "controls": [
+        "T33-FAKE-REPLAY",
+        "T33-FAKE-NO-GOLDEN"
+      ]
+    },
+    {
+      "criterion": "T33-REQUEST-ANONYMOUS",
+      "controls": [
+        "T33-REQUEST-ANONYMOUS"
+      ]
+    },
+    {
+      "criterion": "T33-ZERO-RETENTION",
+      "controls": [
+        "T33-ZERO-RETENTION",
+        "T33-GATEWAY-CALL"
+      ]
+    },
+    {
+      "criterion": "T33-REFUSALS",
+      "controls": [
+        "T33-INVALID-ANSWER",
+        "T33-UNAVAILABLE",
+        "T33-MALFORMED-REPLY",
+        "T33-NO-SEND",
+        "T33-NO-VERCEL-TOKEN"
+      ]
+    },
+    {
+      "criterion": "T33-ROOT-PURE",
+      "controls": [
+        "T33-ROOT-PURE"
+      ]
+    },
+    {
+      "criterion": "T33-GATE",
+      "controls": [
+        "T33-GATE-CLEAN",
+        "T33-GATE-IDS",
+        "T33-GATE-APIS",
+        "T33-GATE-LITERAL",
+        "T33-GATE-CALLS",
+        "T33-GATE-HOOKS",
+        "T33-GATE-AGENT-CALLS",
+        "T33-GATE-STRING-MODEL",
+        "T33-GATE-PROVIDERS",
+        "T33-GATE-PROVIDER-IMPORTS",
+        "T33-GATE-PROVIDER-PACKAGES",
+        "T33-GATE-HOSTS",
+        "T33-GATE-MIDDLEWARE",
+        "T33-GATE-SDK-NAMES",
+        "T33-GATE-IMPORT"
+      ]
+    }
+  ],
+  "exemptions": []
+}
