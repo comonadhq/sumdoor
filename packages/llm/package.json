@@ -1,0 +1,24 @@
+{
+  "name": "@sumdoor/llm",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./gateway": "./src/gateway.ts"
+  },
+  "scripts": {
+    "typecheck": "bun check",
+    "lint": "oxlint --deny-warnings .",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@ai-sdk/gateway": "catalog:",
+    "ai": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@sumdoor/tsconfig": "workspace:*",
+    "@types/bun": "catalog:"
+  }
+}

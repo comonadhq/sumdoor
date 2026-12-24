@@ -1,0 +1,181 @@
+import { afterEach, describe, expect, test } from "bun:test";
+
+import { z } from "zod";
+
+import { gatewayModel, gatewayProvider, type GatewaySettings } from "./gateway";
+import type { ExtractionRequest } from "./index";
+
+const SCHEMA = z.strictObject({ date: z.string() });
+const REQUEST: ExtractionRequest = {
+  instructions: "Name the date column.",
+  parts: [
+    { type: "text", text: "Booked,Total" },
+    { type: "document", mediaType: "application/pdf", data: "aGVhZGVy" },
+  ],
+};
+const MODEL_ID = "anthropic/claude-haiku-5.5";
+const NO_RETRY_WAIT = { "retry-after-ms": "1" };
+
+type Sent = { readonly headers: Headers; readonly body: unknown };
+
+function stubFetch(respond: (init: RequestInit) => Response | Promise<Response>) {
+  const sent: Sent[] = [];
+  const stub = async (_: unknown, init: RequestInit = {}) => {
+    const body: unknown = typeof init.body === "string" ? JSON.parse(init.body) : init.body;
+    sent.push({ headers: new Headers(init.headers), body });
+    return respond(init);
+  };
+  return { sent, fetch: Object.assign(stub, { preconnect: () => undefined }) };
+}
+
+const answered = (text: string) =>
+  Response.json({
+    content: [{ type: "text", text }],
+    finishReason: { unified: "stop", raw: "stop" },
+    usage: { inputTokens: { total: 1 }, outputTokens: { total: 1 } },
+    warnings: [],
+  });
+
+const failed = (status: number, type: string) =>
+  Response.json({ error: { message: "refused", type } }, { status, headers: NO_RETRY_WAIT });
+
+const extract = (settings: Partial<GatewaySettings>) =>
+  gatewayProvider({ apiKey: "key", models: { fast: MODEL_ID }, ...settings }).extract({
+    role: "fast",
+    schema: SCHEMA,
+    request: REQUEST,
+  });
+
+const savedEnv = {
+  NODE_ENV: process.env.NODE_ENV,
+  AI_GATEWAY_API_KEY: process.env.AI_GATEWAY_API_KEY,
+  VERCEL_OIDC_TOKEN: process.env.VERCEL_OIDC_TOKEN,
+};
+afterEach(() => {
+  for (const [name, value] of Object.entries(savedEnv)) {
+    if (value === undefined) delete process.env[name];
+    else process.env[name] = value;
+  }
+});
+
+describe("gatewayProvider", () => {
+  test("[control:T33-GATEWAY-CALL] sends the request inline with zero data retention and gives the parsed answer", async () => {
+    const { sent, fetch } = stubFetch(() => answered('{"date":"Booked"}'));
+    expect(await extract({ fetch })).toEqual({ ok: true, answer: { date: "Booked" } });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.headers.get("authorization")).toBe("Bearer key");
+    expect(sent[0]?.headers.get("ai-language-model-id")).toBe(MODEL_ID);
+    expect(sent[0]?.body).toMatchObject({
+      prompt: [
+        { role: "system", content: "Name the date column." },
+        {
+          role: "user",
+          content: [
+            { type: "text", text: "Booked,Total" },
+            {
+              type: "file",
+              mediaType: "application/pdf",
+              data: { type: "data", data: "aGVhZGVy" },
+            },
+          ],
+        },
+      ],
+      providerOptions: {
+        gateway: { zeroDataRetention: true, only: ["anthropic", "claudeaws"] },
+      },
+    });
+  });
+
+  test.each([
+    ["another shape", '{"date":1}'],
+    ["prose", "I cannot do that."],
+    ["nothing", ""],
+  ])("[control:T33-INVALID-ANSWER] refuses %s with invalid_answer", async (_, text) => {
+    const { fetch } = stubFetch(() => answered(text));
+    expect(await extract({ fetch })).toEqual({ ok: false, refusal: "invalid_answer" });
+  });
+
+  test.each([
+    ["a spent budget", () => failed(402, "insufficient_funds")],
+    ["a Gateway error on each retry", () => failed(503, "internal_server_error")],
+    ["a body that is not JSON", () => new Response("<html>", { headers: NO_RETRY_WAIT })],
+  ])("[control:T33-UNAVAILABLE] refuses %s with unavailable", async (_, respond) => {
+    const { fetch } = stubFetch(respond);
+    expect(await extract({ fetch })).toEqual({ ok: false, refusal: "unavailable" });
+  });
+
+  test.each(["test", "production"])(
+    "refuses a rejected key with unavailable when NODE_ENV is %s",
+    async (nodeEnv) => {
+      Object.assign(process.env, { NODE_ENV: nodeEnv });
+      const { fetch } = stubFetch(() => failed(401, "authentication_error"));
+      expect(await extract({ fetch })).toEqual({ ok: false, refusal: "unavailable" });
+    },
+  );
+
+  test("refuses a call that passes its time limit with unavailable", async () => {
+    const { fetch } = stubFetch(
+      ({ signal }) =>
+        new Promise((_, reject) => {
+          signal?.addEventListener("abort", () => reject(signal.reason));
+        }),
+    );
+    expect(await extract({ fetch, timeoutMs: 20 })).toEqual({ ok: false, refusal: "unavailable" });
+  });
+
+  test("refuses a call whose time limit ends while the SDK waits to retry", async () => {
+    const { fetch } = stubFetch(() =>
+      Response.json({ error: { message: "down", type: "internal_server_error" } }, { status: 503 }),
+    );
+    expect(await extract({ fetch, timeoutMs: 50 })).toEqual({ ok: false, refusal: "unavailable" });
+  });
+
+  test.each([
+    ["an empty object", {}],
+    ["no usage", { content: [{ type: "text", text: '{"date":"Booked"}' }] }],
+    ["no content", { usage: { inputTokens: { total: 1 }, outputTokens: { total: 1 } } }],
+  ])("refuses a 200 reply with %s with unavailable", async (_, body) => {
+    const { fetch } = stubFetch(() => Response.json(body));
+    expect(await extract({ fetch })).toEqual({ ok: false, refusal: "unavailable" });
+  });
+
+  test("throws on a schema that JSON Schema cannot express, since no answer can meet it", async () => {
+    const { sent, fetch } = stubFetch(() => answered("{}"));
+    const call = gatewayProvider({ apiKey: "key", models: { fast: MODEL_ID }, fetch }).extract({
+      role: "fast",
+      schema: z.strictObject({ date: z.date() }),
+      request: REQUEST,
+    });
+    await expect(call).rejects.toThrow("Date cannot be represented in JSON Schema");
+    expect(sent).toEqual([]);
+  });
+
+  test.each<[string, Partial<GatewaySettings>]>([
+    ["no key", { apiKey: undefined }],
+    ["a blank key", { apiKey: " " }],
+    ["no model id for the role", { models: { smart: MODEL_ID } }],
+    ["a blank model id for the role", { models: { fast: "" } }],
+  ])(
+    "[control:T33-NO-SEND] %s sends nothing, also with a key in the environment",
+    async (_, settings) => {
+      Object.assign(process.env, { AI_GATEWAY_API_KEY: "env-key", VERCEL_OIDC_TOKEN: "env-token" });
+      const { sent, fetch } = stubFetch(() => answered('{"date":"Booked"}'));
+      expect(await extract({ fetch, ...settings })).toEqual({ ok: false, refusal: "unavailable" });
+      expect(sent).toEqual([]);
+    },
+  );
+});
+
+describe("gatewayModel", () => {
+  test("gives the model handle of each role", () => {
+    const settings = {
+      apiKey: "key",
+      models: { fast: MODEL_ID, smart: "anthropic/claude-sonnet-5.5" },
+    };
+    const ids = (["fast", "smart"] as const).map((role) => {
+      const handle = gatewayModel(settings, role);
+      return handle.ok ? handle.model.modelId : handle.refusal;
+    });
+    expect(ids).toEqual([MODEL_ID, "anthropic/claude-sonnet-5.5"]);
+  });
+});
