@@ -284,6 +284,7 @@ const EXPLICIT_FILE_TEST_MAP: Readonly<Record<string, readonly string[]>> = {
     "packages/i18n/src/catalogue.test.ts",
     "packages/i18n/src/runtime.test.ts",
     "tooling/lint/copy-literals.test.ts",
+    "tooling/seed-reference.test.ts",
   ],
   "tooling/pg-tap.ts": ["tooling/pg-tap.test.ts"],
   "tooling/auth/sign-in-link.ts": [
