@@ -1,40 +1,35 @@
 "use client";
 
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@sumdoor/ui/components/sheet";
-import { useTranslations } from "next-intl";
+import { Sheet, SheetContent } from "@sumdoor/ui/components/sheet";
+import { type ComponentType, useState } from "react";
 
 import { useSheet } from "../../hooks/use-sheet";
-import { SHEETS } from "./registry";
+import { type SheetProps, SHEETS } from "./registry";
+
+type OpenSheet = SheetProps & { readonly Content: ComponentType<SheetProps> };
 
 export function GlobalSheetsProvider() {
-  const { sheet, close } = useSheet();
-  const t = useTranslations("shell.sheets");
-  const Content = SHEETS.find(({ id }) => id === sheet)?.component;
+  const { sheet, id, close } = useSheet();
+  const [lastOpen, setLastOpen] = useState<OpenSheet | null>(null);
+  const Content = SHEETS.find((registration) => registration.id === sheet)?.component;
+
+  if (Content !== undefined && (lastOpen?.Content !== Content || lastOpen.id !== id)) {
+    setLastOpen({ Content, id });
+  }
 
   return (
     <Sheet
       side="right"
-      open={sheet !== null}
+      open={Content !== undefined}
       onOpenChange={(open) => {
         if (!open) void close();
       }}
     >
       <SheetContent>
-        {Content !== undefined ? (
+        {lastOpen === null ? null : (
           <div className="min-h-0 flex-1 overflow-y-auto">
-            <Content />
+            <lastOpen.Content id={lastOpen.id} />
           </div>
-        ) : (
-          <SheetHeader>
-            <SheetTitle>{t("quickSheetTitle")}</SheetTitle>
-            <SheetDescription>{t("quickSheetBody")}</SheetDescription>
-          </SheetHeader>
         )}
       </SheetContent>
     </Sheet>

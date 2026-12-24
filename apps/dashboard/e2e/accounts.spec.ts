@@ -365,6 +365,40 @@ test.describe("accounts", { tag: "@lane:a" }, () => {
     await expect(sentence).toHaveCount(0);
   });
 
+  test("a sheet keeps its content while it closes, and an unknown sheet value opens none", async ({
+    page,
+    mintedUser,
+  }) => {
+    addAccount(mintedUser.id, { name: "Everyday", currentMinor: 100 });
+    await signInWithLink(stack, page, mintedUser.email);
+    await page.goto("/accounts");
+    await page.getByTestId("account-open").click();
+    const sheet = sheetOf(page);
+    await expect(sheet.locator('[data-slot="valuation-form"]')).toBeVisible();
+    await page.evaluate(() => {
+      const seen = new Set<string>();
+      const record = () => {
+        const title = document.querySelector('[role="dialog"]')?.querySelector("h1, h2, h3");
+        if (title) seen.add(title.textContent);
+        document.documentElement.dataset.sheetTitles = [...seen].join("|");
+      };
+      record();
+      new MutationObserver(record).observe(document.body, {
+        childList: true,
+        characterData: true,
+        subtree: true,
+      });
+    });
+    await page.keyboard.press("Escape");
+    await expect(sheet).toHaveCount(0);
+    await expect(page.locator("html")).toHaveAttribute("data-sheet-titles", "Everyday");
+
+    await page.goto("/accounts?sheet=nothing-here");
+    await expect(rowOf(page, "Everyday")).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await expect(sheet).toHaveCount(0);
+  });
+
   for (const theme of ["light", "dark"] as const) {
     test(`axe finds nothing on the page and on each sheet in ${theme}`, async ({
       page,

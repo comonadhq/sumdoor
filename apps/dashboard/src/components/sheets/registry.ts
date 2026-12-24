@@ -5,10 +5,14 @@ import { ACCOUNT_CREATE_SHEET, ACCOUNT_SHEET } from "../../lib/search-params/acc
 import { AddDataSheetContent } from "../add-data/sheet";
 import { SheetLoading } from "./sheet-loading";
 
+export interface SheetProps {
+  readonly id: string | null;
+}
+
 export interface SheetRegistration {
   readonly id: string;
   readonly block: string;
-  readonly component: ComponentType;
+  readonly component: ComponentType<SheetProps>;
 }
 
 // Source: DS-163 (append-only, one section per lane, one row per ?sheet= value).

@@ -5,8 +5,8 @@ import { SheetDescription, SheetHeader, SheetTitle } from "@sumdoor/ui/component
 import { skipToken, useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 
-import { useSheet } from "../../hooks/use-sheet";
 import { useTRPC } from "../../trpc/client";
+import type { SheetProps } from "../sheets/registry";
 import { SheetLoading } from "../sheets/sheet-loading";
 import { AccountDetails } from "./account-details";
 import { LoadFailed } from "./load-failed";
@@ -18,9 +18,8 @@ import { ValuationSection } from "./valuation-section";
 
 const MAX_RETRIES = 2;
 
-export function AccountSheet() {
+export function AccountSheet({ id }: SheetProps) {
   const t = useTranslations("ledger.sheet");
-  const { id } = useSheet();
   const trpc = useTRPC();
   const account = useQuery({
     ...trpc.accounts.get.queryOptions(id === null ? skipToken : { id }),
