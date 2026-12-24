@@ -92,11 +92,18 @@ const SDK_PACKAGES_WITHOUT_MODELS: ReadonlySet<string> = new Set([
   "@ai-sdk/react",
 ]);
 
-const REFUSED_TEXT: ReadonlyArray<readonly [RegExp, string]> = [
-  [/\bmessages\/batches\b/g, "uses Batches (DZ-81)"],
-  [/\banthropic[^\s"'`]*\/v1\/files\b|\bfiles-api-\d{4}/g, "uses the Files API (DZ-81)"],
+type RefusedPattern = readonly [RegExp, string];
+
+const ANTHROPIC_FILES_PATH: RefusedPattern = [/\bv1\/files\b/g, "uses the Files API (DZ-81)"];
+
+const REFUSED_TEXT: readonly RefusedPattern[] = [
+  [/\bmessages\/batches\b|\bmessage-batches-\d{4}/g, "uses Batches (DZ-81)"],
+  [/\bfiles-api-\d{4}/g, "uses the Files API (DZ-81)"],
   [/\bcode[-_]execution[-_]\d{4,}|\bcodeExecution_\d{4,}/g, "uses code execution (DZ-81)"],
 ];
+
+const NAMES_ANTHROPIC_BASE =
+  /anthropic\.com|anthropic\w*(?:url|base|host|origin)|anthropic[^\s"'`]*\/v1\/files/i;
 
 const PROVIDER_OUTSIDE_AI_SDK_SCOPE = /^@(?:anthropic-ai|openrouter)\/|ai-sdk-provider/;
 
@@ -551,7 +558,10 @@ function textFindings(text: string): readonly Finding[] {
     const message = modelIdMessage(match[0].replace(/[.:/@-]+$/, ""));
     return message === null ? [] : [{ at: match.index, message }];
   });
-  const refused = REFUSED_TEXT.flatMap(([pattern, reason]) =>
+  const patterns = NAMES_ANTHROPIC_BASE.test(text)
+    ? [...REFUSED_TEXT, ANTHROPIC_FILES_PATH]
+    : REFUSED_TEXT;
+  const refused = patterns.flatMap(([pattern, reason]) =>
     [...text.matchAll(pattern)].map((match) => ({
       at: match.index,
       message: `${match[0]} ${reason}`,

@@ -217,11 +217,12 @@ URL="https://models.example/anthropic/claude-haiku-5.5"
 describe("Files API, Batches and code execution (DZ-81)", () => {
   test.each([
     ['fetch("https://gw.example/v1/messages/batches")', "messages/batches uses Batches (DZ-81)"],
-    [
-      'fetch("https://api.anthropic.com/v1/files")',
-      "anthropic.com/v1/files uses the Files API (DZ-81)",
-    ],
+    ['fetch("https://www.anthropic.com/v1/files")', "v1/files uses the Files API (DZ-81)"],
+    ["fetch(`${ANTHROPIC_BASE_URL}/v1/files`)", "v1/files uses the Files API (DZ-81)"],
+    ['new URL("v1/files", anthropicOrigin)', "v1/files uses the Files API (DZ-81)"],
+    ['fetch("https://gw.example/anthropic/v1/files")', "v1/files uses the Files API (DZ-81)"],
     ['const beta = "files-api-2025-04-14"', "files-api-2025 uses the Files API (DZ-81)"],
+    ['const beta = "message-batches-2024-09-24"', "message-batches-2024 uses Batches (DZ-81)"],
     [
       'const tool = { type: "code_execution_20250825" }',
       "code_execution_20250825 uses code execution (DZ-81)",
@@ -232,6 +233,14 @@ describe("Files API, Batches and code execution (DZ-81)", () => {
     ],
   ])("[control:T33-GATE-APIS] refuses %s", (code, problem) => {
     expect(problemsOf(`${code};\n`)).toEqual([`1: ${problem}`]);
+  });
+
+  test("accepts a Door at /v1/files, also beside the tools of the Anthropic provider", () => {
+    expect(
+      problemsOf(
+        'import { anthropic } from "@ai-sdk/anthropic";\napp.get("/v1/files", list);\nconst tools = anthropic.tools;\n',
+      ),
+    ).toEqual([]);
   });
 
   test("refuses the SDK's own file upload and batch functions, and the direct Anthropic SDK", () => {
