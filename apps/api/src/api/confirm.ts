@@ -22,7 +22,7 @@ const CONFIRM_PAYLOAD = z.strictObject({
 function deriveConfirmKey(encryptionKey: string): Buffer {
   const trimmed = encryptionKey.trim();
   if (trimmed === "") {
-    throw doorError({ code: "INTERNAL" });
+    throw doorError({ code: "SERVICE_UNAVAILABLE", reason: "confirm_unavailable" });
   }
   return Buffer.from(hkdfSync("sha256", Buffer.from(trimmed, "utf8"), HKDF_SALT, HKDF_INFO, 32));
 }

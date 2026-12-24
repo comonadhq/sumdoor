@@ -40,6 +40,11 @@
       "modelRefs": ["EachCommitIsAudited"]
     },
     {
+      "path": "apps/api/src/__tests__/bearer.test.ts",
+      "obligation": "B10-S5-CONFIRM-DOOR",
+      "modelRefs": ["DeleteNeedsToken"]
+    },
+    {
       "path": "apps/api/src/__tests__/four-doors.ts",
       "obligation": "B10-S5-READ-BACK",
       "modelRefs": ["TypeOK"]

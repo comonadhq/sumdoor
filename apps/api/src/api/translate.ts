@@ -200,6 +200,7 @@ const errorResponsesOf = ({ type, mcp }: Door) => ({
   ...(mcp?.confirm === true ? { "412": { $ref: "#/components/responses/ConfirmRequired" } } : {}),
   "429": { $ref: "#/components/responses/RateLimited" },
   "500": ERROR_RESPONSE,
+  ...(mcp?.confirm === true ? { "503": ERROR_RESPONSE } : {}),
 });
 
 const ERROR_BODY = {

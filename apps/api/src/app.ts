@@ -48,6 +48,7 @@ function logMissingEnv(env: AppEnv): void {
     ...(env.NODE_ENV === "production" && isBlank(env.TRIGGER_SECRET_KEY)
       ? ["TRIGGER_SECRET_KEY"]
       : []),
+    ...(isBlank(env.SUMDOOR_ENCRYPTION_KEY) ? ["SUMDOOR_ENCRYPTION_KEY"] : []),
   ];
   for (const variable of missing) {
     console.error(JSON.stringify({ level: "error", event: "missing_env", variable }));

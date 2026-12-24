@@ -31,13 +31,20 @@ import {
   splitConfirmToken,
   verifyConfirmToken,
 } from "./confirm";
-import { confirmRequiredOf, errorBody } from "./errors";
+import { confirmRequiredOf, errorBody, refusalOfThrown } from "./errors";
 import type { DoorMeta } from "./meta";
 import type { SpacePrincipal } from "./resolve-principal";
 
 const KEY = "test-encryption-key-0123456789abcdef0123456789abcdef";
 const PROCEDURE = "transactions.delete";
 const EFFECT = "Deletes 2 Transactions.";
+
+const UNHANDLED_AT = {
+  requestId: "confirm",
+  path: PROCEDURE,
+  type: "mutation",
+  principalKind: null,
+} as const;
 
 const OWNER_KEY: SpacePrincipal = {
   kind: "oauth",
@@ -298,13 +305,30 @@ describe("a confirm Door on the ladder", () => {
     expect(await fullNameOf(database, user.id)).toBe(before);
   });
 
-  test("with no encryption key the Door fails closed", async () => {
-    const before = await fullNameOf(database, user.id);
-    const call = createCallerFactory(fixture)({
-      ...contextFor(database, owner),
-      encryptionKey: undefined,
-    }).confirmed({ id: crypto.randomUUID() });
-    expect(await codeOf(call)).toBe("INTERNAL");
-    expect(await fullNameOf(database, user.id)).toBe(before);
-  });
+  test.each([undefined, "", "   "])(
+    "with the encryption key %p the Door answers 503 and keeps no write",
+    async (encryptionKey) => {
+      const before = await fullNameOf(database, user.id);
+      const thrown = await createCallerFactory(fixture)({
+        ...contextFor(database, owner),
+        encryptionKey,
+      })
+        .confirmed({ id: crypto.randomUUID() })
+        .then(
+          () => null,
+          (error: unknown) => error,
+        );
+      if (!(thrown instanceof TRPCError)) throw new Error("the Door did not refuse");
+      expect(refusalOfThrown(thrown, UNHANDLED_AT)).toEqual({
+        status: 503,
+        body: {
+          error: "Service unavailable",
+          code: "SERVICE_UNAVAILABLE",
+          reason: "confirm_unavailable",
+          requestId: UNHANDLED_AT.requestId,
+        },
+      });
+      expect(await fullNameOf(database, user.id)).toBe(before);
+    },
+  );
 });
