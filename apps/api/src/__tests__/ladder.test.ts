@@ -19,7 +19,7 @@ import { type ErrorBody, errorBody } from "../api/errors";
 import type { ApiKeyPrincipal, OAuthPrincipal, SpacePrincipal } from "../api/resolve-principal";
 import { rlsContextStatement } from "../api/roles";
 import { createApp } from "../app";
-import type { DomainEvent } from "../services/emission";
+import type { DomainEvent, SpaceEvents } from "../services/emission";
 import { auditedWrite } from "../services/platform/audit";
 import type { Transaction } from "../trpc/context";
 import {
@@ -147,6 +147,13 @@ const factEntry = (fact: z.infer<typeof FACT>) => ({
   after: { value: fact.value },
 });
 
+const reachesNoSpace = (): readonly SpaceEvents[] => [];
+
+const factSetIn = (spaceId: string, key: string): SpaceEvents => ({
+  spaceId,
+  events: [{ event: "api_key.revoked", keyParts: [key], payload: {} }],
+});
+
 const keyEntry = (name: string) => ({
   targetKind: "api_key",
   targetId: name,
@@ -249,25 +256,53 @@ const fixture = router({
     }),
   auditedSetFact: superAdminProcedure("governance")
     .input(FACT)
-    .mutation(({ ctx, input }) => auditedWrite(ctx, factEntry(input), (db) => setFact(db, input))),
+    .mutation(({ ctx, input }) =>
+      auditedWrite(ctx, factEntry(input), (db) => setFact(db, input), reachesNoSpace),
+    ),
   auditedSetFactInSpace: superAdminProcedure("governance")
     .input(FACT)
     .mutation(({ ctx, input }) =>
-      auditedWrite(ctx, { ...factEntry(input), spaceId: adminSpace, before: { value: 0 } }, (db) =>
-        setFact(db, input),
+      auditedWrite(
+        ctx,
+        { ...factEntry(input), spaceId: adminSpace, before: { value: 0 } },
+        (db) => setFact(db, input),
+        () => [factSetIn(adminSpace, input.key)],
+      ),
+    ),
+  auditedSetFactInUnnamedSpace: superAdminProcedure("governance")
+    .input(FACT.extend({ named: z.enum(["nothing", "another Space", "no event"]) }))
+    .mutation(({ ctx, input }) =>
+      auditedWrite(
+        ctx,
+        { ...factEntry(input), spaceId: adminSpace },
+        (db) => setFact(db, input),
+        () => {
+          switch (input.named) {
+            case "nothing":
+              return [];
+            case "another Space":
+              return [factSetIn(owner.spaceId, input.key)];
+            case "no event":
+              return [{ spaceId: adminSpace, events: [] }];
+            default: {
+              const unknownCase: never = input.named;
+              return unknownCase;
+            }
+          }
+        },
       ),
     ),
   twoAuditedSetFacts: superAdminProcedure("governance")
     .input(FACT)
     .mutation(async ({ ctx, input }) => {
       const second = { key: `${input.key}.second`, value: input.value + 1 };
-      await auditedWrite(ctx, factEntry(input), (db) => setFact(db, input));
-      await auditedWrite(ctx, factEntry(second), (db) => setFact(db, second));
+      await auditedWrite(ctx, factEntry(input), (db) => setFact(db, input), reachesNoSpace);
+      await auditedWrite(ctx, factEntry(second), (db) => setFact(db, second), reachesNoSpace);
     }),
   auditedSetFactThenFail: superAdminProcedure("governance")
     .input(FACT)
     .mutation(async ({ ctx, input }) => {
-      await auditedWrite(ctx, factEntry(input), (db) => setFact(db, input));
+      await auditedWrite(ctx, factEntry(input), (db) => setFact(db, input), reachesNoSpace);
       throw new Error("after the audited write");
     }),
   unauditedSetFact: superAdminProcedure("governance")
@@ -278,32 +313,32 @@ const fixture = router({
   auditedThenUnauditedSetFact: superAdminProcedure("governance")
     .input(FACT)
     .mutation(async ({ ctx, input }) => {
-      await auditedWrite(ctx, factEntry(input), (db) => setFact(db, input));
+      await auditedWrite(ctx, factEntry(input), (db) => setFact(db, input), reachesNoSpace);
       await setFact(ctx.db, { key: `${input.key}.unaudited`, value: input.value });
     }),
   auditedThenUpdatedSetFact: superAdminProcedure("governance")
     .input(FACT)
     .mutation(async ({ ctx, input }) => {
-      await auditedWrite(ctx, factEntry(input), (db) => setFact(db, input));
+      await auditedWrite(ctx, factEntry(input), (db) => setFact(db, input), reachesNoSpace);
       await setFact(ctx.db, { key: input.key, value: input.value + 1 });
     }),
   auditedThenDeletedSetFact: superAdminProcedure("governance")
     .input(FACT)
     .mutation(async ({ ctx, input }) => {
-      await auditedWrite(ctx, factEntry(input), (db) => setFact(db, input));
+      await auditedWrite(ctx, factEntry(input), (db) => setFact(db, input), reachesNoSpace);
       await ctx.db.execute(sql`delete from private.platform_settings where key = ${input.key}`);
     }),
   unauditedThenAuditedSetFact: superAdminProcedure("governance")
     .input(FACT)
     .mutation(async ({ ctx, input }) => {
       await setFact(ctx.db, { key: `${input.key}.unaudited`, value: input.value });
-      await auditedWrite(ctx, factEntry(input), (db) => setFact(db, input));
+      await auditedWrite(ctx, factEntry(input), (db) => setFact(db, input), reachesNoSpace);
     }),
   lockThenAuditedSetFact: superAdminProcedure("governance")
     .input(FACT)
     .mutation(async ({ ctx, input }) => {
       await lockAdminRow(ctx.db);
-      await auditedWrite(ctx, factEntry(input), (db) => setFact(db, input));
+      await auditedWrite(ctx, factEntry(input), (db) => setFact(db, input), reachesNoSpace);
     }),
   lockInMutation: superAdminProcedure("governance").mutation(async ({ ctx }) => {
     await lockAdminRow(ctx.db);
@@ -360,6 +395,14 @@ async function auditRowsOf(requestId: string): Promise<unknown> {
         before::text as before, after::text as after
       from private.platform_audit where request_id = ${requestId} order by target_id`,
   );
+}
+
+async function activitiesOf(requestId: string): Promise<unknown> {
+  const [row] = await asServiceRole(
+    database,
+    sql`select count(*)::int as n from public.activities where correlation_id = ${requestId}`,
+  );
+  return row?.n;
 }
 
 async function keysNamed(name: string): Promise<unknown> {
@@ -897,7 +940,22 @@ describe("superAdminProcedure", () => {
         after: '{"value": 9}',
       },
     ]);
+    expect(await activitiesOf(requestId)).toBe(1);
   });
+
+  test.each(["nothing", "another Space", "no event"] as const)(
+    "an audited write that reaches a Space and gives %s for it is refused and leaves no row",
+    async (named) => {
+      const requestId = crypto.randomUUID();
+      const key = "ladder.unnamed_space";
+      const call = adminCaller(requestId).auditedSetFactInUnnamedSpace({ key, value: 1, named });
+
+      expect(await refusal(call)).toEqual(INTERNAL);
+      expect(await factValue(key)).toBeUndefined();
+      expect(await auditRowsOf(requestId)).toEqual([]);
+      expect(await activitiesOf(requestId)).toBe(0);
+    },
+  );
 
   test("a mutation that writes without auditedWrite is refused and rolled back", async () => {
     const caller = adminCaller();

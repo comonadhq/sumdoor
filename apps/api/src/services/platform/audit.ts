@@ -52,21 +52,28 @@ export async function hasUnauditedWrite(db: Transaction): Promise<boolean> {
   return (await tuplesWritten(db)) !== atLastAudit;
 }
 
+const hasEventFor = (spaceId: string, reached: readonly SpaceEvents[]) =>
+  reached.some((space) => space.spaceId === spaceId && space.events.length > 0);
+
 export async function auditedWrite<R>(
   ctx: SuperAdminContext,
   entry: AuditEntry,
   write: (db: Transaction) => Promise<R>,
-  spaceEventsOf: (result: R) => readonly SpaceEvents[] = () => [],
+  spaceEventsOf: (result: R) => readonly SpaceEvents[],
 ): Promise<R> {
   if (await hasUnauditedWrite(ctx.db)) {
     throw new Error(`auditedWrite ${ctx.door}: an earlier write of the door left no audit row`);
   }
   const result = await write(ctx.db);
+  const reached = spaceEventsOf(result);
+  if (entry.spaceId !== null && !hasEventFor(entry.spaceId, reached)) {
+    throw new Error(`auditedWrite ${ctx.door}: the write gave no event for the Space it reaches`);
+  }
   await ctx.db.execute(sql`select private.record_platform_operation(
     ${ctx.capability}, ${ctx.door}, ${entry.targetKind}, ${entry.targetId}, ${entry.spaceId}::uuid,
     ${jsonbOf(entry.before)}::jsonb, ${jsonbOf(entry.after)}::jsonb, ${ctx.requestId})`);
   tuplesAtLastAudit.set(ctx.db, await tuplesWritten(ctx.db));
-  for (const { spaceId, events } of spaceEventsOf(result)) {
+  for (const { spaceId, events } of reached) {
     ctx.emitAfterCommit(
       { actorKind: "platform", spaceId, door: ctx.entryDoor, correlationId: ctx.requestId },
       events,
