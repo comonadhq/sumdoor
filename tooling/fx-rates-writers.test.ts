@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-const REPO = resolve(import.meta.dir, "../../../../../..");
+const REPO = resolve(import.meta.dir, "..");
 const WRITE =
   /\.(?:insert|update|delete)\(\s*(?:\w+\.)?fxRates\s*\)|\b(?:insert\s+into|update|delete\s+from|merge\s+into|truncate(?:\s+table)?|copy)\s+(?:only\s+)?"?(?:public"?\."?)?fx_rates\b/i;
 const ALLOWED = [

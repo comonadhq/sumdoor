@@ -119,6 +119,11 @@
       "modelRefs": ["NoRateAfterItsDay"]
     },
     {
+      "path": "tooling/fx-rates-writers.test.ts",
+      "obligation": "B12-S1-CURRENCY-ISOLATION",
+      "modelRefs": ["WholeHistoryHasNoGap"]
+    },
+    {
       "path": "tooling/seed-fx-rates.ts",
       "obligation": "B12-S1-SEED-RATES",
       "modelRefs": ["NoRateAfterItsDay"]
