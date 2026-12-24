@@ -1,0 +1,103 @@
+{
+  "version": 1,
+  "specs": [
+    "formal/b10-category-doors/contract.md"
+  ],
+  "tests": [
+    "apps/api/src/api/confirm.test.ts",
+    "apps/api/src/services/enrichment/__tests__/category-doors.test.ts",
+    "apps/api/src/services/enrichment/__tests__/category-personas.test.ts",
+    "apps/api/src/services/enrichment/__tests__/category-undo.test.ts",
+    "apps/api/src/services/enrichment/__tests__/read-contracts.test.ts",
+    "apps/dashboard/src/components/categories/flow-type-chip.test.tsx",
+    "packages/categories/map-coverage.test.ts",
+    "tooling/boundaries.test.ts"
+  ],
+  "links": [
+    {
+      "criterion": "B10-S5-CONFIRM-DOOR",
+      "controls": [
+        "B10-S5-CONFIRM-DOOR"
+      ]
+    },
+    {
+      "criterion": "B10-S5-CONFIRM",
+      "controls": [
+        "B10-S5-CONFIRM"
+      ]
+    },
+    {
+      "criterion": "B10-S5-IN-USE",
+      "controls": [
+        "B10-S5-IN-USE"
+      ]
+    },
+    {
+      "criterion": "B10-S5-AUDIT",
+      "controls": [
+        "B10-S5-AUDIT"
+      ]
+    },
+    {
+      "criterion": "B10-S5-UNDO",
+      "controls": [
+        "B10-S5-UNDO"
+      ]
+    },
+    {
+      "criterion": "B10-S5-READ-BACK",
+      "controls": [
+        "B10-S5-READ-BACK"
+      ]
+    },
+    {
+      "criterion": "B10-S5-LIST-REACH",
+      "controls": [
+        "B10-S5-LIST-REACH"
+      ]
+    },
+    {
+      "criterion": "B10-S5-ONE-400",
+      "controls": [
+        "B10-S5-ONE-400"
+      ]
+    },
+    {
+      "criterion": "B10-S5-ONE-403",
+      "controls": [
+        "B10-S5-ONE-403"
+      ]
+    },
+    {
+      "criterion": "B10-S5-MAPPING-COUNTRY",
+      "controls": [
+        "B10-S5-MAPPING-COUNTRY"
+      ]
+    },
+    {
+      "criterion": "B10-S5-BY-IDS",
+      "controls": [
+        "B10-S5-BY-IDS"
+      ]
+    },
+    {
+      "criterion": "B10-S5-MAP-COVERAGE",
+      "controls": [
+        "B10-S5-MAP-COVERAGE"
+      ]
+    },
+    {
+      "criterion": "B10-S5-GLOBALS",
+      "controls": [
+        "B10-S5-GLOBALS"
+      ]
+    },
+    {
+      "criterion": "B10-S5-CHIP",
+      "controls": [
+        "B10-S5-CHIP"
+      ]
+    }
+  ],
+  "exemptions": []
+}

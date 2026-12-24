@@ -138,13 +138,15 @@ export type Confirmation = {
   readonly requireSettled: () => void;
 };
 
-export function openConfirmation(call: {
+export type ConfirmCall = {
   readonly procedure: string;
   readonly principal: SpacePrincipal;
   readonly encryptionKey: string | undefined;
   readonly token: string | null;
   readonly input: unknown;
-}): Confirmation {
+};
+
+export function openConfirmation(call: ConfirmCall): Confirmation {
   let settled = false;
   return {
     confirm: (effect) => {
