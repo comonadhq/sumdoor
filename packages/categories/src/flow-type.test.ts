@@ -85,7 +85,18 @@ describe("I6_flow_type_precedence", () => {
         },
         "transfer",
       ],
+      [
+        "row 1: the override wins over loan interest",
+        { ...OUTFLOW, flowTypeOverride: "loan_principal", kind: "loan_interest" },
+        "loan_principal",
+      ],
       ["row 3: loan interest", { ...OUTFLOW, kind: "loan_interest" }, "fees_interest"],
+      ["row 3: loan interest on an inflow", { ...INFLOW, kind: "loan_interest" }, "fees_interest"],
+      [
+        "row 3: a bank fee code on an inflow",
+        { ...INFLOW, providerCategory: "BANK_FEES_ATM_FEES" },
+        "fees_interest",
+      ],
       [
         "row 3: the fee signal wins over a refund",
         { ...INFLOW, kind: "refund", providerCategory: "BANK_FEES_LATE_FEES" },
@@ -270,6 +281,12 @@ describe("I6_flow_type_precedence", () => {
       );
     });
 
+    test("the fee mode gives the signal to a row with the code uncategorized", () => {
+      const uncategorized = { ...OUTFLOW, providerCategory: "uncategorized" };
+      expect(deriveFlowType({ ...uncategorized, providerMode: "fee" })).toBe("fees_interest");
+      expect(deriveFlowType(uncategorized)).toBe("uncategorised");
+    });
+
     test("only the fee mode gives the signal without a code", () => {
       expect(deriveFlowType({ ...OUTFLOW, providerMode: "fee" })).toBe("fees_interest");
       expect(deriveFlowType({ ...OUTFLOW, providerMode: "normal" })).toBe("uncategorised");
@@ -302,6 +319,16 @@ describe("I6_flow_type_precedence", () => {
         false,
       ],
       ["a row that is a refund already", { ...CARD, kind: "refund" }, true],
+      [
+        "a refund on an asset Account with an outflow 30 days before",
+        { ...CURRENT, kind: "refund", daysSinceMerchantOutflow: 30 },
+        true,
+      ],
+      [
+        "a refund on an asset Account with an outflow 181 days before",
+        { ...CURRENT, kind: "refund", daysSinceMerchantOutflow: 181 },
+        false,
+      ],
     ])("%s", (_name, input, expected) => {
       expect(isRefund(input)).toBe(expected);
     });
