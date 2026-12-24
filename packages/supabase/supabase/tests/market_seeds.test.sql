@@ -198,9 +198,8 @@ select results_eq(
   'the merged tax codes and the seeded MCCs reach their Category'
 );
 select is_empty(
-  $$ select m.provider_code from public.category_mappings m join commitments c on (c.id = m.category_id)
-     where m.match = 'exact' $$,
-  'no code maps exactly to a country commitment'
+  $$ select m.provider_code from public.category_mappings m join commitments c on (c.id = m.category_id) $$,
+  'no code reaches a country commitment'
 );
 select is_empty(
   $$ select provider_code from public.category_mappings where country is not null $$,

@@ -258,14 +258,21 @@
   labels: { en-GB: "IBI (property tax)" }
   flow_type_default: essential_regular
   country_codes: [ES]
-  payee_hints: ["recibo ibi", "ibi urbana", "impuesto bienes inmuebles"]
+  payee_hints: ["recibo ibi", "ibi urbana", "bienes inmuebles"]
 
 - key: ivtm
   parent: taxes
   labels: { en-GB: "IVTM (vehicle tax)" }
   flow_type_default: essential_regular
   country_codes: [ES]
-  payee_hints: ["ivtm", "impuesto circulacion", "impuesto circulación"]
+  payee_hints:
+    [
+      "ivtm",
+      "impuesto de circulacion",
+      "impuesto de circulación",
+      "traccion mecanica",
+      "tracción mecánica",
+    ]
 
 - key: imu
   parent: taxes

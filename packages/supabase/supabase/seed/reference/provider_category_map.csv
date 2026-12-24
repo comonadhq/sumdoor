@@ -58,7 +58,7 @@ plaid_pfc_v2,INCOME_DIVIDENDS,*,dividends,exact
 plaid_pfc_v2,INCOME_GIG_ECONOMY,*,freelance-income,exact
 plaid_pfc_v2,INCOME_INTEREST_EARNED,*,interest-earned,exact
 plaid_pfc_v2,INCOME_LONG_TERM_DISABILITY,*,benefits,exact
-plaid_pfc_v2,INCOME_MILITARY,*,income,parent_only
+plaid_pfc_v2,INCOME_MILITARY,*,benefits,exact
 plaid_pfc_v2,INCOME_OTHER,*,income,parent_only
 plaid_pfc_v2,INCOME_RENTAL,*,rental-income,exact
 plaid_pfc_v2,INCOME_RETIREMENT_PENSION,*,pension-income,exact
@@ -92,7 +92,7 @@ plaid_pfc_v2,OTHER_OTHER,*,uncategorised,exact
 plaid_pfc_v2,PERSONAL_CARE_GYMS_AND_FITNESS_CENTERS,*,fitness,exact
 plaid_pfc_v2,PERSONAL_CARE_HAIR_AND_BEAUTY,*,personal-care,exact
 plaid_pfc_v2,PERSONAL_CARE_LAUNDRY_AND_DRY_CLEANING,*,laundry-repairs,exact
-plaid_pfc_v2,PERSONAL_CARE_OTHER_PERSONAL_CARE,*,personal-care,parent_only
+plaid_pfc_v2,PERSONAL_CARE_OTHER_PERSONAL_CARE,*,health-wellbeing,parent_only
 plaid_pfc_v2,RENT_AND_UTILITIES_GAS_AND_ELECTRICITY,*,electricity-gas,exact
 plaid_pfc_v2,RENT_AND_UTILITIES_INTERNET_AND_CABLE,*,telecom,parent_only
 plaid_pfc_v2,RENT_AND_UTILITIES_OTHER_UTILITIES,*,utilities,parent_only
@@ -108,7 +108,7 @@ plaid_pfc_v2,TRANSFER_IN_SAVINGS,*,transfer,parent_only
 plaid_pfc_v2,TRANSFER_IN_TRANSFER_IN_FROM_APPS,*,transfer,exact
 plaid_pfc_v2,TRANSFER_IN_WIRE,*,transfer,exact
 plaid_pfc_v2,TRANSFER_OUT_ACCOUNT_TRANSFER,*,transfer,exact
-plaid_pfc_v2,TRANSFER_OUT_CRYPTO,*,investing,parent_only
+plaid_pfc_v2,TRANSFER_OUT_CRYPTO,*,savings-investing,parent_only
 plaid_pfc_v2,TRANSFER_OUT_INVESTMENT_AND_RETIREMENT_FUNDS,*,savings-investing,parent_only
 plaid_pfc_v2,TRANSFER_OUT_OTHER_TRANSFER_OUT,*,transfer,parent_only
 plaid_pfc_v2,TRANSFER_OUT_SAVINGS,*,savings,exact
@@ -164,7 +164,7 @@ saltedge_v6,health_and_fitness.pharmacy,*,pharmacy,exact
 saltedge_v6,health_and_fitness.sports,*,fitness,exact
 saltedge_v6,health_and_fitness.wellness,*,personal-care,exact
 saltedge_v6,home.home_improvement,*,home-garden,parent_only
-saltedge_v6,home.home_services,*,home-maintenance,exact
+saltedge_v6,home.home_services,*,home-garden,parent_only
 saltedge_v6,home.home_supplies,*,home-garden,parent_only
 saltedge_v6,home.mortgage,*,mortgage,exact
 saltedge_v6,home.rent,*,rent,exact
@@ -178,7 +178,7 @@ saltedge_v6,insurance.car_insurance,*,car-insurance,exact
 saltedge_v6,insurance.health_insurance,*,health-insurance,exact
 saltedge_v6,insurance.life_insurance,*,life-insurance,exact
 saltedge_v6,insurance.property_insurance,*,home-insurance,exact
-saltedge_v6,kids.allowance,*,children,parent_only
+saltedge_v6,kids.allowance,*,benefits,exact
 saltedge_v6,kids.baby_supplies,*,children,exact
 saltedge_v6,kids.babysitter_and_daycare,*,childcare,exact
 saltedge_v6,kids.child_support,*,children,parent_only
