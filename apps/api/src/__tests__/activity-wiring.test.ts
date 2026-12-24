@@ -696,7 +696,10 @@ describe("the OAuth grant's events (T27)", () => {
   beforeAll(() => addClient(clientId, ["profile.read"]));
   afterAll(() => dropClient(clientId));
 
-  async function allow(requestId: string, client = clientId): Promise<string> {
+  type Grant = { readonly scopes: readonly string[]; readonly resource?: string };
+  const READ_PROFILE: Grant = { scopes: ["profile.read"] };
+
+  async function allow(requestId: string, client = clientId, asked = READ_PROFILE) {
     const res = await app.request("/oauth/authorize", {
       method: "POST",
       headers: {
@@ -710,16 +713,17 @@ describe("the OAuth grant's events (T27)", () => {
         state: "wiring",
         code_challenge: computeS256Challenge(VERIFIER),
         code_challenge_method: "S256",
-        scope: "profile.read",
+        scope: asked.scopes.join(" "),
+        resource: asked.resource,
         decision: "allow",
-        granted_scopes: ["profile.read"],
+        granted_scopes: asked.scopes,
       }),
     });
     const { redirectUrl } = z.object({ redirectUrl: z.string() }).parse(await res.json());
     return new URL(redirectUrl).searchParams.get("code") ?? "";
   }
 
-  async function exchange(code: string): Promise<string> {
+  async function exchange(code: string, client = clientId): Promise<string> {
     const res = await app.request("/oauth/token", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -727,7 +731,7 @@ describe("the OAuth grant's events (T27)", () => {
         grant_type: "authorization_code",
         code,
         redirect_uri: REDIRECT_URI,
-        client_id: clientId,
+        client_id: client,
         code_verifier: VERIFIER,
       }),
     });
@@ -789,6 +793,66 @@ describe("the OAuth grant's events (T27)", () => {
       { ...revoked, ...byUser, door: "trpc", payload: grant },
     ]);
   });
+
+  test("a Door that an OAuth token calls writes its row as an agent with the client id as credentialId", async () => {
+    const client = `sumdoor_client_agent_${crypto.randomUUID().slice(0, 8)}`;
+    const requestId = `wiring-oauth-door-${crypto.randomUUID()}`;
+    const scopes = ["profile.read", "profile.write"];
+    await addClient(client, scopes);
+    try {
+      const code = await allow(`${requestId}-allow`, client, { scopes });
+      const token = await exchange(code, client);
+      expect((await moveCountry(token, "NL", requestId)).status).toBe(200);
+      expect(await activitiesOf(owner.spaceId, requestId)).toMatchObject([
+        {
+          type: "home_country_changed",
+          actorKind: "agent",
+          actorId: owner.user.id,
+          door: "rest",
+          payload: { to: "NL", credentialId: client },
+        },
+      ]);
+    } finally {
+      await dropClient(client);
+    }
+  });
+
+  const MCP_RESOURCE = "https://api.sumdoor.com/mcp";
+  test.each([
+    ["one resource keeps it", MCP_RESOURCE, MCP_RESOURCE],
+    ["two resources names neither", "https://api.sumdoor.com/v1", null],
+  ])(
+    "revoking a client with two tokens joins their scopes, and %s",
+    async (_case, second, resource) => {
+      const client = `sumdoor_client_joined_${crypto.randomUUID().slice(0, 8)}`;
+      const requestId = `wiring-joined-${crypto.randomUUID()}`;
+      await addClient(client, ["profile.read", "profile.write", "accounts.read"]);
+      try {
+        const grants: readonly Grant[] = [
+          { scopes: ["profile.write", "profile.read"], resource: MCP_RESOURCE },
+          { scopes: ["profile.read", "accounts.read"], resource: second },
+        ];
+        for (const asked of grants) {
+          await exchange(await allow(`${requestId}-allow`, client, asked), client);
+        }
+        await trpc(owner.jwt, "developer.oauthClients.revoke", { clientId: client }, requestId);
+        const rows = await activitiesOf(owner.spaceId, requestId);
+        expect(rows.map(({ type, payload }) => [type, payload])).toEqual([
+          [
+            "oauth_token_revoked",
+            {
+              clientId: client,
+              clientName: "Wiring Client",
+              scopes: ["accounts.read", "profile.read", "profile.write"],
+              resource,
+            },
+          ],
+        ]);
+      } finally {
+        await dropClient(client);
+      }
+    },
+  );
 
   async function allowWhileRefusing(table: "activities" | "platform_audit") {
     const client = `sumdoor_client_refused_${crypto.randomUUID().slice(0, 8)}`;
