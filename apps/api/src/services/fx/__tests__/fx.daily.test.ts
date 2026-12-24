@@ -202,6 +202,21 @@ describe("fx.daily: the days it writes (ADR 0012 D4)", () => {
     });
   });
 
+  test("a currency that the ECB stopped does not block the daily load of the others", async () => {
+    await stores.withEmptyStore("sumdoor_jobs", async (store) => {
+      const tuesday = { "2022-03-01": { GBP: "0.83", RUB: "117.201" } };
+      await runOn(store, "2022-03-01", tuesday);
+      const wednesday = { ...tuesday, "2022-03-02": { GBP: "0.8317" } };
+      const output = await runOn(store, "2022-03-02", wednesday, tuesday);
+      expect([output.publishedDate, output.currencies]).toEqual(["2022-03-02", ["GBP"]]);
+      expect(await store.rows()).toEqual([
+        "2022-03-01 EUR GBP 0.83 ecb",
+        "2022-03-01 EUR RUB 117.201 ecb",
+        "2022-03-02 EUR GBP 0.8317 ecb",
+      ]);
+    });
+  });
+
   test("a stopped series costs one request for that series alone", async () => {
     await stores.withEmptyStore("sumdoor_jobs", async (store) => {
       const history = { "2022-03-01": { GBP: "0.83", RUB: "117.201" }, ...AUTUMN };

@@ -59,17 +59,14 @@ export function createFrankfurterClient(deps: {
 
   return {
     latest: async (date) => {
-      const [publication, ...others] = await read({ date });
-      if (publication === undefined) {
+      const [newest] = [...(await read({ date }))].sort((a, b) => (a.date < b.date ? 1 : -1));
+      if (newest === undefined) {
         throw new Error("Frankfurter v2 response contained no EUR rates");
       }
-      if (others.length > 0) {
-        throw new Error("Frankfurter v2 response contained multiple publication dates");
-      }
-      if (publication.date > date) {
+      if (newest.date > date) {
         throw new Error("Frankfurter v2 answered a publication after the date asked");
       }
-      return publication;
+      return newest;
     },
     between: ({ from, to, quotes }) =>
       read({ from, to, ...(quotes === undefined ? {} : { quotes: quotes.join(",") }) }),

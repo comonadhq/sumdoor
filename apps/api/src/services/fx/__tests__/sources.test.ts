@@ -33,12 +33,19 @@ describe("the Frankfurter v2 client (ADR 0003 D3)", () => {
     });
   });
 
+  test("takes the newest publication and leaves out the older rate of a stopped currency", async () => {
+    const body = [
+      entry("2026-10-28", "IDR", "19000.5"),
+      entry("2026-10-30", "GBP", "0.8338"),
+      entry("2026-10-29", "USD", "1.113"),
+    ].join(",");
+    expect(await clientOver(`[${body}]`).latest("2026-10-31")).toEqual({
+      date: "2026-10-30",
+      rates: new Map([["GBP", "0.8338"]]),
+    });
+  });
+
   test.each([
-    [
-      "two publication dates",
-      `[${entry("2026-10-29", "GBP", "0.8")},${entry("2026-10-30", "GBP", "0.8")}]`,
-      /multiple publication dates/,
-    ],
     ["no publication", "[]", /no EUR rates/],
     [
       "a publication after the date asked",

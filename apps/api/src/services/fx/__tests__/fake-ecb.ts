@@ -39,20 +39,34 @@ export function zipOf(name: string, text: string): Buffer {
   return Buffer.concat([files, directory, end]);
 }
 
+// Source: https://api.frankfurter.dev/v2 answered BGN's last rate, of 2025-12-31, up to 2026-01-14.
+const STOPPED_SERIES_WINDOW_MS = 14 * 86_400_000;
+
+function lastRatesOn(published: PublishedRates, date: string): ReadonlyMap<string, string> {
+  const oldest = new Date(Date.parse(date) - STOPPED_SERIES_WINDOW_MS).toISOString().slice(0, 10);
+  return new Map(
+    Object.entries(published)
+      .filter(([day]) => day >= oldest && day <= date)
+      .sort(([a], [b]) => (a < b ? -1 : 1))
+      .flatMap(([day, rates]) => Object.keys(rates).map((quote) => [quote, day] as const)),
+  );
+}
+
 function frankfurterJson(published: PublishedRates, query: URLSearchParams): string {
-  const to = query.get("date") ?? query.get("to") ?? "";
+  const date = query.get("date");
+  const to = date ?? query.get("to") ?? "";
   const from = query.get("from") ?? to;
   const quotes = query.get("quotes")?.split(",");
+  const lastRates = lastRatesOn(published, to);
   const dates = Object.keys(published).sort();
-  const first = dates.filter((date) => date <= from).at(-1) ?? from;
+  const first = dates.filter((day) => day <= from).at(-1) ?? from;
   const entries = dates
-    .filter((date) => date >= first && date <= to && from <= to)
-    .flatMap((date) =>
-      Object.entries(published[date] ?? {})
+    .filter((day) => day <= to && from <= to)
+    .flatMap((day) =>
+      Object.entries(published[day] ?? {})
+        .filter(([quote]) => (date === null ? day >= first : lastRates.get(quote) === day))
         .filter(([quote]) => quotes === undefined || quotes.includes(quote))
-        .map(
-          ([quote, rate]) => `{"date":"${date}","base":"EUR","quote":"${quote}","rate":${rate}}`,
-        ),
+        .map(([quote, rate]) => `{"date":"${day}","base":"EUR","quote":"${quote}","rate":${rate}}`),
     );
   return `[${entries.join(",")}]`;
 }
