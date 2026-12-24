@@ -41,11 +41,11 @@ const changed = (name: string): DomainEvent => ({
 const nameSpace = (name: string) =>
   sql`update public.spaces set name = ${name} where id = ${spaceId}`;
 
-async function rowsOf(name: string) {
+async function rowsOf(name: string, space = spaceId) {
   const rows = await asServiceRole(
     database,
     sql`select type, band, actor_kind, actor_id, door, correlation_id from public.activities
-      where space_id = ${spaceId} and payload ->> 'to' = ${name} order by created_at`,
+      where space_id = ${space} and payload ->> 'to' = ${name} order by created_at`,
   );
   return [...rows];
 }
@@ -122,6 +122,44 @@ describe("a job run's events reach emit() after the body's transaction commits (
     await expect(dispatcher.dispatchNow("test.run_events", { spaceId })).rejects.toThrow(message);
     expect(await rowsOf("ambient-failed")).toEqual([]);
     expect(await spaceName()).toBe(before);
+  });
+
+  test("two calls that record one key for one Space fail the run as one call does, and roll it back", async () => {
+    const before = await spaceName();
+    const once = [changed("repeated")];
+    const recordings: readonly (readonly DomainEvent[])[][] = [[[...once, ...once]], [once, once]];
+    for (const calls of recordings) {
+      const dispatcher = dispatcherFor({
+        transactionMode: "ambient",
+        run: async (_payload, ctx) => {
+          await ctx.db.execute(nameSpace("repeated"));
+          for (const events of calls) ctx.recordEvents(spaceId, events);
+        },
+      });
+      await expect(dispatcher.dispatchNow("test.run_events", { spaceId })).rejects.toThrow(
+        'duplicate audit activity "home_country_changed"',
+      );
+    }
+    expect(await rowsOf("repeated")).toEqual([]);
+    expect(await spaceName()).toBe(before);
+  });
+
+  test("one key recorded for two Spaces writes one row in each", async () => {
+    const second = await mintUser(`run-events-second-${crypto.randomUUID()}@sumdoor.localhost`);
+    try {
+      const secondSpace = await spaceIdOf(database, second.id);
+      const receipt = await dispatcherFor({
+        transactionMode: "ambient",
+        run: async (_payload, ctx) => {
+          ctx.recordEvents(spaceId, [changed("shared")]);
+          ctx.recordEvents(secondSpace, [changed("shared")]);
+        },
+      }).dispatchNow("test.run_events", { spaceId });
+      expect(await rowsOf("shared")).toEqual([systemRow(receipt.runId)]);
+      expect(await rowsOf("shared", secondSpace)).toEqual([systemRow(receipt.runId)]);
+    } finally {
+      await second.drop();
+    }
   });
 
   test("an explicit run emits each committed transaction, drops the rolled-back one, and a retry under its key writes no second row", async () => {

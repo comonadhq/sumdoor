@@ -125,7 +125,8 @@ export function createRecordedTransaction<Tx extends Db>(run: {
           door: "job",
           correlationId: run.correlationId,
         };
-        assertEmittable(envelope, events);
+        const earlier = recorded.filter((emission) => emission.envelope.spaceId === spaceId);
+        assertEmittable(envelope, [...earlier.flatMap((emission) => emission.events), ...events]);
         recorded.push({ envelope, events });
       }),
     );
