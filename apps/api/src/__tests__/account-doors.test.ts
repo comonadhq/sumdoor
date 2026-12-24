@@ -73,7 +73,7 @@ describe("read-back on the four Doors", () => {
     }
   });
 
-  test("an Account and a Wallet made over REST read back the same on every Door", async () => {
+  test("[control:B08-S1-READ-BACK] an Account and a Wallet made over REST read back the same on every Door", async () => {
     const wallet = dataOf(
       await doors.call("rest", {
         bearer: key,
@@ -396,7 +396,7 @@ describe("accounts.update", () => {
     },
   );
 
-  test("a Transaction cannot land between the check of an update and its write", async () => {
+  test("[control:B08-S1-ROW-LOCK] a Transaction cannot land between the check of an update and its write", async () => {
     const { id } = await created(who, { name: "Locked", currency: "GBP" });
     const insertWithin = (timeout: string) =>
       database.transaction(async (tx) => {
@@ -551,7 +551,7 @@ describe("every mutation leaves an audit-band Activity after commit (I13)", () =
     return rows.map((row) => ACTIVITY.parse(row));
   };
 
-  test("each of the four mutations carries the actor and the Door, and an update its undo", async () => {
+  test("[control:B08-S1-AUDIT-ROW] each of the four mutations carries the actor and the Door, and an update its undo", async () => {
     const who = await person("audit");
     const actor = { band: "audit", actorKind: "user", actorId: who.user.id, door: "trpc" };
     const run = async (
@@ -640,7 +640,7 @@ describe("every mutation leaves an audit-band Activity after commit (I13)", () =
     }
   });
 
-  test("a mutation that rolls back leaves no Activity and no row", async () => {
+  test("[control:B08-S1-ROLL-BACK] a mutation that rolls back leaves no Activity and no row", async () => {
     const who = await person("audit-refused");
     const answer = await doors.call("trpc", {
       bearer: who.jwt,

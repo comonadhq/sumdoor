@@ -189,7 +189,7 @@ describe("the inverse of an update, run as the caller", () => {
     });
   });
 
-  test("changes nothing once a row names the Account whose classification it would move", async () => {
+  test("[control:B08-S1-UNDO] changes nothing once a row names the Account whose classification it would move", async () => {
     await runAs("authenticated", async (tx, spaceId) => {
       const account = await openAccount(tx, spaceId, "Classified");
       const changed = await changeAccount(tx, spaceId, account.id, {
