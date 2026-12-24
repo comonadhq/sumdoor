@@ -1,0 +1,320 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, type Locator, type Page } from "@playwright/test";
+import { SEEDED_TODAY } from "@sumdoor/supabase";
+import { z } from "zod";
+
+import { lane } from "./lane";
+import { runPsql, signInWithLink, test } from "./sign-in";
+
+const stack = lane();
+
+type Fixture = {
+  readonly name: string;
+  readonly currency?: string;
+  readonly manual?: boolean;
+  readonly currentMinor?: number;
+  readonly historyFrom?: string;
+};
+
+function addAccount(userId: string, fixture: Fixture): string {
+  const owner = z.uuid().parse(userId);
+  const { name, currency = "GBP", manual = true, currentMinor, historyFrom } = fixture;
+  return runPsql(
+    stack.dbUrl,
+    `INSERT INTO public.accounts (space_id, name, kind, classification, currency, manual, current_minor, history_complete_from)
+     SELECT id, '${name}', 'checking', 'asset', '${currency}', ${manual}, ${currentMinor ?? "null"},
+       ${historyFrom === undefined ? "null" : `date '${historyFrom}'`}
+     FROM public.spaces WHERE owner_id = '${owner}'::uuid RETURNING id;`,
+  );
+}
+
+const sheetOf = (page: Page) => page.getByRole("dialog");
+
+async function choose(page: Page, field: Locator, option: string | RegExp) {
+  await field.click();
+  await page.getByRole("option", { name: option }).click();
+}
+
+const rowOf = (page: Page, name: string) =>
+  page.locator('[data-slot="data-table-row"]').filter({ hasText: name });
+
+async function createAccount(
+  page: Page,
+  { name, kind, currency }: { name: string; kind: string; currency: RegExp },
+  setWallet: (sheet: Locator) => Promise<void> = async () => {},
+) {
+  const sheet = sheetOf(page);
+  await sheet.getByLabel("Name", { exact: true }).fill(name);
+  await choose(page, sheet.getByRole("combobox", { name: "Kind" }), kind);
+  await choose(page, sheet.getByRole("combobox", { name: "Currency" }), currency);
+  await setWallet(sheet);
+  await sheet.getByRole("button", { name: "Create account" }).click();
+  await expect(sheet).toHaveCount(0);
+}
+
+test.describe("accounts", { tag: "@lane:a" }, () => {
+  test.describe.configure({ mode: "parallel" });
+
+  test("a User with no Account adds one by hand from the empty state", async ({
+    page,
+    mintedUser,
+  }) => {
+    await signInWithLink(stack, page, mintedUser.email);
+    await page.goto("/accounts");
+    const empty = page.locator('[data-slot="empty-state"][data-variant="no_data"]');
+    await expect(empty).toContainText("There is no account yet. Add your data to see it here.");
+    await empty.getByRole("button", { name: "Add your data" }).click();
+    await expect(page).toHaveURL(/\?sheet=add-data$/);
+    await sheetOf(page).getByRole("button", { name: "Add an account by hand" }).click();
+    await expect(page).toHaveURL(/\?sheet=account-create$/);
+
+    const sheet = sheetOf(page);
+    const byHand = sheet.getByRole("switch", { name: "Kept by hand" });
+    await expect(byHand).not.toBeChecked();
+    await expect(sheet.getByLabel("Opened on")).toHaveCount(0);
+    await choose(page, sheet.getByRole("combobox", { name: "Kind" }), "Cash");
+    await expect(byHand).toBeChecked();
+    await expect(byHand).toBeDisabled();
+    await sheet.getByLabel("Opened on").fill("2026-02-03");
+    await expect(sheet.getByText("History counts as complete from 3 Feb 2026.")).toBeVisible();
+
+    await createAccount(page, { name: "Pocket", kind: "Cash", currency: /\(EUR\)$/ });
+    await expect(page).toHaveURL(/\/accounts\?createdAccount=[0-9a-f-]{36}$/);
+    await expect(rowOf(page, "Pocket")).toContainText("Not available");
+    await expect(rowOf(page, "Pocket")).not.toContainText("0");
+    expect(
+      runPsql(
+        stack.dbUrl,
+        `SELECT manual, history_complete_from FROM public.accounts a JOIN public.spaces s ON (s.id = a.space_id)
+         WHERE s.owner_id = '${mintedUser.id}'::uuid;`,
+      ),
+    ).toBe("t|2026-02-03");
+  });
+
+  test("the create sheet closes back to the route it was opened over", async ({
+    page,
+    mintedUser,
+  }) => {
+    await signInWithLink(stack, page, mintedUser.email);
+    await page.goto("/transactions?sheet=account-create");
+    await createAccount(page, { name: "Side", kind: "Savings", currency: /\(GBP\)$/ });
+    await expect(page).toHaveURL(/\/transactions\?createdAccount=[0-9a-f-]{36}$/);
+    expect(
+      runPsql(
+        stack.dbUrl,
+        `SELECT manual FROM public.accounts a JOIN public.spaces s ON (s.id = a.space_id)
+         WHERE s.owner_id = '${mintedUser.id}'::uuid;`,
+      ),
+    ).toBe("f");
+  });
+
+  test("Accounts in three currencies stand under one Wallet, each in its own currency", async ({
+    page,
+    mintedUser,
+  }) => {
+    addAccount(mintedUser.id, { name: "Alone", currentMinor: 100 });
+    await signInWithLink(stack, page, mintedUser.email);
+    await page.goto("/accounts?sheet=account-create");
+    await createAccount(
+      page,
+      { name: "Trip pounds", kind: "E-wallet", currency: /\(GBP\)$/ },
+      async (sheet) => {
+        await choose(page, sheet.getByRole("combobox", { name: "Wallet" }), "New Wallet");
+        await sheet.getByLabel("Name of the new Wallet").fill("Trips");
+      },
+    );
+    for (const [name, currency] of [
+      ["Trip euros", /\(EUR\)$/],
+      ["Trip dollars", /\(USD\)$/],
+    ] as const) {
+      await page.goto("/accounts?sheet=account-create");
+      await createAccount(page, { name, kind: "E-wallet", currency }, (sheet) =>
+        choose(page, sheet.getByRole("combobox", { name: "Wallet" }), "Trips"),
+      );
+    }
+    runPsql(
+      stack.dbUrl,
+      `UPDATE public.accounts SET current_minor = 1234 WHERE wallet_id IS NOT NULL AND space_id =
+         (SELECT id FROM public.spaces WHERE owner_id = '${mintedUser.id}'::uuid);`,
+    );
+    await page.goto("/accounts");
+    const cells = page.locator('[data-slot="data-table-row"] [data-column-id="name"]');
+    await expect(cells).toHaveText([
+      "Trips",
+      "Trip dollars",
+      "Trip euros",
+      "Trip pounds",
+      "Without a Wallet",
+      "Alone",
+    ]);
+    await expect(rowOf(page, "Trip dollars")).toContainText("US$12.34");
+    await expect(rowOf(page, "Trip euros")).toContainText("€12.34");
+    await expect(rowOf(page, "Trip pounds")).toContainText("£12.34");
+  });
+
+  test("the Account sheet sets a Valuation and takes the Account out of use, and both read back after a reload", async ({
+    page,
+    mintedUser,
+  }) => {
+    const id = addAccount(mintedUser.id, { name: "Savings", historyFrom: "2026-05-01" });
+    await signInWithLink(stack, page, mintedUser.email);
+    await page.goto(`/accounts?sheet=account&id=${id}`);
+    const sheet = sheetOf(page);
+    await expect(sheet.getByRole("definition").filter({ hasText: /^GBP$/ })).toBeVisible();
+    await expect(sheet.getByRole("definition").filter({ hasText: /^Yes$/ })).toBeVisible();
+    await expect(sheet.getByRole("combobox", { name: "Currency" })).toHaveCount(0);
+    await expect(sheet.getByText(/institution/i)).toHaveCount(0);
+
+    const form = sheet.locator('[data-slot="valuation-form"]');
+    const date = form.getByLabel("Date");
+    await expect(date).toHaveValue(SEEDED_TODAY);
+    await expect(date).toHaveAttribute("max", SEEDED_TODAY);
+    await expect(form.locator('[data-slot="history-start"]')).toHaveCount(0);
+    await date.fill("2026-11-01");
+    await expect(form.getByRole("alert")).toHaveText("Choose a date no later than 31 Oct 2026.");
+    await date.fill("2026-04-30");
+    await expect(form.locator('[data-slot="history-start"]')).toHaveText(
+      "History counts as complete from 30 Apr 2026. This start never moves later.",
+    );
+    const amount = form.getByLabel("Balance at the end of the day (GBP)");
+    await amount.fill("12,3");
+    await form.getByRole("button", { name: "Save Valuation" }).click();
+    await expect(form.getByRole("alert")).toHaveText(
+      "Enter an amount in GBP, for example 1,234.50.",
+    );
+    await amount.fill("1,250.75");
+    await form.getByLabel("Note (optional)").fill("From the statement");
+    await form.getByRole("button", { name: "Save Valuation" }).click();
+    await expect(form.getByRole("status")).toHaveText("Valuation saved.");
+    await sheet.getByRole("switch", { name: "In use" }).click();
+    await expect(sheet.getByRole("switch", { name: "In use" })).not.toBeChecked();
+
+    await page.reload();
+    const list = sheet.getByRole("list", { name: "Valuations of this account, latest first" });
+    await expect(list.getByRole("listitem")).toHaveCount(1);
+    await expect(list).toContainText("30 Apr 2026");
+    await expect(list).toContainText("£1,250.75");
+    await expect(list).toContainText("From the statement");
+    await expect(sheet.getByRole("switch", { name: "In use" })).not.toBeChecked();
+    await page.goto("/accounts");
+    await expect(rowOf(page, "Savings")).toContainText("Not in use");
+    await expect(rowOf(page, "Savings")).toContainText("£1,250.75");
+  });
+
+  test("the Account sheet changes the name and the Wallet, and an Account not kept by hand gets no history sentence", async ({
+    page,
+    mintedUser,
+  }) => {
+    const id = addAccount(mintedUser.id, {
+      name: "Imported",
+      manual: false,
+      historyFrom: "2026-05-01",
+    });
+    await signInWithLink(stack, page, mintedUser.email);
+    await page.goto(`/accounts?sheet=account&id=${id}`);
+    const sheet = sheetOf(page);
+    await sheet.getByLabel("Name", { exact: true }).fill("Renamed");
+    await choose(page, sheet.getByRole("combobox", { name: "Wallet" }), "New Wallet");
+    await sheet.getByLabel("Name of the new Wallet").fill("Daily");
+    await sheet.getByRole("button", { name: "Save changes" }).click();
+    await expect(sheet.getByText("Changes saved.")).toBeVisible();
+
+    const form = sheet.locator('[data-slot="valuation-form"]');
+    await form.getByLabel("Date").fill("2026-04-30");
+    await expect(form.getByRole("alert")).toHaveText("Choose a date no earlier than 1 May 2026.");
+    await expect(form.locator('[data-slot="history-start"]')).toHaveCount(0);
+    await page.reload();
+    await expect(sheet.getByRole("heading", { name: "Renamed" })).toBeVisible();
+    await expect(sheet.getByRole("combobox", { name: "Wallet" })).toContainText("Daily");
+  });
+
+  test("a second User sees none of the first User's Accounts", async ({
+    page,
+    mintedUser,
+    freshUser,
+  }) => {
+    const id = addAccount(freshUser.id, { name: "Private savings", currentMinor: 990_000 });
+    await signInWithLink(stack, page, mintedUser.email);
+    await page.goto(`/accounts?sheet=account&id=${id}`);
+    await expect(sheetOf(page)).toContainText("This account is not in your Space.");
+    await expect(page.locator('[data-variant="no_data"]')).toHaveCount(1);
+    await expect(page.getByText("Private savings")).toHaveCount(0);
+  });
+
+  test("a kind shows by its name in the home country, and else by the catalogue word", async ({
+    page,
+    mintedUser,
+  }) => {
+    addAccount(mintedUser.id, { name: "Everyday" });
+    await signInWithLink(stack, page, mintedUser.email);
+    const kindIn = async (country: string) => {
+      runPsql(
+        stack.dbUrl,
+        `UPDATE public.spaces SET home_country = ${country} WHERE owner_id = '${mintedUser.id}'::uuid;`,
+      );
+      await page.goto("/accounts");
+      const cell = rowOf(page, "Everyday").locator('[data-column-id="kind"]');
+      await expect(cell).not.toBeEmpty();
+      return cell.innerText();
+    };
+    const american = runPsql(
+      stack.dbUrl,
+      "SELECT labels ->> 'en-GB' FROM public.account_kind_labels WHERE country_code = 'US' AND kind = 'checking';",
+    );
+    expect(american).not.toBe("Current account");
+    expect([await kindIn("'US'"), await kindIn("'JP'"), await kindIn("NULL")]).toEqual([
+      american,
+      "Current account",
+      "Current account",
+    ]);
+  });
+
+  test("the browser reads no list after hydration, and a sheet loads its code only when it opens", async ({
+    page,
+    mintedUser,
+  }) => {
+    addAccount(mintedUser.id, { name: "Everyday", currentMinor: 100 });
+    await signInWithLink(stack, page, mintedUser.email);
+    const requested: string[] = [];
+    page.on("request", (request) => requested.push(new URL(request.url()).pathname));
+    await page.goto("/accounts");
+    await expect(rowOf(page, "Everyday")).toContainText("£1.00");
+    await page.waitForLoadState("networkidle");
+    expect(requested).toContain("/accounts");
+    expect(requested.filter((path) => path.includes("/trpc/"))).toEqual([]);
+
+    const scripts = () => new Set(requested.filter((path) => path.endsWith(".js"))).size;
+    const beforeOpening = scripts();
+    await page.getByTestId("account-open").click();
+    await expect(page.locator('[data-slot="account-sheet"]')).toBeVisible();
+    expect(scripts()).toBeGreaterThan(beforeOpening);
+  });
+
+  for (const theme of ["light", "dark"] as const) {
+    test(`axe finds nothing on the page and on each sheet in ${theme}`, async ({
+      page,
+      mintedUser,
+    }) => {
+      const id = addAccount(mintedUser.id, { name: "Everyday" });
+      await page.addInitScript((value) => localStorage.setItem("theme", value), theme);
+      await signInWithLink(stack, page, mintedUser.email);
+      for (const [path, ready] of [
+        ["/accounts", '[data-slot="data-table-row"]'],
+        [`/accounts?sheet=account&id=${id}`, '[data-slot="valuation-form"]'],
+        ["/accounts?sheet=account-create", '[data-slot="account-create-sheet"] form'],
+        ["/accounts?sheet=add-data", '[data-slot="add-data-sheet"]'],
+      ] as const) {
+        await page.goto(path);
+        await expect(page.locator(ready).first()).toBeVisible();
+        await expect(page.locator("html")).toHaveClass(
+          theme === "dark" ? /\bdark\b/ : /^(?!.*\bdark\b)/,
+        );
+        await page.waitForFunction(() =>
+          document.getAnimations().every(({ playState }) => playState !== "running"),
+        );
+        const { violations } = await new AxeBuilder({ page }).analyze();
+        expect([path, violations]).toEqual([path, []]);
+      }
+    });
+  }
+});

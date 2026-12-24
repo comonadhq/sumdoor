@@ -1,6 +1,5 @@
 {
   "accounts": {
-    "addAction": "Add an account by hand",
     "column": {
       "balance": "Balance",
       "classification": "Type",
@@ -22,9 +21,6 @@
     "byHandAction": "Add an account by hand",
     "byHandBody": "Keep cash, savings or any other account yourself and enter its balance."
   },
-  "amount": {
-    "signed": "{sign, select, minus {minus {amount}} other {{amount}}}"
-  },
   "classification": {
     "asset": "Asset",
     "liability": "Liability"
@@ -35,12 +31,12 @@
     "currencyHint": "The currency of an account never changes after you create it.",
     "currencyPlaceholder": "Choose a currency",
     "kindPlaceholder": "Choose a kind",
+    "loadError": "The form did not load.",
     "manualCashHint": "You always keep a cash account by hand.",
     "manualHint": "Turn this on to enter transactions and balances yourself.",
     "submit": "Create account",
     "submitting": "Creating the account",
-    "title": "Add an account by hand",
-    "walletSavedError": "The Wallet was created, but the account was not. Check the fields and try again."
+    "title": "Add an account by hand"
   },
   "field": {
     "classification": "Type",
@@ -76,13 +72,12 @@
     "connectionFed": "Your bank connection sets the name, kind and type of this account.",
     "connectionFedError": "A bank connection feeds this account, so only its Wallet and use can change.",
     "enabledHint": "An account that is not in use keeps its history and leaves your totals.",
-    "historyNotKnown": "Not known yet",
     "loadError": "The account did not load.",
-    "loading": "Loading the account",
     "manualNo": "No",
     "manualYes": "Yes",
     "mustKeepByHand": "Only an account that you keep by hand can be a cash account.",
     "notFound": "This account is not in your Space.",
+    "notKnown": "Not known yet",
     "save": "Save changes",
     "saveError": "The changes were not saved. Try again.",
     "saved": "Changes saved.",
@@ -95,6 +90,8 @@
     "amountLabel": "Balance at the end of the day ({currency})",
     "body": "State the balance of this account at the end of a day. A second one on the same day replaces the first.",
     "dateLabel": "Date",
+    "dateTooEarly": "Choose a date no earlier than {date}.",
+    "dateTooLate": "Choose a date no later than {date}.",
     "empty": "No Valuation yet.",
     "heading": "Valuations",
     "kindLabel": "What it is",
@@ -105,8 +102,8 @@
     },
     "listAria": "Valuations of this account, latest first",
     "loadError": "The Valuations did not load.",
+    "noCurrency": "The currency of this account is not known yet, so it takes no Valuation.",
     "noteLabel": "Note (optional)",
-    "refusedDate": "Choose a date from {from} to {to}.",
     "save": "Save Valuation",
     "saveError": "The Valuation was not saved. Check the fields and try again.",
     "saved": "Valuation saved.",

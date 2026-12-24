@@ -8,26 +8,28 @@ import {
   SheetTitle,
 } from "@sumdoor/ui/components/sheet";
 import { useTranslations } from "next-intl";
-import { useQueryState } from "nuqs";
 
-import { shellSheetParser } from "../../lib/search-params/shell";
-import { AddDataSheetContent } from "../add-data/sheet";
+import { useSheet } from "../../hooks/use-sheet";
+import { SHEETS } from "./registry";
 
 export function GlobalSheetsProvider() {
-  const [sheet, setSheet] = useQueryState("sheet", shellSheetParser);
+  const { sheet, close } = useSheet();
   const t = useTranslations("shell.sheets");
+  const Content = SHEETS.find(({ id }) => id === sheet)?.component;
 
   return (
     <Sheet
       side="right"
       open={sheet !== null}
       onOpenChange={(open) => {
-        if (!open) void setSheet(null);
+        if (!open) void close();
       }}
     >
       <SheetContent>
-        {sheet === "add-data" ? (
-          <AddDataSheetContent />
+        {Content !== undefined ? (
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <Content />
+          </div>
         ) : (
           <SheetHeader>
             <SheetTitle>{t("quickSheetTitle")}</SheetTitle>

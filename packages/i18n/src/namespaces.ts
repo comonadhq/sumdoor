@@ -9,6 +9,7 @@ import pushSpine from "../messages/en-GB/push/spine.json";
 import settings from "../messages/en-GB/settings.json";
 import shell from "../messages/en-GB/shell.json";
 import statusSpine from "../messages/en-GB/status/spine.json";
+import uiA from "../messages/en-GB/ui/a.json";
 import uiSpine from "../messages/en-GB/ui/spine.json";
 
 // Source: ADR 0023 D2; shared namespaces split one file per lane (a | b | c | spine).
@@ -64,6 +65,7 @@ export function deepMergeUnique(
 }
 
 const uiMessages = {
+  ...uiA,
   ...uiSpine,
 } as const;
 
@@ -80,7 +82,13 @@ const pushMessages = {
   ...pushSpine,
 } as const;
 
-deepMergeUnique([{ lane: "spine", tree: uiSpine }], "ui");
+deepMergeUnique(
+  [
+    { lane: "a", tree: uiA },
+    { lane: "spine", tree: uiSpine },
+  ],
+  "ui",
+);
 deepMergeUnique([{ lane: "spine", tree: statusSpine }], "status");
 deepMergeUnique(
   [

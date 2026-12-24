@@ -1,0 +1,90 @@
+"use client";
+
+import { Button } from "@sumdoor/ui/components/button";
+import { EmptyState } from "@sumdoor/ui/components/empty-state";
+import { Skeleton } from "@sumdoor/ui/components/skeleton";
+import { useQuery } from "@tanstack/react-query";
+import { useTranslations } from "next-intl";
+
+import { useSheet } from "../../hooks/use-sheet";
+import type { TableColumnSettings } from "../../lib/table-settings";
+import { useTRPC } from "../../trpc/client";
+import { AccountsTable } from "./accounts-table";
+import { LoadFailed } from "./load-failed";
+import { ACCOUNT_PLACES } from "./registry";
+import { useMoneyFormat } from "./use-money-format";
+
+export function AccountsView({
+  initialSettings,
+}: {
+  readonly initialSettings: TableColumnSettings;
+}) {
+  const t = useTranslations();
+  const trpc = useTRPC();
+  const { openAddData, openAccount } = useSheet();
+  const accounts = useQuery(trpc.accounts.list.queryOptions());
+  const wallets = useQuery(trpc.wallets.list.queryOptions());
+  const kinds = useQuery(trpc.accounts.kinds.queryOptions());
+  const { format, queries: formatQueries } = useMoneyFormat();
+  const queries = [accounts, wallets, kinds, ...formatQueries];
+
+  const title = <h1 className="text-xl font-semibold tracking-tight">{t("shell.nav.accounts")}</h1>;
+  const addData = (
+    <Button type="button" onClick={() => void openAddData()}>
+      {t("common.empty.noData.action")}
+    </Button>
+  );
+
+  if (queries.some(({ isError }) => isError)) {
+    return (
+      <div className="space-y-6">
+        {title}
+        <LoadFailed
+          message={t("ledger.accounts.loadError")}
+          onRetry={() => void Promise.all(queries.map(({ refetch }) => refetch()))}
+        />
+      </div>
+    );
+  }
+  if (
+    accounts.data === undefined ||
+    wallets.data === undefined ||
+    kinds.data === undefined ||
+    format === null
+  ) {
+    return (
+      <div className="space-y-6" aria-busy="true">
+        {title}
+        <Skeleton className="h-60 w-full" />
+      </div>
+    );
+  }
+
+  const empty = { title: t("common.empty.noData.sentence"), action: addData };
+  if (accounts.data.data.length === 0) {
+    return (
+      <div className="space-y-6">
+        {title}
+        <EmptyState variant="no_data" headingLevel="h2" {...empty} />
+      </div>
+    );
+  }
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        {title}
+        {addData}
+      </div>
+      <AccountsTable
+        accounts={accounts.data.data}
+        wallets={wallets.data.state === "ready" ? wallets.data.data : []}
+        kinds={kinds.data.data}
+        format={format}
+        places={ACCOUNT_PLACES}
+        initialSettings={initialSettings}
+        empty={empty}
+        onOpenAccount={(id) => void openAccount(id)}
+      />
+    </div>
+  );
+}

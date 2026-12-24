@@ -45,6 +45,7 @@
       "dependencies": {
         "@sumdoor/api": "workspace:*",
         "@sumdoor/i18n": "workspace:*",
+        "@sumdoor/ledger": "workspace:*",
         "@sumdoor/permissions": "workspace:*",
         "@sumdoor/supabase": "workspace:*",
         "@sumdoor/ui": "workspace:*",
