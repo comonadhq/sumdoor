@@ -363,6 +363,7 @@
         "B12-S1-CURRENCY-FRONTIER",
         "B12-S1-CURRENCY-ISOLATION",
         "B12-S1-SHORT-HISTORY",
+        "B12-S1-DAY-COMMITS",
         "B12-S1-CARRY",
         "B12-S1-RATE-READ",
         "B12-S1-SEED-RATES",
@@ -490,7 +491,7 @@
           "path": "apps/api/src/services/fx/jobs/daily.ts",
           "symbol": "loadPublications"
         },
-        "modelAction": "WriteLaterDays"
+        "modelAction": "WriteLaterDay"
       },
       {
         "concrete": {
@@ -525,7 +526,7 @@
   },
   "negative": {
     "file": "formal/b12-fx-rates-history/FxRatesHistory.tla",
-    "action": "WriteLaterDays",
+    "action": "WriteLaterDay",
     "original": "d > frontier[c]",
     "replacement": "d > MaxOf({frontier[q] : q \\in Currencies})",
     "defect": "One frontier for all currencies loses the later days of each currency that did not move it.",

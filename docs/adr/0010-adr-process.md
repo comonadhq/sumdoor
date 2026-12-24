@@ -695,7 +695,7 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 
 > **Note 2026-12-24, B12/S1 — The history of FX rates.**
 > Source: B12/S1, #340 and `formal/b12-fx-rates-history/contract.md`.
-> `backfillHistory` corresponds to `BackfillCurrency`, `readStoredSpans` to `ReadFrontiers`, `loadPublications` to `WriteLaterDays`, and the error of `runFxDaily` to `FailLoad`.
+> `backfillHistory` corresponds to `BackfillCurrency`, `readStoredSpans` to `ReadFrontiers`, `loadPublications` to `WriteLaterDay`, and the error of `runFxDaily` to `FailLoad`.
 > They preserve `LoadReachesEachCurrency`, `WholeHistoryHasNoGap`, and `NoRateAfterItsDay`.
 > `formal/b12-fx-rates-history/FxRatesHistory.tla`, `formal/b12-fx-rates-history/FxRatesHistory.cfg`, and `formal/b12-fx-rates-history/spec-drift.json` record the finite correspondence and controls.
 > ADR 0012 D4 governs the rule, and ADR 0010 D4 governs the gate proof record.

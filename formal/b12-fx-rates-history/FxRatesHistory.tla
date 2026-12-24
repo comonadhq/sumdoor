@@ -5,9 +5,9 @@ Currencies == {"GBP", "JPY", "USD"}
 LastDay == 3
 Days == 1..LastDay
 
-VARIABLES day, stored, loading, runDay, frontier, loadedDay
+VARIABLES day, stored, loading, runDay, frontier, nextDay, loadedDay
 
-vars == <<day, stored, loading, runDay, frontier, loadedDay>>
+vars == <<day, stored, loading, runDay, frontier, nextDay, loadedDay>>
 
 MaxOf(S) == IF S = {} THEN 0 ELSE CHOOSE m \in S : \A n \in S : n <= m
 
@@ -17,6 +17,7 @@ TypeOK ==
   /\ loading \in BOOLEAN
   /\ runDay \in 0..LastDay
   /\ frontier \in [Currencies -> 0..LastDay]
+  /\ nextDay \in Days
   /\ loadedDay \in 0..LastDay
 
 Init ==
@@ -25,12 +26,13 @@ Init ==
   /\ loading = FALSE
   /\ runDay = 0
   /\ frontier = [c \in Currencies |-> 0]
+  /\ nextDay = 1
   /\ loadedDay = 0
 
 Publish ==
   /\ day < LastDay
   /\ day' = day + 1
-  /\ UNCHANGED <<stored, loading, runDay, frontier, loadedDay>>
+  /\ UNCHANGED <<stored, loading, runDay, frontier, nextDay, loadedDay>>
 
 BackfillCurrency(c, fileDay) ==
   /\ 1 \notin stored[c]
@@ -38,27 +40,29 @@ BackfillCurrency(c, fileDay) ==
   /\ fileDay >= MaxOf(stored[c])
   /\ loading => fileDay >= runDay - 1
   /\ stored' = [stored EXCEPT ![c] = @ \cup 1..fileDay]
-  /\ UNCHANGED <<day, loading, runDay, frontier, loadedDay>>
+  /\ UNCHANGED <<day, loading, runDay, frontier, nextDay, loadedDay>>
 
 ReadFrontiers ==
   /\ ~loading
   /\ loading' = TRUE
   /\ runDay' = day
   /\ frontier' = [c \in Currencies |-> MaxOf(stored[c])]
+  /\ nextDay' = 1
   /\ UNCHANGED <<day, stored, loadedDay>>
 
-WriteLaterDays ==
+WriteLaterDay ==
   /\ loading
   /\ stored' = [c \in Currencies |-> stored[c] \cup
-       (IF frontier[c] = 0 THEN {runDay} ELSE {d \in 1..runDay : d > frontier[c]})]
-  /\ loading' = FALSE
-  /\ loadedDay' = runDay
+       {d \in {nextDay} : IF frontier[c] = 0 THEN d = runDay ELSE d > frontier[c]}]
+  /\ IF nextDay = runDay
+       THEN loading' = FALSE /\ loadedDay' = runDay /\ UNCHANGED nextDay
+       ELSE nextDay' = nextDay + 1 /\ UNCHANGED <<loading, loadedDay>>
   /\ UNCHANGED <<day, runDay, frontier>>
 
 FailLoad ==
   /\ loading
   /\ loading' = FALSE
-  /\ UNCHANGED <<day, stored, runDay, frontier, loadedDay>>
+  /\ UNCHANGED <<day, stored, runDay, frontier, nextDay, loadedDay>>
 
 Finished ==
   /\ day = LastDay
@@ -68,7 +72,7 @@ Next ==
   \/ Publish
   \/ \E c \in Currencies, fileDay \in Days : BackfillCurrency(c, fileDay)
   \/ ReadFrontiers
-  \/ WriteLaterDays
+  \/ WriteLaterDay
   \/ FailLoad
   \/ Finished
 

@@ -29,6 +29,12 @@
       ]
     },
     {
+      "criterion": "B12-S1-DAY-COMMITS",
+      "controls": [
+        "B12-S1-DAY-COMMITS"
+      ]
+    },
+    {
       "criterion": "B12-S1-CARRY",
       "controls": [
         "B12-S1-CARRY"

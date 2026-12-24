@@ -48,12 +48,12 @@ async function failureOf(run: Promise<unknown>): Promise<unknown> {
   );
 }
 
-async function refuseInserts(store: FxStore, quote: string): Promise<void> {
+async function refuseInserts(store: FxStore, column: "quote" | "date", value: string) {
   await store.asOwner(sql`create function pg_temp.refuse_rate() returns trigger language plpgsql
     as $$ begin raise exception 'planted failure'; end $$`);
   await store.asOwner(
     sql.raw(`create trigger planted_refusal before insert on public.fx_rates
-      for each row when (new.quote = '${quote}') execute function pg_temp.refuse_rate()`),
+      for each row when (new.${column} = '${value}') execute function pg_temp.refuse_rate()`),
   );
 }
 
@@ -251,6 +251,30 @@ describe("fx.daily: the days it writes (ADR 0012 D4)", () => {
     });
   });
 
+  test("[control:B12-S1-DAY-COMMITS] I10_missing_rate_blocks: a day that fails keeps the days before it, and the next run writes from that day", async () => {
+    await stores.withEmptyStore("sumdoor_jobs", async (store) => {
+      const thursday = upTo(AUTUMN, "2026-10-29");
+      await runOn(store, "2026-10-29", thursday);
+      await refuseInserts(store, "date", "2026-10-31");
+      const error = await failureOf(runOn(store, "2026-11-02", AUTUMN, thursday));
+      expect(String(error)).toBe("FxDailyError: fx.daily failed for the daily load");
+      const gbp = async () => (await store.rows()).filter((row) => row.includes("GBP"));
+      expect(await gbp()).toEqual([
+        "2026-10-29 EUR GBP 0.83578 ecb",
+        "2026-10-30 EUR GBP 0.8338 ecb",
+      ]);
+      await acceptInserts(store);
+      await runOn(store, "2026-11-02", AUTUMN, thursday);
+      expect(await gbp()).toEqual([
+        "2026-10-29 EUR GBP 0.83578 ecb",
+        "2026-10-30 EUR GBP 0.8338 ecb",
+        "2026-10-31 EUR GBP 0.8338 ecb-carry",
+        "2026-11-01 EUR GBP 0.8338 ecb-carry",
+        "2026-11-02 EUR GBP 0.8358 ecb",
+      ]);
+    });
+  });
+
   test("[control:T31-FX-DAY] a run with no date takes the pinned day, not the wall clock", async () => {
     await stores.withEmptyStore("sumdoor_jobs", async (store) => {
       const { fetch } = fakeEcb({ history: AUTUMN, frankfurter: AUTUMN });
@@ -347,7 +371,7 @@ describe("fx.daily: the backfill (ADR 0003 D3, ADR 0012 D4)", () => {
 
   test("[control:B12-S1-CURRENCY-ISOLATION] a currency that fails leaves the others stored, and the next run recovers it over another run's daily load", async () => {
     await stores.withEmptyStore("sumdoor_jobs", async (store) => {
-      await refuseInserts(store, "JPY");
+      await refuseInserts(store, "quote", "JPY");
       const thursday = upTo(THREE, "2026-10-29");
       const { fetch } = fakeEcb({
         history: thursday,
@@ -378,7 +402,7 @@ describe("fx.daily: the backfill (ADR 0003 D3, ADR 0012 D4)", () => {
 
   test("logs each failed currency and step on its own line, and keeps the first error as the cause", async () => {
     await stores.withEmptyStore("sumdoor_jobs", async (store) => {
-      await refuseInserts(store, "JPY");
+      await refuseInserts(store, "quote", "JPY");
       const { fetch } = fakeEcb({ history: THREE, frankfurter: THREE });
       const error = await failureOf(
         runFxDaily({ date: "2026-10-30" }, store.ctx, {
@@ -407,7 +431,7 @@ describe("fx.daily: the backfill (ADR 0003 D3, ADR 0012 D4)", () => {
   test("[control:B12-S1-CURRENCY-FRONTIER] a backfill that moves one currency ahead does not hide the day's rates of the others", async () => {
     await stores.withEmptyStore("sumdoor_jobs", async (store) => {
       const thursday = upTo(THREE, "2026-10-29");
-      await refuseInserts(store, "JPY");
+      await refuseInserts(store, "quote", "JPY");
       await failureOf(runOn(store, "2026-10-29", thursday));
       await acceptInserts(store);
       const { fetch } = fakeEcb({ history: THREE, frankfurter: THREE });
