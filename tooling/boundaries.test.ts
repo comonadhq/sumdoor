@@ -1349,6 +1349,14 @@ export function judgeServiceImport(edge: ServiceImport): ServiceImportVerdict {
   if (specifier === null) {
     return { kind: "breach", message: `${file}: a computed import path hides its context` };
   }
+  if (file === `${EMISSION_MODULE}.ts`) {
+    return target?.module === "events" && SERVICE_DIRECTORY_CONTEXTS.has(target.directory)
+      ? admitted
+      : {
+          kind: "breach",
+          message: `${file}: imports "${specifier}", not the events.ts of a mapped context`,
+        };
+  }
   if (target === null && specifier.startsWith("@sumdoor/api/")) {
     return {
       kind: "breach",
@@ -1363,11 +1371,6 @@ export function judgeServiceImport(edge: ServiceImport): ServiceImportVerdict {
     return admitted;
   }
   if (target.directory === EMISSION_MODULE && target.module === "") return admitted;
-  if (file === `${EMISSION_MODULE}.ts`) {
-    return target.module === "events"
-      ? admitted
-      : { kind: "breach", message: `${file}: imports "${specifier}", not an events.ts` };
-  }
   const from = SERVICE_DIRECTORY_CONTEXTS.get(fromDirectory);
   const to = SERVICE_DIRECTORY_CONTEXTS.get(target.directory);
   if (from === undefined || to === undefined) {
@@ -1951,11 +1954,16 @@ export const run = (audit: Audit) => runFxDaily(audit);`,
     });
   });
 
-  test("[control:B08-S1-EMISSION-MODULE] every context imports services/emission.ts, which itself imports only events.ts modules", () => {
+  test("[control:B08-S1-EMISSION-MODULE] every context imports services/emission.ts, which itself imports only the events.ts of a mapped context", () => {
     const planted = plantFiles("sumdoor-boundary-emission-", {
       "emission.ts": `import "./access/events";
 export { emit } from "./notifications/events";
-export { audit } from "./platform/audit";`,
+export { audit } from "./platform/audit";
+import "./jobs/dispatch";
+import "./jobs/events";
+import "./trips/events";
+import "../trpc/routers/_app";
+import "@sumdoor/db/queries/accounts";`,
       "ledger/accounts.ts": `import type { DomainEvent } from "../emission";
 export type Written = { readonly events: readonly DomainEvent[] };`,
       "ledger/wallets.ts": `export { emit } from "../emission/registry";`,
@@ -1963,7 +1971,14 @@ export type Written = { readonly events: readonly DomainEvent[] };`,
     expect(crossContextReport(planted)).toEqual({
       crossings: [],
       breaches: [
-        'emission.ts: imports "./platform/audit", not an events.ts',
+        ...[
+          "./platform/audit",
+          "./jobs/dispatch",
+          "./jobs/events",
+          "./trips/events",
+          "../trpc/routers/_app",
+          "@sumdoor/db/queries/accounts",
+        ].map((path) => `emission.ts: imports "${path}", not the events.ts of a mapped context`),
         "ledger/wallets.ts: services/emission names no context",
       ],
     });

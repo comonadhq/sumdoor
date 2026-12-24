@@ -683,6 +683,7 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > `lockAccount` corresponds to `LockAccount`, `changeAccount` to `CommitChange` and `RollBack`, and they preserve `RowsFixClassification`.
 > `afterMutation` corresponds to `EmitActivity`, and preserves `EachCommitIsAudited`.
 > `judgeServiceImport` corresponds to `AdmitImport`, and preserves `EmissionReadsEventsOnly`.
+> The model counts `services/jobs` and each module outside `services` as `outside`, which a context can import and `emission.ts` cannot.
 > `formal/b08-account-doors/AccountDoors.tla`, `formal/b08-account-doors/AccountDoors.cfg`, and `formal/b08-account-doors/spec-drift.json` record the finite correspondence and controls.
 > `docs/product/domain/context-map.md` §5 governs the import rule, and ADR 0010 D4 governs the gate proof record.
 

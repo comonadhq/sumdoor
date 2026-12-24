@@ -516,7 +516,7 @@
       "A change that is refused writes nothing and gives no event.",
       "The router gives the events of a change to afterMutation, which emits them after commit.",
       "The currency and the manual flag of an Account never change on a Door.",
-      "Each context imports services/emission.ts, and that module imports only events.ts modules."
+      "Each context imports services/emission.ts, and that module imports only the events.ts of a mapped context."
     ],
     "deletionTest": "Without judgeAccountChange, the Door, the inverse operation and the link write of B13 each state the refusal order again.",
     "alternatives": [
@@ -576,7 +576,7 @@
     "config": "formal/b08-account-doors/AccountDoors.cfg",
     "dependencies": [],
     "bounds": [
-      "One Account, one lock holder, two classifications, at most three commits and six import edges."
+      "One Account, one lock holder, two classifications, at most three commits and eight import edges."
     ],
     "fairness": [],
     "invariants": [

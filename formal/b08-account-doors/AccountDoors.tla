@@ -4,14 +4,14 @@ EXTENDS Integers
 Classifications == {"asset", "liability"}
 Holders == {"none", "door"}
 Importers == {"context", "emission"}
-Modules == {"emission", "events", "service"}
+Modules == {"emission", "events", "outside", "service"}
 MaxCommits == 3
 
 Edges == [from : Importers, to : Modules]
 
 EmissionAdmits(e) ==
   \/ /\ e.from = "context"
-     /\ e.to = "emission"
+     /\ e.to \in {"emission", "outside"}
   \/ /\ e.from = "emission"
      /\ e.to = "events"
 
