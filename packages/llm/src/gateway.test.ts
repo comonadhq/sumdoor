@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 
+import { registerTelemetry } from "ai";
 import { z } from "zod";
 
 import { gatewayModel, gatewayProvider, type GatewaySettings } from "./gateway";
@@ -55,6 +56,7 @@ const savedEnv = {
   VERCEL_OIDC_TOKEN: process.env.VERCEL_OIDC_TOKEN,
 };
 afterEach(() => {
+  globalThis.AI_SDK_TELEMETRY_INTEGRATIONS = undefined;
   for (const [name, value] of Object.entries(savedEnv)) {
     if (value === undefined) delete process.env[name];
     else process.env[name] = value;
@@ -123,6 +125,17 @@ describe("gatewayProvider", () => {
       expect(await extract({ fetch })).toEqual({ ok: false, refusal: "unavailable" });
     },
   );
+
+  test("gives no event of a call to a registered telemetry integration", async () => {
+    const events: string[] = [];
+    registerTelemetry({
+      onStart: () => void events.push("start"),
+      onEnd: () => void events.push("end"),
+    });
+    const { sent, fetch } = stubFetch(() => answered('{"date":"Booked"}'));
+    await extract({ fetch });
+    expect({ calls: sent.length, events }).toEqual({ calls: 1, events: [] });
+  });
 
   test("prints nothing when the reply carries warnings", () => {
     const body = {

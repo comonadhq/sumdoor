@@ -56,6 +56,16 @@ describe("fakeProvider", () => {
         ],
       },
     ],
+    [
+      "other document data",
+      {
+        ...REQUEST,
+        parts: [
+          { type: "text", text: "Booked,Total" },
+          { type: "document", mediaType: "application/pdf", data: "Zm9vdGVy" },
+        ],
+      },
+    ],
   ])("[control:T33-FAKE-NO-GOLDEN] refuses %s with no_golden", async (_, request) => {
     expect(await extract(request)).toEqual({ ok: false, refusal: "no_golden" });
   });
@@ -96,6 +106,17 @@ describe("goldenSchema", () => {
     ["a sampling option", { temperature: 0 }],
   ])("[control:T33-REQUEST-ANONYMOUS] refuses a request that carries %s", (_, extra) => {
     const golden = { ...GOLDEN, request: { ...REQUEST, ...extra } };
+    expect(goldenSchema.safeParse(golden).success).toBe(false);
+  });
+
+  test.each([
+    ["a text part", { type: "text", text: "Booked,Total", userId: "u1" }],
+    [
+      "a document part",
+      { type: "document", mediaType: "application/pdf", data: "aGVhZGVy", filename: "owner.pdf" },
+    ],
+  ])("refuses an extra field on %s", (_, part) => {
+    const golden = { ...GOLDEN, request: { ...REQUEST, parts: [part] } };
     expect(goldenSchema.safeParse(golden).success).toBe(false);
   });
 

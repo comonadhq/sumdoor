@@ -342,6 +342,10 @@ describe("generate, stream and agent calls (DS-179)", () => {
       "generateText({ providerOptions: { ...gatewayOptions(), ...overrides } });",
     ],
     [
+      "a computed key inside providerOptions",
+      "generateText({ providerOptions: { ...gatewayOptions(), [name]: {} } });",
+    ],
+    [
       "a second providerOptions",
       "generateText({ providerOptions: gatewayOptions(), providerOptions: {} });",
     ],
