@@ -271,6 +271,11 @@ function returnedValues(body: unknown): readonly unknown[] {
   return Object.values(body).flatMap(returnedValues);
 }
 
+function hookResults(fn: AstNode): readonly (AstNode | null)[] {
+  const returned = fn.expression === true ? [fn.body] : returnedValues(fn.body);
+  return returned.flatMap(branches);
+}
+
 function ownInputNames(fn: AstNode): ReadonlySet<string> {
   const input = nodes(fn.params)[0];
   const rest =
@@ -284,9 +289,8 @@ function ownInputNames(fn: AstNode): ReadonlySet<string> {
 function hookKeepsSeamGateway(hook: unknown, merges: boolean, bindings: Bindings): boolean {
   const fn = unwrap(hook);
   if (fn?.type !== "ArrowFunctionExpression" && fn?.type !== "FunctionExpression") return false;
-  const returned = fn.expression === true ? [fn.body] : returnedValues(fn.body);
   const spreadable = merges ? new Set<string>() : ownInputNames(fn);
-  return returned.flatMap(branches).every((value) => {
+  return hookResults(fn).every((value) => {
     if (value === null || nameOf(value) === "undefined") return true;
     return (
       value.type === "ObjectExpression" &&
@@ -325,6 +329,27 @@ function callTakesSeamGateway(call: AstNode, bindings: Bindings): boolean {
   const rules: OptionRules = { initial: false, spreadable: new Set() };
   return options?.type === "ObjectExpression" && optionsKeepSeamGateway(options, rules, bindings);
 }
+
+function modelValues(options: AstNode | null): readonly unknown[] {
+  if (options?.type !== "ObjectExpression") return [];
+  return nodes(options.properties).flatMap((property) => {
+    const key = keyOf(property, "key");
+    if (key === "model") return [property.value];
+    const hook = key === "prepareCall" || key === "prepareStep" ? unwrap(property.value) : null;
+    return hook === null ? [] : hookResults(hook).flatMap(modelValues);
+  });
+}
+
+const isTextOrEnv = (node: AstNode | null): boolean =>
+  textOf(node) !== null ||
+  node?.type === "TemplateLiteral" ||
+  node?.type === "BinaryExpression" ||
+  (node?.type === "MemberExpression" && assignedName(node.object) === "env");
+
+const takesModelAsText = (call: AstNode): boolean =>
+  modelValues(unwrap(nodes(call.arguments)[0]))
+    .flatMap(branches)
+    .some(isTextOrEnv);
 
 function agentCallKeepsSeamGateway(call: AstNode, bindings: Bindings): boolean {
   const [first] = nodes(call.arguments);
@@ -395,9 +420,15 @@ function sdkNameFindings(
   if (call === null) {
     return [{ at, message: `${name} is passed as a value: call it directly (DS-179)` }];
   }
-  return callTakesSeamGateway(call, bindings)
-    ? []
-    : [{ at, message: `${name} takes no gateway key from gatewayOptions() (DS-179)` }];
+  const messages = [
+    ...(callTakesSeamGateway(call, bindings)
+      ? []
+      : [`${name} takes no gateway key from gatewayOptions() (DS-179)`]),
+    ...(takesModelAsText(call)
+      ? [`${name} takes a model id as text: use the handle of gatewayModel() (DS-179)`]
+      : []),
+  ];
+  return messages.map((message) => ({ at, message }));
 }
 
 function assignedName(target: unknown): string | null {

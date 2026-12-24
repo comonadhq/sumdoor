@@ -342,6 +342,40 @@ describe("generate, stream and agent calls (DS-179)", () => {
     expect(problemsOf(`${GENERATE}${SEAM}${code}\n`)).toEqual([refused(3, "generateText")]);
   });
 
+  test("accepts a model handle under each name", () => {
+    const models = [
+      "model",
+      "model: handle.model",
+      "model: wide ? smart : fast",
+      "model: pick(role)",
+    ];
+    const calls = models.map(
+      (model) => `generateText({ ${model}, providerOptions: gatewayOptions() });`,
+    );
+    expect(problemsOf(`${GENERATE}${SEAM}${calls.join("\n")}\n`)).toEqual([]);
+  });
+
+  test.each([
+    ["a string", 'model: "anthropic/claude-haiku-5.5"'],
+    ["a template string", "model: `anthropic/${name}`"],
+    ["a joined string", 'model: "anthropic/" + name'],
+    ["an environment value", "model: process.env.SUMDOOR_MODEL_FAST"],
+    ["a value of an env module", "model: env.SUMDOOR_MODEL_FAST"],
+    ["a fallback to a string", 'model: chosen ?? "anthropic/claude-haiku-5.5"'],
+    [
+      "a string from prepareStep",
+      'model, prepareStep: () => ({ model: "anthropic/claude-haiku-5.5" })',
+    ],
+  ])("[control:T33-GATE-STRING-MODEL] refuses a call whose model is %s", (_, model) => {
+    expect(
+      problemsOf(
+        `${GENERATE}${SEAM}generateText({ ${model}, providerOptions: gatewayOptions() });\n`,
+      ),
+    ).toEqual([
+      "3: generateText takes a model id as text: use the handle of gatewayModel() (DS-179)",
+    ]);
+  });
+
   const AGENT = `import { ToolLoopAgent } from "ai";\n${SEAM}`;
 
   test.each([
