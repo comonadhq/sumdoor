@@ -3,13 +3,17 @@ import { describe, expect, test } from "bun:test";
 import {
   ExplicitTransactionCallApiError,
   ExplicitTransactionChildWaitError,
+  type RecordEvents,
 } from "@sumdoor/api/jobs/context";
+import { createDatabase } from "@sumdoor/db";
 import { sql } from "drizzle-orm";
 
 import {
   createTriggerExplicitContext,
   type FetchLike,
+  runTriggerAmbientBody,
   runTriggerExplicitBody,
+  type TriggerTransaction,
 } from "./trigger-context";
 
 const CI_STACK_URL = "postgresql://sumdoor_api:sumdoor_api@127.0.0.1:54822/postgres";
@@ -47,7 +51,7 @@ describe("apps/jobs Trigger explicit-transaction adapter (ADR 0005 D1, T30)", ()
       runTransaction: async (work) => {
         txStarts += 1;
         try {
-          return await work(stubTx);
+          return await work(stubTx, () => {});
         } finally {
           txReleased += 1;
         }
@@ -110,6 +114,7 @@ describe("apps/jobs Trigger explicit-transaction adapter (ADR 0005 D1, T30)", ()
     const output = await runTriggerExplicitBody(
       {
         databaseUrl: url.toString(),
+        correlationId: "run_t30_explicit",
         apiInternalUrl: "https://api.sumdoor.com",
         internalApiKey: "secret-internal-key",
         signal: new AbortController().signal,
@@ -130,10 +135,73 @@ describe("apps/jobs Trigger explicit-transaction adapter (ADR 0005 D1, T30)", ()
     expect(output).toEqual({ phases: 2 });
   });
 
+  test.each([
+    ["ambient", "run_t27_ambient"],
+    ["explicit", "run_t27_explicit"],
+  ] as const)(
+    "a Trigger %s run emits its events as sumdoor_jobs after commit, once across two attempts of one run, and none on rollback (T27)",
+    async (mode, correlationId) => {
+      const url = new URL(testDatabaseUrl());
+      const maintenance = createDatabase(
+        Object.assign(new URL(url), { username: "postgres", password: "postgres" }).toString(),
+        { max: 1 },
+      );
+      url.username = "sumdoor_jobs";
+      url.password = "sumdoor_jobs";
+      const userId = crypto.randomUUID();
+      const attempt = (spaceId: string, name: string, fail: boolean) => {
+        const deps = {
+          databaseUrl: url.toString(),
+          correlationId,
+          apiInternalUrl: "https://api.sumdoor.com",
+          internalApiKey: "secret-internal-key",
+          signal: new AbortController().signal,
+        };
+        const work = async (db: TriggerTransaction, recordEvents: RecordEvents) => {
+          await db.execute(sql`update public.spaces set name = ${name} where id = ${spaceId}`);
+          recordEvents(spaceId, [
+            { event: "profile.home_country_changed", keyParts: [name], payload: { to: name } },
+          ]);
+          if (fail) throw new Error("attempt failed");
+        };
+        return mode === "ambient"
+          ? runTriggerAmbientBody(deps, (ctx) => work(ctx.db, ctx.recordEvents))
+          : runTriggerExplicitBody(deps, (ctx) => ctx.withTransaction(work));
+      };
+      try {
+        await maintenance.execute(sql`insert into auth.users (id, email)
+          values (${userId}, ${`${userId}@sumdoor.localhost`})`);
+        const [space] = await maintenance.execute(
+          sql`select id from public.spaces where owner_id = ${userId}`,
+        );
+        const spaceId = String(space?.id);
+        await expect(attempt(spaceId, "failed", true)).rejects.toThrow("attempt failed");
+        await attempt(spaceId, "kept", false);
+        await attempt(spaceId, "kept", false);
+        const rows = await maintenance.execute(sql`select type, actor_kind, actor_id, door,
+            correlation_id, payload from public.activities
+          where space_id = ${spaceId} and type <> 'space_created'`);
+        expect([...rows]).toEqual([
+          {
+            type: "home_country_changed",
+            actor_kind: "system",
+            actor_id: null,
+            door: "job",
+            correlation_id: correlationId,
+            payload: { to: "kept" },
+          },
+        ]);
+      } finally {
+        await maintenance.execute(sql`delete from auth.users where id = ${userId}`);
+        await maintenance.$client.end({ timeout: 1 });
+      }
+    },
+  );
+
   test("Trigger follow-on triggerTask and triggerChildrenAndWait reject unknown task ids and invalid payloads before SDK dispatch", async () => {
     let sdkCalls = 0;
     const ctx = createTriggerExplicitContext<{ readonly kind: "stub" }>({
-      runTransaction: async (work) => work({ kind: "stub" }),
+      runTransaction: async (work) => work({ kind: "stub" }, () => {}),
       apiInternalUrl: "https://api.sumdoor.com",
       internalApiKey: "secret-internal-key",
       signal: new AbortController().signal,

@@ -129,6 +129,7 @@ export function createApp(deps: {
           createContext({
             database,
             requestId: c.get("requestId"),
+            entryDoor: "trpc",
             principal: c.get("principal"),
             request: c.req.raw,
             internalApiKey: env.INTERNAL_API_KEY,
