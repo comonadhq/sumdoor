@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "specs": ["formal/t31-today-clock/contract.md"],
+  "tests": [
+    "apps/api/src/api/today.test.ts",
+    "apps/api/src/services/access/read-contracts.test.ts",
+    "tooling/ci/pinned-day.test.ts"
+  ],
+  "links": [
+    { "criterion": "T31-TODAY-CLOCK", "controls": ["T31-TODAY-CLOCK"] },
+    { "criterion": "T31-TIME-ZONE", "controls": ["T31-TIME-ZONE"] },
+    { "criterion": "T31-PINNED-DAY", "controls": ["T31-PINNED-DAY"] },
+    { "criterion": "T31-HOSTED-UNPINNED", "controls": ["T31-HOSTED-UNPINNED"] }
+  ],
+  "exemptions": []
+}
