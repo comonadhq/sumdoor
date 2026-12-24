@@ -1,35 +1,159 @@
 {
   "version": 1,
-  "change": "S0 pre-push guard against skip-CI directives in branch commit messages",
-  "base": "9ba0f545d912bab565056bd8bb9953da440f3cf1",
+  "change": "S0 T31 today() clock, SEEDED_TODAY pin, and Access timeZone read contract",
+  "base": "0cf22a6a935f2aad4c62654f571b03403256afa6",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "CI-HOOKS-CONFIG",
-      "modelRefs": ["AdmittedSingleLinterAndFormatter", "AdmittedNestedAndHooksParity"]
+      "obligation": "T31-TODAY-CLOCK",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
     },
     {
-      "path": "tooling/ci/**",
-      "obligation": "CI-HOOKS-RUNTIME",
-      "modelRefs": ["AdmittedSingleLinterAndFormatter", "AdmittedNestedAndHooksParity"]
+      "path": "formal/t31-today-clock/*",
+      "obligation": "T31-TODAY-CLOCK",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+    },
+    {
+      "path": "apps/api/src/api/today.ts",
+      "obligation": "T31-TODAY-CLOCK",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+    },
+    {
+      "path": "apps/api/src/api/today.test.ts",
+      "obligation": "T31-TODAY-CLOCK",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+    },
+    {
+      "path": "apps/api/src/services/access/read-contracts.ts",
+      "obligation": "T31-TIME-ZONE",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+    },
+    {
+      "path": "apps/api/src/services/access/read-contracts.test.ts",
+      "obligation": "T31-TIME-ZONE",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+    },
+    {
+      "path": "apps/api/turbo.json",
+      "obligation": "T31-PINNED-DAY",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+    },
+    {
+      "path": ".env.example",
+      "obligation": "T31-PINNED-DAY",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+    },
+    {
+      "path": ".github/workflows/check.yml",
+      "obligation": "T31-PINNED-DAY",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+    },
+    {
+      "path": ".github/workflows/production.yml",
+      "obligation": "T31-HOSTED-UNPINNED",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+    },
+    {
+      "path": "packages/supabase/package.json",
+      "obligation": "T31-PINNED-DAY",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+    },
+    {
+      "path": "packages/supabase/src/index.ts",
+      "obligation": "T31-PINNED-DAY",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+    },
+    {
+      "path": "bun.lock",
+      "obligation": "T31-PINNED-DAY",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+    },
+    {
+      "path": "tooling/package.json",
+      "obligation": "T31-PINNED-DAY",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+    },
+    {
+      "path": "tooling/toolchain.test.ts",
+      "obligation": "T31-PINNED-DAY",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+    },
+    {
+      "path": "tooling/stack/new.test.ts",
+      "obligation": "T31-PINNED-DAY",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+    },
+    {
+      "path": "tooling/scripts/dev-bootstrap.fixture.ts",
+      "obligation": "T31-PINNED-DAY",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+    },
+    {
+      "path": "tooling/ci/select-affected.ts",
+      "obligation": "T31-PINNED-DAY",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+    },
+    {
+      "path": "tooling/ci/pinned-day.ts",
+      "obligation": "T31-PINNED-DAY",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+    },
+    {
+      "path": "tooling/ci/pinned-day.test.ts",
+      "obligation": "T31-PINNED-DAY",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+    },
+    {
+      "path": "apps/dashboard/e2e/lane.ts",
+      "obligation": "T31-PINNED-DAY",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+    },
+    {
+      "path": "apps/dashboard/playwright.config.ts",
+      "obligation": "T31-PINNED-DAY",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+    },
+    {
+      "path": "docs/DEPLOYMENT.md",
+      "obligation": "T31-PINNED-DAY",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+    },
+    {
+      "path": "docs/RUNBOOK.md",
+      "obligation": "T31-PINNED-DAY",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+    },
+    {
+      "path": "docs/adr/0010-adr-process.md",
+      "obligation": "T31-TODAY-CLOCK",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
+    },
+    {
+      "path": "docs/product/pending/alex-s0-t31-today-clock.md",
+      "obligation": "T31-TODAY-CLOCK",
+      "modelRefs": ["ProductionReadsClock", "MalformedPinNeverAnswers", "IgnoredPinReportedOnce"]
     }
   ],
   "domain": {
     "context": "Programme gates",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/ci/lint-parity.ts",
-      "symbol": "checkLintConfig"
+      "path": "apps/api/src/api/today.ts",
+      "symbol": "createToday"
     },
-    "terms": ["Gate run"],
+    "terms": ["Gate run", "Space", "User"],
     "invariants": [
       {
-        "name": "AdmittedSingleLinterAndFormatter",
-        "modelRef": "AdmittedSingleLinterAndFormatter"
+        "name": "ProductionReadsClock",
+        "modelRef": "ProductionReadsClock"
       },
       {
-        "name": "AdmittedNestedAndHooksParity",
-        "modelRef": "AdmittedNestedAndHooksParity"
+        "name": "MalformedPinNeverAnswers",
+        "modelRef": "MalformedPinNeverAnswers"
+      },
+      {
+        "name": "IgnoredPinReportedOnce",
+        "modelRef": "IgnoredPinReportedOnce"
       }
     ],
     "adrs": [
@@ -39,15 +163,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/ci-oxlint-hooks/spec-drift.json",
-      "criteria": [
-        "CI-TOOL-SINGLE-PASS",
-        "CI-TOOL-STRICT-WARNINGS",
-        "CI-TOOL-PARITY",
-        "CI-HOOKS-CONFIG",
-        "CI-HOOKS-PARITY",
-        "CI-HOOKS-RUNTIME"
-      ]
+      "matrix": "formal/t31-today-clock/spec-drift.json",
+      "criteria": ["T31-TODAY-CLOCK", "T31-TIME-ZONE", "T31-PINNED-DAY", "T31-HOSTED-UNPINNED"]
     }
   },
   "category": {
@@ -56,136 +173,163 @@
     },
     "objects": [
       {
-        "name": "LintConfigInput",
+        "name": "PinnedDaySources",
         "link": {
-          "path": "tooling/ci/lint-parity.ts",
-          "symbol": "LintConfigInput"
+          "path": "tooling/ci/pinned-day.ts",
+          "symbol": "PinnedDaySources"
         }
       },
       {
-        "name": "LintConfigVerdict",
+        "name": "PinnedDayVerdict",
         "link": {
-          "path": "tooling/ci/lint-parity.ts",
-          "symbol": "LintConfigVerdict"
+          "path": "tooling/ci/pinned-day.ts",
+          "symbol": "PinnedDayVerdict"
         }
       }
     ],
     "arrows": [
       {
-        "name": "checkLintConfig",
-        "from": "LintConfigInput",
-        "to": "LintConfigVerdict",
+        "name": "verifyPinnedDay",
+        "from": "PinnedDaySources",
+        "to": "PinnedDayVerdict",
         "link": {
-          "path": "tooling/ci/lint-parity.ts",
-          "symbol": "checkLintConfig"
+          "path": "tooling/ci/pinned-day.ts",
+          "symbol": "verifyPinnedDay"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Exact structural equality on LintConfigVerdict, HooksConfigVerdict, and ordered violation arrays.",
+    "equality": "Exact structural equality on PinnedDayVerdict, on ordered violation arrays, and on the YYYY-MM-DD strings that today() gives.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The pure lint and hooks validators declare no custom composition, functor, or monad."
+        "reason": "verifyPinnedDay and createToday declare no custom composition, functor, or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The pure lint and hooks validators declare no custom composition, functor, or monad."
+        "reason": "verifyPinnedDay and createToday declare no custom composition, functor, or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The pure lint and hooks validators declare no custom composition, functor, or monad."
+        "reason": "verifyPinnedDay and createToday declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The pure lint and hooks validators declare no custom composition, functor, or monad."
+        "reason": "verifyPinnedDay and createToday declare no custom composition, functor, or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The pure lint and hooks validators declare no custom composition, functor, or monad."
+        "reason": "verifyPinnedDay and createToday declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The pure lint and hooks validators declare no custom composition, functor, or monad."
+        "reason": "verifyPinnedDay and createToday declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The pure lint and hooks validators declare no custom composition, functor, or monad."
+        "reason": "verifyPinnedDay and createToday declare no custom composition, functor, or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The pure lint and hooks validators declare no custom composition, functor, or monad."
+        "reason": "verifyPinnedDay and createToday declare no custom composition, functor, or monad."
       }
     ],
-    "typedWitness": "tooling/ci/lint-parity.test.ts"
+    "typedWitness": "tooling/ci/pinned-day.test.ts"
   },
   "abstraction": {
-    "hides": "Oxlint rule parity, Bun fmt import sorting ownership, Lefthook piped pre-commit checks, and React Doctor workspace scoping behind checkLintConfig and verifyHooksConfig.",
+    "hides": "The time-zone arithmetic, the precedence of the pin over the clock and the once-only error behind today(), and the reading of three pin sources behind verifyPinnedDay.",
     "callersKnow": [
-      "checkLintConfig admits the repo only when bun fmt owns formatting and import sorting, Oxlint owns single-pass linting with nested apps/jobs no-console, and Biome is fully removed.",
-      "verifyHooksConfig admits lefthook.yml only when pre-commit runs piped bun fmt, oxlint, and react-doctor across all four React workspaces and pre-push composes format, lint, and typecheck."
+      "today(timeZone) gives YYYY-MM-DD, and takes Etc/UTC for a null zone.",
+      "Outside production SUMDOOR_TODAY is the day for every zone. In production it has no effect on the answer.",
+      "timeZone(db, spaceId) gives null for a User with no time zone and for a Space that the caller cannot see."
     ],
-    "deletionTest": "Deleting checkLintConfig or verifyHooksConfig lets Biome leftovers return, lets apps/jobs drop no-console, or lets Lefthook pre-commit skip React Doctor or oxlint.",
+    "deletionTest": "Without createToday each service computes a day from the clock, so a test against the seeded months changes its result each day. Without verifyPinnedDay the seeded day can move while CI keeps the old pin.",
     "alternatives": [
       {
-        "name": "Invoke react-doctor through bunx outside bun.lock",
-        "rejectedBecause": "Running an unlocked tool through bunx bypasses ADR 0001 D4's automated licence audit; declaring react-doctor@0.9.23 in root devDependencies with owner-approved dev-only EXCEPTIONS rows in tooling/licenses.ts keeps every hook dependency lockfile-pinned and audited."
+        "name": "Fall back to the clock on a malformed pin",
+        "rejectedBecause": "A typing error in .env would then give results that change each day, with no message."
       },
       {
-        "name": "Keep Biome 2.5.15 alongside bun fmt",
-        "rejectedBecause": "Biome 2.6.9 fails on Tailwind v4 @theme resets while Oxlint 1.96.0 (MIT) runs faster, requires no pin-back, and catches additional React and accessibility defects."
+        "name": "Refuse the pin at import in production",
+        "rejectedBecause": "A throw at import stops the API before it binds its port, and Fly reports only a health-check timeout (AGENTS.md §9)."
+      },
+      {
+        "name": "Set the pin for the whole production workflow",
+        "rejectedBecause": "The deploy jobs would then hold a pin that belongs to the gate jobs only."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/ci/lint-parity.ts",
-          "symbol": "checkLintConfig"
+          "path": "apps/api/src/api/today.ts",
+          "symbol": "createToday"
         },
-        "modelAction": "AdmitOxlintToolchain"
+        "modelAction": "AnswerPinned"
       },
       {
         "concrete": {
-          "path": "tooling/ci/hooks-config.ts",
-          "symbol": "verifyHooksConfig"
+          "path": "apps/api/src/api/today.ts",
+          "symbol": "createToday"
         },
-        "modelAction": "RejectIncompleteToolchain"
+        "modelAction": "RefuseMalformedPin"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/api/today.ts",
+          "symbol": "createToday"
+        },
+        "modelAction": "IgnorePin"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/api/today.ts",
+          "symbol": "createToday"
+        },
+        "modelAction": "AnswerFromClock"
       }
     ],
     "omitted": [
-      "react-doctor@0.9.23 uses --scope lines instead of --scope changed alongside --staged because react-doctor refuses --staged --scope changed."
+      "The model holds no time zone. today.test.ts proves the date at fixed instants in five zones.",
+      "read-contracts.test.ts proves the row-level isolation of timeZone on Postgres. The model does not restate it.",
+      "The Playwright refusal has a command transcript in the PR and no test, because the e2e folder runs only with a lane stack."
     ]
   },
   "model": {
-    "module": "formal/ci-oxlint-hooks/OxlintHooks.tla",
-    "config": "formal/ci-oxlint-hooks/OxlintHooks.cfg",
+    "module": "formal/t31-today-clock/PinnedDay.tla",
+    "config": "formal/t31-today-clock/PinnedDay.cfg",
     "dependencies": [],
-    "bounds": ["Five boolean toolchain predicates and one admission boolean."],
+    "bounds": ["Two runtimes, three pin states and at most three calls of today() in one process."],
     "fairness": [],
-    "invariants": ["TypeOK", "AdmittedSingleLinterAndFormatter", "AdmittedNestedAndHooksParity"],
+    "invariants": [
+      "TypeOK",
+      "ProductionReadsClock",
+      "MalformedPinNeverAnswers",
+      "IgnoredPinReportedOnce"
+    ],
     "properties": []
   },
   "negative": {
-    "file": "formal/ci-oxlint-hooks/OxlintHooks.tla",
-    "action": "RejectIncompleteToolchain",
-    "original": "  /\\ admitted' = FALSE",
-    "replacement": "  /\\ admitted' = TRUE",
-    "defect": "Admitting an incomplete Oxlint or Lefthook configuration violates AdmittedSingleLinterAndFormatter and AdmittedNestedAndHooksParity.",
+    "file": "formal/t31-today-clock/PinnedDay.tla",
+    "action": "AnswerPinned",
+    "original": "  /\\ ~production\n",
+    "replacement": "",
+    "defect": "A clock that does not test the runtime answers the pinned day in production.",
     "expect": {
       "kind": "invariant",
-      "name": "AdmittedSingleLinterAndFormatter"
+      "name": "ProductionReadsClock"
     }
   },
   "limits": [
-    "Finite model verifies toolchain and hook configuration invariants; runtime Oxlint, Bun fmt, and Lefthook checks execute on every commit and CI run."
+    "The finite model checks the choice between the pin and the clock and the count of reports. It does not run TypeScript, SQL or GitHub Actions.",
+    "today.test.ts, read-contracts.test.ts and pinned-day.test.ts give the implementation evidence."
   ]
 }
