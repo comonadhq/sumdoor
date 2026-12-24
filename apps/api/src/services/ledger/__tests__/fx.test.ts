@@ -85,7 +85,7 @@ const MIXED_IN_GBP = [
   inGbp(86, "0.8550000000", "2026-10-29"),
 ];
 
-describe("[control:B12-S2-RATE-OR-NONE] snapshotBaseOfRows (I10, DS-170 (2))", () => {
+describe("snapshotBaseOfRows (I10, DS-170 (2))", () => {
   test("I10_missing_rate_blocks: gives each row of a list its own snapshot, in the order given, and four nulls where a rate is missing", async () => {
     await withRates(async (tx) => {
       const { spaceId } = await mintSpace(tx, "GBP");

@@ -1,0 +1,114 @@
+{
+  "version": 1,
+  "specs": [
+    "formal/b12-fx-snapshot/contract.md"
+  ],
+  "tests": [
+    "packages/ledger/src/fx/snapshot.test.ts",
+    "apps/api/src/services/ledger/__tests__/fx.test.ts",
+    "apps/api/src/services/ledger/__tests__/retry-snapshots.test.ts",
+    "apps/api/src/services/fx/__tests__/fx.daily.test.ts",
+    "tooling/boundaries.test.ts"
+  ],
+  "links": [
+    {
+      "criterion": "B12-S2-RATE-OR-NONE",
+      "controls": [
+        "B12-S2-RATE-OR-NONE"
+      ]
+    },
+    {
+      "criterion": "B12-S2-STALE-READ",
+      "controls": [
+        "B12-S2-STALE-READ"
+      ]
+    },
+    {
+      "criterion": "B12-S2-LOCKED-SNAPSHOT",
+      "controls": [
+        "B12-S2-LOCKED-SNAPSHOT"
+      ]
+    },
+    {
+      "criterion": "B12-S2-SPACE-ISOLATION",
+      "controls": [
+        "B12-S2-SPACE-ISOLATION"
+      ]
+    },
+    {
+      "criterion": "B12-S2-RETRY-TRIGGER",
+      "controls": [
+        "B12-S2-RETRY-TRIGGER"
+      ]
+    },
+    {
+      "criterion": "B12-S2-JOB-EVENTS",
+      "controls": [
+        "B12-S2-JOB-EVENTS"
+      ]
+    },
+    {
+      "criterion": "B12-S2-EMISSION-ENTRY",
+      "controls": [
+        "B12-S2-EMISSION-ENTRY"
+      ]
+    }
+  ],
+  "exemptions": [
+    {
+      "control": "B12-S1-CURRENCY-FRONTIER",
+      "kind": "shared",
+      "reason": "The B12/S1 proof in formal/b12-fx-rates-history links this control. This change adds only the start of the retry."
+    },
+    {
+      "control": "B12-S1-CURRENCY-ISOLATION",
+      "kind": "shared",
+      "reason": "The B12/S1 proof in formal/b12-fx-rates-history links this control. This change adds only the start of the retry."
+    },
+    {
+      "control": "B12-S1-SHORT-HISTORY",
+      "kind": "shared",
+      "reason": "The B12/S1 proof in formal/b12-fx-rates-history links this control. This change adds only the start of the retry."
+    },
+    {
+      "control": "B12-S1-DAY-COMMITS",
+      "kind": "shared",
+      "reason": "The B12/S1 proof in formal/b12-fx-rates-history links this control. This change adds only the start of the retry."
+    },
+    {
+      "control": "T31-FX-DAY",
+      "kind": "shared",
+      "reason": "The B12/S1 proof in formal/b12-fx-rates-history links this control for the day of a run."
+    },
+    {
+      "control": "B07-S4-BOUNDARY-MONEY",
+      "kind": "shared",
+      "reason": "The B07/S4 proof in formal/b07-derived-fingerprint links this control. This change does not touch its rule."
+    },
+    {
+      "control": "B07-S4-BOUNDARY-PURE",
+      "kind": "shared",
+      "reason": "The B07/S4 proof in formal/b07-derived-fingerprint links this control. This change does not touch its rule."
+    },
+    {
+      "control": "B07-S8-CROSS-CONTEXT-TREE",
+      "kind": "shared",
+      "reason": "The B07/S8 proof in formal/b07-invariants-seed links this control. This change adds only the entry services/emission.ts."
+    },
+    {
+      "control": "B07-S8-CROSS-CONTEXT-PLANTED",
+      "kind": "shared",
+      "reason": "The B07/S8 proof in formal/b07-invariants-seed links this control. This change adds only the entry services/emission.ts."
+    },
+    {
+      "control": "B07-S8-CROSS-CONTEXT-FORMS",
+      "kind": "shared",
+      "reason": "The B07/S8 proof in formal/b07-invariants-seed links this control. This change adds only the entry services/emission.ts."
+    },
+    {
+      "control": "B07-S8-CROSS-CONTEXT-MAP",
+      "kind": "shared",
+      "reason": "The B07/S8 proof in formal/b07-invariants-seed links this control. This change adds only the entry services/emission.ts."
+    }
+  ]
+}

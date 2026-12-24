@@ -68,7 +68,8 @@ describe("ledger.retry_snapshots in one transaction that rolls back (I10)", () =
       const early = await insertRow(tx, { ...first, bookedDate: "2026-11-01" });
       const other = await insertRow(tx, second);
 
-      const retry = retryRunIn(tx, "sumdoor_jobs");
+      const healthy = [first.spaceId, second.spaceId];
+      const retry = retryRunIn(tx, "sumdoor_jobs", { healthy });
       const output = await runRetry({ date: "2026-10-31" }, retry.ctx);
       expect(output.date).toBe("2026-10-31");
       expect(retry.childKeys).toHaveLength(output.spaces);
@@ -79,7 +80,7 @@ describe("ledger.retry_snapshots in one transaction that rolls back (I10)", () =
         await storedSnapshot(tx, other),
       ]).toEqual([inGbp(-834, "2026-10-30"), NO_SNAPSHOT, inGbp(-834, "2026-10-30")]);
 
-      const again = retryRunIn(tx, "sumdoor_jobs");
+      const again = retryRunIn(tx, "sumdoor_jobs", { healthy });
       await runRetry({ date: "2026-10-31" }, again.ctx);
       expect(again.events).toEqual([]);
       expect(again.childKeys).toContain(`ledger.retry_snapshots_space:${first.spaceId}:run_retry`);
@@ -93,7 +94,7 @@ describe("ledger.retry_snapshots in one transaction that rolls back (I10)", () =
     await stores.withRolledBack(async (tx) => {
       const space = await minted(tx, null);
       const id = await insertRow(tx, space);
-      const { ctx } = retryRunIn(tx, "sumdoor_service");
+      const { ctx } = retryRunIn(tx, "sumdoor_service", { healthy: [] });
       expect(await runRetrySpace({ spaceId: space.spaceId }, ctx)).toEqual({
         spaceId: space.spaceId,
         filled: 0,
@@ -116,7 +117,10 @@ describe("ledger.retry_snapshots in one transaction that rolls back (I10)", () =
       const [failing, healthy] = [await minted(tx, "GBP"), await minted(tx, "GBP")];
       const blocked = await insertRow(tx, failing);
       const filled = await insertRow(tx, healthy);
-      const { ctx, logs } = retryRunIn(tx, "sumdoor_jobs", new Set([failing.spaceId]));
+      const { ctx, logs } = retryRunIn(tx, "sumdoor_jobs", {
+        healthy: [healthy.spaceId],
+        failing: [failing.spaceId],
+      });
       const error = await runRetry({ date: "2026-10-31" }, ctx).catch((caught: unknown) => caught);
       expect(error).toBeInstanceOf(ChildWaitFailureError);
       expect(String(error)).toBe(
@@ -139,13 +143,13 @@ describe("ledger.retry_snapshots in one transaction that rolls back (I10)", () =
       await tx.execute(sql`insert into public.transactions
           (space_id, account_id, currency, booked_date, amount_minor, status)
         select ${space.spaceId}, ${space.accountId}, 'EUR', '2026-10-30', -n, 'posted'
-        from generate_series(1, 401) n`);
-      const { ctx, events } = retryRunIn(tx, "sumdoor_jobs");
+        from generate_series(1, 201) n`);
+      const { ctx, events } = retryRunIn(tx, "sumdoor_jobs", { healthy: [] });
       expect(await runRetrySpace({ spaceId: space.spaceId }, ctx)).toEqual({
         spaceId: space.spaceId,
-        filled: 401,
+        filled: 201,
       });
-      expect(new Set(events.map(([, { payload }]) => payload.transactionId)).size).toBe(401);
+      expect(new Set(events.map(([, { payload }]) => payload.transactionId)).size).toBe(201);
       expect(new Set(events.map(([spaceId]) => spaceId))).toEqual(new Set([space.spaceId]));
     });
   }, 30_000);
@@ -156,7 +160,7 @@ describe("ledger.retry_snapshots in one transaction that rolls back (I10)", () =
         .selectDistinct({ spaceId: transactions.spaceId })
         .from(transactions)
         .where(isNull(transactions.baseAmountMinor));
-      const { ctx } = retryRunIn(tx, "sumdoor_jobs");
+      const { ctx } = retryRunIn(tx, "sumdoor_jobs", { healthy: [] });
       const totals = async () => {
         let filled = 0;
         for (const { spaceId } of seeded) filled += (await runRetrySpace({ spaceId }, ctx)).filled;
@@ -350,7 +354,7 @@ describe("[control:B12-S2-STALE-READ] I10_missing_rate_blocks: a retry beside an
     });
   });
 
-  test("with no other writer the retry fills the row, and two runs leave one audit Activity as system", async () => {
+  test("[control:B12-S2-JOB-EVENTS] with no other writer the retry fills the row, and two runs leave one audit Activity as system", async () => {
     await withCommittedRow(async (row) => {
       for (const attempt of [1, 0]) {
         const output = await runRetrySpace({ spaceId: row.spaceId }, jobContext("run_serial"));

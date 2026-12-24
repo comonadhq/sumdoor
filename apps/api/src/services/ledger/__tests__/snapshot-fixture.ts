@@ -73,7 +73,7 @@ export type RetryRun = {
 export function retryRunIn(
   tx: Transaction,
   role: "sumdoor_jobs" | "sumdoor_service",
-  failingSpaces: ReadonlySet<string> = new Set(),
+  spaces: { readonly healthy: readonly string[]; readonly failing?: readonly string[] },
 ): RetryRun {
   const events: RetryRun["events"] = [];
   const childKeys: RetryRun["childKeys"] = [];
@@ -90,8 +90,8 @@ export function retryRunIn(
       const failedEntityIds: string[] = [];
       for (const { entityId, idempotencyKey } of children) {
         childKeys.push(idempotencyKey);
-        if (failingSpaces.has(entityId)) failedEntityIds.push(entityId);
-        else await runRetrySpace({ spaceId: entityId }, ctx);
+        if (spaces.failing?.includes(entityId)) failedEntityIds.push(entityId);
+        if (spaces.healthy.includes(entityId)) await runRetrySpace({ spaceId: entityId }, ctx);
       }
       return { outcomes: [], failedEntityIds };
     },

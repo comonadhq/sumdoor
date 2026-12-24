@@ -447,6 +447,14 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `formal/b12-fx-rates-history/spec-drift.json` links the implementation controls.
 > It uses structural equality and introduces no custom composition, functor, or monad.
 
+> **Note 2026-12-24, B12/S2 — The FX snapshot of a Transaction.**
+> Source: B12/S2, #341 and `formal/b12-fx-snapshot/contract.md`.
+> `snapshotAtEffectiveDate` maps a `DatedRate`, or none, and the amount, the currency and the Effective date of a row to an `FxSnapshot` without I/O effects.
+> `packages/ledger/src/fx/snapshot.test.ts` is its compiled typed witness.
+> The selected model is `formal/b12-fx-snapshot/FxSnapshot.tla` with `formal/b12-fx-snapshot/FxSnapshot.cfg`, checking `SnapshotMatchesRow`, `NoSnapshotWithoutRate`, and `LockKeepsSnapshot`.
+> `formal/b12-fx-snapshot/spec-drift.json` links the implementation controls.
+> It uses structural equality and introduces no custom composition, functor, or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -699,6 +707,13 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > They preserve `LoadReachesEachCurrency`, `WholeHistoryHasNoGap`, and `NoRateAfterItsDay`.
 > `formal/b12-fx-rates-history/FxRatesHistory.tla`, `formal/b12-fx-rates-history/FxRatesHistory.cfg`, and `formal/b12-fx-rates-history/spec-drift.json` record the finite correspondence and controls.
 > ADR 0012 D4 governs the rule, and ADR 0010 D4 governs the gate proof record.
+
+> **Note 2026-12-24, B12/S2 — The FX snapshot of a Transaction.**
+> Source: B12/S2, #341 and `formal/b12-fx-snapshot/contract.md`.
+> `absentSnapshotIds` corresponds to `ListAbsentRow`, `lockSnapshotInputs` to `LockRowAndRead`, `fillAbsentSnapshots` to `FillRow`, and `resnapshotTransactions` to `ChangeAndResnapshot`.
+> They preserve `SnapshotMatchesRow`, `NoSnapshotWithoutRate`, and `LockKeepsSnapshot`.
+> `formal/b12-fx-snapshot/FxSnapshot.tla`, `formal/b12-fx-snapshot/FxSnapshot.cfg`, and `formal/b12-fx-snapshot/spec-drift.json` record the finite correspondence and controls.
+> ADR 0012 D3 and D4 govern the rule, and ADR 0010 D4 governs the gate proof record.
 
 The candidate and input comparisons represent evidence drift.
 The before and after inventories represent the preservation duty of §D6.

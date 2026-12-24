@@ -504,7 +504,7 @@ describe("[control:B12-S2-RETRY-TRIGGER] fx.daily: the retry of blocked snapshot
         await storedSnapshot(store.tx, friday),
         await storedSnapshot(store.tx, saturday),
       ];
-      const retry = retryRunIn(store.tx, "sumdoor_jobs");
+      const retry = retryRunIn(store.tx, "sumdoor_jobs", { healthy: [spaceId] });
       const runWithRetry = (date: string) =>
         runFxDaily(
           { date },
