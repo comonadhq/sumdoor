@@ -21,5 +21,11 @@
     { "criterion": "MCP-confirm", "controls": ["MCP-confirm"] },
     { "criterion": "MCP-limits", "controls": ["MCP-limits"] }
   ],
-  "exemptions": []
+  "exemptions": [
+    {
+      "control": "T31-MCP-DAY",
+      "kind": "shared",
+      "reason": "The T31 proof in formal/t31-today-clock links this control for the day of the MCP instructions."
+    }
+  ]
 }
