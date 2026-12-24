@@ -64,9 +64,11 @@ function impurities(source: string): readonly string[] {
   return found;
 }
 
-const SOURCES = [...new Bun.Glob("**/*.ts").scanSync(import.meta.dir)]
-  .filter((file) => !file.endsWith(".test.ts"))
-  .sort();
+const MODULES = new Bun.Glob("**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}");
+const TEST_FILE = /\.test\.[cm]?[jt]sx?$/;
+const isSource = (file: string) => MODULES.match(file) && !TEST_FILE.test(file);
+
+const SOURCES = [...MODULES.scanSync(import.meta.dir)].filter(isSource).sort();
 
 describe("[control:B10-S3-PURITY] packages/categories is pure", () => {
   test("reads every source file", () => {
@@ -79,6 +81,14 @@ describe("[control:B10-S3-PURITY] packages/categories is pure", () => {
       "tree.ts",
     ]);
   });
+
+  test.each(["ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs"])(
+    "a .%s module is a source file, and its test is not",
+    (extension) => {
+      expect(isSource(`rules/module.${extension}`)).toBe(true);
+      expect(isSource(`rules/module.test.${extension}`)).toBe(false);
+    },
+  );
 
   test.each(SOURCES)("%s has no I/O, clock, environment or randomness", (file) => {
     expect(impurities(readFileSync(join(import.meta.dir, file), "utf8"))).toEqual([]);
