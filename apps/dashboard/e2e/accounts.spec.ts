@@ -531,14 +531,18 @@ test.describe("accounts", { tag: "@lane:a" }, () => {
     await signInWithLink(stack, page, mintedUser.email);
     await page.route(/\/trpc\/accounts\.valuations\?/, (route) =>
       route.fulfill({
-        status: 500,
+        status: 503,
         headers: { "access-control-allow-origin": stack.dashboard.origin },
         json: {
           error: {
             json: {
-              message: "Internal error",
+              message: "Service unavailable",
               code: -32603,
-              data: { code: "INTERNAL", requestId: "request-of-the-test", httpStatus: 500 },
+              data: {
+                code: "SERVICE_UNAVAILABLE",
+                requestId: "request-of-the-test",
+                httpStatus: 503,
+              },
             },
           },
         },
