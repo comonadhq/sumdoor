@@ -7,7 +7,8 @@ import { requestId } from "hono/request-id";
 import { routePath } from "hono/route";
 import type { Logger } from "pino";
 
-import { refusal, refusalOfThrown } from "./api/errors";
+import { CONFIRM_TOKEN_HEADER } from "./api/confirm";
+import { confirmRequiredOf, refusal, refusalOfThrown } from "./api/errors";
 import { buildRegistry } from "./api/registry";
 import { createPrincipalResolver, jwksFrom } from "./api/resolve-principal";
 import { apiCors } from "./cors";
@@ -85,6 +86,7 @@ export function createApp(deps: {
     jwks: jwksFrom(env),
     ...(deps.cacheTtlMs !== undefined ? { cacheTtlMs: deps.cacheTtlMs } : {}),
   });
+  const encryptionKey = env.SUMDOOR_ENCRYPTION_KEY;
   const apiUrl = env.SUMDOOR_API_URL?.trim();
   const serverUrl = apiUrl === undefined || apiUrl === "" ? DEFAULT_API_URL : apiUrl;
   const rawAppUrl = env.SUMDOOR_APP_URL?.trim();
@@ -100,6 +102,8 @@ export function createApp(deps: {
         type: c.req.method,
         principalKind: c.get("principal")?.kind ?? null,
       });
+      const required = confirmRequiredOf(error);
+      if (required !== null) c.header(CONFIRM_TOKEN_HEADER, required.confirmToken);
       return c.json(body, status);
     })
     .notFound((c) => {
@@ -112,7 +116,7 @@ export function createApp(deps: {
     .route("/", createHealthRouter({ database, env, fetchImpl: deps.fetchImpl }))
     .route("/", wellKnownRouter({ serverUrl, appUrl }))
     .route("/", oauthRouter({ database, resolve, evict, serverUrl, appUrl, env }))
-    .route("/", restRouter({ database, router, doors, resolve, serverUrl }))
+    .route("/", restRouter({ database, router, doors, resolve, serverUrl, encryptionKey }))
     .route(
       "/",
       mcpRouter({ database, router, doors, resolve, serverUrl, appUrl, env, onToolCalled }),
@@ -133,6 +137,7 @@ export function createApp(deps: {
             principal: c.get("principal"),
             request: c.req.raw,
             internalApiKey: env.INTERNAL_API_KEY,
+            encryptionKey,
             evictCredential: evict,
           }),
       }),

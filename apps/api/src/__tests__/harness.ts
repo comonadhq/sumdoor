@@ -209,6 +209,7 @@ export function contextFor(
     principal,
     requestId: "test-request",
     entryDoor: "trpc",
+    encryptionKey: undefined,
     evictCredential,
     ...internal,
   };

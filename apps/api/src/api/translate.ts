@@ -1,6 +1,7 @@
 import type { Scope } from "@sumdoor/permissions/scopes";
 import { z } from "zod";
 
+import { CONFIRM_TOKEN_HEADER } from "./confirm";
 import { pathParamsOf } from "./meta";
 import type { Door } from "./registry";
 
@@ -154,7 +155,8 @@ function placedSchemaOf(schema: z.ZodType, io: "input" | "output", owner: string
 
 type Parameter = {
   readonly name: string;
-  readonly in: "path" | "query";
+  readonly in: "path" | "query" | "header";
+  readonly description?: string;
   readonly required: boolean;
   readonly style?: "form";
   readonly explode?: boolean;
@@ -189,12 +191,13 @@ export type OpenApiDocument = {
 const ERROR_RESPONSE = { $ref: "#/components/responses/Error" };
 
 // Source: ADR 0006 D7, the rows that this API answers today. Only a mutation answers 409.
-const errorResponsesOf = (type: Door["type"]) => ({
+const errorResponsesOf = ({ type, mcp }: Door) => ({
   "400": ERROR_RESPONSE,
   "401": ERROR_RESPONSE,
   "403": ERROR_RESPONSE,
   "404": ERROR_RESPONSE,
   ...(type === "mutation" ? { "409": ERROR_RESPONSE } : {}),
+  ...(mcp?.confirm === true ? { "412": { $ref: "#/components/responses/ConfirmRequired" } } : {}),
   "429": { $ref: "#/components/responses/RateLimited" },
   "500": ERROR_RESPONSE,
 });
@@ -227,6 +230,17 @@ const COMPONENTS = {
   },
   responses: {
     Error: { description: "The error body of every Door.", content: ERROR_BODY },
+    ConfirmRequired: {
+      description:
+        "Nothing happened. The reason states the effect. Send the same request again with the token to do it.",
+      headers: {
+        [CONFIRM_TOKEN_HEADER]: {
+          description: "The Confirm token of this request. It expires after 10 minutes.",
+          schema: { type: "string" },
+        },
+      },
+      content: ERROR_BODY,
+    },
     RateLimited: {
       description: "The caller sent more requests than the window admits.",
       headers: {
@@ -239,6 +253,14 @@ const COMPONENTS = {
     },
   },
 };
+
+const CONFIRM_TOKEN_PARAMETER = {
+  name: CONFIRM_TOKEN_HEADER,
+  in: "header",
+  required: false,
+  description: "The Confirm token that the first call answered with status 412.",
+  schema: { type: "string" },
+} as const satisfies Parameter;
 
 function queryParameter(door: Door, name: string, schema: unknown, required: boolean): Parameter {
   const field = withoutWrappers(door.input?.shape[name]);
@@ -273,6 +295,7 @@ function operationOf(door: Door): {
     ...(inQuery
       ? fields.map((name) => queryParameter(door, name, properties[name], required.has(name)))
       : []),
+    ...(door.mcp?.confirm === true ? [CONFIRM_TOKEN_PARAMETER] : []),
   ];
   const bodyRequired = fields.filter((name) => required.has(name));
   const bodySchema = {
@@ -298,7 +321,7 @@ function operationOf(door: Door): {
         description: door.rest.summary,
         content: { "application/json": { schema: output?.schema ?? {} } },
       },
-      ...errorResponsesOf(door.type),
+      ...errorResponsesOf(door),
     },
   };
   return { operation, schemas: { ...placedInput?.schemas, ...output?.schemas } };

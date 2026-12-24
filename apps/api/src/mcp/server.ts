@@ -9,6 +9,7 @@ import {
 } from "@sumdoor/mcp";
 import { callTRPCProcedure } from "@trpc/server";
 
+import { confirmRequiredOf } from "../api/errors";
 import type { Door } from "../api/registry";
 import type { SpacePrincipal } from "../api/resolve-principal";
 import { mcpDescriptors } from "../api/translate";
@@ -19,7 +20,6 @@ import {
 import { createContext } from "../trpc/context";
 import type { LadderRouter } from "../trpc/init";
 import { translateMcpError } from "./error-translation";
-import { checkDestructiveConfirmation } from "./guard";
 import { sanitizeOutput, truncateListResponse } from "./limits";
 
 export type McpInstructionsContext = {
@@ -137,17 +137,7 @@ export function createApiMcpRuntime(deps: {
         if (door === undefined) {
           throw new Error(`missing door ${descriptor.operationId}`);
         }
-        const confirmed = checkDestructiveConfirmation({
-          descriptor,
-          principal: binding.principal,
-          args,
-          encryptionKey: deps.encryptionKey,
-          now: now().getTime(),
-        });
-        if (!confirmed.proceed) return confirmed.result;
-
-        const rawInput = door.input === null ? undefined : confirmed.args;
-        const output = await callTRPCProcedure({
+        const call = callTRPCProcedure({
           router: deps.router,
           path: door.path,
           type: door.type,
@@ -158,11 +148,28 @@ export function createApiMcpRuntime(deps: {
             principal: binding.principal,
             request: request ?? new Request("https://api.sumdoor.com/mcp", { method: "POST" }),
             internalApiKey: undefined,
+            encryptionKey: deps.encryptionKey,
           }),
-          getRawInput: async () => rawInput,
+          getRawInput: async () => (door.input === null ? undefined : args),
           signal: request?.signal,
           batchIndex: 0,
         });
+        let output: unknown;
+        try {
+          output = await call;
+        } catch (error) {
+          const required = confirmRequiredOf(error);
+          if (required === null) throw error;
+          const { reason: effect, ...token } = required;
+          return {
+            content: [
+              {
+                type: "text",
+                text: JSON.stringify({ confirmationRequired: true, effect, ...token }),
+              },
+            ],
+          };
+        }
         const sanitized = sanitizeOutput(output ?? null, door.output);
         const bounded = truncateListResponse(sanitized);
         return {

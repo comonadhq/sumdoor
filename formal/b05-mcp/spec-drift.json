@@ -8,7 +8,7 @@
     "apps/api/src/mcp/annotations.test.ts",
     "apps/api/src/mcp/tools.snapshot.test.ts",
     "apps/api/src/mcp/filter.test.ts",
-    "apps/api/src/mcp/confirm.test.ts",
+    "apps/api/src/api/confirm.test.ts",
     "apps/api/src/mcp/limits.test.ts"
   ],
   "links": [

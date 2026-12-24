@@ -1,13 +1,13 @@
 import { createHash, createHmac, hkdfSync, timingSafeEqual } from "node:crypto";
 
-import type { McpDescriptor, McpToolResult } from "@sumdoor/mcp";
 import { z } from "zod";
 
-import { doorError } from "../api/errors";
-import type { SpacePrincipal } from "../api/resolve-principal";
+import { doorError } from "./errors";
+import type { SpacePrincipal } from "./resolve-principal";
 
 // Source: ADR 0006 D6 and ADR 0011 D5.
 export const CONFIRM_TOKEN_TTL_MS = 10 * 60 * 1000;
+export const CONFIRM_TOKEN_HEADER = "Sumdoor-Confirm-Token";
 const CONFIRM_PREFIX = "sumdoor_cfm_";
 const HKDF_INFO = Buffer.from("sumdoor/confirm", "utf8");
 const HKDF_SALT = Buffer.alloc(32);
@@ -39,19 +39,12 @@ function canonicalValue(value: unknown): unknown {
   return value;
 }
 
-export function stripConfirmToken(
-  args: Readonly<Record<string, unknown>>,
-): Record<string, unknown> {
-  const { confirmToken: _ignored, ...rest } = args;
-  return rest;
-}
-
-export function hashConfirmInput(args: Readonly<Record<string, unknown>>): string {
-  const canonical = JSON.stringify(canonicalValue(stripConfirmToken(args)));
+function hashConfirmInput(input: unknown): string {
+  const canonical = JSON.stringify(canonicalValue(input)) ?? "";
   return createHash("sha256").update(canonical).digest("hex");
 }
 
-export function principalConfirmId(principal: SpacePrincipal): string {
+function principalConfirmId(principal: SpacePrincipal): string {
   switch (principal.kind) {
     case "user":
       return `user:${principal.userId}:${principal.spaceId}`;
@@ -70,7 +63,7 @@ export function mintConfirmToken(params: {
   readonly encryptionKey: string;
   readonly procedure: string;
   readonly principal: SpacePrincipal;
-  readonly input: Readonly<Record<string, unknown>>;
+  readonly input: unknown;
   readonly now?: number;
 }): { readonly confirmToken: string; readonly expiresAt: string } {
   const now = params.now ?? Date.now();
@@ -95,7 +88,7 @@ export function verifyConfirmToken(params: {
   readonly encryptionKey: string;
   readonly procedure: string;
   readonly principal: SpacePrincipal;
-  readonly input: Readonly<Record<string, unknown>>;
+  readonly input: unknown;
   readonly now?: number;
 }): boolean {
   if (!params.token.startsWith(CONFIRM_PREFIX)) return false;
@@ -128,54 +121,50 @@ export function verifyConfirmToken(params: {
   return parsed.data.h === hashConfirmInput(params.input);
 }
 
-export function checkDestructiveConfirmation(params: {
-  readonly descriptor: McpDescriptor;
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+export function splitConfirmToken(rawInput: unknown): {
+  readonly token: string | null;
+  readonly input: unknown;
+} {
+  if (!isRecord(rawInput)) return { token: null, input: rawInput };
+  const { confirmToken, ...input } = rawInput;
+  return { token: typeof confirmToken === "string" ? confirmToken : null, input };
+}
+
+export type Confirmation = {
+  readonly confirm: (effect: string) => void;
+  readonly requireSettled: () => void;
+};
+
+export function openConfirmation(call: {
+  readonly procedure: string;
   readonly principal: SpacePrincipal;
-  readonly args: Readonly<Record<string, unknown>>;
   readonly encryptionKey: string | undefined;
-  readonly now?: number;
-}):
-  | { readonly proceed: true; readonly args: Record<string, unknown> }
-  | { readonly proceed: false; readonly result: McpToolResult } {
-  if (!params.descriptor.confirm) {
-    return { proceed: true, args: { ...params.args } };
-  }
-  const key = params.encryptionKey?.trim() ?? "";
-  if (key === "") {
-    throw doorError({ code: "INTERNAL" });
-  }
-  const rawToken = params.args.confirmToken;
-  if (
-    typeof rawToken === "string" &&
-    verifyConfirmToken({
-      token: rawToken,
-      encryptionKey: key,
-      procedure: params.descriptor.operationId,
-      principal: params.principal,
-      input: params.args,
-      now: params.now,
-    })
-  ) {
-    return { proceed: true, args: stripConfirmToken(params.args) };
-  }
-  const { confirmToken, expiresAt } = mintConfirmToken({
-    encryptionKey: key,
-    procedure: params.descriptor.operationId,
-    principal: params.principal,
-    input: params.args,
-    now: params.now,
-  });
-  const payload = {
-    confirmationRequired: true,
-    code: "CONFIRM_REQUIRED",
-    effect: `${params.descriptor.title}: replay with confirmToken to execute.`,
-    confirmToken,
-    expiresAt,
-  };
+  readonly token: string | null;
+  readonly input: unknown;
+}): Confirmation {
+  let settled = false;
   return {
-    proceed: false,
-    result: {
-      content: [{ type: "text", text: JSON.stringify(payload) }],
+    confirm: (effect) => {
+      const bound = { ...call, encryptionKey: call.encryptionKey ?? "" };
+      if (call.token === null || !verifyConfirmToken({ ...bound, token: call.token })) {
+        throw doorError({ code: "CONFIRM_REQUIRED", reason: effect, ...mintConfirmToken(bound) });
+      }
+      settled = true;
     },
+    requireSettled: () => {
+      if (!settled) throw new Error(`${call.procedure}: a confirm Door ran and asked for no token`);
+    },
+  };
+}
+
+export function noConfirmation(procedure: string): Confirmation {
+  return {
+    confirm: () => {
+      throw new Error(`${procedure}: its .meta declares no confirm`);
+    },
+    requireSettled: () => {},
   };
 }
