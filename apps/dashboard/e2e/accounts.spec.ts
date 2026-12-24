@@ -35,6 +35,12 @@ async function choose(page: Page, field: Locator, option: string | RegExp) {
   await page.getByRole("option", { name: option }).click();
 }
 
+const factOf = (sheet: Locator, term: string) =>
+  sheet
+    .locator("dl > div")
+    .filter({ has: sheet.page().getByRole("term").filter({ hasText: term }) })
+    .getByRole("definition");
+
 const rowOf = (page: Page, name: string) =>
   page.locator('[data-slot="data-table-row"]').filter({ hasText: name });
 
@@ -160,9 +166,13 @@ test.describe("accounts", { tag: "@lane:a" }, () => {
     await signInWithLink(stack, page, mintedUser.email);
     await page.goto(`/accounts?sheet=account&id=${id}`);
     const sheet = sheetOf(page);
-    await expect(sheet.getByRole("definition").filter({ hasText: /^GBP$/ })).toBeVisible();
-    await expect(sheet.getByRole("definition").filter({ hasText: /^Yes$/ })).toBeVisible();
-    await expect(sheet.getByRole("combobox", { name: "Currency" })).toHaveCount(0);
+    await expect(factOf(sheet, "Currency")).toHaveText("GBP");
+    await expect(factOf(sheet, "Kept by hand")).toHaveText("Yes");
+    await expect(factOf(sheet, "History complete from")).toHaveText("1 May 2026");
+    await expect(sheet.getByRole("switch")).toHaveCount(1);
+    await expect(sheet.getByRole("switch", { name: "In use" })).toBeChecked();
+    await expect(sheet.getByRole("combobox")).toHaveCount(4);
+    await expect(sheet.getByRole("combobox", { name: /Currency|Kept by hand/ })).toHaveCount(0);
     await expect(sheet.getByText(/institution/i)).toHaveCount(0);
 
     const form = sheet.locator('[data-slot="valuation-form"]');
@@ -176,6 +186,10 @@ test.describe("accounts", { tag: "@lane:a" }, () => {
     await expect(form.locator('[data-slot="history-start"]')).toHaveText(
       "History counts as complete from 30 Apr 2026. This start never moves later.",
     );
+    await date.fill("2026-05-01");
+    await expect(form.locator('[data-slot="history-start"]')).toHaveCount(0);
+    await date.fill("2026-04-30");
+    await expect(form.locator('[data-slot="history-start"]')).toBeVisible();
     const amount = form.getByLabel("Balance at the end of the day (GBP)");
     await amount.fill("12,3");
     await form.getByRole("button", { name: "Save Valuation" }).click();
@@ -195,6 +209,7 @@ test.describe("accounts", { tag: "@lane:a" }, () => {
     await expect(list).toContainText("30 Apr 2026");
     await expect(list).toContainText("£1,250.75");
     await expect(list).toContainText("From the statement");
+    await expect(factOf(sheet, "History complete from")).toHaveText("30 Apr 2026");
     await expect(sheet.getByRole("switch", { name: "In use" })).not.toBeChecked();
     await page.goto("/accounts");
     await expect(rowOf(page, "Savings")).toContainText("Not in use");
@@ -213,6 +228,8 @@ test.describe("accounts", { tag: "@lane:a" }, () => {
     await signInWithLink(stack, page, mintedUser.email);
     await page.goto(`/accounts?sheet=account&id=${id}`);
     const sheet = sheetOf(page);
+    await expect(factOf(sheet, "Kept by hand")).toHaveText("No");
+    await expect(sheet.getByRole("switch", { name: "Kept by hand" })).toHaveCount(0);
     await sheet.getByLabel("Name", { exact: true }).fill("Renamed");
     await choose(page, sheet.getByRole("combobox", { name: "Wallet" }), "New Wallet");
     await sheet.getByLabel("Name of the new Wallet").fill("Daily");
@@ -276,18 +293,39 @@ test.describe("accounts", { tag: "@lane:a" }, () => {
     addAccount(mintedUser.id, { name: "Everyday", currentMinor: 100 });
     await signInWithLink(stack, page, mintedUser.email);
     const requested: string[] = [];
+    const scripts = new Map<string, Promise<string>>();
     page.on("request", (request) => requested.push(new URL(request.url()).pathname));
+    page.on("response", (response) => {
+      if (response.request().resourceType() === "script") {
+        scripts.set(response.url(), response.text());
+      }
+    });
+    const sheetsLoaded = async () => {
+      const sources = await Promise.all(scripts.values());
+      return ["add-data-sheet", "account-sheet", "account-create-sheet"].filter((slot) =>
+        sources.some((source) => source.includes(`"data-slot":"${slot}"`)),
+      );
+    };
     await page.goto("/accounts");
     await expect(rowOf(page, "Everyday")).toContainText("£1.00");
     await page.waitForLoadState("networkidle");
     expect(requested).toContain("/accounts");
     expect(requested.filter((path) => path.includes("/trpc/"))).toEqual([]);
 
-    const scripts = () => new Set(requested.filter((path) => path.endsWith(".js"))).size;
-    const beforeOpening = scripts();
+    expect(await sheetsLoaded()).toEqual(["add-data-sheet"]);
     await page.getByTestId("account-open").click();
     await expect(page.locator('[data-slot="account-sheet"]')).toBeVisible();
-    expect(scripts()).toBeGreaterThan(beforeOpening);
+    expect(await sheetsLoaded()).toEqual(["add-data-sheet", "account-sheet"]);
+    await page.keyboard.press("Escape");
+    await expect(sheetOf(page)).toHaveCount(0);
+    await page.getByRole("button", { name: "Add your data" }).click();
+    await sheetOf(page).getByRole("button", { name: "Add an account by hand" }).click();
+    await expect(page.locator('[data-slot="account-create-sheet"]')).toBeVisible();
+    expect(await sheetsLoaded()).toEqual([
+      "add-data-sheet",
+      "account-sheet",
+      "account-create-sheet",
+    ]);
   });
 
   test("Escape closes the Account sheet and gives the focus back to the row that opened it", async ({
