@@ -70,6 +70,10 @@ export const REFUSED_SDK_NAMES: ReadonlyMap<string, string> = new Map([
   ["uploadSkill", "uses the Files API (DZ-81)"],
 ]);
 
+const AGENT_NAMES: ReadonlySet<string> = new Set(["Agent", "Experimental_Agent", "ToolLoopAgent"]);
+
+const AGENT_METHODS: ReadonlySet<string> = new Set(["generate", "stream"]);
+
 const CHANGES_OPTIONS = "can change the options of a call outside @sumdoor/llm/gateway (DS-179)";
 
 export const SEAM_ONLY_SDK_NAMES: ReadonlySet<string> = new Set([
@@ -210,6 +214,21 @@ function importBindings(path: string, program: unknown): Bindings {
   return { sdkNames, sdkNamespaces, seamNames, anthropicNames };
 }
 
+function canCallAgent(text: string, statements: unknown): boolean {
+  return (
+    /\bproviderOptions\b/.test(text) ||
+    nodes(statements)
+      .filter(
+        ({ type, source }) => type === "ImportDeclaration" && matches(textOf(source) ?? "", "ai"),
+      )
+      .flatMap(({ specifiers }) => nodes(specifiers))
+      .some(({ imported }) => {
+        const name = nameOf(imported) ?? textOf(imported);
+        return name === null || AGENT_NAMES.has(name);
+      })
+  );
+}
+
 function isSeamCall(value: unknown, { seamNames }: Bindings): boolean {
   const node = unwrap(value);
   return node?.type === "CallExpression" && seamNames.has(nameOf(node.callee) ?? "");
@@ -304,6 +323,14 @@ function optionsKeepSeamGateway(
 function callTakesSeamGateway(call: AstNode, bindings: Bindings): boolean {
   const options = unwrap(nodes(call.arguments)[0]);
   const rules: OptionRules = { initial: false, spreadable: new Set() };
+  return options?.type === "ObjectExpression" && optionsKeepSeamGateway(options, rules, bindings);
+}
+
+function agentCallKeepsSeamGateway(call: AstNode, bindings: Bindings): boolean {
+  const [first] = nodes(call.arguments);
+  if (first === undefined) return true;
+  const options = unwrap(first);
+  const rules: OptionRules = { initial: true, spreadable: new Set() };
   return options?.type === "ObjectExpression" && optionsKeepSeamGateway(options, rules, bindings);
 }
 
@@ -425,6 +452,7 @@ function codeFindings({ path, text }: Source) {
     return { calls: [], findings: [{ at: 0, message: "does not parse, so no call is checked" }] };
   }
   const bindings = importBindings(path, parsed.program);
+  const callsAgent = canCallAgent(text, parsed.program.body);
   const calls: number[] = [];
   const findings: Finding[] = [];
   const readName = (name: string, node: AstNode, call: AstNode | null) => {
@@ -444,6 +472,13 @@ function codeFindings({ path, text }: Source) {
       const member = keyOf(node, "property");
       if (call !== null && (member === "doGenerate" || member === "doStream")) {
         findings.push({ at: node.start, message: `${member} skips gatewayOptions() (DS-179)` });
+      }
+      const isAgentCall = callsAgent && member !== null && AGENT_METHODS.has(member);
+      if (call !== null && isAgentCall && !agentCallKeepsSeamGateway(call, bindings)) {
+        findings.push({
+          at: node.start,
+          message: `${member} takes options that can drop the gateway key of its agent (DS-179)`,
+        });
       }
       if (bindings.sdkNamespaces.has(nameOf(node.object) ?? "")) {
         if (member !== null) readName(member, node, call);

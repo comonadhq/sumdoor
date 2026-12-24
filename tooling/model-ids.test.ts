@@ -398,6 +398,57 @@ describe("generate, stream and agent calls (DS-179)", () => {
     expect(problemsOf(`${AGENT}${agent}`)).toEqual([refused(3, "ToolLoopAgent")]);
   });
 
+  const agentCallRefused = (line: number, name: string) =>
+    `${line}: ${name} takes options that can drop the gateway key of its agent (DS-179)`;
+
+  test.each([
+    ["a prompt alone", "agent.generate({ prompt });"],
+    ["messages and a signal", "agent.stream({ messages, abortSignal: signal });"],
+    ["the seam's options", "agent.stream({ prompt, providerOptions: gatewayOptions() });"],
+    ["no argument", "file.stream();"],
+  ])("accepts an agent call with %s", (_, code) => {
+    expect(problemsOf(`${AGENT}${code}\n`)).toEqual([]);
+  });
+
+  test.each([
+    ["generate", "a variable for providerOptions", "agent.generate({ prompt, providerOptions });"],
+    [
+      "stream",
+      "options of another provider only",
+      "agent.stream({ prompt, providerOptions: { anthropic: {} } });",
+    ],
+    ["generate", "a variable for all options", "agent.generate(options);"],
+    ["stream", "a spread", "agent.stream({ prompt, ...overrides });"],
+    ["stream", "a computed key", "agent.stream({ prompt, [name]: {} });"],
+    ["generate", "a quoted method name", 'agent["generate"]({ prompt, providerOptions });'],
+    ["generate", "an optional call", "this.agent?.generate({ prompt, providerOptions });"],
+    [
+      "generate",
+      "a call on the new agent itself",
+      "new ToolLoopAgent({ model, providerOptions: gatewayOptions() }).generate(options);",
+    ],
+  ])("[control:T33-GATE-AGENT-CALLS] refuses %s with %s", (name, _, code) => {
+    expect(problemsOf(`${AGENT}${code}\n`)).toEqual([agentCallRefused(3, name)]);
+  });
+
+  test.each([
+    [
+      "an agent that another file builds",
+      'import { agent } from "./agent";\nagent.stream({ prompt, providerOptions });\n',
+    ],
+    [
+      "an agent that comes in as a parameter",
+      'import type { Agent } from "ai";\nexport const run = (agent: Agent) => agent.stream(options);\n',
+    ],
+    ["an agent of the namespace", 'import * as sdk from "ai";\nagent.stream(options);\n'],
+  ])("refuses the same call on %s", (_, code) => {
+    expect(problemsOf(code)).toEqual([agentCallRefused(2, "stream")]);
+  });
+
+  test("leaves alone a stream method in a file that holds no agent", () => {
+    expect(problemsOf('import { generateId } from "ai";\narchive.stream(options);\n')).toEqual([]);
+  });
+
   test("refuses a gatewayOptions() that is not the seam's", () => {
     const local = 'import { gatewayOptions } from "./options";\n';
     expect(

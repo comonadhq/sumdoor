@@ -321,7 +321,8 @@
     "omitted": [
       "The model holds no golden. fake.test.ts proves the replay and the no_golden refusal.",
       "The model holds one request. The retries of the SDK repeat the same request with the same options.",
-      "The gate does not evaluate a model id that code joins from parts."
+      "The gate does not evaluate a model id that code joins from parts.",
+      "The gate reads one file at a time. It does not see agent options that come through a variable into a file with no agent import and no providerOptions."
     ]
   },
   "model": {
