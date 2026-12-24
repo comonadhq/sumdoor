@@ -19,6 +19,7 @@ import {
   undoCategoryCreated,
   undoCategoryDeleted,
   undoCategoryUpdated,
+  updateCategory,
 } from "../categories";
 
 const database = openDatabase();
@@ -334,4 +335,80 @@ test("a delete and a new child at the same time never leave a child without its 
   expect(removal.ok ? refusalOf(child).code : refusalOf(removal).reason).toBe(
     removal.ok ? "BAD_REQUEST" : "category_in_use",
   );
+});
+
+describe("two writes of one tree at the same time never deadlock", () => {
+  const NO_PARENT = {
+    code: "BAD_REQUEST",
+    reason: "parentId: no Category that this one can go under has this id",
+  } as const;
+  const write = (verb: string, input: Readonly<Record<string, unknown>>) =>
+    doors.call("trpc", { bearer: who.jwt, procedure: `categories.${verb}`, input });
+  const madeUnder = async (name: string, parentId: string | null = null) =>
+    (await create({ name: `${name} ${crypto.randomUUID()}`, parentId })).made.id;
+
+  const untilOneWaits = async () => {
+    for (let attempt = 0; attempt < 200; attempt += 1) {
+      const [row] = await database.execute(
+        sql`select exists (select 1 from pg_locks where not granted) as waits`,
+      );
+      if (row?.waits === true) return;
+      await Bun.sleep(10);
+    }
+    throw new Error("no transaction waits for a lock");
+  };
+
+  async function moveWhile<T>(
+    id: string,
+    move: { readonly parentId: string; readonly name?: string },
+    start: () => Promise<T>,
+  ) {
+    const { moved, other } = await asUser(async (db) => {
+      await updateCategory(db, who.spaceId, id, { icon: "leaf" });
+      const started = start();
+      await untilOneWaits();
+      return { moved: await updateCategory(db, who.spaceId, id, move), other: { started } };
+    });
+    return { moved, other: await other.started };
+  }
+
+  test("of two opposite moves the first is kept, and the second answers the 400 of a cycle", async () => {
+    const [left, right] = [await madeUnder("Left"), await madeUnder("Right")];
+    const { moved, other } = await moveWhile(left, { parentId: right }, () =>
+      write("update", { id: right, parentId: left }),
+    );
+    expect(moved).toMatchObject({ ok: true, category: { id: left, parentId: right } });
+    expect(refusalOf(other)).toEqual(NO_PARENT);
+  });
+
+  test("a delete of a parent waits for the move of one child under another, and is refused", async () => {
+    const parent = await madeUnder("Parent");
+    const [child, sibling] = [await madeUnder("Child", parent), await madeUnder("Sibling", parent)];
+    const { moved, other } = await moveWhile(child, { parentId: sibling }, () =>
+      write("delete", { id: parent }),
+    );
+    expect(moved).toMatchObject({ ok: true, category: { id: child, parentId: sibling } });
+    expect(refusalOf(other)).toEqual({ code: "CONFLICT", reason: "category_in_use" });
+  });
+
+  test("the undo of a move waits for the opposite move, and is then stale", async () => {
+    const right = await madeUnder("Right");
+    const left = await madeUnder("Left", right);
+    const { activities } = await run("update", { id: left, parentId: null });
+    const { moved, other } = await moveWhile(right, { parentId: left }, () =>
+      asUser((db) => undoCategoryUpdated(db, who.spaceId, activities[0]?.undo)),
+    );
+    expect(moved).toMatchObject({ ok: true, category: { id: right, parentId: left } });
+    expect(other).toEqual(STALE);
+  });
+
+  test("a create waits for the move of an ancestor under its parent with its name, and is kept", async () => {
+    const ancestor = await madeUnder("Ancestor");
+    const parentId = await madeUnder("Parent", ancestor);
+    const { moved, other } = await moveWhile(ancestor, { parentId, name: "Same" }, () =>
+      write("create", { name: "Same", parentId }),
+    );
+    expect(moved).toEqual({ ok: false, refusal: NO_PARENT });
+    expect(CATEGORY.parse(dataOf(other)).parentId).toBe(parentId);
+  });
 });

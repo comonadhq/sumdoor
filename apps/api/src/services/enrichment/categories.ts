@@ -241,7 +241,13 @@ export async function spaceOfCategory(
 
 type OwnRow = CategoryRow & { readonly name: string };
 
+async function lockCategoryTree(db: Db, spaceId: string): Promise<void> {
+  const key = `categories:${spaceId}`;
+  await db.execute(sql`select pg_advisory_xact_lock(hashtextextended(${key}, 0))`);
+}
+
 async function lockCategory(db: Db, spaceId: string, id: string): Promise<OwnRow | null> {
+  await lockCategoryTree(db, spaceId);
   const [row] = await db
     .select(CATEGORY_COLUMNS)
     .from(categories)
@@ -258,6 +264,7 @@ async function insertCategory(
   id: string,
   { slug, ...values }: StoredValues & { readonly slug: string | null },
 ): Promise<CategoryWritten> {
+  await lockCategoryTree(db, spaceId);
   const refusal = await refusalIn(
     db,
     (savepoint) =>
