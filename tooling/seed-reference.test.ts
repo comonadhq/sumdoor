@@ -118,16 +118,13 @@ describe("the committed seed files", () => {
     const added = (file: string, record: string) =>
       `${input.texts.get(file) ?? ""}\n${record}\n  verified: false\n  note: "No source read yet."\n`;
     const texts = new Map(input.texts)
-      .set("account_wrappers.yaml", added("account_wrappers.yaml", "- code: ie.prsa"))
-      .set("tax_rules.yaml", added("tax_rules.yaml", "- code: ie.prsa\n  kind: allowance"));
+      .set("account_wrappers.yaml", added("account_wrappers.yaml", "- code: ie.zz"))
+      .set("tax_rules.yaml", added("tax_rules.yaml", "- code: ie.zz\n  kind: allowance"));
     const generated = generate({ ...input, texts });
     expect(generated).toMatchObject({ ok: true, files: committed.files });
-    expect(generated.ok ? generated.skipped : []).toEqual([
-      "categories.yaml: comunidad",
-      "account_wrappers.yaml: ie.prsa",
-      "tax_rules.yaml: gb.jisa",
-      "tax_rules.yaml: ie.prsa",
-    ]);
+    expect(generated.ok ? [...generated.skipped].sort() : []).toEqual(
+      [...committed.skipped, "account_wrappers.yaml: ie.zz", "tax_rules.yaml: ie.zz"].sort(),
+    );
   });
 });
 

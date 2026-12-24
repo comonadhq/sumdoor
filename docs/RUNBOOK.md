@@ -282,7 +282,7 @@ A Market opens bank connections when its `provider_routes` row is enabled, and a
 2. Collect gates a–h on it, each with its evidence; for FR, ES, IT or CA the Availability evidence also links the copy-locale release PR and counsel's approval of the legal texts in that locale (DZ-86, §i18n).
 3. Land any missing seeds (`country_profiles`, taxonomy, wrappers, `tax_rules`) through a B10 data PR:
    1. Edit the reference files in `packages/supabase/supabase/seed/reference/`. Never edit `seed/markets/*.sql` or a generated seed migration by hand.
-   2. Write a record that has no public source yet with `verified: false` and a `note`. Leave out the facts that no source states. The record generates no row. Gate g reads the names that the command prints.
+   2. Write a record that has no public source yet with `verified: false` and a `note`. Leave out the facts that no source states. The record generates no row. Add its name to the list in the test `name the records that generate no row` of `tooling/seed-reference.test.ts`, and remove the name when the record gets its source. Gate g reads the names that the command prints.
    3. Keep the key of a record for life. A changed fact changes its row in place.
    4. For an allowance that changes, add a record with the same `code` and a later `effective_from`. Give the old record its `effective_to`.
    5. Give a wrapper that is closed to new contracts its `available_to`, and keep the record.
