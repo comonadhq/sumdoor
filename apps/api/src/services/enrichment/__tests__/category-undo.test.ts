@@ -22,6 +22,7 @@ import {
 } from "../categories";
 
 const database = openDatabase();
+const HOME = { homeCountry: "GB", baseCurrency: "GBP" };
 const STALE = { ok: false, refusal: { code: "CONFLICT", reason: "undo_stale" } } as const;
 const FORBIDDEN = { ok: false, refusal: { code: "FORBIDDEN" } } as const;
 
@@ -43,8 +44,8 @@ let other: Person;
 beforeAll(async () => {
   doors = await openFourDoors(database);
   [who, other] = [
-    await doors.mintPerson("categories-undo"),
-    await doors.mintPerson("categories-undo-other"),
+    await doors.mintPerson("categories-undo", HOME),
+    await doors.mintPerson("categories-undo-other", HOME),
   ];
 });
 afterAll(async () => {

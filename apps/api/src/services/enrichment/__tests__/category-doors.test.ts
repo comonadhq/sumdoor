@@ -32,11 +32,9 @@ let doors: FourDoors;
 const people: Person[] = [];
 
 async function person(label: string, homeCountry: string | null = "GB"): Promise<Person> {
-  const minted = await doors.mintPerson(`categories-${label}`, { onboarded: homeCountry !== null });
+  const home = homeCountry === null ? null : { homeCountry, baseCurrency: "GBP" };
+  const minted = await doors.mintPerson(`categories-${label}`, home);
   people.push(minted);
-  if (homeCountry !== null) {
-    dataOf(await onTrpc(minted, "profile.update", { homeCountry }));
-  }
   return minted;
 }
 
