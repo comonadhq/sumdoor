@@ -850,6 +850,30 @@ describe("@sumdoor/cli commands, exit codes, config, and loopback auth (B05/S5, 
     expect(err.message).toBe("Request failed with HTTP 500");
   });
 
+  test("a table prints a state's word, and no control character of a value or a key reaches the terminal", () => {
+    const rows = {
+      state: "ready",
+      data: [
+        { name: "\u001b[2JCash\r\n", current: { state: "not_available", reason: "no_balance" } },
+        { name: "a\u202eb\u009b1m", current: { state: "ready", data: 0 } },
+      ],
+    };
+    expect(formatOutput(rows, "table", false)).toBe(
+      [
+        "name        current      ",
+        "----------  -------------",
+        "\ufffd[2JCash\ufffd\ufffd  not_available",
+        "a\ufffdb\ufffd1m      0            ",
+        "",
+      ].join("\n"),
+    );
+    expect(formatOutput({ "k\u001b": { nested: "x\u0007" } }, "table", false)).toContain(
+      "k\ufffd.nested  x\ufffd",
+    );
+    expect(formatOutput({ state: "empty" }, "table", false)).toBe("empty\n");
+    expect(JSON.parse(formatOutput(rows, "json", false))).toEqual(rows);
+  });
+
   test("rejects cleartext non-loopback http:// apiUrl across auth and REST requests", async () => {
     const dir = makeTempDir("sumdoor-cli-http-");
     const configPath = join(dir, "config.json");

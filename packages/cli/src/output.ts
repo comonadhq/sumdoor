@@ -28,20 +28,24 @@ function shownValue(value: unknown): unknown {
   return STATE_WITHOUT_DATA.has(value.state) ? value.state : value;
 }
 
+const TERMINAL_CONTROL = /[\p{Cc}\u202a-\u202e\u2066-\u2069]/gu;
+
+const printable = (text: string) => text.replace(TERMINAL_CONTROL, "\ufffd");
+
 function stringifyCell(cell: unknown): string {
   const value = shownValue(cell);
   if (value === null || value === undefined) return "—";
   if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
-    return String(value);
+    return printable(String(value));
   }
-  return JSON.stringify(value) ?? "—";
+  return printable(JSON.stringify(value) ?? "—");
 }
 
 function flattenEntries(record: Record<string, unknown>, prefix = ""): Array<[string, string]> {
   const rows: Array<[string, string]> = [];
   for (const [key, field] of Object.entries(record)) {
     const value = shownValue(field);
-    const label = prefix === "" ? key : `${prefix}.${key}`;
+    const label = printable(prefix === "" ? key : `${prefix}.${key}`);
     if (isRecord(value)) {
       rows.push(...flattenEntries(value, label));
     } else {
@@ -71,7 +75,7 @@ function renderAsTable(data: unknown): string {
         const rec = isRecord(item) ? item : {};
         return headers.map((key) => stringifyCell(Object.hasOwn(rec, key) ? rec[key] : undefined));
       });
-      return `${formatTableRows(headers, rows)}\n`;
+      return `${formatTableRows(headers.map(printable), rows)}\n`;
     }
     return `${formatTableRows(
       ["value"],
